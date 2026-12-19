@@ -11,6 +11,7 @@ import { noteOpenedRow } from '../../lib/web/passed-over';
 import { isReadingKind } from '../../lib/web/brief/feeds';
 import { readingRowAddresses } from '../../lib/web/brief/addresses';
 import { rowAddresses, startingEmbed, type ExtraHosts } from '../../lib/web/row-addresses';
+import { useCardPicture } from '../../lib/web/use-card-picture';
 import { embedWithPlace, timeSourceOf } from '../../lib/web/embed-time';
 import { closeFloatingIfMine, placeOf, playFloating } from '../../lib/ui/floating-player';
 import { usePlayingHere } from '../PlayerBox';
@@ -137,6 +138,7 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   const readable = (item.platform === 'books' || item.platform === 'ipfs' || item.platform === 'standard_ebooks' || (item.platform === 'internet_archive' && item.kind === 'text')) && isReadable(item.id);
   const bookPage = item.platform === 'books' && item.book?.edition ? `/media/book/edition:${item.book.edition}` : `/media/book/${item.id}`;
   const thumb = addresses.thumb;
+  const picture = useCardPicture(item, thumb);
   const inBar = playsInBar(item);
   const date = item.publishedAt.slice(0, 10);
   // EDITORIAL's rows are LIST rows and DENSE's COMPACT ones (layoutView); `shown` is the view the reader chose.
@@ -288,7 +290,7 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   // Kind shapes only when one kind is searched, or in EDITORIAL (KindShapes); a mixed GRID is one uniform frame.
   const kindShapes = useContext(KindShapes) || shown === 'editorial';
   return {
-    item, found, feedWhy, view, shown, full, floats, playId, playing, thumb, addresses, link, embed, licence, readable, bookPage, source, date,
+    item, found, feedWhy, view, shown, full, floats, playId, playing, thumb: picture.src, onThumbFailed: picture.failed, addresses, link, embed, licence, readable, bookPage, source, date,
     kind, reading, outletKey, from, seriesCount, archiveSubtitles, opened, playHalf, queueHalf, thumbPlay, keyHoldsArrow, arrowInKey,
     moreOpen, setMoreOpen, moreId, detailsOpen, setDetailsOpen, infoKey, closeDetails, slot, playlistThing, alsoOpen, setAlsoOpen, alsoId,
     hiddenShort, barItem, kindShapes, age, barDrag, roomSource,

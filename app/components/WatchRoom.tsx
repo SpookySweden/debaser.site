@@ -113,6 +113,7 @@ import {
   isGuestLabel,
   queueRights,
 } from '../lib/watch/rules';
+import { NOTHING_QUEUED, nextUpTitle } from '../lib/watch/queue-says';
 import { putInRoom, putWebItem } from '../lib/watch/room-add';
 import { cardsAllowed, type Candidate } from '../lib/watch/up-next-pick';
 import { barEnded, barRanOut, barRanOutAt } from '../lib/watch/up-next-bar';
@@ -1149,7 +1150,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     if (!membersHeard || !awaitingPresence.current) return;
     awaitingPresence.current = false;
     const video = videoRef.current;
-    if (!amHost || !live || !(video instanceof HTMLMediaElement)) return;
+    if (!amHost || !live || video === null) return;
     if (takeComeBack(roomId)) {
       video.pause();
       publish();
@@ -1177,6 +1178,10 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const followNow = useRef<(() => void) | null>(null);
   /** R1201-45: this page just brought your room back and the room has not yet said who else is in it: nothing starts until it has. */
   const comeBackWaits = useEffectEvent(() => !presenceAnswered.current && peekComeBack(roomId));
+  /** The player given a place to start from as this page opened, and the play it was for: it keeps that place until somebody else is heard to play the room. */
+  const placed = useRef<{ player: Playable; entryId: string } | null>(null);
+  /** The room is not this device's to play: somebody else's, or another of your devices is in it. */
+  const anotherLeads = useEffectEvent(() => !accountHosts || keptFollowing || otherDeviceHere || lead === 'follow');
 
   useEffect(() => {
     // ON ITS OWN (DEVICES, APART in your own room): this player is left where it is, and its presses move only itself.
@@ -1189,10 +1194,29 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
      * is that order landing. Any other, on a device of the host's account, is a press there, and that device leads.
      */
     const ordered = { play: 0, pause: 0, seek: 0 };
-    // A follower goes where the room is: a place noted for this play's start (a page that came back) is used up here, so it
-    // never puts this player back there later, when this device takes the lead (device-lead.ts).
+    // A follower goes where the room is, and a place noted for this play's start is used up here, so it never puts this player back
+    // there later (device-lead.ts). But a page opening your own room follows only until it hears who else is in it: alone, it takes
+    // the room. So its player is given the place now, loaded or not, and still says it then. (2026-12-19: thrown away here, a room
+    // left at 12:34 was written as 0:00 while YouTube was loading.)
+    const early = videoRef.current;
     const followed = currentId();
-    if (videoRef.current !== null && followed !== null) roomStartFor(videoRef.current, followed);
+    const start = early === null || followed === null ? null : roomStartFor(early, followed);
+    if (early !== null && followed !== null && start !== null && !anotherLeads() && !barNotThereYet(early)) {
+      placed.current = { player: early, entryId: followed };
+      // A file says its length only once its first data has come. A place past its end (a room left playing for hours) is then its
+      // start, as YouTube makes it: left at its end, the file would say it had ended, and the room would move on by itself.
+      const pastItsEnd = () => early instanceof HTMLMediaElement && start >= early.duration;
+      early.currentTime = pastItsEnd() ? 0 : start;
+      if (early instanceof HTMLMediaElement && early.readyState < 1) {
+        early.addEventListener(
+          'loadedmetadata',
+          () => {
+            if (placed.current?.player === early && pastItsEnd()) early.currentTime = 0;
+          },
+          { once: true },
+        );
+      }
+    }
     /** Since when this follower's player has sat at the end of the play the room still names, playing. */
     let endedSince: number | null = null;
     /** Since when this player has not been in step: shown as LINING UP once it has lasted. */
@@ -1224,6 +1248,9 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       // The device of yours that leads went away mid-file (a laptop shut): at the end, this one moves the room on.
       endedSince = video.ended && roomPlaying() ? (endedSince ?? Date.now()) : null;
       if (endedSince !== null && Date.now() - endedSince > LEAD_GONE_AT_END_MS && leadWhenGone()) return;
+      // Given its place, it stays there: the room's clock ran on, but nobody was playing it. Unless somebody is.
+      if (placed.current !== null && (placed.current.player !== video || placed.current.entryId !== currentId() || anotherLeads())) placed.current = null;
+      const stays = placed.current !== null;
       const aim = followedRoom();
       const mayJumpNear = lastJump === null || Date.now() - lastJump.at > NEAR_SEEK_EVERY_MS;
       const step = viewerStep(
@@ -1231,12 +1258,12 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
         { seconds: video.currentTime, duration: video.duration, playing: !video.paused, ended: video.ended, mayJumpNear, coarse: video instanceof YouTubePlayable },
         Date.now(),
       );
-      inStep(!step.playing || video.ended || (step.at === undefined && !video.paused && Math.abs(hostPosition(aim, Date.now(), video.duration) - video.currentTime) <= LINING_UP_GAP_SECONDS));
+      inStep(stays || !step.playing || video.ended || (step.at === undefined && !video.paused && Math.abs(hostPosition(aim, Date.now(), video.duration) - video.currentTime) <= LINING_UP_GAP_SECONDS));
 
       // Only a jump being fetched (`seeking`), not a stall from a slow download, which no jump would mend.
       const loading = video instanceof HTMLMediaElement && video.seeking;
       lastJump = jumpLanded(lastJump, loading, Date.now());
-      if (step.at !== undefined) {
+      if (step.at !== undefined && !stays) {
         // A jump already on its way is let land, and a player that keeps landing behind aims ahead (rules.ts `followerJump`).
         const jump = followerJump(lastJump, step.at, video.currentTime, step.playing, Date.now(), loading);
         if (jump !== undefined) {
@@ -1273,6 +1300,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     // A device of the host's account hears its own player's presses (its keys, the music bar's, the site's own player's) and leads.
     const heard = (kind: 'play' | 'pause' | 'seek') => () => {
       if (video === null || Date.now() - ordered[kind] < ORDER_LANDS_MS) return;
+      // The place it was given, landing (late, when the file or YouTube was still loading): nobody pressed anything.
+      if (kind === 'seek' && placed.current?.player === video) return;
       // The plain reload of a file whose host refused being asked: nobody pressed anything.
       if (video instanceof HTMLMediaElement && reloadingPlainly(video)) return;
       pressedOnPlayer(kind, video);
@@ -2696,19 +2725,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     </div>
   );
 
-  const nextEntry = waiting[0];
-  const nextTitle =
-    nextEntry === undefined
-      ? null
-      : nextEntry.link !== null
-        ? withSeries(nextEntry, nextEntry.link.title)
-        : nextEntry.mediaItemId
-          ? (itemsById.get(nextEntry.mediaItemId)?.title ?? null)
-          : null;
+  const nextTitle = nextUpTitle(read.queue, (id) => itemsById.get(id)?.title);
 
   // On the music bar while it shows the stream, laid out as the music is: the black screen (what this is, the
   // title, what is next, where it is), then the keys in a black recess, as the music bar has its D-pad.
-  const barCaption = notice ?? fault ?? `NEXT :: ${nextTitle ?? 'NOTHING QUEUED'}`;
+  const barCaption = notice ?? fault ?? `NEXT :: ${nextTitle ?? NOTHING_QUEUED}`;
   const halves = barTarget !== null && barTarget.hasAttribute('data-bar-halves');
   const roomTag = music ? (!live ? 'CLOSED' : room.isPublic ? 'LIVE' : accountHosts ? 'PRIVATE' : 'BY LINK') : live ? 'LIVE' : 'ENDED';
   const roomTitle = notice ?? fault ?? (blank ? 'NOTHING ON' : (entryTitle ?? '...'));

@@ -13,6 +13,7 @@ import { useMediaSearch, usePicksOrder } from '../lib/web/use-media-search';
 import type { FeedLane } from '../lib/web/feed-rank';
 import { YOUTUBE_LINK_ON } from '../lib/web/youtube-link';
 import WebYouTubeHome from './WebYouTubeHome';
+import WatchLaterShelf from './WatchLaterShelf';
 import { loadRelated, type LinkOutcome, type ProviderLine, type Related } from '../lib/web/everywhere-client';
 import { MAX_LINK_LENGTH } from '../lib/web/link-shape';
 import { arrive, EMPTY_LIVE, moreResultsLabel, type LiveList } from '../lib/web/live-merge';
@@ -226,10 +227,14 @@ function keepFolds(folds: ReadonlySet<string>): void {
   }
 }
 
+/** A view of the reader's own in the list's place: YOUR YOUTUBE or WATCH LATER (`?home=`), or neither. */
+type HomeView = false | 'youtube' | 'later';
+const homeFrom = (word: string | null): HomeView => (word === 'youtube' || word === 'later' ? word : false);
+
 /** What MEDIA leaves in media-keep.ts when it goes (M14): enough to draw it again as it was, with nothing asked. */
 type KeptMedia = {
   art: boolean;
-  home: boolean;
+  home: HomeView;
   picked: 'recommended' | 'discover' | null;
   draft: string;
   shown: Shown;
@@ -311,8 +316,8 @@ export default function WebStream() {
   const back = restored?.state;
   /** STREAM ART (SPEC-stream-art.md): the saved room canvases instead of the stream (`?art=1`). Any search leaves it. */
   const [art, setArt] = useState(() => back?.art ?? params.get('art') === '1');
-  /** YOUR YOUTUBE's own view (Luke, 2026-11-14: "the youtube homepage as header options"), `?home=youtube`. Any search leaves it. */
-  const [home, setHome] = useState(() => back?.home ?? params.get('home') === 'youtube');
+  /** YOUR YOUTUBE's own view (Luke, 2026-11-14: "the youtube homepage as header options"), `?home=youtube`, and WATCH LATER's, `?home=later` (SPEC-bring-your-history.md step 2). Any search leaves it. */
+  const [home, setHome] = useState<HomeView>(() => back?.home ?? homeFrom(params.get('home')));
   const { user, status: authStatus } = useAuth();
   // RECOMMENDED and DISCOVER (SPEC-discover.md): lists in their own right, blank until the pool is large enough.
   const [picked, setPicked] = useState<'recommended' | 'discover' | null>(() => {
@@ -547,7 +552,7 @@ export default function WebStream() {
 
   /** A SOURCE or TYPE key: the filter is written into the box (so the two never disagree) and the search runs. */
   /** A press that changes nothing (the choice already on, the same search already showing) asks no source again. */
-  const alreadyShowing = (box: string) => !art && picked === null && JSON.stringify(requestFor(box)) === JSON.stringify(shown);
+  const alreadyShowing = (box: string) => !art && !home && picked === null && JSON.stringify(requestFor(box)) === JSON.stringify(shown);
 
   const pickFilter = (key: FilterKey, value: string) => {
     const next = withFilter(draft, key, value);
@@ -601,6 +606,8 @@ export default function WebStream() {
     // PICKS is a filter too (Luke, 2026-11-14): RESET goes back to ALL. So is ORIGIN.
     if (picked !== null) setPicked(null);
     setOrigin('all');
+    // YOUR YOUTUBE and WATCH LATER stand in the list's place, so ALL leaves them too.
+    setHome(false);
     if (art || JSON.stringify(requestFor(next)) !== JSON.stringify(shown)) restart(next);
     else window.history.replaceState(window.history.state, '', withOrigin(searchAddress(parseWebSearch(next)), 'all'));
   };
@@ -644,9 +651,9 @@ export default function WebStream() {
     else window.history.replaceState(window.history.state, '', withOrigin(searchAddress(parseWebSearch(draft)), next));
   };
 
-  /** [ YOUR YOUTUBE ] at the top: the reader's YouTube in a view of its own; pressed again, back to the list. */
-  const toggleHome = () => {
-    const next = !home;
+  /** [ YOUR YOUTUBE ] and [ WATCH LATER ] at the top: the reader's own, each in a view of its own; pressed again, back to the list. */
+  const toggleHome = (which: Exclude<HomeView, false>) => {
+    const next: HomeView = home === which ? false : which;
     if (next) setOrigin('all');
     setHome(next);
     setArt(false);
@@ -659,7 +666,7 @@ export default function WebStream() {
       restart(box);
       return;
     }
-    window.history.replaceState(window.history.state, '', next ? '?home=youtube' : searchAddress(parseWebSearch(box)));
+    window.history.replaceState(window.history.state, '', next ? `?home=${next}` : searchAddress(parseWebSearch(box)));
   };
 
   /** Which filter sections are open: shut on the server's draw, then what this browser kept. */
@@ -980,10 +987,13 @@ export default function WebStream() {
             {allOn ? 'ALL' : '[ ALL ]'}
           </button>
           {YOUTUBE_LINK_ON ? (
-            <button type="button" onClick={toggleHome} aria-pressed={home} aria-label="Your YouTube: new videos from your channels, and your likes" {...explain(home ? 'Leaves YOUR YOUTUBE, back to the search or feed.' : 'Shows YOUR YOUTUBE: new videos from the channels you follow there, and your likes.', 'Read from your own YouTube once you link it. Only you see it.', NOTE.account)} className={home ? FILTER_KEY_ON : FILTER_KEY} data-youtube-home-key>
-              {home ? 'YOUR YOUTUBE' : '[ YOUR YOUTUBE ]'}
+            <button type="button" onClick={() => toggleHome('youtube')} aria-pressed={home === 'youtube'} aria-label="Your YouTube: new videos from your channels, and your likes" {...explain(home === 'youtube' ? 'Leaves YOUR YOUTUBE, back to the search or feed.' : 'Shows YOUR YOUTUBE: new videos from the channels you follow there, and your likes.', 'Read from your own YouTube once you link it. Only you see it.', NOTE.account)} className={home === 'youtube' ? FILTER_KEY_ON : FILTER_KEY} data-youtube-home-key>
+              {home === 'youtube' ? 'YOUR YOUTUBE' : '[ YOUR YOUTUBE ]'}
             </button>
           ) : null}
+          <button type="button" onClick={() => toggleHome('later')} aria-pressed={home === 'later'} aria-label="Watch Later: what you saved for later" {...explain(home === 'later' ? 'Leaves WATCH LATER, back to the search or feed.' : 'Shows WATCH LATER: everything you saved for later, from any source, newest first.', 'Save with WATCH LATER behind the three dots on a card. Only you see it.', NOTE.account)} className={home === 'later' ? FILTER_KEY_ON : FILTER_KEY} data-watch-later-key>
+            {home === 'later' ? 'WATCH LATER' : '[ WATCH LATER ]'}
+          </button>
           <button type="button" onClick={openKino} aria-pressed={kinoOn} aria-label="KINO: films and shows, and where to watch them" className={kinoOn ? FILTER_KEY_ON : FILTER_KEY} data-kino-key {...explain('Shows KINO: films and shows, and every way to watch each one.', 'Each title\'s WATCH key lists friends\' servers that have it, free copies, and free services. Search for a title, or browse what is there.')}>
             {kinoOn ? 'KINO' : '[ KINO ]'}
           </button>
@@ -1242,7 +1252,7 @@ export default function WebStream() {
           <div className="flex flex-wrap items-center gap-2 py-1" data-filters-summary>
             <p className="text-key text-ink wrap-anywhere">
             <span className="text-accent-ink">SHOWING: </span>
-            {home ? 'YOUR YOUTUBE' : filtersInWords(boxFilters, art)}
+            {home === 'later' ? 'WATCH LATER' : home ? 'YOUR YOUTUBE' : filtersInWords(boxFilters, art)}
             {originNow !== 'all' && originApplies && !home && !art && picked === null ? ` · ${ORIGINS.find((choice) => choice.value === originNow)?.label ?? ''}` : ''}
             {picked !== null && !home ? ` · ${picked.toUpperCase()}` : ''}
           </p>
@@ -1262,7 +1272,13 @@ export default function WebStream() {
         </div>
       </div>
 
-      {home ? youtubeHome() : originWaiting ? (
+      {home === 'later' ? (
+        <WatchLaterShelf
+          page
+          listClass={viewListClass(view)}
+          renderCard={(item, _index, hosts) => <WebRow item={item} extraHosts={hosts} found onCreator={searchCreator} />}
+        />
+      ) : home ? youtubeHome() : originWaiting ? (
         <p role="status" className="text-label font-bold text-ink" data-origin-waiting>
           READING YOUR BROWSING...
         </p>

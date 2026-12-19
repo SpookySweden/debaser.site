@@ -129,6 +129,8 @@ const STATE = { unstarted: -1, ended: 0, playing: 1, paused: 2, buffering: 3, cu
 const NOT_EMBEDDABLE = [101, 150];
 /** How long a play() waits for YouTube to really start before it counts as refused (autoplay blocked). */
 const PLAY_WAIT_MS = 4000;
+/** How long a jump is taken to be on its way while YouTube still says the old time (90 ms at most, 2026-12-19); after it, YouTube is believed. */
+const JUMP_LANDS_MS = 1500;
 
 let api: Promise<YTNamespace> | null = null;
 
@@ -241,7 +243,15 @@ export class YouTubePlayable extends EventTarget implements EmbedPlayable, Quali
   private wanted = false;
   /** `play` has been said for the current run of playing (YouTube may pass through buffering first). */
   private saidPlay = false;
+  /**
+   * A place YouTube has not been told yet, said as where the player is until it has. A jump starts a video that has not played yet (or
+   * has ended) by itself, so with nothing asked to play the place waits here, and `play` sends it. (2026-12-19: a room come back paused.)
+   */
   private pendingSeek: number | null = null;
+  /** It has played since it was made, or since it last ended: only then does a jump leave it paused or playing as it was. */
+  private shown = false;
+  /** A jump YouTube has been told of: for up to a tenth of a second it still says the old time, and the room writes what it hears. */
+  private jump: { from: number; to: number; until: number } | null = null;
   private rate = 1;
   private vol = 1;
   private mutedNow = false;
@@ -363,8 +373,8 @@ export class YouTubePlayable extends EventTarget implements EmbedPlayable, Quali
     this.player.setVolume(Math.round(this.vol * 100));
     if (this.mutedNow) this.player.mute();
     if (this.rate !== 1) this.player.setPlaybackRate(this.rate);
-    if (this.pendingSeek !== null) this.player.seekTo(this.pendingSeek, true);
-    this.pendingSeek = null;
+    // Its length is known now: a place past its end (a room left playing for hours) is the start, and the room is told.
+    if (this.pendingSeek !== null && this.landsAt(this.pendingSeek) !== this.pendingSeek) this.currentTime = this.pendingSeek;
     // Through play(), so a start the browser blocks (autoplay rules) is noticed: `paused` comes back true and the
     // room is told it was refused (`blocked`). Never as a `pause`, which would read like a press here.
     if (this.wanted)
@@ -397,6 +407,9 @@ export class YouTubePlayable extends EventTarget implements EmbedPlayable, Quali
     this.state = next;
     if (next === STATE.playing) {
       this.setCover('open');
+      this.shown = true;
+      // Started by a press on YouTube's own play key: from the place it waited at.
+      this.sendPlace();
       this.wanted = true;
       if (!this.saidPlay) this.emit('play');
       this.saidPlay = true;
@@ -408,6 +421,7 @@ export class YouTubePlayable extends EventTarget implements EmbedPlayable, Quali
       this.emit('pause');
     } else if (next === STATE.ended) {
       this.setCover('shut');
+      this.shown = false;
       this.wanted = false;
       this.saidPlay = false;
       this.emit('pause');
@@ -525,19 +539,41 @@ export class YouTubePlayable extends EventTarget implements EmbedPlayable, Quali
     return this.errorCode !== null && NOT_EMBEDDABLE.includes(this.errorCode);
   }
 
-  get currentTime(): number {
+  /** The time YouTube says. */
+  private timeSaid(): number {
     // A ready player that has not heard its time yet answers with nothing, and the room writes what it gets as a number: 0 until it has.
-    const seconds = this.ready && this.player ? this.player.getCurrentTime() : (this.pendingSeek ?? 0);
+    const seconds = this.ready && this.player ? this.player.getCurrentTime() : 0;
     return Number.isFinite(seconds) ? seconds : 0;
   }
 
+  /** Where a jump to `seconds` lands: YouTube takes one past the end of a video to its start (its very end, the bar pulled all the way, ends it). */
+  private landsAt(seconds: number): number {
+    return seconds > this.duration && !this.isLive ? 0 : seconds;
+  }
+
+  /** YouTube is told the place that waits here, if one does. */
+  private sendPlace() {
+    const to = this.pendingSeek;
+    if (to === null) return;
+    this.pendingSeek = null;
+    this.jump = { from: this.timeSaid(), to, until: Date.now() + JUMP_LANDS_MS };
+    this.player?.seekTo(to, true);
+  }
+
+  get currentTime(): number {
+    if (this.pendingSeek !== null) return this.pendingSeek;
+    const seconds = this.timeSaid();
+    const jump = this.jump;
+    if (jump !== null && Date.now() < jump.until && Math.abs(seconds - jump.from) < Math.abs(seconds - jump.to)) return jump.to;
+    this.jump = null;
+    return seconds;
+  }
+
   set currentTime(seconds: number) {
-    if (!this.ready || this.player === null) {
-      this.pendingSeek = seconds;
-      return;
-    }
-    this.player.seekTo(seconds, true);
-    // YouTube has no "seeked"; it reports the new time straight away, so say so on the next turn.
+    this.pendingSeek = this.landsAt(seconds);
+    if (!this.ready || this.player === null) return;
+    if (this.shown || this.wanted) this.sendPlace();
+    // YouTube has no "seeked": said on the next turn, and `currentTime` says the new place already.
     window.setTimeout(() => this.emit('seeked'), 0);
   }
 
@@ -551,7 +587,7 @@ export class YouTubePlayable extends EventTarget implements EmbedPlayable, Quali
   }
 
   get ended(): boolean {
-    return this.state === STATE.ended;
+    return this.state === STATE.ended && this.pendingSeek === null;
   }
 
   get readyState(): number {
@@ -603,7 +639,10 @@ export class YouTubePlayable extends EventTarget implements EmbedPlayable, Quali
     this.wanted = true;
     if (this.state === STATE.playing) return Promise.resolve();
     if (this.errorCode !== null) return Promise.reject(new Error('YouTube refused this video.'));
-    if (this.ready) this.player?.playVideo();
+    if (this.ready) {
+      this.sendPlace();
+      this.player?.playVideo();
+    }
     return new Promise((resolve, reject) => {
       const wait = {
         resolve,

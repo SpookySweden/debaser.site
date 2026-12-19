@@ -83,6 +83,20 @@ const nextConfig: NextConfig = {
    */
   async redirects() {
     return [
+      // HTTPS ONLY (R1219-01): a visitor on plain http://debaser.site lands on the same page at https (browsers offer
+      // crypto.randomUUID, the clipboard and service workers only on https, and a sign-in on http travels unprotected as far as
+      // Cloudflare). The tunnel's last hop is ALWAYS http, so the visitor's own scheme is read from the one header that
+      // carries it: Cloudflare's `cf-visitor`, which holds exactly {"scheme":"http"} or {"scheme":"https"}. The header must
+      // be there AND say http AND the host be the live one; no header (local servers, checks, machines), https, or any other
+      // host means no redirect, so nothing can loop. Never decide on x-forwarded-proto (Next fills in "http" itself). Header
+      // values are matched whole, so "http" never matches "https". Temporary (307), no HSTS: easy to undo. /api/* (machines
+      // call it) and /_next/* are left alone. Path and query come along.
+      {
+        source: '/:path((?!api(?:/|$)|_next(?:/|$)).*)',
+        has: [{ type: 'host' as const, value: 'debaser\\.site' }, { type: 'header' as const, key: 'cf-visitor', value: '\\{"scheme":"http"\\}' }],
+        destination: 'https://debaser.site/:path',
+        permanent: false,
+      },
       // The site lives at debaser.site on Luke's PC since 2026-11-18 (SPEC-self-hosting.md); the Vercel copy is kept as the
       // way back and sends its visitors on, path and query included. Temporary (307), so browsers don't remember it and
       // going back to Vercel stays possible. Matches only the production address, so Vercel's preview addresses still work.

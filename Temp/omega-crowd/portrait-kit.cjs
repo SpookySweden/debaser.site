@@ -28,6 +28,7 @@ const SWAP = {
   [path.join(APP, 'starfieldplus', 'spacesound.ts')]: process.env.SPACESOUND_SRC,
   [path.join(APP, 'cyclical', 'placesound.ts')]: process.env.PLACESOUND_SRC,
   [path.join(APP, 'cyclical', 'def.ts')]: process.env.DEF_SRC,
+  [path.join(APP, 'starfieldplus', 'giants.ts')]: process.env.GIANTS_SRC,
 };
 // As Temp/cyclical/ts-load.cjs, with the swaps followed wherever a file is imported from.
 const cache = new Map();
