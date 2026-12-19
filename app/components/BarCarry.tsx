@@ -89,7 +89,8 @@ export default function BarCarry() {
           return;
         }
         const startInRoom = (what: Now): boolean => playInMainRoom({ link: what.link }, what.link.title, what.at) === 'room';
-        const startPersonal = (what: Now): void => p.play(trackForSong(what.link, p.queue, null), BAR, what.at !== null && what.at > 0 ? { at: what.at } : undefined);
+        // `follow: true` plays on the personal player alone: without it a room this person hosts would take the song into its own queue.
+        const startPersonal = (what: Now): void => p.play(trackForSong(what.link, p.queue, null), BAR, { follow: true, ...(what.at !== null && what.at > 0 ? { at: what.at } : {}) });
 
         try {
           if (decision.action === 'queue-back') {
