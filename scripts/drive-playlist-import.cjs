@@ -283,7 +283,7 @@ async function versionsStep(browser) {
         { id: 'ia:oldtunes:2', title: 'Pier Song (tape)', channel: 'Harbour Band', seconds: 199, source: 'archive', score: 70, reasons: ['LIVE'], trackId: 'web:internet_archive:oldtunes:2', url: '/api/web/audio/internet_archive/oldtunes/2' },
       ],
     };
-    const walk = { trackId: 'song:long-walk', addedAt: at, link: { url: `${window.location.origin}/drive-audio/long-walk.wav`, kind: 'audio', title: 'Long Walk' } };
+    const walk = { trackId: 'song:long-walk', addedAt: at, link: { url: '/drive-audio/long-walk.wav', kind: 'audio', title: 'Long Walk' } };
     const lists = [
       { id: `${owner.id}:VERSIONS-MIX`, ownerId: owner.id, name: 'Versions Mix', createdAt: at, items: [walk, pier] },
     ];
@@ -316,8 +316,8 @@ async function versionsStep(browser) {
   assert.equal(await walkRow.locator('[data-playlist-match], [data-playlist-versions]').count(), 0, 'a song added by hand: neither');
   assert.equal(await pierRow.locator('[data-playlist-version]').count(), 0, 'the versions start folded');
 
-  // Your room, opened from its door on the bar: TRY plays there. (The shelf's PLAY fills the queue, but on a cold mock
-  // profile the room reads it empty, as drive-profile-playlists notes; the fallback's room path is the same for both.)
+  // Your room, opened from its door on the bar: TRY plays there. (The shelf's PLAY fills the queue and the room holds it:
+  // Long Walk on, Pier Song waiting. It read empty until R1206-11, while Long Walk's address was one no queue takes.)
   longFiles = true;
   await mix.locator('[data-playlist-play]').click();
   await mix.locator('[data-playlist-said]').waitFor({ timeout: 30000 });
