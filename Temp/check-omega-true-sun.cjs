@@ -20,11 +20,6 @@ const { execFileSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus');
 const PLANT = process.env.SUN_PLANT || '';
-// The lines CYCLICAL adds to its def (until they are in cyclical/def.ts the check puts them into a copy; once there, this does nothing).
-const DEF_HOOK = [
-  ["import { STARFIELD_PLUS_DEF, withMix } from '../starfieldplus/def';", "import { STARFIELD_PLUS_DEF, withMix } from '../starfieldplus/def';\nimport { RATIOS } from '../starfieldplus/stretch';"],
-  ['export const CYCLICAL_DEF: BackdropDef = withGalaxy(OWN, withMix(STARFIELD_PLUS_DEF));', "// G2: while trueSun is on OMEGA draws true size whatever SIZE says, so the knob is not offered (a dead control); plain STARFIELDPLUS keeps it.\nconst withoutSize = (def: BackdropDef): BackdropDef => (RATIOS.SUN === 1 ? def : { ...def, knobs: def.knobs.filter((knob) => knob.key !== 'size') });\nexport const CYCLICAL_DEF: BackdropDef = withoutSize(withGalaxy(OWN, withMix(STARFIELD_PLUS_DEF)));"],
-];
 const PLANTS = {
   // The switch's shipped state: SUN on.
   'sun-on-as-shipped': ['stretch.ts', 'export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };', 'export const RATIOS: Ratios = { STARS: 1, SUN: 52, MOONS: 1 };', /1\. DARK/],
@@ -86,12 +81,6 @@ const makeLoader = (appDir, planted) => {
   const load = (file) => {
     if (cache.has(file)) return cache.get(file).exports;
     let source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-    if (planted && file.replace(/\\/g, '/').endsWith('backdrops/cyclical/def.ts') && !source.includes('withoutSize')) {
-      for (const [from, to] of DEF_HOOK) {
-        assert.equal(source.split(from).length, 2, `the def hook text is in cyclical/def.ts exactly once: ${from.slice(0, 50)}`);
-        source = source.replace(from, to);
-      }
-    }
     const plant = planted ? PLANTS[PLANT] : undefined;
     const rel = path.relative(path.join(appDir, '..'), file).replace(/\\/g, '/');
     if (plant !== undefined && (path.dirname(file) === appDir ? path.basename(file) === plant[0] : rel === plant[0])) {
