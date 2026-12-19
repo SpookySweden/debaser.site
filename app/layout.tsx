@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import ArcadeWindow from './components/ArcadeWindow';
+import Contained from './components/Contained';
+import PageErrorEars from './components/PageErrorEars';
 import FloatingPlayer from './components/FloatingPlayer';
 import ForYouRadio from './components/ForYouRadio';
 import MusicRoomKeeper from './components/MusicRoomKeeper';
@@ -101,6 +103,9 @@ export const viewport: Viewport = {
  *
  * Nothing here is antialiased, on purpose: a pixel face is drawn on a grid, and smoothing is
  * what smears it.
+ *
+ * Every piece drawn on all pages sits in its own `Contained`, so one that breaks is taken away and written down by itself instead
+ * of taking the site with it (2026-12-19). A new piece gets one too, named in plain words. The page (`children`) has `error.tsx`.
  */
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   // REMOTE's owner, as a SHA-256 worked out once on the server (host-server.ts remoteHint), so only the owner's tabs send
@@ -124,33 +129,37 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       </head>
       <body className="min-h-full flex flex-col">
         {/* THE LOADING SCREEN (SPEC-backgrounds.md, STARFIELDPLUS-4 step 4): first in <body>, hidden unless the boot script above raised it. */}
-        <LoadingGate />
+        <Contained name="the loading screen"><LoadingGate /></Contained>
         {/* The keyboard's first listener, for CONTROL of the PC from a room (SPEC-screens.md): first here, so it is first to hear. Draws nothing. */}
-        <ScreenKeyGate />
+        <Contained name="REMOTE's keyboard"><ScreenKeyGate /></Contained>
         {/* REMOTE from another of the owner's devices (SPEC-screens.md): asked, this tab offers to share its screen. Owner only; draws nothing otherwise. */}
-        <DeviceShareGate />
+        <Contained name="REMOTE's screen sharing"><DeviceShareGate /></Contained>
         {/* The reader's theme, written onto <html> before anything else the client does. It draws
             nothing: a theme is CSS custom properties, not markup. */}
-        <ThemeHost />
+        <Contained name="the theme"><ThemeHost /></Contained>
         {/* The CAT cursor, when it is the one chosen: draws nothing otherwise. */}
-        <CatCursor />
+        <Contained name="the CAT cursor"><CatCursor /></Contained>
         {/* The AQUARIUM background, fixed under everything while it is the chosen one (PREFERENCES, BACKGROUND). Outside the
             providers on purpose: nothing it shows depends on who is signed in, and nothing above it may make a layer of its own. */}
         {/* Left out on the phone's own screens under /m, which draw flat paper over them: they would only run unseen
             (SPEC-android-app.md, "Moving backgrounds stay off"). DesktopOnly adds no element of its own. */}
         <DesktopOnly>
-          <Aquarium />
+          <Contained name="the AQUARIUM background"><Aquarium /></Contained>
           {/* ...and the simulated ones (SAND and the rest, SPEC-backgrounds.md), the same way: only the chosen one is drawn. */}
           {/* FLUID runs its world on a thread of its own where it can (PERF 1b): this tells the backgrounds how to start it. */}
-          <BackdropThreads />
-          <Backdrops />
+          <Contained name="the moving background">
+            <BackdropThreads />
+            <Backdrops />
+          </Contained>
           {/* The sky flies in behind the loading screen while it is up; draws nothing. */}
-          <GateSky />
+          <Contained name="the sky behind the loading screen"><GateSky /></Contained>
           {/* PRESENTABLE: a slow machine's STARFIELDPLUS steps down once, quietly, never saved; draws nothing. */}
-          <SkyEase />
+          <Contained name="the sky's easing"><SkyEase /></Contained>
         </DesktopOnly>
 
         <AuthProvider>
+          {/* What breaks outside any piece (a timer, a promise) is written down too, with whether somebody is signed in, never who. Draws nothing. */}
+          <Contained name="the ears for faults"><PageErrorEars /></Contained>
           {/* Moderation (SPEC-moderation.md): moderator or not, banned or not, and whom the reader has blocked. */}
           <ModerationProvider>
           <PresenceProvider>
@@ -172,29 +181,29 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       {/* The desktop's furniture, left out on the phone's own screens under /m (SPEC-android-app.md, S1). */}
                       <DesktopOnly>
                       {/* Any page: a message that arrives pops up (desktop) or opens comms (mobile). */}
-                      <CommsNotifier />
+                      <Contained name="the message pop-ups"><CommsNotifier /></Contained>
                       {/* ...and a notification that arrives pops up as a balloon at the bottom right (SPEC-notifications.md). */}
-                      <NotificationBalloon />
+                      <Contained name="the notification balloon"><NotificationBalloon /></Contained>
                       {/* ...and the player's bar sits over every page, docked to the bottom. */}
-                      <MusicPlayer />
+                      <Contained name="the player bar"><MusicPlayer /></Contained>
                       {/* Drag to the bar (SPEC-player-bars.md, step 1): the card that follows the pointer and the QUEUE / PLAY NOW prompt. */}
-                      <BarDrop />
+                      <Contained name="dragging to the bar"><BarDrop /></Contained>
                       {/* THE DOCK (SPEC-dock.md): OS, ROOM, PLAYER, MEDIA, FORUM, ACCOUNT, MODULES and the extras, centred above it. */}
-                      <DockMount />
+                      <Contained name="the dock"><DockMount /></Contained>
                       {/* Your companion, walking the top edge of that bar (SPEC-companion.md); others' too, in a room. */}
-                      <Companion />
+                      <Contained name="the companion"><Companion /></Contained>
                       {/* MEDIA made ready before the press, after FORUM's own read and when the browser is idle (R1130-64). Draws nothing. */}
-                      <MediaWarm />
+                      <Contained name="MEDIA's warming up"><MediaWarm /></Contained>
                       </DesktopOnly>
                       {/* A music broadcast is a room now (SPEC-music-queues.md): the room window keeps it
                           going, and this opens yours again after a reload while it is public. PLAY FOR YOU
                           keeps topping up up-next from the shell, whatever window is open. */}
-                      <MusicRoomKeeper />
+                      <Contained name="the music room's keeper"><MusicRoomKeeper /></Contained>
                       {/* HISTORY's ears (SPEC-history.md): notes each play as the room you hear moves on. Draws nothing. */}
-                      <PlayHistoryKeeper />
+                      <Contained name="the play history"><PlayHistoryKeeper /></Contained>
                       {/* MEDIA IN ORDINARY TABS (SPEC-up-next.md step 8): what the extension noted, onto the account. Draws nothing. */}
-                      <TabWatchKeeper />
-                      <ForYouRadio />
+                      <Contained name="the history from ordinary tabs"><TabWatchKeeper /></Contained>
+                      <Contained name="PLAY FOR YOU"><ForYouRadio /></Contained>
                       {/* The site's two utility windows, drawn once and docked beside whatever is
                           being read rather than being pages of their own: the arcade (a post's
                           `[ CHALLENGE ]`, the side panel's key or the bell) and the music window (the
@@ -206,82 +215,82 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                           for a guest), saved back, and kept on screen. Draws nothing; it comes before
                           the windows so the screen is measured before an address opens one. */}
                       <DesktopOnly>
-                      <WindowLayoutHost />
+                      <Contained name="the windows' places"><WindowLayoutHost /></Contained>
                       {/* EXPLAIN (Luke, 2026-11-27): the one box that explains a key on hover or focus, while the reader's switch is on. */}
-                      <ExplainLayer />
+                      <Contained name="EXPLAIN"><ExplainLayer /></Contained>
                       <Suspense fallback={null}>
-                        <ArcadeWindow />
-                        <MusicWindow />
-                        <QueueWindow />
+                        <Contained name="the ARCADE window"><ArcadeWindow /></Contained>
+                        <Contained name="the MUSIC window"><MusicWindow /></Contained>
+                        <Contained name="the QUEUE window"><QueueWindow /></Contained>
                         {/* HISTORY (SPEC-history.md): the log of what you played, under QUEUE on the shelf. */}
-                        <HistoryWindow />
+                        <Contained name="the HISTORY window"><HistoryWindow /></Contained>
                         {/* DOWNLOADS (SPEC-downloads-playlists.md part 4): under HISTORY on the shelf, and Ctrl+J. */}
-                        <DownloadsWindow />
+                        <Contained name="the DOWNLOADS window"><DownloadsWindow /></Contained>
                         {/* IMPORT A PLAYLIST (SPEC-downloads-playlists.md part 3): from the PLAYLISTS shelf on your profile. */}
-                        <PlaylistImportWindow />
+                        <Contained name="the IMPORT A PLAYLIST window"><PlaylistImportWindow /></Contained>
                         {/* YOUR DESK and the one SEARCH box (SPEC-forum-v3.md): windows over the forum, from the top bar. */}
-                        <DeskWindow />
-                        <SearchWindow />
+                        <Contained name="the DESK window"><DeskWindow /></Contained>
+                        <Contained name="the SEARCH window"><SearchWindow /></Contained>
                         {/* THE FORUM window (SPEC-dock.md step 4): the dock's FORUM key, a board that shows more as it grows. */}
-                        <ForumWindow />
-                        <MediaWindow />
-                        <AccountWindow />
+                        <Contained name="the FORUM window"><ForumWindow /></Contained>
+                        <Contained name="the MEDIA window"><MediaWindow /></Contained>
+                        <Contained name="the ACCOUNT window"><AccountWindow /></Contained>
                         {/* The stream room (SPEC-watch-together.md): drawn here so a stream keeps
                             playing while the reader walks the site. */}
-                        <WatchWindow />
+                        <Contained name="the stream room"><WatchWindow /></Contained>
                         {/* One letter (SPEC-letters.md), opened from a profile or `?letter=<id>`. */}
-                        <LetterWindow />
+                        <Contained name="the LETTER window"><LetterWindow /></Contained>
                         {/* `?reports=1`, where a report alert on the bell leads, opens REPORTS for a moderator. */}
-                        <ReportsAddress />
+                        <Contained name="the REPORTS window's address"><ReportsAddress /></Contained>
                       </Suspense>
 
                       {/* Preferences: the one window with no address, because a theme is a setting on
                           *this* browser and a link to somebody else's would promise a change it cannot
                           make. It is not behind the Suspense boundary with the other two, because it
                           reads no address and has nothing to catch up on. */}
-                      <PreferencesWindow />
+                      <Contained name="the PREFERENCES window"><PreferencesWindow /></Contained>
                       {/* BROWSER's extension: its window under the profile's SETTINGS, and what keeps it up to date. */}
-                      <ExtensionWindow />
+                      <Contained name="the EXTENSION window"><ExtensionWindow /></Contained>
 
                       {/* The AQUARIUM window: every knob of the sea behind the site (SPEC-aquarium-settings.md), and the key
                           on the sea that opens it. Beside PREFERENCES, which holds its other key. */}
-                      <BackdropSettingsWindow />
-                      <BackdropKey />
+                      <Contained name="the BACKGROUND window"><BackdropSettingsWindow /></Contained>
+                      <Contained name="the key on the sky"><BackdropKey /></Contained>
 
                       {/* The MODULOS key's list: which modules appear on the bar, and their hover colours. */}
-                      <ModulesWindow />
+                      <Contained name="the MODULES window"><ModulesWindow /></Contained>
 
                       {/* Somebody back after the accounts were lost: a new password, then their profile. */}
-                      <LostAccountWindow />
+                      <Contained name="the LOST ACCOUNT window"><LostAccountWindow /></Contained>
 
                       {/* The PRIVACY window, once per account (SPEC-privacy-phase-1.md). */}
-                      <PrivacyFirstLook />
+                      <Contained name="the PRIVACY first look"><PrivacyFirstLook /></Contained>
 
                       {/* FIRSTVISIT: the short tour of the desktop, for a first visit and a new account (`first-visit-tour.ts`). */}
-                      <FirstVisitTour />
+                      <Contained name="the first-visit tour"><FirstVisitTour /></Contained>
 
                       {/* Saved characters: also addressless, and for a stronger reason - a saved figure
                           is one account's own work in one browser, so there is nobody for a link to
                           name. It reads the character store, which is why it is drawn here rather than
                           inside the customiser: the shelf outlives the window that opened it. */}
-                      <CharacterBrowserWindow />
+                      <Contained name="the SAVED CHARACTERS window"><CharacterBrowserWindow /></Contained>
                       {/* IDLE TOUR: after 3 minutes untouched the stars travel on to another system. Here, inside the music
                           player, because anything playing holds it. Draws nothing. */}
-                      <IdleTour />
+                      <Contained name="the idle tour"><IdleTour /></Contained>
 
                       </DesktopOnly>
                       {/* The one video playing (SPEC-floating-player.md): above every page, so it never reloads as
                           the reader walks the site. It sits over its row's box, or floats in a corner. Kept on the phone's
                           screens too: your room's videos play in it (MusicRoomKeeper), so leaving it out there would stop them. */}
-                      <FloatingPlayer />
+                      <Contained name="the floating video"><FloatingPlayer /></Contained>
                       {/* Your place on each page, for the arrows in the nav. Draws nothing. */}
-                      <SiteHistoryKeeper />
+                      <Contained name="the arrows' history"><SiteHistoryKeeper /></Contained>
                       {/* Settings that follow the account (SPEC-forum-v3.md, F1B): tells the sync who is signed in. Draws nothing. */}
-                      <AccountSettingsKeeper />
+                      <Contained name="the account's settings"><AccountSettingsKeeper /></Contained>
                       {/* Moderation's two windows (SPEC-moderation.md): REPORT (anybody signed in) and REPORTS (moderators). */}
                       <DesktopOnly>
-                      <ReportWindow />
-                      <ReportsWindow />
+                      <Contained name="the REPORT window"><ReportWindow /></Contained>
+                      <Contained name="the REPORTS window"><ReportsWindow /></Contained>
                       </DesktopOnly>
                     </MusicLibraryProvider>
                   </MusicPlayerProvider>
