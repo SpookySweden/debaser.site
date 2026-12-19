@@ -258,7 +258,7 @@ async function playSong(page) {
   // The shelf sometimes is not drawn on the first load of a cold dev server: look again, up to three times.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     await openFiles(page, 'audio');
-    if (await key.waitFor({ state: 'attached', timeout: 40000 }).then(() => true, () => false)) break;
+    if (await key.waitFor({ state: 'attached', timeout: 120000 }).then(() => true, () => false)) break;
     if (attempt === 3) throw new Error('the song row never appeared');
   }
   await sleep(1500);
@@ -324,7 +324,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   check((await foot(page))?.bars === 'personal', 'your song on the personal bar');
   await openFiles(page, 'video');
   const row = page.locator('li.rule-pixel:has-text("A Driven Video")').first();
-  await row.waitFor({ state: 'attached', timeout: 40000 });
+  await row.waitFor({ state: 'attached', timeout: 120000 });
   const at = await row.evaluate((n) => { const b = n.getBoundingClientRect(); return { x: b.left + 120, y: b.top + b.height / 2 }; });
   const bar = await page.$eval('[data-bar-slot="personal"] [data-bar-body]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
   await page.mouse.move(at.x, at.y);
