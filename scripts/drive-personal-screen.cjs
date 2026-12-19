@@ -446,7 +446,13 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
 
   console.log('P6. your room is open and no song is on the personal bar: a video sent to the personal bar still shows its picture and SCREEN key, and the room keeps its own video');
   {
-    const p6 = await context.newPage();
+    // A clean browser: no song left on the personal bar by the steps above, which is the whole point of this step.
+    const ctx6 = await browser.newContext({ viewport: BASE_SIZE, deviceScaleFactor: BIG ? 0.8 : 1 });
+    await ctx6.addInitScript(seed, items);
+    await ctx6.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+    await ctx6.route(VIDEO + '*', (route) => route.continue());
+    if (THEME !== null) await ctx6.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+    const p6 = await ctx6.newPage();
     const p6Errors = [];
     p6.on('pageerror', (error) => p6Errors.push(error.message.split('\n')[0] + ' @ ' + String(error.stack ?? '').split('\n').slice(1, 4).join(' | ')));
     await openFiles(p6, 'video');
@@ -491,6 +497,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
     }
     if (p6Errors.length > 0) console.log('  -- P6 page errors (the mock room autoplays a YouTube page in a sandbox; told, not counted):', JSON.stringify(p6Errors.slice(0, 3)));
     await p6.close();
+    await ctx6.close();
   }
 
   check(pageErrors.length === 0, 'no page errors', JSON.stringify(pageErrors.slice(0, 3)));
