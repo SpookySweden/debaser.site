@@ -22,10 +22,17 @@ const { join, resolve } = require('node:path');
 const { findChrome } = require('./browser.cjs');
 
 const ROOT = resolve(__dirname, '..');
-const PORT = 3353;
+const PORT = 3365; // not drive-history-visits' 3353
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const OWN_SERVER = !args.includes('--base');
+if (!OWN_SERVER) {
+  const host = new URL(opt('--base', 'http://localhost')).hostname;
+  if (!['localhost', '127.0.0.1', '[::1]', '::1'].includes(host)) {
+    console.error(`refusing --base ${host}: this drive signs in and types, so it runs on a local mock server only`);
+    process.exit(2);
+  }
+}
 const BASE = opt('--base', `http://localhost:${PORT}`);
 const OUT = opt('--out', join('Temp', 'browse', 'spoken-names'));
 const ONLY = opt('--only', null);
@@ -210,6 +217,9 @@ async function ringless(page, limit = 70) {
   return { reached: seenKeys.size, bare };
 }
 
+let ringProbeDone = false;
+let walksRan = 0;
+
 const PAGES = [
   { name: 'board', path: '/forum' },
   { name: 'board as a visitor', path: '/forum', guest: true },
@@ -255,13 +265,15 @@ async function names(browser) {
         await page.locator(spot.press).first().click();
         await sleep(1200);
       }
+      // A step that never found its page is a FAILURE for the spot: judging whatever page is up instead would go green on the wrong page.
+      const stuck = [];
       for (const step of spot.steps ?? []) {
         if (step.click) await page.locator(step.click).first().click();
         else if (step.eval) await page.evaluate(step.eval);
         else if (step.fill) await page.fill(step.fill[0], step.fill[1]);
         else if (step.key) await page.keyboard.press(step.key);
-        else if (step.wait) await page.locator(step.wait).first().waitFor({ timeout: 90000 }).catch(() => console.log(`  ..  ${spot.name}: never saw ${step.wait}`));
-        else if (step.waitAttached) await page.locator(step.waitAttached).first().waitFor({ state: 'attached', timeout: 60000 }).catch(() => console.log(`  ..  ${spot.name}: never saw ${step.waitAttached}`));
+        else if (step.wait) await page.locator(step.wait).first().waitFor({ timeout: 90000 }).catch(() => stuck.push(step.wait));
+        else if (step.waitAttached) await page.locator(step.waitAttached).first().waitFor({ state: 'attached', timeout: 60000 }).catch(() => stuck.push(step.waitAttached));
         await sleep(900);
       }
       if (spot.then) {
@@ -283,7 +295,12 @@ async function names(browser) {
       const list = await unnamed(page);
       const fresh = list.filter((line) => !seen.has(line.replace(/ at \d+,\d+ \d+x\d+$/, '')));
       for (const line of list) seen.add(line.replace(/ at \d+,\d+ \d+x\d+$/, ''));
-      if (spot.walk && spot === PAGES.find((one) => one.walk)) {
+      if (stuck.length > 0) {
+        check(false, `${spot.name}: its page was reached (steps in order)`, `never saw ${stuck.join(', ')}`);
+        continue;
+      }
+      if (spot.walk && !ringProbeDone) {
+        ringProbeDone = true;
         // The instrument proved: a key made ringless on purpose, first in the page, must be listed, or a clean walk means nothing.
         await page.evaluate(() => {
           const probe = document.createElement('button');
@@ -298,6 +315,7 @@ async function names(browser) {
         await page.evaluate(() => document.querySelector('[data-ring-probe]')?.remove());
       }
       if (spot.walk) {
+        walksRan += 1;
         const walked = await ringless(page);
         check(walked.bare.length === 0 && walked.reached > 3, `${spot.name}: the keyboard reaches ${walked.reached} keys and each shows a ring`, walked.bare.length ? `${walked.bare.length} bare` : '');
         for (const line of walked.bare) console.log(`         bare: ${line}`);
@@ -309,6 +327,8 @@ async function names(browser) {
       await context.close();
     }
   }
+  // The keyboard walk's instrument is proved before the first walk that runs, whichever spots --spot chose; a walk with no proof is a failure.
+  check(walksRan === 0 || ringProbeDone, 'the keyboard walk was proved to hear a ringless key before it ran');
   console.log(`  unnamed controls, each counted once: ${total}`);
 }
 
