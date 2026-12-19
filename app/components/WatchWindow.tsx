@@ -41,8 +41,8 @@ import { noteComeBack, ownRoomState, subscribeToOwnRoom } from '../lib/watch/own
 import { noteRoomStart } from '../lib/watch/room-start';
 import { fitRoom, roomFitShape, subscribeToRoomFit } from '../lib/watch/room-fit';
 import { noRoomDevicesOffer, roomDevicesOffer, subscribeToRoomDevices } from '../lib/watch/room-devices-key';
-import { setRoomChatFolded, setRoomCogTarget, setRoomTitleTarget, useRoomChatFolded } from '../lib/watch/room-title-keys';
-import { ROOM_TITLE_KEY } from '../lib/watch/room-frame';
+import { setRoomChatFolded, setRoomCogTarget, setRoomTitleTarget, useRoomChatFolded, useRoomChatNew } from '../lib/watch/room-title-keys';
+import { ROOM_TITLE_KEY, ROOM_TITLE_KEY_PRESSED } from '../lib/watch/room-frame';
 import { askToSaveCanvas } from '../lib/watch/use-room-canvas';
 import { explain, NOTE } from '../lib/ui/explain';
 
@@ -624,10 +624,13 @@ function RoomWindow({
 /**
  * `[ CHAT ]` on the room window's title line (Luke, 2026-12-06, R1206-04: "chat needs to be collapsable with a new button that
  * sits with those ones"): folds the room's chat column away, and back. Kept in this browser (room-title-keys.ts). Filled while
- * the chat shows, as any key whose thing is open is.
+ * the chat shows, as any key whose thing is open is (`aria-expanded`, globals.css). Folded, it is plain until somebody else says
+ * something: then it is filled too and counts the lines, `[ CHAT 2 ]`, until the chat is brought back.
  */
 function RoomChatKey() {
   const folded = useRoomChatFolded();
+  const waiting = useRoomChatNew();
+  const fresh = folded ? waiting : 0;
   return (
     <button
       type="button"
@@ -636,12 +639,12 @@ function RoomChatKey() {
       onClick={() => setRoomChatFolded(!folded)}
       aria-expanded={!folded}
       aria-controls="room-chat-column"
-      aria-label={folded ? 'Show the chat' : 'Hide the chat'}
-      className={ROOM_TITLE_KEY}
-      {...explain(folded ? 'Brings the room\'s chat back beside the picture.' : 'Folds the room\'s chat away, so the picture takes the window\'s width.', 'Only on this browser. QUEUE is still on the music bar; while it is folded, the room\'s cog sits beside this key.')}
+      aria-label={!folded ? 'Hide the chat' : fresh === 0 ? 'Show the chat' : `Show the chat: ${fresh} new ${fresh === 1 ? 'line' : 'lines'}`}
+      className={fresh > 0 ? ROOM_TITLE_KEY_PRESSED : ROOM_TITLE_KEY}
+      {...explain(folded ? 'Brings the room\'s chat back beside the picture.' : 'Folds the room\'s chat away, so the picture takes the window\'s width.', 'Only on this browser. Folded, it counts the lines others say meanwhile. QUEUE is still on the music bar, and the room\'s cog sits beside this key.')}
       data-room-chat-key={folded ? 'folded' : 'open'}
     >
-      [ CHAT ]
+      {fresh > 0 ? `[ CHAT ${fresh > 99 ? '99+' : fresh} ]` : '[ CHAT ]'}
     </button>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import Link from 'next/link';
 import { followState, stopFollowing, subscribeToFollow } from '../lib/audio/follow';
@@ -35,7 +35,7 @@ import { useOwnDevices, type OwnPlaces } from '../lib/watch/use-own-devices';
 import { OWN_PLACE_ASK_MS, OWN_PLACE_KEEPS_MS } from '../lib/watch/own-devices';
 import { YouTubePlayable } from '../lib/watch/youtube-player';
 import { offerRoomDevices } from '../lib/watch/room-devices-key';
-import { useRoomChatFolded, useRoomCogTarget, useRoomTitleTarget, useRoomTitleWide } from '../lib/watch/room-title-keys';
+import { noteRoomChatSeen, setRoomChatNew, useRoomChatFolded, useRoomChatSeen, useRoomCogTarget, useRoomTitleTarget, useRoomTitleWide } from '../lib/watch/room-title-keys';
 import RoomDevicesWindow from './RoomDevicesWindow';
 import { ownRoomState, peekComeBack, subscribeToOwnRoom, takeComeBack } from '../lib/watch/own-room-client';
 import type { AudioTrack } from '../lib/audio/tracks';
@@ -2885,6 +2885,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
           live={live}
           nextTitle={live ? nextTitle : null}
           notInStep={live && officialOn && !archiveRead.waiting && entryId !== null ? { entryId, text: notInStepNote(serverOn) } : null}
+          folded={chatFolded}
         />
       )}
       {queueOpen ? (
@@ -2957,6 +2958,15 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             cogTarget,
           )
         : null}
+      {/* Its place is kept while the chat is open (nothing drawn in it): on a narrow title line a cog that came and went would move [ CHAT ] from under the pointer. */}
+      {!chatFolded && hasCog && keysOnTitle && cogTarget !== null
+        ? createPortal(
+            <span aria-hidden="true" className={`${ROOM_TITLE_KEY} invisible`}>
+              [ {ROOM_COG} ]
+            </span>,
+            cogTarget,
+          )
+        : null}
       {ended ? (
         <p className="text-label font-bold text-ink" role="status">
           {music ? 'THIS ROOM IS CLOSED.' : room.endedAt === null ? 'THIS STREAM WENT QUIET.' : 'STREAM ENDED.'}{' '}
@@ -3008,6 +3018,7 @@ function ChatPanel({
   live,
   nextTitle,
   notInStep,
+  folded,
 }: {
   read: WatchRoomRead;
   item: MediaItem | undefined;
@@ -3017,6 +3028,8 @@ function ChatPanel({
   nextTitle: string | null;
   /** A play the room can't keep in step (a platform's or a server's own player): its line, said once per play. */
   notInStep: { entryId: string; text: string } | null;
+  /** Folded away by `[ CHAT ]` on the title line: drawn, but out of sight. */
+  folded: boolean;
 }) {
   const identity = useRoomIdentity();
   const repository = getWatchRepository();
@@ -3078,11 +3091,38 @@ function ChatPanel({
   }, [read.messages, notes, shows]);
   const count = lines.length;
 
-  // The newest line stays in view as lines arrive.
-  useEffect(() => {
+  // The newest line stays in view as lines arrive, and is in view when the chat is unfolded: out of sight there is nothing to
+  // scroll. Before the screen is painted, so the chat never shows an old line first.
+  useLayoutEffect(() => {
     const list = listRef.current;
     if (list !== null) list.scrollTop = list.scrollHeight;
-  }, [count]);
+  }, [count, folded]);
+  // A picture sent in the chat takes its room once it has loaded (folded away it doesn't load at all): the list stays at its foot
+  // if that is where it was.
+  const atFoot = useRef(true);
+  const noteFoot = () => {
+    const list = listRef.current;
+    if (list !== null) atFoot.current = list.scrollHeight - list.scrollTop - list.clientHeight < 8;
+  };
+  const keepFoot = () => {
+    const list = listRef.current;
+    if (list !== null && atFoot.current) list.scrollTop = list.scrollHeight;
+  };
+
+  // What others say while the chat is folded away, counted for `[ CHAT 2 ]` on the title line: every line after the newest one
+  // this browser has had in sight, but your own (said from another device). The browser's own choice is what is asked, not
+  // `folded`, which is also false for the moment the window takes to be drawn: that moment must not count as having looked.
+  const putAway = useRoomChatFolded();
+  const seen = useRoomChatSeen(read.room.id);
+  const newest = read.messages.reduce((latest, message) => (message.createdAt > latest ? message.createdAt : latest), '');
+  const speaker = identity?.id ?? null;
+  const unseen = !putAway || seen === null ? 0 : read.messages.filter((message) => message.createdAt > seen && message.authorId !== speaker && shows('room_line', message.id, message.authorId, message.hidden)).length;
+  useEffect(() => {
+    // A room first met with its chat folded: what was said before you came is not new.
+    if (!putAway || seen === null) noteRoomChatSeen(read.room.id, newest);
+  }, [putAway, seen, newest, read.room.id]);
+  useEffect(() => setRoomChatNew(unseen), [unseen]);
+  useEffect(() => () => setRoomChatNew(0), []);
 
   /**
    * Room chat on DISCUSS (SPEC-room-chat-discuss.md): said over a MEDIA or KINO result, the line shows on that result's DISCUSS
@@ -3133,7 +3173,7 @@ function ChatPanel({
 
   return (
     <div className={ROOM_SIDE_BODY}>
-      <ol ref={listRef} className="max-h-72 min-h-24 overflow-y-auto text-prose text-ink sm:max-h-none sm:min-h-0 sm:flex-1" aria-label="Chat" aria-live="polite">
+      <ol ref={listRef} onScroll={noteFoot} onLoadCapture={keepFoot} className="max-h-72 min-h-24 overflow-y-auto text-prose text-ink sm:max-h-none sm:min-h-0 sm:flex-1" aria-label="Chat" aria-live="polite">
         {count === 0 ? <li className="text-label text-ink-quiet">NOTHING SAID YET.</li> : null}
         {lines.map((line) =>
           line.message !== null ? (

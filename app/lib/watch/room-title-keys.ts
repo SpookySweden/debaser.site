@@ -11,7 +11,8 @@ import { useSyncExternalStore } from 'react';
  * - where the keys go: the room window (WatchWindow.tsx) hands over a place on its title line, right of the room's name, and
  *   the room (WatchRoom.tsx) draws VIS, CANVAS and REMOTE there while it is not full screen and not floating; full screen,
  *   floating or on a phone they stay in the picture's corner as before (RoomCornerKeys.tsx);
- * - whether the room's chat column is folded away (`[ CHAT ]`), kept in this browser.
+ * - whether the room's chat column is folded away (`[ CHAT ]`), kept in this browser, and how many lines others have said in it
+ *   since it was last in sight (`[ CHAT 2 ]`).
  */
 
 let target: HTMLElement | null = null;
@@ -110,6 +111,92 @@ export function setRoomChatFolded(next: boolean): void {
     // A browser that keeps nothing still has the choice for this visit.
   }
   for (const listener of chatListeners) listener();
+}
+
+/* --- what was said while the chat was folded away -------------------------------------------------- */
+
+/**
+ * Room by room, when the newest line was said that this browser has had in sight ('' for a room with nothing said in it). Kept in
+ * this browser, because the fold is: a room come back to with its chat still folded says what was said meanwhile too.
+ */
+const SEEN_KEY = 'debaser.site.room-chat-seen.v1';
+/** The rooms remembered, the newest looked at last. */
+const SEEN_KEPT = 30;
+let seenBook: Record<string, string> | undefined;
+const seenListeners = new Set<() => void>();
+
+function readSeen(): Record<string, string> {
+  if (seenBook !== undefined) return seenBook;
+  let kept: unknown = null;
+  try {
+    kept = JSON.parse(window.localStorage.getItem(SEEN_KEY) ?? '{}');
+  } catch {
+    // Nothing kept, or nothing readable: every room is met for the first time.
+  }
+  seenBook = typeof kept === 'object' && kept !== null ? Object.fromEntries(Object.entries(kept).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {};
+  return seenBook;
+}
+
+function subscribeToSeen(listener: () => void): () => void {
+  seenListeners.add(listener);
+  // Another tab of this browser with the chat in sight: seen there is seen here.
+  const stored = (event: StorageEvent) => {
+    if (event.key !== SEEN_KEY) return;
+    seenBook = undefined;
+    listener();
+  };
+  window.addEventListener('storage', stored);
+  return () => {
+    seenListeners.delete(listener);
+    window.removeEventListener('storage', stored);
+  };
+}
+
+/** When the newest line this browser has had in sight in that room was said; null for a room it has never had open here. */
+export function useRoomChatSeen(roomId: string): string | null {
+  return useSyncExternalStore(
+    subscribeToSeen,
+    () => readSeen()[roomId] ?? null,
+    () => null,
+  );
+}
+
+/** The chat is in sight down to the line said at `at`. */
+export function noteRoomChatSeen(roomId: string, at: string): void {
+  // Read afresh: another tab of this browser may have written since.
+  seenBook = undefined;
+  const { [roomId]: was, ...others } = readSeen();
+  if (was === at) return;
+  seenBook = Object.fromEntries([...Object.entries(others), [roomId, at]].slice(-SEEN_KEPT));
+  try {
+    window.localStorage.setItem(SEEN_KEY, JSON.stringify(seenBook));
+  } catch {
+    // A browser that keeps nothing still counts for this visit.
+  }
+  for (const listener of seenListeners) listener();
+}
+
+/** How many lines others said while the chat was folded away: said by the room's chat, shown by `[ CHAT ]` on the title line. */
+let chatNew = 0;
+const newListeners = new Set<() => void>();
+
+export function setRoomChatNew(next: number): void {
+  if (next === chatNew) return;
+  chatNew = next;
+  for (const listener of newListeners) listener();
+}
+
+function subscribeToNew(listener: () => void): () => void {
+  newListeners.add(listener);
+  return () => newListeners.delete(listener);
+}
+
+export function useRoomChatNew(): number {
+  return useSyncExternalStore(
+    subscribeToNew,
+    () => chatNew,
+    () => 0,
+  );
 }
 
 /* --- a desktop, where the keys sit on the title line ---------------------------------------------- */
