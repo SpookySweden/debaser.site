@@ -3758,6 +3758,10 @@ let ringNo = 0;
 let ringSeen = new Int32Array(0);
 let ringUnder = new Uint32Array(0);
 let ringLit = new Float32Array(0);
+/** RT2 rule 3: the cells a small world's moon holds this frame (stamped `heldNo`); no near orbit dot is laid over them. Only with the readable sky on. */
+let moonHold = false;
+let heldNo = 0;
+let heldCells = new Uint32Array(0);
 /** The body on the ring: its mean anomaly, its ink, its light (0 to 1) and its disc's radius in cells. */
 const onRing = { m: 0, e: 0, ink: 0, light: 0, disc: 0 };
 const NEAR_ARC_TILT = 0.25;
@@ -4281,6 +4285,11 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   state.drawnSize = size;
   // READABLE AT TRUE SIZE (RT2): with the true sun on, and only then.
   const readable = readableIn(state);
+  moonHold = readable;
+  if (readable) {
+    if (heldCells.length < w * h) heldCells = new Uint32Array(w * h);
+    heldNo = (heldNo + 1) >>> 0 || 1;
+  }
   STRETCH_HUNG.planet = null;
   const orbitsShown = num(values, 'orbits') / 100;
   const glow = (num(values, 'glow') / 100) * (1 + GLOW_SWELL * state.swell);
@@ -5193,6 +5202,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
               const under = pixels[mhy * w + mhx];
               moonCell = mix(under === 0 ? farGround : under, moonCell, Math.min(1, shown * 1.5) * Math.min(1, fade));
               pixels[mhy * w + mhx] = 0;
+              heldCells[mhy * w + mhx] = heldNo; // (its sisters' near rails go round it, not over it)
             }
             farCell(farCells, pixels, w, h, mhx, mhy, moonCell);
           }
@@ -5355,6 +5365,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     for (; glintNext < glintOrder.length && glintDepth[glintOrder[glintNext]] >= depth; glintNext += 1) {
       const g = glintOrder[glintNext];
       const i = glintAt[g];
+      if (moonHold && glintOver[g] >= 0 && heldCells[i] === heldNo) continue; // (RT2: a near orbit dot goes round a small world's moon, as round a drawn one)
       pixels[i] = glintOver[g] < 0 || pixels[i] === 0 ? glintCol[g] : mix(pixels[i], glintInk[g] || white, glintOver[g]);
     }
   };
