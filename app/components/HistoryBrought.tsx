@@ -159,7 +159,7 @@ export function BringIn({ canKeep, held, signedOut }: { canKeep: boolean; held: 
             {SOURCES_IN.some((source) => (held[source] ?? 0) > 0) ? (
               <div className="flex flex-wrap items-center gap-1" data-history-bring-erase>
                 {SOURCES_IN.filter((source) => (held[source] ?? 0) > 0).map((source) => (
-                  <button key={source} type="button" onClick={() => void erase(source)} onBlur={() => setConfirming(null)} className={PLATE} data-history-erase-source={source} {...explain(`Erases the ${SOURCE_WORDS[source].toLowerCase()} lines you brought in.`, 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
+                  <button key={source} type="button" onClick={() => void erase(source)} onBlur={() => setConfirming(null)} className={PLATE} data-history-erase-source={source} {...explain(`Erases the ${SOURCE_WORDS[source].toLowerCase()} lines you brought in${source === 'youtube' ? ', and every YouTube video on your Watch Later' : ''}.`, 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
                     {confirming === source ? `[ YES, ERASE ${SOURCE_WORDS[source]} ]` : `[ ERASE ${SOURCE_WORDS[source]} ]`}
                   </button>
                 ))}

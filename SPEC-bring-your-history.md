@@ -1,6 +1,6 @@
 # SPEC: your real YouTube and browser history, and WATCH LATER, on the site (Luke, 2026-12-17, Lane 2)
 
-Status: written from his answers; no page built yet. The database part is applied (migration `20261217161318_history_import.sql`, Luke, 2026-12-17: "Yes, add them"): the tables for steps 1 and 2 exist and are empty.
+Status: step 1 is live (2026-12-18). Step 2, the list itself, is built (2026-12-19, below; what of it is still to come is listed there). The database part is applied (migration `20261217161318_history_import.sql`, Luke, 2026-12-17: "Yes, add them"): the tables for steps 1 and 2 exist and are empty.
 
 ## Luke's words
 "i also want my real youtube and browser history in the sites history for the purposes of media reccomendation, accessability, and the
@@ -98,6 +98,15 @@ Size, a guess to be measured: 100,000 lines is about 50 MB.
 ## Steps (one push each; /privacy changes in the same push as what it describes)
 1. The file way for YouTube into HISTORY, and HISTORY's ARRANGE BY and SHOW rows. (Database 1 and 3.)
 2. WATCH LATER: the list, the card key, the file import. (Database 2. After DENSITY is off the cards.)
+   Built 2026-12-19 (`app/lib/watch-later/`, `WatchLaterShelf.tsx`, `WatchLaterKey.tsx`): [ WATCH LATER ] at the top of MEDIA
+   (`/media?home=later`) and under YOURS in the MEDIA window, one list, newest saved first, drawn with MEDIA's own cards (a plain card
+   where MEDIA has none: an article, a podcast, a Twitch channel); [ WATCH LATER ] behind a card's three dots, under MORE in the window,
+   and on a DENSE line; × on a picture takes one off and PUT BACK undoes it; names for what came from YouTube's file, asked of YouTube
+   once each; GONE on what YouTube no longer shows (its "no such video" only: a video kept off other sites, a private one, or no
+   answer marks nothing, and is asked again on a later visit). Default taken, Luke may reverse it: PAUSE does not stop a save made by hand (it is
+   a press, not the site writing things down); FORGET THIS SITE does. ERASE YOUTUBE now takes YouTube's lines only.
+   Still to come: the same list in QUEUE; the key on the bars, in HISTORY, on KINO and server titles and on the phone; finished
+   videos moving to DONE; the SOURCE / KIND / CHANNEL / LENGTH rows and his own order by dragging; PLAY ALL and QUEUE ALL.
 3. The extension's browser history and by-itself reading. A new extension version: Luke uploads it to the Edge store himself.
 4. The suggestions learn from it, measured on made-up history before and after.
 

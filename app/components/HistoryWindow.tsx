@@ -524,8 +524,8 @@ function VisitRow({ visit, open, onToggle, onSaid }: { visit: Visit; open: boole
     try {
       session.enqueue(link, 'end');
       setFault(null);
-    } catch {
-      setFault('YOUR QUEUE IS FULL.');
+    } catch (failure) {
+      setFault(failure instanceof Error ? failure.message : 'IT COULD NOT BE QUEUED.');
     }
   };
   const toBar = (element: HTMLElement | null) => {

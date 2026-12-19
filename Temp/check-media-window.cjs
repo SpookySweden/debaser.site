@@ -158,7 +158,7 @@ const yours = read('app/components/MediaWindowYours.tsx');
 assert.match(win, /data-media-window-yours-key/, 'the window draws the YOURS key');
 assert.match(win, /aria-controls=\{MEDIA_WINDOW_YOURS_ID\}/, 'the YOURS key names what it opens');
 assert.match(win, /hidden=\{watched !== null \|\| titled !== null \|\| art \|\| yoursOpen\}/, 'YOURS (and TITLE, STREAM ART) stand in the grid\'s place, the feed kept underneath');
-for (const list of ["'up-next'", "'playlists'", "'kept'", "'history'", "'youtube'"]) assert.ok(yours.includes(`list: ${list}`), `YOURS has ${list}`);
+for (const list of ["'up-next'", "'later'", "'playlists'", "'kept'", "'history'", "'youtube'"]) assert.ok(yours.includes(`list: ${list}`), `YOURS has ${list}`);
 assert.match(yours, /useState<YoursList>\('up-next'\)/, 'it opens on UP NEXT (coordinator-1206, 2026-12-06)');
 assert.match(yours, /<QueuePlaylists key=\{chosen\.id\} only=\{chosen\.id\} \/>/, "a playlist's songs are QUEUE's own list, not a copy");
 assert.match(yours, /<QueuedCard /, "UP NEXT is WATCHING's own queue card");
@@ -167,7 +167,7 @@ assert.match(yours, /<WebYouTubeHome /, "YOUR YOUTUBE is the MEDIA page's own");
 assert.match(yours, /page\.ownerId === me/, 'KEPT lists your own pages only');
 assert.match(yours, /user !== null && user\.email !== ''/, "a room's guest (no address) is not an account");
 assert.match(yours, /ACCOUNT_GIVES\.map/, 'signed out it says what an account adds, in the ACCOUNT window\'s words');
-assert.match(yours, /NEEDS_ACCOUNT: readonly YoursList\[\] = \['playlists', 'kept', 'youtube'\]/, 'signed out, UP NEXT and HISTORY still show; only PLAYLISTS, KEPT and YOUR YOUTUBE ask for an account (coordinator-1206, (C))');
+assert.match(yours, /NEEDS_ACCOUNT: readonly YoursList\[\] = \['later', 'playlists', 'kept', 'youtube'\]/, 'signed out, UP NEXT and HISTORY still show; only PLAYLISTS, KEPT and YOUR YOUTUBE ask for an account (coordinator-1206, (C))');
 // QUEUE's own list, borrowed with `only`: without it, it starts shut and lists every playlist, as before.
 const queueLists = read('app/components/QueuePlaylists.tsx');
 assert.match(queueLists, /useState<string \| null>\(only \?\? null\)/, 'QueuePlaylists without `only` starts with nothing open');

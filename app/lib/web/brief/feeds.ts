@@ -47,7 +47,8 @@ export const SHELF_LIFE_MS: Readonly<Record<ReadingKind, number>> = {
  *   of those hosts with that path shape; its query and fragment are dropped (they are the outlet's tracking:
  *   `?at_medium=RSS`, `?traffic_source=rss`, `?maca=`), and it is rebuilt from the host and path alone.
  * - `open`: Hacker News and Lobsters link anywhere on the web (Luke's decision 2A, 2026-11-16): the story's own address
- *   is kept when `openLink` passes it, and the row names that site. Never fetched, never framed, never a picture.
+ *   is kept when `openLink` passes it, and the row names that site. Never framed, and the feed gives no picture: SERVER opens the story once, on its own time,
+ *   for the picture its page names (pictures/helper.ts; Luke, 2026-12-17: "Yes, all stories").
  * - `thumbHost` + `thumbPath`: the one picture host and path shape a feed's picture may have; anything else is dropped
  *   and the row draws no picture. The picture's query is dropped too, unless `thumbQuery` (a pattern for the whole
  *   query, anchored when used) names the exact `?` part its pictures need: the Guardian's signed one (cut, it answers
