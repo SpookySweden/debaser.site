@@ -99,7 +99,11 @@ export function sourcesOfSite(site: string): string[] {
   const host = bare(site);
   const found = new Set<string>();
   for (const [platform, addresses] of Object.entries(PLATFORM_HOSTS)) {
-    if (on(host, [...addresses.hosts, ...(addresses.pageHosts ?? [])])) found.add(platform);
+    // The FIRST platform that lists the host owns it: AUDIOBOOKS lists archive.org only as its picture host, so a match-every-platform loop made every archive.org page an audiobook.
+    if (on(host, [...addresses.hosts, ...(addresses.pageHosts ?? [])])) {
+      found.add(platform);
+      break;
+    }
   }
   if (found.has('standard_ebooks') || found.has('ipfs')) found.add('books');
   if (on(host, [ARXIV_PAGE_HOST, EUROPE_PMC_PAGE_HOST])) found.add('paper');

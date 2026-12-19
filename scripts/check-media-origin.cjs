@@ -71,10 +71,15 @@ ok(has('www.theguardian.com', 'news'), 'www.theguardian.com is NEWS');
 ok(has('arxiv.org', 'paper') && has('europepmc.org', 'paper'), 'arxiv.org and europepmc.org are PAPERS');
 ok(has('annas-archive.gd', 'anna') && has('annas-archive.pk', 'anna'), "an Anna's Archive mirror is ANNA'S ARCHIVE");
 ok(has('openlibrary.org', 'books') && has('standardebooks.org', 'books') && has('4everland.io', 'books'), 'BOOKS keeps openlibrary.org, standardebooks.org and 4everland.io');
+same(o.sourcesOfSite('archive.org'), ['internet_archive'], 'archive.org is exactly INTERNET ARCHIVE (AUDIOBOOKS lists it only as its picture host)');
+same(o.sourcesOfSite('web.archive.org'), ['internet_archive'], 'web.archive.org is exactly INTERNET ARCHIVE');
+same(o.sourcesOfSite('librivox.org'), ['audiobooks'], 'librivox.org is exactly AUDIOBOOKS');
 same(o.sourcesOfSite('example.org'), [], 'a site no source claims is in no source');
 same(o.sourcesOfSite('notarchive.org'), [], "a host that only ends in another source's name is not that source");
 const archiveCards = [{ title: 'A Prelinger film', site: 'archive.org', kind: 'video' }, { title: 'Other', site: 'example.org', kind: 'page' }, { title: 'A Guardian piece', site: 'www.theguardian.com', kind: 'page' }, { title: 'A TMDB page', site: 'www.themoviedb.org', kind: 'page' }];
 same(titles(o.cardsFor(archiveCards, ask({ source: 'internet_archive' }), (c) => o.kindOfCard(c.kind))), ['A Prelinger film'], 'INTERNET ARCHIVE keeps the archive.org page (the in: word is not in the host)');
+const audioCards = [{ title: 'A Prelinger film', site: 'archive.org', kind: 'video' }, { title: 'A LibriVox reading', site: 'librivox.org', kind: 'page' }];
+same(titles(o.cardsFor(audioCards, ask({ source: 'audiobooks' }), (c) => o.kindOfCard(c.kind))), ['A LibriVox reading'], 'AUDIOBOOKS keeps only the LibriVox card, not the archive.org film');
 same(titles(o.cardsFor(archiveCards, ask({ source: 'news' }), (c) => o.kindOfCard(c.kind))), ['A Guardian piece'], 'NEWS keeps the Guardian page');
 same(titles(o.cardsFor(archiveCards, ask({ source: 'kino' }), (c) => o.kindOfCard(c.kind))), ['A TMDB page'], 'KINO keeps a themoviedb.org card');
 /* the reader's own kept pages show, private or not; other people's only when not private */
