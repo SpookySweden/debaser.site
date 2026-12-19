@@ -4667,7 +4667,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     // brightening as you fall toward it (`beacons.ts` `glareFor`: in as the SPARK goes, out as the HALO opens). Only a sun drawn
     // gearG times farther in the frame (`spread`: the gear on, not the followed sun); gear off, nothing here runs.
     if (BEACONS.on && state.features.omega && spread && sunInFront && how !== DWARF) {
-      const cells = glareFor(stageR, k, gearG, system.radius / state.span, kelvinOf(system.heat), GLARE_CELLS);
+      const cells = glareFor(stageR, k, gearG, state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), GLARE_CELLS);
       const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
       for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));
     }
