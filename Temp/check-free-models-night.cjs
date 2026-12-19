@@ -163,7 +163,7 @@ const ok = (value, what) => same(Boolean(value), true, what);
   /* ------------------------------------------------------------------ only a free PC */
   fs.writeFileSync(path.join(lane, 'remote-lane.cjs'), "exports.choose = () => ({ where: 'pc' });\n");
   const probe = (over) => night.pcFree({ heavy: lane, pc: { probe: async () => over && { steam: 0, league: false, ...over } } });
-  same(await Promise.all([probe({}), probe(null), probe({ steam: 480 }), probe({ league: true })]), [true, false, false, false], 'on, and no game on it');
+  same(await Promise.all([probe({}), probe(null), probe({ steam: 480 }), probe({ league: true }), probe({ crimson: true })]), [true, false, true, false, false], 'on, and no game on it');
   fs.writeFileSync(path.join(lane, 'remote-lane.cjs'), "exports.choose = () => ({ where: 'server' });\n");
   same(await probe({}), false, "not while the lane would not send it there (another session's job)");
   fs.writeFileSync(path.join(lane, 'remote-lane.cjs'), "exports.choose = () => ({ where: 'pc' });\n");

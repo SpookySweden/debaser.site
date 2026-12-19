@@ -349,7 +349,7 @@ export type Root = {
   /** AUTO's ladder: when this frame's first step began (-1: none yet). */
   frameFrom: number;
   /** 7c, THE AIM: the dot a roll of the wheel is aimed at (the zoom keeps it under the pointer, or `dx`, `dy` cells off it; -1: none was near), where the pointer was, and when it last rolled. */
-  aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number } | null;
+  aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number; follow?: boolean } | null;
   /** Aimed at a galaxy of another height, the zoom reads otherwise though the picture is the same (`lift.ts`): what goes by the zoom alone (the haze, the light) takes this (a logarithm) off it, easing to nothing. */
   lag: number;
 };
@@ -568,11 +568,15 @@ export function stepCyclical(state: CyclicalState, values: Values, env: EngineEn
   const k = panesShown(state);
   steer(state, values, env, k);
   if (k === 1) {
+    const was = followed(state, env);
     stepPane(state, values, env, 0, now, lowView(env.w, env.h, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state))));
     // (After the step: the spread of the moment it moved to.)
+    if (was !== null) follow(state, was);
     floorCam(root, spreadOf(state));
     return;
   }
+  // (Over PARALLEL's panes there is no camera to follow with.)
+  root.aim = null;
   for (let i = 0; i < k; i += 1) {
     const box = paneBox(env.w, env.h, k, i);
     stepPane(i === 0 ? state : state.panes[i - 1], values, { ...env, w: box.bw, h: box.bh }, i, now, viewAt(box.bw, box.bh, HOME_CAM));
@@ -2364,6 +2368,45 @@ export const focusDot = (state: CyclicalState, i: number): boolean => focusOn(st
  */
 export const GRIP = { mix: 0.35, keep: 0.875, least: 0.05, click: 2 };
 
+type Followed = { dot: number; n: number; x: number; y: number; k: number };
+
+/**
+ * THE FOLLOW BETWEEN ROLLS: the galaxy rolled on, where it is before the web steps, while the pointer stays on it; null: none.
+ * Each galaxy moves along its thread, and the spread (GL6b) draws that move up to 3 times longer, so one rolled on slid out from
+ * under a still pointer. It is followed only while the camera is being sent to keep it there: a drag, a glide, a click's glide, an
+ * arrow, a flight or home sends it elsewhere, and any of them lets go. Followed, the aim does not run out (`AIM.hold`), so rolling
+ * back out keeps it too.
+ */
+function followed(state: CyclicalState, env: EngineEnv): Followed | null {
+  const { root, rails } = state;
+  const aim = root.aim;
+  if (aim === null || aim.dot < 0) return null;
+  const p = env.pointer;
+  const now = CYCLICAL_CLOCK.now();
+  const still = p !== null && !p.down && Math.hypot(p.x - aim.px, p.y - aim.py) <= AIM.moved && rails.matterIn[aim.dot] !== 1;
+  // (Let go of, it runs out as before. Followed the step before, a tab left for a minute does not let go of it.)
+  if (!still || root.glide !== null || (aim.follow !== true && now - aim.at > AIM.hold)) {
+    aim.follow = false;
+    return null;
+  }
+  const sent = dotAt(state, aim.dot, env, root.camTo);
+  aim.follow = Math.hypot(sent.x - aim.px - aim.dx, sent.y - aim.py - aim.dy) <= AIM.moved;
+  if (!aim.follow) return null;
+  aim.at = now;
+  return { dot: aim.dot, n: state.n, x: rails.matterX[aim.dot], y: rails.matterY[aim.dot], k: spreadOf(state) };
+}
+
+/** The camera, and where it eases to, moved with the galaxy followed (its own move and the spread's): it keeps its cell. */
+function follow(state: CyclicalState, was: Followed): void {
+  const { root, rails } = state;
+  // (A new universe: none of its galaxies is the one followed.)
+  if (state.n !== was.n || rails.matterIn[was.dot] === 1) return;
+  const by = was.k / spreadOf(state);
+  const moved = (cam: Cam): Cam => ({ ...cam, x: fold(rails.matterX[was.dot] - nearOn(was.x - cam.x, W) * by, W), y: fold(rails.matterY[was.dot] - nearOn(was.y - cam.y, H) * by, H) });
+  root.cam = moved(root.cam);
+  root.camTo = moved(root.camTo);
+}
+
 /** GL6b: never nearer out than the whole universe (1/k), as BACK draws it in. */
 function floorCam(root: Root, k: number): void {
   const least = 1 / k;
@@ -2508,6 +2551,8 @@ function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: numbe
   // (Nearer already than the wheel goes, a galaxy going by, it is not sent back out by a roll in.)
   // (GL6b: the floor is 1/k, the whole universe however far it has spread.)
   const z = by > 1 ? Math.max(t.z, Math.min(most, t.z * by)) : Math.max(1 / k, t.z * by);
+  // (All the way out the galaxy rolled on is let go of: where home draws it under the pointer still, the follow would take the view off home.)
+  if (z * k <= 1 + 1e-9) root.aim = null;
   // Zoomed all the way out on the calm background, the view goes home, unless you have dragged it elsewhere.
   if (z * k <= 1 + 1e-9 && !root.sandbox.on && !root.roamed) {
     root.camTo = { ...HOME_CAM, z: 1 / k, lift: t.lift };
@@ -2685,6 +2730,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
 /** The camera sent home, wherever the web was dragged to. */
 function goHome(state: CyclicalState): void {
   state.root.camTo = { ...HOME_CAM, lift: state.root.cam.lift };
+  state.root.aim = null;
   state.root.roamed = false;
   letWebGo(state);
 }

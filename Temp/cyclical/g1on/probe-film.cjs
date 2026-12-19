@@ -179,8 +179,9 @@ function makeRun(dotPick, scenarioSeed) {
 
 /** Where the picked thing is on the screen right now, for each layer that shows it (cells), or []. */
 let probes = 0;
-function locate(run) {
-  if (probes < 6 && run.state.cosmos && run.state.rung === 'cosmos' && run.pickDot >= 0) { const a = S.dotAt(run.state.cosmos, run.pickDot, run.env); const d = Math.hypot(a.x - run.env.pointer.x, a.y - run.env.pointer.y); if (d > 2) { probes += 1; const e = run.state.dot; const b = e >= 0 ? S.dotAt(run.state.cosmos, e, run.env) : null; console.log(`PROBE pick ${run.pickDot} at ${a.x.toFixed(1)},${a.y.toFixed(1)} | engine dot ${e} at ${b ? b.x.toFixed(1) + ',' + b.y.toFixed(1) : '-'} | pointer ${run.env.pointer.x},${run.env.pointer.y} | zoom ${run.state.cosmos.root.cam.z.toFixed(2)}`); } }
+function locate(run) { return locateReal(run); }
+function locateReal(run) {
+  if (probes < 400 && (probes += 0.0, true) && run.state.cosmos && run.state.rung === 'cosmos' && run.pickDot >= 0) { const a = S.dotAt(run.state.cosmos, run.pickDot, run.env); const d = Math.hypot(a.x - run.env.pointer.x, a.y - run.env.pointer.y); if (d > 1.2) { probes += 1; if (probes % 40 !== 1) return locateReal(run); const e = run.state.dot; const b = e >= 0 ? S.dotAt(run.state.cosmos, e, run.env) : null; console.log(`PROBE pick ${run.pickDot} at ${a.x.toFixed(1)},${a.y.toFixed(1)} | engine dot ${e} at ${b ? b.x.toFixed(1) + ',' + b.y.toFixed(1) : '-'} | pointer ${run.env.pointer.x},${run.env.pointer.y} | zoom ${run.state.cosmos.root.cam.z.toFixed(2)} camTo ${run.state.cosmos.root.camTo.z.toFixed(2)} | aim ${JSON.stringify(run.state.cosmos.root.aim)} | f ${run.state.cosmos.rails.f.toFixed(5)} | t ${run.frame ?? run.i ?? '?'}`); } }
   const { state, env } = run;
   const out = [];
   const cosmos = state.cosmos;
