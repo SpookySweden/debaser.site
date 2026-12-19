@@ -728,7 +728,18 @@ export type Fate = {
   omega: [Float64Array | null, Float64Array | null];
   t1: [Float64Array | null, Float64Array | null];
   quarter: [Float64Array | null, Float64Array | null];
+  /**
+   * GALAXY-LIFE 20.12, by spread: per side and per pair of neighbouring rings `r0`, how many stars the second ring's star index runs ahead of the
+   * first's (`floor` of the angle gap in steps), and a table of cells (r0, first ring's star, which of the two second-ring stars): 1 where the
+   * cell is SPLIT, that is where its four stars do not stay together (at the key nearest `apo`, or at the last key, the greatest distance
+   * between any two of their fated shifts is more than `FATE.split` radii). A split grain takes ONE star whole (the heaviest of its four weights).
+   */
+  fl: [Int16Array | null, Int16Array | null];
+  split: [Uint8Array | null, Uint8Array | null];
 };
+
+/** GALAXY-LIFE 20.12: how far apart a grain's four stars may end up, in disc radii, before the grain takes one of them whole. */
+export const FATE = { split: 0.5 };
 
 /** W's window: eased from 0 at ln 1.3 to 1 at ln 2 of how far a star is flung from its ring's radius (out or in). */
 const FATE_LO = Math.log(1.3);
@@ -749,10 +760,11 @@ function turnOn(t: number, p: number, h: number): number {
  * fate less the first, where above 0), and each ring's turning rate, T1 and quarter turn. A generator (it yields the rings done), so no slice
  * is long; `fateOf` runs it through. Pure in the tide and the two pass moments.
  */
-export function* fateSteps(tide: Tide, moments: { pass1: number; pass2: number }): Generator<number, Fate, void> {
+export function* fateSteps(tide: Tide, moments: { pass1: number; pass2: number; apo?: number }): Generator<number, Fate, void> {
   const { pass1, pass2 } = moments;
+  const apo = moments.apo ?? 0.5 * (pass1 + pass2);
   const short = pass2 <= pass1 + 1e-9;
-  const fate: Fate = { pass1, pass2: short ? pass1 : pass2, w1: [null, null], w2: [null, null], omega: [null, null], t1: [null, null], quarter: [null, null] };
+  const fate: Fate = { pass1, pass2: short ? pass1 : pass2, w1: [null, null], w2: [null, null], omega: [null, null], t1: [null, null], quarter: [null, null], fl: [null, null], split: [null, null] };
   const kn = tide.keys;
   const lastKey = tide.keyF[kn - 1];
   let done = 0;
@@ -805,12 +817,41 @@ export function* fateSteps(tide: Tide, moments: { pass1: number; pass2: number }
     fate.omega[side] = omega;
     fate.t1[side] = t1;
     fate.quarter[side] = quarter;
+    // 20.12: which cells are SPLIT. A cell is (r0, the first ring's star, which of the two second-ring stars): the second ring's star index
+    // runs ahead of the first's by `fl` or `fl + 1`. Its four stars are split when, at the key nearest `apo` or at the last key, the greatest
+    // distance between any two of their fated shifts is more than `FATE.split` radii.
+    const step = TAU / TIDE.round;
+    const fl = new Int16Array(TIDE.rings - 1);
+    const split = new Uint8Array((TIDE.rings - 1) * TIDE.round * 2);
+    let kA = 0;
+    for (let k = 0; k < kn; k += 1) if (Math.abs(tide.keyF[k] - apo) < Math.abs(tide.keyF[kA] - apo)) kA = k;
+    const moments2 = [tide.keyF[kA], lastKey];
+    const radius = s.disc.radius;
+    const sh = [new Float64Array(3), new Float64Array(3), new Float64Array(3), new Float64Array(3)];
+    fate.fl[side] = fl;
+    fate.split[side] = split;
+    for (let r0 = 0; r0 < TIDE.rings - 1; r0 += 1) {
+      fl[r0] = Math.floor((t1[r0] + s.ringOff[r0] - t1[r0 + 1] - s.ringOff[r0 + 1]) / step);
+      for (let ja = 0; ja < TIDE.round; ja += 1) {
+        for (let b = 0; b < 2; b += 1) {
+          const jb = (((ja + fl[r0] + b) % TIDE.round) + TIDE.round) % TIDE.round;
+          const stars = [r0 * TIDE.round + ja, r0 * TIDE.round + ((ja + 1) % TIDE.round), (r0 + 1) * TIDE.round + jb, (r0 + 1) * TIDE.round + ((jb + 1) % TIDE.round)];
+          let far = 0;
+          for (const f of moments2) {
+            for (let q = 0; q < 4; q += 1) starFated(tide, fate, f, side, stars[q], sh[q]);
+            for (let p = 0; p < 4; p += 1) for (let q = p + 1; q < 4; q += 1) far = Math.max(far, Math.hypot(sh[p][0] - sh[q][0], sh[p][1] - sh[q][1], sh[p][2] - sh[q][2]));
+          }
+          split[(r0 * TIDE.round + ja) * 2 + b] = far > FATE.split * radius ? 1 : 0;
+        }
+      }
+      if (r0 % 3 === 2) yield done;
+    }
   }
   return fate;
 }
 
 /** The fate table, made in one go (a caller that does not slice). */
-export function fateOf(tide: Tide, moments: { pass1: number; pass2: number }): Fate {
+export function fateOf(tide: Tide, moments: { pass1: number; pass2: number; apo?: number }): Fate {
   const it = fateSteps(tide, moments);
   for (;;) {
     const r = it.next();
@@ -860,10 +901,55 @@ export function starFated(tide: Tide, fate: Fate, f: number, disc: 0 | 1, star: 
 }
 
 /**
- * GL8a TIDE LINE 2 (20.11): how far a grain at (`radius`, `angle`) has moved at moment `f`, BY FATE: add it to the grain's own place. On each of its
- * two rings it is tied to the two stars that were really at its angle at the first pass (the star that started at `angle - T1`), `tideAt`'s
- * weights, FIXED for the whole event; it takes the weighted mean of those four stars' fated shifts. So it moves at the speed of stars, and a
- * quiet disc is still. Inside the first ring and past the last, as `tideAt`. A disc with no stars gives 0.
+ * A grain's four stars and weights (GALAXY-LIFE 20.11, `tideAt`'s weights, FIXED for the whole event), and whether its cell is SPLIT (20.12), into
+ * the shared scratch `CELL`: [ring0, ring1, star a0, a1, b0, b1 (star indices), weights wa0, wa1, wb0, wb1 (fade applied), split (0 or 1)].
+ */
+const CELL = new Float64Array(11);
+function cellOf(fate: Fate, s: Side, disc: 0 | 1, radius: number, angle: number): void {
+  const rf = Math.min(TIDE.rings - 1, Math.max(0, (radius - s.ringR[0]) / ((s.ringR[TIDE.rings - 1] - s.ringR[0]) / (TIDE.rings - 1))));
+  const fade = radius < s.ringR[0] ? Math.max(0, radius / s.ringR[0]) : 1;
+  const r0 = Math.min(TIDE.rings - 2, Math.floor(rf));
+  const wr = rf - r0;
+  const step = TAU / TIDE.round;
+  const t1 = fate.t1[disc] as Float64Array;
+  const ua = (angle - t1[r0] - s.ringOff[r0]) / step;
+  const ub = (angle - t1[r0 + 1] - s.ringOff[r0 + 1]) / step;
+  const ja = Math.floor(ua);
+  const jb = Math.floor(ub);
+  const wa = ua - ja;
+  const wb = ub - jb;
+  const a0 = (((ja % TIDE.round) + TIDE.round) % TIDE.round);
+  const b0 = (((jb % TIDE.round) + TIDE.round) % TIDE.round);
+  CELL[0] = r0;
+  CELL[1] = r0 + 1;
+  CELL[2] = r0 * TIDE.round + a0;
+  CELL[3] = r0 * TIDE.round + ((a0 + 1) % TIDE.round);
+  CELL[4] = (r0 + 1) * TIDE.round + b0;
+  CELL[5] = (r0 + 1) * TIDE.round + ((b0 + 1) % TIDE.round);
+  CELL[6] = (1 - wr) * (1 - wa) * fade;
+  CELL[7] = (1 - wr) * wa * fade;
+  CELL[8] = wr * (1 - wb) * fade;
+  CELL[9] = wr * wb * fade;
+  const fl = (fate.fl[disc] as Int16Array)[r0];
+  const which = Math.min(1, Math.max(0, jb - ja - fl));
+  CELL[10] = (fate.split[disc] as Uint8Array)[(r0 * TIDE.round + a0) * 2 + which];
+}
+
+/** GALAXY-LIFE 20.12: whether a grain at (`radius`, `angle`) is SPLIT (its four stars do not stay together, so it takes one star whole). */
+export function grainSplit(tide: Tide, fate: Fate, disc: 0 | 1, radius: number, angle: number): boolean {
+  const s = tide.sides[disc];
+  if (!s || s.stars === 0 || !fate.w1[disc]) return false;
+  cellOf(fate, s, disc, radius, angle);
+  return CELL[10] === 1;
+}
+
+/**
+ * GL8a TIDE LINE 2 (20.11, 20.12): how far a grain at (`radius`, `angle`) has moved at moment `f`, BY FATE: add it to the grain's own place. On each
+ * of its two rings it is tied to the two stars that were really at its angle at the first pass (the star that started at `angle - T1`),
+ * `tideAt`'s weights, FIXED for the whole event; it takes the weighted mean of those four stars' fated shifts. So it moves at the speed of stars,
+ * and a quiet disc is still. A grain whose four stars do not stay together (its cell is SPLIT: 20.12) takes ONE star whole instead, the one with
+ * the greatest of its four weights (a tie: the lower star index): the weighted middle of stars that flew apart is a place no star is. Inside the first
+ * ring and past the last, as `tideAt`. A disc with no stars gives 0.
  */
 export function tideFated(tide: Tide, fate: Fate, f: number, disc: 0 | 1, radius: number, angle: number, out: number[] | Float64Array): number[] | Float64Array {
   out[0] = out[1] = out[2] = 0;
@@ -871,29 +957,35 @@ export function tideFated(tide: Tide, fate: Fate, f: number, disc: 0 | 1, radius
   if (!s || s.stars === 0 || !fate.w1[disc]) return out;
   const { k0, w } = timeOf(tide, f);
   const g = Math.min(tide.fold, Math.max(0, Number.isFinite(f) ? f : 0));
-  const rf = Math.min(TIDE.rings - 1, Math.max(0, (radius - s.ringR[0]) / ((s.ringR[TIDE.rings - 1] - s.ringR[0]) / (TIDE.rings - 1))));
-  const fade = radius < s.ringR[0] ? Math.max(0, radius / s.ringR[0]) : 1;
-  const r0 = Math.min(TIDE.rings - 2, Math.floor(rf));
-  const wr = rf - r0;
-  const step = TAU / TIDE.round;
-  const t1 = fate.t1[disc] as Float64Array;
+  cellOf(fate, s, disc, radius, angle);
   const d = [0, 0, 0];
-  for (let q = 0; q < 2; q += 1) {
-    const ring = r0 + q;
-    const wRing = q === 0 ? 1 - wr : wr;
-    if (wRing === 0) continue;
-    const u = (angle - t1[ring] - s.ringOff[ring]) / step;
-    const j0 = Math.floor(u);
-    const wa = u - j0;
-    for (let p = 0; p < 2; p += 1) {
-      const j = (((j0 + p) % TIDE.round) + TIDE.round) % TIDE.round;
-      const wStar = (p === 0 ? 1 - wa : wa) * wRing * fade;
-      if (wStar === 0) continue;
-      fatedShift(tide, fate, s, disc, ring * TIDE.round + j, k0, w, g, d);
-      out[0] += wStar * d[0];
-      out[1] += wStar * d[1];
-      out[2] += wStar * d[2];
+  if (CELL[10] === 1) {
+    // one star whole: the heaviest weight, a tie to the lower star index
+    let best = 2;
+    for (const q of [3, 4, 5]) {
+      if (CELL[q + 4] > CELL[best + 4] || (CELL[q + 4] === CELL[best + 4] && CELL[q] < CELL[best])) best = q;
     }
+    const wBest = CELL[best + 4];
+    if (wBest > 0) {
+      fatedShift(tide, fate, s, disc, CELL[best], k0, w, g, d);
+      out[0] = d[0];
+      out[1] = d[1];
+      out[2] = d[2];
+      // inside the first ring the shift fades to nothing at the heart, as in the blend (the weights carry it there)
+      const fade = radius < s.ringR[0] ? Math.max(0, radius / s.ringR[0]) : 1;
+      out[0] *= fade;
+      out[1] *= fade;
+      out[2] *= fade;
+    }
+    return out;
+  }
+  for (let q = 0; q < 4; q += 1) {
+    const wStar = CELL[6 + q];
+    if (wStar === 0) continue;
+    fatedShift(tide, fate, s, disc, CELL[2 + q], k0, w, g, d);
+    out[0] += wStar * d[0];
+    out[1] += wStar * d[1];
+    out[2] += wStar * d[2];
   }
   return out;
 }

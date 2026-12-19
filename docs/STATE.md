@@ -318,7 +318,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   a place stars race through, which shimmers in motion (a tail grain jumps half a radius one frame in six): TIDE LINE 2 'by fate'
   (GALAXY-LIFE 20.11) ties a grain to FIXED stars and turns each star's frame with it only once it is thrown: `fateOf`, `tideFated`,
   `starFated`; `check-cyclical-tide-fated` (7 proofs, the film's measure asserted at a true 60 frames a second: no step over 0.06 R) +
-  9 plants in Temp/cyclical/mutate-tide-fated.cjs; film tide-fated-film.gif in the handovers. GL8 and GL8a read the fated one.
+  9 plants in Temp/cyclical/mutate-tide-fated.cjs; film tide-fated-film.gif in the handovers. A grain whose four stars end up more than half a radius apart (20.12, FATE.split) takes ONE star
+  whole: the speckle and strings go, the tails become beaded (over half the grains are split: see the thinker). GL8 and GL8a read the fated one.
   GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
   LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
   under 640 wide with the rest of the readout.

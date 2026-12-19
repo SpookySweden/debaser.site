@@ -11,6 +11,10 @@
  *   5. THE FILM'S MEASURE: BOTH WITH, 0.1 to the fold, real grains, a true 60 frames a second of the eight-minute event: no grain's step over
  *      0.06 R and the 99th percentile under 0.03 R, for tail grains (past 2 R at the fold) and for all; the median, 90th and largest printed;
  *   6. no jump in speed at a key, nor at the start or end of a turning-on (one-sided second-order differences, e 1e-7);
+ *   8. (GALAXY-LIFE 20.12, by spread) a grain is SPLIT when its four stars do not stay together: at the key nearest apo, or at the last key, the
+ *      greatest distance between any two of their fated shifts is more than half a radius (FATE.split); a split grain takes ONE star whole (the
+ *      heaviest of its four weights, a tie to the lower index): `grainSplit` agrees with the rule worked out here from `starFated`, and a split grain is
+ *      never drawn more than its own cell's width from the star it took; the share split a disc is printed;
  *   7. (added by the builder) the fate table is its definition: W1 is 0 for a star that never leaves its ring by more than a third, 1 for one flung
  *      to twice its ring's radius (or dropped to half), and the eased value between, worked out here from the keys (so the window's numbers are pinned).
  * Source: app/lib/backdrops/cyclical/tide.ts (TIDE_SRC names another, Temp/cyclical/mutate-tide-fated.cjs's plants).
@@ -70,7 +74,7 @@ const setup = (ta, tb) => {
   const A = disc({ turn: ta, seed: 5 });
   const B = disc({ turn: tb, seed: 6 });
   const tide = make(A, B);
-  const fate = T.fateOf(tide, { pass1: P1, pass2: P2 });
+  const fate = T.fateOf(tide, { pass1: P1, pass2: P2, apo: SW.moments.apo });
   return { A, B, tide, fate, discs: [A, B] };
 };
 
@@ -78,7 +82,7 @@ const setup = (ta, tb) => {
 {
   const A = disc({ seed: 5 });
   const lone = make(A, disc({ seed: 6, mass: 0 }));
-  const fate = T.fateOf(lone, { pass1: P1, pass2: P2 });
+  const fate = T.fateOf(lone, { pass1: P1, pass2: P2, apo: SW.moments.apo });
   let worst = 0;
   for (const f of MOMENTS) {
     for (let k = 0; k < 40; k += 1) {
@@ -194,6 +198,81 @@ for (const [name, ta, tb] of [['BOTH WITH', 1, 1], ['A AGAINST', -1, 1]]) {
     }
   }
   say(`7 FATE TABLE: W1 is its definition for ${zero + one + mid} stars (${zero} at 0, ${one} at 1, ${mid} eased between)`);
+}
+
+// ---- 8. SPLIT GRAINS (20.12): by spread, one star whole, never further than a cell's width from it ----
+{
+  const { tide, fate, discs } = setup(1, 1);
+  const GRAINS = [GR.makeGrains('spiral', 5, R, 10), GR.makeGrains('spiral', 6, R, 10)];
+  let kA = 0;
+  for (let k = 0; k < tide.keys; k += 1) if (Math.abs(tide.keyF[k] - SW.moments.apo) < Math.abs(tide.keyF[kA] - SW.moments.apo)) kA = k;
+  const MOM = [tide.keyF[kA], tide.keyF[tide.keys - 1]];
+  const step = TAU / T.TIDE.round;
+  const ringStep = (0.8 * R) / (T.TIDE.rings - 1);
+  const shares = [];
+  let worstOff = 0;
+  let nSplit = 0;
+  const sa = [0, 0, 0];
+  for (const d of [0, 1]) {
+    const dsc = discs[d];
+    const side = tide.sides[d];
+    let n = 0;
+    let split = 0;
+    for (let g = 0; g < GRAINS[d].n; g += 7) {
+      const x = GRAINS[d].x[g];
+      const z = GRAINS[d].z[g];
+      const radius = Math.hypot(x, z);
+      const angle = Math.atan2(z, x);
+      // the cell, worked out here from the rules (not from the module's table)
+      const r0f = (radius - ringR(dsc, 0)) / ((ringR(dsc, T.TIDE.rings - 1) - ringR(dsc, 0)) / (T.TIDE.rings - 1));
+      const rf = Math.min(T.TIDE.rings - 1, Math.max(0, r0f));
+      const r0 = Math.min(T.TIDE.rings - 2, Math.floor(rf));
+      const wr = rf - r0;
+      const fade = radius < ringR(dsc, 0) ? Math.max(0, radius / ringR(dsc, 0)) : 1;
+      const stars = [];
+      const weights = [];
+      for (const [ring, wRing] of [[r0, 1 - wr], [r0 + 1, wr]]) {
+        const u = (angle - fate.t1[d][ring] - side.ringOff[ring]) / step;
+        const j0 = Math.floor(u);
+        const wa = u - j0;
+        for (const [p, wp] of [[0, 1 - wa], [1, wa]]) {
+          stars.push(ring * T.TIDE.round + ((((j0 + p) % T.TIDE.round) + T.TIDE.round) % T.TIDE.round));
+          weights.push(wRing * wp * fade);
+        }
+      }
+      let far = 0;
+      for (const f of MOM) {
+        const sh = stars.map((st) => Array.from(T.starFated(tide, fate, f, d, st, [0, 0, 0])));
+        for (let p = 0; p < 4; p += 1) for (let q = p + 1; q < 4; q += 1) far = Math.max(far, Math.hypot(sh[p][0] - sh[q][0], sh[p][1] - sh[q][1], sh[p][2] - sh[q][2]));
+      }
+      const expected = far > 0.5 * dsc.radius;
+      const got = T.grainSplit(tide, fate, d, radius, angle);
+      assert.equal(got, expected, `8: grainSplit agrees with the rule (disc ${d} grain ${g}: spread ${(far / R).toFixed(3)} R, module says ${got})`);
+      n += 1;
+      if (!expected) continue;
+      split += 1;
+      let best = 0;
+      for (let q = 1; q < 4; q += 1) if (weights[q] > weights[best] || (weights[q] === weights[best] && stars[q] < stars[best])) best = q;
+      const ring = Math.floor(stars[best] / T.TIDE.round);
+      const base = ((RAILS.hash(dsc.seed, ring) / 4294967296) * TAU) + (TAU * (stars[best] - ring * T.TIDE.round)) / T.TIDE.round + fate.t1[d][ring];
+      const bx = ringR(dsc, ring) * Math.cos(base);
+      const bz = ringR(dsc, ring) * Math.sin(base);
+      const width = Math.max(ringStep, radius * step);
+      for (let m = 0; m < 8; m += 1) {
+        const f = 0.1 + ((FOLD - 0.1) * m) / 7;
+        T.tideFated(tide, fate, f, d, radius, angle, sa);
+        const o4 = T.starFated(tide, fate, f, d, stars[best], [0, 0, 0]);
+        // in the disc's plane (a grain's own height above it is not part of the cell: the grain keeps its height, the shift carries on)
+        const off = Math.hypot(x + sa[0] - (bx + o4[0]), z + sa[2] - (bz + o4[2]));
+        worstOff = Math.max(worstOff, off / width);
+        nSplit += 1;
+        assert.ok(off <= width, `8: a split grain is never drawn more than its own cell's width from the star it took (disc ${d} grain ${g} at ${f.toFixed(3)}: ${off.toFixed(1)} units against a cell ${width.toFixed(1)} wide)`);
+      }
+    }
+    shares.push((100 * split) / n);
+  }
+  say(`8 SPLIT GRAINS: ${nSplit} split-grain probes, worst distance from the star it took ${worstOff.toFixed(3)} of its cell's width; share of grains split: host ${shares[0].toFixed(1)}%, visitor ${shares[1].toFixed(1)}% (by fate difference it was 2.7% and 3.7%)`);
+  assert.ok(shares[0] > 0 && shares[1] > 0, '8: some grains are split');
 }
 
 // ---- 5. THE FILM'S MEASURE: real grains, a true 60 frames a second of the eight-minute event ----
