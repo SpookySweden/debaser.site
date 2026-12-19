@@ -269,7 +269,7 @@ export function SiteKeys({ site, onDone }: { site: string; onDone: (words: strin
     }
     setConfirming(false);
     const gone = await ruleSite(site, 'forget');
-    onDone(gone === null ? 'COULD NOT DO THAT. TRY AGAIN.' : `${site.toUpperCase()} FORGOTTEN: ${gone} LINES ERASED, AND NONE TAKEN AGAIN.`);
+    onDone(gone === null ? 'COULD NOT DO THAT. TRY AGAIN.' : `${site.toUpperCase()} FORGOTTEN: ${gone} LINES ERASED (WATCH LATER INCLUDED), AND NONE TAKEN AGAIN.`);
   };
   const dontLearn = async () => {
     const done = await ruleSite(site, 'dont-learn');

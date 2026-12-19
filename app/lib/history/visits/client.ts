@@ -22,7 +22,7 @@ export function subscribeVisits(listener: () => void): () => void {
 
 /** The repository for whoever is signed in, or null for a visitor (the window says it needs an account). */
 export async function visitsFor(): Promise<VisitsRepository | null> {
-  return visitsRepository(await signedInForHistory(), () => readPlaysPaused().catch(() => readPaused()));
+  return visitsRepository(await signedInForHistory(), () => readPlaysPaused().catch(() => readPaused()).catch(() => true));
 }
 
 export async function readVisits(limit = MOST_LINES): Promise<Visit[]> {
