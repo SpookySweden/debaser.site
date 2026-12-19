@@ -34,29 +34,22 @@ const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const OLD = 'origin/main';
 
-/** One planted fault per claim: the file, what is there, what is put in its place, and the claim that must go red. */
+/** One planted fault per claim: where it goes, what is there, what is put in its place, and the claim that must go red. */
+const SESSION = 'app/lib/watch/own-room.ts';
+const SHELF = 'app/components/QueuePlaylists.tsx';
+const LIST_FILTER = { file: SESSION, from: 'return things.filter((thing) => thing.link === undefined || queueRefusal(thing.link) === null);', to: 'return [...things];' };
 const PLANTS = {
-  'list-not-filtered': { claim: 4, file: 'app/lib/watch/own-room.ts', from: 'return things.filter((thing) => thing.link === undefined || queueRefusal(thing.link) === null);', to: 'return [...things];' },
-  'shelf-not-filtered': {
-    claim: 1,
-    file: 'app/components/QueuePlaylists.tsx',
-    from: 'const held = session.replaceWaiting(plays);',
-    to: 'const held = session.replaceWaiting(plays); void ownRoomState().session.repositoryRefuses?.();',
-  },
-  'left-out-not-said': { claim: 2, file: 'app/components/QueuePlaylists.tsx', from: "const refusedWords = refusals.length > 0 ?", to: "const refusedWords = refusals.length > 99 ?" },
-  'play-does-not-start': { claim: 3, file: 'app/components/QueuePlaylists.tsx', from: 'player.steer(true);', to: 'void 0;' },
-  'one-not-refused': { claim: 5, file: 'app/lib/watch/own-room.ts', from: 'if (refusal !== null) throw new Error(refusal);', to: '' },
-  'file-without-title': { claim: 6, file: 'app/lib/watch/queue-says.ts', from: "? 'A FILE FROM FILES' : title", to: '? null : title' },
-  'bar-reads-its-own-song': { claim: 7, file: 'app/components/MusicPlayer.tsx', from: 'track === undefined ? queuedWords(waiting) : track.credit', to: "track === undefined ? 'NOTHING QUEUED' : track.credit" },
-  'nothing-empties-the-queue': { claim: 8, file: 'app/components/QueuePlaylists.tsx', from: 'if (plays.length === 0) {', to: 'if (plays.length < 0) {' },
-  'room-not-read-yet': { claim: 9, file: 'app/components/QueuePlaylists.tsx', from: 'if (session === null || roomId === null) throw', to: 'if (session === null) throw' },
+  // Both places the bad address is taken out of a playlist: the shelf's own, and the room's behind it.
+  'playlist-not-filtered': { claim: 1, faults: [LIST_FILTER, { file: SHELF, from: 'const things = all.filter((thing) => thing.link === undefined || queueRefusal(thing.link) === null);', to: 'const things = all;' }] },
+  'left-out-not-said': { claim: 2, faults: [{ file: SHELF, from: 'const refusedWords = refusals.length > 0 ?', to: 'const refusedWords = refusals.length > 99 ?' }] },
+  'play-does-not-start': { claim: 3, faults: [{ file: SHELF, from: 'player.steer(true);', to: 'void 0;' }] },
+  'list-not-filtered': { claim: 4, faults: [LIST_FILTER] },
+  'one-not-refused': { claim: 5, faults: [{ file: SESSION, from: 'if (refusal !== null) throw new Error(refusal);', to: '' }] },
+  'file-without-title': { claim: 6, faults: [{ file: 'app/lib/watch/queue-says.ts', from: "? 'A FILE FROM FILES' : title", to: '? null : title' }] },
+  'bar-reads-its-own-song': { claim: 7, faults: [{ file: 'app/components/MusicPlayer.tsx', from: 'track === undefined ? queuedWords(waiting) : track.credit', to: "track === undefined ? 'NOTHING QUEUED' : track.credit" }] },
+  'nothing-empties-the-queue': { claim: 8, faults: [{ file: SHELF, from: 'if (plays.length === 0) {', to: 'if (plays.length < 0) {' }] },
+  'room-not-read-yet': { claim: 9, faults: [{ file: SHELF, from: 'if (session === null || roomId === null) throw', to: 'if (session === null) throw' }] },
 };
-// Claim 1 goes red when the room's session hands the store the bad address and the shelf has not taken it out first either.
-PLANTS['shelf-not-filtered'].also = [
-  { file: 'app/components/QueuePlaylists.tsx', from: 'const things = all.filter((thing) => thing.link === undefined || queueRefusal(thing.link) === null);', to: 'const things = all;' },
-  { file: 'app/lib/watch/own-room.ts', from: 'return things.filter((thing) => thing.link === undefined || queueRefusal(thing.link) === null);', to: 'return [...things];' },
-];
-delete PLANTS['shelf-not-filtered'].from;
 
 if (args.includes('--prove')) {
   const run = (words, more) => {
@@ -89,8 +82,7 @@ if (args.includes('--prove')) {
 
 const ref = opt('--ref');
 const plantName = opt('--plant');
-const plant = plantName === null ? null : PLANTS[plantName];
-const faults = plant === null ? [] : [...(plant.from === undefined ? [] : [plant]), ...(plant.also ?? [])];
+const faults = plantName === null ? [] : PLANTS[plantName].faults;
 const known = ref === null ? null : new Set(execFileSync('git', ['ls-tree', '-r', '--name-only', ref, 'app'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n'));
 const exists = (rel) => (known === null ? fs.existsSync(path.join(ROOT, rel)) : known.has(rel));
 function source(rel) {
