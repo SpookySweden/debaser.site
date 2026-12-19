@@ -155,7 +155,7 @@ export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator: 
   const from = reading ? (item.outlet ?? source) : source;
   const searchable = item.creator && authorWords(item.creator) !== null;
   const parts: ReactNode[] = [];
-  if (kindWord !== null) parts.push(<span key="kind" className="shrink-0 text-ink-quiet" data-card-kind>{kindWord}</span>);
+  if (kindWord !== null) parts.push(<span key="kind" className="min-w-0 truncate text-ink-quiet" data-card-kind>{kindWord}</span>);
   if (item.creator) {
     parts.push(
       searchable ? (
@@ -167,7 +167,7 @@ export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator: 
       ),
     );
   }
-  if (from.trim() !== '' && from !== kindWord) parts.push(<span key="from" className="min-w-0 max-w-[45%] shrink-0 truncate" data-card-source>{from}</span>);
+  if (from.trim() !== '' && from !== kindWord) parts.push(<span key="from" className="min-w-0 max-w-[45%] truncate" data-card-source>{from}</span>);
   if (item.live) {
     parts.push(<span key="when" className="shrink-0 bg-acid px-1 font-bold text-ink-plate" data-live-mark>● LIVE</span>);
     if (item.signInToWatch === true && view !== 'grid') parts.push(<span key="signin" className="shrink-0 whitespace-nowrap border border-ink-plate px-1 font-bold text-ink" data-sign-in-mark>18+ · SIGN IN</span>);

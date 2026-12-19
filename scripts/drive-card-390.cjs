@@ -61,7 +61,12 @@ const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270
       check(over.cards >= 4, `the grid draws cards at 390 (${over.cards})`);
       check(over.pane !== null && over.pane <= 1, `the page pane does not scroll sideways at 390 (${over.pane}px over)`);
       check(over.past.length === 0, `no card's words line or age reaches past its card (${over.past.slice(0, 3).join(' | ') || 'none'})`);
-      if (SHOTS) await page.screenshot({ path: join(SHOTS, `card390-${theme}-${setting}.png`) });
+      if (SHOTS) {
+        // the cards with a kind word (an article, a paper, a book) are the longest words lines: bring the first into view
+        await page.evaluate(() => document.querySelector('li[data-view="grid"] [data-card-kind]')?.closest('li')?.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: join(SHOTS, `card390-${theme}-${setting}.png`) });
+      }
       await close(session);
     }
   }
