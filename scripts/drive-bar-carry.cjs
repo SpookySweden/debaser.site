@@ -413,17 +413,16 @@ async function carryDisplay(page, from, toSelector) {
     await carryDisplay(page, 'personal', '[data-bar-slot="room"] [data-bar-body]');
     const mid = await waitFor(async () => { const n = await noteOf(page); return n !== null ? n : null; }, 20);
     check(mid !== null && /SWAPPED WITH THE ROOM/.test(mid.text) && mid.undo, 'the bar says SWAPPED WITH THE ROOM and offers UNDO', JSON.stringify(mid));
-    // The two songs are the same file (the room's differs only by a query that the swap drops), so what moved is told by where each bar is in its song: the personal bar's player is the one at the shelf's volume.
-    const at = (list) => ({ mine: list.find((x) => x.volume < 1)?.at ?? null, room: list.find((x) => x.volume === 1)?.at ?? null });
-    const was = at(before);
-    const nowAt = await waitFor(async () => { const n = at(await audiosOf(page)); return n.mine !== null && n.room !== null && Math.abs(n.mine - was.room) < 25 && Math.abs(n.room - was.mine) < 25 ? n : null; }, 40);
-    check(nowAt !== null, "the personal bar is now where the room's song was, and the room where yours was", JSON.stringify({ was, now: at(await audiosOf(page)) }));
+    // Which bar plays which song is told by the files: the personal bar's player is the one at the shelf's volume (under 1), the room's is the other.
+    const srcs = (list) => ({ mine: list.find((x) => x.volume < 1)?.src ?? null, room: list.find((x) => x.volume === 1)?.src ?? null });
+    const swapped = await waitFor(async () => { const n = srcs(await audiosOf(page)); return n.mine !== null && n.room !== null && /-b\.mp3/.test(n.mine) && !/-b\.mp3/.test(n.room) ? n : null; }, 40);
+    check(swapped !== null, "the personal bar now plays the room's song and the room plays yours", JSON.stringify(srcs(await audiosOf(page))));
     const after = await audiosOf(page);
     check(after.filter((x) => !x.paused).length >= 2, 'both still sound, one each', JSON.stringify(after));
     await shot(page, 'carry-3-swapped-undo.png');
     await page.click('[data-bar-undo]');
-    const back = await waitFor(async () => { const n = at(await audiosOf(page)); return n.mine !== null && n.room !== null && Math.abs(n.mine - was.mine) < 40 && Math.abs(n.room - was.room) < 40 && Math.abs(n.mine - n.room) > 10 ? n : null; }, 40);
-    check(back !== null, 'UNDO puts each bar back where it was (by place in its song)', JSON.stringify({ was, now: at(await audiosOf(page)) }));
+    const back = await waitFor(async () => { const n = srcs(await audiosOf(page)); return n.mine !== null && n.room !== null && !/-b\.mp3/.test(n.mine) && /-b\.mp3/.test(n.room) ? n : null; }, 40);
+    check(back !== null, 'UNDO puts each bar back on its own song', JSON.stringify(srcs(await audiosOf(page))));
     check((await noteOf(page)) === null, 'and the offer is gone');
     // The send key does the same as the drag.
     await page.click('[data-bar-slot="personal"] [data-bar-send-media]');
