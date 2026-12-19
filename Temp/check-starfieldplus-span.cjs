@@ -194,7 +194,7 @@ const against = (values, set, worldA = same, worldB = wide) => {
     s.visit.swing = 0;
     for (let n = 0; n < 4; n += 1) engine.step(s, bare, env);
     const sun = s.systems[3];
-    // (In the galaxy's numbers: with G1's gear on a sun's visit is in its system's ruler, the galaxy STARS times as far.)
+    // (In the galaxy's numbers: with G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves)'s gear on a sun's visit is in its system's ruler, the galaxy STARS times as far.)
     const c = ST.galaxyCameraOf(s);
     return { away: Math.hypot(sun.x - c.x, sun.y - c.y, sun.z - c.z) / k, lit: lit(picture(s, bare)), s, c, k };
   });

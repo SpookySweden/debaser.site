@@ -17,7 +17,7 @@ const S = require(path.join(OUT, 'starfieldplus/suns.js'));
 const GR = require(path.join(OUT, 'starfieldplus/grand.js'));
 const CD = require(path.join(OUT, 'cyclical/def.js'));
 const SR = require(path.join(OUT, 'starfieldplus/stretch.js'));
-// G1 (gear on as shipped): a roll is a fifth nearer, so the true gulf (STARS times as far) is this many notches more to come in from.
+// G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more) (gear on as shipped): a roll is a fifth nearer, so the true gulf (STARS times as far) is this many notches more to come in from.
 const GULF_NOTCHES = SR.RATIOS.STARS > 1 ? Math.ceil(Math.log(SR.RATIOS.STARS) / Math.log(1.25)) : 0;
 /** Every lit dot's distance from the middle of a picture. */
 function* tonesIn2(px, w, h) {
@@ -723,7 +723,7 @@ const size = 0.5 + 0.5 * V.size;
       // Followed, and rolled out till the far ones show as stars.
       ST.goTo(state, 0, sky, -1);
       arrive(state, envAt(null), sky);
-      // (Twenty notches at a time till they show: with G1's gear on the pull-back is STARS longer, so 40 notches is still in the gulf.)
+      // (Twenty notches at a time till they show: with G1 (SCALE-STRETCH 17.3: the pull-back is 24 rolls longer in the visit's own zoom)'s gear on the pull-back is STARS longer, so 40 notches is still in the gulf.)
       for (let tries = 0; tries < 10 && (tries === 0 || ST.farStarsDrawn().length === 0); tries += 1) {
         for (let n = 0; n < (tries === 0 ? 40 : 20); n += 1) engine.action(state, 'zoom-out', sky, envAt(null));
         run(state, envAt(null), 300, sky);
@@ -731,7 +731,7 @@ const size = 0.5 + 0.5 * V.size;
         engine.render(state, sky, pixels, palette, envAt(null));
       }
       const star = ST.farStarsDrawn() /* (not the followed sun, itself a far star when rolled out that far) */.find(([k, x, y]) => k !== 0 && x > 30 && x < W - 30 && y > 30 && y < H - 30 && ST.bodyUnder(state, x, y)?.[0] === k);
-      const c = ST.galaxyCameraOf(state); // (a hole is in the galaxy's numbers; with G1's gear on a visit's camera is in its ruler's)
+      const c = ST.galaxyCameraOf(state); // (a hole is in the galaxy's numbers; with G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves)'s gear on a visit's camera is in its ruler's)
       const [right, down, d] = [(star[1] - W / 2) / c.focal, (star[2] - H / 2) / c.focal, 15];
       state.holes = [{ x: c.x + d * (c.fx + c.rx * right - c.ux * down), y: c.y + d * (c.fy + c.ry * right - c.uy * down), z: c.z + d * (c.fz + c.rz * right - c.uz * down), r: (DISC * d) / c.focal / (giant ? 1 : size), mass: 1, giant }];
       engine.render(state, sky, pixels, palette, envAt(null));
@@ -960,7 +960,7 @@ const size = 0.5 + 0.5 * V.size;
     let [last, jump] = [null, 0];
     while (state.visit.arrive < 1 && frames < 2000) {
       engine.step(state, V, envAt(null), 1 / 60);
-      const c = ST.galaxyCameraOf(state); // (in the galaxy's numbers: G1's ruler switch rescales the camera, not the picture)
+      const c = ST.galaxyCameraOf(state); // (in the galaxy's numbers: G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves)'s ruler switch rescales the camera, not the picture)
       if (last !== null) jump = Math.max(jump, Math.hypot(c.x - last[0], c.y - last[1], c.z - last[2]));
       last = [c.x, c.y, c.z];
       frames += 1;

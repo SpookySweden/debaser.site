@@ -438,7 +438,7 @@ const ahead = (far) => {
     ok(far >= 10, `RINGS: and seen again on the far side (${far} cells)`);
   }
   ok(dark(put(away(one) * 1.4)) === 0, `BEHIND: a sun straight behind it does not show through the dark (${dark(put(away(one) * 1.4))} cells)`);
-  // (G1, the gear on as shipped: a sun is truly STARS times farther than the heart's own numbers put it, so in front it is a dot,
+  // (G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more), the gear on as shipped: a sun is truly STARS times farther than the heart's own numbers put it, so in front it is a dot,
   // not a disc. It still shows in front, and the disc's own count is held at ratio 1.)
   const gear = SR.RATIOS.STARS;
   // (A dot at the middle, so counted over the whole dark: the cells it changes against the sun taken far away.)

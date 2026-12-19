@@ -132,7 +132,7 @@ const discOf = (pixels) => {
   ok(spot(-90) > 0, `IN FRONT: a sun between you and it shows on its disc (${spot(-90)} cells)`);
   ok(spot(90) === 0, `BEHIND: a sun past it does not (${spot(90)} cells)`);
 
-  // The orbits of a system in front cross its disc. (At ratio 1: with G1's gear on a system 140 off is truly STARS times as far,
+  // The orbits of a system in front cross its disc. (At ratio 1: with G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more)'s gear on a system 140 off is truly STARS times as far,
   // its orbits too small to draw at all; the order is the claim.)
   const gear = SR.RATIOS.STARS;
   SR.gearStars(false);

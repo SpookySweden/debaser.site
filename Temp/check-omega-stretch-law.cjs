@@ -77,6 +77,7 @@ const seeds = [1998, 7, 424242, 13];
 const universes = seeds.map((s) => U.makeUniverse(s).slice(0, 80));
 const times = [0, 0.37, 12.5, 311.9, 5000, 123456.789];
 
+// (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more.)
 claim('RATIOS as shipped: STARS at its true 211 (G1 on, 2026-12-18), SUN 1, MOONS 1', () => {
   assert.deepEqual({ ...RATIOS }, { STARS: ST.STARS_TRUE, SUN: 1, MOONS: 1 });
   assert.equal(ST.STARS_TRUE, 211);

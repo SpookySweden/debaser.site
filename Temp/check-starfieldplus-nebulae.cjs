@@ -210,7 +210,7 @@ function blocks(pixels, w = W, h = H) {
 
 /* ---- 6. from within */
 {
-  // (At ratio 1. With G1's gear on, the walls, gaps and stars hold as well; but the suns sharing the cloud are truly STARS times
+  // (At ratio 1. With G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more)'s gear on, the walls, gaps and stars hold as well; but the suns sharing the cloud are truly STARS times
   // as far, far sparks the brighter gas keeps under it, so 'the suns in it glow on it' is the followed sun's alone: 2026-12-18.)
   const STRETCH = kit.of('starfieldplus', 'stretch.ts');
   const gear = STRETCH.RATIOS.STARS;

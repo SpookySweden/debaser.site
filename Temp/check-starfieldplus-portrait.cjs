@@ -79,7 +79,7 @@ const GALAXIES = { spiral: kit.galaxy('spiral', 4711, { tilt: 0.6 }).world, gian
 /* ---- 2. a spiral's arms, at p 0.7 */
 {
   const { cells, state, picture } = grainsAt(GALAXIES.spiral, 0.7);
-  const camera = ST.galaxyCameraOf(state); // (G1: the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
+  const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
   const mid = place(camera, 0, 0, 0);
   assert.ok(Math.hypot(mid.x - MIDDLE[0], mid.y - MIDDLE[1]) <= 3, `its middle at the screen's (${mid.x.toFixed(1)}, ${mid.y.toFixed(1)})`);
   assert.ok(cells.length > 2000, `a galaxy of suns (${cells.length} cells)`);
@@ -162,7 +162,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   for (const p of [0.55, 0.7, 0.85, 0.95, 1]) {
     const { cells, state } = grainsAt(world, p, VALUES, sun(kind));
     // The oval by itself: the hull of where every grain is on the screen, roughly (how far any is each way from the middle).
-    const camera = ST.galaxyCameraOf(state); // (G1: the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
+    const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
     const { x, y, z, n } = world.portrait.grains;
     const away = Math.hypot(camera.x, camera.y, camera.z);
     const long = (world.portrait.radius * camera.focal) / away;
@@ -182,7 +182,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
 }
 {
   const { state } = kit.stateAt(GALAXIES.spiral, W, H, VALUES, 40, 0.45);
-  const camera = ST.galaxyCameraOf(state); // (G1: the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
+  const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
   const at = state.outer.sun;
   const gone = [0.1, 0.39, 0.41, 0.9, 1.5];
   const some = { n: 1, x: new Float32Array(1), y: new Float32Array(1), z: new Float32Array(1), heat: new Uint8Array(1), rank: new Uint8Array(1), light: new Uint8Array(1) };
@@ -246,7 +246,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
 {
   const { state, e } = kit.stateAt(GALAXIES.spiral, W, H, VALUES, 40, 0);
   const look = () => {
-    const camera = ST.galaxyCameraOf(state); // (G1: the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
+    const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
     return { at: [camera.x, camera.y, camera.z], roll: Math.atan2(camera.ry, camera.uy), pitch: Math.asin(camera.fy), p: state.outer.p };
   };
   let was = null;
@@ -305,7 +305,7 @@ for (const kind of ['spiral', 'giant']) {
   const world = GALAXIES[kind];
   const { state, e } = kit.stateAt(world, W, H, VALUES, sun(kind), 0.7);
   const pixels = kit.picture(state, VALUES, W, H, e);
-  const camera = ST.galaxyCameraOf(state); // (G1: the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
+  const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
   near(state.heartKnot, Math.max(3, (0.12 * world.portrait.radius * camera.focal) / Math.hypot(camera.x, camera.y, camera.z)), 1e-6, `${kind}: its glow, at least 0.12 of the galaxy's radius`);
   const light = (x, y) => (pixels[y * W + x] & 255) + ((pixels[y * W + x] >>> 8) & 255) + ((pixels[y * W + x] >>> 16) & 255);
   let best = { sum: -1 };
@@ -509,7 +509,7 @@ for (const kind of ['spiral', 'giant']) {
     const px = kit.picture(state, VALUES, W, H, e);
     const s = world.systems[40];
     const at = place(ST.galaxyCameraOf(state), s.x, s.y, s.z);
-    // (Where the render puts it: the sun followed is G1's ruler, as it is in the frame's numbers, so by the camera the frame draws
+    // (Where the render puts it: the sun followed is G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves)'s ruler, as it is in the frame's numbers, so by the camera the frame draws
     // from; the galaxy camera can put it 179.99999999999997 down against 180, a rounding tie a row away.)
     const drawn = place(state.camera, s.x, s.y, s.z);
     const [dx, dy] = [drawn.x, drawn.y];
