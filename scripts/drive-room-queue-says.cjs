@@ -182,96 +182,122 @@ async function answer(page, count) {
   return { says: await barSays(page), count: await barCount(page), held: (await held(page)).waiting };
 }
 
-/** Every way in, once. Hands back a line for each: what was said, and whether that is the truth. */
+/**
+ * Every way in, once. Hands back a line for each: what was said, and whether that is the truth. `ran` is false when the way
+ * could not be pressed at all: that proves nothing either way, and the run says so.
+ */
 async function ways(browser, tag) {
   const lines = [];
-  const add = (way, words, ok) => {
-    lines.push({ way, words, ok });
-    console.log(`  ${tag} ${way}: ${words}${ok ? '' : '   << not what is queued'}`);
+  const attempt = async (way, press) => {
+    let line;
+    try {
+      line = { way, ran: true, ...(await press()) };
+    } catch (error) {
+      line = { way, ran: false, ok: false, words: `NOT PRESSED: ${String(error.message ?? error).split('\n').slice(0, 3).join(' ')}` };
+    }
+    lines.push(line);
+    console.log(`  ${tag} ${way}: ${line.words}${line.ran && !line.ok ? '   << not what is queued' : ''}`);
   };
+  const picture = (page, name) => page.screenshot({ path: join(SHOTS, `${tag}-${name}.png`) });
 
   /* SHELF, on a fresh profile, and the room opened after it. */
   {
     const { context, page } = await fresh(browser);
-    await go(page, `/profile/${OWNER.id}`);
-    const before = await barSays(page);
-    const mix = page.locator('[data-profile-playlists] [data-playlist="HARBOUR MIX"]');
-    await mix.locator('[data-playlist-play]').click({ timeout: 60000 });
-    await mix.locator('[data-playlist-said]').waitFor({ timeout: 30000 });
-    const said = ((await mix.locator('[data-playlist-said]').textContent()) ?? '').trim();
-    const now = await answer(page, 2);
-    const plays = await until(() => sounding(page), 8000);
-    await middle(mix);
-    await page.screenshot({ path: join(SHOTS, `${tag}-shelf.png`) });
-    add('SHELF PLAY', `bar before "${before}"; the shelf says "${said}"; [ QUEUE ${now.count} ], the room holds ${JSON.stringify(now.held)}; ${plays ? 'its first song plays' : 'nothing plays'}`, now.held.join() === 'Pier Song,Tide Song' && now.count === 2 && /3 THINGS/.test(said) && /1 CAN'T BE QUEUED/.test(said) && plays === true);
-    const door = page.locator('[data-own-room-door] button, [data-dock-key="room"]').first();
-    await door.click();
-    await page.locator('[data-dock-window="stream"]').waitFor({ timeout: 60000 });
-    const next = await until(() => roomSays(page), 20000);
-    const truth = (await held(page)).waiting;
-    await page.screenshot({ path: join(SHOTS, `${tag}-shelf-room.png`) });
-    add('SHELF, THE ROOM OPENED', `NEXT VIDEO: ${next}; the room holds ${JSON.stringify(truth)}`, truth.length > 0 && next.startsWith(truth[0]));
+    await attempt('SHELF PLAY', async () => {
+      await go(page, `/profile/${OWNER.id}`);
+      const before = await barSays(page);
+      const mix = page.locator('[data-profile-playlists] [data-playlist="HARBOUR MIX"]');
+      await mix.locator('[data-playlist-play]').click({ timeout: 60000 });
+      await mix.locator('[data-playlist-said]').waitFor({ timeout: 30000 });
+      const said = ((await mix.locator('[data-playlist-said]').textContent()) ?? '').trim();
+      const now = await answer(page, 2);
+      const plays = await until(() => sounding(page), 8000);
+      await middle(mix);
+      await picture(page, 'shelf');
+      return {
+        words: `bar before "${before}"; the shelf says "${said}"; [ QUEUE ${now.count} ], the room holds ${JSON.stringify(now.held)}; ${plays ? 'its first song plays' : 'nothing plays'}`,
+        ok: now.held.join() === 'Pier Song,Tide Song' && now.count === 2 && /3 THINGS/.test(said) && /1 CAN'T BE QUEUED/.test(said) && plays === true,
+      };
+    });
+    await attempt('SHELF, THE ROOM OPENED', async () => {
+      await page.locator('[data-own-room-door] button, [data-dock-key="room"]').first().click();
+      await page.locator('[data-dock-window="stream"]').waitFor({ timeout: 60000 });
+      const next = await until(() => roomSays(page), 20000);
+      const truth = (await held(page)).waiting;
+      await picture(page, 'shelf-room');
+      return { words: `NEXT VIDEO: ${next}; the room holds ${JSON.stringify(truth)}`, ok: truth.length > 0 && next.startsWith(truth[0]) };
+    });
     await context.close();
   }
 
   /* The four other ways, one after another on one profile with the bar empty, then the room. */
   const { context, page } = await fresh(browser);
-  await go(page, '/media');
-  const row = page.locator('[data-split-half="own"]:visible').first();
-  await row.waitFor({ timeout: 120000 });
-  await middle(row);
-  await row.click();
-  let now = await answer(page, 1);
-  await page.screenshot({ path: join(SHOTS, `${tag}-row.png`) });
-  add("A MEDIA ROW'S + QUEUE", `bar "${now.says}", the room holds ${now.held.length}`, now.held.length === 1 && now.says === '1 QUEUED');
+  /** One more than waited before the press: in the room's store, and in the bar's words. */
+  const oneMore = async (way, name, path, press) =>
+    attempt(way, async () => {
+      await go(page, path);
+      const before = (await held(page)).waiting.length;
+      await press();
+      const now = await answer(page, before + 1);
+      await picture(page, name);
+      return { words: `bar "${now.says}", the room holds ${now.held.length} (${before} before)`, ok: now.held.length === before + 1 && now.says === `${before + 1} QUEUED` };
+    });
 
-  await go(page, '/files?kind=audio');
-  for (let n = 0; n < 4 && (await page.locator('[data-bar-send]').count()) === 0; n += 1) {
+  await oneMore("A MEDIA ROW'S + QUEUE", 'row', '/media', async () => {
+    // The card's keys wait behind its three dots; a reading card has no QUEUE, so the next card is asked.
+    const dots = page.locator('[data-card-dots]:visible');
+    await dots.first().waitFor({ timeout: 120000 });
+    const key = page.locator('[data-row-more] [data-split-half="own"]:visible').first();
+    for (let n = 0; n < 12 && (await key.count()) === 0; n += 1) {
+      await middle(dots.nth(n));
+      await dots.nth(n).click();
+      await sleep(400);
+      if ((await key.count()) === 0) await dots.nth(n).click();
+    }
+    await key.click({ timeout: 10000 });
+  });
+
+  await oneMore('DRAGGED TO THE BAR, + QUEUE', 'drag', '/files?kind=audio', async () => {
+    const send = page.locator('li.rule-pixel [data-bar-send]');
     const shut = page.locator('main button', { hasText: '[+]' }).first();
-    if (await until(async () => (await shut.count()) > 0 || (await page.locator('[data-bar-send]').count()) > 0, 20000)) await shut.click({ timeout: 3000 }).catch(() => undefined);
-    await sleep(400);
-  }
-  const file = page.locator('li.rule-pixel', { has: page.locator('[data-bar-send]') }).first();
-  await file.waitFor({ timeout: 60000 });
-  await middle(file);
-  const from = await file.boundingBox();
-  const bar = await page.locator('[data-bar-drop="music"]').boundingBox();
-  const start = { x: from.x + Math.min(from.width / 2, 40), y: from.y + from.height / 2 };
-  const end = { x: bar.x + bar.width * 0.7, y: bar.y + bar.height / 2 };
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  for (let step = 1; step <= 12; step += 1) await page.mouse.move(start.x + ((end.x - start.x) * step) / 12, start.y + ((end.y - start.y) * step) / 12);
-  await page.mouse.up();
-  await page.locator(`${PROMPT} [data-bar-prompt-key="queue"]`).click({ timeout: 15000 });
-  now = await answer(page, 2);
-  add('DRAGGED TO THE BAR, + QUEUE', `bar "${now.says}", the room holds ${now.held.length}`, now.held.length === 2 && now.says === '2 QUEUED');
+    for (let n = 0; n < 5 && (await send.count()) === 0; n += 1) {
+      if (await until(async () => (await shut.count()) > 0 || (await send.count()) > 0, 20000)) if ((await send.count()) === 0) await shut.click({ timeout: 3000 }).catch(() => undefined);
+      await sleep(400);
+    }
+    const file = page.locator('li.rule-pixel', { has: page.locator('[data-bar-send]') }).first();
+    await file.waitFor({ timeout: 60000 });
+    await middle(file);
+    const from = await file.boundingBox();
+    const bar = await page.locator('[data-bar-drop="music"]').boundingBox();
+    const start = { x: from.x + Math.min(from.width / 2, 40), y: from.y + from.height / 2 };
+    const end = { x: bar.x + bar.width * 0.7, y: bar.y + bar.height / 2 };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    for (let step = 1; step <= 12; step += 1) await page.mouse.move(start.x + ((end.x - start.x) * step) / 12, start.y + ((end.y - start.y) * step) / 12);
+    await page.mouse.up();
+    await page.locator(`${PROMPT} [data-bar-prompt-key="queue"]`).click({ timeout: 15000 });
+  });
 
-  await go(page, '/forum?queues=playlists');
-  await page.locator('[data-dock-window="queue"] [data-playlist="MORNING"] [data-playlist-queue]').click({ timeout: 60000 });
-  now = await answer(page, 3);
-  await page.screenshot({ path: join(SHOTS, `${tag}-playlists.png`) });
-  add('PLAYLISTS, + QUEUE', `bar "${now.says}", the room holds ${now.held.length}`, now.held.length === 3 && now.says === '3 QUEUED');
+  await oneMore('PLAYLISTS, + QUEUE', 'playlists', '/forum?queues=playlists', () => page.locator('[data-dock-window="queue"] [data-playlist="MORNING"] [data-playlist-queue]').click({ timeout: 60000 }));
 
-  await go(page, '/forum?history=1');
-  await page.locator('[data-history-visit-queue]').first().click({ timeout: 60000 });
-  now = await answer(page, 4);
-  await page.screenshot({ path: join(SHOTS, `${tag}-history.png`) });
-  add('HISTORY, + QUEUE', `bar "${now.says}", the room holds ${now.held.length}`, now.held.length === 4 && now.says === '4 QUEUED');
+  await oneMore('HISTORY, + QUEUE', 'history', '/forum?history=1', () => page.locator('[data-history-visit-queue]').first().click({ timeout: 60000 }));
 
-  // Opened with nothing on, the room starts the first of the four; the next is the one it names.
-  await go(page, '/forum');
-  // The count on the bar is the room read: the ROOM key opens it from then on.
-  await until(async () => (await barCount(page)) === 4, 20000);
-  await page.locator('[data-dock-key="room"]').click();
-  await page.locator('[data-dock-window="stream"]').waitFor({ timeout: 60000 });
-  await until(async () => (await held(page)).on !== null, 20000);
-  const next = await until(async () => {
-    const said = await roomSays(page);
-    return said.startsWith((await held(page)).waiting[0] ?? ' ') ? said : null;
-  }, 10000);
-  const truth = (await held(page)).waiting;
-  await page.screenshot({ path: join(SHOTS, `${tag}-room.png`) });
-  add('THE ROOM OPENED AFTER THE FOUR', `NEXT VIDEO: ${next ?? (await roomSays(page))}; the room holds ${truth.length}`, truth.length > 0 && next !== null);
+  // Opened with nothing on, the room starts the first of them; the next is the one it names.
+  await attempt('THE ROOM OPENED AFTER THOSE', async () => {
+    await go(page, '/forum');
+    // The count on the bar is the room read: the ROOM key opens it from then on.
+    await until(async () => (await barCount(page)) > 0, 20000);
+    await page.locator('[data-dock-key="room"]').click();
+    await page.locator('[data-dock-window="stream"]').waitFor({ timeout: 60000 });
+    await until(async () => (await held(page)).on !== null, 20000);
+    const next = await until(async () => {
+      const said = await roomSays(page);
+      return said.startsWith((await held(page)).waiting[0] ?? ' ') ? said : null;
+    }, 10000);
+    const truth = (await held(page)).waiting;
+    await picture(page, 'room');
+    return { words: `NEXT VIDEO: ${next ?? (await roomSays(page))}; the room holds ${JSON.stringify(truth)}`, ok: truth.length > 0 && next !== null };
+  });
   await context.close();
   return lines;
 }
@@ -300,7 +326,7 @@ async function served(browser, wanted) {
     console.log('THIS FOLDER');
     await served(browser, true);
     const now = await ways(browser, 'new');
-    for (const line of now) check(line.ok, `new: ${line.way}`);
+    for (const line of now) check(line.ran && line.ok, `new: ${line.way}`);
     check(pageErrors.length === 0, `new: no page errors${pageErrors.length > 0 ? ` (${pageErrors.slice(0, 3).join(' | ')})` : ''}`);
     if (OLD !== null) {
       console.log(`\n${OLD}`);
@@ -308,7 +334,7 @@ async function served(browser, wanted) {
       await served(browser, false);
       const before = await ways(browser, 'old');
       // The last line follows from the four before it: with those queued the old room named a video or a song well.
-      for (const line of before.slice(0, -1)) check(!line.ok, `old: ${line.way} is wrong there, as the card says`);
+      for (const line of before.slice(0, -1)) check(line.ran && !line.ok, `old: ${line.way} is wrong there, as the card says`);
       console.log('\nBEFORE AND AFTER');
       for (const [index, line] of now.entries()) console.log(`  ${line.way}\n    before: ${before[index]?.words}\n    after:  ${line.words}`);
     }
