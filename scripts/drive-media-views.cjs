@@ -61,7 +61,8 @@ const check = (ok, what) => {
             sideways: document.documentElement.scrollWidth > window.innerWidth + 1,
             broken: [...document.querySelectorAll('li[data-view] img')].filter((img) => img.complete && img.naturalWidth === 0).length,
             keysAtRest: rows.slice(0, 6).every((r) => !r.querySelector('[data-row-keys]') || [...r.querySelectorAll('[data-row-keys] button, [data-row-keys] a')].every(visible)),
-            details: rows.slice(0, 6).every((r) => !!r.querySelector('[data-thumb-info], [data-dense-details]')),
+            // A full card keeps DETAILS behind its three dots (Luke, 2026-12-17: no `i` on the picture); a dense line keeps its own DETAILS key.
+            details: rows.slice(0, 6).every((r) => !!r.querySelector('[data-card-dots], [data-dense-details]')),
             factsLine: rows.filter((r) => r.getAttribute('data-view') !== 'dense').slice(0, 6).every((r) => (r.querySelector('[data-row-facts]')?.textContent ?? '').length > 4),
             dense: rows.filter((r) => r.getAttribute('data-view') === 'dense').slice(0, 6).every((r) => !!r.querySelector('[data-dense-source]') && !!r.querySelector('[data-dense-kind]') && !!r.querySelector('time, [data-live-mark]')),
             badges: document.querySelectorAll('[data-length-badge]').length,
@@ -75,7 +76,16 @@ const check = (ok, what) => {
         check(!facts.sideways, 'no sideways scroll');
         check(facts.broken === 0, 'no broken picture');
         check(facts.keysAtRest, 'keys drawn at rest');
-        check(facts.details, 'DETAILS reachable on every row');
+        check(facts.details, 'DETAILS reachable on every row (the dots, or the dense key)');
+        if (view !== 'dense') {
+          await page.locator('li[data-view] [data-card-dots]').first().click();
+          await page.waitForTimeout(300);
+          const opened = await page.evaluate(() => {
+            const li = document.querySelector('li[data-view] [data-card-dots][data-more-keys="open"]')?.closest('li');
+            return li ? [...li.querySelectorAll('button, a')].some((b) => /DETAILS/.test(b.textContent ?? '')) : false;
+          });
+          check(opened, 'the dots open the card\'s keys, and DETAILS is among them');
+        }
         if (view === 'dense') check(facts.dense, 'dense lines carry source, kind and date');
         else check(facts.factsLine, 'facts line with source on every card');
         if (view === 'editorial' && sizeName === 'desktop') {
@@ -105,7 +115,8 @@ const check = (ok, what) => {
         check(rows.every((row) => row.every((c) => Math.abs(c.h - row[0].h) <= 1)), 'every card in a GRID row has the same height');
         check(rows.every((row) => row.every((c) => Math.abs(c.ky - row[0].ky) <= 1)), 'the keys stand at the same y in every card of a row');
         check(mixed.every((c) => c.tw > 0 && Math.abs(c.tw / c.th - 16 / 9) < 0.06), 'every thumbnail frame is 16:9 in the mixed GRID');
-        check(mixed.every((c) => c.kh > 0 && c.kh < 34), 'one row of keys in every card');
+        // The keys wait behind each card's three dots (Luke, 2026-12-17): none drawn at rest, and never more than one row if they are.
+        check(mixed.every((c) => c.kh < 34), 'no more than one row of keys in any card (the keys wait behind the dots)');
         await goto(page, `${BASE}/media?q=type:audio&view=grid`, { settle: theme === 'fresh' ? 8000 : 3500 });
         const audio = await measure();
         check(audio.length > 0 && audio.some((c) => Math.abs(c.tw - c.th) <= 2), 'one kind searched: recordings take their square frame');
