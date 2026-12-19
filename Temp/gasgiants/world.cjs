@@ -34,8 +34,7 @@ const run = (world, state, frames) => {
 };
 
 /** A world followed as a click on it does, arrived at. */
-function follow(world, k, p) {
-  const state = world.make();
+function follow(world, k, p, state = world.make()) {
   run(world, state, 2);
   ST.goTo(state, k, world.values, p);
   for (let n = 0; n < 1200 && (state.visit === null || state.visit.arrive < 1); n += 1) run(world, state, 1);

@@ -30,41 +30,71 @@ export function deckOf(systems: readonly StarSystem[], k: number, p: number): nu
  * Time slows over a giant as it does over a world with ground: a giant turns in half a minute, and from 1.03 radii its clouds
  * would cross the whole view in a second. 1 at SKYLINE (1.1 radii) and farther, DECK_SLOW at the bottom, an equal share a roll.
  */
-const DECK_SLOW = 0.02;
+const DECK_SLOW = 0.01;
 export const deckEase = (away: number | undefined): number => (away === undefined ? 1 : DECK_SLOW ** Math.min(1, Math.max(0, (1.1 - away) / 0.07)));
+
+/** The ring from low down, in the giant's radii: where it starts and ends, and the gap in it. */
+const RING_INNER = 1.45;
+const RING_OUTER = 2.3;
+const RING_GAP = [1.86, 1.93];
 
 /** Nearer than this (in its radii) the orbit of a ringed giant goes round to where its ring stands open ahead. */
 const RINGSIDE_FROM = 2.4;
+/** The sight lines asked about: this far over the horizon and this far aside (shares of the focal length), from 1.03 radii. */
+const SIGHT_UP = [0.07, 0.15, 0.23, 0.31];
+const SIGHT_ASIDE = [-0.75, -0.4, 0, 0.4, 0.75];
+const LOW_AWAY = 1.03;
 export type Ringside = { aside: number; pitch: number };
 
 /**
- * A ringed giant, rolled down to with nobody's hand on the view: where the orbit should go so its ring stands open over the
- * horizon ahead, as how far round from the sun's line (`aside`) and how high (`pitch`): some 40 to 60 degrees from its equator,
- * looking toward it, by day. Null for any other world, or farther out. `line` is the heading the sun shines along, `shine`
- * the way it shines, `ring` the ring's plane; `last` is what it said before, kept to unless another place is clearly better.
+ * A ringed giant, rolled down to with nobody's hand on the view: where the orbit should go so its ring stands across the sky
+ * ahead once down, by day: how far round from the sun's line (`aside`) and how high (`pitch`), the place most of whose sight
+ * lines meet the ring in the light. Null for any other world, farther out, or where none does. `line` is the heading the sun
+ * shines along, `shine` the way it shines, `ring` the ring's plane; `last` what it said before, kept to unless another place
+ * is clearly better.
  */
 export function ringside(systems: readonly StarSystem[], k: number, p: number, away: number | undefined, line: number, shine: { x: number; y: number; z: number }, ring: { px: number; py: number; pz: number; qx: number; qy: number; qz: number } | undefined, last: Ringside | null): Ringside | null {
   if (away === undefined || away > RINGSIDE_FROM || ring === undefined || systems[k]?.planets[p]?.ring !== true || deckOf(systems, k, p) !== GAS_DECK) return null;
   const [ax, ay, az] = [ring.py * ring.qz - ring.pz * ring.qy, ring.pz * ring.qx - ring.px * ring.qz, ring.px * ring.qy - ring.py * ring.qx];
-  const al = Math.hypot(ax, ay, az) || 1;
   const sl = Math.hypot(shine.x, shine.y, shine.z) || 1;
+  const [lx, ly, lz] = [shine.x / sl, shine.y / sl, shine.z / sl];
+  const sin = 1 / LOW_AWAY;
+  const cos = Math.sqrt(1 - sin * sin);
   let best: Ringside | null = null;
   let least = Infinity;
-  for (let aside = -1.2; aside <= 1.21; aside += 0.12) {
+  for (let a = -6; a <= 6; a += 1) {
+    const aside = a * 0.2;
     const [s, c] = [Math.sin(line + aside), Math.cos(line + aside)];
-    for (let pitch = -1.2; pitch <= 0.01; pitch += 0.08) {
+    for (let b = 0; b <= 10; b += 1) {
+      const pitch = b * -0.12;
       const [sp, cp] = [Math.sin(pitch), Math.cos(pitch)];
-      // Over the world the camera is at -forward and, once down, looks the way its up points.
-      const over = -(s * cp * ax + sp * ay + c * cp * az) / al;
-      const ahead = ((-s * sp * ax + cp * ay - c * sp * az) / al) * Math.sign(over);
-      const day = (s * cp * shine.x + sp * shine.y + c * cp * shine.z) / sl;
-      const off = Math.max(0, 0.62 - Math.abs(over)) + Math.max(0, Math.abs(over) - 0.86) + Math.max(0, ahead + 0.45);
+      // The way to the giant's middle (the camera is LOW_AWAY back along it), and the view's own up.
+      const [fx, fy, fz] = [s * cp, sp, c * cp];
+      const [ux, uy, uz] = [-s * sp, cp, -c * sp];
+      const day = fx * lx + fy * ly + fz * lz;
+      const over = -LOW_AWAY * (fx * ax + fy * ay + fz * az);
+      let open = 0;
+      for (const up of SIGHT_UP) {
+        // Along the horizon ahead, then up from it.
+        const [m, n] = [cos - up * sin, sin + up * cos];
+        for (const side of SIGHT_ASIDE) {
+          const [dx, dy, dz] = [fx * m + ux * n + c * side, fy * m + uy * n, fz * m + uz * n - s * side];
+          const t = -over / (dx * ax + dy * ay + dz * az);
+          if (!(t > 0)) continue;
+          const [x, y, z] = [dx * t - fx * LOW_AWAY, dy * t - fy * LOW_AWAY, dz * t - fz * LOW_AWAY];
+          const reach = x * x + y * y + z * z;
+          if (reach < RING_INNER * RING_INNER || reach > RING_OUTER * RING_OUTER) continue;
+          const behind = x * lx + y * ly + z * lz;
+          if (behind < 0 || reach - behind * behind > 1) open += 1;
+        }
+      }
+      if (open < 3) continue;
       const moved = last === null ? 0 : Math.hypot(aside - last.aside, pitch - last.pitch);
-      const cost = off + 3 * Math.max(0, 0.5 - day) + 0.06 * Math.min(1, moved) + 0.02 * Math.abs(aside);
+      const cost = Math.max(0, 0.55 - open / 20) + 3 * Math.max(0, 0.45 - day) + 0.08 * Math.min(1, moved) + 0.02 * Math.abs(aside);
       if (cost < least) [least, best] = [cost, { aside, pitch }];
     }
   }
-  return best;
+  return least > 0.6 ? null : best;
 }
 
 /** How much of its day tone the night side keeps (as the ground's, `ground.ts` NIGHT_KEEP). */
@@ -273,7 +303,7 @@ export function cloudTops(pixels: Uint32Array, w: number, h: number, cx: number,
       gridL[g] = lit;
     }
   }
-  paint(pixels, w, h, cx, cy, r, area, look, tones, (value, bayer) => value + bayer - 0.5 + 0.5);
+  paint(pixels, w, h, cx, cy, r, area, look, tones, null);
 }
 
 /** The anomaly's pattern families (`bodies.ts` `pattern`): what is seen at the bottom of its descent. */
@@ -320,14 +350,14 @@ export function anomalyGround(pixels: Uint32Array, w: number, h: number, cx: num
       gridL[g] = spot[0] * sun[0] + spot[1] * sun[1] + spot[2] * sun[2];
     }
   }
-  paint(pixels, w, h, cx, cy, r, area, look, tones, (a, _, d) => patternTone(pattern, a, d));
+  paint(pixels, w, h, cx, cy, r, area, look, tones, pattern);
 }
 
 /**
- * The cells of the disc, read off the grid: `toneAt` says which tone from the grid's first number, the cell's dither and the
- * grid's second. By night its tones are dim; the haze of its air takes the horizon; the ripple's seam is a paler line.
+ * The cells of the disc, read off the grid: the clouds' light dithered between its tones (`pattern` null), or the tone of the odd
+ * world's `pattern` there. By night its tones are dim; the haze of its air takes the horizon; the ripple's seam is a paler line.
  */
-function paint(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, area: Part, look: DeckLook, tones: readonly number[], toneAt: (value: number, bayer: number, other: number) => number): void {
+function paint(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, area: Part, look: DeckLook, tones: readonly number[], pattern: number | null): void {
   const { x0, x1, y0, y1, cols, ring, seam } = area;
   const { colour, night, white } = look;
   const black = pixel(0, 0, 0);
@@ -352,18 +382,17 @@ function paint(pixels: Uint32Array, w: number, h: number, cx: number, cy: number
       const k = ((x - x0) / GRID) | 0;
       const tx = (x - x0 - k * GRID) / GRID;
       const g = j * cols + k;
-      const read = (grid: Float32Array): number => {
-        const top = grid[g] + (grid[g + 1] - grid[g]) * tx;
-        return top + (grid[g + cols] + (grid[g + cols + 1] - grid[g + cols]) * tx - top) * ty;
-      };
+      const d = tx * ty;
+      const [a, b, c] = [1 - tx - ty + d, tx - d, ty - d];
       const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
-      const lit = read(gridL);
+      const lit = gridL[g] * a + gridL[g + 1] * b + gridL[g + cols] * c + gridL[g + cols + 1] * d;
       const dark = lit < -0.12 || (lit < 0.12 && bayer > (lit + 0.12) / 0.24);
       const fog = thick > 0 ? clamp01(1 - (r - reach) / fogReach) * (0.35 + 0.65 * thick) : 0;
       let out: number;
       if (bayer < fog * (dark ? 0.6 : 1)) out = dark ? nightHaze : haze;
       else {
-        const tone = Math.floor(toneAt(read(gridA), bayer, read(gridB)));
+        const value = gridA[g] * a + gridA[g + 1] * b + gridA[g + cols] * c + gridA[g + cols + 1] * d;
+        const tone = pattern === null ? Math.floor(value + bayer) : patternTone(pattern, value, gridB[g] * a + gridB[g + 1] * b + gridB[g + cols] * c + gridB[g + cols + 1] * d);
         out = (dark ? dim : tones)[tone < 0 ? 0 : tone > most ? most : tone];
       }
       pixels[y * w + x] = reach >= seam ? mix(out, white, 0.35) : out;
@@ -371,10 +400,7 @@ function paint(pixels: Uint32Array, w: number, h: number, cx: number, cy: number
   }
 }
 
-/** The ring from low down, in the giant's radii: where it starts and ends, the gap in it, and how finely its ringlets lie. */
-const RING_INNER = 1.45;
-const RING_OUTER = 2.3;
-const RING_GAP = [1.86, 1.93];
+/** How finely the ring's ringlets lie, and in how many clumps each goes round. */
 const RINGLETS = 340;
 const RING_CLUMPS = 900;
 /** How fast its inner edge goes round, in radians a second (farther out slower, as orbits go). */
