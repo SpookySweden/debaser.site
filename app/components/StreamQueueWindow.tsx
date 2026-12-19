@@ -1083,7 +1083,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 if (block.series === null) {
                   return (
-                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grabKey} data-grab-title={name} {...grab}>
+                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grabKey} data-grab-title={name} onPointerDown={grab?.onPointerDown} onPointerMove={grab?.onPointerMove} onPointerUp={grab?.onPointerUp} onPointerCancel={grab?.onPointerCancel}>
                       {grab === undefined ? null : <span aria-hidden className="shrink-0 text-ink-quiet">::</span>}
                       <EntryLanguageFlags entry={first} title={name} className="shrink-0" />
                       {state === 'played' && mayReplay ? (
@@ -1113,7 +1113,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 const open = openFolds.has(block.key);
                 return (
-                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grabKey} data-grab-title={name} data-series-block={block.series.id} {...grab}>
+                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grabKey} data-grab-title={name} data-series-block={block.series.id} onPointerDown={grab?.onPointerDown} onPointerMove={grab?.onPointerMove} onPointerUp={grab?.onPointerUp} onPointerCancel={grab?.onPointerCancel}>
                     <div className="flex items-center gap-2">
                       <SeriesLanguageFlags entries={block.entries} title={name} titleOf={titleOf} className="shrink-0" />
                       <button
