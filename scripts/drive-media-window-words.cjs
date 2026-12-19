@@ -82,6 +82,14 @@ const cards = (page) =>
     check(withWords.every((c) => { const p = c.words.split(' · '); const at = p.findIndex((x) => KINDS.includes(x)); return at === -1 || at === 0; }), 'a kind word, where there is one, leads the line');
     check(withWords.every((c) => /(\d+ (min|h|d|mo|yr)|● LIVE)$/.test(c.words) || !/\d/.test(c.words.split(' · ').pop())), 'the age, where it is said, is short ("2 yr") or LIVE');
     check(withWords.every((c) => c.lines <= 1), 'the words stay on one line (they truncate)');
+    // Fits inside its card: the line's right edge is never past the card's, and its parts truncate (an ellipsis) rather than wrap or overflow.
+    const fit = await page.$$eval(`${WIN} [data-media-card]`, (all) => all.map((li) => {
+      const w = li.querySelector('[data-media-card-words]');
+      if (w === null) return true;
+      const a = w.getBoundingClientRect(); const b = li.getBoundingClientRect();
+      return a.right <= b.right + 1 && w.scrollWidth <= w.clientWidth + 1;
+    }));
+    check(fit.every(Boolean), 'the words line fits inside its card at this size (no overflow)');
     const sideways = await page.evaluate((win) => { const f = document.querySelector(win); const s = f?.querySelector('[data-media-window-scroll]'); return s ? s.scrollWidth > s.clientWidth + 1 : false; }, WIN);
     check(!sideways, 'nothing in the window scrolls sideways');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, `mediawindow-words-cards-${width}.png`) });

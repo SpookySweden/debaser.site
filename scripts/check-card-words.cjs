@@ -15,6 +15,7 @@ const { makeAsserts } = require('./web-search-check-kit.cjs');
 
 const OUT = join(__dirname, '..', 'Temp', 'out-card-words', 'lib', 'web');
 const w = require(join(OUT, 'card-words.js'));
+const k = require(join(OUT, 'card-kind.js'));
 const { ok, same, done } = makeAsserts('card words');
 
 const NOW = Date.parse('2026-12-19T12:00:00Z');
@@ -49,5 +50,30 @@ ok(!live.includes('2 yr'), 'and no age beside it');
 same(w.cardWordsLine(item({ creator: '   ' }), NOW).includes('   '), false, 'a blank creator is not said');
 same(w.cardKindWord(item({ platform: 'books', kind: 'text' })), 'BOOK', 'cardKindWord is the lead word alone');
 same(w.cardKindWord(item({})), null, 'a video has none');
+
+// The PAGE's kind words, fixed from the card code before this function took them over (kind-bodies.tsx kindWordOf: a book 'BOOK'; an article
+// 'ARTICLE', or its platform's name when it is a reading result; a video, a recording and a picture none). The page must not change.
+const PAGE_WORDS = [
+  [{ platform: 'books', kind: 'text' }, 'BOOK'],
+  [{ platform: 'ipfs', kind: 'text' }, 'BOOK'],
+  [{ platform: 'standard_ebooks', kind: 'text' }, 'BOOK'],
+  [{ platform: 'anna', kind: 'text' }, 'BOOK'],
+  [{ platform: 'internet_archive', kind: 'text' }, 'BOOK'],
+  [{ platform: 'paper', kind: 'text' }, 'PAPER'],
+  [{ platform: 'news', kind: 'text' }, 'NEWS'],
+  [{ platform: 'longread', kind: 'text' }, 'LONG READ'],
+  [{ platform: 'tech', kind: 'text' }, 'TECH'],
+  [{ platform: 'wikimedia_commons', kind: 'text' }, 'ARTICLE'],
+  [{ platform: 'youtube', kind: 'video' }, null],
+  [{ platform: 'peertube', kind: 'video' }, null],
+  [{ platform: 'podcast', kind: 'audio' }, null],
+  [{ platform: 'audiobooks', kind: 'audio' }, null],
+  [{ platform: 'openverse', kind: 'image' }, null],
+];
+for (const [over, word] of PAGE_WORDS) {
+  const i = item(over);
+  same(w.cardKindWord(i), word, `the page's kind word for ${over.platform}/${over.kind} is ${word}`);
+  same(w.kindWordFor(k.cardKind(i), i), word, `kindWordFor, as the page's body calls it, says the same for ${over.platform}`);
+}
 
 done();
