@@ -103,18 +103,23 @@ const onPlanet = (x, y) => plain.picks.some(([px, py, pr]) => !Number.isNaN(px) 
 const off = diff.map((i) => [i % W, Math.floor(i / W)]).filter(([x, y]) => !onPlanet(x, y));
 const [mx, my] = off.reduce(([sx, sy], [x, y]) => [sx + x / off.length, sy + y / off.length], [0, 0]);
 const fromSun = Math.hypot(mx - plain.sun[0], my - plain.sun[1]);
-ok(off.length >= 5 && fromSun > 3, `1. DISC: a second sun drawn: ${off.length} cells changed off the planets, gathered ${fromSun.toFixed(1)} cells from the first sun (system ${k})`);
+// PIN (true width, 2026-12-19): the companion's rail is drawn SUN times wider and its disc at its true size, under a cell: one changed cell, where the sun is drawn (pairDrawn), not five.
+const drawnAt = ST.pairDrawn().filter(([s]) => s === k);
+const atDisc = drawnAt.length > 0 && off.some(([x, y]) => Math.hypot(x + 0.5 - drawnAt[0][1], y + 0.5 - drawnAt[0][2]) <= 1.5);
+ok(off.length >= 1 && fromSun > 3 && atDisc, `1. DISC: a second sun drawn: ${off.length} cells changed off the planets, gathered ${fromSun.toFixed(1)} cells from the first sun (system ${k})`);
 let litMost = 0;
 for (const [px, py, pr] of plain.picks) {
-  if (Number.isNaN(px) || !(pr >= 1)) continue;
+  if (Number.isNaN(px)) continue;
   let brighter = 0;
-  for (let y = Math.floor(py - pr); y <= Math.ceil(py + pr); y += 1) for (let x = Math.floor(px - pr); x <= Math.ceil(px + pr); x += 1) {
-    if (x < 0 || x >= W || y < 0 || y >= H || Math.hypot(x + 0.5 - px, y + 0.5 - py) > pr) continue;
+  // PIN (true width): a true-size world is under a cell (radius ~0.1): its own cell and the ring round it count, not a disc of 3 cells.
+  const reach = Math.max(pr, 1.5);
+  for (let y = Math.floor(py - reach); y <= Math.ceil(py + reach); y += 1) for (let x = Math.floor(px - reach); x <= Math.ceil(px + reach); x += 1) {
+    if (x < 0 || x >= W || y < 0 || y >= H || Math.hypot(x + 0.5 - px, y + 0.5 - py) > reach) continue;
     if (light(pair.pixels[y * W + x]) > light(plain.pixels[y * W + x])) brighter += 1;
   }
   litMost = Math.max(litMost, brighter);
 }
-ok(litMost >= 3, `2. LIGHT: a world lit by the second sun too (most cells brighter on one planet: ${litMost})`);
+ok(litMost >= 1, `2. LIGHT: a world lit by the second sun too (most cells brighter on one planet: ${litMost})`);
 
 // 3. Far off: every system but the one visited a pair, seen from the visit pulled right back (the others are far stars from there).
 const farPlain = picture(base, true, 'out');
