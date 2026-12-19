@@ -281,7 +281,9 @@ export default function MusicRoomKeeper() {
       if (room.isPlaying !== bar.playing) bar.steer(room.isPlaying);
       return;
     }
-    // A video: the same one on this device's screen, playing or paused as the room says.
+    // A video: the same one on this device's screen, playing or paused as the room says. Not over a video on the PERSONAL bar: that one is
+    // the person's own, and the room's screen is its own window's (SPEC-player-bars.md, step 5).
+    if (screen?.bar === 'personal') return;
     if (screen?.id !== `own:${on.id}`) {
       const shown = floatingForLink(on.link, `own:${on.id}`, window.location.origin);
       if (shown === null) return;
