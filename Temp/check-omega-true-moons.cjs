@@ -22,8 +22,8 @@ const APP = path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus');
 const PLANT = process.env.MOONS_PLANT || '';
 const PLANTS = {
   'moons-on-as-shipped': ['stretch.ts', 'export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };', 'export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 18 };', /1\. DARK/],
-  'giants-take-18': ['stretch.ts', 'hang.moons ?? k.MOONS', 'k.MOONS', /3\. THE MOONS ARE FAR/],
-  'moons-not-widened': ['stretch.ts', 'const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, hang.moons ?? k.MOONS);', 'const m = 1;', /3\. THE MOONS ARE FAR/],
+  'giants-take-18': ['stretch.ts', 'k.MOONGEAR ?? hang.moons ?? k.MOONS', 'k.MOONS', /3\. THE MOONS ARE FAR/],
+  'moons-not-widened': ['stretch.ts', 'const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, k.MOONGEAR ?? hang.moons ?? k.MOONS);', 'const m = 1;', /3\. THE MOONS ARE FAR/],
   'view-not-widened': ['sim.ts', '* moonScaleOf(planet) * 1.15 : 0;', '* 1.15 : 0;', /3\. THE MOONS ARE FAR/],
   'rails-not-widened': ['sim.ts', 'layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px,', 'layerRing(pixels, camera, w, h, moon, (1 + out / moon.a), px,', /4\. THE RAILS/],
 };
@@ -106,6 +106,9 @@ const world = (load, dir) => {
   return { ST: at('sim.ts'), SR: at('stretch.ts'), D: at('def.ts'), K: at('../knobs.ts'), E: at('../engine.ts'), LAY: at('layers.ts') };
 };
 const WM = world(mine, APP);
+// (TRUE BODIES, 2026-12-19: the true width is ON as the code loads, and what these checks call 'as shipped' is it OFF: every scene turns it on itself.)
+WM.SR.trueSun(false);
+WM.SR.trueMoons(false);
 const WB = world(main, MAIN_APP);
 const V = WM.K.parseValues(WM.D.STARFIELD_PLUS_DEF, {});
 const palette = Object.fromEntries(WM.E.DYES.map((name, n) => [name, WM.E.pixel(60 + ((n * 97) % 180), 60 + ((n * 57) % 180), 60 + ((n * 151) % 180))]));

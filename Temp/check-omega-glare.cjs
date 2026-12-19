@@ -331,6 +331,8 @@ claim('2. THE GLARE: longer and brighter with every roll nearer (the arm, and th
   const sky = (load, stars, omega, beacons, zoom) => {
     const ST = load(path.join(APP, 'sim.ts'));
     const SR = load(path.join(APP, 'stretch.ts'));
+    SR.trueSun(false); // (TRUE BODIES, 2026-12-19: the true width loads ON; this claim is about the glare of the sky with it off, as shipped before)
+    SR.trueMoons(false);
     const BC = load(path.join(APP, 'beacons.ts'));
     BC.BEACONS.on = beacons;
     SR.gearStars(stars > 1);

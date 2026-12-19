@@ -38,7 +38,7 @@ const PLANTS = {
   'size-knob-still-read': ['sim.ts', 'state.features.omega === true && RATIOS.SUN !== 1 ? 1 : 0.5 + 0.5 * num(values, \'size\')', 'false ? 1 : 0.5 + 0.5 * num(values, \'size\')', /6\. SIZE/],
   // The SIZE knob left in OMEGA's list while trueSun is on (a dead control).
   'dead-knob': ['cyclical/def.ts', "knob.key !== 'size') });", "true) });", /7\. THE KNOB/],
-  'worlds-not-widened': ['stretch.ts', 'const s = sunRamp(ro, sun.radius, k.SUN);', 'const s = 1;', /2\. THE SUN IS SMALL/],
+  'worlds-not-widened': ['stretch.ts', 'const s = sunRamp(ro, sun.radius, k.SUNGEAR ?? k.SUN);', 'const s = 1;', /2\. THE SUN IS SMALL/],
 };
 
 if (process.env.SUN_CHILD !== '1') {
@@ -122,6 +122,9 @@ const world = (load, dir) => {
   return { ST: at('sim.ts'), SR: at('stretch.ts'), D: at('def.ts'), K: at('../knobs.ts'), E: at('../engine.ts') };
 };
 const WM = world(mine, APP);
+// (TRUE BODIES, 2026-12-19: the true width is ON as the code loads, and what these checks call 'as shipped' is it OFF: every scene turns it on itself.)
+WM.SR.trueSun(false);
+WM.SR.trueMoons(false);
 const WB = world(main, MAIN_APP);
 const V = WM.K.parseValues(WM.D.STARFIELD_PLUS_DEF, {});
 const V_NO_ORBITS = WM.K.parseValues(WM.D.STARFIELD_PLUS_DEF, { orbits: 0 });
