@@ -103,7 +103,17 @@ async function playSong(page) {
 /** A room with a video: the catalogue's `Play "A Driven Video" here`. */
 
 /** A song put in the queue by its TO BAR key and the prompt's QUEUE key. */
+const waiting = (page) => page.evaluate(() => Number(document.querySelector('[data-bar-queue]')?.getAttribute('data-bar-queue') ?? -1));
 async function queueSong(page, title) {
+  // Asked again up to three times: on a cold dev server the first press can be lost, and the drive needs every song in the queue.
+  const had = await waiting(page).catch(() => -1);
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    await queueSongOnce(page, title);
+    const now = await waiting(page).catch(() => -1);
+    if (had < 0 || now > had) return;
+  }
+}
+async function queueSongOnce(page, title) {
   await openFiles(page, 'audio');
   const key = page.locator(`li.rule-pixel:has-text("${title}") [data-bar-send]`).first();
   await key.waitFor({ state: 'attached', timeout: 120000 });
