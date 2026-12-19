@@ -89,7 +89,8 @@ export function addLater(rows: readonly LaterRow[], lines: readonly { address: s
       result.refused += 1;
       continue;
     }
-    const site = siteOfAddress(address);
+    // The refusal and FORGET's delete read the host by ONE rule (hostOfAddress), so what is refused is exactly what a delete would take.
+    const site = hostOfAddress(address);
     if (rules.some((rule) => rule.rule === 'forget' && siteUnder(site, rule.site))) {
       result.refused += 1;
       continue;
