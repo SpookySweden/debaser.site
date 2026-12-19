@@ -784,10 +784,12 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
   }, [dragging]);
 
   /** What makes an addition row draggable for a crown: a press, a move past PICK_UP_PX, a release over the queue. */
-  function pickUp(key: string, title: string): PickUp {
-    return {
+  const grabbers: PickUp = {
       onPointerDown(event: ReactPointerEvent<HTMLElement>) {
         if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input') !== null) return;
+        // The row says what it is on itself (data-grab-key / data-grab-title), so one set of handlers serves every row and is not built during render.
+        const key = event.currentTarget.dataset.grabKey ?? '';
+        const title = event.currentTarget.dataset.grabTitle ?? '';
         press.current = { key, title, x: event.clientX, y: event.clientY, pointerId: event.pointerId };
         event.currentTarget.setPointerCapture(event.pointerId);
       },
@@ -815,8 +817,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
         press.current = null;
         follow(null);
       },
-    };
-  }
+  };
 
   // Where the line in the queue shows the drop: above the queued row (or block) it would push down, under the last
   // one for the end, or under what is on when nothing is queued.
@@ -857,7 +858,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
           entry={entry}
           title={titleOf(entry)}
           picked={drag?.key === entry.id}
-          handlers={rights.arrange ? pickUp(entry.id, titleOf(entry)) : undefined}
+          handlers={rights.arrange ? grabbers : undefined}
           onPull={rights.arrange ? () => void place(entry.id, units.length) : null}
           onTakeBack={mayTakeBack(entry, userId) ? () => takeOut(entry, "IT COULDN'T BE TAKEN BACK.") : null}
         />
@@ -873,7 +874,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
         open={openFolds.has(fold)}
         onToggle={() => toggleFold(fold)}
         picked={drag?.key === unit.id}
-        handlers={rights.arrange ? pickUp(unit.id, title) : undefined}
+        handlers={rights.arrange ? grabbers : undefined}
         onPull={rights.arrange ? () => void place(unit.id, units.length) : null}
         onTakeBack={unit.entries.every((entry) => mayTakeBack(entry, userId)) ? () => takeOutSeries(unit.id, "IT COULDN'T BE TAKEN BACK.") : null}
         episodeOut={(entry) => (rights.arrange || mayTakeBack(entry, userId) ? () => takeOut(entry, 'THE EPISODE COULD NOT BE TAKEN OUT.') : null)}
@@ -1076,12 +1077,13 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                   ) : null;
                 const said = now ? 'Now playing: ' : queued ? `Next ${unitIndex + 1}: ` : 'Played: ';
                 // A crown can also take a queued row (or a series' block) by its body and drop it where it should play: the same pick-up the additions use.
-                const grab = rights.arrange && queued && unitIndex !== -1 ? pickUp(units[unitIndex].id, name) : undefined;
+                const grab = rights.arrange && queued && unitIndex !== -1 ? grabbers : undefined;
+                const grabKey = unitIndex !== -1 ? units[unitIndex].id : undefined;
                 const grabbed = grab !== undefined && drag?.key === units[unitIndex].id;
 
                 if (block.series === null) {
                   return (
-                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} {...grab}>
+                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grabKey} data-grab-title={name} {...grab}>
                       {grab === undefined ? null : <span aria-hidden className="shrink-0 text-ink-quiet">::</span>}
                       <EntryLanguageFlags entry={first} title={name} className="shrink-0" />
                       {state === 'played' && mayReplay ? (
@@ -1111,7 +1113,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 const open = openFolds.has(block.key);
                 return (
-                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-series-block={block.series.id} {...grab}>
+                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grabKey} data-grab-title={name} data-series-block={block.series.id} {...grab}>
                     <div className="flex items-center gap-2">
                       <SeriesLanguageFlags entries={block.entries} title={name} titleOf={titleOf} className="shrink-0" />
                       <button
@@ -1483,6 +1485,8 @@ function AdditionRow({
       {...handlers}
       className={`rule-pixel flex items-center gap-2 py-1 ${handlers === undefined ? '' : 'cursor-grab touch-pan-y select-none'} ${picked ? 'opacity-50' : ''}`}
       data-addition={entry.id}
+      data-grab-key={entry.id}
+      data-grab-title={title}
     >
       <EntryLanguageFlags entry={entry} title={title} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate" title={title}>
@@ -1531,7 +1535,7 @@ function AdditionBlock({
 }) {
   return (
     <li className={`rule-pixel py-1 ${picked ? 'opacity-50' : ''}`} data-addition={unit.id} data-series-block={unit.id}>
-      <div {...handlers} className={`flex items-center gap-2 ${handlers === undefined ? '' : 'cursor-grab touch-pan-y select-none'}`}>
+      <div {...handlers} data-grab-key={unit.id} data-grab-title={title} className={`flex items-center gap-2 ${handlers === undefined ? '' : 'cursor-grab touch-pan-y select-none'}`}>
         <SeriesLanguageFlags entries={unit.entries} title={title} titleOf={titleOf} className="shrink-0" />
         <button type="button" onClick={onToggle} aria-expanded={open} title={title} className="min-w-0 flex-1 cursor-pointer truncate text-left hover:underline max-sm:min-h-tap" {...explain(open ? 'Folds this series\' episodes away.' : 'Folds open this series\' episodes.', 'The number is how many episodes it has.')}>
           <span className="sr-only">Series: </span>
