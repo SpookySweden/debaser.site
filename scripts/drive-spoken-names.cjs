@@ -246,6 +246,7 @@ async function ringless(page, spot) {
     if (got.matchesExpect) hitExpected = true;
     if (seenKeys.has(got.key)) {
       ended = 'came round to a key it had';
+      endedWhere = 'at ' + got.what.slice(0, 110) + ' (key ' + (press + 1) + ')';
       break;
     }
     seenKeys.add(got.key);
