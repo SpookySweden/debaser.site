@@ -18,7 +18,7 @@ const w = require(join(OUT, 'card-words.js'));
 const { ok, same, done } = makeAsserts('card words');
 
 const NOW = Date.parse('2026-12-19T12:00:00Z');
-const item = (over) => ({ id: 'x:1', platform: 'youtube', externalId: '1', kind: 'video', url: 'https://x', canonicalUrl: 'https://x', title: 'T', publishedAt: '2024-12-19T12:00:00Z', ...over });
+const item = (over) => ({ id: 'x:1', platform: 'youtube', externalId: '1', kind: 'video', url: 'https://x', canonicalUrl: 'https://x', title: 'T', publishedAt: '2024-12-01T12:00:00Z', ...over });
 const line = (over) => w.cardWordsLine(item(over), NOW);
 
 const book = line({ platform: 'books', kind: 'text', creator: 'Bram Stoker' });
