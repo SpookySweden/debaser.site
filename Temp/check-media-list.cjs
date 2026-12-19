@@ -244,11 +244,12 @@ assert.equal(keep.keptFor('q=dracula', T + 1000), null, '... and forgotten');
 assert.doesNotMatch(read('app/lib/web/media-keep.ts'), /localStorage|sessionStorage|indexedDB|fetch\(|supabase/, 'memory only: a reload starts fresh');
 assert.match(stream, /const \[restored\] = useState\(\(\) => \(typeof window === 'undefined' \? null : keptFor<KeptMedia>\(params\.toString\(\)\)\)\);/, 'read once, in the browser');
 assert.match(stream, /const \[asking, setAsking\] = useState<Source\[\]>\(\(\) => \(back !== undefined \? \[\] :/, 'back as it was: nothing is waited on');
+// Updated on purpose 2026-12-19 (L2 FILTERS round 3): the restore effect grew by the ORIGIN hold's second put-back (`restorePlace`), so the window before its `return;` is 1600 characters, not 900.
 // Updated on purpose 2026-12-04 (R1204-10 step 2): the sources are asked by the shared search hook, which is handed the kept
 // search (`initial: back`) and asks nothing for it; the page's own first-answer effect returns before RELATED for it.
 assert.ok(
-  /if \(restored !== null\) \{\n[\s\S]{0,900}?return;\n    \}\n    for \(const source of sourcesFor\(shown\)\) ask\(/.test(stream) ||
-    (/initial: back,/.test(stream) && /const kept = back !== undefined;\s*useEffect\(\(\) => \{\s*if \(kept\) return;\s*for \(const source of sourcesFor\(shown\)\) ask\(/.test(stream) && /if \(restored !== null\) \{\n[\s\S]{0,900}?return;\n    \}\n    askRelated\(/.test(stream)),
+  /if \(restored !== null\) \{\n[\s\S]{0,1600}?return;\n    \}\n    for \(const source of sourcesFor\(shown\)\) ask\(/.test(stream) ||
+    (/initial: back,/.test(stream) && /const kept = back !== undefined;\s*useEffect\(\(\) => \{\s*if \(kept\) return;\s*for \(const source of sourcesFor\(shown\)\) ask\(/.test(stream) && /if \(restored !== null\) \{\n[\s\S]{0,1600}?return;\n    \}\n    askRelated\(/.test(stream)),
   '... and none of the sources is asked',
 );
 assert.match(stream, /if \(restored\.state\.related === null\) askRelated\(generation\.current, restored\.state\.shown(, isCurrent)?\);/,'... but RELATED is, when it had not answered before the page went (review, 2026-11-14)');
