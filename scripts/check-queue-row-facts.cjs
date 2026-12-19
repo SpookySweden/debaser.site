@@ -48,6 +48,21 @@ same(f.queueRowFacts(item({ platform: 'wikimedia_commons', kind: 'text' })).kind
 
 same(f.queueRowFacts(item({ creator: '   ' })).who, null, 'a blank creator is not said');
 same(f.queueRowFacts(item({})).facts, [], 'no length, nothing said');
+same(f.queueRowFacts(item({ durationSeconds: Infinity })).facts, [], 'an infinite length is no length (not Infinity:NaN:NaN)');
+same(f.queueRowFacts(item({ durationSeconds: NaN })).facts, [], 'a length that is not a number is no length');
+same(f.queueRowFacts(item({ durationSeconds: 0.4 })).facts, [], 'under a second is no length (not 0:00)');
+same(f.queueRowFacts(item({ durationSeconds: 1 })).facts, ['0:01'], 'a second is a length');
+
+// The words when a search fails or finds nothing: a filter is mentioned only when one is on; a reason that already advises is not doubled.
+same(f.failedWords('THE ARCHIVE DID NOT ANSWER.', 0), 'THE ARCHIVE DID NOT ANSWER. TRY AGAIN.', 'no filter on: try again, no filter talk');
+same(f.failedWords('THE ARCHIVE DID NOT ANSWER.', 2), 'THE ARCHIVE DID NOT ANSWER. TRY AGAIN, OR TAKE A FILTER OFF.', 'a filter on: take it off is said');
+same(f.failedWords('NO ANSWER. TRY AGAIN IN A MINUTE.', 1), 'NO ANSWER. TRY AGAIN IN A MINUTE.', 'a reason that already ends in advice is left alone');
+same(f.emptyWords(0), 'NOTHING FOUND. TRY OTHER WORDS.', 'nothing found, no filter on');
+same(f.emptyWords(1), 'NOTHING FOUND. TRY OTHER WORDS, OR TAKE A FILTER OFF (THE CHIPS ABOVE).', 'nothing found, a filter on');
+
+// The kind word and the platform word are shown once when they are the same.
+same(f.platformWord('PODCAST', 'Podcast'), null, 'the same word as the kind is not said twice');
+same(f.platformWord('VIDEO', 'Internet Archive'), 'Internet Archive', 'a different platform word is shown');
 ok(k.cardKind(item({ platform: 'books', kind: 'text' })) === 'book' && k.cardKind(item({ platform: 'youtube' })) === 'video', 'the kind is MEDIA\'s card rule (card-kind.ts)');
 
 done();
