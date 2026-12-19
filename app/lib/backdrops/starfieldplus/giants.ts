@@ -227,8 +227,8 @@ const beltCos = new Float32Array(BELTS + 8);
 const beltSin = new Float32Array(BELTS + 8);
 /** The bands' own lights as the disc draws them from orbit (bandedDisc's four tones, darkest to palest). */
 const BAND_LIGHT = [0.15, -0.5, 0.5, -0.15];
-/** What the last cloud tops held, in corners of the grid (the check reads it). */
-export const cloudLights = { storm: 0, belts: 0 };
+/** How much storm the last cloud tops held, in corners of the grid (the check reads it). */
+export const cloudLights = { storm: 0 };
 
 /**
  * CLOUD TOPS: over the disc of the gas giant followed (middle cx, cy and radius r in cells, as bandedDisc drew it), out to
@@ -236,7 +236,6 @@ export const cloudLights = { storm: 0, belts: 0 };
  */
 export function cloudTops(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, part: number, look: DeckLook): void {
   cloudLights.storm = 0;
-  cloudLights.belts = 0;
   const area = partOf(w, h, cx, cy, r, part);
   if (area === null) return;
   const { colour, night, white, which, clock } = look;
@@ -296,7 +295,7 @@ export function cloudTops(pixels: Uint32Array, w: number, h: number, cx: number,
           light += (inside - light) * melt;
           if (out < 0.82) cloudLights.storm += 1;
         }
-      } else cloudLights.belts += 1;
+      }
       const lit = spot[0] * sun[0] + north * sun[1] + z * sun[2];
       // Lower sun, longer shadows: the clouds dim toward the night side.
       gridA[g] = light * (0.6 + 0.4 * clamp01((lit + 0.1) / 0.45)) * (tones.length - 1);
@@ -407,8 +406,8 @@ const RING_CLUMPS = 900;
 const RING_ORBIT = 0.012;
 const ringlet = new Float32Array(RINGLETS);
 let ringletsOf = -1;
-/** What the last ring drew (the check reads it): how many cells, and where (`print`). */
-export const ringNearLights = { dots: 0, print: 0 };
+/** How many cells the last ring drew (the check reads it). */
+export const ringNearLights = { dots: 0 };
 
 /**
  * THE RING FROM LOW DOWN: every cell of the sky that looks through the ring's plane between its edges may hold a particle: by
@@ -418,7 +417,6 @@ export const ringNearLights = { dots: 0, print: 0 };
  */
 export function ringNear(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, part: number, look: DeckLook): void {
   ringNearLights.dots = 0;
-  ringNearLights.print = 0;
   if (part <= 0) return;
   seat(w, h, cx, cy, r, look);
   if (ringletsOf !== look.which) {
@@ -454,10 +452,8 @@ export function ringNear(pixels: Uint32Array, w: number, h: number, cx: number, 
       const clump = draw(Math.floor((turn / (Math.PI * 2)) * RING_CLUMPS), n, 9);
       const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
       if (bayer >= ringlet[n] * (0.55 + 0.9 * clump) || draw(x, y, 3) >= part) continue;
-      const i = y * w + x;
-      pixels[i] = tones[clump > 0.8 ? 2 : clump > 0.35 ? 1 : 0];
+      pixels[y * w + x] = tones[clump > 0.8 ? 2 : clump > 0.35 ? 1 : 0];
       ringNearLights.dots += 1;
-      ringNearLights.print = (Math.imul(ringNearLights.print, 31) + i) | 0;
     }
   }
 }
