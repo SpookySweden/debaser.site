@@ -25,6 +25,7 @@ const E = at('engine.js');
 const K = at('knobs.js');
 const SC = at('cyclical/structure.js');
 const P = at('cyclical/places.js');
+const SR = at('starfieldplus/stretch.js');
 
 // (All of it drawn, however slow the machine: what it sheds is tried below.)
 G.CARE.on = false;
@@ -437,7 +438,19 @@ const ahead = (far) => {
     ok(far >= 10, `RINGS: and seen again on the far side (${far} cells)`);
   }
   ok(dark(put(away(one) * 1.4)) === 0, `BEHIND: a sun straight behind it does not show through the dark (${dark(put(away(one) * 1.4))} cells)`);
-  ok(dark(put(away(one) * 0.3)) > 20, `IN FRONT: one in front of it shows (${dark(put(away(one) * 0.3))} cells)`);
+  // (G1, the gear on as shipped: a sun is truly STARS times farther than the heart's own numbers put it, so in front it is a dot,
+  // not a disc. It still shows in front, and the disc's own count is held at ratio 1.)
+  const gear = SR.RATIOS.STARS;
+  // (A dot at the middle, so counted over the whole dark: the cells it changes against the sun taken far away.)
+  const e = c.focal * Math.tan(G.grand.edge) * 0.9;
+  const [taken, there] = [put(-5000), put(away(one) * 0.3)];
+  let inFront = 0;
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (Math.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2) < e && taken[y * W + x] !== there[y * W + x]) inFront += 1;
+  SR.gearStars(false);
+  const asDisc = dark(put(away(one) * 0.3));
+  SR.RATIOS.STARS = gear;
+  ok(asDisc > 20, `IN FRONT: one in front of it shows (${asDisc} cells at ratio 1)`);
+  ok(gear === 1 || inFront > 0, `IN FRONT: and with G1's gear on, truly farther, still in front (${inFront} cells)`);
 }
 
 /* ---- 5. SURROUNDED (Luke, 2026-12-11: they "do not have anything touching them, going into them, or surrounding them much") */
