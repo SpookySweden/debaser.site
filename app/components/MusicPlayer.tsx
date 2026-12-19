@@ -927,6 +927,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
               while the graph may not yet hear the tab. */}
           <span className={`relative flex min-w-0 flex-1 items-start gap-2 frame bg-hardware px-2 py-1`} data-bar-led>
             <SoundGraph />
+            {personalVideo !== null ? <PersonalPicture entry={personalVideo} /> : null}
             <span className="relative min-w-0 flex-1">
             {/* The song, in the same details format RADI-OH uses (`TrackDetails`): the uploader's picture,
                 what it is being heard as part of, the name, and where it is out of its length. */}
