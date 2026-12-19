@@ -196,12 +196,17 @@ const layout = (page) =>
       else near(a.box.right - x.right, b.box.right - y.right, 1.5, 'the QUEUE key from the right');
     }
     near(a.box.right - R(a.keys.querySelector('[data-bar-more]') ?? a.keys).right, b.box.right - R(b.keys.querySelector('[data-bar-more]') ?? b.keys).right, 1.5, 'the dots key from the right');
-    // The head: name and the three small keys.
-    const headKeys = (h) => [...h.head.querySelectorAll('button')].map((n) => R(n));
-    const ha = headKeys(a);
-    const hb = headKeys(b);
-    if (ha.length !== 3 || hb.length !== 3) out.push(`head keys: ${ha.length}/${hb.length}, wanted 3 each`);
-    else for (let i = 0; i < 3; i += 1) { near(a.box.right - ha[i].right, b.box.right - hb[i].right, 1.5, `head key ${i + 1} from the right`); near(ha[i].top - a.box.top, hb[i].top - b.box.top, 1.5, `head key ${i + 1} top`); }
+    // The head: the name, and its small keys, named by what they are (FLOAT, SWAP, HIDE, OPTIONS), each at the same offset in both halves.
+    const headKey = (h, selector) => { const n = h.head.querySelector(selector); return n === null ? null : R(n); };
+    for (const [label, selector] of [['FLOAT', '[data-bar-float-key]'], ['SWAP', '[data-bar-swap-key]'], ['HIDE', '[data-bar-hide]'], ['OPTIONS', '[data-bar-options], [data-stream-bar-options]']]) {
+      const x = headKey(a, selector);
+      const y = headKey(b, selector);
+      if (x === null || y === null) out.push(`head key ${label}: missing in ${x === null ? 'one' : 'the other'} half`);
+      else {
+        near(a.box.right - x.right, b.box.right - y.right, 1.5, `head key ${label} from the right`);
+        near(x.top - a.box.top, y.top - b.box.top, 1.5, `head key ${label} top`);
+      }
+    }
     near(R(a.head.firstElementChild).left - a.box.left, R(b.head.firstElementChild).left - b.box.left, 1, 'the mark and name start');
     // One thin frame: the display is not boxed twice, and the rows leave no empty gap.
     near(R(a.keys).bottom - R(a.frame).top, R(b.keys).bottom - R(b.frame).top, 1, 'frame depth');
