@@ -406,7 +406,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   check(kopen, 'ENTER on the SCREEN key opens the window');
   const kplay = await page.evaluate(() => { const n = document.querySelector('[data-personal-screen-play]'); n?.focus(); return document.activeElement === n; });
   check(kplay, 'its play key can be reached and focused');
-  await page.click('[aria-label="Close PERSONAL SCREEN"]');
+  await page.evaluate(() => document.querySelector('[aria-label="Close PERSONAL SCREEN"]')?.click());
   await sleep(600);
   await page.setViewportSize({ width: 390, height: 800 });
   await sleep(1200);
