@@ -3,7 +3,7 @@
 import { readPaused } from '../../recommender/history';
 import { getSupabaseBrowserClient } from '../../supabase/client';
 import { readPlaysPaused, signedInForHistory } from '../plays';
-import { visitsRepository, type VisitsRepository } from './repository';
+import { visitsRepository, type RuleDone, type VisitsRepository } from './repository';
 import { MOST_LINES, type BroughtSource, type SiteRule, type Visit } from './types';
 
 /**
@@ -51,7 +51,7 @@ export async function eraseVisits(source: BroughtSource | null): Promise<boolean
 }
 
 /** FORGET THIS SITE ('forget') or DON'T LEARN FROM THIS SITE ('dont-learn'): lines gone, or null when it could not be done. */
-export async function ruleSite(site: string, rule: SiteRule['rule']): Promise<number | null> {
+export async function ruleSite(site: string, rule: SiteRule['rule']): Promise<RuleDone | null> {
   const gone = (await (await visitsFor())?.setRule(site, rule)) ?? null;
   changed();
   return gone;

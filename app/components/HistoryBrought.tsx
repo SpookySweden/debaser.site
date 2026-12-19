@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type DragEvent } from 
 import { ARRANGE_BY, ARRANGE_WORDS, KIND_WORDS, showChips, showIsAll, toggled, type ArrangeBy, type LineKind, type LineSource, type Show } from '../lib/history/visits/arrange';
 import { clearRule, eraseVisits, readLearn, readRules, ruleSite, setLearn, visitsChanged, visitsFor } from '../lib/history/visits/client';
 import { runImport, summaryWords, type ImportProgress, type ImportSummary } from '../lib/history/visits/import-run';
+import { forgetWords } from '../lib/history/visits/account-guards';
 import { SOURCE_WORDS, type BroughtSource, type SiteRule } from '../lib/history/visits/types';
 import { PLATE, PLATE_PRESSED, FIELD_TIGHT } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
@@ -269,7 +270,7 @@ export function SiteKeys({ site, onDone }: { site: string; onDone: (words: strin
     }
     setConfirming(false);
     const gone = await ruleSite(site, 'forget');
-    onDone(gone === null ? 'COULD NOT DO THAT. TRY AGAIN.' : `${site.toUpperCase()} FORGOTTEN: ${gone} LINES ERASED (WATCH LATER INCLUDED), AND NONE TAKEN AGAIN.`);
+    onDone(gone === null ? 'COULD NOT DO THAT. TRY AGAIN.' : forgetWords(site, gone.gone, gone.later));
   };
   const dontLearn = async () => {
     const done = await ruleSite(site, 'dont-learn');

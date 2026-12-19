@@ -3,7 +3,7 @@ import { getSupabaseBrowserClient } from '../../supabase/client';
 import { HISTORY_DATA_SOURCE } from '../repository';
 import type { SavedLine } from './takeout-visits';
 import { CHUNK, HistoryPaused, MOST_LINES, type AddResult, type BroughtSource, type SiteRule, type Visit, type VisitIn } from './types';
-import { eraseLaterUnder, pausedOrUnknown } from './account-guards';
+import { eraseLaterUnder, pausedOrUnknown, type LaterErase } from './account-guards';
 import { addLater, addVisits, EMPTY_STATE, laterWithoutSite, setRule as setRuleIn, type LaterRow, type VisitsState } from './visits-core';
 
 /**
@@ -24,9 +24,12 @@ export type VisitsRepository = {
   erase(source: BroughtSource | null): Promise<boolean>;
   rules(): Promise<SiteRule[]>;
   /** FORGET or DON'T LEARN: how many lines went, or null if it could not be done. */
-  setRule(site: string, rule: SiteRule['rule']): Promise<number | null>;
+  setRule(site: string, rule: SiteRule['rule']): Promise<RuleDone | null>;
   clearRule(site: string): Promise<boolean>;
 };
+
+/** FORGET / DON'T LEARN done: the log lines the rule's own delete took, and what happened to the Watch Later lines (FORGET only). */
+export type RuleDone = { gone: number; later: LaterErase };
 
 export { HistoryPaused };
 
@@ -108,6 +111,8 @@ function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
     async setRule(site, rule) {
       try {
         const { state, gone } = setRuleIn(readState(), site, rule);
+        // The rule and the log first; Watch Later only once that is kept (both or neither).
+        if (!keep(state)) return null;
         let later = 0;
         if (rule === 'forget') {
           const before = readLater();
@@ -115,7 +120,7 @@ function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
           window.localStorage.setItem(MOCK_LATER, JSON.stringify(after));
           later = before.length - after.length;
         }
-        return keep(state) ? gone + later : null;
+        return { gone, later: { gone: later, left: 0, incomplete: false } };
       } catch {
         return null;
       }
@@ -237,7 +242,8 @@ function createSupabaseVisits(client: SupabaseClient, paused: () => Promise<bool
     async setRule(site, rule) {
       const { data, error } = await client.rpc('user_site_rule_set', { p_site: site, p_rule: rule });
       if (error !== null) return null;
-      let count = Number(data ?? 0);
+      // The rule is saved and the log lines erased by now; what Watch Later does next is reported, never turned into a plain failure.
+      const done: RuleDone = { gone: Number(data ?? 0), later: { gone: 0, left: 0, incomplete: false } };
       if (rule === 'forget') {
         // The rule's own delete covers the lines in the log only; the member may delete their own Watch Later rows, picked by HOST.
         const name = site.trim().toLowerCase().replace(/^www\./, '');
@@ -245,13 +251,11 @@ function createSupabaseVisits(client: SupabaseClient, paused: () => Promise<bool
           const { data: session } = await client.auth.getSession();
           const person = session.session?.user.id;
           if (person) {
-            const later = await eraseLaterUnder(client, person, name);
-            if (later === null) return null;
-            count += later;
+            done.later = await eraseLaterUnder(client, person, name);
           }
         }
       }
-      return count;
+      return done;
     },
     async clearRule(site) {
       const { data } = await client.auth.getSession();

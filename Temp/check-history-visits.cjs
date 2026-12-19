@@ -465,9 +465,6 @@ const step = async (name, fn) => {
     assert.equal(whole, 'YOUTUBE.COM FORGOTTEN: 25 LINES ERASED (WATCH LATER INCLUDED), AND NONE TAKEN AGAIN.', 'a whole success counts log and Watch Later together');
     assert.match(guards.forgetWords('youtube.com', 1, { gone: 0, left: 0, incomplete: true }), /SOME COULD NOT BE CHECKED/, 'an unread list is said, not hidden');
     // a delete that matches fewer rows than asked (an odd address the request list cannot carry) is counted as left, not as done
-    const odd = fake({ watch_later: { rows: [{ address: 'https://youtube.com/a' }, { address: 'https://youtube.com/b' }] } });
-    const realFrom = odd.from.bind(odd);
-    odd.from = (table) => { const q = realFrom(table); const sel = q.select; q.select = (...a) => { const r = sel(...a); return r; }; return q; };
     const lessDeleted = fake({ watch_later: { rows: [{ address: 'https://youtube.com/a' }, { address: 'https://youtube.com/b' }], matchOnly: 1 } });
     assert.deepEqual(await guards.eraseLaterUnder(lessDeleted, 'me', 'youtube.com'), { gone: 1, left: 1, incomplete: false }, 'a delete that took fewer than asked is not counted as done');
   });
