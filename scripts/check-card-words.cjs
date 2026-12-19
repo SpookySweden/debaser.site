@@ -76,4 +76,32 @@ for (const [over, word] of PAGE_WORDS) {
   same(w.kindWordFor(k.cardKind(i), i), word, `kindWordFor, as the page's body calls it, says the same for ${over.platform}`);
 }
 
+/* l2-polish-1: one rule for the page and the dock. */
+// S1: the names (creator, source) the page's CardWords and the dock's line both read come from ONE function.
+const names = (over) => w.cardNames(item(over));
+same(names({ creator: '   ' }).creator, null, 'a blank creator is not a creator (the page used to draw an empty one)');
+same(names({ creator: '  Bram  ', platform: 'books', kind: 'text' }).creator, 'Bram', 'a creator is trimmed');
+same(names({ platform: 'paper', kind: 'text', outlet: 'Paper' }).from, null, 'a source that is the kind word in other letters is not said again (Paper under PAPER)');
+same(names({ platform: 'paper', kind: 'text', outlet: 'Nature' }).from, 'Nature', 'a reading result says its outlet');
+same(names({ platform: 'youtube', kind: 'video' }).from, 'YOUTUBE', 'a video says its platform');
+// S2: a creator that is the source is not said twice.
+same(names({ platform: 'youtube', kind: 'video', creator: 'YouTube' }).from, null, 'creator YouTube on YOUTUBE: the source is not said again');
+same(line({ platform: 'youtube', kind: 'video', creator: 'youtube' }).filter((x) => x.toUpperCase() === 'YOUTUBE').length, 1, 'YOUTUBE is said once in the line');
+same(line({ platform: 'internet_archive', kind: 'video', creator: 'Internet Archive' }).filter((x) => x.toUpperCase() === 'INTERNET ARCHIVE').length, 1, 'a channel named like its platform is said once');
+// S1: the line is built from the same names.
+const sample = item({ platform: 'youtube', kind: 'video', creator: 'A Channel' });
+const n = w.cardNames(sample);
+same(w.cardWordsLine(sample, NOW).slice(0, 2), [n.creator, n.from], 'cardWordsLine says what cardNames says, in order');
+// S3: a date in the future has no age (a scheduled stream is not "1 min" old).
+same(line({ publishedAt: '2026-12-20T12:00:00Z' }).includes('1 min'), false, 'tomorrow does not read 1 min');
+same(line({ publishedAt: '2026-12-20T12:00:00Z' }).length, 2 - 1, 'a future date says no age: creator-less, only the source is left');
+same(line({ publishedAt: '2026-12-19T12:00:30Z' }).includes('1 min'), true, 'half a minute ahead (clock skew) still reads 1 min');
+// S5: what keeps its whole width at a narrow size is decided here, not by a pattern in the drawing: the kind word first, the age or LIVE last.
+const parts = w.cardWordsParts(item({ platform: 'books', kind: 'text', creator: 'Bram Stoker' }), NOW);
+same(parts.map((p) => p.whole), [true, false, false, true], 'book: BOOK and the age keep their width; author and source give way');
+const livep = w.cardWordsParts(item({ live: true, creator: 'Streamer' }), NOW);
+same(livep.map((p) => p.whole), [false, false, true], 'live: the LIVE mark keeps its width');
+same(w.cardWordsParts(item({ creator: 'A', publishedAt: 'x' }), NOW).some((p) => p.whole), false, 'no age, no kind word: nothing is protected');
+same(w.cardWordsParts(item({ platform: 'books', kind: 'text' }), NOW).map((p) => p.text), w.cardWordsLine(item({ platform: 'books', kind: 'text' }), NOW), 'the parts say what the line says');
+
 done();
