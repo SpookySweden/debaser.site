@@ -42,9 +42,10 @@ export function PersonalScreenInside() {
   const entry = useSyncExternalStore(subscribeToFloating, personalEntry, personalEntry);
   const clock = useSyncExternalStore(subscribeToFloatingClock, floatingClock, noClock);
   const [said, setSaid] = useState<string | null>(null);
-  const [soundAsked, setSoundAsked] = useState<{ volume: number; muted: boolean } | null>(null);
   const play = entry?.play ?? 0;
-  useEffect(() => setSoundAsked(null), [play]);
+  // What was asked of the sound belongs to the play it was asked in: a new play starts with the video's own.
+  const [soundSet, setSoundAsked] = useState<{ play: number; volume: number; muted: boolean } | null>(null);
+  const soundAsked = soundSet !== null && soundSet.play === play ? soundSet : null;
 
   const paused = clock?.paused ?? true;
   const seconds = clock?.seconds ?? 0;
@@ -53,7 +54,7 @@ export function PersonalScreenInside() {
   const volume = soundAsked?.volume ?? clock?.volume ?? 1;
   const muted = soundAsked?.muted ?? clock?.muted ?? false;
   useEffect(() => {
-    if (soundAsked !== null) orderFloating(soundAsked);
+    if (soundAsked !== null) orderFloating({ volume: soundAsked.volume, muted: soundAsked.muted });
   }, [soundAsked]);
 
   const addToRoom = useCallback(() => {
@@ -96,7 +97,7 @@ export function PersonalScreenInside() {
             <span className="shrink-0 tabular-nums text-label text-ink" data-personal-screen-clock={seconds.toFixed(1)}>
               {formatMediaTime(seconds)} / {duration > 0 ? formatMediaTime(duration) : '--:--'}
             </span>
-            <SpeakerKey muted={muted} volume={volume} onMuted={(next) => setSoundAsked({ volume, muted: next })} onVolume={(next) => setSoundAsked({ volume: next, muted })} />
+            <SpeakerKey muted={muted} volume={volume} onMuted={(next) => setSoundAsked({ play, volume, muted: next })} onVolume={(next) => setSoundAsked({ play, volume: next, muted })} />
           </>
         ) : (
           <p className="text-label text-ink-quiet" data-personal-screen-own-controls>
