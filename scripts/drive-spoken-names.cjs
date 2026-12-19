@@ -189,21 +189,27 @@ async function unnamed(page) {
  */
 async function ringless(page, spot, limit = 70) {
   // Start from the top of the window that is open (or of the page): focus its box, so the first Tab goes to its first key whatever was pressed before.
-  await page.evaluate(() => {
-    const scope = document.querySelector('[data-dock-window]') ?? document.body;
+  // The scope is the spot's own (`spot.scope`), never "the first dock window in the page": a page with a window open would otherwise be walked
+  // through the window's keys while its own wait past the press limit.
+  const scoped = await page.evaluate((selector) => {
+    const scope = (selector === null ? null : document.querySelector(selector)) ?? document.body;
     scope.setAttribute('tabindex', '-1');
     scope.focus({ preventScroll: true });
     scope.removeAttribute('tabindex');
-  });
+    return selector === null || scope !== document.body;
+  }, spot.scope ?? null);
   const bare = [];
   const seenKeys = new Set();
   const trail = [];
   let hitExpected = spot.expect === undefined;
   for (let press = 0; press < limit; press += 1) {
     await page.keyboard.press('Tab');
-    const got = await page.evaluate((expect) => {
+    const got = await page.evaluate(({ expect, scopeSelector }) => {
       const el = document.activeElement;
       if (!(el instanceof HTMLElement) || el === document.body) return null;
+      // Left the scope: the walk of this spot is over.
+      const scope = scopeSelector === null ? null : document.querySelector(scopeSelector);
+      if (scope !== null && !scope.contains(el)) return { outside: true };
       const style = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
       const data = [...el.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'id').map((a) => a.name + '=' + a.value.slice(0, 24)).join(' ');
@@ -217,7 +223,8 @@ async function ringless(page, spot, limit = 70) {
         size: rect.width * rect.height,
         matchesExpect: expect !== null && el.matches(expect),
       };
-    }, spot.expect ?? null);
+    }, { expect: spot.expect ?? null, scopeSelector: spot.scope ?? null });
+    if (got !== null && got.outside) break;
     if (got === null) continue;
     if (got.matchesExpect) hitExpected = true;
     if (seenKeys.has(got.key)) break;
@@ -225,7 +232,7 @@ async function ringless(page, spot, limit = 70) {
     trail.push(got.what);
     if (got.visible && !got.ring && !got.shadow && got.size > 0) bare.push(got.what);
   }
-  return { reached: seenKeys.size, bare, trail, hitExpected };
+  return { reached: seenKeys.size, bare, trail, hitExpected, scoped };
 }
 
 let ringProbeDone = false;
@@ -314,15 +321,15 @@ async function names(browser) {
       if (spot.walk && !ringProbeDone) {
         ringProbeDone = true;
         // The instrument proved: a key made ringless on purpose, first in the page, must be listed, or a clean walk means nothing.
-        await page.evaluate(() => {
+        await page.evaluate((scopeSelector) => {
           const probe = document.createElement('button');
           probe.type = 'button';
           probe.textContent = 'RING PROBE';
           probe.setAttribute('data-ring-probe', '');
           probe.style.cssText = 'outline:none !important;box-shadow:none !important;position:fixed;left:0;top:0;z-index:99999';
-          // Inside the window when one is open (a window keeps the keyboard inside it), else first in the page.
-          (document.querySelector('[data-dock-window]') ?? document.body).prepend(probe);
-        });
+          // First inside the spot's own scope (its window, or its part of the page).
+          (document.querySelector(scopeSelector) ?? document.body).prepend(probe);
+        }, spot.scope ?? null);
         const probed = await ringless(page, spot);
         if (args.includes('--verbose')) console.log('         probe walk reached: ' + probed.trail.join(' | '));
         check(probed.bare.some((line) => line.includes('data-ring-probe')), 'the keyboard walk lists a key with no ring (a probe key put in the page)', `${probed.bare.length} listed`);
@@ -331,7 +338,7 @@ async function names(browser) {
       if (spot.walk) {
         walksRan += 1;
         const walked = await ringless(page, spot);
-        check(walked.bare.length === 0 && walked.reached > 3 && walked.hitExpected, `${spot.name}: the keyboard reaches ${walked.reached} keys (including its own ${spot.expect}) and each shows a ring`, walked.bare.length ? `${walked.bare.length} bare` : walked.hitExpected ? '' : `never reached ${spot.expect}`);
+        check(walked.scoped && walked.bare.length === 0 && walked.reached > 3 && walked.hitExpected, `${spot.name}: the keyboard reaches ${walked.reached} keys (including its own ${spot.expect}) and each shows a ring`, !walked.scoped ? `its scope ${spot.scope} is not on the page` : walked.bare.length ? `${walked.bare.length} bare` : walked.hitExpected ? '' : `never reached ${spot.expect}`);
         console.log(`         walk: ${walked.reached} keys; first: ${walked.trail.slice(0, 2).join(' | ').slice(0, 140)}; last: ${walked.trail.slice(-1).join('').slice(0, 100)}`);
         for (const line of walked.bare) console.log(`         bare: ${line}`);
       }
