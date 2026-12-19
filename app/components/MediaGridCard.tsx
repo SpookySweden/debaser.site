@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { openAccountWindow } from '../lib/auth/account-window';
 import { isReadable } from '../lib/books/types';
 import type { FeedWhy } from '../lib/phone/media/use-media-feed';
@@ -37,6 +37,7 @@ import MediaThumb from './media-card/MediaThumb';
 import { useBarDrag } from './BarDrop';
 import { useQueueHalf } from './QueueHalf';
 import { useBarPlay } from './useBarPlay';
+import WatchLaterKey, { OnWatchLater, TakeOutKey } from './WatchLaterKey';
 import { canWatch } from './WebBridgeKeys';
 import WebDownloadKey from './WebDownloadKey';
 
@@ -133,6 +134,7 @@ export default function MediaGridCard({
           : null,
   });
   const hiddenShort = useHiddenShort(item);
+  const takeOut = useContext(OnWatchLater);
   const seriesCount = useSeriesCount(item);
   const titled = item.media !== undefined && (item.media.type === 'movie' || item.media.type === 'tv') && onTitle !== undefined;
   const canDownload = !reading && downloadPlan(item.live ? { platform: item.platform, kind: item.kind, live: true } : item).kind !== 'none';
@@ -288,7 +290,8 @@ export default function MediaGridCard({
     items[next]?.focus();
   };
 
-  if (hiddenShort) return null;
+  // On the reader's own WATCH LATER everything they saved shows, a Short too.
+  if (hiddenShort && takeOut === null) return null;
 
   const length = item.durationSeconds !== undefined && item.durationSeconds > 0 ? formatMediaTime(item.durationSeconds) : null;
   const date = item.publishedAt.slice(0, 10);
@@ -311,6 +314,7 @@ export default function MediaGridCard({
           {preview !== null && preview.kind !== 'none' ? <HoverPreview preview={preview} platform={item.platform} title={item.title} /> : null}
           <button type="button" tabIndex={-1} aria-hidden="true" onClick={press} className="absolute inset-0 block h-full w-full cursor-pointer" data-media-card-press {...explain(pressWhat)} />
           <span className="pointer-events-none absolute left-1 right-1 top-1 flex flex-wrap gap-1">
+            {takeOut !== null ? <TakeOutKey title={item.title} onPress={() => takeOut(item)} className="pointer-events-auto" /> : null}
             {queueHalf !== null && !readable ? (
               <button
                 type="button"
@@ -385,7 +389,7 @@ export default function MediaGridCard({
             aria-label={`More for "${item.title}"`}
             className={`${PLATE} shrink-0`}
             data-media-card-menu-key
-            {...explain('The rest for this one: its details, the MEDIA page, its source, its link.', 'Key: M.')}
+            {...explain('The rest for this one: its details, WATCH LATER, the MEDIA page, its source, its link.', 'Key: M.')}
           >
             MORE
           </button>
@@ -411,6 +415,7 @@ export default function MediaGridCard({
             >
               DETAILS
             </button>
+            <WatchLaterKey item={item} link={link} picture={thumb} menu />
             {barItem !== null || roomSource !== undefined ? (
               <button
                 type="button"

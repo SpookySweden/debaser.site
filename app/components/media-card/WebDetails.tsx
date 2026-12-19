@@ -42,7 +42,8 @@ export function WebDetails({
   const length = item.durationSeconds !== undefined && item.durationSeconds > 0 ? formatMediaTime(item.durationSeconds) : null;
   const facts: { name: string; value: string; data?: string }[] = [
     { name: 'KIND', value: kind },
-    { name: item.live ? 'NOW' : 'DATE', value: item.live ? '● LIVE' : date },
+    // A thing on WATCH LATER carries no date (none was kept), so none is shown.
+    ...(item.live || date !== '' ? [{ name: item.live ? 'NOW' : 'DATE', value: item.live ? '● LIVE' : date }] : []),
     ...(length === null ? [] : [{ name: 'LENGTH', value: length }]),
     { name: 'FROM', value: from.join(' · '), data: 'from' },
     // Every tag the platform gave (a card shows the first few).

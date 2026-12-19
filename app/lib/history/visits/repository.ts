@@ -19,7 +19,7 @@ export type VisitsRepository = {
   list(limit: number): Promise<Visit[]>;
   count(): Promise<number>;
   remove(id: string): Promise<boolean>;
-  /** Erase one source's lines, or every line (and every Watch Later line) when `source` is null. */
+  /** Erase one source's lines (YouTube's Watch Later lines with YouTube's), or every line and every Watch Later line when `source` is null. */
   erase(source: BroughtSource | null): Promise<boolean>;
   rules(): Promise<SiteRule[]>;
   /** FORGET or DON'T LEARN: how many lines went, or null if it could not be done. */
@@ -64,6 +64,11 @@ function readLater(): LaterRow[] {
   }
 }
 
+/** The mock site's Watch Later rows and site rules, shared with the WATCH LATER list (`../../watch-later/repository.ts`): one copy, two readers. */
+export const readMockLater = (): LaterRow[] => readLater();
+export const keepMockLater = (rows: readonly LaterRow[]): void => window.localStorage.setItem(MOCK_LATER, JSON.stringify(rows));
+export const readMockRules = (): SiteRule[] => readState().rules;
+
 function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
   return {
     async add(lines) {
@@ -91,7 +96,9 @@ function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
     },
     async erase(source) {
       const state = readState();
-      if (source === null || source === 'youtube') window.localStorage.removeItem(MOCK_LATER);
+      // YouTube's go with YouTube; what was saved by hand from another site stays until everything is erased.
+      if (source === null) window.localStorage.removeItem(MOCK_LATER);
+      else if (source === 'youtube') keepMockLater(readLater().filter((row) => (row.source ?? 'youtube') !== 'youtube'));
       return keep({ ...state, visits: source === null ? [] : state.visits.filter((visit) => visit.source !== source) });
     },
     async rules() {
@@ -209,9 +216,10 @@ function createSupabaseVisits(client: SupabaseClient, paused: () => Promise<bool
       const query = client.from('user_visits').delete().eq('person', person);
       const { error } = await (source === null ? query : query.eq('source', source));
       if (error !== null) return false;
-      // Watch Later lines are YouTube's: erasing YouTube (or everything) takes them too.
+      // YouTube's Watch Later lines go with YouTube, every line with everything; what was saved by hand from another site stays.
       if (source !== null && source !== 'youtube') return true;
-      return (await client.from('watch_later').delete().eq('person', person)).error === null;
+      const later = client.from('watch_later').delete().eq('person', person);
+      return (await (source === null ? later : later.eq('source', 'youtube'))).error === null;
     },
     async rules() {
       const { data, error } = await client.from('user_site_rules').select('site, rule').order('site');

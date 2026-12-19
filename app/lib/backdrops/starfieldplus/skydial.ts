@@ -102,8 +102,8 @@ export const easeDial = (cur: number, target: number, dt: number, over = 0.5): n
 /* ------------------------------------------------------------------ the governor */
 
 /** What the governor holds: how long a picture takes (smoothed), how long it has been slow or quick, and how far it has shed. */
-export type Governor = { took: number; slowFor: number; quickFor: number; level: number; ground: number; groundSlowFor: number; groundQuickFor: number };
-export const newGovernor = (): Governor => ({ took: 0, slowFor: 0, quickFor: 0, level: 0, ground: 0, groundSlowFor: 0, groundQuickFor: 0 });
+export type Governor = { took: number; slowFor: number; quickFor: number; level: number; ground: number; groundSlowFor: number; groundQuickFor: number; groundTook: number };
+export const newGovernor = (): Governor => ({ took: 0, slowFor: 0, quickFor: 0, level: 0, ground: 0, groundSlowFor: 0, groundQuickFor: 0, groundTook: 0 });
 
 /** Milliseconds a picture may take (`slow`) before it sheds, and under which (`quick`) it takes back; and for how long (seconds). */
 export const GOVERN = { slow: 22, quick: 15, shedAfter: 0.4, backAfter: 4, most: 5, smooth: 0.15 } as const;
@@ -113,8 +113,10 @@ export const GOVERN = { slow: 22, quick: 15, shedAfter: 0.4, backAfter: 4, most:
  * eight on, the whole picture takes 16 to 19 ms over the ground, so a lower trigger would take the PC's own ground away): over `slow` for `shedAfter` seconds while the
  * camera is in the wide cell-by-cell band, the ground goes one step (0 as judged, 1 today's narrow band, 2 none; most 2); under `quick` for `backAfter` seconds, one step
  * back (the climb costs about 3 ms, so it ends well under `slow`). The sky's own levels move on the same time, separately.
+ * It steps down only when the ground's OWN draw is at least `share` of the picture's time (smoothed like it): a picture slow because of other work on the machine
+ * (a build beside it) or because of the sky, not the ground, gains nothing from a plainer ground.
  */
-export const GROUND_GOVERN = { slow: GOVERN.slow, quick: GOVERN.quick, most: 2 } as const;
+export const GROUND_GOVERN = { slow: GOVERN.slow, quick: GOVERN.quick, most: 2, share: 0.4 } as const;
 
 /** What each level sheds: wisps to half (1), none (2); part 7 off (3); the clouds' samples down a third (4); far stars over rank 0.7 out (5). */
 export type Shed = { wisps: number; flow: boolean; samples: number; starRank: number };
@@ -129,11 +131,14 @@ export const shedOf = (level: number): Shed => ({
  * One picture that took `ms` milliseconds, `dt` seconds after the last. Level goes up one when the smoothed time has been over
  * `slow` for `shedAfter` seconds, and down one when it has been under `quick` for `backAfter` (slower than it sheds). Returns the level.
  * `near`: the terrain's camera is in round eight's wide band this picture (DrawStats.near); the ground's step moves only then.
+ * `groundMs`: how long the terrain's draw alone took in this picture (-1: not told, the whole picture's time is judged).
  */
-export function stepGovernor(g: Governor, ms: number, dt: number, near = false): number {
+export function stepGovernor(g: Governor, ms: number, dt: number, near = false, groundMs = -1): number {
   g.took += (Math.min(ms, 4 * GOVERN.slow) - g.took) * (g.took === 0 ? 0.5 : GOVERN.smooth);
+  if (groundMs >= 0) g.groundTook += (Math.min(groundMs, 4 * GOVERN.slow) - g.groundTook) * (g.groundTook === 0 ? 0.5 : GOVERN.smooth);
   if (near) {
-    if (g.took > GROUND_GOVERN.slow) {
+    const groundIsIt = groundMs < 0 || g.groundTook >= GROUND_GOVERN.share * g.took;
+    if (g.took > GROUND_GOVERN.slow && groundIsIt) {
       g.groundSlowFor += dt;
       g.groundQuickFor = 0;
       if (g.groundSlowFor >= GOVERN.shedAfter && g.ground < GROUND_GOVERN.most) {
