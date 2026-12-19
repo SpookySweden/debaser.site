@@ -964,6 +964,10 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                 linkState.words
               ) : linkState.kind === 'refused' ? (
                 <span className="bg-bubble-pale px-1 text-ink-bar">{linkState.reason}</span>
+              ) : address ? (
+                <span className="text-ink-quiet" data-add-preview>
+                  {rights.arrange ? '[ + ADD ] PUTS IT ON THE ADDITIONS LIST. THE CROWN KEY PUTS IT AT THE END OF THE QUEUE.' : '[ + ADD ] PUTS IT ON THE ADDITIONS LIST, FOR A CROWN TO PULL INTO THE QUEUE.'}
+                </span>
               ) : (
                 ' '
               )}
@@ -1058,10 +1062,14 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                     </button>
                   ) : null;
                 const said = now ? 'Now playing: ' : queued ? `Next ${unitIndex + 1}: ` : 'Played: ';
+                // A crown can also take a queued row (or a series' block) by its body and drop it where it should play: the same pick-up the additions use.
+                const grab = rights.arrange && queued && unitIndex !== -1 ? pickUp(units[unitIndex].id, name) : undefined;
+                const grabbed = grab !== undefined && drag?.key === units[unitIndex].id;
 
                 if (block.series === null) {
                   return (
-                    <li key={block.key} className="rule-pixel relative flex items-center gap-2 py-1" data-queue-state={state}>
+                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} {...grab}>
+                      {grab === undefined ? null : <span aria-hidden className="shrink-0 text-ink-quiet">::</span>}
                       <EntryLanguageFlags entry={first} title={name} className="shrink-0" />
                       {state === 'played' && mayReplay ? (
                         <button
@@ -1090,7 +1098,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 const open = openFolds.has(block.key);
                 return (
-                  <li key={block.key} className="rule-pixel relative py-1" data-queue-state={state} data-series-block={block.series.id}>
+                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-series-block={block.series.id} {...grab}>
                     <div className="flex items-center gap-2">
                       <SeriesLanguageFlags entries={block.entries} title={name} titleOf={titleOf} className="shrink-0" />
                       <button
