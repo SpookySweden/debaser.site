@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ENGINE_NAMES, PC_LINE_WORDS, askScreenHost, pcLineFor, useScreenHost } from '../lib/screens/host-client';
 import { DIRECT_WORDS, ROUTE_WORDS } from '../lib/screens/net-route';
 import { askRdpWay, switchRdp, useRdpWay } from '../lib/screens/rdp-client';
@@ -9,6 +9,7 @@ import { chooseRemoteSource,startDeviceBeacon, useOtherDevices, useRemoteSource,
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../lib/ui/controls';
 import { chooseScreen, useScreenView } from '../lib/watch/canvas-view';
 import { subscribeToRemoteAsk, takeRemoteAsk } from '../lib/watch/main-room-play';
+import { setRemoteAsking as setAsking, setRemoteListOpen, useRemoteList } from '../lib/watch/remote-list';
 import { setVisualiserOn } from '../lib/watch/visualiser';
 import { explain } from '../lib/ui/explain';
 import { ROOM_TITLE_KEY, ROOM_TITLE_KEY_PRESSED } from '../lib/watch/room-frame';
@@ -114,8 +115,10 @@ export default function ScreenToggle({
   const source = useRemoteSource();
   const onScreen = useScreenView(roomId, audio) === 'screen';
   const rdp = useRdpWay();
-  const [choosing, setChoosing] = useState(false);
-  const [asking, setAsking] = useState(false);
+  // Kept beside the room, not in this key (remote-list.ts): the key is drawn anew when it moves between the title line and the
+  // picture's corner, and a list just asked for must still be open in the place it moved to.
+  const { open: choosing, asking } = useRemoteList(roomId);
+  const setChoosing = useCallback((open: boolean) => setRemoteListOpen(roomId, open), [roomId]);
   useEffect(() => void askScreenHost(), []);
   useEffect(() => askRdpWay(), []);
   useEffect(() => startDeviceBeacon(), []);
@@ -140,7 +143,7 @@ export default function ScreenToggle({
     };
     check();
     return subscribeToRemoteAsk(check);
-  }, [roomId]);
+  }, [roomId, setChoosing]);
 
   const [switchTrouble, setSwitchTrouble] = useState('');
   const [switching, setSwitching] = useState(false);
@@ -197,7 +200,8 @@ export default function ScreenToggle({
   const keyOf = (s: RemoteSource) => (s.kind === 'device' ? s.id : s.kind === 'engine' && s.engine === 'server' ? 'engine-server' : s.kind);
 
   return (
-    <span className="relative inline-block">
+    // On the title line the list hangs from the left of the line's keys (`.title-after`), which keeps it inside a narrow window.
+    <span className={onTitle ? 'inline-block' : 'relative inline-block'}>
       <button
         type="button"
         className={`${onScreen || choosing ? (onTitle ? ROOM_TITLE_KEY_PRESSED : PLATE_ON_BLACK_PRESSED) : onTitle ? ROOM_TITLE_KEY : PLATE_ON_BLACK} ${className ?? ''}`}
@@ -212,7 +216,7 @@ export default function ScreenToggle({
         [ REMOTE ]
       </button>
       {choosing && !onScreen ? (
-        // On the title line the key sits near the window's left edge: the list opens rightwards, over the picture.
+        // On the title line the keys sit near the window's left edge: the list opens rightwards, over the picture.
         <span className={`absolute ${onTitle ? 'left-0' : 'right-0'} top-full z-40 mt-1 flex w-max max-w-96 flex-col items-stretch gap-1 border border-ink-bar bg-ink-plate p-1`} role="menu" data-remote-choices>
           {/* THE PC's place while its engine is not answering the owner: said, with a way to ask again (it becomes the choice when it answers). */}
           {pcLine === 'not answering' || pcLine === 'asking' ? (
