@@ -309,7 +309,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   const items = [mk('drive-sound-a', 'audio', 'audio/mpeg', SOUND, 'Driven Sound A with a long title that is nowhere near short enough for half of the screen'), mk('drive-video', 'video', 'video/webm', VIDEO, 'A Driven Video')];
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await context.addInitScript(seed, items);
   await context.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
   await context.route(VIDEO + '*', (route) => route.continue());
@@ -385,6 +385,23 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   small = await boxRect(page, '[data-personal-picture] [data-player-box]');
   check(v !== null && v.same && covers(v, small), 'the video is back over the small picture in the bar, the same element', JSON.stringify({ v, small }));
   await shot(page, 'screen-3-back-in-the-bar.png');
+
+  console.log('P5. by keyboard, and at 390 wide');
+  await page.focus('[data-personal-screen-key]');
+  await page.keyboard.press('Enter');
+  const kopen = await page.waitForSelector('[data-personal-screen]', { timeout: 15000 }).then(() => true, () => false);
+  check(kopen, 'ENTER on the SCREEN key opens the window');
+  const kplay = await page.evaluate(() => { const n = document.querySelector('[data-personal-screen-play]'); n?.focus(); return document.activeElement === n; });
+  check(kplay, 'its play key can be reached and focused');
+  await page.click('[aria-label="Close PERSONAL SCREEN"]');
+  await sleep(600);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await sleep(1200);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+  check(!wide, 'at 390 wide there is no sideways scroll');
+  await shot(page, 'screen-4-390.png');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await sleep(600);
 
   check(pageErrors.length === 0, 'no page errors', JSON.stringify(pageErrors.slice(0, 3)));
   console.log(`\n${passed} passed, ${failed} failed`);
