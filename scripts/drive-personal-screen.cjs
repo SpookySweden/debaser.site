@@ -395,6 +395,11 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   // The video went to the room above, so a fresh one: the row's TO BAR key, PLAY NOW.
   await openFiles(page, 'video');
   const k5 = page.locator('li.rule-pixel:has-text("A Driven Video") [data-bar-send]').first();
+  // The shelf may be shut (the page is new, the room bar is up): press its [+] until the row's key is drawn.
+  for (let n = 0; n < 6 && (await k5.count()) === 0; n += 1) {
+    await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('[+]') && b.getAttribute('aria-expanded') !== 'true')?.click());
+    await sleep(1500);
+  }
   await k5.waitFor({ state: 'attached', timeout: 60000 }).catch(async (error) => {
     console.log('  -- url:', page.url(), JSON.stringify(await page.evaluate(() => document.body.innerText.slice(0, 700))));
     throw error;
