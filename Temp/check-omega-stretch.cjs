@@ -33,7 +33,7 @@
 //      from as near, the bodies as big on the screen, as with the gear off (2%).
 //  16. THE ROLL BY THE GALAXY (R12's outer.p, the sky's whole look on the way out): in a sun's visit pulled out to the same
 //      galaxy distance (STARS times the zoom in its ruler) the roll is where it is with the gear off (1e-6), 50 times out from the system, a
-//      third and two thirds of the way out; and pulled out STARS times from the system it has not begun (the gulf).
+//      third and two thirds of the way from there to the farthest (section 24: the roll begins about there at the true width); and pulled out STARS times from the system it has not begun (the gulf).
 //  17. THE SHARED HELPER (inFrameOf, coordinator-1218's rule 2): every sun drawn, its own place handed through inFrameOf and
 //      projected with the camera, lands on the cell the picture drew it in (half a cell; 95% of them, a hole may bend a few),
 //      in the galaxy's ruler, in another system's ruler and for the ruler's own sun, and with the gear off; and FATED's dotted
@@ -89,7 +89,7 @@ if (PLANT) {
   else if (PLANT === 'dots') swap('      if (j >= 0 && j < state.systems.length) {', '      if (j >= 0 && j < 0) {');
   else if (PLANT === 'pair') swap('  c.x = f.x + (x - f.x) * ruler.g;', '  c.x = x;');
   else if (PLANT === 'free') swap('    if (rf !== null) freeInFrame(', '    if (rf !== null && gearG < 0) freeInFrame(');
-  else if (PLANT === 'attend') swap('    return k >= 0 && k < state.systems.length ? k : -1;', '    return k >= 0 && k < 0 ? k : -1;');
+  else if (PLANT === 'attend') swap('    return k >= 0 && k < state.systems.length && !state.rushing ? k : -1;', '    return k >= 0 && k < 0 && !state.rushing ? k : -1;'); // (anchor restated 2026-12-19: the rush rule joined the line)
   else if (PLANT === 'drift') swap('    if (state.ruler.of >= 0) setGalaxyCamera(state, { x: state.camera.x, y: state.camera.y, z: state.camera.z });', '');
   else if (PLANT === 'follow') swapIn('cyclical/fated-hookup.ts', '  setGalaxyCamera(galaxy, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });', '  Object.assign(galaxy.camera, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });');
   else if (PLANT === 'roll') swap(' : outOf(state, visit, visit.shown, zoomMost(state, visit, values));', ' : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));');
@@ -520,7 +520,9 @@ const nearestSystem = (state) => {
   KS.gearStars(false);
   const most = kit.ST.zoomMost(kit.stateAt(world, W, H, values, 3, 0).state, kit.stateAt(world, W, H, values, 3, 0).state.visit, values);
   const reachZoom = ST.ZOOM_SYSTEM * 50;
-  const zooms = [reachZoom, ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** (1 / 3), ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** (2 / 3)];
+  // (Moved, section 24: at the true width the roll begins only about 50 times out from the system (0.15 at 60, 1 at the farthest, 137), so a third and two
+  // thirds of its way are taken from there to the farthest, not from the system.)
+  const zooms = [reachZoom, reachZoom * (most / reachZoom) ** (1 / 3), reachZoom * (most / reachZoom) ** (2 / 3)];
   let worst = 0;
   const rows = [];
   for (const z of zooms) {
