@@ -431,6 +431,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   await page5.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'ROOM')?.click());
   const roomWin = await page5.waitForSelector('[data-dock-window="stream"]', { timeout: 20000 }).then(() => true, () => false);
   check(roomWin, 'the ROOM key opens your room window while a personal video plays');
+  check((await page5.locator('[data-own-room-window]').count()) > 0, "and it is your own room's window (the one that would show and drive a room video)");
   await sleep(1500);
   check((await page5.locator('[data-own-room-play]').count()) === 0, "the room window has no play key for the personal video (it is not the room's screen)");
   check(!((await page5.locator('[data-own-room-window]').first().innerText().catch(() => '')).includes('Second Driven Video')), "and it does not name the personal video as what is on");

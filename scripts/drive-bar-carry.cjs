@@ -419,7 +419,7 @@ async function carryDisplay(page, from, toSelector) {
     check(swapped !== null, "the personal bar now plays the room's song and the room plays yours", JSON.stringify(srcs(await audiosOf(page))));
     const after = await audiosOf(page);
     check(after.filter((x) => !x.paused).length >= 2, 'both still sound, one each', JSON.stringify(after));
-    await shot(page, 'carry-3-swapped-undo.png');
+    // UNDO lasts 8 seconds: it is pressed before anything slow (a picture) is taken.
     await page.click('[data-bar-undo]', { timeout: 8000 }).catch(async (error) => {
       console.log('  -- UNDO key not clicked:', error.message.split('\n')[0], JSON.stringify(await page.evaluate(() => ({ note: document.querySelector('[data-bar-carry-note]')?.outerHTML.slice(0, 400) ?? null }))));
       throw error;
