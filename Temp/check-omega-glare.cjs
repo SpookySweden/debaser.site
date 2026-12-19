@@ -27,7 +27,8 @@ const PLANT = process.env.GLARE_PLANT || '';
 /** G1 step 1 (0fac515a) is on main: `RATIOS` is imported and every system but the followed one is drawn `gearG` times farther in the frame, so nothing is stood in for here. */
 const BASE = []; // (unused now: the hook is in sim.ts itself)
 const HOOK = [
-  ['import { beaconLight, lightOfSun, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';', 'import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';'],
+  // (2026-12-19: STARFIELD's RT2 imports more of beacons.ts (arcLight, behindOf, wakeOf, WAKE_PEAK) and its code stays when the glare hook is taken out, so both sides keep them.)
+  ['import { arcLight, beaconLight, behindOf, lightOfSun, moonHaloWeight, wakeOf, worldTiers, BEACONS, DISC_FULL, WAKE_PEAK } from \'./beacons\';', 'import { arcLight, beaconLight, behindOf, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, wakeOf, worldTiers, BEACONS, DISC_FULL, WAKE_PEAK } from \'./beacons\';'],
   [
     'const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;',
     'const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && spread ? sunTiers(stageR, k, gearG).spark : sparkWeight(stageR, k)) : 0;',
