@@ -1,6 +1,6 @@
 # REPORT STORMS-1219 (API-LANE, branch swarm/weather-2)
 
-Final sha: see `git log -1` on swarm/weather-2 (the last commit is "STORMS: drive fixed ... report"); code commit ee9f39e5-ish `ee9f39e` holds the fix.
+Final sha: b72089ec (code fix in ee9f39e2; merge e30fd5a7).
 Merge of origin/main (bfad5bba) done clean (e30fd5a7). Nothing pushed. No database, no .env*.
 
 ## The points
