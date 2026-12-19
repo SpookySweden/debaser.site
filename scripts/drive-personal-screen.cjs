@@ -395,7 +395,10 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   // The video went to the room above, so a fresh one: the row's TO BAR key, PLAY NOW.
   await openFiles(page, 'video');
   const k5 = page.locator('li.rule-pixel:has-text("A Driven Video") [data-bar-send]').first();
-  await k5.waitFor({ state: 'attached', timeout: 60000 });
+  await k5.waitFor({ state: 'attached', timeout: 60000 }).catch(async (error) => {
+    console.log('  -- url:', page.url(), JSON.stringify(await page.evaluate(() => document.body.innerText.slice(0, 700))));
+    throw error;
+  });
   await k5.evaluate((n) => n.click());
   await page.waitForSelector('[data-bar-prompt] [data-bar-prompt-key="play-now"]', { timeout: 15000 });
   await page.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
