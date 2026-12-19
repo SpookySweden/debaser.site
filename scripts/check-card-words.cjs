@@ -1,0 +1,52 @@
+/*
+ * The words line of a media card, one rule for MEDIA's page card and the dock MEDIA WINDOW's card (MEDIA redesign phase 6, l2-mediawindow-1):
+ * app/lib/web/card-words.ts. Run by `npm run checks -- --only check-card-words`.
+ *   npx tsc app/lib/web/card-words.ts --outDir Temp/out-card-words --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
+ *
+ * - a book leads with BOOK, then its author, then where it is from, then its age
+ * - a paper / news / long read / tech link leads with its kind (its platform's name) and its outlet is not said twice
+ * - any other document leads with ARTICLE
+ * - a video, a recording and a picture lead with nothing (the picture says it): creator, source, age
+ * - the source is never the same word as the kind word (PODCAST PODCAST), a missing creator or a bad date is simply not said
+ * - a live thing says LIVE where the age would be
+ */
+const { join } = require('node:path');
+const { makeAsserts } = require('./web-search-check-kit.cjs');
+
+const OUT = join(__dirname, '..', 'Temp', 'out-card-words', 'lib', 'web');
+const w = require(join(OUT, 'card-words.js'));
+const { ok, same, done } = makeAsserts('card words');
+
+const NOW = Date.parse('2026-12-19T12:00:00Z');
+const item = (over) => ({ id: 'x:1', platform: 'youtube', externalId: '1', kind: 'video', url: 'https://x', canonicalUrl: 'https://x', title: 'T', publishedAt: '2024-12-19T12:00:00Z', ...over });
+const line = (over) => w.cardWordsLine(item(over), NOW);
+
+const book = line({ platform: 'books', kind: 'text', creator: 'Bram Stoker' });
+same(book.slice(0, 2), ['BOOK', 'Bram Stoker'], 'a book leads with BOOK, then its author');
+same(book[book.length - 1], '2 yr', 'and ends with its age');
+ok(book.length === 4, `book: kind, author, source, age (${JSON.stringify(book)})`);
+
+const paper = line({ platform: 'paper', kind: 'text', creator: 'A. Author', outlet: 'Nature' });
+same(paper[0], 'PAPER', 'a paper leads with PAPER (its platform name)');
+ok(paper.includes('Nature') && !paper.includes('PAPER', 1), 'its outlet is said once and the kind word is not repeated as the source');
+same(line({ platform: 'news', kind: 'text' })[0], 'NEWS', 'news leads with NEWS');
+same(line({ platform: 'wikimedia_commons', kind: 'text' })[0], 'ARTICLE', 'any other document leads with ARTICLE');
+
+const video = line({ platform: 'youtube', kind: 'video', creator: 'A Channel' });
+same(video[0], 'A Channel', 'a video leads with its channel, no kind word');
+ok(!video.includes('VIDEO'), 'the picture says it is a video');
+same(line({ platform: 'soundcloud', kind: 'audio', creator: 'The Shore' })[0], 'The Shore', 'a recording leads with its artist');
+same(line({ platform: 'openverse', kind: 'image' }).includes('IMAGE'), false, 'a picture says no kind word');
+
+const pod = line({ platform: 'podcast', kind: 'audio', creator: 'Mock Host' });
+same(pod.filter((x) => x.toUpperCase() === 'PODCAST').length <= 1, true, 'PODCAST is never said twice');
+
+same(line({ creator: undefined, publishedAt: 'not a date' }).length, 1, 'no creator and no date: only the source is said');
+const live = line({ live: true, creator: 'Streamer' });
+same(live[live.length - 1], '● LIVE', 'a live thing says LIVE in place of the age');
+ok(!live.includes('2 yr'), 'and no age beside it');
+same(w.cardWordsLine(item({ creator: '   ' }), NOW).includes('   '), false, 'a blank creator is not said');
+same(w.cardKindWord(item({ platform: 'books', kind: 'text' })), 'BOOK', 'cardKindWord is the lead word alone');
+same(w.cardKindWord(item({})), null, 'a video has none');
+
+done();
