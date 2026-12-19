@@ -102,7 +102,8 @@ Size, a guess to be measured: 100,000 lines is about 50 MB.
    (`/media?home=later`) and under YOURS in the MEDIA window, one list, newest saved first, drawn with MEDIA's own cards (a plain card
    where MEDIA has none: an article, a podcast, a Twitch channel); [ WATCH LATER ] behind a card's three dots, under MORE in the window,
    and on a DENSE line; × on a picture takes one off and PUT BACK undoes it; names for what came from YouTube's file, asked of YouTube
-   once each; GONE on what YouTube no longer shows. Default taken, Luke may reverse it: PAUSE does not stop a save made by hand (it is
+   once each; GONE on what YouTube no longer shows (its "no such video" only: a video kept off other sites, a private one, or no
+   answer marks nothing, and is asked again on a later visit). Default taken, Luke may reverse it: PAUSE does not stop a save made by hand (it is
    a press, not the site writing things down); FORGET THIS SITE does. ERASE YOUTUBE now takes YouTube's lines only.
    Still to come: the same list in QUEUE; the key on the bars, in HISTORY, on KINO and server titles and on the phone; finished
    videos moving to DONE; the SOURCE / KIND / CHANNEL / LENGTH rows and his own order by dragging; PLAY ALL and QUEUE ALL.

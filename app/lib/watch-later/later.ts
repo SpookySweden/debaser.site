@@ -30,7 +30,7 @@ export type LaterThing = {
   picture: string | null;
   seconds: number | null;
   addedAt: number;
-  /** YouTube says it is private or taken down. */
+  /** YouTube says it has no such video (its oEmbed's 404: taken down, or never there). Private or kept off other sites is not gone. */
   gone: boolean;
 };
 

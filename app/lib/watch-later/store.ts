@@ -90,13 +90,15 @@ const askedFor = new Set<string>();
 
 /**
  * One video's title and channel from YouTube's own public oEmbed (the address youtube-player.ts asks): the video's id, and nothing of
- * the person asking. 'gone' only when YouTube says so (private, taken down, not found); null when it did not answer, so a broken
- * answer marks nothing.
+ * the person asking. 'gone' only on YouTube's 404 (no such video: taken down, or never there), because a gone line is kept as gone
+ * and never asked about again. Null for every other answer, so the line stays as it is and is asked again on a later visit: a 401
+ * (its owner keeps it off other sites; it still plays on YouTube, and your room says THIS VIDEO CAN'T BE EMBEDDED), a 403 (private,
+ * which its owner may undo, or YouTube refusing for a while), a 5xx, a timeout or no answer at all.
  */
 async function askYouTube(video: string): Promise<Words | null> {
   try {
     const response = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${video}`)}`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(6000) });
-    if (response.status === 401 || response.status === 403 || response.status === 404) return 'gone';
+    if (response.status === 404) return 'gone';
     if (!response.ok) return null;
     const body = (await response.json()) as { title?: unknown; author_name?: unknown };
     return typeof body.title === 'string' && body.title.trim() !== '' ? { title: body.title.trim(), maker: typeof body.author_name === 'string' ? body.author_name.trim() : '' } : null;

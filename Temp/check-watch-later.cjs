@@ -1,7 +1,7 @@
 /*
  * WATCH LATER (SPEC-bring-your-history.md, step 2): the keeping rules, a saved line becoming a MEDIA card again, the mock site's copy
  * and the account's table asked the same way, and the wiring (the key on the cards, the list on MEDIA and in its window, /privacy).
- *   npx tsc app/lib/watch-later/later.ts app/lib/watch-later/repository.ts app/lib/web/row-addresses.ts app/lib/web/bridges.ts --rootDir app/lib --outDir Temp/watch-later-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/watch-later/later.ts app/lib/watch-later/repository.ts app/lib/watch-later/store.ts app/lib/web/row-addresses.ts app/lib/web/bridges.ts --rootDir app/lib --outDir Temp/watch-later-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *   node Temp/check-watch-later.cjs
  *
  * - a video saved by hand and the same one from YouTube's file are one line; a sign-in, bank or http page is never kept
@@ -10,6 +10,9 @@
  * - a save by hand: PAUSE is not asked, FORGET THIS SITE refuses it, it brings back a line once taken out (the import never does)
  * - the account's half writes only the person's own line, with the same rules; taking out leaves a marker, never a delete
  * - ERASE YOUTUBE takes YouTube's lines only; ERASE everything takes all
+ * - a brought-in video is GONE only when YouTube says there is no such video (404), on the mock and on the account: a 401 (kept off
+ *   other sites), a 403 (private), a 5xx, a refusal for a while (429) or no answer mark nothing, and are asked again on a later visit
+ *   (added 2026-12-19, after a review found 401 and 403 marked gone for good)
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -135,6 +138,8 @@ const kept = (item) => {
     };
     fake('supabase/client.js', { getSupabaseBrowserClient: () => client, isSupabaseConfigured: client !== null });
     fake('history/repository.js', { HISTORY_DATA_SOURCE: source });
+    // The store follows HISTORY's changes through this; its real half reads who is signed in, which this check does not need.
+    fake('history/visits/client.js', { subscribeVisits: () => () => undefined });
     return { later: require(path.join(out, 'watch-later/repository.js')).laterRepository(), visits: (now) => ((paused = now), require(path.join(out, 'history/visits/repository.js')).visitsRepository(true, async () => paused)) };
   };
 
@@ -222,6 +227,86 @@ const kept = (item) => {
     asked.length = 0;
     await visits(false).erase(null);
     assert.deepEqual(asked.filter((ask) => ask.name === 'watch_later').map((ask) => ask.filters), [[['person', 'me']]]);
+  });
+
+  // The names of what came from YouTube's file, asked by the real store (store.ts) of a pretend YouTube: a gone line is never asked
+  // about again, so only YouTube's "no such video" may make one.
+  await step('a brought-in video is GONE only on a 404; a 401, 403, 429, 5xx or no answer keeps the line, and it is asked again later', async () => {
+    // One id for each answer YouTube's oEmbed may give (eleven letters, as YouTube's ids are).
+    const ANSWERS = { aaaaaaaa200: 200, aaaaaaaa401: 401, aaaaaaaa403: 403, aaaaaaaa429: 429, aaaaaaaa500: 500, aaaaaaaa503: 503, aaaaaaathrw: 'no answer', aaaaaaaa404: 404 };
+    const KEPT = ['aaaaaaaa401', 'aaaaaaaa403', 'aaaaaaaa429', 'aaaaaaaa500', 'aaaaaaaa503', 'aaaaaaathrw'];
+    const said = (id) => String(ANSWERS[id]);
+    const idOf = (address) => new URL(address).searchParams.get('v');
+    const asked = [];
+    const realFetch = global.fetch;
+    global.fetch = async (url, init) => {
+      const at = new URL(url);
+      assert.equal(`${at.origin}${at.pathname}`, 'https://www.youtube.com/oembed', "only YouTube's oEmbed is asked");
+      assert.equal(init.credentials, 'omit', 'and nothing of the person asking goes with it');
+      const id = idOf(at.searchParams.get('url'));
+      asked.push(id);
+      if (ANSWERS[id] === 'no answer') throw new TypeError('fetch failed');
+      if (ANSWERS[id] === 200) return new Response(JSON.stringify({ title: 'Found It', author_name: 'A Channel' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      return new Response('', { status: ANSWERS[id] });
+    };
+    const nameless = Object.keys(ANSWERS).map((id, n) => ({ address: YT(id), addedAt: n + 1 }));
+    try {
+      // The mock: what is kept in this browser, and what the list draws.
+      const box = new Map();
+      global.window = { localStorage: { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => void box.set(k, String(v)), removeItem: (k) => void box.delete(k) } };
+      const { later: repo, visits } = load('mock', null);
+      const store = require(path.join(out, 'watch-later/store.js'));
+      await visits(false).addSaved(nameless);
+      store.openLater('me');
+      for (let turn = 0; turn < 100 && store.laterState().status === 'reading'; turn += 1) await new Promise((done) => setImmediate(done));
+      assert.equal(store.laterState().status, 'ready');
+      await store.nameTheNameless('me', store.laterState().things);
+      assert.deepEqual([...asked].sort(), Object.keys(ANSWERS).sort(), 'each nameless video is asked about once');
+      const keptLines = new Map((await repo.list('me')).map((thing) => [idOf(thing.address), thing]));
+      const drawn = new Map(store.laterState().things.map((thing) => [idOf(thing.address), thing]));
+      for (const id of KEPT) {
+        for (const [where, lines] of [['kept', keptLines], ['drawn', drawn]]) assert.deepEqual([lines.get(id).gone, lines.get(id).title], [false, ''], `${said(id)} (${where}): the line stays as it was, never GONE`);
+        assert.equal(later.nameOf(drawn.get(id)), `YOUTUBE ${id}`, `${said(id)}: still called by its id`);
+        assert.notEqual(later.itemOfThing(drawn.get(id)), null, `${said(id)}: still the MEDIA card, with YouTube's picture and PLAY`);
+      }
+      assert.deepEqual([keptLines.get('aaaaaaaa404').gone, drawn.get('aaaaaaaa404').gone], [true, true], '404: kept and drawn as gone');
+      assert.equal(later.nameOf(drawn.get('aaaaaaaa404')), 'A VIDEO YOUTUBE NO LONGER SHOWS');
+      const found = keptLines.get('aaaaaaaa200');
+      assert.deepEqual([found.title, found.maker, found.gone], ['Found It', 'A Channel', false], '200: named');
+      // A later visit (the page loaded again) asks again about the lines kept as they were, never about the named or the gone.
+      asked.length = 0;
+      const again = load('mock', null);
+      await require(path.join(out, 'watch-later/store.js')).nameTheNameless('me', await again.later.list('me'));
+      assert.deepEqual([...asked].sort(), [...KEPT].sort(), 'asked again on a later visit');
+      delete global.window;
+
+      // The account: the same answers write gone_at for the 404 alone.
+      const writes = [];
+      const client = {
+        from(name) {
+          const ask = { name, filters: [] };
+          const query = {
+            update: (row) => ((ask.row = row), writes.push(ask), query),
+            eq: (column, value) => (ask.filters.push([column, value]), query),
+            is: (column, value) => (ask.filters.push([column, value]), query),
+            then: (done, fail) => Promise.resolve({ data: null, error: null }).then(done, fail),
+          };
+          return query;
+        },
+      };
+      asked.length = 0;
+      load('supabase', client);
+      const account = require(path.join(out, 'watch-later/store.js'));
+      await account.nameTheNameless('me', nameless.map(({ address, addedAt }) => ({ address, source: 'youtube', kind: 'video', title: '', maker: '', picture: null, seconds: null, addedAt, gone: false })));
+      assert.equal(asked.length, nameless.length);
+      const addressOf = (ask) => ask.filters.find(([column]) => column === 'address')[1];
+      assert.ok(writes.every((ask) => ask.name === 'watch_later' && ask.filters[0][0] === 'person' && ask.filters[0][1] === 'me'), "the person's own lines only");
+      assert.deepEqual(writes.filter((ask) => 'gone_at' in ask.row).map(addressOf), [YT('aaaaaaaa404')], 'gone_at is written for the 404 alone');
+      assert.deepEqual(writes.filter((ask) => !('gone_at' in ask.row)).map((ask) => [addressOf(ask), ask.row.title]), [[YT('aaaaaaaa200'), 'Found It']], 'a name for the 200, and nothing else is written');
+    } finally {
+      global.fetch = realFetch;
+      delete global.window;
+    }
   });
 
   await step('the wiring: the key on every MEDIA card, the list on MEDIA and in its window, /privacy says what is true', () => {
