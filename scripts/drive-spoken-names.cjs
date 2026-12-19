@@ -176,6 +176,40 @@ async function unnamed(page) {
   return found;
 }
 
+/**
+ * The keyboard walk (l2-names-1): Tab through the page and list every element the keyboard reaches that shows NO ring (no outline and no
+ * shadow while it is focus-visible), each with what it is. Only for the spots marked `walk`: this week's pieces.
+ */
+async function ringless(page, limit = 70) {
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  const bare = [];
+  const seenKeys = new Set();
+  for (let press = 0; press < limit; press += 1) {
+    await page.keyboard.press('Tab');
+    const got = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!(el instanceof HTMLElement) || el === document.body) return null;
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      const data = [...el.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'id').map((a) => a.name + '=' + a.value.slice(0, 24)).join(' ');
+      const owner = el.closest('[data-dock-window], [data-window]');
+      return {
+        key: el.tagName + data + Math.round(rect.x) + ',' + Math.round(rect.y),
+        what: el.tagName.toLowerCase() + ' ' + data + ' "' + (el.textContent || '').trim().slice(0, 24) + '" in ' + (owner?.getAttribute('data-dock-window') ?? 'page'),
+        visible: el.matches(':focus-visible'),
+        ring: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
+        shadow: style.boxShadow !== 'none',
+        size: rect.width * rect.height,
+      };
+    });
+    if (got === null) continue;
+    if (seenKeys.has(got.key)) break;
+    seenKeys.add(got.key);
+    if (got.visible && !got.ring && !got.shadow && got.size > 0) bare.push(got.what);
+  }
+  return { reached: seenKeys.size, bare };
+}
+
 const PAGES = [
   { name: 'board', path: '/forum' },
   { name: 'board as a visitor', path: '/forum', guest: true },
@@ -196,12 +230,12 @@ const PAGES = [
   { name: 'people', path: '/users' },
   { name: 'comms', path: '/comms' },
   // This week's pieces (l2-names-1): each reached the way a reader reaches it, with its keys on the page.
-  { name: 'media: the feed strip (sections, THE FEED ASSUMES)', path: '/media', steps: [{ wait: '[data-feed-sections]' }] },
-  { name: 'media: FILTERS open (ORIGIN keys, [ MORE ])', path: '/media', steps: [{ click: '[aria-controls="media-options-panel"]' }, { click: '[data-filters-key]' }, { wait: '[data-origin-key], [data-filters-key][aria-expanded="true"]' }] },
-  { name: 'dock MEDIA window with its cards', path: '/forum', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }] },
+  { name: 'media: the feed strip (sections, THE FEED ASSUMES)', walk: true, path: '/media', steps: [{ wait: '[data-feed-sections]' }] },
+  { name: 'media: FILTERS open (ORIGIN keys, [ MORE ])', walk: true, path: '/media', steps: [{ click: '[aria-controls="media-options-panel"]' }, { click: '[data-filters-key]' }, { wait: '[data-origin-key], [data-filters-key][aria-expanded="true"]' }] },
+  { name: 'dock MEDIA window with its cards', walk: true, path: '/forum', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }] },
   { name: 'dock MEDIA window, a card menu open', path: '/forum', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }, { eval: "document.querySelector('[data-dock-window=\"media-medium\"] [data-media-card-menu-key]')?.click()" }] },
-  { name: 'QUEUE window: search, results, ADVANCED open, chips', path: '/forum', steps: [{ eval: "document.querySelector('[data-stream-bar-swap=\"stream\"]')?.click()" }, { waitAttached: '[data-bar-queue]' }, { eval: "document.querySelector('[data-bar-queue]')?.click()" }, { wait: '#stream-queue-search' }, { fill: ['#stream-queue-search', 'mock'] }, { key: 'Enter' }, { wait: 'ul[aria-label="Results"] > li' }, { click: '[data-queue-advanced-key]' }] },
-  { name: 'HISTORY with BRING IN open', path: '/forum?history=1', steps: [{ wait: '[data-history-log]' }, { click: '[data-history-bring]' }] },
+  { name: 'QUEUE window: search, results, ADVANCED open, chips', walk: true, path: '/forum', steps: [{ eval: "document.querySelector('[data-stream-bar-swap=\"stream\"]')?.click()" }, { waitAttached: '[data-bar-queue]' }, { eval: "document.querySelector('[data-bar-queue]')?.click()" }, { wait: '#stream-queue-search' }, { fill: ['#stream-queue-search', 'mock'] }, { key: 'Enter' }, { wait: 'ul[aria-label="Results"] > li' }, { click: '[data-queue-advanced-key]' }] },
+  { name: 'HISTORY with BRING IN open', walk: true, path: '/forum?history=1', steps: [{ wait: '[data-history-log]' }, { click: '[data-history-bring]' }] },
 ];
 
 async function names(browser) {
@@ -249,6 +283,11 @@ async function names(browser) {
       const list = await unnamed(page);
       const fresh = list.filter((line) => !seen.has(line.replace(/ at \d+,\d+ \d+x\d+$/, '')));
       for (const line of list) seen.add(line.replace(/ at \d+,\d+ \d+x\d+$/, ''));
+      if (spot.walk) {
+        const walked = await ringless(page);
+        check(walked.bare.length === 0 && walked.reached > 3, `${spot.name}: the keyboard reaches ${walked.reached} keys and each shows a ring`, walked.bare.length ? `${walked.bare.length} bare` : '');
+        for (const line of walked.bare) console.log(`         bare: ${line}`);
+      }
       total += fresh.length;
       check(fresh.length === 0, `${spot.name}: every control has a spoken name`, fresh.length ? `${fresh.length} without` : '');
       for (const line of fresh) console.log(`         ${line}`);
