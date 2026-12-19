@@ -104,6 +104,9 @@ const SEED = `(() => {
     if (!kept.sessionUserId) {
       const user = { id: 'drive-user', email: 'test-drive@debaser.site', displayName: 'TEST DRIVE', createdAt: new Date().toISOString(), salt: '', secretHash: '', hidden: true };
       localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ ...kept, users: [...(kept.users ?? []).filter((held) => held.id !== user.id), user], sessionUserId: user.id }));
+      // A new account's PRIVACY window opens in front of the room's lower right corner, where step 6 takes hold of it: already seen.
+      const store = JSON.parse(localStorage.getItem('debaser.profile.mock.v1') ?? '{"version":1,"profiles":{}}');
+      localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ ...store, profiles: { ...store.profiles, [user.id]: { userId: user.id, displayName: user.displayName, privacySeen: true, updatedAt: user.createdAt } } }));
     }
     const items = JSON.parse(localStorage.getItem('debaser.media.items.v1') ?? '[]');
     if (!items.some((item) => item.id === 'drive-video')) {
@@ -581,16 +584,25 @@ async function queueLink(page, url) {
 
       // Sized by hand, it still fits whatever comes on next, as if FIT were pressed (Luke, 2026-11-20: "make stream room 'fit'
       // by default as if fit button was pressed each time media changes or is opened"): a new shape, and the same shape again.
+      // The drag is sideways: on a page 900 high the window stands close to its least height (420), so a drag upwards would be stopped
+      // there with the picture still in shape.
       const byHandResize = async () => {
         const grip = await rectOf(page, ROOM);
-        await page.mouse.move(grip.right - 1, grip.bottom - 1);
+        const before = await shapeNow();
+        const [x, y] = [grip.right - 1, grip.bottom - 1];
+        const held = await page.evaluate(([across, down]) => document.elementFromPoint(across, down)?.closest('[data-dock-window]')?.getAttribute('data-dock-window') ?? 'the page', [x, y]);
+        assert.equal(held, 'stream', `the room's own corner is in front, to take hold of (${x}, ${y})`);
+        await page.mouse.move(x, y);
         await page.mouse.down();
-        await page.mouse.move(grip.right - 40, grip.bottom - 60, { steps: 6 });
+        await page.mouse.move(x - 160, y, { steps: 6 });
         await page.mouse.up();
         await sleep(300);
-        return shapeNow();
+        const after = await shapeNow();
+        assert.ok(Math.abs(before.w - 160 - after.w) <= 2, `dragged by its corner, the window is 160 narrower (${before.w}x${before.h} -> ${after.w}x${after.h})`);
+        return after;
       };
       const byHand = await byHandResize();
+      assert.ok(Math.abs(byHand.shape - 4 / 3) > 0.04, `the hand resize put the picture out of shape (${byHand.shape.toFixed(3)})`);
       await nextVideo(VIDEO);
       const refit = await shapeNow();
       assert.ok(Math.abs(refit.shape - 16 / 9) < 0.04, `sized by hand, the next video (16:9 after 4:3) fits it anyway (${byHand.w}x${byHand.h} -> ${refit.w}x${refit.h}, ${refit.shape.toFixed(3)})`);
