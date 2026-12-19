@@ -33,6 +33,10 @@ Left out: the comic book, FB2 and MOBI readers, `dict.js`, `opds.js`, `footnotes
   once more as the reader leaves the screen (moving from a finished book to the next), before `destroy` runs, and
   upstream then threw "Cannot read properties of null (reading 'documentElement')" (2026-11-30;
   `scripts/drive-up-next.cjs`, the `reader` step).
+- `paginator.js`, `Paginator.destroy`: a book closed before its first chapter is drawn has no page to let go of, and
+  upstream then threw "Cannot read properties of undefined (reading 'destroy')". The reader closes the book in an effect's
+  clean-up, so leaving while a started book still asked CONTINUE or START OVER took the whole page down (2026-12-19;
+  `scripts/drive-reader-question.cjs`). `fixed-layout.js` keeps no such page and needs nothing.
 - `pdf.js`: pdf.js's helper files come from the site's `/vendor/pdfjs/`; `wasmUrl` and `iccUrl` are given; and only the
   pages being read are fetched, in half-megabyte slices (`rangeChunkSize`, `disableAutoFetch`, `disableStream`), so a
   scan of hundreds of megabytes is never pulled whole.

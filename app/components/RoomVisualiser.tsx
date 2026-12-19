@@ -115,6 +115,8 @@ function Visualiser({ element }: { element: HTMLMediaElement | null }) {
   /** The track being listened to now, and the node made from it. */
   const listeningRef = useRef<{ node: MediaStreamAudioSourceNode; trackId: string } | null>(null);
   const presetsRef = useRef<Record<string, object>>({});
+  /** The look that loaded last: put back when the next one won't load. */
+  const lookRef = useRef<object | null>(null);
   const [names, setNames] = useState<string[]>([]);
   const [wild, setWild] = useState(false);
   const [at, setAt] = useState(0);
@@ -194,10 +196,17 @@ function Visualiser({ element }: { element: HTMLMediaElement | null }) {
         was.node.disconnect();
         listeningRef.current = null;
       }
+      let node: MediaStreamAudioSourceNode | null = null;
       if (track) {
         void context.resume().catch(() => undefined);
-        // The track by itself: a node made from the whole copy would keep to its first, silent, track.
-        const node = context.createMediaStreamSource(new MediaStream([track]));
+        try {
+          // The track by itself: a node made from the whole copy would keep to its first, silent, track.
+          node = context.createMediaStreamSource(new MediaStream([track]));
+        } catch {
+          // A browser that can't take this track (as in SoundGraph.tsx): nothing is connected, and it moves on its own.
+        }
+      }
+      if (track && node) {
         node.connect(ears.both);
         node.connect(ears.splitter);
         listeningRef.current = { node, trackId: track.id };
@@ -205,7 +214,7 @@ function Visualiser({ element }: { element: HTMLMediaElement | null }) {
         setDeaf(null);
       } else {
         setHearing((before) => (before === 'unsupported' ? before : 'own-rhythm'));
-        setDeaf(whyDeaf(element));
+        setDeaf(track ? 'browser' : whyDeaf(element));
       }
     };
     listen();
@@ -228,7 +237,21 @@ function Visualiser({ element }: { element: HTMLMediaElement | null }) {
     const name = names[at];
     if (!visualiser || name === undefined) return;
     const preset = presetsRef.current[name];
-    if (preset) visualiser.loadPreset(preset, still ? 0 : BLEND_SECONDS);
+    if (preset) {
+      try {
+        visualiser.loadPreset(preset, still ? 0 : BLEND_SECONDS);
+        lookRef.current = preset;
+      } catch {
+        // A look that won't load is passed over (the library runs a look's own sums as code, and a broken one throws): an error here
+        // would take the whole page down. The library may have let go of the look showing by then, so that one is put back; the
+        // next change goes on to the one after.
+        try {
+          if (lookRef.current) visualiser.loadPreset(lookRef.current, 0);
+        } catch {
+          // Nothing loads any more: the picture stays as it is.
+        }
+      }
+    }
     owedRef.current = STILL_FRAMES;
   }, [names, at, still]);
 

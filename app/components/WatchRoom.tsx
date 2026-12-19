@@ -113,6 +113,7 @@ import {
   isGuestLabel,
   queueRights,
 } from '../lib/watch/rules';
+import { NOTHING_QUEUED, nextUpTitle } from '../lib/watch/queue-says';
 import { putInRoom, putWebItem } from '../lib/watch/room-add';
 import { cardsAllowed, type Candidate } from '../lib/watch/up-next-pick';
 import { barEnded, barRanOut, barRanOutAt } from '../lib/watch/up-next-bar';
@@ -2696,19 +2697,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     </div>
   );
 
-  const nextEntry = waiting[0];
-  const nextTitle =
-    nextEntry === undefined
-      ? null
-      : nextEntry.link !== null
-        ? withSeries(nextEntry, nextEntry.link.title)
-        : nextEntry.mediaItemId
-          ? (itemsById.get(nextEntry.mediaItemId)?.title ?? null)
-          : null;
+  const nextTitle = nextUpTitle(read.queue, (id) => itemsById.get(id)?.title);
 
   // On the music bar while it shows the stream, laid out as the music is: the black screen (what this is, the
   // title, what is next, where it is), then the keys in a black recess, as the music bar has its D-pad.
-  const barCaption = notice ?? fault ?? `NEXT :: ${nextTitle ?? 'NOTHING QUEUED'}`;
+  const barCaption = notice ?? fault ?? `NEXT :: ${nextTitle ?? NOTHING_QUEUED}`;
   const halves = barTarget !== null && barTarget.hasAttribute('data-bar-halves');
   const roomTag = music ? (!live ? 'CLOSED' : room.isPublic ? 'LIVE' : accountHosts ? 'PRIVATE' : 'BY LINK') : live ? 'LIVE' : 'ENDED';
   const roomTitle = notice ?? fault ?? (blank ? 'NOTHING ON' : (entryTitle ?? '...'));

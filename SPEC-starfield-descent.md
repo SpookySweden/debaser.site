@@ -94,6 +94,12 @@ Earlier, same day: drawing rule "Lights and trails only (Recommended)"; start "S
    disc you fly through. Gas giants: no ground, you stop in the cloud tops among moving bands. Anomalies: each its own
    dither pattern, a pattern never a picture. Monuments, holy sites, mountains and cities show only as light, shading or
    pattern: no silhouettes.
+   **7b built (first 2026-12-06 and never landed; brought onto TURNS and OMEGA 2026-12-19, GAS GIANTS):** `giants.ts`, OMEGA's
+   galaxies only (STARFIELDPLUS is frozen). At the bottom of the descent a gas giant shows its cloud tops (belts, jets, oval
+   storms), the odd world its own pattern (one of eight), a ringed giant its ring across the sky. All of it lies on the world's
+   true axis and turning, so a drag slides over it; time slows from SKYLINE down (to 1%), or the clouds would race. Rolled down
+   to with no hand on the view, the orbit of a ringed giant goes round to where its ring stands in the sky ahead by day; about
+   one in four cannot be, the way they lie to their sun. Proof: `Temp/check-omega-gas-giants.cjs`, `Temp/gasgiants/`.
 
 ## Settings
 - **MAN-MADE**: one row in STARFIELDPLUS settings, off by default, saved with the other knobs (def.ts -> store.ts -> the
