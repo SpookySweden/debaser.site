@@ -42,7 +42,7 @@ if (process.env.TB_CHILD !== '1') {
     { name: 'touching-off-surface', file: 'spheres', from: 'const inner = a.reach + radius;', to: 'const inner = a.reach;', expect: /TOUCHING: a body falling into the sun/, what: 'a body touching the sun drawn off its surface (the sphere all-in only to the centre on the surface)' },
     { name: 'reach-halved', file: 'spheres', from: 'const inner = a.reach + radius;', to: 'const inner = (a.reach + radius) / 2;', expect: /SPHERES: two touching worlds drawn touching/, what: 'the sphere\'s reach wrong by 2x' },
     { name: 'frame-divided-by-sun-anyway', file: 'stretch', from: 'const shrink = k.FRAME === true ? k.STARS : k.STARS * k.SUN;', to: 'const shrink = k.STARS * k.SUN;', expect: /FRAME: in the system's own ruler/, what: 'the frame flag ignored: the system drawn divided by SUN (the orbit stays as today)' },
-    { name: 'sun-on-as-shipped', file: 'stretch', from: 'export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };', to: 'export const RATIOS: Ratios = { STARS: 1, SUN: 52, MOONS: 1 };', expect: /FRAME: SUN has its own switch/, what: 'SUN 52 as shipped (the live picture moving with no look first)' },
+    { name: 'sun-on-as-shipped', file: 'stretch', from: 'RATIOS.SUN = on ? SUN_WIDTH : 1;', to: 'RATIOS.SUN = on ? SUN_WIDTH : SUN_WIDTH;', expect: /FRAME: SUN has its own switch/, what: 'SUN 52 as shipped (the live picture moving with no look first)' },
     { name: 'rings-widened', file: 'stretch', from: 'if (!(r > ringEdge)) return 1;', to: 'if (!(r > ringEdge / 2.2)) return 1;', expect: /TOUCHING: rings stay/, what: 'rings widened with the moons' },
     { name: 'sun-step', file: 'stretch', from: 'return 1 + (sun - 1) * ease((r - sunRadius) / (end - sunRadius));', to: 'return sun;', expect: /TOUCHING: a body falling into the sun/, what: 'a body falling into its sun not drawn meeting it' },
   ];
@@ -163,18 +163,19 @@ claim('FRAME: in the system\'s own ruler the orbit is widened by SUN and nothing
   const at413 = angleOf(R, gap(placed(V(4.13 * R), V(), NO_HANG, kf), SUN_AT));
   near(at413, 0.534, 0.053, `the sun's angle from 4.13 radii in the frame ${at413.toFixed(3)} deg`);
 });
-claim('FRAME: SUN has its own switch: 1 as shipped (dark, gear on or off), trueSun(true) makes it 52, trueSun(false) puts it back', () => {
+// (2026-12-19: the true width is ON as the code loads, 52 always (the gear, not this ratio, grows as you zoom, section 24); trueSun(false) puts it to 1 for the dark side of a check.)
+claim('FRAME: SUN has its own switch: the true 52 as shipped (on), trueSun(false) makes it 1, trueSun(true) puts it back', () => {
   const R0 = ST.RATIOS;
   const was = R0.SUN;
   try {
-    assert.equal(was, 1, 'RATIOS.SUN is 1 as shipped');
+    assert.equal(was, 52, 'RATIOS.SUN is the true width as shipped');
     assert.equal(ST.SUN_TRUE, 52);
     R0.STARS = 211; // (the STARS gear on does not turn SUN on)
-    assert.equal(R0.SUN, 1, 'the STARS gear on leaves SUN at 1');
-    trueSun(true);
-    assert.equal(R0.SUN, 52, 'trueSun(true)');
+    assert.equal(R0.SUN, 52, 'the STARS gear on leaves SUN as it was');
     trueSun(false);
     assert.equal(R0.SUN, 1, 'trueSun(false)');
+    trueSun(true);
+    assert.equal(R0.SUN, 52, 'trueSun(true)');
   } finally { R0.SUN = was; R0.STARS = 1; }
 });
 

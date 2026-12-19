@@ -1596,7 +1596,13 @@ export function zoomLeast(state: StarState, visit: Visit, values: Values): numbe
     if (grandly(state)) return Math.min(1, radiiOff(grandRadius(visit.heart.r), NEAREST_AT) / Math.max(1e-6, unit));
     return Math.min(1, (visit.heart.r * state.camera.focal) / (state.h * HEART_NEAREST) / Math.max(1e-6, unit));
   }
-  if (visit.planet < 0) return ZOOM_NEAREST;
+  if (visit.planet < 0) {
+    // SECTION 24: at the true width a sun is come up to by its own radii (its disc 62 cells across its radius as at width 1), not by a share of a unit grown about 52 times.
+    if (sunIn(state) === 1 || visit.spot !== undefined) return ZOOM_NEAREST;
+    const unit = visitDistance(state, visit, values, Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r) / visit.zoom;
+    const sunR = sunRadiusOf(state.sb, state.systems[visit.system], visit.system) * sizeOf(state, values);
+    return Math.min(ZOOM_NEAREST, (sunR * state.camera.focal) / (62 * Math.max(1e-6, unit)));
+  }
   // INTO THE AIR (DESCENT push 4): on down past SKYLINE to AIR_LOW (`air.ts`: the height over the ground follows the zoom).
   if (AIR.on) return skylineZoom(state, visit, values) * AIR_SHARE_LEAST;
   return Math.min(ZOOM_NEAREST, skylineZoom(state, visit, values));
@@ -1929,11 +1935,13 @@ function toDaySide(state: StarState, visit: Visit, values: Values): void {
 }
 
 /** Whether a planet passes inside its own sun (or within `room` of its radii), both as big as SIZE draws them. */
-function swallowed(state: StarState, k: number, n: number, values: Values, room = 1.1): boolean {
+function swallowed(state: StarState, k: number, n: number, values: Values, room = 1.1, size = sizeOf(state, values)): boolean {
   const system = state.systems[k];
   const planet = system.planets[n];
-  return planet.a * (1 - planet.e) < system.radius * sizeOf(state, values) * room;
+  return planet.a * (1 - planet.e) < system.radius * size * room;
 }
+/** What FOLLOW takes a sun's size to be when it skips the worlds skimming it: the default SIZE's 3 (at true size the sun is drawn 3 times smaller, but the innermost worlds go round faster than the day side can be held, `DAY_TURN`). */
+const FOLLOW_SKIM_SIZE = 3;
 
 /** The way round from one heading to another, the short way. */
 const turnBetween = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -2158,8 +2166,9 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       // while there are others; nor ever one its sun has swallowed.
       if (state.features.omega) {
         let room = 1.1;
-        for (let n = 0; n < planets; n += 1) if (!swallowed(state, visit.system, n, values, 1.6)) room = 1.6;
-        while (next >= 0 && swallowed(state, visit.system, next, values, room)) next = next + 1 < planets ? next + 1 : -1;
+        const skim = Math.max(sizeOf(state, values), FOLLOW_SKIM_SIZE);
+        for (let n = 0; n < planets; n += 1) if (!swallowed(state, visit.system, n, values, 1.6, skim)) room = 1.6;
+        while (next >= 0 && swallowed(state, visit.system, next, values, room, skim)) next = next + 1 < planets ? next + 1 : -1;
       }
       goTo(state, visit.system, values, next);
       return;
@@ -5082,7 +5091,9 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       // SECTION 24: this world's moon gear, from how near its moons' true width is to filling the view ("a world with its moons": 0.8 of the half view), a giant's in 6 rolls, the rest's in 9.
       if (moonsIn(state) !== 1 && planet.moons.length > 0) {
         const trueMoons = moonsOf(planet.radius, moonsIn(state));
-        const reachMoons = where.depth > NEAR_PLANE ? (((planet.moons[planet.moons.length - 1].a + (state.features.omega ? moonsOut(planet, size) : 0)) * trueMoons) * focal) / where.depth : Infinity;
+        const outer = planet.moons[planet.moons.length - 1];
+        // (The same sum `zoomMoons` frames by, the outermost moon's FAR end: so the gear is exactly full where the wheel stops.)
+        const reachMoons = where.depth > NEAR_PLANE ? (((outer.a * (1 + outer.e) + (state.features.omega ? moonsOut(planet, size) : 0)) * trueMoons) * focal) / where.depth : Infinity;
         state.moonGear[k * 16 + p] = reachMoons === Infinity ? trueMoons : gearOf(Math.log(gearFrameMoons / reachMoons) / LOG_ROLL, trueMoons, planet.radius > GIANT_RADIUS ? GIANT_MOONS_ROLLS : MOONS_ROLLS);
       }
       if (terra) [where.sx, where.sy, where.depth] = [w / 2, h / 2, Math.hypot(px - camera.x, py - camera.y, pz - camera.z)];

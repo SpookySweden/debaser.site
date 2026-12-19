@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { WebItem } from '../lib/web/types';
+import { isBookItem } from '../lib/web/card-kind';
 import { MEDIA_MARK_H, MEDIA_MARK_W, mediaMarkBlocks, type MediaMarkId, type MediaMarkRun } from '../lib/ui/art/media-marks';
 import { artSlot } from '../lib/ui/art/slots';
 import { artOnDisk } from '../lib/ui/art/on-disk';
@@ -23,12 +24,8 @@ export const MARKS: Record<MediaMarkKind, { name: string; word: string }> = {
   other: { name: 'Other', word: 'OTHER' },
 };
 
-const BOOK_PLATFORMS: readonly WebItem['platform'][] = ['books', 'ipfs', 'standard_ebooks', 'anna'];
-
-/** Whether a result is a book, from its platform and kind: nothing guessed. The card's shape asks the same (`cardKind`). */
-export function isBookItem(item: Partial<Pick<WebItem, 'kind' | 'platform' | 'book'>>): boolean {
-  return item.book !== undefined || (item.platform !== undefined && BOOK_PLATFORMS.includes(item.platform)) || (item.platform === 'internet_archive' && item.kind === 'text');
-}
+// The one rule for what a book is lives in lib/web/card-kind.ts (shared with the QUEUE window's rows); kept exported from here for its readers.
+export { isBookItem };
 
 /** A live before anything else (one that needs a sign-in says so), then a film or a show, then a book, then the platform's own kind. */
 export function mediaMarkKind(item: Pick<WebItem, 'kind' | 'live' | 'media'> & Partial<Pick<WebItem, 'platform' | 'book' | 'signInToWatch'>>): MediaMarkKind {
