@@ -8,7 +8,8 @@
  *   3. The visualiser and canvas keys: [ VIS ] and [ CANVAS ], shown as the room opens, still there at 4:50 without the pointer,
  *      gone at 5:05, back at once when the pointer comes over the picture, and back for a key reached by the keyboard. A fake
  *      clock stands in for the five minutes. Since R1206-04 (Luke, 2026-12-06) they sit on the window's title line and are in
- *      the picture's corner only when it is full screen or floating, so this is the floating picture ([ ⧉ ]).
+ *      the picture's corner only when it is full screen or floating, so this is the floating picture ([ ⧉ ]), an embedded
+ *      player's (a stand-in, answered here).
  *   4. A signed-out visitor's own room: its cog says LOG IN for going live, and its END ROOM ends it.
  *
  *   node scripts/drive-roompolish.cjs --base http://localhost:3320 [--browser chrome|edge] [--only 1,2,3,4]
@@ -22,6 +23,7 @@ const { chromium } = require('playwright-core');
 const { existsSync, mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { findChrome } = require('./browser.cjs');
+const { putVimeoOn, standInForVimeo } = require('./vimeo-stand-in.cjs');
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
@@ -143,6 +145,7 @@ const drawnHere = (page, selector, text) =>
       live.push(route.request().url());
       return route.abort();
     });
+    await standInForVimeo(context);
     const page = await context.newPage();
     if (clock) await page.clock.install();
     page.on('pageerror', (error) => errors.push(error.message));
@@ -240,6 +243,7 @@ const drawnHere = (page, selector, text) =>
       // In its window the two are on the title line; floated, they are in the picture's corner.
       await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle]`, { timeout: 15000 });
       assert.equal(await page.locator(corner).count(), 0, 'in its window the room has no keys in the picture\'s corner');
+      await putVimeoOn(page);
       await page.locator('[data-room-pip]').first().click();
       await page.waitForSelector(corner, { timeout: 10000 });
       const state = () =>

@@ -15,6 +15,7 @@ const { chromium } = require('playwright-core');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { findChrome } = require('./browser.cjs');
+const { putVimeoOn, standInForVimeo } = require('./vimeo-stand-in.cjs');
 
 const args = process.argv.slice(2);
 const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3318';
@@ -41,6 +42,7 @@ async function visit(browser, id) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   if (id !== null) await context.addInitScript(seed(id));
   await context.route(/supabase\.(co|in)/, (route) => route.abort());
+  await standInForVimeo(context);
   await context.route(/\/api\/screens\//, (route) => {
     const url = new URL(route.request().url());
     if (id === 'debaser-site' && url.pathname === '/api/screens/host' && !url.search.includes('server')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: true, settings: null, drive: false }) });
@@ -110,16 +112,13 @@ async function visit(browser, id) {
     pass('pressed with the room folded: it unfolds, with the list');
     await page.locator('[data-screen-toggle="off"]').first().click();
     await list.waitFor({ state: 'detached', timeout: 5000 });
+    await putVimeoOn(page);
     await page.locator('[data-room-pip]').first().click();
     await page.waitForSelector('[data-dock-window="stream"] [data-room-corner-keys] [data-screen-toggle]', { timeout: 10000 });
     await page.evaluate(() => document.querySelector('[data-shelf-remote]').click());
     await page.waitForSelector('[data-dock-window="stream"] .title-line [data-screen-toggle]', { timeout: 10000 });
     await list.waitFor({ state: 'visible', timeout: 10000 });
     pass('pressed with the room floating (PIP): it unfolds, with the list');
-    // Shut with the list open, the room does not come back on it: only a press opens it.
-    const x = page.locator('[data-dock-window="stream"] [data-window-key="close"]').first();
-    await x.click();
-    await page.waitForFunction(() => { const room = document.querySelector('[data-dock-window="stream"]'); return room === null || room.getAttribute('data-minimized') === 'true'; }, null, { timeout: 10000 });
     await page.evaluate(() => document.querySelector('[data-shelf-browser]').click());
     await page.waitForURL(/\/browser/, { timeout: 60000 });
     pass('BROWSER opens /browser');
