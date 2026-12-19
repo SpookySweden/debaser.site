@@ -488,6 +488,7 @@ async function dragEdge(page, name, edge, dx) {
   await page.focus('[data-bar-slot="personal"] [data-bar-grip]');
   const hintDocked = await page.evaluate(() => document.querySelector('[data-bar-key-hint]')?.textContent ?? '');
   check(/ENTER LIFTS THE BAR/.test(hintDocked), 'with the name strip focused the words for the keys are on screen', hintDocked);
+  await shot(page, 'float-8-key-words-docked.png');
   await page.keyboard.press('Enter');
   await sleep(500);
   p = await slotInfo(page, 'personal');
@@ -495,6 +496,7 @@ async function dragEdge(page, name, edge, dx) {
   check(await page.evaluate(() => document.activeElement?.getAttribute('data-bar-grip') === 'personal'), 'and the focus stays on its name strip');
   const hintFloating = await page.evaluate(() => document.querySelector('[data-bar-key-hint]')?.textContent ?? '');
   check(/ARROWS MOVE/.test(hintFloating) && /ENTER DOCKS/.test(hintFloating), 'now the words say how to move, resize and dock it', hintFloating);
+  await shot(page, 'float-9-key-words-floating.png');
   const k0 = await slotInfo(page, 'personal');
   const press = async (...keys) => { for (const k of keys) await page.keyboard.press(k); await sleep(200); return slotInfo(page, 'personal'); };
   let k1 = await press('ArrowLeft');
@@ -529,6 +531,7 @@ async function dragEdge(page, name, edge, dx) {
   check(zp > zr, 'the bar touched last (focused) is on top of the other', JSON.stringify({ personal: zp, room: zr }));
   await page.focus('[data-bar-slot="room"] [data-bar-grip]');
   await sleep(200);
+  await shot(page, 'float-10-touched-on-top.png');
   check((await z('room')) > (await z('personal')), 'and when the other is touched it comes to the top', JSON.stringify({ personal: await z('personal'), room: await z('room') }));
   await page.focus('[data-bar-slot="personal"] [data-bar-grip]');
   await page.keyboard.press('Enter');
