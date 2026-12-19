@@ -75,6 +75,19 @@ export default function BarCarry() {
           say(decision.says, null);
           return;
         }
+        // A LIVE room's player is the room's (the personal half's play would put songs into it, or take a guest out of it), so a live room only takes
+        // a song into its queue; its own song stays. Nobody but the one who runs a room moves or swaps its screen.
+        if (live && (decision.action === 'swap' || decision.action === 'move' || decision.action === 'copy' || (decision.action === 'queue-back' && from === 'room'))) {
+          if (from === 'personal' && personalNow !== null && read !== null) {
+            await putInRoom({ read, userId, live }, { link: personalNow.link }, crownMayQueue);
+            say(SAYS.queued, null);
+          } else say(SAYS.liveRoom, null);
+          return;
+        }
+        if (decision.action === 'move' && standing !== 'runs') {
+          say(SAYS.cannot, null);
+          return;
+        }
         const startInRoom = (what: Now): boolean => playInMainRoom({ link: what.link }, what.link.title, what.at) === 'room';
         const startPersonal = (what: Now): void => p.play(trackForSong(what.link, p.queue, null), BAR, what.at !== null && what.at > 0 ? { at: what.at } : undefined);
 
