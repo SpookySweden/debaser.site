@@ -35,6 +35,8 @@ const PLANTS = {
   (aim as { from?: Cam }).from ??= { ...root.cam };
   const sent = dotAt(state, aim.dot, env, root.camTo);`],
   'the follow freezes every galaxy': ['backdrops/cyclical/sim.ts', "    const was = followed(state, env);\n    stepPane(state, values, env, 0, now, lowView(env.w, env.h, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state))));\n    // (After the step: the spread of the moment it moved to.)\n    if (was !== null) follow(state, was);\n", "    const was = followed(state, env);\n    const still = was === null ? null : [state.rails.matterX.slice(), state.rails.matterY.slice()];\n    stepPane(state, values, env, 0, now, lowView(env.w, env.h, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state))));\n    // (After the step: the spread of the moment it moved to.)\n    if (still !== null) {\n      state.rails.matterX.set(still[0]);\n      state.rails.matterY.set(still[1]);\n    }\n    if (was !== null) follow(state, was);\n"],
+  'rolled all the way out, the follow keeps on': ['backdrops/cyclical/sim.ts', '  if (z * k <= 1 + 1e-9) root.aim = null;\n', ''],
+  'ESC, and the follow keeps on': ['backdrops/cyclical/sim.ts', '  state.root.aim = null;\n  state.root.roamed = false;\n', '  state.root.roamed = false;\n'],
   'the follow keeps on with the pointer moved off': ['backdrops/cyclical/sim.ts', '  if (!still || root.glide !== null ||', '  if (p === null || root.glide !== null ||'],
   'GRAIN on as shipped': ['backdrops/cyclical/darkmatter.ts', 'export const GRAIN = { on: false };', 'export const GRAIN = { on: true };'],
 };

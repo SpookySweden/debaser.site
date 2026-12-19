@@ -554,6 +554,46 @@ for (const on of [true, false])
       for (let n = 0; n < 30; n += 1) u.step(2000);
       assert.ok(home() < 1e-9 && there.x === root.cam.x && there.y === root.cam.y && back < 1e-9, `ONE, ${tag}: rolled all the way out it goes home without a jump back, and stays (${home()} off, ${back} back)`);
     }
+    // And with a galaxy that home itself draws under the pointer (pointed at from there, rolled in on, then sent home): nothing
+    // says it is elsewhere, so a follow kept on would take the view off home with it.
+    for (const way of ['rolled all the way out', 'ESC']) {
+      const u = { T: FROM };
+      S.CYCLICAL_CLOCK.now = () => u.T;
+      u.env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: 0 };
+      u.s = e.init(u.env, v);
+      const step = (ms) => {
+        u.T += ms;
+        e.step(u.s, v, u.env);
+      };
+      step(0);
+      const cosmos = u.s.cosmos;
+      const { root } = cosmos;
+      // (ESC's home is the resting view, zoom 1; all the way out is the whole spread universe, zoom 1/k.)
+      const z = way === 'ESC' ? 1 : 1 / Y.spreadAt(cosmos.rails.f);
+      root.cam = { ...S.HOME_CAM, z };
+      root.camTo = { ...root.cam };
+      let at = null;
+      for (let i = 5000; i < cosmos.cycle.matter.n && at === null; i += 1) {
+        if (cosmos.rails.matterIn[i] === 1) continue;
+        const p = S.dotAt(cosmos, i, u.env);
+        if (p.x > w * 0.2 && p.x < w * 0.4 && p.y > h * 0.3 && p.y < h * 0.7) at = p;
+      }
+      assert.ok(at !== null, `${tag}, ${way}: a galaxy to point at from home`);
+      u.env.pointer = { x: at.x, y: at.y, down: false };
+      for (let n = 0; n < 32; n += 1) {
+        if (n % 4 === 0) e.action(u.s, 'wheel-in', v, u.env);
+        step(1000 / 60);
+      }
+      assert.ok(root.aim !== null && root.aim.dot >= 0 && root.aim.follow === true, `${tag}, ${way}: rolled in, the galaxy is followed`);
+      if (way === 'ESC') e.action(u.s, 'wide', v, u.env);
+      for (let n = 0; n < 300; n += 1) {
+        if (way !== 'ESC' && n % 4 === 0 && n < 80) e.action(u.s, 'wheel-out', v, u.env);
+        step(1000 / 60);
+      }
+      for (let n = 0; n < 60; n += 1) step(2000);
+      const off = Math.hypot(root.cam.x - S.HOME_CAM.x, root.cam.y - S.HOME_CAM.y);
+      assert.ok(off < 1e-9, `HOME, ${tag}: ${way} with the galaxy under the pointer there too, the view stays home (${off} off after two minutes)`);
+    }
     console.log(`12. ${tag}: galaxy ${held.dot} at most ${held.worst.toFixed(2)} cells off a still pointer in two minutes (${free.worst.toFixed(2)} unfollowed); ${held.drift.length} others drift ${mid.toFixed(2)} at the median; let go of without a jump, it slides ${slid.join(', ')} cells in a minute`);
   });
 

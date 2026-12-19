@@ -575,6 +575,8 @@ export function stepCyclical(state: CyclicalState, values: Values, env: EngineEn
     floorCam(root, spreadOf(state));
     return;
   }
+  // (Over PARALLEL's panes there is no camera to follow with.)
+  root.aim = null;
   for (let i = 0; i < k; i += 1) {
     const box = paneBox(env.w, env.h, k, i);
     stepPane(i === 0 ? state : state.panes[i - 1], values, { ...env, w: box.bw, h: box.bh }, i, now, viewAt(box.bw, box.bh, HOME_CAM));
@@ -2549,6 +2551,8 @@ function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: numbe
   // (Nearer already than the wheel goes, a galaxy going by, it is not sent back out by a roll in.)
   // (GL6b: the floor is 1/k, the whole universe however far it has spread.)
   const z = by > 1 ? Math.max(t.z, Math.min(most, t.z * by)) : Math.max(1 / k, t.z * by);
+  // (All the way out the galaxy rolled on is let go of: where home draws it under the pointer still, the follow would take the view off home.)
+  if (z * k <= 1 + 1e-9) root.aim = null;
   // Zoomed all the way out on the calm background, the view goes home, unless you have dragged it elsewhere.
   if (z * k <= 1 + 1e-9 && !root.sandbox.on && !root.roamed) {
     root.camTo = { ...HOME_CAM, z: 1 / k, lift: t.lift };
@@ -2726,6 +2730,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
 /** The camera sent home, wherever the web was dragged to. */
 function goHome(state: CyclicalState): void {
   state.root.camTo = { ...HOME_CAM, lift: state.root.cam.lift };
+  state.root.aim = null;
   state.root.roamed = false;
   letWebGo(state);
 }
