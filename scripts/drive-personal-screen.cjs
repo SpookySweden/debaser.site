@@ -14,6 +14,8 @@ const { findChrome } = require('./browser.cjs');
 
 const args = process.argv.slice(2);
 const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3362';
+const BIG = args.includes('--big'); // Luke's real size: 2400 x 1290 at a device scale of 0.8
+const BASE_SIZE = BIG ? { width: 2400, height: 1290 } : { width: 1280, height: 800 };
 const SHOTS = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
 const THEME = args.includes('--theme') ? args[args.indexOf('--theme') + 1] : null;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -309,7 +311,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   const items = [mk('drive-sound-a', 'audio', 'audio/mpeg', SOUND, 'Driven Sound A with a long title that is nowhere near short enough for half of the screen'), mk('drive-video', 'video', 'video/webm', VIDEO, 'A Driven Video')];
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({ viewport: BASE_SIZE, deviceScaleFactor: BIG ? 0.8 : 1 });
   await context.addInitScript(seed, items);
   await context.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
   await context.route(VIDEO + '*', (route) => route.continue());
@@ -400,7 +402,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
   check(!wide, 'at 390 wide there is no sideways scroll');
   await shot(page, 'screen-4-390.png');
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize(BASE_SIZE);
   await sleep(600);
 
   check(pageErrors.length === 0, 'no page errors', JSON.stringify(pageErrors.slice(0, 3)));
