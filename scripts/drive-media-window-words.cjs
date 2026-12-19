@@ -40,7 +40,7 @@ const cards = (page) =>
 
 (async () => {
   await fetch(`${BASE}/forum`, { signal: AbortSignal.timeout(300_000) }).then((answer) => answer.text());
-  for (const [width, height] of [[1366, 900], [720, 800]]) {
+  for (const [width, height] of [[1366, 900], [820, 800]]) {
     console.log(`${width}:`);
     const session = await open({ size: [width, height], reducedMotion: true });
     const { page } = session;
