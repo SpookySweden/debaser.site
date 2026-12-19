@@ -4474,6 +4474,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   const shed = shedOf(state.gov.level);
   // ROUND EIGHT's ground step (skydial.ts GROUND_GOVERN): whether the terrain's camera was in the wide band this picture.
   let groundNear = false;
+  let groundMs = -1;
   const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
   glowOver = shown.length > 0 && !rush;
   if (portrait?.clouds !== undefined && !rush) {
@@ -5198,6 +5199,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       if (world !== null) {
         const system = state.systems[s.system[n]];
         const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
+        const groundFrom = CARE.now();
         const groundDrawn = terrainDraw(state.terrain, world, pixels, w, h, {
           crispStep: state.gov.ground,
           cx: terraHere ? w / 2 : s.sx[n],
@@ -5221,6 +5223,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
           weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
         });
         if (groundDrawn.near) groundNear = true;
+        groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);
       } else if (close) {
         bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white, s.air[n], s.cap[n], frame, twoAt(n));
         if (GROUND.on) {
@@ -5334,7 +5337,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
   if (holed && !still) careAfter(state.care, CARE.now() - from);
-  if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60, groundNear);
+  if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60, groundNear, groundMs);
 }
 
 /**
