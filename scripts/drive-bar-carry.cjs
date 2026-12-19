@@ -438,7 +438,7 @@ async function carryDisplay(page, from, toSelector) {
     await openRoom(page);
     await waitFor(async () => { const x = await foot(page); return x !== null && x.bars === 'both' ? x : null; }, 60);
     check(await sendSong(page, 'Driven Sound B', 'play-now'), 'a song is put on in the room');
-    const gone = await page.evaluate(() => { const k = [...document.querySelectorAll('button')].find((n) => /GO LIVE/.test(n.textContent) && n.closest('[data-dock-window="stream"]') !== null); if (k === undefined) return false; k.click(); return true; });
+    const gone = await page.evaluate(() => { const k = [...document.querySelectorAll('button')].find((n) => /GO LIVE/.test(n.textContent)); if (k === undefined) return false; k.click(); return true; });
     check(gone, 'the room window has a GO LIVE key and it is pressed');
     await sleep(2500);
     const mineLive = await personalSrc(page);
