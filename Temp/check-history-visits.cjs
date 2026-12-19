@@ -1,7 +1,7 @@
 /*
  * HISTORY, lines brought in (SPEC-bring-your-history.md, step 1; l2-history-1): the Takeout reader, the keeping rules, the
  * import run, ARRANGE BY and SHOW, and the promises in /privacy and DOWNLOAD MY THINGS, proved by running them.
- *   npx tsc app/lib/history/visits/visit-address.ts app/lib/history/visits/takeout-visits.ts app/lib/history/visits/visits-core.ts app/lib/history/visits/import-run.ts app/lib/history/visits/arrange.ts app/lib/export/contents.ts --rootDir app/lib --outDir Temp/history-visits-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/history/visits/visit-address.ts app/lib/history/visits/takeout-visits.ts app/lib/history/visits/visits-core.ts app/lib/history/visits/import-run.ts app/lib/history/visits/arrange.ts app/lib/export/contents.ts app/lib/history/visits/account-guards.ts --rootDir app/lib --outDir Temp/history-visits-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *   node Temp/check-history-visits.cjs
  *
  * - the never-brought-in site lists are the extension's own, line for line
@@ -374,6 +374,77 @@ const step = async (name, fn) => {
     const brought = read('app/components/HistoryBrought.tsx');
     for (const mark of ['data-history-bring-stop', 'data-history-forget-site', 'data-history-dont-learn', 'LEARN FROM BROUGHT-IN HISTORY', 'ERASE ALL BROUGHT IN']) assert.ok(brought.includes(mark), mark);
     assert.match(brought, /from '\.\/WebFilterFold'/, 'the shared key look');
+  });
+
+  // The account half's two guards, run against a fake database client (l2-history-3): what the real Supabase calls would see.
+  const guards = require(path.join(out, 'history/visits/account-guards.js'));
+  const fake = (tables) => {
+    const log = [];
+    const client = {
+      log,
+      from(table) {
+        const state = { table, filters: [], op: 'select', cols: null, range: null };
+        const done = () => {
+          const t = tables[table] ?? {};
+          if (state.op === 'select') {
+            if (t.error) return { data: null, error: { message: 'boom' } };
+            let rows = t.rows ?? [];
+            if (state.range) rows = rows.slice(state.range[0], state.range[1] + 1);
+            return { data: t.single ? (t.rows ?? [])[0] ?? null : rows, error: null };
+          }
+          log.push({ table, op: state.op, filters: state.filters });
+          if (t.deleteError) return { data: null, error: { message: 'boom' } };
+          const inF = state.filters.find((f) => f[0] === 'in');
+          const hit = (t.rows ?? []).filter((r) => (inF ? inF[2].includes(r.address) : true));
+          t.rows = (t.rows ?? []).filter((r) => !hit.includes(r));
+          return { data: hit, error: null };
+        };
+        const q = {
+          select: () => q,
+          delete: () => ((state.op = 'delete'), q),
+          eq: (c, v) => (state.filters.push(['eq', c, v]), q),
+          in: (c, v) => (state.filters.push(['in', c, v]), q),
+          order: () => q,
+          range: (a, b) => ((state.range = [a, b]), q),
+          maybeSingle: () => ((tables[table] = { ...(tables[table] ?? {}), single: true }), Promise.resolve(done())),
+          then: (ok, bad) => Promise.resolve(done()).then(ok, bad),
+        };
+        return q;
+      },
+    };
+    return client;
+  };
+
+  await step('PAUSE fails closed: a read error, an odd value or a throw is "paused"; only "no row" or false is not', async () => {
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { error: true } })), true, 'a read error = paused');
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [{ paused: 'yes' }] } })), true, 'an unknown value = paused');
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [{ paused: null }] } })), true, 'a null = paused');
+    assert.equal(await guards.pausedOrUnknown({ from() { throw new Error('offline'); } }), true, 'a throw = paused');
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [{ paused: true }] } })), true);
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [{ paused: false }] } })), false, 'known and not paused');
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [] } })), false, 'never set = not paused');
+  });
+
+  await step('FORGET takes the site\'s Watch Later lines by their host, not by a pattern that runs across a path', async () => {
+    const rows = [
+      { address: 'https://www.youtube.com/watch?v=aaa' },
+      { address: 'https://music.youtube.com/watch?v=bbb' },
+      { address: 'https://youtube.com/watch?v=ccc' },
+      { address: 'https://evilyoutube.com/watch?v=ddd' },
+      { address: 'https://evil.com/a.youtube.com/watch' },
+      { address: 'https://web.archive.org/web/2020/https://www.youtube.com/watch?v=eee' },
+      { address: 'https://notyoutube.com/x' },
+    ];
+    assert.deepEqual(guards.laterAddressesUnder(rows.map((r) => r.address), 'youtube.com'), [rows[0].address, rows[1].address, rows[2].address], 'youtube.com, www. and music. only');
+    const client = fake({ watch_later: { rows: rows.map((r) => ({ ...r })) } });
+    const gone = await guards.eraseLaterUnder(client, 'me', 'youtube.com');
+    assert.equal(gone, 3, 'three lines went');
+    const left = client.from('watch_later');
+    assert.deepEqual(client.log.map((l) => l.op), ['delete'], 'one delete call');
+    assert.ok(client.log[0].filters.some((f) => f[0] === 'eq' && f[1] === 'person' && f[2] === 'me'), 'only this person\'s rows');
+    assert.ok(!client.log.some((l) => l.filters.some((f) => f[0] === 'like' || f[0] === 'or')), 'no LIKE pattern is sent');
+    assert.equal(await guards.eraseLaterUnder(fake({ watch_later: { error: true } }), 'me', 'youtube.com'), null, 'a failed read is null, not zero');
+    assert.equal(await guards.eraseLaterUnder(fake({ watch_later: { rows: [{ address: 'https://youtube.com/x' }], deleteError: true } }), 'me', 'youtube.com'), null, 'a failed delete is null, not zero');
   });
 
   console.log(`check-history-visits: ${steps} steps green`);
