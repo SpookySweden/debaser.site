@@ -468,7 +468,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   The heart draws it in (2026-12-18): near wisps within three gulfs of a galaxy's giant heart stream round it and fall in (`heartveil.ts`), gas round suns that have died
   (`deadshells.ts`), far stars shimmer through the gas on their ray (`twinkle.ts`). SPACE SOUND (Luke, 2026-12-13, "Separate knob, off"): a LOOK knob, 0 as it comes;
   a low wash in gas clouds and a faint hiss in the gaps (`placesound.ts`, `spacesound.ts`, `SkySound.tsx`); planet wind is separate, space is silent unless it is on.
-  Not wired yet: `cyclical/gasdraw.ts` (a gas-rich galaxy's web dot bluer from afar; waits for CYCLICAL).
+  Not wired, on purpose: `cyclical/gasdraw.ts` (a gas-rich galaxy's web dot bluer from afar). Measured by CYCLICAL 2026-12-19 (`Temp/cyclical/g1on/probe-gas.cjs`):
+  a spiral with gas is already drawn blue, so it would show on about 4 in 10 spirals near f 0.30 and none at f 0.15, 0.45, 0.60 or 0.75, for about 20 s of background work a cycle.
   THE DRAG (Luke, 2026-12-11): a press and drag on the bare web moves the whole universe, at any zoom, with no edge; it glides on a little
   when let go; rolled all the way out it stays where you dragged it, ESC is home (`dragCyclical` in `sim.ts`; `scripts/drive-omega-drag.cjs`, a mock drive).
   OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the
