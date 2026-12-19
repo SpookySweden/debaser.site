@@ -27,7 +27,7 @@ const PLANT = process.env.GLARE_PLANT || '';
 /** G1 step 1 (0fac515a) is on main: `RATIOS` is imported and every system but the followed one is drawn `gearG` times farther in the frame, so nothing is stood in for here. */
 const BASE = []; // (unused now: the hook is in sim.ts itself)
 const HOOK = [
-  ['import { beaconLight, lightOfSun, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';', 'import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';'],
+  ['import { beaconLight, lightOfSun, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';', 'import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';'],
   [
     'const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;',
     'const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && spread ? sunTiers(stageR, k, gearG).spark : sparkWeight(stageR, k)) : 0;',
@@ -42,12 +42,29 @@ const HOOK = [
       '      const cells = glareFor(stageR, k, gearG, state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), GLARE_CELLS);\n' +
       '      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);\n' +
       '      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));\n' +
+      '    } else if (BEACONS.on && state.features.omega && RATIOS.SUN !== 1 && sunInFront && how !== DWARF) {\n' +
+      '      // THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM (SCALE-STRETCH 23.4 rule 2): at true size the sun you are in is under a cell, so its cross\n' +
+      '      // (its own at the end of its fall) and its cell at full light hand over to its disc by 6 cells of radius. Only with trueSun on.\n' +
+      '      const disc = (sunRadiusOf(state.sb, system, k) * size * focal) / depth;\n' +
+      '      const cells = ownCrossFor(state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), disc, GLARE_CELLS);\n' +
+      '      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);\n' +
+      '      const keep = ownCrossWeight(disc);\n' +
+      '      if (keep > 0) farCell(farCells, pixels, w, h, gx, gy, mix(farGround, signature, keep * fade));\n' +
+      '      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));\n' +
       '    }\n' +
       '    if (halo > 0.02) {',
   ],
 ];
 
 const PLANTS = {
+  // Rule 1 (23.4): the arm's line as it was (the light leads, the nearness follows).
+  'thinker-first-line': ['beacons.ts', 'arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * 10 ** (near - 1) * (0.45 + 0.55 * own),', 'arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * (0.25 + 0.75 * near) * (0.45 + 0.55 * own),', /RT1 RULE 1/],
+  'old-arm-line': ['beacons.ts', 'arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * 10 ** (near - 1) * (0.45 + 0.55 * own),', 'arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * own * (0.35 + 0.65 * near),', /RT1 RULE 1/],
+  'light-with-own': ['beacons.ts', 'light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near,', 'light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near * (0.6 + 0.4 * own),', /RT1 RULE 1/],
+  // Rule 2: the sun's cross given up inside its own system.
+  'own-cross-dropped': ['beacons.ts', 'export const ownCrossWeight = (disc: number): number => 1 - ease(OWN_FULL, OWN_GONE, disc);', 'export const ownCrossWeight = (disc: number): number => 0;', /RT1 RULE 2/],
+  // Rule 2: the hand-over to the disc a step.
+  'own-cross-step': ['beacons.ts', 'export const ownCrossWeight = (disc: number): number => 1 - ease(OWN_FULL, OWN_GONE, disc);', 'export const ownCrossWeight = (disc: number): number => (disc < (OWN_FULL + OWN_GONE) / 2 ? 1 : 0);', /RT1 RULE 2/],
   // The cross: an arm's last cell switched on whole.
   step: ['beacons.ts', 'out.w[n] = strength * cover * (1 - (s - 0.5) / (arm + 0.5));', 'out.w[n] = strength * (1 - (s - 1) / Math.ceil(arm));', /1\. THE CROSS: no step/],
   // The glare sized by the disc, not the light.
@@ -62,6 +79,8 @@ const PLANTS = {
   stars1: ['beacons.ts', '  if (stars <= 1) return 0;\n  const tiers = sunTiers(r, k, stars);', '  const tiers = sunTiers(r, k, 211);', /2\. THE GLARE: none while STARS is 1/],
   // The cross at the SPARK's weight, not the GLARE's.
   wrongtier: ['beacons.ts', 'return glareCross(out, g.arm, tiers.glare * g.light);', 'return glareCross(out, g.arm, tiers.spark * g.light);', /2\. THE GLARE: none while the sun is wholly/],
+  // Rule 2's call not in the sky.
+  'own-unwired': ['HOOK', 'RATIOS.SUN !== 1 && sunInFront && how !== DWARF', 'false && sunInFront && how !== DWARF', /RT1 RULE 2 \(the sky\)/],
   // The hook not in the sky.
   unwired: ['HOOK', 'spread && sunInFront && how !== DWARF', 'false && sunInFront && how !== DWARF', /3\. THE SKY: a plus/],
 };
@@ -232,6 +251,56 @@ claim('2. THE GLARE: equal light, equal cross (by its light, never its disc); a 
   const cool = glareAt(r, k, STARS, 0.5, kelvinCool);
   assert.ok(hot.length > cool.length, `a hot giant's cross (${hot.length} cells) is longer than a cool dwarf's (${cool.length})`);
 });
+claim('RT1 RULE 1: NEARNESS LEADS THE GLARE (the whole grid of lights and nearness): the sun at least a third further through its fall has the longer arm AND the brighter cell; equally near the arm grows with its light and the cells are equal', () => {
+  // A grid of suns from a hundredth of the Sun's light to ten thousand Suns (a quarter of a decade apart), and the fall from 0 to 1 by fiftieths.
+  const suns = [];
+  for (let i = 0; i <= 24; i += 1) suns.push([1, 5772 * 10 ** ((-2 + i * 0.25) / 4)]);
+  const falls = [];
+  for (let i = 0; i <= 50; i += 1) falls.push(i / 50);
+  const grid = [];
+  for (const sun of suns) for (const fall of falls) grid.push({ own: suns.indexOf(sun), fall, g: B.glareOf(sun[0], sun[1], fall) });
+  let pairs = 0;
+  let worst = Infinity;
+  for (const a of grid) {
+    for (const b of grid) {
+      if (b.fall >= a.fall + 1 / 3 - 1e-9) {
+        pairs += 1;
+        worst = Math.min(worst, b.g.arm - a.g.arm);
+        assert.ok(b.g.arm > a.g.arm, `a sun ${b.fall.toFixed(2)} through its fall (light step ${b.own}, arm ${b.g.arm.toFixed(3)}) has a longer arm than one ${a.fall.toFixed(2)} through (light step ${a.own}, arm ${a.g.arm.toFixed(3)})`);
+        assert.ok(b.g.light > a.g.light, 'and a brighter cell');
+      }
+      if (b.fall === a.fall && b.own > a.own) {
+        assert.ok(b.g.arm > a.g.arm, 'equally near the brighter sun has the longer arm');
+        assert.equal(b.g.light, a.g.light, 'equally near the cells are equal');
+      }
+    }
+  }
+  assert.ok(pairs > 100000, `the grid held ${pairs} pairs`);
+  assert.ok(worst > 0.01, `the least margin over the grid is ${worst.toFixed(3)} of a cell`);
+  // The section's own figures: blue (own 0.72) 1.51 at the start, 2.61 halfway, 6.08 at the end; red (0.27) 1.36, 2.14, 4.59.
+  assert.ok(B.glareOf(1, 3500, 0.5).arm > B.glareOf(1, 20000, 0).arm, 'a red sun halfway through its fall has a longer cross than a blue one at the start of its');
+});
+claim('RT1 RULE 2: THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM: full under 2 cells of disc, gone by 6, smooth; its arms the end of its fall\'s', () => {
+  assert.equal(B.ownCrossWeight(0), 1);
+  assert.equal(B.ownCrossWeight(B.OWN_FULL), 1);
+  assert.equal(B.ownCrossWeight(B.OWN_GONE), 0);
+  assert.equal(B.ownCrossWeight(50), 0);
+  let was = 1;
+  for (let disc = 0; disc <= 8; disc += 0.001) {
+    const w = B.ownCrossWeight(disc);
+    assert.ok(w <= was + 1e-12, `the weight only falls as the disc grows (${disc.toFixed(3)})`);
+    assert.ok(was - w <= 0.01, `no step: ${was.toFixed(4)} to ${w.toFixed(4)} at ${disc.toFixed(3)}`);
+    was = w;
+  }
+  for (const sun of [[0.3, 3300], [1, 5772], [8, 12000], [30, 30000]]) {
+    const cells = B.newGlareCells();
+    const n = B.ownCrossFor(sun[0], sun[1], 1, cells);
+    assert.ok(n >= 4, `the sun ${sun} has a cross of ${n} cells under 2 cells of disc`);
+    const full = B.glareOf(sun[0], sun[1], 1);
+    assert.ok(Math.max(...cellsOf(cells, n).map((c) => c.w)) <= full.light + 1e-6, 'its brightest cell is the glare\'s light at the end of its fall');
+    assert.equal(B.ownCrossFor(sun[0], sun[1], 7, cells), 0, 'none once its disc is over 6 cells');
+  }
+});
 claim('2. THE GLARE: longer and brighter with every roll nearer (the arm, and the cell next to the sun, between the two hand-overs)', () => {
   const k = 4;
   let lastArm = 0;
@@ -317,6 +386,47 @@ claim('2. THE GLARE: longer and brighter with every roll nearer (the arm, and th
       }
     }
     assert.ok(best >= 2, `a plus of arms of 2 or more (best ${best}${said ? `: ${said}` : ''})`);
+  });
+  claim('RT1 RULE 2 (the sky): with trueSun and the gear on, in the system\'s own view the sun has its own cell lit and a cross of at least four cells (a cool dwarf, a Sun-like, a hot giant)', () => {
+    const own = (load, k) => {
+      const SRx = load(path.join(APP, 'stretch.ts'));
+      const BC = load(path.join(APP, 'beacons.ts'));
+      const ST = load(path.join(APP, 'sim.ts'));
+      BC.BEACONS.on = true;
+      SRx.gearStars(true);
+      SRx.trueSun(true);
+      try {
+        const engine = ST.starfieldplusEngine;
+        const state = ST.newStars(W, H, { atlas: null, features: { omega: true, terrain: false, skySound: false } });
+        ST.goTo(state, k, V, -1);
+        const frame = () => { engine.step(state, V, env, 1 / 60); engine.render(state, V, new Uint32Array(W * H), palette, env); };
+        for (let n = 0; n < 4000 && (n < 1 || state.visit.arrive < 1); n += 1) frame();
+        for (let n = 0; n < 60; n += 1) frame();
+        const px = new Uint32Array(W * H);
+        engine.render(state, V, px, palette, env);
+        // (A sun past the old reach has no last place; the visit puts the sun it follows at the view's middle.)
+        const known = Number.isFinite(state.lastX[k]);
+        return { px, cx: known ? Math.round(state.lastX[k] - 0.5) : Math.round(W / 2 - 0.5), cy: known ? Math.round(state.lastY[k] - 0.5) : Math.round(H / 2 - 0.5), state };
+      } finally {
+        SRx.gearStars(false);
+        SRx.trueSun(false);
+      }
+    };
+    const probeState = loadPlain(path.join(APP, 'sim.ts')).newStars(W, H, { atlas: null, features: { omega: true, terrain: false, skySound: false } });
+    const pool = probeState.systems.map((sy, i) => [i, sy.heat]).filter(([i]) => i < V.systems && probeState.systems[i].planets.length >= 2);
+    pool.sort((a, b) => a[1] - b[1]);
+    const picks = [pool[0][0], pool[Math.floor(pool.length / 2)][0], pool[pool.length - 1][0]];
+    for (const k of picks) {
+      const a = own(loadPlain, k);
+      const b = own(loadHooked, k);
+      assert.ok(Number.isFinite(a.cx) && a.cx >= 0 && a.cx < W, `system ${k}: the sun is drawn in the view (${a.cx}, ${a.cy})`);
+      const at = (px, x, y) => (x >= 0 && x < W && y >= 0 && y < H ? px[y * W + x] : 0);
+      // (The cell is the sun's own: the body draws it, and the glare's call lays it at full light under it: never dimmer than without the cross.)
+      assert.ok(L(at(b.px, b.cx, b.cy)) >= L(at(a.px, a.cx, a.cy)) && L(at(b.px, b.cx, b.cy)) > 0, `system ${k}: the sun's own cell is lit (${L(at(b.px, b.cx, b.cy))} against ${L(at(a.px, a.cx, a.cy))} without the cross)`);
+      let lit = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (L(at(b.px, b.cx + dx, b.cy + dy)) > L(at(a.px, a.cx + dx, a.cy + dy))) lit += 1;
+      assert.ok(lit >= 4, `system ${k}: the cross lights at least four cells beyond the sun's own (${lit} of the eight nearest)`);
+    }
   });
   claim('3. THE SKY: BEACONS off, and plain STARFIELD (not OMEGA), are untouched with the gear on', () => {
     for (const zoom of [0.33, 1.1, 3.7]) {
