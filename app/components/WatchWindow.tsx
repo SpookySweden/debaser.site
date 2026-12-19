@@ -35,7 +35,7 @@ import DockWindow from './DockWindow';
 import { useLedgeHeadroom } from '../lib/companion/use-ledge-headroom';
 import RoomDoor from './RoomDoor';
 import WatchRoom from './WatchRoom';
-import { closeFloating, floatingState, subscribeToFloating } from '../lib/ui/floating-player';
+import { closeFloating, floatingState, roomScreenOf, subscribeToFloating } from '../lib/ui/floating-player';
 import { answerPlayAsk, playAskState, playInMainRoomLeaving, subscribeToPlayAsk } from '../lib/watch/main-room-play';
 import { noteComeBack, ownRoomState, subscribeToOwnRoom } from '../lib/watch/own-room-client';
 import { noteRoomStart } from '../lib/watch/room-start';
@@ -384,7 +384,7 @@ function JoinByLink({ secret, signedIn, onDone }: { secret: string; signedIn: bo
 
 const noOwnRoom = () => null;
 const ownRoomIdNow = () => ownRoomState().roomId;
-const screenOn = () => floatingState().entry !== null && floatingState().entry?.bar !== 'personal';
+const screenOn = () => roomScreenOf(floatingState().entry) !== null;
 const noScreenOn = () => false;
 
 /**

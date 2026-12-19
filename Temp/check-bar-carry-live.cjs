@@ -160,6 +160,15 @@ const none = (calls, re, words) => assert.deepEqual(calls.filter((call) => re.te
     floating.closeFloating();
   });
 
+  await step('the room windows take no video on the PERSONAL bar as their screen (review M3), and take any other', async () => {
+    onScreen({ bar: 'personal' });
+    assert.equal(floating.roomScreenOf(floating.floatingState().entry), null);
+    floating.closeFloating();
+    onScreen({});
+    assert.notEqual(floating.roomScreenOf(floating.floatingState().entry), null);
+    floating.closeFloating();
+  });
+
   console.log(`${steps} steps passed`);
 })().catch((error) => {
   console.error('FAILED:', error.message);

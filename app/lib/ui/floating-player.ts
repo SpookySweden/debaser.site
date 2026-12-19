@@ -174,6 +174,11 @@ export function togglePlayerFullscreen(): void {
 }
 
 /** Stops the video. Its place stays for the visit; `places` was kept up as it played. */
+/** What the ROOM's windows take as their screen: a video on the PERSONAL bar (step 5) is the person's own, never the room's. */
+export function roomScreenOf(entry: FloatingEntry | null): FloatingEntry | null {
+  return entry !== null && entry.bar === 'personal' ? null : entry;
+}
+
 export function closeFloating(): void {
   revealWanted = false;
   leftInBox = false;
