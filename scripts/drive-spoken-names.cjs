@@ -187,7 +187,8 @@ async function unnamed(page) {
  * The keyboard walk (l2-names-1): Tab through the page and list every element the keyboard reaches that shows NO ring (no outline and no
  * shadow while it is focus-visible), each with what it is. Only for the spots marked `walk`: this week's pieces.
  */
-async function ringless(page, spot, limit = 70) {
+async function ringless(page, spot) {
+  const limit = spot.limit ?? 150;
   // Start from the top of the window that is open (or of the page): focus its box, so the first Tab goes to its first key whatever was pressed before.
   // The scope is the spot's own (`spot.scope`), never "the first dock window in the page": a page with a window open would otherwise be walked
   // through the window's keys while its own wait past the press limit.
@@ -196,12 +197,19 @@ async function ringless(page, spot, limit = 70) {
     scope.setAttribute('tabindex', '-1');
     scope.focus({ preventScroll: true });
     scope.removeAttribute('tabindex');
-    return selector === null || scope !== document.body;
+    const tabbable = [...scope.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+    }).length;
+    return { ok: selector === null || scope !== document.body, tabbable };
   }, spot.scope ?? null);
   const bare = [];
   const seenKeys = new Set();
   const trail = [];
   let hitExpected = spot.expect === undefined;
+  // Why the walk ended, said in every run: 'left the scope' (and where focus went), 'came round' (the keyboard is kept inside and wrapped), or 'LIMIT' (cut short).
+  let ended = 'LIMIT';
+  let endedWhere = '';
   for (let press = 0; press < limit; press += 1) {
     await page.keyboard.press('Tab');
     const got = await page.evaluate(({ expect, scopeSelector }) => {
@@ -209,7 +217,11 @@ async function ringless(page, spot, limit = 70) {
       if (!(el instanceof HTMLElement) || el === document.body) return null;
       // Left the scope: the walk of this spot is over.
       const scope = scopeSelector === null ? null : document.querySelector(scopeSelector);
-      if (scope !== null && !scope.contains(el)) return { outside: true };
+      if (scope !== null && !scope.contains(el)) {
+        const win = el.closest('[data-dock-window]');
+        const into = win ? 'another window (' + win.getAttribute('data-dock-window') + ')' : el.closest('nextjs-portal') || !el.closest('main') ? 'a portal outside the page' : 'the page outside its section';
+        return { outside: true, into, what: el.tagName.toLowerCase() + ' ' + [...el.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'id').map((a) => a.name + '=' + a.value.slice(0, 20)).join(' ') };
+      }
       const style = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
       const data = [...el.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'id').map((a) => a.name + '=' + a.value.slice(0, 24)).join(' ');
@@ -224,15 +236,22 @@ async function ringless(page, spot, limit = 70) {
         matchesExpect: expect !== null && el.matches(expect),
       };
     }, { expect: spot.expect ?? null, scopeSelector: spot.scope ?? null });
-    if (got !== null && got.outside) break;
+    if (got !== null && got.outside) {
+      ended = 'left the scope';
+      endedWhere = `into ${got.into}: ${got.what.slice(0, 90)}`;
+      break;
+    }
     if (got === null) continue;
     if (got.matchesExpect) hitExpected = true;
-    if (seenKeys.has(got.key)) break;
+    if (seenKeys.has(got.key)) {
+      ended = 'came round to a key it had';
+      break;
+    }
     seenKeys.add(got.key);
     trail.push(got.what);
     if (got.visible && !got.ring && !got.shadow && got.size > 0) bare.push(got.what);
   }
-  return { reached: seenKeys.size, bare, trail, hitExpected, scoped };
+  return { reached: seenKeys.size, bare, trail, hitExpected, scoped: scoped.ok, tabbable: scoped.tabbable, ended, endedWhere, cut: ended === 'LIMIT', limit };
 }
 
 let ringProbeDone = false;
@@ -261,7 +280,7 @@ const PAGES = [
   { name: 'media: the feed strip (sections, THE FEED ASSUMES)', walk: true, scope: 'section[aria-label="Media stream"]', expect: '[data-feed-section]', path: '/media', steps: [{ wait: '[data-feed-sections]' }] },
   { name: 'media: the feed strip with the dock MEDIA window also open', walk: true, scope: 'section[aria-label="Media stream"]', expect: '[data-feed-section]', path: '/media', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }, { wait: '[data-feed-sections]' }] },
   { name: 'PLANT limit: the feed strip walked with only 5 presses', walk: true, limit: 5, scope: 'section[aria-label="Media stream"]', expect: '[data-feed-section]', path: '/media', steps: [{ wait: '[data-feed-sections]' }] },
-  { name: 'media: FILTERS open (ORIGIN keys, [ MORE ])', walk: true, scope: 'section[aria-label="Media stream"]', expect: '[data-filters-key]', path: '/media', steps: [{ click: '[aria-controls="media-options-panel"]' }, { click: '[data-filters-key]' }, { wait: '[data-origin-key], [data-filters-key][aria-expanded="true"]' }] },
+  { name: 'media: FILTERS open (ORIGIN keys, [ MORE ])', walk: true, scope: '#media-filters-panel', expect: '[data-origin]', path: '/media', steps: [{ click: '[aria-controls="media-options-panel"]' }, { click: '[data-filters-key]' }, { wait: '[data-origin-key], [data-filters-key][aria-expanded="true"]' }] },
   { name: 'dock MEDIA window with its cards', walk: true, scope: '[data-dock-window="media-medium"]', expect: '[data-media-card-title-key]', path: '/forum', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }] },
   { name: 'dock MEDIA window, a card menu open', path: '/forum', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }, { eval: "document.querySelector('[data-dock-window=\"media-medium\"] [data-media-card-menu-key]')?.click()" }] },
   { name: 'QUEUE window: search, results, ADVANCED open, chips', walk: true, scope: '[data-dock-window]:has(#stream-queue-search)', expect: '#stream-queue-search', path: '/forum', steps: [{ eval: "document.querySelector('[data-stream-bar-swap=\"stream\"]')?.click()" }, { waitAttached: '[data-bar-queue]' }, { eval: "document.querySelector('[data-bar-queue]')?.click()" }, { wait: '#stream-queue-search' }, { fill: ['#stream-queue-search', 'mock'] }, { key: 'Enter' }, { wait: 'ul[aria-label="Results"] > li' }, { click: '[data-queue-advanced-key]' }] },
@@ -272,7 +291,9 @@ async function names(browser) {
   console.log('NAMES');
   let total = 0;
   const seen = new Set();
-  for (const spot of PAGES.filter((one) => SPOT === null || SPOT.split('|').some((word) => one.name.includes(word)))) {
+  const chosen = PAGES.filter((one) => SPOT === null || SPOT.split('|').some((word) => one.name.includes(word)));
+  check(chosen.length > 0, SPOT === null ? 'there are pages to walk' : `--spot "${SPOT}" matches at least one page`);
+  for (const spot of chosen) {
     const { context, page } = await newContext(browser, { windows: spot.windows ?? [], guest: spot.guest === true });
     try {
       const response = await page.goto(`${BASE}${spot.path}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
@@ -339,8 +360,8 @@ async function names(browser) {
       if (spot.walk) {
         walksRan += 1;
         const walked = await ringless(page, spot);
-        check(walked.scoped && walked.bare.length === 0 && walked.reached > 3 && walked.hitExpected, `${spot.name}: the keyboard reaches ${walked.reached} keys (including its own ${spot.expect}) and each shows a ring`, !walked.scoped ? `its scope ${spot.scope} is not on the page` : walked.bare.length ? `${walked.bare.length} bare` : walked.hitExpected ? '' : `never reached ${spot.expect}`);
-        console.log(`         walk: ${walked.reached} keys; first: ${walked.trail.slice(0, 2).join(' | ').slice(0, 140)}; last: ${walked.trail.slice(-1).join('').slice(0, 100)}`);
+        check(walked.scoped && !walked.cut && walked.bare.length === 0 && walked.reached > 3 && walked.hitExpected, `${spot.name}: the keyboard reaches ${walked.reached} keys (including its own ${spot.expect}) and each shows a ring`, !walked.scoped ? `its scope ${spot.scope} is not on the page` : walked.cut ? `CUT by the ${walked.limit}-press limit with ${walked.tabbable} tabbable in the scope: raise this spot's limit` : walked.bare.length ? `${walked.bare.length} bare` : walked.hitExpected ? '' : `never reached ${spot.expect}`);
+        console.log(`         walk: ${walked.reached} keys of ${walked.tabbable} tabbable; ended: ${walked.ended}${walked.endedWhere ? ' ' + walked.endedWhere : ''}; first: ${walked.trail.slice(0, 2).join(' | ').slice(0, 140)}; last: ${walked.trail.slice(-1).join('').slice(0, 100)}`);
         for (const line of walked.bare) console.log(`         bare: ${line}`);
       }
       total += fresh.length;
