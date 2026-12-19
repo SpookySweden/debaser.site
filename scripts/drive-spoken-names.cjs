@@ -372,7 +372,8 @@ async function rings(browser) {
     try {
       await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded', timeout: 180000 });
       await ready(page);
-      await page.locator('body').click({ position: { x: 5, y: 760 } });
+      // Start from the top of the page: a click at the foot now lands in the bars (their keys come before the top bar when Tab wraps round).
+      await page.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); document.body.removeAttribute('tabindex'); });
       const onModule = await tabTo(page, '.module-key');
       const moduleKey = await worn(page);
       check(onModule && /2px dotted/.test(moduleKey.outline) && hex(moduleKey.outline.replace(/^.*dotted /, '')) === moduleKey.ring.toLowerCase(), `${constitution}: a top-bar module key on the keyboard wears the house ring`, `${moduleKey.text}: ${moduleKey.outline} (focus-ring ${moduleKey.ring})`);
