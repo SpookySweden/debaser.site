@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * HOME ARRIVAL (card 1b, LIFE-LAYER.md §15), in a real browser on mock data: into HOME by the wheel, its description and keys,
- * TIMELINE's START into SANDBOX, the scale dragged (PREVIEW) and let go (back to NOW), the other keys' COMING lines, then on to a
+ * TIMELINE's START into SANDBOX, the scale dragged (PREVIEW) and let go (back to NOW), LIFE's and ENTROPY's counts and LINES' COMING (all of them in scripts/drive-omega-home-keys.cjs), then on to a
  * planet (NEXT, FOLLOW), HOME's MAKE THIS HOME?, a name and a colour kept, the name in the panel, and kept over a reload. One
  * look at 390 wide: nothing scrolls sideways. A picture at each step and a sheet of them for the coordinator's strip.
  *
@@ -231,13 +231,17 @@ async function drive(browser, moment) {
     say(after !== null && after.startsWith('NOW'), `let go, it glides back to NOW (${gliding} -> ${after}; before the drag: ${before})`);
   } else say(false, 'no scale to drag');
 
-  // 3. The other keys say what is coming, not a made-up figure.
-  for (const k of ['entropy', 'life', 'lines']) {
+  // 3. LIFE and ENTROPY have their counts from the sky; LINES says what is coming, not a made-up figure.
+  for (const k of ['entropy', 'life']) {
     await click(`[data-home-key="${k}"]`);
-    await sleep(150);
-    const coming = await text(`[data-home-coming="${k}"]`);
-    say(coming !== null && coming.includes('COMING'), `${k.toUpperCase()}: ${coming}`);
+    await page.waitForSelector(`[data-home-${k}]`, { timeout: 8000 }).catch(() => {});
+    const counted = await text(`[data-home-${k}]`);
+    say(counted !== null && /\d+ (OF|WORLDS)/.test(counted), `${k.toUpperCase()}: ${counted}`);
   }
+  await click('[data-home-key="lines"]');
+  await sleep(150);
+  const coming = await text('[data-home-coming="lines"]');
+  say(coming !== null && coming.includes('COMING'), `LINES: ${coming}`);
   await click('[data-home-key="home"]');
   await sleep(200);
   say((await text('[data-home-pick]')) !== null, `PICK ONE before a world is flown to: ${await text('[data-home-pick]')}`);
