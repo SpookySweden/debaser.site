@@ -23,7 +23,7 @@ function save(file, value) {
 /** Which of the four a look at the PC counts as. */
 export function cardKind(probe) {
   const state = probe?.guard && probe.guard.age < 20 ? probe.guard.state : null;
-  if (probe?.league || probe?.steam || state === 'paused-for-game') return 'game';
+  if (probe?.league || probe?.crimson || state === 'paused-for-game') return 'game';
   if (state === 'busy' || state === 'lent') return 'busy';
   if (state === 'idle') return 'idle';
   return 'away';
