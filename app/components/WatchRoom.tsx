@@ -3102,6 +3102,16 @@ function ChatPanel({
     list.scrollTop = list.scrollHeight;
     atFoot.current = true;
   }, [count, folded]);
+  // The list itself made shorter (the window resized, a line above it taking its room just after the chat unfolds) keeps its foot too.
+  useEffect(() => {
+    const list = listRef.current;
+    if (list === null) return;
+    const sized = new ResizeObserver(() => {
+      if (atFoot.current) list.scrollTop = list.scrollHeight;
+    });
+    sized.observe(list);
+    return () => sized.disconnect();
+  }, []);
   const noteFoot = () => {
     const list = listRef.current;
     if (list !== null) atFoot.current = list.scrollHeight - list.scrollTop - list.clientHeight < 8;

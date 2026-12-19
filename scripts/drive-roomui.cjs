@@ -930,7 +930,8 @@ async function queueLink(page, url) {
             assert.deepEqual(line.keys.filter((key) => !key.inside).map((key) => key.key), [], `keys outside the window at ${what}`);
             assert.deepEqual(line.keys.filter((key) => !key.pressable).map((key) => key.key), [], `keys that cannot be pressed at ${what}`);
             assert.deepEqual(overlapping(line.keys), [], `no key lies over another at ${what}`);
-            assert.ok(line.nameWidth >= 60, `the name keeps its place (${Math.round(line.nameWidth)}px of "${line.name}")`);
+            assert.ok(line.nameWhole || line.nameWidth >= 100, `the name keeps its place (${Math.round(line.nameWidth)}px of "${line.name}")`);
+            assert.ok(line.line < 60, `and the line is two rows at most (${Math.round(line.line)}px)`);
           });
         }
       }
@@ -1056,6 +1057,12 @@ async function queueLink(page, url) {
         const seen = await newestInView();
         await page.screenshot({ path: join(SHOTS, '10-unfolded.png') });
         assert.ok(seen.inView, `the last line (${seen.said}) is ${seen.below}px below the list's foot`);
+        await page.setViewportSize({ width: 1440, height: 760 });
+        await page.waitForFunction(() => window.innerHeight === 760, null, { timeout: 5000 });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const shorter = await newestInView();
+        await page.setViewportSize({ width: 1440, height: 900 });
+        assert.ok(shorter.inView, `and on a shorter page the last line (${shorter.said}) is ${shorter.below}px below the list's foot`);
       });
       await claim('and folding and unfolding with nothing new said in between does too', async () => {
         await foldChat(true);

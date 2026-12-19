@@ -91,27 +91,16 @@ if (typeof window !== 'undefined') {
 
 let stepping: ReturnType<typeof setTimeout> | null = null;
 
-/** How far down the page the room's foot may reach: the music bar's top, less the gap the window is drawn with. */
-function roomFloor(): number {
-  const root = document.documentElement;
-  const reach = Number.parseFloat(root.style.getPropertyValue('--music-top'));
-  const rem = Number.parseFloat(window.getComputedStyle(root).fontSize) || 16;
-  return window.innerHeight - (Number.isFinite(reach) ? reach : 0) - rem * 0.25;
-}
-
 /**
- * After a fit: the title line takes a second row of keys in a narrow window and gives it back in a wider one (R1206-04,
- * `.title-after` in globals.css), so what stands round the picture may be taller or shorter than when it was measured. The
- * window is made that much taller or shorter too, and the picture keeps its shape.
+ * After a fit: the title line takes a second row for its keys in a narrow window and gives it back in a wider one (R1206-04,
+ * `use-title-rows.ts`), so what stands round the picture may be taller or shorter than when it was measured. Then it is fitted
+ * once more, from where it is, and the picture has its shape.
  */
-function settle(target: WindowRect, aroundH: number): void {
+function settle(aroundH: number): void {
   requestAnimationFrame(() => {
-    const element = document.querySelector<HTMLElement>(ROOM_ELEMENT);
-    if (picture === null || element === null || handMoving() || liveWindow(ROOM)?.restore !== null || element.dataset.minimized === 'true' || fullscreenBox() !== null) return;
-    const change = element.getBoundingClientRect().height - picture.box.getBoundingClientRect().height - aroundH;
-    if (Math.abs(change) < 1) return;
-    const least = windowMinSize(ROOM)?.h ?? 0;
-    setWindowRect(ROOM, { ...target, h: Math.max(least, Math.min(roomFloor() - target.y, target.h + change)) });
+    if (handMoving() || stepping !== null || liveWindow(ROOM)?.restore !== null || fullscreenBox() !== null) return;
+    const again = roomFitTarget();
+    if (again !== null && Math.abs(again.aroundH - aroundH) >= 1) setWindowRect(ROOM, again.to);
   });
 }
 
@@ -125,7 +114,10 @@ export function roomFitTarget(): { from: WindowRect; to: WindowRect; aroundH: nu
   // Everything round the picture (the title line, the side column, the frame) stays the size it is.
   const aroundW = outer.width - inner.width;
   const aroundH = outer.height - inner.height;
-  const floor = roomFloor();
+  const root = document.documentElement;
+  const reach = Number.parseFloat(root.style.getPropertyValue('--music-top'));
+  const rem = Number.parseFloat(window.getComputedStyle(root).fontSize) || 16;
+  const floor = window.innerHeight - (Number.isFinite(reach) ? reach : 0) - rem * 0.25;
   // The picture keeps about the room it had and takes its new shape: a 4:3 video after a 16:9 one is a little narrower and
   // taller, not a sliver or a wall.
   const area = inner.width * inner.height;
@@ -201,7 +193,7 @@ export function fitRoom(auto = false): void {
       h: from.h + (target.h - from.h) * share,
     });
     stepping = index < steps ? setTimeout(() => step(index + 1), STEP_MS) : null;
-    if (index === steps) settle(target, fit.aroundH);
+    if (index === steps) settle(fit.aroundH);
   };
   step(1);
 }

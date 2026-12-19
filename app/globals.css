@@ -2937,12 +2937,9 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
     visibility: hidden;
   }
 
-  /* A narrow window: the name gives way first, down to a few letters, then the room's keys take a second row under the first.
-     The window's own keys never do either, so they are always inside it and in its top corner. The name starts from its least
-     and takes what is spare (far more keenly than the gap does), rather than starting whole and giving way: a row of keys
-     starts a new line at the first hair it is squeezed. */
+  /* The name is whole while there is room, and gives way down to a dozen letters or so (a shorter one is never cut). */
   .title-unruled > :first-child {
-    flex: 1000 1 --spacing(22);
+    flex: 1000 0 --spacing(32);
     max-width: max-content;
     text-align: left;
   }
@@ -2951,9 +2948,19 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
   .title-line > .title-after {
     position: relative;
     order: 0;
-    flex: 0 1 auto;
+  }
+
+  /* A window too narrow for that (measured, lib/ui/use-title-rows.ts): the name and the window's own keys keep the first row, so
+     those are always inside the window and in its top corner, and the room's keys take the row under it. */
+  .title-line[data-title-rows='2'] {
     flex-wrap: wrap;
-    min-width: 0;
+    row-gap: --spacing(1);
+  }
+
+  .title-line[data-title-rows='2'] > .title-after {
+    order: 3;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
   }
 
   /* The one key with words of any length, `[ PAGE: some.long.address ]`: cut short rather than run under the window's keys. */
