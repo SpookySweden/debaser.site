@@ -3120,8 +3120,10 @@ function stepOut(state: StarState, visit: Visit, values: Values): void {
 function keepsTo(state: StarState, visit: Visit, under: number, x: number, y: number): boolean {
   if (visit.heart !== undefined) return true;
   if (visit.planet < 0) return false;
-  // (SECTION 24: the planet followed is not drawn at all (the system still opening puts it off the screen, where the camera will find it): the wheel stays with it.)
-  if (Number.isNaN(state.pickX[visit.planet])) return true;
+  // (SECTION 24: while the planet's system is still opening (its gear under the full width) the camera aims at where the planet WILL be and it is drawn nearer its sun, so another world can sit under the pointer: the roll stays with the planet followed.)
+  const full = sunIn(state);
+  const gear = state.gear[visit.system];
+  if (full !== 1 && gear > 0 && gear < full - 1e-6) return true;
   if (under < 0 || visit.arrive < 1 || visit.zoom < (visit.first ?? 1) * 0.99) return true;
   const gap = Math.hypot(state.pickX[visit.planet] - x, state.pickY[visit.planet] - y);
   return gap < state.pickR[visit.planet] + 2;
