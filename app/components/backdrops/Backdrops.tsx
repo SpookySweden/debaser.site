@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { backdropState, subscribeToBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
+import Contained from '../Contained';
 import { omegaEngine } from '../../lib/backdrops/cyclical/dive';
 import { fluidEngine } from '../../lib/backdrops/fluid/sim';
 import { mystifyEngine } from '../../lib/backdrops/mystify/sim';
@@ -16,7 +17,8 @@ import SkySound from './SkySound';
 /**
  * The simulated backgrounds (SPEC-backgrounds.md), each drawn only while it is the one chosen in PREFERENCES > BACKGROUND. One
  * place for the shell to mount them all: a new background adds its engine here (and its knobs to the registry, and its row to
- * `BACKDROPS`). The AQUARIUM is not one of these: it moves pictures, not a grid, and has its own component.
+ * `BACKDROPS`). The AQUARIUM is not one of these: it moves pictures, not a grid, and has its own component. Each stands in its own
+ * `Contained`: one that breaks goes alone, another can be chosen instead, and words that break leave the sky running.
  */
 /**
  * The chosen background drawn inside a box rather than behind the page: the surround of a fullscreen picture
@@ -30,7 +32,7 @@ export function StageBackdrop() {
   // TILE is a pattern, not a simulation: the same class the desk wears.
   if (chosen.id === 'tile') return <div aria-hidden="true" className="backdrop-stage-tile desktop-tile" data-backdrop-scene="tile" />;
   return (
-    <>
+    <Contained name="the background round a fullscreen picture">
       <Aquarium stage />
       <CanvasBackdrop engine={sandEngine} stage />
       <CanvasBackdrop engine={fluidEngine} stage />
@@ -38,21 +40,21 @@ export function StageBackdrop() {
       <CanvasBackdrop engine={starfieldplusEngine} stage />
       <CanvasBackdrop engine={mystifyEngine} stage />
       <CanvasBackdrop engine={omegaEngine} stage />
-    </>
+    </Contained>
   );
 }
 
 export default function Backdrops() {
   return (
     <>
-      <CanvasBackdrop engine={sandEngine} />
-      <CanvasBackdrop engine={fluidEngine} />
-      <CanvasBackdrop engine={starfieldEngine} />
-      <CanvasBackdrop engine={starfieldplusEngine} />
-      <CanvasBackdrop engine={mystifyEngine} />
-      <CanvasBackdrop engine={omegaEngine} />
-      <CyclicalReadout />
-      <SkySound />
+      <Contained name="the SAND background"><CanvasBackdrop engine={sandEngine} /></Contained>
+      <Contained name="the FLUID background"><CanvasBackdrop engine={fluidEngine} /></Contained>
+      <Contained name="the STARFIELD background"><CanvasBackdrop engine={starfieldEngine} /></Contained>
+      <Contained name="the STARFIELDPLUS background"><CanvasBackdrop engine={starfieldplusEngine} /></Contained>
+      <Contained name="the MYSTIFY background"><CanvasBackdrop engine={mystifyEngine} /></Contained>
+      <Contained name="the OMEGA background"><CanvasBackdrop engine={omegaEngine} /></Contained>
+      <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
+      <Contained name="the sky's sound"><SkySound /></Contained>
     </>
   );
 }

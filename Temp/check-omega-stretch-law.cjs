@@ -77,13 +77,16 @@ const seeds = [1998, 7, 424242, 13];
 const universes = seeds.map((s) => U.makeUniverse(s).slice(0, 80));
 const times = [0, 0.37, 12.5, 311.9, 5000, 123456.789];
 
-// (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more.)
-claim('RATIOS as shipped: STARS at its true 211 (G1 on, 2026-12-18), SUN 1, MOONS 1', () => {
-  assert.deepEqual({ ...RATIOS }, { STARS: ST.STARS_TRUE, SUN: 1, MOONS: 1 });
+// (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more; SUN and MOONS its orbits' and moons' own widths, on since 2026-12-19 at SUN_WIDTH.)
+claim('RATIOS as shipped: STARS at its true 211 (G1 on, 2026-12-18), SUN and MOONS at the width on (4, 2026-12-19)', () => {
+  assert.deepEqual({ ...RATIOS }, { STARS: ST.STARS_TRUE, SUN: ST.SUN_WIDTH, MOONS: ST.MOONS_WIDTH });
+  assert.deepEqual([ST.SUN_WIDTH, ST.MOONS_WIDTH], [4, 4]);
   assert.equal(ST.STARS_TRUE, 211);
 });
 // (The law below is G0's, at ratio 1: the gear off for the rest of this check.)
 ST.gearStars(false);
+ST.trueSun(false);
+ST.trueMoons(false);
 
 claim('at ratio 1, seen is the identity === on every planet and moon of four seeded universes', () => {
   const out = { x: 0, y: 0, z: 0 };

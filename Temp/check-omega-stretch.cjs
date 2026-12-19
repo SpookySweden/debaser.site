@@ -100,7 +100,7 @@ if (PLANT) {
   else if (PLANT === 'loose') swap('    const u = (Math.max(looseOver[n], LOOSE_IN)', '    if (n !== rulerSun) continue;\n    const u = (Math.max(looseOver[n], LOOSE_IN)');
   else if (PLANT === 'share') swap('  const by = sum > 1 ? 1 / sum : 1;', '  const by = 1;');
   else if (PLANT === 'sun') swap('(state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1)', '(state.features.omega === true ? RATIOS.STARS : 1)');
-  else if (PLANT === 'widen') swap('    if (RATIOS.SUN !== 1) widenFree(state, n, b, looseAt);\n', '');
+  else if (PLANT === 'widen') swap('    if (sunIn(state) !== 1) widenFree(state, n, b, looseAt);\n', '');
   else if (PLANT === 'pick') swap('  const far = NEAR_FAR * state.span * (state.ruler.of >= 0 ? state.ruler.g : starsOf(state));', '  const far = NEAR_FAR * state.span;');
   else if (PLANT === 'behind') swap('s.kind[n] >= 3 && !notInFront(n) && s.depth[n] < depth', 's.kind[n] >= 3 && s.depth[n] < depth');
   else if (PLANT === 'side') swap('s.kind[n] >= 3 && !notInFront(n) && s.depth[n] < depth', 's.kind[n] >= 3 && s.depth[n] > 0 && s.depth[n] < depth');
@@ -125,6 +125,11 @@ const SC = at('cyclical/structure.js');
 const P = at('cyclical/places.js');
 const UV = at('starfieldplus/universe.js');
 const GR = at('starfieldplus/grand.js');
+
+// (SCALE-STRETCH 17.1: this is the proof of the STARS gear, with a system as wide against its bodies as it always was. SUN and MOONS, on since 2026-12-19,
+// are put to 1 for it; what they do together with STARS is claims 20 and 21, and SUN's own proof is check-omega-true-sun.cjs.)
+SR.trueSun(false);
+SR.trueMoons(false);
 
 const [W, H] = [480, 270];
 const V = K.parseValues(D.STARFIELD_PLUS_DEF, {});

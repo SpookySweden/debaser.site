@@ -2,6 +2,8 @@
  * Starts a mock dev server (every data source on mock, Supabase empty; the same switches as scripts/drive-dock.cjs) on a
  * free port, runs one drive against it with `--base`, and stops the server.
  *   node Temp/run-mock-drive.cjs scripts/drive-roomui.cjs --only 5
+ * With `--built` it is the built site instead (`next build` with the same switches, then `next start`): errors, and pieces
+ * that load late, behave differently in development.
  */
 const { spawn, spawnSync } = require('node:child_process');
 const { join } = require('node:path');
@@ -10,6 +12,8 @@ const net = require('node:net');
 
 const ROOT = join(__dirname, '..');
 const [drive, ...rest] = process.argv.slice(2);
+const BUILT = rest.includes('--built');
+const NEXT = join(ROOT, 'node_modules/next/dist/bin/next');
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Whether nothing listens on `port` yet: two drives at once (the heavy-step's lanes) each need their own server. */
@@ -43,10 +47,11 @@ function stop(server) {
 }
 
 (async () => {
+  if (BUILT && spawnSync(process.execPath, [NEXT, 'build'], { cwd: ROOT, env: mockEnv(), stdio: 'inherit' }).status !== 0) process.exit(1);
   const PORT = await freePort();
   const BASE = `http://localhost:${PORT}`;
-  console.log(`mock dev server on ${BASE}`);
-  const server = spawn(process.execPath, [join(ROOT, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(PORT)], { cwd: ROOT, env: mockEnv(), stdio: 'ignore', windowsHide: true });
+  console.log(`mock ${BUILT ? 'built site' : 'dev server'} on ${BASE}`);
+  const server = spawn(process.execPath, [NEXT, BUILT ? 'start' : 'dev', '-p', String(PORT)], { cwd: ROOT, env: mockEnv(), stdio: 'ignore', windowsHide: true });
   let up = false;
   for (let attempt = 0; attempt < 120 && !up; attempt += 1) {
     try {
