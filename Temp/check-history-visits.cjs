@@ -393,9 +393,11 @@ const step = async (name, fn) => {
             return { data: t.single ? (t.rows ?? [])[0] ?? null : rows, error: null };
           }
           log.push({ table, op: state.op, filters: state.filters });
-          if (t.deleteError) return { data: null, error: { message: 'boom' } };
+          const deletes = log.filter((l) => l.op === 'delete' && l.table === table).length;
+          if (t.deleteError || (t.deleteErrorAfter !== undefined && deletes > t.deleteErrorAfter)) return { data: null, error: { message: 'boom' } };
           const inF = state.filters.find((f) => f[0] === 'in');
-          const hit = (t.rows ?? []).filter((r) => (inF ? inF[2].includes(r.address) : true));
+          let hit = (t.rows ?? []).filter((r) => (inF ? inF[2].includes(r.address) : true));
+          if (t.matchOnly !== undefined) hit = hit.slice(0, t.matchOnly);
           t.rows = (t.rows ?? []).filter((r) => !hit.includes(r));
           return { data: hit, error: null };
         };
@@ -437,14 +439,37 @@ const step = async (name, fn) => {
     ];
     assert.deepEqual(guards.laterAddressesUnder(rows.map((r) => r.address), 'youtube.com'), [rows[0].address, rows[1].address, rows[2].address], 'youtube.com, www. and music. only');
     const client = fake({ watch_later: { rows: rows.map((r) => ({ ...r })) } });
-    const gone = await guards.eraseLaterUnder(client, 'me', 'youtube.com');
-    assert.equal(gone, 3, 'three lines went');
+    const erased = await guards.eraseLaterUnder(client, 'me', 'youtube.com');
+    assert.deepEqual(erased, { gone: 3, left: 0, incomplete: false }, 'three lines went, none left');
     const left = client.from('watch_later');
     assert.deepEqual(client.log.map((l) => l.op), ['delete'], 'one delete call');
     assert.ok(client.log[0].filters.some((f) => f[0] === 'eq' && f[1] === 'person' && f[2] === 'me'), 'only this person\'s rows');
     assert.ok(!client.log.some((l) => l.filters.some((f) => f[0] === 'like' || f[0] === 'or')), 'no LIKE pattern is sent');
-    assert.equal(await guards.eraseLaterUnder(fake({ watch_later: { error: true } }), 'me', 'youtube.com'), null, 'a failed read is null, not zero');
-    assert.equal(await guards.eraseLaterUnder(fake({ watch_later: { rows: [{ address: 'https://youtube.com/x' }], deleteError: true } }), 'me', 'youtube.com'), null, 'a failed delete is null, not zero');
+    const unread = fake({ watch_later: { error: true } });
+    assert.deepEqual(await guards.eraseLaterUnder(unread, 'me', 'youtube.com'), { gone: 0, left: 0, incomplete: true }, 'a failed read deletes nothing and says it could not look');
+    assert.equal(unread.log.length, 0, 'no delete was sent after a failed read');
+  });
+
+  await step('FORGET after a failed batch: the count is what really went, the words say so (and never "could not do that")', async () => {
+    const many = Array.from({ length: 250 }, (_, n) => ({ address: `https://www.youtube.com/watch?v=v${String(n).padStart(4, '0')}` }));
+    const client = fake({ watch_later: { rows: many.map((r) => ({ ...r })), deleteErrorAfter: 1 } });
+    const part = await guards.eraseLaterUnder(client, 'me', 'youtube.com');
+    assert.deepEqual(part, { gone: 100, left: 150, incomplete: false }, 'the first batch of 100 went, 150 are still there: that is what is reported');
+    assert.equal(client.log.filter((l) => l.op === 'delete').length, 2, 'it stopped at the failing batch');
+    const words = guards.forgetWords('youtube.com', 2, part);
+    assert.match(words, /^YOUTUBE\.COM FORGOTTEN IN YOUR HISTORY: 2 LINES ERASED, NONE TAKEN AGAIN\./, words);
+    assert.match(words, /100 WATCH LATER LINES WENT, BUT 150 COULD NOT BE CLEARED\./, words);
+    assert.match(words, /ERASE ALL BROUGHT IN CLEARS THE REST\./, words);
+    assert.doesNotMatch(words, /COULD NOT DO THAT/, 'the rule and the log lines did go, so it must not say nothing was done');
+    const whole = guards.forgetWords('youtube.com', 23, { gone: 2, left: 0, incomplete: false });
+    assert.equal(whole, 'YOUTUBE.COM FORGOTTEN: 25 LINES ERASED (WATCH LATER INCLUDED), AND NONE TAKEN AGAIN.', 'a whole success counts log and Watch Later together');
+    assert.match(guards.forgetWords('youtube.com', 1, { gone: 0, left: 0, incomplete: true }), /SOME COULD NOT BE CHECKED/, 'an unread list is said, not hidden');
+    // a delete that matches fewer rows than asked (an odd address the request list cannot carry) is counted as left, not as done
+    const odd = fake({ watch_later: { rows: [{ address: 'https://youtube.com/a' }, { address: 'https://youtube.com/b' }] } });
+    const realFrom = odd.from.bind(odd);
+    odd.from = (table) => { const q = realFrom(table); const sel = q.select; q.select = (...a) => { const r = sel(...a); return r; }; return q; };
+    const lessDeleted = fake({ watch_later: { rows: [{ address: 'https://youtube.com/a' }, { address: 'https://youtube.com/b' }], matchOnly: 1 } });
+    assert.deepEqual(await guards.eraseLaterUnder(lessDeleted, 'me', 'youtube.com'), { gone: 1, left: 1, incomplete: false }, 'a delete that took fewer than asked is not counted as done');
   });
 
   console.log(`check-history-visits: ${steps} steps green`);
