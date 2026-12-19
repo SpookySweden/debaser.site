@@ -435,9 +435,10 @@ function pickDots(count) {
   const target = { x: W * 0.7, y: H * 0.3 };
   for (let d = 0; d < cosmos.cycle.matter.n; d += 1) {
     if (cosmos.rails.matterIn[d] === 1) continue;
-    const mid = S.cellToUniverse(view, W / 2, H / 2);
-    const x = nearOn(cosmos.rails.matterX[d] - mid.x, view.ws / view.s) * view.s + W / 2;
-    const y = nearOn(cosmos.rails.matterY[d] - mid.y, view.hs / view.s) * view.s + H / 2;
+    // Where the engine draws it (the FOLLOW rule's own reading), not a sum of the meter's: the web's drawing has moved on before.
+    const at = S.dotAt(cosmos, d, run.env);
+    if (at === null || !Number.isFinite(at.x) || !Number.isFinite(at.y)) continue;
+    const { x, y } = at;
     if (x < W * 0.1 || x > W * 0.9 || y < H * 0.1 || y > H * 0.9) continue;
     let stage;
     try {
