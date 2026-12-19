@@ -580,6 +580,9 @@ async function openRoom(page) {
   }
   const gone = await waitFor(async () => { const x = await foot(p4); return x !== null && x.bars !== 'both' ? x : null; }, 30);
   await sleep(500);
+  // A lone bar can be carried too now (step 3: it floats), so the carry is still held by the mouse when the room goes: it ends when the button is let go.
+  await p4.mouse.up();
+  await sleep(600);
   const left = await p4.evaluate(() => ({
     carrying: document.querySelector('[data-bars-foot]')?.getAttribute('data-bars-carrying') ?? null,
     outlined: document.querySelectorAll('[data-bar-carried]').length,
