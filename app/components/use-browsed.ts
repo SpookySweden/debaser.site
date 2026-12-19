@@ -82,14 +82,13 @@ export function useBrowsed(): Browsed {
   }, [me, read, kept, hiddenHere]);
 
   const every = useMemo(() => {
-    let built: readonly BrowsedCard[] | null | undefined;
+    const memo: { built?: readonly BrowsedCard[] } = {};
     return (): readonly BrowsedCard[] | null => {
-      if (built !== undefined) return built;
-      if (me === null) built = [];
-      else if (read === null) return null;
-      else if (!read.on) built = [];
-      else built = browsedCards(read.rows, kept, me, new Set([...read.hidden, ...hiddenHere]), Infinity);
-      return built;
+      if (memo.built !== undefined) return memo.built;
+      if (read === null && me !== null) return null;
+      const made = me === null || read === null || !read.on ? [] : browsedCards(read.rows, kept, me, new Set([...read.hidden, ...hiddenHere]), Infinity);
+      memo.built = made;
+      return made;
     };
   }, [me, read, kept, hiddenHere]);
 
