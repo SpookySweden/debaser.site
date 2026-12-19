@@ -333,7 +333,7 @@ async function carryDisplay(page, from, toSelector) {
     await ctx.addInitScript(watchAudios);
     if (initial) await ctx.addInitScript(initial);
     await ctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
-    await ctx.route(SOUND.replace('.mp3', '-?.mp3'), (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+    await ctx.route(/t-rex-roar-[bc]\.mp3/, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
     if (THEME !== null) await ctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
     const page = await ctx.newPage();
     page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
