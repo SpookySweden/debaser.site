@@ -22,6 +22,7 @@ const P = require(path.join(OUT, 'starfieldplus/powers.js'));
 const D = require(path.join(OUT, 'starfieldplus/def.js'));
 const E = require(path.join(OUT, 'engine.js'));
 const K = require(path.join(OUT, 'knobs.js'));
+const SR = require(path.join(OUT, 'starfieldplus/stretch.js'));
 const LENS = require(path.join(OUT, 'starfieldplus/lensing.js'));
 const G = require(path.join(OUT, 'starfieldplus/galaxy.js'));
 require(path.join(OUT, 'starfieldplus/grand.js')).GRAND.on = false;
@@ -131,7 +132,10 @@ const discOf = (pixels) => {
   ok(spot(-90) > 0, `IN FRONT: a sun between you and it shows on its disc (${spot(-90)} cells)`);
   ok(spot(90) === 0, `BEHIND: a sun past it does not (${spot(90)} cells)`);
 
-  // The orbits of a system in front cross its disc.
+  // The orbits of a system in front cross its disc. (At ratio 1: with G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more)'s gear on a system 140 off is truly STARS times as far,
+  // its orbits too small to draw at all; the order is the claim.)
+  const gear = SR.RATIOS.STARS;
+  SR.gearStars(false);
   const wide = born.find((s) => s.planets.length >= 5);
   const front = { ...wide, x: 0, y: 0, z: -150 };
   const r = (26 * FOCAL) / away;
@@ -142,6 +146,7 @@ const discOf = (pixels) => {
   const dots = differ(bare, picture(sky([front], [], away), blank)).filter((i) => from(i) < r - 1);
   const over = picture(sky([front], [giant(26)], away), orbits);
   const kept = dots.filter((i) => over[i] === bare[i]).length;
+  SR.RATIOS.STARS = gear;
   ok(dots.length > 10 && kept >= dots.length * 0.9, `IN FRONT: the orbits before it are drawn over its disc (${kept} of ${dots.length} dots)`);
 }
 

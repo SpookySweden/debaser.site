@@ -2,11 +2,11 @@
  * GL8a TIDE LINE: a short film of the tide in motion (GALAXY-LIFE 20.9 "least sure of 1": do grains FLOW or FLICKER through a tail?).
  * BOTH WITH (two spirals of radius 2,200, mass 1, both turning with the pass), about 60 frames from just before the first pass to the
  * FOLD (the end of the last pass's stage), seen from above (x across, z down), each frame 14 radii across and centred on the pair's centre
- * of mass. The dots are REAL GRAINS of both discs (7,000 of each disc's 28,000, every fourth), each moved by `tideReal` (the picture as it
- * really is, stars passing through every grain) and not test stars; a pixel's brightness is how many grains fall on it (three shades an
+ * of mass. The dots are REAL GRAINS of both discs (7,000 of each disc's 28,000, every fourth), each moved by `tideFated` (20.11: a grain is tied to fixed
+ * stars, each drawn in a frame that turns with it only once it is thrown; `--real`: `tideReal` of 20.9, where stars pass through every grain) and not test stars; a pixel's brightness is how many grains fall on it (three shades an
  * ink, A gold, B blue); the two hearts are white dots; each frame is labelled with its stage and moment in a tiny dot font. Simulation
  * dots: no artwork. Writes a GIF with no browser, made with `gifenc` (a dependency already). What each frame is, is printed.
- * Run: node scripts/omega-tide-film.cjs [out.gif]      (default Temp/tide/tide-real-film.gif)
+ * Run: node scripts/omega-tide-film.cjs [out.gif] [--real]      (default Temp/tide/tide-fated-film.gif, or tide-real-film.gif with --real)
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,7 +27,10 @@ const load = (file) => {
 };
 const T = load(path.join(DIR, 'tide.ts'));
 const GR = load(path.join(DIR, 'grains.ts'));
-const out = process.argv[2] || path.join(ROOT, 'Temp', 'tide', 'tide-real-film.gif');
+// The reader: BY FATE (GALAXY-LIFE 20.11: `tideFated`, the default) or the place-that-stars-race-through of 20.9 (`--real`: `tideReal`).
+const REAL = process.argv.includes('--real');
+const named = process.argv.slice(2).filter((a) => !a.startsWith('--'))[0];
+const out = named || path.join(ROOT, 'Temp', 'tide', REAL ? 'tide-real-film.gif' : 'tide-fated-film.gif');
 
 const R = 2200;
 const SW = T.swingPath({ a: { mass: 1, radius: R }, b: { mass: 1, radius: R }, sense: 1 });
@@ -35,6 +38,44 @@ const FOLD = SW.moments.fold;
 const disc = (seed) => ({ mass: 1, radius: R, turn: 1, tilt: 0, bearing: 0, seed });
 const tide = (() => { const it = T.makeTide(disc(5), disc(6), SW.path, SW.length, 1e9, [], FOLD, SW.mean); for (;;) { const r = it['next'](); if (r.done) return r.value; } })();
 const GRAINS = [GR.makeGrains('spiral', 5, R, 10), GR.makeGrains('spiral', 6, R, 10)];
+const fate = REAL ? null : T.fateOf(tide, { pass1: SW.moments.pass1, pass2: SW.moments.pass2 });
+const shiftOf = (f, d, rg, ag, out) => (REAL ? T.tideReal(tide, f, d, rg, ag, out) : T.tideFated(tide, fate, f, d, rg, ag, out));
+// Grains STRUNG between a tail and the disc (the thinker's least-sure point): a grain whose four stars' fates (W1) differ by more than a half.
+const strung = (() => {
+  if (REAL) return null;
+  const out2 = [0, 0];
+  for (let d = 0; d < 2; d += 1) {
+    const ringRad = (k) => R * (T.TIDE.inner + ((1 - T.TIDE.inner) * k) / (T.TIDE.rings - 1));
+    const r0 = ringRad(0);
+    const stepR = (ringRad(T.TIDE.rings - 1) - r0) / (T.TIDE.rings - 1);
+    let n = 0;
+    let bad = 0;
+    for (let i = 0; i < GRAINS[d].n; i += 7) {
+      const x = GRAINS[d].x[i];
+      const z = GRAINS[d].z[i];
+      const rg = Math.hypot(x, z);
+      const rf = Math.min(T.TIDE.rings - 1, Math.max(0, (rg - r0) / stepR));
+      const ring0 = Math.min(T.TIDE.rings - 2, Math.floor(rf));
+      let lo = 255;
+      let hi = 0;
+      for (const ring of [ring0, ring0 + 1]) {
+        const ringOff = tide.sides[d].ringOff[ring];
+        const u = (Math.atan2(z, x) - fate.t1[d][ring] - ringOff) / ((2 * Math.PI) / T.TIDE.round);
+        const j0 = Math.floor(u);
+        for (let p = 0; p < 2; p += 1) {
+          const j = (((j0 + p) % T.TIDE.round) + T.TIDE.round) % T.TIDE.round;
+          const w = fate.w1[d][ring * T.TIDE.round + j];
+          lo = Math.min(lo, w);
+          hi = Math.max(hi, w);
+        }
+      }
+      n += 1;
+      if (hi - lo > 127) bad += 1;
+    }
+    out2[d] = (100 * bad) / n;
+  }
+  return out2;
+})();
 
 const FRAMES = 60;
 const SIDE = 480;
@@ -72,7 +113,7 @@ for (let n = 0; n < FRAMES; n += 1) {
     for (let i = 0; i < g.n; i += EVERY) {
       const gx = g.x[i];
       const gz = g.z[i];
-      T.tideReal(tide, f, d, Math.hypot(gx, gz), Math.atan2(gz, gx), o);
+      shiftOf(f, d, Math.hypot(gx, gz), Math.atan2(gz, gx), o);
       const x = gx + o[0];
       const z = gz + o[2];
       total += 1;
@@ -107,6 +148,7 @@ for (let n = 0; n < FRAMES; n += 1) {
 gif.finish();
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, Buffer.from(gif.bytes()));
-console.log(`the film: ${FRAMES} frames from moment ${F0} to the fold ${FOLD.toFixed(4)}, each ${SIDE} px and 14 radii across, ${GRAINS[0].n / EVERY} grains a disc moved by tideReal (every ${EVERY}th), 90 ms a frame, the hearts white`);
+console.log(`the film: ${FRAMES} frames from moment ${F0} to the fold ${FOLD.toFixed(4)}, each ${SIDE} px and 14 radii across, ${GRAINS[0].n / EVERY} grains a disc moved by ${REAL ? 'tideReal' : 'tideFated'} (every ${EVERY}th), 90 ms a frame, the hearts white`);
 for (const l of lines.filter((_, i) => i % 6 === 0 || i === lines.length - 1)) console.log(l);
+if (strung) console.log(`grains STRUNG between a tail and the disc (the four stars' fates, W1, differ by more than a half): host ${strung[0].toFixed(1)}%, visitor ${strung[1].toFixed(1)}% of the grains`);
 console.log(`wrote ${out} (${(fs.statSync(out).size / 1024).toFixed(0)} kB)`);

@@ -235,6 +235,16 @@ function main() {
       return log(`BUILD FAILED for ${target.slice(0, 7)}; still serving ${current.slice(0, 7)}`);
     }
 
+    // KEEP THE OLD PIECES (TOOLING-1218, 2026-12-19): a tab opened before this switch loads its later pieces (/_next/static/...) from the
+    // new site, which would answer 404 for what only the build now serving has. Copy those into the new copy BEFORE the start (Next lists
+    // the folder once, when it starts: proved on a scratch pair). 48 h by each file's own time, 400 MB, never overwrites, deletes
+    // nothing; the log line says how many files and MB. A failure only logs: the switch always goes on.
+    try {
+      require(join(HOST, 'carry-static.cjs')).carryStatic({ from: join(served, '.next', 'static'), to: join(other, '.next', 'static'), log });
+    } catch (error) {
+      log(`carry-static skipped: ${error.message}`);
+    }
+
     // R1205-07: stopping the site ends any download it is making, so first wait while it says some are running
     // (wait-downloads.cjs: 20 minutes at most, a stale file or a dead site counts as none, every wait logged).
     try {

@@ -159,6 +159,61 @@ export function beaconLight(rho: number): number {
 }
 
 /**
+ * A BEACON IS A CELL OF ITS OWN (SCALE-STRETCH 23.4 rule 3). A world or moon whose disc is under half a cell (`DISC_FROM`, each its own a little more
+ * or less: `worldTiers`) is drawn as exactly one cell at its centre in its own ink, over whatever the sky has there, at `beaconLight` (never under
+ * `BEACON_FLOOR`); it hands over to the disc by `worldTiers`, as designed, so the two never leave a world lit by neither. This is that cell's light
+ * (of the world's ink) at disc radius `rho` cells, world `id`; the dark side's lift (`beaconed`) stays for the discs between half a cell and one
+ * and a half and is not this cell. Today a body under half a cell lights nothing: there is no disc to lift.
+ */
+export function beaconCell(rho: number, id: number): number {
+  return worldTiers(rho, id).beacon * beaconLight(rho);
+}
+
+/**
+ * THE WAKE (SCALE-STRETCH 23.4 rule 4). A star and a small world are both one cell; what tells them apart is that a world leaves a wake on its orbit:
+ * the orbit's dotted line is brighter just behind the body, from `orbitLight` up to `WAKE_PEAK` of the body's own light at the body, falling back to
+ * the orbit's own over the `WAKE_TURN` of a turn behind it, and nothing ahead of it (it is where the body has just been, so it is true). Only while the
+ * body is a beacon or a small disc: it fades out as the disc grows from `WAKE_FULL` to `WAKE_GONE` cells in radius. `behind` is how far round the
+ * orbit behind the body the dot is, in turns (0 at the body, 0.25 a quarter turn behind; negative ahead). Returns the dot's light.
+ */
+export const WAKE_PEAK = 0.8;
+export const WAKE_TURN = 0.25;
+export const WAKE_FULL = 1;
+export const WAKE_GONE = 3;
+export function wakeOf(behind: number, orbitLight: number, bodyLight: number, disc: number): number {
+  if (!(behind >= 0) || behind >= WAKE_TURN) return orbitLight;
+  const peak = Math.max(orbitLight, WAKE_PEAK * bodyLight);
+  const wake = peak - (peak - orbitLight) * ease(0, WAKE_TURN, behind);
+  const keep = 1 - ease(WAKE_FULL, WAKE_GONE, disc);
+  return orbitLight + (wake - orbitLight) * keep;
+}
+
+/**
+ * How far round its orbit, in turns of time, a dot is BEHIND the body (the wake's `behind`): `bodyM` the body's mean anomaly (what `placeOnOrbit` works
+ * out as `m`, any whole number of turns), `dotE` the dot's eccentric anomaly (what `pointOnEllipse` takes as its angle), `e` the orbit's eccentricity. In
+ * [0, 1): 0 at the body, 0.25 a quarter of the period behind it, near 1 just ahead of it (where the wake is none).
+ */
+export function behindOf(bodyM: number, dotE: number, e: number): number {
+  const turn = Math.PI * 2;
+  const gap = bodyM - (dotE - e * Math.sin(dotE));
+  const behind = (((gap % turn) + turn) % turn) / turn;
+  // The dot at the body itself, to rounding, is at the body (not a whole turn ahead of it).
+  return behind > 1 - 1e-9 ? 0 : behind;
+}
+
+/**
+ * THE NEAR ARC IS BRIGHTER (SCALE-STRETCH 23.4 rule 5). An orbit seen at a slant is an oval; its dots are lit by how near they are to you, the far half
+ * at `ARC_FAR` of the near half, smooth between, so the oval reads as a ring lying in depth and a world on the bright arc is on your side of its sun.
+ * `depth` the dot's depth, `near` and `far` the orbit's nearest and farthest dots'. Face-on (no depth between them) all are equal. A factor of the
+ * dot's own light, 1 at the nearest.
+ */
+export const ARC_FAR = 0.5;
+export function arcLight(depth: number, near: number, far: number): number {
+  if (!(far - near > 1e-9)) return 1;
+  return 1 - (1 - ARC_FAR) * ease(near, far, depth);
+}
+
+/**
  * How much of a world's MOON HALO shows, its moons' orbits `reach` cells across on the screen, world `id`: none while they
  * sit inside its BEACON, all of it once they open, as a system's HALO comes in (`stages.ts`).
  */

@@ -315,8 +315,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   kept as at most 56 keys under 1.5 MB. `tideAt` turns each star's shift back by its ring's turning (a quiet disc stays still) but that
   pulls a tail apart ring by ring, so as drawn it had none; GL8a's TIDE LINE adds `tideReal` / `starReal` (a grain takes the shift of the
   star really at its place, turned forward): the tails are back (sheet and film in the handovers, tide-real-sheet.png and
-  tide-real-film.gif). `check-cyclical-tide-real` (4 proofs) + 9 plants in Temp/cyclical/mutate-tide-real.cjs; GL8 and GL8a read the
-  real one.
+  tide-real-film.gif). `check-cyclical-tide-real` (4 proofs) + 9 plants in Temp/cyclical/mutate-tide-real.cjs. But a grain read that way is
+  a place stars race through, which shimmers in motion (a tail grain jumps half a radius one frame in six): TIDE LINE 2 'by fate'
+  (GALAXY-LIFE 20.11) ties a grain to FIXED stars and turns each star's frame with it only once it is thrown: `fateOf`, `tideFated`,
+  `starFated`; `check-cyclical-tide-fated` (7 proofs, the film's measure asserted at a true 60 frames a second: no step over 0.06 R) +
+  9 plants in Temp/cyclical/mutate-tide-fated.cjs; film tide-fated-film.gif in the handovers. GL8 and GL8a read the fated one.
   GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
   LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
   under 640 wide with the rest of the readout.

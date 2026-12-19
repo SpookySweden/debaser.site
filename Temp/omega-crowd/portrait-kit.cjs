@@ -57,6 +57,7 @@ const PO = of('starfieldplus', 'portrait.ts');
 const L = of('cyclical', 'layout.ts');
 const PL = of('cyclical', 'places.ts');
 const SR = of('cyclical', 'structure.ts');
+const STRETCH = of('starfieldplus', 'stretch.ts');
 
 // The site's own dyes on the default theme's ground.
 const themes = fs.readFileSync(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts'), 'utf8');
@@ -96,7 +97,10 @@ function stateAt(world, w, h, values, k, p, more = {}) {
 }
 function rollTo(state, values, p, e) {
   const most = ST.zoomMost(state, state.visit, values);
-  state.visit.zoom = ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** p;
+  // (R12's roll `p`, in the galaxy's numbers: with G1 (SCALE-STRETCH 17.3: the pull-back is 24 rolls longer in the visit's own zoom)'s gear on a sun's visit zooms in its system's ruler, the galaxy STARS times
+  // as far, the first STARS times out the gulf (sim.ts `outOf`). The gear off: g 1, as it was.)
+  const g = state.visit.heart === undefined && state.visit.spot === undefined && state.features.omega === true ? STRETCH.RATIOS.STARS * STRETCH.RATIOS.SUN : 1;
+  state.visit.zoom = Math.max(ST.ZOOM_SYSTEM, g * ST.ZOOM_SYSTEM * (most / g / ST.ZOOM_SYSTEM) ** p);
   Object.assign(state.visit, { shown: state.visit.zoom, swing: 0 });
   ST.starfieldplusEngine.step(state, values, e);
 }

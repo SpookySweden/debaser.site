@@ -12,7 +12,7 @@
 //      as far from it at STARS 3 as at STARS 1 (x1.00, within 2%): the system at today's size.
 //   2. FOLLOWED: flown to a planet with STARS 3, the camera follows it where it is drawn: it sits on the visit's spot (`aim`),
 //      within 3 cells, as it does at STARS 1.
-//   3. UNTOUCHED: as shipped, RATIOS is all 1.
+//   3. AS SHIPPED: RATIOS is STARS 211 (G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more) on, 2026-12-18), SUN 1, MOONS 1.
 // Plants (Temp/stretch-seam-plant.cjs): the frame dropped, G0's shrink in the drawing (claim 1 fails); the camera's target
 // shrunk by G0's law while the drawing is framed (claim 2 fails).
 'use strict';
@@ -47,7 +47,7 @@ const ok = (yes, what) => {
   console.log(`  ${yes ? 'ok  ' : 'FAIL'} ${what}`);
 };
 
-ok(S.RATIOS.STARS === 1 && S.RATIOS.SUN === 1 && S.RATIOS.MOONS === 1, `3. as shipped every ratio is 1 (${JSON.stringify(S.RATIOS)})`);
+ok(S.RATIOS.STARS === 211 && S.RATIOS.SUN === 1 && S.RATIOS.MOONS === 1, `3. as shipped STARS 211 (G1 on), SUN 1, MOONS 1 (${JSON.stringify(S.RATIOS)})`);
 
 const arrive = (state) => {
   for (let n = 0; n < 1200 && state.visit.arrive < 1; n += 1) engine.step(state, V, env, 1 / 60);

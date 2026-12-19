@@ -526,7 +526,9 @@ export class YouTubePlayable extends EventTarget implements EmbedPlayable, Quali
   }
 
   get currentTime(): number {
-    return this.ready && this.player ? this.player.getCurrentTime() : (this.pendingSeek ?? 0);
+    // A ready player that has not heard its time yet answers with nothing, and the room writes what it gets as a number: 0 until it has.
+    const seconds = this.ready && this.player ? this.player.getCurrentTime() : (this.pendingSeek ?? 0);
+    return Number.isFinite(seconds) ? seconds : 0;
   }
 
   set currentTime(seconds: number) {

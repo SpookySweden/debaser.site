@@ -9,7 +9,8 @@
  *
  * Held here, with no browser and a stand-in YouTube that gets its methods late, as the real one does: everything the room
  * says to a player or asks of it is safe before YouTube's script is in, while its frame loads, and after it is ready; and
- * what was asked for early (speed, volume, mute, place) reaches YouTube once it is ready.
+ * what was asked for early (speed, volume, mute, place) reaches YouTube once it is ready. A ready player with no time yet says 0,
+ * and nothing asked after it is taken away throws. Plants: `Temp/mutate-youtube-early.cjs`.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/watch/youtube-player.ts --rootDir app --outDir Temp/youtube-early-out --module commonjs --target es2022 --lib es2022,dom,dom.iterable --moduleResolution node --skipLibCheck --esModuleInterop --strict
@@ -90,7 +91,9 @@ const SAID = {
   /* --- what was asked for early arrives ------------------------------------------------------------------------------------ */
   const early = new YouTubePlayable(element(), 'stand-in-id', false);
   await settle();
+  early.playbackRate = 2;
   early.playbackRate = 1.5;
+  assert.equal(early.playbackRate, 1.5, 'the last speed asked for is the speed it says');
   early.volume = 0.4;
   early.muted = true;
   early.currentTime = 90;
@@ -98,6 +101,7 @@ const SAID = {
   for (const call of ['setPlaybackRate(1.5)', 'setVolume(40)', 'mute()', 'seekTo(90, true)']) {
     assert.ok(youtube.calls.includes(call), `${call} reaches YouTube once it is ready; it got: ${youtube.calls.join(' ')}`);
   }
+  assert.equal(youtube.calls.filter((call) => call.startsWith('setPlaybackRate')).length, 1, 'one speed, the last asked for, not each in turn');
   early.destroy();
 
   const plain = new YouTubePlayable(element(), 'stand-in-id', false);
@@ -110,6 +114,24 @@ const SAID = {
   plain.playbackRate = 2;
   assert.equal(youtube.calls.at(-1), 'setPlaybackRate(2)', 'a speed asked for once YouTube is ready goes straight to it');
   for (const [what, say] of Object.entries(SAID)) assert.doesNotThrow(() => say(plain), `${what}, once YouTube is ready`);
+
+  /* --- ready, but no time heard yet: YouTube's getCurrentTime then answers with nothing, and the room writes it with toFixed ---- */
+  for (const nothing of [undefined, null, Number.NaN]) {
+    youtube.getCurrentTime = () => nothing;
+    assert.equal(plain.currentTime, 0, `a ready player whose time is ${String(nothing)} says 0`);
+    assert.doesNotThrow(() => plain.currentTime.toFixed(1), 'and the room can write it');
+  }
+  youtube.getCurrentTime = () => 12.34;
+  assert.equal(plain.currentTime, 12.34, 'a real time is given as it is');
+
+  /* --- taken away: an effect's clean-up can run after its player has gone ------------------------------------------------------ */
+  for (const answered of [false, true]) {
+    const gone = new YouTubePlayable(element(), 'stand-in-id', false);
+    await settle();
+    if (answered) youtube.frameAnswers();
+    gone.destroy();
+    for (const [what, say] of Object.entries(SAID)) assert.doesNotThrow(() => say(gone), `${what}, after the player was taken away (${answered ? 'it had been ready' : 'it never was ready'})`);
+  }
   plain.destroy();
 
   console.log(`ok - ${Object.keys(SAID).length} things a room does to a YouTube video are safe before, while and after YouTube loads, and what was asked for early arrives`);

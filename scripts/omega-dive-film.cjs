@@ -21,7 +21,8 @@
  *
  * Measured every frame: where the picked thing is against the pointer; its size step a roll; the share of lit cells that changed;
  * which painters drew (web, galaxy, veil: found from the calls the engine makes, nothing added to it); rolls dropped; the picked
- * body's hue; the colours round it. Rules (DIVE.md parts 1 and 2, as numbers): FOLLOW within 2 cells; STEP 1.25 a roll; JUMP at most 12% of lit cells
+ * body's hue; the colours round it. Rules (DIVE.md parts 1 and 2, as numbers): FOLLOW within 2 cells (until
+ * the view is rolled all the way out and goes home, if home draws the thing off the pointer: sentHome); STEP 1.25 a roll; JUMP at most 12% of lit cells
  * changed a frame; DROPPED 0; LAYERS never both web and galaxy but in the one band (web under the galaxy, p 0.75 and over, none
  * of it on the way in or out by a clock); VEIL never; CLOCK: no hand-over run by steps; COLOUR: the colours in its box change
  * at the switch no more than between the frames round it (or an eighth; --colours lists every switch). Hue jumps are a warning only (Luke: yellow
@@ -103,6 +104,8 @@ const PERF_TICK = 0.25;
 let perfAt = 0;
 const perf = () => (perfAt += PERF_TICK);
 S.CYCLICAL_CLOCK.perf = perf;
+// (Undefined on trees before GL6b: nothing is spread there.)
+const { spreadAt } = loadTs(path.join(OUT, 'cyclical/cosmology.ts'));
 loadTs(path.join(OUT, 'starfieldplus/grand.ts')).CARE.now = perf;
 if (fs.existsSync(path.join(OUT, 'cyclical/aim-path.ts'))) loadTs(path.join(OUT, 'cyclical/aim-path.ts')).AIM_CLOCK.now = perf;
 // MAP INTUITIVE N1's rings and edge line are drawn over the web by design (check-cyclical-map-rings owns them); the meter judges the
@@ -331,6 +334,7 @@ function frame(run, extra = {}) {
     if (n > 0) hue = (((Math.atan2(sy, sx) * 180) / Math.PI) + 360) % 360;
   }
   const p = env.pointer;
+  if (run.holdPointer && sentHome(run)) run.holdPointer = false;
   const rec = {
     i: run.frame,
     scenario: run.scenario,
@@ -381,6 +385,19 @@ function bandP(state) {
 }
 function steps(run, n, extra) {
   for (let k = 0; k < n; k += 1) frame(run, extra);
+}
+/**
+ * Rolled all the way out, the web goes home (`zoomAbout`). While space is spread (GL6b) home draws the picked galaxy elsewhere than the
+ * view the pointer was put on it in, so from then on the pointer is not on it. (Home with it still under the pointer: held on.)
+ */
+function sentHome(run) {
+  if (run.state.rung !== 'cosmos' || run.pickDot < 0) return false;
+  const cosmos = run.state.cosmos;
+  const t = cosmos.root.camTo;
+  const k = spreadAt ? spreadAt(cosmos.rails.f) : 1;
+  if (t.x !== S.HOME_CAM.x || t.y !== S.HOME_CAM.y || t.z * k > 1 + 1e-6) return false;
+  const at = S.dotAt(cosmos, run.pickDot, run.env, t);
+  return Math.hypot(at.x - run.env.pointer.x, at.y - run.env.pointer.y) > TOL.follow;
 }
 function roll(run, how, gap) {
   const { state, env } = run;
@@ -435,9 +452,10 @@ function pickDots(count) {
   const target = { x: W * 0.7, y: H * 0.3 };
   for (let d = 0; d < cosmos.cycle.matter.n; d += 1) {
     if (cosmos.rails.matterIn[d] === 1) continue;
-    const mid = S.cellToUniverse(view, W / 2, H / 2);
-    const x = nearOn(cosmos.rails.matterX[d] - mid.x, view.ws / view.s) * view.s + W / 2;
-    const y = nearOn(cosmos.rails.matterY[d] - mid.y, view.hs / view.s) * view.s + H / 2;
+    // Where the engine draws it (the FOLLOW rule's own reading), not a sum of the meter's: the web's drawing has moved on before.
+    const at = S.dotAt(cosmos, d, run.env);
+    if (at === null || !Number.isFinite(at.x) || !Number.isFinite(at.y)) continue;
+    const { x, y } = at;
     if (x < W * 0.1 || x > W * 0.9 || y < H * 0.1 || y > H * 0.9) continue;
     let stage;
     try {

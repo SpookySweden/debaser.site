@@ -16,6 +16,9 @@ const C = require(path.join(OUT, 'starfieldplus/closeup.js'));
 const S = require(path.join(OUT, 'starfieldplus/suns.js'));
 const GR = require(path.join(OUT, 'starfieldplus/grand.js'));
 const CD = require(path.join(OUT, 'cyclical/def.js'));
+const SR = require(path.join(OUT, 'starfieldplus/stretch.js'));
+// G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more) (gear on as shipped): a roll is a fifth nearer, so the true gulf (STARS times as far) is this many notches more to come in from.
+const GULF_NOTCHES = SR.RATIOS.STARS > 1 ? Math.ceil(Math.log(SR.RATIOS.STARS) / Math.log(1.25)) : 0;
 /** Every lit dot's distance from the middle of a picture. */
 function* tonesIn2(px, w, h) {
   for (let i = 0; i < px.length; i += 1) if (px[i] !== E.pixel(0, 0, 0)) yield [Math.hypot((i % w) + 0.5 - w / 2, Math.floor(i / w) + 0.5 - h / 2)];
@@ -66,7 +69,7 @@ ok(omega().features.omega === true && frozen().features.omega === false, 'OMEGA\
       // Every third is rolled on at from the first moment of the flight.
       if (k % 3 === 2) run(state, env, 4);
       else arrive(state, env);
-      for (let n = 0; n < 40; n += 1) {
+      for (let n = 0; n < 40 + GULF_NOTCHES; n += 1) {
         engine.action(state, 'wheel-in', V, env);
         run(state, env, 5);
         if (state.visit === null || state.visit.system !== system || state.visit.planet !== planet) {
@@ -720,12 +723,15 @@ const size = 0.5 + 0.5 * V.size;
       // Followed, and rolled out till the far ones show as stars.
       ST.goTo(state, 0, sky, -1);
       arrive(state, envAt(null), sky);
-      for (let n = 0; n < 40; n += 1) engine.action(state, 'zoom-out', sky, envAt(null));
-      run(state, envAt(null), 300, sky);
-      state.holes = [];
-      engine.render(state, sky, pixels, palette, envAt(null));
-      const star = ST.farStarsDrawn().find(([k, x, y]) => x > 30 && x < W - 30 && y > 30 && y < H - 30 && ST.bodyUnder(state, x, y)?.[0] === k);
-      const c = state.camera;
+      // (Twenty notches at a time till they show: with G1 (SCALE-STRETCH 17.3: the pull-back is 24 rolls longer in the visit's own zoom)'s gear on the pull-back is STARS longer, so 40 notches is still in the gulf.)
+      for (let tries = 0; tries < 10 && (tries === 0 || ST.farStarsDrawn().length === 0); tries += 1) {
+        for (let n = 0; n < (tries === 0 ? 40 : 20); n += 1) engine.action(state, 'zoom-out', sky, envAt(null));
+        run(state, envAt(null), 300, sky);
+        state.holes = [];
+        engine.render(state, sky, pixels, palette, envAt(null));
+      }
+      const star = ST.farStarsDrawn() /* (not the followed sun, itself a far star when rolled out that far) */.find(([k, x, y]) => k !== 0 && x > 30 && x < W - 30 && y > 30 && y < H - 30 && ST.bodyUnder(state, x, y)?.[0] === k);
+      const c = ST.galaxyCameraOf(state); // (a hole is in the galaxy's numbers; with G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves)'s gear on a visit's camera is in its ruler's)
       const [right, down, d] = [(star[1] - W / 2) / c.focal, (star[2] - H / 2) / c.focal, 15];
       state.holes = [{ x: c.x + d * (c.fx + c.rx * right - c.ux * down), y: c.y + d * (c.fy + c.ry * right - c.uy * down), z: c.z + d * (c.fz + c.rz * right - c.uz * down), r: (DISC * d) / c.focal / (giant ? 1 : size), mass: 1, giant }];
       engine.render(state, sky, pixels, palette, envAt(null));
@@ -954,7 +960,7 @@ const size = 0.5 + 0.5 * V.size;
     let [last, jump] = [null, 0];
     while (state.visit.arrive < 1 && frames < 2000) {
       engine.step(state, V, envAt(null), 1 / 60);
-      const c = state.camera;
+      const c = ST.galaxyCameraOf(state); // (in the galaxy's numbers: G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves)'s ruler switch rescales the camera, not the picture)
       if (last !== null) jump = Math.max(jump, Math.hypot(c.x - last[0], c.y - last[1], c.z - last[2]));
       last = [c.x, c.y, c.z];
       frames += 1;
@@ -1033,7 +1039,8 @@ const size = 0.5 + 0.5 * V.size;
       }
     }
   }
-  ok(seen > 0 && seen < 4, `rolled out from a planet far off: up to its sun (${seen} of 4)`);
+  // (G1 on: every one of these is truly STARS times farther than a planet's wheel goes, so each steps out.)
+  ok(SR.RATIOS.STARS > 1 ? seen === 4 : seen > 0 && seen < 4, `rolled out from a planet far off: up to its sun (${seen} of 4)`);
   // A press that does not move is a click, and a move of the pointer nothing.
   for (const [what, hand] of [['a press', drag(0.2)], ['the pointer over it', (state) => engine.step(state, V, envAt(20, 20), 1 / 60)]]) {
     const state = going(omega, -1, 800, 60);
@@ -1121,6 +1128,9 @@ const size = 0.5 + 0.5 * V.size;
 {
   const care = GR.CARE.on;
   GR.CARE.on = false;
+  // (Colours, not distances: at ratio 1, where the bodies are big enough to count; the gear back on after.)
+  const gear = SR.RATIOS.STARS;
+  SR.gearStars(false);
   const still = envAt(W / 2, H / 2);
   /** The same galaxy, looked at the same way, drawn in `colours` with `more` over V. */
   const drawn = (colours, more) => {
@@ -1161,6 +1171,7 @@ const size = 0.5 + 0.5 * V.size;
   ok(K.parseValues(D.STARFIELD_PLUS_DEF, { colours: 'mix' }).colours === 'rainbow', 'STARFIELDPLUS given MIX keeps its own');
   ok(K.parseValues(CD.CYCLICAL_DEF, { colours: 'mix' }).colours === 'mix' && K.parseValues(CD.CYCLICAL_DEF, { colours: 'sky' }).colours === 'sky', 'MIX is kept when chosen, and a COLOURS chosen before stays');
   GR.CARE.on = care;
+  SR.RATIOS.STARS = gear;
 }
 
 if (bad.length > 0) {
