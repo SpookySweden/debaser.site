@@ -1,6 +1,6 @@
 import type { Values } from '../../knobs';
 import { addFree, burst, flash, GONE, HOLE, massOf, PLANET, pullOf, SUN, sunRadiusOf, WHOLE, type Crash, type Free } from '../../starfieldplus/powers';
-import { simTime, type StarDots, type StarState } from '../../starfieldplus/sim';
+import { inFrameOf, simTime, type StarDots, type StarState } from '../../starfieldplus/sim';
 import { NEAR_PLANE, project, type Projected, type StarSystem } from '../../starfieldplus/universe';
 import { DEBRIS_COUNT, shed, type Shed } from '../debris';
 import type { Heart } from '../live-step';
@@ -45,8 +45,9 @@ const WHOLE_STEP = 1;
 /** SKY's dust, as places along the colours SKY gives planets (sim.ts's PLANET_DYES, eight): ash three times, salmon, light blue. */
 const SKY_TONES = [4.5 / 8, 4.5 / 8, 4.5 / 8, 2.5 / 8, 1.5 / 8];
 
-type Dots = StarDots & { x: Float64Array; y: Float64Array; z: Float64Array; tone: Float32Array; light: Float32Array };
-const newDots = (room: number): Dots => ({ count: 0, x: new Float64Array(room), y: new Float64Array(room), z: new Float64Array(room), tone: new Float32Array(room), light: new Float32Array(room) });
+// (G1 THE STAR GULF: `system`, the system each dot is round, so with the gear on it moves with its sun.)
+type Dots = StarDots & { x: Float64Array; y: Float64Array; z: Float64Array; tone: Float32Array; light: Float32Array; system: Int32Array };
+const newDots = (room: number): Dots => ({ count: 0, x: new Float64Array(room), y: new Float64Array(room), z: new Float64Array(room), tone: new Float32Array(room), light: new Float32Array(room), system: new Int32Array(room) });
 
 const num = (values: Values, key: string, or: number): number => (typeof values[key] === 'number' ? (values[key] as number) : or);
 
@@ -393,11 +394,14 @@ export function crowdAfter(c: CrowdSky, galaxy: StarState, values: Values, room:
 }
 
 const where: Projected = { sx: 0, sy: 0, depth: 0 };
+const framed = { x: 0, y: 0, z: 0 };
 
 /** How many cells across from its sun system `k` reaches on the screen; 0 when none of it is on it. */
 function cellsOf(galaxy: StarState, k: number, x: number, y: number, z: number): number {
   const { camera, w, h } = galaxy;
   const { reach } = galaxy.systems[k];
+  // (G1: the sun where the frame draws it, its system at today's size; gear off, as it is.)
+  ({ x, y, z } = inFrameOf(galaxy, x, y, z, k, framed));
   const far = Math.hypot(x - camera.x, y - camera.y, z - camera.z);
   const cells = (reach * camera.focal) / Math.max(1e-3, far);
   if (cells < CELLS_FROM || far <= reach * 1.5) return cells;
@@ -546,7 +550,8 @@ export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void 
   const { dots } = c;
   const sky = values.colours === undefined || values.colours === 'sky';
   let n = 0;
-  const dot = (x: number, y: number, z: number, tone: number, strength: number): void => {
+  const dot = (x: number, y: number, z: number, tone: number, strength: number, k: number): void => {
+    dots.system[n] = k;
     dots.x[n] = x;
     dots.y[n] = y;
     dots.z[n] = z;
@@ -569,14 +574,14 @@ export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void 
     for (let j = 0; j < seen.count; j += 1) {
       const row = seen.rows[j];
       const strength = (grains.kind[row] === COMET ? STRENGTH_LIGHT : STRENGTH) * alphaOf(wave.shownLevel, grains.threshold[row]);
-      dot(seen.at[j * 3], seen.at[j * 3 + 1], seen.at[j * 3 + 2], toneOf(k, seen.home, row), strength);
+      dot(seen.at[j * 3], seen.at[j * 3 + 1], seen.at[j * 3 + 2], toneOf(k, seen.home, row), strength, k);
     }
   }
   for (let i = 0; i < light.count; i += 1) {
     const near = c.near.get(light.key[i]);
     const home = light.homes.get(light.key[i]);
     if (near === undefined || home === undefined || near.wave.shownLevel <= 0) continue;
-    dot(light.x[i], light.y[i], light.z[i], toneOf(light.key[i], home, light.row[i]), STRENGTH_LIGHT);
+    dot(light.x[i], light.y[i], light.z[i], toneOf(light.key[i], home, light.row[i]), STRENGTH_LIGHT, light.key[i]);
   }
   dots.count = n;
   galaxy.dots = dots;

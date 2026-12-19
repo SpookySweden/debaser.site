@@ -67,6 +67,9 @@ const S = require(path.join(OUT, 'cyclical/sim.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 const { CYCLICAL_DEF } = require(path.join(OUT, 'cyclical/def.js'));
 const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
+// (G1, 2026-12-18: physics stays in today's space (SCALE-STRETCH 17.3, stretch.ts); the star gulf only draws a system 211 times
+// smaller in the galaxy's ruler, which hides GAL MIREN's sun from the press at step 467. This is a physics check: the gulf off.)
+require(path.join(OUT, 'starfieldplus/stretch.js')).gearStars(false);
 const K = require(path.join(OUT, 'knobs.js'));
 require(path.join(OUT, 'starfieldplus/grand.js')).CARE.on = false;
 const E = require(path.join(OUT, 'engine.js'));

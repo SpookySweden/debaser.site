@@ -132,12 +132,16 @@ const values = (changes) => ({ ...K.parseValues(CYCLICAL_DEF, { ...BARE, ...chan
  * System `k` of galaxy `seed`, alone: every other gone, and of its planets only `only` near (-1: none). With a planet, its sun
  * is a pinprick: a planet is often inside its sun's flames, whose colour over it is the sun's, not its own.
  */
+// Where a body the check hides is put: so far from its sun that it is out of sight in either ruler. (G1, 2026-12-18: at 1e6, with the
+// star gulf on (SCALE-STRETCH 17.3: a system's drawing divided by STARS x SUN in the galaxy's ruler), a dwarf's far planets came back as
+// two lone cells beside its sun at the closest zooms, and the flames ring read them; at 1e9 the gear on and off draw the same picture.)
+const FAR = 1e9;
 function alone(galaxy, k, only, e) {
   const sky = O.galaxyOf(galaxy.seed, e, galaxy.age);
   sky.portrait = null;
   sky.holes = [];
   sky.holesBorn = [];
-  sky.systems = sky.systems.map((s, n) => (n !== k ? s : { ...s, radius: only < 0 ? s.radius : 0.02, planets: s.planets.map((p, m) => (m === only ? p : { ...p, a: 1e6 })) }));
+  sky.systems = sky.systems.map((s, n) => (n !== k ? s : { ...s, radius: only < 0 ? s.radius : 0.02, planets: s.planets.map((p, m) => (m === only ? p : { ...p, a: FAR })) }));
   for (let n = 0; n < sky.systems.length; n += 1) if (n !== k) sky.sb.how[n] = P.GONE;
   return sky;
 }
@@ -393,7 +397,7 @@ if (!MEASURE) {
           const whole = { ...one.systems[k], planets: one.systems[k].planets.map((planet, n) => ({ ...planet, a: n === p ? planet.a : 1 })) };
           P.releasePlanets(one.sb, whole, k, 10, ST.simTime(one), 0);
           one.sb.free = [one.sb.free[p]];
-          one.systems[k].planets[p] = { ...one.systems[k].planets[p], a: 1e6 };
+          one.systems[k].planets[p] = { ...one.systems[k].planets[p], a: FAR };
           stand(one, bare, e, 0.6);
           const b = one.sb.free[0];
           return blend(within(b.sx, b.sy, 0, Math.max(1.2, b.sr)));
