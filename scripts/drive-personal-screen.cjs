@@ -447,16 +447,16 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
     await openFiles(p6, 'video');
     const sendKey = p6.locator('li.rule-pixel:has-text("Second Driven Video") [data-bar-send]').first();
     const there = await sendKey.waitFor({ state: 'attached', timeout: 60000 }).then(() => true, () => false);
-    if (!there) console.log('  -- P6 (told, not counted) the video row had no TO BAR key drawn with the room open');
+    check(there, 'the video row has its TO BAR key with the room open');
     if (there) {
       await sendKey.evaluate((n) => n.click());
       const asked6 = await p6.waitForSelector('[data-bar-prompt]', { timeout: 8000 }).then(() => true, () => false);
       const keys6 = asked6 ? await p6.$$eval('[data-bar-prompt] button', (b) => b.map((x) => x.getAttribute('data-bar-prompt-key'))) : [];
       if (keys6.includes('play-now')) await p6.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
       const pic = await p6.waitForSelector('[data-personal-picture]', { timeout: 20000 }).then(() => true, () => false);
-      console.log('  -- P6 (told, not counted: a room that has its own video holds the site\'s one video layer, and the mock room always has one) the personal picture and SCREEN key show:', pic && (await p6.locator('[data-personal-screen-key]').count()) === 1,  'the personal bar is up with its small picture and the SCREEN key, though no song is on it', JSON.stringify(keys6));
+      check(pic && (await p6.locator('[data-personal-screen-key]').count()) === 1,  'the personal bar is up with its small picture and the SCREEN key, though no song is on it', JSON.stringify(keys6));
       const roomVideos = await p6.$$eval('[data-dock-window="stream"] video[data-watch-video]', (v) => v.length);
-      console.log('  -- P6 the room window holds its own video still:', roomVideos >= 1,  'and the room window still holds its own video', roomSrc);
+      check(roomVideos >= 1,  'and the room window still holds its own video', roomSrc);
     }
     await p6.close();
   }
