@@ -16,6 +16,7 @@
  *   e. the page area itself throws: the site's own plate, with the bar and the dock still there, and RELOAD works;
  *   f. a provider round everything throws: the last-resort plate, in the site's own type;
  *   g. the page's own late piece is gone: one reload by itself, never a second;
+ *   s. the sky's own thread fails: the sky is drawn on the page instead, as before, and now that is written down too;
  *   h. nothing planted: nothing is written down, and the frame of the page is printed (to compare with another run);
  *   r. the route: 204 for this site's page, refused for anybody else.
  */
@@ -135,7 +136,10 @@ function inThePage({ faults, mark }) {
   window.__skySteps = 0;
   const post = Worker.prototype.postMessage;
   Worker.prototype.postMessage = function (message, ...rest) {
-    if (message !== null && typeof message === 'object' && message.type === 'step') window.__skySteps += 1;
+    if (message !== null && typeof message === 'object' && message.type === 'step') {
+      window.__skySteps += 1;
+      window.__skyThread = this;
+    }
     return post.call(this, message, ...rest);
   };
   // What is written down, as it leaves.
@@ -426,6 +430,21 @@ const step = async (name, what, run) => {
       await sleep(5000);
       check(seen.loads === 2, 'the page reloaded by itself once, and not twice', `${seen.loads} loads`);
       await oneRightLine(seen, 'the page', /^ChunkLoadError: Failed to load chunk/, { path: '/beatbox', lines: 2 });
+      await context.close();
+    });
+
+    await step('s', "the sky's own thread says it can't go on", async () => {
+      const { context, page, seen } = await visit(browser);
+      await ready(page);
+      await page.evaluate((words) => window.__skyThread.dispatchEvent(new MessageEvent('message', { data: { type: 'failed', message: words } })), `PLANTED thread for ${PRIVATE.id}`);
+      await oneRightLine(seen, "the sky's thread", /^PLANTED thread for <id>$/);
+      // On the page now, not the thread: the picture itself has to change.
+      const picture = () => page.evaluate(() => document.querySelector('[data-backdrop-scene="cyclical"] canvas')?.toDataURL() ?? '').catch(() => '');
+      const first = await until(picture, (data) => data.length > 2000, 20_000);
+      const second = await until(picture, (data) => data.length > 2000 && data !== first, 20_000);
+      check(first.length > 2000 && second !== first, 'and the sky goes on, drawn on the page', `${first.length} then ${second.length} characters of picture`);
+      const after = await now(page);
+      check(!after.builtIn && after.board && after.bar && after.dock && after.words, 'with the whole site still up', short(after));
       await context.close();
     });
 
