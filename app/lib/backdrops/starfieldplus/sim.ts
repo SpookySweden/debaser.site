@@ -1479,7 +1479,8 @@ function visitDistance(state: StarState, visit: Visit, values: Values, room: num
   const size = sizeOf(state, values);
   // How far from its middle what is shown reaches: the whole system, or a planet and its moons.
   let extent: number;
-  if (visit.planet < 0) extent = system.reach * sunIn(state) * 1.1 + system.radius * size * 2; // (G2: the system drawn SUN times as wide)
+  // (G2: the system drawn SUN times as wide; a visit that follows a SPOT, the galaxy's middle a dive arrives on, is in the GALAXY's ruler and keeps today's width here: with the last system's reach x 52 in its unit zoomMost fell to its floor and the camera arrived farther out than the galaxy's far end, so the hand-over's depth dropped: STARFIELD, 2026-12-19.)
+  if (visit.planet < 0) extent = system.reach * (visit.spot !== undefined ? 1 : sunIn(state)) * 1.1 + system.radius * size * 2;
   else {
     const planet = system.planets[visit.planet];
     if (readableIn(state)) {
