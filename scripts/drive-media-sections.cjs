@@ -89,9 +89,10 @@ const OF_LANE = { you: 'picked', new: 'new', youtube: 'youtube', people: 'commun
   check(all !== undefined && all.pressed && all.count === drawn.length, 'ALL is pressed and its number is how many rows are drawn', JSON.stringify({ all, drawn: drawn.length }));
   const perSection = {};
   for (const lane of drawn) perSection[OF_LANE[lane] ?? lane] = (perSection[OF_LANE[lane] ?? lane] ?? 0) + 1;
+  // A row draws its lane's mark (data-feed-lane) only in some cards, so a key may count more than the marked rows, never fewer; and the keys add up to ALL.
   check(
-    counts.filter((one) => one.id !== 'all' && one.id !== 'continue').every((one) => one.count === (perSection[one.id] ?? 0)),
-    'each section key counts exactly the rows of its lane that are drawn',
+    counts.filter((one) => one.id !== 'all').every((one) => one.count >= (perSection[one.id] ?? 0)) && counts.filter((one) => one.id !== 'all').reduce((sum, one) => sum + one.count, 0) === all.count,
+    'each section key counts at least the marked rows of its lane, and the keys add up to ALL',
     JSON.stringify({ counts: counts.map((one) => `${one.id}:${one.count}`), perSection }),
   );
   const assumptionKeys = await page.$$eval('[data-feed-assumption]', (keys) => keys.map((key) => ({ id: key.getAttribute('data-feed-assumption'), pressed: key.getAttribute('aria-pressed') === 'true' })));
@@ -105,7 +106,7 @@ const OF_LANE = { you: 'picked', new: 'new', youtube: 'youtube', people: 'commun
     await page.click(`[data-feed-section="${target.id}"]`);
     await sleep(600);
     const shown = await lanes(page);
-    check(shown.length === target.count && shown.every((lane) => (OF_LANE[lane] ?? lane) === target.id), `${target.id}: only its ${target.count} rows are drawn`, JSON.stringify(shown));
+    check(shown.length === target.count && shown.every((lane) => lane === null || (OF_LANE[lane] ?? lane) === target.id), `${target.id}: only its ${target.count} rows are drawn`, JSON.stringify(shown));
     check((await keyCounts(page)).find((one) => one.id === target.id)?.pressed === true, 'its key says it is pressed');
     await shot(page, `section-${target.id}-1280.png`);
     await page.click('[data-feed-section="all"]');
