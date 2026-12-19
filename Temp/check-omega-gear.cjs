@@ -147,32 +147,35 @@ const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel(60 + (
 const [W, H] = [320, 180];
 const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
 const engine = ST.starfieldplusEngine;
-const arrived = (k, room) => {
+const arrived = (k, solids = []) => {
+  const env = { w: W, h: H, pointer: null, solids, random: () => 0.5 };
   const state = ST.newStars(W, H, { atlas: null, features: { omega: true, terrain: false, skySound: false } });
-  if (room !== undefined) state.aim = { x: W / 2, y: H / 2, r: room };
   ST.goTo(state, k, V, -1);
   const px = new Uint32Array(W * H);
   const frame = () => { engine.step(state, V, env, 1 / 60); engine.render(state, V, px, palette, env); };
   for (let n = 0; n < 6000 && (n < 1 || state.visit.arrive < 1); n += 1) frame();
-  for (let n = 0; n < 80; n += 1) frame();
+  for (let n = 0; n < 200; n += 1) frame();
   return { state, frame };
 };
 const firstSystem = (() => { const probe = ST.newStars(W, H, { atlas: null, features: { omega: true } }); let k = 0; while (k < probe.systems.length && probe.systems[k].planets.length < 3) k += 1; return k; })();
 
-claim('GEAR: AT THE ARRIVAL FRAMING the gear is exactly the true 52, whatever room the visit has (the bare patch of desk: 40, 100, 160 cells): nothing stretches inside a system', () => {
-  for (const room of [40, 100, 160]) {
-    const { state } = arrived(firstSystem, room);
-    near(state.gear[firstSystem], SR.SUN_TRUE, 1e-3, `the gear at the arrival with room ${room}`);
+claim('GEAR: AT THE ARRIVAL FRAMING the gear is exactly the true 52, whatever room the visit has (the bare patch of desk, three sizes): nothing stretches inside a system', () => {
+  const rooms = new Set();
+  for (const solids of [[], [{ x0: Math.floor(W * 0.5), y0: 0, x1: W, y1: H }], [{ x0: Math.floor(W * 0.25), y0: 0, x1: W, y1: H }]]) {
+    const { state } = arrived(firstSystem, solids);
+    rooms.add(Math.round(state.aim.r));
+    near(state.gear[firstSystem], SR.SUN_TRUE, 1e-3, `the gear at the arrival with room ${state.aim.r.toFixed(1)}`);
   }
+  assert.ok(rooms.size === 3, `three different rooms were tried (${[...rooms].join(', ')})`);
 });
 claim('GEAR: EVERY SYSTEM has its own gear in one frame: the one arrived at is at 52, another in the picture is at its own (smaller)', () => {
-  const { state } = arrived(firstSystem, 160);
+  const { state } = arrived(firstSystem);
   let others = 0;
   for (let j = 0; j < state.systems.length; j += 1) if (j !== firstSystem && state.gear[j] > 0) { others += 1; assert.ok(state.gear[j] < state.gear[firstSystem] - 1e-6, `system ${j}'s gear ${state.gear[j]} is under the arrived one's ${state.gear[firstSystem]}`); }
   assert.ok(others > 0, 'at least one other system is in the picture with a gear of its own');
 });
 claim('GEAR: NO CLOCK: rolled in, out and in again, the gear and the world are as they were, and the gear does not move with the clock at rest', () => {
-  const { state, frame } = arrived(firstSystem, 160);
+  const { state, frame } = arrived(firstSystem);
   const run = (zoom) => {
     Object.assign(state.visit, { zoom, shown: zoom, swing: 0 });
     for (let n = 0; n < 120; n += 1) frame();
