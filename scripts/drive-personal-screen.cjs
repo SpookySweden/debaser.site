@@ -329,7 +329,11 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   const bar = await page.$eval('[data-bar-slot="personal"] [data-bar-body]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
-  for (let i = 1; i <= 14; i += 1) await page.mouse.move(at.x + ((bar.x - at.x) * i) / 14, at.y + ((bar.y - at.y) * i) / 14);
+  for (let i = 1; i <= 7; i += 1) await page.mouse.move(at.x + ((bar.x - at.x) * i) / 14, at.y + ((bar.y - at.y) * i) / 14);
+  // Step 4: with a card carried the missing bar's space opens beside this one, so the bar moves: take its place again before the last of the way.
+  await sleep(700);
+  const bar2 = await page.$eval('[data-bar-slot="personal"] [data-bar-body]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+  for (let i = 1; i <= 7; i += 1) await page.mouse.move(at.x + ((bar.x - at.x) * 7) / 14 + ((bar2.x - at.x - ((bar.x - at.x) * 7) / 14) * i) / 7, at.y + ((bar.y - at.y) * 7) / 14 + ((bar2.y - at.y - ((bar.y - at.y) * 7) / 14) * i) / 7);
   await sleep(300);
   await page.mouse.up();
   const asked = await page.waitForSelector('[data-bar-prompt]', { timeout: 8000 }).then(() => true, () => false);
