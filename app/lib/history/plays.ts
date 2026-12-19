@@ -2,6 +2,7 @@
 
 import { readPaused as readAccountPaused, setPaused as setAccountPaused, subscribeHistory } from '../recommender/history';
 import { getSupabaseBrowserClient } from '../supabase/client';
+import { readVisitorPaused, writeVisitorPaused } from './visitor-pause';
 import { HISTORY_DATA_SOURCE, keptInBrowser, playsRepository } from './repository';
 import type { Play, PlayHow, PlayNote } from './types';
 
@@ -14,7 +15,6 @@ import type { Play, PlayHow, PlayNote } from './types';
  * visitor's is kept in their browser.
  */
 
-const VISITOR_PAUSED_KEY = 'debaser.plays.browser-paused.v1';
 const listeners = new Set<() => void>();
 
 function changed(): void {
@@ -64,14 +64,7 @@ export async function historyKeptInBrowser(): Promise<boolean> {
 
 /* --- PAUSE ---------------------------------------------------------------------------------------- */
 
-function visitorPaused(): boolean {
-  try {
-    return window.localStorage.getItem(VISITOR_PAUSED_KEY) === '1';
-  } catch {
-    // Cannot tell: PAUSE fails closed (nothing is saved on a guess).
-    return true;
-  }
-}
+const visitorPaused = (): boolean => readVisitorPaused(() => window.localStorage);
 
 export async function readPlaysPaused(): Promise<boolean> {
   if (await historyKeptInBrowser()) return visitorPaused();
@@ -80,11 +73,8 @@ export async function readPlaysPaused(): Promise<boolean> {
 
 export async function setPlaysPaused(paused: boolean): Promise<boolean> {
   if (await historyKeptInBrowser()) {
-    try {
-      window.localStorage.setItem(VISITOR_PAUSED_KEY, paused ? '1' : '0');
-    } catch {
-      return false;
-    }
+    // Held for the visit when the browser's storage refuses it, so RESUME is never stuck (visitor-pause.ts).
+    writeVisitorPaused(() => window.localStorage, paused);
     changed();
     return true;
   }
