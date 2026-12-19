@@ -3,12 +3,15 @@
  * where its own clouds are drawn, and a short name; its name, its ring or FOLLOW rides it: the view comes to stand over it and
  * down into the air under it, with no jump, and keeps over it. When it dies the view is let go where it is; a drag, ESC or the
  * next FOLLOW let go at once, the wheel only changes the height. Going back over weather already watched, the same storm has the
- * same name. In STARFIELDPLUS and with the features CYCLICAL OMEGA's galaxies switch on.
+ * same name. A new sky, or OMEGA off its galaxy's rung, says once that it has no names, so none is left over the open sky.
+ * Inside CYCLICAL OMEGA's galaxies only (`features.omega`): STARFIELDPLUS is frozen (Luke, 2026-12-06, docs/decisions.md, tag
+ * starfieldplus-1), and its block here holds that none of it reaches it, its pictures pinned to main's from before the storms.
  *
  *   npx tsc app/lib/backdrops/starfieldplus/bodies.ts app/lib/backdrops/starfieldplus/layers.ts app/lib/backdrops/starfieldplus/air.ts app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfield-storms-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
  * Alone (the red-first proof): `node Temp/check-starfield-storms.cjs [out]`, `out` a compiled copy's folder.
  */
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -105,15 +108,63 @@ function stormOver(s, k, p) {
   return [n[1] / n[0], n[3] / n[2]];
 }
 const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+const hash = (pixels) => crypto.createHash('sha1').update(Buffer.from(pixels.buffer)).digest('hex').slice(0, 16);
+/** What the page is sent of the storms (OMEGA's `marks` hands its galaxy's to this: cyclical/dive.ts); none: nothing new. */
+const sendOf = (s, base, shown) => SM.stormMarks?.(s.storms, base, 'smart', shown);
 
-// The same three worlds in each: a gas world's disc, a rocky world's disc (STARFIELDPLUS) and TERRAIN's globe (OMEGA).
-for (const [word, features, k, p] of [['STARFIELDPLUS, a gas world', {}, 3, 2], ['OMEGA, a gas world', OMEGA, 3, 2], ['OMEGA, a rocky world', OMEGA, 3, 1]]) {
+// ------------------------------------------------------------------ STARFIELDPLUS, frozen
+// Main's own pictures of the planet below at TIME 1, then after five seconds each of TIME 2, BACKWARDS and both, taken from the
+// code before the storms and their clock came (a990e87b; its STARFIELDPLUS is held to the tag by check-starfieldplus's pins).
+const FROZEN = ['?', '?', '?', '?'];
+{
+  // First here, so nothing another sky left behind (a cache, a baked tile) can touch its pictures. A gas world with storms in its
+  // weather followed close: its world's clock is held back by nothing, no storm is watched, ringed, named or ridden (by a name,
+  // a click on it or FOLLOW), and the page is sent nothing at all.
+  const s = follow({}, 3, 2);
+  const prints = [hash(draw(s))];
+  let held = 0;
+  for (const changes of [{ time: 2 }, { backwards: true }, { time: 2, backwards: true }]) {
+    const v = { ...values, ...changes };
+    run(s, 300, v, () => (held = Math.max(held, Math.abs(s.heldClock))));
+    prints.push(hash(draw(s, v)));
+  }
+  ok(held === 0, `STARFIELDPLUS, frozen: at TIME 2 and BACKWARDS its world's clock is the sky's own, held back by nothing (at most ${held})`);
+  ok(prints.join(' ') === FROZEN.join(' '), `STARFIELDPLUS, frozen: each picture is main's from before the storms, dot for dot (${prints.join(' ')})`);
+  ok(engine.marks === undefined, 'STARFIELDPLUS, frozen: it sends the page nothing (no marks of its own, as before)');
+  const quiet = () => storms(s).list.length === 0 && storms(s).tags.length === 0 && storms(s).rings.length === 0 && storms(s).ride === null;
+  ok(quiet(), `STARFIELDPLUS, frozen: no storm watched, ringed or named (${storms(s).list.length} watched, ${storms(s).tags.length} named)`);
+  // A storm's name as the page would send it, a click where a ring is (else the planet's middle), then FOLLOW: never a ride.
+  engine.action(s, `storm:${storms(s).tags[0]?.name ?? 'KARA'}`, values, env);
+  run(s, 30);
+  const spot = storms(s).rings[0] ?? { x: s.pickX[2], y: s.pickY[2] };
+  engine.press(s, spot.x, spot.y, values, env);
+  engine.step(s, values, { ...env, pointer: { x: spot.x, y: spot.y, down: true } });
+  engine.step(s, values, env);
+  ok(storms(s).ride === null && s.visit?.planet === 2, `STARFIELDPLUS, frozen: a storm's name sent, or a click on the planet, rides nothing (${storms(s).ride?.storm.name ?? 'no ride'})`);
+  engine.action(s, 'follow', values, env);
+  ok(storms(s).ride === null && s.visit?.planet === 3, `STARFIELDPLUS, frozen: FOLLOW goes on to the next planet, as ever (planet ${s.visit?.planet})`);
+}
+
+// ------------------------------------------------------------------ a new sky, and OMEGA off its galaxy's rung
+{
+  // (A sky begun again, a GRID or zoom change or another galaxy: the names an old one left go at its first word, then quiet.)
+  const fresh = ST.newStars(W, H, { features: OMEGA });
+  const [first, then] = [sendOf(fresh), sendOf(fresh)];
+  ok(first !== undefined && Array.isArray(first.storms) && first.storms.length === 0 && Array.isArray(first.marks) && then === undefined, `a new sky says once that it has no storms' names, then nothing (${JSON.stringify(first?.storms)}, then ${JSON.stringify(then)})`);
+}
+
+// The same worlds in each: a gas world's disc and a rocky one's through TERRAIN's globe, as OMEGA's galaxies draw them.
+for (const [word, features, k, p] of [['OMEGA, a gas world', OMEGA, 3, 2], ['OMEGA, a rocky world', OMEGA, 3, 1]]) {
   const s = follow(features, k, p);
   // ------------------------------------------------------------------ a ring and a name
   ok(named(s).length > 0 && named(s).every((one) => /^[A-Z]{4,6}$/.test(one.name)), `${word}: its storms are found and named (${named(s).map((one) => one.name)})`);
   ok(storms(s).tags.length > 0 && storms(s).tags.every((tag) => Number.isFinite(tag.x) && Number.isFinite(tag.y)), `${word}: at least one name is on the screen (${storms(s).tags.map((tag) => tag.name)})`);
-  const sent = engine.marks?.(s, values, env);
+  const sent = sendOf(s);
   ok(sent !== undefined && sent.storms.length === storms(s).tags.length && Array.isArray(sent.marks) && typeof sent.rate === 'number', `${word}: the page is sent them`);
+  // Off the galaxy's rung (OMEGA out at the cosmos, a scene of another rung), its names are said gone, once.
+  const [away, still] = [sendOf(s, undefined, false), sendOf(s, undefined, false)];
+  ok(away !== undefined && Array.isArray(away.storms) && away.storms.length === 0 && still === undefined, `${word}: off the galaxy's rung its names are said gone once (${JSON.stringify(away?.storms?.map((tag) => tag.name))}, then ${JSON.stringify(still)})`);
+  ok(sendOf(s)?.storms?.length === storms(s).tags.length, `${word}: and back on it, said again`);
   // ------------------------------------------------------------------ FOLLOW rides the strongest
   engine.action(s, 'follow', values, env);
   ok(s.visit.planet === p && storms(s).ride !== null, `${word}: FOLLOW rides its strongest storm, it does not go to the next planet (planet ${s.visit.planet})`);
@@ -169,7 +220,7 @@ for (const [word, features, k, p] of [['STARFIELDPLUS, a gas world', {}, 3, 2], 
 
 {
   // ------------------------------------------------------------------ the ring is where the storm is drawn
-  const s = follow({}, 3, 2);
+  const s = follow(OMEGA, 3, 2);
   const kept = CU.cloudDisc;
   let args = null;
   CU.cloudDisc = (...a) => {
@@ -201,20 +252,37 @@ for (const [word, features, k, p] of [['STARFIELDPLUS, a gas world', {}, 3, 2], 
   });
   const mean = (n) => shares.reduce((sum, two) => sum + two[n], 0) / shares.length;
   ok(shares.length > 0 && shares.every(([inside, outside]) => inside > outside) && mean(0) > 3 * mean(1), `its ring is round the storm as drawn: far more storm cloud inside it than out (${shares.map((two) => two.map((n) => n.toFixed(2)).join(' against '))})`);
-  // Faint and dotted: a few dozen single cells, and only on the planet.
-  const withRings = draw(s);
+}
+
+{
+  // ------------------------------------------------------------------ faint and dotted; the gate off, none
+  // Three skies alike to the dot (a drawing is not idempotent in OMEGA: its eye adjusts each time, so each is drawn once): one
+  // with the gate off, one with its rings let fade to nothing, one as it is. The rings are a few dozen single cells, only on the
+  // planet; with the gate off the picture is the one with no rings, dot for dot, and no name is said.
+  const [off, faded, ringed] = [follow(OMEGA, 3, 2), follow(OMEGA, 3, 2), follow(OMEGA, 3, 2)];
   SM.STORMS.on = false;
-  engine.step(s, values, env);
-  engine.step(s, values, env);
-  const off = draw(s);
-  ok(storms(s).tags.length === 0 && off !== withRings, 'the gate off: no ring and no name');
+  run(off, 2);
   SM.STORMS.on = true;
+  run(faded, 2);
+  run(ringed, 2);
+  const lights = storms(faded).list.map((one) => one.light);
+  for (const one of storms(faded).list) one.light = 0;
+  const [none, gate] = [draw(faded), draw(off)];
+  storms(faded).list.forEach((one, n) => (one.light = lights[n]));
+  const rings = draw(ringed);
+  const dots = [];
+  for (let i = 0; i < rings.length; i += 1) if (rings[i] !== none[i]) dots.push(i);
+  const r = ringed.pickR[2];
+  const onPlanet = dots.every((i) => Math.hypot((i % W) - ringed.pickX[2], Math.floor(i / W) - ringed.pickY[2]) <= r + 2);
+  const same = gate.every((v, i) => v === none[i]);
+  ok(storms(ringed).rings.length > 0 && dots.length >= 12 && dots.length < 600 && onPlanet, `its rings are faint dots, only on the planet (${dots.length} cells, ${onPlanet ? 'all on it' : 'some off it'})`);
+  ok(storms(off).tags.length === 0 && storms(off).rings.length === 0 && same, `the gate off: no ring and no name, the picture dot for dot the one with none (${gate.filter((v, i) => v !== none[i]).length} cells apart)`);
 }
 
 {
   // ------------------------------------------------------------------ a click, a drag, ESC, the next FOLLOW
   const ride = () => {
-    const s = follow({}, 3, 2);
+    const s = follow(OMEGA, 3, 2);
     engine.action(s, `storm:${storms(s).tags[0]?.name}`, values, env);
     run(s, 60);
     return s;
@@ -233,7 +301,7 @@ for (const [word, features, k, p] of [['STARFIELDPLUS, a gas world', {}, 3, 2], 
   const on = ride();
   engine.action(on, 'follow', values, env);
   ok(storms(on).ride === null && on.visit.planet === 3, `FOLLOW again goes on to the next planet (${on.visit.planet})`);
-  const ring = follow({}, 3, 2);
+  const ring = follow(OMEGA, 3, 2);
   const target = storms(ring).rings[0];
   if (target !== undefined) {
     engine.press(ring, target.x, target.y, values, env);
@@ -245,7 +313,7 @@ for (const [word, features, k, p] of [['STARFIELDPLUS, a gas world', {}, 3, 2], 
 
 {
   // ------------------------------------------------------------------ inside it: its lightning all round you
-  const s = follow({}, 3, 2);
+  const s = follow(OMEGA, 3, 2);
   engine.action(s, 'follow', values, env);
   run(s, 1000);
   const kept = SK.skyLights;
@@ -265,7 +333,7 @@ for (const [word, features, k, p] of [['STARFIELDPLUS, a gas world', {}, 3, 2], 
 
 {
   // ------------------------------------------------------------------ BACKWARDS: the same storm, the same name
-  const s = follow({}, 3, 2);
+  const s = follow(OMEGA, 3, 2);
   const names = new Map();
   run(s, 1200, values, () => {
     for (const one of named(s)) names.set(`${one.name}@${s.storms.tick}`, [one.x, one.y, one.z]);
@@ -285,7 +353,7 @@ for (const [word, features, k, p] of [['STARFIELDPLUS, a gas world', {}, 3, 2], 
 
 {
   // ------------------------------------------------------------------ its air taken away (EDIT): its storms go, and the ride with them
-  const gone = follow({}, 3, 2);
+  const gone = follow(OMEGA, 3, 2);
   engine.action(gone, 'follow', values, env);
   run(gone, 60);
   CL.WEATHER.on = false;
@@ -297,7 +365,7 @@ for (const [word, features, k, p] of [['STARFIELDPLUS, a gas world', {}, 3, 2], 
   const systems = U.makeUniverse();
   let found = null;
   for (let k = 0; k < 60 && found === null; k += 1) for (const q of systems[k].planets.keys()) if (found === null && q + 1 < systems[k].planets.length && CL.conditionsOf(systems, k, q) === null) found = [k, q];
-  const s = follow({}, ...found);
+  const s = follow(OMEGA, ...found);
   ok(storms(s).tags.length === 0 && named(s).length === 0, 'a world with no air: no ring, no name');
   engine.action(s, 'follow', values, env);
   ok(s.visit.planet !== found[1], 'and FOLLOW goes on to the next planet from it');
@@ -307,4 +375,4 @@ if (faults.length > 0) {
   console.error(`${faults.length} of ${passed + faults.length} failed:\n- ${faults.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`ok: ${passed} assertions (STORMS YOU CAN FOLLOW, STARFIELDPLUS and OMEGA)`);
+console.log(`ok: ${passed} assertions (STORMS YOU CAN FOLLOW in OMEGA; STARFIELDPLUS, frozen, without them)`);

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /*
  * STORMS YOU CAN FOLLOW and THE WEATHER KEEPS TIME (R1205-19, -20), in a real browser at Luke's own setup: 2400 x 1290 at
- * scale 0.8, theme signal, signed in (mock), CYCLICAL OMEGA with CYCLE 10 and DETAIL HIGH; then STARFIELDPLUS.
+ * scale 0.8, theme signal, signed in (mock), CYCLICAL OMEGA with CYCLE 10 and DETAIL HIGH (600 x 323 cells). OMEGA only:
+ * STARFIELDPLUS is frozen (2026-12-06) and has no storms (check-starfield-storms.cjs holds it, picture for picture).
  *
  *   node Temp/run-mock-drive.cjs Temp/weather/drive-storms.cjs
  *
  * Local mock server only. Held: a planet followed gets a storm's name on the screen; a click on the name rides it (the name
  * says so and stays over the middle while the view comes down); TIME BACKWARDS pressed while riding breaks nothing; ESC lets
- * go and keeps the planet; no page error. Pictures: Temp/weather/shots.
+ * go and keeps the planet; no page error. Pictures: Temp/weather/shots (omega-2-riding.png: a followed storm, ridden).
  */
 'use strict';
 const { mkdirSync } = require('node:fs');
@@ -141,12 +142,14 @@ async function main() {
       await sleep(n < 14 ? 80 : 1500);
       if (n >= 14 && n % 2 === 1) await omega.page.keyboard.press('ArrowLeft');
     }
+    // His grid: DETAIL HIGH's cell over the 2400 x 1290 window.
+    const grid = await omega.page.evaluate(() => {
+      const cell = Number(document.querySelector('.backdrop-canvas')?.dataset.cell);
+      return [Math.ceil(window.innerWidth / cell), Math.ceil(window.innerHeight / cell)];
+    });
+    say(grid[0] === 600 && grid[1] === 323, `the sky is ${grid.join(' x ')} cells, as his`);
     if (say(!/COSMOS$/.test(await title()), `into a galaxy (${await title()})`)) await rideOne('omega', omega);
     await omega.context.close();
-    console.log('STARFIELDPLUS');
-    const plus = await open(browser, 'starfieldplus', 0);
-    await rideOne('starfieldplus', plus);
-    await plus.context.close();
   } finally {
     await browser.close();
   }

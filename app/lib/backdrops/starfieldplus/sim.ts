@@ -10,7 +10,7 @@ import { equatorOf, planetFrame, rollOf as poleRoll, turnBody } from './turns';
 import { skyAir } from './edits';
 import { BLOOM, bloomDraw, bloomKeep, bloomKeepNone, bloomStart, bloomSun } from './bloom';
 import { sunBurn, sunEdge, type Cover } from './suns';
-import { makeStorms, rideGround, rideOrbit, stepStorms, stormAct, stormAir, stormMarks, stormRings, stormUnder, type Storms } from './storms';
+import { makeStorms, rideGround, rideOrbit, stepStorms, stormAct, stormAir, stormRings, stormUnder, type Storms } from './storms';
 import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, STEPS_A_FRAME_OMEGA, WEATHER, type Climate, type Weather } from './climate';
 import { bodyColours, bodyCount, closeShare, drawBody, farHue, GAS_TONES, grainHue, grainWhite, QUIET_LIGHT, quietSuns } from './body';
 import { drawGalaxy, glowColours } from './galaxy';
@@ -300,7 +300,7 @@ export type StarState = {
   heldClock: number;
   /** CLIMATE AND WEATHER (DESCENT push 5, `./climate.ts`): the visited system's climate grids. */
   weather: Weather;
-  /** STORMS YOU CAN FOLLOW (R1205-20, `./storms.ts`): the followed planet's storms, and the one ridden. */
+  /** STORMS YOU CAN FOLLOW (R1205-20, `./storms.ts`): the followed planet's storms, and the one ridden. OMEGA's galaxies only (`features.omega`): STARFIELDPLUS's stay empty. */
   storms: Storms;
   /** The clock at the last roll of the wheel outward (R1130-41: a flick stops at the far zoom). */
   wheelOut: number;
@@ -757,8 +757,13 @@ function breathe(state: StarState, values: Values): void {
 /** R7: thrown bodies step at most TIME's own top (3x a sixtieth) whatever the sim's rate. */
 const SANDBOX_MOST_STEP = 3 / 60;
 
-/** The clock the planets turn and have their weather by: `clock`, less what the ground's slow time has held back, at TIME's pace and back round with BACKWARDS (R1205-19). */
+/**
+ * The clock the planets turn and have their weather by: `clock`, less what the ground's slow time has held back; in OMEGA's
+ * galaxies (`features.omega`) at TIME's pace and back round with BACKWARDS too (R1205-19). STARFIELDPLUS, frozen, holds none back.
+ */
 const worldClock = (state: StarState): number => state.clock - state.heldClock;
+/** The clock the air's lights and sounds go by: OMEGA's, the sky's own time (TIME's pace, BACKWARDS back; R1205-19); STARFIELDPLUS's, the steady one. */
+const airClock = (state: StarState): number => (state.features.omega ? state.t + state.heldT : state.clock);
 /** What a storm's ride reads (`storms.ts`). */
 const skyNow = (state: StarState) => ({ systems: state.systems, weather: state.weather, clock: worldClock(state), time: simTime(state) });
 
@@ -823,10 +828,11 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.simT = rate === undefined ? state.t : state.simT + simStep;
   const sandboxStep = rate === undefined ? dt : Math.max(-SANDBOX_MOST_STEP, Math.min(SANDBOX_MOST_STEP, simStep));
   state.clock += 1 / 60;
-  state.heldClock += 1 / 60 - sandboxStep;
+  // (OMEGA's world goes with TIME and BACKWARDS, R1205-19; STARFIELDPLUS's, frozen, only as the ground's slow time holds it, never.)
+  state.heldClock += state.features.omega ? 1 / 60 - sandboxStep : (1 - slow) / 60;
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
   if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, worldClock(state), state.features.omega ? STEPS_A_FRAME_OMEGA : undefined);
-  stepStorms(state.storms, state.weather, state.visit, worldClock(state));
+  if (state.features.omega) stepStorms(state.storms, state.weather, state.visit, worldClock(state));
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   syncRuler(state);
   state.lastCamera.x = state.camera.x;
@@ -1919,7 +1925,7 @@ function nearestTo(state: StarState, values: Values, x: number, y: number, z: nu
  */
 export function actOn(state: StarState, action: string, values: Values, env?: EngineEnv): void {
   const visit = state.visit;
-  if (stormAct(state.storms, action, visit)) return;
+  if (state.features.omega && stormAct(state.storms, action, visit)) return;
   const { camera, sb } = state;
   const most = Math.round(num(values, 'planets'));
   const random = env?.random ?? Math.random;
@@ -2118,7 +2124,7 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
     visit.yaw += (0.05 + (num(values, 'spin') / 100) * 0.3) / 60;
   }
-  if (state.storms.ride !== null && visit.planet >= 0) rideOrbit(state.storms, skyNow(state), visit, skylineZoom(state, visit, values), PITCH_MOST_ORBIT, dx !== 0 || dy !== 0);
+  if (state.features.omega && state.storms.ride !== null && visit.planet >= 0) rideOrbit(state.storms, skyNow(state), visit, skylineZoom(state, visit, values), PITCH_MOST_ORBIT, dx !== 0 || dy !== 0);
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
   visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
   // OMEGA's road, in a galaxy drawn from outside: no view turns by itself, and what is followed may be kept off the middle.
@@ -2545,7 +2551,7 @@ function terrainStep(state: StarState, visit: Visit, terrain: TerrainView, value
     if (c.held !== null) cameraLetGo(c);
     terrain.turning = false;
   }
-  if (state.storms.ride !== null && rideGround(state.storms, skyNow(state), c, c.held !== null || terrain.turning)) terrain.sun = null;
+  if (state.features.omega && state.storms.ride !== null && rideGround(state.storms, skyNow(state), c, c.held !== null || terrain.turning)) terrain.sun = null;
   keepOver(state, visit, terrain, values);
   cameraStep(c, dt, fovHalf);
   const target = visitTarget(state, visit, visitAt);
@@ -3087,7 +3093,7 @@ function clickSky(state: StarState, x: number, y: number, values: Values): void 
   const visit = state.visit;
   if (visit !== null) {
     const best = pickedInVisit(state, visit, x, y);
-    if (best >= 0 && best === visit.planet && stormUnder(state.storms, x, y)) return;
+    if (state.features.omega && best >= 0 && best === visit.planet && stormUnder(state.storms, x, y)) return;
     if (best > -2 && (best !== visit.planet || visit.heart !== undefined)) goTo(state, visit.system, values, best);
     else if (best === -2) {
       // A STAR TO CLICK (R1201-14 step 2): another star clicked, near or far, is flown to and followed; the star followed,
@@ -5260,8 +5266,8 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     if (terraHere) drawPlanet(true);
     else if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * (ring >= 0 ? 2.3 : 1.15) + 3, part, (entry.from >= 1) === (level >= 1) ? null : () => drawPlanet(entry.from >= 1), () => drawPlanet(level >= 1));
     else drawPlanet(level >= 1);
-    // Its storms' rings, over it and under its air and whatever is nearer.
-    if (mine && frame !== undefined && (level >= 1 || terraHere)) stormRings(state.storms, state.weather, pixels, w, h, white, { cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe: (state.features.terrain || TERRAIN.on) && s.bands[n] === 0 && terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) !== null, camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids: env?.solids ?? [] });
+    // Its storms' rings, over it and under its air and whatever is nearer (OMEGA's galaxies only: STARFIELDPLUS is frozen).
+    if (state.features.omega && mine && frame !== undefined && (level >= 1 || terraHere)) stormRings(state.storms, state.weather, pixels, w, h, white, { cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe: (state.features.terrain || TERRAIN.on) && s.bands[n] === 0 && terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) !== null, camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids: env?.solids ?? [] });
     if (terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting && r >= 0.25 && r < 3) neighbourStar(pixels, w, h, s.sx[n], s.sy[n], r, mix(s.colour[n], white, 0.35), white);
     // INTO THE AIR (DESCENT push 4): under SKYLINE, the sky over the followed planet's horizon fills with its air (over what
     // is farther, drawn already; under what is nearer, drawn after). Its bands are a rung, picked by where the zoom is going,
@@ -5280,8 +5286,8 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
         if (SKY.on) {
           const planet = (s.which[n] - 1) % 16;
           const climate = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], planet) : null;
-          const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: stormAir(state.storms, climate) };
-          skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.t + state.heldT, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.features.skySound ? state.heard : undefined);
+          const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: state.features.omega ? stormAir(state.storms, climate) : climate };
+          skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), airClock(state), Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.features.skySound ? state.heard : undefined);
           if (state.features.skySound) takeHeard(state);
         }
       }
@@ -5293,8 +5299,8 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       const d = descentOf(terrainAway(state) ?? followedAway);
       const planet = (s.which[n] - 1) % 16;
       const climate = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], planet) : null;
-      const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: stormAir(state.storms, climate) };
-      skyHear(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.t + state.heldT, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.heard);
+      const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: state.features.omega ? stormAir(state.storms, climate) : climate };
+      skyHear(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), airClock(state), Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.heard);
       takeHeard(state);
     }
   }
@@ -5960,7 +5966,6 @@ export const starfieldplusEngine: Engine<StarState> = {
   render: renderStars,
   press: pressSky,
   action: actOn,
-  marks: (state) => stormMarks(state.storms),
   meters: (state, values) => [
     // SKY SOUND (R1205-18): only for a state with `features.skySound` (CYCLICAL OMEGA's; STARFIELDPLUS is frozen and has no
     // knob) and while its knob is up, what the page's sound plays from (`app/components/backdrops/SkySound.tsx`).

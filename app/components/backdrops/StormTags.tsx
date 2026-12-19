@@ -7,9 +7,10 @@ import { STORM_ACTION } from '../../lib/backdrops/starfieldplus/storms';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 
 /**
- * STORMS YOU CAN FOLLOW (R1205-20): the names of the storms on the planet followed, by their dotted rings, over STARFIELDPLUS's
- * sky and inside CYCLICAL OMEGA's systems. Where each is and how much of it shows is the sky's to say
- * (`../../lib/backdrops/starfieldplus/storms.ts`); a click rides it. Type only: the site's own ink.
+ * STORMS YOU CAN FOLLOW (R1205-20): the names of the storms on the planet followed, by their dotted rings, inside CYCLICAL
+ * OMEGA's systems (STARFIELDPLUS is frozen and sends none). Where each is and how much of it shows is the sky's to say
+ * (`../../lib/backdrops/starfieldplus/storms.ts`); a click rides it. Type only: the site's own ink. In its own `Contained`
+ * (`Backdrops.tsx`): a bad name breaks only the names.
  */
 export default function StormTags() {
   const marks = useSyncExternalStore(subscribeToMarks, marksNow, () => null);

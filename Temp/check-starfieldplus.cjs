@@ -536,11 +536,6 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   close(gap(), g0, g0 * 0.05, 'and keeps up with it');
   assert.ok(nameOf(state).endsWith('PLANET 1'), `the meter names the planet (${nameOf(state)})`);
   const planets = Math.min(Math.round(values.planets), sys.planets.length);
-  // (STORMS YOU CAN FOLLOW, R1205-20: where a storm is named FOLLOW rides it first, and the next press goes on: check-starfield-storms.cjs.)
-  if (state.storms.list.some((storm) => storm.light > 0)) {
-    engine.action(state, 'follow', values, env);
-    assert.ok(state.visit.planet === 0 && state.storms.ride !== null, 'FOLLOW rides the storm named there first');
-  }
   for (let n = 1; n < planets; n += 1) engine.action(state, 'follow', values, env);
   assert.equal(state.visit.planet, planets - 1, 'FOLLOW goes outward');
   engine.action(state, 'follow', values, env);

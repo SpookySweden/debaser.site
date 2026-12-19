@@ -670,7 +670,7 @@ let weatherLine = '';
   ok(CL.WEATHER.on === true, 'the weather is on for everyone (only the checks turn it off, to hold the older pinned pictures)');
   const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'climate.ts'), 'utf8');
   ok(!/Math\.random|\brandom\s*\(|Date\.now|performance\.now|crypto/.test(source), 'nothing random and no wall clock in the climate: only the planet and the sky\'s clock');
-  ok(/stepWeather\(state\.weather, state\.systems, [^;]*worldClock\(state\)(?:, state\.features\.omega \? STEPS_A_FRAME_OMEGA : undefined)?\)/.test(sim) && /const worldClock = \(state: StarState\): number => state\.clock - state\.heldClock;/.test(sim) && /state\.heldClock \+= 1 \/ 60 - sandboxStep;/.test(sim) && /planetFrame\(s\.frame, drawn \* 9, state\.systems, k, p, worldClock\(state\)/.test(sim) /* TURNS: each world turns by that clock (turns.ts) */, 'the sky steps the weather on the world\'s clock (the one the ground turns by; since R1205-19 at TIME\'s pace and back with BACKWARDS: check-starfield-weather-time.cjs), with the system visited');
+  ok(/stepWeather\(state\.weather, state\.systems, [^;]*worldClock\(state\)(?:, state\.features\.omega \? STEPS_A_FRAME_OMEGA : undefined)?\)/.test(sim) && /const worldClock = \(state: StarState\): number => state\.clock - state\.heldClock;/.test(sim) && /state\.heldClock \+= state\.features\.omega \? 1 \/ 60 - sandboxStep : \(1 - slow\) \/ 60;/.test(sim) && /planetFrame\(s\.frame, drawn \* 9, state\.systems, k, p, worldClock\(state\)/.test(sim) /* TURNS: each world turns by that clock (turns.ts) */, 'the sky steps the weather on the world\'s clock (the one the ground turns by; in OMEGA\'s galaxies since R1205-19 at TIME\'s pace and back with BACKWARDS, STARFIELDPLUS frozen on its steady clock: check-starfield-weather-time.cjs), with the system visited');
 
   // Air or none: a planet with air has conditions, one without (the metal world among them) has none, so no weather.
   let airy = 0;
@@ -925,7 +925,7 @@ const sameSky = (a, b) => a.length === b.length && a.every((v, n) => v === b[n])
   const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'sky.ts'), 'utf8');
   ok(!/Math\.random|\brandom\s*\(|Date\.now|performance\.now|crypto/.test(source), 'nothing random and no wall clock in the sky: only the planet and the sky\'s clock');
   ok(/if \(AIR\.on[^]*?if \(SKY\.on\) \{[^]*?skyLights\(/.test(sim) && (sim.match(/skyLights\(/g) || []).length === 1, 'drawn once, inside the way into the air, behind its own gate');
-  ok(/skyLights\([^;]*state\.t \+ state\.heldT[^;]*values\.manmade === true/.test(sim), 'on the sky\'s own time (TIME\'s pace, BACKWARDS back; never slowed by the ground), the glints and trails only with MAN-MADE on');
+  ok(/skyLights\([^;]*airClock\(state\)[^;]*values\.manmade === true/.test(sim) && /const airClock = \(state: StarState\): number => \(state\.features\.omega \? state\.t \+ state\.heldT : state\.clock\);/.test(sim), 'on the sky\'s steady clock in STARFIELDPLUS, frozen, and on its own time in OMEGA\'s galaxies (TIME\'s pace, BACKWARDS back; never slowed by the ground), the glints and trails only with MAN-MADE on');
 
   // Alone, as the air's own sky above: the planet's middle far under the screen, its horizon across row 280.
   const [AW, AH] = [200, 300];

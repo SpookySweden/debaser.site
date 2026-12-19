@@ -7,6 +7,9 @@
  *
  * Only a storm that has lasted `LASTS` is named. Going back (BACKWARDS) over weather already watched, a storm met again has the
  * name it had (`log`). Nothing random: a name comes from the planet, the moment and the place it was first seen.
+ *
+ * Inside CYCLICAL OMEGA's systems only (`features.omega`): STARFIELDPLUS is frozen (Luke, 2026-12-06, tag `starfieldplus-1`),
+ * so its sky never calls these and its own storms stay empty.
  */
 import { mix, pixel, type Box } from '../engine';
 import { CELLS, LAT, LON, ready, type Climate, type Weather } from './climate';
@@ -85,13 +88,13 @@ export type Storms = {
   tags: StormTag[];
   /** Each ring as last drawn (cells), for a click. */
   rings: { storm: Storm; x: number; y: number; r: number }[];
-  /** Whether the page was last told of any. */
+  /** Whether the page was last told of any. A new sky's starts true: its first word clears any names a sky before it left. */
   told: boolean;
   /** The storm you are in, all round you (`stormAir`). */
   air: Float32Array;
 };
 
-export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], rings: [], told: false, air: new Float32Array(0) });
+export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], rings: [], told: true, air: new Float32Array(0) });
 
 /* ================================================================== finding them */
 
@@ -501,9 +504,13 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
   if (hid !== null && storms.tags.length === 0 && clear(view.solids, hid.x, hid.y)) storms.tags.push({ name: hid.s.name, x: hid.x, y: hid.y, light: hid.s.light * 0.7, riding: false, over: false });
 }
 
-/** What the page is sent (`Engine.marks`): `base` (OMEGA's crash marks, when it has any to send) with the storms' names; undefined: nothing new. */
-export function stormMarks(storms: Storms | undefined, base?: unknown, mode = 'off'): unknown {
-  const tags = storms?.tags ?? [];
+/**
+ * What the page is sent (`Engine.marks`): `base` (OMEGA's crash marks, when it has any to send) with the storms' names; undefined:
+ * nothing new. A sky new to the page (`told` starts true) says once that it has none, so a name a sky before it left goes; and
+ * `shown` false (OMEGA off its galaxy's rung) says it as the names go out of sight.
+ */
+export function stormMarks(storms: Storms | undefined, base?: unknown, mode = 'off', shown = true): unknown {
+  const tags = shown ? (storms?.tags ?? []) : [];
   if (storms === undefined || (tags.length === 0 && !storms.told)) return base;
   storms.told = tags.length > 0;
   return { mode, now: 0, rate: 1, marks: [], ...(base as object | undefined), storms: tags };

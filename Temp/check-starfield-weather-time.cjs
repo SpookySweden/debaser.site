@@ -3,7 +3,8 @@
  * storms, lightning and its own turning go at TIME's pace, as the planets round their suns do, and with BACKWARDS they unwind.
  * The same clock gives the same weather whichever way it was come to: gone back, every step is the one seen on the way out;
  * gone back past the moment you arrived, it is what a visitor arriving then would see. At TIME 1 nothing changed.
- * In STARFIELDPLUS and with the features CYCLICAL OMEGA's galaxies switch on.
+ * Inside CYCLICAL OMEGA's galaxies only (`features.omega`). STARFIELDPLUS is frozen (Luke, 2026-12-06, tag starfieldplus-1):
+ * its weather, its planets' turning and its air's lightning keep the sky's steady clock whatever TIME and BACKWARDS say.
  *
  *   npx tsc app/lib/backdrops/starfieldplus/bodies.ts app/lib/backdrops/starfieldplus/layers.ts app/lib/backdrops/starfieldplus/air.ts app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfield-weather-time-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
@@ -57,7 +58,58 @@ const run = (s, values, frames, each = () => {}) => {
   }
 };
 
-for (const [word, features] of [['STARFIELDPLUS', {}], ['OMEGA', { terrain: true, skySound: true, omega: true }]]) {
+/**
+ * The clock the air's lightning is drawn by, moved on by a second of each of `paces` (`skyLights`' clock, as `sky.ts` reads it),
+ * down in the air of system 3's first planet with air (with no terrain, so the air's own sky is drawn).
+ */
+function lightning(features, paces) {
+  const kept = SK.skyLights;
+  const heard = [];
+  SK.skyLights = (...args) => {
+    heard.push(args[9]);
+    return kept(...args);
+  };
+  try {
+    const one = valuesOf();
+    const air = follow({ ...features, terrain: false }, one, 3);
+    for (let n = 0; n < 90; n += 1) {
+      engine.action(air.s, 'zoom-in', one, env);
+      run(air.s, one, 4);
+    }
+    run(air.s, one, 120);
+    const px = new Uint32Array(W * H);
+    const clockAfter = (values) => {
+      ST.renderStars(air.s, values, px, palette, env);
+      const was = heard[heard.length - 1];
+      run(air.s, values, 60);
+      ST.renderStars(air.s, values, px, palette, env);
+      return heard[heard.length - 1] - was;
+    };
+    return { moved: paces.map(clockAfter), drawn: heard.length };
+  } finally {
+    SK.skyLights = kept;
+  }
+}
+
+// ---------------------------------------------------------------- STARFIELDPLUS, frozen
+{
+  // As at the tag: TIME and BACKWARDS move the orbits, never the clouds or the planets' turning (the world's clock is held back by
+  // nothing), and the air's lightning goes a second a second whichever way.
+  const one = valuesOf();
+  const v = follow({}, one);
+  run(v.s, one, 600);
+  const [from, orbits] = [v.grid().tick, ST.simTime(v.s)];
+  let held = 0;
+  for (const values of [valuesOf({ time: 3 }), valuesOf({ backwards: true }), valuesOf({ time: 2, backwards: true })]) run(v.s, values, 300, () => (held = Math.max(held, Math.abs(v.s.heldClock))));
+  const went = v.grid().tick - from;
+  ok(held === 0 && went >= 149 && went <= 151, `STARFIELDPLUS, frozen: at TIME 3, BACKWARDS and both its world's clock is the sky's own (held back by at most ${held}), so 15 seconds move its weather on by 15 seconds of it (${went} steps)`);
+  // (Five seconds at TIME 3 take the orbits 15 on, five BACKWARDS 5 back, five at TIME 2 BACKWARDS 10 back: where they were.)
+  ok(Math.abs(ST.simTime(v.s) - orbits) < 0.05, `STARFIELDPLUS, frozen: while the orbits went with TIME and back as ever (15 on and 15 back: ${(ST.simTime(v.s) - orbits).toFixed(3)} from where they were)`);
+  const { moved, drawn } = lightning({}, [one, valuesOf({ time: 3 }), valuesOf({ backwards: true })]);
+  ok(drawn >= 6 && moved.every((m) => Math.abs(m - 1) < 0.01), `STARFIELDPLUS, frozen: a second moves the air's lightning on a second at TIME 1, at TIME 3 and BACKWARDS (${moved.map((m) => m?.toFixed(2))})`);
+}
+
+for (const [word, features] of [['OMEGA', { terrain: true, skySound: true, omega: true }]]) {
   const one = valuesOf();
   const three = valuesOf({ time: 3 });
   const back = valuesOf({ backwards: true });
@@ -159,32 +211,8 @@ for (const [word, features] of [['STARFIELDPLUS', {}], ['OMEGA', { terrain: true
   }
   // ---------------------------------------------------------------- the lightning's clock
   {
-    const kept = SK.skyLights;
-    const heard = [];
-    SK.skyLights = (...args) => {
-      heard.push(args[9]);
-      return kept(...args);
-    };
-    try {
-      const air = follow({ ...features, terrain: false }, one, 3);
-      for (let n = 0; n < 90; n += 1) {
-        engine.action(air.s, 'zoom-in', one, env);
-        run(air.s, one, 4);
-      }
-      run(air.s, one, 120);
-      const px = new Uint32Array(W * H);
-      const clockAfter = (values) => {
-        ST.renderStars(air.s, values, px, palette, env);
-        const was = heard[heard.length - 1];
-        run(air.s, values, 60);
-        ST.renderStars(air.s, values, px, palette, env);
-        return heard[heard.length - 1] - was;
-      };
-      const [f, q, b] = [clockAfter(one), clockAfter(three), clockAfter(back)];
-      ok(heard.length >= 6 && Math.abs(f - 1) < 0.01 && Math.abs(q - 3) < 0.01 && Math.abs(b + 1) < 0.01, `${word}: a second moves the sky's lightning on a second at TIME 1 (${f?.toFixed(2)}), three at TIME 3 (${q?.toFixed(2)}), back one BACKWARDS (${b?.toFixed(2)}): near the ground too, where the days go slowly`);
-    } finally {
-      SK.skyLights = kept;
-    }
+    const { moved: [f, q, b], drawn } = lightning(features, [one, three, back]);
+    ok(drawn >= 6 && Math.abs(f - 1) < 0.01 && Math.abs(q - 3) < 0.01 && Math.abs(b + 1) < 0.01, `${word}: a second moves the sky's lightning on a second at TIME 1 (${f?.toFixed(2)}), three at TIME 3 (${q?.toFixed(2)}), back one BACKWARDS (${b?.toFixed(2)}): near the ground too, where the days go slowly`);
   }
 }
 
@@ -193,4 +221,4 @@ if (faults.length > 0) {
   process.exit(1);
 }
 assert.equal(faults.length, 0);
-console.log(`ok: ${passed} assertions (THE WEATHER KEEPS TIME AND BACKWARDS, STARFIELDPLUS and OMEGA)`);
+console.log(`ok: ${passed} assertions (THE WEATHER KEEPS TIME AND BACKWARDS in OMEGA; STARFIELDPLUS, frozen, on its steady clock)`);
