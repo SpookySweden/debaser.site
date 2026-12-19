@@ -106,7 +106,12 @@ const room = { hostId: 'host', endedAt: null, addMode: 'anyone' };
   const roomPage = fs.readFileSync('app/components/WatchRoom.tsx', 'utf8');
   // Updated on purpose 2026-11-17 (ROOMPOLISH): a signed-out visitor's own room has the cog too, for its END ROOM and LOG IN.
   // Updated on purpose 2026-11-27 (EXPLAIN): the cog's tag carries its hover words now, so the reach is 600, not 300.
-  assert.match(roomPage, /\(user !== null && mayEditRoom\(room, read\.crowns, user\.id, live\)\) \|\| \(visitorRoom && mainRoomHost\) \? \(\s*<button[\s\S]{0,600}data-room-settings-key/, 'the cog is only for those who may use it, and a visitor in their own room');
+  // Updated on purpose 2026-12-19 (R1206-04): there are two places for the cog now, the chat column and (the chat folded away) the
+  // title line, so who may use it is said once, as `hasCog`, and each place asks it.
+  assert.match(roomPage, /const hasCog = \(user !== null && mayEditRoom\(room, read\.crowns, user\.id, live\)\) \|\| \(visitorRoom && mainRoomHost\);/, 'the cog is only for those who may use it, and a visitor in their own room');
+  assert.equal((roomPage.match(/data-room-settings-key/g) ?? []).length, 2, 'it is drawn in two places');
+  assert.match(roomPage, /\{hasCog \? \(\s*<button[\s\S]{0,600}data-room-settings-key>/, 'in the chat column, for them only');
+  assert.match(roomPage, /\{hasCog && [\s\S]{0,200}createPortal\([\s\S]{0,900}data-room-settings-key="title"/, 'and on the title line, for them only');
   assert.match(roomPage, /aria-label="Room settings"/, 'and is named for a screen reader');
   const windowFile = fs.readFileSync('app/components/RoomSettingsWindow.tsx', 'utf8');
   assert.match(windowFile, /unsaved \? setState\(\{ kind: 'asking' \}\) : onClose\(\)/, 'unsaved words ask before the window closes');

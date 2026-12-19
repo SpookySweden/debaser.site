@@ -7,7 +7,8 @@
  *      fonts (not an empty box), with its words in its name and tooltip; close-ups saved for reading.
  *   3. The visualiser and canvas keys: [ VIS ] and [ CANVAS ], shown as the room opens, still there at 4:50 without the pointer,
  *      gone at 5:05, back at once when the pointer comes over the picture, and back for a key reached by the keyboard. A fake
- *      clock stands in for the five minutes.
+ *      clock stands in for the five minutes. Since R1206-04 (Luke, 2026-12-06) they sit on the window's title line and are in
+ *      the picture's corner only when it is full screen or floating, so this is the floating picture ([ ⧉ ]).
  *   4. A signed-out visitor's own room: its cog says LOG IN for going live, and its END ROOM ends it.
  *
  *   node scripts/drive-roompolish.cjs --base http://localhost:3320 [--browser chrome|edge] [--only 1,2,3,4]
@@ -236,6 +237,11 @@ const drawnHere = (page, selector, text) =>
       const page = await newPage(SIGNED_IN, { clock: true });
       await roomWithVideo(page);
       const corner = `${ROOM} [data-room-corner-keys]`;
+      // In its window the two are on the title line; floated, they are in the picture's corner.
+      await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle]`, { timeout: 15000 });
+      assert.equal(await page.locator(corner).count(), 0, 'in its window the room has no keys in the picture\'s corner');
+      await page.locator('[data-room-pip]').first().click();
+      await page.waitForSelector(corner, { timeout: 10000 });
       const state = () =>
         page.evaluate((sel) => {
           const box = document.querySelector(sel);

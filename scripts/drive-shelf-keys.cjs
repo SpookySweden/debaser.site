@@ -1,7 +1,9 @@
 /*
  * Drives BROWSER and REMOTE on the shelf (Luke, 2026-11-23: "Add remote control and a browser button to the shelf, mark both as wip"),
  * in a real browser on a local dev server with mock data only: BROWSER, tagged WIP, is there for everybody and opens /browser; REMOTE,
- * tagged WIP, is the owner's alone, and opens their room with the list of machines, whether the room was shut, open or folded.
+ * tagged WIP, is the owner's alone, and opens their room with the list of machines, whether the room was shut, open, folded or
+ * floating (PIP). The room's own REMOTE key moves as it opens and unfolds, from the picture's corner to the window's title line
+ * (R1206-04): the list must still be open once it has.
  *
  *   node scripts/dev-mock-live.cjs 3318
  *   node scripts/drive-shelf-keys.cjs --base http://localhost:3318
@@ -82,6 +84,8 @@ async function visit(browser, id) {
     // Pressed as a script: the mock's first-visit PRIVACY window lies over the panel.
     await page.evaluate(() => document.querySelector('[data-shelf-remote]').click());
     await list.waitFor({ state: 'visible', timeout: 20000 });
+    await page.waitForSelector('[data-dock-window="stream"] .title-line [data-screen-toggle]', { timeout: 10000 });
+    assert.equal(await list.count(), 1, 'the list is still open once the key is on the title line');
     assert.ok((await page.locator('[data-remote-choice="engine"]').count()) === 1, 'with the machine that answers');
     const inside = await page.evaluate(() => {
       const box = document.querySelector('[data-dock-window="stream"]').getBoundingClientRect();
@@ -104,6 +108,18 @@ async function visit(browser, id) {
     await page.evaluate(() => document.querySelector('[data-shelf-remote]').click());
     await list.waitFor({ state: 'visible', timeout: 10000 });
     pass('pressed with the room folded: it unfolds, with the list');
+    await page.locator('[data-screen-toggle="off"]').first().click();
+    await list.waitFor({ state: 'detached', timeout: 5000 });
+    await page.locator('[data-room-pip]').first().click();
+    await page.waitForSelector('[data-dock-window="stream"] [data-room-corner-keys] [data-screen-toggle]', { timeout: 10000 });
+    await page.evaluate(() => document.querySelector('[data-shelf-remote]').click());
+    await page.waitForSelector('[data-dock-window="stream"] .title-line [data-screen-toggle]', { timeout: 10000 });
+    await list.waitFor({ state: 'visible', timeout: 10000 });
+    pass('pressed with the room floating (PIP): it unfolds, with the list');
+    // Shut with the list open, the room does not come back on it: only a press opens it.
+    const x = page.locator('[data-dock-window="stream"] [data-window-key="close"]').first();
+    await x.click();
+    await page.waitForFunction(() => { const room = document.querySelector('[data-dock-window="stream"]'); return room === null || room.getAttribute('data-minimized') === 'true'; }, null, { timeout: 10000 });
     await page.evaluate(() => document.querySelector('[data-shelf-browser]').click());
     await page.waitForURL(/\/browser/, { timeout: 60000 });
     pass('BROWSER opens /browser');
