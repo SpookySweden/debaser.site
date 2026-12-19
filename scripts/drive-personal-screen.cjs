@@ -441,7 +441,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   {
     const p6 = await context.newPage();
     const p6Errors = [];
-    p6.on('pageerror', (error) => p6Errors.push(error.message.split('\n')[0]));
+    p6.on('pageerror', (error) => p6Errors.push(error.message.split('\n')[0] + ' @ ' + String(error.stack ?? '').split('\n').slice(1, 4).join(' | ')));
     await openFiles(p6, 'video');
     await openRoom(p6);
     const roomSrc = await p6.$eval('[data-dock-window="stream"] video[data-watch-video]', (v) => v.currentSrc || v.src);
