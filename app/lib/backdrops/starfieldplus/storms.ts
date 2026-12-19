@@ -1,0 +1,510 @@
+/**
+ * STORMS YOU CAN FOLLOW (R1205-20, I:\DEBASER\sessions\ideas\starfield.md; Luke, 2026-12-05, brought forward): the storms of the
+ * planet followed, found in its own weather (`climate.ts`: where its storm cells gather), each with a faint dotted ring on the
+ * planet and a short name. A click on one (its ring, or its name on the page: `StormTags.tsx`) or FOLLOW rides it: the view
+ * swings over it and comes down into the air under it, and keeps over it as it moves. When it dies the hold eases off and the
+ * view stays where it is; a drag, the arrows, ESC or the next FOLLOW let go at once, and the wheel only changes the height.
+ *
+ * Only a storm that has lasted `LASTS` is named. Going back (BACKWARDS) over weather already watched, a storm met again has the
+ * name it had (`log`). Nothing random: a name comes from the planet, the moment and the place it was first seen.
+ */
+import { mix, pixel, type Box } from '../engine';
+import { CELLS, LAT, LON, ready, type Climate, type Weather } from './climate';
+import { hash } from './sky';
+import type { CameraBasis, TerrainCamera } from './terrain/camera';
+import { planetFrame, type Facing } from './turns';
+import { placeOnOrbit, type StarSystem, type Vec } from './universe';
+
+/** The gate: off, no storm is watched, ringed or named. */
+export const STORMS = { on: true };
+
+/** What a click on a storm's name sends the sky: this, then the name. */
+export const STORM_ACTION = 'storm:';
+
+/** The most storms watched on a planet at once, and how far apart two must be (radians). */
+const MOST = 3;
+const APART = 0.7;
+/** A storm is noticed from this much of it (the grid's storm, blurred over a cell each way) and over under this for `GRACE` steps. */
+const NOTICED = 0.14;
+const DIES = 0.07;
+const GRACE = 10;
+/** Steps of the weather (a tenth of a second at TIME 1) one must last before it is ringed and named. */
+const LASTS = 25;
+/** How far round its middle a storm's cells are looked for (radians), and the share of the way it is moved to them a step. */
+const REACH = 0.35;
+const MOVES = 0.2;
+/** The least and the most its ring is from its middle (radians). */
+const RING = { least: 0.15, most: 0.34 };
+/** Seconds for a ring to come in, to go when its storm is over, and to go when the storm was being ridden (so it can be read). */
+const COMES = 1.2;
+const GOES = 1.5;
+const GOES_RIDDEN = 4;
+/** A planet smaller than this on the screen (its radius, in cells) has no rings: they would be a knot of dots. */
+const LEAST_DISC = 20;
+/** The ride: seconds to take hold and to let go, how fast it may turn (radians a second), how fast it comes down (the log of its height a second). */
+const HOLD = 1;
+const LETS_GO = 1.6;
+const TURNS = 0.8;
+const DOWN = 1.1;
+/** How low it comes: a share of SKYLINE's nearness (down in the air's lights), and over TERRAIN's ground, in radii (under its cloud deck, 0.022 up). */
+const LOW_AIR = 0.6;
+const LOW_GROUND = 0.013;
+
+type Storm = {
+  name: string;
+  /** Its middle on the weather's grid, as a unit vector. */
+  x: number;
+  y: number;
+  z: number;
+  /** How far its ring is from its middle (radians), and its strongest cell (the grid's 0 to 1). */
+  size: number;
+  top: number;
+  /** Steps of the weather it has been watched for, and for how many on end it has been all but gone. */
+  seen: number;
+  weak: number;
+  over: boolean;
+  /** Ridden till it was over (a ride let go of by hand is not): its name says so. */
+  ridden: boolean;
+  /** How much of its ring and its name shows, 0 to 1. */
+  light: number;
+};
+type Ride = { storm: Storm; /** How firmly it holds, 0 to 1. */ grip: number; /** Still coming down. */ down: boolean; /** How nearly over it, 0 to 1. */ over: number };
+/** A storm's name as the page writes it: where (in cells), how much of it shows, and whether the view is riding it or it is over. */
+export type StormTag = { name: string; x: number; y: number; light: number; riding: boolean; over: boolean };
+
+export type Storms = {
+  /** Whose storms (`system * 16 + planet`; -1: none), and the step of its weather they were last looked at. */
+  key: number;
+  tick: number;
+  list: Storm[];
+  /** Where each named storm was, now and then, so one met again going back keeps its name. */
+  log: { tick: number; x: number; y: number; z: number; name: string }[];
+  ride: Ride | null;
+  /** Whether the planet was last drawn by TERRAIN, which lays the weather's grid the other way round from the disc. */
+  globe: boolean;
+  tags: StormTag[];
+  /** Each ring as last drawn (cells), for a click. */
+  rings: { storm: Storm; x: number; y: number; r: number }[];
+  /** Whether the page was last told of any. */
+  told: boolean;
+  /** The storm you are in, all round you (`stormAir`). */
+  air: Float32Array;
+};
+
+export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], rings: [], told: false, air: new Float32Array(0) });
+
+/* ================================================================== finding them */
+
+// Each cell of the grid as a unit vector (rows from the south pole, as `climate.ts` has them), and its share of the ground.
+const AT = new Float32Array(CELLS * 3);
+const SHARE = new Float32Array(CELLS);
+for (let j = 0; j < LAT; j += 1) {
+  const lat = -Math.PI / 2 + ((j + 0.5) * Math.PI) / LAT;
+  for (let i = 0; i < LON; i += 1) {
+    const lon = ((i + 0.5) * Math.PI * 2) / LON;
+    const k = j * LON + i;
+    AT[k * 3] = Math.cos(lat) * Math.cos(lon);
+    AT[k * 3 + 1] = Math.sin(lat);
+    AT[k * 3 + 2] = Math.cos(lat) * Math.sin(lon);
+    SHARE[k] = Math.cos(lat);
+  }
+}
+const soft = new Float32Array(CELLS);
+
+/** The grid's storm, each cell shared with those round it: a storm is a place, not a cell that flickers. */
+function soften(storm: Float32Array): void {
+  for (let j = 0; j < LAT; j += 1) {
+    for (let i = 0; i < LON; i += 1) {
+      let sum = 0;
+      let all = 0;
+      for (let dj = j === 0 ? 0 : -1; dj <= (j === LAT - 1 ? 0 : 1); dj += 1) {
+        for (let di = -1; di <= 1; di += 1) {
+          const weight = (dj === 0 ? 2 : 1) * (di === 0 ? 2 : 1);
+          sum += weight * storm[(j + dj) * LON + ((i + di + LON) % LON)];
+          all += weight;
+        }
+      }
+      soft[j * LON + i] = sum / all;
+    }
+  }
+}
+
+const cosTo = (k: number, s: { x: number; y: number; z: number }): number => AT[k * 3] * s.x + AT[k * 3 + 1] * s.y + AT[k * 3 + 2] * s.z;
+
+const FIRST = ['KA', 'VO', 'RE', 'MI', 'SU', 'TO', 'NE', 'DA', 'ZI', 'LO', 'HA', 'BE', 'OR', 'AL', 'IN', 'EL'];
+const LAST = ['RA', 'LIN', 'VEN', 'DO', 'SKA', 'NU', 'MIR', 'TA', 'GO', 'REL', 'NA', 'SHI', 'BO', 'VAR', 'KEN', 'SA'];
+
+/** A new storm's name: the one it had when it was last watched here, else one of its own. */
+function nameFor(storms: Storms, tick: number, k: number): string {
+  const taken = (name: string) => storms.list.some((one) => one.name === name);
+  let met = '';
+  let nearest = Math.cos(0.6);
+  for (const was of storms.log) if (Math.abs(was.tick - tick) <= 15 && cosTo(k, was) > nearest && !taken(was.name)) [met, nearest] = [was.name, cosTo(k, was)];
+  if (met !== '') return met;
+  for (let salt = 0; ; salt += 1) {
+    const name = FIRST[Math.floor(hash(storms.key, tick, k * 8 + salt) * FIRST.length)] + LAST[Math.floor(hash(storms.key, k, tick * 8 + salt) * LAST.length)];
+    if (!taken(name) || salt > 20) return name;
+  }
+}
+
+/** One look at the weather: each storm watched moved to where its cells are, those gone let go, new ones noticed. */
+function watch(storms: Storms, grid: Climate): void {
+  const steps = Number.isNaN(storms.tick) ? 1 : Math.min(GRACE, Math.abs(grid.tick - storms.tick));
+  soften(grid.storm);
+  for (const s of storms.list) {
+    if (s.over) continue;
+    let [x, y, z, mass, top, raw, wide] = [0, 0, 0, 0, 0, 0, 0];
+    for (let k = 0; k < CELLS; k += 1) {
+      if (cosTo(k, s) < Math.cos(REACH)) continue;
+      const weight = soft[k] * soft[k] * SHARE[k];
+      x += AT[k * 3] * weight;
+      y += AT[k * 3 + 1] * weight;
+      z += AT[k * 3 + 2] * weight;
+      mass += weight;
+      top = Math.max(top, soft[k]);
+      raw = Math.max(raw, grid.storm[k]);
+    }
+    s.seen += steps;
+    s.weak = top < DIES ? s.weak + steps : 0;
+    s.over = s.weak >= GRACE;
+    if (s.over || mass <= 0) continue;
+    for (let k = 0; k < CELLS; k += 1) if (soft[k] >= top * 0.6 && cosTo(k, s) >= Math.cos(REACH)) wide += SHARE[k];
+    const length = Math.hypot(x, y, z) || 1;
+    const part = 1 - (1 - MOVES) ** steps;
+    [x, y, z] = [s.x + (x / length - s.x) * part, s.y + (y / length - s.y) * part, s.z + (z / length - s.z) * part];
+    const l = Math.hypot(x, y, z) || 1;
+    [s.x, s.y, s.z] = [x / l, y / l, z / l];
+    // Round the cells more than half as strong as its strongest.
+    const size = Math.sqrt((wide * (Math.PI / LAT) * ((Math.PI * 2) / LON)) / Math.PI) * 1.1;
+    s.size += (Math.min(RING.most, Math.max(RING.least, size)) - s.size) * part;
+    s.top += (raw - s.top) * part;
+  }
+  // Two run together are one: the one ridden, else the one watched longer.
+  const ridden = storms.ride?.storm;
+  for (const a of storms.list) for (const b of storms.list) if (a !== b && b !== ridden && !a.over && !b.over && (a === ridden || a.seen >= b.seen) && a.x * b.x + a.y * b.y + a.z * b.z > Math.cos(0.3)) b.over = true;
+  while (storms.list.filter((s) => !s.over).length < MOST) {
+    let best = -1;
+    for (let k = 0; k < CELLS; k += 1) if (soft[k] >= NOTICED && (best < 0 || soft[k] > soft[best]) && storms.list.every((s) => cosTo(k, s) < Math.cos(APART))) best = k;
+    if (best < 0) break;
+    storms.list.push({ name: nameFor(storms, grid.tick, best), x: AT[best * 3], y: AT[best * 3 + 1], z: AT[best * 3 + 2], size: RING.least, top: grid.storm[best], seen: 0, weak: 0, over: false, ridden: false, light: 0 });
+  }
+  if (grid.tick % 10 === 0) {
+    for (const s of storms.list) if (!s.over && s.seen >= LASTS) storms.log.push({ tick: grid.tick, x: s.x, y: s.y, z: s.z, name: s.name });
+    if (storms.log.length > 400) storms.log.splice(0, storms.log.length - 400);
+  }
+}
+
+type Follows = { system: number; planet: number; arrive: number };
+
+/** A step (a sixtieth of a second): the followed planet's storms watched, their rings coming in or going. */
+export function stepStorms(storms: Storms, weather: Weather, visit: Follows | null, clock: number): void {
+  const key = STORMS.on && visit !== null && visit.planet >= 0 ? visit.system * 16 + visit.planet : -1;
+  if (key !== storms.key) Object.assign(storms, makeStorms(), { key, told: storms.told });
+  if (key < 0 || visit === null || visit.arrive < 1) return;
+  for (const s of storms.list) {
+    if (s.over) s.light = Math.max(0, s.light - 1 / 60 / (s.ridden ? GOES_RIDDEN : GOES));
+    else if (s.seen >= LASTS) s.light = Math.min(1, s.light + 1 / 60 / COMES);
+  }
+  storms.list = storms.list.filter((s) => !s.over || s.light > 0);
+  const grid = weather.grids.get(key);
+  // (Its air taken away in EDIT, or the weather off: every storm with it.)
+  if (grid === undefined) for (const s of storms.list) s.over = true;
+  if (!ready(grid, clock, visit.planet) || grid.tick === storms.tick) return;
+  watch(storms, grid);
+  storms.tick = grid.tick;
+}
+
+/* ================================================================== where they are */
+
+const on: Vec = { x: 0, y: 0, z: 0 };
+/**
+ * A spot of the weather's grid (a unit vector) on the planet, in the planet's own frame, where its clouds are drawn: the
+ * grid's sun laid over the planet's (`sunX`, `sunZ`: toward it). TERRAIN's globe and the plain disc lay the grid's columns
+ * opposite ways round from there (`globe.ts` cloudAt, `closeup.ts` cloudDisc); the ring follows the one that drew the planet.
+ */
+function onGround(x: number, y: number, z: number, grid: Climate, sunX: number, sunZ: number, globe: boolean): Vec {
+  const across = Math.hypot(x, z);
+  const from = Math.atan2(z, x) - grid.sunAt;
+  const lon = Math.atan2(sunZ, sunX) + (globe ? from : -from);
+  on.x = across * Math.cos(lon);
+  on.y = -y;
+  on.z = across * Math.sin(lon);
+  return on;
+}
+
+/** The universe's own frame as a facing frame (x right, y down, z away). */
+const FACE: Facing = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
+const M = new Float64Array(9);
+const orbit: Vec = { x: 0, y: 0, z: 0 };
+/** What the ride reads of the sky: the systems, the world's clock and the orbits' time. */
+export type Sky = { systems: readonly StarSystem[]; weather: Weather; clock: number; time: number };
+
+/** Where the ridden storm is in the planet's own frame now (and `M` the planet's frame in the universe's); null: not known. */
+function riddenAt(storms: Storms, sky: Sky, globe: boolean): Vec | null {
+  const grid = sky.weather.grids.get(storms.key);
+  const [system, planet] = [storms.key >> 4, storms.key & 15];
+  const rail = sky.systems[system]?.planets[planet];
+  if (grid === undefined || rail === undefined || storms.ride === null) return null;
+  placeOnOrbit(rail, sky.time, orbit);
+  planetFrame(M, 0, sky.systems, system, planet, sky.clock, sky.time, FACE);
+  const [sx, sy, sz] = [-orbit.x, orbit.y, -orbit.z];
+  const s = storms.ride.storm;
+  return onGround(s.x, s.y, s.z, grid, M[0] * sx + M[1] * sy + M[2] * sz, M[6] * sx + M[7] * sy + M[8] * sz, globe);
+}
+
+/* ================================================================== riding one */
+
+/** A hand, or another key, takes the view back from the ride. */
+function letGo(storms: Storms): void {
+  if (storms.ride !== null) storms.ride.storm.ridden = false;
+  storms.ride = null;
+}
+
+/** The ride's hold this step: easing in, easing off once its storm is over; null when there is none (any more). */
+function holdOf(storms: Storms, taken: boolean): Ride | null {
+  if (taken) letGo(storms);
+  const ride = storms.ride;
+  if (ride === null) return null;
+  ride.grip = ride.storm.over ? ride.grip - 1 / 60 / LETS_GO : Math.min(1, ride.grip + 1 / 60 / HOLD);
+  if (ride.grip <= 0) storms.ride = null;
+  return storms.ride;
+}
+
+/** The share of an angle `off` still to go that a step turns, `high` radii over the ground (slower the lower: the ground flies past). */
+const turnShare = (off: number, grip: number, high: number): number => (off < 1e-6 ? 0 : Math.min(1, (Math.min(off * 2.2, TURNS, 3.2 * high) * grip) / 60 / off));
+/** How nearly over the storm a view `off` radians from it is: it comes down only as it gets there. */
+const overIt = (off: number): number => Math.max(0, 1 - off / 0.5);
+
+/**
+ * The orbit's camera riding (a step of the visit): its heading and pitch turned to stand over the storm, its zoom brought down
+ * into the air. `skyline`: the zoom that puts it at SKYLINE. `taken`: a hand is turning the view, which ends the ride.
+ */
+export function rideOrbit(storms: Storms, sky: Sky, visit: { yaw: number; pitch: number; zoom: number; shown: number }, skyline: number, pitchMost: number, taken: boolean): void {
+  const ride = holdOf(storms, taken);
+  if (ride === null) return;
+  const at = riddenAt(storms, sky, storms.globe);
+  if (at === null) return;
+  // Out of the planet's frame into the universe's (the frame's y is down).
+  const [ux, uy, uz] = [M[0] * at.x + M[3] * at.y + M[6] * at.z, -(M[1] * at.x + M[4] * at.y + M[7] * at.z), M[2] * at.x + M[5] * at.y + M[8] * at.z];
+  const yaw = Math.atan2(-ux, -uz);
+  const pitch = Math.max(-pitchMost, Math.min(pitchMost, Math.asin(Math.max(-1, Math.min(1, -uy)))));
+  const across = Math.atan2(Math.sin(yaw - visit.yaw), Math.cos(yaw - visit.yaw));
+  const up = pitch - visit.pitch;
+  const off = Math.hypot(across * Math.cos(visit.pitch), up);
+  const near = visit.shown / Math.max(1e-9, skyline);
+  const high = near >= 1 ? 1.1 * near - 1 : 0.1 * near;
+  const share = turnShare(off, ride.grip, high);
+  visit.yaw += across * share;
+  visit.pitch += up * share;
+  ride.over = overIt(off);
+  if (!ride.down) return;
+  const left = Math.log((skyline * LOW_AIR) / visit.zoom);
+  if (left > -0.01) ride.down = false;
+  // (Down to SKYLINE its nearness to the middle goes slower and slower, so its height over the ground comes down evenly.)
+  else visit.zoom *= Math.exp(Math.max(left, (-DOWN / 60) * ride.grip * ride.over * (near >= 1 ? high / (1 + high) : 1)));
+}
+
+/** Turns a vector about a unit axis. */
+function turn(v: Float64Array, ax: number, ay: number, az: number, angle: number): void {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const k = (ax * v[0] + ay * v[1] + az * v[2]) * (1 - c);
+  const [x, y, z] = [v[0] * c + (ay * v[2] - az * v[1]) * s + ax * k, v[1] * c + (az * v[0] - ax * v[2]) * s + ay * k, v[2] * c + (ax * v[1] - ay * v[0]) * s + az * k];
+  [v[0], v[1], v[2]] = [x, y, z];
+}
+
+/** TERRAIN's camera riding, near a rocky world of OMEGA's: the same, over its ground and down under its clouds. True while it rides. */
+export function rideGround(storms: Storms, sky: Sky, c: TerrainCamera, taken: boolean): boolean {
+  const ride = holdOf(storms, taken);
+  if (ride === null) return false;
+  const at = riddenAt(storms, sky, true);
+  if (at === null) return true;
+  const g = c.gAim;
+  const [ax, ay, az] = [g[1] * at.z - g[2] * at.y, g[2] * at.x - g[0] * at.z, g[0] * at.y - g[1] * at.x];
+  const sin = Math.hypot(ax, ay, az);
+  const off = Math.atan2(sin, g[0] * at.x + g[1] * at.y + g[2] * at.z);
+  if (sin > 1e-9) {
+    const angle = off * turnShare(off, ride.grip, Math.exp(c.lh));
+    for (const v of [c.gAim, c.tAim]) turn(v, ax / sin, ay / sin, az / sin, angle);
+  }
+  // (Never left to drift over the land by itself meanwhile.)
+  c.idle = 0;
+  ride.over = overIt(off);
+  if (ride.down) {
+    const left = Math.log(LOW_GROUND) - c.lhAim;
+    if (left > -0.01) ride.down = false;
+    else c.lhAim += Math.max(left, (-DOWN / 60) * ride.grip * ride.over);
+  }
+  return true;
+}
+
+/** Sets off for a storm (again, for the one already ridden: down to it from wherever the view is now). */
+function rideTo(storms: Storms, storm: Storm): boolean {
+  if (storms.ride?.storm === storm) storms.ride.down = true;
+  else {
+    letGo(storms);
+    storms.ride = { storm, grip: 0, down: true, over: 0 };
+    storm.ridden = true;
+  }
+  return true;
+}
+
+const HEIGHTS = new Set(['wheel-in', 'wheel-out', 'zoom-in', 'zoom-out']);
+const LETS = new Set(['left', 'right', 'up', 'down', 'wide', 'follow', 'next', 'nearest', 'big', 'unseen']);
+
+/**
+ * A key of the sky's, before it does anything else: a storm's name rides it, FOLLOW rides the strongest one named here (pressed
+ * again it goes on round the planets, as ever), the wheel takes over the ride's height, and any other way of moving the view
+ * ends it. True when the key was the storms' alone.
+ */
+export function stormAct(storms: Storms, action: string, visit: Follows | null): boolean {
+  const here = visit !== null && visit.arrive >= 1 && storms.key === visit.system * 16 + visit.planet;
+  const named = here ? storms.list.filter((s) => !s.over && s.seen >= LASTS) : [];
+  if (action.startsWith(STORM_ACTION)) {
+    const asked = named.find((s) => s.name === action.slice(STORM_ACTION.length));
+    if (asked !== undefined) rideTo(storms, asked);
+    return true;
+  }
+  if (action === 'follow' && storms.ride === null && named.length > 0) return rideTo(storms, named.reduce((best, s) => (s.top > best.top ? s : best)));
+  if (HEIGHTS.has(action) && storms.ride !== null) storms.ride.down = false;
+  if (LETS.has(action)) letGo(storms);
+  return false;
+}
+
+/** A click on the planet: the storm whose ring it landed in (the nearest) is ridden. False: none there. */
+export function stormUnder(storms: Storms, x: number, y: number): boolean {
+  let best: Storm | null = null;
+  let bestGap = Infinity;
+  for (const ring of storms.rings) {
+    const gap = Math.hypot(ring.x - x, ring.y - y);
+    if (!ring.storm.over && gap <= ring.r + 2 && gap < bestGap) [best, bestGap] = [ring.storm, gap];
+  }
+  return best !== null && rideTo(storms, best);
+}
+
+/**
+ * The weather the air's lights and sounds read (`sky.ts`): riding, the storm is all round you (what is in sight from in there is
+ * all inside it), as strong as it is at its strongest, so its lightning flickers about you; else the planet's, untouched.
+ */
+export function stormAir(storms: Storms, grid: Climate): Climate {
+  const ride = storms.ride;
+  if (ride === null) return grid;
+  if (storms.air.length !== CELLS) storms.air = new Float32Array(CELLS);
+  storms.air.fill(ride.storm.top * ride.grip * ride.over);
+  return { ...grid, storm: storms.air };
+}
+
+/* ================================================================== drawing them */
+
+/** The planet as it was just drawn: its disc (cells), the angle it is seen to, its frame and its light, and how it was drawn. */
+export type StormView = {
+  cx: number;
+  cy: number;
+  r: number;
+  cap: number;
+  frame: ArrayLike<number>;
+  lx: number;
+  ly: number;
+  lz: number;
+  globe: boolean;
+  /** Through TERRAIN's camera (in the planet's frame) instead of as a disc, with half the screen's height as an angle. */
+  camera: CameraBasis | null;
+  fovHalf: number;
+  /** Where the bare patch of desk is, for the name of the storm you are in. */
+  aim: { x: number; y: number; r: number };
+  /** Where the windows are: no name is written over one. */
+  solids: readonly Box[];
+};
+
+const seen = { x: 0, y: 0 };
+/** Where a spot of the ground (a unit vector, the planet's frame) is on the screen; false when it is round the far side. */
+function project(v: StormView, w: number, h: number, qx: number, qy: number, qz: number): boolean {
+  const b = v.camera;
+  if (b !== null) {
+    // Past the horizon, or behind the view.
+    if (qx * b.px + qy * b.py + qz * b.pz < 1) return false;
+    const [dx, dy, dz] = [qx - b.px, qy - b.py, qz - b.pz];
+    const depth = dx * b.fx + dy * b.fy + dz * b.fz;
+    if (depth <= 1e-6) return false;
+    const scale = h / 2 / Math.tan(v.fovHalf) / depth;
+    seen.x = w / 2 + (dx * b.rx + dy * b.ry + dz * b.rz) * scale;
+    seen.y = h / 2 + (dx * b.dx + dy * b.dy + dz * b.dz) * scale;
+    return true;
+  }
+  const f = v.frame;
+  const [gx, gy, gz] = [f[0] * qx + f[3] * qy + f[6] * qz, f[1] * qx + f[4] * qy + f[7] * qz, f[2] * qx + f[5] * qy + f[8] * qz];
+  // As `closeup.ts` makeCap spreads the part in sight over the disc: an even share of the angle for each share of the radius's.
+  const angle = Math.acos(Math.max(-1, Math.min(1, -gz)));
+  if (angle > v.cap) return false;
+  const out = Math.sin(angle / (v.cap / (Math.PI / 2))) / Math.max(1e-9, Math.hypot(gx, gy));
+  seen.x = v.cx + gx * out * v.r;
+  seen.y = v.cy + gy * out * v.r;
+  return true;
+}
+
+/** Light words on a dark sky, dark dots on a bright cloud: either way a faint one. */
+const lumOf = (c: number): number => ((c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11) / 255;
+
+/** Whether a name starting there (about thirty cells of it) is clear of every window. */
+const clear = (solids: readonly Box[], x: number, y: number): boolean => !solids.some((box) => x < box.x1 && x + 30 > box.x0 && y < box.y1 + 1 && y > box.y0 - 1);
+
+/** The rings of the storms of the planet just drawn, and where their names go. */
+export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array, w: number, h: number, white: number, view: StormView): void {
+  storms.tags = [];
+  storms.rings = [];
+  storms.globe = view.globe;
+  const grid = weather.grids.get(storms.key);
+  if (grid === undefined || (view.camera === null && view.r < LEAST_DISC)) return;
+  const f = view.frame;
+  const [sunX, sunZ] = [f[0] * view.lx + f[1] * view.ly + f[2] * view.lz, f[6] * view.lx + f[7] * view.ly + f[8] * view.lz];
+  const black = pixel(0, 0, 0);
+  // The strongest one round the far side: named at the planet's edge when none is in sight, so there is always one to go to.
+  let hid: { s: Storm; x: number; y: number } | null = null;
+  for (const s of storms.list) {
+    if (s.light <= 0) continue;
+    const riding = storms.ride?.storm === s || (s.over && s.ridden);
+    const { x: qx, y: qy, z: qz } = onGround(s.x, s.y, s.z, grid, sunX, sunZ, view.globe);
+    // Two ways along the ground from its middle, square to each other.
+    const flat = Math.hypot(qx, qz);
+    const [ax, ay, az] = flat < 1e-4 ? [1, 0, 0] : [-qz / flat, 0, qx / flat];
+    const [bx, by, bz] = [qy * az - qz * ay, qz * ax - qx * az, qx * ay - qy * ax];
+    const [cos, sin] = [Math.cos(s.size), Math.sin(s.size)];
+    const spot = (turned: number): boolean => {
+      const [c, d] = [Math.cos(turned) * sin, Math.sin(turned) * sin];
+      return project(view, w, h, qx * cos + ax * c + bx * d, qy * cos + ay * c + by * d, qz * cos + az * c + bz * d);
+    };
+    const middle = project(view, w, h, qx, qy, qz);
+    const [mx, my] = [seen.x, seen.y];
+    let reach = 0;
+    if (middle) for (let n = 0; n < 8; n += 1) if (spot((n * Math.PI) / 4)) reach = Math.max(reach, Math.hypot(seen.x - mx, seen.y - my));
+    // A dot every few cells (in twelves, so the count hardly ever changes as it grows).
+    const dots = Math.min(96, Math.max(12, Math.round((reach * Math.PI * 2) / 4.5 / 12) * 12));
+    let [tagX, tagY, best] = [NaN, NaN, -Infinity];
+    for (let n = 0; n < dots; n += 1) {
+      if (!spot((n * Math.PI * 2) / dots)) continue;
+      const [x, y] = [Math.floor(seen.x), Math.floor(seen.y)];
+      if (seen.x - seen.y > best) [tagX, tagY, best] = [seen.x, seen.y, seen.x - seen.y];
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const i = y * w + x;
+      pixels[i] = mix(pixels[i], lumOf(pixels[i]) > 0.55 ? black : white, 0.85 * s.light);
+    }
+    if (middle && !s.over) storms.rings.push({ storm: s, x: mx, y: my, r: reach });
+    // Its name by the ring's top right; in it, with the ring wide round you or past the horizon, in the upper part of the desk's bare patch.
+    if (riding && (!middle || Number.isNaN(tagX) || reach > view.aim.r * 0.7 || tagX >= w - 2 || tagY <= 2)) [tagX, tagY] = [view.aim.x, view.aim.y - view.aim.r * 0.55];
+    else if (!middle || Number.isNaN(tagX)) {
+      const [ex, ey] = [f[0] * qx + f[3] * qy + f[6] * qz, f[1] * qx + f[4] * qy + f[7] * qz];
+      const edge = view.r / Math.max(1e-6, Math.hypot(ex, ey));
+      if (view.camera === null && !s.over && (hid === null || s.top > hid.s.top)) hid = { s, x: view.cx + ex * edge, y: view.cy + ey * edge };
+      continue;
+    }
+    if (riding || clear(view.solids, tagX, tagY)) storms.tags.push({ name: s.name, x: tagX, y: tagY, light: s.light, riding, over: s.over });
+  }
+  if (hid !== null && storms.tags.length === 0 && clear(view.solids, hid.x, hid.y)) storms.tags.push({ name: hid.s.name, x: hid.x, y: hid.y, light: hid.s.light * 0.7, riding: false, over: false });
+}
+
+/** What the page is sent (`Engine.marks`): `base` (OMEGA's crash marks, when it has any to send) with the storms' names; undefined: nothing new. */
+export function stormMarks(storms: Storms | undefined, base?: unknown, mode = 'off'): unknown {
+  const tags = storms?.tags ?? [];
+  if (storms === undefined || (tags.length === 0 && !storms.told)) return base;
+  storms.told = tags.length > 0;
+  return { mode, now: 0, rate: 1, marks: [], ...(base as object | undefined), storms: tags };
+}

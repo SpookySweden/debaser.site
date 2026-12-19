@@ -8,6 +8,7 @@ import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrash
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { ageStars, attendTo, bodyUnder, galaxyCameraOf, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { stormMarks } from '../starfieldplus/storms';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
@@ -2119,7 +2120,8 @@ export const omegaEngine: Engine<OmegaState> = {
     return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), rulerReading(state, values), ...paceReadings()];
   },
   card: cardOmega,
-  marks: marksOmega,
+  // (And STARFIELDPLUS's storms' names, on a planet followed: `../starfieldplus/storms.ts`.)
+  marks: (state, values, env) => stormMarks(state.rung === 'galaxy' ? state.galaxy?.storms : undefined, marksOmega(state, values, env), state.crashes ?? 'smart'),
   scene: (state) => {
     if (state.sceneDue !== true) return undefined;
     state.sceneDue = false;

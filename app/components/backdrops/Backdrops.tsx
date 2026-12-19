@@ -13,6 +13,7 @@ import { starfieldplusEngine } from '../../lib/backdrops/starfieldplus/sim';
 import CanvasBackdrop from './CanvasBackdrop';
 import CyclicalReadout from './CyclicalReadout';
 import SkySound from './SkySound';
+import StormTags from './StormTags';
 
 /**
  * The simulated backgrounds (SPEC-backgrounds.md), each drawn only while it is the one chosen in PREFERENCES > BACKGROUND. One
@@ -54,6 +55,7 @@ export default function Backdrops() {
       <Contained name="the MYSTIFY background"><CanvasBackdrop engine={mystifyEngine} /></Contained>
       <Contained name="the OMEGA background"><CanvasBackdrop engine={omegaEngine} /></Contained>
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
+      <Contained name="the storms' names"><StormTags /></Contained>
       <Contained name="the sky's sound"><SkySound /></Contained>
     </>
   );
