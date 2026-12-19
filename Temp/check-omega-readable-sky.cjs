@@ -83,8 +83,10 @@ const load = (file) => {
   let t = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   if (path.basename(file) === 'sim.ts' && path.dirname(file) === APP) {
     for (const [from, to] of [...(plant ? [[plant[0], () => plant[1]]] : []), ...HOOKS]) {
-      assert.equal(t.split(from).length, 2, `one place for: ${from.slice(0, 70)}`);
-      t = t.replace(from, () => to(from));
+      // (The glares are drawn in two places since RT1: a far sun's, and the cross of the sun you are in. Both are read, and both are planted.)
+      const places = from.includes('GLARE_CELLS') ? 2 : 1;
+      assert.equal(t.split(from).length - 1, places, `${places} place(s) for: ${from.slice(0, 70)}`);
+      t = t.split(from).join(to(from));
     }
   }
   const js = ts.transpileModule(t, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
@@ -176,7 +178,9 @@ on(true);
 
 claim('3. A CELL OF ITS OWN: every world and moon under half a cell is there at its place in its own ink, at 0.55 or more, over any gas', () => {
   let [worlds, moons, halo, crossed] = [0, 0, 0, 0];
-  for (const [where, out] of [[OPEN, 0], [SMALL, 0.5], [SMALL, 1], [GIANT, 0.5], [GIANT, 0.8], [GIANT, 1], [MID, 0.9], [MID, 1], [MANY, 0.75], [MANY, 1]]) {
+  // (The system band too, as it opens and a little rolled out: at the narrower width a world is under half a cell only there.)
+  const bands = [OPEN, SMALL].flatMap(([k]) => [0, 0.06, 0.12, 0.2].map((out) => [[k, -1], out]));
+  for (const [where, out] of [...bands, [SMALL, 0.5], [SMALL, 1], [GIANT, 0.5], [GIANT, 0.8], [GIANT, 1], [MID, 0.9], [MID, 1], [MANY, 0.75], [MANY, 1]]) {
     const state = visit(V, where, out);
     const S = draw(state, V, colours);
     for (const b of S.bodies) {
@@ -194,6 +198,7 @@ claim('3. A CELL OF ITS OWN: every world and moon under half a cell is there at 
     for (const m of S.moons) {
       if (m.system !== where[0] || m.shown < 0.99 || m.x < 0 || m.x >= W || m.y < 0 || m.y >= H) continue;
       if (S.moons.some((o) => o !== m && o.x === m.x && o.y === m.y) || S.bodies.some((b) => Math.hypot(b.x - 0.5 - m.x, b.y - 0.5 - m.y) < b.r + 1)) continue;
+      if (S.rings.some((r) => r.ink !== m.ink && r.x.some((rx, d) => d < r.dots && r.depth[d] > 0 && Math.floor(rx) === m.x && Math.floor(r.y[d]) === m.y))) { crossed += 1; continue; } // (another's rail on it, as for the worlds)
       const [f, off] = shareOf(S.pic[m.y * W + m.x], m.ink);
       assert.ok(f >= 0.53 && off <= 14, `a small world's moon at ${m.x},${m.y} (system ${where[0]}, out ${out}): ${f.toFixed(2)} of its ink, ${off.toFixed(0)} off its hue`);
       halo += 1;

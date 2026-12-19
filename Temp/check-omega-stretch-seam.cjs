@@ -47,7 +47,8 @@ const ok = (yes, what) => {
   console.log(`  ${yes ? 'ok  ' : 'FAIL'} ${what}`);
 };
 
-ok(S.RATIOS.STARS === 211 && S.RATIOS.SUN === 1 && S.RATIOS.MOONS === 1, `3. as shipped STARS 211 (G1 on), SUN 1, MOONS 1 (${JSON.stringify(S.RATIOS)})`);
+// (SCALE-STRETCH 17.1: SUN widens a system's orbits and MOONS a world's moons, on since 2026-12-19 at stretch.ts's one number, SUN_WIDTH 4.)
+ok(S.RATIOS.STARS === 211 && S.SUN_WIDTH === 4 && S.RATIOS.SUN === S.SUN_WIDTH && S.RATIOS.MOONS === S.MOONS_WIDTH, `3. as shipped STARS 211 (G1 on), SUN and MOONS at their width on, 4 (${JSON.stringify(S.RATIOS)})`);
 
 const arrive = (state) => {
   for (let n = 0; n < 1200 && state.visit.arrive < 1; n += 1) engine.step(state, V, env, 1 / 60);
