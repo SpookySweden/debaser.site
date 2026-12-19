@@ -111,7 +111,7 @@ const room = { hostId: 'host', endedAt: null, addMode: 'anyone' };
   assert.match(roomPage, /const hasCog = \(user !== null && mayEditRoom\(room, read\.crowns, user\.id, live\)\) \|\| \(visitorRoom && mainRoomHost\);/, 'the cog is only for those who may use it, and a visitor in their own room');
   assert.equal((roomPage.match(/data-room-settings-key/g) ?? []).length, 2, 'it is drawn in two places');
   assert.match(roomPage, /\{hasCog \? \(\s*<button[\s\S]{0,600}data-room-settings-key>/, 'in the chat column, for them only');
-  assert.match(roomPage, /\{hasCog && [\s\S]{0,200}createPortal\([\s\S]{0,900}data-room-settings-key="title"/, 'and on the title line, for them only');
+  assert.match(roomPage, /\{chatFolded && hasCog && cogTarget !== null\s*\?\s*createPortal\(\s*<button[\s\S]{0,900}data-room-settings-key="title"/, 'and on the title line, for them only');
   assert.match(roomPage, /aria-label="Room settings"/, 'and is named for a screen reader');
   const windowFile = fs.readFileSync('app/components/RoomSettingsWindow.tsx', 'utf8');
   assert.match(windowFile, /unsaved \? setState\(\{ kind: 'asking' \}\) : onClose\(\)/, 'unsaved words ask before the window closes');
