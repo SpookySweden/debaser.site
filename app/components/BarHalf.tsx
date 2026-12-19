@@ -93,7 +93,6 @@ export function BarHalf({
             glyph={floating ? '↙' : '↗'}
             onClick={() => toggleBarFloat(name)}
             aria-label={floating ? 'Dock the bar back on the foot' : 'Float the bar like a window'}
-            aria-pressed={floating}
             title={floating ? 'Dock the bar' : 'Float the bar'}
             data-bar-float-key=""
             says={floating ? 'Puts the bar back on the foot of the screen.' : 'Lifts the bar off the foot so it floats like a window.'}

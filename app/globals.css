@@ -4104,6 +4104,8 @@ html[data-theme='signal'] .title-line {
 .bars-slot[data-bar-floating] > [data-bar-body] {
   z-index: var(--z-index-float);
   height: auto;
+  /* An opaque face, so what stands behind a floating bar (a playing video, the other bar) never shows through its words. */
+  background-color: var(--color-paper);
   border: var(--border-width-line) solid var(--color-ink);
   box-shadow: 4px 4px 0 var(--color-ink);
 }
@@ -4149,6 +4151,12 @@ html[data-theme='signal'] .title-line {
 .bars-resize:hover,
 .bars-resize:focus-visible {
   background: color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+/* The house ring on whatever the keyboard is on: the name strip and the edges. */
+.bars-foot [data-bar-grip]:focus-visible,
+.bars-resize:focus-visible {
+  outline: var(--border-width-line) dotted var(--color-focus-ring);
+  outline-offset: 1px;
 }
 .bars-foot [data-bar-grip]:hover {
   border-color: var(--color-ink);

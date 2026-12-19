@@ -4,8 +4,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { useEdgeReserve } from '../lib/ui/use-edge-reserve';
 import {
   barFloatState,
+  chooseFirstPlace,
+  firstPlace,
   fitPlace,
   FLOAT_DEFAULT_W,
+  FLOAT_MIN_W,
   followPointer,
   halfAt,
   keepFloat,
@@ -20,6 +23,7 @@ import {
   type BarKey,
 } from '../lib/ui/bar-float';
 import { layoutTop } from '../lib/ui/window-layout';
+import { footFloor } from '../lib/ui/use-float-frame';
 import { installModulesBarStore } from '../lib/ui/bar-float-store';
 import {
   barLayoutState,
@@ -64,6 +68,19 @@ const CARRY_AFTER = 6;
 // The bars' places are kept as the dock's choices are (the saved module choices), from the first foot that stands.
 installModulesBarStore();
 
+/**
+ * How far up from the bottom the docked bar(s) and the dock reach: a floating bar never stands in that band, because the dock (the same layer,
+ * mounted later) is drawn over whatever is there. The floor the floating video keeps (`footFloor`), and the dock's own top.
+ */
+function reserveNow(): number {
+  const dock = document.querySelector<HTMLElement>('[data-dock]');
+  const dockReach = dock === null ? 0 : Math.max(0, window.innerHeight - dock.getBoundingClientRect().top);
+  return Math.ceil(Math.max(footFloor(), dockReach));
+}
+
+/** Bars lifted off the foot by the keyboard (or the FLOAT key) since the focus came to them: ESC on their name puts them back. */
+const lifted = new Set<BarKey>();
+
 /** The foot's own hands for the keys on the bars (FLOAT/DOCK, arrows), set while a foot is drawn. */
 let footApi: { toggle: (name: BarKey) => void; nudge: (name: BarKey, dx: number, dy: number) => void; widen: (name: BarKey, dx: number) => void } | null = null;
 
@@ -80,11 +97,17 @@ export function nudgeBar(name: BarKey, dx: number, dy: number): void {
 /**
  * The keys on a bar's name strip, which every bar has (SPEC rule: everything the mouse does has a key). ENTER or SPACE: a docked bar is
  * lifted off the foot and floats; a floating bar docks again. A floating bar: the ARROWS move it, SHIFT with LEFT or RIGHT makes it
- * narrower or wider (its left edge stays, the bar's height is its own frame), ESC leaves the strip. Side by side on the foot: LEFT or RIGHT
+ * narrower or wider (its left edge stays, the bar's height is its own frame), ESC puts a bar just lifted back on the foot. Side by side on the foot: LEFT or RIGHT
  * swaps the two. The words for these are on screen while the strip has the focus (`BarKeyHint`).
  */
 export function barGripKey(event: React.KeyboardEvent, name: BarKey, state: { floating: boolean; swap: boolean }): void {
   const key = event.key;
+  // ESC puts a bar that was just lifted back in its dock spot (the SPEC: "Esc while carrying puts it back"), as it does for a bar carried by the mouse.
+  if (key === 'Escape' && state.floating && lifted.has(name)) {
+    event.preventDefault();
+    toggleBarFloat(name);
+    return;
+  }
   if (key === 'Enter' || key === ' ') {
     event.preventDefault();
     toggleBarFloat(name);
@@ -226,9 +249,11 @@ export default function BarsFoot({ personal, room }: Props) {
       if (slot !== null && slot.offsetHeight > 0) footHeight.current = Math.max(footHeight.current, slot.offsetHeight);
     }
   }, []);
+  // The bars' own height is read when a bar comes or goes (and on a press and a float), not on every redraw.
+  const standing = `${personal !== null}${room !== null}`;
   useLayoutEffect(() => {
     measure();
-  });
+  }, [measure, standing]);
 
   /** The half order that puts `name` in `half`. */
   const orderFor = (name: BarName, half: 0 | 1): 'personal-left' | 'room-left' => ((name === 'personal') === (half === 0) ? 'personal-left' : 'room-left');
@@ -263,11 +288,6 @@ export default function BarsFoot({ personal, room }: Props) {
         swapBars();
         return;
       }
-      if (!dockedNow(other)) {
-        // Alone on the foot: the half it is over is the half it takes next time another bar docks; the body just follows sideways.
-        const want = orderFor(state.name, halfAt(state.x, vp.w));
-        if (want !== barLayoutState().order) setBarOrder(want);
-      }
       // The body lifts and follows sideways; its slot stays where it is, outlined, as the space it will land in.
       const clampX = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
       const dx = state.x - state.grab.x - (box.left + slot.offsetLeft);
@@ -276,7 +296,7 @@ export default function BarsFoot({ personal, room }: Props) {
     }
     // Anywhere else: the bar is a floating window and follows the pointer.
     body.style.transform = '';
-    setBar(state.name, followPointer({ x: state.x, y: state.y }, state.grab, state.w, vp, topLimit(), state.h), false);
+    setBar(state.name, followPointer({ x: state.x, y: state.y }, state.grab, state.w, vp, topLimit(), state.h, reserveNow()), false);
   }, []);
 
   useLayoutEffect(() => {
@@ -293,9 +313,15 @@ export default function BarsFoot({ personal, room }: Props) {
       setBarOrder(state.was);
       restoreBar(state.name, state.wasFloat);
     } else if (state.live) {
-      // Let go: docked stays docked (kept), floating keeps its place.
-      if (barFloatState()[state.name].mode === 'docked') setBar(state.name, null, true);
-      else keepFloat();
+      // Let go: docked stays docked (kept) in the half it was let go over when it is alone on the foot; floating keeps its place and leaves the order as it was.
+      if (barFloatState()[state.name].mode === 'docked') {
+        setBar(state.name, null, true);
+        const other = state.name === 'personal' ? 'room' : 'personal';
+        if (!dockedNow(other)) setBarOrder(orderFor(state.name, halfAt(state.x, window.innerWidth)));
+      } else {
+        setBarOrder(state.was);
+        keepFloat();
+      }
     }
     if (state.live) {
       setBarCarrying(null);
@@ -333,7 +359,11 @@ export default function BarsFoot({ personal, room }: Props) {
       event.preventDefault();
       const from = event.clientX;
       const height = bodyHeight(name);
-      const move = (e: PointerEvent) => setBar(name, resizeEdge(start, edge, e.clientX - from, viewport(), topLimit(), height), false);
+      const move = (e: PointerEvent) => {
+        // A button let go outside the window (ALT+TAB mid-drag) must not leave the edge following the pointer.
+        if ((e.buttons & 1) === 0) return up();
+        setBar(name, resizeEdge(start, edge, e.clientX - from, viewport(), topLimit(), height, reserveNow()), false);
+      };
       const up = () => {
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
@@ -371,6 +401,11 @@ export default function BarsFoot({ personal, room }: Props) {
     const move = (e: PointerEvent) => {
       const state = carry.current;
       if (state === null) return;
+      // The button was let go where this window could not hear it: the carry ends here, as a let-go.
+      if (state.live && e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+        finish(false);
+        return;
+      }
       state.x = e.clientX;
       state.y = e.clientY;
       if (!state.live) {
@@ -386,6 +421,7 @@ export default function BarsFoot({ personal, room }: Props) {
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('keydown', key, true);
+      window.removeEventListener('blur', cancel);
       endCarry(put);
     };
     const up = () => finish(false);
@@ -401,6 +437,7 @@ export default function BarsFoot({ personal, room }: Props) {
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
     window.addEventListener('keydown', key, true);
+    window.addEventListener('blur', cancel);
   };
 
   // The keys on the bars: FLOAT / DOCK, arrows on a floating name strip, arrows on an edge.
@@ -409,8 +446,20 @@ export default function BarsFoot({ personal, room }: Props) {
       toggle(name) {
         const element = foot.current;
         const slot = element?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
+        // What has the keyboard now, so it can be found again in whatever the bar is redrawn as (a lone bar is drawn in another frame when it floats).
+        const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const hadKey = active?.closest('[data-bar-float-key]') !== null && active?.closest('[data-bar-float-key]') !== undefined;
+        const hadGrip = active?.closest('[data-bar-grip]') !== null && active?.closest('[data-bar-grip]') !== undefined;
+        const bring = () => {
+          if (!hadKey && !hadGrip) return;
+          const again = () => foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"] ${hadKey ? '[data-bar-float-key]' : '[data-bar-grip]'}`)?.focus();
+          requestAnimationFrame(() => requestAnimationFrame(again));
+        };
+        setTouched(name);
         if (barFloatState()[name].mode === 'floating') {
+          lifted.delete(name);
           setBar(name, null, true);
+          bring();
           return;
         }
         if (slot === null || slot === undefined) return;
@@ -418,20 +467,29 @@ export default function BarsFoot({ personal, room }: Props) {
         const box = slot.getBoundingClientRect();
         const body = slot.querySelector<HTMLElement>('[data-bar-body]');
         const height = body?.offsetHeight || footHeight.current;
+        const reserve = reserveNow();
+        const otherName: BarKey = name === 'personal' ? 'room' : 'personal';
+        const otherPlace = barFloatState()[otherName].mode === 'floating' ? placeOf(barFloatState(), otherName) : undefined;
+        const otherBody = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${otherName}"] [data-bar-body]`);
+        const others = otherPlace !== undefined && otherBody !== null && otherBody !== undefined ? [{ ...otherPlace, h: otherBody.offsetHeight }] : [];
         const remembered = placeOf(barFloatState(), name);
-        const place = remembered !== undefined ? fitPlace(remembered, viewport(), topLimit(), height) : fitPlace({ x: box.left, y: window.innerHeight - height - 24 - height, w: Math.min(FLOAT_DEFAULT_W, Math.max(box.width, 360)) }, viewport(), topLimit(), height);
-        setBar(name, place, true);
+        const want = remembered ?? firstPlace(box.left, viewport(), topLimit(), height, reserve);
+        setBar(name, chooseFirstPlace(want, others, viewport(), topLimit(), height, reserve), true);
+        lifted.add(name);
+        bring();
       },
       widen(name, dx) {
         const place = placeOf(barFloatState(), name);
         if (barFloatState()[name].mode !== 'floating' || place === undefined) return;
-        setBar(name, resizeEdge(place, 'right', dx, viewport(), topLimit(), bodyHeight(name)), true);
+        setTouched(name);
+        setBar(name, resizeEdge(place, 'right', dx, viewport(), topLimit(), bodyHeight(name), reserveNow()), true);
       },
       nudge(name, dx, dy) {
         const place = placeOf(barFloatState(), name);
         const slot = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
         if (barFloatState()[name].mode !== 'floating' || place === undefined || slot === null || slot === undefined) return;
-        setBar(name, fitPlace({ ...place, x: place.x + dx, y: place.y + dy }, viewport(), topLimit(), bodyHeight(name)), true);
+        setTouched(name);
+        setBar(name, fitPlace({ ...place, x: place.x + dx, y: place.y + dy }, viewport(), topLimit(), bodyHeight(name), reserveNow()), true);
       },
     };
     return () => {
@@ -447,13 +505,19 @@ export default function BarsFoot({ personal, room }: Props) {
         const place = placeOf(barFloatState(), name);
         const slot = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
         if (state.mode !== 'floating' || place === undefined || slot === null || slot === undefined) continue;
-        const fitted = fitPlace(place, viewport(), topLimit(), bodyHeight(name));
+        const fitted = fitPlace(place, viewport(), topLimit(), bodyHeight(name), reserveNow());
         if (fitted.x !== place.x || fitted.y !== place.y || fitted.w !== place.w) setBar(name, fitted, true);
       }
     };
     keep();
     window.addEventListener('resize', keep);
-    return () => window.removeEventListener('resize', keep);
+    // The strips along the foot publish how far up they reach on <html>: a bar standing low is lifted when they grow (the other bar docks, the dock rises).
+    const watch = new MutationObserver(keep);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    return () => {
+      window.removeEventListener('resize', keep);
+      watch.disconnect();
+    };
   }, [any]);
 
   // A resize handle's arrow keys: one step per press.
@@ -467,7 +531,8 @@ export default function BarsFoot({ personal, room }: Props) {
     const slot = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
     if (step === 0 || place === undefined || slot === null || slot === undefined) return;
     event.preventDefault();
-    setBar(name, resizeEdge(place, edge, step, viewport(), topLimit(), bodyHeight(name)), true);
+    setTouched(name);
+    setBar(name, resizeEdge(place, edge, step, viewport(), topLimit(), bodyHeight(name), reserveNow()), true);
   };
 
   if (!any) return null;
@@ -480,7 +545,8 @@ export default function BarsFoot({ personal, room }: Props) {
     if (!isFloating(name)) return undefined;
     const place = placeOf(floats, name);
     // The one touched last is on top (the other a layer lower), so its whole key row is always in view.
-    const zIndex = touched === name || touched === null ? 'var(--z-index-float)' : 'calc(var(--z-index-float) - 1)';
+    // There is always a front bar, never a tie: the one touched last, and before anything is touched the room's.
+    const zIndex = (touched ?? 'room') === name ? 'var(--z-index-float)' : 'calc(var(--z-index-float) - 1)';
     return place === undefined ? { position: 'fixed', left: 24, top: 120, width: FLOAT_DEFAULT_W, zIndex } : { position: 'fixed', left: place.x, top: place.y, width: place.w, zIndex };
   };
 
@@ -489,6 +555,10 @@ export default function BarsFoot({ personal, room }: Props) {
       ref={foot}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
+      onTransitionEnd={(event) => {
+        // The columns finished moving: a bar carried over the foot is placed again against where they ended up.
+        if (event.propertyName === 'grid-template-columns') place();
+      }}
       onFocus={(event) => {
         const target = event.target as HTMLElement;
         const slotName = target.closest('[data-bar-slot]')?.getAttribute('data-bar-slot');
@@ -497,7 +567,10 @@ export default function BarsFoot({ personal, room }: Props) {
         if (target.closest('[data-bar-resize]') !== null) setHint({ name: slotName, edge: true });
         else if (target.closest('[data-bar-grip]') !== null) setHint({ name: slotName, edge: false });
       }}
-      onBlur={() => setHint(null)}
+      onBlur={() => {
+        setHint(null);
+        lifted.clear();
+      }}
       className="bars-foot fixed bottom-0 left-0 right-0 z-50 grid items-stretch"
       // A fixed foot is a stacking layer of its own, so a floating bar inside it is only as high as the foot: with one floating the foot
       // stands over the docked windows (which reach 98), as the floating video does; docked, the foot stays where it always was.
@@ -537,6 +610,9 @@ export default function BarsFoot({ personal, room }: Props) {
                         aria-orientation="vertical"
                         aria-label={`Resize the ${name === 'personal' ? 'personal' : 'room'} bar by its ${edge} edge`}
                         tabIndex={0}
+                        aria-valuenow={placeOf(floats, name)?.w}
+                        aria-valuemin={FLOAT_MIN_W}
+                        aria-valuemax={typeof window === 'undefined' ? undefined : window.innerWidth}
                         data-bar-resize={edge}
                         data-bar-resize-for={name}
                         className={`bars-resize bars-resize-${edge}`}
@@ -554,9 +630,9 @@ export default function BarsFoot({ personal, room }: Props) {
 
 /** A bar that arrives after the foot is settled slides in from its own edge. */
 function SlotBody({ half, style, lift, children }: { half: 0 | 1; style?: React.CSSProperties; /** A docked bar showing its key words stands as the place they are drawn from. */ lift: boolean; children: ReactNode }) {
-  const [slides] = useState(() => footSettled);
+  const [slides, setSlides] = useState(() => footSettled);
   return (
-    <div className={slides ? (half === 0 ? 'bars-in-left' : 'bars-in-right') : undefined} style={lift && style === undefined ? { position: 'relative' } : style} data-bar-body>
+    <div onAnimationEnd={() => setSlides(false)} className={slides ? (half === 0 ? 'bars-in-left' : 'bars-in-right') : undefined} style={lift && style === undefined ? { position: 'relative' } : style} data-bar-body>
       {children}
     </div>
   );

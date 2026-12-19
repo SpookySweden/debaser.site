@@ -331,7 +331,6 @@ function BarGrip({ name, label, swap, floating }: { name: 'personal' | 'room'; l
         onClick={() => toggleBarFloat(name)}
         className={PLATE_HARDWARE}
         aria-label={floating ? 'Dock the bar back on the foot' : 'Float the bar like a window'}
-        aria-pressed={floating}
         data-bar-float-key
         {...explain(floating ? 'Puts the bar back on the foot of the screen.' : 'Lifts the bar off the foot so it floats like a window.', 'You can also pick a bar up by its name and drag it. A floating bar keeps its place; its arrow keys move it.')}
       >
