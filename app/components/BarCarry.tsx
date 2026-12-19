@@ -75,9 +75,9 @@ export default function BarCarry() {
           say(decision.says, null);
           return;
         }
-        // A LIVE room's player is the room's (the personal half's play would put songs into it, or take a guest out of it), so a live room only takes
+        // A LIVE room (the player is bound to it: `p.room`) has the room's player (the personal half's play would put songs into it, or take a guest out of it), so a live room only takes
         // a song into its queue; its own song stays. Nobody but the one who runs a room moves or swaps its screen.
-        if (live && (decision.action === 'swap' || decision.action === 'move' || decision.action === 'copy' || (decision.action === 'queue-back' && from === 'room'))) {
+        if (p.room !== null && (decision.action === 'swap' || decision.action === 'move' || decision.action === 'copy' || (decision.action === 'queue-back' && from === 'room'))) {
           if (from === 'personal' && personalNow !== null && read !== null) {
             await putInRoom({ read, userId, live }, { link: personalNow.link }, crownMayQueue);
             say(SAYS.queued, null);
