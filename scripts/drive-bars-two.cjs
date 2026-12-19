@@ -295,6 +295,9 @@ async function openRoom(page) {
     .waitForFunction(
       () => {
         if (document.querySelector('button[aria-label=\'Play "A Driven Video" here\']') !== null) return true;
+        // The front page again (the first click can land before the page is awake): open the videos category.
+        const cat = [...document.querySelectorAll('a, button')].find((n) => /VIDEOS \(1\)/.test(n.textContent));
+        if (cat !== undefined) { cat.click(); return false; }
         const shut = [...document.querySelectorAll('button[aria-expanded="false"]')];
         (shut.find((n) => n.textContent.includes('A Driven Video')) ?? shut.find((n) => n.textContent.includes('[+]')))?.click();
         return false;
