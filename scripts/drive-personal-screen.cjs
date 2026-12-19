@@ -467,8 +467,13 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
       await p6.mouse.move(rowBox.x, rowBox.y);
       await p6.mouse.down();
       for (let k = 1; k <= 8; k += 1) await p6.mouse.move(rowBox.x + (300 - rowBox.x) * (k / 8), rowBox.y + (vh - 40 - rowBox.y) * (k / 8));
-      await sleep(900);
-      const space = await p6.$eval('[data-bars-space="personal"]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }).catch(() => null);
+      // The space opens as the card is carried: look for it for a few seconds, moving a little so the carry keeps going.
+      let space = null;
+      for (let k = 0; k < 8 && space === null; k += 1) {
+        await p6.mouse.move(300 + (k % 2) * 6, vh - 40);
+        await sleep(500);
+        space = await p6.$eval('[data-bars-space="personal"]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }).catch(() => null);
+      }
       check(space !== null, "the personal bar's space opens beside the room's bar while the card is carried");
       if (space !== null) for (let k = 1; k <= 6; k += 1) await p6.mouse.move(300 + (space.x - 300) * (k / 6), vh - 40 + (space.y - vh + 40) * (k / 6));
       await sleep(300);
