@@ -166,7 +166,14 @@ function inGalaxy(env, values) {
   // (LIVING SKY: a knob the place now sets leaves OMEGA's window as its part lands; NEBULAE with part 2.)
   const { BY_PLACE } = require(path.join(OUT, 'cyclical/def.js'));
   ok(BY_PLACE.includes('nebulae') && !ours.includes('nebulae'), "NEBULAE is not in OMEGA's window: the place says (LIVING SKY part 2)");
-  for (const key of keys(STARFIELD_PLUS_DEF)) if (!BY_PLACE.includes(key)) ok(ours.includes(key), `STARFIELDPLUS's ${key} is in OMEGA's window`);
+  // (TRUE BODIES, 2026-12-19: with the orbits drawn wider (RATIOS.SUN not 1) OMEGA draws bodies at their true size, so SIZE would do nothing: "SIZE has gone from OMEGA: bodies are
+  // drawn at their true size, so it would do nothing". It is in OMEGA's window exactly while SUN is 1, and plain STARFIELDPLUS keeps it either way.)
+  const { RATIOS } = require(path.join(OUT, 'starfieldplus/stretch.js'));
+  for (const key of keys(STARFIELD_PLUS_DEF)) {
+    if (key === 'size') ok(ours.includes('size') === (RATIOS.SUN === 1), `STARFIELDPLUS's size is in OMEGA's window exactly while SUN is 1 (SUN ${RATIOS.SUN}, in the window: ${ours.includes('size')})`);
+    else if (!BY_PLACE.includes(key)) ok(ours.includes(key), `STARFIELDPLUS's ${key} is in OMEGA's window`);
+  }
+  ok(keys(STARFIELD_PLUS_DEF).includes('size'), 'plain STARFIELDPLUS keeps SIZE whatever OMEGA draws');
   ok(ours.filter((k) => k === 'cell').length === 1, 'one GRID');
   ok(CYCLICAL_DEF.knobs.find((k) => k.key === 'cell').max === 6, "and it is CYCLICAL's (2 to 6 px)");
   ok(CYCLICAL_DEF.tabs[0].id === 'cycle' && new Set(CYCLICAL_DEF.tabs.map((t) => t.id)).size === CYCLICAL_DEF.tabs.length, 'CYCLE first, no tab twice');

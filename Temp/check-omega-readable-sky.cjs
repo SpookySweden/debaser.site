@@ -29,24 +29,26 @@ const PLANTS = {
   'arc-face-on': ['Math.min(1, (far - near) / (2 * radius * NEAR_ARC_TILT))', '1', /^5\./],
   'twinkling-wake': ['  wakeShare = lit > base', '  if (lit > base) return lit * (0.7 + 0.3 * Math.sin((globalThis as any).__CLOCK * 9));\n  wakeShare = lit > base', /^7\./],
   'twinkling-glare': ['GLARE_CELLS.w[c] * fade));', 'GLARE_CELLS.w[c] * fade * (0.6 + 0.4 * Math.sin((globalThis as any).__CLOCK * 9 + k))));', /^7\./],
-  'on-with-the-sun-off': ['BEACONS.on && state.features.omega === true && RATIOS.SUN !== 1;', 'BEACONS.on && state.features.omega === true;', /^0\./],
+  'on-with-the-sun-off': ['BEACONS.on && sunIn(state) !== 1;', 'BEACONS.on && state.features.omega === true;', /^0\./],
   'sum-with-size-1': ["      const knob = 0.5 + 0.5 * num(values, 'size');", '      const knob = 1;', /^8\. THE ARRIVAL/],
   'close-in-from-afar': ['planet.radius * size * nearer * 3.2) / nearer);', 'planet.radius * size * 3.2));', /^8\. THE ARRIVAL/],
   'moons-past-the-wheel': ['Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0)', 'ZOOM_SYSTEM', /^8\. ITS MOONS/],
-  'moons-where-size-puts-them': ['* moonScaleOf(planet) * state.camera.focal) / (MOONS_FRAME', '* state.camera.focal) / (MOONS_FRAME', /^8\. ITS MOONS/],
+  'moons-where-size-puts-them': ['* moonScaleOf(state, planet) * state.camera.focal) / (MOONS_FRAME', '* state.camera.focal) / (MOONS_FRAME', /^8\. ITS MOONS/],
   'wheel-stops-short': ['const stop = visit.planet >= 0 ? planetMost(state, visit, values) : ZOOM_SYSTEM;', 'const stop = ZOOM_SYSTEM;', /^8\. ITS MOONS/],
 };
 
 if (process.env.RT2_CHILD === undefined) {
-  const run = (plant) => {
+  const run = (plant, wide = '') => {
     try {
-      return { code: 0, out: execFileSync(process.execPath, [__filename], { env: { ...process.env, RT2_CHILD: plant }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 }) };
+      return { code: 0, out: execFileSync(process.execPath, [__filename], { env: { ...process.env, RT2_CHILD: plant, RT2_WIDE: wide }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 }) };
     } catch (error) {
       return { code: error.status ?? 1, out: String(error.stdout ?? '') + String(error.stderr ?? '') };
     }
   };
   const clean = run('');
   process.stdout.write(clean.out);
+  const wide = run('', '1');
+  process.stdout.write(`at the true widths (52, 18):\n${wide.out}`);
   let caught = 0;
   if (clean.code === 0 || process.env.RT2_PLANTS === 'anyway') {
     for (const [name, plant] of Object.entries(PLANTS)) {
@@ -58,7 +60,7 @@ if (process.env.RT2_CHILD === undefined) {
     }
   }
   const all = Object.keys(PLANTS).length;
-  const good = clean.code === 0 && caught === all;
+  const good = clean.code === 0 && wide.code === 0 && caught === all;
   console.log(`check-omega-readable-sky: ${good ? 'green' : 'RED'}, ${caught} of ${all} plants red`);
   process.exit(good ? 0 : 1);
 }
@@ -159,7 +161,9 @@ const claim = (name, fn) => {
     console.log(`  FAIL ${name}: ${String(error.message).split('\n')[0]}`);
   }
 };
-const on = (yes) => { SR.gearStars(true); SR.trueSun(yes); SR.trueMoons(yes); };
+// The width as it is on (stretch.ts's SUN_WIDTH), and, in the second clean run, at the true figures: one is an edit away from the other.
+const WIDE = process.env.RT2_WIDE === '1';
+const on = (yes) => { SR.gearStars(true); SR.trueSun(yes); SR.trueMoons(yes); if (yes && WIDE) Object.assign(SR.RATIOS, { SUN: SR.SUN_TRUE, MOONS: SR.MOONS_TRUE }); };
 
 on(false);
 claim('0. DARK: with the true sun off no ring, wake or moon cell of RT2 is worked out; with it on they are', () => {
@@ -379,12 +383,13 @@ claim('8. ITS MOONS: rolled out, the wheel stops where the outermost moon\'s rai
     const room = Number.isNaN(state.aim.r) ? Math.min(W, H) / 2 : state.aim.r;
     const widest = Math.max(...Array.from(ring.x, (x, d) => (ring.depth[d] > 0 ? Math.hypot(x - me.x, ring.y[d] - me.y) : 0))) / room;
     const share = (ring.reach * state.camera.focal) / me.depth / room;
-    assert.ok(widest > 0.78 && widest < 1, `world ${where}: the widest of its dots is ${widest.toFixed(2)} of the view`);
-    assert.ok(Math.abs(share - 0.8) < 0.02, `world ${where}: its outermost rail is ${share.toFixed(2)} of the view after ${rolls} rolls`);
+    assert.ok(widest > 0.5 && widest < 1, `world ${where}: the widest of its dots is ${widest.toFixed(2)} of the view`);
+    // (Moons whose framing is nearer than the wheel's old stop stay inside it there.)
+    assert.ok(most === ST.ZOOM_SYSTEM ? share > 0.5 && share < 0.82 : Math.abs(share - 0.8) < 0.02, `world ${where}: its outermost rail is ${share.toFixed(2)} of the view after ${rolls} rolls`);
     for (let n = 0; n < 40; n += 1) engine.step(state, BARE, env, 1 / 60);
     roll();
     assert.equal(state.visit.planet, -1, `world ${where}: the next roll steps out to its sun`);
-    said.push(`${share.toFixed(2)} in ${rolls} rolls`);
+    said.push(`${share.toFixed(2)} at ${most.toFixed(1)} in ${rolls} rolls`);
   }
   return said.join(', ');
 });

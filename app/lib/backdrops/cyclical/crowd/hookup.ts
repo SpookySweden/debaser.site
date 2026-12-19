@@ -1,6 +1,7 @@
 import type { Values } from '../../knobs';
 import { addFree, burst, flash, GONE, HOLE, massOf, PLANET, pullOf, SUN, sunRadiusOf, WHOLE, type Crash, type Free } from '../../starfieldplus/powers';
 import { inFrameOf, simTime, type StarDots, type StarState } from '../../starfieldplus/sim';
+import { RATIOS, sunRamp } from '../../starfieldplus/stretch';
 import { NEAR_PLANE, project, type Projected, type StarSystem } from '../../starfieldplus/universe';
 import { DEBRIS_COUNT, shed, type Shed } from '../debris';
 import type { Heart } from '../live-step';
@@ -399,7 +400,8 @@ const framed = { x: 0, y: 0, z: 0 };
 /** How many cells across from its sun system `k` reaches on the screen; 0 when none of it is on it. */
 function cellsOf(galaxy: StarState, k: number, x: number, y: number, z: number): number {
   const { camera, w, h } = galaxy;
-  const { reach } = galaxy.systems[k];
+  // (G2: the orbits drawn SUN times as wide in OMEGA, so the system reaches that many times as far on the screen: `RATIOS.SUN`, 1 until it is on.)
+  const reach = galaxy.systems[k].reach * (galaxy.features.omega === true ? RATIOS.SUN : 1);
   // (G1: the sun where the frame draws it, its system at today's size; gear off, as it is.)
   ({ x, y, z } = inFrameOf(galaxy, x, y, z, k, framed));
   const far = Math.hypot(x - camera.x, y - camera.y, z - camera.z);
@@ -538,6 +540,37 @@ function clearOf(galaxy: StarState, values: Values, t: number): number {
   return Math.min(1, Math.max(0, (away - NEAR_TO) / (NEAR_FROM - NEAR_TO)));
 }
 
+/**
+ * G2: where a sleeping grain is drawn when the orbits are drawn SUN times as wide, by the law the planets are drawn by (`stretch.ts` `sunRamp`): a grain
+ * of the sun's own (a belt, a comet) as far out as the ramp puts anything at its distance, so a belt lies between the same two orbits as before; a ring's
+ * grain with its planet, which goes out the same way, and its own offset from the planet as it was. SUN 1 (and outside OMEGA): where it was, untouched.
+ */
+const grainAt = { x: 0, y: 0, z: 0 };
+function widened(galaxy: StarState, k: number, home: Home, origins: Float64Array, parent: number, x: number, y: number, z: number): { x: number; y: number; z: number } {
+  const sun = RATIOS.SUN;
+  grainAt.x = x;
+  grainAt.y = y;
+  grainAt.z = z;
+  if (sun === 1 || galaxy.features.omega !== true) return grainAt;
+  const sunR = sunRadiusOf(galaxy.sb, galaxy.systems[k], k) * galaxy.drawnSize;
+  const from = parent >= 0 ? (parent + 1) * 3 : 0;
+  // the body the grain goes round: the planet (its place today) or the sun; it goes out by the ramp of ITS distance from the sun
+  const ox = origins[from] - home.x, oy = origins[from + 1] - home.y, oz = origins[from + 2] - home.z;
+  const s = sunRamp(Math.sqrt(ox * ox + oy * oy + oz * oz), sunR, sun);
+  if (parent >= 0) {
+    grainAt.x = home.x + ox * s + (x - origins[from]);
+    grainAt.y = home.y + oy * s + (y - origins[from + 1]);
+    grainAt.z = home.z + oz * s + (z - origins[from + 2]);
+    return grainAt;
+  }
+  const dx = x - home.x, dy = y - home.y, dz = z - home.z;
+  const r = sunRamp(Math.sqrt(dx * dx + dy * dy + dz * dz), sunR, sun);
+  grainAt.x = home.x + dx * r;
+  grainAt.y = home.y + dy * r;
+  grainAt.z = home.z + dz * r;
+  return grainAt;
+}
+
 /** This frame's dots, handed to the galaxy to draw in among its bodies (none in a RUSH, or down in a planet's air). */
 export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void {
   galaxy.dots = null;
@@ -574,7 +607,8 @@ export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void 
     for (let j = 0; j < seen.count; j += 1) {
       const row = seen.rows[j];
       const strength = (grains.kind[row] === COMET ? STRENGTH_LIGHT : STRENGTH) * alphaOf(wave.shownLevel, grains.threshold[row]);
-      dot(seen.at[j * 3], seen.at[j * 3 + 1], seen.at[j * 3 + 2], toneOf(k, seen.home, row), strength, k);
+      const at = widened(galaxy, k, seen.home, seen.origins, grains.parent[row], seen.at[j * 3], seen.at[j * 3 + 1], seen.at[j * 3 + 2]);
+      dot(at.x, at.y, at.z, toneOf(k, seen.home, row), strength, k);
     }
   }
   for (let i = 0; i < light.count; i += 1) {
