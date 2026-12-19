@@ -21,6 +21,23 @@ const PLANTS = {
   'GRAIN without the scatter (a lattice)': ['backdrops/cyclical/darkmatter.ts', 'const scatterOf = (view: DarkView): number => (GRAIN.on ? Math.min(1, (view.k ?? 1) - 1) : 0);', 'const scatterOf = (view: DarkView): number => 0 * (view.k ?? 1);'],
   'the threads laid afresh past an eighth (GL6c)': ['backdrops/cyclical/darkmatter.ts', 'if (fresh && own.shown.bucket >= 0) Object.assign(own, { wide, tall });', 'if (fresh && own.shown.bucket < -1) Object.assign(own, { wide, tall });'],
   'no new set on the new grid within one moment (GL6c review)': ['backdrops/cyclical/darkmatter.ts', '(own.shown.bucket !== field.bucket || regrid)', '(own.shown.bucket !== field.bucket)'],
+  'no follow between rolls': ['backdrops/cyclical/sim.ts', '    if (was !== null) follow(state, was);\n', ''],
+  'the follow leaves out the stretch': ['backdrops/cyclical/sim.ts', '  const by = was.k / spreadOf(state);', '  const by = 1;'],
+  'the follow never lets go of where the camera is sent': ['backdrops/cyclical/sim.ts', 'sent.y - aim.py - aim.dy) <= AIM.moved;', 'sent.y - aim.py - aim.dy) <= Infinity;'],
+  'let go of, the follow jumps back to the unfollowed place': ['backdrops/cyclical/sim.ts', `    aim.follow = false;
+    return null;
+  }
+  const sent = dotAt(state, aim.dot, env, root.camTo);`, `    const from = (aim as { from?: Cam }).from;
+    if (aim.follow === true && from) root.cam = { ...from };
+    aim.follow = false;
+    return null;
+  }
+  (aim as { from?: Cam }).from ??= { ...root.cam };
+  const sent = dotAt(state, aim.dot, env, root.camTo);`],
+  'the follow freezes every galaxy': ['backdrops/cyclical/sim.ts', "    const was = followed(state, env);\n    stepPane(state, values, env, 0, now, lowView(env.w, env.h, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state))));\n    // (After the step: the spread of the moment it moved to.)\n    if (was !== null) follow(state, was);\n", "    const was = followed(state, env);\n    const still = was === null ? null : [state.rails.matterX.slice(), state.rails.matterY.slice()];\n    stepPane(state, values, env, 0, now, lowView(env.w, env.h, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state))));\n    // (After the step: the spread of the moment it moved to.)\n    if (still !== null) {\n      state.rails.matterX.set(still[0]);\n      state.rails.matterY.set(still[1]);\n    }\n    if (was !== null) follow(state, was);\n"],
+  'rolled all the way out, the follow keeps on': ['backdrops/cyclical/sim.ts', '  if (z * k <= 1 + 1e-9) root.aim = null;\n', ''],
+  'ESC, and the follow keeps on': ['backdrops/cyclical/sim.ts', '  state.root.aim = null;\n  state.root.roamed = false;\n', '  state.root.roamed = false;\n'],
+  'the follow keeps on with the pointer moved off': ['backdrops/cyclical/sim.ts', '  if (!still || root.glide !== null ||', '  if (p === null || root.glide !== null ||'],
   'GRAIN on as shipped': ['backdrops/cyclical/darkmatter.ts', 'export const GRAIN = { on: false };', 'export const GRAIN = { on: true };'],
 };
 const only = process.argv[2];
@@ -36,12 +53,24 @@ for (const [name, [file, from, to]] of Object.entries(PLANTS)) {
   const s = raw.replace(/\r\n/g, '\n');
   if (s.split(from).length !== 2) throw new Error(`plant "${name}" does not fit`);
   fs.writeFileSync(f, (crlf ? (x) => x.replace(/\n/g, '\r\n') : (x) => x)(s.replace(from, () => to)));
-  const run = spawnSync(process.execPath, [path.join(ROOT, 'Temp', 'check-cyclical-spread.cjs')], { env: { ...process.env, SPREAD_LIB: lib }, encoding: 'utf8' });
+  // (Judged by claim 12 alone: an older claim would go red first, and say nothing of this one.)
+  let check = path.join(ROOT, 'Temp', 'check-cyclical-spread.cjs');
+  if (name.startsWith('the follow freezes')) {
+    const text = fs.readFileSync(check, 'utf8').replace(/\r\n/g, '\n');
+    const part = (a, b) => {
+      if (text.split(a).length !== 2 || text.indexOf(b, text.indexOf(a)) < 0) throw new Error(`the check has no "${a}"`);
+      return text.slice(text.indexOf(a), text.indexOf(b, text.indexOf(a)));
+    };
+    check = path.join(ROOT, 'Temp', 'spread-claim12-only.cjs');
+    fs.writeFileSync(check, text.slice(0, text.indexOf('// 1. The number.')) + part('const withSpread = ', '// 2. The places') + part('// 12. HELD WHILE IT STRETCHES', "console.log('SPREAD: all claims held');"));
+  }
+  const run = spawnSync(process.execPath, [check], { env: { ...process.env, SPREAD_LIB: lib }, encoding: 'utf8' });
   const caught = run.status !== 0;
   const why = ((run.stderr || '').match(/AssertionError[^\n]*/) || [''])[0].slice(0, 160);
   console.log(`${caught ? 'CAUGHT' : 'MISSED'}  ${name}${caught ? ': ' + why : ''}`);
   if (!caught) bad += 1;
 }
 fs.rmSync(path.join(ROOT, 'Temp', 'spread-plant-lib'), { recursive: true, force: true });
+fs.rmSync(path.join(ROOT, 'Temp', 'spread-claim12-only.cjs'), { force: true });
 console.log(bad === 0 ? 'every plant caught' : `${bad} plant(s) missed`);
 process.exit(bad === 0 ? 0 : 1);

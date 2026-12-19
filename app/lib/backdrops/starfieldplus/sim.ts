@@ -2134,7 +2134,10 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   if (state.portrait !== null) {
     Object.assign(state.outer.sun, target);
     const left = road ? 1 : 1 - aimOf(outside);
-    [target.x, target.y, target.z] = [target.x * left, target.y * left, target.z * left];
+    // (G1: the middle where the frame draws it; in a system's ruler, its g times as far from that sun. The gear off: 0, 0, 0.)
+    const f = state.ruler.of >= 0 ? rulerAt(state, state.ruler.of) : null;
+    const [mx, my, mz] = f === null ? [0, 0, 0] : [f.x * (1 - state.ruler.g), f.y * (1 - state.ruler.g), f.z * (1 - state.ruler.g)];
+    [target.x, target.y, target.z] = [mx + (target.x - mx) * left, my + (target.y - my) * left, mz + (target.z - mz) * left];
   }
   // SKYLINE: never nearer a planet's middle than SKYLINE radii (a bare patch of desk growing would otherwise bring it in).
   const radius = visit.planet >= 0 ? radiusOf(state, visit, values) : 0;
@@ -2876,11 +2879,13 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
   const s = scratch;
   let best = -1;
   let bestGap = Infinity;
+  // (G1: a drawn depth is the frame's, the ruler's g times the galaxy's; the old reach is the galaxy's.)
+  const far = NEAR_FAR * state.span * (state.ruler.of >= 0 ? state.ruler.g : starsOf(state));
   for (let n = 0; n < drawnLast; n += 1) {
     // Moons, black holes and what POWERS added (no system of its own) are not followed.
     if (s.kind[n] > 1 || s.system[n] < 0) continue;
     // Past the old reach (a big system drawn WHOLE far off, R1201-11): not followed by a click, as before.
-    if (s.depth[n] > NEAR_FAR * state.span) continue;
+    if (s.depth[n] > far) continue;
     const gap = Math.hypot(s.sx[n] - x, s.sy[n] - y);
     // A sun is easy to hit (as before: 5 dots); a planet within its size and two dots more; the nearer of two that overlap.
     const reach = s.kind[n] === 0 ? Math.max(5, s.rad[n] + 1) : Math.max(3.5, s.rad[n] + 2);
@@ -2891,16 +2896,19 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
   if (best < 0) {
     if (state.features.omega && behindHole(x, y, Infinity)) return null;
     // A STAR TO CLICK (R1201-14 step 2): nothing near there, so a far coloured star there is its system's sun.
-    const far = farStarUnder(x, y);
-    return far < 0 ? null : [far, -1];
+    const star = farStarUnder(x, y);
+    return star < 0 ? null : [star, -1];
   }
   return s.kind[best] === 0 ? [s.system[best], -1] : [s.system[best], (s.which[best] - 1) % 16];
 }
 
+/** Whether a drawn thing is a giant hole that is not in front of the camera: it is on no spot of the screen. */
+const notInFront = (n: number): boolean => scratch.kind[n] === 4 && scratch.which[n] < 0;
+
 /** Whether a spot is on the disc of a black hole the last picture drew, one nearer than a depth. */
 function behindHole(x: number, y: number, depth: number): boolean {
   const s = scratch;
-  for (let n = 0; n < drawnLast; n += 1) if (s.kind[n] >= 3 && s.depth[n] < depth && Math.hypot(s.sx[n] - x, s.sy[n] - y) < s.rad[n]) return true;
+  for (let n = 0; n < drawnLast; n += 1) if (s.kind[n] >= 3 && !notInFront(n) && s.depth[n] < depth && Math.hypot(s.sx[n] - x, s.sy[n] - y) < s.rad[n]) return true;
   return false;
 }
 
@@ -3547,6 +3555,8 @@ const heartSX = new Float32Array(MOST_HEARTS);
 const heartSY = new Float32Array(MOST_HEARTS);
 const heartSR = new Float32Array(MOST_HEARTS);
 const heartSD = new Float32Array(MOST_HEARTS);
+/** 1: the giant hole is near but not in front of the camera, so its place on the screen is an old one (grand.ts writes it only in front). */
+const heartBack = new Uint8Array(MOST_HEARTS);
 /** Every black hole in view this frame that bends the sky: where, its ring, how far; and the order to bend them in. */
 const lensX: number[] = [];
 const lensY: number[] = [];
@@ -4330,6 +4340,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       heartSY[heartsSeen] = g.hy;
       heartSR[heartsSeen] = focal * Math.tan(Math.min(1.5, g.edge));
       heartSD[heartsSeen] = g.ahead * g.distance * gearG;
+      heartBack[heartsSeen] = g.front ? 0 : 1;
       heartsSeen += 1;
       continue;
     }
@@ -4354,6 +4365,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     heartSY[heartsSeen] = where.sy;
     heartSR[heartsSeen] = rad;
     heartSD[heartsSeen] = where.depth * gearG;
+    heartBack[heartsSeen] = 0;
     heartsSeen += 1;
   }
   if (heartsSeen > 0 && portrait !== null && !rush) bodyColours(bandGlow);
@@ -5026,7 +5038,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     s.rad[drawn] = heartSR[k];
     s.ring[drawn] = -1;
     s.bands[drawn] = 0;
-    s.which[drawn] = 0;
+    s.which[drawn] = heartBack[k] === 1 ? -1 : 0;
     s.system[drawn] = -1;
     s.kind[drawn] = 4;
     s.colour[drawn] = holeColour;
@@ -5311,7 +5323,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   if (blooming) {
     bloomKeepNone(h);
     // (A planet's or a moon's dot, however small, keeps its own colour: the glow lights only the sky and the faint stars, never a world: Luke, 2026-12-11, planets changing colour with distance.)
-    for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
+    for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && !notInFront(n) && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
     for (let n = 0; n < BLOOM_DOTS.length; n += 2) bloomKeep(w, h, BLOOM_DOTS[n] + 0.5, BLOOM_DOTS[n + 1] + 0.5, 0.8);
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null);
   }
