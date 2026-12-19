@@ -68,7 +68,8 @@ function visitorPaused(): boolean {
   try {
     return window.localStorage.getItem(VISITOR_PAUSED_KEY) === '1';
   } catch {
-    return false;
+    // Cannot tell: PAUSE fails closed (nothing is saved on a guess).
+    return true;
   }
 }
 
