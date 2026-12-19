@@ -52,9 +52,12 @@
 //      pulled half out is drawn where it was; with SUN forced to 52 the blended one (no world let loose) moves.
 //  22. THE MAP'S SUNS ARE THERE TO CLICK: in the drift, every sun drawn on the screen is named where it is drawn (bodyUnder
 //      reads the old reach in the galaxy's numbers, not the frame's STARS times longer depths).
+//  23. A HOLE BEHIND YOU HIDES NOTHING: near the galaxy's giant hole with it behind the camera, or just past side-on, every sun
+//      where its disc was last seen is still named there (CYCLICAL's dive check found it: the old disc swallowed the click).
+//  24. ... AND LEAVES NO MARK: that same view is the same picture whichever way the camera looked before (the bloom kept off the old disc).
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
 // not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), helper (inFrameOf hands back the point raw: 17), rush (RUSH flown in an attended system's numbers: 18), band (a loose body put in the gulf at once past 1.5 reaches: 19), loose (only the ruler's sun takes a loose body in: 19), share (two systems' pulls added up, not shared out: 19), rail (FATED's rail projected raw: 17), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
-// the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6), sun (the spread by STARS alone: 20), widen (the blended loose bodies left unwidened: 21), pick (the old reach read in the frame's depths: 22).
+// the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6), sun (the spread by STARS alone: 20), widen (the blended loose bodies left unwidened: 21), pick (the old reach read in the frame's depths: 22), behind (the hole behind you hides: 23), side (only its depth asked: 23, side-on), mark (the bloom kept off its old disc: 24).
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -99,6 +102,9 @@ if (PLANT) {
   else if (PLANT === 'sun') swap('(state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1)', '(state.features.omega === true ? RATIOS.STARS : 1)');
   else if (PLANT === 'widen') swap('    if (RATIOS.SUN !== 1) widenFree(state, n, b, looseAt);\n', '');
   else if (PLANT === 'pick') swap('  const far = NEAR_FAR * state.span * (state.ruler.of >= 0 ? state.ruler.g : starsOf(state));', '  const far = NEAR_FAR * state.span;');
+  else if (PLANT === 'behind') swap('s.kind[n] >= 3 && !notInFront(n) && s.depth[n] < depth', 's.kind[n] >= 3 && s.depth[n] < depth');
+  else if (PLANT === 'side') swap('s.kind[n] >= 3 && !notInFront(n) && s.depth[n] < depth', 's.kind[n] >= 3 && s.depth[n] > 0 && s.depth[n] < depth');
+  else if (PLANT === 'mark') swap('s.kind[n] !== 0 && !notInFront(n) && (s.rad', 's.kind[n] !== 0 && (s.rad');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1)', '(RATIOS.STARS * RATIOS.SUN)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
@@ -117,6 +123,8 @@ const K = at('knobs.js');
 const E = at('engine.js');
 const SC = at('cyclical/structure.js');
 const P = at('cyclical/places.js');
+const UV = at('starfieldplus/universe.js');
+const GR = at('starfieldplus/grand.js');
 
 const [W, H] = [480, 270];
 const V = K.parseValues(D.STARFIELD_PLUS_DEF, {});
@@ -742,6 +750,42 @@ const nearestSystem = (state) => {
     if (ST.bodyUnder(ps, x, y)?.[0] === k) named += 1;
   });
   ok(drawn >= 10 && named === drawn, `22. THE MAP'S SUNS ARE THERE TO CLICK: ${named} of the ${drawn} drawn on the screen named where they are`);
+}
+// 23, 24. HOME's giant hole (THE universe has none) behind you.
+for (const gear of [true, false]) {
+  SR.gearStars(gear);
+  // A fresh sky 16 of the hole's own radii from it (so near that it is listed whichever way you look), turned `yaw`: -90 degrees is straight at it.
+  const look = (yaw) => {
+    const home = SC.homeBuilt(P.HOME_HEART);
+    const state = ST.newStars(W, H, { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait, atlas: null, features: { omega: true, terrain: false, skySound: false } });
+    engine.step(state, V, env, 1 / 60);
+    const hole = state.holes.find((h) => h.giant === true);
+    assert.ok(hole, "HOME has a giant hole to stand by");
+    ST.setGalaxyCamera(state, { x: hole.x + GR.radiiOff(GR.grandRadius(hole.r), 16), y: hole.y, z: hole.z, yaw, pitch: 0 });
+    UV.aimCamera(state.camera);
+    const pixels = new Uint32Array(W * H);
+    engine.render(state, V, pixels, palette, env);
+    return { state, pixels, front: GR.grand.front, hx: GR.grand.hx, hy: GR.grand.hy, rad: state.camera.focal * Math.tan(Math.min(1.5, GR.grand.edge)) };
+  };
+  for (const [name, yaw] of [['behind you', Math.PI / 2], ['just past side-on', -0.03]]) {
+    // `before`: the way the camera looked last, so where the hole was last seen: the middle of the screen, or far off it.
+    const after = (before) => {
+      const was = look(before), now = look(yaw);
+      const suns = now.state.systems.flatMap((_, k) => {
+        const [x, y] = [now.state.lastX[k], now.state.lastY[k]];
+        if (!(x > 3 && x < W - 3 && y > 3 && y < H - 3) || Math.hypot(x - W / 2, y - H / 2) > was.rad - 1) return [];
+        return [[k, ST.bodyUnder(now.state, x, y)?.[0] ?? -1]];
+      });
+      return { was, now, suns };
+    };
+    const mid = after(-Math.PI / 2), off = after(-0.06);
+    const found = (a) => a.suns.filter(([, hit]) => hit >= 0).length;
+    ok(mid.was.front && Math.abs(mid.was.hx - W / 2) < 2 && mid.was.rad > 20 && !mid.now.front && off.suns.length >= 3 && found(off) === off.suns.length && mid.suns.join() === off.suns.join(),
+      `23. A HOLE ${name.toUpperCase()} HIDES NOTHING (gear ${gear ? 'on' : 'off'}): ${found(mid)} of the ${mid.suns.length} suns where its ${mid.was.rad.toFixed(0)}-cell disc was are named, ${found(off)} of ${off.suns.length} when it was last seen off the screen (then ${mid.was.front ? 'in front' : 'NOT IN FRONT'} at ${mid.was.hx.toFixed(0)},${mid.was.hy.toFixed(0)}, now ${mid.now.front ? 'IN FRONT' : 'not in front'})`);
+    let cells = 0;
+    for (let n = 0; n < W * H; n += 1) if (mid.now.pixels[n] !== off.now.pixels[n]) cells += 1;
+    ok(cells === 0, `24. ... AND LEAVES NO MARK (${name}, gear ${gear ? 'on' : 'off'}): ${cells} cells differ by where it was last seen`);
+  }
 }
 SR.gearStars(false);
 
