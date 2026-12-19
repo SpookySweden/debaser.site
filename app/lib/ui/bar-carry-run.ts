@@ -117,6 +117,8 @@ async function carryOutOnce(from: CarryFrom, to: CarryTo, env: CarryEnv): Promis
   // `follow: true` plays on the personal player alone: without it a room this person hosts would take the song into its own queue.
   const startPersonal = (what: Now): void => p.play(trackForSong(what.link, p.queue, null), BAR, { follow: true, ...(what.at !== null && what.at > 0 ? { at: what.at } : {}) });
 
+  // Set once the room has taken its part: from then on a failure is not "both bars as they were".
+  let roomTook = false;
   try {
     if (decision.action === 'queue-back') {
       if (read === null || carried === null) return;
@@ -128,6 +130,7 @@ async function carryOutOnce(from: CarryFrom, to: CarryTo, env: CarryEnv): Promis
     if (decision.action === 'move' && from === 'personal' && personalNow !== null) {
       // The room has nothing on: it moves over, and the personal bar goes on with its own queue (its song, now the room's, stops here).
       if (!startInRoom(personalNow)) throw new Error('the room did not take it');
+      roomTook = true;
       p.audioElement()?.pause();
       say(SAYS.moved, null);
       return;
@@ -140,6 +143,7 @@ async function carryOutOnce(from: CarryFrom, to: CarryTo, env: CarryEnv): Promis
     if (decision.action === 'swap' && roomNow !== null && personalNow !== null) {
       // The room first (it can refuse); the personal bar only once the room has taken its part: never half a swap.
       if (!startInRoom(personalNow)) throw new Error('the room did not take it');
+      roomTook = true;
       startPersonal(roomNow);
       say(from === 'personal' ? SAYS.swapped : SAYS.swappedBack, () => {
         void undoSwap(env, roomNow, personalNow, roomId, userId);
@@ -147,7 +151,7 @@ async function carryOutOnce(from: CarryFrom, to: CarryTo, env: CarryEnv): Promis
       return;
     }
   } catch {
-    say(SAYS.refused, null);
+    say(roomTook ? SAYS.halfDone : SAYS.refused, null);
   }
 }
 

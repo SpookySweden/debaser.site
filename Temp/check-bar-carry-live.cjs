@@ -39,7 +39,7 @@ function roomRead({ hostId, isPublic, origin }) {
 }
 
 /** The stand-ins, and the record of what the carry did to them. */
-function world({ userId, hostId, isPublic, origin, bound, hosting, readFails = false }) {
+function world({ userId, hostId, isPublic, origin, bound, hosting, readFails = false, personalFails = false }) {
   const calls = [];
   const read = roomRead({ hostId, isPublic, origin });
   const player = {
@@ -48,6 +48,7 @@ function world({ userId, hostId, isPublic, origin, bound, hosting, readFails = f
     queue: [SONG_A],
     audioElement: () => ({ currentTime: 100, pause: () => calls.push('personal-paused') }),
     play: (track, _origin, start) => {
+      if (personalFails) throw new Error('the personal player refused');
       if (start && start.follow === true) calls.push(`personal-plays:${track.title}`);
       else if (bound && hosting) calls.push(`INTO-THE-ROOM:${track.title}`);
       else if (bound) calls.push(`LEFT-THE-ROOM:${track.title}`);
@@ -177,6 +178,14 @@ const none = (calls, re, words) => assert.deepEqual(calls.filter((call) => re.te
     await run.carryOut('personal', 'room', w.env);
     assert.deepEqual(w.calls, [], JSON.stringify(w.calls));
     assert.match(store.carryNote().says, /COULD NOT BE READ/);
+  });
+
+  await step('a swap whose personal half fails after the room took its part says so, not "both as they were" (review S5)', async () => {
+    const w = world({ userId: 'host', hostId: 'host', isPublic: false, origin: 'music', bound: true, hosting: true, personalFails: true });
+    await run.carryOut('personal', 'room', w.env);
+    assert.deepEqual(w.calls, ['room-plays:Alpha'], JSON.stringify(w.calls));
+    assert.match(store.carryNote().says, /THE ROOM TOOK IT/);
+    assert.doesNotMatch(store.carryNote().says, /BOTH BARS ARE AS THEY WERE/);
   });
 
   console.log(`${steps} steps passed`);
