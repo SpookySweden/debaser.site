@@ -3,12 +3,17 @@
  * see what ive asked for"). No browser, no server, nothing written.
  *
  *   node scripts/check-room-queue-says.cjs            the claims, on the code in this folder
- *   node scripts/check-room-queue-says.cjs --prove    the same, then on origin/main's code (must be red), then with one
- *                                                     planted fault per claim (each must turn its own claim red)
+ *   node scripts/check-room-queue-says.cjs --prove    the same, then on the code before each fix (each claim must be red on
+ *                                                     the commit before its own fix), then with one planted fault per claim
+ *                                                     (each must turn its own claim red)
  *
  * The shelf's own PLAY and + QUEUE (QueuePlaylists.tsx), the room's own session (own-room.ts), the copy every window reads
- * (use-watch-room.ts) and the browser's own room store run for real. Stood in for: React's hooks (a small copy, one component),
- * the sign-in, the playlists, the FILES catalogue and the music bar (its NEXT takes from the room, as MusicRoomKeeper.tsx has it).
+ * (use-watch-room.ts), the browser's own room store, and the Supabase store's own writes (supabase-watch-repository.ts) run for
+ * real. Stood in for: React's hooks (a small copy, one component), the sign-in, the playlists, the FILES catalogue, the music bar
+ * (its NEXT takes from the room, as MusicRoomKeeper.tsx has it, or, with your room's window open, is that window's skip, as
+ * MusicPlayerProvider.tsx has it), the room window's skip itself (WatchRoom.tsx: skipFromBar -> moveOn -> startRow, which starts
+ * what is next by the room's own rule, from the copy every window reads, with the store's startEntry), and the wire to the
+ * database (a client whose every write arrives a moment after it is sent, in the order sent, as the network's do).
  * The bar's line is the function in MusicPlayer.tsx itself, taken out of the file and run.
  *
  * The claims, each said to the reader as the room has it once its store has answered:
@@ -21,6 +26,15 @@
  *   7. the bar with no song on it says how many wait;
  *   8. PLAY on a playlist with nothing that plays here leaves what waits as it is;
  *   9. PLAY before the room has been read says so, rather than 0 THINGS.
+ * With your own private room open (Luke's setup; the shelf counted it as a live room, so it had no PLAY and its + QUEUE said
+ * "ADDED TO THE LIVE ROOM'S QUEUE"):
+ *  10. the shelf has PLAY, and its keys' tips name your room's queue;
+ *  11. PLAY makes the playlist your room's queue and its first song starts in the room, the bar's own song left alone;
+ *  12. that start waits for the room's own write of the playlist (the browser's own store): otherwise it names a row the store
+ *      does not hold yet, which then comes in as still waiting, so the song is on and next at once;
+ *  13. the same on the Supabase store, whose writes arrive a moment after they are sent;
+ *  14. + QUEUE says YOUR ROOM'S QUEUE there, and a live room keeps THE LIVE ROOM'S (yours gone live, yours with somebody
+ *      else's crown in it, somebody else's), with no PLAY.
  */
 const assert = require('node:assert/strict');
 const { spawnSync, execFileSync } = require('node:child_process');
@@ -32,7 +46,10 @@ const ts = require('typescript');
 const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
-const OLD = 'origin/main';
+/** The code before each fix, pinned so the proof still means something once the fixes are on main: R1206-11 branched from here. */
+const BEFORE_QUEUE_SAYS = 'f3dbc642';
+/** swarm/room-queue-says-2's last commit: your own open room still counted as a live one. */
+const BEFORE_OWN_ROOM = 'f65a33d3';
 
 /** One planted fault per claim: where it goes, what is there, what is put in its place, and the claim that must go red. */
 const SESSION = 'app/lib/watch/own-room.ts';
@@ -49,6 +66,15 @@ const PLANTS = {
   'bar-reads-its-own-song': { claim: 7, faults: [{ file: 'app/components/MusicPlayer.tsx', from: 'track === undefined ? queuedWords(waiting) : track.credit', to: "track === undefined ? 'NOTHING QUEUED' : track.credit" }] },
   'nothing-empties-the-queue': { claim: 8, faults: [{ file: SHELF, from: 'if (plays.length === 0) {', to: 'if (plays.length < 0) {' }] },
   'room-not-read-yet': { claim: 9, faults: [{ file: SHELF, from: 'if (session === null || roomId === null) throw', to: 'if (session === null) throw' }] },
+  // Your own open room, as f65a33d3 had it: any room bound to the bar is a live one.
+  'own-room-counts-as-live': { claim: 10, faults: [{ file: SHELF, from: 'const inLiveRoom = bound !== null && !inOwnRoom;', to: 'const inLiveRoom = bound !== null;' }] },
+  'own-room-play-starts-nothing': { claim: 11, faults: [{ file: SHELF, from: 'if (session.read()?.room.currentEntryId !== first) player.next();', to: 'void first;' }] },
+  // The room window's start sent at once, beside the room's own write.
+  'start-does-not-wait': { claim: 12, faults: [{ file: SHELF, from: 'if (!(await session.saved())) {', to: 'if (!true) {' }] },
+  // Waited one turn only: enough for the browser's store, not for one over the network.
+  'start-waits-one-turn': { claim: 13, faults: [{ file: SHELF, from: 'if (!(await session.saved())) {', to: 'if (!(await Promise.resolve(true))) {' }] },
+  'own-room-words-say-your-queue': { claim: 14, faults: [{ file: SHELF, from: `const yourQueue = inOwnRoom ? "YOUR ROOM'S QUEUE" : 'YOUR QUEUE';`, to: "const yourQueue = 'YOUR QUEUE';" }] },
+  'live-own-room-counts-as-yours': { claim: 14, faults: [{ file: SHELF, from: ' && !ownRead.room.isPublic && ownRead.crowns.every((crown) => crown.userId === own.hostId)', to: '' }] },
 };
 
 if (args.includes('--prove')) {
@@ -67,14 +93,17 @@ if (args.includes('--prove')) {
   const mine = run('this folder', []);
   for (const one of mine) console.log(`    ${one.ok ? 'green' : 'RED  '} ${one.n}. ${one.name}${one.ok ? '' : ` :: ${one.why}`}`);
   say(red(mine).length === 0, `this folder: all ${mine.length} claims green`);
-  const before = run(OLD, ['--ref', OLD]);
-  for (const one of before) console.log(`    ${one.ok ? 'green' : 'RED  '} ${one.n}. ${one.name}${one.ok ? '' : ` :: ${one.why}`}`);
-  say(red(before).length === mine.length, `${OLD}: red on ${red(before).join(', ')} of ${mine.length}`);
+  for (const at of [...new Set(mine.map((one) => one.before))]) {
+    const before = run(at, ['--ref', at]);
+    for (const one of before) console.log(`    ${one.ok ? 'green' : 'RED  '} ${one.n}. ${one.name}${one.ok ? '' : ` :: ${one.why}`}`);
+    const owed = mine.filter((one) => one.before === at).map((one) => one.n);
+    say(owed.every((n) => red(before).includes(n)), `${at}: red on ${red(before).join(', ') || 'nothing'}; its own claims ${owed.join(', ')} all red`);
+  }
   for (const [name, plant] of Object.entries(PLANTS)) {
     const claims = run(name, ['--plant', name]);
     say(red(claims).includes(plant.claim), `planted ${name}: red on ${red(claims).join(', ') || 'nothing'} (wanted ${plant.claim})`);
   }
-  console.log(bad === 0 ? '\nPROVED: red before, green now, every planted fault caught' : `\n${bad} FAILED`);
+  console.log(bad === 0 ? '\nPROVED: red before each fix, green now, every planted fault caught' : `\n${bad} FAILED`);
   process.exit(bad === 0 ? 0 : 1);
 }
 
@@ -170,12 +199,54 @@ stubs.set('app/components/MusicLibraryProvider.tsx', { useMusicLibrary: () => ({
 stubs.set('app/components/MusicPlayerProvider.tsx', { useMusicPlayer: () => bar });
 stubs.set('app/lib/media/catalogue.ts', { useCatalogue: () => ({ items: [], loading: false }) });
 
+/* --- the wire to the database: the Supabase store's own writes, each arriving a moment after it is sent ---------------- */
+
+const AT = '2026-12-19T00:00:00.000Z';
+/** The two tables the Supabase store writes for your room, and the order its writes arrived in. */
+const wire = { rooms: [], queue: [], arrived: [] };
+/** A client with only what those writes ask for: upsert, update and delete, filtered by eq / in / is, answered after `ms`. */
+function wireClient(ms = 3) {
+  const from = (table) => {
+    const step = { op: null, values: null, filters: [] };
+    const arrive = () => {
+      const rows = table === 'watch_rooms' ? wire.rooms : wire.queue;
+      const hit = (row) => step.filters.every((test) => test(row));
+      if (step.op === 'upsert') for (const row of step.values) if (!rows.some((one) => one.id === row.id)) rows.push({ ...row });
+      if (step.op === 'update') for (const row of rows.filter(hit)) Object.assign(row, step.values);
+      if (step.op === 'delete') for (const row of rows.filter(hit)) rows.splice(rows.indexOf(row), 1);
+      wire.arrived.push(`${step.op} ${table}${step.op === 'update' && 'played_at' in step.values ? ' (start)' : ''}`);
+    };
+    const query = {
+      upsert: (values) => Object.assign(step, { op: 'upsert', values }) && query,
+      update: (values) => Object.assign(step, { op: 'update', values }) && query,
+      delete: () => Object.assign(step, { op: 'delete' }) && query,
+      eq: (column, value) => step.filters.push((row) => row[column] === value) && query,
+      in: (column, values) => step.filters.push((row) => values.includes(row[column])) && query,
+      is: (column, value) => step.filters.push((row) => row[column] === value) && query,
+      then: (done, failed) => new Promise((answer) => setTimeout(() => answer(arrive()), ms)).then(() => ({ data: null, error: null })).then(done, failed),
+    };
+    return query;
+  };
+  return { from };
+}
+stubs.set('app/lib/watch/room-client.ts', { roomClient: () => wireClient(), guestClient: () => null, hasStoredGuest: () => false, whenRoomClientChanges: () => undefined, announceRoomClientChange: () => undefined });
+/** The room as the database holds it, in the shape a read hands back. */
+function wireRead(roomId) {
+  const row = wire.rooms.find((one) => one.id === roomId);
+  if (row === undefined) return null;
+  const queue = wire.queue
+    .filter((one) => one.room_id === roomId)
+    .map((one) => ({ id: one.id, roomId, position: one.position, inQueue: one.in_queue, mediaItemId: one.media_item_id, link: one.source_url === null ? null : { url: one.source_url, kind: one.source_kind, title: one.source_title }, series: null, addedBy: one.added_by, addedAt: AT, playedAt: one.played_at, playIndex: one.play_index }));
+  return { room: { ...row.room, currentEntryId: row.current_entry_id, positionSeconds: row.position_seconds, isPlaying: row.is_playing }, queue, messages: [], crowns: [{ roomId, userId: row.room.hostId, givenBy: row.room.hostId, givenAt: AT }] };
+}
+
 const { OwnRoomSession } = site('app/lib/watch/own-room.ts');
 const client = site('app/lib/watch/own-room-client.ts');
 const { registerBrowserRoom } = site('app/lib/watch/repository.ts');
 const { getBrowserWatchRepository } = site('app/lib/watch/mock-watch-repository.ts');
-const { keepOwnCopy, peekRoom } = site('app/lib/watch/use-watch-room.ts');
-const { upcoming } = site('app/lib/watch/rules.ts');
+const { getSupabaseWatchRepository } = site('app/lib/watch/supabase-watch-repository.ts');
+const { applyBrowserChange, applyLocalChange, keepOwnCopy, peekRoom } = site('app/lib/watch/use-watch-room.ts');
+const { currentEntry, nextPlayIndex, nextToPlay, upcoming } = site('app/lib/watch/rules.ts');
 const QueuePlaylists = site('app/components/QueuePlaylists.tsx').default;
 
 /** What the room's window says is next, decided as this code decides it (origin/main's lines, from WatchRoom.tsx, until R1206-11). */
@@ -197,11 +268,30 @@ const barLine = (track, waiting) => {
   return new Function('queuedWords', `${plain(body[0], 'caption.ts')}\nreturn uploaderCaption;`)(queuedWords)(track, waiting);
 };
 
+/**
+ * The Supabase store for your room, over the wire: its own writes (supabase-watch-repository.ts), with your room already in the
+ * database. Only finding it and reading it are answered here, from the wire's tables, in the shape the store's read has.
+ */
+function overTheWire(host) {
+  const id = `wire-room-${host.slice(-2)}`;
+  const room = { id, originalHostId: host, originalHostLabel: 'ME', hostId: host, forumThreadId: null, startedAt: AT, updatedAt: AT, endedAt: null, origin: 'music', isPublic: false, privacy: 'private', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true };
+  wire.rooms = [{ id, current_entry_id: null, position_seconds: 0, is_playing: false, room }];
+  wire.queue = [];
+  wire.arrived = [];
+  return Object.assign(Object.create(getSupabaseWatchRepository()), {
+    findMusicRoom: async (hostId) => (hostId === host ? wireRead(id).room : null),
+    readRoom: async (roomId) => wireRead(roomId),
+  });
+}
+
 let rooms = 0;
-/** A room of your own, found or made as the keeper does it, and the bar whose NEXT takes from it. */
-async function freshRoom({ loaded = true } = {}) {
+/**
+ * A room of your own, found or made as the keeper does it, and the bar whose NEXT takes from it. `open()` opens its window: the
+ * bar is bound to the room, and its NEXT is the window's skip. `store` makes the store it is kept in (the browser's by default).
+ */
+async function freshRoom({ loaded = true, store = getBrowserWatchRepository } = {}) {
   const host = `${ME.slice(0, -2)}${String((rooms += 1)).padStart(2, '0')}`;
-  const repository = getBrowserWatchRepository(host);
+  const repository = store(host);
   let ids = 0;
   const session = new OwnRoomSession({
     repository,
@@ -217,39 +307,63 @@ async function freshRoom({ loaded = true } = {}) {
   client.setOwnRoom({ session, roomId: null, hostId: host, visitor: true, waiting: false });
   keepOwnCopy(session);
   if (loaded) await session.load();
-  bar = { queue: [], room: null, started: false, next: () => void session.takeNext(), steer: (on) => (bar.started = on) };
+  // The bar's NEXT, as MusicPlayerProvider.tsx has it: the room's skip while you host a room bound to it, else your room's next.
+  bar = { queue: [], room: null, started: false, next: () => (bar.room?.hosting ? bar.room.onNext() : void session.takeNext()), steer: (on) => (bar.started = on) };
+  const starts = [];
+  /** The room window's skip (WatchRoom.tsx: skipFromBar -> moveOn -> startRow), started by the store and read again once it lands. */
+  const skip = () => {
+    const roomId = session.id();
+    const read = peekRoom(roomId);
+    const next = read === null ? undefined : nextToPlay([...read.queue]);
+    if (next === undefined) return;
+    starts.push(repository.startEntry(roomId, next.id, nextPlayIndex([...read.queue])).then(() => applyLocalChange(roomId, { kind: 'refresh' })));
+  };
   return {
     session,
-    /** The queue once the store has answered every write, and the room has been read again if one was refused. */
+    repository,
+    host,
+    /** Your room's window opens, and binds the room to the bar (WatchRoom.tsx's bindRoom while it is live, as your own room always is). */
+    open: () => (bar.room = { roomId: session.id(), hosting: true, onNext: skip, onPrevious: () => undefined, onLeave: () => undefined, onPlay: () => undefined, onEnqueue: () => undefined, waiting: [] }),
+    /** The queue once the store has answered every write, the window's starts have landed, and the room has been read again. */
     settled: async () => {
       await session.saved();
+      await Promise.all(starts);
       for (let turns = 0; turns < 20; turns += 1) await new Promise((done) => setImmediate(done));
       return [...(peekRoom(session.id())?.queue ?? [])];
     },
   };
 }
 
-/** Draws the shelf, presses a key on it, and hands back what it then says. */
-async function press(key) {
-  const draw = () => {
-    cell = 0;
-    effects = [];
-    const tree = QueuePlaylists({});
-    for (const run of effects) run();
-    return tree;
-  };
-  const find = (node, test) => {
-    if (Array.isArray(node)) return node.map((one) => find(one, test)).find((one) => one !== undefined);
-    if (node === null || typeof node !== 'object') return undefined;
-    return test(node.props ?? {}) ? node : find(node.props?.children, test);
-  };
-  const words = (node) => (Array.isArray(node) ? node.map(words).join('') : node === null || node === undefined || typeof node === 'boolean' ? '' : typeof node === 'object' ? words(node.props?.children) : String(node));
+/** The shelf as it draws now, with the state its keys have left. */
+const draw = () => {
+  cell = 0;
+  effects = [];
+  const tree = QueuePlaylists({});
+  for (const run of effects) run();
+  return tree;
+};
+/** A shelf drawn new, as it opens. */
+const shelf = () => {
   cells = [];
+  return draw();
+};
+const find = (node, test) => {
+  if (Array.isArray(node)) return node.map((one) => find(one, test)).find((one) => one !== undefined);
+  if (node === null || typeof node !== 'object') return undefined;
+  return test(node.props ?? {}) ? node : find(node.props?.children, test);
+};
+const words = (node) => (Array.isArray(node) ? node.map(words).join('') : node === null || node === undefined || typeof node === 'boolean' ? '' : typeof node === 'object' ? words(node.props?.children) : String(node));
+
+/** Draws the shelf, presses a key on it, and hands back what it then says once its keys can be pressed again. */
+async function press(key) {
+  shelf();
   const pressIt = async () => {
     const button = find(draw(), (props) => key in props);
     assert.ok(button !== undefined, `the shelf has ${key}`);
     button.props.onClick();
     for (let turns = 0; turns < 20; turns += 1) await new Promise((done) => setImmediate(done));
+    // Still busy: a store over the wire answers a moment later.
+    for (let waits = 0; waits < 500 && find(draw(), (props) => key in props)?.props.disabled === true; waits += 1) await new Promise((done) => setTimeout(done, 2));
   };
   await pressIt();
   // Something already waits: it asks first, and the second press is the yes.
@@ -369,12 +483,101 @@ const claims = [
       assert.match(await press('data-playlist-play'), /YOUR ROOM IS NOT READY YET/);
     },
   ],
+  [
+    "your own private room open: the shelf has PLAY, and its keys' tips name your room's queue",
+    async () => {
+      const room = await freshRoom();
+      room.open();
+      lists = playlist(song(1), song(2));
+      const play = find(shelf(), (props) => 'data-playlist-play' in props);
+      assert.ok(play !== undefined, 'with your own room open the shelf has no PLAY');
+      assert.match(play.props.title, /your room's queue/i);
+      assert.match(find(shelf(), (props) => 'data-playlist-queue' in props).props.title, /your room's queue/i);
+    },
+    BEFORE_OWN_ROOM,
+  ],
+  [
+    "PLAY in your own open room: the playlist is your room's queue and its first song starts in the room",
+    async () => {
+      const room = await freshRoom();
+      // Something on, as Luke has his video.
+      room.session.started(video(9));
+      await room.settled();
+      room.open();
+      lists = playlist(song(1), song(2));
+      const said = await press('data-playlist-play');
+      const queue = await room.settled();
+      const on = currentEntry(peekRoom(room.session.id()))?.link?.title;
+      assert.equal(on, 'SONG 1', `the shelf said "${said}" and the room has ${on ?? 'nothing'} on`);
+      assert.deepEqual(titlesOf(queue), ['SONG 2']);
+      assert.match(said, /^MIX IS YOUR ROOM'S QUEUE NOW: 2 THINGS\.$/);
+      assert.equal(bar.started, false, "the bar's own song was started beside the room's");
+    },
+    BEFORE_OWN_ROOM,
+  ],
+  [
+    "PLAY in your own open room: the start waits for the room's own write (the browser's store)",
+    () => startWaits(getBrowserWatchRepository),
+    BEFORE_OWN_ROOM,
+  ],
+  [
+    "PLAY in your own open room: the start waits for the room's own write (the Supabase store, over the wire)",
+    () => startWaits(overTheWire),
+    BEFORE_OWN_ROOM,
+  ],
+  [
+    "+ QUEUE says YOUR ROOM'S QUEUE in your own private room; a live room keeps THE LIVE ROOM'S, with no PLAY",
+    async () => {
+      const room = await freshRoom();
+      room.open();
+      lists = playlist(song(1), song(2));
+      const said = await press('data-playlist-queue');
+      assert.match(said, /^2 ADDED TO YOUR ROOM'S QUEUE\.$/, `it said "${said}"`);
+      assert.deepEqual(titlesOf(await room.settled()), ['SONG 1', 'SONG 2']);
+      const id = room.session.id();
+      const live = async (why) => {
+        assert.equal(find(shelf(), (props) => 'data-playlist-play' in props), undefined, `${why}, and the shelf has PLAY`);
+        const there = await press('data-playlist-queue');
+        assert.match(there, /ADDED TO THE LIVE ROOM'S QUEUE/, `${why}, and it said "${there}"`);
+      };
+      applyBrowserChange(id, { kind: 'crown', crown: { roomId: id, userId: 'somebody-else', givenBy: room.host, givenAt: AT } });
+      await live('somebody else holds a crown in your room');
+      applyBrowserChange(id, { kind: 'uncrowned', userId: 'somebody-else' });
+      applyBrowserChange(id, { kind: 'room', room: { ...peekRoom(id).room, isPublic: true, privacy: 'open' } });
+      await live('your room is live');
+      applyBrowserChange(id, { kind: 'room', room: { ...peekRoom(id).room, isPublic: false, privacy: 'private' } });
+      bar.room = { ...bar.room, roomId: 'somebody-elses-room', hosting: false };
+      await live("you are in somebody else's room");
+    },
+    BEFORE_OWN_ROOM,
+  ],
 ];
+
+/**
+ * PLAY in your own open room with something on and something waiting (so the room's own write of the playlist goes behind
+ * another): what the store itself holds once everything has landed is the playlist's first song on, its row played, the rest waiting.
+ */
+async function startWaits(store) {
+  const room = await freshRoom({ store });
+  room.session.started(video(9));
+  room.session.enqueue(song(7), 'end');
+  await room.settled();
+  room.open();
+  lists = playlist(song(1), song(2));
+  const said = await press('data-playlist-play');
+  await room.settled();
+  const truth = await room.repository.readRoom(room.session.id());
+  const on = truth === null ? undefined : currentEntry(truth);
+  const order = wire.arrived.length > 0 && store === overTheWire ? ` (arrived: ${wire.arrived.slice(-4).join(', ')})` : '';
+  assert.equal(on?.link?.title, 'SONG 1', `the shelf said "${said}"; the store has ${on?.link?.title ?? 'nothing'} on${order}`);
+  assert.notEqual(on.playedAt, null, `the start reached the store before SONG 1 did: it is on and still waiting${order}`);
+  assert.deepEqual(titlesOf(truth.queue), ['SONG 2'], `the store has waiting${order}`);
+}
 
 (async () => {
   const answers = [];
-  for (const [index, [name, run]] of claims.entries()) {
-    const answer = { n: index + 1, name, ok: true, why: '' };
+  for (const [index, [name, run, before = BEFORE_QUEUE_SAYS]] of claims.entries()) {
+    const answer = { n: index + 1, name, ok: true, why: '', before };
     try {
       await run();
     } catch (failure) {

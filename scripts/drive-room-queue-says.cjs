@@ -10,6 +10,9 @@
  * queued at every way in; old must not (or the drive proves nothing).
  *
  *   SHELF     a fresh profile: PLAY on a playlist of four songs, one at an address no queue takes; then the room is opened
+ *   OWN ROOM  a fresh profile with your own private room open and a song on in it (Luke's setup): the shelf's PLAY, which puts
+ *             the playlist in your room's queue and starts its first song there, then + QUEUE; both say YOUR ROOM'S QUEUE.
+ *             Its picture is own-room-shelf.png (f65a33d3 had no PLAY there, and said THE LIVE ROOM'S QUEUE)
  *   ROW       a MEDIA row's + QUEUE
  *   DRAG      a FILES song dragged to the bar with the mouse, + QUEUE in the prompt
  *   PLAYLISTS the QUEUE window's PLAYLISTS tab, + QUEUE
@@ -226,6 +229,52 @@ async function ways(browser, tag) {
       const truth = (await held(page)).waiting;
       await picture(page, 'shelf-room');
       return { words: `NEXT VIDEO: ${next}; the room holds ${JSON.stringify(truth)}`, ok: truth.length > 0 && next.startsWith(truth[0]) };
+    });
+    await context.close();
+  }
+
+  /* OWN ROOM: your own private room open with a song on in it, and the profile's shelf beside it. */
+  {
+    const { context, page } = await fresh(browser);
+    await attempt('OWN ROOM OPEN, SHELF PLAY AND + QUEUE', async () => {
+      await go(page, `/profile/${OWNER.id}`);
+      const shelf = page.locator('[data-profile-playlists]');
+      // A song on in the room first, played with the room shut: MORNING's one.
+      await shelf.locator('[data-playlist="MORNING"] [data-playlist-play]').click({ timeout: 60000 });
+      await until(async () => (await held(page)).on === 'Early Light', 15000);
+      await page.locator('[data-own-room-door] button, [data-dock-key="room"]').first().click();
+      await page.locator('[data-dock-window="stream"]').waitFor({ timeout: 60000 });
+      const mix = shelf.locator('[data-playlist="HARBOUR MIX"]');
+      // The room binds itself to the bar once it has been read: the shelf is drawn again then.
+      if (!(await until(async () => (await mix.locator('[data-playlist-play]').count()) > 0, 15000))) {
+        await middle(mix);
+        await picture(page, 'own-room-shelf');
+        const queueSaid = await mix.locator('[data-playlist-queue]').getAttribute('title');
+        return { words: `with your room open the shelf has no PLAY (its + QUEUE's tip: "${queueSaid}")`, ok: false };
+      }
+      await mix.locator('[data-playlist-play]').click();
+      await mix.locator('[data-playlist-said]').waitFor({ timeout: 30000 });
+      const said = ((await mix.locator('[data-playlist-said]').textContent()) ?? '').trim();
+      const started = (await until(async () => ((await held(page)).on === 'Harbour Walk' ? await held(page) : null), 15000)) ?? (await held(page));
+      // Its own file, sounding: the room plays the song it started.
+      const sound = await until(() => page.evaluate(() => [...(window.__audios ?? []), ...document.querySelectorAll('audio, video')].some((one) => !one.paused && one.currentTime > 0 && /\/drive-audio\/walk\.wav/.test(one.currentSrc || one.src))), 10000);
+      const morning = shelf.locator('[data-playlist="MORNING"]');
+      await morning.locator('[data-playlist-queue]').click();
+      await morning.locator('[data-playlist-said]').waitFor({ timeout: 30000 });
+      const queued = ((await morning.locator('[data-playlist-said]').textContent()) ?? '').trim();
+      const after = (await until(async () => ((await held(page)).waiting.length === 3 ? await held(page) : null), 10000)) ?? (await held(page));
+      await middle(mix);
+      await picture(page, 'own-room-shelf');
+      return {
+        words: `PLAY says "${said}", the room has ${started.on} on${sound ? ' (sounding)' : ', silent'} and holds ${JSON.stringify(started.waiting)}; MORNING's + QUEUE says "${queued}", the room then holds ${JSON.stringify(after.waiting)}`,
+        ok:
+          /^HARBOUR MIX IS YOUR ROOM'S QUEUE NOW: 3 THINGS\. 1 CAN'T BE QUEUED/.test(said) &&
+          started.on === 'Harbour Walk' &&
+          started.waiting.join() === 'Pier Song,Tide Song' &&
+          sound === true &&
+          queued === "1 ADDED TO YOUR ROOM'S QUEUE." &&
+          after.waiting.join() === 'Pier Song,Tide Song,Early Light',
+      };
     });
     await context.close();
   }
