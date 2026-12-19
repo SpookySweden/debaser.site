@@ -31,7 +31,9 @@ async function openQueue(page, theme) {
   await page.addInitScript((id) => {
     try {
       if (id !== 'fresh') localStorage.setItem('debaser.site.theme.v3', id);
-      localStorage.setItem('debaser.media.recent-searches.v1', JSON.stringify(['trains in:youtube', 'dracula type:books']));
+      // Two lists, one per screen: the queue's words (type:books, in:your-youtube) are not MEDIA's and the reverse (type:image, in:openverse).
+      localStorage.setItem('debaser.media.recent-searches.v1', JSON.stringify(['cats type:image', 'trains in:youtube']));
+      localStorage.setItem('debaser.queue.recent-searches.v1', JSON.stringify(['dracula type:books', 'my videos in:your-youtube']));
     } catch {}
   }, theme);
   await goto(page, `${BASE}/forum`, { settle: 3000, timeout: 60000 });
@@ -64,7 +66,8 @@ const bar = (page) => page.$eval('#stream-queue-search', (n) => n.value);
       check((await chipLabels(page)).length === 0, 'no chip while nothing is on');
       // 4. RECENT while empty
       const recent = await page.$$eval('[data-recent-searches] button', (n) => n.map((b) => b.textContent.trim()));
-      check(recent.some((t) => /TRAINS/.test(t)), `an empty bar offers RECENT (${recent.slice(0, 3).join(' ')})`);
+      check(recent.some((t) => /DRACULA/.test(t)) && recent.some((t) => /YOUR-YOUTUBE/i.test(t)), `an empty bar offers the QUEUE's own RECENT (${recent.slice(0, 3).join(' ')})`);
+      check(!recent.some((t) => /CATS|TRAINS|TYPE:IMAGE/.test(t)), 'and none of MEDIA\'s (type:image is not a queue word)');
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `queue-${theme}-shut-${width}.png`) });
       // 2. chips
       await page.fill('#stream-queue-search', 'cats type:music in:youtube');
@@ -85,17 +88,22 @@ const bar = (page) => page.$eval('#stream-queue-search', (n) => n.value);
       const books = await chipLabels(page);
       check(books.some((t) => /KIND BOOKS/.test(t)), `TYPE: BOOKS in the rows adds a KIND BOOKS chip (${books.join(' | ')})`);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `queue-${theme}-open-${width}.png`) });
-      if ((await page.$('[data-chips-clear]')) !== null) {
-        await page.click('[data-chips-clear]');
-        await page.waitForTimeout(600);
-        check((await bar(page)).trim() === 'cats' && (await chipLabels(page)).length === 0, `CLEAR ALL leaves the words (${await bar(page)})`);
-      }
+      check((await page.$('[data-chips-clear]')) !== null, 'CLEAR ALL is offered with two chips on');
+      await page.click('[data-chips-clear]');
+      await page.waitForTimeout(600);
+      check((await bar(page)).trim() === 'cats' && (await chipLabels(page)).length === 0, `CLEAR ALL leaves the words (${await bar(page)})`);
       // 4b. a RECENT press fills the bar
       await page.fill('#stream-queue-search', '');
       await page.waitForTimeout(400);
       await page.click('[data-recent-searches] button >> nth=0');
       await page.waitForTimeout(800);
-      check(/trains/.test(await bar(page)), `a RECENT press fills the bar (${await bar(page)})`);
+      check(/dracula/.test(await bar(page)) && (await chipLabels(page)).some((t) => /KIND BOOKS/.test(t)), `a RECENT press fills the bar and its chip shows (${await bar(page)})`);
+      // A search made here is remembered here, in the queue's own list, and never in MEDIA's.
+      await page.fill('#stream-queue-search', 'poirot type:books');
+      await page.press('#stream-queue-search', 'Enter');
+      await page.waitForTimeout(900);
+      const kept = await page.evaluate(() => ({ queue: localStorage.getItem('debaser.queue.recent-searches.v1') ?? '', media: localStorage.getItem('debaser.media.recent-searches.v1') ?? '' }));
+      check(/poirot type:books/.test(kept.queue) && !/poirot/.test(kept.media), 'Enter keeps the search in the queue\'s list only (MEDIA\'s list is untouched)');
       // 5. inside its edge at 390
       if (width === 800) {
         const reach = await page.evaluate(() => {

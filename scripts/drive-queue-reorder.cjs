@@ -163,10 +163,47 @@ const rows = (page) => page.$$eval('[data-watch-queue] > li[data-queue-state="qu
   check(after.length === 3 && after[0] === order[2], 'the dragged row now plays first of the queue', JSON.stringify({ order, after }));
   await shot(page, 'queue-3-after.png');
 
+  // Dragged DOWN: the row lands where the line was drawn (the slot is counted without the dragged row), and a small wobble changes nothing.
+  async function dragRow(from, toY) {
+    const list = await page.$$('[data-watch-queue] > li[data-queue-state="queued"]');
+    const box = await list[from].boundingBox();
+    const y0 = box.y + box.height / 2;
+    await page.mouse.move(box.x + 60, y0);
+    await page.mouse.down();
+    const target = await toY(list);
+    for (let i = 1; i <= 12; i += 1) await page.mouse.move(box.x + 60, y0 + ((target - y0) * i) / 12);
+    await sleep(250);
+    const line = await page.$$eval('[data-drop-line], [data-queue-drop-line]', (n) => n.length).catch(() => 0);
+    await page.mouse.up();
+    await sleep(1200);
+    return line;
+  }
+  const mid = async (list, i) => {
+    const b = await list[i].boundingBox();
+    return b.y + b.height / 2;
+  };
+  console.log('Q4. dragged down');
+  const before = await rows(page);
+  await dragRow(0, async (list) => ((await mid(list, 1)) + (await mid(list, 2))) / 2);
+  const down = await rows(page);
+  check(down[0] === before[1] && down[1] === before[0] && down[2] === before[2], 'the first row dropped between the second and the third lands there', JSON.stringify({ before, down }));
+  await shot(page, 'queue-5-down.png');
+  console.log('Q5. dragged to the end');
+  const b2 = await rows(page);
+  await dragRow(0, async (list) => (await mid(list, 2)) + 30);
+  const end = await rows(page);
+  check(end[2] === b2[0] && end[0] === b2[1] && end[1] === b2[2], 'a row dropped below the last goes to the end', JSON.stringify({ b2, end }));
+  console.log('Q6. a small wobble changes nothing');
+  const b3 = await rows(page);
+  await dragRow(1, async (list) => (await mid(list, 1)) + 8);
+  const wobble = await rows(page);
+  check(JSON.stringify(wobble) === JSON.stringify(b3), 'pressing a row and moving 8px inside it leaves the queue as it was', JSON.stringify({ b3, wobble }));
+
   console.log('Q3. what [ + ADD ] will do');
   await page.fill('#stream-queue-search', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   const preview = await page.waitForSelector('[data-add-preview]', { timeout: 20000 }).then((n) => n.textContent(), () => null);
-  check(preview !== null && /ADDITIONS LIST/.test(preview), 'a pasted address says what [ + ADD ] does', String(preview));
+  // In his own room a plain [ + ADD ] puts it straight into the queue (room-add.ts addGoesToQueue), and the words say so.
+  check(preview !== null && /END OF THE QUEUE/.test(preview) && !/ADDITIONS LIST/.test(preview), 'a pasted address says what [ + ADD ] does: at the end of the queue, in his own room', String(preview));
   await shot(page, 'queue-4-preview.png');
 
   check(pageErrors.length === 0, 'no page errors', JSON.stringify(pageErrors.slice(0, 3)));
