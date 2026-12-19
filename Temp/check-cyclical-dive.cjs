@@ -214,8 +214,20 @@ function inGalaxy(env, values) {
     return hash(px);
   };
   // Temp/check-starfieldplus.cjs: 'DRIFT is untouched, even at FLY-BYS 100' and OLD_RUSH[0] (FLY-BYS 0, the rush as before).
-  ok(stagesOff(() => print({ holes: 0, flybys: 100 }, 900)) === '6354b1c3fba9d89a', "STARFIELDPLUS's pinned DRIFT, dot for dot through OMEGA");
-  ok(stagesOff(() => print({ mode: 'rush', flybys: 0 }, 1200)) === '0e22e9d141376621', "STARFIELDPLUS's pinned RUSH, dot for dot through OMEGA");
+  // (G1, 2026-12-18: read with the star gulf off, which is what they pin. The gulf's law (starfieldplus/sim.ts drawStars): "Gear
+  // off: one camera, gearG 1, dot for dot"; geared, each system is drawn STARS times as far apart, so the picture is meant to change.)
+  const GEAR = require(path.join(OUT, 'starfieldplus/stretch.js'));
+  const geared = GEAR.RATIOS.STARS !== 1;
+  const gearOff = (draw) => {
+    GEAR.gearStars(false);
+    try {
+      return draw();
+    } finally {
+      GEAR.gearStars(geared);
+    }
+  };
+  ok(gearOff(() => stagesOff(() => print({ holes: 0, flybys: 100 }, 900))) === '6354b1c3fba9d89a', "STARFIELDPLUS's pinned DRIFT, dot for dot through OMEGA");
+  ok(gearOff(() => stagesOff(() => print({ mode: 'rush', flybys: 0 }, 1200))) === '0e22e9d141376621', "STARFIELDPLUS's pinned RUSH, dot for dot through OMEGA");
   ok(gatesNow() === SHIPPED, 'the switches back as shipped');
 }
 
