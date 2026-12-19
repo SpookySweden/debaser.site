@@ -184,7 +184,7 @@ const none = (calls, re, words) => assert.deepEqual(calls.filter((call) => re.te
   await step('a swap whose personal half fails after the room took its part says so, not "both as they were" (review S5)', async () => {
     const w = world({ userId: 'host', hostId: 'host', isPublic: false, origin: 'music', bound: true, hosting: true, personalFails: true });
     await run.carryOut('personal', 'room', w.env);
-    assert.deepEqual(w.calls, ['room-plays:Alpha'], JSON.stringify(w.calls));
+    assert.deepEqual(w.calls, ['room-plays:Alpha', 'stop-following'], JSON.stringify(w.calls));
     assert.match(store.carryNote().says, /THE ROOM TOOK IT/);
     assert.doesNotMatch(store.carryNote().says, /BOTH BARS ARE AS THEY WERE/);
   });
