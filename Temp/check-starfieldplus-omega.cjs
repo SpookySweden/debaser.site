@@ -204,9 +204,9 @@ const grown = (work) => {
         most = Math.max(most, lit);
         least = Math.min(least, lit);
         const c = state.camera;
-        const o = U.placeOnOrbit(system.planets[p], ST.simTime(state), { x: 0, y: 0, z: 0 });
-        const sun = sunAt(state, k);
-        const away = Math.hypot(c.x - sun[0] - o.x, c.y - sun[1] - o.y, c.z - sun[2] - o.z);
+        // (TRUE BODIES, 2026-12-19: the camera stands by the world where it is DRAWN, which the true width moves from its orbit's place: `planetPlace`; read from the undrawn place it was 217 off.)
+        const drawn = ST.planetPlace(state, k, p, { x: 0, y: 0, z: 0 });
+        const away = Math.hypot(c.x - drawn.x, c.y - drawn.y, c.z - drawn.z);
         wide = Math.max(wide, away / Math.max(out * 0.6, system.planets[p].radius * size * 3.2));
       }
     }
@@ -299,7 +299,8 @@ const grown = (work) => {
   arrive(slow, envAt(null));
   for (let n = 0; n < 12; n += 1) engine.action(slow, 'zoom-in', V, envAt(null));
   run(slow, envAt(null), 60 * 25);
-  ok(slow.visit.zoom < (slow.visit.first ?? 1) * 0.5 && Math.abs(turn(bearing(slow, far, 3).yaw, slow.visit.yaw) - slow.visit.aside) < 0.1, 'wheeled well in, it goes on being day');
+  // (TRUE BODIES, 2026-12-19: rolled in on a ringed giant RINGSIDE's pose takes over (aside 0.62 to 1.0-1.2, the look 1.10 rad from noon): still day, so the claim is the day side itself, within 1.5 rad of noon as `... you are on its day side` has it, not an `aside` it kept.)
+ok(slow.visit.zoom < (slow.visit.first ?? 1) * 0.5 && Math.abs(turn(bearing(slow, far, 3).yaw, slow.visit.yaw)) < 1.5, 'wheeled well in, it goes on being day');
 }
 
 /* ---- 3. TO THE HEART */
