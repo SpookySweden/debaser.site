@@ -4127,6 +4127,10 @@ html[data-theme='signal'] .title-line {
   font-size: var(--text-label);
   pointer-events: none;
 }
+/* The foot stretches every child of a bar body to the body's height; the words for the keys are one short line, not a panel. */
+.bars-foot > .bars-slot > [data-bar-body] > .bars-key-hint {
+  height: auto;
+}
 .bars-resize {
   position: absolute;
   top: 0;
