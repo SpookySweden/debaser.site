@@ -22,6 +22,7 @@ const APP = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus
 const PLANTS = {
   'cell-left-to-the-disc': ['return beacon <= 0 ? night :', 'return beacon <= 2 ? night :', /^3\./],
   'moon-under-the-gas': ['Math.min(1, shown * 1.5) * Math.min(1, fade));', '0);', /^3\./],
+  'rail-over-the-moon': ['      if (moonHold && glintOver[g] >= 0 && heldCells[i] === heldNo) continue;', '', /^3\./],
   'wake-ahead': ['wakeOf(behindOf(onRing.m, dotE, onRing.e)', 'wakeOf(1 - behindOf(onRing.m, dotE, onRing.e)', /^4\./],
   'wake-for-a-great-disc': ['base, onRing.light, onRing.disc);', 'base, onRing.light, 0);', /^4\./],
   'no-wake': ['base, onRing.light, onRing.disc);', 'base, 0, onRing.disc);', /^4\./],
@@ -52,9 +53,14 @@ if (process.env.RT2_CHILD === undefined) {
   let caught = 0;
   if (clean.code === 0 || process.env.RT2_PLANTS === 'anyway') {
     for (const [name, plant] of Object.entries(PLANTS)) {
-      const result = run(name);
-      const failed = result.out.split('\n').filter((line) => line.includes('FAIL')).map((line) => line.replace(/^\s*FAIL\s*/, ''));
-      const ok = result.code !== 0 && failed.some((line) => plant[2].test(line));
+      // (At the shipped width first; one it does not show, at the true widths too: a world's moons framed past ZOOM_SYSTEM are there only.)
+      const tried = (wide) => {
+        const result = run(name, wide);
+        const failed = result.out.split('\n').filter((line) => line.includes('FAIL')).map((line) => line.replace(/^\s*FAIL\s*/, ''));
+        return { result, failed, ok: result.code !== 0 && failed.some((line) => plant[2].test(line)) };
+      };
+      let { result, failed, ok } = tried('');
+      if (!ok) ({ result, failed, ok } = tried('1'));
       console.log(`  ${ok ? 'red ' : 'MISS'} plant ${name}${ok ? '' : `: expected ${plant[2]}; got ${failed.join(' | ') || result.out.slice(-400)}`}`);
       if (ok) caught += 1;
     }
@@ -198,7 +204,7 @@ claim('3. A CELL OF ITS OWN: every world and moon under half a cell is there at 
     for (const m of S.moons) {
       if (m.system !== where[0] || m.shown < 0.99 || m.x < 0 || m.x >= W || m.y < 0 || m.y >= H) continue;
       if (S.moons.some((o) => o !== m && o.x === m.x && o.y === m.y) || S.bodies.some((b) => Math.hypot(b.x - 0.5 - m.x, b.y - 0.5 - m.y) < b.r + 1)) continue;
-      if (S.rings.some((r) => r.ink !== m.ink && r.x.some((rx, d) => d < r.dots && r.depth[d] > 0 && Math.floor(rx) === m.x && Math.floor(r.y[d]) === m.y))) { crossed += 1; continue; } // (another's rail on it, as for the worlds)
+      if (S.rings.some((r) => r.ink !== m.ink && r.x.some((rx, d) => d < r.dots && r.depth[d] > 0 && r.light > 0.05 && Math.abs(rx - m.x - 0.5) < 1.5 && Math.abs(r.y[d] - m.y - 0.5) < 1.5))) { crossed += 1; continue; } // (another's lit rail on it, its dots soft for a cell and a half round them, as for the worlds)
       const [f, off] = shareOf(S.pic[m.y * W + m.x], m.ink);
       assert.ok(f >= 0.53 && off <= 14, `a small world's moon at ${m.x},${m.y} (system ${where[0]}, out ${out}): ${f.toFixed(2)} of its ink, ${off.toFixed(0)} off its hue`);
       halo += 1;
@@ -349,21 +355,28 @@ claim('7. STEADY IS NEAR: at rest no cell of a world, a moon, an orbit, a wake o
   return `${held} cells and ${glares} glares steady (the farthest ${far.toFixed(0)}), ${twinkled} others twinkled`;
 });
 
-// Five worlds: two small (no small one has a moon), two mid, a giant.
-const FIVE = [find((p) => p.radius < 0.2), find((p) => p.radius >= 0.22 && p.radius < 0.3), MID, find((p) => p.radius > 0.45 && p.radius <= 0.6), GIANT];
-claim('8. THE ARRIVAL: each of five worlds is as wide on the screen as with the true sun off, within a cell', () => {
+// Five worlds: two small (no small one has a moon), two mid, a giant; and a sixth whose moons go out past 3.5 of its radii, so they set its frame
+// (there the SIZE knob's own number does not cancel out).
+const FIVE = [find((p) => p.radius < 0.2), find((p) => p.radius >= 0.22 && p.radius < 0.3), MID, find((p) => p.radius > 0.45 && p.radius <= 0.6), GIANT, find((p) => p.moons.length > 0 && p.moons[p.moons.length - 1].a > p.radius * 3.5)];
+claim('8. THE ARRIVAL: each of six worlds is as wide on the screen as with the true sun off, within a cell (and at zoom 1 within a twentieth)', () => {
   const said = [];
   for (const where of FIVE) {
-    const r = {};
+    const [r, r1] = [{}, {}];
     for (const yes of [false, true]) {
       on(yes);
       const state = visit(V, where, 0);
       draw(state, V, colours);
       r[yes] = state.pickR[where[1]];
+      // (And rolled out to zoom 1, where the frame itself sets it: the world with its moons, the SIZE knob's own number counted.)
+      Object.assign(state.visit, { zoom: 1, shown: 1, swing: 0 });
+      for (let n = 0; n < 240; n += 1) engine.step(state, V, env, 1 / 60);
+      draw(state, V, colours);
+      r1[yes] = state.pickR[where[1]];
     }
     on(true);
-    said.push(`${r.false.toFixed(1)}/${r.true.toFixed(1)}`);
+    said.push(`${r.false.toFixed(1)}/${r.true.toFixed(1)} (${r1.false.toFixed(2)}/${r1.true.toFixed(2)} at zoom 1)`);
     assert.ok(Math.abs(r.true - r.false) <= 1, `world ${where}: ${r.false.toFixed(2)} cells with it off, ${r.true.toFixed(2)} on`);
+    assert.ok(Math.abs(r1.true - r1.false) <= Math.max(0.5, r1.false * 0.05), `world ${where} at zoom 1: ${r1.false.toFixed(2)} cells with it off, ${r1.true.toFixed(2)} on`);
   }
   return said.join(', ');
 });
