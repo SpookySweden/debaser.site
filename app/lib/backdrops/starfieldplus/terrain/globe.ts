@@ -34,6 +34,7 @@ import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, TONES, huedPaletteOf } from './palette';
 import { hueOf, shareAt } from './hue';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
+import { R8 } from './finish';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
 import { turnBody } from '../turns';
@@ -293,6 +294,12 @@ export type GlobeView = {
   clock: number;
   manmade: boolean;
   weather: Weather | null;
+  /**
+   * ROUND EIGHT's step-down for a slow machine (the sky's governor, skydial.ts `GROUND_GOVERN`; read only where `R8.step` is on and the world is
+   * round eight's): 0 the cell-by-cell ground from 0.045 radii up (as judged), 1 only from today's 0.0095 (saves about 2.5 ms a frame at
+   * 1.01 on the gaming PC), 2 no cell-by-cell ground (saves about 3 ms at 1.01, 1.004 and the valley). Draw only: the tiles are unchanged.
+   */
+  crispStep?: number;
   /** T4b: false draws no valley fog (a switch for a settings sheet; the checks compare frames with and without). */
   fog?: boolean;
   /**
@@ -340,7 +347,8 @@ const RELIEF_SHADE = 1.8;
 const DETAIL_W = 512;
 const DETAIL_H = 256;
 
-export type DrawStats = { cells: number; baked: number; tiles: number; wanted: number; deepest: number };
+/** `near`: the camera is inside round eight's wide cell-by-cell band (what a step-down of the ground would save is being spent): the sky's governor counts the ground's frames only then. */
+export type DrawStats = { cells: number; baked: number; tiles: number; wanted: number; deepest: number; near: boolean };
 
 const now0 = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -1086,6 +1094,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   let starIn = 0;
   // ...and of CRISP's.
   let crisp = 0;
+  let nearBand = false;
   if (cam !== undefined) {
     const d0 = Math.hypot(CE[0], CE[1], CE[2]);
     const h0 = d0 - 1;
@@ -1093,8 +1102,11 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const rs = rt <= 0 ? 0 : rt >= 1 ? 1 : rt * rt * (3 - 2 * rt);
     rayLift = rs * RELIEF * RELIEF_NEAR;
     closeIn = rs;
-    const from = eight ? CRISP_FROM_EIGHT : CRISP_FROM;
-    const ct = (from - h0) / (from - (eight ? CRISP_FULL_EIGHT : CRISP_FULL));
+    nearBand = eight && h0 < CRISP_FROM_EIGHT;
+    const step = eight && R8.step ? v.crispStep ?? 0 : 0;
+    const wide = eight && step === 0;
+    const from = wide ? CRISP_FROM_EIGHT : CRISP_FROM;
+    const ct = step >= 2 ? 0 : (from - h0) / (from - (wide ? CRISP_FULL_EIGHT : CRISP_FULL));
     crisp = ct <= 0 ? 0 : ct >= 1 ? 1 : ct;
     const st = (STAR_FROM - d0) / (STAR_FROM - STAR_FULL);
     starIn = st <= 0 ? 0 : st >= 1 ? 1 : st * st * (3 - 2 * st);
@@ -1231,7 +1243,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const x1 = viaCam ? width - 1 : Math.min(width - 1, Math.ceil(cx + r * reach));
   const y0 = viaCam ? 0 : Math.max(0, Math.floor(cy - r * reach));
   const y1 = viaCam ? height - 1 : Math.min(height - 1, Math.ceil(cy + r * reach));
-  if (x1 < x0 || y1 < y0) return { cells: 0, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest: 0 };
+  if (x1 < x0 || y1 < y0) return { cells: 0, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest: 0, near: false };
   const reach2 = reach * reach;
   let deepest = 0;
   // The stride for this disc: its cells on the screen, about.
@@ -2993,7 +3005,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   if (warmed < WARMS * WARM_EVERY && !warming && width * height > BIG_SCREEN) warmUp(ts, w, now);
   // BAKE2: what this draw asked for goes to the helpers now, not at the start of the next frame (the descent's hops, one frame each).
   if (!warming) sendMore(wt, now.clock, frame);
-  return { cells: drawn, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest };
+  return { cells: drawn, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest, near: nearBand };
 }
 
 /**
