@@ -20,6 +20,7 @@ import type { WebStreamItem } from '../lib/web/dedupe';
 import { downloadPlan } from '../lib/web/download-plan';
 import { embedWithPlace, timeSourceOf } from '../lib/web/embed-time';
 import { leaveCard, previewFor, PREVIEW_REST_MS, restingCard, restingCardOnServer, restOn, subscribeToResting } from '../lib/web/hover-preview';
+import { cardWordsLine } from '../lib/web/card-words';
 import { contentLanguage } from '../lib/web/language';
 import { closeMediaWindow, leaveForPage, mediaCardTitleId } from '../lib/web/media-window';
 import { noteRowOpened } from '../lib/web/opened';
@@ -295,7 +296,8 @@ export default function MediaGridCard({
 
   const length = item.durationSeconds !== undefined && item.durationSeconds > 0 ? formatMediaTime(item.durationSeconds) : null;
   const date = item.publishedAt.slice(0, 10);
-  const quiet = [item.creator, reading ? (item.outlet ?? source) : source, date].filter((part) => typeof part === 'string' && part.length > 0).join(' · ');
+  // The same words as the page's card says (card-words.ts): the kind where the picture does not, who, where from, how old.
+  const quiet = cardWordsLine(item).join(' · ');
   // Where the grow stands from: an edge card grows inwards, so the window's own edge never cuts it.
   const column = index % columns;
   const edge = columns > 1 && column === 0 ? 'left' : columns > 1 && column === columns - 1 ? 'right' : 'middle';
@@ -375,7 +377,7 @@ export default function MediaGridCard({
                 {titleKind}
               </span>
             ) : null}
-            {quiet.length > 0 ? <span className="mt-0.5 block truncate text-label text-ink">{quiet}</span> : null}
+            {quiet.length > 0 ? <span className="mt-0.5 block truncate text-label text-ink" title={date} data-media-card-words>{quiet}</span> : null}
           </button>
           <button
             ref={menuKey}
