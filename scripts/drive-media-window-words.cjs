@@ -53,11 +53,12 @@ const cards = (page) =>
     await page.route((url) => url.hostname !== 'localhost', (route) => route.abort().catch(() => {}));
     await goto(page, `${BASE}/forum`, { settle: 3000, timeout: 90000 });
     await page.waitForSelector('[data-dock-key][aria-label^="MEDIA"]', { timeout: 90000 });
-    for (let attempt = 0; attempt < 6 && (await page.$(WIN)) === null; attempt += 1) {
+    // The first dev compile of the window can take a while: press the dock key again until the window is there, then wait for its cards.
+    for (let attempt = 0; attempt < 10 && (await page.$(WIN)) === null; attempt += 1) {
       await page.click('[data-dock-key][aria-label^="MEDIA"]').catch(() => {});
-      await sleep(1500);
+      await sleep(3000);
     }
-    await page.waitForSelector(`${WIN} [data-media-card]`, { timeout: 60000 }).catch(() => {});
+    await page.waitForSelector(`${WIN} [data-media-card]`, { timeout: 120000 }).catch(() => {});
     await sleep(2500);
     const list = await cards(page);
     console.log(`  -- ${list.length} cards`);
