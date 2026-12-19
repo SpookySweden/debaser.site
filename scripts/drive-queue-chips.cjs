@@ -6,7 +6,7 @@
  *   2. typing \`cats type:music in:youtube\` makes two chips (FROM YOUTUBE, KIND MUSIC); one press takes one off, the words and the other stay;
  *   3. [ + ADVANCED ] opens the rows (and says [ - ADVANCED ]); pressing TYPE: BOOKS there adds a KIND BOOKS chip; CLEAR ALL leaves the words;
  *   4. an emptied bar offers RECENT (seeded here), and a press fills the bar and searches;
- *   5. at 390 wide the window holds the search, the chips and the ADVANCED rows inside its edge.
+ *   5. at 800 wide (the narrowest desktop layout: the music bar, and so this window, is not drawn at phone width) the window holds the search, the chips and the ADVANCED rows inside its edge.
  * \`--shots\` keeps pictures in Temp/l2/shots/ (queue-<theme>-<state>-<width>.png).
  */
 const { mkdirSync } = require('node:fs');
@@ -52,7 +52,8 @@ const bar = (page) => page.$eval('#stream-queue-search', (n) => n.value);
 (async () => {
   await fetch(`${BASE}/forum`, { signal: AbortSignal.timeout(300_000) }).then((answer) => answer.text());
   for (const theme of THEMES) {
-    for (const [width, height] of [[1280, 900], [390, 844]]) {
+    // The music bar (and so this window) is not drawn at phone width: the phone has its own screens. The narrow case is the narrowest desktop layout, 800.
+    for (const [width, height] of [[1280, 900], [800, 800]]) {
       console.log(`${theme} ${width}:`);
       const session = await open({ size: [width, height], reducedMotion: true });
       const { page } = session;
@@ -96,14 +97,14 @@ const bar = (page) => page.$eval('#stream-queue-search', (n) => n.value);
       await page.waitForTimeout(800);
       check(/trains/.test(await bar(page)), `a RECENT press fills the bar (${await bar(page)})`);
       // 5. inside its edge at 390
-      if (width === 390) {
+      if (width === 800) {
         const reach = await page.evaluate(() => {
           const win = document.querySelector('#stream-queue-search')?.closest('[data-dock-window]') ?? document.body;
           const edge = win.getBoundingClientRect().right;
           const past = [...win.querySelectorAll('#stream-queue-advanced *, [data-search-chips] *, [data-recent-searches] *')].filter((n) => n.getClientRects().length > 0 && n.getBoundingClientRect().right > edge + 1).length;
           return { past, edge: Math.round(edge) };
         });
-        check(reach.past === 0, `at 390 the chips, RECENT and the ADVANCED rows stay inside the window's edge (${reach.past} past ${reach.edge}px)`);
+        check(reach.past === 0, `at 800 the chips, RECENT and the ADVANCED rows stay inside the window's edge (${reach.past} past ${reach.edge}px)`);
       }
       await close(session);
     }
