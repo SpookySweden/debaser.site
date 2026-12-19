@@ -76,9 +76,10 @@ export type Glare = { arm: number; light: number };
 /**
  * The GLARE of a sun of `radius` (the Sun's) at `kelvin`, `fall` of the way through the fall (`fallOf`). By its light, never
  * its disc: two suns of equal light have equal glare whatever their sizes. Longer and brighter with every roll nearer.
- * NEARNESS LEADS (SCALE-STRETCH 23.4 rule 1): the arm's length is mostly how far through its fall the sun is (a quarter at the start, whole at the
- * end) and then its light (0.45 to 1 of that): a near faint sun has a longer cross than a far bright one ("a blue star behind a red star may look
- * closer"); of two suns equally near the brighter still has the longer cross. The cell's light is as it was.
+ * NEARNESS LEADS (SCALE-STRETCH 23.4 rule 1, as re-ruled 2026-12-19): the arm's length is a tenth of its end length at the start of the fall and
+ * rises as ten to the power of (near - 1) to the whole at the end, times 0.45 to 1 for its light; the cell's light goes by nearness alone. A near
+ * faint sun has a longer cross and a brighter cell than a far bright one ("a blue star behind a red star may look closer"): the one at least a third
+ * further through its fall has both, whatever their lights; of two suns equally near the brighter has the longer cross and the cells are equal.
  */
 export function glareOf(radius: number, kelvin: number, fall: number): Glare {
   const light = lightOfSun(radius, kelvin);
@@ -86,8 +87,8 @@ export function glareOf(radius: number, kelvin: number, fall: number): Glare {
   const own = 0.1 + 0.9 * clamp01(Math.log(light / LIGHT_LEAST) / Math.log(LIGHT_MOST / LIGHT_LEAST));
   const near = clamp01(fall);
   return {
-    arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * (0.25 + 0.75 * near) * (0.45 + 0.55 * own),
-    light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near * (0.6 + 0.4 * own),
+    arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * 10 ** (near - 1) * (0.45 + 0.55 * own),
+    light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near,
   };
 }
 
