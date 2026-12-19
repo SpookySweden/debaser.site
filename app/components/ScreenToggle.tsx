@@ -200,8 +200,7 @@ export default function ScreenToggle({
   const keyOf = (s: RemoteSource) => (s.kind === 'device' ? s.id : s.kind === 'engine' && s.engine === 'server' ? 'engine-server' : s.kind);
 
   return (
-    // On the title line the list hangs from the left of the line's keys (`.title-after`), which keeps it inside a narrow window.
-    <span className={onTitle ? 'inline-block' : 'relative inline-block'}>
+    <span className="relative inline-block">
       <button
         type="button"
         className={`${onScreen || choosing ? (onTitle ? ROOM_TITLE_KEY_PRESSED : PLATE_ON_BLACK_PRESSED) : onTitle ? ROOM_TITLE_KEY : PLATE_ON_BLACK} ${className ?? ''}`}
@@ -216,7 +215,7 @@ export default function ScreenToggle({
         [ REMOTE ]
       </button>
       {choosing && !onScreen ? (
-        // On the title line the keys sit near the window's left edge: the list opens rightwards, over the picture.
+        // On the title line the key sits near the window's left edge: the list opens rightwards, over the picture.
         <span className={`absolute ${onTitle ? 'left-0' : 'right-0'} top-full z-40 mt-1 flex w-max max-w-96 flex-col items-stretch gap-1 border border-ink-bar bg-ink-plate p-1`} role="menu" data-remote-choices>
           {/* THE PC's place while its engine is not answering the owner: said, with a way to ask again (it becomes the choice when it answers). */}
           {pcLine === 'not answering' || pcLine === 'asking' ? (

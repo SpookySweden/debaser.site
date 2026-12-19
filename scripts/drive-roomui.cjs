@@ -935,12 +935,19 @@ async function queueLink(page, url) {
           });
         }
       }
-      await claim('560 wide: folding the chat leaves [ CHAT ] where it was pressed, so a second press brings it back', async () => {
-        await foldChat(false);
-        const before = await rectOf(page, `${ROOM} [data-room-chat-key]`);
-        await foldChat(true);
-        const after = await rectOf(page, `${ROOM} [data-room-chat-key]`);
-        assert.ok(Math.abs(before.left - after.left) < 1 && Math.abs(before.top - after.top) < 1, `it moved from ${Math.round(before.left)},${Math.round(before.top)} to ${Math.round(after.left)},${Math.round(after.top)}`);
+      await claim('at every width from 920 down to 780, and at 560, folding the chat leaves [ CHAT ] where it was pressed, so a second press brings it back', async () => {
+        // The cog comes onto the line as the chat folds: near the width where the keys take their own row, that alone would move them.
+        const rows = new Set();
+        for (const width of [920, 900, 880, 860, 840, 820, 800, 780, 560]) {
+          await makeWide(width);
+          await foldChat(false);
+          const before = await rectOf(page, `${ROOM} [data-room-chat-key]`);
+          await foldChat(true);
+          const after = await rectOf(page, `${ROOM} [data-room-chat-key]`);
+          rows.add((await titleLine()).line < 45 ? 1 : 2);
+          assert.ok(Math.abs(before.left - after.left) < 1 && Math.abs(before.top - after.top) < 1, `${width} wide: it moved from ${Math.round(before.left)},${Math.round(before.top)} to ${Math.round(after.left)},${Math.round(after.top)}`);
+        }
+        assert.deepEqual([...rows].sort(), [1, 2], 'the widths looked at have the line in one row and in two');
       });
       await claim('560 wide: the whole of REMOTE\'s list is inside the window', async () => {
         await page.locator(`${ROOM} [data-screen-toggle]`).click({ timeout: 5000 });
