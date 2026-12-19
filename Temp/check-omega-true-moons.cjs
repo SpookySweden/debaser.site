@@ -133,6 +133,7 @@ assert.ok(SMALL !== null && GIANT !== null, `a world with moons and a giant with
 const scene = (X, gear, moons, [k, p], rails = true, out = true) => {
   X.SR.gearStars(gear);
   if (moons && X.SR.trueMoons) X.SR.trueMoons(true);
+  if (X.SR.trueSun) X.SR.trueSun(!!moons); // (2026-12-19: the true width is both ratios together as OMEGA ships, so with MOONS on the SUN is on too, with MOONS off both off (the dark side): the world-with-its-moons framing, which the moon gear is counted from, exists only with the true sun on)
   X.LAY.LAYERS.on = rails;
   try {
     const engine = X.ST.starfieldplusEngine;
