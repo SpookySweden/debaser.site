@@ -2927,17 +2927,40 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
 
   /* The room window's title line (Luke, 2026-12-06, R1206-04: "remove also the ----"): no rules, the name at the left, the
      room's own keys right after it (`.title-after`), and the window's keys at the right end, the second rule's place kept
-     as a clear gap between them. */
+     as a clear gap between them. Hidden, not see-through: DITHERED, BEVEL and RISOGRAPH draw that rule their own way
+     (theme/constitution.css), as a band, a groove or dots. */
   .title-unruled::before {
     display: none;
   }
 
   .title-unruled::after {
-    background-color: transparent;
+    visibility: hidden;
   }
 
+  /* A narrow window: the name gives way first, down to a few letters, then the room's keys take a second row under the first.
+     The window's own keys never do either, so they are always inside it and in its top corner. The name starts from its least
+     and takes what is spare (far more keenly than the gap does), rather than starting whole and giving way: a row of keys
+     starts a new line at the first hair it is squeezed. */
+  .title-unruled > :first-child {
+    flex: 1000 1 --spacing(22);
+    max-width: max-content;
+    text-align: left;
+  }
+
+  /* `relative`: REMOTE's list hangs from the left of these keys, so it is inside the window however narrow. */
   .title-line > .title-after {
+    position: relative;
     order: 0;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  /* The one key with words of any length, `[ PAGE: some.long.address ]`: cut short rather than run under the window's keys. */
+  .title-after [data-seen-together] {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* On a phone a title with extras gets two rows: `——— TITLE ———` across the top, the count or the

@@ -941,6 +941,15 @@ async function queueLink(page, url) {
         const after = await rectOf(page, `${ROOM} [data-room-chat-key]`);
         assert.ok(Math.abs(before.left - after.left) < 1 && Math.abs(before.top - after.top) < 1, `it moved from ${Math.round(before.left)},${Math.round(before.top)} to ${Math.round(after.left)},${Math.round(after.top)}`);
       });
+      await claim('560 wide: the whole of REMOTE\'s list is inside the window', async () => {
+        await page.locator(`${ROOM} [data-screen-toggle]`).click({ timeout: 5000 });
+        await page.waitForSelector(`${ROOM} [data-remote-choices] [data-remote-choice="engine"]`, { timeout: 10000 });
+        const [win, list] = [await rectOf(page, ROOM), await rectOf(page, `${ROOM} [data-remote-choices]`)];
+        await shot('9-560-remote');
+        await page.locator(`${ROOM} [data-screen-toggle]`).click({ timeout: 5000 });
+        await page.mouse.move(5, 5);
+        assert.ok(list.left >= win.left && list.right <= win.right, `the list is ${Math.round(list.left - win.left)} to ${Math.round(list.right - win.left)} in a window ${Math.round(win.width)} wide`);
+      });
       await claim('560 wide: fill, its way back and hide are pressed and do what they say', async () => {
         await page.locator(`${ROOM} [data-window-key="fill"]`).click({ timeout: 5000 });
         await page.locator(`${ROOM} [data-window-key="restore"]`).click({ timeout: 5000 });
@@ -1051,6 +1060,18 @@ async function queueLink(page, url) {
       await claim('and folding and unfolding with nothing new said in between does too', async () => {
         await foldChat(true);
         await foldChat(false);
+        const seen = await newestInView();
+        assert.ok(seen.inView, `the last line (${seen.said}) is ${seen.below}px below the list's foot`);
+      });
+      await claim('a picture sent while it was folded loads once it is open, and the newest line is still in view', async () => {
+        // The picture itself is a plain test rectangle answered here; GIPHY is never asked.
+        await context.route(/giphy\.com/, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150"><rect width="300" height="150" fill="#357"/></svg>' }));
+        await foldChat(true);
+        await say(['https://media.giphy.com/media/debaserdrive/giphy.gif', 'AFTER PICTURE']);
+        await inList('AFTER PICTURE');
+        await foldChat(false);
+        await page.waitForFunction((room) => { const picture = document.querySelector(`${room} [data-watch-message] img[src*="giphy"]`); return picture !== null && picture.complete && picture.getBoundingClientRect().height > 100; }, ROOM, { timeout: 10000 });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         const seen = await newestInView();
         assert.ok(seen.inView, `the last line (${seen.said}) is ${seen.below}px below the list's foot`);
       });
