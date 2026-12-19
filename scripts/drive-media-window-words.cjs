@@ -30,7 +30,7 @@ const cards = (page) =>
   page.$$eval(`${WIN} [data-media-card]`, (list) =>
     list.map((li) => ({
       id: li.getAttribute('data-media-card'),
-      words: li.querySelector('[data-media-card-words]')?.textContent?.trim() ?? null,
+      words: (() => { const w = li.querySelector('[data-media-card-words]'); return w === null ? null : [...w.children].map((c) => c.textContent.replace(/^· /, '').trim()).join(' · '); })(),
       lines: (() => {
         const w = li.querySelector('[data-media-card-words]');
         return w === null ? 0 : Math.round(w.getBoundingClientRect().height / parseFloat(getComputedStyle(w).lineHeight || '16'));

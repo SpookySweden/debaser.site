@@ -297,7 +297,8 @@ export default function MediaGridCard({
   const length = item.durationSeconds !== undefined && item.durationSeconds > 0 ? formatMediaTime(item.durationSeconds) : null;
   const date = item.publishedAt.slice(0, 10);
   // The same words as the page's card says (card-words.ts): the kind where the picture does not, who, where from, how old.
-  const quiet = cardWordsLine(item).join(' · ');
+  const quietParts = cardWordsLine(item);
+  const quiet = quietParts.join(' · ');
   // Where the grow stands from: an edge card grows inwards, so the window's own edge never cuts it.
   const column = index % columns;
   const edge = columns > 1 && column === 0 ? 'left' : columns > 1 && column === columns - 1 ? 'right' : 'middle';
@@ -377,7 +378,17 @@ export default function MediaGridCard({
                 {titleKind}
               </span>
             ) : null}
-            {quiet.length > 0 ? <span className="mt-0.5 block truncate text-label text-ink" title={date} data-media-card-words>{quiet}</span> : null}
+            {quietParts.length > 0 ? (
+              // One line: the long parts give way (truncate), the age stays whole at the end, as the page's card does.
+              <span className="mt-0.5 flex min-w-0 items-baseline gap-1 whitespace-nowrap text-label text-ink" title={date} data-media-card-words>
+                {quietParts.map((part, at) => (
+                  <span key={at} className={at === quietParts.length - 1 && quietParts.length > 1 && (part === '● LIVE' || /^\d+ (min|h|d|mo|yr)$/.test(part)) ? 'shrink-0' : 'min-w-0 truncate'}>
+                    {at > 0 ? '· ' : ''}
+                    {part}
+                  </span>
+                ))}
+              </span>
+            ) : null}
           </button>
           <button
             ref={menuKey}
