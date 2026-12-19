@@ -206,6 +206,10 @@ const newPlaces = (assumption) => rankFeed(input({ roles: rolesFor(assumption) }
 const [nBalanced, nFamiliar, nNew] = ['balanced', 'familiar', 'new'].map(newPlaces);
 ok(nFamiliar <= nBalanced && nBalanced === 3 && nNew >= 6 && nNew > nBalanced, `the ranker fills the first screen by the assumption (new rows: balanced ${nBalanced}, like what I play ${nFamiliar}, something new ${nNew})`);
 same(rankFeed(input({ roles: rolesFor('balanced') })).map((row) => row.item.id), feed.map((row) => row.item.id), 'BALANCED is the feed as it was: the same rows in the same order');
+// The default is byte-for-byte today's feed: this fingerprint (rows, lanes, why-lines, screens) was taken from main before the assumptions existed (ff9ae3e6).
+const fingerprint = (rows) => [require('node:crypto').createHash('sha1').update(JSON.stringify(rows.map((row) => [row.item.id, row.lane, row.why, row.block]))).digest('hex'), rows.length];
+same(fingerprint(feed), ['ef4db7ee23895715eddb7b55deaaa4cd0b9d00ae', 184], 'with roles omitted the feed is exactly what it was before the assumptions (fingerprint taken from main)');
+same(fingerprint(rankFeed(input({ roles: rolesFor('balanced') }))), ['ef4db7ee23895715eddb7b55deaaa4cd0b9d00ae', 184], 'and BALANCED is that same feed');
 ok([2, 6, 11].every((place) => first[place].lane === 'new'), `places 3, 7 and 12 are new to the person (${[2, 6, 11].map((place) => first[place].lane)})`);
 ok([2, 6, 11].every((place) => fitOf(first[place].item, profile) < 1 || DISCOVER.some((row) => row.id === first[place].item.id)), 'a new place holds something that does not fit yet, or a DISCOVER find');
 

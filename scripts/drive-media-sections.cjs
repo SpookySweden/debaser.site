@@ -117,6 +117,17 @@ const OF_LANE = { you: 'picked', new: 'new', youtube: 'youtube', people: 'commun
     check((await lanes(page)).length === all.count, 'ALL shows every row again');
   }
 
+  // Every key: pressed, it draws exactly as many rows as its number says (the keys only filter what is drawn); ALL puts every row back.
+  for (const key of counts.filter((one) => one.id !== 'all')) {
+    await page.click(`[data-feed-section="${key.id}"]`);
+    await sleep(400);
+    const n = (await lanes(page)).length;
+    check(n === key.count, `${key.id}: pressed, it draws ${key.count} rows`, String(n));
+  }
+  await page.click('[data-feed-section="all"]');
+  await sleep(500);
+  check((await lanes(page)).length === all.count, 'and after them all, ALL draws every row: none left the feed');
+
   console.log('S3. the assumption');
   const newRows = async () => (await lanes(page)).filter((lane) => lane === 'new').length;
   const before = await newRows();
