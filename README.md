@@ -33,6 +33,23 @@ What is where
     scripts/              the tools that read the site and capture its HTML - tracked, because a
                           viewer a fresh clone does not have is not a guarantee
 
+When a piece of the page breaks
+-------------------------------
+`app/layout.tsx` draws about 50 pieces round every page: the sky, the player bar, the dock, the windows, the
+keepers. Each sits in its own `<Contained name="...">` (`app/components/Contained.tsx`), so one that throws is
+taken away by itself, written down, and tried again once after 10 seconds, while the rest of the site stays up.
+A new piece there gets one too, named in plain words: `Temp/check-page-errors.cjs` fails without it.
+
+Past those stand two plates saying THIS PAGE STOPPED. `app/error.tsx` is drawn when the page's own area
+throws, with the bar, the dock and the sky still round it; `app/global-error.tsx` is the last resort, for a
+store round everything. A file that is gone because the site was updated makes `app/error.tsx` load the page
+again by itself, once in five minutes at most; a piece never does, because music may be playing.
+
+What broke is one line in the server's own log, starting `[page-error]` (on SERVER,
+`G:\DEBASER-HOST\logs\site.log`): the piece, the error and its stack, the page, the background, the browser,
+and whether somebody was signed in. Never who, nor anything searched, typed or kept. `app/lib/ops/page-errors.ts`
+sends it, `app/api/page-error` writes it, and `app/lib/ops/page-error-line.ts` holds what may be in it.
+
 Running it
 ----------
     npm install
