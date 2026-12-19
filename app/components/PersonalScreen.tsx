@@ -38,7 +38,8 @@ export default function PersonalScreen() {
 
 /** The window's inside, on its own for a render check (server rendering always sees the window shut). */
 export function PersonalScreenInside() {
-  const entry = useSyncExternalStore(subscribeToFloating, () => (floatingState().entry?.bar === 'personal' ? floatingState().entry : null), () => null);
+  const personalEntry = () => (floatingState().entry?.bar === 'personal' ? floatingState().entry : null);
+  const entry = useSyncExternalStore(subscribeToFloating, personalEntry, personalEntry);
   const clock = useSyncExternalStore(subscribeToFloatingClock, floatingClock, noClock);
   const [said, setSaid] = useState<string | null>(null);
   const [soundAsked, setSoundAsked] = useState<{ volume: number; muted: boolean } | null>(null);
