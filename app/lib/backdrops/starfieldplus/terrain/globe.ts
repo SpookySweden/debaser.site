@@ -1095,6 +1095,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // ...and of CRISP's.
   let crisp = 0;
   let nearBand = false;
+  // A stepped-down ground keeps the INKS of the full one: the close ground's cells (CRISP) take the biome's own colours, never the hue rule's
+  // hued half, so where CRISP is left out inside its wide band the samples do the same (else the snow goes lime and the shore green).
+  let plainInk = false;
   if (cam !== undefined) {
     const d0 = Math.hypot(CE[0], CE[1], CE[2]);
     const h0 = d0 - 1;
@@ -1108,6 +1111,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const from = wide ? CRISP_FROM_EIGHT : CRISP_FROM;
     const ct = step >= 2 ? 0 : (from - h0) / (from - (wide ? CRISP_FULL_EIGHT : CRISP_FULL));
     crisp = ct <= 0 ? 0 : ct >= 1 ? 1 : ct;
+    plainInk = nearBand && step >= 1 && crisp === 0;
     const st = (STAR_FROM - d0) / (STAR_FROM - STAR_FULL);
     starIn = st <= 0 ? 0 : st >= 1 ? 1 : st * st * (3 - 2 * st);
     // (The clouds catch it best of all: pale over the night ground.)
@@ -1730,7 +1734,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       sQy[s] = qy;
       sQz[s] = qz;
       sH[s] = H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11;
-      sBiome[s] = graded && biome !== OFF && SEA_OF[biome] === 0 && shareAt(hue, sH[s], mu) > gb ? biome + BIOMES : biome;
+      sBiome[s] = graded && !plainInk && biome !== OFF && SEA_OF[biome] === 0 && shareAt(hue, sH[s], mu) > gb ? biome + BIOMES : biome;
       if (crisp > 0) sSteep[s] = steepAt;
     }
   };

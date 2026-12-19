@@ -13,6 +13,9 @@
 //   SHIPPED  R8.step ships true
 //   STEP     round eight on, temperate world, range 1.01 and valley 1.004 views: step 1 draws another frame than step 0, step 2 another than step 1
 //            (the cells drawn a pixel at a time are gone), and the step changes nothing baked: a redraw at another step asks for and bakes no tile
+//   INKS     a stepped ground takes detail (cracks, finer edges), never the material or its ink (coordinator-1218, 2026-12-19: the stepped snow went lime and the shore
+//            green, because the hue rule's hued half was used where the cells' own colours were left out): at fixed spots, block by block (20 x 20 pixels), the mean
+//            colour's chromaticity at step 1 and 2 stays within 0.012 on average of step 0's (a lime snow was 0.02 to 0.04 off, a block 0.18), no block over 0.08
 //   OFF      with R8.step off, or on a world without round eight, no step changes the frame (the three steps draw the same)
 //   NEAR     DrawStats.near is true in the wide band (range 1.01, round eight on) and false far above it (away 1.1) and with round eight off
 //   GOVERN   the governor arithmetic: held at 25 ms near, the ground goes 1 after 0.6 s, 2 after 1.2 s, no further; held at 20 ms near (under 22) it does not move,
@@ -68,6 +71,7 @@ const PLANTS = [
   { n: 10, red: 'GOVERN', file: 'skydial.ts', what: 'the ground can go past step 2', from: 'g.ground < GROUND_GOVERN.most', to: 'g.ground < 9' },
   { n: 11, red: 'WIRED', file: 'sim.ts', what: 'the page does not pass the step in', from: 'crispStep: state.gov.ground,', to: '' },
   { n: 12, red: 'WIRED', file: 'sim.ts', what: 'the page does not tell the governor the terrain is near', from: '1 / 60, groundNear);', to: '1 / 60);' },
+  { n: 14, red: 'INKS', file: 'globe.ts', what: 'a stepped ground takes the hue rule\'s hued inks (snow goes lime, shore green)', from: 'plainInk = nearBand && step >= 1 && crisp === 0;', to: 'plainInk = false;' },
   { n: 13, red: 'GOVERN', file: 'skydial.ts', what: 'the ground never climbs back', from: 'if (g.groundQuickFor >= GOVERN.backAfter && g.ground > 0) {', to: 'if (false) {' },
 ];
 const PLANT = Number(process.env.R8STEP_PLANT ?? 0);
@@ -172,7 +176,7 @@ function steps(w, spot, away) {
   for (const step of [0, 1, 2]) {
     px.fill(0);
     const stats = T.terrainDraw(ts, w, px, W, H, v(step));
-    out.push({ frame: D.sha(px), stats });
+    out.push({ frame: D.sha(px), stats, px: Uint32Array.from(px) });
   }
   return out;
 }
@@ -185,6 +189,33 @@ for (const [spot, away, differ] of [['range', 1.008, [[0, 1], [1, 2], [0, 2]]], 
   const quiet = r.every((x) => x.stats.baked === 0 && x.stats.wanted === 0);
   const ok = differ.every(([i, j]) => r[i].frame !== r[j].frame);
   claim('STEP', ok && quiet, `${spot} ${away}: step 0 / 1 / 2 frames ${r.map((x) => x.frame.slice(0, 6)).join(' / ')} (differ: ${differ.map(([i, j]) => i + 'v' + j).join(', ')}), ${quiet ? 'nothing baked or asked for after the step changed' : 'a step change asked for or baked tiles'}`);
+}
+// INKS: block means of the chromaticity (r, g over r + g + b), step 0 against steps 1 and 2.
+const BLOCK = 20;
+const blocksOf = (px) => {
+  const o = [];
+  for (let by = 0; by + BLOCK <= H; by += BLOCK) for (let bx = 0; bx + BLOCK <= W; bx += BLOCK) {
+    let r = 0, g = 0, b = 0;
+    for (let y = by; y < by + BLOCK; y += 1) for (let x = bx; x < bx + BLOCK; x += 1) { const p = px[y * W + x]; r += p & 255; g += (p >>> 8) & 255; b += (p >>> 16) & 255; }
+    const t = r + g + b || 1;
+    o.push([r / t, g / t]);
+  }
+  return o;
+};
+for (const [spot, away] of [['range', 1.008], ['range', 1.01], ['valley', 1.004], ['valley', 1.01]]) {
+  const r = steps(w, spot, away);
+  const base = blocksOf(r[0].px);
+  const say = [];
+  let ok = true;
+  for (const st of [1, 2]) {
+    const b = blocksOf(r[st].px);
+    let sum = 0, worst = 0;
+    for (let i = 0; i < base.length; i += 1) { const d = Math.hypot(base[i][0] - b[i][0], base[i][1] - b[i][1]); sum += d; if (d > worst) worst = d; }
+    const mean = sum / base.length;
+    if (mean > 0.012 || worst > 0.08) ok = false;
+    say.push(`step ${st}: mean ${mean.toFixed(4)}, worst block ${worst.toFixed(3)}`);
+  }
+  claim('INKS', ok, `${spot} ${away}: the colours' chromaticity against step 0, ${say.join('; ')}`);
 }
 {
   const r = steps(w, 'range', 1.01);
