@@ -2,7 +2,7 @@
  * MEDIA BETWEEN THE BARS in a LIVE room (SPEC-player-bars.md, step 4; l2-bars-4): the REAL carry code (`app/lib/ui/bar-carry-run.ts`, which
  * `BarCarry.tsx` calls) run against stand-ins for the player, the room read and the calls the site's keys make, for the host, a member
  * and a guest. From the root:
- *   npx tsc app/lib/ui/bar-carry-run.ts --rootDir app --outDir Temp/bar-carry-run-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/ui/bar-carry-run.ts app/lib/watch/go-live-carry.ts --rootDir app --outDir Temp/bar-carry-run-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-bar-carry-live.cjs
  *
  * The stand-in player does what the real one does when it is bound to a room (MusicPlayerProvider `play`): a play that is not marked
@@ -16,7 +16,11 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const OUT = path.join(__dirname, 'bar-carry-run-out');
+// The page's window, as far as the room and floating modules ask of it.
+global.window = { setTimeout, clearTimeout, location: { search: '', pathname: '/forum' }, history: { replaceState() {}, pushState() {} }, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
 const run = require(path.join(OUT, 'lib/ui/bar-carry-run.js'));
+const goLive = require(path.join(OUT, 'lib/watch/go-live-carry.js'));
+const floating = require(path.join(OUT, 'lib/ui/floating-player.js'));
 const store = require(path.join(OUT, 'lib/ui/bar-carry-store.js'));
 
 const SONG_A = { id: 'a', title: 'Alpha', credit: '', kind: '', src: 'https://x.test/a.mp3', length: '2:00', tags: [], folderPath: null, shelf: 'bucket' };
@@ -54,6 +58,7 @@ function world({ userId, hostId, isPublic, origin, bound, hosting }) {
     player,
     userId,
     roomId: 'r1',
+    latest: () => ({ player, roomId: 'r1' }),
     readRoom: async () => read,
     playInMainRoom: (_room, title) => {
       calls.push(`room-plays:${title}`);
@@ -64,7 +69,7 @@ function world({ userId, hostId, isPublic, origin, bound, hosting }) {
       return 'queued';
     },
   };
-  return { calls, env };
+  return { calls, env, read };
 }
 
 let steps = 0;
@@ -109,6 +114,50 @@ const none = (calls, re, words) => assert.deepEqual(calls.filter((call) => re.te
     assert.deepEqual(w.calls, ['room-plays:Alpha', 'personal-plays:Bravo'], JSON.stringify(w.calls));
     none(w.calls, /INTO-THE-ROOM|LEFT-THE-ROOM/, 'the personal half must not go into the room');
     assert.match(store.carryNote().says, /SWAPPED/);
+  });
+
+  await step('UNDO after the room went LIVE in the 8 seconds: it plays nothing into the room and says the room is live (review M2)', async () => {
+    const w = world({ userId: 'host', hostId: 'host', isPublic: false, origin: 'music', bound: true, hosting: true });
+    await run.carryOut('personal', 'room', w.env);
+    assert.match(store.carryNote().says, /SWAPPED/);
+    const undo = store.carryNote().undo;
+    assert.equal(typeof undo, 'function', 'the swap offers UNDO');
+    w.calls.length = 0;
+    w.read.room.isPublic = true; // GO LIVE, a moment after the swap
+    undo();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepEqual(w.calls, [], JSON.stringify(w.calls));
+    assert.match(store.carryNote().says, /LIVE/);
+  });
+
+  await step('UNDO while the room is still yours and private puts both bars back', async () => {
+    const w = world({ userId: 'host', hostId: 'host', isPublic: false, origin: 'music', bound: true, hosting: true });
+    await run.carryOut('personal', 'room', w.env);
+    const undo = store.carryNote().undo;
+    w.calls.length = 0;
+    undo();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepEqual(w.calls, ['room-plays:Bravo', 'personal-plays:Alpha'], JSON.stringify(w.calls));
+  });
+
+  await step('two carries at once do it once (review S3)', async () => {
+    const w = world({ userId: 'host', hostId: 'host', isPublic: false, origin: 'music', bound: true, hosting: true });
+    await Promise.all([run.carryOut('personal', 'room', w.env), run.carryOut('personal', 'room', w.env)]);
+    assert.deepEqual(w.calls, ['room-plays:Alpha', 'personal-plays:Bravo'], JSON.stringify(w.calls));
+  });
+
+  const bar = { playing: false, track: undefined, audioElement: () => null };
+  const onScreen = (extra) => floating.playFloating({ id: 'file:v1', title: 'A VIDEO', shape: 'video', room: { mediaItemId: 'v1' }, player: { kind: 'file', src: '/assets/v.webm' }, ...extra });
+  await step('GO LIVE carries a video on the room\'s screen (the control)', async () => {
+    onScreen({});
+    assert.notEqual(goLive.whatToCarry(bar, false).video, null);
+    floating.closeFloating();
+  });
+  await step('GO LIVE never carries a video on the PERSONAL bar into the room (review M1)', async () => {
+    onScreen({ bar: 'personal' });
+    assert.equal(goLive.whatToCarry(bar, false).video, null);
+    assert.equal(goLive.whatToCarry(bar, true).video, null);
+    floating.closeFloating();
   });
 
   console.log(`${steps} steps passed`);

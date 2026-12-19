@@ -36,9 +36,10 @@ export default function PersonalScreen() {
   );
 }
 
+const personalEntry = () => (floatingState().entry?.bar === 'personal' ? floatingState().entry : null);
+
 /** The window's inside, on its own for a render check (server rendering always sees the window shut). */
 export function PersonalScreenInside() {
-  const personalEntry = () => (floatingState().entry?.bar === 'personal' ? floatingState().entry : null);
   const entry = useSyncExternalStore(subscribeToFloating, personalEntry, personalEntry);
   const clock = useSyncExternalStore(subscribeToFloatingClock, floatingClock, noClock);
   const [said, setSaid] = useState<string | null>(null);

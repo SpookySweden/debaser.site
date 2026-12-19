@@ -384,7 +384,7 @@ function JoinByLink({ secret, signedIn, onDone }: { secret: string; signedIn: bo
 
 const noOwnRoom = () => null;
 const ownRoomIdNow = () => ownRoomState().roomId;
-const screenOn = () => floatingState().entry !== null;
+const screenOn = () => floatingState().entry !== null && floatingState().entry?.bar !== 'personal';
 const noScreenOn = () => false;
 
 /**

@@ -35,7 +35,8 @@ const ROOM_SIZE = { w: 2560, h: 1440 };
 const ROOM_MIN = { w: 560, h: 420 };
 
 const noScreen = () => null;
-const screenNow = () => floatingState().entry;
+// A video on the PERSONAL bar (step 5) is not the room's screen: this window neither shows nor drives it.
+const screenNow = () => (floatingState().entry?.bar === 'personal' ? null : floatingState().entry);
 const noClock = () => null;
 
 /**

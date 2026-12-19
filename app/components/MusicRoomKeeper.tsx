@@ -79,6 +79,9 @@ async function bringVisitorQueue(session: OwnRoomSession): Promise<void> {
   await browser.writePlayback(room.id, { currentEntryId: null, positionSeconds: 0, isPlaying: false });
 }
 
+/** The id of the video last put on the PERSONAL bar: the keeper ignores its end even after its own effect has run again. */
+let personalVideoId: string | null = null;
+
 export default function MusicRoomKeeper() {
   const { user, status } = useAuth();
   const player = useMusicPlayer();
@@ -450,7 +453,6 @@ export default function MusicRoomKeeper() {
   useEffect(() => {
     if (session === null || roomId === null) return;
     // A video on the PERSONAL bar (SPEC-player-bars.md, step 5) is that bar's own: never handed to your room, and its end moves nothing in it.
-    let personalVideoId: string | null = null;
     const onStart = () => {
       // Each PLAY once, including one pressed while your room was still being read (list 4, ./lib/watch/row-handoff.ts).
       const entry = takeUnhandledPlay(floatingState().entry);

@@ -41,6 +41,7 @@ export default function BarCarry() {
           player: p,
           userId,
           roomId,
+          latest: () => ({ player: latest.current.player, roomId: latest.current.roomId }),
           readRoom: (id) => repositoryFor(id).readRoom(id),
           playInMainRoom,
           putInRoom,

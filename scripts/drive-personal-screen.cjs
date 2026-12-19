@@ -427,6 +427,13 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   check(kplay, 'its play key can be reached and focused');
   await page5.evaluate(() => document.querySelector('[aria-label="Close PERSONAL SCREEN"]')?.click());
   await sleep(600);
+  // Your room's window is not the personal video's screen: it neither shows it nor drives it (review M3).
+  await page5.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'ROOM')?.click());
+  const roomWin = await page5.waitForSelector('[data-own-room-window]', { timeout: 20000 }).then(() => true, () => false);
+  check(roomWin, 'the ROOM key opens your room window while a personal video plays');
+  await sleep(1500);
+  check((await page5.locator('[data-own-room-play]').count()) === 0, "the room window has no play key for the personal video (it is not the room's screen)");
+  check(!((await page5.locator('[data-own-room-window]').first().innerText().catch(() => '')).includes('Second Driven Video')), "and it does not name the personal video as what is on");
   await page5.setViewportSize({ width: 390, height: 800 });
   await sleep(1200);
   const wide = await page5.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);

@@ -33,12 +33,32 @@ export type CarryEnv = {
   player: CarryPlayer;
   userId: string | null;
   roomId: string | null;
+  /** The player and focused room as they are NOW: UNDO, up to 8 seconds later, asks again rather than trusting what the carry began with. */
+  latest: () => { player: CarryPlayer; roomId: string | null };
   readRoom: (roomId: string) => Promise<WatchRoomRead | null>;
   playInMainRoom: (room: { link: WatchLink }, title: string, at: number | null) => 'room' | 'ask' | string;
   putInRoom: (ctx: { read: WatchRoomRead; userId: string | null; live: boolean }, what: { link: WatchLink }, crownMayQueue: boolean) => Promise<unknown>;
 };
 
+/** A room gone LIVE (public), or one that is not yours, while the player is bound to it: see the rule at the top. */
+function boundToAnotherRoom(p: CarryPlayer, standing: RoomStanding, read: WatchRoomRead | null): boolean {
+  return p.room !== null && (standing === 'member' || read?.room.isPublic === true);
+}
+
+/** Two carries at once (a double drag, a key and a drag) would both decide from the same state: the second waits it out by doing nothing. */
+let carrying = false;
+
 export async function carryOut(from: CarryFrom, to: CarryTo, env: CarryEnv): Promise<void> {
+  if (carrying) return;
+  carrying = true;
+  try {
+    await carryOutOnce(from, to, env);
+  } finally {
+    carrying = false;
+  }
+}
+
+async function carryOutOnce(from: CarryFrom, to: CarryTo, env: CarryEnv): Promise<void> {
   const { player: p, userId, roomId } = env;
   const read: WatchRoomRead | null = roomId === null ? null : await env.readRoom(roomId).catch(() => null);
   const entry = read === null ? undefined : currentEntry(read);
@@ -73,11 +93,15 @@ export async function carryOut(from: CarryFrom, to: CarryTo, env: CarryEnv): Pro
     return;
   }
   // A room gone LIVE (public), or one that is not yours, is bound to the player (`p.room`): see the rule at the top.
-  if (p.room !== null && (standing === 'member' || read?.room.isPublic === true) && (decision.action === 'swap' || decision.action === 'move' || decision.action === 'copy' || (decision.action === 'queue-back' && from === 'room'))) {
-    if (from === 'personal' && personalNow !== null && read !== null) {
-      await env.putInRoom({ read, userId, live }, { link: personalNow.link }, crownMayQueue);
-      say(SAYS.queued, null);
-    } else say(SAYS.liveRoom, null);
+  if (boundToAnotherRoom(p, standing, read) && (decision.action === 'swap' || decision.action === 'move' || decision.action === 'copy' || (decision.action === 'queue-back' && from === 'room'))) {
+    try {
+      if (from === 'personal' && personalNow !== null && read !== null) {
+        await env.putInRoom({ read, userId, live }, { link: personalNow.link }, crownMayQueue);
+        say(SAYS.queued, null);
+      } else say(SAYS.liveRoom, null);
+    } catch {
+      say(SAYS.refused, null);
+    }
     return;
   }
   if (decision.action === 'move' && standing !== 'runs') {
@@ -113,11 +137,36 @@ export async function carryOut(from: CarryFrom, to: CarryTo, env: CarryEnv): Pro
       if (!startInRoom(personalNow)) throw new Error('the room did not take it');
       startPersonal(roomNow);
       say(from === 'personal' ? SAYS.swapped : SAYS.swappedBack, () => {
-        if (startInRoom(roomNow)) startPersonal(personalNow);
+        void undoSwap(env, roomNow, personalNow, roomId, userId);
       });
       return;
     }
   } catch {
     say(SAYS.refused, null);
+  }
+}
+
+/**
+ * UNDO: puts both bars back, but only if the room is still one a carry may touch. Up to 8 seconds have gone by: the room may have gone live
+ * since (the player is then bound to it and its play is the room's), or the focus moved to another room. It asks again, and says so if not.
+ */
+async function undoSwap(env: CarryEnv, roomNow: Now, personalNow: Now, roomWas: string | null, userId: string | null): Promise<void> {
+  const say = (words: string) => noteCarry({ says: words, bar: 'room', undo: null }, SAYS_MS);
+  try {
+    const fresh = env.latest();
+    const read = fresh.roomId === null ? null : await env.readRoom(fresh.roomId).catch(() => null);
+    const ownRoom = read !== null && read.room.origin === 'music' && read.room.hostId === userId;
+    const standing: RoomStanding = ownRoom ? 'runs' : 'member';
+    if (fresh.roomId !== roomWas || read === null || boundToAnotherRoom(fresh.player, standing, read)) {
+      say(SAYS.liveRoom);
+      return;
+    }
+    if (env.playInMainRoom({ link: roomNow.link }, roomNow.link.title, roomNow.at) !== 'room') {
+      say(SAYS.refused);
+      return;
+    }
+    fresh.player.play(trackForSong(personalNow.link, fresh.player.queue, null), BAR, { follow: true, ...(personalNow.at !== null && personalNow.at > 0 ? { at: personalNow.at } : {}) });
+  } catch {
+    say(SAYS.refused);
   }
 }
