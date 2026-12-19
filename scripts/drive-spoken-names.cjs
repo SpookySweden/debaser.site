@@ -193,6 +193,13 @@ const PAGES = [
   { name: 'lore', path: '/lore' },
   { name: 'people', path: '/users' },
   { name: 'comms', path: '/comms' },
+  // This week's pieces (l2-names-1): each reached the way a reader reaches it, with its keys on the page.
+  { name: 'media: the feed strip (sections, THE FEED ASSUMES)', path: '/media', steps: [{ wait: '[data-feed-sections]' }] },
+  { name: 'media: FILTERS open (ORIGIN keys, [ MORE ])', path: '/media', steps: [{ click: '[data-filters-key]' }, { wait: '[data-origin-key], [data-filters-key][aria-expanded="true"]' }] },
+  { name: 'dock MEDIA window with its cards', path: '/forum', steps: [{ click: '[data-dock-key][aria-label^="MEDIA"]' }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }] },
+  { name: 'dock MEDIA window, a card menu open', path: '/forum', steps: [{ click: '[data-dock-key][aria-label^="MEDIA"]' }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }, { click: '[data-dock-window="media-medium"] [data-media-card-menu-key]' }] },
+  { name: 'QUEUE window: search, results, ADVANCED open, chips', path: '/forum', steps: [{ eval: "document.querySelector('[data-stream-bar-swap=\"stream\"]')?.click()" }, { waitAttached: '[data-bar-queue]' }, { eval: "document.querySelector('[data-bar-queue]')?.click()" }, { wait: '#stream-queue-search' }, { fill: ['#stream-queue-search', 'mock'] }, { key: 'Enter' }, { wait: 'ul[aria-label="Results"] > li' }, { click: '[data-queue-advanced-key]' }] },
+  { name: 'HISTORY with BRING IN open', path: '/forum?history=1', steps: [{ wait: '[data-history-log]' }, { click: '[data-history-bring]' }] },
 ];
 
 async function names(browser) {
@@ -211,6 +218,15 @@ async function names(browser) {
       if (spot.press) {
         await page.locator(spot.press).first().click();
         await sleep(1200);
+      }
+      for (const step of spot.steps ?? []) {
+        if (step.click) await page.locator(step.click).first().click();
+        else if (step.eval) await page.evaluate(step.eval);
+        else if (step.fill) await page.fill(step.fill[0], step.fill[1]);
+        else if (step.key) await page.keyboard.press(step.key);
+        else if (step.wait) await page.locator(step.wait).first().waitFor({ timeout: 90000 }).catch(() => console.log(`  ..  ${spot.name}: never saw ${step.wait}`));
+        else if (step.waitAttached) await page.locator(step.waitAttached).first().waitFor({ state: 'attached', timeout: 60000 }).catch(() => console.log(`  ..  ${spot.name}: never saw ${step.waitAttached}`));
+        await sleep(900);
       }
       if (spot.then) {
         await page.locator(spot.then).first().click();
