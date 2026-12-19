@@ -1548,7 +1548,9 @@ export function zoomMost(state: StarState, visit: Visit, values: Values): number
  * the first STARS times out from the system is the gulf, the roll not begun). The gear off: `outwards` as it was.
  */
 export function outOf(state: StarState, visit: Visit, shown: number, most: number): number {
-  const g = visit.heart === undefined && visit.spot === undefined ? starsOf(state) : 1;
+  // (Section 24: the gulf is STARS rolls of the zoom, not STARS x SUN: the unit already carries the true sun width (`visitDistance`), so the
+  // roll starts as far out in the galaxy as it does with the true width off.)
+  const g = visit.heart === undefined && visit.spot === undefined ? starsOf(state) / sunIn(state) : 1;
   return outwards(shown / g, ZOOM_SYSTEM, most / g);
 }
 
