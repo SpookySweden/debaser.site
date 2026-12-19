@@ -125,7 +125,7 @@ export async function mapRound({ board, root, failed, stale = staleFiles, map = 
  * Which game has the gaming PC's card, or ''. The heavy-step lane's jobs count as one (R1130-36): while they hold the
  * model's memory the filler does what it does during a game (pc.mjs `jobsHold`).
  */
-export const gameOn = (probe) => (probe?.league ? 'a League match' : probe?.steam ? 'a Steam game' : probe?.guard && probe.guard.age < 20 && probe.guard.state === 'paused-for-game' ? 'a game' : jobsHold(probe));
+export const gameOn = (probe) => (probe?.league ? 'a League match' : probe?.crimson ? 'Crimson Desert' : probe?.guard && probe.guard.age < 20 && probe.guard.state === 'paused-for-game' ? 'a game' : jobsHold(probe));
 
 /**
  * The hosted providers the filler may borrow, and each one's free day. Groq: console.groq.com/docs/rate-limits (read

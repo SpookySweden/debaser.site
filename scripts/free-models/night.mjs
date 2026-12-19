@@ -91,7 +91,7 @@ export function lists(root) {
 export async function pcFree({ pc = gamingPc, heavy = process.env.FM_HEAVY_DIR || HEAVY } = {}) {
   if (existsSync(join(heavy, 'live-drives.off'))) return false;
   const state = await pc.probe();
-  if (!state || state.league || state.steam) return false;
+  if (!state || state.league || state.crimson) return false;
   try {
     return fresh(join(heavy, 'remote-lane.cjs')).choose({ kind: 'checks' }, false).where === 'pc';
   } catch {
