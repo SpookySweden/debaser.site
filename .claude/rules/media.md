@@ -111,6 +111,11 @@ paths:
   limits and a why-line under each row; scores never leave the ranker. The reading (papers, news, long reads,
   tech links) is read live by `/api/web/brief` from the feeds listed in `app/lib/web/brief/feeds.ts`, never stored;
   Hacker News and Lobsters rows link to the story's own site (his decision 2A, the one open-link exception).
+- Pictures the feed came without (Luke, 2026-12-17: "scrape a thumbnail one way or another for most things"; box: "Yes, all stories
+  (Recommended)", "Yes, show the wave (Recommended)", "Yes, with a label (Recommended)"): SERVER opens each linked story once, in the
+  background, for the share picture its page names, and a sound with no cover shows Freesound's drawing of its wave
+  (`app/lib/web/pictures/`). A small copy is kept on `I:\DEBASER\media-pictures` and served from our own address; `off.txt` there
+  switches a method off by name. The page sends item ids, never an address. GitHub's drawn cards are refused: they show star counts.
 - Remote fetches from the server go through `app/lib/web/safe-fetch.ts`. Browser code may fetch outside sites
   directly too (Luke lifted the server-only rule, 2026-11-11), but never imports the server's fetching code, which
   sits beside the keys (`scripts/check-web-types.cjs` holds that). Third-party text is

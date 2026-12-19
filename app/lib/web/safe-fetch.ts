@@ -262,6 +262,8 @@ export type AnySiteOptions = {
   /** Which kinds of answer are read at all; any other is refused before its body is. */
   types: RegExp;
   signal?: AbortSignal;
+  /** The first `maxBytes` are all that is wanted: a longer answer is cut there, not refused (a page read for its head alone). */
+  enough?: boolean;
   /** Asked of every address it goes to, redirects too: a reason to refuse it, or null. */
   refuses?: (url: URL) => string | null;
 };
@@ -279,9 +281,9 @@ export class AnySiteRefusal extends SafeFetchError {
 /** Says what it is, and nothing of the reader, the site or Luke. It does not pretend to be somebody's browser (getting past bot checks is out of scope). */
 const ANY_SITE_AGENT = 'Mozilla/5.0 (compatible; SeeingMachine/1.0)';
 
-async function readBytes(response: Response, maxBytes: number): Promise<Uint8Array> {
+async function readBytes(response: Response, maxBytes: number, enough = false): Promise<Uint8Array> {
   const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > maxBytes) {
+  if (!enough && Number.isFinite(declared) && declared > maxBytes) {
     await response.body?.cancel().catch(() => undefined);
     throw new AnySiteRefusal('TOO LARGE');
   }
@@ -301,7 +303,10 @@ async function readBytes(response: Response, maxBytes: number): Promise<Uint8Arr
     total += next.value.byteLength;
     if (total > maxBytes) {
       await reader.cancel().catch(() => undefined);
-      throw new AnySiteRefusal('TOO LARGE');
+      if (!enough) throw new AnySiteRefusal('TOO LARGE');
+      chunks.push(next.value.subarray(0, next.value.byteLength - (total - maxBytes)));
+      total = maxBytes;
+      break;
     }
     chunks.push(next.value);
   }
@@ -366,7 +371,7 @@ export async function safeFetchAnySite(address: string, options: AnySiteOptions)
       await response.body?.cancel().catch(() => undefined);
       throw new AnySiteRefusal(type === '' ? "IT DOESN'T SAY WHAT IT IS" : `NOT SHOWN HERE: ${type.slice(0, 60).toUpperCase()}`, response.status);
     }
-    const body = await readBytes(response, options.maxBytes);
+    const body = await readBytes(response, options.maxBytes, options.enough);
     const charset = /charset\s*=\s*"?([\w.:-]{1,40})/i.exec(said)?.[1] ?? null;
     return { url: verdict.url.toString(), status: response.status, type, charset, body, filename: /attachment/i.test(response.headers.get('content-disposition') ?? '') };
   }
