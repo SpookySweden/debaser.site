@@ -213,7 +213,7 @@ function inGalaxy(env, values) {
     const env = { w: W, h: H, pointer: null, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
     // (STARFIELDPLUS's NEBULAE laid straight on: OMEGA's window has no NEBULAE since LIVING SKY part 2, so a reader's is never
     // read in and OMEGA's own 60 would stand; this galaxy has no portrait, so its old nine draw by that number.)
-    const v = { ...omegaValues({ ...SD, dustlight: 0, ...changes }), nebulae: SD.nebulae };
+    const v = { ...omegaValues({ ...SD, dustlight: 0, ...changes }), nebulae: SD.nebulae, size: SD.size }; // (TRUE BODIES: SIZE has left OMEGA's window while the true sun is on, so STARFIELDPLUS's own value is laid on, as NEBULAE's)
     const state = inGalaxy(env, v);
     for (let n = 0; n < frames; n += 1) engine.step(state, v, env);
     const px = new Uint32Array(W * H);
