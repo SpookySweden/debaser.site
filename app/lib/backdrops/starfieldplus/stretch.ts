@@ -119,22 +119,30 @@ export function sizeSeen(length: number, k: Ratios = RATIOS): number {
 export const SUN_TRUE = 52;
 /**
  * G2's own switch, apart from the STARS gear's (`gearStars`): `RATIOS.SUN` is 1 until this is called (it is, below, 2026-12-19),
- * and `trueSun(true)` sets it to `SUN_TRUE`. Everything that reads the ruler (`seen`, `stretched`, the frame's spread `starsOf`) reads
+ * and `trueSun(true)` sets it to `SUN_WIDTH`. Everything that reads the ruler (`seen`, `stretched`, the frame's spread `starsOf`) reads
  * `RATIOS.SUN`, so this one call turns them all on together. It is meant for the STARS gear on (the roll budget counts both).
  */
 export function trueSun(on: boolean): void {
-  RATIOS.SUN = on ? SUN_TRUE : 1;
+  RATIOS.SUN = on ? SUN_WIDTH : 1;
 }
+/**
+ * THE ONE NUMBER (Luke, 2026-12-19, "as close as we can get to artistic realism while still being mostly communicable"): how many times wider than today
+ * OMEGA draws every system's orbits against its bodies. `SUN_TRUE` (52) is the true figure; at 52 the whole-system view has no planet in it (planets-how-far-2:
+ * under half a cell), so the width on is 4 (the coordinator, 2026-12-19: "4 goes" unless he says the full 52). 52 stays one edit away: change this line.
+ */
+export const SUN_WIDTH = 4;
 
 /** SCALE-STRETCH G3 THE TRUE MOONS: the MOONS ruler's true value (17.1: a world's moons 18 times as far out against it; a giant's 6, `spheres.ts` `moonsOf`). */
 export const MOONS_TRUE = 18;
 /**
  * G3's own switch, apart from the STARS gear's and SUN's: `RATIOS.MOONS` is 1 until this is called (it is, below, 2026-12-19), and
- * `trueMoons(true)` sets it to `MOONS_TRUE`. `stretched` and the rails, the moon halo and a planet visit's framing read it.
+ * `trueMoons(true)` sets it to `MOONS_WIDTH`. `stretched` and the rails, the moon halo and a planet visit's framing read it.
  */
 export function trueMoons(on: boolean): void {
-  RATIOS.MOONS = on ? MOONS_TRUE : 1;
+  RATIOS.MOONS = on ? MOONS_WIDTH : 1;
 }
+/** The moons' width on: as far as the orbits' (their true 18 at most): 4 with the orbits at 4, a giant's `GIANT_MOONS` never over it. */
+export const MOONS_WIDTH = Math.min(MOONS_TRUE, SUN_WIDTH);
 /**
  * G2 and G3 are on (Luke, 2026-12-19, looking at the live site: "most planets still close to star"; the coordinator's word): OMEGA draws the planets at
  * their true distance from their star and the moons at theirs; plain STARFIELDPLUS (frozen) never reads either (`sunIn` and `moonsIn` in sim.ts).
