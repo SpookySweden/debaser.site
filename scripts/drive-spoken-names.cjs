@@ -199,7 +199,8 @@ async function ringless(page, spot) {
     scope.removeAttribute('tabindex');
     const tabbable = [...scope.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => {
       const rect = el.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+      // A key the Tab key cannot land on (tabindex -1: a grid reached by arrows) is not a tab stop.
+      return el.tabIndex >= 0 && rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
     }).length;
     return { ok: selector === null || scope !== document.body, tabbable };
   }, spot.scope ?? null);
