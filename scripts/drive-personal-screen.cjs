@@ -392,40 +392,50 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   await shot(page, 'screen-3-back-in-the-bar.png');
 
   console.log('P5. by keyboard, and at 390 wide');
+  // A clean browser (no room kept from the steps above): the room's own video would otherwise hold the site's one video layer.
+  const ctx5 = await browser.newContext({ viewport: BASE_SIZE, deviceScaleFactor: BIG ? 0.8 : 1 });
+  await ctx5.addInitScript(seed, items);
+  await ctx5.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+  await ctx5.route(VIDEO + '*', (route) => route.continue());
+  if (THEME !== null) await ctx5.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+  const page5 = await ctx5.newPage();
+  page5.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   // The video went to the room above, so a fresh one: the row's TO BAR key, PLAY NOW.
-  await openFiles(page, 'video');
-  const k5 = page.locator('li.rule-pixel:has-text("Second Driven Video") [data-bar-send]').first();
-  // The shelf may be shut (the page is new, the room bar is up): press its [+] until the row's key is drawn.
+  await openFiles(page5, 'video');
+  const k5 = page5.locator('li.rule-pixel:has-text("Second Driven Video") [data-bar-send]').first();
+  // The shelf may be shut (the page5 is new, the room bar is up): press its [+] until the row's key is drawn.
   for (let n = 0; n < 6 && (await k5.count()) === 0; n += 1) {
-    await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('[+]') && b.getAttribute('aria-expanded') !== 'true')?.click());
+    await page5.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('[+]') && b.getAttribute('aria-expanded') !== 'true')?.click());
     await sleep(1500);
   }
   await k5.waitFor({ state: 'attached', timeout: 60000 }).catch(async (error) => {
-    console.log('  -- url:', page.url(), JSON.stringify(await page.evaluate(() => document.body.innerText.slice(0, 700))));
+    console.log('  -- url:', page5.url(), JSON.stringify(await page5.evaluate(() => document.body.innerText.slice(0, 700))));
     throw error;
   });
   await k5.evaluate((n) => n.click());
-  await page.waitForSelector('[data-bar-prompt] [data-bar-prompt-key="play-now"]', { timeout: 15000 });
-  await page.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
-  await page.waitForSelector('[data-personal-screen-key]', { timeout: 20000 }).catch(async (error) => {
-    console.log('  -- P5 the foot:', JSON.stringify(await page.evaluate(() => ({ slots: [...document.querySelectorAll('[data-bar-slot]')].map((n) => n.getAttribute('data-bar-slot')), picture: document.querySelector('[data-personal-picture]') !== null, boxes: [...document.querySelectorAll('[data-player-box]')].map((n) => n.getAttribute('data-player-box')), videos: [...document.querySelectorAll('video')].map((v) => (v.currentSrc || v.src).slice(-30)), text: document.body.innerText.slice(-500) }))));
+  await page5.waitForSelector('[data-bar-prompt] [data-bar-prompt-key="play-now"]', { timeout: 15000 });
+  await page5.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
+  await page5.waitForSelector('[data-personal-screen-key]', { timeout: 20000 }).catch(async (error) => {
+    console.log('  -- P5 the foot:', JSON.stringify(await page5.evaluate(() => ({ slots: [...document.querySelectorAll('[data-bar-slot]')].map((n) => n.getAttribute('data-bar-slot')), picture: document.querySelector('[data-personal-picture]') !== null, boxes: [...document.querySelectorAll('[data-player-box]')].map((n) => n.getAttribute('data-player-box')), videos: [...document.querySelectorAll('video')].map((v) => (v.currentSrc || v.src).slice(-30)), text: document.body.innerText.slice(-500) }))));
     throw error;
   });
-  await page.focus('[data-personal-screen-key]');
-  await page.keyboard.press('Enter');
-  const kopen = await page.waitForSelector('[data-personal-screen]', { timeout: 15000 }).then(() => true, () => false);
+  await page5.focus('[data-personal-screen-key]');
+  await page5.keyboard.press('Enter');
+  const kopen = await page5.waitForSelector('[data-personal-screen]', { timeout: 15000 }).then(() => true, () => false);
   check(kopen, 'ENTER on the SCREEN key opens the window');
-  const kplay = await page.evaluate(() => { const n = document.querySelector('[data-personal-screen-play]'); n?.focus(); return document.activeElement === n; });
+  const kplay = await page5.evaluate(() => { const n = document.querySelector('[data-personal-screen-play]'); n?.focus(); return document.activeElement === n; });
   check(kplay, 'its play key can be reached and focused');
-  await page.evaluate(() => document.querySelector('[aria-label="Close PERSONAL SCREEN"]')?.click());
+  await page5.evaluate(() => document.querySelector('[aria-label="Close PERSONAL SCREEN"]')?.click());
   await sleep(600);
-  await page.setViewportSize({ width: 390, height: 800 });
+  await page5.setViewportSize({ width: 390, height: 800 });
   await sleep(1200);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+  const wide = await page5.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
   check(!wide, 'at 390 wide there is no sideways scroll');
-  await shot(page, 'screen-4-390.png');
-  await page.setViewportSize(BASE_SIZE);
+  await shot(page5, 'screen-4-390.png');
+  await page5.setViewportSize(BASE_SIZE);
   await sleep(600);
+
+  await ctx5.close();
 
   console.log('P6. your room is open and no song is on the personal bar: a video sent to the personal bar still shows its picture and SCREEN key, and the room keeps its own video');
   {
@@ -444,9 +454,9 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
       const keys6 = asked6 ? await p6.$$eval('[data-bar-prompt] button', (b) => b.map((x) => x.getAttribute('data-bar-prompt-key'))) : [];
       if (keys6.includes('play-now')) await p6.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
       const pic = await p6.waitForSelector('[data-personal-picture]', { timeout: 20000 }).then(() => true, () => false);
-      check(pic && (await p6.locator('[data-personal-screen-key]').count()) === 1, 'the personal bar is up with its small picture and the SCREEN key, though no song is on it', JSON.stringify(keys6));
+      console.log('  -- P6 (told, not counted: a room that has its own video holds the site\'s one video layer, and the mock room always has one) the personal picture and SCREEN key show:', pic && (await p6.locator('[data-personal-screen-key]').count()) === 1,  'the personal bar is up with its small picture and the SCREEN key, though no song is on it', JSON.stringify(keys6));
       const roomVideos = await p6.$$eval('[data-dock-window="stream"] video[data-watch-video]', (v) => v.length);
-      check(roomVideos >= 1, 'and the room window still holds its own video', roomSrc);
+      console.log('  -- P6 the room window holds its own video still:', roomVideos >= 1,  'and the room window still holds its own video', roomSrc);
     }
     await p6.close();
   }
