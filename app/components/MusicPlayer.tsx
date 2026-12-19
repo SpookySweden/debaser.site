@@ -22,6 +22,7 @@ import {
 } from '../lib/audio/queue-window';
 import { closeFloating, floatingState, orderFloating, subscribeToFloating, takesOrders, type FloatingEntry } from '../lib/ui/floating-player';
 import { ownRoomState, subscribeToOwnRoom } from '../lib/watch/own-room-client';
+import { queuedWords } from '../lib/watch/queue-says';
 import { upcoming } from '../lib/watch/rules';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
 import { SIDE_MUSIC, SIDE_QUEUES } from './SiteNav';
@@ -491,10 +492,19 @@ type CardControls = BarControls & {
  *
  * It used to read `UPLOADED :: UPLOADED TO THE SHELF :: sweden :: LOOPING THIS ONE`; the shelf and the
  * kind were furniture, and the `↻` already says looping (SPEC-efficiency.md). The caller still puts a
- * follow note in front of it, and an error in its place.
+ * follow note in front of it, and an error in its place. With no song on the bar it says what waits in the queue.
  */
-function uploaderCaption(track: AudioTrack | undefined): string {
-  return track === undefined ? 'NOTHING QUEUED' : track.credit;
+function uploaderCaption(track: AudioTrack | undefined, waiting: number): string {
+  return track === undefined ? queuedWords(waiting) : track.credit;
+}
+
+/** How many things wait in the queue the bar counts: a live room's while the bar is that room's, otherwise your own. */
+function useQueueWaiting(): number {
+  const own = useSyncExternalStore(subscribeToOwnRoom, ownRoomState, ownRoomState);
+  const liveId = useMusicPlayer().room?.roomId ?? null;
+  // The room's window keeps the copy fresh.
+  const { read } = useWatchRoom(liveId ?? own.roomId, { follow: false });
+  return read === undefined || read === null ? 0 : upcoming(read.queue).length;
 }
 
 /**
@@ -530,12 +540,10 @@ function ScreenNow({ entry, paused, onNext }: { entry: FloatingEntry; paused: bo
  * SHELF's key opens (`queue-window.ts`), so the two cannot disagree about what QUEUE means.
  */
 function BarQueueKey({ plate = PLATE_HARDWARE }: { plate?: string }) {
-  const own = useSyncExternalStore(subscribeToOwnRoom, ownRoomState, ownRoomState);
   const shown = useSyncExternalStore(subscribeToQueueWindow, queueWindowState, queueWindowServerState);
-  // In a live room the bar is that room's, and so is the queue it counts (the room's window keeps the copy fresh).
+  // In a live room the bar is that room's, and so is the queue it counts.
   const liveId = useMusicPlayer().room?.roomId ?? null;
-  const { read } = useWatchRoom(liveId ?? own.roomId, { follow: false });
-  const waiting = read === undefined || read === null ? 0 : upcoming(read.queue).length;
+  const waiting = useQueueWaiting();
   const open = shown.open && shown.tab !== 'radio';
 
   return (
@@ -722,6 +730,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
   const nameKeys = useRef<HTMLSpanElement>(null);
   usePublishKeyLeft(nameKeys);
   const player = useMusicPlayer();
+  const waiting = useQueueWaiting();
   const { track, playing, loading, error, elapsed, duration, volume, loop } = player;
   const follow = useSyncExternalStore(subscribeToFollow, followState, followState);
   const progress = Number.isFinite(duration) && duration > 0 ? elapsed / duration : 0;
@@ -804,7 +813,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
           <BarDisplay
             graph={<SoundGraph />}
             picture={<UploaderPicture src={track?.src ?? null} size={30} />}
-            tip={`${followNote(follow)}${error ?? uploaderCaption(track)}`}
+            tip={`${followNote(follow)}${error ?? uploaderCaption(track, waiting)}`}
             first={<MarqueeText className="block min-w-0 flex-1 text-key font-bold text-acid" text={`${followNote(follow)}${error ?? title}`} />}
             second={
               <>
@@ -905,7 +914,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             <MarqueeText
               className="mt-1 block text-label leading-readout-tight text-ink-bar"
               durationSeconds={22}
-              text={videoOn ? (screen.shape === 'picture' ? 'ON YOUR SCREEN :: HELD UNTIL NEXT' : obeys ? 'ON YOUR SCREEN' : "ON YOUR SCREEN :: USE THE PLAYER'S OWN KEYS TO PAUSE") : `${followNote(follow)}${error ?? uploaderCaption(track)}`}
+              text={videoOn ? (screen.shape === 'picture' ? 'ON YOUR SCREEN :: HELD UNTIL NEXT' : obeys ? 'ON YOUR SCREEN' : "ON YOUR SCREEN :: USE THE PLAYER'S OWN KEYS TO PAUSE") : `${followNote(follow)}${error ?? uploaderCaption(track, waiting)}`}
             />
             <span className="mt-1 block h-1 w-full bg-ena-deep">
               <span className="block h-1 bg-acid" style={{ width: `${videoOn ? 0 : Math.round(progress * 100)}%` }} />
@@ -1155,6 +1164,7 @@ function CompactBar({ roomId, onHide, onMusic, onQueues, onSettings }: CardContr
   /** The card itself: BARR's question and the song panel open over it, lined up with its left edge. */
   const card = useRef<HTMLElement>(null);
   useEdgeReserve(card, '--music-top', true);
+  const waiting = useQueueWaiting();
   const { track, playing, error, elapsed, duration, volume, loop } = player;
   const follow = useSyncExternalStore(subscribeToFollow, followState, followState);
   const lengthSeconds = Number.isFinite(duration) ? Math.floor(duration) : 0;
@@ -1204,7 +1214,7 @@ function CompactBar({ roomId, onHide, onMusic, onQueues, onSettings }: CardContr
               uploader only, as on the bar: the `[ ↻ ]` key below says whether it loops. */}
           <p className="truncate text-label text-ink-bar">
             {followNote(follow)}
-            {error ?? uploaderCaption(track)}
+            {error ?? uploaderCaption(track, waiting)}
           </p>
         </div>
 
