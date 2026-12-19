@@ -209,6 +209,7 @@ async function ringless(page, spot) {
   const trail = [];
   let hitExpected = spot.expect === undefined;
   // Why the walk ended, said in every run: 'left the scope' (and where focus went), 'came round' (the keyboard is kept inside and wrapped), or 'LIMIT' (cut short).
+  let lastKey = null;
   let ended = 'LIMIT';
   let endedWhere = '';
   for (let press = 0; press < limit; press += 1) {
@@ -245,6 +246,9 @@ async function ringless(page, spot) {
     }
     if (got === null) continue;
     if (got.matchesExpect) hitExpected = true;
+    // The same element twice in a row is one key with several inner stops (a date field's day, month and year), not the keyboard coming round.
+    if (got.key === lastKey) continue;
+    lastKey = got.key;
     if (seenKeys.has(got.key)) {
       ended = 'came round to a key it had';
       endedWhere = 'at ' + got.what.slice(0, 110) + ' (key ' + (press + 1) + ')';
