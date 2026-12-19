@@ -125,7 +125,8 @@ async function queueSongOnce(page, title) {
   await page.click('[data-bar-prompt] [data-bar-prompt-key="queue"]');
   await sleep(900);
 }
-const rows = (page) => page.$$eval('[data-watch-queue] > li[data-queue-state="queued"]', (list) => list.map((li) => li.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)));
+// The rows by their song, not their text: the text carries "Next 2:", which a move itself changes.
+const rows = (page) => page.$$eval('[data-watch-queue] > li[data-queue-state="queued"]', (list) => list.map((li) => /(Alpha|Bravo|Charlie|Delta) Song/.exec(li.textContent ?? '')?.[0] ?? (li.textContent ?? '').trim().slice(0, 30)));
 
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
