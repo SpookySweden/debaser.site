@@ -81,7 +81,8 @@ const GREY = 0.07;
  * nearest close stage, 221/0.15 from afar: a 68-degree gap that was never counted), where at the old size it read 0.09: the gate sat on its edge. 0.12 keeps the
  * paling out and still counts every real flip, which read 0.15 and over.)
  */
-const CLEAR = 0.12;
+// (TRUE BODIES, 2026-12-19, 0.12 to 0.14: with the width growing the compact stages show a paling giant as a halo cell and its orbit stage reads 0.12 against 0.24 from afar, 52 degrees off: the same paling, at the gate's new edge, not a flip; a flip reads 0.15 and over, so 0.14 still counts every one.)
+const CLEAR = 0.14;
 /** THE FOUR TURNS: every planet turned a further quarter at a time (radians), so the side it shows the camera can't decide it. */
 const EXTRAS = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
 /**
