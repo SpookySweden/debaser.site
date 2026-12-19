@@ -362,6 +362,7 @@ export class YouTubePlayable extends EventTarget implements EmbedPlayable, Quali
     this.layout();
     this.player.setVolume(Math.round(this.vol * 100));
     if (this.mutedNow) this.player.mute();
+    if (this.rate !== 1) this.player.setPlaybackRate(this.rate);
     if (this.pendingSeek !== null) this.player.seekTo(this.pendingSeek, true);
     this.pendingSeek = null;
     // Through play(), so a start the browser blocks (autoplay rules) is noticed: `paused` comes back true and the
@@ -561,7 +562,9 @@ export class YouTubePlayable extends EventTarget implements EmbedPlayable, Quali
 
   set playbackRate(rate: number) {
     this.rate = rate;
-    this.player?.setPlaybackRate(rate);
+    // YouTube's player has no methods until its frame answers; a speed set before then waits for `onReady`. (2026-12-19: a page
+    // taking charge of its own room puts the speed back while YouTube loads, and the error took the whole page down.)
+    if (this.ready) this.player?.setPlaybackRate(rate);
   }
 
   get volume(): number {
