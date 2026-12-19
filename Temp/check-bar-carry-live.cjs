@@ -39,7 +39,7 @@ function roomRead({ hostId, isPublic, origin }) {
 }
 
 /** The stand-ins, and the record of what the carry did to them. */
-function world({ userId, hostId, isPublic, origin, bound, hosting }) {
+function world({ userId, hostId, isPublic, origin, bound, hosting, readFails = false }) {
   const calls = [];
   const read = roomRead({ hostId, isPublic, origin });
   const player = {
@@ -59,7 +59,10 @@ function world({ userId, hostId, isPublic, origin, bound, hosting }) {
     userId,
     roomId: 'r1',
     latest: () => ({ player, roomId: 'r1' }),
-    readRoom: async () => read,
+    readRoom: async () => {
+      if (readFails) throw new Error('the network is down');
+      return read;
+    },
     playInMainRoom: (_room, title) => {
       calls.push(`room-plays:${title}`);
       return 'room';
@@ -167,6 +170,13 @@ const none = (calls, re, words) => assert.deepEqual(calls.filter((call) => re.te
     onScreen({});
     assert.notEqual(floating.roomScreenOf(floating.floatingState().entry), null);
     floating.closeFloating();
+  });
+
+  await step('a room that cannot be read says so, and touches nothing (review S4)', async () => {
+    const w = world({ userId: 'host', hostId: 'host', isPublic: false, origin: 'music', bound: true, hosting: true, readFails: true });
+    await run.carryOut('personal', 'room', w.env);
+    assert.deepEqual(w.calls, [], JSON.stringify(w.calls));
+    assert.match(store.carryNote().says, /COULD NOT BE READ/);
   });
 
   console.log(`${steps} steps passed`);

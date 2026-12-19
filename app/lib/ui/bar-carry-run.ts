@@ -61,6 +61,11 @@ export async function carryOut(from: CarryFrom, to: CarryTo, env: CarryEnv): Pro
 async function carryOutOnce(from: CarryFrom, to: CarryTo, env: CarryEnv): Promise<void> {
   const { player: p, userId, roomId } = env;
   const read: WatchRoomRead | null = roomId === null ? null : await env.readRoom(roomId).catch(() => null);
+  // A room that could not be read is said so (not "THAT CANNOT PLAY HERE", which blames the song): nothing is touched.
+  if (roomId !== null && read === null) {
+    noteCarry({ says: SAYS.noRead, bar: 'room', undo: null }, SAYS_MS);
+    return;
+  }
   const entry = read === null ? undefined : currentEntry(read);
   const roomNow: Now | null = read !== null && entry?.link ? { link: entry.link, at: Math.floor(hostPosition(read.room, Date.now())) } : null;
   const track = p.track;
