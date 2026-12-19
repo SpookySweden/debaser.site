@@ -2,8 +2,9 @@
  * FREE MODELS: the GPU guard. Runs ON THE GAMING PC (copied to G:\debaser-worker\free-models by install.mjs), started at
  * sign-in by the scheduled task "DEBASER free models guard" with no window.
  *
- * It keeps Ollama serving on this PC's localhost only, and stops it within seconds while a Steam game runs (Steam's own
- * RunningAppID) or a League match is on (League of Legends.exe, not the client). It writes status.json for SERVER to read.
+ * It keeps Ollama serving on this PC's localhost only, and stops it within seconds while a League match is on
+ * (League of Legends.exe, not the client) or Crimson Desert runs (CrimsonDesert.exe, whatever launcher) and nothing else
+ * (Luke, D20, 2026-12-19: "just those games"). It writes status.json for SERVER to read.
  *
  *   free-models.off   (a file beside this script) switch the whole thing off: the guard stops the Ollama it started.
  *   lend.json         {"until": ms}: another job on SERVER (the tagging) runs its own Ollama; the guard stands aside, but
@@ -214,9 +215,19 @@ function heatOf(gpu, wasHot, pausedMs = Infinity) {
   return '';
 }
 
+/**
+ * The games the process list shows (TOOLING-1218, 2026-12-18; Luke: "when crimson desert or leage of legends is booted on the pc
+ * ... they pause their work, with leauge, continue if its just the client"): a League MATCH (League of Legends.exe, not the
+ * client) and Crimson Desert (CrimsonDesert.exe), whatever launcher started it. `tasklist /FO CSV` text in.
+ */
+function gamesIn(tasklist) {
+  const text = String(tasklist ?? '');
+  return { league: /"League of Legends\.exe"/i.test(text), crimson: /"CrimsonDesert\.exe"/i.test(text) };
+}
+
 /** What should be true now. Pure, so SERVER's checker can try every case. */
-function decide({ steam, league, off, lent, gpu = null, wasHot = false, pausedMs = Infinity }) {
-  if (steam || league) return { state: 'paused-for-game', why: league ? 'a League match' : `Steam game ${steam}`, serve: false, stop: 'all' };
+function decide({ league, crimson = false, off, lent, gpu = null, wasHot = false, pausedMs = Infinity }) {
+  if (league || crimson) return { state: 'paused-for-game', why: league ? 'a League match' : 'Crimson Desert', serve: false, stop: 'all' };
   const heat = heatOf(gpu, wasHot, pausedMs);
   const hotWhy = heat ? `the graphics card is at ${gpu.temp} °C, fan ${gpu.fan ?? '?'}%` : '';
   if (heat === 'stop') return { state: 'paused-for-heat', why: `${hotWhy} (every Ollama stops at ${STOP} °C)`, serve: false, stop: 'all' };
@@ -235,12 +246,6 @@ async function gpuNow() {
 
 const run = (file, args) =>
   new Promise((done) => execFile(file, args, { windowsHide: true, timeout: 8000 }, (error, stdout) => done(error ? '' : String(stdout))));
-
-async function steamGame() {
-  const out = await run('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'RunningAppID']);
-  const match = /RunningAppID\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(out);
-  return match ? parseInt(match[1], 16) : 0;
-}
 
 const processes = () => run('tasklist', ['/NH', '/FO', 'CSV']);
 
@@ -415,7 +420,7 @@ async function tick() {
       .catch((error) => log(`fan alert failed: ${error.name}`))
       .finally(() => (fanTelling = false));
   }
-  const plan = decide({ steam: await steamGame(), league: /"League of Legends\.exe"/i.test(running), off: existsSync(join(HERE, 'free-models.off')), lent: lentNow(), gpu, wasHot: was === 'paused-for-heat', pausedMs: Date.now() - hotSince });
+  const plan = decide({ ...gamesIn(running), off: existsSync(join(HERE, 'free-models.off')), lent: lentNow(), gpu, wasHot: was === 'paused-for-heat', pausedMs: Date.now() - hotSince });
   if (plan.stop) await stopOllama(plan.stop, running);
   let model = '';
   if (plan.serve) {
@@ -471,5 +476,5 @@ async function main() {
   }
 }
 
-module.exports = { decide, heatOf, fanWatch, HOT_REPEAT_AT, HOT_REPEAT_END, HOT_REPEAT_MS, CARD_SHUTDOWN, fanMessage, owed, toastXml, showToast, ollamaEnv, rotatingLog, OLLAMA_TUNE, OLLAMA_LOG_MAX, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD, FAN_SLEEP_MS };
+module.exports = { decide, gamesIn, heatOf, fanWatch, HOT_REPEAT_AT, HOT_REPEAT_END, HOT_REPEAT_MS, CARD_SHUTDOWN, fanMessage, owed, toastXml, showToast, ollamaEnv, rotatingLog, OLLAMA_TUNE, OLLAMA_LOG_MAX, HOT_MAX, FAN_DEAD_MAX, STOP, COOL, MIN_PAUSE_MS, FAN_HOLD, FAN_SLEEP_MS };
 if (require.main === module) main();

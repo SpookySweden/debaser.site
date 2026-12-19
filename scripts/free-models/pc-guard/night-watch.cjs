@@ -1,6 +1,6 @@
 /*
  * FREE MODELS, the night shift's watch (night.mjs): runs on the gaming PC only while the night's check run does, and ends
- * that run within seconds when a Steam game (Steam's own RunningAppID) or a League match starts. Luke's yes was to a run
+ * that run within seconds when a League match or Crimson Desert starts (Luke D20, 2026-12-19: only those). Luke's yes was to a run
  * "only when it's due and no game is running".
  *
  * SERVER copies it over and starts it over SSH beside the run (pc.mjs `nightWatch`). Not part of the sign-in guard: SSH
@@ -38,10 +38,19 @@ const run = (file, args) => {
   }
 };
 
+/**
+ * The games the process list shows (TOOLING-1218, 2026-12-18; a copy of the guard service's, this file travels alone; Luke: "when crimson desert or leage of legends is booted on the pc
+ * ... they pause their work, with leauge, continue if its just the client"): a League MATCH (League of Legends.exe, not the
+ * client) and Crimson Desert (CrimsonDesert.exe), whatever launcher started it. `tasklist /FO CSV` text in.
+ */
+function gamesIn(tasklist) {
+  const text = String(tasklist ?? '');
+  return { league: /"League of Legends\.exe"/i.test(text), crimson: /"CrimsonDesert\.exe"/i.test(text) };
+}
+
 function game() {
-  const steam = /RunningAppID\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(run('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'RunningAppID']));
-  if (steam && parseInt(steam[1], 16) > 0) return `Steam game ${parseInt(steam[1], 16)}`;
-  return /"League of Legends\.exe"/i.test(run('tasklist', ['/NH', '/FO', 'CSV'])) ? 'a League match' : '';
+  const up = gamesIn(run('tasklist', ['/NH', '/FO', 'CSV']));
+  return up.league ? 'a League match' : up.crimson ? 'Crimson Desert' : '';
 }
 
 function lockNow() {
@@ -75,5 +84,5 @@ async function main() {
   }
 }
 
-module.exports = { ours, look };
+module.exports = { ours, look, gamesIn };
 if (require.main === module) main();

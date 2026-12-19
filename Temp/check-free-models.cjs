@@ -182,7 +182,7 @@ const put = (path, content) => {
   };
   const stateDir = join(base, 'state');
   for (const [label, over, expect] of [
-    ['a Steam game', { steam: 570 }, /Steam game/],
+    ['Crimson Desert', { crimson: true }, /Crimson Desert/],
     ['a League match', { league: true }, /League match/],
     ['another job on the model', { ollama: true }, /another job/],
     ['a full graphics card', { vram: 9000 }, /already holds/],
@@ -203,7 +203,8 @@ const put = (path, content) => {
   const { decide } = require(join(ROOT, 'scripts', 'free-models', 'pc-guard', 'guard-service.cjs'));
   const { cardFree, taggingRound } = await load('filler.mjs');
   const plan = (more) => decide({ steam: 0, league: false, off: false, lent: false, ...more });
-  ok('a Steam game stops every model', plan({ steam: 570 }).state === 'paused-for-game' && plan({ steam: 570 }).stop === 'all' && !plan({ steam: 570 }).serve);
+  ok('Crimson Desert stops every model', plan({ crimson: true }).state === 'paused-for-game' && plan({ crimson: true }).stop === 'all' && !plan({ crimson: true }).serve);
+  ok('a Steam game that is not one of Luke\'s two does not (D20, "just those games")', plan({ steam: 570 }).state === 'free' && plan({ steam: 570 }).serve);
   ok('a League match stops every model, even lent or switched off', plan({ league: true, lent: true, off: true }).stop === 'all');
   ok('the off switch stops only what the guard started', plan({ off: true }).stop === 'own' && !plan({ off: true }).serve);
   ok('lent: the guard stands aside', plan({ lent: true }).stop === 'own' && !plan({ lent: true }).serve);
@@ -419,7 +420,7 @@ const put = (path, content) => {
 
   // While a game has the card (R1130-27): said once each way, and the code map borrows half of the free hosted day.
   const { gameOn, gameMapRound, halfOnly, halfSpent, mayGoOut, borrowed } = await load('filler.mjs');
-  ok('a game is a League match, a Steam game or the guard saying so, not a PC out of reach', gameOn({ league: true }) === 'a League match' && gameOn({ steam: 570 }) === 'a Steam game' && gameOn({ guard: { state: 'paused-for-game', age: 1 } }) === 'a game' && gameOn({ guard: { state: 'paused-for-game', age: 90 } }) === '' && gameOn({ guard: { state: 'idle', age: 1 } }) === '' && gameOn(null) === '');
+  ok('a game is a League match, Crimson Desert or the guard saying so (not any other Steam game), not a PC out of reach', gameOn({ league: true }) === 'a League match' && gameOn({ crimson: true }) === 'Crimson Desert' && gameOn({ steam: 570 }) === '' && gameOn({ guard: { state: 'paused-for-game', age: 1 } }) === 'a game' && gameOn({ guard: { state: 'paused-for-game', age: 90 } }) === '' && gameOn({ guard: { state: 'idle', age: 1 } }) === '' && gameOn(null) === '');
 
   const gameState = makeState(join(base, 'state6'));
   const sentOut = [];

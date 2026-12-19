@@ -152,7 +152,7 @@ const code = (tag, kb) => Array.from({ length: Math.ceil((kb * 1000) / 40) }, (_
   ok('PLANT: with the last chunk dropped, some file of the range is missing from the merged review (the check above would catch it)', !input.files.every((f) => lost.text.includes(f)), 'every file still there: the plant did not bite');
 
   // ---- the game pause on the PC's route: a game running means the PC's model is skipped and the chain moves on
-  for (const [what, state] of [['a League match', { league: true }], ['a Steam game', { steam: 3321460 }], ['Crimson Desert', { crimson: true }]]) {
+  for (const [what, state] of [['a League match', { league: true }], ['Crimson Desert', { crimson: true }]]) {
     let asked = 0;
     const pc = { probe: async () => ({ steam: 0, league: false, crimson: false, ollama: false, vram: 0, gpuTemp: 40, gpuFan: 0, guard: null, jobs: 0, awayLeft: 0, ...state }), start: async () => { asked += 1; return true; }, stop: async () => {}, tunnel: async () => { asked += 1; return null; } };
     const gpuDir = join(base, `gpu-${what.replace(/\W/g, '')}`);
@@ -161,6 +161,16 @@ const code = (tag, kb) => Array.from({ length: Math.ceil((kb * 1000) / 40) }, (_
     let skipped = null;
     try { await local.ask({ system: 's', prompt: 'p', maxMs: 5000, estTokens: 100 }); } catch (error) { skipped = error; }
     ok(`${what} on the PC: the local model is skipped FOR THAT (never started, never asked)`, skipped instanceof Skip && asked === 0 && /League|Steam|Crimson/.test(skipped.message), skipped && skipped.message);
+  }
+  // a Steam game that is neither of Luke's two (D20) is not a reason to skip the PC's model
+  {
+    const pc = { probe: async () => ({ steam: 570, league: false, crimson: false, ollama: false, vram: 0, gpuTemp: 40, gpuFan: 0, guard: null, jobs: 0, awayLeft: 0 }), start: async () => true, stop: async () => {}, tunnel: async () => null };
+    const gpuDir = join(base, 'gpu-steam-other');
+    mkdirSync(gpuDir, { recursive: true });
+    const local = localProvider({ pc, stateDir: gpuDir, gpuWaitMs: 1000 });
+    let skipped = null;
+    try { await local.ask({ system: 's', prompt: 'p', maxMs: 5000, estTokens: 100 }); } catch (error) { skipped = error; }
+    ok('another Steam game (app 570) is no reason to skip the PC model (it went on to ask the tunnel)', skipped && !/Steam|League|Crimson/.test(skipped.message), skipped && skipped.message);
   }
   // and the chain moves on: a Skip from "local" means the next one answers
   calls.length = 0;
