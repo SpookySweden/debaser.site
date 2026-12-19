@@ -298,7 +298,6 @@ export default function MediaGridCard({
   const date = item.publishedAt.slice(0, 10);
   // The same words as the page's card says (card-words.ts): the kind where the picture does not, who, where from, how old.
   const quietParts = cardWordsLine(item);
-  const quiet = quietParts.join(' · ');
   // Where the grow stands from: an edge card grows inwards, so the window's own edge never cuts it.
   const column = index % columns;
   const edge = columns > 1 && column === 0 ? 'left' : columns > 1 && column === columns - 1 ? 'right' : 'middle';

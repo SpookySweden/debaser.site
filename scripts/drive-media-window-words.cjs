@@ -6,7 +6,7 @@
  *   2. a search that finds nothing says so with what to do (role=status), the window stays whole;
  *   3. keyboard: Tab reaches a card's title key, an arrow moves to the next card, Enter-free (nothing is played);
  *   4. at the normal size and narrow: nothing scrolls sideways, the words line stays one line (it truncates, it does not wrap).
- * `--shots` keeps pictures in Temp/l2/shots/ (mediawindow-words-<state>-<width>.png).
+ * `--shots` keeps pictures in Temp/l2/shots/ (mediawindow-words-<state>-<normal|narrow>.png). Narrow = the window dragged in by its left edge.
  */
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
@@ -40,9 +40,9 @@ const cards = (page) =>
 
 (async () => {
   await fetch(`${BASE}/forum`, { signal: AbortSignal.timeout(300_000) }).then((answer) => answer.text());
-  for (const [width, height] of [[1366, 900], [820, 800]]) {
+  for (const width of ['normal', 'narrow']) {
     console.log(`${width}:`);
-    const session = await open({ size: [width, height], reducedMotion: true });
+    const session = await open({ size: [1366, 900], reducedMotion: true });
     const { page } = session;
     await page.addInitScript(() => {
       try {
@@ -60,6 +60,17 @@ const cards = (page) =>
     }
     await page.waitForSelector(`${WIN} [data-media-card]`, { timeout: 120000 }).catch(() => {});
     await sleep(2500);
+    if (width === 'narrow') {
+      // The window narrowed by its left edge, as a person does (about 260 px in): the cards narrow inside it.
+      const box = await page.$eval(WIN, (node) => node.getBoundingClientRect().toJSON());
+      const y = box.top + box.height / 2;
+      await page.mouse.move(box.left + 1, y);
+      await page.mouse.down();
+      await page.mouse.move(box.left + 130, y, { steps: 4 });
+      await page.mouse.move(box.left + 260, y, { steps: 4 });
+      await page.mouse.up();
+      await sleep(1500);
+    }
     const list = await cards(page);
     console.log(`  -- ${list.length} cards`);
     check(list.length >= 6, `the window draws cards (${list.length})`);
