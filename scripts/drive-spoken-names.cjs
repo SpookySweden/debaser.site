@@ -188,7 +188,13 @@ async function unnamed(page) {
  * shadow while it is focus-visible), each with what it is. Only for the spots marked `walk`: this week's pieces.
  */
 async function ringless(page, limit = 70) {
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  // Start from the top of the window that is open (or of the page): focus its box, so the first Tab goes to its first key whatever was pressed before.
+  await page.evaluate(() => {
+    const scope = document.querySelector('[data-dock-window]') ?? document.body;
+    scope.setAttribute('tabindex', '-1');
+    scope.focus({ preventScroll: true });
+    scope.removeAttribute('tabindex');
+  });
   const bare = [];
   const seenKeys = new Set();
   const trail = [];
