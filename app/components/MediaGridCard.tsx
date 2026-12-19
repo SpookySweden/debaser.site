@@ -20,7 +20,7 @@ import type { WebStreamItem } from '../lib/web/dedupe';
 import { downloadPlan } from '../lib/web/download-plan';
 import { embedWithPlace, timeSourceOf } from '../lib/web/embed-time';
 import { leaveCard, previewFor, PREVIEW_REST_MS, restingCard, restingCardOnServer, restOn, subscribeToResting } from '../lib/web/hover-preview';
-import { cardWordsLine } from '../lib/web/card-words';
+import { cardKindWord, cardWordsLine } from '../lib/web/card-words';
 import { contentLanguage } from '../lib/web/language';
 import { closeMediaWindow, leaveForPage, mediaCardTitleId } from '../lib/web/media-window';
 import { noteRowOpened } from '../lib/web/opened';
@@ -381,7 +381,7 @@ export default function MediaGridCard({
               // One line: the long parts give way (truncate), the age stays whole at the end, as the page's card does.
               <span className="mt-0.5 flex min-w-0 items-baseline gap-1 whitespace-nowrap text-label text-ink" title={date} data-media-card-words>
                 {quietParts.map((part, at) => (
-                  <span key={at} className={at === quietParts.length - 1 && quietParts.length > 1 && (part === '● LIVE' || /^\d+ (min|h|d|mo|yr)$/.test(part)) ? 'shrink-0' : 'min-w-0 truncate'}>
+                  <span key={at} className={(at === 0 && part === cardKindWord(item)) || (at === quietParts.length - 1 && quietParts.length > 1 && (part === '● LIVE' || /^\d+ (min|h|d|mo|yr)$/.test(part))) ? 'shrink-0' : 'min-w-0 truncate'}>
                     {at > 0 ? '· ' : ''}
                     {part}
                   </span>
