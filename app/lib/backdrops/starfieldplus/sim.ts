@@ -1194,6 +1194,19 @@ export function planetPlace(state: StarState, k: number, p: number, out: Vec): V
   return stretched(state, system, planet, PLACE_SUN.x, PLACE_SUN.y, PLACE_SUN.z, PLACE_AT, NO_MOON, out);
 }
 
+const FREE_PLACE: Vec = { x: 0, y: 0, z: 0 };
+/**
+ * Where a free body is drawn in the ruler the camera is in, into `out`: a planet of a system (a loose world) through the stretch law (`widenFree`) when the orbits
+ * are drawn wider, else its own place. What holds the camera on a loose world (BODY EDITOR's hold) asks here, so the camera stays where the world is DRAWN.
+ */
+export function freePlace(state: StarState, b: Vec | Free, out: Vec = FREE_PLACE): Vec {
+  out.x = b.x;
+  out.y = b.y;
+  out.z = b.z;
+  if ('kind' in b && b.kind === PLANET && b.of !== undefined && sunIn(state) !== 1) widenFree(state, b.of >> 4, b, out);
+  return out;
+}
+
 /** G1: STARS as this galaxy draws it (outside OMEGA always 1, so plain STARFIELDPLUS never moves a dot). */
 // (The frame's spread: STARS x SUN, as SCALE-STRETCH 17.3 divides a system's drawing by both; SUN is TRUE BODIES' own switch, 1 as shipped.)
 const starsOf = (state: StarState): number => (state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1);

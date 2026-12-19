@@ -77,8 +77,11 @@ const GREY = 0.07;
  * is right, not a fault". Under TURNS a world turns its own side to the camera: a blue world's blend over its green continent
  * read 144/0.07 against its 264/0.18 from afar, and every such close-up read 0.07 to 0.09, where its far dot reads 0.15 to 0.19.)
  * A real flip is a clearly coloured close-up of another colour (the code from before TRUE COLOUR: a pink dot, a green world).
+ * (TRUE BODIES, 2026-12-19: with bodies at their true size a pale banded giant's close-up reads 0.100 to 0.105 here (the same 152/0.10 it always read at its
+ * nearest close stage, 221/0.15 from afar: a 68-degree gap that was never counted), where at the old size it read 0.09: the gate sat on its edge. 0.12 keeps the
+ * paling out and still counts every real flip, which read 0.15 and over.)
  */
-const CLEAR = 0.1;
+const CLEAR = 0.12;
 /** THE FOUR TURNS: every planet turned a further quarter at a time (radians), so the side it shows the camera can't decide it. */
 const EXTRAS = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
 /**
