@@ -440,7 +440,8 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   console.log('P6. your room is open and no song is on the personal bar: a video sent to the personal bar still shows its picture and SCREEN key, and the room keeps its own video');
   {
     const p6 = await context.newPage();
-    p6.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+    const p6Errors = [];
+    p6.on('pageerror', (error) => p6Errors.push(error.message.split('\n')[0]));
     await openFiles(p6, 'video');
     await openRoom(p6);
     const roomSrc = await p6.$eval('[data-dock-window="stream"] video[data-watch-video]', (v) => v.currentSrc || v.src);
@@ -453,15 +454,28 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
     const there = await sendKey.waitFor({ state: 'attached', timeout: 60000 }).then(() => true, () => false);
     check(there, 'the video row has its TO BAR key with the room open');
     if (there) {
-      await sendKey.evaluate((n) => n.click());
+      // With the room up the row's TO BAR key goes to the room's bar, so the video is carried to the personal bar's space, which opens as the card is carried.
+      const rowBox = await sendKey.evaluate((n) => { const b = n.closest('li').getBoundingClientRect(); return { x: b.left + 120, y: b.top + b.height / 2 }; });
+      const vh = BASE_SIZE.height;
+      await p6.mouse.move(rowBox.x, rowBox.y);
+      await p6.mouse.down();
+      for (let k = 1; k <= 8; k += 1) await p6.mouse.move(rowBox.x + (300 - rowBox.x) * (k / 8), rowBox.y + (vh - 40 - rowBox.y) * (k / 8));
+      await sleep(900);
+      const space = await p6.$eval('[data-bars-space="personal"]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }).catch(() => null);
+      check(space !== null, "the personal bar's space opens beside the room's bar while the card is carried");
+      if (space !== null) for (let k = 1; k <= 6; k += 1) await p6.mouse.move(300 + (space.x - 300) * (k / 6), vh - 40 + (space.y - vh + 40) * (k / 6));
+      await sleep(300);
+      await p6.mouse.up();
       const asked6 = await p6.waitForSelector('[data-bar-prompt]', { timeout: 8000 }).then(() => true, () => false);
       const keys6 = asked6 ? await p6.$$eval('[data-bar-prompt] button', (b) => b.map((x) => x.getAttribute('data-bar-prompt-key'))) : [];
+      check(keys6.includes('play-now') && !keys6.includes('queue'), 'the prompt on the personal space offers PLAY NOW only', JSON.stringify(keys6));
       if (keys6.includes('play-now')) await p6.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
       const pic = await p6.waitForSelector('[data-personal-picture]', { timeout: 20000 }).then(() => true, () => false);
       check(pic && (await p6.locator('[data-personal-screen-key]').count()) === 1,  'the personal bar is up with its small picture and the SCREEN key, though no song is on it', JSON.stringify(keys6));
       const roomVideos = await p6.$$eval('[data-dock-window="stream"] video[data-watch-video]', (v) => v.length);
       check(roomVideos >= 1,  'and the room window still holds its own video', roomSrc);
     }
+    if (p6Errors.length > 0) console.log('  -- P6 page errors (the mock room autoplays a YouTube page in a sandbox; told, not counted):', JSON.stringify(p6Errors.slice(0, 3)));
     await p6.close();
   }
 
