@@ -1082,6 +1082,13 @@ const moonScaleOf = (state: StarState, planet: Planet): number => (moonsIn(state
 /** G2 and G3 are OMEGA's: plain STARFIELDPLUS (frozen) reads 1 whatever the rulers say, as `starsOf` does for STARS. */
 const sunIn = (state: StarState): number => (state.features.omega === true ? RATIOS.SUN : 1);
 const moonsIn = (state: StarState): number => (state.features.omega === true ? RATIOS.MOONS : 1);
+/**
+ * SECTION 24: the true width's half on the screen at the system's arrival framing: where `visitDistance` puts the camera (extent x focal / room, with its extent: the orbits
+ * drawn SUN times as wide and a little more), so the gear is exactly full there whatever `room` is. Exported for the proof.
+ */
+export function arrivalHalf(system: StarSystem, sun: number, size: number, room: number): number {
+  return (room * system.reach * sun) / (system.reach * sun * 1.1 + system.radius * size * 2);
+}
 /** One roll's share of a distance (1.25), as the wheel has it. */
 const LOG_ROLL = Math.log(1.25);
 /** SECTION 24: system `k`'s gear as the last picture worked it out (the true width `full` until it has been drawn). */
@@ -4615,9 +4622,9 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   state.stageAt = state.clock;
   const stageWatching = staged && state.visit !== null && !still;
   const halfDiagonal = Math.hypot(w / 2, h / 2);
-  // SECTION 24: the half view a system's true width fills at its arrival framing (visitDistance's 1.1 of room), and a world's moons at theirs (0.8, RT3's zoomMoons).
-  const gearFrame = Math.min(w, h) / 2 / 1.1;
-  const gearFrameMoons = (Math.min(w, h) / 2) * 0.8;
+  // SECTION 24: the room the arrival framing uses (visitDistance's own: the bare patch of desk, else the view's half), a world's moons at 0.8 of it (RT3's zoomMoons).
+  const gearRoom = Math.max(8, Number.isNaN(state.aim.r) ? Math.min(w, h) / 2 : state.aim.r);
+  const gearFrameMoons = gearRoom * 0.8;
   let followedAway = Infinity;
   let bracketX = Number.NaN;
   let bracketY = Number.NaN;
@@ -4766,7 +4773,9 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     const sunTrue = sunIn(state);
     let gearHere = sunTrue;
     if (sunTrue !== 1) {
-      gearHere = reachOnScreen === Infinity ? sunTrue : gearOf(Math.log(gearFrame / reachOnScreen) / LOG_ROLL, sunTrue, SUN_ROLLS);
+      // (By the sun's true DISTANCE, not its depth, so it does not change as the camera turns, and a system behind the camera has its own.)
+      const away = Math.max(1e-6, Math.hypot(bx - camera.x, by - camera.y, bz - camera.z));
+      gearHere = gearOf(Math.log((away * arrivalHalf(system, sunTrue, state.drawnSize, gearRoom)) / (system.reach * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);
       state.gear[k] = gearHere;
     }
     // (Which look it gets goes by its DRAWN size: its true width on the screen as wide as its gear lets the orbits be.)
