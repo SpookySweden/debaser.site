@@ -30,6 +30,7 @@ const paper = line({ platform: 'paper', kind: 'text', creator: 'A. Author', outl
 same(paper[0], 'PAPER', 'a paper leads with PAPER (its platform name)');
 ok(paper.includes('Nature') && !paper.includes('PAPER', 1), 'its outlet is said once and the kind word is not repeated as the source');
 same(line({ platform: 'news', kind: 'text' })[0], 'NEWS', 'news leads with NEWS');
+same(line({ platform: 'news', kind: 'text' }).filter((x) => x === 'NEWS').length, 1, 'NEWS is not said again as the source');
 same(line({ platform: 'wikimedia_commons', kind: 'text' })[0], 'ARTICLE', 'any other document leads with ARTICLE');
 
 const video = line({ platform: 'youtube', kind: 'video', creator: 'A Channel' });
