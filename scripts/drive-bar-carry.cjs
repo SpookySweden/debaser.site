@@ -420,7 +420,10 @@ async function carryDisplay(page, from, toSelector) {
     const after = await audiosOf(page);
     check(after.filter((x) => !x.paused).length >= 2, 'both still sound, one each', JSON.stringify(after));
     await shot(page, 'carry-3-swapped-undo.png');
-    await page.click('[data-bar-undo]');
+    await page.click('[data-bar-undo]', { timeout: 8000 }).catch(async (error) => {
+      console.log('  -- UNDO key not clicked:', error.message.split('\n')[0], JSON.stringify(await page.evaluate(() => ({ note: document.querySelector('[data-bar-carry-note]')?.outerHTML.slice(0, 400) ?? null }))));
+      throw error;
+    });
     const back = await waitFor(async () => { const n = srcs(await audiosOf(page)); return n.mine !== null && n.room !== null && !/-b\.mp3/.test(n.mine) && /-b\.mp3/.test(n.room) ? n : null; }, 40);
     check(back !== null, 'UNDO puts each bar back on its own song', JSON.stringify(srcs(await audiosOf(page))));
     check((await noteOf(page)) === null, 'and the offer is gone');
