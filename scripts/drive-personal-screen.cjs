@@ -377,22 +377,29 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   const rewound = await videoInfo(page);
   check(rewound !== null && rewound.t < 3, '-10 takes it back (the video is five seconds long: to the start)', JSON.stringify(rewound));
   await page.click('[data-personal-screen-add-to-room]');
-  const said = await page.waitForSelector('[data-personal-screen-said]', { timeout: 15000 }).then((n) => n.textContent(), () => null);
-  check(said !== null && /IN YOUR ROOM NOW/.test(said), 'ADD TO ROOM puts it on in your room', String(said));
-  const room = await page.waitForSelector('[data-dock-window="stream"]', { timeout: 30000 }).then(() => true, () => false);
-  check(room, "and your room's window opens");
+  const room = await page.waitForSelector('[data-dock-window="stream"] video[data-watch-video]', { timeout: 45000 }).then(() => true, () => false);
+  check(room, 'ADD TO ROOM: your room opens with the video on its screen');
+  // The video now belongs to the room, so the personal bar lets go of it: the window has nothing of its own left to show.
+  await sleep(1200);
+  const leftOpen = (await page.locator('[data-personal-screen]').count()) > 0;
+  const empty = (await page.locator('[data-personal-screen-empty]').count()) > 0;
+  check(!leftOpen || empty, 'and the PERSONAL SCREEN holds no second copy of it (it is gone, or says nothing is playing)');
 
   console.log('P4. closing the window');
-  await page.click('[aria-label="Close PERSONAL SCREEN"]');
+  if ((await page.locator('[aria-label="Close PERSONAL SCREEN"]').count()) > 0) await page.click('[aria-label="Close PERSONAL SCREEN"]');
   await sleep(900);
-  const closed = (await page.locator('[data-personal-screen]').count()) === 0;
-  check(closed, 'the window is gone');
-  v = await videoInfo(page);
-  small = await boxRect(page, '[data-personal-picture] [data-player-box]');
-  check(v !== null && v.same && covers(v, small), 'the video is back over the small picture in the bar, the same element', JSON.stringify({ v, small }));
+  check((await page.locator('[data-personal-screen]').count()) === 0 && (await page.locator('[data-personal-screen-empty]').count()) === 0, 'the window is gone');
   await shot(page, 'screen-3-back-in-the-bar.png');
 
   console.log('P5. by keyboard, and at 390 wide');
+  // The video went to the room above, so a fresh one: the row's TO BAR key, PLAY NOW.
+  await openFiles(page, 'video');
+  const k5 = page.locator('li.rule-pixel:has-text("A Driven Video") [data-bar-send]').first();
+  await k5.waitFor({ state: 'attached', timeout: 60000 });
+  await k5.evaluate((n) => n.click());
+  await page.waitForSelector('[data-bar-prompt] [data-bar-prompt-key="play-now"]', { timeout: 15000 });
+  await page.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
+  await page.waitForSelector('[data-personal-screen-key]', { timeout: 20000 });
   await page.focus('[data-personal-screen-key]');
   await page.keyboard.press('Enter');
   const kopen = await page.waitForSelector('[data-personal-screen]', { timeout: 15000 }).then(() => true, () => false);
