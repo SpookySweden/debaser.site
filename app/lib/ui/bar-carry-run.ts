@@ -63,11 +63,6 @@ export async function carryOut(from: CarryFrom, to: CarryTo, env: CarryEnv): Pro
 async function carryOutOnce(from: CarryFrom, to: CarryTo, env: CarryEnv): Promise<void> {
   const { player: p, userId, roomId } = env;
   const read: WatchRoomRead | null = roomId === null ? null : await env.readRoom(roomId).catch(() => null);
-  // A room that could not be read is said so (not "THAT CANNOT PLAY HERE", which blames the song): nothing is touched.
-  if (roomId !== null && read === null) {
-    noteCarry({ says: SAYS.noRead, bar: 'room', undo: null }, SAYS_MS);
-    return;
-  }
   const entry = read === null ? undefined : currentEntry(read);
   const roomNow: Now | null = read !== null && entry?.link ? { link: entry.link, at: Math.floor(hostPosition(read.room, Date.now())) } : null;
   const track = p.track;
@@ -95,7 +90,17 @@ async function carryOutOnce(from: CarryFrom, to: CarryTo, env: CarryEnv): Promis
   const say = (words: string, undo: (() => void) | null, bar: 'room' | 'personal' = 'room') => noteCarry({ says: words, bar, undo }, undo === null ? SAYS_MS : UNDO_MS);
 
   if (decision.action === 'nothing' || decision.action === 'prompt') return;
-  if (decision.action === 'login' || decision.action === 'cannot') {
+  if (decision.action === 'login') {
+    say(decision.says, null);
+    return;
+  }
+  // A room that could not be read is said so (not "THAT CANNOT PLAY HERE", which blames the song): nothing is touched. After the answers that
+  // need no room (nothing, the prompt, LOG IN TO ADD), which a failed read must not replace.
+  if (roomId !== null && read === null) {
+    say(SAYS.noRead, null);
+    return;
+  }
+  if (decision.action === 'cannot') {
     say(decision.says, null);
     return;
   }

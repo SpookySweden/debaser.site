@@ -189,6 +189,13 @@ const none = (calls, re, words) => assert.deepEqual(calls.filter((call) => re.te
     assert.doesNotMatch(store.carryNote().says, /BOTH BARS ARE AS THEY WERE/);
   });
 
+  await step('a signed-out visitor whose room cannot be read is still told to LOG IN, not that the room could not be read (review)', async () => {
+    const w = world({ userId: null, hostId: 'host', isPublic: false, origin: 'music', bound: false, hosting: false, readFails: true });
+    await run.carryOut('personal', 'room', w.env);
+    assert.deepEqual(w.calls, [], JSON.stringify(w.calls));
+    assert.match(store.carryNote().says, /LOG IN/);
+  });
+
   console.log(`${steps} steps passed`);
 })().catch((error) => {
   console.error('FAILED:', error.message);
