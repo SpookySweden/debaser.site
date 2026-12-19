@@ -407,7 +407,10 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   await k5.evaluate((n) => n.click());
   await page.waitForSelector('[data-bar-prompt] [data-bar-prompt-key="play-now"]', { timeout: 15000 });
   await page.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
-  await page.waitForSelector('[data-personal-screen-key]', { timeout: 20000 });
+  await page.waitForSelector('[data-personal-screen-key]', { timeout: 20000 }).catch(async (error) => {
+    console.log('  -- P5 the foot:', JSON.stringify(await page.evaluate(() => ({ slots: [...document.querySelectorAll('[data-bar-slot]')].map((n) => n.getAttribute('data-bar-slot')), picture: document.querySelector('[data-personal-picture]') !== null, boxes: [...document.querySelectorAll('[data-player-box]')].map((n) => n.getAttribute('data-player-box')), videos: [...document.querySelectorAll('video')].map((v) => (v.currentSrc || v.src).slice(-30)), text: document.body.innerText.slice(-500) }))));
+    throw error;
+  });
   await page.focus('[data-personal-screen-key]');
   await page.keyboard.press('Enter');
   const kopen = await page.waitForSelector('[data-personal-screen]', { timeout: 15000 }).then(() => true, () => false);
