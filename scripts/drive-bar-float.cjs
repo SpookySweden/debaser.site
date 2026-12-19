@@ -542,6 +542,109 @@ async function dragEdge(page, name, edge, dx) {
   await page.focus('[data-bar-slot="room"] [data-bar-grip]');
   await page.keyboard.press('Enter');
   await sleep(500);
+  console.log('F10. the review: stacking, the floor above the dock, Esc, focus on a lone bar, the edges, the order');
+  const dockTop = () => page.evaluate(() => document.querySelector('[data-dock]')?.getBoundingClientRect().top ?? window.innerHeight);
+  const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  // Both docked, side by side; float both by KEY: the code's own first places must not overlap, and must stand above the dock.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await sleep(500);
+  for (const name of ['personal', 'room']) if ((await slotInfo(page, name))?.floating) { await page.focus('[data-bar-slot="' + name + '"] [data-bar-grip]'); await page.keyboard.press('Enter'); await sleep(350); }
+  const orderBefore = (await foot(page))?.order;
+  await page.focus('[data-bar-slot="personal"] [data-bar-grip]');
+  await page.keyboard.press('Enter');
+  await sleep(500);
+  await page.focus('[data-bar-slot="room"] [data-bar-grip]');
+  await page.keyboard.press('Enter');
+  await sleep(600);
+  const fp = await slotInfo(page, 'personal');
+  const fr = await slotInfo(page, 'room');
+  const dt = await dockTop();
+  check(fp.floating && fr.floating && !overlap(fp, fr), 'both floated by key: the code puts the second clear of the first (no overlap)', JSON.stringify({ fp, fr }));
+  check(fp.bottom <= dt && fr.bottom <= dt, "and both stand above the dock (the dock is drawn over anything below its top)", JSON.stringify({ pb: fp.bottom, rb: fr.bottom, dock: dt }));
+  // The floor holds against the keys too: ArrowDown many times.
+  await page.focus('[data-bar-slot="room"] [data-bar-grip]');
+  for (let i = 0; i < 40; i += 1) await page.keyboard.press('ArrowDown');
+  await sleep(300);
+  const low = await slotInfo(page, 'room');
+  check(low.bottom <= (await dockTop()), 'ARROW DOWN never takes a bar below the dock\'s top', JSON.stringify({ bottom: low.bottom, dock: await dockTop() }));
+  // Stacking: the last touched is in front, with no tie; bring them together by hand and press into the back one.
+  for (let i = 0; i < 40; i += 1) await page.keyboard.press('ArrowUp');
+  await page.focus('[data-bar-slot="personal"] [data-bar-grip]');
+  await sleep(200);
+  const zFront = (n) => page.evaluate((x) => Number.parseInt(getComputedStyle(document.querySelector('[data-bar-slot="' + x + '"] [data-bar-body]')).zIndex, 10), n);
+  const a1 = [await zFront('personal'), await zFront('room')];
+  check(a1[0] !== a1[1] && a1[0] > a1[1], 'focusing the back bar brings it to the front (no tie)', JSON.stringify(a1));
+  await page.mouse.move(5, 5);
+  const rb = await page.$eval('[data-bar-slot="room"] [data-bar-body]', (n) => { const r = n.getBoundingClientRect(); return { x: r.left + r.width - 30, y: r.top + 14 }; });
+  await page.mouse.click(rb.x, rb.y);
+  await sleep(200);
+  const a2 = [await zFront('personal'), await zFront('room')];
+  check(a2[1] > a2[0], 'pressing the other bar brings it to the front', JSON.stringify(a2));
+  // Only the left and right edges can be taken; a top or bottom edge does not look grabbable.
+  const edges = await page.$$eval('[data-bar-resize]', (n) => [...new Set(n.map((x) => x.getAttribute('data-bar-resize')))].sort());
+  check(JSON.stringify(edges) === '["left","right"]', 'a bar has a left and a right edge to take, and no others', JSON.stringify(edges));
+  const cursors = await page.evaluate(() => {
+    const body = document.querySelector('[data-bar-slot="room"] [data-bar-body]');
+    const r = body.getBoundingClientRect();
+    return [[r.left + r.width / 2, r.top + 1], [r.left + r.width / 2, r.bottom - 1]].map(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor);
+  });
+  check(cursors.every((c) => !/resize/.test(c)), 'the top and bottom edges show no resize cursor', JSON.stringify(cursors));
+  // Esc puts a bar just lifted by the keyboard back on the foot.
+  for (const name of ['personal', 'room']) { await page.focus('[data-bar-slot="' + name + '"] [data-bar-grip]'); await page.keyboard.press('Enter'); await sleep(400); }
+  await page.focus('[data-bar-slot="personal"] [data-bar-grip]');
+  await page.keyboard.press('Enter');
+  await sleep(500);
+  check((await slotInfo(page, 'personal')).floating === true, 'lifted by ENTER');
+  await page.keyboard.press('Escape');
+  await sleep(500);
+  check((await slotInfo(page, 'personal')).floating === false, 'ESC puts the lifted bar back in its dock spot');
+  check(await page.evaluate(() => document.activeElement?.getAttribute('data-bar-grip') === 'personal'), 'with the focus kept on its name');
+  // The right edge keeps the left edge; the saved order is not rewritten by floating a bar.
+  await page.focus('[data-bar-slot="room"] [data-bar-grip]');
+  await page.keyboard.press('Enter');
+  await sleep(500);
+  await dragGrip(page, 'room', { x: 700, y: 300 });
+  const e0 = await slotInfo(page, 'room');
+  await dragEdge(page, 'room', 'right', 2000);
+  const e1 = await slotInfo(page, 'room');
+  check(e1.left === e0.left && e1.right <= 1440 && e1.width > e0.width, 'the right edge dragged past the window widens the bar and the left edge stays', JSON.stringify({ e0, e1 }));
+  await page.focus('[data-bar-slot="room"] [data-bar-grip]');
+  await page.keyboard.press('Enter');
+  await sleep(500);
+  check((await foot(page))?.order === orderBefore, 'floating and docking again leaves the left/right order as it was', JSON.stringify({ before: orderBefore, now: (await foot(page))?.order }));
+  // The 1000 px line.
+  await page.setViewportSize({ width: 999, height: 800 });
+  await sleep(600);
+  check((await page.locator('[data-bars-foot]').count()) === 0, 'at 999 wide there is no foot of bars: the switch only');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await sleep(600);
+
+  console.log('F11. a lone bar: FLOAT and DOCK by the keyboard keep the focus');
+  {
+    const lone = await context.newPage();
+    lone.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+    await lone.setViewportSize({ width: 1440, height: 900 });
+    await playSong(lone);
+    check((await foot(lone))?.bars === 'personal', 'PERSONAL alone on the foot (no room)');
+    const onKey = () => lone.evaluate(() => document.activeElement?.hasAttribute('data-bar-float-key') === true);
+    await lone.focus('[data-bar-slot="personal"] [data-bar-float-key]');
+    await lone.keyboard.press('Enter');
+    await sleep(900);
+    check((await slotInfo(lone, 'personal'))?.floating === true, 'ENTER on the FLOAT key floats the lone bar');
+    check(await onKey(), 'and the keyboard is still on the FLOAT key (now DOCK), not lost to the page');
+    await lone.keyboard.press('Enter');
+    await sleep(900);
+    check((await slotInfo(lone, 'personal'))?.floating === false, 'ENTER again docks it');
+    check(await onKey(), 'and the keyboard is still on the key');
+    await lone.focus('[data-bar-slot="personal"] [data-bar-grip]');
+    await lone.keyboard.press('Enter');
+    await sleep(900);
+    check(await lone.evaluate(() => document.activeElement?.getAttribute('data-bar-grip') === 'personal'), 'ENTER on the name strip of a lone bar keeps the keyboard on the name strip');
+    await lone.keyboard.press('Enter');
+    await sleep(600);
+    await lone.close();
+  }
+
   console.log('F8. 390 wide');
   await page.setViewportSize({ width: 390, height: 844 });
   await sleep(800);

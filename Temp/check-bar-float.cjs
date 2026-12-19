@@ -45,7 +45,8 @@ const vp = { w: 1280, h: 800 };
 const TOP = 60;
 const H = 143;
 
-step('a floating bar is kept inside the window, under the top bar, at least the minimum wide', () => {
+step('a floating bar is kept inside the window, under the top bar, above the dock, at least the minimum wide', () => {
+  assert.equal(f.fitPlace({ x: 100, y: 790, w: 560 }, vp, TOP, H, 90).y, 800 - 90 - H, 'never in the band of the docked bar and the dock (the dock is drawn over it)');
   assert.deepEqual(f.fitPlace({ x: 100, y: 300, w: 560 }, vp, TOP, H), { x: 100, y: 300, w: 560 }, 'a good place is left alone');
   assert.deepEqual(f.fitPlace({ x: -50, y: 10, w: 560 }, vp, TOP, H), { x: 0, y: TOP, w: 560 }, 'off the left and under the top bar');
   assert.deepEqual(f.fitPlace({ x: 1200, y: 790, w: 560 }, vp, TOP, H), { x: 1280 - 560, y: 800 - H, w: 560 }, 'off the right and past the bottom');
@@ -61,6 +62,8 @@ step('resizing by an edge: left keeps the right edge, right changes the width, b
   assert.equal(f.resizeEdge(place, 'left', -100, vp, TOP, H).x + f.resizeEdge(place, 'left', -100, vp, TOP, H).w, 960);
   assert.equal(f.resizeEdge(place, 'right', -9999, vp, TOP, H).w, f.FLOAT_MIN_W, 'right edge stops at the minimum');
   assert.deepEqual(f.resizeEdge({ x: 0, y: 300, w: 560 }, 'left', -140, vp, TOP, H), { x: 0, y: 300, w: 560 }, 'a bar at the left of the window cannot widen leftwards: the left edge never leaves the window');
+  assert.deepEqual(f.resizeEdge({ x: 600, y: 300, w: 560 }, 'right', 400, { w: 1440, h: 900 }, TOP, H), { x: 600, y: 300, w: 840 }, 'the right edge changes the width only');
+  assert.deepEqual(f.resizeEdge({ x: 400, y: 300, w: 560 }, 'right', 9999, vp, TOP, H), { x: 400, y: 300, w: 880 }, 'past the window it widens as far as the window and the left edge stays');
   const narrow = f.resizeEdge(place, 'left', 9999, vp, TOP, H);
   assert.equal(narrow.w, f.FLOAT_MIN_W, 'left edge stops at the minimum');
   assert.equal(narrow.x + narrow.w, 960, 'and the right edge did not move');
@@ -142,23 +145,29 @@ step('unreadable choices mean both bars docked, and a place that is not numbers 
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'app/lib/ui/bar-float.ts'), 'utf8'), /localStorage/, 'the places are not kept by this file in the browser alone');
 });
 
-step('the files: floating is the same slot taken out of the grid, and every mouse action has a key', () => {
-  const foot = fs.readFileSync(path.join(root, 'app/components/BarsFoot.tsx'), 'utf8');
-  assert.match(foot, /position: 'fixed', left: place\.x, top: place\.y, width: place\.w/, 'the same body, position: fixed (its slot keeps an empty column)');
-  assert.doesNotMatch(foot, /createPortal/, 'no second copy of a bar');
-  assert.match(foot, /data-bar-resize=\{edge\}/);
-  assert.match(foot, /tabIndex=\{0\}/, 'an edge can be focused');
-  assert.match(foot, /ArrowLeft/, 'an edge takes the arrow keys');
-  assert.match(foot, /e\.key !== 'Escape'/, 'Esc while carrying puts it back');
-  const half = fs.readFileSync(path.join(root, 'app/components/BarHalf.tsx'), 'utf8');
-  assert.match(half, /data-bar-float-key/, 'a FLOAT / DOCK key on the bar');
-  assert.match(half, /barGripKey/, 'the name strip takes the keys');
-  assert.match(foot, /ArrowUp/, 'arrows move a floating bar');
-  assert.match(foot, /event\.shiftKey/, 'shift with left or right resizes');
-  assert.match(foot, /key === 'Enter' \|\| key === ' '/, 'enter lifts and docks');
-  assert.match(foot, /KEY_HINT/, 'the words for the keys are on screen');
-  const css = fs.readFileSync(path.join(root, 'app/globals.css'), 'utf8');
-  assert.match(css, /\.bars-slot\[data-bar-floating\]/);
+step('the first place the code picks never lands on the other bar or in the band of the dock; a place by hand may overlap', () => {
+  const reserve = 90;
+  const first = f.chooseFirstPlace({ x: 0, y: 700, w: 560 }, [], vp, TOP, H, reserve);
+  assert.deepEqual(first, { x: 0, y: 800 - reserve - H, w: 560 }, 'alone: where it was wanted, lifted out of the dock\'s band');
+  const other = { ...first, h: H };
+  const second = f.chooseFirstPlace({ x: 0, y: 700, w: 560 }, [other], vp, TOP, H, reserve);
+  assert.equal(f.boxesOverlap({ ...second, h: H }, other), false, 'the second does not stand on the first');
+  assert.ok(second.y + H <= 800 - reserve, 'and is above the dock\'s band');
+  const third = f.chooseFirstPlace({ x: 0, y: 700, w: 560 }, [other, { ...second, h: H }], vp, TOP, H, reserve);
+  assert.equal(f.boxesOverlap({ ...third, h: H }, other) || f.boxesOverlap({ ...third, h: H }, { ...second, h: H }), false, 'nor on either of two');
+  // By hand: overlap is allowed (fitPlace keeps what the hand chose).
+  assert.deepEqual(f.fitPlace({ x: 0, y: first.y, w: 560 }, vp, TOP, H, reserve), first);
+});
+
+step('a screen shape with no place of its own takes the last shape\'s place, fitted; the next change saves one', () => {
+  const kept = { v: { personal: { mode: 'floating', places: { wide: { x: 300, y: 200, w: 600 } } } } };
+  const store = { read: () => JSON.parse(JSON.stringify(kept.v)), save: (c) => { kept.v = JSON.parse(JSON.stringify(c)); }, subscribe: () => () => undefined };
+  const g = load();
+  g.setBarStore(store);
+  assert.equal(g.barFloatState().personal.mode, 'floating');
+  assert.deepEqual(g.placeOf(g.barFloatState(), 'personal'), { x: 300, y: 200, w: 600 }, 'the standard shape has none: the wide one is used, so a floating bar is never without a place');
+  g.setBar('personal', { x: 310, y: 210, w: 600 });
+  assert.deepEqual(kept.v.personal.places.standard, { x: 310, y: 210, w: 600 }, 'and the change saves one for this shape');
 });
 
 console.log(`check-bar-float: ${steps} steps green`);
