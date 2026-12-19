@@ -228,7 +228,8 @@ async function ringless(page, spot) {
       const data = [...el.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'id').map((a) => a.name + '=' + a.value.slice(0, 24)).join(' ');
       const owner = el.closest('[data-dock-window], [data-window]');
       return {
-        key: el.tagName + data + Math.round(rect.x) + ',' + Math.round(rect.y),
+        // The element's own identity, not its place: a list that scrolls puts each key it focuses at the same spot, which looked like coming round.
+        key: (() => { const ids = (window.__walkIds ??= new WeakMap()); if (!ids.has(el)) ids.set(el, (window.__walkN = (window.__walkN ?? 0) + 1)); return 'k' + ids.get(el); })(),
         what: el.tagName.toLowerCase() + ' ' + data + ' "' + (el.textContent || '').trim().slice(0, 24) + '" in ' + (owner?.getAttribute('data-dock-window') ?? 'page'),
         visible: el.matches(':focus-visible'),
         ring: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
