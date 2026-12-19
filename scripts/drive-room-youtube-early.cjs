@@ -14,7 +14,8 @@
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-room-youtube-early.cjs
  *
- * For a local server on mock data only. YouTube is never asked: its script is a stand-in served here, which answers when told to.
+ * For a local server on mock data only. YouTube is never asked: its script is the shared stand-in (youtube-stand-in.cjs), which
+ * answers after 60 ms in 1 and only when told to in 2 and 3.
  * On the mock store nobody answers for the room, so the page waits its full ten seconds before it takes charge; on the live site
  * the room answers in one to three. Not in `npm run checks`: it needs a running site.
  */
@@ -23,50 +24,12 @@ const { chromium } = require('playwright-core');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { findChrome } = require('./browser.cjs');
+const { standInForYouTube } = require('./youtube-stand-in.cjs');
 
 const args = process.argv.slice(2);
 const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3317';
 const SHOTS = join('Temp', 'browse', 'room-youtube-early');
 mkdirSync(SHOTS, { recursive: true });
-
-/** YouTube's player as its own script makes it: an object at once, its methods only when its frame answers (`answer`). */
-const STAND_IN_YT = `(() => {
-  const STATE = { unstarted: -1, ended: 0, playing: 1, paused: 2, buffering: 3, cued: 5 };
-  window.__yt = [];
-  window.YT = {
-    PlayerState: STATE,
-    Player: function (element, options) {
-      const player = this;
-      const held = { calls: [], answered: false, gone: false, playing: false };
-      const say = (data) => setTimeout(() => !held.gone && options.events.onStateChange({ data }), 30);
-      const told = (name, act) => (...given) => { held.calls.push(name + '(' + given.join(', ') + ')'); if (act) act(); };
-      let base = 0, since = 0;
-      const now = () => (held.playing ? base + (Date.now() - since) / 1000 : base);
-      player.destroy = () => { held.gone = true; };
-      held.answer = () => {
-        if (held.gone || held.answered) return;
-        held.answered = true;
-        Object.assign(player, {
-          playVideo: told('playVideo', () => { if (!held.playing) { since = Date.now(); held.playing = true; say(STATE.playing); } }),
-          pauseVideo: told('pauseVideo', () => { if (held.playing) { base = now(); held.playing = false; say(STATE.paused); } }),
-          seekTo: told('seekTo'),
-          setVolume: told('setVolume'),
-          mute: told('mute'),
-          unMute: told('unMute'),
-          setPlaybackRate: told('setPlaybackRate'),
-          getCurrentTime: now,
-          getDuration: () => 600,
-          getVideoData: () => ({ isLive: false }),
-        });
-        options.events.onReady();
-      };
-      element.replaceWith(document.createElement('iframe'));
-      window.__yt.push(held);
-      if (window.__youtubeAnswers === 'at once') setTimeout(held.answer, 60);
-    },
-  };
-  if (typeof window.onYouTubeIframeAPIReady === 'function') window.onYouTubeIframeAPIReady();
-})()`;
 
 /**
  * Before the page's own scripts, on every load: a made-up account in the browser's mock store and one file to start the room with;
@@ -137,9 +100,7 @@ async function visit(browser, { name, answers, oldCode }) {
     await context.addInitScript(BEFORE);
     await context.route(/^https?:\/\/([^/]*\.)?(debaser\.site|supabase\.co)(:\d+)?\//, (route) => route.abort());
     await context.route('**/drive-early.wav', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silence() }));
-    await context.route(/^https:\/\/www\.youtube\.com\/iframe_api/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: STAND_IN_YT }));
-    await context.route(/^https:\/\/www\.youtube\.com\/oembed/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"title":"A YOUTUBE VIDEO","width":640,"height":360}' }));
-    await context.route(/^https:\/\/(i\.ytimg\.com|www\.youtube-nocookie\.com)\//, (route) => route.fulfill({ status: 404, body: '' }));
+    await standInForYouTube(context);
     if (oldCode) {
       await context.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => {
         const response = await route.fetch();
@@ -189,7 +150,7 @@ async function visit(browser, { name, answers, oldCode }) {
       if (/This page couldn.t load/.test(document.body.innerText)) return 'down';
       const youtube = window.__yt[window.__yt.length - 1];
       youtube.answer();
-      if (youtube.playing) return 'plays';
+      if (youtube.state().playing) return 'plays';
       if (!window.__pressed) {
         const play = [...document.querySelectorAll('button[aria-label="Play"]')].find((key) => key.closest('[data-dock-window="stream"], [data-stream-bar]') !== null && !key.disabled);
         if (play !== undefined) {
@@ -238,9 +199,9 @@ const wentDown = (seen) => {
   };
   try {
     const [early, late, old] = await Promise.allSettled([
-      visit(browser, { name: '1-at-once', answers: 'at once', oldCode: false }),
-      visit(browser, { name: '2-late', answers: 'late', oldCode: false }),
-      visit(browser, { name: '3-late-wait-cut', answers: 'late', oldCode: true }),
+      visit(browser, { name: '1-at-once', answers: 60, oldCode: false }),
+      visit(browser, { name: '2-late', answers: 'when told', oldCode: false }),
+      visit(browser, { name: '3-late-wait-cut', answers: 'when told', oldCode: true }),
     ]);
     const stands = (seen) => `took charge ${seconds(seen.at)} after the load, and stands 30 s after it; PLAY reached YouTube (${seen.calls.join(' ')}); uncaught errors: ${seen.thrown.join(' | ') || 'none'}`;
     const good = (seen) => seen.became === 'plays' && seen.thrown.length === 0;
