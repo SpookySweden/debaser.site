@@ -4,77 +4,99 @@ import { patchIndexOf, placesOf } from './places';
 import type { Cycle } from './rails';
 
 /**
- * UV1b DWARFS, TWO WAYS (GALAXY-LIFE 16.6): a dwarf galaxy is not a steady cell. One that still burns sparkles, lit blue-white for a
- * few seconds at a time and dimmer between (the harder it burns the more often, a void's dwarfs longest but faintly); a spent one is a
- * steady dim cell in its own red. Pure: the moment comes from the caller, never from chance, so two visitors at the same moment see
- * the same cells lit. Giants and spirals are never touched. Cost: a hash and a few multiplies for each dwarf, nothing allocated.
+ * UV1b DWARFS, TWO WAYS (GALAXY-LIFE 16.6): a dwarf galaxy is not a steady cell. One that still burns sparkles: it swells to blue-white
+ * for a few seconds at a time, more often the harder it burns, and between is its own colour; a spent one is a steady dim cell in its
+ * own red. (A dwarf is a void's galaxy: `places.ts`.) Pure: the moment comes from the caller, never from chance, so two visitors at the
+ * same moment see the same cells lit. Giants and spirals are never touched. Cost: a few multiplies for each dwarf, nothing allocated.
  */
 export const DWARFS = {
   on: true,
   /** Potential (what it has left, 0 to 1) under which a dwarf is spent: salmon and redder on the ramp. */
   spentBelow: 0.25,
-  /** A lit spell is one slot long (ms); the slot's own hash says whether it is lit. */
+  /** How much potential it takes to go out: its light over this much above `spentBelow`, its dimming over this much below. */
+  goesOut: 0.05,
+  /** A lit spell is one slot long (ms); the slot's own luck says whether it is lit. */
   slotMs: 4000,
   /** How long the light takes to come up or go down at a slot's edge (ms): a slow swell, so the field never flickers. */
   swellMs: 1500,
   /** The share of slots lit: from a dwarf barely burning to one burning fully. */
   chance: { least: 0.12, most: 0.7 },
-  /** What a void dwarf's light reaches (of a knot's or thread's): dark, twinkling faintly. */
-  voidLight: 0.45,
-  /** The brightness a lit-less burning dwarf rests at, a spent one's steady dim, and a lit one's lift. */
-  rest: 0.62,
-  spentDim: 0.7,
-  lift: 1.35,
+  /** How near its luck a dwarf's chance must come to be part lit: as its burn moves, a spell fades in or out and never cuts. */
+  soft: 0.08,
+  /** The brightest a burning dwarf rests at (`luma`), so its light always has room to show: a duller one rests as it always was. */
+  rest: 160,
+  /** A spent one's steady dim. */
+  spentDim: 0.9,
   /** The colour a lit dwarf goes toward, and how far at full light. */
   blueWhite: pixel(200, 222, 255),
-  toward: 0.55,
+  toward: 0.9,
 };
 
-/** 0 not a dwarf, 1 a dwarf in a void, 2 any other dwarf: each matter dot of a cycle, made once. */
-const CLASSES = new WeakMap<object, Uint8Array>();
-export function dwarfClassOf(cycle: Cycle): Uint8Array {
-  const kept = CLASSES.get(cycle);
+/** A cycle's dwarfs: for each matter dot, whether it is one (1), and its own luck and place in its slot, both from its patch. */
+export type Dwarfs = { is: Uint8Array; seed: Int32Array; phase: Float32Array };
+
+const KEPT = new WeakMap<object, Dwarfs>();
+/** Made once a cycle (read it once a frame, not once a dot). */
+export function dwarfsOf(cycle: Cycle): Dwarfs {
+  const kept = KEPT.get(cycle);
   if (kept) return kept;
   const places = placesOf(cycle);
   const m = cycle.matter;
-  const out = new Uint8Array(m.n);
+  const out: Dwarfs = { is: new Uint8Array(m.n), seed: new Int32Array(m.n), phase: new Float32Array(m.n) };
   for (let i = 0; i < m.n; i += 1) {
     const patch = patchIndexOf(m.qx[i], m.qy[i]);
-    if (places.home[patch] === 1 || places.kind[patch] !== 0) continue;
-    out[i] = places.place[patch] === 0 ? 1 : 2;
+    if (places.kind[patch] !== 0) continue;
+    out.is[i] = 1;
+    out.seed[i] = hash(patch, 17);
+    out.phase[i] = (hash(patch, 91) & 1023) / 1024;
   }
-  CLASSES.set(cycle, out);
+  KEPT.set(cycle, out);
   return out;
 }
+/** Which matter dots of a cycle are dwarfs (1). */
+export const dwarfClassOf = (cycle: Cycle): Uint8Array => dwarfsOf(cycle).is;
 
-const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
+const smooth = (t: number): number => clamp(t) * clamp(t) * (3 - 2 * clamp(t));
+const luma = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+
+/** A dwarf's luck in one slot, 0 to 1 (two whole numbers in, no list made: `hash` takes a list). */
+function luckOf(seed: number, slot: number): number {
+  let h = Math.imul(seed ^ slot, 0x5bd1e995);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 13), 0x297a2d39);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 
 /**
- * How lit a burning dwarf `dot` is at `moment` (ms), 0 to 1: its slot's hash against its chance, swelling into the next slot's over
- * `swellMs` at the slot's end. `burn` is its burning, 0 to 1. Same inputs, same answer.
+ * How lit a burning dwarf is at `moment` (ms), 0 to 1: its slot's luck against its chance, swelling into the next slot's over `swellMs`
+ * at the slot's end. `seed` and `phase` are its own (`dwarfsOf`; the phase so the slots do not change together), `burn` its burning, 0 to 1.
  */
-export function litAt(dot: number, burn: number, moment: number): number {
-  const chance = DWARFS.chance.least + (DWARFS.chance.most - DWARFS.chance.least) * Math.min(1, Math.max(0, burn));
-  // Each dwarf has its own offset, so the slots do not change together.
-  const at = moment / DWARFS.slotMs + (hash(dot, 91) & 1023) / 1024;
+export function litAt(seed: number, phase: number, burn: number, moment: number): number {
+  const chance = DWARFS.chance.least + (DWARFS.chance.most - DWARFS.chance.least) * clamp(burn);
+  const at = moment / DWARFS.slotMs + phase;
   const slot = Math.floor(at);
-  const now = hash(dot, slot, 17) / 4294967296 < chance ? 1 : 0;
+  const now = clamp((chance - luckOf(seed, slot)) / DWARFS.soft + 0.5);
   const into = (at - slot) * DWARFS.slotMs - (DWARFS.slotMs - DWARFS.swellMs);
   if (into <= 0) return now;
-  const next = hash(dot, slot + 1, 17) / 4294967296 < chance ? 1 : 0;
+  const next = clamp((chance - luckOf(seed, slot + 1)) / DWARFS.soft + 0.5);
   return now + (next - now) * smooth(into / DWARFS.swellMs);
 }
 
 /**
- * A dwarf's ink: `ink` is its steady colour by what it has left and how hard it burns. A spent one (or one not burning at all) is that
- * colour a little dimmer, steady. A burning one rests dimmer and comes up blue-white while lit. `calm` (reduced motion, or the clock
- * running too fast to read) gives the steady dim cell. `klass` from `dwarfClassOf`.
+ * Dwarf `dot`'s ink. `ink` is its steady colour (what it has left, how hard it burns and how hard it is stirred); `burn` its own burning,
+ * 0 to 1, without the stirring, so a stroke of FRICTION never switches it on or off; `stirred` the stirring there, 0 to 1, which shows
+ * as bright as it always did. One not alight yet is its steady colour; a spent one that colour a little dimmer, steady; a burning one
+ * rests at most `rest` bright and comes up blue-white while lit. `calm` (reduced motion, or time not at its own pace): no light comes up.
  */
-export function dwarfInk(ink: number, klass: number, dot: number, potential: number, burn: number, moment: number, calm: boolean): number {
-  if (!DWARFS.on || klass === 0) return ink;
-  if (potential < DWARFS.spentBelow || burn <= 0.02 || calm) return shade(ink, DWARFS.spentDim);
-  const light = litAt(dot, burn, moment) * (klass === 1 ? DWARFS.voidLight : 1);
-  const base = shade(ink, DWARFS.rest);
-  if (light <= 0) return base;
-  return mix(base, shade(DWARFS.blueWhite, DWARFS.lift), light * DWARFS.toward);
+export function dwarfInk(ink: number, of: Dwarfs, dot: number, potential: number, burn: number, stirred: number, moment: number, calm: boolean): number {
+  if (burn <= 0.02) return ink;
+  const { spentBelow, goesOut } = DWARFS;
+  const bright = luma(ink);
+  const most = DWARFS.rest + (255 - DWARFS.rest) * stirred;
+  const base = bright > most ? shade(ink, most / bright) : ink;
+  if (potential <= spentBelow) return shade(base, 1 - (1 - DWARFS.spentDim) * clamp((spentBelow - potential) / goesOut));
+  if (calm) return base;
+  const light = litAt(of.seed[dot], of.phase[dot], burn, moment) * clamp((potential - spentBelow) / goesOut);
+  return light <= 0 ? base : mix(base, DWARFS.blueWhite, light * DWARFS.toward);
 }
