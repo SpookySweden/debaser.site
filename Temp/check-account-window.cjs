@@ -59,6 +59,7 @@ assert.match(dock, /account: \(\) => pressShelf\(accountWindowState\(\)\.open, n
 assert.doesNotMatch(dock, /account: \(\) => goTo\('\/account'\)/, 'not the page any more');
 assert.match(dock, /account: useOpen\(subscribeToAccountWindow, accountOpen\)/, 'lit while the window shows');
 assert.match(read('app/lib/ui/dock.ts'), /key: 'account'[^\n]*what: 'Opens the ACCOUNT window/, 'its words say so');
-assert.match(read('app/layout.tsx'), /<MediaWindow \/>\s*<AccountWindow \/>/, 'drawn once, in the layout, beside the MEDIA window');
+// (2026-12-19) Each window stands in a boundary of its own there (Contained.tsx), so one that breaks goes alone.
+assert.match(read('app/layout.tsx'), /<MediaWindow \/><\/Contained>\s*<Contained name="[^"]+"><AccountWindow \/>/, 'drawn once, in the layout, beside the MEDIA window');
 
 console.log('check-account-window: all passed');

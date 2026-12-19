@@ -13,6 +13,7 @@ import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplu
 import { backdropThread } from '../../lib/backdrops/threads';
 import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
+import { notePageError } from '../../lib/ops/page-errors';
 import { subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
 import { THEME_KEY, currentThemeId, drawnValues, subscribeToTheme, themeGround, themePalette } from '../../lib/backdrops/theme';
@@ -199,6 +200,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       thread.onmessage = (event: MessageEvent<FromBackdropThread>) => {
         const reply = event.data;
         if (reply.type === 'failed') {
+          notePageError("the sky's thread", reply.message);
           restart(true);
           return;
         }
@@ -222,7 +224,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           metersOwed = null;
         }
       };
-      thread.onerror = () => restart(true);
+      thread.onerror = (event) => {
+        notePageError("the sky's thread", event.message || 'its file did not load');
+        restart(true);
+      };
     }
 
     const build = () => {
