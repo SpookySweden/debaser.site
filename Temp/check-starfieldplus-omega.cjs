@@ -146,6 +146,22 @@ const bearing = (state, k, n) => {
   return { yaw: Math.atan2(o.x, o.z), out: Math.hypot(o.x, o.y, o.z) };
 };
 const size = 0.5 + 0.5 * V.size;
+/** SCALE-STRETCH 24: where a world is DRAWN (its orbit widened by its system's gear), in the ruler the camera is in; not where its orbit alone puts it. */
+const drawnAt = (state, k, n) => {
+  const { x, y, z } = ST.planetPlace(state, k, n, { x: 0, y: 0, z: 0 });
+  return [x, y, z];
+};
+/** The true sun and moons off while `work` runs (SIZE counts again, as it did): for a rule that only shows with bodies that big. */
+const grown = (work) => {
+  SR.trueSun(false);
+  SR.trueMoons(false);
+  try {
+    work();
+  } finally {
+    SR.trueSun(true);
+    SR.trueMoons(true);
+  }
+};
 
 /* ---- 2. A PLANET IS ARRIVED AT ON ITS DAY SIDE */
 {
@@ -248,10 +264,11 @@ const size = 0.5 + 0.5 * V.size;
       for (let n = 0; n < 6; n += 1) {
         step(there, 200);
         // How far round from the lit side the camera sees it: the way it looks against the way the light goes.
-        const o = U.placeOnOrbit(system.planets[p], ST.simTime(there), { x: 0, y: 0, z: 0 });
+        // (Moved, section 24: the world is looked at where it is drawn, up to 52 times as far from its sun as its orbit alone puts it.)
         const c = there.camera;
-        const at = sunAt(there, i);
-        const look = [at[0] + o.x - c.x, at[1] + o.y - c.y, at[2] + o.z - c.z];
+        const [at, its] = [sunAt(there, i), drawnAt(there, i, p)];
+        const o = { x: its[0] - at[0], y: its[1] - at[1], z: its[2] - at[2] };
+        const look = [its[0] - c.x, its[1] - c.y, its[2] - c.z];
         const lit = Math.acos((look[0] * o.x + look[1] * o.y + look[2] * o.z) / Math.hypot(...look) / Math.hypot(o.x, o.y, o.z));
         worst = Math.max(worst, lit);
         if (lit > 1.6) dark += 1;
@@ -500,10 +517,11 @@ const size = 0.5 + 0.5 * V.size;
   /** Where the sun is from the planet, and the camera from it, in the sky; how high the sun stands over the spot under the camera. */
   const o = { x: 0, y: 0, z: 0 };
   const day = (state, k, p) => {
-    U.placeOnOrbit(state.systems[k].planets[p], ST.simTime(state), o);
-    const sun = sunAt(state, k);
+    // (Moved, section 24: how high the sun stands is read from the ground where the world is drawn.)
+    const [sun, its] = [sunAt(state, k), drawnAt(state, k, p)];
+    Object.assign(o, { x: its[0] - sun[0], y: its[1] - sun[1], z: its[2] - sun[2] });
     const c = state.camera;
-    const v = [c.x - sun[0] - o.x, c.y - sun[1] - o.y, c.z - sun[2] - o.z];
+    const v = [c.x - its[0], c.y - its[1], c.z - its[2]];
     return -(v[0] * o.x + v[1] * o.y + v[2] * o.z) / Math.hypot(...v) / Math.hypot(o.x, o.y, o.z);
   };
   /** How far the sky has turned round the ground (radians) over some frames with nothing touched: the planet's own turning. */
@@ -609,17 +627,17 @@ const size = 0.5 + 0.5 * V.size;
     ok(deg < 3, `M1: flown off from the ground, the first frame turns ${deg.toFixed(1)} degrees (2.4 a frame at the most)`);
   }
 
-  // A planet close round a big sun is arrived at near its night, or goes round faster than the view turns: landed on by day too.
+  // A planet that goes round faster than the view turns is soon over its night: landed on by day too.
+  // (Moved, section 24: at the true width no sun is near enough to push the view round to a world's edge (`aside` over 0.7), so the worlds met by night are the fast ones.)
   {
     let met = 0;
     let dark = 0;
     for (let k = 0; k < 40 && dark < 4; k += 1) {
       const system = omega().systems[k];
-      const p = system.planets.findIndex((q, i) => i < V.planets && q.radius <= 0.36 && q.a * (1 - q.e) > system.radius * (0.5 + 0.5 * V.size) * 1.3);
+      const p = system.planets.findIndex((q, i) => i < V.planets && q.radius <= 0.36 && q.n > 0.45 && q.a * (1 - q.e) > system.radius * 1.3);
       if (p < 0) continue;
       const state = living();
       ST.goTo(state, k, V, p); // Straight from roaming, nothing followed before it.
-      if (Math.abs(state.visit.aside) < 0.7) continue;
       arrive(state, mid);
       met += 1;
       ok((ST.terrainAway(state) ?? 9) > 2.4, `${k}: flown straight to, a planet close by its sun is met from orbit, not in its air`);
@@ -794,14 +812,13 @@ const size = 0.5 + 0.5 * V.size;
         calm = next.every((v, i) => v === bare[i]) ? calm + 1 : 0;
         bare = next;
       }
-      const spot = { x: 0, y: 0, z: 0 };
-      U.placeOnOrbit(planet, ST.simTime(state), spot);
+      // (Moved, section 24: the ball is where the world is drawn, and as big as it is drawn: true size, whatever SIZE says.)
       const c = state.camera;
-      const sys = state.systems[k];
-      const to0 = [sys.x + state.sb.off[k * 3] + spot.x - c.x, sys.y + state.sb.off[k * 3 + 1] + spot.y - c.y, sys.z + state.sb.off[k * 3 + 2] + spot.z - c.z];
+      const its = drawnAt(state, k, p);
+      const to0 = [its[0] - c.x, its[1] - c.y, its[2] - c.z];
       const far2 = to0[0] ** 2 + to0[1] ** 2 + to0[2] ** 2;
       const r = Math.sqrt(far2) / ST.terrainAway(state);
-      ok(Math.abs(r / planet.radius - 0.5 - 0.5 * clear.size) < 0.1, `${k}: the planet's ball as the check has it (${(r / planet.radius).toFixed(3)})`);
+      ok(Math.abs(r / planet.radius - state.drawnSize) < 0.1, `${k}: the planet's ball as the check has it (${(r / planet.radius).toFixed(3)})`);
       const ground = (i) => {
         const x = ((i % W) + 0.5 - W / 2) / c.focal;
         const y = (H / 2 - Math.floor(i / W) - 0.5) / c.focal;
@@ -829,7 +846,9 @@ const size = 0.5 + 0.5 * V.size;
     }
   }
   // FARTHER OUT, SLOWER: a moon's pace is its rail's own times (how many times as far out it is drawn) to the power of -1.5.
-  {
+  // (Moved, section 24: at true size no moon is pushed off its rail by a swollen world (`moonsOut` is 0), and from this near it is not drawn (G3: roll out to see the
+  // moons), so the slower pace is asked where SIZE still swells the world.)
+  grown(() => {
     const [k, p] = moony[0];
     const state = living();
     state.systems = state.systems.slice();
@@ -842,7 +861,7 @@ const size = 0.5 + 0.5 * V.size;
     }
     const planet = state.systems[k].planets[p];
     const a = planet.radius * 2.2 + 0.35;
-    const slower = ((planet.radius * (0.5 + 0.5 * clear.size) * 2.6) / a) ** -1.5;
+    const slower = Math.max(1, (planet.radius * state.drawnSize * 2.6) / a) ** -1.5;
     // (A planet just met is drawn finer over its first frames: let that settle.)
     for (let n = 0; n < 400; n += 1) engine.render(state, clear, pixels, palette, still);
     const none = shot(state);
@@ -867,7 +886,7 @@ const size = 0.5 + 0.5 * V.size;
       if (unlike(here, at(m0 + 0.5 * t * (1 - slower), 0)) > 20) fast += 1;
     }
     ok(slower < 0.6 && t > 1 && seen > 2 && wrong === 0 && fast > 0, `a moon drawn farther out goes round as slowly as one there would (${wrong} of ${seen} places wrong; ${slower.toFixed(2)} of its rail's pace)`);
-  }
+  });
   ok(hidden + over >= 500 && over === 0, `through the terrain camera a moon behind the planet is never drawn over its ground (${over} of ${hidden + over} places)`);
   ok(shown > 0, `... and one in the sky is in it (${shown})`);
   ok(most < (W * H) / 10, `... a moon, and not a wall: it goes round outside the ground it was half in (${((100 * most) / (W * H)).toFixed(1)}% of the screen at the most)`);
@@ -906,6 +925,8 @@ const size = 0.5 + 0.5 * V.size;
   }
 
   // A SUN BEHIND THE PLANET: what the planet covers is not drawn, and the picture is the same, dot for dot.
+  // (Moved, section 24: at the true width a world's own sun is a few cells wide at the most, so the big sun behind it is asked where SIZE still swells it; at the true width, the small one.)
+  const behind = (real) => {
   let same = 0;
   let differ = 0;
   let saved = 0;
@@ -926,7 +947,7 @@ const size = 0.5 + 0.5 * V.size;
       }
       for (const way of leg < 14 ? [] : ['wheel-in', leg % 3 === 0 ? 'left' : 'wheel-in']) engine.action(state, way, clear, mid);
       for (let n = 0; n < 12; n += 1) run(state, still, 1, clear);
-      if (!(state.sunR > 20)) continue;
+      if (!(state.sunR > (real ? 0.2 : 20))) continue;
       C.BURN.cover = false;
       const whole = shot(state);
       C.BURN.cover = true;
@@ -940,8 +961,11 @@ const size = 0.5 + 0.5 * V.size;
       if (state.visit.terrain) saved += 1;
     }
   }
-  ok(same > 60 && differ === 0, `a sun behind the planet followed: not drawing what the planet covers changes no dot (${differ} of ${same + differ} pictures)`);
+  ok(same > (real ? 30 : 60) && differ === 0, `a sun behind the planet followed${real ? ', at the true width' : ''}: not drawing what the planet covers changes no dot (${differ} of ${same + differ} pictures)`);
   ok(saved > 15, `... through the terrain camera, too (${saved})`);
+  };
+  behind(true);
+  grown(() => behind(false));
 }
 
 /* ---- 9. FAR IS FAR: HOW LONG A FLIGHT TAKES (GRAND part 7) */
@@ -955,6 +979,8 @@ const size = 0.5 + 0.5 * V.size;
       run(state, envAt(null), 600);
     }
     const body = p < 0 ? { x: 0, y: 0, z: 0 } : U.placeOnOrbit(system.planets[p], ST.simTime(state), { x: 0, y: 0, z: 0 });
+    // (Moved, section 24: inside a system the flight starts `far` from where the world is drawn, not from where its orbit alone puts it.)
+    if (stay && p >= 0) [body.x, body.y, body.z] = drawnAt(state, k, p).map((v, i) => v - [system.x, system.y, system.z][i]);
     Object.assign(state.camera, { x: system.x + body.x + far * 0.6, y: system.y + body.y, z: system.z + body.z - far * 0.8 });
     ST.goTo(state, k, V, p);
     let frames = 0;
@@ -1064,7 +1090,10 @@ const size = 0.5 + 0.5 * V.size;
     const state = omega();
     ST.goTo(state, k, V, 1);
     arrive(state, still);
-    state.visit.zoom = state.visit.shown = ST.ZOOM_SYSTEM;
+    // (Moved, section 24: a world's far zoom is as far as its widened system asks (`planetMost`), not ZOOM_SYSTEM: a flick, which stops there, finds it.)
+    for (let n = 0; n < 60; n += 1) engine.action(state, 'wheel-out', V, still);
+    state.visit.shown = state.visit.zoom;
+    ok(state.visit.planet === 1 && state.visit.zoom >= ST.ZOOM_SYSTEM, `a flick out stops at the planet's far zoom (${state.visit.zoom.toFixed(1)})`);
     run(state, still, 60);
     engine.action(state, 'wheel-out', V, still);
     ok(state.visit.planet === -1 && Math.abs(state.visit.seconds - 1.3) < 1e-9, `rolled out from a planet to its sun, as quick as it was (${state.visit.seconds})`);
