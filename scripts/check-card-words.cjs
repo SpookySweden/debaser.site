@@ -35,7 +35,7 @@ same(line({ platform: 'wikimedia_commons', kind: 'text' })[0], 'ARTICLE', 'any o
 const video = line({ platform: 'youtube', kind: 'video', creator: 'A Channel' });
 same(video[0], 'A Channel', 'a video leads with its channel, no kind word');
 ok(!video.includes('VIDEO'), 'the picture says it is a video');
-same(line({ platform: 'soundcloud', kind: 'audio', creator: 'The Shore' })[0], 'The Shore', 'a recording leads with its artist');
+same(line({ platform: 'internet_archive', kind: 'audio', creator: 'The Shore' })[0], 'The Shore', 'a recording leads with its artist');
 same(line({ platform: 'openverse', kind: 'image' }).includes('IMAGE'), false, 'a picture says no kind word');
 
 const pod = line({ platform: 'podcast', kind: 'audio', creator: 'Mock Host' });
