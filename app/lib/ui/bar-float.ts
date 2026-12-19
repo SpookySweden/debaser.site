@@ -75,11 +75,15 @@ export function chooseFirstPlace(want: FloatPlace, others: readonly Box[], viewp
     candidates.push({ ...want, x: other.x, y: other.y + other.h + GAP });
   }
   for (let step = 1; step <= 8; step += 1) candidates.push({ ...want, x: want.x + step * 40, y: want.y - step * (height + GAP) });
-  for (const candidate of candidates) {
+  // The one wanted may be lifted out of the dock's band or the window's edge (that is what fitting is for); the others must stand exactly where they are
+  // tried, or they would slide back onto what they were trying to clear.
+  const wanted = fit(want);
+  if (free(wanted)) return wanted;
+  for (const candidate of candidates.slice(1)) {
     const placed = fit(candidate);
     if (placed.x === Math.round(candidate.x) && placed.y === Math.round(candidate.y) && free(placed)) return placed;
   }
-  return fit(want);
+  return wanted;
 }
 
 /** The place a bar floats at when it has none remembered: its own half's width, standing just above the strips along the foot. */
