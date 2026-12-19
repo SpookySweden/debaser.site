@@ -21,6 +21,7 @@ import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
+import { dwarfClassOf, dwarfInk } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
@@ -1318,6 +1319,8 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
   const since = env.still === true ? -1 : sincePulse(real);
   wave.run = waveRun(since);
   wave.strength = waveStrength(since);
+  SPARKLE.moment = momentOf(state);
+  SPARKLE.calm = env.still === true || speedNow(state.root.sandbox.clock, real) > 100;
   const k = panesShown(state);
   if (k === 1) {
     renderPane(state, pixels, palette, env, pulse, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state)), true);
@@ -1826,15 +1829,21 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
 
 /** A galaxy's ink: its colour by what it has left, its light by how hard it burns now (and how hard you stirred it). `older`
  * (UV1a): that many age steps on (`STAMP_LOOK.age` of the colour's steps each), as a stamp's core and swell are read. */
-function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older = 0): number {
+function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older = 0, plain = false): number {
   const { rails } = state;
   let burn = rails.friction[i];
   if (heat !== null) burn += heatAt(heat, rails.matterX[i], rails.matterY[i]) * POKE.burn;
   const k = Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1));
   const m = Math.round(Math.min(1, Math.sqrt(burn * BURN_FULL)) * (BRIGHT_STEPS - 1));
   const aged = older === 0 ? k : Math.min(POTENTIAL_STEPS - 1, Math.max(0, k - older * STAMP_LOOK.age));
-  return state.matterLut[aged * BRIGHT_STEPS + m];
+  const lit = state.matterLut[aged * BRIGHT_STEPS + m];
+  // UV1b: a dwarf sparkles or sits dim (dwarfs.ts); the sky inside a galaxy (`plain`) and a stamp's ink stay steady.
+  if (plain || older !== 0) return lit;
+  const klass = dwarfClassOf(state.cycle)[i];
+  return klass === 0 ? lit : dwarfInk(lit, klass, i, rails.potential[i], Math.min(1, Math.sqrt(burn * BURN_FULL)), SPARKLE.moment, SPARKLE.calm);
 }
+/** UV1b: the frame's moment and whether the sparkle is held still, set once in `renderCyclical`. */
+const SPARKLE = { moment: 0, calm: true };
 
 /**
  * UV1a: what a stamp reads its colours from. `light`/`floor` are `drawDeep`'s (a galaxy's light against the floor), `heat` the stirring.
@@ -3101,7 +3110,7 @@ export function zoomPast(state: CyclicalState, env: EngineEnv, aimed: boolean): 
 export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.cam): number => zoomOf(heightOf(cam.z, cam.lift ?? 0), liftsOf(state.cycle).lift[i]) || cam.z;
 
 /** Dot `i`'s ink on the web now (DIVE part 4: its colour in the sky inside a galaxy). */
-export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null);
+export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null, 0, true);
 
 /** Dot `i`'s oval as the web draws it at `zoom` (`shapeAt`): its long half in cells, its short half against that, its tilt. */
 export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half: number; flat: number; lean: number } => {
