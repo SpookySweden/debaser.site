@@ -79,6 +79,9 @@ const OF_LANE = { you: 'picked', new: 'new', youtube: 'youtube', people: 'commun
   await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
   await page.waitForSelector('[data-feed-sections]', { timeout: 180_000 });
   await sleep(2500);
+  // The first-visit PRIVACY window stands over the page in a fresh browser: kept as it stands, so the page can be seen.
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /KEEP THESE SETTINGS/.test(b.textContent ?? ''))?.click());
+  await sleep(800);
 
   console.log('S1. the keys');
   let counts = await keyCounts(page);
