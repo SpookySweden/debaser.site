@@ -194,14 +194,16 @@ const against = (values, set, worldA = same, worldB = wide) => {
     s.visit.swing = 0;
     for (let n = 0; n < 4; n += 1) engine.step(s, bare, env);
     const sun = s.systems[3];
-    return { away: Math.hypot(sun.x - s.camera.x, sun.y - s.camera.y, sun.z - s.camera.z) / k, lit: lit(picture(s, bare)), s, k };
+    // (In the galaxy's numbers: with G1's gear on a sun's visit is in its system's ruler, the galaxy STARS times as far.)
+    const c = ST.galaxyCameraOf(s);
+    return { away: Math.hypot(sun.x - c.x, sun.y - c.y, sun.z - c.z) / k, lit: lit(picture(s, bare)), s, c, k };
   });
   ok(Math.abs(ends[0].away - ST.PULL_FAR) < ST.PULL_FAR * 0.03, `PULL-BACK: it ends ${ST.PULL_FAR} away (${ends[0].away.toFixed(0)})`);
   ok(Math.abs(ends[1].away - ends[0].away) < 1, `PULL-BACK: and eight times as far in a galaxy eight times wider (${(ends[1].away * SPAN).toFixed(0)})`);
   ok(ends[1].lit === ends[0].lit && ends[1].lit > 100, `PULL-BACK: the whole cloud is in view there, as it is in THE universe (${ends[0].lit} then ${ends[1].lit} cells)`);
   const inView = born.filter((sys) => {
     const at = {};
-    U.project(ends[1].s.camera, sys.x * SPAN, sys.y * SPAN, sys.z * SPAN, W, H, at);
+    U.project(ends[1].c, sys.x * SPAN, sys.y * SPAN, sys.z * SPAN, W, H, at);
     return at.depth > 0 && at.depth < 4000 * SPAN && at.sx > 0 && at.sx < W && at.sy > 0 && at.sy < H;
   }).length;
   ok(inView > born.length * 0.95, `PULL-BACK: ${inView} of ${born.length} systems in the view`);
