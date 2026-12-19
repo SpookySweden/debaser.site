@@ -444,6 +444,7 @@ async function carryDisplay(page, from, toSelector) {
     const gone = await page.evaluate(() => { const k = [...document.querySelectorAll('button')].find((n) => /GO LIVE/.test(n.textContent)); if (k === undefined) return false; k.click(); return true; });
     check(gone, 'the room window has a GO LIVE key and it is pressed');
     await sleep(2500);
+    console.log('  -- after GO LIVE the page says:', JSON.stringify(await page.evaluate(() => { const t = document.body.innerText; const at = t.indexOf('LIVE'); return t.slice(Math.max(0, at - 200), at + 400); })));
     const mineLive = await personalSrc(page);
     await carryDisplay(page, 'personal', '[data-bar-slot="room"] [data-bar-body]');
     const nl = await waitFor(async () => { const n = await noteOf(page); return n !== null ? n : null; }, 20);
