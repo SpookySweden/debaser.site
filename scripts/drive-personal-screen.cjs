@@ -446,6 +446,10 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
     const roomSrc = await p6.$eval('[data-dock-window="stream"] video[data-watch-video]', (v) => v.currentSrc || v.src);
     await openFiles(p6, 'video');
     const sendKey = p6.locator('li.rule-pixel:has-text("Second Driven Video") [data-bar-send]').first();
+    for (let n = 0; n < 6 && (await sendKey.count()) === 0; n += 1) {
+      await p6.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('[+]') && b.getAttribute('aria-expanded') !== 'true')?.click());
+      await sleep(1500);
+    }
     const there = await sendKey.waitFor({ state: 'attached', timeout: 60000 }).then(() => true, () => false);
     check(there, 'the video row has its TO BAR key with the room open');
     if (there) {
