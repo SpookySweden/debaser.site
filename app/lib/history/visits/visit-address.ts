@@ -37,6 +37,19 @@ export function siteOfAddress(address: string): string {
   return (/^https?:\/\/([^/:?]+)/.exec(address)?.[1] ?? '').toLowerCase().replace(/^www\./, '');
 }
 
+/**
+ * The host a saved address REALLY goes to, for FORGET's Watch Later delete: the URL's own hostname, so a name or password in front of the host
+ * (`https://youtube.com:80@evil.com/`, which goes to evil.com, or `https://evil.com:x@youtube.com/`, which goes to youtube.com) and a trailing dot
+ * (`youtube.com.`) cannot make a line look like another site. Empty when the address does not parse. `siteOfAddress` (the log's filing) is not this.
+ */
+export function hostOfAddress(address: string): string {
+  try {
+    return new URL(address).hostname.toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
 /** True for sign-in, bank and payment sites: the same test as the extension's `neverFramed`. */
 export function neverBroughtIn(address: string): boolean {
   let url: URL;

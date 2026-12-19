@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { siteOfAddress, siteUnder } from './visit-address';
+import { hostOfAddress, siteUnder } from './visit-address';
 
 /**
  * The account half's two guards for Watch Later (`watch_later` has no pause or site rule of its own, so they are kept here), apart from the
@@ -22,7 +22,7 @@ export async function pausedOrUnknown(client: SupabaseClient): Promise<boolean> 
 }
 
 /** The Watch Later addresses whose host is `site` or a site under it. By host, never by a text pattern that could run on across a path. */
-export const laterAddressesUnder = (addresses: readonly string[], site: string): string[] => addresses.filter((address) => siteUnder(siteOfAddress(address), site));
+export const laterAddressesUnder = (addresses: readonly string[], site: string): string[] => addresses.filter((address) => siteUnder(hostOfAddress(address), site));
 
 const PAGE = 1000;
 const MOST_PAGES = 50;

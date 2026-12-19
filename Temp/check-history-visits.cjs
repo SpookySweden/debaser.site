@@ -427,6 +427,18 @@ const step = async (name, fn) => {
     assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [] } })), false, 'never set = not paused');
   });
 
+  await step('FORGET reads the host a line really goes to: a name before the host, a trailing dot and upper case cannot move a line to another site (review S2/S3)', async () => {
+    const odd = [
+      { address: 'https://youtube.com:80@evil.com/x' },
+      { address: 'https://evil.com:x@youtube.com/x' },
+      { address: 'https://youtube.com./x' },
+      { address: 'https://YOUTUBE.COM:443/x' },
+      { address: 'not an address' },
+    ];
+    assert.deepEqual(guards.laterAddressesUnder(odd.map((r) => r.address), 'youtube.com'), [odd[1].address, odd[2].address, odd[3].address], 'the line that goes to evil.com stays; the three that go to youtube.com go');
+    assert.deepEqual(core.laterWithoutSite(odd.map((r) => ({ address: r.address })), 'youtube.com').map((r) => r.address), [odd[0].address, odd[4].address], "the mock's FORGET agrees");
+  });
+
   await step('FORGET takes the site\'s Watch Later lines by their host, not by a pattern that runs across a path', async () => {
     const rows = [
       { address: 'https://www.youtube.com/watch?v=aaa' },
