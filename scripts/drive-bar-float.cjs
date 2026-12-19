@@ -460,7 +460,7 @@ async function dragEdge(page, name, edge, dx) {
   // A reload: the place is in this browser's storage, so it is still there for the next time the bars come back (the geometry check holds the
   // reload round trip of the module itself; the drive's own replay of the song and the room after a reload was not reliable on a cold server).
   const again = await stored(page);
-  check(again?.personal?.mode === 'floating' && JSON.stringify(again.personal.places) === JSON.stringify(keep.places), 'the place is kept in storage for the next visit', JSON.stringify(again?.personal));
+  check(again?.personal?.mode === 'floating' && JSON.stringify(again.personal.places.standard) === JSON.stringify(keep.places.standard), 'the place is kept in storage for the next visit (this screen shape\'s)', JSON.stringify(again?.personal));
 
   console.log('F7. keys');
   await page.click('[data-bar-slot="personal"] [data-bar-float-key]');
@@ -543,6 +543,18 @@ async function dragEdge(page, name, edge, dx) {
   await page.keyboard.press('Enter');
   await sleep(500);
   console.log('F10. the review: stacking, the floor above the dock, Esc, focus on a lone bar, the edges, the order');
+  // A fresh browser: no remembered places at all, so what the CODE chooses for a first place is what is looked at.
+  const fctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await fctx.addInitScript(seed, items);
+  await fctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+  if (THEME !== null) await fctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+  {
+  const page = await fctx.newPage();
+  page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+  await playSong(page);
+  await openRoom(page);
+  await waitFor(async () => { const x = await foot(page); return x !== null && x.bars === 'both' ? x : null; }, 60);
+  await sleep(600);
   const dockTop = () => page.evaluate(() => document.querySelector('[data-dock]')?.getBoundingClientRect().top ?? window.innerHeight);
   const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   // Both docked, side by side; float both by KEY: the code's own first places must not overlap, and must stand above the dock.
@@ -618,6 +630,9 @@ async function dragEdge(page, name, edge, dx) {
   check((await page.locator('[data-bars-foot]').count()) === 0, 'at 999 wide there is no foot of bars: the switch only');
   await page.setViewportSize({ width: 1440, height: 900 });
   await sleep(600);
+
+  }
+  await fctx.close();
 
   console.log('F11. a lone bar: FLOAT and DOCK by the keyboard keep the focus');
   {

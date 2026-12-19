@@ -85,8 +85,8 @@ step('over the foot it docks, anywhere else it floats; the half is the pointer\'
   assert.equal(f.halfAt(100, 1280), 0);
   assert.equal(f.halfAt(639, 1280), 0);
   assert.equal(f.halfAt(640, 1280), 1);
-  const first = f.firstPlace(24, 657, vp, TOP, H);
-  assert.ok(first.y + H <= 657, 'a bar first floats just above where it stood');
+  const first = f.firstPlace(24, vp, TOP, H, 90);
+  assert.ok(first.y + H <= 800 - 90, 'a bar first floats just above the strips along the foot (the dock\'s band)');
   assert.equal(first.w, f.FLOAT_DEFAULT_W);
 });
 
