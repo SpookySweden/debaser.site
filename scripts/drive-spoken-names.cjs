@@ -308,7 +308,8 @@ async function names(browser) {
           probe.textContent = 'RING PROBE';
           probe.setAttribute('data-ring-probe', '');
           probe.style.cssText = 'outline:none !important;box-shadow:none !important;position:fixed;left:0;top:0;z-index:99999';
-          document.body.prepend(probe);
+          // Inside the window when one is open (a window keeps the keyboard inside it), else first in the page.
+          (document.querySelector('[data-dock-window]') ?? document.body).prepend(probe);
         });
         const probed = await ringless(page);
         check(probed.bare.some((line) => line.includes('data-ring-probe')), 'the keyboard walk lists a key with no ring (a probe key put in the page)', `${probed.bare.length} listed`);
