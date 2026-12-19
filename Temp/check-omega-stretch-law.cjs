@@ -78,9 +78,11 @@ const universes = seeds.map((s) => U.makeUniverse(s).slice(0, 80));
 const times = [0, 0.37, 12.5, 311.9, 5000, 123456.789];
 
 // (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more; SUN and MOONS its orbits' and moons' own widths, on since 2026-12-19 at SUN_WIDTH.)
-claim('RATIOS as shipped: STARS at its true 211 (G1 on, 2026-12-18), SUN and MOONS at the width on (4, 2026-12-19)', () => {
+// (Moved, section 24: the width on is the true one, 52 and 18, and what grows as you zoom is each system's gear, which the ramps read: below.)
+claim('RATIOS as shipped: STARS at its true 211 (G1 on, 2026-12-18), SUN and MOONS at their true width on (52 and 18, section 24, 2026-12-19)', () => {
   assert.deepEqual({ ...RATIOS }, { STARS: ST.STARS_TRUE, SUN: ST.SUN_WIDTH, MOONS: ST.MOONS_WIDTH });
-  assert.deepEqual([ST.SUN_WIDTH, ST.MOONS_WIDTH], [4, 4]);
+  assert.deepEqual([ST.SUN_WIDTH, ST.MOONS_WIDTH], [ST.SUN_TRUE, ST.MOONS_TRUE]);
+  assert.deepEqual([ST.SUN_TRUE, ST.MOONS_TRUE, ST.SUN_ROLLS, ST.MOONS_ROLLS, ST.GIANT_MOONS_ROLLS], [52, 18, 18, 9, 6]);
   assert.equal(ST.STARS_TRUE, 211);
 });
 // (The law below is G0's, at ratio 1: the gear off for the rest of this check.)
@@ -136,7 +138,49 @@ claim('the ramps are 1 everywhere at ratio 1', () => {
 // ---------------------------------------------------------------------------------------------------------------------
 // 2. The ramps are smooth.
 // ---------------------------------------------------------------------------------------------------------------------
-const RATIO_SET = [1.5, 2, 18, 52, 211];
+// (Moved, section 24: the ramps are handed each system's gear as their ratio, so they are held at the gears along the way too: the orbits' over 18 rolls, a
+// world's moons' over 9, a giant's over 6.)
+const GEARS = [[52, ST.SUN_ROLLS], [18, ST.MOONS_ROLLS], [6, ST.GIANT_MOONS_ROLLS]];
+const RATIO_SET = [1.5, 2, 18, 52, 211, ...GEARS.flatMap(([full, rolls]) => [0.4, 1, 2.5, rolls / 2, rolls - 1.2, rolls - 0.3].map((n) => ST.gearOf(n, full, rolls)))];
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2b. The gear (section 24): the width grows as you zoom.
+// ---------------------------------------------------------------------------------------------------------------------
+claim('the gear: the true width at the framing and nearer, 1 from its rolls out, falling all the way with no step and no corner, the same share a roll in the middle, the same answer every time', () => {
+  for (const [full, rolls] of GEARS) {
+    for (const n of [-40, -1, -1e-9, 0]) assert.equal(ST.gearOf(n, full, rolls), full, `the full width at ${n} rolls (${full} over ${rolls})`);
+    for (const n of [rolls, rolls + 1e-9, rolls + 3, 1e6]) assert.equal(ST.gearOf(n, full, rolls), 1, `1 at ${n} rolls (${full} over ${rolls})`);
+    assert.ok(Number.isNaN(ST.gearOf(NaN, full, rolls)) === false, 'no NaN from NaN');
+    const N = 20000;
+    const step = (rolls + 2) / N;
+    let [prev, prevRate] = [ST.gearOf(-1, full, rolls), 0];
+    let [worstJump, worstBend] = [0, 0];
+    for (let i = 1; i <= N; i += 1) {
+      const n = -1 + i * step;
+      const g = ST.gearOf(n, full, rolls);
+      assert.ok(g <= prev && g >= 1 && g <= full, `the gear rises or leaves 1..${full} at ${n} rolls`);
+      const rate = Math.log(prev / g) / step; // (how fast it winds back, in shares a roll)
+      worstJump = Math.max(worstJump, prev - g);
+      worstBend = Math.max(worstBend, Math.abs(rate - prevRate));
+      [prev, prevRate] = [g, rate];
+    }
+    // (No step: a hop of a ten-thousandth of a roll moves it by at most its steepest speed; no corner: the speed itself changes smoothly, even at the ends.)
+    const top = Math.log(full) / (rolls - Math.min(ST.GEAR_EASE, rolls / 2));
+    assert.ok(worstJump <= full * (Math.exp(top * step) - 1) * 1.01, `the gear jumps ${worstJump} (${full} over ${rolls})`);
+    assert.ok(worstBend <= (top / Math.min(ST.GEAR_EASE, rolls / 2)) * step * 1.5 + 1e-9, `the gear's speed has a corner: ${worstBend} (${full} over ${rolls})`);
+    // (The middle: the same share every roll.)
+    const e = Math.min(ST.GEAR_EASE, rolls / 2);
+    const shares = [];
+    for (let n = e; n + 1 <= rolls - e; n += 0.5) shares.push(ST.gearOf(n, full, rolls) / ST.gearOf(n + 1, full, rolls));
+    assert.ok(shares.length >= 2 && shares.every((s) => Math.abs(s - shares[0]) < 1e-9 && s > 1), `not the same share a roll in the middle: ${shares.map((s) => s.toFixed(4)).join(', ')}`);
+    // (Pure: rolling out and back winds it back exactly.)
+    const ways = [3.3, 0.2, rolls - 0.1, 3.3];
+    const seenNow = ways.map((n) => ST.gearOf(n, full, rolls));
+    assert.equal(seenNow[0], seenNow[3], 'the same roll, the same gear');
+  }
+  assert.equal(ST.gearOf(5, 1, 18), 1, 'no width, no gear');
+  assert.equal(ST.gearOf(5, 0.5, 18), 1);
+});
 claim('S: flat 1 at and inside the surface, the ratio from 2 radii out, monotone, continuous (dense samples)', () => {
   for (const R of [0.25, 1, 3.7]) {
     for (const K of RATIO_SET) {
