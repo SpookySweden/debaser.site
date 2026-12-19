@@ -136,8 +136,8 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
   const giant = B.glareOf(8, 12_000, 0.5);
   const sun = B.glareOf(1, 5772, 0.5);
   const dwarf = B.glareOf(0.3, 3300, 0.5);
-  // (SCALE-STRETCH 23.4 rule 1, nearness leads: the light now sets 0.45 to 1 of the arm, so the classes are ordered by half a cell, no longer a whole one.)
-  ok(giant.arm > sun.arm + 0.5 && sun.arm > dwarf.arm + 0.5, `3. a hot giant's arms (${giant.arm.toFixed(2)}) longer than the Sun's (${sun.arm.toFixed(2)}), longer than a cool dwarf's (${dwarf.arm.toFixed(2)})`);
+  // (SCALE-STRETCH 23.4 rule 1, nearness leads: the light now sets 0.45 to 1 of the arm, so at one nearness the classes are ordered by a quarter cell or more, no longer a whole one; and the cell's light goes by nearness alone, equal at equal nearness whatever the light.)
+  ok(giant.arm > sun.arm + 0.25 && sun.arm > dwarf.arm + 0.25 && giant.light === sun.light && sun.light === dwarf.light, `3. a hot giant's arms (${giant.arm.toFixed(2)}) longer than the Sun's (${sun.arm.toFixed(2)}), longer than a cool dwarf's (${dwarf.arm.toFixed(2)})`);
   // Equal light, different discs: a small hot sun and a big cool one.
   const big = B.glareOf(4, 5772 / 2, 0.7);
   const small = B.glareOf(1, 5772, 0.7);
