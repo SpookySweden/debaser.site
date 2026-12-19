@@ -191,6 +191,7 @@ async function ringless(page, limit = 70) {
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   const bare = [];
   const seenKeys = new Set();
+  const trail = [];
   for (let press = 0; press < limit; press += 1) {
     await page.keyboard.press('Tab');
     const got = await page.evaluate(() => {
@@ -212,9 +213,10 @@ async function ringless(page, limit = 70) {
     if (got === null) continue;
     if (seenKeys.has(got.key)) break;
     seenKeys.add(got.key);
+    trail.push(got.what);
     if (got.visible && !got.ring && !got.shadow && got.size > 0) bare.push(got.what);
   }
-  return { reached: seenKeys.size, bare };
+  return { reached: seenKeys.size, bare, trail };
 }
 
 let ringProbeDone = false;
@@ -312,6 +314,7 @@ async function names(browser) {
           (document.querySelector('[data-dock-window]') ?? document.body).prepend(probe);
         });
         const probed = await ringless(page);
+        if (args.includes('--verbose')) console.log('         probe walk reached: ' + probed.trail.join(' | '));
         check(probed.bare.some((line) => line.includes('data-ring-probe')), 'the keyboard walk lists a key with no ring (a probe key put in the page)', `${probed.bare.length} listed`);
         await page.evaluate(() => document.querySelector('[data-ring-probe]')?.remove());
       }
