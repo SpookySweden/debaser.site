@@ -58,7 +58,9 @@ const HOOK = [
 
 const PLANTS = {
   // Rule 1 (23.4): the arm's line as it was (the light leads, the nearness follows).
-  'old-arm-line': ['beacons.ts', 'arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * (0.25 + 0.75 * near) * (0.45 + 0.55 * own),', 'arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * own * (0.35 + 0.65 * near),', /RT1 RULE 1/],
+  'thinker-first-line': ['beacons.ts', 'arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * 10 ** (near - 1) * (0.45 + 0.55 * own),', 'arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * (0.25 + 0.75 * near) * (0.45 + 0.55 * own),', /RT1 RULE 1/],
+  'old-arm-line': ['beacons.ts', 'arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * 10 ** (near - 1) * (0.45 + 0.55 * own),', 'arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * own * (0.35 + 0.65 * near),', /RT1 RULE 1/],
+  'light-with-own': ['beacons.ts', 'light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near,', 'light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near * (0.6 + 0.4 * own),', /RT1 RULE 1/],
   // Rule 2: the sun's cross given up inside its own system.
   'own-cross-dropped': ['beacons.ts', 'export const ownCrossWeight = (disc: number): number => 1 - ease(OWN_FULL, OWN_GONE, disc);', 'export const ownCrossWeight = (disc: number): number => 0;', /RT1 RULE 2/],
   // Rule 2: the hand-over to the disc a step.
@@ -249,16 +251,33 @@ claim('2. THE GLARE: equal light, equal cross (by its light, never its disc); a 
   const cool = glareAt(r, k, STARS, 0.5, kelvinCool);
   assert.ok(hot.length > cool.length, `a hot giant's cross (${hot.length} cells) is longer than a cool dwarf's (${cool.length})`);
 });
-claim('RT1 RULE 1: NEARNESS LEADS THE GLARE: of two suns the one far enough further through its fall has the longer arm whatever their lights; equally near, the brighter has the longer', () => {
-  // The faintest and the brightest sun the arms tell apart (a hundredth of the Sun's light to ten thousand Suns).
-  const faint = [0.1, 2500];
-  const bright = [30, 30000];
-  const armOf = (sun, fall) => B.glareOf(sun[0], sun[1], fall).arm;
-  // (SCALE-STRETCH 23.4 says "at least a third further"; with the arithmetic of its own line the brightest at the start of the fall against the
-  // faintest needs two thirds of the fall further: 0.25 + 0.75 x 0.67 = 0.7525 of 0.45 + 0.55 x 0.1 against 0.25 of 1.)
-  for (let x = 0; x <= 0.33; x += 0.01) assert.ok(armOf(faint, x + 0.67) > armOf(bright, x) - 1e-9, `the faintest sun ${(x + 0.67).toFixed(2)} through its fall (arm ${armOf(faint, x + 0.67).toFixed(2)}) is not shorter than the brightest ${x.toFixed(2)} through (arm ${armOf(bright, x).toFixed(2)})`);
-  for (let fall = 0; fall <= 1; fall += 0.1) assert.ok(armOf(bright, fall) > armOf(faint, fall), `at ${fall.toFixed(1)} through the fall the brighter sun has the longer arm`);
-  // The section's own figures: a far blue sun (20,000 K at the Sun's size... a near red one 3,500 K): the red one halfway is longer than the blue one at the start.
+claim('RT1 RULE 1: NEARNESS LEADS THE GLARE (the whole grid of lights and nearness): the sun at least a third further through its fall has the longer arm AND the brighter cell; equally near the arm grows with its light and the cells are equal', () => {
+  // A grid of suns from a hundredth of the Sun's light to ten thousand Suns (a quarter of a decade apart), and the fall from 0 to 1 by fiftieths.
+  const suns = [];
+  for (let i = 0; i <= 24; i += 1) suns.push([1, 5772 * 10 ** ((-2 + i * 0.25) / 4)]);
+  const falls = [];
+  for (let i = 0; i <= 50; i += 1) falls.push(i / 50);
+  const grid = [];
+  for (const sun of suns) for (const fall of falls) grid.push({ own: suns.indexOf(sun), fall, g: B.glareOf(sun[0], sun[1], fall) });
+  let pairs = 0;
+  let worst = Infinity;
+  for (const a of grid) {
+    for (const b of grid) {
+      if (b.fall >= a.fall + 1 / 3 - 1e-9) {
+        pairs += 1;
+        worst = Math.min(worst, b.g.arm - a.g.arm);
+        assert.ok(b.g.arm > a.g.arm, `a sun ${b.fall.toFixed(2)} through its fall (light step ${b.own}, arm ${b.g.arm.toFixed(3)}) has a longer arm than one ${a.fall.toFixed(2)} through (light step ${a.own}, arm ${a.g.arm.toFixed(3)})`);
+        assert.ok(b.g.light > a.g.light, 'and a brighter cell');
+      }
+      if (b.fall === a.fall && b.own > a.own) {
+        assert.ok(b.g.arm > a.g.arm, 'equally near the brighter sun has the longer arm');
+        assert.equal(b.g.light, a.g.light, 'equally near the cells are equal');
+      }
+    }
+  }
+  assert.ok(pairs > 100000, `the grid held ${pairs} pairs`);
+  assert.ok(worst > 0.01, `the least margin over the grid is ${worst.toFixed(3)} of a cell`);
+  // The section's own figures: blue (own 0.72) 1.51 at the start, 2.61 halfway, 6.08 at the end; red (0.27) 1.36, 2.14, 4.59.
   assert.ok(B.glareOf(1, 3500, 0.5).arm > B.glareOf(1, 20000, 0).arm, 'a red sun halfway through its fall has a longer cross than a blue one at the start of its');
 });
 claim('RT1 RULE 2: THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM: full under 2 cells of disc, gone by 6, smooth; its arms the end of its fall\'s', () => {
