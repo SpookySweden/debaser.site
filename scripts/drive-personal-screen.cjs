@@ -386,7 +386,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   check(!leftOpen || empty, 'and the PERSONAL SCREEN holds no second copy of it (it is gone, or says nothing is playing)');
 
   console.log('P4. closing the window');
-  if ((await page.locator('[aria-label="Close PERSONAL SCREEN"]').count()) > 0) await page.click('[aria-label="Close PERSONAL SCREEN"]');
+  await page.evaluate(() => document.querySelector('[aria-label="Close PERSONAL SCREEN"]')?.click());
   await sleep(900);
   check((await page.locator('[data-personal-screen]').count()) === 0 && (await page.locator('[data-personal-screen-empty]').count()) === 0, 'the window is gone');
   await shot(page, 'screen-3-back-in-the-bar.png');
