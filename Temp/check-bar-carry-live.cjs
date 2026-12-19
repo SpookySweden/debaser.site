@@ -60,6 +60,7 @@ function world({ userId, hostId, isPublic, origin, bound, hosting, readFails = f
     userId,
     roomId: 'r1',
     latest: () => ({ player, roomId: 'r1' }),
+    stopFollowing: () => calls.push('stop-following'),
     readRoom: async () => {
       if (readFails) throw new Error('the network is down');
       return read;
@@ -115,7 +116,7 @@ const none = (calls, re, words) => assert.deepEqual(calls.filter((call) => re.te
   await step('the host in their OWN PRIVATE room (bound, hosting, not public): a swap plays the personal half on the personal player alone', async () => {
     const w = world({ userId: 'host', hostId: 'host', isPublic: false, origin: 'music', bound: true, hosting: true });
     await run.carryOut('personal', 'room', w.env);
-    assert.deepEqual(w.calls, ['room-plays:Alpha', 'personal-plays:Bravo'], JSON.stringify(w.calls));
+    assert.deepEqual(w.calls, ['room-plays:Alpha', 'stop-following', 'personal-plays:Bravo'], JSON.stringify(w.calls));
     none(w.calls, /INTO-THE-ROOM|LEFT-THE-ROOM/, 'the personal half must not go into the room');
     assert.match(store.carryNote().says, /SWAPPED/);
   });
@@ -141,13 +142,13 @@ const none = (calls, re, words) => assert.deepEqual(calls.filter((call) => re.te
     w.calls.length = 0;
     undo();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.deepEqual(w.calls, ['room-plays:Bravo', 'personal-plays:Alpha'], JSON.stringify(w.calls));
+    assert.deepEqual(w.calls, ['room-plays:Bravo', 'stop-following', 'personal-plays:Alpha'], JSON.stringify(w.calls));
   });
 
   await step('two carries at once do it once (review S3)', async () => {
     const w = world({ userId: 'host', hostId: 'host', isPublic: false, origin: 'music', bound: true, hosting: true });
     await Promise.all([run.carryOut('personal', 'room', w.env), run.carryOut('personal', 'room', w.env)]);
-    assert.deepEqual(w.calls, ['room-plays:Alpha', 'personal-plays:Bravo'], JSON.stringify(w.calls));
+    assert.deepEqual(w.calls, ['room-plays:Alpha', 'stop-following', 'personal-plays:Bravo'], JSON.stringify(w.calls));
   });
 
   const bar = { playing: false, track: undefined, audioElement: () => null };

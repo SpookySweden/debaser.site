@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { CarryFrom, CarryTo } from '../lib/ui/bar-carry';
+import { stopFollowing } from '../lib/audio/follow';
 import { carryOut } from '../lib/ui/bar-carry-run';
 import { carryNote, registerCarrier, subscribeToCarryNote, takeUndo } from '../lib/ui/bar-carry-store';
 import { PLATE_HARDWARE } from '../lib/ui/controls';
@@ -42,6 +43,7 @@ export default function BarCarry() {
           userId,
           roomId,
           latest: () => ({ player: latest.current.player, roomId: latest.current.roomId }),
+          stopFollowing,
           readRoom: (id) => repositoryFor(id).readRoom(id),
           playInMainRoom,
           putInRoom,
