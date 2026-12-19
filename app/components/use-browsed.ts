@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { hiddenKeys } from '../lib/recommender/engine';
 import { notForMe, readHistory, subscribeHistory } from '../lib/recommender/history';
 import { browserHref } from '../lib/seeing/address';
@@ -81,15 +81,11 @@ export function useBrowsed(): Browsed {
     return browsedCards(read.rows, kept, me, hidden);
   }, [me, read, kept, hiddenHere]);
 
-  const every = useMemo(() => {
-    const memo: { built?: readonly BrowsedCard[] } = {};
-    return (): readonly BrowsedCard[] | null => {
-      if (memo.built !== undefined) return memo.built;
-      if (read === null && me !== null) return null;
-      const made = me === null || read === null || !read.on ? [] : browsedCards(read.rows, kept, me, new Set([...read.hidden, ...hiddenHere]), Infinity);
-      memo.built = made;
-      return made;
-    };
+  // A function, built only when ORIGIN asks (WebStream.tsx keeps the answer in its own memo): nothing is computed on a plain load.
+  const every = useCallback((): readonly BrowsedCard[] | null => {
+    if (read === null && me !== null) return null;
+    if (me === null || read === null || !read.on) return [];
+    return browsedCards(read.rows, kept, me, new Set([...read.hidden, ...hiddenHere]), Infinity);
   }, [me, read, kept, hiddenHere]);
 
   const send = (card: BrowsedCard) => {
