@@ -480,8 +480,13 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
         await sleep(500);
         space = await p6.$eval('[data-bars-space="personal"]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }).catch(() => null);
       }
+      // Where the room has restored a song of its own the personal bar is already up (both bars): the drop goes on its body instead.
+      if (space === null) {
+        space = await p6.$eval('[data-bar-slot="personal"] [data-bar-body]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }).catch(() => null);
+        if (space !== null) console.log('  -- P6 the personal bar was already up (the room restored a song): the drop goes on its body');
+      }
       if (space === null) console.log('  -- P6 the foot:', JSON.stringify(await p6.evaluate(() => ({ slots: [...document.querySelectorAll('[data-bar-slot]')].map((n) => n.getAttribute('data-bar-slot')), spaces: [...document.querySelectorAll('[data-bars-space]')].map((n) => n.getAttribute('data-bars-space')), foot: document.querySelector('[data-bars-foot]')?.getAttribute('data-bars-carrying') ?? null, prompt: document.querySelector('[data-bar-prompt]') !== null, w: window.innerWidth }))));
-      check(space !== null, "the personal bar's space opens beside the room's bar while the card is carried");
+      check(space !== null, "there is a personal bar or its space to drop on while the card is carried");
       if (space !== null) for (let k = 1; k <= 6; k += 1) await p6.mouse.move(300 + (space.x - 300) * (k / 6), vh - 40 + (space.y - vh + 40) * (k / 6));
       await sleep(300);
       await p6.mouse.up();
