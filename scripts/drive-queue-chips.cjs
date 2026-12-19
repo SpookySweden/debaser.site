@@ -35,12 +35,13 @@ async function openQueue(page, theme) {
     } catch {}
   }, theme);
   await goto(page, `${BASE}/forum`, { settle: 3000, timeout: 60000 });
-  await page.waitForSelector('[data-bar-queue], [data-stream-bar-swap="stream"]', { timeout: 60000 });
+  // At phone width the bar may be drawn but folded away: it is reached by what is in the page, not by what is in view.
+  await page.waitForSelector('[data-bar-queue], [data-stream-bar-swap="stream"]', { state: 'attached', timeout: 60000 });
   const notNow = page.getByText('NOT NOW', { exact: false });
   if (await notNow.count()) await notNow.first().click().catch(() => undefined);
   await page.evaluate(() => document.querySelector('[data-stream-bar-swap="stream"]')?.click());
-  await page.waitForSelector('[data-bar-queue]', { timeout: 15000 });
-  await page.locator('[data-bar-queue]').click();
+  await page.waitForSelector('[data-bar-queue]', { state: 'attached', timeout: 15000 });
+  await page.evaluate(() => document.querySelector('[data-bar-queue]')?.click());
   await page.waitForSelector('#stream-queue-search', { timeout: 20000 });
   await page.waitForTimeout(600);
 }
