@@ -544,7 +544,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   frame), so today's ground fills in faster even with R8 off. No Worker or an error: the page bakes alone as before. Helpers end 2.5 s after the
   terrain is left or settles (browser: 3 workers to 1 within ~1 s of leaving, back to 3 on return). Step 2a (2514f768) sends a child in the frame its parent lands: looks-complete
   warm 1.03 s, cold 1.7 s from nothing (Node emulation; 10.7 s on one thread); the rest is the helpers' own bake work.
-  Known reds not from it: starfieldplus-grand, -nebulae, -portrait (same on main's terrain code).
+  Known reds not from it: starfieldplus-grand, -nebulae, -portrait (same on main's terrain code). The portrait, nebulae and portrait-kit checks
+  belong to STARFIELD now (2026-12-19; its word to the integrator).
   THE GIANT HOLE'S ZOOM (STARFIELD, 027c8fc1; Luke, 2026-12-11: "in a single zoom it goes from one to the other"): close to a
   galaxy's giant hole the wheel goes in and out alike, its notch growing smoothly from the heart's slow one to the sky's by 3x
   ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14
