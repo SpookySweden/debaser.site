@@ -753,7 +753,7 @@ function breathe(state: StarState, values: Values): void {
 /** R7: thrown bodies step at most TIME's own top (3x a sixtieth) whatever the sim's rate. */
 const SANDBOX_MOST_STEP = 3 / 60;
 
-/** The clock the planets turn and have their weather by: `clock`, less what the ground's slow time has held back. */
+/** The clock the planets turn and have their weather by: `clock`, less what the ground's slow time has held back, at TIME's pace and back round with BACKWARDS (R1205-19). */
 const worldClock = (state: StarState): number => state.clock - state.heldClock;
 
 /** How slow time runs where the camera is now: TERRAIN's ease, raised to the planet's own power (`slowing`); 1 from the orbit out. */
@@ -817,7 +817,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.simT = rate === undefined ? state.t : state.simT + simStep;
   const sandboxStep = rate === undefined ? dt : Math.max(-SANDBOX_MOST_STEP, Math.min(SANDBOX_MOST_STEP, simStep));
   state.clock += 1 / 60;
-  state.heldClock += (1 - slow) / 60;
+  state.heldClock += 1 / 60 - sandboxStep;
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
   if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, worldClock(state), state.features.omega ? STEPS_A_FRAME_OMEGA : undefined);
   state.hyper = Math.max(0, state.hyper - 1 / 60);
@@ -5268,7 +5268,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
           const planet = (s.which[n] - 1) % 16;
           const climate = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], planet) : null;
           const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: climate };
-          skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.clock, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.features.skySound ? state.heard : undefined);
+          skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.t + state.heldT, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.features.skySound ? state.heard : undefined);
           if (state.features.skySound) takeHeard(state);
         }
       }
@@ -5281,7 +5281,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       const planet = (s.which[n] - 1) % 16;
       const climate = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], planet) : null;
       const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: climate };
-      skyHear(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.clock, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.heard);
+      skyHear(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.t + state.heldT, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.heard);
       takeHeard(state);
     }
   }
