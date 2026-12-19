@@ -69,7 +69,8 @@ const fail = (file, what) => failures.push(`${file}: ${what}`);
 //    exactly that - `scripts/art-audit.cjs` holds its path as a string, compiles it and reads it.
 //    It is a path literal in a tracked file, not a name in a list, so the exception cannot grow a
 //    hole that hides dead code: to qualify you have to be read by a script someone committed.
-const ENTRY = /^app\/(.*\/)?(page|layout|route)\.tsx?$/;
+// (2026-12-19) `error.tsx` and `global-error.tsx` are entries too: Next draws them itself when a page, or the whole site, throws.
+const ENTRY = /^app\/(.*\/)?(page|layout|route|error|global-error)\.tsx?$/;
 const referenced = new Set([...edges.values()].flat());
 // (2026-12-01, SPEC-android-app.md step 3) Next's root `proxy.ts` (this version's middleware) is an entry outside app/:
 // what it imports is read, like a page's imports.

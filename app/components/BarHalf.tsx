@@ -5,6 +5,7 @@ import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { swapBars } from '../lib/ui/bar-layout';
 import AboveAnchor from './AboveAnchor';
+import { barGripKey, toggleBarFloat } from './BarsFoot';
 import { WindowKey } from './WindowKey';
 
 /**
@@ -45,6 +46,8 @@ export function BarHalf({
   name,
   label,
   carry,
+  swap,
+  floating,
   onHide,
   onSettings,
   headKeys,
@@ -57,6 +60,10 @@ export function BarHalf({
   label: string;
   /** Whether the name is a grip (the foot carries a bar by it). */
   carry: boolean;
+  /** The two bars stand side by side: the swap key shows. */
+  swap: boolean;
+  /** The bar is plucked off the foot and floats: its keys say DOCK, and its name takes the arrow keys. */
+  floating: boolean;
   onHide: () => void;
   onSettings: () => void;
   /** Where the bar's first key stands, for the folded stream's arrow (`--music-key-left`). */
@@ -74,6 +81,8 @@ export function BarHalf({
             className={`truncate px-1 text-label ${carry ? 'cursor-grab touch-none select-none' : ''}`}
             data-bar-grip={carry ? name : undefined}
             data-bar-name={name}
+            tabIndex={carry ? 0 : undefined}
+            onKeyDown={(event) => barGripKey(event, name, { floating, swap })}
             title={carry ? 'Pick this bar up by its name to move it' : undefined}
           >
             {label}
@@ -81,14 +90,25 @@ export function BarHalf({
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-1">
           <SymbolKey
-            glyph="⇄"
-            onClick={swapBars}
-            aria-label="Swap the two player bars"
-            title="Swap the two bars"
-            data-bar-swap-key=""
-            says="Swaps the two bars: your own player and the room's."
-            more="You can also pick a bar up by its name and carry it over the other one. The order is remembered."
+            glyph={floating ? '↙' : '↗'}
+            onClick={() => toggleBarFloat(name)}
+            aria-label={floating ? 'Dock the bar back on the foot' : 'Float the bar like a window'}
+            title={floating ? 'Dock the bar' : 'Float the bar'}
+            data-bar-float-key=""
+            says={floating ? 'Puts the bar back on the foot of the screen.' : 'Lifts the bar off the foot so it floats like a window.'}
+            more="You can also pick a bar up by its name and drag it. A floating bar keeps its place; its arrow keys move it."
           />
+          {swap ? (
+            <SymbolKey
+              glyph="⇄"
+            onClick={swapBars}
+              aria-label="Swap the two player bars"
+              title="Swap the two bars"
+              data-bar-swap-key=""
+              says="Swaps the two bars: your own player and the room's."
+            more="You can also pick a bar up by its name and carry it over the other one. The order is remembered."
+            />
+          ) : null}
           <WindowKey
             mark="fold"
             onClick={onHide}

@@ -196,12 +196,17 @@ const layout = (page) =>
       else near(a.box.right - x.right, b.box.right - y.right, 1.5, 'the QUEUE key from the right');
     }
     near(a.box.right - R(a.keys.querySelector('[data-bar-more]') ?? a.keys).right, b.box.right - R(b.keys.querySelector('[data-bar-more]') ?? b.keys).right, 1.5, 'the dots key from the right');
-    // The head: name and the three small keys.
-    const headKeys = (h) => [...h.head.querySelectorAll('button')].map((n) => R(n));
-    const ha = headKeys(a);
-    const hb = headKeys(b);
-    if (ha.length !== 3 || hb.length !== 3) out.push(`head keys: ${ha.length}/${hb.length}, wanted 3 each`);
-    else for (let i = 0; i < 3; i += 1) { near(a.box.right - ha[i].right, b.box.right - hb[i].right, 1.5, `head key ${i + 1} from the right`); near(ha[i].top - a.box.top, hb[i].top - b.box.top, 1.5, `head key ${i + 1} top`); }
+    // The head: the name, and its small keys, named by what they are (FLOAT, SWAP, HIDE, OPTIONS), each at the same offset in both halves.
+    const headKey = (h, selector) => { const n = h.head.querySelector(selector); return n === null ? null : R(n); };
+    for (const [label, selector] of [['FLOAT', '[data-bar-float-key]'], ['SWAP', '[data-bar-swap-key]'], ['HIDE', '[data-bar-hide]'], ['OPTIONS', '[data-bar-options], [data-stream-bar-options]']]) {
+      const x = headKey(a, selector);
+      const y = headKey(b, selector);
+      if (x === null || y === null) out.push(`head key ${label}: missing in ${x === null ? 'one' : 'the other'} half`);
+      else {
+        near(a.box.right - x.right, b.box.right - y.right, 1.5, `head key ${label} from the right`);
+        near(x.top - a.box.top, y.top - b.box.top, 1.5, `head key ${label} top`);
+      }
+    }
     near(R(a.head.firstElementChild).left - a.box.left, R(b.head.firstElementChild).left - b.box.left, 1, 'the mark and name start');
     // One thin frame: the display is not boxed twice, and the rows leave no empty gap.
     near(R(a.keys).bottom - R(a.frame).top, R(b.keys).bottom - R(b.frame).top, 1, 'frame depth');
@@ -267,7 +272,7 @@ async function playSong(page) {
   // The shelf sometimes is not drawn on the first load of a cold dev server: look again, up to three times.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     await openFiles(page, 'audio');
-    if (await key.waitFor({ state: 'attached', timeout: 40000 }).then(() => true, () => false)) break;
+    if (await key.waitFor({ state: 'attached', timeout: 120000 }).then(() => true, () => false)) break;
     if (attempt === 3) throw new Error('the song row never appeared');
   }
   await sleep(1500);
@@ -290,12 +295,15 @@ async function openRoom(page) {
     .waitForFunction(
       () => {
         if (document.querySelector('button[aria-label=\'Play "A Driven Video" here\']') !== null) return true;
+        // The front page again (the first click can land before the page is awake): open the videos category.
+        const cat = [...document.querySelectorAll('a, button')].find((n) => /VIDEOS \(1\)/.test(n.textContent));
+        if (cat !== undefined) { cat.click(); return false; }
         const shut = [...document.querySelectorAll('button[aria-expanded="false"]')];
         (shut.find((n) => n.textContent.includes('A Driven Video')) ?? shut.find((n) => n.textContent.includes('[+]')))?.click();
         return false;
       },
       null,
-      { timeout: 60000, polling: 500 },
+      { timeout: 150000, polling: 500 },
     )
     .catch(async (error) => {
       console.log('  -- the page said:', JSON.stringify(await page.evaluate(() => document.body.innerText.slice(0, 900))));
@@ -575,6 +583,9 @@ async function openRoom(page) {
   }
   const gone = await waitFor(async () => { const x = await foot(p4); return x !== null && x.bars !== 'both' ? x : null; }, 30);
   await sleep(500);
+  // A lone bar can be carried too now (step 3: it floats), so the carry is still held by the mouse when the room goes: it ends when the button is let go.
+  await p4.mouse.up();
+  await sleep(600);
   const left = await p4.evaluate(() => ({
     carrying: document.querySelector('[data-bars-foot]')?.getAttribute('data-bars-carrying') ?? null,
     outlined: document.querySelectorAll('[data-bar-carried]').length,

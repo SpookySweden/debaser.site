@@ -60,7 +60,12 @@ which is which, and I can throw media between them by hand without a menu or a b
 **Moving the bars**
 - Pick a bar up by its name strip: it lifts and follows the pointer, and an outlined empty space stays open where it will land. Carried
   over the other half, the other bar slides across at once, so what he sees is what he gets. Let go over a space: it docks there. Let go
-  anywhere else: it floats there like a window, resized by any edge. Esc while carrying puts it back.
+  anywhere else: it floats there like a window, resized by its left and right edges (width only, see the ruling below). Esc while carrying puts it
+  back (and, for a bar lifted by the keyboard, Esc on its name does the same).
+- **Ruling, 2026-12-18 (coordinator-1218; Luke can overrule it here, in this one place):** a BAR resizes by WIDTH ONLY, by its left and right edges
+  (narrower and wider also on the keyboard), and its top and bottom edges are not grabbable. Why: a bar's height is its fixed three-line frame
+  (name and keys, the display, the transport keys), so a taller bar would only add empty space or clip its keys. The PERSONAL SCREEN, the
+  personal video window of step 5, resizes BOTH ways like the other windows.
 - A `⇄` key on each bar swaps the two without a mouse. Places and sizes are remembered like the other windows'.
 - With every bar floating, the foot's reserve is released and the dock sits where it would with no bar.
 - Never under the top bar, never off-screen after a resize.
