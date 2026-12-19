@@ -210,6 +210,16 @@ same(rankFeed(input({ roles: rolesFor('balanced') })).map((row) => row.item.id),
 const fingerprint = (rows) => [require('node:crypto').createHash('sha1').update(JSON.stringify(rows.map((row) => [row.item.id, row.lane, row.why, row.block]))).digest('hex'), rows.length];
 same(fingerprint(feed), ['ef4db7ee23895715eddb7b55deaaa4cd0b9d00ae', 184], 'with roles omitted the feed is exactly what it was before the assumptions (fingerprint taken from main)');
 same(fingerprint(rankFeed(input({ roles: rolesFor('balanced') }))), ['ef4db7ee23895715eddb7b55deaaa4cd0b9d00ae', 184], 'and BALANCED is that same feed');
+// The same for a person with nothing to go on, a signed-out visitor, and a row turned down, each fingerprinted on main (ff9ae3e6) before the assumptions existed.
+const coldNow = buildProfile({ ...SIGNALS, history: [], browser: { tags: {}, creators: {}, platforms: {} }, youtube: null, closeness: [] });
+const visitorNow = (roles) => rankFeed(input({ profile: coldNow, visitor: true, roles, people: [lane(PEOPLE.filter((row) => row.how === 'recommended').map((row) => ({ ...row, people: [{ id: 'anon:x', name: 'ANON' }] })))] }));
+for (const [name, make, want] of [
+  ['a signed-out visitor', (roles) => visitorNow(roles), ['65b2896f3f6256e4b4c79dd5dbb325c50caf11aa', 177]],
+  ['a person with nothing to go on', (roles) => rankFeed(input({ profile: coldNow, roles })), ['8e5bf51b75ca04fb3a094274f3c24c5f58198b9f', 185]],
+]) {
+  same(fingerprint(make(undefined)), want, `${name}: with roles omitted the feed is what it was on main`);
+  same(fingerprint(make(rolesFor('balanced'))), want, `${name}: and BALANCED is that same feed`);
+}
 ok([2, 6, 11].every((place) => first[place].lane === 'new'), `places 3, 7 and 12 are new to the person (${[2, 6, 11].map((place) => first[place].lane)})`);
 ok([2, 6, 11].every((place) => fitOf(first[place].item, profile) < 1 || DISCOVER.some((row) => row.id === first[place].item.id)), 'a new place holds something that does not fit yet, or a DISCOVER find');
 
@@ -254,6 +264,8 @@ ok(visitorFeed.slice(0, 12).filter((row) => row.lane !== 'reading' && row.item.t
 /* ------------------------------------------------------------------ NOT FOR ME pressed now, Shorts, duplicates */
 const pressed = first[0].item.id;
 const after = rankFeed(input({ dropped: (item) => item.id === pressed }));
+same(fingerprint(after), ['05bce3854089bb94bcdf62daedcb1786573c0cb6', 184], 'a row turned down: the feed is what it was on main (fingerprint taken before the assumptions)');
+same(fingerprint(rankFeed(input({ dropped: (item) => item.id === pressed, roles: rolesFor('balanced') }))), ['05bce3854089bb94bcdf62daedcb1786573c0cb6', 184], 'and BALANCED is that same feed');
 ok(!after.some((row) => row.item.id === pressed), 'NOT FOR ME pressed this visit takes the row out at once');
 const short = made('youtube', { creator: 'Physics Explained', title: 'Quantum in 30 seconds', durationSeconds: 30 });
 const long = made('youtube', { creator: 'Physics Explained', title: 'Quantum in 30 minutes', durationSeconds: 1800 });

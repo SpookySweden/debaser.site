@@ -8,7 +8,7 @@ import { pickSeed } from '../lib/web/recommend';
 import { readTaste } from '../lib/web/taste-store';
 import { useYourYouTube } from '../lib/web/use-your-youtube';
 import { plainFilters, useRankedFeed } from '../lib/web/use-ranked-feed';
-import { currentAssumption, serverAssumption, setAssumption, subscribeToAssumption } from '../lib/web/feed-assumption';
+import { assumptionFor, currentAssumption, serverAssumption, setAssumption, subscribeToAssumption } from '../lib/web/feed-assumption';
 import { inSection, sectionCounts, type SectionId } from '../lib/web/feed-sections';
 import FeedSections from './FeedSections';
 import { readingAware, readSource, requestFor, searchWordsShown, sourceLabel, sourcesFor, unsortedFor, type Filters, type Shown, type Source } from '../lib/web/media-request';
@@ -728,7 +728,8 @@ export default function WebStream() {
   // not yet drawn, so nothing on screen moves.
   const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters);
   // DISCOVERY (phase 4): what the feed assumes (BALANCED, LIKE WHAT I PLAY, SOMETHING NEW) and which named section of it is shown.
-  const assumption = useSyncExternalStore(subscribeToAssumption, currentAssumption, serverAssumption);
+  // The page draws the keys, so it is the one screen that ranks by the choice (the dock's MEDIA window passes nothing: today's feed).
+  const assumption = assumptionFor(true, useSyncExternalStore(subscribeToAssumption, currentAssumption, serverAssumption));
   const [section, setSection] = useState<SectionId>('all');
   const { mixed, feedRows, folded, fromBrowsing, moreFeed } = useRankedFeed({
     on: mixOn,
@@ -1402,7 +1403,7 @@ export default function WebStream() {
       ) : null}
 
       {browsing && list.shown.length > 0 && (mixed === null || mixed.length > 0) ? <p className="text-label font-bold text-ink-quiet">PICKED FOR YOU</p> : null}
-      {sectionNow !== null && foldedAll !== null && foldedAll.length > 0 ? <FeedSections counts={sectionNow} section={section} onSection={setSection} assumption={assumption} onAssumption={setAssumption} /> : null}
+      {sectionNow !== null && foldedAll !== null && foldedAll.length > 0 ? <FeedSections counts={sectionNow} section={section} onSection={setSection} assumption={assumption} onAssumption={(next) => { setSection('all'); setAssumption(next); }} /> : null}
       {foldedShown !== null && foldedShown.length === 0 && section !== 'all' ? <p className="text-label font-bold text-ink-quiet" data-feed-section-empty>NOTHING IN THIS SECTION ON SCREEN YET. LOAD MORE, OR PRESS [ ALL ].</p> : null}
       {list.shown.length === 0 ? null : (
         <ul className={viewListClass(view)} aria-label={picksOrdered ? 'Items picked for you' : shown.kind === 'stream' ? 'Items, newest first' : `Results, ${list.order.kind === 'turns' ? 'each site in turn' : list.order.dir === 'asc' ? 'oldest first' : 'newest first'}`}>

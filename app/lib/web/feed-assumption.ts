@@ -20,8 +20,9 @@ export function readAssumption(): Assumption {
 export function setAssumption(next: Assumption): void {
   try {
     window.localStorage.setItem(KEY, next);
+    memory = null;
   } catch {
-    // Not kept: it holds for this visit only, through the listeners' re-read of nothing; the page keeps its own copy below.
+    // Not kept: it holds for this visit only, from the copy kept below.
     memory = next;
   }
   listeners.forEach((listener) => listener());
@@ -34,10 +35,22 @@ export const serverAssumption = (): Assumption => 'balanced';
 
 export function subscribeToAssumption(listener: () => void): () => void {
   listeners.add(listener);
+  // A choice made in another tab of this browser is seen here at once.
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === KEY || event.key === null) listener();
+  };
+  if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
   return () => {
     listeners.delete(listener);
+    if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
   };
 }
+
+/**
+ * What a feed ranks by: the stored choice only for a screen that SHOWS the keys and says so (`withKeys`); every other caller (the dock's MEDIA window,
+ * which has no keys of its own) gets today's BALANCED feed whatever the store holds, so a setting is never hidden from where it applies.
+ */
+export const assumptionFor = (withKeys: boolean, stored: Assumption): Assumption => (withKeys ? stored : 'balanced');
 
 export const ASSUMPTION_LABELS: Record<Assumption, { label: string; says: string }> = {
   balanced: { label: 'BALANCED', says: 'What the feed does now: most places like what you play, three in twelve something new.' },
