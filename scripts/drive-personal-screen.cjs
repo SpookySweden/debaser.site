@@ -275,7 +275,7 @@ async function openRoom(page) {
   await dismissAsks(page);
   await page.evaluate(() => [...document.querySelectorAll('a, button')].find((n) => n.textContent.includes('ALL CATEGORIES'))?.click());
   await sleep(800);
-  await page.evaluate(() => [...document.querySelectorAll('a, button')].find((n) => /VIDEOS \(1\)/.test(n.textContent))?.click());
+  await page.evaluate(() => [...document.querySelectorAll('a, button')].find((n) => /VIDEOS \(\d+\)/.test(n.textContent))?.click());
   await sleep(800);
   await page
     .waitForFunction(
@@ -310,7 +310,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-  const items = [mk('drive-sound-a', 'audio', 'audio/mpeg', SOUND, 'Driven Sound A with a long title that is nowhere near short enough for half of the screen'), mk('drive-video', 'video', 'video/webm', VIDEO, 'A Driven Video')];
+  const items = [mk('drive-sound-a', 'audio', 'audio/mpeg', SOUND, 'Driven Sound A with a long title that is nowhere near short enough for half of the screen'), mk('drive-video', 'video', 'video/webm', VIDEO, 'A Driven Video'), mk('drive-video-2', 'video', 'video/webm', VIDEO, 'Second Driven Video')];
   const context = await browser.newContext({ viewport: BASE_SIZE, deviceScaleFactor: BIG ? 0.8 : 1 });
   await context.addInitScript(seed, items);
   await context.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
@@ -394,7 +394,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   console.log('P5. by keyboard, and at 390 wide');
   // The video went to the room above, so a fresh one: the row's TO BAR key, PLAY NOW.
   await openFiles(page, 'video');
-  const k5 = page.locator('li.rule-pixel:has-text("A Driven Video") [data-bar-send]').first();
+  const k5 = page.locator('li.rule-pixel:has-text("Second Driven Video") [data-bar-send]').first();
   // The shelf may be shut (the page is new, the room bar is up): press its [+] until the row's key is drawn.
   for (let n = 0; n < 6 && (await k5.count()) === 0; n += 1) {
     await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('[+]') && b.getAttribute('aria-expanded') !== 'true')?.click());
@@ -432,7 +432,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
     await openRoom(p6);
     const roomSrc = await p6.$eval('[data-dock-window="stream"] video[data-watch-video]', (v) => v.currentSrc || v.src);
     await openFiles(p6, 'video');
-    const sendKey = p6.locator('li.rule-pixel:has-text("A Driven Video") [data-bar-send]').first();
+    const sendKey = p6.locator('li.rule-pixel:has-text("Second Driven Video") [data-bar-send]').first();
     const there = await sendKey.waitFor({ state: 'attached', timeout: 60000 }).then(() => true, () => false);
     check(there, 'the video row has its TO BAR key with the room open');
     if (there) {
