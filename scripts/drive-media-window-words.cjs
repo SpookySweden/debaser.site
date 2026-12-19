@@ -90,6 +90,10 @@ const cards = (page) =>
       return a.right <= b.right + 1 && w.scrollWidth <= w.clientWidth + 1;
     }));
     check(fit.every(Boolean), 'the words line fits inside its card at this size (no overflow)');
+    // What keeps its whole width (the kind word, the age, LIVE: data-words-whole) is never cut at this size, however narrow the window is dragged.
+    const wholeCut = await page.$$eval(`${WIN} [data-words-whole]`, (spans) => spans.filter((span) => span.scrollWidth > span.clientWidth + 1 || span.getBoundingClientRect().width < 8).length);
+    const wholeCount = await page.$$eval(`${WIN} [data-words-whole]`, (spans) => spans.length);
+    check(wholeCount > 0 && wholeCut === 0, `the kind word, the age and LIVE keep their whole width (${wholeCount} of them, ${wholeCut} cut)`);
     const sideways = await page.evaluate((win) => { const f = document.querySelector(win); const s = f?.querySelector('[data-media-window-scroll]'); return s ? s.scrollWidth > s.clientWidth + 1 : false; }, WIN);
     check(!sideways, 'nothing in the window scrolls sideways');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, `mediawindow-words-cards-${width}.png`) });
