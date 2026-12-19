@@ -1079,7 +1079,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                   ) : null;
                 const said = now ? 'Now playing: ' : queued ? `Next ${unitIndex + 1}: ` : 'Played: ';
                 // A crown can also take a queued row (or a series' block) by its body and drop it where it should play: the same pick-up the additions use.
-                const grab = rights.arrange && queued && unitIndex !== -1 ? grabbers : undefined;
+                const grab = rights.arrange && queued && unitIndex !== -1 ? true : undefined;
                 const grabKey = unitIndex !== -1 ? units[unitIndex].id : undefined;
                 const grabbed = grab !== undefined && drag?.key === units[unitIndex].id;
 
