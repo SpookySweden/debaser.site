@@ -161,12 +161,15 @@ export function useRoomChatSeen(roomId: string): string | null {
   );
 }
 
-/** The chat is in sight down to the line said at `at`. */
+/**
+ * The chat is in sight down to the line said at `at`. Only ever forwards: two tabs of this browser with the chat open, one of them
+ * a line behind, would otherwise write over each other for ever.
+ */
 export function noteRoomChatSeen(roomId: string, at: string): void {
   // Read afresh: another tab of this browser may have written since.
   seenBook = undefined;
   const { [roomId]: was, ...others } = readSeen();
-  if (was === at) return;
+  if (was !== undefined && at <= was) return;
   seenBook = Object.fromEntries([...Object.entries(others), [roomId, at]].slice(-SEEN_KEPT));
   try {
     window.localStorage.setItem(SEEN_KEY, JSON.stringify(seenBook));

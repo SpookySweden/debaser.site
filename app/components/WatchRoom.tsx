@@ -3091,15 +3091,17 @@ function ChatPanel({
   }, [read.messages, notes, shows]);
   const count = lines.length;
 
+  // A picture sent in the chat takes its room once it has loaded (folded away it doesn't load at all): the list stays at its foot
+  // if that is where it was.
+  const atFoot = useRef(true);
   // The newest line stays in view as lines arrive, and is in view when the chat is unfolded: out of sight there is nothing to
   // scroll. Before the screen is painted, so the chat never shows an old line first.
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (list !== null) list.scrollTop = list.scrollHeight;
+    if (list === null) return;
+    list.scrollTop = list.scrollHeight;
+    atFoot.current = true;
   }, [count, folded]);
-  // A picture sent in the chat takes its room once it has loaded (folded away it doesn't load at all): the list stays at its foot
-  // if that is where it was.
-  const atFoot = useRef(true);
   const noteFoot = () => {
     const list = listRef.current;
     if (list !== null) atFoot.current = list.scrollHeight - list.scrollTop - list.clientHeight < 8;
