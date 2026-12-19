@@ -16,7 +16,7 @@ const PLANTS = [
   ['turning-on-not-centred-on-the-pass', [['const u = Math.min(1, Math.max(0, (t - (p - h)) / (2 * h)));', 'const u = Math.min(1, Math.max(0, (t - p) / (2 * h)));', 1]]],
   ['spin-given-to-every-star', [['const W1 = (fate.w1[side] as Uint8Array)[star] / 255;', 'const W1 = 1;', 1]]],
   ['star-looked-up-at-the-grains-own-angle (no T1)', [['const ua = (angle - t1[r0] - s.ringOff[r0]) / step;', 'const ua = (angle - s.ringOff[r0]) / step;', 1], ['const ub = (angle - t1[r0 + 1] - s.ringOff[r0 + 1]) / step;', 'const ub = (angle - s.ringOff[r0 + 1]) / step;', 1]]],
-  ['sliding-lookup-put-back (20.9: the star at the angle now)', [['  cellOf(fate, s, disc, radius, angle);\n  const d = [0, 0, 0];', '  cellOf(fate, s, disc, radius, angle - 20 * g);\n  const d = [0, 0, 0];', 1]]],
+  ['sliding-lookup-put-back (20.9: the star at the angle now)', [['  cellOf(fate, s, disc, radius, angle);\n  // the four stars', '  cellOf(fate, s, disc, radius, angle - 20 * g);\n  // the four stars', 1]]],
   ['turning-on-with-a-corner', [['return u < 1 ? 2 * h * (u * u * u - (u * u * u * u) / 2) : t - p;', 'return u < 1 ? h * u : t - p;', 1]]],
   // proof 1: a lone disc reads 0
   ['height-offset-in-the-fated-shift', [['  out[1] = dyy;\n  out[2] = rho * Math.sin(ang) - rr * Math.sin(base);', '  out[1] = dyy + 0.02 * rr;\n  out[2] = rho * Math.sin(ang) - rr * Math.sin(base);', 1]]],
@@ -24,8 +24,12 @@ const PLANTS = [
   ['fate-window-too-wide (ln 4 for full)', [['const FATE_HI = Math.log(2);', 'const FATE_HI = Math.log(4);', 1]]],
   // 20.12: the split test left out (no grain takes a star whole), and the threshold so high that none is split
   ['split-test-left-out', [['  CELL[10] = (fate.split[disc] as Uint8Array)[(r0 * TIDE.round + a0) * 2 + which];', '  CELL[10] = 0;', 1]]],
-  ['split-grain-blended-anyway (grainSplit still says split)', [['  if (CELL[10] === 1) {\n    // one star whole', '  if (false) {\n    // one star whole', 1]]],
-  ['split-threshold-too-high (50 radii)', [['export const FATE = { split: 0.5 };', 'export const FATE = { split: 50 };', 1]]],
+  ['split-grain-blended-anyway (grainSplit still says split)', [['  if (CELL[10] === 1) {\n    // (20.12, withdrawn, a setting) one star whole', '  if (false) {\n    // (20.12, withdrawn, a setting) one star whole', 1]]],
+  ['split-threshold-too-high (50 radii)', [['export const FATE = { split: 0.5, splitOn: false,', 'export const FATE = { split: 50, splitOn: false,', 1]]],
+  // 20.13: the light
+  ['light-areas-taken-with-their-signs', [['  const t1 = Math.abs((c[2] - c[0]) * (c[5] - c[1]) - (c[4] - c[0]) * (c[3] - c[1])) / 2;\n  const t2 = Math.abs((c[4] - c[0]) * (c[7] - c[1]) - (c[6] - c[0]) * (c[5] - c[1])) / 2;', '  const t1 = ((c[2] - c[0]) * (c[5] - c[1]) - (c[4] - c[0]) * (c[3] - c[1])) / 2;\n  const t2 = ((c[4] - c[0]) * (c[7] - c[1]) - (c[6] - c[0]) * (c[5] - c[1])) / 2;', 1]]],
+  ['light-power-one', [['thin: { power: 0.5,', 'thin: { power: 1,', 1]]],
+  ['light-above-one-allowed', [['const l = Math.min(1, Math.pow(a0 / a1, FATE.thin.power));', 'const l = Math.pow(a0 / a1, FATE.thin.power);', 1]]],
   // T1 left out of the base angle
   ['base-angle-without-T1', [['const base = s.theta0[star] + (fate.t1[side] as Float64Array)[ring];', 'const base = s.theta0[star];', 1]]],
 ];

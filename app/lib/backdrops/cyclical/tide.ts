@@ -738,8 +738,13 @@ export type Fate = {
   split: [Uint8Array | null, Uint8Array | null];
 };
 
-/** GALAXY-LIFE 20.12: how far apart a grain's four stars may end up, in disc radii, before the grain takes one of them whole. */
-export const FATE = { split: 0.5 };
+/**
+ * GALAXY-LIFE 20.12 / 20.13. `split`: how far apart a grain's four stars may end up, in disc radii, before the grain takes one of them whole; it is
+ * WITHDRAWN (20.13: a tail is a piece of the disc drawn out long, so every cell in it is far apart: stretched is not torn) and stays as a setting,
+ * `splitOn` false, with its proof and plant. `thin`: a grain's LIGHT is (area still / area now of its cell)^power, never above 1, and a grain
+ * under `least` is not drawn (20.13): the speckle and strings of a blend of four stars that flew apart are cured by light, not by place.
+ */
+export const FATE = { split: 0.5, splitOn: false, thin: { power: 0.5, least: 0.08 } };
 
 /** W's window: eased from 0 at ln 1.3 to 1 at ln 2 of how far a star is flung from its ring's radius (out or in). */
 const FATE_LO = Math.log(1.3);
@@ -837,7 +842,7 @@ export function* fateSteps(tide: Tide, moments: { pass1: number; pass2: number; 
           const jb = (((ja + fl[r0] + b) % TIDE.round) + TIDE.round) % TIDE.round;
           const stars = [r0 * TIDE.round + ja, r0 * TIDE.round + ((ja + 1) % TIDE.round), (r0 + 1) * TIDE.round + jb, (r0 + 1) * TIDE.round + ((jb + 1) % TIDE.round)];
           let far = 0;
-          for (const f of moments2) {
+          if (FATE.splitOn) for (const f of moments2) {
             for (let q = 0; q < 4; q += 1) starFated(tide, fate, f, side, stars[q], sh[q]);
             for (let p = 0; p < 4; p += 1) for (let q = p + 1; q < 4; q += 1) far = Math.max(far, Math.hypot(sh[p][0] - sh[q][0], sh[p][1] - sh[q][1], sh[p][2] - sh[q][2]));
           }
@@ -935,6 +940,29 @@ function cellOf(fate: Fate, s: Side, disc: 0 | 1, radius: number, angle: number)
   CELL[10] = (fate.split[disc] as Uint8Array)[(r0 * TIDE.round + a0) * 2 + which];
 }
 
+/** The area of a quadrilateral (corners in order, x then z, four pairs in `c`) as the sum of its two triangles' areas, EACH TAKEN WITHOUT SIGN (a folded cell does not cancel). */
+function quadArea(c: ArrayLike<number>): number {
+  const t1 = Math.abs((c[2] - c[0]) * (c[5] - c[1]) - (c[4] - c[0]) * (c[3] - c[1])) / 2;
+  const t2 = Math.abs((c[4] - c[0]) * (c[7] - c[1]) - (c[6] - c[0]) * (c[5] - c[1])) / 2;
+  return t1 + t2;
+}
+
+/**
+ * GALAXY-LIFE 20.13: a grain's LIGHT from its cell, the four-cornered patch its four stars make (corners in order, x then z, in the disc's own
+ * plane): (area still / area now)^`FATE.thin.power`, never above 1 (a cell that is no larger than it was is not dimmed), and 0 under
+ * `FATE.thin.least` (the grain is not drawn). A cell with no area now is not thinner. Pure; `still` and `now` are 8 numbers each.
+ */
+export function thinLight(still: ArrayLike<number>, now: ArrayLike<number>): number {
+  const a0 = quadArea(still);
+  const a1 = quadArea(now);
+  if (!(a1 > 0)) return 1;
+  const l = Math.min(1, Math.pow(a0 / a1, FATE.thin.power));
+  return l < FATE.thin.least ? 0 : l;
+}
+
+const SHIFT4 = new Float64Array(12);
+const CELL_NOW = new Float64Array(8);
+const CELL_STILL = new Float64Array(8);
 /** GALAXY-LIFE 20.12: whether a grain at (`radius`, `angle`) is SPLIT (its four stars do not stay together, so it takes one star whole). */
 export function grainSplit(tide: Tide, fate: Fate, disc: 0 | 1, radius: number, angle: number): boolean {
   const s = tide.sides[disc];
@@ -944,48 +972,61 @@ export function grainSplit(tide: Tide, fate: Fate, disc: 0 | 1, radius: number, 
 }
 
 /**
- * GL8a TIDE LINE 2 (20.11, 20.12): how far a grain at (`radius`, `angle`) has moved at moment `f`, BY FATE: add it to the grain's own place. On each
+ * GL8a TIDE LINE 2 (20.11, 20.13): how far a grain at (`radius`, `angle`) has moved at moment `f`, BY FATE: add it to the grain's own place. On each
  * of its two rings it is tied to the two stars that were really at its angle at the first pass (the star that started at `angle - T1`),
  * `tideAt`'s weights, FIXED for the whole event; it takes the weighted mean of those four stars' fated shifts. So it moves at the speed of stars,
- * and a quiet disc is still. A grain whose four stars do not stay together (its cell is SPLIT: 20.12) takes ONE star whole instead, the one with
- * the greatest of its four weights (a tie: the lower star index): the weighted middle of stars that flew apart is a place no star is. Inside the first
- * ring and past the last, as `tideAt`. A disc with no stars gives 0.
+ * and a quiet disc is still. Inside the first ring and past the last, as `tideAt`. A disc with no stars gives 0 and a light of 1.
+ *
+ * `out[3]` (give a four-long array to read it) is the grain's LIGHT (20.13): (area still / area now)^`FATE.thin.power` of its cell, the patch its
+ * four stars make in the disc's own plane, never above 1, and 0 under `FATE.thin.least` (not drawn). A tail is a piece of the disc drawn out long,
+ * and the blend of four stars that flew apart is a place no star is; stretched cells are made faint, not moved. (A grain whose cell is SPLIT, 20.12,
+ * takes one star whole instead; `FATE.splitOn` is false: that rule is withdrawn and stays as a setting.)
  */
 export function tideFated(tide: Tide, fate: Fate, f: number, disc: 0 | 1, radius: number, angle: number, out: number[] | Float64Array): number[] | Float64Array {
   out[0] = out[1] = out[2] = 0;
+  out[3] = 1;
   const s = tide.sides[disc];
   if (!s || s.stars === 0 || !fate.w1[disc]) return out;
   const { k0, w } = timeOf(tide, f);
   const g = Math.min(tide.fold, Math.max(0, Number.isFinite(f) ? f : 0));
   cellOf(fate, s, disc, radius, angle);
-  const d = [0, 0, 0];
+  // the four stars' fated shifts, and the cell's light: its corners in order are the first ring's two stars, then the second ring's (reversed)
+  const t1 = fate.t1[disc] as Float64Array;
+  for (let q = 0; q < 4; q += 1) fatedShift(tide, fate, s, disc, CELL[2 + q], k0, w, g, SHIFT4.subarray(q * 3, q * 3 + 3));
+  const corner = [0, 1, 3, 2];
+  for (let c = 0; c < 4; c += 1) {
+    const q = corner[c];
+    const idx = CELL[2 + q];
+    const ring = Math.floor(idx / TIDE.round);
+    const base = s.theta0[idx] + t1[ring];
+    const bx = s.ringR[ring] * Math.cos(base);
+    const bz = s.ringR[ring] * Math.sin(base);
+    CELL_STILL[c * 2] = bx;
+    CELL_STILL[c * 2 + 1] = bz;
+    CELL_NOW[c * 2] = bx + SHIFT4[q * 3];
+    CELL_NOW[c * 2 + 1] = bz + SHIFT4[q * 3 + 2];
+  }
+  out[3] = thinLight(CELL_STILL, CELL_NOW);
   if (CELL[10] === 1) {
-    // one star whole: the heaviest weight, a tie to the lower star index
+    // (20.12, withdrawn, a setting) one star whole: the heaviest weight, a tie to the lower star index; inside the first ring it fades as the blend does
     let best = 2;
     for (const q of [3, 4, 5]) {
       if (CELL[q + 4] > CELL[best + 4] || (CELL[q + 4] === CELL[best + 4] && CELL[q] < CELL[best])) best = q;
     }
-    const wBest = CELL[best + 4];
-    if (wBest > 0) {
-      fatedShift(tide, fate, s, disc, CELL[best], k0, w, g, d);
-      out[0] = d[0];
-      out[1] = d[1];
-      out[2] = d[2];
-      // inside the first ring the shift fades to nothing at the heart, as in the blend (the weights carry it there)
+    if (CELL[best + 4] > 0) {
       const fade = radius < s.ringR[0] ? Math.max(0, radius / s.ringR[0]) : 1;
-      out[0] *= fade;
-      out[1] *= fade;
-      out[2] *= fade;
+      out[0] = SHIFT4[(best - 2) * 3] * fade;
+      out[1] = SHIFT4[(best - 2) * 3 + 1] * fade;
+      out[2] = SHIFT4[(best - 2) * 3 + 2] * fade;
     }
     return out;
   }
   for (let q = 0; q < 4; q += 1) {
     const wStar = CELL[6 + q];
     if (wStar === 0) continue;
-    fatedShift(tide, fate, s, disc, CELL[2 + q], k0, w, g, d);
-    out[0] += wStar * d[0];
-    out[1] += wStar * d[1];
-    out[2] += wStar * d[2];
+    out[0] += wStar * SHIFT4[q * 3];
+    out[1] += wStar * SHIFT4[q * 3 + 1];
+    out[2] += wStar * SHIFT4[q * 3 + 2];
   }
   return out;
 }

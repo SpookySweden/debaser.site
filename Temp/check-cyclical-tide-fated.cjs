@@ -11,6 +11,9 @@
  *   5. THE FILM'S MEASURE: BOTH WITH, 0.1 to the fold, real grains, a true 60 frames a second of the eight-minute event: no grain's step over
  *      0.06 R and the 99th percentile under 0.03 R, for tail grains (past 2 R at the fold) and for all; the median, 90th and largest printed;
  *   6. no jump in speed at a key, nor at the start or end of a turning-on (one-sided second-order differences, e 1e-7);
+ *   9. (GALAXY-LIFE 20.13) the LIGHT: (area still / area now of a grain's cell)^0.5, never above 1, 0 under 0.08; a made-up cell moved to nine times
+ *      its area gives a third; areas are taken WITHOUT sign; a lone disc's light is 1 everywhere at every moment; no step at a key. The split
+ *      below (20.12) is WITHDRAWN: FATE.splitOn is false and proof 8 switches it on for itself;
  *   8. (GALAXY-LIFE 20.12, by spread) a grain is SPLIT when its four stars do not stay together: at the key nearest apo, or at the last key, the
  *      greatest distance between any two of their fated shifts is more than half a radius (FATE.split); a split grain takes ONE star whole (the
  *      heaviest of its four weights, a tie to the lower index): `grainSplit` agrees with the rule worked out here from `starFated`, and a split grain is
@@ -200,9 +203,11 @@ for (const [name, ta, tb] of [['BOTH WITH', 1, 1], ['A AGAINST', -1, 1]]) {
   say(`7 FATE TABLE: W1 is its definition for ${zero + one + mid} stars (${zero} at 0, ${one} at 1, ${mid} eased between)`);
 }
 
-// ---- 8. SPLIT GRAINS (20.12): by spread, one star whole, never further than a cell's width from it ----
+// ---- 8. SPLIT GRAINS (20.12, a setting now, OFF: 20.13): by spread, one star whole, never further than a cell's width from it ----
 {
+  T.FATE.splitOn = true;
   const { tide, fate, discs } = setup(1, 1);
+  T.FATE.splitOn = false;
   const GRAINS = [GR.makeGrains('spiral', 5, R, 10), GR.makeGrains('spiral', 6, R, 10)];
   let kA = 0;
   for (let k = 0; k < tide.keys; k += 1) if (Math.abs(tide.keyF[k] - SW.moments.apo) < Math.abs(tide.keyF[kA] - SW.moments.apo)) kA = k;
@@ -273,6 +278,70 @@ for (const [name, ta, tb] of [['BOTH WITH', 1, 1], ['A AGAINST', -1, 1]]) {
   }
   say(`8 SPLIT GRAINS: ${nSplit} split-grain probes, worst distance from the star it took ${worstOff.toFixed(3)} of its cell's width; share of grains split: host ${shares[0].toFixed(1)}%, visitor ${shares[1].toFixed(1)}% (by fate difference it was 2.7% and 3.7%)`);
   assert.ok(shares[0] > 0 && shares[1] > 0, '8: some grains are split');
+}
+
+// ---- 9. THE LIGHT (20.13) ----
+{
+  const sq = [0, 0, 1, 0, 1, 1, 0, 1];
+  const scaled = (k, c) => c.map((v) => v * k);
+  assert.ok(Math.abs(T.thinLight(sq, scaled(3, sq)) - 1 / 3) < 1e-12, `9: a made-up cell moved to nine times its area gives a third (${T.thinLight(sq, scaled(3, sq))})`);
+  assert.equal(T.thinLight(sq, sq), 1, '9: a cell no larger than it was is not dimmed');
+  assert.equal(T.thinLight(sq, scaled(0.5, sq)), 1, '9: never above 1 (a smaller cell)');
+  const bow = [0, 0, 1, 1, 1, 0, 0, 1]; // a folded cell: its two triangles' signed areas cancel
+  assert.ok(Math.abs(T.thinLight(sq, scaled(1.5, bow)) - Math.sqrt(1 / 2.25)) < 1e-9, `9: a folded cell's areas are taken WITHOUT sign (${T.thinLight(sq, scaled(1.5, bow)).toFixed(4)})`);
+  assert.equal(T.thinLight(sq, scaled(Math.sqrt(200), sq)), 0, '9: under 0.08 the grain is not drawn');
+  assert.equal(T.thinLight(sq, [0, 0, 0, 0, 0, 0, 0, 0]), 1, '9: a cell with no area now is not thinner');
+  // a lone disc's light is 1 everywhere, at every moment
+  const A = disc({ seed: 5 });
+  const lone = make(A, disc({ seed: 6, mass: 0 }));
+  const loneFate = T.fateOf(lone, { pass1: P1, pass2: P2, apo: SW.moments.apo });
+  const out4 = [0, 0, 0, 0];
+  for (const f of MOMENTS) for (let k = 0; k < 40; k += 1) {
+    T.tideFated(lone, loneFate, f, 0, R * (0.05 + 0.95 * ((k * 0.381966) % 1)), (k * 2.399963) % TAU, out4);
+    assert.ok(Math.abs(out4[3] - 1) < 1e-9, `9: a lone disc's light is 1 (moment ${f}, grain ${k}: ${out4[3]})`);
+  }
+  // a disturbed pair: never above 1, never below 0, no step at a key; the share dimmed is printed
+  const { tide, fate } = setup(1, 1);
+  const GRAINS = [GR.makeGrains('spiral', 5, R, 10), GR.makeGrains('spiral', 6, R, 10)];
+  const e = 1e-7;
+  let worstStep = 0;
+  let stepProbes = 0;
+  for (const f of [0.335, 0.429, FOLD]) {
+    let n = 0;
+    let dim = 0;
+    let half = 0;
+    let off = 0;
+    for (const d of [0, 1]) {
+      for (let g = 0; g < GRAINS[d].n; g += 7) {
+        const x = GRAINS[d].x[g];
+        const z = GRAINS[d].z[g];
+        T.tideFated(tide, fate, f, d, Math.hypot(x, z), Math.atan2(z, x), out4);
+        assert.ok(out4[3] >= 0 && out4[3] <= 1, `9: the light is between 0 and 1 (${out4[3]})`);
+        n += 1;
+        if (out4[3] < 0.999) dim += 1;
+        if (out4[3] < 0.5) half += 1;
+        if (out4[3] === 0) off += 1;
+      }
+    }
+    say(`9 LIGHT at ${f.toFixed(3)}: of ${n} real grains, ${(100 * dim / n).toFixed(1)}% are dimmed at all, ${(100 * half / n).toFixed(1)}% below half light, ${(100 * off / n).toFixed(1)}% not drawn (under ${T.FATE.thin.least})`);
+  }
+  for (let k = 1; k < tide.keys - 1; k += 3) {
+    const f = tide.keyF[k];
+    for (const d of [0, 1]) for (let g = 0; g < 40; g += 1) {
+      const radius = R * (0.25 + 0.75 * ((g * 0.381966) % 1));
+      const angle = (g * 2.399963) % TAU;
+      const before = T.tideFated(tide, fate, f - e, d, radius, angle, [0, 0, 0, 0])[3];
+      const at = T.tideFated(tide, fate, f, d, radius, angle, [0, 0, 0, 0])[3];
+      const after = T.tideFated(tide, fate, f + e, d, radius, angle, [0, 0, 0, 0])[3];
+      if (before < 0.2 || after < 0.2 || (before === 1 && after === 1)) continue;
+      // a step shows as an asymmetry: the second difference of a smooth light over 1e-7 of a moment is about its curvature x 1e-14
+      const kink = Math.abs(after - 2 * at + before);
+      worstStep = Math.max(worstStep, kink);
+      stepProbes += 1;
+      assert.ok(kink < 2e-6, `9: no step in a grain's light at key ${k} (disc ${d} grain ${g}: ${before} to ${at} to ${after}, second difference ${kink.toExponential(2)})`);
+    }
+  }
+  say(`9 LIGHT: the pure cases hold (nine times the area gives a third; areas without sign; under 0.08 not drawn); a lone disc's light is 1 at ${MOMENTS.length} moments; ${stepProbes} key probes of a dimmed grain, worst second difference over 2e-7 of a moment ${worstStep.toExponential(2)}`);
 }
 
 // ---- 5. THE FILM'S MEASURE: real grains, a true 60 frames a second of the eight-minute event ----
