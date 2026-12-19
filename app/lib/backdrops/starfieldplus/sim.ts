@@ -87,8 +87,8 @@ import {
   type StarSystem,
   type Vec,
 } from './universe';
-import { RATIOS, seen, sunRamp, type Hang, type Ratios } from './stretch';
-import { moonsOf, seenNear, type Anchor } from './spheres';
+import { gearOf, GIANT_MOONS_ROLLS, MOONS_ROLLS, RATIOS, seen, SUN_ROLLS, sunRamp, type Hang, type Ratios } from './stretch';
+import { GIANT_RADIUS, moonsOf, seenNear, type Anchor } from './spheres';
 import {
   addFree,
   clearSandbox,
@@ -284,6 +284,9 @@ export type StarState = {
   sunR: number;
   /** SIZE as the last picture drew it (`0.5 + 0.5 * size`): the sizes `seen` reads (stretch.ts). */
   drawnSize: number;
+  /** SECTION 24: each system's gear (how wide its orbits are drawn, 1 to the true SUN as you roll in) and each world's moon gear (`k * 16 + p`) as the last picture worked them out; NaN: not yet, the true width. */
+  gear: Float32Array;
+  moonGear: Float32Array;
   /** Where on the screen a visit is shown and how much room it has, gliding after the bare patch of desk as windows move. */
   aim: { x: number; y: number; r: number };
   /** POWERS (step 4): what has been done to the universe (`./powers.ts`), and a clock that always runs forward (for what pulses). */
@@ -521,6 +524,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     pickR: new Float32Array(MOST_PICKED),
     sunR: 0,
     drawnSize: 1,
+    gear: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
+    moonGear: new Float32Array(MOST_SYSTEMS * 16).fill(Number.NaN),
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(span),
     clock: 0,
@@ -1077,6 +1082,20 @@ const moonScaleOf = (state: StarState, planet: Planet): number => (moonsIn(state
 /** G2 and G3 are OMEGA's: plain STARFIELDPLUS (frozen) reads 1 whatever the rulers say, as `starsOf` does for STARS. */
 const sunIn = (state: StarState): number => (state.features.omega === true ? RATIOS.SUN : 1);
 const moonsIn = (state: StarState): number => (state.features.omega === true ? RATIOS.MOONS : 1);
+/** One roll's share of a distance (1.25), as the wheel has it. */
+const LOG_ROLL = Math.log(1.25);
+/** SECTION 24: system `k`'s gear as the last picture worked it out (the true width `full` until it has been drawn). */
+const gearOfSystem = (state: StarState, k: number, full: number): number => {
+  const g = k >= 0 ? state.gear[k] : Number.NaN;
+  return g > 0 ? g : full;
+};
+/** SECTION 24: world `p` of system `k`'s moon gear as the last picture worked it out (its true width until then). */
+function moonGearOf(state: StarState, k: number, planet: Planet, system: StarSystem, atFull: boolean): number {
+  const full = moonsOf(planet.radius, moonsIn(state));
+  if (atFull || full === 1) return full;
+  const g = k >= 0 ? state.moonGear[k * 16 + system.planets.indexOf(planet)] : Number.NaN;
+  return g > 0 ? g : full;
+}
 /** The rulers `stretched` hands `seen`: STARS as the camera's numbers have it (G1, `shrinkOf`), the rest as they are. */
 const STRETCH_RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };
 /**
@@ -1109,7 +1128,7 @@ function widenFree(state: StarState, j: number, b: Free, at: Vec): void {
   const sx = system.x + off[j * 3], sy = system.y + off[j * 3 + 1], sz = system.z + off[j * 3 + 2];
   const dx = at.x - sx, dy = at.y - sy, dz = at.z - sz;
   const sunR = sunRadiusOf(state.sb, system, j) * size;
-  const s = sunRamp(Math.sqrt(dx * dx + dy * dy + dz * dz), sunR, RATIOS.SUN);
+  const s = sunRamp(Math.sqrt(dx * dx + dy * dy + dz * dz), sunR, gearOfSystem(state, j, RATIOS.SUN));
   FREE_OWN.x = sx + dx * s;
   FREE_OWN.y = sy + dy * s;
   FREE_OWN.z = sz + dz * s;
@@ -1146,7 +1165,7 @@ const RING_REACH = 2.2;
  * `moon` the moon's from the planet (with OMEGA's moons-out already in it). Every ratio 1 (G0): the very sums as before,
  * (sun + orbit) + moon, so no dot moves. Drawing, the camera's target, the flight's held-back step and the hiding ball all ask here.
  */
-function stretched(state: StarState, system: StarSystem, planet: Planet | null, sx: number, sy: number, sz: number, orbit: Vec, moon: Vec, out: Vec): Vec {
+function stretched(state: StarState, system: StarSystem, planet: Planet | null, sx: number, sy: number, sz: number, orbit: Vec, moon: Vec, out: Vec, atFull = false): Vec {
   const size = state.drawnSize;
   STRETCH_SUN.x = sx;
   STRETCH_SUN.y = sy;
@@ -1155,13 +1174,17 @@ function stretched(state: StarState, system: StarSystem, planet: Planet | null, 
   // radii counted from there. SUN as shipped is 1, where the radius moves nothing and the made one is kept (no cost, no change).
   const sun = sunIn(state);
   const moonsK = moonsIn(state);
-  STRETCH_SUN.radius = sun === 1 ? system.radius * size : sunRadiusOf(state.sb, system, systemIndex(state, system)) * size;
+  const index = sun === 1 && moonsK === 1 ? -1 : systemIndex(state, system);
+  STRETCH_SUN.radius = sun === 1 ? system.radius * size : sunRadiusOf(state.sb, system, index) * size;
+  // SECTION 24: the gears the ramps run at (the camera's own target asks at the full width: where a world will be when you arrive); sizes and the divisor stay the true ones.
+  const gear = sun === 1 || atFull ? sun : gearOfSystem(state, index, sun);
+  const moonGear = moonsK === 1 || planet === null ? moonsK : moonGearOf(state, index, planet, system, atFull);
   // (A planet's own place has no moon offset, so its moons' hang is never read: not worked out.)
   // (Worked out once for a planet and its moons in a row: the same planet, size and OMEGA give the same hang.)
-  if (moon !== NO_MOON && planet !== null && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true) || STRETCH_HUNG.moons !== moonsK)) {
+  if (moon !== NO_MOON && planet !== null && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true) || STRETCH_HUNG.moons !== moonGear)) {
     STRETCH_HUNG.planet = planet;
-    STRETCH_HUNG.moons = moonsK;
-    STRETCH_HANG.moons = moonsK === 1 ? undefined : moonsOf(planet.radius, moonsK);
+    STRETCH_HUNG.moons = moonGear;
+    STRETCH_HANG.moons = moonsK === 1 ? undefined : moonGear;
     STRETCH_HUNG.size = size;
     STRETCH_HUNG.omega = state.features.omega === true;
     const ringEdge = planet.radius * size * (planet.ring ? RING_REACH : 1);
@@ -1177,6 +1200,7 @@ function stretched(state: StarState, system: StarSystem, planet: Planet | null, 
   const frame = IN_FRAME.on || (sun !== 1 && shrinkOf(state) === 1);
   STRETCH_RATIOS.STARS = frame ? 1 : shrinkOf(state);
   STRETCH_RATIOS.SUN = sun;
+  STRETCH_RATIOS.SUNGEAR = gear;
   STRETCH_RATIOS.MOONS = moonsK;
   STRETCH_RATIOS.FRAME = frame && sun !== 1;
   return seen(STRETCH_SUN, orbit, moon, STRETCH_HANG, out, STRETCH_RATIOS);
@@ -1392,7 +1416,8 @@ function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
   if (visit.planet >= 0) {
     const planet = system.planets[visit.planet];
     placeOnOrbit(planet, simTime(state), orbitAt);
-    stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out);
+    // (SECTION 24: at the full width, where the world will be when the camera gets there, whatever its system's gear is now.)
+    stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out, true);
   }
   return out;
 }
@@ -4590,6 +4615,9 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   state.stageAt = state.clock;
   const stageWatching = staged && state.visit !== null && !still;
   const halfDiagonal = Math.hypot(w / 2, h / 2);
+  // SECTION 24: the half view a system's true width fills at its arrival framing (visitDistance's 1.1 of room), and a world's moons at theirs (0.8, RT3's zoomMoons).
+  const gearFrame = Math.min(w, h) / 2 / 1.1;
+  const gearFrameMoons = (Math.min(w, h) / 2) * 0.8;
   let followedAway = Infinity;
   let bracketX = Number.NaN;
   let bracketY = Number.NaN;
@@ -4732,7 +4760,17 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     // and in between a glare that keeps its size on the screen, `bloomStretch`.)
     const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6), gearG);
     if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6) * glowBy, system.radius * glowBy, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
-    const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide)
+    const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
+    // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
+    // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.
+    const sunTrue = sunIn(state);
+    let gearHere = sunTrue;
+    if (sunTrue !== 1) {
+      gearHere = reachOnScreen === Infinity ? sunTrue : gearOf(Math.log(gearFrame / reachOnScreen) / LOG_ROLL, sunTrue, SUN_ROLLS);
+      state.gear[k] = gearHere;
+    }
+    // (Which look it gets goes by its DRAWN size: its true width on the screen as wide as its gear lets the orbits be.)
+    const drawnReach = reachOnScreen * (gearHere / sunTrue);
     // Behind the camera and not reaching round it, or too far: not drawn.
     if (depth < -system.reach * sunIn(state) || gd > farSys) {
       state.lastX[k] = Number.NaN;
@@ -4747,7 +4785,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     const sunInFront = depth > NEAR_PLANE;
     // Its size as its stage shows it (fresh, or off the screen last time: as it is).
     const middleOut = Math.min(1, Math.hypot(where.sx - w / 2, where.sy - h / 2) / halfDiagonal);
-    const stageR = stageSize(state.stageShown, k, reachOnScreen, middleOut, stageDt, stageWatching);
+    const stageR = stageSize(state.stageShown, k, drawnReach, middleOut, stageDt, stageWatching);
     if (k === visiting && bracket > 0 && sunInFront) [bracketX, bracketY] = [where.sx, where.sy];
     // Inside the old reach a sun is a body as it always was (counted, clicked, glowing); past it, a far stage's cell.
     const near = gd <= far;
@@ -4922,7 +4960,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       // FATED CRASHES (CYCLICAL OMEGA's F4): a world fallen into its sun is not drawn (nor picked: picks are what is drawn).
       if (planet.gone === true) continue;
       // The orbit, dotted, once it is a few cells across: more dots the bigger it is on the screen.
-      const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * sunIn(state) * focal) / depth : 400;
+      const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * gearHere * focal) / depth : 400;
       // Under the far stages it fades in from 3 cells across and dims past the old reach (`orbitFade`), never popping out.
       const shownFor = (staged ? orbitFade(orbitOnScreen, near, fade) : 1) * airy;
       if (orbitsShown > 0 && orbitOnScreen > 3 && shownFor > 0.02) {
@@ -4988,6 +5026,12 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       const terra = followed && terrainNow !== null;
       if (followed) projectNear(camera, px, py, pz, w, h, where);
       else project(camera, px, py, pz, w, h, where);
+      // SECTION 24: this world's moon gear, from how near its moons' true width is to filling the view ("a world with its moons": 0.8 of the half view), a giant's in 6 rolls, the rest's in 9.
+      if (moonsIn(state) !== 1 && planet.moons.length > 0) {
+        const trueMoons = moonsOf(planet.radius, moonsIn(state));
+        const reachMoons = where.depth > NEAR_PLANE ? (((planet.moons[planet.moons.length - 1].a + (state.features.omega ? moonsOut(planet, size) : 0)) * trueMoons) * focal) / where.depth : Infinity;
+        state.moonGear[k * 16 + p] = reachMoons === Infinity ? trueMoons : gearOf(Math.log(gearFrameMoons / reachMoons) / LOG_ROLL, trueMoons, planet.radius > GIANT_RADIUS ? GIANT_MOONS_ROLLS : MOONS_ROLLS);
+      }
       if (terra) [where.sx, where.sy, where.depth] = [w / 2, h / 2, Math.hypot(px - camera.x, py - camera.y, pz - camera.z)];
       else if ((followed ? where.depth <= NEAR_LEAST : where.depth < NEAR_PLANE) || where.depth / gearG > farSys || drawn >= MOST_DRAWN) continue;
       if (terra && drawn >= MOST_DRAWN) continue;
@@ -5056,7 +5100,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       s.wz[drawn] = pz;
       drawn += 1;
       const out = state.features.omega ? moonsOut(planet, size) : 0;
-      const moonScale = moonScaleOf(state, planet); // (G3: the moons' rails and halo are drawn that many times as far out: x1 as shipped)
+      const moonScale = moonsIn(state) === 1 ? 1 : moonGearOf(state, k, planet, system, false); // (G3 and SECTION 24: the moons' rails and halo are drawn that many times as far out as the gear has them now: x1 as shipped)
       if (LAYERS.on && k === visiting) {
         // THE ORBIT LAYERS (DESCENT push 3): the moons' rails (the sky's, and the ringed giant's data-only ones), and with
         // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.

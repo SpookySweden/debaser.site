@@ -401,7 +401,7 @@ const framed = { x: 0, y: 0, z: 0 };
 function cellsOf(galaxy: StarState, k: number, x: number, y: number, z: number): number {
   const { camera, w, h } = galaxy;
   // (G2: the orbits drawn SUN times as wide in OMEGA, so the system reaches that many times as far on the screen: `RATIOS.SUN`, 1 until it is on.)
-  const reach = galaxy.systems[k].reach * (galaxy.features.omega === true ? RATIOS.SUN : 1);
+  const reach = galaxy.systems[k].reach * gearOf(galaxy, k);
   // (G1: the sun where the frame draws it, its system at today's size; gear off, as it is.)
   ({ x, y, z } = inFrameOf(galaxy, x, y, z, k, framed));
   const far = Math.hypot(x - camera.x, y - camera.y, z - camera.z);
@@ -546,8 +546,14 @@ function clearOf(galaxy: StarState, values: Values, t: number): number {
  * grain with its planet, which goes out the same way, and its own offset from the planet as it was. SUN 1 (and outside OMEGA): where it was, untouched.
  */
 const grainAt = { x: 0, y: 0, z: 0 };
+/** SECTION 24: system `k`'s width as the last picture drew it (its gear: 1 to the true SUN as you roll in); 1 outside OMEGA or with the true width off. */
+function gearOf(galaxy: StarState, k: number): number {
+  if (galaxy.features.omega !== true) return 1;
+  const g = galaxy.gear[k];
+  return g > 0 ? g : RATIOS.SUN;
+}
 function widened(galaxy: StarState, k: number, home: Home, origins: Float64Array, parent: number, x: number, y: number, z: number): { x: number; y: number; z: number } {
-  const sun = RATIOS.SUN;
+  const sun = gearOf(galaxy, k);
   grainAt.x = x;
   grainAt.y = y;
   grainAt.z = z;
