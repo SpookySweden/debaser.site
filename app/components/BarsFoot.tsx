@@ -512,7 +512,15 @@ export default function BarsFoot({ personal, room }: Props) {
     keep();
     window.addEventListener('resize', keep);
     // The strips along the foot publish how far up they reach on <html>: a bar standing low is lifted when they grow (the other bar docks, the dock rises).
-    const watch = new MutationObserver(keep);
+    // <html>'s style is written by many things (themes, backdrops); only a change of the four reserves matters, and reading them costs nothing, so the layout reads of keep() run only then.
+    const reserves = () => ['--music-top', '--bottom-bar', '--start-bar', '--stream-box'].map((name) => document.documentElement.style.getPropertyValue(name)).join('|');
+    let seen = reserves();
+    const watch = new MutationObserver(() => {
+      const now = reserves();
+      if (now === seen) return;
+      seen = now;
+      keep();
+    });
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     return () => {
       window.removeEventListener('resize', keep);
