@@ -10,6 +10,8 @@ const { join } = require('node:path');
 const KEY = 'debaser.media.feed-assumption.v1';
 let store = new Map();
 let mode = 'works';
+const tabListeners = {};
+const fromAnotherTab = (event) => [...(tabListeners.storage ?? [])].forEach((fn) => fn(event));
 global.window = {
   localStorage: {
     getItem: (key) => {
@@ -21,8 +23,13 @@ global.window = {
       store.set(key, value);
     },
   },
-  addEventListener() {},
-  removeEventListener() {},
+  // A real registry, so another tab's `storage` event can be fired at it.
+  addEventListener(type, fn) {
+    (tabListeners[type] ??= new Set()).add(fn);
+  },
+  removeEventListener(type, fn) {
+    tabListeners[type]?.delete(fn);
+  },
 };
 const a = require(join(__dirname, 'out-feed-assumption', 'lib', 'web', 'feed-assumption.js'));
 
@@ -71,6 +78,22 @@ step('a store that refuses the write still holds the choice for the visit; a lat
 });
 step("the server's first draw is BALANCED", () => {
   assert.equal(a.serverAssumption(), 'balanced');
+});
+
+step('another tab\'s choice is heard: its storage event for the key reaches a subscriber, another key does not, a cleared store does, and a subscriber that left hears nothing', () => {
+  let heard = 0;
+  const off = a.subscribeToAssumption(() => (heard += 1));
+  assert.equal(tabListeners.storage?.size, 1, 'the subscriber listens for storage events');
+  fromAnotherTab({ key: KEY });
+  assert.equal(heard, 1);
+  fromAnotherTab({ key: 'some.other.key' });
+  assert.equal(heard, 1, 'a different key is not ours');
+  fromAnotherTab({ key: null });
+  assert.equal(heard, 2, 'a cleared store is');
+  off();
+  assert.equal(tabListeners.storage?.size, 0, 'leaving takes the listener away');
+  fromAnotherTab({ key: KEY });
+  assert.equal(heard, 2);
 });
 
 console.log(`${steps} steps passed`);

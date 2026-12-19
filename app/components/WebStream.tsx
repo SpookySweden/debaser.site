@@ -1403,7 +1403,7 @@ export default function WebStream() {
       ) : null}
 
       {browsing && list.shown.length > 0 && (mixed === null || mixed.length > 0) ? <p className="text-label font-bold text-ink-quiet">PICKED FOR YOU</p> : null}
-      {sectionNow !== null && foldedAll !== null && foldedAll.length > 0 ? <FeedSections counts={sectionNow} section={section} onSection={setSection} assumption={assumption} onAssumption={(next) => { setSection('all'); setAssumption(next); }} /> : null}
+      {sectionNow !== null && foldedAll !== null && foldedAll.length > 0 ? <FeedSections counts={sectionNow} section={section} onSection={setSection} assumption={assumption} onAssumption={(next) => { setSection('all'); setAssumption(next); }} withAssumption={assumption !== 'balanced' || (historyUsed ?? []).length > 0} /> : null}
       {foldedShown !== null && foldedShown.length === 0 && section !== 'all' ? <p className="text-label font-bold text-ink-quiet" data-feed-section-empty>NOTHING IN THIS SECTION ON SCREEN YET. LOAD MORE, OR PRESS [ ALL ].</p> : null}
       {list.shown.length === 0 ? null : (
         <ul className={viewListClass(view)} aria-label={picksOrdered ? 'Items picked for you' : shown.kind === 'stream' ? 'Items, newest first' : `Results, ${list.order.kind === 'turns' ? 'each site in turn' : list.order.dir === 'asc' ? 'oldest first' : 'newest first'}`}>

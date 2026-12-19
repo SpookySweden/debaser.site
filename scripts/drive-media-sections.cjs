@@ -145,6 +145,21 @@ const OF_LANE = { you: 'picked', new: 'new', youtube: 'youtube', people: 'commun
   await sleep(1800);
   check((await page.getAttribute('[data-feed-assumption="balanced"]', 'aria-pressed')) === 'true' && (await newRows()) === before, 'BALANCED puts the feed back as it was', JSON.stringify({ now: await newRows(), before }));
 
+  console.log('S3b. a reader with nothing played');
+  {
+    const fresh = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await fresh.route(/supabase\.(co|in)\//, (route) => route.abort());
+    await fresh.addInitScript(() => window.localStorage.setItem('debaser.tour.v2', 'skipped'));
+    const visitor = await fresh.newPage();
+    await visitor.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded', timeout: 180000 });
+    await visitor.waitForSelector('[data-feed-sections]', { timeout: 180000 }).catch(() => undefined);
+    await sleep(2500);
+    const keysThere = (await visitor.locator('[data-feed-section]').count()) > 0;
+    check(keysThere, 'with nothing played the section keys are still there');
+    check((await visitor.locator('[data-feed-assumption]').count()) === 0, 'but THE FEED ASSUMES keys are not (there is nothing played for it to assume from)');
+    await fresh.close();
+  }
+
   console.log('S4. 390 wide');
   await page.setViewportSize({ width: 390, height: 844 });
   await sleep(1500);
