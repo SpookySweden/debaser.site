@@ -35,7 +35,7 @@ function seed({ sky }) {
   if (!/^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return;
   const set = (key, value) => localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
   set('debaser.site.backdrop.v3', sky);
-  set('debaser.site.backdrop.cyclical.v1', { detail: 'high', minutes: 10 });
+  set('debaser.site.backdrop.cyclical.v1', { detail: 'high', minutes: 60 });
   set('debaser.site.theme.v3', 'signal');
   set('debaser.lost-account.never.v1', '1');
   set('debaser.tour.v2', 'skipped');
@@ -62,6 +62,8 @@ async function open(browser, sky, by) {
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
   await page.locator('[data-hide-window-key]').first().click({ timeout: 15000 }).catch(() => {});
+  // (The PRIVACY card a new account is shown would take the first ESC: one ESC does one thing.)
+  await page.getByText('KEEP THESE SETTINGS').first().click({ timeout: 4000 }).catch(() => {});
   await page.mouse.move(WIDE / 2, TALL - 40);
   await sleep(1500);
   /** A key or a switch of the sky's settings, pressed where it is. */
@@ -80,14 +82,18 @@ async function open(browser, sky, by) {
 /** Round the planets until one has a storm named, then the ride. */
 async function rideOne(sky, { page, key, tags, errors }) {
   let named = [];
-  for (let n = 0; n < 12 && named.length === 0; n += 1) {
-    if (n % 6 === 0) {
+  for (let n = 0; n < 8 && named.length === 0; n += 1) {
+    if (n % 8 === 0) {
       await key('big');
       await sleep(7000);
     }
     await key('follow');
-    await page.waitForFunction(() => [...document.querySelectorAll('[data-storm-tag]')].some((el) => Number(el.style.opacity) > 0.65), null, { timeout: 16000, polling: 250 }).catch(() => {});
-    named = (await tags()).filter((tag) => tag.seen > 0.65);
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-storm-tag]')].some((el) => Number(el.style.opacity) > 0.65), null, { timeout: 40000, polling: 250 }).catch(() => {});
+    const all = await tags();
+    if (n === 0 || n === 3 || n === 7) await page.screenshot({ path: join(SHOTS, `${sky}-round-${n}.png`) });
+    console.log('   title:', await page.evaluate(() => document.querySelector('[data-cyclical-title]')?.textContent ?? ''));
+    console.log(`  (round ${n}: ${all.length} names in the page: ${all.map((tag) => `${tag.words}:${tag.seen}`).join(' ')})`);
+    named = all.filter((tag) => tag.seen > 0.65);
   }
   if (!say(named.length > 0, `${sky}: a planet followed has a storm named (${named.map((tag) => `${tag.words} at ${Math.round(tag.x)},${Math.round(tag.y)} ${tag.size}`).join('; ')})`)) return;
   // Nearer, as he would, so the ring is plain to see.
@@ -117,9 +123,20 @@ async function rideOne(sky, { page, key, tags, errors }) {
   await sleep(6000);
   await page.screenshot({ path: join(SHOTS, `${sky}-3-backwards.png`) });
   await key('backwards');
+  await sleep(1500);
   await page.keyboard.press('Escape');
   const free = await page.waitForFunction(() => document.querySelector('[data-storm-riding]') === null, null, { timeout: 4000, polling: 50 }).then(() => true, () => false);
   say(free, `${sky}: ESC lets go`);
+  if (!free) {
+    for (let n = 1; n <= 3; n += 1) {
+      await page.keyboard.press('Escape');
+      const gone = await page.waitForFunction(() => document.querySelector('[data-storm-riding]') === null, null, { timeout: 3000, polling: 50 }).then(() => true, () => false);
+      console.log(`   ESC number ${n + 1}: ${gone ? 'let go' : 'still riding'}`);
+      if (gone) break;
+    }
+    console.log('   still:', JSON.stringify(await tags()), JSON.stringify(await page.evaluate(() => ({ windows: [...document.querySelectorAll('[data-dock-window]')].map((el) => el.dataset.dockWindow), active: document.activeElement?.tagName }))));
+    await page.screenshot({ path: join(SHOTS, `${sky}-4-esc.png`) });
+  }
   say(errors.length === 0, `${sky}: no page error (${errors.join(' | ')})`);
 }
 
@@ -128,12 +145,12 @@ async function main() {
   try {
     console.log('CYCLICAL OMEGA, at his setup');
     // A third of the way through a ten-minute cycle.
-    const cycle = 10 * 60_000;
+    const cycle = 60 * 60_000; // an hour a cycle, begun at 0.62: EVENT HORIZON, 14 minutes of it (a ten-minute one ended mid-drive and its young, unlit galaxies had no weather to see)
     const { execFileSync } = require('node:child_process');
     const OUT = join('Temp', 'weather', 'cycle-out');
     execFileSync(process.execPath, [join('node_modules', 'typescript', 'bin', 'tsc'), 'app/lib/backdrops/cyclical/cycle.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--skipLibCheck'], { stdio: 'inherit' });
     const C = require(join(process.cwd(), OUT, 'cycle.js'));
-    const by = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 10).n + 1.3) * cycle - Date.now();
+    const by = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1.62) * cycle - Date.now();
     const omega = await open(browser, 'cyclical', by);
     const title = () => omega.page.evaluate(() => document.querySelector('[data-cyclical-title]')?.textContent ?? '');
     await omega.page.mouse.move(WIDE / 2, TALL / 2);
