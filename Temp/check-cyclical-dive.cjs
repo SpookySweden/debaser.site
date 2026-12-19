@@ -1831,14 +1831,17 @@ const rolledOut = (state, values, env, most = 80) => {
   engine.action(state, EW.EDIT_FOLLOW, v, env);
   {
     const cam = galaxy.camera;
-    const to = { x: pf.x - cam.x, y: pf.y - cam.y, z: pf.z - cam.z };
+    // (TRUE BODIES, 2026-12-19: the camera is held on where the world is DRAWN, which the widened orbits move from where it is: `freePlace`.)
+    const shown = ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
+    const to = { x: shown.x - cam.x, y: shown.y - cam.y, z: shown.z - cam.z };
     const d = Math.hypot(to.x, to.y, to.z);
     const ahead = (Math.sin(cam.yaw) * Math.cos(cam.pitch) * to.x + Math.sin(cam.pitch) * to.y + Math.cos(cam.yaw) * Math.cos(cam.pitch) * to.z) / d;
     // As far off as a visit to the planet stands (sim.ts visitDistance: 3.5 of its radii and a little, to fit the screen).
     const away = ((pf.r * 3.5 + 0.3) * cam.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
     ok(live.hold.id === pid && ahead > 1 - 1e-9 && Math.abs(d - away) < 1e-9 * away, `F1: FOLLOW holds the camera on ${pid}, ${d.toFixed(2)} off (a visit's stand), looking straight at it`);
     for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
-    const off = Math.hypot(cam.x - pf.x - live.hold.dx, cam.y - pf.y - live.hold.dy, cam.z - pf.z - live.hold.dz);
+    const kept = ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
+    const off = Math.hypot(cam.x - kept.x - live.hold.dx, cam.y - kept.y - live.hold.dy, cam.z - kept.z - live.hold.dz);
     ok(pf.alive && off < 1e-9, 'F1: and keeps it there as it moves (60 steps)');
     // (The camera put back on the sun's hold, where the rest of this section expects it.)
     live.hold = sunHold;
@@ -1957,10 +1960,12 @@ const rolledOut = (state, values, env, most = 80) => {
   ok(Math.abs(sun.m - madeSun.mass * 1.5) < 1e-9 * madeSun.mass, 'F4: and its sun goes into the sky as heavy as it was drawn');
   const pf = live.bound.get(pid);
   const cam = galaxy.camera;
-  const rel = { x: cam.x - pf.x, y: cam.y - pf.y, z: cam.z - pf.z, yaw: cam.yaw, pitch: cam.pitch };
+  const shownAt = () => ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
+  const rel = { x: cam.x - shownAt().x, y: cam.y - shownAt().y, z: cam.z - shownAt().z, yaw: cam.yaw, pitch: cam.pitch };
   const sunFrom = { x: sun.x, y: sun.y, z: sun.z };
   for (let n = 0; n < 600; n += 1) engine.step(state, v, env);
-  const off = Math.hypot(cam.x - pf.x - rel.x, cam.y - pf.y - rel.y, cam.z - pf.z - rel.z);
+  const nowShown = shownAt();
+  const off = Math.hypot(cam.x - nowShown.x - rel.x, cam.y - nowShown.y - rel.y, cam.z - nowShown.z - rel.z);
   const sunMoved = Math.hypot(sun.x - sunFrom.x, sun.y - sunFrom.y, sun.z - sunFrom.z);
   engine.render(state, v, px, palette, env);
   ok(pf.alive && off < 1e-9 && cam.yaw === rel.yaw && cam.pitch === rel.pitch, `F1: 600 steps on, ${pid}'s place against the camera is the same to a hair (off ${off.toExponential(1)}; the sun moved ${sunMoved.toFixed(3)}; held on ${live.hold?.id})`);
@@ -1973,7 +1978,8 @@ const rolledOut = (state, values, env, most = 80) => {
   pf.vx = sun.vx;
   pf.vy = sun.vy;
   pf.vz = sun.vz;
-  const camWas = { x: pf.x + live.hold.dx, y: pf.y + live.hold.dy, z: pf.z + live.hold.dz };
+  const lastShown = ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
+  const camWas = { x: lastShown.x + live.hold.dx, y: lastShown.y + live.hold.dy, z: lastShown.z + live.hold.dz };
   for (let n = 0; n < 10 && pf.alive; n += 1) engine.step(state, v, env);
   const jump = Math.hypot(cam.x - camWas.x, cam.y - camWas.y, cam.z - camWas.z);
   const far = Math.hypot(cam.x - sun.x, cam.y - sun.y, cam.z - sun.z);
