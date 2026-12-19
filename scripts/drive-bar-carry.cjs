@@ -311,8 +311,8 @@ async function carryDisplay(page, from, toSelector) {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   const items = [mk('drive-sound-a', 'audio', 'audio/mpeg', SOUND, 'Driven Sound A with a long title that is nowhere near short enough for half of the screen'), mk('drive-video', 'video', 'video/webm', VIDEO, 'A Driven Video')];
-  const SOUND_B = SOUND + '?room=1';
-  const SOUND_C = SOUND + '?room=2';
+  const SOUND_B = SOUND.replace('.mp3', '-b.mp3');
+  const SOUND_C = SOUND.replace('.mp3', '-c.mp3');
   const items12 = [items[0], mk('drive-sound-b', 'audio', 'audio/mpeg', SOUND_B, 'Driven Sound B'), mk('drive-sound-c', 'audio', 'audio/mpeg', SOUND_C, 'Driven Sound C'), items[1]];
   const watchAudios = () => {
     const Native = window.Audio;
@@ -333,6 +333,7 @@ async function carryDisplay(page, from, toSelector) {
     await ctx.addInitScript(watchAudios);
     if (initial) await ctx.addInitScript(initial);
     await ctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+    await ctx.route(SOUND.replace('.mp3', '-?.mp3'), (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
     if (THEME !== null) await ctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
     const page = await ctx.newPage();
     page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
@@ -396,7 +397,7 @@ async function carryDisplay(page, from, toSelector) {
     await waitFor(async () => { const x = await foot(page); return x !== null && x.bars === 'both' ? x : null; }, 60);
     // A song put on the room by its own window's shelf (the host's press), PLAY NOW: it takes the room's screen from the video at once, so the room holds a song of ours and not the autoplay's pick.
     check(await sendSong(page, 'Driven Sound B', 'play-now'), "a song is put on in the room (the host's own press)");
-    const two = await waitFor(async () => { const a = await audiosOf(page); return a.filter((x) => !x.paused).length >= 2 && sounding(a, 'room=1') ? a : null; }, 150);
+    const two = await waitFor(async () => { const a = await audiosOf(page); return a.filter((x) => !x.paused).length >= 2 && sounding(a, '-b.mp3') ? a : null; }, 150);
     if (two === null) {
       // Not a failure of the carry: the mock room would not hold a song (UP NEXT's autoplay took its screen after the video), so the swap itself cannot be driven here.
       // A skipped swap is not a pass: a green drive has to mean the swap, UNDO and the send key were really pressed.
@@ -407,7 +408,7 @@ async function carryDisplay(page, from, toSelector) {
     if (two === null) console.log('  -- the room bar said:', JSON.stringify(await page.evaluate(() => (document.querySelector('[data-stream-bar]')?.textContent ?? '').replace(/\\s+/g, ' ').slice(0, 300))));
     const before = await audiosOf(page);
     const mineBefore = await personalSrc(page);
-    check(/t-rex-roar\.mp3$/.test(mineBefore) && sounding(before, 'room=1'), 'your song plays on the personal bar and the room has its own', JSON.stringify({ mineBefore, before }));
+    check(/t-rex-roar\.mp3$/.test(mineBefore) && sounding(before, '-b.mp3'), 'your song plays on the personal bar and the room has its own', JSON.stringify({ mineBefore, before }));
     await shot(page, 'carry-2-before.png');
     await carryDisplay(page, 'personal', '[data-bar-slot="room"] [data-bar-body]');
     const mid = await waitFor(async () => { const n = await noteOf(page); return n !== null ? n : null; }, 20);
