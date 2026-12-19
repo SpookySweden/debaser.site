@@ -283,6 +283,20 @@ async function names(browser) {
       const list = await unnamed(page);
       const fresh = list.filter((line) => !seen.has(line.replace(/ at \d+,\d+ \d+x\d+$/, '')));
       for (const line of list) seen.add(line.replace(/ at \d+,\d+ \d+x\d+$/, ''));
+      if (spot.walk && spot === PAGES.find((one) => one.walk)) {
+        // The instrument proved: a key made ringless on purpose, first in the page, must be listed, or a clean walk means nothing.
+        await page.evaluate(() => {
+          const probe = document.createElement('button');
+          probe.type = 'button';
+          probe.textContent = 'RING PROBE';
+          probe.setAttribute('data-ring-probe', '');
+          probe.style.cssText = 'outline:none !important;box-shadow:none !important;position:fixed;left:0;top:0;z-index:99999';
+          document.body.prepend(probe);
+        });
+        const probed = await ringless(page);
+        check(probed.bare.some((line) => line.includes('data-ring-probe')), 'the keyboard walk lists a key with no ring (a probe key put in the page)', `${probed.bare.length} listed`);
+        await page.evaluate(() => document.querySelector('[data-ring-probe]')?.remove());
+      }
       if (spot.walk) {
         const walked = await ringless(page);
         check(walked.bare.length === 0 && walked.reached > 3, `${spot.name}: the keyboard reaches ${walked.reached} keys and each shows a ring`, walked.bare.length ? `${walked.bare.length} bare` : '');
