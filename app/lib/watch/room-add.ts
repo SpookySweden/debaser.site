@@ -38,6 +38,14 @@ async function ownRoomWritten(roomId: string): Promise<void> {
   if (!(await session.ensureMade())) throw new Error('YOUR ROOM COULD NOT BE SAVED. TRY AGAIN.');
 }
 
+/**
+ * Whether an add goes straight into the queue: a crown's `straight` key, or any add in your own room, or to a blank screen (and only for somebody who may arrange
+ * the queue). The window's words ("[ + ADD ] puts it ...") and the add itself read this one rule, so what the key says it does is what it does.
+ */
+export function addGoesToQueue(read: AddContext['read'], arrange: boolean, straight: boolean): boolean {
+  return (straight || read.room.origin === 'music' || screenIsBlank(read.room, read.queue)) && arrange;
+}
+
 /** One add: onto your own list, or (`straight`, a crown's key) into the queue. Drawn at once; null signed out. */
 export async function putInRoom({ read, userId, live }: AddContext, what: { mediaItemId: string } | { link: WatchLink }, straight: boolean): Promise<AddedWords | null> {
   if (userId === null) return null;
@@ -52,7 +60,7 @@ export async function putInRoom({ read, userId, live }: AddContext, what: { medi
   }
   // A blank screen (the three keys) takes what is added straight into the queue, so it starts at once (Luke, 2026-11-16:
   // "it plays, no skip needed first"). Only for somebody who may arrange the queue: anybody else's still waits for a crown.
-  const inQueue = (straight || ownRoom || screenIsBlank(read.room, read.queue)) && rights.arrange;
+  const inQueue = addGoesToQueue(read, rights.arrange, straight);
   await ownRoomWritten(roomId);
   // A visitor's own room lives in their browser (SPEC-rooms-queues.md); every other room is the site's.
   const entry = await repositoryFor(roomId).addToQueue({ roomId, addedBy: userId, position: nextQueuePosition(read.queue), inQueue, ...what });
@@ -71,7 +79,7 @@ export async function putSeriesInRoom({ read, userId, live }: AddContext, title:
     const refusal = links.map(soloRefusal).find((reason) => reason !== null) ?? null;
     if (refusal !== null) throw new Error(refusal);
   }
-  const inQueue = (straight || ownRoom || screenIsBlank(read.room, read.queue)) && rights.arrange;
+  const inQueue = addGoesToQueue(read, rights.arrange, straight);
   await ownRoomWritten(roomId);
   const entries = await repositoryFor(roomId).addSeriesToQueue({ roomId, addedBy: userId, position: nextQueuePosition(read.queue), inQueue, seriesTitle: title, links });
   for (const entry of entries) applyLocalChange(roomId, { kind: 'entry', entry });
