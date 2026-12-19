@@ -186,7 +186,10 @@ const brief = (p) => JSON.stringify({ ...p, landed: p.landed?.slice(0, 2), onwar
 say(`pick: off ${brief(p0)}`);
 say(`pick: on  ${brief(p1)}`);
 ok(p0.none !== true && p1.none !== true, '1. a sun alone near the middle to press on, both ways');
-ok(p1.ruled === K0 && p0.ruled === -1, `1. the gear on puts the visit in its sun's ruler (${p1.ruled}), off in the galaxy's (${p0.ruled})`);
+// (Moved, section 24: the true sun width is always on in OMEGA, so with the STARS gear off a sun's visit is still in its own ruler, SUN times as far
+// (sim.ts `starsOf`); only with the true width off too is it in the galaxy's.)
+const offRuled = SR.RATIOS.SUN !== 1 ? K0 : -1;
+ok(p1.ruled === K0 && p0.ruled === offRuled, `1. the gear on puts the visit in its sun's ruler (${p1.ruled}), off in ${offRuled < 0 ? "the galaxy's" : "its sun's, at the true width"} (${p0.ruled})`);
 ok(p0.took && p1.took && p0.followed === p0.j && p1.followed === p1.j && p0.j === p1.j, `1. THE PICK: the press follows the sun under it, the same one both ways (off ${p0.followed}/${p0.j}, on ${p1.followed}/${p1.j})`);
 ok(p0.drift < 3 && p1.drift < 3, `1. it stays on the cell it was pressed at as the road flies in (off ${p0.drift.toFixed(2)}, on ${p1.drift.toFixed(2)} cells)`);
 ok(p0.before > 0.05 && Math.abs(p1.before - p0.before) < 0.01 && Math.abs(p1.after - p0.after) < 0.01, `1. the roll before the pick and just after it is the gear off's (off ${p0.before.toFixed(4)} then ${p0.after.toFixed(4)}, on ${p1.before.toFixed(4)} then ${p1.after.toFixed(4)})`);
