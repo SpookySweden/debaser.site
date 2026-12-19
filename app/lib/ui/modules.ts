@@ -2,6 +2,7 @@ import { NAME_COLOURS } from '../profile/name-colours';
 import { contrastRatio } from './colour';
 import { DYES } from './themes';
 import type { Explanation } from './explain';
+import { parseBarChoices, type BarChoices } from './bar-choices';
 import { parseDockChoices, type DockChoices } from './dock';
 
 /**
@@ -138,6 +139,8 @@ export type ModuleChoices = {
   colours: Partial<Record<ModuleKey, string>>;
   /** THE DOCK's buttons hidden or ticked on (SPEC-dock.md, `./dock.ts`); absent until somebody changes one. Saved with the rest. */
   dock?: DockChoices;
+  /** Where the player bars float and how wide (SPEC-player-bars.md, step 3, `./bar-float.ts`); absent until a bar is plucked. Saved with the rest. */
+  bars?: BarChoices;
 };
 
 export const NO_CHOICES: ModuleChoices = { on: {}, colours: {} };
@@ -160,6 +163,8 @@ export function parseModuleChoices(stored: unknown): ModuleChoices {
   // THE DOCK's ticks ride in the same saved choices (one small jsonb, `user_modules`), so no new table or column (SPEC-dock.md).
   const dock = parseDockChoices((stored as { dock?: unknown }).dock);
   if (Object.keys(dock).length > 0) result.dock = dock;
+  const bars = parseBarChoices((stored as { bars?: unknown }).bars);
+  if (Object.keys(bars).length > 0) result.bars = bars;
   return result;
 }
 

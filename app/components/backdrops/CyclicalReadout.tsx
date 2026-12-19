@@ -9,6 +9,7 @@ import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-
 import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
 import { backdropValues, backdropWindowState, subscribeToBackdropScenes, subscribeToBackdropWindow } from '../../lib/backdrops/store';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
+import Contained from '../Contained';
 import CyclicalLabel from './CyclicalLabel';
 import CyclicalMarks from './CyclicalMarks';
 import OmegaInspect from './OmegaInspect';
@@ -84,11 +85,11 @@ export default function CyclicalReadout() {
   if (!ours) return null;
   const extras = (
     <>
-      <SandboxStrip minutes={minutes} />
-      <HomeArrival minutes={minutes} />
-      <CyclicalLabel />
-      <CyclicalMarks />
-      <OmegaInspect />
+      <Contained name="OMEGA's SANDBOX strip"><SandboxStrip minutes={minutes} /></Contained>
+      <Contained name="OMEGA's HOME panel"><HomeArrival minutes={minutes} /></Contained>
+      <Contained name="OMEGA's hover label"><CyclicalLabel /></Contained>
+      <Contained name="OMEGA's crash marks"><CyclicalMarks /></Contained>
+      <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>
     </>
   );
   if (!shown || now === null) return extras;
