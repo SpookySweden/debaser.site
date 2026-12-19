@@ -2122,7 +2122,10 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   if (state.portrait !== null) {
     Object.assign(state.outer.sun, target);
     const left = road ? 1 : 1 - aimOf(outside);
-    [target.x, target.y, target.z] = [target.x * left, target.y * left, target.z * left];
+    // (G1: the middle where the frame draws it; in a system's ruler, its g times as far from that sun. The gear off: 0, 0, 0.)
+    const f = state.ruler.of >= 0 ? rulerAt(state, state.ruler.of) : null;
+    const [mx, my, mz] = f === null ? [0, 0, 0] : [f.x * (1 - state.ruler.g), f.y * (1 - state.ruler.g), f.z * (1 - state.ruler.g)];
+    [target.x, target.y, target.z] = [mx + (target.x - mx) * left, my + (target.y - my) * left, mz + (target.z - mz) * left];
   }
   // SKYLINE: never nearer a planet's middle than SKYLINE radii (a bare patch of desk growing would otherwise bring it in).
   const radius = visit.planet >= 0 ? radiusOf(state, visit, values) : 0;
