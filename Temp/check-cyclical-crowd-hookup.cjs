@@ -185,12 +185,36 @@ function crowdCells(it, tag) {
   const path0 = made.grains.a.slice(0, made.grains.count);
   const sun = it.throwSun();
   let most = 0;
+  // (TRUE BODIES, SECTION 24: an awake grain is drawn through the same law as a sleeping one, so it is not drawn somewhere else the frame it wakes or falls asleep: each awake grain's dot is, in the
+  // next picture, near where some dot of the last was, as far as it is from its sun.)
+  let prevDots = null;
+  let jump = 0;
+  let awakeSeen = 0;
   for (let n = 0; n < 60 * 12 && sun.alive; n += 1) {
     it.step();
+    HOOK.crowdDots(it.crowd, it.galaxy, O.galaxyValues(it.state, it.v));
+    const dots = it.galaxy.dots;
+    if (dots !== null && dots !== undefined) {
+      const cur = [];
+      for (let d = 0; d < dots.count; d += 1) cur.push([dots.x[d], dots.y[d], dots.z[d]]);
+      const awake = Math.min(it.crowd.light.count, cur.length);
+      if (prevDots !== null && prevDots.length > 0) {
+        const [sx, sy, sz] = [it.system.x + it.galaxy.sb.off[it.k * 3], it.system.y + it.galaxy.sb.off[it.k * 3 + 1], it.system.z + it.galaxy.sb.off[it.k * 3 + 2]];
+        for (let a = cur.length - awake; a < cur.length; a += 1) {
+          let nearest = Infinity;
+          for (const p of prevDots) nearest = Math.min(nearest, Math.hypot(cur[a][0] - p[0], cur[a][1] - p[1], cur[a][2] - p[2]));
+          const away = Math.max(0.5, Math.hypot(cur[a][0] - sx, cur[a][1] - sy, cur[a][2] - sz));
+          jump = Math.max(jump, nearest / away);
+          awakeSeen += 1;
+        }
+      }
+      prevDots = cur;
+    }
     most = Math.max(most, it.crowd.light.count);
     if (Math.hypot(sun.x - it.system.x, sun.y - it.system.y, sun.z - it.system.z) > it.system.reach * 4) break;
   }
   ok(most > 20, `3: a sun thrown through a system wakes its crowd (${most})`);
+  ok(awakeSeen > 100 && jump < 0.3, `3: an awake grain is drawn where the last picture had it, through the same law as a sleeping one (the biggest jump ${jump.toFixed(3)} of its distance from the sun, ${awakeSeen} looks)`);
   const grains = engine.meters(it.state, it.v, it.env).find((r) => r.id === 'galaxy-grains');
   ok(grains !== undefined && grains.value === it.crowd.light.count, '3: the reading is the grains awake');
   const says = (bodies, grains) => RD.galaxyLines([{ id: 'galaxy-live', value: bodies }, { id: 'galaxy-grains', value: grains }]).live;

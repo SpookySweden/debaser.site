@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { PLATE, PLATE_LINK } from '../../lib/ui/controls';
 import { explain, NOTE } from '../../lib/ui/explain';
@@ -21,6 +21,7 @@ import { SendToBarKey } from '../BarDrop';
 import { TwitchSignInNote } from '../TwitchSignInNote';
 import WebDownloadKey from '../WebDownloadKey';
 import { WebDiscussKey } from '../WebBridgeKeys';
+import WatchLaterKey, { OnWatchLater, TakeOutKey } from '../WatchLaterKey';
 import { LetterPlaylistKey } from '../WebRowKeys';
 import { startingEmbed } from '../../lib/web/row-addresses';
 import { AlsoOn, DATE_INK, embedReferrer, EMBED_SANDBOX, lengthOf, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type CardKind } from './card-parts';
@@ -38,6 +39,7 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
   // The uniform frame (16:9, every card alike) unless this card takes its kind's own shape (KindShapes).
   const shape: CardKind = m.kindShapes ? kind : 'video';
   const { item, view, thumb, thumbPlay, queueHalf } = m;
+  const takeOut = useContext(OnWatchLater);
   // A square or tall picture stands whole on a dark matte in the 16:9 frame; YouTube's own pictures carry their bars, so they fill it.
   const fit = shape === 'image' ? 'contain' : view === 'grid' && item.platform !== 'youtube' ? 'auto' : 'cover';
   const queued = queueHalf !== null && queueHalf.words.startsWith('✓');
@@ -70,6 +72,7 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
               18+ · SIGN IN
             </span>
           ) : null}
+          {takeOut !== null ? <TakeOutKey title={item.title} onPress={() => takeOut(item)} className="absolute left-1 top-1" /> : null}
           {/* + QUEUE on the picture's top right while the pointer or the keyboard is on the card (Luke, 2026-12-17: "i actually do want the
               ability to queue when hovering on the video"). One press queues and says so; it never plays. Where there is no pointer to
               hover with, the dots hold it. Always there in the page, so nothing moves when it shows (`[data-queue-hover]` in globals.css). */}
@@ -136,7 +139,7 @@ ${item.description}` : item.title)} className="ml-1.5" />
         aria-label={`More for "${item.title}"`}
         title="More"
         className="shrink-0 cursor-pointer px-1 text-key font-strong leading-none text-ink-quiet hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring max-sm:min-h-tap max-sm:min-w-tap"
-        {...explain('Opens this card\'s keys: queue, play, send to the bar, playlist, letter, download, discuss, feedback and details.', 'Kept behind the dots so the page stays quiet.')}
+        {...explain('Opens this card\'s keys: queue, play, send to the bar, watch later, playlist, letter, download, discuss, feedback and details.', 'Kept behind the dots so the page stays quiet.')}
         data-card-dots
         data-more-keys={moreOpen ? 'open' : 'shut'}
       >
@@ -187,7 +190,7 @@ export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator: 
 const langOf = (item: RowModel['item']): string | undefined => contentLanguage(item) ?? undefined;
 
 /**
- * What the three dots open (Luke, 2026-12-17): + QUEUE, PLAY (or READ), TO BAR, playlist and letter, DOWNLOAD, DISCUSS, the feedback
+ * What the three dots open (Luke, 2026-12-17): + QUEUE, PLAY (or READ), TO BAR, WATCH LATER, playlist and letter, DOWNLOAD, DISCUSS, the feedback
  * keys, DETAILS. In GRID it lies over its own card, from the top of the picture to the foot of the words, and scrolls inside, so no
  * card grows and no neighbour is covered; in the other views it opens under the row. Esc shuts it and the focus goes back to the dots.
  */
@@ -243,6 +246,7 @@ export function CardMore({ m }: { m: RowModel }) {
       {outletKey !== null && link !== null ? <SeeKey href={link} /> : null}
       {floats && playing ? <PipKey id={playId} title={item.title} /> : null}
       {barItem !== null || roomSource !== undefined ? <SendToBarKey title={item.title} onSend={(from) => barDrag.send(from)} /> : null}
+      <WatchLaterKey item={item} link={link} picture={addresses.thumb} />
       {!reading ? <LetterPlaylistKey letter={{ kind: 'web', ref: item.id, title: item.title, picture: addresses.thumb ?? undefined }} playlist={playlistThing} apart /> : null}
       {!reading ? <WebDownloadKey item={item} /> : null}
       {/* The bridges (Phase 5): the item's forum thread, a small pen (M6). */}

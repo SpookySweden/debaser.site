@@ -23,6 +23,8 @@ const PLANTS = {
   'size-by-gear': ['stretch.ts', 'return length / (k.FRAME === true ? k.STARS : k.STARS * k.SUN);', 'return length / (k.FRAME === true ? k.STARS : k.STARS * (k.SUNGEAR ?? k.SUN));', /GEAR: A BODY'S SIZE/],
   'half-height': ['sim.ts', 'gearOf(Math.log((away * arrivalHalf(system, sunTrue, state.drawnSize, gearRoom)) / (system.reach * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);', 'gearOf(Math.log((away * (Math.min(w, h) / 2 / 1.1)) / (system.reach * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);', /GEAR: AT THE ARRIVAL FRAMING/],
   'one-gear': ['sim.ts', '      state.gear[k] = gearHere;', '      state.gear.fill(gearHere);', /GEAR: EVERY SYSTEM/],
+  'marks-at-full': ['sim.ts', 'gearOfSystem(state, k, sun));\n    return inFrameOf(state, sx + dx * s', 'sun);\n    return inFrameOf(state, sx + dx * s', /GEAR: THE SEAM/],
+  'surface-ramp': ['stretch.ts', 'if (!(r > sunRadius)) return 1;', 'if (!(r > sunRadius)) return sun;', /GEAR: A BODY'S SIZE/],
   'clock': ['sim.ts', '      state.gear[k] = gearHere;', '      state.gear[k] = gearHere * (1 + 0.05 * Math.sin(state.t * 3));', /GEAR: NO CLOCK/],
 };
 
@@ -190,6 +192,40 @@ claim('GEAR: NO CLOCK: rolled in, out and in again, the gear and the world are a
   const still = [];
   for (let n = 0; n < 5; n += 1) { for (let m = 0; m < 37; m += 1) frame(); still.push(state.gear[firstSystem]); }
   for (const g of still) near(g, still[0], 1e-6, 'at rest the gear does not move with the clock');
+});
+
+claim('GEAR: THE SEAM: a world, its rail and its crash mark are drawn in the same place at every gear (a point on a world\'s orbit asked of the marks\' seam `inFrameDrawn` is where `planetPlace` draws the world), and a body on its sun\'s surface is drawn on it (touching) at every gear', () => {
+  const { state, frame } = arrived(firstSystem);
+  const system = state.systems[firstSystem];
+  const U = at('universe.ts');
+  for (const n of [14, 10, 6, 2, 0]) {
+    Object.assign(state.visit, { zoom: 1.25 ** n, shown: 1.25 ** n, swing: 0 });
+    for (let i = 0; i < 150; i += 1) frame();
+    for (let p = 0; p < Math.min(3, system.planets.length); p += 1) {
+      const world = { x: 0, y: 0, z: 0 };
+      const mark = { x: 0, y: 0, z: 0 };
+      ST.planetPlace(state, firstSystem, p, world);
+      const orbit = { x: 0, y: 0, z: 0 };
+      U.placeOnOrbit(system.planets[p], ST.simTime(state), orbit);
+      const off = state.sb.off;
+      ST.inFrameDrawn(state, system.x + off[firstSystem * 3] + orbit.x, system.y + off[firstSystem * 3 + 1] + orbit.y, system.z + off[firstSystem * 3 + 2] + orbit.z, firstSystem, mark);
+      const apart = Math.hypot(world.x - mark.x, world.y - mark.y, world.z - mark.z);
+      const scale = Math.max(1e-9, Math.hypot(world.x - system.x, world.y - system.y, world.z - system.z));
+      assert.ok(apart <= 1e-6 * Math.max(1, scale), `n ${n}, world ${p}: its mark is ${apart} from it (gear ${state.gear[firstSystem].toFixed(2)})`);
+    }
+    // a body on the sun's surface is drawn on it: the drawn offset keeps its length
+    const sunR = system.radius * state.drawnSize;
+    const at1 = { x: 0, y: 0, z: 0 };
+    const off = state.sb.off;
+    ST.inFrameDrawn(state, system.x + off[firstSystem * 3] + sunR, system.y + off[firstSystem * 3 + 1], system.z + off[firstSystem * 3 + 2], firstSystem, at1);
+    const base = { x: 0, y: 0, z: 0 };
+    ST.inFrameDrawn(state, system.x + off[firstSystem * 3], system.y + off[firstSystem * 3 + 1], system.z + off[firstSystem * 3 + 2], firstSystem, base);
+    const drawnOut = Math.hypot(at1.x - base.x, at1.y - base.y, at1.z - base.z);
+    const sameAs = { x: 0, y: 0, z: 0 };
+    ST.inFrameOf(state, system.x + off[firstSystem * 3] + sunR, system.y + off[firstSystem * 3 + 1], system.z + off[firstSystem * 3 + 2], firstSystem, sameAs);
+    const plain = Math.hypot(sameAs.x - base.x, sameAs.y - base.y, sameAs.z - base.z);
+    assert.ok(Math.abs(drawnOut - plain) <= 1e-9 * Math.max(1, plain) + 1e-12, `n ${n}: a body on the sun's surface is drawn ${drawnOut} out, the plain frame has ${plain}`);
+  }
 });
 
 console.log(fails.length === 0 ? 'claims: all green' : `claims: ${fails.length} failed`);
