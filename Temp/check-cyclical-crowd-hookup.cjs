@@ -105,6 +105,22 @@ const differing = (a, b) => {
   for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1;
   return n;
 };
+/**
+ * How many cells the crowd itself changes: the picture with it, without it, and with it again. The sky is made afresh every few
+ * pictures drawn, not by the clock (the same moment drawn twice can differ by 20,000 cells, the crowd or no crowd), so a count is
+ * taken only where the two pictures WITH it are the same, dot for dot: nothing but the crowd came and went between them.
+ */
+function crowdCells(it, tag) {
+  const { near } = it.crowd;
+  for (let n = 0; n < 12; n += 1) {
+    const full = it.draw().slice();
+    it.crowd.near = new Map();
+    const bare = it.draw().slice();
+    it.crowd.near = near;
+    if (differing(full, it.draw()) === 0) return differing(full, bare);
+  }
+  throw new assert.AssertionError({ message: `${tag}: one moment drawn over never comes out the same, so the crowd's cells cannot be told` });
+}
 
 // 1. An untouched visit: full, and moving; nothing awake. What is out of sight has no crowd.
 {
@@ -124,13 +140,9 @@ const differing = (a, b) => {
   for (let j = 0; j < Math.min(seen.count, rows.length); j += 1) if (seen.rows[j] === rows[j] && Math.hypot(seen.at[j * 3] - before[j * 3], seen.at[j * 3 + 1] - before[j * 3 + 1], seen.at[j * 3 + 2] - before[j * 3 + 2]) > 1e-4) moved += 1;
   ok(moved > seen.count * 0.8, `1: they go round (${moved} of ${seen.count} in half a second)`);
   // The picture: CROWD on and off are the same picture but for dots of it.
-  const full = it.draw().slice();
+  it.draw();
   ok(it.galaxy.dots !== null && it.galaxy.dots.count === it.crowd.shown, `1: the galaxy is handed each of them once (${it.galaxy.dots?.count})`);
-  const was = it.crowd.near;
-  it.crowd.near = new Map();
-  const bare = it.draw().slice();
-  it.crowd.near = was;
-  const dots = differing(full, bare);
+  const dots = crowdCells(it, '1');
   ok(dots > 250 && dots <= it.crowd.shown, `1: they are drawn, at most one cell each (${dots} cells of ${it.crowd.shown} dots)`);
   // Down in a planet's air there are none.
   const { visit: there } = it.galaxy;
@@ -435,16 +447,12 @@ const differing = (a, b) => {
   try {
     const it = visit(values());
     ok(it.galaxy.ruler.of === it.k && it.galaxy.ruler.g > 1, `13: with the gear on the visit is in its system's ruler (${JSON.stringify(it.galaxy.ruler)})`);
-    const full = it.draw().slice();
+    it.draw();
     const dots = it.galaxy.dots;
     let named = 0;
     for (let i = 0; dots !== null && i < dots.count; i += 1) if (it.crowd.near.has(dots.system?.[i] ?? -1)) named += 1;
     ok(dots !== null && dots.count > 0 && named === dots.count, `13: every dot names its system (${named} of ${dots?.count})`);
-    const was = it.crowd.near;
-    it.crowd.near = new Map();
-    const bare = it.draw().slice();
-    it.crowd.near = was;
-    const drawn = differing(full, bare);
+    const drawn = crowdCells(it, '13');
     ok(drawn > 250 && drawn <= it.crowd.shown, `13: with the gear on they are drawn round their sun as with it off (${drawn} cells of ${it.crowd.shown} dots)`);
     const other = it.galaxy.systems.findIndex((s, j) => j !== it.k && Math.hypot(s.x - it.system.x, s.y - it.system.y, s.z - it.system.z) > 700);
     ST.goTo(it.galaxy, other, O.galaxyValues(it.state, it.v));
