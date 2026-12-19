@@ -19,7 +19,7 @@ export default function PageStopped({ error, place }: { error: unknown; place: s
     if (missingPiece(error)) reloadOnce();
   }, [error, place]);
   return (
-    <main className="flex min-h-dvh items-center justify-center p-4 font-mono">
+    <main className="flex h-dvh items-center justify-center p-4 font-mono">
       <div role="alert" className="frame flex max-w-xl flex-col items-start gap-2 bg-sun-pale p-4 text-ink" data-page-stopped="">
         <p className="text-title text-accent-ink">THIS PAGE STOPPED.</p>
         <p className="max-w-full truncate text-label text-ink-quiet">{cleanWords(wordsOf(error).message, 160)}</p>

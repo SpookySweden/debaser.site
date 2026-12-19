@@ -31,6 +31,8 @@ const PORT = 3362;
 const BASE = opt('--base', `http://localhost:${PORT}`);
 const ONLY = args.includes('--only') ? new Set(opt('--only', '').split(',')) : null;
 const SHOTS = opt('--shots', null);
+/** The wrapper's own switch, handed on: in development Next lays an error screen of its own over a site that fell whole. */
+const BUILT = args.includes('--built');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 setTimeout(() => {
   console.error('drive-contained: stopped at its 12-minute limit');
@@ -425,9 +427,11 @@ const step = async (name, what, run) => {
         return { face: getComputedStyle(words).fontFamily, ink: getComputedStyle(words).color, ground: getComputedStyle(document.body).backgroundColor, wide: Math.round(box.width), tall: Math.round(box.height), theme: document.documentElement.dataset.theme ?? null };
       });
       check(look !== null && /Plex/i.test(look.face) && look.tall > 60, "in the site's own type and stylesheet", JSON.stringify(look));
-      await oneRightLine(seen, 'the whole site', /^Error: PLANTED library/);
+      // That screen of development's reports the fault to the window once more, and no mouse gets past it to the key.
+      await oneRightLine(seen, 'the whole site', /^Error: PLANTED library/, { lines: BUILT ? 1 : 2 });
       if (after.plate !== null) {
-        await page.click('[data-page-stopped] button');
+        if (BUILT) await page.click('[data-page-stopped] button');
+        else await page.evaluate(() => document.querySelector('[data-page-stopped] button').click());
         const back = await until(() => now(page), (s) => s.board === true && s.bar === true, 60_000);
         check(back.board === true && back.bar === true, 'RELOAD brings the site back', short(back));
       }
