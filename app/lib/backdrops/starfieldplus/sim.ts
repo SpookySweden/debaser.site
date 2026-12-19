@@ -1068,6 +1068,8 @@ const STRETCH_HANG: Hang = { ringEdge: 0, firstMoon: 0 };
  * with). `RATIOS.SUN` is 1 as shipped: the knob as it always was. Plain STARFIELDPLUS (not OMEGA) always keeps it.
  */
 const sizeOf = (state: StarState, values: Values): number => (state.features.omega === true && RATIOS.SUN !== 1 ? 1 : 0.5 + 0.5 * num(values, 'size'));
+/** READABLE AT TRUE SIZE (SCALE-STRETCH 23.4; cards RT2, RT3): with the true sun on in OMEGA, and only then. */
+const readableIn = (state: StarState): boolean => BEACONS.on && state.features.omega === true && RATIOS.SUN !== 1;
 /** G3: the ramp's flat part ends this share of the first moon's distance (a moon inside it would never move out). */
 const MOON_FLAT = 0.97;
 /** G3: how many times as far out a world's moons are drawn (its own: a giant's 6; 1 as shipped, MOONS off). */
@@ -1395,6 +1397,13 @@ function visitDistance(state: StarState, visit: Visit, values: Values, room: num
   if (visit.planet < 0) extent = system.reach * RATIOS.SUN * 1.1 + system.radius * size * 2; // (G2: the system drawn SUN times as wide)
   else {
     const planet = system.planets[visit.planet];
+    if (readableIn(state)) {
+      // RT3, THE FRAMINGS (rule 8): the sum as it is worked with the true sun off, the SIZE knob's own number and the moons where that draws them; then
+      // the camera that many times nearer. So the world is as wide on the screen as it always was on arrival, and nothing is drawn bigger than it is.
+      const knob = 0.5 + 0.5 * num(values, 'size');
+      const rails = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + moonsOut(planet, knob)) * 1.15 : 0;
+      return (((Math.max(planet.radius * knob * 3.5, rails) + 0.3) / knob) * state.camera.focal * zoom) / Math.max(8, room);
+    }
     const moons = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + (state.features.omega ? moonsOut(planet, size) : 0)) * moonScaleOf(planet) * 1.15 : 0;
     extent = Math.max(planet.radius * size * 3.5, moons) + 0.3;
   }
@@ -1417,9 +1426,27 @@ const PULL_FAR_RUSH = 380;
 export const BRACKET = 4;
 const BRACKET_LIGHT = 0.55;
 
-/** How far out the wheel may take this visit: ZOOM_SYSTEM for a planet, the PULL-BACK's end for a sun. */
+/** RT3: the outermost moon's rail, at its true distance, takes this share of the view's half-width in "a world with its moons". */
+export const MOONS_FRAME = 0.8;
+/**
+ * A WORLD WITH ITS MOONS (rule 8): the zoom at which its outermost moon's rail is MOONS_FRAME of the view. Null with the true sun off, for a sun, and
+ * for a world with no moon (or the moons switched off).
+ */
+export function zoomMoons(state: StarState, visit: Visit, values: Values): number | null {
+  if (!readableIn(state) || visit.planet < 0 || visit.heart !== undefined || values.moons !== true) return null;
+  const planet = state.systems[visit.system].planets[visit.planet];
+  if (planet.moons.length === 0) return null;
+  const last = planet.moons[planet.moons.length - 1];
+  const room = Math.max(8, Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r);
+  const away = ((last.a * (1 + last.e) + moonsOut(planet, sizeOf(state, values))) * moonScaleOf(planet) * state.camera.focal) / (MOONS_FRAME * room);
+  return away / Math.max(1e-6, visitDistance(state, visit, values, room, 1));
+}
+/** How far out a planet's own visit goes: ZOOM_SYSTEM; at true sizes to its moons' framing, when that is farther (the wheel stops there, and steps out to its sun from there). */
+const planetMost = (state: StarState, visit: Visit, values: Values): number => Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0);
+
+/** How far out the wheel may take this visit: `planetMost` for a planet, the PULL-BACK's end for a sun. */
 export function zoomMost(state: StarState, visit: Visit, values: Values): number {
-  if (visit.planet >= 0) return ZOOM_SYSTEM;
+  if (visit.planet >= 0) return planetMost(state, visit, values);
   const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
   const unit = visitDistance(state, visit, values, room) / visit.zoom;
   // R12: a galaxy with a portrait ends where it is as big as the cosmos's oval of it.
@@ -1802,12 +1829,14 @@ function toDaySide(state: StarState, visit: Visit, values: Values): void {
   // The bare patch and the view's width as they will be followed (flown straight to from roaming, neither is set yet).
   const room = Number.isNaN(state.aim.x) ? Math.min(state.w, state.h) / 2 : state.aim.r;
   const usual = visitDistance(state, visit, values, room, 1) * ((Math.max(state.w, state.h) * 0.55) / state.camera.focal);
-  const distance = Math.min(usual, Math.max(out * 0.6, planet.radius * size * 3.2));
+  // (RT3: at true sizes a world close in to its sun is come to as near as the knob's size always made it, and its sun is as far off as it is drawn.)
+  const [nearer, sunOut] = readableIn(state) ? [0.5 + 0.5 * num(values, 'size'), out * RATIOS.SUN] : [1, out];
+  const distance = Math.min(usual, Math.max(out * 0.6, planet.radius * size * nearer * 3.2) / nearer);
   visit.first = visit.zoom = visit.shown = distance / usual;
   visit.swing = 0;
   visit.lean = visit.pitch = dayPitch(out);
   let aside = DAY_ASIDE;
-  while (aside < 1.35 && Math.hypot(Math.cos(aside) * out - distance, Math.sin(aside) * out) < system.radius * size * 2.4) aside += 0.1;
+  while (aside < 1.35 && Math.hypot(Math.cos(aside) * sunOut - distance, Math.sin(aside) * sunOut) < system.radius * size * 2.4) aside += 0.1;
   const away = (side: number): number => Math.abs(turnBetween(visit.yaw, yaw + side));
   visit.aside = away(aside) <= away(-aside) ? aside : -aside;
   visit.heading = visit.yaw = yaw + visit.aside;
@@ -2971,10 +3000,11 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
   // OMEGA: a steady roll (a notch at a time, as a hand turns a mouse's wheel) steps out too, one notch's beat at the stop: rolled out
   // steadily from a planet it never left (Luke, 2026-12-11: zooming out is "really buggy"; CYCLICAL's steady drive). A flick's
   // burst comes faster than STEADY_GAP and still stops there.
-  const atStop = visit.zoom >= ZOOM_SYSTEM && (visit.planet >= 0 || visit.zoom === ZOOM_SYSTEM);
+  const stop = visit.planet >= 0 ? planetMost(state, visit, values) : ZOOM_SYSTEM;
+  const atStop = visit.zoom >= stop && (visit.planet >= 0 || visit.zoom === ZOOM_SYSTEM);
   state.wheelSteady = state.features.omega && atStop && gap > STEADY_GAP ? (state.wheelSteady ?? 0) + 1 : 0;
   const fresh = gap > 0.4 || state.wheelSteady >= STEADY_ROLLS;
-  if (visit.zoom < ZOOM_SYSTEM) visit.zoom = Math.min(ZOOM_SYSTEM, visit.zoom * (heartStep(state, visit) ?? outBy));
+  if (visit.zoom < stop) visit.zoom = Math.min(stop, visit.zoom * (heartStep(state, visit) ?? outBy));
   else if (visit.planet >= 0) {
     if (fresh) stepOut(state, visit, values);
   } else if (visit.zoom > ZOOM_SYSTEM || fresh) visit.zoom = Math.min(zoomMost(state, visit, values), visit.zoom * outBy);
@@ -4169,7 +4199,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   const size = sizeOf(state, values);
   state.drawnSize = size;
   // READABLE AT TRUE SIZE (RT2): with the true sun on, and only then.
-  const readable = BEACONS.on && state.features.omega === true && RATIOS.SUN !== 1;
+  const readable = readableIn(state);
   STRETCH_HUNG.planet = null;
   const orbitsShown = num(values, 'orbits') / 100;
   const glow = (num(values, 'glow') / 100) * (1 + GLOW_SWELL * state.swell);

@@ -1,5 +1,5 @@
 /**
- * RT2, READABLE AT TRUE SIZE in OMEGA's sky (SCALE-STRETCH 23.4 rules 3, 4, 5 and 7): what a person sees of the worlds, their orbits and their
+ * RT2, READABLE AT TRUE SIZE in OMEGA's sky (SCALE-STRETCH 23.4 rules 3, 4, 5, 7 and 8; RT3 is rule 8): what a person sees of the worlds, their orbits and their
  * wakes while SUN and MOONS are on, read off the drawn picture (before the eye's exposure and the afterglow). Held:
  *   3. A CELL OF ITS OWN: every world and moon under half a cell, in the system's framing and in "a world with its moons", is in the picture at its
  *      own place in its own ink at 0.55 of it or more, whatever gas lies behind it.
@@ -7,6 +7,7 @@
  *      without a step to the orbit's own light a quarter turn behind; none once its disc is over 3 cells in radius.
  *   5. THE NEAR ARC: on a tilted orbit the nearest dot is twice as bright as the farthest, with no step between; on one seen face-on all are equal.
  *   7. STEADY IS NEAR: at rest, with only the twinkle's clock going, no cell of a world, a moon, an orbit, a wake or a glare changes, while far stars do.
+ *   8. THE FRAMINGS: a world is as wide on arrival as with the true sun off; the wheel goes out to its moons (the outermost rail 0.8 of the view) and stops.
  *   0. DARK: with the true sun off, none of it runs (the sky's sameness cell for cell is check-omega-true-sun's claim 1).
  * Plants: one or more for each, each red at its own claim. Run: node Temp/check-omega-readable-sky.cjs
  */
@@ -28,7 +29,12 @@ const PLANTS = {
   'arc-face-on': ['Math.min(1, (far - near) / (2 * radius * NEAR_ARC_TILT))', '1', /^5\./],
   'twinkling-wake': ['  wakeShare = lit > base', '  if (lit > base) return lit * (0.7 + 0.3 * Math.sin((globalThis as any).__CLOCK * 9));\n  wakeShare = lit > base', /^7\./],
   'twinkling-glare': ['GLARE_CELLS.w[c] * fade));', 'GLARE_CELLS.w[c] * fade * (0.6 + 0.4 * Math.sin((globalThis as any).__CLOCK * 9 + k))));', /^7\./],
-  'on-with-the-sun-off': ['state.features.omega === true && RATIOS.SUN !== 1;\n  STRETCH_HUNG', 'state.features.omega === true;\n  STRETCH_HUNG', /^0\./],
+  'on-with-the-sun-off': ['BEACONS.on && state.features.omega === true && RATIOS.SUN !== 1;', 'BEACONS.on && state.features.omega === true;', /^0\./],
+  'sum-with-size-1': ["      const knob = 0.5 + 0.5 * num(values, 'size');", '      const knob = 1;', /^8\. THE ARRIVAL/],
+  'close-in-from-afar': ['planet.radius * size * nearer * 3.2) / nearer);', 'planet.radius * size * 3.2));', /^8\. THE ARRIVAL/],
+  'moons-past-the-wheel': ['Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0)', 'ZOOM_SYSTEM', /^8\. ITS MOONS/],
+  'moons-where-size-puts-them': ['* moonScaleOf(planet) * state.camera.focal) / (MOONS_FRAME', '* state.camera.focal) / (MOONS_FRAME', /^8\. ITS MOONS/],
+  'wheel-stops-short': ['const stop = visit.planet >= 0 ? planetMost(state, visit, values) : ZOOM_SYSTEM;', 'const stop = ZOOM_SYSTEM;', /^8\. ITS MOONS/],
 };
 
 if (process.env.RT2_CHILD === undefined) {
@@ -62,8 +68,9 @@ const ts = require('typescript');
 const plant = PLANTS[process.env.RT2_CHILD];
 // What the picture is made of is read where it is drawn: the rings' dots, the bodies, the moons' halo cells and the glares; the light is read off the picture.
 const HOOKS = [
+  ['              onRing.e = moon.e;\n', (a) => `${a}              (onRing as any).moon = moon;\n`],
   ['  hideFar(farCells, pixels);\n', (a) => `  (globalThis as any).__PIC = pixels.slice();\n${a}`],
-  ['  ringNo += 1;\n}', () => '  ringNo += 1;\n  (globalThis as any).__RINGS.push({ ...onRing, ...ringSpan, dots, x: ringX.slice(0, dots), y: ringY.slice(0, dots), depth: ringDepth.slice(0, dots) });\n}'],
+  ['  ringNo += 1;\n}', () => '  ringNo += 1;\n  (globalThis as any).__RINGS.push({ ...onRing, ...ringSpan, reach: radius, dots, x: ringX.slice(0, dots), y: ringY.slice(0, dots), depth: ringDepth.slice(0, dots) });\n}'],
   ['  for (const n of order) {\n    glintsTo(s.depth[n]);', (a) => `  for (let n = 0; n < drawn; n += 1) (globalThis as any).__BODIES.push({ kind: s.kind[n], x: s.sx[n], y: s.sy[n], r: s.rad[n], depth: s.depth[n], ink: s.colour[n], system: s.system[n] });\n${a}`],
   ['            farCell(farCells, pixels, w, h, mhx, mhy, moonCell);', (a) => `            (globalThis as any).__MOONS.push({ x: mhx, y: mhy, ink: planetColour(moon.tone * 0.3 + 0.55, k), shown, fade, system: k });\n${a}`],
   ['      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c]', (a) => `      if (cells > 0) (globalThis as any).__GLARES.push({ k, x: gx, y: gy, at: Array.from({ length: cells }, (_, c) => [gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c]]), away: gd / reach });\n${a}`],
@@ -138,9 +145,12 @@ const find = (want) => { for (let k = 0; k < first.systems.length; k += 1) for (
 const OPEN = [first.systems.findIndex((s) => s.planets.length >= 4 && s.planets.every((p) => p.e <= 0.5)), -1];
 const SMALL = find((p) => p.moons.length >= 2 && p.radius > 0.34 && p.radius <= 0.6);
 const GIANT = find((p) => p.moons.length >= 2 && p.radius > 0.6);
+const MID = find((p) => p.moons.length >= 1 && p.radius > 0.34 && p.radius < 0.42);
+const MANY = find((p) => p.moons.length >= 3 && p.radius > 0.5);
 
 let failed = 0;
 const claim = (name, fn) => {
+  if (plant && !plant[2].test(name)) return; // (A plant's run asks only the claims it is to fail.)
   try {
     const said = fn();
     console.log(`  ok   ${name}${said ? ` (${said})` : ''}`);
@@ -162,7 +172,7 @@ on(true);
 
 claim('3. A CELL OF ITS OWN: every world and moon under half a cell is there at its place in its own ink, at 0.55 or more, over any gas', () => {
   let [worlds, moons, halo, crossed] = [0, 0, 0, 0];
-  for (const [where, out] of [[OPEN, 0], [SMALL, 0.5], [SMALL, 1], [GIANT, 0.5], [GIANT, 0.8], [GIANT, 1]]) {
+  for (const [where, out] of [[OPEN, 0], [SMALL, 0.5], [SMALL, 1], [GIANT, 0.5], [GIANT, 0.8], [GIANT, 1], [MID, 0.9], [MID, 1], [MANY, 0.75], [MANY, 1]]) {
     const state = visit(V, where, out);
     const S = draw(state, V, colours);
     for (const b of S.bodies) {
@@ -328,6 +338,55 @@ claim('7. STEADY IS NEAR: at rest no cell of a world, a moon, an orbit, a wake o
   assert.ok(twinkled > 10, `the twinkle really goes: ${twinkled} cells`);
   assert.ok(held > 40 && glares >= 3, `enough to judge: ${held} cells, ${glares} glares`);
   return `${held} cells and ${glares} glares steady (the farthest ${far.toFixed(0)}), ${twinkled} others twinkled`;
+});
+
+// Five worlds: two small (no small one has a moon), two mid, a giant.
+const FIVE = [find((p) => p.radius < 0.2), find((p) => p.radius >= 0.22 && p.radius < 0.3), MID, find((p) => p.radius > 0.45 && p.radius <= 0.6), GIANT];
+claim('8. THE ARRIVAL: each of five worlds is as wide on the screen as with the true sun off, within a cell', () => {
+  const said = [];
+  for (const where of FIVE) {
+    const r = {};
+    for (const yes of [false, true]) {
+      on(yes);
+      const state = visit(V, where, 0);
+      draw(state, V, colours);
+      r[yes] = state.pickR[where[1]];
+    }
+    on(true);
+    said.push(`${r.false.toFixed(1)}/${r.true.toFixed(1)}`);
+    assert.ok(Math.abs(r.true - r.false) <= 1, `world ${where}: ${r.false.toFixed(2)} cells with it off, ${r.true.toFixed(2)} on`);
+  }
+  return said.join(', ');
+});
+claim('8. ITS MOONS: rolled out, the wheel stops where the outermost moon\'s rail is 0.8 of the view, then steps out to its sun', () => {
+  const said = [];
+  for (const where of [MID, SMALL, GIANT]) {
+    const state = visit(BARE, where, 0, flat);
+    const env1 = { ...env, pointer: { x: W / 2, y: H / 2 } };
+    const roll = () => { engine.action(state, 'wheel-out', BARE, env1); for (let n = 0; n < 12; n += 1) engine.step(state, BARE, env, 1 / 60); };
+    let rolls = 0;
+    const most = ST.zoomMost(state, state.visit, BARE);
+    while (state.visit.planet === where[1] && state.visit.zoom < most * 0.9999 && rolls < 60) { roll(); rolls += 1; }
+    assert.equal(state.visit.planet, where[1], 'still at the world when it reaches the stop');
+    for (let n = 0; n < 200; n += 1) engine.step(state, BARE, env, 1 / 60);
+    const planet = state.systems[where[0]].planets[where[1]];
+    const S = draw(state, BARE, flat);
+    const me = S.bodies.find((b) => b.kind === 1 && Math.abs(b.x - state.pickX[where[1]]) < 0.01);
+    const rail = planet.moons[planet.moons.length - 1];
+    // The widest of that rail's dots from the world, over the view's half-width (a tilted oval's long way is its true width).
+    // (Its own rail alone: a ringed giant has data-only rails farther out, with no light of a moon on them.)
+    const ring = S.rings.find((r) => r.light > 0 && r.moon === rail && r.e === rail.e);
+    const room = Number.isNaN(state.aim.r) ? Math.min(W, H) / 2 : state.aim.r;
+    const widest = Math.max(...Array.from(ring.x, (x, d) => (ring.depth[d] > 0 ? Math.hypot(x - me.x, ring.y[d] - me.y) : 0))) / room;
+    const share = (ring.reach * state.camera.focal) / me.depth / room;
+    assert.ok(widest > 0.78 && widest < 1, `world ${where}: the widest of its dots is ${widest.toFixed(2)} of the view`);
+    assert.ok(Math.abs(share - 0.8) < 0.02, `world ${where}: its outermost rail is ${share.toFixed(2)} of the view after ${rolls} rolls`);
+    for (let n = 0; n < 40; n += 1) engine.step(state, BARE, env, 1 / 60);
+    roll();
+    assert.equal(state.visit.planet, -1, `world ${where}: the next roll steps out to its sun`);
+    said.push(`${share.toFixed(2)} in ${rolls} rolls`);
+  }
+  return said.join(', ');
 });
 
 console.log(failed === 0 ? 'claims: all green' : `claims: ${failed} failed`);
