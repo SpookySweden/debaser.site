@@ -172,6 +172,17 @@ function seed({ name }) {
 const LIVE = /supabase\.(co|in)\/|vercel\.app|api\.debaser\.site/;
 const SCRIPTS = /\/_next\/static\/chunks\/[^?]*\.js(\?|$)/;
 let live = 0;
+/** The site's files as it serves them, asked for once a run: a busy development server can take a minute over the big ones. */
+const served = new Map();
+async function codeOf(route) {
+  const address = route.request().url();
+  if (!served.has(address)) {
+    const answer = await route.fetch({ timeout: 120_000 });
+    if (answer.status() !== 200) return null;
+    served.set(address, await answer.text());
+  }
+  return served.get(address);
+}
 
 /** One visit in a browser of its own. `missing`: the late file holding this word is answered 404. */
 async function visit(browser, { faults = [], missing = null, address = '/forum', routes = null } = {}) {
@@ -188,9 +199,9 @@ async function visit(browser, { faults = [], missing = null, address = '/forum',
     return route.abort();
   });
   if (faults.length > 0 || missing !== null) {
-    await context.route(SCRIPTS, async (route) => {
-      const answer = await route.fetch();
-      let code = await answer.text();
+    const answer = async (route) => {
+      let code = await codeOf(route);
+      if (code === null) return route.continue();
       if (missing !== null && code.includes(missing)) {
         seen.missed += 1;
         return route.fulfill({ status: 404, contentType: 'text/plain', body: 'gone' });
@@ -201,8 +212,10 @@ async function visit(browser, { faults = [], missing = null, address = '/forum',
         code = changed;
         seen.planted.add(name);
       }
-      return route.fulfill({ response: answer, body: code });
-    });
+      return route.fulfill({ status: 200, contentType: 'application/javascript; charset=utf-8', body: code });
+    };
+    // A file still on its way as its page closes is nobody's fault; any other trouble is left to the browser to say.
+    await context.route(SCRIPTS, (route) => answer(route).catch(() => route.continue().catch(() => undefined)));
   }
   if (routes !== null) await routes(context);
   const page = await context.newPage();
@@ -445,6 +458,25 @@ const step = async (name, what, run) => {
       check(first.length > 2000 && second !== first, 'and the sky goes on, drawn on the page', `${first.length} then ${second.length} characters of picture`);
       const after = await now(page);
       check(!after.builtIn && after.board && after.bar && after.dock && after.words, 'with the whole site still up', short(after));
+      // Told, not judged (it depends on the machine): how long the page stands still now that it draws this sky by itself.
+      const stall = await page.evaluate(
+        () =>
+          new Promise((done) => {
+            const started = performance.now();
+            let last = started;
+            let longest = 0;
+            let frames = 0;
+            const tick = (time) => {
+              longest = Math.max(longest, time - last);
+              last = time;
+              frames += 1;
+              if (time - started < 5000) requestAnimationFrame(tick);
+              else done({ longest: Math.round(longest), frames });
+            };
+            requestAnimationFrame(tick);
+          }),
+      );
+      console.log(`  told  drawing this sky on the page: ${stall.frames} frames in 5 seconds, the longest standstill ${stall.longest} ms`);
       await context.close();
     });
 
@@ -463,6 +495,8 @@ const step = async (name, what, run) => {
       // The frame of the page: what stands directly in <body>, in order, for a look beside another commit's run.
       const frame = await page.evaluate(() => [...document.body.children].filter((node) => node.tagName !== 'NEXTJS-PORTAL' && node.tagName !== 'SCRIPT').map((node) => `${node.tagName.toLowerCase()}${[...node.attributes].filter((each) => each.name.startsWith('data-')).map((each) => `[${each.name}]`).join('')}`));
       console.log(`  frame ${frame.length}: ${frame.join(' ')}`);
+      const files = await page.evaluate(() => ({ styles: [...document.querySelectorAll('link[rel="stylesheet"]')].map((node) => new URL(node.href).pathname.split('/').pop()), scripts: new Set([...document.scripts].map((node) => node.src).filter(Boolean)).size }));
+      console.log(`  files ${files.scripts} scripts, ${files.styles.length} stylesheets: ${files.styles.join(' ')}`);
       await context.close();
     });
 
