@@ -394,8 +394,8 @@ async function carryDisplay(page, from, toSelector) {
     await playSong(page);
     await openRoom(page);
     await waitFor(async () => { const x = await foot(page); return x !== null && x.bars === 'both' ? x : null; }, 60);
-    // A song put on the room by its own window's shelf (the host's press): it queues behind the video and plays when the video ends.
-    check(await sendSong(page, 'Driven Sound B', 'queue'), "a song is put in the room (the host's own press)");
+    // A song put on the room by its own window's shelf (the host's press), PLAY NOW: it takes the room's screen from the video at once, so the room holds a song of ours and not the autoplay's pick.
+    check(await sendSong(page, 'Driven Sound B', 'play-now'), "a song is put on in the room (the host's own press)");
     const two = await waitFor(async () => { const a = await audiosOf(page); return a.filter((x) => !x.paused).length >= 2 && sounding(a, 'room=1') ? a : null; }, 150);
     if (two === null) {
       // Not a failure of the carry: the mock room would not hold a song (UP NEXT's autoplay took its screen after the video), so the swap itself cannot be driven here.
