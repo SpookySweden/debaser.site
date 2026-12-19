@@ -131,7 +131,7 @@ const rows = (page) => page.$$eval('[data-watch-queue] > li[data-queue-state="qu
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   const titles = ['Alpha Song', 'Bravo Song', 'Charlie Song', 'Delta Song'];
-  const items = titles.map((t, i) => mk('drive-sound-' + i, 'audio', 'audio/mpeg', SOUND, t));
+  const items = titles.map((t, i) => mk('drive-sound-' + i, 'audio', 'audio/mpeg', `${SOUND}?song=${i}`, t));
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await context.addInitScript(seed, items);
   await context.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
