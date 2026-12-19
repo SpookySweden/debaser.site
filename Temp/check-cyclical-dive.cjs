@@ -225,12 +225,19 @@ function inGalaxy(env, values) {
   // off: one camera, gearG 1, dot for dot"; geared, each system is drawn STARS times as far apart, so the picture is meant to change.)
   const GEAR = require(path.join(OUT, 'starfieldplus/stretch.js'));
   const geared = GEAR.RATIOS.STARS !== 1;
+  // (TRUE BODIES, 2026-12-19: and with the true sun and moons off, which OMEGA draws on: the same old picture, dot for dot, is what these pin.)
+  const widened = GEAR.RATIOS.SUN !== 1;
+  const moonsOut = GEAR.RATIOS.MOONS !== 1;
   const gearOff = (draw) => {
     GEAR.gearStars(false);
+    GEAR.trueSun(false);
+    GEAR.trueMoons(false);
     try {
       return draw();
     } finally {
       GEAR.gearStars(geared);
+      GEAR.trueSun(widened);
+      GEAR.trueMoons(moonsOut);
     }
   };
   ok(gearOff(() => stagesOff(() => print({ holes: 0, flybys: 100 }, 900))) === '6354b1c3fba9d89a', "STARFIELDPLUS's pinned DRIFT, dot for dot through OMEGA");

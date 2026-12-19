@@ -1180,6 +1180,20 @@ function stretched(state: StarState, system: StarSystem, planet: Planet | null, 
   return seen(STRETCH_SUN, orbit, moon, STRETCH_HANG, out, STRETCH_RATIOS);
 }
 
+const PLACE_AT: Vec = { x: 0, y: 0, z: 0 };
+const PLACE_SUN: Vec = { x: 0, y: 0, z: 0 };
+/**
+ * Where planet `p` of system `k` is drawn now, into `out` (the sun's place plus its offset through the stretch law, in the ruler the camera is in): for the
+ * checks that project a world themselves (the rulers move it from where its orbit puts it).
+ */
+export function planetPlace(state: StarState, k: number, p: number, out: Vec): Vec {
+  const system = state.systems[k];
+  const planet = system.planets[p];
+  inFrameOf(state, system.x + state.sb.off[k * 3], system.y + state.sb.off[k * 3 + 1], system.z + state.sb.off[k * 3 + 2], k, PLACE_SUN);
+  placeOnOrbit(planet, simTime(state), PLACE_AT);
+  return stretched(state, system, planet, PLACE_SUN.x, PLACE_SUN.y, PLACE_SUN.z, PLACE_AT, NO_MOON, out);
+}
+
 /** G1: STARS as this galaxy draws it (outside OMEGA always 1, so plain STARFIELDPLUS never moves a dot). */
 // (The frame's spread: STARS x SUN, as SCALE-STRETCH 17.3 divides a system's drawing by both; SUN is TRUE BODIES' own switch, 1 as shipped.)
 const starsOf = (state: StarState): number => (state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1);
