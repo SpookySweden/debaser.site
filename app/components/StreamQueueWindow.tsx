@@ -788,10 +788,12 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
       onPointerDown(event: ReactPointerEvent<HTMLElement>) {
         if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input') !== null) return;
         // The row says what it is on itself (data-grab-key / data-grab-title), so one set of handlers serves every row and is not built during render.
-        const key = event.currentTarget.dataset.grabKey ?? '';
-        const title = event.currentTarget.dataset.grabTitle ?? '';
+        const row = (event.target as HTMLElement).closest<HTMLElement>('[data-grab-key]');
+        if (row === null || !event.currentTarget.contains(row)) return;
+        const key = row.dataset.grabKey ?? '';
+        const title = row.dataset.grabTitle ?? '';
         press.current = { key, title, x: event.clientX, y: event.clientY, pointerId: event.pointerId };
-        event.currentTarget.setPointerCapture(event.pointerId);
+        row.setPointerCapture(event.pointerId);
       },
       onPointerMove(event: ReactPointerEvent<HTMLElement>) {
         const pressed = press.current;
@@ -1040,7 +1042,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
         <div className="flex flex-col gap-3 md:flex-row md:items-start">
           {/* The queue: everybody reads it; a crown moves it, and drops an addition into it. */}
           <section ref={queueZone} aria-label="Queue" className="min-w-0 md:flex-1 md:self-stretch">
-            <ol ref={queueList} className="md:max-h-[60vh] md:overflow-y-auto" aria-label="Queue" data-watch-queue>
+            <ol ref={queueList} className="md:max-h-[60vh] md:overflow-y-auto" aria-label="Queue" data-watch-queue onPointerDown={rights.arrange ? grabbers.onPointerDown : undefined} onPointerMove={rights.arrange ? grabbers.onPointerMove : undefined} onPointerUp={rights.arrange ? grabbers.onPointerUp : undefined} onPointerCancel={rights.arrange ? grabbers.onPointerCancel : undefined}>
               {played.length + waiting.length === 0 ? <li className="font-bold text-ink-quiet">NOTHING QUEUED.</li> : null}
               {blocks.map((block) => {
                 const now = block.entries.some((entry) => entry.id === nowId);
@@ -1083,7 +1085,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 if (block.series === null) {
                   return (
-                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grabKey} data-grab-title={name} onPointerDown={grab?.onPointerDown} onPointerMove={grab?.onPointerMove} onPointerUp={grab?.onPointerUp} onPointerCancel={grab?.onPointerCancel}>
+                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name}>
                       {grab === undefined ? null : <span aria-hidden className="shrink-0 text-ink-quiet">::</span>}
                       <EntryLanguageFlags entry={first} title={name} className="shrink-0" />
                       {state === 'played' && mayReplay ? (
@@ -1113,7 +1115,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 const open = openFolds.has(block.key);
                 return (
-                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grabKey} data-grab-title={name} data-series-block={block.series.id} onPointerDown={grab?.onPointerDown} onPointerMove={grab?.onPointerMove} onPointerUp={grab?.onPointerUp} onPointerCancel={grab?.onPointerCancel}>
+                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name} data-series-block={block.series.id}>
                     <div className="flex items-center gap-2">
                       <SeriesLanguageFlags entries={block.entries} title={name} titleOf={titleOf} className="shrink-0" />
                       <button
