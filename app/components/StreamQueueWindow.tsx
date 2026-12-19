@@ -54,6 +54,7 @@ import { rowAddresses } from '../lib/web/row-addresses';
 import { authorList, matchesAuthor } from '../lib/web/search';
 import { SITE_SERVER_LABEL } from '../lib/web/site-server';
 import { PLATFORM_LABELS, type WebItem, type WebPlatform } from '../lib/web/types';
+import { queueRowFacts } from '../lib/web/queue-row-facts';
 import { type MediaServerId } from '../lib/web/media-servers';
 import { allAddNote, firstPick, pickedLine, pickHolders, roomAddFor, serverPlaysPick, type RoomAdd, type ServerPick } from '../lib/web/server-picks';
 import ServerPickers from './ServerPickers';
@@ -1699,17 +1700,26 @@ function Results({
         </button>
       </div>
       {search.kind === 'searching' ? (
-        <p className="font-bold">SEARCHING...</p>
+        <p className="font-bold" role="status" aria-busy="true" data-result-state="searching">
+          SEARCHING...
+        </p>
       ) : search.kind === 'failed' ? (
-        <p className="w-fit bg-bubble-pale px-1 font-bold text-ink-bar" role="alert">
-          {search.reason}
+        <p className="w-fit bg-bubble-pale px-1 font-bold text-ink-bar" role="alert" data-result-state="failed">
+          {search.reason} TRY AGAIN, OR TAKE A FILTER OFF.
         </p>
       ) : (
         <ul className="md:max-h-[60vh] md:overflow-y-auto" aria-label="Results">
-          {search.ours.length + search.songs.length + search.web.length === 0 ? <li className="font-bold">NOTHING FOUND.</li> : null}
+          {search.ours.length + search.songs.length + search.web.length === 0 ? (
+            <li className="font-bold" role="status" data-result-state="empty">
+              NOTHING FOUND. TRY OTHER WORDS, OR TAKE A FILTER OFF (THE CHIPS ABOVE).
+            </li>
+          ) : null}
           {search.ours.map((video) => (
-            <li key={video.id} className="rule-pixel flex items-center gap-2 py-1">
+            <li key={video.id} className="rule-pixel flex items-center gap-2 py-1" data-result-kind="VIDEO">
               <span className="w-28 shrink-0 bg-ice-pale px-1 text-center font-bold text-ink">{SITE_SERVER_LABEL}</span>
+              <span className="shrink-0 bg-acid px-1 font-bold text-ink-plate" data-result-kind-word>
+                VIDEO
+              </span>
               <span className="min-w-0 flex-1 truncate" title={video.title}>
                 {video.title}
               </span>
@@ -1718,8 +1728,11 @@ function Results({
             </li>
           ))}
           {search.songs.map((track) => (
-            <li key={track.src} className="rule-pixel flex items-center gap-2 py-1" data-song-result>
+            <li key={track.src} className="rule-pixel flex items-center gap-2 py-1" data-song-result data-result-kind="SONG">
               <span className="w-28 shrink-0 bg-ice-pale px-1 text-center font-bold text-ink">{SITE_SERVER_LABEL}</span>
+              <span className="shrink-0 bg-acid px-1 font-bold text-ink-plate" data-result-kind-word>
+                SONG
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate" title={track.title}>
                   ♪ {track.title}
@@ -1961,8 +1974,10 @@ function WebResult({
     );
   }
 
+  // What the row says about itself depends on what it is (queue-row-facts.ts): a book has an author and editions, a song an artist and a length, a video a channel and a length.
+  const said = queueRowFacts(item);
   return (
-    <li className="rule-pixel flex items-center gap-2 py-1">
+    <li className="rule-pixel flex items-center gap-2 py-1" data-result-kind={said.kindWord}>
       {/* A fixed box, so a slow or missing picture never moves the row. */}
       <span className="block h-18 w-24 shrink-0 overflow-hidden border border-ink-plate bg-paper">
         <MediaThumb src={thumb} kind={mediaMarkKind(item)} />
@@ -1971,10 +1986,21 @@ function WebResult({
         <span className="block truncate font-bold" title={item.title}>
           {item.title}
         </span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2">
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2" data-result-facts>
+          <span className="bg-acid px-1 font-bold text-ink-plate" data-result-kind-word>
+            {said.kindWord}
+          </span>
           <span className="bg-ice-pale px-1 font-bold">{PLATFORM_LABELS[item.platform]}</span>
-          {item.creator ? <span className="min-w-0 truncate">{item.creator}</span> : null}
-          {item.durationSeconds !== undefined && item.durationSeconds > 0 ? <span>{formatMediaTime(item.durationSeconds)}</span> : null}
+          {said.who === null ? null : (
+            <span className="min-w-0 truncate" title={said.who.name} data-result-who>
+              {said.who.by ? `BY ${said.who.name}` : said.who.name}
+            </span>
+          )}
+          {said.facts.map((fact) => (
+            <span key={fact} data-result-fact>
+              {fact}
+            </span>
+          ))}
         </span>
       </span>
       <AddKey crowned={crowned} added={added} onAdd={onAdd} label={item.title} />
