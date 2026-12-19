@@ -187,7 +187,7 @@ async function unnamed(page) {
  * The keyboard walk (l2-names-1): Tab through the page and list every element the keyboard reaches that shows NO ring (no outline and no
  * shadow while it is focus-visible), each with what it is. Only for the spots marked `walk`: this week's pieces.
  */
-async function ringless(page, limit = 70) {
+async function ringless(page, spot, limit = 70) {
   // Start from the top of the window that is open (or of the page): focus its box, so the first Tab goes to its first key whatever was pressed before.
   await page.evaluate(() => {
     const scope = document.querySelector('[data-dock-window]') ?? document.body;
@@ -198,9 +198,10 @@ async function ringless(page, limit = 70) {
   const bare = [];
   const seenKeys = new Set();
   const trail = [];
+  let hitExpected = spot.expect === undefined;
   for (let press = 0; press < limit; press += 1) {
     await page.keyboard.press('Tab');
-    const got = await page.evaluate(() => {
+    const got = await page.evaluate((expect) => {
       const el = document.activeElement;
       if (!(el instanceof HTMLElement) || el === document.body) return null;
       const style = getComputedStyle(el);
@@ -214,15 +215,17 @@ async function ringless(page, limit = 70) {
         ring: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
         shadow: style.boxShadow !== 'none',
         size: rect.width * rect.height,
+        matchesExpect: expect !== null && el.matches(expect),
       };
-    });
+    }, spot.expect ?? null);
     if (got === null) continue;
+    if (got.matchesExpect) hitExpected = true;
     if (seenKeys.has(got.key)) break;
     seenKeys.add(got.key);
     trail.push(got.what);
     if (got.visible && !got.ring && !got.shadow && got.size > 0) bare.push(got.what);
   }
-  return { reached: seenKeys.size, bare, trail };
+  return { reached: seenKeys.size, bare, trail, hitExpected };
 }
 
 let ringProbeDone = false;
@@ -248,12 +251,13 @@ const PAGES = [
   { name: 'people', path: '/users' },
   { name: 'comms', path: '/comms' },
   // This week's pieces (l2-names-1): each reached the way a reader reaches it, with its keys on the page.
-  { name: 'media: the feed strip (sections, THE FEED ASSUMES)', walk: true, path: '/media', steps: [{ wait: '[data-feed-sections]' }] },
-  { name: 'media: FILTERS open (ORIGIN keys, [ MORE ])', walk: true, path: '/media', steps: [{ click: '[aria-controls="media-options-panel"]' }, { click: '[data-filters-key]' }, { wait: '[data-origin-key], [data-filters-key][aria-expanded="true"]' }] },
-  { name: 'dock MEDIA window with its cards', walk: true, path: '/forum', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }] },
+  { name: 'media: the feed strip (sections, THE FEED ASSUMES)', walk: true, scope: 'section[aria-label="Media stream"]', expect: '[data-feed-section]', path: '/media', steps: [{ wait: '[data-feed-sections]' }] },
+  { name: 'media: the feed strip with the dock MEDIA window also open', walk: true, scope: 'section[aria-label="Media stream"]', expect: '[data-feed-section]', path: '/media', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }, { wait: '[data-feed-sections]' }] },
+  { name: 'media: FILTERS open (ORIGIN keys, [ MORE ])', walk: true, scope: 'section[aria-label="Media stream"]', expect: '[data-filters-key]', path: '/media', steps: [{ click: '[aria-controls="media-options-panel"]' }, { click: '[data-filters-key]' }, { wait: '[data-origin-key], [data-filters-key][aria-expanded="true"]' }] },
+  { name: 'dock MEDIA window with its cards', walk: true, scope: '[data-dock-window="media-medium"]', expect: '[data-media-card-title-key]', path: '/forum', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }] },
   { name: 'dock MEDIA window, a card menu open', path: '/forum', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }, { eval: "document.querySelector('[data-dock-window=\"media-medium\"] [data-media-card-menu-key]')?.click()" }] },
-  { name: 'QUEUE window: search, results, ADVANCED open, chips', walk: true, path: '/forum', steps: [{ eval: "document.querySelector('[data-stream-bar-swap=\"stream\"]')?.click()" }, { waitAttached: '[data-bar-queue]' }, { eval: "document.querySelector('[data-bar-queue]')?.click()" }, { wait: '#stream-queue-search' }, { fill: ['#stream-queue-search', 'mock'] }, { key: 'Enter' }, { wait: 'ul[aria-label="Results"] > li' }, { click: '[data-queue-advanced-key]' }] },
-  { name: 'HISTORY with BRING IN open', walk: true, path: '/forum?history=1', steps: [{ wait: '[data-history-log]' }, { click: '[data-history-bring]' }] },
+  { name: 'QUEUE window: search, results, ADVANCED open, chips', walk: true, scope: '[data-dock-window]:has(#stream-queue-search)', expect: '#stream-queue-search', path: '/forum', steps: [{ eval: "document.querySelector('[data-stream-bar-swap=\"stream\"]')?.click()" }, { waitAttached: '[data-bar-queue]' }, { eval: "document.querySelector('[data-bar-queue]')?.click()" }, { wait: '#stream-queue-search' }, { fill: ['#stream-queue-search', 'mock'] }, { key: 'Enter' }, { wait: 'ul[aria-label="Results"] > li' }, { click: '[data-queue-advanced-key]' }] },
+  { name: 'HISTORY with BRING IN open', walk: true, scope: '[data-dock-window]:has([data-history-log])', expect: '[data-history-bring]', path: '/forum?history=1', steps: [{ wait: '[data-history-log]' }, { click: '[data-history-bring]' }] },
 ];
 
 async function names(browser) {
@@ -319,15 +323,16 @@ async function names(browser) {
           // Inside the window when one is open (a window keeps the keyboard inside it), else first in the page.
           (document.querySelector('[data-dock-window]') ?? document.body).prepend(probe);
         });
-        const probed = await ringless(page);
+        const probed = await ringless(page, spot);
         if (args.includes('--verbose')) console.log('         probe walk reached: ' + probed.trail.join(' | '));
         check(probed.bare.some((line) => line.includes('data-ring-probe')), 'the keyboard walk lists a key with no ring (a probe key put in the page)', `${probed.bare.length} listed`);
         await page.evaluate(() => document.querySelector('[data-ring-probe]')?.remove());
       }
       if (spot.walk) {
         walksRan += 1;
-        const walked = await ringless(page);
-        check(walked.bare.length === 0 && walked.reached > 3, `${spot.name}: the keyboard reaches ${walked.reached} keys and each shows a ring`, walked.bare.length ? `${walked.bare.length} bare` : '');
+        const walked = await ringless(page, spot);
+        check(walked.bare.length === 0 && walked.reached > 3 && walked.hitExpected, `${spot.name}: the keyboard reaches ${walked.reached} keys (including its own ${spot.expect}) and each shows a ring`, walked.bare.length ? `${walked.bare.length} bare` : walked.hitExpected ? '' : `never reached ${spot.expect}`);
+        console.log(`         walk: ${walked.reached} keys; first: ${walked.trail.slice(0, 2).join(' | ').slice(0, 140)}; last: ${walked.trail.slice(-1).join('').slice(0, 100)}`);
         for (const line of walked.bare) console.log(`         bare: ${line}`);
       }
       total += fresh.length;
