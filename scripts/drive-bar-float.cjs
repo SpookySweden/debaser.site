@@ -292,6 +292,8 @@ async function openRoom(page) {
     )
     .catch(async (error) => {
       console.log('  -- the page said:', JSON.stringify(await page.evaluate(() => document.body.innerText.slice(0, 900))));
+      console.log('  -- its buttons:', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('main button, main a')].map((n) => (n.getAttribute('aria-label') ?? n.textContent).trim().slice(0, 40)).filter(Boolean).slice(0, 60))));
+      console.log('  -- the url:', page.url());
       throw error;
     });
   await page.evaluate(() => document.querySelector('button[aria-label=\'Play "A Driven Video" here\']').click());
