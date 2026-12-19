@@ -12,6 +12,8 @@ const SKY = path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus');
 const OUT = path.join(__dirname, 'plants');
 const BEFORE = 'f3dbc642';
 const CASES = {
+  // The code as it is: this one green, or the reds below say nothing.
+  clean: null,
   // The engine as it was: a giant rolled down to shows none of this.
   before: 'old',
   notops: ['sim', 'const drawDeck = (part: number) => low !== null &&', 'const drawDeck = (part: number) => low === null &&'],
@@ -37,6 +39,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const read = (file) => fs.readFileSync(path.join(SKY, `${file}.ts`), 'utf8').replace(/\r\n/g, '\n');
 const jobs = only.map((name) => {
   const plant = CASES[name];
+  if (plant === null) return { name, env: {} };
   const at = path.join(OUT, `${name}.ts`);
   if (plant === 'old') {
     fs.writeFileSync(at, execFileSync('git', ['show', `${BEFORE}:app/lib/backdrops/starfieldplus/sim.ts`], { cwd: ROOT, maxBuffer: 1 << 26 }));
@@ -48,7 +51,7 @@ const jobs = only.map((name) => {
   fs.writeFileSync(at, source.replace(find, () => put));
   return { name, env: { [file === 'sim' ? 'SIM_SRC' : 'GIANTS_SRC']: at } };
 });
-let green = 0;
+let wrong = 0;
 const run = (job) => new Promise((done) => {
   const child = spawn(process.execPath, [path.join(ROOT, 'Temp', 'check-omega-gas-giants.cjs')], { cwd: ROOT, env: { ...process.env, ...job.env } });
   let said = '';
@@ -56,8 +59,9 @@ const run = (job) => new Promise((done) => {
   child.stderr.on('data', (d) => (said += d));
   child.on('close', (code) => {
     const fails = said.split('\n').filter((line) => /^FAIL|Error/.test(line));
-    if (code === 0) green += 1;
-    console.log(`${job.name} => ${code === 0 ? 'GREEN (not caught)' : `red (${fails.length})`}: ${(fails[0] ?? said.trim().split('\n').pop()).slice(0, 190)}`);
+    const clean = job.name === 'clean';
+    if ((code === 0) !== clean) wrong += 1;
+    console.log(`${job.name} => ${code === 0 ? (clean ? 'green' : 'GREEN (not caught)') : `red (${fails.length})`}: ${(fails.slice(0, clean ? 9 : 2).join(' | ') || said.trim().split('\n').pop()).slice(0, clean ? 900 : 260)}`);
     done();
   });
 });
@@ -67,6 +71,6 @@ const run = (job) => new Promise((done) => {
   });
   await Promise.all(lanes);
   fs.rmSync(OUT, { recursive: true, force: true });
-  console.log(green === 0 ? 'every one red' : `${green} NOT CAUGHT`);
-  process.exit(green === 0 ? 0 : 1);
+  console.log(wrong === 0 ? 'the code green, every plant red' : `${wrong} WRONG`);
+  process.exit(wrong === 0 ? 0 : 1);
 })();

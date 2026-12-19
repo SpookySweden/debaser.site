@@ -18,6 +18,9 @@
  */
 'use strict';
 setTimeout(() => process.exit(3), 6 * 60_000).unref();
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
 const kit = require('./omega-crowd/portrait-kit.cjs');
 const world = require('./gasgiants/world.cjs');
 const { E, ST } = kit;
@@ -97,39 +100,56 @@ must(tops({}, 0).every((c) => c === 0), 'part 0: nothing drawn');
   must(counts.every((n, k) => k === 0 || n > counts[k - 1]), `they ripple in from its middle out (${counts})`);
 }
 must(changed(full, tops({ which: 60 })) > W * H * 0.2, 'another giant, other clouds');
+// The same file with its storms taken out (its one number changed): the belts and the jets by themselves, and what a storm adds.
+const calm = (() => {
+  const file = process.env.GIANTS_SRC || path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'giants.ts');
+  const source = fs.readFileSync(file, 'utf8').replace(/const STORM_CHANCE = [\d.]+;/, 'const STORM_CHANCE = 0;');
+  const mod = { exports: {} };
+  new Function('module', 'exports', 'require', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText)(mod, mod.exports, (spec) => (spec === '../engine' ? E : kit.of('starfieldplus', `${path.basename(spec)}.ts`)));
+  return (more) => {
+    const px = new Uint32Array(W * H);
+    mod.exports.cloudTops(px, W, H, CX, CY, R, 1, look(more));
+    return px;
+  };
+})();
 {
-  // Belts: looking north they run across the view, so the clouds change more down it than across it (over 24 giants).
-  let [along, acrossIt] = [0, 0];
+  // Belts: looking north they run right across the view, so over half of all the light and dark there is whole rows lighter or
+  // darker than the next (over 24 giants; with no belts, only eddies, it is 15%).
+  const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
+  let [rows, all, carried] = [0, 0, 0];
   for (let which = 1; which <= 24; which += 1) {
-    const b = blocks(tops({ which, frame: frameOf(20, which) }), 96);
-    for (let j = 0; j + 1 < b.length; j += 1) for (let k = 0; k + 1 < b[0].length; k += 1) {
-      along += Math.abs(b[j][k + 1] - b[j][k]);
-      acrossIt += Math.abs(b[j + 1][k] - b[j][k]);
-    }
+    const px = calm({ which, frame: frameOf(20, which) });
+    const b = blocks(px, 96);
+    const middle = mean(b.flat());
+    rows += mean(b.map((row) => (mean(row) - middle) ** 2));
+    all += mean(b.flat().map((v) => (v - middle) ** 2));
+    if (which <= 6) carried += changed(px, calm({ which, frame: frameOf(20, which), clock: 330 })) / 6;
   }
-  must(acrossIt > along * 2, `belts: the clouds change ${(acrossIt / along).toFixed(2)} times as much across them as along them`);
+  must(rows > all * 0.35, `belts right across the view: ${((rows / all) * 100).toFixed(0)}% of its light and dark is in whole rows`);
+  must(carried > W * H * 0.05, `the jets carry the clouds along them: ${carried.toFixed(0)} cells differ half a minute on, the storms aside`);
 }
 {
-  const later = changed(full, tops({ clock: 330 }));
-  must(later > W * H * 0.03, `the jets carry the clouds: ${later} cells differ half a minute on`);
   const turned = changed(full, tops({ frame: frameOf(20, 0.62) }));
   must(turned > W * H * 0.1, `they lie on the world: turned a degree, ${turned} cells differ`);
 }
 {
-  // Storms: in most skies, and dark: the darkest tones are far commoner where one fills the view than where none does.
-  const deep = new Set([E.mix(black, colour, 0.4)]);
-  const [big, none] = [[], []];
-  let some = 0;
-  for (let which = 1; which <= 60; which += 1) {
-    const px = tops({ which, frame: frameOf(20, which) });
-    const share = px.filter((c) => deep.has(c)).length / px.length;
+  // Storms: in most skies; and, against the same sky with none, each is a dark eye in a paler rim.
+  let [some, darker, paler, differ] = [0, 0, 0, 0];
+  for (let which = 1; which <= 40; which += 1) {
+    const at = { which, frame: frameOf(20, which) };
+    const px = tops(at);
     if (G.cloudLights.storm > 0) some += 1;
-    if (G.cloudLights.storm > 250) big.push(share);
-    if (G.cloudLights.storm < 15) none.push(share);
+    const without = calm(at);
+    for (let i = 0; i < px.length; i += 1) {
+      if (px[i] === without[i]) continue;
+      differ += 1;
+      const more = light(px[i]) - light(without[i]);
+      if (more < -15) darker += 1;
+      if (more > 15) paler += 1;
+    }
   }
-  const mean = (list) => list.reduce((sum, v) => sum + v, 0) / Math.max(1, list.length);
-  must(some >= 40 && big.length >= 5, `storms: in ${some} of 60 skies, filling ${big.length}`);
-  must(none.length >= 3 && mean(big) > mean(none) * 2, `and dark: the deepest tone takes ${(mean(big) * 100).toFixed(0)}% of those skies, ${(mean(none) * 100).toFixed(0)}% with none`);
+  must(some >= 25, `storms in ${some} of 40 skies`);
+  must(differ > 5000 && darker > differ * 0.2 && paler > differ * 0.15, `each a dark eye in a paler rim: of ${differ} cells, ${((darker / differ) * 100).toFixed(0)}% darker and ${((paler / differ) * 100).toFixed(0)}% paler than the same sky without`);
 }
 {
   const px = tops(dark);
@@ -215,9 +235,15 @@ const descend = (one) => {
   const state = world.follow(w, one.k, one.p, (sky ??= w.make()));
   const atTop = (frame(state), seen.cloud.length + seen.odd.length + seen.ring.length);
   const parts = [];
-  for (let n = 0; n < 80 && world.notch(w, state); n += 1) {
-    if (world.away(state) > 1.06) continue;
-    for (let m = 0; m < 3; m += 1) (frame(state), parts.push(...seen.cloud, ...seen.odd));
+  for (let n = 0; n < 80; n += 1) {
+    const was = state.visit.zoom;
+    ST.starfieldplusEngine.action(state, 'zoom-in', w.values, w.env);
+    if (state.visit.zoom > was * 0.999) break;
+    // (Nearly down, a picture every third frame: the ripple is over in a moment.)
+    for (let m = 0; m < 20; m += 1) {
+      world.run(w, state, 1);
+      if (m % 3 === 0 && state.visit.deck < 1.09) (frame(state), parts.push(...seen.cloud, ...seen.odd));
+    }
   }
   for (let n = 0; n < 20; n += 1) (frame(state), parts.push(...seen.cloud, ...seen.odd));
   world.run(w, state, 200);
@@ -259,14 +285,18 @@ const descend = (one) => {
 
   const ringed = list.filter((one) => one.kind === 'gas' && one.ring);
   const shown = [];
-  let last = null;
+  let [last, gone] = [null, 0];
   for (const one of ringed.filter((_, n) => n % 3 === 1).slice(0, 5)) {
     last = descend(one);
     followedR = Infinity;
     shown.push(seen.ring[0] ?? 0);
     must(last.atTop === 0 && seen.ring.length === 1, `${one.name}: no ring of particles from orbit, one at the bottom`);
+    // The orbit went where the ring is ahead, when there is such a place by day.
+    const { visit } = last.state;
+    if (visit.ringside != null && Math.abs(visit.pitch - visit.ringside.pitch) < 0.03) gone += 1;
   }
   must(shown.filter((n) => n > 400).length >= 3, `ringed giants rolled down to with no hand on the view: their ring across the sky in ${shown.filter((n) => n > 400).length} of ${shown.length} (${shown} cells)`);
+  must(gone >= 3, `and there by going round to it: ${gone} of ${shown.length}`);
   if (last !== null) {
     // Turned by hand it stays where the hand left it.
     const { visit } = last.state;
@@ -287,7 +317,7 @@ const descend = (one) => {
   ST.goTo(state, k, w.values, p);
   world.run(w, state, 400);
   let drawn = 0;
-  for (let n = 0; n < 80 && world.notch(w, state); n += 1) if (world.away(state) < 1.06) (frame(state), (drawn += seen.cloud.length + seen.ring.length));
+  for (let n = 0; n < 80 && world.notch(w, state); n += 1) (frame(state), (drawn += seen.cloud.length + seen.ring.length));
   world.run(w, state, 200);
   frame(state);
   must(state.visit.planet === p && world.away(state) < 1.035 && drawn + seen.cloud.length + seen.ring.length === 0 && state.ease === 1, `frozen: a giant there rolled to the bottom is as it was (${drawn} drawn, ${world.away(state).toFixed(3)} radii)`);
