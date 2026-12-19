@@ -1251,7 +1251,7 @@ const rolledOut = (state, values, env, most = 80) => {
     const readings = () => engine.meters(state, v, env);
     const scale = () => readings().find((r) => r.id === 'scale').value;
     const z0 = state.galaxy.visit.zoom;
-    ok(scale() === 1, 'pulled back round its sun: the readout says GALAXY');
+    ok(scale() === 1, `pulled back round its sun: the readout says GALAXY (scale ${scale()}, zoom ${z0}, shown ${state.galaxy.visit.shown}, arrive ${state.galaxy.visit.arrive}, planet ${state.galaxy.visit.planet})`);
     state.galaxy.visit.zoom = 1;
     ok(scale() === 1, 'rolling in to its system, not there yet: GALAXY still');
     state.galaxy.visit.shown = 1;

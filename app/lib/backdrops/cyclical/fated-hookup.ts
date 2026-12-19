@@ -1,6 +1,6 @@
 import { dye, mix, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
-import { galaxyCameraOf, goTo, inFrameOf, setGalaxyCamera, simTime, type StarState } from '../starfieldplus/sim';
+import { galaxyCameraOf, goTo, inFrameDrawn, inFrameOf, setGalaxyCamera, simTime, type StarState } from '../starfieldplus/sim';
 import type { Free } from '../starfieldplus/powers';
 import { RATIOS } from '../starfieldplus/stretch';
 import { aimCamera, NEAR_PLANE, project } from '../starfieldplus/universe';
@@ -33,7 +33,8 @@ export function fatedSky(galaxy: StarState): FatedSky {
       get systems() { return galaxy.systems; },
       get sb() { return galaxy.sb; },
       time: () => simTime(galaxy),
-      frame: (p, k) => { inFrameOf(galaxy, p.x, p.y, p.z, k, p); },
+      // (SECTION 24: through the gear too, where the picture draws the world: `inFrameDrawn`.)
+      frame: (p, k) => { inFrameDrawn(galaxy, p.x, p.y, p.z, k, p); },
       geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,
     };
     SKIES.set(galaxy, sky);
@@ -229,7 +230,7 @@ export function drawFated(galaxy: StarState, pixels: Uint32Array, palette: Palet
   const k = live.hold.event.system;
   const at = { x: 0, y: 0, z: 0 };
   for (const p of heldRail(live, fatedSky(galaxy), 96)) {
-    inFrameOf(galaxy, p.x, p.y, p.z, k, at);
+    inFrameDrawn(galaxy, p.x, p.y, p.z, k, at);
     project(galaxy.camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE) continue;
     const [x, y] = [Math.floor(where.sx), Math.floor(where.sy)];

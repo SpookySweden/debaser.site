@@ -18,7 +18,8 @@ const GR = require(path.join(OUT, 'starfieldplus/grand.js'));
 const CD = require(path.join(OUT, 'cyclical/def.js'));
 const SR = require(path.join(OUT, 'starfieldplus/stretch.js'));
 // G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more) (gear on as shipped): a roll is a fifth nearer, so the true gulf (STARS times as far) is this many notches more to come in from.
-const GULF_NOTCHES = SR.RATIOS.STARS > 1 ? Math.ceil(Math.log(SR.RATIOS.STARS) / Math.log(1.25)) : 0;
+// (TRUE BODIES, 2026-12-19: the camera's ruler is STARS x the true SUN width (`starsOf`), so the gulf to roll through is that many times as far.)
+const GULF_NOTCHES = SR.RATIOS.STARS * SR.RATIOS.SUN > 1 ? Math.ceil(Math.log(SR.RATIOS.STARS * SR.RATIOS.SUN) / Math.log(1.25)) : 0;
 /** Every lit dot's distance from the middle of a picture. */
 function* tonesIn2(px, w, h) {
   for (let i = 0; i < px.length; i += 1) if (px[i] !== E.pixel(0, 0, 0)) yield [Math.hypot((i % w) + 0.5 - w / 2, Math.floor(i / w) + 0.5 - h / 2)];

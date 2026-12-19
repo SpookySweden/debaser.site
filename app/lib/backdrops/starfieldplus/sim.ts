@@ -1227,6 +1227,22 @@ export function planetPlace(state: StarState, k: number, p: number, out: Vec): V
   return stretched(state, system, planet, PLACE_SUN.x, PLACE_SUN.y, PLACE_SUN.z, PLACE_AT, NO_MOON, out);
 }
 
+/**
+ * SECTION 24: a point of system `k` in today's space (a fated world's place, a held body's rail) as the picture draws it, into `out`: its offset from the sun through the
+ * system's gear (`sunRamp`, as every planet is), then where the frame has the system (`inFrameOf`). So a crash's mark and rail sit where the world is drawn, at every gear.
+ */
+export function inFrameDrawn(state: StarState, x: number, y: number, z: number, k: number, out: Vec): Vec {
+  const sun = sunIn(state);
+  if (k >= 0 && sun !== 1 && k < state.systems.length) {
+    const system = state.systems[k];
+    const off = state.sb.off;
+    const [sx, sy, sz] = [system.x + off[k * 3], system.y + off[k * 3 + 1], system.z + off[k * 3 + 2]];
+    const [dx, dy, dz] = [x - sx, y - sy, z - sz];
+    const s = sunRamp(Math.sqrt(dx * dx + dy * dy + dz * dz), sunRadiusOf(state.sb, system, k) * state.drawnSize, gearOfSystem(state, k, sun));
+    return inFrameOf(state, sx + dx * s, sy + dy * s, sz + dz * s, k, out);
+  }
+  return inFrameOf(state, x, y, z, k, out);
+}
 const FREE_PLACE: Vec = { x: 0, y: 0, z: 0 };
 /**
  * Where a free body is drawn in the ruler the camera is in, into `out`: a planet of a system (a loose world) through the stretch law (`widenFree`) when the orbits
@@ -3095,6 +3111,8 @@ function stepOut(state: StarState, visit: Visit, values: Values): void {
 function keepsTo(state: StarState, visit: Visit, under: number, x: number, y: number): boolean {
   if (visit.heart !== undefined) return true;
   if (visit.planet < 0) return false;
+  // (SECTION 24: the planet followed is not drawn at all (the system still opening puts it off the screen, where the camera will find it): the wheel stays with it.)
+  if (Number.isNaN(state.pickX[visit.planet])) return true;
   if (under < 0 || visit.arrive < 1 || visit.zoom < (visit.first ?? 1) * 0.99) return true;
   const gap = Math.hypot(state.pickX[visit.planet] - x, state.pickY[visit.planet] - y);
   return gap < state.pickR[visit.planet] + 2;
@@ -4765,8 +4783,10 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     const [aside, above] = [(bentX * depth) / focal, (-bentY * depth) / focal];
     // (G1: its glow by how far it truly is, whichever ruler: today's round a sun the camera is near, today's galaxy glow far off,
     // and in between a glare that keeps its size on the screen, `bloomStretch`.)
-    const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6), gearG);
-    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6) * glowBy, system.radius * glowBy, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
+    // (SECTION 24: and a system drawn wider glows wider: its glow is the whole system's, as wide as its orbits are drawn now, its gear; 1 as it was with the true width off.)
+    const bloomGear = sunIn(state) === 1 ? 1 : gearOfSystem(state, k, sunIn(state));
+    const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6) * bloomGear, gearG);
+    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6) * bloomGear * glowBy, system.radius * glowBy, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
     // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.

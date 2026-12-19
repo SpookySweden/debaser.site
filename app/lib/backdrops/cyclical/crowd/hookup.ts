@@ -621,7 +621,9 @@ export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void 
     const near = c.near.get(light.key[i]);
     const home = light.homes.get(light.key[i]);
     if (near === undefined || home === undefined || near.wave.shownLevel <= 0) continue;
-    dot(light.x[i], light.y[i], light.z[i], toneOf(light.key[i], home, light.row[i]), STRENGTH_LIGHT, light.key[i]);
+    // (SECTION 24: an awake grain is drawn through the same law as a sleeping one, by the body it goes round, so it does not jump as it wakes or falls asleep; its physics is as it was.)
+    const at = widened(galaxy, light.key[i], home, near.seen.origins, home.grains.parent[light.row[i]], light.x[i], light.y[i], light.z[i]);
+    dot(at.x, at.y, at.z, toneOf(light.key[i], home, light.row[i]), STRENGTH_LIGHT, light.key[i]);
   }
   dots.count = n;
   galaxy.dots = dots;
