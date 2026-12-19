@@ -474,6 +474,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
         await sleep(500);
         space = await p6.$eval('[data-bars-space="personal"]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }).catch(() => null);
       }
+      if (space === null) console.log('  -- P6 the foot:', JSON.stringify(await p6.evaluate(() => ({ slots: [...document.querySelectorAll('[data-bar-slot]')].map((n) => n.getAttribute('data-bar-slot')), spaces: [...document.querySelectorAll('[data-bars-space]')].map((n) => n.getAttribute('data-bars-space')), foot: document.querySelector('[data-bars-foot]')?.getAttribute('data-bars-carrying') ?? null, prompt: document.querySelector('[data-bar-prompt]') !== null, w: window.innerWidth }))));
       check(space !== null, "the personal bar's space opens beside the room's bar while the card is carried");
       if (space !== null) for (let k = 1; k <= 6; k += 1) await p6.mouse.move(300 + (space.x - 300) * (k / 6), vh - 40 + (space.y - vh + 40) * (k / 6));
       await sleep(300);
