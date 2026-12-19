@@ -171,6 +171,8 @@ export type OmegaState = {
   crashes?: Mode;
   marksAt?: number;
   marksSent?: string;
+  /** STORMS (`stormMarks`): whether storm names were last sent to the page, so a dropped galaxy can say they are gone. */
+  stormsNamed?: { named: boolean };
   /** CRASH MARKS (X2): the scratch flight ahead that finds the crashes to come, and when (galaxy seconds from now) the held body's line ends in a sun. */
   foresee?: Foresight & { look?: Look };
   aimIn?: number;
@@ -2121,7 +2123,7 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   card: cardOmega,
   // (And the storms' names, on a planet followed: `../starfieldplus/storms.ts`. A new galaxy, or off its rung: said once, none.)
-  marks: (state, values, env) => stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy'),
+  marks: (state, values, env) => stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy', (state.stormsNamed ??= { named: false })),
   scene: (state) => {
     if (state.sceneDue !== true) return undefined;
     state.sceneDue = false;

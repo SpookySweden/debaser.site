@@ -110,12 +110,12 @@ function stormOver(s, k, p) {
 const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
 const hash = (pixels) => crypto.createHash('sha1').update(Buffer.from(pixels.buffer)).digest('hex').slice(0, 16);
 /** What the page is sent of the storms (OMEGA's `marks` hands its galaxy's to this: cyclical/dive.ts); none: nothing new. */
-const sendOf = (s, base, shown) => SM.stormMarks?.(s.storms, base, 'smart', shown);
+const sendOf = (s, base, shown, memory) => SM.stormMarks?.(s.storms, base, 'smart', shown, memory);
 
 // ------------------------------------------------------------------ STARFIELDPLUS, frozen
 // Main's own pictures of the planet below at TIME 1, then after five seconds each of TIME 2, BACKWARDS and both, taken from the
 // code before the storms and their clock came (a990e87b; its STARFIELDPLUS is held to the tag by check-starfieldplus's pins).
-const FROZEN = ['?', '?', '?', '?'];
+const FROZEN = ['a6a04df20aebfcdf', '2d254ba52ca4c809', 'cdbec17eef9a8feb', 'a263e7835fd4ac7e']; // origin/main bfad5bba's own code (Temp/weather/prove.cjs print)
 {
   // First here, so nothing another sky left behind (a cache, a baked tile) can touch its pictures. A gas world with storms in its
   // weather followed close: its world's clock is held back by nothing, no storm is watched, ringed, named or ridden (by a name,
@@ -127,6 +127,10 @@ const FROZEN = ['?', '?', '?', '?'];
     const v = { ...values, ...changes };
     run(s, 300, v, () => (held = Math.max(held, Math.abs(s.heldClock))));
     prints.push(hash(draw(s, v)));
+  }
+  if (process.env.FROZEN_PRINT) {
+    console.log('FROZEN', JSON.stringify(prints));
+    process.exit(0);
   }
   ok(held === 0, `STARFIELDPLUS, frozen: at TIME 2 and BACKWARDS its world's clock is the sky's own, held back by nothing (at most ${held})`);
   ok(prints.join(' ') === FROZEN.join(' '), `STARFIELDPLUS, frozen: each picture is main's from before the storms, dot for dot (${prints.join(' ')})`);
@@ -165,6 +169,16 @@ for (const [word, features, k, p] of [['OMEGA, a gas world', OMEGA, 3, 2], ['OME
   const [away, still] = [sendOf(s, undefined, false), sendOf(s, undefined, false)];
   ok(away !== undefined && Array.isArray(away.storms) && away.storms.length === 0 && still === undefined, `${word}: off the galaxy's rung its names are said gone once (${JSON.stringify(away?.storms?.map((tag) => tag.name))}, then ${JSON.stringify(still)})`);
   ok(sendOf(s)?.storms?.length === storms(s).tags.length, `${word}: and back on it, said again`);
+  // The galaxy dropped (OMEGA has none: no storms at all) or a sky replaced while names show: one empty list, then nothing.
+  {
+    const memory = { named: false };
+    const showing = sendOf(s, undefined, true, memory);
+    const dropped = SM.stormMarks?.(undefined, undefined, 'smart', true, memory);
+    const again = SM.stormMarks?.(undefined, undefined, 'smart', true, memory);
+    const crash = { mode: 'smart', now: 1, rate: 1, marks: [{ key: 'c' }] };
+    ok(showing?.storms?.length > 0 && dropped !== undefined && Array.isArray(dropped.storms) && dropped.storms.length === 0 && again === undefined, `${word}: names showing, the galaxy dropped: one empty list is sent, then nothing (${JSON.stringify(dropped?.storms)}, then ${JSON.stringify(again)})`);
+    ok(SM.stormMarks?.(s.storms, crash, 'smart', true, memory)?.marks?.length === 1, `${word}: crash marks sent with the names are kept`);
+  }
   // ------------------------------------------------------------------ FOLLOW rides the strongest
   engine.action(s, 'follow', values, env);
   ok(s.visit.planet === p && storms(s).ride !== null, `${word}: FOLLOW rides its strongest storm, it does not go to the next planet (planet ${s.visit.planet})`);

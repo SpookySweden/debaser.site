@@ -509,9 +509,18 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
  * nothing new. A sky new to the page (`told` starts true) says once that it has none, so a name a sky before it left goes; and
  * `shown` false (OMEGA off its galaxy's rung) says it as the names go out of sight.
  */
-export function stormMarks(storms: Storms | undefined, base?: unknown, mode = 'off', shown = true): unknown {
+export function stormMarks(storms: Storms | undefined, base?: unknown, mode = 'off', shown = true, memory?: { named: boolean }): unknown {
   const tags = shown ? (storms?.tags ?? []) : [];
-  if (storms === undefined || (tags.length === 0 && !storms.told)) return base;
+  // No galaxy at all (dropped, or none yet): if names were last sent, say once that there are none; else nothing new.
+  if (storms === undefined) {
+    if (memory === undefined || !memory.named) return base;
+    memory.named = false;
+    return { mode, now: 0, rate: 1, marks: [], ...(base as object | undefined), storms: [] };
+  }
+  if (tags.length === 0 && !storms.told) return base;
   storms.told = tags.length > 0;
+  if (memory !== undefined) memory.named = tags.length > 0;
+  // `marks: []` stands only when `base` is undefined: marksOmega returns undefined only when it has no crash marks to show
+  // (it sends them every step while any is in view, and once, empty, when the last goes), so none can be wiped here.
   return { mode, now: 0, rate: 1, marks: [], ...(base as object | undefined), storms: tags };
 }
