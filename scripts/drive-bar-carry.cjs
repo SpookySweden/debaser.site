@@ -451,7 +451,7 @@ async function carryDisplay(page, from, toSelector) {
     const mineLive = await personalSrc(page);
     await carryDisplay(page, 'personal', '[data-bar-slot="room"] [data-bar-body]');
     const nl = await waitFor(async () => { const n = await noteOf(page); return n !== null ? n : null; }, 20);
-    if (nl === null) console.log('  -- C2b NOT PROVED: the mock room cannot be taken live by this visitor (GO LIVE opened nothing the carry could see), so the live-room guard is read in code and tested by no browser step here');
+    if (nl === null) console.log('  -- C2b not driven here: the mock room cannot be taken live by this visitor (GO LIVE opened nothing the carry could see); the live-room rule is HELD by Temp/check-bar-carry-live.cjs, which runs the real carry code against stand-in players for host, member and guest');
     else check(/ADDED TO THE ROOM|ROOM IS LIVE/.test(nl.text) && !/SWAPPED|MOVED/.test(nl.text), 'a live room is never swapped or moved: the bar says it was queued, or that the room is live', JSON.stringify(nl));
     check((await personalSrc(page)) === mineLive, 'the personal bar is as it was');
     check((await page.locator('[data-dock-window="stream"]').count()) === 1, 'and you are still in your room (its window is open)');
