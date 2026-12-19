@@ -118,10 +118,11 @@ async function carryOutOnce(from: CarryFrom, to: CarryTo, env: CarryEnv): Promis
   const startInRoom = (what: Now): boolean => env.playInMainRoom({ link: what.link }, what.link.title, what.at) === 'room';
   // `follow: true` plays on the personal player alone: without it a room this person hosts would take the song into its own queue.
   const startPersonal = (what: Now): void => {
-    // `follow: true` (below) skips the player's own end-the-follow step, so a person who follows somebody's queue would see the follower loop
-    // put the carried song straight back: the follow ends here, as any press of the player's own keys ends it.
-    env.stopFollowing('you took the controls');
     p.play(trackForSong(what.link, p.queue, null), BAR, { follow: true, ...(what.at !== null && what.at > 0 ? { at: what.at } : {}) });
+    // `follow: true` skips the player's own end-the-follow step, so a person who follows somebody's queue would see the follower loop put the
+    // carried song straight back: the follow ends here, as any press of the player's own keys ends it. After the play, so a play that throws
+    // has not ended a follow for nothing.
+    env.stopFollowing('you took the controls');
   };
 
   // Set once the room has taken its part: from then on a failure is not "both bars as they were".
@@ -181,8 +182,8 @@ async function undoSwap(env: CarryEnv, roomNow: Now, personalNow: Now, roomWas: 
       say(SAYS.refused);
       return;
     }
-    env.stopFollowing('you took the controls');
     fresh.player.play(trackForSong(personalNow.link, fresh.player.queue, null), BAR, { follow: true, ...(personalNow.at !== null && personalNow.at > 0 ? { at: personalNow.at } : {}) });
+    env.stopFollowing('you took the controls');
   } catch {
     say(SAYS.refused);
   }
