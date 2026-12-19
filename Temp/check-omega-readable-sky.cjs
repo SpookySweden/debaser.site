@@ -80,7 +80,7 @@ const HOOKS = [
   ['  hideFar(farCells, pixels);\n', (a) => `  (globalThis as any).__PIC = pixels.slice();\n${a}`],
   ['  ringNo += 1;\n}', () => '  ringNo += 1;\n  (globalThis as any).__RINGS.push({ ...onRing, ...ringSpan, reach: radius, dots, x: ringX.slice(0, dots), y: ringY.slice(0, dots), depth: ringDepth.slice(0, dots) });\n}'],
   ['  for (const n of order) {\n    glintsTo(s.depth[n]);', (a) => `  for (let n = 0; n < drawn; n += 1) (globalThis as any).__BODIES.push({ kind: s.kind[n], x: s.sx[n], y: s.sy[n], r: s.rad[n], depth: s.depth[n], ink: s.colour[n], system: s.system[n] });\n${a}`],
-  ['            farCell(farCells, pixels, w, h, mhx, mhy, moonCell);', (a) => `            (globalThis as any).__MOONS.push({ x: mhx, y: mhy, ink: planetColour(moon.tone * 0.3 + 0.55, k), shown, fade, system: k });\n${a}`],
+  ['            farCell(farCells, pixels, w, h, mhx, mhy, moonCell);', (a) => `            (globalThis as any).__MOONS.push({ x: mhx, y: mhy, ink: planetColour(moon.tone * 0.3 + 0.55, k), shown, fade, system: k, cell: moonCell });\n${a}`],
   ['      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c]', (a) => `      if (cells > 0) (globalThis as any).__GLARES.push({ k, x: gx, y: gy, at: Array.from({ length: cells }, (_, c) => [gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c]]), away: gd / reach });\n${a}`],
 ];
 const cache = new Map();
@@ -188,9 +188,21 @@ claim('3. A CELL OF ITS OWN: every world and moon under half a cell is there at 
   const bands = [OPEN, SMALL].flatMap(([k]) => [0, 0.06, 0.12, 0.2].map((out) => [[k, -1], out]));
   // (Moved, section 24: at the true width a small world is drawn true size while its moons' gear opens only near it, so it is under half a cell, with its moons
   // round it as cells, only farther out than out 1: at 1.25 to 1.35 for the small one, 1.8 for the giant (out 1: 1.36 cells, its moons at full gear).)
-  for (const [where, out] of [...bands, [SMALL, 0.5], [SMALL, 1], [SMALL, 1.25], [SMALL, 1.3], [SMALL, 1.35], [GIANT, 0.5], [GIANT, 0.8], [GIANT, 1], [GIANT, 1.8], [MID, 0.9], [MID, 1], [MANY, 0.75], [MANY, 1]]) {
-    const state = visit(V, where, out);
-    const S = draw(state, V, colours);
+  // (Moved, section 24: there the gear winds a world's moons in as it shrinks, so no sister's near rail comes over a small world's moon by itself; the giant is
+  // framed once more shrunk to a twentieth, under half a cell with its moons at the full gear, where one does.)
+  for (const [where, out, shrink = 1] of [...bands, [SMALL, 0.5], [SMALL, 1], [SMALL, 1.25], [SMALL, 1.3], [SMALL, 1.35], [GIANT, 0.5], [GIANT, 0.8], [GIANT, 0.8, 0.05], [GIANT, 1], [GIANT, 1.8], [MID, 0.9], [MID, 1], [MANY, 0.75], [MANY, 1]]) {
+    // (The world shrunk for this one visit, then put back: every visit's systems are the same objects.)
+    const shrunk = shrink !== 1 ? first.systems[where[0]].planets[where[1]] : undefined;
+    const kept = shrunk?.radius;
+    if (shrunk) shrunk.radius *= shrink;
+    let S;
+    try {
+      const state = visit(V, where, out);
+      if (shrunk && state.systems[where[0]].planets[where[1]] !== shrunk) throw new Error('the visit has its own systems: shrink them there');
+      S = draw(state, V, colours);
+    } finally {
+      if (shrunk) shrunk.radius = kept;
+    }
     for (const b of S.bodies) {
       if (b.system !== where[0] || (b.kind !== 1 && b.kind !== 2) || b.r >= 0.5) continue;
       const x = Math.round(b.x - 0.5), y = Math.round(b.y - 0.5);
@@ -209,6 +221,9 @@ claim('3. A CELL OF ITS OWN: every world and moon under half a cell is there at 
       if (S.rings.some((r) => r.ink !== m.ink && r.x.some((rx, d) => d < r.dots && r.depth[d] > 0 && r.light > 0.05 && Math.abs(rx - m.x - 0.5) < 1.5 && Math.abs(r.y[d] - m.y - 0.5) < 1.5))) { crossed += 1; continue; } // (another's lit rail on it, its dots soft for a cell and a half round them, as for the worlds)
       const [f, off] = shareOf(S.pic[m.y * W + m.x], m.ink);
       assert.ok(f >= 0.53 && off <= 14, `a small world's moon at ${m.x},${m.y} (system ${where[0]}, out ${out}): ${f.toFixed(2)} of its ink, ${off.toFixed(0)} off its hue`);
+      // (Moved, section 24: at the true width the rails near a small world's moon are its sisters', in nearly its own ink, so its share can't see one laid
+      // over it: the cell must be the very one it laid.)
+      assert.ok(S.pic[m.y * W + m.x] === m.cell, `a small world's moon at ${m.x},${m.y} (system ${where[0]}, out ${out}): something laid over its cell`);
       halo += 1;
     }
   }
