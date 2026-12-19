@@ -76,6 +76,9 @@ export type Glare = { arm: number; light: number };
 /**
  * The GLARE of a sun of `radius` (the Sun's) at `kelvin`, `fall` of the way through the fall (`fallOf`). By its light, never
  * its disc: two suns of equal light have equal glare whatever their sizes. Longer and brighter with every roll nearer.
+ * NEARNESS LEADS (SCALE-STRETCH 23.4 rule 1): the arm's length is mostly how far through its fall the sun is (a quarter at the start, whole at the
+ * end) and then its light (0.45 to 1 of that): a near faint sun has a longer cross than a far bright one ("a blue star behind a red star may look
+ * closer"); of two suns equally near the brighter still has the longer cross. The cell's light is as it was.
  */
 export function glareOf(radius: number, kelvin: number, fall: number): Glare {
   const light = lightOfSun(radius, kelvin);
@@ -83,7 +86,7 @@ export function glareOf(radius: number, kelvin: number, fall: number): Glare {
   const own = 0.1 + 0.9 * clamp01(Math.log(light / LIGHT_LEAST) / Math.log(LIGHT_MOST / LIGHT_LEAST));
   const near = clamp01(fall);
   return {
-    arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * own * (0.35 + 0.65 * near),
+    arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * (0.25 + 0.75 * near) * (0.45 + 0.55 * own),
     light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near * (0.6 + 0.4 * own),
   };
 }
@@ -135,6 +138,23 @@ export function glareFor(r: number, k: number, stars: number, radius: number, ke
   if (tiers.glare <= 0) return 0;
   const g = glareOf(radius, kelvin, fallOf(r, k, stars));
   return glareCross(out, g.arm, tiers.glare * g.light);
+}
+
+/**
+ * THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM (SCALE-STRETCH 23.4 rule 2). At true size the sun of the system you are in is under a cell
+ * wide from the system's view, so a cross is what shows it. The cross is not given up when the system opens: it hands over to the sun's disc,
+ * full while the disc is under `OWN_FULL` cells in radius, gone by `OWN_GONE`, smooth between. Its arms are the sun's own at the end of its fall.
+ */
+export const OWN_FULL = 2;
+export const OWN_GONE = 6;
+/** How much of its cross the sun you are in shows, by its disc's radius on the screen (cells). */
+export const ownCrossWeight = (disc: number): number => 1 - ease(OWN_FULL, OWN_GONE, disc);
+/** The cross of the sun you are in, written into `out`; the number of cells (none once its disc is over `OWN_GONE`). */
+export function ownCrossFor(radius: number, kelvin: number, disc: number, out: GlareCells): number {
+  const weight = ownCrossWeight(disc);
+  if (weight <= 0) return 0;
+  const g = glareOf(radius, kelvin, 1);
+  return glareCross(out, g.arm, weight * g.light);
 }
 
 /** A world's or moon's look: one cell in its own ink (BEACON) or its drawn disc (DISC); they sum to 1. */
