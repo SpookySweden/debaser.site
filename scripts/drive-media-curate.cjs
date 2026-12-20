@@ -123,7 +123,8 @@ const feedIds = async (context, base) => {
     check(new Set(first.map((card) => card.key)).size === first.length, 'no result twice');
     check(first.every((card) => card.keys === 3 && card.mark === ''), 'three keys on each, none pressed');
     const links = await page.$$eval('[data-curate-card] a[target="_blank"]', (all) => all.length);
-    check(links > first.length / 2, 'titles open at their source', `${links} of ${first.length}`);
+    // The long feed's extra rows carry made-up addresses, which the site rightly gives no link.
+    check(links >= 10, 'titles open at their source', `${links} of ${first.length}`);
     const lines = await page.$$eval('[data-curate-card]', (all) => all.filter((card) => new Set([...card.querySelectorAll('[data-curate-key]')].map((key) => Math.round(key.getBoundingClientRect().top))).size > 1).length);
     check(lines === 0, 'the three keys stand on one line at 1280 wide', `${lines} cards break`);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, `${THEME ?? 'default'}-round.png`) });
@@ -145,6 +146,17 @@ const feedIds = async (context, base) => {
     const after = await cards(page);
     check(after.every((card, at) => card.key === first[at].key && card.top === first[at].top), 'no card moved');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, `${THEME ?? 'default'}-marked.png`) });
+
+    await page.locator('[data-curate-card]').nth(20).scrollIntoViewIfNeeded();
+    await sleep(300);
+    const gap = await page.evaluate(() => {
+      const bar = document.querySelector('[data-curate-counts]');
+      let pane = bar.parentElement;
+      while (pane !== null && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+      return Math.round(bar.getBoundingClientRect().top - pane.getBoundingClientRect().top);
+    });
+    check(Math.abs(gap) <= 1, 'scrolled down, the counts stand at the very top, with no card above them', `${gap}px`);
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `${THEME ?? 'default'}-scrolled.png`) });
 
     console.log('C6a. the keyboard');
     const typed = first[4];

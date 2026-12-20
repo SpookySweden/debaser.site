@@ -150,7 +150,8 @@ function Rounds({ kept }: { kept: readonly MarkedRow[] }) {
   );
   return (
     <div ref={top} data-curate-round={round.number}>
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 bg-paper p-2 text-label text-ink" data-curate-counts>
+      {/* Pulled up by the window's own padding (SiteWindow: p-4 sm:p-6), so no card shows above it while the list scrolls. */}
+      <div className="sticky -top-4 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 bg-paper p-2 text-label text-ink sm:-top-6" data-curate-counts>
         <span className="font-bold" role="status">
           ROUND {round.number}: {here.length} OF {round.places.length} MARKED
         </span>
