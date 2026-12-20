@@ -2,10 +2,11 @@
  * CURATE, the desk for MEDIA's feed (Luke, 2026-12-20), in a real browser on a local mock server it starts itself (with the owner's local
  * door open, SCREENS_DEV_OPEN=1, and a marks folder of its own):
  *   node scripts/drive-media-curate.cjs [--theme dark] [--shots <dir>]
- *   C1. a round is 50 different results (or all the mock feed has), each with three keys, none pressed
+ *   C1. a round is 50 different results, each with three keys on one line, none pressed
  *   C2. GOOD, INVESTIGATE with a note, and HIDE are kept in the file; a second press takes one back; nothing on the page moves
  *   C3. after a reload the marked ones are not shown again, and the count of marks ever made stands
  *   C4. MEDIA: the hidden one is gone from the feed, for a fresh visitor too; the GOOD one is still there
+ *   C7. NEXT 50: fifty others, from the top, and a mark from the first round stays kept
  *   C5. refused by the server (who is refused: Temp/check-media-curation.cjs), the page shows nothing
  *   C6. keyboard: 3 on a card hides it; 390 wide: no sideways scroll
  */
@@ -57,23 +58,27 @@ const isFree = (port) =>
 async function serve() {
   let port = PORT;
   while (!(await isFree(port))) port += 1;
-  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock', SCREENS_DEV_OPEN: '1', MEDIA_CURATION_DIR: MARKS_DIR };
+  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock', SCREENS_DEV_OPEN: '1', NEXT_PUBLIC_WEB_MOCK_MORE: '160', MEDIA_CURATION_DIR: MARKS_DIR };
   for (const name of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${name}_DATA_SOURCE`] = 'mock';
-  const server = spawn(process.execPath, [join(ROOT, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(port)], { cwd: ROOT, env, stdio: 'ignore', windowsHide: true });
+  const server = spawn(process.execPath, [join(ROOT, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(port)], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  let said = '';
+  for (const stream of [server.stdout, server.stderr]) stream.on('data', (words) => (said = `${said}${words}`.slice(-2000)));
+  let ended = false;
+  server.on('exit', () => (ended = true));
   const base = `http://localhost:${port}`;
   const stop = () => {
     if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
     else server.kill();
   };
-  const up = await until('the mock server', async () => (await fetch(`${base}/forum`).catch(() => null))?.ok === true, 240_000);
-  if (!up) {
-    stop();
-    throw new Error('the mock server never answered');
+  const up = await until('the mock server', async () => ended || (await fetch(`${base}/forum`).catch(() => null))?.ok === true, 240_000);
+  if (!up || ended) {
+    if (!ended) stop();
+    throw new Error(`the mock server ${ended ? 'stopped by itself' : 'never answered'}:\n${said}`);
   }
   return { base, stop };
 }
 
-const cards = (page) => page.$$eval('[data-curate-card]', (all) => all.map((card) => ({ key: card.dataset.curateCard, id: card.dataset.curateId, mark: card.dataset.curateMark, keys: card.querySelectorAll('[data-curate-key]').length, top: Math.round(card.getBoundingClientRect().top + window.scrollY) })));
+const cards = (page) => page.$$eval('[data-curate-card]', (all) => all.map((card) => ({ key: card.dataset.curateCard, id: card.dataset.curateId, mark: card.dataset.curateMark, keys: card.querySelectorAll('[data-curate-key]').length, top: Math.round(card.getBoundingClientRect().top - card.parentElement.getBoundingClientRect().top) })));
 const keyOn = (page, key, mark) => page.locator(`[data-curate-card="${key.replace(/"/g, '\\"')}"] [data-curate-key="${mark}"]`);
 const feedIds = async (context, base) => {
   const page = await context.newPage();
@@ -114,7 +119,7 @@ const feedIds = async (context, base) => {
     console.log('C1. a round');
     await openDesk();
     const first = await cards(page);
-    check(first.length === 50 || (first.length > 3 && first.length < 50), 'a round of 50, or everything the mock feed has', `${first.length}`);
+    check(first.length === 50, 'a round of 50', `${first.length}`);
     check(new Set(first.map((card) => card.key)).size === first.length, 'no result twice');
     check(first.every((card) => card.keys === 3 && card.mark === ''), 'three keys on each, none pressed');
     const links = await page.$$eval('[data-curate-card] a[target="_blank"]', (all) => all.length);
@@ -154,6 +159,15 @@ const feedIds = async (context, base) => {
     check(second.some((card) => card.key === back.key), 'the one taken back is');
     const ever = await page.textContent('[data-curate-all]');
     check(/1 · 1 · 2/.test(ever ?? ''), 'the marks ever made are counted', ever ?? '');
+
+    console.log('C7. NEXT 50');
+    await page.locator('[data-curate-next]').last().click();
+    await page.waitForSelector('[data-curate-round="2"]', { timeout: 60_000 });
+    const third = await cards(page);
+    check(third.length === 50 && third.every((card) => second.every((other) => other.key !== card.key)), 'fifty others', `${third.length}`);
+    check(third.every((card) => card.mark === ''), 'none pressed');
+    check(await page.locator('[data-curate-next]').first().isVisible() && (await page.locator('[data-curate-card]').first().evaluate((card) => { const box = card.getBoundingClientRect(); return box.top >= 0 && box.top < window.innerHeight; })), 'from the top');
+    check(kept().length === 4, 'the marks stay', `${kept().length}`);
 
     console.log("C4. MEDIA's feed");
     const visitor = await fresh();

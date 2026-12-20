@@ -85,13 +85,13 @@ const post = (body, headers = {}) => new Request('http://localhost/api/admin/cur
   const { createElement } = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
   const { CurateCard } = require('./media-curation-out/components/CurateDesk.js');
-  const item = { id: 'youtube:aaaaaaaaaaa', platform: 'youtube', externalId: 'aaaaaaaaaaa', kind: 'video', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', canonicalUrl: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', title: 'A title', creator: 'Maker', publishedAt: '2026-11-20T00:00:00Z', fetchedAt: '2026-11-20T00:00:00Z', alsoOn: [] };
+  const item = { id: 'youtube:aaaaaaaaaaa', platform: 'youtube', externalId: 'aaaaaaaaaaa', kind: 'video', url: 'https://youtu.be/aaaaaaaaaaa', canonicalUrl: 'https://youtu.be/aaaaaaaaaaa', title: 'A title', creator: 'Maker', publishedAt: '2026-11-20T00:00:00Z', fetchedAt: '2026-11-20T00:00:00Z', alsoOn: [] };
   const draw = (mark, over = {}) => renderToStaticMarkup(createElement(CurateCard, { place: { key: 'k', row: { item, why: { why: 'PICKED FOR TODAY', people: [], block: 0 } } }, marked: mark === null ? undefined : { ...asked({ mark }), at: '' }, failed: false, onMark: () => undefined, ...over }));
   const pressed = (html) => [...html.matchAll(/aria-pressed="(true|false)"[^>]*data-curate-key="(\w+)"/g)].filter((one) => one[1] === 'true').map((one) => one[2]);
   same([draw(null), draw('good'), draw('investigate'), draw('hide')].map(pressed), [[], ['good'], ['investigate'], ['hide']], 'the key of its mark, and only that one, is pressed');
   same([draw('good'), draw('investigate'), draw('hide')].map((html) => html.includes('data-curate-note')), [false, true, false], 'only INVESTIGATE asks what is wrong');
   ok(draw(null, { failed: true }).includes('NOT SAVED'), 'a mark that was not kept says so');
-  ok(draw(null).includes('PICKED FOR TODAY') && draw(null).includes('href="https://www.youtube.com/watch?v=aaaaaaaaaaa"'), 'it says why the feed shows it and opens at its source');
+  ok(draw(null).includes('PICKED FOR TODAY') && draw(null).includes('href="https://youtu.be/aaaaaaaaaaa"'), 'it says why the feed shows it and opens at its source');
 
   console.log(`check-media-curation: ${passed} passed`);
 })()
