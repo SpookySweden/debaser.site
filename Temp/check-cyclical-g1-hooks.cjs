@@ -339,7 +339,7 @@ ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of 
     const k = (K0 + 1) % galaxy.systems.length;
     const sun = galaxy.systems[k];
     const p = { x: sun.x + 1.5, y: sun.y - 0.5, z: sun.z + 2 };
-    const want = ST.inFrameOf(galaxy, p.x, p.y, p.z, k, { x: 0, y: 0, z: 0 });
+    const want = ST.inFrameDrawn(galaxy, p.x, p.y, p.z, k, { x: 0, y: 0, z: 0 });
     const got = { ...p };
     sky.frame?.(got, k);
     const mine = { ...p };
@@ -351,7 +351,7 @@ ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of 
   const f0 = read(false, true);
   say(`fated sky: ${JSON.stringify([f1, f2, f0])}`);
   ok(f1.geared === true && f2.geared === true && f0.geared === false, `6. FATED's sky says the gear is on only with it on (${f1.geared}, ${f2.geared}, ${f0.geared})`);
-  ok(f1.moved > 1 && f1.off < 1e-9 && f2.moved > 1 && f2.off < 1e-9, `6. FATED's frame is inFrameOf: another system's point moved as the picture moves it, in a sun's ruler and in the galaxy's (${f1.moved.toFixed(1)}, ${f2.moved.toFixed(1)} units; off by ${f1.off}, ${f2.off})`);
+  ok(f1.moved > 1 && f1.off < 1e-9 && f2.moved > 1 && f2.off < 1e-9, `6. FATED's frame is inFrameDrawn (2026-12-19: the seam the picture moves a point by, the gear's ramp then the frame): another system's point moved as the picture moves it, in a sun's ruler and in the galaxy's (${f1.moved.toFixed(1)}, ${f2.moved.toFixed(1)} units; off by ${f1.off}, ${f2.off})`);
   ok(f2.of === -1, `6. (the second read out in the drift, in the galaxy's ruler: ${f2.of})`);
   ok(f1.of === K0 && f1.own === 0, `6. and a point of the ruler's own system stays as it is (${f1.own})`);
   ok(f0.moved === 0 && f0.off === 0, `6. GEAR OFF: FATED's frame moves nothing (${f0.off})`);
