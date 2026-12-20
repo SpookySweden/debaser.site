@@ -27,6 +27,7 @@ const PLANTS = {
   'surface-ramp': ['stretch.ts', 'if (!(r > sunRadius)) return 1;', 'if (!(r > sunRadius)) return sun;', /GEAR: A BODY'S SIZE/],
   // PARKED (OPEN, 2026-12-19): the dotted orbits left at today's places (this plant) is NOT caught by the pixel claim below: with the plant the cells the orbits add still reach out as far as the world; the dot pixels probably come from another path (RT2's wake/arc loop or the layers) than the line this plant edits. Find where the drawn dots come from (a debug count/positions export from the dot loop), then put the plant back.
   // 'orbits-not-widened': ['sim.ts', 'if (sunIn(state) === 1) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);', 'if (true) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);', /GEAR: THE ORBITS GROW/],
+  'worlds-not-widened': ['stretch.ts', 'const s = sunRamp(ro, sun.radius, k.SUNGEAR ?? k.SUN);', 'const s = 1;', /GEAR: THE FIRST WORLD/],
   'clock': ['sim.ts', '      state.gear[k] = gearHere;', '      state.gear[k] = gearHere * (1 + 0.05 * Math.sin(state.t * 3));', /GEAR: NO CLOCK/],
 };
 
@@ -288,6 +289,30 @@ claim('GEAR: THE ORBITS GROW: a world is drawn farther from its sun the nearer y
       assert.ok(added >= 8, `n ${n}: the orbits add cells to the picture (${added})`);
       assert.ok(onOrbit >= 0.8 * added, `n ${n}: the cells the orbits add lie on the orbits drawn through the seam (${onOrbit} of ${added})`);
     }
+  }
+});
+
+claim('GEAR: THE FIRST WORLD IS CLEAR OF THE SUN (Luke, 2026-12-19: "i zoomed in on a star and the first planet i saw was basically inside it"): at a system\'s own view, in each of several systems, the nearest world that the sun has not swallowed is drawn well outside the sun\'s disc: at least 8 sun radii from its middle', () => {
+  const U = at('universe.ts');
+  const probeState = ST.newStars(W, H, { atlas: null, features: { omega: true } });
+  const picks = [];
+  for (let k = 0; k < Math.min(probeState.systems.length, 60) && picks.length < 5; k += 1) if (probeState.systems[k].planets.length >= 2) picks.push(k);
+  assert.ok(picks.length >= 4, 'enough systems to look at (' + picks.length + ')');
+  for (const k of picks) {
+    const { state } = arrived(k);
+    const system = state.systems[k];
+    const off = state.sb.off;
+    const sun = { x: system.x + off[k * 3], y: system.y + off[k * 3 + 1], z: system.z + off[k * 3 + 2] };
+    const sunR = system.radius * state.drawnSize;
+    let least = Infinity;
+    system.planets.forEach((planet, p) => {
+      const o = U.placeOnOrbit(planet, ST.simTime(state), { x: 0, y: 0, z: 0 });
+      if (Math.hypot(o.x, o.y, o.z) < sunR * 1.05) return; // (swallowed: not drawn)
+      const world = { x: 0, y: 0, z: 0 };
+      ST.planetPlace(state, k, p, world);
+      least = Math.min(least, Math.hypot(world.x - sun.x, world.y - sun.y, world.z - sun.z) / sunR);
+    });
+    assert.ok(least >= 8, `system ${k}: the nearest world is ${least.toFixed(2)} sun radii from the sun's middle at the system's own view (gear ${state.gear[k].toFixed(1)}): clear of the disc needs 8`);
   }
 });
 
