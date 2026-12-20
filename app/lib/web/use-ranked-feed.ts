@@ -155,7 +155,7 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
    * fix 1). What it was drawn with is then held for the visit, so a late answer never reshuffles rows already on screen.
    */
   const [mixGate, setMixGate] = useState(false);
-  // What Luke took out of the feed (curation/marks.ts): waited for as the lives are, then held for the visit.
+  // What Luke took out of the feed (curation/marks.ts): read with a short limit of its own, then held for the visit.
   const curated = useCuratedHidden(mixOn);
   const [mixCurated, setMixCurated] = useState<ReadonlySet<string> | null>(null);
   // The lives (SPEC-live-streams.md) are waited for too, so the LIVE places are on the first screens, but only up to
@@ -166,7 +166,7 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
     const timer = window.setTimeout(() => setLiveWaited(true), LIVE_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, [mixOn, liveWaited]);
-  if (mixOn && !mixGate && pool !== null && history !== null && authStatus !== 'loading' && peopleSignals !== null && ((liveLane !== null && curated !== null) || liveWaited)) setMixGate(true);
+  if (mixOn && !mixGate && pool !== null && history !== null && authStatus !== 'loading' && peopleSignals !== null && curated !== null && (liveLane !== null || liveWaited)) setMixGate(true);
   const [mixProfile, setMixProfile] = useState<Profile | null>(null);
   const [mixHistory, setMixHistory] = useState<readonly HistoryRow[] | null>(null);
   const [mixVisitor, setMixVisitor] = useState<boolean | null>(null);

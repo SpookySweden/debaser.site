@@ -183,7 +183,12 @@ const feedIds = async (context, base) => {
 
     console.log("C4. MEDIA's feed");
     const visitor = await fresh();
-    for (const [who, shows] of [['the same browser', await feedIds(context, site.base)], ['a fresh visitor', await feedIds(visitor, site.base)]]) {
+    // A slow line: the hidden list answers two seconds late, and a first visit must still not show what it hides.
+    await visitor.route(/\/api\/web\/curated/, async (route) => {
+      await sleep(2000);
+      await route.continue();
+    });
+    for (const [who, shows] of [['the same browser', await feedIds(context, site.base)], ['a fresh visitor on a slow line', await feedIds(visitor, site.base)]]) {
       check(shows(good.id), `${who}: the GOOD one is in the feed`);
       check(!shows(hide.id) && !shows(typed.id), `${who}: the hidden ones are not`);
     }

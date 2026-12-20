@@ -9,6 +9,8 @@ import { useEffect, useState } from 'react';
  */
 const KEPT = 'debaser.media.curated.v1';
 const NOTHING: ReadonlySet<string> = new Set();
+/** How long a first visit waits for the list before its feed draws without it. */
+const WAIT_MS = 3000;
 
 const listFrom = (value: unknown): string[] | null => (Array.isArray(value) && value.every((key) => typeof key === 'string') ? value : null);
 
@@ -32,7 +34,7 @@ export function keepCurated(hidden: readonly string[]): void {
 
 async function askCurated(): Promise<ReadonlySet<string> | null> {
   try {
-    const response = await fetch('/api/web/curated');
+    const response = await fetch('/api/web/curated', { signal: AbortSignal.timeout(WAIT_MS) });
     if (!response.ok) return null;
     const hidden = listFrom(((await response.json()) as { hidden?: unknown }).hidden);
     if (hidden === null) return null;
