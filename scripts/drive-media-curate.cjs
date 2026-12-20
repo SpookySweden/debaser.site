@@ -8,7 +8,8 @@
  *   C4. MEDIA: the hidden one is gone from the feed, for a fresh visitor too; the GOOD one is still there
  *   C7. NEXT 50: fifty others, from the top, and a mark from the first round stays kept
  *   C8. two quick presses on one card end as the last one, even when the first is slow to be kept; a note whose save fails is not lost, and
- *       pressing again keeps it; a hidden one can be put back from the list at the foot
+ *       pressing again keeps it; typing a note and pressing INVESTIGATE keeps both; a hidden one can be put back from the list at the foot,
+ *       where nothing moves under the pointer and a put-back that was not kept says so; a failed press then a kept one end as the kept one
  *   C9. with the browser's own cache at work: hidden, then MEDIA opened twice, it stays hidden
  *   C5. refused by the server (who is refused: Temp/check-media-curation.cjs), the page shows nothing
  *   C6. keyboard: 3 on a card hides it; 390 wide: no sideways scroll
@@ -209,7 +210,7 @@ const feedIds = async (context, base) => {
     await desk.waitForSelector('[data-curate-card]', { timeout: 180_000 });
     await desk.evaluate(() => [...document.querySelectorAll('button')].find((b) => /KEEP THESE SETTINGS/.test(b.textContent ?? ''))?.click());
     await sleep(800);
-    const [quick, noted] = await cards(desk);
+    const [quick, noted, typedOver, mixed] = await cards(desk);
     const marked = (key) => kept().find((row) => row.key === key);
     let held = 0;
     let failing = false;
@@ -237,12 +238,35 @@ const feedIds = async (context, base) => {
     await until('the note', () => marked(noted.key)?.note === 'dead link', 6000);
     check(marked(noted.key)?.mark === 'investigate' && marked(noted.key)?.note === 'dead link', 'pressing again keeps it, mark and note', JSON.stringify({ mark: marked(noted.key)?.mark, note: marked(noted.key)?.note }));
     const putBack = desk.locator(`[data-curate-put-back="${quick.key}"]`);
-    if ((await putBack.count()) === 1) {
-      await desk.locator('[data-curate-hidden] summary').click();
-      await putBack.click();
-      await until('it put back', () => marked(quick.key) === undefined, 6000);
-    }
+    await desk.locator('[data-curate-hidden] summary').click();
+    const rows = () => desk.$$eval('[data-curate-put-back]', (all) => all.map((key) => key.getAttribute('data-curate-put-back')).join(' '));
+    const listed = await rows();
+    failing = true;
+    await putBack.click();
+    check(await until('NOT SAVED in the list', async () => (await desk.locator('[data-curate-hidden] [role="alert"]').count()) === 1, 6000), 'a put-back that was not kept says so in the list');
+    failing = false;
+    await putBack.click();
+    await until('it put back', () => marked(quick.key) === undefined, 6000);
     check(marked(quick.key) === undefined, 'a hidden one is put back from the list at the foot');
+    check((await rows()) === listed && (await putBack.count()) === 1 && (await putBack.isDisabled()), 'and its row stays where it was, its key done with, so a second press cannot put back another');
+
+    await keyOn(desk, typedOver.key, 'investigate').click();
+    await until('INVESTIGATE kept', () => marked(typedOver.key)?.mark === 'investigate');
+    await desk.locator(`[data-curate-card="${typedOver.key}"] [data-curate-note]`).fill('old news');
+    await keyOn(desk, typedOver.key, 'investigate').click();
+    await until('the typed note', () => marked(typedOver.key)?.note === 'old news', 4000);
+    await sleep(500);
+    check(marked(typedOver.key)?.mark === 'investigate' && marked(typedOver.key)?.note === 'old news', 'a note typed, then INVESTIGATE pressed: both are kept', JSON.stringify(marked(typedOver.key)?.note ?? 'nothing kept'));
+
+    failing = true;
+    await keyOn(desk, mixed.key, 'good').click();
+    await desk.waitForSelector(`[data-curate-card="${mixed.key}"] [role="alert"]`, { timeout: 15_000 });
+    failing = false;
+    await keyOn(desk, mixed.key, 'hide').click();
+    await until('HIDE after a failed GOOD', () => marked(mixed.key)?.mark === 'hide', 6000);
+    await sleep(300);
+    const ends = (await cards(desk)).find((card) => card.key === mixed.key)?.mark;
+    check(marked(mixed.key)?.mark === 'hide' && ends === 'hide' && (await desk.locator(`[data-curate-card="${mixed.key}"] [role="alert"]`).count()) === 0, 'GOOD not kept, then HIDE: HIDE is kept and shown, with nothing left to say');
 
     console.log("C9. the browser's own cache");
     const plain = await fresh(undefined, true);
