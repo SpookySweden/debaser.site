@@ -827,7 +827,17 @@ async function queueLink(page, url) {
       pass('[ CHAT ] folds the chat away (the picture wider), a reload keeps it folded, and it comes back');
 
       // Full screen keeps what it had: the keys in the picture's corner. Out of it, they are back on the title line.
-      const ROOM_FULL = 'button[aria-label="Fullscreen"]:not([data-site-fullscreen-key])';
+      // The test clip is a few seconds long and may have ended by now, and a reload leaves an ended room as it is (main,
+      // 2026-12-19, the room keeps its place): it is put on again if so, going round, so there is a picture to fill the screen.
+      const gone = await page.evaluate((room) => document.querySelector(`${room} video[data-watch-video]`)?.ended !== false, ROOM);
+      if (gone) await pressPlay(page);
+      await page.waitForFunction((room) => {
+        const video = document.querySelector(`${room} video[data-watch-video]`);
+        if (video === null || video.videoWidth === 0) return false;
+        video.loop = true;
+        return true;
+      }, ROOM, { timeout: 30000 });
+      const ROOM_FULL ='button[aria-label="Fullscreen"]:not([data-site-fullscreen-key])';
       await page.waitForFunction((sel) => document.querySelector(sel) !== null, ROOM_FULL, { timeout: 20000 });
       await page.evaluate((sel) => document.querySelector(sel).click(), ROOM_FULL);
       await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 8000 });
