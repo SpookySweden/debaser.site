@@ -1,0 +1,190 @@
+/*
+ * CURATE, the desk for MEDIA's feed (Luke, 2026-12-20), in a real browser on a local mock server it starts itself (with the owner's local
+ * door open, SCREENS_DEV_OPEN=1, and a marks folder of its own):
+ *   node scripts/drive-media-curate.cjs [--theme dark] [--shots <dir>]
+ *   C1. a round is 50 different results (or all the mock feed has), each with three keys, none pressed
+ *   C2. GOOD, INVESTIGATE with a note, and HIDE are kept in the file; a second press takes one back; nothing on the page moves
+ *   C3. after a reload the marked ones are not shown again, and the count of marks ever made stands
+ *   C4. MEDIA: the hidden one is gone from the feed, for a fresh visitor too; the GOOD one is still there
+ *   C5. a server without the owner's door shows nothing
+ *   C6. keyboard: 3 on a card hides it; 390 wide: no sideways scroll
+ */
+const { spawn, spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const { join } = require('node:path');
+const { chromium } = require('playwright-core');
+const { findChrome } = require('./browser.cjs');
+
+const ROOT = join(__dirname, '..');
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const THEME = opt('--theme', null);
+const SHOTS = opt('--shots', null);
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const MARKS_DIR = fs.mkdtempSync(join(os.tmpdir(), 'drive-media-curate-'));
+const PORT = 3364;
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+let passed = 0;
+let failed = 0;
+const check = (ok, what, detail = '') => {
+  if (ok) passed += 1;
+  else failed += 1;
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail === '' ? '' : ` :: ${detail}`}`);
+};
+const kept = () => {
+  try {
+    return JSON.parse(fs.readFileSync(join(MARKS_DIR, 'marks.json'), 'utf8'));
+  } catch {
+    return [];
+  }
+};
+const until = async (what, test, ms = 15_000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await test()) return true;
+  console.log(`  (waited ${ms} ms for: ${what})`);
+  return false;
+};
+const isFree = (port) =>
+  new Promise((done) => {
+    const probe = net.createServer();
+    probe.once('error', () => done(false));
+    probe.once('listening', () => probe.close(() => done(true)));
+    probe.listen(port);
+  });
+
+async function serve(door) {
+  let port = PORT;
+  while (!(await isFree(port))) port += 1;
+  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock', SCREENS_DEV_OPEN: door ? '1' : '', MEDIA_CURATION_DIR: MARKS_DIR };
+  for (const name of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${name}_DATA_SOURCE`] = 'mock';
+  const server = spawn(process.execPath, [join(ROOT, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(port)], { cwd: ROOT, env, stdio: 'ignore', windowsHide: true });
+  const base = `http://localhost:${port}`;
+  const stop = () => {
+    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+    else server.kill();
+  };
+  const up = await until('the mock server', async () => (await fetch(`${base}/forum`).catch(() => null))?.ok === true, 240_000);
+  if (!up) {
+    stop();
+    throw new Error('the mock server never answered');
+  }
+  return { base, stop };
+}
+
+const cards = (page) => page.$$eval('[data-curate-card]', (all) => all.map((card) => ({ key: card.dataset.curateCard, id: card.dataset.curateId, mark: card.dataset.curateMark, keys: card.querySelectorAll('[data-curate-key]').length, top: Math.round(card.getBoundingClientRect().top + window.scrollY) })));
+const keyOn = (page, key, mark) => page.locator(`[data-curate-card="${key.replace(/"/g, '\\"')}"] [data-curate-key="${mark}"]`);
+const feedIds = async (context, base) => {
+  const page = await context.newPage();
+  await page.goto(`${base}/media`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+  await page.waitForSelector('ul[aria-label="Items picked for you"] > li', { timeout: 180_000 });
+  await sleep(2500);
+  const html = await page.content();
+  await page.close();
+  return html;
+};
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true });
+  const fresh = async (viewport = { width: 1280, height: 900 }) => {
+    const context = await browser.newContext({ viewport });
+    await context.route(/supabase\.(co|in)\//, (route) => route.abort());
+    await context.addInitScript((theme) => {
+      window.localStorage.setItem('debaser.tour.v2', 'skipped');
+      window.localStorage.setItem('debaser.lost-account.never.v1', '1');
+      if (theme !== null) window.localStorage.setItem('debaser.site.theme.v3', theme);
+    }, THEME);
+    return context;
+  };
+  let site = await serve(true);
+  try {
+    const context = await fresh();
+    const page = await context.newPage();
+    const problems = [];
+    page.on('pageerror', (error) => problems.push(String(error).split('\n')[0]));
+    const openDesk = async () => {
+      await page.goto(`${site.base}/admin/curate`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+      await page.waitForSelector('[data-curate-card]', { timeout: 180_000 });
+      await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /KEEP THESE SETTINGS/.test(b.textContent ?? ''))?.click());
+      await sleep(800);
+    };
+
+    console.log('C1. a round');
+    await openDesk();
+    const first = await cards(page);
+    check(first.length === 50 || (first.length > 3 && first.length < 50), 'a round of 50, or everything the mock feed has', `${first.length}`);
+    check(new Set(first.map((card) => card.key)).size === first.length, 'no result twice');
+    check(first.every((card) => card.keys === 3 && card.mark === ''), 'three keys on each, none pressed');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `${THEME ?? 'default'}-round.png`) });
+
+    console.log('C2. the marks');
+    const [good, look, hide, back] = first;
+    await keyOn(page, good.key, 'good').click();
+    await keyOn(page, look.key, 'investigate').click();
+    await page.locator(`[data-curate-card="${look.key}"] [data-curate-note]`).fill('wrong picture');
+    await page.keyboard.press('Enter');
+    await keyOn(page, hide.key, 'hide').click();
+    await keyOn(page, back.key, 'good').click();
+    await until('the fourth mark', () => kept().length === 4);
+    await keyOn(page, back.key, 'good').click();
+    await until('it taken back', () => kept().length === 3 && kept().some((row) => row.note !== ''));
+    const file = Object.fromEntries(kept().map((row) => [row.key, row]));
+    check(file[good.key]?.mark === 'good' && file[look.key]?.mark === 'investigate' && file[hide.key]?.mark === 'hide' && file[back.key] === undefined, 'GOOD, INVESTIGATE and HIDE are in the file, the one taken back is not');
+    check(file[look.key]?.note === 'wrong picture' && file[look.key]?.title !== '' && file[look.key]?.url !== '', 'with the note, the title and the address');
+    const after = await cards(page);
+    check(after.every((card, at) => card.key === first[at].key && card.top === first[at].top), 'no card moved');
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `${THEME ?? 'default'}-marked.png`) });
+
+    console.log('C6a. the keyboard');
+    const typed = first[4];
+    await keyOn(page, typed.key, 'good').focus();
+    await page.keyboard.press('3');
+    check(await until('3 to hide', () => kept().some((row) => row.key === typed.key && row.mark === 'hide')), '3 on a card hides it');
+
+    console.log('C3. a reload');
+    await openDesk();
+    const second = await cards(page);
+    check([good, look, hide, typed].every((card) => second.every((other) => other.key !== card.key)), 'the marked ones are not asked about again');
+    check(second.some((card) => card.key === back.key), 'the one taken back is');
+    const ever = await page.textContent('[data-curate-all]');
+    check(/1 · 1 · 2/.test(ever ?? ''), 'the marks ever made are counted', ever ?? '');
+
+    console.log("C4. MEDIA's feed");
+    const visitor = await fresh();
+    for (const [who, html] of [['the same browser', await feedIds(context, site.base)], ['a fresh visitor', await feedIds(visitor, site.base)]]) {
+      check(html.includes(good.id), `${who}: the GOOD one is in the feed`);
+      check(!html.includes(hide.id) && !html.includes(typed.id), `${who}: the hidden ones are not`);
+    }
+    fs.renameSync(join(MARKS_DIR, 'marks.json'), join(MARKS_DIR, 'aside.json'));
+    const unmarked = await fresh();
+    check((await feedIds(unmarked, site.base)).includes(hide.id), 'and with no marks kept, a fresh visitor has it back (so the line above can fail)');
+    fs.renameSync(join(MARKS_DIR, 'aside.json'), join(MARKS_DIR, 'marks.json'));
+
+    console.log('C6b. 390 wide');
+    const narrow = await fresh({ width: 390, height: 844 });
+    const small = await narrow.newPage();
+    await small.goto(`${site.base}/admin/curate`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+    await small.waitForSelector('[data-curate-card], [data-phone-shell]', { timeout: 180_000 });
+    check(await small.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing scrolls sideways');
+    if (SHOTS) await small.screenshot({ path: join(SHOTS, `${THEME ?? 'default'}-390.png`) });
+    check(problems.length === 0, 'no page errors', problems.join(' | '));
+
+    console.log('C5. without the door');
+    site.stop();
+    site = await serve(false);
+    const stranger = await (await fresh()).newPage();
+    await stranger.goto(`${site.base}/admin/curate`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+    await stranger.waitForSelector('text=NOT FOR THIS ACCOUNT.', { timeout: 180_000 }).catch(() => undefined);
+    check((await stranger.textContent('body'))?.includes('NOT FOR THIS ACCOUNT.') === true && (await stranger.$$('[data-curate-card]')).length === 0, 'says it is not for this account, and shows no results');
+  } finally {
+    site.stop();
+    await browser.close();
+    fs.rmSync(MARKS_DIR, { recursive: true, force: true });
+  }
+  console.log(`drive-media-curate: ${passed} passed, ${failed} failed`);
+  process.exit(failed === 0 ? 0 : 1);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

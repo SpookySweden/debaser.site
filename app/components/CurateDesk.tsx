@@ -1,0 +1,239 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useMediaFeed, type MediaRow } from '../lib/phone/media/use-media-feed';
+import { sessionHeaders } from '../lib/screens/host-client';
+import { FIELD_TIGHT, KEY_FOCUS, PLATE, PLATE_MAIN, PLATE_PRESSED } from '../lib/ui/controls';
+import { explain, NOTE } from '../lib/ui/explain';
+import { isReadingKind } from '../lib/web/brief/feeds';
+import { cardWordsLine } from '../lib/web/card-words';
+import { keepCurated } from '../lib/web/curated-hidden';
+import { countMarks, hiddenKeysOf, MARKS, ROUND, type Mark, type MarkAsked, type MarkedRow } from '../lib/web/curation/marks';
+import { sameKeyOf } from '../lib/web/feed-rank';
+import { readingRowAddresses, rowAddresses } from '../lib/web/row-addresses';
+import { useCardPicture } from '../lib/web/use-card-picture';
+import { hiddenShortNow } from '../lib/web/use-hidden-short';
+import { shortsVersion, subscribeShorts } from '../lib/web/shorts-client';
+import MediaThumb from './media-card/MediaThumb';
+import { mediaMarkKind } from './MediaKindMark';
+
+/**
+ * CURATE (Luke, 2026-12-20: "im shown 50 results and i click the ones that i think need to be investigasted, ones i think should not show up,
+ * and ones that i think are positive"). The results are MEDIA's own default feed for him (the same hook the MEDIA window uses), 50 at a
+ * time, without the ones already marked. A press keeps the mark at once in a file on SERVER (/api/admin/curate); the same press again
+ * takes it back. HIDE takes a result out of everybody's feed (curated-hidden.ts); GOOD and INVESTIGATE change nothing by themselves.
+ */
+
+const NO_PARAMS = { get: () => null };
+const NO_ADDRESS = () => null;
+
+const KEYS: Record<Mark, { word: string; what: string; why: string }> = {
+  good: { word: 'GOOD', what: 'Marks this as one you are glad to see.', why: 'Kept for tuning the feed; nothing changes by itself. Key: 1.' },
+  investigate: { word: 'INVESTIGATE', what: 'Marks this as one to look into.', why: 'You can say what is wrong. It stays in the feed meanwhile. Key: 2.' },
+  hide: { word: 'HIDE', what: "Takes this out of everybody's MEDIA feed.", why: 'A search still finds it. Press again to put it back. Key: 3.' },
+};
+
+type Answer = { kind: 'rows'; rows: MarkedRow[] } | { kind: 'refused' } | { kind: 'failed' };
+
+/** Reads every mark, or keeps one and reads them back. */
+async function ask(sending?: MarkAsked): Promise<Answer> {
+  try {
+    const headers = await sessionHeaders();
+    if (headers === null) return { kind: 'refused' };
+    const response = await fetch(
+      '/api/admin/curate',
+      sending === undefined ? { headers, cache: 'no-store' } : { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(sending), cache: 'no-store' },
+    );
+    if (response.status === 403) return { kind: 'refused' };
+    if (!response.ok) return { kind: 'failed' };
+    const { rows } = (await response.json()) as { rows?: MarkedRow[] };
+    return Array.isArray(rows) ? { kind: 'rows', rows } : { kind: 'failed' };
+  } catch {
+    return { kind: 'failed' };
+  }
+}
+
+const Line = ({ children }: { children: string }) => <p className="p-3 text-label font-bold text-ink">{children}</p>;
+
+export default function CurateDesk() {
+  const [start, setStart] = useState<Answer | null>(null);
+  useEffect(() => {
+    let live = true;
+    void ask().then((answer) => {
+      if (live) setStart(answer);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (start === null) return <Line>LOADING...</Line>;
+  if (start.kind === 'refused') return <Line>NOT FOR THIS ACCOUNT.</Line>;
+  if (start.kind === 'failed') return <Line>YOUR MARKS COULD NOT BE READ. TRY AGAIN IN A MINUTE.</Line>;
+  return <Rounds kept={start.rows} />;
+}
+
+/** One result on the desk, with its key worked out once. */
+type Place = { key: string; row: MediaRow };
+
+function Rounds({ kept }: { kept: readonly MarkedRow[] }) {
+  const feed = useMediaFeed(NO_PARAMS, { address: NO_ADDRESS });
+  useSyncExternalStore(subscribeShorts, shortsVersion, () => 0);
+  /** Every mark as it stands, by key; what was marked before this visit is never shown again. */
+  const [marks, setMarks] = useState<ReadonlyMap<string, MarkedRow>>(() => new Map(kept.map((row) => [row.key, row])));
+  const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(kept.map((row) => row.key)));
+  const [round, setRound] = useState<{ number: number; places: readonly Place[] } | null>(null);
+  const [number, setNumber] = useState(1);
+  const [trouble, setTrouble] = useState<ReadonlySet<string>>(new Set());
+  const top = useRef<HTMLDivElement>(null);
+
+  const waiting = useMemo((): Place[] => feed.rows.filter(({ item }) => !hiddenShortNow(item)).map((row) => ({ key: sameKeyOf(row.item), row })).filter(({ key }) => !done.has(key)), [feed.rows, done]);
+  const gathering = round === null || round.number !== number;
+  const { more, moreKey, busy } = feed;
+  const canGoOn = moreKey === 'feed';
+  // A round is taken whole and then stands still, whatever the feed does behind it.
+  if (gathering && (waiting.length >= ROUND || (waiting.length > 0 && !canGoOn && !busy))) setRound({ number, places: waiting.slice(0, ROUND) });
+  useEffect(() => {
+    if (gathering && canGoOn && waiting.length < ROUND) more();
+    // `more` is new every draw; the rows waiting say when to ask again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gathering, canGoOn, waiting.length, feed.rows.length]);
+
+  const mark = useCallback(async (place: Place, next: Mark | null, note: string) => {
+    const { key, row } = place;
+    const { item } = row;
+    const asked: MarkAsked = { key, id: item.id, platform: item.platform, kind: item.kind, title: item.title, creator: item.creator ?? '', url: item.canonicalUrl || item.url, lane: row.lane ?? '', why: row.why?.why ?? '', mark: next, note };
+    const put = (was: ReadonlyMap<string, MarkedRow>, to: MarkedRow | undefined) => {
+      const now = new Map(was);
+      if (to === undefined) now.delete(key);
+      else now.set(key, to);
+      return now;
+    };
+    const flag = (wrong: boolean) =>
+      setTrouble((was) => {
+        const now = new Set(was);
+        if (wrong) now.add(key);
+        else now.delete(key);
+        return now;
+      });
+    let before: MarkedRow | undefined;
+    setMarks((was) => {
+      before = was.get(key);
+      return put(was, next === null ? undefined : { ...asked, mark: next, at: '' });
+    });
+    const answer = await ask(asked);
+    if (answer.kind === 'rows') {
+      flag(false);
+      keepCurated(hiddenKeysOf(answer.rows));
+    } else {
+      // Not kept: the card goes back to what SERVER still holds, and says so.
+      flag(true);
+      setMarks((was) => put(was, before));
+    }
+  }, []);
+
+  if (gathering || round === null) {
+    return <Line>{feed.empty && !busy ? 'THE FEED HAS NOTHING TO SHOW RIGHT NOW.' : waiting.length === 0 && feed.rows.length > 0 && !canGoOn ? 'YOU HAVE SEEN EVERYTHING THE FEED HAS TODAY.' : `GATHERING ${ROUND} RESULTS...`}</Line>;
+  }
+  const here = round.places.flatMap(({ key }) => marks.get(key) ?? []);
+  const counts = countMarks(here);
+  const all = countMarks(marks.values());
+  const next = () => {
+    setDone(new Set([...done, ...round.places.map(({ key }) => key)]));
+    setNumber(number + 1);
+    top.current?.scrollIntoView({ block: 'start' });
+  };
+  const nextKey = (
+    <button type="button" className={PLATE_MAIN} onClick={next} data-curate-next {...explain(`Shows the next ${ROUND} results.`, 'The ones you leave unmarked are passed over for this visit.')}>
+      NEXT {ROUND}
+    </button>
+  );
+  return (
+    <div ref={top} data-curate-round={round.number}>
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 bg-paper p-2 text-label text-ink" data-curate-counts>
+        <span className="font-bold" role="status">
+          ROUND {round.number}: {here.length} OF {round.places.length} MARKED
+        </span>
+        <span>
+          GOOD {counts.good} · INVESTIGATE {counts.investigate} · HIDE {counts.hide}
+        </span>
+        <span data-curate-all>
+          EVER: {all.good} · {all.investigate} · {all.hide}
+        </span>
+        <span className="ml-auto">{nextKey}</span>
+      </div>
+      <ul aria-label="Results to curate" className="grid grid-cols-1 gap-x-3 gap-y-5 p-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {round.places.map((place) => (
+          <CurateCard key={place.key} place={place} marked={marks.get(place.key)} failed={trouble.has(place.key)} onMark={mark} />
+        ))}
+      </ul>
+      <div className="flex justify-end p-2">{nextKey}</div>
+    </div>
+  );
+}
+
+function CurateCard({ place, marked, failed, onMark }: { place: Place; marked: MarkedRow | undefined; failed: boolean; onMark: (place: Place, next: Mark | null, note: string) => void }) {
+  const { item, why } = place.row;
+  const addresses = isReadingKind(item.platform) ? readingRowAddresses(item) : rowAddresses(item);
+  const { src, failed: pictureFailed } = useCardPicture(item, addresses.thumb);
+  const on = marked?.mark ?? null;
+  const press = (mark: Mark) => onMark(place, on === mark ? null : mark, '');
+  const onKey = (event: KeyboardEvent<HTMLLIElement>) => {
+    if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return;
+    const mark = MARKS[Number(event.key) - 1];
+    if (mark === undefined) return;
+    event.preventDefault();
+    press(mark);
+  };
+  return (
+    <li className="flex min-w-0 flex-col gap-1" onKeyDown={onKey} data-curate-card={place.key} data-curate-id={item.id} data-curate-mark={on ?? ''}>
+      <div className={`relative aspect-video w-full overflow-hidden border border-ink-plate bg-paper ${on === 'hide' ? 'opacity-40' : ''}`}>
+        <MediaThumb src={src} kind={mediaMarkKind(item)} size="card" onFailed={pictureFailed} />
+      </div>
+      {addresses.link === null ? (
+        <span className="line-clamp-2 text-title font-strong text-ink wrap-anywhere">{item.title}</span>
+      ) : (
+        <a href={addresses.link} target="_blank" rel="noreferrer" className={`line-clamp-2 text-title font-strong text-ink wrap-anywhere ${KEY_FOCUS}`} {...explain('Opens this at its source.', 'So you can look before you mark it.', NOTE.leaves)}>
+          {item.title}
+        </a>
+      )}
+      <span suppressHydrationWarning className="truncate text-label text-ink">
+        {cardWordsLine(item).join(' · ')}
+      </span>
+      <span className="truncate text-label text-accent-ink" data-curate-why>
+        {why?.why ?? ''}
+      </span>
+      <div role="group" aria-label={`Mark "${item.title}"`} className="flex flex-wrap gap-1">
+        {MARKS.map((mark) => (
+          <button key={mark} type="button" aria-pressed={on === mark} onClick={() => press(mark)} className={on === mark ? PLATE_PRESSED : PLATE} data-curate-key={mark} {...explain(KEYS[mark].what, KEYS[mark].why)}>
+            [ {KEYS[mark].word} ]
+          </button>
+        ))}
+      </div>
+      {/* Its room is kept in every state, so a press never moves the cards below. */}
+      <div className="h-7">
+        {failed ? (
+          <p role="alert" className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">
+            NOT SAVED. PRESS AGAIN.
+          </p>
+        ) : on === 'investigate' ? (
+          <input
+            type="text"
+            maxLength={300}
+            defaultValue={marked?.note ?? ''}
+            placeholder="WHAT IS WRONG? (OPTIONAL)"
+            aria-label={`What is wrong with "${item.title}"`}
+            className={`${FIELD_TIGHT} w-full`}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+            onBlur={(event) => {
+              const note = event.currentTarget.value.trim();
+              if (note !== (marked?.note ?? '')) onMark(place, 'investigate', note);
+            }}
+            data-curate-note
+          />
+        ) : null}
+      </div>
+    </li>
+  );
+}
