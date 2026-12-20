@@ -74,6 +74,10 @@ const listening = () => new Promise((done) => auth.listen(0, '127.0.0.1', () => 
   }
   await Promise.all(readers);
   same((await store.readMarks(DIR)).length, 25, '150 presses while six readers read: all kept');
+  // The file is only opened again once it has changed: a change made by somebody else (a session, the other server) is still seen.
+  const byHand = JSON.parse(fs.readFileSync(FILE, 'utf8')).slice(1);
+  fs.writeFileSync(FILE, JSON.stringify(byHand));
+  same((await store.readMarks(DIR)).length, 24, 'a change made outside is read');
   if (process.platform === 'win32') {
     const letter = [...'QRSTUVWXYZ'].find((one) => !fs.existsSync(`${one}:\\`));
     await assert.rejects(store.readMarks(`${letter}:\\DEBASER\\media-curation`), 'a missing drive is an error, not "no marks yet"');

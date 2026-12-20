@@ -113,7 +113,7 @@ export function readLine(text: string): PageErrorLine | null {
   const names = Object.keys(KINDS) as (keyof PageErrorLine)[];
   if (Object.keys(sent).length !== names.length) return null;
   const line = sent as PageErrorLine;
-  if (!names.every((name) => Object.hasOwn(line, name) && KINDS[name](line[name]))) return null;
+  if (!names.every((name) => Object.prototype.hasOwnProperty.call(line, name) && KINDS[name](line[name]))) return null;
   return {
     piece: cleanWords(line.piece, MOST.piece),
     message: cleanWords(line.message, MOST.message),
