@@ -1,7 +1,7 @@
 /*
  * CURATING THE MEDIA FEED (Luke, 2026-12-20: "a tool for me to help curate the media feed"): the marks, the file they are kept in, who may
  * read and write them, and that a hidden result leaves the feed however it came.
- *   npx tsc app/api/admin/curate/route.ts app/api/web/curated/route.ts app/lib/web/curation/marks.ts app/lib/web/curation/store.ts app/lib/web/feed-rank.ts --rootDir app --outDir Temp/media-curation-out --module commonjs --target es2022 --lib es2022,dom --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/api/admin/curate/route.ts app/api/web/curated/route.ts app/lib/web/curation/marks.ts app/lib/web/curation/store.ts app/lib/web/feed-rank.ts app/components/CurateDesk.tsx --rootDir app --outDir Temp/media-curation-out --module commonjs --target es2022 --lib es2022,dom,dom.iterable --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *   node Temp/check-media-curation.cjs
  *
  * A real file in a temporary folder and the two routes themselves. No database, no network.
@@ -80,6 +80,18 @@ const post = (body, headers = {}) => new Request('http://localhost/api/admin/cur
   same(sameKeyOf({ id: 'a', platform: 'youtube', externalId: 'aaaaaaaaaaa', url: 'https://youtu.be/aaaaaaaaaaa', canonicalUrl: '' }), sameKeyOf({ id: 'b', platform: 'youtube', externalId: 'aaaaaaaaaaa', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', canonicalUrl: '' }), 'one video has one key however it came, so hiding it hides it everywhere');
   const hook = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'web', 'use-ranked-feed.ts'), 'utf8');
   ok(/dropped: \(item\) => [^\n]*takenOut\(item\)/.test(hook), 'the feed drops what was taken out (driven: scripts/drive-media-curate.cjs)');
+
+  /* ------------------------------------------------------------------ the card */
+  const { createElement } = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { CurateCard } = require(path.join(OUT, 'components/CurateDesk.js'));
+  const item = { id: 'youtube:aaaaaaaaaaa', platform: 'youtube', externalId: 'aaaaaaaaaaa', kind: 'video', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', canonicalUrl: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', title: 'A title', creator: 'Maker', publishedAt: '2026-11-20T00:00:00Z', fetchedAt: '2026-11-20T00:00:00Z', alsoOn: [] };
+  const draw = (mark, over = {}) => renderToStaticMarkup(createElement(CurateCard, { place: { key: 'k', row: { item, why: { why: 'PICKED FOR TODAY', people: [], block: 0 } } }, marked: mark === null ? undefined : { ...asked({ mark }), at: '' }, failed: false, onMark: () => undefined, ...over }));
+  const pressed = (html) => [...html.matchAll(/aria-pressed="(true|false)"[^>]*data-curate-key="(\w+)"/g)].filter((one) => one[1] === 'true').map((one) => one[2]);
+  same([draw(null), draw('good'), draw('investigate'), draw('hide')].map(pressed), [[], ['good'], ['investigate'], ['hide']], 'the key of its mark, and only that one, is pressed');
+  same([draw('good'), draw('investigate'), draw('hide')].map((html) => html.includes('data-curate-note')), [false, true, false], 'only INVESTIGATE asks what is wrong');
+  ok(draw(null, { failed: true }).includes('NOT SAVED'), 'a mark that was not kept says so');
+  ok(draw(null).includes('PICKED FOR TODAY') && draw(null).includes('href="https://www.youtube.com/watch?v=aaaaaaaaaaa"'), 'it says why the feed shows it and opens at its source');
 
   console.log(`check-media-curation: ${passed} passed`);
 })()

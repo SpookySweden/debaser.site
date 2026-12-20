@@ -5,12 +5,13 @@ import { useMediaFeed, type MediaRow } from '../lib/phone/media/use-media-feed';
 import { sessionHeaders } from '../lib/screens/host-client';
 import { FIELD_TIGHT, KEY_FOCUS, PLATE, PLATE_MAIN, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
+import { readingRowAddresses } from '../lib/web/brief/addresses';
 import { isReadingKind } from '../lib/web/brief/feeds';
 import { cardWordsLine } from '../lib/web/card-words';
 import { keepCurated } from '../lib/web/curated-hidden';
 import { countMarks, hiddenKeysOf, MARKS, ROUND, type Mark, type MarkAsked, type MarkedRow } from '../lib/web/curation/marks';
 import { sameKeyOf } from '../lib/web/feed-rank';
-import { readingRowAddresses, rowAddresses } from '../lib/web/row-addresses';
+import { rowAddresses } from '../lib/web/row-addresses';
 import { useCardPicture } from '../lib/web/use-card-picture';
 import { hiddenShortNow } from '../lib/web/use-hidden-short';
 import { shortsVersion, subscribeShorts } from '../lib/web/shorts-client';
@@ -171,7 +172,8 @@ function Rounds({ kept }: { kept: readonly MarkedRow[] }) {
   );
 }
 
-function CurateCard({ place, marked, failed, onMark }: { place: Place; marked: MarkedRow | undefined; failed: boolean; onMark: (place: Place, next: Mark | null, note: string) => void }) {
+/** One result with its three keys. On its own so a check can draw it. */
+export function CurateCard({ place, marked, failed, onMark }: { place: Place; marked: MarkedRow | undefined; failed: boolean; onMark: (place: Place, next: Mark | null, note: string) => void }) {
   const { item, why } = place.row;
   const addresses = isReadingKind(item.platform) ? readingRowAddresses(item) : rowAddresses(item);
   const { src, failed: pictureFailed } = useCardPicture(item, addresses.thumb);

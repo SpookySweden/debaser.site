@@ -102,6 +102,19 @@ export function sharedInPool(pool: readonly WebStreamItem[], signals: FeedPeople
   return rows;
 }
 
+/** Whether Luke took a row out of the feed (curation/marks.ts), each row worked out once: the ranker asks about the same row many times. */
+function takenOutBy(hidden: ReadonlySet<string> | null): (item: WebStreamItem) => boolean {
+  if (hidden === null || hidden.size === 0) return () => false;
+  const known = new Map<string, boolean>();
+  return (item) => {
+    const before = known.get(item.id);
+    if (before !== undefined) return before;
+    const out = hidden.has(sameKeyOf(item));
+    known.set(item.id, out);
+    return out;
+  };
+}
+
 export type RankedFeedInput = {
   /** The plain stream under BEST MATCH with no filter: the only view the feed is ranked for. */
   on: boolean;
@@ -189,20 +202,10 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
   const visitor = mixVisitor ?? true;
   const shortsSeen = useSyncExternalStore(subscribeShorts, shortsVersion, () => 0);
   const [feedBlocks, setFeedBlocks] = useState(FEED_FIRST_BLOCKS);
-  const takenOut = useMemo(() => {
-    if (mixCurated === null || mixCurated.size === 0) return () => false;
-    const known = new Map<string, boolean>();
-    return (item: WebStreamItem): boolean => {
-      const before = known.get(item.id);
-      if (before !== undefined) return before;
-      const out = mixCurated.has(sameKeyOf(item));
-      known.set(item.id, out);
-      return out;
-    };
-  }, [mixCurated]);
   const mixed = useMemo(() => {
     if (!mixOn) return null;
     if (!mixGate || mixProfile === null || pool === null) return [];
+    const takenOut = takenOutBy(mixCurated);
     return rankFeed<WebStreamItem>({
       pool,
       youtube: mixLanes.youtube ?? null,
@@ -223,7 +226,7 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
     });
     // shortsSeen: ranked again when YouTube answers about a Short, so the dropped rule above reads the answer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mixOn, mixGate, mixProfile, pool, mixLanes, visitor, kindOpens, notForMe, resting, openedAt, feedBlocks, shortsSeen, assumption, takenOut]);
+  }, [mixOn, mixGate, mixProfile, pool, mixLanes, visitor, kindOpens, notForMe, resting, openedAt, feedBlocks, shortsSeen, assumption, mixCurated]);
   const feedRows = useMemo(() => (mixed === null ? null : mixed.filter((row) => row.block < feedBlocks)), [mixed, feedBlocks]);
   /** How many screens are on screen now: a source that answers from here on joins below them. */
   const [drawnBlocks, setDrawnBlocks] = useState(0);
