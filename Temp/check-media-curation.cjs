@@ -8,6 +8,7 @@
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -24,6 +25,14 @@ const ok = (value, what) => same(Boolean(value), true, what);
 
 const asked = (over = {}) => ({ key: 'video:youtube:aaaaaaaaaaa', id: 'youtube:aaaaaaaaaaa', platform: 'youtube', kind: 'video', title: 'A title', creator: 'Maker', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', lane: 'you', why: 'PICKED FOR TODAY', note: '', mark: 'good', ...over });
 const post = (body, headers = {}) => new Request('http://localhost/api/admin/curate', { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
+
+/** A pretend auth server: it knows every token by the account written in it. */
+const auth = http.createServer((request, response) => {
+  const token = (request.headers.authorization ?? '').replace('Bearer ', '');
+  response.setHeader('content-type', 'application/json');
+  response.end(JSON.stringify({ id: JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString() || '{}').sub, aud: 'authenticated', is_anonymous: false }));
+});
+const listening = () => new Promise((done) => auth.listen(0, '127.0.0.1', () => done(auth.address().port)));
 
 (async () => {
   const marks = require(path.join(OUT, 'lib/web/curation/marks.js'));
@@ -50,16 +59,38 @@ const post = (body, headers = {}) => new Request('http://localhost/api/admin/cur
   same(rows.length, 25, '25 presses at once: every one is kept');
   same(marks.countMarks(rows), { good: 0, investigate: 12, hide: 13 }, 'and counted');
 
+  // Every feed visit reads the file while he presses: no press may be refused for it.
+  let reading = true;
+  const readers = Array.from({ length: 6 }, async () => {
+    while (reading) await store.readMarks(DIR);
+  });
+  try {
+    for (let n = 0; n < 150; n += 1) await store.saveMark(DIR, asked({ key: 'link:busy', mark: n % 2 === 0 ? 'good' : null }));
+  } finally {
+    reading = false;
+  }
+  await Promise.all(readers);
+  same((await store.readMarks(DIR)).length, 25, '150 presses while six readers read: all kept');
+  if (process.platform === 'win32') {
+    const letter = [...'QRSTUVWXYZ'].find((one) => !fs.existsSync(`${one}:\\`));
+    await assert.rejects(store.readMarks(`${letter}:\\DEBASER\\media-curation`), 'a missing drive is an error, not "no marks yet"');
+    passed += 1;
+  }
+
   /* ------------------------------------------------------------------ who may ask */
   const hidden = await (await open.GET()).json();
   same(Object.keys(hidden), ['hidden'], "everybody's answer holds the hidden keys and nothing else");
   same([...hidden.hidden].sort(), rows.filter((row) => row.mark === 'hide').map((row) => row.key).sort(), 'and only the ones marked HIDE');
   const before = fs.readFileSync(FILE, 'utf8');
   // Not the mock's open door: a site with real accounts, asked with no session.
-  Object.assign(process.env, { NEXT_PUBLIC_AUTH_BACKEND: 'supabase', NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:9', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'x', SCREENS_OWNER_ID: 'owner', SCREENS_DEV_OPEN: '1' });
+  Object.assign(process.env, { NEXT_PUBLIC_AUTH_BACKEND: 'supabase', NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${await listening()}`, NEXT_PUBLIC_SUPABASE_ANON_KEY: 'x', SCREENS_OWNER_ID: 'owner-account', SCREENS_DEV_OPEN: '1' });
+  const as = (account) => ({ authorization: `Bearer x.${Buffer.from(JSON.stringify({ sub: account })).toString('base64url')}.x` });
+  same((await desk.GET(new Request('http://localhost/api/admin/curate', { headers: as('owner-account') }))).status, 200, 'the owner, signed in, may read the marks (so the refusals below mean something)');
+  same((await desk.GET(new Request('http://localhost/api/admin/curate', { headers: as('someone-else') }))).status, 403, 'another account may not');
+  same((await desk.POST(post(asked({ key: 'link:someone' }), as('someone-else')))).status, 403, 'nor mark');
   same((await desk.GET(new Request('http://localhost/api/admin/curate'))).status, 403, 'a stranger may not read the marks');
   same((await desk.POST(post(asked({ key: 'link:stranger' })))).status, 403, 'a stranger may not mark');
-  same((await desk.POST(post(asked({ key: 'link:other' }), { 'sec-fetch-site': 'cross-site' }))).status, 403, "nor another site's page");
+  same((await desk.POST(post(asked({ key: 'link:other' }), { ...as('owner-account'), 'sec-fetch-site': 'cross-site' }))).status, 403, "nor another site's page");
   same(fs.readFileSync(FILE, 'utf8'), before, 'and nothing was written');
   Object.assign(process.env, { NEXT_PUBLIC_AUTH_BACKEND: 'mock', NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '' });
   same((await desk.POST(post('{not json'))).status, 400, 'not JSON is refused');
@@ -86,11 +117,11 @@ const post = (body, headers = {}) => new Request('http://localhost/api/admin/cur
   const { renderToStaticMarkup } = require('react-dom/server');
   const { CurateCard } = require('./media-curation-out/components/CurateDesk.js');
   const item = { id: 'youtube:aaaaaaaaaaa', platform: 'youtube', externalId: 'aaaaaaaaaaa', kind: 'video', url: 'https://youtu.be/aaaaaaaaaaa', canonicalUrl: 'https://youtu.be/aaaaaaaaaaa', title: 'A title', creator: 'Maker', publishedAt: '2026-11-20T00:00:00Z', fetchedAt: '2026-11-20T00:00:00Z', alsoOn: [] };
-  const draw = (mark, over = {}) => renderToStaticMarkup(createElement(CurateCard, { place: { key: 'k', row: { item, why: { why: 'PICKED FOR TODAY', people: [], block: 0 } } }, marked: mark === null ? undefined : { ...asked({ mark }), at: '' }, failed: false, onMark: () => undefined, ...over }));
+  const draw = (mark, over = {}) => renderToStaticMarkup(createElement(CurateCard, { place: { key: 'k', row: { item, why: { why: 'PICKED FOR TODAY', people: [], block: 0 } } }, marked: mark === null ? undefined : { ...asked({ mark }), at: '' }, failed: null, onMark: () => undefined, ...over }));
   const pressed = (html) => [...html.matchAll(/aria-pressed="(true|false)"[^>]*data-curate-key="(\w+)"/g)].filter((one) => one[1] === 'true').map((one) => one[2]);
   same([draw(null), draw('good'), draw('investigate'), draw('hide')].map(pressed), [[], ['good'], ['investigate'], ['hide']], 'the key of its mark, and only that one, is pressed');
   same([draw('good'), draw('investigate'), draw('hide')].map((html) => html.includes('data-curate-note')), [false, true, false], 'only INVESTIGATE asks what is wrong');
-  ok(draw(null, { failed: true }).includes('NOT SAVED'), 'a mark that was not kept says so');
+  ok(draw(null, { failed: { mark: 'good', note: '' } }).includes('NOT SAVED'), 'a mark that was not kept says so');
   ok(draw(null).includes('PICKED FOR TODAY') && draw(null).includes('href="https://youtu.be/aaaaaaaaaaa"'), 'it says why the feed shows it and opens at its source');
 
   console.log(`check-media-curation: ${passed} passed`);
@@ -99,4 +130,8 @@ const post = (body, headers = {}) => new Request('http://localhost/api/admin/cur
     console.error(`FAIL ${error.message}`);
     process.exitCode = 1;
   })
-  .finally(() => fs.rmSync(DIR, { recursive: true, force: true }));
+  .finally(() => {
+    auth.close();
+    auth.closeAllConnections();
+    fs.rmSync(DIR, { recursive: true, force: true });
+  });

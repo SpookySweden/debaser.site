@@ -7,6 +7,9 @@
  *   C3. after a reload the marked ones are not shown again, and the count of marks ever made stands
  *   C4. MEDIA: the hidden one is gone from the feed, for a fresh visitor too; the GOOD one is still there
  *   C7. NEXT 50: fifty others, from the top, and a mark from the first round stays kept
+ *   C8. two quick presses on one card end as the last one, even when the first is slow to be kept; a note whose save fails is not lost, and
+ *       pressing again keeps it; a hidden one can be put back from the list at the foot
+ *   C9. with the browser's own cache at work: hidden, then MEDIA opened twice, it stays hidden
  *   C5. refused by the server (who is refused: Temp/check-media-curation.cjs), the page shows nothing
  *   C6. keyboard: 3 on a card hides it; 390 wide: no sideways scroll
  */
@@ -93,9 +96,10 @@ const feedIds = async (context, base) => {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true });
-  const fresh = async (viewport = { width: 1280, height: 900 }) => {
+  // `plain`: no route at all, because a browser driven with one keeps no cache, and the cache is what C9 is about.
+  const fresh = async (viewport = { width: 1280, height: 900 }, plain = false) => {
     const context = await browser.newContext({ viewport });
-    await context.route(/supabase\.(co|in)\//, (route) => route.abort());
+    if (!plain) await context.route(/supabase\.(co|in)\//, (route) => route.abort());
     await context.addInitScript((theme) => {
       window.localStorage.setItem('debaser.tour.v2', 'skipped');
       window.localStorage.setItem('debaser.lost-account.never.v1', '1');
@@ -194,8 +198,65 @@ const feedIds = async (context, base) => {
     }
     fs.renameSync(join(MARKS_DIR, 'marks.json'), join(MARKS_DIR, 'aside.json'));
     const unmarked = await fresh();
-    check((await feedIds(unmarked, site.base))(hide.id), 'and with no marks kept, a fresh visitor has it back (so the line above can fail)');
+    const back2 = await feedIds(unmarked, site.base);
+    check(back2(hide.id) && back2(typed.id), 'and with no marks kept, a fresh visitor has them back (so the lines above can fail)');
     fs.renameSync(join(MARKS_DIR, 'aside.json'), join(MARKS_DIR, 'marks.json'));
+
+    console.log('C8. quick presses, a failed save, putting back');
+    const busy = await fresh();
+    const desk = await busy.newPage();
+    await desk.goto(`${site.base}/admin/curate`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+    await desk.waitForSelector('[data-curate-card]', { timeout: 180_000 });
+    await desk.evaluate(() => [...document.querySelectorAll('button')].find((b) => /KEEP THESE SETTINGS/.test(b.textContent ?? ''))?.click());
+    await sleep(800);
+    const [quick, noted] = await cards(desk);
+    const marked = (key) => kept().find((row) => row.key === key);
+    let held = 0;
+    let failing = false;
+    let answered = 0;
+    desk.on('response', (response) => { if (response.request().method() === 'POST' && response.url().includes('/api/admin/curate')) answered += 1; });
+    await busy.route(/\/api\/admin\/curate/, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      if (failing) return route.fulfill({ status: 500, json: { error: 'x' } });
+      if (held++ === 0) await sleep(1500);
+      return route.continue();
+    });
+    await keyOn(desk, quick.key, 'good').click();
+    await keyOn(desk, quick.key, 'hide').click();
+    await until('both presses answered', () => answered >= 2);
+    check(marked(quick.key)?.mark === 'hide', 'GOOD then HIDE at once: HIDE is what is kept', marked(quick.key)?.mark ?? 'nothing');
+    await keyOn(desk, noted.key, 'investigate').click();
+    await until('INVESTIGATE kept', () => marked(noted.key)?.mark === 'investigate');
+    failing = true;
+    await desk.locator(`[data-curate-card="${noted.key}"] [data-curate-note]`).fill('dead link');
+    await desk.keyboard.press('Enter');
+    await desk.waitForSelector(`[data-curate-card="${noted.key}"] [role="alert"]`, { timeout: 15_000 });
+    check((await desk.textContent(`[data-curate-card="${noted.key}"] [role="alert"]`))?.includes('dead link') === true, 'a note that could not be kept is still on the card');
+    failing = false;
+    await keyOn(desk, noted.key, 'investigate').click();
+    await until('the note', () => marked(noted.key)?.note === 'dead link', 6000);
+    check(marked(noted.key)?.mark === 'investigate' && marked(noted.key)?.note === 'dead link', 'pressing again keeps it, mark and note', JSON.stringify({ mark: marked(noted.key)?.mark, note: marked(noted.key)?.note }));
+    const putBack = desk.locator(`[data-curate-put-back="${quick.key}"]`);
+    if ((await putBack.count()) === 1) {
+      await desk.locator('[data-curate-hidden] summary').click();
+      await putBack.click();
+      await until('it put back', () => marked(quick.key) === undefined, 6000);
+    }
+    check(marked(quick.key) === undefined, 'a hidden one is put back from the list at the foot');
+
+    console.log("C9. the browser's own cache");
+    const plain = await fresh(undefined, true);
+    const own = await plain.newPage();
+    await own.goto(`${site.base}/admin/curate`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+    await own.waitForSelector('[data-curate-card]', { timeout: 180_000 });
+    await own.evaluate(() => [...document.querySelectorAll('button')].find((b) => /KEEP THESE SETTINGS/.test(b.textContent ?? ''))?.click());
+    await sleep(800);
+    const [gone] = await cards(own);
+    await keyOn(own, gone.key, 'hide').click();
+    await until('HIDE kept', () => marked(gone.key)?.mark === 'hide');
+    await sleep(500);
+    check(!(await feedIds(plain, site.base))(gone.id), 'hidden, then MEDIA: it is gone');
+    check(!(await feedIds(plain, site.base))(gone.id), 'MEDIA again: still gone');
 
     console.log('C6b. 390 wide');
     const narrow = await fresh({ width: 390, height: 844 });

@@ -34,7 +34,7 @@ export function keepCurated(hidden: readonly string[]): void {
 
 async function askCurated(): Promise<ReadonlySet<string> | null> {
   try {
-    const response = await fetch('/api/web/curated', { signal: AbortSignal.timeout(WAIT_MS) });
+    const response = await fetch('/api/web/curated', { cache: 'no-store', signal: AbortSignal.timeout(WAIT_MS) });
     if (!response.ok) return null;
     const hidden = listFrom(((await response.json()) as { hidden?: unknown }).hidden);
     if (hidden === null) return null;

@@ -136,10 +136,12 @@ export type RankedFeedInput = {
   focus(id: string): void;
   /** The feed's assumption (feed-rank.ts `rolesFor`); balanced when not given. */
   assumption?: Assumption;
+  /** False where the feed is only looked over (CURATE): its first screen then doesn't count as shown, so nothing is rested for it. */
+  shows?: boolean;
 };
 
 /** The default feed for this reader: null when it is not the view shown; the ranked rows, the screens shown, and BROWSER's laid among them. */
-export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, historyNow, taste, savedTaste, youtube, notForMe, openedAt, focus, assumption = 'balanced' }: RankedFeedInput) {
+export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, historyNow, taste, savedTaste, youtube, notForMe, openedAt, focus, assumption = 'balanced', shows = true }: RankedFeedInput) {
   const { user, status: authStatus } = useAuth();
   const briefRows = useBrief(mixOn);
   const pool = useStreamPool(mixOn, hasRows ? 1 : 0);
@@ -283,12 +285,12 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
   // Today's first block, noted once a visit in this browser: three days of being passed over rests a row for a week.
   const notedFirstBlock = useRef(false);
   useEffect(() => {
-    if (feedRows === null || notedFirstBlock.current || feedRows.length < BLOCK_SIZE) return;
+    if (!shows || feedRows === null || notedFirstBlock.current || feedRows.length < BLOCK_SIZE) return;
     notedFirstBlock.current = true;
     noteFirstBlock(feedRows.slice(0, BLOCK_SIZE).map(({ item }) => item.id), Date.now());
     // ...and its pictures, which the warm-up fetches before the next MEDIA (R1130-64 C, first-pictures.ts).
     void keepFirstPictures(feedRows.slice(0, BLOCK_SIZE).map(({ item }) => item));
-  }, [feedRows]);
+  }, [feedRows, shows]);
   /** LOAD MORE in the default feed: the next screens, already ranked; the first new row takes focus. */
   const moreFeed = () => {
     const next = mixed?.find((row) => row.block >= feedBlocks);

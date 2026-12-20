@@ -22,16 +22,16 @@ import { mediaMarkKind } from './MediaKindMark';
  * CURATE (Luke, 2026-12-20: "im shown 50 results and i click the ones that i think need to be investigasted, ones i think should not show up,
  * and ones that i think are positive"). The results are MEDIA's own default feed for him (the same hook the MEDIA window uses), 50 at a
  * time, without the ones already marked. A press keeps the mark at once in a file on SERVER (/api/admin/curate); the same press again
- * takes it back. HIDE takes a result out of everybody's feed (curated-hidden.ts); GOOD and INVESTIGATE change nothing by themselves.
+ * takes it back, and what is hidden can be put back from the list at the foot. HIDE takes a result out of everybody's feed (curated-hidden.ts); GOOD and INVESTIGATE change nothing by themselves.
  */
 
 const NO_PARAMS = { get: () => null };
-const NO_ADDRESS = () => null;
+const ONLY_LOOKED_OVER = { address: () => null, shows: false };
 
 const KEYS: Record<Mark, { word: string; what: string; why: string }> = {
   good: { word: 'GOOD', what: 'Marks this as one you are glad to see.', why: 'Kept for tuning the feed; nothing changes by itself. Key: 1.' },
   investigate: { word: 'INVESTIGATE', what: 'Marks this as one to look into.', why: 'You can say what is wrong. It stays in the feed meanwhile. Key: 2.' },
-  hide: { word: 'HIDE', what: "Takes this out of everybody's MEDIA feed.", why: 'A search still finds it. Press again to put it back. Key: 3.' },
+  hide: { word: 'HIDE', what: "Takes this out of everybody's MEDIA feed.", why: 'A search still finds it. Press again to put it back, or use the list at the foot of this page. Key: 3.' },
 };
 
 type Answer = { kind: 'rows'; rows: MarkedRow[] } | { kind: 'refused' } | { kind: 'failed' };
@@ -75,16 +75,27 @@ export default function CurateDesk() {
 
 /** One result on the desk, with its key worked out once. */
 type Place = { key: string; row: MediaRow };
+/** A press that SERVER did not keep: what was asked, so the same press asks it again. */
+type Unkept = { mark: Mark | null; note: string };
+
+const askedOf = ({ key, row }: Place): Omit<MarkAsked, 'mark' | 'note'> => {
+  const { item } = row;
+  return { key, id: item.id, platform: item.platform, kind: item.kind, title: item.title, creator: item.creator ?? '', url: item.canonicalUrl || item.url, lane: row.lane ?? '', why: row.why?.why ?? '' };
+};
 
 function Rounds({ kept }: { kept: readonly MarkedRow[] }) {
-  const feed = useMediaFeed(NO_PARAMS, { address: NO_ADDRESS });
+  const feed = useMediaFeed(NO_PARAMS, ONLY_LOOKED_OVER);
   useSyncExternalStore(subscribeShorts, shortsVersion, () => 0);
   /** Every mark as it stands, by key; what was marked before this visit is never shown again. */
   const [marks, setMarks] = useState<ReadonlyMap<string, MarkedRow>>(() => new Map(kept.map((row) => [row.key, row])));
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(kept.map((row) => row.key)));
   const [round, setRound] = useState<{ number: number; places: readonly Place[] } | null>(null);
   const [number, setNumber] = useState(1);
-  const [trouble, setTrouble] = useState<ReadonlySet<string>>(new Set());
+  const [trouble, setTrouble] = useState<ReadonlyMap<string, Unkept>>(new Map());
+  /** What SERVER last said it holds, the presses still to send (one at a time, so they are kept in the order pressed), and each result's newest press. */
+  const held = useRef<ReadonlyMap<string, MarkedRow>>(marks);
+  const sending = useRef<Promise<void>>(Promise.resolve());
+  const newest = useRef(new Map<string, number>());
   const top = useRef<HTMLDivElement>(null);
 
   const waiting = useMemo((): Place[] => feed.rows.filter(({ item }) => !hiddenShortNow(item)).map((row) => ({ key: sameKeyOf(row.item), row })).filter(({ key }) => !done.has(key)), [feed.rows, done]);
@@ -99,41 +110,68 @@ function Rounds({ kept }: { kept: readonly MarkedRow[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gathering, canGoOn, waiting.length, feed.rows.length]);
 
-  const mark = useCallback(async (place: Place, next: Mark | null, note: string) => {
-    const { key, row } = place;
-    const { item } = row;
-    const asked: MarkAsked = { key, id: item.id, platform: item.platform, kind: item.kind, title: item.title, creator: item.creator ?? '', url: item.canonicalUrl || item.url, lane: row.lane ?? '', why: row.why?.why ?? '', mark: next, note };
-    const put = (was: ReadonlyMap<string, MarkedRow>, to: MarkedRow | undefined) => {
-      const now = new Map(was);
-      if (to === undefined) now.delete(key);
-      else now.set(key, to);
-      return now;
-    };
-    const flag = (wrong: boolean) =>
-      setTrouble((was) => {
-        const now = new Set(was);
-        if (wrong) now.add(key);
-        else now.delete(key);
+  const mark = useCallback((about: Omit<MarkAsked, 'mark' | 'note'>, next: Mark | null, note: string) => {
+    const { key } = about;
+    const asked: MarkAsked = { ...about, mark: next, note };
+    const turn = (newest.current.get(key) ?? 0) + 1;
+    newest.current.set(key, turn);
+    const show = (row: MarkedRow | undefined) =>
+      setMarks((was) => {
+        const now = new Map(was);
+        if (row === undefined) now.delete(key);
+        else now.set(key, row);
         return now;
       });
-    let before: MarkedRow | undefined;
-    setMarks((was) => {
-      before = was.get(key);
-      return put(was, next === null ? undefined : { ...asked, mark: next, at: '' });
+    show(next === null ? undefined : { ...asked, mark: next, at: '' });
+    sending.current = sending.current.then(async () => {
+      const answer = await ask(asked);
+      if (answer.kind === 'rows') {
+        held.current = new Map(answer.rows.map((row) => [row.key, row]));
+        keepCurated(hiddenKeysOf(answer.rows));
+      }
+      // A later press on the same result is on its way: that one says how the card ends up.
+      if (newest.current.get(key) !== turn) return;
+      // Not kept: the card goes back to what SERVER holds, says so, and remembers what was asked.
+      if (answer.kind !== 'rows') show(held.current.get(key));
+      setTrouble((was) => {
+        const now = new Map(was);
+        if (answer.kind === 'rows') now.delete(key);
+        else now.set(key, { mark: next, note });
+        return now;
+      });
     });
-    const answer = await ask(asked);
-    if (answer.kind === 'rows') {
-      flag(false);
-      keepCurated(hiddenKeysOf(answer.rows));
-    } else {
-      // Not kept: the card goes back to what SERVER still holds, and says so.
-      flag(true);
-      setMarks((was) => put(was, before));
-    }
   }, []);
 
+  const hidden = [...marks.values()].filter((row) => row.mark === 'hide');
+  const hiddenList =
+    hidden.length === 0 ? null : (
+      <details className="p-2" data-curate-hidden>
+        <summary className={`w-fit cursor-pointer text-key text-accent-ink ${KEY_FOCUS}`} {...explain("Lists everything you have taken out of the feed.", 'So you can put one back.')}>
+          [ HIDDEN: {hidden.length} ]
+        </summary>
+        <ul>
+          {hidden.map((row) => (
+            <li key={row.key} className="rule-pixel flex items-center gap-2 p-1 text-label text-ink">
+              <button type="button" className={`${PLATE} shrink-0`} onClick={() => mark(row, null, '')} aria-label={`Put back "${row.title}"`} data-curate-put-back={row.key} {...explain("Puts this back in everybody's feed.")}>
+                [ PUT BACK ]
+              </button>
+              <span className="min-w-0 truncate">
+                {row.title}
+                {row.creator === '' ? '' : ` · ${row.creator}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    );
+
   if (gathering || round === null) {
-    return <Line>{feed.empty && !busy ? 'THE FEED HAS NOTHING TO SHOW RIGHT NOW.' : waiting.length === 0 && feed.rows.length > 0 && !canGoOn ? 'YOU HAVE SEEN EVERYTHING THE FEED HAS TODAY.' : `GATHERING ${ROUND} RESULTS...`}</Line>;
+    return (
+      <>
+        <Line>{feed.empty && !busy ? 'THE FEED HAS NOTHING TO SHOW RIGHT NOW.' : waiting.length === 0 && feed.rows.length > 0 && !canGoOn ? 'YOU HAVE SEEN EVERYTHING THE FEED HAS TODAY.' : `GATHERING ${ROUND} RESULTS...`}</Line>
+        {hiddenList}
+      </>
+    );
   }
   const here = round.places.flatMap(({ key }) => marks.get(key) ?? []);
   const counts = countMarks(here);
@@ -165,23 +203,26 @@ function Rounds({ kept }: { kept: readonly MarkedRow[] }) {
       </div>
       <ul aria-label="Results to curate" className="grid grid-cols-1 gap-x-3 gap-y-5 p-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {round.places.map((place) => (
-          <CurateCard key={place.key} place={place} marked={marks.get(place.key)} failed={trouble.has(place.key)} onMark={mark} />
+          <CurateCard key={place.key} place={place} marked={marks.get(place.key)} failed={trouble.get(place.key) ?? null} onMark={mark} />
         ))}
       </ul>
       <div className="flex justify-end p-2">{nextKey}</div>
+      {hiddenList}
     </div>
   );
 }
 
 /** One result with its three keys. On its own so a check can draw it. */
-export function CurateCard({ place, marked, failed, onMark }: { place: Place; marked: MarkedRow | undefined; failed: boolean; onMark: (place: Place, next: Mark | null, note: string) => void }) {
+export function CurateCard({ place, marked, failed, onMark }: { place: Place; marked: MarkedRow | undefined; failed: Unkept | null; onMark: (about: Omit<MarkAsked, 'mark' | 'note'>, next: Mark | null, note: string) => void }) {
   const { item, why } = place.row;
   const addresses = isReadingKind(item.platform) ? readingRowAddresses(item) : rowAddresses(item);
   const { src, failed: pictureFailed } = useCardPicture(item, addresses.thumb);
   const on = marked?.mark ?? null;
-  const press = (mark: Mark) => onMark(place, on === mark ? null : mark, '');
+  const send = (next: Mark | null, note: string) => onMark(askedOf(place), next, note);
+  // After a press that was not kept, the same press asks the same again, note and all, rather than taking the mark back.
+  const press = (mark: Mark) => (failed !== null && failed.mark === mark ? send(mark, failed.note) : send(on === mark ? null : mark, ''));
   const onKey = (event: KeyboardEvent<HTMLLIElement>) => {
-    if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof HTMLInputElement || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     const mark = MARKS[Number(event.key) - 1];
     if (mark === undefined) return;
     event.preventDefault();
@@ -214,9 +255,9 @@ export function CurateCard({ place, marked, failed, onMark }: { place: Place; ma
       </div>
       {/* Its room is kept in every state, so a press never moves the cards below. */}
       <div className="h-7">
-        {failed ? (
-          <p role="alert" className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">
-            NOT SAVED. PRESS AGAIN.
+        {failed !== null ? (
+          <p role="alert" title={failed.note} className="max-w-full w-fit truncate bg-bubble-pale px-1 text-label text-ink-bar">
+            NOT SAVED. PRESS [ {KEYS[failed.mark ?? on ?? 'good'].word} ] AGAIN.{failed.note === '' ? '' : ` "${failed.note}"`}
           </p>
         ) : on === 'investigate' ? (
           <input
@@ -231,7 +272,7 @@ export function CurateCard({ place, marked, failed, onMark }: { place: Place; ma
             }}
             onBlur={(event) => {
               const note = event.currentTarget.value.trim();
-              if (note !== (marked?.note ?? '')) onMark(place, 'investigate', note);
+              if (note !== (marked?.note ?? '')) send('investigate', note);
             }}
             data-curate-note
           />
