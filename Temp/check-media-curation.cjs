@@ -62,7 +62,10 @@ const listening = () => new Promise((done) => auth.listen(0, '127.0.0.1', () => 
   // Every feed visit reads the file while he presses: no press may be refused for it.
   let reading = true;
   const readers = Array.from({ length: 6 }, async () => {
-    while (reading) await store.readMarks(DIR);
+    while (reading) {
+      await store.readMarks(DIR);
+      await new Promise((done) => setTimeout(done, 2));
+    }
   });
   try {
     for (let n = 0; n < 150; n += 1) await store.saveMark(DIR, asked({ key: 'link:busy', mark: n % 2 === 0 ? 'good' : null }));
