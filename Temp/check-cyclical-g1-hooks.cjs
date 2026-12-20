@@ -270,6 +270,9 @@ for (const p of [0, 0.5]) {
 /** `held`: a system someone else (EDIT) attends to before the flight. */
 function crash(gear, free, held = -1) {
   SR.gearStars(gear);
+  // (2026-12-19: the true width is on as shipped and moves the ruler by itself (starsOf = STARS x SUN): the gear off is both off, as this claim meant.)
+  SR.trueSun(gear);
+  SR.trueMoons(gear);
   O.dive(state, dot, v, env);
   const galaxy = state.galaxy;
   // (A dive arrives following the middle: out in the drift is with no visit.)
