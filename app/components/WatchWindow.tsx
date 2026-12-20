@@ -41,6 +41,8 @@ import { noteComeBack, ownRoomState, subscribeToOwnRoom } from '../lib/watch/own
 import { noteRoomStart } from '../lib/watch/room-start';
 import { fitRoom, roomFitShape, subscribeToRoomFit } from '../lib/watch/room-fit';
 import { noRoomDevicesOffer, roomDevicesOffer, subscribeToRoomDevices } from '../lib/watch/room-devices-key';
+import { setRoomChatFolded, setRoomCogTarget, setRoomTitleTarget, useRoomChatFolded, useRoomChatNew } from '../lib/watch/room-title-keys';
+import { ROOM_TITLE_KEY, ROOM_TITLE_KEY_PRESSED } from '../lib/watch/room-frame';
 import { askToSaveCanvas } from '../lib/watch/use-room-canvas';
 import { explain, NOTE } from '../lib/ui/explain';
 
@@ -539,12 +541,19 @@ function RoomWindow({
         id="stream"
         layoutId="room"
         maximisable
-        titleKeys={
+        // Right of the room's name, with no ruled lines (Luke, 2026-12-06, R1206-04): the room's VIS, CANVAS and REMOTE (drawn
+        // there by the room while it is not full screen), DEVICES and CHAT. FIT stays with the window's own keys at the right.
+        titleUnruled
+        titleAfter={
           <>
+            <span ref={setRoomTitleTarget} className="contents" data-room-title-keys />
             <RoomDevicesKey />
-            <RoomFitKey />
+            {drawn ? <RoomChatKey /> : null}
+            {/* The room's cog while the chat is folded, after CHAT so CHAT stays where it was pressed. */}
+            <span ref={setRoomCogTarget} className="contents" data-room-cog-place />
           </>
         }
+        titleKeys={<RoomFitKey />}
         // Somebody's own room, joined by its link, is named as theirs: it is not a stream and has no privacy to pick.
         title={read ? (read.room.origin === 'music' ? roomOwnerTitle : `STREAM :: ${roomShownName(read.room, hostName).toUpperCase()}${read.room.privacy === 'open' ? '' : ` :: ${roomPrivacyLabel(read.room.privacy)}`}`) : 'STREAM'}
         badge={read ? (read.room.origin === 'music' ? (read.room.isPublic ? 'LIVE' : mainRoom ? 'PRIVATE' : 'BY LINK') : live ? 'LIVE' : 'ENDED') : undefined}
@@ -612,6 +621,34 @@ function RoomWindow({
  * [ DEVICES ] on the room window's title line, top right (Luke, 2026-11-27, "Room window, top right"): while another device of
  * your account is in the room, it opens the room's DEVICES window (room-devices-key.ts, RoomDevicesWindow.tsx).
  */
+/**
+ * `[ CHAT ]` on the room window's title line (Luke, 2026-12-06, R1206-04: "chat needs to be collapsable with a new button that
+ * sits with those ones"): folds the room's chat column away, and back. Kept in this browser (room-title-keys.ts). Filled while
+ * the chat shows, as any key whose thing is open is (`aria-expanded`, globals.css). Folded, it is plain until somebody else says
+ * something: then it is filled too and counts the lines, `[ CHAT 2 ]`, until the chat is brought back.
+ */
+function RoomChatKey() {
+  const folded = useRoomChatFolded();
+  const waiting = useRoomChatNew();
+  const fresh = folded ? waiting : 0;
+  return (
+    <button
+      type="button"
+      onPointerDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onClick={() => setRoomChatFolded(!folded)}
+      aria-expanded={!folded}
+      aria-controls="room-chat-column"
+      aria-label={!folded ? 'Hide the chat' : fresh === 0 ? 'Show the chat' : `Show the chat: ${fresh} new ${fresh === 1 ? 'line' : 'lines'}`}
+      className={fresh > 0 ? ROOM_TITLE_KEY_PRESSED : ROOM_TITLE_KEY}
+      {...explain(folded ? 'Brings the room\'s chat back beside the picture.' : 'Folds the room\'s chat away, so the picture takes the window\'s width.', 'Only on this browser. Folded, it counts the lines others say meanwhile. QUEUE is still on the music bar, and the room\'s cog sits beside this key.')}
+      data-room-chat-key={folded ? 'folded' : 'open'}
+    >
+      {fresh > 0 ? `[ CHAT ${fresh > 99 ? '99+' : fresh} ]` : '[ CHAT ]'}
+    </button>
+  );
+}
+
 function RoomDevicesKey() {
   const open = useSyncExternalStore(subscribeToRoomDevices, roomDevicesOffer, noRoomDevicesOffer);
   if (open === null) return null;
@@ -622,7 +659,7 @@ function RoomDevicesKey() {
       onDoubleClick={(event) => event.stopPropagation()}
       onClick={() => open()}
       aria-haspopup="dialog"
-      className="cursor-pointer key px-1 py-0.75 text-label font-bold leading-none"
+      className={ROOM_TITLE_KEY}
       {...explain('Opens DEVICES: your own other devices in this room.', 'Choose which of them follows which, or mute one from here. Kept on the devices until you change it.')}
       data-room-devices-key
     >

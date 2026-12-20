@@ -20,7 +20,19 @@
  *   7. [ □ ] fills the whole page down to the bar, even with a companion out (it asks the room for room above itself), at
  *      Luke's 3440x1440 and a laptop's 1366x768; the bar still works; [ ❐ ] puts it back.
  *
- *   node scripts/drive-roomui.cjs --base http://localhost:3317 [--only 1,3,2,4,5,6]
+ *   8. The room window's title line (Luke, 2026-12-06, R1206-04): VIS, CANVAS (REMOTE and DEVICES when they show) and the new
+ *      [ CHAT ] right after the room's name, no ruled lines; CHAT folds the chat column away and a reload keeps it; full screen
+ *      keeps VIS and CANVAS in the picture's corner.
+ *
+ *   9. That line in a narrow window (600 and 560 wide, with VIS, CANVAS, REMOTE, DEVICES, CHAT and the cog all there): the
+ *      window's own keys, and every key, are inside it and can be pressed, and the name keeps its place; [ FIT ] there leaves
+ *      no bars. (REMOTE: "is the engine there?" is answered here. DEVICES: a second tab of the same account.)
+ *  10. Folded, [ CHAT ] counts what others say ([ CHAT 2 ], filled, said in its name), over a reload too; unfolding clears it
+ *      and shows the newest line.
+ *  11. No ruled line after the keys in DITHERED, BEVEL and RISOGRAPH either, which draw that line their own way.
+ *
+ *   node scripts/drive-roomui.cjs --base http://localhost:3317 [--only 1,3,2,4,5,6,7,8,9,10,11] [--keep-going]
+ * --keep-going: a claim of steps 9 to 11 that fails is printed as RED and the next one still runs (the run fails at its end).
  *
  * Start the server with Temp/browse/dev-mock-rooms.cjs (every data source on mock, Supabase empty): nothing reaches the
  * live database, and the "account" is a made-up one in the browser's mock store. From the network it asks only a
@@ -38,6 +50,7 @@ const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) +
 const BASE = opt('--base', 'http://localhost:3317');
 const ONLY = opt('--only', null);
 const wants = (item) => ONLY === null || ONLY.split(',').includes(String(item));
+const KEEP_GOING = args.includes('--keep-going');
 const SHOTS = join('Temp', 'browse', 'roomui');
 mkdirSync(SHOTS, { recursive: true });
 const VIDEO = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm';
@@ -97,6 +110,19 @@ const pass = (what) => {
   passed += 1;
   console.log(`  ok  ${what}`);
 };
+/** One claim of steps 9 to 11: passed, or (with --keep-going) printed as RED so one run shows every claim that fails. */
+const red = [];
+async function claim(what, prove) {
+  try {
+    await prove();
+  } catch (error) {
+    if (!KEEP_GOING) throw error;
+    red.push(what);
+    console.log(`  RED ${what}\n        ${error.message.split('\n')[0]}`);
+    return;
+  }
+  pass(what);
+}
 
 const SEED = `(() => {
   try {
@@ -716,8 +742,414 @@ async function queueLink(page, url) {
       await page.setViewportSize({ width: 1440, height: 900 });
     }
 
+    if (wants(8)) {
+      console.log('8. THE TITLE LINE: VIS, CANVAS (REMOTE, DEVICES) AND CHAT RIGHT OF THE NAME, NO RULES; CHAT FOLDS AND IS KEPT; FULL SCREEN KEEPS THE CORNER');
+      // Luke, 2026-12-06 (R1206-04): "the vis, canvas and remote, need to be moved into the top bar when not in fulslcreen, to the
+      // right of "swedens room" remove also the ---- . chat needs to be collapsable with a new button that sits with those ones,
+      // devices is effectively also included with them now". At his laptop's width.
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await open(page, '/files?kind=video');
+      if ((await page.locator('[data-main-room-live]').count()) === 0) await pressPlay(page);
+      await page.waitForSelector('[data-main-room-live]', { timeout: 30000 });
+      if ((await page.locator(ROOM).getAttribute('data-minimized')) === 'true') await page.locator('[data-room-shelf-key] button').click();
+      await page.evaluate(() => localStorage.removeItem('debaser.site.room-chat-folded.v1'));
+      await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle]`, { timeout: 15000 });
+      const line = await page.evaluate((room) => {
+        const title = document.querySelector(`${room} .title-line`);
+        const box = (element) => (element === null ? null : element.getBoundingClientRect());
+        const name = box(title.firstElementChild);
+        const keyOf = (selector) => box(title.querySelector(selector));
+        const style = (which) => getComputedStyle(title, which);
+        return {
+          name: title.firstElementChild.innerText.trim(),
+          nameRight: name.right,
+          vis: keyOf('[data-visualiser-toggle]'),
+          canvas: keyOf('[data-canvas-toggle]'),
+          chat: keyOf('[data-room-chat-key]'),
+          chatText: title.querySelector('[data-room-chat-key]')?.innerText.trim() ?? null,
+          fold: keyOf('[data-window-key="fold"]') ?? keyOf('button[aria-label^="Fold"]'),
+          // Every room key, wherever it is, must sit in the place after the name (REMOTE and DEVICES show only with a PC or another device).
+          strays: [...title.querySelectorAll('[data-visualiser-toggle], [data-canvas-toggle], [data-screen-toggle], [data-room-devices-key], [data-room-chat-key]')].filter((key) => key.closest('[data-title-after]') === null).length,
+          inCorner: document.querySelectorAll(`${room} [data-room-corner-keys]`).length,
+          before: style('::before').display,
+          after: style('::after').visibility,
+        };
+      }, ROOM);
+      console.log(`     title line: ${JSON.stringify({ name: line.name, nameRight: Math.round(line.nameRight), vis: Math.round(line.vis.left), canvas: Math.round(line.canvas.left), chat: Math.round(line.chat.left), fold: Math.round(line.fold.left), before: line.before, after: line.after })}`);
+      await page.screenshot({ path: join(SHOTS, '8-title-line.png') });
+      assert.match(line.name, /'S ROOM$/, `the title line starts with the room's own name (${line.name})`);
+      assert.ok(line.vis.left > line.nameRight && line.vis.left - line.nameRight < 40, `[ VIS ] sits right after the name (name ends ${Math.round(line.nameRight)}, VIS at ${Math.round(line.vis.left)})`);
+      assert.ok(line.canvas.left > line.vis.left && line.chat.left > line.canvas.left, 'then [ CANVAS ], then [ CHAT ], in that order');
+      assert.equal(line.chatText, '[ CHAT ]', 'the new key reads [ CHAT ]');
+      assert.ok(line.chat.right < line.fold.left, 'and all of them before the window\'s own keys at the right end');
+      assert.equal(line.strays, 0, 'no room key (VIS, CANVAS, REMOTE, DEVICES, CHAT) anywhere else on the title line');
+      assert.equal(line.inCorner, 0, 'not in the picture\'s corner any more while the window is not full screen');
+      assert.equal(line.before, 'none', 'no ruled line before the name');
+      assert.equal(line.after, 'hidden', 'no ruled line after it either (its place is a clear gap)');
+      pass('your room\'s title line: NAME\'S ROOM [ VIS ] [ CANVAS ] [ CHAT ], no ruled lines, the window\'s keys at the right');
+
+      // The keys still work from the title line: VIS on, then off.
+      await page.locator(`${ROOM} .title-line [data-visualiser-toggle]`).click();
+      await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle="on"]`, { timeout: 5000 });
+      await page.locator(`${ROOM} .title-line [data-visualiser-toggle]`).click();
+      await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle="off"]`, { timeout: 5000 });
+      assert.equal(await page.locator(`${ROOM}[data-dock-window]`).getAttribute('data-minimized'), null, 'pressing it moved nothing and folded nothing');
+      pass('[ VIS ] on the title line switches the visualiser on and off');
+
+      // [ CHAT ]: folds the chat column away, the picture takes the width; kept after a reload; pressed again it is back.
+      const pictureWidth = async () => (await rectOf(page, `${ROOM} [data-room-picture]`))?.width ?? 0;
+      const openWidth = await pictureWidth();
+      const chatAt = (await rectOf(page, `${ROOM} [data-room-chat-key]`)).left;
+      await page.locator(`${ROOM} [data-room-chat-key]`).click();
+      await page.waitForSelector(`${ROOM} [data-room-chat-column="folded"]`, { state: 'attached', timeout: 5000 });
+      await sleep(400);
+      const folded = { chat: await page.locator(`${ROOM} #watch-chat`).isVisible(), picture: await pictureWidth(), key: await page.locator(`${ROOM} [data-room-chat-key]`).getAttribute('aria-expanded') };
+      await page.screenshot({ path: join(SHOTS, '8-chat-folded.png') });
+      assert.equal(folded.chat, false, 'folded: the chat box is out of sight');
+      assert.ok(folded.picture > openWidth + 100, `and the picture is wider for it (${Math.round(openWidth)} -> ${Math.round(folded.picture)})`);
+      assert.equal(folded.key, 'false', 'the key says the chat is folded');
+      const chatAfter = (await rectOf(page, `${ROOM} [data-room-chat-key]`)).left;
+      assert.ok(Math.abs(chatAfter - chatAt) < 1, `[ CHAT ] stayed under the pointer, so a second press unfolds (${Math.round(chatAt)} -> ${Math.round(chatAfter)})`);
+      // The cog lived in the chat column: folded, it is on the title line, and it opens the room's settings.
+      const titleCog = page.locator(`${ROOM} .title-line [data-room-settings-key="title"]`);
+      assert.equal(await titleCog.isVisible(), true, 'folded: the room\'s cog is on the title line');
+      await titleCog.click();
+      await page.waitForSelector('[data-room-settings]', { timeout: 5000 });
+      await closeCog(page);
+      await open(page, '/files?kind=video');
+      if ((await page.locator(ROOM).getAttribute('data-minimized')) === 'true') await page.locator('[data-room-shelf-key] button').click();
+      await page.waitForSelector(`${ROOM} [data-room-chat-key]`, { timeout: 30000 });
+      assert.equal(await page.locator(`${ROOM} [data-room-chat-column]`).getAttribute('data-room-chat-column'), 'folded', 'after a reload the chat is still folded (kept in this browser)');
+      await page.locator(`${ROOM} [data-room-chat-key]`).click();
+      await page.waitForSelector(`${ROOM} [data-room-chat-column="open"]`, { timeout: 5000 });
+      assert.equal(await page.locator(`${ROOM} #watch-chat`).isVisible(), true, 'pressed again, the chat is back');
+      assert.equal(await page.evaluate(() => localStorage.getItem('debaser.site.room-chat-folded.v1')), null, 'and the browser keeps it open');
+      pass('[ CHAT ] folds the chat away (the picture wider), a reload keeps it folded, and it comes back');
+
+      // Full screen keeps what it had: the keys in the picture's corner. Out of it, they are back on the title line.
+      const ROOM_FULL = 'button[aria-label="Fullscreen"]:not([data-site-fullscreen-key])';
+      await page.waitForFunction((sel) => document.querySelector(sel) !== null, ROOM_FULL, { timeout: 20000 });
+      await page.evaluate((sel) => document.querySelector(sel).click(), ROOM_FULL);
+      await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 8000 });
+      await page.waitForFunction(() => document.fullscreenElement.querySelector('[data-room-corner-keys] [data-visualiser-toggle]') !== null, null, { timeout: 5000 });
+      const full = await page.evaluate((room) => ({
+        corner: document.fullscreenElement.querySelectorAll('[data-room-corner-keys] [data-visualiser-toggle], [data-room-corner-keys] [data-canvas-toggle]').length,
+        onTitle: document.querySelectorAll(`${room} .title-line [data-visualiser-toggle]`).length,
+      }), ROOM);
+      await page.screenshot({ path: join(SHOTS, '8-fullscreen.png') });
+      assert.deepEqual(full, { corner: 2, onTitle: 0 }, 'full screen: VIS and CANVAS are in the picture\'s corner, as before');
+      await page.evaluate(() => document.exitFullscreen());
+      await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 8000 });
+      await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle]`, { timeout: 5000 });
+      assert.equal(await page.locator(`${ROOM} [data-room-corner-keys]`).count(), 0, 'out of full screen they are back on the title line, not the corner');
+      pass('full screen keeps VIS and CANVAS in the picture\'s corner; out of it they are on the title line again');
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+
+    /** The room window open with the test video going round (so the screen never goes blank, and FIT with it). */
+    const roomAgain = async () => {
+      await open(page, '/files?kind=video');
+      await page.waitForFunction((room) => document.querySelector(`${room} video[data-watch-video]`) !== null, ROOM, { timeout: 8000 }).catch(() => pressPlay(page));
+      await page.waitForFunction((room) => (document.querySelector(`${room} video[data-watch-video]`)?.videoWidth ?? 0) > 0, ROOM, { timeout: 30000 });
+      if ((await page.locator(ROOM).getAttribute('data-minimized')) === 'true') await page.locator('[data-room-shelf-key] button').click();
+      await page.evaluate((room) => {
+        document.querySelector(`${room} video[data-watch-video]`).loop = true;
+      }, ROOM);
+      await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle]`, { timeout: 15000 });
+      await page.waitForSelector(`${ROOM} [data-room-fit]`, { timeout: 15000 });
+    };
+    const foldChat = async (away) => {
+      const key = page.locator(`${ROOM} [data-room-chat-key]`);
+      if (((await key.getAttribute('data-room-chat-key')) === 'folded') !== away) await key.click();
+      await page.waitForSelector(`${ROOM} [data-room-chat-column="${away ? 'folded' : 'open'}"]`, { state: 'attached', timeout: 5000 });
+      await page.mouse.move(5, 5);
+    };
+
+    if (wants(9)) {
+      console.log('9. THE TITLE LINE IN A NARROW WINDOW: EVERY KEY INSIDE AND PRESSABLE, THE NAME STILL THERE');
+      // The review of R1206-04: at about 600 wide the new keys pushed the window's own ([ FIT ], hide, fill, close) out of it.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      // "Is the engine there?" answered yes for THE PC, so REMOTE is drawn; nothing is connected to.
+      await context.route(/\/api\/screens\//, (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname === '/api/screens/host' && !url.search.includes('server')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: true, settings: null, drive: false }) });
+        return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+      });
+      await page.evaluate(() => localStorage.removeItem('debaser.site.room-chat-folded.v1'));
+      await roomAgain();
+      // Another device of the same account in the room: DEVICES is drawn.
+      const second = await context.newPage();
+      second.on('pageerror', (error) => errors.push(`second tab: ${error.message}`));
+      await open(second, '/files?kind=video');
+      await page.waitForSelector(`${ROOM} .title-line [data-room-devices-key]`, { timeout: 30000 });
+      await page.waitForSelector(`${ROOM} .title-line [data-screen-toggle]`, { timeout: 15000 });
+
+      /** Drags the window's left edge until it is `width` wide (its right edge stays). */
+      const makeWide = async (width) => {
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+          const now = await rectOf(page, ROOM);
+          if (Math.abs(now.width - width) < 1) return;
+          const y = now.top + now.height / 2;
+          await page.mouse.move(now.left + 1, y);
+          await page.mouse.down();
+          await page.mouse.move(now.left + 1 + (now.width - width), y, { steps: 5 });
+          await page.mouse.up();
+          await page.mouse.move(5, 5);
+        }
+        assert.fail(`the window would not go to ${width} wide (${Math.round((await rectOf(page, ROOM)).width)})`);
+      };
+      const titleLine = () =>
+        page.evaluate((room) => {
+          const win = document.querySelector(room);
+          const box = win.getBoundingClientRect();
+          const title = win.querySelector('.title-line');
+          const name = title.firstElementChild;
+          const keys = [...title.querySelectorAll('button')]
+            .filter((key) => key.getClientRects().length > 0 && getComputedStyle(key).visibility === 'visible')
+            .map((key) => {
+              const at = key.getBoundingClientRect();
+              const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+              return {
+                key: key.dataset.windowKey ?? key.innerText.trim(),
+                left: at.left,
+                top: at.top,
+                right: at.right,
+                bottom: at.bottom,
+                inside: at.left >= box.left && at.right <= box.right && at.top >= box.top && at.bottom <= title.getBoundingClientRect().bottom + 1,
+                pressable: hit !== null && (hit === key || key.contains(hit)),
+              };
+            });
+          return { width: box.width, name: name.innerText.trim(), nameWidth: name.getBoundingClientRect().width, nameWhole: name.scrollWidth <= name.clientWidth, keys, line: title.getBoundingClientRect().height };
+        }, ROOM);
+      const overlapping = (keys) => keys.flatMap((a, at) => keys.slice(at + 1).filter((b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5).map((b) => `${a.key} and ${b.key}`));
+      const shot = async (name) => {
+        const at = await rectOf(page, ROOM);
+        await page.screenshot({ path: join(SHOTS, `${name}.png`), clip: { x: at.left - 4, y: at.top - 4, width: at.width + 8, height: at.height + 8 } });
+      };
+      const ROOM_KEYS = ['[ VIS ]', '[ CANVAS ]', '[ REMOTE ]', '[ DEVICES ]', '[ CHAT ]'];
+      const OWN_KEYS = ['[ FIT ]', 'fold', 'fill', 'close'];
+      for (const width of [600, 560]) {
+        for (const away of [false, true]) {
+          const what = `${width} wide, the chat ${away ? 'folded (the cog on the line too)' : 'open'}`;
+          await claim(`${what}: all five of the room's keys and the window's own are inside it and pressable, and the name shows`, async () => {
+            await foldChat(away);
+            await makeWide(width);
+            const line = await titleLine();
+            console.log(`     ${what}: name "${line.name}" ${Math.round(line.nameWidth)}px${line.nameWhole ? '' : ' (cut short)'}, the line ${Math.round(line.line)}px tall, outside the window: ${line.keys.filter((key) => !key.inside).map((key) => key.key).join(' ') || 'nothing'}`);
+            await shot(`9-${width}-${away ? 'folded' : 'open'}`);
+            const wanted = [...ROOM_KEYS, ...(away ? ['[ ⚙︎ ]'] : []), ...OWN_KEYS];
+            assert.deepEqual(line.keys.map((key) => key.key), wanted, 'every key is on the line, in order');
+            assert.deepEqual(line.keys.filter((key) => !key.inside).map((key) => key.key), [], `keys outside the window at ${what}`);
+            assert.deepEqual(line.keys.filter((key) => !key.pressable).map((key) => key.key), [], `keys that cannot be pressed at ${what}`);
+            assert.deepEqual(overlapping(line.keys), [], `no key lies over another at ${what}`);
+            assert.ok(line.nameWhole || line.nameWidth >= 100, `the name keeps its place (${Math.round(line.nameWidth)}px of "${line.name}")`);
+            assert.ok(line.line < 60, `and the line is two rows at most (${Math.round(line.line)}px)`);
+          });
+        }
+      }
+      await claim('at every width from 920 down to 780, and at 560, folding the chat leaves [ CHAT ] where it was pressed, so a second press brings it back', async () => {
+        // The cog comes onto the line as the chat folds: near the width where the keys take their own row, that alone would move them.
+        const rows = new Set();
+        for (const width of [920, 900, 880, 860, 840, 820, 800, 780, 560]) {
+          await makeWide(width);
+          await foldChat(false);
+          const before = await rectOf(page, `${ROOM} [data-room-chat-key]`);
+          await foldChat(true);
+          const after = await rectOf(page, `${ROOM} [data-room-chat-key]`);
+          rows.add((await titleLine()).line < 45 ? 1 : 2);
+          assert.ok(Math.abs(before.left - after.left) < 1 && Math.abs(before.top - after.top) < 1, `${width} wide: it moved from ${Math.round(before.left)},${Math.round(before.top)} to ${Math.round(after.left)},${Math.round(after.top)}`);
+        }
+        assert.deepEqual([...rows].sort(), [1, 2], 'the widths looked at have the line in one row and in two');
+      });
+      await claim('560 wide: the whole of REMOTE\'s list is inside the window', async () => {
+        await page.locator(`${ROOM} [data-screen-toggle]`).click({ timeout: 5000 });
+        await page.waitForSelector(`${ROOM} [data-remote-choices] [data-remote-choice="engine"]`, { timeout: 10000 });
+        const [win, list] = [await rectOf(page, ROOM), await rectOf(page, `${ROOM} [data-remote-choices]`)];
+        await shot('9-560-remote');
+        await page.locator(`${ROOM} [data-screen-toggle]`).click({ timeout: 5000 });
+        await page.mouse.move(5, 5);
+        assert.ok(list.left >= win.left && list.right <= win.right, `the list is ${Math.round(list.left - win.left)} to ${Math.round(list.right - win.left)} in a window ${Math.round(win.width)} wide`);
+      });
+      await claim('560 wide: fill, its way back and hide are pressed and do what they say', async () => {
+        await page.locator(`${ROOM} [data-window-key="fill"]`).click({ timeout: 5000 });
+        await page.locator(`${ROOM} [data-window-key="restore"]`).click({ timeout: 5000 });
+        await page.waitForSelector(`${ROOM} [data-window-key="fill"]`, { timeout: 5000 });
+        assert.ok(Math.abs((await rectOf(page, ROOM)).width - 560) < 2, 'filled and back to 560');
+        await page.locator(`${ROOM} [data-window-key="fold"]`).click({ timeout: 5000 });
+        await page.waitForSelector(`${ROOM}[data-minimized="true"]`, { state: 'attached', timeout: 5000 });
+        await page.locator('[data-room-shelf-key] button').click();
+        await page.waitForFunction((room) => document.querySelector(room).getAttribute('data-minimized') === null, ROOM, { timeout: 5000 });
+      });
+      await claim('[ FIT ] in a narrow window leaves no bars, though the title line takes another row or gives one back', async () => {
+        for (const away of [true, false]) {
+          await foldChat(away);
+          await makeWide(away ? 560 : 900);
+          await page.locator(`${ROOM} [data-room-fit]`).click({ timeout: 5000 });
+          await page.mouse.move(5, 5);
+          // Its four steps done and the box still: the same size twice, a quarter of a second apart.
+          await page.waitForFunction((room) => {
+            const at = document.querySelector(room).getBoundingClientRect();
+            const said = `${at.width}x${at.height}`;
+            const since = window.__fitStill?.said === said ? window.__fitStill.since : performance.now();
+            window.__fitStill = { said, since };
+            return performance.now() - since > 250;
+          }, ROOM, { timeout: 5000, polling: 50 });
+          const fit = await page.evaluate((room) => {
+            const picture = document.querySelector(`${room} [data-room-picture]`).getBoundingClientRect();
+            return { shape: picture.width / picture.height, width: document.querySelector(room).getBoundingClientRect().width, line: document.querySelector(`${room} .title-line`).getBoundingClientRect().height };
+          }, ROOM);
+          console.log(`     fitted with the chat ${away ? 'folded' : 'open'}: ${Math.round(fit.width)} wide, the line ${Math.round(fit.line)}px, the picture ${fit.shape.toFixed(3)}`);
+          assert.ok(Math.abs(fit.shape - 16 / 9) < 0.02, `a 16:9 video's box is 16:9 (${fit.shape.toFixed(3)})`);
+        }
+      });
+      await foldChat(false);
+      await second.close();
+    }
+
+    if (wants(10)) {
+      console.log('10. THE CHAT FOLDED: [ CHAT ] COUNTS WHAT OTHERS SAY, AND UNFOLDING SHOWS THE NEWEST LINE');
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.evaluate(() => localStorage.removeItem('debaser.site.room-chat-folded.v1'));
+      await roomAgain();
+      /** Lines said in your room by somebody else (or by you, on another device), written into the mock store and told to this tab as another tab's are. */
+      const say = (words, by = 'somebody-else') =>
+        page.evaluate(
+          ([said, author]) => {
+            const tables = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+            const room = tables.rooms.find((held) => held.hostId === 'drive-user' && held.origin === 'music' && held.endedAt === null);
+            const last = tables.messages.reduce((latest, message) => Math.max(latest, Date.parse(message.createdAt)), 0);
+            said.forEach((body, at) =>
+              tables.messages.push({ id: crypto.randomUUID(), roomId: room.id, queueEntryId: null, mediaItemId: null, authorId: author, authorLabel: author === 'drive-user' ? 'TEST DRIVE' : 'SOMEBODY', body, mediaSeconds: 0, createdAt: new Date(Math.max(Date.now(), last + 1) + at).toISOString() }),
+            );
+            localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
+            const wire = new BroadcastChannel('debaser-watch');
+            wire.postMessage({ type: 'changed', roomId: room.id });
+            wire.close();
+          },
+          [words, by],
+        );
+      const inList = (words) => page.waitForFunction(([room, text]) => [...document.querySelectorAll(`${room} [data-watch-message]`)].some((line) => line.textContent.includes(text)), [ROOM, words], { timeout: 10000 });
+      const chatKey = () =>
+        page.evaluate((room) => {
+          const key = document.querySelector(`${room} [data-room-chat-key]`);
+          const paint = getComputedStyle(key).backgroundColor;
+          return { words: key.innerText.trim(), name: key.getAttribute('aria-label'), filled: paint !== 'rgba(0, 0, 0, 0)' && paint !== 'transparent' };
+        }, ROOM);
+      /** The last line of the chat is in sight inside the list, not under its foot. */
+      const newestInView = () =>
+        page.evaluate((room) => {
+          const lines = [...document.querySelectorAll(`${room} [data-watch-message]`)];
+          const last = lines[lines.length - 1];
+          const list = last.closest('ol').getBoundingClientRect();
+          const at = last.getBoundingClientRect();
+          return { said: last.textContent.match(/LINE \d+|FOLDED \w+|AFTER \w+/)?.[0], inView: at.bottom <= list.bottom + 1 && at.top >= list.top - 1 && at.height > 0, below: Math.round(at.bottom - list.bottom) };
+        }, ROOM);
+
+      await say(Array.from({ length: 40 }, (_, at) => `LINE ${at + 1}`));
+      await inList('LINE 40');
+      assert.equal((await newestInView()).inView, true, 'with the chat open, the newest line is in view as it comes');
+      await claim('open, the key reads [ CHAT ] and is filled; folded with nothing new, it reads [ CHAT ] and is not', async () => {
+        await page.mouse.move(5, 5);
+        assert.deepEqual(await chatKey(), { words: '[ CHAT ]', name: 'Hide the chat', filled: true });
+        await foldChat(true);
+        assert.deepEqual(await chatKey(), { words: '[ CHAT ]', name: 'Show the chat', filled: false });
+      });
+      await foldChat(true);
+      await say(['FOLDED MINE'], 'drive-user');
+      await say(['FOLDED ONE', 'FOLDED TWO']);
+      await inList('FOLDED TWO');
+      await claim('folded, two lines from somebody else (and one of yours) make it [ CHAT 2 ], filled, and its name says so', async () => {
+        const key = await chatKey();
+        await page.screenshot({ path: join(SHOTS, '10-chat-2.png') });
+        assert.deepEqual(key, { words: '[ CHAT 2 ]', name: 'Show the chat: 2 new lines', filled: true });
+      });
+      await roomAgain();
+      await inList('FOLDED TWO');
+      await claim('after a reload it still says 2; one more line makes it 3', async () => {
+        assert.equal((await chatKey()).words, '[ CHAT 2 ]');
+        await say(['FOLDED THREE']);
+        await inList('FOLDED THREE');
+        assert.equal((await chatKey()).words, '[ CHAT 3 ]');
+      });
+      await claim('unfolded, the newest line is in view', async () => {
+        await foldChat(false);
+        const seen = await newestInView();
+        await page.screenshot({ path: join(SHOTS, '10-unfolded.png') });
+        assert.ok(seen.inView, `the last line (${seen.said}) is ${seen.below}px below the list's foot`);
+        await page.setViewportSize({ width: 1440, height: 760 });
+        await page.waitForFunction(() => window.innerHeight === 760, null, { timeout: 5000 });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const shorter = await newestInView();
+        await page.setViewportSize({ width: 1440, height: 900 });
+        assert.ok(shorter.inView, `and on a shorter page the last line (${shorter.said}) is ${shorter.below}px below the list's foot`);
+      });
+      await claim('and folding and unfolding with nothing new said in between does too', async () => {
+        await foldChat(true);
+        await foldChat(false);
+        const seen = await newestInView();
+        assert.ok(seen.inView, `the last line (${seen.said}) is ${seen.below}px below the list's foot`);
+      });
+      await claim('a picture sent while it was folded loads once it is open, and the newest line is still in view', async () => {
+        // The picture itself is a plain test rectangle answered here; GIPHY is never asked.
+        await context.route(/giphy\.com/, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150"><rect width="300" height="150" fill="#357"/></svg>' }));
+        await foldChat(true);
+        await say(['https://media.giphy.com/media/debaserdrive/giphy.gif', 'AFTER PICTURE']);
+        await inList('AFTER PICTURE');
+        await foldChat(false);
+        await page.waitForFunction((room) => { const picture = document.querySelector(`${room} [data-watch-message] img[src*="giphy"]`); return picture !== null && picture.complete && picture.getBoundingClientRect().height > 100; }, ROOM, { timeout: 10000 });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const seen = await newestInView();
+        assert.ok(seen.inView, `the last line (${seen.said}) is ${seen.below}px below the list's foot`);
+      });
+      await claim('unfolding cleared the count: folded again it is [ CHAT ], not filled', async () => {
+        await foldChat(true);
+        assert.deepEqual(await chatKey(), { words: '[ CHAT ]', name: 'Show the chat', filled: false });
+      });
+      await claim('a room first met with the chat folded counts only what is said from then on', async () => {
+        await page.evaluate(() => localStorage.removeItem('debaser.site.room-chat-seen.v1'));
+        await roomAgain();
+        await inList('FOLDED THREE');
+        assert.equal((await chatKey()).words, '[ CHAT ]', 'the lines from before are not new');
+        await say(['AFTER ONE']);
+        await inList('AFTER ONE');
+        assert.equal((await chatKey()).words, '[ CHAT 1 ]');
+      });
+      await foldChat(false);
+    }
+
+    if (wants(11)) {
+      console.log('11. NO RULED LINE AFTER THE KEYS IN THE MATERIALS THAT DRAW THEIR OWN');
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await roomAgain();
+      await foldChat(false);
+      const worn = await page.evaluate(() => document.documentElement.getAttribute('data-constitution'));
+      for (const material of ['original', 'dithered', 'bevel', 'riso']) {
+        await claim(`${material}: the title line's clear gap has nothing painted in it`, async () => {
+          await page.evaluate((id) => document.documentElement.setAttribute('data-constitution', id), material);
+          // From the last of the room's keys to the window's own: where the second ruled line stood.
+          const gap = await page.evaluate((room) => {
+            const title = document.querySelector(`${room} .title-line`);
+            const keys = title.querySelector('[data-title-after]').getBoundingClientRect();
+            const own = title.lastElementChild.getBoundingClientRect();
+            const line = title.getBoundingClientRect();
+            return { x: Math.ceil(keys.right) + 3, y: Math.ceil(line.top) + 1, width: Math.floor(own.left - keys.right) - 8, height: Math.floor(line.height) - 2 };
+          }, ROOM);
+          assert.ok(gap.width > 60, `there is a gap to look at (${gap.width}px)`);
+          const asIs = await page.screenshot({ clip: gap });
+          // The same gap with that line taken away altogether: the two pictures are the same, dot for dot.
+          const without = await page.addStyleTag({ content: `${ROOM} .title-line::after { opacity: 0 !important; }` });
+          const bare = await page.screenshot({ clip: gap });
+          await without.evaluate((style) => style.remove());
+          await page.screenshot({ path: join(SHOTS, `11-${material}.png`), clip: await page.evaluate((room) => { const at = document.querySelector(`${room} .title-line`).getBoundingClientRect(); return { x: at.left, y: at.top, width: at.width, height: at.height }; }, ROOM) });
+          assert.ok(asIs.equals(bare), 'something is painted where the ruled line was');
+        });
+      }
+      await page.evaluate((id) => (id === null ? document.documentElement.removeAttribute('data-constitution') : document.documentElement.setAttribute('data-constitution', id)), worn);
+    }
+
     assert.deepEqual(errors, [], `no page errors (${errors.join(' | ')})`);
     assert.deepEqual(blocked, [], 'nothing went to the live database');
+    assert.deepEqual(red, [], `${red.length} RED`);
     console.log(`\nDRIVE ROOMUI PASSED: ${passed} steps`);
   } catch (error) {
     await page.screenshot({ path: join(SHOTS, 'failed.png') }).catch(() => undefined);

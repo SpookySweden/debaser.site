@@ -2925,6 +2925,49 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
     text-align: center;
   }
 
+  /* The room window's title line (Luke, 2026-12-06, R1206-04: "remove also the ----"): no rules, the name at the left, the
+     room's own keys right after it (`.title-after`), and the window's keys at the right end, the second rule's place kept
+     as a clear gap between them. Hidden, not see-through: DITHERED, BEVEL and RISOGRAPH draw that rule their own way
+     (theme/constitution.css), as a band, a groove or dots. */
+  .title-unruled::before {
+    display: none;
+  }
+
+  .title-unruled::after {
+    visibility: hidden;
+  }
+
+  /* The name is whole while there is room, and gives way down to a dozen letters or so (a shorter one is never cut). */
+  .title-unruled > :first-child {
+    flex: 1000 0 --spacing(32);
+    max-width: max-content;
+    text-align: left;
+  }
+
+  .title-line > .title-after {
+    order: 0;
+  }
+
+  /* A window too narrow for that (measured, lib/ui/use-title-rows.ts): the name and the window's own keys keep the first row, so
+     those are always inside the window and in its top corner, and the room's keys take the row under it. */
+  .title-line[data-title-rows='2'] {
+    flex-wrap: wrap;
+    row-gap: --spacing(1);
+  }
+
+  .title-line[data-title-rows='2'] > .title-after {
+    order: 3;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+  }
+
+  /* The one key with words of any length, `[ PAGE: some.long.address ]`: cut short rather than run under the window's keys. */
+  .title-after [data-seen-together] {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* On a phone a title with extras gets two rows: `——— TITLE ———` across the top, the count or the
      keys on their own row under it, at the right. One row squeezed the title to `FOR…` beside its
      keys. A grid rather than wrapping, because a wrapped flex row drops the *title* to the second row
