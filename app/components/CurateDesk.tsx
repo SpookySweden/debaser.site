@@ -162,7 +162,7 @@ function Rounds({ kept }: { kept: readonly MarkedRow[] }) {
         </span>
         <span className="ml-auto">{nextKey}</span>
       </div>
-      <ul aria-label="Results to curate" className="grid grid-cols-1 gap-x-3 gap-y-5 p-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul aria-label="Results to curate" className="grid grid-cols-1 gap-x-3 gap-y-5 p-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {round.places.map((place) => (
           <CurateCard key={place.key} place={place} marked={marks.get(place.key)} failed={trouble.has(place.key)} onMark={mark} />
         ))}

@@ -6,7 +6,7 @@
  *   C2. GOOD, INVESTIGATE with a note, and HIDE are kept in the file; a second press takes one back; nothing on the page moves
  *   C3. after a reload the marked ones are not shown again, and the count of marks ever made stands
  *   C4. MEDIA: the hidden one is gone from the feed, for a fresh visitor too; the GOOD one is still there
- *   C5. a server without the owner's door shows nothing
+ *   C5. refused by the server (who is refused: Temp/check-media-curation.cjs), the page shows nothing
  *   C6. keyboard: 3 on a card hides it; 390 wide: no sideways scroll
  */
 const { spawn, spawnSync } = require('node:child_process');
@@ -54,10 +54,10 @@ const isFree = (port) =>
     probe.listen(port);
   });
 
-async function serve(door) {
+async function serve() {
   let port = PORT;
   while (!(await isFree(port))) port += 1;
-  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock', SCREENS_DEV_OPEN: door ? '1' : '', MEDIA_CURATION_DIR: MARKS_DIR };
+  const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock', SCREENS_DEV_OPEN: '1', MEDIA_CURATION_DIR: MARKS_DIR };
   for (const name of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${name}_DATA_SOURCE`] = 'mock';
   const server = spawn(process.execPath, [join(ROOT, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(port)], { cwd: ROOT, env, stdio: 'ignore', windowsHide: true });
   const base = `http://localhost:${port}`;
@@ -80,9 +80,10 @@ const feedIds = async (context, base) => {
   await page.goto(`${base}/media`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
   await page.waitForSelector('ul[aria-label="Items picked for you"] > li', { timeout: 180_000 });
   await sleep(2500);
-  const html = await page.content();
+  // MEDIA prints a row's id on its title, tidied (rowTitleId, media-card/card-parts.tsx).
+  const ids = await page.$$eval('ul[aria-label="Items picked for you"] [id]', (all) => all.map((one) => one.id));
   await page.close();
-  return html;
+  return (id) => ids.some((one) => one.endsWith(id.replace(/[^A-Za-z0-9_-]/g, '-')));
 };
 
 (async () => {
@@ -97,7 +98,7 @@ const feedIds = async (context, base) => {
     }, THEME);
     return context;
   };
-  let site = await serve(true);
+  const site = await serve();
   try {
     const context = await fresh();
     const page = await context.newPage();
@@ -116,6 +117,10 @@ const feedIds = async (context, base) => {
     check(first.length === 50 || (first.length > 3 && first.length < 50), 'a round of 50, or everything the mock feed has', `${first.length}`);
     check(new Set(first.map((card) => card.key)).size === first.length, 'no result twice');
     check(first.every((card) => card.keys === 3 && card.mark === ''), 'three keys on each, none pressed');
+    const links = await page.$$eval('[data-curate-card] a[target="_blank"]', (all) => all.length);
+    check(links > first.length / 2, 'titles open at their source', `${links} of ${first.length}`);
+    const lines = await page.$$eval('[data-curate-card]', (all) => all.filter((card) => new Set([...card.querySelectorAll('[data-curate-key]')].map((key) => Math.round(key.getBoundingClientRect().top))).size > 1).length);
+    check(lines === 0, 'the three keys stand on one line at 1280 wide', `${lines} cards break`);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, `${THEME ?? 'default'}-round.png`) });
 
     console.log('C2. the marks');
@@ -152,13 +157,13 @@ const feedIds = async (context, base) => {
 
     console.log("C4. MEDIA's feed");
     const visitor = await fresh();
-    for (const [who, html] of [['the same browser', await feedIds(context, site.base)], ['a fresh visitor', await feedIds(visitor, site.base)]]) {
-      check(html.includes(good.id), `${who}: the GOOD one is in the feed`);
-      check(!html.includes(hide.id) && !html.includes(typed.id), `${who}: the hidden ones are not`);
+    for (const [who, shows] of [['the same browser', await feedIds(context, site.base)], ['a fresh visitor', await feedIds(visitor, site.base)]]) {
+      check(shows(good.id), `${who}: the GOOD one is in the feed`);
+      check(!shows(hide.id) && !shows(typed.id), `${who}: the hidden ones are not`);
     }
     fs.renameSync(join(MARKS_DIR, 'marks.json'), join(MARKS_DIR, 'aside.json'));
     const unmarked = await fresh();
-    check((await feedIds(unmarked, site.base)).includes(hide.id), 'and with no marks kept, a fresh visitor has it back (so the line above can fail)');
+    check((await feedIds(unmarked, site.base))(hide.id), 'and with no marks kept, a fresh visitor has it back (so the line above can fail)');
     fs.renameSync(join(MARKS_DIR, 'aside.json'), join(MARKS_DIR, 'marks.json'));
 
     console.log('C6b. 390 wide');
@@ -170,10 +175,10 @@ const feedIds = async (context, base) => {
     if (SHOTS) await small.screenshot({ path: join(SHOTS, `${THEME ?? 'default'}-390.png`) });
     check(problems.length === 0, 'no page errors', problems.join(' | '));
 
-    console.log('C5. without the door');
-    site.stop();
-    site = await serve(false);
-    const stranger = await (await fresh()).newPage();
+    console.log('C5. refused');
+    const refused = await fresh();
+    await refused.route(/\/api\/admin\/curate/, (route) => route.fulfill({ status: 403, json: { error: 'Not available.' } }));
+    const stranger = await refused.newPage();
     await stranger.goto(`${site.base}/admin/curate`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
     await stranger.waitForSelector('text=NOT FOR THIS ACCOUNT.', { timeout: 180_000 }).catch(() => undefined);
     check((await stranger.textContent('body'))?.includes('NOT FOR THIS ACCOUNT.') === true && (await stranger.$$('[data-curate-card]')).length === 0, 'says it is not for this account, and shows no results');

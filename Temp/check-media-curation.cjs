@@ -84,7 +84,7 @@ const post = (body, headers = {}) => new Request('http://localhost/api/admin/cur
   /* ------------------------------------------------------------------ the card */
   const { createElement } = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { CurateCard } = require(path.join(OUT, 'components/CurateDesk.js'));
+  const { CurateCard } = require('./media-curation-out/components/CurateDesk.js');
   const item = { id: 'youtube:aaaaaaaaaaa', platform: 'youtube', externalId: 'aaaaaaaaaaa', kind: 'video', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', canonicalUrl: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', title: 'A title', creator: 'Maker', publishedAt: '2026-11-20T00:00:00Z', fetchedAt: '2026-11-20T00:00:00Z', alsoOn: [] };
   const draw = (mark, over = {}) => renderToStaticMarkup(createElement(CurateCard, { place: { key: 'k', row: { item, why: { why: 'PICKED FOR TODAY', people: [], block: 0 } } }, marked: mark === null ? undefined : { ...asked({ mark }), at: '' }, failed: false, onMark: () => undefined, ...over }));
   const pressed = (html) => [...html.matchAll(/aria-pressed="(true|false)"[^>]*data-curate-key="(\w+)"/g)].filter((one) => one[1] === 'true').map((one) => one[2]);
