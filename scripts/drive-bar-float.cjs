@@ -706,6 +706,12 @@ async function dragEdge(page, name, edge, dx) {
     check((await slotInfo(one, 'personal'))?.floating === true, 'PERSONAL floats');
     check((await words()).includes('A Driven Video'), 'floating: the display still names the video', await words());
     check((await one.locator('[data-bar-slot="personal"] [data-player-tv]').count()) === 1, 'and the little TV is still there');
+    const over = await one.evaluate(() => {
+      const slot = document.querySelector('[data-bar-slot="personal"]');
+      const tv = [...slot.querySelectorAll('[data-player-tv], [data-player-tv] [data-tv-block]')].map((n) => n.getBoundingClientRect());
+      return [...slot.querySelectorAll('[data-bar-body] button')].filter((key) => { const k = key.getBoundingClientRect(); return tv.some((t) => Math.min(t.right, k.right) - Math.max(t.left, k.left) > 2 && Math.min(t.bottom, k.bottom) - Math.max(t.top, k.top) > 2); }).map((key) => key.getAttribute('aria-label') ?? key.textContent.trim());
+    });
+    check(over.length === 0, 'and the TV stands on none of the bar\'s keys', JSON.stringify(over));
     await one.evaluate(() => { const v = [...document.querySelectorAll('video')].find((n) => n.closest('[data-floating-player]') !== null); if (v) { v.loop = true; void v.play(); } });
     await sleep(600);
     await one.click('[data-bar-slot="personal"] [data-bar-key="play"]');

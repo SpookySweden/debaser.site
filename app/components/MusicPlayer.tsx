@@ -881,7 +881,8 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             }
             end={
               <>
-                {videoOn ? <PlayerTv /> : null}
+                {/* Half size in the half frame, as the room's bar draws it: full size it stands up over the head keys. */}
+                {videoOn ? <PlayerTv scale={0.5} /> : null}
                 <TabListenKey />
               </>
             }
