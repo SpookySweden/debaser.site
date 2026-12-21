@@ -301,7 +301,7 @@ export function onFloatingEnded(listener: (id: string) => void): () => void {
  * What the bar may ask of the video: only some players take orders (`takesOrders`). The keys under your room's screen
  * (`OwnRoomWindow.tsx`, SPEC-rooms-your-room.md part 1) also move it (`seek`, in seconds) and set its sound.
  */
-export type FloatingOrder = 'pause' | 'play' | { seek: number } | { volume: number; muted: boolean };
+export type FloatingOrder = 'pause' | 'play' | { seek: number } | { volume: number; muted: boolean } | { rate: number };
 
 const orderListeners = new Set<(order: FloatingOrder) => void>();
 
@@ -323,6 +323,14 @@ export function takesOrders(entry: Pick<FloatingEntry, 'player'>): boolean {
   return entry.player.kind === 'file' || entry.player.timeFrom !== null;
 }
 
+/** The speeds the PERSONAL SCREEN's key goes round (SPEC-player-bars.md, step 5: "speed (where the player takes it)"). */
+export const SPEEDS = [1, 1.25, 1.5, 2, 0.5, 0.75] as const;
+
+/** Whether this video's speed can be set from outside: the site's own files (a plain `<video>`). */
+export function takesSpeed(entry: Pick<FloatingEntry, 'player'>): boolean {
+  return entry.player.kind === 'file';
+}
+
 /**
  * Where the video on now is, as its own player says: our own files exactly, YouTube and Vimeo by the messages their
  * frames send (`app/lib/web/embed-time.ts`). The keys under your room's screen read it, so PLAY and the seek line show
@@ -340,6 +348,8 @@ export type FloatingClock = {
   /** Its sound, 0 to 1, and whether it is muted: null where the player never says (Vimeo), so the key shows what was last asked. */
   volume: number | null;
   muted: boolean | null;
+  /** How fast it plays (1 is normal): null where the player never says. */
+  rate: number | null;
 };
 
 let clock: FloatingClock | null = null;
@@ -361,7 +371,7 @@ export function subscribeToFloatingClock(listener: () => void): () => void {
 const CLOCK_STEP_SECONDS = 0.25;
 
 /** Told by the layer as its player speaks (`FloatingPlayer.tsx`). A word about a PLAY that is no longer on is dropped. */
-export function noteClock(play: number, said: { seconds?: number; duration?: number; paused?: boolean; volume?: number; muted?: boolean }): void {
+export function noteClock(play: number, said: { seconds?: number; duration?: number; paused?: boolean; volume?: number; muted?: boolean; rate?: number }): void {
   if (slot.state().entry?.play !== play) return;
   const was = clock !== null && clock.play === play ? clock : null;
   const next: FloatingClock = {
@@ -371,12 +381,14 @@ export function noteClock(play: number, said: { seconds?: number; duration?: num
     paused: said.paused ?? was?.paused ?? false,
     volume: said.volume !== undefined && Number.isFinite(said.volume) ? Math.min(1, Math.max(0, said.volume)) : (was?.volume ?? null),
     muted: said.muted ?? was?.muted ?? null,
+    rate: said.rate !== undefined && Number.isFinite(said.rate) && said.rate > 0 ? said.rate : (was?.rate ?? null),
   };
   const same =
     was !== null &&
     was.paused === next.paused &&
     was.volume === next.volume &&
     was.muted === next.muted &&
+    was.rate === next.rate &&
     Object.is(was.duration, next.duration) &&
     Math.abs(was.seconds - next.seconds) < CLOCK_STEP_SECONDS;
   if (same) return;

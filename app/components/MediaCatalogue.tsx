@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { folderLabel, type FolderPath } from '../lib/audio/archive-tree';
 import { MUSIC_HREF } from '../lib/audio/music-window';
 import { getMusicRepository } from '../lib/audio/repository';
@@ -18,7 +18,7 @@ import { getMediaRepository } from '../lib/media/repository';
 import { STORAGE_CEILING_BYTES, formatBytes } from '../lib/media/rules';
 import type { CatalogueEntry, MediaItem, MediaKind } from '../lib/media/types';
 import { FIELD_TIGHT, PLATE, PLATE_LINK, PLATE_MAIN, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
-import { closeFloatingIfMine, floatingState, playFloating } from '../lib/ui/floating-player';
+import { closeFloatingIfMine, floatingState, playFloating, subscribeToFloating } from '../lib/ui/floating-player';
 import AudioTagChooser from './AudioTagChooser';
 import AudioTagPill from './AudioTagPill';
 import { useAuth } from './AuthProvider';
@@ -163,6 +163,27 @@ export default function MediaCatalogue() {
   const [uploading, setUploading] = useState(false);
   const [creating, setCreating] = useState<{ kind: 'file' | 'folder'; parent: FolderPath | null } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  /**
+   * `?item=<id>` (the PERSONAL SCREEN's DETAILS): that file's row, found and opened the way a new upload's is. The word leaves the
+   * address once it is done, so the same key works a second time.
+   */
+  const asked = search.get('item');
+  const [shownAsked, setShownAsked] = useState<string | null>(null);
+  const askedItem = asked === null || asked === shownAsked ? undefined : catalogue.items.find((item) => item.id === asked);
+  if (asked === null && shownAsked !== null) setShownAsked(null);
+  if (askedItem !== undefined) {
+    setShownAsked(askedItem.id);
+    setQuery(askedItem.title);
+    setOpenId(`|${askedItem.id}`);
+  }
+  useEffect(() => {
+    if (shownAsked === null) return;
+    const address = new URL(window.location.href);
+    if (!address.searchParams.has('item')) return;
+    address.searchParams.delete('item');
+    window.history.replaceState(null, '', `${address.pathname}${address.search}`);
+  }, [shownAsked]);
 
   const searching = query.trim().length > 0;
 
@@ -664,7 +685,9 @@ function CatalogueRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const barred = useMusicLibrary().barredSrcs.has(item.src);
   const playId = `file:${item.id}`;
-  const playingHere = usePlayingHere(playId);
+  // A video on the PERSONAL bar stays in the bar and its own window: an open row here never takes the picture from them.
+  const onPersonalBar = useSyncExternalStore(subscribeToFloating, () => floatingState().entry?.bar === 'personal' && floatingState().entry?.id === playId, () => false);
+  const playingHere = usePlayingHere(playId) && !onPersonalBar;
   const barPlayer = useMusicPlayer();
   // DRAG TO THE BAR (SPEC-player-bars.md, step 1): a track goes to the music bar by the player's own queue and play; a video to the room's queue by the queue half.
   const videoQueue = useQueueHalf({ bar: null, room: item.kind === 'video' ? { mediaItemId: item.id } : undefined, playId, title: item.title });
@@ -675,7 +698,7 @@ function CatalogueRow({
       track !== undefined
         ? { queue: () => barPlayer.enqueue(track, 'end'), playNow: () => onPlay(track) }
         : item.kind === 'video'
-          ? { queue: null, playNow: () => playFloating({ id: playId, title: item.title, shape: 'video', bar: 'personal', room: { mediaItemId: item.id }, player: { kind: 'file', src: item.src } }) }
+          ? { queue: null, playNow: () => playFloating({ id: playId, title: item.title, shape: 'video', bar: 'personal', room: { mediaItemId: item.id }, player: { kind: 'file', src: item.src }, details: { from: item.src } }) }
           : null,
     stream:
       item.kind === 'video' && videoQueue !== null

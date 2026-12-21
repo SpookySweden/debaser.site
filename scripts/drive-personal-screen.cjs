@@ -4,6 +4,9 @@
  *       its small picture stands in the bar, live (the site's one video layer sits over it), beside the SCREEN key
  *   P2. SCREEN opens the PERSONAL SCREEN window: the SAME <video> element (never reloaded, its time kept), now over the window's box
  *   P3. its keys: PLAY/PAUSE, -10, +10, the time line, FULL and PIP, ADD TO ROOM (the video goes on in your room from the same second)
+ *   P3b. the site's own keys, each doing its job: speed, + QUEUE (your own queue, nowhere else; refused while your room is live), + PLAYLIST,
+ *       + LETTER, DISCUSS (the composer filled in), SOURCE, DETAILS (the file's row, the video stays in the window), BKG, FULL
+ *   P3c. the window at its smallest (420 x 320): every key inside it, the picture still there
  *   P4. closing the window puts the video back in the bar, still the same element, still playing
  *      node Temp/run-mock-drive.cjs scripts/drive-personal-screen.cjs   (through heavy-step)
  */
@@ -376,6 +379,110 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   await sleep(600);
   const rewound = await videoInfo(page);
   check(rewound !== null && rewound.t < 3, '-10 takes it back (the video is five seconds long: to the start)', JSON.stringify(rewound));
+  console.log('P3b. the site\'s own keys');
+  const win = '[data-personal-screen]';
+  const missing = await page.evaluate((w) => ['[data-personal-screen-speed]', '[data-split-half]', '[data-add-to-playlist]', '[aria-label$="to a letter"]', '[data-personal-screen-discuss]', '[data-personal-screen-details]', '[data-personal-screen-source]', '[data-stage-bkg]', '[aria-label^="Fullscreen:"]'].filter((s) => document.querySelector(w + ' ' + s) === null), win);
+  check(missing.length === 0, 'speed, + QUEUE, + PLAYLIST, + LETTER, DISCUSS, DETAILS, SOURCE, BKG and FULL are all there', JSON.stringify(missing));
+  check(!(await page.$$eval(win + ' button', (b) => b.some((x) => /LIKE|ANNOTATE/.test(x.textContent)))), 'no like key (likes are for songs) and no ANNOTATE');
+  if (missing.length === 0) {
+    const rate = () => page.evaluate(() => [...document.querySelectorAll('video')].find((n) => n.closest('[data-floating-player]') !== null)?.playbackRate);
+    await page.click('[data-personal-screen-speed]');
+    await sleep(400);
+    check((await rate()) === 1.25 && (await page.locator('[data-personal-screen-speed]').textContent()).includes('1.25'), 'speed: one press plays it at 1.25, and the key says so', String(await rate()));
+    for (let i = 0; i < 5; i += 1) await page.click('[data-personal-screen-speed]');
+    await sleep(400);
+    check((await rate()) === 1, 'and round the speeds back to 1', String(await rate()));
+
+    const rooms = () => page.evaluate(() => {
+      const t = JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{"rooms":[],"queue":[]}');
+      const mine = t.rooms.filter((r) => r.origin === 'music' && r.hostId === '00000000-0000-4000-8000-0000000000b2').map((r) => r.id);
+      return { queued: t.queue.filter((q) => q.mediaItemId === 'drive-video').length, mine: t.queue.filter((q) => q.mediaItemId === 'drive-video' && mine.includes(q.roomId)).length, rooms: mine.length };
+    });
+    await page.click(win + ' [data-split-half]');
+    const queued = await waitFor(async () => (await rooms()).queued === 1);
+    await sleep(900);
+    const q = await rooms();
+    check(queued === true && q.mine === 1, '+ QUEUE puts it on your own queue, once', JSON.stringify(q));
+    v = await videoInfo(page);
+    check(v !== null && v.same && (await page.locator('[data-personal-picture]').count()) === 1, 'and the personal video plays on where it was (the queue did not take it)', JSON.stringify(v));
+    // Your room gone live: its queue is everybody's, so the personal window will not add to it.
+    const setPublic = (on) => page.evaluate((value) => {
+      const t = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+      for (const r of t.rooms) if (r.origin === 'music') r.isPublic = value;
+      t.queue = t.queue.filter((e) => e.mediaItemId !== 'drive-video');
+      localStorage.setItem('debaser.watch.v1', JSON.stringify(t));
+    }, on);
+    await setPublic(true);
+    await sleep(4500);
+    await page.click(win + ' [data-split-half]');
+    await sleep(1200);
+    const refusal = await page.locator(win + ' [role="status"]').allTextContents();
+    check((await rooms()).queued === 0 && refusal.join(' ').includes('LIVE'), 'your room LIVE: + QUEUE adds nothing and says why', JSON.stringify(refusal));
+    await setPublic(false);
+
+    await page.click(win + ' [data-add-to-playlist]');
+    const picker = await page.waitForSelector('[role="dialog"]:has-text("A Driven Video")', { timeout: 8000 }).then(() => true, () => false);
+    check(picker, '+ PLAYLIST opens your playlists for this video');
+    const closeDialogs = () => page.evaluate(() => [...document.querySelectorAll('[role="dialog"] [aria-label^="Close"]')].forEach((n) => n.click()));
+    await closeDialogs();
+    await sleep(500);
+    await page.click(win + ' [aria-label$="to a letter"]');
+    check(await page.waitForSelector('[role="dialog"]:has-text("LETTER")', { timeout: 8000 }).then(() => true, () => false), '+ LETTER opens your letters');
+    await closeDialogs();
+    await sleep(500);
+
+    await page.click('[data-personal-screen-discuss]');
+    const composer = await page.waitForSelector('[role="dialog"] textarea', { timeout: 15000 }).then(() => true, () => false);
+    const filled = composer ? await page.evaluate(() => {
+      const d = [...document.querySelectorAll('[role="dialog"]')].find((n) => n.querySelector('textarea'));
+      return { title: d.querySelector('input[type="text"], input:not([type])')?.value ?? '', body: d.querySelector('textarea').value };
+    }) : { title: '', body: '' };
+    check(/A Driven Video/.test(filled.title) && /A Driven Video/.test(filled.body) && /\b0:0\d\b/.test(filled.body) && filled.body.includes(VIDEO), 'DISCUSS opens the forum composer with the video, the second and its link filled in', JSON.stringify(filled));
+    await closeDialogs();
+    await sleep(500);
+
+    const source = await page.$eval('[data-personal-screen-source]', (a) => ({ href: a.getAttribute('href'), target: a.getAttribute('target') }));
+    check(source.href === VIDEO && source.target === '_blank', 'SOURCE opens the file it plays, in a new tab', JSON.stringify(source));
+
+    const bkg = () => page.$eval(win + ' [data-stage-bkg]', (n) => n.getAttribute('aria-pressed'));
+    const was = await bkg();
+    await page.click(win + ' [data-stage-bkg]');
+    check((await bkg()) !== was, 'BKG turns the background round a full screen picture on and off', was);
+    await page.click(win + ' [data-stage-bkg]');
+
+    await page.click(win + ' [aria-label^="Fullscreen:"]');
+    const full = await waitFor(async () => await page.evaluate(() => document.fullscreenElement !== null), 20);
+    check(full === true, 'FULL fills the screen');
+    await page.evaluate(() => document.exitFullscreen().catch(() => undefined));
+    await sleep(700);
+
+    await page.click('[data-personal-screen-details]');
+    const rowOpen = await page.waitForSelector('li.rule-pixel:has-text("A Driven Video") button[aria-expanded="true"]', { timeout: 60000 }).then(() => true, () => false);
+    check(rowOpen && (await page.locator('li.rule-pixel:has-text("WHERE IT IS USED")').count()) === 1, 'DETAILS opens the file\'s own row on FILES, with its details', page.url());
+    await sleep(1200);
+    v = await videoInfo(page);
+    const still = await boxRect(page, '[data-personal-screen] [data-player-box]');
+    check(covers(v, still) && v.same, 'and the video stays in the window (the open row does not take it)', JSON.stringify({ v, still }));
+  }
+  await shot(page, 'screen-2b-keys.png');
+
+  console.log('P3c. the window at its smallest');
+  const grip = await page.$('[data-dock-window="personal-screen"] .cursor-nwse-resize.-bottom-1');
+  const gb = await grip.boundingBox();
+  await page.mouse.move(gb.x + 4, gb.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(40, 40, { steps: 6 });
+  await page.mouse.up();
+  await sleep(900);
+  const small2 = await page.evaluate(() => {
+    const w = document.querySelector('[data-dock-window="personal-screen"]').getBoundingClientRect();
+    const out = [...document.querySelectorAll('[data-personal-screen] :is(button, input, a)')].filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && (r.left < w.left - 1 || r.right > w.right + 1 || r.top < w.top - 1 || r.bottom > w.bottom + 1); }).map((n) => n.textContent.trim() || n.getAttribute('aria-label'));
+    const box = document.querySelector('[data-personal-screen] [data-player-box]').getBoundingClientRect();
+    return { w: Math.round(w.width), h: Math.round(w.height), out, picture: Math.round(box.height) };
+  });
+  check(small2.w <= 422 && small2.h <= 322 && small2.out.length === 0 && small2.picture >= 60, 'at 420 x 320 every key is inside the window and the picture is still there', JSON.stringify(small2));
+  await shot(page, 'screen-2c-smallest.png');
+
   await page.click('[data-personal-screen-add-to-room]');
   const room = await page.waitForSelector('[data-dock-window="stream"] video[data-watch-video]', { timeout: 45000 }).then(() => true, () => false);
   check(room, 'ADD TO ROOM: your room opens with the video on its screen');
