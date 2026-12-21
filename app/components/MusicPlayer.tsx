@@ -541,7 +541,7 @@ function ScreenNow({ entry, paused, onNext }: { entry: FloatingEntry; paused: bo
   return (
     <div className="flex h-[46px] min-w-0 items-center gap-2 overflow-hidden" data-bar-screen={entry.shape}>
       <div className="min-w-0 flex-1 leading-tight">
-        <p className="truncate text-label leading-readout font-bold text-ink-bar">YOUR ROOM :: {picture ? 'PICTURE' : entry.shape === 'audio' ? 'PLAYER' : 'VIDEO'}</p>
+        <p className="truncate text-label leading-readout font-bold text-ink-bar">{entry.bar === 'personal' ? 'PERSONAL' : 'YOUR ROOM'} :: {picture ? 'PICTURE' : entry.shape === 'audio' ? 'PLAYER' : 'VIDEO'}</p>
         <MarqueeText className="block text-key leading-readout font-bold text-acid" durationSeconds={22} text={entry.title} />
       </div>
       {picture ? (
@@ -556,6 +556,13 @@ function ScreenNow({ entry, paused, onNext }: { entry: FloatingEntry; paused: bo
       )}
     </div>
   );
+}
+
+/** The line under a video's title: where it is, and what its player lets the bar do. A video of your own is not on your room's screen. */
+function screenNote(entry: FloatingEntry, obeys: boolean): string {
+  const where = entry.bar === 'personal' ? 'ON YOUR PERSONAL BAR' : 'ON YOUR SCREEN';
+  if (entry.shape === 'picture') return `${where} :: HELD UNTIL NEXT`;
+  return obeys ? where : `${where} :: USE THE PLAYER'S OWN KEYS TO PAUSE`;
 }
 
 /**
@@ -846,6 +853,8 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
 
   if (docked?.both === true) {
     const title = loading ? 'READING THE SHELF...' : (track?.title ?? (player.queue.length === 0 ? 'NO TRACKS ON THE SHELF' : 'NOTHING PLAYING'));
+    // A bar standing alone and floated is drawn in this frame too, so a video on its screen is named, paused and shown here as docked.
+    const held = videoOn && screen.shape === 'picture';
     const total = Number.isFinite(duration) ? duration : lengthSeconds(track?.length);
     return (
       <div ref={strip} className="half-plain relative border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink" data-tour="music" data-surface="shell" data-bar-drop="music" data-bar-playing={playing ? 'true' : 'false'} data-bar-track={track?.src ?? ''}>
@@ -854,9 +863,12 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
           <BarDisplay
             graph={<SoundGraph />}
             picture={personalVideo !== null ? <PersonalPicture entry={personalVideo} /> : <UploaderPicture src={track?.src ?? null} size={30} />}
-            tip={`${followNote(follow)}${error ?? uploaderCaption(track, waiting)}`}
-            first={<MarqueeText className="block min-w-0 flex-1 text-key font-bold text-acid" text={`${followNote(follow)}${error ?? title}`} />}
+            tip={videoOn ? screenNote(screen, obeys) : `${followNote(follow)}${error ?? uploaderCaption(track, waiting)}`}
+            first={<MarqueeText className="block min-w-0 flex-1 text-key font-bold text-acid" text={videoOn ? screen.title : `${followNote(follow)}${error ?? title}`} />}
             second={
+              videoOn ? (
+                <span className="truncate" data-bar-screen={screen.shape}>{screenNote(screen, obeys)}</span>
+              ) : (
               <>
                 <span className="shrink-0 tabular-nums">
                   {formatClock(Math.max(0, elapsed))} / {Number.isFinite(total) ? formatClock(total) : '-:--'}
@@ -865,8 +877,14 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
                   <span className="block h-1 bg-acid" style={{ width: `${Math.round(progress * 100)}%` }} />
                 </span>
               </>
+              )
             }
-            end={<TabListenKey />}
+            end={
+              <>
+                {videoOn ? <PlayerTv /> : null}
+                <TabListenKey />
+              </>
+            }
           />
           <BarKeys
             transport={
@@ -874,10 +892,10 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
                 <button type="button" onClick={player.previous} disabled={loading || (player.queue.length === 0 && player.room?.hosting !== true)} className={`${HALF_KEY} shrink-0`} aria-label="Previous track" title="Previous track" data-bar-key="back" {...explain('Goes back to the previous track.', 'In a room you host, everyone listening along moves with you.')}>
                   [ ◀◀ ]
                 </button>
-                <button type="button" onClick={player.toggle} disabled={loading || (player.queue.length === 0 && player.room?.hosting !== true)} className={`${HALF_KEY} shrink-0`} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'} data-bar-key="play" {...explain(playing ? 'Pauses the music where it is.' : 'Plays the music.', 'The position is kept.')}>
-                  {playing ? '[ ❚❚ ]' : '[ ▶ ]'}
+                <button type="button" onClick={obeys ? pressVideo : player.toggle} disabled={!obeys && (loading || (player.queue.length === 0 && player.room?.hosting !== true))} className={`${HALF_KEY} shrink-0`} aria-label={(obeys ? !videoPaused : playing) ? 'Pause' : 'Play'} title={(obeys ? !videoPaused : playing) ? 'Pause' : 'Play'} data-bar-key="play" {...explain((obeys ? !videoPaused : playing) ? (obeys ? 'Pauses the video where it is.' : 'Pauses the music where it is.') : obeys ? 'Plays the video.' : 'Plays the music.', 'The position is kept.')}>
+                  {(obeys ? !videoPaused : playing) ? '[ ❚❚ ]' : '[ ▶ ]'}
                 </button>
-                <button type="button" onClick={player.next} disabled={loading || (player.queue.length === 0 && player.room?.hosting !== true)} className={`${HALF_KEY} shrink-0`} aria-label="Next track" title="Next track" data-bar-key="next" {...explain('Goes on to the next track.', 'In a room you host, everyone listening along moves with you.')}>
+                <button type="button" onClick={held ? nextFromPicture : player.next} disabled={!held && (loading || (player.queue.length === 0 && player.room?.hosting !== true))} className={`${HALF_KEY} shrink-0`} aria-label="Next track" title="Next track" data-bar-key="next" {...explain('Goes on to the next track.', 'In a room you host, everyone listening along moves with you.')}>
                   [ ▶▶ ]
                 </button>
                 <button type="button" onClick={() => player.setLoop(!loop)} aria-pressed={loop} className={`${loop ? PLATE_PRESSED : HALF_KEY} shrink-0`} aria-label="Loop this track" title={loop ? 'Looping: starts again when it ends' : 'Loop this track'} data-bar-key="loop" {...explain(loop ? 'Stops repeating this track.' : 'Repeats this track: it starts again when it ends.', 'Filled while it repeats.')}>
@@ -956,7 +974,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             <MarqueeText
               className="mt-1 block text-label leading-readout-tight text-ink-bar"
               durationSeconds={22}
-              text={videoOn ? (screen.shape === 'picture' ? 'ON YOUR SCREEN :: HELD UNTIL NEXT' : obeys ? 'ON YOUR SCREEN' : "ON YOUR SCREEN :: USE THE PLAYER'S OWN KEYS TO PAUSE") : `${followNote(follow)}${error ?? uploaderCaption(track, waiting)}`}
+              text={videoOn ? screenNote(screen, obeys) : `${followNote(follow)}${error ?? uploaderCaption(track, waiting)}`}
             />
             <span className="mt-1 block h-1 w-full bg-ena-deep">
               <span className="block h-1 bg-acid" style={{ width: `${videoOn ? 0 : Math.round(progress * 100)}%` }} />

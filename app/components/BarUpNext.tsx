@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { followState, subscribeToFollow } from '../lib/audio/follow';
 import { radioState, subscribeToRadio } from '../lib/audio/radio';
 import { useCatalogue } from '../lib/media/catalogue';
@@ -18,7 +18,9 @@ import { useUpNext } from '../lib/watch/use-up-next';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
 import { subscribeToWatchWindow, watchWindowServerState, watchWindowState } from '../lib/watch/watch-window';
 import { useAuth } from './AuthProvider';
-import { barLayoutState, halfOf, subscribeToBarLayout } from '../lib/ui/bar-layout';
+import { barFloatState, besideBar, placeOf, subscribeToBarFloat, type Beside } from '../lib/ui/bar-float';
+import { barLayoutState, halfOf, subscribeToBarLayout, useTwoBarsHere } from '../lib/ui/bar-layout';
+import { layoutTop } from '../lib/ui/window-layout';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import UpNextCards, { type UpNextWords } from './UpNextCards';
 
@@ -29,8 +31,43 @@ import UpNextCards, { type UpNextWords } from './UpNextCards';
  *
  * Your room's screen and the bar never show two sets: with your room's window open and black (it draws them itself,
  * WatchRoom.tsx), the bar draws none; folded away or closed, the bar does. Never with PLAY FOR YOU, repeat or
- * following, and never over somebody else's room.
+ * following, and never over somebody else's room. While the PERSONAL bar floats they stand beside it, wherever it is.
  */
+
+/**
+ * Where the cards stand while the PERSONAL bar floats, or null while it is docked (or too narrow a window for bars to float). The bar's
+ * own height and the dock are read off the page after it is drawn; a drag or a resize moves the bar's place, which asks again.
+ */
+function useBesideFloating(shown: boolean): Beside | null {
+  const floats = useSyncExternalStore(subscribeToBarFloat, barFloatState, barFloatState);
+  const wide = useTwoBarsHere();
+  const [beside, setBeside] = useState<Beside | null>(null);
+  const floating = shown && wide && floats.personal.mode === 'floating';
+  useLayoutEffect(() => {
+    if (!floating) return;
+    const measure = () => {
+      const place = placeOf(barFloatState(), 'personal');
+      const body = document.querySelector<HTMLElement>('[data-bar-slot="personal"] [data-bar-body]');
+      if (place === undefined || body === null) {
+        setBeside(null);
+        return;
+      }
+      const dock = document.querySelector('[data-dock]')?.getBoundingClientRect();
+      const floor = dock !== undefined && dock.height > 0 ? dock.top : window.innerHeight;
+      const next = besideBar(place, body.offsetHeight, { w: window.innerWidth, h: window.innerHeight }, layoutTop(), floor);
+      setBeside((was) => (was !== null && was.left === next.left && was.width === next.width && was.top === next.top && was.bottom === next.bottom && was.maxHeight === next.maxHeight ? was : next));
+    };
+    // The bar is redrawn in its floating frame in the same pass, so it is measured again on the next frame.
+    measure();
+    const frame = requestAnimationFrame(measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', measure);
+    };
+  }, [floating, floats]);
+  return floating ? beside : null;
+}
 
 const WHERE = { origin: 'shelf', where: 'UP NEXT' } as const;
 
@@ -79,7 +116,9 @@ function Above({ read, ran }: { read: WatchRoomRead; ran: string }) {
   // your PC screen chosen in its place, they are not seen there.
   const screen = useScreenView(read.room.id, false);
   const onScreen = screen === 'picture' && watch.open && !watch.collapsed && watch.focus?.kind === 'room' && watch.focus.roomId === read.room.id && endedEntry(read) !== null;
-  if (state === null || onScreen || (!state.looking && state.cards.length === 0)) return null;
+  const hidden = state === null || onScreen || (!state.looking && state.cards.length === 0);
+  const beside = useBesideFloating(!hidden);
+  if (state === null || hidden) return null;
 
   /** A video: your room opens with it, as PLAY on a MEDIA video does. */
   function playScreen(source: MainRoomSource, title: string): string | null {
@@ -111,10 +150,11 @@ function Above({ read, ran }: { read: WatchRoomRead; ran: string }) {
   return (
     // Just above the player in whichever shape it is (`--music-top`), over open windows; it never reaches the bar's keys.
     <div
-      className={`pointer-events-none fixed bottom-(--music-top) z-popout flex justify-center p-2 ${half === null ? 'inset-x-0' : half === 0 ? 'left-0 w-1/2' : 'right-0 w-1/2'}`}
+      className={`pointer-events-none fixed z-popout flex justify-center ${beside !== null ? '' : `bottom-(--music-top) p-2 ${half === null ? 'inset-x-0' : half === 0 ? 'left-0 w-1/2' : 'right-0 w-1/2'}`}`}
+      style={beside === null ? undefined : { left: beside.left, width: beside.width, top: beside.top, bottom: beside.bottom }}
       data-bar-up-next
     >
-      <div className="pointer-events-auto max-h-[calc(100dvh-var(--music-top,0px)-1rem)] w-[min(36rem,100%)] overflow-y-auto frame bg-hardware p-3" data-companion-avoid>
+      <div className={`pointer-events-auto overflow-y-auto frame bg-hardware p-3 ${beside === null ? 'max-h-[calc(100dvh-var(--music-top,0px)-1rem)] w-[min(36rem,100%)]' : 'w-full'}`} style={beside === null ? undefined : { maxHeight: beside.maxHeight }} data-companion-avoid>
         {/* The bar ran out here, on the device that was playing: AUTOPLAY may run. */}
         <UpNextCards state={state} keyKind="play" onPress={press} words={WORDS} auto={{ leads: true, ranOutAt: barRanOutAt() }} />
       </div>
