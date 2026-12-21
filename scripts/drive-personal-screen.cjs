@@ -437,7 +437,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
       const d = [...document.querySelectorAll('[role="dialog"]')].find((n) => n.querySelector('textarea'));
       return { title: d.querySelector('input[type="text"], input:not([type])')?.value ?? '', body: d.querySelector('textarea').value };
     }) : { title: '', body: '' };
-    check(/A Driven Video/.test(filled.title) && /A Driven Video/.test(filled.body) && /\b0:0\d\b/.test(filled.body) && filled.body.includes(VIDEO), 'DISCUSS opens the forum composer with the video, the second and its link filled in', JSON.stringify(filled));
+    check(/A Driven Video/.test(filled.title) && /A Driven Video/.test(filled.body) && /\b00:0\d\b/.test(filled.body) && filled.body.includes(VIDEO), 'DISCUSS opens the forum composer with the video, the second and its link filled in', JSON.stringify(filled));
     await closeDialogs();
     await sleep(500);
 

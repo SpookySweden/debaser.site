@@ -350,6 +350,8 @@ async function dragEdge(page, name, edge, dx) {
   page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   if (THEME !== null) await context.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
 
+  const GAPS = args.includes('--gaps');
+  if (!GAPS) {
   console.log('F1. both bars, then FLOAT on PERSONAL');
   await playSong(page);
   await openRoom(page);
@@ -670,6 +672,7 @@ async function dragEdge(page, name, edge, dx) {
     await lctx.close();
   }
 
+  }
   console.log('F12. S4: a lone PERSONAL bar with a video on its screen keeps the video parts when it floats');
   {
     const vctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -719,15 +722,33 @@ async function dragEdge(page, name, edge, dx) {
   console.log('F13. S5: UP NEXT stands beside a floating PERSONAL bar, never over it or the dock');
   {
     const uctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await uctx.addInitScript(seed, items);
+    // UP NEXT offers songs after a song, so there have to be other songs to offer.
+    await uctx.addInitScript(seed, [...items, mk('drive-sound-b', 'audio', 'audio/mpeg', `${SOUND}?b`, 'Driven Sound B'), mk('drive-sound-c', 'audio', 'audio/mpeg', `${SOUND}?c`, 'Driven Sound C')]);
     await uctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(20) }));
     if (THEME !== null) await uctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+    // UP NEXT picks from the music shelf, so the shelf has songs of its own to offer.
+    await uctx.addInitScript((sound) => {
+      const song = (id, title, src) => ({ id, title, credit: 'THE BAND', kind: 'UPLOADED TO THE SHELF', src, length: '0:20', tags: [], folderPath: null, shelf: 'bucket' });
+      try { if (localStorage.getItem('debaser.audio.mock.v1') === null) localStorage.setItem('debaser.audio.mock.v1', JSON.stringify({ version: 1, tracks: [song('drive-shelf-1', 'Shelf Song One', sound + '?s1'), song('drive-shelf-2', 'Shelf Song Two', sound + '?s2'), song('drive-shelf-3', 'Shelf Song Three', sound + '?s3')] })); } catch {}
+    }, SOUND);
+    // AUTOPLAY off: its countdown would play a card and take the box away while it is being measured.
+    await uctx.addInitScript(() => { try { localStorage.setItem('debaser.upnext.autoplay.v1', '0'); } catch {} });
     const up = await uctx.newPage();
     up.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
-    await playSong(up);
+    // A song of the shelf's own, by the bar's middle key: pressed round until it reads Playing (playing, repeat off).
+    await up.goto(`${BASE}/files?kind=audio`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await up.waitForSelector('[data-bar-drop="music"]', { timeout: 120000 });
+    await sleep(2500);
+    await dismissAsks(up);
+    const middle = up.getByRole('button', { name: /^(Playing|Looping|Paused)$/ }).first();
+    for (let press = 0; press < 4 && (await middle.getAttribute('title')) !== 'Playing'; press += 1) {
+      await middle.click();
+      await sleep(700);
+    }
+    check((await middle.getAttribute('title')) === 'Playing', 'a shelf song plays on the bar, repeat off');
     await up.click('[data-bar-slot="personal"] [data-bar-float-key]');
     await sleep(900);
-    const came = await up.waitForSelector('[data-bar-up-next]', { timeout: 60000 }).then(() => true, () => false);
+    const came = await up.waitForSelector('[data-bar-up-next] [data-up-next="shown"]', { timeout: 60000 }).then(() => true, () => false);
     check(came, 'the queue runs out and UP NEXT comes');
     const where = () => up.evaluate(() => {
       const box = (s) => { const n = document.querySelector(s); if (n === null) return null; const r = n.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width), height: Math.round(r.height) }; };
@@ -751,6 +772,7 @@ async function dragEdge(page, name, edge, dx) {
     await uctx.close();
   }
 
+  if (!GAPS) {
   console.log('F8. 390 wide');
   await page.setViewportSize({ width: 390, height: 844 });
   await sleep(800);
@@ -760,6 +782,7 @@ async function dragEdge(page, name, edge, dx) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await sleep(600);
   await shot(page, 'float-7-final.png');
+  }
 
   check(pageErrors.length === 0, 'no page errors', JSON.stringify(pageErrors.slice(0, 3)));
   console.log(`\n${passed} passed, ${failed} failed`);

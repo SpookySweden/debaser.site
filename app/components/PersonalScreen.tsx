@@ -116,8 +116,11 @@ export function PersonalScreenInside() {
             THIS PLAYER HAS ITS OWN CONTROLS: USE THEM IN THE PICTURE.
           </p>
         )}
-        {entry.shape === 'video' ? <StageKey row /> : null}
-        <PipKey id={entry.id} title={entry.title} />
+        {/* The three that are about how big it is shown wrap together, never one alone on a line. */}
+        <span className="flex items-center gap-1">
+          {entry.shape === 'video' ? <StageKey row /> : null}
+          <PipKey id={entry.id} title={entry.title} />
+        </span>
       </div>
       {/* The site's own keys for a thing (SPEC-player-bars.md, "The personal video window"): each drawn by its own component. */}
       <div className="flex flex-wrap items-center gap-1" data-personal-screen-thing-keys>
@@ -176,7 +179,7 @@ function ThingKeys({ entry, seconds }: { entry: FloatingEntry; seconds: number }
 
   return (
     <>
-      {queue === null ? null : <SplitKey label={`Queue "${entry.title}"`} first={queue} second={null} />}
+      {queue === null ? null : <SplitKey label={`Queue "${entry.title}"`} first={{ ...queue, after: undefined }} second={null} />}
       {entry.room === undefined ? null : letter !== null ? <LetterPlaylistKey letter={letter} playlist={playlist} apart /> : playlist === null ? null : <AddToPlaylistKey thing={playlist} label="[ + PLAYLIST ]" />}
       <button type="button" className={PLATE} onClick={discuss} aria-haspopup="dialog" data-personal-screen-discuss {...explain('Starts a forum post about this video, with the second it is at filled in.', 'Add your words and post it to the board.')}>
         [ DISCUSS ]
@@ -191,6 +194,8 @@ function ThingKeys({ entry, seconds }: { entry: FloatingEntry; seconds: number }
           [ SOURCE ↗ ]
         </a>
       )}
+      {/* What + QUEUE has to say (a refusal) comes after the last key, so it never splits them. */}
+      {queue?.after}
       {post === null ? null : <NewPostForm initialTitle={post.title} initialBody={post.body} onClose={() => setPost(null)} />}
     </>
   );
