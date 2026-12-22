@@ -10,6 +10,8 @@ import { FACET_LETTERS, type Facet } from '../lib/tag-station/word-facts';
 import { eraOf } from '../lib/tag-station/words';
 import { sourceLabel } from '../lib/tag-station/query';
 import { rowAddresses, type ExtraHosts } from '../lib/web/row-addresses';
+import type { WebItem } from '../lib/web/types';
+import { useCardPicture } from '../lib/web/use-card-picture';
 import SeeKey from './SeeKey';
 import { explain, explainFrom, NOTE, type Explanation } from '../lib/ui/explain';
 
@@ -101,13 +103,19 @@ export function WordChip({
 
 
 /** A hotlinked picture from the platform, in a fixed box so nothing moves when it arrives or fails. */
-export function Thumb({ src, kind, wide }: { src: string | null; kind: MediaMarkKind; wide?: boolean }) {
+export function Thumb({ src, kind, wide, onFailed }: { src: string | null; kind: MediaMarkKind; wide?: boolean; onFailed?: () => void }) {
   const box = wide ? 'h-36 w-48' : 'h-12 w-16';
   return (
     <span className={`block shrink-0 overflow-hidden border border-ink-plate bg-paper ${box}`}>
-      <MediaThumb src={src} kind={kind} size={wide ? 'card' : 'small'} />
+      <MediaThumb src={src} kind={kind} size={wide ? 'card' : 'small'} onFailed={onFailed} />
     </span>
   );
+}
+
+/** A catalogue item's picture: the address its row came with, else the copy SERVER finds by the item's own id (use-card-picture.ts). */
+export function ItemThumb({ item, src, wide }: { item: StationItem; src: string | null; wide?: boolean }) {
+  const { src: shown, failed } = useCardPicture(item as WebItem, src);
+  return <Thumb src={shown} kind={mediaMarkKind(item)} wide={wide} onFailed={failed} />;
 }
 
 /** A search result nobody saved has no address here, so this finds it again through MEDIA's own search. */
@@ -126,7 +134,7 @@ export function ItemRow({ item, note, extraHosts, onPick }: { item: StationItem;
   const year = Number.isFinite(Date.parse(item.publishedAt)) ? ` · ${item.publishedAt.slice(0, 4)}` : '';
   return (
     <li className="rule-pixel flex items-start gap-2 py-2">
-      <Thumb src={thumb} kind={mediaMarkKind(item)} />
+      <ItemThumb item={item} src={thumb} />
       <div className="min-w-0 flex-1">
         <button type="button" onClick={() => onPick(item.id)} aria-label={`Go to ${item.title}`} className={`key block min-h-tap w-full cursor-pointer break-words px-1 py-1 text-left text-label ${STATION_RING} ${PRESS}`} {...explain('Picks this item, and the page shows it and what is around it.', 'To see its words and play it.')}>
           {item.title}
