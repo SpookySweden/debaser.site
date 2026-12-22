@@ -129,14 +129,14 @@ export function holdTvBack(back: () => void): () => void {
   return () => {
     if (taker !== back) return;
     taker = null;
-    // Gone to another page with the mode still on: the step stays under it, so coming back finds it. Left: the step goes, after a moment,
-    // in case the remote's own BACK takes it.
+    // Gone to another page with the mode still on: the step stays under it, so coming back finds it. Left: the step goes, at
+    // once, or after a moment where a BACK key left it, as the remote may take the step itself.
     if (tvModeNow()) return;
     releasing = true;
     window.setTimeout(() => {
       if (!releasing || taker !== null) releasing = false;
       else if (stepOnTop() && window.location.pathname === home) window.history.back();
       else releasing = false;
-    }, ONE_PRESS_MS);
+    }, performance.now() - keyedAt < ONE_PRESS_MS ? ONE_PRESS_MS : 0);
   };
 }

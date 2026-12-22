@@ -20,11 +20,13 @@ const FIELDS = 'input, textarea, select, [contenteditable=""], [contenteditable=
 const DETAILS = '[data-popout-window="DETAILS"]';
 /** Remotes whose BACK is a key of its own: LG's 461, Samsung's 10009, and the name some Android boxes send. */
 const isBackKey = (event: KeyboardEvent) => event.keyCode === 461 || event.keyCode === 10009 || event.key === 'GoBack';
+/** How still the page has to be before a scroll nobody made is answered: one correction, not a tug at every frame. */
+const STILL_MS = 120;
+/** What says a hand is on a mouse or the screen, and not on the remote. */
+const BY_HAND = ['pointerdown', 'wheel', 'touchstart'] as const;
 /** The room kept round a card: its ring, and across a row a little of the next card, so there is always more to see. */
 const RING = 14;
 const PEEK = 48;
-/** How long after the page is drawn again it may still be put somewhere else (the scroll keeper), before the card is shown once more. */
-const SETTLE_MS = 500;
 
 /** One stop: what takes the focus, and the card it is (null for a key). */
 type Stop = { node: HTMLElement; card: HTMLElement | null };
@@ -32,6 +34,9 @@ type Line = { row: string | null; stops: Stop[]; cards: number };
 
 /** Where the focus last was on MEDIA, kept while the page is away (a book, a room) so coming back finds it. */
 let place: TvPlace | null = null;
+/** The same for a key above or under the cards: by its words, null while the focus is on a card. */
+let placeKey: string | null = null;
+const wordsOn = (node: HTMLElement) => node.getAttribute('aria-label') ?? node.textContent ?? '';
 
 const showing = (node: Element) => node.getClientRects().length > 0;
 const pressable = (node: HTMLElement) => showing(node) && !(node as HTMLButtonElement).disabled;
@@ -48,12 +53,15 @@ function keysOf(card: HTMLElement): HTMLElement[] {
   return [...(more ?? card).querySelectorAll<HTMLElement>(PRESSABLE)].filter((key) => pressable(key) && !key.hasAttribute('data-thumb-play'));
 }
 
+/** The key a card or its window is opened for: PLAY (or READ), else the first. */
+const mainKey = (keys: HTMLElement[]) => keys.find((one) => /▶ PLAY|\[ READ/.test(one.textContent ?? '')) ?? keys[0];
+
 /** An arrow among a few keys: the next along its line, or the nearest in the line above or below. */
 function amongKeys(keys: HTMLElement[], from: Element | null, arrow: string): HTMLElement | undefined {
   const boxes = keys.map((key) => key.getBoundingClientRect());
   const lines = linesByTop(boxes);
   const now = keys.indexOf(from as HTMLElement);
-  if (now < 0) return keys[0];
+  if (now < 0) return mainKey(keys);
   const line = lines.findIndex((one) => one.includes(now));
   const middle = (spot: TvSpot) => boxes[lines[spot.line][spot.at]].left + boxes[lines[spot.line][spot.at]].width / 2;
   const to = tvMove(lines.map((one) => ({ cards: one.length, tail: 0 })), { line, at: lines[line].indexOf(now) }, arrow, middle);
@@ -167,6 +175,11 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
     /** The focus back where it was, or the nearest thing to it. False while there is no card yet. */
     const comeBack = (): boolean => {
       const lines = readLines();
+      const same = placeKey === null ? undefined : lines.filter((line) => line.cards === 0).flatMap((line) => line.stops).find((stop) => wordsOn(stop.node) === placeKey);
+      if (same !== undefined) {
+        go(same.node);
+        return true;
+      }
       const to = tvReturn(rowsOf(lines), layoutNow(), place);
       owed = to === null;
       if (to === null) return false;
@@ -201,6 +214,7 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
         const withCards = lines.filter((line) => line.cards > 0);
         place = { layout: layoutNow(), row: lines[spot.line].row, card: card === null ? null : cardId(card), nth: withCards.indexOf(lines[spot.line]), at: spot.at };
       }
+      placeKey = spot !== null && lines[spot.line].cards === 0 ? wordsOn(node) : null;
       section.toggleAttribute('data-tv-in-keys', card !== null && keysOf(card).includes(node));
       if (!pointer) show(node);
     };
@@ -212,8 +226,7 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
       cancelAnimationFrame(opening);
       let tries = 0;
       const enter = () => {
-        const keys = keysOf(card);
-        const first = keys.find((one) => /▶ PLAY|\[ READ/.test(one.textContent ?? '')) ?? keys[0];
+        const first = mainKey(keysOf(card));
         tries += 1;
         if (first !== undefined) go(first);
         else if (tries < 20) opening = requestAnimationFrame(enter);
@@ -324,8 +337,9 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
       event.preventDefault();
       next.focus();
     };
+    let telling = false;
     const onPointer = () => {
-      pointer = true;
+      if (!telling) pointer = true;
     };
     const onAnyKey = () => {
       pointer = false;
@@ -339,7 +353,27 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
     windows.observe(document.body, { childList: true });
     const size = new ResizeObserver(later);
     size.observe(pane);
-    document.addEventListener('pointerdown', onPointer, true);
+    // Only the reader scrolls away from the card: anything else that moves the page (coming back to it, the site puts its old place
+    // back) is answered by showing the card again.
+    let still = 0;
+    const onStill = () => {
+      const now = document.activeElement;
+      if (pointer || !(now instanceof HTMLElement) || !section.contains(now)) return;
+      const was = pane.scrollTop;
+      show(now);
+      if (Math.abs(pane.scrollTop - was) < 1) return;
+      // Whatever still holds the old place (SiteHistoryKeeper.tsx, for up to ten seconds) lets go when the reader acts, and the reader
+      // is on this card: it is told so, in the one way it listens for that says nothing else to anyone.
+      telling = true;
+      document.dispatchEvent(new Event('touchstart'));
+      telling = false;
+    };
+    const onScroll = () => {
+      window.clearTimeout(still);
+      still = window.setTimeout(onStill, STILL_MS);
+    };
+    pane.addEventListener('scroll', onScroll, { passive: true });
+    for (const kind of BY_HAND) document.addEventListener(kind, onPointer, { capture: true, passive: true });
     document.addEventListener('keydown', onAnyKey, true);
     section.addEventListener('keydown', onSection, true);
     section.addEventListener('focusin', onFocus);
@@ -352,7 +386,6 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
       owed = true;
       comeBack();
     }
-    const settled = window.setTimeout(later, SETTLE_MS);
 
     return () => {
       watch.disconnect();
@@ -360,8 +393,9 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
       size.disconnect();
       cancelAnimationFrame(frame);
       cancelAnimationFrame(opening);
-      window.clearTimeout(settled);
-      document.removeEventListener('pointerdown', onPointer, true);
+      window.clearTimeout(still);
+      pane.removeEventListener('scroll', onScroll);
+      for (const kind of BY_HAND) document.removeEventListener(kind, onPointer, { capture: true });
       document.removeEventListener('keydown', onAnyKey, true);
       section.removeEventListener('keydown', onSection, true);
       section.removeEventListener('focusin', onFocus);
@@ -375,6 +409,7 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
       for (const node of lent) node.removeAttribute('tabindex');
       if (tvModeNow()) return;
       place = null;
+      placeKey = null;
       // The cards are their usual size again: the one that has the focus stays in view.
       if (left !== null && section.contains(left)) document.activeElement?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     };
