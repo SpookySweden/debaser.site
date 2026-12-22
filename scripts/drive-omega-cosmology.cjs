@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * COSMOLOGY.md C9, the film (2026-12-12): CYCLICAL OMEGA's ten acts as the page shows them, through SANDBOX's strip, on a
+ * COSMOLOGY.md C9, the film (2026-12-12): CYCLICAL OMEGA's acts as the page shows them, through SANDBOX's strip, on a
  * local dev server on mock data only (it signs nobody in, and nothing may reach the live database).
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-cosmology.cjs [--shots]
@@ -140,8 +140,8 @@ const pass = (what) => {
       const r = document.querySelector('[data-sandbox-cycle]').getBoundingClientRect();
       return { x: r.left, y: r.top, width: r.width, height: r.height, cells: [...document.querySelectorAll('[data-sandbox-phase]')].map((cell) => cell.getAttribute('data-sandbox-phase')) };
     });
-    assert.deepEqual(strip.cells, K.ACT_SPANS.map((a) => a.id), `SANDBOX's strip is cut by the ten acts (${strip.cells.join(', ')})`);
-    pass('SANDBOX\'s strip is cut by the ten acts');
+    assert.deepEqual(strip.cells, K.ACT_SPANS.map((a) => a.id), `SANDBOX's strip is cut by the acts (${strip.cells.join(', ')})`);
+    pass('SANDBOX\'s strip is cut by the acts');
     // A click on the strip at whole pixel x stands for this point of the cycle (SandboxStrip's `scrub`: ten even cells, each
     // its act's span drawn evenly across it). The point clicked is worked out back from the pixel, so the kit draws the same.
     const scrub = async (f) => {
@@ -197,7 +197,7 @@ const pass = (what) => {
       }
       if (dawnAt !== null && Date.now() - dawnAt > 18_000) break;
     }
-    const want = ['shrink', 'pinch', 'bounce', 'infant', 'dispersal', 'dark-ages', 'phase-lock', 'dawn'].map(act);
+    const want = ['shrink', 'pinch', 'bounce', 'infant', 'dispersal', 'dark-ages', 'phase-lock', 'dawn', 'friction'].map(act);
     console.log(`      the lines, in turn: ${lines.map((l) => `${l.line} [CYCLE ${l.n} · ${l.name}]`).join(' | ')}`);
     assert.deepEqual(lines.map((l) => l.line), want.map((a) => a.line), 'each act\'s line once, in order, from 55:00 round to 18:00');
     for (const l of lines) assert.equal(l.name, want[lines.indexOf(l)].name, `the title names the act its line names (${l.name}: ${l.line})`);
@@ -205,7 +205,7 @@ const pass = (what) => {
     // THAT IS THIS AND THIS IS THAT's line has 21 seconds before ONE HORIZON's at x10: it goes by itself after its 12.
     const shown = (lines[0].gone ?? Date.now()) - lines[0].at;
     assert.ok(lines[0].gone !== null && Math.abs(lines[0].gone - lines[1].at) > 2000 && shown > 11_000 && shown < 13_500, `a line goes after its 12 seconds (${(shown / 1000).toFixed(1)} s)`);
-    pass(`x10 from 55:00 round to 18:00: the eight lines once each, in order, each with its act in the title; CYCLE ${startN} to ${startN + 1} at THE VAULTS OPEN; a line shown ${(shown / 1000).toFixed(1)} s`);
+    pass(`x10 from 55:00 round to 18:00: the nine lines once each, in order, each with its act in the title; CYCLE ${startN} to ${startN + 1} at THE VAULTS OPEN; a line shown ${(shown / 1000).toFixed(1)} s`);
 
     // 2. The bounce, kit and live, in the cycle the page is in now.
     await press('pause');

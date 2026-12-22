@@ -21,6 +21,7 @@ import { AGE_COOL } from './new-stars';
 import { FAR, GLOW_SWELL, REPEAT, type StarState, TOP_SPEED, num, simTime, sunOn, warpOf } from './state';
 import { nearGround } from './step-ground';
 import { NO_MOON, STRETCH_HUNG, galaxyCamera, projectNear, readableIn, sizeOf, starsOf, stretched } from './whereabouts';
+import { PAGE } from './on-page';
 
 /** The colours, the camera and the sizes of this picture. */
 export function openFrame(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv) {
@@ -106,6 +107,8 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const still = env?.still === true;
   // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
   const farGround = env?.ground ?? black;
+  PAGE.on = state.features.omega;
+  PAGE.ink = PAGE.on ? farGround : 0;
   // Where the windows are: no storm's name is written over one.
   const solids = env?.solids ?? [];
   farCells.count = 0;

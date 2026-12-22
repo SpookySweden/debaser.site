@@ -19,6 +19,7 @@
  *   npx tsc app/lib/backdrops/cyclical/nbody.ts app/lib/backdrops/cyclical/octree.ts --outDir Temp/gravity-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 
 // GRAVITY_OUT: only for showing the check red on a planted bug (Temp/gravity/prove.cjs); `npm run checks` never sets it.
@@ -310,7 +311,7 @@ const clone = (w) => {
   const bh = O.barnesHut(0.5);
   const tPairs = time(N.allPairs);
   const tTree = time(bh);
-  assert.ok(tTree < tPairs * 0.7, `past the cap (4,000 bodies) the octree is faster than all pairs (${tTree.toFixed(2)} ms against ${tPairs.toFixed(2)} ms)`);
+  assert.ok(inTime(tTree < tPairs * 0.7), `past the cap (4,000 bodies) the octree is faster than all pairs (${tTree.toFixed(2)} ms against ${tPairs.toFixed(2)} ms)`);
   // pairsOrOctree: all pairs (exactly) up to the cap, the tree beyond.
   const small = world({ soft: 0.05 });
   for (let i = 0; i < 50; i += 1) N.addBody(small, { x: random() * 10, y: random() * 10, z: random(), m: random() });

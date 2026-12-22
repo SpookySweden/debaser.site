@@ -3,7 +3,8 @@ import type { EngineEnv } from '../engine';
 import type { Values } from '../knobs';
 import { photographer } from './photo';
 import { AIR } from './air';
-import { CAMERA_FROM, cameraClimb, cameraPan, cameraWheel } from './terrain';
+import { CAMERA_FROM, cameraClimb, cameraPan, cameraWheel, isEyeBody } from './terrain';
+import { turnBody } from './turns';
 import { aimCamera } from './universe';
 import { HOLE, PLANET, WHOLE, addFree, clearSandbox, nova, underScreen } from './powers';
 import { novaInGas } from './draw-gas';
@@ -153,12 +154,13 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       const planets = state.sb.how[visit.system] === WHOLE ? Math.min(most, state.systems[visit.system].planets.length) : 0;
       let next = visit.planet + 1 < planets ? visit.planet + 1 : -1;
       // OMEGA: not one skimming its sun, drawn as big as SIZE makes it (round in seconds, and nothing else in the picture),
-      // while there are others; nor ever one its sun has swallowed.
+      // while there are others; nor ever one its sun has swallowed. An EYE world is gone to however near: the view keeps up with it (`keepEye`).
       if (state.features.omega) {
         let room = 1.1;
         const skim = sunIn(state) === 1 ? sizeOf(state, values) : Math.max(sizeOf(state, values), FOLLOW_SKIM_SIZE);
         for (let n = 0; n < planets; n += 1) if (!swallowed(state, visit.system, n, values, 1.6, skim)) room = 1.6;
-        while (next >= 0 && swallowed(state, visit.system, next, values, room, skim)) next = next + 1 < planets ? next + 1 : -1;
+        const eye = (n: number): boolean => isEyeBody(turnBody(state.systems, visit.system, n)) && !swallowed(state, visit.system, n, values);
+        while (next >= 0 && !eye(next) && swallowed(state, visit.system, next, values, room, skim)) next = next + 1 < planets ? next + 1 : -1;
       }
       goTo(state, visit.system, values, next);
       return;

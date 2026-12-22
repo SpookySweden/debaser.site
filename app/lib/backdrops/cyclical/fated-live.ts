@@ -69,10 +69,12 @@ type After = { from: number; size: number } | { settle: number };
 export type FatedLive = {
   seed: number;
   n: number;
-  /** The list as it plays at the CYCLE last stepped at (`cappedOf`), the whole list, and that CYCLE's minutes. */
+  /** The list as it plays at the CYCLE last stepped at (`cappedOf`, in `lives`), the whole list, and that CYCLE's minutes. */
   events: FatedEvent[];
   all: FatedEvent[];
   cappedFor: number;
+  /** From when to when this galaxy has suns, as shares of the cycle: nothing of the list happens outside it (HOME's is dealt over the whole cycle). */
+  lives: readonly [number, number];
   /** Each stopped event's id, and how (`STOPPED`). */
   stopped: Map<string, number>;
   store: AtlasStore | null;
@@ -100,8 +102,8 @@ export type FatedLive = {
 const indexOf = (e: FatedEvent): number => Number(e.id.split('.')[2]);
 
 /** A galaxy's live fate, with the reader's store of what they stopped (loaded now; `null`: none kept). */
-export function newFatedLive(seed: number, n: number, events: FatedEvent[], systems: readonly StarSystem[], store: AtlasStore | null): FatedLive {
-  const live: FatedLive = { seed, n, events, all: events, cappedFor: Number.NaN, stopped: new Map(), store, s: Number.NaN, minutes: 60, met: new Set(), yours: new Map(), after: new Map(), hold: null, guided: null, flown: new Set(), struck: new Set(), rail: new Map(), moons: new Map(), ring: new Map(), state: { bodies: new Map(), rings: new Set() }, spikes: new Map() };
+export function newFatedLive(seed: number, n: number, events: FatedEvent[], systems: readonly StarSystem[], store: AtlasStore | null, lives: readonly [number, number] = [0, Infinity]): FatedLive {
+  const live: FatedLive = { seed, n, events, all: events, cappedFor: Number.NaN, lives, stopped: new Map(), store, s: Number.NaN, minutes: 60, met: new Set(), yours: new Map(), after: new Map(), hold: null, guided: null, flown: new Set(), struck: new Set(), rail: new Map(), moons: new Map(), ring: new Map(), state: { bodies: new Map(), rings: new Set() }, spikes: new Map() };
   for (const e of events) {
     const planet = systems[e.system]?.planets[e.planet];
     if (e.kind === 'comet' || planet === undefined) continue;
@@ -149,7 +151,7 @@ const centre: Vec = { x: 0, y: 0, z: 0 };
 export function fatedStep(live: FatedLive, sky: FatedSky, s: number, minutes: number, opts: StepOpts): void {
   const last = live.s;
   live.minutes = minutes;
-  if (minutes !== live.cappedFor) [live.events, live.cappedFor] = [cappedOf(live.all, minutes), minutes];
+  if (minutes !== live.cappedFor) [live.events, live.cappedFor] = [cappedOf(live.all, minutes).filter((e) => e.at >= live.lives[0] && e.at < live.lives[1]), minutes];
   live.s = s;
   const { sb, systems } = sky;
   // Dragged back: what had not happened yet is to come again (what was stopped stays stopped).

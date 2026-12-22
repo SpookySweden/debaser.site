@@ -2,12 +2,15 @@
  * CYCLICAL OMEGA's fate-to-stage piece (app/lib/backdrops/cyclical/fate.ts, push 3: a galaxy looks its dot's age), held from
  * fates this check builds itself and from a real cycle:
  *   1. before ignite 'unlit', age 0; from swallow on 'swallowed' (its age: what it had at that moment);
- *   2. age rises with f from ignite to ignite + tau and holds at 1 after, always inside 0..1;
- *   3. the stage boundaries are exact, at the named shares of tau (YOUNG_TO, BURNING_TO, FADING_TO), the later stage owning
- *      the boundary; the named shares are in order;
+ *   2. age rises with f from ignite until the glow is all red and holds at 1 after, always inside 0..1;
+ *   3. the stage boundaries are exact, at the named ages (YOUNG_TO, BURNING_TO, FADING_TO), the later stage owning
+ *      the boundary; the named ages are in order;
  *   4. never lit and never swallowed; a NaN f or a NaN fate gives a stated answer, never NaN;
  *   5. a real cycle (makeCycle, compiled in memory here): every matter dot's stage over f 0..1 only moves forward;
- *   6. the words: upper case, only the site's characters, at most 32, the stage word first;
+ *   6. the words: upper case, only the site's characters, at most WORDS_MOST, the stage word first;
+ *   8. THE LONG RED GLOW (Luke, 2026-12-22): the age is what is left of the galaxy's light, and that is gas turning into three sorts of
+ *      star, each burning for its own time: worked out again here a birth at a time, it is the same curve; it never falls to nothing.
+ *      (Until then age was the share of one burn time gone, a straight line; sections 1 to 3 held that and now ask `ageOf`.)
  *   7. pure (frozen inputs, same answers twice), and fateAt / stageInto allocate nothing (1M calls, heap within slack).
  * fate.ts is transpiled in memory (no files written). FATE_SRC names another source to test (the mutate script's plants).
  * rails.ts is compiled into a temp folder that is removed after.
@@ -68,6 +71,13 @@ const fate = (ignite, tau, swallow = Infinity) => ({ ignite, tau, swallow });
 const ORDER = F.STAGES;
 const rank = (s) => ORDER.indexOf(s);
 const EPS = 1e-9;
+/** How many burn times after first light a galaxy has this age (the curve turned round). */
+const sinceAge = (age) => {
+  let [lo, hi] = [0, 32];
+  for (let k = 0; k < 80; k += 1) if (F.ageOf((lo + hi) / 2) < age) lo = (lo + hi) / 2;
+  else hi = (lo + hi) / 2;
+  return hi;
+};
 
 // Constants: named, in order, stage list as the brief says.
 assert.deepEqual([...F.STAGES], ['unlit', 'young', 'burning', 'fading', 'spent', 'swallowed']);
@@ -76,7 +86,7 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
 
 // 1. Before ignite, after swallow.
 {
-  const d = fate(0.3, 0.1, 0.6);
+  const d = fate(0.3, 0.05, 0.6); // (six burn times from first light: all red by then)
   for (const f of [0, 0.1, 0.2999]) {
     const r = F.stageOf(d, f);
     assert.equal(r.stage, 'unlit', `1: f=${f} is unlit`);
@@ -86,12 +96,12 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
   const at = F.stageOf(d, 0.6);
   assert.equal(at.stage, 'swallowed', '1: swallow itself is swallowed');
   const held = F.stageOf(d, 0.5999999).age;
-  assert.ok(Math.abs(at.age - 1) < EPS && Math.abs(held - 1) < 1e-4, `1: swallowed age is what it had then (here 1: spent first); ${at.age}`);
+  assert.ok(Math.abs(at.age - 1) < EPS && Math.abs(held - 1) < 1e-4, `1: swallowed age is what it had then (here 1: all red first); ${at.age}`);
   assert.equal(F.stageOf(d, 1).stage, 'swallowed');
   assert.equal(F.stageOf(d, 1).age, at.age, '1: age holds after swallowing');
   // Swallowed while young: the age it had.
   const young = fate(0.3, 0.1, 0.31);
-  assert.ok(Math.abs(F.stageOf(young, 0.9).age - 0.1) < 1e-9, '1: swallowed young keeps its young age');
+  assert.ok(Math.abs(F.stageOf(young, 0.9).age - F.ageOf(0.1)) < 1e-6 && F.ageOf(0.1) < F.YOUNG_TO, '1: swallowed young keeps its young age');
   // Swallowed before it lit: age 0.
   const early = fate(0.5, 0.1, 0.2);
   assert.deepEqual([F.stageOf(early, 0.3).stage, F.stageOf(early, 0.3).age], ['swallowed', 0], '1: swallowed unlit: age 0');
@@ -100,6 +110,8 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
 
 // 2. Age rises with f, holds after, stays 0..1.
 {
+  const red = sinceAge(1);
+  assert.ok(red > 2 && red < 8, `2: all red after ${red.toFixed(2)} burn times`);
   for (const d of [fate(0.3, 0.1), fate(0.25, 0.03), fate(0.5, 0.2), fate(0, 0.5)]) {
     let prev = -1;
     for (let k = 0; k <= 2000; k += 1) {
@@ -111,24 +123,24 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
     }
     const mid = d.ignite + d.tau / 2;
     if (mid < 1) {
-      assert.ok(Math.abs(F.stageOf(d, mid).age - 0.5) < 1e-6, '2: half of tau in is age 0.5');
+      assert.ok(Math.abs(F.stageOf(d, mid).age - F.ageOf(0.5)) < 1e-6, '2: half a burn time in, the age the curve has there');
       assert.ok(F.stageOf(d, d.ignite + d.tau * 0.25).age < F.stageOf(d, d.ignite + d.tau * 0.75).age, '2: rises strictly inside tau');
     }
-    if (d.ignite + d.tau < 1) {
-      assert.equal(F.stageOf(d, d.ignite + d.tau + 1e-9).age, 1);
+    if (d.ignite + red * d.tau < 1) {
+      assert.equal(F.stageOf(d, d.ignite + red * d.tau + 1e-6).age, 1);
       assert.equal(F.stageOf(d, 1).age, 1, '2: holds at 1 after');
     }
   }
 }
 
-// 3. Exact boundaries (tau a power of two so the sums are exact).
+// 3. Exact boundaries: a hair of time either side of the moment the curve reaches each age.
 {
   const ignite = 0.25;
-  const tau = 0.5;
+  const tau = 0.125;
   const d = fate(ignite, tau);
-  const at = (share) => F.stageOf(d, ignite + share * tau);
-  const justBefore = (share) => F.stageOf(d, ignite + share * tau - 1e-9);
-  assert.equal(at(0).stage, 'young');
+  const at = (age) => F.stageOf(d, ignite + sinceAge(age) * tau + 1e-9);
+  const justBefore = (age) => F.stageOf(d, ignite + sinceAge(age) * tau - 1e-9);
+  assert.equal(F.stageOf(d, ignite).stage, 'young');
   assert.equal(justBefore(F.YOUNG_TO).stage, 'young');
   assert.equal(at(F.YOUNG_TO).stage, 'burning', '3: YOUNG_TO is the start of burning');
   assert.equal(justBefore(F.BURNING_TO).stage, 'burning');
@@ -137,15 +149,16 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
   assert.equal(at(F.FADING_TO).stage, 'spent', '3: FADING_TO is the start of spent');
   assert.equal(at(F.FADING_TO).age, 1);
   assert.equal(F.stageOf(d, 1).stage, 'spent');
-  // Shares that are exactly representable (ignite 0, tau 1: age is f itself), so no rounding hides a boundary.
-  const unit = fate(0, 1);
-  assert.equal(F.stageOf(unit, F.YOUNG_TO).stage, 'burning', '3: age exactly YOUNG_TO is burning');
-  assert.equal(F.stageOf(unit, F.BURNING_TO).stage, 'fading', '3: age exactly BURNING_TO is fading');
-  assert.equal(F.stageOf(unit, F.FADING_TO).stage, 'spent', '3: age exactly FADING_TO is spent');
-  // The same at a tiny tau, so the shares (not seconds) are what matter.
+  // The stage is read off the age it says, wherever on the curve.
+  for (let k = 0; k <= 4000; k += 1) {
+    const r = F.stageOf(d, ignite + (k / 4000) * 6 * tau);
+    const want = r.age < F.YOUNG_TO ? 'young' : r.age < F.BURNING_TO ? 'burning' : r.age < F.FADING_TO ? 'fading' : 'spent';
+    assert.equal(r.stage, want, `3: age ${r.age} is ${want}`);
+  }
+  // The same at a tiny tau, so the burn times (not seconds) are what matter.
   const tiny = fate(0.4, 0.002);
-  assert.equal(F.stageOf(tiny, 0.4 + 0.002 * F.BURNING_TO + 1e-7).stage, 'fading');
-  assert.equal(F.stageOf(tiny, 0.4 + 0.002 * F.BURNING_TO - 1e-7).stage, 'burning');
+  assert.equal(F.stageOf(tiny, 0.4 + 0.002 * sinceAge(F.BURNING_TO) + 1e-7).stage, 'fading');
+  assert.equal(F.stageOf(tiny, 0.4 + 0.002 * sinceAge(F.BURNING_TO) - 1e-7).stage, 'burning');
 }
 
 // 4. Never lit, never swallowed, junk.
@@ -153,7 +166,7 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
   const never = fate(Infinity, 0.1);
   for (const f of [0, 0.5, 1, Infinity]) assert.deepEqual([F.stageOf(never, f).stage, F.stageOf(never, f).age], ['unlit', 0], '4: never lit stays unlit');
   assert.match(F.stageOf(never, 0.5).words, /^UNLIT/);
-  assert.equal(F.stageOf(fate(0.3, 0.1, Infinity), 1).stage, 'spent', '4: never swallowed stays spent');
+  assert.equal(F.stageOf(fate(0.3, 0.1, Infinity), 1).stage, 'spent', '4: never swallowed, it ends in the red glow and stays there');
   assert.equal(F.stageOf(fate(Infinity, 0.1, 0.5), 0.9).stage, 'swallowed', '4: never lit but swallowed');
   assert.equal(F.stageOf(fate(0.3, 0.1), Infinity).stage, 'spent', '4: f = Infinity is the far end');
   assert.equal(F.stageOf(fate(-0.1, 0.5), 0).stage, 'young', '4: ignited before the cycle: lit from the start');
@@ -204,7 +217,7 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
       checked += 1;
     }
     for (const s of ['unlit', 'burning', 'swallowed']) assert.ok(seen.has(s), `5: a real cycle shows ${s} somewhere`);
-    assert.ok(seen.has('spent') || seen.has('fading'), '5: a real cycle burns out somewhere');
+    assert.ok(seen.has('spent') && seen.has('fading'), '5: a real cycle has galaxies all red, and some on the way');
   }
   assert.ok(checked > 500, `5: ${checked} dots walked`);
 }
@@ -213,7 +226,7 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
 {
   const ALLOWED = /^[A-Z0-9 ·.,]+$/;
   const cases = [];
-  for (const d of [fate(0.3, 0.1, 0.9), fate(0.25, 0.03), fate(0.5, 0.2), fate(Infinity, 0.1), fate(0.1, 0.0001, 0.95), fate(0, 5)]) for (let k = 0; k <= 400; k += 1) cases.push([d, k / 400]);
+  for (const d of [fate(0.3, 0.1, 0.9), fate(0.25, 0.03), fate(0.5, 0.2), fate(Infinity, 0.1), fate(0.1, 0.0001, 0.95), fate(0, 5), fate(0, 0.4)]) for (let k = 0; k <= 400; k += 1) cases.push([d, k / 400]);
   for (const f of [2, 50, 1e6, 1e12, Infinity]) cases.push([fate(0, 5), f]);
   const stagesSeen = new Set();
   for (const [d, f] of cases) {
@@ -221,11 +234,13 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
     stagesSeen.add(r.stage);
     assert.equal(r.words, r.words.toUpperCase(), '6: upper case');
     assert.match(r.words, ALLOWED, `6: only the site's characters: ${r.words}`);
-    assert.ok(r.words.length <= 32 && r.words.length > 0, `6: ${r.words.length} chars (${r.words})`);
-    assert.ok(r.words.startsWith(r.stage.toUpperCase()), `6: stage word first: ${r.words}`);
+    assert.ok(r.words.length <= F.WORDS_MOST && r.words.length > 0, `6: ${r.words.length} chars (${r.words})`);
+    // (The last stage's word is RED GLOW since 2026-12-22: SPENT said it had gone out, and none does.)
+    assert.ok(r.words.startsWith(r.stage === 'spent' ? 'RED GLOW' : r.stage.toUpperCase()) && !r.words.includes('SPENT'), `6: stage word first: ${r.words}`);
   }
   for (const s of ORDER) assert.ok(stagesSeen.has(s), `6: ${s} was worded`);
   assert.equal(F.stageOf(fate(0.25, 1), 0.75).words, 'BURNING · 50.0 BILLION YEARS IN', '6: the example label, exactly');
+  assert.equal(F.stageOf(fate(0.25, 0.1), 0.75).words, 'RED GLOW · 50.0 BILLION YEARS IN', '6: and an old one');
   assert.equal(F.yearsOf(2.1e9), '2.1 BILLION YEARS');
   assert.equal(F.yearsOf(340e6), '340.0 MILLION YEARS');
   assert.equal(F.yearsOf(12000), '12,000 YEARS');
@@ -301,6 +316,33 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
     });
   runStage();
   console.log(`7: stageIntoBuf heap growth over 1M calls: ${runStage()} bytes (fateAt: ${used}, control: ${control})`);
+}
+
+// 8. The long red glow, worked out again a birth at a time.
+{
+  const STEP = 1 / 4000;
+  let gas = 1;
+  let left = 1;
+  const born = F.GLOW.stars.map(() => 0);
+  let most = 0;
+  assert.ok(Math.abs(F.GLOW.stars.reduce((t, s) => t + s.part, 0) - 1) < 1e-9, '8: the three sorts are all of every birth');
+  for (let k = 0; k <= 8 * 4000; k += 1) {
+    const x = k * STEP;
+    if (k % 100 === 0) {
+      most = Math.max(most, Math.abs(F.leftAt(x) - left));
+      assert.ok(Math.abs(F.gasAt(x) - gas) < 2e-3, `8: the gas after ${x} burn times`);
+    }
+    const birth = gas * (1 - Math.exp(-STEP / F.GLOW.gasLong));
+    gas -= birth;
+    F.GLOW.stars.forEach((s, j) => { born[j] = born[j] * Math.exp(-STEP / s.long) + birth * s.part; });
+    left = gas + born.reduce((a, b) => a + b, 0);
+  }
+  assert.ok(most < 5e-3, `8: what is left is its gas and its unburnt stars (${most.toFixed(4)} off at most)`);
+  // How fast it burns is how fast what is left goes; gas does not burn, so it starts at nothing and rises first.
+  for (const x of [0.2, 0.7, 1.5, 3, 6]) assert.ok(Math.abs(F.burnAt(x) - (F.leftAt(x - 1 / 32) - F.leftAt(x + 1 / 32)) * 16) < 0.01, `8: the burn after ${x} burn times`);
+  // The rule: none goes dark by itself. The longest life a dot has is under 30 burn times (0.8 of the cycle at the quickest burn).
+  assert.ok(F.leftAt(8) > 0.12 && F.leftAt(16) > 0.09, `8: the red ones still shine (${F.leftAt(8).toFixed(2)} left after 8 burn times, ${F.leftAt(16).toFixed(2)} after 16)`);
+  assert.ok(F.gasAt(2.4) < 0.0501 && F.gasAt(2.3) > 0.05, '8: the blue ends 2.4 burn times in (no more nebulae)');
 }
 
 console.log('check-cyclical-fate: OK');

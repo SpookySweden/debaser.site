@@ -2,7 +2,8 @@
  * NIGHT SKY, THE PLACE'S OWN SKY (Luke, 2026-12-22: "it should look more like a night sky by the time we get that close, with some
  * exceptions for nebulas"): what comes up as everything far draws away (`./faraway.ts`).
  *
- * - THE FAR GALAXIES (`drawSmall`): small soft tilted smudges, never a hard point, so they are not taken for stars; only where
+ * - THE FAR GALAXIES (`drawSmall`): a few faint smudges some cells long, never a hard point, so they are not taken for stars, and never one you can make out
+ *   the arms of (Luke, 2026-12-22, at a planet: "the outer universe shouldnt be so visible or look so close"), at any hour; only where
  *   the galaxy's own suns and dust do not stand in front of them, so there are few along its disc and many over it, at its rim, in a small galaxy.
  * - HOW DARK IT IS (`skyHour`), by the universe's own hour: a glow all over before the sky clears, black through the long middle, a faint ember
  *   warmth everywhere as the universe draws in, and black again once it stands still.
@@ -12,6 +13,7 @@
 import { mix } from '../engine';
 import { WIDTH, widthAt } from '../cyclical/cosmology';
 import { seeded, type Camera } from './universe';
+import { overPage } from './on-page';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 const smooth = (a: number, b: number, x: number): number => {
@@ -43,8 +45,9 @@ export function skyHour(hour: number | undefined): SkyHour {
   return {
     glow: first ? HOURS.first * (1 - smooth(0.02, HOURS.cleared, at)) : HOURS.warm * drawnIn * (1 - smooth(HOURS.cooling, HOURS.still, at)),
     first,
-    galaxies: smooth(HOURS.suns, HOURS.lit, at) * (1 - 0.7 * smooth(0.5, 1, drawnIn)),
-    grow: 1 + 0.9 * drawnIn,
+    // (None left by the time all is drawn in: nor for one who stays on in an old galaxy when the next universe begins, whose hour is past the end.)
+    galaxies: smooth(HOURS.suns, HOURS.lit, at) * (1 - smooth(0.5, 1, drawnIn)),
+    grow: 1 + 0.25 * drawnIn,
     young: 1 - smooth(HOURS.suns, 0.5, at),
   };
 }
@@ -125,7 +128,7 @@ export function drawField(pixels: Uint32Array, w: number, h: number, camera: Cam
       asked[k] = look.sky;
     }
     const lit = smooth(0, 0.1, (0.05 + 0.95 * behind[k]) * look.share - rank[k]);
-    if (lit > 0) pixels[sy * w + sx] = mix(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
+    if (lit > 0) pixels[sy * w + sx] = overPage(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
   }
 }
 
@@ -135,9 +138,11 @@ export const SMALL = {
   /** How many there are all round, and the least and the most of a half length (radians). */
   count: 3400,
   least: 0.0045,
-  most: 0.026,
+  most: 0.008,
+  /** ...and in cells, however far the view is zoomed and whatever the hour. */
+  cells: 3,
   /** How bright the brightest is at its middle. */
-  light: 0.72,
+  light: 0.5,
 };
 type Small = { x: number; y: number; z: number; long: number; flat: number; lean: number; rank: number; ink: number };
 let small: { seed: number; list: Small[] } | null = null;
@@ -183,7 +188,7 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
     const lit = smooth(0, 0.15, clear - g.rank);
     if (lit <= 0) continue;
     drawn += 1;
-    const long = Math.max(1.5, g.long * focal * look.grow);
+    const long = Math.max(1.5, Math.min(SMALL.cells, g.long * focal * look.grow));
     const short = Math.max(0.75, long * g.flat);
     const [c, s] = [Math.cos(g.lean), Math.sin(g.lean)];
     // (Each goes over to its later colour in its own time.)
@@ -191,8 +196,6 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
     const ink = inks[Math.floor(g.ink * inks.length)];
     const light = SMALL.light * lit * (0.45 + 0.55 * smooth(1, 4, long));
     const reach = Math.ceil(long);
-    // (Big enough, and turned to face us: two arms wound round its middle.)
-    const arms = long > 4 && g.flat > 0.5 ? Math.min(1, (long - 4) / 2) : 0;
     for (let y = Math.max(0, Math.floor(cy) - reach); y <= Math.min(h - 1, Math.floor(cy) + reach); y += 1) {
       for (let x = Math.max(0, Math.floor(cx) - reach); x <= Math.min(w - 1, Math.floor(cx) + reach); x += 1) {
         const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
@@ -202,11 +205,10 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
         if (q >= 1) continue;
         const i = y * w + x;
         if (pixels[i] !== 0) continue;
-        const wound = arms > 0 && q > 0.05 ? 1 - arms * 0.75 * (0.5 - 0.5 * Math.cos(2 * Math.atan2(v, u) + 5.2 * Math.log(q) * (g.rank < 0.5 ? 1 : -1))) : 1;
-        const k = light * (1 - Math.sqrt(q)) ** (arms > 0 ? 0.55 : 0.8) * wound;
+        const k = light * (1 - Math.sqrt(q)) ** 0.8;
         // (Its edge goes in dots, its middle whole: soft, with no hard point.)
         if (k < 0.3 && k * 3.4 <= BAYER[(x & 3) + ((y & 3) << 2)]) continue;
-        pixels[i] = mix(look.black, ink, Math.max(0.12, k));
+        pixels[i] = overPage(look.black, ink, Math.max(0.12, k));
       }
     }
   }
