@@ -1,6 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { advance, H, newState, oldHolesOf, W, type Cycle, type HolePlaces, type RailState } from './rails';
+import { SEEING } from '../seeing/layers';
 
 /**
  * CYCLICAL OMEGA's dark matter, UNSEEN (Luke, 2026-12-11: "you cannot see dark matter in real life only its affect"; "it
@@ -61,6 +62,10 @@ const SHEETS: readonly { pace: number; power: number }[] = [
 ];
 /** The far light's dyes, by their share: cool, with a few reddened by distance. */
 const FAR_DYES: readonly Parameters<typeof dye>[1][] = ['royal-blue', 'light-blue', 'royal-blue', 'orchid', 'light-blue', 'royal-blue', 'mint', 'orchid', 'light-blue', 'coral'];
+
+/** FOUR WAYS OF SEEING: the far light in HEAT (old galaxies, their light stretched red) and in GASES (the thin gas of the threads: hydrogen). */
+const HEAT_DYES: readonly Parameters<typeof dye>[1][] = ['light-red', 'coral', 'deep-red', 'tangerine', 'light-red', 'deep-red', 'vellum', 'coral', 'light-red', 'deep-red'];
+const GAS_DYES: readonly Parameters<typeof dye>[1][] = ['daffodil', 'daffodil', 'sepia-ink', 'daffodil', 'sepia-ink', 'daffodil', 'mint', 'sepia-ink', 'daffodil', 'sepia-ink'];
 
 /* ---------------------------------------------------------------- the goo's own density, as a field */
 
@@ -234,15 +239,17 @@ function lifted(ground: number, colour: number, lift: number): number {
   const room = luma(colour) - luma(ground);
   return mix(ground, colour, room <= 0 ? 0.35 : Math.min(0.75, lift / room));
 }
+let inkedIn: string = 'off';
 function inksOf(palette: Palette, ground: number, light: number): Inks {
-  if (INKS.palette === palette && INKS.ground === ground && INKS.light === light) return INKS;
+  if (INKS.palette === palette && INKS.ground === ground && INKS.light === light && inkedIn === SEEING.layer) return INKS;
+  inkedIn = SEEING.layer;
   INKS.palette = palette;
   INKS.ground = ground;
   INKS.light = light;
   // A young galaxy not yet burning: what the faintest fresh dot of the web is drawn as (`sim.ts`, `DIM`).
   INKS.cap = Math.max(12, luma(mix(BLACK, dye(palette, 'light-blue'), 0.62)) - luma(ground));
   for (let k = 0; k < FAR_DYES.length; k += 1) {
-    const c = dye(palette, FAR_DYES[k]);
+    const c = dye(palette, SEEING.layer === 'heat' ? HEAT_DYES[k] : SEEING.layer === 'gases' ? GAS_DYES[k] : FAR_DYES[k]);
     for (let t = 0; t < TONES; t += 1) {
       INKS.far[k * TONES + t] = lifted(ground, c, (INKS.cap * light * (t + 1)) / TONES);
       INKS.ring[k * TONES + t] = lifted(ground, mix(c, dye(palette, 'light-blue'), 0.6), (INKS.cap * RING * (t + 1)) / TONES);
