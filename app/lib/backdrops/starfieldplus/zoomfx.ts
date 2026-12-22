@@ -20,6 +20,13 @@ import { mix, pixel } from '../engine';
 
 /* ------------------------------------------------------------------ BOUNCE */
 
+/**
+ * OMEGA: the most the zoom moves in a frame on CYCLICAL's web (`../cyclical/sim.ts`) and at a galaxy's far end (`step-visit.ts`).
+ * A picture is three frames at the most (a busy page), so no picture moves by more than one roll of the wheel, 1.25, however much
+ * is still to be caught up (SMOOTH ROLLS, 2026-12-22: past the hand-over the web went twice as fast as the galaxy had).
+ */
+export const ROLL_PACE = Math.log(1.25) / 3;
+
 /** The spring: how fast (radians a second) and how damped. One roll (x1.22) then overshoots 4% and settles in 0.6 s. */
 export const SPRING = { omega: 14.5, damping: 0.435 };
 /** However far it goes, never more than 4% past where it is going. */

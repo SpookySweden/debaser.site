@@ -473,6 +473,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   twinkle, fire, rain, wind and the drift keep their pace, and a planet's ground slows no further than real time
   (`paceGalaxy` in `dive.ts`, `slowShare` in `sandbox.ts`). Checks `check-cyclical-pace`, dive; drive
   `scripts/drive-omega-realtime.cjs`.
+  STORMS (2026-12-22, branch `claude/storms-land`, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
+  ringed and named; a click on a name (or FOLLOW) rides one down into its air, one ESC or a drag lets go. Weather and lightning
+  go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
   SANDBOX FAULTS (2026-12-22, branch `claude/sandbox-faults`): PAUSE holds a galaxy's bodies still at every speed of your own
   clock (`heldShare` in `sandbox.ts`; your own flight and the twinkle go on); the EDIT card's RESET brings a white dwarf back a
   dwarf, no heavier than it was; a crash's countdown gives the time on your own clock at every speed, and stands when paused.
@@ -527,6 +530,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   into it share one list of crashes, dealt by its own dot (`fated-hookup.ts`). Two galaxies that meet light blue suns from the gas they have left
   (`last-blue.ts`), worked out from the first picture of the web with no hover. Left to CAUSES: the hole seen coming from inside, suns with lives of their own.
   Checks: `check-omega-red-glow` (ten plants), `check-cyclical-fate`; drive: `drive-omega-red-glow`.
+  ONE LIFE (K1, 2026-12-22): a galaxy has one life at LOW, MEDIUM and HIGH, its patch's (`rails.ts` `patchRailsOf`), read by the web's dots, the words and the
+  inside alike, HOME's six patches as one; its age goes in whole steps from its first light (`dive.ts` `steppedAge`), so whoever is in it sees the same suns,
+  whenever they came. Its fated crashes now run its whole life, until a hole takes it (they stopped after its first burn time): the list is longer and its moments
+  are others than before 2026-12-22, and it is the same for everyone. Check: `check-omega-one-life` (eleven plants).
   THE DRAG (Luke, 2026-12-11): a press and drag on the bare web moves the whole universe, at any zoom, with no edge; it glides on a little
   when let go; rolled all the way out it stays where you dragged it, ESC is home (`dragCyclical` in `sim.ts`; `scripts/drive-omega-drag.cjs`, a mock drive).
   OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the

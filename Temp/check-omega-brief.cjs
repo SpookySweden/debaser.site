@@ -86,7 +86,10 @@ const load = loader();
 const F = load(FATED_TS);
 const U = load(path.join(OUT, 'starfieldplus/universe.ts'));
 const mainText = execFileSync('git', ['show', '8085924e~1:app/lib/backdrops/cyclical/fated.ts'], { cwd: ROOT, encoding: 'utf8' });
-const OLD = mainText.includes('BRIEF') ? null : loader(mainText)(FATED_TS);
+// (ONE LIFE, 2026-12-22: crashes go on all a galaxy's life; the one law changed since, given to the old text too, so what is compared is V4a's.)
+const lifeLong = mainText.replace(/\r\n/g, '\n').replace('ignite + fate.tau, Number.isNaN(fate.swallow) ? Infinity : fate.swallow);\n  const from = Math.max(0, ignite);', 'Number.isNaN(fate.swallow) ? Infinity : fate.swallow);\n  const from = Math.max(0, ignite);').replace('if (!(age >= 0) || age >= 1) return null;', 'if (!(age >= 0)) return null;');
+assert.ok(!lifeLong.includes('age >= 1') && lifeLong.includes('Math.min(1, Number.isNaN('), 'the old text has the life-long law');
+const OLD = mainText.includes('BRIEF') ? null : loader(lifeLong)(FATED_TS);
 const SYSTEMS = { dwarf: 96, spiral: 224, giant: 320 };
 
 let claims = 0;
@@ -109,6 +112,10 @@ if (OLD === null) {
 } else {
   const random = U.seeded(4242);
   let n = 0;
+  // (And against the old text as it stood, not a letter changed: HOME's lists, and those of galaxies taken inside their first burn time, where
+  // the two laws are one. So comets, rings and falls are dealt as ever, and only how long the list runs has changed.)
+  const AS_IT_STOOD = loader(mainText)(FATED_TS);
+  const alike = { comet: 0, ring: 0, fall: 0 };
   for (let g = 0; g < 240; g += 1) {
     const kind = KINDS[g % 3];
     const home = g % 12 === 11;
@@ -117,9 +124,14 @@ if (OLD === null) {
     const mine = F.fatedOf(9000 + g * 31, g % 7, kind, sys, fate, home);
     const theirs = OLD.fatedOf(9000 + g * 31, g % 7, kind, sys, fate, home);
     assert.equal(json(mine), json(theirs), `1: galaxy ${g} (${kind}${home ? ', HOME' : ''}): the list as dealt before V4a`);
+    if (home || Math.min(1, fate.swallow) <= fate.ignite + fate.tau) {
+      assert.equal(json(mine), json(AS_IT_STOOD.fatedOf(9000 + g * 31, g % 7, kind, sys, fate, home)), `1: galaxy ${g} (${kind}${home ? ', HOME' : ''}): the list as the old text, untouched, deals it`);
+      for (const e of mine) alike[e.kind] += 1;
+    }
     for (const minutes of [10, 60]) assert.equal(json(F.cappedOf(mine, minutes)), json(OLD.cappedOf(theirs, minutes)), `1: galaxy ${g}: the capped list at ${minutes} minutes as main's`);
     n += mine.length;
   }
+  ok(Object.values(alike).every((k) => k > 30), `1: comets, rings and falls all as the untouched old text has them (${JSON.stringify(alike)})`);
   ok(n > 1000, `1: OFF, 240 galaxies' lists (${n} events) and their capped lists are the ones before V4a, to the bit`);
 }
 
@@ -240,7 +252,7 @@ ok(lumpsChecked > 0, `6: every spike's moons: ten or more for the aimed one, onl
     const fate = { ignite: random() * 1.2 - 0.3, tau: 0.05 + random() * 1.5, swallow: random() < 0.4 ? random() * 1.2 : Infinity };
     const list = brief(F.fatedOf(6000 + g, 3, 'spiral', systemsOf(g, 'spiral'), fate));
     const from = Math.max(0, fate.ignite);
-    const to = Math.min(1, fate.ignite + fate.tau, fate.swallow);
+    const to = Math.min(1, fate.swallow);
     for (const e of list) assert.ok(e.at >= from && e.at <= to, `4: a ${e.kind} at ${e.at.toFixed(3)} inside the lit life ${from.toFixed(3)} .. ${to.toFixed(3)}`);
     seen += list.length;
   }

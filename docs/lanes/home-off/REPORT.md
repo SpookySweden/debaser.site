@@ -29,23 +29,36 @@ hour when HOME is lit; WHOLE's drive rolls in 13 notches, not 8, to reach the sa
 
 **What a visitor sees:** rolled in on an empty part of the web, a dotted line stands at the edge of the sky and points to the nearest lit
 galaxy, with its name and distance beside it in big letters: `DWARF GALAXY` / `3.1 BILLION LY` (`9-rolled-in-on-a-void.png`). Follow
-it with the arrow keys or by dragging; when a lit galaxy comes on the screen it goes (`10-a-lit-galaxy-in-view.png`). Before minute 15,
+it with the arrow keys; when a lit galaxy comes on the screen it goes (`10-a-lit-galaxy-in-view.png`). Before minute 15,
 when nothing is lit yet, it says `NEAREST THREAD`. How it behaves, and what to decide when HOME comes back: `BACK.md`.
 
 Galaxies have no names of their own, so the name is the kind, as the hover says it: DWARF, SPIRAL or GIANT GALAXY.
 
 **Proved.** `check-omega-light-way`, 343 claims, seen red before the line was written. Rolled in with the wheel on a void at six moments of
 the hour, and slid about in it, the line is within 5 degrees of the nearest lit galaxy; it is named every time it stands, at 1024x768,
-1280x720, 1440x900 and 1920x1080. (Its plants: still to run on the last code.)
-In a real browser (`drive-omega-light-way`), a run that was led there: the words said 3.1 billion light-years, and it was 3.4, 0.7
-degrees from the way the line first pointed.
+1280x720, 1440x900 and 1920x1080. Broken twelve ways on
+purpose, it is red each time.
+In a real browser (`drive-omega-light-way`; here, in SANDBOX, and before any galaxy is lit; an earlier commit of it on Windows too):
+followed with the arrow keys, the words said 2.7 billion light-years, a lit galaxy came at 2.5, 0.4 degrees from the way the line first
+pointed. The words were under nothing of the page's.
 
 **The fresh review found one must-fix**, now fixed: in windows smaller than 1920 wide the words were often left out. Three smaller things
 it found were fixed too (an open window now hides what is under it; bigger letters in narrow windows; the words change sides less).
 The fixes themselves were not reviewed again.
 
-**The whole proof on the last code is still running** as this is written.
+**The whole proof** ran once, on 47cb3b43: typecheck, lint, tokens, build, `drive-omega-home-off` and `drive-omega-survey` pass, and 152 of
+the 161 checks this can affect. The nine that were red:
+- red the same way on plain `main` that hour: `check-cyclical-chart-words`, `check-floating-player`, `check-starfieldplus-descent`,
+  `-grand`, `-portrait`, and `check-cyclical`'s time limit on this machine;
+- `check-cyclical-prefetch`: green when run alone;
+- `check-cyclical-home-show`, `check-omega-rolls`: mended on `main` since, and green here now.
+
+After that the newest `main` was merged (41f7973b), which already held this work. On it these were run again, and pass: six OMEGA map
+checks, `-chart-words`, `-prefetch`, `check-omega-rolls`, the light-way drive, the build and the typecheck. The other five reds of `main`'s were not run again.
+
+**Tests changed:** `drive-omega-home-off` reads ONE STORY's new corner line, which counts the screen's shape: a 16:9 screen shows 89% of the
+web's width when it opens on the whole web, as it always did.
 
 **Not proved, or left:** speed on Luke's own machines (here at most 2.3 ms of a frame, mostly 0.1 to 0.3). A lit galaxy under the
 ruler's strip on the right counts as on the screen, though it may be partly covered. The one-second hint from the pointer (`dive.ts`)
-still points to the nearest galaxy, lit or not, so for that second it can point another way than the line. The live site: nothing is merged.
+still points to the nearest galaxy, lit or not, so for that second it can point another way than the line. The live site: not looked at.

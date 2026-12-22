@@ -146,7 +146,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
                   { id: 'big', label: 'A BIG ONE', help: 'Fly to the nearest sun with a full family of planets.' },
                   { id: 'unseen', label: 'UNVISITED', help: 'Fly to the nearest sun you have never been to. Suns you have visited wear a faint ring.' },
                   { id: 'toheart', label: 'TO THE HEART', help: 'In a spiral or a giant galaxy: fly to a sun beside its great black hole. A dwarf has no heart.' },
-                  { id: 'follow', label: 'FOLLOW', help: 'Ride along with each planet in turn, then back to the sun. Or click a planet to follow it.' },
+                  { id: 'follow', label: 'FOLLOW', help: 'Ride along with each planet in turn, its strongest storm too, then the sun. Or click a planet to follow it.' },
                   { id: 'wide', label: 'BACK OUT', help: 'Leave, back out to the open sky. ESC does it too. Down in a planet’s air it climbs back up first.' },
                   { id: 'forget', label: 'FORGET VISITS', help: 'Wipe the record of suns you have visited from this browser. The rings go.' },
                 ],
