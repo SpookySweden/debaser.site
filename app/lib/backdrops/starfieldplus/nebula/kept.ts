@@ -185,18 +185,16 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
   }
 }
 
-/** The picture's cells, read as whole numbers with a sign. */
-let cells: Int32Array = new Int32Array(0);
+/** On a sheet's cell: dust stands there, and hides what is behind it whatever that is. */
+const VEIL = 0x01000000;
 /**
- * Lays a kept picture, looked at from (ex, ey, ez), over what is drawn, for the cells whose own `WHICH` is from `least` up to `most`
- * (0 to 256): so several pictures share the cells between them, and one can come in as another goes, a few cells at a time. Dust
- * hides what is behind it, in dots; light shows on the empty sky and over what is fainter than it. Says how many cells it looked up.
+ * Lays a kept picture, looked at from (ex, ey, ez), on a SHEET (a cell's ink, and `VEIL`), over what is on it, for the cells whose own
+ * `WHICH` is from `least` up to `most` (0 to 256): so several pictures share the cells between them, and one can come in as another goes,
+ * a few cells at a time. Only every `every`th row from `first` on. Says how many cells it looked up.
  */
-export function lay(picture: Uint32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number): number {
+export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1): number {
   if (most <= least) return 0;
   const all = least <= 0 && most >= 256;
-  if (cells.buffer !== picture.buffer || cells.length !== picture.length || cells.byteOffset !== picture.byteOffset) cells = new Int32Array(picture.buffer, picture.byteOffset, picture.length);
-  const pixels = cells;
   let looked = 0;
   for (const t of tiles) {
     const S1 = c.rx * t.nx + c.ry * t.ny + c.rz * t.nz;
@@ -234,7 +232,7 @@ export function lay(picture: Uint32Array, w: number, h: number, c: From, tiles: 
     const X1 = (P1 * shareP + S1 * shiftP) * kx * FINE;
     const Y1 = (Q1 * shareP + S1 * shiftQ) * ky * FINE;
     const [W, H] = [tw * FINE, th * FINE];
-    for (let j = 0; j < h; j += 1) {
+    for (let j = first; j < h; j += every) {
       const b = h / 2 - j - 0.5;
       const S0 = Sf + Su * b;
       const X0 = ((Pf + Pu * b) * shareP + S0 * shiftP) * kx * FINE;
@@ -283,7 +281,7 @@ export function lay(picture: Uint32Array, w: number, h: number, c: From, tiles: 
           const o = ty * tw + tx;
           const second = over[o];
           if (second === 0) continue;
-          const first = under[o];
+          const lower = under[o];
           const last = i + many < stop ? i + many : stop;
           for (let k = i; k < last; k += 1) {
             if (!all) {
@@ -291,16 +289,31 @@ export function lay(picture: Uint32Array, w: number, h: number, c: From, tiles: 
               if (mine < least || mine >= most) continue;
             }
             // (The same way from here: each is all ones or nothing, and no cell's own dither is asked a question.)
-            const upper = (BAYER[(k & 3) + tones] - (first >>> 24)) >> 31;
-            const ink = ((second & upper) | (first & ~upper)) & 0xffffff;
+            const upper = (BAYER[(k & 3) + tones] - (lower >>> 24)) >> 31;
+            const ink = ((second & upper) | (lower & ~upper)) & 0xffffff;
             const at = row + k;
-            const was = pixels[at];
-            const shows = ((BAYER[((k + 1) & 3) + veils] - (second >>> 24)) | ((was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) - (ink & 255) - ((ink >>> 8) & 255) - (ink >>> 16))) >> 31;
-            pixels[at] = ((ink | ((-ink >> 31) & 0xff000000)) & shows) | (was & ~shows);
+            const was = sheet[at];
+            const veil = (BAYER[((k + 1) & 3) + veils] - (second >>> 24)) >> 31;
+            const more = ((was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) - (ink & 255) - ((ink >>> 8) & 255) - (ink >>> 16)) >> 31;
+            sheet[at] = ((ink | VEIL) & veil) | (((((ink | (was & VEIL)) & more) | (was & ~more))) & ~veil);
           }
         }
       }
     }
   }
   return looked;
+}
+
+/** The sheet over the picture: dust hides what is behind it, in dots; light shows on the empty sky and over what is fainter than it. */
+export function putSheet(picture: Uint32Array, sheet: Int32Array): void {
+  for (let at = 0; at < sheet.length; at += 1) {
+    const mine = sheet[at];
+    if (mine === 0) continue;
+    const ink = mine & 0xffffff;
+    const was = picture[at] & 0xffffff;
+    if (was === 0) {
+      if (ink !== 0) picture[at] = ink | 0xff000000;
+    } else if (mine >= VEIL) picture[at] = ink === 0 ? 0 : ink | 0xff000000;
+    else if ((was & 255) + ((was >>> 8) & 255) + (was >>> 16) < (ink & 255) + ((ink >>> 8) & 255) + (ink >>> 16)) picture[at] = ink | 0xff000000;
+  }
 }

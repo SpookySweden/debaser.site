@@ -20,7 +20,7 @@
 import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
 import { createHelper, nebulaThread, type Block, type Helper } from './helper';
-import { BALL, lay, outside, TILE_REACH, turnInto, within, type From, type Frame, type Tile } from './kept';
+import { BALL, lay, outside, putSheet, TILE_REACH, turnInto, within, type From, type Frame, type Tile } from './kept';
 import type { Making } from './makers';
 
 /** THE SWITCH: star-birth, dark and blue clouds in place of the galaxy's old coloured gas. */
@@ -69,6 +69,8 @@ const ASKED = 2;
 const REST = 1.6;
 /** A need from here on can't wait. */
 const AT_ONCE = 40;
+/** While the sky moves by less than so many cells a picture, its rows are gone over in so many turns. */
+const ROWS = { moved: 0.5, turns: 3 };
 /** Seconds a cloud out of sight keeps its picture. */
 const FORGET = 20;
 
@@ -106,9 +108,11 @@ type View = {
   /** How far out of place its picture is (cells), and how fast that grows (cells a second). */
   out: number;
   drift: number;
+  /** ...and by how much since the last picture. */
+  moved: number;
   seenAt: number;
 };
-type Held = { sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number };
+type Held = { sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; was: From };
 
 export type Looking = {
   eye: Eye;
@@ -123,7 +127,7 @@ export type Looking = {
   away?: (off: number) => number;
 };
 /** What one picture knows. */
-type Now = Looking & { camera: Camera; cone: number; tick: number; pace: number };
+type Now = Looking & { camera: Camera; /** Half of what the screen takes in, corner to corner, across and up (radians). */ cone: number; wide: number; high: number; tick: number; pace: number };
 
 let helper: Helper | null = null;
 let held: Held | null = null;
@@ -155,7 +159,7 @@ export function endNebulae(): void {
   restTill = 0;
 }
 
-const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, swapped: 1, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, seenAt: now });
+const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, swapped: 1, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, moved: 0, seenAt: now });
 function newCloud(stood: Stood, now: number): Cloud {
   const c: Cloud = { stood, side: 0, e: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 1 }, off: 0, cells: 0, ahead: false, view: newView(now) };
   c.view.members.push(c);
@@ -213,6 +217,7 @@ function goOn(v: View, now: Now, dt: number, up: boolean): void {
   }
   const out = outOf(v.shown.a, v, now.camera);
   if (dt > 0) v.drift += (Math.max(0, (out - v.out) / dt) - v.drift) * Math.min(1, dt * 3);
+  v.moved = Math.abs(out - v.out);
   v.out = out;
   if (v.old !== null && (v.swapped = Math.min(1, v.swapped + (dt / SWAP) * (1 + Math.min(4, v.drift / OUT.rough)))) >= 1) {
     v.old = null;
@@ -239,7 +244,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (On its way: nothing yet, and never the old clouds for a moment.)
   if (thread === null) return true;
   if (held === null || held.sky !== sky) {
-    held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0 };
+    held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0, sheet: new Int32Array(0), wide: 0, row: 0, was: { ...camera } };
     restTill = 0;
   }
   const { clouds, round } = held;
@@ -254,7 +259,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     held.tick = tick;
   }
   const { focal } = camera;
-  const now: Now = { ...how, camera, tick, pace: held.pace, cone: Math.atan(Math.hypot(w, h) / 2 / focal) };
+  const now: Now = { ...how, camera, tick, pace: held.pace, cone: Math.atan(Math.hypot(w, h) / 2 / focal), wide: Math.atan(w / 2 / focal), high: Math.atan(h / 2 / focal) };
   for (const c of clouds.values()) c.view.here = false;
   for (const stood of standing.clouds) {
     let c = clouds.get(stood.name);
@@ -299,6 +304,16 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   views.sort((p, q) => q.members[0].off * q.members[0].stood.size - p.members[0].off * p.members[0].stood.size);
   views.push(round);
   let [drawn, cells, bytes] = [0, 0, 0];
+  // While what is seen hardly moves, a third of the rows are gone over a picture; when it moves, all of them.
+  const { was } = held;
+  const swing = Math.max(Math.hypot(camera.fx - was.fx, camera.fy - was.fy, camera.fz - was.fz), Math.hypot(camera.rx - was.rx, camera.ry - was.ry, camera.rz - was.rz)) * focal;
+  const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : v.moved), 0);
+  const whole = held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.moved || dt >= 0.1;
+  if (held.sheet.length !== w * h) held.sheet = new Int32Array(w * h);
+  Object.assign(held, { wide: w, was: { ...camera }, row: (held.row + 1) % ROWS.turns });
+  const { sheet } = held;
+  const [first, every] = whole ? [0, 1] : [held.row, ROWS.turns];
+  for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
   for (const v of views) {
     for (const p of [v.shown, v.old]) for (const s of [p?.a, p?.b]) for (const t of s?.tiles ?? []) bytes += t.under.byteLength * 2;
     if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;
@@ -306,9 +321,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const from = v === round ? { ...camera, x: 0, y: 0, z: 0 } : v.members[0].e;
     const most = 256 * v.risen;
     const between = v.old === null ? most : most * v.swapped;
-    cells += layPair(pixels, w, h, from, v.shown, 0, between);
-    if (v.old !== null) cells += layPair(pixels, w, h, from, v.old, between, most);
+    cells += layPair(sheet, w, h, from, v.shown, 0, between, first, every);
+    if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, most, first, every);
   }
+  if (drawn > 0) putSheet(pixels, sheet);
   ask([...clouds.values()], round, thread, now);
   Object.assign(NEBULAE_SEEN, { clouds: clouds.size, drawn, cells, bytes, within: round.members.length, waited: [...clouds.values()].filter((c) => c.ahead && c.view.here && c.cells > SPECK && c.view.shown === null && !(round.shown?.a.names.includes(c.stood.name) ?? false)).length });
   tell([...clouds.values()], tick);
@@ -326,16 +342,16 @@ function tell(clouds: readonly Cloud[], tick: number): void {
   seen.nebulae = { ...NEBULAE_SEEN, tick, most: { name: stood.name, age: stood.ageAt(tick / TICKS), off: most.off, cells: most.cells, side: most.side, dots: shot?.dots ?? 0, behind: shot === undefined ? null : tick - shot.tick, took: (held.round.members.includes(most) ? held.round : view).took, right: Math.atan2(-(e.x * e.rx + e.y * e.ry + e.z * e.rz), -(e.x * e.fx + e.y * e.fy + e.z * e.fz)), up: Math.asin(Math.max(-1, Math.min(1, -e.y / Math.max(1e-6, most.off)))) - Math.asin(e.fy) } };
 }
 
-function layPair(pixels: Uint32Array, w: number, h: number, from: From, p: Pair, least: number, most: number): number {
+function layPair(sheet: Int32Array, w: number, h: number, from: From, p: Pair, least: number, most: number, row: number, every: number): number {
   const { a, b } = p;
   if (b !== null && b.frames === a.frames) {
     a.tiles.forEach((t, n) => turnInto(t, b.tiles[n], Math.floor(p.turned * t.over.length), Math.floor(p.part * t.over.length)));
     p.turned = p.part;
-    return lay(pixels, w, h, from, a.tiles, a.x, a.y, a.z, least, most);
+    return lay(sheet, w, h, from, a.tiles, a.x, a.y, a.z, least, most, row, every);
   }
   const at = b === null ? least : least + (most - least) * p.part;
-  const first = lay(pixels, w, h, from, a.tiles, a.x, a.y, a.z, at, most);
-  return b === null ? first : first + lay(pixels, w, h, from, b.tiles, b.x, b.y, b.z, least, at);
+  const first = lay(sheet, w, h, from, a.tiles, a.x, a.y, a.z, at, most, row, every);
+  return b === null ? first : first + lay(sheet, w, h, from, b.tiles, b.x, b.y, b.z, least, at, row, every);
 }
 
 /** Asks for what is wanted most: a cloud with no picture before all, then one out of place, then the next tick, then a finer one; the larger first. */
@@ -393,11 +409,16 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   return [0, 0];
 }
 /** Whether any of a tile round you is on the screen. */
-function facing(t: Frame, { camera, cone }: Now): boolean {
+function facing(t: Frame, now: Now): boolean {
   const [a, b] = [t.left + t.wide / 2, t.low + t.high / 2];
-  return seenWay(t.nx + t.rx * a + t.ux * b, t.ny + t.ry * a + t.uy * b, t.nz + t.rz * a + t.uz * b, camera, cone);
+  return seenWay(t.nx + t.rx * a + t.ux * b, t.ny + t.ry * a + t.uy * b, t.nz + t.rz * a + t.uz * b, now);
 }
-const seenWay = (x: number, y: number, z: number, camera: Camera, cone: number): boolean => (x * camera.fx + y * camera.fy + z * camera.fz) / Math.sqrt(x * x + y * y + z * z) > Math.cos(Math.min(Math.PI, cone + TILE_REACH * 0.8));
+function seenWay(x: number, y: number, z: number, { camera: c, wide, high }: Now): boolean {
+  const ahead = x * c.fx + y * c.fy + z * c.fz;
+  const right = Math.abs(x * c.rx + y * c.ry + z * c.rz);
+  const up = Math.abs(x * c.ux + y * c.uy + z * c.uz);
+  return Math.atan2(right, ahead) < wide + TILE_REACH * 0.8 && Math.atan2(up, Math.hypot(ahead, right)) < high + TILE_REACH * 0.8;
+}
 /** Dots across a tile, for a fine picture of it from here. */
 function dotsFor(v: View, round: boolean, { camera: { focal } }: Now, rough: boolean): number {
   const c = v.members[0];
@@ -422,7 +443,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
     tick = now.still ? like.tick + (now.pace < 0 ? -4 : 4) : first === like.tick ? first + Math.sign(now.pace || 1) : first;
   }
   const dots = like?.dots ?? dotsFor(v, all, now, rough);
-  const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, camera, now.cone) ? dots : Math.max(6, Math.round(dots * 0.25)))) : [outside(x, y, z, dots)]);
+  const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, now) ? dots : Math.max(6, Math.round(dots * 0.25)))) : [outside(x, y, z, dots)]);
   const shot: Shot = { tiles: [], frames, x, y, z, tick, fine: fineOf(v), dots, word: wordOf(v, now), names: v.members.map((m) => m.stood.name), round };
   const parts = v.members.map((m) => {
     const side = Math.min(Math.max(m.side, SIDES[0].side), sideFor(m.cells));
