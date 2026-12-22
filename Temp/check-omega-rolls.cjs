@@ -15,8 +15,18 @@
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/knobs.ts app/lib/backdrops/wheel.ts app/lib/backdrops/engine.ts --outDir Temp/omega-rolls-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
  *   OMEGA_ROLLS_SEEDS=12 for a longer run by hand.
+ *
+ * It says nothing about speed, and no longer asks the machine's: OMEGA sheds detail and cuts work short by how many
+ * milliseconds it took (`CARE`, the ground's governor, the foresight's budget), so the same seed rolled another road on a
+ * slower or busier computer. `performance.now` is the check's own here: a fixed step on at every reading, a quick machine's
+ * (nothing cut short), and on every third seed a slow one's (every budget spent at once). The same run everywhere.
  */
 const path = require('node:path');
+
+const READING = { quick: 0.01, slow: 12 };
+let reading = READING.quick;
+let read = 0;
+performance.now = () => (read += reading);
 
 const OUT = path.join(process.env.OMEGA_ROLLS_OUT || path.join(__dirname, 'omega-rolls-out'), 'backdrops');
 const O = require(path.join(OUT, 'cyclical/dive.js'));
@@ -27,7 +37,7 @@ const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const { CYCLICAL_DEF } = require(path.join(OUT, 'cyclical/def.js'));
 S.AUTO.on = false;
 
-const SEEDS = Number(process.env.OMEGA_ROLLS_SEEDS || 6);
+const SEEDS = Number(process.env.OMEGA_ROLLS_SEEDS || 9);
 const ACTS = 90;
 const engine = O.omegaEngine;
 const drawn = { web: 0, galaxy: 0 };
@@ -65,6 +75,7 @@ const outOf = new Set();
 
 for (let seed = 1; seed <= SEEDS; seed += 1) {
   const rand = rng(seed * 7919);
+  reading = seed % 3 === 0 ? READING.slow : READING.quick;
   let t = C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((0.15 + 0.6 * rand()) * 3_600_000);
   S.CYCLICAL_CLOCK.now = () => t;
   const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0 });
@@ -94,8 +105,11 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
       if (crossed) {
         const at = inside ? (Number.isNaN(g.aim.x) ? null : R.middleCell(g)) : state.cosmos.rails.matterIn[state.dot] === 1 ? null : S.dotAt(state.cosmos, state.dot, env);
         const gap = at === null || was.at === null ? 0 : Math.hypot(at.x - was.at.x, at.y - was.at.y);
-        // (The web is turning under its dots, and a camera rolling keeps one cell still, not every one.)
-        if (gap > 6) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
+        // A jump is what the hand-over adds to how it was moving already: rolled fast, far from the pointer, it goes 6 cells a
+        // frame before, through and after it (seed 10, 2026-12-22: 5.2, 6.1, 6.4, 7.5, a red at the 6 this allowed). So it may
+        // stay where it was or go on as it went, within the two cells of rule 3 (136 hand-overs over 24 seeds: 1.2 at most).
+        const jump = gap === 0 || was.move === null ? gap : Math.min(gap, Math.hypot(at.x - was.at.x - was.move.x, at.y - was.at.y - was.move.y));
+        if (jump > 2) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
         if (inside) ins += 1;
         else outs += 1;
       }
@@ -103,7 +117,9 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     let at = null;
     if (inside && g.visit !== null) at = R.middleCell(g);
     else if (state.dot >= 0 && state.cosmos.rails.matterIn[state.dot] !== 1) at = S.dotAt(state.cosmos, state.dot, env);
-    was = { d, at, w: env.w, inside };
+    // (How it moved this frame, in cells; null where there is nothing to compare: the first frame, a window resized, a hand-over.)
+    const move = at !== null && was !== null && was.at !== null && was.w === env.w && was.inside === inside ? { x: at.x - was.at.x, y: at.y - was.at.y } : null;
+    was = { d, at, w: env.w, inside, move };
     // At rest, when nothing has been asked for three seconds.
     if (inside && quiet === 181 && g.visit !== null && g.visit.planet < 0 && g.visit.arrive >= 1) {
       rests += 1;

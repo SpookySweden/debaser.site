@@ -18,6 +18,7 @@
  */
 process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 
 const OUT = path.join(process.env.PLACES_OUT || path.join(__dirname, 'cyclical-places-out'), 'backdrops', 'cyclical');
@@ -190,7 +191,7 @@ function ok(cond, message) {
   ok(Buffer.compare(Buffer.from(pa.place), Buffer.from(pb.place)) === 0 && Buffer.compare(Buffer.from(pa.kind), Buffer.from(pb.kind)) === 0, 'the same cycle made twice gives the same places');
   ok(Buffer.from(a.ripples.buffer).toString('base64') === before, 'the cycle is not changed');
   ok(P.placesOf(a) === pa, 'asked again, the same places (kept with the cycle)');
-  ok(ms < 100, `a cycle's places cost ${ms.toFixed(0)} ms (under 100)`);
+  ok(inTime(ms < 100), `a cycle's places cost ${ms.toFixed(0)} ms (under 100)`);
   const c = R.foldsAt(a, 0.31, 0.2);
   ok(c.d1 === R.foldsAt(a, 0.31, 0.2).d1 && c.d2 >= c.d1 || !Number.isFinite(c.d2), 'foldsAt: d1 comes first');
 }

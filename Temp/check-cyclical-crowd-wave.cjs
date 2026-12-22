@@ -14,6 +14,7 @@
  * WAVE_SRC names another source to test (the mutate script's plants). Run: node Temp/check-cyclical-crowd-wave.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 const { loadTs } = require('./cyclical/ts-load.cjs');
 
@@ -188,7 +189,7 @@ assert.ok(BOUND.n > 200, `the binding room was exercised (${BOUND.n} frames)`);
     times.push(Number(process.hrtime.bigint() - t0) / 1e6);
   }
   times.sort((x, y) => x - y);
-  assert.ok(times[150] < 0.5, `a frame of the wave costs ${times[150].toFixed(3)} ms (median)`);
+  assert.ok(inTime(times[150] < 0.5), `a frame of the wave costs ${times[150].toFixed(3)} ms (median)`);
   console.log(`wave frame: 20 systems x 900 grains, median ${times[150].toFixed(3)} ms`);
 }
 console.log('check-cyclical-crowd-wave: ok');
