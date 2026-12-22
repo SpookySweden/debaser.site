@@ -24,7 +24,7 @@ const PLANTS = {
   'a touched view drawn out too': [DIVE, 'readSandboxAction(action) === null) state.parked = null;', 'readSandboxAction(action) === null) state.due = null;'],
   'SURVEY puts you back in a dead galaxy': [DIVE, 'phase.of !== now.n ?', 'false ?'],
   'a place gone to from SURVEY taken away': [DIVE, 'root.camTo.z !== parked.at.z || root.camTo.x !== parked.at.x || root.camTo.y !== parked.at.y', 'false'],
-  'the light comes back in a flash': ['cyclical/way-out.ts', 'const part = dark * dark * (3 - 2 * dark);', 'const part = 1 - 3 * (1 - dark);'],
+  'the light comes back in a flash': ['cyclical/way-out.ts', 'back: 60,', 'back: 1,'],
   'Infinity handed on': [DIVE, 'n > cosmos.n ? 1 : 0;', 'n > cosmos.n ? Infinity : 0;'],
   'nobody put out': [DIVE, "(out !== null || pastFarEnd(state, values))", '(pastFarEnd(state, values))'],
   'out at a stroke, no dark': ['cyclical/way-out.ts', 'fade: 120,', 'fade: 1,'],
