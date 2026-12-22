@@ -6,7 +6,7 @@ const [folder] = process.argv.slice(2);
 const [PX, BAND] = [4, 96];
 const parts = [0, 1].map((n) => JSON.parse(fs.readFileSync(path.join(folder, String(n), 'words.json'), 'utf8')));
 const { side, fps } = parts[0];
-const TITLES = ['ONE GALAXY, FROM ABOVE', 'CLOSER: ROUND ITS SUNS'];
+const TITLES = ['ONE GALAXY, FROM ABOVE', 'CLOSER, ROUND ITS SUNS'];
 const font = 'fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf';
 const text = (words, size, x, y, colour, when) => `drawtext=text='${words}':${font}:fontsize=${size}:fontcolor=${colour}:x=${x}:y=${y}${when ? `:enable='gte(t,${when[0].toFixed(3)})*lt(t,${when[1].toFixed(3)})'` : ''}`;
 const runs = (said, of) => { const out = []; for (const row of said) { const v = of(row); if (out.length === 0 || out[out.length - 1][2] !== v) out.push([row[0], 0, v]); out[out.length - 1][1] = row[0] + 1 / fps + 0.001; } return out; };
