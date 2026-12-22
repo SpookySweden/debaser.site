@@ -192,11 +192,13 @@ for (const f of [0.002, 0.02, 0.06, 0.15, 0.235, 0.73, 0.79, 0.88, 0.95, 0.99]) 
 
 // 5b. One step drawn twice is the same picture twice, standing still and on the move.
 {
-  // Rolled out from inside a galaxy (while the layer is still being made and its light comes up), left there, then dragged.
+  // Rolled out from inside a galaxy (while the layer is still being made and its light comes up), left there, then dragged and sent along the cycle meanwhile (a layer of the new moment comes).
   const s = sky(0.45, { x: 0.42, y: 0.24, z: 47 }).draw();
-  for (let i = 0; i < 110; i += 1) {
+  for (let i = 0; i < 230; i += 1) {
     if (i < 60) s.look({ z: 47 / 1.065 ** i });
     if (i > 95) s.look({ x: 0.5 + i / 200 });
+    if (i === 110) s.to(0.55);
+    if (i === 170) s.to(0.5).draw(); // (Once by itself, so that the new layer is whole in the other of the two drawings.)
     s.move(17).draw();
     const { before, after } = drew;
     S.cyclicalEngine.render(s.state, s.values, s.pixels.fill(0), palette, s.env);
