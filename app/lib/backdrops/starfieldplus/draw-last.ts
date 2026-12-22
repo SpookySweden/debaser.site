@@ -51,7 +51,7 @@ export function drawLast(f: DrawBodies): void {
   // (OMEGA's is smooth and quick; STARFIELDPLUS, frozen, keeps its steps.)
   if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, farNow.along);
   else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
-  keepGlow(state, values, pixels, airy);
+  keepGlow(state, values, pixels, airy, farGround);
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k));
   // THE BLOOM, on what is still empty sky (and as light on its faintest dots): never on a planet, a moon or a hole, and AFTERGLOW
