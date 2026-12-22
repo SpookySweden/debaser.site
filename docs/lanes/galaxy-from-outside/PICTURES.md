@@ -1,11 +1,12 @@
 # The galaxy from outside: what the bright patch was
 
-**In OMEGA as you fly it nothing was wrong, and nothing changes.** From outside, a galaxy's neighbours are the web's own galaxies. Measured on the code before the
+**In OMEGA as you fly it nothing was wrong, and nothing you would notice changes.** From outside, a galaxy's neighbours are the web's own galaxies. Measured on the code before the
 merge (38dea37b), at the merge (bec9d547) and today: a spiral, a giant and a dwarf, at three moments of the hour and three distances. The sky beside them was the
 same to the eye (two of the 27 views moved, by a hair). Pictures `6-omega-*.png`.
 
 **The bright patch** (`1` to `3`, in yellow) is one of the nine PAINTED far galaxies, which stand in where the web has none: in OMEGA only in a saved scene opened on
-a fresh page (`5-omega-saved-scene.png`).
+a fresh page (`5-omega-saved-scene.png`), and for a moment as you climb out of a galaxy to the web. (`same-sky.cjs` against `main`: 26 of 27 scenes the same cell for
+cell; in `follow` one picture of 114 differs, by 2 cells, dimmer: that moment.)
 
 **What brought it:** the parent "OMEGA opens in NATURAL" (48758d45) by itself; the long red glow (ca035918) alone is green.
 1. OMEGA switches NATURAL on in `cyclical/dive.ts`. The check's kit draws without going through there, so from that merge it drew WHITE, a look nobody ever sees.
