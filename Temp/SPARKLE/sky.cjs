@@ -32,18 +32,14 @@ function enter(K, { dot, at, w, h, view = 'whole', zoom, pitch = -0.95, cycle = 
   // (The same sun followed at every age, so the pictures lie on each other.)
   St.goTo(g, mid, D.galaxyValues(state, values));
   go(view === 'within' ? 1200 : 700);
-  const { starsOf } = K.at('starfieldplus/whereabouts');
-  let aim = zoom;
+  const { starsOf, sunIn } = K.at('starfieldplus/whereabouts');
   const hold = () => {
     const s = g.systems[g.visit.system];
-    const stars = starsOf(g);
-    const near = St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, D.galaxyValues(state, values)) / stars / St.ZOOM_SYSTEM) ** aim * stars;
+    const stars = starsOf(g) / sunIn(g); // (`framing.ts` `outOf`, turned round.)
+    const near = St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, D.galaxyValues(state, values)) / stars / St.ZOOM_SYSTEM) ** zoom * stars;
     Object.assign(g.visit, { zoom: near, shown: near, yaw: Math.atan2(-s.x, -s.z), pitch });
   };
-  // (Steered till it stands there: the roll it came in with is in the sum too.)
-  hold();
-  go(200);
-  for (let k = 0; k < 60; k += 1) { hold(); go(3); aim = Math.max(0, Math.min(0.999, aim + 0.5 * (zoom - g.outer.p))); }
+  for (let k = 0; k < 60; k += 1) { hold(); go(4); }
   if (g.visit.arrive < 1 || Math.abs(g.outer.p - zoom) > 0.02) throw new Error(`the camera is not there yet: arrived ${g.visit.arrive}, ${g.outer.p} of the way out, not ${zoom}`);
   const draw = () => { pixels.fill(0); D.omegaEngine.render(state, values, pixels, palette, env); };
   for (let k = 0; k < warm; k += 1) { hold(); go(1); draw(); }
