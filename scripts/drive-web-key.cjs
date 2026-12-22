@@ -6,8 +6,8 @@
  *   3. a SITE card is as tall and as wide as a MEDIA card; www and SITE stand where the picture would; markup shows as words; no queue key
  *   4. no page found is fetched until one is opened; OPEN IN BROWSER goes to BROWSER in the same tab with that address
  *   5. the address says web=1, coming back asks nothing again, the chip and RESET FILTERS switch it off, and off it asks nothing
- *   7. an address that was refused stays refused: the box cleared, MEDIA left and come back to, its words never go out
  *   6. a filter no web page can answer asks nothing and says so; every view, both themes and 390 wide hold together
+ *   7. an address that was refused stays refused: the box cleared, MEDIA left and come back to, its words never go out
  */
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');

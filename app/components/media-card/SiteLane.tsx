@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { askToSee } from '../../lib/seeing/ask';
 import { browserHref } from '../../lib/seeing/address';
 import { keyOf } from '../../lib/recommender/engine';
-import { notForMe } from '../../lib/recommender/history';
+import { keptRef, notForMe } from '../../lib/recommender/history';
 import { explain } from '../../lib/ui/explain';
 import { layoutView, viewListClass, type MediaView } from '../../lib/web/media-view';
 import { wordsIn } from '../ForYouParts';
@@ -50,7 +50,7 @@ export default function SiteLane({ words, line, answer, slow, onRetry, view, nev
     );
   }
   const oneRow = grid ? columns : ROWS;
-  const sites = answer !== null && 'sites' in answer ? answer.sites.filter((site) => !hidden.has(site.address) && !never.has(keyOf('media', site.address))) : [];
+  const sites = answer !== null && 'sites' in answer ? answer.sites.filter((site) => !hidden.has(site.address) && !never.has(keyOf('media', keptRef(site.address)))) : [];
   const all = allFor === words;
   const cards: readonly (SiteResult | null)[] = sites.length === 0 ? Array.from({ length: oneRow }, () => null) : all ? sites : sites.slice(0, oneRow);
   const problem = answer !== null && 'problem' in answer ? answer.problem : null;

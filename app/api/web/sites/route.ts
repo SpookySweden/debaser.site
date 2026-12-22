@@ -1,4 +1,4 @@
-import { holdsAddress } from '../../../components/media-card/site-results';
+import { holdsAddress } from '../../../lib/web/link-shape';
 import { searchText } from '../../../lib/web/search';
 import { clientAddress } from '../../../lib/web/search/rate-limit';
 import { findSites } from '../../../lib/web/search/sites';
@@ -64,7 +64,7 @@ export async function POST(request: Request): Promise<Response> {
   // A pasted address is not words: it may be private, and is never handed to a search.
   const words = typeof q !== 'string' || holdsAddress(q) ? null : searchText(q);
   if (words === null) return json({ problem: 'refused' }, 400);
-  const over = overLimit(clientAddress(request.headers));
+  const over = await overLimit(clientAddress(request.headers));
   if (over !== null) return json({ problem: over }, 429);
   // `no-store`: Next keeps no copy of an address with somebody's words in it.
   return json(await findSites(words, { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }), signal: request.signal }));

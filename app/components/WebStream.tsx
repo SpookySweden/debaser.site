@@ -369,7 +369,8 @@ export default function WebStream() {
 
   /** Asks for the search's suggestion and related topics; a new search drops a late answer (`isCurrent`, the search hook's). */
   const askRelated = useCallback((asked: number, what: Shown, isCurrent: (asked: number) => boolean) => {
-    if (what.kind !== 'search' || what.query === '' || what.picked) return;
+    // Not for an address either: DID YOU MEAN would hand its words back as ordinary ones, which WEB would then send out.
+    if (what.kind !== 'search' || what.query === '' || what.picked || what.address) return;
     void loadRelated(what.query, what.filters.source === 'kino').then((answer) => {
       if (isCurrent(asked)) setRelated(answer);
     });
@@ -430,12 +431,9 @@ export default function WebStream() {
   }, [siteKey, siteSpot, catalogue.loading, list.shown.length]);
   const siteFilesTop = siteSpot.top !== false;
 
-  /** The box as it was last searched, for WEB: `shown` keeps only its words. */
-  const [searchedBox, setSearchedBox] = useState(draft);
   /** A box searched. Anything that runs a search leaves RECOMMENDED or DISCOVER, or its results would sit behind the list. */
   const restart = useCallback(
     (box: string) => {
-      setSearchedBox(box);
       setWebTurn((turn) => turn + 1);
       setPicked(null);
       restartSearch(box);
@@ -910,7 +908,7 @@ export default function WebStream() {
   const badgesOn = folded === null && !home && !art && picked === null && !originList;
   // WEB's pages: asked beside MEDIA's own search, only while its results are the list on the screen, and never waited for.
   const webOn = web && !home && !art && picked === null && !originWaiting && !originList;
-  const webNow = webAsk(shown, searchedBox);
+  const webNow = webAsk(shown);
   const sites = useSites(webOn ? webNow.words : null, webTurn);
   const sitesFound = sites.answer !== null && 'sites' in sites.answer && sites.answer.sites.length > 0;
   const emptyLine = empty && !failed ? (nothingOn ? 'NOTHING IS TURNED ON.' : emptyWords(sitesFound)) : null;

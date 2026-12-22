@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { layoutView, type MediaView } from '../../lib/web/media-view';
 import { PLATE } from '../../lib/ui/controls';
+import { keptRef } from '../../lib/recommender/history';
 import { explain } from '../../lib/ui/explain';
 import FeedbackKey from '../FeedbackKey';
 import { wordsIn } from '../ForYouParts';
@@ -109,7 +110,7 @@ export default function SiteCard({ site, view: shown, why, onOpen, onHide }: { s
               data-row-more
             >
               {openKey('menu')}
-              <FeedbackKey item={{ kind: 'media', ref: site.address, title: site.title, maker: '', words: wordsIn(site.title) }} why={why} onNotForMe={() => onHide(site)} inCard />
+              <FeedbackKey item={{ kind: 'media', ref: keptRef(site.address), title: site.title, maker: '', words: wordsIn(site.title) }} why={why} onNotForMe={() => onHide(site)} inCard />
               {site.says !== '' && grid ? (
                 <p dir="auto" className="w-full text-label text-ink wrap-anywhere" data-site-says>
                   {site.says}

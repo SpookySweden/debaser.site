@@ -87,7 +87,7 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
   {
     heading: 'THE WEB KEY ON MEDIA’S SEARCH',
     lines: [
-      'WEB, the key beside MEDIA’s search box, is off until you press it (or open an address with web=1 in it, as a shared search made with it on has). While it is on, the words you search for also go to an outside web search: Marginalia Search, or Wiby when Marginalia does not answer or finds nothing. The site’s server sends them, from its owner’s home connection, as words alone: never your address, your account, a cookie or anything else about you. An address you paste is never sent to them. With WEB off, neither is asked anything. This web search writes the words down nowhere and keeps no copy of the answer. (MEDIA’s own search, with WEB on or off, keeps the platforms’ answers on the server for up to a day, filed under the words, with nothing about who asked.) To stop the key being used as a free search engine, the server only counts, in its memory, how many web searches came from each internet address in the last day. No page that is found is fetched until you open it, in BROWSER (above). NOT FOR ME or MORE LIKE THIS on a page keeps its address and title in your private history, like on any other card.',
+      'WEB, the key beside MEDIA’s search box, is off until you press it (or open an address with web=1 in it, as a shared search made with it on has). While it is on, the words you search for also go to an outside web search: Marginalia Search, or Wiby when Marginalia does not answer or finds nothing. The site’s server sends them, from its owner’s home connection, as words alone: never your address, your account, a cookie or anything else about you. Those two services receive the words, may keep them under their own rules, and can see that the request comes from this site. What the site can tell is a web address or an email, whole or part of one, is not sent to them. With WEB off, MEDIA asks neither of them (BROWSER offers both among its search engines, and there the words go to the one you choose: above). The site itself writes the words of this web search down nowhere and keeps no copy of the answer. (MEDIA’s own search, with WEB on or off, keeps the platforms’ answers on the server for up to a day, filed under the words, with nothing about who asked.) To stop the key being used as a free search engine, the server counts them: in its memory, how many came from each internet address in the last minute; and in a small file that starts again each day, how many there were in all and in each of 4,096 numbered places. Your internet address decides which place yours is counted in, about a million addresses share each one, and neither your address nor your words are in that file. No page that is found is fetched until you open it, in BROWSER (above). NOT FOR ME or MORE LIKE THIS on a page keeps its address and title in your private history, like on any other card.',
     ],
   },
   {
@@ -133,7 +133,7 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
   },
   {
     heading: 'CHANGES',
-    lines: ['If what the site keeps changes, this page changes with it. Last changed 30 November 2026.'],
+    lines: ['If what the site keeps changes, this page changes with it. Last changed 22 December 2026.'],
   },
 ];
 

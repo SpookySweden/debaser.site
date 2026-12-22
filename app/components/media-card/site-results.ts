@@ -3,10 +3,9 @@
  * beside the box, as ORIGIN is, and not a word in it: the box is shared with screens that have no WEB (the queue, the dock's MEDIA
  * window, the phone), and RECENT keeps boxes, which must never switch WEB on by themselves. Off unless pressed; the address says `web=1`.
  */
-import { looksLikeLink } from '../../lib/web/link-shape';
 import type { Shown } from '../../lib/web/media-request';
 import { chipsOf, clearedChips, type SearchChip } from '../../lib/web/search-panel';
-import { authorsOf, parseWebSearch } from '../../lib/web/web-filters';
+import { authorsOf } from '../../lib/web/web-filters';
 import { readAddress } from '../../lib/seeing/address';
 
 /** One web page a search found: its address, its site's name, and what the source says of it. All plain text. */
@@ -51,21 +50,11 @@ export function withWeb(address: string, on: boolean): string {
 }
 
 /**
- * Whether some text holds an address, whole or part of one: `https://...`, `site.net/reset?token=...`, somebody's email. It may be private, so it is
- * never searched for on the web. Wider than `looksLikeLink`, which knows only the links MEDIA can play. A name alone (`node.js`) is words.
- */
-export function holdsAddress(text: string): boolean {
-  const link: boolean = looksLikeLink(text);
-  return link || text.split(/\s+/).some((part) => /:\/\//.test(part) || /^[^/?#]*\.[^/?#.]{2,}[/?#]./.test(part) || /^[^@]+@[^@]+\.[^@]+$/.test(part) || /^[^/]*:\d{2,5}(?:\/|$)/.test(part));
-}
-
-/**
  * What WEB asks for the search on screen: the words, or (null) nothing, with the line that says why. Only words somebody searched for: never
- * a pasted link, a word the page picked by itself, or a search under a filter no web page can answer.
- * `box`: the box as it was searched, because `shown` holds only its words, where an address can no longer be told from any others.
+ * a pasted link or any other address, a word the page picked by itself, or a search under a filter no web page can answer.
  */
-export function webAsk(shown: Shown, box: string): { words: string | null; line: string | null } {
-  if (shown.kind === 'link' || holdsAddress(parseWebSearch(box).text)) return { words: null, line: 'WEB SEARCHES FOR WORDS, NOT AN ADDRESS. BROWSER OPENS AN ADDRESS.' };
+export function webAsk(shown: Shown): { words: string | null; line: string | null } {
+  if (shown.kind === 'link' || (shown.kind === 'search' && shown.address === true)) return { words: null, line: 'WEB SEARCHES FOR WORDS, NOT AN ADDRESS. BROWSER OPENS AN ADDRESS.' };
   if (shown.kind !== 'search' || shown.picked === true) return { words: null, line: 'WEB IS ON. TYPE WORDS AND SEARCH TO FIND WEB PAGES.' };
   const { filters, query } = shown;
   const unfit = [
@@ -74,6 +63,9 @@ export function webAsk(shown: Shown, box: string): { words: string | null; line:
     ...(authorsOf(filters).length > 0 ? ['CREATOR'] : []),
     ...(filters.lang !== undefined ? ['LANGUAGE'] : []),
     ...(filters.live === true ? ['LIVE'] : []),
+    ...(filters.dur !== undefined ? ['LENGTH'] : []),
+    ...(filters.since !== undefined || filters.until !== undefined ? ['DATE'] : []),
+    ...(filters.lic !== undefined ? ['LICENCE'] : []),
   ];
   if (unfit.length > 0) return { words: null, line: `THE WEB WAS NOT ASKED: WEB PAGES CAN’T BE FILTERED BY ${unfit.join(' OR ')}.` };
   return query === '' ? { words: null, line: 'WEB IS ON. TYPE WORDS AND SEARCH TO FIND WEB PAGES.' } : { words: query, line: null };
