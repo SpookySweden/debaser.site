@@ -29,7 +29,7 @@ hour when HOME is lit; WHOLE's drive rolls in 13 notches, not 8, to reach the sa
 
 **What a visitor sees:** rolled in on an empty part of the web, a dotted line stands at the edge of the sky and points to the nearest lit
 galaxy, with its name and distance beside it in big letters: `DWARF GALAXY` / `3.1 BILLION LY` (`9-rolled-in-on-a-void.png`). Follow
-it with the arrow keys or by dragging; when a lit galaxy comes on the screen it goes (`10-a-lit-galaxy-in-view.png`). Before minute 15,
+it with the arrow keys; when a lit galaxy comes on the screen it goes (`10-a-lit-galaxy-in-view.png`). Before minute 15,
 when nothing is lit yet, it says `NEAREST THREAD`. How it behaves, and what to decide when HOME comes back: `BACK.md`.
 
 Galaxies have no names of their own, so the name is the kind, as the hover says it: DWARF, SPIRAL or GIANT GALAXY.
@@ -53,12 +53,12 @@ the 161 checks this can affect. The nine that were red:
 - `check-cyclical-prefetch`: green when run alone;
 - `check-cyclical-home-show`, `check-omega-rolls`: mended on `main` since, and green here now.
 
-After that the newest `main` was merged (41f7973b), which already held this work. On it only the six OMEGA map checks, the checks named
-above, the drive and the build were run again: all pass, and so does the typecheck.
+After that the newest `main` was merged (41f7973b), which already held this work. On it these were run again, and pass: six OMEGA map
+checks, `-chart-words`, `-prefetch`, `check-omega-rolls`, the light-way drive, the build and the typecheck. The other five reds of `main`'s were not run again.
 
 **Tests changed:** `drive-omega-home-off` reads ONE STORY's new corner line, which counts the screen's shape: a 16:9 screen shows 89% of the
 web's width when it opens on the whole web, as it always did.
 
 **Not proved, or left:** speed on Luke's own machines (here at most 2.3 ms of a frame, mostly 0.1 to 0.3). A lit galaxy under the
 ruler's strip on the right counts as on the screen, though it may be partly covered. The one-second hint from the pointer (`dive.ts`)
-still points to the nearest galaxy, lit or not, so for that second it can point another way than the line. The live site: nothing is merged.
+still points to the nearest galaxy, lit or not, so for that second it can point another way than the line. The live site: not looked at.
