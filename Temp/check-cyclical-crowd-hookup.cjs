@@ -431,7 +431,9 @@ function crowdCells(it, tag) {
   const { sb } = it.galaxy;
   const held = PW.addFree(sb, PW.PLANET, { x: heart.x + heart.r * 5, y: heart.y, z: heart.z }, { x: 0, y: 0, z: 0 }, 0.06, 0.3, 0.5, 0);
   ok(HEARTS.heartsOf(it.galaxy)[0].r === heart.r, '11: the heart is kept up');
-  sb.grab = { what: 'free', index: -1, body: held, depth: 100, vx: -heart.r * 0.6, vy: 0, vz: 0, lastX: 0, lastY: 0, moved: 100 };
+  // (TRUE BODIES, 2026-12-22: `vx` is the hand's, on the screen; in a visited system's ruler a far body moves that share of it (`handShare`), so the hand goes that much faster.)
+  const share = ST.handShare(it.galaxy, held);
+  sb.grab = { what: 'free', index: -1, body: held, depth: 100, vx: (-heart.r * 0.6) / share, vy: 0, vz: 0, lastX: 0, lastY: 0, moved: 100 };
   const aim = it.state.aimPath;
   const now = AP.AIM_CLOCK.now;
   AP.AIM_CLOCK.now = () => 0;

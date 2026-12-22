@@ -89,7 +89,7 @@ import {
   type Vec,
 } from './universe';
 import { gearOf, GIANT_MOONS_ROLLS, MOONS_ROLLS, RATIOS, seen, SUN_ROLLS, sunRamp, type Hang, type Ratios } from './stretch';
-import { GIANT_RADIUS, moonsOf, seenNear, type Anchor } from './spheres';
+import { GIANT_RADIUS, moonsOf, seenNear, SPHERE_SPAN, type Anchor } from './spheres';
 import {
   addFree,
   clearSandbox,
@@ -1128,6 +1128,7 @@ const FREE_SUN: Anchor = { id: -1, at: { x: 0, y: 0, z: 0 }, drawn: { x: 0, y: 0
 const FREE_OFFSET: Vec = { x: 0, y: 0, z: 0 };
 const FREE_OWN: Vec = { x: 0, y: 0, z: 0 };
 const FREE_SPHERES: Anchor[] = [FREE_SUN];
+const FREE_WORLD: Vec = { x: 0, y: 0, z: 0 };
 /**
  * G2 THE TRUE SUN: where a loose body of system `j` (a crash, a thrown or fallen world; `at` its place in the galaxy's numbers, written back)
  * is drawn in the frame: its offset from its sun widened by the sun's ramp as the worlds' are (so it keeps among them), and, where it comes
@@ -1153,6 +1154,29 @@ function widenFree(state: StarState, j: number, b: Free, at: Vec): void {
   FREE_OFFSET.x = dx;
   FREE_OFFSET.y = dy;
   FREE_OFFSET.z = dz;
+  // (And within a world's sphere, by that world as it is drawn: a comet strikes the world it flies to, not a place 52 times its last gap away.)
+  // (Not for what is in the hand: it is drawn under the hand, wherever that passes.)
+  let near = 1;
+  if (state.sb.how[j] === WHOLE && state.sb.grab?.body !== b) {
+    const gear = gearOfSystem(state, j, RATIOS.SUN);
+    for (let p = 0; p < system.planets.length; p += 1) {
+      const planet = system.planets[p];
+      if (planet.gone === true || b.of === j * 16 + p) continue;
+      const radius = planet.radius * size;
+      placeOnOrbit(planet, simTime(state), FREE_WORLD);
+      const gap = Math.hypot(dx - FREE_WORLD.x, dy - FREE_WORLD.y, dz - FREE_WORLD.z);
+      if (gap >= (radius + b.r * size) * SPHERE_SPAN) continue;
+      const a = (FREE_SPHERES[near] ??= { id: 0, at: { x: 0, y: 0, z: 0 }, drawn: { x: 0, y: 0, z: 0 }, radius: 0, reach: 0 });
+      const out = sunRamp(Math.hypot(FREE_WORLD.x, FREE_WORLD.y, FREE_WORLD.z), sunR, gear);
+      a.id = p;
+      [a.at.x, a.at.y, a.at.z] = [FREE_WORLD.x, FREE_WORLD.y, FREE_WORLD.z];
+      [a.drawn.x, a.drawn.y, a.drawn.z] = [sx + FREE_WORLD.x * out, sy + FREE_WORLD.y * out, sz + FREE_WORLD.z * out];
+      a.radius = a.reach = radius;
+      near += 1;
+    }
+  }
+  // (Those past `near` are a last call's: too far off to pull.)
+  for (let n = near; n < FREE_SPHERES.length; n += 1) FREE_SPHERES[n].at.x = Infinity;
   seenNear(FREE_OWN, FREE_OFFSET, b.r * size, -2, FREE_SPHERES, 1, at);
 }
 /** G2: a dot of a planet's orbit, where the stretch draws it. */
@@ -1259,6 +1283,87 @@ export function freePlace(state: StarState, b: Vec | Free, out: Vec = FREE_PLACE
   out.y = b.y;
   out.z = b.z;
   if ('kind' in b && b.kind === PLANET && b.of !== undefined && sunIn(state) !== 1) widenFree(state, b.of >> 4, b, out);
+  return out;
+}
+
+/** A bare point asked about as a loose thing of no size and no system. */
+const POINT: Free = { kind: HOLE, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, m: 0, r: 0, tone: 0, heat: 0, lx: 0, ly: 0, lz: 0, alive: true, sx: 0, sy: 0, sr: 0 };
+const DRAWN_ROUND: Vec = { x: 0, y: 0, z: 0 };
+/**
+ * TRUE BODIES: where a loose body (or a bare point: a crash's place, a line's dot) is drawn, in the numbers of `state.camera`, into `out`: in a system's own
+ * ruler by the very sum the picture uses (`freeInFrame`), so what is projected or flown to from outside the drawing lands where the body is seen. Out in
+ * the galaxy's ruler, and with the gear off, its own place.
+ */
+export function seenPlace(state: StarState, b: Vec | Free, out: Vec): Vec {
+  const body = 'kind' in b ? b : POINT;
+  [out.x, out.y, out.z] = [b.x, b.y, b.z];
+  const ruler = state.ruler;
+  if (ruler.of < 0 || ruler.g === 1) return out;
+  Object.assign(DRAWN_ROUND, rulerAt(state, ruler.of));
+  freeInFrame(state, body, out, DRAWN_ROUND, ruler.g, ruler.of);
+  return out;
+}
+const UNDRAWN: Vec = { x: 0, y: 0, z: 0 };
+const UNDRAWN_SUN: Vec = { x: 0, y: 0, z: 0 };
+/** The sun a loose body is drawn round in this ruler: its own system's (a planet let loose), else the ruler's; its place, and into `UNDRAWN_SUN` where that is drawn. */
+function drawnRound(state: StarState, body: Free): Vec {
+  const k = body.kind === PLANET && body.of !== undefined ? body.of >> 4 : state.ruler.of;
+  const [system, off] = [state.systems[k], state.sb.off];
+  const sun = { x: system.x + off[k * 3], y: system.y + off[k * 3 + 1], z: system.z + off[k * 3 + 2] };
+  inFrameOf(state, sun.x, sun.y, sun.z, k, UNDRAWN_SUN);
+  return sun;
+}
+/** Whether what the hand holds has to be taken back through the widening: in a system's own ruler with the true width on. */
+const handWidened = (state: StarState): boolean => state.ruler.of >= 0 && state.ruler.g !== 1 && sunIn(state) !== 1;
+/**
+ * TRUE BODIES: `seenPlace` backwards: `at`, a place under the hand in a system's own ruler, becomes the place `body` (null: a bare point) has to be at to be
+ * drawn there. Returns that place's distance from the sun over the drawn one's: what a speed of the hand is times that, to look as fast. 1, and `at` as it
+ * was, with the true width off or out in the galaxy's ruler.
+ */
+export function fromDrawn(state: StarState, body: Free | null, at: Vec): number {
+  if (!handWidened(state)) return 1;
+  const held = body ?? POINT;
+  const sun = drawnRound(state, held);
+  const [cx, cy, cz] = [UNDRAWN_SUN.x, UNDRAWN_SUN.y, UNDRAWN_SUN.z];
+  const [dx, dy, dz] = [at.x - cx, at.y - cy, at.z - cz];
+  const away = Math.hypot(dx, dy, dz);
+  if (!(away > 1e-9)) return 1;
+  Object.assign(DRAWN_ROUND, rulerAt(state, state.ruler.of));
+  // (A thing is never drawn nearer its sun than it is, and farther the farther it is: halved in on.)
+  let [least, most] = [0, 1];
+  for (let n = 0; n < 30; n += 1) {
+    const share = (least + most) / 2;
+    [UNDRAWN.x, UNDRAWN.y, UNDRAWN.z] = [sun.x + dx * share, sun.y + dy * share, sun.z + dz * share];
+    freeInFrame(state, held, UNDRAWN, DRAWN_ROUND, state.ruler.g, state.ruler.of);
+    if (Math.hypot(UNDRAWN.x - cx, UNDRAWN.y - cy, UNDRAWN.z - cz) < away) least = share;
+    else most = share;
+  }
+  [at.x, at.y, at.z] = [sun.x + dx * most, sun.y + dy * most, sun.z + dz * most];
+  return most;
+}
+/** The same share for a body where it is now (`fromDrawn`'s): a throw's speed on the screen, times this, is its speed. */
+export function handShare(state: StarState, body: Free): number {
+  if (!handWidened(state)) return 1;
+  const sun = drawnRound(state, body);
+  seenPlace(state, body, UNDRAWN);
+  const drawn = Math.hypot(UNDRAWN.x - UNDRAWN_SUN.x, UNDRAWN.y - UNDRAWN_SUN.y, UNDRAWN.z - UNDRAWN_SUN.z);
+  const own = Math.hypot(body.x - sun.x, body.y - sun.y, body.z - sun.z);
+  return drawn > 1e-9 && own > 1e-9 ? Math.min(1, own / drawn) : 1;
+}
+/**
+ * TRUE BODIES: a moon of world `p` of system `k` at `moon`, its world at `world` (both today's places), as the picture draws it, into `out`: its world out by the
+ * sun's ramp, itself out from its world by the moons' (`stretched`, in the frame): a sinking moon's press, rail and mark.
+ */
+export function moonDrawn(state: StarState, world: Vec, moon: Vec, k: number, p: number, out: Vec): Vec {
+  const [system, off] = [state.systems[k], state.sb.off];
+  const [sx, sy, sz] = [system.x + off[k * 3], system.y + off[k * 3 + 1], system.z + off[k * 3 + 2]];
+  const orbit = { x: world.x - sx, y: world.y - sy, z: world.z - sz };
+  const hung = { x: moon.x - world.x, y: moon.y - world.y, z: moon.z - world.z };
+  inFrameOf(state, sx, sy, sz, k, out);
+  const was = IN_FRAME.on;
+  IN_FRAME.on = true;
+  stretched(state, system, system.planets[p], out.x, out.y, out.z, orbit, hung, out);
+  IN_FRAME.on = was;
   return out;
 }
 
@@ -2088,6 +2193,8 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
         const left = n % 2 === 0;
         underScreen(camera, state.w, state.h, left ? -state.w * 0.1 : state.w * 1.1, state.h * (0.15 + random() * 0.7), depth * (0.8 + random() * 0.4), from);
         underScreen(camera, state.w, state.h, state.w * (0.3 + random() * 0.4), state.h * (0.3 + random() * 0.4), depth, to);
+        fromDrawn(state, null, from);
+        fromDrawn(state, null, to);
         const dx = to.x - from.x;
         const dy = to.y - from.y;
         const dz = to.z - from.z;
@@ -2168,7 +2275,7 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       // while there are others; nor ever one its sun has swallowed.
       if (state.features.omega) {
         let room = 1.1;
-        const skim = Math.max(sizeOf(state, values), FOLLOW_SKIM_SIZE);
+        const skim = sunIn(state) === 1 ? sizeOf(state, values) : Math.max(sizeOf(state, values), FOLLOW_SKIM_SIZE);
         for (let n = 0; n < planets; n += 1) if (!swallowed(state, visit.system, n, values, 1.6, skim)) room = 1.6;
         while (next >= 0 && swallowed(state, visit.system, next, values, room, skim)) next = next + 1 < planets ? next + 1 : -1;
       }
@@ -2818,8 +2925,11 @@ function pressPower(state: StarState, x: number, y: number, values: Values, powe
         if (body.kind === SUN) novaFree(sb, body, random);
         return true;
       }
-      seenAt(state, body.x, body.y, body.z, seen);
-      take(state, 'free', -1, body, Math.max(1, depthOf(camera, seen)), x, y, seen, body);
+      // (TRUE BODIES: held where it is drawn; `holdStep` takes the hand's place back through the widening.)
+      const widened = handWidened(state);
+      if (widened) seenPlace(state, body, seen);
+      else seenAt(state, body.x, body.y, body.z, seen);
+      take(state, 'free', -1, body, Math.max(1, depthOf(camera, seen)), x, y, seen, widened ? seen : body);
       return true;
     }
     const k = sunUnder(state, values, x, y, Math.max(6, state.visit !== null ? state.sunR + 2 : 0));
@@ -2841,19 +2951,22 @@ function pressPower(state: StarState, x: number, y: number, values: Values, powe
   underScreen(camera, w, h, x, y, depth, seen);
   [real.x, real.y, real.z] = [seen.x, seen.y, seen.z];
   toUniverse(state, real);
+  // (TRUE BODIES: made where it will be DRAWN under the hand; the hand's own numbers go on being the drawn ones.)
+  const put = { ...real };
+  fromDrawn(state, null, put);
   const still = { x: 0, y: 0, z: 0 };
   switch (power) {
     case 'sun':
-      take(state, 'free', -1, addFree(sb, SUN, real, still, 1.6, 0.8, random(), 0.3 + random() * 0.7), depth, x, y, seen, real);
+      take(state, 'free', -1, addFree(sb, SUN, put, still, 1.6, 0.8, random(), 0.3 + random() * 0.7), depth, x, y, seen, real);
       return true;
     case 'planet':
-      take(state, 'free', -1, addFree(sb, PLANET, real, still, 0.06, 0.25 + random() * 0.3, random(), 0), depth, x, y, seen, real, true);
+      take(state, 'free', -1, addFree(sb, PLANET, put, still, 0.06, 0.25 + random() * 0.3, random(), 0), depth, x, y, seen, real, true);
       return true;
     case 'hole':
-      take(state, 'free', -1, addFree(sb, HOLE, real, still, 25, 1.2, 0, 0), depth, x, y, seen, real);
+      take(state, 'free', -1, addFree(sb, HOLE, put, still, 25, 1.2, 0, 0), depth, x, y, seen, real);
       return true;
     case 'well':
-      sb.well = { x: real.x, y: real.y, z: real.z };
+      sb.well = { x: put.x, y: put.y, z: put.z };
       take(state, 'well', -1, null, depth, x, y, seen, real);
       return true;
     default:
@@ -2884,15 +2997,21 @@ function holdStep(state: StarState, values: Values, env: EngineEnv): void {
   const y = handAt.y + grab.shiftY;
   const z = handAt.z + grab.shiftZ;
   if (grab.body !== null) {
-    [grab.body.x, grab.body.y, grab.body.z] = [x, y, z];
-    [grab.body.vx, grab.body.vy, grab.body.vz] = [grab.vx, grab.vy, grab.vz];
+    [handAt.x, handAt.y, handAt.z] = [x, y, z];
+    const share = fromDrawn(state, grab.body, handAt);
+    [grab.body.x, grab.body.y, grab.body.z] = [handAt.x, handAt.y, handAt.z];
+    [grab.body.vx, grab.body.vy, grab.body.vz] = [grab.vx * share, grab.vy * share, grab.vz * share];
   } else if (grab.what === 'system') {
     const k = grab.index;
     const system = state.systems[k];
     [sb.off[k * 3], sb.off[k * 3 + 1], sb.off[k * 3 + 2]] = [x - system.x, y - system.y, z - system.z];
     [sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2]] = [grab.vx, grab.vy, grab.vz];
     if (!sb.moving.includes(k)) sb.moving.push(k);
-  } else sb.well = { x, y, z };
+  } else {
+    [handAt.x, handAt.y, handAt.z] = [x, y, z];
+    fromDrawn(state, null, handAt);
+    sb.well = { x: handAt.x, y: handAt.y, z: handAt.z };
+  }
 }
 
 /** A throw is the hand's speed, a little more. Read by CYCLICAL OMEGA's aim path (where a held body flies if let go now). */
@@ -2902,9 +3021,11 @@ function letGo(state: StarState, values: Values): void {
   const sb = state.sb;
   const grab = sb.grab as Grab;
   sb.grab = null;
-  const vx = grab.vx * THROW;
-  const vy = grab.vy * THROW;
-  const vz = grab.vz * THROW;
+  // (TRUE BODIES: as fast as the hand on the screen, which is that much slower among orbits drawn wider: `handShare`.)
+  const thrown = grab.body === null ? THROW : THROW * handShare(state, grab.body);
+  const vx = grab.vx * thrown;
+  const vy = grab.vy * thrown;
+  const vz = grab.vz * thrown;
   if (grab.what === 'well') {
     sb.well = null;
     return;
@@ -4631,7 +4752,23 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       plain += 1;
       bend(hole.x, hole.y, hole.z, hole.r, true, loose ? k : -1);
     }
-    for (const b of state.sb.free) if (b.kind === HOLE) bend(b.x, b.y, b.z, b.r, false);
+    for (const b of state.sb.free) {
+      if (b.kind !== HOLE) continue;
+      if (state.ruler.of < 0 || state.ruler.g === 1) {
+        bend(b.x, b.y, b.z, b.r, false);
+        continue;
+      }
+      // (TRUE BODIES: in a system's own ruler the sky is bent where the hole is DRAWN, by the real camera, whose depths are the frame's already.)
+      seenPlace(state, b, at);
+      project(realCamera, at.x, at.y, at.z, w, h, where);
+      const ring = ((b.r * size * focal) / where.depth) * LENS.ring;
+      if (where.depth < NEAR_PLANE || where.depth / state.ruler.g > far || where.sx < -ring * 4 || where.sx > w + ring * 4 || where.sy < -ring * 4 || where.sy > h + ring * 4) continue;
+      lensX.push(where.sx);
+      lensY.push(where.sy);
+      lensRing.push(ring);
+      lensDepth.push(Math.fround(where.depth));
+      lensDisc.push(0);
+    }
     if (lensX.length > 1) capLenses(w, h);
   }
   laterAt.length = 0;
@@ -5617,10 +5754,8 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   handedTo(-Infinity);
   for (let k = 0; k < backAt.length; k += 1) if (pixels[backAt[k]] === 0) pixels[backAt[k]] = backCol[k];
   if (sb.touched) {
-    state.camera = gcam;
-    drawSparks(state, pixels, (tone) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.floor(tone * SUN_HEAT.length) % SUN_HEAT.length]) : fromSet(tone)));
+    drawSparks(state, pixels, gcam, (tone) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.floor(tone * SUN_HEAT.length) % SUN_HEAT.length]) : fromSet(tone)));
     drawFlashes(state, pixels, (heat) => sunColour(heat, heat), white);
-    state.camera = realCamera;
   }
   // AFTERGLOW before the near dust: the dust already draws its own speed streaks, and glowing those turned a RUSH into a web
   // of lines (the first look renders, STARFIELDPLUS-3 step 5), so the dust is drawn over the glow and never kept in it.
@@ -5904,16 +6039,21 @@ function holeDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
 }
 
 /** The sparks of what blew apart or was swallowed: dots flying out, fading as they go. */
-function drawSparks(state: StarState, pixels: Uint32Array, colourOf: (tone: number) => number): void {
-  const { w, h, camera } = state;
+function drawSparks(state: StarState, pixels: Uint32Array, gcam: Camera, colourOf: (tone: number) => number): void {
+  const { w, h, camera, ruler } = state;
+  // (TRUE BODIES: in a system's own ruler, one near its sun among its worlds as they are drawn; the rest by the galaxy's camera, as the galaxy is.)
+  const sun = ruler.of >= 0 && ruler.g !== 1 ? { ...rulerAt(state, ruler.of) } : null;
+  const near = sun === null ? 0 : state.systems[ruler.of].reach * LOOSE_OUT + 2;
   const black = pixel(0, 0, 0);
   const s = state.sb.sparks;
   for (let n = 0; n < MOST_SPARKS; n += 1) {
     const i = n * 8;
     const life = s[i + 6];
     if (life <= 0) continue;
-    seenAt(state, s[i], s[i + 1], s[i + 2], at);
-    project(camera, at.x, at.y, at.z, w, h, where);
+    const own = sun !== null && Math.hypot(s[i] - sun.x, s[i + 1] - sun.y, s[i + 2] - sun.z) < near;
+    if (own) inFrameDrawn(state, s[i], s[i + 1], s[i + 2], ruler.of, at);
+    else seenAt(state, s[i], s[i + 1], s[i + 2], at);
+    project(own ? camera : gcam, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE || where.sx < 0 || where.sx >= w || where.sy < 0 || where.sy >= h) continue;
     pixels[Math.floor(where.sy) * w + Math.floor(where.sx)] = mix(black, colourOf(s[i + 7]), Math.min(1, life / 1.5) * 0.95);
   }
@@ -5930,16 +6070,29 @@ function dottedRing(pixels: Uint32Array, w: number, h: number, cx: number, cy: n
   }
 }
 
+/** How much wider a flash is drawn in a system's own ruler: its gear for one on that sun and as wide as its system (a nova), 1 for any other. */
+function flashWide(state: StarState, f: Vec & { size: number }): number {
+  const k = state.ruler.of;
+  const [system, off] = [state.systems[k], state.sb.off];
+  if (f.size < system.reach || Math.hypot(f.x - system.x - off[k * 3], f.y - system.y - off[k * 3 + 1], f.z - system.z - off[k * 3 + 2]) > system.radius * 2) return 1;
+  return sunIn(state) === 1 ? 1 : gearOfSystem(state, k, sunIn(state));
+}
+
 /** Flashes (a ring growing and fading, white at its heart for a moment) and the gravity well (rings drawn in toward the hand). */
 function drawFlashes(state: StarState, pixels: Uint32Array, colourOf: (heat: number) => number, white: number): void {
   const { w, h, camera, sb } = state;
   const black = pixel(0, 0, 0);
+  const own = state.ruler.of >= 0 && state.ruler.g !== 1;
   for (const f of sb.flashes) {
-    seenAt(state, f.x, f.y, f.z, at);
+    // (TRUE BODIES: where the bodies that met are drawn.)
+    if (own) seenPlace(state, f, at);
+    else seenAt(state, f.x, f.y, f.z, at);
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE) continue;
     const k = f.age / 1.6;
-    const r = (f.size * (0.1 + 0.9 * Math.sqrt(k)) * camera.focal) / where.depth;
+    // (A sun's own flash, as wide as its system, goes as wide as its orbits are drawn.)
+    const wide = own ? flashWide(state, f) : 1;
+    const r = (f.size * wide * (0.1 + 0.9 * Math.sqrt(k)) * camera.focal) / where.depth;
     if (r > w + h) continue;
     if (f.age < 0.15) {
       const core = Math.min(120, r * 0.6);
@@ -5953,7 +6106,8 @@ function drawFlashes(state: StarState, pixels: Uint32Array, colourOf: (heat: num
     dottedRing(pixels, w, h, where.sx, where.sy, r, mix(black, colourOf(f.heat), (1 - k) * 0.9));
   }
   if (sb.well !== null) {
-    seenAt(state, sb.well.x, sb.well.y, sb.well.z, at);
+    if (own) seenPlace(state, sb.well, at);
+    else seenAt(state, sb.well.x, sb.well.y, sb.well.z, at);
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE) return;
     for (let ring = 0; ring < 3; ring += 1) {

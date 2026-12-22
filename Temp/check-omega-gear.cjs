@@ -25,8 +25,8 @@ const PLANTS = {
   'one-gear': ['sim.ts', '      state.gear[k] = gearHere;', '      state.gear.fill(gearHere);', /GEAR: EVERY SYSTEM/],
   'marks-at-full': ['sim.ts', 'gearOfSystem(state, k, sun));\n    return inFrameOf(state, sx + dx * s', 'sun);\n    return inFrameOf(state, sx + dx * s', /GEAR: THE SEAM/],
   'surface-ramp': ['stretch.ts', 'if (!(r > sunRadius)) return 1;', 'if (!(r > sunRadius)) return sun;', /GEAR: A BODY'S SIZE/],
-  // PARKED (OPEN, 2026-12-19): the dotted orbits left at today's places (this plant) is NOT caught by the pixel claim below: with the plant the cells the orbits add still reach out as far as the world; the dot pixels probably come from another path (RT2's wake/arc loop or the layers) than the line this plant edits. Find where the drawn dots come from (a debug count/positions export from the dot loop), then put the plant back.
-  // 'orbits-not-widened': ['sim.ts', 'if (sunIn(state) === 1) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);', 'if (true) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);', /GEAR: THE ORBITS GROW/],
+  // (2026-12-22: the dots are drawn by the readable sky's loop, BEACONS on, as shipped; the plant of 2026-12-19 edited the other loop's line, which draws nothing then.)
+  'orbits-not-widened': ['sim.ts', '            stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);\n            project(camera, orbitDot.x, orbitDot.y, orbitDot.z, w, h, where);\n            [ringX[d]', '            project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);\n            [ringX[d]', /GEAR: THE ORBITS GROW/],
   'worlds-not-widened': ['stretch.ts', 'const s = sunRamp(ro, sun.radius, k.SUNGEAR ?? k.SUN);', 'const s = 1;', /GEAR: THE FIRST WORLD/],
   'clock': ['sim.ts', '      state.gear[k] = gearHere;', '      state.gear[k] = gearHere * (1 + 0.05 * Math.sin(state.t * 3));', /GEAR: NO CLOCK/],
 };
