@@ -20,12 +20,12 @@ const { execFileSync } = require('node:child_process');
 const APP = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus');
 const PLANT = process.env.GEAR_PLANT || '';
 const PLANTS = {
-  'held-by-the-hand': ['sim.ts', 'const share = fromDrawn(state, grab.body, handAt);', 'const share = 1;', /HAND:/],
-  'held-sticks-to-worlds': ['sim.ts', ' && state.sb.grab?.body !== b) {', ') {', /HAND:/],
-  'thrown-too-fast': ['sim.ts', 'const thrown = grab.body === null ? THROW : THROW * handShare(state, grab.body);', 'const thrown = THROW;', /THROW:/],
-  'no-world-pulls': ['sim.ts', 'if (gap >= (radius + b.r * size) * SPHERE_SPAN) continue;', 'if (gap >= 0) continue;', /STRIKE:/],
-  'flight-to-the-old-place': ['crash-go.ts', 'const a = aAt === null ? null : seen(aAt);\n  const b = bAt === null ? null : seen(bAt);', 'const a = aAt;\n  const b = bAt;', /FLIGHT:/],
-  'flash-at-the-old-place': ['sim.ts', 'if (own) seenPlace(state, f, at);', 'if (own) seenAt(state, f.x, f.y, f.z, at);', /FLASH:/],
+  'held-by-the-hand': ['starfieldplus/sim.ts', 'const share = fromDrawn(state, grab.body, handAt);', 'const share = 1;', /HAND:/],
+  'held-sticks-to-worlds': ['starfieldplus/sim.ts', ' && state.sb.grab?.body !== b) {', ') {', /HAND:/],
+  'thrown-too-fast': ['starfieldplus/sim.ts', 'const thrown = grab.body === null ? THROW : THROW * handShare(state, grab.body);', 'const thrown = THROW;', /THROW:/],
+  'no-world-pulls': ['starfieldplus/sim.ts', 'if (gap >= (radius + b.r * size) * SPHERE_SPAN) continue;', 'if (gap >= 0) continue;', /STRIKE:/],
+  'flight-to-the-old-place': ['cyclical/crash-go.ts', 'const a = aAt === null ? null : seen(aAt);\n  const b = bAt === null ? null : seen(bAt);', 'const a = aAt;\n  const b = bAt;', /FLIGHT:/],
+  'flash-at-the-old-place': ['starfieldplus/sim.ts', 'if (own) seenPlace(state, f, at);', 'if (own) seenAt(state, f.x, f.y, f.z, at);', /FLASH:/],
 };
 
 if (process.env.GEAR_CHILD !== '1') {
@@ -58,7 +58,7 @@ const load = (file) => {
   if (cache.has(file)) return cache.get(file).exports;
   let source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   const plant = PLANTS[PLANT];
-  if (plant !== undefined && path.basename(file) === plant[0]) {
+  if (plant !== undefined && file.replace(/\\/g, '/').endsWith(`backdrops/${plant[0]}`)) {
     assert.equal(source.split(plant[1]).length, 2, `the plant ${PLANT} finds its place`);
     source = source.replace(plant[1], plant[2]);
   }
