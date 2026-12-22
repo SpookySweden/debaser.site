@@ -191,7 +191,7 @@ async function recommend(page) {
   await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'THREAD' }).first().click();
   await page.waitForURL(/\/forum/, { timeout: 45000, waitUntil: 'commit' });
-  await page.locator('#forum-thread-list article [data-thing-chip]').first().waitFor({ timeout: 30000 });
+  await page.locator('#forum-thread-list article').first().waitFor({ timeout: 30000 });
   await sleep(1000);
   return page.evaluate(() => JSON.parse(localStorage.getItem('debaser.forum.ugc.v2')).threads.find((thread) => thread.anchor.id.startsWith('recommendation:mock')).id);
 }
@@ -328,8 +328,8 @@ async function signout(browser) {
   await toggle(page, 'mine');
   check((await settled(page, 'mine')).includes(MINE), 'read while signed in');
   await page.locator('[data-dock-key="account"]').click();
-  await page.locator('[data-dock-window="account"]').getByRole('button', { name: /SIGN OUT/ }).first().click();
-  await page.locator('[data-dock-window="account"]').getByText(/LOG IN/).first().waitFor();
+  await page.locator('[data-account-window-sign-out]').click();
+  await page.locator('[data-account-window-who="guest"]').waitFor();
   const words = await settled(page, 'mine', 'gone');
   check(words === 'DOC GONE, OR NOT OPEN TO YOU.' && !(await page.content()).includes(MINE), 'signed out with the post still open: nothing of it is left', words);
   await context.close();
