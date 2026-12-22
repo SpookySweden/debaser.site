@@ -7,6 +7,7 @@ import { newMoments } from './moments';
 import { newEye } from './zoomfx';
 import { FARSKY, makeSky } from './starsky';
 import { newGovernor } from './skydial';
+import { makeStorms } from './storms';
 import { type Hole, MOST_SYSTEMS, type StarSystem, aimCamera, makeHoles, makeUniverse, newCamera, seeded } from './universe';
 import { DWARF, WHOLE, newSandbox } from './powers';
 import { DUST_BOX, MOST_DUST, MOST_PICKED, MOST_STARS, type StarState, type StarWorld } from './state';
@@ -97,7 +98,9 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     // (What keeps its own pace, the twinkle and the like, still begins at nought.)
     heldT: 0 - now,
     heldClock: 0 - now,
+    heldAir: 0 - now,
     weather: makeWeather(),
+    storms: makeStorms(),
     wheelOut: -1,
     moments: newMoments(),
     atlas: new Uint8Array(MOST_SYSTEMS),

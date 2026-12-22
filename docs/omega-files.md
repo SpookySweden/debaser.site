@@ -48,6 +48,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `hands-picks.ts` | what is under the pointer; clicks and the wheel | CLICK A STAR, MARK AND GO |
 | `hands.ts` | taking hold, throwing, POWERS | |
 | `keys.ts` | the action buttons and keys | |
+| `storms.ts` | the storms you can follow: finding, naming, ringing and riding them (`docs/lanes/storms.md`; its weather is `climate.ts`) | a storm that turns, feeds itself, darkens the sky |
 | `hear.ts` | what SKY SOUND and SPACE SOUND read | |
 
 ## What it is seen through

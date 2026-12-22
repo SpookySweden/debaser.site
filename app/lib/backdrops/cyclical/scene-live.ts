@@ -162,6 +162,7 @@ export function putBack(galaxy: StarState, saved: SavedGalaxy, bodies: unknown):
   galaxy.simT = saved.t;
   // (ONE WORLD CLOCK: its days and weather with it; one saved before had none of its own, and takes its orbits'.)
   galaxy.heldT = 0 - saved.t;
+  galaxy.heldAir = 0 - saved.t;
   galaxy.heldClock = galaxy.clock - (saved.day ?? saved.t);
   galaxy.along = saved.along;
   for (const row of saved.systems) {

@@ -1,7 +1,7 @@
 import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
-import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type Species } from './rails';
+import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type HolePlaces, type Species } from './rails';
 import { sizeStepOf, traitsOf } from './sim';
 import { HOME } from './home-switch';
 import { buildSteps, finishBuild, homeAhead, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
@@ -85,7 +85,7 @@ export type Galaxy = { seed: number; systems: StarSystem[]; holes: Hole[]; span:
 const SPECS = new Map<number, GalaxySpec>();
 
 /** What the galaxy of dot `i` of `matter` (seed `seed`) is, from its place in `cycle`'s web: home, a knot's seat, or by its place. */
-export function specOfDot(cycle: Cycle, matter: Species, i: number, seed: number): GalaxySpec {
+export function specOfDot(cycle: Cycle & HolePlaces, matter: Species, i: number, seed: number): GalaxySpec {
   if (seed === HOME_SEED) return { kind: 'spiral', heart: HOME_HEART, home: true };
   const places = placesOf(cycle);
   const at = patchIndexOf(matter.qx[i], matter.qy[i]);

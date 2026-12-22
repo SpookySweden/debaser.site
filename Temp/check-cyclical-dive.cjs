@@ -930,7 +930,7 @@ const rolledOut = (state, values, env, most = 80) => {
   const p95 = sorted[Math.floor(sorted.length * 0.95)];
   console.log(`  hand-over at ${W} x ${H} cells: median ${sorted[Math.floor(sorted.length / 2)].toFixed(2)} ms, 95th ${p95.toFixed(2)} ms, worst ${sorted.at(-1).toFixed(2)} ms`);
   // CYCLICAL_SPEED=off (a run beside other work, when the claims are wanted and not the speed): said, not held.
-  if (process.env.CYCLICAL_SPEED === 'off' || ON_SERVER) console.log(`  SPEED NOT HELD (${ON_SERVER ? 'never measured on SERVER' : 'CYCLICAL_SPEED=off'})`);
+  if (process.env.CYCLICAL_SPEED === 'off' || process.env.CYCLICAL_SPEED === 'arrived' || ON_SERVER) console.log(`  SPEED NOT HELD (${ON_SERVER ? 'never measured on SERVER' : `CYCLICAL_SPEED=${process.env.CYCLICAL_SPEED}`})`);
   else ok(p95 < 12, `the hand-over's frames inside 12 ms (95th ${p95.toFixed(2)} ms)`);
 }
 
@@ -1102,7 +1102,7 @@ const rolledOut = (state, values, env, most = 80) => {
     ok(homes > 0 && ['UNLIT', 'YOUNG', 'BURNING', 'FADING', 'RED GLOW'].every((word) => words.has(word)) && !words.has('SPENT'), `and every stage was seen, and HOME (${[...words].join(', ')}; ${homes})`);
   }
   ok(found.size >= 5, `dots of ${found.size} stages through the cycle (${[...found.keys()].join(', ')})`);
-  const lay = (stage, age) => P.phaseLayer({ stage, age, home: false, pointB: false }, v);
+  const lay = (stage, age) => P.phaseLayer({ stage, age: O.steppedAge(age), home: false, pointB: false }, v);
   const looks = new Map();
   for (const [stage, { dot, f }] of found) {
     at(f);
@@ -2510,7 +2510,7 @@ const rolledOut = (state, values, env, most = 80) => {
 
 // 16. OMEGA-STRUCTURE part 8 HOOK-UP: the corner label's readings from the galaxy (kind, width, heart, then from the heart and to the
 // next sun at a visit, AU at a planet), TO THE HEART (a court sun with the heart in view; nothing in a dwarf or out in the cosmos),
-// and the galaxy's frames at a landing, at the court and at the pull-back's end inside 8 / 12 ms (SERVER; CYCLICAL_SPEED=off says
+// and the galaxy's frames at a landing and at the pull-back's end inside 8 / 12 ms, at the court and on the way out inside 17 / 22 (SERVER; CYCLICAL_SPEED=off says
 // instead of holding).
 {
   const v = omegaValues({});
@@ -2654,7 +2654,7 @@ const rolledOut = (state, values, env, most = 80) => {
   }
   ST_STRUCT.HOME_ISLANDS.on = false;
 
-  // Frames: a landing, the court, the pull-back's end (the camera drawn back with WIDE).
+  // Frames: a landing, the court, the way out from it and the pull-back's end (the camera drawn back with WIDE).
   const frames = (state, count) => {
     const times = [];
     for (let n = 0; n < count; n += 1) {
@@ -2678,13 +2678,19 @@ const rolledOut = (state, values, env, most = 80) => {
     for (let n = 0; n < 200; n += 1) engine.step(landing, v, env);
     timed.push(['the court', frames(landing, 150)]);
     for (let k = 0; k < 3 && landing.galaxy.visit !== null; k += 1) engine.action(landing, 'wide', v, env);
+    // (Two views, not one, 2026-12-22: until then these first pictures, beside the hole still, were held as the pull-back's end. They are the way out, and
+    // held as the hole's own view is, the court's: a WIDER limit than they had. The end is held once it is reached, to the limits it always had.)
+    timed.push(['the way out, beside the hole', frames(landing, 150)]);
+    for (let n = 0; n < 200; n += 1) engine.step(landing, v, env);
     timed.push(["the pull-back's end", frames(landing, 150)]);
   }
   CARE.on = false;
   for (const [what, t] of timed) {
     console.log(`  ${what} at ${HW} x ${HH}: median ${t.median.toFixed(2)} ms, 95th ${t.p95.toFixed(2)} ms`);
     // (The court is round the giant hole, which fills the view there: OMEGA GRAND, 2026-12-11.)
-    const [middle, most] = what === 'the court' ? [17, 22] : [8, 12];
+    const [middle, most] = /court|hole/.test(what) ? [17, 22] : [8, 12];
+    // (CYCLICAL_SPEED=arrived holds that one view alone: mutate-dive's planted slow galaxy must turn it red and no other.)
+    if (process.env.CYCLICAL_SPEED === 'arrived' && what !== "the pull-back's end") continue;
     if (process.env.CYCLICAL_SPEED !== 'off' && !ON_SERVER) ok(t.median < middle && t.p95 < most, `a galaxy frame at ${what} inside ${middle} / ${most} ms (median ${t.median.toFixed(2)}, 95th ${t.p95.toFixed(2)})`);
   }
 }

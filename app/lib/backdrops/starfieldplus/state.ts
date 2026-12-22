@@ -12,6 +12,7 @@ import type { Moments } from './moments';
 import type { Eye, Rungs } from './zoomfx';
 import type { Sky } from './starsky';
 import type { Governor } from './skydial';
+import type { Sky as StormSky, Storms } from './storms';
 import type { Camera, Hole, StarSystem, Vec } from './universe';
 import { MOST_FREE_EVER, type Sandbox } from './powers';
 
@@ -73,8 +74,6 @@ export type StarState = {
    * twinkle keep `t`. Read it through `simTime`.
    */
   simRate?: number;
-  /** OMEGA: the days' and the weather's share of their usual pace, where a slow clock of your own or a pause holds them (`paceGalaxy`; unset: all of it). */
-  dayRate?: number;
   /** The sim's own time when `simRate` is set (R7); unused while it is unset. */
   simT: number;
   /**
@@ -185,13 +184,19 @@ export type StarState = {
   /**
    * OMEGA: how slow time runs near the ground (TERRAIN's `timeEase`; 1 everywhere else), and what it has held back so far:
    * of `t` (which the twinkle and the sway go on by, so they never slow) and of `clock` (which turns the planets, their weather
-   * with them). All three stay as they begin in STARFIELDPLUS.
+   * with them; TIME and BACKWARDS move that clock too, R1205-19). All three stay as they begin in STARFIELDPLUS.
    */
   ease: number;
   heldT: number;
   heldClock: number;
+  /** OMEGA: what a slow or paused clock of your own (`simRate`) has held back of the air's clock (`airClock`); 0 while there is none. */
+  heldAir: number;
+  /** OMEGA: the share of its pace the air goes at while a clock of your own holds the sky (0 paused; `cyclical/dive.ts` paceGalaxy), the ground's slowing left out; unset: `simRate`'s. */
+  airRate?: number;
   /** CLIMATE AND WEATHER (DESCENT push 5, `./climate.ts`): the visited system's climate grids. */
   weather: Weather;
+  /** STORMS YOU CAN FOLLOW (R1205-20, `./storms.ts`): the followed planet's, in OMEGA only (none are watched in STARFIELDPLUS). */
+  storms: Storms;
   /** The clock at the last roll of the wheel outward (R1130-41: a flick stops at the far zoom). */
   wheelOut: number;
   /** OMEGA: rolls out in a row at a far zoom, each a notch apart (not a flick's burst): the second steps out from there. */
@@ -307,6 +312,12 @@ export const RUSH_SWELL = 0.25;
 
 /** World time as the days and the weather have it: `clock` (which always goes on), less what was held back or, time run back, taken back. */
 export const worldClock = (state: StarState): number => state.clock - state.heldClock;
+/**
+ * The clock the air goes by (lightning, thunder, meteors, the clouds' own drift and a gas world's storms seen from low down): OMEGA's
+ * follows TIME and BACKWARDS, stands with SANDBOX's PAUSE and slows with its REAL TIME, as the weather does, but is never slowed by the
+ * ground; STARFIELDPLUS's is the steady one.
+ */
+export const airClock = (state: StarState): number => (state.features.omega ? state.t + state.heldT - state.heldAir : state.clock);
 
 /**
  * STOPPED IS STOPPED (ONE WORLD CLOCK): the time a galaxy's gas goes by. OMEGA's is world time, at the pace it always had while you watch: paused
@@ -324,6 +335,9 @@ export const PLANET_SPIN = 0.08;
 
 /** R7: where the orbits are in time: `t` (as before) unless the state runs a sim rate of its own, then `simT`. */
 export const simTime = (state: StarState): number => (state.simRate === undefined ? state.t : state.simT);
+
+/** What a storm's ride reads of the sky (`./storms.ts`). */
+export const skyNow = (state: StarState): StormSky => ({ systems: state.systems, weather: state.weather, clock: worldClock(state), time: simTime(state) });
 
 /* ================================================================== FIND: flying to a system and orbiting it (step 3) */
 

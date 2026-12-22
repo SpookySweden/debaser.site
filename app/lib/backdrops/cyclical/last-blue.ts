@@ -1,7 +1,7 @@
 import { gasAt } from './fate';
 import type { Meeting } from './great';
 import { patchIndexOf } from './places';
-import type { Cycle } from './rails';
+import { patchRailsOf, type Cycle, type HolePlaces } from './rails';
 
 /**
  * THE LAST BLUE ONES (Luke, 2026-12-22: "a meeting lights blue ones"): two galaxies that meet squeeze the gas they still have, and big
@@ -24,16 +24,18 @@ const KEPT = new WeakMap<Float64Array, LastBlue>();
 /** A cycle's bursts, or null until `makeLastBlue` has been given its meetings. */
 export const lastBlueOf = (cycle: Cycle): LastBlue | null => KEPT.get(cycle.ripples) ?? null;
 
-export function makeLastBlue(cycle: Cycle, meetings: readonly Meeting[]): LastBlue {
+export function makeLastBlue(cycle: Cycle & HolePlaces, meetings: readonly Meeting[]): LastBlue {
   const m0 = cycle.matter;
   // The dot drawn for each patch (at LOW and MEDIUM most patches have none: their meetings light nothing there).
   const dots = new Map<number, number>();
   for (let i = 0; i < m0.n; i += 1) dots.set(patchIndexOf(m0.qx[i], m0.qy[i]), i);
-  const gasOf = (dot: number | undefined, f: number): number => (dot === undefined || f < cycle.ignite[dot] ? 0 : gasAt((f - cycle.ignite[dot]) / cycle.tau[dot]));
+  // (The gas by the galaxy's own life, dot or no dot: a burst is as bright at every DETAIL.)
+  const { ignite, tau } = patchRailsOf(cycle);
+  const gasOf = (patch: number, f: number): number => (f < ignite[patch] ? 0 : gasAt((f - ignite[patch]) / tau[patch]));
   const found: { dot: number; start: number; bright: number }[] = [];
   for (const m of meetings) {
     const pair = [dots.get(m.i), dots.get(m.j)];
-    const bright = Math.min(1, Math.sqrt(Math.max(gasOf(pair[0], m.start), gasOf(pair[1], m.start)) / LAST_BLUE.full));
+    const bright = Math.min(1, Math.sqrt(Math.max(gasOf(m.i, m.start), gasOf(m.j, m.start)) / LAST_BLUE.full));
     if (bright < LAST_BLUE.least) continue;
     for (const dot of pair) if (dot !== undefined) found.push({ dot, start: m.start, bright });
   }

@@ -11,12 +11,13 @@ import { stepMoments } from './moments';
 import { type Vec, placeOnOrbit } from './universe';
 import { TURNING } from './turns';
 import { DWARF, GONE, stepSandbox } from './powers';
+import { stepStorms } from './storms';
 import { endFlight, flyBack, leaveVisit } from './flights';
 import { outerStep } from './framing';
 import { holdStep } from './hands';
 import { CLICK, clickSky, dragStep, panOpen } from './hands-picks';
 import { LOOP, placeCamera } from './new-stars';
-import { ALL_ROUND, DRIFT_SWELL, MOST_STARS, type StarState, type Visit, num, rushMode, simTime, sunTop, warpOf, worldClock } from './state';
+import { ALL_ROUND, DRIFT_SWELL, MOST_STARS, type StarState, type Visit, num, rushMode, simTime, sunTop, warpOf, worldClock, airClock } from './state';
 import { fly } from './step-fly';
 import { terrainAway, terrainCanFollow } from './step-ground';
 import { visitStep } from './step-visit';
@@ -89,6 +90,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   driveSeen(state);
   state.w = env.w;
   state.h = env.h;
+  // (Motion off: one picture, so the ground it stands on is made for it, not over the frames after.)
+  if (state.features.terrain) state.terrain.whole = env.still === true;
   const real = (1 / 60) * num(values, 'time');
   // Near a planet's ground in OMEGA time runs slow (the orbits, the planets' turning and weather, what was thrown).
   const slow = state.features.omega ? easeNow(state) : 1;
@@ -107,10 +110,13 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   // Unset, it keeps up with `t` (unread), so a rate set later goes on from where the orbits are, not from 0.
   state.simT = rate === undefined ? state.t : state.simT + simStep;
   const sandboxStep = rate === undefined ? dt : Math.max(-SANDBOX_MOST_STEP, Math.min(SANDBOX_MOST_STEP, simStep));
+  // (The air keeps the sim's rate too, the ground's slowing left out: paused, a flash stands as it is.)
+  if (rate !== undefined) state.heldAir += asked - (state.airRate === undefined ? sandboxStep / slow : ((values.backwards === true ? -1 : 1) * state.airRate) / 60);
   state.clock += 1 / 60;
   if (state.features.omega) {
-    // ONE WORLD CLOCK: the days and the weather go the way time goes.
-    state.heldClock += 1 / 60 - stop(((back ? -1 : 1) * slow * (state.dayRate ?? 1)) / 60, state.clock - 1 / 60 - state.heldClock);
+    // ONE WORLD CLOCK: the days and the weather go the way time goes, at TIME's pace (R1205-19); run back they stop at the cycle's start, the air too.
+    state.heldClock += 1 / 60 - stop(sandboxStep, state.clock - 1 / 60 - state.heldClock);
+    if (back && airClock(state) < 0) state.heldAir += airClock(state);
     // (One at a time: the build takes an object written to only by `[a, b] =` for one that never changes, and the bundle breaks.)
     TURNING.day = worldClock(state);
     TURNING.orbit = simTime(state);
@@ -121,6 +127,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     if (state.features.omega) stepSharedWeather(state.weather, state.systems, k, p, worldClock(state), STEPS_A_FRAME_OMEGA, back);
     else stepWeather(state.weather, state.systems, k, p, worldClock(state));
   }
+  if (state.features.omega) stepStorms(state.storms, state.weather, state.visit, worldClock(state), state.systems);
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   syncRuler(state);
   state.lastCamera.x = state.camera.x;
@@ -153,6 +160,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     // DRIFT: up to 30 units a second along the loop; a warp jump is ten times that at its height.
     const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper)) * (1 + DRIFT_SWELL * state.swell);
     state.velocity = speed;
+    if (env.still === true && state.features.omega) state.back = 0;
     state.along += (speed * real) / (LOOP * state.span);
     state.gaze += (num(values, 'spin') / 100) * 0.25 * real;
     placeCamera(state);

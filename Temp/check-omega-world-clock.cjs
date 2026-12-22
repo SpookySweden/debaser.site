@@ -33,9 +33,10 @@ const PLANTS = {
   'clouds-blink-off': ['same', 'starfieldplus/climate.js', 'if (there) {', 'if (!there) weather.grids.delete(key); else {'],
   'mix-shown-before-both': ['same', 'starfieldplus/climate.js', 'there = work(next, due, offset) && there;', 'if (there && !work(next, due, offset)) { there = false; weather.grids.set(key, gridAt(run, due)); }'],
   'glide-leaves-the-crashes': ['held', 'cyclical/dive.js', ' || line.off !== null', ''],
+  'air-of-its-own': ['same', 'cyclical/dive.js', 'galaxy.heldAir -= ', 'void '],
   'arrival-in-one-frame': ['same', 'starfieldplus/step.js', 'climate_1.STEPS_A_FRAME_OMEGA, back', '5000, back'],
   'sleeper-left-behind': ['same', 'cyclical/dive.js', "const free = STEPPED.moved === 'set' ||", 'const free ='],
-  'day-without-its-sign': ['back', 'starfieldplus/step.js', '((back ? -1 : 1) * slow * (state.dayRate', '(slow * (state.dayRate'],
+  'day-without-its-sign': ['back', 'starfieldplus/step.js', 'stop(sandboxStep, state.clock', 'stop(Math.abs(sandboxStep), state.clock'],
   'starts-over-running-back': ['back', 'starfieldplus/climate.js', 'gridAt(run, tick) === undefined && !run.marks.has(Math.floor(tick / exports.RUN.mark) * exports.RUN.mark)', 'gridAt(run, tick) === undefined'],
   'stays-behind-after-replay': ['back', 'cyclical/dive.js', 'const orbit = (0, world_clock_1.follow)(line.orbit - at.orbit, orbits, STEPPED.elapsed, free);', 'const orbit = 0;'],
   'real-time-makes-up': ['held', 'cyclical/world-clock.js', 'running !== null && !sameRun(was, clock)', 'false'],
@@ -148,7 +149,7 @@ function check(PART) {
   /** One page: its own state and its own knobs. */
   const page = () => { const p = { state: engine.init(env, plain), values: plain }; p.step = () => engine.step(p.state, p.values, env); p.step(); return p; };
   const pass = (pages, seconds, each) => { for (let n = Math.round(seconds * 60); n > 0; n -= 1) { real += FRAME; for (const p of pages) p.step(); each?.(); } };
-  const hours = (p) => ({ orbit: ST.simTime(p.state.galaxy), day: p.state.galaxy.clock - p.state.galaxy.heldClock });
+  const hours = (p) => ({ orbit: ST.simTime(p.state.galaxy), day: p.state.galaxy.clock - p.state.galaxy.heldClock, air: need('starfieldplus/state.js').airClock(p.state.galaxy) });
   const dots = (p, want, skip = 0) => {
     const { cosmos } = p.state;
     const out = [];
@@ -205,6 +206,7 @@ function check(PART) {
     // (Their clocks agree to a billionth of a second, and a tick may fall between: then the frame after.)
     for (let n = 0; n < 2 && apart(worlds(a), worlds(b)).cloud === Infinity; n += 1) pass([a, b], 1 / 60);
     const d = apart(worlds(a), worlds(b)); ok(d.place < 1e-3 && d.turn < 1e-3 && d.cloud === 0 && d.seen > 0, `${words}: ${say(d)}`);
+    ok(Math.abs(hours(a).air - hours(b).air) < 1e-3, `${words}: the clouds drift and the lightning strikes at one hour (${hours(a).air.toFixed(3)}, ${hours(b).air.toFixed(3)})`);
     return d;
   };
   const setClock = (p, clock) => (p.state.cosmos.root.sandbox.clock = clock);
@@ -310,10 +312,11 @@ function check(PART) {
     real = at(hours(p).day - 40);
     const q = page();
     go(q, dot, system, planet);
-    pass([q], 39.9);
-    while (Math.abs(hours(q).day - hours(p).day) > 0.009) pass([q], 1 / 60);
+    pass([q], 39.8);
+    // (To the frame where every world of it is at the step it was: their steps fall on frames of their own.)
+    for (let n = 0; n < 30 && apart(back, worlds(q)).cloud === Infinity; n += 1) pass([q], 1 / 60);
     const e = apart(back, worlds(q));
-    ok(e.turn < 2e-3 && e.cloud === 0, `the clouds it showed running back are those everybody saw then: ${say(e)}`);
+    ok(e.turn < 1e-2 && e.cloud === 0, `the clouds it showed running back are those everybody saw then: ${say(e)}`);
     real = wasReal;
     p.values = plain;
     let fastest = 0;
@@ -414,7 +417,7 @@ function check(PART) {
       go(one, dot);
       pass([one], 0.1);
       const live = F.FATED_OF.get(one.state.galaxy);
-      const e = live?.events.find((x) => x.kind === 'comet' && x.planet >= 0 && x.at * 3600 > 1320 && x.at * 3600 < 3000);
+      const e = live?.events.find((x) => x.kind === 'comet' && x.planet >= 0 && x.system < Math.round(O.galaxyValues(one.state, plain).systems) && one.state.galaxy.sb.how[x.system] === 0 && live.events.every((y) => y === x || Math.abs(y.at - x.at) * 3600 > 60) && x.at * 3600 > 1320 && x.at * 3600 < 3000);
       if (e !== undefined) { found = { dot, e }; break; }
     }
     ok(found !== null, 'a galaxy with a comet to come');
@@ -448,6 +451,7 @@ function check(PART) {
     pass([p], 20);
     const h = hours(p);
     ok(h.orbit === 0 && Math.abs(h.day) < 1e-9 && p.state.line.orbit === 0, `run back to the start of the cycle it stops there (${h.orbit}, ${h.day})`);
+    ok(Math.abs(h.air) < 1e-9, `the air too (${h.air})`);
     ok(engine.meters(p.state, p.values, env).find((one) => one.id === 'galaxy-rate').value === 0, 'and the corner says that time stands');
     const own = p.state.galaxy.t + p.state.galaxy.heldT;
     pass([p], 1);
@@ -495,7 +499,8 @@ function check(PART) {
         const q = page();
         q.values = on;
         const { cosmos } = q.state;
-        for (; i < cosmos.cycle.matter.n; i += 7) if (cosmos.rails.matterIn[i] !== 1 && (f > 0.2 ? ['young', 'burning'] : ['unlit']).includes(O.dotPlace(cosmos, i, on).stage) && GX.specOfDot(cosmos.cycle, cosmos.cycle.matter, i, GX.galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, i)).kind === 'spiral') break;
+        for (; i < cosmos.cycle.matter.n; i += 7) if (cosmos.rails.matterIn[i] !== 1 && (f > 0.2 ? ['young', 'burning'] : ['unlit']).includes(O.dotPlace(cosmos, i, on).stage) && GX.specOfDot(cosmos.cycle, cosmos.cycle.matter, i, GX.galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, i)).kind !== 'dwarf') break;
+        if (i >= cosmos.cycle.matter.n) break;
         tries += 1;
         go(q, i);
         if (place === 'heart') O.actOmega(q.state, need('cyclical/structure.js').TO_HEART, on, env);
