@@ -182,6 +182,9 @@ console.log('they live: all eat, none dies in ten days, and a hungry neighbour i
   assert.equal(second.band, null, 'nobody stays in a band with the dead');
   const child = village.population.devChild(second, third);
   assert.ok(child, 'a child is born');
+  const birth = teller.moments.find((m) => m.kind === 'born');
+  const lowered = (n) => n.charAt(0) + n.slice(1).toLowerCase();
+  assert.ok(birth && [second, third].every((p) => birth.text.includes(lowered(p.data.name))), 'a birth names both its parents');
   if (!third.pouch.hasFood) third.pouch.add('berries');
   assert.equal(village.social.askFor(second, third, 0), false, 'somebody asks for food and is told no');
   const all = events.map((e) => JSON.parse(e));

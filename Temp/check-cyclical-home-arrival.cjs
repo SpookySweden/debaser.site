@@ -95,7 +95,8 @@ const ok = (cond, what) => {
   const greensSomewhen = (w) => {
     const at = LW.greenAt(w);
     if (at === null) return false;
-    for (let y = at; y < at + 3 * LW.OLD_ENOUGH.rise; y += LW.OLD_ENOUGH.rise / 4) if (HA.greenAtAge(w, y)) return true;
+    // (Finely: a sun can be swallowed a few million years after its world greens.)
+    for (let y = at; y < at + 3 * LW.OLD_ENOUGH.rise; y += LW.OLD_ENOUGH.rise / 200) if (HA.greenAtAge(w, y)) return true;
     return false;
   };
   const list = HA.breathList(worlds);
