@@ -492,7 +492,8 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   const p = v.shown;
   const ahead = round || v.members[0].ahead;
   // (As you fly from star to star the largest comes first and the helper rests between: at work it slows every picture of the flight.)
-  if (p === null) return [ahead ? (now.flies ? 39 : round ? 300 : 1e5) : 1, 0];
+  // (One behind you so long that its picture was let go is not asked for till you turn: it would be let go again at once, over and over.)
+  if (p === null) return [ahead ? (now.flies ? 39 : round ? 300 : 1e5) : now.now - v.seenAt > FORGET ? 0 : 1, 0];
   if (!ahead) return [0, 0];
   const { a } = p;
   if (a.word !== wordOf(v, now)) return [60, 0];
@@ -502,10 +503,10 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   if (a.round && a.tiles.some((t) => t.w < a.dots * 0.6 && facing(t, now))) return [now.turning ? 22 : 40, 0];
   // (You have come to rest, and it is still the rough one made as you flew: a good one now.)
   if (v.swapped >= 1 && v.drift < 2 && a.dots < dotsFor(v, round, now, false) * 0.6) return [45, 0];
-  // (Paused between two ticks it never gets to the second: then the place and the fineness are seen to as ever.)
+  // (Paused between two ticks it never gets to the second, and with motion off it waits long for it: then the place and the fineness are seen to as ever.)
   const midway = p.b !== null;
   // (Between one tick and the next, so the two of a pair are always seen from one place and are looked up as one.)
-  if ((midway && Math.abs(now.pace) > 0.02) || v.swapped < 1) return [0, 0];
+  if ((midway && !now.still && Math.abs(now.pace) > 0.02) || v.swapped < 1) return [0, 0];
   if (v.out > (a.round ? OUT.round : OUT.fine)) return [30, 0];
   if (fineOf(v) > a.fine || (v.drift < 2 && a.dots < dotsFor(v, round, now, false) * 0.8)) return [25, 0];
   // The next tick, before it is wanted: so far ahead as a look takes to come.
