@@ -7,21 +7,21 @@ CYCLICAL OMEGA's DETAIL AUTO now watches the frame inside a galaxy too, and step
 
 The same order everywhere, because at each place the thing looked at is never in it until the dots themselves change.
 
-Measured anew on 2026-12-22 on the rebuilt night sky (`Temp/AUTO-EVERYWHERE/table.cjs`, 1920 x 1080, steps in turns, 21 rounds, a cloud machine;
+Measured anew on 2026-12-22 on the rebuilt night sky, the sky map in it (`Temp/AUTO-EVERYWHERE/table.cjs`, 1920 x 1080, steps in turns, 21 rounds, a cloud machine;
 differences under about half a ms are within its noise):
 
-| Step | What goes | Star (5.1 ms) | World (5.1) | Ground (10.6) | Out from a star (8.8) | Black hole's heart (20.1) |
+| Step | What goes | Star (4.7 ms) | World (5.7) | Ground (9.1) | Out from a star (9.5) | Black hole's heart (17.2) |
 |---|---|---|---|---|---|---|
-| 1 | the thin gas adrift in front; half of the night sky's faintest specks, single cells | saves 0.4; specks 457 to 237 | 0.5; 457 to 237 | 0.5; 1,581 to 813 | 0.3; 686 to 351 | 0.6; gas only, no specks |
-| 2 | half of what was left of the specks; the great clouds coarser | 0.5 in all; 119 left | 0.5; 119 | 0.5; 405 | 1.2; 175 | 0.5 |
-| 3 | DOT SIZE 4 to 5 | 0.8 in all | 0.3 | 3.5 | 1.7 | 4.3 |
+| 1 | the thin gas adrift in front; half of the night sky's faintest specks, single cells | saves 0.3; specks 325 to 164 | 0.3; 325 to 164 | 0.2; 995 to 525 | 0.8; 154 to 76 | 0.2; gas only, no specks |
+| 2 | half of what was left of the specks; the great clouds coarser | 0.4 in all; 77 left | 0.4; 77 | 0.5; 268 | 1.4; 32 | 0.4 |
+| 3 | DOT SIZE 4 to 5 | 0.8 in all | 0.3 | 3.0 | 2.0 | 2.9 |
 | after | the ground's own step (Luke's D17), only if all that is gone and it still takes over 22 ms | - | - | its close detail | - | - |
 
 What this says:
-- **Steps 1 and 2 now take little and give little**: about a tenth of a star's or a world's frame, all of it from the specks. The gas in front and the
+- **Steps 1 and 2 now take little and give little**: under a tenth of a star's or a world's frame, all of it from the specks. The gas in front and the
   coarser clouds save nothing that can be measured at a star, a world or the ground; the clouds do out from a star. The new sky is itself cheaper.
-- **The small far galaxies are no longer thinned.** `main` made them few and faint; three in four of them gone saved 0.1 to 0.2 ms, and they are the
-  part of that sky somebody may be looking at.
+- **The small far galaxies are no longer thinned.** `main` made them few and faint, and the nearest are now the map's own; all of them gone saves
+  0.1 ms at a star, and they are the part of that sky somebody may be looking at.
 - **Nothing looked at goes before the dots do**: in the pictures below, steps 1 and 2 change not one cell of the sun, the world or the ground.
 - The dots save most where the picture is full (the ground, the heart), and little at a star or a world.
 - For the coordinator: if the laptop agrees, steps 1 and 2 could be one step, so a slow machine reaches the dots 2.5 s sooner. Not done: nothing new was asked for.
@@ -51,8 +51,8 @@ What this says:
 
 ## Joined with `main` (2026-12-22, evening)
 
-Twice, by hand: the calm night sky, no light darker than the page, the long red glow, SANDBOX's pause and WHOLE; then the ways of seeing, the block and
-the old hole. Both sides kept. A fresh reviewer found two faults, both mended, each with a claim: WHOLE's chart kept a star's bigger dots; and a
+Four times, `dive.ts` by hand in three: the calm night sky, no light darker than the page, the long red glow, SANDBOX's pause and WHOLE; the ways of
+seeing, the block and the old hole; SPARKLE and the drawing in's law; HOME OFF, SECOND SUNS and the sky map. Both sides kept. A fresh reviewer found two faults, both mended, each with a claim: WHOLE's chart kept a star's bigger dots; and a
 place gone to while paused had the night sky of the place before.
 
 ## Proof
@@ -68,7 +68,7 @@ Pictures, each four of the same moment, true size (steps 0 and 1 over 2 and 3), 
 
 ## To time on Luke's laptop (the coordinator)
 
-HOME, the system nearest 0.45 of the galaxy's radius, 1920 x 1080, DOT SIZE 4, DETAIL HIGH and then AUTO, each held a minute:
+HOME's galaxy (its switch is off in OMEGA now: the tool goes in to it all the same), the system nearest 0.45 of its radius, 1920 x 1080, DOT SIZE 4, DETAIL HIGH and then AUTO, each held a minute:
 1. **star**: close, zoom 0.02 of the arrival. 2. **world**: its first rocky world, six radii off. 3. **ground**: down on that world, night side, galaxy low ahead.
 4. **galaxy**: the same star from zoom 30. 5. **heart**: at the great black hole, the dearest of all here.
 
