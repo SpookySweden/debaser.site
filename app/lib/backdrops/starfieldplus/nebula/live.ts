@@ -18,7 +18,7 @@
 import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
 import { createHelper, nebulaThread, type Block, type Helper } from './helper';
-import { BALL, lay, outside, TILE_REACH, within, type From, type Frame, type Tile } from './kept';
+import { BALL, lay, outside, TILE_REACH, turnInto, within, type From, type Frame, type Tile } from './kept';
 import type { Making } from './makers';
 
 /** THE SWITCH: star-birth, dark and blue clouds in place of the galaxy's old coloured gas. Off for visitors till SEEING's and NIGHT SKY's pushes are in. */
@@ -66,7 +66,7 @@ const FORGET = 20;
 /** A picture kept: from where, at what age, how fine, in which inks, with which suns. */
 type Shot = { tiles: Tile[]; /** The frames it is in (the same as another's: the two are looked up as one). */ frames: readonly Frame[]; x: number; y: number; z: number; age: number; side: number; dots: number; inks: string; on: string; made: string; round: boolean };
 /** What is shown: a picture, the next age's, and how far from the one to the other. */
-type Pair = { a: Shot; b: Shot | null; part: number };
+type Pair = { a: Shot; b: Shot | null; part: number; /** How far `a`'s own dots have been turned into `b`'s (the two in the same frames: then only `a` is looked up). */ turned: number };
 type Cloud = {
   stood: Stood;
   /** Standing still (it goes out once it doesn't). */
@@ -161,7 +161,7 @@ const newer = (c: Cloud, shot: Shot): void => {
     c.old = c.shown;
     c.swapped = 0;
   }
-  c.shown = { a: shot, b: null, part: 0 };
+  c.shown = { a: shot, b: null, part: 0, turned: 0 };
 };
 
 /**
@@ -223,8 +223,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
         if (how.still) {
           if (want >= 1) newer(c, b);
         } else {
-          pair.part = Math.max(pair.part - dt / SWAP, Math.min(pair.part + dt / SWAP, want));
-          if (pair.part >= 1) c.shown = { a: b, b: null, part: 0 };
+          // (Time turned round: what it has turned into so far is where it goes back from.)
+          if (want < pair.part - 0.02 || (want === 0 && c.pace !== 0 && c.pace > 0 !== b.age > a.age)) c.shown = { a: { ...a, age: a.age + (b.age - a.age) * pair.part }, b: null, part: 0, turned: 0 };
+          else pair.part = Math.max(pair.part, Math.min(pair.part + dt / SWAP, want));
+          if (pair.part >= 1) c.shown = { a: b, b: null, part: 0, turned: 0 };
         }
       }
       const out = outOf(c.shown?.a ?? a, c, focal);
@@ -273,7 +275,11 @@ function tell(order: readonly Cloud[]): void {
 
 function layPair(pixels: Uint32Array, w: number, h: number, c: Cloud, p: Pair, least: number, most: number): number {
   const at = p.b === null ? least : least + (most - least) * p.part;
-  if (p.b !== null && p.b.frames === p.a.frames) return lay(pixels, w, h, c.e, p.a.tiles, p.a.x, p.a.y, p.a.z, least, most, p.b.tiles, at);
+  if (p.b !== null && p.b.frames === p.a.frames) {
+    p.a.tiles.forEach((t, n) => turnInto(t, (p.b as Shot).tiles[n], Math.floor(p.turned * t.over.length), Math.floor(p.part * t.over.length)));
+    p.turned = p.part;
+    return lay(pixels, w, h, c.e, p.a.tiles, p.a.x, p.a.y, p.a.z, least, most);
+  }
   const first = lay(pixels, w, h, c.e, p.a.tiles, p.a.x, p.a.y, p.a.z, at, most);
   return p.b === null ? first : first + lay(pixels, w, h, c.e, p.b.tiles, p.b.x, p.b.y, p.b.z, least, at);
 }
@@ -373,7 +379,7 @@ function lookAt(c: Cloud, thread: Helper, how: Looking, cone: number, why: numbe
     NEBULAE_SEEN.looks += 1;
     if (held !== null && held === mine) took += (Math.min(6, held.at - from) - took) * 0.3;
     shot.tiles = tiles;
-    if (why === NEXT && c.shown !== null && c.shown.b === null && c.shown.a.age !== shot.age) Object.assign(c.shown, { b: shot, part: 0 });
+    if (why === NEXT && c.shown !== null && c.shown.b === null && c.shown.a.age !== shot.age) Object.assign(c.shown, { b: shot, part: 0, turned: 0 });
     else newer(c, shot);
   });
   return thread.alive();

@@ -85,14 +85,16 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
     await page.mouse.move(WIDE / 2, TALL / 2);
     for (let n = 0; n < 6; n += 1) { await page.mouse.wheel(0, -100); await sleep(150); }
     // Turned to it, a drag at a time (the first says which way a drag turns).
-    let way = 1;
-    for (let n = 0; n < 12; n += 1) {
-      const right = (await seen())?.most?.right ?? 0;
-      if (Math.abs(right) < 0.2) break;
-      const by = way * Math.max(-300, Math.min(300, right * 200));
-      await page.mouse.move(WIDE / 2 + by / 2, TALL * 0.6); await page.mouse.down(); await page.mouse.move(WIDE / 2 - by / 2, TALL * 0.6, { steps: 6 }); await page.mouse.up();
+    const at = async () => { const m = (await seen())?.most; return [m?.right ?? 0, m?.up ?? 0]; };
+    const way = [1, 1];
+    for (let n = 0; n < 24; n += 1) {
+      const was = await at(), k = Math.abs(was[1]) > 0.25 && (n % 2 === 0 || Math.abs(was[0]) < 0.2) ? 1 : 0;
+      if (Math.abs(was[0]) < 0.2 && Math.abs(was[1]) < 0.25) break;
+      const by = way[k] * Math.max(-220, Math.min(220, was[k] * 180)), [bx, by2] = k === 0 ? [by, 0] : [0, -by];
+      await page.mouse.move(WIDE / 2 + bx / 2, TALL * 0.45 + by2 / 2); await page.mouse.down(); await page.mouse.move(WIDE / 2 - bx / 2, TALL * 0.45 - by2 / 2, { steps: 6 }); await page.mouse.up();
       await sleep(400);
-      if (Math.abs((await seen())?.most?.right ?? 0) > Math.abs(right) + 0.02) way = -way;
+      const now = await at();
+      if (Math.abs(now[k]) > Math.abs(was[k]) + 0.02) way[k] = -way[k];
     }
     await page.mouse.move(WIDE / 2, TALL / 2);
     await sleep(5000);

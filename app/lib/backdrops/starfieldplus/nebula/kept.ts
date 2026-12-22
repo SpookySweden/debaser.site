@@ -28,9 +28,9 @@ export type Frame = {
   readonly h: number;
 };
 export type Tile = Frame & {
-  /** The two inks of each dot (their last eight bits: from which share on the second shows; how much is hidden behind it). */
-  readonly under: Uint32Array;
-  readonly over: Uint32Array;
+  /** The two inks of each dot (their last eight bits: from which share on the second shows; how much is hidden behind it; whole numbers with a sign, which the page reads twice as fast). */
+  readonly under: Int32Array;
+  readonly over: Int32Array;
 };
 
 /** How light becomes ink: the layer it is seen through, the page's own ground, and how bright the light is taken. */
@@ -44,8 +44,8 @@ const [told, seen] = [newTold(), newSeen()];
 /** One tile painted from (ex, ey, ez) in the block's places; `on`: which of its suns burn. A `yield` every few rows. */
 export function* paint(v: Volume, on: readonly boolean[], ex: number, ey: number, ez: number, f: Frame, inks: Inks): Generator<void, Tile, void> {
   const { w, h } = f;
-  const under = new Uint32Array(w * h);
-  const over = new Uint32Array(w * h);
+  const under = new Int32Array(w * h);
+  const over = new Int32Array(w * h);
   const { eye, ground, expose } = inks;
   for (let j = 0, at = 0; j < h; j += 1) {
     const b = f.low + ((j + 0.5) / h) * f.high;
@@ -72,15 +72,15 @@ export function* paint(v: Volume, on: readonly boolean[], ex: number, ey: number
       const most = much <= 0.6 ? much : 0.6 + 0.4 * (1 - Math.exp(-(much - 0.6) / 0.6));
       const hides = Math.round((1 - pass) * 255);
       if (most < LEAST) {
-        if (pass <= 0.97) over[at] = (hides << 24) >>> 0;
+        if (pass <= 0.97) over[at] = hides << 24;
         continue;
       }
       const tone = Math.min(TONES, most * TONES);
       const whole0 = Math.floor(tone);
       const hue = (0xff000000 | (Math.round((blue / whole) * 255) << 16) | (Math.round((green / whole) * 255) << 8) | Math.round((red / whole) * 255)) >>> 0;
       const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES) & 0xffffff;
-      under[at] = ((whole0 === 0 ? 0 : mix(ground, hue, whole0 / TONES) & 0xffffff) | (Math.round((tone - whole0) * 255) << 24)) >>> 0;
-      over[at] = (second | (hides << 24)) >>> 0;
+      under[at] = (whole0 === 0 ? 0 : mix(ground, hue, whole0 / TONES) & 0xffffff) | (Math.round((tone - whole0) * 255) << 24);
+      over[at] = second | (hides << 24);
     }
     if ((j & 3) === 3) yield;
   }
@@ -134,13 +134,13 @@ export const TILE_REACH = 0.62;
 const BAYER = Uint8Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => Math.round((n + 0.5) * 16));
 /** Which of several pictures a cell shows, and how far aside it reads one coarser than the cells: noise with no pattern to it, 64 cells by 64. */
 const SPREAD = 64;
-const scatter = <T extends Uint8Array | Int32Array>(into: T, di: number, dj: number, less: number): T => {
+const scatter = <T extends Uint8Array | Int8Array>(into: T, di: number, dj: number, less: number): T => {
   for (let n = 0; n < into.length; n += 1) into[n] = Math.floor(256 * ((52.9829189 * ((0.06711056 * ((n % SPREAD) + di) + 0.00583715 * (Math.floor(n / SPREAD) + dj)) % 1)) % 1)) - less;
   return into;
 };
 const WHICH = scatter(new Uint8Array(SPREAD * SPREAD), 0, 0, 0);
-const ASIDE_X = scatter(new Int32Array(SPREAD * SPREAD), 11.3, 47.1, 128);
-const ASIDE_Y = scatter(new Int32Array(SPREAD * SPREAD), 83.7, 19.9, 128);
+const ASIDE_X = scatter(new Int8Array(SPREAD * SPREAD), 11.3, 47.1, 128);
+const ASIDE_Y = scatter(new Int8Array(SPREAD * SPREAD), 83.7, 19.9, 128);
 /** Cells between two places worked out exactly along a row (between them, evenly: less than a tenth of a dot out). Places are whole numbers, `FINE` to a dot. */
 const RUN = 16;
 const FINE = 65536;
@@ -148,18 +148,32 @@ const FINE = 65536;
 /** The camera as `lay` reads it: where it is in the block's places, how it is turned, how many cells to a tangent of 1. */
 export type From = { x: number; y: number; z: number; fx: number; fy: number; fz: number; rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; focal: number };
 
+/** A number that has no part in common with how many dots a tile has, so its multiples go once to every dot, in no order the eye finds. */
+const HOP = 7919;
+/** Turns so many of a tile's dots (the `from`th to the `to`th, in an order of its own) into another's in the same frame: one age into the next, a few dots a picture. */
+export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
+  const all = a.over.length;
+  for (let k = from; k < to; k += 1) {
+    const o = (k * HOP) % all;
+    a.under[o] = b.under[o];
+    a.over[o] = b.over[o];
+  }
+}
+
+/** The picture's cells, read as whole numbers with a sign. */
+let cells = new Int32Array(0);
 /**
  * Lays a kept picture, looked at from (ex, ey, ez), over what is drawn, for the cells whose own `WHICH` is from `least` up to `most`
- * (0 to 256): so several pictures share the cells between them, and one can come in as another goes, a few cells at a time. With `next` (a
- * picture in the very same frames), the cells under `till` show that one: two for the price of one. Dust hides what is behind it, in dots;
- * light shows on the empty sky and over what is fainter than it. Says how many cells it looked up.
+ * (0 to 256): so several pictures share the cells between them, and one can come in as another goes, a few cells at a time. Dust
+ * hides what is behind it, in dots; light shows on the empty sky and over what is fainter than it. Says how many cells it looked up.
  */
-export function lay(pixels: Uint32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, next: readonly Tile[] | null = null, till = 0): number {
+export function lay(picture: Uint32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number): number {
   if (most <= least) return 0;
   const all = least <= 0 && most >= 256;
+  if (cells.buffer !== picture.buffer || cells.length !== picture.length || cells.byteOffset !== picture.byteOffset) cells = new Int32Array(picture.buffer, picture.byteOffset, picture.length);
+  const pixels = cells;
   let looked = 0;
-  for (let nth = 0; nth < tiles.length; nth += 1) {
-    const t = tiles[nth];
+  for (const t of tiles) {
     const S1 = c.rx * t.nx + c.ry * t.ny + c.rz * t.nz;
     const Sf = (c.fx * t.nx + c.fy * t.ny + c.fz * t.nz) * c.focal;
     const Su = c.ux * t.nx + c.uy * t.ny + c.uz * t.nz;
@@ -189,7 +203,9 @@ export function lay(pixels: Uint32Array, w: number, h: number, c: From, tiles: r
     // (Coarser than the cells: each cell reads a little aside of its place, so its dots run into each other.)
     const blur = Math.round((Math.min(1, Math.max(0, (c.focal * shareP) / kx - 1.02) * 1.6) * FINE) / 256);
     const { under, over } = t;
-    const [under2, over2, from2, to2] = next === null ? [under, over, 0, 0] : [next[nth].under, next[nth].over, least, till];
+    const plain = blur === 0;
+    // (Its dots are wider than a cell: two cells side by side share one look.)
+    const many = blur > 200 ? 2 : 1;
     const X1 = (P1 * shareP + S1 * shiftP) * kx * FINE;
     const Y1 = (Q1 * shareP + S1 * shiftQ) * ky * FINE;
     const [W, H] = [tw * FINE, th * FINE];
@@ -227,26 +243,36 @@ export function lay(pixels: Uint32Array, w: number, h: number, c: From, tiles: r
         const n = 1 / (stop - i);
         const dx = (((X0 + X1 * a) * s - x) * n) | 0;
         const dy = (((Y0 + Y1 * a) * s - y) * n) | 0;
-        for (; i < stop; i += 1, x = (x + dx) | 0, y = (y + dy) | 0) {
-          const z = noise + (i & (SPREAD - 1));
-          const mine = WHICH[z];
-          if (!all && (mine < least || mine >= most)) continue;
-          let tx = (x + ASIDE_X[z] * blur) >> 16;
-          let ty = (y + ASIDE_Y[z] * blur) >> 16;
+        for (; i < stop; i += many, x = (x + dx * many) | 0, y = (y + dy * many) | 0) {
+          let tx = x;
+          let ty = y;
+          if (!plain) {
+            const z = noise + (i & (SPREAD - 1));
+            tx += ASIDE_X[z] * blur;
+            ty += ASIDE_Y[z] * blur;
+          }
+          tx >>= 16;
+          ty >>= 16;
           if (tx >>> 0 >= tw) tx = tx < 0 ? 0 : tw - 1;
           if (ty >>> 0 >= th) ty = ty < 0 ? 0 : th - 1;
           const o = ty * tw + tx;
-          const two = mine < to2 && mine >= from2;
-          const second = two ? over2[o] : over[o];
+          const second = over[o];
           if (second === 0) continue;
-          const first = two ? under2[o] : under[o];
-          const ink = (first >>> 24 > BAYER[(i & 3) + tones] ? second : first) & 0xffffff;
-          const at = row + i;
-          const was = pixels[at] & 0xffffff;
-          if (was === 0) {
-            if (ink !== 0) pixels[at] = ink | 0xff000000;
-          } else if (second >>> 24 > BAYER[((i + 1) & 3) + veils]) pixels[at] = ink === 0 ? 0 : ink | 0xff000000;
-          else if (ink !== 0 && (was & 255) + ((was >>> 8) & 255) + (was >>> 16) < (ink & 255) + ((ink >>> 8) & 255) + (ink >>> 16)) pixels[at] = ink | 0xff000000;
+          const first = under[o];
+          const last = i + many < stop ? i + many : stop;
+          for (let k = i; k < last; k += 1) {
+            if (!all) {
+              const mine = WHICH[noise + (k & (SPREAD - 1))];
+              if (mine < least || mine >= most) continue;
+            }
+            // (The same way from here: each is all ones or nothing, and no cell's own dither is asked a question.)
+            const upper = (BAYER[(k & 3) + tones] - (first >>> 24)) >> 31;
+            const ink = ((second & upper) | (first & ~upper)) & 0xffffff;
+            const at = row + k;
+            const was = pixels[at];
+            const shows = ((BAYER[((k + 1) & 3) + veils] - (second >>> 24)) | ((was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) - (ink & 255) - ((ink >>> 8) & 255) - (ink >>> 16))) >> 31;
+            pixels[at] = ((ink | ((-ink >> 31) & 0xff000000)) & shows) | (was & ~shows);
+          }
         }
       }
     }
