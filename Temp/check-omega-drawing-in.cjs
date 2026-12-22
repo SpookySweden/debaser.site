@@ -28,7 +28,9 @@ const PLANTS = {
   'the width held still': [[1, 5], ['* widthAt(CLOCK_FROM + (k + 0.5) * step) **', '* 1 **']],
   'power 0': [[1, 3, 5], ['FALL = { power: 1.5 }', 'FALL = { power: 0 }']],
   'no reach rule': [[2], ['< reach) {', '< Infinity) {']],
-  'no reach rule and no edge': [[2, 6], ['< reach) {', '< Infinity) {'], ['Math.min(own, edge)', 'own']],
+  // (No stroke any more: each has a share of its own since ONE LIFE. The next one makes a stroke.)
+  'no reach rule and no edge': [[2, 4], ['< reach) {', '< Infinity) {'], ['Math.min(own, edge)', 'own']],
+  'the edge comes everywhere at once': [[2, 6], ['Math.min(own, edge)', 'Math.min(own, edgeDate(farOf() * 0.4))']],
   'no edge': [[2, 7], ['Math.min(own, edge)', 'own']],
   'the edge from another hole': [[2, 8], ['weight[h] > weight[best]', 'weight[h] < weight[best]']],
   'the edge starts early': [[2, 9], ['byClock(WIDTH.turn, Math.min(1, d / farOf()))', 'byClock(WIDTH.turn - 0.1, Math.min(1, d / farOf()))']],

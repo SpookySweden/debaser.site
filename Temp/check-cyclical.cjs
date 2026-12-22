@@ -488,11 +488,12 @@ S.AUTO.on = false;
   // ONE LIFE re-pinned friction, horizon and pointb (K1, 2026-12-22): every galaxy lights and is taken by its patch's life, the same at every
   // DETAIL, so some are at another moment of it, and the holes at POINT B hold a few more or fewer. Open, pbh and dark (nothing lit yet) are
   // untouched. Looked at the web at minutes 18, 26, 34 and 44, before beside after (Temp/red-glow/web.cjs): the same look, the same meters.
-  const UNDWARFED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '3c1c563f', horizon: '127d005a', pointb: '5da6a899' };
+  // (Friction once more, the same day: HOME's several dots live one life.)
+  const UNDWARFED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '28353fba', horizon: '127d005a', pointb: '5da6a899' };
   const plainNow = Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(undwarfed[id].pixels)]));
   if (JSON.stringify(plainNow) !== JSON.stringify(UNDWARFED)) console.log('dwarfs off, now:', JSON.stringify(plainNow), 'with them:', JSON.stringify(Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(shots[id].pixels)]))));
   for (const id of Object.keys(UNDWARFED)) assert.equal(fnv(undwarfed[id].pixels), UNDWARFED[id], `${id}: with the dwarfs off the picture is the red glow's own, no dwarf in it`);
-  const PINNED = { ...UNDWARFED, friction: 'f659af1', horizon: '3f53b340' };
+  const PINNED = { ...UNDWARFED, friction: '1f4679e8', horizon: '3f53b340' };
   const drawnNow = Object.fromEntries(Object.keys(PINNED).map((id) => [id, fnv(shots[id].pixels)]));
   if (JSON.stringify(drawnNow) !== JSON.stringify(PINNED)) console.log('pinned now:', JSON.stringify(drawnNow));
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
