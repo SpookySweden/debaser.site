@@ -133,7 +133,17 @@ const STATES = [
   ['at a world by the galaxy\'s rim, at every hour of the cycle', () => {
     const p = enter(18);
     atWorld(p);
-    for (let m = 18; m < 60; m += 3) { on(p, m, 3); look(p, `minute ${m}`); }
+    for (let m = 18; m < 60; m += 3) {
+      on(p, m, 3);
+      look(p, `minute ${m}`);
+      // (And turned to the nearest galaxy on the map, a little above it, clear of the world.)
+      const near = p.st.sky?.[0];
+      if (near === undefined) continue;
+      Object.assign(p.st.galaxy.visit, { yaw: Math.atan2(near.x, near.z) + 0.35, pitch: Math.atan2(near.y, Math.hypot(near.x, near.z)) });
+      delete p.st.galaxy.visit.aside;
+      p.skip(2);
+      look(p, `minute ${m}, toward the nearest galaxy`);
+    }
   }],
   ['staying on at a world when the universe ends and the next begins: an old galaxy\'s remains, and nothing outside it', () => {
     const p = enter(40);

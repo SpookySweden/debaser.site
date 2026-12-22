@@ -19,6 +19,7 @@ const PLANTS = [
   ['neighbours shown whether they are alight or not', 'cyclical/nightmap.ts', 'const lit = alight(cycle, g.dot, f);', 'const lit = 1;'],
   ['neighbours in other places than the map\'s', 'cyclical/nightmap.ts', 'list.push({ x: g.x, y: g.y, z: g.z,', 'list.push({ x: g.z, y: g.y, z: -g.x,'],
   ['every neighbour with a shape', 'cyclical/nightmap.ts', '  shapes: 4,', '  shapes: 160,'],
+  ['a neighbour drawn large', 'starfieldplus/nightsky.ts', '  cells: 3,', '  cells: 12,'],
   ['the sky\'s light only near a star', 'starfieldplus/draw-last.ts', 'Math.max(farNow.along, 1 - wave)', 'farNow.along'],
 ];
 if (process.argv.includes('--plants')) {
@@ -102,8 +103,9 @@ claim('how many is the map\'s own share alight, at every hour', () => {
 });
 claim('each one with a shape is one of the map\'s nearest four, where the map has it and alight; every other is a single cell', () => {
   let [shapes, there, asked] = [0, 0, 0];
-  for (const m of [47, 30]) {
-    if (m < at) { clock(24); p.skip(70); }
+  // (Two hours when most of the nearest are alight, and one when holes have taken them.)
+  for (const m of [27, 23, 47]) {
+    if (m < at) { clock(m - 1); p.skip(70); }
     on(p, m);
     // (Turned to look straight at each of the nearest four, and somewhere else.)
     for (const g of [...p.st.sky.slice(0, 4), { x: 1, y: 0.1, z: 0 }]) {
