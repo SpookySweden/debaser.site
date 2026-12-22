@@ -28,6 +28,7 @@ import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
 import { PLANET_SPIN, type StarState, worldClock } from './state';
 import { terrainAway } from './step-ground';
+import { overPage } from './page';
 
 /** The rule's grid for a planet drawn close without a climate of its own (one at a time: filled when it is drawn). */
 const ruled: { grid: Climate | undefined } = { grid: undefined };
@@ -108,7 +109,7 @@ function neighbourStar(pixels: Uint32Array, w: number, h: number, x: number, y: 
   };
   const long = 1 + Math.min(3, Math.round(r * 2));
   for (let n = 1; n <= long; n += 1) {
-    const faint = mix(pixel(0, 0, 0), ink, 0.85 * (1 - (n - 1) / long));
+    const faint = overPage(pixel(0, 0, 0), ink, 0.85 * (1 - (n - 1) / long));
     const out = Math.round(r) + n - 1;
     put(cx + out, cy, faint);
     put(cx - out, cy, faint);
@@ -254,7 +255,7 @@ export function drawBodies(f: AddBodies) {
       if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * 2.5 + 3, part, entry.from === level ? null : () => drawSun(entry.from >= 1), () => drawSun(level >= 1));
       else drawSun(level >= 1);
       // DISCOVERY: a sun you have been to wears a faint dotted ring, so you can see where you have been.
-      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), mix(black, white, 0.32));
+      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), overPage(black, white, 0.32));
       continue;
     }
     if (s.kind[n] === 4) {

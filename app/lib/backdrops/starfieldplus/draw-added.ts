@@ -11,6 +11,7 @@ import { dottedRing } from './draw-marks';
 import type { DrawSystems } from './draw-systems';
 import { MOST_DRAWN, type StarDots, type StarState } from './state';
 import { IN_FRAME, LOOSE_OUT, freeInFrame, gearOfSystem, inFrameDrawn, rulerAt, seenAt, seenPlace, sunIn } from './whereabouts';
+import { overPage } from './page';
 
 /**
  * C6: the handed dots that can be seen, farthest last, into `dotAt` and the rest; returns how many. (Sorted as plain
@@ -68,7 +69,7 @@ export function listDots(state: StarState, dots: StarDots, w: number, h: number,
     if (hiddenByFollowed(camera, dotSeen.x, dotSeen.y, dotSeen.z)) continue;
     const colour = dotTones[Math.max(0, Math.min(DOT_TONES - 1, Math.floor(tone[k] * DOT_TONES)))];
     dotAt[n] = gy * w + gx;
-    dotCol[n] = lit < 1 ? mix(black, colour, lit) : colour;
+    dotCol[n] = lit < 1 ? overPage(black, colour, lit) : colour;
     dotDepth[n] = layerWhere.depth;
     dotKey[n] = Math.min(0xffffffff, Math.floor(layerWhere.depth * 64));
     n += 1;
@@ -94,7 +95,7 @@ export function drawSparks(state: StarState, pixels: Uint32Array, gcam: Camera, 
     else seenAt(state, s[i], s[i + 1], s[i + 2], at);
     project(own ? camera : gcam, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE || where.sx < 0 || where.sx >= w || where.sy < 0 || where.sy >= h) continue;
-    pixels[Math.floor(where.sy) * w + Math.floor(where.sx)] = mix(black, colourOf(s[i + 7]), Math.min(1, life / 1.5) * 0.95);
+    pixels[Math.floor(where.sy) * w + Math.floor(where.sx)] = overPage(black, colourOf(s[i + 7]), Math.min(1, life / 1.5) * 0.95);
   }
 }
 
@@ -124,14 +125,14 @@ export function drawFlashes(state: StarState, pixels: Uint32Array, colourOf: (he
     if (r > w + h) continue;
     if (f.age < 0.15) {
       const core = Math.min(120, r * 0.6);
-      const glow = mix(black, white, 1 - f.age / 0.15);
+      const glow = overPage(black, white, 1 - f.age / 0.15);
       for (let y = Math.max(0, Math.floor(where.sy - core)); y <= Math.min(h - 1, Math.ceil(where.sy + core)); y += 1) {
         for (let x = Math.max(0, Math.floor(where.sx - core)); x <= Math.min(w - 1, Math.ceil(where.sx + core)); x += 1) {
           if ((x - where.sx) ** 2 + (y - where.sy) ** 2 <= core * core) pixels[y * w + x] = glow;
         }
       }
     }
-    dottedRing(pixels, w, h, where.sx, where.sy, r, mix(black, colourOf(f.heat), (1 - k) * 0.9));
+    dottedRing(pixels, w, h, where.sx, where.sy, r, overPage(black, colourOf(f.heat), (1 - k) * 0.9));
   }
   if (sb.well !== null) {
     if (own) seenPlace(state, sb.well, at);
@@ -140,7 +141,7 @@ export function drawFlashes(state: StarState, pixels: Uint32Array, colourOf: (he
     if (where.depth < NEAR_PLANE) return;
     for (let ring = 0; ring < 3; ring += 1) {
       const phase = (state.clock * 0.7 + ring / 3) % 1;
-      dottedRing(pixels, w, h, where.sx, where.sy, (9 * (1 - phase) * camera.focal) / where.depth, mix(black, white, 0.15 + 0.5 * phase));
+      dottedRing(pixels, w, h, where.sx, where.sy, (9 * (1 - phase) * camera.focal) / where.depth, overPage(black, white, 0.15 + 0.5 * phase));
     }
   }
 }
