@@ -48,7 +48,7 @@ PLANTS.forEach((plant, i) => {
 // The hookup: the strip's key and the card's ramp, each taken out of the real file for one run and put back.
 const HOOKS = [
   { name: 'the strip has no KEY key', file: path.join(ROOT, 'app', 'components', 'backdrops', 'SandboxStrip.tsx'), from: '{key && <MapKey />}', to: '' },
-  { name: 'the card is not drawn from RAMP', file: path.join(ROOT, 'app', 'components', 'backdrops', 'MapKey.tsx'), from: 'keyRows(RAMP)', to: 'keyRows([])' },
+  { name: 'the card is not drawn from RAMP', file: path.join(ROOT, 'app', 'components', 'backdrops', 'MapKey.tsx'), from: 'keyRows(RAMP, ', to: 'keyRows([], ' },
 ];
 for (const hook of HOOKS) {
   const real = fs.readFileSync(hook.file, 'utf8');
