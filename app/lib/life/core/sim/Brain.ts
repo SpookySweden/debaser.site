@@ -9,6 +9,7 @@ import { approach, curve, pickBest, score } from './brainMath';
 import type { ValueName, Values } from './Values';
 import type { Spot } from './Needs';
 import type { DreamIdea } from '../shapes';
+import { can, isBaby } from './ages';
 
 // Shape of /public/data/brain.json.
 export interface BrainData {
@@ -30,6 +31,7 @@ export interface BrainData {
     friend: ActionData & { likedFrom: number; radius: number; near: number; stayMs: number; giveUpMs: number };
     repay: ActionData & { withinMs: number; radius: number; near: number; giveUpMs: number };
     share: ActionData & { below: number; radius: number; near: number; giveUpMs: number; hateAt: number };
+    feed: ActionData & { below: number; near: number; giveUpMs: number };
     child: ActionData & { near: number; far: number; stayMs: number; giveUpMs: number };
     away: ActionData & { radius: number; hateAt: number };
     routine: ActionData;
@@ -48,7 +50,7 @@ interface ActionData {
 
 // Goals the game gives a character (brain.json duties), and what it may choose for itself (actions).
 export type DutyKind = 'fight' | 'flee' | 'hunted' | 'talk' | 'order' | 'quest' | 'hunt' | 'leave' | 'stash' | 'sent';
-export type ActionKind = 'eat' | 'sleep' | 'armour' | 'friend' | 'repay' | 'share' | 'child' | 'away' | 'routine' | 'socialise' | 'wander' | 'dream' | HardKind;
+export type ActionKind = 'eat' | 'sleep' | 'armour' | 'friend' | 'repay' | 'share' | 'feed' | 'child' | 'away' | 'routine' | 'socialise' | 'wander' | 'dream' | HardKind;
 // In hard times (HardTimes.ts, hardtimes.json): search further, move house, trade, negotiate, steal, band together.
 export type HardKind = 'search' | 'move' | 'trade' | 'plead' | 'steal' | 'band';
 export type GoalKind = DutyKind | ActionKind;
@@ -160,6 +162,9 @@ export interface BrainHooks {
   armourWork(npc: Npc): number; // how much there is to do about armour now, 0-1 (pixels close by, enough to forge, armour to repair)
   values(npc: Npc): Values; // what it holds right or wrong (Values.ts)
   young(npc: Npc): Npc[]; // its young children here (population.json young)
+  small(npc: Npc): Npc[]; // the ones too small to fetch their own food that are its to feed (ages.ts, Raising.ts)
+  foodFor(npc: Npc): Spot | null; // the nearest food it could fetch for one of them
+  gather(npc: Npc, spot: Spot): boolean; // fetches it, into its pouch
   spareFood(npc: Npc): boolean;
   give(npc: Npc, to: Npc, repaid: boolean): boolean; // gives one food from its pouch (Social.gave)
   lookedAfter(who: Who): number; // 0-1 (crowding.json support; yours: 1)
@@ -171,7 +176,7 @@ export interface BrainHooks {
 }
 
 const HOUR_MS = 3_600_000;
-const RUN_BY_BRAIN: ActionKind[] = ['friend', 'repay', 'share', 'child', 'away', 'dream'];
+const RUN_BY_BRAIN: ActionKind[] = ['friend', 'repay', 'share', 'feed', 'child', 'away', 'dream'];
 
 // The characters' brain, The Sims' way (EMERGENT_DESIGN.md's Minds; the numbers in brain.json): each character has a
 // goal queue, most important first: the duties the game gives it (a fight, your order, the baby quest, leaving...)
@@ -217,7 +222,7 @@ export class Brain {
   update(): void {
     if (!this.data.enabled) return;
     const now = this.clock.elapsed;
-    for (const npc of this.hooks.others()) this.think(npc, now);
+    for (const npc of this.hooks.others()) if (can(npc, 'choose')) this.think(npc, now);
     if (!this.hooks.out()) this.think(YOU, now);
   }
 
@@ -254,7 +259,7 @@ export class Brain {
     if (!this.busy(npc)) return null;
     const kind = this.minds.get(npc)!.goals[0].kind;
     if (this.isHard(kind)) return this.hard!.activity(kind);
-    return kind === 'friend' ? 'visit' : kind === 'repay' || kind === 'share' ? 'give' : kind === 'child' ? 'family' : kind === 'dream' ? 'dream' : 'avoid';
+    return kind === 'friend' ? 'visit' : kind === 'repay' || kind === 'share' || kind === 'feed' ? 'give' : kind === 'child' ? 'family' : kind === 'dream' ? 'dream' : 'avoid';
   }
 
   // Its goal queue, most important first.
@@ -498,7 +503,7 @@ export class Brain {
         for (const o of others) {
           const like = npc.impressionOf(o);
           const d = dist(o);
-          if (like < a.friend.likedFrom || o.asleep || d > a.friend.radius) continue;
+          if (like < a.friend.likedFrom || isBaby(o) || o.asleep || d > a.friend.radius) continue;
           const s = score(a.friend.weight, [lonely, Math.min(1, like / 10), far(d)]);
           if (!best || s > best.score) best = { kind: 'friend', score: s, target: o, why: `LONELY ${pct(lonely)}, LIKES ${o.data.name} ${like > 0 ? '+' : ''}${like}` };
         }
@@ -526,6 +531,20 @@ export class Brain {
           const need = 1 - o.life.value / Math.max(1, o.life.max * a.share.below);
           const s = score(a.share.weight, [0.5 + need / 2, far(d)]);
           if (!best || s > best.score) best = { kind: 'share', score: s, target: o, why: `${o.data.name} IS GOING HUNGRY` };
+        }
+        if (best) out.push(best);
+      }
+      // FEED A SMALL CHILD: one of its own to feed is going hungry with nothing to eat: it takes it what it has, or goes and
+      // fetches some. (How readily goes by its LOYALTY, as with its friends: brain.json values.)
+      if (!off('feed')) {
+        let best: Option | null = null;
+        for (const c of h.small(npc)) {
+          const has = c.life.value / Math.max(1, c.life.max);
+          if (has >= a.feed.below || c.pouch?.hasFood) continue;
+          const spot = npc.pouch?.hasFood ? undefined : h.foodFor(npc);
+          if (spot === null) continue;
+          const s = score(a.feed.weight, [curve(this.data.needs.hunger.curve, has)]);
+          if (!best || s > best.score) best = { kind: 'feed', score: s, target: c, spot, why: `${c.data.name} CAN'T FEED ITSELF, AND IS ${pct(1 - has)} HUNGRY` };
         }
         if (best) out.push(best);
       }
@@ -614,6 +633,13 @@ export class Brain {
         if (!h.spareFood(who as Npc)) return { reason: 'NO FOOD TO SPARE', failed: true };
         if (target.pouch?.hasFood) return { reason: 'THEY HAVE FOOD NOW' };
         return since > a.share.giveUpMs ? { reason: "COULDN'T REACH THEM", failed: true } : null;
+      case 'feed': {
+        if (!target) return { reason: 'GONE', failed: true };
+        if (m.reached !== null) return { reason: 'FED' };
+        if (target.pouch?.hasFood) return { reason: 'THEY HAVE FOOD NOW' };
+        if (!(who as Npc).pouch?.hasFood && !h.eating(who) && since > 0 && !h.foodFor(who as Npc)) return { reason: 'NO FOOD TO BE HAD', failed: true };
+        return since > a.feed.giveUpMs ? { reason: "COULDN'T FIND ANY", failed: true } : null;
+      }
       case 'away': {
         if (who === YOU) return h.threat() ? null : { reason: 'FAR ENOUGH' }; // (your autopilot walks it away)
         if (!target) return { reason: 'GONE' };
@@ -679,6 +705,14 @@ export class Brain {
             this.stats.shared++;
           }
         } else if (!npc.walking) goNear(a.share.near);
+        break;
+      case 'feed':
+        if (!npc.pouch?.hasFood) {
+          const spot = this.hooks.foodFor(npc);
+          if (spot) this.hooks.gather(npc, spot);
+        } else if (d <= a.feed.near) {
+          if (this.hooks.give(npc, target, false)) m.reached = now;
+        } else if (!npc.walking) goNear(a.feed.near);
         break;
       case 'away':
         if (!npc.walking && d < a.away.radius) {

@@ -39,6 +39,8 @@ export type WorldEventType =
   | 'baby-run-ended' // a user's baby run came home or failed (step 29: details.how, why)
   | 'became-creator' // the baby became one of its user's creator characters (step 29: details.characterId, version, by)
   | 'resurrected' // a dead creator character came back from hell (step 29: details.death, effects)
+  | 'took-in' // somebody took a child whose carer had gone (Raising.ts; details.from)
+  | 'left-alone' // ...or nobody did (details.from, why: what held each back)
   | 'growth-moment' // a child's growth moment (step 29: details.tag, value, values, had, by)
   | 'leaf-absorbed' // a newcomer's leaf took a hurt whole (step 51: Newcomers.ts; details.how, left)
   | 'leaf-spent' // ...and has no hurts left

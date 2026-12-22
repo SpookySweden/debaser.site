@@ -11,6 +11,7 @@ import type { EventDetail } from './MindLog';
 import type { Crowding } from './Crowding';
 import type { Place, Settlements } from './Settlements';
 import { grownBy } from './ageMath';
+import { OLDEST_CARRIER } from './ages';
 import { DAY_MS, type DayClock } from './DayClock';
 import { worldRandom } from './worldRandom';
 import { between, clamp, pick } from './maths';
@@ -34,7 +35,8 @@ export interface PopulationData {
   // pregnancyMs = how long a child is carried (on the world's calendar; 0 or missing = born at once).
   // monsterChildren = a child with a monster for a parent is a monster too (false: it takes after whichever parent it
   // copies first, as before: a coin toss).
-  love: { radius: number; chance: number; minYears: number; monstersTogether?: boolean; monsterChildren?: boolean; pregnancyMs?: number };
+  // betweenMs = how long after a birth before either parent has another.
+  love: { radius: number; chance: number; minYears: number; betweenMs?: number; monstersTogether?: boolean; monsterChildren?: boolean; pregnancyMs?: number };
   // Young children (under `years`) are looked after by their parents: a parent here feeds one that's hungry (see
   // feedYoung), and it doesn't leave on its own while a parent lives here: it goes with them (Crowding.ts).
   young: { years: number; checkMs: number; feedBelow: number; parentAbove: number; radius: number };
@@ -91,6 +93,7 @@ export class Population {
   // The event log (Causes.ts; set by the HUD): every birth and arrival is logged, a birth pointing back at the
   // pregnancy (or the couple's, or the split's, decision when it's born at once).
   causes: Causes | null = null;
+  spareNames: readonly string[] = []; // plain names for a child when every cut of its parents' names is taken
 
   constructor(
     private data: PopulationData,
@@ -112,6 +115,7 @@ export class Population {
     // Characters here when the world begins are grown-ups of a random age. (In a world saved before characters had
     // dates of birth, everyone gets one now, once, and it's saved with them: see birthOf.)
     for (const npc of main.others) npc.birth ??= this.birthOf(npc);
+    this.countYears();
     main.worldEvents.on('npc-removed', (npc: Npc, _left: boolean, cause: GoneCause = 'other') => {
       this.stats.gone[cause] = (this.stats.gone[cause] ?? 0) + 1;
       if (DEATHS.includes(cause)) this.died(npc.birth, undefined, !!npc.born && !npc.born.arrived);
@@ -172,6 +176,7 @@ export class Population {
   // Call every frame.
   update(): void {
     const now = this.clock.elapsed;
+    this.countYears();
     while (now >= this.nextSpawn) {
       this.nextSpawn += this.data.spawnEveryMs;
       this.outThere?.check(); // any out in the world who reached old age there are found out
@@ -195,6 +200,11 @@ export class Population {
         npc.birth ??= this.birthOf(npc); // anyone who came in without a date of birth (an older save)
         if (this.clock.yearsSince(npc.birth) >= old) this.diedOfOldAge(npc);
       }
+  }
+
+  // Everybody's age in whole years, for what they can do (ages.ts).
+  countYears(): void {
+    for (const npc of this.main.everyone) npc.years = npc.birth === null ? null : this.clock.yearsSince(npc.birth);
   }
 
   // A character turned oldAgeYears: it dies of old age (everything it carried is left on the floor, its partner is
@@ -228,10 +238,13 @@ export class Population {
     const oldWay = !this.settlements || this.settlements.oldWay;
     if (!force && (oldWay || place?.site?.field) && this.outThere?.comeBack()) return;
     if (!force && !oldWay && worldRandom() >= this.settlements!.data.strangerChance) return;
-    const kind = pick(kinds);
-    const npc = this.main.addNpc({ ...kind, name: this.newName(kind.name), ...this.settleSpot(undefined, place) });
+    // (A stranger has a name nobody here has had, while there is one.)
+    const unused = kinds.filter((k) => !this.counts.has(k.name));
+    const kind = pick(unused.length ? unused : kinds);
+    const npc = this.main.addNpc({ ...kind, name: unused.length ? this.newName(kind.name) : this.childName(kind.name, pick(kinds).name), ...this.settleSpot(undefined, place) });
     npc.born = { day: this.clock.day, arrived: true, at: this.clock.now };
     npc.birth = this.adultBirth(); // a grown-up of any adult age
+    npc.years = this.clock.yearsSince(npc.birth);
     this.stats.arrived++;
     this.causes?.came(npc, 'arrived', 'NEWCOMER');
     this.arrived?.(npc);
@@ -337,8 +350,8 @@ export class Population {
       : [];
     const couples = everyone.filter(
       (n) =>
-        n.partner && everyone.indexOf(n) < everyone.indexOf(n.partner) && !dying.includes(n) && !dying.includes(n.partner) && !n.pregnant && !n.partner.pregnant &&
-        this.wellFed(n) && this.wellFed(n.partner) && (dist(n, n.partner) <= love.radius || (n.coarse && n.partner.coarse)) && this.mayLove(n, n.partner) && (old || crowding.canRaise(n, n.partner)) &&
+        n.partner && everyone.indexOf(n) < everyone.indexOf(n.partner) && !dying.includes(n) && !dying.includes(n.partner) &&
+        this.wellFed(n) && this.wellFed(n.partner) && (dist(n, n.partner) <= love.radius || (n.coarse && n.partner.coarse)) && this.mayBear(n, n.partner) && (old || crowding.canRaise(n, n.partner)) &&
         worldRandom() < love.chance * chance() && ++born > 0,
     );
 
@@ -365,7 +378,9 @@ export class Population {
       const data = this.childData(a, b, first, second);
       const carry = this.data.love.pregnancyMs ?? 0;
       if (carry > 0) {
-        const carrier = worldRandom() < 0.5 ? a : b;
+        // (either of them, but one past carrying never)
+        const roll = worldRandom() < 0.5 ? a : b;
+        const carrier = this.mayCarry(roll) ? roll : roll === a ? b : a;
         const other = carrier === a ? b : a;
         carrier.pregnant = { with: other.data.name, conceived: this.clock.now, due: this.clock.now + carry, child: data, gift: this.give([[a, 1 / 3], [b, 1 / 3]]) };
         // (in the event log: the birth, when it's due, points back at this)
@@ -386,7 +401,7 @@ export class Population {
   private childData(a: Npc, b: Npc, first: Npc, second: Npc): NpcData {
       const data: NpcData = {
         ...first.data,
-        name: this.uniqueName(hybridName(first.data.name, second.data.name)),
+        name: this.childName(first.data.name, second.data.name),
         texture: pick([a.data.texture, b.data.texture]),
         says: [...first.data.says.slice(0, 2), ...second.data.says.slice(2)],
         speed: Math.round((a.data.speed + b.data.speed) / 2),
@@ -415,11 +430,13 @@ export class Population {
   // done). False = nobody here could have one.
   bornCatchingUp(people: readonly Npc[]): boolean {
     const grown = people.filter((n) => this.mayLove(n, n));
-    const a = grown.find((n) => n.partner && people.includes(n.partner)) ?? grown[0];
-    const b = a?.partner && people.includes(a.partner) ? a.partner : grown.find((n) => n !== a && this.mayLove(a!, n));
+    // (its own partner, or, with none here, anybody: whoever may have a child now, by the same rules as ever)
+    const withWhom = (n: Npc) => (n.partner && people.includes(n.partner) ? [n.partner] : grown.filter((o) => !o.partner || !people.includes(o.partner))).find((o) => o !== n && this.mayBear(n, o));
+    const a = grown.find((n) => n.partner && withWhom(n)) ?? grown.find(withWhom);
+    const b = a && withWhom(a);
     if (!a || !b) return false;
     const ev = this.causes?.event('couple', a.id, 'HAVE A CHILD', { target: b.id, detail: { catchUp: true } }) ?? null;
-    const child = this.birth(a, { ...a.data, name: this.uniqueName(hybridName(a.data.name, b.data.name)), portrait: undefined }, [[a, 0], [b, 0]], ev);
+    const child = this.birth(a, { ...a.data, name: this.childName(a.data.name, b.data.name), portrait: undefined }, [[a, 0], [b, 0]], ev);
     if (!child) return false;
     this.stats.love++;
     this.note(this.data.text.loveChild, { a: a.data.name, b: b.data.name, child: child.data.name });
@@ -428,12 +445,13 @@ export class Population {
 
   // Dev worlds (the devChild wish, step 29): a and b have a child now, born next to a through the game's own birth, as
   // when a pregnancy comes due (its born fact names both by id). An ordinary character from birth, whoever a and b are.
+  // Null = they may not have one now (mayBear).
   devChild(a: Npc, b: Npc): Npc | null {
+    if (!this.mayBear(a, b)) return null;
     const ev = this.causes?.event('couple', a.id, 'HAVE A CHILD', { target: b.id, detail: { dev: true } }) ?? null;
     const child = this.place(a, this.childData(a, b, a, b), this.give([[a, 1 / 3], [b, 1 / 3]]), [a.data.name, b.data.name], ev, [a.id, b.id]);
     if (!child) return null;
-    a.children++;
-    b.children++;
+    this.hadChild(a, b);
     this.stats.love++;
     this.note(this.data.text.loveChild, { a: a.data.name, b: b.data.name, child: child.data.name });
     return child;
@@ -450,12 +468,10 @@ export class Population {
   private deliver(carrier: Npc): void {
     const p = carrier.pregnant!;
     const other = this.main.everyone.find((o) => o.data.name === p.with) ?? null;
-    const name = this.uniqueName(p.child.name);
-    const child = this.place(carrier, { ...p.child, name }, p.gift, [carrier.data.name, p.with], p.ev ?? null);
+    const child = this.place(carrier, { ...p.child }, p.gift, [carrier.data.name, p.with], p.ev ?? null);
     if (!child) return;
     carrier.pregnant = null;
-    carrier.children++;
-    if (other) other.children++;
+    this.hadChild(carrier, ...(other ? [other] : []));
     this.stats.love++;
     this.note(this.data.text.loveChild, { a: carrier.data.name, b: p.with, child: child.data.name });
   }
@@ -489,8 +505,16 @@ export class Population {
   private birth(near: Npc, data: NpcData, parents: [Npc, number][], cause: number | null): Npc | null {
     if (this.neighboursOf(near).length >= this.data.maxPopulation) return null;
     const child = this.place(near, data, this.give(parents), parents.map(([p]) => p.data.name), cause);
-    if (child) for (const [p] of parents) p.children++;
+    if (child) this.hadChild(...parents.map(([p]) => p));
     return child;
+  }
+
+  // They had a child just now: not another for a while (love.betweenMs).
+  private hadChild(...parents: Npc[]): void {
+    for (const p of parents) {
+      p.children++;
+      p.lastBirth = this.clock.now;
+    }
   }
 
   // The heart pixels parents give a child: `share` of each one's heart (from its heart, not its armour, nor its gold
@@ -517,6 +541,8 @@ export class Population {
     child.life.change(Math.max(1, gift) - child.life.value);
     child.born = { day: this.clock.day, arrived: false, at: this.clock.now };
     child.birth = this.clock.now; // 0 years old
+    child.years = 0;
+    child.carer = near;
     child.parents = [...parents];
     this.stats.born++;
     if (parentIds && this.causes) this.causes.event('born', child.id, 'BORN', { causedBy: cause, detail: { name: child.data.name, parents: parentIds } as unknown as EventDetail, place: { x: child.x, y: child.y } });
@@ -540,14 +566,30 @@ export class Population {
     return !a.parents.some((p) => b.parents.includes(p));
   }
 
+  // May these two have a child now? In love's terms (mayLove), with nobody carrying already, long enough since either last
+  // had one, and one of them still able to carry it.
+  mayBear(a: Npc, b: Npc): boolean {
+    const between = this.data.love.betweenMs ?? 0;
+    const rested = (n: Npc) => !n.pregnant && (n.lastBirth === null || this.clock.now - n.lastBirth >= between);
+    return this.mayLove(a, b) && rested(a) && rested(b) && (this.mayCarry(a) || this.mayCarry(b));
+  }
+
+  // Can this one carry a child to its birth before it's too old (ages.ts)?
+  private mayCarry(n: Npc): boolean {
+    if (n.birth === null) return true;
+    const yearMs = this.clock.yearDays * DAY_MS;
+    return this.clock.now + (this.data.love.pregnancyMs ?? 0) - n.birth < (OLDEST_CARRIER + 1) * yearMs;
+  }
+
   // Is it a young child (under young.years)?
   isYoung(npc: Npc): boolean {
     return npc.birth !== null && this.clock.yearsSince(npc.birth) < this.data.young.years;
   }
 
-  // Its parents living here.
+  // Those who look after it, living here: whoever raises it (Raising.ts), then its parents.
   parentsHere(npc: Npc): Npc[] {
-    return npc.parents.length ? this.main.everyone.filter((o) => o !== npc && npc.parents.includes(o.data.name) && o.settlement === npc.settlement) : [];
+    const all = this.main.everyone.filter((o) => o !== npc && (npc.carer === o || npc.parents.includes(o.data.name)) && o.settlement === npc.settlement);
+    return all.sort((a, b) => Number(npc.carer === b) - Number(npc.carer === a));
   }
 
   // A young child looked after by a parent living here (it doesn't leave on its own: Crowding.ts).
@@ -555,9 +597,9 @@ export class Population {
     return this.isYoung(npc) && this.parentsHere(npc).length > 0;
   }
 
-  // Its young children living here (they go where it goes).
+  // Its young children living here, and any it took in (they go where it goes).
   youngOf(npc: Npc): Npc[] {
-    return this.main.everyone.filter((c) => c !== npc && c.parents.includes(npc.data.name) && this.isYoung(c) && c.settlement === npc.settlement);
+    return this.main.everyone.filter((c) => c !== npc && (c.carer === npc || c.parents.includes(npc.data.name)) && this.isYoung(c) && c.settlement === npc.settlement);
   }
 
   // Parents feed their young: every young.checkMs, a young child here that's hungry (heart under young.feedBelow) with
@@ -573,7 +615,7 @@ export class Population {
       );
       const item = parent?.pouch?.takeFood();
       if (!parent || !item) continue;
-      child.pouch?.add(item.id); // eaten from the pouch as soon as it's free
+      child.pouch?.add(item.id); // eaten from the pouch as soon as it's free (a small child's: at once, by hand)
       this.stats.fed++;
       this.gave?.(parent, child, item);
     }
@@ -592,9 +634,13 @@ export class Population {
     return `${base} ${n}`;
   }
 
-  // The name as it is if no one has it yet; otherwise with a number after it.
-  private uniqueName(name: string): string {
-    return this.main.everyone.some((o) => o.data.name === name) ? this.newName(name) : name;
+  // A child's name, one nobody has ever had here, the dead included: its parents' names joined, half and half or cut some
+  // other way; then a plain one; a number only when all of those are gone. It's the child's from now on (`counts`).
+  private childName(first: string, second: string): string {
+    const name = [...nameCuts(first, second), ...this.spareNames].find((n) => !this.counts.has(n) && !this.main.everyone.some((o) => o.data.name === n));
+    if (!name) return this.newName(hybridName(first, second));
+    this.taken(name);
+    return name;
   }
 
   private note(text: string, values: Record<string, string>): void {
@@ -662,6 +708,20 @@ export function hybridName(a: string, b: string): string {
     return first ? words[0].slice(0, cut) : words[0].slice(cut);
   };
   return `${half(a, true)}${oneWord(a) && oneWord(b) ? '' : ' '}${half(b, false)}`.trim();
+}
+
+// Every way to join the front of one name to the back of the other, the even halves first (hybridName both ways round), then
+// the cuts nearest them: only what can be said aloud (a vowel, no letter or consonant piled up) and is no parent's name.
+export function nameCuts(a: string, b: string): string[] {
+  const [x, y] = [a, b].map((n) => n.replace(/ \d+$/, ''));
+  if (/ /.test(x + y)) return [hybridName(a, b), hybridName(b, a)];
+  const cuts = [hybridName(a, b), hybridName(b, a)];
+  const all: { name: string; off: number }[] = [];
+  for (const [p, q] of [[x, y], [y, x]])
+    for (let i = 1; i <= p.length; i++)
+      for (let j = 0; j < q.length; j++) all.push({ name: p.slice(0, i) + q.slice(j), off: Math.abs(i - p.length / 2) + Math.abs(j - q.length / 2) });
+  cuts.push(...all.sort((m, n) => m.off - n.off).map((c) => c.name));
+  return [...new Set(cuts)].filter((n) => n !== x && n !== y && n.length >= 3 && n.length <= 8 && /[AEIOUY]/.test(n) && !/(.)\1\1|[^AEIOUY]{4}|^([^AEIOUY])\2|^[^AEIOUY]{3}|[^AEIOUY]{3}$/.test(n));
 }
 
 // The number after `base` in a name ("TOVA 4" -> 4), or 1 for the plain name.

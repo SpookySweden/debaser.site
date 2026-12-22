@@ -1,0 +1,100 @@
+import type { Npc } from '../world/Npc';
+import type { Stage } from '../Stage';
+import { can, isBaby, isSmall } from './ages';
+import type { Causes } from './Causes';
+import type { DayClock } from './DayClock';
+import type { Values } from './Values';
+
+const HOUR_MS = 3_600_000;
+/** How much somebody who isn't family must care before they pick a child up. */
+const WILLING = 0.35;
+/** Below this share of a full heart, nobody takes on a child that isn't their own. */
+const TOO_HUNGRY = 0.3;
+
+/** Why somebody would pick a child up, or wouldn't: how much (0-1), and the thing in them that weighed most. */
+export type Willing = { npc: Npc; much: number; why: string };
+
+// WHO RAISES A SMALL CHILD. One under five belongs to somebody (Npc.carer): whoever gave birth to it, at first. A baby is
+// carried, so it is wherever they are; a small child keeps beside them and sleeps where they sleep. When that one dies or
+// goes, the others are asked at once, and every hour after: its own family first, then whoever has it in them, by what they
+// thought of the child and of the one who died, and by how they hold life and sharing. No roll: the same people decide the
+// same. If nobody will, it lies where it was left. Both are in the event log with their reasons ('took-in', 'left-alone').
+export class Raising {
+  causes: Causes | null = null;
+  private nextAsk = 0;
+
+  constructor(
+    private clock: DayClock,
+    private main: Stage,
+    private values: (npc: Npc) => Values,
+  ) {
+    // (Heard before anybody forgets the one who has gone: what they thought of them counts.)
+    main.worldEvents.on('npc-removed', (gone: Npc, left: boolean) => {
+      for (const child of this.small) if (child.carer === gone) this.findCarer(child, gone, left);
+    });
+  }
+
+  private get small(): Npc[] {
+    return this.main.everyone.filter(isSmall);
+  }
+
+  // Call every step, once everybody has walked.
+  update(): void {
+    const ask = this.clock.elapsed >= this.nextAsk;
+    if (ask) this.nextAsk = this.clock.elapsed + HOUR_MS;
+    for (const child of this.main.everyone) {
+      if (!isSmall(child)) {
+        child.carer = null; // old enough to go its own way
+        continue;
+      }
+      if (!child.carer && ask) this.findCarer(child, null, false);
+      const by = child.carer;
+      if (!by || child.journey) continue;
+      [child.data.x, child.data.y] = [by.data.x, by.data.y];
+      if (isBaby(child)) child.place(by.x, by.y);
+    }
+  }
+
+  // The ones who could take `child`, the most willing first. `gone` = the one who had it.
+  asked(child: Npc, gone: Npc | null): Willing[] {
+    return this.main.everyone
+      .filter((n) => n !== child && n !== gone && can(n, 'care'))
+      .map((n) => this.willing(n, child, gone))
+      .sort((a, b) => b.much - a.much || (a.npc.id < b.npc.id ? -1 : 1));
+  }
+
+  private willing(npc: Npc, child: Npc, gone: Npc | null): Willing {
+    if (child.parents.includes(npc.data.name)) return { npc, much: 1, why: 'MY CHILD' };
+    if (npc.parents.some((p) => child.parents.includes(p))) return { npc, much: 0.95, why: 'MY OWN BLOOD' };
+    const parents = this.main.everyone.filter((p) => child.parents.includes(p.data.name));
+    if (gone && child.parents.includes(gone.data.name)) parents.push(gone);
+    if (parents.some((p) => p.parents.includes(npc.data.name))) return { npc, much: 0.9, why: 'MY OWN BLOOD' };
+    if (npc.life.value < npc.life.max * TOO_HUNGRY) return { npc, much: 0, why: 'STARVING' };
+    const v = this.values(npc);
+    const parts: [string, number][] = [
+      ['FOND OF THE CHILD', (0.6 * npc.impressionOf(child)) / 10],
+      [gone && npc.impressionOf(gone) < 0 ? 'NO LOVE FOR THE PARENT' : 'FOR THE PARENT', gone ? (0.4 * npc.impressionOf(gone)) / 10 : 0],
+      [v.LIFE > 0 ? 'A LIFE IS A LIFE' : 'ONE LIFE LESS IS NOTHING', (0.4 * v.LIFE) / 100],
+      [v.SHARING > 0 ? 'THERE IS ENOUGH TO SHARE' : 'ONE MORE MOUTH', (0.3 * v.SHARING) / 100],
+      ['HANDS FULL', this.main.everyone.some((c) => c.carer === npc && isBaby(c)) ? -0.5 : 0],
+    ];
+    const much = parts.reduce((a, [, n]) => a + n, 0);
+    const way = much >= WILLING ? 1 : -1;
+    const [why, by] = parts.reduce((a, b) => (b[1] * way > a[1] * way ? b : a));
+    return { npc, much, why: by * way > 0 ? why : 'IT WAS NOTHING TO THEM' };
+  }
+
+  private findCarer(child: Npc, gone: Npc | null, left: boolean): void {
+    const asked = this.asked(child, gone);
+    const best = asked[0];
+    if (best && best.much >= WILLING) {
+      child.carer = best.npc;
+      if (isBaby(child)) child.place(best.npc.x, best.npc.y);
+      this.causes?.event('took-in', best.npc.id, best.why, { target: child.id, detail: { from: gone?.data.name ?? '', left } });
+      return;
+    }
+    child.carer = null;
+    // (Said once, when it's left: not again every hour nobody comes.)
+    if (gone) this.causes?.event('left-alone', child.id, 'NOBODY TOOK IT', { detail: { from: gone.data.name, left, why: asked.slice(0, 3).map((w) => `${w.npc.data.name}: ${w.why}`).join('; ') } });
+  }
+}

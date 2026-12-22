@@ -7,6 +7,7 @@ import { curve, hardScore } from './brainMath';
 import type { DayClock } from './DayClock';
 import type { Spot } from './Needs';
 import { YOU } from './Memories';
+import { can, isBaby } from './ages';
 import { approval, type Act, type Values } from './Values';
 import { worldRandom } from './worldRandom';
 
@@ -152,7 +153,7 @@ export class HardTimes {
   // Is it in hard times now: not yours or on a quest, its heart under `below`, no food in its pouch, none near home
   // it could get to first and none in your stash it may eat?
   inNeed(npc: Npc): boolean {
-    if (!this.data.enabled || npc.yours || npc.quest || npc.data.beast) return false;
+    if (!this.data.enabled || npc.yours || npc.quest || npc.data.beast || !can(npc, 'choose')) return false;
     if (npc.life.value >= npc.life.max * this.data.below || npc.pouch?.hasFood) return false;
     // (Whether there's food in reach is worked out once a moment: the brain asks more than once as it thinks.)
     const now = this.clock.elapsed;
@@ -288,14 +289,15 @@ export class HardTimes {
     const out: Option[] = [];
 
     // SEARCH FURTHER: the nearest food beyond its usual reach.
-    const spot = h.foodNear(npc, c.search.radius);
+    // (What a child can't do yet, it doesn't weigh up: ages.ts.)
+    const spot = can(npc, 'roam') ? h.foodNear(npc, c.search.radius) : null;
     if (spot) {
       const d = dist(spot);
       out.push({ kind: 'search', score: hardScore(c.search.weight, [des, curve(c.search.distance, d)], 0, des), spot, why: `${hard}, FOOD ${Math.round(d)} PX AWAY` });
     }
 
     // MOVE HOUSE: the best place in the stage to live now, if it's clearly better than home.
-    const place = this.betterHome(npc, band);
+    const place = can(npc, 'roam') ? this.betterHome(npc, band) : null;
     if (place) {
       const attach = this.attachment(npc);
       out.push({
@@ -308,7 +310,7 @@ export class HardTimes {
 
     // Those with food to spare who'd deal with it (awake, near enough, not someone who can't stand it), and whether it
     // traded with or asked them lately.
-    const withFood = others.filter((o) => !o.asleep && o.pouch?.hasFood && !h.hungry(o) && o.impressionOf(npc) > h.hateAt && !band.includes(o));
+    const withFood = others.filter((o) => can(o, 'answer') && !o.asleep && o.pouch?.hasFood && !h.hungry(o) && o.impressionOf(npc) > h.hateAt && !band.includes(o));
     const lately = (id: string, within: number) => (this.asked.get(npc)?.get(id) ?? -Infinity) > now - within;
 
     // TRADE FOR FOOD: a thing it carries (that isn't food) for one food.
@@ -349,7 +351,7 @@ export class HardTimes {
 
     // STEAL FOOD: from a pouch, or your stash; guilt by its own values (less in a band, the more desperate the less).
     const act = h.act(c.steal.act);
-    if (act) {
+    if (act && can(npc, 'steal')) {
       // (Your character, awake and close enough, would see it too.)
       const you = h.you();
       const youSee = (at: { x: number; y: number }) => (you && !you.asleep && h.sees(c.steal.act, you, at) ? 1 : 0);
@@ -357,7 +359,7 @@ export class HardTimes {
       const nerve = inBand ? c.band.inBand.chance : 0;
       let best: Option | null = null;
       for (const o of others) {
-        if (!o.pouch?.hasFood || band.includes(o)) continue;
+        if (isBaby(o) || !o.pouch?.hasFood || band.includes(o)) continue;
         const d = dist(o);
         if (d > c.steal.radius) continue;
         const seen = h.watchers(c.steal.act, o, [npc, o]).length + youSee(o);
@@ -376,10 +378,10 @@ export class HardTimes {
     }
 
     // BAND TOGETHER: others in hard times close by whom it likes (or family), or a band one of them is in.
-    if (!npc.band) {
+    if (!npc.band && can(npc, 'band')) {
       let best: { o: Npc; n: number } | null = null;
       for (const o of others) {
-        if (o.asleep || dist(o) > c.band.radius) continue;
+        if (!can(o, 'band') || o.asleep || dist(o) > c.band.radius) continue;
         if (!(npc.impressionOf(o) >= c.band.likeFrom || h.family(npc, o)) || o.impressionOf(npc) <= h.hateAt) continue;
         const theirs = this.bandOf(o);
         if (theirs.length >= c.band.most || (!o.band && !this.inNeed(o))) continue;

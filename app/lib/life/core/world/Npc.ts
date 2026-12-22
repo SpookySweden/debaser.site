@@ -3,6 +3,7 @@ import { Life } from '../life/Life';
 import { LifeConfig } from '../life/lifeMath';
 import type { Pouch } from '../sim/Pouch';
 import { Memories, MindsData, YOU } from '../sim/Memories';
+import { holds } from '../sim/ages';
 import type { Values } from '../sim/Values';
 import type { SkillRecord } from '../sim/Skills';
 import type { InfluenceWipe } from '../sim/Influence';
@@ -19,6 +20,9 @@ import { between, Drawn, Looks, Pose } from './Drawn';
 
 // How far (px) the one it loves can be from its home and still be wandered near (further than a settlement is wide).
 const PARTNER_NEAR = 4096;
+
+// How far (px) a small child strays from whoever raises it.
+const BESIDE = 16;
 
 // What a character has set out to do (see Npc.quest).
 export type Quest = 'baby' | 'ally' | 'home' | null;
@@ -99,6 +103,12 @@ export class Npc implements Drawn {
   // Its date of birth, on the world's calendar (like the clock's `now`): its age counts from it, one day a day
   // (DayClock.age). Grown-ups come in at a random adult age, children start at 0 (see Population.ts).
   birth: number | null = null;
+  // Its age in whole years, as of this minute (kept by Population from `birth`; null = a grown-up of unknown age): what it
+  // can do goes by it (src/sim/ages.ts).
+  years: number | null = null;
+  // Under five: who raises it (Raising.ts), which is who carries it while it's a baby. null = nobody has it.
+  carer: Npc | null = null;
+  lastBirth: number | null = null; // when it last had a child (on the world's calendar), whoever carried it
   parents: string[] = [];
   children = 0;
   // A child on the way (Population.ts: one of a couple carries it, and gives birth wherever it is when it's due).
@@ -171,6 +181,7 @@ export class Npc implements Drawn {
     this.y = data.y;
     this.life = new Life(kit.life, kit.looks.pixels(data.texture), { purple: 0, gold: 0, brown: 0, silver: 0 });
     this.memories = new Memories(kit.minds, kit.social);
+    this.memories.may = (kind, value) => holds(this, value, kind === 'parent');
   }
 
   // Its picture right now: its own look, or (a monster showing itself) its true form.
@@ -313,8 +324,14 @@ export class Npc implements Drawn {
     this.path.push(this.x, this.y);
   }
 
+  // How far it wanders either way: a small child stays beside whoever raises it.
+  private get wanders(): number {
+    return this.carer ? BESIDE : this.data.wander;
+  }
+
   // How far up and down it wanders: over the field's depth if it lives on the field, else around its home.
   private wanderDepth(): { top: number; bottom: number } {
+    if (this.carer) return { top: this.carer.y - BESIDE, bottom: this.carer.y + BESIDE };
     const { top, bottom } = this.world.walkArea;
     const y = this.data.y;
     return y >= top && y <= bottom ? { top, bottom } : { top: y - this.data.wander, bottom: y + this.data.wander };
@@ -323,6 +340,7 @@ export class Npc implements Drawn {
   // The x it wanders about: its home's, or the one it loves' while they live nearby (one who has gone to live far away
   // isn't wandered after).
   private get wandersFrom(): number {
+    if (this.carer) return this.carer.x;
     return this.partner && Math.abs(this.partner.x - this.data.x) <= PARTNER_NEAR ? this.partner.x : this.data.x;
   }
 
@@ -330,7 +348,7 @@ export class Npc implements Drawn {
   private wanderSpot(): { x: number; y: number } {
     const { top, bottom } = this.wanderDepth();
     const x = this.wandersFrom;
-    const { wander } = this.data;
+    const wander = this.wanders;
     return { x: between(x - wander, x + wander), y: between(top, bottom) };
   }
 
@@ -345,8 +363,8 @@ export class Npc implements Drawn {
     // times in a minute: this runs often.)
     const { top, bottom } = this.wanderDepth();
     const home = this.wandersFrom;
-    const left = home - this.data.wander;
-    const right = home + this.data.wander;
+    const left = home - this.wanders;
+    const right = home + this.wanders;
     let { x, y } = this;
     let now = time - delta; // how far into the step it has got (world time)
     let walking = false; // still on its way somewhere at the end of the step
