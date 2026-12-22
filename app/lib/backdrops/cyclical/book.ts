@@ -93,7 +93,7 @@ const MIX = (() => {
 
 /**
  * The mass a sun was truly born with (the Sun = 1). OMEGA deals masses as `0.6 + 2.6 r^2`, so a sun's rank `r` (0 to 1) can be read
- * back; the same rank in the measured mix is its birth mass. No sun is moved or changed.
+ * back; the same rank in the measured mix is its birth mass (0.1 to about 79: the rank stops at 0.9999). No sun is moved or changed.
  */
 export function birthMass(dealt: number): number {
   const rank = dealt > 0.6 ? Math.min(0.9999, Math.sqrt((dealt - 0.6) / 2.6)) : 0;
@@ -113,8 +113,12 @@ export function eatenOf(gas: number, heat: number): number {
   return whole(RULE.eaten * Math.max(0.4, Math.min(1.8, hold)) * STEPS) + 1;
 }
 
-/** THE DOOR: what comes in becomes a whole number here (an odd one, NaN or endless, is 0). */
-const whole = (v: number): number => (Number.isFinite(v) ? Math.round(v) : 0);
+/**
+ * THE DOOR: what comes in becomes a whole number here (an odd one, NaN or endless, is 0). Its edge stands a hair off the half: some
+ * suns' heights are exactly a half (236.5: 29 of 250,000 looked at), and a number on the edge itself falls either way on a tiny difference.
+ */
+export const EDGE = 0.00123457;
+const whole = (v: number): number => (Number.isFinite(v) ? Math.round(v + EDGE) : 0);
 
 /** A number 0 to 1 for place `k`, the same everywhere: whole-number mixing only. */
 function draw(k: number, salt: number): number {
@@ -180,7 +184,10 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
   const left: number[] = [];
   for (let k = 0; k < n; k += 1) {
     for (let j = 0; j < n; j += 1) {
-      const d2 = (x[k] - x[j]) ** 2 + (y[k] - y[j]) ** 2 + (z[k] - z[j]) ** 2;
+      const dx = x[k] - x[j];
+      const dy = y[k] - y[j];
+      const dz = z[k] - z[j];
+      const d2 = dx * dx + dy * dy + dz * dz; // (not `** 2`: a power is the machine's own sum, and need not be whole)
       if (j === k || d2 >= reach2) continue;
       next.push(j);
       left.push(reach2 - d2);
