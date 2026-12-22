@@ -14,6 +14,7 @@ import { holdDepth } from './hands';
 import { wheelAt } from './hands-picks';
 import { ageStars, keepAtlas } from './new-stars';
 import { type StarState, num, rushMode, simTime } from './state';
+import { stormAct } from './storms';
 import { TERRAIN_KEY_NOTCHES, TERRAIN_NOTCH, TERRAIN_PAN, terrainPoint } from './step-ground';
 import { clampPitch, fromDrawn, sizeOf, sunIn, toUniverse, visitTarget } from './whereabouts';
 
@@ -23,6 +24,8 @@ import { clampPitch, fromDrawn, sizeOf, sunIn, toUniverse, visitTarget } from '.
  */
 export function actOn(state: StarState, action: string, values: Values, env?: EngineEnv): void {
   const visit = state.visit;
+  // (Before TERRAIN's keys, or ESC would climb as well as let go of a storm.)
+  if (state.features.omega && stormAct(state.storms, action, visit)) return;
   const { camera, sb } = state;
   const most = Math.round(num(values, 'planets'));
   const random = env?.random ?? Math.random;
