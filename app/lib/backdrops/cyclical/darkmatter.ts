@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { drawBent, farLit } from './darkweb';
-import { drawWeb } from './darkweb-draw';
+import { drawClay, drawGas, layingSheet, newSheet, type Sheet } from './darkweb-draw';
 import { advance, H, newState, oldHolesOf, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
@@ -373,7 +373,7 @@ const newLot = (): Lot => ({ n: 0, cells: new Int32Array(4096), ink: new Uint32A
 const TURN = 1 / 500;
 const turned = (from: number, f: number): number => (f < from ? 256 : Math.min(256, Math.floor(((f - from) / TURN) * 256)));
 /** `light`, `ringed`, `near`: as last drawn (`light` -1: not yet). */
-const OWNS = new WeakMap<object, { far: Far; threads: Threads; sparks: Spark[]; light: number; ringed: number; near: number; at: string; was: [number, number, number] }>();
+const OWNS = new WeakMap<object, { far: Far; threads: Threads; hairs: Threads; sparks: Spark[]; light: number; ringed: number; near: number; at: string; was: [number, number, number] }>();
 /**
  * A roll comes in steps, and where the far light thins (`THINS`) one step can change much of it in a frame while the galaxies
  * hardly change: so its light follows the step over a few frames. A new view (more than this far in or out at once) is at once.
@@ -395,7 +395,8 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
   const ground = groundGiven === 0 ? BLACK : groundGiven;
   // The opening, calm too (its rings held still): never the bare black of the sealed vaults. Its floor is the gif's nigrosine in
   // every theme (a theme's own ground under the blue made it a flat lavender), going to what lies behind as it thins.
-  if (rails.f < OPENING.gone) drawOpening(pixels, w, h, view, cycle, rails, palette, dye(palette, 'nigrosine'), ground, clock, still);
+  let bare = ground;
+  if (rails.f < OPENING.gone) bare = drawOpening(pixels, w, h, view, cycle, rails, palette, dye(palette, 'nigrosine'), ground, clock, still);
   else POURS.delete(cycle);
   if (rails.f < OPENING.dust) return;
   const field = fieldOf(cycle, rails);
@@ -404,7 +405,7 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
   const come = ease((rails.f - OPENING.dust) / OPENING.comes);
   const near = view.seen ?? view.z;
   let own = OWNS.get(cycle);
-  if (own === undefined) OWNS.set(cycle, (own = { far: { key: '', palette: null, now: newLot() }, threads: newThreads(), sparks: [], light: -1, ringed: 0, near: 1, at: '', was: [-1, 0, 1] }));
+  if (own === undefined) OWNS.set(cycle, (own = { far: { key: '', palette: null, now: newLot() }, threads: newThreads(), hairs: newThreads(), sparks: [], light: -1, ringed: 0, near: 1, at: '', was: [-1, 0, 1] }));
   // (A step a frame: the same moment drawn again, at the same depth, is the same picture.)
   const at = `${view.tick ?? clock} ${near} ${view.cx} ${view.cy}`;
   if (at !== own.at) Object.assign(own, { at, was: [own.light, own.ringed, own.near], near });
@@ -430,17 +431,22 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
     if (x > -80 && x < w + 80 && y > -80 && y < h + 80) seen.push({ x, y, e, v, line: view.z >= GLIMPSE.from ? linedUp(offLine(v, x, y, w, h)) : 0 });
   }
   DREW.vaults = seen.length;
-  if (DARK.look === 'layer') {
-    const bent = light * farLit(rails.f);
-    if (bent > LEAST) DREW.specks = drawBent(pixels, w, h, view, cycle, rails, palette, ground, bent);
-    // (While the opening's colours thin the web comes in only where they have gone: that picture stays as it is, Luke, 2026-12-22.)
-    drawWeb(pixels, w, h, view, cycle, rails, palette, ground, thinned(near, THINS) * come, clock, still, rails.f < OPENING.gone);
-  } else if (light > LEAST) {
+  const whole = DARK.look === 'layer';
+  const shows = thinned(near, THINS) * come;
+  // (While the opening's colours thin the clay comes in only where they have gone: that picture stays as it is, Luke, 2026-12-22.)
+  if (whole) drawClay(pixels, w, h, view, cycle, rails, palette, ground, shows, rails.f < OPENING.gone, bare);
+  if (light > LEAST) {
     drawFar(own.far, pixels, w, h, view, field, rails.f, inks, light);
-    drawThreads(own.threads, pixels, w, h, view, field, rails.f, inks, light);
+    drawThreads(own.threads, pixels, w, h, view, field, rails.f, inks, light, null);
+    if (whole && HAIRS.on) drawThreads(own.hairs, pixels, w, h, view, field, rails.f, inks, light, { cycle, rails });
   }
   if (WELLS.on) for (const one of seen) vault(pixels, w, h, one, view, inks, ringed * come, ringed, ground);
   if (!still && light > 0.02) sparks(own.sparks, pixels, w, h, view, cycle, rails, field, inks, ground, clock, sparkInk);
+  if (!whole) return;
+  // Last, so that nothing of today's gives way to them: the far galaxies themselves, bent, in the dark that is left; the gas falling onto the clay.
+  const bent = light * farLit(rails.f);
+  if (bent > LEAST) drawBent(pixels, w, h, view, cycle, rails, palette, ground, bent);
+  if (!still && rails.f >= OPENING.gone) drawGas(pixels, w, h, view, cycle, rails, palette, ground, shows, clock);
 }
 
 /** How near a galaxy the far light may come: two cells, or at the widest view never right beside one, where the galaxies are a cell each and everywhere. */
@@ -850,7 +856,18 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
   }
 }
 
-function* layThreads(out: Laid, field: Field, wide: number, tall: number): Generator<void, void> {
+/**
+ * THE FINER BRANCHES, a set of threads of their own (Luke, 2026-12-22: "i like dark matters current portrayel it is similar to fillaments ... it is pretty dynamic
+ * currently"): laid, eased and slid just as the light bent along the threads is, beside it and never in it: that light runs exactly as it did. They are the dark matter's own
+ * folded sheet (`layingSheet`): where it has folded to a line there is a hair, and where many meet a knot. `from`: how thick to be one,
+ * `full`: to be the palest. Drawn only where no light already lies.
+ */
+export const HAIRS = { on: true, from: 0.2, full: 0.95, tones: 4 };
+type From = { cycle: Cycle; rails: RailState };
+/** Which of the far dyes a hair takes, by how thick it is: the threads' own blue and violet, warmer in the knots. */
+const HAIR_DYES = [0, 0, 1, 3, 3, 9];
+const HAIR_SHEETS = new WeakMap<Laid, Sheet>();
+function* layThreads(out: Laid, field: Field, wide: number, tall: number, hairs: From | null): Generator<void, void> {
   const most = wide * tall;
   if (out.on.length !== most) Object.assign(out, { x: new Int16Array(most), y: new Int16Array(most), ink: new Uint8Array(most), luck: new Uint8Array(most), on: new Int32Array(most), cell: new Int32Array(most) });
   out.on.fill(0);
@@ -882,7 +899,7 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
     out.ink[k] = ink;
     out.luck[k] = luck;
   };
-  for (let r = 0; r < rows; r += 1) {
+  for (let r = 0; r < (hairs === null ? rows : 0); r += 1) {
     if (r > 0 && r % Math.ceil(rows / 12) === 0) yield;
     for (let c = 0; c < cols; c += 1) {
       const seed = dealt(c, r, 11);
@@ -914,6 +931,23 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
           ux = alongX * turn;
           uy = alongY * turn;
         }
+      }
+    }
+  }
+  if (hairs !== null) {
+    let sheet = HAIR_SHEETS.get(out);
+    if (sheet === undefined) HAIR_SHEETS.set(out, (sheet = newSheet()));
+    yield* layingSheet(sheet, wide, tall, wide / W, tall / H, 0, 0, hairs.cycle, hairs.rails, true);
+    for (let y = 0, i = 0; y < tall; y += 1) {
+      if (y % 96 === 95) yield;
+      for (let x = 0; x < wide; x += 1, i += 1) {
+        const thick = (sheet.sheet[i] - HAIRS.from) / (HAIRS.full - HAIRS.from);
+        if (thick <= 0 || on[i] !== 0) continue;
+        const own = dealt(x, y, 23);
+        // Thinner, it is broken; and a little of it is always missing, so that it stays dust and not a line.
+        if ((own & 255) / 255 > 0.45 + 0.9 * thick) continue;
+        const dyeAt = HAIR_DYES[Math.min(HAIR_DYES.length - 1, Math.floor(thick * HAIR_DYES.length))] * TONES;
+        lay(x, y, dyeAt + Math.min(TONES - 1, Math.floor(0.6 + thick * HAIRS.tones)), own >>> 24);
       }
     }
   }
@@ -950,7 +984,7 @@ export function threadGrid(view: DarkView): [number, number] {
   return [Math.round((W * view.s) / view.z / keep), Math.round((H * view.s) / view.z / keep)];
 }
 
-function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number): void {
+function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number, hairs: From | null): void {
   const share = Math.ceil(wideAt(view.z) * 256);
   if (share <= 0) return;
   let [wide, tall] = threadGrid(view);
@@ -968,7 +1002,7 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
     if (own.making === null && (own.shown.bucket !== field.bucket || regrid) && turned(own.from, f) === 256) {
       // From a copy: the live field is rebuilt from its next moment while this is still being laid (a twelfth a frame), into the buffer being read.
       copyField(own.snap, field);
-      own.making = layThreads(own.next, own.snap, wide, tall);
+      own.making = layThreads(own.next, own.snap, wide, tall, hairs);
     }
     // At once the first time; then a twelfth a frame.
     while (own.making !== null) {
@@ -1718,7 +1752,7 @@ export function openingFade(px: number, py: number, w: number, h: number, head: 
   const [hx, hy] = openingKnot(px - w / 2, py - h / 2, w / 2, h / 2, head);
   return openingEdge(Math.min(hx, hy, w - 1 - hx, h - 1 - hy));
 }
-function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, rest: number, clock: number, calm: boolean): void {
+function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, rest: number, clock: number, calm: boolean): number {
   const f = rails.f;
   const pour = pourOf(cycle, OPENING.late);
   const { places, inks } = placesOf(cycle);
@@ -1905,6 +1939,8 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
         }
       }
     }
-    return;
+    return floor;
   }
-  areas(null);}
+  areas(null);
+  return floor;
+}

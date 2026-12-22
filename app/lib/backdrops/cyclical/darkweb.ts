@@ -35,7 +35,7 @@ const SIZE = GW * GH;
  * universe's units. `c2`, `s2`: the way ACROSS the thread, as twice its angle, as long as the thread is sure.
  */
 export type Layer = { notch: number; top: number; thick: Float32Array; tall: Float32Array; tx: Float32Array; ty: Float32Array; c2: Float32Array; s2: Float32Array };
-type Kept = { now: Layer; was: Layer | null };
+type Kept = { now: Layer; was: Layer | null; next: Layer | null; making: Generator<void, void> | null; at: number; from: number };
 const KEPT = new WeakMap<object, Kept>();
 const newLayer = (): Layer => ({ notch: -1, top: 0, thick: new Float32Array(SIZE), tall: new Float32Array(SIZE), tx: new Float32Array(SIZE), ty: new Float32Array(SIZE), c2: new Float32Array(SIZE), s2: new Float32Array(SIZE) });
 
@@ -76,7 +76,7 @@ export function wayAt(layer: Layer, gx: number, gy: number): void {
 }
 
 /** The layer made from where the dark matter's dots are now. */
-function makeLayer(out: Layer, notch: number, cycle: Cycle, rails: RailState): void {
+function* makeLayer(out: Layer, notch: number, cycle: Cycle, rails: RailState): Generator<void, void> {
   const { thick, tall, tx, ty, c2, s2 } = out;
   const n = cycle.goo.n;
   out.notch = notch;
@@ -98,6 +98,7 @@ function makeLayer(out: Layer, notch: number, cycle: Cycle, rails: RailState): v
     thick[y1 + x0] += (1 - ax) * ay;
     thick[y1 + x1] += ax * ay;
   }
+  yield;
   const even = n / SIZE;
   const mean = left / SIZE;
   const re = new Float64Array(SIZE);
@@ -112,7 +113,11 @@ function makeLayer(out: Layer, notch: number, cycle: Cycle, rails: RailState): v
   soften(rough, tx, 4);
   for (let i = 0; i < SIZE; i += 1) rough[i] = Math.log(1 + Math.max(-0.92, rough[i]));
   ty.set(rough);
-  soften(ty, tx, 30);
+  yield;
+  soften(ty, tx, 15);
+  yield;
+  soften(ty, tx, 15);
+  yield;
   for (let i = 0; i < SIZE; i += 1) rough[i] -= 0.5 * ty[i];
   // Which way its threads run, by its slopes about each place.
   const sum = new Float32Array(SIZE);
@@ -135,8 +140,10 @@ function makeLayer(out: Layer, notch: number, cycle: Cycle, rails: RailState): v
     c2[i] /= sum[i] + 1e-4;
     s2[i] /= sum[i] + 1e-4;
   }
+  yield;
   // Run together along them, so that a row of beads is one thread and its end thins to nothing.
   for (let y = 0; y < GH; y += 1) {
+    if (y % 8 === 7) yield;
     for (let x = 0; x < GW; x += 1) {
       const i = y * GW + x;
       let all = rough[i];
@@ -162,8 +169,10 @@ function makeLayer(out: Layer, notch: number, cycle: Cycle, rails: RailState): v
   out.top = 0;
   for (let i = 0; i < SIZE; i += 1) if (tall[i] > out.top) out.top = tall[i];
 
+  yield;
   // How light is turned: the slope of the pull's own depth, whose curve is twice the thickness (the thin lens of the textbooks).
   fft2(re, im, GW, GH);
+  yield;
   const [br, bi] = [new Float64Array(SIZE), new Float64Array(SIZE)];
   for (let v = 0; v < GH; v += 1) {
     const ky = ((v <= GH / 2 ? v : v - GH) * 2 * Math.PI) / H;
@@ -184,7 +193,9 @@ function makeLayer(out: Layer, notch: number, cycle: Cycle, rails: RailState): v
       bi[i] = -by * ky * a;
     }
   }
+  yield;
   fft2(re, im, GW, GH, true);
+  yield;
   fft2(br, bi, GW, GH, true);
   for (let i = 0; i < SIZE; i += 1) {
     tx[i] = re[i];
@@ -192,19 +203,39 @@ function makeLayer(out: Layer, notch: number, cycle: Cycle, rails: RailState): v
   }
 }
 
-/** The layer at this moment, and how far it has gone over from the one before (`over`, 0 to 1). */
+/** How long one layer takes to give way to the next (a share of the cycle), once it is made. */
+const EASES = 1 / NOTCHES;
+/**
+ * The layer at this moment, and how far it has gone over from the one before (`over`, 0 to 1). Made a slice a picture, the one
+ * before staying until it is whole; all at once the first time, and after a jump along the cycle.
+ */
 export function layerOf(cycle: Cycle, rails: RailState): { now: Layer; was: Layer | null; over: number } {
-  const at = Math.min(rails.f, STILL_FROM) * NOTCHES;
-  const notch = Math.floor(at);
+  const f = Math.min(rails.f, STILL_FROM);
+  const notch = Math.floor(f * NOTCHES);
   let kept = KEPT.get(cycle);
-  if (kept === undefined) KEPT.set(cycle, (kept = { now: newLayer(), was: null }));
-  if (kept.now.notch !== notch) {
-    const next = kept.was ?? newLayer();
-    kept.was = kept.now.notch >= 0 && Math.abs(notch - kept.now.notch) <= 2 ? kept.now : null;
-    kept.now = next;
-    makeLayer(next, notch, cycle, rails);
+  if (kept === undefined) KEPT.set(cycle, (kept = { now: newLayer(), was: null, next: null, making: null, at: NaN, from: -1 }));
+  const jump = kept.now.notch < 0 || Math.abs(notch - kept.now.notch) > 3;
+  if (kept.at !== rails.f || jump) {
+    kept.at = rails.f;
+    const over = kept.was === null || f < kept.from ? 1 : (f - kept.from) / EASES;
+    if (kept.making === null && kept.now.notch !== notch && (over >= 1 || jump)) {
+      kept.next = kept.was ?? newLayer();
+      kept.was = null;
+      kept.making = makeLayer(kept.next, notch, cycle, rails);
+    }
+    while (kept.making !== null) {
+      if (kept.making.next().done === true) {
+        const had = kept.now;
+        kept.now = kept.next as Layer;
+        kept.was = jump ? null : had;
+        kept.next = null;
+        kept.making = null;
+        kept.from = f;
+      }
+      if (!jump) break;
+    }
   }
-  return { now: kept.now, was: kept.was, over: kept.was === null ? 1 : Math.min(1, at - notch) };
+  return { now: kept.now, was: kept.was, over: kept.was === null ? 1 : Math.max(0, Math.min(1, (f - kept.from) / EASES)) };
 }
 
 /* ---------------------------------------------------------------- the far sky */
@@ -314,8 +345,42 @@ const STEP = 4;
 let turnX = new Float32Array(0);
 let turnY = new Float32Array(0);
 
-/** The far sky, each cell seen along its own bent line of sight, laid where nothing nearer is lit. `bends` 0: as it would be with no web (the checks). Returns the cells lit. */
-export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState, palette: Palette, ground: number, light: number, bends = 1): number {
+/** The far sky kept between pictures: what each cell sees, and what it was last worked out for. */
+type Seen = { w: number; h: number; s: number; cx: number; cy: number; palette: Palette | null; ground: number; light: number; band: number; ink: Uint32Array };
+const SEEN = new WeakMap<object, Seen>();
+/** Into how many bands the far sky is cut: at rest one is looked at afresh each picture. */
+const BANDS = 10;
+/** The far sky, laid where nothing nearer is lit: looked at whole when the view moves, a band a picture at rest. Returns the cells lit. */
+export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState, palette: Palette, ground: number, light: number): number {
+  let seen = SEEN.get(cycle);
+  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, palette: null, ground: -1, light: -1, band: 0, ink: new Uint32Array(0) }));
+  // (As space spreads the view steps a fraction of a cell at a time: that is still at rest.)
+  const rest = seen.w === w && seen.h === h && seen.palette === palette && seen.ground === ground && Math.abs(seen.s / view.s - 1) < 0.004 && Math.hypot(seen.cx - view.cx, seen.cy - view.cy) * view.s < 0.5;
+  if (!rest) {
+    if (seen.ink.length !== w * h) seen.ink = new Uint32Array(w * h);
+    seen.ink.fill(0);
+    lookBent(seen.ink, w, h, view, cycle, rails, palette, ground, light);
+    Object.assign(seen, { w, h, s: view.s, cx: view.cx, cy: view.cy, palette, ground, light, band: 0 });
+  } else {
+    const from = Math.floor((seen.band * h) / BANDS);
+    const to = Math.floor(((seen.band + 1) * h) / BANDS);
+    seen.ink.fill(0, from * w, to * w);
+    lookBent(seen.ink, w, h, view, cycle, rails, palette, ground, light, 1, from, to);
+    seen.band = (seen.band + 1) % BANDS;
+    if (seen.band === 0) Object.assign(seen, { s: view.s, cx: view.cx, cy: view.cy });
+  }
+  const { ink } = seen;
+  let lit = 0;
+  for (let i = 0; i < pixels.length; i += 1) {
+    if (ink[i] === 0 || pixels[i] !== 0) continue;
+    pixels[i] = ink[i];
+    lit += 1;
+  }
+  return lit;
+}
+
+/** The far sky, each cell of rows `rowFrom` to `rowTo` seen along its own bent line of sight. `bends` 0: as it would be with no web (the checks). Returns the cells lit. */
+export function lookBent(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState, palette: Palette, ground: number, light: number, bends = 1, rowFrom = 0, rowTo = h): number {
   const { now, was, over } = layerOf(cycle, rails);
   const { ink, luck } = skyOf();
   const far = inksOf(palette, ground, Math.round(light * 20) / 20);
@@ -339,6 +404,13 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
   }));
   // From far off fewer of them, so that the web and its galaxies have dark behind them.
   const cap = Math.min(1, light * 1.6) * 256 * (0.55 + 0.45 * ease(Math.log(view.z / 0.4) / Math.log(3)));
+  const both = part > 0;
+  // (A whole number of patches added, so that every place is well over 0.)
+  const far0 = 64 * TILE;
+  const [by0, by1] = [sets[0].by, sets[1].by];
+  const [ox0, ox1] = [sets[0].ox - TILE * Math.floor(sets[0].ox / TILE) + far0, sets[1].ox - TILE * Math.floor(sets[1].ox / TILE) + far0];
+  const [oy0, oy1] = [sets[0].oy - TALL * Math.floor(sets[0].oy / TALL) + far0, sets[1].oy - TALL * Math.floor(sets[1].oy / TALL) + far0];
+  const [cut0, cut1] = [Math.min(sets[0].share, cap), Math.min(sets[1].share, cap)];
   const c = new Float64Array(8);
   const fromX = (view.cx + (0.5 - w / 2) / s) * toX - 0.5;
   const stepX = toX / s;
@@ -353,7 +425,7 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
     turnX = new Float32Array(knots);
     turnY = new Float32Array(knots);
   }
-  for (let y = 0; y < h; y += 1) {
+  for (let y = rowFrom; y < rowTo; y += 1) {
     const gy = (view.cy + (y + 0.5 - h / 2) / s) * toY - 0.5;
     const iy = Math.floor(gy);
     curve(gy - iy, c);
@@ -378,23 +450,44 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
       turnY[n] = rowY[ix] * c[0] + rowY[ix + 1] * c[1] + rowY[ix + 2] * c[2] + rowY[ix + 3] * c[3];
     }
     const row = y * w;
-    for (let x = 0; x < w; x += 1) {
-      if (pixels[row + x] !== 0) continue;
-      const n = (x / STEP) | 0;
-      const t = x / STEP - n;
-      // Where this cell's line of sight ends up: turned aside by the layer in front.
-      const bx = x + 0.5 - w / 2 - (turnX[n] + (turnX[n + 1] - turnX[n]) * t);
-      const by = y + 0.5 - h / 2 - (turnY[n] + (turnY[n + 1] - turnY[n]) * t);
-      for (let set = part > 0 ? 1 : 0; set >= 0; set -= 1) {
-        const one = sets[set];
-        const at = (Math.floor(by * one.by + one.oy) & (TALL - 1)) * TILE + (Math.floor(bx * one.by + one.ox) & (TILE - 1));
+    const atY = y + 0.5 - h / 2;
+    // Four cells at a time, the bend run straight between.
+    for (let n = 0; n < knots - 1; n += 1) {
+      let tx = turnX[n];
+      let ty = turnY[n];
+      const byX = (turnX[n + 1] - tx) / STEP;
+      const byY = (turnY[n + 1] - ty) / STEP;
+      const end = Math.min(w, (n + 1) * STEP);
+      for (let x = n * STEP; x < end; x += 1, tx += byX, ty += byY) {
+        if (pixels[row + x] !== 0) continue;
+        // Where this cell's line of sight ends up: turned aside by the layer in front.
+        const bx = x + 0.5 - w / 2 - tx;
+        const by = atY - ty;
+        // The finer set first, then the one spreading out. (Far from 0, so that cutting is rounding down.)
+        if (both) {
+          const at = (((by * by1 + oy1) | 0) & (TALL - 1)) * TILE + (((bx * by1 + ox1) | 0) & (TILE - 1));
+          const seen = ink[at];
+          if (seen !== 0 && luck[at] < cut1) {
+            pixels[row + x] = far[seen];
+            lit += 1;
+            continue;
+          }
+        }
+        const at = (((by * by0 + oy0) | 0) & (TALL - 1)) * TILE + (((bx * by0 + ox0) | 0) & (TILE - 1));
         const seen = ink[at];
-        if (seen === 0 || luck[at] >= one.share || luck[at] >= cap) continue;
+        if (seen === 0 || luck[at] >= cut0) continue;
         pixels[row + x] = far[seen];
         lit += 1;
-        break;
       }
     }
   }
   return lit;
+}
+
+/** How thick the web is at a place of the universe, against even (0: as if it were spread flat, 1: twice that, -1: nothing): for whatever weighs what is there. */
+export function weightAt(cycle: Cycle, rails: RailState, x: number, y: number): number {
+  const { now, was, over } = layerOf(cycle, rails);
+  const [gx, gy] = [x * (GW / W) - 0.5, y * (GH / H) - 0.5];
+  const here = readAt(now.thick, gx, gy);
+  return was === null ? here : here * over + readAt(was.thick, gx, gy) * (1 - over);
 }

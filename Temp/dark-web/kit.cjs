@@ -28,10 +28,10 @@ D.OPENING.late = Infinity;
 const css = fs.readFileSync(path.join(ROOT, 'app', 'theme', 'tokens.css'), 'utf8');
 const palette = {};
 for (const m of css.matchAll(/--dye-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)) palette[m[1]] = E.pixelFromHex(m[2]);
-const ground = palette.nigrosine;
-const N = Number(process.env.CYCLE_N || 2490);
+const ground = palette['signal-ground']; // Luke's own theme (SIGNAL), as in his picture of 2026-12-22
+const N = Number(process.env.CYCLE_N || 2522);
 const MINUTES = 10;
-const [W, H] = [600, 323];
+const [W, H] = [600, 337]; // the app fullscreen on its first click
 const values = { minutes: MINUTES, detail: 'high', cell: 4, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'ignore' };
 const timeOf = (f, n = N) => C.CYCLE_EPOCH + (n + f) * MINUTES * 60_000;
 function sky({ f, n = N, cam = null, w = W, h = H, still = false }) {

@@ -47,9 +47,16 @@ M.D.OPENING.comes = 1e9; // main's opening alone, without the far light that cam
 const under = [];
 for (const f of [0.0505, 0.055, 0.06, 0.065, 0.07, 0.075, 0.079]) {
   const [a, b] = [frame(M, f), frame(B, f)];
+  M.D.OPENING.comes = comes;
+  const live = frame(M, f);
+  M.D.OPENING.comes = 1e9;
+  // Its bare floor (the commonest cell) is not its picture; and what main itself lays over a cell is main's.
+  const uses = new Map();
+  for (const c of a) uses.set(c, (uses.get(c) ?? 0) + 1);
+  const floor = [...uses].sort((x, y) => y[1] - x[1])[0][0];
   let off = 0;
   let lit = 0;
-  for (let i = 0; i < a.length; i += 1) if (a[i] !== ground && a[i] !== 0) { lit += 1; if (a[i] !== b[i]) off += 1; }
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== ground && a[i] !== 0 && a[i] !== floor && live[i] === a[i]) { lit += 1; if (a[i] !== b[i]) off += 1; }
   under.push(`${f}:${off} of ${lit}`);
   bad += off;
 }
