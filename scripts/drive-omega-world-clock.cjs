@@ -5,7 +5,7 @@
  * side, and how far apart they are against one page 20 seconds on. Then the first page alone: its world's day forwards for 78 seconds
  * and back again (TIME BACKWARDS pressed), a picture every third of a second, as a film ten times as fast; and the corner while it runs back.
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-world-clock.cjs [--no-film]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-world-clock.cjs [--no-film] [--corner: only the corner while time runs back]
  */
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
@@ -102,7 +102,7 @@ function overhear() {
 
 /** A page of its own (its own browser store), opened now and flown to the world. */
 async function visitor(browser, chosen, name) {
-  const context = await browser.newContext({ viewport: { width: WIDE, height: TALL } });
+  const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: process.argv.includes('--corner') ? 2 : 1 });
   await context.addInitScript(() => {
     localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
     localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high' }));
@@ -177,6 +177,16 @@ async function differ(a, b) {
   console.log(`the moment: ${new Date(moment).toISOString()}; the galaxy of dot ${chosen.dot}, ${chosen.name}, world ${chosen.planet + 1}`);
   const browser = await chromium.launch({ executablePath: process.env.CHROME ?? findChrome(), headless: true, args: ['--no-first-run', '--hide-scrollbars', '--no-sandbox'] });
   try {
+    if (process.argv.includes('--corner')) {
+      const one = await visitor(browser, chosen, 'one page');
+      await one.key('backwards');
+      await sleep(4000);
+      const corner = await one.page.evaluate(() => [...document.querySelectorAll('[data-time-scale], [data-cyclical-clock]')].map((el) => el.textContent).join(' | '));
+      say(/REPLAY/.test(corner) && / THEN( |$)/.test(corner), `the corner running back: ${corner}`);
+      fs.writeFileSync(path.join(SHOTS, 'corner-page.png'), await one.page.screenshot());
+      await one.page.locator('.cyclical-readout-label').screenshot({ path: path.join(SHOTS, 'corner.png') });
+      return;
+    }
     const opened = Date.now();
     const coming = visitor(browser, chosen, 'the first page');
     await sleep(30_000);
@@ -232,6 +242,7 @@ async function differ(a, b) {
   } finally {
     await browser.close();
   }
+})().finally(() => {
   console.log(bad === 0 ? '\ndrive-omega-world-clock: ok' : `\ndrive-omega-world-clock: ${bad} BAD`);
   process.exit(bad === 0 ? 0 : 1);
-})();
+});
