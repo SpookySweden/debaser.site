@@ -199,25 +199,49 @@ async function main() {
       return { n, blue: blue / Math.max(1, red) };
     };
 
+    /**
+     * Where the sun is DRAWN: in the middle of the bare desk, over the strip, not of the window (some 50 pixels higher at 1800 x 900). The pointer beside it, a
+     * roll now and then met one of its near worlds and followed that, as the wheel is meant to, and the drive measured a world (1 run in 25, 2026-12-22). The
+     * brightest 28 pixels square within 90 of `near`.
+     */
+    const sunAt = async (near) => {
+      const sharp = require('sharp');
+      const [half, box] = [90, 28];
+      const { data, info } = await sharp(await page.screenshot({ clip: { x: near.x - half, y: near.y - half, width: half * 2, height: half * 2 } })).raw().toBuffer({ resolveWithObject: true });
+      let best = { light: -1, x: near.x, y: near.y };
+      for (let y = 0; y + box <= info.height; y += 4) {
+        for (let x = 0; x + box <= info.width; x += 4) {
+          let light = 0;
+          for (let j = y; j < y + box; j += 4) for (let i = x; i < x + box; i += 4) light += data[(j * info.width + i) * info.channels] + data[(j * info.width + i) * info.channels + 1] + data[(j * info.width + i) * info.channels + 2];
+          if (light > best.light) best = { light, x: near.x - half + x + box / 2, y: near.y - half + y + box / 2 };
+        }
+      }
+      return { x: best.x, y: best.y };
+    };
+
     /** BODY EDITOR B6 on the sun's card: MASS dragged by the hand, SIZE and SURFACE following it, and home again. */
     const theDrag = async () => {
       // A wide window, so the docked card stands clear of the sun, and close in: from a visit's own stand a sun is a dot.
       await page.setViewportSize({ width: 1800, height: 900 });
       await sleep(2500);
-      const at = { x: 900, y: 450 };
+      const at = await sunAt({ x: 900, y: 420 });
       await page.mouse.move(at.x, at.y);
+      console.log(`      the sun is drawn at ${at.x}, ${at.y}`);
       // (One roll at a time, till the sun is a disc: how far a roll goes depends on where the flight had got to.)
       // (Its disc, not only light near it: its orbits, seen whole, are as many lit cells as the disc is, and the sun still a dot.)
       let near = await glow(at, 200);
-      let disc = (await glow(at, 18)).n / 36 ** 2;
+      // (Over 90 pixels: its glare alone fills a smaller patch while it is still a dot, which looks the same at any mass.)
+      let disc = (await glow(at, 45)).n / 90 ** 2;
       for (let n = 0; n < 40 && (disc < 0.6 || near.n > 16000); n += 1) {
         // (Too much lit: a world has come between, or the camera is on its ground. Back out.)
         await page.mouse.wheel(0, near.n > 16000 ? 240 : -120);
         await sleep(900);
         near = await glow(at, 200);
-        disc = (await glow(at, 18)).n / 36 ** 2;
+        disc = (await glow(at, 45)).n / 90 ** 2;
       }
-      console.log(`      rolled in: ${near.n} lit cells, ${Math.round(disc * 100)}% of the middle`);
+      console.log(`      rolled in: ${near.n} lit cells, ${Math.round(disc * 100)}% of the middle; ${await title()}`);
+      assert.match(await title(), / · SYSTEM$/, 'rolled in on the sun, still at it');
+      assert.ok(disc >= 0.6, 'and it fills the middle: it stays in view');
       await sleep(2000);
       assert.equal((await page.locator('[data-inspect-link]').innerText()).trim(), 'SIZE, DENSITY AND SURFACE FOLLOW MASS TILL YOU HOLD OR SET ONE', "an untouched sun's line");
       const was = { mass: num(await rowText('mass')), radius: num(await rowText('radius')), kelvin: num(await rowText('kelvin')) };
@@ -643,6 +667,13 @@ async function main() {
     assert.deepEqual(errors, [], 'no page errors (the scenes)');
     console.log(`  ok  after the page is loaded afresh the scene is still there; [ LOAD ] puts it back (${back}); [ DELETE ] asks, then it is gone`);
     await context.close();
+  } catch (error) {
+    // (Red: what was on the screen is kept, or nobody can say afterwards what it saw.)
+    const page = browser.contexts()[0]?.pages()[0];
+    const kept = path.join(shots ?? path.join(__dirname, '..', 'Temp', 'shots'), 'cyclical-edit-red.png');
+    fs.mkdirSync(path.dirname(kept), { recursive: true });
+    if (page !== undefined) await page.screenshot({ path: kept }).then(() => console.error(`  what it saw: ${kept}`), () => {});
+    throw error;
   } finally {
     await browser.close();
   }
