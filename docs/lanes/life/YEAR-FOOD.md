@@ -19,14 +19,15 @@ the work that year by watching and helping.
 
 ## The summer
 There was nothing to eat in the fields yet, and the store ran empty again and again. But bushes hung full, and those who dreaded the
-winter picked and dried fruit in the hours they had free. Petra asked Orin and Nessa to be let live by their store. They
-said no seventeen times: it would not have lasted. By 6 June Petra hated Orin for it. On 30 August Orin finally said yes,
+winter picked and dried fruit in the hours they had free. Petra asked Orin and Nessa to be let live by their store. By 6 June they
+had said no three times, and Petra hated Orin for it. By the end of August it was seventeen times, nearly always because it would
+not have lasted. On 30 August Orin finally said yes,
 because Petra knew how to work the land.
 
 A stranger, Edda, came in July with nothing, and began a store from the seed of wild grass.
 
 ## The first harvest
-It came in between 2 and 8 September: **1,421 measures of grain from 255 sown**, between five and six for every one. (A
+It came in between 2 and 8 September: **1,421 measures of grain from 254 sown**, between five and six for every one. (A
 measure is one meal's worth.) It came in wet, so it spoiled faster than it should have. They kept half of it back for seed.
 
 By the end of September they had food for **85 days**. A year earlier there was no such thing as having food for tomorrow.
@@ -40,7 +41,7 @@ there were 66 days of food indoors.
 - Edda, who had arrived with nothing, was let in by Oswin on 30 November. Oswin was fond of Edda. Edda then took fruit to
   Nessa, who was going hungry.
 
-The store ran out by 24 February. Sable, whose store had first fed Oswin, died that day at 25, "too
+The bread and the fruit ran out on 24 February. Sable, whose store had first fed Oswin, died that day at 25, "too
 many here, and nobody looked after them". The new baby Petin starved on 3 March. There were 449 measures of grain in the village at
 the time. It was next year's seed, and they wouldn't touch it until they were all but dead.
 
@@ -75,7 +76,9 @@ All twenty together, and in brackets the spread: the lowest village, the middle 
 | year 2 | 0 | (0, 6, 87) | **(0, 15, 69)** |
 | year 3 | 0 | (0, 0, 66) | **(0, 3, 46)** |
 
-"Before" was run again today and is the same, village by village, as LIFE TWO's own table. No village was ever empty.
+Days of food count the seed too, which most won't eat until they are nearly dead.
+
+"Before" was run again on 2026-12-22 and is the same, village by village, as LIFE TWO's own table. No village was ever empty.
 
 **Read it with these three things in mind:**
 - **"Starved" fell less than it looks like it should, and "crowding" hides some hunger.** The game counts a place as crowded when it has

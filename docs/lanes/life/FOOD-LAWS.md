@@ -14,7 +14,7 @@ person who lives on bread does eat.
 |---|---|---|
 | Size | 2 by 2 tiles, called a tenth of an acre | what one household can work by hand is counted in tenths of an acre |
 | Seed it takes | 30 measures, 6 kilos | about 60 kilos an acre by hand |
-| Least seed anybody opens a strip for | 15, half | |
+| Least seed anybody opens a strip for | 15, half | thinner than that, the reaping isn't worth it |
 | What a seed gives back at best, on middling soil | 6 | old hand-tilled grain gave from 3 to 10 for one |
 | Work by hand | new ground 18 hours, old ground 12, sowing 1, weeding 4 at worst, reaping with binding, carrying and threshing 13 | about 30 hours for a tenth of an acre by hand tools |
 | Warmth to ripen | 1,000 degree-days over 5 degrees | barley |

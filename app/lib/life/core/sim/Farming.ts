@@ -517,7 +517,7 @@ export class Farming implements LandBrain {
   }
 
   private takeOver(npc: Npc, s: Store): void {
-    this.bring(npc, s);
+    if (this.stores.some((o) => o !== s && o.keepers.includes(npc))) return; // (it has its own: it only eats here)
     s.keepers = [npc];
     this.handed(npc, s, '');
   }

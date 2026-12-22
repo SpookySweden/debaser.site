@@ -72,6 +72,7 @@ const PLANTS = {
   'rich-for-a-week': [FARM, 'this.toHarvest(s, true)', 'this.toHarvest(s)'],
   'a-kind-no': [FARM, "['HARDLY KNEW THEM', 0]", 'parts[0]'],
   'fed-itself-they-say': [FARM, 'target: child?.id', 'target: undefined'],
+  'leaves-its-own': [FARM, 'if (this.stores.some((o) => o !== s && o.keepers.includes(npc)))', 'if (false)'],
   'no-heirs': [FARM, 's.keepers = heirs.filter(', 's.keepers = [].filter('],
   'store-feeds-nobody': ['core/sim/Crowding.js', 'const fed = (kept + growsBack', 'const fed = (growsBack'],
   'made-up-harvest': ['tell.js', "${n('got')} measures for", "${n('got') + 1} measures for"],
@@ -474,6 +475,13 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
   village.population.starved(heir);
   assert.equal(s.keepers.length, 0);
   outsider.place(s.x, s.y);
+  const own = farm.stores.find((x) => x !== s);
+  const theirs = own.keepers;
+  own.keepers = [outsider];
+  assert.ok(farm.draw(outsider) && !s.keepers.length && own.keepers.includes(outsider), 'one with a store of its own eats there and keeps its own');
+  for (const x of farm.stores) x.keepers = x.keepers.filter((k) => k !== outsider);
+  own.keepers = theirs.filter((k) => k !== outsider);
+  while (outsider.pouch.takeFood());
   assert.ok(farm.draw(outsider) && s.keepers[0] === outsider, "nobody's store is whoever's who finds it");
   assert.ok([b, c, d].length === 3);
   console.log('stores: they feed their own, are shared or not by who is asked, are robbed, and pass on');
