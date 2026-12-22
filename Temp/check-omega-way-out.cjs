@@ -22,6 +22,8 @@ const PLANTS = {
   'a stand left from POINT B': [DIVE, '    state.stand = null;\n    state.dark', "    state.stand = gone === 'end' && galaxy !== null && state.phase ? { galaxy, dot: state.dot, seed: state.seed, place: state.phase.place, age: state.phase.age, own: values, laid: values, steps: 9, ready: 10 } : null;\n    state.dark"],
   'the view never drawn out': [DIVE, '  drawOut(state);\n', ''],
   'a touched view drawn out too': [DIVE, 'readSandboxAction(action) === null) state.parked = null;', 'readSandboxAction(action) === null) state.due = null;'],
+  'SURVEY puts you back in a dead galaxy': [DIVE, 'phase.of !== now.n ?', 'false ?'],
+  'a place gone to from SURVEY taken away': [DIVE, 'root.camTo.z !== parked.at.z || root.camTo.x !== parked.at.x || root.camTo.y !== parked.at.y', 'false'],
   'the light comes back in a flash': ['cyclical/way-out.ts', 'const part = dark * dark * (3 - 2 * dark);', 'const part = 1 - 3 * (1 - dark);'],
   'Infinity handed on': [DIVE, 'n > cosmos.n ? 1 : 0;', 'n > cosmos.n ? Infinity : 0;'],
   'nobody put out': [DIVE, "(out !== null || pastFarEnd(state, values))", '(pastFarEnd(state, values))'],
@@ -238,6 +240,32 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
       ok([0.93, 0.99, 1.002].every((m) => zooms[m].whole), `then the whole web by the shrink, through the end and the opening (${[0.93, 0.99, 1.002].map((m) => zooms[m].z.toFixed(2)).join(', ')})`);
       ok(worst > 1 && worst < 1.02, `drawn out gently (${worst.toFixed(4)} times a step at most)`);
     }
+  }
+  // SURVEY (`survey.ts` `putBack`): the cycle turned while the chart was open, its dot forgotten, its cycle known.
+  {
+    const state = inside(late, 0.8);
+    Object.assign(state.phase, { of: N, life: null });
+    state.dot = -1;
+    now = moment(N + 1, 0.3);
+    step(state, 2);
+    ok(whole(state) && state.rung === 'cosmos', 'back from SURVEY into a galaxy whose cycle is over: out, on the whole web');
+  }
+  // A place gone to from SURVEY's chart: the camera is put there, by no key of the web's.
+  {
+    const state = inside(late, cycle.swallow[late] - 0.002);
+    now = moment(N, cycle.swallow[late] + 0.0005);
+    step(state, 200);
+    ok(Boolean(state.parked), 'over its hole, untouched');
+    const { parked } = state;
+    E.action(state, 'nothing-at-all', values, env);
+    ok(!state.parked, 'any key is a touch, one that moves nothing too');
+    state.parked = parked;
+    const { root } = state.cosmos;
+    root.cam = root.camTo = { x: 0.2, y: 0.2, z: 9, lift: 0 };
+    step(state, 2);
+    now = moment(N, 0.9);
+    step(state, 2);
+    ok(root.cam.z === 9, `a place gone to since is left (${root.cam.z})`);
   }
   // Upon it at minute 51.6: everything at once, and the light back with no flash.
   const state = inside(late, 0.8);

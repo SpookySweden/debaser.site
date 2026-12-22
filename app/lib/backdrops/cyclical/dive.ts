@@ -194,8 +194,8 @@ export type OmegaState = {
   drift?: { alone: number; self: number; px: number; py: number };
   /** OUT BEFORE THE END (`way-out.ts`): how dark the picture is as your galaxy goes, and as you come out above the web. */
   dark?: number;
-  /** Put over the hole that took your galaxy, in this cycle, and the view not touched since: where its camera was put. */
-  parked?: { n: number; cam: CyclicalState['root']['cam'] } | null;
+  /** Put over the hole that took your galaxy, in this cycle, and the view not touched since: where its camera was put, and where it was last drawn out to. */
+  parked?: { n: number; cam: CyclicalState['root']['cam']; at: CyclicalState['root']['cam'] } | null;
 };
 
 type Held = { on: Free; hold: SavedHold };
@@ -371,7 +371,12 @@ function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
 const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()), n: cosmos.n, hole: cosmos.cycle.holes[cosmos.cycle.owner[lifeDotOf(cosmos, dot)]].id, kind: swallowWords(cosmos, dot).kind });
 
 /** OUT BEFORE THE END (`way-out.ts`): whether the galaxy you are in is gone from the map now. (Not one put in by hand, by a check.) */
-const goneNow = (state: OmegaState, values: Values): Why | null => (state.phase == null ? null : whyGone(state.phase.life, cycleAt(momentOf(state.cosmos), minutesOf(values), state.cosmos.offset)));
+function goneNow({ phase, cosmos }: OmegaState, values: Values): Why | null {
+  if (phase === null || phase === undefined) return null;
+  const now = cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset);
+  // (Its dot lost while SURVEY was open, `survey.ts`: its cycle is still known.)
+  return phase.life === null && phase.of !== undefined && phase.of !== now.n ? 'turned' : whyGone(phase.life, now);
+}
 
 /** The web's camera over the hole that has that galaxy; over the whole web at the cycle's end and once it has turned. */
 function overHole(state: OmegaState, life: Life | null, why: Why): void {
@@ -382,7 +387,7 @@ function overHole(state: OmegaState, life: Life | null, why: Why): void {
   root.cam = { ...root.camTo };
   root.aim = null;
   root.roamed = h >= 0;
-  state.parked = h < 0 ? null : { n: cosmos.n, cam: { ...root.cam } };
+  state.parked = h < 0 ? null : { n: cosmos.n, cam: root.cam, at: root.camTo };
   if (life !== null) holdsNow(cycle, life);
 }
 
@@ -399,8 +404,14 @@ function wayOut(state: OmegaState, values: Values, env: EngineEnv): Why | null {
 function drawOut(state: OmegaState): void {
   const parked = state.parked ?? null;
   const { root, n, rails } = state.cosmos;
-  if (parked === null || state.rung !== 'cosmos' || (n === parked.n && rails.f < STILL_FROM)) return;
-  root.camTo = drawnOut(parked.cam, HOME_CAM, rails.f, n !== parked.n);
+  if (parked === null) return;
+  // (Gone anywhere else since, by whatever hand: SURVEY, a click, a dive.)
+  if (state.rung !== 'cosmos' || root.camTo.z !== parked.at.z || root.camTo.x !== parked.at.x || root.camTo.y !== parked.at.y) {
+    state.parked = null;
+    return;
+  }
+  if (n === parked.n && rails.f < STILL_FROM) return;
+  root.camTo = parked.at = drawnOut(parked.cam, HOME_CAM, rails.f, n !== parked.n);
   root.cam = { ...root.camTo };
   if (root.cam.z > 1) return;
   state.parked = null;
