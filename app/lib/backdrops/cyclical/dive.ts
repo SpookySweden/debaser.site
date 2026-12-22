@@ -47,7 +47,7 @@ import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt } from './cosmology';
 import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
-import { easedShare, heldShare, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
+import { easedShare, heldShare, HOUR_S, timeHeld, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
@@ -454,7 +454,7 @@ function frameDone(state: OmegaState, values: Values): void {
   const now = CYCLICAL_CLOCK.perf();
   // (A DETAIL picked is kept to: nothing is watched, and nothing it had learnt is left on.)
   if (!AUTO.on || values.detail !== 'auto') resetNear(NEAR_WATCH);
-  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, values.cell === COMES);
+  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, values.cell === COMES, timeHeld(state.cosmos.root.sandbox.clock));
   if (PACE_METER.from >= 0) {
     const cost = now - PACE_METER.from;
     PACE_METER.frameMs = PACE_METER.frameMs === 0 ? cost : PACE_METER.frameMs + (cost - PACE_METER.frameMs) * 0.1;

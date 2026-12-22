@@ -21,9 +21,15 @@ const PLANTS = [
   ['the sky is not told', DIVE, 'if (AUTO.on) Object.assign(galaxy.gov, shedNear(NEAR_WATCH, galaxy.gov.ground));', ''],
   ['a quick machine loses something', NEAR, '{ level: 0, night: 1 }', '{ level: 0, night: 0.5 }'],
   ['STARFIELDPLUS unwatched', 'starfieldplus/draw-last.ts', 'if (!still) stepGovernor', 'if (state.features.omega) stepGovernor'],
-  ['the ground gives way first', NEAR, 'stepOf(n) === n.steps - 1 ? ground : 0', 'ground'],
-  ['the ground never gives way', NEAR, 'stepOf(n) === n.steps - 1 ? ground : 0', '0'],
+  ['the ground gives way first', NEAR, 'stepOf(n) !== n.steps - 1 ? 0 : n.held', 'n.held'],
+  ['the ground never gives way', NEAR, 'n.held ? n.ground : ground', '0'],
   ['the view swings', 'starfieldplus/step.ts', 'state.aim[key] *= by', 'state.aim[key] *= 1'],
+  ['held, and judged', NEAR, 'if (n.place === null || held) return;', 'if (n.place === null) return;'],
+  ['let go, and judged at once', NEAR, 'if (held || now - n.last > JUMP_MS)', 'if (now - n.last > JUMP_MS)'],
+  ['held, and the ground steps', NEAR, 'n.held ? n.ground : ground', 'ground'],
+  ['paused is not held', 'cyclical/sandbox.ts', 'clock.own && (clock.paused || (clock.pace > 0', 'clock.own && ((clock.pace > 0'],
+  ['REAL TIME is not held', 'cyclical/sandbox.ts', '(clock.pace > 0 && clock.pace <= REAL_PACE)', 'false'],
+  ['every slow pace is held', 'cyclical/sandbox.ts', 'clock.pace <= REAL_PACE)', 'clock.pace < HOUR_S)'],
   ['stuck with a DOT SIZE picked', NEAR, 'dots ? STEPS.length : DOT', 'STEPS.length'],
 ];
 const only = process.argv[2];

@@ -102,7 +102,7 @@ export const easeDial = (cur: number, target: number, dt: number, over = 0.5): n
 /* ------------------------------------------------------------------ the governor */
 
 /** What the governor holds: how long a picture takes (smoothed), how long it has been slow or quick, and how far it has shed. */
-export type Governor = { took: number; slowFor: number; quickFor: number; level: number; ground: number; groundSlowFor: number; groundQuickFor: number; groundTook: number; /** AUTO EVERYWHERE (OMEGA's, `cyclical/auto-near.ts`): how much of the night sky's faint things is kept (unset: all). */ night?: number };
+export type Governor = { took: number; slowFor: number; quickFor: number; level: number; ground: number; groundSlowFor: number; groundQuickFor: number; groundTook: number; /** AUTO EVERYWHERE (OMEGA's, `cyclical/auto-near.ts`): how much of the night sky's faintest specks is kept (unset: all). */ night?: number };
 export const newGovernor = (): Governor => ({ took: 0, slowFor: 0, quickFor: 0, level: 0, ground: 0, groundSlowFor: 0, groundQuickFor: 0, groundTook: 0 });
 
 /** Milliseconds a picture may take (`slow`) before it sheds, and under which (`quick`) it takes back; and for how long (seconds). */

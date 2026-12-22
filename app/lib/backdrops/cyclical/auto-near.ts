@@ -4,7 +4,7 @@
  * what a slow star teaches it is not paid for on a world, over the whole galaxy, or on the web.
  *
  * What goes, in this order at every place, because the thing being looked at (the sun, the world, the ground, the galaxy) is never in it:
- *   1. the thin gas adrift in front, and the fainter half of the night sky (its specks and its smallest far galaxies);
+ *   1. the thin gas adrift in front, and half of the night sky's faintest specks (single cells; its far galaxies, few and soft, all stay);
  *   2. half of what was left of that, and the great clouds more coarsely worked out;
  *   3. the dots one size bigger (the page's to do: `autoDots`, `CanvasBackdrop.tsx`).
  * And only when all that is gone and the ground still takes over 22 ms, its own step (Luke's D17, `skydial.ts` GROUND_GOVERN, which counts for itself).
@@ -30,7 +30,7 @@ const PLACES: readonly NearPlace[] = ['galaxy', 'heart', 'star', 'world', 'groun
  * after this (what is made on arriving is not what staying there costs). `fades`: seconds for the night sky's whole share.
  */
 export const NEAR = { over: 14, window: 2_500, least: 5, quiet: 30_000, backoff: 4, calm: [0.88, 0.88, 0.68] as readonly number[], holds: 1_000, settles: 2_000, fades: 4 };
-/** Each step: the sky's own level (`skydial.ts` shedOf) and how much of the night sky's faint things is kept. */
+/** Each step: the sky's own level (`skydial.ts` shedOf) and how much of the night sky's faintest specks is kept. */
 export const STEPS: readonly { level: number; night: number }[] = [{ level: 0, night: 1 }, { level: 2, night: 0.5 }, { level: 4, night: 0.25 }, { level: 4, night: 0.25 }];
 const DOT = STEPS.length - 1;
 
@@ -49,31 +49,40 @@ export type NearWatch = {
   carry: Governor;
   /** How many steps there are: with a DOT SIZE picked, the dots are not one. */
   steps: number;
+  /** Time held (`watchNear`), and the ground's own step as it was last let through, which a held picture keeps. */
+  held: boolean;
+  ground: number;
 };
 
 const ladder = (calm: readonly number[]): Governor => newGovernor({ rungs: calm.length + 1, budgetMs: NEAR.over, window: NEAR.window, least: NEAR.least, quietMs: NEAR.quiet, backoff: NEAR.backoff, calm });
 export const newNear = (): NearWatch => ({
   at: Object.fromEntries(PLACES.map((place) => [place, ladder(NEAR.calm)])) as Record<NearPlace, Governor>,
   carry: ladder(NEAR.calm.slice(-1)),
-  place: null, next: null, since: 0, here: 0, last: -1, night: 1, dot: false, steps: STEPS.length,
+  place: null, next: null, since: 0, here: 0, last: -1, night: 1, dot: false, steps: STEPS.length, held: false, ground: 0,
 });
 
 export function resetNear(n: NearWatch): void {
   for (const place of PLACES) reset(n.at[place]);
-  Object.assign(n, { place: null, next: null, last: -1, night: 1, dot: false });
+  Object.assign(n, { place: null, next: null, last: -1, night: 1, dot: false, held: false, ground: 0 });
 }
 
 export const stepOf = (n: NearWatch): number => (n.place === null ? 0 : rungOf(n.at[n.place]));
 /** What the galaxy's own picture sheds now (`StarState.gov`). `ground`: the ground's own step as it counted it, let through after all of these. */
-export const shedNear = (n: NearWatch, ground: number): { level: number; night: number; ground: number } => ({ level: STEPS[stepOf(n)].level, night: n.night, ground: stepOf(n) === n.steps - 1 ? ground : 0 });
+export function shedNear(n: NearWatch, ground: number): { level: number; night: number; ground: number } {
+  n.ground = stepOf(n) !== n.steps - 1 ? 0 : n.held ? n.ground : ground;
+  return { level: STEPS[stepOf(n)].level, night: n.night, ground: n.ground };
+}
 
 /**
  * One frame that took `ms`, at `now`. `at`: where the viewer is; null: on the way somewhere (nothing is judged); `'web'`: out of every
- * galaxy (nothing is shed from here, and each place keeps what it learnt). `dots`: whether the page may make them bigger.
+ * galaxy (nothing is shed from here, and each place keeps what it learnt). `dots`: whether the page may make them bigger. `held`: SANDBOX's
+ * time stands still, or as good as (paused, REAL TIME): the picture is one to look at, so nothing is judged, nothing steps and nothing fades,
+ * and the place is come to afresh once it goes on.
  */
-export function watchNear(n: NearWatch, at: NearPlace | 'web' | null, ms: number, now: number, dots = true): void {
+export function watchNear(n: NearWatch, at: NearPlace | 'web' | null, ms: number, now: number, dots = true, held = false): void {
   // (A tab hidden, a sleep: the place is come to afresh.)
-  if (now - n.last > JUMP_MS) n.here = now;
+  if (held || now - n.last > JUMP_MS) n.here = now;
+  n.held = held;
   const dt = n.last < 0 ? 0 : Math.max(0, Math.min(0.1, (now - n.last) / 1000));
   n.last = now;
   if (at === 'web') {
@@ -93,7 +102,7 @@ export function watchNear(n: NearWatch, at: NearPlace | 'web' | null, ms: number
     n.carry.rung = 1;
     [n.place, n.next, n.here] = [place, null, now];
   }
-  if (n.place === null) return;
+  if (n.place === null || held) return;
   const g = n.at[n.place];
   g.rungs = n.steps = dots ? STEPS.length : DOT;
   g.rung = Math.min(g.rung, g.rungs - 1);

@@ -10,6 +10,8 @@
  *  7. The real sky (dive.ts, its clock ours): slow at a star it steps down and says so, on the web the web's own DETAIL is untouched; the
  *     same slowness with DETAIL HIGH changes nothing; and a quick machine's pictures are AUTO switched off's, cell for cell.
  *  8. STARFIELDPLUS keeps its own watch.
+ *  9. SANDBOX paused, or at REAL TIME: nothing is judged, nothing steps down or back, nothing fades, the ground's own step neither; a minute a
+ *     second and the calm background are watched as ever; and once it goes on the place settles first, as after a hidden tab.
  * Each claim is seen red: node Temp/AUTO-EVERYWHERE/mutate.cjs. Run: npm run checks -- --names check-omega-auto-near.cjs
  */
 const assert = require('node:assert/strict');
@@ -22,13 +24,13 @@ const FRAME = 1000 / 60;
 const LAST = A.STEPS.length - 1;
 
 /** `seconds` at a place, each frame costing `ms(step)`; the steps it went through, as [second, step]. */
-function stay(w, place, seconds, ms) {
+function stay(w, place, seconds, ms, held = false) {
   const from = w.now; const went = [];
   while (w.now - from < seconds * 1000) {
     const cost = typeof ms === 'function' ? ms(A.stepOf(w.n), w.frame) : ms;
     w.now += Math.max(1, Math.ceil(cost / FRAME)) * FRAME; w.frame += 1;
     const was = A.stepOf(w.n); const night = w.n.night; const placed = w.n.place;
-    A.watchNear(w.n, place, cost, w.now);
+    A.watchNear(w.n, place, cost, w.now, true, held);
     if (A.stepOf(w.n) !== was) went.push([(w.now - from) / 1000, A.stepOf(w.n)]);
     if (placed !== null) w.jump = Math.max(w.jump, Math.abs(w.n.night - night));
   }
@@ -62,6 +64,19 @@ const steps = (went) => went.map(([, s]) => s);
   assert.deepEqual(stay(v, 'ground', 4, 40), [], 'what coming to the ground costs is not what the ground does');
   assert.deepEqual(stay(v, 'ground', 30, 9), []);
   assert.deepEqual(stay(v, null, 20, 40), [], 'a flight is not judged');
+}
+{ // 9: the watch
+  const w = world();
+  assert.deepEqual(stay(w, 'star', 60, 40, true), [], 'held: slow, and nothing steps');
+  assert.deepEqual(stay(w, 'star', 3.9, 40), [], 'let go: the place settles first, and then a whole window');
+  { const end = w.now + 5_000; while (A.stepOf(w.n) === 0 && w.now < end) stay(w, 'star', 0.03, 25); assert.equal(A.stepOf(w.n), 1, 'and only then it steps'); stay(w, 'star', 0.5, 25); }
+  const night = w.n.night; assert.ok(night > A.STEPS[1].night && night < 1, `caught as it fades (${night.toFixed(2)})`);
+  assert.deepEqual([stay(w, 'star', 20, 40, true), w.n.night], [[], night], 'held in the middle of a fade: the picture stands');
+  stay(w, 'star', 40, 25); assert.equal(A.stepOf(w.n), LAST);
+  assert.equal(A.shedNear(w.n, 1).ground, 1, 'the ground had given one step');
+  assert.deepEqual([stay(w, 'star', 300, 3, true), w.n.dot, A.stepOf(w.n)], [[], true, LAST], 'held and quick: nothing comes back either');
+  assert.deepEqual([A.shedNear(w.n, 2).ground, A.shedNear(w.n, 0).ground], [1, 1], 'held: the ground keeps the step it had');
+  assert.ok(stay(w, 'star', 60, 3)[0][0] >= A.NEAR.quiet / 1000, 'the time it was held is no quiet time');
 }
 { // 3
   for (const [label, cost, most] of [
@@ -115,7 +130,7 @@ const C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cycl
 L.of('starfieldplus/grand.ts').CARE.on = false;
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const [W, H] = [160, 90];
-function sky(detail, on = true) {
+function sky(detail, on = true, clock9) {
   let seed = 7;
   Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   S.resetAuto(); A.resetNear(O.NEAR_WATCH); S.AUTO.on = on;
@@ -138,6 +153,7 @@ function sky(detail, on = true) {
   P.goTo(st.galaxy, pick(st.galaxy), O.galaxyValues(st, v));
   for (let k = 0; k < 900 && O.nearPlace(st) !== 'star'; k += 1) p.frame();
   assert.equal(O.nearPlace(st), 'star', 'at a star');
+  if (clock9 !== undefined) { st.cosmos.root.sandbox = { ...st.cosmos.root.sandbox, on: true, clock: { ...L.of('cyclical/sandbox.ts').SHARED, own: true, anchorReal: S.CYCLICAL_CLOCK.now(), anchorSim: S.CYCLICAL_CLOCK.now(), ...clock9 } }; }
   return p;
 }
 // (What a picture is drawn at: read as it is drawn, since the ground's own watch writes there after it.)
@@ -168,6 +184,15 @@ const said = (p) => O.omegaEngine.meters(p.st, p.v, p.env).some((r) => r.id === 
   const [a, b] = [run(true), run(false)];
   a.forEach((px, n) => assert.deepEqual(px, b[n], `a quick machine's picture ${n} is AUTO switched off's`));
   assert.ok(a[0].some((c) => c !== 0) && a[1].some((c, i) => c !== a[0][i]), 'pictures, and moving');
+}
+{ // 9: the real sky, slow
+  const B = L.of('cyclical/sandbox.ts');
+  for (const [name, clock9, moves] of [['paused', { paused: true }, false], ['paused, a day a second', { paused: true, pace: B.DAY_S }, false], ['at REAL TIME', { pace: B.REAL_PACE }, false], ['at a minute a second', { pace: B.MINUTE_S }, true]]) {
+    const p = sky('auto', true, clock9); p.cost(30); drawnAt.clear();
+    for (let n = 0; n < 500; n += 1) p.frame();
+    assert.equal(A.stepOf(O.NEAR_WATCH) > 0, moves, `SANDBOX ${name}: ${moves ? 'watched as ever' : 'nothing steps'}`);
+    if (!moves) assert.deepEqual([[...drawnAt], p.st.galaxy.gov.night, said(p)], [[0], 1, false], `SANDBOX ${name}: the picture is whole`);
+  }
 }
 { // 8
   const g = P.newStars(W, H); const v = L.of('knobs.ts').parseValues(L.of('starfieldplus/def.ts').STARFIELD_PLUS_DEF, {});

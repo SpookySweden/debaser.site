@@ -80,8 +80,9 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
 }
 
 /**
- * AUTO's step (`cyclical/auto-near.ts`): the first `keep` of a list dealt in no order, so what goes is thinned evenly all over and the
- * loop is that much shorter. The last few of those kept are part faded, so a list growing or shrinking comes and goes softly. All kept: 1.
+ * AUTO's step (`cyclical/auto-near.ts`), the faint field's: the first `keep` of a list dealt in no order, so what goes is
+ * thinned evenly all over and the loop is that much shorter. The last few of those kept are part faded, so a list growing or shrinking
+ * comes and goes softly. All kept: 1. (The far galaxies are never thinned: few as they are, three in four of them gone saved 0.1 to 0.2 ms.)
  */
 const keptOf = (n: number, keep = 1): number => Math.ceil(n * Math.max(0, Math.min(1, keep)));
 const edgeOf = (k: number, kept: number, n: number): number => (kept >= n ? 1 : Math.min(1, (kept - k) / (0.04 * n)));
@@ -172,8 +173,6 @@ export type SmallLook = {
   seed: number;
   /** How much of them there is, 0 to 1, and how many times their size they are drawn. */
   share: number;
-  /** AUTO's step: how many of them are gone through (`keptOf`). */
-  keep?: number;
   grow: number;
   /** How much of the galaxy stands in front, that way (0 none, 1 all of it). */
   before: (x: number, y: number, z: number) => number;
@@ -188,17 +187,14 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
   if (look.share <= 0) return 0;
   let drawn = 0;
   const { focal } = camera;
-  const list = smallOf(look.seed);
-  const kept = keptOf(list.length, look.keep);
-  for (let n = 0; n < kept; n += 1) {
-    const g = list[n];
+  for (const g of smallOf(look.seed)) {
     const depth = g.x * camera.fx + g.y * camera.fy + g.z * camera.fz;
     if (depth < 0.2) continue;
     const cx = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * focal;
     const cy = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * focal;
     if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
     const clear = look.share * (1 - Math.min(1, look.before(g.x, g.y, g.z)));
-    const lit = smooth(0, 0.15, clear - g.rank) * edgeOf(n, kept, list.length);
+    const lit = smooth(0, 0.15, clear - g.rank);
     if (lit <= 0) continue;
     drawn += 1;
     const long = Math.max(1.5, Math.min(SMALL.cells, g.long * focal * look.grow));
