@@ -27,12 +27,12 @@ const PLANTS = {
   'the short way round forgotten': ['const dx = nearOn(matterX[i] - cam.x, W);', 'const dx = matterX[i] - cam.x;'],
   'ones the view has gone by': ['zoom <= 0 || zoom > GONE_BY', 'false'],
   'pointing away': ['x: w / 2 + ux * t, y: h / 2 + uy * t', 'x: w / 2 - ux * t, y: h / 2 - uy * t'],
-  'never going': ['if (lit) return null;', ''],
+  'never going': ['if (lit && within(open, x, y)', 'if (false && within(open, x, y)'],
   'words on the pointer': ['...(at === null ? [] :', '...(true ? [] :'],
   'words on a black hole': ['const holes = holesShown(state, env);', 'const holes = [];'],
   'under the corner\'s label': ['label: 190', 'label: 60'],
   'gone while it is hidden': ['&& !within(label, x, y)', ''],
-  'little windows forgotten': ['const ROOMS = [{ middle: 0.15, ring: 3, says: 320 }, ', 'const ROOMS = [{ middle: 0.15, ring: 3, says: 320 }]; void [{ middle: 0, ring: 0, says: 0 }, '],
+  'little windows forgotten': ['if (best !== null) {', 'if (false) {'],
   'words small': ['WORDS.tall / (LETTER.h * cell)', '1 / (LETTER.h * cell)'],
 };
 const plantAt = process.argv.indexOf('--plant');
