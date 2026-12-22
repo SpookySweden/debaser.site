@@ -12,3 +12,26 @@ let in. Drawn a third time as today, it came back the same as the first (at most
    does the same). Its OIL is pale today and dark with the mend. This is the missing BLACK, which arrives with the white.
 
 Where: an ordinary galaxy (not HOME), half way through the cycle, 8.9 billion years in.
+
+# What else the black changes
+- SAND's OIL in DESERT and MONO, as in picture 4, only with the site theme switched off.
+- HOME's name plate (off for now): the backing behind the planet's name is mixed toward white today, and toward black with the mend,
+  as it was designed. Read from the code, not photographed.
+- Nothing seen in OMEGA's web, a galaxy from outside, or the same galaxy with the NATURAL, GASES or HEAT layer asked for: drawn both ways, the pictures
+  differ no more than the same picture drawn twice. (The layers barely showed at that view, so for them this rests on the code.)
+- Measured over the 690 rocky, metal and airless worlds of the plain universe: the brightest tone of their grassland goes from about 75 to about 166
+  (of 255), and no world's own colour turns into another.
+
+# The two FOLLOW films (nothing on the site is changed by them)
+The real sky in a real browser at the speed OMEGA opens at, in an ordinary galaxy, on an EYE world that goes round its sun in about 8 seconds. Each is 13
+seconds, cut to begin as the flight there ends (the whole flight takes about 8 seconds). Both already have the white in.
+- `5-follow-a-keeps-up.mp4`: (a) the view goes round with the world. The eye stays in sight and the stars turn behind.
+- `6-follow-b-falls-behind.mp4`: (b) the view turns as fast as it may today and falls behind: about half the time you look at the
+  dark side, then the eye comes round again.
+The pick here is (a).
+
+# How a visitor comes across an EYE world in an ordinary galaxy
+Counted in 40 living galaxies at one moment, round suns that are still whole: 43 EYE worlds among about 7,200 planets. 26 of the 40 galaxies had at least
+one (most one or two, the best six), 14 had none. Each is the planet nearest its sun.
+- Nothing points to them. You have to be at their sun, then click the innermost planet or roll in over it. Holding the pointer or opening its card says EYE WORLD.
+- FOLLOW skips about three in four of them. A correction to the brief: 11 of the 43 lie far enough out that FOLLOW already goes there today.
