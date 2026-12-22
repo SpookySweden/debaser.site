@@ -76,6 +76,11 @@ const steps = (went) => went.map(([, s]) => s);
     assert.ok(went.length <= most, `${label}: ${went.length} changes in fifteen minutes (${JSON.stringify(steps(went))})`);
   }
 }
+{ // A DOT SIZE picked: the dots are no step, so it comes back from the second as readily as it should.
+  const v = world(); const go = (seconds, ms) => { const end = v.now + seconds * 1000; while (v.now < end) { v.now += FRAME; A.watchNear(v.n, 'star', ms, v.now, false); } };
+  go(40, 25); assert.deepEqual([A.stepOf(v.n), v.n.dot], [LAST - 1, false], 'the dots are not a step');
+  assert.equal(A.shedNear(v.n, 1).ground, 1); go(100, 11); assert.equal(A.stepOf(v.n), 0, 'not stuck');
+}
 { // 4, 5
   const w = world();
   stay(w, 'galaxy', 10, 5); stay(w, 'star', 40, 25);
@@ -135,20 +140,28 @@ function sky(detail, on = true) {
   assert.equal(O.nearPlace(st), 'star', 'at a star');
   return p;
 }
+// (What a picture is drawn at: read as it is drawn, since the ground's own watch writes there after it.)
+const SK = L.of('starfieldplus/skydial.ts'); const drawnAt = new Set(); { const was = SK.shedOf; SK.shedOf = (level) => { drawnAt.add(level); return was(level); }; }
 const said = (p) => O.omegaEngine.meters(p.st, p.v, p.env).some((r) => r.id === A.AUTO_DOTS);
 {
   const p = sky('auto'); p.cost(30);
-  const seen = new Set();
-  for (let n = 0; n < 700; n += 1) { p.frame(); seen.add(p.st.galaxy.gov.level); }
-  assert.deepEqual([...seen], A.STEPS.map((s) => s.level).filter((l, n, all) => all.indexOf(l) === n), 'the sky itself is told each step');
+  drawnAt.clear();
+  for (let n = 0; n < 700; n += 1) p.frame();
+  assert.deepEqual([...drawnAt], A.STEPS.map((s) => s.level).filter((l, n, all) => all.indexOf(l) === n), 'the sky itself is told each step');
   assert.equal(p.st.galaxy.gov.night, A.STEPS[LAST].night, 'and the night sky');
   assert.equal(said(p), true, 'and the page the dots');
+  // The ground's own step (D17) comes after all of these, and only then.
+  assert.deepEqual([A.shedNear(O.NEAR_WATCH, 2).ground, A.shedNear(A.newNear(), 2).ground], [2, 0], 'the ground gives way last');
+  // The dots bigger: what is followed stays where it is on the screen.
+  const c = { ...p.st.galaxy.camera }; Object.assign(p.env, { w: 128, h: 72 }); p.px = new Uint32Array(128 * 72);
+  O.omegaEngine.step(p.st, p.v, p.env); const d = p.st.galaxy.camera;
+  assert.ok(Math.acos(Math.min(1, c.fx * d.fx + c.fy * d.fy + c.fz * d.fz)) * 57.3 < 0.5, 'the view does not swing as the dots change');
   assert.equal(S.AUTO.level, 0, "the web's own DETAIL knows nothing of it");
 }
 {
-  const p = sky('high'); p.cost(30);
+  const p = sky('high'); p.cost(30); drawnAt.clear();
   for (let n = 0; n < 700; n += 1) p.frame();
-  assert.deepEqual([p.st.galaxy.gov.level, p.st.galaxy.gov.night ?? 1, said(p)], [0, 1, false], 'DETAIL HIGH picked: nothing goes');
+  assert.deepEqual([[...drawnAt], p.st.galaxy.gov.night ?? 1, said(p)], [[0], 1, false], 'DETAIL HIGH picked: nothing goes');
 }
 {
   const run = (on) => { const p = sky('auto', on); const out = []; for (let n = 0; n < 400; n += 1) { p.frame(); if (n % 40 === 0) out.push(p.px.slice()); } return out; };

@@ -7,6 +7,7 @@
  *   1. the thin gas adrift in front, and the fainter half of the night sky (its specks and its smallest far galaxies);
  *   2. half of what was left of that, and the great clouds more coarsely worked out;
  *   3. the dots one size bigger (the page's to do: `autoDots`, `CanvasBackdrop.tsx`).
+ * And only when all that is gone and the ground still takes over 22 ms, its own step (Luke's D17, `skydial.ts` GROUND_GOVERN, which counts for itself).
  *
  * Pure: the caller gives the times. Whether it is asked at all (DETAIL AUTO, motion on) is the caller's too (`dive.ts`).
  */
@@ -46,13 +47,15 @@ export type NearWatch = {
   /** The dots one size bigger. Brought from the place before (this one's own steps do not ask for them), they are taken off when `carry` says there is room. */
   dot: boolean;
   carry: Governor;
+  /** How many steps there are: with a DOT SIZE picked, the dots are not one. */
+  steps: number;
 };
 
 const ladder = (calm: readonly number[]): Governor => newGovernor({ rungs: calm.length + 1, budgetMs: NEAR.over, window: NEAR.window, least: NEAR.least, quietMs: NEAR.quiet, backoff: NEAR.backoff, calm });
 export const newNear = (): NearWatch => ({
   at: Object.fromEntries(PLACES.map((place) => [place, ladder(NEAR.calm)])) as Record<NearPlace, Governor>,
   carry: ladder(NEAR.calm.slice(-1)),
-  place: null, next: null, since: 0, here: 0, last: -1, night: 1, dot: false,
+  place: null, next: null, since: 0, here: 0, last: -1, night: 1, dot: false, steps: STEPS.length,
 });
 
 export function resetNear(n: NearWatch): void {
@@ -61,14 +64,14 @@ export function resetNear(n: NearWatch): void {
 }
 
 export const stepOf = (n: NearWatch): number => (n.place === null ? 0 : rungOf(n.at[n.place]));
-/** What the galaxy's own picture sheds now (`StarState.gov`). */
-export const shedNear = (n: NearWatch): { level: number; night: number; ground: number } => ({ level: STEPS[stepOf(n)].level, night: n.night, ground: 0 });
+/** What the galaxy's own picture sheds now (`StarState.gov`). `ground`: the ground's own step as it counted it, let through after all of these. */
+export const shedNear = (n: NearWatch, ground: number): { level: number; night: number; ground: number } => ({ level: STEPS[stepOf(n)].level, night: n.night, ground: stepOf(n) === n.steps - 1 ? ground : 0 });
 
 /**
  * One frame that took `ms`, at `now`. `at`: where the viewer is; null: on the way somewhere (nothing is judged); `'web'`: out of every
- * galaxy (nothing is shed from here, and each place keeps what it learnt).
+ * galaxy (nothing is shed from here, and each place keeps what it learnt). `dots`: whether the page may make them bigger.
  */
-export function watchNear(n: NearWatch, at: NearPlace | 'web' | null, ms: number, now: number): void {
+export function watchNear(n: NearWatch, at: NearPlace | 'web' | null, ms: number, now: number, dots = true): void {
   // (A tab hidden, a sleep: the place is come to afresh.)
   if (now - n.last > JUMP_MS) n.here = now;
   const dt = n.last < 0 ? 0 : Math.max(0, Math.min(0.1, (now - n.last) / 1000));
@@ -92,6 +95,8 @@ export function watchNear(n: NearWatch, at: NearPlace | 'web' | null, ms: number
   }
   if (n.place === null) return;
   const g = n.at[n.place];
+  g.rungs = n.steps = dots ? STEPS.length : DOT;
+  g.rung = Math.min(g.rung, g.rungs - 1);
   const judged = place === n.place && now - n.here >= NEAR.settles;
   const was = rungOf(g);
   if (judged) feed(g, ms, now);

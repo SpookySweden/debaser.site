@@ -29,7 +29,7 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const from = Date.now(); const seen = []; let last = '';
   const say = async () => { const r = await read(); r.t = Math.round((Date.now() - from) / 1000); seen.push(r); const key = `${r.scale}${r.asks}${r.cell}${r.detail}`; if (key !== last || r.t % 10 === 0) console.log(`${r.t} s ${SCALE[r.scale]} frame ${r.ms} ms, web's detail ${r.detail}, asks ${r.asks}, dots ${r.cell}, grids made ${r.inits}`); last = key; return r; };
   await say();
-  for (let n = 0; n < 160 && (await read()).scale !== 2; n += 1) { if (n % 2) await page.keyboard.press('+'); else await page.mouse.wheel(0, -100); await sleep(350); if (n % 4 === 0) await say(); }
+  for (let n = 0; n < 160 && (await read()).scale !== 2; n += 1) { if (n % 30 === 29 && (await read()).scale === 0) { /* nothing to go in to here: out, and in somewhere else */ await page.keyboard.press('Escape'); await sleep(1500); await page.mouse.move(wide * (0.2 + 0.6 * ((n * 0.618) % 1)), tall * (0.2 + 0.6 * ((n * 0.382) % 1))); } await page.mouse.wheel(0, -100); await sleep(350); if (n % 4 === 0) await say(); }
   for (let n = 0; n < stay; n += 1) { await sleep(1000); await say(); }
   const at = await say();
   await page.screenshot({ path: `${__dirname}/drive-${wide}-${arg('detail', 'auto')}-${arg('cell', 4)}.png` });

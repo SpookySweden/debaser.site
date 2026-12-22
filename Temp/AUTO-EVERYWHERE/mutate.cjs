@@ -11,16 +11,20 @@ const PLANTS = [
   ['no settling', NEAR, 'settles: 2_000', 'settles: 0'],
   ['a flight judged', NEAR, "at ?? (n.place === null ? 'galaxy' : null)", "at ?? n.place ?? 'galaxy'"],
   ['to and fro', NEAR, 'calm: [0.88, 0.88, 0.68]', 'calm: [1, 1, 1]'],
-  ['one memory for all places', NEAR, "Object.fromEntries(PLACES.map((place) => [place, newGovernor(", "((one) => Object.fromEntries(PLACES.map((place) => [place, one])))(newGovernor(", "calm: NEAR.calm })])) as", "calm: NEAR.calm })) as"],
+  ['one memory for all places', NEAR, 'Object.fromEntries(PLACES.map((place) => [place, ladder(NEAR.calm)]))', '((one) => Object.fromEntries(PLACES.map((place) => [place, one])))(ladder(NEAR.calm))'],
   ['the dots flip at every stop', NEAR, '(judged && feed(n.carry, ms, now) === 0)', 'true'],
   ['the dots brought are taken off by the clock alone', NEAR, '(judged && feed(n.carry, ms, now) === 0)', 'now - n.here >= NEAR.quiet'],
   ['the edge of a place taken up', NEAR, 'holds: 1_000', 'holds: 0'],
   ['a DOT SIZE picked is overruled', NEAR, 'own.cell === COMES &&', ''],
   ['the night sky jumps', NEAR, 'dt / NEAR.fades', '1'],
   ['a DETAIL picked is overruled', DIVE, "!AUTO.on || values.detail !== 'auto') resetNear", '!AUTO.on) resetNear'],
-  ['the sky is not told', DIVE, 'if (AUTO.on) Object.assign(galaxy.gov, shedNear(NEAR_WATCH));', ''],
+  ['the sky is not told', DIVE, 'if (AUTO.on) Object.assign(galaxy.gov, shedNear(NEAR_WATCH, galaxy.gov.ground));', ''],
   ['a quick machine loses something', NEAR, '{ level: 0, night: 1 }', '{ level: 0, night: 0.5 }'],
-  ['STARFIELDPLUS unwatched', 'starfieldplus/draw-last.ts', 'if (!still && state.features.omega !== true)', 'if (!still && state.features.omega === null)'],
+  ['STARFIELDPLUS unwatched', 'starfieldplus/draw-last.ts', 'if (!still) stepGovernor', 'if (state.features.omega) stepGovernor'],
+  ['the ground gives way first', NEAR, 'stepOf(n) === n.steps - 1 ? ground : 0', 'ground'],
+  ['the ground never gives way', NEAR, 'stepOf(n) === n.steps - 1 ? ground : 0', '0'],
+  ['the view swings', 'starfieldplus/step.ts', 'state.aim[key] *= by', 'state.aim[key] *= 1'],
+  ['stuck with a DOT SIZE picked', NEAR, 'dots ? STEPS.length : DOT', 'STEPS.length'],
 ];
 const only = process.argv[2];
 const run = ([name, file, ...swaps]) => new Promise((done) => {

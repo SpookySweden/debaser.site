@@ -170,12 +170,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     // world again every time its value crossed a whole pixel.
     // OMEGA's AUTO, its last step near something (`../../lib/backdrops/cyclical/auto-near.ts`): dots one size bigger while its readings ask for
     // it. Nothing is written to the settings.
-    let bigger = 0;
-    const readings = (list: readonly Reading[]) => {
-      bigger = autoDots(list, engine.id === 'cyclical' ? backdropValues(engine.id) : null);
-      return list;
-    };
-    const cellNow = () => Math.max(1, Math.round(engine.cell(backdropValues(engine.id))) + bigger);
+    let said: readonly Reading[] = [];
+    const readings = (list: readonly Reading[]) => (said = list);
+    const cellNow = () => Math.max(1, Math.round(engine.cell(backdropValues(engine.id))) + autoDots(said, engine.id === 'cyclical' ? backdropValues(engine.id) : null));
     let cell = cellNow();
     let env: EngineEnv = { w: 1, h: 1, pointer: null, solids: [], random: Math.random };
     let state: State | null = null;

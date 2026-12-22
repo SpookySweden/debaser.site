@@ -28,7 +28,7 @@ import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
 import type { MarkOut } from '../marks';
-import { AUTO_DOTS, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
+import { AUTO_DOTS, COMES, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
@@ -440,7 +440,7 @@ function frameDone(state: OmegaState, values: Values): void {
   const now = CYCLICAL_CLOCK.perf();
   // (A DETAIL picked is kept to: nothing is watched, and nothing it had learnt is left on.)
   if (!AUTO.on || values.detail !== 'auto') resetNear(NEAR_WATCH);
-  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now);
+  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, values.cell === COMES);
   if (PACE_METER.from >= 0) {
     const cost = now - PACE_METER.from;
     PACE_METER.frameMs = PACE_METER.frameMs === 0 ? cost : PACE_METER.frameMs + (cost - PACE_METER.frameMs) * 0.1;
@@ -1130,7 +1130,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     crowdDots(crowd, galaxy, gv);
   }
   // (With AUTO off, a check's own hand is on the levels.)
-  if (AUTO.on) Object.assign(galaxy.gov, shedNear(NEAR_WATCH));
+  if (AUTO.on) Object.assign(galaxy.gov, shedNear(NEAR_WATCH, galaxy.gov.ground));
   farSky.list = skyShown(state);
   farSky.hour = shareNow(state.cosmos, values);
   try {
