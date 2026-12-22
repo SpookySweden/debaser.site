@@ -7,23 +7,34 @@ CYCLICAL OMEGA's DETAIL AUTO now watches the frame inside a galaxy too, and step
 
 The same order everywhere, because at each place the thing looked at is never in it until the dots themselves change.
 
-| Step | What goes | Star, world | Ground | Whole galaxy |
-|---|---|---|---|---|
-| 1 | the thin gas adrift in front; half of the night sky's faintest specks and small far galaxies | the sky thins a little | the sky over the horizon thins | only the gas: no night sky out here |
-| 2 | half of what was left of those; the great clouds coarser | thinner again | thinner again | coarser clouds |
-| 3 | DOT SIZE 4 to 5 | everything chunkier | everything chunkier | everything chunkier |
-| after | the ground's own step (Luke's D17), only if all that is gone and it still takes over 22 ms | - | its close detail | - |
+Measured anew on 2026-12-22 on the rebuilt night sky (`Temp/AUTO-EVERYWHERE/table.cjs`, 1920 x 1080, steps in turns, 21 rounds, a cloud machine;
+differences under about half a ms are within its noise):
 
-Why: a part was left out at a time and the frame timed (`Temp/AUTO-EVERYWHERE/parts.cjs`). Near a star the old in-galaxy steps save almost
-nothing; the night sky's faint things are about a fifth of the frame, and thinning them is hard to see; the dots save the most, but are
-the one step that touches what is looked at, so they are last. The black hole's heart has a memory of its own and the same order.
+| Step | What goes | Star (5.1 ms) | World (5.1) | Ground (10.6) | Out from a star (8.8) | Black hole's heart (20.1) |
+|---|---|---|---|---|---|---|
+| 1 | the thin gas adrift in front; half of the night sky's faintest specks, single cells | saves 0.4; specks 457 to 237 | 0.5; 457 to 237 | 0.5; 1,581 to 813 | 0.3; 686 to 351 | 0.6; gas only, no specks |
+| 2 | half of what was left of the specks; the great clouds coarser | 0.5 in all; 119 left | 0.5; 119 | 0.5; 405 | 1.2; 175 | 0.5 |
+| 3 | DOT SIZE 4 to 5 | 0.8 in all | 0.3 | 3.5 | 1.7 | 4.3 |
+| after | the ground's own step (Luke's D17), only if all that is gone and it still takes over 22 ms | - | - | its close detail | - | - |
+
+What this says:
+- **Steps 1 and 2 now take little and give little**: about a tenth of a star's or a world's frame, all of it from the specks. The gas in front and the
+  coarser clouds save nothing that can be measured at a star, a world or the ground; the clouds do out from a star. The new sky is itself cheaper.
+- **The small far galaxies are no longer thinned.** `main` made them few and faint; three in four of them gone saved 0.1 to 0.2 ms, and they are the
+  part of that sky somebody may be looking at.
+- **Nothing looked at goes before the dots do**: in the pictures below, steps 1 and 2 change not one cell of the sun, the world or the ground.
+- The dots save most where the picture is full (the ground, the heart), and little at a star or a world.
+- For the coordinator: if the laptop agrees, steps 1 and 2 could be one step, so a slow machine reaches the dots 2.5 s sooner. Not done: nothing new was asked for.
 
 ## How it stays calm
 
 - Slow is a middle frame over 14 ms for 2.5 s (a screen's frame is 16.7). One slow frame, or one in nine, moves nothing.
 - The first 2 s at a place, the first 2 s after a hidden tab or a pause, and flights are not judged.
+- SANDBOX paused, or at REAL TIME: nothing is judged, nothing steps down or back, nothing fades, the ground's own step neither. Gone to another place
+  meanwhile, that place is as it was left (over the whole galaxy the dots are 4 again). At 1 MINUTE/S and faster it is watched as ever.
+  So a slow machine left at REAL TIME stays at the step it had, slow or not.
 - It comes back a step at a time, after 30 s with room to spare; a try that fails waits four times longer for the next.
-- Each place keeps its own steps; the web and the whole galaxy get their dots back when you leave.
+- Each place keeps its own steps; the web and the whole galaxy get their dots back when you leave, and so does WHOLE's chart (W) while you look at it.
 - Dots brought from a star to its world stay until the frames there show room.
 - The night sky fades between steps. When the dots change, the last picture is held, and what is followed keeps its place on the screen
   (before, the view swung 14 degrees: it was kept in cells of the old size). That mends the DOT SIZE slider in OMEGA too.
@@ -38,26 +49,39 @@ the one step that touches what is looked at, so they are last. The black hole's 
   goes past 5.
 - At step 3 a sun small on the screen can lose its drawn rim: the rim needs a certain number of dots across.
 
+## Joined with `main` (2026-12-22, evening)
+
+Twice, by hand: the calm night sky, no light darker than the page, the long red glow, SANDBOX's pause and WHOLE; then the ways of seeing, the block and
+the old hole. Both sides kept. A fresh reviewer found two faults, both mended, each with a claim: WHOLE's chart kept a star's bigger dots; and a
+place gone to while paused had the night sky of the place before.
+
 ## Proof
 
-- `Temp/check-omega-auto-near.cjs`: a made-up clock, then the real sky. 21 faults planted, each seen red (`Temp/AUTO-EVERYWHERE/mutate.cjs`).
-- A quick machine loses nothing: 1,576 pictures in 27 scenes, STARFIELDPLUS's among them, are `main`'s cell for cell
-  (`Temp/SPLIT-OMEGA/same-sky.cjs`, AUTO off); the check holds AUTO on, quick, to AUTO off.
-- Stepping for real, frames made three times longer (`Temp/AUTO-EVERYWHERE/slow.cjs`), the middle frame before and after, ms: a star 20.1 to 14.2,
-  a world 23.7 to 16.5, the ground 25.4 to 15.3, all three steps within 10 s; quick again, it came back at each (first step after 30 s).
-- A real browser on a busy machine (`Temp/AUTO-EVERYWHERE/drives.cjs`): AUTO went to dots 5 once, in the galaxy, held them at the star (about 11 ms), and
-  the web had its 4 again. DETAIL HIGH picked stayed whole at 17 to 23 ms; DOT SIZE 5 picked stayed 5.
-- On GitHub: the checks the change can affect, typecheck, lint, tokens, build. The five that must be judged at home, here: four green;
-  `check-cyclical-dive` is red on its speed limits, as plain `main` is on this machine.
+- `Temp/check-omega-auto-near.cjs`: a made-up clock, then the real sky. 29 faults planted, each seen red (`Temp/AUTO-EVERYWHERE/mutate.cjs`).
+- Stepping for real, frames made 3.2 times longer (`Temp/AUTO-EVERYWHERE/slow.cjs`, two at a time on a busy machine), the middle frame before and after,
+  ms: a star 28.8 to 19.7, a world 32.7 to 21.2, the ground 39.2 to 19.1, out from a star 27.0 to 23.4; all three steps within 10 s, the view turned by
+  0.07 degrees at most as the dots changed. Quick again, the star and the world had their dots back after 30 s; the ground and the galaxy had not within the 36 s watched.
+@@PROOF@@
 
-Pictures, each four of the same moment, true size (steps 0 and 1 over 2 and 3): `auto-everywhere/star.png`, `world.png`, `ground.png`,
-`galaxy.png`.
+Pictures, each four of the same moment, true size (steps 0 and 1 over 2 and 3), made again and looked at: `auto-everywhere/star.png`, `world.png`,
+`ground.png`, `galaxy.png`.
+
+## To time on Luke's laptop (the coordinator)
+
+HOME, the system nearest 0.45 of the galaxy's radius, 1920 x 1080, DOT SIZE 4, DETAIL HIGH and then AUTO, each held a minute:
+1. **star**: close, zoom 0.02 of the arrival. 2. **world**: its first rocky world, six radii off. 3. **ground**: down on that world, night side, galaxy low ahead.
+4. **galaxy**: the same star from zoom 30. 5. **heart**: at the great black hole, the dearest of all here.
+
+`node Temp/AUTO-EVERYWHERE/table.cjs star|world|ground|galaxy|heart 21` stands at each of them and prints each step's time.
+
+## The readings that stopped on the web
+
+Two early browser runs, cause never known. Tried again with a drive that says which side stops (the browser, the page or the thread: `Temp/AUTO-EVERYWHERE/stop.cjs`),
+this branch and `main` side by side: 200 s at 3840 wide, 120 s at 6400, 60 s at 1920 with the site's window up. Six runs, 26,697 pictures: no stop on either,
+no errors. At 6400 a second now and then had no picture, on both. So it is neither explained nor shown to be `main`'s; it has not come back.
 
 ## Not proved
 
-- In two early browser runs the readings stopped moving on the web, after about 10 to 50 s, cause not known. It did not come back in eight more runs
-  or in 41,600 frames without a browser (`Temp/AUTO-EVERYWHERE/hunt.cjs`). Whether `main` does it too is not known.
-
-- Luke's laptop. The 14 ms is reasoned from his figures (star 16.9, world 10.2, ground 11.7): by those only the star steps down. The new
-  night sky was not in them. The knobs are in one line, `NEAR` in `auto-near.ts`.
+- Luke's laptop. The 14 ms is reasoned from his older figures (star 16.9, world 10.2, ground 11.7); the new night sky was not in them. The knobs are
+  in one line, `NEAR` in `auto-near.ts`.
 - The moment the dots change was measured (the camera, the picture put back), not watched by eye on a real screen.
