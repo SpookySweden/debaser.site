@@ -115,14 +115,18 @@ async function open(browser, n, minute) {
 }
 
 (async () => {
-  // The next hour in which HOME lights early and is taken between minutes 33 and 45.
+  // The next hour in which HOME lights early, is taken between minutes 33 and 45, and stands on the screen before it is.
   let n = C.cycleAt(Date.now(), 10).n + 1;
   let probe;
   for (; ; n += 1) {
     clockBy = C.CYCLE_EPOCH + (n + 0.5) * CYCLE_MS - Date.now();
     probe = S.cyclicalEngine.init(env, VALUES);
     const home = S.homeDotOf(probe.cycle);
-    if (probe.cycle.ignite[home] < 0.33 && probe.cycle.swallow[home] > 0.55 && probe.cycle.swallow[home] < 0.75) break;
+    if (!(probe.cycle.ignite[home] < 0.33 && probe.cycle.swallow[home] > 0.55 && probe.cycle.swallow[home] < 0.75)) continue;
+    clockBy = C.CYCLE_EPOCH + (n + probe.cycle.swallow[home] - 0.05) * CYCLE_MS - Date.now();
+    S.cyclicalEngine.step(probe, VALUES, env);
+    const p = S.dotAt(probe, home, env);
+    if (p.x > env.w * 0.1 && p.x < env.w * 0.9 && p.y > env.h * 0.1 && p.y < env.h * 0.8) break;
   }
   const { cycle } = probe;
   const home = S.homeDotOf(cycle);
