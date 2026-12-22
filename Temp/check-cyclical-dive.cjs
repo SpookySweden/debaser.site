@@ -2121,6 +2121,8 @@ const rolledOut = (state, values, env, most = 80) => {
   ok(size0 * 2 <= 30, `B1: twice its size is inside the SIZE row (${size0.toFixed(2)} EARTHS)`);
   engine.action(state, EW.editAction(pid, 'rings', made.ring ? 'off' : 'on'), v, env);
   engine.action(state, EW.editAction(pid, 'air', 5), v, env);
+  // (BODY EDITOR B6: a SIZE alone is a look with MASS held; else the mass moves with it, and what goes round it.)
+  engine.action(state, EW.editAction(pid, 'hold', 'mass'), v, env);
   engine.action(state, EW.editAction(pid, 'radius', size0 * 2), v, env);
   engine.render(state, v, px, palette, env);
   const drawnAfter = galaxy.pickR[at.p];
@@ -2149,6 +2151,7 @@ const rolledOut = (state, values, env, most = 80) => {
   const sunCard = engine.card(state, v, env);
   const sunR = sunCard.card.rows.find((r) => r.key === 'radius');
   engine.action(state, EW.editAction(`s${k}`, 'kelvin', 9000), v, env);
+  engine.action(state, EW.editAction(`s${k}`, 'hold', 'mass'), v, env);
   engine.action(state, EW.editAction(`s${k}`, 'radius', sunR.value * 1.5), v, env);
   ok(sb.how[k] === PW.WHOLE && !live.taken && sb.free.length === freeBefore, 'B1: a sun\'s SURFACE and SIZE: still WHOLE, nothing loose');
   const heat9000 = Math.min(1, Math.log(9000 / 3200) / Math.log(4.4));

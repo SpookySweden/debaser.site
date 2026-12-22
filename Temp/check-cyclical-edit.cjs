@@ -1195,7 +1195,11 @@ const sameNumbers = (a, b, what) => {
   for (const [s0, id] of bodiesTried) for (const [held, key] of TABLE) for (const to of [1e30, -1]) {
     const s = hold(s0, id, held);
     const after = E.applyEdit(s, id, key, to);
-    if (body(after, id).type !== 'hole') close(val(after, id, held) / val(s, id, held), 1, 1e-9, `13a. ${id}: ${held} held, ${key} to ${to}: it still stays`);
+    if (body(after, id).type !== 'hole') {
+      close(val(after, id, held) / val(s, id, held), 1, 1e-9, `13a. ${id}: ${held} held, ${key} to ${to}: it still stays`);
+      const [size, most] = [val(after, id, 'radius'), body(s0, id).role === 'sun' ? 20 : 60];
+      assert.ok(size <= most * (1 + 1e-9) && size >= 0.04, `13a. ${id}: ${held} held, ${key} to ${to}: SIZE inside its own row (${size})`);
+    }
     E.reset(after);
   }
   console.log('13a. the table: six lines on a sun, a second sun, a world and a moon, up and down; the held row never moves and refuses; a drag there and back; AS MADE and RESET to the last bit');
