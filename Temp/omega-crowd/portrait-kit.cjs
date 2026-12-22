@@ -30,6 +30,8 @@ const SWAP = {
   [path.join(APP, 'cyclical', 'def.ts')]: process.env.DEF_SRC,
   [path.join(APP, 'starfieldplus', 'giants.ts')]: process.env.GIANTS_SRC,
 };
+// (SIM_SRC in a copy of the whole folder: the pieces cut from sim.ts are read from that copy too, wherever the plant is.)
+if (process.env.SIM_SRC) { const { pieces } = require('../omega-sim.cjs'); const from = path.dirname(process.env.SIM_SRC); for (const f of pieces()) { const other = path.join(from, path.basename(f)); if (path.basename(f) !== 'sim.ts' && fs.existsSync(other)) SWAP[f] = other; } }
 // As Temp/cyclical/ts-load.cjs, with the swaps followed wherever a file is imported from.
 const cache = new Map();
 function load(file) {

@@ -23,15 +23,16 @@ fs.rmSync(SRC, { recursive: true, force: true });
 fs.rmSync(OUT_DIR, { recursive: true, force: true });
 fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(SRC, 'app', 'lib'), { recursive: true });
 {
-  const f = path.join(SRC, 'app/lib/backdrops/starfieldplus/sim.ts');
-  const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
+  const { pieceWith } = require('./omega-sim.cjs');
   const P = '(globalThis as any).__streak?.';
   for (const [kind, anchor] of [['sun', 'if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 3)'], ['dust', 'if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 2.5)']]) {
+    const f = pieceWith(path.join(SRC, 'app/lib/backdrops/starfieldplus'), anchor);
+    const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
     const at = lines.findIndex((l) => l.includes(anchor));
     assert.ok(at >= 0 && lines.filter((l) => l.includes(anchor)).length === 1, `the probe's anchor is in sim.ts once: ${anchor}`);
     lines.splice(at + 1, 0, `      ${P}('${kind}', Math.hypot(ex - where.sx, ey - where.sy), Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / ${kind === 'sun' ? 3 : 2.5});`);
+    fs.writeFileSync(f, lines.join('\n'));
   }
-  fs.writeFileSync(f, lines.join('\n'));
 }
 const lib = path.join(SRC, 'app', 'lib');
 execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'),

@@ -28,7 +28,7 @@ new Function('module', 'exports', js)(mod, mod.exports);
 const P = mod.exports;
 
 // ---- the truth, read from the files it must agree with ----
-const sim = fs.readFileSync(path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus', 'sim.ts'), 'utf8');
+const sim = require('./omega-sim.cjs').simText();
 const def = fs.readFileSync(path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus', 'def.ts'), 'utf8');
 const constOf = (name) => Number(new RegExp(`export const ${name} = ([0-9.]+);`).exec(sim)[1]);
 const AGE_DWARFS = constOf('AGE_DWARFS');
