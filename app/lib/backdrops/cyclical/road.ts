@@ -1,5 +1,5 @@
 import type { Values } from '../knobs';
-import { GONE } from '../starfieldplus/powers';
+import { gone } from '../starfieldplus/loose';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
 import { galaxyCameraOf, heartStep, keptAt, outOf, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
@@ -149,7 +149,7 @@ function sunUnder(galaxy: StarState, values: Values, x: number, y: number, reach
   let bestGap = reach;
   const count = shownOf(galaxy, values);
   for (let k = 0; k < count; k += 1) {
-    if (galaxy.sb.how[k] === GONE) continue;
+    if (gone(galaxy.sb, k)) continue;
     const at = sunAt(galaxy, k);
     project(camera, at.x, at.y, at.z, w, h, seen);
     if (seen.depth * nearBy(galaxy, k) < 1) continue;
@@ -165,7 +165,7 @@ function sunNearest(galaxy: StarState, values: Values, to: Vec): number {
   let bestD = Infinity;
   const count = shownOf(galaxy, values);
   for (let k = 0; k < count; k += 1) {
-    if (galaxy.sb.how[k] === GONE) continue;
+    if (gone(galaxy.sb, k)) continue;
     const at = sunAt(galaxy, k);
     const d = Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z);
     if (d < bestD) [best, bestD] = [k, d];

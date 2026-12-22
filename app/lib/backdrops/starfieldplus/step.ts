@@ -9,8 +9,9 @@ import { terrainWorld, timeEase } from './terrain';
 import { rollCamera, rollOf } from './portrait';
 import { stepMoments } from './moments';
 import { type Vec, placeOnOrbit } from './universe';
-import { DWARF, GONE, stepSandbox } from './powers';
-import { endFlight, flyBack, leaveVisit } from './flights';
+import { canVisit, looseBody, settleLoose } from './loose';
+import { DWARF, stepSandbox } from './powers';
+import { endFlight, flyBack, goTo, leaveVisit } from './flights';
 import { outerStep } from './framing';
 import { holdStep } from './hands';
 import { CLICK, clickSky, dragStep, panOpen } from './hands-picks';
@@ -70,6 +71,7 @@ function breathe(state: StarState, values: Values): void {
   state.swell = state.breath * knob;
 }
 
+const visitedAt: Vec = { x: 0, y: 0, z: 0 };
 /** R7: thrown bodies step at most TIME's own top (3x a sixtieth) whatever the sim's rate. */
 const SANDBOX_MOST_STEP = 3 / 60;
 
@@ -114,7 +116,12 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.lastCamera.z = state.camera.z;
   breathe(state, values);
   const sb = state.sb;
-  if (state.visit !== null && sb.how[state.visit.system] === GONE) leaveVisit(state);
+  settleLoose(state);
+  // BODY EDITOR B6: a world off its rails is visited on; one swallowed, its sun is; one that has lit or fallen in is left (the card holds the camera on it).
+  if (state.visit !== null && !canVisit(sb, state.visit.system, state.visit.planet)) {
+    if (sb.loose?.has(state.visit.system) === true && looseBody(sb, state.visit.system, state.visit.planet) === undefined) goTo(state, state.visit.system, values, -1);
+    else leaveVisit(state);
+  }
   if (state.visit !== null && sb.how[state.visit.system] === DWARF) state.visit.planet = -1;
   const [dx, dy] = dragStep(state, env);
   if (state.pending !== null && (env.pointer === null || !env.pointer.down)) {
@@ -153,5 +160,15 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   stepMoments(state.moments, num(values, 'moments') / 100, state.clock, galaxyCamera(state), state.w, state.h, env.solids, state.stars, starCount);
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
+  // BODY EDITOR B6: what is visited off its rails moves now, after the camera was put by it: the camera goes with it.
+  const on = state.visit !== null && sb.loose?.has(state.visit.system) === true ? visitTarget(state, state.visit, visitedAt) : null;
   stepSandbox(sb, state.systems, sunTop(state, count), Math.round(num(values, 'planets')), simTime(state), sandboxStep, num(values, 'pull'), env.random, rate !== undefined && rate < 1 ? dt : sandboxStep);
+  settleLoose(state);
+  if (on !== null && state.visit !== null && canVisit(sb, state.visit.system, state.visit.planet)) {
+    const { x, y, z } = on;
+    visitTarget(state, state.visit, visitedAt);
+    state.camera.x += visitedAt.x - x;
+    state.camera.y += visitedAt.y - y;
+    state.camera.z += visitedAt.z - z;
+  }
 }

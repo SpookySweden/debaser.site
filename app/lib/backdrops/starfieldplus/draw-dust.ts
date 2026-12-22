@@ -3,7 +3,8 @@ import { type Palette, type Reading, dye, mix, pixel } from '../engine';
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
 import { NEAR_PLANE, type Vec, project } from './universe';
-import { DWARF, GONE } from './powers';
+import { gone } from './loose';
+import { DWARF } from './powers';
 import { came, cameFrom, where } from './draw-lists';
 import { dot } from './draw-marks';
 import { DUST_BOX, MOST_DUST, type StarState, num, wrap } from './state';
@@ -66,7 +67,7 @@ export function drawDust(state: StarState, values: Values, pixels: Uint32Array, 
   if (light > 0) {
     for (let k = 0; k < systems; k += 1) {
       const how = state.sb.how[k];
-      if (how === GONE || how === DWARF) continue;
+      if (how === DWARF || gone(state.sb, k)) continue;
       const r = state.systems[k].reach * DUST_LIGHT_REACH * light;
       middleOf(state, k, state.rushing, litAt);
       // (G1: in a system's ruler another sun is that many times as far from the followed one, where the camera's numbers are.)

@@ -1,3 +1,4 @@
+import type { LooseSystem } from './loose';
 import { placeOnOrbit, KEPLER, MOST_SYSTEMS, type Camera, type StarSystem, type Vec } from './universe';
 
 /**
@@ -54,6 +55,8 @@ export type Free = {
   /** CRASH MARKS (X1): its number, handed out by `addFree` and carried by a rewind's copy; and the planet it was set loose from. */
   id?: number;
   from?: { k: number; p: number };
+  /** BODY EDITOR B6 (`loose.ts`): which body of which system it is, set loose by an edit: planet `p` (-1 a sun), moon `m` (-1 none; a second sun 1). A rewind's copy and a saved scene keep it. */
+  part?: { k: number; p: number; m: number };
 };
 
 /** CRASH MARKS (X1): one of the two that met: a free body, or a railed sun (`system`, `body` null) or planet. */
@@ -93,6 +96,8 @@ export type Sandbox = {
   off: Float32Array;
   vel: Float32Array;
   how: Uint8Array;
+  /** BODY EDITOR B6: the systems off their rails that are drawn as themselves (`loose.ts`, which alone writes it). */
+  loose?: Map<number, LooseSystem>;
   grown: Float32Array;
   /** SKY (LIVING SKY part 9): the suns the dial must not hide, drawn and stepped beyond the first `count` shown (1 each), and the highest of them (-1: none). Set by OMEGA's `skyValues`; nothing else writes them. */
   pins: Uint8Array;

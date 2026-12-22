@@ -78,6 +78,14 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
     if (gap < reach && state.features.omega && (behindHole(x, y, s.depth[n]) || behindHole(s.sx[n], s.sy[n], s.depth[n]))) continue;
     if (gap < reach && (gap < bestGap || (gap === bestGap && best >= 0 && s.depth[n] < s.depth[best]))) [best, bestGap] = [n, gap];
   }
+  // OMEGA (BODY EDITOR B6): what the pointer is ON covers what is behind it: over a world's face, a sun behind that world was
+  // the nearer middle, so its name was read there and its card opened.
+  if (state.features.omega && best >= 0) {
+    for (let n = 0; n < drawnLast.is; n += 1) {
+      if (s.kind[n] !== 1 || s.system[n] < 0 || s.depth[n] >= s.depth[best] || !(Math.hypot(s.sx[n] - x, s.sy[n] - y) < s.rad[n])) continue;
+      best = n;
+    }
+  }
   if (best < 0) {
     if (state.features.omega && behindHole(x, y, Infinity)) return null;
     // A STAR TO CLICK (R1201-14 step 2): nothing near there, so a far coloured star there is its system's sun.

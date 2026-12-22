@@ -60,6 +60,7 @@ export function drawRails({
     // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.
     if (moons) {
       for (const moon of planet.moons) {
+        if (moon.lost === true) continue;
         if (readable) {
           onRing.m = moon.m0 + moon.n * (out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state));
           onRing.e = moon.e;
@@ -97,6 +98,7 @@ export function drawRails({
     const shown = moonHaloWeight(((planet.moons[planet.moons.length - 1].a + out) * moonScale * focal) / where.depth, k * 16 + p + 1);
     if (shown > 0.02) {
       for (const moon of planet.moons) {
+        if (moon.lost === true) continue;
         placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
         if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
         const mh = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
@@ -162,6 +164,7 @@ export function drawMoons({
   let moonNo = -1;
   for (const moon of planet.moons) {
     moonNo += 1;
+    if (moon.lost === true) continue;
     if (drawn >= MOST_DRAWN) break;
     // (Farther out it goes round slower, as far things do: at its own rail's pace it would cross the sky several times as fast.)
     placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);

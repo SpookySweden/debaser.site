@@ -47,6 +47,9 @@ const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFin
 const isPlain = (o: unknown): o is Record<string, unknown> => typeof o === 'object' && o !== null && !Array.isArray(o);
 const whole = (n: unknown, least: number, below: number): n is number => isNum(n) && Number.isInteger(n) && n >= least && n < below;
 
+/** BODY EDITOR B6: a body of a system off its rails is saved with which it is (`Free.part`), in one number: this many moons a world at most. */
+const MOONS = 4096;
+
 /** What was added, as it stands (the dead, and anything with no place, left out), and where `find` is among it (-1: not there). */
 export function bodiesOut(sb: Sandbox, find: Free | null = null): { bodies: SavedBody[]; at: number } {
   const bodies: SavedBody[] = [];
@@ -54,7 +57,7 @@ export function bodiesOut(sb: Sandbox, find: Free | null = null): { bodies: Save
   let at = -1;
   for (const f of sb.free) {
     if (!f.alive) continue;
-    const body = { kind: f.kind, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, m: f.m, r: f.r, tone: f.tone, heat: f.heat, ...(f.of === undefined ? {} : { tag: f.of }) };
+    const body = { kind: f.kind, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, m: f.m, r: f.r, tone: f.tone, heat: f.heat, ...(f.of === undefined ? {} : { tag: f.of }), ...(f.part === undefined ? {} : { part: (f.part.k * 16 + f.part.p + 1) * MOONS + f.part.m + 1 }) };
     if (!Object.values(body).every(isNum)) continue;
     if (f === find) at = bodies.length;
     bodies.push(body);
@@ -144,7 +147,7 @@ function readBody(raw: unknown): Free | null {
   if (!isPlain(raw)) return null;
   const b = numbers(raw, ['kind', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'r']);
   if (b === null || !whole(b.kind, 0, HOLE + 1) || b.m <= 0 || b.r <= 0) return null;
-  return { ...b, tone: isNum(raw.tone) ? raw.tone : 0, heat: isNum(raw.heat) ? raw.heat : 0, ...(whole(raw.tag, 0, MOST_SYSTEMS * 16) ? { of: raw.tag } : {}), lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
+  return { ...b, tone: isNum(raw.tone) ? raw.tone : 0, heat: isNum(raw.heat) ? raw.heat : 0, ...(whole(raw.tag, 0, MOST_SYSTEMS * 16) ? { of: raw.tag } : {}), ...(whole(raw.part, 0, MOST_SYSTEMS * 16 * MOONS) ? { part: { k: Math.floor(raw.part / MOONS / 16), p: (Math.floor(raw.part / MOONS) % 16) - 1, m: (raw.part % MOONS) - 1 } } : {}), lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
 }
 
 /**

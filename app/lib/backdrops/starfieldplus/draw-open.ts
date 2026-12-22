@@ -10,7 +10,8 @@ import { coreOf } from './skydial';
 import { STAGES, STAGE_FAR } from './stages';
 import { wildAt } from './mix';
 import { placeOnOrbit } from './universe';
-import { GONE } from './powers';
+import { isBanded } from './edits';
+import { gone } from './loose';
 import type { ListHoles } from './draw-holes';
 import { at, clumpOf, farCells, farPick, hider, hiderWhere, moonPick, pairPick, scratch } from './draw-lists';
 import { PLANET_DYES, SETS, SUN_HEAT, shareOf } from './draw-marks';
@@ -64,7 +65,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const planetInk = (k: number, p: number): number => {
     const planet = state.systems[k].planets[p];
     const own = planetColour(planet.tone, k);
-    if (!landed || planet.radius > 0.36 || SEEING.layer === 'gases' || SEEING.layer === 'heat') return own;
+    if (!landed || isBanded(planet) || SEEING.layer === 'gases' || SEEING.layer === 'heat') return own;
     const heat = state.systems[k].heat;
     return trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k));
   };
@@ -173,7 +174,7 @@ export function openSystems(f: ListHoles) {
   const sb = state.sb;
   // THE 7a SWEEP, B9: the planet followed, as a ball, where this drawing puts it (none in RUSH, whose repeats move it).
   hider.r = 0;
-  if (state.visit !== null && !rush && state.visit.planet >= 0 && state.visit.planet < most && sunOn(state, state.visit.system, count) && sb.how[state.visit.system] !== GONE) {
+  if (state.visit !== null && !rush && state.visit.planet >= 0 && state.visit.planet < most && sunOn(state, state.visit.system, count) && !gone(sb, state.visit.system)) {
     const vs = state.systems[state.visit.system];
     placeOnOrbit(vs.planets[state.visit.planet], simTime(state), at);
     const k3 = state.visit.system * 3;
