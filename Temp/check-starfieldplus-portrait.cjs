@@ -520,12 +520,17 @@ for (const kind of ['spiral', 'giant']) {
     const [dx, dy] = [drawn.x, drawn.y];
     const [x, y] = [Math.round(dx - 0.5), Math.round(dy - 0.5)];
     // Its ink is a grey: how bright the darkest of its twelve dots is, if every one is that grey or lighter.
-    let least = 255;
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const [a, b] of [[4, 4], [2, 4], [4, 2]]) {
-      const c = px[(y + sy * b) * W + x + sx * a];
-      least = Math.min(least, c & 255, (c >>> 8) & 255, (c >>> 16) & 255);
+    // (2026-12-22: the sun is held on the middle, a tie between two cells, and which it takes goes by the last digit of the ruler's numbers: read at that cell and its neighbours, the best one is it.)
+    let best = 0;
+    for (const oy of [-1, 0, 1]) for (const ox of [-1, 0, 1]) {
+      let least = 255;
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const [a, b] of [[4, 4], [2, 4], [4, 2]]) {
+        const c = px[(y + oy + sy * b) * W + x + ox + sx * a];
+        least = Math.min(least, c & 255, (c >>> 8) & 255, (c >>> 16) & 255);
+      }
+      best = Math.max(best, least);
     }
-    return least;
+    return best;
   };
   for (const kind of ['spiral', 'giant', 'dwarf']) {
     const [inside, half, gone] = [bracketAt(GALAXIES[kind], 0.15), bracketAt(GALAXIES[kind], 0.375), bracketAt(GALAXIES[kind], 0.6)];
