@@ -24,7 +24,7 @@
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
 import { R8, REUSE, finishOver, scaleEight } from './finish';
-import { DRY, dryMiddle, eyeMu } from './eye';
+import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
@@ -105,7 +105,7 @@ export function kindOf(body: Pick<Body, 'kind' | 'air' | 'locked'>, light: numbe
   if (body.kind === 'metal') return 'metal';
   if (body.kind === 'moon' || body.air <= 0) return 'airless';
   // (EYE WORLDS, eye.ts: one face always to its sun, and air to hold a sky.)
-  if (body.locked === true) return 'eye';
+  if (body.locked === true || HELD.has(body)) return 'eye';
   if (light > 1.9) return roll < 0.55 ? 'volcanic' : 'desert';
   if (light > 1.35) return roll < 0.6 ? 'desert' : 'temperate';
   if (light < 0.33) return 'ice';

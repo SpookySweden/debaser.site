@@ -16,7 +16,8 @@
 //   SAME    a place is the same ring from orbit to the ground
 //   CLOUDS  the clouds stand over the ring, and it is nearly clear under the sun
 //   GREEN   the hue rule never tints the ring
-//   EDIT    set turning by hand its eye closes (belts and poles on the same land); RESET gives the very same world back
+//   EDIT    set turning by hand its eye closes (belts and poles on the same land); RESET gives the very same world back;
+//           one first made while an edit has it turning (a page loaded with the edit) is an EYE world too, and RESET opens its eye
 //   WORDS   the hover line calls it an EYE WORLD, and no other world
 // Run: npm run checks -- --names check-terrain-eye.cjs   (or: node Temp/check-terrain-eye.cjs; --plants runs every plant)
 const fs = require('node:fs');
@@ -28,7 +29,7 @@ const SF = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus'
 const HOME = path.join(SF, '..', 'cyclical', 'home-arrival.ts');
 const at = (f) => (f === 'home-arrival.ts' ? HOME : path.join(SF, f));
 const PLANTS = [
-  { n: 1, red: 'WHICH', file: 'terrain/planet.ts', from: "if (body.locked === true) return 'eye';", to: "if (body.locked === true && roll < 0.5) return 'eye';" },
+  { n: 1, red: 'WHICH', file: 'terrain/planet.ts', from: "if (body.locked === true || HELD.has(body)) return 'eye';", to: "if (body.locked === true && roll < 0.5) return 'eye';" },
   { n: 2, red: 'OTHERS', file: 'terrain/planet.ts', from: "const eye = w.kind === 'eye';", to: "const eye = w.kind === 'eye' || w.kind === 'temperate';" },
   { n: 3, red: 'SUN', file: 'turns.ts', from: 'if (body.locked !== true) return body.spin * clock;', to: 'return body.spin * clock;' },
   { n: 4, red: 'RINGS', file: 'terrain/eye.ts', from: 'export const eyeMu = (x: number): number => -x;', to: 'export const eyeMu = (x: number): number => x;' },
@@ -37,6 +38,7 @@ const PLANTS = [
   { n: 7, red: 'CLOUDS', file: 'terrain/globe.ts', from: 'v.weather !== null && isEyed(w) ? eyeSky(v.weather) : v.weather', to: 'v.weather' },
   { n: 8, red: 'GREEN', file: 'terrain/hue.ts', from: "field = w.kind === 'eye' ? 'eye' : 'angle';", to: "field = 'angle';" },
   { n: 9, red: 'EDIT', file: 'terrain/globe.ts', from: 'eye ? { ...first, spin, axis, locked }', to: 'eye ? { ...first, spin, axis }' },
+  { n: 11, red: 'EDIT', file: 'turns.ts', from: 'if (body.locked === true) HELD.add(body);', to: '' },
   { n: 10, red: 'WORDS', file: 'home-arrival.ts', from: "...(p.kind === 'eye' ? { eye: true as const } : {})", to: '' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
@@ -322,9 +324,17 @@ if (ask('CLOUDS')) {
   let land = 0;
   for (let n = 0; n < 6000; n += 23) if (T.sample(first, ...placeAt(n), 0.01, false) !== T.sample(turned, ...placeAt(n), 0.01, false)) land += 1;
   const poles = heat(turned, noon) - heat(turned, pole);
+  // (A page loaded with the edit: the world made for the first time while it turns.)
+  const late = T.makeTerrainState();
+  Object.assign(late, { timeNow: () => now, riversOff: true });
+  const lateGet = () => { let w = null; for (let n = 0; n < 4; n += 1) { w = T.terrainWorld(late, systems, b.system, b.planet); now += 400; for (let k = 0; late.retune !== undefined && k < 1e5; k += 1) if (late.retune.steps.next().done) late.retune = undefined; } return w; };
+  const lateTurned = lateGet();
   TU.resetTurning(systems, b.system);
+  const lateBack = lateGet();
+  let lateOff = lateTurned.kind === 'eye' && !EY.isEyed(lateTurned) && EY.isEyed(lateBack) ? 0 : 1;
+  for (let n = 0; n < 6000; n += 97) if (biomeOf(lateBack, placeAt(n)).join() !== biomeOf(first, placeAt(n)).join()) lateOff += 1;
   const back = get();
-  claim('EDIT', open && was[0] - was[1] > 80 && evened < 35 && poles > 10 && land === 0 && back === first, `day and night sides ${Math.round(was[0] - was[1])} degrees apart, ${Math.round(evened)} once it turns, its poles ${Math.round(poles)} colder, ${land} heights moved; RESET: ${back === first ? 'the very same world' : 'ANOTHER world'}`);
+  claim('EDIT', open && was[0] - was[1] > 80 && evened < 35 && poles > 10 && land === 0 && back === first && lateOff === 0, `day and night sides ${Math.round(was[0] - was[1])} degrees apart, ${Math.round(evened)} once it turns, its poles ${Math.round(poles)} colder, ${land} heights moved; RESET: ${back === first ? 'the very same world' : 'ANOTHER world'}; made while turning, then RESET: ${lateOff} differences`);
 }
 {
   const line = (kind) => HA.worldLine(HA.homeWorldFacts({ seed: 5, light: 1.4, kind, water: 0.3, thick: 0.5 }), true);

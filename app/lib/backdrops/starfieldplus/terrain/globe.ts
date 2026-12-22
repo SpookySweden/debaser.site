@@ -511,7 +511,7 @@ export const FOG_NOON = 0.5;
 export const FOG_DAWN = 0.08;
 /** The fog's light from the air's (atmosphere.ts's light, 0 in the dark): full from 1 / FOG_LIT of it. */
 export const FOG_LIT = 2.5;
-const FOG_KINDS: ReadonlySet<string> = new Set(['temperate', 'ocean', 'ice']);
+const FOG_KINDS: ReadonlySet<string> = new Set(['temperate', 'ocean', 'ice', 'eye']);
 
 /**
  * The fog's share of a cell (0 to FOG_MOST): ground `deep` below its surroundings (height units), seen with footprint `fp`,

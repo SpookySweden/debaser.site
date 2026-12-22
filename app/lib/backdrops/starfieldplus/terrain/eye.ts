@@ -11,7 +11,8 @@
  * or backwards, near or far on a stretched orbit. The rings are ground, fixed there, and nothing has to follow anything.
  * - TWO SUNS: the eye is under the sun it goes round; the other lights the land as it passes and moves no ring.
  * - A SUN GONE OR DEAD: the rings are land, and stay as they were (the sky sets such a world loose, and draws no ground on it).
- * - EDIT sets it turning (SPIN, AXIS): the eye closes, `isEyed` false: belts and poles on the same land, till RESET.
+ * - EDIT sets it turning (SPIN, AXIS): the eye closes, `isEyed` false: belts and poles on the same land, till RESET. What KIND
+ *   of world it is goes by how the universe made it (HELD), so another edit, or a page loaded with one, never makes it a desert.
  *
  * Everything goes by `mu`, the height of the sun for ever at a place: 1 under it, 0 on the twilight line, -1 at the back.
  */
@@ -20,6 +21,9 @@ import type { World } from './planet';
 
 /** How high its sun stands at a point of the unit sphere (its x), as the sine of its height: 1 overhead, 0 on the horizon. */
 export const eyeMu = (x: number): number => -x;
+
+/** The bodies the universe made with one face to their sun that EDIT has set turning since (`turns.ts` `setTurning`). */
+export const HELD = new WeakSet<object>();
 
 /** Whether a world has its eye open: an EYE world still keeping one face to its sun. */
 export const isEyed = (w: Pick<World, 'kind' | 'locked'>): boolean => w.kind === 'eye' && w.locked === true;
