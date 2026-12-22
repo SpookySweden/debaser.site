@@ -161,6 +161,19 @@ export function impossibleWords(wanted: Attributes, now: Date = new Date()): str
   return null;
 }
 
+/** How many further pages a screen reads by itself when these filters have emptied every page so far. */
+export const SKIP_PAGES = 2;
+export const READING_ON = 'NONE SO FAR FITS THOSE FILTERS. READING FURTHER...';
+export const MORE_TO_READ = 'NONE ON THE PAGES READ SO FAR FITS THOSE FILTERS. THERE ARE MORE: PRESS LOAD MORE.';
+
+/**
+ * These filters have left the list with nothing although a source has more: the screen reads on (`SKIP_PAGES` pages at
+ * most), then says so and offers LOAD MORE. It never says nothing matches, and never seeds a word meanwhile.
+ */
+export function emptiedByFilters(wanted: Attributes, rows: number, sourcesWithMore: number): boolean {
+  return hasAttributes(wanted) && impossibleWords(wanted) === null && rows === 0 && sourcesWithMore > 0;
+}
+
 /** The filters in plain words, for READ AS and the SHOWING line. */
 export function attributeWords(wanted: Attributes): string[] {
   return [

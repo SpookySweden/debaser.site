@@ -96,7 +96,7 @@ import { AdvancedSearch, ReadAsLine, RecentSearches, SearchChips } from './media
 import { forgetAllSearches, forgetSearch, rememberSearch, useRecentSearches } from '../lib/web/recent-searches';
 import { useOnline } from '../lib/web/use-online';
 import { chipsOf } from '../lib/web/search-panel';
-import { attributeWords, attributesOf, hasAttributes, impossibleWords } from '../lib/web/attribute-filters';
+import { attributeWords, attributesOf, hasAttributes, impossibleWords, MORE_TO_READ, READING_ON } from '../lib/web/attribute-filters';
 import WebAttributeKeys from './WebAttributeKeys';
 import { AskedAttributes } from './media-card/UnknownMark';
 import { comboboxProps, useFilterSuggestions } from '../lib/web/use-filter-suggestions';
@@ -364,7 +364,7 @@ export default function WebStream() {
   // The search and its live merge (use-media-search.ts, shared with the phone's MEDIA screen; R1204-10): the box, what shows,
   // the rows as each source answers, LOAD MORE and the by-date top-up. Back on the page as it was left (M14), it starts as it
   // was and asks nothing. Any new search leaves STREAM ART and YOUR YOUTUBE and drops RELATED, which is asked again beside it.
-  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, restart: restartSearch, retry, browseWith, loadMore, showMore } = useMediaSearch(params, {
+  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, emptied, restart: restartSearch, retry, browseWith, loadMore, showMore } = useMediaSearch(params, {
     subscribed,
     initial: back,
     onStart: (asked, next, current) => {
@@ -820,7 +820,7 @@ export default function WebStream() {
   const browsed = shown.kind === 'link' ? null : shown.filters;
   const nextSeed =
     // A READING kind with nothing in it searches nowhere else for a word: it just says so.
-    browsing && browsed !== null && impossible === null && empty && !busy && !failed && !isReadingSource(browsed.source)
+    browsing && browsed !== null && impossible === null && empty && !emptied && !busy && !failed && !isReadingSource(browsed.source)
       ? pickSeed({ kino: browsed.source === 'kino', kind: browsed.type }, taste, tried, openedAt)
       : null;
   useEffect(() => {
@@ -856,6 +856,7 @@ export default function WebStream() {
 
   const emptyWords = (): string | null => {
     if (impossible !== null) return impossible;
+    if (emptied) return busy ? READING_ON : MORE_TO_READ;
     if (nextSeed !== null || (browsing && busy)) return 'READING MEDIA...';
     if (browsing && browsed !== null && hasAttributes(browsed)) return 'NOTHING HERE MATCHES THOSE FILTERS. TAKE ONE OFF, OR TYPE WORDS TO SEARCH.';
     if (browsing) return 'NOTHING TO SHOW HERE YET. TYPE WORDS TO SEARCH.';
@@ -1450,10 +1451,10 @@ export default function WebStream() {
         </div>
       ) : null}
 
-      {(mixed === null && Object.keys(cursors).length > 0 && !empty) || (failed && empty) ? (
+      {(mixed === null && Object.keys(cursors).length > 0 && (!empty || emptied)) || (failed && empty) ? (
         <div className="mt-3">
           <button type="button" onClick={failed && empty ? () => restart(draft) : loadMore} disabled={busy} className={PLATE_MAIN} {...explain(failed && empty ? 'Asks the platforms again for this search.' : 'Asks the platforms for more results for this search.', failed && empty ? 'Nothing came back the first time, often because a platform did not answer in time.' : 'Results come a page at a time from each platform; this fetches the next page.')}>
-            {busy ? '[ LOADING... ]' : failed && empty ? '[ TRY AGAIN ]' : shown.kind === 'search' && shown.query !== '' ? `[ MORE FOR "${shown.query.toUpperCase()}" ]` : '[ LOAD MORE ]'}
+            {busy ? '[ LOADING... ]' : failed && empty ? '[ TRY AGAIN ]' : shown.kind === 'search' && shown.query !== '' && !emptied ? `[ MORE FOR "${shown.query.toUpperCase()}" ]` : '[ LOAD MORE ]'}
           </button>
         </div>
       ) : null}

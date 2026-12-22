@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { emptiedByFilters, SKIP_PAGES } from './attribute-filters';
 import type { WebStreamItem } from './dedupe';
 import { EverywhereError, loadPeertubeHosts, needsPeertubeHosts, type LinkOutcome, type ProviderLine } from './everywhere-client';
 import { arrive, compareIn, emptyLive, freeze, heldBack, lanesToAsk, release, type LiveList } from './live-merge';
@@ -86,6 +87,8 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
   const [toppedUp, setToppedUp] = useState(() => back?.toppedUp ?? false);
   /** The sources a by-date top-up has just asked (the effect below sends the requests). */
   const [pulled, setPulled] = useState<{ sources: Source[] } | null>(null);
+  /** Pages read by itself because the filters emptied everything so far (a kept search asks nothing). */
+  const [skips, setSkips] = useState(() => (back === undefined ? 0 : SKIP_PAGES));
   /** The pages being asked for are the reader's own LOAD MORE (focus moves to the first new row), not a top-up. */
   const readerAsked = useRef(false);
   /** Results found live rather than read from the stream: opening one asks for it to be saved. */
@@ -194,6 +197,7 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
       setTarget(null);
       setPulls(0);
       setToppedUp(false);
+      setSkips(0);
       readerAsked.current = false;
       setCursors({});
       setProblems([]);
@@ -318,6 +322,14 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
     setPulls(pulls + 1);
     setPulled({ sources: pullable });
   }
+  // LENGTH, DATE, LICENCE emptied every page so far and there is more: read on, `SKIP_PAGES` times at most.
+  const emptied = shown.kind !== 'link' && emptiedByFilters(shown.filters, rows, Object.keys(cursors).length);
+  if (emptied && settledRound && target === null && (toppedUp || !sortedByDate) && skips < SKIP_PAGES && !failed && refusal === null) {
+    const sources = Object.keys(cursors) as Source[];
+    setAsking(sources);
+    setSkips(skips + 1);
+    setPulled({ sources });
+  }
   useEffect(() => {
     if (pulled === null) return;
     for (const source of pulled.sources) ask(generation.current, source, shown, cursors[source] ?? null, true);
@@ -363,6 +375,7 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
     searching,
     sortedByDate,
     busy,
+    emptied,
     start,
     restart,
     retry,

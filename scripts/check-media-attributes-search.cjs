@@ -12,6 +12,7 @@ const { makeAsserts } = require('./web-search-check-kit.cjs');
 
 const OUT = join(__dirname, '..', 'Temp', 'out-media-attributes-search', 'lib', 'web', 'search');
 const { searchEverywhere } = require(join(OUT, 'run.js'));
+const { emptiedByFilters } = require(join(OUT, '..', 'attribute-filters.js'));
 const { internetArchiveSearch } = require(join(OUT, 'providers', 'internet-archive.js'));
 const { openverseSearch } = require(join(OUT, 'providers', 'openverse.js'));
 const { peertubeSearch } = require(join(OUT, 'providers', 'peertube.js'));
@@ -42,7 +43,19 @@ async function asked(search, attributes) {
   same(await ids({ dur: 'short' }), ['late', 'short', 'unsaid'], 'length: the long one goes, the unsaid one stays');
   same(await ids({ dur: 'short', until: '2010' }), ['short', 'unsaid'], 'two together');
   same(await ids({ until: '1990' }), [], 'nothing matches');
-  ok((await searchEverywhere('rain', null, [provider], { attributes: { until: '1990' } })).nextCursor !== null, 'and LOAD MORE can still ask on');
+  // ...and the screen knows it has been emptied, not finished: it reads on and offers LOAD MORE (never "nothing matches").
+  const old = { until: '1990' };
+  const emptied = await searchEverywhere('rain', null, [provider], { attributes: old });
+  ok(emptiedByFilters(old, emptied.items.length, emptied.nextCursor === null ? 0 : 1), 'emptied with more to fetch: said so, not finished');
+  ok(!emptiedByFilters({}, 0, 1) && !emptiedByFilters(old, 1, 1) && !emptiedByFilters(old, 0, 0), 'not without a filter, not with a row, not at the end');
+  ok(!emptiedByFilters({ since: '2010', until: '2001' }, 0, 1), 'nor for dates that can match nothing');
+
+  // A source that refuses is named and never empties the others.
+  const refusing = (status) => ({ ...openverseSearch, search: (words, page, deps) => openverseSearch.search(words, page, { ...deps, fetch: async () => new Response('{}', { status }) }) });
+  for (const [status, line] of [[400, 'COULD NOT READ'], [401, 'COULD NOT READ'], [429, 'DAILY LIMIT REACHED']]) {
+    const answer = await searchEverywhere('rain', null, [provider, refusing(status)], { attributes: { lic: 'pd' } });
+    same([answer.statuses.find((row) => row.platform === 'openverse').problem, answer.items.length], [line, 4], `Openverse answering ${status}: its own line, the others' rows stay`);
+  }
 
   const all = { dur: 'medium', since: '2001', until: '2010-02', lic: 'open' };
   const ia = (await asked(internetArchiveSearch, all)).get('q');

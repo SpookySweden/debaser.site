@@ -23,6 +23,7 @@ import ProfileName from './ProfileName';
 import { STATION_KEY } from './TagStationParts';
 import { FindInMedia } from './TagStationParts';
 import { useMediaView, viewListClass } from '../lib/web/media-view';
+import { attributesOf, type Attributes } from '../lib/web/attribute-filters';
 import { matchesFilters, type WebSearch } from '../lib/web/web-filters';
 
 const STEP = 25;
@@ -76,7 +77,7 @@ export function NoPlayerRow({ item }: { item: StationItem }) {
  * `filters` (Luke, 2026-11-14: PICKS is a filter): WHERE FROM, WHAT KIND and CREATOR narrow the picks here, in the browser,
  * so a filter press on RECOMMENDED or DISCOVER asks nothing again.
  */
-export default function WebPickedList({ list, sort, filters, renderRow }: { list: 'recommended' | 'discover'; sort: PickSort; filters?: Pick<WebSearch, 'source' | 'type' | 'authors'>; renderRow: (item: WebItem) => ReactNode }) {
+export default function WebPickedList({ list, sort, filters, renderRow }: { list: 'recommended' | 'discover'; sort: PickSort; filters?: Pick<WebSearch, 'source' | 'type' | 'authors'> & Attributes; renderRow: (item: WebItem) => ReactNode }) {
   const view = useMediaView();
   const [loaded, setIndex] = useState<StationIndex | null>(null);
   const [fault, setFault] = useState<string | null>(null);
@@ -120,7 +121,7 @@ export default function WebPickedList({ list, sort, filters, renderRow }: { list
   const digging = useMoreItems(loaded, ask);
   const { index } = digging;
 
-  const filterKey = filters === undefined ? '' : JSON.stringify([filters.source, filters.type, filters.authors ?? []]);
+  const filterKey = filters === undefined ? '' : JSON.stringify([filters.source, filters.type, filters.authors ?? [], attributesOf(filters)]);
   const computed = useMemo(() => {
     if (index === null || !poolReady(index) || taste === null) return [];
     const all = list === 'recommended' ? recommendedList(index, picks, taste, sort, now) : discoverList(index, recipe, taste, sort, now).map((item) => ({ item, people: [] as { id: string; name: string }[] }));
