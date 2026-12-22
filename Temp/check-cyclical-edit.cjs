@@ -1255,6 +1255,11 @@ const sameNumbers = (a, b, what) => {
     const fedBack = E.applyEdit(E.applyEdit(fed, id, 'mass', val(fed, id, 'mass') * 1.4), id, 'mass', E.AS_MADE);
     assert.deepEqual(madeBits(fedBack, id), madeBits(fed, id), '13b. a sun that has swallowed: AS MADE is as the sky had it');
     E.reset(fed);
+    // One that swallowed after its MASS was set (its size grown its own way): MASS AS MADE is all of it as made.
+    const eating = E.applyEdit(read(7), id, 'mass', m * 2);
+    const eaten = { ...eating, bodies: eating.bodies.map((b) => (b.id === id ? { ...b, m: b.m * 1.2, r: b.r * Math.cbrt(1.2) } : b)) };
+    assert.deepEqual(madeBits(E.applyEdit(eaten, id, 'mass', E.AS_MADE), id), madeBits(read(7), id), '13b. a sun that swallowed since: MASS AS MADE, all as made');
+    E.reset(eaten);
   }
   console.log(`13b. ${suns} suns follow MASS by the rule from what they have, smaller below it and bigger above, and home again; SURFACE or SIZE set, or a row held, stops it`);
 

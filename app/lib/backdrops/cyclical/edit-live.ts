@@ -49,8 +49,11 @@ export type EditLive = {
    * BODY EDITOR F1: the body (`id`) is the planet the visit was on, else the sun, so a planet's mass edit keeps that planet
    * where it was on the screen; `[ FOLLOW ]` moves it to the card's body. Gone (swallowed), it falls back to the sun.
    */
-  hold?: { id: string; dx: number; dy: number; dz: number; yaw: number; pitch: number } | null;
+  hold?: Hold | null;
 };
+
+/** `wide` (BODY EDITOR B6): `[ FOLLOW ]` on a loose sun, its whole system in sight: held on where the sun is among its worlds. */
+export type Hold = { id: string; dx: number; dy: number; dz: number; yaw: number; pitch: number; wide?: true };
 
 /** Steps between cards sent while the bodies move freely (their numbers change every step; ten a second is plenty). */
 export const LIVE_EVERY = 6;
@@ -312,8 +315,8 @@ function take(live: EditLive, galaxy: StarState): void {
  * very sum the picture uses, since its own small way from where its system stood is drawn up to 52 times as far: held where it is,
  * the camera kept watch over an empty place while the sun slid out of sight.
  */
-const drawnAt = (galaxy: StarState, body: Vec): Vec =>
-  'kind' in body && !((body as Free).kind === PLANET && (body as Free).of !== undefined) ? seenPlace(galaxy, body, { x: 0, y: 0, z: 0 }) : freePlace(galaxy, body);
+const drawnAt = (galaxy: StarState, body: Vec, wide?: boolean): Vec =>
+  wide !== true && 'kind' in body && !((body as Free).kind === PLANET && (body as Free).of !== undefined) ? seenPlace(galaxy, body, { x: 0, y: 0, z: 0 }) : freePlace(galaxy, body);
 
 /**
  * BODY EDITOR B6: a loose sun or hole is drawn at its true size, under a cell from where a visit stands (on its rails it has its
@@ -329,7 +332,7 @@ function comeIn(live: EditLive, galaxy: StarState): void {
   const want = (f.r * galaxy.drawnSize * galaxy.camera.focal) / (Math.min(galaxy.w, galaxy.h) * SEEN_SHARE);
   if (!(away > want)) return;
   const by = want / away;
-  live.hold = { ...hold, dx: hold.dx * by, dy: hold.dy * by, dz: hold.dz * by };
+  live.hold = { id: hold.id, dx: hold.dx * by, dy: hold.dy * by, dz: hold.dz * by, yaw: hold.yaw, pitch: hold.pitch };
 }
 
 /** The camera's place and look against free body `f` (named `id`) as it stands now, or null with no body. */
@@ -367,10 +370,9 @@ export function holdCamera(live: EditLive, galaxy: StarState): void {
       // against the sun.
       const gone = live.bound.get(hold.id);
       const cam = galaxy.camera;
-      const was = gone === undefined ? null : { ...drawnAt(galaxy, gone) };
+      const was = gone === undefined ? null : { ...drawnAt(galaxy, gone, hold.wide) };
       const at = was === null ? cam : { x: was.x + hold.dx, y: was.y + hold.dy, z: was.z + hold.dz };
-      const to = drawnAt(galaxy, sun);
-      live.hold = { id: `s${live.k}`, dx: at.x - to.x, dy: at.y - to.y, dz: at.z - to.z, yaw: hold.yaw, pitch: hold.pitch };
+      live.hold = { id: `s${live.k}`, dx: at.x - sun.x, dy: at.y - sun.y, dz: at.z - sun.z, yaw: hold.yaw, pitch: hold.pitch, wide: true };
       on = sun;
     }
   }
@@ -393,16 +395,17 @@ export function followLive(live: EditLive, galaxy: StarState): void {
   const extent = /p\d+/.test(live.id) ? f.r * 3.5 + 0.3 : system.reach * (galaxy.features.omega === true ? RATIOS.SUN : 1) * 1.1 + f.r * 2; // (TRUE BODIES: its orbits as wide as they are drawn)
   const away = (extent * cam.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
   const ahead = { x: Math.sin(cam.yaw) * Math.cos(cam.pitch), y: Math.sin(cam.pitch), z: Math.cos(cam.yaw) * Math.cos(cam.pitch) };
-  live.hold = { id: live.id, dx: -ahead.x * away, dy: -ahead.y * away, dz: -ahead.z * away, yaw: cam.yaw, pitch: cam.pitch };
-  comeIn(live, galaxy);
+  // (A sun's: round where it is among its worlds, since the picture draws its own way from there far wider than theirs.)
+  const wide = f.kind === PLANET && f.of !== undefined ? {} : { wide: true as const };
+  live.hold = { id: live.id, dx: -ahead.x * away, dy: -ahead.y * away, dz: -ahead.z * away, yaw: cam.yaw, pitch: cam.pitch, ...wide };
   standFrom(galaxy, f, live.hold);
 }
 
 /** The camera put `hold` away from `at`, looking its way. */
-export function standFrom(galaxy: StarState, body: Vec, hold: { dx: number; dy: number; dz: number; yaw: number; pitch: number }): void {
+export function standFrom(galaxy: StarState, body: Vec, hold: Omit<Hold, 'id'>): void {
   const cam = galaxy.camera;
   // (TRUE BODIES: from where a loose world is drawn: `freePlace`; a sun or anything else, its own place.)
-  const at = drawnAt(galaxy, body);
+  const at = drawnAt(galaxy, body, hold.wide);
   cam.x = at.x + hold.dx;
   cam.y = at.y + hold.dy;
   cam.z = at.z + hold.dz;

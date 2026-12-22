@@ -374,9 +374,13 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
           );
         })}
       </ul>
+      {open === 'body' && card.link !== undefined && (
+        <div className="px-1" data-inspect-link="">
+          {card.link}
+        </div>
+      )}
       {card.gone !== true && (
         <div className="inspect-word" role="status" data-inspect-word="">
-          {(word === null || word.card !== card.id) && open === 'body' && card.link !== undefined && <span className="px-1" data-inspect-link="">{card.link}</span>}
           {word !== null && word.card === card.id && <span className="w-fit bg-bubble-pale px-1 text-ink-bar">{word.text}</span>}
         </div>
       )}

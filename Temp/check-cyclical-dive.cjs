@@ -1882,6 +1882,9 @@ const rolledOut = (state, values, env, most = 80) => {
   engine.press(state, NaN, NaN, v, env, false);
   ok(state.edit === live, 'a press on nothing leaves the card open');
   const pid = `s${k}p${planetAt.p}`;
+  // (BODY EDITOR B6: set loose, the camera came in on the sun; FOLLOW on it stands back to its whole system, its worlds in sight.)
+  engine.action(state, EW.EDIT_FOLLOW, v, env);
+  engine.step(state, v, env);
   engine.render(state, v, px, palette, env);
   const pf = live.bound.get(pid);
   ok(pf !== undefined && pf.alive && !Number.isNaN(pf.sx), `the planet ${pid} is drawn as a free body`);

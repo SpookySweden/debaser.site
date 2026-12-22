@@ -492,6 +492,12 @@ html[data-sandbox] .cyclical-readout-label {
 .inspect-choices {
   grid-column: 2 / 6;
   flex-wrap: wrap;
+  gap: 0;
+}
+
+/* (BODY EDITOR B6: a world's seven kinds on one line; they start in the room its short name leaves.) */
+.inspect-row[data-inspect-row='type'] .inspect-choices {
+  margin-inline-start: -2ch;
 }
 
 .inspect-choices .key {

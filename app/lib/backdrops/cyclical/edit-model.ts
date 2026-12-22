@@ -1295,7 +1295,7 @@ function putBack(state: EditState, id: string, row: Row): EditState {
   if (!row.asMade) return state;
   const here = state.bodies.find((b) => b.id === id) as EditBody;
   const made = madeOf(state, here) as EditBody;
-  const patch = (from: EditState, fields: Partial<EditBody>): EditState => ({ ...from, bodies: from.bodies.map((b) => (b.id === id ? { ...b, ...fields } : { ...b })) });
+  const patch = (from: EditState, fields: Partial<EditBody>): EditState => withFields(from, id, fields);
   // BODY EDITOR B6: a kind that came out by itself came out of the numbers, so to put it back is to put them all back.
   const byItself = here.type !== made.type && state.book?.forced.has(id) === false;
   const whole = (): EditState => {
@@ -1313,6 +1313,8 @@ function putBack(state: EditState, id: string, row: Row): EditState {
         if (row.key === 'radius') return patch(state, { r: made.r });
       }
       const want = shownOf(state, made);
+      // A sun that follows its MASS: at its made mass it is all as made, also when it has swallowed since (that swells it its own way).
+      if (row.key === 'mass' && ruled(state, here) && made.type === 'star') return settle(withFields(applyEdit(state, id, 'mass', want.m), id, { r: made.r, heat: made.heat }), id, made);
       return settle(applyEdit(state, id, row.key, { mass: want.m, radius: want.r, density: want.d }[row.key]), id, made);
     }
     case 'kelvin':
@@ -1373,6 +1375,9 @@ function putBack(state: EditState, id: string, row: Row): EditState {
       return state;
   }
 }
+
+/** `state` with `fields` written on body `id`. */
+const withFields = (state: EditState, id: string, fields: Partial<EditBody>): EditState => ({ ...state, bodies: state.bodies.map((b) => (b.id === id ? { ...b, ...fields } : { ...b })) });
 
 /**
  * BODY EDITOR B6: body `id` after a row was put back: every number that has come home but for a rounding is the made one to the
