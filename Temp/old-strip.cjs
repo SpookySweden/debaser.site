@@ -20,7 +20,8 @@ function views(k, p, only) {
   const kind = s.world.kind;
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const from = [-0.3, 0.25, 0.9];
-  const orbit = { from, r: 92, sun: unit([-0.75, 0.35, 0.8]) };
+  // (The sheet of all of them has its clouds off, so the ground is what is judged.)
+  const orbit = { from, r: 92, sun: unit([-0.75, 0.35, 0.8]), noCloud: only === 'orbit' };
   const out = [D.draw(s, orbit, W, H)];
   if (only !== 'orbit') {
     // The place: the shore (or bench, or stack) with the most to see round it, over a thousand looked at.
@@ -126,6 +127,6 @@ async function jpg(panels, across, file, scale = S) {
     // (Four at a time.)
     const list = all.map((v, n) => [n, ...v]);
     await Promise.all([0, 1, 2, 3].map(async () => { for (let v = list.shift(); v !== undefined; v = list.shift()) got[v[0]] = await run(v[1], v[2], 'orbit', false); }));
-    await jpg(got.map((one) => ({ px: one.pics[0], text: `${one.kind.toUpperCase()} ${one.id.toUpperCase()}` })), 4, rest[0], 1.5);
+    await jpg(got.map((one) => ({ px: one.pics[0], text: `${one.kind.toUpperCase()} ${one.id.toUpperCase()}, NO CLOUDS` })), 4, rest[0], 1.5);
   }
 })().catch((e) => { console.error(e); process.exit(1); });
