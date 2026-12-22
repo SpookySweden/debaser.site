@@ -2,6 +2,8 @@ const { sky, load, palette, ground, W, H, D } = require('./kit.cjs');
 const L = load('cyclical/darkweb.js');
 const luma = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 const g0 = luma(ground);
+const part = process.argv[2];
+if (part !== "cost") {
 // 1. The far light bent against not bent, on an empty sky, at several moments and places.
 const ratios = [];
 for (const f of [0.35, 0.45, 0.55]) {
@@ -13,6 +15,8 @@ for (const f of [0.35, 0.45, 0.55]) {
   }
 }
 console.log('light bent / unbent:', ratios.map((r) => r.toFixed(2)).join(' '), 'mean', (ratios.reduce((a, b) => a + b) / ratios.length).toFixed(3));
+}
+if (part === "light") process.exit(0);
 // 2. Knots far from any hole at f 0.42.
 const s = sky({ f: 0.42 }); s.draw();
 const { now } = L.layerOf(s.state.cycle, s.state.rails);
@@ -22,12 +26,12 @@ for (const i of order) { const x = (i % 256 + 0.5) / 256, y = ((i >> 8) + 0.5) /
 console.log(knots.sort((a, b) => b.hole * b.thick - a.hole * a.thick).slice(0, 8));
 // 3. A frame, old look against new, in turns (this machine is shared: the quick fifth is told).
 const { spreadAt } = load('cyclical/cosmology.js');
-for (const [f, z] of [[0.45, 0], [0.45, 1], [0.45, 3], [0.235, 0], [0.7, 0]]) {
+for (const [f, z] of [[0.45, 0], [0.45, 1], [0.13, 0], [0.7, 0]]) {
   const t = { unseen: [], layer: [] };
   const cam = { x: 0.5, y: 0.25, z: z || 1 / spreadAt(f) };
   const skies = {};
-  for (const look of ['unseen', 'layer']) { D.DARK.look = look; skies[look] = sky({ f, cam }); for (let i = 0; i < 6; i += 1) skies[look].draw(); }
-  for (let i = 0; i < 60; i += 1) for (const look of ['unseen', 'layer']) { D.DARK.look = look; const k = skies[look]; k.move(33); k.look({ ...cam, x: cam.x + i / 720 / cam.z }); const a = process.hrtime.bigint(); k.draw(); t[look].push(Number(process.hrtime.bigint() - a) / 1e6); }
+  for (const look of ['unseen', 'layer']) { D.DARK.look = look; skies[look] = sky({ f, cam }); for (let i = 0; i < 3; i += 1) skies[look].draw(); }
+  for (let i = 0; i < 40; i += 1) for (const look of ['unseen', 'layer']) { D.DARK.look = look; const k = skies[look]; k.move(33); k.look({ ...cam, x: cam.x + i / 720 / cam.z }); const a = process.hrtime.bigint(); k.draw(); t[look].push(Number(process.hrtime.bigint() - a) / 1e6); }
   const q = (a, p) => a.sort((x, y) => x - y)[Math.floor(a.length * p)].toFixed(1);
   console.log(`f ${f} z ${cam.z.toFixed(2)} dragged: old ${q(t.unseen, 0.2)} new ${q(t.layer, 0.2)} ms; the worst: old ${q(t.unseen, 0.98)} new ${q(t.layer, 0.98)}`);
 }

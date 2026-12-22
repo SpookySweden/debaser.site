@@ -1,6 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
-import { drawBent, drawWeb, farLit, webShown } from './darkweb';
+import { drawBent, farLit } from './darkweb';
+import { drawWeb } from './darkweb-draw';
 import { advance, H, newState, oldHolesOf, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
@@ -430,10 +431,9 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
   }
   DREW.vaults = seen.length;
   if (DARK.look === 'layer') {
-    const shown = webShown(rails.f);
     const bent = light * farLit(rails.f);
     if (bent > LEAST) DREW.specks = drawBent(pixels, w, h, view, cycle, rails, palette, ground, bent);
-    if (shown > 0) drawWeb(pixels, w, h, view, cycle, rails, palette, ground, shown);
+    drawWeb(pixels, w, h, view, cycle, rails, palette, ground, thinned(near, THINS), clock, still);
   } else if (light > LEAST) {
     drawFar(own.far, pixels, w, h, view, field, rails.f, inks, light);
     drawThreads(own.threads, pixels, w, h, view, field, rails.f, inks, light);
