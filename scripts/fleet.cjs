@@ -14,6 +14,7 @@
  *
  * What goes: HEAD plus the changes to files git already tracks. A new file goes only when --also names it, because THE REPO
  * AND ITS LOGS ARE PUBLIC. Never a key: .env* is refused, and so is a change that looks like one.
+ * Checks named in fleet-windows.json need Windows: they go together on one Windows computer, one of the --shards.
  * What must stay at home: the database, the live site, .env, Luke's own programs, and a verdict on speed.
  * Exit: 0 all passed, 1 something failed, 2 refused or not run.
  */
@@ -55,8 +56,18 @@ function shards(want, count) {
     console.log(`fleet: ${(said.match(/^.*checks can be affected\./m) || ['the runner named no checks'])[0]}`);
   } else if (want !== 'all') asked = want.split(',').map((s) => s.trim()).filter(Boolean);
   const home = JSON.parse(readFileSync(join(__dirname, 'fleet-home.json'), 'utf8'));
+  const windows = JSON.parse(readFileSync(join(__dirname, 'fleet-windows.json'), 'utf8'));
+  // A list that has gone wrong stops the call: a check must never drop out of the run without saying so.
+  const known = new Set([...all, ...also.map((file) => file.replace(/^.*[\\/]/, ''))]);
+  const both = Object.keys(windows).filter((name) => home[name]);
+  const gone = [...Object.keys(home), ...Object.keys(windows)].filter((name) => !known.has(name));
+  if (both.length) refuse(`named in both fleet-home.json and fleet-windows.json: ${both.join(', ')}`);
+  if (gone.length) refuse(`named in fleet-home.json or fleet-windows.json, but not in the repo: ${gone.join(', ')}`);
   atHome = asked.filter((name) => home[name]);
-  const names = asked.filter((name) => !home[name]);
+  // With --os windows every computer is a Windows one, so nothing needs setting apart.
+  const onWindows = os === 'windows-latest' ? [] : asked.filter((name) => windows[name]);
+  const names = asked.filter((name) => !home[name] && !onWindows.includes(name));
+  if (onWindows.length && names.length) count = Math.max(1, count - 1);
   let times = {};
   try { times = JSON.parse(readFileSync(join(__dirname, 'fleet-times.json'), 'utf8')); } catch { /* none yet: all weigh the same */ }
   const bins = Array.from({ length: Math.min(count, names.length) }, () => ({ s: 0, names: [] }));
@@ -65,7 +76,10 @@ function shards(want, count) {
     bin.s += times[name] ?? 5;
     bin.names.push(name);
   }
-  return bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, command: `npm run -s checks -- --jobs 3 --names ${bin.names.join(',')}` }));
+  const run = (list) => `npm run -s checks -- --jobs 3 --names ${list.join(',')}`;
+  const spread = bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, command: run(bin.names) }));
+  if (onWindows.length) spread.push({ name: `checks on Windows (${onWindows.length})`, os: 'windows-latest', command: run(onWindows) });
+  return spread;
 }
 
 const jobs = commands.map((command) => ({ name: command.slice(0, 90), command }));
