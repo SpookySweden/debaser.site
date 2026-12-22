@@ -38,12 +38,17 @@ const account = (createdAt) => ({ id: createdAt === OLD ? 'vm-old' : 'vm-new', n
  * Runs before every page. A newcomer's browser must hold nothing of the site's before its first page draws, so the only keys
  * written for one are test switches (`*.drive`), and "already seeded" is remembered in sessionStorage.
  */
-function seed({ who, been, tour }) {
+function seed({ who, been, tour, fifth }) {
   window.localStorage.setItem('debaser.mode.drive', '1');
   if (tour) window.localStorage.setItem('debaser.tour.drive', '1');
   if (window.sessionStorage.getItem('vm-seeded') !== null) return;
   window.sessionStorage.setItem('vm-seeded', '1');
   if (been) window.localStorage.setItem('debaser.tour.v2', 'done');
+  // A newcomer's browser on its fifth day: four days already counted, today makes five.
+  if (fifth) {
+    window.localStorage.setItem('debaser.site.mode-start.v1', 'visitor');
+    window.localStorage.setItem('debaser.site.visit-days.v1', JSON.stringify(['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']));
+  }
   if (who === null) return;
   const user = { id: who.id, email: `${who.id}@debaser.site`, displayName: who.name, createdAt: who.createdAt, salt: '', secretHash: '', hidden: true };
   window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: who.id, bannedIds: [] }));
@@ -51,12 +56,12 @@ function seed({ who, been, tour }) {
   window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [who.id]: profile } }));
 }
 
-async function open(browser, { who = null, been = false, tour = false, width = 1440, height = 900, noScripts = false, blocked = false } = {}) {
+async function open(browser, { who = null, been = false, tour = false, fifth = false, width = 1440, height = 900, noScripts = false, blocked = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height } });
   await context.route(/supabase\.(co|in)\/|api\.debaser\.site|\/\/debaser\.site|vercel\.app/, (route) => route.abort());
   // Only the script written into the page runs: what is on screen then is the first paint.
   if (noScripts) await context.route(/\/_next\/.*\.js(\?.*)?$/, (route) => route.abort());
-  await context.addInitScript(seed, { who, been, tour });
+  await context.addInitScript(seed, { who, been, tour, fifth });
   if (blocked) {
     await context.addInitScript(() => {
       Storage.prototype.getItem = Storage.prototype.setItem = () => {
@@ -345,6 +350,73 @@ async function theFoot(browser) {
   await context.close();
 }
 
+/** The one-time offer: the fifth day, or a newcomer's first post; either press or 20 seconds ends it for good. */
+async function theOffer(browser) {
+  console.log('The one-time offer');
+  const line = (page) => page.locator('[data-full-desktop-offer]');
+  const top = (page) => page.evaluate(() => Math.round(document.querySelector('[data-scroll-pane="page"]').getBoundingClientRect().top));
+
+  let { context, page } = await open(browser);
+  await go(page);
+  check((await line(page).count()) === 0, 'not on a first visit');
+  await context.close();
+
+  ({ context, page } = await open(browser, { fifth: true }));
+  await go(page);
+  await line(page).waitFor({ timeout: 30000 }).catch(() => undefined);
+  check((await line(page).count()) === 1 && (await line(page).innerText()).includes('READY FOR THE FULL DESKTOP?'), 'the fifth day: one line under the bar');
+  const held = await top(page);
+  await page.screenshot({ path: join(OUT, 'offer.png') });
+  await page.locator('[data-offer="not-now"]').click();
+  await sleep(500);
+  check((await line(page).count()) === 0 && (await top(page)) === held, 'NOT NOW takes it away, and the page never moved', String(await top(page)));
+  await page.reload();
+  await go(page);
+  await sleep(3000);
+  check((await line(page).count()) === 0 && isSimple(await screen(page)), 'and it never comes back');
+  await context.close();
+
+  ({ context, page } = await open(browser, { fifth: true }));
+  await go(page);
+  await page.locator('[data-offer="yes"]').click({ timeout: 30000 });
+  await sleep(1500);
+  check(isFull(await screen(page)) && (await line(page).count()) === 0, 'YES, SHOW ME EVERYTHING brings the full desktop');
+  await context.close();
+
+  ({ context, page } = await open(browser, { fifth: true }));
+  await go(page);
+  await line(page).waitFor({ timeout: 30000 }).catch(() => undefined);
+  await sleep(21000);
+  check((await line(page).count()) === 0, 'left alone, it ends by itself after 20 seconds');
+  await page.reload();
+  await go(page);
+  await sleep(3000);
+  check((await line(page).count()) === 0, 'for good');
+  await context.close();
+
+  ({ context, page } = await open(browser, { who: account(NEW) }));
+  await go(page);
+  check((await line(page).count()) === 0, "a new account is not asked before its first post");
+  await page.getByRole('button', { name: '+ NEW POST' }).first().click();
+  const words = page.getByPlaceholder('Write the post...');
+  await words.waitFor({ timeout: 30000 });
+  const form = page.locator('form', { has: words });
+  if ((await form.locator('input[type="text"], input:not([type])').count()) > 0) await form.locator('input[type="text"], input:not([type])').first().fill('HELLO');
+  await words.fill('my first post');
+  await page.getByRole('button', { name: '[ FILE POST ]' }).click();
+  await line(page).waitFor({ timeout: 30000 }).catch(() => undefined);
+  check((await line(page).count()) === 1, 'its first post brings the offer');
+  await page.screenshot({ path: join(OUT, 'offer-after-first-post.png') });
+  await context.close();
+
+  ({ context, page } = await open(browser, { been: true }));
+  await context.addInitScript(() => window.localStorage.setItem('debaser.site.visit-days.v1', JSON.stringify(['a', 'b', 'c', 'd', 'e'])));
+  await go(page);
+  await sleep(3000);
+  check((await line(page).count()) === 0, 'a regular is never asked');
+  await context.close();
+}
+
 async function tourAndNarrow(browser) {
   console.log('The tour, and a narrow window');
   let { context, page } = await open(browser, { tour: true });
@@ -372,7 +444,7 @@ async function tourAndNarrow(browser) {
   try {
     if (CAPTURE) await capture(browser, CAPTURE);
     else {
-      for (const part of [newcomer, firstPaint, regulars, newAccount, roomAndTabs, theFoot, tourAndNarrow]) {
+      for (const part of [newcomer, firstPaint, regulars, newAccount, roomAndTabs, theFoot, theOffer, tourAndNarrow]) {
         try {
           await part(browser);
         } catch (error) {
