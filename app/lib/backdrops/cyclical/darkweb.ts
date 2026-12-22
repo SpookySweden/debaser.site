@@ -171,6 +171,8 @@ export function weightAt(cycle: Cycle & HolePlaces, rails: RailState, x: number,
 const TILE = 1024;
 const TALL = 512;
 export const FAR = { count: 17000, pace: 0.55, power: 0.4, light: 1.7 };
+/** One square of it, in the whole numbers it is stepped along in. */
+const ONE = 65536;
 const TONES = 6;
 /** The far galaxies' dyes, the farthest (the small ones) first: reddened by distance, then paler, the few near ones cream or young blue. */
 const DYES: readonly Parameters<typeof dye>[1][] = ['coral', 'salmon', 'sepia-paper', 'tangerine', 'moon-ink', 'vellum', 'vellum', 'light-blue'];
@@ -182,12 +184,11 @@ export function dealt(a: number, b: number, c: number): number {
   return (v ^ (v >>> 15)) >>> 0;
 }
 
-/** Each square: 0 nothing, else 1 + the dye by `TONES` and the tone; and the far galaxy's luck, by which it comes and goes. */
-let sky: { ink: Uint8Array; luck: Uint8Array } | null = null;
-function skyOf(): { ink: Uint8Array; luck: Uint8Array } {
+/** Each square: 0 nothing, else 1 + the dye by `TONES` and the tone, and over that (256 times) the far galaxy's luck, by which it comes and goes. */
+let sky: Uint16Array | null = null;
+function skyOf(): Uint16Array {
   if (sky !== null) return sky;
-  const ink = new Uint8Array(TILE * TALL);
-  const luck = new Uint8Array(TILE * TALL);
+  const ink = new Uint16Array(TILE * TALL);
   const cols = Math.round(Math.sqrt(FAR.count * 2));
   const rows = Math.round(cols / 2);
   for (let r = 0; r < rows; r += 1) {
@@ -219,22 +220,21 @@ function skyOf(): { ink: Uint8Array; luck: Uint8Array } {
           const i = (gy & (TALL - 1)) * TILE + (gx & (TILE - 1));
           // A bright heart and a soft edge.
           const t = Math.max(0, Math.min(TONES - 1, Math.floor(long < 0.9 ? heart : heart * (1 - 0.8 * off) + 0.4)));
-          if (ink[i] !== 0 && (ink[i] - 1) % TONES >= t) continue;
-          ink[i] = base + t;
-          luck[i] = a >>> 24;
+          if (ink[i] !== 0 && ((ink[i] & 255) - 1) % TONES >= t) continue;
+          ink[i] = ((a >>> 24) << 8) | (base + t);
         }
       }
     }
   }
-  return (sky = { ink, luck });
+  return (sky = ink);
 }
 
 const luma = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 const BLACK = pixel(0, 0, 0);
-let inks: { palette: Palette | null; ground: number; light: number; far: Uint32Array } = { palette: null, ground: -1, light: -1, far: new Uint32Array(0) };
-function inksOf(palette: Palette, ground: number, light: number): Uint32Array {
+let inks: { palette: Palette | null; ground: number; light: number; far: Int32Array } = { palette: null, ground: -1, light: -1, far: new Int32Array(0) };
+function inksOf(palette: Palette, ground: number, light: number): Int32Array {
   if (inks.palette === palette && inks.ground === ground && inks.light === light) return inks.far;
-  const far = new Uint32Array(1 + DYES.length * TONES);
+  const far = new Int32Array(1 + DYES.length * TONES);
   // Measured against a young galaxy not yet burning, the faintest fresh dot of the web; only the hearts of the few big ones pass it.
   const cap = Math.max(12, luma(mix(BLACK, dye(palette, 'light-blue'), 0.62)) - luma(ground)) * FAR.light * light;
   for (let k = 0; k < DYES.length; k += 1) {
@@ -262,7 +262,7 @@ function curve(t: number, out: Float64Array): void {
 const LIT = { from: 0.25, over: 0.08, until: 0.62, out: 0.1 };
 export const farLit = (f: number): number => ease((f - LIT.from) / LIT.over) * (1 - ease((f - LIT.until) / LIT.out));
 
-/** The bend is worked out at every fourth cell each way and run straight between. */
+/** The bend is worked out at every fourth cell each way and run straight between; nearer in, where a square of the layer covers many cells, at every eighth along. */
 const STEP = 4;
 let rowX = new Float32Array(GW + 6);
 let rowY = new Float32Array(GW + 6);
@@ -270,8 +270,8 @@ let rowY = new Float32Array(GW + 6);
 const turnX = [new Float32Array(0), new Float32Array(0)];
 const turnY = [new Float32Array(0), new Float32Array(0)];
 
-/** The far sky kept between pictures while the view rests: what each cell sees, and what it was last worked out for. `risen`: how far it has come up since the layer was ready (0 to 1), `tick`: the picture it last came up in. */
-type Seen = { w: number; h: number; s: number; cx: number; cy: number; palette: Palette | null; ground: number; band: number; ink: Uint32Array; risen: number; tick: number };
+/** The far sky kept between pictures while the view rests: what each cell sees, the lit ones listed band by band (`cells`, `many` in each), and what it was last worked out for. `risen`: how far it has come up since the layer was ready (0 to 1), `tick`: the picture it last came up in. */
+type Seen = { w: number; h: number; s: number; cx: number; cy: number; palette: Palette | null; ground: number; band: number; ink: Uint32Array; cells: Int32Array; many: Int32Array; risen: number; tick: number };
 const SEEN = new WeakMap<object, Seen>();
 /** Into how many bands the far sky is cut: at rest one is looked at afresh each picture. */
 const BANDS = 10;
@@ -289,7 +289,7 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
   if (!SIGNS.bent || rails.f < LIT.from - 0.01 || rails.f > LIT.until + LIT.out) return 0;
   const ground = groundGiven === 0 ? BLACK : groundGiven;
   let seen = SEEN.get(cycle);
-  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, palette: null, ground: -1, band: 0, ink: new Uint32Array(0), risen: 1, tick: NaN }));
+  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, palette: null, ground: -1, band: 0, ink: new Uint32Array(0), cells: new Int32Array(0), many: new Int32Array(BANDS), risen: 1, tick: NaN }));
   const aim = light * farLit(rails.f);
   if (aim <= LEAST && rails.f >= LIT.from) return 0;
   const layer = layerOf(cycle, rails, aim < WAITS.under);
@@ -306,20 +306,29 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
     Object.assign(seen, { w: 0, s: view.s, cx: view.cx, cy: view.cy });
     return lookBent(pixels, w, h, view, layer, palette, ground, shown);
   }
+  if (seen.ink.length !== w * h) Object.assign(seen, { ink: new Uint32Array(w * h), cells: new Int32Array(w * h) });
+  const { ink, cells, many } = seen;
   const strips = Math.ceil(h / STEP);
-  if (seen.ink.length !== w * h) seen.ink = new Uint32Array(w * h);
-  const from = fits ? Math.floor((seen.band * strips) / BANDS) * STEP : 0;
-  const to = fits ? Math.min(h, Math.floor(((seen.band + 1) * strips) / BANDS) * STEP) : h;
-  seen.ink.fill(0, from * w, to * w);
-  lookBent(seen.ink, w, h, view, layer, palette, ground, shown, 1, from, to);
-  seen.band = fits ? (seen.band + 1) % BANDS : 0;
+  const startOf = (band: number): number => Math.min(h, Math.floor((band * strips) / BANDS) * STEP);
+  const only = seen.band;
+  for (let band = fits ? only : 0; band < (fits ? only + 1 : BANDS); band += 1) {
+    const [from, to] = [startOf(band), startOf(band + 1)];
+    ink.fill(0, from * w, to * w);
+    many[band] = 0;
+    if (from === to || lookBent(ink, w, h, view, layer, palette, ground, shown, 1, from, to) === 0) continue;
+    for (let i = from * w; i < to * w; i += 1) if (ink[i] !== 0) cells[from * w + many[band]++] = i;
+  }
+  seen.band = fits ? (only + 1) % BANDS : 0;
   if (seen.band === 0) Object.assign(seen, { w, h, s: view.s, cx: view.cx, cy: view.cy, palette, ground });
-  const { ink } = seen;
   let lit = 0;
-  for (let i = 0; i < pixels.length; i += 1) {
-    if (ink[i] === 0 || pixels[i] !== 0) continue;
-    pixels[i] = ink[i];
-    lit += 1;
+  for (let band = 0; band < BANDS; band += 1) {
+    const from = startOf(band) * w;
+    for (let n = from; n < from + many[band]; n += 1) {
+      const i = cells[n];
+      if (pixels[i] !== 0) continue;
+      pixels[i] = ink[i];
+      lit += 1;
+    }
   }
   return lit;
 }
@@ -327,7 +336,8 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
 /** The far sky, each dark cell of rows `rowFrom` (a multiple of `STEP`) to `rowTo` seen along its own bent line of sight. `bends` 0: as it would be with no web (the checks). Returns the cells lit. */
 export function lookBent(pixels: Uint32Array, w: number, h: number, view: LayerView, layer: { now: Layer; was: Layer | null; over: number }, palette: Palette, ground: number, light: number, bends = 1, rowFrom = 0, rowTo = h): number {
   const { now, was, over } = layer;
-  const { ink, luck } = skyOf();
+  const sky = skyOf();
+  const cells = new Int32Array(pixels.buffer, pixels.byteOffset, pixels.length);
   const far = inksOf(palette, ground, Math.round(light * 20) / 20);
   const k = view.k ?? 1;
   const { s } = view;
@@ -340,29 +350,34 @@ export function lookBent(pixels: Uint32Array, w: number, h: number, view: LayerV
   const pan = (s / view.z / k) * FAR.pace;
   // From far off fewer of them, so that the web and its galaxies have dark behind them.
   const cap = Math.min(1, light * 1.6) * 256 * (0.55 + 0.45 * ease(Math.log(view.z / 0.4) / Math.log(3)));
-  // Two sets of it: the one spreading out as you come, going (0), and a finer one coming (1). (A whole number of patches added, so that every place is well over 0 and cutting is rounding down.)
-  const setOf = (set: number): { by: number; ox: number; oy: number; cut: number } => {
+  // Two sets of it: the one spreading out as you come, going (0), and a finer one coming (1). (Their places are whole numbers, in 65,536ths of a square: quicker to step along than fractions, and a patch goes round by leaving out what is over it.)
+  const setOf = (set: number): { ox: number; oy: number; cut: number } => {
     const ox = view.cx * pan * 2 ** (octave + set) + (dealt(octave + set + 64, 7, 7) % TILE);
     const oy = view.cy * pan * 2 ** (octave + set) + (dealt(octave + set + 64, 8, 8) % TALL);
-    return { by: 2 ** (set - part), ox: ox - TILE * Math.floor(ox / TILE) + 64 * TILE, oy: oy - TALL * Math.floor(oy / TALL) + 64 * TILE, cut: Math.min(256 * (set === 0 ? 1 - part : part), cap) };
+    return { ox: (ox - TILE * Math.floor(ox / TILE)) * ONE, oy: (oy - TALL * Math.floor(oy / TALL)) * ONE, cut: Math.ceil(Math.min(256 * (set === 0 ? 1 - part : part), cap)) | 0 };
   };
-  const { by: by0, ox: ox0, oy: oy0, cut: cut0 } = setOf(0);
-  const { by: by1, ox: ox1, oy: oy1, cut: cut1 } = setOf(1);
-  const both = cut1 >= 1;
+  const by0 = 2 ** -part * ONE;
+  const { ox: ox0, oy: oy0, cut: cut0 } = setOf(0);
+  // (The finer one is stepped along in twice as fast: its place is twice the other's, and this much more. Where none of it shows yet, the same one is asked again, which costs nothing.)
+  const { ox: ox1, oy: oy1, cut: cut1 } = setOf(1);
+  const twice = cut1 > 0 ? 1 : 0;
+  const moreX = (twice * (ox1 - 2 * ox0)) | 0;
+  const moreY = (twice * (oy1 - 2 * oy0)) | 0;
   const [toX, toY] = [GW / W, GH / H];
   const c = new Float64Array(4);
   const fromX = (view.cx + (0.5 - w / 2) / s) * toX - 0.5;
   const stepX = toX / s;
+  const along = stepX * 8 < 1.5 ? 8 : STEP;
   const first = Math.floor(fromX) - 1;
-  const last = Math.floor(fromX + stepX * (w + STEP)) + 2;
+  const last = Math.floor(fromX + stepX * (w + along)) + 2;
   if (rowX.length < last - first + 2) {
     rowX = new Float32Array(last - first + 2);
     rowY = new Float32Array(last - first + 2);
   }
-  const knots = Math.ceil(w / STEP) + 1;
+  const knots = Math.ceil(w / along) + 1;
   if (turnX[0].length < knots) for (const side of [0, 1]) [turnX[side], turnY[side]] = [new Float32Array(knots), new Float32Array(knots)];
   const old = was ?? now;
-  /** The bend along one row of cells, at every fourth of them. */
+  /** The bend along one row of cells, at every `along`-th of them. */
   const bendRow = (y: number, outX: Float32Array, outY: Float32Array): void => {
     const gy = (view.cy + (y + 0.5 - h / 2) / s) * toY - 0.5;
     const iy = Math.floor(gy);
@@ -380,7 +395,7 @@ export function lookBent(pixels: Uint32Array, w: number, h: number, view: LayerV
       }
     }
     for (let n = 0; n < knots; n += 1) {
-      const g = fromX + stepX * n * STEP - first;
+      const g = fromX + stepX * n * along - first;
       const ix = (g | 0) - 1;
       curve(g - ix - 1, c);
       outX[n] = rowX[ix] * c[0] + rowX[ix + 1] * c[1] + rowX[ix + 2] * c[2] + rowX[ix + 3] * c[3];
@@ -395,44 +410,41 @@ export function lookBent(pixels: Uint32Array, w: number, h: number, view: LayerV
     bendRow(strip + STEP, turnX[foot], turnY[foot]);
     const [topX, topY, footX, footY] = [turnX[top], turnY[top], turnX[foot], turnY[foot]];
     top = foot;
-    for (let y = strip; y < Math.min(rowTo, strip + STEP); y += 1) {
-      const down = (y - strip) / STEP;
-      const row = y * w;
-      const atY = y + 0.5 - h / 2;
-      let tx = topX[0] + (footX[0] - topX[0]) * down;
-      let ty = topY[0] + (footY[0] - topY[0]) * down;
-      for (let n = 0; n < knots - 1; n += 1) {
-        const nextX = topX[n + 1] + (footX[n + 1] - topX[n + 1]) * down;
-        const nextY = topY[n + 1] + (footY[n + 1] - topY[n + 1]) * down;
-        const start = n * STEP;
-        const end = Math.min(w, start + STEP);
-        // Where a cell's line of sight ends up: turned aside by the layer in front, and so a step on for each cell along.
-        const ax = start + 0.5 - w / 2 - tx;
-        const ay = atY - ty;
-        const goX = 1 - (nextX - tx) / STEP;
-        const goY = (ty - nextY) / STEP;
-        for (let x = start; x < end; x += 1) {
-          if (pixels[row + x] !== 0) continue;
-          const bx = ax + goX * (x - start);
-          const by = ay + goY * (x - start);
-          // The finer set first, then the one spreading out.
-          if (both) {
-            const at = (((by * by1 + oy1) | 0) & (TALL - 1)) * TILE + (((bx * by1 + ox1) | 0) & (TILE - 1));
-            const there = ink[at];
-            if (there !== 0 && luck[at] < cut1) {
-              pixels[row + x] = far[there];
-              lit += 1;
-              continue;
-            }
-          }
-          const at = (((by * by0 + oy0) | 0) & (TALL - 1)) * TILE + (((bx * by0 + ox0) | 0) & (TILE - 1));
-          const there = ink[at];
-          if (there === 0 || luck[at] >= cut0) continue;
-          pixels[row + x] = far[there];
-          lit += 1;
+    const rows = Math.min(rowTo, strip + STEP) - strip;
+    const atY = strip + 0.5 - h / 2;
+    // A block of cells at a time, the bend run straight between its corners: where the first cell's line of sight ends up, turned
+    // aside by the layer in front, and how much further on for each cell along, for each down, and for each along the further down.
+    for (let n = 0; n < knots - 1; n += 1) {
+      const from = n * along;
+      const many = Math.min(w, from + along) - from;
+      const acrossX = topX[n] - topX[n + 1];
+      const acrossY = topY[n] - topY[n + 1];
+      const x = ((from + 0.5 - w / 2 - topX[n]) * by0 + ox0) | 0;
+      const y = ((atY - topY[n]) * by0 + oy0) | 0;
+      const alongX = (by0 + (acrossX * by0) / along) | 0;
+      const alongY = ((acrossY * by0) / along) | 0;
+      const downX = (((topX[n] - footX[n]) * by0) / STEP) | 0;
+      const downY = (by0 + ((topY[n] - footY[n]) * by0) / STEP) | 0;
+      const turnsX = (((footX[n] - footX[n + 1] - acrossX) * by0) / (along * STEP)) | 0;
+      const turnsY = (((footY[n] - footY[n + 1] - acrossY) * by0) / (along * STEP)) | 0;
+      for (let j = 0; j < rows; j += 1) {
+        let u = (x + j * downX) | 0;
+        let v = (y + j * downY) | 0;
+        const goU = (alongX + j * turnsX) | 0;
+        const goV = (alongY + j * turnsY) | 0;
+        const first = (strip + j) * w + from;
+        for (let i = first; i < first + many; i += 1, u = (u + goU) | 0, v = (v + goV) | 0) {
+          // The finer set first, then the one spreading out. Told apart by their signs and not by asking, which a sky
+          // of scattered specks makes slow (on Luke's laptop): `- 1 >> 31` is all ones where there is nothing, and a lit cell's own sign is set.
+          const one = sky[(((((v << twice) + moreY) >> 16) & (TALL - 1)) << 10) | ((((u << twice) + moreX) >> 16) & (TILE - 1))];
+          const two = sky[(((v >> 16) & (TALL - 1)) << 10) | ((u >> 16) & (TILE - 1))];
+          const there = one & 255 & (((one >> 8) - cut1) >> 31);
+          const under = two & 255 & (((two >> 8) - cut0) >> 31);
+          const had = cells[i];
+          const add = far[there | (under & ((there - 1) >> 31))] & ~(had >> 31);
+          cells[i] = had | add;
+          lit += add >>> 31;
         }
-        tx = nextX;
-        ty = nextY;
       }
     }
   }
