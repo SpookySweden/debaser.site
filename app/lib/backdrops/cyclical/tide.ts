@@ -742,9 +742,10 @@ export type Fate = {
  * GALAXY-LIFE 20.12 / 20.13. `split`: how far apart a grain's four stars may end up, in disc radii, before the grain takes one of them whole; it is
  * WITHDRAWN (20.13: a tail is a piece of the disc drawn out long, so every cell in it is far apart: stretched is not torn) and stays as a setting,
  * `splitOn` false, with its proof and plant. `thin`: a grain's LIGHT is (area still / area now of its cell)^power, never above 1, and a grain
- * under `least` is not drawn (20.13): the speckle and strings of a blend of four stars that flew apart are cured by light, not by place.
+ * under `least` is not drawn (20.13; the power was 0.5 and wiped the tails out with the speckle, so it is 0.2, chosen on the fold's sheet, 2026-12-22):
+ * the speckle and strings of a blend of four stars that flew apart are cured by light, not by place.
  */
-export const FATE = { split: 0.5, splitOn: false, thin: { power: 0.5, least: 0.08 } };
+export const FATE = { split: 0.5, splitOn: false, thin: { power: 0.2, least: 0.08 } };
 
 /** W's window: eased from 0 at ln 1.3 to 1 at ln 2 of how far a star is flung from its ring's radius (out or in). */
 const FATE_LO = Math.log(1.3);

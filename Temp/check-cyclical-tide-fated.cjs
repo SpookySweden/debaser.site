@@ -284,12 +284,12 @@ for (const [name, ta, tb] of [['BOTH WITH', 1, 1], ['A AGAINST', -1, 1]]) {
 {
   const sq = [0, 0, 1, 0, 1, 1, 0, 1];
   const scaled = (k, c) => c.map((v) => v * k);
-  assert.ok(Math.abs(T.thinLight(sq, scaled(3, sq)) - 1 / 3) < 1e-12, `9: a made-up cell moved to nine times its area gives a third (${T.thinLight(sq, scaled(3, sq))})`);
+  assert.ok(Math.abs(T.thinLight(sq, scaled(3, sq)) - Math.pow(9, -0.2)) < 1e-12, `9: a made-up cell moved to nine times its area gives 9^-0.2 of its light, about two thirds (${T.thinLight(sq, scaled(3, sq))})`);
   assert.equal(T.thinLight(sq, sq), 1, '9: a cell no larger than it was is not dimmed');
   assert.equal(T.thinLight(sq, scaled(0.5, sq)), 1, '9: never above 1 (a smaller cell)');
   const bow = [0, 0, 1, 1, 1, 0, 0, 1]; // a folded cell: its two triangles' signed areas cancel
-  assert.ok(Math.abs(T.thinLight(sq, scaled(1.5, bow)) - Math.sqrt(1 / 2.25)) < 1e-9, `9: a folded cell's areas are taken WITHOUT sign (${T.thinLight(sq, scaled(1.5, bow)).toFixed(4)})`);
-  assert.equal(T.thinLight(sq, scaled(Math.sqrt(200), sq)), 0, '9: under 0.08 the grain is not drawn');
+  assert.ok(Math.abs(T.thinLight(sq, scaled(1.5, bow)) - Math.pow(2.25, -0.2)) < 1e-9, `9: a folded cell's areas are taken WITHOUT sign (${T.thinLight(sq, scaled(1.5, bow)).toFixed(4)})`);
+  assert.equal(T.thinLight(sq, scaled(1000, sq)), 0, '9: under 0.08 the grain is not drawn');
   assert.equal(T.thinLight(sq, [0, 0, 0, 0, 0, 0, 0, 0]), 1, '9: a cell with no area now is not thinner');
   // a lone disc's light is 1 everywhere, at every moment
   const A = disc({ seed: 5 });

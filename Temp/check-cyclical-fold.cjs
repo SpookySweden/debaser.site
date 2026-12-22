@@ -8,7 +8,7 @@
  *   2. THE HOMES: by `meet` (a stream's by 1) every grain is on its home; the shells are caps of a sphere about the joined heart, 45 degrees
  *      either side of the hearts' line at the last pass (outer on the visitor's side at 1.8 R, inner opposite at 1.2 R), they widen a tenth a
  *      third of the way through what is left and are home at the end; the swarm has half its grains within 0.3 R, none inside 110 or past
- *      1.4 R; the stream is an arc from 1.4 R, back on the edge by `fEnd`; kept grains are at their dealt place, `deep` times as high.
+ *      1.4 R; the stream is an arc from its root (1.1 R, inside the edge), back within the remnant's edge by `fEnd`, faint until then; kept grains are at their dealt place, `deep` times as high.
  *   3. THE SWING (T1): every grain's least distance from its own heart over the whole fold is at least half the lesser of its start's and its
  *      home's distance (sampled finely, near the join most of all); no home is nearer the joined heart than 110.
  *      T2: no grain of the swarm or the shells turns against its disc's sense; none sweeps more than two turns; a kept grain the short way.
@@ -16,6 +16,8 @@
  *      0.4, 0.8.
  *   5. The same twice; the Remnant the same in one go and at two slice sizes; read backwards and shuffled as forwards.
  *   6. ARMS: KEPT 0.8's host grains at 1 show the arms, 0.1's none (ARMS_HIGH, ARMS_LOW times an even disc's share).
+ *   7. NO JOLT: in the world (the hearts' own path included) every grain's speed just before and just after the join, the meeting, the breath's
+ *      turn, the event's end and `fEnd` is the same, and at a true 60 frames a second of HOME's eight minutes no step is over 0.06 R.
  *   Also: the short form has one shell and no stream; a tearing is refused with its named error; each grain's home and start take at most
  *   36 bytes; a lone read before `fold` is untouched. Printed: the least distance from the OTHER heart before `meet`, the fastest inward
  *   speed, the shortest swing, an unequal pair's figures.
@@ -252,6 +254,7 @@ for (const [name, ctx] of LIST) {
   const axisW = [(p6[3] - p6[0]) / ll, 0, (p6[5] - p6[2]) / ll]; // the visitor's side, in the world
   const swarm = [];
   const elev = [];
+  let outerHalf = 0; // shell grains in the outer half of their cap
   const counts = { shell: [0, 0] };
   for (const d of [0, 1]) {
     const G_ = ctx.grains[d];
@@ -260,8 +263,9 @@ for (const [name, ctx] of LIST) {
       F.homeOf(rem, d, g, home);
       if (g % 23 === 0) {
         const f = kind === KIND.stream ? 1 : meetF + 1e-9;
-        grainAt(ctx, d, g, f, at);
+        grainAt(ctx, d, g, kind === KIND.stream ? 1.875 : f, at); // a tail grain has its light back when it has fallen back
         assert.ok(Math.abs(sh[3] - 1) < 1e-6, `${name}: a grain's light has eased to 1 at its home (disc ${d} grain ${g}: ${sh[3]})`);
+        grainAt(ctx, d, g, f, at);
         const miss = Math.hypot(at[0] - home[0], at[1] - home[1], at[2] - home[2]);
         worst = Math.max(worst, miss);
         n += 1;
@@ -279,10 +283,13 @@ for (const [name, ctx] of LIST) {
         const rr = Math.hypot(w[0], w[1], w[2]);
         const dot = (w[0] * axisW[0] + w[2] * axisW[2]) / rr;
         const want = ctx.form === 'short' ? 1.5 : kind === KIND.outer ? 1.8 : 1.2;
-        assert.ok(rr <= (want + 0.021) * R && rr >= 0.6 * (want - 0.021) * R, `${name}: shell grain at ${(rr / R).toFixed(3)} R (the ${want} R shell, squashed)`);
+        assert.ok(rr <= (want + 1e-6) * R && rr >= 0.6 * (want - F.FOLD.shell.thick - 1e-6) * R, `${name}: shell grain at ${(rr / R).toFixed(3)} R (the ${want} R shell, squashed)`);
         assert.ok(Math.acos(Math.max(-1, Math.min(1, ctx.form === 'short' || kind === KIND.outer ? dot : -dot))) <= Math.PI / 4 + 1e-6, `${name}: a shell grain lies within 45 degrees of its axis (cos ${dot.toFixed(3)}, kind ${kind})`);
         counts.shell[kind === KIND.outer ? 1 : 0] += 1;
         elev.push(Math.abs(w[1]) / rr);
+        const uy = w[1] / F.FOLD.shell.squash;
+        const cosT = Math.abs(w[0] * axisW[0] + w[2] * axisW[2]) / Math.hypot(w[0], uy, w[2]);
+        if ((1 - cosT) / (1 - Math.SQRT1_2) > 0.5) outerHalf += 1;
       }
       if (kind === KIND.swarm) {
         const w = d === 1 ? toWorld(ctx.b, home[0], home[1], home[2]) : toWorld(ctx.a, home[0], home[1], home[2]);
@@ -292,6 +299,7 @@ for (const [name, ctx] of LIST) {
   }
   elev.sort((x, y) => x - y);
   if (elev.length > 20) {
+    assert.ok(outerHalf / elev.length < 0.4, `2 ${name}: a shell thins toward its rim, it is not cut off (${(outerHalf / elev.length).toFixed(3)} of its grains in the outer half of the cap; even would be 0.5)`);
     // CAPS of a sphere, not flat arcs (20.10): the shells' grains lie off the host's plane (the world's y; the host is flat in the world here)
     const me = elev[elev.length >> 1];
     assert.ok(me > 0.06, `2 ${name}: the shells are caps of a sphere, off the disc's plane (median elevation ${me.toFixed(3)})`);
@@ -299,8 +307,10 @@ for (const [name, ctx] of LIST) {
   swarm.sort((x, y) => x - y);
   const med = swarm[swarm.length >> 1] / R;
   assert.ok(med > 0.2 && med < 0.32, `${name}: half the swarm lies within 0.3 R (median ${med.toFixed(3)} R, after the squash)`);
+  const rim = swarm.filter((v) => v > 1.2 * R).length / swarm.length;
+  assert.ok(rim < 0.02, `${name}: the swarm thins to nothing at its edge (${(100 * rim).toFixed(2)}% of it past 1.2 R)`);
   assert.ok(swarm[swarm.length - 1] <= 1.4 * R + 1e-3, `${name}: none past 1.4 R (${(swarm[swarm.length - 1] / R).toFixed(3)})`);
-  say(`2 HOMES ${name}: ${n} grains on their homes, worst miss ${worst.toExponential(2)}; swarm median ${med.toFixed(3)} R, ${counts.shell[1]} on the outer shell, ${counts.shell[0]} on the inner; kinds host ${rem.counts[0].join(',')} visitor ${rem.counts[1].join(',')}; tail past ${rem.tail[0].toFixed(0)} / ${rem.tail[1].toFixed(0)}, shortfall ${rem.shortfall}`);
+  say(`2 HOMES ${name}: ${n} grains on their homes, worst miss ${worst.toExponential(2)}; swarm median ${med.toFixed(3)} R, ${(100 * rim).toFixed(2)}% past 1.2 R; ${counts.shell[1]} on the outer shell, ${counts.shell[0]} on the inner; kinds host ${rem.counts[0].join(',')} visitor ${rem.counts[1].join(',')}; tail past ${rem.tail[0].toFixed(0)} / ${rem.tail[1].toFixed(0)}, shortfall ${rem.shortfall}`);
   // the shells breathe once: out to a tenth wider a third of the way through what is left, and home at the end
   const shells = [];
   for (let g = 0; g < ctx.grains[1].n && shells.length < 40; g += 1) if (rem.gk[1][g] === KIND.inner || rem.gk[1][g] === KIND.outer) shells.push(g);
@@ -319,16 +329,22 @@ for (const [name, ctx] of LIST) {
     if (st.count === 0) continue;
     let far = 0;
     let checked = 0;
+    const edge = [];
     for (let g = 0; g < ctx.grains[d].n && checked < 80; g += 7) {
       if (rem.gk[d][g] !== KIND.stream) continue;
       checked += 1;
       const p1 = grainAt(ctx, d, g, 1, [0, 0, 0]);
+      const l0 = F.startOf(rem, d, g, new Array(8))[7];
+      assert.ok(sh[3] - l0 <= 0.35 * (1 - l0) + 1e-6, `${name}: a tail grain is still faint while it is out (light ${l0.toFixed(2)} at the hand-over, ${sh[3].toFixed(2)} at 1)`);
       const pe = grainAt(ctx, d, g, 1.875, [0, 0, 0]);
       const ph = grainAt(ctx, d, g, 3, [0, 0, 0]);
       far = Math.max(far, Math.hypot(p1[0], p1[2]) / R);
-      assert.ok(Math.abs(Math.hypot(pe[0], pe[2]) / R - 1.4) < 0.08, `${name}: by fEnd a tail grain is on the remnant's edge (${(Math.hypot(pe[0], pe[2]) / R).toFixed(3)} R)`);
+      edge.push(Math.hypot(pe[0], pe[2]) / R);
+      assert.ok(edge[edge.length - 1] <= F.FOLD.swarm.reach + 1e-6, `${name}: by fEnd a tail grain is within the remnant's edge (${edge[edge.length - 1].toFixed(3)} R)`);
       assert.ok(Math.hypot(pe[0] - ph[0], pe[1] - ph[1], pe[2] - ph[2]) < 1e-6 * R, `${name}: held after fEnd`);
     }
+    edge.sort((x, y) => x - y);
+    assert.ok(Math.abs(edge[edge.length >> 1] - F.FOLD.stream.root) < 0.08, `${name}: by fEnd the tail lies about its root (median ${edge[edge.length >> 1].toFixed(3)} R)`);
     assert.ok(far > 1.5, `${name}: the stream reaches out at the event's end (${far.toFixed(2)} R)`);
     say(`2 STREAM ${name} disc ${d}: ${st.count} tail grains, reaching ${far.toFixed(2)} R at 1 (the tail's own length ${(st.length / R).toFixed(2)} R), on the edge by fEnd`);
   }
@@ -413,6 +429,47 @@ for (const [name, ctx] of LIST) {
   }
   assert.equal(against, 0, `T2 ${name}: no grain of the swarm or the shells turns against its disc's sense (${against})`);
   say(`3 SWING ${name}: ${probes} grains, the least distance from its own heart is ${worstRatio.toFixed(3)} of the bound (at least 0.995); fastest inward speed ${fastIn.toFixed(2)} outer circle speeds; shortest swing ${(shortest * 480).toFixed(3)} minutes of the event (${(shortest * 480 * 60).toFixed(2)} s of HOME's eight minutes); least distance from the OTHER heart before meet ${(otherLeast / R).toFixed(3)} R; widest sweep ${(sweepWorst / TAU).toFixed(2)} turns`);
+}
+
+// ---- 7. NO JOLT, in the world ----
+for (const [name, ctx] of LIST) {
+  const cs = circleSpeed(ctx);
+  const meetF = ctx.sw.moments.meet;
+  const p6 = new Float64Array(6);
+  const p = [0, 0, 0];
+  const world = (d, g, f) => {
+    grainAt(ctx, d, g, f, p);
+    ctx.sw.path(Math.min(1, f), p6);
+    const w = toWorld(ctx.pair.discs[d], p[0], p[1], p[2]);
+    return [w[0] + p6[d * 3], w[1] + p6[d * 3 + 1], w[2] + p6[d * 3 + 2]];
+  };
+  const speed = (d, g, f, side, h) => {
+    const a = world(d, g, f); const b = world(d, g, f + side * h); const c = world(d, g, f + 2 * side * h);
+    return [0, 1, 2].map((q) => (side * (-3 * a[q] + 4 * b[q] - c[q])) / (2 * h));
+  };
+  const corners = [['the join', ctx.tide.fold], ['the meeting', meetF], ["the breath's turn", meetF + (1 - meetF) / 3], ['the end', 1], ['fEnd', 1.875]];
+  const worst = corners.map(() => 0);
+  let step = 0;
+  const frame = 1 / 28800;
+  for (const d of [0, 1]) {
+    const n = ctx.grains[d].n;
+    for (let g = 3; g < n; g += Math.max(1, Math.floor(n / 220))) {
+      corners.forEach(([what, f], k) => {
+        const a = speed(d, g, f, -1, 1e-5);
+        const b = speed(d, g, f, 1, 1e-5);
+        const jump = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / cs;
+        worst[k] = Math.max(worst[k], jump);
+        assert.ok(jump < (k === 0 ? 2e-3 : 1e-5), `7 ${name}: no jolt at ${what} (disc ${d} grain ${g} kind ${ctx.rem.gk[d][g]}: a jump of ${jump.toExponential(2)} of the outer circle speed)`);
+      });
+      for (let f = ctx.tide.fold; f < 1.9; f += frame * 41) {
+        const a = world(d, g, f);
+        const b = world(d, g, f + frame);
+        step = Math.max(step, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / R);
+      }
+    }
+  }
+  assert.ok(step < 0.06, `7 ${name}: no step over 0.06 R at 60 frames a second (${step.toFixed(4)} R)`);
+  say(`7 NO JOLT ${name}: worst speed jump ${corners.map(([what], k) => `${what} ${worst[k].toExponential(1)}`).join(', ')} of the outer circle speed; the largest step at 60 frames a second ${step.toFixed(4)} R`);
 }
 
 // ---- 4. KEPT, and 6. ARMS ----

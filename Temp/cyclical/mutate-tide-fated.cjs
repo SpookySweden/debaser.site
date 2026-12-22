@@ -28,7 +28,7 @@ const PLANTS = [
   ['split-threshold-too-high (50 radii)', [['export const FATE = { split: 0.5, splitOn: false,', 'export const FATE = { split: 50, splitOn: false,', 1]]],
   // 20.13: the light
   ['light-areas-taken-with-their-signs', [['  const t1 = Math.abs((c[2] - c[0]) * (c[5] - c[1]) - (c[4] - c[0]) * (c[3] - c[1])) / 2;\n  const t2 = Math.abs((c[4] - c[0]) * (c[7] - c[1]) - (c[6] - c[0]) * (c[5] - c[1])) / 2;', '  const t1 = ((c[2] - c[0]) * (c[5] - c[1]) - (c[4] - c[0]) * (c[3] - c[1])) / 2;\n  const t2 = ((c[4] - c[0]) * (c[7] - c[1]) - (c[6] - c[0]) * (c[5] - c[1])) / 2;', 1]]],
-  ['light-power-one', [['thin: { power: 0.5,', 'thin: { power: 1,', 1]]],
+  ['light-power-one', [['thin: { power: 0.2,', 'thin: { power: 1,', 1]]],
   ['light-above-one-allowed', [['const l = Math.min(1, Math.pow(a0 / a1, FATE.thin.power));', 'const l = Math.pow(a0 / a1, FATE.thin.power);', 1]]],
   // T1 left out of the base angle
   ['base-angle-without-T1', [['const base = s.theta0[star] + (fate.t1[side] as Float64Array)[ring];', 'const base = s.theta0[star];', 1]]],

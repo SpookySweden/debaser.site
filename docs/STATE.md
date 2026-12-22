@@ -319,9 +319,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   a place stars race through, which shimmers in motion (a tail grain jumps half a radius one frame in six): TIDE LINE 2 'by fate'
   (GALAXY-LIFE 20.11) ties a grain to FIXED stars and turns each star's frame with it only once it is thrown: `fateOf`, `tideFated`,
   `starFated`; `check-cyclical-tide-fated` (7 proofs, the film's measure asserted at a true 60 frames a second: no step over 0.06 R) +
-  9 plants in Temp/cyclical/mutate-tide-fated.cjs; film tide-fated-film.gif in the handovers. A grain's cell, stretched, is made FAINT (20.13: `tideFated`'s out[3], LIGHT = (area still / area now)^0.5, not drawn under
-  0.08; `FATE.thin`): the blend's speckle and strings go, and so does most of the tail (see the thinker); the 20.12 split (a grain takes one
-  star whole) is withdrawn and stays as a setting, `FATE.splitOn` false. GL8 and GL8a read the fated one.
+  9 plants in Temp/cyclical/mutate-tide-fated.cjs; film tide-fated-film.gif in the handovers. A grain's cell, stretched, is made FAINT (20.13: `tideFated`'s out[3], LIGHT = (area still / area now)^`FATE.thin.power`, not drawn under
+  0.08; `FATE.thin`): the blend's speckle and strings go faint; the 20.12 split (a grain takes one
+  star whole) is withdrawn and stays as a setting, `FATE.splitOn` false. The power is 0.2 since 2026-12-22 (0.5 wiped the tails out).
+  GL8a THE FOLD (2026-12-22, DARK: nothing draws it): `cyclical/fold.ts` carries every grain of both galaxies from where the tide left it, at the
+  speed it was moving, to one home in one remnant (kept disc, swarm, two shells, a stream that falls back by POINT B); a pure function of the
+  moment. `check-cyclical-fold` (7 proofs), its plants in Temp/cyclical/mutate-fold.cjs, `scripts/omega-fold-sheet.cjs` (HOME's collision in
+  eight stills). GL8 and GL5 draw it, after Luke's look.
   GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
   LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
   under 640 wide with the rest of the readout.

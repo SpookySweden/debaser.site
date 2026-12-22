@@ -10,7 +10,8 @@
  * THE FRAME. BY FATE (20.11): up to `tide.fold` a grain's shift is `tideFated`'s (it is tied to fixed stars for the whole event, each drawn in a
  * frame that turns with it only once it is thrown, so a grain moves only as fast as stars do), each disc in its own frame (the disc in x and z, angle atan2(z, x), the heart at the origin, y up). What this module returns is
  * the SHIFT to add to the grain's own place, in `tideFated`'s terms, so for `f` up to `tide.fold` it IS `tideFated`. Its fourth number, `out[3]`, is the
- * grain's LIGHT (20.13): `tideFated`'s up to `fold`, then eased from its hand-over value to 1 at its home. After it the grain's
+ * grain's LIGHT (20.13): `tideFated`'s up to `fold`, then eased from its hand-over value to 1 at its home (late on the way in; a tail grain's
+ * over the whole way to `fEnd`, for it is home only when it has fallen back). After it the grain's
  * place is a winding from its start (its drawn place at `fold` and the speed it was drawn moving just before) to its home.
  *
  * THE WINDING. About its own heart, in polar terms (the two hearts are one from `meet`): its DISTANCE is a base easing from the start
@@ -25,12 +26,15 @@
  * THE HOMES. `remnantOf` gives each grain a kind and a 16-bit rank (3 bytes), and keeps its START (32 bytes: place, speed, swing's time;
  * made once, in slices, freed with the Remnant); where a home IS is worked out on read from (seed, kind, rank, the disc's stream numbers):
  * never stored, never re-dealt. TAIL grains (past `FOLD.reachOut` radii from their own heart at the hand-over AND in their disc's
- * farthest tenth there; taken before KEPT; a disc that turned against throws none) go to one stream a disc: an arc from the remnant's
- * edge, trailing, that falls back to the edge by `fEnd`. HOST: KEPT (16.8's share of the host's disc that survives, of the WHOLE disc,
+ * farthest tenth there; taken before KEPT; a disc that turned against throws none) go to one stream a disc: an arc from the remnant,
+ * trailing, that falls back to its root, inside the remnant's edge, by `fEnd`. HOST: KEPT (16.8's share of the host's disc that survives, of the WHOLE disc,
  * dealt by seed, innermost first among the grains the tail left) stay at their dealt place in a thicker disc; the rest go to a round
  * swarm about the joined heart. VISITOR: a share onto two shells (caps of a sphere about the joined heart, their axis along the hearts'
  * line at the last pass, outer on the visitor's side), the most to the swarm. A short event (one pass) has one shell and no stream. A
  * tearing is not folded (GL10's).
+ *
+ * NOTHING IS CUT OFF (chosen on the sheet, 2026-12-22, within the design's own numbers): the kept disc, the swarm and the shells thin out at
+ * their rims and the stream is a band thickest along its middle; with hard rims the remnant read as cut paper and the stream as a rope.
  *
  * UNITS. As the tide's: layout lengths (a spiral's radius is 2,200), a moment `f` of the event, a rate per unit of time times `tide.length`
  * is per moment. Radians, unwrapped. The scratch arrays below make the reads cheap and not re-entrant.
@@ -52,10 +56,12 @@ export const FOLD = {
   /** A kept grain's height is this many times its dealt height; a grain dealt flat gets a height by seed within `flat` R. */
   deep: 3,
   flat: 0.06,
+  /** A dimmed grain gets its light back late (the power of its way home): a grain still far out stays faint. */
+  lightLate: 3,
   /** The most of the host's disc that can be kept (the tail's tenth comes first). */
   keptMax: 0.9,
-  /** How much a seed shuffles the inner-first order, as a share of a radius. */
-  jitter: 0.02,
+  /** How much a seed shuffles the inner-first order, as a share of a grain's own radius: the kept disc thins out at its rim, it is not cut off. */
+  jitter: 0.6,
   shell: {
     /** 'cap' (a cap of a sphere about the joined heart: the default) or 'flat' (an arc in the host's plane). */
     shape: 'cap' as 'cap' | 'flat',
@@ -63,9 +69,11 @@ export const FOLD = {
     inner: 1.2,
     outer: 1.8,
     short: 1.5,
-    /** A cap is this many radians either side of its axis; its thickness. */
+    /** A cap is this many radians either side of its axis; its thickness, all of it inward: sharp outside, trailing off inside, as real shells do. */
     half: Math.PI / 4,
-    thick: 0.04,
+    thick: 0.35,
+    /** A cap thins toward its rim, to nothing (1: even to a hard rim, which from above is a straight cut across the sky). */
+    fade: 2,
     /** Of the visitor's grains not on the stream: the share on the outer and the inner shell; a short event's one. */
     shareOuter: 0.12,
     shareInner: 0.08,
@@ -81,15 +89,18 @@ export const FOLD = {
     median: 0.3,
     clear: 110,
     reach: 1.4,
+    /** It thins to nothing at `reach` (1: a hard rim). */
+    fade: 2,
   },
   stream: {
-    /** Its root (the remnant's edge), how far it reaches past the root (a share of the tail's own length at the hand-over), how far round it trails (against the disc's turning sense), its width at the root and at the tip, and its height. */
-    root: 1.4,
-    reach: 0.6,
+    /** Its root (inside the remnant's edge, where the swarm is still seen: a stream that began at the edge itself would begin in the empty), how far it reaches past the root (a share of the tail's own length at the hand-over), how far round it trails (against the disc's turning sense), how its grains crowd toward the root (1: evenly along), its full width at the root and at the tip (thickest along its middle), and its height. */
+    root: 1.1,
+    reach: 0.4,
     trail: Math.PI / 2,
-    widthRoot: 0.08,
-    widthTip: 0.04,
-    height: 0.05,
+    crowd: 1.6,
+    widthRoot: 0.6,
+    widthTip: 0.5,
+    height: 0.15,
   },
 };
 
@@ -207,8 +218,8 @@ function shellPoint(rem: Remnant, sign: number, rho: number, a: number, b: numbe
     out[2] = rho * (Math.cos(alpha) * uz + Math.sin(alpha) * ux);
     return;
   }
-  // a cap of a sphere: the direction within `half` of the axis, even over the cap's area
-  const cosT = 1 - a * (1 - Math.cos(FOLD.shell.half));
+  // a cap of a sphere: the direction within `half` of the axis, thinning toward its rim
+  const cosT = 1 - (1 - Math.pow(1 - a, 1 / FOLD.shell.fade)) * (1 - Math.cos(FOLD.shell.half));
   const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
   let hx = 0;
   let hy = 1;
@@ -246,8 +257,9 @@ function homeHost(rem: Remnant, disc: 0 | 1, kind: number, rank: number, dx: num
     const b = u01(seed, 0x52, rank, disc);
     const lo = FOLD.swarm.clear;
     const hi = FOLD.swarm.reach * R;
-    const p = Math.log((FOLD.swarm.median * R - lo) / (hi - lo)) / Math.log(0.5);
-    const rho = lo + (hi - lo) * Math.pow(c, p);
+    // the share of the way out is 1 - (1 - c^p)^(1 / fade), `p` set so that the median grain is at `median`
+    const p = Math.log(1 - Math.pow(1 - (FOLD.swarm.median * R - lo) / (hi - lo), FOLD.swarm.fade)) / Math.log(0.5);
+    const rho = lo + (hi - lo) * (1 - Math.pow(1 - Math.pow(c, p), 1 / FOLD.swarm.fade));
     const sz = Math.sqrt(Math.max(0, 1 - cz * cz));
     out[0] = rho * sz * Math.cos(TAU * b);
     out[1] = FOLD.shell.squash * rho * cz;
@@ -258,7 +270,8 @@ function homeHost(rem: Remnant, disc: 0 | 1, kind: number, rank: number, dx: num
     // a shell: a cap of a sphere about the joined heart (the outer on the visitor's side, the inner opposite); a short event's one at 1.5 R
     const outer = kind === KIND.outer;
     const at = rem.short ? FOLD.shell.short : outer ? FOLD.shell.outer : FOLD.shell.inner;
-    const rho = R * at + (u01(seed, 0x62, rank, disc) - 0.5) * FOLD.shell.thick * R;
+    const inward = u01(seed, 0x62, rank, disc);
+    const rho = R * (at - inward * inward * inward * FOLD.shell.thick);
     shellPoint(rem, rem.short || outer ? 1 : -1, rho, u01(seed, 0x61, rank, disc), u01(seed, 0x63, rank, disc), out);
     out[1] *= FOLD.shell.squash;
   }
@@ -268,7 +281,7 @@ function homeHost(rem: Remnant, disc: 0 | 1, kind: number, rank: number, dx: num
 function streamHome(rem: Remnant, disc: 0 | 1, rank: number, shrink: number, out: number[]): void {
   const st = rem.stream[disc];
   const d = rem.discs[disc];
-  const q = rank / 65535;
+  const q = Math.pow(rank / 65535, FOLD.stream.crowd);
   const R = rem.R;
   const reach = FOLD.stream.reach * st.length * (1 - shrink);
   const dist = R * FOLD.stream.root + q * reach;
@@ -281,7 +294,7 @@ function streamHome(rem: Remnant, disc: 0 | 1, rank: number, shrink: number, out
   const tz = dDist * Math.sin(angle) + dist * dAng * Math.cos(angle);
   const tl = Math.hypot(tx, tz) || 1;
   const width = R * (FOLD.stream.widthRoot + (FOLD.stream.widthTip - FOLD.stream.widthRoot) * q);
-  const across = (u01(rem.seed, 0x71, rank, disc) - 0.5) * width;
+  const across = ((u01(rem.seed, 0x71, rank, disc) + u01(rem.seed, 0x73, rank, disc)) / 2 - 0.5) * width;
   out[0] = dist * Math.cos(angle) + (across * -tz) / tl;
   out[2] = dist * Math.sin(angle) + (across * tx) / tl;
   out[1] = (u01(rem.seed, 0x72, rank, disc) * 2 - 1) * FOLD.stream.height * R;
@@ -410,7 +423,8 @@ function windInto(rem: Remnant, f: number, disc: 0 | 1, grain: number): void {
   const tau = st[at + 6];
   const light0 = st[at + 7];
   const stream = kind === KIND.stream;
-  LIGHT = 1;
+  // a tail grain is home only when it has fallen back: its light returns over the whole way there, so a tail never brightens out of nothing
+  LIGHT = light0 + (1 - light0) * ease(clamp01((f - rem.fold) / Math.max(1e-9, rem.fEnd - rem.fold)));
   if (stream && f > 1) {
     // the fall-back: the arc's length eases to nothing by `fEnd`, every tail grain ending on the remnant's edge at the root's angle spread over the trail
     const s2 = clamp01((f - 1) / Math.max(1e-9, rem.fEnd - 1));
@@ -433,7 +447,7 @@ function windInto(rem: Remnant, f: number, disc: 0 | 1, grain: number): void {
   const a = herm(a0, va * span, a0 + sweep, 0, s);
   const r = distanceAt(r0, r1, vr * span, tau, s);
   const y = herm(y0, vy * span, HOME[1], 0, s);
-  LIGHT = light0 + (1 - light0) * ease(s);
+  if (!stream) LIGHT = light0 + (1 - light0) * Math.pow(ease(s), FOLD.lightLate);
   POS[0] = r * Math.cos(a);
   POS[1] = y;
   POS[2] = r * Math.sin(a);
