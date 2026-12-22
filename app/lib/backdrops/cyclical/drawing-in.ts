@@ -1,12 +1,13 @@
 import { STILL_FROM } from './cycle';
 import { WIDTH, widthAt } from './cosmology';
-import { FALL as FALL_IN, H, LAST_SWALLOW, W, patchRailsOf, patchesAt, type Cycle, type HolePlaces } from './rails';
+import { FALL as FALL_IN, GW, H, LAST_SWALLOW, W, patchRailsOf, patchesAt, type Cycle, type HolePlaces } from './rails';
 
 /**
  * THE DRAWING IN (docs/lanes/drawing-in-law/BRIEF.md, D1): when each galaxy is taken once the universe has stopped spreading. As
  * every distance shrinks everything falls sooner, and one dark edge spreads from the heaviest hole until nothing is left outside.
  * Two dates for a galaxy, and the earlier holds: its own hole's (the rails' `share` of the way, read on a clock that runs faster
- * as the universe narrows) and the edge's. A date is a share of the cycle, as everywhere on the rails.
+ * as the universe narrows) and the edge's. A date is a share of the cycle, as everywhere on the rails. The edge is no circle: it
+ * reaches out to each hole ahead of it (FEEDBACK.md, 2026-12-22), and a hole it has reached takes nothing more.
  *
  * SWITCHED OFF: nothing on the site calls this yet, and the rails keep their own dates. Pure: no clock, no random, nothing drawn.
  * Everything here ends by `LAST_SWALLOW`, so POINT B, the crunch and the opening know nothing of it.
@@ -17,6 +18,8 @@ import { FALL as FALL_IN, H, LAST_SWALLOW, W, patchRailsOf, patchesAt, type Cycl
 
 /** How strongly a fall hurries as the width shrinks: the clock runs at `widthAt ^ -power`. 0: an even clock. */
 export const FALL = { power: 1.5 };
+/** How far ahead of its plain round rim the edge reaches at another hole, as a share of the holes' spacing. 0: a circle. */
+export const REACH_OUT = { share: 0.5 };
 /** Where the clock starts: before anything falls (a hole's first take is after f 0.2). */
 const CLOCK_FROM = 0.1;
 const CLOCK_STEPS = 4000;
@@ -68,9 +71,9 @@ export function byClock(start: number, share: number): number {
 /** How far a hole reaches: the holes' mean spacing. Anything this far or farther has no hole's date, only the edge's. */
 export const reachOf = (holes: number): number => Math.sqrt((W * H) / Math.max(1, holes));
 
-/** When the edge has come `d` from the heaviest hole: it sets out at the turn, where the universe is widest. */
+/** When the edge has come `d` along its way (`edgeWay`): it sets out at the turn, where the universe is widest. */
 export const edgeDate = (d: number): number => byClock(WIDTH.turn, Math.min(1, d / farOf()));
-/** How far the dark reaches at `f`: 0 to the turn, `farOf()` from the last swallow on. */
+/** How far the edge's plain round rim is out at `f` (before it reaches out to any hole): 0 to the turn, `farOf()` from the last swallow on. */
 export function edgeAt(f: number): number {
   if (f <= WIDTH.turn) return 0;
   if (f >= LAST_SWALLOW) return farOf();
@@ -92,43 +95,82 @@ export function heaviestOf(cycle: Cycle & HolePlaces): number {
 export function apart(ax: number, ay: number, bx: number, by: number): number {
   const dx = ax - bx;
   const dy = ay - by;
-  return Math.hypot(dx - W * Math.round(dx / W), dy - H * Math.round(dy / H));
+  const nx = dx - W * Math.round(dx / W);
+  const ny = dy - H * Math.round(dy / H);
+  return Math.sqrt(nx * nx + ny * ny);
 }
+
+/** What the edge is read by: where every hole ends, which is the heaviest (-1: no holes, so no edge), and the holes' spacing. */
+export type Coast = { x: Float32Array; y: Float32Array; heaviest: number; spacing: number };
+
+/**
+ * How far the edge has to come before it is at a place (its END place): the shortest way from the heaviest hole, less the reach
+ * towards the nearest other hole. Never less than half the way, so nothing beside the heaviest hole goes the moment the turn comes.
+ */
+export function edgeWay(coast: Coast, x: number, y: number): number {
+  const { heaviest, spacing } = coast;
+  if (heaviest < 0) return Infinity;
+  const d = apart(x, y, coast.x[heaviest], coast.y[heaviest]);
+  let near = Infinity;
+  for (let h = 0; h < coast.x.length; h += 1) if (h !== heaviest) near = Math.min(near, apart(x, y, coast.x[h], coast.y[h]));
+  const pull = (1 - Math.min(1, near / spacing)) ** 2;
+  return d - Math.min(REACH_OUT.share * spacing * pull, 0.5 * d);
+}
+
+/** When the edge is at a place. */
+export const edgeDateAt = (coast: Coast, x: number, y: number): number => (coast.heaviest < 0 ? Infinity : edgeDate(edgeWay(coast, x, y)));
+/** Whether a place is inside the dark at `f`. */
+export const insideAt = (coast: Coast, x: number, y: number, f: number): boolean => edgeDateAt(coast, x, y) <= f;
+
+/** The way the edge runs at a place, one long: square to the way it is coming, read a ripple's cell apart. */
+export function coastWay(coast: Coast, x: number, y: number): [number, number] {
+  const cell = W / GW;
+  const here = edgeWay(coast, x, y);
+  const across = edgeWay(coast, x + cell, y) - here;
+  const down = edgeWay(coast, x, y + cell) - here;
+  const long = Math.hypot(across, down);
+  return long > 0 ? [-down / long, across / long] : [1, 0];
+}
+
+/** How much of a thing the edge takes at `date` is still drawn at `f`: all of it until `lead` before, none from the date on. */
+export const shownAt = (date: number, lead: number, f: number): number => Math.min(1, Math.max(0, (date - f) / lead));
 
 export const BY_HOLE = 0;
 export const BY_EDGE = 1;
 /** Every galaxy's date (by patch, as `patchRailsOf` numbers them), which law gave it, and when each hole joins the heaviest (its own: Infinity). */
-export type DrawnIn = { heaviest: number; date: Float32Array; by: Uint8Array; joins: Float32Array };
+export type DrawnIn = { heaviest: number; coast: Coast; date: Float32Array; by: Uint8Array; joins: Float32Array };
 
-/** Kept by the cycle's ripples, for the `FALL.power` it was worked out with. */
-const KEPT = new WeakMap<Float64Array, { power: number; drawn: DrawnIn }>();
+/** Kept by the cycle's ripples, for the `FALL.power` and `REACH_OUT.share` it was worked out with. */
+const KEPT = new WeakMap<Float64Array, { power: number; share: number; drawn: DrawnIn }>();
 
 export function drawnIn(cycle: Cycle & HolePlaces): DrawnIn {
   const kept = KEPT.get(cycle.ripples);
-  if (kept !== undefined && kept.power === FALL.power) return kept.drawn;
+  if (kept !== undefined && kept.power === FALL.power && kept.share === REACH_OUT.share) return kept.drawn;
   const rails = patchRailsOf(cycle);
   const { holes } = cycle;
   const heaviest = heaviestOf(cycle);
-  const out: DrawnIn = { heaviest, date: new Float32Array(rails.n).fill(Infinity), by: new Uint8Array(rails.n), joins: new Float32Array(holes.length).fill(Infinity) };
-  KEPT.set(cycle.ripples, { power: FALL.power, drawn: out });
-  if (heaviest < 0) return out;
   // Where everything would end with nothing taken: the places the rails pick a galaxy's hole by.
   const end = patchesAt(cycle, { ...rails, swallow: new Float32Array(rails.n).fill(Infinity) }, STILL_FROM);
-  const fromHeaviest = (x: number, y: number): number => edgeDate(apart(x, y, end.holeX[heaviest], end.holeY[heaviest]));
   const reach = reachOf(holes.length);
+  const coast: Coast = { x: end.holeX, y: end.holeY, heaviest, spacing: reach };
+  const joins = Float32Array.from(holes, (_, h) => (h === heaviest ? Infinity : edgeDateAt(coast, end.holeX[h], end.holeY[h])));
+  const out: DrawnIn = { heaviest, coast, date: new Float32Array(rails.n).fill(Infinity), by: new Uint8Array(rails.n), joins };
+  KEPT.set(cycle.ripples, { power: FALL.power, share: REACH_OUT.share, drawn: out });
+  if (heaviest < 0) return out;
   for (let i = 0; i < rails.n; i += 1) {
     const h = rails.owner[i];
-    const edge = fromHeaviest(end.x[i], end.y[i]);
+    const edge = edgeDateAt(coast, end.x[i], end.y[i]);
     let own = Infinity;
     if (apart(end.x[i], end.y[i], end.holeX[h], end.holeY[h]) < reach) {
       // The rails' own share of the way, read back from their date.
       const start = Math.max(0, holes[h].fall + FALL_IN);
       own = byClock(start, (rails.swallow[i] - start) / (LAST_SWALLOW - start));
+      // A hole that has joined takes no more.
+      if (own > joins[h]) own = Infinity;
     }
     out.date[i] = Math.min(own, edge);
     out.by[i] = edge < own ? BY_EDGE : BY_HOLE;
   }
-  for (let h = 0; h < holes.length; h += 1) if (h !== heaviest) out.joins[h] = fromHeaviest(end.holeX[h], end.holeY[h]);
   return out;
 }
 
