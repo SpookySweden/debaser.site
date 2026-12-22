@@ -213,6 +213,9 @@ const mode = ({ storage = true, chosen = null, createdAt = null, keys = [] } = {
   assert.equal(renderToStaticMarkup(React.createElement(VisitorModeKeeper)), '');
 
   /* The one-time offer, in this browser ------------------------------------------------------------------------------ */
+  // The press held in memory above (storage refused) is let go by one that can be stored.
+  global.window = { localStorage: fakeStorage(), navigator: { webdriver: false } };
+  store.chooseMode('operator');
   const kept = fakeStorage();
   global.window = { localStorage: kept, navigator: { webdriver: false }, addEventListener: () => {}, removeEventListener: () => {} };
   const view = () => JSON.parse(store.offerSnapshot());
