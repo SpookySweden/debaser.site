@@ -22,6 +22,7 @@
  *      1.6 times BASE plus 3 ms.
  * UV1A_LIB names a planted copy of app/lib (Temp/cyclical/uv1a/mutate-uv1a.cjs). Run through heavy-step: node Temp/check-cyclical-uv1a.cjs
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');

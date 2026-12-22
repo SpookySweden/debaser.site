@@ -2,7 +2,7 @@
  * V4a THE BRIEF ONES (app/lib/backdrops/cyclical/fated.ts; SCALE-STRETCH.md section 22): the fated list's three new kinds,
  * PASS (a wanderer sun goes by), CAUGHT (one is held a while) and SPIKE (a big world's moon breaks into a swarm of moons),
  * held on galaxies this check makes from seeds:
- *   1. OFF (as it ships until V4b/V4c play them): every list and its capped list are the ones fated.ts dealt before V4a
+ *   1. OFF (each kind has its own switch, `BRIEF`; SECOND SUNS, `check-omega-second-suns.cjs`, plays PASS and CAUGHT, `check-cyclical-spike-play.cjs` SPIKE): every list and its capped list are the ones fated.ts dealt before V4a
  *      (8085924e~1), to
  *      the bit, over 240 galaxies (three kinds, three stages, HOME, lit lives cut short);
  *   2. ON: the same seed and cycle give the same list to the bit; another cycle another; 2b. switched per kind (V4b turns
@@ -15,7 +15,7 @@
  *      the pair and the pair's suns clear of each other; the ends about 6 / 3 / 1 in 10;
  *   6. a spike: the galaxy's aimed one makes ten moons or more; the count only falls after the strike and ends 0 to 2 above
  *      where it began; the lumps the same for two readers; no ring dealt on a spiked world;
- *   7. the lengths (PASS 3 minutes, CAUGHT 8 to 20, SPIKE 6 to 15); `fatedState` touches no body for them yet; their words.
+ *   7. the lengths (PASS 3 minutes, CAUGHT 8 to 20, SPIKE 6 to 15); `fatedState` touches no body for them (they have plays of their own); their words.
  * Plants (BRIEF_PLANT=name, or --plants): each must fail.
  * Run through `npm run checks -- --only check-omega-brief`.
  */
@@ -285,7 +285,7 @@ ok(lumpsChecked > 0, `6: every spike's moons: ten or more for the aimed one, onl
   const flat = (st) => json({ bodies: [...st.bodies.entries()].map(([k, b]) => [k, b.event.id, b.gone, b.u, b.size]), rings: [...st.rings] });
   let same = true;
   for (let s = 0; s <= 1; s += 0.01) same = same && flat(F.fatedState(list, s, 60)) === flat(F.fatedState(plain, s, 60));
-  ok(brief(list).length > 0 && same, '7: fatedState touches no body for the brief ones yet (V4b and V4c play them)');
+  ok(brief(list).length > 0 && same, '7: fatedState touches no body for the brief ones (wander-play.ts and spike-play.ts play them)');
   const words = brief(list).map((e) => F.whatWords(e, sys, false) + ' / ' + F.whatWords(e, sys, true));
   ok(words.every((w) => /SECOND SUN|MOON/.test(w) && !/COMET|FALL/.test(w)), `7: their own words (${words.slice(0, 3).join('; ')})`);
 }

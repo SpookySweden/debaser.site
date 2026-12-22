@@ -18,6 +18,7 @@
  * With no portrait everything is as before: the pinned pictures in Temp/check-starfieldplus.cjs hold that.
  * Planted bugs: node Temp/omega-crowd/mutate-portrait.cjs. Run: npm run checks -- --only check-starfieldplus-portrait
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert');
 setTimeout(() => process.exit(3), 4 * 60_000).unref();
 const kit = require('./omega-crowd/portrait-kit.cjs');

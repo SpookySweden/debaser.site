@@ -1,6 +1,7 @@
 // CROWD's hook-up (OMEGA-STRUCTURE CROWD.md, C8) and the heart's pull (part 9), in a whole OMEGA galaxy visit: the engine
 // itself stepped and drawn, with no browser. What each system in view is full of, what wakes it, what a crash leaves, that
 // it keeps what was done to it, and that CROWD at 0 is the galaxy as it was. Plants: Temp/cyclical/mutate-crowd-hookup.cjs.
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');

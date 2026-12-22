@@ -6,6 +6,7 @@
  * that load late, behave differently in development.
  */
 const { spawn, spawnSync } = require('node:child_process');
+const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const net = require('node:net');
@@ -38,6 +39,8 @@ function mockEnv() {
   const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
   const switches = 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS';
   for (const name of switches.split(' ')) env[`NEXT_PUBLIC_${name}_DATA_SOURCE`] = 'mock';
+  // A drive that goes to OMEGA's HOME says so in its own first lines (HOME is switched off on the site: home-switch.ts).
+  if (readFileSync(join(ROOT, drive), 'utf8').includes("NEXT_PUBLIC_OMEGA_HOME = 'on'")) env.NEXT_PUBLIC_OMEGA_HOME = 'on';
   return env;
 }
 

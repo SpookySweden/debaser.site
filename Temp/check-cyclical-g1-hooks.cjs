@@ -16,6 +16,7 @@
  *   6. FATED's frame, and 7. A CRASH'S MARK (2026-12-22, TRUE BODIES): the mark of a crash beside a world is over where the picture draws that place.
  * G1_HOOKS_LIB names a planted copy of app/lib (Temp/cyclical/g1/mutate-g1.cjs).
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
