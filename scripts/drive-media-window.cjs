@@ -1340,7 +1340,7 @@ const phoneNow = (p) =>
     }
     await p.click(yoursKey);
     const first = await waitYours(p, (n) => n.open && n.cards >= 1, 'one press: YOURS opens on UP NEXT with your queue as cards');
-    check(first.lists.join(' ') === 'up-next* playlists kept history youtube', 'its keys: UP NEXT (lit), PLAYLISTS, KEPT, HISTORY, YOUR YOUTUBE', first.lists.join(' '));
+    check(first.lists.join(' ') === 'up-next* later playlists kept history youtube', 'its keys: UP NEXT (lit), WATCH LATER, PLAYLISTS, KEPT, HISTORY, YOUR YOUTUBE', first.lists.join(' '));
     check(first.key === 'true' && first.gridHidden, 'the key is pressed and the feed steps aside (kept underneath)', JSON.stringify({ key: first.key, gridHidden: first.gridHidden }));
     check(before.box !== null && Math.abs(first.box - before.box) <= 1, 'nothing above moves (the search box)', `${before.box} -> ${first.box}`);
     if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-6-yours-up-next.png') });
@@ -1446,7 +1446,7 @@ const phoneNow = (p) =>
     await shutFirstLook(q);
     await q.click(yoursKey).catch(() => undefined);
     const guest = await waitYours(q, (n) => n.open && n.lists.length > 0 && (n.cards >= 1 || n.empty !== null), 'signed out: YOURS opens on UP NEXT with its own list (cards or its empty words)');
-    check(guest.lists.join(' ') === 'up-next* playlists kept history youtube', 'signed out: the same five keys, UP NEXT lit', guest.lists.join(' '));
+    check(guest.lists.join(' ') === 'up-next* later playlists kept history youtube', 'signed out: the same six keys, UP NEXT lit', guest.lists.join(' '));
     check(guest.account === null, 'signed out: UP NEXT is not swapped for the account words', guest.account ?? '');
     if (SHOTS) await q.screenshot({ path: join(SHOTS, 'media-window-12-yours-signed-out.png') });
     await q.click(listKey('history')).catch(() => undefined);

@@ -169,8 +169,10 @@ const makerOf = (row) => (row.item.creator ?? '').trim().toLowerCase();
 
 const feed = rankFeed(input());
 const first = feed.slice(0, 12);
-console.log('  first 12 for the seeded person:');
-for (const row of first) console.log(`    ${row.lane.padEnd(7)} ${String(row.item.platform).padEnd(16)} ${(row.item.creator ?? '').slice(0, 24).padEnd(24)} ${row.item.title.slice(0, 40).padEnd(40)} | ${row.why}`);
+// The table is printed only when asked (FEED_TABLE=1): a failing check's own words then come first in the runner's summary.
+const SHOW = process.env.FEED_TABLE === '1' ? console.log : () => undefined;
+SHOW('  first 12 for the seeded person:');
+for (const row of first) SHOW(`    ${row.lane.padEnd(7)} ${String(row.item.platform).padEnd(16)} ${(row.item.creator ?? '').slice(0, 24).padEnd(24)} ${row.item.title.slice(0, 40).padEnd(40)} | ${row.why}`);
 
 /* ------------------------------------------------------------------ what stays out */
 for (const id of [LIGHTNING, GREASE, MEDIAEVAL, RUST]) ok(!feed.some((row) => row.item.id === id), `${id} (played, skipped or NOT FOR ME) is nowhere in the feed`);
@@ -195,6 +197,29 @@ blocks(feed).forEach((rows, b) => {
 });
 ok(first[3].lane === 'reading' && first[9].lane === 'reading' && first.filter((row) => row.lane === 'reading').length === 2, 'two reading places, 4 and 10, never side by side');
 same(BLOCK_ROLES.filter((role) => role === 'new').length, 3, '3 new places in 12 (decision 1A)');
+/* DISCOVERY (phase 4): the feed's assumption is the roles of the 12 places. */
+const { rolesFor } = require(join(OUT, 'feed-rank.js'));
+same(['balanced', 'familiar', 'new'].map((one) => rolesFor(one).filter((role) => role === 'new').length), [3, 1, 6], 'the three assumptions give 3, 1 and 6 new places in 12');
+ok(['balanced', 'familiar', 'new'].every((one) => rolesFor(one).length === BLOCK_SIZE && rolesFor(one)[3] === 'reading' && rolesFor(one)[9] === 'reading' && rolesFor(one)[4] === 'live'), 'every assumption keeps the 12 places, the reading places 4 and 10 and the LIVE place 5');
+const newPlaces = (assumption) => rankFeed(input({ roles: rolesFor(assumption) })).slice(0, BLOCK_SIZE).filter((row) => row.lane === 'new').length;
+// A DISCOVER find is `new` wherever it is placed, so LIKE WHAT I PLAY can still show some: it never shows more than BALANCED, and SOMETHING NEW shows more.
+const [nBalanced, nFamiliar, nNew] = ['balanced', 'familiar', 'new'].map(newPlaces);
+ok(nFamiliar <= nBalanced && nBalanced === 3 && nNew >= 6 && nNew > nBalanced, `the ranker fills the first screen by the assumption (new rows: balanced ${nBalanced}, like what I play ${nFamiliar}, something new ${nNew})`);
+same(rankFeed(input({ roles: rolesFor('balanced') })).map((row) => row.item.id), feed.map((row) => row.item.id), 'BALANCED is the feed as it was: the same rows in the same order');
+// The default is byte-for-byte today's feed: this fingerprint (rows, lanes, why-lines, screens) was taken from main before the assumptions existed (ff9ae3e6).
+const fingerprint = (rows) => [require('node:crypto').createHash('sha1').update(JSON.stringify(rows.map((row) => [row.item.id, row.lane, row.why, row.block]))).digest('hex'), rows.length];
+same(fingerprint(feed), ['ef4db7ee23895715eddb7b55deaaa4cd0b9d00ae', 184], 'with roles omitted the feed is exactly what it was before the assumptions (fingerprint taken from main)');
+same(fingerprint(rankFeed(input({ roles: rolesFor('balanced') }))), ['ef4db7ee23895715eddb7b55deaaa4cd0b9d00ae', 184], 'and BALANCED is that same feed');
+// The same for a person with nothing to go on, a signed-out visitor, and a row turned down, each fingerprinted on main (ff9ae3e6) before the assumptions existed.
+const coldNow = buildProfile({ ...SIGNALS, history: [], browser: { tags: {}, creators: {}, platforms: {} }, youtube: null, closeness: [] });
+const visitorNow = (roles) => rankFeed(input({ profile: coldNow, visitor: true, roles, people: [lane(PEOPLE.filter((row) => row.how === 'recommended').map((row) => ({ ...row, people: [{ id: 'anon:x', name: 'ANON' }] })))] }));
+for (const [name, make, want] of [
+  ['a signed-out visitor', (roles) => visitorNow(roles), ['65b2896f3f6256e4b4c79dd5dbb325c50caf11aa', 177]],
+  ['a person with nothing to go on', (roles) => rankFeed(input({ profile: coldNow, roles })), ['8e5bf51b75ca04fb3a094274f3c24c5f58198b9f', 185]],
+]) {
+  same(fingerprint(make(undefined)), want, `${name}: with roles omitted the feed is what it was on main`);
+  same(fingerprint(make(rolesFor('balanced'))), want, `${name}: and BALANCED is that same feed`);
+}
 ok([2, 6, 11].every((place) => first[place].lane === 'new'), `places 3, 7 and 12 are new to the person (${[2, 6, 11].map((place) => first[place].lane)})`);
 ok([2, 6, 11].every((place) => fitOf(first[place].item, profile) < 1 || DISCOVER.some((row) => row.id === first[place].item.id)), 'a new place holds something that does not fit yet, or a DISCOVER find');
 
@@ -239,6 +264,8 @@ ok(visitorFeed.slice(0, 12).filter((row) => row.lane !== 'reading' && row.item.t
 /* ------------------------------------------------------------------ NOT FOR ME pressed now, Shorts, duplicates */
 const pressed = first[0].item.id;
 const after = rankFeed(input({ dropped: (item) => item.id === pressed }));
+same(fingerprint(after), ['05bce3854089bb94bcdf62daedcb1786573c0cb6', 184], 'a row turned down: the feed is what it was on main (fingerprint taken before the assumptions)');
+same(fingerprint(rankFeed(input({ dropped: (item) => item.id === pressed, roles: rolesFor('balanced') }))), ['05bce3854089bb94bcdf62daedcb1786573c0cb6', 184], 'and BALANCED is that same feed');
 ok(!after.some((row) => row.item.id === pressed), 'NOT FOR ME pressed this visit takes the row out at once');
 const short = made('youtube', { creator: 'Physics Explained', title: 'Quantum in 30 seconds', durationSeconds: 30 });
 const long = made('youtube', { creator: 'Physics Explained', title: 'Quantum in 30 minutes', durationSeconds: 1800 });

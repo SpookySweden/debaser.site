@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore, type ReactNode } 
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { WINDOW_TITLE_BAR } from '../lib/ui/controls';
 import { explain, explainFrom, type Explanation } from '../lib/ui/explain';
+import { useTitleRows } from '../lib/ui/use-title-rows';
 import { useWindowDrag } from '../lib/ui/use-window-drag';
 import { WindowKey, WindowKeys } from './WindowKey';
 import {
@@ -98,6 +99,14 @@ type DockWindowProps = {
    * pointer-down, as the keys here do, or pressing it would start a drag.
    */
   titleKeys?: ReactNode;
+  /**
+   * Keys that sit right after the window's name rather than at the right end (the room window's VIS, CANVAS, REMOTE, DEVICES and
+   * CHAT, R1206-04), or on a row of their own under it in a window too narrow for one row (`use-title-rows.ts`). Each stops its
+   * own pointer-down, as `titleKeys` do.
+   */
+  titleAfter?: ReactNode;
+  /** The title line without its two ruled lines either side of the name: the name sits at the left (the room window, R1206-04). */
+  titleUnruled?: boolean;
   /** Half see-through, frame and all: for a window whose whole job is to change what is behind it (the AQUARIUM window). */
   seeThrough?: boolean;
   children: ReactNode;
@@ -221,6 +230,8 @@ export default function DockWindow({
   aboveBottomBar = false,
   headroom,
   titleKeys,
+  titleAfter,
+  titleUnruled = false,
   seeThrough = false,
   children,
 }: DockWindowProps) {
@@ -241,6 +252,8 @@ export default function DockWindow({
   }, [desktop, id]);
 
   const managed = desktop && live !== undefined && live.open;
+  const titleLine = useRef<HTMLDivElement>(null);
+  useTitleRows(titleLine, titleAfter !== undefined, managed ? live.rect.w : null);
   const grouped = managed && live.grouped;
 
   const closing = useRef(onClose);
@@ -344,11 +357,17 @@ export default function DockWindow({
       {/* `data-surface`: a CONSTITUTION's whole-window material reaches it (`app/theme/constitution.css`). */}
       <div data-surface="window" className={`frame bg-sun-pale flex ${managed ? 'h-full' : 'max-h-full'} flex-col`}>
         <div
+          ref={titleLine}
           {...titleHandlers}
-          className={`${WINDOW_TITLE_BAR} cursor-move touch-none select-none`}
+          className={`${WINDOW_TITLE_BAR} cursor-move touch-none select-none${titleUnruled ? ' title-unruled' : ''}`}
           title={grouped ? 'SHAKE WHILE DRAGGING TO DETACH' : status}
         >
           <span className="truncate">{title}</span>
+          {titleAfter === undefined ? null : (
+            <span className="title-after flex items-center gap-1" data-title-after>
+              {titleAfter}
+            </span>
+          )}
           <span className="flex items-center gap-2">
             {badge === undefined ? null : <span>{badge}</span>}
             <WindowKeys>

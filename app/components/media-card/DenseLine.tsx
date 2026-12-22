@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { PLATE } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import SplitKey from '../SplitKey';
+import WatchLaterKey from '../WatchLaterKey';
 import { KeptMark } from '../KeepOfflineKey';
 import { DATE_INK, KIND_LABELS, rowTitleId } from './card-parts';
 import { CardDetails, CardPlayers, TAGS_SHOWN, type RowModel } from './card-sections';
@@ -14,7 +15,7 @@ import { CardDetails, CardPlayers, TAGS_SHOWN, type RowModel } from './card-sect
  * No picture: the line is for scanning a long list. Every key is drawn, never revealed by a hover.
  */
 export default function DenseLine({ m }: { m: RowModel }) {
-  const { item, source, reading, kind, date, link, readable, opened, playHalf, queueHalf, detailsOpen, setDetailsOpen, infoKey, feedWhy, feedLane, barDrag } = m;
+  const { item, source, reading, kind, date, link, readable, opened, playHalf, queueHalf, detailsOpen, setDetailsOpen, infoKey, feedWhy, feedLane, barDrag, addresses } = m;
   const tags = (item.tags ?? []).filter((tag) => tag.trim() !== '');
   const from = reading ? (item.outlet ?? source) : source;
   return (
@@ -48,6 +49,7 @@ export default function DenseLine({ m }: { m: RowModel }) {
           ) : queueHalf !== null ? (
             <SplitKey label={`Queue "${item.title}"`} first={queueHalf} second={null} />
           ) : null}
+          <WatchLaterKey item={item} link={link} picture={addresses.thumb} />
           <button
             ref={infoKey}
             type="button"

@@ -9,7 +9,8 @@ import { useFeedLanes } from './use-feed-lanes';
 import { useLiveLane } from './use-live-lane';
 import { readingOpens, type Lane, type ReadingRow } from './feed-mix';
 import { buildProfile, strongestSpelled, type Profile } from './feed-profile';
-import { BLOCK_SIZE, rankFeed, type Person, type SharedRow } from './feed-rank';
+import { BLOCK_SIZE, rankFeed, rolesFor, sameKeyOf, type Assumption, type Person, type SharedRow } from './feed-rank';
+import { useCuratedHidden } from './curated-hidden';
 import { useFeedSignals, useStreamPool, type FeedPeopleSignals, type FiledThing } from './use-feed-signals';
 import { noteFirstBlock, readResting } from './passed-over';
 import { keepFirstPictures } from './first-pictures';
@@ -101,6 +102,19 @@ export function sharedInPool(pool: readonly WebStreamItem[], signals: FeedPeople
   return rows;
 }
 
+/** Whether Luke took a row out of the feed (curation/marks.ts), each row worked out once: the ranker asks about the same row many times. */
+function takenOutBy(hidden: ReadonlySet<string> | null): (item: WebStreamItem) => boolean {
+  if (hidden === null || hidden.size === 0) return () => false;
+  const known = new Map<string, boolean>();
+  return (item) => {
+    const before = known.get(item.id);
+    if (before !== undefined) return before;
+    const out = hidden.has(sameKeyOf(item));
+    known.set(item.id, out);
+    return out;
+  };
+}
+
 export type RankedFeedInput = {
   /** The plain stream under BEST MATCH with no filter: the only view the feed is ranked for. */
   on: boolean;
@@ -120,10 +134,14 @@ export type RankedFeedInput = {
   openedAt: number;
   /** Gives focus to a row by its id: the first new row after LOAD MORE. */
   focus(id: string): void;
+  /** The feed's assumption (feed-rank.ts `rolesFor`); balanced when not given. */
+  assumption?: Assumption;
+  /** False where the feed is only looked over (CURATE): its first screen then doesn't count as shown, so nothing is rested for it. */
+  shows?: boolean;
 };
 
 /** The default feed for this reader: null when it is not the view shown; the ranked rows, the screens shown, and BROWSER's laid among them. */
-export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, historyNow, taste, savedTaste, youtube, notForMe, openedAt, focus }: RankedFeedInput) {
+export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, historyNow, taste, savedTaste, youtube, notForMe, openedAt, focus, assumption = 'balanced', shows = true }: RankedFeedInput) {
   const { user, status: authStatus } = useAuth();
   const briefRows = useBrief(mixOn);
   const pool = useStreamPool(mixOn, hasRows ? 1 : 0);
@@ -139,6 +157,9 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
    * fix 1). What it was drawn with is then held for the visit, so a late answer never reshuffles rows already on screen.
    */
   const [mixGate, setMixGate] = useState(false);
+  // What Luke took out of the feed (curation/marks.ts): read with a short limit of its own, then held for the visit.
+  const curated = useCuratedHidden(mixOn);
+  const [mixCurated, setMixCurated] = useState<ReadonlySet<string> | null>(null);
   // The lives (SPEC-live-streams.md) are waited for too, so the LIVE places are on the first screens, but only up to
   // LIVE_WAIT_MS: lives come from outside sites. The history is never given up on.
   const [liveWaited, setLiveWaited] = useState(false);
@@ -147,7 +168,7 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
     const timer = window.setTimeout(() => setLiveWaited(true), LIVE_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, [mixOn, liveWaited]);
-  if (mixOn && !mixGate && pool !== null && history !== null && authStatus !== 'loading' && peopleSignals !== null && (liveLane !== null || liveWaited)) setMixGate(true);
+  if (mixOn && !mixGate && pool !== null && history !== null && authStatus !== 'loading' && peopleSignals !== null && curated !== null && (liveLane !== null || liveWaited)) setMixGate(true);
   const [mixProfile, setMixProfile] = useState<Profile | null>(null);
   const [mixHistory, setMixHistory] = useState<readonly HistoryRow[] | null>(null);
   const [mixVisitor, setMixVisitor] = useState<boolean | null>(null);
@@ -168,6 +189,7 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
       }),
     );
     setMixHistory(history ?? []);
+    setMixCurated(curated);
     setMixVisitor(authStatus !== 'signed-in');
   }
   // DISCOVER's catalogue is asked for the reader's strongest words as spelled (or their preset), once the profile is made.
@@ -185,6 +207,7 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
   const mixed = useMemo(() => {
     if (!mixOn) return null;
     if (!mixGate || mixProfile === null || pool === null) return [];
+    const takenOut = takenOutBy(mixCurated);
     return rankFeed<WebStreamItem>({
       pool,
       youtube: mixLanes.youtube ?? null,
@@ -197,14 +220,15 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
       profile: mixProfile,
       // A Short YouTube has confirmed is dropped here, so its place is filled rather than left a hole (WebRow hides it).
       // A live is never rested for being passed over: a channel watched here is what the LIVE places look for.
-      dropped: (item) => notForMe.has(keyOf('media', item.id)) || (item.live !== true && resting.has(item.id)) || hiddenShortNow(item),
+      dropped: (item) => notForMe.has(keyOf('media', item.id)) || (item.live !== true && resting.has(item.id)) || takenOut(item) || hiddenShortNow(item),
       now: openedAt,
       // One screen more than shown, so LOAD MORE knows there is more.
       maxBlocks: feedBlocks + 1,
+      roles: rolesFor(assumption),
     });
     // shortsSeen: ranked again when YouTube answers about a Short, so the dropped rule above reads the answer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mixOn, mixGate, mixProfile, pool, mixLanes, visitor, kindOpens, notForMe, resting, openedAt, feedBlocks, shortsSeen]);
+  }, [mixOn, mixGate, mixProfile, pool, mixLanes, visitor, kindOpens, notForMe, resting, openedAt, feedBlocks, shortsSeen, assumption, mixCurated]);
   const feedRows = useMemo(() => (mixed === null ? null : mixed.filter((row) => row.block < feedBlocks)), [mixed, feedBlocks]);
   /** How many screens are on screen now: a source that answers from here on joins below them. */
   const [drawnBlocks, setDrawnBlocks] = useState(0);
@@ -261,12 +285,12 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
   // Today's first block, noted once a visit in this browser: three days of being passed over rests a row for a week.
   const notedFirstBlock = useRef(false);
   useEffect(() => {
-    if (feedRows === null || notedFirstBlock.current || feedRows.length < BLOCK_SIZE) return;
+    if (!shows || feedRows === null || notedFirstBlock.current || feedRows.length < BLOCK_SIZE) return;
     notedFirstBlock.current = true;
     noteFirstBlock(feedRows.slice(0, BLOCK_SIZE).map(({ item }) => item.id), Date.now());
     // ...and its pictures, which the warm-up fetches before the next MEDIA (R1130-64 C, first-pictures.ts).
     void keepFirstPictures(feedRows.slice(0, BLOCK_SIZE).map(({ item }) => item));
-  }, [feedRows]);
+  }, [feedRows, shows]);
   /** LOAD MORE in the default feed: the next screens, already ranked; the first new row takes focus. */
   const moreFeed = () => {
     const next = mixed?.find((row) => row.block >= feedBlocks);
@@ -276,5 +300,6 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
     setFeedBlocks((blocks) => blocks + FEED_MORE_BLOCKS);
     if (next !== undefined) focus(next.item.id);
   };
-  return { mixed, feedRows, folded, fromBrowsing, moreFeed };
+  /** `ready`: everything the first screen waits for has answered, so an empty list is an answer and not a wait. */
+  return { mixed, feedRows, folded, fromBrowsing, moreFeed, ready: mixGate };
 }

@@ -199,6 +199,19 @@ export const MOCK_WEB_ITEMS: readonly WebItem[] = [
   }),
 ];
 
+/** So many more invented rows in the whole-stream read alone, each its own work by its own maker: a local drive's long feed (scripts/drive-media-curate.cjs sets it). */
+const MOCK_MORE = Number(process.env.NEXT_PUBLIC_WEB_MOCK_MORE) || 0;
+const MOCK_POOL: readonly WebItem[] =
+  MOCK_MORE === 0
+    ? MOCK_WEB_ITEMS
+    : [
+        ...MOCK_WEB_ITEMS,
+        ...Array.from({ length: MOCK_MORE }, (_, n): WebItem => {
+          const like = MOCK_WEB_ITEMS[n % MOCK_WEB_ITEMS.length];
+          return { ...like, id: `${like.platform}:more-${n}`, externalId: `more-${n}`, url: `${like.url}-more-${n}`, canonicalUrl: `${like.canonicalUrl}-more-${n}`, title: `MOCK MORE ${n}: one more invented item`, creator: `Mock Maker ${n}` };
+        }),
+      ];
+
 export const MOCK_WEB_SOURCES: readonly WebSource[] = [
   {
     id: 'mock-source-librivox',
@@ -245,9 +258,9 @@ export function getMockWebRepository(): WebRepository {
     // the Supabase repository reads them. A local drive's smaller pages (NEXT_PUBLIC_WEB_MOCK_PAGE) are LOAD MORE's alone.
     async listPool(max) {
       await mockWait();
-      if (MOCK_WEB_ITEMS.length > max || MOCK_MEDIA_ITEMS.length > max) throw new Error(POOL_TOO_BIG);
+      if (MOCK_POOL.length > max || MOCK_MEDIA_ITEMS.length > max) throw new Error(POOL_TOO_BIG);
       // Every copy is in hand: the siblings are the rows with a fingerprint (as mockGroup finds them for a page).
-      return assemblePool(MOCK_WEB_ITEMS, MOCK_WEB_ITEMS.filter((item) => dedupeKey(item) !== null), MOCK_MEDIA_ITEMS, max);
+      return assemblePool(MOCK_POOL, MOCK_POOL.filter((item) => dedupeKey(item) !== null), MOCK_MEDIA_ITEMS, max);
     },
     async searchItems({ query, from, cursor, limit, anyWord, oldestFirst }) {
       const direction: StreamDirection = oldestFirst ? 'asc' : 'desc';

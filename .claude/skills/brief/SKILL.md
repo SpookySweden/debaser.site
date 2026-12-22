@@ -70,6 +70,9 @@ explained before you read them (`npm run fm:drafts -- why <log>`, which falls ba
 10. Ask for the push word BEFORE verify:clean; then fetch, rebase, verify:clean, push with no pause. The STATE line
     rides in the next push, never alone.
 
+13. Test steps go to the fleet (`node scripts/fleet.cjs`), and you never pay to wait: `docs/sessions.md`, "The fleet, and never
+    paying to wait", rules 1 to 8. Hand over and stop at about 250k of conversation.
+
 ## Files you own
 <paths or folders; everything else is read-only for you. Shared files (app/globals.css, shared checks): your own
 block and assertions only>

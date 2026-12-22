@@ -170,4 +170,27 @@ step('a screen shape with no place of its own takes the last shape\'s place, fit
   assert.deepEqual(kept.v.personal.places.standard, { x: 310, y: 210, w: 600 }, 'and the change saves one for this shape');
 });
 
+step('UP NEXT beside a floating PERSONAL bar (S5): just above it, below when there is no room above, never over it or the dock', () => {
+  const big = { w: 1440, h: 900 };
+  const floor = 850; // the dock's top
+  const clear = (box, place, h) => {
+    const top = box.top ?? big.h - box.bottom - box.maxHeight;
+    const bottom = box.top !== undefined ? box.top + box.maxHeight : big.h - box.bottom;
+    assert.ok(bottom <= place.y || top >= place.y + h, 'over the bar: ' + JSON.stringify(box));
+    assert.ok(bottom <= floor && top >= TOP, 'over the dock or the top bar: ' + JSON.stringify(box));
+    assert.ok(box.left >= 0 && box.left + box.width <= big.w, 'off the side: ' + JSON.stringify(box));
+    assert.ok(box.maxHeight > 0);
+  };
+  const low = { x: 300, y: 600, w: 560 };
+  const above = f.besideBar(low, H, big, TOP, floor);
+  assert.equal(above.top, undefined, 'room above: it stands above');
+  assert.equal(big.h - above.bottom, low.y - 4, 'its foot just over the bar');
+  clear(above, low, H);
+  const high = { x: 0, y: TOP, w: 560 };
+  const below = f.besideBar(high, H, big, TOP, floor);
+  assert.equal(below.top, TOP + H + 4, 'no room above: just under it');
+  clear(below, high, H);
+  clear(f.besideBar({ x: 1440 - 500, y: 500, w: 500 }, H, big, TOP, floor), { y: 500 }, H);
+});
+
 console.log(`check-bar-float: ${steps} steps green`);

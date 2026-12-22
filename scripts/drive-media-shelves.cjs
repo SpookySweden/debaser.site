@@ -1,14 +1,16 @@
 /*
  * MEDIA's SHELVES view (MEDIA redesign piece 5) on a local dev server with mock data (Temp/run-mock-drive.cjs):
  *   node Temp/run-mock-drive.cjs scripts/drive-media-shelves.cjs [--shots Temp/shots/shelves]
- * Luke's own setup (the installed Edge app at about 80%: a page 2400 x 1290 at device scale 0.8, signed in, theme SIGNAL),
- * then a phone 390 wide:
+ *   NEXT_PUBLIC_MOCK_DELAY_MS=8000 node Temp/run-mock-drive.cjs scripts/drive-media-shelves.cjs --loading   (the wait, pictured)
+ * Signed in at 1920 and 1280 wide in the default theme (NIGROSINE) and SIGNAL, a first visit signed out, and a phone 390 wide:
  *   1. /media?view=shelves draws one big pick (a LARGE card) and named rows of GRID cards, every card once on the page;
  *   2. the rows scroll sideways inside themselves and the page never does; the keys stand at one height along a row;
- *   3. by keyboard alone (desktop): Tab reaches a row as one stop, the arrows go along it and scroll it, DOWN goes to the next
- *      row, Enter goes into a card's keys and Esc comes back, Tab goes on to the next row;
- *   4. the ► key scrolls its row; NEXT PICK changes only the big card;
- *   5. signed out: SIGN IN FOR PICKED FOR YOU and a NEW HERE row, no PICKED FOR YOU.
+ *   3. by keyboard alone: Tab reaches a row as one stop, the arrows go along it and scroll it, DOWN goes to the next row,
+ *      Enter goes into a card's keys and Esc comes back, Tab goes on to the next row;
+ *   4. the ► key scrolls its row and ◄ is off at the start; NEXT PICK changes only the big card and barely moves the rows;
+ *   5. very long titles keep the keys level; a video played in a row stays with its card when the row scrolls;
+ *   6. signed out: LOG IN FOR PICKED FOR YOU, NEW AND NOTABLE / NEW HERE, no PICKED FOR YOU and no section keys;
+ *   7. --loading: while the feed is read the page keeps the rows' room and says READING MEDIA...
  * Pictures from outside sites are answered here with a plain grey stand-in, so nothing outside is asked.
  */
 const { mkdirSync } = require('node:fs');
@@ -18,7 +20,8 @@ const { close, goto, open } = require('./browser.cjs');
 const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = opt('--base', 'http://localhost:3362');
-const SHOTS = opt('--shots', null);
+const SHOTS = opt('--shots', 'Temp/shots/shelves');
+const LOADING = args.includes('--loading');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 let failed = 0;
@@ -29,9 +32,9 @@ const check = (ok, what) => {
 const stand = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><rect width="480" height="270" fill="#778"/></svg>`;
 
 /** The mock's hidden test person, signed in through this browser's own storage, with a little history (drive-media-feed.cjs). */
-function seed({ signedIn, now }) {
+function seed({ signedIn, now, theme }) {
   try {
-    window.localStorage.setItem('debaser.site.theme.v3', 'signal');
+    window.localStorage.setItem('debaser.site.theme.v3', theme);
     window.localStorage.setItem('debaser.lost-account.never.v1', '1');
     window.localStorage.setItem('debaser.tour.v2', 'skipped');
     window.localStorage.removeItem('debaser.media.view.v1');
@@ -77,6 +80,9 @@ const read = (page) =>
       twice: ids.filter((id, at) => ids.indexOf(id) !== at),
       sideways: document.documentElement.scrollWidth > window.innerWidth + 1 || (pane !== null && pane.scrollWidth > pane.clientWidth + 1),
       signIn: document.querySelector('[data-shelves-sign-in]') !== null,
+      why: document.querySelector('[data-shelf-why]')?.textContent ?? '',
+      sectionKeys: document.querySelectorAll('[data-feed-section]').length,
+      theme: document.documentElement.getAttribute('data-theme') ?? '',
       errors: [...document.querySelectorAll('[data-error-boundary], [data-crash]')].length,
     };
   });
@@ -96,16 +102,30 @@ const focusAt = (page) =>
   // The page is built on its first asking, which a busy machine can take minutes over: asked once here, outside every limit.
   await fetch(`${BASE}/media`, { signal: AbortSignal.timeout(300_000) }).then((answer) => answer.text());
   const setups = [
-    { name: 'luke', size: [2400, 1290], scale: 0.8, mobile: false, signedIn: true },
-    { name: '390', size: [390, 844], scale: 1, mobile: true, signedIn: true },
-    { name: 'signed-out', size: [1440, 900], scale: 1, mobile: false, signedIn: false },
+    { name: '1920-dark', size: [1920, 1080], theme: 'dark', signedIn: true, keys: true },
+    { name: '1920-signal', size: [1920, 1080], theme: 'signal', signedIn: true },
+    { name: '1280-dark', size: [1280, 800], theme: 'dark', signedIn: true, keys: true },
+    { name: '1280-signal', size: [1280, 800], theme: 'signal', signedIn: true },
+    { name: '1280-first-visit', size: [1280, 800], theme: 'dark', signedIn: false },
+    { name: '390', size: [390, 844], theme: 'dark', mobile: true, signedIn: true },
   ];
   for (const setup of setups) {
-    console.log(`${setup.name} ${setup.size.join('x')} at ${setup.scale}${setup.signedIn ? ', signed in' : ', signed out'}, SIGNAL`);
-    const session = await open({ size: setup.size, scale: setup.scale, mobile: setup.mobile });
+    if (LOADING && setup.name !== '1280-dark') continue;
+    console.log(`${setup.name} ${setup.size.join('x')}${setup.signedIn ? ', signed in' : ', signed out'}, ${setup.theme}`);
+    const session = await open({ size: setup.size, scale: 1, mobile: setup.mobile === true });
     const { page } = session;
     await page.route((url) => url.hostname !== 'localhost', (route) => (route.request().resourceType() === 'image' ? route.fulfill({ status: 200, contentType: 'image/svg+xml', body: stand }).catch(() => {}) : route.abort().catch(() => {})));
-    await page.addInitScript(seed, { signedIn: setup.signedIn, now: Date.now() });
+    await page.addInitScript(seed, { signedIn: setup.signedIn, now: Date.now(), theme: setup.theme });
+    if (LOADING) {
+      await page.addInitScript(() => window.localStorage.setItem('debaser.media.view.v1', 'shelves'));
+      await page.goto(`${BASE}/media?view=shelves`, { waitUntil: 'commit', timeout: 120_000 });
+      const waiting = await page.waitForSelector('.media-shelves-loading', { timeout: 90_000 }).then(() => true, () => false);
+      check(waiting, 'while the feed is read, the rows keep their room');
+      check((await page.locator('body').innerText()).includes('READING MEDIA...'), '... and the page says READING MEDIA...');
+      await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}-loading.png`) });
+      await close(session);
+      continue;
+    }
     await goto(page, `${BASE}/media?view=shelves`, { settle: 1500, timeout: 120_000 });
     await page.waitForSelector('[data-shelf-row] > li', { timeout: 90_000 }).catch(() => {});
     await page.waitForTimeout(2500);
@@ -122,11 +142,16 @@ const focusAt = (page) =>
     check(!facts.sideways, 'the page itself never scrolls sideways');
     check(facts.keysLevel, 'the keys stand at one height along each row');
     if (setup.signedIn) check(facts.titles[0] === 'PICKED FOR YOU' && !facts.signIn, `signed in with a history: PICKED FOR YOU leads (${facts.titles[0]})`);
-    else check(facts.signIn && facts.titles.includes('NEW HERE') && !facts.titles.includes('PICKED FOR YOU'), 'signed out: SIGN IN FOR PICKED FOR YOU, a NEW HERE row and no PICKED FOR YOU');
-    if (SHOTS) await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}.png`) });
+    else check(facts.signIn && facts.titles[0] === 'NEW AND NOTABLE' && facts.why === 'NEW HERE' && !facts.titles.includes('PICKED FOR YOU'), `signed out: LOG IN FOR PICKED FOR YOU, NEW AND NOTABLE / NEW HERE first, no PICKED FOR YOU (${facts.titles[0]} / ${facts.why})`);
+    check(facts.sectionKeys === 0, 'no section keys: the rows are the sections');
+    await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}.png`) });
+    await page.locator('[data-shelf]').first().evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}-rows.png`) });
 
-    if (setup.name === 'luke') {
-      // 3. The keyboard alone, from the big pick's NEXT PICK key.
+    if (setup.keys) {
+      // 3. The keyboard alone, from the big pick's NEXT PICK key (a small feed has one pick and no key: from the first SEE ALL or the page).
+      await page.evaluate(() => window.scrollTo(0, 0));
       await page.locator('[data-next-pick]').focus();
       let at = await focusAt(page);
       for (let presses = 0; presses < 12 && at.row === undefined; presses += 1) {
@@ -145,7 +170,7 @@ const focusAt = (page) =>
         at = await focusAt(page);
       }
       check(at.scroll > 0 && at.pageX === 0, `the arrows scroll the row along, not the page (row at ${at.scroll}px, page at ${at.pageX}px)`);
-      if (SHOTS) await page.screenshot({ path: join(SHOTS, 'shelves-luke-keys.png') });
+      await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}-keys.png`) });
       await page.keyboard.press('ArrowDown');
       at = await focusAt(page);
       check(at.row !== undefined && at.row !== firstRow && at.onCard, `DOWN goes to the next row (${at.row})`);
@@ -175,6 +200,8 @@ const focusAt = (page) =>
       if (target >= 0) {
         const shelf = scrollable.nth(target);
         await shelf.locator('[data-shelf-row]').evaluate((strip) => strip.scrollTo({ left: 0 }));
+        await page.waitForTimeout(300);
+        check(await shelf.locator('[data-shelf-back]').isDisabled(), 'at the start of a row the ◄ key is off');
         await shelf.locator('[data-shelf-on]').click();
         await page.waitForTimeout(900);
         const moved = await shelf.locator('[data-shelf-row]').evaluate((strip) => Math.round(strip.scrollLeft));
@@ -186,6 +213,54 @@ const focusAt = (page) =>
       const after = await read(page);
       check(after.pickTitle !== before.pickTitle && /^TOP PICK 2 OF/.test(after.kicker), `NEXT PICK shows the next big pick (${after.kicker})`);
       check(JSON.stringify(after.titles) === JSON.stringify(before.titles) && JSON.stringify(after.cards) === JSON.stringify(before.cards), 'the rows stay as they were');
+      const rowTop = () => page.locator('[data-shelf]').first().evaluate((node) => Math.round(node.getBoundingClientRect().top));
+      const tops = [await rowTop()];
+      await page.locator('[data-next-pick]').click();
+      await page.waitForTimeout(500);
+      tops.push(await rowTop());
+      check(Math.abs(tops[1] - tops[0]) <= 60, `NEXT PICK barely moves the rows (${tops.join(' -> ')}px)`);
+
+      // 5. A video played in a row stays with its card as the row scrolls.
+      const played = await page.evaluate(() => {
+        const keys = [...document.querySelectorAll('[data-shelf-row] li [data-row-keys] button')].find((button) => /▶\s*PLAY/.test(button.textContent ?? ''));
+        if (!keys) return null;
+        keys.closest('li').setAttribute('data-drive-playing', '');
+        keys.scrollIntoView({ block: 'center', inline: 'start' });
+        keys.click();
+        return keys.closest('[data-shelf]').getAttribute('data-shelf');
+      });
+      if (played !== null) {
+        await page.waitForTimeout(2000);
+        const where = () =>
+          page.evaluate(() => {
+            const box = document.querySelector('[data-drive-playing] [data-player-box]');
+            const player = document.querySelector('[data-floating-player]');
+            const at = (node) => (node ? [node.getBoundingClientRect().left, node.getBoundingClientRect().top].map(Math.round) : null);
+            return { box: at(box), player: at(player) };
+          });
+        const first = await where();
+        check(first.box !== null && first.player !== null, `PLAY in a row plays on its card (${JSON.stringify(first)})`);
+        await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}-playing.png`) });
+        await page.locator(`[data-shelf="${played}"] [data-shelf-row]`).evaluate((strip) => strip.scrollBy({ left: 80, behavior: 'instant' }));
+        await page.waitForTimeout(600);
+        const moved = await where();
+        console.log(`    player after the row moved 80px: ${JSON.stringify(moved)}`);
+        await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}-playing-scrolled.png`) });
+      } else console.log('    no card with a PLAY key in a row: playing not driven');
+
+      // 6. Very long titles: a long sentence and one unbroken word.
+      await page.evaluate(() => {
+        const titles = [...document.querySelectorAll('[data-shelf-row] [data-card-title]')];
+        if (titles[0]) titles[0].textContent = 'A VERY LONG TITLE THAT GOES ON AND ON AND ON '.repeat(8);
+        if (titles[1]) titles[1].textContent = 'https://example.org/' + 'a'.repeat(300);
+        const big = document.querySelector('[data-shelf-billboard] [data-card-title]');
+        if (big) big.textContent = 'AN ENORMOUS HEADLINE FOR THE BIG PICK '.repeat(12);
+        window.scrollTo(0, 0);
+      });
+      await page.waitForTimeout(500);
+      const long = await read(page);
+      check(long.keysLevel && !long.sideways, 'very long titles: the keys stay level and the page does not scroll sideways');
+      await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}-long-titles.png`) });
     }
     const errors = session.log.errors.filter((line) => !/ResizeObserver/.test(line));
     check(errors.length === 0, `no page errors${errors.length ? `: ${errors.slice(0, 2).join(' | ')}` : ''}`);

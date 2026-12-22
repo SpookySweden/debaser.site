@@ -373,9 +373,32 @@ S.AUTO.on = false;
 
   const PHASE_MOMENTS = { open: 0.01, pbh: 0.05, dark: 0.15, friction: 0.33, horizon: 0.7, pointb: 0.88 };
   const shots = {};
+  // UV1b (2026-12-19): a dwarf galaxy sparkles or sits dim in inks of its own (cyclical/dwarfs.ts; check-dwarfs.cjs holds how). Each moment
+  // is drawn three ways: as it is, the dwarfs off (the pictures as they were before them, pinned below), and every dwarf painted one ink.
+  const DW = require(path.join(OUT, 'cyclical/dwarfs.js'));
+  const MARK = E.pixel(255, 0, 254);
+  const undwarfed = {};
   for (const [id, f] of Object.entries(PHASE_MOMENTS)) {
     assert.equal(C.phaseAt(f).id, id, `${f} is in ${id}`);
     shots[id] = picture(f);
+    DW.DWARFS.on = false;
+    undwarfed[id] = picture(f);
+    DW.DWARFS.on = true;
+    const { dwarfInk } = DW;
+    DW.dwarfInk = () => MARK;
+    const painted = picture(f);
+    DW.dwarfInk = dwarfInk;
+    const own = new Set([...shots[id].state.matterLut, ...shots[id].state.gooLut, HOLE, 0]);
+    let strays = 0;
+    let inked = 0;
+    shots[id].pixels.forEach((p, i) => {
+      if (p !== undwarfed[id].pixels[i] && painted.pixels[i] === undwarfed[id].pixels[i]) strays += 1;
+      if (painted.pixels[i] === MARK && !own.has(p)) inked += 1;
+    });
+    assert.equal(strays, 0, `${id}: every cell the dwarfs change is a dwarf's (${strays} are not)`);
+    // (A dwarf's own ink is the matter's.)
+    shots[id].count.other -= inked;
+    shots[id].count.matter += inked;
     if (process.env.CYCLICAL_SHOW) console.log(`  ${id} ${f}: ${JSON.stringify(shots[id].count)} ${fnv(shots[id].pixels)}`);
     // (UV3a: a feeding or blazing hole's ring, glare and jets are lit in the meal's own colour: allowed only where a hole is feeding.)
     const rails = shots[id].state.rails;
@@ -446,7 +469,12 @@ S.AUTO.on = false;
   // Push 3: OPEN and PBH are drawn small (the new cycle spreading out of the zoom), and the goo's tones are softer.
   // GL6b re-pinned dark, friction and horizon (CYCLICAL, 2026-12-18): the picture spreads (k 1.42, 2.37, 2.30 at 0.15, 0.33, 0.7), with the dark matter's far light placed spread;
   // before: dark 9702172, friction 7362938e, horizon 1c593f19. With SPREAD.on false they are the old ones exactly; open, pbh and pointb are untouched.
-  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '2ed8d65a', horizon: 'd6a55952', pointb: 'f7ebe199' };
+  // UV1b re-pinned friction and horizon (DWARFS, 2026-12-19): the dwarf galaxies sparkle blue-white and sit dim once spent: 365 and 60 cells, every one a
+  // dwarf's (claimed above). With DWARFS.on false all six are the old ones exactly (UNDWARFED); open, pbh, dark (nothing burns yet) and pointb (nothing
+  // left) are untouched with them on too. Looked at dark, friction and horizon, off beside on (Temp/cyclical/dwarf-pins.cjs).
+  const UNDWARFED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '2ed8d65a', horizon: 'd6a55952', pointb: 'f7ebe199' };
+  for (const id of Object.keys(UNDWARFED)) assert.equal(fnv(undwarfed[id].pixels), UNDWARFED[id], `${id}: with the dwarfs off the picture is the one it was before them`);
+  const PINNED = { ...UNDWARFED, friction: '397b88c9', horizon: '8ff0595c' };
   const drawnNow = Object.fromEntries(Object.keys(PINNED).map((id) => [id, fnv(shots[id].pixels)]));
   if (JSON.stringify(drawnNow) !== JSON.stringify(PINNED)) console.log('pinned now:', JSON.stringify(drawnNow));
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
@@ -719,6 +747,8 @@ S.AUTO.on = false;
     // On the same frame in every pane, and never in one at POINT B: drawn just before a pulse and at its middle, with nothing
     // moved between (no step), so the only change is the pulse. The main timeline at about 0.61: its panes at about 0.61, 0.86
     // (POINT B), 0.11 (DARK MATTER, no hole has mass yet) and 0.36.
+    // (UV1b, 2026-12-19: the dwarfs off, or their sparkle would change the sky between the three moments too.)
+    DW.DWARFS.on = false;
     {
       const target = base + 0.62 * minutes * 60_000;
       const pulseAt = C.CYCLE_EPOCH + S.realmStart(Math.floor((target - C.CYCLE_EPOCH) / S.REALM.slot));
@@ -760,6 +790,8 @@ S.AUTO.on = false;
         assert.ok(before.every((p, j) => p === quiet[j]), `PARALLEL ${parallel}: under reduced motion the realm does not pulse (the still frame drawn at a pulse's middle is the resting sky)`);
       }
     }
+
+    DW.DWARFS.on = true;
 
     // PBH SPREAD through the knob: wide makes more big black holes (20 or more at POINT B) and an earlier web than narrow.
     for (const n of [4, 17, 24, 30]) {

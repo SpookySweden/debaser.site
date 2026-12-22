@@ -6,6 +6,7 @@ import { explain } from '../lib/ui/explain';
 import { swapBars } from '../lib/ui/bar-layout';
 import AboveAnchor from './AboveAnchor';
 import { barGripKey, toggleBarFloat } from './BarsFoot';
+import { requestCarry } from '../lib/ui/bar-carry-store';
 import { WindowKey } from './WindowKey';
 
 /**
@@ -48,6 +49,7 @@ export function BarHalf({
   carry,
   swap,
   floating,
+  sendTo,
   onHide,
   onSettings,
   headKeys,
@@ -64,6 +66,8 @@ export function BarHalf({
   swap: boolean;
   /** The bar is plucked off the foot and floats: its keys say DOCK, and its name takes the arrow keys. */
   floating: boolean;
+  /** The other bar, when both are in use: the key that sends what is playing across to it (step 4). */
+  sendTo: 'personal' | 'room' | null;
   onHide: () => void;
   onSettings: () => void;
   /** Where the bar's first key stands, for the folded stream's arrow (`--music-key-left`). */
@@ -98,6 +102,17 @@ export function BarHalf({
             says={floating ? 'Puts the bar back on the foot of the screen.' : 'Lifts the bar off the foot so it floats like a window.'}
             more="You can also pick a bar up by its name and drag it. A floating bar keeps its place; its arrow keys move it."
           />
+          {sendTo !== null ? (
+            <SymbolKey
+              glyph="⇥"
+              onClick={() => requestCarry(name, sendTo)}
+              aria-label={`Send what is playing here to the ${sendTo === 'room' ? 'room' : 'personal'} bar`}
+              title={`Send it to the ${sendTo === 'room' ? 'room' : 'personal'} bar`}
+              data-bar-send-media=""
+              says={`Sends what is playing on this bar to the ${sendTo === 'room' ? 'room' : 'personal'} bar.`}
+              more="You can also drag the bar's picture or title across to the other bar. A swap offers UNDO for 8 seconds."
+            />
+          ) : null}
           {swap ? (
             <SymbolKey
               glyph="⇄"

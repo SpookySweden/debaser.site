@@ -79,6 +79,9 @@ async function bringVisitorQueue(session: OwnRoomSession): Promise<void> {
   await browser.writePlayback(room.id, { currentEntryId: null, positionSeconds: 0, isPlaying: false });
 }
 
+/** The id of the video last put on the PERSONAL bar: the keeper ignores its end even after its own effect has run again. */
+let personalVideoId: string | null = null;
+
 export default function MusicRoomKeeper() {
   const { user, status } = useAuth();
   const player = useMusicPlayer();
@@ -281,7 +284,9 @@ export default function MusicRoomKeeper() {
       if (room.isPlaying !== bar.playing) bar.steer(room.isPlaying);
       return;
     }
-    // A video: the same one on this device's screen, playing or paused as the room says.
+    // A video: the same one on this device's screen, playing or paused as the room says. Not over a video on the PERSONAL bar: that one is
+    // the person's own, and the room's screen is its own window's (SPEC-player-bars.md, step 5).
+    if (screen?.bar === 'personal') return;
     if (screen?.id !== `own:${on.id}`) {
       const shown = floatingForLink(on.link, `own:${on.id}`, window.location.origin);
       if (shown === null) return;
@@ -447,10 +452,15 @@ export default function MusicRoomKeeper() {
 
   useEffect(() => {
     if (session === null || roomId === null) return;
+    // A video on the PERSONAL bar (SPEC-player-bars.md, step 5) is that bar's own: never handed to your room, and its end moves nothing in it.
     const onStart = () => {
       // Each PLAY once, including one pressed while your room was still being read (list 4, ./lib/watch/row-handoff.ts).
       const entry = takeUnhandledPlay(floatingState().entry);
       if (entry === null) return;
+      if (entry.bar === 'personal') {
+        personalVideoId = entry.id;
+        return;
+      }
       // With no connection a kept video (the keep swapped in its own copy, keep-play.ts) plays here in the floating player:
       // your room can't be reached, and its screen would ask the platform (SPEC-listen-offline.md push 2).
       if (entry.player.kind === 'file' && entry.player.src.startsWith('blob:') && !onlineNow()) {
@@ -480,7 +490,8 @@ export default function MusicRoomKeeper() {
     const offStart = subscribeToFloating(onStart);
     // A PLAY pressed before your room was read (a moment on the live site) is handed over now it is.
     onStart();
-    const offEnd = onFloatingEnded(() => {
+    const offEnd = onFloatingEnded((id) => {
+      if (id === personalVideoId) return;
       if (now.current.room !== null || now.current.playing) return;
       if (waitForLead()) return;
       const next = takeNext();

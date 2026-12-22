@@ -1,0 +1,97 @@
+import { createHash } from 'node:crypto';
+import { appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+/**
+ * Where the pictures SERVER finds are kept: a folder of small WebP files named after what is in them (so one picture used by ten
+ * stories is one file), and a list of notes, one line each, saying which item has which picture or when to look again. No table: the
+ * notes are only ever what could be found again (THUMBNAILS plan 5.5). SERVER ONLY.
+ */
+
+export type Method = 'share-page' | 'freesound';
+export type Note = {
+  id: string;
+  method: Method;
+  at: number;
+  /** The copy's name, when one was found. */
+  key?: string;
+  /** How many looks so far found none, and when to look again (null: never). */
+  tries?: number;
+  next?: number | null;
+};
+
+const DAY = 24 * 3_600_000;
+/** Reading leaves the feed within a month; a long read that is still there is simply found again. */
+const KEPT_FOR = 45 * DAY;
+/** About 15 KB each, so at most some 300 MB. */
+const NOTES_MOST = 20_000;
+export const KEY = /^[0-9a-f]{32}$/;
+
+/** SERVER's folder, unless `MEDIA_PICTURES_DIR` names another; a dev server keeps its own, away from the live one. */
+export function picturesDir(env: Record<string, string | undefined> = process.env): string {
+  return env.MEDIA_PICTURES_DIR || (env.NODE_ENV === 'production' ? 'I:\\DEBASER\\media-pictures' : path.join(/* turbopackIgnore: true */ tmpdir(), 'debaser-media-pictures'));
+}
+
+export type PictureStore = {
+  notes: Map<string, Note>;
+  /** How many different items a copy belongs to. */
+  uses(key: string): number;
+  write(note: Note): Promise<void>;
+  put(copy: Uint8Array): Promise<string>;
+  get(key: string): Promise<Buffer | null>;
+  /** Methods switched off by name, one a line, in `off.txt` in the folder: no rebuild needed. */
+  off(): Promise<Set<string>>;
+};
+
+/** Opens the folder, making it if it isn't there. Throws when it can't (the drive is missing): then nothing is looked for. */
+export async function openStore(dir: string, now: () => number = Date.now): Promise<PictureStore> {
+  const at = (...parts: string[]) => path.join(/* turbopackIgnore: true */ dir, ...parts);
+  const list = at('notes.ndjson');
+  await mkdir(at('files'), { recursive: true });
+  const read = new Map<string, Note>();
+  let lines = 0;
+  for (const line of (await readFile(list, 'utf8').catch(() => '')).split('\n')) {
+    if (line === '') continue;
+    lines += 1;
+    try {
+      const note = JSON.parse(line) as Note;
+      if (typeof note.id === 'string' && typeof note.at === 'number' && (note.key === undefined || KEY.test(note.key))) read.set(note.id, note);
+    } catch {
+      // A line cut short by a power cut: that item is looked for again.
+    }
+  }
+  const notes = new Map([...read.values()].filter((note) => now() - note.at < KEPT_FOR).sort((a, b) => a.at - b.at).slice(-NOTES_MOST).map((note) => [note.id, note]));
+  const counts = new Map<string, number>();
+  for (const { key } of notes.values()) if (key !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
+
+  // The list is written again, shorter, once most of its lines are old news; copies no note names go with it, never one made today.
+  if (lines > 500 && lines > notes.size * 2) {
+    await writeFile(`${list}.new`, [...notes.values()].map((note) => `${JSON.stringify(note)}\n`).join(''));
+    await rename(`${list}.new`, list);
+    for (const name of await readdir(at('files'))) {
+      if (counts.has(name.replace(/\.webp$/, ''))) continue;
+      const age = now() - (await stat(at('files', name)).catch(() => ({ mtimeMs: now() }))).mtimeMs;
+      if (age > DAY) await rm(at('files', name), { force: true });
+    }
+  }
+
+  return {
+    notes,
+    uses: (key) => counts.get(key) ?? 0,
+    async write(note) {
+      const before = notes.get(note.id)?.key;
+      if (before !== undefined) counts.set(before, (counts.get(before) ?? 1) - 1);
+      if (note.key !== undefined) counts.set(note.key, (counts.get(note.key) ?? 0) + 1);
+      notes.set(note.id, note);
+      await appendFile(list, `${JSON.stringify(note)}\n`);
+    },
+    async put(copy) {
+      const key = createHash('sha256').update(copy).digest('hex').slice(0, 32);
+      await writeFile(at('files', `${key}.webp`), copy);
+      return key;
+    },
+    get: (key) => (KEY.test(key) ? readFile(at('files', `${key}.webp`)).catch(() => null) : Promise.resolve(null)),
+    off: async () => new Set((await readFile(at('off.txt'), 'utf8').catch(() => '')).split(/\s+/).filter((word) => word !== '')),
+  };
+}

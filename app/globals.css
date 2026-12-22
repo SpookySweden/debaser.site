@@ -2565,7 +2565,9 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
    along a row. A card is a little under a GRID column wide, so the edge of the next one shows there is more. The padding is
    room for the focus ring, which a scrolling strip would otherwise cut. */
 [data-media-density] .media-grid.media-shelf,
-.media-grid.media-shelf {
+[data-media-density] .media-shelves-loading > .media-grid,
+.media-grid.media-shelf,
+.media-shelves-loading > .media-grid {
   grid-template-columns: none;
   grid-template-rows: repeat(7, auto);
   grid-auto-flow: column;
@@ -2591,7 +2593,19 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
 
 /* The big pick: a LARGE card with a wider picture, its words beside it. */
 .media-billboard [data-card-thumb] {
-  width: min(55%, calc(var(--spacing) * 200));
+  width: min(50%, calc(var(--spacing) * 180));
+}
+
+/* The pick's words stay short beside its picture, so NEXT PICK hardly moves the rows below. */
+.media-billboard [data-card-title] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.media-billboard .line-clamp-6 {
+  -webkit-line-clamp: 3;
 }
 
 @media (max-width: 639px) {
@@ -2969,6 +2983,49 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
   :is(.title-line, .title-bar, .title-bar-inactive, .window-title-bar, .window-title-bar-inactive) > :first-child {
     min-width: 0;
     text-align: center;
+  }
+
+  /* The room window's title line (Luke, 2026-12-06, R1206-04: "remove also the ----"): no rules, the name at the left, the
+     room's own keys right after it (`.title-after`), and the window's keys at the right end, the second rule's place kept
+     as a clear gap between them. Hidden, not see-through: DITHERED, BEVEL and RISOGRAPH draw that rule their own way
+     (theme/constitution.css), as a band, a groove or dots. */
+  .title-unruled::before {
+    display: none;
+  }
+
+  .title-unruled::after {
+    visibility: hidden;
+  }
+
+  /* The name is whole while there is room, and gives way down to a dozen letters or so (a shorter one is never cut). */
+  .title-unruled > :first-child {
+    flex: 1000 0 --spacing(32);
+    max-width: max-content;
+    text-align: left;
+  }
+
+  .title-line > .title-after {
+    order: 0;
+  }
+
+  /* A window too narrow for that (measured, lib/ui/use-title-rows.ts): the name and the window's own keys keep the first row, so
+     those are always inside the window and in its top corner, and the room's keys take the row under it. */
+  .title-line[data-title-rows='2'] {
+    flex-wrap: wrap;
+    row-gap: --spacing(1);
+  }
+
+  .title-line[data-title-rows='2'] > .title-after {
+    order: 3;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+  }
+
+  /* The one key with words of any length, `[ PAGE: some.long.address ]`: cut short rather than run under the window's keys. */
+  .title-after [data-seen-together] {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* On a phone a title with extras gets two rows: `——— TITLE ———` across the top, the count or the
@@ -4178,6 +4235,18 @@ html[data-theme='signal'] .title-line {
 /* The foot stretches every child of a bar body to the body's height; the words for the keys are one short line, not a panel. */
 .bars-foot > .bars-slot > [data-bar-body] > .bars-key-hint {
   height: auto;
+}
+/* The missing bar's space, open for a carried card (step 4): named, dashed, the foot's own height. */
+.bars-space {
+  display: grid;
+  height: 100%;
+  min-height: calc(var(--spacing) * 24);
+  place-content: center;
+  gap: var(--spacing);
+  border: var(--border-width-line) dashed var(--color-ink);
+  background: var(--color-sun-pale);
+  color: var(--color-ink);
+  text-align: center;
 }
 .bars-resize {
   position: absolute;

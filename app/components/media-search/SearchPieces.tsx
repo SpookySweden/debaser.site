@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { FIELD_TIGHT } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
-import { SORT_PICKS, chipsOf, clearedChips, readAsLine, withAddedAuthor } from '../../lib/web/search-panel';
+import { SORT_PICKS, chipsOf, clearedChips, readAsLine, withAddedAuthor, type SearchChip } from '../../lib/web/search-panel';
 import { LANGUAGE_OPTIONS, SOURCE_OPTIONS, TYPE_OPTIONS, authorsOf, parseWebSearch, sortOf, sourceGroups, sourceWord, withFilter } from '../../lib/web/web-filters';
 import { FILTER_KEY, FILTER_KEY_ON } from '../WebFilterFold';
 
@@ -30,8 +30,8 @@ export function ReadAsLine({ box }: { box: string }) {
  * The active filters as removable chips: one press removes one filter (the words and the others stay), CLEAR ALL removes them all.
  * Always shown while any filter is set, with the workspace shut or open, so the reader can see why the results changed.
  */
-export function SearchChips({ box, onBox }: { box: string; onBox: (next: string) => void }) {
-  const chips = chipsOf(box);
+export function SearchChips({ box, onBox, chips: given, cleared }: { box: string; onBox: (next: string) => void; /** A screen that reads its bar its own way (the QUEUE window's TYPE words) hands its chips and what CLEAR ALL leaves. */ chips?: readonly SearchChip[]; cleared?: string }) {
+  const chips = given ?? chipsOf(box);
   if (chips.length === 0) return null;
   return (
     <ul aria-label="Active filters" data-search-chips className="flex flex-wrap items-center gap-1 py-1">
@@ -44,7 +44,7 @@ export function SearchChips({ box, onBox }: { box: string; onBox: (next: string)
       ))}
       {chips.length > 1 ? (
         <li>
-          <button type="button" onClick={() => onBox(clearedChips(box))} className={FILTER_KEY} data-chips-clear {...explain('Takes every filter out and searches again, keeping the words.', 'The same as RESET FILTERS.')}>
+          <button type="button" onClick={() => onBox(cleared ?? clearedChips(box))} className={FILTER_KEY} data-chips-clear {...explain('Takes every filter out and searches again, keeping the words.', 'The same as RESET FILTERS.')}>
             [ CLEAR ALL ]
           </button>
         </li>

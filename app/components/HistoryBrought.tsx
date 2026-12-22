@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type DragEvent } from 
 import { ARRANGE_BY, ARRANGE_WORDS, KIND_WORDS, showChips, showIsAll, toggled, type ArrangeBy, type LineKind, type LineSource, type Show } from '../lib/history/visits/arrange';
 import { clearRule, eraseVisits, readLearn, readRules, ruleSite, setLearn, visitsChanged, visitsFor } from '../lib/history/visits/client';
 import { runImport, summaryWords, type ImportProgress, type ImportSummary } from '../lib/history/visits/import-run';
+import { forgetWords } from '../lib/history/visits/account-guards';
 import { SOURCE_WORDS, type BroughtSource, type SiteRule } from '../lib/history/visits/types';
 import { PLATE, PLATE_PRESSED, FIELD_TIGHT } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
@@ -159,7 +160,7 @@ export function BringIn({ canKeep, held, signedOut }: { canKeep: boolean; held: 
             {SOURCES_IN.some((source) => (held[source] ?? 0) > 0) ? (
               <div className="flex flex-wrap items-center gap-1" data-history-bring-erase>
                 {SOURCES_IN.filter((source) => (held[source] ?? 0) > 0).map((source) => (
-                  <button key={source} type="button" onClick={() => void erase(source)} onBlur={() => setConfirming(null)} className={PLATE} data-history-erase-source={source} {...explain(`Erases the ${SOURCE_WORDS[source].toLowerCase()} lines you brought in.`, 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
+                  <button key={source} type="button" onClick={() => void erase(source)} onBlur={() => setConfirming(null)} className={PLATE} data-history-erase-source={source} {...explain(`Erases the ${SOURCE_WORDS[source].toLowerCase()} lines you brought in${source === 'youtube' ? ', and every YouTube video on your Watch Later' : ''}.`, 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
                     {confirming === source ? `[ YES, ERASE ${SOURCE_WORDS[source]} ]` : `[ ERASE ${SOURCE_WORDS[source]} ]`}
                   </button>
                 ))}
@@ -269,7 +270,7 @@ export function SiteKeys({ site, onDone }: { site: string; onDone: (words: strin
     }
     setConfirming(false);
     const gone = await ruleSite(site, 'forget');
-    onDone(gone === null ? 'COULD NOT DO THAT. TRY AGAIN.' : `${site.toUpperCase()} FORGOTTEN: ${gone} LINES ERASED, AND NONE TAKEN AGAIN.`);
+    onDone(gone === null ? 'COULD NOT DO THAT. TRY AGAIN.' : forgetWords(site, gone.gone, gone.later));
   };
   const dontLearn = async () => {
     const done = await ruleSite(site, 'dont-learn');
