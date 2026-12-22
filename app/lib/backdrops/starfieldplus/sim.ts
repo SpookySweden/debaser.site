@@ -6,10 +6,11 @@ import { addBodies } from './draw-added';
 import { drawBehind } from './draw-behind';
 import { drawBodies, hearAir } from './draw-bodies';
 import { scratch } from './draw-lists';
+import { drawWell } from './draw-added';
 import { skySoundMeters, spaceSoundMeters } from './draw-dust';
 import { drawGas } from './draw-gas';
 import { listHoles } from './draw-holes';
-import { drawLast } from './draw-last';
+import { drawBracket, drawLast } from './draw-last';
 import { openFrame, openSystems } from './draw-open';
 import { drawSystems } from './draw-systems';
 import { pressSky } from './hands-picks';
@@ -80,6 +81,10 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   // FOUR WAYS OF SEEING: WEIGHT has no light in it: a chart of what weighs, from the places just listed.
   if (SEEING.layer === 'weight') {
     weighGalaxy(all);
+    // (Marks, not light: the bracket round the sun you follow, and the rings of a hand that pulls.)
+    const { w, h } = state;
+    drawBracket(all, (x, y, ink) => { if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = ink; });
+    if (all.sb.touched) drawWell(state, pixels, all.white);
     for (let n = 0; n < all.drawn; n += 1) if (scratch.kind[n] === 1 && scratch.system[n] === all.visiting && scratch.which[n] === all.visiting * 16 + all.followedPlanet + 1) hearAir(all, n);
     return;
   }

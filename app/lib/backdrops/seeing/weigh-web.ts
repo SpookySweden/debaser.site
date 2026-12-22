@@ -14,12 +14,14 @@ import { along, eyeOf } from './layers';
 export const SLICE = { ms: 2, now: (): number => performance.now() };
 /** How far the view may move (cells), or the cycle go on (a share), before the sheet is laid again. */
 const STALE = { cells: 0.5, f: 1 / 6000 };
+/** The whole universe's sheet: its cells across, and how far the cycle goes on before another is laid. */
+const BASE = { across: 420, f: 1 / 60 };
 const TONES = 24;
 /** Coming in, the map thins out as a galaxy's own weight takes over (`weigh.ts`), as the web's own light does. */
 const THINS = { from: 12, to: 36 };
 
 type Laid = { sheet: Sheet; w: number; h: number; s: number; cx: number; cy: number; f: number; /** Cells of the screen a cell of it is. */ of: number };
-type Kept = { shown: Laid | null; next: Laid; making: Generator<void, void> | null; seen: number };
+type Kept = { shown: Laid | null; next: Laid; making: Generator<void, void> | null; /** The whole universe's sheet, coarse, going round: shown wherever the view's own has not come to yet (rolling out, or back after a while). */ base: Laid | null; nextBase: Laid; ofBase: boolean };
 const KEPT = new WeakMap<object, Kept>();
 const newLaid = (): Laid => ({ sheet: newSheet(), w: 0, h: 0, s: 0, cx: 0, cy: 0, f: -1, of: 1 });
 
@@ -39,11 +41,22 @@ export function weightInks(palette: Palette, ground: number): Uint32Array {
 
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
+/** A place on a thing that goes round, from its start. */
+const round = (v: number, span: number): number => { const at = v - span * Math.floor(v / span); return at < span ? at : 0; };
 /** The shortest way round a thing that goes round (the universe does, both ways). */
 const near = (d: number, span: number): number => d - span * Math.round(d / span);
 /** One more slice of it, begun when the view or the web has moved on. */
 function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState): void {
   const { shown } = kept;
+  if (kept.making === null) {
+    // (Something to show at once comes first, then the whole universe's, then the view's own, finer.)
+    if (shown !== null && (kept.base === null || Math.abs(kept.base.f - rails.f) > BASE.f)) {
+      const [gw, gh] = [BASE.across, Math.round((BASE.across * H) / W)];
+      Object.assign(kept.nextBase, { w: gw, h: gh, s: gw / W, cx: 0, cy: 0, f: rails.f, of: 1 });
+      kept.making = layingSheet(kept.nextBase.sheet, gw, gh, gw / W, gh / H, 0, 0, cycle, rails, true);
+      kept.ofBase = true;
+    }
+  }
   if (kept.making === null) {
     const same = shown !== null && shown.of === 1 && shown.w === w && shown.h === h && Math.abs(shown.s / view.s - 1) < 1e-3 && Math.hypot(near(shown.cx - view.cx, W), near(shown.cy - view.cy, H)) * view.s < STALE.cells && Math.abs(shown.f - rails.f) < STALE.f;
     if (same) return;
@@ -57,6 +70,13 @@ function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, ra
   do {
     if (kept.making.next().done === true) {
       kept.making = null;
+      if (kept.ofBase) {
+        kept.ofBase = false;
+        const old = kept.base;
+        kept.base = kept.nextBase;
+        kept.nextBase = old ?? newLaid();
+        return;
+      }
       const was = kept.shown;
       kept.shown = kept.next;
       kept.next = was ?? newLaid();
@@ -75,7 +95,7 @@ export type Mass = { x: number; y: number; r: number; hole: boolean };
 export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerView, z: number, cycle: Cycle, rails: RailState, palette: Palette, groundGiven: number, share: number, still: boolean, each: (put: (x: number, y: number, r: number, hole: boolean) => void) => void): void {
   const ground = groundGiven === 0 ? pixel(0, 0, 0) : groundGiven;
   let kept = KEPT.get(cycle);
-  if (kept === undefined) KEPT.set(cycle, (kept = { shown: null, next: newLaid(), making: null, seen: 0 }));
+  if (kept === undefined) KEPT.set(cycle, (kept = { shown: null, next: newLaid(), making: null, base: null, nextBase: newLaid(), ofBase: false }));
   const tones = weightInks(palette, ground);
   const there = share * (z <= THINS.from ? 1 : Math.max(0, 1 - Math.log(z / THINS.from) / Math.log(THINS.to / THINS.from)));
   if (there > 0.01) {
@@ -94,16 +114,23 @@ export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerV
       const [dx, dy] = [Math.round(view.cx * view.s) & 3, Math.round(view.cy * view.s) & 3];
       const most = TONES - 1;
       const gain = there * TONES;
+      const { base } = kept;
+      const [baseX, baseY] = base === null ? [0, 0] : [base.w / W, base.h / H];
       for (let y = 0; y < h; y += 1) {
-        const v = (y0 + y * step) | 0;
-        if (v < 0 || v >= gh) continue;
+        const v = Math.floor(y0 + y * step);
+        const off = v < 0 || v >= gh;
+        if (off && base === null) continue;
         const from = v * gw;
+        const down = base === null ? 0 : Math.floor(round(view.cy + (y + 0.5 - h / 2) / view.s, H) * baseY) * base.w;
         const row = y * w;
         const dither = ((y + dy) & 3) << 2;
         for (let x = 0; x < w; x += 1) {
-          const u = (x0 + x * step) | 0;
-          if (u < 0 || u >= gw) continue;
-          const n = (sheet[from + u] * gain + (BAYER4[dither | ((x + dx) & 3)] + 0.5) / 16 - 0.5) | 0;
+          const u = Math.floor(x0 + x * step);
+          let thick = 0;
+          if (!off && u >= 0 && u < gw) thick = sheet[from + u];
+          else if (base !== null) thick = base.sheet.sheet[down + Math.floor(round(view.cx + (x + 0.5 - w / 2) / view.s, W) * baseX)];
+          else continue;
+          const n = (thick * gain + (BAYER4[dither | ((x + dx) & 3)] + 0.5) / 16 - 0.5) | 0;
           if (n > 0) pixels[row + x] = tones[n > most ? most : n];
         }
       }

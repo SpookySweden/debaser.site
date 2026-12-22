@@ -133,6 +133,13 @@ export function drawFlashes(state: StarState, pixels: Uint32Array, colourOf: (he
     }
     dottedRing(pixels, w, h, where.sx, where.sy, r, mix(black, colourOf(f.heat), (1 - k) * 0.9));
   }
+  drawWell(state, pixels, white);
+}
+/** The hand's own pull on things (POWERS): its rings, drawing in. */
+export function drawWell(state: StarState, pixels: Uint32Array, white: number): void {
+  const { w, h, camera, sb } = state;
+  const black = pixel(0, 0, 0);
+  const own = state.ruler.of >= 0 && state.ruler.g !== 1;
   if (sb.well !== null) {
     if (own) seenPlace(state, sb.well, at);
     else seenAt(state, sb.well.x, sb.well.y, sb.well.z, at);

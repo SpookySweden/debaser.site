@@ -1,6 +1,7 @@
 import { pixel, type Palette } from '../engine';
-import type { AddBodies } from '../starfieldplus/draw-added';
-import { drawnBy, drawnLast, scratch } from '../starfieldplus/draw-lists';
+import { listDots, type AddBodies } from '../starfieldplus/draw-added';
+import { LOOSE_FROM, dotAt, drawnBy, drawnLast, farPick, scratch } from '../starfieldplus/draw-lists';
+import { BIGGEST_DISC } from '../starfieldplus/lensing';
 import { farNow } from '../starfieldplus/faraway';
 import type { Portrait } from '../starfieldplus/portrait';
 import { along, eyeOf } from './layers';
@@ -93,6 +94,8 @@ export function weighGalaxy(f: AddBodies): void {
   if (rough.length !== gw * gh) [rough, was] = [new Float32Array(gw * gh), new Float32Array(gw * gh)];
   if (steps.length !== w * h) steps = new Uint8Array(w * h);
   const s = scratch;
+  // (A hole near by is no bigger than the picture has it, `draw-bodies.ts`: what is behind it, and what a click reaches, go by this too.)
+  if (f.holesShown > 0) for (let n = 0; n < drawn; n += 1) if (s.kind[n] === 3 && (s.which[n] <= 0 || s.rad[n] <= LOOSE_FROM)) s.rad[n] = Math.min(s.rad[n], BIGGEST_DISC);
   // The sun you are at, and its worlds and moons.
   let sun = -1;
   for (let n = 0; n < drawn; n += 1) if (s.kind[n] === 0 && s.which[n] === visiting) sun = n;
@@ -268,6 +271,14 @@ export function weighGalaxy(f: AddBodies): void {
     const [r, g, b] = along(scale, t);
     return pixel(Math.round(r * 255 * much), Math.round(g * 255 * much), Math.round(b * 255 * much));
   };
+  // The far suns, each a weight too small for a ring, and the small things that go about: a dot, where each is drawn.
+  const put = (x: number, y: number, ink: number): void => { if (x >= 0 && x < w && y >= 0 && y < h) pixels[(y | 0) * w + (x | 0)] = ink; };
+  const farSun = inkOf(0.75, 0.6);
+  for (let n = 0; n < farPick.n; n += 1) put(farPick.sx[n], farPick.sy[n], farSun);
+  if (state.dots) {
+    const small = inkOf(0.4, 0.6);
+    for (let n = listDots(state, state.dots, w, h, () => small, small, f.rf, f.gearG) - 1; n >= 0; n -= 1) pixels[dotAt[n]] = small;
+  }
   const order = s.order;
   order.length = drawn;
   for (let n = 0; n < drawn; n += 1) order[n] = n;

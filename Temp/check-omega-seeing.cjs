@@ -229,16 +229,27 @@ function claimsOf(L) {
     claim(14, `a hand that slides the web slides the map at once (${(same / of).toFixed(2)} of it where it should be)`, same / of > 0.85);
     // Over the universe's edge (its places go round): the map goes with the view, and is not a whole universe behind.
     const edge = { ...view, cx: 2 / view.s, s: view.s * 2 };
-    // (Twice: the first may only end what was begun for another view.)
+    // (A few times: the first may only end what was begun for another view, the next lays the whole universe's.)
     Q.SLICE.now = () => 0;
-    lookAt(edge);
-    lookAt(edge);
+    for (let k = 0; k < 4; k += 1) lookAt(edge);
     Q.SLICE.now = () => (ticks += 100);
     const before = Uint32Array.from(px);
     px.fill(0);
     lookAt({ ...edge, cx: RR.W - 1 / edge.s });
+    // (Five cells on: cell for cell the same fine map, not the coarse one that lies under it.)
     const lit = (c) => c.reduce((n, one) => n + (one !== 0 ? 1 : 0), 0);
-    claim(14, `sliding over the universe's edge keeps the map (${lit(before)} cells, then ${lit(px)})`, lit(before) > 300 && lit(px) > lit(before) * 0.7);
+    let [on, both] = [0, 0];
+    for (let y = 0; y < wh; y += 1) for (let x = 5; x < ww; x += 1) { const [a, b] = [before[y * ww + x - 5], px[y * ww + x]]; if (a === 0 && b === 0) continue; both += 1; if ((a === 0) === (b === 0)) on += 1; }
+    claim(14, `sliding over the universe's edge slides the map (${(on / both).toFixed(2)} of it where it should be)`, lit(before) > 300 && on / both > 0.85);
+    // Rolled out: what the view's own sheet has not come to yet is there all the same, from the whole universe's.
+    const close = { ...view, s: view.s * 4 };
+    Q.SLICE.now = () => 0;
+    for (let k = 0; k < 4; k += 1) lookAt(close);
+    Q.SLICE.now = () => (ticks += 100);
+    lookAt(view);
+    let sides = 0;
+    for (let y = 0; y < wh; y += 1) for (let x = 0; x < ww; x += 1) if ((x < 30 || x >= ww - 30) && px[y * ww + x] !== 0) sides += 1;
+    claim(14, `rolled out, the map fills the screen at once (${sides} cells at its sides)`, sides > 0.05 * 60 * wh);
     // Motion off, there is one picture: the map is whole in it.
     Q.SLICE.now = () => (ticks += 100);
     const only = RR.makeCycle(RR.CYCLICAL_SEED, 3, { detail: 'low' });
@@ -434,6 +445,19 @@ function pictured(L, scene) {
       O.omegaEngine.render = render;
       claim(7, 'back, no layer is left on', (shown('heat'), Y.SEEING.layer === 'off') && !V.surveying(p.state));
     }
+    // WEIGHT marks every far sun a click finds.
+    {
+      const lists = L.of('starfieldplus/draw-lists.ts');
+      draw('weight');
+      const px = Uint32Array.from(p.pixels);
+      const suns = lists.farStarsDrawn();
+      // (The one ink most of them have, and next to nothing else has: a chart's own tone would be all over it.)
+      const inks = suns.map(([, x, y]) => px[(y | 0) * p.env.w + (x | 0)]);
+      const ink = inks.reduce((best, c) => (inks.filter((o) => o === c).length > inks.filter((o) => o === best).length ? c : best), inks[0]);
+      const marked = suns.filter(([, x, y]) => px[(y | 0) * p.env.w + (x | 0)] === ink).length;
+      const cells = px.reduce((n, c) => n + (c === ink ? 1 : 0), 0);
+      claim(14, `WEIGHT has a mark where a far sun can be clicked (${marked} of ${suns.length}, ${cells} cells of that ink)`, suns.length > 20 && marked > suns.length * 0.7 && cells <= suns.length);
+    }
     // At the galaxy's great hole, whose light and streams keep colours of their own.
     p.act(O.TO_HEART ?? 'toheart');
     const g = p.sky();
@@ -470,6 +494,8 @@ const PLANTS = [
   { name: 'the end lit', part: 14, file: 'cyclical/sim.ts', from: '    if (weighs) weighLight(', to: '    if (weighs && w < 0) weighLight(', scene: 'ends' },
   { name: 'the opening lit', part: 14, file: 'cyclical/sim.ts', from: "  if (SEEING.layer === 'weight') weighLight(", to: "  if (SEEING.layer === 'weight' && w < 0) weighLight(", scene: 'ends' },
   { name: 'no wind in WEIGHT', part: 14, file: 'starfieldplus/sim.ts', from: ' hearAir(all, n);', to: ' void n;', scene: 'eye' },
+  { name: 'nothing past the view\'s own sheet', part: 14, file: 'seeing/weigh-web.ts', from: '      const { base } = kept;', to: '      const base = null as Laid | null;' },
+  { name: 'far suns not marked', part: 14, file: 'seeing/weigh.ts', from: 'n < farPick.n; n += 1) put', to: 'n < 0; n += 1) put', scene: 'galaxy' },
   { name: 'the map laid in one go', part: 14, file: 'seeing/weigh-web.ts', from: '} while (SLICE.now() - from < SLICE.ms);', to: '} while (true);' },
   { name: 'the map left behind by a hand', part: 14, file: 'seeing/weigh-web.ts', from: '(near(view.cx - shown.cx, W) * shown.s) / shown.of + gw / 2', to: 'gw / 2' },
   { name: 'snow hot', part: 12, file: 'seeing/looking.ts', from: 'white: 0.16, vellum', to: 'white: 0.9, vellum' },
