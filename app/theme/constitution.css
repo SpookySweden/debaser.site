@@ -96,8 +96,8 @@ html[data-constitution='glass'][data-theme='clementine'] { --con-glass-fill: 81%
 html[data-constitution='glass'][data-theme='signal'] { --con-glass-fill: 75%; }
 /* EDITORIAL is print: its glass has square corners and throws no soft shadow. */
 html[data-constitution='glass'][data-theme='editorial'] { --con-glass-fill: 77%; --con-glass-halo: var(--color-sun-pale); --con-glass-radius: 0px; --con-glass-radius-small: 0px; --con-glass-shadow: 0 0 0 transparent; }
-/* EDITORIAL's own default is solid paper (Luke, 2026-12-22): until the reader presses a material themselves, no
-   background shows through it or greys it. Pressing LIQUID GLASS gives the see-through amount above. */
+/* EDITORIAL's own default is solid paper (Luke, 2026-12-22): until the reader presses LIQUID GLASS themselves, no
+   background shows through it or greys it. That press gives the see-through amount above. */
 html[data-constitution='glass'][data-theme='editorial']:not([data-constitution-chosen]) { --con-glass-fill: 100%; --con-glass-page: 100%; --con-glass-sheen: transparent; }
 
 /* The keyboard's ring keeps its strength (R1201-13). Clear glass would leave the ring against whatever moves behind it

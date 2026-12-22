@@ -152,6 +152,16 @@ install();
   assert.equal(doc.dataset.constitutionChosen, '', 'and <html> says so at once');
   assert.ok('data-constitution-chosen' in paint(), 'and before the first paint of the next visit');
   dispose();
+  // Another material chosen is not LIQUID GLASS: a profile's borrowed glass stays solid for that reader.
+  stored.set('debaser.site.constitution.v2', 'bevel');
+  assert.ok(!('data-constitution-chosen' in paint()), 'a stored BEVEL does not mark LIQUID GLASS as chosen at the first paint');
+  const other = fresh('lib/ui/constitution-slot.js');
+  const page = root();
+  const done = other.initConstitution(page);
+  other.wearConstitution('glass');
+  assert.equal(page.dataset.constitution, 'glass', 'a borrowed glass is worn');
+  assert.equal(page.dataset.constitutionChosen, undefined, 'and it is not the reader\'s choice');
+  done();
   stored.clear();
   const sheet = fs.readFileSync('app/theme/constitution.css', 'utf8');
   assert.match(sheet, /html\[data-constitution='glass'\]\[data-theme='editorial'\]:not\(\[data-constitution-chosen\]\) \{[^}]*--con-glass-fill: 100%; --con-glass-page: 100%;/, "EDITORIAL's unchosen glass is solid");

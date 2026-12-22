@@ -129,11 +129,25 @@ export function subscribeToConstitutionFallback(listener: () => void): () => voi
   return () => query?.removeEventListener?.('change', listener);
 }
 
+/** A material pressed that this browser would not keep (storage blocked or full): it still counts for this visit. */
+let unkept: ConstitutionId | null = null;
+
 /**
- * Whether the reader has pressed a material themselves (or their account holds one). The default is worn without being
- * chosen, and EDITORIAL draws its own default solid (Luke, 2026-12-22): `<html data-constitution-chosen>` is how the
- * stylesheet tells the two apart.
+ * Whether the reader has chosen LIQUID GLASS themselves (a press, or their account holds it). It is also the default, worn
+ * without being chosen, and EDITORIAL draws that default solid (Luke, 2026-12-22): `<html data-constitution-chosen>` is
+ * how the stylesheet tells the two apart. Another material chosen is not this one: a borrowed glass (a profile's look)
+ * stays solid for that reader.
  */
+function choseGlass(): boolean {
+  if (unkept !== null) return unkept === 'glass';
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === 'glass';
+  } catch {
+    return false;
+  }
+}
+
+/** Whether any material is stored: a press on the one already worn changes nothing only then. */
 function hasChoice(): boolean {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -152,7 +166,7 @@ export function wornConstitution(id: ConstitutionId): ConstitutionId {
 export function initConstitution(root: HTMLElement = document.documentElement): () => void {
   const apply = () => {
     root.dataset.constitution = wornConstitution(worn ?? slot.state().id);
-    if (hasChoice()) root.dataset.constitutionChosen = '';
+    if (choseGlass()) root.dataset.constitutionChosen = '';
     else delete root.dataset.constitutionChosen;
   };
 
@@ -196,8 +210,10 @@ export function setConstitution(id: ConstitutionId): void {
   // Kept before anything is told, so what draws from it reads the choice.
   try {
     window.localStorage.setItem(STORAGE_KEY, id);
+    unkept = null;
   } catch {
     // It still applies for this visit; it just will not be remembered.
+    unkept = id;
   }
   if (same) for (const listener of wornListeners) listener();
   else slot.set({ id });
@@ -215,7 +231,7 @@ export function constitutionBootScript(): string {
     JSON.stringify(DEFAULT_CONSTITUTION),
     ';try{',
     `var c=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});`,
-    `if(${JSON.stringify(CONSTITUTIONS.map((constitution) => constitution.id))}.indexOf(c)>=0){b=c;document.documentElement.setAttribute("data-constitution-chosen","")}`,
+    `if(${JSON.stringify(CONSTITUTIONS.map((constitution) => constitution.id))}.indexOf(c)>=0)b=c;if(c==="glass")document.documentElement.setAttribute("data-constitution-chosen","");`,
     '}catch(e){}',
     'try{',
     `if((window.matchMedia&&matchMedia(${JSON.stringify(CONTRAST_QUERY)}).matches)`,
