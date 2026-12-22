@@ -45,3 +45,18 @@ one (most one or two, the best six), 14 had none. Each is the planet nearest its
 - NOT proved: speed. check-cyclical-dive is over its limit on this machine for `main` too (95th 12.25 ms against 12; this branch 14.98 in one run each), so it needs
   a run alone at home. Not looked at: the live site, HOME's name plate, phones.
 - Left over: the throwaway branch `fleet/WHITE-mxyy2ncx`. GitHub refused to delete it from here (403).
+
+# Soft snow (Luke: "Yes, softer snow")
+Left: the mend with snow at its full white. Right: soft snow, the same frozen moment. Taken in a real browser as the first four were.
+- `7-soft-snow-near.jpg`: low over the snow, on the ground, and low over a world whose land is its own colour (green here).
+- `8-soft-snow-from-orbit.jpg`: from space, where snow stays white beside the clouds.
+
+What changed: near the ground, snow the sun reaches has 0.71 to 0.77 of white's light (it had about 0.9), by turning a pale blue, not grey. Its shaded side is as it was
+and stays clearly darker. From orbit it has 0.82 or more. It eases from one to the other on the way down. The patches of ice lying in snow are held a little too, close
+up only: otherwise they would now be the brightest thing there. Nothing else in the sky or on the ground moved.
+- `Temp/check-terrain-snow.cjs` (new) holds it, with seven planted faults, each seen red.
+- Pinned pictures: three of the 22 in `Temp/terrain-eye-others.json` moved (s1p1, s3p1, s5p0: they have snow or ice in view) and are pinned again. Read first: with the
+  softening switched off all 22 match the old pins, so only its colour moved, no ground.
+- Not touched, for the coordinator to know: SALT flats close up are as light as snow was (about 0.9).
+- The two heaviest views to time: a clear day over snow at 1.02 radii (the cell-by-cell ground at its widest), and the way down from 1.8 to 1.05 radii over a
+  temperate world, where the snow's colours are worked out anew each frame (twelve colours, nothing per cell).
