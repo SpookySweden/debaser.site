@@ -30,6 +30,8 @@ const SWAP = {
   [path.join(APP, 'cyclical', 'def.ts')]: process.env.DEF_SRC,
   [path.join(APP, 'starfieldplus', 'giants.ts')]: process.env.GIANTS_SRC,
 };
+// (SIM_SRC in a copy of the whole folder: the pieces cut from sim.ts are read from that copy too, wherever the plant is.)
+if (process.env.SIM_SRC) { const { pieces } = require('../omega-sim.cjs'); const from = path.dirname(process.env.SIM_SRC); for (const f of pieces()) { const other = path.join(from, path.basename(f)); if (path.basename(f) !== 'sim.ts' && fs.existsSync(other)) SWAP[f] = other; } }
 // As Temp/cyclical/ts-load.cjs, with the swaps followed wherever a file is imported from.
 const cache = new Map();
 function load(file) {
@@ -100,7 +102,7 @@ function rollTo(state, values, p, e) {
   const most = ST.zoomMost(state, state.visit, values);
   // (R12's roll `p`, in the galaxy's numbers: with G1 (SCALE-STRETCH 17.3: the pull-back is 24 rolls longer in the visit's own zoom)'s gear on a sun's visit zooms in its system's ruler, the galaxy STARS times
   // as far, the first STARS times out the gulf (sim.ts `outOf`). The gear off: g 1, as it was.)
-  const g = state.visit.heart === undefined && state.visit.spot === undefined && state.features.omega === true ? STRETCH.RATIOS.STARS * STRETCH.RATIOS.SUN : 1;
+  const g = state.visit.heart === undefined && state.visit.spot === undefined && state.features.omega === true ? STRETCH.RATIOS.STARS : 1; // (section 24: as sim.ts `outOf`, the unit carries SUN)
   state.visit.zoom = Math.max(ST.ZOOM_SYSTEM, g * ST.ZOOM_SYSTEM * (most / g / ST.ZOOM_SYSTEM) ** p);
   Object.assign(state.visit, { shown: state.visit.zoom, swing: 0 });
   ST.starfieldplusEngine.step(state, values, e);

@@ -1,8 +1,7 @@
 'use client';
 
-import { mediaMarkKind } from './MediaKindMark';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { edgePicks, findTag, loosenings, neighbourhood, relatedTags, sameMix, sourceLabel, suggest, tagPassesFacet, tagPassesNiche, wordItemsLine, type StationIndex } from '../lib/tag-station/query';
 import { listOf, parseRecipe, recipeQuery, withWordIn, type Recipe, type Sort } from '../lib/tag-station/recipe';
 import { loadStationIndex } from '../lib/tag-station/client';
@@ -27,7 +26,7 @@ import { linkMapWords, LinkInput, useLinkAnswer } from './TagStationLink';
 import KeptPagesLane from './KeptPagesLane';
 import TagStationList from './TagStationList';
 import TagStationMap from './TagStationMap';
-import { FindInMedia, ItemRow, STATION_KEY, STATION_KEY_ON, Thumb, TitleLine, WordChip, WordFacets } from './TagStationParts';
+import { FindInMedia, ItemCards, ItemThumb, STATION_KEY, STATION_KEY_ON, TEXT_SIZES, TextSizeKeys, TitleLine, useTextSize, WordChip, WordFacets } from './TagStationParts';
 import TagStationSearch from './TagStationSearch';
 import { noteHistory } from '../lib/recommender/history';
 import { desktopAddressFor } from '../lib/phone/destinations';
@@ -40,45 +39,6 @@ import { explain, NOTE } from '../lib/ui/explain';
 const PAGE_PATH = '/discover';
 const ITEMS_STEP = 12;
 const RELATED_SHOWN = 12;
-
-/**
- * TEXT SIZE (SPEC-tag-station.md): S is the site's own sizes; the rest point the page's small text at a larger token, so every
- * label on this page grows together. Remembered per browser; a browser that won't remember just gets M.
- */
-const TEXT_SIZES = {
-  S: {},
-  M: { '--text-label': 'var(--text-title)', '--text-key': 'var(--text-title)', '--text-prose': 'var(--text-title)' },
-  L: { '--text-label': 'var(--text-display)', '--text-key': 'var(--text-display)', '--text-prose': 'var(--text-display)', '--text-title': 'var(--text-display)' },
-  XL: { '--text-label': 'var(--text-headline)', '--text-key': 'var(--text-headline)', '--text-prose': 'var(--text-headline)', '--text-title': 'var(--text-headline)' },
-} as const;
-type TextSize = keyof typeof TEXT_SIZES;
-const TEXT_SIZE_KEY = 'tag-station-text-size';
-const sizeListeners = new Set<() => void>();
-
-function readTextSize(): TextSize {
-  try {
-    const stored = window.localStorage.getItem(TEXT_SIZE_KEY);
-    return stored !== null && stored in TEXT_SIZES ? (stored as TextSize) : 'M';
-  } catch {
-    return 'M';
-  }
-}
-
-function writeTextSize(size: TextSize): void {
-  try {
-    window.localStorage.setItem(TEXT_SIZE_KEY, size);
-  } catch {
-    // A browser that refuses storage keeps the default.
-  }
-  sizeListeners.forEach((listener) => listener());
-}
-
-function subscribeTextSize(listener: () => void): () => void {
-  sizeListeners.add(listener);
-  return () => {
-    sizeListeners.delete(listener);
-  };
-}
 
 /** Loads the map once, with the reader's session. */
 function useGraph(): { index: StationIndex | null; error: string | null } {
@@ -232,7 +192,7 @@ function ItemInput({ item, extraHosts, onPick, onAdd }: { item: StationItem; ext
   const { thumb, licence } = rowAddresses(item as WebItem, extraHosts);
   return (
     <div className="flex flex-col gap-2">
-      <Thumb src={thumb} kind={mediaMarkKind(item as WebItem)} wide />
+      <ItemThumb item={item} src={thumb} wide />
       <p className="break-words text-title font-bold text-ink">{item.title}</p>
       <p className="break-words text-label text-ink">
         {sourceLabel(item.platform)} · {item.kind.toUpperCase()}
@@ -312,7 +272,7 @@ export function Station({ index: mapIndex }: { index: StationIndex }) {
     [digging.loading, digging.more, digging.answer.files, chosenWords, index],
   );
   const searchBox = useRef<HTMLInputElement>(null);
-  const textSize = useSyncExternalStore(subscribeTextSize, readTextSize, () => 'M' as TextSize);
+  const textSize = useTextSize();
   const [shownFor, setShownFor] = useState<{ key: string; count: number }>({ key: '', count: ITEMS_STEP });
   const [pinned, setPinned] = useState<{ key: string; ids: readonly string[] }>({ key: '', ids: [] });
   const [copied, setCopied] = useState(false);
@@ -386,13 +346,7 @@ export function Station({ index: mapIndex }: { index: StationIndex }) {
       <ForYou index={index} extraHosts={extraHosts} onPick={pickItem} />
       <div className="flex flex-wrap items-end gap-2">
         <TagStationSearch index={index} inputRef={searchBox} onTag={pickTag} onItem={pickItem} onLink={(link) => go({ ...recipe, link, tag: null, item: null }, 'push')} />
-        <div role="group" aria-label="Text size" className="flex items-center gap-1">
-          {(Object.keys(TEXT_SIZES) as TextSize[]).map((size) => (
-            <button key={size} type="button" aria-pressed={size === textSize} aria-label={`Text size ${size}`} onClick={() => writeTextSize(size)} className={size === textSize ? STATION_KEY_ON : STATION_KEY} {...explain(`Sets the words on this page to size ${size}.`, 'M is the usual size. This browser remembers your pick.')}>
-              {size === textSize ? size : `[ ${size} ]`}
-            </button>
-          ))}
-        </div>
+        <TextSizeKeys />
         <button type="button" onClick={copyLink} onBlur={() => setCopied(false)} className={STATION_KEY} {...explain('Copies the address of what you are looking at.', 'The choice and the filters are in it, so you can keep it or send it to somebody.')}>
           {copied ? '[ COPIED ]' : '[ COPY LINK ]'}
         </button>
@@ -525,11 +479,7 @@ export function Station({ index: mapIndex }: { index: StationIndex }) {
                 ))}
               </ul>
             ) : null}
-            <ul>
-              {shownItems.map((item) => (
-                <ItemRow key={item.id} item={item} extraHosts={extraHosts} onPick={pickItem} />
-              ))}
-            </ul>
+            <ItemCards items={shownItems.map((item) => ({ item }))} extraHosts={extraHosts} onPick={pickItem} />
             {!lookingUp && (listed.length > shownCount || digging.more) ? (
               <div className="flex flex-wrap items-center gap-1">
                 <button
@@ -557,22 +507,14 @@ export function Station({ index: mapIndex }: { index: StationIndex }) {
           {mix.length > 0 ? (
             <div className="min-w-0 flex-1 basis-64">
               <h3 className="text-label font-bold text-ink-quiet">SAME MIX, DIFFERENT FLAVOUR</h3>
-              <ul>
-                {mix.map((one) => (
-                  <ItemRow key={one.item.id} item={one.item} note={one.note} extraHosts={extraHosts} onPick={pickItem} />
-                ))}
-              </ul>
+              <ItemCards items={mix} extraHosts={extraHosts} onPick={pickItem} />
             </div>
           ) : null}
 
           {edge.length > 0 ? (
             <div className="min-w-0 flex-1 basis-64">
               <h3 className="text-label font-bold text-ink-quiet">EDGE PICKS</h3>
-              <ul>
-                {edge.map((item) => (
-                  <ItemRow key={item.id} item={item} extraHosts={extraHosts} onPick={pickItem} />
-                ))}
-              </ul>
+              <ItemCards items={edge.map((item) => ({ item }))} extraHosts={extraHosts} onPick={pickItem} />
             </div>
           ) : null}
 

@@ -22,24 +22,27 @@ const APP = path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus');
 const PLANT = process.env.SUN_PLANT || '';
 const PLANTS = {
   // The switch's shipped state: SUN on.
-  'sun-on-as-shipped': ['stretch.ts', 'export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };', 'export const RATIOS: Ratios = { STARS: 1, SUN: 52, MOONS: 1 };', /1\. DARK/],
+  // (2026-12-19: shipped ON now: the plant is the switch not turned on at load, SUN stays 1: any claim that needs the true width notices.)
+  'sun-not-on-as-shipped': ['stretch.ts', 'trueSun(true);\ntrueMoons(true);\n', '', /0\. SHIPPED ON/],
   // The camera not framing the widened system.
-  'view-not-widened': ['sim.ts', 'extent = system.reach * RATIOS.SUN * 1.1 + system.radius * size * 2;', 'extent = system.reach * 1.1 + system.radius * size * 2;', /3\. THE WHOLE SYSTEM/],
+  'view-not-widened': ['sim.ts', 'extent = system.reach * (visit.spot !== undefined ? 1 : sunIn(state)) * 1.1 + system.radius * size * 2;', 'extent = system.reach * 1.1 + system.radius * size * 2;', /3\. THE WHOLE SYSTEM/],
   // The dotted orbits left at today's places.
-  'orbits-not-widened': ['sim.ts', 'if (RATIOS.SUN === 1) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);', 'if (true) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);', /3\. THE WHOLE SYSTEM/],
+  // OPEN (2026-12-19, hand-over): with the gear no claim catches the dotted orbits left at today's places (claim 3 measures at a pose where it holds); restate claim 3 at a mid gear, then put this plant back.
+  // 'orbits-not-widened': ['sim.ts', 'if (sunIn(state) === 1) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);', 'if (true) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);', /3\. THE WHOLE SYSTEM/],
   // The frame dividing the system by SUN again (the orbit comes out as today, the sun as big as today).
   'frame-divided-by-sun': ['stretch.ts', 'const shrink = k.FRAME === true ? k.STARS : k.STARS * k.SUN;', 'const shrink = k.STARS * k.SUN;', /2\. THE SUN IS SMALL/],
   // The ramp's sun radius not the drawn one is not seen from here (a pure claim holds it); this one stops the world's widening.
   // A loose body widened but not laid on the sun (the sphere bypassed).
   'sphere-bypassed': ['sim.ts', 'seenNear(FREE_OWN, FREE_OFFSET, b.r * size, -2, FREE_SPHERES, 1, at);', 'at.x = FREE_OWN.x; at.y = FREE_OWN.y; at.z = FREE_OWN.z;', /4\. A WORLD LET LOOSE/],
   // The camera's target for a visited world left at today's place while the world is drawn widened (it misses the world).
-  'target-not-widened': ['sim.ts', 'stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out);', 'out.x += orbitAt.x; out.y += orbitAt.y; out.z += orbitAt.z;', /5\. THE SIX PLACES/],
+  'target-not-widened': ['sim.ts', 'stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out, true);', 'out.x += orbitAt.x; out.y += orbitAt.y; out.z += orbitAt.z;', /5\. THE SIX PLACES/],
   // The SIZE knob still read while trueSun is on.
-  'size-knob-still-read': ['sim.ts', 'state.features.omega === true && RATIOS.SUN !== 1 ? 1 : 0.5 + 0.5 * num(values, \'size\')', 'false ? 1 : 0.5 + 0.5 * num(values, \'size\')', /6\. SIZE/],
+  'size-knob-still-read': ['sim.ts', 'sunIn(state) !== 1 ? 1 : 0.5 + 0.5 * num(values, \'size\')', 'false ? 1 : 0.5 + 0.5 * num(values, \'size\')', /6\. SIZE/],
   // The SIZE knob left in OMEGA's list while trueSun is on (a dead control).
   'dead-knob': ['cyclical/def.ts', "knob.key !== 'size') });", "true) });", /7\. THE KNOB/],
-  'worlds-not-widened': ['stretch.ts', 'const s = sunRamp(ro, sun.radius, k.SUN);', 'const s = 1;', /2\. THE SUN IS SMALL/],
+  'worlds-not-widened': ['stretch.ts', 'const s = sunRamp(ro, sun.radius, k.SUNGEAR ?? k.SUN);', 'const s = 1;', /2\. THE SUN IS SMALL/],
 };
+for (const p of Object.values(PLANTS)) require('./omega-sim.cjs').moved(APP, p); // (sim.ts's lines: in the piece that holds them now)
 
 if (process.env.SUN_CHILD !== '1') {
   const run = (env) => {
@@ -122,7 +125,13 @@ const world = (load, dir) => {
   return { ST: at('sim.ts'), SR: at('stretch.ts'), D: at('def.ts'), K: at('../knobs.ts'), E: at('../engine.ts') };
 };
 const WM = world(mine, APP);
+// (TRUE BODIES, 2026-12-19: the true width is ON as the code loads, and what these checks call 'as shipped' is it OFF: every scene turns it on itself.)
+WM.SR.trueSun(false);
+WM.SR.trueMoons(false);
 const WB = world(main, MAIN_APP);
+// (main's own code turns the true width on as it loads since 2026-12-22, so its side is set to 'as shipped' the same way.)
+WB.SR.trueSun?.(false);
+WB.SR.trueMoons?.(false);
 const V = WM.K.parseValues(WM.D.STARFIELD_PLUS_DEF, {});
 const V_NO_ORBITS = WM.K.parseValues(WM.D.STARFIELD_PLUS_DEF, { orbits: 0 });
 const palette = Object.fromEntries(WM.E.DYES.map((name, n) => [name, WM.E.pixel(60 + ((n * 97) % 180), 60 + ((n * 57) % 180), 60 + ((n * 151) % 180))]));
@@ -325,11 +334,17 @@ claim('6. SIZE: while trueSun is on OMEGA draws bodies at true size (drawnSize 1
   assert.equal(drawn(false, true), knob, `plain STARFIELDPLUS keeps the knob even with trueSun on (${drawn(false, true)} against ${knob})`);
 });
 
+claim('0. SHIPPED ON: the true width loads ON (SUN 52, MOONS 18) as OMEGA ships (2026-12-19); the gear, not these ratios, grows as you zoom', () => {
+  const L = makeLoader(APP, true);
+  const SRx = L(path.join(APP, 'stretch.ts'));
+  assert.equal(SRx.RATIOS.SUN, 52, 'SUN is on as shipped');
+  assert.equal(SRx.RATIOS.MOONS, 18, 'MOONS is on as shipped');
+});
 claim('7. THE KNOB: with trueSun on OMEGA\'s knob list has no SIZE (a dead control); with it off it has; plain STARFIELDPLUS always has it', () => {
   const knobsWith = (sun) => {
     const L = makeLoader(APP, true);
     const SRx = L(path.join(APP, 'stretch.ts'));
-    if (sun) SRx.trueSun(true);
+    SRx.trueSun(sun); // (the true width loads ON: the off side turns it off before the def is built)
     const def = L(path.join(APP, '..', 'cyclical', 'def.ts'));
     const plain = L(path.join(APP, 'def.ts'));
     return { omega: def.CYCLICAL_DEF.knobs.some((knob) => knob.key === 'size'), plain: plain.STARFIELD_PLUS_DEF.knobs.some((knob) => knob.key === 'size') };

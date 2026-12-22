@@ -15,8 +15,12 @@ import type { ModuleKey } from './modules';
 
 export type SiteMode = 'visitor' | 'operator';
 
-/** Accounts made from this instant are newcomers. Null until the pared-down desktop ships: no account is new before it does. */
-export const VISITOR_SINCE: string | null = null;
+/**
+ * Accounts made from this instant are newcomers: the moment the pared-down desktop went live (2026-12-22), set a little after
+ * the push so an account made while the site was still rebuilding, which saw the full desktop, keeps it. Never move it
+ * earlier; nobody made before it is ever treated as new.
+ */
+export const VISITOR_SINCE: string | null = '2026-12-22T12:00:00Z';
 
 /** Anything else stored (an old value, junk) means nobody chose. */
 export function parseMode(raw: unknown): SiteMode | null {

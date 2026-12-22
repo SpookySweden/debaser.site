@@ -27,6 +27,7 @@ const PLANTS = {
   unwired: ['sim.ts', 'if (BEACONS.on && state.features.omega && rad < DISC_FULL * 1.5)', 'if (false)'],
   nohalo: ['sim.ts', 'if (BEACONS.on && moons && rad < 0.6 && state.features.omega', 'if (false && moons && rad < 0.6 && state.features.omega'],
 };
+for (const p of Object.values(PLANTS)) require('./omega-sim.cjs').moved(APP, p); // (sim.ts's lines: in the piece that holds them now)
 const cache = new Map();
 function load(file) {
   if (cache.has(file)) return cache.get(file).exports;
@@ -248,7 +249,9 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
     }
     const was = la / Math.max(1, brighter), now = lb / Math.max(1, brighter);
     ok(brighter - newly >= (GEAR ? 3 : 20) && now >= 2 * was, `6. rolled out ${zoom}: small worlds' specks lit in their own ink (${brighter - newly} brighter, their light ${was.toFixed(0)} -> ${now.toFixed(0)})`);
-    ok(dimmer <= 2, `6. rolled out ${zoom}: nothing dimmer with the beacons (${dimmer})`);
+    // (2026-12-19, RT2 rule 5: with the beacons on, the FAR half of a dotted orbit is lit at half the light of the near half (`arcLight`): those dots, a few tens of cells on the orbits in view, are dimmer
+    // by design; a cell that is not on an orbit dimmer would still show as more than this.)
+    ok(dimmer <= 24, `6. rolled out ${zoom}: nothing dimmer with the beacons but the far arcs of orbits (${dimmer} of at most 24)`);
     if (zoom === 8) ok(newly >= 5, `6. rolled out ${zoom}: moons shown as cells round worlds too small to draw them (${newly} newly lit)`);
     said.push(`rolled out ${zoom}: ${brighter - newly} specks brighter (light ${was.toFixed(0)} -> ${now.toFixed(0)}), ${newly} moon cells, ${dimmer} dimmer`);
   }

@@ -40,7 +40,8 @@ const { spawnSync } = require('node:child_process');
 
 const SF = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus');
 const TERRAIN = path.join(SF, 'terrain');
-const dir = { 'globe.ts': TERRAIN, 'finish.ts': TERRAIN, 'skydial.ts': SF, 'sim.ts': SF };
+const OS = require('./omega-sim.cjs');
+const dir = { 'globe.ts': TERRAIN, 'finish.ts': TERRAIN, 'skydial.ts': SF };
 const textOf = (file) => fs.readFileSync(path.join(dir[file], file), 'utf8').replace(/\r\n/g, '\n');
 
 /** The lines of this change in the two files that belong to another lane: [file, landed marker, from, to]. */
@@ -51,12 +52,6 @@ const FENCED = [
     "export const GOVERN = { slow: 22, quick: 15, shedAfter: 0.4, backAfter: 4, most: 5, smooth: 0.15 } as const;\n\n/**\n * ROUND EIGHT's ground steps down on its own counters, in this same governor and at its thresholds (22 ms, 15 ms: measured on the gaming PC at 1920x1080 with round\n * eight on, the whole picture takes 16 to 19 ms over the ground, so a lower trigger would take the PC's own ground away): over `slow` for `shedAfter` seconds while the\n * camera is in the wide cell-by-cell band, the ground goes one step (0 as judged, 1 today's narrow band, 2 none; most 2); under `quick` for `backAfter` seconds, one step\n * back (the climb costs about 3 ms, so it ends well under `slow`). The sky's own levels move on the same time, separately.\n */\nexport const GROUND_GOVERN = { slow: GOVERN.slow, quick: GOVERN.quick, most: 2 } as const;"],
   ['skydial.ts', 'GROUND_GOVERN', " * `slow` for `shedAfter` seconds, and down one when it has been under `quick` for `backAfter` (slower than it sheds). Returns the level.\n */\nexport function stepGovernor(g: Governor, ms: number, dt: number): number {\n  g.took += (Math.min(ms, 4 * GOVERN.slow) - g.took) * (g.took === 0 ? 0.5 : GOVERN.smooth);\n",
     " * `slow` for `shedAfter` seconds, and down one when it has been under `quick` for `backAfter` (slower than it sheds). Returns the level.\n * `near`: the terrain's camera is in round eight's wide band this picture (DrawStats.near); the ground's step moves only then.\n */\nexport function stepGovernor(g: Governor, ms: number, dt: number, near = false): number {\n  g.took += (Math.min(ms, 4 * GOVERN.slow) - g.took) * (g.took === 0 ? 0.5 : GOVERN.smooth);\n  if (near) {\n    if (g.took > GROUND_GOVERN.slow) {\n      g.groundSlowFor += dt;\n      g.groundQuickFor = 0;\n      if (g.groundSlowFor >= GOVERN.shedAfter && g.ground < GROUND_GOVERN.most) {\n        g.ground += 1;\n        g.groundSlowFor = 0;\n      }\n    } else if (g.took < GROUND_GOVERN.quick) {\n      g.groundQuickFor += dt;\n      g.groundSlowFor = 0;\n      if (g.groundQuickFor >= GOVERN.backAfter && g.ground > 0) {\n        g.ground -= 1;\n        g.groundQuickFor = 0;\n      }\n    } else {\n      g.groundSlowFor = 0;\n      g.groundQuickFor = 0;\n    }\n  }\n"],
-  ['sim.ts', 'crispStep: state.gov.ground', "  const shed = shedOf(state.gov.level);\n",
-    "  const shed = shedOf(state.gov.level);\n  // ROUND EIGHT's ground step (skydial.ts GROUND_GOVERN): whether the terrain's camera was in the wide band this picture.\n  let groundNear = false;\n"],
-  ['sim.ts', 'crispStep: state.gov.ground', "        terrainDraw(state.terrain, world, pixels, w, h, {\n", "        const groundDrawn = terrainDraw(state.terrain, world, pixels, w, h, {\n          crispStep: state.gov.ground,\n"],
-  ['sim.ts', 'crispStep: state.gov.ground', "weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },\n        });",
-    "weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },\n        });\n        if (groundDrawn.near) groundNear = true;"],
-  ['sim.ts', 'crispStep: state.gov.ground', "if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60);", "if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60, groundNear);"],
 ];
 
 /** Every plant: what it breaks, the file and the text it plants on, what it puts there, and the claim that must turn red. */
@@ -95,6 +90,8 @@ if (process.argv.includes('--plants')) {
   process.exit(bad === 0 ? 0 : 1);
 }
 
+// (A plant for sim.ts goes in the piece cut from it that holds the line: Temp/omega-sim.cjs.)
+for (const p of PLANTS) if (p.file === 'sim.ts') { p.file = path.basename(OS.pieceWith(SF, p.from)); dir[p.file] = SF; }
 // The text each file is read as: the real one; the fenced two with this change's lines put in while they are not in yet; a plant on top.
 const planted = PLANTS.find((p) => p.n === PLANT);
 const overrides = {};
@@ -133,7 +130,7 @@ const claim = (name, ok, text) => {
   console.log(`${ok || MEASURE ? 'ok  ' : 'FAIL'} ${name.padEnd(7)} ${text}`);
   if (!ok && !MEASURE) failed += 1;
 };
-console.log(`info    read: skydial.ts ${read['skydial.ts']}; sim.ts ${read['sim.ts']}`);
+console.log(`info    read: ${Object.entries(read).map(([file, how]) => `${file} ${how}`).join('; ')}`);
 
 // ------------------------------------------------------------------------------------------------- AIMED
 for (const p of PLANTS) {
@@ -319,8 +316,7 @@ const hold = (g, ms, seconds, near, groundMs) => {
 
 // ------------------------------------------------------------------------------------------------- WIRED
 {
-  const sim = textOf('sim.ts');
-  const text = read['sim.ts'] === 'the real file' ? sim : fs.readFileSync(copyOf['sim.ts'], 'utf8');
+  const text = OS.pieces(SF).map((f) => fs.readFileSync(copyOf[path.basename(f)] ?? f, 'utf8')).join('\n');
   claim('WIRED', text.includes('crispStep: state.gov.ground,') && text.includes('if (groundDrawn.near) groundNear = true;') && text.includes('1 / 60, groundNear, groundMs);') && text.includes('groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);'), 'sim.ts passes state.gov.ground in, and groundNear and the ground draw\'s own milliseconds back into stepGovernor');
 }
 if (failed > 0) {
