@@ -431,7 +431,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const survey = SURVEYS.get(state);
   if (survey === undefined || ownWeb(state, survey)) return omegaEngine.render(state, values, pixels, palette, env);
   // (The picture as it was left is one of a way of seeing: looked at another way since, it is taken again.)
-  if ((survey.mode === 'out' && survey.shot === null) || (survey.shot !== null && survey.mode !== 'on' && (survey.mode === 'out' || state.rung === 'galaxy') && survey.shotIn !== layerOfValues(values))) shoot(state, survey, values, palette, env);
+  if ((survey.mode === 'out' && survey.shot === null) || (survey.shot !== null && (survey.mode === 'out' || (survey.mode === 'back' && state.rung === 'galaxy')) && survey.shotIn !== layerOfValues(values))) shoot(state, survey, values, palette, env);
   // FOUR WAYS OF SEEING: the chart is seen as the web is, and one way passes into the next on it too.
   seen(state, values, pixels, env, () => {
     if (survey.mode === 'on') drawChart(state, survey, values, pixels, palette, env);
@@ -447,9 +447,12 @@ function shoot(state: OmegaState, survey: Survey, values: Values, palette: Palet
   const { passage } = state;
   state.passage = undefined;
   state.cosmos.root = survey.left;
-  omegaEngine.render(state, values, survey.shot, palette, env);
-  state.cosmos.root = survey.own;
-  state.passage = passage;
+  try {
+    omegaEngine.render(state, values, survey.shot, palette, env);
+  } finally {
+    state.cosmos.root = survey.own;
+    state.passage = passage;
+  }
 }
 
 /** A picture of the way out, back or there. */
