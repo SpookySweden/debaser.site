@@ -339,7 +339,7 @@ const bad = (what, first) => {
 };
 {
   const PX = require(path.join(OUT, 'starfieldplus/universe.js'));
-  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 4)) for (const [px, py] of [[240, 135], [330, 170]]) {
+  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 6)) for (const [px, py] of [[240, 135], [330, 170]]) {
     const go = journey(at);
     if (!enter(go, dot, 5)) continue;
     for (let n = 0; n < 48; n += 1) go.step();
@@ -478,7 +478,7 @@ for (const dot of others(0.3, ['spiral', 'giant'], 4)) {
     // 13. (Out in the galaxy: in, and out again to just as far from what is followed.)
     still('wheel-in');
     const { galaxy } = go.state;
-    if (R.onRoad(galaxy) === null || n % 3 !== 0) continue;
+    if (R.onRoad(galaxy) === null || n % 2 !== 0) continue;
     const { x, y, z } = ST.galaxyCameraOf(galaxy);
     still('wheel-in');
     if (R.onRoad(galaxy) === null) continue;
