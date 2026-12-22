@@ -301,6 +301,8 @@ function makeCap(cap: number): void {
   }
 }
 
+/** Each belt's own pace, worked out once a picture (it was a sine for every cell of a giant filling the screen). */
+const belts = new Float64Array(64);
 /**
  * A big planet, lit on the side facing its sun (`lx, ly, lz`, as `litDisc`): `bands` stripes across it, tipped by `tilt`
  * (0 for none: then dark patches turning with `spin`, like seas and land). Same lit and night sides and dithered edge as `litDisc`.
@@ -330,6 +332,10 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   if (capped) makeCap(cap);
   const edgeSin = capped ? Math.sin(cap) : 1;
   const edgeCos = capped ? Math.cos(cap) : 0;
+  // Nearer the middle than this (its square; a hair to spare) no cell is in the haze along the edge, so its root is not asked for.
+  const inside = thick > 0 ? Math.max(0, 1 - thick * 0.6) ** 2 - 1e-6 : 2;
+  const paceOf = (belt: number): number => spin * BELT_PACE * (hash(which * 31 + belt) * 2 - 1);
+  if (frame !== undefined) for (let n = 0; n < belts.length && n <= bands + 1; n += 1) belts[n] = paceOf(n);
   const x0 = Math.max(0, Math.floor(cx - reach));
   const x1 = Math.min(w - 1, Math.ceil(cx + reach));
   const y0 = Math.max(0, Math.floor(cy - reach));
@@ -365,38 +371,45 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
       const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
       if (thick > 0) {
         // Inside the edge on the sunny side, the air seen edge-on: a lit haze band, its inner edge dithered.
-        const inward = (1 - Math.sqrt(d2)) / (thick * 0.6);
+        const inward = d2 > inside ? (1 - Math.sqrt(d2)) / (thick * 0.6) : 1;
         if (inward < 1 && brightness > 0.12 && (inward < 0.7 || bayer < 0.5)) {
           pixels[y * w + x] = haze;
           continue;
         }
         // Where day turns to night: a dim, thin band in the air's colour, dithered on both sides.
-        const band = (-0.12 - brightness) / (thick * 1.2);
+        const band = brightness < -0.12 ? (-0.12 - brightness) / (thick * 1.2) : 0;
         if (band > 0 && band < 1 && (band > 0.2 && band < 0.8 ? true : bayer < 0.5)) {
           pixels[y * w + x] = dusk;
           continue;
         }
+      }
+      // (By night what lies there is not seen, so it is not looked up.)
+      if (!(brightness > 0.12 || (brightness > -0.12 && bayer < 0.5))) {
+        pixels[y * w + x] = night;
+        continue;
       }
       let body = colour;
       if (frame !== undefined) {
         // TURNS (T1): the ground under this cell in the world's own frame (turns.ts): its latitude round its true axis and its
         // longitude as far as it has turned. (Under a cap, the true ground there, as it is lit.)
         const out = capped ? capSin[bin] : 1;
-        const [gx, gy, gz] = [nx * out, ny * out, capped ? -capCos[bin] : -Math.sqrt(1 - d2)];
+        const gx = nx * out;
+        const gy = ny * out;
+        const gz = capped ? -capCos[bin] : -Math.sqrt(1 - d2);
         const north = frame[3] * gx + frame[4] * gy + frame[5] * gz;
         const lon = atanOf(frame[0] * gx + frame[1] * gy + frame[2] * gz, frame[6] * gx + frame[7] * gy + frame[8] * gz);
-        const along = Math.min(MAP_H - 1, Math.floor(((asinOf(-north) + Math.PI / 2) / Math.PI) * MAP_H)) * MAP_W;
-        const at = (round: number) => (((Math.floor(round * PER_TURN + shift) % MAP_W) + MAP_W) % MAP_W) | 0;
+        const along = ALONG[asinAt(-north)];
         if (bands > 0) {
           // Stripes round its axis, each belt going round at a pace of its own (`spin`: how far the world has turned).
           const v0 = (1 - north) * 0.5 * bands;
-          const pace = spin * BELT_PACE * (hash(which * 31 + Math.floor(v0)) * 2 - 1);
-          const v = v0 + (patches[along + at(lon + pace)] - 0.5) * 0.7;
+          const belt = Math.floor(v0);
+          const pace = belt >= 0 && belt < belts.length && belt <= bands + 1 ? belts[belt] : paceOf(belt);
+          const v = v0 + (patches[along + (Math.floor((lon + pace) * PER_TURN + shift) & (MAP_W - 1))] - 0.5) * 0.7;
           const f = v - Math.floor(v);
           const edge = bayer < 0.5 ? (f < 0.14 ? -1 : f > 0.86 ? 1 : 0) : 0;
           body = tones[(((Math.floor(v) + edge) % 4) + 4) % 4];
         } else {
-          const p = patches[along + at(lon + Math.PI / 2)] + (bayer - 0.5) * 0.12;
+          const p = patches[along + (Math.floor((lon + Math.PI / 2) * PER_TURN + shift) & (MAP_W - 1))] + (bayer - 0.5) * 0.12;
           body = p < 0.36 ? darker : p < 0.46 ? dark : colour;
         }
       } else if (bands > 0) {
@@ -413,7 +426,7 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
         const p = patches[row + u] + (bayer - 0.5) * 0.12;
         body = p < 0.36 ? darker : p < 0.46 ? dark : colour;
       }
-      pixels[y * w + x] = brightness > 0.12 ? body : brightness > -0.12 && bayer < 0.5 ? body : night;
+      pixels[y * w + x] = body;
     }
   }
 }
@@ -421,7 +434,11 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
 /** asin from -1 to 1 by table (the clouds ask it for every cell of a planet filling the screen). */
 const ASIN_STEPS = 2048;
 const ASIN = Float32Array.from({ length: ASIN_STEPS + 1 }, (_, n) => Math.asin(-1 + (2 * n) / ASIN_STEPS));
-const asinOf = (v: number): number => ASIN[Math.round(((v < -1 ? -1 : v > 1 ? 1 : v) + 1) * (ASIN_STEPS / 2))];
+const asinAt = (v: number): number => Math.round(((v < -1 ? -1 : v > 1 ? 1 : v) + 1) * (ASIN_STEPS / 2));
+const asinOf = (v: number): number => ASIN[asinAt(v)];
+/** The patch map's row (where it starts) at each of the table's latitudes. */
+const ROW_AT = Int32Array.from(ASIN, (lat) => Math.min(MAP_H - 1, Math.floor(((lat + Math.PI / 2) / Math.PI) * MAP_H)));
+const ALONG = ROW_AT.map((row) => row * MAP_W);
 /** A cloud's edge: clear under EDGE_LOW cover, solid from EDGE_LOW + 1 / EDGE_SPAN, dithered between. */
 const EDGE_LOW = 0.12;
 const EDGE_SPAN = 1 / 0.28;
@@ -474,12 +491,12 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
       const nx = ((bx + xEnd + 1) / 2 - cx) / r;
       // Latitude and longitude on the grid at the block's middle, round the tipped axis, turned so the grid's sun is over
       // the lit side. (A block on the rim may have its middle just off the disc: asinOf and `across` hold it.)
-      let lat: number;
+      let latAt: number;
       let lon: number;
       if (frame === undefined) {
         const ty = ny * ct - nx * st;
         const tx = nx * ct + ny * st;
-        lat = asinOf(ty);
+        latAt = asinAt(ty);
         const across = Math.sqrt(Math.max(0.0001, 1 - ty * ty));
         lon = asinOf(tx / across) + turn;
       } else {
@@ -487,11 +504,13 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
         const d2 = Math.min(1, nx * nx + ny * ny);
         const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
         const out = capped ? capSin[bin] : 1;
-        const [gx, gy, gz] = [nx * out, ny * out, capped ? -capCos[bin] : -Math.sqrt(1 - d2)];
-        lat = asinOf(-(frame[3] * gx + frame[4] * gy + frame[5] * gz));
+        const gx = nx * out;
+        const gy = ny * out;
+        const gz = capped ? -capCos[bin] : -Math.sqrt(1 - d2);
+        latAt = asinAt(-(frame[3] * gx + frame[4] * gy + frame[5] * gz));
         lon = atanOf(frame[0] * gx + frame[1] * gy + frame[2] * gz, frame[6] * gx + frame[7] * gy + frame[8] * gz) + turn;
       }
-      let row = (lat + Math.PI / 2) * perLat - 0.5;
+      let row = (ASIN[latAt] + Math.PI / 2) * perLat - 0.5;
       row = row < 0 ? 0 : row > rows - 1 ? rows - 1 : row;
       let col = lon * perLon - 0.5;
       col -= Math.floor(col / cols) * cols;
@@ -508,8 +527,8 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
       const cover = a * (1 - fr) + b * fr;
       if (cover <= 0.02) continue;
       // Ragged: the patch map (turning with the grid) takes a bite out of thin cloud and fills in thick.
-      const u = ((Math.floor((lon / (Math.PI * 2)) * MAP_W * 2) % MAP_W) + MAP_W) % MAP_W;
-      const vrow = Math.min(MAP_H - 1, Math.floor(((lat + Math.PI / 2) / Math.PI) * MAP_H));
+      const u = Math.floor((lon / (Math.PI * 2)) * MAP_W * 2) & (MAP_W - 1);
+      const vrow = ROW_AT[latAt];
       const ragged = cover + (patches[vrow * MAP_W + u] - 0.5) * 0.6 * Math.min(1, cover * 2);
       const solid = (ragged - EDGE_LOW) * EDGE_SPAN;
       if (solid <= 0) continue;
@@ -527,7 +546,8 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
           const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
           // Banks, not a haze of dots: solid where it is cloudy, dithered only across the edge from clear to covered.
           if (bayer >= solid) continue;
-          const brightness = capped ? capSin[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * (px * lx + py * ly) - capCos[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * lz : px * lx + py * ly - Math.sqrt(1 - d2) * lz;
+          const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
+          const brightness = capped ? capSin[bin] * (px * lx + py * ly) - capCos[bin] * lz : px * lx + py * ly - Math.sqrt(1 - d2) * lz;
           const day = brightness > 0.12 ? 2 : brightness > -0.12 ? (bayer < 0.5 ? 1 : 0) : 0;
           if (fury > 0.05 && bayer < fury * 1.2) pixels[y * w + x] = day === 0 ? stormDark : fury > 0.55 && bayer < fury * 0.6 ? stormCore : stormLit;
           else if (day === 2) pixels[y * w + x] = fine + (bayer - 0.5) * 0.2 < 0.42 ? shade : lit;

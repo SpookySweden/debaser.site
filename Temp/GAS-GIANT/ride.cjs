@@ -1,8 +1,9 @@
 /**
- * RIDING LOW OVER A GAS GIANT: galaxy 1, sun 0, planet 1, its strongest storm ridden (STORM VOREL), 600 x 323, DETAIL HIGH: the slowest view we know.
+ * RIDING LOW OVER A GAS GIANT: galaxy 1, sun 0, planet 1, STORM VOREL ridden, 600 x 323, DETAIL HIGH: the slowest view we know.
  *   node Temp/GAS-GIANT/ride.cjs profile [tree]              where the time goes: by function, and the dearest lines
  *   node Temp/GAS-GIANT/ride.cjs time <old tree> [pictures]  old, new, old again, a picture of each in turns (ms)
  *   node Temp/GAS-GIANT/ride.cjs same <old tree>             every cell of old and new, riding, rolling out and by night
+ *   node Temp/GAS-GIANT/ride.cjs painters <old tree> [how many]   the two painters (bands, clouds) asked for planets of every kind, cell for cell
  * A tree is a folder that holds `app/lib` (`git archive <sha> app/lib | tar -x -C <folder>`); this one when left out. One process, no browser. Speed: never on SERVER.
  */
 const fs = require('node:fs');
@@ -36,7 +37,7 @@ function sky(tree) {
   return { at, engine: at('cyclical/dive').omegaEngine, values: at('knobs').parseValues(def, { ...def.defaults, detail: 'high', minutes: 60 }), palette, pixels: new Uint32Array(ENV.w * ENV.h) };
 }
 const SCENE = { galaxy: 1, bodies: [], sky: { web: null, galaxy: { t: 100, along: 0, dot: -1, place: { stage: 'burning', age: 0.4, years: 5e9 }, visit: { system: 0, planet: 1, yaw: 0, pitch: 0, zoom: 1 }, hold: null, systems: [], moving: [], layout: 2 } } };
-/** At the planet, three rolls in, on the back of its strongest storm. */
+/** At the planet, three rolls in, on the back of STORM VOREL. */
 function ride(K) {
   const { engine, values } = K;
   const s = engine.init(ENV, values);
@@ -44,7 +45,7 @@ function ride(K) {
   const step = (n) => { for (let k = 0; k < n; k += 1) engine.step(s, values, ENV); };
   step(600);
   for (let k = 0; k < 3; k += 1) { engine.action(s, 'zoom-in', values, ENV); step(40); }
-  const strong = [...s.galaxy.storms.list].filter((one) => !one.over && one.light > 0).sort((a, b) => b.top - a.top)[0];
+  const strong = [...s.galaxy.storms.list].find((one) => one.name === 'VOREL') ?? s.galaxy.storms.list[0];
   engine.action(s, `storm:${strong.name}`, values, ENV);
   step(700);
   if (s.galaxy.storms.ride === null) throw new Error('not riding');
@@ -104,7 +105,18 @@ if (mode === 'profile') {
   const less = (k) => middle(took[k].map((v, n) => v - took[0][n]));
   console.log(`riding ${all[1].R.name} on ${os.cpus()[0].model}, ${PICTURES} pictures: old ${middle(took[0]).toFixed(2)}, NEW ${middle(took[1]).toFixed(2)}, old again ${middle(took[2]).toFixed(2)} ms (one in twenty slower than ${took.map((l) => slow(l).toFixed(2)).join(' / ')}); new less old ${less(1).toFixed(2)}, old less old ${less(2).toFixed(2)}`);
 } else if (mode === 'same') {
-  const two = [path.resolve(tree), ROOT].map((t) => { const K = sky(t); return { K, R: ride(K) }; });
+  // (The clock is held, and moves with the steps alone, the same for both: some of the sky does as much as it has time for, and main itself differed from main.)
+  let ticks = 0;
+  performance.now = () => 1000 + ticks * 16;
+  Date.now = () => 1.8e12 + ticks * 16;
+  const two = [path.resolve(tree), ROOT].map((t) => {
+    ticks = 0;
+    const K = sky(t);
+    const { step } = K.engine;
+    const mine = { ticks: 0 };
+    K.engine.step = (...a) => { mine.ticks += 1; ticks = mine.ticks; return step(...a); };
+    return { K, R: ride(K) };
+  });
   let [pictures, off, worst] = [0, 0, 0];
   const compare = (what) => { const [a, b] = two.map((t) => t.R.draw()); let n = 0; for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1; pictures += 1; if (n > 0) { off += 1; worst = Math.max(worst, n); if (off <= 12) console.log(`  ${what}: ${n} cells differ`); } };
   const both = (fn) => two.forEach(fn);
@@ -112,5 +124,44 @@ if (mode === 'profile') {
   for (const [act, times] of [['zoom-in', 3], ['zoom-out', 9]]) for (let k = 0; k < times; k += 1) { both((t) => t.K.engine.action(t.R.s, act, t.K.values, ENV)); for (let n = 0; n < 6; n += 1) { both((t) => t.R.step(5)); compare(`${act} ${k}, ${n}`); } }
   for (let turn = 0; turn < 14; turn += 1) { both((t) => { const { visit } = t.R.s.galaxy; if (visit !== null) { visit.yaw += 0.45; visit.pitch = Math.max(-1.2, Math.min(1.2, (turn % 5) * 0.4 - 0.8)); } t.R.step(3); }); compare(`turned ${turn}`); }
   console.log(`${pictures} pictures, ${off} differ${off > 0 ? `, by ${worst} cells at the most` : ''}`);
+  process.exitCode = off > 0 ? 1 : 0;
+} else if (mode === 'painters') {
+  const [A, B] = [path.resolve(tree), ROOT].map((t) => sky(t).at('starfieldplus/closeup'));
+  let x = 12345;
+  const rnd = () => { x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff; return x / 0x7fffffff; };
+  const way = () => { const v = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]; const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+  const [w, h] = [160, 90];
+  const ink = () => (0xff000000 | (rnd() * 0xffffff)) >>> 0;
+  let [off, kinds] = [0, {}];
+  const N = Number(count ?? 3000);
+  for (let n = 0; n < N; n += 1) {
+    const r = rnd() < 0.4 ? 6 + rnd() * 40 : 40 + rnd() * 900;
+    const [cx, cy] = [rnd() * w, rnd() < 0.5 ? rnd() * h : r * 0.9 + rnd() * h];
+    const [l1, l2, a, b] = [way(), way(), way(), way()];
+    // (A true frame: three ways at right angles.)
+    const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const q = b.map((v, i) => v - a[i] * dot), ql = Math.hypot(...q) || 1, u = q.map((v) => v / ql);
+    const c = [a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]];
+    const frame = rnd() < 0.85 ? Float32Array.from([...a, ...u, ...c]) : undefined;
+    const cap = rnd() < 0.6 ? 0.05 + rnd() * 1.4 : Math.PI / 2;
+    const two = rnd() < 0.25 ? { x: l2[0], y: l2[1], z: l2[2], cut1: rnd() * 0.3, cut2: rnd() * 0.3 } : undefined;
+    const bands = rnd() < 0.7 ? Math.floor(rnd() * 14) : 0;
+    const air = rnd() < 0.7 ? [0.008, 0.017, 0.03 + rnd() * 0.03][Math.floor(rnd() * 3)] : 0;
+    const [colour, night, white, tilt, spin, which] = [ink(), ink(), ink(), rnd() * 3 - 1.5, rnd() * 4000 - 2000, Math.floor(rnd() * 4000)];
+    const grid = (many) => Float32Array.from({ length: 32 * 64 }, () => Math.max(0, rnd() * 1.4 - many));
+    const [cloud, storm, sunAt] = [grid(0.4), grid(0.9), rnd() * 6.28];
+    const under = Uint32Array.from({ length: w * h }, () => (rnd() < 0.1 ? ink() : 0));
+    const drawn = [A, B].map((C) => {
+      const px = under.slice();
+      C.bandedDisc(px, w, h, cx, cy, r, ...l1, colour, night, bands, tilt, spin, which, white, air, cap, frame, two);
+      const banded = px.slice();
+      C.cloudDisc(px, w, h, cx, cy, r, ...l1, colour, night, white, bands > 0 ? tilt : 0, cap, cloud, storm, 32, 64, sunAt, frame);
+      return [banded, px];
+    });
+    const kind = `${frame === undefined ? 'old way' : 'its frame'}, ${bands > 0 ? 'bands' : 'patches'}`;
+    kinds[kind] = (kinds[kind] ?? 0) + 1;
+    for (const part of [0, 1]) if (drawn[0][part].some((v, i) => v !== drawn[1][part][i])) { off += 1; if (off < 9) console.log(`  planet ${n} (${kind}, r ${r.toFixed(0)}, cap ${cap.toFixed(2)}, air ${air}, two ${two !== undefined}): the ${part === 0 ? 'bands' : 'clouds'} differ in ${drawn[0][part].reduce((m, v, i) => m + (v !== drawn[1][part][i] ? 1 : 0), 0)} cells`); }
+  }
+  console.log(`${N} planets (${Object.entries(kinds).map(([k, n]) => `${k}: ${n}`).join('; ')}), ${off} differ`);
   process.exitCode = off > 0 ? 1 : 0;
 }
