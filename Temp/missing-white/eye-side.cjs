@@ -1,0 +1,3 @@
+const zlib=require('zlib'),fs=require('fs');const D=require('./eye-draw.cjs');
+const read=f=>{const b=fs.readFileSync(f);const w=b.readUInt32BE(16),h=b.readUInt32BE(20);let o=8,d=[];while(o<b.length){const l=b.readUInt32BE(o);if(b.toString('ascii',o+4,o+8)==='IDAT')d.push(b.subarray(o+8,o+8+l));o+=12+l}const r=zlib.inflateSync(Buffer.concat(d));const p=new Uint32Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const q=y*(w*3+1)+1+x*3;p[y*w+x]=r[q]|r[q+1]<<8|r[q+2]<<16}return{w,h,p}};
+const a=read(process.argv[3]),b=read(process.argv[4]);const out=new Uint32Array((a.w+b.w)*a.h);for(let y=0;y<a.h;y++){out.set(a.p.subarray(y*a.w,y*a.w+a.w),y*(a.w+b.w));out.set(b.p.subarray(y*b.w,y*b.w+b.w),y*(a.w+b.w)+a.w)}fs.writeFileSync(process.argv[2],D.png(a.w+b.w,a.h,out));

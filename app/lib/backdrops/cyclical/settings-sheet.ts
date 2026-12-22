@@ -42,7 +42,6 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             rows: [
               { type: 'choice', key: 'detail', label: 'DETAIL', help: 'How many dots the sky is made of. AUTO draws as many as this computer can keep smooth.' },
               { type: 'range', key: 'cell', label: 'DOT SIZE', help: 'How big one dot is on the screen. Bigger dots are chunkier and easier on the computer.' },
-              { type: 'ways', label: 'SEEN IN', help: 'How the sky is gathered, never what is there: a camera, a filter a gas, heat, or its mass. V switches it.' },
               { type: 'choice', key: 'readout', label: 'CORNER WORDS', help: 'The words and bars in the bottom-left corner that say where the cycle is. OFF: the sky alone.' },
             ],
           },
@@ -91,6 +90,8 @@ export const OMEGA_COLUMNS: readonly Column[] = [
               { type: 'range', key: 'orbits', label: 'ORBIT LINES', help: 'How clearly each planet’s path is dotted in. 0 hides them.' },
               { type: 'switch', key: 'moons', label: 'MOONS', help: 'Moons round the bigger planets.' },
               { type: 'switch', key: 'manmade', label: 'MAN-MADE', help: 'What life has built: satellites and stations round worlds with air, and crossing lights down in it.' },
+              // (Beside COLOURS, which is for its first way; and here its larger keys have room: the first column is full to the foot.)
+              { type: 'ways', label: 'SEEN IN', help: 'How the sky is gathered, never what is there: a camera, a filter a gas, heat, or its mass. V switches it.' },
               { type: 'choice', key: 'colours', label: 'COLOURS', help: 'For SEEN IN: NATURAL. TRUE is what a camera takes: red is hydrogen. The others are free colours.' },
             ],
           },

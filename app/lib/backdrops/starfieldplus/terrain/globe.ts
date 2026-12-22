@@ -33,6 +33,7 @@ import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, TONES, huedPaletteOf } from './palette';
 import { hueOf, shareAt } from './hue';
+import { eyeSky, isEyed } from './eye';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { R8 } from './finish';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
@@ -176,7 +177,8 @@ function turned(ts: TerrainState, key: string, w: World, systems: readonly StarS
   const body = turnBody(systems, system, planet);
   if (body === undefined) return w;
   const waiting = ts.turning?.get(key);
-  if (body.spin === w.spin && body.axis === w.axis) {
+  // (EYE WORLDS: set turning at the very rate of its year, its eye is still no longer held to its sun.)
+  if (body.spin === w.spin && body.axis === w.axis && (w.kind !== 'eye' || (body.locked === true) === isEyed(w))) {
     // (A drag that came back where it started.)
     if (waiting !== undefined) ts.turning?.delete(key);
     return w;
@@ -188,7 +190,7 @@ function turned(ts: TerrainState, key: string, w: World, systems: readonly StarS
   }
   if (at - waiting.at < RETURN_REST || ts.retune !== undefined) return w;
   ts.turning?.delete(key);
-  ts.retune = { key, steps: retuned(ts, key, w, body.spin, body.axis) };
+  ts.retune = { key, steps: retuned(ts, key, w, body.spin, body.axis, body.locked === true) };
   return w;
 }
 
@@ -197,12 +199,14 @@ function turned(ts: TerrainState, key: string, w: World, systems: readonly StarS
  * baked so far baked again in bakeSome's slices (keeping when it was born: the ice and green move, the ground stays).
  * Back to the turning it was made with (RESET), it is that very world again, its means kept: back to the bit.
  */
-function* retuned(ts: TerrainState, key: string, w: World, spin: number, axis: number): Generator<undefined, void> {
-  const first = (ts.firstWorlds ??= new Map()).get(key) ?? w;
-  ts.firstWorlds.set(key, first);
+function* retuned(ts: TerrainState, key: string, w: World, spin: number, axis: number, locked: boolean): Generator<undefined, void> {
+  const made = (ts.firstWorlds ??= new Map()).get(key) ?? w;
+  ts.firstWorlds.set(key, made);
+  // (EYE WORLDS: one set turning by hand has no eye: belts and poles, on the same land, till RESET.)
+  const first = made.kind === 'eye' && locked !== isEyed(made) ? { ...made, locked } : made;
   const next = first.spin === spin && first.axis === axis ? first : { ...first, spin, axis };
   // (The same ground: its first climate's heights, so no slice measures them again.)
-  yield* meansSteps(next, next === first ? undefined : meansOf(first).height);
+  yield* meansSteps(next, next === made ? undefined : meansOf(made).height);
   ts.worlds.set(key, next);
   for (const wt of [ts.seen.get(next.key)?.tiles, ts.made?.get(next.key)]) {
     if (wt === undefined) continue;
@@ -291,6 +295,8 @@ export type GlobeView = {
   /** Its air's shell, a share of its radius (closeup.ts airOf; 0 none). */
   airHeight: number;
   palette: Palette;
+  /** Its ground's inks already made (`seeing/looking.ts` `groundInks`: HEAT, by how warm each kind stands), by day; its night gives `NIGHT_WARM` of them. None: mixed from the dyes. */
+  inks?: Uint32Array;
   clock: number;
   manmade: boolean;
   weather: Weather | null;
@@ -322,6 +328,8 @@ export type GlobeView = {
 
 /** T7 LOOK: the night ground's tones close in. */
 const STARS = 3;
+/** How much of the day's glow the night ground gives where it is seen by its own warmth (`inks`). */
+const NIGHT_WARM = 0.6;
 /**
  * GRAND part 6: the same lit by a galaxy's heart: how much of the ground's own colour each tone is, how much of the heart's,
  * and how strongly a slope toward it takes the bright one and a slope away the dark.
@@ -384,13 +392,13 @@ function detailRows(w: World, out: Float32Array, from: number, to: number): void
 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}`;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
-  const pal = huedPaletteOf(w, v.palette, { world: v.colour, sun: v.sun });
+  const pal = v.inks ?? huedPaletteOf(w, v.palette, { world: v.colour, sun: v.sun });
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES * 2);
-  for (let b = 0; b < BIOMES * 2; b += 1) nightPal[b] = GLOWS.has(b % BIOMES) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
+  for (let b = 0; b < BIOMES * 2; b += 1) nightPal[b] = GLOWS.has(b % BIOMES) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], v.inks === undefined ? 0.24 : NIGHT_WARM);
   // (Starlight: three tones a biome, from the night ground up: its own colours, dim, leaning to the night sky's blue, or to the
   // light of what else hangs there, `v.nightLight`: a galaxy's heart.)
   const starPal = new Uint32Array(BIOMES * 2 * STARS);
@@ -398,11 +406,13 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   for (let b = 0; b < BIOMES * 2; b += 1) {
     for (let n = 0; n < STARS; n += 1) starPal[b * STARS + n] = GLOWS.has(b % BIOMES)
         ? nightPal[b]
-        : v.nightLight !== undefined
-          ? mix(mix(black, pal[b * TONES + n], HEART_OWN[n]), starBlue, HEART_LENT[n])
-          : n === 0
-            ? nightPal[b]
-            : mix(mix(black, pal[b * TONES + n], 0.32 + 0.21 * n), starBlue, 0.26);
+        : v.inks !== undefined
+          ? mix(black, pal[b * TONES + n], NIGHT_WARM)
+          : v.nightLight !== undefined
+            ? mix(mix(black, pal[b * TONES + n], HEART_OWN[n]), starBlue, HEART_LENT[n])
+            : n === 0
+              ? nightPal[b]
+              : mix(mix(black, pal[b * TONES + n], 0.32 + 0.21 * n), starBlue, 0.26);
   }
   const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
   if (seen === undefined) {
@@ -506,7 +516,7 @@ export const FOG_NOON = 0.5;
 export const FOG_DAWN = 0.08;
 /** The fog's light from the air's (atmosphere.ts's light, 0 in the dark): full from 1 / FOG_LIT of it. */
 export const FOG_LIT = 2.5;
-const FOG_KINDS: ReadonlySet<string> = new Set(['temperate', 'ocean', 'ice']);
+const FOG_KINDS: ReadonlySet<string> = new Set(['temperate', 'ocean', 'ice', 'eye']);
 
 /**
  * The fog's share of a cell (0 to FOG_MOST): ground `deep` below its surroundings (height units), seen with footprint `fp`,
@@ -1055,7 +1065,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const baked = warming ? 0 : bakeSome(wt, now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
   const rest = restStep(ts, seen, now, width, height, whose === ts);
-  const v = rest === null ? now : rest.view;
+  const asked = rest === null ? now : rest.view;
+  // (EYE WORLDS: the clouds stand over the living ring; clear over the scorched middle, thin over the ice.)
+  const v = asked.weather !== null && isEyed(w) ? { ...asked, weather: eyeSky(asked.weather) } : asked;
   whose = ts;
   const black = pixel(0, 0, 0);
   const white = v.palette.white ?? pixel(255, 255, 255);

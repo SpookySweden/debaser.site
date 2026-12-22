@@ -1,0 +1,26 @@
+{
+  "maxLevel": 20,
+  "firstLevelXp": 40,
+  "perLevel": 1.1,
+  "quickerPerLevel": 0.02,
+  "quickerMost": 0.4,
+  "findCell": 64,
+  "skills": {
+    "FORAGING": {
+      "quicker": "fishing",
+      "reasons": {
+        "berry_bush": {"xp":1,"text":"PICKED {n} BERRIES"},
+        "apple_tree": {"xp":1,"text":"PICKED {n} APPLES"},
+        "lake_fish": {"xp":2,"text":"CAUGHT {n} FISH"}
+      }
+    },
+    "SMITHING": {
+      "quicker": "forging",
+      "reasons": {"forged":{"xp":8,"text":"FORGED {n} PIECES"},"repaired":{"xp":1,"text":"REPAIRED {n} PIXELS"},"melted":{"xp":3,"text":"MELTED {n} PIECES"}}
+    },
+    "TALKING": {"quicker":null,"reasons":{"moment":{"xp":0.1,"text":"{n} MOMENTS TOGETHER"},"you":{"xp":1,"text":"TALKED WITH YOU {n} TIMES"}}},
+    "FIGHTING": {"quicker":"blows","reasons":{"struck":{"xp":1,"text":"STRUCK {n} BLOWS"},"took":{"xp":1,"text":"TOOK {n} BLOWS"}}},
+    "CARING": {"quicker":null,"reasons":{"fed_young":{"xp":3,"text":"FED A CHILD {n} TIMES"},"gave_food":{"xp":2,"text":"GAVE FOOD {n} TIMES"}}},
+    "FINDING": {"quicker":null,"reasons":{"ground":{"xp":1,"text":"SAW {n} NEW PLACES"}}}
+  }
+}

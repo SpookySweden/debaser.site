@@ -153,5 +153,5 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   stepMoments(state.moments, num(values, 'moments') / 100, state.clock, galaxyCamera(state), state.w, state.h, env.solids, state.stars, starCount);
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
-  stepSandbox(sb, state.systems, sunTop(state, count), Math.round(num(values, 'planets')), simTime(state), sandboxStep, num(values, 'pull'), env.random);
+  stepSandbox(sb, state.systems, sunTop(state, count), Math.round(num(values, 'planets')), simTime(state), sandboxStep, num(values, 'pull'), env.random, rate !== undefined && rate < 1 ? dt : sandboxStep);
 }

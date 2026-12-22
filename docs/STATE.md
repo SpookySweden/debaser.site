@@ -350,6 +350,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   and what a layer makes of it (`layers.ts`); hydrogen red, oxygen teal, dust dark. Any other COLOURS draws as before, cell for cell.
   store.ts: OMEGA's defaults stamp is 4; an older copy still on MIX goes to TRUE, one that picked other COLOURS keeps them; named saved
   settings and profile looks keep theirs. `check-omega-seeing` (its own plants), `check-omega-looks`; the pinned pictures of the older checks run in MIX.
+  GASES and HEAT (2026-12-22, `claude/seeing-3-gases-heat`): the corner's last line is a key (or V, or SEEN IN beside COLOURS in the settings):
+  NATURAL, GASES (gold hydrogen, teal oxygen, red sulphur), HEAT (dust turns to mist; ground by its warmth, an EYE world hottest under its sun).
+  The reader's own choice, in this browser only (`seeing/seen-in.ts`): in no setting, look, scene or PARTY. `drive-seen-in` proves the switch.
+  WEIGHT (2026-12-22, `claude/seeing-4-weight`; Luke: "Yes, WEIGHT (Recommended)"; "Filaments, map as a layer (Recommended)"): the fourth: no light, a
+  chart of where the mass is. The web's branching map costs 2.7 ms against 0.9 at DOT SIZE 4 (accepted 2026-12-22); near a galaxy it is far cheaper.
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
@@ -453,6 +458,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   sun; no zoom, no flight, same sun; any touch hands it back; none with reduced motion, while M1 eases or in a drag.
   `dive.ts` driftStep writes visit.yaw before the galaxy's step (STARFIELD's OK; sim.ts untouched). Check
   `check-omega-drift` (25 claims, 8 plants), drive `scripts/drive-omega-drift.cjs`; home-arrival now 104 claims, 20 plants.
+  REAL TIME (2026-12-22): SANDBOX's speed goes down to `1 MINUTE/S` and `REAL TIME` below `1 HOUR/S` (it still opens at
+  1 HOUR/S). There only what goes by world time slows (orbits, spin, climate, thrown bodies; crash marks give world time);
+  twinkle, fire, rain, wind and the drift keep their pace, and a planet's ground slows no further than real time
+  (`paceGalaxy` in `dive.ts`, `slowShare` in `sandbox.ts`). Checks `check-cyclical-pace`, dive; drive
+  `scripts/drive-omega-realtime.cjs`.
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
   a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the

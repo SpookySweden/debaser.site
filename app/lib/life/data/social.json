@@ -1,0 +1,111 @@
+{
+  "tickMs": 300000,
+  "talkRadius": 24,
+  "talkChance": 0.35,
+  "goodChance": 0.55,
+  "goodPerImpression": 0.04,
+  "momentWorth": 0.4,
+  "min": -10,
+  "max": 10,
+  "loveAt": 6,
+  "hateAt": -4,
+  "overHateAt": 0,
+  "avoidRadius": 28,
+  "fleeDistance": 40,
+  "sayChance": 0.25,
+  "witness": {"radius":64,"below":0.4,"change":-2},
+  "trade": {
+    "below": 0.5,
+    "radius": 20,
+    "seekRadius": 160,
+    "cooldownMs": 1800000,
+    "base": 0.15,
+    "perImpression": 0.1,
+    "perSharing": 0.6,
+    "offer": {"from":15,"chance":0.4,"radius":48},
+    "thanks": 2,
+    "given": 1,
+    "refused": -1
+  },
+  "barter": {"radius":24,"chance":0.3,"base":0.3,"perImpression":0.1,"agreed":1,"refused":-1},
+  "player": {
+    "sawEat": -4,
+    "atePartner": -30,
+    "askBelow": 0.5,
+    "askRadius": 20,
+    "askCooldownMs": 1800000,
+    "asksYou": "{name} IS HUNGRY AND ASKS FOR FOOD. SHALL I GIVE THEM SOME?"
+  },
+  "lines": {
+    "good": ["nice chatting, {name}","you're alright, {name}","hehe"],
+    "bad": ["ugh. {name}.","leave me alone, {name}","whatever"],
+    "love": ["i think i love you, {name}","{name}... <3"],
+    "hate": ["i can't stand {name}","stay away from me, {name}!"],
+    "ask": ["{name}, can you spare some food?","please, {name}... i'm so hungry"],
+    "give": ["here, have my {item}","take it, {name}"],
+    "refuse": ["get your own food","no way, {name}"],
+    "witness": ["must be nice to have food, {name}...","you're eating in front of me?!"],
+    "heartbroken": ["{name}... no...","i'll never forget you, {name}"],
+    "offer": ["{name}, my {item} for your {item2}?","swap? my {item} for your {item2}, {name}"],
+    "swap": ["deal!","you've got a deal, {name}"],
+    "noSwap": ["keep your {item}, {name}","no deal"]
+  },
+  "text": {"love":"{a} and {b} fell in love","hate":"{a} NOW HATES {b}"},
+  "log": {
+    "keep": 60,
+    "text": {
+      "good": "{a} LIKES {b} MORE ({n})",
+      "bad": "{a} LIKES {b} LESS ({n})",
+      "give": "{a} GAVE {b} {item}",
+      "refuse": "{a} WOULDN'T FEED {b}",
+      "swap": "{a} SWAPPED {item} FOR {b}'S {item2}",
+      "noSwap": "{a} WOULDN'T SWAP {item} FOR {b}'S {item2}",
+      "love": "{a} AND {b} FELL IN LOVE",
+      "hate": "{a} HATES {b} ({n})",
+      "witness": "{a} SAW {b} EAT ({n})",
+      "gift": "{a} GAVE {b} A GIFT: {item} ({n})",
+      "gossip": "{a} HEARD FROM {item2}: {b} {item} ({n})",
+      "insult": "{b} INSULTED {a} ({n})",
+      "deep": "{a} AND {b} HAD A DEEP TALK ({n})",
+      "steal": "{a} STOLE {item} FROM {b} ({n})",
+      "trade": "{a} TRADED {b} A {item} FOR {item2} ({n})"
+    }
+  },
+  "gifts": {
+    "likes": {"coin":4,"potion":3,"armour":3},
+    "likesOther": 1,
+    "given": 1,
+    "passOn": {"items":["coin"],"everyMs":300000,"chance":0.002,"most":3,"radius":24,"likeFrom":5,"backAfterMs":86400000,"perSharing":2},
+    "note": "{a} GAVE {b} A GIFT: {item}",
+    "lines": ["this is for you, {name}","i want you to have this {item}, {name}","here, {name}. for luck"]
+  },
+  "bonds": {
+    "autoChat": {"everyMs":[3600000,10800000],"radius":64,"likedFirst":0.6},
+    "spark": {
+      "chance": 0.25,
+      "hintsFrom": 5,
+      "askFrom": 8,
+      "radius": 48,
+      "checkEveryMs": [2700000,5400000],
+      "hintChance": 0.3,
+      "askChance": 0.25,
+      "askCooldownMs": 86400000,
+      "refused": -2,
+      "hints": [
+        "i like being around you...",
+        "you're different from the others",
+        "do you ever think about the future?",
+        "*looks at you a bit too long*",
+        "i feel safe with you",
+        "what would our kids look like, haha. just kidding."
+      ],
+      "asks": ["can i ask you something...?","i've been thinking about us...","there's something i want to ask you"],
+      "question": "{name} WANTS TO HAVE A BABY WITH ME. SHALL I SAY YES?",
+      "yesLines": ["really?! then follow me!","i know where we have to go...","yes! let's go!"],
+      "noLines": ["oh. ok...","i understand.","maybe one day, then"]
+    },
+    "babyNote": "{name} SETS OFF FOR THE EDGE OF THE STAGE: A BABY IS ON THE WAY...",
+    "leftNote": "{name} WALKED INTO THE {stage}",
+    "followQuestion": "{name} WENT INTO THE {stage} FOR THE BABY. SHALL I FOLLOW?"
+  }
+}

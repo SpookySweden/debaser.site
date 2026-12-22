@@ -5,6 +5,8 @@
  */
 import { mix, pixel, type Palette } from '../engine';
 import type { Values } from '../knobs';
+import { BIOME, BIOMES } from '../starfieldplus/terrain/biome';
+import { TONES } from '../starfieldplus/terrain/palette';
 import { along, eyeOf, newSeen, SEEING, see, sunPlace, sunShare, type Eye, type LayerId, type Seen } from './layers';
 import { fades, nothing, strips } from './matter';
 
@@ -119,8 +121,9 @@ export function landPalette(palette: Palette): Palette {
   let of = lands.get(palette);
   if (of === undefined) lands.set(palette, (of = {}));
   const eye = eyeOf(layer, palette);
+  // (The built page hands over no `white`, `#fff` being no six figures: TERRAIN would take black for it, and full white for its clouds.)
   return (of[layer] ??= Object.fromEntries(
-    Object.entries(palette).map(([name, c]) => {
+    Object.entries({ white: 0xffffffff, ...palette }).map(([name, c]) => {
       if (name === 'black') return [name, c];
       if (layer === 'heat') {
         const warm = WARMTH[name] ?? 0.5;
@@ -131,6 +134,34 @@ export function landPalette(palette: Palette): Palette {
     }),
   ));
 }
+/**
+ * HEAT's ground, each kind by how warm it stands (0 the coldest ice, 1 rock under an EYE world's sun, or lava), in TERRAIN's own table (its kinds by
+ * five tones, twice). Not mixed from dyes as the others are: there a lit slope leans to white and to its sun, and in HEAT white is snow, the coldest.
+ */
+const GROUND: Readonly<Record<keyof typeof BIOME, number>> = {
+  DEEP: 0.26, SEA: 0.3, SHELF: 0.36, SEA_ICE: 0.12, SAND: 0.66, GRASS: 0.54, SAVANNA: 0.62, HOT_DESERT: 0.8, COLD_DESERT: 0.22, FOREST: 0.46, BOREAL: 0.36, JUNGLE: 0.5, WETLAND: 0.42,
+  TUNDRA: 0.28, ICE: 0.1, SNOW: 0.12, ROCK: 0.5, BASALT: 0.94, LAVA: 1, ASH: 0.7, METAL: 0.6, MIRROR: 0.4, RUST: 0.66, REGOLITH: 0.56, MARE: 0.68, DUNES: 0.78, SALT: 0.86,
+};
+/** What a slope's light makes of it, from deep shadow to full sun. */
+const SLOPES = [0.6, 0.74, 0.87, 0.95, 1];
+const grounds = new WeakMap<Palette, Uint32Array>();
+export function groundInks(palette: Palette): Uint32Array | undefined {
+  if (SEEING.layer !== 'heat') return undefined;
+  let inks = grounds.get(palette);
+  if (inks === undefined) {
+    grounds.set(palette, (inks = new Uint32Array(BIOMES * TONES * 2)));
+    const { scale } = eyeOf('heat', palette);
+    for (const [name, b] of Object.entries(BIOME)) {
+      const warm = GROUND[name as keyof typeof BIOME];
+      for (let n = 0; n < TONES; n += 1) inks[b * TONES + n] = inks[(b + BIOMES) * TONES + n] = inked(along(scale, warm * (0.85 + 0.15 * SLOPES[n])), (0.45 + 0.55 * warm) * SLOPES[n]);
+    }
+  }
+  return inks;
+}
+/** A sun's light on land and air: through GASES' filters grey, not the gold of its own glowing skin. */
+export const landSun = (palette: Palette, sun: number): number => (SEEING.layer === 'gases' ? inked(eyeOf('gases', palette).suns[0], 0.6) : sun);
+/** What is white on a world, its clouds and its ice: `white` itself but in GASES (dim grey) and HEAT (cold). */
+export const worldWhite = (palette: Palette, white: number): number => (SEEING.layer === 'gases' || SEEING.layer === 'heat' ? landPalette(palette).white : white);
 /** How much of its day's light a world's night side gives: HEAT's glow by their own warmth. */
 export const nightShare = (dark: number): number => (SEEING.layer === 'heat' ? 0.6 : dark);
 /**

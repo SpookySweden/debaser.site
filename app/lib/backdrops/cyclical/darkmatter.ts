@@ -385,6 +385,8 @@ const OWNS = new WeakMap<object, { far: Far; threads: Threads; sparks: Spark[]; 
  */
 const SETTLES = { by: 0.25, jump: 0.5 };
 const settle = (was: number, aim: number): number => (Math.abs(aim - was) < 0.002 ? aim : was + (aim - was) * SETTLES.by);
+/** How much of the light behind the web a universe's last picture showed (0 to 1): the far galaxies bent round it (`darkweb.ts`) come and go with it. */
+export const behindLight = (cycle: Cycle): number => (DARK.look === 'goo' ? 0 : Math.max(0, OWNS.get(cycle)?.light ?? 0));
 /** How lined up a vault's glimpse is, 0 to 1. */
 function linedUp(off: number): number {
   return 1 - ease((Math.abs(off) - GLIMPSE.held) / GLIMPSE.pale);
@@ -557,7 +559,7 @@ function keep(far: Lot, cell: number, ink: number): void {
 function drawFar(far: Far, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number): void {
   // The specks gone over to the web's newest notch (`TURN`), the rest still by the one before.
   const over = field.was !== null && field.was.bucket < field.bucket ? turned(field.since, f) : 256;
-  let key = `${view.cx} ${view.cy} ${view.s} ${w} ${h} ${inks.ground} ${field.bucket} ${over >> 3} ${light.toFixed(2)}`;
+  let key = `${SEEING.layer} ${view.cx} ${view.cy} ${view.s} ${w} ${h} ${inks.ground} ${field.bucket} ${over >> 3} ${light.toFixed(2)}`;
   for (const one of seen) key += ` ${Math.round(one.x)},${Math.round(one.y)}`;
   if (key !== far.key || inks.palette !== far.palette) {
     Object.assign(far, { key, palette: inks.palette });

@@ -24,13 +24,16 @@ function sceneOf(name: string, part: ScenePart): Scene {
   // (Without the way of seeing: that is how the reader looks, no part of the moment.)
   const knobs = { ...backdropValues('cyclical') };
   delete knobs.layer;
-  return { v: 1, name, savedAt: real, knobs, clock: { t: simNow(clock, real), rate: speedNow(clock, real) }, bodies: part.bodies, galaxy: part.galaxy, sky: part.sky };
+  // (A pace clock keeps its pace too: its speed against LIVE alone would come back as x1.)
+  const pace = clock.own && clock.pace > 0 ? { pace: clock.pace } : {};
+  return { v: 1, name, savedAt: real, knobs, clock: { t: simNow(clock, real), rate: speedNow(clock, real), ...pace }, bodies: part.bodies, galaxy: part.galaxy, sky: part.sky };
 }
 
 /** SANDBOX's clock put on a scene's moment. */
 function toMoment(clock: Scene['clock']): void {
   const now = sandboxNow();
-  if (now.on) setSandbox({ ...now, clock: loadedClock(Date.now(), clock.t, clock.rate) });
+  const { minutes } = backdropValues('cyclical');
+  if (now.on) setSandbox({ ...now, clock: loadedClock(Date.now(), clock.t, clock.rate, clock.pace, typeof minutes === 'number' ? minutes : undefined) });
 }
 
 export default function SceneShelf() {
