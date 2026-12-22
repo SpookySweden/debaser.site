@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getMusicRepository } from '../audio/repository';
+import { subscribeBroughtChanges } from '../history/visits/suggest';
 import { keptAccountOf, keptSessionAccount, readKept, writeKept } from '../kept/kept';
 import { getLettersRepository } from '../letters/repository';
 import { getRecommendationsRepository } from '../recommendations/repository';
@@ -227,6 +228,25 @@ export async function readAndKeepSignals(userId: string | null, roomIds: readonl
 export function useFeedSignals(on: boolean, userId: string | null, signedOut: boolean, roomIds: readonly string[] | null): FeedPeopleSignals | null {
   const [signals, setSignals] = useState<FeedPeopleSignals | null>(null);
   const [freshDone, setFreshDone] = useState(false);
+  // What was learned, read again because what may be learned from changed: it replaces the one held for the visit.
+  const [relearned, setRelearned] = useState<{ userId: string; learned: FeedSignals['learned'] } | null>(null);
+  useEffect(() => {
+    if (!on || userId === null) return;
+    let live = true;
+    let asked = 0;
+    const off = subscribeBroughtChanges(() => {
+      const mine = ++asked;
+      void readFeedLearned(userId)
+        .catch(() => undefined)
+        .then((learned) => {
+          if (live && mine === asked) setRelearned({ userId, learned });
+        });
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, [on, userId]);
   const rooms = roomIds === null ? null : roomIds.join(',');
   // The kept copy, before the sign-in state or the history are read: it is whoever the stored session names now.
   useEffect(() => {
@@ -252,7 +272,7 @@ export function useFeedSignals(on: boolean, userId: string | null, signedOut: bo
       live = false;
     };
   }, [on, userId, signedOut, rooms, freshDone]);
-  return signals;
+  return useMemo(() => (signals === null || relearned === null || relearned.userId !== userId ? signals : { ...signals, learned: relearned.learned }), [signals, relearned, userId]);
 }
 
 /**

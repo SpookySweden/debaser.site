@@ -11,7 +11,16 @@ import { MOST_LINES, type BroughtSource, type SiteRule, type Visit } from './typ
  * here, or nowhere for a visitor), and the window redraws after any change. Reads and writes go only to the person's own lines.
  */
 const listeners = new Set<() => void>();
-const changed = () => listeners.forEach((listener) => listener());
+/** Written on every change, so another tab holding something learned from these lines hears it too (`suggest.ts`). */
+export const BROUGHT_CHANGED_KEY = 'debaser.visits.changed';
+const changed = () => {
+  try {
+    window.localStorage.setItem(BROUGHT_CHANGED_KEY, `${Date.now()}:${Math.random()}`);
+  } catch {
+    // Another tab learns of it at its next read.
+  }
+  listeners.forEach((listener) => listener());
+};
 
 export function subscribeVisits(listener: () => void): () => void {
   listeners.add(listener);
@@ -79,7 +88,7 @@ export async function readLearn(): Promise<boolean> {
     try {
       return window.localStorage.getItem(MOCK_LEARN) !== '0';
     } catch {
-      return true;
+      return false;
     }
   }
   if (!(await signedInForHistory())) return false;

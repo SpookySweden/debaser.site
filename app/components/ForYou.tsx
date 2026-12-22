@@ -19,6 +19,7 @@ import { loadLiveNow, searchEverywhere } from '../lib/web/everywhere-client';
 import { watchLinkForItem } from '../lib/web/bridges';
 import { liveAsk, playedChannel } from '../lib/web/live-lane';
 import { readPlays } from '../lib/history/plays';
+import { subscribeBroughtChanges } from '../lib/history/visits/suggest';
 import { readLearnedChecked } from '../lib/watch/up-next-learned';
 import { NOTHING_LEARNED, thumbLessons, withLessons, type Lesson } from '../lib/watch/up-next-taste';
 import { readThumbs } from '../lib/watch/up-next-thumbs';
@@ -160,6 +161,9 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
   const [lessonsFailed, setLessonsFailed] = useState(false);
   /** An open room with something on is leading OPEN ROOMS (told by ForYouCommunity, which reads the rooms). */
   const [roomsOn, setRoomsOn] = useState(false);
+  // LEARN FROM BROUGHT-IN HISTORY, PAUSE, a site rule or [ X ]: read again, so nothing switched off stays learned.
+  const [broughtChanges, setBroughtChanges] = useState(0);
+  useEffect(() => subscribeBroughtChanges(() => setBroughtChanges((count) => count + 1)), []);
   useEffect(() => {
     if (userId === null) return;
     let on = true;
@@ -182,7 +186,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
     return () => {
       on = false;
     };
-  }, [userId]);
+  }, [userId, broughtChanges]);
   /** Nothing to go on yet (R1130-58): say so, and lead with what people here are playing (cold-start.ts). */
   const cold = nothingToGoOn({ ready: rows !== null && lessonsRead, failed: historyFailed || lessonsFailed, rows: history, taste, lessons });
   const videoContext = useMemo(() => ({ ...context, taste: withLessons(context.taste, lessons, 'video') }), [context, lessons]);
