@@ -219,41 +219,35 @@ const focusAt = (page) =>
       tops.push(await rowTop());
       check(Math.abs(tops[1] - tops[0]) <= 60, `NEXT PICK barely moves the rows (${tops.join(' -> ')}px)`);
 
-      // 5. A video played in a row stays with its card as the row scrolls. A press on the picture is PLAY; a sound goes to
-      // the music bar and draws no box, so the cards are tried until one draws its player.
-      let played = null;
-      const presses = await page.locator('[data-shelf-row] > li [data-thumb-play]').count();
-      for (let at = 0; at < presses && at < 12 && played === null; at += 1) {
-        const shelf = await page.evaluate((index) => {
-          for (const old of document.querySelectorAll('[data-drive-playing]')) old.removeAttribute('data-drive-playing');
-          const press = document.querySelectorAll('[data-shelf-row] > li [data-thumb-play]')[index];
-          if (!press) return null;
-          press.closest('li').setAttribute('data-drive-playing', '');
-          press.scrollIntoView({ block: 'center', inline: 'start' });
-          press.click();
-          return press.closest('[data-shelf]').getAttribute('data-shelf');
-        }, at);
-        const box = await page.waitForSelector('[data-drive-playing] [data-player-box]', { timeout: 2500 }).then(() => true, () => false);
-        if (box) played = shelf;
-      }
-      if (played !== null) {
-        await page.waitForTimeout(2000);
-        const where = () =>
-          page.evaluate(() => {
-            const box = document.querySelector('[data-drive-playing] [data-player-box]');
-            const player = document.querySelector('[data-floating-player]');
-            const at = (node) => (node ? [node.getBoundingClientRect().left, node.getBoundingClientRect().top].map(Math.round) : null);
-            return { box: at(box), player: at(player) };
-          });
-        const first = await where();
-        check(first.box !== null && first.player !== null, `PLAY in a row plays on its card (${JSON.stringify(first)})`);
+      // 5. A press on a row card's picture is PLAY, as everywhere (ROOMBARS): it goes on in the reader's room (the room's bar
+      // and window name it), or into a player. A video card is taken: a sound goes to the music bar.
+      const asked = await page.evaluate(() => {
+        const cards = [...document.querySelectorAll('[data-shelf-row] > li')].filter((li) => li.querySelector('[data-thumb-play]') && /YOUTUBE|YOU\.\.\.|PEERTUBE|PEERT/i.test(li.textContent ?? ''));
+        const card = cards[0];
+        if (!card) return null;
+        const title = (card.querySelector('[data-card-title]')?.textContent ?? '').trim();
+        const press = card.querySelector('[data-thumb-play]');
+        press.scrollIntoView({ block: 'center', inline: 'start' });
+        press.click();
+        return title;
+      });
+      check(asked !== null, 'a video card in a row has PLAY on its picture');
+      if (asked !== null) {
+        const start = asked.slice(0, 18);
+        const where = await page
+          .waitForFunction(
+            (words) => {
+              const room = [...document.querySelectorAll('[data-stream-bar-screen], [data-dock-window="stream"]')].some((el) => (el.textContent ?? '').includes(words));
+              return room ? 'the room' : document.querySelector('[data-player-box]') ? 'a player on the card' : document.querySelector('[data-floating-player]') ? 'the floating player' : false;
+            },
+            start,
+            { timeout: 20_000 },
+          )
+          .then((found) => found.jsonValue(), () => null);
+        check(where !== null, `PLAY from a row puts it on (${where ?? 'nowhere'}: "${start}")`);
+        await page.waitForTimeout(1500);
         await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}-playing.png`) });
-        await page.locator(`[data-shelf="${played}"] [data-shelf-row]`).evaluate((strip) => strip.scrollBy({ left: 80, behavior: 'instant' }));
-        await page.waitForTimeout(600);
-        const moved = await where();
-        console.log(`    player after the row moved 80px: ${JSON.stringify(moved)}`);
-        await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}-playing-scrolled.png`) });
-      } else check(false, 'a card in a row can be played from its picture');
+      }
 
       // 6. Very long titles: a long sentence and one unbroken word.
       await page.evaluate(() => {
