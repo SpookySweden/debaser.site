@@ -27,6 +27,7 @@ import { densityDrawn, densityFrom, NARROW_PX, type MediaDensity } from '../lib/
 import { densityNow, setMediaDensity, themeOpeningDensity, useMediaDensity } from '../lib/web/media-density-store';
 import { openQueues } from '../lib/audio/queue-window';
 import WebDensityKey from './WebDensityKey';
+import WebTvMode, { WebTvHints } from './web-tv/WebTvMode';
 import SplitKey from './SplitKey';
 import { splitYear } from '../lib/web/search-intent';
 import {
@@ -72,7 +73,7 @@ const KIND_WORDS: Record<string, string> = {
   text: 'Shows only reading: books, papers, articles and posts.',
 };
 import { FILTER_KEY, FILTER_KEY_ON, FilterGroup, FilterRow, FOLD_KEY } from './WebFilterFold';
-import { badge, countRows, siteFilesSpot, FILTER_GROUPS, GROUP_FOLD_IDS, LATER_ATTRIBUTES, narrowSources, shutId, type FilterGroupId } from '../lib/web/media-filter-groups';
+import { badge, countRows, siteFilesSpot, FILTER_GROUPS, GROUP_FOLD_IDS, narrowSources, shutId, type FilterGroupId } from '../lib/web/media-filter-groups';
 import { cardsFor, keptVisible, kindOfCard, ORIGINS, originFrom, originHeld, originOffLine, originShown, originUnfit, withOrigin, wordsOf, type Origin, type OriginAsk } from '../lib/web/media-origin';
 import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
 import { openHistory } from '../lib/history/history-window';
@@ -96,6 +97,9 @@ import { AdvancedSearch, ReadAsLine, RecentSearches, SearchChips } from './media
 import { forgetAllSearches, forgetSearch, rememberSearch, useRecentSearches } from '../lib/web/recent-searches';
 import { useOnline } from '../lib/web/use-online';
 import { chipsOf } from '../lib/web/search-panel';
+import { attributeWords, attributesOf, hasAttributes, impossibleWords, MORE_TO_READ, READING_ON } from '../lib/web/attribute-filters';
+import WebAttributeKeys from './WebAttributeKeys';
+import { AskedAttributes } from './media-card/UnknownMark';
 import { comboboxProps, useFilterSuggestions } from '../lib/web/use-filter-suggestions';
 import KeptPagesLane from './KeptPagesLane';
 import { useBrowsed } from './use-browsed';
@@ -112,6 +116,9 @@ import StreamArtShelf from './StreamArtShelf';
 import type { MediaMarkKind } from './MediaKindMark';
 import LoadingCards from './media-card/LoadingCards';
 import MediaThumb from './media-card/MediaThumb';
+import SiteLane from './media-card/SiteLane';
+import { readWebChip, webAsk, webChips, webFrom, withWeb } from './media-card/site-results';
+import { useSites } from './media-card/use-sites';
 import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/settings-bus';
 import { WebRow } from './media-card/MediaCard';
 import { CREATOR_ONE_LINE, GRID_SLOTS, ROW_LAYOUT, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type FeedWhy } from './media-card/card-parts';
@@ -184,6 +191,7 @@ function filtersInWords(search: WebSearch, art: boolean): string {
     ...(search.vibe ? ['MOOD SEARCH ON'] : []),
     ...(search.lang ? [`IN ${languageLabel(search.lang)}`] : []),
     ...(search.live ? ['ON NOW ONLY'] : []),
+    ...attributeWords(search),
     orderLabel(sortOf(search)),
   ].join(', ');
 }
@@ -257,6 +265,8 @@ type KeptMedia = {
   mineShown: number;
   /** ORIGIN, so coming back to plain /media brings it back with the search. */
   origin: Origin;
+  /** WEB (site-results.ts), the same way. */
+  web: boolean;
 };
 
 /** The box the page scrolls in: the nearest parent that scrolls, else the page itself. */
@@ -331,6 +341,15 @@ export default function WebStream() {
   });
   /** ORIGIN (Q19, media-origin.ts): ALL, FROM YOUR BROWSING, KEPT IN BROWSER or MEDIA SOURCES; `origin=` in the address. */
   const [origin, setOrigin] = useState<Origin>(() => (params.get('origin') !== null ? originFrom(params.get('origin')) : (back?.origin ?? 'all')));
+  /** WEB (media-card/site-results.ts; Luke, 2026-12-16): the search finds web pages too. Off until pressed; `web=1` in the address. */
+  const [web, setWebState] = useState(() => (params.get('web') !== null ? webFrom(params.get('web')) : (back?.web ?? false)));
+  /** Goes up with each press of SEARCH or WEB, so a web search that failed is asked again. */
+  const [webTurn, setWebTurn] = useState(0);
+  const setWeb = (on: boolean) => {
+    setWebTurn((turn) => turn + 1);
+    setWebState(on);
+    window.history.replaceState(window.history.state, '', withWeb(`${window.location.pathname}${window.location.search}`, on));
+  };
   /** The text in the SOURCE group's own search box. */
   const [sourceText, setSourceText] = useState('');
   /** "Did you mean" and related topics for the search shown (related.ts), once they arrive. */
@@ -351,7 +370,8 @@ export default function WebStream() {
 
   /** Asks for the search's suggestion and related topics; a new search drops a late answer (`isCurrent`, the search hook's). */
   const askRelated = useCallback((asked: number, what: Shown, isCurrent: (asked: number) => boolean) => {
-    if (what.kind !== 'search' || what.query === '' || what.picked) return;
+    // Not for an address either: DID YOU MEAN would hand its words back as ordinary ones, which WEB would then send out.
+    if (what.kind !== 'search' || what.query === '' || what.picked || what.address) return;
     void loadRelated(what.query, what.filters.source === 'kino').then((answer) => {
       if (isCurrent(asked)) setRelated(answer);
     });
@@ -360,7 +380,7 @@ export default function WebStream() {
   // The search and its live merge (use-media-search.ts, shared with the phone's MEDIA screen; R1204-10): the box, what shows,
   // the rows as each source answers, LOAD MORE and the by-date top-up. Back on the page as it was left (M14), it starts as it
   // was and asks nothing. Any new search leaves STREAM ART and YOUR YOUTUBE and drops RELATED, which is asked again beside it.
-  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, restart: restartSearch, retry, browseWith, loadMore, showMore } = useMediaSearch(params, {
+  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, emptied, restart: restartSearch, retry, browseWith, loadMore, showMore } = useMediaSearch(params, {
     subscribed,
     initial: back,
     onStart: (asked, next, current) => {
@@ -388,7 +408,7 @@ export default function WebStream() {
   /** The site's own files the search finds (DEBASER.SITE), from the catalogue the whole site shares. */
   const catalogue = useCatalogue();
   // The tagged catalogue's rows for this search: their own request, so the outside sites are neither waited on nor slowed.
-  const finds = useCatalogueFinds(shown.kind === 'search' && (shown.filters.lang ?? 'en') === 'en' ? { query: shown.query, source: shown.filters.source, type: shown.filters.type, authors: authorsOf(shown.filters) } : null);
+  const finds = useCatalogueFinds(shown.kind === 'search' && (shown.filters.lang ?? 'en') === 'en' ? { query: shown.query, source: shown.filters.source, type: shown.filters.type, authors: authorsOf(shown.filters), attributes: attributesOf(shown.filters) } : null);
   const siteFiles = useMemo(
     // The site's own files say no language, so they count as English (language.ts `inLanguage`): another LANGUAGE hides them.
     () => (shown.kind === 'search' && (shown.filters.lang ?? 'en') === 'en' ? siteFileMatches(catalogue.entries, { query: shown.query, filters: shown.filters }) : []),
@@ -415,6 +435,7 @@ export default function WebStream() {
   /** A box searched. Anything that runs a search leaves RECOMMENDED or DISCOVER, or its results would sit behind the list. */
   const restart = useCallback(
     (box: string) => {
+      setWebTurn((turn) => turn + 1);
       setPicked(null);
       restartSearch(box);
     },
@@ -488,7 +509,7 @@ export default function WebStream() {
     // The MEDIA window's `?mediawin=1` is not the page's: kept, plain /media would take it back after OPEN IN OS (R1202-12).
     const address = window.location.pathname === '/media' ? pageAddress(window.location.search) : (latest.current?.address ?? '');
     latest.current = {
-      state: { art, home, picked, draft, shown, list, pulls, toppedUp, liveIds, cursors, problems, linkOutcome, failed, refusal, related, firstRoundDone, tried, mineShown, origin },
+      state: { art, home, picked, draft, shown, list, pulls, toppedUp, liveIds, cursors, problems, linkOutcome, failed, refusal, related, firstRoundDone, tried, mineShown, origin, web },
       asking: asking.length,
       address,
       scroll: latest.current?.scroll ?? 0,
@@ -598,9 +619,19 @@ export default function WebStream() {
     if (!alreadyShowing(next)) restart(next);
   };
 
+  /** A chip pressed: the box without its filter; WEB's own (and CLEAR ALL) turns WEB off too. */
+  const applyChip = (next: string) => {
+    const { box, off } = readWebChip(next);
+    if (off) setWeb(false);
+    applyBox(box);
+  };
+
   /** A quick pick: WHERE FROM and WHAT KIND written into the box together, and one search. PRESETS ALL says "everything", so it takes ORIGIN off too. */
   const pickQuick = (pick: (typeof QUICK_PICKS)[number]) => {
-    if (pick.label === 'ALL') setOrigin('all');
+    if (pick.label === 'ALL') {
+      setOrigin('all');
+      setWeb(false);
+    }
     applyBox(formatWebSearch({ ...parseWebSearch(draft), source: pick.source, type: pick.type }));
   };
 
@@ -611,6 +642,7 @@ export default function WebStream() {
     // PICKS is a filter too (Luke, 2026-11-14): RESET goes back to ALL. So is ORIGIN.
     if (picked !== null) setPicked(null);
     setOrigin('all');
+    setWeb(false);
     // YOUR YOUTUBE and WATCH LATER stand in the list's place, so ALL leaves them too.
     setHome(false);
     if (art || JSON.stringify(requestFor(next)) !== JSON.stringify(shown)) restart(next);
@@ -728,7 +760,7 @@ export default function WebStream() {
   // filter, every saved row, the reader's YouTube, the reading, the DISCOVER catalogue and people's picks, ranked for this
   // reader (feed-profile.ts, feed-rank.ts) and laid out 12 at a time. A source that answers late joins from the next screen
   // not yet drawn, so nothing on screen moves.
-  const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters);
+  const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters) && !hasAttributes(shown.filters);
   // DISCOVERY (phase 4): what the feed assumes (BALANCED, LIKE WHAT I PLAY, SOMETHING NEW) and which named section of it is shown.
   // The page draws the keys, so it is the one screen that ranks by the choice (the dock's MEDIA window passes nothing: today's feed).
   const assumption = assumptionFor(true, useSyncExternalStore(subscribeToAssumption, currentAssumption, serverAssumption));
@@ -773,6 +805,12 @@ export default function WebStream() {
     const next = withOrigin(now, origin);
     if (next !== now) window.history.replaceState(window.history.state, '', next);
   }, [origin, draft, shown, picked, art, home]);
+  // WEB in the address the same way, after every search that rewrote it.
+  useEffect(() => {
+    const now = `${window.location.pathname}${window.location.search}`;
+    const next = withWeb(now, web);
+    if (next !== now) window.history.replaceState(window.history.state, '', next);
+  }, [web, draft, shown, picked, art, home, origin]);
   // What the box asks, for the reader's own cards (media-origin.ts `cardsFor`): the words they typed (never a seed the page picked), the kind and the
   // source chosen. A pasted link has its own one result, so ORIGIN does not apply to it. A creator, a language or ON NOW cannot be answered by a card: none.
   const originApplies = shown.kind !== 'link';
@@ -803,7 +841,9 @@ export default function WebStream() {
   /** The count badges: of the page's own read (list.shown). They are drawn only while that list is the one on the screen (see `badgesOn`). */
   const counts = countRows(list.shown);
   /** No source can give what is asked (a kind no chosen source has, or ON NOW with a kind that is not video); said only once no seed word is still being tried. */
-  const nothingOnBase = !art && !home && picked === null && shown.kind !== 'link' && sourcesFor(shown).length === 0;
+  /** Dates that can match nothing: said in those words, and no seed word is tried. */
+  const impossible = shown.kind === 'link' ? null : impossibleWords(shown.filters);
+  const nothingOnBase = !art && !home && picked === null && shown.kind !== 'link' && impossible === null && sourcesFor(shown).length === 0;
   const empty = list.shown.length === 0 && list.held.length === 0;
   // By date, only once the first top-up has been decided, so the related sections start below a settled list.
   if (!busy && !firstRoundDone && (!sortedByDate || toppedUp)) setFirstRoundDone(true);
@@ -814,7 +854,7 @@ export default function WebStream() {
   const browsed = shown.kind === 'link' ? null : shown.filters;
   const nextSeed =
     // A READING kind with nothing in it searches nowhere else for a word: it just says so.
-    browsing && browsed !== null && empty && !busy && !failed && !isReadingSource(browsed.source)
+    browsing && browsed !== null && impossible === null && empty && !emptied && !busy && !failed && !isReadingSource(browsed.source)
       ? pickSeed({ kino: browsed.source === 'kino', kind: browsed.type }, taste, tried, openedAt)
       : null;
   useEffect(() => {
@@ -828,8 +868,8 @@ export default function WebStream() {
   const nothingOn = nothingOnBase && nextSeed === null;
   const kinoOn = !art && !home && picked === null && boxFilters.source === 'kino';
   /** ALL is on when nothing narrows the page; SHOWING says what does, once something does. */
-  const allOn = !home && !kinoOn && !hasFilters(boxFilters) && !art && picked === null && (originNow === 'all' || !originApplies);
-  const inUse = (!home && (hasFilters(boxFilters) || art || picked !== null || (originNow !== 'all' && originApplies))) || boxFilters.sort !== undefined;
+  const allOn = !home && !kinoOn && !hasFilters(boxFilters) && !art && picked === null && !web && (originNow === 'all' || !originApplies);
+  const inUse = (!home && (hasFilters(boxFilters) || art || picked !== null || (originNow !== 'all' && originApplies) || web)) || boxFilters.sort !== undefined;
 
   /**
    * YOUR YOUTUBE's view (Luke, 2026-11-14; WebYouTubeHome.tsx): the reader's YouTube, laid out by VIEW (GRID by choice),
@@ -848,15 +888,17 @@ export default function WebStream() {
     />
   );
 
-  const emptyWords = (): string | null => {
+  const emptyWords = (webFound: boolean): string | null => {
+    if (impossible !== null) return impossible;
+    if (emptied) return busy ? READING_ON : MORE_TO_READ;
     if (nextSeed !== null || (browsing && busy)) return 'READING MEDIA...';
+    if (browsing && browsed !== null && hasAttributes(browsed)) return 'NOTHING HERE MATCHES THOSE FILTERS. TAKE ONE OFF, OR TYPE WORDS TO SEARCH.';
     if (browsing) return 'NOTHING TO SHOW HERE YET. TYPE WORDS TO SEARCH.';
     if (shown.kind === 'link') return busy ? 'READING THE LINK...' : LINK_WORDS[linkOutcome ?? 'no-answer'];
     if (busy) return shown.kind === 'stream' ? 'READING MEDIA...' : null;
     if (shown.kind === 'stream') return null;
-    return `NOTHING ${siteFiles.length > 0 || finds.rows.length > 0 ? 'ELSE ' : ''}MATCHES ${searchWordsShown(shown.query, shown.filters)}.`;
+    return `NOTHING ${siteFiles.length > 0 || finds.rows.length > 0 || webFound ? 'ELSE ' : ''}MATCHES ${searchWordsShown(shown.query, shown.filters)}.`;
   };
-  const emptyLine = empty && !failed ? (nothingOn ? 'NOTHING IS TURNED ON.' : emptyWords()) : null;
   // MEDIA SOURCES: only the sources' own rows, so none of the reader's browsing is folded in, even in their feed.
   const foldedAll = folded !== null && originNow === 'media' ? folded.filter((entry) => entry.kind === 'feed') : folded;
   const sectionNow = foldedAll === null ? null : sectionCounts(foldedAll);
@@ -865,6 +907,12 @@ export default function WebStream() {
   const originList = (originNow === 'browsing' || originNow === 'kept') && originApplies && !home && !art && picked === null;
   /** The badges count the page's own read, so only while that read is the list on the screen: not the ranked feed, a pick, YOUR YOUTUBE, STREAM ART or an ORIGIN list. */
   const badgesOn = folded === null && !home && !art && picked === null && !originList;
+  // WEB's pages: asked beside MEDIA's own search, only while its results are the list on the screen, and never waited for.
+  const webOn = web && !home && !art && picked === null && !originWaiting && !originList;
+  const webNow = webAsk(shown);
+  const sites = useSites(webOn ? webNow.words : null, webTurn);
+  const sitesFound = sites.answer !== null && 'sites' in sites.answer && sites.answer.sites.length > 0;
+  const emptyLine = empty && !failed ? (nothingOn ? 'NOTHING IS TURNED ON.' : emptyWords(sitesFound)) : null;
   const originBlock = () => {
     const wordsLine = shown.kind === 'search' && shown.picked !== true ? ` MATCHING ${searchWordsShown(shown.query, shown.filters)}` : '';
     const label = originNow === 'browsing' ? 'FROM YOUR BROWSING' : 'KEPT IN BROWSER';
@@ -922,15 +970,19 @@ export default function WebStream() {
   const resultIds = new Set(list.shown.map((item) => item.id));
 
   /** One row, drawn by the component for its kind: a media server's title, a KINO title, or anything else. */
-  const renderRow = (item: WebStreamItem, lane?: FeedLane, feed?: FeedWhy) =>
-    isMediaRow(item) ? (
+  const renderRow = (item: WebStreamItem, lane?: FeedLane, feed?: FeedWhy) => (
+    // A row the filters on screen cannot be answered by says which it does not know (UnknownMark.tsx).
+    <AskedAttributes.Provider key={item.id} value={home || shown.kind === 'link' ? {} : attributesOf(picked !== null && !art ? boxFilters : shown.filters)}>
+    {isMediaRow(item) ? (
       // A title from a media server (SPEC-media-servers.md): its SERVER buttons, pickers and player.
       <WebMediaRow key={item.id} item={item} titleId={rowTitleId(item.id)} />
     ) : isKinoRow(item) ? (
       <KinoRow key={item.id} item={item} titleId={rowTitleId(item.id)} />
     ) : (
       <WebRow key={item.id} item={item} extraHosts={extraHosts} found={liveIds.has(item.id)} onCreator={searchCreator} feedLane={lane} feedWhy={feed} />
-    );
+    )}
+    </AskedAttributes.Provider>
+  );
   /** One entry of the default feed: a ranked row, or one of BROWSER's cards laid among them. */
   const drawEntry = (entry: NonNullable<typeof foldedShown>[number]) =>
     entry.kind === 'feed' ? (
@@ -994,6 +1046,9 @@ export default function WebStream() {
         <button type="submit" className={PLATE} {...explain('Searches for what is in the box, with its filter words.', 'Words find titles and creators; filter words like in:archive or type:video narrow it. Enter in the box does the same.')}>
           [ SEARCH ]
         </button>
+        <button type="button" onClick={() => setWeb(!web)} aria-pressed={web} aria-label="Web: find web pages too" className={web ? FILTER_KEY_ON : FILTER_KEY} data-web-key {...explain(web ? 'Stops searching the web.' : 'Finds web pages too, beside what MEDIA finds. They open in BROWSER.', 'While it is on, the words you search for also go to an outside web search (Marginalia, or Wiby when it has nothing), sent by this site without your address or account. Off, they never do.')}>
+          {web ? 'WEB' : '[ WEB ]'}
+        </button>
         <button type="button" onClick={() => setAdvanced((open) => !open)} aria-expanded={advanced} aria-controls="media-advanced-search" className={PLATE} data-advanced-key {...explain(advanced ? 'Shuts the advanced search.' : 'Opens the advanced search: pickers for where from, what kind, creator, language and order.', 'Each picker writes the same words into the box that you could type (in:youtube, type:audio, from:name, lang:fr, sort:newest).')}>
           {advanced ? '[ − ADVANCED ]' : '[ + ADVANCED ]'}
         </button>
@@ -1037,6 +1092,7 @@ export default function WebStream() {
             [ READ YOUR OWN BOOK ]
           </button>
           <WebDensityKey drawn={density} stepped={stepped} onPick={pickDensity} />
+          <WebTvMode />
           <button type="button" onClick={() => toggleFold('media-options')} aria-expanded={folds.has('media-options')} aria-controls="media-options-panel" className={`${FOLD_KEY} ${nothingOn && !folds.has('media-options') ? 'outline outline-2 outline-offset-2 outline-ink' : ''}`} data-options-key {...explain(folds.has('media-options') ? 'Folds the options away.' : 'Opens FILTERS, VIEW and ORDER.', 'Everything that narrows, lays out or orders the page, kept out of the way until you want it.')}>
             {`[ ${folds.has('media-options') ? '−' : '+'} OPTIONS ]`}
           </button>
@@ -1261,16 +1317,8 @@ export default function WebStream() {
               </FilterRow>
             ) : null}
           </FilterGroup>
-          {/* ATTRIBUTES: not built yet (the sources do not all say), so greyed and not pressable, in words. */}
-          <div role="group" aria-label="Attributes, later" className="rule-pixel flex flex-wrap items-center gap-x-2 gap-y-1 py-1" data-attributes-later>
-            <span className="w-36 shrink-0 text-key text-ink-quiet max-sm:w-full">ATTRIBUTES</span>
-            {LATER_ATTRIBUTES.map((attribute) => (
-              <button key={attribute.label} type="button" disabled aria-disabled="true" title={attribute.says} className={`${FILTER_KEY} cursor-not-allowed`} {...explain(`${attribute.label} is not built yet.`, attribute.says)}>
-                {`[ ${attribute.label} · LATER ]`}
-              </button>
-            ))}
-            <span className="text-label text-ink-quiet">LATER: NOT EVERY SOURCE SAYS LENGTH, DATE OR LICENCE</span>
-          </div>
+          {/* ATTRIBUTES: LENGTH, DATE, LICENCE. The numbers are of listed rows that say. */}
+          <WebAttributeKeys box={draft} onBox={applyBox} rows={badgesOn ? list.shown : null} />
         </div>
         {/* What narrows or orders the page, in one line, with its way off; nothing when nothing does. It stands BELOW the panels, so it appearing moves nothing the reader just pressed above it. */}
         {inUse ? (
@@ -1280,8 +1328,9 @@ export default function WebStream() {
             {home === 'later' ? 'WATCH LATER' : home ? 'YOUR YOUTUBE' : filtersInWords(boxFilters, art)}
             {originNow !== 'all' && originApplies && !home && !art && picked === null ? ` · ${ORIGINS.find((choice) => choice.value === originNow)?.label ?? ''}` : ''}
             {picked !== null && !home ? ` · ${picked.toUpperCase()}` : ''}
+            {webOn ? ' · AND THE WEB' : ''}
           </p>
-            {hasFilters(boxFilters) || art || picked !== null || originNow !== 'all' ? (
+            {hasFilters(boxFilters) || art || picked !== null || originNow !== 'all' || web ? (
             <button type="button" onClick={resetFilters} className={FILTER_KEY} data-reset-filters {...explain('Puts every filter back to its start, keeping the words you searched for.', 'Where from, what kind, language, mood, creator, picks and STREAM ART all go back to ALL.')}>
               [ RESET FILTERS ]
             </button>
@@ -1292,11 +1341,16 @@ export default function WebStream() {
             (a filter written into the box takes RECENT away and brings a chip), so above the keys they moved everything under them. Behind OPTIONS they sit right under the top row. */}
         <div className="mb-1" data-search-state>
           <ReadAsLine box={draft} />
-          <SearchChips box={draft} onBox={applyBox} />
+          <SearchChips box={draft} onBox={applyChip} {...(web ? webChips(draft) : {})} />
           {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
         </div>
       </div>
 
+      {web && !webOn && !originWaiting ? (
+        <p className="text-label font-bold text-ink-quiet" data-web-line>
+          WEB IS ON, BUT NOT FOR THIS LIST. IT SHOWS BESIDE WHAT A SEARCH FINDS.
+        </p>
+      ) : null}
       {home === 'later' ? (
         <WatchLaterShelf
           page
@@ -1308,6 +1362,8 @@ export default function WebStream() {
           READING YOUR BROWSING...
         </p>
       ) : originList ? originBlock() : picked !== null && !art ? <WebPickedList key={boxFilters.lang ?? 'any'} list={picked} sort={pickSortOf(boxFilters)} filters={boxFilters} renderRow={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)} /> : art ? <StreamArtShelf /> : <>
+      {/* WEB PAGES, first and in room of their own, so they never move or hold up what MEDIA finds. */}
+      {webOn ? <SiteLane words={webNow.words} line={webNow.line} answer={sites.answer} slow={sites.slow} onRetry={sites.retry} view={view} never={notForMe} /> : null}
       {/* DEBASER.SITE first: the site's own files the search finds. Keyed by the search, so ALL n FILES starts shut. */}
       {/* This site's live rooms, first of all (SPEC-live-streams.md: "prioritises user rooms"): under a search, or the LIVE key. */}
       {(shown.kind === 'search' || (shown.kind === 'stream' && (shown.filters.live === true || mixOn))) && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'video') && authorsOf(shown.filters).length === 0 ? (
@@ -1446,10 +1502,10 @@ export default function WebStream() {
         </div>
       ) : null}
 
-      {(mixed === null && Object.keys(cursors).length > 0 && !empty) || (failed && empty) ? (
+      {(mixed === null && Object.keys(cursors).length > 0 && (!empty || emptied)) || (failed && empty) ? (
         <div className="mt-3">
           <button type="button" onClick={failed && empty ? () => restart(draft) : loadMore} disabled={busy} className={PLATE_MAIN} {...explain(failed && empty ? 'Asks the platforms again for this search.' : 'Asks the platforms for more results for this search.', failed && empty ? 'Nothing came back the first time, often because a platform did not answer in time.' : 'Results come a page at a time from each platform; this fetches the next page.')}>
-            {busy ? '[ LOADING... ]' : failed && empty ? '[ TRY AGAIN ]' : shown.kind === 'search' && shown.query !== '' ? `[ MORE FOR "${shown.query.toUpperCase()}" ]` : '[ LOAD MORE ]'}
+            {busy ? '[ LOADING... ]' : failed && empty ? '[ TRY AGAIN ]' : shown.kind === 'search' && shown.query !== '' && !emptied ? `[ MORE FOR "${shown.query.toUpperCase()}" ]` : '[ LOAD MORE ]'}
           </button>
         </div>
       ) : null}
@@ -1470,6 +1526,7 @@ export default function WebStream() {
           ))
         : null}
       </>}
+      <WebTvHints />
     </section>
     </DensityDrawn.Provider>
     </KindShapes.Provider>
@@ -1577,9 +1634,9 @@ function RelatedSection({
           {`LOOKING FOR ${topic.label}...`}
         </p>
       ) : null}
-      {started && !busy && list.shown.length === 0 ? <p className="text-label text-ink-quiet">NOTHING MORE HERE.</p> : null}
+      {started && !busy && list.shown.length === 0 && Object.keys(cursors).length === 0 ? <p className="text-label text-ink-quiet">NOTHING MORE HERE.</p> : null}
       {list.shown.length > 0 ? <ul aria-label={`Related to ${topic.label}`} className={viewListClass(view)}>{list.shown.map(renderRow)}</ul> : null}
-      {started && Object.keys(cursors).length > 0 && list.shown.length > 0 ? (
+      {started && Object.keys(cursors).length > 0 ? (
         <div className="mt-3">
           <button type="button" onClick={() => askAll(cursors)} disabled={busy} className={PLATE_MAIN} {...explain(`Asks for more related to ${topic.label}.`, 'The next page from each platform for this topic.')}>
             {busy ? '[ LOADING... ]' : `[ MORE: ${topic.label} ]`}

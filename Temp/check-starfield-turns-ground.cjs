@@ -23,6 +23,7 @@ const PLANTS = {
   season: ['climate.ts', 'const north = Math.asin(y < -1 ? -1 : y > 1 ? 1 : y);', 'const north = c.axis * Math.sin(c.orbit.m0 + c.orbit.n * time);'],
   way: ['climate.ts', 'const fromSun = way * Math.atan2(', 'const fromSun = Math.atan2('],
 };
+for (const p of Object.values(PLANTS)) require('./omega-sim.cjs').moved(APP, p); // (sim.ts's lines: in the piece that holds them now)
 const cache = new Map();
 function load(file) {
   if (cache.has(file)) return cache.get(file).exports;

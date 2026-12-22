@@ -327,10 +327,20 @@ export function eyeEase(eye: Eye, light: number, clock: number, still: boolean, 
   }
   return 1 - eye.dip * (t < DIP_IN ? swell(t / DIP_IN) : 1 - swell((t - DIP_IN) / (DIP_WHOLE - DIP_IN)));
 }
-/** The drawing at an exposure (1 as drawn). */
-export function exposeBy(pixels: Uint32Array, by: number): void {
+/** The drawing at an exposure (1 as drawn). NIGHT SKY: `night` (0 to 1) of the way, nothing brighter than the empty sky's own colour (`ground`) is taken under it. */
+export function exposeBy(pixels: Uint32Array, by: number, ground = 0, night = 0): void {
   if (by >= 0.998) return;
   for (let v = 0; v < 256; v += 1) rampNow[v] = Math.round(v * by);
+  if (night > 0) {
+    const least = [ground & 255, (ground >>> 8) & 255, (ground >>> 16) & 255];
+    for (let c = 0; c < 3; c += 1) for (let v = 0; v < 256; v += 1) nightRamps[c][v] = Math.round(v * by + Math.max(0, Math.min(v, least[c]) - v * by) * night);
+    const [red, green, blue] = nightRamps;
+    for (let i = 0; i < pixels.length; i += 1) {
+      const p = pixels[i];
+      if (p !== 0) pixels[i] = ((p & 0xff000000) | (blue[(p >>> 16) & 255] << 16) | (green[(p >>> 8) & 255] << 8) | red[p & 255]) >>> 0;
+    }
+    return;
+  }
   for (let i = 0; i < pixels.length; i += 1) {
     const p = pixels[i];
     if (p === 0) continue;
@@ -338,5 +348,6 @@ export function exposeBy(pixels: Uint32Array, by: number): void {
   }
 }
 const rampNow = new Uint8Array(256);
+const nightRamps = [new Uint8Array(256), new Uint8Array(256), new Uint8Array(256)];
 
 const RAMPS = LEVELS.map((by) => Uint8Array.from({ length: 256 }, (_, v) => Math.round(v * by)));

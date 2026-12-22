@@ -1,5 +1,6 @@
 import { categoriesOf, categoryWords } from '../media/categories';
 import type { CatalogueEntry } from '../media/types';
+import { matchesAttributes, type Attributes } from './attribute-filters';
 import { authorList, matchesAuthor, searchWords } from './search';
 import type { WebSearch } from './web-filters';
 
@@ -21,7 +22,7 @@ export const SITE_SERVER_LABEL = 'DEBASER.SITE';
 export const SITE_FILES_SHOWN = 8;
 
 /** What a search asks of the site's files: its words and the box's filters (web-filters.ts). */
-export type SiteSearch = { query: string; filters: Pick<WebSearch, 'source' | 'type' | 'authors' | 'vibe' | 'sort'> };
+export type SiteSearch = { query: string; filters: Pick<WebSearch, 'source' | 'type' | 'authors' | 'vibe' | 'sort'> & Attributes };
 
 /**
  * All of a text's words, the way search.ts cuts them (letters and digits, lower case). Not `searchWords`, which
@@ -58,6 +59,8 @@ export function siteFileMatches(entries: readonly CatalogueEntry[], search: Site
   const found = entries.filter((entry) => {
     const { item } = entry;
     if (filters.type !== 'all' && item.kind !== filters.type) return false;
+    // DATE by the day it was filed. A file names no length or licence here, so those keep it (attribute-filters.ts).
+    if (!matchesAttributes({ publishedAt: item.createdAt }, filters)) return false;
     if (authors !== null && !matchesAuthor({ creator: item.credit }, authors) && !matchesAuthor({ creator: item.uploadedByLabel }, authors)) return false;
     if (wanted.length === 0) return true;
     const have = fileWords(entry);

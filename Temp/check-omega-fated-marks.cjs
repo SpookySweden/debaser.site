@@ -211,6 +211,12 @@ const next = events0.filter((e) => e.at > S);
   ok(M.fatedWords(f, 2)[0] === 'FATED · IN 4:10 (250 DAYS)', `ticking on: ${M.fatedWords(f, 2)[0]}`);
   ok(M.fatedWords({ ...f, left: -3725 }, 0)[0] === 'FATED · 1:02:05 AGO (3725 DAYS)', `past: ${M.fatedWords({ ...f, left: -3725 }, 0)[0]}`);
   ok(M.fatedWords({ ...f, stopped: 1 }, 0)[2] === 'SPARED, IT WAS ALREADY YOURS', 'spared');
+  // SANDBOX slower than 1 HOUR/S: the world time until it, in words, never the shared clock's countdown or a wall of digits.
+  const year = 365.25 * 86_400;
+  ok(M.fatedWords({ ...f, world: 340e6 * year }, 0)[0] === 'FATED · IN 340 MILLION YEARS', `slow: ${M.fatedWords({ ...f, world: 340e6 * year }, 0)[0]}`);
+  ok(M.fatedWords({ ...f, left: -3, world: -5 * 3600 }, 0)[0] === 'FATED · 5 H 0 MIN AGO', `slow, past: ${M.fatedWords({ ...f, left: -3, world: -5 * 3600 }, 0)[0]}`);
+  const web = { left: 60, years: 1.2e9, knot: 'THE KNOT', kind: 'SPIRAL' };
+  ok(M.webWords(web, 0, true)[0] === 'IN 1 BILLION YEARS' && M.webWords(web, 0)[0].startsWith('IN 1:00'), `slow, on the web: ${M.webWords(web, 0, true)[0]}`);
 }
 
 // The cap: never nearer than two minutes of the clock apart, at any CYCLE; the same for every reader at that CYCLE.

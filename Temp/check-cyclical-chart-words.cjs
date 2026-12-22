@@ -137,13 +137,16 @@ function hopsOwn(chart, from) {
 const isCharted = (chart, k) => chart.tier[k] !== TIER.uncharted && !chart.hidden.includes(k);
 
 /** The hover of sun `k` as the engine answers it (the cell under the pointer is that sun's: STARFIELD's `bodyUnder` stands in). */
-const realUnder = ST.bodyUnder;
+// (Put in the file that makes it: `sim` only passes the name on, and a passed-on name can't be changed there.)
+const PICKS = [path.join(OUT, 'starfieldplus/hands-picks.js')].filter((f) => fs.existsSync(f)).map((f) => require(f))[0] ?? ST;
+const realUnder = PICKS.bodyUnder;
 function hover(state, k, values = v) {
-  ST.bodyUnder = () => [k, -1];
+  PICKS.bodyUnder = () => [k, -1];
+  assert.deepEqual(ST.bodyUnder(), [k, -1], 'the stand-in is the one the engine reads');
   try {
     return engine.probe(state, 1, 1, values, env);
   } finally {
-    ST.bodyUnder = realUnder;
+    PICKS.bodyUnder = realUnder;
   }
 }
 

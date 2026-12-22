@@ -55,6 +55,8 @@ export function scaleWords(perSecond: number): string {
   if (!Number.isFinite(perSecond) || perSecond === 0) return 'TIME STOPPED';
   const back = perSecond < 0 ? 'BACKWARDS · ' : '';
   const s = Math.abs(perSecond);
+  // A second a second (SANDBOX's slowest rung) says so.
+  if (Math.abs(s - 1) < 0.005) return `${back}REAL TIME`;
   const unit = UNITS.find((each) => s >= each.s * 0.995) ?? UNITS[UNITS.length - 1];
   const n = s / unit.s;
   const words = amount(n);

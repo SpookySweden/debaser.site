@@ -24,22 +24,24 @@ fs.rmSync(SRC, { recursive: true, force: true });
 fs.rmSync(OUT_DIR, { recursive: true, force: true });
 fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(SRC, 'app', 'lib'), { recursive: true });
 {
-  const f = path.join(SRC, 'app/lib/backdrops/starfieldplus/sim.ts');
-  const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
+  const { pieceWith, simText } = require('./omega-sim.cjs');
+  const dir = path.join(SRC, 'app/lib/backdrops/starfieldplus');
   const P = '(globalThis as any).__unlit?.';
   const probe = (anchor, line, after = true, need = true) => {
+    if (!need && !simText(dir).includes(anchor)) return;
+    const f = pieceWith(dir, anchor);
+    const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
     const at = lines.findIndex((l) => l.includes(anchor));
-    if (!need && at < 0) return;
     assert.ok(at >= 0 && lines.filter((l) => l.includes(anchor)).length === 1, `the probe's anchor is in sim.ts once: ${anchor}`);
     lines.splice(after ? at + 1 : at, 0, line);
+    fs.writeFileSync(f, lines.join('\n'));
   };
-  // A sun listed to be drawn (kind 0), and the giant hole drawn GRAND at its size (`mainSize` is the size it is drawn at).
+  // A sun listed to be drawn (kind 0), and the giant hole drawn GRAND at its size (`grandRadius(...) * heartShare` is the size it is drawn at).
   probe('if (near && sunInFront && drawn < MOST_DRAWN) {', `      ${P}('sun');`);
-  // (Drawn GRAND: its size in the world, `mainSize`; drawn small, far off: minus its radius in cells.)
-  probe('    if (s.kind[n] === 4) {', `      ${P}('heart', grand.drawn && grandHole !== null ? mainSize : -s.rad[n]);`);
+  // (Drawn GRAND: its size in the world; drawn small, far off: minus its radius in cells.)
+  probe('    if (s.kind[n] === 4) {', `      ${P}('heart', grand.drawn && grandHole !== null ? grandRadius(grandHole.r) * heartShare : -s.rad[n]);`);
   // A clump (none before C8: the plant has no such line, and draws none).
   probe('for (let c = 0; c < CLUMP_X.length; c += 1)', `        ${P}('clump');`, false, false);
-  fs.writeFileSync(f, lines.join('\n'));
 }
 const lib = path.join(SRC, 'app', 'lib');
 execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'),

@@ -30,7 +30,7 @@ export type Hue = {
   /** In words, for the sheets and the checks. */
   cause: string;
   /** What a graded world's change follows (null unless graded). */
-  field: 'height' | 'water' | 'angle' | null;
+  field: 'height' | 'water' | 'angle' | 'eye' | null;
   /** How loud a graded world's hued half is: 0 a soft tint .. 1 the dye furthest from its sea (from its seed). */
   loud: number;
   /** The age the rule used. */
@@ -80,7 +80,8 @@ export function hueOf(w: HueWorld): Hue {
   if (w.locked === true && thick >= 0.15 && look !== 'not') {
     look = 'graded';
     cause = 'locked to its sun';
-    field = 'angle';
+    // (An EYE world's living ring is always its natural green, however strong the world's own colour.)
+    field = w.kind === 'eye' ? 'eye' : 'angle';
   } else if (look === 'graded') {
     if (sky >= dust) {
       cause = 'thick air under a coloured sun';
@@ -110,6 +111,8 @@ export function shareAt(H: Hue, h: number, mu: number): number {
   if (H.field === 'height') return 1 - ease(0.3 + m * 1.2 - 0.35, 0.3 + m * 1.2 + 0.35, h);
   // Distance from water, with height above the sea standing in for it: coasts natural, the dry inland dust.
   if (H.field === 'water') return ease(0.6 - m * 0.5 - 0.25, 0.6 - m * 0.5 + 0.25, h);
+  // An EYE world: its sand and burnt rock hued, from the ring's sunward edge in.
+  if (H.field === 'eye') return ease(0.5, 0.75, mu);
   // Locked: the ground under its sun hued, the twilight ring natural.
   return ease(0.55 - m * 0.4, 0.85 - m * 0.4, mu);
 }

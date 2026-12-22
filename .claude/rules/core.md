@@ -15,6 +15,7 @@ Companion website for my comic book "Debaser": a social simulation styled as an 
 ## Who I am and how to talk to me
 - I don't write code. I judge results by looking at the site, so describe changes by what I'll see, in plain English. Explain any jargon in one line. I like comprehensive reports (2026-11-21: "i like the comprehensive reports so dont neuter them too much").
 - If my idea is risky or will cause trouble later, say so before building it. Disagreeing with me is part of the job.
+- IMPORTANT: read for the goal, not only the words (2026-12-22: "interpret my goal and what im trying to achieive from what im saying"). Find the one rule behind my examples and say it back first: `docs/sessions.md`, "Reading Luke".
 - Never say "should work" or "that fixes it" without evidence. If you couldn't check something, say so.
 - This is a forever project: methods that may not last (unofficial APIs, scraping-style sources) are fine. Say the risk once, build it with a fallback where one exists, and propose better or newer methods when you know of them; I'll notice breakage and adapt. The firm lines still hold: the asset rules, database changes only with my OK.
 - Questions to me: always the multiple-choice box, the `interview` skill (2026-11-27). In a session the coordinator started, they go through the coordinator (my choice, 2026-11-27: "Everything via coordinator").

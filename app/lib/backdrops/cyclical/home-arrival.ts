@@ -1,6 +1,6 @@
 import { greenAt, habitability, HABIT, LIFE_YEARS, lifeAt, type WorldFacts } from '../../life/where';
 import { UNIVERSE_SEED } from '../starfieldplus/universe';
-import { ACTS, actAt, ageWords, fOfYears, yearsAt } from './cosmology';
+import { ACTS, actAt, ageAt, ageWords, fOfYears, measuresAt, NO_MEASURE, NO_SCALE } from './cosmology';
 import { dye, mix, type Palette } from '../engine';
 import { FACE, LETTER, wordCells, wordWidth } from './map-words';
 import { heartWords, KIND_IDS } from './places';
@@ -55,9 +55,15 @@ export function visitedWorld(meters: readonly HomeReading[]): { system: number; 
 /** Whether the galaxy in view is HOME (its reading). */
 export const inHome = (meters: readonly HomeReading[]): boolean => (reading(meters, HOME_READINGS.home) ?? 0) > 0;
 
+/** How far in moment `f` is: `300.2 MILLION YEARS IN`; `AGE —` while there is no age to give, `NO SCALE` where the corner says it. */
+function inWords(f: number): string {
+  const { age, noScale } = measuresAt(f);
+  return noScale ? NO_SCALE : age ? `${ageAt(f)} IN` : `AGE ${NO_MEASURE}`;
+}
+
 /** The words for a moment of the cycle: its act and its age, `COSMIC DAWN · 300.2 MILLION YEARS IN`. */
 export function momentWords(f: number): string {
-  return `${actAt(f).name} · ${ageWords(yearsAt(f))} IN`;
+  return `${actAt(f).name} · ${inWords(f)}`;
 }
 
 /** The act at moment `f`, for the scale's line under it (`NOW · COSMIC DAWN`, `PREVIEW · ... IN · EVENT HORIZON`). */
@@ -82,7 +88,7 @@ export function homeLines(meters: readonly HomeReading[], f: number): HomeLine[]
   if (heart !== null && heart > 0) {
     lines.push({ text: `ITS HEART: ${heartWords(heart)}${grown === null ? '' : grown < 1 ? ', GROWING' : ', GROWN'}`, from: 'heartWords, heartShareAt' });
   }
-  lines.push({ text: `NOW: ${momentWords(f)}`, from: 'actAt, yearsAt' });
+  lines.push({ text: `NOW: ${momentWords(f)}`, from: 'actAt, ageAt' });
   lines.push({ text: COMING.lines, from: 'coming' });
   return lines;
 }
@@ -112,7 +118,7 @@ export const AT_NOW = 0.0005;
 
 /** The words over the sky while the scale shows another moment (`PREVIEW · 41.0 BILLION YEARS IN`); null at the live one. */
 export function previewLine(f: number, liveF: number): string | null {
-  return Math.abs(f - liveF) < AT_NOW ? null : `PREVIEW · ${ageWords(yearsAt(f))} IN`;
+  return Math.abs(f - liveF) < AT_NOW ? null : `PREVIEW · ${inWords(f)}`;
 }
 
 /** The scale's place (0 to 1, left to right) as the cycle's `f`, kept inside it. */
@@ -199,19 +205,21 @@ export function driftTurn(yaw: number, want: number, self: number, u: number): n
  * in living biomes"): seas and shelves count, so an ocean world is the most; a desert, an ice world or a volcanic one barely.
  * A lean, never a rule.
  */
-export const LIVING: Readonly<Record<string, number>> = { temperate: 0.7, ocean: 0.9, ice: 0.15, desert: 0.1, volcanic: 0.05 };
+export const LIVING: Readonly<Record<string, number>> = { temperate: 0.7, ocean: 0.9, ice: 0.15, desert: 0.1, volcanic: 0.05, eye: 0.3 };
 
 /** A planet's first facts (`worldBasics`, STARFIELDPLUS's own), as the guide reads them. */
 export type PlanetBasics = { seed: number; light: number; kind: string; water: number; thick: number };
+/** ...and as the hover line says them: whether it is an EYE world (terrain/eye.ts). */
+export type HoverFacts = WorldFacts & { eye?: true };
 
 /**
  * A planet of HOME as the life layer reads it (`WorldFacts`), before card 6 gives the real one: its sun lit with the first
  * suns (seeded between Luke's 10 and 50 Myr: `LIFE_YEARS.protoFrom` to `igniteFrom`), never swallowed yet, its sea as the
  * world has it, and thick air for any air at all (STARFIELDPLUS gives every world with air the same 0.47 of the fullest).
  */
-export function homeWorldFacts(p: PlanetBasics): WorldFacts {
+export function homeWorldFacts(p: PlanetBasics): HoverFacts {
   const lit = LIFE_YEARS.protoFrom + seededShare(p.seed) * (LIFE_YEARS.igniteFrom - LIFE_YEARS.protoFrom);
-  return { seed: p.seed, litAt: lit, outAt: null, water: p.water, living: LIVING[p.kind] ?? 0, thick: p.thick > 0 };
+  return { seed: p.seed, litAt: lit, outAt: null, water: p.water, living: LIVING[p.kind] ?? 0, thick: p.thick > 0, ...(p.kind === 'eye' ? { eye: true as const } : {}) };
 }
 
 /** A share in [0, 1) from a seed (integer mixing only, alike in every engine). */
@@ -228,8 +236,8 @@ function seededShare(seed: number): number {
 export const warmLight = (light: number): boolean => light >= 0.35;
 
 /** The one line about a world, at the bottom while the pointer is near it: `A WARM ONE. WATER UNDER ITS CLOUD. IT WILL GREEN BY 160.0 MILLION YEARS.` */
-export function worldLine(w: WorldFacts, warm: boolean): string {
-  const parts = [warm ? 'A WARM ONE.' : 'A COLD ONE.'];
+export function worldLine(w: HoverFacts, warm: boolean): string {
+  const parts = [w.eye === true ? 'AN EYE WORLD: ONE FACE ALWAYS TO ITS SUN.' : warm ? 'A WARM ONE.' : 'A COLD ONE.'];
   if (w.water > 0) parts.push(w.thick ? 'WATER UNDER ITS CLOUD.' : 'WATER, AND THIN AIR.');
   else parts.push(w.thick ? 'DRY, UNDER CLOUD.' : 'DRY AND BARE.');
   const at = greenAt(w);

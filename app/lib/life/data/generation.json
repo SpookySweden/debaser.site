@@ -1,0 +1,119 @@
+{
+  "tile": 16,
+  "chunkTiles": 32,
+  "crumbTiles": 8,
+  "stageChunks": 8,
+  "fields": {
+    "continent": {"scale":512,"octaves":3,"salt":11,"gain":1.8},
+    "temperature": {"scale":384,"octaves":2,"salt":12,"gain":1.8},
+    "humidity": {"scale":256,"octaves":3,"salt":13,"gain":1.8},
+    "erosion": {"scale":192,"octaves":2,"salt":14,"gain":1.8},
+    "weirdness": {"scale":128,"octaves":2,"salt":15,"gain":1.8},
+    "ridge": {"scale":256,"octaves":2,"salt":16,"gain":1.8}
+  },
+  "temperature": {"min":-20,"max":60,"warmRowC":24,"dropPerTile":0.01,"turnEveryTiles":4000,"noiseC":14},
+  "humidity": {"middle":40,"noise":60,"waterBonus":20,"coastEnd":0.1},
+  "spawn": {"x":64,"y":8,"innerTiles":128,"outerTiles":256,"keepNoise":0.2,"temperature":14,"humidity":35,"continent":0.6,"erosion":-1,"weirdness":1},
+  "volcanic": {"x":400,"everyTiles":9000,"heatC":45,"widthTiles":64,"wobbleTiles":60},
+  "surfaces": {"seaLevel":-0.25,"riverWidth":0.012,"rockFrom":0.6},
+  "biomes": [
+    {"id":"volcanic","volcanic":true,"temperature":[40,60],"humidity":[0,100]},
+    {"id":"tundra","temperature":[-20,0],"humidity":[0,30]},
+    {"id":"snowfield","temperature":[-20,0],"humidity":[30,100]},
+    {"id":"wasteland","temperature":[0,25],"humidity":[0,20]},
+    {"id":"plains","temperature":[0,25],"humidity":[20,50]},
+    {"id":"swamp","temperature":[0,25],"humidity":[50,100]},
+    {"id":"desert","temperature":[25,40],"humidity":[0,40]},
+    {"id":"tropic","temperature":[25,40],"humidity":[40,100]}
+  ],
+  "features": [
+    {"id":"tree","salt":21,"chance":{"plains":0.02,"swamp":0.03,"tropic":0.06,"snowfield":0.01}},
+    {"id":"apple_tree","food":true,"salt":22,"chance":{"plains":0.015,"tropic":0.02}},
+    {"id":"bush","salt":23,"chance":{"plains":0.02,"swamp":0.04,"tropic":0.03,"wasteland":0.005}},
+    {"id":"berry_bush","food":true,"salt":24,"chance":{"plains":0.02,"swamp":0.02,"tropic":0.02,"tundra":0.004}},
+    {
+      "id": "lake_fish",
+      "food": true,
+      "on": "water",
+      "salt": 25,
+      "chance": {"plains":0.05,"swamp":0.05,"tropic":0.05,"desert":0.02,"wasteland":0.02,"tundra":0.02,"snowfield":0.02}
+    },
+    {"id":"rock","salt":26,"chance":{"plains":0.03,"wasteland":0.05,"desert":0.03,"tundra":0.04,"snowfield":0.02,"swamp":0.01}},
+    {"id":"rock","on":"rock","salt":27,"chance":{"plains":0.2,"wasteland":0.2,"desert":0.2,"tundra":0.2,"snowfield":0.2,"swamp":0.2,"tropic":0.2}},
+    {"id":"flower","salt":28,"chance":{"plains":0.06,"tropic":0.05,"swamp":0.02}},
+    {"id":"grass","salt":29,"chance":{"plains":0.08,"swamp":0.08,"tropic":0.08,"wasteland":0.02,"tundra":0.02}},
+    {"id":"flame","salt":30,"chance":{"volcanic":0.03}},
+    {"id":"dead_tree","salt":31,"chance":{"volcanic":0.015,"wasteland":0.01,"desert":0.005}},
+    {"id":"ash_rock","salt":32,"chance":{"volcanic":0.03}},
+    {"id":"ember","salt":33,"chance":{"volcanic":0.07}}
+  ],
+  "plane": {
+    "seeChunks": 1,
+    "samples": 8,
+    "spawn": {"id":"plains","name":"PLAINS"},
+    "volcanic": {"id":"hellfire","name":"HELLFIRE REALM"},
+    "names": {
+      "plains": ["GREEN REACH","LONG MEADOW","THE FAIR FIELDS","OLD PASTURE","THE WIDE GRASS","SOFT HILLS"],
+      "swamp": ["THE MIRE","BLACKWATER","THE SOAK","ROTMOSS","THE WET LANDS"],
+      "tropic": ["THE GREEN HEAT","VINE COUNTRY","THE LUSH LANDS","FRUIT COAST"],
+      "desert": ["THE BAKE","RED SANDS","THE DRY MILES","SUN FLATS"],
+      "wasteland": ["THE WASTE","DUST ROAD","THE EMPTY","ASHLESS FLATS"],
+      "tundra": ["THE COLD MILES","GREY MOSS","THE BARE NORTH","THIN LANDS"],
+      "snowfield": ["THE WHITE","DEEP SNOW","THE LONG WINTER","FROST REACH"],
+      "volcanic": ["HELLFIRE REALM"]
+    },
+    "beasts": {"volcanic":[{"kind":"RAPTOR","perChunk":0.25,"salt":101},{"kind":"T-REX","perChunk":0.06,"salt":103}]}
+  },
+  "settlementApart": 43200,
+  "settlements": {
+    "sites": 4,
+    "tries": 64,
+    "spread": 0.2,
+    "food": {"tiles":24,"most":40,"least":24},
+    "radius": 512,
+    "fieldRadius": 1016,
+    "link": 512,
+    "homes": 160,
+    "founders": 5,
+    "foodPerFounder": 10,
+    "children": 2,
+    "strangerChance": 0.02,
+    "anvil": {"x":24,"y":40},
+    "road": {"everyMs":3600000,"tiles":6,"turnBack":256},
+    "salt": 201,
+    "names": ["OLD HEARTH","FARWATER","STONEFORD","LONGROAD","THE SETTLING","NEW HOPE","GREENSTEAD","LASTWELL"]
+  },
+  "view": {
+    "sheet": "tiles",
+    "looks": {
+      "plains": {"base":"#38b764","mark":"#a7f070"},
+      "swamp": {"base":"#257179","mark":"#38b764"},
+      "tropic": {"base":"#a7f070","mark":"#38b764"},
+      "wasteland": {"base":"#ef7d57","mark":"#ffcd75"},
+      "desert": {"base":"#ffcd75","mark":"#ef7d57"},
+      "tundra": {"base":"#94b0c2","mark":"#f4f4f4"},
+      "snowfield": {"base":"#f4f4f4","mark":"#94b0c2"},
+      "volcanic": {"base":"#333c57","mark":"#b13e53"},
+      "water": {"base":"#3b5dc9","mark":"#41a6f6"},
+      "river": {"base":"#41a6f6","mark":"#73eff7"},
+      "rock": {"base":"#566c86","mark":"#94b0c2"}
+    },
+    "marks": [[],[[3,6],[4,6],[5,6]],[[2,11],[3,11],[11,3],[12,3]],[[8,8],[9,8],[13,13],[14,13]]],
+    "odds": [0,0,0,0,0,1,2,3],
+    "featureLooks": {"lake_fish":"fish_shadow"},
+    "names": {
+      "plains": "PLAINS",
+      "swamp": "SWAMP",
+      "tropic": "TROPIC",
+      "wasteland": "WASTELAND",
+      "desert": "DESERT",
+      "tundra": "TUNDRA",
+      "snowfield": "SNOWFIELD",
+      "volcanic": "VOLCANIC",
+      "water": "WATER",
+      "river": "RIVER",
+      "rock": "ROCK"
+    },
+    "numbers": "{temperature}C {humidity}%"
+  }
+}

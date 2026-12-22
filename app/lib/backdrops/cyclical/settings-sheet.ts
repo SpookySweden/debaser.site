@@ -60,7 +60,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             label: 'ITS LIFE',
             rows: [
               { type: 'range', key: 'minutes', label: 'ONE LIFETIME', help: 'How long one whole cycle takes, from the open moment to the zoom into the next. The same for everyone.' },
-              { type: 'choice', key: 'pbh', label: 'PRIMORDIAL HOLES', names: { narrow: 'FEW', middle: 'MIDDLE', wide: 'MANY' }, help: 'The black holes each universe hands the next. More: more pulsing at the bounce, more wells, a clumpier web.' },
+              { type: 'choice', key: 'pbh', label: 'OLD VAULTS', names: { narrow: 'FEW', middle: 'MIDDLE', wide: 'MANY' }, help: "What the last universe's holes leave behind. More: more pulsing as the vaults open, more wells, clumpier web." },
               { type: 'choice', key: 'parallel', label: 'UNIVERSES', names: { off: '1' }, help: 'Sibling universes side by side, each from a related seed. A possibility in the theory, not a claim.' },
               { type: 'choice', key: 'spread', label: 'THEIR TIMES', names: { spread: 'APART', step: 'IN STEP' }, when: several, help: 'Where in their lives the universes are: evenly apart so none is first, or all at the same moment.' },
             ],
@@ -88,7 +88,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
               { type: 'range', key: 'orbits', label: 'ORBIT LINES', help: 'How clearly each planet’s path is dotted in. 0 hides them.' },
               { type: 'switch', key: 'moons', label: 'MOONS', help: 'Moons round the bigger planets.' },
               { type: 'switch', key: 'manmade', label: 'MAN-MADE', help: 'What life has built: satellites and stations round worlds with air, and crossing lights down in it.' },
-              { type: 'choice', key: 'colours', label: 'COLOURS', help: 'What colour the suns and planets are. While THEME is on the theme chooses this for you.' },
+              { type: 'choice', key: 'colours', label: 'COLOURS', help: 'TRUE is what a camera would take: red is hydrogen, black is dust. The others are free colours.' },
             ],
           },
           {
@@ -172,7 +172,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
 
 /** The top bar's own keys and what the foot says for them. */
 export const BAR_HELP = {
-  theme: 'Matches every background to the site’s theme: colours, light and mood. The same switch as in PREFERENCES.',
+  theme: 'OMEGA takes the theme’s dark ground; its own colours stay true. The same switch as in PREFERENCES.',
   reset: 'Every setting back to how OMEGA comes. Locked settings and THEME stay as they are.',
   save: 'Keeps every setting as it is now in your list, to come back to. It is named SETTING and its number.',
   saved: 'Your saved settings: press one to put it on; its pencil names it, colours its words or deletes it.',

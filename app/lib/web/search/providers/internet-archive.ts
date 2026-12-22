@@ -12,6 +12,7 @@
  * date every Archive item is shown with, so the order and the dates agree.
  */
 import { IA_FIELDS, toWebItem } from '../../adapters/internet-archive';
+import { firstDay, lastDay, type Attributes } from '../../attribute-filters';
 import { safeFetchJson } from '../../safe-fetch';
 import { splitYear } from '../../search-intent';
 import { languageName, libraryCode } from '../../language';
@@ -49,7 +50,13 @@ function iaLanguage(lang: string | undefined): string[] {
   return words.length === 0 ? [] : [`language:(${[...new Set(words)].join(' OR ')})`];
 }
 
-export function iaSearchQuery(words: string, author = '', kind?: SearchKind, how: { vibe?: boolean; now?: Date; lang?: string } = {}): string {
+/** DATE, on `publicdate`: the date every Archive row shows. Not LICENCE: most items name none, and those rows are kept. */
+function iaDates({ since, until }: Attributes): string[] {
+  if (since === undefined && until === undefined) return [];
+  return [`publicdate:[${since === undefined ? '1000-01-01' : firstDay(since)} TO ${until === undefined ? '9999-12-31' : lastDay(until)}T23:59:59Z]`];
+}
+
+export function iaSearchQuery(words: string, author = '', kind?: SearchKind, how: { vibe?: boolean; now?: Date; lang?: string; attributes?: Attributes } = {}): string {
   const all = (field: string, text: string) => (text === '' ? [] : [`${field}:(${text.split(' ').join(' AND ')})`]);
   const any = (text: string) => text.split(' ').join(' OR ');
   let match = all('title', words);
@@ -61,7 +68,7 @@ export function iaSearchQuery(words: string, author = '', kind?: SearchKind, how
     const { words: rest, year } = splitYear(words, how.now);
     if (year !== null) match = [`(${all('title', words)[0]} OR (${all('title', rest)[0]} AND year:${year}))`];
   }
-  return [...match, ...all('creator', author), kind === undefined ? MEDIA : KIND_MEDIA[kind], ...iaLanguage(how.lang)].join(' AND ');
+  return [...match, ...all('creator', author), kind === undefined ? MEDIA : KIND_MEDIA[kind], ...iaLanguage(how.lang), ...iaDates(how.attributes ?? {})].join(' AND ');
 }
 
 /** The Archive's own sort for an order; best match sends none. */
@@ -104,7 +111,7 @@ export const internetArchiveSearch: SearchProvider = {
   byAuthor: true,
   async search(words: string, page: ProviderPage | null, deps: SearchDeps, author?: string, kind?: SearchKind): Promise<SearchPage> {
     const at = pageNumber(page);
-    const body = await safeFetchJson(iaSearchUrl(iaSearchQuery(words, author, kind, { vibe: deps.vibe, now: deps.now?.(), lang: deps.lang }), at, deps.order), { allowedHosts: IA_SEARCH_HOSTS, fetchImpl: deps.fetch, timeoutMs: IA_SEARCH_TIMEOUT_MS });
+    const body = await safeFetchJson(iaSearchUrl(iaSearchQuery(words, author, kind, { vibe: deps.vibe, now: deps.now?.(), lang: deps.lang, attributes: deps.attributes }), at, deps.order), { allowedHosts: IA_SEARCH_HOSTS, fetchImpl: deps.fetch, timeoutMs: IA_SEARCH_TIMEOUT_MS });
     return parseIaSearch(body, at, (deps.now?.() ?? new Date()).toISOString());
   },
   async fetchOne(externalId: string, deps: SearchDeps): Promise<WebItem | null> {

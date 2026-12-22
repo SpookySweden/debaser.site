@@ -2770,6 +2770,115 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
   grid-column: 1 / -1;
 }
 
+/* ==== TV MODE (web-tv/; Luke, 2026-12-16: "Real TV mode") ==== START
+   MEDIA's SHELVES from the sofa, only while `<html>` wears `data-tv-mode` (its key puts it there, use-tv-mode.ts takes it off): with it
+   off not one rule here applies. Two and a half cards across, every key at least 48px high, and a 6px ring in the theme's glow colour
+   (`accent`, what SIGNAL's titles glow in; scripts/check-tv-mode.cjs holds it to 3:1 in every theme). Nothing slides or fades. */
+html[data-tv-mode] [data-media-density] {
+  --media-card-min: calc(var(--spacing) * 75);
+  --media-card-across: 2.5;
+  --media-card-gap: calc(var(--spacing) * 8);
+}
+
+html[data-tv-mode] [data-media-density] .media-grid.media-shelf {
+  padding: calc(var(--spacing) * 4);
+  scroll-snap-type: none;
+}
+
+/* A search's results (SEE ALL): whole lines of cards, with room between them for the ring. */
+html[data-tv-mode] [data-media-density] .media-grid:not(.media-shelf) {
+  --media-card-across: 3;
+}
+
+html[data-tv-mode] [data-media-density] :is(.media-grid, .media-billboard) li:focus {
+  outline: calc(var(--border-width-line) * 3) solid var(--color-accent);
+  outline-offset: var(--spacing);
+}
+
+html[data-tv-mode] :is([data-media-density], [data-popout-window='DETAILS']) :is(button, a[href]):focus-visible {
+  outline: calc(var(--border-width-line) * 3) solid var(--color-accent);
+  outline-offset: calc(var(--spacing) / 2);
+}
+
+/* The keys: the picture's own press is the whole picture, and a creator's name in a card's words line is a word, not a key. */
+html[data-tv-mode] :is([data-media-density], [data-popout-window='DETAILS']) :is(button, a[href]):not([data-thumb-play], [data-card-creator]) {
+  min-width: calc(var(--spacing) * 12);
+  min-height: calc(var(--spacing) * 12);
+}
+
+html[data-tv-mode] :is([data-media-density], [data-popout-window='DETAILS']) .key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-title);
+}
+
+html[data-tv-mode] [data-media-density] :is([data-top-row], [data-row-more], [data-options-panel], [data-feed-sections] > div) {
+  gap: calc(var(--spacing) * 3);
+}
+
+html[data-tv-mode] [data-media-density] .media-grid .media-card .media-card-over {
+  padding: calc(var(--spacing) * 3);
+}
+
+html[data-tv-mode] [data-media-density] :is([data-shelf], .media-billboard) h2 {
+  font-size: var(--text-headline);
+}
+
+html[data-tv-mode] [data-media-density] [data-shelf-why] {
+  font-size: var(--text-title);
+}
+
+html[data-tv-mode] [data-media-density] :is(.media-grid, .media-billboard) [data-card-title],
+html[data-tv-mode] [data-media-density] .media-grid .media-card p:has(+ [data-why]) {
+  font-size: var(--text-heading);
+  line-height: var(--leading-snug);
+}
+
+html[data-tv-mode] [data-media-density] :is(.media-grid, .media-billboard) :is([data-card-words], [data-why], [data-row-facts]) {
+  font-size: var(--text-title);
+}
+
+/* The arrows do these keys' work, and the hints along the foot say what the page's own hint says. */
+html[data-tv-mode] [data-media-density] :is(.key[data-shelf-back], .key[data-shelf-on], [data-shelf-hints]) {
+  display: none;
+}
+
+html[data-tv-mode] [data-media-density] .media-billboard > ul {
+  margin-top: calc(var(--spacing) * 3);
+}
+
+/* What the remote's keys do: along the foot of the page, over the shelves as they pass. It reaches the window's edges: the pane's own
+   padding (SiteWindow.tsx, p-4 and p-6) is taken back on three sides, or the shelves would show under it. */
+.media-tv-hints {
+  --tv-pane: calc(var(--spacing) * 6);
+  position: sticky;
+  bottom: calc(var(--tv-pane) * -1);
+  z-index: var(--z-index-menu);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--spacing) * 8);
+  margin: calc(var(--spacing) * 4) calc(var(--tv-pane) * -1) calc(var(--tv-pane) * -1);
+  padding: calc(var(--spacing) * 3) var(--tv-pane);
+  font-size: var(--text-title);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border-top: var(--border-width-line) solid var(--color-ink);
+}
+
+@media (width < theme(--breakpoint-sm)) {
+  .media-tv-hints {
+    --tv-pane: calc(var(--spacing) * 4);
+  }
+}
+
+/* Inside a card's keys BACK goes to the card first: the hint says the one that is true. */
+section:not([data-tv-in-keys]) > .media-tv-hints [data-tv-hint='card'],
+section[data-tv-in-keys] > .media-tv-hints [data-tv-hint='leaves'] {
+  display: none;
+}
+/* ==== TV MODE ==== END */
+
 /* The visualiser's sliders (RoomVisualiser.tsx; Luke, 2026-11-14: "accessable sliders"). They sit on the picture, which
    is Black in both themes, so they take the bar's inks: a thick White track a tired eye can find and a tall square
    Daffodil thumb. The whole input is a tap high, so a thumb lands on it; a press anywhere on the track moves it there.
@@ -4453,24 +4562,81 @@ html[data-theme='signal'] .title-line {
   color: var(--color-ink);
   text-align: center;
 }
+/* The edges of a bar (Luke, 2026-12-22: "wider edges to grab"): a floating bar's straddle its border, 16 px across; a docked bar's lie just inside
+   it, 10 px across, in a margin the docked bar keeps free for them (the bar is then at the window's edge, or against the other bar). Pointing at one, or the keyboard on it, tints it and draws a
+   line of the ink along the bar's edge, so it is plain where it will catch. Pulled in, a docked bar's edge floats the bar at the new width. */
 .bars-resize {
   position: absolute;
   top: 0;
   bottom: 0;
   z-index: var(--z-index-panel-stuck);
-  width: 10px;
+  width: 16px;
   cursor: ew-resize;
   touch-action: none;
 }
 .bars-resize-left {
-  left: -5px;
+  left: -8px;
 }
 .bars-resize-right {
-  right: -5px;
+  right: -8px;
+}
+.bars-resize-docked {
+  width: 10px;
+}
+/* A docked bar leaves the width of its edge strips free at each side, so no key stands under one (a press on the outer pixels of a key would be the edge's). */
+.bars-slot:not([data-bar-floating]) .bar-half {
+  padding-inline: calc(var(--spacing) * 2.5);
+}
+.bars-resize-docked.bars-resize-left {
+  left: 0;
+}
+.bars-resize-docked.bars-resize-right {
+  right: 0;
+}
+.bars-resize::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 2px);
+  width: 4px;
+  background: var(--color-ink);
+  opacity: 0;
+}
+.bars-resize-docked.bars-resize-left::after {
+  left: 0;
+}
+.bars-resize-docked.bars-resize-right::after {
+  left: auto;
+  right: 0;
 }
 .bars-resize:hover,
 .bars-resize:focus-visible {
   background: color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+.bars-resize:hover::after,
+.bars-resize:focus-visible::after {
+  opacity: 1;
+}
+/* A docked bar's body is the place its edges are drawn from. */
+.bars-slot:not([data-bar-floating]) > [data-bar-body] {
+  position: relative;
+}
+/* Any empty part of a bar picks it up (BarsFoot.tsx): the hand shows where; keys, fields, links and the display keep their own cursor. */
+.bars-foot > .bars-slot > [data-bar-body] {
+  cursor: grab;
+  user-select: none;
+}
+.bars-foot > .bars-slot > [data-bar-body] :is(button:not(:disabled), a, select, label, summary, [role='button'], input[type='range'], input[type='checkbox']) {
+  cursor: var(--cursor-pointer);
+}
+.bars-foot > .bars-slot > [data-bar-body] :is(input:not([type='range'], [type='checkbox']), textarea) {
+  cursor: var(--cursor-text);
+  user-select: auto;
+}
+/* With both bars up the display carries its media to the other bar (it is not the bar's own handle); alone, it is as empty as the rest. */
+.bars-foot[data-bars-in-use='both'] > .bars-slot > [data-bar-body] :is([data-bar-led], [data-stream-bar-screen]) {
+  cursor: var(--cursor-arrow);
 }
 /* The house ring on whatever the keyboard is on: the name strip and the edges. */
 .bars-foot [data-bar-grip]:focus-visible,
