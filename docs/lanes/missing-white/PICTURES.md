@@ -48,7 +48,7 @@ one (most one or two, the best six), 14 had none. Each is the planet nearest its
 
 # Soft snow (Luke: "Yes, softer snow")
 Left: the mend with snow at its full white. Right: soft snow, the same frozen moment. Taken in a real browser as the first four were.
-- `7-soft-snow-near.jpg`: low over the snow; on the ground; low over a world whose land is its own colour (green here); low over an ice world.
+- `7-soft-snow-near.jpg`: low over the snow; low over a world whose land is its own colour (pink here); low over an ice world.
 - `8-soft-snow-from-orbit.jpg`: from space, where snow stays white beside the clouds.
 
 What changed: near the ground a view full of sunlit snow has 0.71 to 0.77 of white's light (it had about 0.9), by turning a pale blue, not grey. Its shaded side is as it
@@ -61,3 +61,7 @@ was and stays clearly darker. From orbit it has 0.82 or more. It eases from one 
 - Not touched, for the coordinator to know: SALT flats close up are as light as snow was (about 0.9).
 - The two heaviest views to time: a clear day over snow at 1.02 radii (the cell-by-cell ground at its widest), and the way down from 1.8 to 1.05 radii over a
   temperate world, where the snow's colours are worked out anew each frame (eighteen colours, nothing per cell).
+
+Proof of soft snow: on GitHub types, lint, tokens, build and 136 checks green (run 51130515439); check-starfieldplus-omega and check-cyclical-true-colour green on this
+machine, on `main` and here (both are on the stay-home list as red on `main`). Reviewed by two helpers: 0 must-fix left. NOT proved: speed (check-cyclical-dive,
+check-omega-rolls, check-starfieldplus-grand stay home), the live site, phones.

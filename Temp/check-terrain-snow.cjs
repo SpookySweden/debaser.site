@@ -19,12 +19,12 @@ const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
 const PLANTS = [
   { n: 1, red: 'SOFT', what: 'no hold on the snow at all (as it was)', file: 'terrain/palette.ts', from: '    if (soft !== undefined) for', to: '    if (soft === null) for' },
   { n: 2, red: 'SOFT', what: 'the ground never hands its height over', file: 'terrain/globe.ts', from: '  if (at === soft.at) return;', to: '  if (at !== soft.at || at === soft.at) return;' },
-  { n: 3, red: 'COOL', what: 'dimmed plainly, not cooled', file: 'terrain/palette.ts', from: 'near ? by : by * Math.min', to: 'near ? 0 : 0 * Math.min' },
+  { n: 3, red: 'COOL', what: 'dimmed plainly, not cooled', file: 'terrain/palette.ts', from: 'keepLight(cool, grey), by)', to: 'keepLight(cool, grey), 0)' },
   { n: 4, red: 'SIDES', what: 'the shaded side held as light as the lit', file: 'terrain/palette.ts', from: 'near: [0.73, 0.79, 0.8] }],', to: 'near: [0.5, 0.79, 0.8] }],' },
   { n: 5, red: 'WHITE', what: 'the near tones from orbit too', file: 'terrain/palette.ts', from: 'far: [0.83, 0.89, 0.91]', to: 'far: [0.73, 0.79, 0.8]' },
   { n: 6, red: 'EASE', what: 'the near tones come in at once', file: 'terrain/palette.ts', from: 't * t * (3 - 2 * t);\n}\n/**\n * `c` held', to: 't < 0.5 ? 0 : 1;\n}\n/**\n * `c` held' },
-  { n: 8, red: 'ICE', what: 'ice left as it was', file: 'terrain/palette.ts', from: '  [BIOME.ICE, { far: [1, 1, 1], near: [0.7, 0.77, 0.78] }],', to: '' },
-  { n: 9, red: 'ICE', what: 'the frozen sea left as it was', file: 'terrain/palette.ts', from: '  [BIOME.SEA_ICE, { far: [1, 1, 1], near: [0.7, 0.77, 0.78] }],', to: '' },
+  { n: 8, red: 'ICE', what: 'ice left as it was', file: 'terrain/palette.ts', from: '  [BIOME.ICE, { near: [0.7, 0.77, 0.78] }],', to: '' },
+  { n: 9, red: 'ICE', what: 'the frozen sea left as it was', file: 'terrain/palette.ts', from: '  [BIOME.SEA_ICE, { near: [0.7, 0.77, 0.78] }],', to: '' },
   { n: 7, red: 'SHARED', what: 'the orbit tones not put back', file: 'terrain/globe.ts', from: '  if (at === soft.at) return;', to: '  if (at <= soft.at) return;' },
 ];
 if (process.env.SNOW_PLANT === undefined) {
