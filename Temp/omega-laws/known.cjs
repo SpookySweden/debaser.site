@@ -1,1 +1,8 @@
-module.exports = [];
+/*
+ * THE LAWS: the cells known red, and the lane that is mending each (`docs/lanes/look-at-it/FAULTS.md` on claude/look-at-it says who holds what).
+ * `cell`: moment/stage/place/law, each part a word, several with | between, or * for any. `but`: those among them that hold today.
+ * `Temp/check-omega-laws.cjs` fails on a red cell that is not here, and on one here that is mended: the lane that mends it takes its line out (or
+ * adds what still stands), in the same push. A new line is for a fault somebody has looked at, with its number in docs/lanes/laws-check/TABLE.md.
+ */
+module.exports = [
+];

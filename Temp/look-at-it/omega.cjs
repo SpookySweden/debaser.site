@@ -50,6 +50,18 @@ async function serve(base) {
   throw new Error('the mock server never answered');
 }
 
+/** A browser: Playwright's own where it is installed, else the machine's Chrome (GitHub's computers, the gaming PC, SERVER). */
+function browserHere() {
+  try {
+    const { chromium } = require('playwright');
+    if (fs.existsSync(chromium.executablePath())) return { chromium, chrome: {} };
+  } catch {
+    // (Not installed: the site's own playwright-core, which brings no browser.)
+  }
+  const { findChrome } = require('../../scripts/browser.cjs');
+  return { chromium: require('playwright-core').chromium, chrome: { executablePath: process.env.LOOK_CHROME ?? findChrome() } };
+}
+
 /* ---------------------------------------------------------------- the patch */
 
 /** The sky's thread, told to leave what it knows on `globalThis.__look`. Throws when the code has moved so far that it can't. */
@@ -82,8 +94,8 @@ function patch(source) {
 async function open(options = {}) {
   const { at = 0.4, cell = 4, theme = 'signal', minutes = 10, detail = 'high', colours = 'true', values = {}, reduced = false, base = process.env.LOOK_BASE, cycle, more } = options;
   const server = await serve(base);
-  const { chromium } = require('playwright');
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
+  const { chromium, chrome } = browserHere();
+  const browser = await chromium.launch({ ...chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   const length = minutes * 60_000;
   // The moment: the next cycle, `at` of the way through, on the page's clock and the sky's thread's alike. (`+ boot`: it takes a while to open.)
@@ -402,4 +414,4 @@ async function sheet(sky, out, title, cards, columns = 3, each = 960) {
   await context.close();
 }
 
-module.exports = { open, film, sheet, serve, sleep, WIDE, TALL, ROOT };
+module.exports = { open, film, sheet, serve, sleep, browserHere, WIDE, TALL, ROOT };

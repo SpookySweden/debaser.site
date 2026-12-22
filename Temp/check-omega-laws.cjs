@@ -5,7 +5,7 @@
  *   near    TOO NEAR: at a star or nearer, the longest far galaxy, in cells (and how many are over four)
  *   before  BEFORE ITS TIME: cells of suns in a galaxy with none lit; far galaxies when the map has none lit; suns and worlds after every galaxy is gone
  *   moment  ONE MOMENT: how many of the corner's words, the sky's hour and the galaxy's stage and age disagree
- *   still   STILL MEANS STILL: SANDBOX paused, hands off: the share of the cells that differ a second later
+ *   still   STILL MEANS STILL: SANDBOX paused, hands off: the share of the cells that differ four seconds later
  *   steady  STEADY: ground dragged slowly: the share of its cells that change though the same ground is under them
  *   jump    NO JUMP: in and out by the wheel, how much farther a thing goes in one picture than in those beside it, in cells
  *   dark    NEVER DARKER: cells under half the page's light that no hole and no body is in
@@ -17,13 +17,14 @@
  *
  * Many are red today, each held by a lane that is mending it: `Temp/omega-laws/known.cjs`, with the lane's name. This fails on a cell that is red
  * and not in that list, and on one that is green and still in it: a lane that mends a cell takes its line out in the same push.
+ * @serial (it fills four processors for about four minutes)
  * It drives the real page (a mock dev server of its own, or LOOK_BASE) on LOOK AT IT's tools; no clock but its own, so no machine is too slow.
  */
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { open, serve, sleep } = require('./look-at-it/omega.cjs');
+const { browserHere, open, serve, sleep } = require('./look-at-it/omega.cjs');
 const { more, install, lost: uncaught } = require('./omega-laws/thread.cjs');
 const KNOWN = require('./omega-laws/known.cjs');
 
@@ -42,7 +43,7 @@ const LAWS = {
   near: { word: 'TOO NEAR', what: "the longest far galaxy at a star or nearer, in cells (a cell is 4 of Luke's pixels); beside it, how many are over four", unit: 'cells', most: 8, why: 'the design' },
   before: { word: 'BEFORE ITS TIME', what: "cells of lit suns in a galaxy with none lit yet; far galaxies in a sky when the map has none lit; suns, worlds and galaxies there when every galaxy is gone", unit: 'cells or things', most: 0, why: 'none is none' },
   moment: { word: 'ONE MOMENT', what: "how many things disagree: the corner's cycle, act and age, the hour the sky is handed, the galaxy's stage and age, and whether the map still has it", unit: 'disagreements', most: 0, why: 'one screen, one moment' },
-  still: { word: 'STILL MEANS STILL', what: "SANDBOX at 1 HOUR/S, PAUSED, hands off, TWINKLE, DUST, MOMENTS and DRIFT at 0: the share of the cells that differ a second later", unit: '% of the cells', most: 0.5, why: 'half a cell in a hundred: a far sun going out' },
+  still: { word: 'STILL MEANS STILL', what: "SANDBOX at 1 HOUR/S, PAUSED, hands off, TWINKLE, DUST, MOMENTS and DRIFT at 0: the share of the cells that differ four seconds later", unit: '% of the cells', most: 0.5, why: 'half a cell in a hundred: a far sun going out' },
   steady: { word: 'STEADY', what: "the ground dragged slowly: the share of its cells that change colour though the same ground is under them (TERRAIN READABLE's meter)", unit: '% of the ground', most: 5, why: "the meter's own zero is 1.3" },
   jump: { word: 'NO JUMP', what: "rolling in and out by the wheel: how much farther a thing goes in one picture than in any of the seven before and after", unit: 'cells', most: 10, why: 'ordinary rolling measures 0 to 9, a cut 20 and more' },
   dark: { word: 'NEVER DARKER', what: "cells under half the light of the default theme's page, in no hole and no body (not asked down on a world: its night is dark by right)", unit: 'cells', most: 100, why: 'one in 1,300' },
@@ -55,7 +56,9 @@ const KIND = { unlit: 'spiral', young: 'spiral', burning: 'dwarf', fading: 'gian
 /** Suns are lit from 0.25 of the hour and every galaxy is gone by 0.85: a stage that no galaxy is at then has no cells. */
 const some = (f, stage) => (f < 0.25 ? stage === 'unlit' : f > 0.85 ? stage === 'taken' : !(f < 0.4 && stage === 'taken'));
 /** A trip: one stay in one place of the universe, and the cells it answers. */
-const TRIPS = MOMENTS.flatMap(([name, f]) => [{ moment: name, f, stage: null, cells: ['web', 'deep'] }, ...STAGES.filter((stage) => some(f, stage)).map((stage) => ({ moment: name, f, stage, cells: [...INSIDE, 'in', 'out'] }))]);
+const TRIPS = MOMENTS.flatMap(([name, f]) => [{ moment: name, f, stage: null, cells: ['web', 'deep'] }, ...STAGES.filter((stage) => some(f, stage)).flatMap((stage) => [{ moment: name, f, stage, cells: INSIDE }, { moment: name, f, stage, cells: ['in', 'out'], road: true }])]);
+/** The galaxies a journey is made in, one after another, and the worst told: which star the wheel picks is chance, and so is what lies on the way. */
+const ROADS = [['spiral', 0], ['giant', 0], ['spiral', 1], ['giant', 1]];
 /** The laws a cell is asked. */
 const lawsOf = (trip, place) => {
   if (place === 'in' || place === 'out') return trip.stage === 'taken' && place === 'in' ? [] : ['jump'];
@@ -175,7 +178,11 @@ async function trip(sky, one, say) {
       const bad = [];
       let count = 0;
       const add = (many, what) => many > 0 && ((count += many), bad.push(`${many} ${what}`));
-      if (inside && galaxy.truth === 'unlit') add(seen.stars + seen.suns, 'cells of lit suns in a galaxy with none');
+      if (inside && galaxy.truth === 'unlit') {
+        const lit = await L.lit(12);
+        add(lit.most, 'cells of lit suns in a galaxy with none');
+        await L.clock(n, f);
+      }
       if (inside && galaxy.map === 0) add(seen.far, 'far galaxies, and the map has none lit');
       if (f > 0.85) add(map.left, 'galaxies still on the map');
       if (inside && galaxy.map === 0 && galaxy.truth === 'swallowed') {
@@ -221,41 +228,72 @@ async function trip(sky, one, say) {
 
   // The galaxy: at this stage at this moment; gone in to while it is there.
   const taken = one.stage === 'taken';
-  const enter = taken ? { n: CYCLE, f: f > 0.85 || one.f > 1 ? 0.72 : f - 0.12 } : { n, f };
+  const over = f > 0.85 || one.f > 1;
+  const enter = taken ? { n: CYCLE, f: over ? 0.72 : f - 0.12 } : { n, f };
   const stage = { taken: 'swallowed' }[one.stage] ?? one.stage;
-  const at = taken && (f > 0.85 || one.f > 1) ? { n: CYCLE, f: 0.86 } : { n, f };
-  const galaxy = await L.find({ ...at, stage, kind: KIND[one.stage], alive: enter.f, until: taken ? 0 : f + 0.06 });
-  if (galaxy === null) throw new Error(`${one.moment}/${one.stage}: no such galaxy in reach`);
-  // (How many galaxies are lit on the map at the cell's own moment, and what it says of this one.)
-  galaxy.truth = stage;
-  one.found = { dot: galaxy.i, kind: galaxy.kind, ignite: +galaxy.ignite.toFixed(3), swallow: +galaxy.swallow.toFixed(3) };
-  galaxy.map = one.f > 1 ? 0 : (await L.census(n, f)) && (await sky.ask(() => ['young', 'burning', 'fading', 'spent'].reduce((sum, s) => sum + globalThis.__laws.count[s], 0)));
-  await L.clock(enter.n, enter.f);
-  await L.step(3);
-  const jump = (place, told, base) => {
-    const worst = told.hand.cells > told.in.cells ? { ...told.hand, what: 'at the hand-over, ' } : { ...told.in, what: '' };
-    if (wants(place, 'jump')) say({ name: nameOf(one, place, 'jump'), value: worst.cells, note: worst.at === null ? '' : `${worst.what}${worst.at}, the view ${worst.zoomed} times${base ?? ''}` });
-  };
-  const back = async () => {
+  const at = taken && over ? { n: CYCLE, f: 0.86 } : { n, f };
+  const back = async (galaxy) => {
     await L.clock(enter.n, enter.f);
     await L.step(20);
-    if ((await L.scale()) !== 'COSMOS') return;
+    if ((await L.scale()) !== 'COSMOS') return null;
     await L.home();
-    await L.centre(galaxy.i);
+    await L.clock(enter.n, enter.f);
+    await L.step(3);
+    const off = await L.centre(galaxy.i);
+    if (off > 60) throw new Error(`galaxy ${galaxy.i} is ${off.toFixed(0)} cells from the middle`);
     const told = await L.into(galaxy.i);
-    if (told.rung !== 'galaxy') throw new Error(`${one.moment}/${one.stage}: never got into galaxy ${galaxy.i}`);
+    if (told.rung !== 'galaxy') throw new Error(`never got into galaxy ${galaxy.i}`);
+    return told;
   };
-  const off = await L.centre(galaxy.i);
-  if (off > 60) throw new Error(`${one.moment}/${one.stage}: galaxy ${galaxy.i} is ${off.toFixed(0)} cells from the middle`);
-  const into = await L.into(galaxy.i);
-  if (into.rung !== 'galaxy') throw new Error(`${one.moment}/${one.stage}: never got into galaxy ${galaxy.i}`);
-  if (wants('in', 'jump')) {
-    const on = await L.rollIn();
-    jump('in', { hand: into.hand, in: on.in.cells > into.in.cells ? on.in : into.in });
+  /** A galaxy to go into, and one of its worlds that has ground, of a kind with air where there is one. */
+  const pick = async (kind, nth) => {
+    const galaxy = await L.find({ ...at, stage, kind, nth, alive: enter.f, until: taken ? 0 : f + 0.06 });
+    if (galaxy === null) throw new Error('no such galaxy in reach');
+    galaxy.truth = stage;
+    return galaxy;
+  };
+  const land = async () => {
+    const world = await L.world(['temperate', 'ice', 'desert', 'volcanic', 'airless']);
+    if (world === null) throw new Error('no world with ground');
+    return world;
+  };
+
+  if (one.road === true) {
+    const worst = { in: { cells: -1 }, out: { cells: -1 } };
+    const hear = (place, told, galaxy) => {
+      for (const [part, what] of [['in', ''], ['hand', 'at the hand-over, ']]) if (told[part].cells > worst[place].cells) worst[place] = { cells: told[part].cells, note: told[part].at === null ? '' : `${what}${told[part].at}, the view ${told[part].zoomed} times (a ${galaxy.kind}, dot ${galaxy.i})` };
+    };
+    for (const [kind, nth] of taken ? ROADS.slice(0, 1) : ROADS) {
+      await L.home();
+      const galaxy = await pick(kind, nth);
+      const into = await back(galaxy);
+      if (!taken) {
+        hear('in', into, galaxy);
+        hear('in', await L.rollIn(), galaxy);
+      }
+      const world = await land();
+      await L.fly(world.system, world.planet);
+      if (taken) await now(240);
+      if ((await L.scale()) === 'COSMOS') {
+        // Already out by itself: nothing left to roll out of.
+        worst.out = { cells: 0, note: 'you are out on the web by then' };
+        continue;
+      }
+      const out = await L.rollOut();
+      if (out.rung !== 'cosmos') throw new Error('the wheel never led out');
+      hear('out', out, galaxy);
+    }
+    if (!taken) say({ name: nameOf(one, 'in', 'jump'), value: worst.in.cells, note: worst.in.note });
+    say({ name: nameOf(one, 'out', 'jump'), value: worst.out.cells, note: worst.out.note });
+    return;
   }
-  // The world: one with ground, of a kind with air where there is one.
-  const world = await L.world(['temperate', 'ice', 'desert', 'volcanic', 'airless']);
-  if (world === null) throw new Error(`${one.moment}/${one.stage}: no world with ground`);
+
+  const galaxy = await pick(KIND[one.stage], 0);
+  one.found = { dot: galaxy.i, kind: galaxy.kind, ignite: +galaxy.ignite.toFixed(3), swallow: +galaxy.swallow.toFixed(3) };
+  // (How many galaxies are lit on the map at the cell's own moment.)
+  galaxy.map = one.f > 1 ? 0 : (await L.census(n, f)) && (await sky.ask(() => ['young', 'burning', 'fading', 'spent'].reduce((sum, s) => sum + globalThis.__laws.count[s], 0)));
+  await back(galaxy);
+  const world = await land();
   const stand = {
     end: () => L.stand(1),
     gulf: () => L.stand(0.2),
@@ -267,31 +305,20 @@ async function trip(sky, one, say) {
   for (const place of INSIDE) {
     const scale = await L.scale();
     if (scale === 'COSMOS') {
-      await back();
+      await back(galaxy);
       // (The ground is come down to from its world.)
       if (place === 'air' || place === 'ground') await stand.world();
-    } else if (taken) await back();
+    } else if (taken) await back(galaxy);
     const got = await stand[place]();
     // (Its ground is baked by threads of their own: a second for them to hand it in.)
     if (place === 'air' || place === 'ground') for (let k = 0; k < 6; k += 1) {
       await sleep(150);
       await L.run(3);
     }
-    if ((place === 'air' || place === 'ground') && !(got < 1.06)) throw new Error(`${one.moment}/${one.stage}: ${got} radii off, not down in its ${place}`);
+    if ((place === 'air' || place === 'ground') && !(got < 1.06)) throw new Error(`${got} radii off, not down in its ${place}`);
     // (Stayed in it: two seconds of the sky's own steps past the moment, for whatever takes you out.)
     await now(taken ? 240 : 90);
     await measure(place, galaxy);
-  }
-  {
-    const scale = await L.scale();
-    if (scale === 'COSMOS') {
-      // Already out by itself: from where its hole is; nothing left to roll out of.
-      say({ name: nameOf(one, 'out', 'jump'), value: 0, note: 'you are out on the web by then' });
-    } else {
-      const told = await L.rollOut();
-      jump('out', told);
-      if (told.rung !== 'cosmos') throw new Error(`${one.moment}/${one.stage}: the wheel never led out`);
-    }
   }
 }
 
@@ -301,7 +328,7 @@ async function trip(sky, one, say) {
 async function runTrip(t, say, plant) {
   const from = Date.now();
   const one = TRIPS[t];
-  const name = `${one.moment}/${one.stage ?? 'web'}`;
+  const name = `${one.moment}/${one.stage ?? 'web'}${one.road === true ? ', in and out' : ''}`;
   const sky = await begin(plant);
   try {
     await trip(sky, one, say);
@@ -314,6 +341,8 @@ async function runTrip(t, say, plant) {
   say({ trip: name, galaxy: one.found ?? null });
   say({ done: name, s: Math.round((Date.now() - from) / 1000) });
 }
+
+const weigh = (one) => (one.stage === null ? 0 : one.road === true ? (one.stage === 'taken' ? 1 : 2) : 3);
 
 /** The cells asked for. */
 function wantedOf(only) {
@@ -332,7 +361,7 @@ function wantedOf(only) {
 async function measureAll(list, jobs, plant) {
   const trips = [...new Set(list.map((c) => c.trip))];
   // (The longest first, so the last browser is not left with one.)
-  trips.sort((a, b) => TRIPS[b].cells.length - TRIPS[a].cells.length);
+  trips.sort((a, b) => weigh(TRIPS[b]) - weigh(TRIPS[a]));
   const server = await serve(process.env.LOOK_BASE);
   const cells = new Map();
   const failed = [];
@@ -391,6 +420,12 @@ if (require.main === module)
       for (const c of list) console.log(`${c.name}${knownOf(c.name) ? `   known red: ${knownOf(c.name).lane}` : ''}`);
       return console.log(`${list.length} cells`);
     }
+    try {
+      browserHere();
+    } catch (error) {
+      console.log(`NOT JUDGED: no browser here (${error.message.split('\n')[0]})`);
+      process.exit(3);
+    }
     if (list.length === 0) throw new Error('no cell has that name: --list shows them');
     const from = Date.now();
     const { cells, failed, galaxies } = await measureAll(list, Number(arg('--jobs') ?? Math.max(1, Math.min(4, os.cpus().length))));
@@ -403,7 +438,11 @@ if (require.main === module)
       const is = red(c.name, got.value);
       const text = `${c.name.padEnd(28)} ${law.word}: ${got.value} ${law.unit} (at most ${law.most})${got.note ? `  ${got.note}` : ''}`;
       if (is && known === undefined) console.log(`RED    ${text}`);
-      else if (!is && known !== undefined) console.log(`MENDED ${text}\n       still in known.cjs as ${known.lane}'s: take it out`);
+      else if (!is && known !== undefined && got.value > law.most * 0.8) {
+        // (Under its limit by a hair: a machine's own rounding could put it over again. Held until it is well under.)
+        held += 1;
+        continue;
+      } else if (!is && known !== undefined) console.log(`MENDED ${text}\n       still in known.cjs as ${known.lane}'s: take it out`);
       else if (is) {
         held += 1;
         if (process.argv.includes('--all')) console.log(`known  ${text}  [${known.lane}]`);

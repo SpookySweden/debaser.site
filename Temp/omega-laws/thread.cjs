@@ -199,7 +199,8 @@ function install({ epoch, length }) {
     return { count, stages };
   };
   /** A galaxy to go into: of `stage` at the clock's moment, of `kind`, alive at share `alive` too and near the middle of the web. HOME never. */
-  L.find = ({ n, f, stage, kind, alive, until = 0 }) => {
+  L.find = ({ n, f, stage, kind, alive, until = 0, nth = 0 }) => {
+    let left = nth;
     const { stages } = L.census(n, f);
     const { cosmos } = st();
     const { matter, swallow, ignite } = cosmos.cycle;
@@ -218,7 +219,7 @@ function install({ epoch, length }) {
     for (const g of list.slice(0, 3000)) {
       g.kind = fn.specOfDot(cosmos.cycle, matter, g.i, g.own).kind;
       first ??= g;
-      if (g.kind === kind) return g;
+      if (g.kind === kind && left-- <= 0) return g;
     }
     return first;
   };
@@ -457,6 +458,17 @@ function install({ epoch, length }) {
     const on = L.bodies.filter(([, x, y, r]) => x >= -r && y >= -r && x < env.w + r && y < env.h + r);
     return { farMost: longs.length === 0 ? 0 : Math.max(...longs), farOver4: longs.filter((n) => n > 4).length, far: longs.length, stars: stars.size, pieces: Object.fromEntries(L.pieces.map((p) => [p.name, p.longs?.length ?? p.cells.length])), suns: on.filter((b) => b[0] === 0).length, worlds: on.filter((b) => b[0] === 1 || b[0] === 2).length, holes: on.filter((b) => b[0] >= 3).length, body: L.pieces.filter((p) => p.kind === 'body').reduce((sum, p) => sum + p.cells.length, 0), inside: s.rung === 'galaxy' };
   };
+  /** The most cells of lit suns in any picture of the next `s` seconds (a shooting star or a flare comes when it comes). */
+  L.lit = (s) => {
+    let most = 0;
+    let what = {};
+    for (let k = 0; k < s * 5; k += 1) {
+      L.step(12);
+      const is = L.look();
+      if (is.stars + is.suns > most) [most, what] = [is.stars + is.suns, is.pieces];
+    }
+    return { most, what };
+  };
   /** NEVER DARKER, on a page Luke's themes really have: cells under half the page's light in every colour that no hole, body or ground is in. */
   L.dark = (page) => {
     const ground = env.ground;
@@ -493,8 +505,8 @@ function install({ epoch, length }) {
     return { cells: n, share: +((100 * n) / (w * h)).toFixed(2), box: n === 0 ? null : [x0, y0, x1, y1] };
   };
   const far = (p, q) => p !== q && Math.abs((p & 255) - (q & 255)) + Math.abs(((p >>> 8) & 255) - ((q >>> 8) & 255)) + Math.abs(((p >>> 16) & 255) - ((q >>> 16) & 255)) >= 24;
-  /** STILL MEANS STILL: SANDBOX's own clock at `pace` world seconds a second, PAUSED, the camera held: cells that change over `ms`. */
-  L.still = (pace, frames = 60) => {
+  /** STILL MEANS STILL: SANDBOX's own clock at `pace` world seconds a second, PAUSED, the camera held: the cells that differ four seconds later (the clouds go in steps: one second can fall between two). */
+  L.still = (pace, frames = 240) => {
     const { root } = st().cosmos;
     const was = root.sandbox;
     const t = now();
