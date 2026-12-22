@@ -3,10 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const PLACES = { web: 'the web', deep: 'deep in the web', end: 'far end', gulf: 'the gulf', star: 'a star', world: 'a world', air: 'its air', ground: 'its ground', in: 'the way in', out: 'the way out' };
+const PLACES = { web: 'the web', deep: 'deep in the web', end: 'far end', gulf: 'the gulf', star: 'a star', world: 'a world', air: 'its air', ground: 'its ground', in: 'the way in', out: 'the way out', '0.85': 'from 0.85 on', '0.93': 'at 0.93', next: 'at 0.002 of the next cycle', back: 'dragged back' };
 const COLUMNS = ['near', 'many', 'before', 'moment', 'still', 'steady', 'jump', 'cut', 'end', 'replay', 'marked', 'dark'];
 
-function write({ list, cells, galaxies, LAWS, TRIPS, knownOf, red }) {
+function write({ list, cells, galaxies, blind = new Set(), LAWS, TRIPS, knownOf, red }) {
   const file = path.join(__dirname, '..', '..', 'docs', 'lanes', 'laws-check', 'TABLE.md');
   const sha = execFileSync('git', ['log', '-1', '--format=%h %cd', '--date=format:%Y-%m-%d %H:%M', '--', 'app/lib/backdrops'], { encoding: 'utf8' }).trim();
   const rows = list.map((c) => ({ ...c, ...cells.get(c.name) })).filter((c) => c.value !== undefined);
@@ -24,7 +24,7 @@ function write({ list, cells, galaxies, LAWS, TRIPS, knownOf, red }) {
   say('# THE LAWS, in every state: the table');
   say();
   say(`Written by \`node Temp/check-omega-laws.cjs --table\` (never by hand). The sky's code: \`${sha}\` UTC.`);
-  say(`${rows.length} cells: **${rows.length - isRed.length} hold, ${isRed.length} are red**.`);
+  say(`${rows.length} cells: **${rows.length - isRed.length} hold, ${isRed.length} are red**.${list.length > rows.length ? ` **${list.length - rows.length} could not be measured** (blind: that law's eye has lost its place in the code).` : ''}`);
   say();
   say('A cell is a moment of the hour, the galaxy you are in (or the web), and how near you are. The number is what a person would notice there. **Bold is red**, over its limit.');
   say();
@@ -63,7 +63,7 @@ function write({ list, cells, galaxies, LAWS, TRIPS, knownOf, red }) {
       if (row.length === 0) continue;
       say(`| ${PLACES[place]} | ${laws.map((law) => {
         const c = row.find((each) => each.law === law);
-        if (c === undefined) return '';
+        if (c === undefined) return blind.has(`${trip.moment}/${trip.stage ?? 'web'}/${place}/${law}`) ? 'blind' : '';
         const text = law === 'near' && c.note ? `${c.value} (${c.note.split(' ')[0]} over 4)` : String(c.value);
         return red(c.name, c.value) ? `**${text}**` : text;
       }).join(' | ')} |`);

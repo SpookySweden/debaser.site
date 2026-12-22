@@ -177,9 +177,11 @@ function install({ epoch, length }) {
   /**
    * The far galaxies all round, not only where you look, each as long as it is DRAWN: the piece itself (whatever its lines say) draws again on an
    * empty picture that only listens, turned to sixty sides of the sky in turn, and each galaxy counts on the side it is nearest the middle of.
-   * One ends where the piece asks what stands before the next (`look.before`), or where a cell is written that doesn't touch it.
+   * One ends where the piece asks what stands before the next (`look.before`), or where a cell is written well away from it.
    */
   const WAYS = 60;
+  /** The dots of one galaxy's faint edge stand up to so many cells apart. */
+  const GAP_IN = 4;
   const sides = Array.from({ length: WAYS }, (_, k) => {
     const y = 1 - (2 * k + 1) / WAYS;
     const turn = k * Math.PI * (3 - Math.sqrt(5));
@@ -210,7 +212,7 @@ function install({ epoch, length }) {
       };
       const heard = (i) => {
         const [x, y] = [i % size, Math.floor(i / size)];
-        if (one !== null && (x < one.x0 - 2 || x > one.x1 + 2 || y < one.y0 - 2 || y > one.y1 + 2)) end();
+        if (one !== null && (x < one.x0 - GAP_IN || x > one.x1 + GAP_IN || y < one.y0 - GAP_IN || y > one.y1 + GAP_IN)) end();
         if (one === null) one = { x0: x, x1: x, y0: y, y1: y };
         else Object.assign(one, { x0: Math.min(one.x0, x), x1: Math.max(one.x1, x), y0: Math.min(one.y0, y), y1: Math.max(one.y1, y) });
       };
@@ -238,6 +240,7 @@ function install({ epoch, length }) {
       const longs = drawnRound(draw, a);
       if (longs.length === 0 && L.pieces.some((p) => p.name === name && p.longs?.length > 0)) throw new Error('it drew some on the screen, and none was heard');
       L.sphere.push(...longs);
+      L.heard.add(name);
     } catch (error) {
       L.deaf = `${name}: ${error.message}`;
     }
@@ -550,9 +553,11 @@ function install({ epoch, length }) {
   /** BEFORE ITS TIME: the far galaxies this picture drew, the suns, the bodies; and `round`, TOO NEAR and TOO MANY: every far galaxy all round. */
   L.look = (values = L.v, round = false) => {
     L.deaf = null;
-    [L.watch, L.round] = [true, round];
+    [L.watch, L.round, L.heard] = [true, round !== false, new Set()];
     L.draw(values);
     [L.watch, L.round] = [false, false];
+    // (Still in the code but drawing no more: something else does, that nobody hears. At a star or nearer both are asked in every picture.)
+    if (round === 'near' && st().rung === 'galaxy') for (const name of ['drawSmall', 'drawFarGalaxies']) if (!L.heard.has(name)) L.deaf ??= `${name} is in the code and nothing calls it`;
     const s = st();
     const longs = L.pieces.filter((p) => p.kind === 'far').flatMap((p) => p.longs);
     const stars = new Set(L.stars);

@@ -21,6 +21,7 @@ const PLANTS = [
   { law: 'replay', what: 'the strip dragged back into the cycle before', on: 'replay/web/back/replay', put: swap('Math.min(1 - 1e-9, Math.max(0, f))', '(f < 0.001 ? -0.05 : f)') },
   // One meter blind, by a line that has moved or by a piece drawn another way: it says so, and the other laws go on.
   { law: 'many', what: 'the piece that draws the far galaxies has another name', on: '0.45/burning/star/many', blind: true, put: swap(/\bdrawSmall\b/g, 'drawThem') },
+  { law: 'many', what: 'the piece that draws the far galaxies still there, and nothing calls it', on: '0.45/burning/star/many', blind: true, put: swap(/\(0, [\w$]+\["drawSmall"\]\)\(pixels/, '(() => 0)(pixels') },
   { law: 'many', what: 'the far galaxies drawn in a way nobody hears', on: '0.45/burning/star/many', blind: true, put: swap(/if \(look\.share <= 0\) return drawn;/, 'pixels.fill(0, 0, 0);') },
 ];
 

@@ -200,7 +200,7 @@ async function trip(sky, one, tellAll) {
     };
     await L.run(3);
     await L.clock(n, f);
-    const seen = await L.look(undefined, wants(place, 'near') || wants(place, 'before'));
+    const seen = await L.look(undefined, wants(place, 'near') ? 'near' : wants(place, 'before'));
     const is = await L.moment();
     const inside = is.scale !== 'COSMOS';
     // (Only a galaxy that is gone may put you out: thrown out of a living one, every law here would hold for want of anything to ask.)
@@ -216,13 +216,14 @@ async function trip(sky, one, tellAll) {
       fs.mkdirSync(pictures, { recursive: true });
       await sky.page.screenshot({ path: path.join(pictures, `${one.moment}-${one.stage ?? 'web'}-${place}.jpg`), type: 'jpeg', quality: 80 });
     }
+    const unheard = (law) => say({ name: nameOf(one, place, law), blind: seen.deaf });
     for (const law of ['near', 'many']) await ask(law, () => {
-      if (seen.deaf !== null) throw new Error(seen.deaf);
+      if (seen.deaf !== null) return unheard(law);
       if (law === 'near') tell('near', inside ? +seen.farMost.toFixed(1) : 0, `${seen.farOver4} over four`);
       else tell('many', inside ? Math.max(0, seen.sphere - (seen.meeting ? 1 : 0)) : 0, seen.meeting ? 'and one that meets yours' : '');
     });
     await ask('before', async () => {
-      if (seen.deaf !== null) throw new Error(seen.deaf);
+      if (seen.deaf !== null) return unheard('before');
       const map = await L.map();
       const bad = [];
       let count = 0;
@@ -510,7 +511,7 @@ async function measureAll(list, jobs, plant) {
     } else if (wanted.has(told.name)) cells.set(told.name, told);
   };
   const wanted = new Set(list.map((c) => c.name));
-  /** Cells whose law is blind there, by law and why: { law, why } to their names. */
+  /** Cells whose law is blind there: the words said of it to their names. */
   const blind = new Map();
   try {
     await Promise.all(
@@ -542,7 +543,7 @@ async function measureAll(list, jobs, plant) {
   const unseen = new Set([...blind.values()].flat());
   for (const [why, names] of blind) failed.push(`${why} (${names.length} cells: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' ...' : ''})`);
   for (const c of list) if (!cells.has(c.name) && !unseen.has(c.name)) failed.push(`${c.name}: never measured`);
-  return { cells, failed, galaxies };
+  return { cells, failed, galaxies, blind: unseen };
 }
 const red = (name, value) => value > LAWS[name.split('/')[3]].most;
 
@@ -569,7 +570,7 @@ if (require.main === module)
     }
     if (list.length === 0) throw new Error('no cell has that name: --list shows them');
     const from = Date.now();
-    const { cells, failed, galaxies } = await measureAll(list, Number(arg('--jobs') ?? Math.max(1, Math.min(4, os.cpus().length))));
+    const { cells, failed, galaxies, blind } = await measureAll(list, Number(arg('--jobs') ?? Math.max(1, Math.min(4, os.cpus().length))));
     let [bad, held] = [0, 0];
     for (const c of list) {
       const got = cells.get(c.name);
@@ -595,8 +596,8 @@ if (require.main === module)
       bad += 1;
     }
     for (const what of failed) console.log(`FAILED ${what}`);
-    if (process.argv.includes('--table')) require('./omega-laws/table.cjs').write({ list, cells, galaxies, LAWS, TRIPS, knownOf, red });
-    if (arg('--json') !== undefined) fs.writeFileSync(arg('--json'), JSON.stringify({ cells: [...cells.values()], failed, galaxies: [...galaxies] }, null, 1));
+    if (process.argv.includes('--table')) require('./omega-laws/table.cjs').write({ list, cells, galaxies, blind, LAWS, TRIPS, knownOf, red });
+    if (arg('--json') !== undefined) fs.writeFileSync(arg('--json'), JSON.stringify({ cells: [...cells.values()], failed, blind: [...blind], galaxies: [...galaxies] }, null, 1));
     console.log(`check-omega-laws: ${cells.size} cells in ${Math.round((Date.now() - from) / 1000)} s; ${cells.size - held - bad} hold, ${held} red and known, ${bad} not as the list says, ${list.length - cells.size} could not be measured`);
     process.exit(bad + failed.length === 0 ? 0 : 1);
   })().catch((error) => {
