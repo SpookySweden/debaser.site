@@ -1101,8 +1101,13 @@ function putBack(state: EditState, id: string, row: Row): EditState {
       return patch(state, { air: made.air });
     case 'rings':
       return patch(state, { rings: made.rings });
-    case 'mass':
-      return applyEdit(state, id, 'mass', heavy(here) ? made.m * UNITS.sunsPerMass : made.m * earthsPerMassOf(state, here));
+    case 'mass': {
+      const next = applyEdit(state, id, 'mass', heavy(here) ? made.m * UNITS.sunsPerMass : made.m * earthsPerMassOf(state, here));
+      // A mass that drove SIZE to its limit cannot be scaled back from there: with DENSITY held, the made size comes back too.
+      const size = rowsOf(state, id).find((r) => r.key === 'radius');
+      const atLimit = size !== undefined && (!differs(size.value, size.max) || !differs(size.value, size.min));
+      return atLimit && !isHole(here) && heldOf(state, id) !== 'radius' ? patch(next, { r: made.r }) : next;
+    }
     case 'type': {
       // The mass stays as it is (a MASS edit is its own row, and what goes round it is on rails made for it); a sun's size and
       // heat go back with its type, and a world that was a black hole gets its size back.

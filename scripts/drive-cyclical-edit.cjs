@@ -217,15 +217,17 @@ async function main() {
       await typeIn('mass', '1e12');
       await until(async () => (await rowText('mass')) === '1,000', `a silly number is held at the most (${await rowText('mass')})`);
       assert.match(await page.locator('[data-inspect-word]').innerText(), /MOST IS 1,000 SUNS/, 'with a word why');
-      await asMade('mass');
-      await until(async () => (await rowText('mass')) === m0, 'put back');
+      // (A thousand suns swallows its planets, so RESET, not AS MADE, is what brings the system back.)
+      await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
+      await until(async () => (await rowText('mass')) === m0 && (await marks()) === 0, `RESET puts the sun back (${await rowText('mass')}, was ${m0})`);
+      await sleep(1500);
       console.log('  ok  ESC, an empty box and a silly number');
 
       const unit = page.locator('[data-inspect-row="mass"] [data-inspect-unit]');
       await unit.click();
       assert.equal((await unit.innerText()).trim(), 'JUPITERS', 'the unit key steps to JUPITERS');
       assert.ok(num(await rowText('mass')) > num(m0) * 900, `the number changes (${m0} SUNS reads ${await rowText('mass')})`);
-      assert.equal(await marks(), 0, 'the body does not');
+      assert.equal(await marks(), 0, `the body does not (marked: ${await page.locator('[data-inspect-card] [data-inspect-row]:has([data-inspect-mark])').evaluateAll((all) => all.map((one) => one.getAttribute('data-inspect-row')).join(' '))})`);
       for (let n = 0; n < 3; n += 1) await unit.click();
       assert.equal(await rowText('mass'), m0, 'round to SUNS again, the same number');
       console.log('  ok  the unit key changes the number and not the body');

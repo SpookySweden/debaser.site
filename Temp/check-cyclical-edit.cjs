@@ -1053,6 +1053,13 @@ const sameNumbers = (a, b, what) => {
   close(row(agedBack, 's9', 'mass').value, row(aged(), 's9', 'mass').value, 1e-12, '12. AS MADE: as the sky had it');
   assert.ok(E.rowsOf(agedBack, 's9').every((r) => !r.changed), '12. and no mark left');
 
+  // A silly mass drives SIZE to its limit: AS MADE on MASS brings both back.
+  for (const silly of [1e12, 0]) {
+    const pushed = E.applyEdit(read(7), 's7', 'mass', silly);
+    const home = E.applyEdit(pushed, 's7', 'mass', E.AS_MADE);
+    close(row(home, 's7', 'radius').value, row(s, 's7', 'radius').value, 1e-9, `12. after MASS ${silly}, AS MADE brings SIZE back`);
+  }
+
   // RINGS off and AIR 0 keep their rows (they can be put back).
   const ringed = E.makeEditState(systems, all, 0, T);
   const bare = E.applyEdit(E.applyEdit(ringed, 's0p3', 'rings', false), 's0p3', 'air', 0);
