@@ -303,6 +303,7 @@ export class Village implements Stage {
       gather: (npc, spot) => this.needs.get(npc)?.gather(spot) ?? false,
       larder: (npc, child) => this.farming.larder(npc, child),
       takeSome: (npc, child) => this.farming.takeSome(npc, child),
+      cries: (npc) => this.cries(npc),
       toVisit: (npc) => this.mourning.toVisit(npc),
       shares: (npc, dead) => this.mourning.shares(npc, dead),
       visit: (npc, id) => this.mourning.visit(npc, id),
@@ -619,6 +620,12 @@ export class Village implements Stage {
       harvestable: (spot) => this.hasFood(spot),
       starving: () => this.causes.blame(npc, 'starved', this.causes.event('starving', npc.id, 'STARVING', { detail: { heart: npc.life.value, of: npc.life.max } })),
     }, firstDrainMs));
+  }
+
+  // Is a small child it raises too hungry to sleep, by the line it gets up at for itself, and is there food it would give it? Then it's no
+  // night for sleeping, whoever it is.
+  private cries(npc: Npc): boolean {
+    return this.npcs.some((child) => child.carer === npc && isSmall(child) && this.sleep.starving(child) && !child.pouch?.hasFood && (!!npc.pouch?.hasFood || !!this.nearestFood(npc, { x: npc.x, y: npc.y, radius: hardtimes.choices.search.radius }, (s) => !this.takenFirst(npc, s)) || !!this.farming.larder(npc, child)));
   }
 
   private dutiesOf(who: Npc | typeof YOU): DutyNow[] {

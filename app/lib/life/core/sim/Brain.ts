@@ -177,6 +177,7 @@ export interface BrainHooks {
   gather(npc: Npc, spot: Spot): boolean; // fetches it, into its pouch
   larder(npc: Npc, child: Npc): { x: number; y: number } | null; // the store it could take some from for a child (Farming.ts)
   takeSome(npc: Npc, child: Npc): boolean; // it's there: takes some, into its pouch
+  cries(npc: Npc): boolean; // a small child it raises is starving, and there's food it could bring: no night for sleeping
   toVisit(npc: Npc): Dead | null; // the dead one it would go to now (Mourning.ts)
   shares(npc: Npc, dead: Dead): boolean; // would it leave them some food (its own hunger against its hold on them)
   visit(npc: Npc, id: string): void; // it's where they lived
@@ -501,7 +502,7 @@ export class Brain {
       const hard = who !== YOU && this.hard ? this.hard.eatFactor(who) : 1; // (no food it can get: hard times)
       out.push({ kind: 'eat', score: score(a.eat.weight, [hunger]) * hard, why: `HUNGRY ${pct(hunger)}${hard < 1 ? ', NO FOOD NEAR' : ''}` });
     }
-    if (h.bedtime(who)) out.push({ kind: 'sleep', score: score(a.sleep.weight, [1]), why: 'BEDTIME' });
+    if (h.bedtime(who) && (who === YOU || !h.cries(who))) out.push({ kind: 'sleep', score: score(a.sleep.weight, [1]), why: 'BEDTIME' });
     const lonely = this.lonely(who);
     if (who === YOU) {
       if (h.routineWants()) out.push({ kind: 'routine', score: score(a.routine.weight, [1]), why: 'MY ROUTINE' });
@@ -633,6 +634,7 @@ export class Brain {
         // It stays hungry until it's full, food in reach or not (Needs looks again now and then): EAT stays on.
         return !h.hungry(who) && !h.eating(who) ? { reason: 'FULL' } : null;
       case 'sleep':
+        if (who !== YOU && h.cries(who)) return { reason: 'A CHILD OF THEIRS IS STARVING' };
         return !h.bedtime(who) && !h.asleep(who) ? { reason: 'MORNING' } : null;
       case 'armour': {
         const npc = who as Npc;

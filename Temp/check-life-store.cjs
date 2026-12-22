@@ -17,6 +17,8 @@
  *      their share given, or takes it, or has nothing, by who they all are; nothing is lost on the way, and nobody comes back to hatred;
  *  11. a stranger is let in, and a child had, by the bread each one knows of: own store, stores seen, stores heard of; nobody dies of a
  *      sum over the ground;
+ *  12. a small child that starves in the night gets whoever raises it out of bed, if there is food they would give it; with none, they
+ *      sleep;
  *
  *   node Temp/check-life-store.cjs             (built first; `npm run checks -- --names check-life-store.cjs` does both)
  *   node Temp/check-life-store.cjs --plants    (each claim broken in turn must be caught)
@@ -69,6 +71,8 @@ const PLANTS = {
   'baby-left-out': [FARM, "table.filter((k) => k.carer === npc", "s.keepers.filter((k) => k.carer === npc"],
   'leaves-in-summer': [FARM, '?? 0) >= 0.5 && this.lasts(npc, 0) < 1', '?? 0) >= 0 && this.lasts(npc, 0) < 1'],
   'dies-of-a-sum': ['core/sim/Crowding.js', 'if (this.hooks.bread) {\n            const goes', 'if (false) {\n            const goes'],
+  'sleeps-through': ['village.js', 'cries: (npc) => this.cries(npc)', 'cries: () => false'],
+  'up-for-nothing': ['village.js', '!!this.farming.larder(npc, child)', 'true'],
   'seed-unsaid': ['tell.js', "turn.seed ? ', counting the seed kept back for sowing' : ''", "''"],
 };
 
@@ -614,6 +618,38 @@ claim(11, 'they look at the bread they know of', () => {
     return gone;
   };
   assert.deepEqual([left(0), left(1)], [0, 1], 'they set off in the lean months only, one at a time');
+});
+
+claim(12, 'a child starving in the night gets whoever raises it out of bed, for food there is', () => {
+  const night = (seed) => {
+    const { village, farm } = live(3);
+    while (village.clock.hour !== 23) village.step(10);
+    const [a, b] = grown(village);
+    pair(village, [a, b]);
+    const baby = village.population.devChild(a, b);
+    baby.carer = a;
+    // (No great loyalty: it's not for love alone. Sure of the ground, so the seed is touched for next to nothing but this.)
+    a.values = { LIFE: 0, SHARING: 0, LOYALTY: 0, STRENGTH: 0 };
+    farm.mind(a).hope = 6;
+    farm.stores.splice(0, farm.stores.length, farm.storeOf(a));
+    let up = 0;
+    heart(baby, 0.04);
+    for (let i = 0; i < 6 * 6 && village.everyone.includes(baby); i += 1) {
+      for (const f of village.foodSpots) village.setFood(f, false);
+      Object.assign(farm.stores[0], { x: a.data.x + 20, y: a.data.y, grain: 0, dried: 0, seed });
+      for (const n of village.everyone) while (n.pouch.takeFood());
+      for (const n of village.everyone) if (n !== baby) heart(n, 0.8);
+      if (i === 0) a.asleep = true;
+      for (let m = 0; m < 10; m += 1) {
+        village.step(1);
+        if (!a.asleep) up += 1;
+      }
+    }
+    return { lives: village.everyone.includes(baby), up };
+  };
+  const [seed, none] = [night(200), night(0)];
+  assert.ok(seed.lives && seed.up > 0, `beside 200 measures of seed the baby lives till morning (${JSON.stringify(seed)})`);
+  assert.ok(!none.lives && none.up === 0, `with nothing in the house there is nothing to get up for (${JSON.stringify(none)})`);
 });
 
 console.log('check-life-store: all good');
