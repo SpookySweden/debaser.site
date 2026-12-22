@@ -129,6 +129,9 @@ const WM = world(mine, APP);
 WM.SR.trueSun(false);
 WM.SR.trueMoons(false);
 const WB = world(main, MAIN_APP);
+// (main's own code turns the true width on as it loads since 2026-12-22, so its side is set to 'as shipped' the same way.)
+WB.SR.trueSun?.(false);
+WB.SR.trueMoons?.(false);
 const V = WM.K.parseValues(WM.D.STARFIELD_PLUS_DEF, {});
 const V_NO_ORBITS = WM.K.parseValues(WM.D.STARFIELD_PLUS_DEF, { orbits: 0 });
 const palette = Object.fromEntries(WM.E.DYES.map((name, n) => [name, WM.E.pixel(60 + ((n * 97) % 180), 60 + ((n * 57) % 180), 60 + ((n * 151) % 180))]));
