@@ -267,7 +267,8 @@ if (wants(8)) {
   const s = sky(0.6, { x: 0.5, y: 0.25, z: 1 });
   // (It has been in the clay's minutes, so that its layers are its own from then on, and out again.)
   s.to(0.15).draw().to(0.6).draw();
-  s.to(0.2);
+  // (Far enough on that the shapes it has can't stand for the moment's own.)
+  s.to(0.24);
   let most = 0;
   const lits = [];
   for (let i = 0; i < 140; i += 1) { turns = 0; s.move(17).draw(); most = Math.max(most, turns); lits.push(drew.lit); }
