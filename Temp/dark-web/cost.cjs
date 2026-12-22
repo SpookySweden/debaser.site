@@ -42,7 +42,7 @@ const JOBS = [
   ['as it comes up, rest', 0.092, 0, 0], ['as it comes up, drag', 0.092, 0, 1],
   ['dark ages, rest', 0.15, 0, 0], ['dark ages, drag', 0.15, 0, 1],
   ['late dark ages, rest', 0.24, 0, 0], ['late dark ages, drag', 0.24, 0, 1],
-  ['nearer, rest', 0.2, 2.6, 0], ['nearer, drag', 0.2, 2.6, 1], ['rolled in and out', 0.2, 1, 2],
+  ['nearer, rest', 0.15, 3, 0, 0.33, 0.27], ['nearer, drag', 0.15, 3, 1, 0.33, 0.27], ['rolled in and out', 0.2, 1, 2],
   ['first suns, rest', 0.272, 0, 0], ['first suns, drag', 0.272, 0, 1],
   ['long after, rest', 0.45, 0, 0], ['long after, drag', 0.45, 0, 1],
 ];
@@ -50,7 +50,7 @@ const q = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(a.length * p)];
 for (const size of sizes.length ? sizes : ['456x256']) {
   const [w, h] = size.split('x').map(Number);
   console.log(`${os.hostname()} (${os.cpus()[0].model.trim()}), ${size} cells, ${N} frames each, DETAIL HIGH, CYCLE 10, live = ${old.slice(0, 8)}`);
-  for (const [name, f, z, kind] of JOBS) {
+  for (const [name, f, z, kind, ax = 0.5, ay = 0.25] of JOBS) {
     const skies = makes.map((m) => {
       const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: m.palette['signal-ground'], still: false };
       const s = { m, env, now: m.C.CYCLE_EPOCH + (2522 + f) * 600_000, px: new Uint32Array(w * h), t: [] };
@@ -64,7 +64,7 @@ for (const size of sizes.length ? sizes : ['456x256']) {
         s.now += 17;
         s.m.S.CYCLICAL_CLOCK.now = () => s.now;
         const deep = z || 1 / s.m.K.spreadAt(f);
-        const cam = { x: 0.5 + (kind === 1 ? i / 900 / deep : 0), y: 0.25, z: kind === 2 ? deep * 2 ** Math.sin(i / 15) : deep };
+        const cam = { x: ax + (kind === 1 ? i / 900 / deep : 0), y: ay, z: kind === 2 ? deep * 2 ** Math.sin(i / 15) : deep };
         Object.assign(s.state.root.cam, cam);
         Object.assign(s.state.root.camTo, cam);
         const a = process.hrtime.bigint();

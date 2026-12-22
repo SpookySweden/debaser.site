@@ -25,20 +25,20 @@ const N = Number(process.env.FRAMES || 400);
 console.log(os.hostname(), os.cpus()[0].model.trim());
 for (const size of process.argv.length > 2 ? process.argv.slice(2) : ['456x256']) {
   const [w, h] = size.split('x').map(Number);
-  for (const [name, f, z] of [['coming up', 0.092, 0], ['dark ages', 0.15, 0], ['late', 0.24, 0], ['nearer', 0.2, 2.6], ['first suns', 0.272, 0]]) {
+  for (const [name, f, z, ax = 0.5, ay = 0.25] of [['coming up', 0.092, 0], ['dark ages', 0.15, 0], ['late', 0.24, 0], ['nearer', 0.15, 3, 0.33, 0.27], ['first suns', 0.272, 0]]) {
     const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: palette['signal-ground'], still: false };
     let now = C.CYCLE_EPOCH + (2522 + f) * 600_000;
     S.CYCLICAL_CLOCK.now = () => now;
     const state = S.cyclicalEngine.init(env, values);
     const px = new Uint32Array(w * h);
-    const cam = { x: 0.5, y: 0.25, z: z || 1 / K.spreadAt(f) };
+    const cam = { x: ax, y: ay, z: z || 1 / K.spreadAt(f) };
     const out = [];
     for (const on of [true, false]) {
       L.SIGNS.clay = on;
       for (let i = -60; i < N; i += 1) {
         if (i === 0) Object.assign(times, { clay: [], unseen: [] });
         now += 17;
-        for (const c of [state.root.cam, state.root.camTo]) Object.assign(c, { ...cam, x: 0.5 + (i % 120) / 2000 });
+        for (const c of [state.root.cam, state.root.camTo]) Object.assign(c, { ...cam, x: ax + (i % 120) / 2000 });
         S.cyclicalEngine.step(state, values, env);
         px.fill(0);
         S.cyclicalEngine.render(state, values, px, palette, env);
