@@ -78,11 +78,16 @@ export function bodyAt(sb: Sandbox, systems: readonly StarSystem[], key: string)
   return null;
 }
 
+/** TRUE BODIES: where a body or a place is DRAWN, in the camera's numbers (sim.ts `seenPlace`): what the flight goes to. */
+type SeenAt = (b: Vec) => Vec;
+const asItIs: SeenAt = (b) => b;
+
 /** The camera flight begun for a mark (`rate0`: galaxy seconds a real second now). */
-export function startGo(c: Candidate, camera: Camera, rate0: number, timeWas: number): Go {
-  let dx = camera.x - c.x;
-  let dy = camera.y - c.y;
-  let dz = camera.z - c.z;
+export function startGo(c: Candidate, camera: Camera, rate0: number, timeWas: number, seen: SeenAt = asItIs): Go {
+  const at = seen({ x: c.x, y: c.y, z: c.z });
+  let dx = camera.x - at.x;
+  let dy = camera.y - at.y;
+  let dz = camera.z - at.z;
   let len = Math.hypot(dx, dy, dz);
   if (!(len > 1e-6)) [dx, dy, dz, len] = [0, 0, 1, 1];
   return {
@@ -123,17 +128,19 @@ export function goValues(go: Go | undefined, now: number, values: Values): Value
  * One step after the galaxy's: the camera put on its way (blended from where it was over `FLY_S`), the time easing kept or let
  * go. Returns false when the go is over (the caller then lets the camera glide back).
  */
-export function stepGo(go: Go, sb: Sandbox, systems: readonly StarSystem[], camera: Camera, now: number, dt: number, time: number, w: number): boolean {
+export function stepGo(go: Go, sb: Sandbox, systems: readonly StarSystem[], camera: Camera, now: number, dt: number, time: number, w: number, seen: SeenAt = asItIs): boolean {
   go.age += dt;
   if (go.easing && time !== go.timeWas) go.easing = false;
   // The target: midway between the two while they live, else the crash's own place.
-  const a = bodyAt(sb, systems, go.who[0]);
-  const b = bodyAt(sb, systems, go.who[1]);
+  const [aAt, bAt] = [bodyAt(sb, systems, go.who[0]), bodyAt(sb, systems, go.who[1])];
+  const a = aAt === null ? null : seen(aAt);
+  const b = bAt === null ? null : seen(bAt);
   const done = go.soon && now >= go.t;
   if (done) go.after += dt;
-  let tx = go.x;
-  let ty = go.y;
-  let tz = go.z;
+  const met = seen({ x: go.x, y: go.y, z: go.z });
+  let tx = met.x;
+  let ty = met.y;
+  let tz = met.z;
   let gap = 0;
   if (a !== null && b !== null && !done) {
     [tx, ty, tz] = [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2];

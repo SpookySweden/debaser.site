@@ -8,8 +8,9 @@ const { spawnSync } = require('node:child_process');
 const REPO = process.cwd();
 const SIM = path.join('backdrops', 'starfieldplus', 'sim.ts');
 const PLANTS = [
-  ['frame-dropped', 'STRETCH_RATIOS.STARS = IN_FRAME.on ? 1 : shrinkOf(state);', 'STRETCH_RATIOS.STARS = RATIOS.STARS;'],
-  ['camera-target-g0-shrink', 'stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out);', 'orbitAt.x /= RATIOS.STARS;\n    orbitAt.y /= RATIOS.STARS;\n    orbitAt.z /= RATIOS.STARS;\n    stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out);'],
+  // (Anchors restated 2026-12-19 to TRUE BODIES' G2 and section 24's lines: the frame is `frame`, the camera's target reads the full width.)
+  ['frame-dropped', 'STRETCH_RATIOS.STARS = frame ? 1 : shrinkOf(state);', 'STRETCH_RATIOS.STARS = RATIOS.STARS;'],
+  ['camera-target-g0-shrink', 'stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out, true);', 'orbitAt.x /= RATIOS.STARS;\n    orbitAt.y /= RATIOS.STARS;\n    orbitAt.z /= RATIOS.STARS;\n    stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out, true);'],
 ];
 let bad = 0;
 for (const [name, from, to] of PLANTS) {
