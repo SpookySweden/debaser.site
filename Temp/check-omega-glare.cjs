@@ -27,7 +27,8 @@ const PLANT = process.env.GLARE_PLANT || '';
 /** G1 step 1 (0fac515a) is on main: `RATIOS` is imported and every system but the followed one is drawn `gearG` times farther in the frame, so nothing is stood in for here. */
 const BASE = []; // (unused now: the hook is in sim.ts itself)
 const HOOK = [
-  ['import { beaconLight, lightOfSun, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';', 'import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';'],
+  // (2026-12-19: STARFIELD's RT2 imports more of beacons.ts (arcLight, behindOf, wakeOf, WAKE_PEAK) and its code stays when the glare hook is taken out, so both sides keep them.)
+  ['import { arcLight, beaconLight, behindOf, lightOfSun, moonHaloWeight, wakeOf, worldTiers, BEACONS, DISC_FULL, WAKE_PEAK } from \'./beacons\';', 'import { arcLight, beaconLight, behindOf, fallOf, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, wakeOf, worldTiers, BEACONS, DISC_FULL, WAKE_PEAK } from \'./beacons\';'],
   [
     'const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;',
     'const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && spread ? sunTiers(stageR, k, gearG).spark : sparkWeight(stageR, k)) : 0;',
@@ -45,10 +46,12 @@ const HOOK = [
       '    } else if (BEACONS.on && state.features.omega && RATIOS.SUN !== 1 && sunInFront && how !== DWARF) {\n' +
       '      // THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM (SCALE-STRETCH 23.4 rule 2): at true size the sun you are in is under a cell, so its cross\n' +
       '      // (its own at the end of its fall) and its cell at full light hand over to its disc by 6 cells of radius. Only with trueSun on.\n' +
+      '      // (And out of its system it fades to a SPARK as any sun does: from the far end of its galaxy no cross stands over it.)\n' +
       '      const disc = (sunRadiusOf(state.sb, system, k) * size * focal) / depth;\n' +
-      '      const cells = ownCrossFor(state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), disc, GLARE_CELLS);\n' +
+      '      const shown = 1 - sunTiers(stageR, k, gearG).spark;\n' +
+      '      const cells = ownCrossFor(state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), disc, GLARE_CELLS, fallOf(stageR, k, gearG), shown);\n' +
       '      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);\n' +
-      '      const keep = ownCrossWeight(disc);\n' +
+      '      const keep = ownCrossWeight(disc) * shown;\n' +
       '      if (keep > 0) farCell(farCells, pixels, w, h, gx, gy, mix(farGround, signature, keep * fade));\n' +
       '      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));\n' +
       '    }\n' +
@@ -299,6 +302,9 @@ claim('RT1 RULE 2: THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM: full under 2 c
     const full = B.glareOf(sun[0], sun[1], 1);
     assert.ok(Math.max(...cellsOf(cells, n).map((c) => c.w)) <= full.light + 1e-6, 'its brightest cell is the glare\'s light at the end of its fall');
     assert.equal(B.ownCrossFor(sun[0], sun[1], 7, cells), 0, 'none once its disc is over 6 cells');
+    // (2026-12-22: and pulled back out of its system it goes as every other sun's cross goes.)
+    assert.equal(B.ownCrossFor(sun[0], sun[1], 0.1, cells, 0, 0), 0, 'none once the sun is a SPARK again');
+    assert.ok(B.ownCrossFor(sun[0], sun[1], 0.1, cells, 0.2, 1) < B.ownCrossFor(sun[0], sun[1], 0.1, cells, 1, 1), 'and shorter the farther out it is');
   }
 });
 claim('2. THE GLARE: longer and brighter with every roll nearer (the arm, and the cell next to the sun, between the two hand-overs)', () => {
@@ -331,6 +337,8 @@ claim('2. THE GLARE: longer and brighter with every roll nearer (the arm, and th
   const sky = (load, stars, omega, beacons, zoom) => {
     const ST = load(path.join(APP, 'sim.ts'));
     const SR = load(path.join(APP, 'stretch.ts'));
+    SR.trueSun(false); // (TRUE BODIES, 2026-12-19: the true width loads ON; this claim is about the glare of the sky with it off, as shipped before)
+    SR.trueMoons(false);
     const BC = load(path.join(APP, 'beacons.ts'));
     BC.BEACONS.on = beacons;
     SR.gearStars(stars > 1);
