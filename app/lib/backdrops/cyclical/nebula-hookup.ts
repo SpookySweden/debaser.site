@@ -5,7 +5,8 @@
  */
 import { standNebulae, type Stood } from '../starfieldplus/nebula/live';
 import type { Lamp } from '../starfieldplus/nebula/volume';
-import { DWARF, GONE } from '../starfieldplus/powers';
+import { gone } from '../starfieldplus/loose';
+import { DWARF } from '../starfieldplus/powers';
 import type { StarState } from '../starfieldplus/state';
 import { fieldFor, type Field } from './field';
 import { standInGas } from './gas-there';
@@ -79,6 +80,6 @@ export function joinNebulae(sky: StarState, hour: number, home: boolean, life: {
       });
     }
     const { how } = sky.sb;
-    return { f: mine.f, clouds: stand.map(({ n, name, making, made, per }) => ({ name, making, made, x: n.x, y: n.y, z: n.z, size: n.size, ageAt: (f) => frontAt(n.age + (f - at) * per), changes: per > 0 && n.kind === 'birth', on: n.suns.map((k) => how[k] !== GONE && how[k] !== DWARF) })) };
+    return { f: mine.f, clouds: stand.map(({ n, name, making, made, per }) => ({ name, making, made, x: n.x, y: n.y, z: n.z, size: n.size, ageAt: (f) => frontAt(n.age + (f - at) * per), changes: per > 0 && n.kind === 'birth', on: n.suns.map((k) => !gone(sky.sb, k) && how[k] !== DWARF) })) };
   });
 }

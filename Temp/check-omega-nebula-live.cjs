@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|dropped]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|dropped|edited]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -22,6 +22,7 @@ const PLANTS = {
   behind: [LIVE, 'now.now - v.seenAt > FORGET ? 0 : 1', '1'],
   passed: [LIVE, 'const QUICKER = 5;', 'const QUICKER = 0;'],
   dropped: [LIVE, '  if (!round.here && round.risen <= 0) forget(round);', '  if (round.members.length > 0 && round.members[0].off > 0.9) forget(round);'],
+  edited: ['app/lib/backdrops/cyclical/nebula-hookup.ts', '!gone(sky.sb, k)', 'how[k] !== 1'],
   slows: [LIVE, 'bands > 0 ? Array', 'false ? Array'],
   busy: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'hushed = msg.on;', ''],
   lost: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'if (looks.size + deals.size + (resting ? 0 : makes.size) === 0) end();\n    else rest();', 'end();'],
@@ -208,6 +209,14 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const h = p.HP.createHelper(p.worker, { now: () => 0 }); h.deal({ field: { kind, seed, radius, stage: 'young' }, suns: g.systems.map(({ x, y, z, heat, mass }) => ({ x, y, z, heat, mass })), from: lives.from, to: lives.to, lives: g.systems.map((_, k) => lives.of(k)), seed }, (d) => { all = d; }); p.serve();
   const F = L.of('cyclical/field.ts').fieldFor(kind, seed, radius, 'young'), at = (l) => JSON.stringify(l.filter((n) => ['birth', 'dark', 'reflection'].includes(n.kind)));
   const gas = GT.standInGas(F, lives, g.systems.length); ok(all !== null && at(N.standingAt(all, g.systems, gas, 0.4)) === at(N.nebulaeAt(g.systems, gas, seed, lives, 0.4)), 'which clouds stand, worked out by the helper, is what the page would work out itself');
+}
+{ // BODY EDITOR: a system an edit has set loose is marked gone to what moves things, but its sun is there and shines: its cloud stays lit. One that is gone lights nothing.
+  const p = on(), { L } = p, S = L.of('cyclical/structure.ts'), P = L.of('cyclical/places.ts'), W0 = L.of('starfieldplus/powers.ts'); let source = null; p.Y.standNebulae = (_sky, s) => { source = s; };
+  const g = S.homeBuilt(P.HOME_HEART), sky = { systems: g.systems, portrait: g.portrait, sb: { how: new Uint8Array(g.systems.length) } }; L.of('cyclical/nebula-hookup.ts').joinNebulae(sky, 0.4, true, null);
+  const h = p.HP.createHelper(p.worker, { now: () => 0 }); source(h); p.serve();
+  const burn = () => { const all = source(h).clouds.flatMap((c) => c.on); return [all.filter(Boolean).length, all.length]; };
+  const [whole, suns] = burn(); sky.sb.how.fill(W0.GONE); const [none] = burn(); sky.sb.loose = new Map(g.systems.map((_, k) => [k, {}])); const [loose] = burn();
+  ok(suns > 0 && whole === suns && none === 0 && loose === suns, `the ${suns} suns in clouds: ${whole} burn, ${none} once they are gone, ${loose} while an edit has them off their rails`);
 }
 console.log(bad === 0 ? 'nebulae live: all held' : `nebulae live: ${bad} FAILED`);
 process.exit(bad === 0 ? 0 : 1);

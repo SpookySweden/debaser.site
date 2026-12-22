@@ -42,7 +42,7 @@ const PIECE = 12;
 type Kept = { block: Volume; bytes: number; lit: string };
 
 /**
- * The kinds as this file writes them. A word that came by message is a copy, and V8 (Node 22.24, 2026-12-22) can get `kind === 'spiral'` wrong for a copy
+ * The kinds as this file writes them. A word that came by message is a copy, and V8 in Node 22 (not in 24; 2026-12-22) can get `kind === 'spiral'` wrong for a copy
  * in code it has made fast: a spiral's gas was asked as a dwarf's, and the deal failed. So a kind is looked up here before anything is asked with it.
  */
 const KINDS = new Map<string, Kind | NebulaKind>((['dwarf', 'spiral', 'giant', 'birth', 'dark', 'reflection', 'planetary', 'remnant'] as const).map((word) => [word, word]));
