@@ -18,6 +18,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `faraway.ts` | nothing: NIGHT SKY's law, how much farther off every far thing is drawn as you come to a star (`AWAY.on`: its one switch) | |
 | `nightsky.ts` | how dark the empty sky is by the universe's hour, the field of faint stars, the small far galaxies | galaxies reddening, then turning blue (R1222-08); DARK WEB's bending |
 | `draw-gas.ts` | clouds, wisps, novas in the gas, the heart's veils, an unlit galaxy's gas | the burst and the blow-out of a collision (GL9) |
+| `draw-sparkle.ts` | THE SPARKLE: soft blue points where suns are being made, rare white pricks (which, where and when: `cyclical/sparkle.ts`, from THE BOOK, `cyclical/book.ts`; joined to a galaxy by `cyclical/sparkle-hookup.ts`; off: `SPARKLE.on`) | the crowds in glowing clouds are here too, so SUNS LIVE AND DIE need not draw them |
 | `draw-systems.ts` | the suns: far cell, spark, glare, halo, the streaks of a jump | the CHOSEN sun and its rivals (RT4); the galaxy's LINES (`lanes.ts`) after its loop |
 | `draw-worlds.ts` | nothing itself: one open system's worlds, listed | the ring at a system's edge (RT5) |
 | `draw-orbits.ts` | the dotted orbits and the moons' rails | the CHOSEN world's orbit, its rivals' at 0.6 (RT4) |
