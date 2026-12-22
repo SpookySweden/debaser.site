@@ -160,7 +160,7 @@ if (mode === 'profile') {
     const c = [a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]];
     const frame = rnd() < 0.85 ? Float32Array.from([...a, ...u, ...c]) : undefined;
     const cap = rnd() < 0.6 ? 0.05 + rnd() * 1.4 : Math.PI / 2;
-    const two = rnd() < 0.25 ? { x: l2[0], y: l2[1], z: l2[2], cut1: rnd() * 0.3, cut2: rnd() * 0.3 } : undefined;
+    const two = rnd() < 0.25 ? { x: l2[0], y: l2[1], z: l2[2], cut1: rnd() * 0.3, cut2: rnd() * 0.3, lit1: rnd() < 0.5 ? 1 : 0.4 + rnd() * 0.6, lit2: rnd() < 0.3 ? 1 : 0.2 + rnd() * 0.8, ink: ink() } : undefined;
     const bands = rnd() < 0.7 ? Math.floor(rnd() * 14) : 0;
     const air = rnd() < 0.7 ? [0.008, 0.017, 0.03 + rnd() * 0.03][Math.floor(rnd() * 3)] : 0;
     const [colour, night, white, tilt, spin, which] = [ink(), ink(), ink(), rnd() * 3 - 1.5, rnd() * 4000 - 2000, Math.floor(rnd() * 4000)];
@@ -171,7 +171,7 @@ if (mode === 'profile') {
       const px = under.slice();
       C.bandedDisc(px, w, h, cx, cy, r, ...l1, colour, night, bands, tilt, spin, which, white, air, cap, frame, two);
       const banded = px.slice();
-      C.cloudDisc(px, w, h, cx, cy, r, ...l1, colour, night, white, bands > 0 ? tilt : 0, cap, cloud, storm, 32, 64, sunAt, frame);
+      C.cloudDisc(px, w, h, cx, cy, r, ...l1, colour, night, white, bands > 0 ? tilt : 0, cap, cloud, storm, 32, 64, sunAt, frame, two);
       return [banded, px];
     });
     const kind = `${frame === undefined ? 'old way' : 'its frame'}, ${bands > 0 ? 'bands' : 'patches'}`;

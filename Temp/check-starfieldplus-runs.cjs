@@ -16,8 +16,10 @@ const ts = require('typescript');
 
 const DIR = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus');
 const PLANTS = {
-  'no-room-for-the-day': [1, 'const day = 0.12 + (two === undefined ? 0 : two.cut1) + light;', 'const day = 0.05;'],
-  'a-second-sun-forgotten': [1, '(two === undefined ? 0 : two.cut1)', '0'],
+  'no-room-for-the-day': [1, 'const one = Math.min(a.light, b.light) > 0.12 + room;', 'const one = Math.min(a.light, b.light) > 0.05;'],
+  'a-second-sun-forgotten': [1, 'if (!other && Math.max(a.second, b.second) > -0.12 - room2) return 0;', ''],
+  'the-wrong-suns-side': [1, '(two !== undefined && two.lit2 > two.lit1)) ? theirs : ours;', 'two !== undefined) ? theirs : ours;'],
+  'no-room-for-the-second': [1, 'const other = Math.min(a.second, b.second) > 0.12 + room2;', 'const other = Math.min(a.second, b.second) > 0.05;'],
   'into-the-haze': [1, 'const whole = Math.min(1 - 1e-6, inside);', 'const whole = 1 - 1e-6;'],
   'twilight-as-night': [1, 'const nightFrom = -0.12 - thick * 1.2;', 'const nightFrom = -0.12;'],
   'over-a-row-of-the-map': [1, 'if (along !== ALONG[asinAt(-high)]) return 0;', ''],
@@ -81,7 +83,7 @@ for (let n = 0; n < 1500; n += 1) {
   const u = q.map((v) => v / ql);
   const frame = Float32Array.from([...a, ...u, a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]]);
   const cap = rnd() < 0.7 ? 0.05 + rnd() * 1.45 : Math.PI / 2;
-  const two = rnd() < 0.3 ? { x: second[0], y: second[1], z: second[2], cut1: rnd() * 0.4, cut2: rnd() * 0.4 } : undefined;
+  const two = rnd() < 0.3 ? { x: second[0], y: second[1], z: second[2], cut1: rnd() * 0.4, cut2: rnd() * 0.4, lit1: rnd() < 0.5 ? 1 : 0.4 + rnd() * 0.6, lit2: rnd() < 0.3 ? 1 : 0.2 + rnd() * 0.8, ink: 0xff20c0ff } : undefined;
   const [bands, air] = [1 + Math.floor(rnd() * 14), rnd() < 0.75 ? 0.008 + rnd() * 0.06 : 0];
   const [spin, which] = [rnd() * 4000 - 2000, Math.floor(rnd() * 4000)];
   const [plain, runs] = [Infinity, FROM].map((from) => {
@@ -128,10 +130,13 @@ console.log(`  ok  ${planets} planets, ${cells} cells: the same with runs and wi
     const frame = Float32Array.from([...e1, ...north, ...e2]);
     const [spin, which] = [rnd() * 400, Math.floor(rnd() * 4000)];
     const shine = rnd() < 0.5 ? light : bright;
+    // (Half of them under a second sun, on a hard place of its own.)
+    const by = rnd() < 0.5 ? undefined : turned(rnd() < 0.5 ? 0.12 : -0.12);
+    const pair = by === undefined ? undefined : { x: by[0], y: by[1], z: by[2], cut1: 0, cut2: 0, lit1: rnd() < 0.5 ? 1 : 0.6, lit2: rnd() < 0.5 ? 1 : 0.4, ink: 0xff20c0ff };
     const [plain, runs] = [Infinity, FROM].map((from) => {
       C.RUN.from = from;
       const px2 = new Uint32Array(rw * rh);
-      C.bandedDisc(px2, rw, rh, cx, cy, r, ...shine, COLOUR, NIGHT, bands, 0.3, spin, which, WHITE, air, cap, frame, undefined);
+      C.bandedDisc(px2, rw, rh, cx, cy, r, ...shine, COLOUR, NIGHT, bands, 0.3, spin, which, WHITE, air, cap, frame, pair);
       return px2;
     });
     C.RUN.from = FROM;
