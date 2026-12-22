@@ -59,6 +59,7 @@ const PLANTS = {
   'then-on-opening': ['held', 'cyclical/sandbox.js', 'pace: exports.START_PACE, world: 0,', 'pace: exports.START_PACE, then: true, world: 0,'],
   'scene-dragged-to-now': ['edit', 'cyclical/dive.js', 'PUT_BACK.add(galaxy);', ''],
   'count-from-1970': ['edit', 'cyclical/world-clock.js', 'running === null || before < 0', 'running === null'],
+  'wake-breathes': ['gas', 'starfieldplus/draw-gas.js', 'if (!stands)', 'if (true)'],
   'spin-thrown-aside': ['edit', 'starfieldplus/turns.js', 'exports.TURNING.day !== 0', 'false'],
   'sinking-moon-whirled': ['edit', 'starfieldplus/whereabouts.js', '(moon.railMade ?? moon.a)', 'moon.a'],
   'scene-loses-its-time': ['edit', 'cyclical/dive.js', 'Object.assign(state.line, hoursOf(galaxy),', 'Object.assign(state.line,'],
@@ -533,6 +534,24 @@ function check(PART) {
         ok(moved > 0 && off < 0.1 * moved, `${words}: three seconds on and three back, it is where it was (${off.toExponential(1)} off, of ${moved.toExponential(1)})`);
       }
       console.log(`  gas: ${words}: still ${(still * 100).toFixed(2)}% of the cells differ`);
+    }
+    // Between the suns, inside a cloud: the camera's wake is kept anew each second even where it hangs still, and the gas round it breathed.
+    {
+      real = at(0.42 * 3600);
+      const p = page();
+      p.values = on;
+      go(p, 137);
+      const { visit } = p.state.galaxy;
+      Object.assign(visit, { planet: -1, zoom: 26 });
+      run(p, 5);
+      setClock(p, B.togglePause(B.openSlow(B.SHARED, real, MINUTES), real));
+      const { yaw } = visit;
+      const stand = (seconds) => pass([p], seconds, () => { visit.yaw = yaw; draw(p); });
+      stand(3);
+      ok(need('starfieldplus/nebulae.js').CLOUDS_DREW.clouds > 0, 'between the suns: there is a cloud of gas in view');
+      let worst = 0;
+      for (let n = 0; n < 6; n += 1) { const stood = draw(p); stand(0.7); worst = Math.max(worst, unlike(stood, draw(p))); }
+      ok(worst < 0.002, `between the suns, in the gas: paused, the picture stands (${(worst * 100).toFixed(2)}% of its cells differ)`);
     }
     // The hole's own streamers, and the gas falling to a heart not lit yet, on their arithmetic: on, and back the same way.
     const HG = need('starfieldplus/heartgas.js');

@@ -31,6 +31,8 @@ const wispsHeld = { portrait: null as Portrait | null, sky: null as StarState | 
 /** The near wisps of the galaxy last drawn (read by `Temp/check-omega-world-clock.cjs`). */
 export const wispsNow = (): Wisps | null => wispsHeld.wisps;
 const wispClock = { at: 0, gas: 0 };
+/** The gas's time and the camera's place when its wake was last looked at. */
+const wakeAt = { gas: Number.NaN, x: 0, y: 0, z: 0 };
 /** LIVING SKY: the shells round this galaxy's dead suns, joined to its clouds (`./deadshells.ts`). */
 export const deadSuns = newDeadSuns();
 /**
@@ -247,7 +249,10 @@ export function drawGas(f: OpenSystems) {
     const gasDt = Math.max(0, Math.min(0.25, state.t + state.heldT - novasHeld.at));
     stepNovas(novasHeld.novas, gasDt);
     // LIVING SKY part 7: the camera's last places, its wake in the gas (`./gasflow.ts`), once a picture; motion off, none.
-    stepWake(novasHeld.flow.wake, camera.x, camera.y, camera.z, gasDt, !still);
+    // (OMEGA, time stopped and the camera too: it stands as it is. A place is kept each second even where you hang still, and the air round you breathed with them.)
+    const stands = state.features.omega === true && wakeAt.gas === gasTime(state) && wakeAt.x === camera.x && wakeAt.y === camera.y && wakeAt.z === camera.z;
+    if (!stands) stepWake(novasHeld.flow.wake, camera.x, camera.y, camera.z, gasDt, !still);
+    Object.assign(wakeAt, { gas: gasTime(state), x: camera.x, y: camera.y, z: camera.z });
     novasHeld.flow.moving = !still;
     novasHeld.at = state.t + state.heldT;
     for (const b of novasHeld.blown) if (b.sky === state) {
