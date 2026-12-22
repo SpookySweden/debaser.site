@@ -42,7 +42,7 @@ import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { drawGoBracket, drawMapMarks, forgetVisited, markVisited, setHomeName } from './map-marks';
-import { goIn, goingIn, wheelMeansGo } from './click-go';
+import { clickedTo, goIn, goingIn, wheelMeansGo } from './click-go';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
@@ -992,6 +992,18 @@ function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
   if (root.camTo.z > Math.max(ZOOM.most, root.cam.z)) root.camTo = { ...root.cam, z: Math.max(ZOOM.most, root.cam.z) };
 }
 
+/**
+ * Into the galaxy that was clicked, that one and no other (until 2026-12-22 the + key's own choice was made again here, and where a
+ * nearer galaxy hung by the middle it was sent to that one, never got in, and the second click seemed to do nothing).
+ */
+function goInClicked(state: OmegaState, values: Values, env: EngineEnv): void {
+  const { cosmos } = state;
+  const dot = clickedTo(cosmos.root);
+  if (dot < 0 || !aimDot(cosmos, dot, env, aimCell(false, env))) return;
+  if (env.still !== true) zoomPast(cosmos, env, false);
+  dive(state, dot, values, env);
+}
+
 /** Out of open flight: flown to the PULL-BACK's far end round the sun last visited, the same road out as ever. False: no sun left. */
 function pullOut(state: OmegaState, values: Values): boolean {
   const galaxy = state.galaxy;
@@ -1018,8 +1030,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   state.cosmos.root.ease = WEB_EASE;
   if (state.rung !== 'galaxy') cyclicalEngine.step(state.cosmos, values, state.rung === 'cosmos' ? env : { ...env, pointer: null });
   if (state.rung === 'cosmos') lookAhead(state, values, env);
-  // MAP INTUITIVE N2: a clicked galaxy gone in to, as the + key goes in from there, once the web is drawn as far in as it goes.
-  if (state.rung === 'cosmos' && goingIn(state.cosmos.root) && drawnIn(state)) actOmega(state, 'zoom-in', values, env);
+  // MAP INTUITIVE N2: a clicked galaxy gone in to, once the web is drawn as far in as it goes.
+  if (state.rung === 'cosmos' && goingIn(state.cosmos.root) && drawnIn(state)) goInClicked(state, values, env);
   dueStep(state, values, env);
   if (state.rung === 'cosmos') standStep(state, values, env);
   if (state.rung === 'in' && state.galaxy !== null) fromDot(state.cosmos, state.galaxy, state.dot, galaxyValues(state, values), env, true);

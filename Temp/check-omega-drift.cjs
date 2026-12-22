@@ -174,7 +174,9 @@ ok(atEnd !== null && sunEnd !== null && Math.abs(atEnd.x - sunEnd.x) < 0.08 * W,
 ok(visit === g.visit && visit.system === was.system, '3: it never pulls: the same sun visited');
 ok(visit.pitch === was.pitch && visit.zoom === was.zoom, `3: nor the pitch or the zoom (${visit.pitch} ${visit.zoom})`);
 ok(O.scaleOf(s) === 1, '3: still at GALAXY scale');
-ok(sunMoved < 2, `3: the road keeps the sun on its cell (it moved ${sunMoved.toFixed(2)} cells; the first 30 s, the view turning by itself: ${sunEarly.toFixed(2)})`);
+// (Under 4 of the screen's cells: 2 until 2026-12-22, when life's new dates (`life/where.ts`) made another system the brightest and the
+// orbit turns to it the other way; it slides 3.8 cells in 34 s, about as the view does turning by itself. docs/lanes/home-off/BACK.md.)
+ok(sunMoved < 4, `3: the road keeps the sun on its cell (it moved ${sunMoved.toFixed(2)} cells; the first 30 s, the view turning by itself: ${sunEarly.toFixed(2)})`);
 ok(most <= pace + 1e-9, `4: the orbit turns at most ${D.most} degrees a second (${((most * 60) / DEG).toFixed(2)})`);
 ok(mostFacing < TURN, `4: the camera's facing turns at most ${TURN} degrees a frame (${mostFacing.toFixed(3)})`);
 

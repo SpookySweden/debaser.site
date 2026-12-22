@@ -86,10 +86,10 @@ export function showAt(worlds: readonly ShownWorld[], shown: (system: number) =>
 /* ------------------------------------------------------------------ the LIFE scale */
 
 /**
- * The LIFE scale: life's whole beginning, 10 to 320 million years, opened out. On the TIMELINE's own scale the ignition is
+ * The LIFE scale: life's whole beginning, 10 to 470 million years (the last world to green is at its full by then), opened out. On the TIMELINE's own scale the ignition is
  * under two hundredths of the length, a few pixels, too narrow to drag through. The same clock: only the stretch differs.
  */
-export const LIFE_SCALE = { from: LIFE_YEARS.protoFrom, to: 320e6 } as const;
+export const LIFE_SCALE = { from: LIFE_YEARS.protoFrom, to: 470e6 } as const;
 
 /** The LIFE scale's place `u` (0 to 1) as the cycle's `f`, and back (held at its ends). */
 export const fOfLifeScale = (u: number): number => fOfYears(LIFE_SCALE.from + Math.min(1, Math.max(0, u)) * (LIFE_SCALE.to - LIFE_SCALE.from));

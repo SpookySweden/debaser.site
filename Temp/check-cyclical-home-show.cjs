@@ -1,6 +1,6 @@
 // HOME's LIFE and ENTROPY keys (LIFE-LAYER.md §15.1 steps 3 and 4; home-show.ts, home-show-sky.ts and their hook lines in
 // dive.ts), on HOME's own worlds and then in the sky itself, rolled into by the wheel:
-//   1. LIFE follows life/where.ts at every age: nothing lives before 50 million years, the ignition rises, the winnowing thins
+//   1. LIFE follows life/where.ts at every age: nothing lives before 200 million years, the ignition rises, the winnowing thins
 //      it, every breathing world is green by 300; suns not out are not counted; the home picked is always alive;
 //   2. ENTROPY: none before 10 million years, rising to a world's own sunrise, running out to nothing at POINT B, none on a
 //      world the winnowing lets go; its words say how much time is left and never that anything is written;
@@ -32,7 +32,7 @@ const PLANTS = [
   ['potential that never runs out', 'home-show.ts', ['return room * rise * timeLeft(years);', 'return room * rise;']],
   ['potential before there is any gas', 'home-show.ts', ['w.litAt === null || years < LIFE_YEARS.protoFrom', 'w.litAt === null']],
   ['potential on worlds the winnowing lets go', 'home-show.ts', ['  if (room < HABIT.line) return 0;\n', '']],
-  ["the LIFE scale as wide as the cycle", 'home-show.ts', ['to: 320e6', 'to: 60e9']],
+  ["the LIFE scale as wide as the cycle", 'home-show.ts', ['to: 470e6', 'to: 60e9']],
   ['an age made up where there is no scale', 'home-show.ts', ['const at = noScale ? NO_SCALE : age ?', 'const at = false ? NO_SCALE : true ?']],
   ['an unknown word shown as LIFE', 'home-show.ts', ["which === 'life' || which === 'entropy' ? which : 'off'", "which === 'entropy' ? which : 'life'"]],
   ["the lights put by the followed sun's ruler, not the galaxy's", 'home-show-sky.ts', ['const camera = galaxyCameraOf(galaxy, CAMERA);', 'const camera = galaxy.camera;']],
@@ -170,13 +170,13 @@ function check() {
   /* ---- 1. LIFE, on HOME's own worlds */
   {
     const at = (myr) => SH.showAt(worlds, all, -1, myr * MYR).count;
-    ok([1, 15, 30, 49].every((myr) => at(myr).green + at(myr).stirring === 0), '1: nothing lives before 50 million years');
-    const [a, b, c] = [at(55).stirring, at(65).stirring, at(90).stirring];
-    ok(a > 0 && b > a && c > b, `1: the ignition is a wave (${a}, ${b}, ${c} worlds stirring at 55, 65, 90 million years)`);
-    ok(at(150).green + at(150).stirring < c, `1: the winnowing thins it (${c} to ${at(150).green + at(150).stirring})`);
-    ok(at(320).green === breathing.length && at(320).stirring === 0, `1: every breathing world is green by 320 (${at(320).green} of ${breathing.length}), nothing else left stirring`);
+    ok([1, 15, 30, 150, 199].every((myr) => at(myr).green + at(myr).stirring === 0), '1: nothing lives before 200 million years');
+    const [a, b, c] = [at(205).stirring, at(215).stirring, at(240).stirring];
+    ok(a > 0 && b > a && c > b, `1: the ignition is a wave (${a}, ${b}, ${c} worlds stirring at 205, 215, 240 million years)`);
+    ok(at(300).green + at(300).stirring < c, `1: the winnowing thins it (${c} to ${at(300).green + at(300).stirring})`);
+    ok(at(470).green === breathing.length && at(470).stirring === 0, `1: every breathing world is green by 470 (${at(470).green} of ${breathing.length}), nothing else left stirring`);
     let wrong = 0;
-    for (const myr of [40, 60, 95, 120, 170, 240, 1000]) {
+    for (const myr of [40, 210, 245, 270, 320, 400, 1000]) {
       const count = at(myr);
       const stages = worlds.map(({ facts }) => LW.lifeAt(facts, myr * MYR).stage);
       if (count.green !== stages.filter((x) => x === 'GREEN').length || count.stirring !== stages.filter((x) => x === 'STIRRING').length || count.worlds !== worlds.length) wrong += 1;
@@ -210,9 +210,9 @@ function check() {
     ok(marks.every((m, k) => m.f >= 0 && m.f <= 1 && (k === 0 || m.f > marks[k - 1].f)), '3: its marks are on it, in order');
     ok([0, 0.1, 0.5, 0.93, 1].every((u) => Math.abs(SH.lifeScaleOf(SH.fOfLifeScale(u)) - u) < 1e-6), '3: a place on it is a moment, and back');
     const wide = marks[2].f - marks[1].f;
-    const thin = CO.fOfYears(100e6) - CO.fOfYears(50e6);
+    const thin = CO.fOfYears(250e6) - CO.fOfYears(200e6);
     ok(wide > 0.1 && thin < wide / 5, `3: the ignition can be dragged through (${(wide * 100).toFixed(0)}% of this scale, ${(thin * 100).toFixed(2)}% of the TIMELINE)`);
-    ok(SH.lifeMoment(CO.fOfYears(82e6), true) === 'PREVIEW · 82.0 MILLION YEARS IN · THE IGNITION' && SH.lifeMoment(CO.fOfYears(1e10), false) === 'NOW · 10.0 BILLION YEARS IN · COSMIC DAWN', '3: the moment in words');
+    ok(SH.lifeMoment(CO.fOfYears(232e6), true) === `PREVIEW · ${CO.ageAt(CO.fOfYears(232e6))} IN · THE IGNITION` && SH.lifeMoment(CO.fOfYears(1e10), false) === 'NOW · 10.0 BILLION YEARS IN · COSMIC DAWN', '3: the moment in words');
     ok(/^NOW · NO SCALE · /.test(SH.lifeMoment(0.99, false)) && /^NOW · AGE — · /.test(SH.lifeMoment(0.95, false)), `3: where the panel gives no age, none is made up (${SH.lifeMoment(0.95, false)} / ${SH.lifeMoment(0.99, false)})`);
     const parts = SH.lifeParts({ green: 12, stirring: 1, worlds: 690, room: 0, suns: 0 });
     ok(parts.green === '12 WORLDS GREEN' && parts.stirring === '1 STIRRING' && parts.rest === 'OF 690', '3: LIFE\'s count in words');
@@ -308,7 +308,7 @@ function check() {
     ok(differ(off, draw('off')).length === 0, '4: the same moment draws the same picture (so a difference is the key\'s)');
     ok(reading() === null, '4: OFF says nothing to the panel');
     const big = where !== 'arrived';
-    for (const [show, years] of [['life', 200e6], ['life', 1e9], ['entropy', 1e9]]) {
+    for (const [show, years] of [['life', 350e6], ['life', 1e9], ['entropy', 1e9]]) {
       const reach = show === 'life' ? SK.LIGHTS.green.most : SK.LIGHTS.entropy.most;
       scrub(years);
       const lit = differ(off, draw(show));
@@ -375,7 +375,7 @@ function check() {
       ok(dead.length === 40 && now.worlds < was.worlds && now.green < was.green, `4: a sun ${said} is neither lit nor counted (${was.worlds} worlds, then ${now.worlds})`);
     }
     // Stirring and green are two lights.
-    scrub(90e6);
+    scrub(240e6);
     const [stirring, early] = [draw('life'), off];
     scrub(1e9);
     const green = draw('life');

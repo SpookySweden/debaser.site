@@ -230,7 +230,7 @@ async function drive(browser, go) {
   const now = await look('2-life-now');
   say(now.green > plain.green + 400, `the living suns are lit green (${plain.green} green pixels before, ${now.green} with LIFE)`);
 
-  // START, then LIFE's own scale: 10 to 320 million years.
+  // START, then LIFE's own scale: 10 to 470 million years.
   await click('[data-home-start]');
   say(await until(() => document.querySelector('[data-home-scale]') !== null), 'START opens the scale under LIFE');
   say((await page.evaluate(() => document.querySelector('[data-home-key="life"]')?.getAttribute('aria-pressed'))) === 'true', 'LIFE is still the key pressed');
@@ -241,15 +241,15 @@ async function drive(browser, go) {
     const box = await (await page.$('[data-home-scale]')).boundingBox();
     await page.mouse.move(box.x + box.width * u, box.y + box.height / 2, { steps: 6 });
   };
-  const myr = (n) => (n - 10) / 310;
+  const myr = (n) => (n - 10) / 460;
   await to(0.999);
   await page.mouse.down();
-  await to(myr(85));
-  say(await until(() => /^PREVIEW · \d+\.\d MILLION YEARS IN · THE IGNITION$/.test(document.querySelector('[data-home-preview]')?.textContent ?? '')), `dragged to the ignition: ${await text('[data-home-preview]')}`);
+  await to(myr(235));
+  say(await until(() => /^PREVIEW · [\d.]+ MILLION YEARS IN · THE IGNITION$/.test(document.querySelector('[data-home-preview]')?.textContent ?? '')), `dragged to the ignition: ${await text('[data-home-preview]')}`);
   say(await until(() => /^\d+ WORLDS STIRRING OF \d+$/.test(document.querySelector('[data-home-life]')?.textContent ?? '')), `nothing green yet: ${await text('[data-home-life]')}`);
   const ignition = await look('3-life-ignition');
   say(ignition.blue > plain.blue + 300 && ignition.green < now.green / 3, `the stirring suns are lit blue (${plain.blue} blue pixels before, ${ignition.blue} now; green ${ignition.green})`);
-  await to(myr(200));
+  await to(myr(350));
   say(await until(() => /^\d+ WORLDS GREEN \d+ STIRRING OF \d+$/.test(document.querySelector('[data-home-life]')?.textContent ?? '')), `dragged to the greening: ${await text('[data-home-life]')}`);
   await look('4-life-greening');
   await to(0.02);

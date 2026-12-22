@@ -2536,6 +2536,8 @@ function goStep(state: CyclicalState, env: EngineEnv): void {
     forgetGo(root);
     return;
   }
+  // (The zoom read from that galaxy's own height all the way: read from another's, the map could go by a near one on its way to it.)
+  focusDot(state, go.to);
   const z = go.inward ? ZOOM.most : Math.min(ZOOM.most, Math.max(root.camTo.z, GO.zoom));
   root.camTo = camForDot(state, go.to, z, env.w / 2, env.h / 2, env);
   root.roamed = true;

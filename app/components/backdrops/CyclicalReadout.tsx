@@ -106,7 +106,7 @@ export default function CyclicalReadout() {
   // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come).
   const where = whereLine(meters, f);
   // HOME switched off: how to go into a galaxy, while on the web.
-  const way = wayIn(meters, sandbox.on || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const way = wayIn(meters, sandbox.on || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   // GL6: at the cosmos scale, the universe's true width and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.

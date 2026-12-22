@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { HOME_SEED } from '../../lib/backdrops/cyclical/galaxies';
+import { HOME } from '../../lib/backdrops/cyclical/home-switch';
 import { loadedClock, sandboxNow, setSandbox, simNow, speedNow } from '../../lib/backdrops/cyclical/sandbox';
 import type { ScenePart } from '../../lib/backdrops/cyclical/scene-live';
 import { SCENE_SAVE, sceneAction } from '../../lib/backdrops/cyclical/scene-words';
@@ -80,7 +82,8 @@ export default function SceneShelf() {
     setBackdropValues('cyclical', { ...backdropValues('cyclical'), ...(scene.knobs as ReturnType<typeof backdropValues>) });
     toMoment(scene.clock);
     fireBackdropAction('cyclical', sceneAction({ galaxy: scene.galaxy, bodies: scene.bodies, sky: scene.sky as ScenePart['sky'] }));
-    setWord(`LOADED ${which}`);
+    // (One saved inside HOME, while HOME is switched off, opens on the whole web: `dive.ts`'s `sceneIn`.)
+    setWord(scene.galaxy === HOME_SEED && !HOME.on ? `LOADED ${which}: ITS GALAXY IS AWAY FOR NOW, SO HERE IS THE WHOLE WEB` : `LOADED ${which}`);
   };
 
   const remove = async (which: string) => {

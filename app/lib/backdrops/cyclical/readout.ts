@@ -286,7 +286,7 @@ export function widthReadout(nowMs: number, minutes: number, meters: readonly { 
 }
 
 /** The way in, said on the web: by hand (`click-go.ts`: a click flies to a galaxy, a second goes in), and where a click does something else or nothing, by the wheel. */
-export const WAY_IN = { click: 'CLICK A GALAXY TO FLY TO IT · CLICK AGAIN TO GO IN', wheel: 'ROLL THE WHEEL OVER A GALAXY TO GO IN' };
+export const WAY_IN = { click: 'CLICK A GALAXY TO FLY TO IT · CLICK IT AGAIN TO GO IN', wheel: 'ROLL THE WHEEL OVER A GALAXY TO GO IN' };
 
 /**
  * With HOME switched off nothing on the web says that a galaxy can be gone into (HOME's rings and its panel did), so the corner says it
