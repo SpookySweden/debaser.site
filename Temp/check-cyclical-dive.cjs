@@ -2457,6 +2457,9 @@ const rolledOut = (state, values, env, most = 80) => {
   // (A sun made a dwarf takes the system off its rails; BODY EDITOR B2 keeps a MASS edit on them, and scenes keep rail edits
   // only with B10.)
   engine.action(ed, EW.editAction(`s${k}`, 'type', 'dwarf'), v, env);
+  // (BODY EDITOR B6: stood back with FOLLOW. The close view an edit takes is held in the system's own ruler, and a loaded scene is
+  // not put back into one (`sceneIn`): docs/lanes/body-editor-b6/NOTES.md.)
+  engine.action(ed, EW.EDIT_FOLLOW, v, env);
   run(ed, 60);
   const edPart = saved(ed);
   const cam = (state) => [state.galaxy.camera.x, state.galaxy.camera.y, state.galaxy.camera.z, state.galaxy.camera.yaw, state.galaxy.camera.pitch];
