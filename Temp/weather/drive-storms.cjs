@@ -121,6 +121,9 @@ async function rideOne(sky, place, { page, key, tags, errors }) {
     return until((name) => Number(document.querySelector(`[data-storm-tag="${name}"]`)?.style.opacity ?? 0) > 0.65, 40000, place.name);
   };
   if (!say(await land(), `${sky}: the storm chosen is named (${(await tags()).map((one) => `${one.words} at ${Math.round(one.x)},${Math.round(one.y)} ${one.size}`).join('; ')})`)) return;
+  // (Named at its planet's edge, a little fainter and with no ring, while it is round the far side: the picture waits for it to come round.)
+  const near = await until((name) => Number(document.querySelector(`[data-storm-tag="${name}"]`)?.style.opacity ?? 0) > 0.95, 20000, place.name);
+  console.log(`   ${near ? 'round on the near side, ringed' : 'still round the far side'}`);
   await page.screenshot({ path: join(SHOTS, `${sky}-1-ring.png`) });
   if (!say(await click(), `${sky}: its name clicked, it is ridden (STORM ${place.name})`)) return;
   await page.mouse.move(WIDE / 2, TALL - 40);

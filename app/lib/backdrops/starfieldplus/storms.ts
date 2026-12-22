@@ -62,6 +62,7 @@ const CLIMBS_TO = 0.25;
 const LETTER = 8.6;
 const LINE = 20;
 const PAD = 8;
+const COVERED = 8;
 
 type Storm = {
   name: string;
@@ -101,6 +102,11 @@ export type Storms = {
   tags: StormTag[];
   /** Whether the planet has been drawn close since the last step: names from before that are of a planet no longer there. */
   drawn: boolean;
+  /** The picture its names' planet was drawn in, and by name the cells each one's ring (or its planet) was left in with their colours: all painted over since, something nearer covers it. */
+  picture: Uint32Array | null;
+  marked: Map<string, number[]>;
+  /** For how many pictures on end each has been covered: its name goes at `COVERED`, so one that only brushes past does not flicker it. */
+  under: Map<string, number>;
   /** Screen pixels a cell (`stormMarks` is told), for how much room a name takes. */
   cell: number;
   /** Each ring as last drawn (cells), for a click. */
@@ -111,7 +117,7 @@ export type Storms = {
   air: Float32Array;
 };
 
-export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], drawn: false, cell: 4, rings: [], told: true, air: new Float32Array(0) });
+export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], drawn: false, picture: null, marked: new Map(), under: new Map(), cell: 4, rings: [], told: true, air: new Float32Array(0) });
 
 /* ================================================================== finding them */
 
@@ -500,6 +506,8 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
   storms.tags = [];
   storms.rings = [];
   storms.drawn = true;
+  storms.picture = pixels;
+  storms.marked.clear();
   storms.globe = view.globe;
   const grid = weather.grids.get(storms.key);
   if (grid === undefined || (view.camera === null && view.r < LEAST_DISC)) return;
@@ -528,6 +536,7 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
     // A dot every few cells (in twelves, so the count hardly ever changes as it grows).
     const dots = Math.min(96, Math.max(12, Math.round((reach * Math.PI * 2) / 4.5 / 12) * 12));
     let [tagX, tagY, best] = [NaN, NaN, -Infinity];
+    const marked: number[] = [];
     for (let n = 0; n < dots; n += 1) {
       if (!spot((n * Math.PI * 2) / dots)) continue;
       const [x, y] = [Math.floor(seen.x), Math.floor(seen.y)];
@@ -535,7 +544,9 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
       if (x < 0 || y < 0 || x >= w || y >= h) continue;
       const i = y * w + x;
       pixels[i] = mix(pixels[i], lumOf(pixels[i]) > 0.55 ? black : white, 0.85 * s.light);
+      marked.push(i, pixels[i]);
     }
+    storms.marked.set(s.name, marked);
     if (middle && !s.over) storms.rings.push({ storm: s, x: mx, y: my, r: reach });
     // Its name by the ring's top right; in it, with the ring wide round you or past the horizon, in the upper part of the desk's bare patch.
     if (riding && (!middle || Number.isNaN(tagX) || reach > view.aim.r * 0.7 || tagX >= w - 2 || tagY <= 2)) [tagX, tagY] = [view.aim.x, view.aim.y - view.aim.r * 0.55];
@@ -553,7 +564,26 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
     }
     if (free) storms.tags.push({ name: s.name, x: tagX, y: tagY, light: s.light, riding, over: s.over, held: storms.ride?.storm === s });
   }
+  if (hid !== null) {
+    // (No ring to go by: a dozen cells of its planet.)
+    const marked: number[] = [];
+    for (let n = 0; n < 12; n += 1) {
+      const [x, y] = [Math.floor(view.cx + view.r * 0.6 * Math.cos((n * Math.PI) / 6)), Math.floor(view.cy + view.r * 0.6 * Math.sin((n * Math.PI) / 6))];
+      if (x >= 0 && y >= 0 && x < w && y < h) marked.push(y * w + x, pixels[y * w + x]);
+    }
+    storms.marked.set(hid.s.name, marked);
+  }
   if (hid !== null && storms.tags.length === 0 && clear(view.solids, storms.cell, hid.s.name, hid.x, hid.y)) storms.tags.push({ name: hid.s.name, x: hid.x, y: hid.y, light: hid.s.light * 0.7, riding: false, over: false, held: false });
+}
+
+/** Whether a nearer world, or anything else, was drawn over all of a storm's ring since, a while now: its name would stand on that. (A few cells can't tell.) */
+function covered(storms: Storms, name: string): boolean {
+  const { picture, under } = storms;
+  const marked = storms.marked.get(name) ?? [];
+  let over = picture !== null && marked.length >= 12;
+  for (let n = 0; over && n < marked.length; n += 2) if (picture?.[marked[n]] === marked[n + 1]) over = false;
+  under.set(name, over ? (under.get(name) ?? 0) + 1 : 0);
+  return (under.get(name) ?? 0) >= COVERED;
 }
 
 /**
@@ -564,7 +594,7 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
  */
 export function stormMarks(storms: Storms | undefined, base?: unknown, mode = 'off', shown = true, memory?: { named: boolean }, cell?: number): unknown {
   if (storms !== undefined && cell !== undefined) storms.cell = cell;
-  let tags = shown && storms !== undefined && storms.drawn ? storms.tags : [];
+  let tags = shown && storms !== undefined && storms.drawn ? storms.tags.filter((tag) => tag.riding || !covered(storms, tag.name)) : [];
   const ridden = shown ? storms?.ride?.storm : undefined;
   if (ridden !== undefined && !tags.some((tag) => tag.held)) tags = [...tags, { name: ridden.name, x: 0, y: 0, light: 0, riding: true, over: ridden.over, held: true }];
   // No galaxy at all (dropped, or none yet): if names were last sent, say once that there are none; else nothing new.

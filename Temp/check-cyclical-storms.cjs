@@ -15,7 +15,8 @@
  *   6. EDIT under a ride: another SIZE, the ride goes on; its AIR taken, it lets go and stays on the planet. The planet destroyed
  *      (made a black hole, its sun gone nova): the ride ends, no name is left, nothing breaks;
  *   7. a press on a storm's ring rides it and opens no EDIT card; a press on the planet beside every ring opens it as ever;
- *   8. no name lies over a window, by any part of it, the ridden one's too.
+ *   8. no name lies over a window, by any part of it, the ridden one's too; and none is left on a nearer world that has come
+ *      over its storm's ring (a brush of a few pictures does not flicker it), and it is back when the ring is.
  *
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/cyclical-storms-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
@@ -206,7 +207,23 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
     ok(t.edit?.id === `s${place.system}p${place.planet}` && rideOf(t) === null, `${word}: beside the rings a press opens the planet's EDIT card, as ever (${t.edit?.id})`);
   }
 
-  // ------------------------------------------------------------------ 8. names and windows
+  // ------------------------------------------------------------------ 8. names under a nearer world, and windows
+  {
+    // (On from the start, where the gas world does have a neighbour passing before it.)
+    const s = at(place);
+    run(s, 240);
+    for (let n = 0; n < 10; n += 1) show(s);
+    const name = show(s)[0]?.name;
+    /** The picture drawn, then something drawn over all of it, as a nearer world is; and what the page is sent. */
+    const hidden = () => {
+      engine.render(s, values, pixels, palette, env);
+      pixels.fill(1);
+      return (engine.marks(s, values, env)?.storms ?? []).some((tag) => tag.name === name);
+    };
+    const seen = Array.from({ length: 12 }, hidden);
+    ok(name !== undefined && seen[0] && seen[4] && !seen[11], `${word}: a nearer world over a storm's ring takes its name too, not at a mere brush (${seen.map(Number).join('')})`);
+    ok(show(s).some((tag) => tag.name === name), `${word}: and the name is back with the ring`);
+  }
   {
     // A window whose foot is just over a name's: only the top of the name would lie on it. Then all but a corner of the sky covered.
     const cell = engine.cell(values);
