@@ -16,6 +16,7 @@ import { GLOBE_SRC, SHELF_MARK, TV_SRC } from '../../lib/ui/corner-shelf';
 import { DOCK_SHORT_SCREEN, dockShown, type DockDef, type DockKey } from '../../lib/ui/dock';
 import { dockRoomServerState, dockRoomState, setDockPlayerAnchor, subscribeToDockRoom } from '../../lib/ui/dock-live';
 import { explain } from '../../lib/ui/explain';
+import { floatingState, subscribeToFloating } from '../../lib/ui/floating-player';
 import { footHides, footHidesOnServer, setFootHides, subscribeToFootHide } from '../../lib/ui/foot-hide';
 import { modulesState, modulesWindowOpen, serverModules, serverModulesWindowOpen, subscribeToModules, subscribeToModulesWindow, toggleModulesWindow } from '../../lib/ui/modules-slot';
 import { setSiteHidden, siteHidden, siteHiddenOnServer, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
@@ -133,9 +134,11 @@ export default function Dock() {
   // played, or a room folded. Without them a newcomer who folds either has no way back (their own keys say so).
   const simple = mode === 'visitor';
   const [heard, setHeard] = useState(false);
-  if (playing && !heard) setHeard(true);
+  // ...whatever brought the bar up (`VisitorModeKeeper`): a song, a video put on the bar, or a room since left.
+  const barVideo = useSyncExternalStore(subscribeToFloating, () => floatingState().entry?.bar === 'personal', no);
+  if ((playing || barVideo || player.inRoom) && !heard) setHeard(true);
   const shown = simple
-    ? dockShown(undefined).filter((def) => (def.key === 'player' && player.folded && (heard || player.inRoom)) || (def.key === 'room' && watch.open && watch.focus?.kind === 'room' && watch.collapsed))
+    ? dockShown(undefined).filter((def) => (def.key === 'player' && player.folded && heard) || (def.key === 'room' && watch.open && watch.focus?.kind === 'room' && watch.collapsed))
     : dockShown(choices.dock);
   const showsPlayer = shown.some((def) => def.key === 'player');
   // BARR's question while the bar is folded stands over PLAYER, or over the dock while PLAYER is hidden.
@@ -240,6 +243,7 @@ export default function Dock() {
                 hook={folded !== null ? { 'data-room-shelf-key': folded.live ? 'live' : 'ended' } : room.door !== null && !roomOpen ? { 'data-own-room-door': room.door } : {}}
                 mark={<ArtMark src={TV_SRC} size={SHELF_MARK} fallback={pixel('room')} />}
                 note={word}
+                hint={simple ? VISITOR_FOLDED_HINT : undefined}
               />
             );
           }
@@ -267,6 +271,7 @@ export default function Dock() {
                 onPress={press.player}
                 name={player.folded ? `PLAYER: OPEN THE ${player.streamOn ? 'STREAM' : 'MUSIC'} BAR` : 'PLAYER: FOLD THE BAR AWAY'}
                 tileRef={playerTile}
+                hint={simple ? VISITOR_FOLDED_HINT : undefined}
                 // In a room the folded player wiggles, as its tile did, until pointed at.
                 wiggle={player.folded && player.inRoom}
                 mark={player.streamOn ? <ArtMark src={TV_SRC} size={SHELF_MARK} fallback={pixel('room')} /> : drawnOrPixel('player')}
@@ -298,6 +303,9 @@ export default function Dock() {
     </div>
   );
 }
+
+/** What EXPLAIN adds on the PLAYER and ROOM that stand in VISITOR only while something is folded away. */
+const VISITOR_FOLDED_HINT = 'It stands here only while there is something folded away to bring back.';
 
 /** VISITOR's four tiles wear marks the dock already has; COMIC borrows MODULES' four panes, which read as a comic page. */
 const VISITOR_MARKS: Record<VisitorPlaceId, DockKey> = { comic: 'modules', board: 'forum', rooms: 'room', you: 'account' };
