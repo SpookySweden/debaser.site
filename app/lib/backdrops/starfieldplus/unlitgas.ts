@@ -31,19 +31,8 @@ export const UNLIT = {
   cap: 6,
   /** Seconds the rush's top speed takes to cross one reach. */
   crossing: 12,
-  /** How many times `HEARTGAS.inward` the streamers fall in each state to begin with (1: about 1.1 a second for a heart of radius 10; 9: about 10)... */
-  rate: { groove: 1, rush: 9, seed: 1 },
-  /** ...and how many go down into the disc a second, which each state steers its rate to (a big heart has a disc that fills its reach, so a rate of 1 is many a second there): the rate is kept by `g.gain`. */
+  /** How many streamers go down into the disc a second in each state (`rateFor`). */
   perSecond: { groove: 1, rush: 10, seed: 1 },
-  gainLeast: 0.005,
-  gainMost: 30,
-  /**
-   * The steer's window, seconds, and its largest move a window (and the move for a window where none fell). A streamer takes
-   * seconds to fall, so what a rate does shows seconds later: steered every second by halves and doubles it wound up (17 times
-   * the rate, then bursts of 10 to 16 a second: 2.6 a second in the groove, 2026-12-18). Over 4 seconds by at most 1.4, it holds.
-   */
-  steerSeconds: 4,
-  steerMost: 1.4,
   /** A run is drawn out up to this many times its width in the rush. */
   streak: 4,
   /** `heart` at the end of the rush (`heartShareAt`: 0.12 at `born`). */
@@ -81,12 +70,8 @@ export type UnlitGas = {
   normal: [number, number, number];
   /** The one ripple of the well: seconds since it began, or -1 for none. */
   ripple: number;
-  /** What each state's rate has been steered to (times `UNLIT.rate`), and the window it is steered over (seconds, streamers gone down in it). */
-  gain: { groove: number; rush: number; seed: number };
-  window: { t: number; fell: number };
   /** What this frame did: the phase, the places' mean inward speed (units a second) and how many streamers went down since the start. */
   phase: UnlitPhase;
-  lastPhase: UnlitPhase;
   speed: number;
 };
 
@@ -150,10 +135,7 @@ export function newUnlitGas(seed: number, reach: number): UnlitGas {
     streams: newHeartGas(n),
     normal: unit3(...sphere(seed + 5, 1, 1)),
     ripple: -1,
-    gain: { groove: 1, rush: 1, seed: 1 },
-    window: { t: 0, fell: 0 },
     phase: 'groove',
-    lastPhase: 'groove',
     speed: 0,
   };
   for (let i = 0; i < n; i += 1) deal(g, i, reach, true);
@@ -178,6 +160,19 @@ export type UnlitInput = {
 
 /** The gulf round a heart of radius `r` (`cyclical/layout.ts`'s `gulfOf`: kept here so this file imports nothing of CYCLICAL's). */
 export const gulfOf = (r: number): number => Math.max(6 * r, 240);
+
+/**
+ * How many times `HEARTGAS.inward` the streamers fall for `perSecond` of them to go down a second: worked out from how long one
+ * takes from where it is dealt (half of `spread` in from the reach, on average) to the disc's edge by the disc's own law
+ * (`spinAt`), with every slot falling. It depends on the heart's size. Until 2026-12-22 every heart began at one rate and was
+ * steered every 4 seconds: a big one let 5 a second down in the groove and 60 in the rush for its first half minute, and a small
+ * one swung up to 2.4, since a streamer takes some 24 seconds to show what a change of rate did.
+ */
+function rateFor(phase: UnlitPhase, r: number, reach: number, edge: number): number {
+  const from = reach * (1 - HEARTGAS.spread / 2);
+  const fall = ((2 / 3) * (from ** 1.5 - edge ** 1.5)) / (HEARTGAS.inward * HEARTGAS.spin * (HEARTGAS.discIn * unitOf(r)) ** 1.5);
+  return (UNLIT.perSecond[phase] * fall) / HEARTGAS.most;
+}
 
 /** One frame: the places fall, the streamers stream, the well's ripple runs. Returns `g`. */
 export function stepUnlit(g: UnlitGas, input: UnlitInput): UnlitGas {
@@ -210,25 +205,7 @@ export function stepUnlit(g: UnlitGas, input: UnlitInput): UnlitGas {
     w.size = 24;
   }
   if (dt > 0) g.speed = sum / UNLIT.places;
-  const fell = g.streams.fallen;
-  stepHeartGas(g.streams, { heart, gulf, normal: g.normal, way: 1, dt, share: 1, list: g.list, rate: UNLIT.rate[phase] * g.gain[phase] });
-  // Steer this state's rate so that about `perSecond` go down a second (over `steerSeconds`, a move of at most `steerMost` either way).
-  if (dt > 0) {
-    if (g.lastPhase !== phase) {
-      g.window.t = 0;
-      g.window.fell = 0;
-    }
-    g.window.t += dt;
-    g.window.fell += g.streams.fallen - fell;
-    if (g.window.t >= UNLIT.steerSeconds) {
-      const seen = g.window.fell / g.window.t;
-      const move = seen > 0 ? Math.max(1 / UNLIT.steerMost, Math.min(UNLIT.steerMost, UNLIT.perSecond[phase] / seen)) : UNLIT.steerMost;
-      g.gain[phase] = Math.max(UNLIT.gainLeast, Math.min(UNLIT.gainMost, g.gain[phase] * move));
-      g.window.t = 0;
-      g.window.fell = 0;
-    }
-  }
-  g.lastPhase = phase;
+  stepHeartGas(g.streams, { heart, gulf, normal: g.normal, way: 1, dt, share: 1, list: g.list, rate: rateFor(phase, heart.r, reach, edge) });
   return g;
 }
 

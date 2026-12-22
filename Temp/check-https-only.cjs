@@ -43,8 +43,15 @@ function get(port, p, headers) {
   const port = await freePort(3400);
   const server = spawn(process.execPath, [path.join(root, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(port), '-H', '127.0.0.1'], {
     cwd: root, stdio: 'ignore', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
+    // Elsewhere than Windows the server gets a process group of its own, so that its workers stop with it.
+    detached: process.platform !== 'win32',
   });
-  const stop = () => { try { execFileSync('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {} };
+  const stop = () => {
+    try {
+      if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+      else process.kill(-server.pid);
+    } catch {}
+  };
   process.on('exit', stop);
   let up = false;
   for (let i = 0; i < 120 && !up; i++) {
@@ -63,13 +70,17 @@ function get(port, p, headers) {
     ['7 root / http -> 307', '/', { host: live, 'cf-visitor': '{"scheme":"http"}' }, 307, 'https://debaser.site/'],
   ];
   let bad = 0;
+  let ran = 0;
   for (const [name, p, headers, status, loc] of steps) {
     if (only.length && !only.includes(name[0])) continue;
     const r = await get(port, p, headers);
+    ran += 1;
     const ok = r.status === status && (loc === undefined || r.location === loc);
     if (!ok) bad++;
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name} (got ${r.status} ${r.location})`);
   }
   stop();
-  process.exit(bad ? 1 : 0);
+  console.log(`${ran} steps ran, ${bad} failed`);
+  // A run that asked nothing proves nothing.
+  process.exit(bad || !ran ? 1 : 0);
 })();
