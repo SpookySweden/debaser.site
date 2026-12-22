@@ -441,6 +441,59 @@ async function theOffer(browser) {
   await context.close();
 }
 
+/** The way back for somebody not signed in: PREFERENCES needs an account, so the full dock carries [ SIMPLE DESKTOP ]. */
+async function theWayBack(browser) {
+  console.log('The way back, signed out');
+  const key = (page) => page.locator('[data-visitor-simple]');
+  const hides = (page) => page.evaluate(() => ({ hides: document.documentElement.hasAttribute('data-foot-hide'), opacity: Number(getComputedStyle(document.querySelector('[data-dock]')).opacity) }));
+  let { context, page } = await open(browser);
+  await go(page);
+  check((await key(page).count()) === 0, 'no SIMPLE DESKTOP on the simple dock');
+  await page.locator('[data-visitor-full]').click();
+  await sleep(1500);
+  await page.reload();
+  await go(page);
+  check(isFull(await screen(page)) && (await key(page).count()) === 1, 'FULL DESKTOP, a reload: SIMPLE DESKTOP at the end of the full dock');
+  await page.screenshot({ path: join(OUT, 'simple-desktop-key.png') });
+  await key(page).click();
+  await sleep(1500);
+  check(isSimple(await screen(page)), 'it brings the simple desktop back');
+  await page.reload();
+  await go(page);
+  check(isSimple(await screen(page)), 'and that survives a reload');
+
+  // With the dock hidden: risen at the bottom edge, the key is there and works.
+  await page.locator('[data-visitor-full]').click();
+  await sleep(1500);
+  await page.locator('[data-dock-hide]').click();
+  await page.mouse.move(700, 200);
+  await sleep(1800);
+  check((await hides(page)).opacity === 0, 'the full dock hidden');
+  await page.mouse.move(700, 899);
+  await sleep(1500);
+  await key(page).click();
+  await sleep(1500);
+  const now = await screen(page);
+  const dock = await hides(page);
+  check(now.mark === 'visitor' && dock.hides, 'risen, SIMPLE DESKTOP works, and their hiding stays as they chose', JSON.stringify({ mark: now.mark, ...dock }));
+  await page.mouse.move(700, 899);
+  await sleep(1500);
+  check((await hides(page)).opacity === 1 && (await page.locator('[data-visitor-full]').count()) === 1, 'the simple dock rises with FULL DESKTOP on it');
+  await context.close();
+
+  ({ context, page } = await open(browser, { been: true }));
+  await go(page);
+  check((await key(page).count()) === 0, 'a regular never sees it');
+  await context.close();
+
+  ({ context, page } = await open(browser, { who: account(NEW) }));
+  await go(page);
+  await page.locator('[data-visitor-full]').click();
+  await sleep(2000);
+  check((await key(page).count()) === 0, 'signed in there is none: PREFERENCES does it');
+  await context.close();
+}
+
 async function tourAndNarrow(browser) {
   console.log('The tour, and a narrow window');
   let { context, page } = await open(browser, { tour: true });
@@ -468,7 +521,7 @@ async function tourAndNarrow(browser) {
   try {
     if (CAPTURE) await capture(browser, CAPTURE);
     else {
-      for (const part of [newcomer, firstPaint, regulars, newAccount, roomAndTabs, theFoot, theOffer, tourAndNarrow]) {
+      for (const part of [newcomer, firstPaint, regulars, newAccount, roomAndTabs, theFoot, theOffer, theWayBack, tourAndNarrow]) {
         try {
           await part(browser);
         } catch (error) {

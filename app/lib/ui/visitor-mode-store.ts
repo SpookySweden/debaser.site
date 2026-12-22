@@ -52,6 +52,15 @@ export function currentMode(): SiteMode {
 
 export const serverMode = (): SiteMode => 'operator';
 
+/** Whether this browser arrived as a newcomer: one that did is offered the way back while nobody is signed in. */
+export function startedNewcomer(): boolean {
+  try {
+    return window.localStorage.getItem(MODE_START_KEY) === 'visitor';
+  } catch {
+    return false;
+  }
+}
+
 /** A press here, in another tab, or the account's choice arriving after a sign-in: every tab shows the last one pressed. */
 export function subscribeToMode(listener: () => void): () => void {
   listeners.add(listener);

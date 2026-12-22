@@ -190,8 +190,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
 ## Half-done
 - VISITOR / OPERATOR (SPEC-visitor-operator.md; live 2026-12-22): a newcomer (a browser holding nothing, signed out; an account made
   from 12:00Z that day) gets COMIC, BOARD, ROOMS, YOU and FULL DESKTOP, then a one-time offer; everyone else is unchanged
-  (`app/lib/ui/visitor-mode.ts`, `visitor-mode-store.ts`; `scripts/drive-visitor-mode.cjs`). Open: signed out there is no way
-  back to VISITOR after FULL DESKTOP (PREFERENCES needs an account).
+  (`app/lib/ui/visitor-mode.ts`, `visitor-mode-store.ts`; `scripts/drive-visitor-mode.cjs`). Signed out, a browser that
+  came as a newcomer has [ SIMPLE DESKTOP ] on the full dock as the way back (PREFERENCES needs an account).
 - SCALE STRETCH (STARFIELD, G0 live 0aa39f04, 2026-12-18): every planet and moon centre drawn, followed or clicked goes through
   `starfieldplus/stretch.ts` seen, with the three rulers at 1, so nothing on screen changed (proof: `Temp/check-omega-stretch-seam.cjs` + its
   plants, the pinned STARFIELDPLUS pictures). G1 THE STAR GULF step 1 (live 0fac515a, 2026-12-18): STARS 211 in code behind its OFF

@@ -212,6 +212,15 @@ const mode = ({ storage = true, chosen = null, createdAt = null, keys = [] } = {
   const VisitorModeKeeper = require('./out-visitor-mode/components/VisitorModeKeeper.js').default;
   assert.equal(renderToStaticMarkup(React.createElement(VisitorModeKeeper)), '');
 
+  /* The way back, signed out ----------------------------------------------------------------------------------------- */
+  const came = fakeStorage();
+  global.window = { localStorage: came, navigator: { webdriver: false } };
+  assert.equal(store.startedNewcomer(), false, 'a browser with no record was no newcomer');
+  came.setItem(store.MODE_START_KEY, 'operator');
+  assert.equal(store.startedNewcomer(), false, "a regular's browser is never offered it");
+  came.setItem(store.MODE_START_KEY, 'visitor');
+  assert.equal(store.startedNewcomer(), true);
+
   /* The one-time offer, in this browser ------------------------------------------------------------------------------ */
   // The press held in memory above (storage refused) is let go by one that can be stored.
   global.window = { localStorage: fakeStorage(), navigator: { webdriver: false } };
