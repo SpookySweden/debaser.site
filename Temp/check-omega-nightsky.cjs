@@ -206,6 +206,7 @@ claim('rolled in to the star and out again, every cell is back; out in the galax
     const along = A.farNow.along;
     assert.ok(along > 0 && along < 1, `on the way (${along.toFixed(2)})`);
     for (const z of [zoom / 4, 1, 0.05, 1, zoom / 4]) view(z);
+    view(zoom); // (As before: the dust in front of the far sky eases over to a new place, `starsky.ts`, and is there by the second picture.)
     assert.equal(differ(before, view(zoom)), 0, `back at ${zoom.toFixed(0)} times out, every cell is as it was`);
   }
   const far = Math.min(most, 1.25 ** 38);
