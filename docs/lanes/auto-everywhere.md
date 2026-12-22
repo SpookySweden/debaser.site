@@ -61,7 +61,15 @@ place gone to while paused had the night sky of the place before.
 - Stepping for real, frames made 3.2 times longer (`Temp/AUTO-EVERYWHERE/slow.cjs`, two at a time on a busy machine), the middle frame before and after,
   ms: a star 28.8 to 19.7, a world 32.7 to 21.2, the ground 39.2 to 19.1, out from a star 27.0 to 23.4; all three steps within 10 s, the view turned by
   0.07 degrees at most as the dots changed. Quick again, the star and the world had their dots back after 30 s; the ground and the galaxy had not within the 36 s watched.
-@@PROOF@@
+  (Taken on the first of the four joins, like the hunt below.)
+- The whole proof, on 8baad79c (`main` at dca8bc0d joined; only this page changed after it), on a cloud machine: typecheck, lint, tokens and build green; 142 of the 145 checks the change can affect green.
+  The three red are red on plain `main` there too, alone: `check-cyclical-dive` (its speed limits), `check-floating-player`, `check-starfieldplus-descent` (a pinned print).
+- A quick machine loses nothing: 1,576 pictures in 27 scenes are that `main`'s cell for cell (`Temp/SPLIT-OMEGA/same-sky.cjs`, AUTO off); the check holds AUTO on, quick, to AUTO off.
+  Nor is a frame slower: the two trees in turns, six rounds, heart 19.5 and 19.8 ms, out from a star 8.6 and 8.5, star 6.7 and 6.7 (`old-new.cjs`; on the third join).
+- Real browsers (on the third join). Chrome on GitHub's Windows computer, 1920 wide, a quick machine there (3 ms): never stepped, dots 4 all along. Here at 6400 wide, a slow one: dots 5 once,
+  held at the star, and the web had its 4 again.
+- `main` went on past dca8bc0d while this was proved. Its 0d1aeee8 (SMOOTH ROLLS, ONE LIFE) was joined in a throwaway copy: no conflict, typecheck and eight checks green there
+  (this one, survey, rolls, night sky, block, SANDBOX's two, the governor). The whole proof was not run on that.
 
 Pictures, each four of the same moment, true size (steps 0 and 1 over 2 and 3), made again and looked at: `auto-everywhere/star.png`, `world.png`,
 `ground.png`, `galaxy.png`.
