@@ -5,7 +5,7 @@
  * - four groups in the designed order, each with its own fold word, all distinct
  * - counts: by source and by kind, only of the rows given; a badge is drawn for 1 and up, never for 0 or unknown, 99+ at the top
  * - the source list narrows by a typed word (label or heading), keeps everything for empty text, and an unmatched word leaves nothing
- * - ATTRIBUTES: LENGTH, DATE, LICENCE are listed as LATER
+ * - ATTRIBUTES: LENGTH, DATE, LICENCE, in that order, each with its line
  */
 const { join } = require('node:path');
 const { makeAsserts } = require('./web-search-check-kit.cjs');
@@ -16,7 +16,8 @@ const { ok, same, done } = makeAsserts('MEDIA filter groups');
 same(g.FILTER_GROUPS.map((group) => group.label), ['CONTENT', 'SOURCE', 'ORDER', 'PERSONAL'], 'the four groups, in order');
 ok(new Set(g.GROUP_FOLD_IDS).size === 4, 'four distinct fold words');
 same(g.shutId('source'), 'media-shut-source', 'the fold word');
-same(g.LATER_ATTRIBUTES.map((a) => a.label), ['LENGTH', 'DATE', 'LICENCE'], 'attributes are LATER');
+same(g.ATTRIBUTE_ROWS.map((a) => a.label), ['LENGTH', 'DATE', 'LICENCE'], 'the three attribute rows');
+ok(g.ATTRIBUTE_ROWS.every((a) => a.says.length > 0) && g.LATER_ATTRIBUTES === undefined, 'each says something, and none is LATER');
 
 const counted = g.countRows([
   { platform: 'youtube', kind: 'video' },

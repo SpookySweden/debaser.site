@@ -1,3 +1,4 @@
+import { UnknownMark } from '../../media-card/UnknownMark';
 import { MEDIA_SERVERS } from '../../../lib/web/media-servers';
 import type { MediaInfo, MediaType } from '../../../lib/web/media-titles';
 import type { WebItem } from '../../../lib/web/types';
@@ -36,6 +37,7 @@ export default function PhoneMediaTitleCard({ item, media, desktopHref }: { item
       </div>
       <p className="phone-media-title">{item.title}</p>
       <p className="phone-media-facts">{facts}</p>
+      <UnknownMark item={item} />
       <div className="phone-media-keys">
         <a
           href={desktopHref}

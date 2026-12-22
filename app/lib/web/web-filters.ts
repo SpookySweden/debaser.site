@@ -3,6 +3,7 @@ import { isMediaServerId } from './media-servers';
 import { PLATFORM_LABELS, STREAM_PLATFORMS, type ReadingPlatform, type WebItem, type WebItemKind, type WebPlatform } from './types';
 import { readSort, type SortChoice } from './web-sort';
 import { filterLanguage, inLanguage, languageName } from './language';
+import { attributesOf, hasAttributes, impossibleWords, matchesAttributes, readDay, readDur, readLic, type Attributes, type AttributeRow } from './attribute-filters';
 
 // A media server's titles are saved rows too (SPEC-media-servers.md): read with the stream, never asked live.
 const streamPlatform = (platform: string) => (STREAM_PLATFORMS as readonly string[]).includes(platform) || isMediaServerId(platform);
@@ -41,7 +42,7 @@ export function isReadingSource(source: unknown): source is ReadingPlatform {
  * `?sort=date` or `?sort=date&dir=asc`. web-sort.ts says what each order means.
  */
 
-export type FilterKey = 'in' | 'type' | 'from' | 'vibe' | 'sort' | 'lang' | 'is';
+export type FilterKey = 'in' | 'type' | 'from' | 'vibe' | 'sort' | 'lang' | 'is' | keyof Attributes;
 
 /** A sort as typed after `sort:`; BEST MATCH, the default (Luke, 2026-11-03), has no word. */
 export type SortWord = 'popular' | 'newest' | 'oldest';
@@ -164,9 +165,9 @@ export type WebSearch = {
   lang?: string;
   /** `is:live` (the `[ ● LIVE ]` key, SPEC-live-streams.md): only what is on now. Absent: everything. */
   live?: true;
-};
+} & Attributes; // `dur:` `since:` `until:` `lic:` (attribute-filters.ts)
 
-const FILTER = /(^|\s)(in|type|from|vibe|sort|lang|is):("[^"]*"?|\S*)/gi;
+const FILTER = /(^|\s)(in|type|from|vibe|sort|lang|is|dur|since|until|lic):("[^"]*"?|\S*)/gi;
 
 /** `is:live` as typed (`is:on`, `is:now` too); `is:all` / `is:any` clears it; anything else is no change. */
 function readIs(word: string): boolean | null {
@@ -264,12 +265,14 @@ export function parseWebSearch(box: string): WebSearch {
   let sort: SortWord | 'best' = 'best';
   let lang: string | 'all' = 'all';
   let live = false;
+  const attributes: Record<keyof Attributes, string> = { dur: 'any', since: 'any', until: 'any', lic: 'any' };
   const authors: string[] = [];
   const text = box
     .replace(FILTER, (_whole, space: string, key: string, raw: string) => {
       const value = raw.replace(/^"|"$/g, '');
       const filter = key.toLowerCase();
-      if (filter === 'lang') lang = readLang(value) ?? lang;
+      if (filter === 'dur' || filter === 'since' || filter === 'until' || filter === 'lic') attributes[filter] = readAttribute(filter, value) ?? attributes[filter];
+      else if (filter === 'lang') lang = readLang(value) ?? lang;
       else if (filter === 'is') live = readIs(value) ?? live;
       else if (filter === 'in') source = readSource(value) ?? source;
       else if (filter === 'type') type = readType(value) ?? type;
@@ -286,7 +289,22 @@ export function parseWebSearch(box: string): WebSearch {
   if (sort !== 'best') search.sort = sort;
   if (lang !== 'all') search.lang = lang;
   if (live) search.live = true;
+  for (const key of ATTRIBUTE_KEYS) if (attributes[key] !== 'any') setAttribute(search, key, attributes[key]);
   return search;
+}
+
+const ATTRIBUTE_KEYS = ['dur', 'since', 'until', 'lic'] as const satisfies readonly (keyof Attributes)[];
+
+/** A value as typed after one of the four: the value kept, `any` to clear it, or null for no change. */
+function readAttribute(key: keyof Attributes, word: string): string | null {
+  return key === 'dur' ? readDur(word) : key === 'lic' ? readLic(word) : readDay(word);
+}
+
+/** Sets one of the four, or takes it out when the word is `any` or no value at all. */
+function setAttribute(search: Attributes, key: keyof Attributes, word: string): void {
+  const value = readAttribute(key, word);
+  if (value === null || value === 'any') delete search[key];
+  else Object.assign(search, { [key]: value });
 }
 
 /** Names whose words are the same are one creator; at most MAX_AUTHORS, in the order typed. */
@@ -319,6 +337,7 @@ export function formatWebSearch(search: WebSearch): string {
     search.sort ? `sort:${search.sort}` : '',
     search.lang ? `lang:${search.lang}` : '',
     search.live ? 'is:live' : '',
+    ...ATTRIBUTE_KEYS.map((key) => (search[key] ? `${key}:${search[key]}` : '')),
   ]
     .filter((part) => part.length > 0)
     .join(' ');
@@ -327,7 +346,7 @@ export function formatWebSearch(search: WebSearch): string {
 /** A creator's name pressed on a row: everything from them, under the same SOURCE and TYPE, words dropped. */
 export function withAuthor(box: string, name: string): string {
   const search = parseWebSearch(box);
-  return formatWebSearch({ source: search.source, type: search.type, text: '', authors: keptAuthors([name]), ...(search.vibe ? { vibe: true as const } : {}), ...(search.sort ? { sort: search.sort } : {}), ...(search.lang ? { lang: search.lang } : {}), ...(search.live ? { live: true as const } : {}) });
+  return formatWebSearch({ source: search.source, type: search.type, text: '', authors: keptAuthors([name]), ...(search.vibe ? { vibe: true as const } : {}), ...(search.sort ? { sort: search.sort } : {}), ...(search.lang ? { lang: search.lang } : {}), ...(search.live ? { live: true as const } : {}), ...attributesOf(search) });
 }
 
 /** `[ × NAME ]` on a chosen creator: the box without that `from:`, everything else untouched. */
@@ -346,7 +365,7 @@ export function withoutFilters(box: string): string {
 
 /** Whether a box sets any filter at all (RESET has nothing to do otherwise). */
 export function hasFilters(search: WebSearch): boolean {
-  return search.source !== 'all' || search.type !== 'all' || authorsOf(search).length > 0 || search.vibe === true || search.sort !== undefined || search.lang !== undefined || search.live === true;
+  return search.source !== 'all' || search.type !== 'all' || authorsOf(search).length > 0 || search.vibe === true || search.sort !== undefined || search.lang !== undefined || search.live === true || hasAttributes(search);
 }
 
 /**
@@ -392,7 +411,8 @@ export function sourceGroups(): { heading: string; options: { value: SourceValue
 /** A SOURCE or TYPE key pressed: the box with that filter set (or taken out, for ALL), words untouched. */
 export function withFilter(box: string, key: FilterKey, value: string): string {
   const search = parseWebSearch(box);
-  if (key === 'in') search.source = readSource(value) ?? 'all';
+  if (key === 'dur' || key === 'since' || key === 'until' || key === 'lic') setAttribute(search, key, value);
+  else if (key === 'in') search.source = readSource(value) ?? 'all';
   else if (key === 'vibe') {
     if (readVibe(value) === true) search.vibe = true;
     else delete search.vibe;
@@ -421,6 +441,10 @@ export function searchAddress(search: WebSearch): string {
   if (search.vibe) params.set('vibe', 'on');
   if (search.lang) params.set('lang', search.lang);
   if (search.live) params.set('live', '1');
+  for (const key of ATTRIBUTE_KEYS) {
+    const value = search[key];
+    if (value) params.set(key, value);
+  }
   const choice = sortOf(search);
   if (choice.sort === 'popular') params.set('sort', 'popular');
   else if (choice.sort === 'date') {
@@ -433,7 +457,10 @@ export function searchAddress(search: WebSearch): string {
 
 /** The box text an address stands for (the reverse of `searchAddress`). Unknown values are dropped. */
 export function boxFromAddress(params: { get(name: string): string | null; getAll?(name: string): string[] }): string {
+  const attributes: Attributes = {};
+  for (const key of ATTRIBUTE_KEYS) setAttribute(attributes, key, params.get(key) ?? '');
   return formatWebSearch({
+    ...attributes,
     text: (params.get('q') ?? '').slice(0, 600),
     source: readSource(params.get('in')) ?? 'all',
     type: readType(params.get('type')) ?? 'all',
@@ -460,7 +487,9 @@ function withSortWord(choice: SortChoice): { sort?: SortWord } {
 /** Sources an ALL search never asks: each only when it is the SOURCE (KINO; BOOKS and AUDIOBOOKS, SPEC-books.md). */
 export const ASKED_ONLY_WHEN_CHOSEN: readonly WebPlatform[] = ['kino', 'books', 'audiobooks', 'anna'];
 
-export function sourcesToAsk(search: Pick<WebSearch, 'source' | 'type'> & Partial<Pick<WebSearch, 'live'>>): { stream: boolean; live: WebPlatform[] } {
+export function sourcesToAsk(search: Pick<WebSearch, 'source' | 'type'> & Partial<Pick<WebSearch, 'live'>> & Attributes): { stream: boolean; live: WebPlatform[] } {
+  // Dates that can match nothing (since after until, or after today): nobody is asked.
+  if (impossibleWords(search) !== null) return { stream: false, live: [] };
   const typeOk = (kinds: readonly WebItemKind[]) => search.type === 'all' || kinds.includes(search.type);
   // The `[ ● LIVE ]` key: only the sources that can say what is on now; the saved stream holds no lives.
   if (search.live === true) {
@@ -490,11 +519,13 @@ export function anchorsWildcard(only: string | null, hasFirstProvider: boolean):
 
 /** Whether a row belongs in the list under the filters. `fromStream`: it came from the stream, not a live search. */
 export function matchesFilters(
-  item: Pick<WebItem, 'platform' | 'kind' | 'creator' | 'media'> & Partial<Pick<WebItem, 'title' | 'description' | 'language'>>,
-  search: Pick<WebSearch, 'source' | 'type' | 'authors' | 'lang'> & Partial<Pick<WebSearch, 'live'>>,
+  item: Pick<WebItem, 'platform' | 'kind' | 'creator' | 'media'> & Partial<Pick<WebItem, 'title' | 'description' | 'language'>> & AttributeRow,
+  search: Pick<WebSearch, 'source' | 'type' | 'authors' | 'lang'> & Partial<Pick<WebSearch, 'live'>> & Attributes,
   fromStream: boolean,
 ): boolean {
   if (search.type !== 'all' && item.kind !== search.type) return false;
+  // LENGTH, DATE, LICENCE: a row that says and does not match goes; one that does not say stays (attribute-filters.ts).
+  if (!matchesAttributes(item, search)) return false;
   // The `[ ● LIVE ]` key: only what is on now.
   if (search.live === true && (item as { live?: true }).live !== true) return false;
   // LANGUAGE (M13): a row whose language is known and is the one asked; for English, also a row that says none (language.ts).
@@ -558,6 +589,22 @@ export function suggestFilterValues(key: FilterKey, partial: string, creators: r
       { word: 'all', label: 'EVERYTHING' },
     ].filter((option) => wanted.length === 0 || option.word.startsWith(wanted));
   }
+  if (key === 'dur') {
+    return [
+      { word: 'short', label: 'UNDER 4 MIN' },
+      { word: 'medium', label: '4 TO 20 MIN' },
+      { word: 'long', label: 'OVER 20 MIN' },
+    ].filter((option) => wanted.length === 0 || option.word.startsWith(wanted));
+  }
+  if (key === 'lic') {
+    return [
+      { word: 'pd', label: 'PUBLIC DOMAIN' },
+      { word: 'cc', label: 'CREATIVE COMMONS' },
+      { word: 'open', label: 'OPEN' },
+    ].filter((option) => wanted.length === 0 || option.word.startsWith(wanted));
+  }
+  // A date is typed: nothing to offer.
+  if (key === 'since' || key === 'until') return [];
   if (key === 'vibe') {
     return [
       { word: 'on', label: 'MOOD AND TAG WORDS' },
@@ -574,7 +621,7 @@ export function suggestFilterValues(key: FilterKey, partial: string, creators: r
 /** The filter whose value the caret is in (`in:you|`), with where that value sits, or null. */
 export function activeFilter(box: string, caret: number): { key: FilterKey; partial: string; start: number; end: number } | null {
   // A creator may be quoted with spaces in it (`from:"rick pre|`); the other values are one word.
-  const pattern = /(?:^|\s)(in|type|from|vibe|sort|lang|is):("[^"]*"?|\S*)/gi;
+  const pattern = /(?:^|\s)(in|type|from|vibe|sort|lang|is|dur|since|until|lic):("[^"]*"?|\S*)/gi;
   for (let match = pattern.exec(box); match !== null; match = pattern.exec(box)) {
     const start = match.index + match[0].indexOf(':') + 1;
     const end = start + match[2].length;

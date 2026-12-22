@@ -8,6 +8,7 @@
 
 import { looksLikeLink } from './link-shape';
 import { PLATFORM_LABELS } from './types';
+import { DUR_LABELS, LIC_LABELS, attributeWords, hasAttributes, impossibleWords } from './attribute-filters';
 import { SOURCE_OPTIONS, TYPE_OPTIONS, authorWord, authorsOf, formatWebSearch, languageLabel, parseWebSearch, sortOf, withFilter, withoutAuthor, type SortWord } from './web-filters';
 
 /** One active filter as a removable chip: its words, and the box with just this filter taken out. */
@@ -49,6 +50,10 @@ export function chipsOf(box: string): SearchChip[] {
   if (search.type !== 'all') chips.push({ id: 'type', label: `KIND ${typeLabel(box)}`, removed: withFilter(box, 'type', 'all') });
   for (const name of authorsOf(search)) chips.push({ id: `from:${name}`, label: `BY ${name.toUpperCase()}`, removed: withoutAuthor(box, name) });
   if (search.lang !== undefined) chips.push({ id: 'lang', label: `IN ${languageLabel(search.lang)}`, removed: withFilter(box, 'lang', 'all') });
+  if (search.dur) chips.push({ id: 'dur', label: `LENGTH ${DUR_LABELS[search.dur]}`, removed: withFilter(box, 'dur', 'any') });
+  if (search.since) chips.push({ id: 'since', label: `SINCE ${search.since}`, removed: withFilter(box, 'since', 'any') });
+  if (search.until) chips.push({ id: 'until', label: `UNTIL ${search.until}`, removed: withFilter(box, 'until', 'any') });
+  if (search.lic) chips.push({ id: 'lic', label: `LICENCE ${LIC_LABELS[search.lic]}`, removed: withFilter(box, 'lic', 'any') });
   if (search.sort !== undefined) chips.push({ id: 'sort', label: `ORDER ${sortLabel(search)}`, removed: withFilter(box, 'sort', 'best') });
   if (search.vibe) chips.push({ id: 'vibe', label: 'MOOD SEARCH', removed: withFilter(box, 'vibe', 'off') });
   if (search.live) chips.push({ id: 'live', label: 'ON NOW', removed: withFilter(box, 'is', 'all') });
@@ -102,13 +107,16 @@ export function readAsLine(box: string): string | null {
   if (search.lang !== undefined) parts.push(`IN ${languageLabel(search.lang)}`);
   if (search.vibe) parts.push('MOODS AND TAGS, NOT EXACT WORDS');
   if (search.live) parts.push('ON NOW ONLY');
+  parts.push(...attributeWords(search));
+  const impossible = impossibleWords(search);
+  if (impossible !== null) parts.push(impossible.replace(/\.$/, ''));
   parts.push(sortLabel(search));
   if (search.text === '' && parts.length === 3) return null;
   return parts.join(' · ');
 }
 
 function hasAnyFilter(search: ReturnType<typeof parseWebSearch>): boolean {
-  return authorsOf(search).length > 0 || search.vibe === true || search.sort !== undefined || search.lang !== undefined || search.live === true;
+  return authorsOf(search).length > 0 || search.vibe === true || search.sort !== undefined || search.lang !== undefined || search.live === true || hasAttributes(search);
 }
 
 /* ------------------------------------------------------------------------------------------ recent searches */
