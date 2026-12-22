@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 
-import { HOUR_S } from '../../lib/backdrops/cyclical/sandbox';
-import { fatedWords, GO_ACTION, joinMarks, marksNow, spanWords, subscribeToMarks, webWords, type MarkOut } from '../../lib/backdrops/marks';
+import { crashWhen, fatedWords, GO_ACTION, joinMarks, marksNow, subscribeToMarks, webWords, type MarkOut } from '../../lib/backdrops/marks';
 
 /**
  * CYCLICAL OMEGA's crash marks (TURNS-AND-CRASHES X1; Luke, 2026-12-11: "a subtle red x in thin text or purple to represent
@@ -32,12 +31,9 @@ export default function CyclicalMarks() {
   if (marks === null || marks.marks.length === 0) return null;
   const since = clock > marks.at ? (clock - marks.at) / 1000 : 0;
   const words = (m: MarkOut): string[] => {
-    if (m.web !== undefined) return webWords(m.web, since, marks.world); // X4's web: a galaxy a great hole takes, on the real clock
+    if (m.web !== undefined) return webWords(m.web, since); // X4's web: a galaxy a great hole takes, on the real clock
     if (m.fated !== undefined) return fatedWords(m.fated, since); // FATED CRASHES (F2): the universe's own, on the cycle's clock
-    // (Below 1 HOUR/S the galaxy's seconds are said as the world time they are: an hour each.)
-    const ago = (m.ago + marks.rate * since) * (marks.world === true ? HOUR_S : 1);
-    const when = m.soon ? `IN ${m.about === true ? 'ABOUT ' : ''}${spanWords(Math.max(0, -ago))}` : `${spanWords(ago)} AGO`;
-    return [`CRASH ${when}`, `${m.words[0]} INTO ${m.words[1]}`, `${m.fast ? 'FAST' : 'SLOW'} · ${m.outcome.toUpperCase()}${m.made > 0 ? ` · ${m.made} LUMPS` : ''}`, 'CLICK TO SEE IT'];
+    return [crashWhen(m, marks.rate, since), `${m.words[0]} INTO ${m.words[1]}`, `${m.fast ? 'FAST' : 'SLOW'} · ${m.outcome.toUpperCase()}${m.made > 0 ? ` · ${m.made} LUMPS` : ''}`, 'CLICK TO SEE IT'];
   };
   const joined = joinMarks(marks.marks, marks.cell);
   return (

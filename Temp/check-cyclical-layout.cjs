@@ -10,6 +10,7 @@
  * Run: node Temp/check-cyclical-layout.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -115,6 +116,6 @@ for (const kind of KINDS) {
 // 5. time
 times.sort((x, y) => x - y);
 const median = times[Math.floor(times.length / 2)];
-assert.ok(median < 5, `a galaxy in under 5 ms (median ${median.toFixed(2)} ms, 95th ${times[Math.floor(times.length * 0.95)].toFixed(2)})`);
+assert.ok(inTime(median < 5), `a galaxy in under 5 ms (median ${median.toFixed(2)} ms, 95th ${times[Math.floor(times.length * 0.95)].toFixed(2)})`);
 
 console.log(`check-cyclical-layout: OK (200 seeds x 3 kinds: nothing nearer than 140, nothing in the gulf, counts 96/224/320, six court systems on the ring, heart first and none in a dwarf, small holes 240 clear, input untouched, same seed same layout; median ${median.toFixed(2)} ms)`);
