@@ -28,13 +28,12 @@ A cell is a moment of the hour, the galaxy you are in (or the web), and how near
 | BEFORE ITS TIME | 17 | 28 cells or things | `0.88/taken/gulf/before`: 14 far galaxies, and the map has none lit, 14 suns and worlds of a universe that is over | claude/inside-at-the-end: you are still at its suns and worlds when every galaxy is gone (its part 1) |
 | ONE MOMENT | 30 | 3 disagreements | `next/taken/end/moment`: the web behind it is cycle 2552's; the sky is handed an hour past the end; you are inside a galaxy the map says is gone | claude/inside-at-the-end: nobody is inside a galaxy the map says is gone (its part 1) |
 | STILL MEANS STILL | 38 | 23.031 % of the cells | `0.3/fading/ground/still` | claude/terrain-readable and claude/storms-land: the clouds' own drift goes on when paused (it goes by the sky's clock, not the world's) |
-| STILL MEANS STILL | 10 | 38.555 % of the cells | `0.3/young/gulf/still` | claude/one-world-clock: the gas round the great hole goes on when paused |
+| STILL MEANS STILL | 11 | 38.555 % of the cells | `0.3/young/gulf/still` | claude/one-world-clock: the gas round the great hole goes on when paused |
 | STILL MEANS STILL | 4 | 1.945 % of the cells | `0.3/fading/star/still` | claude/one-world-clock: the gas of the sky goes on when paused |
-| STILL MEANS STILL | 1 | 28.383 % of the cells | `0.45/fading/gulf/still` | NOT IN THE LIST |
 | STEADY | 26 | 87.51 % of the ground | `0.72/burning/ground/steady` | claude/terrain-readable: the pattern that picks the ground stands on the screen, not on the ground |
-| NO JUMP | 5 | 101.8 cells | `0.3/burning/out/jump`: SYSTEM to SYSTEM, picture 372 of 708, the view 1 times (a giant, dot 11485) | NOT IN THE LIST |
-| NO JUMP | 3 | 95.4 cells | `0.3/unlit/in/jump`: thrown back against the wheel, GALAXY to GALAXY, picture 108 of 324, the view 0.586 times (a giant, dot 12244) | claude/smooth-rolls: LOOK AT IT's number 5: rolled in past the great hole, the view plunges and is thrown back out |
-| NO CUT | 1 | 91.5 % of the cells | `0.3/burning/out/cut`: PLANET to PLANET, picture 4 of 733 (a spiral, dot 8825) | NOT IN THE LIST |
+| NO JUMP | 5 | 95.4 cells | `0.3/unlit/in/jump`: thrown back against the wheel, GALAXY to GALAXY, picture 108 of 324, the view 0.586 times (a giant, dot 12244) | claude/smooth-rolls: LOOK AT IT's number 5, what is left of it since SMOOTH ROLLS 2: rolled in past the great hole, the view is thrown back out |
+| NO JUMP | 3 | 101.8 cells | `0.3/burning/out/jump`: SYSTEM to SYSTEM, picture 372 of 708, the view 1 times (a giant, dot 11485) | nobody yet: on the way out, the view stands all but still and is swung away at full speed in one picture, as it lets go of a world or a little after |
+| NO CUT | 1 | 91.5 % of the cells | `0.3/burning/out/cut`: PLANET to PLANET, picture 4 of 733 (a spiral, dot 8825) | nobody yet: standing on a world, its whole ground changes colour in one picture and stays so |
 | THE END | 3 | 9039 over | `stay/taken/0.85/end`: in 145 of 145 pictures you are still inside | claude/inside-at-the-end: out before the end, and the end seen whole (its part 1) |
 | THE BARS OF THEN | 1 | 25 moments | `replay/web/back/marked`: of 25 | claude/one-world-clock: the F bar is to be marked as belonging to the moment shown |
 
