@@ -36,15 +36,28 @@ Galaxies have no names of their own, so the name is the kind, as the hover says 
 
 **Proved.** `check-omega-light-way`, 343 claims, seen red before the line was written. Rolled in with the wheel on a void at six moments of
 the hour, and slid about in it, the line is within 5 degrees of the nearest lit galaxy; it is named every time it stands, at 1024x768,
-1280x720, 1440x900 and 1920x1080. (Its plants: still to run on the last code.)
-In a real browser (`drive-omega-light-way`), a run that was led there: the words said 3.1 billion light-years, and it was 3.4, 0.7
-degrees from the way the line first pointed.
+1280x720, 1440x900 and 1920x1080. Broken twelve ways on
+purpose, it is red each time.
+In a real browser (`drive-omega-light-way`; here, in SANDBOX, and before any galaxy is lit; an earlier commit of it on Windows too):
+followed with the arrow keys, the words said 2.7 billion light-years, a lit galaxy came at 2.5, 0.4 degrees from the way the line first
+pointed. The words were under nothing of the page's.
 
 **The fresh review found one must-fix**, now fixed: in windows smaller than 1920 wide the words were often left out. Three smaller things
 it found were fixed too (an open window now hides what is under it; bigger letters in narrow windows; the words change sides less).
 The fixes themselves were not reviewed again.
 
-**The whole proof on the last code is still running** as this is written.
+**The whole proof** ran once, on 47cb3b43: typecheck, lint, tokens, build, `drive-omega-home-off` and `drive-omega-survey` pass, and 152 of
+the 161 checks this can affect. The nine that were red:
+- red the same way on plain `main` that hour: `check-cyclical-chart-words`, `check-floating-player`, `check-starfieldplus-descent`,
+  `-grand`, `-portrait`, and `check-cyclical`'s time limit on this machine;
+- `check-cyclical-prefetch`: green when run alone;
+- `check-cyclical-home-show`, `check-omega-rolls`: mended on `main` since, and green here now.
+
+After that the newest `main` was merged (41f7973b), which already held this work. On it only the six OMEGA map checks, the checks named
+above, the drive and the build were run again: all pass, and so does the typecheck.
+
+**Tests changed:** `drive-omega-home-off` reads ONE STORY's new corner line, which counts the screen's shape: a 16:9 screen shows 89% of the
+web's width when it opens on the whole web, as it always did.
 
 **Not proved, or left:** speed on Luke's own machines (here at most 2.3 ms of a frame, mostly 0.1 to 0.3). A lit galaxy under the
 ruler's strip on the right counts as on the screen, though it may be partly covered. The one-second hint from the pointer (`dive.ts`)
