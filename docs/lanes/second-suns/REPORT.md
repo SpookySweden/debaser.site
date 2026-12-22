@@ -43,11 +43,15 @@ would add it the same way. What a world's ground and life are made from is worke
 - `check-omega-second-suns`: 17 claims, and 30 plants, every one seen red.
 - In a real browser on GitHub's Windows computer (`scripts/drive-omega-second-suns.cjs`): green, a whole PASS from its mark, and a CAUGHT one held, let
   go, gone, and still stopped after a reload. An earlier run here found the glow punching a black disc in a theme's tinted sky; mended, with a claim.
-- Both off against `main` (`same-sky.cjs`): all 1,576 pictures the same, cell for cell. Both on: still being compared.
+- Both off against `main` (`same-sky.cjs`): all 1,576 pictures the same, cell for cell. Both on: the same too, as none
+  of those scenes has a second sun in it at its moment; what one looks like is in the films and the check.
 - Build, typecheck and lint clean. `checks:changed`, with `CYCLICAL_SPEED=off`: 125 checks, five red. Three are red on plain `main` on the same computer
   too: `check-cyclical-dive` (its pinned DRIFT), `check-floating-player`, `check-starfieldplus-descent`. Two were this change's and are mended:
   `check-omega-stretch` (a stand-in without the new field) and `check-sandbox-faults` (it looks for a crash whose slot a second sun may now have).
 - A fresh review: two must-fix (the camera fought the hand; a mark could be lost while its sun was there), both mended, each with a plant.
+
+- `main` merged again at the end (`3ee27258`, 131 commits; both on): the 17 checks nearest this one green, typecheck, lint and build clean, and with both off
+  every picture still that `main`'s own. The browser drive and the 125 checks ran before that merge.
 
 ## Not proved
 - **Speed.** To time: a world followed with a caught sun near, DOT SIZE 4 (galaxy 1350277008 of cycle 200, DANBEL VEXTEL II, about 5 minutes after it is caught).
