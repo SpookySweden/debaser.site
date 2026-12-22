@@ -114,6 +114,19 @@ async function capture(browser, label) {
     parts.push(`== ${name}`, ...html);
     await context.close();
   }
+  // A regular whose saved MEDIA view is SHELVES: the same chrome, and the same page under it, element by element.
+  {
+    const { context, page } = await open(browser, { who: account(OLD), been: true });
+    await context.addInitScript(() => window.localStorage.setItem('debaser.media.view.v1', 'shelves'));
+    await go(page, '/media');
+    await sleep(6000);
+    const html = await page.evaluate(() => [
+      ...['nav[aria-label="Modules"]', '[data-dock]', '[data-side-panel] [data-tour="shelf"]'].map((selector) => document.querySelector(selector)?.outerHTML ?? `MISSING ${selector}`),
+      [...document.querySelectorAll('[data-scroll-pane="page"] *')].slice(0, 400).map((element) => `${element.tagName}.${element.getAttribute('class') ?? ''}`).join('\n'),
+    ]);
+    parts.push('== old-account, SHELVES on /media', ...html);
+    await context.close();
+  }
   writeFileSync(join(OUT, `operator-${label}.html`), `${parts.join('\n')}\n`);
   console.log(`captured operator-${label}.html (${parts.join('\n').length} bytes)`);
 }
