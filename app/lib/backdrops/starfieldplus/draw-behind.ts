@@ -233,11 +233,11 @@ const SMALL_HID = 2.6;
 const YOUNG_DYES: readonly DyeName[] = ['light-blue', 'white', 'light-blue', 'candy', 'mint'];
 const FAR_DYES: readonly DyeName[] = ['vellum', 'salmon', 'light-blue', 'candy', 'coral', 'white', 'light-blue', 'vellum'];
 
-/** The web's galaxies as they are drawn, drawn away (kept: nothing is made a picture). */
+/** The web's galaxies as they are drawn, drawn away (kept: nothing is made a picture; a painted one has no ink of its own, so the last one's is taken off it). */
 const drawnFar: Far[] = [];
 function farDrawn(list: readonly Far[], by: number): Far[] {
   drawnFar.length = list.length;
-  for (let n = 0; n < list.length; n += 1) drawnFar[n] = Object.assign(drawnFar[n] ?? {}, list[n], { size: list[n].size / by });
+  for (let n = 0; n < list.length; n += 1) drawnFar[n] = Object.assign(drawnFar[n] ?? {}, list[n], { size: list[n].size / by, ink: list[n].ink });
   return drawnFar;
 }
 
