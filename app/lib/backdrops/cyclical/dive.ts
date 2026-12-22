@@ -755,7 +755,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   letWebGo(cosmos);
   // (HOME by another of its dots, once its own is taken: there is nothing to go into.)
   state.due = null;
-  if (goneAt(lifeOf(cosmos, dot), { n: cosmos.n, f: cosmos.rails.f })) return;
+  if (goneAt(lifeOf(cosmos, dot), cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset))) return;
   state.dark = 0;
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
   rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));

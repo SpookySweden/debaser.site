@@ -162,6 +162,11 @@ const dots = (state, f, want) => {
 };
 let years = 0;
 let counted = 0;
+// (Since OUT BEFORE THE END, 2026-12-22, nobody is left in a galaxy that is gone: check-omega-way-out. The words are held all the same, for
+// somebody kept in one by hand.)
+const OUTS = need('cyclical/way-out.js');
+const { whyGone } = OUTS;
+OUTS.whyGone = () => null;
 for (const [from, kind] of [[0.22, 'giant'], [0.27, 'spiral'], [0.36, 'spiral'], [0.5, 'dwarf']]) {
   at(from);
   const state = fresh();
@@ -196,7 +201,9 @@ for (const [from, kind] of [[0.22, 'giant'], [0.27, 'spiral'], [0.36, 'spiral'],
         assert.match(now.lines.galaxy, new RegExp(`^THIS GALAXY · FROM CYCLE ${N0} · [A-Z ]+$`), `kept from the last cycle, it says which, and no years (${now.lines.galaxy})`);
         assert.ok(!now.meters.some((r) => r.id === 'here-place' || r.id === 'near-galaxy-ly'), "and nothing of where it stood on a web that is gone");
       }
-      assert.match(now.bars, n === N0 ? /E [■·]{5} P [■·]{5} F [■·]{5}$/ : /E — P — F —$/, `the last universe's entropy is not given as this one's (cycle ${n}, ${now.bars})`);
+      // (The web is kept up over the turn too, 2026-12-22: the bars are this universe's own, not a dash.)
+      assert.match(now.bars, /E [■·]{5} P [■·]{5} F [■·]{5}$/, now.bars);
+      assert.equal(state.cosmos.n, n, `the bars are of the universe there is (cycle ${n}, ${now.bars})`);
       assert.ok(!/—/.test(`${now.lines.galaxy}${now.where}`), `never a bare dash (${now.lines.galaxy} | ${now.where})`);
       if (!K.measuresAt(f).age) assert.ok(!/YEARS IN/.test(now.lines.galaxy), `no years where the universe has none (${now.lines.galaxy}, ${f})`);
       // (The same readings at the sun it landed by.)
@@ -209,8 +216,9 @@ for (const [from, kind] of [[0.22, 'giant'], [0.27, 'spiral'], [0.36, 'spiral'],
     }
 }
 assert.ok(years > 20 && counted > 0, `and years were said on the way, and suns once lit (${years}, ${counted})`);
-// WHOLE (W) opened in there before the turn and shut after it: still named by its cycle, not as a saved scene's.
+// WHOLE (W) opened in there before the turn and shut after it: that galaxy is gone, and nothing of it is said.
 {
+  OUTS.whyGone = whyGone;
   at(0.4);
   const state = fresh();
   D.dive(state, dots(state, 0.4, { kind: 'spiral' }), values, env);
@@ -227,7 +235,8 @@ assert.ok(years > 20 && counted > 0, `and years were said on the way, and suns o
   at(0.3, N0 + 1);
   whole();
   const { galaxy } = R.galaxyLines(V.meters(state, values, env), C.cycleAt(clock, MINUTES));
-  assert.match(galaxy ?? '', new RegExp(`FROM CYCLE ${N0} · `), `WHOLE over the turn: ${galaxy}`);
+  assert.ok(state.rung === 'cosmos' && galaxy === null, `WHOLE over the turn: out on the web, and no galaxy is named (${galaxy})`);
+  OUTS.whyGone = () => null;
 }
 // Sent on and back by hand, to the end of the stillness: held with the universe's age.
 {
