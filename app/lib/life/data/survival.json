@@ -1,0 +1,68 @@
+{
+  "dayText": "DAY {n} {time}",
+  "passOut": {
+    "ms": 10800000,
+    "wakeWith": 0.25,
+    "spillPocket": 0.5,
+    "marker": "x",
+    "lines": {
+      "faint": ["I can't... go on...","Everything's going dark...","*collapses*"],
+      "wake": ["Ugh... what happened?","I'm alive... barely.","I need food. Now."]
+    },
+    "note": "YOUR CHARACTER PASSED OUT"
+  },
+  "hunger": {
+    "drainEveryMs": 3600000,
+    "drain": 0.0167,
+    "drainOf": "full",
+    "eatBelow": 0.9,
+    "playerEatBelow": 1,
+    "npcs": true,
+    "npcSearchRadius": 320,
+    "pouchSize": 2,
+    "starvingBelow": 0.5
+  },
+  "food": {
+    "sources": {
+      "berry_bush": {"item":"berries","amount":2,"emptyTexture":"berry_bush_empty","picked":["Berries!","Found some berries!"]},
+      "apple_tree": {"item":"apple","amount":1,"emptyTexture":"tree","picked":["An apple!","Ooh, an apple."]},
+      "lake_fish": {"item":"fish","amount":1,"emptyTexture":"","workMs":4000,"picked":["Caught one!","A fish!"]}
+    },
+    "reach": 6,
+    "eatDelayMs": 1500,
+    "retryMs": 600000
+  },
+  "growth": {
+    "tickMs": 3600000,
+    "kinds": {
+      "berry_bush": {"days":1.5,"seasons":{"SPRING":0.6,"SUMMER":1,"AUTUMN":0.6,"WINTER":0.25},"soil":true,"weather":true,"shared":false},
+      "apple_tree": {"days":4,"seasons":{"SPRING":0.2,"SUMMER":0.6,"AUTUMN":1,"WINTER":0.1},"soil":true,"weather":true,"shared":false},
+      "lake_fish": {"days":2,"seasons":{"SPRING":0.9,"SUMMER":1,"AUTUMN":0.8,"WINTER":0.6},"soil":false,"weather":false,"shared":true}
+    },
+    "seasons": {
+      "hemisphere": "north",
+      "list": [{"name":"SPRING","from":"03-01"},{"name":"SUMMER","from":"06-01"},{"name":"AUTUMN","from":"09-01"},{"name":"WINTER","from":"12-01"}]
+    },
+    "soil": {"range":[0.5,1.3],"patchShare":0.5},
+    "picked": {"halfLifeDays":5,"slowBy":0.6},
+    "old": {
+      "land": {"radius":160,"birth":[1,2,3],"birthChance":0.08,"spontaneous":0.025,"witherFrom":5,"witherChance":0.3},
+      "lake": {"radius":14,"birth":[1,2,3],"birthChance":0.08,"spontaneous":0.025,"witherFrom":5,"witherChance":0.3}
+    }
+  },
+  "thoughts": {
+    "hungry": ["I'm hungry.","I need to find some food."],
+    "searching": ["I need to find some berries.","Where is all the food?"],
+    "noFood": ["There's no food anywhere...","I can't find any food."],
+    "picked": ["Food!"],
+    "ate": ["Yum.","That's better."],
+    "starving": ["I'm starving...","So hungry... so weak..."],
+    "hunt": ["Here I come, {name}!","{name} looks tasty."],
+    "huntCancelled": ["Nevermind.","Maybe later, {name}."],
+    "ateCharacter": ["Mmm, {name}.","That was {name}."],
+    "hunted": ["Wait, what are you doing?!","Stay back!","AAAH!"],
+    "eatMe": ["YES! EAT ME!","pick me pick me!","finally!!"]
+  },
+  "huntBoost": {"times":5,"ms":600},
+  "noPreyText": "NO ONE LEFT TO EAT"
+}

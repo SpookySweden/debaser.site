@@ -38,6 +38,8 @@ const PLANTS = [
   ['the darkest grains still specks', 'nightsky.ts', '+ black(x, y + 1) >= 2', '+ black(x, y + 1) >= 0'],
   ['a black disc lit through', 'nightsky.ts', '(black(x, y) === 1 &&', '(black(x, y) === 2 &&'],
   ['faint grains as dark specks on the first glow', 'nightsky.ts', 'was === 0 ? light : brighter(was, light)', 'was === 0 ? light : was'],
+  ['a trail dimming to black on a lighter page', 'draw-glow.ts', 'if (lighter && now === 0) {', 'if (false) {'],
+  ['a near-black page touched', 'draw-glow.ts', 'const lighter = Math.max(gr, gg, gb) > NEAR_BLACK * 4;', 'const lighter = true;'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.72,', '  light: 1.6,'],
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {', 'if (g === 1) return 1;\n  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {'],
   ['a cloud gone the moment you are past its edge', 'nebulae.ts', '(1 - smooth(c.r, c.r * 1.3, off))', '(off < c.r ? 1 : 0)'],
@@ -282,6 +284,27 @@ claim('the first glow shines through what is faint: no dark speck on it, and a b
   const late = Uint32Array.of(grain, 0);
   N.drawGlow(late, 2, 1, ground, ink, 0.1);
   assert.equal(late[0], grain, 'the last warmth lies behind things, as it did');
+});
+claim('a trail fading over empty sky is never darker than the page; on a near-black page it is as it was', () => {
+  const T = L.of('starfieldplus/draw-glow.ts');
+  const [brown, signal, star] = [E.pixel(48, 20, 4), E.pixel(3, 7, 5), E.pixel(200, 60, 30)];
+  const run = (ground) => {
+    let kept = T.packedOf(Uint32Array.of(star, star));
+    const shown = [];
+    for (let n = 0; n < 40; n += 1) {
+      const [into, px] = [new Uint32Array(2), Uint32Array.of(0, E.pixel(1, 1, 1))];
+      T.layPacked(kept, into, px, 0.86, (n * 0.618034) % 1, ground);
+      kept = into;
+      shown.push([...px]);
+    }
+    return shown;
+  };
+  const parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+  const lit = run(brown).map(([c]) => c);
+  assert.ok(lit[0] !== 0 && lit[39] === 0, 'it glows, and it ends');
+  for (const c of lit) if (c !== 0) parts(c).forEach((v, n) => assert.ok(v >= parts(brown)[n], `a trail (${parts(c)}) is never darker than the page (${parts(brown)})`));
+  assert.deepEqual(run(brown).map(([, c]) => c), run(0).map(([, c]) => c), 'what is drawn there now keeps its own dark');
+  assert.deepEqual(run(signal), run(0), 'on a near-black page every cell is as it was');
 });
 claim('a small galaxy is soft: several cells, none as bright as a star, never a cross', () => {
   const [w, h] = [600, 322];
