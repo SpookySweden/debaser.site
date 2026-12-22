@@ -20,6 +20,7 @@ import {
   visitedWorld,
   type Home,
 } from '../../lib/backdrops/cyclical/home-arrival';
+import { yearsAt } from '../../lib/backdrops/cyclical/cosmology';
 import { HOME_STORE } from '../../lib/backdrops/cyclical/home-store';
 import { entropyLines, fOfLifeScale, LIFE_SCALE, lifeMarks, lifeMoment, lifeParts, lifeScaleOf, showAction, shownCount, type HomeShow, type ShowCount } from '../../lib/backdrops/cyclical/home-show';
 import { LAYOUT_VERSION } from '../../lib/backdrops/cyclical/layout';
