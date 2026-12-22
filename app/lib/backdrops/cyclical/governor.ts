@@ -44,6 +44,8 @@ export type Governor = {
   /** The quiet it started with, and what a reset goes back to. */
   quietMs0: number;
   backoff: number;
+  /** The calm share a climb needs, by the rung climbed to (AUTO EVERYWHERE); not given: CALM for all. */
+  calm?: readonly number[];
   rung: number;
   /** When the open window began, -1 before the first frame. */
   from: number;
@@ -59,7 +61,7 @@ export type Governor = {
   last: number;
 };
 
-export type GovernorOpts = { rungs: number; budgetMs: number; window: number; least: number; quietMs: number; backoff: number };
+export type GovernorOpts = { rungs: number; budgetMs: number; window: number; least: number; quietMs: number; backoff: number; calm?: readonly number[] };
 
 /** Today's AUTO: three rungs (HIGH, MEDIUM, LOW), 8 ms, a 5 s window, 5 frames at least, a minute of quiet. */
 export const DEFAULTS: GovernorOpts = { rungs: 3, budgetMs: 8, window: 5_000, least: 5, quietMs: 60_000, backoff: 2 };
@@ -74,6 +76,7 @@ export function newGovernor(opts?: Partial<GovernorOpts>): Governor {
     quietMs: o.quietMs,
     quietMs0: o.quietMs,
     backoff: o.backoff,
+    ...(o.calm === undefined ? {} : { calm: [...o.calm] }),
     rung: 0,
     from: -1,
     n: 0,
@@ -129,7 +132,7 @@ function decide(g: Governor, nowMs: number): number | null {
     g.rung += 1;
     return g.rung;
   }
-  if (med <= g.budgetMs * CALM) {
+  if (med <= g.budgetMs * (g.calm?.[Math.max(0, g.rung - 1)] ?? CALM)) {
     if (g.calmFrom < 0) g.calmFrom = g.from;
     if (g.rung > 0 && nowMs - g.calmFrom >= g.quietMs) {
       g.rung -= 1;

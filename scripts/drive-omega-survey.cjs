@@ -96,7 +96,7 @@ async function openSandbox(page) {
   await sleep(1200);
 }
 
-/** Motion off: W fades one still into the other, and back to the very same one. */
+/** Motion off: W fades one still into the other, and back to the same place. (Each still is of its own moment since SMOOTH ROLLS, 2026-12-22, and drawn a frame after what asked for it.) */
 async function calm(browser) {
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, reducedMotion: 'reduce' });
   await context.addInitScript(() => {
@@ -110,26 +110,60 @@ async function calm(browser) {
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
   await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
   await sleep(3000);
-  const picture = () => page.evaluate(() => {
+  const picture = (name) => page.evaluate((as) => {
     const all = [...document.querySelectorAll('.backdrop-canvas')];
     const own = all.find((each) => each.dataset.fading === undefined);
     const { data } = own.getContext('2d').getImageData(0, 0, own.width, own.height);
-    let sum = 0;
-    for (let i = 0; i < data.length; i += 1) sum = (Math.imul(sum, 31) + data[i]) | 0;
-    return { sum, fading: all.length - 1 };
-  });
-  const press = async () => {
+    (window.stills ??= {})[as] = new Uint32Array(data.slice().buffer);
+    return { fading: all.length - 1 };
+  }, name);
+  /** The share of the cells lit in either picture that differ. */
+  const differ = (a, b) => page.evaluate(([one, two]) => {
+    const [p, q] = [window.stills[one], window.stills[two]];
+    const ground = p[0];
+    let [lit, off] = [0, 0];
+    for (let i = 0; i < p.length; i += 1) { if (p[i] !== ground || q[i] !== ground) lit += 1; if (p[i] !== q[i]) off += 1; }
+    return off / Math.max(1, lit);
+  }, [a, b]);
+  /** Of all shifts to 4 cells, the one that lays `a` on `b` best (lit cells only), and how many lit cells there are: the camera's place, by the picture itself. */
+  const shift = (a, b) => page.evaluate(([one, two]) => {
+    const w = [...document.querySelectorAll('.backdrop-canvas')].find((each) => each.dataset.fading === undefined).width;
+    const [p, q] = [window.stills[one], window.stills[two]];
+    const h = p.length / w;
+    const ground = p[0];
+    let best = { n: -1 };
+    let lit = 0;
+    for (let i = 0; i < p.length; i += 1) if (p[i] !== ground) lit += 1;
+    for (let dy = -4; dy <= 4; dy += 1) for (let dx = -4; dx <= 4; dx += 1) {
+      let n = 0;
+      for (let y = 8; y < h - 8; y += 1) for (let x = 8; x < w - 8; x += 1) if (p[y * w + x] !== ground && q[(y + dy) * w + x + dx] === p[y * w + x]) n += 1;
+      if (n > best.n) best = { n, dx, dy };
+    }
+    return { ...best, lit };
+  }, [a, b]);
+  /** How much of the universe the corner says is in view (billions of light-years): the zoom, by its own number. */
+  const inView = () => page.evaluate(() => { const said = document.querySelector('[data-cyclical-width]')?.innerText ?? ''; const at = /(?:IN VIEW|ALL) ([\d.]+) ?(MILLION|BILLION)?/.exec(said); return at === null ? null : Number(at[1]) / (at[2] === 'MILLION' ? 1000 : 1); });
+  const press = async (name) => {
     await page.evaluate(() => document.activeElement?.blur?.());
     await page.keyboard.press('w');
-    return picture();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    return picture(name);
   };
-  const before = await picture();
-  const there = await press();
-  say(there.sum !== before.sum && there.fading === 1, `motion off: W shows the whole of it, the picture before fading over it (${there.fading})`);
+  // (Rolled in first: OMEGA opens as far out as the wheel goes, which on this window is nearly the whole already.)
+  await page.mouse.move(WIDE / 2, TALL / 2);
+  for (let k = 0; k < 6; k += 1) { await page.mouse.wheel(0, -100); await sleep(120); }
   await sleep(1200);
-  say((await picture()).fading === 0, 'and gone');
-  const back = await press();
-  say(back.sum === before.sum, 'and W again is the very same still');
+  await picture('before');
+  const viewWas = await inView();
+  const there = await press('there');
+  const far = await differ('before', 'there');
+  say(far > 0.5 && there.fading === 1, `motion off: W shows the whole of it (${(far * 100).toFixed(0)}% of its cells differ), the picture before fading over it (${there.fading})`);
+  await sleep(1200);
+  say((await picture('after')).fading === 0, 'and gone');
+  await press('back');
+  const fit = await shift('before', 'back');
+  const viewIs = await inView();
+  say(fit.dx === 0 && fit.dy === 0 && fit.lit > 200 && viewWas !== null && Math.abs(viewIs - viewWas) <= Math.max(1, viewWas * 0.03), `and W again is the same place a few seconds on: the picture lies on the one left without moving (${fit.dx}, ${fit.dy}; ${fit.n} of ${fit.lit} lit cells the same), and as much is in view (${viewWas}, ${viewIs} BILLION LY)`);
   await context.close();
 }
 

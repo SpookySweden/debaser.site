@@ -141,7 +141,7 @@ function shot(p, on, frames = 24) {
   p.ms = Number(process.hrtime.bigint() - t) / 5e6;
   return Uint32Array.from(p.px, (c) => (c === 0 ? GROUND : c));
 }
-module.exports = { ground, airy, SCENES, shot, png, into, stand, near, best, worldOf, flat, L, LAW, W, H };
+module.exports = { ground, airy, SCENES, shot, png, into, stand, near, best, worldOf, flat, L, LAW, W, H, E, palette, GROUND };
 if (require.main === module) {
   const [out, name] = process.argv.slice(2);
   if (name === '--list' || SCENES[name] === undefined) { console.log(Object.keys(SCENES).join(' ')); process.exit(0); }

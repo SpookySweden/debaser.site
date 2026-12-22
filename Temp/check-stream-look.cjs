@@ -207,8 +207,10 @@ facts.push('3: no grain within a cell of the disc at four sizes; a far galaxy wr
     for (let i = 0; i < px.length; i += 1) if (px[i] !== 0 && Math.hypot((i % SCREEN.w) - SCREEN.w / 2, Math.floor(i / SCREEN.w) - SCREEN.h / 2) <= d + 1) must(false, '7: a grain on a real hole');
   }
   // 7b: the cap keeps the soonest of the holes that SHOW, not of the universe: look at a hole none of whose galaxies is among the soonest MOST
-  {
-    const cycle = R.makeCycle(0, 211, { detail: 'low' });
+  // (The first cycle from 211 that has such a hole: which one goes by the galaxies' lives.)
+  let looked = false;
+  for (let n = 211; n < 231 && !looked; n += 1) {
+    const cycle = R.makeCycle(0, n, { detail: 'low' });
     const f = 0.7;
     const state = R.stateAt(cycle, f);
     const due = [];
@@ -221,6 +223,8 @@ facts.push('3: no grain within a cell of the disc at four sizes; a far galaxy wr
     const mine = new Map();
     for (const d of due) if (!soonest.has(d.k)) mine.set(d.k, (mine.get(d.k) ?? 0) + 1);
     const pick = [...mine.entries()].filter(([, c]) => c >= 3).sort((x, y) => y[1] - x[1])[0];
+    if (pick === undefined && n < 230) continue;
+    looked = true;
     must(due.length > SL.MOST * 3 && pick !== undefined, `7b: needs far more than ${SL.MOST} streams due (${due.length}) and a hole outside the soonest`);
     const k = pick[0];
     const s = 1000;

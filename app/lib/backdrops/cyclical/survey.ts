@@ -7,6 +7,7 @@ import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { OPENING, shownScale } from './darkmatter';
+import { AUTO_DOTS } from './auto-near';
 import { climb, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
@@ -322,7 +323,8 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     settleAt(survey, cosmos);
     return;
   }
-  survey.at += 1;
+  // (Motion off: no way there, only the place.)
+  survey.at = env.still === true ? survey.steps : survey.at + 1;
   if (survey.at >= survey.steps) {
     if (survey.mode === 'out') {
       settle(survey, cosmos);
@@ -568,7 +570,9 @@ export const surveyEngine: Engine<OmegaState> = {
   meters: (state, values, env) => {
     if (!SURVEYS.has(state)) return omegaEngine.meters?.(state, values, env) ?? [];
     const web = onWeb(state, () => omegaEngine.meters?.(state, values, env) ?? []);
-    return [...web, { id: SURVEY_ACTION, label: 'SURVEY', value: surveying(state) ? 1 : 0, most: 1, quiet: true }];
+    // (AUTO's bigger dots are the place's you left: not the chart's, and asked for again once you are back, not on the way. The way out keeps them.)
+    const own = SURVEYS.get(state)?.mode === 'out' ? web : web.filter((each) => each.id !== AUTO_DOTS);
+    return [...own, { id: SURVEY_ACTION, label: 'SURVEY', value: surveying(state) ? 1 : 0, most: 1, quiet: true }];
   },
   marks: (state, values, env) => {
     const survey = SURVEYS.get(state);
