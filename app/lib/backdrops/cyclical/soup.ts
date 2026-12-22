@@ -374,17 +374,19 @@ export function turnOf(ink: number): number {
   return t - Math.floor(t);
 }
 
-/** The soup's own light as it cools, `c`: 0 pearl, 1 cream, 2 gold, 3 orange, 4 ember: its hottest and its coolest. (Shade is a deeper colour, never a dimmed white: that goes khaki.) */
+/** The soup's own light as it cools, `c`: 0 pearl, 1 blush, 2 cream, 3 gold, 4 orange, 5 ember: its hottest and its coolest. (Shade is a deeper colour, never a dimmed white: that goes khaki.) */
 function heat(palette: Palette, c: number): [number, number, number] {
   const d = (name: Name): number => dye(palette, name);
   const stops: [number, number, number][] = [
-    [mix(d('vellum'), d('moon-ink'), 0.85), mix(mix(d('moon-ink'), d('light-blue'), 0.42), d('royal-blue'), 0.17), mix(d('daffodil'), d('tangerine'), 0.3)],
+    [mix(d('vellum'), d('moon-ink'), 0.6), mix(mix(d('moon-ink'), d('light-blue'), 0.36), d('orchid'), 0.1), mix(d('daffodil'), d('tangerine'), 0.3)],
+    // (Through a blush: straight from the pearl's cool shade to the cream's warm one is mud.)
+    [mix(d('vellum'), d('moon-ink'), 0.4), mix(d('moon-ink'), d('salmon'), 0.45), mix(d('daffodil'), d('tangerine'), 0.3)],
     [mix(mix(d('sepia-paper'), d('daffodil'), 0.12), d('tangerine'), 0.13), mix(mix(d('tangerine'), d('daffodil'), 0.1), d('moon-ink'), 0.2), mix(d('daffodil'), d('tangerine'), 0.3)],
     [mix(mix(d('daffodil'), d('tangerine'), 0.4), d('vellum'), 0.35), mix(d('tangerine'), d('light-red'), 0.3), d('daffodil')],
     [mix(d('tangerine'), d('daffodil'), 0.3), mix(d('light-red'), d('deep-red'), 0.5), d('daffodil')],
     [mix(d('light-red'), d('deep-red'), 0.45), mix(d('deep-red'), d('nigrosine'), 0.45), d('daffodil')],
   ];
-  const k = Math.min(3, Math.floor(c));
+  const k = Math.min(stops.length - 2, Math.floor(c));
   return [0, 1, 2].map((n) => mix(stops[k][n], stops[k + 1][n], c - k)) as [number, number, number];
 }
 
@@ -495,7 +497,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
       }
       twoFields(soup, soup.knotRe, soup.knotIm, web, soup.spread);
       const gathers = 0.5 * ease(went);
-      for (let i = 0; i < SIZE; i += 1) web[i] = 0.52 + 0.56 * (held(loud * web[i]) - gathers * held(Math.max(0, soup.spread[i]) * 0.55));
+      for (let i = 0; i < SIZE; i += 1) web[i] = 0.57 + 0.56 * (held(loud * web[i]) - gathers * held(Math.max(0, soup.spread[i]) * 0.55));
     }
     /* The beads: bound in each bubble, drawn in, a quarter of them joined by fours. */
     const formed = along(f, SOUP.elements);
@@ -524,14 +526,14 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         }
       }
       if (!sounding) for (let i = 0; i < SIZE; i += 1) web[i] = 0.1 + 0.8 * beads[i];
-      else for (let i = 0; i < SIZE; i += 1) web[i] += (beads[i] * 0.8 - 0.42) * fades;
+      else for (let i = 0; i < SIZE; i += 1) web[i] += (beads[i] * 0.8 - 0.47) * fades;
     }
   }
 
   /* The inks of the moment. */
-  const cooled = 1.0 * through(f, [0.0718, 0.0748]) + 1.0 * through(f, [0.0742, 0.077]) + 1.0 * through(f, [0.0764, 0.0787]) + 1.0 * along(f, [0.0787, 0.082]);
+  const cooled = through(f, [0.0708, 0.0733]) + through(f, [0.0726, 0.0749]) + through(f, [0.0743, 0.077]) + through(f, [0.0764, 0.0787]) + along(f, [0.0787, 0.082]);
   const thins = through(f, SOUP.clear);
-  const [hot, cool, honey] = heat(palette, Math.min(4, cooled));
+  const [hot, cool, honey] = heat(palette, Math.min(5, cooled));
   for (let k = 0; k < TONES; k += 1) {
     const tone = mix(cool, hot, k / (TONES - 1));
     for (let g = 0; g < GOLDS; g += 1) pearl[k * GOLDS + g] = mix(ground, mix(tone, honey, g * 0.12), 1 - thins);
