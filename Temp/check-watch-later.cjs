@@ -1,7 +1,7 @@
 /*
  * WATCH LATER (SPEC-bring-your-history.md, step 2): the keeping rules, a saved line becoming a MEDIA card again, the mock site's copy
  * and the account's table asked the same way, and the wiring (the key on the cards, the list on MEDIA and in its window, /privacy).
- *   npx tsc app/lib/watch-later/later.ts app/lib/watch-later/repository.ts app/lib/watch-later/store.ts app/lib/web/row-addresses.ts app/lib/web/bridges.ts --rootDir app/lib --outDir Temp/watch-later-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/watch-later/later.ts app/lib/watch-later/repository.ts app/lib/watch-later/store.ts app/lib/watch-later/play-all.ts app/lib/watch-later/finished.ts app/lib/web/row-addresses.ts app/lib/web/bridges.ts --rootDir app/lib --outDir Temp/watch-later-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *   node Temp/check-watch-later.cjs
  *
  * - a video saved by hand and the same one from YouTube's file are one line; a sign-in, bank or http page is never kept
