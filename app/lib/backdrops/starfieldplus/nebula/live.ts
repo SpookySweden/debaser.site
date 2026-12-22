@@ -258,7 +258,17 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   }
   ask(order, thread, how, cone);
   Object.assign(NEBULAE_SEEN, { clouds: order.length, drawn, cells, bytes, waited: order.filter((c) => c.ahead && c.cells > SPECK && c.shown === null).length });
+  tell(order);
   return true;
+}
+
+/** The drive's window (as STARFIELDPLUS's `__debaserDriveSeen`): what the last picture did, and where the largest cloud lies (radians to the right, and up). Nothing without the drive. */
+function tell(order: readonly Cloud[]): void {
+  const seen = (globalThis as Record<string, unknown>).__debaserDriveSeen as Record<string, unknown> | undefined;
+  if (seen === undefined) return;
+  const most = order.reduce<Cloud | null>((best, c) => (c.stood.making.kind !== 'dark' && c.here && (best === null || c.cells > best.cells) ? c : best), null);
+  const e = most?.e;
+  seen.nebulae = { ...NEBULAE_SEEN, most: most === null || e === undefined ? null : { name: most.stood.name, age: most.stood.age, off: most.off, cells: most.cells, side: most.shown?.a.side ?? 0, dots: most.shown?.a.dots ?? 0, right: Math.atan2(-(e.x * e.rx + e.y * e.ry + e.z * e.rz), -(e.x * e.fx + e.y * e.fy + e.z * e.fz)), up: Math.asin(Math.max(-1, Math.min(1, -e.y / Math.max(1e-6, most.off)))) - Math.asin(e.fy) } };
 }
 
 function layPair(pixels: Uint32Array, w: number, h: number, c: Cloud, p: Pair, least: number, most: number): number {
