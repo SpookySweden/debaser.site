@@ -67,7 +67,8 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
   if (w.kind !== 'eye') {
     const green = commonest(GREEN, count);
     const dry = commonest(DRY, count);
-    const cold = commonest(COLD, count);
+    // (Snow's own ink for all of the cold, whichever there is more of: the one made for his eyes, palette.ts SOFT.)
+    const cold = BIOME.SNOW;
     const low = green >= 0 && (dry < 0 || count[green] >= count[dry]) ? green : dry;
     const take = (to: number, from: number): void => {
       for (let n = 0; n < TONES; n += 1) out[to * TONES + n] = pal[from * TONES + n];
@@ -83,7 +84,7 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     // Two of water: the open sea one ink, the shallows (and rivers and lakes) the other.
     for (const half of [0, BIOMES]) take(BIOME.DEEP + half, BIOME.SEA);
     // (And its ice, on land or water, one white: a frozen sea is only a water of its own on a world frozen over.)
-    if (w.kind !== 'ice') for (const half of [0, BIOMES]) take(BIOME.SEA_ICE + half, cold >= 0 ? cold : BIOME.ICE);
+    if (w.kind !== 'ice') for (const half of [0, BIOMES]) take(BIOME.SEA_ICE + half, cold);
   }
   const blue = palette['royal-blue'] ?? out[BIOME.SEA * TONES + 2];
   for (let b = 0; b < BIOMES * 2; b += 1) {
@@ -99,9 +100,9 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     // The tones in strong steps: a shaded face, the ground lying level, a face to the sun.
     const base = out[k + 2];
     out[k + 1] = mix(out[k + 1], shade(base, 0.54), 0.7);
-    out[k + 2] = shade(base, COLD_ALL.has(kind) ? 0.89 : 0.86);
-    // (Snow and ice are held under white, for his eyes: palette.ts SOFT. Their lit tones stay where that puts them.)
+    // (Snow and ice are held under white, for his eyes: palette.ts SOFT. Their level and lit tones stay where that puts them.)
     if (COLD_ALL.has(kind)) continue;
+    out[k + 2] = shade(base, 0.86);
     out[k + 3] = mix(out[k + 3], white, 0.12);
     out[k + 4] = mix(out[k + 4], white, 0.34);
   }

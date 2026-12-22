@@ -110,7 +110,9 @@ function look(ts, w, high, sunUp, tints, ground = T.BIOME.SNOW) {
   for (let n = 0; n < 40; n += 1) {
     px.fill(0);
     const view = { cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: l[0], ly: l[1], lz: l[2], spin: 0.9, tilt: 0.2, colour: tints[0], sun: tints[1], airHeight: 0.04, palette, clock: 100, manmade: false, fog: false, weather: null, bakeMs: 1e6, camera: basis, fovHalf: low ? 0.4 : 0.25 };
-    const done = T.terrainDraw(ts, w, px, W, H, view).wanted === 0;
+    // (Done once a draw bakes nothing new either: ground baked in the very last draw had not been made snow yet.)
+    const drew = T.terrainDraw(ts, w, px, W, H, view);
+    const done = drew.wanted === 0 && drew.baked === 0;
     const seen = ts.seen.get(w.key);
     const walk = (t) => {
       t.biome?.fill(ground);

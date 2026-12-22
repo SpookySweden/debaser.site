@@ -8,8 +8,8 @@
 //   FLOW    between two of the climate's steps the clouds go evenly: seen from close, no picture's clouds go more than a tenth farther than the middle one's
 //   INKS    at most four land colours (all ice one of them) and two of water in view (a colour that covers 3% of the land or the water; its tones are one colour)
 //   STEPS   a face to the sun, level ground and a face from it are clearly apart: each land colour's shaded tone at most 0.72 of the level one's lightness,
-//           its lit one at least 1.14 of it
-//   CLOUD   the clouds look as they did (Luke: "the clouds actually look okay"): of the cells that are cloud with the switch off, 95% or more are the same pixel with it on (the rest: the haze over them a shade off)
+//           its lit one at least 1.14 of it (snow and ice aside, whose lit side is held under white for his eyes: check-terrain-snow.cjs)
+//   CLOUD   the clouds look as they did (Luke: "the clouds actually look okay"): of the cells their cover makes cloud, 95% or more are the same pixel with the switch on as off
 //   SNOW    sunlit snow and ice near the ground stay under white (0.82 of its light), and no land's brightest tone is over 0.9 there: never a screen of near-white
 //   SHADOW  a cloud's shadow falls on the sea as on the land, and is still there close in (1.05), where main had lost nearly all of it
 //   KEEPS   one colour all the way down: the ground's mean colour just over and just under where the close look comes in (0.045 radii) is the same (5 of 255)
@@ -29,8 +29,8 @@ const PLANTS = [
   { n: 3, red: 'MOVES', what: 'the samples farther apart while the view moves', at: [[G, 'disc > BIG_SCREEN && (read || (ts.rest?.fast ?? 0) > 0)', 'disc > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0']] },
   { n: 4, red: 'FLOW', what: 'the weather jumps ten times a second', at: [[G, 'const flowing = read && now.weather !== null ?', 'const flowing = false && now.weather !== null ?']] },
   { n: 5, red: 'INKS', what: 'every kind its own colour', at: [[G, 'fourInks(w, huedPaletteOf(w, v.palette, inks, near), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255))', 'huedPaletteOf(w, v.palette, inks, near)']] },
-  { n: 6, red: 'STEPS', what: 'the tones left as close as they were', at: [['read.ts', 'out[k + 2] = shade(base, COLD_ALL.has(kind) ? 0.89 : 0.86);', 'out[k + 2] = base;']] },
-  { n: 7, red: 'CLOUD', what: "a cloud's edge loses its dots", at: [[G, 'if (cover * 4.5 > bayer) {\n      const c = cloudInk', 'if (cover * 4.5 > 0.5) {\n      const c = cloudInk']] },
+  { n: 6, red: 'STEPS', what: 'the tones left as close as they were', at: [['read.ts', 'out[k + 2] = shade(base, 0.86);', 'out[k + 2] = base;']] },
+  { n: 7, red: 'CLOUD', what: "a cloud is drawn in another colour", at: [[G, 'if (mu > CLOUD_LIT) return cloudLit;', 'if (mu > CLOUD_LIT) return cloudShade;']] },
   { n: 8, red: 'SHADOW', what: 'no shadow of a cloud', at: [[G, 'shade > SHADOW_FROM && mu > 0) dim(', 'shade > 9) dim(']] },
   { n: 9, red: 'KEEPS', what: "the close ground drops its world's own colour", at: [[G, 'if (read && sHued[s] > 0.5) sUnder[s] = biomeUnder(sUnder[s]);', '']] },
   { n: 11, red: 'SNOW', what: 'snow lightened toward white like any other ground', at: [['read.ts', 'if (COLD_ALL.has(kind)) continue;', '']] },
@@ -132,6 +132,8 @@ if (process.argv.includes('--plants')) {
       if (b === 255 || b % 27 <= 3 || b % 27 === L.G_BIOME.LAVA) continue;
       const t = [1, 2, 3].map((n) => lum(pal[b * 5 + n]));
       dark = Math.max(dark, t[0] / t[1]);
+      // (Snow and ice: their lit side is held under white, check-terrain-snow.cjs.)
+      if ([L.G_BIOME.SNOW, L.G_BIOME.ICE, L.G_BIOME.SEA_ICE].includes(b % 27)) continue;
       lit = Math.min(lit, t[2] / t[1]);
     }
     claim('STEPS', dark <= 0.72 && lit >= 1.14, `a shaded face at most ${dark.toFixed(2)} of level ground's lightness, a lit one at least ${lit.toFixed(2)}`);
@@ -155,14 +157,21 @@ if (process.argv.includes('--plants')) {
         fly(L, { kind, nth, away, path: 'still', frames: 1, W: 384, H: 216 }, (f) => { got = { px: f.px.slice(), cloud: f.probe.sCloud.slice(), biome: f.probe.sBiome.slice(), at: { ...f.probe.PROBE_AT } }; });
         return got;
       });
-      const bare = [false, true].map((on) => { let got = null; L.FIN.READ.on = on; fly(L, { kind, nth, away, path: 'still', frames: 1, W: 384, H: 216, clouds: false }, (f) => { got = f.px.slice(); }); return got; });
       L.FIN.READ.on = true;
       const [a, b] = drawn;
       let cloud = 0;
       let same = 0;
+      const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      const { SN, GW } = a.at;
+      if (SN !== b.at.SN) ok = false;
       for (let i = 0; i < a.px.length; i += 1) {
-        // (A cell of cloud with the switch off: changed by the clouds, and lighter for it, which no shadow makes it.)
-        if (a.px[i] === bare[0][i] || lum(a.px[i]) < lum(bare[0][i]) + 8) continue;
+        // (A cell of cloud, by the cover over the four samples round it.)
+        const [x, y] = [i % 384, (i / 384) | 0];
+        const s = ((y / SN) | 0) * GW + ((x / SN) | 0);
+        if ([s, s + 1, s + GW, s + GW + 1].some((k) => a.biome[k] === 255)) continue;
+        const [u, v] = [(x % SN) / SN, (y % SN) / SN];
+        const cover = (a.cloud[s] * (1 - u) + a.cloud[s + 1] * u) * (1 - v) + (a.cloud[s + GW] * (1 - u) + a.cloud[s + GW + 1] * u) * v;
+        if (cover * 4.5 <= (bayer[(x & 3) + ((y & 3) << 2)] + 0.5) / 16) continue;
         cloud += 1;
         if (far(a.px[i], b.px[i]) < 4) same += 1;
       }

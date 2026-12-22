@@ -1982,7 +1982,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       if (weather !== null && (!cloudCoarse || ((gi | gj) & 1) === 0)) {
         cover = cloudAt(weather, detail, qx, qy, qz, sunLon, drift) - closeIn * 0.8;
         fury = STORM[0];
-        if (read) sShade[s] = sunward(weather, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift) - closeIn * 0.8;
+        // (TERRAIN READABLE: a shadow is soft, so at every other sample each way; the ones between are the middle of those beside them.)
+        if (read && ((gi | gj) & 1) === 0) sShade[s] = sunward(weather, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift) - closeIn * 0.8;
       }
       // The haze between the camera and here: thicker toward the limb (a longer path), as bright as the sun lights it.
       let part = 0;
@@ -2043,7 +2044,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   for (let gj = row0; gj < row1; gj += 1) sampleRow(gj);
   if (deck !== null && ends) deckBetween(GW, GH);
   // (The clouds of the samples between: along the rows first, then the rows between.)
-  if (cloudCoarse && weather !== null && ends) {
+  if ((cloudCoarse || read) && weather !== null && ends) {
     const betweenRow = (gj: number): void => {
       const down = (gj & 1) === 1;
       for (let gi = down ? 0 : 1; gi < GW; gi += down ? 1 : 2) {
@@ -2055,13 +2056,17 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const c = s + (across ? 1 : 0) - (down ? GW : 0);
         const d = s - (across ? 1 : 0) + (down ? GW : 0);
         if ((across && gi + 1 >= GW) || (down && gj + 1 >= GH) || sBiome[a] === OFF || sBiome[b] === OFF || sBiome[c] === OFF || sBiome[d] === OFF) {
-          sCloud[s] = cloudAt(weather, detail, sQx[s], sQy[s], sQz[s], sunLon, drift) - closeIn * 0.8;
-          sStorm[s] = STORM[0];
+          if (cloudCoarse) {
+            sCloud[s] = cloudAt(weather, detail, sQx[s], sQy[s], sQz[s], sunLon, drift) - closeIn * 0.8;
+            sStorm[s] = STORM[0];
+          }
           if (read) sShade[s] = sunward(weather, detail, sQx[s], sQy[s], sQz[s], Px, Py, Pz, sMu[s], sunLon, drift) - closeIn * 0.8;
         } else {
           if (read) sShade[s] = (sShade[a] + sShade[b] + sShade[c] + sShade[d]) * 0.25;
-          sCloud[s] = (sCloud[a] + sCloud[b] + sCloud[c] + sCloud[d]) * 0.25;
-          sStorm[s] = (sStorm[a] + sStorm[b] + sStorm[c] + sStorm[d]) * 0.25;
+          if (cloudCoarse) {
+            sCloud[s] = (sCloud[a] + sCloud[b] + sCloud[c] + sCloud[d]) * 0.25;
+            sStorm[s] = (sStorm[a] + sStorm[b] + sStorm[c] + sStorm[d]) * 0.25;
+          }
         }
       }
     };
@@ -2816,16 +2821,16 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const from = pixels[i];
     pixels[i] = (0xff000000 | ((((from & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((from & 0xff00) * k) >>> 8) & 0xff00)) >>> 0;
   };
-  /** A cloud's colour at a cell: lit tops by day, the dusk's warmth along the line into night, faint by night; a storm darker (as `general` has them). */
-  const cloudInk = (cover: number, mu: number, fury: number, bayer: number): number => {
+  /** A cloud's colour at a cell: lit tops by day, the dusk's warmth along the line into night, faint by night; a storm darker (as the ground's own blocks had them). */
+  const cloudInk = (mu: number, fury: number, bayer: number): number => {
     if (fury > 0.05 && bayer < fury * 1.2) return mu > 0.05 ? stormCol : cloudNight;
-    if (mu > CLOUD_LIT) return cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
+    if (mu > CLOUD_LIT) return cloudLit;
     if (mu > 0) return bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
     return bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
   };
   const cloudCell = (i: number, bayer: number, cover: number, shade: number, mu: number, fury: number, sky: number, part: number): void => {
     if (cover * 4.5 > bayer) {
-      const c = cloudInk(cover, mu, fury, bayer);
+      const c = cloudInk(mu, fury, bayer);
       pixels[i] = part < 0.04 ? c : blend(c, sky, part);
     } else if (cover <= 0 && shade > SHADOW_FROM && mu > 0) dim(i, shade < SHADOW_WHOLE ? shadowHalf : shadowFull);
     // (None in the soft edge of a cloud: seen between its dots, which stand on the screen, it flickered as the view moved.)
@@ -2884,6 +2889,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // Speed E3 (exact): the slow grain's two reads at a block's right-hand corners are the next block's left-hand ones (same corner, same scale g0):
   // kept here, with the corner's place, and used again when the next block starts there. (Only the blend by `rise` is its own.)
   let kG0 = 0;
+  let kS0 = -1;
+  let kL0 = 0;
+  let kL1 = 0;
   let kU0 = 0;
   let kV0 = 0;
   let kU1 = 0;
@@ -2937,7 +2945,28 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     let sl10 = 0;
     let sl01 = 0;
     let sl11 = 0;
-    if (eight) {
+    if (read && (rise <= 0 || rise >= 1)) {
+      // (TERRAIN READABLE: where one scale of the grain is read alone, its slow one alone too.)
+      const at = g0 * (rise <= 0 ? 0.125 : 0.25);
+      const lift = GRAIN_LIFT * (rise <= 0 ? 0.125 : 0.25);
+      if (at === kS0 && u00 === kU0 && v00 === kV0 && sGu[s01] === kU1 && sGv[s01] === kV1) {
+        sl00 = kL0;
+        sl01 = kL1;
+      } else {
+        sl00 = 0.5 * grainAt(u00 * at + lift, v00 * at + lift);
+        sl01 = 0.5 * grainAt(sGu[s01] * at + lift, sGv[s01] * at + lift);
+      }
+      sl10 = 0.5 * grainAt(sGu[s10] * at + lift, sGv[s10] * at + lift);
+      sl11 = 0.5 * grainAt(sGu[s11] * at + lift, sGv[s11] * at + lift);
+      kG0 = -1;
+      kS0 = at;
+      kU0 = sGu[s10];
+      kV0 = sGv[s10];
+      kU1 = sGu[s11];
+      kV1 = sGv[s11];
+      kL0 = sl10;
+      kL1 = sl11;
+    } else if (eight) {
       const lift = GRAIN_LIFT * 0.125;
       const lift4 = GRAIN_LIFT * 0.25;
       const u01 = sGu[s01];
@@ -2966,6 +2995,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const a11 = grainAt(u11 * g0 * 0.125 + lift, v11 * g0 * 0.125 + lift);
       const b11 = grainAt(u11 * g0 * 0.25 + lift4, v11 * g0 * 0.25 + lift4);
       kG0 = g0;
+      kS0 = -1;
       kU0 = u10;
       kV0 = v10;
       kU1 = u11;
