@@ -71,7 +71,11 @@ class Resting extends Error {
     super('RESTING');
   }
 }
-const isDown = (error: unknown): boolean => !(error instanceof AnySiteRefusal) || /TOO LONG|DID NOT ANSWER|STOPPED|WHERE IT IS/.test(error.message);
+/** No answer, or the site's own trouble (a 5xx page): no verdict on the item. */
+const isDown = (error: unknown): boolean => !(error instanceof AnySiteRefusal) || (error.status !== undefined && error.status >= 500) || /TOO LONG|DID NOT ANSWER|STOPPED|WHERE IT IS/.test(error.message);
+/** An answer that will be the same tomorrow (a 400 or a 410, a file too large, not JSON): it is a verdict, and spends a look. */
+const permanent = (error: unknown): boolean =>
+  error instanceof SafeFetchError && !(error instanceof AnySiteRefusal) && ((error.status !== undefined && error.status < 500 && !REFUSALS.includes(error.status)) || /too large|not JSON|unexpected response shape|no body|host not allowed|redirect/.test(error.message));
 /** The methods that look things up by id at a source's own API: their failures are no verdict on the item. */
 const BY_ID: ReadonlySet<Method> = new Set<Method>(['peertube', 'tvmaze', 'tmdb', 'book']);
 
@@ -96,9 +100,20 @@ export function createHelper(deps: HelperDeps) {
 
   const open = (): Promise<PictureStore | null> =>
     (opening ??= openStore(deps.dir, now).then(
-      (opened) => (store = opened),
+      (opened) => {
+        // The sites that said no today are still resting after a rebuild.
+        for (const [host, until] of opened.rests) blocked.set(host, until);
+        return (store = opened);
+      },
       () => null,
     ));
+
+  /** A site said no: it rests for a day, here and in the folder. */
+  function block(host: string): void {
+    const until = now() + DAY;
+    blocked.set(host, until);
+    if (store !== null) void store.rest(host, until).catch(() => undefined);
+  }
 
   const due = (note: Note | undefined): boolean => note === undefined || (note.key === undefined && note.next !== null && note.next !== undefined && note.next <= now());
 
@@ -132,7 +147,7 @@ export function createHelper(deps: HelperDeps) {
     try {
       return await safeFetchJson(url, options);
     } catch (error) {
-      if (error instanceof SafeFetchError && error.status !== undefined && REFUSALS.includes(error.status)) blocked.set(host, now() + DAY);
+      if (error instanceof SafeFetchError && error.status !== undefined && REFUSALS.includes(error.status)) block(host);
       throw error;
     }
   }
@@ -140,10 +155,12 @@ export function createHelper(deps: HelperDeps) {
     if (deps.way === null || store === null) return null;
     const answer = await safeFetchAnySite(address, { way: deps.way, accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8', maxBytes: PICTURE_BYTES, timeoutMs: TIMEOUT_MS, maxRedirects: REDIRECTS, types: PICTURE_TYPES, refuses }).catch((error) => {
       // A site that says no usually does it in a web page, which is refused as no picture, with its status.
-      if (error instanceof SafeFetchError && error.status !== undefined && REFUSALS.includes(error.status)) blocked.set(hostOf(address), now() + DAY);
+      if (error instanceof SafeFetchError && error.status !== undefined && REFUSALS.includes(error.status)) block(hostOf(address));
       throw error;
     });
-    if (REFUSALS.includes(answer.status)) blocked.set(hostOf(address), now() + DAY);
+    if (REFUSALS.includes(answer.status)) block(hostOf(address));
+    // The site's own trouble: it did not answer, which is no verdict on the picture.
+    if (answer.status >= 500) throw new AnySiteRefusal('THE SOURCE DID NOT ANSWER', answer.status);
     const copy = answer.status === 200 ? await keepable(answer.body, wave) : null;
     return copy === null ? null : store.put(copy);
   }
@@ -268,6 +285,7 @@ export function createHelper(deps: HelperDeps) {
     if (!BY_ID.has(method)) return failed(error);
     if (error instanceof Resting) return { wait: error.ms };
     if (error instanceof SafeFetchError && !(error instanceof AnySiteRefusal) && error.status !== undefined && REFUSALS.includes(error.status)) return { wait: DAY };
+    if (permanent(error)) return { again: SOURCE_NONE_AGAIN };
     return isDown(error) ? { wait: HOUR } : { again: [] };
   }
 
@@ -315,10 +333,10 @@ export function createHelper(deps: HelperDeps) {
         for (const rest of group.slice(at)) if (!waiting.has(rest.id)) waiting.set(rest.id, rest);
         return;
       }
-      // The day's cap is kept inside the batch too: a video's pictures are asks of their own.
-      const cap = caps.peertube;
-      if (cap !== undefined && usedToday('peertube', into) >= cap) return;
       const addresses = answers.get(uuids[at]);
+      // The day's cap is kept inside the batch too: a video's pictures are asks of their own, and none is begun that would pass it.
+      const cap = caps.peertube;
+      if (cap !== undefined && addresses !== undefined && usedToday('peertube', into) + Math.min(addresses.length, TRIES_A_VIDEO) > cap) return;
       try {
         if (addresses === undefined) await settle(want, { again: VIDEO_UNKNOWN_AGAIN }, into);
         else await settle(want, concluded(await firstOf(addresses.slice(0, TRIES_A_VIDEO), 'peertube'), addresses.length === 0 ? SOURCE_NONE_AGAIN : DOWN_AGAIN), into);

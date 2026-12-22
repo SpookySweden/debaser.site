@@ -44,6 +44,9 @@ export type PictureStore = {
   asksToday(method: Method, at: number): number;
   /** Counts one ask at once and writes it down. */
   spend(method: Method, at: number): Promise<void>;
+  /** The sites that said no, and until when (`rests.ndjson`): a day's rest holds through a rebuild. */
+  rests: Map<string, number>;
+  rest(host: string, until: number): Promise<void>;
   /** Methods switched off by name, one a line, in `off.txt` in the folder: no rebuild needed. */
   off(): Promise<Set<string>>;
 };
@@ -92,10 +95,32 @@ export async function openStore(dir: string, now: () => number = Date.now): Prom
     if (now() - when < DAY) asks.set(method, [...(asks.get(method) ?? []), when]);
   }
   const askKept = [...asks.values()].reduce((sum, list) => sum + list.length, 0);
-  if (askLines > askKept) await writeFile(asksFile, [...asks].flatMap(([method, list]) => list.map((when) => `${method} ${when}\n`)).join('')).catch(() => undefined);
+  // Written anew and put in place, as the notes are, so a power cut leaves the old file whole.
+  const anew = async (file: string, text: string): Promise<void> => {
+    await writeFile(`${file}.new`, text);
+    await rename(`${file}.new`, file);
+  };
+  if (askLines > askKept) await anew(asksFile, [...asks].flatMap(([method, list]) => list.map((when) => `${method} ${when}\n`)).join('')).catch(() => undefined);
+
+  const restsFile = at('rests.ndjson');
+  const rests = new Map<string, number>();
+  let restLines = 0;
+  for (const line of (await readFile(restsFile, 'utf8').catch(() => '')).split('\n')) {
+    const [host, time] = line.split(' ');
+    const until = Number(time);
+    if (!host || !Number.isFinite(until)) continue;
+    restLines += 1;
+    if (until > now()) rests.set(host, Math.max(until, rests.get(host) ?? 0));
+  }
+  if (restLines > rests.size) await anew(restsFile, [...rests].map(([host, until]) => `${host} ${until}\n`).join('')).catch(() => undefined);
 
   return {
     notes,
+    rests,
+    rest(host, until) {
+      rests.set(host, until);
+      return appendFile(restsFile, `${host} ${until}\n`);
+    },
     asksToday: (method, when) => (asks.get(method) ?? []).filter((each) => when - each < DAY).length,
     spend(method, when) {
       asks.set(method, [...(asks.get(method) ?? []).filter((each) => when - each < DAY), when]);
