@@ -75,7 +75,7 @@ world.values = { readout: 'on', minutes: 60 };
 world.meters = [{ id: 'entropy', value: 37, history: [] }, { id: 'potential', value: 100, history: [] }, { id: 'friction', value: 4, history: [] }];
 const html = shown(NOW);
 const lines = O.readoutAt(NOW, 60, world.meters);
-assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · COSMIC DAWN$/, `the moment is COSMIC DAWN, his act (${lines.title})`);
+assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · FRICTION$/, `the moment is FRICTION, the act (${lines.title})`);
 // Push 4b (Luke: "3b", a small corner label above the windows): one box, two lines, on the label's layer and the player's
 // screen field, hidden under 640 wide.
 // The collapse-lag card (2026-12-13): it carries the moment it shows (`data-cyclical-moment`), which the cosmology drive sets

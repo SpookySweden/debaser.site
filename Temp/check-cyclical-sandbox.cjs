@@ -560,8 +560,8 @@ function straight(sim, v = low) {
     }
     return null;
   };
-  assert.match(knot(0.15) ?? 'none', /^KNOT \d+ · DARK MATTER · NO SUNS YET$/, 'a knot in DARK MATTER: no suns yet');
-  assert.match(knot(0.33) ?? 'none', /^KNOT \d+ · FRICTION · \d+ SUNS? BURNING$/, 'a knot in FRICTION: its suns burning');
+  assert.match(knot(0.15) ?? 'none', /^KNOT \d+ · THE DARK AGES · NO GALAXIES ALIGHT YET$/, 'a knot in THE DARK AGES: nothing alight yet');
+  assert.match(knot(0.33) ?? 'none', /^KNOT \d+ · FRICTION · \d+ GALAX(Y|IES) ALIGHT$/, 'a knot in FRICTION: its galaxies alight');
   let void0 = null;
   {
     const { s } = words(0.15, 0, 0);

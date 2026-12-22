@@ -12,6 +12,10 @@ const OUT = path.join(TEMP, 'one-story-out');
 const CHECK = path.join(TEMP, 'check-omega-one-story.cjs');
 const C = 'backdrops/cyclical/';
 const PLANTS = [
+  ['the hover names the moment by another set of names', `${C}sim.js`, 'const act = (0, cosmology_1.actAt)(rails.f).name', "const act = require('./cycle').phaseAt(rails.f).word", 'the corner'],
+  ['a knot not lit yet said to have gone out', `${C}sim.js`, ': lit ?', ': rails.t >= 0.25 ?', 'ever lit'],
+  ['a knot counts only its brightest', `${C}sim.js`, 'if (rails.matterIn[i] !== 1)', 'if (rails.matterIn[i] !== 1 && rails.friction[i] >= 0.1)', 'whose own hovers'],
+  ['a knot counts suns', `${C}sim.js`, "'GALAXIES'} ALIGHT`", "'SUNS'} BURNING`", 'SUNS BURNING'],
   ['a galaxy kept over the turn gives its years as ever', `${C}readout.js`, 'if (cycle !== moment.n)', 'if (false)', 'kept from the last cycle'],
   ["the last universe's bars said as this one's", `${C}readout.js`, 'other ?', 'false ?', 'entropy'],
   ["the screen's shape left out of the view", `${C}sim.js`, 'Math.min(1, aspect / (rails_1.W / rails_1.H))', '1', 'off the sides'],
