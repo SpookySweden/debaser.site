@@ -28,7 +28,7 @@ import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
 import { PLANET_SPIN, type StarState, worldClock } from './state';
 import { terrainAway } from './step-ground';
-import { laidOn, overPage } from './page';
+import { laidOn, overPage } from './on-page';
 
 /** The rule's grid for a planet drawn close without a climate of its own (one at a time: filled when it is drawn). */
 const ruled: { grid: Climate | undefined } = { grid: undefined };
@@ -204,7 +204,7 @@ export function drawBodies(f: AddBodies) {
       pixels[i] = glintOver[g] < 0 || pixels[i] === 0 ? glintCol[g] : mix(pixels[i], glintInk[g] || white, glintOver[g]);
     }
   };
-  // The handed dots (C6), as far as this depth: each is a light over what is behind it, as a satellite is, and darkens nothing (`page.ts`).
+  // The handed dots (C6), as far as this depth: each is a light over what is behind it, as a satellite is, and darkens nothing (`on-page.ts`).
   let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black, rf, gearG) : 0;
   const handedTo = (depth: number) => {
     for (; handed > 0; handed -= 1) {

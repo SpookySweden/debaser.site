@@ -11,7 +11,7 @@ import { dottedRing } from './draw-marks';
 import type { DrawSystems } from './draw-systems';
 import { MOST_DRAWN, type StarDots, type StarState } from './state';
 import { IN_FRAME, LOOSE_OUT, freeInFrame, gearOfSystem, inFrameDrawn, rulerAt, seenAt, seenPlace, sunIn } from './whereabouts';
-import { overPage } from './page';
+import { overPage } from './on-page';
 
 /**
  * C6: the handed dots that can be seen, farthest last, into `dotAt` and the rest; returns how many. (Sorted as plain

@@ -21,7 +21,7 @@ import { AGE_COOL } from './new-stars';
 import { FAR, GLOW_SWELL, REPEAT, type StarState, TOP_SPEED, num, simTime, sunOn, warpOf } from './state';
 import { nearGround } from './step-ground';
 import { NO_MOON, STRETCH_HUNG, galaxyCamera, projectNear, readableIn, sizeOf, starsOf, stretched } from './whereabouts';
-import { PAGE } from './page';
+import { PAGE } from './on-page';
 
 /** The colours, the camera and the sizes of this picture. */
 export function openFrame(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv) {

@@ -15,7 +15,7 @@
  */
 import { mix, pixel } from '../engine';
 import { LAT, LON, type Climate } from './climate';
-import { onPage } from './page';
+import { onPage } from './on-page';
 
 /** The gate: off, nothing here happens (the pinned pictures predate it). */
 export const SKY = { on: true };

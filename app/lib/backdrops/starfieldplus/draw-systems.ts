@@ -25,7 +25,7 @@ import { farNow, ownSun } from './faraway';
 import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, simTime, sunOn, sunTop, wrap } from './state';
 import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
-import { overPage } from './page';
+import { overPage } from './on-page';
 
 /**
  * R1201-11 push (b): in RUSH the cosmos repeats every REPEAT (REPEAT_UP upward) and a system was drawn only at its nearest

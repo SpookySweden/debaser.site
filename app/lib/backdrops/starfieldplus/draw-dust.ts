@@ -8,7 +8,7 @@ import { came, cameFrom, where } from './draw-lists';
 import { dot } from './draw-marks';
 import { DUST_BOX, MOST_DUST, type StarState, num, wrap } from './state';
 import { middleOf, rulerAt } from './whereabouts';
-import { overPage } from './page';
+import { overPage } from './on-page';
 
 /** DUST LIGHT 100: a sun lights the dust out to this many times its reach (half that at the default 50). */
 const DUST_LIGHT_REACH = 3;

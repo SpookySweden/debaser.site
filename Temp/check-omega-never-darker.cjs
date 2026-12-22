@@ -1,5 +1,5 @@
 /**
- * NEVER DARKER THAN THE PAGE (2026-12-22, `starfieldplus/page.ts`): OMEGA's light adds to the theme's own dark sky and never takes from it, so nothing fades
+ * NEVER DARKER THAN THE PAGE (2026-12-22, `starfieldplus/on-page.ts`): OMEGA's light adds to the theme's own dark sky and never takes from it, so nothing fades
  * out as a black speck or a black streak. Held on every theme's sky, on the rule itself and on pictures:
  *   1. the rule: a light of any strength, in any dye, is in no colour darker than the page; a faint one over a bright one leaves it as it was; a hole's black is not lit;
  *   2. a trail (AFTERGLOW) the same, to its end;
@@ -19,7 +19,7 @@ const PLANTS = [
   ['a fading star dimmed to black', 'draw-behind.ts', 'laidOn(under, overPage(black, base, Math.min(0.95,', 'laidOn(under, mix(black, base, Math.min(0.95,'],
   ['the page never told', 'draw-open.ts', 'PAGE.ink = PAGE.on ? farGround : 0;', 'PAGE.ink = 0;'],
   ['a trail dimmed to black', 'draw-glow.ts', '    if (now === 0) {\n      if (r <= gr', '    if (false) {\n      if (r <= gr'],
-  ['a faint streak over a bright cell darkens it', 'page.ts', '(PAGE.on && under !== 0 ? brighter(under, c) : c)', '(c)'],
+  ['a faint streak over a bright cell darkens it', 'on-page.ts', '(PAGE.on && under !== 0 ? brighter(under, c) : c)', '(c)'],
   ['a faint sun a black speck on a bright cloud', 'draw-bodies.ts', 'laidOn(pixels[y * w + x], s.colour[n])', 's.colour[n]'],
   ['the crowd of far stars black specks on a bright cloud', 'draw-bodies.ts', 'laidOn(pixels[dotAt[d]], dotCol[d])', 'dotCol[d]'],
   ['STARFIELDPLUS lit by it', 'draw-open.ts', 'PAGE.on = state.features.omega;', 'PAGE.on = true;'],
@@ -51,7 +51,7 @@ if (process.argv.includes('--plants')) {
 const P = require('./NIGHT-SKY/pictures.cjs');
 const { L, W, H } = P;
 const E = L.of('engine.ts');
-const PAGE = L.of('starfieldplus/page.ts');
+const PAGE = L.of('starfieldplus/on-page.ts');
 const GLOW = L.of('starfieldplus/draw-glow.ts');
 const GRAND = L.of('starfieldplus/grand.ts');
 const { scratch } = L.of('starfieldplus/draw-lists.ts');

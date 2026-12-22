@@ -18,7 +18,7 @@ import { mix } from '../engine';
 import { arc, drawnOut, grand, GRAND_PLANE, imageOf, setArms, spot, twinAt, WIND } from './grand';
 import type { Camera } from './universe';
 import { SEEING } from '../seeing/layers';
-import { onPage } from './page';
+import { onPage } from './on-page';
 
 /** A sun its matter comes from: how far round and how far off in the disc's plane, how far over it, and its colour. */
 export type Source = { turn: number; off: number; over: number; colour: number };

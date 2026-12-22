@@ -11,7 +11,7 @@ import {
 } from './draw-lists';
 import { type StarState, simTime } from './state';
 import { NEAR_LEAST, NO_MOON, orbitDot, stretched, sunIn } from './whereabouts';
-import { overPage } from './page';
+import { overPage } from './on-page';
 
 /** The nearest and farthest of them, and how much of the near arc's difference the ring's tilt earns (none face-on, all from a quarter). */
 const ringSpan = { near: 0, far: 0, tilt: 0 };

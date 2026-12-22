@@ -38,13 +38,7 @@ const PLANTS = [
   ['the darkest grains still specks', 'nightsky.ts', '+ black(x, y + 1) >= 2', '+ black(x, y + 1) >= 0'],
   ['a black disc lit through', 'nightsky.ts', '(black(x, y) === 1 &&', '(black(x, y) === 2 &&'],
   ['faint grains as dark specks on the first glow', 'nightsky.ts', 'was === 0 ? light : brighter(was, light)', 'was === 0 ? light : was'],
-<<<<<<< HEAD
-  ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.72,', '  light: 1.6,'],
-=======
-  ['a trail dimming to black on a lighter page', 'draw-glow.ts', 'if (lighter && now === 0) {', 'if (false) {'],
-  ['a near-black page touched', 'draw-glow.ts', 'const lighter = Math.max(gr, gg, gb) > NEAR_BLACK * 4;', 'const lighter = true;'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.5,', '  light: 1.6,'],
->>>>>>> origin/main
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {', 'if (g === 1) return 1;\n  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {'],
   ['a cloud gone the moment you are past its edge', 'nebulae.ts', '(1 - smooth(c.r, c.r * 1.3, off))', '(off < c.r ? 1 : 0)'],
   ["a click on another star swaps the suns' glows", 'draw-systems.ts', 'const own = farNow.along > 0 ? ownSun(k) : 0;', 'const own = k === visiting ? 1 : 0;'],
@@ -176,7 +170,7 @@ claim('at an ordinary star no hole is drawn or found; at the nearest it is', () 
   p.env.ground = was;
   let [dark, page] = [0, 0];
   for (let y = -3; y <= 3; y += 1) for (let x = -3; x <= 3; x += 1) { const c = px[(Math.floor(G.grand.hy) + y) * p.env.w + Math.floor(G.grand.hx) + x]; if (c === E.pixel(0, 0, 0)) dark += 1; else if (c === E.pixel(80, 40, 120)) page += 1; }
-  // (A faint ember in a gap of it is the page's colour, as the gap itself is: `page.ts`.)
+  // (A faint ember in a gap of it is the page's colour, as the gap itself is: `on-page.ts`.)
   assert.ok(dark >= 5, `it is black on a violet page too, never the colour of the page (${dark} black cells, ${page} of the page's)`);
 });
 claim('rolled in to the star and out again, every cell is back; out in the galaxy the law changes no cell', () => {
