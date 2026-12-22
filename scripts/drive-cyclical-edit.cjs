@@ -516,13 +516,15 @@ async function main() {
     await shut();
     await sandbox();
     let planet = await press((id) => !/^s[0-9]+b?$/.test(id), 60);
-    // (Another stand when a world hides behind another or a sister sun is nearer: FOLLOW steps to the next one.)
+    // (Another stand when a world hides behind another or a sister sun is nearer: the next sun and its first world; some suns have none.)
     for (let n = 0; n < 4 && planet === null; n += 1) {
       await shot(`planet-missed-${n}`);
       for (let e = 0; e < 5 && (await page.evaluate(() => document.documentElement.hasAttribute('data-sandbox'))); e += 1) {
         await page.keyboard.press('Escape');
         await sleep(600);
       }
+      await knob('nearest');
+      await sleep(6000);
       await knob('follow');
       await sleep(5000);
       await shut();
