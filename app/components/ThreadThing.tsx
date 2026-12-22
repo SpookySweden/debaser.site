@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { THING_WORDS, bookIsListed, threadThing, type ThreadThing as Thing } from '../lib/forum/thread-thing';
+import { THING_WORDS, bookIsListed, highlightIn, threadThing, type ThreadThing as Thing } from '../lib/forum/thread-thing';
 import type { ForumThread } from '../lib/forum/types';
 import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { rowAddresses } from '../lib/web/row-addresses';
 import type { WebItem } from '../lib/web/types';
 import { useAuth } from './AuthProvider';
+import PostText from './PostText';
 import MediaThumb, { MediaFrame } from './media-card/MediaThumb';
 import type { MediaMarkKind } from './MediaKindMark';
 
@@ -151,5 +152,29 @@ function BookThing({ thing }: { thing: Extract<Thing, { kind: 'book' }> }) {
         </Link>
       }
     />
+  );
+}
+
+/* --- a highlight ---------------------------------------------------------------------------------- */
+
+/** The look a reply's words wear (`CommentNodeCard`). */
+const WORDS = 'mt-1 whitespace-pre-line text-prose leading-normal wrap-anywhere text-ink';
+
+/** A reply's words: a highlight as its quote, the reader's own words and the key back to the spot; any other reply as written. */
+export function ReplyWords({ body }: { body: string }) {
+  const highlight = highlightIn(body);
+  if (highlight === null) return <PostText body={body} className={WORDS} />;
+  return (
+    <div data-highlight>
+      <blockquote className="mt-1 border-l-line border-accent-ink pl-2 whitespace-pre-line text-prose leading-normal wrap-anywhere text-ink">{highlight.quote}</blockquote>
+      {highlight.comment === '' ? null : <PostText body={highlight.comment} className={WORDS} />}
+      {highlight.href === null ? null : (
+        <p className="mt-1">
+          <Link href={highlight.href} prefetch={false} className={PLATE} data-highlight-key {...explain('Opens the book where these words were highlighted.', 'The words set apart are the book\'s; what is under them is the reader\'s own.')}>
+            [ READ IT THERE ]
+          </Link>
+        </p>
+      )}
+    </div>
   );
 }

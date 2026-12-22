@@ -1,4 +1,5 @@
-import { isReadable, readHref } from '../books/types';
+import { WORK_REF } from '../books/copies';
+import { QUOTE_MAX, isCfi, isReadable, readHref } from '../books/types';
 import type { ForumThread } from './types';
 
 /**
@@ -38,4 +39,53 @@ export function threadThing(thread: Pick<ForumThread, 'anchor'>): ThreadThing | 
   const { kind, id, label } = thread.anchor;
   if (kind === 'board') return bookOf(id, label);
   return null;
+}
+
+/** A highlight's post, read back: the quote, the reader's own words under it, and the spot in the book (null: a copy only they hold). */
+export type HighlightReply = { quote: string; comment: string; href: string | null };
+
+const READ_IT_THERE = /\n\nREAD IT THERE: (\S+)$/;
+
+/**
+ * Where a highlight's own address goes, or undefined for an address that is not one `highlightPost` writes. Matched whole and
+ * built again from its checked parts: only the site's reader and a book's page, never another site, never anything after.
+ */
+function spotOf(address: string): string | null | undefined {
+  // A reader's own file with no book matched to it: `/read` is each reader's own shelf, so there is no "there" to open.
+  if (address === '/read') return null;
+  const page = /^\/media\/book\/([^/?#]+)$/.exec(address);
+  if (page !== null) return WORK_REF.test(page[1]) ? address : undefined;
+  const read = /^\/read\/([^/?#]+)(?:\?at=([^&#]+))?$/.exec(address);
+  if (read === null || !isReadable(read[1])) return undefined;
+  if (read[2] === undefined) return readHref(read[1]);
+  try {
+    const cfi = decodeURIComponent(read[2]);
+    return isCfi(cfi) ? readHref(read[1], { cfi }) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A reply `highlightPost` made (`app/lib/books/types.ts`), or null: anything that only looks a little like one stays words.
+ *
+ * The quote ends at a quotation mark followed by a blank line, and both the quote and the comment may hold marks of their
+ * own. The first such place that leaves the marks inside the quote in pairs is taken, else the first.
+ */
+export function highlightIn(body: string): HighlightReply | null {
+  const last = READ_IT_THERE.exec(body);
+  if (last === null || !body.startsWith('"')) return null;
+  const href = spotOf(last[1]);
+  if (href === undefined) return null;
+  const said = body.slice(0, last.index);
+  const ends: number[] = [];
+  for (let at = said.indexOf('"', 1); at > 0; at = said.indexOf('"', at + 1)) {
+    if (at - 1 > QUOTE_MAX) break;
+    if (at === said.length - 1 || said.startsWith('\n\n', at + 1)) ends.push(at);
+  }
+  const paired = ends.find((at) => (said.slice(1, at).match(/"/g) ?? []).length % 2 === 0);
+  const end = paired ?? ends[0];
+  if (end === undefined) return null;
+  const quote = said.slice(1, end);
+  return quote.trim() === '' ? null : { quote, comment: said.slice(end + 1).trim(), href };
 }

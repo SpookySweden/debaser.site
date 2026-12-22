@@ -15,11 +15,11 @@ import { CommentModeration } from './ForumModerationControls';
 import InlineTrackPlayer from './InlineTrackPlayer';
 import MediaThumbnail from './MediaThumbnail';
 import MentionRow from './MentionRow';
-import PostText from './PostText';
 import ProfileAvatarLink from './ProfileAvatarLink';
 import ProfileLink from './ProfileLink';
 import ProfileName from './ProfileName';
 import TagStrip from './TagStrip';
+import { ReplyWords } from './ThreadThing';
 import TimeStamp from './TimeStamp';
 
 import { PLATE, ROW_READ, ROW_UNREAD } from '../lib/ui/controls';
@@ -156,7 +156,7 @@ export default function CommentNodeCard({
           <TimeStamp at={comment.createdAt} />
         </div>
 
-        <PostText body={comment.body} className="mt-1 whitespace-pre-line text-prose leading-normal wrap-anywhere text-ink" />
+        <ReplyWords body={comment.body} />
 
         {/* Whoever the reply names: the tags are in the words, said plainly here. */}
         <MentionRow body={comment.body} accounts={accounts} />
