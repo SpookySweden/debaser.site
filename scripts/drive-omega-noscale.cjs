@@ -6,7 +6,7 @@
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-noscale.cjs
  *
- * SANDBOX at x1, scrubbed to nine moments from POINT B round to THE DARK AGES: at each the corner's clock line, distance line,
+ * SANDBOX at x1, scrubbed to ten moments from POINT B round to THE DARK AGES: at each the corner's clock line, distance line,
  * width line and time scale, and the strip's own words, hold what `measuresAt` (`cosmology.ts`) says there is to give; the
  * title names the act. The corner and the strip at each moment, one under another, go to Temp/browse/noscale/corner.png.
  * (The words at every moment: Temp/check-omega-cosmology.cjs and Temp/check-cyclical-readout.cjs.) It stops itself after 6 minutes.
@@ -34,7 +34,7 @@ const K = require(path.join(OUT, 'cyclical', 'cosmology.js'));
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-const MOMENTS = [0.88, 0.94, 0.985, 0.002, 0.012, 0.0205, 0.0228, 0.026, 0.12];
+const MOMENTS = [0.88, 0.94, 0.985, 0.0003, 0.0015, 0.0025, 0.012, 0.0205, 0.075, 0.12];
 
 (async () => {
   const { chromium } = require('playwright-core');
