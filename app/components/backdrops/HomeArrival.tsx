@@ -313,8 +313,8 @@ function LifeWords({ count }: { count: ShowCount }) {
   const { green, stirring, rest } = lifeParts(count);
   return (
     <>
-      {green !== null && <span style={{ color: 'var(--dye-emerald)' }}>{green} </span>}
-      {stirring !== null && <span style={{ color: 'var(--dye-light-blue)' }}>{stirring} </span>}
+      {green !== null && <span className="home-green">{green} </span>}
+      {stirring !== null && <span className="home-stirring">{stirring} </span>}
       {rest}
     </>
   );

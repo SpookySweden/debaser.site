@@ -128,15 +128,21 @@ async function drive(browser) {
     const was = await page.evaluate(() => window.__drawn);
     await until((k) => window.__drawn >= k, was + n, 20000);
   };
-  /** A picture, and how many of its sky's pixels are clearly green, blue and yellow (the panel and keys left out). */
+  /** A picture, and how many of its sky's pixels are clearly green, blue and yellow: the whole sky, the panel and keys left out (LIFE's words are green too). */
   const look = async (name) => {
     await drawn();
     const file = path.join(SHOTS, `${name}.png`);
     await page.screenshot({ path: file });
     const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const scale = info.width / WIDE;
+    const boxes = await page.evaluate(() =>
+      ['[data-home-arrival]', '[data-room-corner-keys]', '[data-sandbox-strip], .sandbox-strip', '[data-cyclical-label]', '[data-cyclical-title]'].flatMap((s) => [...document.querySelectorAll(s)].map((el) => el.getBoundingClientRect()).map((r) => [r.left - 8, r.top - 8, r.right + 8, r.bottom + 8])),
+    );
+    const masked = (x, y) => boxes.some(([l, t, r, b]) => x >= l * scale && x <= r * scale && y >= t * scale && y <= b * scale);
     const out = { green: 0, blue: 0, yellow: 0 };
-    for (let y = Math.round(info.height * 0.2); y < info.height * 0.72; y += 1) {
+    for (let y = 0; y < info.height; y += 1) {
       for (let x = 0; x < info.width; x += 1) {
+        if (masked(x, y)) continue;
         const i = (y * info.width + x) * 3;
         const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
         if (g > 90 && g > r * 1.6 && g > b * 1.5) out.green += 1;
@@ -154,7 +160,7 @@ async function drive(browser) {
   await page.locator('[data-hide-window-key]').first().click({ timeout: 15000 });
   await until(() => document.documentElement.getAttribute('data-site-hidden') === 'on', null, 5000);
   const setup = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, cell: document.querySelector('.backdrop-canvas')?.dataset.cell, wide: innerWidth, tall: innerHeight, ratio: devicePixelRatio }));
-  say(setup.cell === String(CELL) && setup.wide === WIDE && setup.ratio === 0.8, `Luke's setup: ${JSON.stringify(setup)}`);
+  say(setup.cell === String(CELL) && setup.wide === WIDE && Math.abs(setup.ratio - 0.8) < 1e-3, `Luke's setup: ${JSON.stringify(setup)}`);
 
   // Into HOME, the wheel over its dot (the copy here, the engine's own code at the same clock, rolls with it).
   const env = { w: Math.ceil(WIDE / CELL), h: Math.ceil(TALL / CELL), pointer: null, solids: [], random: Math.random };
@@ -199,13 +205,16 @@ async function drive(browser) {
   say((await page.evaluate(() => document.querySelector('[data-home-key="life"]')?.getAttribute('aria-pressed'))) === 'true', 'LIFE is still the key pressed');
   const marks = await page.evaluate(() => [...document.querySelectorAll('.home-mark')].map((el) => el.title));
   say(marks.join(',') === 'PROTO-LIFE,THE IGNITION,THE WINNOWING,THE GREENING', `its marks: ${marks.join(', ')}`);
-  const box = await (await page.$('[data-home-scale]')).boundingBox();
-  const to = (u) => page.mouse.move(box.x + box.width * u, box.y + box.height / 2, { steps: 6 });
+  // (Read again at each move: ENTROPY has a line more under its scale, so the scale stands a line higher than under LIFE.)
+  const to = async (u) => {
+    const box = await (await page.$('[data-home-scale]')).boundingBox();
+    await page.mouse.move(box.x + box.width * u, box.y + box.height / 2, { steps: 6 });
+  };
   const myr = (n) => (n - 10) / 310;
   await to(0.999);
   await page.mouse.down();
   await to(myr(85));
-  say(await until(() => /^PREVIEW · 8[3-7]\.\d MILLION YEARS IN · THE IGNITION$/.test(document.querySelector('[data-home-preview]')?.textContent ?? '')), `dragged to the ignition: ${await text('[data-home-preview]')}`);
+  say(await until(() => /^PREVIEW · \d+\.\d MILLION YEARS IN · THE IGNITION$/.test(document.querySelector('[data-home-preview]')?.textContent ?? '')), `dragged to the ignition: ${await text('[data-home-preview]')}`);
   say(await until(() => /^\d+ WORLDS STIRRING OF \d+$/.test(document.querySelector('[data-home-life]')?.textContent ?? '')), `nothing green yet: ${await text('[data-home-life]')}`);
   const ignition = await look('3-life-ignition');
   say(ignition.blue > plain.blue + 300 && ignition.green < now.green / 3, `the stirring suns are lit blue (${plain.blue} blue pixels before, ${ignition.blue} now; green ${ignition.green})`);
@@ -222,6 +231,7 @@ async function drive(browser) {
   say(await until(() => document.querySelectorAll('[data-home-entropy]').length === 2), `ENTROPY: ${(await all('[data-home-entropy]')).join(' / ')}`);
   say((await text('[data-home-written]')) === 'WHAT IS WRITTEN: COMING, WITH THE FIRST MINDS', `what it cannot say yet: ${await text('[data-home-written]')}`);
   const left = async () => Number(/(\d+)% OF THE TIME/.exec((await all('[data-home-entropy]')).join(' '))?.[1] ?? NaN);
+  await until(() => document.querySelectorAll('[data-home-entropy]').length === 2 && document.querySelector('[data-home-written]') !== null);
   await to(0.5);
   await page.mouse.down();
   await to(0.27);

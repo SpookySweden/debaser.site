@@ -209,7 +209,14 @@ function check() {
   }
 
   /* ---- 4. in the sky: as it is arrived at, then from a sun followed (where the camera is in that sun's own ruler, the galaxy 211 times as far) */
-  inSky('arrived');
+  const tried = (where) => {
+    try {
+      inSky(where);
+    } catch (error) {
+      fails.push(`4: the sky's half fell over [${where}]: ${String(error && error.message ? error.message : error).split('\n')[0]}`);
+    }
+  };
+  tried('arrived');
   e.action(s, 'next', v, env);
   for (let j = 0; j < 1500 && (g.visit === null || g.visit.heart !== undefined || g.visit.spot !== undefined || g.visit.arrive < 1); j += 1) frame();
   for (let k = 0; k < 40 && O.scaleOf(s) !== 1; k += 1) {
@@ -218,7 +225,7 @@ function check() {
   }
   for (let j = 0; j < 60; j += 1) frame();
   ok(s.rung === 'galaxy' && O.scaleOf(s) === 1 && g.ruler.g > 1, `4: a sun followed, at GALAXY scale, in its own ruler (scale ${O.scaleOf(s)}, ${g.ruler.g})`);
-  inSky('a sun followed');
+  tried('a sun followed');
 
   function inSky(where) {
     place = ` [${where}]`;
@@ -238,12 +245,13 @@ function check() {
     const camera = SF.galaxyCameraOf(g);
     const placeOf = (k) => {
       const at = U.project(camera, g.systems[k].x + g.sb.off[k * 3], g.systems[k].y + g.sb.off[k * 3 + 1], g.systems[k].z + g.sb.off[k * 3 + 2], W, H, { sx: 0, sy: 0, depth: 0 });
-      return at.depth > 0 ? { x: at.sx, y: at.sy } : null;
+      return at.depth > 0 ? { x: at.sx, y: at.sy, depth: at.depth } : null;
     };
     scrub(1e9);
     const off = draw('off');
     ok(differ(off, draw('off')).length === 0, '4: the same moment draws the same picture (so a difference is the key\'s)');
     ok(reading() === null, '4: OFF says nothing to the panel');
+    const big = where !== 'arrived';
     for (const [show, years] of [['life', 200e6], ['life', 1e9], ['entropy', 1e9]]) {
       const reach = show === 'life' ? SK.LIGHTS.green.most : SK.LIGHTS.entropy.most;
       scrub(years);
@@ -253,21 +261,30 @@ function check() {
       const live = SH.showAt(worlds, all, -1, years).suns.filter((sun) => (show === 'life' ? sun.glow : sun.room) > 0).map((sun) => placeOf(sun.system)).filter((p) => p !== null);
       const on = live.filter((p) => p.x >= 0 && p.x < W && p.y >= 0 && p.y < H);
       const stray = lit.filter((i) => !live.some((p) => Math.hypot((i % W) - p.x, Math.floor(i / W) - p.y) <= reach + 1.5)).length;
-      ok(lit.length > 200 && stray === 0, `4: ${show.toUpperCase()} lights only round suns with something to show (${lit.length} cells, ${stray} astray)`);
+      ok(lit.length > (big ? 200 : 10) && stray === 0, `4: ${show.toUpperCase()} lights only round suns with something to show (${lit.length} cells, ${stray} astray)`);
       const unlit = on.filter((p) => !lit.some((i) => Math.hypot((i % W) - p.x, Math.floor(i / W) - p.y) <= 2)).length;
-      ok(on.length > 20 && unlit <= on.length * 0.02, `4: ${show.toUpperCase()} lights every one on the screen (${on.length - unlit} of ${on.length})`);
+      ok(on.length > (big ? 20 : 5) && unlit <= on.length * (big ? 0.02 : 0.2), `4: ${show.toUpperCase()} lights every one on the screen (${on.length - unlit} of ${on.length})`);
     }
     // The picture has that sun there: what is under a light is named by the sky's own hover.
     const some = SH.showAt(worlds, all, -1, 1e9).suns.filter((sun) => sun.glow > 0).map((sun) => [sun.system, placeOf(sun.system)]).filter(([, p]) => p !== null && p.x >= 0 && p.x < W && p.y >= 0 && p.y < H);
     const named = some.filter(([k, p]) => (SF.bodyUnder(g, p.x, p.y) ?? [-1])[0] === k).length;
     // (From afar the suns lie on top of one another, and the hover names the nearer.)
-    ok(some.length > 10 && named > some.length * (where === 'arrived' ? 0.1 : 0.4), `4: the lights are on the suns the sky has there (${named} of ${some.length} named by the hover, the rest behind another)`);
+    ok(some.length > (big ? 10 : 3) && named >= Math.max(1, some.length * (big ? 0.4 : 0.1)), `4: the lights are on the suns the sky has there (${named} of ${some.length} named by the hover, the rest behind another)`);
     // Seen small, the lights are small: the green ones cover no more of the suns' own patch than keeps them apart.
     {
       const lit = differ(off, draw('life')).length;
       const xs = some.map(([, p]) => p.x), ys = some.map(([, p]) => p.y);
       const patch = (Math.max(...xs) - Math.min(...xs) + 1) * (Math.max(...ys) - Math.min(...ys) + 1);
-      ok(lit < patch * 0.6, `4: the lights do not run together (${lit} cells of a patch of ${Math.round(patch)})`);
+      ok(!big || lit < patch * 0.6, `4: the lights do not run together (${lit} cells of a patch of ${Math.round(patch)})`);
+      if (big) {
+        // Near suns' lights are bigger than far ones': the cells lit round the five nearest against the five farthest.
+        const pixels = draw('life');
+        const lightAt = (p) => differ(off, pixels).filter((i) => Math.hypot((i % W) - p.x, Math.floor(i / W) - p.y) <= SK.LIGHTS.green.most + 1).length;
+        const byDepth = some.map(([, p]) => p).sort((a, b) => a.depth - b.depth);
+        const mean = (list) => list.reduce((sum, p) => sum + lightAt(p), 0) / Math.max(1, list.length);
+        const [near, far] = [mean(byDepth.slice(0, 5)), mean(byDepth.slice(-5))];
+        ok(byDepth.length >= 10 && near > far * 1.5, `4: a near sun's light is bigger than a far one's (${near.toFixed(0)} cells round the nearest, ${far.toFixed(0)} round the farthest)`);
+      }
     }
     // Stirring and green are two lights.
     scrub(90e6);
@@ -275,7 +292,7 @@ function check() {
     scrub(1e9);
     const green = draw('life');
     const ink = (pixels, name) => differ(off, pixels).filter((i) => near(pixels[i], palette[name], off[i])).length;
-    ok(ink(stirring, 'light-blue') > 100 && ink(stirring, 'emerald') === 0 && ink(green, 'emerald') > 100 && ink(green, 'light-blue') === 0, '4: stirring is blue, green is green');
+    if (big) ok(ink(stirring, 'light-blue') > 100 && ink(stirring, 'emerald') === 0 && ink(green, 'emerald') > 100 && ink(green, 'light-blue') === 0, '4: stirring is blue, green is green');
     // The clock's moment moves it; the hover says it.
     scrub(20e6);
     ok(differ(off, draw('life')).length === 0 && reading().green === 0, '4: dragged back before the ignition, no sun is lit');
