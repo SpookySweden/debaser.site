@@ -117,8 +117,8 @@ type View = {
   seenAt: number;
 };
 type Held = { sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; was: From; swing: number; /** Flying from star to star, by the last picture; and the clouds a sun may be behind, as they lie on the screen now. */ flies: boolean; dusty: Dusty[] };
-/** A picture that may hide a sun: from where it is seen, how far off its cloud is and how big (the galaxy's units), and the circle on the screen it is in (`r2` its square; endless: all round). */
-type Dusty = { v: View; from: From; off: number; size: number; sx: number; sy: number; r2: number };
+/** A picture that may hide a sun: from where it is seen, how far off its cloud is and how big (the galaxy's units), and the circle on the screen it is in (`r2` its square; endless: all round). `part`: less than 1 while the sky round you takes the same cloud over, so it dims nothing twice. */
+type Dusty = { v: View; part: number; from: From; off: number; size: number; sx: number; sy: number; r2: number };
 
 export type Looking = {
   eye: Eye;
@@ -359,13 +359,19 @@ function dustyNow(views: readonly View[], round: View, camera: Camera, w: number
     const c = held.clouds.get(v.shown.a.near);
     if (c === undefined || (v !== round && !c.ahead)) continue;
     const { stood, e } = c;
+    const part = v !== round && (round.shown?.a.names.includes(stood.name) ?? false) ? 1 - round.risen : 1;
+    if (part <= 0) continue;
     const off = Math.hypot(stood.x - camera.x, stood.y - camera.y, stood.z - camera.z);
     const ahead = -(e.x * e.fx + e.y * e.fy + e.z * e.fz);
     if (v === round || c.off < 1.1 || ahead < 1.1) {
-      list.push({ v, from: v === round ? { ...camera, x: 0, y: 0, z: 0 } : e, off, size: stood.size, sx: 0, sy: 0, r2: Infinity });
+      list.push({ v, part, from: v === round ? { ...camera, x: 0, y: 0, z: 0 } : e, off, size: stood.size, sx: 0, sy: 0, r2: Infinity });
       continue;
     }
-    list.push({ v, from: e, off, size: stood.size, sx: w / 2 - ((e.x * e.rx + e.y * e.ry + e.z * e.rz) / ahead) * camera.focal, sy: h / 2 + ((e.x * e.ux + e.y * e.uy + e.z * e.uz) / ahead) * camera.focal, r2: (camera.focal / (ahead - 1) + 2) ** 2 });
+    const right = -(e.x * e.rx + e.y * e.ry + e.z * e.rz) / ahead;
+    const up = -(e.x * e.ux + e.y * e.uy + e.z * e.uz) / ahead;
+    // (Off to the side of the screen a ball is drawn wider.)
+    const wide = Math.sqrt(1 + right * right + up * up);
+    list.push({ v, part, from: e, off, size: stood.size, sx: w / 2 + right * camera.focal, sy: h / 2 - up * camera.focal, r2: ((camera.focal * wide) / (ahead - 1) + 2) ** 2 });
   }
   return list;
 }
@@ -383,7 +389,7 @@ export function throughNebulae(sky: object, w: number, h: number, sx: number, sy
     if (front <= 0) continue;
     const { v } = d;
     const now = v.shown === null ? 0 : hidesThere(d, v.shown, w, h, sx, sy);
-    left *= 1 - front * v.risen * (v.old === null ? now : now * v.swapped + hidesThere(d, v.old, w, h, sx, sy) * (1 - v.swapped));
+    left *= 1 - front * d.part * v.risen * (v.old === null ? now : now * v.swapped + hidesThere(d, v.old, w, h, sx, sy) * (1 - v.swapped));
   }
   return left;
 }

@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -13,6 +13,8 @@ const PLANTS = {
   wait: [LIVE, "    if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;", "    if (v !== round && v.shown === null) return false;\n    if (v.shown === null || v.risen <= 0) continue;"],
   own: [LIVE, '(Math.floor(tick / ahead) + 1) * ahead;', 'tick + ahead;'],
   still: [LIVE, 'if (want >= 1) newer(v, b);', 'pair.part = want;'],
+  twice: [LIVE, '? 1 - round.risen : 1;', '? 1 : 1;'],
+  lost: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'if (looks.size + makes.size + deals.size === 0) end();\n    else rest();', 'end();'],
   stale: [LIVE, 'return c === undefined ? 1 : Math.min(1, lightAt(c.off) / lightAt(shot.off));', 'return 1;'],
   undimmed: [LIVE, '  for (const d of held.dusty) {', '  for (const d of [] as Dusty[]) {'],
   frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'shiftP += (dx * t.rx + dy * t.ry + dz * t.rz) / t.plane;', ''],
@@ -104,6 +106,16 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 { // Flown into faster than the helper can look: what was seen from outside thins as you come in, before anything new has come.
   const p = on(); p.camera = { ...p.camera, z: -400 }; p.settle(); const light = () => p.px.reduce((n, c) => n + Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255), 0);
   const before = light(); p.camera = { ...p.camera, z: -150 }; p.draw(); const was = p.Y.NEBULAE_SEEN.looks, bare = p.px.length - p.px.reduce((n, c) => n + Number(c !== 0), 0); ok(before > 0 && p.Y.NEBULAE_SEEN.looks === was && bare > 0.4 * p.px.length, `at its skin with only the picture from far off: ${((100 * bare) / p.px.length).toFixed(0)}% of the cells are left to the sky`);
+}
+{ // The machine sleeps with a look out, and its timer wakes before the answer.
+  const p = on(); let ran = null; const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms) => { ran = f; return real(() => {}, 0); }; let got = 0;
+  try { const h = p.HP.createHelper(p.worker, { now: () => 0 }); h.deal({ field: { kind: 'spiral', seed: 1, radius: 900, stage: 'young' }, suns: [], from: 0.2, to: 0.6, lives: [], seed: 1 }, () => { got += 1; }); ran(); p.serve(); } finally { globalThis.setTimeout = real; }
+  ok(got === 1, `an answer still out when the helper would have been let go: ${got} of 1 came`);
+}
+{ // Come into a dark cloud: while its own picture gives way to the sky round you, a sun behind it is never dimmed twice.
+  const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, y: 0, z: -205 }; p.settle();
+  const all = () => { let sum = 0; for (let y = 5; y < H; y += 6) for (let x = 5; x < W; x += 6) sum += p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 900); return sum; };
+  p.camera = { ...p.camera, z: -190 }; let least = Infinity; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); least = Math.min(least, all()); } const then = all(); ok(p.Y.NEBULAE_SEEN.within === 1 && least > then * 0.9, `as a cloud becomes the sky round you, the suns behind it keep at the least ${((100 * least) / then).toFixed(0)}% of what they have after`);
 }
 { // A sun behind the dust is dimmed by it, one before it is not.
   const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, z: -420, y: 0 }; p.settle();

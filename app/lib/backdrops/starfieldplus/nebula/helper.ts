@@ -164,6 +164,16 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
     makes.clear();
     deals.clear();
   }
+  /** Ends it when nobody has asked for a while; never with an answer still out (a machine that slept wakes with this first, and what was asked would be lost for good). */
+  function idle(): void {
+    if (looks.size + makes.size + deals.size === 0) end();
+    else rest();
+  }
+  function rest(): void {
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(idle, idleMs);
+    (timer as { unref?: () => void }).unref?.();
+  }
   function fail(): void {
     end();
     failed = true;
@@ -204,9 +214,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
       return false;
     }
     if (looks.size + makes.size + deals.size === 0) heard = now();
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(end, idleMs);
-    (timer as { unref?: () => void }).unref?.();
+    rest();
     return true;
   }
   return {
