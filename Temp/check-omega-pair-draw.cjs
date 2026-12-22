@@ -11,6 +11,7 @@
  *   9 how much of a disc is left: in bounds, the right way in each of its reasons, spread over 200 pairs
  *  10 where two galaxies share a cell the nearer has the most of its colour
  *  11 every kind of pair and the short form draw, all through
+ *  12 from afar: two cells that brighten and become one
  * Run: node Temp/check-omega-pair-draw.cjs            the claims
  *      node Temp/check-omega-pair-draw.cjs --plants   each planted fault, in a process of its own, must be caught
  *      node Temp/check-omega-pair-draw.cjs --time     the counts and the times for a pair 30 and 200 cells wide (alone on the machine)
@@ -35,6 +36,7 @@ const PLANTS = {
   lump: [MAKE, 'slice: { tide: 15_000, grains: 400 }', 'slice: { tide: 40_000_000, grains: 6000 }', '7 '],
   keep: [DRAW, '  delete bare.rem;\n', '', '8 '],
   painted: [DRAW, 'const deep = d === 0 ? sz : sz - oz;', 'const deep = d === 0 ? sz : -999;', '10 '],
+  eaten: [DRAW, '[host] : [0, 1]) {\n    const x', '[0] : [0, 1]) {\n    const x', '12 '],
   leap: [MAKE, 'foldGrainAt(pair.tide, pair.rem, f, d, i, G);', 'foldGrainAt(pair.tide, pair.rem, f > 0.7 ? f + 0.1 : f, d, i, G);', '3 '],
 };
 if (process.argv.includes('--plants')) {
@@ -161,16 +163,20 @@ const m = pair.swing.moments;
 }
 // 3. no jump
 {
-  let worst = 0; let where = 0; let drift = 0;
+  // Every grain near the join, where the fastest are; the rest of the event by a sample. The short form is half as long.
+  const quick = M.runPair({ ...ASK, short: true });
+  let worst = 0; let where = ''; let drift = 0;
   const p = new Float64Array(4);
-  const keys = Math.ceil(M.MAKE.home * M.MAKE.keys);
-  const frames = 28800 / M.MAKE.keys;
-  for (const d of [0, 1]) for (let i = 0; i < pair.sides[d].seeds.n; i += 41) {
-    let had = null;
-    for (let k = 0; k <= keys; k += 1) {
-      M.grainInto(pair, k / M.MAKE.keys, d, i, p, 0);
-      if (had) { const s = Math.hypot(p[0] - had[0], p[1] - had[1], p[2] - had[2]) / frames; if (s > worst) { worst = s; where = k / M.MAKE.keys; } }
-      had = [p[0], p[1], p[2]];
+  for (const [name, one, frames] of [['long', pair, 28800], ['short', quick, 14400]]) {
+    const [lo, hi] = [one.tide.fold - 0.01, one.tide.fold + 0.06].map((f) => Math.round(f * M.MAKE.keys));
+    for (const d of [0, 1]) for (let i = 0; i < one.sides[d].seeds.n; i += 1) {
+      const all = i % 41 === 0;
+      let had = null;
+      for (let k = all ? 0 : lo; k <= (all ? M.MAKE.home * M.MAKE.keys : hi); k += 1) {
+        M.grainInto(one, k / M.MAKE.keys, d, i, p, 0);
+        if (had) { const s = (Math.hypot(p[0] - had[0], p[1] - had[1], p[2] - had[2]) * M.MAKE.keys) / frames; if (s > worst) { worst = s; where = `${(k / M.MAKE.keys).toFixed(3)}, ${name} form`; } }
+        had = [p[0], p[1], p[2]];
+      }
     }
   }
   for (let k = 1; k <= 1.3 * 28800; k += 7) {
@@ -178,7 +184,7 @@ const m = pair.swing.moments;
     for (const g of [0, 1]) drift = Math.max(drift, Math.hypot(a[g].x - b[g].x, a[g].y - b[g].y) / 30);
     if (k > 3000) k += 60;
   }
-  assert.ok(worst + drift < 0.06, `3 no grain jumps (${worst.toFixed(4)} of a radius a frame at ${where.toFixed(3)}, the hearts ${drift.toFixed(4)})`);
+  assert.ok(worst + drift < 0.06, `3 no grain jumps (${worst.toFixed(4)} of a radius a frame at ${where}, the hearts ${drift.toFixed(4)})`);
   // A flicker is a cell lit, dark, and lit again in three frames running; a grain that moves on doesn't come back.
   let most = 0; let at = 0;
   for (let k = 0; k < 70; k += 1) {
@@ -191,7 +197,7 @@ const m = pair.swing.moments;
     if (part > most) { most = part; at = f; }
   }
   assert.ok(most < 0.02, `3 nothing flickers (${(100 * most).toFixed(1)}% of the cells blink in three frames at ${at.toFixed(3)})`);
-  console.log(`3 no jump: a grain at most ${worst.toFixed(4)} of a radius a frame (60 a second, at ${where.toFixed(3)}), its heart ${drift.toFixed(4)}; at most ${(100 * most).toFixed(1)}% of the cells blink`);
+  console.log(`3 no jump: a grain at most ${worst.toFixed(4)} of a radius a frame (60 a second, at ${where}), its heart ${drift.toFixed(4)}; at most ${(100 * most).toFixed(1)}% of the cells blink`);
 }
 // 4. the same twice
 {
@@ -339,5 +345,16 @@ const m = pair.swing.moments;
     said.push(`${name} (disc left ${q.kept.toFixed(2)}, ${q.left.grown.toFixed(2)} as long)`);
   }
   console.log(`11 drawn all through, each from its own stamps: ${said.join('; ')}`);
+}
+// 12. from afar
+{
+  const small = M.runPair({ ...askOf(body('spiral', 6, 2, 1, 0.65), body('spiral', 5, 4, 0.3, 1.2)), dx: 14, dy: 4 });
+  const far = (f, x) => { const p = new Uint32Array(W * H); const n = D.drawFar(p, W, H, small, f, [{ x: 50.2, y: 50.2 }, { x, y: 50.2 }], INKS, px(200, 222, 255)); assert.equal(litOf(p), n, '12 from afar only the cells it says'); return { p, n }; };
+  assert.equal(far(0.1, 60).n, 2, '12 from afar: two cells');
+  assert.equal(far(0.1, 60).p[50 * W + 50], INKS[0][3], '12 from afar: each its own ink');
+  assert.ok(light(far(0.7, 60).p) > light(far(0.1, 60).p), '12 from afar: brighter in the burst');
+  const end = far(1.1, 50.2);
+  assert.ok(end.n === 1 && end.p[50 * W + 50] === INKS[1][4], "12 from afar: one cell at the end, the heavier's");
+  console.log('12 from afar: two cells, brighter in the burst, one at the end in the ink of the heavier');
 }
 console.log('check-omega-pair-draw: passed');

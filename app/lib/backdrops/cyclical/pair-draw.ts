@@ -287,16 +287,17 @@ export function drawLeft(pixels: Uint32Array, w: number, h: number, left: Left, 
 }
 
 /** From afar, where a galaxy is one cell: two cells, brighter while suns are lighting, one from the meeting of the hearts on. */
-export function drawFar(pixels: Uint32Array, w: number, h: number, pair: Pick<Pair, 'swing' | 'ask'>, f: number, at: readonly [Place, Place], inks: readonly [Uint32Array, Uint32Array], fresh: number): number {
+export function drawFar(pixels: Uint32Array, w: number, h: number, pair: Pick<Pair, 'swing' | 'ask' | 'swapped'>, f: number, at: readonly [Place, Place], inks: readonly [Uint32Array, Uint32Array], fresh: number): number {
   const m = pair.swing.moments;
   const push = burstAt(pair as Pair, f);
   const one = Math.floor(at[0].x) === Math.floor(at[1].x) && Math.floor(at[0].y) === Math.floor(at[1].y);
+  const host = pair.swapped ? 1 : 0;
   let lit = 0;
-  for (const g of one || f >= m.meet ? [0] : [0, 1]) {
+  for (const g of one || f >= m.meet ? [host] : [0, 1]) {
     const x = Math.floor(at[g].x);
     const y = Math.floor(at[g].y);
     if (x < 0 || x >= w || y < 0 || y >= h) continue;
-    const steady = mix(inks[g][3], inks[g][one || f >= m.meet ? 4 : 3], 1);
+    const steady = inks[g][one || f >= m.meet ? 4 : 3];
     pixels[y * w + x] = mix(steady, fresh, push * LOOK.blue);
     lit += 1;
   }

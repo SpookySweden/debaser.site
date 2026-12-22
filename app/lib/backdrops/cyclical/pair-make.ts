@@ -144,8 +144,11 @@ export function* makePair(ask: PairAsk): Generator<number, Pair, void> {
   const radii = [UNIT, (UNIT * bodies[1].cells) / bodies[0].cells];
   const mean = (radii[0] + radii[1]) / 2;
   const ratio = mass(bodies[1]) / mass(bodies[0]);
-  const stamps = bodies.map((b) => makeStamp(lookOf(b.kind), b.kind, b.seed, STAMPS.half, b.flat, b.tilt));
-  yield 0;
+  const stamps: Stamp[] = [];
+  for (const b of bodies) {
+    stamps.push(makeStamp(lookOf(b.kind), b.kind, b.seed, STAMPS.half, b.flat, b.tilt));
+    yield 0;
+  }
 
   // The pass's plane: it holds the line the two stand on (the path starts along minus x) and leans to you by a seeded angle. Of the few
   // angles dealt, the one the discs lie nearest is taken: a great collision is one that throws tails. Which side of each disc is the far
@@ -174,6 +177,11 @@ export function* makePair(ask: PairAsk): Generator<number, Pair, void> {
   const apart = Math.max(MAKE.apart[0], Math.min(MAKE.apart[1], ((long / bodies[0].cells) * UNIT) / (2 * mean)));
   const swing = swingPath({ a: { mass: 1, radius: radii[0] }, b: { mass: ratio, radius: radii[1] }, sense, form: ask.short ? 'short' : 'long', gap, apart });
 
+  const dealt: Seeds[] = [];
+  for (const stamp of stamps) {
+    dealt.push(seedsOf(stamp, MAKE.grains));
+    yield 0;
+  }
   const sides = bodies.map((body, d): Side => {
     const { own, side, turn, up } = lay[d];
     // The disc's up in the pass's frame gives its tilt and bearing (tide.ts: Ry(bearing) . Rx(tilt)); what is left is a turn of its own angle.
@@ -186,7 +194,7 @@ export function* makePair(ask: PairAsk): Generator<number, Pair, void> {
     const sb = Math.sin(bearing);
     const z1 = lng[0] * sb + lng[2] * cb;
     const phase = Math.atan2(-lng[1] * Math.sin(tilt) + z1 * Math.cos(tilt), lng[0] * cb - lng[2] * sb);
-    const seeds = seedsOf(stamps[d], MAKE.grains);
+    const seeds = dealt[d];
     const radius = radii[d];
     const grains = { n: seeds.n, x: new Float32Array(seeds.n), y: new Float32Array(seeds.n), z: new Float32Array(seeds.n) };
     for (let i = 0; i < seeds.n; i += 1) {
@@ -210,8 +218,9 @@ export function* makePair(ask: PairAsk): Generator<number, Pair, void> {
   const discs: [TideDisc, TideDisc] = [sides[0].disc, sides[1].disc];
   const tide = yield* through(makeTide(discs[0], discs[1], swing.path, swing.length, MAKE.slice.tide, [], m.fold, swing.mean));
   const fate = yield* through(fateSteps(tide, { pass1: m.pass1, pass2: m.pass2, apo: m.apo }));
-  const kept = discLeft({ ratio, gas: ask.gas, spin: discs[0].turn * sense * lay[0].up, gap, age: ask.age });
-  const rem = yield* through(remnantOf(tide, { discs, fate, swing, seed, kept: bodies[0].kind === 'spiral' ? kept : 0.9, grains: [sides[0].grains, sides[1].grains], fEnd: MAKE.home }, MAKE.slice.grains));
+  // (A round host has no disc to lose: it stays as it is.)
+  const kept = bodies[0].kind !== 'spiral' ? 0.9 : discLeft({ ratio, gas: ask.gas, spin: discs[0].turn * sense * lay[0].up, gap, age: ask.age });
+  const rem = yield* through(remnantOf(tide, { discs, fate, swing, seed, kept, grains: [sides[0].grains, sides[1].grains], fEnd: MAKE.home }, MAKE.slice.grains));
   const pair: Pair = { ask, swapped, sides, axes, swing, tide, fate, rem, left: { stamp: stamps[0], grown: 1 }, kept, heavy: 1 / (1 + ratio), slots: [], bytes: 0 };
   pair.left = yield* through(leftOf(pair));
   const each = (s: Side): number => s.seeds.n * (4 * 2 + 3 + 12);
