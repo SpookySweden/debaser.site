@@ -131,12 +131,14 @@ const litBy = (c: number, sun: number, by: number, white: number): number => {
 /**
  * SOFT SNOW (Luke, 2026-12-22, shown snow at its full white, he has poor eyesight: "Yes, softer snow"): a view full of sunlit snow is held a
  * little below white: the light (of white's 1) its middle, lit and highest tones have at most, from orbit and near the ground. Close up a
- * slope in the sun is told from one it only grazes, and both from the shaded one, which is as it was. The ice that lies in patches
- * on it is held under it (from orbit it already is), or the patches would be the brightest thing there.
+ * slope in the sun is told from one it only grazes, and both from the shaded one, which is as it was. Ice, the whole
+ * ground of an ice world and patches in snow elsewhere, and the frozen sea are held just under the snow close up (from orbit they already
+ * are), for the same eyes: or they would now be the brightest ground there is.
  */
 const SOFT: ReadonlyMap<number, { far: readonly number[]; near: readonly number[] }> = new Map([
   [BIOME.SNOW, { far: [0.83, 0.89, 0.91], near: [0.73, 0.79, 0.8] }],
-  [BIOME.ICE, { far: [1, 1, 1], near: [0.67, 0.73, 0.75] }],
+  [BIOME.ICE, { far: [1, 1, 1], near: [0.7, 0.77, 0.78] }],
+  [BIOME.SEA_ICE, { far: [1, 1, 1], near: [0.7, 0.77, 0.78] }],
 ]);
 /** How far a held tone of snow turns to the blue of the open sky on it (deeper by colour: by light alone it goes grey), and on snow in its world's own colour. */
 const SOFT_COOL = 0.6;
@@ -149,13 +151,16 @@ export function softNear(high: number): number {
   const t = Math.log(SOFT_HIGH / Math.max(1e-9, high)) / Math.log(SOFT_HIGH / SOFT_LOW);
   return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 }
-/** `c` held to `most` of white's light, part of the way to `cool`'s hue by how much it is held (the first twentieth eases that in). */
-const heldTo = (c: number, most: number, cool: number, by: number): number => {
-  const over = lightness(c) / 255 - most;
-  if (over <= 0) return c;
-  const want = Math.round(most * 255);
+/**
+ * `c` held to `most` of white's light and turned `by` of the way to `cool`'s hue. From orbit by how much it is held (the first twentieth eases
+ * that in: a tone already dim enough stays as it is); near the ground (`near`) always, or a sun's pink left in the ice would stand out of blue snow.
+ */
+const heldTo = (c: number, most: number, cool: number, by: number, near: boolean): number => {
+  const light = lightness(c) / 255;
+  if (light <= most && !near) return c;
+  const want = Math.round(Math.min(light, most) * 255);
   const grey = pixel(want, want, want);
-  return mix(keepLight(c, grey), keepLight(cool, grey), by * Math.min(1, over / 0.05));
+  return mix(keepLight(c, grey), keepLight(cool, grey), near ? by : by * Math.min(1, (light - most) / 0.05));
 };
 
 /**
@@ -206,7 +211,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
     const soft = SOFT.get(b)?.[near ? 'near' : 'far'];
-    if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], cool, b === BIOME.SNOW ? coolBy : coolBy / 2);
+    if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], cool, coolBy, near);
   }
   return out;
 }

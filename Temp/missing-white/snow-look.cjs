@@ -33,7 +33,8 @@ if (!process.argv.includes('--base')) {
 
 const BASE = process.argv[process.argv.indexOf('--base') + 1];
 const FILM = process.argv.includes('follow');
-const OUT = path.join(ROOT, 'Temp', 'snow-look', process.argv.includes('own') ? 'own' : 'natural');
+const WAY = ['own', 'ice'].find((k) => process.argv.includes(k)) ?? 'natural';
+const OUT = path.join(ROOT, 'Temp', 'snow-look', WAY);
 fs.mkdirSync(path.join(OUT), { recursive: true });
 const { chromium } = require('playwright');
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -96,7 +97,7 @@ const shiftClock = (at) => {
   if (FILM) await film({ page, ask, sky, shot, sleep });
   else {
     // (`own`: a world whose land is its own colour, hue.ts; else one in its natural colours.)
-    await ask((own) => { globalThis.__natural = !own; }, process.argv.includes('own'));
+    await ask((way) => { globalThis.__natural = way !== 'own'; globalThis.__kind = way === 'ice' ? 'ice' : undefined; }, WAY);
     const world = await ask(() => {
       const { state, values, T, F, L } = globalThis.__look;
       const PTS = T.fibonacci(250);
@@ -120,9 +121,9 @@ const shiftClock = (at) => {
         for (let n = 0; n < 250; n += 1) {
           const p = [PTS[n * 3], PTS[n * 3 + 1], PTS[n * 3 + 2]];
           const h = T.sample(w, ...p, T.BIOME_FOOTPRINT, true);
-          if (T.biomeAt(w, ...p, h, T.slopeOfOut(), 0.5) === T.BIOME.SNOW) snow += 1;
+          if (T.biomeAt(w, ...p, h, T.slopeOfOut(), 0.5) === (globalThis.__kind === 'ice' ? T.BIOME.ICE : T.BIOME.SNOW)) snow += 1;
         }
-        if (snow < 100 && (best === null || snow > best.snow)) best = { system: b.system, planet: b.planet, id: b.id, snow };
+        if ((globalThis.__kind === 'ice' || snow < 100) && (best === null || snow > best.snow)) best = { system: b.system, planet: b.planet, id: b.id, snow };
       }
       F.goTo(state, best.system, values, best.planet);
       return best;
@@ -141,7 +142,7 @@ const shiftClock = (at) => {
       await sleep(300);
     }
     console.log('there', JSON.stringify(await ask(() => { const v = globalThis.__look.state.visit; return v && { system: v.system, planet: v.planet, arrive: v.arrive, zoom: v.zoom, shown: v.shown, terrain: v.terrain != null, can: globalThis.__look.G.terrainCanFollow(globalThis.__look.state, v) }; })));
-    for (const [name, high, mu] of [['orbit', 1.35, 0.8], ['near', 0.02, 0.85], ['ground', 0.004, 0.7]]) {
+    for (const [name, high, mu] of [['orbit', 1.35, 0.8], ['near', 0.02, WAY === 'own' ? 0.55 : 0.85], ['ground', 0.004, 0.7]]) {
       const place = ([high, mu]) => {
         const { state, T, G } = globalThis.__look;
         const terrain = state.visit.terrain;
@@ -151,7 +152,7 @@ const shiftClock = (at) => {
         const wide = high > 1 ? 0.5 : high > 0.1 ? 0.25 : 0.06;
         const isSnow = (p) => {
           const h = T.sample(w, ...p, T.BIOME_FOOTPRINT, true);
-          return T.biomeAt(w, ...p, h, T.slopeOfOut(), 0.5) === T.BIOME.SNOW;
+          return T.biomeAt(w, ...p, h, T.slopeOfOut(), 0.5) === (globalThis.__kind === 'ice' ? T.BIOME.ICE : T.BIOME.SNOW);
         };
         let best = { score: -1 };
         for (let n = 0; n < 4000; n += 1) {
@@ -200,6 +201,15 @@ const shiftClock = (at) => {
       for (const hard of [true, false, true]) {
         await ask((v) => { globalThis.__hard = v; }, hard);
         await sleep(500);
+        if (name === 'near') console.log(hard ? 'old' : 'new', await ask(() => {
+          const { state } = globalThis.__look;
+          const { terrain } = state.visit;
+          const T = globalThis.__look.T;
+          const w = T.terrainWorld(state.terrain, state.systems, terrain.system, terrain.planet);
+          const { pal } = state.terrain.seen.get(w.key);
+          const hex = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255].map((v) => v.toString(16).padStart(2, '0')).join('');
+          return ['ICE', 'SNOW', 'SEA_ICE', 'TUNDRA'].map((n) => `${n} ${[0, T.BIOMES].map((h) => [0, 1, 2, 3, 4].map((k) => hex(pal[(T.BIOME[n] + h) * T.TONES + k])).join(' ')).join(' | ')}`).join('\n');
+        }));
         await shot(`${name}-${hard ? 'old' : 'new'}.png`);
       }
       console.log(name, JSON.stringify({ score: where.score, sun: where.m }));
