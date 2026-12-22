@@ -110,8 +110,8 @@ const frame = (state, pointer = null, values = V) => {
 const arrived = (k) => {
   const state = ST.newStars(W, H, { atlas: null, features: { omega: true, terrain: false, skySound: false } });
   ST.goTo(state, k, V, -1);
-  for (let n = 0; n < 6000 && (n < 1 || state.visit.arrive < 1); n += 1) frame(state);
-  for (let n = 0; n < 60; n += 1) frame(state);
+  for (let n = 0; n < 6000 && (n < 1 || state.visit.arrive < 1); n += 1) engine.step(state, V, envAt(null), 1 / 60);
+  for (let n = 0; n < 5; n += 1) frame(state);
   return state;
 };
 const K0 = (() => {
@@ -136,10 +136,14 @@ const cellOf = (state, p) => U.project(state.camera, p.x, p.y, p.z, W, H, { sx: 
 const SPOTS = [[0.62, 0.42], [0.74, 0.3], [0.3, 0.7], [0.68, 0.78]].map(([x, y]) => ({ x: Math.round(W * x) + 0.5, y: Math.round(H * y) + 0.5 }));
 
 claim('HAND: a sun, a world and a hole made by a press at a system\'s own view are drawn under the hand, follow it, and are taken again where they are seen', () => {
+  const one = arrived(K0);
   for (const press of ['sun', 'planet', 'hole']) {
     const values = { ...V, press };
     for (const spot of SPOTS) {
-      const state = arrived(K0);
+      const state = one;
+      state.sb.grab = null;
+      ST.actOn(state, 'clear', V, envAt(null));
+      frame(state);
       assert.ok(state.ruler.of === K0 && state.gear[K0] > 51, 'at the system\'s own view, its width full');
       ST.pressSky(state, spot.x, spot.y, values, envAt(null));
       const b = state.sb.grab?.body;
