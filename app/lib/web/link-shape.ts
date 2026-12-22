@@ -17,7 +17,7 @@ export function looksLikeLink(raw: unknown): raw is string {
 const ADDRESS_PARTS: readonly RegExp[] = [
   /:\/\//,
   /^[^/?#]*\.[^/?#.]{2,}[/?#]./,
-  /(?:^|[^\p{L}\p{N}.-])(?:localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?[/?#]./iu,
+  /(?:^|[^\p{L}\p{N}.-])(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[\da-f:.]*:[\da-f:.]*\])(?::\d+)?[/?#]./iu,
   /^[^@]+@[^@]+\.[^@]+$/,
   // With a letter or a dot before the port: `10:30` is a time.
   /^(?=[^/:]*[\p{L}.])[^/]*:\d{2,5}(?:\/|$)/u,
@@ -27,6 +27,7 @@ const ADDRESS_PARTS: readonly RegExp[] = [
 /**
  * Whether some text holds an address, whole or part of one: `https://...`, `site.net/reset?token=...`, `localhost/x`, `reset?token=...`,
  * somebody's email. It may be private, so WEB never searches for it. Wider than `looksLikeLink`, which knows only the links MEDIA can play.
+ * What can't be told from words is a one-word name with only slashes after it (`router/reset/abc`, as `and/or/not`).
  * A name alone (`node.js`) is words, and so is a question: what ends or closes a word (`?`, a quote mark) is left out of the judging.
  */
 export function holdsAddress(text: string): boolean {

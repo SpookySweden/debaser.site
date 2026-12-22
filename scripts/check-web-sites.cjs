@@ -14,7 +14,7 @@
  * - the page's half: `web=1`, the chip, which searches ask the web at all, and an answer read back through one door
  *   node scripts/check-web-sites.cjs --prove   breaks the code one way at a time: each must go red
  */
-const { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { spawn } = require('node:child_process');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -44,7 +44,7 @@ const MUTANTS = {
   pasted: [PAGE, "|| (shown.kind === 'search' && shown.address === true)", ''],
   carried: ['lib/web/media-request.js', '(0, link_shape_1.holdsAddress)(parsed.text)', 'false'],
   localname: [LINKS, 'localhost|', ''],
-  number: [LINKS, '(?:localhost|\\d{1,3}(?:\\.\\d{1,3}){3})', '(?:localhost)'],
+  number: [LINKS, '\\d{1,3}(?:\\.\\d{1,3}){3}|', ''],
   token: [LINKS, '/\\?[\\p{L}\\p{N}]|[?#&;][^\\s=?#&;]+=/u,', ''],
   question: [LINKS, "part.replace(/[?!.,;:'\"’”)\\]]+$/, '')", 'part'],
   time: [LINKS, '(?=[^/:]*[\\p{L}.])', ''],
@@ -58,6 +58,7 @@ const MUTANTS = {
   cookie: [ROUTE, "{ ...init, cache: 'no-store' }", "{ ...init, cache: 'no-store', headers: { ...init.headers, Cookie: request.headers.get('cookie') } }"],
   everybody: [LIMIT, 'today.all >= limits.dayAll', 'false'],
   rebuild: [LIMIT, 'today ??= kept', 'today ??= null'],
+  unread: [LIMIT, 'reading = undefined;', 'fileRead = true;'],
   yesterday: [LIMIT, 'today?.day !== day', 'today === null'],
   written: [LIMIT, 'keep(JSON.stringify(today))', 'keep(JSON.stringify({ ...today, address }))'],
   picked: [PAGE, 'shown.picked === true', 'false'],
@@ -249,12 +250,20 @@ function main() {
     await written('rebuilt', 3);
     assert.equal(await limitIn('rebuilt', limits)('9.9.9.9', DAY), 'day', 'everybody\'s count started again');
     assert.equal(await limitIn('rebuilt', limits)('81.2.69.142', DAY + 86_400_000), null, 'yesterday\'s counts are not today\'s');
+    // It can't be read at first (a folder in its place): nothing is written over it, and what it says is added once it can.
+    const late = limitIn('late', limits);
+    const file = join(counts, 'late', 'today.json');
+    mkdirSync(file, { recursive: true });
+    assert.equal(await late('9.9.9.9', DAY), null);
+    rmSync(file, { recursive: true });
+    writeFileSync(file, text);
+    assert.equal(await late('8.8.8.8', DAY), 'day', 'the counts of a file that could not be read at first were lost');
     // Not a file of ours: counted from nothing, never a crash.
     writeFileSync(join(counts, 'rebuilt', 'today.json'), '{"day":"2026-12-22","all":');
     assert.equal(await limitIn('rebuilt', limits)('81.2.69.142', DAY), null);
   });
   check('an address is not words; a question is', () => {
-    for (const text of ['192.168.1.5/admin?key=abc', '192.168.1.5:8080/x', 'open 10.0.0.2/x', 'localhost/reset?token=abc', 'localhost:3000/x', '(localhost/x)', 'reset?token=abc123', 'reset?abc123', 'page#access_token=abc', 'site.net/reset?token=abc', '"site.net/reset"', 'nas:8080/x', 'me@private.net?']) assert.equal(holdsAddress(text), true, `taken for words: ${text}`);
+    for (const text of ['192.168.1.5/admin?key=abc', '192.168.1.5:8080/x', 'open 10.0.0.2/x', 'localhost/reset?token=abc', 'localhost:3000/x', '(localhost/x)', '[::1]:3000/reset/abc', 'reset?token=abc123', 'reset?abc123', 'page#access_token=abc', 'site.net/reset?token=abc', '"site.net/reset"', 'nas:8080/x', 'me@private.net?']) assert.equal(holdsAddress(text), true, `taken for words: ${text}`);
     for (const text of ['who made the moog?', 'what is node.js?', '"is it node.js?"', '(why?)', 'what?!', '¿qué es un moog?', 'what happened at 10:30?', 'luke 10:30', 'ac/dc', '24/7', 'r&d', 'c#', 'version 1.2.3.4', 'localhost', 'e=mc2']) assert.equal(holdsAddress(text), false, `taken for an address: ${text}`);
   });
 

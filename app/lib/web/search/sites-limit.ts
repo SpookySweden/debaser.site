@@ -8,7 +8,7 @@
  * address itself is never written, and can't be told from the file. Two people who share a place share its limit. No word is ever here.
  */
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { makeRateLimiter } from './rate-limit';
@@ -25,10 +25,18 @@ export function countsDir(env: Record<string, string | undefined> = process.env)
 type Day = { day: string; all: number; each: number[] };
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
-/** The counts as last written, or null: no file yet, or not one of ours (cut short by a power cut). */
+/** The counts as last written, or null: no file yet, or not one of ours (cut short by a power cut). Throws when it can't be read just now, or the drive is away. */
 async function readDay(file: string): Promise<Day | null> {
+  let text: string;
   try {
-    const { day, all, each } = JSON.parse(await readFile(/* turbopackIgnore: true */ file, 'utf8')) as Record<string, unknown>;
+    text = await readFile(/* turbopackIgnore: true */ file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    await access(/* turbopackIgnore: true */ path.parse(path.resolve(/* turbopackIgnore: true */ file)).root);
+    return null;
+  }
+  try {
+    const { day, all, each } = JSON.parse(text) as Record<string, unknown>;
     return typeof day === 'string' && isCount(all) && Array.isArray(each) && each.length === PLACES && each.every(isCount) ? { day, all, each } : null;
   } catch {
     return null;
@@ -46,8 +54,21 @@ export function makeSitesLimit(
   const minuteEach = makeRateLimiter(limits.minuteEach, MINUTE_MS);
   const minuteAll = makeRateLimiter(limits.minuteAll, MINUTE_MS);
   const file = path.join(/* turbopackIgnore: true */ dir, 'today.json');
-  let reading: Promise<Day | null> | undefined;
   let today: Day | null = null;
+  /** The file read once, its counts added to any made before it could be; until then nothing is written over it, and each search tries again. */
+  let reading: Promise<void> | undefined;
+  let fileRead = false;
+  const read = () =>
+    readDay(file).then(
+      (kept) => {
+        fileRead = true;
+        if (kept !== null && today?.day === kept.day) today = { day: kept.day, all: kept.all + today.all, each: kept.each.map((count, place) => count + (today?.each[place] ?? 0)) };
+        else today ??= kept;
+      },
+      () => {
+        reading = undefined;
+      },
+    );
   /** One write at a time, each a new file put in place, so a power cut leaves the old one whole. */
   let writing: Promise<unknown> = Promise.resolve();
   const keep = (text: string) => {
@@ -61,10 +82,9 @@ export function makeSitesLimit(
       .catch(() => undefined);
   };
   return async (address, now = Date.now()) => {
-    const kept = await (reading ??= readDay(file));
+    await (reading ??= read());
     // Nothing waits from here to the end, so two searches at once are both counted.
     const day = new Date(now).toISOString().slice(0, 10);
-    today ??= kept;
     if (today?.day !== day) today = { day, all: 0, each: new Array<number>(PLACES).fill(0) };
     const place = placeOf(day, address);
     if (!minuteEach.allow(address, now)) return 'minute';
@@ -73,7 +93,7 @@ export function makeSitesLimit(
     if (today.all >= limits.dayAll) return 'day';
     today.each[place] += 1;
     today.all += 1;
-    keep(JSON.stringify(today));
+    if (fileRead) keep(JSON.stringify(today));
     return null;
   };
 }
