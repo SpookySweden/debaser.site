@@ -84,7 +84,7 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const same = apart(p.px, fresh()); ok(same < 0.12, `the kept picture against every cell looked at afresh: ${(same * 100).toFixed(1)}% apart`);
   p.camera = { ...p.camera, x: 14 }; p.draw(); const moved = apart(p.px, fresh()), out = apart(p.px, (() => { const q = p.camera; p.camera = { ...q, x: 0 }; const f = fresh(); p.camera = q; return f; })());
   ok(moved < 0.3 && moved < out, `a step aside, before a new one has come: ${(moved * 100).toFixed(1)}% from the truth there (unmoved it would be ${(out * 100).toFixed(1)}%)`);
-  const swap = p.settle(); ok(swap < 0.08 && apart(p.px, fresh()) < 0.12, `and the new one takes its place, never more than ${(swap * 100).toFixed(1)}% in a picture`);
+  const rest = p.draw(), swap = p.settle(); ok(rest < 0.12 && swap < 0.08 && apart(p.px, fresh()) < 0.12, `come to rest, its big dots are fine ones again (${(rest * 100).toFixed(1)}% of the cells, once), and the new one takes its place, never more than ${(swap * 100).toFixed(1)}% in a picture`);
   const posted = p.posted; for (let k = 0; k < 300; k += 1) p.draw(); ok(p.posted === posted, 'standing still, nothing more is asked');
 }
 { // It changes while you watch, as smoothly at any pace of pictures, and the same for everyone.
