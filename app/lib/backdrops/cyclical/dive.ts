@@ -8,7 +8,7 @@ import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrash
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { ageStars, attendTo, bodyUnder, galaxyCameraOf, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
-import { stormMarks } from '../starfieldplus/storms';
+import { stormMarks, stormRingAt } from '../starfieldplus/storms';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
@@ -2097,7 +2097,9 @@ export const omegaEngine: Engine<OmegaState> = {
       // FATED (F4): a press on a sinking moon or world holds it, and goes no further.
       if (fatedPressAt(state.galaxy, x, y)) return;
       // Push 5 (D6): a press on a body opens its EDIT card; the press still does what it did (POWERS takes hold, a click follows).
-      state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
+      // (Not a plain press on a storm's ring: that is a click to ride it, `storms.ts`.)
+      const toStorm = move !== true && (values.press ?? 'look') === 'look' && !state.galaxy.visit?.terrain && stormRingAt(state.galaxy.storms, x, y);
+      if (!toStorm) state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
       letHeldGo(state);
       // FATED (Luke, 2026-12-12): a plain press on the flying comet takes it as SHIFT would, and the camera stays on it ("Stay
       // on the comet": a flight to a mark ends there); any other press ends that.
@@ -2123,7 +2125,7 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   card: cardOmega,
   // (And the storms' names, on a planet followed: `../starfieldplus/storms.ts`. A new galaxy, or off its rung: said once, none.)
-  marks: (state, values, env) => stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy', (state.stormsNamed ??= { named: false })),
+  marks: (state, values, env) => stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy', (state.stormsNamed ??= { named: false }), cyclicalEngine.cell(values)),
   scene: (state) => {
     if (state.sceneDue !== true) return undefined;
     state.sceneDue = false;

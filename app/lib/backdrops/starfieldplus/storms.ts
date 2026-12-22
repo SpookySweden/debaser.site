@@ -4,6 +4,7 @@
  * planet and a short name. A click on one (its ring, or its name on the page: `StormTags.tsx`) or FOLLOW rides it: the view
  * swings over it and comes down into the air under it, and keeps over it as it moves. When it dies the hold eases off and the
  * view stays where it is; a drag, the arrows, ESC or the next FOLLOW let go at once, and the wheel only changes the height.
+ * ESC (BACK OUT too) lets go and does nothing else: the page gives a ride its ESC before any window (`StormTags.tsx`).
  *
  * Only a storm that has lasted `LASTS` is named. Going back (BACKWARDS) over weather already watched, a storm met again has the
  * name it had (`log`). Nothing random: a name comes from the planet, the moment and the place it was first seen.
@@ -21,7 +22,7 @@ import { placeOnOrbit, type StarSystem, type Vec } from './universe';
 /** The gate: off, no storm is watched, ringed or named. */
 export const STORMS = { on: true };
 
-/** What a click on a storm's name sends the sky: this, then the name. */
+/** What a click on a storm's name sends the sky: this, then the name. With no name it lets go of the one ridden, and only that. */
 export const STORM_ACTION = 'storm:';
 
 /** The most storms watched on a planet at once, and how far apart two must be (radians). */
@@ -52,6 +53,15 @@ const DOWN = 1.1;
 /** How low it comes: a share of SKYLINE's nearness (down in the air's lights), and over TERRAIN's ground, in radii (under its cloud deck, 0.022 up). */
 const LOW_AIR = 0.6;
 const LOW_GROUND = 0.013;
+/** Keeping up: how far behind it may fall (radians) before it hurries, how fast at most over the low ground (radians a second); and the share of being over it under which it climbs till it has it again, and to what height at most over TERRAIN's ground. */
+const BEHIND = 0.1;
+const HURRY = 0.4;
+const KEEPS = 0.5;
+const CLIMBS_TO = 0.25;
+/** A name on the page (`.storm-tag`), in screen pixels: a letter's width, its line's height, and the padding round it both ways. */
+const LETTER = 8.6;
+const LINE = 20;
+const PAD = 8;
 
 type Storm = {
   name: string;
@@ -71,9 +81,12 @@ type Storm = {
   /** How much of its ring and its name shows, 0 to 1. */
   light: number;
 };
-type Ride = { storm: Storm; /** How firmly it holds, 0 to 1. */ grip: number; /** Still coming down. */ down: boolean; /** How nearly over it, 0 to 1. */ over: number };
-/** A storm's name as the page writes it: where (in cells), how much of it shows, and whether the view is riding it or it is over. */
-export type StormTag = { name: string; x: number; y: number; light: number; riding: boolean; over: boolean };
+type Ride = { storm: Storm; /** How firmly it holds, 0 to 1. */ grip: number; /** Its height is the ride's (a roll of the wheel makes it yours). */ down: boolean; /** How nearly over it, 0 to 1. */ over: number };
+/**
+ * A storm's name as the page writes it: where (in cells), how much of it shows, whether the view is riding it (or was, till it
+ * was over) and whether it is over. `held`: the ride has the view now, so ESC is the ride's.
+ */
+export type StormTag = { name: string; x: number; y: number; light: number; riding: boolean; over: boolean; held: boolean };
 
 export type Storms = {
   /** Whose storms (`system * 16 + planet`; -1: none), and the step of its weather they were last looked at. */
@@ -86,6 +99,10 @@ export type Storms = {
   /** Whether the planet was last drawn by TERRAIN, which lays the weather's grid the other way round from the disc. */
   globe: boolean;
   tags: StormTag[];
+  /** Whether the planet has been drawn close since the last step: names from before that are of a planet no longer there. */
+  drawn: boolean;
+  /** Screen pixels a cell (`stormMarks` is told), for how much room a name takes. */
+  cell: number;
   /** Each ring as last drawn (cells), for a click. */
   rings: { storm: Storm; x: number; y: number; r: number }[];
   /** Whether the page was last told of any. A new sky's starts true: its first word clears any names a sky before it left. */
@@ -94,7 +111,7 @@ export type Storms = {
   air: Float32Array;
 };
 
-export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], rings: [], told: true, air: new Float32Array(0) });
+export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], drawn: false, cell: 4, rings: [], told: true, air: new Float32Array(0) });
 
 /* ================================================================== finding them */
 
@@ -202,7 +219,8 @@ type Follows = { system: number; planet: number; arrive: number };
 /** A step (a sixtieth of a second): the followed planet's storms watched, their rings coming in or going. */
 export function stepStorms(storms: Storms, weather: Weather, visit: Follows | null, clock: number): void {
   const key = STORMS.on && visit !== null && visit.planet >= 0 ? visit.system * 16 + visit.planet : -1;
-  if (key !== storms.key) Object.assign(storms, makeStorms(), { key, told: storms.told });
+  if (key !== storms.key) Object.assign(storms, makeStorms(), { key, told: storms.told, cell: storms.cell });
+  storms.drawn = false;
   if (key < 0 || visit === null || visit.arrive < 1) return;
   for (const s of storms.list) {
     if (s.over) s.light = Math.max(0, s.light - 1 / 60 / (s.ridden ? GOES_RIDDEN : GOES));
@@ -273,10 +291,18 @@ function holdOf(storms: Storms, taken: boolean): Ride | null {
   return storms.ride;
 }
 
-/** The share of an angle `off` still to go that a step turns, `high` radii over the ground (slower the lower: the ground flies past). */
-const turnShare = (off: number, grip: number, high: number): number => (off < 1e-6 ? 0 : Math.min(1, (Math.min(off * 2.2, TURNS, 3.2 * high) * grip) / 60 / off));
+/**
+ * The share of an angle `off` still to go that a step turns, `high` radii over the ground (slower the lower: the ground flies
+ * past; but one falling behind hurries, so a storm at TIME's fastest does not leave it).
+ */
+const turnShare = (off: number, grip: number, high: number): number => (off < 1e-6 ? 0 : Math.min(1, (Math.min(off * 2.2, TURNS, 3.2 * high + Math.min(HURRY, Math.max(0, off - BEHIND) * 2.2)) * grip) / 60 / off));
 /** How nearly over the storm a view `off` radians from it is: it comes down only as it gets there. */
 const overIt = (off: number): number => Math.max(0, 1 - off / 0.5);
+/**
+ * How its height goes (-1: down at its fastest): down while it is over the storm, and up a little when it is losing it, from
+ * where it can turn faster (and, over a gas world, nearer a pole than the low view may look).
+ */
+const sinks = (over: number): number => (over >= KEEPS ? (KEEPS - over) / (1 - KEEPS) : (0.5 * (KEEPS - over)) / KEEPS);
 
 /**
  * The orbit's camera riding (a step of the visit): its heading and pitch turned to stand over the storm, its zoom brought down
@@ -300,11 +326,13 @@ export function rideOrbit(storms: Storms, sky: Sky, visit: { yaw: number; pitch:
   visit.yaw += across * share;
   visit.pitch += up * share;
   ride.over = overIt(off);
-  if (!ride.down) return;
-  const left = Math.log((skyline * LOW_AIR) / visit.zoom);
-  if (left > -0.01) ride.down = false;
-  // (Down to SKYLINE its nearness to the middle goes slower and slower, so its height over the ground comes down evenly.)
-  else visit.zoom *= Math.exp(Math.max(left, (-DOWN / 60) * ride.grip * ride.over * (near >= 1 ? high / (1 + high) : 1)));
+  const by = (DOWN / 60) * ride.grip * sinks(ride.over);
+  if (by > 0) {
+    if (visit.zoom < skyline) visit.zoom = Math.min(skyline, visit.zoom * Math.exp(by));
+  } else if (ride.down) {
+    // (Down to SKYLINE its nearness to the middle goes slower and slower, so its height over the ground comes down evenly.)
+    visit.zoom *= Math.exp(Math.min(0, Math.max(Math.log((skyline * LOW_AIR) / visit.zoom), by * (near >= 1 ? high / (1 + high) : 1))));
+  }
 }
 
 /** Turns a vector about a unit axis. */
@@ -332,11 +360,9 @@ export function rideGround(storms: Storms, sky: Sky, c: TerrainCamera, taken: bo
   // (Never left to drift over the land by itself meanwhile.)
   c.idle = 0;
   ride.over = overIt(off);
-  if (ride.down) {
-    const left = Math.log(LOW_GROUND) - c.lhAim;
-    if (left > -0.01) ride.down = false;
-    else c.lhAim += Math.max(left, (-DOWN / 60) * ride.grip * ride.over);
-  }
+  const by = (DOWN / 60) * ride.grip * sinks(ride.over);
+  if (by > 0) c.lhAim += Math.max(0, Math.min(Math.log(CLIMBS_TO) - c.lhAim, by));
+  else if (ride.down) c.lhAim += Math.min(0, Math.max(Math.log(LOW_GROUND) - c.lhAim, by));
   return true;
 }
 
@@ -352,12 +378,12 @@ function rideTo(storms: Storms, storm: Storm): boolean {
 }
 
 const HEIGHTS = new Set(['wheel-in', 'wheel-out', 'zoom-in', 'zoom-out']);
-const LETS = new Set(['left', 'right', 'up', 'down', 'wide', 'follow', 'next', 'nearest', 'big', 'unseen']);
+const LETS = new Set(['left', 'right', 'up', 'down', 'follow', 'next', 'nearest', 'big', 'unseen']);
 
 /**
  * A key of the sky's, before it does anything else: a storm's name rides it, FOLLOW rides the strongest one named here (pressed
  * again it goes on round the planets, as ever), the wheel takes over the ride's height, and any other way of moving the view
- * ends it. True when the key was the storms' alone.
+ * ends it. ESC and BACK OUT (`wide`) end it and no more: the next one climbs, or leaves. True when the key was the storms' alone.
  */
 export function stormAct(storms: Storms, action: string, visit: Follows | null): boolean {
   const here = visit !== null && visit.arrive >= 1 && storms.key === visit.system * 16 + visit.planet;
@@ -365,6 +391,11 @@ export function stormAct(storms: Storms, action: string, visit: Follows | null):
   if (action.startsWith(STORM_ACTION)) {
     const asked = named.find((s) => s.name === action.slice(STORM_ACTION.length));
     if (asked !== undefined) rideTo(storms, asked);
+    else if (action === STORM_ACTION) letGo(storms);
+    return true;
+  }
+  if (action === 'wide' && storms.ride !== null) {
+    letGo(storms);
     return true;
   }
   if (action === 'follow' && storms.ride === null && named.length > 0) return rideTo(storms, named.reduce((best, s) => (s.top > best.top ? s : best)));
@@ -373,16 +404,25 @@ export function stormAct(storms: Storms, action: string, visit: Follows | null):
   return false;
 }
 
-/** A click on the planet: the storm whose ring it landed in (the nearest) is ridden. False: none there. */
-export function stormUnder(storms: Storms, x: number, y: number): boolean {
+/** The storm whose ring a click there is in (the nearest); not the one ridden, whose ring is all round you. Null: none. */
+function ringAt(storms: Storms, x: number, y: number): Storm | null {
   let best: Storm | null = null;
   let bestGap = Infinity;
   for (const ring of storms.rings) {
     const gap = Math.hypot(ring.x - x, ring.y - y);
-    if (!ring.storm.over && gap <= ring.r + 2 && gap < bestGap) [best, bestGap] = [ring.storm, gap];
+    if (!ring.storm.over && ring.storm !== storms.ride?.storm && gap <= ring.r + 2 && gap < bestGap) [best, bestGap] = [ring.storm, gap];
   }
-  return best !== null && rideTo(storms, best);
+  return best;
 }
+
+/** A click on the planet: the storm whose ring it landed in is ridden. False: none there. */
+export function stormUnder(storms: Storms, x: number, y: number): boolean {
+  const storm = ringAt(storms, x, y);
+  return storm !== null && rideTo(storms, storm);
+}
+
+/** Whether a press there is for a storm's ring, and so not for the planet's EDIT card (`../cyclical/dive.ts`). */
+export const stormRingAt = (storms: Storms | undefined, x: number, y: number): boolean => storms !== undefined && ringAt(storms, x, y) !== null;
 
 /**
  * The weather the air's lights and sounds read (`sky.ts`): riding, the storm is all round you (what is in sight from in there is
@@ -447,13 +487,19 @@ function project(v: StormView, w: number, h: number, qx: number, qy: number, qz:
 /** Light words on a dark sky, dark dots on a bright cloud: either way a faint one. */
 const lumOf = (c: number): number => ((c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11) / 255;
 
-/** Whether a name starting there (about thirty cells of it) is clear of every window. */
-const clear = (solids: readonly Box[], x: number, y: number): boolean => !solids.some((box) => x < box.x1 && x + 30 > box.x0 && y < box.y1 + 1 && y > box.y0 - 1);
+/** Whether a storm's name with its foot there is clear of every window, all of it: it stands on `y`, from `x` on (`middle`: about `x`). */
+function clear(solids: readonly Box[], cell: number, name: string, x: number, y: number, middle = false, over = false): boolean {
+  const wide = (('STORM '.length + name.length + (over ? ' IS OVER'.length : 0)) * LETTER + PAD) / cell;
+  const high = (LINE + PAD) / cell;
+  const left = middle ? x - wide / 2 : x;
+  return !solids.some((box) => left < box.x1 + 1 && left + wide > box.x0 - 1 && y - high < box.y1 + 1 && y > box.y0 - 1);
+}
 
 /** The rings of the storms of the planet just drawn, and where their names go. */
 export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array, w: number, h: number, white: number, view: StormView): void {
   storms.tags = [];
   storms.rings = [];
+  storms.drawn = true;
   storms.globe = view.globe;
   const grid = weather.grids.get(storms.key);
   if (grid === undefined || (view.camera === null && view.r < LEAST_DISC)) return;
@@ -499,18 +545,28 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
       if (view.camera === null && !s.over && (hid === null || s.top > hid.s.top)) hid = { s, x: view.cx + ex * edge, y: view.cy + ey * edge };
       continue;
     }
-    if (riding || clear(view.solids, tagX, tagY)) storms.tags.push({ name: s.name, x: tagX, y: tagY, light: s.light, riding, over: s.over });
+    // (The ridden one's, where a window is: in the bare patch too, and with no room there either, not written.)
+    let free = clear(view.solids, storms.cell, s.name, tagX, tagY, riding, s.over);
+    if (!free && riding) {
+      [tagX, tagY] = [view.aim.x, view.aim.y - view.aim.r * 0.55];
+      free = clear(view.solids, storms.cell, s.name, tagX, tagY, true, s.over);
+    }
+    if (free) storms.tags.push({ name: s.name, x: tagX, y: tagY, light: s.light, riding, over: s.over, held: storms.ride?.storm === s });
   }
-  if (hid !== null && storms.tags.length === 0 && clear(view.solids, hid.x, hid.y)) storms.tags.push({ name: hid.s.name, x: hid.x, y: hid.y, light: hid.s.light * 0.7, riding: false, over: false });
+  if (hid !== null && storms.tags.length === 0 && clear(view.solids, storms.cell, hid.s.name, hid.x, hid.y)) storms.tags.push({ name: hid.s.name, x: hid.x, y: hid.y, light: hid.s.light * 0.7, riding: false, over: false, held: false });
 }
 
 /**
  * What the page is sent (`Engine.marks`): `base` (OMEGA's crash marks, when it has any to send) with the storms' names; undefined:
  * nothing new. A sky new to the page (`told` starts true) says once that it has none, so a name a sky before it left goes; and
- * `shown` false (OMEGA off its galaxy's rung) says it as the names go out of sight.
+ * `shown` false (OMEGA off its galaxy's rung) says it as the names go out of sight. A ride whose name has no place to be written
+ * (its planet too small, or no room among the windows) is sent at no light: ESC is still its. `cell`: screen pixels a cell.
  */
-export function stormMarks(storms: Storms | undefined, base?: unknown, mode = 'off', shown = true, memory?: { named: boolean }): unknown {
-  const tags = shown ? (storms?.tags ?? []) : [];
+export function stormMarks(storms: Storms | undefined, base?: unknown, mode = 'off', shown = true, memory?: { named: boolean }, cell?: number): unknown {
+  if (storms !== undefined && cell !== undefined) storms.cell = cell;
+  let tags = shown && storms !== undefined && storms.drawn ? storms.tags : [];
+  const ridden = shown ? storms?.ride?.storm : undefined;
+  if (ridden !== undefined && !tags.some((tag) => tag.held)) tags = [...tags, { name: ridden.name, x: 0, y: 0, light: 0, riding: true, over: ridden.over, held: true }];
   // No galaxy at all (dropped, or none yet): if names were last sent, say once that there are none; else nothing new.
   if (storms === undefined) {
     if (memory === undefined || !memory.named) return base;
