@@ -138,7 +138,7 @@ export function farGalaxies(): Far[] {
 }
 
 /** OMEGA (DIVE part 4): the web's own galaxies in place of the nine painted ones, when set (`cyclical/websky.ts`). */
-export const farSky: { list: Far[] | null } = { list: null };
+export const farSky: { list: Far[] | null; /** The universe's hour (a share of its cycle), for how dark its sky is (`nightsky.ts`). */ hour?: number } = { list: null };
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 

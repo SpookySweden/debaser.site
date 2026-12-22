@@ -21,6 +21,8 @@ import { flowAt, newFlow, wakeClearAt, type Wake } from './gasflow';
 import { cloudSeen, GAS, looking, newbornInk, wispSeen } from '../seeing/looking';
 import { eyeOf } from '../seeing/layers';
 
+import { awayBy, farNow } from './faraway';
+
 type DyeName = (typeof DYES)[number];
 
 /** `lit`: rose and ember, where stars are being made; `blue`: light thrown back by hot clusters; `dark`: no light, it blots out what is behind it. */
@@ -625,10 +627,34 @@ export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number, f
 }
 
 /**
+ * NIGHT SKY (`./faraway.ts`): the clouds drawn away with everything far. A cloud is a soft thing of no one size, so it draws off by
+ * the root here rather than the whole way: the great ones are left as small soft patches. The same list while nothing has moved.
+ */
+const CLOUD_OFF = 0.42;
+const offNow = { from: null as readonly Cloud[] | null, along: 0, x: 0, y: 0, z: 0, list: [] as readonly Cloud[] };
+export function drawnOff(clouds: readonly Cloud[], camera: Camera): readonly Cloud[] {
+  const { along } = farNow;
+  if (along <= 0) return clouds;
+  // (From where the camera was when they were last moved, till it has gone far enough to tell: they are kept while it stands.)
+  if (offNow.from === clouds && offNow.along === along && Math.hypot(camera.x - offNow.x, camera.y - offNow.y, camera.z - offNow.z) < 2) return offNow.list;
+  const { x, y, z } = camera;
+  const moved = (c: Cloud): Cloud => {
+    const off = Math.hypot(c.x - x, c.y - y, c.z - z);
+    const by = awayBy(along, off) ** CLOUD_OFF;
+    // (The one you are in, or by the edge of: by how far in, so none comes or goes at a line.)
+    const left = c.kind === 'dark' ? Math.max(0, 1 - 3 * along) : 1 - along * (1 - smooth(c.r, c.r * 1.3, off));
+    return { ...c, strength: (c.strength ?? 1) * left, x: x + (c.x - x) * by, y: y + (c.y - y) * by, z: z + (c.z - z) * by };
+  };
+  Object.assign(offNow, { from: clouds, along, x, y, z, list: clouds.map(moved).filter((c) => (c.strength as number) > 0) });
+  return offNow.list;
+}
+
+/**
  * A galaxy's clouds, drawn on what is drawn so far (the far stars, the band, the body): lit ones on the empty cells, dark ones
  * over everything. Says nothing; `CLOUDS_DREW` has what it did.
  */
-export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Camera, clouds: readonly Cloud[], look: CloudLook): void {
+export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Camera, near: readonly Cloud[], look: CloudLook): void {
+  const clouds = drawnOff(near, camera);
   CLOUDS_DREW.samples = CLOUDS_DREW.clouds = CLOUDS_DREW.cells = CLOUDS_DREW.blotted = CLOUDS_DREW.flowed = 0;
   CLOUDS_DREW.kept = false;
   if (look.owner !== undefined && look.owner !== remembered) {
@@ -1531,7 +1557,8 @@ export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Cam
     const wisp = wisps.list[i];
     // LIVING SKY part 8: round a heart there is no still cloud (`heartveil.ts`); it fades as it comes to that reach, so none vanishes.
     const hush = look.hush;
-    const light = hush ? wisp.light * smooth(hush.to, hush.from, Math.hypot(wisp.x - hush.x, wisp.y - hush.y, wisp.z - hush.z)) : wisp.light;
+    const light = (1 - farNow.along) * (hush ? wisp.light * smooth(hush.to, hush.from, Math.hypot(wisp.x - hush.x, wisp.y - hush.y, wisp.z - hush.z)) : wisp.light);
+    // (NIGHT SKY: the near gas goes too, as you come down to a star.)
     if (light <= 0.0005 || wisp.ink === 0) continue;
     const cx = wisp.x - camera.x;
     const cy = wisp.y - camera.y;

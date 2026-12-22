@@ -191,8 +191,10 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
   const lookChoice = useLookChoice();
 
   // The profile's own song plays by itself when its owner and the viewer both allow it (SPEC-profile-pages.md part 3): its
-  // current song, once the profile has really been read, never on a blocked one.
-  const autoplay = useProfileAutoplay(read && !blockedHere ? profile : null, currentProfileElement(profile, 'track'), owner);
+  // current song, once the profile has really been read, never on a blocked one, and not before the reader's block list has been
+  // read (until then `blockedHere` is false for everybody).
+  const songCleared = authStatus !== 'loading' && moderation.blocksRead && !blockedHere;
+  const autoplay = useProfileAutoplay(read && songCleared ? profile : null, currentProfileElement(profile, 'track'), owner);
 
   // Somebody the reader blocked (SPEC-moderation.md, 4B): a plain card in place of the profile, with the way back.
   if (blockedHere) return <BlockedProfileCard userId={userId} />;
