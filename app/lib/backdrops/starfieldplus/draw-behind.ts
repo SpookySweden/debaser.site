@@ -19,7 +19,7 @@ import { DWARF, GONE } from './powers';
 import { LOOSE_FROM, NO_SUNS, bodySuns, giantSeen, grainInks, heartInk, laterAt, where } from './draw-lists';
 import { BAYER, type DyeName, GLINT, STAR_HEAT, STAR_HEAT_OF, SUN_HEAT, heatDyes, shareOf } from './draw-marks';
 import type { OpenFrame } from './draw-open';
-import { AWAY, awayAlong, awayBy, farNow } from './faraway';
+import { AWAY, awayAlong, awayBy, farNow, holeOff } from './faraway';
 import { drawField, drawSmall, skyHour } from './nightsky';
 import { grandly } from './framing';
 import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState, num, wrap } from './state';
@@ -186,13 +186,22 @@ function farAlong(state: StarState, camera: Camera, still: boolean): number {
   const room = Math.min(state.w, state.h) / 2;
   const { off } = state.sb;
   let along = 0;
+  let [all, px, py, pz] = [0, 0, 0, 0];
   if (farNow.each.length < state.systems.length) farNow.each = new Float32Array(state.systems.length);
   // (One destroyed counts still: the sky over the place does not rush back in.)
   for (let k = 0; k < state.systems.length; k += 1) {
     const s = state.systems[k];
     const arrival = ((s.reach * sunIn(state) * 1.1 + s.radius * 2) * camera.focal) / room / g;
-    along = Math.max(along, farNow.each[k] = awayAlong(Math.hypot(s.x + off[k * 3] - camera.x, s.y + off[k * 3 + 1] - camera.y, s.z + off[k * 3 + 2] - camera.z), arrival, toHeart));
+    const [x, y, z] = [s.x + off[k * 3], s.y + off[k * 3 + 1], s.z + off[k * 3 + 2]];
+    const near = farNow.each[k] = awayAlong(Math.hypot(x - camera.x, y - camera.y, z - camera.z), arrival, toHeart);
+    along = Math.max(along, near);
+    if (near > 0) {
+      const much = near ** 16;
+      [all, px, py, pz] = [all + much, px + x * much, py + y * much, pz + z * much];
+    }
   }
+  if (all > 0) Object.assign(farNow.place, { x: px / all, y: py / all, z: pz / all });
+  else Object.assign(farNow.place, { x: camera.x, y: camera.y, z: camera.z });
   farNow.nearest = along;
   // (On a flight to the heart it is let go at once: a star passed on the way never draws off the hole you are going to.)
   const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;
@@ -205,7 +214,7 @@ function farAlong(state: StarState, camera: Camera, still: boolean): number {
 }
 
 /** How many times farther off than it is a hole is drawn (`./faraway.ts`). */
-export const holeAway = (hole: Hole, camera: Camera): number => awayBy(farNow.along, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
+export const holeAway = (hole: Hole, camera: Camera): number => holeOff(hole, camera);
 /** How much of a hole drawn away is still drawn (`own`: its dark radius as it is): all of it while that is a cell on the screen, none under a quarter (its bright disc is five times as wide); all of it, always, out in the galaxy. */
 export function holeLight(hole: Hole, own: number, camera: Camera): number {
   const by = holeAway(hole, camera);
