@@ -106,6 +106,7 @@ export class Needs {
   private waitUntil = 0; // nothing to eat anywhere: don't look again until then
   private feasting = false; // started eating: keeps going until full
   autonomous = true; // goes looking for food by itself when hungry (false while the player's orders keep it busy)
+  fedByHand = false; // too small to fetch its own food (ages.ts): it eats what it's given, whenever it's given, and no more
   private ordered = false; // what it's doing was an order (EAT, PICK, a hunt), not its own idea
   private paused = false; // busy with something more urgent (a fight): it only gets hungrier
   private owed = 0; // hunger not taken yet: a fraction of a heart pixel (taken once it adds up to a whole one)
@@ -261,6 +262,9 @@ export class Needs {
       const spot = e.findFood();
       if (spot) this.goTo(spot);
       else if (!e.walking) this.doing = { kind: 'nothing' };
+    } else if (this.fedByHand) {
+      const given = this.hungry ? e.bag?.takeFood() : null;
+      if (given) this.startEating(given);
     } else if (!e.asleep && this.hungry && now >= this.waitUntil && (this.autonomous || this.starving)) {
       // Busy with orders, it doesn't go off for food by itself, unless it's starving: then food comes first.
       this.ordered = false;

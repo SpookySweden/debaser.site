@@ -397,8 +397,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   section 7, sandbox section 6.
   Push 3 (2026-12-07): a dot's galaxy looks its own stage on its rails (`fate.ts`, `phase-layer.ts`, PORTABLE, from the API
   lane): unlit dark, young brightest, then fewer and dimmer suns, more dwarfs, bigger holes (R3 `ageStars`), never
-  frozen (D7); home always alive. Inside one its age goes at the clock shown (a day a second), or as far as you speed time up in
-  SANDBOX (2026-12-11). The corner label names the scale as you arrive at it (COSMOS, GALAXY, SYSTEM, PLANET; E P F stay the cosmos's), says
+  frozen (D7); HOME like any other since 2026-12-22 (THE LONG RED GLOW, below), and the age inside is the universe's own moment. The corner label names the scale as you arrive at it (COSMOS, GALAXY, SYSTEM, PLANET; E P F stay the cosmos's), says
   `THIS GALAXY · <stage> · <years> IN`, and reads the galaxy's time rate (TIME at a day a second) inside one; OMEGA's label
   readings are `quiet` (the settings window's meters skip them). Check: dive section 8, 34 plants.
   Push 3b (2026-12-07): the stages are plain where a dive lands. Young is brighter than your own settings, spent is ash in the
@@ -502,6 +501,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   a low wash in gas clouds and a faint hiss in the gaps (`placesound.ts`, `spacesound.ts`, `SkySound.tsx`); planet wind is separate, space is silent unless it is on.
   Not wired, on purpose: `cyclical/gasdraw.ts` (a gas-rich galaxy's web dot bluer from afar). Measured by CYCLICAL 2026-12-19 (`Temp/cyclical/g1on/probe-gas.cjs`):
   a spiral with gas is already drawn blue, so it would show on about 4 in 10 spirals near f 0.30 and none at f 0.15, 0.45, 0.60 or 0.75, for about 20 s of background work a cycle.
+  THE LONG RED GLOW (Luke, 2026-12-22: "Yes, build it"): no galaxy goes dark by itself, a hole takes it. Its age comes from its gas and three sorts of star
+  (`cyclical/fate.ts` `GLOW`, `ageOf`): blue while there is gas (2.4 burn times), then gold, then a red glow to the end; the label says RED GLOW where it said
+  SPENT. One age at every zoom: stay inside and it grows old round you at the universe's own moment (`dive.ts` `rephase`, four small steps a second), and is
+  taken when its hole takes it. HOME goes like any other ("It goes like any other"): its hover says its stage and when it is taken, and the web's several ways
+  into it share one list of crashes, dealt by its own dot (`fated-hookup.ts`). Two galaxies that meet light blue suns from the gas they have left
+  (`last-blue.ts`), worked out from the first picture of the web with no hover. Left to CAUSES: the hole seen coming from inside, suns with lives of their own.
+  Checks: `check-omega-red-glow` (ten plants), `check-cyclical-fate`; drive: `drive-omega-red-glow`.
   THE DRAG (Luke, 2026-12-11): a press and drag on the bare web moves the whole universe, at any zoom, with no edge; it glides on a little
   when let go; rolled all the way out it stays where you dragged it, ESC is home (`dragCyclical` in `sim.ts`; `scripts/drive-omega-drag.cjs`, a mock drive).
   OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the

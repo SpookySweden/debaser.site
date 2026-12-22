@@ -6,6 +6,7 @@ import { seatPlaces } from './seats';
 import { chartSteps, type Chart } from './chart';
 import { anchorPlaces, sortSystems } from './sorts';
 import { fieldFor } from './field';
+import { RED_AGE } from './phase-layer';
 import { dealVariety } from './variety';
 import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
@@ -74,8 +75,12 @@ export function tiltOf(patch: number): number {
 /** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (`tilt`: its dot's; by the seed where no dot is known; a round one has none), the grains. */
 export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR)): Portrait {
   const end = ovalOf(kind, size);
-  // (LIVING SKY part 3: the far stars read the galaxy's field at the stage its age is at: `young` to 0.25, `burning` to 0.6, `fading` to 1, then `spent`.)
-  const skyField = (age: number | undefined): SkyField => fieldFor(kind, seed, radius, age === undefined || age < 0.25 ? 'young' : age < 0.6 ? 'burning' : age < 1 ? 'fading' : 'spent');
+  // (LIVING SKY part 3: the far stars read the galaxy's field at the stage its age is at: `young` to 0.25, `burning` to 0.6, `fading` to 1, then `spent`.
+  // The age asked with is its suns', which stops at RED_AGE of that (`phase-layer.ts`); an age moves in small steps, so the last may stop just short.)
+  const skyField = (age: number | undefined): SkyField => {
+    const lived = age === undefined ? 0 : age / RED_AGE;
+    return fieldFor(kind, seed, radius, lived < 0.25 ? 'young' : lived < 0.6 ? 'burning' : lived < 0.99 ? 'fading' : 'spent');
+  };
   const clouds = makeClouds(kind, seed, radius, heartR);
   // (The SKY dial's extra ones are dealt only when it is first turned past 50.)
   let more: readonly Cloud[] | undefined;
