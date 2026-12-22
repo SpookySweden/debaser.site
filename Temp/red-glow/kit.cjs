@@ -18,10 +18,10 @@ function load(root = ROOT, name = 'now') {
     const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 'commonjs', target: 'es2020', esModuleInterop: true } }).outputText;
     const to = path.join(OUT, path.relative(base, file)).replace(/\.ts$/, '.js');
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.writeFileSync(to, js);
+    if (!process.env.KEEP) fs.writeFileSync(to, js);
     for (const m of js.matchAll(/require\("(\.[^"]+)"\)/g)) go(found(path.resolve(path.dirname(file), m[1])));
   };
-  for (const f of ['sim', 'dive', 'cycle', 'rails', 'fate', 'places', 'great']) go(path.join(base, 'cyclical', `${f}.ts`));
+  for (const f of ['sim', 'dive', 'cycle', 'rails', 'fate', 'places', 'great', 'looks', 'galaxies']) go(path.join(base, 'cyclical', `${f}.ts`));
   const at = (f) => require(path.join(OUT, 'cyclical', `${f}.js`));
   const S = at('sim');
   const E = require(path.join(OUT, 'engine.js'));

@@ -169,6 +169,8 @@ function bentTwin(state: StarState, n: number, pixels: Uint32Array, chosen: stri
 }
 
 /** What lies behind every system. */
+/** How much of its light the hottest grain of an old galaxy (age 1) has lost. */
+const ARMS_FADE = 0.7;
 export function drawBehind(f: OpenFrame) {
   const {
     state, values, pixels, palette, w, h, realCamera, gcam, camera, black, picked, chosen, fromSet, sunColour, white, size, twinkle, focal,
@@ -232,11 +234,16 @@ export function drawBehind(f: OpenFrame) {
   if (portrait !== null && !rush) {
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
-    const gasBody = gasOnly(Math.round(num(values, 'systems')), coreOf(state.systems), state.age); // SKY
+    const gasBody = starless || gasOnly(Math.round(num(values, 'systems')), coreOf(state.systems), state.age); // SKY
     const band = (heat: number, tone: number) => (picked === 'mix' ? fromSet(tone) : sunColour(heat, tone));
     if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
     // (A galaxy's body is its band, not its suns: in MIX, every colour, as V4's grains had it.)
-    else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(mix(band(n / 256, grainHue(n / 256)), white, grainWhite(n / 256)), band(n / 256, farHue(n / 256)), wave);
+    else for (let n = 0; n < 256; n += 1) {
+      // THE LONG RED GLOW: the hot grains are the short-lived suns, so an old galaxy has lost its white and its arms go faint, the hottest first.
+      const old = state.age ?? 0;
+      const ink = mix(mix(band(n / 256, grainHue(n / 256)), white, grainWhite(n / 256) * (1 - old)), band(n / 256, farHue(n / 256)), wave);
+      grainInks[n] = old === 0 ? ink : mix(ink, farGround, ARMS_FADE * old * (n / 256));
+    }
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || (k >= suns && state.sb.pins[k] !== 1) || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
     const close = closeShare(followedRadii(state, size, realCamera));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;

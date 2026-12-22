@@ -153,7 +153,7 @@ export function placeCamera(state: StarState): void {
  * OMEGA tunes them.
  */
 export const AGE_COOL = 0.75;
-export const AGE_DWARFS = 0.5;
+export const AGE_DWARFS = 0.15;
 export const AGE_HOLES = 1.5;
 
 /** A sun's own fixed draw for ageing, 0..1: the same every time for the same system, so an older age only adds dwarfs. */

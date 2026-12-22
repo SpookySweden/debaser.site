@@ -37,23 +37,42 @@ export const BURNING_TO = 0.6;
 export const FADING_TO = 1;
 
 /**
- * THE LONG RED GLOW (Luke, 2026-12-22: "A long red glow"): what a galaxy has left, by how many of its burn times `tau` have gone.
- * Until then it was one fall, `exp(-x)`: most were ash before the universe turned. A galaxy is three kinds of star: big `blue` ones,
- * gone in one burn time; ones like the sun (`gold`); and the many small `red` ones, which outlast the cycle. So no galaxy goes
- * dark by itself: a hole takes it first. One curve, read by the web's colour, the meters and the life inside (`ageOf`), so a
- * galaxy has one age at every zoom.
+ * THE LONG RED GLOW (Luke, 2026-12-22: "A long red glow"; and the same day: things "should be emergent"). What a galaxy has left is
+ * worked out from what it is made of, in burn times (`tau`) since its first light:
+ *   GAS turns into stars, a share of what is left of it at a time (`gasLong`), so births are thick at first and thin out by themselves;
+ *   STARS are born in one mix always: big `blue` ones that burn out almost at once, ones like the sun, and small red ones that outlast
+ *   the cycle (`part` of each birth, and how `long` they burn).
+ * So a galaxy is blue while it has gas, gold when the gas is gone and the blue ones with it, then red: nothing paints its age, and none
+ * goes dark by itself (a hole takes it first). Until then it was one fall, `exp(-x)`: most were ash before the universe turned.
+ * One curve, read by the web's colour, the meters and the life inside (`ageOf`), so a galaxy has one age at every zoom.
  */
-export const GLOW = { blue: 0.5, gold: 0.24, red: 0.26, goldLong: 2.5, redLong: 20, redAt: 0.3 };
-/** The curve and its fall, worked out once: `GLOW_STEPS` a burn time, to `GLOW_MOST` of them (as far as a cycle goes for all but a few). */
+export const GLOW = {
+  gasLong: 0.8,
+  stars: [
+    { name: 'blue', part: 0.52, long: 0.1 },
+    { name: 'sunlike', part: 0.28, long: 1.6 },
+    { name: 'red', part: 0.2, long: 30 },
+  ],
+  /** What is left when the glow is all red (age 1). */
+  redAt: 0.22,
+};
+/** The gas not yet turned into stars after `x` burn times, 1 at first light. */
+export const gasAt = (x: number): number => (x > 0 ? Math.exp(-x / GLOW.gasLong) : 1);
+/** Of all that turned into stars, what stars that burn for `long` still have to burn (every birth so far, each as burnt as it is old). */
+const unburnt = (x: number, long: number): number => (long * (Math.exp(-x / long) - Math.exp(-x / GLOW.gasLong))) / (long - GLOW.gasLong);
+/** The curve (gas and unburnt stars) and how fast it burns, worked out once: `GLOW_STEPS` a burn time, to `GLOW_MOST` of them. */
 const GLOW_STEPS = 32;
 const GLOW_MOST = 32;
 const LEFT = new Float64Array(GLOW_STEPS * GLOW_MOST + 2);
 const BURN = new Float64Array(GLOW_STEPS * GLOW_MOST + 2);
 for (let k = 0; k < LEFT.length; k += 1) {
   const x = k / GLOW_STEPS;
-  const [blue, gold, red] = [GLOW.blue * Math.exp(-x), GLOW.gold * Math.exp(-x / GLOW.goldLong), GLOW.red * Math.exp(-x / GLOW.redLong)];
-  LEFT[k] = blue + gold + red;
-  BURN[k] = blue + gold / GLOW.goldLong + red / GLOW.redLong;
+  LEFT[k] = gasAt(x);
+  for (const sort of GLOW.stars) {
+    const still = sort.part * unburnt(x, sort.long);
+    LEFT[k] += still;
+    BURN[k] += still / sort.long;
+  }
 }
 function onCurve(curve: Float64Array, x: number): number {
   if (!(x > 0)) return curve[0];

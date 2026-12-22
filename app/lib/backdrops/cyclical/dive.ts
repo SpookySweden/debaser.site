@@ -11,7 +11,7 @@ import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
-import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
+import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, SWALLOW_AT, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOf, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
@@ -351,7 +351,7 @@ const FATE_BUF = newFate();
 export function dotPlace(cosmos: CyclicalState, dot: number, values: Values, out: Place = newPlace()): Place {
   const f = shareNow(cosmos, values);
   HEART_OF.set(out, heartAt(cosmos, dot, f));
-  return stageIntoBuf(out, fateAt(cosmos.cycle, dot, FATE_BUF), f);
+  return stageIntoBuf(out, fateFor(cosmos, dot, FATE_BUF), f);
 }
 
 /**
@@ -364,9 +364,16 @@ function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
   return own === null ? 0 : heartShareAt(f, own.born, own.id, cosmos.cycle.n);
 }
 
+/** Dot `dot`'s fate, HOME's with no swallowing (GALAXY-LIFE 13.1: HOME is never taken): it ages with the rest and glows red to the end. */
+function fateFor(cosmos: CyclicalState, dot: number, out: FateBuf): FateBuf {
+  fateAt(cosmos.cycle, dot, out);
+  if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) out[SWALLOW_AT] = Infinity;
+  return out;
+}
+
 /** Dot `dot`'s life as the galaxy takes it up at a dive (`rephase` moves it on). */
 function lifeOf(cosmos: CyclicalState, dot: number, values: Values): GalaxyPhase['life'] {
-  return { fate: fateAt(cosmos.cycle, dot, newFate()), f: shareNow(cosmos, values), sim: momentOf(cosmos), real: CYCLICAL_CLOCK.now() };
+  return { fate: fateFor(cosmos, dot, newFate()), f: shareNow(cosmos, values), sim: momentOf(cosmos), real: CYCLICAL_CLOCK.now() };
 }
 
 /**
@@ -385,9 +392,9 @@ function galaxyRate(values: Values): number {
 
 /** The phase layer for this place and galaxy, over the reader's own `values`. */
 function layFor(place: Place, seed: number, values: Values): { laid: Values; age: number | undefined } {
-  const out = phaseLayer({ stage: place.stage, age: place.age, home: seed === HOME_SEED, pointB: false, heart: HEART_OF.get(place) }, values);
-  // LIVING SKY part 2: how much of its gas the galaxy has left by now (HOME, always alive, keeps it all), for its clouds.
-  if (seed !== HOME_SEED) Object.assign(out.values, gasValues(place.stage, place.age));
+  const out = phaseLayer({ stage: place.stage, age: place.age, home: seed === HOME_SEED, pointB: false, heart: HEART_OF.get(place) }, values, { homeFollows: true });
+  // LIVING SKY part 2: how much of its gas the galaxy has left by now (HOME too: Luke, 2026-12-22, "the inside of galaxies need to age and experience"), for its clouds.
+  Object.assign(out.values, gasValues(place.stage, place.age));
   return { laid: out.values as Values, age: out.age };
 }
 
@@ -590,8 +597,8 @@ export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState 
   // OMEGA-STRUCTURE part 8: HOME gets the islands and its heart (`HOME_ISLANDS`; off, STARFIELDPLUS's own packed layout).
   if (seed === HOME_SEED) {
     const home = homeBuilt(HOME_HEART);
-    if (home === null) return live(newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features }), seed);
-    const sky = live(newStars(env.w, env.h, { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait, atlas: OMEGA_ATLAS.of('home'), features }), seed);
+    if (home === null) return live(newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features, age }), seed);
+    const sky = live(newStars(env.w, env.h, { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait, atlas: OMEGA_ATLAS.of('home'), features, age }), seed);
     STRUCTURE_OF.set(sky, home.structure);
     return sky;
   }

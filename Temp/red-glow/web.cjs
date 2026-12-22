@@ -25,6 +25,7 @@ const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4
       Object.assign(state.root.cam, { z: Number(zoom) });
       Object.assign(state.root.camTo, { z: Number(zoom) });
     }
+    if (which !== 'old') require(path.join(K.OUT, 'cyclical', 'last-blue.js')).makeLastBlue(state.cycle, K.G.meetingsOf(state.cycle));
     const pixels = new Uint32Array(w * h);
     for (let k = 0; k < 40; k += 1) {
       now += 33;

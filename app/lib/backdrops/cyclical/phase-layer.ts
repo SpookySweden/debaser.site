@@ -67,20 +67,23 @@ const ALL_RANGES: Readonly<Record<Knob, Range>> = { ...RANGES, ...LOOK_RANGES };
 export const LIFT_TO = 0.6;
 /** How far the lift takes each knob toward its top, at a newborn young galaxy (far stars and nebulae short of it). */
 export const LIFT: Readonly<Record<'systems' | 'glow' | 'stars' | 'galaxy' | 'nebulae', number>> = { systems: 1, glow: 1, stars: 0.8, galaxy: 1, nebulae: 0.6 };
-/** What is left at SPENT, as a share of the way from the knob's minimum to the reader's own (the ash). */
-export const ASH: Readonly<Record<'systems' | 'glow' | 'stars' | 'galaxy' | 'nebulae', number>> = { systems: 0.25, glow: 0.15, stars: 0.3, galaxy: 0.2, nebulae: 0 };
+/** What is left at SPENT, as a share of the way from the knob's minimum to the reader's own: THE LONG RED GLOW (Luke, 2026-12-22;
+ * until then ash, a quarter of the suns and an eighth of the glow). Most suns are small red ones and still shine; none are being born. */
+export const ASH: Readonly<Record<'systems' | 'glow' | 'stars' | 'galaxy' | 'nebulae', number>> = { systems: 0.8, glow: 0.7, stars: 0.6, galaxy: 0.7, nebulae: 0 };
+/** How far `ageStars` ages the red glow's suns (its cooling, its white dwarfs and its holes): a little short of all the way, so the hottest stay orange. */
+export const RED_AGE = 0.85;
 /** What is left when SWALLOWED (the same share), and in an UNLIT galaxy. */
 export const END: Readonly<Record<'systems' | 'glow' | 'stars' | 'galaxy' | 'nebulae', number>> = { systems: 0, glow: 0, stars: 0.1, galaxy: 0, nebulae: 0 };
 export const DARK: Readonly<Record<'stars' | 'galaxy' | 'nebulae', number>> = { stars: 0.2, galaxy: 0, nebulae: 0 };
 /** A newborn galaxy's holes, as a share of the way from none to the reader's own; at SPENT they are this far to the top. */
 export const YOUNG_HOLES = 0.5;
-export const SPENT_HOLES = 0.9;
+export const SPENT_HOLES = 0.3;
 
 /**
  * `ageStars`'s own shares (starfieldplus/sim.ts AGE_DWARFS, AGE_HOLES), copied so this file imports nothing: at age 1 this share
  * of the suns are DWARF and the holes are (1 + AGE_HOLES) times larger. The check reads sim.ts and fails if these drift.
  */
-export const AGE_DWARFS = 0.5;
+export const AGE_DWARFS = 0.15;
 export const AGE_HOLES = 1.5;
 
 /** Where each lit stage's age band runs (fate.ts: young to 0.25, burning to 0.6, fading to 1, spent is 1). */
@@ -104,7 +107,7 @@ const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 function ageFor(stage: Stage, age: number): number | undefined {
   if (stage === 'swallowed') return 1;
   if (stage === 'unlit') return undefined; // suns that do not exist yet do not age
-  return typeof age === 'number' && Number.isFinite(age) ? clamp01(age) : undefined;
+  return typeof age === 'number' && Number.isFinite(age) ? clamp01(age) * RED_AGE : undefined;
 }
 
 /**
@@ -161,7 +164,7 @@ export function phaseLayer(at: PhaseAt, own: Record<string, unknown>, opts?: Pha
     return { values, age, stepped: at.pointB !== true };
   }
   const swallowed = at.stage === 'swallowed';
-  const q = progressOf(at.stage, age);
+  const q = progressOf(at.stage, typeof at.age === 'number' && Number.isFinite(at.age) ? clamp01(at.age) : undefined);
   // The youth lift (1 for a newborn, 0 from the end of burning) and the ash (0 until then, 1 at spent and swallowed).
   const lift = swallowed ? 0 : Math.max(0, 1 - q / LIFT_TO);
   const fall = swallowed ? 1 : q <= LIFT_TO ? 0 : (q - LIFT_TO) / (1 - LIFT_TO);

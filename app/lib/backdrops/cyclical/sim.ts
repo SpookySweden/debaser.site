@@ -19,6 +19,7 @@ import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STIL
 import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
+import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
 import { DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
@@ -1840,16 +1841,19 @@ function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older
   const k = Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1));
   const m = Math.round(Math.min(1, Math.sqrt(burn * BURN_FULL)) * (BRIGHT_STEPS - 1));
   const aged = older === 0 ? k : Math.min(POTENTIAL_STEPS - 1, Math.max(0, k - older * STAMP_LOOK.age));
-  const lit = state.matterLut[aged * BRIGHT_STEPS + m];
+  let lit = state.matterLut[aged * BRIGHT_STEPS + m];
+  const blue = SPARKLE.blue === null ? 0 : blueAt(SPARKLE.blue, i, rails.f);
+  if (blue > 0) lit = mix(lit, state.matterLut[state.matterLut.length - 1], blue);
   if (dwarfs === null || dwarfs.is[i] === 0) return lit;
   return dwarfInk(lit, dwarfs, i, rails.potential[i], Math.min(1, Math.sqrt(rails.friction[i] * BURN_FULL)), stirred, SPARKLE.moment, SPARKLE.calm);
 }
 /** UV1b: the frame's moment, and whether the sparkle is held still. */
-const SPARKLE = { moment: 0, calm: true };
+const SPARKLE: { moment: number; calm: boolean; blue: LastBlue | null } = { moment: 0, calm: true, blue: null };
 /** Held still under reduced motion and whenever time is not at its own pace (sped up, WATCH THE CYCLE, the glide back to NOW): a spell lasts seconds, so faster it is noise. */
 function setSparkle(state: CyclicalState, env: EngineEnv, real: number): void {
   const { clock } = state.root.sandbox;
   SPARKLE.moment = momentOf(state);
+  SPARKLE.blue = lastBlueOf(state.cycle);
   SPARKLE.calm = env.still === true || speedNow(clock, real) > 1 || gliding(clock, real);
 }
 
@@ -2856,6 +2860,7 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
   const made = (all: readonly Meeting[]): { all: readonly Meeting[]; kept: ReadonlySet<Meeting> } => {
     const list = { all, kept: new Set(keptOf(all)) };
     GREAT_LISTS.set(cycle.ripples, list);
+    makeLastBlue(cycle, all);
     return list;
   };
   const scope = globalThis as { window?: unknown; WorkerGlobalScope?: unknown; importScripts?: unknown; requestIdleCallback?: (go: (d: { timeRemaining(): number }) => void) => number };
