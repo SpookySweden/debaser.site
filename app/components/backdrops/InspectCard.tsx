@@ -52,6 +52,9 @@ type Say = (row: Row) => number;
  */
 type Drag = { card: string; key: RowKey; min: number; max: number; hole: boolean };
 
+/** The line under the rows, which the keys of a held row point at: why it can't be set, for a reader that hears the card. */
+const LINK_ID = 'inspect-link';
+
 /** What holding a row does to the other two. */
 const HOLDS: Partial<Record<RowKey, string>> = {
   mass: 'MAKE IT SMALLER AND IT IS PACKED TIGHTER',
@@ -134,6 +137,7 @@ function RowControl({ row, reads, onEdit, drag, onDrag }: { row: Row; reads: str
         step={log ? 1 : row.step}
         value={sliderAt(slides)}
         disabled={locked}
+        aria-describedby={locked ? LINK_ID : undefined}
         aria-label={row.label}
         aria-valuetext={reads}
         {...says(`SETS ${row.label} BY SLIDING`)}
@@ -173,6 +177,13 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
     if (box !== null || back.current === null) return;
     root.current?.querySelector<HTMLElement>(`[data-inspect-row="${back.current}"] [data-inspect-number]`)?.focus();
     back.current = null;
+  });
+  // The row the keyboard was in went with the body's kind (a DENSITY raised till it fell in): on to MASS, which every body has.
+  const at = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (at.current === null || document.activeElement !== document.body || root.current === null) return;
+    if (root.current.querySelector(`[data-inspect-row="${at.current}"]`) === null) root.current.querySelector<HTMLElement>('[data-inspect-row="mass"] input')?.focus();
+    at.current = null;
   });
   if (card === null) return null;
 
@@ -217,7 +228,12 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
   };
 
   return (
-    <section ref={root} className="inspect-card frame max-w-full bg-paper p-1.5 text-label text-ink" aria-label={`${card.name}: its numbers`} data-inspect-card={card.id}>
+    <section
+      ref={root}
+      onFocus={(event) => {
+        at.current = event.target.closest('[data-inspect-row]')?.getAttribute('data-inspect-row') ?? null;
+      }}
+      className="inspect-card frame max-w-full bg-paper p-1.5 text-label text-ink" aria-label={`${card.name}: its numbers`} data-inspect-card={card.id}>
       <div
         className={`${TITLE_BAR}${onGrab === undefined ? '' : ' inspect-grab'}`}
         data-inspect-title=""
@@ -227,7 +243,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
       >
         {card.name}
       </div>
-      <div className="text-ink-quiet" data-inspect-line="">
+      <div className="text-ink-quiet" role="status" data-inspect-line="">
         {card.line}
       </div>
       <div className="flex flex-wrap gap-1" data-inspect-keys="">
@@ -344,6 +360,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                     className={row.held ? PLATE_PRESSED : PLATE}
                     data-inspect-hold=""
                     aria-label={`HOLD ${row.label}`}
+                    aria-describedby={row.locked === undefined ? undefined : LINK_ID}
                     onClick={() => onEdit('hold', row.key)}
                     {...explain(row.held ? `${row.label} IS HELD: IT STAYS AS IT IS` : `HOLDS ${row.label} AS IT IS`, HOLDS[row.key] ?? row.tip)}
                   >
@@ -375,7 +392,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
         })}
       </ul>
       {open === 'body' && card.link !== undefined && (
-        <div className="px-1" data-inspect-link="">
+        <div className="px-1" id={LINK_ID} data-inspect-link="">
           {card.link}
         </div>
       )}

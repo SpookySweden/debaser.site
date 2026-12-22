@@ -1393,6 +1393,15 @@ const sameNumbers = (a, b, what) => {
     }
     // By MASS with SIZE held, and by SIZE with MASS held.
     const s0 = read(7);
+    const tight = kinds(hold(s0, 's7', 'radius'), 's7', [100, 500, 1000, 700, 500, 100, val(s0, 's7', 'mass')]);
+    assert.deepEqual(tight.seen, ['star', 'hole', 'star'], '13e. SIZE held, MASS dragged over the top and back: once each way');
+    assert.deepEqual([body(tight.s, 's7').m, body(tight.s, 's7').r], [body(s0, 's7').m, body(s0, 's7').r], '13e. in the size it had');
+    E.reset(s0);
+    const sized = E.applyEdit(read(gasK), gas, 'radius', 55);
+    assert.equal(E.heldOf(sized, gas), 'density', '13e. a SIZE by hand that lights a world: DENSITY held, it does not follow MASS');
+    assert.equal(row(sized, gas, 'radius').asMade, true, '13e. and SIZE can be put back');
+    assert.deepEqual(madeBits(E.applyEdit(sized, gas, 'radius', E.AS_MADE), gas), madeBits(read(gasK), gas), '13e. to the world as made');
+    E.reset(sized);
     assert.equal(body(E.applyEdit(hold(s0, 's7', 'radius'), 's7', 'mass', 1000), 's7').type, 'hole', '13e. a sun of 1,000 in its own size falls in');
     assert.equal(body(E.applyEdit(hold(s0, 's7', 'mass'), 's7', 'radius', 0.05), 's7').type, 'hole', '13e. a sun packed into a twentieth of the Sun\'s size too');
     E.reset(s0);
@@ -1427,7 +1436,7 @@ const sameNumbers = (a, b, what) => {
     assert.ok(html.includes('SIZE IS HELD: MASS AND DENSITY MOVE TOGETHER'), '13f. the line under the rows');
     const sun = draw(hold(read(7), 's7', null), 's7');
     assert.equal((sun.match(/>FOLLOWS MASS</g) || []).length, 4, '13f. a sun: SIZE, DENSITY, SURFACE and CLASS follow MASS');
-    assert.ok(!sun.includes('[ HELD ]') && sun.includes('SIZE, DENSITY AND SURFACE FOLLOW MASS'), '13f. and none is held');
+    assert.ok(!sun.includes('[ HELD ]') && sun.includes('SIZE, DENSITY AND SURFACE FOLLOW MASS TILL YOU HOLD OR SET ONE'), '13f. and none is held');
     E.reset(read(7));
   }
 
@@ -1506,6 +1515,28 @@ const sameNumbers = (a, b, what) => {
       assert.ok(heavy.bound.get(`s${k}`).sr > sizes[sizes.length - 1] * 1.2, '13g. heavier still, it swells where it stands');
       EL.resetLive(heavy, sky);
     }
+    // And a world lit while the camera is on it: from its planet's stand to the star's, still in the middle, and dark again.
+    {
+      const v = K.parseValues(DEF.CYCLICAL_DEF, { time: 1 });
+      const px = new Uint32Array(env.w * env.h);
+      const palette = Object.fromEntries(EN.DYES.map((name) => [name, 0xff808080]));
+      ST.goTo(sky, k, v, Number(/p(\d+)/.exec(id)[1]));
+      for (let n = 0; n < 400; n += 1) ST.stepStars(sky, v, env);
+      const world = openOn(k, id);
+      for (const [suns, kind] of [[0.079, 'gas'], [0.081, 'star'], [0.079, 'gas'], [0.081, 'star']]) {
+        EL.editLive(world, sky, 'mass', at(suns));
+        for (let n = 0; n < 60; n += 1) {
+          ST.stepStars(sky, v, env);
+          EL.holdCamera(world, sky);
+        }
+        ST.renderStars(sky, v, px, palette, env);
+        const f = world.bound.get(id);
+        if (f === undefined) continue; // (still on its rails: the visit's own camera)
+        assert.equal(body(world.es, id).type, kind, `13g. ${suns} suns: ${kind}`);
+        assert.ok(f.alive && Math.hypot(f.sx - env.w / 2, f.sy - env.h / 2) < 12 && f.sr > 2, `13g. ${kind} at ${suns} suns (held ${JSON.stringify(world.hold)}, r ${f.r}), the visit on it: in the middle (${f.sx.toFixed(1)}, ${f.sy.toFixed(1)}) and to be seen (${f.sr.toFixed(2)} cells)`);
+      }
+      EL.resetLive(world, sky);
+    }
     // A sun starved: dark, in the sky a body of its own mass, its planets still pulled by all of it.
     const sun = openOn(k, `s${k}`);
     sky.sb.flashes = [];
@@ -1514,6 +1545,14 @@ const sameNumbers = (a, b, what) => {
     close(sun.bound.get(`s${k}`).m, 0.079, 1e-12, '13g. and pulls as 0.079');
     close(massOn(sun), 0.079, 1e-12, '13g. the card says so');
     assert.equal(flashes(), 0, '13g. going dark is no flash');
+    {
+      const f = sun.bound.get(`s${k}`);
+      Object.assign(f, { sx: 50, sy: 40, sr: 3 });
+      const again = EL.openEdit(sky, 50, 40, null);
+      const card = EL.cardLive(again, sky).card;
+      assert.equal(card.line.split(' · ')[0], 'GAS GIANT', '13g. its card shut and opened again: still a gas world');
+      close(card.rows.find((r) => r.key === 'mass').value, 0.079, 1e-12, '13g. of the same mass, in SUNS');
+    }
     EL.editLive(sun, sky, 'mass', E.AS_MADE);
     assert.equal(sun.bound.get(`s${k}`).kind, P.SUN, '13g. AS MADE: it burns');
     EL.resetLive(sun, sky);

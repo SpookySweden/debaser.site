@@ -211,7 +211,7 @@ async function main() {
         near = await glow(at, 200);
       }
       await sleep(2000);
-      assert.equal((await page.locator('[data-inspect-link]').innerText()).trim(), 'SIZE, DENSITY AND SURFACE FOLLOW MASS', "an untouched sun's line");
+      assert.equal((await page.locator('[data-inspect-link]').innerText()).trim(), 'SIZE, DENSITY AND SURFACE FOLLOW MASS TILL YOU HOLD OR SET ONE', "an untouched sun's line");
       const was = { mass: num(await rowText('mass')), radius: num(await rowText('radius')), kelvin: num(await rowText('kelvin')) };
       const sky0 = await glow(at, 200);
       await shot('b6-sun-as-made');

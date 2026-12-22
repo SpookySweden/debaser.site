@@ -444,7 +444,7 @@ html[data-sandbox] .cyclical-readout-label {
 }
 
 .omega-inspect .inspect-card {
-  width: min(calc(var(--spacing) * 160), max(calc(var(--spacing) * 88), 48vw));
+  width: min(calc(var(--spacing) * 160), max(calc(var(--spacing) * 88), 50vw));
   max-width: calc(100vw - var(--spacing) * 4);
 }
 
@@ -557,6 +557,10 @@ html[data-sandbox] .cyclical-readout-label {
   .inspect-control {
     order: 9;
     flex-basis: 100%;
+  }
+
+  .inspect-row[data-inspect-row='type'] .inspect-choices {
+    margin-inline: 0;
   }
 
   /* Fixed places, so a key that comes, goes or changes its word moves nothing on the first line. */
