@@ -32,7 +32,7 @@ function loader(root) {
     const mod = { exports: {} };
     cache.set(file, mod);
     const req = (spec) => { if (!spec.startsWith('.')) return require(spec); const base = path.resolve(path.dirname(file), spec); for (const f of [base + '.ts', base + '.tsx', path.join(base, 'index.ts'), base]) if (fs.existsSync(f) && fs.statSync(f).isFile()) return load(f); throw new Error(`cannot resolve ${spec} from ${file}`); };
-    new Function('module', 'exports', 'require', 'performance', 'Date', js)(mod, mod.exports, req, performance, FakeDate);
+    new Function('module', 'exports', 'require', 'performance', 'Date', `${js}\n//# sourceURL=${file.replace(/\\/g, '/')}`)(mod, mod.exports, req, performance, FakeDate);
     return mod.exports;
   };
   return { of: (rel) => load(path.join(lib, 'backdrops', ...rel.split('/'))), tick: (ms) => { t += ms; } };
@@ -88,6 +88,9 @@ const pick = (sky, want = () => true) => { let best = -1; sky.systems.slice(0, 2
 const rocky = (s) => s.planets.findIndex((q) => q.radius <= 0.36 && q.moons.length > 0);
 const giant = (s) => s.planets.findIndex((q) => q.radius > 0.36);
 const wheel = (p, way, notches, every = 6) => { for (let k = 0; k < notches; k += 1) { p.act(way); p.run(6, every); } };
+/** Rolls toward what is followed, a picture every fourth roll. */
+const down = (p, rolls, way = 'zoom-in') => { for (let k = 0; k < rolls; k += 1) { p.act(way); if (k % 4 === 3) p.run(6, 6); else p.skip(6); } };
+const need = (ok, what) => { if (!ok) throw new Error('the scene never got there: ' + what); };
 const SIM = (L) => L.of('starfieldplus/sim.ts');
 
 const SCENES = {
@@ -96,16 +99,16 @@ const SCENES = {
   fall: (L) => { const p = omega(L, {}); p.run(60, 4); wheel(p, 'wheel-in', 16); wheel(p, 'wheel-out', 12); return p; },
   // A system, a chosen star, its worlds, one world from far off to its ground, up again.
   system: (L) => { const p = omega(L, {}); const g = p.sky(); SIM(L).goTo(g, pick(g, (s) => rocky(s) >= 0), p.gv()); p.run(330, 10); p.act('left'); p.act('up'); p.run(30); wheel(p, 'wheel-out', 14); return p; },
-  ground: (L) => { const p = omega(L, {}); const g = p.sky(); const k = pick(g, (s) => rocky(s) >= 0); SIM(L).goTo(g, k, p.gv(), rocky(g.systems[k])); p.run(330, 15); wheel(p, 'wheel-in', 30); p.run(30); p.act('right'); p.run(20); p.reached = SIM(L).terrainAway(g); wheel(p, 'wheel-out', 24); return p; },
-  giant: (L) => { const p = omega(L, { skysound: 60, spacesound: 60 }); const g = p.sky(); const k = pick(g, (s) => giant(s) >= 0); SIM(L).goTo(g, k, p.gv(), giant(g.systems[k])); p.run(330, 15); wheel(p, 'wheel-in', 24); wheel(p, 'wheel-out', 34); return p; },
-  sun: (L) => { const p = omega(L, {}, { nth: 3 }); const g = p.sky(); SIM(L).goTo(g, pick(g), p.gv()); p.skip(320); wheel(p, 'wheel-in', 26); return p; },
+  ground: (L) => { const p = omega(L, {}); const g = p.sky(); const k = pick(g, (s) => rocky(s) >= 0); SIM(L).goTo(g, k, p.gv(), rocky(g.systems[k])); p.run(330, 30); down(p, 40); wheel(p, 'zoom-in', 14); p.reached = SIM(L).terrainAway(g); need(p.reached !== null && p.reached < 1.1, 'the ground, at ' + p.reached); for (const a of ['right', 'up', 'left', 'down', 'wheel-in']) { p.act(a); p.run(12, 6); } p.env.pointer = { x: 100, y: 70, down: true }; p.press(100, 70); for (let k = 0; k < 10; k += 1) { p.env.pointer = { x: 100 + k * 6, y: 70 + k * 2, down: true }; p.run(1, 2); } p.env.pointer = { x: 160, y: 90, down: false }; p.run(30, 10); down(p, 40, 'zoom-out'); return p; },
+  giant: (L) => { const p = omega(L, { skysound: 60, spacesound: 60 }); const g = p.sky(); const k = pick(g, (s) => giant(s) >= 0); SIM(L).goTo(g, k, p.gv(), giant(g.systems[k])); p.run(330, 15); down(p, 60); need(g.visit !== null && g.visit.shown < 1, 'the cloud tops'); p.run(20); down(p, 60, 'zoom-out'); return p; },
+  sun: (L) => { const p = omega(L, {}, { nth: 3 }); const g = p.sky(); SIM(L).goTo(g, pick(g), p.gv()); p.skip(320); down(p, 60); return p; },
   heart: (L) => { const p = omega(L, {}, { nth: 1 }); p.act(L.of('cyclical/dive.ts').TO_HEART ?? 'to-heart'); const g = p.sky(); if (!g.visit?.heart) SIM(L).goToHeart(g, 0, p.gv()); p.run(400, 10); wheel(p, 'wheel-in', 10); return p; },
   clicks: (L) => { const p = omega(L, {}); const g = p.sky(); p.run(30, 10); for (const [x, y] of [[128, 72], [60, 40], [200, 100], [128, 72]]) { p.env.pointer = { x, y, down: true }; p.press(x, y); p.run(3, 3); p.env.pointer = { x, y, down: false }; p.run(60, 10); } p.env.pointer = { x: 70, y: 50, down: false }; wheel(p, 'wheel-in', 12); void g; return p; },
   // TIME forwards fast, stopped, BACKWARDS.
   time: (L) => { const p = omega(L, {}); const g = p.sky(); SIM(L).goTo(g, pick(g, (s) => s.planets.length > 2), p.gv()); p.skip(320); for (const rate of [40, 0, -40, -1, 1]) { g.simRate = rate; p.v.time = Math.abs(rate) * 100; p.v.backwards = rate < 0; p.run(40, 8); } return p; },
   // An edited body; a crash; what is added.
   edit: (L) => { const p = omega(L, {}); const g = p.sky(); const k = pick(g, (s) => giant(s) >= 0); SIM(L).goTo(g, k, p.gv(), giant(g.systems[k])); p.skip(320); p.run(5); const e = L.of('cyclical/edit-live.ts'); const open = e.openEdit(g, W >> 1, H >> 1, null); if (open === null) throw new Error('no card opened'); p.state.edit = open; const rows = e.cardLive(open, g).card.rows ?? []; for (const row of rows) { if (typeof row.value === 'number' && row.max !== undefined) { e.editLive(open, g, row.key, row.min + (row.max - row.min) * 0.8); p.run(12, 6); } } p.edited = rows.length; p.run(60, 10); return p; },
-  crash: (L) => { const p = omega(L, {}); const g = p.sky(); const k = pick(g); SIM(L).goTo(g, k, p.gv()); p.skip(320); const c = g.systems[k]; const PW = L.of('starfieldplus/powers.ts'); const add = (kind, dx, vx, m, r) => PW.addFree(g.sb, kind, { x: c.x + dx, y: c.y + 6, z: c.z }, { x: vx, y: 0, z: 0 }, m, r, 0.6, 0.3); add(PW.PLANET, -6, 5, 1, 0.8); add(PW.PLANET, 6, -5, 0.4, 0.5); add(PW.SUN, 14, -4, 20, 1.2); g.sb.touched = true; p.run(150, 5); p.act('nova'); p.run(60, 5); p.act('hole'); p.run(60, 6); p.act('shower'); p.run(60, 6); p.act('clear'); p.run(10); return p; },
+  crash: (L) => { const p = omega(L, {}); const g = p.sky(); const k = pick(g); SIM(L).goTo(g, k, p.gv()); p.skip(320); const c = g.systems[k]; const PW = L.of('starfieldplus/powers.ts'); const add = (kind, dx, vx, m, r) => PW.addFree(g.sb, kind, { x: c.x + dx, y: c.y + 6, z: c.z }, { x: vx, y: 0, z: 0 }, m, r, 0.6, 0.3); add(PW.PLANET, -6, 5, 1, 0.8); add(PW.PLANET, 6, -5, 0.4, 0.5); add(PW.SUN, 14, -4, 20, 1.2); g.sb.touched = true; let flashed = 0; for (let n = 0; n < 30; n += 1) { p.run(5); flashed += g.sb.flashes.length; } need(flashed > 0, 'a crash'); p.act('nova'); p.run(60, 5); p.act('hole'); p.run(60, 6); p.act('shower'); p.run(60, 6); p.act('clear'); p.run(10); return p; },
   hands: (L) => { const p = plus(L, { press: 'planet' }); p.run(10); for (const power of ['planet', 'sun', 'hole', 'well', 'nova', 'move']) { p.v.press = power; p.env.pointer = { x: 90, y: 60, down: true }; p.press(90, 60, true); for (let k = 0; k < 20; k += 1) { p.env.pointer = { x: 90 + k * 3, y: 60 + k, down: true }; p.run(1, 5); } p.env.pointer = { x: 150, y: 80, down: false }; p.run(40, 5); } return p; },
   // Sun and moons at the old width, tinted ground, colours, old and unlit galaxies, a dial each way.
   'old-width': (L) => { L.of('starfieldplus/stretch.ts').trueSun(false); return SCENES.system(L); },
@@ -121,8 +124,13 @@ const SCENES = {
 
 if (process.argv[2] === '--scene') {
   const [, , , name, root] = process.argv;
+  // SAME_SKY_COVER: which parts of the galaxy's own files the scene ran, by function and by branch, asked of the engine itself.
+  let session = null;
+  if (process.env.SAME_SKY_COVER) { session = new (require('node:inspector').Session)(); session.connect(); session.post('Profiler.enable'); session.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true }); }
   const p = SCENES[name](loader(root));
-  process.stdout.write(JSON.stringify({ prints: p.prints, reached: p.reached, edited: p.edited }));
+  let ran;
+  if (session) session.post('Profiler.takePreciseCoverage', (_, got) => { ran = got.result.filter((f) => /backdrops\/starfieldplus\/[\w-]+\.ts$/.test(f.url)).map((f) => ({ file: f.url.split('/').pop(), parts: f.functions.flatMap((fn) => fn.ranges.map((x) => [fn.functionName, x.startOffset, x.endOffset, x.count])) })); });
+  process.stdout.write(JSON.stringify({ prints: p.prints, reached: p.reached, edited: p.edited, ran }));
 } else {
   const arg = (n, or) => { const i = process.argv.indexOf(n); return i < 0 ? or : process.argv[i + 1]; };
   const [a, b] = process.argv.slice(2, 4);
@@ -166,6 +174,13 @@ if (process.argv[2] === '--scene') {
       const i = differ(x, y);
       if (i >= 0) bad += 1;
       console.log(`${i < 0 ? 'same' : 'RED '} ${n}: ${x.prints.length} pictures, ${kinds} different, lit ${Math.min(...lit)} to ${Math.max(...lit)} cells${x.reached !== undefined ? `, ground at ${x.reached}` : ''}${x.edited !== undefined ? `, ${x.edited} rows edited` : ''}${i < 0 ? '' : `; FIRST DIFFERS AT PICTURE ${i} (${x.prints[i]} | ${y.prints[i]})`}`);
+    }
+    if (process.env.SAME_SKY_COVER) {
+      // A part counts as run when any scene ran it (the innermost range round each character decides).
+      const files = new Map();
+      for (const n of names) for (const f of got[n].b.ran ?? []) { const size = Math.max(...f.parts.map((x) => x[2])); const seen = new Uint8Array(size).fill(1); for (const [, a, b, c] of [...f.parts].sort((x, y) => (y[2] - y[1]) - (x[2] - x[1]))) seen.fill(c > 0 ? 1 : 0, a, b); const all = files.get(f.file) ?? { ran: new Uint8Array(size), names: new Map() }; for (let i = 0; i < size; i += 1) all.ran[i] |= seen[i]; for (const [name, a, , c] of f.parts) if (name) all.names.set(name + '@' + a, (all.names.get(name + '@' + a) ?? 0) + c); files.set(f.file, all); }
+      const cut = new Set(require('../omega-sim.cjs').pieces(path.join(B, 'app', 'lib', 'backdrops', 'starfieldplus')).map((f) => path.basename(f)));
+      for (const [file, f] of [...files].sort()) if (cut.has(file)) console.log(`cover ${file}: ${Math.round((100 * f.ran.reduce((a, b) => a + b, 0)) / f.ran.length)}%; never called: ${[...f.names].filter(([, c]) => c === 0).map(([n]) => n.split('@')[0]).join(' ') || 'none'}`);
     }
     fs.rmSync(tmp, { recursive: true, force: true });
     console.log(bad === 0 ? `ALL THE SAME: ${pictures} pictures in ${names.length} scenes` : `${bad} of ${names.length} scenes RED`);
