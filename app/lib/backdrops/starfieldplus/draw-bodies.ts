@@ -1,5 +1,6 @@
 /* OMEGA's picture, 7, EVERY BODY, the farthest first: suns, worlds with their weather, rings, air and ground, the heart. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { type Palette, dye, mix, pixel } from '../engine';
+import { landPalette } from '../seeing/looking';
 import { BURN, CLOSE, bandedDisc, cloudDisc, sunClose } from './closeup';
 import { equatorOf } from './turns';
 import { type Cover, sunBurn, sunEdge } from './suns';
@@ -332,7 +333,7 @@ export function drawBodies(f: AddBodies) {
           ...(terraHere && terrainNow !== null ? nightLightOf(state, system, palette, terrainNow.face) : {}),
           sun: state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, s.system[n]),
           airHeight: s.air[n],
-          palette,
+          palette: landPalette(palette),
           clock: state.clock,
           manmade: values.manmade === true,
           weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },

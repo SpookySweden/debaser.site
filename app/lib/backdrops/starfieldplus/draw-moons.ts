@@ -1,5 +1,6 @@
 /* OMEGA's picture, 5c, THE MOONS of one world, their rails and their halo. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { mix } from '../engine';
+import { nightShare } from '../seeing/looking';
 import type { Values } from '../knobs';
 import { GLINT_LIGHT, LAYERS, RING_LIGHT, dataMoonsOf, railsOf } from './layers';
 import { HALO_LIGHT, ORBIT_FADE, farCell } from './stages';
@@ -185,7 +186,7 @@ export function drawMoons({
     s.depth[drawn] = depthBehind(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, where.depth);
     s.rad[drawn] = (moon.radius * size * focal) / where.depth;
     s.colour[drawn] = mix(black, blooming ? mix(mcol, sunCol, SUN_TINT) : mcol, 0.85 * fade);
-    s.night[drawn] = mix(black, mcol, 0.18 * fade);
+    s.night[drawn] = mix(black, mcol, nightShare(0.18) * fade);
     if (BEACONS.on && state.features.omega && s.rad[drawn] < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], s.rad[drawn], (k * 16 + p + 1) * 64 + moonNo);
     s.lx[drawn] = (mx * camera.rx + my * camera.ry + mz * camera.rz) / ml;
     s.ly[drawn] = -(mx * camera.ux + my * camera.uy + mz * camera.uz) / ml;

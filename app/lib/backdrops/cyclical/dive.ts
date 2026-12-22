@@ -5,7 +5,8 @@ import { ODD_SYSTEMS } from '../starfieldplus/bodies'; // SKY
 import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
 import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
-import { seeThrough } from '../seeing/looking';
+import { SEEING, seeThrough } from '../seeing/looking';
+import { newPassage, passageBegins, passageOver, type Passage } from '../seeing/passage';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
@@ -150,6 +151,8 @@ export type OmegaState = {
   under: Uint32Array | null;
   /** The galaxy's phase (push 3); null before a dive, and for a galaxy put in by hand (the checks): then the knobs as they are. */
   phase?: GalaxyPhase | null;
+  /** One way of seeing passing into the next (`../seeing/passage.ts`). */
+  passage?: Passage;
   /** Rolled in past the web's deepest zoom: into a galaxy as soon as the picture is there (`aimed`: at the pointer). */
   due?: { aimed: boolean } | null;
   /** Rolled in as far as the web goes with no galaxy in reach: the nearest one, shown the way to for a second (`HINT`). */
@@ -2099,8 +2102,12 @@ export const omegaEngine: Engine<OmegaState> = {
   render: (state, values, pixels, palette, env) => {
     // FOUR WAYS OF SEEING: the layer this picture is seen through (none unless the values name one), and none again after it, so that no other background is.
     seeThrough(values);
+    const passage = (state.passage ??= newPassage());
+    const seconds = CYCLICAL_CLOCK.now() / 1000;
+    passageBegins(passage, pixels, SEEING.layer, seconds, env.still === true);
     try {
       renderOmega(state, values, pixels, palette, env);
+      passageOver(passage, pixels, env.w, env.h, seconds, env.still === true);
     } finally {
       seeThrough(null);
     }

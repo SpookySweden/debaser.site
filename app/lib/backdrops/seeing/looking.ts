@@ -11,12 +11,12 @@ import { fades, nothing, strips } from './matter';
 export { SEEING };
 
 /** The layers that can be switched on so far (WEIGHT, a map of its own, comes last). */
-const READY: readonly unknown[] = ['natural', 'gases', 'heat'];
+const READY: readonly unknown[] = ['gases', 'heat'];
 /** The layer the picture is seen through; null: none, the picture as it always was. */
 export const looking = (): LayerId | null => (SEEING.layer === 'off' ? null : SEEING.layer);
 /**
- * Sets it for the picture about to be drawn, from OMEGA's settings: COLOURS TRUE is NATURAL, any other COLOURS the free colours it always
- * had (no layer); a `layer` by name goes before both. No settings: none.
+ * Sets it for the picture about to be drawn, from OMEGA's settings: GASES and HEAT by name; else NATURAL in COLOURS TRUE, and in any other
+ * COLOURS the free colours OMEGA always had (no layer). No settings: none.
  */
 export function seeThrough(values: Values | null): void {
   const wanted = READY.includes(values?.layer) ? values?.layer : values?.colours === 'true' ? 'natural' : 'off';
@@ -80,7 +80,12 @@ function grainInk(eye: Eye, heat: number, outside: number): number {
   const seen = see(stuff, eye, out);
   return inked([seen.r, seen.g, seen.b], 1);
 }
-/** A world by its sun's light, thrown back: GASES sees a pale scrap of it; HEAT sees its own warmth (`tone`: which world, till its real warmth is handed in). */
+/** A world in HEAT, by its own real warmth. */
+export function worldWarm(palette: Palette, kelvin: number): number {
+  // (From a frozen world at 60 kelvin, deep red, to one at 1,200 beside its sun, pale.)
+  return inked(along(eyeOf('heat', palette).scale, Math.max(0.12, Math.min(1, Math.log(Math.max(1, kelvin) / 60) / Math.log(20)))), 0.95);
+}
+/** A world whose own warmth nobody handed in (a moon, a loose one). */
 export function worldInk(layer: LayerId, palette: Palette, tone: number): number {
   const eye = eyeOf(layer, palette);
   if (layer === 'heat') return inked(along(eye.scale, 0.25 + 0.6 * ((tone * 7.7) % 1)), 0.95);
@@ -101,6 +106,33 @@ export function hotInk(layer: LayerId, palette: Palette): number {
   if (layer === 'gases') return inked(eyeOf(layer, palette).suns[0], 0.34);
   return palette[layer === 'heat' ? 'vellum' : 'tangerine'] ?? 0xffffffff;
 }
+/**
+ * What land is drawn from, close up: TERRAIN mixes every ground, sea and cloud out of the site's dyes, so a layer hands it dyes of its own.
+ * GASES: the scrap of sunlight three narrow filters let by, grey. HEAT: how warm each stands: sand and bare rock hot, forest milder, sea cooler,
+ * snow and cloud tops cold, lava the hottest there is; and the night, which gives back the day's warmth, dim red and never black.
+ */
+const WARMTH: Readonly<Record<string, number>> = { black: 0, white: 0.16, vellum: 0.16, 'moon-ink': 0.2, 'light-blue': 0.2, 'royal-blue': 0.3, nigrosine: 0.12, 'deep-green': 0.42, emerald: 0.46, lime: 0.55, 'sepia-ink': 0.62, 'sepia-paper': 0.74, flavine: 0.84, daffodil: 0.84, tangerine: 0.8, 'deep-red': 0.66, 'light-red': 0.78, rose: 1 };
+const lands = new WeakMap<Palette, Partial<Record<LayerId, Palette>>>();
+export function landPalette(palette: Palette): Palette {
+  const layer = looking();
+  if (layer !== 'gases' && layer !== 'heat') return palette;
+  let of = lands.get(palette);
+  if (of === undefined) lands.set(palette, (of = {}));
+  const eye = eyeOf(layer, palette);
+  return (of[layer] ??= Object.fromEntries(
+    Object.entries(palette).map(([name, c]) => {
+      if (name === 'black') return [name, c];
+      if (layer === 'heat') {
+        const warm = WARMTH[name] ?? 0.5;
+        return [name, inked(along(eye.scale, warm), 0.45 + 0.55 * warm)];
+      }
+      const bright = (0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255)) / 255;
+      return [name, inked(eye.suns[0], 0.1 + 0.5 * bright)];
+    }),
+  ));
+}
+/** How much of its day's light a world's night side gives: HEAT's glow by their own warmth. */
+export const nightShare = (dark: number): number => (SEEING.layer === 'heat' ? 0.6 : dark);
 /** A galaxy on the web: how much of its life is left (1 fresh, 0 ash) and how hard it burns now, each 0 to 1. Fresh: blue suns, gas to light. Old: red suns, no gas. */
 export function galaxyInk(layer: LayerId, palette: Palette, left: number, burns: number): number {
   const kelvin = 3300 * 3.6 ** left;

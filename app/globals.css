@@ -177,6 +177,19 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-shadow: none;
 }
 
+/* FOUR WAYS OF SEEING (2026-12-22): the corner's last line, what you look through, is a key: it alone in the box takes a press, and is
+   underlined under the pointer or the keyboard. */
+.seen-in {
+  display: block;
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: left;
+}
+.seen-in:hover,
+.seen-in:focus-visible {
+  text-decoration: underline;
+}
+
 /* SPEC-starfield-3 push 1, the time scale (Luke: "a scale on the screen that is subtle still"): a third line under the label,
    the bar's ink dimmed on the black field (still well over 4.5:1). */
 .time-scale {

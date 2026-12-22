@@ -5,7 +5,8 @@ import { quietSuns } from './body';
 import { TERRAIN } from './terrain';
 import { gasOnly, knotOf, reachRatio, systemLeast, waveOf } from './portrait';
 import { trueInk } from './true-colour';
-import { SEEING, looking, sunInk, worldInk } from '../seeing/looking';
+import { SEEING, looking, sunInk, worldInk, worldWarm } from '../seeing/looking';
+import { warmthAt } from '../cyclical/variety';
 import { coreOf } from './skydial';
 import { STAGES, STAGE_FAR } from './stages';
 import { wildAt } from './mix';
@@ -62,8 +63,9 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const landed = chosen !== 'white' && (state.features.terrain || TERRAIN.on);
   const planetInk = (k: number, p: number): number => {
     const planet = state.systems[k].planets[p];
+    if (SEEING.layer === 'heat') return worldWarm(palette, warmthAt(state.systems[k].heat, state.systems[k].radius, planet.a));
     const own = planetColour(planet.tone, k);
-    if (!landed || planet.radius > 0.36 || SEEING.layer === 'gases' || SEEING.layer === 'heat') return own;
+    if (!landed || planet.radius > 0.36 || SEEING.layer === 'gases') return own;
     const heat = state.systems[k].heat;
     return trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k));
   };
