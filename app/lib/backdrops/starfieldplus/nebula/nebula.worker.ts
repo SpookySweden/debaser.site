@@ -15,7 +15,8 @@ const goOn = (): void => {
   going = helper.more();
   if (!going) return;
   guard(() => helper.goOn());
-  setTimeout(goOn, 0);
+  // (A breath between pieces: the page draws more slowly while this works.)
+  setTimeout(goOn, 8);
 };
 scope.onmessage = (e) => {
   guard(() => helper.take(e.data));

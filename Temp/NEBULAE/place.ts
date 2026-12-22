@@ -1,13 +1,13 @@
 /**
  * NEBULAE, PUT IN THE PICTURE: the blocks that stand in a galaxy (`./volume.ts`), seen from the galaxy's own camera, over what lies
  * behind them (the far stars, the body) and under the systems. From afar, from beside and from within it is one and the same block.
- * (FIRST LOOK: every cell is looked at afresh. The build shares it out over frames: the lane's DESIGN.)
+ * (For the checks and the bench: every cell is looked at afresh, seconds a picture. The site keeps pictures: `kept.ts`, `live.ts`.)
  */
-import { mix } from '../../engine';
-import type { Camera } from '../universe';
-import { newSeen, see, type Eye } from '../../seeing/layers';
-import { look, newTold } from './march';
-import type { Volume } from './volume';
+import { mix } from '../../app/lib/backdrops/engine';
+import type { Camera } from '../../app/lib/backdrops/starfieldplus/universe';
+import { newSeen, see, type Eye } from '../../app/lib/backdrops/seeing/layers';
+import { look, newTold } from '../../app/lib/backdrops/starfieldplus/nebula/march';
+import type { Volume } from '../../app/lib/backdrops/starfieldplus/nebula/volume';
 
 /** One that stands somewhere: its block, where (the galaxy's units), half its side, and which of its lamps burn. */
 export type Standing = { volume: Volume; x: number; y: number; z: number; size: number; on: readonly boolean[] };

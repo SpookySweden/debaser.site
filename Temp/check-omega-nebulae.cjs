@@ -8,7 +8,7 @@ let ROOT = path.join(__dirname, '..');
 const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
 const PLANTS = {
   light: ['app/lib/backdrops/starfieldplus/nebula/march.ts', '  const glows = (much: number, hard: number): void => {', '  sGlow += 0.01;\n  const glows = (much: number, hard: number): void => {'],
-  shadow: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', 'work += (sample(gas, n, m.x + dx * q, m.y + dy * q, m.z + dz * q) + 0.004) * rs * rs * dr;', 'work += (sample(gas, n, x, y, z) + 0.004) * rs * rs * dr;'],
+  shadow: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', 'each(at, near + (next - near) * fr, r2);', 'each(at, spread ? 0.05 * r2 * Math.sqrt(r2) : near + (next - near) * fr, r2);'],
   lives: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'from: life.born, to: Math.min(life.born + lasts, life.dies), lasts', 'from: lives.from + 0.1, to: lives.from + 0.1 + lasts, lasts'],
   gas: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'gas.cold(m.x, 0, m.z, f) * Math.min(1, dusty * 4) < GATHERED', 'dusty <= 0'],
   rolled: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'x: g.x, y: 0,', 'x: g.x + (own(n, 9) % 90), y: 0,'],
@@ -50,7 +50,8 @@ for (const [x, y, z] of [[0, 0.1, 0], [0.35, 0.2, -0.2], [-0.4, -0.1, 0.3]]) {
   let [along, across, count] = [0, 0, 0];
   for (const seed of [3, 8, 21]) {
     const v = V.finish(M.makeNebula({ kind: 'birth', seed, along: 0.5, lamps: [lamp(x, y, z, 0.95)], side }));
-    const cold = (a, b, c) => Number(V.sample(v.gas, side, a, b, c) > 0.004 && V.coldOf(V.sample(v.front, side, a, b, c), 0.5) > 0.5);
+    const [there, front] = [V.plainly(v, false), V.plainly(v, true)];
+    const cold = (a, b, c) => Number(V.sample(there, side, a, b, c) > 0.004 && V.coldOf(V.sample(front, side, a, b, c), 0.5) > 0.5);
     for (let n = 0; n < 40000; n += 1) {
       const [a, b, c] = [V.noise(n * 1.7, 1.3, 9.1) * 2 - 1, V.noise(3.3, n * 1.3, 2.2) * 2 - 1, V.noise(5.5, 7.7, n * 1.9) * 2 - 1].map((q) => q * 0.75);
       const d = [a - x, b - y, c - z], r = Math.hypot(...d);

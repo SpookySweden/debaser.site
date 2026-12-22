@@ -12,7 +12,7 @@ const P = require(path.join(tree, 'Temp/NIGHT-SKY/pictures.cjs'));
 const { L, W, H, stand, LAW } = P;
 /** HOME, reached once for all the pictures one run makes. */
 const into = (o) => (kept ??= P.into(o));
-const N = L.of('cyclical/nebula-deal.ts'), M = L.of('starfieldplus/nebula/makers.ts'), V = L.of('starfieldplus/nebula/volume.ts'), D = L.of('starfieldplus/nebula/place.ts');
+const N = L.of('cyclical/nebula-deal.ts'), M = L.of('starfieldplus/nebula/makers.ts'), V = L.of('starfieldplus/nebula/volume.ts'), D = L.of('../../../Temp/NEBULAE/place.ts');
 const dye = dyes();
 const E = L.of('engine.ts'), Y = L.of('seeing/layers.ts'), MT = L.of('starfieldplus/nebula/march.ts');
 const palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...dye(n).map((q) => Math.round(q * 255)))]));

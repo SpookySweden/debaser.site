@@ -6,7 +6,7 @@ const path = require('node:path');
 const { loader } = require('../SPLIT-OMEGA/same-sky.cjs');
 const { png, dyes } = require('./png.cjs');
 const L = loader(process.env.TREE ?? path.join(__dirname, '..', '..'));
-const [M, V, P] = ['makers', 'volume', 'place'].map((f) => L.of(`starfieldplus/nebula/${f}.ts`)), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
+const [M, V, P] = [L.of('starfieldplus/nebula/makers.ts'), L.of('starfieldplus/nebula/volume.ts'), L.of('../../../Temp/NEBULAE/place.ts')], Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
 const opt = Object.fromEntries(process.argv.slice(3).map((a) => a.split('=')));
 const nums = (s) => s.split(',').map(Number);
 const [W, H] = (opt.size ?? '300x161').split('x').map(Number);

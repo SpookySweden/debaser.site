@@ -23,6 +23,10 @@ export type Lamp = { x: number; y: number; z: number; heat: number; power: numbe
 
 export type NebulaKind = 'birth' | 'dark' | 'reflection' | 'planetary' | 'remnant';
 
+/** What one step of a kept number is worth. (More gas than 8 is as good as 8: nothing gets through either.) */
+export const GAS_BY = 8 / 65535;
+export const FRONT_BY = 4 / 65535;
+
 /** How much gas lay at a place before any sun worked on it. */
 export type GasMaker = (x: number, y: number, z: number) => number;
 
@@ -30,10 +34,10 @@ export type Volume = {
   readonly kind: NebulaKind;
   /** Samples along a side. */
   readonly n: number;
-  readonly gas: Float32Array;
-  /** When the front reaches it, 0 to 1 (2: never), and how straight from a sun it came there (1: straight; less: round a corner). */
-  readonly front: Float32Array;
-  readonly straight: Float32Array;
+  /** Two numbers a sample, side by side, for they are always asked for together: how much gas (`GAS_BY` each), and when the front reaches it, 0 to 1 (2: never; `FRONT_BY` each). */
+  readonly cells: Uint16Array;
+  /** How straight from a sun the front came there (255: straight; less: round a corner). */
+  readonly straight: Uint8Array;
   readonly lamps: readonly Lamp[];
   /** The starlight that arrives at `age`, and the same times how hot its suns are in kelvin (two numbers a sample, `m` samples a side: light changes slowly from place to place), and the age it was worked out for (-1: none yet). */
   readonly m: number;
@@ -147,7 +151,7 @@ function bareOf(gas: Float32Array, n: number, cubes: number): Uint8Array {
 const placeOf = (i: number, n: number): number => ((i + 0.5) / n) * 2 - 1;
 
 /** The gas between the samples round (x, y, z). */
-export function sample(field: Float32Array, n: number, x: number, y: number, z: number): number {
+export function sample(field: Float32Array | Uint16Array | Uint8Array, n: number, x: number, y: number, z: number): number {
   const gx = (x + 1) * 0.5 * n - 0.5;
   const gy = (y + 1) * 0.5 * n - 0.5;
   const gz = (z + 1) * 0.5 * n - 0.5;
@@ -321,7 +325,12 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
   } else front.fill(2);
   const m = Math.max(16, Math.round(n * LIGHT_SIDE));
   const cubes = Math.ceil(n / CUBE);
-  return { kind, n, gas, front, straight, lamps, m, lit: new Float32Array(m ** 3 * 2), age: -1, dust, seed, bare: bareOf(gas, n, cubes), cubes };
+  const cells = new Uint16Array(all * 2);
+  for (let at = 0; at < all; at += 1) {
+    cells[at * 2] = Math.min(65535, Math.round(gas[at] / GAS_BY));
+    cells[at * 2 + 1] = Math.min(65535, Math.round(front[at] / FRONT_BY));
+  }
+  return { kind, n, cells, straight: Uint8Array.from(straight, (v) => Math.round(v * 255)), lamps, m, lit: new Float32Array(m ** 3 * 2), age: -1, dust, seed, bare: bareOf(gas, n, cubes), cubes };
 }
 
 /* ------------------------------------------------------------------ 3. the light */
@@ -334,10 +343,13 @@ export const coldOf = (front: number, age: number): number => {
 
 /** Carries each sun's light through what is left at `age`. `on(k)`: whether lamp k burns. */
 export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean = () => true): Generator<void, void, void> {
-  const { n, m, gas, front, lit, lamps, dust } = v;
+  const { n, m, cells, lit, lamps, dust } = v;
   // (The dust left, made once: read along every line.)
-  if (left.length !== gas.length) left = new Float32Array(gas.length);
-  for (let at = 0; at < left.length; at += 1) left[at] = gas[at] < LEAST_GAS ? gas[at] : gas[at] * coldOf(front[at], age);
+  if (left.length !== n ** 3) left = new Float32Array(n ** 3);
+  for (let at = 0; at < left.length; at += 1) {
+    const gas = cells[at * 2] * GAS_BY;
+    left[at] = gas < LEAST_GAS ? gas : gas * coldOf(cells[at * 2 + 1] * FRONT_BY, age);
+  }
   lit.fill(0);
   yield;
   for (let l = 0; l < lamps.length; l += 1) {
@@ -353,6 +365,9 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
   v.age = age;
 }
 let left = new Float32Array(0);
+
+/** All its gas, or when the front reaches each place, as plain numbers (the checks: `march.ts` reads the two together). */
+export const plainly = (v: Volume, front: boolean): Float32Array => Float32Array.from({ length: v.n ** 3 }, (_, at) => v.cells[at * 2 + Number(front)] * (front ? FRONT_BY : GAS_BY));
 
 /** All of a maker's work at once (the checks and the pictures; the site spreads it). */
 export function finish<T>(work: Generator<void, T, void>): T {

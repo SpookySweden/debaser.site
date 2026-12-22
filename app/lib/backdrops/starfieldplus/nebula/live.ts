@@ -60,11 +60,15 @@ const SPECK = 1.6;
 const ROUND = 1.32;
 const LET_GO = 1.42;
 /** The most dots across a tile. */
-const MOST = { outside: 320, within: 150 };
+const MOST = { outside: 320, within: 100 };
 /** How far out of place (cells) a picture may be before one from here is asked for; and so far that a rough one now is better than a fine one later. */
 const OUT = { fine: 1.4, round: 4, rough: 9 };
-/** Asked and not answered, at the most: one being looked at, one to go on with. */
+/** Asked and not answered, at the most, of what can't wait: one being looked at, one to go on with. */
 const ASKED = 2;
+/** What can wait (a finer one, the next tick) waits so many times as long as the last look took: a small machine draws its own pictures more slowly while its helper is at work, so the helper rests more than it works. */
+const REST = 1.6;
+/** A need from here on can't wait. */
+const AT_ONCE = 40;
 /** Seconds a cloud out of sight keeps its picture. */
 const FORGET = 20;
 
@@ -146,6 +150,7 @@ export function endNebulae(): void {
   helper?.end();
   helper = null;
   held = null;
+  restTill = 0;
 }
 
 const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, swapped: 1, risen: 0, asked: false, out: 0, drift: 0, seenAt: now });
@@ -231,7 +236,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   if (thread === false || (thread !== null && !thread.alive())) return false;
   // (On its way: nothing yet, and never the old clouds for a moment.)
   if (thread === null) return true;
-  if (held === null || held.sky !== sky) held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0 };
+  if (held === null || held.sky !== sky) {
+    held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0 };
+    restTill = 0;
+  }
   const { clouds, round } = held;
   // (A tab that slept: no time went by.)
   const dt = Math.max(0, Math.min(0.1, how.now - held.at));
@@ -345,15 +353,16 @@ function ask(clouds: readonly Cloud[], round: View, thread: Helper, now: Now): v
   }
   while (thread.looks() < ASKED) {
     let best: View | null = null;
-    let [most, why] = [0, 0];
+    let [most, why, need] = [0, 0, 0];
     const weigh = (v: View, cells: number): void => {
       if (v.asked || v.waits !== null || !v.here || cells <= SPECK) return;
-      const [need, for_] = needOf(v, v === round, now);
-      if (need * cells > most) [best, most, why] = [v, need * cells, for_];
+      const [needs, for_] = needOf(v, v === round, now);
+      if (needs * cells > most) [best, most, why, need] = [v, needs * cells, for_, needs];
     };
     for (const c of clouds) if (!holds(round, c.stood.name) || c.off >= ROUND) weigh(c.view, c.cells);
     weigh(round, now.camera.focal * 1.2);
     if (best === null) return;
+    if (need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;
     lookAt(best, best === round, thread, now, why);
   }
 }
@@ -383,14 +392,14 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
 }
 /** Whether any of a tile round you is on the screen. */
 function facing(t: Frame, { camera, cone }: Now): boolean {
-  const [a, b] = [t.left + 0.5, t.low + 0.5];
+  const [a, b] = [t.left + t.wide / 2, t.low + t.high / 2];
   return seenWay(t.nx + t.rx * a + t.ux * b, t.ny + t.ry * a + t.uy * b, t.nz + t.rz * a + t.uz * b, camera, cone);
 }
 const seenWay = (x: number, y: number, z: number, camera: Camera, cone: number): boolean => (x * camera.fx + y * camera.fy + z * camera.fz) / Math.sqrt(x * x + y * y + z * z) > Math.cos(Math.min(Math.PI, cone + TILE_REACH * 0.8));
 /** Dots across a tile, for a fine picture of it from here. */
 function dotsFor(v: View, round: boolean, { camera: { focal } }: Now, rough: boolean): number {
   const c = v.members[0];
-  if (round || c.off < 1.06) return Math.round(Math.min(MOST.within, focal * 0.6) * (rough ? 0.4 : 1));
+  if (round || c.off < 1.06) return Math.round(Math.min(MOST.within, focal * 0.36) * (rough ? 0.4 : 1));
   const all = (2 * BALL * focal) / Math.sqrt(c.off * c.off - BALL * BALL);
   return Math.max(6, Math.round(rough ? Math.min(90, all * 0.5) : Math.min(MOST.outside, all)));
 }
@@ -406,12 +415,12 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   let { tick } = now;
   if (like !== null) {
     // (A slow machine: as many ticks on as it takes to be made in time.)
-    const ahead = Math.max(1, Math.min(8, Math.ceil(Math.abs(now.pace) * took * 1.5)));
+    const ahead = Math.max(1, Math.min(8, Math.ceil(Math.abs(now.pace) * took * (1 + REST))));
     const first = now.pace < 0 ? Math.ceil(tick) - ahead : Math.floor(tick) + ahead;
     tick = now.still ? like.tick + (now.pace < 0 ? -4 : 4) : first === like.tick ? first + Math.sign(now.pace || 1) : first;
   }
   const dots = like?.dots ?? dotsFor(v, all, now, rough);
-  const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, camera, now.cone) ? dots : Math.max(8, Math.round(dots * 0.3)))) : [outside(x, y, z, dots)]);
+  const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, camera, now.cone) ? dots : Math.max(6, Math.round(dots * 0.25)))) : [outside(x, y, z, dots)]);
   const shot: Shot = { tiles: [], frames, x, y, z, tick, fine: fineOf(v), dots, word: wordOf(v, now), names: v.members.map((m) => m.stood.name), round };
   const parts = v.members.map((m) => {
     const side = Math.min(Math.max(m.side, SIDES[0].side), sideFor(m.cells));
@@ -423,14 +432,19 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   v.asked = true;
   const mine = held;
   const from = now.now;
-  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose } }, (tiles) => {
+  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: rough ? 2 : round ? 1.4 : 1 }, (tiles) => {
     v.asked = false;
     NEBULAE_SEEN.looks += 1;
-    if (held !== null && held === mine && v.members.length > 0) took += (Math.min(6, held.at - from) - took) * 0.3;
+    if (held !== null && held === mine) {
+      const long = Math.max(0, Math.min(6, held.at - from));
+      restTill = held.at + long * REST;
+      if (like !== null) took += (long - took) * 0.5;
+    }
     shot.tiles = tiles;
     if (why === NEXT && v.shown !== null && v.shown.b === null && v.shown.a.tick !== shot.tick && v.shown.a.frames === frames) Object.assign(v.shown, { b: shot, part: 0, turned: 0 });
     else newer(v, shot);
   });
 }
-/** Seconds a look takes to come, lately. */
+/** Seconds a next tick's look takes to come, lately; and till when the helper rests. */
 let took = 0.5;
+let restTill = 0;

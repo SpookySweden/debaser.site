@@ -19,6 +19,7 @@ if (plant !== null) {
   const [file, from, to] = PLANTS[plant];
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'nebula-live-plant-'));
   fs.cpSync(path.join(ROOT, 'app', 'lib'), path.join(copy, 'app', 'lib'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'Temp', 'NEBULAE', 'place.ts'), path.join(copy, 'Temp', 'NEBULAE', 'place.ts'));
   const s = fs.readFileSync(path.join(copy, file), 'utf8').replace(/\r\n/g, '\n');
   if (s.split(from).length !== 2) throw new Error('the plant finds no place: ' + plant);
   fs.writeFileSync(path.join(copy, file), s.replace(from, () => to));
@@ -68,7 +69,7 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   p.serve(1); const most = Math.max(...Array.from({ length: 120 }, () => p.draw())); ok(p.lit() > 0.1 && most < 0.06, `then it comes up: ${(p.lit() * 100).toFixed(0)}% of the cells, never more than ${(most * 100).toFixed(1)}% new in a picture`);
   const later = p.settle(); ok(later < 0.06, `and sharpens, never more than ${(later * 100).toFixed(1)}% in a picture`);
   // Against every cell looked at afresh, from the same place.
-  const V = p.L.of('starfieldplus/nebula/volume.ts'), M = p.L.of('starfieldplus/nebula/makers.ts'), D = p.L.of('starfieldplus/nebula/place.ts');
+  const V = p.L.of('starfieldplus/nebula/volume.ts'), M = p.L.of('starfieldplus/nebula/makers.ts'), D = p.L.of('../../../Temp/NEBULAE/place.ts');
   const { stood: [s] } = p, v = V.finish(M.makeNebula({ ...s.making, side: 96 })); V.finish(V.lightVolume(v, p.f));
   const fresh = () => { const q = new Uint32Array(W * H); D.drawStanding(q, W, H, p.camera, [{ volume: v, x: 0, y: 0, z: 0, size: s.size, on: s.on }], p.how); return q; };
   /** How far apart two pictures are, by patches of five cells. */

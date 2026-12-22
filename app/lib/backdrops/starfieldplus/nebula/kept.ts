@@ -4,7 +4,7 @@
  *
  * - from outside, one tile, flat, standing in the nebula's middle and facing the place it was looked at from. Seen from a little aside it is
  *   still right to a cell or so, and by then the next one is being made (`live.ts`);
- * - from within, 24 of them, every way round you (the six faces of a cube, each in four), those you are looking at the finest.
+ * - from within, 54 of them, every way round you (the six faces of a cube, each in nine), those you are looking at the finest.
  *
  * A TILE holds, for each of its dots, two of the site's inks and two shares: which of the two shows by how the cell's own dither falls, and
  * how much of what is behind it its dust hides. Colour, tone and dust are all settled by then, so the page mixes nothing.
@@ -45,7 +45,7 @@ const [told, seen] = [newTold(), newSeen()];
 /** One cloud in a look: its block, which of its suns burn, and where it is looked at from, in its own places. */
 export type Seen = { readonly v: Volume; readonly on: readonly boolean[]; readonly x: number; readonly y: number; readonly z: number };
 /** One tile painted, of one cloud or of several, the farthest first. A `yield` every few rows. */
-export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks): Generator<void, Tile, void> {
+export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1): Generator<void, Tile, void> {
   const { w, h } = f;
   const under = new Int32Array(w * h);
   const over = new Int32Array(w * h);
@@ -54,10 +54,10 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks): Generator
     const b = f.low + ((j + 0.5) / h) * f.high;
     for (let i = 0; i < w; i += 1, at += 1) {
       const a = f.left + ((i + 0.5) / w) * f.wide;
-      const long = 1 / Math.sqrt(1 + a * a + b * b);
-      const dx = (f.nx + f.rx * a + f.ux * b) * long;
-      const dy = (f.ny + f.ry * a + f.uy * b) * long;
-      const dz = (f.nz + f.rz * a + f.uz * b) * long;
+      const unit = 1 / Math.sqrt(1 + a * a + b * b);
+      const dx = (f.nx + f.rx * a + f.ux * b) * unit;
+      const dy = (f.ny + f.ry * a + f.uy * b) * unit;
+      const dz = (f.nz + f.rz * a + f.uz * b) * unit;
       const aside = (52.9829189 * ((0.06711056 * i + 0.00583715 * j) % 1)) % 1;
       let red = 0;
       let green = 0;
@@ -65,7 +65,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks): Generator
       let pass = 1;
       for (let k = 0; k < clouds.length; k += 1) {
         const c = clouds[k];
-        look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told);
+        look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told, long);
         // (Its slabs from the farthest to the nearest, each as the layer sees it.)
         for (let q = told.n - 1; q >= 0; q -= 1) {
           see(told.slab[q], eye, seen);
@@ -119,23 +119,23 @@ const WAYS = [
   [0, 1, 0, 1, 0, 0, 0, 0, -1],
   [0, -1, 0, 1, 0, 0, 0, 0, 1],
 ] as const;
-/** The 24 tiles it is seen in from within, `dots(way)` across each (the way of its middle, a unit one). */
+/** The 54 tiles it is seen in from within, `dots(way)` across each (the way of its middle, a unit one). */
 export function within(dots: (x: number, y: number, z: number) => number): Frame[] {
   const out: Frame[] = [];
   for (const [nx, ny, nz, rx, ry, rz, ux, uy, uz] of WAYS) {
-    for (const low of [-1, 0]) {
-      for (const left of [-1, 0]) {
-        const [a, b] = [left + 0.5, low + 0.5];
-        const long = 1 / Math.sqrt(1.5);
+    for (const low of [-1, -1 / 3, 1 / 3]) {
+      for (const left of [-1, -1 / 3, 1 / 3]) {
+        const [a, b] = [left + 1 / 3, low + 1 / 3];
+        const long = 1 / Math.sqrt(1 + a * a + b * b);
         const n = dots((nx + rx * a + ux * b) * long, (ny + ry * a + uy * b) * long, (nz + rz * a + uz * b) * long);
-        out.push({ nx, ny, nz, rx, ry, rz, ux, uy, uz, plane: 0, left, low, wide: 1, high: 1, w: n, h: n });
+        out.push({ nx, ny, nz, rx, ry, rz, ux, uy, uz, plane: 0, left, low, wide: 2 / 3, high: 2 / 3, w: n, h: n });
       }
     }
   }
   return out;
 }
 /** How far from its middle a corner of one of those is, at the most (radians). */
-export const TILE_REACH = 0.62;
+export const TILE_REACH = 0.44;
 
 /* ------------------------------------------------------------------ the page's side */
 

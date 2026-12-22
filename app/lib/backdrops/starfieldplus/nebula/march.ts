@@ -13,7 +13,7 @@
  */
 import { kelvinOf } from '../../cyclical/variety';
 import { nothing, strips, type Stuff } from '../../seeing/matter';
-import { coldOf, CUBE, LEAST_GAS, many, noise, sample, type Volume } from './volume';
+import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, many, noise, sample, type Volume } from './volume';
 
 /** The most slabs a line is told in. */
 export const SLABS = 14;
@@ -161,9 +161,10 @@ const STANDS = Float32Array.from({ length: 1025 }, (_, n) => ((n / 1024) * 1.5) 
 
 /**
  * Looks from (ox, oy, oz) along the unit way (dx, dy, dz), all in the block's own places; `on`: which of its lamps burn; `aside`:
- * 0 to 1, how far into its first step this line begins (each cell its own, so no steps show).
+ * 0 to 1, how far into its first step this line begins (each cell its own, so no steps show); `long`: how
+ * many times longer its steps are than they need be (a picture whose dots are wider than a cell).
  */
-export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, aside: number, out: Told): Told {
+export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, aside: number, out: Told, long = 1): Told {
   out.n = 0;
   // Where the line goes in and out of the ball the gas is in.
   const b = ox * dx + oy * dy + oz * dz;
@@ -174,10 +175,10 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const from = Math.max(0, -b - half);
   const to = -b + half;
   if (to <= from) return out;
-  const { n, gas, front, lit, m: side, age, dust, kind, bare, cubes } = v;
+  const { n, cells, lit, m: side, age, dust, kind, bare, cubes } = v;
   const suns = sunnyOf(v, on);
   const sunSide = sunnyIn(v);
-  const short = 2 / LOOK.steps;
+  const short = (2 / LOOK.steps) * long;
   let ds = short;
   // (Little cubes across the block, a step.)
   const wide = n / CUBE / 2;
@@ -210,7 +211,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     const x = ox + dx * s;
     const y = oy + dy * s;
     const z = oz + dz * s;
-    const g = sample(gas, n, x, y, z);
+    const g = gasHere(cells, n, x, y, z);
     if (g < LEAST_GAS) {
       before = -1;
       // (Nothing here: on, in whole steps, to where there might be something.)
@@ -222,7 +223,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
       continue;
     }
-    let f = sample(front, n, x, y, z);
+    let f = frontHere;
     let fine = 0;
     if (blast || ember) fine = grainAt(kind, x, y, z, 4);
     else {
@@ -295,8 +296,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
 
 /** How bright the skin is at a place on it: by the light that gets there straight, how its bumps face the sun it comes from, and how much of it is on the line. */
 function skinAt(v: Volume, on: readonly boolean[], x: number, y: number, z: number, g: number, dx: number, dy: number, dz: number): number {
-  const { n, front, straight } = v;
-  const grain = (px: number, py: number, pz: number): number => sample(front, n, px, py, pz) + GRAIN * grainAt(v.kind, px, py, pz, 6);
+  const { n, cells, straight } = v;
+  const grain = (px: number, py: number, pz: number): number => (gasHere(cells, n, px, py, pz), frontHere) + GRAIN * grainAt(v.kind, px, py, pz, 6);
   // Which way it faces, by its own bumps: toward where the front came from.
   const by = 0.007;
   const here = grain(x, y, z);
@@ -312,7 +313,39 @@ function skinAt(v: Volume, on: readonly boolean[], x: number, y: number, z: numb
   }
   // (It is thin and clear: seen edge on there is more of it on the line, so ridges burn and broad faces are dim.)
   const edge = Math.min(4, 0.4 / (Math.abs(ax * dx + ay * dy + az * dz) + 0.06));
-  return sum * edge * smooth(0.45, 0.95, sample(straight, n, x, y, z)) * smooth(0, 0.35, g);
+  return sum * edge * smooth(0.45, 0.95, sample(straight, n, x, y, z) / 255) * smooth(0, 0.35, g);
+}
+
+/** The gas at a place, and (`frontHere`) when the front reaches it: the two lie side by side, so they are read as one. */
+let frontHere = 0;
+function gasHere(cells: Uint16Array, n: number, x: number, y: number, z: number): number {
+  const gx = (x + 1) * 0.5 * n - 0.5;
+  const gy = (y + 1) * 0.5 * n - 0.5;
+  const gz = (z + 1) * 0.5 * n - 0.5;
+  if (gx < 0 || gy < 0 || gz < 0 || gx >= n - 1 || gy >= n - 1 || gz >= n - 1) {
+    frontHere = 0;
+    return 0;
+  }
+  const ix = gx | 0;
+  const iy = gy | 0;
+  const iz = gz | 0;
+  const fx = gx - ix;
+  const fy = gy - iy;
+  const fz = gz - iz;
+  const o = ((iz * n + iy) * n + ix) * 2;
+  const q = o + n * 2;
+  const p = o + n * n * 2;
+  const r = p + n * 2;
+  const wa = (1 - fx) * (1 - fy) * (1 - fz);
+  const wb = fx * (1 - fy) * (1 - fz);
+  const wc = (1 - fx) * fy * (1 - fz);
+  const wd = fx * fy * (1 - fz);
+  const we = (1 - fx) * (1 - fy) * fz;
+  const wf = fx * (1 - fy) * fz;
+  const wg = (1 - fx) * fy * fz;
+  const wh = fx * fy * fz;
+  frontHere = (cells[o + 1] * wa + cells[o + 3] * wb + cells[q + 1] * wc + cells[q + 3] * wd + cells[p + 1] * we + cells[p + 3] * wf + cells[r + 1] * wg + cells[r + 3] * wh) * FRONT_BY;
+  return (cells[o] * wa + cells[o + 2] * wb + cells[q] * wc + cells[q + 2] * wd + cells[p] * we + cells[p + 2] * wf + cells[r] * wg + cells[r + 2] * wh) * GAS_BY;
 }
 
 let second = 0;

@@ -28,7 +28,7 @@ export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 
 export type ToHelper =
   | { type: 'deal'; id: number; galaxy: Galaxy }
   | { type: 'make'; id: number; block: Block }
-  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks };
+  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number };
 export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | { type: 'failed' };
 
 /** The most bytes of blocks kept. */
@@ -46,7 +46,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   const nameOf = (b: Block): string => `${b.name}/${b.side}`;
   const line: { id: number; block: Block; work: Generator<void, Volume, void> | null }[] = [];
   const put = (name: string, block: Volume): Kept => {
-    const made = { block, bytes: block.gas.byteLength + block.front.byteLength + block.straight.byteLength + block.lit.byteLength + block.bare.byteLength, lit: '' };
+    const made = { block, bytes: block.cells.byteLength + block.straight.byteLength + block.lit.byteLength + block.bare.byteLength, lit: '' };
     kept.set(name, made);
     let all = 0;
     for (const k of kept.values()) all += k.bytes;
@@ -106,7 +106,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         return { v: mine.block, on, x, y, z };
       });
       const began = now();
-      const tiles = msg.frames.map((f) => finish(paint(parts, f, msg.inks)));
+      const tiles = msg.frames.map((f) => finish(paint(parts, f, msg.inks, msg.long)));
       say({ type: 'seen', id: msg.id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer]));
       // (What is being made gets half as long again: with looks asked one after another it would else never be done, and the looks stay rough.)
       goOn(Math.min(400, (now() - began) * 0.5));
