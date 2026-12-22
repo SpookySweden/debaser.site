@@ -129,6 +129,20 @@ export function subscribeToConstitutionFallback(listener: () => void): () => voi
   return () => query?.removeEventListener?.('change', listener);
 }
 
+/**
+ * Whether the reader has pressed a material themselves (or their account holds one). The default is worn without being
+ * chosen, and EDITORIAL draws its own default solid (Luke, 2026-12-22): `<html data-constitution-chosen>` is how the
+ * stylesheet tells the two apart.
+ */
+function hasChoice(): boolean {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    return CONSTITUTIONS.some((constitution) => constitution.id === stored);
+  } catch {
+    return false;
+  }
+}
+
 /** What `<html>` wears for a choice: the choice, or ORIGINAL where this browser can't wear it. */
 export function wornConstitution(id: ConstitutionId): ConstitutionId {
   return constitutionFallback() === null ? id : PLAIN_CONSTITUTION;
@@ -138,6 +152,8 @@ export function wornConstitution(id: ConstitutionId): ConstitutionId {
 export function initConstitution(root: HTMLElement = document.documentElement): () => void {
   const apply = () => {
     root.dataset.constitution = wornConstitution(worn ?? slot.state().id);
+    if (hasChoice()) root.dataset.constitutionChosen = '';
+    else delete root.dataset.constitutionChosen;
   };
 
   apply();
@@ -151,7 +167,11 @@ export function initConstitution(root: HTMLElement = document.documentElement): 
   }
   contrast?.addEventListener?.('change', apply);
   // The account's choice, written into storage on sign-in (as the cursor's and the theme's are).
-  const unsubscribeAccount = subscribeToAccountSettings(() => slot.set({ id: readStored() }));
+  const unsubscribeAccount = subscribeToAccountSettings(() => {
+    slot.set({ id: readStored() });
+    // The account may hold the very material already worn: then only the choice is new.
+    apply();
+  });
   slot.set({ id: readStored() });
 
   return () => {
@@ -166,18 +186,21 @@ export function setConstitution(id: ConstitutionId): void {
   // The reader's own choice ends a worn material.
   const wasWorn = worn !== null;
   worn = null;
-  if (slot.state().id === id) {
+  const same = slot.state().id === id;
+  // Pressing the default that is already worn is still a choice: it is kept the first time.
+  if (same && hasChoice()) {
     if (wasWorn) for (const listener of wornListeners) listener();
     return;
   }
 
-  slot.set({ id });
-
+  // Kept before anything is told, so what draws from it reads the choice.
   try {
     window.localStorage.setItem(STORAGE_KEY, id);
   } catch {
     // It still applies for this visit; it just will not be remembered.
   }
+  if (same) for (const listener of wornListeners) listener();
+  else slot.set({ id });
   noteSettingChanged('constitution2');
 }
 
@@ -192,7 +215,7 @@ export function constitutionBootScript(): string {
     JSON.stringify(DEFAULT_CONSTITUTION),
     ';try{',
     `var c=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});`,
-    `if(${JSON.stringify(CONSTITUTIONS.map((constitution) => constitution.id))}.indexOf(c)>=0)b=c;`,
+    `if(${JSON.stringify(CONSTITUTIONS.map((constitution) => constitution.id))}.indexOf(c)>=0){b=c;document.documentElement.setAttribute("data-constitution-chosen","")}`,
     '}catch(e){}',
     'try{',
     `if((window.matchMedia&&matchMedia(${JSON.stringify(CONTRAST_QUERY)}).matches)`,
