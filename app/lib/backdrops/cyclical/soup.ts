@@ -29,12 +29,12 @@ import { fft2 } from './fft';
 export const SOUP = {
   on: false,
   from: 0.05,
-  fizz: [0.05, 0.0575] as const,
-  bubbles: [0.0553, 0.0637] as const,
-  elements: [0.0628, 0.0692] as const,
-  sound: [0.0672, 0.0782] as const,
-  clear: [0.0778, 0.0818] as const,
-  to: 0.0818,
+  fizz: [0.05, 0.0585] as const,
+  bubbles: [0.0562, 0.064] as const,
+  elements: [0.0633, 0.0695] as const,
+  sound: [0.0677, 0.0787] as const,
+  clear: [0.0785, 0.0827] as const,
+  to: 0.0827,
   /** How far sound has come when it stops, in widths of the universe (the real one is about a two-hundredth of it: drawn large, to be seen). */
   reach: 0.085,
   /** Bubbles over the whole universe. */
@@ -88,6 +88,7 @@ type Soup = {
   gold: Float32Array;
   arrowX: Float32Array;
   arrowY: Float32Array;
+  spread: Float32Array;
 };
 const SOUPS = new WeakMap<object, { made: Soup | null; making: Generator<void, Soup> }>();
 const workRe = new Float64Array(SIZE);
@@ -165,7 +166,7 @@ function* making(n: number, from: SoupFrom): Generator<void, Soup> {
   }
   fft2(knotRe, knotIm, SW, SH);
   for (let i = 0; i < SIZE; i += 1) {
-    const keep = 0.3 * Math.exp((-k2[i] * 6) / 2);
+    const keep = 0.5 * Math.exp((-k2[i] * 5) / 2);
     knotRe[i] += re[i] * keep;
     knotIm[i] += im[i] * keep;
   }
@@ -203,7 +204,9 @@ function* making(n: number, from: SoupFrom): Generator<void, Soup> {
         for (let a = -2; a <= 2; a += 1)
           for (const k of bins[((cy + b + 8) & 7) * cols + ((cx + a + 16) & 15)]) {
             const s = sites[k];
-            const t = s.born + PACE * push * Math.sqrt(wrap(x + 0.5 - s.x, SW) ** 2 + wrap(y + 0.5 - s.y, SH) ** 2);
+            // (Quick from nothing to a round that can be seen as one: never a grain of white.)
+            const d = Math.sqrt(wrap(x + 0.5 - s.x, SW) ** 2 + wrap(y + 0.5 - s.y, SH) ** 2);
+            const t = s.born + (PACE * push * d * d) / (d + 5);
             if (t < first) [first, second] = [t, first];
             else if (t < second) second = t;
           }
@@ -235,7 +238,7 @@ function* making(n: number, from: SoupFrom): Generator<void, Soup> {
   const [big, mid] = [patches(6, 3, n * 7 + 1), patches(14, 7, n * 7 + 2)];
   const turn = new Float32Array(SIZE);
   for (let y = 0; y < SH; y += 1) for (let x = 0; x < SW; x += 1) turn[y * SW + x] = 1.1 * (big(x, y) - 0.5) + 0.4 * (mid(x, y) - 0.5);
-  return { n, re, im, k2, hueRe, hueIm, knotRe, knotIm, mean, turn, comes, sites, at: NaN, field: new Float32Array(SIZE), web: new Float32Array(SIZE), gold: new Float32Array(SIZE), arrowX: new Float32Array(SIZE), arrowY: new Float32Array(SIZE) };
+  return { n, re, im, k2, hueRe, hueIm, knotRe, knotIm, mean, turn, comes, sites, at: NaN, field: new Float32Array(SIZE), web: new Float32Array(SIZE), gold: new Float32Array(SIZE), arrowX: new Float32Array(SIZE), arrowY: new Float32Array(SIZE), spread: new Float32Array(SIZE) };
 }
 
 /** A cycle's soup, its making moved on by one part (`all`: made now). */
@@ -283,7 +286,9 @@ function bead(on: Float32Array, x: number, y: number, r: number, light: number):
 const HUES = 48;
 const LIGHTS = 12;
 const TONES = 20;
-const spectrum = new Uint32Array(HUES * LIGHTS);
+/** How pale: unlike colours lying over one another. */
+const PALES = 7;
+const spectrum = new Uint32Array(HUES * LIGHTS * PALES);
 const GOLDS = 6;
 const OPALS = 24;
 const pearl = new Uint32Array(TONES * GOLDS);
@@ -327,7 +332,7 @@ export function turnOf(ink: number): number {
 function heat(palette: Palette, c: number): [number, number, number] {
   const d = (name: Name): number => dye(palette, name);
   const stops: [number, number, number][] = [
-    [mix(mix(d('vellum'), d('moon-ink'), 0.55), d('light-blue'), 0.08), mix(mix(d('moon-ink'), d('light-blue'), 0.5), d('royal-blue'), 0.2), mix(d('daffodil'), d('tangerine'), 0.3)],
+    [mix(d('vellum'), d('moon-ink'), 0.45), mix(mix(d('moon-ink'), d('light-blue'), 0.42), d('royal-blue'), 0.17), mix(d('daffodil'), d('tangerine'), 0.3)],
     [mix(d('sepia-paper'), d('daffodil'), 0.12), mix(mix(d('tangerine'), d('daffodil'), 0.12), d('moon-ink'), 0.42), mix(d('daffodil'), d('tangerine'), 0.3)],
     [mix(mix(d('daffodil'), d('tangerine'), 0.4), d('vellum'), 0.35), mix(d('tangerine'), d('light-red'), 0.3), d('daffodil')],
     [mix(d('tangerine'), d('daffodil'), 0.3), mix(d('light-red'), d('deep-red'), 0.5), d('daffodil')],
@@ -369,13 +374,13 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   /* The field of the moment. */
   if (soup.at !== f) {
     soup.at = f;
-    const swells = through(f, [SOUP.sound[0], SOUP.sound[0] + 0.0035]);
+    const swells = through(f, [SOUP.sound[0], SOUP.sound[0] + 0.005]);
     if (swells <= 0) {
-      const s = 0.4 + 9 * along(f, SOUP.fizz);
+      const s = 0.4 + 7.5 * along(f, SOUP.fizz) ** 1.25;
       const loose = (k2: number): number => Math.exp((-k2 * s * s) / 2);
-      through2(soup, soup.re, soup.im, loose, 2, field, web);
-      // (The hue spreads ahead of the light, so that no border between two places' colours is lit.)
       const wide = 1.6 * s + 5 * opens;
+      through2(soup, soup.re, soup.im, loose, wide, field, soup.spread);
+      // (The hue spreads ahead of the light, so that no border between two places' colours is lit.)
       if (bubbling < 1) {
         for (let i = 0; i < SIZE; i += 1) {
           const keep = Math.exp((-soup.k2[i] * wide * wide) / 2);
@@ -385,6 +390,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         fft2(workRe, workIm, SW, SH, true);
         soup.arrowX.set(workRe);
         soup.arrowY.set(workIm);
+        for (let i = 0; i < SIZE; i += 1) soup.spread[i] = Math.max(0, 1 + soup.spread[i]) * soup.mean;
       }
       for (let i = 0; i < SIZE; i += 1) field[i] = clamp01((1 + field[i]) * soup.mean);
     } else {
@@ -404,13 +410,17 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
       const beads = new Float32Array(SIZE);
       const gathers = ease(clamp01(formed / 0.62));
       const fades = 1 - swells;
+      let k = 0;
       for (const s of soup.sites) {
+        // (Hot: each of them trembles about its place.)
+        k += 2.4;
+        const [jx, jy] = [1.1 * Math.sin(f * 1700 + k), 1.1 * Math.cos(f * 1450 + k * 1.7)];
         const age = clamp01((bubbled - s.born / 1.2) / 0.35);
         if (age <= 0) continue;
         const own = (0.5 + 0.5 * age) * (0.72 + 0.6 * s.size);
-        if (s.four === null) bead(beads, s.x, s.y, 7.8 * own * (1 + 0.5 * swells), age * fades);
+        if (s.four === null) bead(beads, s.x + jx, s.y + jy, 7.8 * own * (1 + 0.5 * swells), age * fades);
         else {
-          const [x, y] = [s.x + wrap(s.four.x - s.x, SW) * gathers, s.y + wrap(s.four.y - s.y, SH) * gathers];
+          const [x, y] = [s.x + wrap(s.four.x - s.x, SW) * gathers + jx * (1 - gathers), s.y + wrap(s.four.y - s.y, SH) * gathers + jy * (1 - gathers)];
           const r = (7.8 + 3.4 * ease(clamp01((formed - 0.5) / 0.3))) * own;
           bead(beads, x, y, r, age * fades);
           if (s.first || gathers < 1) bead(gold, x, y, r * 1.05, ease(clamp01((formed - 0.22) / 0.4)) * clamp01(1 - 1.8 * swells));
@@ -422,7 +432,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   }
 
   /* The inks of the moment. */
-  const cooled = 1.0 * through(f, [0.071, 0.0745]) + 1.0 * through(f, [0.0738, 0.0768]) + 1.0 * through(f, [0.0758, 0.0782]) + 1.0 * along(f, [0.078, 0.0812]);
+  const cooled = 1.0 * through(f, [0.0705, 0.0742]) + 1.0 * through(f, [0.0735, 0.0768]) + 1.0 * through(f, [0.076, 0.0787]) + 1.0 * along(f, [0.0787, 0.082]);
   const thins = through(f, SOUP.clear);
   const [hot, cool, joined] = heat(palette, Math.min(4, cooled));
   for (let k = 0; k < TONES; k += 1) {
@@ -430,7 +440,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
     for (let g = 0; g < GOLDS; g += 1) pearl[k * GOLDS + g] = mix(ground, mix(tone, joined, g * 0.12), 1 - thins);
   }
   // White is the spectrum mixed: a little of it is still in the shades, less and less.
-  const opaline = 0.62 * (1 - through(f, [SOUP.bubbles[0] + 0.003, SOUP.sound[0] + 0.004]));
+  const opaline = 0.62 * (1 - through(f, [SOUP.bubbles[0] + 0.003, SOUP.sound[0] + 0.0095])) * (1 - 0.35 * through(f, SOUP.elements));
   if (opaline > 0)
     for (let c = 0; c < OPALS; c += 1) {
       const low = mix(cool, wheel(palette, c / OPALS), opaline);
@@ -444,13 +454,14 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
     const mixed = 0.12 * fizz + 0.2 * bubbling;
     for (let k = 0; k < HUES; k += 1) {
       const own = wheel(palette, k / HUES);
+      const lean = 0.1 * Math.sin(TAU * (0.78 - k / HUES));
       // (Its shade is the next colour down towards violet: a yellow dimmed is khaki.)
-      const dark = mix(night, mix(deep, wheel(palette, k / HUES + 0.45 * wrap(0.78 - k / HUES, 1)), 0.55), 0.6);
-      const half = mix(dark, wheel(palette, k / HUES + 0.2 * wrap(0.78 - k / HUES, 1)), 0.6);
+      const dark = mix(night, mix(deep, wheel(palette, k / HUES + 2 * lean), 0.6), 0.6);
+      const half = mix(dark, wheel(palette, k / HUES + lean), 0.78);
       for (let l = 0; l < LIGHTS; l += 1) {
         const v = l / (LIGHTS - 1);
         const ink = v < 0.3 ? mix(dark, half, v / 0.3) : v < 0.55 ? mix(half, own, (v - 0.3) / 0.25) : mix(own, dye(palette, 'vellum'), (v - 0.55) * 0.75);
-        spectrum[k * LIGHTS + l] = mix(ink, white, mixed);
+        for (let q = 0; q < PALES; q += 1) spectrum[(k * LIGHTS + l) * PALES + q] = mix(mix(ink, white, mixed), mix(night, white, 0.24 + 0.7 * v), (0.8 * q) / (PALES - 1));
       }
     }
   }
@@ -462,7 +473,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
     const u = view.cx + (x + 0.5 - w / 2) / view.s;
     wayX[x] = (u - Math.floor(u)) * gw - 0.5;
   }
-  const joinedAny = f > SOUP.elements[0] && f < SOUP.sound[0] + 0.0035;
+  const joinedAny = f > SOUP.elements[0] && f < SOUP.sound[0] + 0.005;
   for (let y = 0; y < h; y += 1) {
     const v = (view.cy + (y + 0.5 - h / 2) / view.s) * 2;
     const gy = (v - Math.floor(v)) * gh - 0.5;
@@ -489,7 +500,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         // Bound: the soup's own light. A bubble's rim is its palest, its middle a bead.
         let tone: number;
         if (f < SOUP.sound[0]) tone = 0.1 + 0.8 * read(web) * clamp01(since / 0.2 + 0.2) + 0.55 * Math.exp(-(((since - 0.03) / 0.06) ** 2)) * (bubbling < 1 ? 1 : 0);
-        else tone = 0.5 + 0.5 * read(field);
+        else tone = 0.54 + 0.5 * read(field);
         const n = Math.max(0, Math.min(TONES - 1, Math.floor(clamp01(tone) * (TONES - 1) + dots)));
         const g = joinedAny ? Math.min(GOLDS - 1, Math.floor(clamp01(read(gold)) * (GOLDS - 1) + dots)) : 0;
         if (opaline > 0 && g === 0) {
@@ -498,10 +509,12 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         } else ink = pearl[n * GOLDS + g];
       } else {
         // Loose: the light's own hue where it has spread to; where unlike colours lie over one another, paler.
-        const p = hueOf(read(soup.arrowX), read(soup.arrowY), read(field), read(turn), fizz);
         const lit = read(field);
-        const light = clamp01(lit * (1 - 0.15 * fizz) + 0.3 * fizz * fizz + 0.12 * bubbling) * (LIGHTS - 1) + dots;
-        ink = spectrum[(Math.floor(p * HUES + dots) % HUES) * LIGHTS + Math.min(LIGHTS - 1, Math.floor(light))];
+        const [ax, ay, all] = [read(soup.arrowX), read(soup.arrowY), read(soup.spread)];
+        const p = hueOf(ax, ay, lit, read(turn), fizz);
+        const pale = clamp01(1.15 - (1.5 * Math.sqrt(ax * ax + ay * ay)) / (all + 1e-4)) * Math.min(1, opens * 1.5);
+        const light = clamp01(lit * (1 - 0.15 * fizz) + 0.44 * fizz ** 1.3 + 0.1 * bubbling) * (LIGHTS - 1) + dots;
+        ink = spectrum[((Math.floor(p * HUES + dots) % HUES) * LIGHTS + Math.min(LIGHTS - 1, Math.floor(light))) * PALES + Math.floor(pale * (PALES - 1) + dots * 0.999)];
         if (opens < 1) ink = mix(pixels[i], ink, ease(opens));
       }
       if (thins > 0) {
