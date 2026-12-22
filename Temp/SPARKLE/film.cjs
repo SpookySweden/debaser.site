@@ -12,8 +12,8 @@ const { galaxy, enter, crop, N } = require('./sky.cjs');
 const [PW, PH, PX, FPS, BAND] = [240, 250, 4, 30, 80];
 const PLAN = [
   { title: 'YOUNG', view: 'whole', zoom: 0.57, at: 20, secs: 8 },
-  { title: 'YOUNG, FROM AMONG ITS SUNS', view: 'within', zoom: 0.36, pitch: -0.5, at: 20.5, secs: 6 },
-  { title: 'MIDDLE-AGED', view: 'whole', zoom: 0.57, at: 24.6, secs: 7 },
+  { title: 'YOUNG, CLOSE BY', view: 'within', zoom: 0.36, pitch: -0.5, at: 20.5, secs: 6 },
+  { title: 'MIDDLE-AGED', view: 'whole', zoom: 0.57, at: 23, secs: 7 },
   { title: 'OLD', view: 'whole', zoom: 0.57, at: 44, secs: 8, late: true },
 ];
 const [folder, planFile] = process.argv.slice(2);
