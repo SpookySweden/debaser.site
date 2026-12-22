@@ -21,9 +21,9 @@ export const looking = (): LayerId | null => (SEEING.layer === 'off' ? null : SE
  * COLOURS the free colours OMEGA always had (no layer). No settings: none.
  */
 export function seeThrough(values: Values | null): void {
-  const wanted = READY.includes(values?.layer) ? values?.layer : values?.colours === 'true' ? 'natural' : 'off';
-  SEEING.layer = wanted as LayerId | 'off';
+  SEEING.layer = layerOfValues(values);
 }
+export const layerOfValues = (values: Values | null): LayerId | 'off' => (READY.includes(values?.layer) ? values?.layer : values?.colours === 'true' ? 'natural' : 'off') as LayerId | 'off';
 
 /** A sun's surface, kelvin, from its heat (`cyclical/variety.ts`'s `kelvinOf`). */
 const kelvinOf = (heat: number): number => 3200 * 4.4 ** Math.max(0, Math.min(1, heat));

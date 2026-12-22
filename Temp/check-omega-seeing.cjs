@@ -314,6 +314,30 @@ function pictured(L, scene) {
     const skies = [undefined, 'natural', 'gases', 'heat', undefined].map(skyIs);
     const inksOf = (sky) => sky.map((g) => g.ink).join();
     claim(7, `the ${skies[0].length} galaxies about you take each layer's inks, not the one you came in with, and give them back`, skies[0].length > 20 && inksOf(skies[2]) !== inksOf(skies[1]) && inksOf(skies[3]) !== inksOf(skies[1]) && inksOf(skies[3]) !== inksOf(skies[2]) && inksOf(skies[4]) === inksOf(skies[0]) && skies.every((sky) => sky.map((g) => g.at).join() === skies[0].map((g) => g.at).join()));
+    // WHOLE, the chart of the universe (`cyclical/survey.ts`), from inside this galaxy: looked at another way there, the picture of the way back is of that way.
+    {
+      const V = L.of('cyclical/survey.ts');
+      const shown = (layer) => { const v = { ...p.v, layer, colours: 'true' }; V.surveyEngine.render(p.state, v, p.pixels, palette, p.env); return Buffer.from(Uint32Array.from(p.pixels).buffer); };
+      const go = (n) => { for (let k = 0; k < n; k += 1) { L.tick(16); V.surveyEngine.step(p.state, p.v, p.env); } };
+      const taken = [];
+      const { render } = O.omegaEngine;
+      O.omegaEngine.render = (state, v, ...rest) => { taken.push(v.layer); return render(state, v, ...rest); };
+      p.state.passage = undefined;
+      V.surveyEngine.action(p.state, 'survey', p.v, p.env);
+      go(1); shown('natural'); go(200);
+      const chart = shown('natural');
+      const began = shown('heat');
+      p.state.passage = undefined;
+      const heat = shown('heat');
+      claim(7, 'on the chart of the WHOLE universe a layer shows, and one passes into the next there too', !chart.equals(heat) && chart.equals(began));
+      taken.length = 0;
+      V.surveyEngine.action(p.state, 'survey', p.v, p.env);
+      go(2); shown('heat'); go(2); shown('heat');
+      claim(7, 'and the way back into the galaxy is by a picture of it taken in the way you see now, once', taken.join() === 'heat');
+      go(200);
+      O.omegaEngine.render = render;
+      claim(7, 'back, no layer is left on', (shown('heat'), Y.SEEING.layer === 'off') && !V.surveying(p.state));
+    }
     // At the galaxy's great hole, whose light and streams keep colours of their own.
     p.act(O.TO_HEART ?? 'toheart');
     const g = p.sky();
@@ -353,6 +377,8 @@ const PLANTS = [
   { name: 'the bent galaxies keep the layer before', part: 13, file: 'cyclical/darkweb.ts', from: ' && seen.way === SEEING.layer;', to: ';', scene: 'far' },
   { name: 'the bent galaxies NATURAL in every layer', part: 13, file: 'cyclical/darkweb.ts', from: '  const way = SEEING.layer;', to: "  const way: string = 'natural';", scene: 'far' },
   { name: 'the galaxies about you keep the layer you came in with', part: 7, file: 'cyclical/dive.ts', from: 'if (state.sky) state.sky = skyIn(', to: 'if (state.sky && state.sky.length < 0) state.sky = skyIn(', scene: 'galaxy' },
+  { name: 'the way back in the layer you left in', part: 7, file: 'cyclical/survey.ts', from: 'survey.shotIn !== layerOfValues(values)', to: 'survey.shotIn === undefined', scene: 'galaxy' },
+  { name: 'the chart jumps to the next layer', part: 7, file: 'cyclical/survey.ts', from: '  seen(state, values, pixels, env, () => {', to: '  state.passage = undefined;\n  seen(state, values, pixels, env, () => {', scene: 'galaxy' },
   { name: 'the layer left on', part: 7, file: 'cyclical/dive.ts', from: 'seeThrough(null);', to: '', scene: 'galaxy' },
   { name: 'the hole keeps the layer\'s colours', part: 9, file: 'starfieldplus/around.ts', from: ' || sourcesIn !== SEEING.layer', to: '' },
   { name: 'one memory for every pane', part: 8, file: 'cyclical/sim.ts', from: "(state.seenIn ?? 'off') === SEEING.layer", to: "((globalThis.__one ??= 'off') === SEEING.layer || ((globalThis.__one = SEEING.layer), false))", scene: 'web' },
