@@ -16,6 +16,7 @@
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/places.ts --outDir Temp/cyclical-places-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const { inTime } = require('./speed.cjs');
 const path = require('node:path');

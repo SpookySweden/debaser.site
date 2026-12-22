@@ -178,7 +178,8 @@ function unmoved(a, b) {
 
   // Zoomed in on the web, somewhere off the middle.
   await page.mouse.move(1250, 420);
-  for (let k = 0; k < 8; k += 1) {
+  // (Thirteen rolls, not eight: since 2026-12-22 OMEGA opens on the whole web, up to three times further out, and this is the same depth.)
+  for (let k = 0; k < 13; k += 1) {
     await page.mouse.wheel(0, -120);
     await sleep(120);
   }
