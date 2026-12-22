@@ -6,7 +6,8 @@
  *     galaxy picked (on the same cell though its thread has moved it);
  *  4. the chart does not move while you look, as the universe spreads and draws in;
  *  5. rolling out past the furthest zoom comes here; a roll in leaves it for that place; ESC goes back;
- *  6. reduced motion: one press, one still picture; the page has the key and the engine.
+ *  6. rolled in or clicked, it goes to that very place; other galaxies by then (DETAIL, a new cycle) and SANDBOX leave you where you were;
+ *  7. reduced motion: one press, one still picture; the page has the key and the engine.
  *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen, bars, jump
  */
 'use strict';
@@ -326,6 +327,131 @@ part('rolls', () => {
 });
 
 /* ---------------------------------------------------------------- 6. reduced motion, and the page */
+part('place', () => {
+  // Rolled in at a galaxy near the chart's side, with the page's bar there: that galaxy stays under the pointer.
+  const run = sky(0.5, 480, 270);
+  run.env.solids = [{ x0: 0, y0: 247, x1: 480, y1: 270 }];
+  const { state, env } = run;
+  run.survey();
+  const { cosmos } = state;
+  const { x0, y0, bw, bh } = V.fitBox(480, 270, env.solids);
+  const inside = { ...env, w: bw, h: bh };
+  const alone = (want) => {
+    for (let i = 0; i < cosmos.cycle.matter.n; i += 1) {
+      if (cosmos.rails.matterIn[i] === 1) continue;
+      const at = S.dotAt(cosmos, i, inside);
+      if (!want(at)) continue;
+      let near = 0;
+      for (let j = 0; j < cosmos.cycle.matter.n; j += 1) if (j !== i && cosmos.rails.matterIn[j] !== 1 && Math.hypot(S.dotAt(cosmos, j, inside).x - at.x, S.dotAt(cosmos, j, inside).y - at.y) < 3) near += 1;
+      if (near === 0) return { dot: i, x: at.x + x0, y: at.y + y0 };
+    }
+    throw new Error('no galaxy alone there');
+  };
+  const far = alone((at) => at.x > bw * 0.88 && at.x < bw * 0.95 && at.y > 30 && at.y < 80);
+  env.pointer = { x: far.x, y: far.y, down: false };
+  for (let k = 0; k < 7; k += 1) {
+    run.act('wheel-in');
+    run.step(3);
+  }
+  run.step(50);
+  const now = S.dotAt(cosmos, far.dot, env);
+  ok(!V.surveying(state) && cosmos.root.cam.z * spreadAt(cosmos.rails.f) > 3, 'rolled in from the chart');
+  ok(Math.hypot(now.x - far.x, now.y - far.y) < 3, `the galaxy pointed at is still under the pointer (${far.x.toFixed(0)}, ${far.y.toFixed(0)} to ${now.x.toFixed(0)}, ${now.y.toFixed(0)})`);
+});
+part('click', () => {
+  // A galaxy clicked far from the chart's middle: no jump, and then to it.
+  const run = sky(0.5, 480, 270);
+  const { state, env } = run;
+  run.survey();
+  const { cosmos } = state;
+  const { x0, y0, bw, bh } = V.fitBox(480, 270);
+  const inside = { ...env, w: bw, h: bh };
+  let dot = -1;
+  for (let i = 0; i < cosmos.cycle.matter.n && dot < 0; i += 1) {
+    const at = S.dotAt(cosmos, i, inside);
+    if (cosmos.rails.matterIn[i] !== 1 && at.x > bw * 0.85 && at.x < bw * 0.95 && at.y > 40 && at.y < 90) dot = i;
+  }
+  const at = S.dotAt(cosmos, dot, inside);
+  const { cam } = cosmos.root;
+  env.pointer = { x: at.x + x0, y: at.y + y0, down: true };
+  V.surveyEngine.press(state, env.pointer.x, env.pointer.y, values, env, false);
+  run.step(3);
+  env.pointer = { ...env.pointer, down: false };
+  run.step(2);
+  ok(!V.surveying(state), 'a click on a galaxy leaves the chart for it');
+  ok(cosmos.root.cam.x === cam.x && cosmos.root.cam.y === cam.y, 'with no jump: the picture sets off from where the chart was');
+  const to = e.lib('cyclical/click-go.ts').clickedTo(cosmos.root);
+  run.step(120);
+  const now = S.dotAt(cosmos, to, env);
+  ok(to >= 0 && Math.hypot(now.x - 240, now.y - 135) < 2 && cosmos.root.cam.z > 10, `and goes to it (${now.x.toFixed(1)}, ${now.y.toFixed(1)})`);
+});
+part('others', () => {
+  // Other galaxies by the time you go back: DETAIL changed, or the cycle turned over.
+  const { goOf } = e.lib('cyclical/click-go.ts');
+  const run = sky(0.35);
+  const { state } = run;
+  const { cosmos } = state;
+  const last = cosmos.cycle.matter.n - 1;
+  const cam = { x: 0.7, y: 0.31, z: 18, lift: 0 };
+  Object.assign(cosmos.root, { roamed: true, cam: { ...cam }, camTo: { ...cam } });
+  Object.assign(goOf(cosmos.root), { to: last });
+  const few = { ...values, detail: 'high' };
+  // (HIGH left for LOW: fewer galaxies than the picked one's number.)
+  const go = (v, n) => {
+    for (let k = 0; k < n; k += 1) {
+      clock.now += DT;
+      V.surveyEngine.step(state, v, run.env);
+    }
+  };
+  go(few, 2);
+  const picked = cosmos.cycle.matter.n - 1;
+  Object.assign(cosmos.root, { cam: { ...cam }, camTo: { ...cam } });
+  Object.assign(goOf(cosmos.root), { to: picked });
+  V.surveyEngine.action(state, 'survey', few, run.env);
+  go(few, 90);
+  go(values, 30);
+  ok(cosmos.cycle.matter.n < picked, 'DETAIL changed while surveying: fewer galaxies');
+  V.surveyEngine.action(state, 'survey', values, run.env);
+  go(values, 100);
+  const back = cosmos.root.cam;
+  ok(back.x === cam.x && back.y === cam.y && back.z === cam.z, `back is still the same place (${JSON.stringify(back)})`);
+  ok(goOf(cosmos.root).to === -1, 'and no other galaxy is picked in its stead');
+});
+part('turn', () => {
+  const run = sky(0.6);
+  const { state, env } = run;
+  const { cosmos } = state;
+  O.dive(state, Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => i !== S.homeDotOf(cosmos.cycle) && cosmos.rails.matterIn[i] !== 1), values, env);
+  run.step(80);
+  const { galaxy, seed, phase } = state;
+  const place = JSON.stringify(phase.place);
+  const { root } = cosmos;
+  run.act('survey');
+  run.step(100);
+  clock.now = e.moment(N + 1, 0.1);
+  run.step(3);
+  ok(cosmos.n === N + 1 && V.surveying(state), 'the universe turned over while surveying');
+  run.act('survey');
+  run.step(200);
+  ok(cosmos.root === root && state.galaxy === galaxy && state.seed === seed && state.rung === 'galaxy', 'back in the same galaxy');
+  ok(state.dot === -1 && JSON.stringify(state.phase.place) === place, 'as it was, not taken for one of the new universe');
+});
+part('sandbox', () => {
+  const { sandboxAction, CALM } = e.lib('cyclical/sandbox.ts');
+  const run = sky(0.5);
+  run.survey();
+  run.act('right');
+  run.step(60);
+  const { cam } = run.state.cosmos.root;
+  run.act('sandbox');
+  run.act(sandboxAction({ ...CALM, on: true }));
+  run.step(3);
+  ok(V.surveying(run.state), 'SANDBOX opened: still on the chart');
+  run.act(sandboxAction(CALM));
+  run.step(60);
+  const now = run.state.cosmos.root.cam;
+  ok(V.surveying(run.state) && now.x === cam.x && now.y === cam.y, 'and closed: the chart where it was slid to');
+});
 part('seen', () => {
   // FOUR WAYS OF SEEING: the chart in HEAT is another picture than plain, and nothing is left seen through it after.
   const { SEEING } = e.lib('seeing/layers.ts');

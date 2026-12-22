@@ -343,15 +343,30 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       unlabel();
     };
     const KEYS: Readonly<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', Escape: 'wide', ...(engine.id === 'cyclical' ? { w: 'survey', W: 'survey' } : {}) };
+    /**
+     * WHOLE's key: a letter, so only with nothing focused or on one of OMEGA's own keys (its button keeps the focus once pressed), and
+     * only if nobody else on the page wanted it (the beat box plays on W, ANIMATE picks a tool), asked once everybody has heard it.
+     */
+    const wholeKey = (event: KeyboardEvent) => {
+      if (KEYS[event.key] !== 'survey') return false;
+      const own = event.target === document.body || (event.target instanceof HTMLButtonElement && event.target.closest('[data-sandbox-strip], [data-omega-settings]') !== null);
+      if (own && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        setTimeout(() => {
+          if (event.defaultPrevented) return;
+          act('survey');
+          unlabel();
+        }, 0);
+      }
+      return true;
+    };
     const keyDown = (event: KeyboardEvent) => {
+      if (wholeKey(event)) return;
       // An ESC a window already took is not the sky's: since R1130-46 an ESC with a window in front shuts that window
       // (`../DockWindow.tsx` hears it first and marks it), and one ESC does one thing (coordinator's ruling, 2026-12-01).
       if (event.key === 'Escape' && event.defaultPrevented) return;
       if (event.target !== document.body || event.ctrlKey || event.metaKey || event.altKey) return;
       const action = KEYS[event.key];
       if (action === undefined) return;
-      // (Held down, it would go there and back and there.)
-      if (action === 'survey' && event.repeat) return;
       if (action !== 'wide') event.preventDefault();
       act(action);
       unlabel();
@@ -359,10 +374,6 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
 
     if (still) {
       // WHOLE's key works with motion off too (the camera's others would need motion).
-      const wholeKey = (event: KeyboardEvent) => {
-        if (engine.id !== 'cyclical' || KEYS[event.key] !== 'survey' || event.repeat || event.target !== document.body || event.ctrlKey || event.metaKey || event.altKey) return;
-        act('survey');
-      };
       window.addEventListener('keydown', wholeKey);
       // Motion off: the world is let settle out of sight, and one frame of it is shown.
       const settle = () => {

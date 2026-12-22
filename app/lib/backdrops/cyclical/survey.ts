@@ -2,7 +2,7 @@ import { dye, mix, pixel, type Box, type Engine, type EngineEnv, type Palette } 
 import type { Values } from '../knobs';
 import { seeThrough } from '../seeing/looking';
 import { photographer } from '../starfieldplus/photo';
-import { goOf } from './click-go';
+import { forgetGo, goOf } from './click-go';
 import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
@@ -11,7 +11,7 @@ import { climb, omegaEngine, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
 import { H, W } from './rails';
-import { readSandboxAction } from './sandbox';
+import { readSandboxAction, SANDBOX_ACTION } from './sandbox';
 import { camForDot, cyclicalEngine, dotZoom, follow, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
 /**
@@ -53,6 +53,11 @@ type Survey = {
   to: Cam;
   /** The galaxy picked on the web when it was left: it moves on its thread, and is put back on its cell. */
   picked: Followed | null;
+  /** Which cycle, and how many galaxies, its number and the one you are in are of: others by now, and neither means anything (`same`). */
+  n: number;
+  detail: CyclicalState['detail'];
+  /** Rolled in at a cell: the picture grows about it, and the web goes on from where that leaves it. */
+  about: { x: number; y: number } | null;
   /** The picture as it was left: it draws away into its place on the web, and out of it again into a galaxy. */
   shot: Uint32Array | null;
   rolls: string[];
@@ -114,18 +119,21 @@ function boxEnv(env: EngineEnv): EngineEnv {
   return { ...env, w: bw, h: bh, pointer: env.pointer === null ? null : moved(env.pointer), trail: env.trail?.map(moved), solids: [] };
 }
 
+/** Whether the galaxies are the ones there were as it was left (no new cycle, no other DETAIL). */
+const same = (survey: { n: number; detail: CyclicalState['detail'] }, cosmos: CyclicalState): boolean => cosmos.n === survey.n && cosmos.detail === survey.detail;
+
 /** Where the way's near end is on the web: the camera it was left with, or, in a galaxy, the one that draws its dot as it stands. */
-function nearEnd(state: OmegaState, left: Root, picked: Followed | null, env: EngineEnv): Cam {
+function nearEnd(state: OmegaState, { left, picked, ...then }: Pick<Survey, 'left' | 'picked' | 'n' | 'detail'>, env: EngineEnv): Cam {
   const { cosmos } = state;
   if (state.rung !== 'galaxy') {
-    if (picked === null) return left.cam;
+    if (picked === null || !same(then, cosmos)) return left.cam;
     // (With the galaxy picked, as `putBack` will.)
     const now = { ...cosmos, root: { ...left } };
     follow(now, picked);
     return now.root.cam;
   }
   // (Its cycle over, or a hole has it: from the middle.)
-  if (!(state.dot >= 0 && state.dot < cosmos.cycle.matter.n) || cosmos.rails.matterIn[state.dot] === 1) return { ...HOME_CAM, z: ZOOM.most };
+  if (!same(then, cosmos) || !(state.dot >= 0 && state.dot < cosmos.cycle.matter.n) || cosmos.rails.matterIn[state.dot] === 1) return { ...HOME_CAM, z: ZOOM.most };
   return camForDot(cosmos, state.dot, ZOOM.most, env.w / 2, env.h / 2, env);
 }
 
@@ -152,17 +160,19 @@ function start(state: OmegaState, values: Values, env: EngineEnv): void {
   const dot = state.rung !== 'cosmos' ? -1 : go.to >= 0 ? go.to : left.aim?.follow === true ? left.aim.dot : -1;
   const { rails } = cosmos;
   const picked = dot >= 0 && rails.matterIn[dot] !== 1 ? { dot, n: cosmos.n, x: rails.matterX[dot], y: rails.matterY[dot], k: spreadNow(cosmos) } : null;
-  const from = { ...nearEnd(state, left, null, env) };
+  const { n, detail } = cosmos;
+  const from = { ...nearEnd(state, { left, picked: null, n, detail }, env) };
   // (The whole web already, dragged somewhere: the chart keeps its middle there.)
   const whole = from.z * spreadNow(cosmos) <= 1.001;
   const to = whole && left.roamed ? { x: from.x, y: from.y, z: 1 } : { ...MIDDLE };
   const own: Root = { ...newRoot(), sandbox: left.sandbox, pokes: left.pokes, heat: left.heat, heated: left.heated, ease: WEB_EASE, roamed: true };
-  const survey: Survey = { mode: 'out', at: 0, steps: stepsFor(state, from, env), left, own, from, to, picked, shot: null, rolls: [] };
+  const survey: Survey = { mode: 'out', at: 0, steps: stepsFor(state, from, env), left, own, from, to, picked, n, detail, about: null, shot: null, rolls: [] };
   SURVEYS.set(state, survey);
   cosmos.root = own;
   if (env.still === true) {
+    // (The web as it stands in its still: only from inside a galaxy, where it is not kept up, is it brought to now.)
     settle(survey, cosmos);
-    cyclicalEngine.step(cosmos, values, { ...boxEnv(env), pointer: null });
+    if (state.rung === 'galaxy') cyclicalEngine.step(cosmos, values, { ...boxEnv(env), pointer: null });
     settle(survey, cosmos);
   }
 }
@@ -173,6 +183,9 @@ function settle(survey: Survey, cosmos: CyclicalState): void {
     survey.mode = 'on';
     survey.own.cam = survey.own.camTo = { ...survey.to };
   }
+  settleAt(survey, cosmos);
+}
+function settleAt(survey: Survey, cosmos: CyclicalState): void {
   const z = 1 / spreadNow(cosmos);
   survey.own.cam = { ...survey.own.cam, z };
   survey.own.camTo = { ...survey.own.camTo, z };
@@ -183,11 +196,16 @@ function settle(survey: Survey, cosmos: CyclicalState): void {
 function turn(state: OmegaState, survey: Survey, mode: 'back' | 'out', env: EngineEnv): void {
   if (mode === 'back' && survey.mode === 'on') {
     survey.to = { ...survey.own.cam };
-    survey.from = { ...nearEnd(state, survey.left, survey.picked, env) };
+    survey.from = { ...nearEnd(state, survey, env) };
     survey.steps = stepsFor(state, survey.from, env);
     survey.at = 0;
   } else survey.at = survey.steps - survey.at;
   survey.mode = mode;
+}
+
+/** Off to a place on the chart: the picture grows to fill the screen, about a cell of it or its middle. */
+function leaveFor(survey: Survey, about: { x: number; y: number } | null): void {
+  Object.assign(survey, { mode: 'there', at: 0, steps: SURVEY.there, to: { ...survey.own.cam }, about });
 }
 
 /** What SANDBOX did and what was burned while surveying belongs to the universe, not to the camera. */
@@ -199,14 +217,32 @@ function carry(from: Root, to: Root): void {
 function putBack(state: OmegaState, survey: Survey): void {
   carry(survey.own, survey.left);
   state.cosmos.root = survey.left;
-  if (survey.picked !== null) follow(state.cosmos, survey.picked);
   SURVEYS.delete(state);
+  if (same(survey, state.cosmos)) {
+    if (survey.picked !== null) follow(state.cosmos, survey.picked);
+    return;
+  }
+  // The galaxies there are now are not those: none is picked, and the one you are in is kept as it is, its own cycle over (`GalaxyPhase`).
+  forgetGo(survey.left);
+  survey.left.aim = null;
+  if (state.rung !== 'galaxy') return;
+  state.dot = -1;
+  if (state.phase) state.phase.life = null;
 }
 
 /** Off to a place on the chart: the web from here on, through the chart's own camera. */
 function goThere(state: OmegaState, survey: Survey, values: Values, env: EngineEnv): void {
   const { cosmos } = state;
-  const { own, rolls } = survey;
+  const { own, rolls, about } = survey;
+  if (about !== null) {
+    // What the screen's middle shows now that the picture has grown about the roll's cell.
+    const { x0, y0, bw, bh } = boxOf(env);
+    const share = fitShare(env);
+    const cells = Math.max(bw / W, bh / H);
+    const [cx, cy] = [about.x + (env.w / 2 - about.x) * share, about.y + (env.h / 2 - about.y) * share];
+    own.cam = { ...own.cam, x: fold(own.cam.x + (cx - x0 - bw / 2) / cells, W), y: fold(own.cam.y + (cy - y0 - bh / 2) / cells, H) };
+  }
+  own.camTo = { ...own.cam };
   SURVEYS.delete(state);
   if (state.rung === 'galaxy') {
     // (Left as rolling out of it leaves it, at once; then the chart's camera, not the one that stands at its dot.)
@@ -269,12 +305,16 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   }
   if (survey.mode === 'on') {
     settle(survey, cosmos);
+    const { cam } = own;
     cyclicalEngine.step(cosmos, values, boxEnv(env));
     const go = goOf(own);
-    const { cam } = own;
-    settle(survey, cosmos);
-    // A galaxy clicked on the chart: there.
-    if (go.gliding || go.inward) Object.assign(survey, { mode: 'there', at: 0, steps: SURVEY.there, to: { ...cam } });
+    if (go.gliding || go.inward) {
+      // A galaxy clicked on the chart: there. (The step has set off already: from where the chart is, not a step on.)
+      own.cam = { ...cam };
+      own.camTo = { ...cam };
+      leaveFor(survey, null);
+    }
+    settleAt(survey, cosmos);
     return;
   }
   survey.at += 1;
@@ -289,7 +329,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     else goThere(state, survey, values, env);
     return omegaEngine.step(state, values, env);
   }
-  if (survey.mode === 'back') survey.from = { ...nearEnd(state, survey.left, survey.picked, env) };
+  if (survey.mode === 'back') survey.from = { ...nearEnd(state, survey, env) };
   const { size, cam } = wayAt(survey, cosmos, env);
   own.cam = { ...cam };
   own.camTo = { ...cam };
@@ -304,19 +344,20 @@ let box: Uint32Array = new Uint32Array(0);
 let chart: Uint32Array = new Uint32Array(0);
 
 /** The whole universe on the screen: in its box, and round it the map going on. */
-function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv, shown = 1): void {
   const { cosmos } = state;
   const { w, h } = env;
   const { x0, y0, bw, bh } = boxOf(env);
   const f = cosmos.rails.f;
   const scale = shownScale(f);
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
-  const edge = edgeAt(f, fitShare(env));
+  // (`shown`: on the way it comes with the fitting, so that a picture that fills the screen has none of it.)
+  const edge = edgeAt(f, fitShare(env)) * shown;
   if (scale < 1) {
     // The crunch: as it always was, on the whole screen (coming to its middle from the chart's as it begins).
     const { cam } = survey.own;
     const z = shrinkZoom(fitShare(env), scale);
-    const off = (y0 + bh / 2 - h / 2) * edge;
+    const off = (y0 + bh / 2 - h / 2) * edgeAt(f, fitShare(env));
     survey.own.cam = { ...cam, y: fold(cam.y - off / (Math.max(w / W, h / H) * scale * z), H), z };
     cyclicalEngine.render(cosmos, values, pixels, palette, env);
     survey.own.cam = cam;
@@ -413,17 +454,22 @@ function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint
   const { size, cam } = wayAt(survey, cosmos, env);
   if (size <= 1) {
     if (chart.length !== w * h) chart = new Uint32Array(w * h);
-    drawChart(state, survey, values, chart, palette, env);
     // The last of the way, from filling the screen to fitting it.
     const share = fitShare(env);
-    const by = share / size;
+    const fitted = share >= 1 ? 1 : Math.min(1, Math.log(size) / Math.log(share));
+    drawChart(state, survey, values, chart, palette, env, fitted);
+    // (In the crunch it may fill the screen already, all of it: then there is nothing left to grow.)
+    const scale = shownScale(cosmos.rails.f);
+    const by = (scale < 1 ? shrinkZoom(share, scale) : share) ** (1 - fitted);
     const { y0, bh } = boxOf(env);
-    const middle = y0 + bh / 2;
-    // (Its middle goes from the screen's to the chart's.)
-    const from = share >= 1 ? middle : h / 2 + (middle - h / 2) * Math.min(1, Math.log(size) / Math.log(share));
+    const { about } = survey;
+    // (Its middle goes from the screen's to the chart's; rolled in at a cell, that cell stays where it is.)
+    const middle = about?.y ?? y0 + bh / 2;
+    const from = about?.y ?? h / 2 + (middle - h / 2) * fitted;
+    const across = about?.x ?? w / 2;
     for (let y = 0; y < h; y += 1) {
       const row = Math.min(h - 1, Math.max(0, Math.floor(middle + (y + 0.5 - from) * by))) * w;
-      for (let x = 0; x < w; x += 1) pixels[y * w + x] = chart[row + Math.min(w - 1, Math.max(0, Math.floor(w / 2 + (x + 0.5 - w / 2) * by)))];
+      for (let x = 0; x < w; x += 1) pixels[y * w + x] = chart[row + Math.min(w - 1, Math.max(0, Math.floor(across + (x + 0.5 - across) * by)))];
     }
     return;
   }
@@ -454,7 +500,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
     return;
   }
   if (name === 'wheel-in' || name === 'zoom-in') {
-    if (survey.mode === 'on') Object.assign(survey, { mode: 'there', at: 0, steps: SURVEY.there, to: { ...survey.own.cam } });
+    if (survey.mode === 'on') leaveFor(survey, name === 'wheel-in' && env.pointer !== null && shownScale(state.cosmos.rails.f) >= 1 ? { x: env.pointer.x, y: env.pointer.y } : null);
     if (survey.mode === 'there') survey.rolls.push(name);
     return;
   }
@@ -466,8 +512,13 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   }
   // PHOTO: of the chart, as it is on the screen.
   if (name === 'photo') return photographer.current?.();
+  // SANDBOX opened: the page's own doing; its clock comes as the action below.
+  if (name === SANDBOX_ACTION || name === 'sandbox-open') return;
+  const { cam, camTo, roamed } = survey.own;
   if (readSandboxAction(name) === null && readHomeAction(name) === undefined && name !== CRASHES_ACTION) putBack(state, survey);
   omegaEngine.action?.(state, name, values, env);
+  // (Leaving SANDBOX, or watching the cycle, sends the web's camera home: the chart stays where you slid it.)
+  if (state.cosmos.root === survey.own) Object.assign(survey.own, { cam, camTo, roamed });
 }
 
 /** What OMEGA says of the web while you survey from inside a galaxy: as if you were out on it. */

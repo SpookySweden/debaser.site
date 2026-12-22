@@ -241,6 +241,18 @@ function unmoved(a, b) {
   await cells(page, '7-strip');
   await page.waitForSelector('[data-cyclical-survey]', { timeout: 3000 }).catch(() => {});
   say((await page.locator('[data-cyclical-survey]').count()) === 1, 'and pressed, it shows the whole of it');
+  // (Its button keeps the focus: the key must work all the same.)
+  await page.keyboard.press('w');
+  await sleep(3400);
+  say((await page.locator('[data-cyclical-survey]').count()) === 0, 'and W straight after the button takes you back');
+  // The beat box plays on W.
+  await page.goto(`${BASE}/beatbox`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForSelector('[data-cyclical-readout]', { timeout: 60000 });
+  await sleep(4000);
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.keyboard.press('w');
+  await sleep(2600);
+  say((await page.locator('[data-cyclical-survey]').count()) === 0, 'on the beat box W is its note, not WHOLE');
   await calm(browser);
   say(errors.length === 0, `no page errors${errors.length > 0 ? `: ${errors[0]}` : ''}`);
   await browser.close();
