@@ -5,7 +5,7 @@
  *   2. rolled in 40 times and out 40, the first camera is back to the last bit (from a system, from the gulf, from the far end, from the drift);
  *   3. on the way no frame turns the view by more than 2.4 degrees, nor brings a sun or a world more than 1.2 times nearer, nor passes through a sun;
  *   4. at the hand-over, and half way where the ruler changes, nothing drawn jumps by more than a cell beyond how it was moving; no flight plays;
- *      the ruler's reading goes on as it went;
+ *      the ruler's reading goes on as it went (but the gas round the star followed takes its colour at once, half way, as at any pick today);
  *   5. let go (a click on empty sky, ESC): the view stays, and the sky is the unmarked sky's, cell for cell; let go on the way it stays too;
  *   6. a click on something in the system he is in does what it did, and with nothing marked so does the wheel; switched off, everything does;
  *   7. a key that flies, a mark's flight or leaving the galaxy takes the mark away, and leaves nothing drawn;
@@ -38,6 +38,9 @@ const PLANTS = {
   'every click is the mark\'s': [6, [/if \(planet >= 0 \|\| inside\)\s*return false;/, '']],
 };
 
+/** The part of the run each claim is made in. */
+const PARTS = { 1: 'click', 2: 'ways', 3: 'ways', 4: 'ways', 5: 'letgo', 6: 'today', 7: 'taken', 8: 'mark', 9: 'mark' };
+
 if (process.argv.includes('--plants')) {
   const names = Object.keys(PLANTS);
   let bad = 0;
@@ -46,7 +49,7 @@ if (process.argv.includes('--plants')) {
     if (name === undefined) return Promise.resolve();
     return new Promise((done) => {
       let said = '';
-      const child = spawn(process.execPath, [__filename], { env: { ...process.env, OMEGA_MARK_PLANT: name } });
+      const child = spawn(process.execPath, [__filename], { env: { ...process.env, OMEGA_MARK_PLANT: name, OMEGA_MARK_ONLY: PARTS[PLANTS[name][0]] } });
       child.stdout.on('data', (d) => (said += d));
       child.stderr.on('data', (d) => (said += d));
       child.on('close', (code) => {
@@ -87,6 +90,7 @@ const ST = q('starfieldplus/sim.js');
 const ML = q('cyclical/mark-live.js');
 const WH = q('starfieldplus/whereabouts.js');
 const DL = q('starfieldplus/draw-lists.js');
+const GAS = q('starfieldplus/nebulae.js');
 const AW = q('starfieldplus/faraway.js').AWAY;
 const B = q('starfieldplus/beacons.js');
 const V = q('cyclical/variety.js');
@@ -252,7 +256,7 @@ const ride = (go, how, gap, until, name, look = false) => {
       // (How near the straight line between the two frames passes.)
       const l = off(was, now);
       const u = l > 0 ? Math.max(0, Math.min(1, ((at.x - was.x) * (now.x - was.x) + (at.y - was.y) * (now.y - was.y) + (at.z - was.z) * (now.z - was.z)) / (l * l))) : 0;
-      if (off({ x: was.x + (now.x - was.x) * u, y: was.y + (now.y - was.y) * u, z: was.z + (now.z - was.z) * u }, at) < r * 1.5) bad('3. the way went through a sun', `${name}: ${galaxy.systems[k].name}, frame ${n}`);
+      if (off({ x: was.x + (now.x - was.x) * u, y: was.y + (now.y - was.y) * u, z: was.z + (now.z - was.z) * u }, at) < r * 3) bad('3. the way went through a sun', `${name}: ${galaxy.systems[k].name}, frame ${n}`);
     }
     // (A world goes round its sun, and the view he set off from with it: each frame against where the world is in it.)
     const stand = places();
@@ -277,13 +281,18 @@ const ride = (go, how, gap, until, name, look = false) => {
         const eye = { ...galaxy.eye };
         const as = (one) => { Object.assign(galaxy.eye, eye); galaxy.visit = one; ST.syncRuler(galaxy); ST.setGalaxyCamera(galaxy, { ...now }); go.draw(); return [drawn(), Uint32Array.from(under)]; };
         // (The sky draws off from a star a little each picture: held still, for these are one moment.)
+        // (And the gas untouched by the star followed: it tints and hollows the gas round whichever sun that is, at once, as at every pick today;
+        // `nebulae.ts` takes no share of it. So this claim is about all else.)
         const { pace } = AW;
         AW.pace = 0;
+        const { drawClouds } = GAS;
+        GAS.drawClouds = (...all) => { all[5] = { ...all[5], sun: null }; return drawClouds(...all); };
         as(visit);
         const there = as(visitWas);
         const again = as(visit);
         here[1] = as(visit)[1];
         AW.pace = pace;
+        GAS.drawClouds = drawClouds;
         const cut = (a, b) => a.reduce((sum, v, k) => sum + ([0, 8, 16].some((c) => Math.abs(((v >>> c) & 255) - ((b[k] >>> c) & 255)) > 40) ? 1 : 0), 0);
         const [other, twice] = [cut(there[1], again[1]), cut(here[1], again[1])];
         if (other > twice + 40) bad('4. the picture was cut half way', `${name}: ${other} cells, ${twice} drawn twice alike`);
@@ -331,7 +340,11 @@ const only = process.env.OMEGA_MARK_ONLY;
 const part = (name, run) => {
   if (only !== undefined && !only.split(',').includes(name)) return;
   const from = Date.now();
-  run();
+  try {
+    run();
+  } catch (error) {
+    bad(`0. ${name}: it could not be finished`, String(error.stack).split('\n').slice(0, 3).join(' '));
+  }
   if (process.env.OMEGA_MARK_TIMES) console.log(`${name}: ${((Date.now() - from) / 1000).toFixed(1)} s`);
 };
 part('click', () => {
@@ -418,8 +431,10 @@ part('ways', () => {
     const all = galaxy.systems.map((_, k) => k).filter((k) => k !== galaxy.visit.system && k < 60);
     for (const k of all.slice(0, 4)) {
       const [sun, star] = [sunOf(galaxy, galaxy.visit.system), sunOf(galaxy, k)];
+      // (Its own slow turn stopped, or the star would be aside of the sun by the time of the roll.)
       Object.assign(galaxy.visit, { yaw: Math.atan2(star.x - sun.x, star.z - sun.z), pitch: Math.atan2(star.y - sun.y, Math.hypot(star.x - sun.x, star.z - sun.z)) });
       if (Math.abs(galaxy.visit.pitch) > 1.2) continue;
+      Object.assign(galaxy.visit, { aside: 0, heading: galaxy.visit.yaw, lean: galaxy.visit.pitch });
       go.step(2);
       go.draw();
       const at = go.camera();
