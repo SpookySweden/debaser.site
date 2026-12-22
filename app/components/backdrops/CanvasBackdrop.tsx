@@ -292,11 +292,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (stills) env.solids = readSolids(cell, env.w, env.h, stage);
       for (let n = 0; n < engine.stillSteps && state !== null; n += 1) engine.step(state, values, env);
       paint();
-      if (stills) told();
-    };
-    /** The page told of a still picture as it is drawn: its readings, and its moment for the words. (Not by a stage's copy: the page has its own.) */
-    const told = () => {
-      if (state === null || stage) return;
+      // The page is told its readings, and its moment for the words. (Not by a stage's copy: the page has its own.)
+      if (!stills || state === null || stage) return;
       report();
       setBackdropMeters(engine.meters?.(state, values, env) ?? []);
       setPictureAt(Date.now());
@@ -354,11 +351,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       // (The home and SANDBOX's clock are told again on a timer: a new picture only when they say something new.)
       const again = /^(home-pick|sandbox) /.test(action) && repeats.get(action.split(' ')[0]) === action;
       if (stills) repeats.set(action.split(' ')[0], action);
-      if (stills && action !== 'survey' && !again) settleSoon();
-      else if (still) {
-        paint();
-        if (stills && action === 'survey') told();
-      }
+      if (stills && !again) settleSoon();
+      else if (still) paint();
       if (was !== null) fadeOut(was, element);
     };
     const stopActions = onBackdropAction(engine.id, act);

@@ -130,6 +130,7 @@ async function main() {
     await sleep(400);
     const back = await ask('W again, back', () => page.keyboard.press('w'), 5);
     if (/THE WHOLE UNIVERSE/.test(back.words)) wrong.push('W again: the words still say the whole universe');
+    await alone('back from W');
     for (let n = 1; n <= 140 && !/COSMOS$/.test(last.title); n += 1) {
       await roll(1)();
       await sleep(110);

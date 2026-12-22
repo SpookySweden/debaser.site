@@ -485,6 +485,14 @@ part('calm', () => {
   ok(same(before, chart) > 0, 'the still picture is the chart');
   run.act('survey');
   ok(!V.surveying(run.state) && same(run.draw(), before) === 0, 'and back is the picture it was');
+  // Rolled in from the chart: there in the page's one still picture (`stillSteps`), never one of the way.
+  run.act('survey');
+  run.draw();
+  const chartRoot = run.state.cosmos.root;
+  Object.assign(run.env, { pointer: { x: 120, y: 60, down: false } });
+  run.act('wheel-in');
+  for (let n = 0; n < V.surveyEngine.stillSteps; n += 1) V.surveyEngine.step(run.state, values, run.env);
+  ok(run.state.cosmos.root !== chartRoot, 'rolled in from the chart: there at once, not part way');
 });
 const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
 ok(/cyclical: surveyEngine/.test(read('app/lib/backdrops/backdrop.worker.ts')), 'the thread runs it');
