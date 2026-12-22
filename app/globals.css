@@ -4862,3 +4862,10 @@ html[data-theme='observatory'] [data-media-density] .media-card::before {
 html[data-theme='observatory'] [data-media-density] .media-card.rule-pixel::after {
   display: none;
 }
+
+/* SHELVES: a film standing in the strip is taller than the cards beside it. A card with nothing under its words closes its frame there,
+   rather than ruling a long empty box down to the film's foot. */
+html[data-theme='observatory'] [data-media-density] .media-shelf:has(> li:not(.media-card)) > .media-card:not(:has(.row-start-4, .row-start-5, .row-start-6, .row-start-7 > *))::before {
+  grid-row: auto / 4;
+  bottom: --spacing(-2);
+}
