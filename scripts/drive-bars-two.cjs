@@ -253,16 +253,23 @@ async function dismissAsks(page) {
   }
 }
 
-async function openFiles(page, kind) {
+async function openFiles(page, kind, row = null) {
   await page.goto(`${BASE}/files${kind === '' ? '' : `?kind=${kind}`}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('[data-bar-queue], [data-stream-bar], [data-bars-foot]', { timeout: 120000 });
   await dismissAsks(page);
   await sleep(1500);
-  for (let n = 0; n < 4; n += 1) {
+  // With the row wanted named, the shelf is opened until THE ROW is there (a loaded host draws the catalogue late: a shelf key that is not drawn yet is
+  // waited for, where the old loop gave up at once and the row never came: the "song row never appeared" runs of 2026-12-21/22). Fixed times only for the first look.
+  for (let n = 0; n < (row === null ? 4 : 120); n += 1) {
+    if (row !== null && (await page.locator(row).count()) > 0) break;
     const shelf = page.locator('main button', { hasText: '[+]' }).first();
-    if ((await shelf.count()) === 0) break;
+    if ((await shelf.count()) === 0) {
+      if (row === null) break;
+      await sleep(500);
+      continue;
+    }
     await shelf.click().catch(() => undefined);
-    await sleep(400);
+    await sleep(row === null ? 400 : 600);
   }
 }
 
@@ -271,7 +278,7 @@ async function playSong(page) {
   const key = page.locator('li.rule-pixel:has-text("Driven Sound A") [data-bar-send]').first();
   // The shelf sometimes is not drawn on the first load of a cold dev server: look again, up to three times.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    await openFiles(page, 'audio');
+    await openFiles(page, 'audio', 'li.rule-pixel:has-text("Driven Sound A") [data-bar-send]');
     if (await key.waitFor({ state: 'attached', timeout: 120000 }).then(() => true, () => false)) break;
     if (attempt === 3) throw new Error('the song row never appeared');
   }
@@ -297,7 +304,8 @@ async function openRoom(page) {
         if (document.querySelector('button[aria-label=\'Play "A Driven Video" here\']') !== null) return true;
         // The front page again (the first click can land before the page is awake): open the videos category.
         const cat = [...document.querySelectorAll('a, button')].find((n) => /VIDEOS \(1\)/.test(n.textContent));
-        if (cat !== undefined) { cat.click(); return false; }
+        // Once in ten seconds: pressed every poll, a slow host re-opened the category before its rows were drawn, and they never came (l2-bars-6).
+        if (cat !== undefined) { if (Date.now() - (window.__catAt ?? 0) > 10000) { window.__catAt = Date.now(); cat.click(); } return false; }
         const shut = [...document.querySelectorAll('button[aria-expanded="false"]')];
         (shut.find((n) => n.textContent.includes('A Driven Video')) ?? shut.find((n) => n.textContent.includes('[+]')))?.click();
         return false;
@@ -329,6 +337,9 @@ async function openRoom(page) {
   const page = await context.newPage();
   page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   if (THEME !== null) await context.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+  // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+  if (args.includes('--omega')) await context.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
 
   console.log('1. your own music, no room');
   await playSong(page);
@@ -472,6 +483,9 @@ async function openRoom(page) {
   const c3 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await c3.addInitScript(seed, items);
   if (THEME !== null) await c3.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+  // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+  if (args.includes('--omega')) await c3.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
   const p3 = await c3.newPage();
   p3.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   await openFiles(p3, '');
@@ -490,6 +504,9 @@ async function openRoom(page) {
   await c4.addInitScript(seed, items);
   await c4.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
   if (THEME !== null) await c4.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+  // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+  if (args.includes('--omega')) await c4.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
   const p4 = await c4.newPage();
   p4.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   await playSong(p4);
@@ -607,6 +624,9 @@ async function openRoom(page) {
   await c5.addInitScript(seed, items);
   await c5.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
   if (THEME !== null) await c5.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+  // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+  if (args.includes('--omega')) await c5.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
   const p5 = await c5.newPage();
   p5.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   await playSong(p5);
@@ -627,6 +647,9 @@ async function openRoom(page) {
   await c6.addInitScript(seed, items);
   await c6.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
   if (THEME !== null) await c6.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+  // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+  if (args.includes('--omega')) await c6.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
   const p6 = await c6.newPage();
   p6.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   await playSong(p6);
@@ -671,6 +694,9 @@ async function openRoom(page) {
     if (initial) await ctx.addInitScript(initial);
     await ctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
     if (THEME !== null) await ctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+    // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+    if (args.includes('--omega')) await ctx.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
     const page = await ctx.newPage();
     page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
     return { ctx, page };

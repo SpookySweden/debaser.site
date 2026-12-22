@@ -87,7 +87,7 @@ export function BarHalf({
             data-bar-name={name}
             tabIndex={carry ? 0 : undefined}
             onKeyDown={(event) => barGripKey(event, name, { floating, swap })}
-            title={carry ? 'Pick this bar up by its name to move it' : undefined}
+            title={carry ? 'Pick this bar up by its name, or by any empty part of it, to move it' : undefined}
           >
             {label}
           </span>
