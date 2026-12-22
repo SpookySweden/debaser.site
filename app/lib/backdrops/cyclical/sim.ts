@@ -3204,6 +3204,9 @@ export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.c
 
 /** Dot `i`'s ink on the web now (DIVE part 4: its colour in the sky inside a galaxy). */
 export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null);
+/** The layer (FOUR WAYS OF SEEING) those inks are for; and the inks made for this picture's, where no web is drawn that would (inside a galaxy). */
+export const webSeenIn = (state: CyclicalState): string => state.seenIn ?? 'off';
+export const webColours = (state: CyclicalState, palette: Palette, ground: number): void => colours(state, palette, ground, state.root.cam.z);
 
 /** Dot `i`'s oval as the web draws it at `zoom` (`shapeAt`): its long half in cells, its short half against that, its tilt. */
 export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half: number; flat: number; lean: number } => {
