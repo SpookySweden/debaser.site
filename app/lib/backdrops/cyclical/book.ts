@@ -1,0 +1,243 @@
+/**
+ * THE BOOK: every birth and death of a galaxy's suns, written down once, each with what caused it (Luke, 2026-12-22: "It should
+ * be dictated by what's going on with the sun same as real life. All this stuff should be emergent and simulated").
+ *
+ * THE LAW: gas falls together and becomes suns. Suns are born in crowds with great ones among them, and their light pushes the gas
+ * next door (a FRONT). A great sun ends in a BLAST, which pushes harder. Pushed gas makes the next suns; a small sun breathes off a
+ * SHELL, which pushes nothing. NO OUTCOME IS A SETTING: how many blasts there are follows from how many heavy suns were born, and
+ * nothing here may be tuned to get more of them. What is chosen is how far and how hard a push goes (`RULE`).
+ *
+ * How a sun ends follows from the one number it is born with (`birthMass`, the Sun = 1):
+ *   under about 0.5   small and red, still alight when the cycle ends
+ *   0.5 to 8          swells red, breathes off a SHELL, leaves a white dwarf (one that has the time: under about 1 it outlives most galaxies)
+ *   over 8            a BLAST, about 7 in 1,000 born (https://arxiv.org/abs/1010.2452), soon after its birth
+ * Light setting off the next group: Elmegreen & Lada 1977 (https://ui.adsabs.harvard.edu/abs/1977ApJ...214..725E/abstract).
+ * Suns setting off suns: Gerola & Seiden 1978 (https://ui.adsabs.harvard.edu/abs/1978ApJ...223..129G/abstract).
+ *
+ * THE DOOR: a chain magnifies tiny differences. With sums that differ in the thirteenth digit, as two browsers' can, 7 of 42
+ * histories came out different. So places, gas, masses, lives and sums are made whole numbers as they come in, and after the door
+ * there are only whole numbers: the same book for everyone.
+ *
+ * PURE: no clock, no random, no DOM, and it never writes what it is given. Nothing on the site calls it yet. It does not spend the
+ * gas, and knows no meetings of galaxies and no hole in the middle: those come later.
+ */
+
+/** Steps in a cycle: every moment in the book is a whole number of them (3 seconds each of a 60 minute cycle). */
+export const STEPS = 1200;
+
+/**
+ * Chosen, not measured: `reach` how far a push goes (the galaxy's own units) · `delay` steps from a birth till its light has pushed ·
+ * `fade` a push loses one part in this many each step · `blast`, `light` how hard each pushes · `thick` the least gas (thousandths)
+ * in which a birth is a crowd with great suns in it · `first` thousandths of the suns made in the first falling together · `lumpy`
+ * how unevenly the gas is lumped · `cause` how much push a birth needs on it to be put down to its neighbour · `eaten` how long a
+ * hot sun takes to eat its cloud, a share of the cycle (`nebula-deal.ts` STANDS.eaten).
+ */
+export const RULE = { reach: 420, delay: 20, fade: 32, blast: 4000, light: 5000, thick: 120, first: 100, lumpy: 100, cause: 250, eaten: 0.11 } as const;
+
+/** Born with this much or more (the Sun = 1), it explodes. */
+export const HEAVY = 8;
+/** A hot sun, and the least gas (thousandths) that is a cloud round it: as the nebulae have them (`nebula/makers.ts` HOT, `sun-lives.ts` BORN_IN.hot). */
+export const HOT = 0.7;
+export const CLOUD = 80;
+
+export type What = 'BORN' | 'FRONT' | 'BLAST' | 'SHELL';
+/**
+ * One line. `at` is the step, `place` the sun's index in the galaxy's list. `because` is the number of an earlier line: a birth's is
+ * the FRONT or BLAST that pushed it last, or -1 (it fell together by itself); a FRONT's, a BLAST's or a SHELL's is that sun's birth.
+ */
+export type Line = { readonly at: number; readonly what: What; readonly place: number; readonly because: number };
+
+export type Book = {
+  /** In the order they happen. */
+  readonly lines: readonly Line[];
+  /** The first step it covers, and the step it stops before. */
+  readonly from: number;
+  readonly until: number;
+  /** By place: the step it is born at (-1: never), the step it would die at, book or no book (NEVER: it was never born), its birth mass and its gas (both in thousandths). */
+  readonly born: Int32Array;
+  readonly dies: Int32Array;
+  readonly mass: Int32Array;
+  readonly gas: Int32Array;
+};
+export const NEVER = 2e9;
+
+/** What the book reads of a sun (`StarSystem` has it all): its place, the mass OMEGA dealt it (0.6 to 3.2) and its heat (0 to 1). */
+export type BookSun = { readonly x: number; readonly y: number; readonly z: number; readonly mass: number; readonly heat: number };
+/**
+ * How long suns shine. 'true' is life's own law with 100 billion years to a cycle (`fate.ts` YEARS_PER_CYCLE): a sun like ours has 6
+ * minutes of 60. 'root' stretches the short lives by the square root (ours has 24), so that there is time to see them.
+ */
+export type LivesLaw = 'true' | 'root';
+export type BookInput = {
+  readonly seed: number;
+  readonly suns: readonly BookSun[];
+  /** How much gas a sun stands in, 0 to 1 (`field.ts`). */
+  readonly gas: (sun: BookSun) => number;
+  /** When its first suns light, how fast it uses its gas, and when the story stops: shares of the cycle, 0 to 1. */
+  readonly from: number;
+  readonly tau: number;
+  readonly until: number;
+  readonly lives?: LivesLaw;
+};
+
+/** `sun-lives.ts`'s shape (branch claude/nebulae-1222-51aa97), so this can be handed in where its stand-in is: shares of the cycle, Infinity: it outlives the cycle. */
+export type SunLife = { readonly born: number; readonly dies: number };
+export type Lives = { readonly from: number; readonly to: number; readonly of: (k: number) => readonly SunLife[] };
+
+/** The measured mix of birth masses, 0.1 to 100: falling as m^-1.3 to half a Sun and as m^-2.3 above it (Kroupa 2001). `low` is the small ones' part of `all`. */
+const MIX = (() => {
+  const part = (a: number, b: number, p: number): number => (b ** (1 - p) - a ** (1 - p)) / (1 - p);
+  const low = part(0.1, 0.5, 1.3);
+  return { low, all: low + 0.5 * part(0.5, 100, 2.3) };
+})();
+
+/**
+ * The mass a sun was truly born with (the Sun = 1). OMEGA deals masses as `0.6 + 2.6 r^2`, so a sun's rank `r` (0 to 1) can be read
+ * back; the same rank in the measured mix is its birth mass. No sun is moved or changed.
+ */
+export function birthMass(dealt: number): number {
+  const rank = dealt > 0.6 ? Math.min(0.9999, Math.sqrt((dealt - 0.6) / 2.6)) : 0;
+  const want = rank * MIX.all;
+  return want <= MIX.low ? (0.1 ** -0.3 - 0.3 * want) ** (-1 / 0.3) : (0.5 ** -1.3 - 2.6 * (want - MIX.low)) ** (-1 / 1.3);
+}
+
+/** How long a sun of this birth mass shines, in steps (at least one). */
+export function lifeOf(mass: number, lives: LivesLaw): number {
+  const share = lives === 'true' ? 0.1 * mass ** -2.5 : 0.4 * mass ** -1.25;
+  return Math.min(1e6, Math.max(1, whole(share * STEPS)));
+}
+
+/** How long a hot sun takes to eat the cloud it was born in, in steps: the more gas and the cooler the sun, the longer (`nebula-deal.ts`). */
+export function eatenOf(gas: number, heat: number): number {
+  const hold = ((gas / 400) * 0.6) / (0.04 + 0.96 * heat ** 3);
+  return whole(RULE.eaten * Math.max(0.4, Math.min(1.8, hold)) * STEPS) + 1;
+}
+
+/** THE DOOR: what comes in becomes a whole number here (an odd one, NaN or endless, is 0). */
+const whole = (v: number): number => (Number.isFinite(v) ? Math.round(v) : 0);
+
+/** A number 0 to 1 for place `k`, the same everywhere: whole-number mixing only. */
+function draw(k: number, salt: number): number {
+  let x = Math.imul(k + 1, 0x9e3779b1) ^ salt;
+  x = Math.imul(x ^ (x >>> 15), 0x85ebca6b);
+  x ^= x >>> 13;
+  x = Math.imul(x, 0xc2b2ae35);
+  x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
+}
+
+/** The whole book at once. */
+export function bookOf(input: BookInput): Book {
+  const run = writing(input);
+  let step = run.next();
+  while (!step.done) step = run.next();
+  return step.value;
+}
+
+/**
+ * The same book a little at a time, as `great.ts` `searching` is: go on with `next()` as long as there is time. The same book whatever
+ * the slices: all it is given is read before the first pause, and nothing is kept outside it.
+ */
+export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'root' }: BookInput): Generator<void, Book, void> {
+  const n = suns.length;
+  // ---- the door: everything read, made whole ----
+  const x = new Int32Array(n);
+  const y = new Int32Array(n);
+  const z = new Int32Array(n);
+  const gas = new Int32Array(n);
+  const mass = new Int32Array(n);
+  const life = new Int32Array(n);
+  // How ready its gas is to fall together: the more gas the readier, and gas is lumpy.
+  const ready = new Float64Array(n);
+  for (let k = 0; k < n; k += 1) {
+    const s = suns[k];
+    x[k] = whole(s.x);
+    y[k] = whole(s.y);
+    z[k] = whole(s.z);
+    gas[k] = whole(gasAt(s) * 1000);
+    const weight = birthMass(s.mass);
+    mass[k] = whole(weight * 1000);
+    const lump = RULE.lumpy ** (draw(k, seed) + draw(k, seed + 7) + draw(k, seed + 13) - 1.5);
+    ready[k] = whole((gas[k] + 80) * 1000 * lump + draw(k, seed + 29) * 900);
+    // A hot sun in thick gas is shown at least until it has eaten its cloud: the greatest live a fraction of a second here, and
+    // their clouds are lit only while they shine.
+    life[k] = Math.max(lifeOf(weight, lives), s.heat >= HOT && gas[k] >= CLOUD ? eatenOf(gas[k], s.heat) : 1);
+  }
+  // The story's steps, inside the cycle; none for a galaxy that never lights. `made[i]`: how many suns it has made by step `first + i`,
+  // as fast as it has gas to make them of (a tenth at once, the rest as the gas runs out; stars go as gas to the 1.5: one over tau / 1.5).
+  const first = Math.ceil(Math.max(0, from) * STEPS);
+  const last = Math.max(first, Math.floor(Math.min(1, until) * STEPS)) || 0;
+  const made: number[] = [];
+  let all = 0;
+  for (let s = first; s < last; s += 1) made.push((all += whole(1e6 * Math.exp(-(s / STEPS - Math.max(0, from)) / Math.max(1e-6, tau) / 1.5))));
+  for (let i = 0; i < made.length; i += 1) made[i] = all > 0 ? Math.floor((n * (RULE.first * all + (1000 - RULE.first) * made[i])) / (1000 * all)) : n;
+
+  // ---- from here on, whole numbers only ----
+  // Who is near whom: `next[starts[k]] .. next[starts[k + 1]]`, and what is left of a push there (out of `reach2`).
+  const reach2 = RULE.reach * RULE.reach;
+  const starts = new Int32Array(n + 1);
+  const next: number[] = [];
+  const left: number[] = [];
+  for (let k = 0; k < n; k += 1) {
+    for (let j = 0; j < n; j += 1) {
+      const d2 = (x[k] - x[j]) ** 2 + (y[k] - y[j]) ** 2 + (z[k] - z[j]) ** 2;
+      if (j === k || d2 >= reach2) continue;
+      next.push(j);
+      left.push(reach2 - d2);
+    }
+    starts[k + 1] = next.length;
+    if (k % 32 === 31) yield;
+  }
+
+  const lines: Line[] = [];
+  const born = new Int32Array(n).fill(-1);
+  const dies = new Int32Array(n).fill(NEVER);
+  const birth = new Int32Array(n).fill(-1); // the number of its birth's line
+  const pushed = new Float64Array(n); // how hard its gas is pushed now (whole)
+  const pusher = new Int32Array(n).fill(-1); // the line that pushed it last
+  const write = (at: number, what: What, place: number, because: number): number => lines.push({ at, what, place, because }) - 1;
+  const press = (k: number, how: number, line: number): void => {
+    for (let i = starts[k]; i < starts[k + 1]; i += 1) {
+      pushed[next[i]] += Math.floor((how * left[i]) / reach2);
+      pusher[next[i]] = line;
+    }
+  };
+
+  let count = 0;
+  for (let s = first; s < last; s += 1) {
+    for (let k = 0; k < n; k += 1) {
+      if (pushed[k] > 0) pushed[k] = Math.floor((pushed[k] * (RULE.fade - 1)) / RULE.fade);
+      if (born[k] < 0) continue;
+      // A sun here stands for the thousands born with it, great ones among them: in thick gas a birth pushes, the harder the more gas.
+      if (born[k] + RULE.delay === s && gas[k] >= RULE.thick) press(k, Math.floor((RULE.light * gas[k]) / 1000), write(s, 'FRONT', k, birth[k]));
+      if (dies[k] !== s) continue;
+      if (mass[k] >= HEAVY * 1000) press(k, RULE.blast, write(s, 'BLAST', k, birth[k]));
+      else write(s, 'SHELL', k, birth[k]);
+    }
+    // As many suns as there is gas for by now, wherever the gas is readiest and most pushed (the first of two alike).
+    for (; count < made[s - first]; count += 1) {
+      let best = -1;
+      let most = -1;
+      for (let k = 0; k < n; k += 1) {
+        if (born[k] >= 0) continue;
+        const q = ready[k] * (1000 + pushed[k]); // at most about 2e15: still a whole number
+        if (q > most) {
+          most = q;
+          best = k;
+        }
+      }
+      born[best] = s;
+      dies[best] = s + life[best];
+      birth[best] = write(s, 'BORN', best, pushed[best] > RULE.cause ? pusher[best] : -1);
+    }
+    yield;
+  }
+  return { lines, from: first, until: last, born, dies, mass, gas };
+}
+
+/** The book as `Lives`: one life a place (none where no sun was born). A death past the book's end but inside the cycle is told all the same. */
+export function livesOf(book: Book): Lives {
+  const all = Array.from(book.born, (b, k): readonly SunLife[] => (b < 0 ? [] : [{ born: b / STEPS, dies: book.dies[k] < STEPS ? book.dies[k] / STEPS : Infinity }]));
+  const last = book.born.reduce((most, b) => Math.max(most, b), book.from);
+  return { from: book.from / STEPS, to: last / STEPS, of: (k) => all[k] ?? [] };
+}
