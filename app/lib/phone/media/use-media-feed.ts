@@ -1,5 +1,6 @@
 'use client';
 
+import { hasAttributes } from '../../web/attribute-filters';
 import { useEffect, useMemo, useState } from 'react';
 import type { WebStreamItem } from '../../web/dedupe';
 import { pickSeed } from '../../web/recommend';
@@ -94,7 +95,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
   const { picksOrdered, drawn } = usePicksOrder(shown, list.shown, taste, openedAt, notForMe);
 
   // The default feed, ranked for this reader 12 at a time, with BROWSER's cards among it: the desktop's own hook (R1201-12).
-  const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters);
+  const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters) && !hasAttributes(shown.filters);
   const { mixed, feedRows, folded, fromBrowsing, moreFeed } = useRankedFeed({
     on: mixOn,
     hasRows: list.shown.length > 0,

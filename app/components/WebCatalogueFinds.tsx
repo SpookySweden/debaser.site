@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAttributes, type Attributes } from '../lib/web/attribute-filters';
 import { useMemo, useState, type ReactNode } from 'react';
 import { digLine, useDigging, type Digging } from '../lib/tag-station/more';
 import { keepShownFirst, sinkPoor } from '../lib/tag-station/title-quality';
@@ -22,13 +23,14 @@ export type CatalogueFinds = Digging & { rows: StationItem[]; asked: boolean };
  * MEDIA search's tagged rows (SPEC-discover.md): the words the search typed, looked up in the pool's files. Their own request, so the outside sites are neither waited on nor slowed. Only with
  * words and no `from:`; TYPE keeps its own kind and one SOURCE keeps its own platform.
  */
-export function useCatalogueFinds(search: { query: string; source: string; type: string; authors: readonly string[] } | null): CatalogueFinds {
+export function useCatalogueFinds(search: { query: string; source: string; type: string; authors: readonly string[]; attributes?: Attributes } | null): CatalogueFinds {
   const text = search !== null && search.authors.length === 0 && CATALOGUE_SOURCES.has(search.source) ? search.query.trim() : '';
   const digging = useDigging(text.length > 0 ? { q: text } : null);
   const { items } = digging.answer;
   const source = search?.source ?? 'all';
   const type = search?.type ?? 'all';
-  const rows = useMemo(() => sinkPoor(items.filter((item) => (type === 'all' || item.kind === type) && (source === 'all' || item.platform === source))), [items, source, type]);
+  const attributes = JSON.stringify(search?.attributes ?? {});
+  const rows = useMemo(() => sinkPoor(items.filter((item) => (type === 'all' || item.kind === type) && (source === 'all' || item.platform === source) && matchesAttributes(item, JSON.parse(attributes) as Attributes))), [items, source, type, attributes]);
   return { ...digging, rows, asked: text.length > 0 };
 }
 

@@ -72,7 +72,7 @@ const KIND_WORDS: Record<string, string> = {
   text: 'Shows only reading: books, papers, articles and posts.',
 };
 import { FILTER_KEY, FILTER_KEY_ON, FilterGroup, FilterRow, FOLD_KEY } from './WebFilterFold';
-import { badge, countRows, siteFilesSpot, FILTER_GROUPS, GROUP_FOLD_IDS, LATER_ATTRIBUTES, narrowSources, shutId, type FilterGroupId } from '../lib/web/media-filter-groups';
+import { badge, countRows, siteFilesSpot, FILTER_GROUPS, GROUP_FOLD_IDS, narrowSources, shutId, type FilterGroupId } from '../lib/web/media-filter-groups';
 import { cardsFor, keptVisible, kindOfCard, ORIGINS, originFrom, originHeld, originOffLine, originShown, originUnfit, withOrigin, wordsOf, type Origin, type OriginAsk } from '../lib/web/media-origin';
 import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
 import { openHistory } from '../lib/history/history-window';
@@ -95,6 +95,9 @@ import { AdvancedSearch, ReadAsLine, RecentSearches, SearchChips } from './media
 import { forgetAllSearches, forgetSearch, rememberSearch, useRecentSearches } from '../lib/web/recent-searches';
 import { useOnline } from '../lib/web/use-online';
 import { chipsOf } from '../lib/web/search-panel';
+import { attributeWords, attributesOf, hasAttributes, impossibleWords } from '../lib/web/attribute-filters';
+import WebAttributeKeys from './WebAttributeKeys';
+import { AskedAttributes } from './media-card/UnknownMark';
 import { comboboxProps, useFilterSuggestions } from '../lib/web/use-filter-suggestions';
 import KeptPagesLane from './KeptPagesLane';
 import { useBrowsed } from './use-browsed';
@@ -183,6 +186,7 @@ function filtersInWords(search: WebSearch, art: boolean): string {
     ...(search.vibe ? ['MOOD SEARCH ON'] : []),
     ...(search.lang ? [`IN ${languageLabel(search.lang)}`] : []),
     ...(search.live ? ['ON NOW ONLY'] : []),
+    ...attributeWords(search),
     orderLabel(sortOf(search)),
   ].join(', ');
 }
@@ -387,7 +391,7 @@ export default function WebStream() {
   /** The site's own files the search finds (DEBASER.SITE), from the catalogue the whole site shares. */
   const catalogue = useCatalogue();
   // The tagged catalogue's rows for this search: their own request, so the outside sites are neither waited on nor slowed.
-  const finds = useCatalogueFinds(shown.kind === 'search' && (shown.filters.lang ?? 'en') === 'en' ? { query: shown.query, source: shown.filters.source, type: shown.filters.type, authors: authorsOf(shown.filters) } : null);
+  const finds = useCatalogueFinds(shown.kind === 'search' && (shown.filters.lang ?? 'en') === 'en' ? { query: shown.query, source: shown.filters.source, type: shown.filters.type, authors: authorsOf(shown.filters), attributes: attributesOf(shown.filters) } : null);
   const siteFiles = useMemo(
     // The site's own files say no language, so they count as English (language.ts `inLanguage`): another LANGUAGE hides them.
     () => (shown.kind === 'search' && (shown.filters.lang ?? 'en') === 'en' ? siteFileMatches(catalogue.entries, { query: shown.query, filters: shown.filters }) : []),
@@ -726,7 +730,7 @@ export default function WebStream() {
   // filter, every saved row, the reader's YouTube, the reading, the DISCOVER catalogue and people's picks, ranked for this
   // reader (feed-profile.ts, feed-rank.ts) and laid out 12 at a time. A source that answers late joins from the next screen
   // not yet drawn, so nothing on screen moves.
-  const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters);
+  const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters) && !hasAttributes(shown.filters);
   // DISCOVERY (phase 4): what the feed assumes (BALANCED, LIKE WHAT I PLAY, SOMETHING NEW) and which named section of it is shown.
   // The page draws the keys, so it is the one screen that ranks by the choice (the dock's MEDIA window passes nothing: today's feed).
   const assumption = assumptionFor(true, useSyncExternalStore(subscribeToAssumption, currentAssumption, serverAssumption));
@@ -801,7 +805,9 @@ export default function WebStream() {
   /** The count badges: of the page's own read (list.shown). They are drawn only while that list is the one on the screen (see `badgesOn`). */
   const counts = countRows(list.shown);
   /** No source can give what is asked (a kind no chosen source has, or ON NOW with a kind that is not video); said only once no seed word is still being tried. */
-  const nothingOnBase = !art && !home && picked === null && shown.kind !== 'link' && sourcesFor(shown).length === 0;
+  /** Dates that can match nothing: said in those words, and no seed word is tried. */
+  const impossible = shown.kind === 'link' ? null : impossibleWords(shown.filters);
+  const nothingOnBase = !art && !home && picked === null && shown.kind !== 'link' && impossible === null && sourcesFor(shown).length === 0;
   const empty = list.shown.length === 0 && list.held.length === 0;
   // By date, only once the first top-up has been decided, so the related sections start below a settled list.
   if (!busy && !firstRoundDone && (!sortedByDate || toppedUp)) setFirstRoundDone(true);
@@ -812,7 +818,7 @@ export default function WebStream() {
   const browsed = shown.kind === 'link' ? null : shown.filters;
   const nextSeed =
     // A READING kind with nothing in it searches nowhere else for a word: it just says so.
-    browsing && browsed !== null && empty && !busy && !failed && !isReadingSource(browsed.source)
+    browsing && browsed !== null && impossible === null && empty && !busy && !failed && !isReadingSource(browsed.source)
       ? pickSeed({ kino: browsed.source === 'kino', kind: browsed.type }, taste, tried, openedAt)
       : null;
   useEffect(() => {
@@ -847,7 +853,9 @@ export default function WebStream() {
   );
 
   const emptyWords = (): string | null => {
+    if (impossible !== null) return impossible;
     if (nextSeed !== null || (browsing && busy)) return 'READING MEDIA...';
+    if (browsing && browsed !== null && hasAttributes(browsed)) return 'NOTHING HERE MATCHES THOSE FILTERS. TAKE ONE OFF, OR TYPE WORDS TO SEARCH.';
     if (browsing) return 'NOTHING TO SHOW HERE YET. TYPE WORDS TO SEARCH.';
     if (shown.kind === 'link') return busy ? 'READING THE LINK...' : LINK_WORDS[linkOutcome ?? 'no-answer'];
     if (busy) return shown.kind === 'stream' ? 'READING MEDIA...' : null;
@@ -920,15 +928,19 @@ export default function WebStream() {
   const resultIds = new Set(list.shown.map((item) => item.id));
 
   /** One row, drawn by the component for its kind: a media server's title, a KINO title, or anything else. */
-  const renderRow = (item: WebStreamItem, lane?: FeedLane, feed?: FeedWhy) =>
-    isMediaRow(item) ? (
+  const renderRow = (item: WebStreamItem, lane?: FeedLane, feed?: FeedWhy) => (
+    // A row the filters on screen cannot be answered by says which it does not know (UnknownMark.tsx).
+    <AskedAttributes.Provider key={item.id} value={home || shown.kind === 'link' ? {} : attributesOf(picked !== null && !art ? boxFilters : shown.filters)}>
+    {isMediaRow(item) ? (
       // A title from a media server (SPEC-media-servers.md): its SERVER buttons, pickers and player.
       <WebMediaRow key={item.id} item={item} titleId={rowTitleId(item.id)} />
     ) : isKinoRow(item) ? (
       <KinoRow key={item.id} item={item} titleId={rowTitleId(item.id)} />
     ) : (
       <WebRow key={item.id} item={item} extraHosts={extraHosts} found={liveIds.has(item.id)} onCreator={searchCreator} feedLane={lane} feedWhy={feed} />
-    );
+    )}
+    </AskedAttributes.Provider>
+  );
 
   /** DID YOU MEAN pressed: the suggested words in the box, the filters kept, and the search runs. */
   const takeSuggestion = (words: string) => {
@@ -1246,16 +1258,8 @@ export default function WebStream() {
               </FilterRow>
             ) : null}
           </FilterGroup>
-          {/* ATTRIBUTES: not built yet (the sources do not all say), so greyed and not pressable, in words. */}
-          <div role="group" aria-label="Attributes, later" className="rule-pixel flex flex-wrap items-center gap-x-2 gap-y-1 py-1" data-attributes-later>
-            <span className="w-36 shrink-0 text-key text-ink-quiet max-sm:w-full">ATTRIBUTES</span>
-            {LATER_ATTRIBUTES.map((attribute) => (
-              <button key={attribute.label} type="button" disabled aria-disabled="true" title={attribute.says} className={`${FILTER_KEY} cursor-not-allowed`} {...explain(`${attribute.label} is not built yet.`, attribute.says)}>
-                {`[ ${attribute.label} · LATER ]`}
-              </button>
-            ))}
-            <span className="text-label text-ink-quiet">LATER: NOT EVERY SOURCE SAYS LENGTH, DATE OR LICENCE</span>
-          </div>
+          {/* ATTRIBUTES: LENGTH, DATE, LICENCE. The numbers are of listed rows that say. */}
+          <WebAttributeKeys box={draft} onBox={applyBox} rows={badgesOn ? list.shown : null} />
         </div>
         {/* What narrows or orders the page, in one line, with its way off; nothing when nothing does. It stands BELOW the panels, so it appearing moves nothing the reader just pressed above it. */}
         {inUse ? (

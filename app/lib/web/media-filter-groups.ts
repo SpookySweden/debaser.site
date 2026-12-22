@@ -1,6 +1,6 @@
 /**
  * MEDIA's FILTERS panel, piece 3 of the redesign (MEDIA-DESIGN: groups CONTENT / SOURCE / ORDER / PERSONAL, foldable, a searchable
- * source list, count badges, presets, state in the address, ATTRIBUTES greyed as LATER). The rules here are pure; the panel is in
+ * source list, count badges, presets, state in the address, ATTRIBUTES: LENGTH, DATE, LICENCE). The rules here are pure; the panel is in
  * WebStream.tsx. Run by `scripts/check-media-filter-groups.cjs`.
  */
 
@@ -17,12 +17,12 @@ export const FILTER_GROUPS: readonly { id: FilterGroupId; label: string; says: s
 export const shutId = (id: FilterGroupId): `media-shut-${FilterGroupId}` => `media-shut-${id}`;
 export const GROUP_FOLD_IDS: readonly string[] = FILTER_GROUPS.map((group) => shutId(group.id));
 
-/** What the address can't hold yet (the backend asks no source for it); drawn greyed, never pressable. */
-export const LATER_ATTRIBUTES: readonly { label: string; says: string }[] = [
-  { label: 'LENGTH', says: 'SHORT, MEDIUM, LONG: a source gives it only for some rows.' },
-  { label: 'DATE', says: 'SINCE and UNTIL: not every source says when.' },
-  { label: 'LICENCE', says: 'PUBLIC DOMAIN, CREATIVE COMMONS, OPEN: not every source says.' },
-];
+/** The three ATTRIBUTES rows of FILTERS, in order, with the line beside each (WebAttributeKeys.tsx). */
+export const ATTRIBUTE_ROWS = [
+  { label: 'LENGTH', says: 'SHORT IS UNDER 4 MIN, LONG IS OVER 20 MIN' },
+  { label: 'DATE', says: 'A YEAR, OR A DAY LIKE 1999-05-31' },
+  { label: 'LICENCE', says: 'NOT EVERY SOURCE SAYS: THOSE ROWS STAY, MARKED UNKNOWN' },
+] as const;
 
 /** How many of the listed rows each key would keep: by source (`platform`) and by kind. Rows the page holds now, nothing more. */
 export function countRows(rows: readonly { platform: string; kind: string }[]): { platform: Record<string, number>; kind: Record<string, number> } {
