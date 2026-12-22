@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { LINES, lineAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
+import { LINES, lineAt, measuresAt, NO_MEASURE, unmeasured, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { galaxyLines, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
@@ -98,12 +98,15 @@ export default function CyclicalReadout() {
   const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step');
   // Push 3: the scale in view after the phase; inside a galaxy its own stage, and its own time rate on the scale's line.
   const inside = galaxyLines(meters);
+  // NO SCALE: which measurements there are to give at this moment (the same rule as SANDBOX's strip and HOME's panel).
+  const measured = measuresAt(cycleAt(now, minutes).f);
   // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come).
-  const where = whereLine(meters);
+  const where = whereLine(meters, measured.size);
   // GL6: at the cosmos scale, the universe's true width and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
-  const mark = rulerMark(meters);
+  const mark = measured.size ? rulerMark(meters) : null;
+  const rate = inside.rate ?? easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity));
   return (
     <>
       {extras}
@@ -115,12 +118,12 @@ export default function CyclicalReadout() {
           </div>
         )}
         <div data-cyclical-clock="">{lines.status}</div>
-        {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
+        {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{measured.age ? inside.galaxy : unmeasured(inside.galaxy)}</div>}
         {where === null ? null : <div data-cyclical-where="">{where}</div>}
         {width === null ? null : <div data-cyclical-width="">{width}</div>}
         {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
         <div className="time-scale" data-time-scale="">
-          {scaleWords(inside.rate ?? easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity)))}
+          {measured.rate || rate === 0 ? scaleWords(rate) : `1 S = ${NO_MEASURE}`}
         </div>
       </div>
       {mark === null ? null : (

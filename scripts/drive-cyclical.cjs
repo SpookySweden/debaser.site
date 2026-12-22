@@ -911,7 +911,9 @@ async function browserDrive(base) {
           const rows = text.split('\n');
           const title = rows[0];
           const status = rows.find((row) => row.startsWith('TIME ')) ?? '';
-          const [time, , strips = ''] = status.split(' · ');
+          const parts = status.split(' · ');
+          const time = parts[0];
+          const strips = parts.length > 2 ? parts[parts.length - 1] : '';
           const found = /^CYCLICAL OMEGA · CYCLE (\d+) · (.+)$/.exec(title);
           assert.ok(found, `the readout's title line reads as the SPEC's (${title})`);
           seen.push({ n: Number(found[1]), word: found[2], time, strips });
@@ -940,8 +942,9 @@ async function browserDrive(base) {
       }
       const cycles = [...new Set(seen.map((s) => s.n))];
       assert.ok(cycles.length === 2 && cycles[1] === cycles[0] + 1, `the cycle counts on by one at the turn (${cycles.join(' then ')})`);
-      const stillWords = ['POINT B', 'THAT IS THIS AND THIS IS THAT', 'ONE HORIZON'];
-      for (const s of seen) assert.equal(s.time === 'TIME —', stillWords.includes(s.word), `the clock ${stillWords.includes(s.word) ? 'stops' : 'runs'} in ${s.word} (${s.time})`);
+      // (THE MAP: the time comes back a little into it, so either.)
+      const stillWords = ['POINT B', 'THAT IS THIS AND THIS IS THAT', 'ONE HORIZON', 'THE VAULTS OPEN', 'THE GOO'];
+      for (const s of seen) if (s.word !== 'THE MAP') assert.equal(s.time === 'TIME —', stillWords.includes(s.word), `the clock ${stillWords.includes(s.word) ? 'stops' : 'runs'} in ${s.word} (${s.time})`);
       // The strips come from the sky's meters (twice a second); a reading or two into POINT B may still carry the last of EVENT HORIZON.
       const atB = seen.filter((s) => s.word === 'POINT B').slice(3);
       assert.ok(atB.length >= 3, `POINT B read long enough to judge its strips (${atB.length} readings)`);

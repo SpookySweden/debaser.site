@@ -4,8 +4,8 @@
  *
  * THE ACTS: the cycle cut by what happens in it, his five phases among OMEGA's own. `cycle.ts`'s `PHASES` are not these and are
  * not touched (other code reads their ids).
- * THE CLOCK: the universe's age runs slow through the opening and lets go at dawn. From the bounce to the first sun (f 0 to
- * 0.25) it covers the first 100 million years; from there on it is OMEGA's own, a cycle's worth of `YEARS_PER_CYCLE`, so every
+ * THE CLOCK: the universe's age starts at 0 as THE MAP begins (f 0.02; before it there is none), runs slow through the opening
+ * and lets go at dawn. From there to the first sun (f 0.25) it covers the first 100 million years; from there on it is OMEGA's own, a cycle's worth of `YEARS_PER_CYCLE`, so every
  * "years in" a sun or galaxy reads (`fate.ts`, all at or after `IGNITE.from` 0.25) is as it was. It stops at POINT B.
  *
  * Pure: nothing is kept, nothing is drawn. The corner readout reads it (C2, the naming line): the act's name in its title, the
@@ -68,21 +68,25 @@ export function actAt(f: number): Act {
   return at;
 }
 
-/** The slow clock's anchors: share of the cycle, age in years. Straight to the first, then by equal ratios between each two. */
+/** The slow clock's anchors: share of the cycle, age in years. None before the first; straight from it to the second (equal ratios can't start from 0), then by equal ratios between each two. */
 export const AGES: readonly (readonly [number, number])[] = [
-  [0, 0],
-  [0.02, 1_000],
+  [0.02, 0],
+  [0.025, 1],
   [0.08, 380_000],
   [0.2, 10e6],
   [0.25, 100e6],
 ];
 const DAWN = AGES[AGES.length - 1];
+/** Where the age starts (0 years): THE MAP. Before it, as from POINT B on, the clock has no years to count. */
+export const AGE_FROM = AGES[0][0];
+/** Years a whole share of the cycle over the straight first stretch. */
+const FIRST_RATE = AGES[1][1] / (AGES[1][0] - AGE_FROM);
 
-/** The universe's age at share `f`, in years: never falls; held from POINT B on. */
+/** The universe's age at share `f`, in years: 0 to THE MAP, never falls after; held from POINT B on. */
 export function yearsAt(f: number): number {
   const g = Math.min(Math.max(f, 0), STILL_FROM);
   if (g >= DAWN[0]) return DAWN[1] + (g - DAWN[0]) * YEARS_PER_CYCLE;
-  if (g <= AGES[1][0]) return (g / AGES[1][0]) * AGES[1][1];
+  if (g <= AGES[1][0]) return Math.max(0, g - AGE_FROM) * FIRST_RATE;
   for (let k = 1; k < AGES.length - 1; k += 1) {
     const [fa, ya] = AGES[k];
     const [fb, yb] = AGES[k + 1];
@@ -91,11 +95,11 @@ export function yearsAt(f: number): number {
   return DAWN[1];
 }
 
-/** The share of the cycle at which the universe is `years` old (the first, where the clock stands still at POINT B). */
+/** The share of the cycle at which the universe is `years` old (at 0, where the age starts; the first, where the clock stands still at POINT B). */
 export function fOfYears(years: number): number {
-  if (years <= 0) return 0;
+  if (years <= 0) return AGE_FROM;
   if (years >= DAWN[1]) return Math.min(STILL_FROM, DAWN[0] + (years - DAWN[1]) / YEARS_PER_CYCLE);
-  if (years <= AGES[1][1]) return (years / AGES[1][1]) * AGES[1][0];
+  if (years <= AGES[1][1]) return AGE_FROM + years / FIRST_RATE;
   for (let k = 1; k < AGES.length - 1; k += 1) {
     const [fa, ya] = AGES[k];
     const [fb, yb] = AGES[k + 1];
@@ -104,11 +108,11 @@ export function fOfYears(years: number): number {
   return DAWN[0];
 }
 
-/** Years a whole share of the cycle at `f` (the slope of `yearsAt`): 0 from POINT B on. */
+/** Years a whole share of the cycle at `f` (the slope of `yearsAt`): 0 before THE MAP and from POINT B on. */
 export function rateAt(f: number): number {
-  if (f >= STILL_FROM) return 0;
+  if (f < AGE_FROM || f >= STILL_FROM) return 0;
   if (f >= DAWN[0]) return YEARS_PER_CYCLE;
-  if (f < AGES[1][0]) return AGES[1][1] / AGES[1][0];
+  if (f < AGES[1][0]) return FIRST_RATE;
   return yearsAt(f) * slopeOf(f);
 }
 /** The log-slope of the stretch `f` lies in. */
@@ -229,3 +233,30 @@ export function ageWords(years: number): string {
   const whole = Math.floor(y);
   return `${whole} ${whole === 1 ? 'YEAR' : 'YEARS'}`;
 }
+
+/**
+ * NO SCALE (Luke, 2026-12-22): where the readouts give a measurement. From THAT IS THIS AND THIS IS THAT to THE MAP they give
+ * none, and from ONE HORIZON to THE MAP they say NO SCALE. Then one at a time: sizes as THE MAP begins, the age (still 0) a
+ * `step` of the cycle later (9 seconds of an hour's), the time a step after that, as the first year is out. Words only: the
+ * picture reads none of this. The one rule for the corner, SANDBOX's strip and HOME's panel.
+ */
+const fromOf = (id: ActId): number => ACTS.find((act) => act.id === id)?.from ?? 0;
+export const MEASURED = { goneFrom: fromOf('shrink'), noScaleFrom: fromOf('pinch'), sizeFrom: fromOf('dispersal'), step: 0.0025 };
+/** `rate`: what a second is worth; `time`: the clock, which also stops through POINT B. */
+export type Measures = { size: boolean; age: boolean; rate: boolean; time: boolean; noScale: boolean };
+export function measuresAt(f: number): Measures {
+  const { goneFrom, noScaleFrom, sizeFrom, step } = MEASURED;
+  const from = (at: number): boolean => f >= at && f < goneFrom;
+  const rate = from(sizeFrom + 2 * step);
+  return { size: from(sizeFrom), age: from(sizeFrom + step), rate, time: rate && f < STILL_FROM, noScale: f >= noScaleFrom || f < sizeFrom };
+}
+
+/** What stands where a measurement would be. */
+export const NO_MEASURE = '—';
+export const NO_SCALE = 'NO SCALE';
+
+/** The age at share `f` in words, or `—` where there is none to give. */
+export const ageAt = (f: number): string => (measuresAt(f).age ? ageWords(yearsAt(f)) : NO_MEASURE);
+
+/** A line with its distances and its years taken out: `VIEW 93 BILLION LY ACROSS` to `VIEW — ACROSS`. Counts and masses stay. */
+export const unmeasured = (line: string): string => line.replace(/\d[\d,.]*(?: (?:THOUSAND|MILLION|BILLION|TRILLION))? (?:LY|AU|LIGHT-YEARS|YEARS?)\b/g, NO_MEASURE);

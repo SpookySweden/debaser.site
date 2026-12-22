@@ -153,7 +153,7 @@ world.values = { readout: 'on', minutes: 60 };
 const atB = C.CYCLE_EPOCH + 24 * 60 * 60_000 + Math.round(0.88 * 60 * 60_000);
 const ageB = O.readoutAt(atB, 60, null).age;
 assert.ok(shown(atB).includes(`<div data-cyclical-clock="">TIME — · ${ageB} · E `), `at POINT B: TIME —, the age held (${ageB})`);
-assert.equal(O.readoutAt(atB + 0.05 * 60 * 60_000, 60, null).age, ageB, 'the age stands still from POINT B');
+assert.equal(O.readoutAt(atB + 0.03 * 60 * 60_000, 60, null).age, ageB, 'the age stands still through POINT B');
 
 // COSMOLOGY.md C2: a line being said, under the title, in its own fading class; nothing with READOUT off.
 {
@@ -248,7 +248,7 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     for (const [readings, want] of chartLines) assert.equal(O.whereLine(readings), want, `M8a: the line for ${JSON.stringify(readings.map((r) => [r.id, r.value, r.label ?? '']))}`);
     // And the component says it as it is.
     world.meters = chartLines[6][0];
-    assert.ok(shown(Date.UTC(2026, 11, 18)).includes(esc(chartLines[6][1])), 'M8a: the corner shows the SYSTEM line with its chart words');
+    assert.ok(shown(NOW).includes(esc(chartLines[6][1])), 'M8a: the corner shows the SYSTEM line with its chart words');
     world.meters = [];
   }
   // M2: quiet.ts reads the layout's own measure for the sun visited, not another's: a cluster member and a loner in one galaxy.
@@ -315,6 +315,23 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     assert.equal((html.match(/data-cyclical-width/g) ?? []).length, 1, `at ${share}: the width line once`);
     assert.ok(html.includes(where + tag), `at ${share}: "${words}", straight under the where line (${html.slice(html.indexOf('data-cyclical-where'), html.indexOf('data-cyclical-where') + 160)})`);
   }
+  // NO SCALE: the corner through the end and the start. Every measurement gone from THAT IS THIS (f 0.92), NO SCALE from ONE
+  // HORIZON to THE MAP, then the sizes, the age and the time back one at a time; what is not a measurement stays.
+  world.meters = [...strips, ...m({ scale: 0, 'view-ly': 93e9, place: 2, knot: 41, 'home-ly': 12e9, 'ruler-ly': 5 }).map((x) => ({ ...x, history: [] }))];
+  const rows = (share) => {
+    const html = shown(at(share));
+    const row = (name) => new RegExp(`<div data-cyclical-${name}="">([^<]*)</div>`).exec(html)?.[1] ?? null;
+    return [row('clock').replace(/ · E .*/, ''), row('where'), row('width'), /data-time-scale="">([^<]*)</.exec(html)[1], html.includes('data-cyclical-ruler')];
+  };
+  const VIEW = 'VIEW 93 BILLION LY ACROSS · IN KNOT 41 · HOME 12 BILLION LY';
+  const NONE = 'VIEW — ACROSS · IN KNOT 41 · HOME —';
+  const SECOND = '1 S = 28 MILLION YEARS';
+  assert.deepEqual(rows(0.9), ['TIME — · AGE 60.1 BILLION YEARS', VIEW, 'WIDTH 31 BILLION LIGHT-YEARS · POINT B', SECOND, true], 'POINT B: only the time has stopped');
+  assert.deepEqual(rows(0.93), ['TIME — · AGE —', NONE, 'WIDTH —', '1 S = —', false], 'THAT IS THIS: no measurement anywhere');
+  for (const share of [0.98, 0.999, 0.001, 0.019]) assert.deepEqual(rows(share), ['TIME — · AGE — · NO SCALE', NONE, 'WIDTH —', '1 S = —', false], `NO SCALE at ${share}`);
+  assert.deepEqual(rows(0.021), ['TIME — · AGE —', VIEW, 'WIDTH 3.1 BILLION LIGHT-YEARS · THE SPREAD', '1 S = —', true], 'THE MAP: first the sizes');
+  assert.deepEqual(rows(0.023), ['TIME — · AGE 0 YEARS', VIEW, 'WIDTH 3.4 BILLION LIGHT-YEARS · THE SPREAD', '1 S = —', true], 'then the age, from 0');
+  assert.deepEqual(rows(0.026).slice(0, 2).concat(rows(0.026)[3]), ['TIME 01:33 · AGE 1 YEAR', VIEW, SECOND], 'then the time');
   world.meters = [...strips, ...m({ scale: 1, 'galaxy-ly': 9e4 }).map((x) => ({ ...x, history: [] }))];
   assert.ok(!shown(at(0.25)).includes('data-cyclical-width'), 'inside a galaxy: no width line');
   world.meters = strips;

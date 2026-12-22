@@ -1,5 +1,5 @@
-import { actAt, ageWords, yearsAt } from './cosmology';
-import { CYCLE_EPOCH, CYCLE_MINUTES, STILL_FROM, cycleAt } from './cycle';
+import { actAt, ageAt, measuresAt, NO_MEASURE, NO_SCALE, unmeasured } from './cosmology';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt } from './cycle';
 import { STAGES, wordsOf } from './fate';
 import { widthLine } from './width-words';
 import { galaxyWords, systemWords } from './chart-lines';
@@ -23,13 +23,13 @@ export const STRIPS = [
 export type ReadoutLines = {
   /** `CYCLICAL OMEGA · CYCLE 7 · COSMIC DAWN`: the main timeline's act (the first pane's, with PARALLEL on; COSMOLOGY.md C2). */
   title: string;
-  /** `TIME 34:12` into the cycle; `TIME —` while the universe holds still (POINT B, and the zoom after it). */
+  /** `TIME 34:12` into the cycle; `TIME —` from POINT B until the time comes back in THE MAP (`cosmology.ts` `measuresAt`). */
   clock: string;
   /** Each strip as a label and a text-cell bar, `■■■··`; empty cells until the sky's thread has said its numbers. */
   strips: { id: string; label: string; short: string; bar: string; value: number | null }[];
-  /** `AGE 13.1 MILLION YEARS`: the universe's age on the slow clock (`cosmology.ts`), held from POINT B. */
+  /** `AGE 13.1 MILLION YEARS`: the universe's age on the slow clock (`cosmology.ts`), held through POINT B; `AGE —` while there is none. */
   age: string;
-  /** The label's second line (push 4b; the age since C2): `TIME 34:12 · AGE 9.0 BILLION YEARS · E ■■··· P ■■■·· F ■····`. */
+  /** The label's second line (push 4b; the age since C2): `TIME 34:12 · AGE 9.0 BILLION YEARS · E ■■··· P ■■■·· F ■····`; with `NO SCALE` before the strips from ONE HORIZON to THE MAP. */
   status: string;
   /**
    * With PARALLEL on (push 4), each pane's own line, `CYCLE 7 · COSMIC DAWN`, first pane first. The first pane is the main
@@ -69,10 +69,10 @@ export function readoutAt(
 ): ReadoutLines {
   const { n, f } = cycleAt(nowMs, minutes);
   const length = Math.max(CYCLE_MINUTES.least, Math.min(CYCLE_MINUTES.most, minutes)) * 60_000;
-  const still = f >= STILL_FROM;
+  const { time, noScale } = measuresAt(f);
   // From whole milliseconds, not `f` (19:48 times a fraction came out 19:47.999 and read 19:47).
-  const clock = still ? 'TIME —' : `TIME ${clockOf(nowMs - CYCLE_EPOCH - n * length)}`;
-  const age = `AGE ${ageWords(yearsAt(f))}`;
+  const clock = `TIME ${time ? clockOf(nowMs - CYCLE_EPOCH - n * length) : NO_MEASURE}`;
+  const age = `AGE ${ageAt(f)}`;
   const strips = STRIPS.map(({ id, label, short }) => {
     const meter = meters?.find((m) => m.id === id);
     const value = meter === undefined ? null : meter.value;
@@ -83,7 +83,7 @@ export function readoutAt(
     clock,
     age,
     strips,
-    status: `${clock} · ${age} · ${strips.map((s) => `${s.short} ${s.bar}`).join(' ')}`,
+    status: `${clock} · ${age} · ${noScale ? `${NO_SCALE} · ` : ''}${strips.map((s) => `${s.short} ${s.bar}`).join(' ')}`,
     panes:
       panes > 1
         ? Array.from({ length: panes }, (_, i) => {
@@ -284,8 +284,13 @@ export function widthReadout(nowMs: number, minutes: number, meters: readonly { 
   return widthLine(cycleAt(nowMs, minutes).f);
 }
 
-/** The line for the scale in view, or null when a reading it needs has not come. */
-export function whereLine(meters: readonly { id: string; value: number; label?: string }[]): string | null {
+/** The line for the scale in view, or null when a reading it needs has not come. `sized` false (`measuresAt`'s size): its distances read `—`. */
+export function whereLine(meters: readonly { id: string; value: number; label?: string }[], sized = true): string | null {
+  const line = whereNow(meters);
+  return line === null || sized ? line : unmeasured(line);
+}
+
+function whereNow(meters: readonly { id: string; value: number; label?: string }[]): string | null {
   const of = (id: string): number | null => {
     const value = meters.find((meter) => meter.id === id)?.value;
     return value === undefined || !Number.isFinite(value) ? null : value;

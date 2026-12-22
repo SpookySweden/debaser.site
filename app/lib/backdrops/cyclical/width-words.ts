@@ -1,5 +1,5 @@
 import { RESCALE_FROM, SPREAD_TO, STILL_FROM } from './cycle';
-import { WIDTH, widthAt } from './cosmology';
+import { measuresAt, NO_MEASURE, WIDTH, widthAt } from './cosmology';
 
 /**
  * GL6 words: the universe's true width, said in the corner readout's style (GALAXY-LIFE section 6.2, OUT AND BACK). Pure: no
@@ -51,8 +51,9 @@ export function billions(ly: number): string {
   return `${b >= 9.95 ? String(Math.round(b)) : b.toFixed(1)} BILLION`;
 }
 
-/** The corner line: `WIDTH 61 BILLION LIGHT-YEARS · SPREADING OUT`. */
+/** The corner line: `WIDTH 61 BILLION LIGHT-YEARS · SPREADING OUT`; `WIDTH —` where there is nothing to measure against (`measuresAt`). */
 export function widthLine(f: number): string {
+  if (!measuresAt(clamp01(f)).size) return `WIDTH ${NO_MEASURE}`;
   return `WIDTH ${billions(widthLy(f))} LIGHT-YEARS · ${widthWord(f)}`;
 }
 
