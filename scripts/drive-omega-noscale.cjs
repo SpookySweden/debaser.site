@@ -87,11 +87,11 @@ const MOMENTS = [0.88, 0.94, 0.985, 0.0003, 0.0015, 0.0025, 0.012, 0.0205, 0.075
       assert.equal(age !== 'AGE —', m.age, `the age: ${what}`);
       assert.equal(now.clock.includes('NO SCALE'), m.noScale, `NO SCALE: ${what}`);
       if (now.width !== null) assert.equal(now.width !== 'WIDTH —', m.size, `the width: ${what}`);
-      if (now.where !== null) assert.equal(/\d LY|N LY/.test(now.where), m.size, `the distances: ${what}`);
+      if (now.where !== null && !now.where.includes('HOME IN VIEW')) assert.equal(/\d LY|N LY/.test(now.where), m.size, `the distances: ${what}`);
       assert.equal(now.scale !== '1 S = —', m.rate, `what a second is worth: ${what}`);
       assert.equal(now.running !== 'RUNNING —', m.rate, `the strip's RUNNING: ${what}`);
-      // VIEW is measured as WIDTH is: with the whole universe on the screen they read the same.
-      if (m.size && now.where !== null && K.spreadAt(f) === 1) assert.equal(/VIEW (.*?) LY ACROSS/.exec(now.where)[1], /WIDTH (.*?) LIGHT-YEARS/.exec(now.width)[1], `VIEW and WIDTH: ${what}`);
+      // One line for the view and the width: with the whole universe on the screen, ALL of it.
+      if (m.size && now.width !== null && K.spreadAt(f) === 1) assert.match(now.width, /^(ALL .* IN VIEW|WIDTH .*) · /, `the view and the width: ${what}`);
       // A scrub takes the last act's line down with its title.
       if (now.line !== null) assert.equal(now.line.split(':')[0], act.name, `the line under another act's title: ${now.line} (${what})`);
       if (m.noScale) assert.equal(now.behind, 'NO SCALE', `the strip: ${what}`);

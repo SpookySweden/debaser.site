@@ -128,10 +128,10 @@ export const DYES = [
 /** A dye from a palette, or white where the palette lacks it (a check's palette, a token since renamed). */
 export const dye = (palette: Palette, name: (typeof DYES)[number]): number => palette[name] ?? pixel(255, 255, 255);
 
-/** A token's value (`#rrggbb`) as a pixel; null when it isn't one. */
+/** A token's value as a pixel; null when it isn't one. `#rrggbb`, or `#rgb`: the build shortens `#ffffff` to `#fff` and `#000000` to `#000`. */
 export function pixelFromHex(value: string): number | null {
-  const hex = /^#?([0-9a-f]{6})$/i.exec(value.trim());
+  const hex = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(value.trim());
   if (hex === null) return null;
-  const n = parseInt(hex[1], 16);
+  const n = parseInt(hex[1].length === 3 ? hex[1].replace(/./g, '$&$&') : hex[1], 16);
   return pixel((n >>> 16) & 255, (n >>> 8) & 255, n & 255);
 }

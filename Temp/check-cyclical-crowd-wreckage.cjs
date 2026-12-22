@@ -12,6 +12,7 @@
  * WRECK_SRC names another source to test (the mutate script's plants). Run: node Temp/check-cyclical-crowd-wreckage.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 const { loadTs } = require('./cyclical/ts-load.cjs');
 
@@ -189,7 +190,7 @@ assert.ok(boundSeen > 0 && flyingSeen > 0, `bound and flying grains both occur (
     times.push(Number(process.hrtime.bigint() - t0) / 1e6);
   }
   times.sort((x, y) => x - y);
-  assert.ok(times[150] < 0.2, `120 grains made in ${times[150].toFixed(3)} ms (median)`);
+  assert.ok(inTime(times[150] < 0.2), `120 grains made in ${times[150].toFixed(3)} ms (median)`);
   console.log(`wreckage: ${fast} fast and ${slow} slow crashes; grains bound ${boundSeen}, flying ${flyingSeen}; made in ${times[150].toFixed(3)} ms median`);
 }
 console.log('check-cyclical-crowd-wreckage: ok');

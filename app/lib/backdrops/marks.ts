@@ -16,6 +16,8 @@ export type MarkOut = {
   looked: boolean;
   /** Galaxy seconds since the crash (past) or until it (coming, negative). */
   ago: number;
+  /** On a clock of your own: the same in world seconds on that clock, said instead (it stands with the clock, so the page doesn't count it on). */
+  world?: number;
   /** The lighter body's words, then the heavier's. */
   words: [string, string];
   fast: boolean;
@@ -29,7 +31,7 @@ export type MarkOut = {
   sys?: number;
   all?: number;
   /** X4's web: a galaxy a great hole takes (or took) within two minutes of the real clock: real seconds until it (past, negative), the years of the cycle's story, the knot and the kind of galaxy. */
-  web?: { left: number; years: number; knot: string; kind: string };
+  web?: { left: number; years: number; knot: string; kind: string; world?: number };
 };
 
 const LARGE: readonly [number, string][] = [[1e9, 'BILLION'], [1e6, 'MILLION'], [1e3, 'THOUSAND']];
@@ -42,9 +44,10 @@ export function yearsWords(years: number): string {
 }
 
 /** A web mark's words, `since` real seconds after it came: `IN 1:07 (310 MILLION YEARS)`, then whose hole and what it takes. */
-export function webWords(w: NonNullable<MarkOut['web']>, since: number, world = false): string[] {
-  // (A slow pace: the shared clock's countdown is not this reader's, so the world's own years alone.)
-  if (world) return [w.left > 0 ? `IN ${yearsWords(w.years)}` : `${yearsWords(w.years)} AGO`, `${w.knot} ${w.left > 0 ? 'TAKES' : 'TOOK'} A ${w.kind}`, 'CLICK TO DIVE THERE'];
+export function webWords(w: NonNullable<MarkOut['web']>, since: number, world = w.world !== undefined): string[] {
+  // (On your own clock the shared clock's countdown is not yours: the world time alone.)
+  const own = w.world === undefined ? yearsWords(w.years) : spanWords(w.world);
+  if (world) return [w.left > 0 ? `IN ${own}` : `${own} AGO`, `${w.knot} ${w.left > 0 ? 'TAKES' : 'TOOK'} A ${w.kind}`, 'CLICK TO DIVE THERE'];
   const left = w.left - since;
   const s = Math.max(0, Math.floor(Math.abs(left)));
   const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -99,9 +102,9 @@ export function fatedWords(f: NonNullable<MarkOut['fated']>, since: number): str
   const left = f.left - since;
   const s = Math.max(0, Math.floor(Math.abs(left)));
   const clock = s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  // (A slow pace: the world time until it, which is what this reader would wait.)
-  const slow = f.world === undefined ? null : f.world > 0 ? `IN ${spanWords(f.world)}` : `${spanWords(f.world)} AGO`;
-  const when = slow ?? (left > 0 ? `IN ${clock} (${s} DAYS)` : `${clock} AGO (${s} DAYS)`);
+  // (Your own clock: the world time until it, which is what your clock will have run when it happens.)
+  const own = f.world === undefined ? null : f.world > 0 ? `IN ${spanWords(f.world)}` : `${spanWords(f.world)} AGO`;
+  const when = own ?? (left > 0 ? `IN ${clock} (${s} DAYS)` : `${clock} AGO (${s} DAYS)`);
   const how = f.stopped === 0 ? ['YOU STOPPED IT'] : f.stopped === 1 ? ['SPARED, IT WAS ALREADY YOURS'] : [];
   return [`FATED · ${when}`, f.what, ...how];
 }
@@ -110,8 +113,6 @@ export type Marks = {
   mode: 'smart' | 'all' | 'off';
   /** Galaxy seconds a real second. */
   rate: number;
-  /** SANDBOX slower than 1 HOUR/S: the words give world time (a galaxy second is a world hour), not the wait on the shared clock. */
-  world?: boolean;
   marks: MarkOut[];
   /** Screen pixels a cell, and the page's clock (ms) when it came: the hover's time ticks on from there. */
   cell: number;
@@ -127,9 +128,9 @@ const isMode = (v: unknown): v is Marks['mode'] => v === 'smart' || v === 'all' 
 
 /** What the sky sent, kept (null, or anything that is not marks, clears them). */
 export function setBackdropMarks(next: unknown, cell: number): void {
-  const raw = next as { mode?: unknown; rate?: unknown; world?: unknown; marks?: unknown } | null;
+  const raw = next as { mode?: unknown; rate?: unknown; marks?: unknown } | null;
   const ok = raw !== null && typeof raw === 'object' && isMode(raw.mode) && typeof raw.rate === 'number' && Array.isArray(raw.marks);
-  const marks: Marks | null = ok ? { mode: raw.mode as Marks['mode'], rate: raw.rate as number, world: raw.world === true, marks: raw.marks as MarkOut[], cell, at: performance.now() } : null;
+  const marks: Marks | null = ok ? { mode: raw.mode as Marks['mode'], rate: raw.rate as number, marks: raw.marks as MarkOut[], cell, at: performance.now() } : null;
   if (marks === null && current === null) return;
   current = marks;
   for (const listener of listeners) listener();
@@ -150,6 +151,12 @@ export function spanWords(seconds: number): string {
   if (s < 86_400 * 90) return `${Math.floor(s / 86_400)} D ${Math.floor((s % 86_400) / 3600)} H`;
   if (s >= 1_000 * YEAR_S) return yearsWords(s / YEAR_S);
   return `${(s / YEAR_S).toFixed(s < YEAR_S * 10 ? 2 : 0)} YEARS`;
+}
+
+/** When any other crash is, `since` real seconds after it came: `CRASH IN 12 S`, `CRASH 3 H 5 MIN AGO`. */
+export function crashWhen(m: MarkOut, rate: number, since: number): string {
+  const ago = m.world ?? m.ago + rate * since;
+  return m.soon ? `CRASH IN ${m.about === true ? 'ABOUT ' : ''}${spanWords(Math.max(0, -ago))}` : `CRASH ${spanWords(ago)} AGO`;
 }
 
 /** The word a mark's click sends the sky, then the mark's key (X3). */
