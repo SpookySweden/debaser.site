@@ -47,8 +47,8 @@ const ok = (cond, what) => {
   }
   // Where the corner has no measurement to give, nor has the panel.
   ok(HA.momentWords(0.95) === `${CO.actAt(0.95).name} · AGE —`, `1: no age from THAT IS THIS (${HA.momentWords(0.95)})`);
-  ok(HA.momentWords(0.99) === `${CO.actAt(0.99).name} · NO SCALE` && HA.momentWords(0.01) === `${CO.actAt(0.01).name} · NO SCALE`, `1: NO SCALE from ONE HORIZON to THE MAP (${HA.momentWords(0.99)}; ${HA.momentWords(0.01)})`);
-  ok(HA.previewLine(0.99, 0.5) === 'PREVIEW · NO SCALE' && HA.previewLine(0.021, 0.5) === 'PREVIEW · AGE —', `1: the preview too (${HA.previewLine(0.99, 0.5)}; ${HA.previewLine(0.021, 0.5)})`);
+  ok(HA.momentWords(0.99) === `${CO.actAt(0.99).name} · NO SCALE` && HA.momentWords(0.01) === `${CO.actAt(0.01).name} · ${CO.ageAt(0.01)} IN`, `1: NO SCALE from ONE HORIZON to the turn, and the age again after it (${HA.momentWords(0.99)}; ${HA.momentWords(0.01)})`);
+  ok(HA.previewLine(0.99, 0.5) === 'PREVIEW · NO SCALE' && HA.previewLine(0.95, 0.5) === 'PREVIEW · AGE —', `1: the preview too (${HA.previewLine(0.99, 0.5)}; ${HA.previewLine(0.95, 0.5)})`);
   const first = HA.homeLines(readings, 0.5)[0].text;
   ok(first === 'HOME · A SPIRAL OF 4 ARMS · 287 SUNS CHARTED', `1: the shape line (${first})`);
   ok(HA.homeLines(readings, 0.5).some((line) => line.text === `ITS HEART: ${PL.heartWords(6.6e8)}, GROWING`), '1: the heart line, growing at half');

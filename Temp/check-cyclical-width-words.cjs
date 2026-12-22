@@ -6,7 +6,7 @@
  *      change only at f 0.08, 0.58, just past 0.62, 0.85, 0.92 (swept over 0..1 in steps of 0.0005, every change listed);
  *   4. no NaN or Infinity anywhere in 0..1 (ends, and odd inputs NaN, +-Infinity, out of range, are harmless), in the line too;
  *   5. width monotone up to f 0.6 and down after it (in LY, over the sweep);
- *   6. the line carries the word and the number where there is a size to give (`measuresAt`: from f 0.02 to 0.92) and is `WIDTH —` elsewhere, never "NaN"/"undefined"; the input is not touched; no clock and no random.
+ *   6. the line carries the word and the number where there is a size to give (`measuresAt`: to f 0.92) and is `WIDTH —` elsewhere, never "NaN"/"undefined"; the input is not touched; no clock and no random.
  * WIDTHWORDS_SRC names another source to test (Temp/cyclical/mutate-width-words.cjs's plants).
  * Modules are transpiled in memory. Run: node Temp/check-cyclical-width-words.cjs
  */
@@ -62,11 +62,12 @@ for (let k = 0; k <= N; k += 1) {
   const f = k * STEP;
   const ly = W.widthLy(f);
   assert.ok(Number.isFinite(ly) && ly > 0, `width finite and positive at f ${f}: ${ly}`);
-  assert.ok(Math.abs(ly - POINT_B_LY * C.widthAt(f)) <= 1e-6 * ly, `LY is 31e9 x widthAt at f ${f}: ${ly}`);
+  if (f >= 0.004) assert.ok(Math.abs(ly - POINT_B_LY * C.widthAt(f)) <= 1e-6 * ly, `LY is 31e9 x widthAt at f ${f}: ${ly}`);
+  else assert.ok(ly < POINT_B_LY * C.widthAt(f), `racing up to it through the flight out (f ${f}: ${ly})`);
   const word = W.widthWord(f);
   assert.ok(typeof word === 'string' && word.length > 0, `a word at f ${f}`);
   const line = W.widthLine(f);
-  assert.ok(typeof line === 'string' && !/NaN|undefined|Infinity/.test(line) && (f >= 0.02 - 1e-9 && f < 0.92 - 1e-9 ? line.includes(word) : line === 'WIDTH —'), `line at f ${f}: ${line}`);
+  assert.ok(typeof line === 'string' && !/NaN|undefined|Infinity/.test(line) && (f < 0.92 - 1e-9 ? line.includes(word) : line === 'WIDTH —'), `line at f ${f}: ${line}`);
   if (word !== prevWord) changes.push([f, word]);
   prevWord = word;
   // 5. monotone: up to 0.6, down after (never the wrong way, to rounding).
@@ -119,8 +120,10 @@ assert.equal(W.widthLy(NaN), W.widthLy(0));
 assert.equal(W.widthWord(-Infinity), 'THE SPREAD');
 assert.equal(W.widthWord(Infinity), 'THE SPREAD'); // not finite: the start
 assert.equal(W.widthWord(1.5), 'THE SHRINK'); // out of range: clamped
-assert.ok(Math.abs(bil(0) - 31 / 16) < 0.01, `f 0 is the zoomed-in start, 1/16 of POINT B: ${bil(0)}`);
-assert.ok(Math.abs(bil(1) - 31 / 16) < 0.01, `f 1 is the same: ${bil(1)}`);
+assert.equal(W.widthLy(0), 1, 'f 0 is one light-year');
+assert.ok(Math.abs(W.widthLy(0.004 - 1e-12) / W.widthLy(0.004) - 1) < 1e-6 && Math.abs(bil(0.004) - 1.977) < 0.001, `the race ends, with no step, near 1/16 of POINT B (${bil(0.004)})`);
+assert.deepEqual([1, 12, 4_321, 26_400, 3.96e6, 61.4e6, 3.1e9, 93e9].map(W.widthFigure), ['1', '12', '4,300', '26,000', '4.0 MILLION', '61 MILLION', '3.1 BILLION', '93 BILLION'], 'the figures');
+assert.ok(Math.abs(bil(1) - 31 / 16) < 0.01, `f 1 is 1/16 of POINT B: ${bil(1)}`);
 
 // 6. Widest really is at 0.6 (not 0.5) and nowhere wider.
 let widest = 0;

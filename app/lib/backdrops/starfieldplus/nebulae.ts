@@ -18,6 +18,10 @@ import { seeded, type Camera } from './universe';
 import { lobesOf, WISPS as NEAR, type Wisps } from './wisps';
 import { GASLIGHT as GL, lightAt, newNovaAt, newSunLight, newSunSet, novaAt, pickSuns, type Novas } from './gaslight';
 import { flowAt, newFlow, wakeClearAt, type Wake } from './gasflow';
+import { cloudSeen, GAS, looking, newbornInk, wispSeen } from '../seeing/looking';
+import { eyeOf } from '../seeing/layers';
+
+import { awayBy, farNow } from './faraway';
 
 type DyeName = (typeof DYES)[number];
 
@@ -511,7 +515,7 @@ function goOn(room: number): boolean {
   laid = laying;
   lastSpent = making.spent + looked;
   if (making.broad) layBroad();
-  if (look.sun !== undefined && look.sun !== null) layBloom(w, h, camera, look.sun);
+  if (look.sun !== undefined && look.sun !== null && looking() === null) layBloom(w, h, camera, look.sun);
   // From outside they sink to a stain in the arms, whose stars always show over them; and from within one the stars show through.
   starsShow = making.shows;
   stain = far;
@@ -623,10 +627,34 @@ export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number, f
 }
 
 /**
+ * NIGHT SKY (`./faraway.ts`): the clouds drawn away with everything far. A cloud is a soft thing of no one size, so it draws off by
+ * the root here rather than the whole way: the great ones are left as small soft patches. The same list while nothing has moved.
+ */
+const CLOUD_OFF = 0.42;
+const offNow = { from: null as readonly Cloud[] | null, along: 0, x: 0, y: 0, z: 0, list: [] as readonly Cloud[] };
+export function drawnOff(clouds: readonly Cloud[], camera: Camera): readonly Cloud[] {
+  const { along } = farNow;
+  if (along <= 0) return clouds;
+  // (From where the camera was when they were last moved, till it has gone far enough to tell: they are kept while it stands.)
+  if (offNow.from === clouds && offNow.along === along && Math.hypot(camera.x - offNow.x, camera.y - offNow.y, camera.z - offNow.z) < 2) return offNow.list;
+  const { x, y, z } = camera;
+  const moved = (c: Cloud): Cloud => {
+    const off = Math.hypot(c.x - x, c.y - y, c.z - z);
+    const by = awayBy(along, off) ** CLOUD_OFF;
+    // (The one you are in, or by the edge of: by how far in, so none comes or goes at a line.)
+    const left = c.kind === 'dark' ? Math.max(0, 1 - 3 * along) : 1 - along * (1 - smooth(c.r, c.r * 1.3, off));
+    return { ...c, strength: (c.strength ?? 1) * left, x: x + (c.x - x) * by, y: y + (c.y - y) * by, z: z + (c.z - z) * by };
+  };
+  Object.assign(offNow, { from: clouds, along, x, y, z, list: clouds.map(moved).filter((c) => (c.strength as number) > 0) });
+  return offNow.list;
+}
+
+/**
  * A galaxy's clouds, drawn on what is drawn so far (the far stars, the band, the body): lit ones on the empty cells, dark ones
  * over everything. Says nothing; `CLOUDS_DREW` has what it did.
  */
-export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Camera, clouds: readonly Cloud[], look: CloudLook): void {
+export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Camera, near: readonly Cloud[], look: CloudLook): void {
+  const clouds = drawnOff(near, camera);
   CLOUDS_DREW.samples = CLOUDS_DREW.clouds = CLOUDS_DREW.cells = CLOUDS_DREW.blotted = CLOUDS_DREW.flowed = 0;
   CLOUDS_DREW.kept = false;
   if (look.owner !== undefined && look.owner !== remembered) {
@@ -738,6 +766,7 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     }
   }
   blit(pixels, w, h, look.ground, moved === 'moved');
+  gasNow = true;
   for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain) * p.show);
 }
 
@@ -818,6 +847,8 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
   const wall = 1 + 0.5 * about + 1.2 * (1 - smooth(0.1, 0.45, p.away / cloud.r));
   const thin = 1 - (1 - WITHIN) * inside;
   const dark = cloud.kind === 'dark';
+  const layer = looking();
+  const eye = layer === null ? null : eyeOf(layer, look.palette);
   // Half its light lost across the galaxy; from outside, counted from the galaxy's near edge.
   const outside = Math.max(0, Math.hypot(camera.x, camera.y, camera.z) - look.radius);
   const light = held * Math.max(0.25, 1 - (0.6 * Math.max(0, p.away - cloud.r - outside)) / (1.2 * look.radius)) * (1 - 0.2 * inside);
@@ -1039,6 +1070,36 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       above[i] = up + (dense - up) * 0.45;
       if (dense <= 0.01) continue;
       const at = j * gw + i;
+      if (layer !== null) {
+        // FOUR WAYS OF SEEING: what is here, said once (`../seeing/matter.ts`), and what the layer makes of it.
+        GAS.dense = Math.min(1.2, dense * gain);
+        GAS.lump = lump;
+        GAS.wisp = wisp;
+        GAS.facing = facing;
+        GAS.edge = edge;
+        GAS.near = 1 / (1 + off2 * perHot);
+        GAS.hot = within < 0 || look.suns === undefined ? 0.95 : look.suns[within].heat;
+        GAS.inside = inside;
+        GAS.far = far;
+        const seen = cloudSeen(eye!, cloud.kind, light);
+        const keep = (seen.passR + seen.passG + seen.passB) / 3;
+        if (!dark && look.novas !== undefined && look.novas !== null && look.novas.list.length > 0) {
+          // (A nova's shell brightens the gas as it passes, and its light stays on it a while, whatever it is seen through.)
+          novaAt(look.novas, camera.x + deep * dx, camera.y + deep * dy, camera.z + deep * dz, novaHere);
+          const lift = novaHere.boost;
+          const white = Math.max(seen.r, seen.g, seen.b);
+          seen.r = (seen.r + (white - seen.r) * novaHere.white) * lift;
+          seen.g = (seen.g + (white - seen.g) * novaHere.white) * lift;
+          seen.b = (seen.b + (white - seen.b) * novaHere.white) * lift;
+        }
+        red[at] = red[at] * seen.passR + seen.r;
+        green[at] = green[at] * seen.passG + seen.g;
+        blue[at] = blue[at] * seen.passB + seen.b;
+        pass[at] *= keep;
+        nears[at] = nears[at] * keep + (1 - keep) / deep;
+        blot[at] = 1 - (1 - blot[at]) * keep;
+        continue;
+      }
       if (dark) {
         const shade = smooth(0.12, 0.42, dense) * Math.min(1, gain) * held * (1 - far);
         // The faintest rust where the galaxy's middle lights it, so it has a shape even on an empty sky.
@@ -1352,6 +1413,23 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, moved:
 }
 
 /** A lit cloud's newborn stars: single cells, hot and pale, close together at its heart. */
+/** FOUR WAYS OF SEEING: how much of a sun's light, `away` off and seen at this cell, comes through the gas in front of it (1: none is, or no layer is on). */
+export function veilAt(sx: number, sy: number, away: number): number {
+  if (looking() === null || !gasNow) return 1;
+  const across = Math.round(sx / GRID);
+  const down = Math.round(sy / GRID);
+  if (!(across >= 0 && across < fineGas.gw && down >= 0 && down < fineGas.gh)) return 1;
+  const n = down * fineGas.gw + across;
+  // (Gas about as far off as the sun is half in front of it.)
+  const front = smooth(0.75, 1.15, away * nearness[n]);
+  return 1 - (hides[n] / 255) * front;
+}
+/** Whether this picture has gas laid that a sun may be behind (`drawClouds` says so; `noGas` before it, for a picture with none). */
+let gasNow = false;
+export const noGas = (): void => {
+  gasNow = false;
+};
+
 function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, p: Placed, look: CloudLook, held: number): void {
   if (held < 0.05) return;
   const { cloud } = p;
@@ -1368,6 +1446,17 @@ function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, 
     if (x < 1 || x >= w - 1 || y < 1 || y >= h - 1) continue;
     const tone = cloud.stars[n + 3];
     const flicker = 0.85 + 0.15 * Math.sin(look.clock * (0.8 + tone * 2) + tone * 40);
+    const layer = looking();
+    if (layer !== null) {
+      const shine = (0.35 + 0.65 * tone) * flicker * light * veilAt(x, y, Math.hypot(right, up, ahead));
+      if (shine <= 0.2) continue;
+      const star = newbornInk(layer, look.palette, tone);
+      const at = y * w + x;
+      pixels[at] = mix(pixels[at] === 0 ? look.ground : pixels[at], star, layer === 'heat' ? 1 : shine);
+      // (HEAT's are the brightest things in the wall, so they have the telescope's cross.)
+      if (layer === 'heat') for (const arm of [at - 1, at + 1, at - w, at + w]) pixels[arm] = mix(pixels[arm] === 0 ? look.ground : pixels[arm], star, 0.35 + 0.4 * shine);
+      continue;
+    }
     pixels[y * w + x] = mix(look.ground, mix(ink, white, 0.35 + 0.65 * tone), (0.5 + 0.5 * tone) * flicker * light);
   }
 }
@@ -1418,7 +1507,9 @@ export function wispInk(clouds: readonly Cloud[], x: number, y: number, z: numbe
     const away = Math.hypot(x - cloud.x, y - cloud.y, z - cloud.z) / cloud.r;
     if (away < nearest) [best, nearest] = [cloud, away];
   }
+  const layer = looking();
   if (best !== null) {
+    if (layer !== null) return wispSeen(layer, look.palette, best.kind === 'blue' ? 'blue' : 'lit', 0);
     if (look.colours === 'rainbow') return mix(wheel(best.hues[0]), dye(look.palette, best.inks[0]), 0.5);
     if (look.colours === 'warm') return dye(look.palette, 'tangerine');
     if (look.colours === 'white') return dye(look.palette, 'ash');
@@ -1435,8 +1526,9 @@ export function wispInk(clouds: readonly Cloud[], x: number, y: number, z: numbe
       const d2 = dx * dx + (sun.y - y) * (sun.y - y) + dz * dz;
       if (d2 < near2 && look.sunColour(n) !== 0) [k, near2] = [n, d2];
     }
-    if (k >= 0) return look.sunColour(k);
+    if (k >= 0) return layer !== null ? wispSeen(layer, look.palette, 'blue', look.sunColour(k)) : look.sunColour(k);
   }
+  if (layer !== null) return wispSeen(layer, look.palette, 'lit', 0);
   return look.colours === 'white' ? dye(look.palette, 'ash') : look.colours === 'warm' ? dye(look.palette, 'coral') : dye(look.palette, 'orchid');
 }
 
@@ -1465,7 +1557,8 @@ export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Cam
     const wisp = wisps.list[i];
     // LIVING SKY part 8: round a heart there is no still cloud (`heartveil.ts`); it fades as it comes to that reach, so none vanishes.
     const hush = look.hush;
-    const light = hush ? wisp.light * smooth(hush.to, hush.from, Math.hypot(wisp.x - hush.x, wisp.y - hush.y, wisp.z - hush.z)) : wisp.light;
+    const light = (1 - farNow.along) * (hush ? wisp.light * smooth(hush.to, hush.from, Math.hypot(wisp.x - hush.x, wisp.y - hush.y, wisp.z - hush.z)) : wisp.light);
+    // (NIGHT SKY: the near gas goes too, as you come down to a star.)
     if (light <= 0.0005 || wisp.ink === 0) continue;
     const cx = wisp.x - camera.x;
     const cy = wisp.y - camera.y;
