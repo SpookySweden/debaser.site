@@ -339,7 +339,7 @@ const bad = (what, first) => {
 };
 {
   const PX = require(path.join(OUT, 'starfieldplus/universe.js'));
-  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 4)) for (const [px, py] of [[240, 135], [330, 170]]) {
+  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 7)) for (const [px, py] of [[240, 135], [330, 170]]) { // (seven of each moment, not four: in the universe of K1, ONE LIFE, fewer of them have a star beyond the heart under the pointer)
     const go = journey(at);
     if (!enter(go, dot, 5)) continue;
     for (let n = 0; n < 48; n += 1) go.step();
