@@ -725,7 +725,6 @@ for (const dot of others(0.3, ['spiral', 'giant', 'dwarf'], 4)) for (const how o
     }
     for (let k = 0; k < 260 && state.rung !== 'cosmos'; k += 1) { go.act('wheel-out'); go.step(); go.step(); go.step(); if (k % 4 === 3) for (let n = 0; n < 24; n += 1) go.step(); }
     if (state.rung !== 'cosmos') bad('15. a star marked, rolled out and out and never got to the web', `galaxy ${dot}, after ${story.slice(-6).join(', ')}`);
-    if (ML.markNow(state).star >= 0 && (go.step(), ML.markNow(state).star >= 0)) told.left = (told.left ?? 0) + 1;
   });
 }
 

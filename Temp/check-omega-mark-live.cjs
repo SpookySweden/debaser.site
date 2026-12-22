@@ -32,6 +32,8 @@ const PLANTS = {
   'no cap on what comes near': [3, [/if \(may\(want\)\)/, 'if (true)'], [/\(0, mark_go_1\.stepT\)\(go\.leg, go\.t, ([^;]*)\);/, 'go.goal > go.t ? Math.min(go.goal, go.t + 0.4) : Math.max(go.goal, go.t - 0.4);']],
   'the way goes through a sun': [3, [/go\.round = roundsOf\([^;]*;/, 'go.round = [];']],
   'let go, it goes back by itself': [5, [/if \(live\.back\)/, 'if (true)']],
+  'a turn left on the next flight': [7, [/if \(live\.aside !== null && galaxy\.visit !== live\.left\)/, 'if (false)'], 'hands'],
+  'a comet overwritten': [7, [/\(0, fated_hookup_1\.fatedFollowing\)\(galaxy\) \|\| /, ''], 'hands'],
   'words off the edge': [8, [/const x0 = [^;]*;/, 'const x0 = right;']],
   'the arrow on the wrong side': [8, [/\[ax \/ l, ay \/ l\]/, '[-ax / l, -ay / l]']],
   'a light left dim': [9, [/Math\.max\(exports\.MARK_LIVE\.light, now\.light\)/, 'now.light * 0.7']],
@@ -49,7 +51,7 @@ if (process.argv.includes('--plants')) {
     if (name === undefined) return Promise.resolve();
     return new Promise((done) => {
       let said = '';
-      const child = spawn(process.execPath, [__filename], { env: { ...process.env, OMEGA_MARK_PLANT: name, OMEGA_MARK_ONLY: PARTS[PLANTS[name][0]] } });
+      const child = spawn(process.execPath, [__filename], { env: { ...process.env, OMEGA_MARK_PLANT: name, OMEGA_MARK_ONLY: PLANTS[name].find((x) => typeof x === 'string') ?? PARTS[PLANTS[name][0]] } });
       child.stdout.on('data', (d) => (said += d));
       child.stderr.on('data', (d) => (said += d));
       child.on('close', (code) => {
@@ -71,7 +73,7 @@ const plant = process.env.OMEGA_MARK_PLANT;
 if (plant) {
   const file = path.join(OUT, 'cyclical/mark-live.js');
   let code = fs.readFileSync(file, 'utf8');
-  for (const [from, to] of PLANTS[plant].slice(1)) {
+  for (const [from, to] of PLANTS[plant].slice(1).filter(Array.isArray)) {
     const next = code.replace(from, to);
     if (next === code) throw new Error(`the plant "${plant}" found no place in the code: ${from}`);
     code = next;
@@ -550,6 +552,64 @@ part('taken', () => {
     }
     go.draw();
     if (go.mark().star !== -1 || lit(go) !== 0) bad('7. the mark was left behind', `${how} after ${rolled} rolls: star ${go.mark().star}, ${lit(go)} cells`);
+  }
+});
+
+part('hands', () => {
+  // Somebody else's camera, whoever it is, ends the mark and is not written over; and the visit it hung on turns by itself again.
+  const FATED = q('cyclical/fated-hookup.js');
+  const own = FATED.fatedFollowing;
+  const others = {
+    'a followed comet': () => { FATED.fatedFollowing = () => true; },
+    RUSH: (go) => { go.state.galaxy.rushing = true; },
+    'a loaded scene\'s held body': (go) => { go.state.held = { on: { alive: false }, hold: {} }; },
+    'the star gone': (go) => { go.state.galaxy.sb.how[go.mark().star] = q('starfieldplus/powers.js').GONE; },
+  };
+  for (const rolled of [0, 1, 6]) for (const [how, take] of Object.entries(others)) {
+    const go = to(journey('spiral'), 'a system');
+    const { visit } = go.state.galaxy;
+    const [star] = stars(go);
+    go.click(star.x, star.y);
+    for (let n = 0; n < rolled * 6; n += 1) { if (n % 6 === 0) go.act('wheel-in'); go.step(); }
+    take(go);
+    go.step(2);
+    if (go.mark().star !== -1 || go.mark().rolls !== 0) bad('7. somebody else has the camera, and the mark still had it', `${how} after ${rolled} rolls`);
+    if (visit.aside !== undefined || visit.heading !== undefined) bad('7. the visit it hung on was left held still', `${how} after ${rolled} rolls`);
+    FATED.fatedFollowing = own;
+  }
+  // Let go in the turn, then a world of his own system clicked: it is come to in the middle, as from a view never turned.
+  for (const rolled of [0, 1, 2]) {
+    const go = to(journey('spiral'), 'a system');
+    const { galaxy } = go.state;
+    const all = stars(go);
+    const star = all.reduce((a, b) => (Math.hypot(b.x - 240, b.y - 135) > Math.hypot(a.x - 240, a.y - 135) ? b : a));
+    go.click(star.x, star.y);
+    for (let n = 0; n < rolled; n += 1) go.act('wheel-in');
+    go.step(4 * rolled);
+    go.act('wide');
+    ST.goTo(galaxy, galaxy.visit.system, O.galaxyValues(go.state, go.v), 0);
+    let last = go.camera();
+    for (let n = 0; n < 500; n += 1) { go.step(); const c = go.camera(); if (turned(last, c) > TURN * 2.1) bad('7. off to a world from a view let go, a frame threw the view', `${rolled} rolls`); last = c; }
+    const w = worlds(galaxy, galaxy.visit.system)[0];
+    const c = go.camera();
+    if (Math.acos(Math.min(1, ((w.x - c.x) * c.fx + (w.y - c.y) * c.fy + (w.z - c.z) * c.fz) / off(w, c))) > 0.05) bad('7. off to a world from a view let go, it is not in the middle there', `${rolled} rolls`);
+  }
+  // Motion off: each roll is there in its one still picture, to the end.
+  {
+    const go = to(journey('spiral'), 'a system');
+    const [star] = stars(go);
+    go.click(star.x, star.y);
+    go.env.still = true;
+    for (let n = 0; n < 20 && !go.mark().arrived; n += 1) {
+      go.act('wheel-in');
+      go.step();
+      const first = go.camera();
+      const { t, rolls } = go.mark();
+      if (!go.mark().arrived && t !== Math.min(rolls, n + 1)) bad('3. motion off, a roll was not there in its one picture', `${t}, not ${n + 1}`);
+      go.step();
+      if (turned(first, go.camera()) > 0.002) bad('3. motion off, a picture on the way to somewhere', `roll ${n}`);
+    }
+    if (!go.mark().arrived) bad('3. motion off, never got there', '');
   }
 });
 

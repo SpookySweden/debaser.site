@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+/**
+ * MARK AND GO on the real page, by a real pointer, wheel and keys, nothing live: from the web into a galaxy, to a star, then a far star clicked.
+ *
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-mark.cjs
+ *
+ *   1. The click marks it and flies nowhere. 2. Rolled in, its system opens. 3. Rolled out, he is back at the star he was at, the other still marked.
+ *   4. ESC lets it go, and only that. All of it with the wheel at 1920 wide, by the + and - keys, and with the wheel at 1280 wide.
+ */
+const { chromium } = require('playwright-core');
+const { findChrome } = require('./browser.cjs');
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const base = process.argv.indexOf('--base');
+if (base < 0) {
+  console.error('drive-omega-mark: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-mark.cjs`');
+  process.exit(2);
+}
+const BASE = process.argv[base + 1];
+setTimeout(() => {
+  console.error('drive-omega-mark: stopped at its 6-minute limit');
+  process.exit(3);
+}, 6 * 60_000).unref();
+/** The same moment of the same universe each run: cycle 2552, three tenths in. */
+const MOMENT = Date.UTC(2026, 11, 5) + (2552 + 1 + 0.3) * 600_000;
+
+
+async function journey(browser, [WIDE, TALL], how, wrong) {
+  const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1 });
+  await context.addInitScript((ms) => {
+    const real = Date.now.bind(Date);
+    Date.now = () => real() + ms;
+    localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+    window.__debaserDriveSeen = {};
+    localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail: 'high', cell: 4 }));
+    localStorage.setItem('debaser.site.theme.v3', 'signal');
+    addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.bars-foot, .dock, nextjs-portal { visibility: hidden !important }' })));
+  }, MOMENT - Date.now());
+  await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+  const page = await context.newPage();
+  const name = `${how} at ${WIDE}`;
+  page.on('pageerror', (error) => wrong.push(`${name}: page error: ${error}`));
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180_000 });
+  await page.waitForSelector('.backdrop-canvas', { timeout: 60_000 });
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60_000 }).catch(() => {});
+  await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
+  await page.mouse.move(WIDE / 2, TALL / 2);
+  await page.waitForSelector('[data-cyclical-clock]', { timeout: 60_000 });
+  await sleep(1500);
+  const seen = () => page.evaluate(() => {
+    const { mark, visit, suns } = window.__debaserDriveSeen;
+    return { mark, visit, suns, cell: Number(document.querySelector('.backdrop-canvas').dataset.cell), title: document.querySelector('[data-cyclical-title]').textContent };
+  });
+  const roll = async (way) => { if (how === 'the keys') await page.keyboard.press(way < 0 ? '+' : '-'); else await page.mouse.wheel(0, way * 100); };
+  /** Rolled until `done` says so. */
+  const until = async (way, most, done, gap = 160) => {
+    for (let n = 1; n <= most; n += 1) {
+      await roll(way);
+      await sleep(gap);
+      if (done(await seen())) return n;
+    }
+    return -1;
+  };
+  // Into a galaxy with stars (the wheel; + goes in at the middle).
+  const inside = (s) => / (GALAXY|SYSTEM|STAR|PLANET)$/.test(s.title);
+  const near = (s) => / (SYSTEM|STAR|PLANET)$/.test(s.title);
+  let found = null;
+  for (const [px, py] of [[0.4, 0.4], [0.62, 0.42], [0.33, 0.62], [0.55, 0.65], [0.7, 0.3], [0.25, 0.3], [0.5, 0.5]]) {
+    await page.mouse.move(WIDE * px, TALL * py);
+    let at = null;
+    for (let n = 0; n < 34 && !inside(at ?? (await seen())); n += 1) { await page.mouse.wheel(0, -100); await sleep(120); at = await seen(); }
+    if (inside(at ?? (await seen()))) {
+      await page.mouse.move(WIDE / 2, TALL / 2);
+      for (let n = 0; n < 80 && !near(at); n += 1) { await page.mouse.wheel(0, -100); await sleep(120); at = await seen(); }
+      await sleep(2500);
+      at = await seen();
+      // A star well aside, and seen from here.
+      const far = (at.suns ?? []).filter(([k, x, y]) => k !== at.visit && x * at.cell > 120 && x * at.cell < WIDE * 0.6 && y * at.cell > 120 && y * at.cell < TALL - 200 && Math.hypot(x * at.cell - WIDE / 2, y * at.cell - TALL / 2) > 220);
+      if (near(at) && far.length > 0) { found = far[far.length - 1]; break; }
+    }
+    for (let n = 0; n < 8 && !/COSMOS$/.test((await seen()).title); n += 1) { await page.keyboard.press('Escape'); await sleep(900); }
+    await page.keyboard.press('Escape');
+    await sleep(900);
+  }
+  if (found === null) { wrong.push(`${name}: no star to mark was found`); await context.close(); return; }
+  const from = await seen();
+  // (Where it is now: the view turns slowly by itself.)
+  const [k, x, y] = from.suns.find(([one]) => one === found[0]) ?? found;
+  const hand = [(x + 0.5) * from.cell, (y + 0.5) * from.cell];
+  await page.mouse.move(...hand);
+  await page.mouse.down();
+  await sleep(60);
+  await page.mouse.up();
+  await sleep(700);
+  const marked = await seen();
+  if (marked.mark.star !== k) wrong.push(`${name}: the click marked ${marked.mark.star}, not ${k}`);
+  if (marked.visit !== from.visit) wrong.push(`${name}: the click flew off`);
+  await page.mouse.move(WIDE / 2 - 300, TALL / 2 + 200);
+  const shots = require('node:path').join(__dirname, '..', 'Temp', 'shots');
+  require('node:fs').mkdirSync(shots, { recursive: true });
+  const shot = (what) => page.screenshot({ path: `${shots}/omega-mark-${WIDE}-${how === 'the keys' ? 'keys' : 'wheel'}-${what}.png` });
+  await shot('marked');
+  const rolls = await until(-1, 40, (s) => s.mark.arrived);
+  await sleep(1500);
+  const there = await seen();
+  await shot('there');
+  if (rolls < 0) wrong.push(`${name}: forty rolls never got to the star`);
+  else if (there.visit !== k || !near(there)) wrong.push(`${name}: got to ${there.visit}, not ${k}: ${there.title}`);
+  const back = await until(1, 40, (s) => s.mark.t === 0 && s.visit === from.visit, 260);
+  await sleep(1200);
+  const home = await seen();
+  if (back < 0) wrong.push(`${name}: forty rolls out never got back`);
+  if (home.mark.star !== k) wrong.push(`${name}: back, and the star is no longer marked`);
+  await page.keyboard.press('Escape');
+  await sleep(500);
+  const let_go = await seen();
+  if (let_go.mark.star !== -1) wrong.push(`${name}: ESC did not let it go`);
+  if (let_go.visit !== from.visit || let_go.title !== home.title) wrong.push(`${name}: ESC did more than let it go: ${home.title} to ${let_go.title}`);
+  console.log(`${name}: star ${k} from ${from.visit}, there in ${rolls} rolls (${there.title.split(' · ').pop()}), back in ${back}, ESC ${let_go.mark.star === -1 ? 'let it go' : 'did not'}`);
+  await context.close();
+}
+
+async function main() {
+  const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
+  const wrong = [];
+  for (const [size, how] of [[[1920, 1080], 'the wheel'], [[1920, 1080], 'the keys'], [[1280, 720], 'the wheel']]) await journey(browser, size, how, wrong);
+  for (const each of wrong) console.log(`WRONG ${each}`);
+  console.log(wrong.length === 0 ? 'every claim holds' : `${wrong.length} claims broken`);
+  await browser.close();
+  process.exit(wrong.length === 0 ? 0 : 1);
+}
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

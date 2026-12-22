@@ -5,10 +5,13 @@ import { drawnBy, drawnLast, farPick, scratch } from '../starfieldplus/draw-list
 import { bareSpot, planetMost, visitDistance, ZOOM_SYSTEM } from '../starfieldplus/framing';
 import { bendPoint, grand, grandRadius, spot } from '../starfieldplus/grand';
 import { CLICK, notInFront } from '../starfieldplus/hands-picks';
+import { laidOn } from '../starfieldplus/on-page';
+import { BAYER } from '../starfieldplus/draw-marks';
 import { GONE } from '../starfieldplus/powers';
 import { bodyUnder, galaxyCameraOf, goTo, inFrameOf, outOf, planetPlace, rushMode, setGalaxyCamera, syncRuler, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { clampPitch, poseOf, starsOf, sunIn } from '../starfieldplus/whereabouts';
+import { fatedFollowing } from './fated-hookup';
 import { edged } from './map-marks';
 import { FACE, LETTER, wordWidth } from './map-words';
 import { leftAt, markOf, MARKGO, planLeg, rollT, stepT, type Leg } from './mark-go';
@@ -33,7 +36,7 @@ import { kelvinOf } from './variety';
  * Any other hand (a drag, the arrows) ends the leg where it is, and the mark stays; a key that flies ends both.
  */
 
-/** The one switch. Off, every press and every picture is as before it. */
+/** The one switch. Off, a press, a roll and a picture are as they were without this file. */
 export const MARK_LIVE = {
   on: true,
   /** The mark's corners: half their square's side at the least (cells), and the dots of each arm, a dot apart: the middle of each side stays open. */
@@ -381,8 +384,9 @@ function stepGo(galaxy: StarState, go: Go, star: number): number {
   const worlds: Vec[] = [];
   if (going) {
     for (let k = 0; k < galaxy.systems.length; k += 1) if (galaxy.sb.how[k] !== GONE) {
-      const s = sunAt(galaxy, k);
-      if (far(a, s) < reach) suns.push(s);
+      const { off } = galaxy.sb;
+      const s = galaxy.systems[k];
+      if (Math.abs(s.x + off[k * 3] - a.x) < reach && Math.abs(s.z + off[k * 3 + 2] - a.z) < reach) suns.push(sunAt(galaxy, k));
     }
     for (const hole of galaxy.holes) if (far(a, hole) < reach) suns.push(hole);
     const home = go.home === null ? -1 : go.home.system;
@@ -528,14 +532,13 @@ export function markAct(state: Omega & object, action: string, valuesNow: () => 
     return true;
   }
   if (live.star < 0) {
-    if (inward || outward) live.back = live.aside !== null;
-    if (FLIES.has(action) || action === 'wide') live.aside = null;
+    if (inward || outward || action === 'wide' || FLIES.has(action)) live.back = live.aside !== null;
     return false;
   }
   if (action === 'wide' || FLIES.has(action)) {
     letGo(live, valuesNow());
     if (action === 'wide') return true;
-    live.aside = null;
+    live.back = live.aside !== null;
     return false;
   }
   if (ARROWS.has(action)) {
@@ -566,10 +569,14 @@ export function markBefore(state: Omega & object, galaxy: StarState, values: Val
   }
   if (state.rung !== 'galaxy') return;
   SOLIDS.is = env.solids;
-  const taken = state.go !== undefined || (state.held ?? null) !== null || (state.edit?.hold ?? null) !== null || galaxy.rushing || rushMode(values);
+  const taken = state.go !== undefined || (state.held ?? null) !== null || (state.edit?.hold ?? null) !== null || fatedFollowing(galaxy) || galaxy.rushing || rushMode(values);
   if (live !== undefined && (taken || (live.go !== null && galaxy.visit !== live.left) || (live.star >= 0 && galaxy.sb.how[live.star] === GONE))) {
     // Somebody else has the camera (or the star is no more).
     if (live.go !== null && galaxy.visit === live.left && !taken) letGo(live, values);
+    if (live.go !== null) {
+      free(live.go.home);
+      free(live.go.there);
+    }
     LIVE.delete(state);
     live = undefined;
   }
@@ -616,6 +623,11 @@ export function markAfter(state: Omega & object, galaxy: StarState, values: Valu
   const live = LIVE.get(state);
   if (live === undefined || !MARK_LIVE.on || live.galaxy !== galaxy || state.rung !== 'galaxy') return;
   const { go } = live;
+  if (go === null) {
+    // (Off to something else from a view turned aside: the turn is given back on the way, or it would stand beside the middle there too.)
+    if (live.aside !== null && galaxy.visit !== live.left) live.back = true;
+    live.left = galaxy.visit;
+  }
   if (live.aside !== null && go === null) {
     // (A view let go turned aside: held so, and turned back at the leg's own pace once the wheel is his visit's again.)
     if (live.back) {
@@ -627,6 +639,8 @@ export function markAfter(state: Omega & object, galaxy: StarState, values: Valu
   if (go === null) return;
   if (galaxy.visit !== live.left && !go.arrived) {
     // A click in the step went somewhere: that flight has it, from where the camera was.
+    free(go.home);
+    free(go.there);
     LIVE.delete(state);
     return;
   }
@@ -660,7 +674,7 @@ export function markAfter(state: Omega & object, galaxy: StarState, values: Valu
     if (go.home === null || back) setGalaxyCamera(galaxy, { ...go.view, ...pick(viewOf(galaxy, go)) });
     else if (go.aside !== null) turnBy(galaxy.camera, go.aside);
     live.go = null;
-    live.left = null;
+    live.left = galaxy.visit;
     live.aside = go.aside;
     return;
   }
@@ -726,8 +740,6 @@ function dressed(galaxy: StarState, go: Go, values: Values, at: Vec): Visit | nu
 /* ---- the mark */
 
 const brightest = (v: number): number => Math.max(v & 255, (v >>> 8) & 255, (v >>> 16) & 255);
-/** The brighter of the two in each colour. */
-const over = (a: number, b: number): number => pixel(Math.max(a & 255, b & 255), Math.max((a >>> 8) & 255, (b >>> 8) & 255), Math.max((a >>> 16) & 255, (b >>> 16) & 255));
 const cross = newGlareCells();
 const place: Vec = { x: 0, y: 0, z: 0 };
 /** A comma, which the map's letters have not. */
@@ -746,9 +758,19 @@ function letters(cells: Set<number>, text: string, x0: number, y0: number, size:
   });
 }
 
+/** The local drive's window (`scripts/drive-omega-mark.cjs`; `step.ts`'s own): what is marked, and the suns a click would mark, by the cell. Nothing shipped sets it. */
+function tellDrive(state: Omega & object): void {
+  const told = (globalThis as Record<string, unknown>).__debaserDriveSeen;
+  if (typeof told !== 'object' || told === null || drawnBy.is !== state.galaxy) return;
+  const suns: number[][] = [];
+  for (let n = 0; n < drawnLast.is; n += 1) if (scratch.kind[n] === 0 && scratch.system[n] >= 0) suns.push([scratch.system[n], scratch.sx[n], scratch.sy[n]]);
+  Object.assign(told, { mark: markNow(state), visit: state.galaxy?.visit?.system ?? -1, suns });
+}
+
 /** The mark, over the finished sky: the star's light, its corners, its name and how far; or the way to it, when it is not in view. `cell`: GRID, screen pixels a cell. */
 export function drawMark(state: Omega & object, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number): void {
   const live = LIVE.get(state);
+  tellDrive(state);
   if (live === undefined || !MARK_LIVE.on || live.star < 0 || live.galaxy !== state.galaxy || live.go?.arrived === true) return;
   const { galaxy, star, go } = live;
   const { w, h } = env;
@@ -768,10 +790,10 @@ export function drawMark(state: Omega & object, pixels: Uint32Array, palette: Pa
     else for (let n = 0; n < farPick.n; n += 1) if (farPick.k[n] === star) [sx, sy, shown] = [farPick.sx[n], farPick.sy[n], true];
   }
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
-  // It breathes, and goes as the system opens.
+  // It breathes, and goes dot by dot as the system opens (never darker: a mark faded to black is black dots on the page).
   const last = go === null ? 1 : Math.min(1, (go.leg.rolls - go.t) / 2);
   const breath = env.still === true ? 1 : MARK_LIVE.least + (1 - MARK_LIVE.least) * (0.5 + 0.5 * Math.cos((2 * Math.PI * galaxy.clock) / MARK_LIVE.breath));
-  const ink = mix(ground, dye(palette, 'moon-ink'), 0.95 * breath * last);
+  const ink = mix(ground, dye(palette, 'moon-ink'), 0.95 * breath);
   const size = cell < MARK_LIVE.big && w >= 240 ? 2 : 1;
   const cells = new Set<number>();
   const put = (x: number, y: number): void => {
@@ -806,6 +828,7 @@ export function drawMark(state: Omega & object, pixels: Uint32Array, palette: Pa
   const x0 = Math.max(1, Math.min(w - wide - 1, right + wide < w ? right : cx - r - 3 * size - wide));
   const y0 = Math.max(1, Math.min(h - high - 1, cy - Math.round(high / 2)));
   lines.forEach((line, n) => letters(cells, line, x0, y0 + n * (LETTER.h + 2) * size, size, w, h));
+  if (last < 1) for (const at of cells) if (BAYER[((Math.floor(at / w) >> (size - 1)) & 3) * 4 + (((at % w) >> (size - 1)) & 3)] >= last) cells.delete(at);
   edged(pixels, w, h, cells, ink, ground);
 }
 
@@ -838,10 +861,10 @@ function drawLight(live: Live, pixels: Uint32Array, palette: Palette, w: number,
   const now = glareOf(radius, kelvin, fall);
   const light = Math.max(MARK_LIVE.light, now.light);
   const own = (reach > 0 ? 1 - sunTiers(reach, star, g).spark : 0) * now.arm;
-  pixels[at] = over(pixels[at], mix(pixel(0, 0, 0), ink, light));
+  pixels[at] = laidOn(pixels[at], mix(pixel(0, 0, 0), ink, light));
   const n = glareCross(cross, Math.min(most, own + MARK_LIVE.longer * Math.min(1, last)), light);
   for (let c = 0; c < n; c += 1) {
     const [x, y] = [cx + cross.dx[c], cy + cross.dy[c]];
-    if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = over(pixels[y * w + x], mix(pixel(0, 0, 0), ink, cross.w[c]));
+    if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = laidOn(pixels[y * w + x], mix(pixel(0, 0, 0), ink, cross.w[c]));
   }
 }
