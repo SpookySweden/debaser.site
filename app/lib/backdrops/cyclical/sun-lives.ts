@@ -6,6 +6,10 @@
  * `standInLives` is a STAND-IN, till galaxies' insides truly age: it only orders what the code already has (each sun's place in
  * the gas, and `new-stars.ts`'s own draw for when it goes out). The ageing piece makes its own `Lives` and hands that in instead.
  *
+ * TIMES AS THEY ARE SHOWN, not as they would truly be: the greatest real suns live a few million years, a fraction of a second here,
+ * and a star-birth cloud is lit only while its sun lives (`nebula-deal.ts`). So a hot sun born in thick gas has to be shown for at
+ * least as long as its cloud takes to be eaten (`STANDS.eaten`, up to 1.8 times it), or there are next to no such clouds.
+ *
  * PURE: no clock, no random: the same lives for everyone. Times are shares of the cycle, 0 to 1, as `fate.ts` has them.
  */
 import { HOT } from '../starfieldplus/nebula/makers';
