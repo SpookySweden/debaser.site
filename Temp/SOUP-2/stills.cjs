@@ -1,8 +1,8 @@
-/* Moments of the default hour as one picture:  node Temp/SOUP-2/stills.cjs --still out.png --at 3:00,3:30 [--cols 2] [--off] */
+/* Moments of the default hour as one picture:  node Temp/SOUP-2/stills.cjs --still out.png --at 3:00,3:30 [--cols 2] [--off] [--close: beside a star] */
 'use strict';
 const { opt, CW, CH, start, minuteOf, luma, png } = require('./sky.cjs');
 if (opt('still') !== null) {
-  const run = start(!process.argv.includes('--off'));
+  const run = process.argv.includes('--close') ? require('./close.cjs').close() : start(!process.argv.includes('--off'));
   const at = opt('at').split(',').map(minuteOf);
   const cols = Number(opt('cols') ?? 2);
   const sheet = new Uint32Array(CW * cols * CH * Math.ceil(at.length / cols));

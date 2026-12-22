@@ -380,7 +380,7 @@ function heat(palette: Palette, c: number): [number, number, number] {
   const stops: [number, number, number][] = [
     [mix(d('vellum'), d('moon-ink'), 0.6), mix(mix(d('moon-ink'), d('light-blue'), 0.36), d('orchid'), 0.1), mix(d('daffodil'), d('tangerine'), 0.3)],
     // (Through a blush: straight from the pearl's cool shade to the cream's warm one is mud.)
-    [mix(d('vellum'), d('moon-ink'), 0.4), mix(d('moon-ink'), d('salmon'), 0.45), mix(d('daffodil'), d('tangerine'), 0.3)],
+    [mix(d('vellum'), d('moon-ink'), 0.8), mix(d('moon-ink'), d('salmon'), 0.6), mix(d('daffodil'), d('tangerine'), 0.3)],
     [mix(mix(d('sepia-paper'), d('daffodil'), 0.12), d('tangerine'), 0.13), mix(mix(d('tangerine'), d('daffodil'), 0.1), d('moon-ink'), 0.2), mix(d('daffodil'), d('tangerine'), 0.3)],
     [mix(mix(d('daffodil'), d('tangerine'), 0.4), d('vellum'), 0.35), mix(d('tangerine'), d('light-red'), 0.3), d('daffodil')],
     [mix(d('tangerine'), d('daffodil'), 0.3), mix(d('light-red'), d('deep-red'), 0.5), d('daffodil')],
@@ -482,7 +482,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
     const swells = through(f, [SOUP.sound[0], SOUP.sound[0] + 0.005]);
     // (Once all of it is bound the hue it still has in its shades is the last loose moment's, whenever a page opens.)
     const loose = Math.min(f, SOUP.bubbles[1]);
-    if (loosening || (soup.loose !== loose && f < SOUP.sound[0] + 0.0095)) loosen(soup, loose);
+    if (loosening || (soup.loose !== loose && f < SOUP.sound[0] + 0.0075)) loosen(soup, loose);
     if (sounding) {
       // Sound at one speed; what is smaller than the light has leaked is gone.
       const went = along(f, SOUP.sound);
@@ -539,7 +539,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
     for (let g = 0; g < GOLDS; g += 1) pearl[k * GOLDS + g] = mix(ground, mix(tone, honey, g * 0.12), 1 - thins);
   }
   // White is the spectrum mixed: a little of it is still in the shades, less and less.
-  const opaline = 0.62 * (1 - through(f, [SOUP.bubbles[0] + 0.003, SOUP.sound[0] + 0.0095])) * (1 - 0.35 * through(f, SOUP.elements));
+  const opaline = 0.62 * (1 - through(f, [SOUP.bubbles[0] + 0.003, SOUP.sound[0] + 0.0075])) * (1 - 0.35 * through(f, SOUP.elements));
   if (opaline > 0)
     for (let c = 0; c < OPALS; c += 1) {
       const low = mix(cool, wheel(palette, c / OPALS), opaline);
