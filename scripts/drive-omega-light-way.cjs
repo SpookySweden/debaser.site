@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
  * THE WAY TO THE LIGHT (app/lib/backdrops/cyclical/light-way.ts), as somebody lost in a void meets it, in a real browser on mock data:
- * OMEGA's whole web has no line; rolled in with the wheel on its emptiest place the dotted line stands, its words beside it, and it
- * points at the nearest lit galaxy; followed with the arrow keys, wherever it points, it brings one on the screen and goes.
+ * OMEGA's whole web has no line; rolled in with the wheel on its emptiest place the dotted line stands, its words beside it;
+ * followed with the arrow keys, wherever it points, it brings a galaxy on the screen and goes: the way it first pointed, and as far off as it
+ * said (which galaxy is the nearest is `check-omega-light-way`'s, on the very camera: the page's is known only by its picture).
  * Everything is read off screenshots. `--minute`: of the hour (20: suns burn; 10: before any does, a thread); `--shots <folder>`;
- * `--sandbox`: in SANDBOX, whose strip and label stand elsewhere (its bearing is not held there: its camera is its own).
+ * `--sandbox`: in SANDBOX, whose strip and label stand elsewhere.
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-light-way.cjs
  */
@@ -26,7 +27,7 @@ if (BASE === null) {
 fs.mkdirSync(SHOTS, { recursive: true });
 setTimeout(() => process.exit(3), 6 * 60_000).unref();
 const mod = (name) => loadTs(path.join(__dirname, '..', 'app', 'lib', 'backdrops', ...`${name}.ts`.split('/')));
-const [D, S, C, L, P, MM] = ['dive', 'sim', 'cycle', 'lift', 'places', 'map-marks'].map((n) => mod(`cyclical/${n}`));
+const [D, S, C, P, MM, MW] = ['dive', 'sim', 'cycle', 'places', 'map-marks', 'map-words'].map((n) => mod(`cyclical/${n}`));
 const { CYCLICAL_DEF } = mod('cyclical/def');
 const [WIDE, TALL, SHARP] = [1920, 1080, 2];
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -47,10 +48,7 @@ S.CYCLICAL_CLOCK.now = () => Date.now() + by;
 const env = { w: Math.ceil(WIDE / CELL), h: Math.ceil(TALL / CELL), pointer: null, solids: [], random: () => 0.5, ground: 0 };
 const round = (v, span) => v - span * Math.round(v / span);
 
-/**
- * The emptiest place of the page's own web that is in the clear of the screen: where to roll in. And, rolled in on it here in the same
- * code as the page will be (the depth slides the view about on the way down), the bearing of the nearest galaxy it can show.
- */
+/** The emptiest place of the page's own web that is in the clear of the screen: where to roll in. */
 function voidOnScreen() {
   const state = D.omegaEngine.init(env, VALUES);
   D.omegaEngine.step(state, VALUES, env);
@@ -73,23 +71,7 @@ function voidOnScreen() {
       if (d > best.d) best = { d, x, y, px: at.x * CELL, py: at.y * CELL };
     }
   }
-  const rolled = { ...env, pointer: { x: best.px / CELL, y: best.py / CELL, down: false } };
-  for (let k = 0; k < 40; k += 1) {
-    D.omegaEngine.action(state, 'wheel-in', VALUES, rolled);
-    for (let n = 0; n < 3; n += 1) D.omegaEngine.step(state, VALUES, rolled);
-  }
-  for (let n = 0; n < 75; n += 1) D.omegaEngine.step(state, VALUES, rolled);
-  if (state.rung !== 'cosmos') throw new Error('rolled in here, it goes into a galaxy: no void');
-  const { cam } = cosmos.root;
-  const height = L.heightOf(cam.z, cam.lift ?? 0);
-  const near = list
-    .filter((i) => { const z = L.zoomOf(height, L.liftsOf(cycle).lift[i]); return z > 0 && z <= (L.LIFT.fade + L.LIFT.gone) / 2; })
-    .map((i) => ({ dx: round(rails.matterX[i] - cam.x, 1), dy: round(rails.matterY[i] - cam.y, 0.5) }))
-    .sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
-  // (In a void's middle several are as near as each other, and the page's camera is a hair from this one's: any within a fifth of the
-  // nearest may be its nearest. `check-omega-light-way` holds the bearing on the very camera.)
-  const d = Math.hypot(near[0].dx, near[0].dy);
-  return { ...best, d, bearings: near.filter((g) => Math.hypot(g.dx, g.dy) <= d * 1.2).map((g) => Math.atan2(g.dy, g.dx)), lit: lit.length };
+  return { ...best, lit: lit.length };
 }
 const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * 180) / Math.PI;
 
@@ -150,9 +132,28 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
     for (const a of line) for (const b of line) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d > ends[2]) ends = [a, b, d]; }
     const out = (p) => Math.hypot(p.x - WIDE / 2, p.y - TALL / 2);
     const [near, far] = out(ends[0]) < out(ends[1]) ? ends : [ends[1], ends[0]];
-    return { all: [...line, ...found.home], line: line.length, words: found.home.length, long: ends[2], bearing: Math.atan2(far.y - near.y, far.x - near.x) };
+    return { cells: new Set(found.home.map((p) => `${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)}`)), all: [...line, ...found.home], line: line.length, words: found.home.length, long: ends[2], bearing: Math.atan2(far.y - near.y, far.x - near.x) };
   }
 
+  /** The distance in the words, read off the picture: the figure whose letters are all there. */
+  const farOf = (cells) => {
+    for (let n = 99; n >= 5; n -= 1) {
+      const text = `${(n / 10).toFixed(1)} BILLION LY`;
+      const dots = [...MW.wordCells(text, 0, 0, 200, 5)].map((c) => [c % 200, Math.floor(c / 200)]);
+      const size = 2;
+      for (const cell of cells ?? []) {
+        const [cx, cy] = cell.split(',').map(Number);
+        const [x0, y0] = [cx - dots[0][0] * size, cy - dots[0][1] * size];
+        if (!dots.every(([x, y]) => cells.has(`${x0 + x * size},${y0 + y * size}`) && cells.has(`${x0 + x * size + 1},${y0 + y * size + 1}`))) continue;
+        // (And nothing lit between them: an 8 has every cell of a 3.)
+        const want = new Set(dots.map(([x, y]) => `${x},${y}`));
+        let more = 0;
+        for (let y = 0; y < 5; y += 1) for (let x = 0; x < MW.wordWidth(text); x += 1) if (!want.has(`${x},${y}`) && cells.has(`${x0 + x * size},${y0 + y * size}`)) more += 1;
+        if (more === 0) return n / 10;
+      }
+    }
+    return null;
+  };
   const SANDBOX = process.argv.includes('--sandbox');
   if (SANDBOX) {
     await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
@@ -178,9 +179,10 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   }
   await sleep(2500);
   const lost = await look('rolled-in-on-a-void.png');
-  say(lost.line > 0 && lost.long < 200, `rolled in on a void, ${spot.d.toFixed(3)} of the web from the nearest thing ${spot.lit > 0 ? 'lit' : 'on a thread'}: the line stands (${lost.line} cells, ${lost.long?.toFixed(0)} px long)`);
-  if (!SANDBOX) say(lost.line > 0 && spot.bearings.some((b) => degrees(lost.bearing, b) <= 5), `it points ${lost.line > 0 ? Math.min(...spot.bearings.map((b) => degrees(lost.bearing, b))).toFixed(1) : '?'} degrees off one of the nearest (${spot.bearings.length} as near as each other)`);
-  say(lost.words > 200, `words beside it (${lost.words} cells)`);
+  say(lost.line > 0 && lost.long < 200, `rolled in on a void, ${spot.d.toFixed(3)} of the web from anything ${spot.lit > 0 ? 'lit' : 'on a thread'}: the line stands (${lost.line} cells, ${lost.long?.toFixed(0)} px long)`);
+  const said = farOf(lost.cells);
+  say(lost.words > 200 && said !== null, `words beside it (${lost.words} cells), and they say ${said} BILLION LY`);
+  const view = Number(/VIEW (\d+) MILLION/.exec(await page.evaluate(() => document.querySelector('[data-cyclical-where]').innerText))[1]) / 1000;
   const hid = await under(lost.all ?? []);
   say(hid.length === 0, `nothing of the page's lies over them (${hid.join(', ') || 'none'})`);
   say(/COSMOS/.test(await page.evaluate(() => document.querySelector('[data-cyclical-title]').innerText)), 'still on the web');
@@ -188,6 +190,8 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   // Followed: the arrow keys, the way it points.
   let now = lost;
   let pressed = 0;
+  // How far it has gone, in screens across (a press is a tenth of the screen, across or down).
+  const gone = { x: 0, y: 0 };
   let last = [];
   const press = async (key) => { await page.keyboard.press(key); last.push(key); };
   while (now.line > 0 && pressed < 400) {
@@ -199,6 +203,8 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
       if (k < down) await press(uy > 0 ? 'ArrowDown' : 'ArrowUp');
     }
     pressed += across + down;
+    gone.x += (Math.sign(ux) * across) / 10;
+    gone.y += ((Math.sign(uy) * down) / 10) * (TALL / WIDE);
     await sleep(700);
     now = await look();
   }
@@ -207,6 +213,8 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   await sleep(900);
   const there = await look('a-lit-galaxy-in-view.png');
   say(there.line === 0 && there.words === 0, `followed for ${pressed} presses of the arrow keys, the line is gone (${there.line}, ${there.words})`);
+  const [went, way] = [Math.hypot(gone.x, gone.y) * view, Math.atan2(gone.y, gone.x)];
+  say(Math.abs(went - said) <= view && degrees(way, lost.bearing) <= 10, `it was ${went.toFixed(1)} BILLION LY off, ${degrees(way, lost.bearing).toFixed(1)} degrees from the way it first pointed (it said ${said}; a screen is ${view} across)`);
   say(errors.length === 0, `no errors on the page ${errors.slice(0, 2).join(' / ')}`);
   await browser.close();
   console.log(bad === 0 ? 'drive-omega-light-way: all passed' : `drive-omega-light-way: ${bad} BAD`);
