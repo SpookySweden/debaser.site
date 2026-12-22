@@ -100,13 +100,17 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
       else post.apply(this, args);
     };
   });
-  page.on('worker', (worker) => worker.evaluate(shiftClock, by).catch(() => {}));
+  // (A sky whose own clock was not set is at another moment than the words: it is said, not passed over.)
+  const skies = [];
+  page.on('worker', (worker) => skies.push(worker.evaluate(shiftClock, by).then(() => null, (error) => String(error).slice(0, 160))));
   await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
   await page.waitForFunction(() => /COSMOS/.test(document.querySelector('[data-cyclical-title]')?.innerText ?? ''), null, { timeout: 40000 });
   if ((await page.evaluate(() => document.documentElement.getAttribute('data-site-hidden'))) !== 'on') await page.locator('[data-hide-window-key]').first().click({ timeout: 15000 });
   await page.mouse.move(WIDE / 2, 30);
   await sleep(2500);
+  const unset = (await Promise.all(skies)).filter((said) => said !== null);
+  say(skies.length > 0 && unset.length === 0, `the sky's own clock is set (${skies.length} threads) ${unset.join(' / ')}`);
   const ink = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--dye-moon-ink').trim());
   const hex = (v) => [1, 3, 5].map((n) => parseInt(v.slice(n, n + 2), 16));
 
@@ -218,10 +222,11 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   const [went, way] = [Math.hypot(gone.x, gone.y) * view, Math.atan2(gone.y, gone.x)];
   say(Math.abs(went - said) <= view && degrees(way, lost.bearing) <= 10, `it was ${went.toFixed(1)} BILLION LY off, ${degrees(way, lost.bearing).toFixed(1)} degrees from the way it first pointed (it said ${said}; a screen is ${view} across)`);
   // The room it keeps clear for the corner's label (`CLEAR`, light-way.ts), against the label at its biggest: a small window, seen in GASES, an act's line up.
-  await page.evaluate(() => window.localStorage.setItem('debaser.omega.seen-in.v1', 'gases'));
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.reload({ waitUntil: 'load', timeout: 120000 });
-  await page.waitForFunction(() => /SEEN IN GASES/.test(document.querySelector('[data-seen-in]')?.innerText ?? '') && document.querySelector('[data-cyclical-way]') !== null, null, { timeout: 60000 });
+  await page.keyboard.press('v');
+  await sleep(3000);
+  const seen = await page.evaluate(() => document.querySelector('[data-cyclical-readout]').innerText);
+  say(/SEEN IN GASES/.test(seen) && /CLICK A GALAXY/.test(seen), `V looks through GASES: ${seen.replace(/\n/g, ' | ')}`);
   const corner = await page.evaluate((line) => {
     const label = document.querySelector('[data-cyclical-readout]');
     if (label.querySelector('[data-cyclical-line]') === null) {
