@@ -39,9 +39,11 @@ export const WEB: { look: 'map' | 'strands' } = { look: 'map' };
 const BLACK = pixel(0, 0, 0);
 const luma = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-/** Where the dots of the dither start, so that they slide with the web under a hand and do not boil on it. */
-const pinned = (view: LayerView): [number, number] => [Math.round(view.cx * view.s) & 3, Math.round(view.cy * view.s) & 3];
+/** Where the dots of the dither start, so that they slide with the web under a hand and do not boil on it; from the home view, so that they stand still there as space spreads. */
+const pinned = (view: LayerView): [number, number] => [Math.round((view.cx - W / 2) * view.s) & 3, Math.round((view.cy - H / 2) * view.s) & 3];
 const [TOX, TOY] = [GW / W, GH / H];
+/** The shortest way round a thing that goes round. */
+const near = (d: number, span: number): number => d - span * Math.round(d / span);
 const fold = (v: number, span: number): number => v - span * Math.floor(v / span);
 
 /* ---------------------------------------------------------------- solid */
@@ -181,7 +183,7 @@ function drawWoven(pixels: Uint32Array, w: number, h: number, view: LayerView, l
   const TONES = 5;
   const ash = mix(dye(palette, 'ash'), dye(palette, 'sepia-paper'), 0.45);
   const dusk = dye(palette, 'orchid');
-  // Dull: the shaded side a dusk of the web's old violet, the lit side grey. None of them near a galaxy's light.
+  // Dull: the shaded side a dusk of the web's old violet, the lit side grey. None of them close a galaxy's light.
   const inks = Uint32Array.from({ length: TONES }, (_, t) => mix(ground, mix(dusk, ash, 0.55 + 0.45 * Math.min(1, t / 2)), 0.17 + (STRANDS.pale - 0.17) * (t / (TONES - 1)) ** 1.15));
   const { s } = view;
   const [ws, hs] = [W * s, H * s];
@@ -190,8 +192,8 @@ function drawWoven(pixels: Uint32Array, w: number, h: number, view: LayerView, l
   const [perX, perY] = [s / TOX, s / TOY];
   const flow = clock / STRANDS.flow;
   // As many strands as there is room for: from far off they would run together into a patch.
-  const near = ease((perX - 2) / 5);
-  const room = share * (0.42 + 0.58 * near);
+  const close = ease((perX - 2) / 5);
+  const room = share * (0.42 + 0.58 * close);
   for (let k = 0; k < to.n; k += 1) {
     const luck = dealt(k, 3, 91);
     const rank = (luck & 1023) / 1024;
@@ -205,8 +207,8 @@ function drawWoven(pixels: Uint32Array, w: number, h: number, view: LayerView, l
     const own = ((luck >>> 10) & 1023) / 1024;
     // From far off only those along each thread's spine, where it is level from side to side: a few long lines a thread.
     const spine = Math.exp(-((to.lit[middle] * 4.5) ** 2));
-    if (own > spared * (near + (1 - near) * spine)) continue;
-    const reach = Math.min(1, 0.35 + 0.5 * heart + 0.4 * (1 - near)) * ((P - 1) / 2);
+    if (own > spared * (close + (1 - close) * spine)) continue;
+    const reach = Math.min(1, 0.35 + 0.5 * heart + 0.4 * (1 - close)) * ((P - 1) / 2);
     const gap = 5 + ((luck >>> 20) & 7);
     const drawn = gap - 1.5 - ((luck >>> 23) & 1);
     const phase = ((luck >>> 24) & 255) / 10 + ((luck >>> 20) & 1 ? flow : -flow);
@@ -232,7 +234,7 @@ function drawWoven(pixels: Uint32Array, w: number, h: number, view: LayerView, l
       if (Number.isNaN(ax) || thick < WOVEN_LEAST || fold(q + phase, gap) > drawn) continue;
       if ((sx < 0 && ax < 0) || (sy < 0 && ay < 0) || (sx >= w && ax >= w) || (sy >= h && ay >= h) || Math.abs(sx - ax) > w / 2 || Math.abs(sy - ay) > h / 2) continue;
       // Paler on the lit side, and thinner-looking to its ends.
-      const tone = (0.44 + 0.55 * near * Math.tanh(lit * 2.6) + 0.1 * Math.min(2, thick) + 0.2 * (1 - near)) * (1 - 0.6 * (off / reach) ** 2);
+      const tone = (0.44 + 0.55 * close * Math.tanh(lit * 2.6) + 0.1 * Math.min(2, thick) + 0.2 * (1 - close)) * (1 - 0.6 * (off / reach) ** 2);
       const ink = inks[Math.max(0, Math.min(TONES - 1, Math.floor(tone * TONES)))];
       const steps = Math.max(1, Math.ceil(Math.max(Math.abs(sx - ax), Math.abs(sy - ay))));
       for (let j = 1; j <= steps; j += 1) {
@@ -253,9 +255,9 @@ function drawWoven(pixels: Uint32Array, w: number, h: number, view: LayerView, l
  * lattice, so the square between four neighbours is a patch of one sheet; as the web gathers, each patch is stretched thin across
  * a void or folded down to a line. Each is laid down whole, with the same weight however it is stretched, so what is thick
  * is where the sheet has folded on itself: threads that fork and thin to hairs, and hairs across the voids, none of them drawn by hand.
- * The colour is how thick it is and nothing else. `fine`: samples a cell of a patch's side. `thin`, `full`: the thicknesses the scale runs between (doublings against even). `calm`: how much of its colour it keeps. `crisp`: how far a hair is picked out from what lies about it.
+ * The colour is how thick it is and nothing else. `fine`: samples a cell of a patch's side. `thin`, `full`: the thicknesses the scale runs between (doublings against even). `calm`: how much of its colour it keeps. `crisp`: how far a hair is picked out from what lies about it. `faint`: a patch thinner than this is left out, and one a little over it is on its way.
  */
-export const MAP = { fine: 1.15, thin: -1, full: 5.6, calm: 0.68, crisp: 0.9 };
+export const MAP = { fine: 1.15, thin: -1, full: 6, calm: 0.68, crisp: 0.9, faint: 0.13 };
 const MAP_TONES = 24;
 let sheet = new Float32Array(0);
 let about = new Float32Array(0);
@@ -306,46 +308,61 @@ function drawMap(pixels: Uint32Array, w: number, h: number, view: LayerView, cyc
   const [ws, hs] = [W * s, H * s];
   const [left, top] = [view.cx * s - w / 2, view.cy * s - h / 2];
   const { qx, qy } = cycle.goo;
-  const near = (d: number, span: number): number => d - span * Math.round(d / span);
+  const [halfW, halfH] = [ws / 2 - w / 2, hs / 2 - h / 2];
   for (let r = 0; r < rows; r += 1) {
     const under = ((r + 1) % rows) * cols;
     for (let c = 0; c < cols; c += 1) {
       const a = r * cols + c;
-      const b = r * cols + ((c + 1) % cols);
+      const b = c + 1 < cols ? a + 1 : a + 1 - cols;
       const d = under + c;
-      const e = under + ((c + 1) % cols);
+      const e = c + 1 < cols ? d + 1 : d + 1 - cols;
       if (gooIn[a] + gooIn[b] + gooIn[d] + gooIn[e] > 0) continue;
-      const ax = fold(gooX[a] * s - left + ws / 2 - w / 2, ws) - ws / 2 + w / 2;
-      const ay = fold(gooY[a] * s - top + hs / 2 - h / 2, hs) - hs / 2 + h / 2;
-      const [bx, by] = [near(gooX[b] - gooX[a], W) * s, near(gooY[b] - gooY[a], H) * s];
-      const [dx, dy] = [near(gooX[d] - gooX[a], W) * s, near(gooY[d] - gooY[a], H) * s];
-      const [ex, ey] = [near(gooX[e] - gooX[a], W) * s, near(gooY[e] - gooY[a], H) * s];
+      const bx = near(gooX[b] - gooX[a], W) * s;
+      const by = near(gooY[b] - gooY[a], H) * s;
+      const dx = near(gooX[d] - gooX[a], W) * s;
+      const dy = near(gooY[d] - gooY[a], H) * s;
+      const ex = near(gooX[e] - gooX[a], W) * s;
+      const ey = near(gooY[e] - gooY[a], H) * s;
+      const ax = fold(gooX[a] * s - left + halfW, ws) - halfW;
+      const ay = fold(gooY[a] * s - top + halfH, hs) - halfH;
       if (ax + Math.max(0, bx, dx, ex) < 0 || ax + Math.min(0, bx, dx, ex) >= w || ay + Math.max(0, by, dy, ey) < 0 || ay + Math.min(0, by, dy, ey) >= h) continue;
-      const across = Math.max(Math.abs(bx) + Math.abs(by), Math.abs(ex - dx) + Math.abs(ey - dy));
-      const down = Math.max(Math.abs(dx) + Math.abs(dy), Math.abs(ex - bx) + Math.abs(ey - by));
       // Its weight: what it covered when the sheet was flat, so that an even sheet is 1 a cell.
       const weight = 0.5 * Math.abs(near(qx[e] - qx[a], W) * near(qy[d] - qy[b], H) - near(qx[d] - qx[b], W) * near(qy[e] - qy[a], H)) * s * s;
-      const nu = Math.min(48, Math.max(1, Math.ceil(across * MAP.fine)));
-      const nv = Math.min(48, Math.max(1, Math.ceil(down * MAP.fine)));
-      const each = weight / (nu * nv);
+      // What it covers now. Stretched so thin that it would hardly tint the dark, it is left out: that is a void.
+      const covers = 0.5 * Math.abs(ex * (dy - by) - ey * (dx - bx));
+      const dense = weight / Math.max(covers, 1e-3);
+      if (dense < MAP.faint) continue;
+      const there = Math.min(1, (dense - MAP.faint) / 0.4);
+      const fine = dense < 0.6 ? MAP.fine * 0.6 : MAP.fine;
+      // Laid down as many times as it is long, by as many as it is wide: one folded to a line is a line, not a square.
+      const across = Math.max(Math.abs(bx) + Math.abs(by), Math.abs(ex - dx) + Math.abs(ey - dy));
+      const down = Math.max(Math.abs(dx) + Math.abs(dy), Math.abs(ex - bx) + Math.abs(ey - by));
+      const long = Math.max(across, down, 0.5);
+      const most = Math.min(96, Math.ceil(long * fine));
+      const least = Math.min(16, Math.max(Math.min(3, Math.ceil(Math.min(across, down) * fine)), Math.ceil((covers / long) * fine)), 96);
+      const nu = across >= down ? most : least;
+      const nv = across >= down ? least : most;
+      const each = (weight * there) / (nu * nv);
       for (let j = 0; j < nv; j += 1) {
         const v = (j + 0.5) / nv;
+        const fromX = ax + dx * v - 0.5;
+        const fromY = ay + dy * v - 0.5;
+        const stepX = (bx * (1 - v) + (ex - dx) * v) / nu;
+        const stepY = (by * (1 - v) + (ey - dy) * v) / nu;
         for (let i = 0; i < nu; i += 1) {
-          const u = (i + 0.5) / nu;
-          const uv = u * v;
-          const x = ax + bx * (u - uv) + dx * (v - uv) + ex * uv - 0.5;
-          const y = ay + by * (u - uv) + dy * (v - uv) + ey * uv - 0.5;
-          const ix = Math.floor(x);
-          const iy = Math.floor(y);
-          if (ix < 0 || iy < 0 || ix >= w || iy >= h) continue;
-          const [fx, fy] = [x - ix, y - iy];
+          const x = fromX + stepX * (i + 0.5);
+          const y = fromY + stepY * (i + 0.5);
+          if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) continue;
+          const ix = x | 0;
+          const iy = y | 0;
+          const fx = x - ix;
           const at = iy * w + ix;
-          sheet[at] += each * (1 - fx) * (1 - fy);
-          // (At the last column and row the rest stays where it is.)
-          const [right, below] = [ix < w - 1 ? 1 : 0, iy < h - 1 ? w : 0];
-          sheet[at + right] += each * fx * (1 - fy);
-          sheet[at + below] += each * (1 - fx) * fy;
-          sheet[at + below + right] += each * fx * fy;
+          const low = each * (y - iy);
+          const high = each - low;
+          sheet[at] += high * (1 - fx);
+          sheet[at + 1] += high * fx;
+          sheet[at + w] += low * (1 - fx);
+          sheet[at + w + 1] += low * fx;
         }
       }
     }
