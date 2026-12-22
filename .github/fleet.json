@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":40,"keep":"","name":"git fetch -q --unshallow origin; node Temp/SPLIT-OMEGA/same-sky.cjs a384b7a0 . --only hand","command":"git fetch -q --unshallow origin; node Temp/SPLIT-OMEGA/same-sky.cjs a384b7a0 . --only hands,clicked,fly-by,clouds,plus,rush,high --jobs 3"}]
