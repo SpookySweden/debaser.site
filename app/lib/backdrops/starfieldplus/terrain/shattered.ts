@@ -43,8 +43,8 @@ const fadeOf = (f: number, fp: number): number => {
 
 /* ------------------------------------------------------------------ each plate's own numbers */
 
-/** Per plate: 0-1 its shares of the two tearing noises, 2 how much closer it counts (its size), 3-5 which way it leans (heights per unit), 6 its own height. */
-const EACH = 7;
+/** Per plate: 0-1 its shares of the two tearing noises, 2 how much closer it counts (its size), 3-5 which way it leans (heights per unit), 6 its own height, 7 the share of the world it covers. */
+const EACH = 8;
 const kept = new WeakMap<Float64Array, Float64Array>();
 function slabsOf(w: World): Float64Array {
   let s = kept.get(w.plates);
@@ -84,9 +84,37 @@ function slabsOf(w: World): Float64Array {
     s[n * EACH + 5] = tz * k;
     s[n * EACH + 6] = 0.16 * (roll(n, 6) - 0.5);
   }
+  // (How much each covers, counted at evenly spread places, by its middle and its size alone.)
+  for (let q = 0; q < COUNTED; q += 1) {
+    const y = 1 - (2 * (q + 0.5)) / COUNTED;
+    const r = Math.sqrt(1 - y * y);
+    const a = q * 2.399963229728653;
+    let best = 0;
+    let most = -9;
+    for (let n = 0; n < w.plateCount; n += 1) {
+      const d = r * Math.cos(a) * w.plates[n * 3] + y * w.plates[n * 3 + 1] + r * Math.sin(a) * w.plates[n * 3 + 2] + s[n * EACH + 2];
+      if (d > most) [most, best] = [d, n];
+    }
+    s[best * EACH + 7] += 1 / COUNTED;
+  }
   kept.set(w.plates, s);
   return s;
 }
+const COUNTED = 900;
+
+/**
+ * Whether plates i and j may part: only two of the world's larger plates, whose middles lie well apart, do. Few long seams, not many
+ * short ones (the coordinator, 2026-12-22: "Fewer, longer seams read better than many short ones"); every other edge meets.
+ */
+export function canPart(w: World, i: number, j: number): boolean {
+  const s = slabsOf(w);
+  const least = LARGE / w.plateCount;
+  if (s[i * EACH + 7] < least || s[j * EACH + 7] < least) return false;
+  const p = w.plates;
+  return Math.hypot(p[i * 3] - p[j * 3], p[i * 3 + 1] - p[j * 3 + 1], p[i * 3 + 2] - p[j * 3 + 2]) > 0.62;
+}
+/** A plate counts as large from this share of an even one. */
+const LARGE = 0.65;
 /** How many angles a plate's shares are chosen from. */
 const SHARES = 24;
 const SIZES = 0.18;
@@ -96,8 +124,7 @@ const LEAN_MORE = 1.2;
 
 /** The rest of the ground made young: the old continents and ranges low, so the plates' lean is what the land goes by; fewer edges meeting, so the seams are a net; the hills rough. */
 export function calm(w: World): void {
-  // (The more plates, the more of their edges meet: with too many seams a world is a disc of orange, not slabs.)
-  w.meeting = Math.max(w.meeting * 0.65, (w.plateCount - 10) / 22);
+  w.meeting *= 0.4;
   w.contAmp *= 0.3;
   w.rangeAmp *= 0.3;
   // (A seam is a trench: narrow, its walls the broken edges of the plates, its floor the lava.)
@@ -108,14 +135,14 @@ export function calm(w: World): void {
 }
 
 /** How much taller than another world's its land stands: the scarps read from orbit as light and shade (the coordinator, 2026-12-22: "NO TILT IS SEEN"). */
-export const TALLER = 3.4;
+export const TALLER = 4.6;
 
 /**
  * ...and how much of that stands up in front of a camera near the ground (globe.ts draws every world's relief five times taller there):
  * at all of it a scarp was so sheer that from its foot some columns of the picture met no ground at all, and the wall ended in a
  * ruled line down the screen.
  */
-export const STANDS = 0.7;
+export const STANDS = 0.52;
 
 /* ------------------------------------------------------------------ torn edges */
 
@@ -184,7 +211,7 @@ export function tearSlope(w: World, a: number, n: number, de: Float64Array, at: 
 
 /** How wide (in closeness) the cliff at a plate's edge is, and the broken slope beside it. */
 const CLIFF = 0.007;
-const SLOPE = 0.05;
+const SLOPE = 0.04;
 /** How many times rougher the hills are at a plate's edge, and how far in (in closeness) the broken country reaches. */
 const ROUGHER = 1.4;
 const BROKEN = 0.085;
@@ -297,7 +324,7 @@ export function isBare(w: World, x: number, y: number, z: number, h: number, lif
   const n = 0.6 * snoise(w.hillNoise, x * 9 - 4.4, y * 9 + 2.6, z * 9 + 7.1) + 0.4 * snoise(w.contNoise, x * 41 + 1.3, y * 41 - 6.8, z * 41 + 3.5);
   return h > from + 0.22 * n + 0.36 * (jitter - 0.5);
 }
-const BARE_FROM = 1.05;
+const BARE_FROM = 1.4;
 /** A raised plate's lift (after `calm`: 0.064 to 0.12) from which it rides high. */
 const RIDES_HIGH = 0.088;
 /** The slope (as biomeAt has it) from which a plate's broken wall is pale bare rock too: lit, it is the brightest line on the world; in shade, the darkest. */

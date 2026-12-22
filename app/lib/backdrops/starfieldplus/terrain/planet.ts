@@ -26,7 +26,7 @@ import { UNIVERSE_SEED } from '../universe';
 import { R8, REUSE, finishOver, scaleEight } from './finish';
 import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { hueAge } from './hue';
-import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
+import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
@@ -497,6 +497,7 @@ function nz(noise: Noise, x: number, y: number, z: number, slope: boolean, slot:
 
 /** Whether plates i and j meet (a range) and do not part (a rift). (A plain function: a closure made in every height read was most of what a bake allocated.) */
 function meetingOf(w: World, i: number, j: number): boolean {
+  if (w.kind === 'shattered' && !canPart(w, i, j)) return true;
   return hash32(i < j ? i : j, i < j ? j : i, w.seed) / 4294967296 < w.meeting;
 }
 
