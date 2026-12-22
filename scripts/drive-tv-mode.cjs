@@ -506,12 +506,15 @@ const PARTS = {
     const covered = await cover();
     const said = await page.evaluate(() => `${document.getElementById('drive-cover')?.dataset.said}, page ${document.visibilityState}, focus ${document.hasFocus()}, window ${window.outerWidth}x${window.outerHeight} on ${window.screen.width}x${window.screen.height}`);
     check(covered, `the browser puts the picture fullscreen (${said})`);
+    // The browser takes the focus off everything under a fullscreen picture: on the card or on nothing, never on another card. What
+    // proves the arrows did nothing there is the next line: the same card once it is left (without the rule, no card at all).
+    const still = (spot) => spot.on && (say(spot) === card || !spot.card);
     let at;
     for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Enter']) {
       at = await press(page, key);
-      if (say(at) !== card) break;
+      if (!still(at)) break;
     }
-    check(covered && at.on && say(at) === card, `a picture fullscreen on top: arrows and OK move nothing (${say(at)})`);
+    check(covered && still(at), `a picture fullscreen on top: arrows and OK move nothing (${say(at)})`);
     await page.keyboard.press('Escape');
     await after('Esc', await uncovered());
     await cover();
