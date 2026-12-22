@@ -23,7 +23,7 @@ const lampOf = (s, it) => { const h = s.heat; return { x: (s.x - it.x) / it.size
 function stood(it, systems, { age = it.age, off = [], side = Number(opt.side ?? 96), suns = it.suns } = {}) {
   const ember = it.kind === 'planetary' ? [{ x: 0, y: 0, z: 0, heat: 1, power: 0.7 }] : null;
   const list = ember ?? (it.kind === 'remnant' ? [] : suns.map((k) => lampOf(systems[k], it)));
-  const volume = V.finish(M.makeNebula({ kind: it.kind, seed: it.seed, along: it.along, lamps: list, waist: it.waist, side }));
+  const volume = V.finish(M.makeNebula({ kind: it.kind, seed: it.seed, along: it.along, long: it.long, thick: it.thick, dusty: it.dusty, lamps: list, waist: it.waist, axis: it.axis, side }));
   const on = list.map((_, n) => !off.includes(n));
   V.finish(V.lightVolume(volume, it.kind === 'remnant' ? 0.05 + 0.2 * age : it.kind === 'planetary' ? 0.12 + 0.4 * age : 0.03 + 0.92 * age, (k) => on[k]));
   return { volume, x: it.x, y: it.y, z: it.z, size: it.size, on, out: it.kind === 'planetary' || it.kind === 'remnant' ? [] : off.map((n) => suns[n]).filter((k) => k !== undefined) };
@@ -49,7 +49,7 @@ function shot(p, list, { frames = 10, expose = 1 } = {}) {
   globalThis.__nebulae = () => {};
   return Uint32Array.from(p.px, (c) => ((c & 0xffffff) === 0 ? p.env.ground : c));
 }
-const deal = (p, hour) => { const g = p.sky; return N.nebulaeAt(g.systems, g.portrait.field, 1998, L.of('cyclical/sun-lives.ts').standInLives(g.systems, g.portrait.field, 0.25, 0.42), hour / 60); };
+const deal = (p, hour) => { const g = p.sky; const lives = L.of('cyclical/sun-lives.ts').standInLives(g.systems, g.portrait.field, 0.25, 0.42); return N.nebulaeAt(g.systems, L.of('cyclical/gas-there.ts').standInGas(g.portrait.field, lives, g.systems.length), 1998, lives, hour / 60); };
 const say = (it, g) => `${it.kind} ${it.seed} age ${it.age.toFixed(2)} size ${it.size.toFixed(0)} sun ${it.sun}${it.sun >= 0 ? ` heat ${g.systems[it.sun].heat.toFixed(2)}` : ''} suns [${it.suns}]`;
 /** Turns the visit to look at a place. */
 function lookAt(p, to, turn = 0, rise = 0) { const g = p.sky, c = g.camera; const [x, y, z] = [to.x - g.systems[g.visit.system].x, to.y - g.systems[g.visit.system].y, to.z - g.systems[g.visit.system].z]; Object.assign(g.visit, { yaw: Math.atan2(x, z) + turn, pitch: Math.max(-1.2, Math.min(1.2, Math.atan2(y, Math.hypot(x, z)) + rise)) }); delete g.visit.aside; p.skip(2); return c; }

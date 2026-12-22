@@ -1,7 +1,7 @@
 /**
  * THE LIVES OF A GALAXY'S SUNS: which sun is born when and dies when, asked for in one place (Luke, 2026-12-22: "the inside of
  * galaxies need to age and experience"). Whatever follows a sun's birth or death (the nebulae first: `nebula-deal.ts`) reads it
- * here and nowhere else, and never asks which galaxy it is in: HOME has no rule of its own.
+ * here and nowhere else, and never asks which galaxy it is in: HOME has no rule of its own. (How much gas is where: `gas-there.ts`, in the same way.)
  *
  * `standInLives` is a STAND-IN, till galaxies' insides truly age: it only orders what the code already has (each sun's place in
  * the gas, and `new-stars.ts`'s own draw for when it goes out). The ageing piece makes its own `Lives` and hands that in instead.

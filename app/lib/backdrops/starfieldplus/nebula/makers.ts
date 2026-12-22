@@ -48,12 +48,10 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
   };
 }
 
-/** What a dying sun breathed out: puffs, thicker round its waist by `waist` (0: round; from about 3: two lobes), and the knots in them. */
-function wind(seed: number, waist: number): GasMaker {
+/** What a dying sun breathed out: puffs, thicker round its waist by `waist` (0: round; from about 3: two lobes along `axis`), and the knots in them. */
+function wind(seed: number, waist: number, axis: readonly [number, number, number]): GasMaker {
   const random = seeded((seed ^ 0x1f83d9ab) >>> 0);
-  const tip = random() * Math.PI * 2;
-  const lean = 0.25 + random() * 1.1;
-  const [ax, ay, az] = [Math.sin(lean) * Math.cos(tip), Math.cos(lean), Math.sin(lean) * Math.sin(tip)];
+  const [ax, ay, az] = axis;
   const [ox, oy, oz] = [random() * 60, random() * 60, random() * 60];
   const beat = 9 + random() * 7;
   const start = random() * 6;
@@ -87,17 +85,24 @@ export type Making = {
   along: number;
   /** The suns in its block, in its own places (-1 to 1). */
   lamps: readonly Lamp[];
-  /** A planetary one: how much its companion thickened its waist. */
+  /** How many times longer than wide its gas lies, how thick it is (0 to 1), and how dusty (0 to 1). */
+  long?: number;
+  thick?: number;
+  dusty?: number;
+  /** A planetary one: how much what went round its sun thickened its waist, and the axis that went round. */
   waist?: number;
+  axis?: readonly [number, number, number];
   side?: number;
 };
 
 /** One nebula's block, by its kind: which gas, and which of its suns eat it. */
 export function makeNebula(m: Making): Generator<void, Volume, void> {
   const own = { x: 0, y: 0, z: 0, heat: 1, power: 1 };
-  if (m.kind === 'planetary') return makeVolume(m.kind, m.seed, wind(m.seed, m.waist ?? 0), m.lamps, m.lamps.length > 0 ? [m.lamps[0]] : [own], DUST.planetary, m.side);
+  if (m.kind === 'planetary') return makeVolume(m.kind, m.seed, wind(m.seed, m.waist ?? 0, m.axis ?? [0, 1, 0]), m.lamps, m.lamps.length > 0 ? [m.lamps[0]] : [own], DUST.planetary, m.side);
   if (m.kind === 'remnant') return makeVolume(m.kind, m.seed, between(m.seed), m.lamps, [own], DUST.remnant, m.side);
-  const random = seeded((m.seed ^ 0x510e527f) >>> 0);
-  const shape = { long: 0.95 + 0.5 * random(), thick: 0.55 + 0.4 * random(), threads: 2 + 2.5 * random(), sharp: 14 + 5 * random() };
-  return makeVolume(m.kind, m.seed, coldCloud(m.seed, m.along, shape), m.lamps, m.lamps.filter((l) => l.heat >= HOT), DUST[m.kind], m.side);
+  // Drawn out as the gas it is made of lies; what is drawn out hangs in threads; the thicker the gas, the more it clumps.
+  const drawn = Math.max(0, Math.min(1, ((m.long ?? 1.5) - 1) / 1.5));
+  const gas = Math.max(0, Math.min(1, m.thick ?? 0.5));
+  const shape = { long: 0.95 + 0.5 * drawn, thick: 0.9 - 0.3 * drawn, threads: 2 + 2.5 * drawn, sharp: 14 + 5 * gas };
+  return makeVolume(m.kind, m.seed, coldCloud(m.seed, m.along, shape), m.lamps, m.lamps.filter((l) => l.heat >= HOT), DUST[m.kind] * (m.dusty ?? 1), m.side);
 }

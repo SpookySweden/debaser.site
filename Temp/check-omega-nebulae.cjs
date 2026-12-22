@@ -1,6 +1,6 @@
 /*
  * NEBULAE (starfieldplus/nebula, cyclical/nebula-deal): lit only by suns that are there, cut by the suns that made them, there when the galaxy says.
- *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early|lives]    each plant must turn it red
+ *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early|lives|gas|rolled]    each plant must turn it red
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
@@ -9,8 +9,10 @@ const plant = process.argv.includes('--plant') ? process.argv[process.argv.index
 const PLANTS = {
   light: ['app/lib/backdrops/starfieldplus/nebula/march.ts', '  const glows = (much: number, hard: number): void => {', '  sGlow += 0.01;\n  const glows = (much: number, hard: number): void => {'],
   shadow: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', 'work += (sample(gas, n, m.x + dx * q, m.y + dy * q, m.z + dz * q) + 0.004) * rs * rs * dr;', 'work += (sample(gas, n, x, y, z) + 0.004) * rs * rs * dr;'],
-  lives: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'size, life.born);', 'size, lives.from + 0.1);'],
-  early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < lives.from) return out;', ''],
+  lives: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'from: life.born, to: Math.min(life.born + lasts, life.dies), lasts', 'from: lives.from + 0.1, to: lives.from + 0.1 + lasts, lasts'],
+  gas: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'gas.cold(m.x, 0, m.z, f) * Math.min(1, dusty * 4) < GATHERED', 'dusty <= 0'],
+  rolled: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'x: g.x, y: 0,', 'x: g.x + (own(n, 9) % 90), y: 0,'],
+  early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < m.from || f >= m.to) continue;', 'if (f >= m.to) continue;'],
 };
 if (plant !== null) {
   const [file, from, to] = PLANTS[plant];
@@ -63,7 +65,7 @@ for (const [x, y, z] of [[0, 0.1, 0], [0.35, 0.2, -0.2], [-0.4, -0.1, 0.3]]) {
 }
 // A sun too cool to strip gas makes none glow; its dust is lit all the same.
 { const v = V.finish(M.makeNebula({ kind: 'reflection', seed: 5, along: 0.5, lamps: [lamp(0.12, 0.2, 0, 0.6)], side })); V.finish(V.lightVolume(v, 0.5)); let [glow, lit] = [0, 0]; for (let i = -10; i <= 10; i += 1) { const l = Math.hypot(i / 14, 1.7); K.look(v, [true], 0, 0, -1.7, i / 14 / l, 0, 1.7 / l, 0.5, told); glow += sumOf((s) => s.glow); lit += sumOf((s) => s.lit); } ok(glow === 0 && lit > 100, `beside a cooler sun: ${glow} of glow, its dust lit ${lit.toFixed(0)}`); }
-const home = S.homeBuilt(P.HOME_HEART), field = home.portrait.field, SL = L.of('cyclical/sun-lives.ts'), lives = SL.standInLives(home.systems, field, 0.25, 0.42), at = (h, l = lives) => N.nebulaeAt(home.systems, field, 1998, l, h / 60);
+const home = S.homeBuilt(P.HOME_HEART), field = home.portrait.field, SL = L.of('cyclical/sun-lives.ts'), lives = SL.standInLives(home.systems, field, 0.25, 0.42), GT = L.of('cyclical/gas-there.ts'), gas = GT.standInGas(field, lives, home.systems.length), at = (h, l = lives, g = gas, seed = 1998) => N.nebulaeAt(home.systems, g, seed, l, h / 60);
 ok([1, 5, 10, 14.9].every((h) => at(h).length === 0), 'before the first suns: no nebula at all');
 ok(at(24).length > 10 && at(51).length === 0, `${at(24).length} at minute 24, ${at(51).length} at minute 51, when all is still`);
 ok(home.systems.every((_, k) => lives.of(k).every((l) => l.born >= lives.from && l.dies > l.born)), 'every life has its birth before its death');
@@ -73,6 +75,17 @@ ok(home.systems.every((_, k) => lives.of(k).every((l) => l.born >= lives.from &&
   const got = [16, 20, 27.5, 31, 35].map(said), want = ['none', 'birth', dying, 'none', 'birth'];
   ok(got.join('|') === want.join('|'), `handed other lives, the nebulae follow them: ${got.join(', ')}`);
   const [first, second] = [20, 35].map((h) => at(h, own).find((n) => n.kind === 'birth')?.seed); ok(first !== undefined && second !== undefined && first !== second, 'a second sun at the same place has a cloud of its own'); }
+{ // Gas of another's making.
+  const dark = at(24).filter((n) => n.kind === 'dark'), d = dark[0], near = (n) => Math.hypot(n.x - d.x, n.z - d.z) < 60;
+  const emptied = { ...gas, cold: (x, y, z, f) => (f > 0.38 && Math.hypot(x - d.x, z - d.z) < 200 ? 0 : gas.cold(x, y, z, f)) };
+  ok(dark.some(near) && at(20, SL.standInLives(home.systems, field, 0.25, 0.42), emptied).some((n) => n.kind === 'dark' && near(n)) && !at(24, SL.standInLives(home.systems, field, 0.25, 0.42), emptied).some((n) => n.kind === 'dark' && near(n)), 'take the gas away from a dark cloud and it is gone');
+  const [bx, bz] = [2100, 1900], heaped = { ...gas, cold: (x, y, z, f) => Math.max(gas.cold(x, y, z, f), 0.6 * Math.exp(-((x - bx) ** 2 + (z - bz) ** 2) / 110 ** 2)) };
+  const there = (l) => l.some((n) => n.kind === 'dark' && Math.hypot(n.x - bx, n.z - bz) < 30);
+  ok(!there(at(24)) && there(at(24, SL.standInLives(home.systems, field, 0.25, 0.42), heaped)), 'heap gas up somewhere else and a dark cloud is there');
+  ok(at(24, SL.standInLives(home.systems, field, 0.25, 0.42), { ...gas, dusty: () => 0 }).every((n) => n.kind !== 'dark' && n.kind !== 'reflection'), 'with no dust yet: no dark ones and no blue ones'); }
+{ const tops = [40, 60, 85].map((every) => { GT.LOOK.every = every; return GT.gatherings(gas, 0.25, 0.12); }); GT.LOOK.every = 60; const same = tops.every((t) => t.length === tops[0].length && t.every((g) => tops[0].some((q) => Math.hypot(q.x - g.x, q.z - g.z) < 25)));
+  ok(tops[0].length > 5 && same, `where gas has gathered is the gas's own answer: ${tops.map((t) => t.length).join(', ')} places, however finely it is looked for`); }
+{ const told = (l) => JSON.stringify(l.map(({ seed: _, ...rest }) => rest)); ok(told(at(24)) === told(at(24, lives, gas, 77)), 'another seed changes no place, no size, no count, no shape: only the turbulence inside'); }
 ok(JSON.stringify(at(24)) === JSON.stringify(at(24)), 'the same for everyone at the same moment');
 ok(at(24).filter((n) => n.kind === 'birth').every((n) => home.systems[n.sun].heat >= M.HOT), 'every star-birth cloud has a sun hot enough');
 ok(!/palette|\bdye\b|pixel\(|LayerId|SEEING/.test(['volume', 'makers', 'march'].map((f) => fs.readFileSync(path.join(ROOT, `app/lib/backdrops/starfieldplus/nebula/${f}.ts`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('')), 'what makes a nebula and what is told of it choose no colour and ask for no layer');
