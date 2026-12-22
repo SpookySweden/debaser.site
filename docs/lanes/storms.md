@@ -42,8 +42,8 @@ Nothing is rolled but the name. The planet's weather is a 16 x 32 grid stepped t
 | `terrain/globe.ts` | the clouds' `drift` by `airClock` |
 
 - `cyclical/dive.ts`: `OmegaState.stormsNamed`; `marks:` goes through `stormMarks(...)`; in `press:`, `toStorm` (a plain press on a
-  ring is not for the EDIT card). `marks.ts`: `Marks.storms`. `settings-sheet.ts`: FOLLOW's help. `Backdrops.tsx`: `<StormTags />`,
-  before `<CyclicalReadout />`: at the same height, a name goes under the corner's words, SANDBOX's strip and the EDIT card.
+  ring is not for the EDIT card). `marks.ts`: `Marks.storms`. `settings-sheet.ts`: FOLLOW's help. `Backdrops.tsx`: `<StormTags />`.
+  `tokens.css`: `--z-index-sky-name`, under every menu, window, the corner's words, SANDBOX's strip and the EDIT card.
 - `CanvasBackdrop.tsx`: the wheel over a name goes through the sky's own roller. `globals.css`: `.storm-tag`.
 
 ## Time stopped, and slow

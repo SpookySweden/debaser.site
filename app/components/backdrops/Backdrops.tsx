@@ -55,7 +55,6 @@ export default function Backdrops() {
       <Contained name="the STARFIELDPLUS background"><CanvasBackdrop engine={starfieldplusEngine} /></Contained>
       <Contained name="the MYSTIFY background"><CanvasBackdrop engine={mystifyEngine} /></Contained>
       <Contained name="the OMEGA background"><CanvasBackdrop engine={blockEngine} /></Contained>
-      {/* Before the corner's words, which SANDBOX's strip and the EDIT card come with: at the same height, a storm's name goes under them. */}
       <Contained name="the storms' names"><StormTags /></Contained>
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
       <Contained name="OMEGA's block"><OmegaBlock /></Contained>

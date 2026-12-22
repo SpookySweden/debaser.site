@@ -56,7 +56,7 @@ export default function StormTags() {
   const storms = marks?.storms?.filter((storm) => storm.light > 0) ?? [];
   if (marks === null || storms.length === 0) return null;
   return (
-    <div className="crash-marks z-sky-label max-sm:hidden" data-sandbox-keep="" data-storm-tags="">
+    <div className="crash-marks z-sky-name max-sm:hidden" data-sandbox-keep="" data-storm-tags="">
       {storms.map((storm) => (
         <span
           key={storm.name}
