@@ -7,7 +7,7 @@ import { KIND_IDS, patchIndexOf, PLACE_IDS, placesOf } from './places';
 import { H, W } from './rails';
 import { lyWords } from './readout';
 import { holesShown, UNIVERSE_LY, type CyclicalState } from './sim';
-import { trueShare } from './width-words';
+import { distanceShare } from './width-words';
 
 /**
  * THE WAY TO THE LIGHT (docs/lanes/home-off/FEEDBACK.md, 2026-12-22): with HOME switched off, somebody rolled in on an empty part of
@@ -142,8 +142,8 @@ export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): Li
   const f = state.rails.f;
   const q = state.cycle.matter;
   const says = [to.lit ? `${KIND_IDS[placesOf(state.cycle).kind[patchIndexOf(q.qx[to.dot], q.qy[to.dot])]]} galaxy`.toUpperCase() : 'NEAREST THREAD'];
-  // (Measured as the corner's VIEW and WIDTH are; nothing where there is nothing to measure against.)
-  if (measuresAt(f).size) says.push(lyWords(far * UNIVERSE_LY * spreadAt(f) * trueShare(f)));
+  // (Measured as the hover's distances are; nothing where there is nothing to measure against.)
+  if (measuresAt(f).size) says.push(lyWords(far * UNIVERSE_LY * distanceShare(f)));
 
   const gap = cells(WORDS.gap);
   const wide = (size: number): number => Math.max(...says.map(wordWidth)) * size;
