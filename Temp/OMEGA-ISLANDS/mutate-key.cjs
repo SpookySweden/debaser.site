@@ -14,8 +14,8 @@ const source = fs.readFileSync(REAL, 'utf8').replace(/\r\n/g, '\n');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'key-plant-'));
 const run = (src) => spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, KEY_SRC: src } });
 const PLANTS = [
-  { name: 'ramp reversed', from: 'return ramp.map((stop, i) => ({', to: 'return [...ramp].reverse().map((stop, i) => ({' },
-  { name: 'a stop dropped', from: 'return ramp.map((stop, i) => ({', to: 'return ramp.slice(1).map((stop, i) => ({' },
+  { name: 'ramp reversed', from: 'return ramp\n', to: 'return [...ramp].reverse()\n' },
+  { name: 'a stop dropped', from: 'stop.p >= LEAST_LEFT)', to: 'stop.p >= 0.3)' },
   { name: 'a wrong dye', from: 'ink: stop.name,', to: "ink: 'lime'," },
   { name: 'FRESH not first', from: "word: i === 0 ? 'FRESH'", to: "word: i === 1 ? 'FRESH'" },
   { name: 'the giant forgotten', from: "  { id: 'giant', word: 'GIANT', says: 'THE BIGGEST, WITH A HEAVY HEART', sample: 'kind', size: 3 },\n", to: '' },
