@@ -656,7 +656,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   L1 THE BEACONS (GRAND BODY, 7e570c62 live 2026-12-13, SCALE-STRETCH card 4): in OMEGA a world or moon under a cell is one
   cell in its own colour (never its dim night side, never under 55%), so nothing vanishes when small; a world too small to draw
   its moons shows them as cells round it (MOON HALO). BEACONS.on in starfieldplus/beacons.ts; STARFIELDPLUS untouched. The
-  GLARE's numbers are written, not drawn: they wait on G0's stretch.ts. Check: check-starfieldplus-beacons (68 claims, 6 plants).
+  GLARE's numbers are written, not drawn: they wait on G0's stretch.ts. Check: check-starfieldplus-beacons (76 claims, 6 plants).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.

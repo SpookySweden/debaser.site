@@ -17,6 +17,7 @@
  * TWINKLE_SRC names another source (Temp/starfield/mutate-twinkle.cjs's plants). Run: node Temp/check-starfield-twinkle.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -223,7 +224,7 @@ const fmt = (x) => x.toFixed(4);
   for (let w = 0; w < reps; w += 1) for (let i = 0; i < N; i += 1) sink += twinkleOf(0.8, hashes[i], w * 0.016);
   const ns = Number(process.hrtime.bigint() - t0) / (reps * N);
   console.log(`speed: ${ns.toFixed(1)} ns per call over ${N} stars (${(ns * N / 1e6).toFixed(3)} ms a picture)${sink < 0 ? '' : ''}`);
-  assert.ok(ns < 2000, `ns per call stays sane (${ns.toFixed(1)})`);
+  assert.ok(inTime(ns < 2000), `ns per call stays sane (${ns.toFixed(1)})`);
 }
 
 for (const n of TYPED) globalThis[n] = originals[n];

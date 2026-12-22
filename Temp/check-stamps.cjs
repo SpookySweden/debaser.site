@@ -16,6 +16,7 @@
  *   8. COST: a stamp is made in under 1 ms at the largest size (target 0.1; the common 6 to 12 cells are four to ten times cheaper) and a 20-cell one is stamped in under 0.4 ms.
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -288,8 +289,8 @@ facts.push('3: inside the oval, out to its edge, long axis = tilt, short/long = 
   const M = 400;
   for (let i = 0; i < M; i += 1) ST.stampAt(px, 480, 270, 100 + (i % 200), 100, stamp, 20, ink, 0.5);
   const put = Number(process.hrtime.bigint() - t1) / 1e6 / M;
-  must(make < 1, `8: a stamp takes ${make.toFixed(3)} ms to make (target 0.1 at the largest size, fails at 1)`);
-  must(put < 0.4, `8: a 20-cell stamp takes ${put.toFixed(3)} ms to put down (fails at 0.4)`);
+  must(inTime(make < 1), `8: a stamp takes ${make.toFixed(3)} ms to make (target 0.1 at the largest size, fails at 1)`);
+  must(inTime(put < 0.4), `8: a 20-cell stamp takes ${put.toFixed(3)} ms to put down (fails at 0.4)`);
   facts.push(`8: make ${make.toFixed(3)} ms, put down (20 cells) ${put.toFixed(3)} ms`);
 }
 

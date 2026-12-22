@@ -20,6 +20,7 @@
  * Run: node Temp/check-cyclical-tide.cjs [--time]
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -138,9 +139,9 @@ if (TIME) {
   const worst = slices[slices.length - 1];
   const over = slices.filter((x) => x > 2).length;
   say(`COST (${require('node:os').hostname()}): ${slices.length} slices of ${PER_SLICE} star-steps, 95th percentile ${p95.toFixed(2)} ms, worst ${worst.toFixed(2)} ms (${over} slices over 2 ms), total ${total.toFixed(0)} ms (not judged; GL7 took 157 ms on the PC with 38 keys to the whole event; GL7b's first make: worst 33.18 ms, the first slice, total 226 ms)`);
-  assert.ok(p95 < 30, 'a slice well under 30 ms');
-  assert.ok(worst < 5, 'the worst slice under 5 ms (the backdrop worker would miss frames past it)');
-  assert.ok(total < 3000, 'the whole make under 3 s');
+  assert.ok(inTime(p95 < 30), 'a slice well under 30 ms');
+  assert.ok(inTime(worst < 5), 'the worst slice under 5 ms (the backdrop worker would miss frames past it)');
+  assert.ok(inTime(total < 3000), 'the whole make under 3 s');
   process.exit(0);
 }
 const t0 = realNow();

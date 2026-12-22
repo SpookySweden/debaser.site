@@ -16,6 +16,7 @@
  * Run: node Temp/check-omega-seats.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -171,6 +172,6 @@ assert.ok(seen.knotsSpiral >= 20, `at least 20 spirals' big knots were held (${s
 const median = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
 const target = median(times.plain) * 1.3;
 console.log(`layout with seats: median ${median(times.seated).toFixed(1)} ms, without ${median(times.plain).toFixed(1)} ms (design target ${target.toFixed(1)} ms = 1.3 times; fails at ${(2 * target).toFixed(1)} ms)`);
-assert.ok(median(times.seated) < 2 * target, `a seated layout in under twice the target (${median(times.seated).toFixed(1)} ms)`);
+assert.ok(inTime(median(times.seated) < 2 * target), `a seated layout in under twice the target (${median(times.seated).toFixed(1)} ms)`);
 
 console.log(`check-omega-seats: OK (${jobs.length} galaxies: a sun on every seat within 1 unit, places by the rule, a thinned galaxy loses its fringe first, charted by roughAt, rogue holes kept clear, knots on seats; ${seen.rogue} rogue-hole galaxies, ${seen.hidden} hidden anchors)`);

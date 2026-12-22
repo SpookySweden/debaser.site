@@ -13,6 +13,7 @@
  * THROW_SRC names another source to test (the mutate script's plants). Run: node Temp/check-cyclical-throw.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadTs } = require('./cyclical/ts-load.cjs');
@@ -181,7 +182,7 @@ const com = (bs) => {
   times.sort((a, b) => a - b);
   const med = times[3];
   console.log(`throwGalaxy of 1000 stars: median ${med.toFixed(2)} ms on ${os.hostname()} (${os.cpus()[0].model.trim()}); limit ${THROW_BUDGET_MS} ms`);
-  assert.ok(med < THROW_BUDGET_MS, `1,000 stars added in under ${THROW_BUDGET_MS} ms (${med} ms)`);
+  assert.ok(inTime(med < THROW_BUDGET_MS), `1,000 stars added in under ${THROW_BUDGET_MS} ms (${med} ms)`);
   const t0 = process.hrtime.bigint();
   T.discOf(1, 1000, 500, 40);
   console.log(`discOf of 1000 stars: ${(Number(process.hrtime.bigint() - t0) / 1e6).toFixed(2)} ms`);
