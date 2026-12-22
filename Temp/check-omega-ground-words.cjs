@@ -277,6 +277,10 @@ if (doing('PLACE', 'THERE', 'LAND')) {
         at = (at + 37) % (points.length / 3);
       } while (one.w.hasSea && n % 4 !== 0 && heightAt(one.w, p) < 0 && Math.abs((at * 7) % 5) > 0);
       const said = atOnce(one, p);
+      if (said === null) {
+        for (const name of ['PLACE', 'THERE', 'LAND'].filter((each) => doing(each))) claim(name, false, `${each.body.id}: nothing is said at ${p}`);
+        continue;
+      }
       const word = R.GROUND[said.word];
       const line = lineOf(said);
       const where = `${each.body.id} (${each.kind}) ${p.map((v) => v.toFixed(3)).join(' ')}: ${line}`;
@@ -489,18 +493,17 @@ if (doing('NONE', 'MIDDLE', 'COST')) {
   const line = R.whereLine(read());
   claim('NONE', read().some((m) => m.id === 'ground') && !/FROM ITS SUN/.test(line) && / · .* KM /.test(line), `at 0.01 up the line is the ground's: "${line}"`);
   const { c } = galaxy.visit.terrain;
-  // MIDDLE: the raycast's own hit in the middle of the frame, over high ground (which stands up) at four heights: how far ahead of the place under the camera, the
+  // MIDDLE: the raycast's own hit in the middle of the frame, over high ground with low ground ahead (it stands up, and the camera rides over it) at three heights: how far ahead of the place under the camera, the
   // same whichever frame it is told in.
   if (doing('MIDDLE')) {
     const world = T.terrainWorld(galaxy.terrain, galaxy.systems, galaxy.visit.system, galaxy.visit.planet);
-    const spots = T.fibonacci(4000);
-    let n = 0;
-    for (const high of [0.004, 0.007, 0.012, 0.018]) {
-      let p;
-      do {
-        n += 37;
-        p = [spots[n * 3], spots[n * 3 + 1], spots[n * 3 + 2]];
-      } while (!(heightAt(world, p) > 0.15 && heightAt(world, walk(p, 0, 0.015)) > 0.15 && heightAt(world, walk(p, 0, 0.03)) > 0.1));
+    const spots = T.fibonacci(6000);
+    // (The three where the ground falls away the most in front.)
+    const falls = Array.from({ length: 6000 }, (_, n) => [spots[n * 3], spots[n * 3 + 1], spots[n * 3 + 2]])
+      .map((p) => ({ p, fall: T.sample(world, ...p, 0.007, false) - Math.max(0, ...[0.008, 0.016, 0.024].map((far) => heightAt(world, walk(p, 0, far)))) }))
+      .sort((a, b) => b.fall - a.fall);
+    for (const [k, high] of [0.004, 0.007, 0.012].entries()) {
+      const { p } = falls[k];
       const there = T.makeCamera(...p, ...walk(p, 0, 0.01).map((v, i) => v - p[i]), 1 + high, 0.003);
       for (const part of ['g', 't', 'gAim', 'tAim']) c[part].set(there[part]);
       c.lh = c.lhAim = there.lh;

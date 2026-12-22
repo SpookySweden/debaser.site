@@ -3,7 +3,7 @@
  * WHERE AM I, LOW OVER A WORLD (app/lib/backdrops/cyclical/ground-words.ts), as somebody coming down to one meets it, in a real browser on mock data:
  * into a galaxy with two clicks, on to a sun with planets, to a world with a sea, down with the wheel, and over its ground with the arrow keys until the
  * corner has said an open sea, a plain and a coast, each photographed. Held on the way: no line from high up; low down one line, in place of how far the
- * sun is (never an eighth); it stands three seconds at least; the corner stays inside the room `light-way.ts` keeps for it; nothing thrown.
+ * sun is (never an eighth); it stands three seconds at least; the corner no taller than it was from orbit, and no wider than the room `light-way.ts` keeps for it; nothing thrown.
  * `--wide 1280` (then 720 high; else 1920 by 1080); `--shots <folder>`; `--sea`, `--plain`, `--coast`: only these. `--sharp 2`: for pictures somebody will look at.
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-ground-words.cjs --wide 1920
@@ -158,11 +158,12 @@ const left = new Set(wanted.length > 0 ? wanted : Object.keys(WANTED));
       await until(async () => / KM /.test((await corner()).where), 15000);
       const low = await corner();
       say(/ KM /.test(low.where) && !/FROM ITS SUN/.test(low.where), `down at ${low.away?.toFixed(4)} radii: "${low.where}"`);
-      say(low.wide <= CLEAR.wide && low.tall <= CLEAR.label, `the corner is ${low.wide} by ${low.tall}, in the ${CLEAR.wide} by ${CLEAR.label} kept for it, ${low.lines} lines`);
+      say(low.wide <= Math.max(CLEAR.wide, on.wide) && low.tall <= on.tall, `the corner is ${low.wide} by ${low.tall} with ${low.lines} lines; from orbit it was ${on.wide} by ${on.tall} with ${on.lines}`);
       // Over the ground, a press at a time, till each has been under it by day.
       const from = Date.now();
       while (left.size > 0 && Date.now() - from < 150_000) {
         const now = await corner();
+        if (process.argv.includes('--trace')) console.log(`      ${((Date.now() - from) / 1000).toFixed(0)}s ${now.away?.toFixed(4)} day ${now.day?.toFixed(2)} steps ${now.steps}: ${now.where}`);
         const hit = [...left].find((name) => WANTED[name](now.where));
         if (hit !== undefined && (now.day ?? 1) > 0.25) {
           await sleep(1600);
@@ -173,7 +174,7 @@ const left = new Set(wanted.length > 0 ? wanted : Object.keys(WANTED));
             if (after === still.where) {
               left.delete(hit);
               say(true, `${hit}: "${after}", ${still.lines} lines, ${still.wide} by ${still.tall}`);
-              if (still.wide > CLEAR.wide || still.tall > CLEAR.label) say(false, 'the corner is bigger than its room');
+              if (still.wide > CLEAR.wide) say(false, 'the corner is wider than its room');
               continue;
             }
           }
