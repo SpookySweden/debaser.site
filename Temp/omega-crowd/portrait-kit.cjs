@@ -61,6 +61,7 @@ const L = of('cyclical', 'layout.ts');
 const PL = of('cyclical', 'places.ts');
 const SR = of('cyclical', 'structure.ts');
 const STRETCH = of('starfieldplus', 'stretch.ts');
+const SEE = of('seeing', 'looking.ts');
 
 // The site's own dyes on the default theme's ground.
 const themes = fs.readFileSync(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts'), 'utf8');
@@ -113,7 +114,14 @@ function picture(state, values, w, h, e) {
   state.glowBase = null;
   // As it looks once the eye is used to it (EYE ADJUSTING), not straight after the jump here.
   Object.assign(state.eye, { usedTo: NaN, seen: NaN, level: 0, changed: -Infinity, drawn: NaN });
-  ST.starfieldplusEngine.render(state, values, pixels, palette, e);
+  // Through the layer its settings name (NATURAL, as OMEGA comes), as OMEGA draws it (`cyclical/dive.ts` `seen`): unset, COLOURS TRUE is no look at all and falls
+  // back to WHITE, which nobody ever sees (this kit drew that from bec9d547 on, 2026-12-22).
+  SEE.seeThrough(values);
+  try {
+    ST.starfieldplusEngine.render(state, values, pixels, palette, e);
+  } finally {
+    SEE.seeThrough(null);
+  }
   return pixels;
 }
 

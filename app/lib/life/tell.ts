@@ -12,7 +12,7 @@ import { VALUE_NAMES, valueWord, type ValuesData } from './core/sim/Values';
 import type { Npc } from './core/world/Npc';
 import { DAY_STEPS, Village } from './village';
 
-type Kind = 'love' | 'hate' | 'theft' | 'share' | 'repay' | 'refused' | 'born' | 'gone' | 'arrived' | 'band' | 'insult' | 'moved' | 'taken-in' | 'expecting' | 'dead' | 'suitor';
+type Kind = 'love' | 'hate' | 'theft' | 'share' | 'repay' | 'refused' | 'born' | 'gone' | 'arrived' | 'band' | 'insult' | 'moved' | 'taken-in' | 'expecting' | 'dead' | 'suitor' | 'sowed' | 'harvest' | 'seed' | 'store' | 'empty' | 'kept';
 type Moment = { day: number; time: string; kind: Kind; who: string; to: string; text: string; odd?: boolean }; // odd = told before others of its kind
 type Errand = { day: number; time: string; goal: string; reason: string };
 
@@ -26,6 +26,12 @@ const MATTERS: Record<Kind, { weight: number; most: number }> = {
   dead: { weight: 9, most: 4 },
   arrived: { weight: 9, most: 3 },
   expecting: { weight: 8, most: 3 },
+  harvest: { weight: 11, most: 3 },
+  sowed: { weight: 9, most: 2 },
+  store: { weight: 8, most: 3 },
+  seed: { weight: 8, most: 2 },
+  kept: { weight: 7, most: 1 },
+  empty: { weight: 7, most: 2 },
   moved: { weight: 9, most: 3 },
   theft: { weight: 8, most: 4 },
   hate: { weight: 7, most: 4 },
@@ -35,7 +41,8 @@ const MATTERS: Record<Kind, { weight: number; most: number }> = {
   repay: { weight: 4, most: 2 },
   band: { weight: 4, most: 2 },
 };
-const MOST = 24;
+const MOST = 28;
+const LOYAL_FROM = 15; // minds.json: from here on somebody stands by their own
 const A_SEASON = 3; // every season is heard from: this many of its days at least, when it has them
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -65,6 +72,8 @@ const MEMORY: Record<string, (a: string, b: string, way: 1 | -1) => string> = {
   toldOnMe: (a, b) => `${b} had told on ${a}`,
   turnedDown: (a, b) => `${b} had turned ${a} down`,
   insulted: (a, b) => `${b} had insulted ${a}`,
+  tookMeIn: (a, b) => `${b} had let ${a} live by their store`,
+  turnedAway: (a, b) => `${b} had not let ${a} live by their store`,
   tradedWithMe: (a, b) => `${b} had traded ${a} food`,
   'act:give_food': (a, b) => `${a} had seen ${b} share food`,
   'act:refuse_food': (a, b) => `${a} had seen ${b} turn the hungry away`,
@@ -94,6 +103,23 @@ const TAKING: Record<string, (a: string, c: string, d: string) => string> = {
   'ONE MORE MOUTH': (a) => `${a} saw one more mouth to feed`,
   'IT WAS NOTHING TO THEM': (a) => `it was nothing to ${a}`,
 };
+
+/** Why a store was shared, or wasn't: Farming's words, for the reader (a = whose store, b = who asked). */
+const LETTING: Record<string, (a: string, b: string) => string> = {
+  'FOND OF THEM': (a, b) => `${a} was fond of ${b}`,
+  'NO LOVE FOR THEM': (a, b) => `${a} had no love for ${b}`,
+  'THERE IS ENOUGH TO SHARE': (a) => `${a} holds that what there is should be shared`,
+  'KEEPS WHAT IS THEIRS': (a) => `${a} holds that everybody should keep their own`,
+  'A LIFE IS A LIFE': (a) => `${a} holds that no life should be let go`,
+  'ONE LIFE LESS IS NOTHING': (a) => `one life less was nothing to ${a}`,
+  'THEY KNOW THE LAND': (a, b) => `${b} knows how to work the land`,
+  'HARDLY KNEW THEM': (a, b) => `${a} had no reason to do it for ${b}`,
+  'IT WOULD NOT LAST': () => 'it would not have lasted until the next harvest',
+  'DREADS THE LEAN MONTHS': (a) => `${a} dreaded the lean months`,
+};
+
+/** What took the most of a crop, in words. */
+const HURTS: Record<string, string> = { dry: 'drought', wet: 'standing water', weeds: 'weeds', frost: 'frost', standing: 'birds, while it stood ripe' };
 
 const nice = (name: string): string => name.charAt(0) + name.slice(1).toLowerCase();
 const number = (n: number): string => WORDS[n] ?? String(n);
@@ -126,7 +152,7 @@ export class Teller {
   private readonly start: { npc: Npc; age: number; values: Record<string, number>; love: string | null }[];
   private readonly counts: Record<string, number> = {};
   private readonly plates: { day: number; to: string; by: string; fed: boolean }[] = []; // who was given food, or refused it, by whom
-  private readonly turns = new Map<string, { people: number; bearing: number }>(); // each season's first morning
+  private readonly turns = new Map<string, { people: number; bearing: number; days: number }>(); // each season's first morning
 
   constructor(readonly village: Village) {
     for (const npc of village.everyone) this.meet(npc);
@@ -142,7 +168,7 @@ export class Teller {
   // The first morning of each season: how many live here, and how much of the ground bears food.
   private look(): void {
     const s = this.turn(this.village.clock.day);
-    if (!this.turns.has(s)) this.turns.set(s, { people: this.village.everyone.length, bearing: this.village.foodSpots.filter((f) => this.village.hasFood(f)).length });
+    if (!this.turns.has(s)) this.turns.set(s, { people: this.village.everyone.length, bearing: this.village.foodSpots.filter((f) => this.village.hasFood(f)).length, days: this.village.farming.stock().days });
   }
 
   private meet(npc: Npc): void {
@@ -205,7 +231,8 @@ export class Teller {
     const what = { partner: `${y} had been ${x}'s partner`, child: `${y} had been ${x}'s child`, parent: `${y} had been ${x}'s parent`, friend: '' }[d.tie];
     const why = d.why.filter((r) => r.kind !== 'parent' && r.kind !== 'child').map((r) => this.memory(r.kind, x, y, 1, r.count)).filter(Boolean).slice(0, 2);
     const loyal = this.village.social.valuesOf(npc).LOYALTY;
-    return ` ${list(folded([what, ...why].filter(Boolean)))}. ${x} ${this.holds('LOYALTY', loyal)} (${signed(loyal)}).`;
+    // (Said only of the loyal, where it is part of why: "doesn't care about loyalty" beside a visit to the dead reads as a slip.)
+    return ` ${list(folded([what, ...why].filter(Boolean)))}.${loyal >= LOYAL_FROM ? ` ${x} ${this.holds('LOYALTY', loyal)} (${signed(loyal)}).` : ''}`;
   }
 
   private daysDead(e: MindEvent): string {
@@ -227,12 +254,12 @@ export class Teller {
     if (e.type === 'visited-dead' && npc) {
       const dead = this.names.get(e.target ?? '') ?? '';
       const item = String(e.detail?.item ?? '').toLowerCase();
-      if (item) this.counts.kept = (this.counts.kept ?? 0) + 1;
+      if (item) this.counts['kept food'] = (this.counts['kept food'] ?? 0) + 1;
       // (Told the first time, and the first time they leave food.)
       const key = `${e.actor} ${e.target} ${item ? 'share' : 'visit'}`;
       if (this.told.has(key) || (!item && this.told.has(`${e.actor} ${e.target} share`))) return;
       this.told.add(key);
-      const did = item ? `took ${item === 'apple' ? 'an apple' : item} to where ${dead} had lived, and left ${item === 'apple' ? 'it' : 'them'} there for ${dead}` : `went to where ${dead} had lived, and stayed a while`;
+      const did = item ? `took ${item === 'apple' ? 'an apple' : item} to where ${dead} had lived, and left ${item === 'berries' ? 'them' : 'it'} there for ${dead}` : `went to where ${dead} had lived, and stayed a while`;
       this.add('dead', who, dead, `${this.aged(npc)} ${did}. ${dead} had been dead ${this.daysDead(e)}.${item ? ` ${who}'s own heart was ${this.heart(npc)} full.` : ''}${this.tie(npc, e.target ?? '')}`);
     } else if (e.type === 'counted-in' && npc && other) {
       const dead = nice(String(e.detail?.dead ?? ''));
@@ -288,7 +315,44 @@ export class Teller {
       this.add('born', who, a, `${who} was born to ${a} and ${b}${from?.type === 'expecting' ? `, expected since ${this.date(from.day)}` : ''}. The village is ${number(this.village.everyone.length)} now.${npc.parents.filter((p) => !cares.some((n) => n.data.name === p)).map((p) => ` ${nice(p)} was gone by then.`).join('')}${cares.length === 2 ? ` ${a}'s heart was ${this.heart(cares[0])} full that day and ${b}'s ${this.heart(cares[1])}.` : ''}`);
     } else if (e.type === 'arrived' && npc) this.add('arrived', who, '', `A stranger came in off the open ground: ${who}, aged ${this.age(npc)}. There was food enough for one more.`);
     else if (e.type === 'band' && npc && other) this.add('band', who, to, `${who} and ${to} agreed to share whatever they found. ${who}'s heart was ${this.heart(npc)} full, ${to}'s ${this.heart(other)}.`);
+    else if (npc && this.farmed(e, npc, who, to, other)) return;
     else if (e.type === 'moved' && this.village.sites.length > 2) this.add('moved', who, '', `${who} went to live at ${this.village.sites.filter((s) => s.id === e.detail?.to).map((s) => nice(s.name))[0] ?? 'another village'}.`);
+  }
+
+  private readonly sown = new Map<number, number>(); // the day each store last had a strip sown
+
+  // What the land and the stores brought. True = it was about them.
+  private farmed(e: MindEvent, npc: Npc, who: string, to: string, other: Npc | undefined): boolean {
+    const n = (k: string) => Number(e.detail?.[k] ?? 0);
+    const keepers = (id: number) => (this.village.farming.stores.find((s) => s.id === id)?.keepers ?? []).map((k) => nice(k.data.name));
+    if (e.type === 'sowed') {
+      // (Told once a sowing: the first strip of it.)
+      const last = this.sown.get(n('store'));
+      const { day } = this.now;
+      this.counts.strips = (this.counts.strips ?? 0) + 1;
+      this.sown.set(n('store'), day);
+      if (last !== undefined && day - last < 60) return true;
+      const first = this.sown.size === 1 && last === undefined;
+      this.add('sowed', who, '', `${this.aged(npc)} sowed ${first ? 'the first strip anybody had sown here' : 'a strip'}: ${n('seed')} measures of seed. ${who} believed that one sown gives ${n('hope').toFixed(1)} back, and dreaded the lean months (${n('dread')}%).`, first);
+    } else if (e.type === 'harvest') {
+      const by = keepers(n('store'));
+      const back = n('sown') ? n('got') / n('sown') : 0;
+      const lost = n('lost') > 0 && n('lost') >= n('got') * 0.15 ? ` ${HURTS[String(e.detail?.worst)].replace(/^./, (c) => c.toUpperCase())} had taken ${n('lost')} more.` : '';
+      this.add('harvest', who, '', `${list(by) || who} had the harvest in, from ${number(n('strips'))} strip${n('strips') === 1 ? '' : 's'}: ${n('got')} measures for ${n('sown')} sown, ${back.toFixed(1)} for one.${lost}${n('damp') >= 50 ? ' It came in wet.' : ''} They kept ${n('seed')} back for seed.${n('mouths') ? ` What was left would feed the ${number(n('mouths'))} who eat from that store for ${n('days') === 1 ? 'a day' : `${n('days') ? number(n('days')) : 'no'} days`}.` : ''}`);
+    } else if (e.type === 'ate-seed') this.add('seed', who, to, `${this.aged(npc)} ${other ? `took from the seed kept back for next year, for ${this.aged(other)}` : 'ate from the seed kept back for next year'}. There were ${n('left')} measures of it left, and ${other ? to : who}'s own heart was ${this.heart(other ?? npc)} full.`);
+    else if (e.type === 'store-empty') this.add('empty', who, '', `${this.aged(npc)} took the last there was in their store.${n('mouths') ? ` ${number(n('mouths')).replace(/^./, (c) => c.toUpperCase())} had been living by it.` : ''}`);
+    else if (e.type === 'gleaned') this.add('kept', who, '', `${this.aged(npc)} went out for the seed of wild grass, and began a store with it.`);
+    else if (e.type === 'laid-by') this.add('kept', who, '', `${this.aged(npc)} began a store of dried fruit, dreading the lean months (${n('dread')}%).`);
+    else if (e.type === 'inherited') {
+      const from = String(e.detail?.from ?? '');
+      this.add('kept', who, '', from ? `With ${nice(from)} gone, the store was ${who}'s: ${n('left')} measures.` : `${this.aged(npc)} found a store that nobody kept any more, with ${n('left')} measures in it, and took it.`);
+    } else if ((e.type === 'shared-store' || e.type === 'turned-away') && other) {
+      const yes = e.type === 'shared-store';
+      const why = (LETTING[e.reason] ?? (() => e.reason.toLowerCase()))(who, to);
+      this.counts[yes ? 'let in' : 'turned away'] = (this.counts[yes ? 'let in' : 'turned away'] ?? 0) + 1;
+      this.add('store', who, to, `${this.aged(other)} asked ${this.aged(npc)} to let them live by their store, which held ${n('holds')} measures. ${who} said ${yes ? 'yes' : 'no'}: ${why}.`, yes);
+    } else return false;
+    return true;
   }
 
   private gave(npc: Npc, other: Npc, item: string): void {
@@ -358,6 +422,7 @@ export class Teller {
       if (!again) this.add('hate', x, y, `${this.aged(a)} came to hate ${this.aged(b)}${a.partner === b ? ', their partner' : ''}.${why}${still ? ` Yet ${still}.` : ''}`, !!g && g.said !== g.weighed);
     } else if (/ STOLE /.test(text)) {
       const item = /STOLE (\w+) FROM/.exec(text)?.[1].toLowerCase() ?? 'food';
+      const store = /'S STORE/.test(text);
       const seen = /SEEN BY ([^)]*)\)/.exec(text)?.[1];
       const goal = this.goals.get(`${a.id} steal`);
       const guilt = /GUILT ([\d.]+)/.exec(goal?.reason ?? '')?.[1];
@@ -365,7 +430,7 @@ export class Teller {
       const asleep = / IS ASLEEP/.test(goal?.reason ?? '');
       const why = `${need ? ` ${x} was ${need}% desperate` : ''}${guilt ? `, felt a guilt of ${guilt} out of 1 about it` : ''}${need ? `, and went ahead.` : ''}`;
       this.beforeHate(y, x);
-      this.add('theft', x, y, `${this.aged(a)} stole ${item === 'apple' ? 'an apple' : item} from ${this.aged(b)}${b.parents.includes(a.data.name) ? ', their own child' : b.carer === a ? `, whom ${x} was raising` : ''}${asleep ? `, while ${y} slept` : ''}.${why} ${seen ? `Seen by ${list(seen.split(/, | AND /).map(nice))}.` : 'Nobody saw.'}`, b.carer === a || b.parents.includes(a.data.name));
+      this.add('theft', x, y, `${this.aged(a)} stole ${item === 'apple' ? 'an apple' : item} from ${store ? `${y}'s store` : this.aged(b)}${store ? '' : b.parents.includes(a.data.name) ? ', their own child' : b.carer === a ? `, whom ${x} was raising` : ''}${asleep ? `, while ${y} slept` : ''}.${why} ${seen ? `Seen by ${list(seen.split(/, | AND /).map(nice))}.` : 'Nobody saw.'}`, !store && (b.carer === a || b.parents.includes(a.data.name)));
     }
   }
 
@@ -468,7 +533,7 @@ export class Teller {
     for (const m of this.chosen()) {
       const s = this.turn(m.day);
       const turn = this.turns.get(s);
-      if (s !== season) lines.push(`### ${s}`, '', ...(turn ? [`*On its first morning ${number(turn.people)} people lived here, and ${turn.bearing} of the ${place.food.length} bushes and trees bore food.*`, ''] : []));
+      if (s !== season) lines.push(`### ${s}`, '', ...(turn ? [`*On its first morning ${number(turn.people)} people lived here, and ${turn.bearing} of the ${place.food.length} bushes and trees bore food${turn.days ? `; the stores held enough for ${turn.days === 1 ? 'a day' : `${number(turn.days)} days`}` : ''}.*`, ''] : []));
       season = s;
       lines.push(`**${this.date(m.day)}, ${m.time}.** ${m.text}`, '');
     }
@@ -477,7 +542,11 @@ export class Teller {
     const c = (k: string) => this.counts[k] ?? 0;
     lines.push('', '## The year in numbers', '', `- Bushes and trees picked: ${c('picked')}.`);
     lines.push(`- Food taken to the hungry unasked: ${c('share')}. Kindnesses paid back: ${c('repay')}. Refusals: ${c('refused')}. Thefts: ${c('theft')}.`);
-    if (c('kept')) lines.push(`- Food left for the dead: ${c('kept')} time${c('kept') === 1 ? '' : 's'}.`);
+    const book = village.farming.book;
+    const n = (x: number) => Math.round(x);
+    if (book.sown) lines.push(`- The stores, in measures: ${n(book.brought)} of grain brought by the founders, ${n(book.sown)} sown on ${c('strips')} strips, ${n(book.reaped)} reaped${n(book.gleaned) ? `, ${n(book.gleaned)} gathered from wild grass` : ''}${n(book.dried) ? `, and ${n(book.dried)} of fruit dried` : ''}. Taken out to eat: ${n(book.eaten)}. Spoilt: ${n(book.spoilt)}. Stolen from the stores: ${n(book.robbed)}.`);
+    if (c('let in') || c('turned away')) lines.push(`- Asked to live by somebody's store: ${c('let in') + c('turned away')} time${c('let in') + c('turned away') === 1 ? '' : 's'}; ${c('let in')} let in.`);
+    if (c('kept food')) lines.push(`- Food left for the dead: ${c('kept food')} time${c('kept food') === 1 ? '' : 's'}.`);
     lines.push(`- Born: ${c('born')}. Came in: ${c('arrived')}. Died or left: ${c('gone')}. Living here at the end: ${village.everyone.length}.`, '');
     return lines.join('\n');
   }
@@ -529,10 +598,21 @@ export function errand({ goal, reason }: { goal: string; reason: string }): stri
       return `Went to where ${name(/WITH ([A-Z]+)/)} had lived. ${name(/WITH ([A-Z]+)/)} is dead.`;
     case 'child':
       return 'Went to look after their child.';
+    case 'field': {
+      const hope = /GIVES ([\d.]+)/.exec(reason)?.[1];
+      if (/RIPE/.test(reason)) return 'Went to reap: the grain was ripe.';
+      if (/WEEDS/.test(reason)) return `Went to weed the grain: ${pct}% overgrown.`;
+      if (/READY/.test(reason)) return `Went to sow: the ground was ready, and one sown gives ${hope} back.`;
+      if (/BUSHES BEAR/.test(reason)) return `Went to pick and dry fruit for the store: dreaded the lean months (${pct}%).`;
+      if (/WILD GRASS/.test(reason)) return 'Went to gather the seed of wild grass, having too little.';
+      return `Went to dig a strip: dreaded the lean months (${pct}%), and one sown gives ${hope} back.`;
+    }
+    case 'join':
+      return `Went to ask ${name(/, ([A-Z]+) HAS ONE/)} to let them live by their store.`;
     case 'search':
       return `Walked further than usual for food: ${pct}% desperate.`;
     case 'steal':
-      return `Set out to steal from ${name(/, ([A-Z]+) HAS/)}: ${pct}% desperate.`;
+      return `Set out to steal from ${name(/, ([A-Z]+)(?:'S STORE)? HAS/)}: ${pct}% desperate.`;
     case 'band':
       return 'Looked for someone to face the hunger with.';
     default:

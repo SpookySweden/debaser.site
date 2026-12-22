@@ -3,10 +3,12 @@ import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
+import { ROLL_PACE } from '../starfieldplus/zoomfx';
 import { nearWords, placeWords } from './readout';
 import { PULL_FROM, surroundingsOf } from './surroundings';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
 import { galaxySeed, HOME_SEED, isHomePatch, patchOf, patchSeed } from './galaxies';
+import { HOME } from './home-switch';
 import { secondLine, skeletonFor } from './words';
 import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
@@ -17,7 +19,7 @@ import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots,
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
-import { advance, CYCLICAL_SEED, H, hash, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
@@ -54,6 +56,11 @@ export const CYCLICAL_CLOCK = { now: (): number => Date.now(), perf: (): number 
  */
 export type Cam = { x: number; y: number; z: number; lift?: number };
 export const HOME_CAM: Readonly<Cam> = { x: W / 2, y: H / 2, z: 1 };
+/**
+ * Where OMEGA opens, and where ESC goes: with HOME on, the view that rests on it (`HOME_CAM`). With HOME off there is nothing to
+ * rest on, so the whole web, however far its galaxies have spread by now (GL6b: `k`, `spreadAt`; the wheel's own floor, 1/k).
+ */
+export const openCam = (k: number): Cam => ({ ...HOME_CAM, z: HOME.on ? HOME_CAM.z : 1 / k });
 /**
  * The zoom's range and the wheel's step; from where the matter's dots are drawn as small smudges of light (the KNOT rung: a
  * galaxy seen from afar), and how big (cells per zoom); how far the camera eases toward where it is sent each step.
@@ -363,9 +370,9 @@ export type Root = {
   lag: number;
 };
 
-/** (SURVEY, `survey.ts`, looks through a root of its own, so the one it came from is left as it is.) */
-export function newRoot(): Root {
-  return { sandbox: CALM, cam: { ...HOME_CAM }, camTo: { ...HOME_CAM }, drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null, lag: 0 };
+/** `k`: the spread as it opens (`openCam`). (SURVEY, `survey.ts`, looks through a root of its own, so the one it came from is left as it is; it sets its own camera.) */
+export function newRoot(k = 1): Root {
+  return { sandbox: CALM, cam: openCam(k), camTo: openCam(k), drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null, lag: 0 };
 }
 
 /**
@@ -550,7 +557,7 @@ function buildPane(state: CyclicalState | null, values: Values, i: number, now: 
     buf: state?.buf ?? new Uint32Array(0),
     countKey: '',
     coarse: state?.coarse ?? new Float32Array(0),
-    root: state?.root ?? newRoot(),
+    root: state?.root ?? newRoot(spreadAt(f)),
   };
   traitsOf(cycle);
   liftsOf(cycle);
@@ -1511,7 +1518,7 @@ export function traitsOf(cycle: Cycle): Uint16Array {
       continue;
     }
     const kind = places.kind[patch];
-    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, i) & 7) << 8);
+    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, patch) & 7) << 8);
   }
   TRAITS.set(cycle, out);
   return out;
@@ -2249,7 +2256,7 @@ function knotNumber(cycle: Cycle, patch: number): number {
 /**
  * The readings quiet readout reads from the cosmos (OMEGA-STRUCTURE part 5's `whereLine`; not meters of the window's): `view-ly`
  * the width of the view in light-years; `place` what the view's middle is in (0 VOID, 1 THREAD, 2 KNOT), `knot` its number
- * (knots only); `home-ly` how far home is, `home-in-view` above 0 while home is on the screen. Only for the one universe on the
+ * (knots only); and with HOME switched on `home-ly` how far home is, `home-in-view` above 0 while home is on the screen. Only for the one universe on the
  * screen at its full size, as the camera is.
  */
 function whereReadings(state: CyclicalState): Reading[] {
@@ -2267,6 +2274,7 @@ function whereReadings(state: CyclicalState): Reading[] {
     { id: 'place', label: 'PLACE', value: places.place[patch], most: 2, quiet: true },
   ];
   if (places.place[patch] === 2) out.push({ id: 'knot', label: 'KNOT', value: knotNumber(state.cycle, patch), most: Math.max(1, state.cycle.holes.length), quiet: true });
+  if (!HOME.on) return out;
   const home = homeDotOf(state.cycle);
   const dx = nearOn(rails.matterX[home] - cam.x, W);
   const dy = nearOn(rails.matterY[home] - cam.y, H);
@@ -2378,7 +2386,9 @@ function easeCam(root: Root): void {
     root.cam = { ...t };
     return;
   }
-  const z = Math.exp(lz + (lt - lz) * ease);
+  // (In OMEGA, `ease` set, no faster than a galaxy at its far end: the hand-over keeps its pace.)
+  const most = root.ease === undefined ? Infinity : ROLL_PACE;
+  const z = Math.exp(lz + Math.max(-most, Math.min(most, (lt - lz) * ease)));
   // Zoomed about a place, that place stays on its cell all the way there, not only at the end.
   const k = Math.abs(lt - lz) < 1e-3 ? ease : (t.z * (z - c.z)) / (z * (t.z - c.z));
   root.cam = { x: fold(c.x + dx * k, W), y: fold(c.y + dy * k, H), z, lift: c.lift };
@@ -2546,6 +2556,8 @@ function goStep(state: CyclicalState, env: EngineEnv): void {
     forgetGo(root);
     return;
   }
+  // (The zoom read from that galaxy's own height all the way: read from another's, the map could go by a near one on its way to it.)
+  focusDot(state, go.to);
   const z = go.inward ? ZOOM.most : Math.min(ZOOM.most, Math.max(root.camTo.z, GO.zoom));
   root.camTo = camForDot(state, go.to, z, env.w / 2, env.h / 2, env);
   root.roamed = true;
@@ -2579,7 +2591,8 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
     if (root.sandbox.on) for (const point of env.trail ?? []) stir(root, v, point.x, point.y, real);
     stir(root, v, p.x, p.y, real);
   }
-  easeCam(root);
+  if (env.still === true) [root.cam, root.lag] = [{ ...root.camTo }, 0]; // (Motion off: no gliding there.)
+  else easeCam(root);
   if (root.pokes.length > 0 || root.heated) heatUp(root, real);
 }
 
@@ -2770,7 +2783,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
 
 /** The camera sent home, wherever the web was dragged to. */
 function goHome(state: CyclicalState): void {
-  state.root.camTo = { ...HOME_CAM, lift: state.root.cam.lift };
+  state.root.camTo = { ...openCam(spreadOf(state)), lift: state.root.cam.lift };
   state.root.aim = null;
   state.root.roamed = false;
   letWebGo(state);
@@ -2834,6 +2847,22 @@ export function lifeDotOf(state: CyclicalState, dot: number): number {
   return galaxySeed(state.u, state.n, state.cycle.matter, dot) === HOME_SEED ? homeDotOf(state.cycle) : dot;
 }
 
+/** Every black hole of the web as drawn now: its middle and its disc's radius, in cells (`light-way.ts` keeps its words off them). */
+export function holesShown(state: CyclicalState, env: EngineEnv): { x: number; y: number; r: number }[] {
+  const { rails, cycle } = state;
+  const low = lowView(env.w, env.h, viewAt(env.w, env.h, state.root.cam, spreadOf(state)));
+  const at = cellToUniverse(low, env.w / 2, env.h / 2);
+  const out: { x: number; y: number; r: number }[] = [];
+  for (let k = 0; k < cycle.holes.length; k += 1) {
+    if (!(rails.holeMass[k] > 0)) continue;
+    const r = Math.max(discOf(rails.holeMass[k], low.s / low.k, env.h), 1);
+    const x = env.w / 2 + nearOn(rails.holeX[k] - at.x, W) * low.s;
+    const y = env.h / 2 + nearOn(rails.holeY[k] - at.y, H) * low.s;
+    if (x > -3 * r && x < env.w + 3 * r && y > -3 * r && y < env.h + 3 * r) out.push({ x, y, r });
+  }
+  return out;
+}
+
 /** What a galaxy's heart is, in suns, or 0 for none: home's, a seat's (its cosmos hole's own figure), a spiral's or giant's by its seed. */
 export function heartSunsOf(state: CyclicalState, dot: number): number {
   const cycle = state.cycle;
@@ -2870,7 +2899,7 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const second = secondLine(skeletonFor(KIND_IDS[places.kind[patch]], seed, home), state.rails.potential[dot], visitedSeeds().has(seed));
   // GL2b: its meeting and its taking (HOME's taking alone: its meeting is by decree, GALAXY-LIFE 13.1).
   const own = lifeDotOf(state, dot);
-  const great = greatLine(state, patchIndexOf(q.qx[own], q.qy[own]), home);
+  const great = greatLine(state, lifePatchOf(patchIndexOf(q.qx[own], q.qy[own])), home);
   return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot)}\n${second}${near === null ? '' : `\n${near}`}${great === null ? '' : `\n${great}`}`;
 }
 

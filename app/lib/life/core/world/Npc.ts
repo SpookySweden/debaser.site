@@ -5,6 +5,7 @@ import type { Pouch } from '../sim/Pouch';
 import { Memories, MindsData, YOU } from '../sim/Memories';
 import { holds, isSmall } from '../sim/ages';
 import type { Dead } from '../sim/Mourning';
+import type { LandMind } from '../sim/Farming';
 import type { Values } from '../sim/Values';
 import type { SkillRecord } from '../sim/Skills';
 import type { InfluenceWipe } from '../sim/Influence';
@@ -111,6 +112,7 @@ export class Npc implements Drawn {
   // nobody has it.
   carer: Npc | null = null;
   dead: Dead[] = []; // the dead it is still bound to (Mourning.ts)
+  land: LandMind | null = null; // what it knows, believes and fears about growing food (Farming.ts; given the first time it's asked)
   lastBirth: number | null = null; // when it last had a child (on the world's calendar), whoever carried it
   parents: string[] = [];
   children = 0;

@@ -78,7 +78,7 @@ export const SINK_MINUTES: Readonly<Record<'ring' | 'fall', number>> = { ring: 5
 export const MOON_FLOOR = 1.6;
 
 /**
- * V4a: each kind off until it is played: PASS and CAUGHT by V4b (CYCLICAL), SPIKE by V4c (CROWD ONE; on: `spike-play.ts`). The slots are always
+ * V4a: each kind has its own switch, on once it is played: PASS and CAUGHT by V4b (`wander-play.ts`), SPIKE by V4c (`spike-play.ts`). The slots are always
  * worked out for all three, and a kind that is off gives its slots back to the old kinds, so turning one on never moves
  * another's slots (V4b and V4c land in either order). All off, every list is the one it always was, to the bit.
  */
@@ -119,7 +119,7 @@ export const isBrief = (e: FatedEvent): boolean => BRIEF_KINDS.has(e.kind);
 
 const STAGE_MIX = (s: number, fate: Fate): (typeof MIX)['young'] | null => {
   const age = (s - fate.ignite) / Math.max(1e-9, fate.tau);
-  if (!(age >= 0) || age >= 1) return null;
+  if (!(age >= 0)) return null;
   return age < YOUNG_TO ? MIX.young : age < BURNING_TO ? MIX.burning : MIX.fading;
 };
 
@@ -128,7 +128,8 @@ function stretchesOf(fate: Fate, home: boolean): [number, number, number][] {
   if (home) return [[0, 1, 1]];
   const ignite = fate.ignite;
   if (!(ignite < Infinity) || !(fate.tau > 0)) return [];
-  const end = Math.min(1, ignite + fate.tau, Number.isNaN(fate.swallow) ? Infinity : fate.swallow);
+  // (Its whole life, to the moment a hole takes it: past its first burn time it glows on, and things go on happening in it.)
+  const end = Math.min(1, Number.isNaN(fate.swallow) ? Infinity : fate.swallow);
   const from = Math.max(0, ignite);
   const young = Math.min(end, ignite + YOUNG_TO * fate.tau);
   const out: [number, number, number][] = [];
@@ -150,7 +151,7 @@ const planetKey = (k: number, p: number): string => `${k}:${p}`;
 
 /**
  * A galaxy's fated crashes for cycle `n`, sorted by `at`: the same on every machine. `kind` sets how many; `fate` is its dot's
- * life (`ignite`, `tau`, `swallow` as shares), and none are dealt outside its lit life (never unlit, spent or swallowed), twice
+ * life (`ignite`, `tau`, `swallow` as shares), and none are dealt outside its lit life (never unlit or swallowed), twice
  * as thick while young. HOME (Luke: "Every kind") has a burning galaxy's list, dealt over the whole cycle (`fated-live.ts` plays what falls
  * in its lit life), and its falls only inside its own dot's fading stretch (`fadingOf`).
  */
