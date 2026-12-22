@@ -512,7 +512,7 @@ const SA = [0, 0, 0, 1];
 const SB = [0, 0, 0, 1];
 
 /**
- * Make the remnant. A generator: it yields (the grains done so far) after every `perSlice` of them, and returns the Remnant. First each
+ * Make the remnant. A generator: it yields (the grains done so far) after every `perSlice` reads of the tide or work that costs as much, and between its sorts, and returns the Remnant. First each
  * grain's START (the drawn place at `fold` by `tideFated`, its light, and the speed it was drawn moving just before: the one-sided second-order
  * difference of a reading that is smooth, e 1e-7); then the tail, KEPT and the visitor's shells dealt and every grain's kind and rank given; then each grain's swing
  * time. Throws a `FoldError` for a tearing (a visitor of radius 0), and for a fall-back that does not end after the event.
@@ -525,8 +525,8 @@ export function* remnantOf(tide: Tide, pair: FoldPair, perSlice: number = SLICE_
   const short = m.apo <= m.pass1 + 1e-9;
   const slice = Math.max(1, Math.floor(perSlice));
   let work = 0;
-  const hand = (): boolean => {
-    work += 1;
+  const hand = (reads = 1): boolean => {
+    work += reads;
     if (work >= slice) { work = 0; return true; }
     return false;
   };
@@ -592,8 +592,9 @@ export function* remnantOf(tide: Tide, pair: FoldPair, perSlice: number = SLICE_
       st[at + 5] = (3 * SH[2] - 4 * SA[2] + SB[2]) / (2 * e);
       st[at + 7] = SH[3];
       rStart[i] = Math.hypot(st[at], st[at + 2]);
-      if (hand()) yield i;
+      if (hand(3)) yield i;
     }
+    yield n;
     // 2. the tail: past `reachOut` radii at the hand-over and in the disc's farthest tenth there (taken before KEPT; a short event has none)
     const sorted = Float64Array.from(rStart).sort();
     yield n;
@@ -669,7 +670,7 @@ export function* remnantOf(tide: Tide, pair: FoldPair, perSlice: number = SLICE_
       const span = Math.max(1e-9, t1 - tide.fold);
       const vr = (st[at] * st[at + 3] + st[at + 2] * st[at + 5]) / r0;
       st[at + 6] = swingTime(r0, r1, vr * span);
-      if (hand()) yield i;
+      if (hand(vr < 0 ? 12 : 1)) yield i;
     }
   }
   let bytes = 0;

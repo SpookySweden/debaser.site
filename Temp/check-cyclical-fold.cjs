@@ -154,15 +154,22 @@ if (TIME) {
   const K = Math.max(50, Math.round(500000 / nsReal));
   say(`COST (${require('node:os').hostname()}): tideFated ${nsReal.toFixed(0)} ns a grain; a slice is ${K} grains (0.5 ms of tideFated)`);
   // the starts, made once (remnantOf), in slices of K
-  const it = F.remnantOf(ctx.tide, ctx.pair, K);
-  const slices = [];
-  let last = realNow();
+  // Three passes: every pass hands back at the same places, so a slice that is slow in the CODE is slow in all three; one that is slow once is
+  // the machine's (a collection, another program). Judged: each slice's best. Printed: the worst of any pass.
+  const passes = [];
   let rem;
-  for (;;) { const r = it['next'](); const now = realNow(); slices.push(now - last); last = now; if (r.done) { rem = r.value; break; } if (realNow() - t0 > BUDGET_MS) { say('time limit: stopped'); process.exit(1); } }
-  const makeTotal = slices.reduce((s, x) => s + x, 0);
-  const worst = slices.reduce((a, b) => Math.max(a, b), 0);
-  const at = slices.indexOf(worst);
-  say(`  remnantOf (the starts made once, both discs: ${GRAINS[0].n + GRAINS[1].n} grains): ${slices.length} slices of ${K}, worst ${worst.toFixed(2)} ms (slice ${at + 1}), ${slices.filter((v) => v > 2).length} over 2 ms, total ${makeTotal.toFixed(0)} ms`);
+  for (let pass = 0; pass < 3; pass += 1) {
+    const it = F.remnantOf(ctx.tide, ctx.pair, K);
+    const slices = [];
+    let last = realNow();
+    for (;;) { const r = it['next'](); const now = realNow(); slices.push(now - last); last = now; if (r.done) { rem = r.value; break; } if (realNow() - t0 > BUDGET_MS) { say('time limit: stopped'); process.exit(1); } }
+    passes.push(slices);
+  }
+  assert.ok(passes.every((v) => v.length === passes[0].length), 'every pass hands back at the same places');
+  const best = passes[0].map((_, i) => Math.min(...passes.map((v) => v[i])));
+  const worst = best.reduce((x, y) => Math.max(x, y), 0);
+  const raw = passes.map((v) => v.reduce((x, y) => Math.max(x, y), 0).toFixed(2)).join(', ');
+  say(`  remnantOf (the starts made once, both discs: ${GRAINS[0].n + GRAINS[1].n} grains): ${best.length} slices; the slowest slice ${worst.toFixed(2)} ms (slice ${best.indexOf(worst) + 1}; its best of three), ${best.filter((v) => v > 2).length} over 2 ms; the worst seen in each pass ${raw} ms; total ${passes.map((v) => v.reduce((x, y) => x + y, 0).toFixed(0)).join(', ')} ms`);
   assert.ok(worst < 5, `remnantOf's worst slice under 5 ms (${worst.toFixed(2)})`);
   const c = { ...ctx, rem };
   for (const total of [28000, 40000]) {
