@@ -21,6 +21,7 @@ const BOOK = 'cyclical/book.ts';
 const PLANTS = {
   'every-sun-a-little-different': ['1', NOW, "if (left >= swells) return set(out, 'shining', age, 1, 0,", "if (left >= swells) return set(out, 'shining', age, 1 + 0.01 * age, 0,"],
   'heat-moves-a-birth': ['1', BOOK, 'ready[k] = whole((gas[k] + 80)', 'ready[k] = whole((gas[k] + 80) * (0.5 + s.heat)'],
+  'reddens-with-its-galaxy': ['1', NOW, 'smooth((f - book.born[k] / STEPS) / SUN_NOW.ages)', 'smooth((f - book.from / STEPS) / SUN_NOW.ages)'],
   'dies-by-the-old-draw': ['2', NOW, "  const life = book.dies[k] - born;\n  const left = book.dies[k] - at;", "  const life = 40 + ((k * 7919) % 400);\n  const left = born + life - at;"],
   'there-from-the-start': ['2', NOW, "if (born < 0 || !(at >= born)) return", "if (born < 0) return"],
   'its-own-memory': ['3', NOW, "    const age = (at - born) / life;\n", "    const age = Math.max(out.age, (at - born) / life);\n"],
@@ -85,6 +86,12 @@ if (on('1')) {
     const cooler = B.bookOf({ ...input, suns: input.suns.map((s, k) => ({ ...s, heat: ((k * 0.618) % 1) })), gas: (s) => input.gas(s) });
     ok(told(cooler) === before, `1: ${patch}: the heat a sun was dealt changes nothing in the book`);
   }
+  // Born late, a sun is as blue as the first ones were at its age: its own years redden it, not its galaxy's.
+  const { book } = all[0];
+  const by = book.born.reduce((l, b, k) => (book.mass[k] < 500 ? [...l, [b, k]] : l), []).sort((a, b) => a[0] - b[0]);
+  const [first, late] = [by[0], by[by.length - 1]];
+  ok(late[0] - first[0] > 200 && [30, 90, 200].every((on) => Math.abs(at(book, first[1], first[0] + on).old - at(book, late[1], late[0] + on).old) < 1e-9), '1: a sun reddens with its own years');
+  ok(N.heatNow(at(book, first[1], first[0] + 1), 0.9, 0.75) > 0.89 && Math.abs(N.heatNow(at(book, first[1], first[0] + 260), 0.9, 0.75) - 0.225) < 0.01, '1: from the heat it was dealt to a quarter of it, as old suns are drawn today');
   ok(middles > 3000, `1: enough suns looked at (${middles})`);
 }
 if (on('2')) {
@@ -115,11 +122,13 @@ if (on('4')) {
   const lived = new Set();
   for (const { patch, input, book } of all) input.suns.forEach((_, k) => {
     if (book.born[k] < 0) return;
-    let [last, age, reached] = [0, 0, 1];
+    let [last, age, reached, old] = [0, 0, 1, 0];
     const seen = new Set();
     for (let step = book.born[k] - 3; step <= 1200; step += Math.max(0.5, Math.min(12, Math.abs(book.dies[k] - step) / 6))) {
       const s = at(book, k, step);
       const o = ORDER.indexOf(s.state);
+      ok(s.old >= old - 1e-12 && s.old <= 1, `4: ${patch}: sun ${k} grows no younger`);
+      old = s.old;
       ok(o >= last && s.age >= age - 1e-12 && s.age <= 1 && s.reached >= reached - 1e-9, `4: ${patch}: sun ${k} only goes on in its life (${ORDER[last]} to ${s.state} at step ${step.toFixed(1)})`);
       [last, age, reached] = [o, s.age, s.reached];
       ok((s.state === 'unborn') === (step < book.born[k]) && (s.state === 'ember' || s.state === 'gone') === (book.mass[k] >= 500 && step >= book.dies[k]), `4: ${patch}: sun ${k} (${book.mass[k] / 1000}) is ${s.state} at step ${step.toFixed(1)}: born ${book.born[k]}, dies ${book.dies[k]}`);

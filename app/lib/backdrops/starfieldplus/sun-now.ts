@@ -3,7 +3,8 @@
  * against how it was dealt; how far on in its life. (Luke, 2026-12-22: "It should be dictated by what's going on with the sun same as real life.")
  *
  * WHAT IT WAS BORN WITH DECIDES HOW LONG IT SHINES AND HOW IT ENDS, AND NOTHING ELSE. Its heat, size, place and worlds stay the dealt ones: all
- * through the long middle of its life it is today's sun to the last bit (`size` 1, `red` 0). Age only bends them, near the end:
+ * through the long middle of its life it is today's sun to the last bit (`size` 1, `red` 0). Age only bends them, near the end (and `old`: a
+ * galaxy's suns redden with its years; a sun's own years do that here, so one born late is as blue as the first were):
  *   UNBORN     a dark clump of gas
  *   SHINING    as dealt; it comes up over its first moments
  *   SWELLING   the last tenth: it grows till it reaches out to where Earth would be, and reddens to the coolest there is
@@ -27,6 +28,8 @@ export type SunNow = {
   reached: number;
   /** How far its colour has gone from the dealt one to the reddest, 0 to 1. */
   red: number;
+  /** How long it has shone, 0 to 1: what its galaxy's age was to every sun alike till now (`new-stars.ts` AGE_COOL). */
+  old: number;
   /** How much of its light it shows: up as it is born; an ember's, less as it cools. */
   light: number;
   /** How far out its shell or its blast has run, 0 to 1 (-1: there is none). */
@@ -47,6 +50,8 @@ export const SUN_NOW = {
   giant: 200,
   /** But no more than this many times as big in one step. */
   aStep: 1.45,
+  /** How long a sun has to shine to be as red as an old galaxy's suns are (a share of the cycle: 12 minutes of 60). */
+  ages: 0.2,
   /** How long the swollen sun takes to lay bare its ember (steps): it never goes at a stroke. */
   sheds: 4,
   /** An ember: its size against the sun's (a true one's a hundredth, too small to see; the powers' DWARF has the same), its light when bare and when cold, and how soon it cools (a share of the cycle). */
@@ -60,13 +65,14 @@ export const SUN_NOW = {
 const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 const smooth = (t: number): number => clamp(t) * clamp(t) * (3 - 2 * clamp(t));
 
-export const newSunNow = (): SunNow => ({ state: 'unborn', age: 0, size: 1, reached: 1, red: 0, light: 0, shell: -1, flash: 0 });
+export const newSunNow = (): SunNow => ({ state: 'unborn', age: 0, size: 1, reached: 1, red: 0, old: 0, light: 0, shell: -1, flash: 0 });
 function set(out: SunNow, state: SunState, age: number, size: number, red: number, light: number, shell: number, flash: number, reached = size): SunNow {
   out.state = state;
   out.age = age;
   out.size = size;
   out.reached = reached;
   out.red = red;
+  out.old = 0;
   out.light = light;
   out.shell = shell;
   out.flash = flash;
@@ -81,6 +87,14 @@ export const giantOf = (life: number): number => Math.min(SUN_NOW.giant, SUN_NOW
 
 /** Sun `k` of `book` at the moment `f` (a share of the cycle), into `out`. A place the book doesn't know is not born. */
 export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow()): SunNow {
+  stateOf(book, k, f, out);
+  if (out.state !== 'unborn') out.old = smooth((f - book.born[k] / STEPS) / SUN_NOW.ages);
+  return out;
+}
+/** The heat a sun is drawn at: the dealt one, less by its own years, and gone to the reddest as it swells. `cools`: how much of it the oldest lose (AGE_COOL). */
+export const heatNow = (sun: SunNow, dealt: number, cools: number): number => dealt * (1 - sun.red) * (1 - cools * sun.old);
+
+function stateOf(book: Book, k: number, f: number, out: SunNow): SunNow {
   const at = f * STEPS;
   const born = book.born[k] ?? -1;
   if (born < 0 || !(at >= born)) return set(out, 'unborn', 0, 1, 0, 0, -1, 0);

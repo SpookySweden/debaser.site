@@ -34,10 +34,13 @@ function planOf(book, stars) {
   const { middling: a, great: b } = stars;
   const [ab, ad, bb, bd] = [m(book.born[a]), m(book.dies[a]), m(book.born[b]), m(book.dies[b])];
   const mass = (k) => (book.mass[k] / 1000).toFixed(1);
+  const hour = { title: 'A GALAXY THROUGH ITS HOUR', sun: a, secs: 15, whole: 0.45, pitch: -0.8, minutes: [[0, m(book.from) + 0.2], [9, 31], [15, Math.min(46, m(book.until) - 1)]] };
   return [
-    { title: `BORN WITH ${mass(a)} SUNS`, sun: a, secs: 15, minutes: [[0, ab - 0.12], [1.5, ab + 0.1], [4, ad - 1.0], [8.5, ad - 0.04], [10.5, ad + 0.25], [15, ad + 2.4]], near: [[0, 0.62], [10.5, 0.62], [15, 300]] },
+    { title: `BORN WITH ${mass(a)} SUNS`, sun: a, secs: 15, minutes: [[0, ab - 0.12], [1.5, ab + 0.1], [4, ad - 1.0], [8.5, ad - 0.04], [10.5, ad + 0.3], [15, ad + 1.9]], near: [[0, 0.62], [10.2, 0.62], [13.4, 'units 130'], [15, 'units 150']] },
     { title: `BORN WITH ${mass(b)} SUNS`, sun: b, secs: 10, minutes: [[0, bb - 0.12], [1.5, bb + 0.1], [3.5, bd - 1.0], [7.2, bd - 0.05], [8.5, bd + 0.08], [10, bd + 0.3]], near: [[0, 0.62], [10, 0.62]] },
-    { title: 'A GALAXY THROUGH ITS HOUR', sun: a, secs: 15, whole: 0.57, minutes: [[0, m(book.from) + 0.2], [9, 31], [15, Math.min(46, m(book.until) - 1)]] },
+    hour,
+    // (Other ways to stand, for the looks alone.)
+    ...(LOOKS ? [{ ...hour, whole: 0.34, pitch: -0.7 }, { ...hour, whole: 0.52, pitch: -1.2 }] : []),
   ];
 }
 const stateWords = { unborn: 'NOT BORN YET', shining: 'SHINING', swelling: 'SWELLING', ember: 'ITS SHELL, ITS EMBER', gone: 'GONE' };
@@ -62,14 +65,17 @@ function scene(K, of, p, w, h) {
   for (let k = 0; k < 400 && state.rung !== 'galaxy'; k += 1) go(1);
   const g = state.galaxy;
   St.goTo(g, p.sun, D.galaxyValues(state, values));
+  const { visitDistance } = K.at('starfieldplus/framing');
+  // (How far off, in the galaxy's own units, as a zoom of this visit.)
+  const zoomFor = (v) => (typeof v === 'number' ? v : (Number(v.slice(6)) * W.starsOf(g)) / visitDistance(g, g.visit, D.galaxyValues(state, values), Math.min(w, h) / 2, 1));
   const hold = (t) => {
     const s = g.systems[p.sun];
     let zoom;
     if (p.whole !== undefined) {
       const stars = W.starsOf(g) / W.sunIn(g);
       zoom = St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, D.galaxyValues(state, values)) / stars / St.ZOOM_SYSTEM) ** p.whole * stars;
-    } else zoom = Math.exp(along(p.near.map(([a, v]) => [a, Math.log(v)]), t));
-    Object.assign(g.visit, { zoom, shown: zoom, yaw: p.whole !== undefined ? Math.atan2(-s.x, -s.z) : 0.6 + 0.02 * t, pitch: p.whole !== undefined ? -0.95 : -0.62 });
+    } else zoom = Math.exp(along(p.near.map(([a, v]) => [a, Math.log(zoomFor(v))]), t));
+    Object.assign(g.visit, { zoom, shown: zoom, yaw: p.whole !== undefined ? Math.atan2(-s.x, -s.z) : 0.6 + 0.02 * t, pitch: p.whole !== undefined ? p.pitch : -0.62 });
   };
   for (let k = 0; k < (p.whole === undefined ? 1200 : 700) / 4; k += 1) { hold(0); go(4); }
   if (g.visit === null || g.visit.arrive < 1) throw new Error('the camera is not there yet');
@@ -142,11 +148,11 @@ async function sheetOf(n) {
 
 async function whole() {
   fs.mkdirSync(folder, { recursive: true });
-  const jobs = [0, 1, 2].flatMap((n) => ['new', 'today'].map((which) => [n, which]));
+  const jobs = (LOOKS ? [0, 1, 2, 3, 4] : [0, 1, 2]).flatMap((n) => ['new', 'today'].map((which) => [n, which]));
   let bad = 0;
   const lane = async () => { for (let job = jobs.shift(); job !== undefined; job = jobs.shift()) { const code = await new Promise((r) => spawn(process.execPath, [__filename, folder, 'part', String(job[0]), job[1]], { stdio: 'inherit', env: { ...process.env, LOOKS: LOOKS ? '1' : '' } }).on('close', r)); if (code !== 0) bad += 1; } };
   await Promise.all([lane(), lane(), lane(), lane()]);
   if (bad > 0) throw new Error(`${bad} parts failed`);
-  if (LOOKS) { for (const n of [0, 1, 2]) await sheetOf(n); for (const f of fs.readdirSync(folder)) if (f.endsWith('.raw')) fs.rmSync(path.join(folder, f)); return; }
+  if (LOOKS) { for (const n of [0, 1, 2, 3, 4]) await sheetOf(n); for (const f of fs.readdirSync(folder)) if (f.endsWith('.raw')) fs.rmSync(path.join(folder, f)); return; }
 }
 (mode === 'part' ? part(Number(process.argv[4]), process.argv[5]) : whole()).catch((e) => { console.error(e); process.exitCode = 1; });
