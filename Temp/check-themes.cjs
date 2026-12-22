@@ -466,6 +466,17 @@ assert.equal(
 );
 console.log('  no class literal prints Rose words; faults are Rose chips with the bar ink');
 
+/* The asleep page's keys (2026-12-22): it is written by hand, outside the stylesheet, and its focus ring wore `ena`, 1.84:1 in
+   OBSERVATORY. It wears the site's own ring, and that ring is seen on the page's ground in every theme. */
+assert.match(
+  fs.readFileSync(path.join('app', 'asleep', 'route.ts'), 'utf8'),
+  /button:focus-visible\{outline:3px solid var\(--color-focus-ring\);outline-offset:2px\}/,
+  "the asleep page's keys are ringed in the site's own focus colour",
+);
+const faintRings = THEMES.map((theme) => [theme.id, contrastRatio(theme.tokens['focus-ring'], theme.tokens.paper)]).filter(([, ratio]) => ratio < 3);
+assert.deepEqual(faintRings.map(([id, ratio]) => `${id} ${ratio.toFixed(2)}:1`), [], 'the focus ring reaches 3:1 on the field in every theme');
+console.log(`  the asleep page's focus ring is the site's own, 3:1 or better on the field in all ${THEMES.length}`);
+
 /* The summary sits at the end of the file, and it sits *there* because it did not once: printed between
    two sections, it was reported by `run-checks.cjs` (which shows the first line of stdout) as a pass
    beside a later failure. A summary is a claim about everything above it. */
