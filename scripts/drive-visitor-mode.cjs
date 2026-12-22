@@ -255,6 +255,24 @@ async function roomAndTabs(browser) {
   const room = await page.evaluate(() => [...document.querySelectorAll('[data-tour="music"], [data-stream-bar]')].some((element) => element.getBoundingClientRect().height > 0));
   check(room, 'a newcomer in a room has its bar');
   await page.screenshot({ path: join(OUT, 'newcomer-in-a-room.png') });
+
+  // Folding away must never leave a newcomer with no way back: PLAYER and ROOM stand only while there is something folded.
+  const tile = (key) => page.locator(`[data-dock-key="${key}"]`);
+  const bar = () => page.evaluate(() => [...document.querySelectorAll('[data-tour="music"], [data-stream-bar]')].some((element) => element.getBoundingClientRect().height > 0));
+  check((await tile('player').count()) === 0 && (await tile('room').count()) === 0, 'no PLAYER or ROOM on the dock while nothing is folded');
+  await page.locator('button', { hasText: '[ HIDE ]' }).first().click();
+  await sleep(2000);
+  check((await tile('player').count()) === 1, 'the bar folded: PLAYER is on the newcomer\'s dock');
+  await tile('player').click();
+  await sleep(2000);
+  check((await bar()) && (await tile('player').count()) === 0, 'PLAYER brings the bar back, and leaves the dock');
+  await page.locator('button[aria-label*="Fold away"], button[title*="Fold away"]').first().click();
+  await sleep(2000);
+  check((await tile('room').count()) === 1, 'the room folded: ROOM is on the newcomer\'s dock');
+  await page.screenshot({ path: join(OUT, 'newcomer-room-folded.png') });
+  await tile('room').click();
+  await sleep(2500);
+  check((await tile('room').count()) === 0, 'ROOM brings the room back');
   await context.close();
 }
 

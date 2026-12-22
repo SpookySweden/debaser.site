@@ -129,7 +129,14 @@ export default function Dock() {
   }, []);
   useEdgeReserve(dock, '--music-top', player.folded);
 
-  const shown = dockShown(choices.dock);
+  // VISITOR has no PLAYER and no ROOM until there is something folded away to come back to: the bar folded after something
+  // played, or a room folded. Without them a newcomer who folds either has no way back (their own keys say so).
+  const simple = mode === 'visitor';
+  const [heard, setHeard] = useState(false);
+  if (playing && !heard) setHeard(true);
+  const shown = simple
+    ? dockShown(undefined).filter((def) => (def.key === 'player' && player.folded && (heard || player.inRoom)) || (def.key === 'room' && watch.open && watch.focus?.kind === 'room' && watch.collapsed))
+    : dockShown(choices.dock);
   const showsPlayer = shown.some((def) => def.key === 'player');
   // BARR's question while the bar is folded stands over PLAYER, or over the dock while PLAYER is hidden.
   useLayoutEffect(() => {
@@ -216,10 +223,8 @@ export default function Dock() {
       {/* `data-surface`: a CONSTITUTION's material reaches the plate as it reaches a window (app/theme/constitution.css). */}
       <nav aria-label="DOCK" data-surface="window" className="dock-plate frame bg-sun-pale">
         {/* VISITOR (SPEC-visitor-operator.md): the four places in plain words and the way to everything, in place of the row. */}
-        {mode === 'visitor' ? (
-          <VisitorRow hidden={hidden} accountOpen={open.account} />
-        ) : (
-          shown.map((def) => {
+        {simple ? <VisitorRow hidden={hidden} accountOpen={open.account} /> : null}
+        {shown.map((def) => {
           const on = lit(def.key);
           if (def.key === 'room') {
             const folded = watch.collapsed ? room.folded : null;
@@ -270,12 +275,12 @@ export default function Dock() {
             );
           }
           return <Tile key={def.key} def={def} on={on} onPress={press[def.key]} name={def.label} mark={drawnOrPixel(def.key)} />;
-          })
-        )}
+        })}
+        {simple ? <FullDesktopKey /> : null}
         {/* THE FOOT HIDES (Luke, 2026-12-22; `foot-hide.ts`): the arrow says which way a press sends the dock and the player bar.
             A text arrow like the top bar's, not a tile: it is the dock's own switch, not a thing it opens. */}
         {/* In VISITOR it stands only while the foot hides, so the way to undo that is never lost. */}
-        {mode === 'visitor' && !footHiding ? null : (
+        {simple && !footHiding ? null : (
         <button
           type="button"
           onClick={() => setFootHides(!footHiding, true)}
@@ -301,8 +306,8 @@ export default function Dock() {
 const VISITOR_MARKS: Record<VisitorPlaceId, DockKey> = { comic: 'modules', board: 'forum', rooms: 'room', you: 'account' };
 
 /**
- * VISITOR's row: the four places and [ FULL DESKTOP ]. A component of its own so that nothing it asks for (the router, the
- * sign-in) is asked while the full row is drawn.
+ * VISITOR's four places. A component of its own so that nothing it asks for (the router, the sign-in) is asked while the
+ * full row is drawn.
  */
 function VisitorRow({ hidden, accountOpen }: { hidden: boolean; accountOpen: boolean }) {
   const visitor = useVisitorPlaces();
@@ -317,18 +322,25 @@ function VisitorRow({ hidden, accountOpen }: { hidden: boolean; accountOpen: boo
           name={place.label}
           mark={pixel(VISITOR_MARKS[place.id])}
           hint="Every page and the rest of the desktop are one press away: FULL DESKTOP."
+          litHint="You are there now."
         />
       ))}
-      <button
-        type="button"
-        onClick={() => chooseMode('operator')}
-        className="dock-full key text-label"
-        data-visitor-full
-        {...explain('Brings the whole desktop: every page on the bar, the side panel and the full row of buttons here.', 'PREFERENCES has a MODE row to come back to this simple one.')}
-      >
-        [ FULL DESKTOP ]
-      </button>
     </>
+  );
+}
+
+/** The end of VISITOR's row: the way to everything. */
+function FullDesktopKey() {
+  return (
+    <button
+      type="button"
+      onClick={() => chooseMode('operator')}
+      className="dock-full key text-label"
+      data-visitor-full
+      {...explain('Brings the whole desktop: every page on the bar, the side panel and the full row of buttons here.', 'PREFERENCES has a MODE row to come back to this simple one.')}
+    >
+      [ FULL DESKTOP ]
+    </button>
   );
 }
 
@@ -343,6 +355,7 @@ function Tile({
   tileRef,
   wiggle = false,
   hint = 'The buttons on this dock are chosen in MODULES, under DOCK.',
+  litHint = 'Its window is open now: pressing it again folds it away.',
 }: {
   def: { key: string; label: string; what: string };
   on: boolean;
@@ -356,8 +369,9 @@ function Tile({
   hook?: Record<string, string>;
   tileRef?: Ref<HTMLButtonElement>;
   wiggle?: boolean;
-  /** The second line EXPLAIN gives while the button's window is shut. */
+  /** The second line EXPLAIN gives while the button's window is shut, and while it is lit. */
   hint?: string;
+  litHint?: string;
 }) {
   return (
     <span className="dock-slot" data-dock-slot={def.key} {...hook}>
@@ -370,7 +384,7 @@ function Tile({
         title={name}
         data-dock-key={def.key}
         className={`dock-tile frame${wiggle ? ' animate-wiggle hover:animate-none' : ''}`}
-        {...explain(def.what, on ? 'Its window is open now: pressing it again folds it away.' : hint)}
+        {...explain(def.what, on ? litHint : hint)}
       >
         <span aria-hidden="true" className="dock-mark">
           {mark}
