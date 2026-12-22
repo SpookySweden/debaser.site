@@ -35,6 +35,7 @@ const PLANTS = [
   ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = along;'],
   ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 1 - along : 1;', 'const unlit = 1;'],
   ['the sky warm all through the middle', 'nightsky.ts', 'const drawnIn = at < WIDTH.turn ? 0 :', 'const drawnIn = at < WIDTH.turn ? 0.5 :'],
+  ['faint grains as dark specks on the first glow', 'nightsky.ts', 'was === 0 ? light : brighter(was, light)', 'was === 0 ? light : was'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.72,', '  light: 1.6,'],
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {', 'if (g === 1) return 1;\n  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {'],
   ['a cloud gone the moment you are past its edge', 'nebulae.ts', '(1 - smooth(c.r, c.r * 1.3, off))', '(off < c.r ? 1 : 0)'],
@@ -262,6 +263,19 @@ claim("the sky by the universe's hour", () => {
   for (let m = 5.5; m < 60; m += 0.1) { const now = at(m); assert.ok(Math.abs(now.glow - was.glow) < 0.02 && Math.abs(now.galaxies - was.galaxies) < 0.03 && Math.abs(now.grow - was.grow) < 0.05, `nothing jumps (minute ${m.toFixed(1)})`); was = now; }
   assert.equal(N.skyHour(Infinity).glow, 0, 'a cycle that has rolled on is still and black');
   assert.deepEqual(N.skyHour(undefined), { glow: 0, first: false, galaxies: 1, grow: 1, young: 0 }, 'no hour told: the long middle');
+});
+claim('the first glow shines through what is faint: no dark speck on it, and a black disc stays black', () => {
+  const [ground, ink] = [E.pixel(3, 7, 5), E.pixel(255, 150, 100)];
+  const [grain, star] = [E.pixel(20, 40, 38), E.pixel(255, 255, 255)];
+  const px = new Uint32Array(64);
+  px[9] = grain; px[10] = star; px[11] = ground; px[12] = E.pixel(0, 0, 0);
+  N.drawGlow(px, 8, 8, ground, ink, 0.5, true);
+  const parts = (c) => [c & 255, (c >> 8) & 255, (c >> 16) & 255];
+  parts(px[9]).forEach((v, n) => assert.ok(v >= parts(px[0])[n] - 6, `a faint grain is no darker than the sky beside it (${parts(px[9])} against ${parts(px[0])})`));
+  assert.deepEqual([px[10], px[11], px[12]], [star, ground, E.pixel(0, 0, 0)], 'a star keeps its light, a black disc its black');
+  const late = Uint32Array.of(grain, 0);
+  N.drawGlow(late, 2, 1, ground, ink, 0.1);
+  assert.equal(late[0], grain, 'the last warmth lies behind things, as it did');
 });
 claim('a small galaxy is soft: several cells, none as bright as a star, never a cross', () => {
   const [w, h] = [600, 322];
