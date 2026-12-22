@@ -4747,13 +4747,9 @@ html[data-theme='editorial'] input[type='range'][style*='accent-color'] {
   accent-color: var(--color-accent) !important;
 }
 
-/* ARCHIVE / OBSERVATORY (SPEC-media-redesign.md phase 5; Luke, 2026-12-16): an observatory's record room at night. Thin blue frames,
-   titles in the reading face, MEDIA's results numbered like observations in a log, and gold ticks at the corners of its cards.
+/* ARCHIVE / OBSERVATORY (SPEC-media-redesign.md phase 5; Luke, 2026-12-16): an observatory's record room at night. Titles
+   in the reading face between thin blue rules, MEDIA's results numbered like observations in a log, and gold ticks at the corners of its cards.
    Type, lines and a sparse dot only: nothing is drawn and nothing glows. Only the theme 'observatory' wears any of it. */
-html[data-theme='observatory'] :is(.panel, .panel-inset, .field, .field-tight) {
-  --frame-line: var(--dye-observatory-line);
-}
-
 html[data-theme='observatory'] :is(.title-line, .title-bar, .title-bar-inactive, .window-title-bar, .window-title-bar-inactive, [data-shelves] h2) {
   font-family: var(--font-media-text);
   font-weight: 600;
@@ -4770,7 +4766,13 @@ html[data-theme='observatory'] :is(.title-line, .title-bar, .title-bar-inactive,
 html[data-theme='observatory'] .rule-pixel::after {
   height: var(--default-border-width);
   background-image: none;
-  background-color: var(--dye-observatory-bar);
+  background-color: var(--dye-observatory-line);
+}
+
+@media (forced-colors: active) {
+  html[data-theme='observatory'] .rule-pixel::after {
+    background-color: CanvasText;
+  }
 }
 
 /* A field's hint in words (SEARCH, Say something...) is half its ink everywhere, which here is a hair under 4.5:1: a little stronger. */
@@ -4796,38 +4798,40 @@ html[data-theme='observatory'] .media-card-key {
   opacity: 1;
 }
 
-/* MEDIA's log: each result that shows its number is counted, so none is ever skipped (a card's words line, or CATALOGUE's one line). */
-html[data-theme='observatory'] [data-media-density] {
+/* MEDIA's log: each result that shows its number is counted, so none is ever skipped (a card's words line, or CATALOGUE's one line). The
+   unseen cards that hold a place while the web is asked are not. Only MEDIA's own stream is a <section>: a profile's showcase and a
+   tag's lists are several short lists, where every one would start again at 1. */
+html[data-theme='observatory'] section[data-media-density] {
   counter-reset: media-entry;
 }
 
-html[data-theme='observatory'] [data-media-density] li[data-view]:has([data-card-words], [data-dense-line]) {
+html[data-theme='observatory'] section[data-media-density] li[data-view]:not([data-site-card='waiting']):has([data-card-words], [data-dense-line]) {
   counter-increment: media-entry;
 }
 
-html[data-theme='observatory'] [data-media-density] li[data-view] :is([data-card-words], [data-dense-line])::before {
+html[data-theme='observatory'] section[data-media-density] li[data-view] :is([data-card-words], [data-dense-line])::before {
   content: 'ENTRY NO. ' counter(media-entry);
   flex-shrink: 0;
   margin-right: --spacing(1.5);
-  font-size: var(--text-label);
   white-space: nowrap;
   color: var(--color-accent-ink);
 }
 
 /* On a card the number has a line to itself above the words, so who made it and where it is from keep all their room. */
-html[data-theme='observatory'] [data-media-density] .media-card [data-card-words] {
+html[data-theme='observatory'] section[data-media-density] .media-card [data-card-words] {
   position: relative;
   padding-top: 1lh;
 }
 
-html[data-theme='observatory'] [data-media-density] .media-card [data-card-words]::before {
+html[data-theme='observatory'] section[data-media-density] .media-card [data-card-words]::before {
   position: absolute;
   inset: 0 auto auto 0;
 }
 
 /* CATALOGUE: every number takes the same room, so the titles stand in one straight column. */
-html[data-theme='observatory'] [data-media-density] [data-dense-line]::before {
+html[data-theme='observatory'] section[data-media-density] [data-dense-line]::before {
   min-width: 13ch;
+  font-size: var(--text-label);
 }
 
 /* The volume sliders name Royal Blue in their own style, which is lost on midnight blue: gold, as every key is. */
@@ -4837,13 +4841,13 @@ html[data-theme='observatory'] input[type='range'][style*='accent-color'] {
 
 /* MEDIA's cards: a thin blue frame with a short gold tick along each edge at its four corners. Lines only, on a layer of their own (the
    ticks first, over the frame) that lets every click through, so the card's ground stays the page's and the keyboard's ring its outline. */
-html[data-theme='observatory'] [data-media-density] .media-card {
+html[data-theme='observatory'] section[data-media-density] .media-card {
   position: relative;
   margin-bottom: --spacing(5);
   padding: --spacing(2);
 }
 
-html[data-theme='observatory'] [data-media-density] .media-card::before {
+html[data-theme='observatory'] section[data-media-density] .media-card::before {
   --tick: --spacing(3);
   --tick-line: var(--border-width-line);
   --rule-line: var(--default-border-width);
@@ -4859,13 +4863,13 @@ html[data-theme='observatory'] [data-media-density] .media-card::before {
   background-size: var(--tick) var(--tick-line), var(--tick-line) var(--tick), var(--tick) var(--tick-line), var(--tick-line) var(--tick), var(--tick) var(--tick-line), var(--tick-line) var(--tick), var(--tick) var(--tick-line), var(--tick-line) var(--tick), 100% var(--rule-line), 100% var(--rule-line), var(--rule-line) 100%, var(--rule-line) 100%;
 }
 
-html[data-theme='observatory'] [data-media-density] .media-card.rule-pixel::after {
+html[data-theme='observatory'] section[data-media-density] .media-card.rule-pixel::after {
   display: none;
 }
 
 /* SHELVES: a film standing in the strip is taller than the cards beside it. A card with nothing under its words closes its frame there,
    rather than ruling a long empty box down to the film's foot. */
-html[data-theme='observatory'] [data-media-density] .media-shelf:has(> li:not(.media-card)) > .media-card:not(:has(.row-start-4, .row-start-5, .row-start-6, .row-start-7 > *))::before {
+html[data-theme='observatory'] section[data-media-density] .media-shelf:has(> li:not(.media-card)) > .media-card:not(:has(.row-start-4, .row-start-5, .row-start-6, .row-start-7 > *))::before {
   grid-row: auto / 4;
   bottom: --spacing(-2);
 }

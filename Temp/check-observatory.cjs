@@ -33,10 +33,22 @@ assert.equal(says.length, 1, 'one rule writes ENTRY NO. and its number');
 const counts = site.filter((rule) => rule.head.startsWith(OWN) && /counter-increment:\s*media-entry/.test(rule.body));
 assert.equal(counts.length, 1, 'one rule counts the entries');
 const shown = /li\[data-view\] :is\(([^)]*)\)::before$/.exec(says[0].head);
-const counted = /li\[data-view\]:has\(([^)]*)\)$/.exec(counts[0].head);
+const counted = /section\[data-media-density\] li\[data-view\]:not\(\[data-site-card='waiting'\]\):has\(([^)]*)\)$/.exec(counts[0].head);
 assert.ok(shown, 'the number stands before the marked lines of a result');
 assert.ok(counted, 'only a result that shows its number is counted');
 assert.equal(counted[1], shown[1], 'the lines that show a number are the lines that are counted, so none is skipped');
+
+const reset = site.filter((rule) => rule.head.startsWith(OWN) && /counter-reset:\s*media-entry/.test(rule.body));
+assert.deepEqual(reset.map((rule) => rule.head), [`${OWN} section[data-media-density]`], "the count starts once, on MEDIA's own stream");
+
+// Everything in its block of the style sheet is its own, the plain rules (a margin, a field's hint) as well as the marks.
+const whole = fs.readFileSync(path.join(__dirname, '..', 'app/globals.css'), 'utf8').replace(/\r/g, '');
+const from = whole.indexOf('/* ARCHIVE / OBSERVATORY');
+assert.ok(from > 0, 'its block is found');
+const next = whole.slice(from).search(/\n\/\* [^*]*\*\/\n(?!html\[data-theme='observatory'\]|@media)/);
+const block = rules(whole.slice(from, next === -1 ? undefined : from + next).replace(/\/\*[\s\S]*?\*\//g, ''));
+assert.ok(block.length >= 15, `its rules are read (${block.length})`);
+for (const rule of block) for (const one of apart(rule.head)) assert.ok(one.startsWith(OWN), `every rule in its block is its own: "${one}"`);
 
 const ticks = site.filter((rule) => /--tick\b/.test(rule.body));
 assert.equal(ticks.length, 1, 'one rule draws the corner ticks');

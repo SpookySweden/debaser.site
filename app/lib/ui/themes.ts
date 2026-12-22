@@ -1498,7 +1498,8 @@ export const EDITORIAL_THEME: Theme = {
 
 /**
  * ARCHIVE / OBSERVATORY: an observatory's record room at night. Deep blue-black paper, pale ink, gold for every key and title, cool
- * blue for what is quiet and for the keyboard's ring. Its frames are thin and blue (`globals.css`); nothing glows and nothing is drawn.
+ * blue for what is quiet and for the keyboard's ring. Its rules and MEDIA's card frames are thin and blue (`globals.css`);
+ * nothing glows and nothing is drawn. `acid` is the pale ink, not gold: a gold key turns to it under the pointer.
  */
 export const OBSERVATORY_THEME: Theme = {
   id: 'observatory',
@@ -1535,7 +1536,7 @@ export const OBSERVATORY_THEME: Theme = {
     'cover-card-title': DYES.flavine,
     'cover-card-ink': DYES.candy,
     ...READER_TOKENS,
-    acid: DYES.gold,
+    acid: DYES.moonInk,
     'acid-pale': DYES.observatoryPanel,
     desktop: DYES.observatoryDesk,
     'desktop-dither': DYES.observatoryPanel,

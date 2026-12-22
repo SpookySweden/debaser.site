@@ -20,13 +20,16 @@ const check = (ok, what, detail = '') => {
 
 /** What the page shows of the theme's two marks: read from what the browser computed, not from the style sheet. */
 const marks = () => {
-  const drawn = (el) => el.getClientRects().length > 0;
-  const rows = [...document.querySelectorAll('[data-media-density] li[data-view]')].filter(drawn);
+  const drawn = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  const every = [...document.querySelectorAll('[data-media-density] li[data-view]')];
+  const rows = every.filter(drawn);
   const numbered = (row) => [...row.querySelectorAll('*')].filter((el) => drawn(el) && getComputedStyle(el, '::before').content.includes('ENTRY NO.') && getComputedStyle(el, '::before').display !== 'none').length;
   const counted = (row) => /media-entry 1/.test(getComputedStyle(row).counterIncrement);
   return {
     views: [...new Set(rows.map((row) => row.dataset.view))].join(),
     rows: rows.length,
+    unseenCounted: every.filter((row) => !drawn(row) && row.getClientRects().length > 0 && counted(row)).length,
+    unseen: every.filter((row) => !drawn(row)).length,
     numbered: rows.filter((row) => numbered(row) === 1).length,
     wrong: rows.filter((row) => numbered(row) !== (counted(row) ? 1 : 0)).length,
     cards: [...document.querySelectorAll('[data-media-density] .media-card')].filter(drawn).length,
@@ -107,9 +110,17 @@ const apart = (one, two) => {
     for (const view of ['grid', 'shelves', 'large', 'list', 'editorial', 'dense']) {
       await media(page, view);
       const m = await page.evaluate(marks);
-      check(m.wrong === 0 && m.numbered > 3, `${view}: every counted result shows its number, once`, JSON.stringify(m));
+      check(m.wrong === 0 && m.unseenCounted === 0 && m.numbered > 3, `${view}: every counted result shows its number, once`, JSON.stringify(m));
       if (view === 'grid' || view === 'shelves') check(m.cards > 0 && m.ticked === m.cards, `${view}: every card is ticked`);
     }
+    await page.route('**/api/web/sites', (route) => route.fulfill({ json: { source: 'MARGINALIA', sites: [] } }));
+    await goto(page, `${BASE}/media?view=grid&q=mock&web=1`, { settle: 1000 });
+    await page.waitForFunction(() => document.querySelector('[data-web-lane="none"]') !== null && document.querySelectorAll('li[data-view]:not([data-site-card])').length > 3, null, { timeout: 30000 });
+    const web = await page.evaluate(marks);
+    check(web.unseen > 0 && web.unseenCounted === 0 && web.wrong === 0 && web.numbered > 3, 'WEB on and no page found: the cards that only hold its room take no number', JSON.stringify(web));
+    await page.unroute('**/api/web/sites');
+    await goto(page, `${BASE}/profile/debaser.site`, { settle: 2000 });
+    check((await page.evaluate(marks)).numbered === 0, "nothing outside MEDIA's own stream is numbered");
     await media(page, 'grid');
     const others = await page.evaluate((read) => {
       const root = document.documentElement;
