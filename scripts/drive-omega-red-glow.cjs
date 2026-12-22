@@ -164,7 +164,8 @@ async function open(browser, n, minute) {
       const moments = [];
       for (const c of counts.sort((a, b) => b.many - a.many)) if (moments.length < 3 && moments.every((m) => Math.abs(m - c.minute) > 0.7)) moments.push(c.minute);
       for (const minute of moments.sort((a, b) => a - b)) {
-        await at.clockTo(minute);
+        // (There 0.15 of a minute early: the wait takes that long at CYCLE 10, and the blue fades by a seventh in it, to just under what is asked for.)
+        await at.clockTo(minute - 0.15);
         await sleep(1500);
         await at.shot(`web-${minute.toFixed(1)}`);
         at.still();
