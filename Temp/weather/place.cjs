@@ -62,4 +62,23 @@ function stormyPlace(OUT, rocky = false) {
   throw new Error(`no ${rocky ? 'rocky' : 'gas'} world with a storm that lasts among ${looked} looked at`);
 }
 
-module.exports = { ENV, LUKES, loadOf, sceneAt, sky, stormyPlace };
+/** The heading (`visit.yaw`) from which that place's storm is seen the most from in front, ten seconds in: for a picture. */
+function facing(OUT, place) {
+  const { engine, values, env } = sky(OUT);
+  const state = engine.init(env, values);
+  engine.action(state, loadOf(place.scene), values, env);
+  for (let n = 0; n < 600; n += 1) engine.step(state, values, env);
+  const [pixels, palette] = [new Uint32Array(env.w * env.h), Object.fromEntries(require(path.join(OUT, 'engine.js')).DYES.map((name) => [name, 0xff808080]))];
+  let best = { yaw: 0, r: 0 };
+  for (let n = 0; n < 24; n += 1) {
+    const yaw = (n * Math.PI) / 12;
+    state.galaxy.visit.yaw = yaw;
+    engine.step(state, values, env);
+    engine.render(state, values, pixels, palette, env);
+    for (const ring of state.galaxy.storms.rings) if (ring.storm.name === place.name && ring.r > best.r) best = { yaw, r: ring.r };
+  }
+  // (It turns by itself meanwhile: back to where it stood at the start.)
+  return best.yaw - (600 / 60) * 0.05;
+}
+
+module.exports = { facing, ENV, LUKES, loadOf, sceneAt, sky, stormyPlace };

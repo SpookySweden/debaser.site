@@ -75,9 +75,6 @@ export default function StormTags() {
             const from = down.current;
             if (from !== null && Math.hypot(event.clientX - from.x, event.clientY - from.y) <= 4) fireBackdropAction(sky, STORM_ACTION + storm.name);
           }}
-          onWheel={(event) => {
-            if (Math.abs(event.deltaY) >= 1) fireBackdropAction(sky, event.deltaY < 0 ? 'wheel-in' : 'wheel-out');
-          }}
         >
           {`STORM ${storm.name}${storm.over ? ' IS OVER' : ''}`}
           {storm.riding && !storm.over ? <span className="block text-title" data-storm-leave="">{LEAVE_WORDS}</span> : null}

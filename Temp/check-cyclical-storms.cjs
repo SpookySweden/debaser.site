@@ -30,6 +30,7 @@ const { loadOf, sky, stormyPlace } = require('./weather/place.cjs');
 const given = path.resolve(process.argv[2] ?? path.join(__dirname, 'cyclical-storms-out'));
 const OUT = fs.existsSync(path.join(given, 'backdrops')) ? path.join(given, 'backdrops') : given;
 const E = require(path.join(OUT, 'engine.js'));
+const SM = require(path.join(OUT, 'starfieldplus/storms.js'));
 const EDIT = require(path.join(OUT, 'cyclical/edit-words.js'));
 const { engine, values, env } = sky(OUT);
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
@@ -257,15 +258,28 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
     // Turned all the way round its planet, no name is ever written over another.
     {
       const s = at(place);
-      let [met, together] = [0, 0];
+      let [met, together, cut] = [0, 0, 0];
       for (let n = 0; n < 48; n += 1) {
         s.galaxy.visit.yaw += Math.PI / 24;
         run(s, 1);
         const tags = show(s).filter((one) => one.light > 0);
         if (tags.length > 1) together += 1;
+        for (const r of tags.filter((one) => !one.riding).map(room)) if (r.x1 > env.w + 0.01 || r.x0 < 0 || r.y0 < 0) cut += 1;
         for (const a of tags) for (const b of tags) if (a !== b && over(a, room(b))) met += 1;
       }
       ok(met === 0 && (rocky || together > 0), `${word}: turned all round it, no storm's name lies over another's (${met} times; ${together} views with two or more)`);
+      ok(cut === 0, `${word}: and none is cut by the screen's edge (${cut})`);
+      // On a narrow screen, a plain ball moved across it toward its right edge: while the storm's middle is in sight, its name is whole.
+      const g = s.galaxy;
+      const w = 160;
+      const thin = Object.assign(SM.makeStorms(), { key: g.storms.key, cell, list: g.storms.list.filter((one) => !one.over && one.light > 0.9).slice(0, 1) });
+      let [most, seen] = [0, 0];
+      for (let cx = 20; cx <= w; cx += 5) {
+        SM.stormRings(thin, g.weather, new Uint32Array(w * 200), w, 200, 0xffffffff, { cx, cy: 100, r: 60, cap: Math.PI / 2, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], lx: 0, ly: 0, lz: -1, globe: rocky, camera: null, fovHalf: 1, aim: { x: 80, y: 100, r: 80 }, solids: [] });
+        if (!thin.rings.some((ring) => ring.x < w - 1)) continue;
+        for (const one of thin.tags) if (one.light > 0.9) [most, seen] = [Math.max(most, room(one).x1), seen + 1];
+      }
+      ok(seen > 3 && most <= w, `${word}: a name by the screen's right edge is pulled in whole (${seen} names, to ${most.toFixed(1)} of ${w})`);
     }
     for (const s of [at(place), riding(place)]) {
       const tag = show(s).find((one) => one.light > 0);

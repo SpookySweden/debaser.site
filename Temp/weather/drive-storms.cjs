@@ -19,7 +19,7 @@ const { existsSync, mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('../../scripts/browser.cjs');
-const { loadOf, stormyPlace } = require('./place.cjs');
+const { facing, loadOf, stormyPlace } = require('./place.cjs');
 
 const args = process.argv.slice(2);
 const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3217';
@@ -91,7 +91,7 @@ async function open(browser, sky) {
     await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
     await page.locator(SETTINGS).waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
   };
-  const tags = () => page.evaluate(() => [...document.querySelectorAll('[data-storm-tag]')].map((el) => ({ name: el.dataset.stormTag, words: el.textContent, riding: el.dataset.stormRiding !== undefined, seen: Number(el.style.opacity), x: el.getBoundingClientRect().x, y: el.getBoundingClientRect().y, size: getComputedStyle(el).fontSize })));
+  const tags = () => page.evaluate(() => [...document.querySelectorAll('[data-storm-tag]')].map((el) => ({ name: el.dataset.stormTag, words: el.textContent, riding: el.dataset.stormRiding !== undefined, wide: el.offsetWidth, high: el.offsetHeight, seen: Number(el.style.opacity), x: el.getBoundingClientRect().x, y: el.getBoundingClientRect().y, size: getComputedStyle(el).fontSize })));
   return { context, page, errors, key, tags };
 }
 
@@ -124,12 +124,30 @@ async function rideOne(sky, place, { page, key, tags, errors }) {
   // (Named at its planet's edge, a little fainter and with no ring, while it is round the far side: the picture waits for it to come round.)
   const near = await until((name) => Number(document.querySelector(`[data-storm-tag="${name}"]`)?.style.opacity ?? 0) > 0.95, 20000, place.name);
   console.log(`   ${near ? 'round on the near side, ringed' : 'still round the far side'}`);
+  // Two short pushes on a trackpad with the pointer on the name: a notch or two of zoom, not one for each of its thirty events.
+  const box = await tag.boundingBox();
+  await page.evaluate(() => (window.__sent.length = 0));
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.evaluate((name) => {
+    const el = document.querySelector(`[data-storm-tag="${name}"]`);
+    for (let n = 0; n < 30; n += 1) el.dispatchEvent(new WheelEvent('wheel', { deltaY: -4, bubbles: true }));
+  }, place.name);
+  const rolled = (await page.evaluate(() => window.__sent.join(' '))).split(' ').filter((one) => one === 'wheel-in').length;
+  say(rolled >= 1 && rolled <= 3, `${sky}: a trackpad's push over a name zooms ${rolled} notch(es)`);
+  await page.mouse.move(WIDE / 2, TALL - 40);
+  for (let n = 0; n < 2; n += 1) await page.keyboard.press('+').then(() => sleep(400));
+  await sleep(1200);
+  // The room the sky keeps for a name (storms.ts, in screen pixels) is at least what it takes on the page.
+  const fits = (one, hint) => one.wide <= Math.max(one.words.replace(/ESC OR.*/, '').length * 13.2, hint ? 20 * 10.6 : 0) + 8 + 1 && one.high <= 38 + (hint ? 24 : 0) + 1;
+  const named = await tags();
+  say(named.length > 0 && named.every((one) => parseFloat(one.size) >= 20 && fits(one, false)), `${sky}: names are large and take no more room than is kept for them (${named.map((one) => `${one.words} ${one.size} ${one.wide}x${one.high}`).join('; ')})`);
   await page.screenshot({ path: join(SHOTS, `${sky}-1-ring.png`) });
   if (!say(await click(), `${sky}: its name clicked, it is ridden (STORM ${place.name})`)) return;
   await page.mouse.move(WIDE / 2, TALL - 40);
   await sleep(12000);
   const now = (await tags()).find((one) => one.riding);
   say(now?.name === place.name, `${sky}: twelve seconds on, down in its air, its name still says where you are (${now?.words ?? 'no name'})`);
+  say(now !== undefined && now.words.endsWith('ESC OR DRAG TO LEAVE') && fits(now, true), `${sky}: and how to leave is written under it (${now?.words} ${now?.wide}x${now?.high})`);
   await page.screenshot({ path: join(SHOTS, `${sky}-2-riding.png`) });
   await key('backwards');
   await sleep(4000);
@@ -157,6 +175,21 @@ async function rideOne(sky, place, { page, key, tags, errors }) {
     const sent = await page.evaluate(() => window.__sent.join(' '));
     say((await windows()) === open && (await where()) === place0 && sent === 'storm:', `${sky}: and does nothing else (windows "${open}" then "${await windows()}"; ${place0} then ${await where()}; the sky told "${sent}")`);
   }
+  // A drag begun on the ridden name's own words leaves too.
+  if (say((await land()) && (await click()), `${sky}: ridden again, for a drag`)) {
+    await sleep(1500);
+    const at = await page.locator('[data-storm-riding]').boundingBox();
+    if (at !== null) {
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(at.x + at.width / 2 + 160, at.y + at.height / 2 + 20, { steps: 8 });
+      await sleep(300);
+      await page.mouse.up();
+    }
+    say(await until(() => document.querySelector('[data-storm-riding]') === null, 3000), `${sky}: a drag begun on its name lets go`);
+    await page.mouse.move(WIDE / 2, TALL - 40);
+  }
+
   // With nothing ridden an ESC is what it was: the window in front takes it, and with none the sky.
   const open = await windows();
   await page.evaluate(() => (window.__sent.length = 0));
@@ -176,6 +209,7 @@ async function main() {
     /* as above */
   }
   const place = stormyPlace(join(process.cwd(), OUT, 'backdrops'), ROCKY);
+  place.scene.sky.galaxy.visit.yaw = facing(join(process.cwd(), OUT, 'backdrops'), place);
   console.log(`galaxy ${place.seed}, sun ${place.system}, planet ${place.planet}: STORM ${place.name}`);
   const browser = await chromium.launch({ executablePath: chrome(), headless: true, args: ['--no-first-run'] });
   try {

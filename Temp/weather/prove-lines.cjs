@@ -22,6 +22,9 @@ const PLANTS = [
   ['the rings (draw-bodies.ts)', G + 'draw-bodies.js', /state\.features\.omega && mine && frame !== undefined/, 'false'],
   ["the storm's lightning round you (draw-bodies.ts)", G + 'draw-bodies.js', /state\.features\.omega \? \(0, storms_1\.stormAir\)\(state\.storms, climate\) : climate/g, 'climate'],
   ["the lightning's clock (state.ts)", G + 'state.js', /state\.features\.omega \? state\.t \+ state\.heldT : state\.clock/, 'state.clock'],
+  ["a name pulled in from the screen's edge", G + 'storms.js', 'Math.max(0, at.x1 - w)', '0'],
+  ['a storm that needs no wind (climate.ts)', G + 'climate.js', 'lift * STORMY - STORM_FROM', '0.5 * STORMY - STORM_FROM'],
+  ['a storm that needs no wet air (climate.ts)', G + 'climate.js', '(full - 0.45) / 0.3', '1'],
   ['no name over a window', G + 'storms.js', 'const rooms = [...view.solids]', 'const rooms = []'],
   ["no name over another storm's", G + 'storms.js', 'rooms.push(room)', 'void room'],
   ['the ring made of light dots', G + 'storms.js', /pixels\[i\] = \(0, engine_1\.mix\)\(pixels\[i\], white, 0\.9 \* s\.light\);/, ''],
@@ -64,7 +67,7 @@ const run = (check, out) => new Promise((done) => {
       first ||= said.split('\n').filter((line) => line.trim() !== '').slice(0, 2).join(' ').slice(0, 260);
       if (text !== null) break;
     }
-    const right = text === null ? red.length === 0 : hits > 0 && red.length > 0;
+    const right = text === null ? red.length === 0 : hits > 0 && red.length > 0 && /\d+ of \d+ failed/.test(first); // (a check that only fell over proves nothing)
     if (!right) bad += 1;
     console.log(`${right ? 'ok  ' : 'BAD '} ${what}: ${text === null ? '' : `${hits} place(s), `}${red.length === 0 ? 'all green' : `RED in ${red[0]}: ${first}`}`);
     fs.rmSync(out, { recursive: true, force: true });

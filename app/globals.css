@@ -330,7 +330,9 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   color: var(--color-ink-bar);
 }
 
+/* (The ridden one's lets the pointer through: a drag begun on it is the sky's, and leaves the storm as its words say.) */
 .storm-tag[data-storm-middle] {
+  pointer-events: none;
   translate: -50% -100%;
   text-align: center;
 }

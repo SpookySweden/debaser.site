@@ -302,6 +302,43 @@ for (const [word, features, k, p] of [['OMEGA, a gas world', OMEGA, 3, 2], ['OME
 }
 
 {
+  // ------------------------------------------------------------------ why there is a storm: heat, then wind, then wet air pushed up
+  // On three worlds: the winds stilled, there is no storm at the next step (and it is back as the heat pulls them again); the heat
+  // made even all over, so nothing pulls the wind, it dies down over some seconds, not at once; in air with no water, none.
+  const s = ST.newStars(W, H, { features: OMEGA });
+  const total = (g) => g.storm.reduce((sum, v) => sum + v, 0);
+  for (const [k, p] of [[3, 2], [4, 2], [2, 2]]) {
+    const c = CL.conditionsOf(s.systems, k, p);
+    const offset = CL.offsetOf(p);
+    const grown = () => {
+      const g = CL.startClimate(c, 1000, offset);
+      while (g.tick < 1000) CL.stepClimate(g, c, offset);
+      return g;
+    };
+    const still = grown();
+    const was = total(still);
+    still.east.fill(0);
+    still.north.fill(0);
+    CL.stepClimate(still, c, offset);
+    const stilled = total(still);
+    for (let n = 0; n < 100; n += 1) CL.stepClimate(still, c, offset);
+    const even = grown();
+    const after = [];
+    for (let n = 0; n < 200; n += 1) {
+      even.heat.fill(even.heat.reduce((sum, v) => sum + v, 0) / CL.CELLS);
+      CL.stepClimate(even, c, offset);
+      after.push(total(even) / was);
+    }
+    const dry = grown();
+    dry.wet.fill(0);
+    CL.stepClimate(dry, c, offset);
+    ok(was > 1 && stilled < was * 0.05 && total(still) > was * 0.5, `world ${k}/${p}: its winds stilled, its storms are gone, and back as the heat pulls new winds (${was.toFixed(1)}, ${stilled.toFixed(1)}, ${total(still).toFixed(1)})`);
+    ok(after[4] > 0.5 && after[199] < 0.25, `world ${k}/${p}: no place warmer than another, its storms die down, not at once (${after[4].toFixed(2)} of them after half a second, ${after[199].toFixed(2)} after twenty)`);
+    ok(total(dry) < was * 0.05, `world ${k}/${p}: no water in its air, no storm (${total(dry).toFixed(2)})`);
+  }
+}
+
+{
   // ------------------------------------------------------------------ a click, a drag, ESC, the next FOLLOW
   const ride = () => {
     const s = follow(OMEGA, 3, 2);

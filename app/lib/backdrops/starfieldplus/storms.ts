@@ -534,7 +534,8 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
   // The windows, and each name's own room as it is written: the ridden one's first.
   const rooms = [...view.solids];
   const isRidden = (s: Storm): boolean => storms.ride?.storm === s || (s.over && s.ridden);
-  for (const s of [...storms.list.filter(isRidden), ...storms.list.filter((one) => !isRidden(one))]) {
+  const first = (s: Storm): number => (storms.ride?.storm === s ? 0 : isRidden(s) ? 1 : 2);
+  for (const s of [...storms.list].sort((a, b) => first(a) - first(b))) {
     if (s.light <= 0) continue;
     const riding = isRidden(s);
     const { x: qx, y: qy, z: qz } = onGround(s.x, s.y, s.z, grid, sunX, sunZ, view.globe);
@@ -575,6 +576,12 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
       const edge = view.r / Math.max(1e-6, Math.hypot(ex, ey));
       if (view.camera === null && !s.over && (hid === null || s.top > hid.s.top)) hid = { s, x: view.cx + ex * edge, y: view.cy + ey * edge };
       continue;
+    }
+    // (A ring near the screen's edge: its name is pulled in, whole.)
+    if (!riding && mx >= 0 && mx < w && my >= 0 && my < h) {
+      const at = roomOf(storms.cell, s.name, tagX, tagY);
+      tagX = Math.max(0, tagX - Math.max(0, at.x1 - w));
+      tagY += Math.max(0, -at.y0);
     }
     // (The ridden one's, where a window is: in the bare patch too, and with no room there either, not written.)
     let room = roomOf(storms.cell, s.name, tagX, tagY, riding, s.over);
