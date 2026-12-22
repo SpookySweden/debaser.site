@@ -200,14 +200,13 @@ function turned(ts: TerrainState, key: string, w: World, systems: readonly StarS
  * Back to the turning it was made with (RESET), it is that very world again, its means kept: back to the bit.
  */
 function* retuned(ts: TerrainState, key: string, w: World, spin: number, axis: number, locked: boolean): Generator<undefined, void> {
-  const first = (ts.firstWorlds ??= new Map()).get(key) ?? w;
-  ts.firstWorlds.set(key, first);
+  const made = (ts.firstWorlds ??= new Map()).get(key) ?? w;
+  ts.firstWorlds.set(key, made);
   // (EYE WORLDS: one set turning by hand has no eye: belts and poles, on the same land, till RESET.)
-  const eye = first.kind === 'eye';
-  const same = first.spin === spin && first.axis === axis && (!eye || locked === isEyed(first));
-  const next = same ? first : eye ? { ...first, spin, axis, locked } : { ...first, spin, axis };
+  const first = made.kind === 'eye' && locked !== isEyed(made) ? { ...made, locked } : made;
+  const next = first.spin === spin && first.axis === axis ? first : { ...first, spin, axis };
   // (The same ground: its first climate's heights, so no slice measures them again.)
-  yield* meansSteps(next, next === first ? undefined : meansOf(first).height);
+  yield* meansSteps(next, next === made ? undefined : meansOf(made).height);
   ts.worlds.set(key, next);
   for (const wt of [ts.seen.get(next.key)?.tiles, ts.made?.get(next.key)]) {
     if (wt === undefined) continue;

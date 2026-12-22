@@ -37,7 +37,7 @@ const PLANTS = [
   { n: 6, red: 'WHOLE', file: 'terrain/planet.ts', from: 'gx = gx * DRY[0] - DRY[1] * bend;', to: 'gx = gx * DRY[0];' },
   { n: 7, red: 'CLOUDS', file: 'terrain/globe.ts', from: 'v.weather !== null && isEyed(w) ? eyeSky(v.weather) : v.weather', to: 'v.weather' },
   { n: 8, red: 'GREEN', file: 'terrain/hue.ts', from: "field = w.kind === 'eye' ? 'eye' : 'angle';", to: "field = 'angle';" },
-  { n: 9, red: 'EDIT', file: 'terrain/globe.ts', from: 'eye ? { ...first, spin, axis, locked }', to: 'eye ? { ...first, spin, axis }' },
+  { n: 9, red: 'EDIT', file: 'terrain/globe.ts', from: "locked !== isEyed(made) ? { ...made, locked } : made", to: 'false ? { ...made, locked } : made' },
   { n: 11, red: 'EDIT', file: 'turns.ts', from: 'if (body.locked === true) HELD.add(body);', to: '' },
   { n: 10, red: 'WORDS', file: 'home-arrival.ts', from: "...(p.kind === 'eye' ? { eye: true as const } : {})", to: '' },
 ];
