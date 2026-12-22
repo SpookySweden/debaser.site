@@ -340,6 +340,39 @@ html[data-sandbox] .cyclical-readout-label {
   bottom: auto;
 }
 
+/* The block's strip (OmegaBlock.tsx): right across the foot, its large words over a row of keys. The first words hold their room, so the
+   second ones stay where they are as the number changes. */
+.omega-block {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing);
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  color: var(--color-ink-bar);
+  user-select: none;
+}
+
+.omega-block-words {
+  display: flex;
+  gap: calc(var(--spacing) * 8);
+  white-space: nowrap;
+}
+
+.omega-block-turned {
+  min-width: 11ch;
+}
+
+.omega-block-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 calc(var(--spacing) * 4);
+}
+
 /* The strip along the bottom, where the dock's row was: TIME and TOOLS on one line (wrapping when narrow), the seven phases under. */
 .sandbox-strip {
   position: fixed;

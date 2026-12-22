@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
+import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette } from '../../lib/backdrops/engine';
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
@@ -316,7 +317,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         return;
       }
       if (state === null) return;
-      const was = still && action === 'survey' && context !== null ? pictureOf(element) : null;
+      const was = still && (action === 'survey' || BLOCK_FADES.has(action)) && context !== null ? pictureOf(element) : null;
       engine.action?.(state, action, values, env);
       if (still) paint();
       if (was !== null) fadeOut(was, element);

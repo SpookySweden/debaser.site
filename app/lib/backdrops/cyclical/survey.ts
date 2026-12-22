@@ -72,6 +72,9 @@ export const surveying = (state: OmegaState): boolean => {
   return mode === 'on' || mode === 'out';
 };
 
+/** Whether the chart is what is on the screen, at rest (not on the way out, back or there). */
+export const charted = (state: OmegaState): boolean => SURVEYS.get(state)?.mode === 'on';
+
 /** The biggest box of the universe's own shape on a grid `w` by `h`, in the middle of what the bars right across it (`solids`) leave of its height. */
 export function fitBox(w: number, height: number, solids: readonly Box[] = []): { x0: number; y0: number; bw: number; bh: number } {
   let [top, foot] = [0, height];
