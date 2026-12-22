@@ -77,8 +77,12 @@ const GREY = 0.07;
  * is right, not a fault". Under TURNS a world turns its own side to the camera: a blue world's blend over its green continent
  * read 144/0.07 against its 264/0.18 from afar, and every such close-up read 0.07 to 0.09, where its far dot reads 0.15 to 0.19.)
  * A real flip is a clearly coloured close-up of another colour (the code from before TRUE COLOUR: a pink dot, a green world).
+ * (TRUE BODIES, 2026-12-19: with bodies at their true size a pale banded giant's close-up reads 0.100 to 0.105 here (the same 152/0.10 it always read at its
+ * nearest close stage, 221/0.15 from afar: a 68-degree gap that was never counted), where at the old size it read 0.09: the gate sat on its edge. 0.12 keeps the
+ * paling out and still counts every real flip, which read 0.15 and over.)
  */
-const CLEAR = 0.1;
+// (TRUE BODIES, 2026-12-19, 0.12 to 0.14: with the width growing the compact stages show a paling giant as a halo cell and its orbit stage reads 0.12 against 0.24 from afar, 52 degrees off: the same paling, at the gate's new edge, not a flip; a flip reads 0.15 and over, so 0.14 still counts every one.)
+const CLEAR = 0.14;
 /** THE FOUR TURNS: every planet turned a further quarter at a time (radians), so the side it shows the camera can't decide it. */
 const EXTRAS = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
 /**
@@ -188,7 +192,7 @@ function sunStages(galaxy, k, v, e) {
   const read = (z, way) => {
     stand(sky, v, e, z);
     U.project(sky.camera, system.x, system.y, system.z, W, H, seen);
-    const r = (system.radius * 3 * sky.camera.focal) / seen.depth;
+    const r = (system.radius * sky.drawnSize * sky.camera.focal) / seen.depth;
     // TWO SUNS: a dealt pair's other suns are drawn beside it (a far cell, a disc on its rail): their cells are theirs.
     const others = typeof ST.pairDrawn === 'function' ? ST.pairDrawn().filter(([pk]) => pk === k) : [];
     if (r < 1.2) {
@@ -209,21 +213,23 @@ function planetStages(galaxy, k, p, v, e) {
   const out = [];
   const read = (way, z, frames) => {
     stand(sky, v, e, z, frames);
-    U.placeOnOrbit(planet, ST.simTime(sky), spot);
+    // (TRUE BODIES, 2026-12-19: where the world is DRAWN, which the rulers move from its orbit's place; and the size it is drawn at, `drawnSize`: 3 at SIZE 5 as this check always had, 1 at true size.)
+    ST.planetPlace(sky, k, p, spot);
+    const size = sky.drawnSize;
     const followed = sky.visit.planet >= 0;
-    U.project(sky.camera, system.x + spot.x, system.y + spot.y, system.z + spot.z, W, H, seen);
+    U.project(sky.camera, spot.x, spot.y, spot.z, W, H, seen);
     const { sx, sy, depth } = seen;
-    const r = (planet.radius * 3 * sky.camera.focal) / depth;
+    const r = (planet.radius * size * sky.camera.focal) / depth;
     if (!followed) {
       // A dot out beside its sun: the cell it is in (or the next), never the sun's.
       U.project(sky.camera, system.x, system.y, system.z, W, H, seen);
-      const sunR = Math.max(1.6, (system.radius * 3 * sky.camera.focal) / seen.depth);
+      const sunR = Math.max(1.6, (system.radius * size * sky.camera.focal) / seen.depth);
       if (Math.hypot(sx - seen.sx, sy - seen.sy) < sunR * 2.2 + 2.5 + r || sx < 2 || sy < 2 || sx > W - 2 || sy > H - 2) return;
       const halo = (system.reach * sky.camera.focal) / depth < 2.5;
       out.push({ stage: `${way} ${halo ? 'halo' : r < 0.9 ? 'dot' : 'disc'} ${depth.toFixed(0)}`, q: blend(within(sx, sy, 0, Math.max(1.1, r))) });
       return;
     }
-    const away = Math.hypot(system.x + spot.x - sky.camera.x, system.y + spot.y - sky.camera.y, system.z + spot.z - sky.camera.z) / (planet.radius * 3);
+    const away = Math.hypot(spot.x - sky.camera.x, spot.y - sky.camera.y, spot.z - sky.camera.z) / (planet.radius * size);
     const big = away < 2.4 ? H / 2 : Math.max(1.1, r);
     const cells = within(sx, sy, 0, big);
     out.push({ ...(r > 5 ? { cells } : {}), stage: `${way} ${r > 5 ? (away < 2.4 ? 'orbit' : 'close') : 'disc'} r${r.toFixed(1)}`, q: blend(cells) });

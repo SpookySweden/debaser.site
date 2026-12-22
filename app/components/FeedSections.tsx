@@ -19,6 +19,7 @@ export default function FeedSections({
   assumption,
   onAssumption,
   withAssumption = true,
+  withSections = true,
 }: {
   counts: Parameters<typeof sectionsShown>[0];
   section: SectionId;
@@ -27,9 +28,12 @@ export default function FeedSections({
   onAssumption: (next: Assumption) => void;
   /** The assumption row says what the feed assumes of what you play: shown when there is a history (or a choice already made, so it can be put back). */
   withAssumption?: boolean;
+  /** False in SHELVES (WebShelves.tsx), whose named rows are the sections already. */
+  withSections?: boolean;
 }) {
   return (
     <div className="my-2 flex flex-col gap-1 border-t-line border-dotted border-ink pt-1" data-feed-sections>
+      {withSections ? (
       <div role="group" aria-label="Sections of your feed" className="flex flex-wrap items-center gap-1">
         {sectionsShown(counts, section).map((one) => (
           <button
@@ -45,6 +49,7 @@ export default function FeedSections({
           </button>
         ))}
       </div>
+      ) : null}
       {withAssumption ? (
       <div role="group" aria-label="What the feed assumes" className="flex flex-wrap items-center gap-1">
         <span className="text-label font-bold text-ink-quiet">THE FEED ASSUMES:</span>
