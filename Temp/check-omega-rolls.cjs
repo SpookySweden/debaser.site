@@ -49,6 +49,8 @@ S.AUTO.on = false;
 
 const SEEDS = Number(process.env.OMEGA_ROLLS_SEEDS || 9);
 const FROM = Number(process.env.OMEGA_ROLLS_FROM || 0);
+// KNOWN, not in the nine seeds of a plain run: seed 39 (OMEGA_ROLLS_FROM=38 OMEGA_ROLLS_SEEDS=1) leaps going in, x1.95 and 144 cells in one picture. fromDot (dive.ts) returns at once
+// when no star is picked, so a galaxy left in open flight and come back to is not laid on its dot. Old, and MARK AND GO has it to mend (2026-12-22); no limit is widened for it.
 const ACTS = 90;
 const engine = O.omegaEngine;
 const drawn = { web: 0, galaxy: 0 };
