@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { createContext, type ReactNode } from 'react';
 import { PLATE_LINK } from '../../lib/ui/controls';
 import { cardKind, type CardKind } from '../../lib/web/card-kind';
@@ -13,7 +14,8 @@ import { PLATFORM_LABELS, type WebItem } from '../../lib/web/types';
 import type { layoutView } from '../../lib/web/media-view';
 import { DEFAULT_DENSITY, type MediaDensity } from '../../lib/web/media-density';
 import { formatMediaTime } from '../../lib/watch/rules';
-import { explain, NOTE, type Explanation } from '../../lib/ui/explain';
+import { explain, explainFrom, NOTE, type Explanation } from '../../lib/ui/explain';
+import type { useBarDrag } from '../BarDrop';
 
 /* The parts every card shares (MEDIA redesign phase 1): the class maps that lay a row out per view, the labels, and the small
    pieces both the row and the folded BROWSER cards use. Moved out of WebStream.tsx unchanged. */
@@ -99,15 +101,59 @@ export type FeedWhy = { why: string; people: readonly Person[]; block: number };
  * and what waits behind the dots after those two, in place of MEDIA's own keys. The card looks the same; without this it is MEDIA's.
  */
 export type CardHost = {
-  /** `label` is its name for a screen reader. */
-  main: { words: string; label: string; explain: Explanation; press: () => void };
-  second: { words: string; label: string; explain: Explanation; href: string } | null;
+  /** `label` is its name for a screen reader. Null: nothing to press (a find that can't be sent), so the title is plain words. */
+  main: HostKey | null;
+  second: HostKey | null;
+  /** A key beside `second` on the picture, for a place with two that must both be one press away (BROWSER's tray: ▶ PLAY and + QUEUE). The dots
+   * then list these two and not `main`, which is always one of them. */
+  first?: HostKey;
   /** The look of the two keys above where they are drawn as words behind the dots: the place's own key. */
   look: string;
+  /** Null, with no key above either: the card has no dots, for they would open on nothing. */
   menu: ReactNode;
   /** One quiet line under the words: why it is here. */
   note?: string;
+  /** The note is a why-line (`data-why`) kept two lines tall and cut with "…", so every card of a lane is one height. */
+  noteIsWhy?: boolean;
+  /** Said on the foot of the picture, over it, so nothing moves when it comes: what came of a press, or why this can't be sent (`standing`). */
+  said?: { words: string; fault: boolean; standing?: boolean; data?: DataNames } | null;
+  /** The place's own picture and words, for a thing that is no MEDIA item (a page's find): shown as given, nothing looked up. */
+  own?: { picture: string | null; words: readonly string[] };
+  /** Names this place's cards apart, where the same item can stand twice on one page. */
+  place?: string;
+  /** What a drag to the player bars and the B key do; null: neither. Without it, what MEDIA's own card does. */
+  bar?: ReturnType<typeof useBarDrag> | null;
+  /** The place's own `data-` names, for the drives: on the card, and on the picture's press. */
+  data?: { card?: DataNames; press?: DataNames };
 };
+
+type DataNames = Readonly<Record<`data-${string}`, string | number | undefined>>;
+
+/** A host's key: a press, or an address (`out`: another site, in a new tab). */
+export type HostKey = { words: string; label: string; explain: Explanation; disabled?: boolean; busy?: boolean; data?: DataNames } & (
+  | { press: () => void; href?: undefined; out?: undefined }
+  | { href: string; out?: boolean; press?: undefined }
+);
+
+/** Draws a host's key as what it is, a button or a link, in whatever look its place on the card has. */
+export function HostPress({ to, children, ...rest }: { to: HostKey; children?: ReactNode; className: string; title?: string; tabIndex?: number; 'aria-label'?: string; 'aria-hidden'?: 'true' } & DataNames) {
+  if (to.href === undefined) {
+    return (
+      <button type="button" onClick={to.press} disabled={to.disabled} aria-busy={to.busy} {...rest} {...explainFrom(to.explain)}>
+        {children}
+      </button>
+    );
+  }
+  return to.out === true ? (
+    <a href={to.href} target="_blank" rel="noopener noreferrer nofollow" {...rest} {...explainFrom(to.explain)}>
+      {children}
+    </a>
+  ) : (
+    <Link href={to.href} {...rest} {...explainFrom(to.explain)}>
+      {children}
+    </Link>
+  );
+}
 
 /** One face beside a why-line: the person's picture, named by their profile when the pick didn't say (a room's queue). */
 export function FeedFace({ person }: { person: Person }) {

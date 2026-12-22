@@ -2,10 +2,16 @@
 
 import { type LanePick } from '../lib/recommender/engine';
 import { type BrowsedCard } from '../lib/seeing/browsed';
-import { explain, NOTE } from '../lib/ui/explain';
-import { Lane, PickFoot, wordsIn } from './ForYouParts';
-import { STATION_KEY, Thumb } from './TagStationParts';
+import type { WebStreamItem } from '../lib/web/dedupe';
+import { NOTE } from '../lib/ui/explain';
+import { Lane, PickCard, wordsIn } from './ForYouParts';
 import { useBrowsed } from './use-browsed';
+
+/**
+ * A browsed thing as the card's item: its title and what sort of thing it is, and nothing else. No address, no platform's id and a
+ * platform nothing is ever looked up for, so the card asks nobody about it: what a person browsed stays in their browser.
+ */
+const cardItem = (card: BrowsedCard): WebStreamItem => ({ id: card.key, platform: 'vimeo', externalId: '', kind: card.kind === 'music' ? 'audio' : card.kind === 'page' ? 'text' : 'video', url: '', canonicalUrl: '', title: card.title, publishedAt: '', fetchedAt: '', alsoOn: [] });
 
 /**
  * FROM YOUR BROWSING (SPEC-browser-hooked-in.md, stage 4) as FOR YOU's row: what the signed-in person watched or listened to in
@@ -26,49 +32,39 @@ export default function BrowsedLane() {
         title="FROM YOUR BROWSING"
         loading={false}
         picks={picks}
+        cards
         render={(pick) => {
           const card = pick.item;
           const answer = said[card.key];
-          const words = wordsIn(card.title);
           return (
-            <li key={pick.key} className="rule-pixel flex items-start gap-2 py-2" data-browsed-card={card.kind}>
-              <Thumb src={card.picture} kind={card.kind === 'music' ? 'audio' : card.kind === 'page' ? 'text' : 'video'} />
-              <div className="min-w-0 flex-1">
-                <button
-                  type="button"
-                  onClick={() => open(card)}
-                  title={card.open}
-                  aria-label={`Open ${card.title} in BROWSER`}
-                  className={`${STATION_KEY} block w-full break-words text-left`}
-                  {...explain(card.copy ? 'Opens your kept copy of this page in BROWSER.' : 'Opens this in BROWSER, inside the site.', 'Where you saw it before: nothing opens in a new tab.')}
-                >
-                  {card.title}
-                </button>
-                <div className="flex flex-wrap items-center gap-x-2">
-                  <p className="break-words px-1 text-label text-ink">{`${card.site} · ${card.kind === 'page' ? 'PAGE' : card.kind === 'music' ? 'SONG' : 'VIDEO'}`}</p>
-                  {card.item !== null ? (
-                    <button
-                      type="button"
-                      onClick={() => send(card)}
-                      disabled={answer === 'sending'}
-                      aria-label={`${place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`}
-                      className={STATION_KEY}
-                      data-browsed-room={place}
-                      {...explain(place === 'play' ? 'Plays this in your room now.' : 'Adds this to your queue.', "The same as BROWSER's MEDIA key: it goes where that last sent things.", NOTE.others)}
-                    >
-                      {place === 'play' ? '[ ▶ PLAY ]' : '[ + QUEUE ]'}
-                    </button>
-                  ) : null}
-                </div>
-                {answer !== undefined && answer !== 'sending' ? (
-                  <p role="status" className={answer.fault ? 'w-fit bg-bubble-pale px-1 text-label text-ink-bar' : 'px-1 text-label text-ink'} data-browsed-said={place}>
-                    {answer.words}
-                  </p>
-                ) : null}
-                {/* A site is not a channel: no maker, so no SHOW LESS FROM THIS CHANNEL (it would quieten all of YouTube). */}
-                <PickFoot why={pick.why} item={{ kind: 'media', ref: card.ref, title: card.title, maker: '', words }} onHide={() => hide(card)} />
-              </div>
-            </li>
+            <PickCard
+              key={pick.key}
+              lane="from-your-browsing"
+              item={cardItem(card)}
+              extraHosts={{}}
+              own={{ picture: card.picture, words: [card.site, card.kind === 'page' ? 'PAGE' : card.kind === 'music' ? 'SONG' : 'VIDEO'] }}
+              main={{ words: 'OPEN IN BROWSER', label: `Open ${card.title} in BROWSER`, explain: { what: card.copy ? 'Opens your kept copy of this page in BROWSER.' : 'Opens this in BROWSER, inside the site.', why: 'Where you saw it before: nothing opens in a new tab.' }, press: () => open(card) }}
+              second={
+                card.item === null
+                  ? null
+                  : {
+                      words: place === 'play' ? '▶ PLAY' : '+ QUEUE',
+                      label: `${place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`,
+                      explain: { what: place === 'play' ? 'Plays this in your room now.' : 'Adds this to your queue.', why: "The same as BROWSER's MEDIA key: it goes where that last sent things.", note: NOTE.others },
+                      press: () => send(card),
+                      disabled: answer === 'sending',
+                      data: { 'data-browsed-room': place },
+                    }
+              }
+              said={answer === undefined || answer === 'sending' ? null : { ...answer, data: { 'data-browsed-said': place } }}
+              // Never dragged, as its row never was: the card's own drag would tell a bar it can't be played.
+              bar={null}
+              data={{ card: { 'data-browsed-card': card.kind } }}
+              why={pick.why}
+              // A site is not a channel: no maker, so no SHOW LESS FROM THIS CHANNEL (it would quieten all of YouTube).
+              about={{ kind: 'media', ref: card.ref, title: card.title, maker: '', words: wordsIn(card.title) }}
+              onHide={() => hide(card)}
+            />
           );
         }}
       />

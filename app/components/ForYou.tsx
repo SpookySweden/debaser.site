@@ -1,6 +1,5 @@
 'use client';
 
-import { mediaMarkKind } from './MediaKindMark';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { forYou } from '../lib/audio/for-you';
@@ -13,7 +12,7 @@ import { coldLine, coldSongPicks, leadsWithPlays, nothingToGoOn } from '../lib/r
 import { exploreWords, keyOf, pickLane, strongestWords, tasteFromHistory, type Candidate, type LanePick } from '../lib/recommender/engine';
 import { notForMe, readHistoryKnown, subscribeHistory } from '../lib/recommender/history';
 import type { HistoryKind, HistoryRow } from '../lib/recommender/types';
-import { findTag, sourceLabel, type StationIndex } from '../lib/tag-station/query';
+import { findTag, type StationIndex } from '../lib/tag-station/query';
 import type { StationItem } from '../lib/tag-station/types';
 import { loadLiveNow, searchEverywhere } from '../lib/web/everywhere-client';
 import { watchLinkForItem } from '../lib/web/bridges';
@@ -24,7 +23,7 @@ import { readLearnedChecked } from '../lib/watch/up-next-learned';
 import { NOTHING_LEARNED, thumbLessons, withLessons, type Lesson } from '../lib/watch/up-next-taste';
 import { readThumbs } from '../lib/watch/up-next-thumbs';
 import { playInMainRoom } from '../lib/watch/main-room-play';
-import { rowAddresses, type ExtraHosts } from '../lib/web/row-addresses';
+import type { ExtraHosts } from '../lib/web/row-addresses';
 import { readTaste } from '../lib/web/taste-store';
 import type { WebItem } from '../lib/web/types';
 import { useAuth } from './AuthProvider';
@@ -36,8 +35,8 @@ import { useMusicPlayer } from './MusicPlayerProvider';
 import ForYouCommunity from './ForYouCommunity';
 import { YouTubeLane } from './ForYouYouTube';
 import BrowsedLane from './BrowsedLane';
-import { Lane, MOST, PickFoot } from './ForYouParts';
-import { ItemThumb, STATION_KEY, STATION_KEY_ON, Thumb } from './TagStationParts';
+import { Lane, MOST, PickCard, PickFoot } from './ForYouParts';
+import { STATION_KEY, STATION_KEY_ON } from './TagStationParts';
 import { explain } from '../lib/ui/explain';
 
 /**
@@ -316,30 +315,27 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
       </div>
 
       <div className="flex flex-wrap items-start gap-4">
-        <div className="flex min-w-0 flex-1 basis-72 flex-col">
+        <div className="flex min-w-0 flex-1 basis-full flex-col gap-3">
           <Lane
             id="for-you-media"
             title="MEDIA"
             loading={loading}
             picks={visible(media)}
+            cards
             render={(pick) => {
               const item = pick.item;
-              const { thumb } = rowAddresses(item as WebItem, extraHosts);
               const words = item.words.map((word) => word.word);
               return (
-                <li key={pick.key} className="rule-pixel flex items-start gap-2 py-2">
-                  <ItemThumb item={item} src={thumb} />
-                  <div className="min-w-0 flex-1">
-                    <button type="button" onClick={() => onPick(item.id)} aria-label={`Go to ${item.title}`} className={`${STATION_KEY} block w-full break-words text-left`} {...explain('Goes to this on the map.', 'A pick for you, from what you open, play and read.')}>
-                      {item.title}
-                    </button>
-                    <p className="break-words px-1 text-label text-ink">
-                      {sourceLabel(item.platform)} · {item.kind.toUpperCase()}
-                      {item.creator ? ` · ${item.creator}` : ''}
-                    </p>
-                    <PickFoot why={pick.why} item={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words }} onHide={() => hide('media', item.id, item.title, item.creator ?? '', words)} />
-                  </div>
-                </li>
+                <PickCard
+                  key={pick.key}
+                  lane="for-you-media"
+                  item={{ ...item, tags: words, alsoOn: [] }}
+                  extraHosts={extraHosts}
+                  main={{ words: 'GO TO', label: `Go to ${item.title}`, explain: { what: 'Goes to this on the map.', why: 'A pick for you, from what you open, play and read.' }, press: () => onPick(item.id) }}
+                  why={pick.why}
+                  about={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words }}
+                  onHide={() => hide('media', item.id, item.title, item.creator ?? '', words)}
+                />
               );
             }}
           />
@@ -350,38 +346,31 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
             title="LIVE NOW"
             loading={loading || lives === null}
             picks={visible(livePicks)}
+            cards
             render={(pick) => {
               const item = pick.item;
-              const { thumb } = rowAddresses(item, extraHosts);
               const words = [...(item.tags ?? [])];
               const link = watchLinkForItem(item);
               return (
-                <li key={pick.key} className="rule-pixel flex items-start gap-2 py-2" data-for-you-live={item.id}>
-                  <Thumb src={thumb} kind={mediaMarkKind(item)} />
-                  <div className="min-w-0 flex-1">
-                    {/* WATCH puts it on in your own room, as PLAY on its MEDIA row does (main-room-play.ts). */}
-                    <button
-                      type="button"
-                      onClick={() => (link === null ? onPick(item.id) : void playInMainRoom({ link }, item.title))}
-                      aria-label={`Watch ${item.title} in your room`}
-                      className={`${STATION_KEY} block w-full break-words text-left`}
-                      {...explain('Puts this on in your room, as PLAY does on MEDIA.', 'A pick for you, from what you open, play and read.')}
-                    >
-                      {item.title}
-                    </button>
-                    <p className="break-words px-1 text-label text-ink">
-                      {sourceLabel(item.platform)} · <span className="bg-acid px-1 font-bold text-ink-plate">● LIVE</span>
-                      {item.creator ? ` · ${item.creator}` : ''}
-                    </p>
-                    <PickFoot why={pick.why} item={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words }} onHide={() => hide('media', item.id, item.title, item.creator ?? '', words)} />
-                  </div>
-                </li>
+                <PickCard
+                  key={pick.key}
+                  lane="for-you-live"
+                  item={{ ...item, alsoOn: [] }}
+                  extraHosts={extraHosts}
+                  // WATCH puts it on in your own room, as PLAY on its MEDIA row does (main-room-play.ts).
+                  main={{ words: 'WATCH', label: `Watch ${item.title} in your room`, explain: { what: 'Puts this on in your room, as PLAY does on MEDIA.', why: 'A pick for you, from what you open, play and read.' }, press: () => (link === null ? onPick(item.id) : void playInMainRoom({ link }, item.title)) }}
+                  data={{ card: { 'data-for-you-live': item.id } }}
+                  why={pick.why}
+                  about={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words }}
+                  onHide={() => hide('media', item.id, item.title, item.creator ?? '', words)}
+                />
               );
             }}
           />
         </div>
-        <div className={`flex min-w-0 flex-1 basis-72 flex-col ${cold ? 'order-first' : ''}`}>
+        <div className={`flex min-w-0 flex-1 basis-full flex-wrap items-start gap-4 ${cold ? 'order-first' : ''}`}>
           <Lane
+            className="flex-1 basis-72"
             id="for-you-songs"
             title="SONGS"
             loading={loading || songData === null}
@@ -410,19 +399,22 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
             title="BOOKS"
             loading={loading || bookFinds === null}
             picks={visible(books)}
+            className="flex-1 basis-md"
+            cards
             render={(pick) => {
               const item = pick.item;
+              const words = item.tags ?? [];
               return (
-                <li key={pick.key} className="rule-pixel flex items-start gap-2 py-2">
-                  <Thumb src={item.thumbnailUrl ?? null} kind="text" />
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/media/book/${item.id}`} className={`${STATION_KEY} block w-full break-words text-left`} {...explain('Goes to this book\'s page, with its editions and ways to read it.', 'A pick for you, from what you open and read.')}>
-                      {item.title}
-                    </Link>
-                    {item.creator ? <p className="break-words px-1 text-label text-ink">{item.creator}</p> : null}
-                    <PickFoot why={pick.why} item={{ kind: 'book', ref: item.id, title: item.title, maker: item.creator ?? '', words: item.tags ?? [] }} onHide={() => hide('book', item.id, item.title, item.creator ?? '', item.tags ?? [])} />
-                  </div>
-                </li>
+                <PickCard
+                  key={pick.key}
+                  lane="for-you-books"
+                  item={{ ...item, alsoOn: [] }}
+                  extraHosts={extraHosts}
+                  main={{ words: 'BOOK PAGE', label: item.title, explain: { what: 'Goes to this book\'s page, with its editions and ways to read it.', why: 'A pick for you, from what you open and read.' }, href: `/media/book/${item.id}` }}
+                  why={pick.why}
+                  about={{ kind: 'book', ref: item.id, title: item.title, maker: item.creator ?? '', words }}
+                  onHide={() => hide('book', item.id, item.title, item.creator ?? '', words)}
+                />
               );
             }}
           />
