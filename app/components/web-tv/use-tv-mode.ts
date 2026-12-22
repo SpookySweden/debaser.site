@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type RefObject } from 'react';
+import { fullscreenBox } from '../../lib/ui/whole-site-fullscreen';
 import { linesByTop, scrollToShow, TV_ARROWS, tvMove, tvReturn, type TvPlace, type TvRow, type TvSpot } from './tv-moves';
 import { holdTvBack, noteBackKey, noteTvAddress, setTvMode, tvModeNow } from './tv-mode-store';
 
@@ -10,7 +11,8 @@ import { holdTvBack, noteBackKey, noteTvAddress, setTvMode, tvModeNow } from './
  * a remote could not (the big pick, SEE ALL, the keys above the feed, every key behind a card's dots), the focus comes back when what
  * held it goes, and the page scrolls so the card is whole on screen. Everything is undone when the mode goes off.
  *
- * Never its business: a text box, an open menu or list, another window, a key pressed with Ctrl or Alt.
+ * Never its business: a text box, an open menu or list, another window, a key pressed with Ctrl or Alt, and the arrows and OK while
+ * a picture is fullscreen over the page (BACK leaves that fullscreen). The whole site fullscreen changes nothing.
  */
 const CARD_LISTS = '.media-grid:not([data-media-loading-cards])';
 const PICK = '[data-shelf-billboard]';
@@ -245,6 +247,14 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
       event.stopPropagation();
     };
 
+    /** A picture is fullscreen over MEDIA: BACK leaves it, and nothing behind it moves (the row's own arrows are kept off too). */
+    const covered = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        take(event);
+        back();
+      } else if (section.contains(event.target as Node) && !fullscreenBox()?.contains(event.target as Node)) event.stopPropagation();
+    };
+
     /** One key, wherever on MEDIA (or on nothing at all) it was pressed. */
     const press = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -257,6 +267,7 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
       }
       const arrow = TV_ARROWS.has(event.key);
       if (!arrow && event.key !== 'Enter' && event.key !== 'Escape') return;
+      if (fullscreenBox() !== null) return covered(event);
       if (isField(target) || modalUp()) return;
       noteTvAddress();
       const lines = readLines();
@@ -308,6 +319,10 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
 
     /** A remote's BACK, whichever way it came: what Esc does where the focus is; out of a text box, back to the cards. */
     const back = () => {
+      if (fullscreenBox() !== null) {
+        void document.exitFullscreen().then(comeBack, () => {});
+        return;
+      }
       const now = document.activeElement;
       if (isField(now) && section.contains(now)) {
         comeBack();
@@ -331,7 +346,7 @@ export function useTvModeOn(key: RefObject<HTMLElement | null>, on: boolean): vo
         return;
       }
       const details = target.closest(DETAILS);
-      if (details === null || event.defaultPrevented || !TV_ARROWS.has(event.key) || isField(target)) return;
+      if (details === null || fullscreenBox() !== null || event.defaultPrevented || !TV_ARROWS.has(event.key) || isField(target)) return;
       const next = amongKeys([...details.querySelectorAll<HTMLElement>(PRESSABLE)].filter(pressable), target, event.key);
       if (next === undefined) return;
       event.preventDefault();

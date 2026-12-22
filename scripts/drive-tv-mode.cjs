@@ -10,6 +10,7 @@
  *   lost    the focus comes back: a reload, another page and back, a row that goes
  *   seeall  SEE ALL's search: the focus on its first result, and BACK leaves the mode, not the search
  *   others  text boxes, other windows and the mouse keep what is theirs
+ *   full    a picture fullscreen on top: arrows and OK left alone, BACK leaves it; the whole site fullscreen changes nothing
  *   offer   offered to a television and a big touch screen, never switched on by itself, gone for good once turned down
  *   motion  reduced motion: the same moves, nothing animated
  *   phone   390 wide, on and off: nothing scrolls sideways
@@ -473,6 +474,56 @@ const PARTS = {
     check(await until(page, isOn, false), 'and the key itself switches it off');
   },
 
+  async full({ page, check, enter }) {
+    await enter();
+    await press(page, 'ArrowDown');
+    const card = say(await press(page, 'ArrowRight'));
+    const cover = async () => {
+      await page.evaluate(async () => {
+        const box = document.body.appendChild(document.createElement('div'));
+        box.id = 'drive-cover';
+        await box.requestFullscreen();
+      });
+      return until(page, () => document.fullscreenElement?.id === 'drive-cover');
+    };
+    const uncovered = () => until(page, () => document.fullscreenElement === null);
+    const after = async (what, left) => {
+      await page.waitForTimeout(300);
+      const at = await now(page);
+      check(left && at.on && at.card && say(at) === card, `${what} leaves fullscreen, TV MODE stays, the same card (${say(at)})`);
+      await page.evaluate(() => document.getElementById('drive-cover')?.remove());
+    };
+    const covered = await cover();
+    let at;
+    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Enter']) {
+      at = await press(page, key);
+      if (say(at) !== card) break;
+    }
+    check(covered && at.on && say(at) === card, `a picture fullscreen on top: arrows and OK move nothing (${say(at)})`);
+    await page.keyboard.press('Escape');
+    await after('Esc', await uncovered());
+    await cover();
+    await page.evaluate(() => { const event = new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true, cancelable: true }); Object.defineProperty(event, 'keyCode', { value: 461 }); document.activeElement.dispatchEvent(event); });
+    await after("a remote's BACK key", await uncovered());
+    await cover();
+    await page.waitForTimeout(500);
+    await page.goBack();
+    await after('BACK as a page back', await uncovered());
+    // The whole site fullscreen, as the installed app has it.
+    await page.evaluate(() => document.documentElement.requestFullscreen());
+    const whole = await until(page, () => document.fullscreenElement === document.documentElement);
+    at = await press(page, 'ArrowRight');
+    check(whole && say(at) !== card, `the whole site fullscreen: the arrows move as ever (${say(at)})`);
+    at = await press(page, 'ArrowLeft');
+    at = await press(page, 'Enter', 300);
+    check(at.inKeys, `and OK opens the card's keys (${say(at)})`);
+    await page.waitForTimeout(500);
+    await page.goBack();
+    await page.waitForTimeout(300);
+    at = await now(page);
+    check(at.on && at.card && say(at) === card && (await page.evaluate(() => document.fullscreenElement === document.documentElement)), `BACK goes to the card and the site stays fullscreen (${say(at)})`);
+  },
+
   async motion({ page, check, enter }) {
     await enter();
     const moved = [];
@@ -522,7 +573,7 @@ const offer = (kind) => async ({ page, check, shot }) => {
 const JOBS = [
   { part: 'look', theme: DEFAULT, backdrop: null },
   { part: 'look', theme: 'signal', backdrop: null },
-  { part: 'off' }, { part: 'move' }, { part: 'held' }, { part: 'keys' }, { part: 'lost' }, { part: 'others' },
+  { part: 'off' }, { part: 'move' }, { part: 'held' }, { part: 'keys' }, { part: 'lost' }, { part: 'others' }, { part: 'full' },
   { part: 'seeall', signedIn: false }, { part: 'motion', reducedMotion: true }, { part: 'phone', size: [390, 844], mobile: true },
   ...OFFERS.map((kind) => ({ part: 'offer', run: offer(kind), size: kind.size, mobile: kind.mobile, agent: kind.agent })),
 ].filter((job) => ONLY.length === 0 || ONLY.includes(job.part));
