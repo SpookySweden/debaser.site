@@ -81,18 +81,26 @@ const EDITORIAL = {
   editorialDesk: '#e2d8c2', editorialDeskDot: '#d9cdb3', editorialInk: '#1b1410', editorialQuiet: '#57463a',
   editorialRed: '#951b14', editorialCoral: '#d8654f', editorialBuff: '#ead59f', editorialStraw: '#f3e4ba'
 };
+// (2026-12-22) OBSERVATORY's night room (SPEC-media-redesign.md phase 5, Luke 2026-12-16): worn only by OBSERVATORY, which also borrows
+// two colours named above: Gold and Moon Ink.
+const OBSERVATORY = {
+  observatoryDesk: '#04070f', observatoryPaper: '#0b1224', observatoryPanel: '#111a33', observatoryPointed: '#1c2a55',
+  observatoryBar: '#2e3f73', observatoryLine: '#6379bd', observatoryQuiet: '#9ab8ff'
+};
+const OBSERVATORY_BORROWS = [MARMALADE.gold, READER_PAPERS.moonInk];
 const MARMALADE_THEME = (id) => /^(marmalade|overdrive|tigerbread)-/.test(id) || id === 'clementine' || id === 'signal';
 assert.deepEqual(
   [...Object.values(DYES)].sort(),
-  [...NINE, ...Object.values(SHERBET), ...Object.values(QUEUE_SHADES), ...Object.values(READER_PAPERS), ...Object.values(MARMALADE), ...Object.values(EDITORIAL), ASH].sort(),
+  [...NINE, ...Object.values(SHERBET), ...Object.values(QUEUE_SHADES), ...Object.values(READER_PAPERS), ...Object.values(MARMALADE), ...Object.values(EDITORIAL), ...Object.values(OBSERVATORY), ASH].sort(),
   'every dye in themes.ts is one of these, and each is here',
 );
 assert.equal(new Set(Object.values(DYES)).size, Object.keys(DYES).length, 'and no colour is named twice');
-for (const [name, hex] of Object.entries({ ...SHERBET, ...QUEUE_SHADES, ...READER_PAPERS, ...MARMALADE, ...EDITORIAL, ash: ASH })) assert.equal(DYES[name], hex, `${name} is ${hex}`);
+for (const [name, hex] of Object.entries({ ...SHERBET, ...QUEUE_SHADES, ...READER_PAPERS, ...MARMALADE, ...EDITORIAL, ...OBSERVATORY, ash: ASH })) assert.equal(DYES[name], hex, `${name} is ${hex}`);
 
 /** Whether this token, in this theme, may wear this colour: where each colour beyond the nine is allowed to go. */
 const wornAllowed = (themeId, token, hex) => {
   if (NINE.includes(hex)) return true;
+  if (themeId === 'observatory' && [...Object.values(OBSERVATORY), ...OBSERVATORY_BORROWS].includes(hex)) return true;
   if (hex === ASH) return token === 'cover-card';
   if (Object.values(READER_PAPERS).includes(hex)) return token.startsWith('reader-');
   // The reader's highlight colours (2026-11-11) borrow the queue's light blue and light red as tints.

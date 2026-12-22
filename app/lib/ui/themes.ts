@@ -160,6 +160,16 @@ export const DYES = {
   editorialCoral: '#d8654f',
   editorialBuff: '#ead59f',
   editorialStraw: '#f3e4ba',
+  // ARCHIVE / OBSERVATORY (Luke, 2026-12-16; SPEC-media-redesign.md phase 5): a record room at night. Deep blue-blacks from the desk up
+  // to the row under the pointer, the blue its thin frames are ruled in, and a paler blue for quiet words. Its pale ink and its gold are
+  // dyes the site has already (Moon Ink, Gold). Worn only by OBSERVATORY.
+  observatoryDesk: '#04070f',
+  observatoryPaper: '#0b1224',
+  observatoryPanel: '#111a33',
+  observatoryPointed: '#1c2a55',
+  observatoryBar: '#2e3f73',
+  observatoryLine: '#6379bd',
+  observatoryQuiet: '#9ab8ff',
 } as const;
 
 export type ThemeId =
@@ -183,7 +193,8 @@ export type ThemeId =
   | 'tigerbread-charred'
   | 'clementine'
   | 'signal'
-  | 'editorial';
+  | 'editorial'
+  | 'observatory';
 
 /**
  * Every token a theme has to define. The nine dyes, plus the furniture surfaces and the desktop.
@@ -1486,6 +1497,53 @@ export const EDITORIAL_THEME: Theme = {
 };
 
 /**
+ * ARCHIVE / OBSERVATORY: an observatory's record room at night. Deep blue-black paper, pale ink, gold for every key and title, cool
+ * blue for what is quiet and for the keyboard's ring. Its frames are thin and blue (`globals.css`); nothing glows and nothing is drawn.
+ */
+export const OBSERVATORY_THEME: Theme = {
+  id: 'observatory',
+  label: 'OBSERVATORY',
+  note: 'PALE INK AND GOLD ON MIDNIGHT BLUE.',
+  scheme: 'dark',
+  tokens: {
+    ink: DYES.moonInk,
+    'ink-plate': DYES.observatoryDesk,
+    'ink-bar': DYES.white,
+    'accent-ink': DYES.gold,
+    'ink-quiet': DYES.observatoryQuiet,
+    paper: DYES.observatoryPaper,
+    chrome: DYES.observatoryDesk,
+    'chrome-dark': DYES.observatoryPanel,
+    hardware: DYES.observatoryDesk,
+    ena: DYES.observatoryBar,
+    'ena-deep': DYES.observatoryDesk,
+    sun: DYES.gold,
+    pointed: DYES.observatoryPointed,
+    'pointed-quiet': DYES.observatoryPointed,
+    'sun-pale': DYES.observatoryPaper,
+    ice: DYES.observatoryPaper,
+    'ice-pale': DYES.observatoryPanel,
+    bubble: DYES.observatoryQuiet,
+    'bubble-pale': DYES.rose,
+    'focus-ring': DYES.observatoryQuiet,
+    'focus-ring-accent': DYES.moonInk,
+    barred: DYES.rose,
+    'queue-played-ink': DYES.lightRed,
+    'queue-now-ink': DYES.emerald,
+    'queue-next-ink': DYES.lightBlue,
+    'cover-card': DYES.ash,
+    'cover-card-title': DYES.flavine,
+    'cover-card-ink': DYES.candy,
+    ...READER_TOKENS,
+    acid: DYES.gold,
+    'acid-pale': DYES.observatoryPanel,
+    desktop: DYES.observatoryDesk,
+    'desktop-dither': DYES.observatoryPanel,
+    accent: DYES.gold,
+  },
+};
+
+/**
  * The theme a visitor who never chose one gets: TIGERBREAD CRUMB since 2026-12-01 (R1201-34; Luke, of his own settings: "identify
  * these preferances and default them for all users", then "The look only" and "Everyone once"). It was the dark one (NIGROSINE)
  * from 2026-10-22 (SPEC-readability.md).
@@ -1519,6 +1577,7 @@ export const THEMES: readonly Theme[] = [
   CLEMENTINE_THEME,
   SIGNAL_THEME,
   EDITORIAL_THEME,
+  OBSERVATORY_THEME,
 ];
 
 export function themeById(id: string): Theme {
