@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+/*
+ * LOOK AT IT, the measures. Each reads the sky's own cells, every picture it draws, in its thread (no screenshot, no film).
+ *   node Temp/look-at-it/measure.cjs --flicker [--where ground|world|star|web] [--at 0.45] [--cell 4] [--kind temperate]
+ *   ... --near (far galaxies' sizes, in cells)   --dark (cells darker than the page)   --speed   --words (every line, every 5 s)
+ * Or from another script: `const { flicker, near, dark, speed } = require('./measure.cjs')`, given a `sky` from omega.cjs.
+ */
+
+/**
+ * `ms` of pictures, each cell against the picture before. `changed`: the share of cells that change from one to the next (by 24
+ * or more of 765, so one the eye can see). `flips`: the share that go A, B, A in three pictures (a flicker: nothing that moves
+ * does that). `boil`: cells that changed in a third of all pictures or more. `box`: only these cells [x0, y0, x1, y1].
+ */
+async function flicker(sky, ms = 4000, box = null) {
+  await sky.ask((b) => {
+    const k = globalThis.__look;
+    const m = (globalThis.__flick = { a: null, b: null, n: 0, changed: 0, flips: 0, each: null, box: b, worst: 0 });
+    k.onFrame = (pixels, w, h) => {
+      const [x0, y0, x1, y1] = m.box ?? [0, 0, w, h];
+      const cells = (x1 - x0) * (y1 - y0);
+      m.each ??= new Uint16Array(w * h);
+      const far = (p, q) => p !== q && Math.abs((p & 255) - (q & 255)) + Math.abs(((p >>> 8) & 255) - ((q >>> 8) & 255)) + Math.abs(((p >>> 16) & 255) - ((q >>> 16) & 255)) >= 24;
+      if (m.b !== null) {
+        let changed = 0;
+        let flips = 0;
+        for (let y = y0; y < y1; y += 1)
+          for (let i = y * w + x0; i < y * w + x1; i += 1) {
+            if (!far(pixels[i], m.b[i])) continue;
+            changed += 1;
+            m.each[i] += 1;
+            if (m.a !== null && !far(pixels[i], m.a[i])) flips += 1;
+          }
+        m.n += 1;
+        m.changed += changed / cells;
+        m.flips += flips / cells;
+        m.worst = Math.max(m.worst, changed / cells);
+      }
+      m.a = m.b;
+      m.b = pixels.slice();
+    };
+  }, box);
+  await sky.sleep(ms);
+  return sky.ask(() => {
+    const m = globalThis.__flick;
+    globalThis.__look.onFrame = undefined;
+    const [x0, y0, x1, y1] = m.box ?? [0, 0, globalThis.__look.w, globalThis.__look.h];
+    const boil = m.each === null ? 0 : m.each.reduce((sum, n) => sum + (n >= m.n / 3 ? 1 : 0), 0) / ((x1 - x0) * (y1 - y0));
+    const pc = (v) => +(100 * v).toFixed(3);
+    return { pictures: m.n, changedPercent: pc(m.changed / m.n), worstPercent: pc(m.worst), flipsPercent: pc(m.flips / m.n), boilPercent: pc(boil) };
+  });
+}
+
+/** The far galaxies drawn in the last picture: whole lengths in cells (twice the half length the code draws). */
+const near = (sky) =>
+  sky.ask(() => {
+    const k = globalThis.__look;
+    const on = k.far.filter(([x, y]) => x >= 0 && y >= 0 && x < k.w && y < k.h).map((g) => 2 * g[2]).sort((a, b) => b - a);
+    return { drawn: on.length, biggest: +(on[0] ?? 0).toFixed(1), overTen: on.filter((n) => n > 10).length, overFour: on.filter((n) => n > 4).length };
+  });
+
+/** Cells darker than the page's own ground in every colour, and the box they lie in. */
+const dark = (sky) =>
+  sky.ask(() => {
+    const k = globalThis.__look;
+    const g = k.ground;
+    let n = 0;
+    let [x0, y0, x1, y1] = [k.w, k.h, -1, -1];
+    for (let i = 0; i < k.pixels.length; i += 1) {
+      const p = k.pixels[i];
+      if (p === g || (p & 255) > (g & 255) || ((p >>> 8) & 255) > ((g >>> 8) & 255) || ((p >>> 16) & 255) > ((g >>> 16) & 255)) continue;
+      n += 1;
+      const [x, y] = [i % k.w, Math.floor(i / k.w)];
+      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+    }
+    return { cells: n, percent: +((100 * n) / k.pixels.length).toFixed(2), box: n === 0 ? null : [x0, y0, x1, y1] };
+  });
+
+/** The time from one drawn picture to the next (ms): a pointer only, on a machine with no graphics card. */
+async function speed(sky, ms = 4000) {
+  await sky.ask(() => {
+    const t = (globalThis.__times = []);
+    globalThis.__look.onFrame = () => t.push(performance.now());
+  });
+  await sky.sleep(ms);
+  return sky.ask(() => {
+    globalThis.__look.onFrame = undefined;
+    const gaps = globalThis.__times.slice(1).map((t, n) => t - globalThis.__times[n]).sort((a, b) => a - b);
+    return { pictures: gaps.length, middle: +gaps[gaps.length >> 1].toFixed(1), slow95: +gaps[Math.floor(gaps.length * 0.95)].toFixed(1), worst: +gaps[gaps.length - 1].toFixed(1), over20: gaps.filter((g) => g > 20).length };
+  });
+}
+
+module.exports = { flicker, near, dark, speed };
+
+if (require.main === module)
+  (async () => {
+    const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
+    const { open } = require('./omega.cjs');
+    const { arrive } = require('./film.cjs');
+    const sky = await open({ at: Number(arg('--at', '0.45')), cell: Number(arg('--cell', '4')), theme: arg('--theme', 'signal'), detail: arg('--detail', 'high') });
+    try {
+      const where = arg('--where', 'world');
+      if (where !== 'web') await arrive(sky, where, { kind: arg('--kind', undefined), stage: arg('--stage', undefined) });
+      await sky.sleep(2000);
+      const all = !['--flicker', '--near', '--dark', '--speed', '--words'].some((f) => process.argv.includes(f));
+      const wants = (f) => all || process.argv.includes(f);
+      if (wants('--near')) console.log('TOO NEAR', JSON.stringify(await near(sky)));
+      if (wants('--dark')) console.log('DARKER THAN THE PAGE', JSON.stringify(await dark(sky)));
+      if (wants('--flicker')) console.log('FLICKER', JSON.stringify(await flicker(sky)));
+      if (wants('--speed')) console.log('SPEED', JSON.stringify(await speed(sky)));
+      if (wants('--words')) for (let n = 0; n < 4; n += 1, await sky.sleep(5000)) console.log(JSON.stringify(await sky.words()));
+    } finally {
+      await sky.close();
+    }
+    process.exit(0);
+  })().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
