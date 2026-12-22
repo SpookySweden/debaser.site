@@ -7,6 +7,11 @@
 //   OTHERS  no world of another kind changed by a cell: their facts, ground, climate, tiles and frames are main's (terrain-eye-others.json)
 //   TILT    each plate leans: over its own ground the land climbs from one side to the other; and some plates are far bigger than others
 //   TORN    no two plates that touch tear alike: an edge between two that do is a ruler's line across the world
+//   JUMP    coming down, no place's height leaps as a finer tile takes over from a coarser: the land doesn't change under you
+//   CUT     from the foot of its steepest walls every column of the picture meets its ground: no wall ends in a ruled line down the screen
+//   SCARP   from orbit the lean is seen as light and shade: more of the land is turned well toward or away from the light than on temperate worlds
+//   QUIET   its land is dark and near grey, whatever its own colour: the seams are the loudest thing on it
+//   WHOLE1  a seam is one line from orbit: along an edge that parts, nearly every place on it glows at the coarsest tiles' scale
 //   WHITE   no snow or land ice lies on them: never a screen of near white
 //   LINES   no seam lies along a tile's grid from end to end, as a ruler's line does: next to none on all the coarse tiles of all of them
 //   ROUGH   flat ground is scarcer than on temperate worlds
@@ -33,19 +38,24 @@ const PLANTS = [
   { n: 5, red: 'TILT', file: 'terrain/shattered.ts', from: 'const SIZES = 0.18;', to: 'const SIZES = 0;' },
   { n: 6, red: 'ROUGH', file: 'terrain/shattered.ts', from: 'export const YOUNG_BEND = 1.2;', to: 'export const YOUNG_BEND = 2.6;' },
   { n: 7, red: 'SEAMS', file: 'terrain/biome.ts', from: 'seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter)', to: 'seamAt(w, x, y, z, OUT[4], true, jitter)' },
-  { n: 8, red: 'NIGHT', file: 'terrain/palette.ts', from: "if (w.kind === 'shattered') for (let k = BIOME.LAVA", to: 'if (false) for (let k = BIOME.LAVA' },
+  { n: 8, red: 'NIGHT', file: 'terrain/palette.ts', from: 'b[k] = glow ? a[k]', to: 'b[k] = glow ? b[k]' },
   { n: 9, red: 'DRY', file: 'terrain/planet.ts', from: 'if (torn) lin = fillSeam(lin);', to: 'if (torn) fillSeam(lin);' },
   { n: 10, red: 'DRY', file: 'terrain/rivers.ts', from: "'desert', 'eye']", to: "'desert', 'eye', 'shattered']" },
   { n: 11, red: 'WHOLE', file: 'terrain/planet.ts', from: 'if (torn) tearSlope(w, a, n, DE, near * 3);', to: '' },
   { n: 12, red: 'WHOLE', file: 'terrain/planet.ts', from: 'cx = cx * FILLED[0] + FILLED[1] * RIFT[1];', to: 'cx = cx * FILLED[0];' },
   { n: 13, red: 'WHOLE', file: 'terrain/planet.ts', from: 'gx += dr * ROUGH[1];', to: '' },
   { n: 14, red: 'SAME', file: 'terrain/finish.ts', from: '    OUT[4] = edge;\n', to: '    OUT[4] = edge * (footprint < 0.001 ? 3 : 1);\n' },
-  { n: 15, red: 'AFAR', file: 'true-colour.ts', from: '[BIOME.HOT_DESERT, 0.6], [BIOME.ROCK, 0.4]', to: '[BIOME.DEEP, 1]' },
+  { n: 15, red: 'AFAR', file: 'true-colour.ts', from: '[BIOME.ROCK, 0.6], [BIOME.BASALT, 0.4]', to: '[BIOME.DEEP, 1]' },
   { n: 16, red: 'WORDS', file: 'edit-model.ts', from: "crustOpen(state, b) ? 'SHATTERED WORLD' : ", to: '' },
   { n: 17, red: 'WORDS', file: 'edit-model.ts', from: "kind: 'rocky', air: b.air, starDistance: b.orbit.a }", to: "kind: 'rocky', air: b.air || 0.008, starDistance: b.orbit.a }" },
   { n: 18, red: 'TORN', file: 'terrain/shattered.ts', from: 'if (least > most) [most, a] = [least, angle];', to: 'a = Math.PI * 2 * n * 0.277;' },
-  { n: 20, red: 'WHITE', file: 'terrain/shattered.ts', from: 'const SNOWLESS = -2;', to: 'const SNOWLESS = -99;' },
-  { n: 19, red: 'LINES', file: 'terrain/shattered.ts', from: 'const TEAR_FALL = 0.72;', to: 'const TEAR_FALL = 0.3;' },
+  { n: 20, red: 'WHITE', file: 'terrain/biome.ts', from: 'BIOME.ROCK : BIOME.BASALT;\n  }', to: 'BIOME.SNOW : BIOME.BASALT;\n  }' },
+  { n: 21, red: 'QUIET', file: 'terrain/palette.ts', from: 'shade(mix(a[k], b[k], 0.3), YOUNG_ROCK)', to: 'b[k]' },
+  { n: 22, red: 'SCARP', file: 'terrain/shattered.ts', from: 'export const TALLER = 3.4;', to: 'export const TALLER = 1;' },
+  { n: 24, red: 'JUMP', file: 'terrain/finish.ts', from: "w.kind === 'shattered' ? 0 : tS", to: 'false ? 0 : tS' },
+  { n: 25, red: 'CUT', file: 'terrain/raycast.ts', from: 'if (h0 > roof) h0 = roof;', to: '' },
+  { n: 23, red: 'WHOLE1', file: 'terrain/shattered.ts', from: '(0.62 * fp)', to: '(0.1 * fp)' },
+  { n: 19, red: 'LINES', file: 'terrain/shattered.ts', from: 'const TEAR_FALL = 0.74;', to: 'const TEAR_FALL = 0.3;' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
 
@@ -77,7 +87,7 @@ if (process.argv.includes('--plants')) {
 let failed = 0;
 const plant = PLANTS.find((p) => p.n === Number(process.env.SHATTER_PLANT ?? 0));
 /** A plant's run asks only the claim it must turn red. */
-const ask = (name) => plant === undefined || plant.red === name;
+const ask = (name) => (process.env.SHATTER_ONLY ? process.env.SHATTER_ONLY.split(',').includes(name) : plant === undefined || plant.red === name);
 const claim = (name, ok, text) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(7)} ${text}`);
   if (!ok) failed += 1;
@@ -147,6 +157,15 @@ const temperate = [];
   }
   claim('WHICH', wrong === 0 && elsewhere === 0 && twice === 0 && mine.length === 21, `${mine.length} SHATTERED worlds (${mine.map((m) => m.b.id).join(' ')}), ${wrong} wrongly named, ${elsewhere} named otherwise by the colour from afar, ${twice} places differ on a second making`);
 }
+
+const E = load(path.join(SF, '..', 'engine.ts'));
+const themes = load(path.join(SF, '..', '..', 'ui', 'themes.ts'));
+const palette = {};
+// (The engine's own dyes, all a visitor's page hands the sky.)
+for (const [name, hex] of Object.entries(themes.DYES)) { const key = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`); if (E.DYES.includes(key)) palette[key] = E.pixelFromHex(hex); }
+const DYE = ['mint', 'light-blue', 'salmon', 'tangerine', 'ash', 'orchid', 'daffodil', 'coral'];
+const HEAT = ['salmon', 'tangerine', 'daffodil', 'vellum', 'white', 'light-blue'];
+const inkOf = ({ b, sun }) => ({ world: palette[DYE[Math.floor(systems[b.system].planets[b.planet].tone * 8) % 8]], sun: palette[HEAT[Math.min(5, Math.floor(sun.heat * 6))]] });
 
 /* ------------------------------------------------------------------ OTHERS */
 if (ask('OTHERS')) {
@@ -219,6 +238,86 @@ if (ask('TORN')) {
   claim('TORN', long.length > 400 && long[0][1][1] > 0.45, `${long.length} edges; the two plates least unlike in how they tear (${long[0][0]}) are ${long[0][1][1].toFixed(2)} apart, of 2`);
 }
 
+if (ask('JUMP')) {
+  // (From where the ground starts to stand up in front of the camera, down: tile levels 6 and finer.)
+  let worst = 0;
+  const all = [];
+  for (const { w } of mine) for (let n = 0; n < COUNT; n += 11) for (let level = 6; level < 13; level += 1) {
+    const f = 2 / (1 << level) / 16;
+    const d = Math.abs(Math.max(0, T.sample(w, ...placeAt(n), f, false)) - Math.max(0, T.sample(w, ...placeAt(n), f / 2, false)));
+    all.push(d);
+    worst = Math.max(worst, d);
+  }
+  all.sort((a, b) => a - b);
+  claim('JUMP', worst < 0.25 && all[Math.floor(all.length * 0.99)] < 0.03, `from one tile level to the next, close in, a place moves by ${all[Math.floor(all.length * 0.99)].toFixed(3)} at the 99th of 100 and ${worst.toFixed(3)} at worst (a tall peak on other worlds is 1)`);
+}
+if (ask('CUT')) {
+  const G = load(at('terrain/globe.ts'));
+  let [views, cut] = [0, 0];
+  for (const m of mine.slice(0, 7)) {
+    const ts = Object.assign(T.makeTerrainState(), { riversOff: true });
+    let spots = 0;
+    for (let n = 5; n < COUNT && spots < 9; n += 37) {
+      const p = placeAt(n);
+      const h = T.sample(m.w, ...p, 0.004, true);
+      const g = [P.OUT[1], P.OUT[2], P.OUT[3]];
+      if (h < 0.02 || Math.hypot(...g) < 14) continue;
+      spots += 1;
+      for (const way of [g, g.map((v) => -v), [p[1] * g[2] - p[2] * g[1], p[2] * g[0] - p[0] * g[2], p[0] * g[1] - p[1] * g[0]]]) {
+        const l = Math.hypot(...way);
+        const back = p.map((c, i) => c - (way[i] / l) * 0.006);
+        const q = Math.hypot(...back);
+        const cam = T.makeCamera(back[0] / q, back[1] / q, back[2] / q, way[0] / l, way[1] / l, way[2] / l, 1.003, 0.00005);
+        cam.user = 0;
+        for (let f = 0; f < 240; f += 1) T.cameraStep(cam, 1 / 60, 0.5);
+        const camera = T.cameraBasis(cam, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
+        const px = new Uint32Array(152 * 100);
+        const ink = inkOf(m);
+        for (let f = 0; f < 60; f += 1) if (T.terrainDraw(ts, m.w, px, 152, 100, { cx: 76, cy: 50, r: 50, away: Infinity, lx: -0.8, ly: 0.2, lz: 0.5, spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], camera, fovHalf: 0.5, colour: ink.world, sun: ink.sun, airHeight: 0.02, palette, clock: 50, manmade: false, weather: null, bakeMs: 1e6 }).wanted === 0) break;
+        const got = G.rayLast();
+        if (got === null) continue;
+        views += 1;
+        const top = Array.from(got.grid.top.subarray(0, got.us.length), (v) => Math.max(-1.2, Math.min(1.2, v)));
+        if (top.some((v, i) => i > 0 && Math.abs(v - top[i - 1]) > 0.5)) cut += 1;
+      }
+    }
+  }
+  claim('CUT', views > 150 && cut === 0, `${cut} of ${views} views from the steepest places are cut down the screen`);
+}
+if (ask('SCARP')) {
+  // (The part of the light's turn the land's slope makes, as globe.ts has it from orbit: RELIEF x RELIEF_FAR_EIGHT.)
+  const turned = (w) => { let [n, all] = [0, 0]; for (let k = 0; k < COUNT; k += 2) { const p = placeAt(k); if (T.sample(w, ...p, 0.012, true) < 0) continue; all += 1; if (Math.hypot(P.OUT[1], P.OUT[2], P.OUT[3]) * P.RELIEF * 28 > 0.25) n += 1; } return n / all; };
+  const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+  const [here, there] = [mean(mine.map((m) => turned(m.w))), mean(temperate.map(turned))];
+  claim('SCARP', here > 0.5 && here > 2 * there, `the light is turned by over 14 degrees on ${Math.round(here * 100)}% of the land, on temperate worlds ${Math.round(there * 100)}%`);
+}
+if (ask('QUIET')) {
+  let [most, light] = [0, 0];
+  for (const m of mine) {
+    const pal = PA.huedPaletteOf(m.w, palette, inkOf(m));
+    for (const b of [B.ROCK, B.BASALT]) for (const half of [0, T.BIOMES]) {
+      const c = pal[(b + half) * T.TONES + 2];
+      const v = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+      most = Math.max(most, Math.max(...v) - Math.min(...v));
+      light = Math.max(light, 0.3 * v[0] + 0.59 * v[1] + 0.11 * v[2]);
+    }
+  }
+  claim('QUIET', most < 70 && light < 110, `its rock is ${Math.round(light)} of 255 light at most by its middle tone, and ${Math.round(most)} of 255 from grey at most`);
+}
+if (ask('WHOLE1')) {
+  let [on, all] = [0, 0];
+  for (const { w } of mine) for (let n = 0; n < COUNT; n += 1) {
+    const p = placeAt(n);
+    const g = ground(w, p, 0.02);
+    // (Within half a dot of the edge's middle, seen at the scale of the tiles a whole globe is drawn from.)
+    T.sample(w, ...p, 0.02, true);
+    const slope = 0.75;
+    if (g.meets > 0 || (g.edge / Math.min(1, 0.0028 / (0.62 * 0.02))) > 0.5 * 0.02 * slope) continue;
+    all += 1;
+    if (g.biome === B.LAVA) on += 1;
+  }
+  claim('WHOLE1', all > 200 && on / all > 0.97, `${on} of ${all} places on the middle of a seam glow, seen from orbit`);
+}
 if (ask('WHITE')) {
   let white = 0;
   for (const { w } of mine) for (let n = 0; n < COUNT; n += 1) { const { biome } = ground(w, placeAt(n)); if (biome === B.SNOW || biome === B.ICE) white += 1; }
@@ -228,7 +327,7 @@ if (ask('LINES')) {
   let tiles = 0;
   let lines = 0;
   const N = T.TILE;
-  const hot = (v) => v === B.LAVA || v === B.BASALT;
+  const hot = (v) => v === B.LAVA || v === B.RUST;
   for (const { w } of mine) {
     const wt = T.makeWorldTiles(w, true);
     for (let level = 0; level <= 2; level += 1) for (let face = 0; face < 6; face += 1) for (let i = 0; i < 1 << level; i += 1) for (let j = 0; j < 1 << level; j += 1) for (let n = 0; n < 12; n += 1) {
@@ -269,10 +368,10 @@ if (ask('SEAMS')) {
     let lava = 0;
     for (let n = 0; n < COUNT; n += 1) {
       const g = ground(w, placeAt(n));
-      if (g.meets > 0 && g.edge < 0.0045) met += 1;
+      if (g.meets > 0 && g.edge < 0.0046) met += 1;
       if (g.biome !== B.LAVA) continue;
       lava += 1;
-      if (g.meets > 0 || g.edge > 0.0045 * 1.5) astray += 1;
+      if (g.meets > 0 || g.edge > 0.0046) astray += 1;
     }
     least = Math.min(least, lava);
   }
@@ -348,14 +447,6 @@ if (ask('WHOLE')) {
 }
 
 /* ------------------------------------------------------------------ NIGHT, AFAR */
-const E = load(path.join(SF, '..', 'engine.ts'));
-const themes = load(path.join(SF, '..', '..', 'ui', 'themes.ts'));
-const palette = {};
-// (The engine's own dyes, all a visitor's page hands the sky.)
-for (const [name, hex] of Object.entries(themes.DYES)) { const key = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`); if (E.DYES.includes(key)) palette[key] = E.pixelFromHex(hex); }
-const DYE = ['mint', 'light-blue', 'salmon', 'tangerine', 'ash', 'orchid', 'daffodil', 'coral'];
-const HEAT = ['salmon', 'tangerine', 'daffodil', 'vellum', 'white', 'light-blue'];
-const inkOf = ({ b, sun }) => ({ world: palette[DYE[Math.floor(systems[b.system].planets[b.planet].tone * 8) % 8]], sun: palette[HEAT[Math.min(5, Math.floor(sun.heat * 6))]] });
 const disc = (m, night) => {
   const px = new Uint32Array(200 * 200);
   const ts = Object.assign(T.makeTerrainState(), { riversOff: true });

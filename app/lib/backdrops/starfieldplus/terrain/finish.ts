@@ -61,7 +61,7 @@ const B_TYPES: Partial<Record<string, readonly (readonly [BrushType, number, num
   ice: [['crag', 0.045, 0.35, 0.6], ['canyon', 0.06, 0.3, 0.6]],
   volcanic: [['crag', 0.045, 0.4, 0.7], ['crater', 0.05, 0.35, 0.6]],
   eye: [['canyon', 0.06, 0.35, 0.6], ['mesa', 0.045, 0.25, 0.5]],
-  shattered: [['canyon', 0.06, 0.4, 0.6], ['crag', 0.045, 0.3, 0.6]],
+  shattered: [['canyon', 0.06, 0.4, 0.6]],
 };
 /** Brushes grow out of the land: broken outlines, varied and worn, a skirt, only where the ground already rises. */
 const GROW = { layerFrom: 0.5, layerTo: 0.8, rise: { crag: 2, mesa: 0.8, canyon: 0.6, crater: 0 }, vary: 0.55, warp: 0.28, erode: 0.45, skirt: 0.22, skirtTo: 1.7 };
@@ -394,7 +394,8 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     const steep = Math.hypot(g1, g2, g3);
     const tS = smooth(STEEP_FROM, STEEP_FULL, steep);
     const tH = smooth(HIGH_FROM, HIGH_FULL, h);
-    const t = tS > tH ? tS : tH;
+    // (SHATTERED WORLDS: no flat planes. On walls as tall as theirs a plane's corners lie kilometres off the ground, and it jumped as you came down.)
+    const t = w.kind === 'shattered' ? 0 : tS > tH ? tS : tH;
     if (t > 0) {
       fFacet(w, x, y, z, footprint, FACET_D);
       fDetail(w, x, y, z, h + (F_FACET[0] - h) * t, F_COARSE[1] + (F_FACET[1] - F_COARSE[1]) * t, F_COARSE[2] + (F_FACET[2] - F_COARSE[2]) * t, F_COARSE[3] + (F_FACET[3] - F_COARSE[3]) * t, t, footprint);

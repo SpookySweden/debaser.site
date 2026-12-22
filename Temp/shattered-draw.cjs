@@ -28,7 +28,7 @@ function views(k, p, name) {
     if (h < 0) continue;
     const sl = T.slopeOfOut(), e = D.P.OUT[4], kind = D.P.OUT[5];
     const lava = T.BIOME_NAMES[T.biomeAt(w, ...q, h, sl, 0.5)] === 'LAVA';
-    const score = name === 'TEMPERATE' ? h + Math.min(sl, 0.4) : (lava ? 1 : 0) + (kind < 0 ? 0.4 : 0) + Math.max(0, 0.5 - e * 8) + Math.min(h, 0.6);
+    const score = name === 'TEMPERATE' ? Math.min(h, 0.25) + Math.min(sl, 0.4) : (lava ? 1 : 0) + (kind < 0 ? 0.4 : 0) + Math.max(0, 0.5 - e * 8) + Math.min(h, 0.6);
     if (score > bs) { bs = score; best = q; }
   }
   // Look along the edge: across the slope of the edge there, found by trying headings and keeping the one with most lava ahead.

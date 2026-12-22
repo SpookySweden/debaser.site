@@ -332,6 +332,13 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     return h < 0.05 ? BIOME.MIRROR : BIOME.METAL;
   }
 
+  // SHATTERED WORLDS (shattered.ts): lava in the seams between plates that part, its cooling crust and burnt rock beside it; black rock on the plates, paler where they are raised: a young world, dark, with a glow, and no snow.
+  if (w.kind === 'shattered') {
+    const seam = seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter);
+    if (seam === 3 || (seam > 0 && h >= 0)) return seam === 3 ? BIOME.LAVA : seam === 2 ? BIOME.RUST : BIOME.BASALT;
+    if (h >= 0) return steep || isBare(w, x, y, z, h, OUT[6], jitter) ? BIOME.ROCK : BIOME.BASALT;
+  }
+
   if (w.hasSea && h < 0) {
     const warm = CLIMATE[0] + 15;
     if (warm < -FLOES || (warm < FLOES && warm < FLOES * floesAt(w, x, y, z))) return BIOME.SEA_ICE;
@@ -345,13 +352,6 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     if (h < 0.03 + 0.03 * j && !w.hasSea) return BIOME.LAVA;
     if (steep) return BIOME.ROCK;
     return wet + 0.3 * j > 0.3 ? BIOME.ASH : BIOME.BASALT;
-  }
-
-  // SHATTERED WORLDS (shattered.ts): lava in the seams between plates that part, burnt rock beside it; the world's own land on the plates.
-  if (w.kind === 'shattered') {
-    const seam = seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter);
-    if (seam > 0) return seam === 2 ? BIOME.LAVA : steep ? BIOME.ROCK : BIOME.BASALT;
-    if (isBare(w, x, y, z, h, OUT[6], t, jitter)) return BIOME.ROCK;
   }
 
   // EYE WORLDS: the scorched middle. Dark burnt rock right under the sun, white pans where its seas were, sand round it.

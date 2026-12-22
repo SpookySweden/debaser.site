@@ -285,6 +285,10 @@ export function raycastGrid(
         if (!h0Known) {
           h0 = heightAt(qx, qy, qz, fp) || 0;
           calls++;
+          // (Beside a wall that stands over the camera: a walk begun above it met no row at all, and the wall ended in a ruled line down
+          // the screen. It begins just under the camera instead, and climbs the wall from there. SHATTERED WORLDS, 2026-12-22.)
+          const roof = (m * invRho - 1) - 0.1 * fp;
+          if (h0 > roof) h0 = roof;
           h0Known = true;
         }
         let h = h0;

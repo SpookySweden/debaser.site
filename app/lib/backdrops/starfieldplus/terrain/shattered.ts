@@ -11,7 +11,7 @@
  * - TORN: a plate's edge is no straight line. Each plate's closeness is moved by two noises, in shares of its own, so every pair's
  *   edge wanders at every scale (bays, splinters, outliers) and three plates still meet in one point; and by a number of its own,
  *   so some plates are far bigger than others.
- * - TILTED: each plate leans its own way by its own amount, and the drop at its edge is half a cliff, half a long broken slope.
+ * - TILTED: each plate leans its own way by its own amount, and the drop at its edge is a tall scarp: a cliff at its foot of the long broken wall that is seen from orbit, lit or in shade.
  * - SEAMS: where two plates part, the crack is filled with lava to just over the sea, so no water stands in it.
  * Every one gives back its own slope, so the light on the ground is the ground's.
  */
@@ -19,7 +19,7 @@ import { GRAD, hash32, snoise } from './noise';
 import type { World, WorldKind } from './planet';
 
 /** The first tenth of a life (hueAge's scale), and the least light (1 a middling planet's). */
-export const SHATTER = { age: 0.1, light: 0.8, seam: 0.0045, burnt: 0.0125 };
+export const SHATTER = { age: 0.1, light: 0.8, lava: 0.0028, seam: 0.0046, burnt: 0.013 };
 
 /** Whether a world that would otherwise be a `settled` one has a crust that never set. */
 export const isShattered = (age: number, light: number, settled: () => WorldKind): boolean => {
@@ -97,21 +97,31 @@ const LEAN_MORE = 1.2;
 /** The rest of the ground made young: the old continents and ranges low, so the plates' lean is what the land goes by; fewer edges meeting, so the seams are a net; the hills rough. */
 export function calm(w: World): void {
   w.meeting *= 0.5;
-  w.contAmp *= 0.55;
-  w.rangeAmp *= 0.5;
+  w.contAmp *= 0.3;
+  w.rangeAmp *= 0.3;
   // (A seam is a trench: narrow, its walls the broken edges of the plates, its floor the lava.)
-  w.rangeWidth *= 0.3;
-  w.riftDepth *= 4;
-  w.hillAmp *= 1.5;
+  w.rangeWidth *= 0.5;
+  w.riftDepth *= 1.8;
+  w.hillAmp *= 0.6;
   for (let n = 0; n < w.plateCount; n += 1) w.lift[n] *= 0.4;
 }
+
+/** How much taller than another world's its land stands: the scarps read from orbit as light and shade (the coordinator, 2026-12-22: "NO TILT IS SEEN"). */
+export const TALLER = 3.4;
+
+/**
+ * ...and how much of that stands up in front of a camera near the ground (globe.ts draws every world's relief five times taller there):
+ * at all of it a scarp was so sheer that from its foot some columns of the picture met no ground at all, and the wall ended in a
+ * ruled line down the screen.
+ */
+export const STANDS = 0.7;
 
 /* ------------------------------------------------------------------ torn edges */
 
 /** The tearing noise: its first waves, its size (in the closeness the plates are told apart by), how each finer one falls. */
 const TEAR_FREQ = 4.2;
-const TEAR = 0.034;
-const TEAR_FALL = 0.72;
+const TEAR = 0.045;
+const TEAR_FALL = 0.74;
 /** The first so many octaves fall by that: the bays and capes seen from orbit, without which a seam ran straight along a tile. The finer ones fall faster: close to, a seam is one crack with ragged banks, not shreds. */
 const TEAR_BAYS = 4;
 const TEAR_FINE = 0.38;
@@ -172,8 +182,8 @@ export function tearSlope(w: World, a: number, n: number, de: Float64Array, at: 
 /* ------------------------------------------------------------------ tilted plates */
 
 /** How wide (in closeness) the cliff at a plate's edge is, and the broken slope beside it. */
-const CLIFF = 0.0018;
-const SLOPE = 0.04;
+const CLIFF = 0.012;
+const SLOPE = 0.05;
 /** How many times rougher the hills are at a plate's edge, and how far in (in closeness) the broken country reaches. */
 const ROUGHER = 2.8;
 const BROKEN = 0.085;
@@ -191,7 +201,7 @@ export function tilt(w: World, nearest: number, ux: number, uy: number, uz: numb
   let sum = 0;
   for (let i = 0; i < near; i += 1) {
     const k = which[i] * EACH;
-    const wt = 1 - 0.5 * smooth(0, CLIFF, edge[i]) - 0.5 * smooth(0, SLOPE, edge[i]);
+    const wt = 1 - 0.2 * smooth(0, CLIFF, edge[i]) - 0.8 * smooth(0, SLOPE, edge[i]);
     if (wt <= 0) continue;
     weights += wt;
     sum += wt * (s[k + 6] + ux * s[k + 3] + uy * s[k + 4] + uz * s[k + 5]);
@@ -211,10 +221,10 @@ export function tilt(w: World, nearest: number, ux: number, uy: number, uz: numb
   }
   for (let i = 0; i < near; i += 1) {
     const k = which[i] * EACH;
-    const wt = 1 - 0.5 * smooth(0, CLIFF, edge[i]) - 0.5 * smooth(0, SLOPE, edge[i]);
+    const wt = 1 - 0.2 * smooth(0, CLIFF, edge[i]) - 0.8 * smooth(0, SLOPE, edge[i]);
     if (wt <= 0) continue;
     const lean = ux * s[k + 3] + uy * s[k + 4] + uz * s[k + 5];
-    const dw = (-0.5 * (smoothSlope(0, CLIFF, edge[i]) + smoothSlope(0, SLOPE, edge[i])) * (s[k + 6] + lean - height)) / weights;
+    const dw = (-(0.2 * smoothSlope(0, CLIFF, edge[i]) + 0.8 * smoothSlope(0, SLOPE, edge[i])) * (s[k + 6] + lean - height)) / weights;
     const g = wt / weights / ql;
     TILT[1] += dw * de[i * 3] + g * (s[k + 3] - lean * ux);
     TILT[2] += dw * de[i * 3 + 1] + g * (s[k + 4] - lean * uy);
@@ -224,8 +234,12 @@ export function tilt(w: World, nearest: number, ux: number, uy: number, uz: numb
 
 /* ------------------------------------------------------------------ the seams */
 
-/** A seam is never drawn thinner than a dot: seen with footprint `fp` its edge counts as this near (close to, as it is). */
-export const seenEdge = (edge: number, fp: number): number => edge * Math.min(1, SHATTER.seam / (0.42 * fp));
+/**
+ * How near a seam's middle a place counts as: by how fast plates a and b part (some seams are wide, some thin), and never so thin that
+ * the lava is lost between two dots: seen with footprint `fp` a seam is one whole line from orbit. Close to, it is as it is.
+ */
+export const seenEdge = (w: World, a: number, b: number, edge: number, fp: number): number =>
+  (edge / (0.65 + (0.9 * hash32(a < b ? a : b, a < b ? b : a, w.seed ^ 0x5ea3)) / 4294967296)) * Math.min(1, SHATTER.lava / (0.62 * fp));
 
 /** How much of a parting edge's rift is over the last point (0 to 1), and its slope there: planet.ts leaves it, `fillSeam` reads it. */
 export const RIFT = new Float64Array(4);
@@ -250,33 +264,30 @@ export function fillSeam(lin: number): number {
 }
 
 /**
- * What a seam leaves on the ground at a point whose nearest edge is `edge` away and parts: 2 glowing, 1 burnt black beside it, 0
- * neither. Its banks wander and rafts of cooled crust lie in it, by noises tied to the ground.
+ * What a seam leaves on the ground at a point whose nearest edge is `edge` away and parts: 3 open lava, 2 its cooling crust (dull red),
+ * 1 rock burnt black beside it, 0 neither. Whole along the middle; its banks wander and rafts of crust lie toward them.
  */
-export function seamAt(w: World, x: number, y: number, z: number, edge: number, parts: boolean, jitter: number): 0 | 1 | 2 {
+export function seamAt(w: World, x: number, y: number, z: number, edge: number, parts: boolean, jitter: number): 0 | 1 | 2 | 3 {
   if (!parts || edge > SHATTER.burnt * 1.7) return 0;
+  if (edge < SHATTER.lava * 0.5) return 3;
   const n = 0.6 * snoise(w.hillNoise, x * 34 + 3.1, y * 34 - 7.7, z * 34 + 1.9) + 0.4 * snoise(w.contNoise, x * 150 - 2.3, y * 150 + 5.9, z * 150 - 8.1);
   const raft = snoise(w.warpNoise, x * 620 + 6.6, y * 620 - 1.2, z * 620 + 4.4) + 0.5 * snoise(w.hillNoise, x * 2300 - 3.7, y * 2300 + 8.2, z * 2300 - 0.6);
-  // (Open lava along the middle, more and more cooled crust toward the banks.)
-  const across = edge / (SHATTER.seam * (1 + 0.35 * n));
-  if (across < 1 && raft < 1.25 - 1.1 * across * across) return 2;
+  if (edge < SHATTER.lava * (1 + 0.15 * n + 0.2 * raft)) return 3;
+  if (edge < SHATTER.seam * (1 + 0.3 * n + 0.2 * raft)) return 2;
   return edge < SHATTER.burnt * (1 + 0.6 * n + 0.3 * (jitter - 0.5)) ? 1 : 0;
 }
 
 /**
- * Whether a place is so high up its plate's lean that nothing has settled on it: bare rock along the raised edges, its line broken by
- * the ground's own noise. The plates that ride highest (`lift`, the plate's own) are bare nearly down to the sea and the sunk ones hardly
- * at all, so by day a plate is told from its neighbour along the whole of its torn edge. No snow lies: where it is cold enough (`t`, degrees) the hot
- * young crust is bare too.
+ * Whether a place is high up its plate's lean: pale bare rock there, black young rock lower down, so every plate runs from dark at its
+ * sunk edge to pale at its raised one and ends at its scarp. Where the one gives way to the other is broken by the ground's own noise;
+ * the plates that ride highest (`lift`, the plate's own) are pale further down, the sunk ones less far.
  */
-export function isBare(w: World, x: number, y: number, z: number, h: number, lift: number, t: number, jitter: number): boolean {
-  if (t < SNOWLESS) return true;
-  const from = lift < 0 ? BARE_FROM + 0.2 : lift > RIDES_HIGH ? BARE_FROM - 0.3 : BARE_FROM;
-  if (h < from - 0.2) return false;
+export function isBare(w: World, x: number, y: number, z: number, h: number, lift: number, jitter: number): boolean {
+  const from = lift < 0 ? BARE_FROM + 0.2 : lift > RIDES_HIGH ? BARE_FROM - 0.28 : BARE_FROM;
+  if (h < from - 0.5) return false;
   const n = 0.6 * snoise(w.hillNoise, x * 9 - 4.4, y * 9 + 2.6, z * 9 + 7.1) + 0.4 * snoise(w.contNoise, x * 41 + 1.3, y * 41 - 6.8, z * 41 + 3.5);
-  return h > from + 0.16 * n + 0.08 * (jitter - 0.5);
+  return h > from + 0.22 * n + 0.36 * (jitter - 0.5);
 }
-const BARE_FROM = 0.42;
-const SNOWLESS = -2;
+const BARE_FROM = 1.05;
 /** A raised plate's lift (after `calm`: 0.064 to 0.12) from which it rides high. */
 const RIDES_HIGH = 0.088;
