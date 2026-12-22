@@ -24,7 +24,9 @@ const PLANTS = [
   ["main's dive.ts: the keys light nothing", 'dive.ts', null],
   ['LIFE from the start of the cycle', 'home-show.ts', ['const life = lifeOfWorld(world, home, years);', 'const life = lifeOfWorld(world, home, Math.max(years, 1e9));']],
   ['the home picked left barren', 'home-show.ts', ['world.key === home ? { ...world.facts, home: true } : world.facts', 'world.facts']],
-  ['a sun gone still lit', 'home-show-sky.ts', [' && sb.how[k] !== GONE, ask.home', ', ask.home']],
+  ['a sun gone still lit', 'home-show-sky.ts', [' && sb.how[k] === WHOLE, ask.home', ', ask.home']],
+  ['a sun blown apart still lit', 'home-show-sky.ts', ['sb.how[k] === WHOLE, ask.home', 'sb.how[k] !== 1, ask.home']],
+  ["the sun's glow laid over the world it is behind", 'home-show-sky.ts', ['own !== undefined && scale === 2', 'own !== undefined']],
   ['suns not out counted', 'home-show.ts', ['    if (!shown(system)) continue;\n', '']],
   ['potential that never runs out', 'home-show.ts', ['return room * rise * timeLeft(years);', 'return room * rise;']],
   ['potential before there is any gas', 'home-show.ts', ['w.litAt === null || years < LIFE_YEARS.protoFrom', 'w.litAt === null']],
@@ -38,7 +40,7 @@ const PLANTS = [
   ['glows that pile up where suns crowd', 'home-show-sky.ts', ['if (a > GLOW.strength[i]) {\n        if (GLOW.strength[i] === 0) GLOW.cells[GLOW.count++] = i;\n        GLOW.strength[i] = a;', 'if (a > 0) {\n        if (GLOW.strength[i] === 0) GLOW.cells[GLOW.count++] = i;\n        GLOW.strength[i] += a;']],
   ["a light that outshines the suns", 'home-show-sky.ts', ['part * (1 - SPARE * bright)', 'part']],
   ['a light on empty sky mixed from black', 'home-show-sky.ts', ['was === 0 ? ground : was', 'was']],
-  ['the sun come up to left unmarked', 'home-show-sky.ts', ['    if (own !== undefined) lightSun(own, life, galaxy, galaxy.camera, true, palette, w, h, rings);\n', '']],
+  ['the sun come up to left unmarked', 'home-show-sky.ts', ['    if (own !== undefined && scale === 2) lightSun(own, life, galaxy, galaxy.camera, true, palette, w, h, rings);\n', '']],
   ['OFF that stays on', 'home-show-sky.ts', ['  else kept.show = show;\n', "  else if (show !== 'off') kept.show = show;\n"]],
   ['the moment kept from the first picture', 'home-show-sky.ts', ['kept.years !== ask.years || ', 'Number.isNaN(kept.years) || ']],
   ["the page's word taken as a touch", 'dive.ts', ['  if (takeShow(state, action)) return;\n', '  if (takeShow(state, action)) {\n    if (state.drift !== undefined) state.drift.alone = 0;\n    return;\n  }\n']],
@@ -264,6 +266,15 @@ function check() {
     }
     const back = draw('off');
     ok(back.every((colour, i) => colour === bare[i]), '4: OFF puts the SYSTEM picture back, dot for dot');
+    // At a world (PLANET scale) the sun gets no glow: it may be behind the world. No world's ring asked for here, so nothing at all.
+    for (const show of ['life', 'entropy']) {
+      e.action(s, `home-show ${show}`, v, env);
+      const out = bare.slice();
+      SK.drawHomeShow(s, { galaxy: g, worlds: map, count: g.systems.length, home: -1, years: 1e9 }, 3, () => null, out, palette, W, H, 0);
+      const laid = out.reduce((n, colour, i) => n + (colour === bare[i] ? 0 : 1), 0);
+      ok(laid === 0, `4: ${show.toUpperCase()} lays no sun's glow over a world (${laid} cells)`);
+    }
+    e.action(s, 'home-show off', v, env);
   }
 
   function inSky(where) {
@@ -348,17 +359,17 @@ function check() {
       }
     }
     // A sun swallowed or blown apart is not lit, though the clock stands still.
-    {
+    for (const [state, said] of [[PW.GONE, 'gone'], [PW.DWARF, 'blown apart']]) {
       scrub(1e9);
       draw('life');
       const was = reading();
       const dead = SH.showAt(worlds, all, -1, 1e9).suns.filter((sun) => sun.green > 0).map((sun) => sun.system).slice(0, 40);
       const how = dead.map((k) => g.sb.how[k]);
-      for (const k of dead) g.sb.how[k] = PW.GONE;
+      for (const k of dead) g.sb.how[k] = state;
       draw('life');
       const now = reading();
       dead.forEach((k, n) => (g.sb.how[k] = how[n]));
-      ok(dead.length === 40 && now.worlds < was.worlds && now.green < was.green, `4: a sun gone is neither lit nor counted (${was.worlds} worlds, then ${now.worlds})`);
+      ok(dead.length === 40 && now.worlds < was.worlds && now.green < was.green, `4: a sun ${said} is neither lit nor counted (${was.worlds} worlds, then ${now.worlds})`);
     }
     // Stirring and green are two lights.
     scrub(90e6);

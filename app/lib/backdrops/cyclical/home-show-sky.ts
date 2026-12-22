@@ -1,5 +1,5 @@
 import { dye, mix, type DYES, type Palette, type Reading } from '../engine';
-import { GONE, sunRadiusOf } from '../starfieldplus/powers';
+import { sunRadiusOf, WHOLE } from '../starfieldplus/powers';
 import { galaxyCameraOf, type StarState } from '../starfieldplus/sim';
 import { NEAR_PLANE, project, type Camera, type Projected } from '../starfieldplus/universe';
 import { BREATH_RING } from './home-arrival';
@@ -44,13 +44,13 @@ function workedOut(sky: object, ask: ShowAsk): Kept | null {
   const kept = KEPT.get(sky);
   if (kept === undefined || kept.show === 'off') return null;
   const { sb } = ask.galaxy;
-  // Which suns are out: the SKY dial's first so many, and any it must not hide (the sim's own rule, `sunOn`), less any swallowed
-  // or blown apart (it is kept, so that it can be counted out, but it is not drawn).
-  let gone = 0;
-  for (let k = 0; k < sb.how.length; k += 1) if (sb.how[k] === GONE) gone += 1;
-  const on = `${ask.count} ${sb.pinTop} ${gone}`;
+  // Which suns are out: the SKY dial's first so many, and any it must not hide (the sim's own rule, `sunOn`), less any that is
+  // no longer whole: swallowed (not drawn), or blown apart (its planets thrown off it, so nothing is left round it).
+  let spent = 0;
+  for (let k = 0; k < sb.how.length; k += 1) if (sb.how[k] !== WHOLE) spent += 1;
+  const on = `${ask.count} ${sb.pinTop} ${spent}`;
   if (kept.years !== ask.years || kept.worlds !== ask.worlds || kept.home !== ask.home || kept.on !== on) {
-    Object.assign(kept, { years: ask.years, worlds: ask.worlds, home: ask.home, on }, showAt(listOf(ask.worlds), (k) => (k < ask.count || sb.pins[k] === 1) && sb.how[k] !== GONE, ask.home, ask.years));
+    Object.assign(kept, { years: ask.years, worlds: ask.worlds, home: ask.home, on }, showAt(listOf(ask.worlds), (k) => (k < ask.count || sb.pins[k] === 1) && sb.how[k] === WHOLE, ask.home, ask.years));
   }
   return kept;
 }
@@ -174,8 +174,8 @@ function putLights(pixels: Uint32Array, w: number, h: number, ground: number, ri
 
 /**
  * The picture's own part. At GALAXY scale every sun is lit where it is drawn (the galaxy's own camera, so true distances hold);
- * from SYSTEM scale in, the sun visited, and each of its worlds that is on the screen by a ring of dots just outside it
- * (`planetAt`: where one is drawn), its light brighter the more there is.
+ * from SYSTEM scale in, each of the visited sun's worlds that is on the screen by a ring of dots just outside it (`planetAt`:
+ * where one is drawn), its light brighter the more there is; and at SYSTEM scale that sun too.
  */
 export function drawHomeShow(sky: object, ask: ShowAsk, scale: number, planetAt: (system: number, planet: number) => { sx: number; sy: number; r: number } | null, pixels: Uint32Array, palette: Palette, w: number, h: number, ground: number): void {
   const kept = workedOut(sky, ask);
@@ -186,9 +186,11 @@ export function drawHomeShow(sky: object, ask: ShowAsk, scale: number, planetAt:
   glowRoom(w * h);
   if (scale >= 2) {
     const visiting = galaxy.visit?.system ?? -1;
+    if (visiting >= 0 && galaxy.sb.how[visiting] !== WHOLE) return;
     // The sun visited keeps its mark: at their true distances its worlds are mostly far off the screen, and their rings with them.
+    // At SYSTEM scale only: at a world, the sun may be behind it, and its glow would lie on the world's dark side.
     const own = kept.suns.find((each) => each.system === visiting);
-    if (own !== undefined) lightSun(own, life, galaxy, galaxy.camera, true, palette, w, h, rings);
+    if (own !== undefined && scale === 2) lightSun(own, life, galaxy, galaxy.camera, true, palette, w, h, rings);
     putLights(pixels, w, h, ground, rings);
     for (const world of listOf(ask.worlds)) {
       if (Math.floor(world.key / 256) !== visiting) continue;
@@ -226,7 +228,7 @@ export function showReadings(sky: object, ask: ShowAsk): Reading[] {
 
 /** A sun's hover words while LIFE is shown, with its life added (a planet's say it already: `worldLine`). */
 export function withLife(sky: object, ask: ShowAsk, under: readonly [number, number] | null, words: string | null): string | null {
-  if (words === null || under === null || under[1] >= 0 || homeShowOf(sky) !== 'life') return words;
+  if (words === null || under === null || under[1] >= 0 || homeShowOf(sky) !== 'life' || ask.galaxy.sb.how[under[0]] !== WHOLE) return words;
   const line = sunLifeLine(listOf(ask.worlds), under[0], ask.home, ask.years);
   return line === null ? words : `${words} · ${line}`;
 }
