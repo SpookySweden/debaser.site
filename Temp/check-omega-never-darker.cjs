@@ -22,7 +22,7 @@ const PLANTS = [
   ['a trail dimmed to black', 'draw-glow.ts', '    if (now === 0) {\n      if (r <= gr', '    if (false) {\n      if (r <= gr'],
   ['a faint streak over a bright cell darkens it', 'on-page.ts', 'under === 0 ? onPage(c) : brighter(under, c)', 'c'],
   ['a streak begins darker than the page (its first cell is laid as it comes)', 'on-page.ts', 'under === 0 ? onPage(c) :', 'under === 0 ? c :'],
-  ['STARFIELDPLUS lit by it', 'draw-open.ts', 'PAGE.on = state.features.omega;', 'PAGE.on = true;'],
+  ['STARFIELDPLUS lit by it', 'draw-open.ts', 'PAGE.on = PAGE.rule && state.features.omega;', 'PAGE.on = true;'],
 ];
 if (process.argv.includes('--plants')) {
   let bad = 0;

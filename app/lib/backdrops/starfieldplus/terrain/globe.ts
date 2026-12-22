@@ -297,6 +297,8 @@ export type GlobeView = {
   /** Its air's shell, a share of its radius (closeup.ts airOf; 0 none). */
   airHeight: number;
   palette: Palette;
+  /** Its ground's inks already made (`seeing/looking.ts` `groundInks`: HEAT, by how warm each kind stands), by day; its night gives `NIGHT_WARM` of them. None: mixed from the dyes. */
+  inks?: Uint32Array;
   clock: number;
   /** The clock its clouds drift by (`../state.ts` airClock: OMEGA's stands when its time does); not given: `clock`. */
   airClock?: number;
@@ -330,6 +332,8 @@ export type GlobeView = {
 
 /** T7 LOOK: the night ground's tones close in. */
 const STARS = 3;
+/** How much of the day's glow the night ground gives where it is seen by its own warmth (`inks`). */
+const NIGHT_WARM = 0.6;
 /**
  * GRAND part 6: the same lit by a galaxy's heart: how much of the ground's own colour each tone is, how much of the heart's,
  * and how strongly a slope toward it takes the bright one and a slope away the dark.
@@ -392,16 +396,17 @@ function detailRows(w: World, out: Float32Array, from: number, to: number): void
 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}`;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
+  // (Seen through HEAT, `v.inks` is the whole ground's colours, near and far.)
   const inks = { world: v.colour, sun: v.sun };
-  const pal = huedPaletteOf(w, v.palette, inks);
-  const palNear = huedPaletteOf(w, v.palette, inks, true);
+  const pal = v.inks ?? huedPaletteOf(w, v.palette, inks);
+  const palNear = v.inks ?? huedPaletteOf(w, v.palette, inks, true);
   const soft = { far: Uint32Array.from(SOFT_AT, (k) => pal[k]), near: Uint32Array.from(SOFT_AT, (k) => palNear[k]), at: 0 };
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES * 2);
-  for (let b = 0; b < BIOMES * 2; b += 1) nightPal[b] = GLOWS.has(b % BIOMES) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
+  for (let b = 0; b < BIOMES * 2; b += 1) nightPal[b] = GLOWS.has(b % BIOMES) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], v.inks === undefined ? 0.24 : NIGHT_WARM);
   // (Starlight: three tones a biome, from the night ground up: its own colours, dim, leaning to the night sky's blue, or to the
   // light of what else hangs there, `v.nightLight`: a galaxy's heart.)
   const starPal = new Uint32Array(BIOMES * 2 * STARS);
@@ -409,11 +414,13 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   for (let b = 0; b < BIOMES * 2; b += 1) {
     for (let n = 0; n < STARS; n += 1) starPal[b * STARS + n] = GLOWS.has(b % BIOMES)
         ? nightPal[b]
-        : v.nightLight !== undefined
-          ? mix(mix(black, pal[b * TONES + n], HEART_OWN[n]), starBlue, HEART_LENT[n])
-          : n === 0
-            ? nightPal[b]
-            : mix(mix(black, pal[b * TONES + n], 0.32 + 0.21 * n), starBlue, 0.26);
+        : v.inks !== undefined
+          ? mix(black, pal[b * TONES + n], NIGHT_WARM)
+          : v.nightLight !== undefined
+            ? mix(mix(black, pal[b * TONES + n], HEART_OWN[n]), starBlue, HEART_LENT[n])
+            : n === 0
+              ? nightPal[b]
+              : mix(mix(black, pal[b * TONES + n], 0.32 + 0.21 * n), starBlue, 0.26);
   }
   const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
   if (seen === undefined) {

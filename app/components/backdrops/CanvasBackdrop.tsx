@@ -389,7 +389,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (waiting !== null) clearTimeout(waiting);
         waiting = setTimeout(() => {
           waiting = null;
+          const was = values;
           values = drawnValues(engine.id);
+          // (Only what it is seen through: the same world looked at another way, never made again.)
+          const seenOnly = was.layer !== values.layer && Object.keys({ ...was, ...values }).every((key) => key === 'layer' || was[key] === values[key]);
+          if (seenOnly && env.w === Math.max(1, Math.ceil(window.innerWidth / cell)) && env.h === Math.max(1, Math.ceil(window.innerHeight / cell))) {
+            paint();
+            return;
+          }
           retheme();
           cell = cellNow();
           build();

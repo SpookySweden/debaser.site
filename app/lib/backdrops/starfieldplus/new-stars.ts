@@ -198,7 +198,7 @@ export function ageStars(state: StarState, age: number | undefined): void {
   const was = state.holes;
   state.holes = (a ?? 0) === 0 ? state.holesBorn : state.holesBorn.map((hole, k) => {
     const r = hole.r * (1 + AGE_HOLES * holeAge(a as number, k, hole.giant === true));
-    return was[k]?.r === r ? was[k] : { ...hole, r };
+    return was[k]?.r === r ? was[k] : { ...hole, r, born: hole.r };
   });
 }
 

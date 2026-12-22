@@ -32,8 +32,8 @@ const PLANTS = [
   ["an EYE world's storms where they are drawn", G + 'storms.js', 'watch(storms, eyed ?', 'watch(storms, false ?'],
   ['no name over a window', G + 'storms.js', 'const rooms = [...view.solids]', 'const rooms = []'],
   ["no name over another storm's", G + 'storms.js', 'rooms.push(room)', 'void room'],
-  ['the ring made of light dots', G + 'storms.js', /pixels\[i\] = \(0, engine_1\.mix\)\(pixels\[i\], white, 0\.9 \* s\.light\);/, ''],
-  ["the ring's dark foot, on bright cloud", G + 'storms.js', /if \(x \+ 1 < w && y \+ 1 < h\)/, 'if (false)'],
+  ['the ring made of light dots', G + 'storms.js', /pixels\[i\] = \(0, on_page_1\.laidOn\)\(pixels\[i\], .*0\.9 \* s\.light\)\);/, ''],
+  ["the ring's dark foot, on bright cloud", G + 'storms.js', /if \(x \+ 1 < w && y \+ 1 < h && onPlanet/, 'if (false'],
 ];
 const CHECKS = ['check-starfield-weather-time.cjs', 'check-starfield-storms.cjs', 'check-cyclical-storms.cjs'];
 const js = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? js(path.join(dir, e.name)) : e.name.endsWith('.js') ? [path.join(dir, e.name)] : []));

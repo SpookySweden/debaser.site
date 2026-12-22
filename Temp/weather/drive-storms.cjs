@@ -194,8 +194,26 @@ async function inSandbox(sky, place, { page, tags, land, click, ridden }) {
   await sleep(900);
   const sent = await page.evaluate(() => window.__sent.filter((one) => one.startsWith('storm:')).join(' '));
   say((await page.locator('[data-storm-riding]').count()) === 0 && (await page.locator(strip).count()) === 1 && sent === 'storm:', `${sky}: in SANDBOX, paused, ESC lets go at the first press and SANDBOX stays open (the sky told "${sent}")`);
+  // (On its way again, from farther off, so there are names to look at.)
+  await page.locator(`${strip} [data-sandbox-key="pause"]`).click();
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await land();
+  await sleep(6000);
   const [some, onStrip] = await round();
-  say(onStrip.length === 0, `${sky}: in SANDBOX no name is on top of the strip or the corner's words (${some} places; ${onStrip.join(', ')})`);
+  // A name put on the strip, and on the corner's words, on purpose: they stay on top of it.
+  const under = await page.evaluate(() => {
+    const tag = document.querySelector('[data-storm-tag]');
+    if (tag === null) return 'no name';
+    return ['[data-sandbox-strip]', '[data-cyclical-readout]'].map((each) => {
+      const b = document.querySelector(each).getBoundingClientRect();
+      Object.assign(tag.style, { left: `${b.left + 20}px`, top: `${b.top + b.height / 2 + 20}px` });
+      const a = tag.getBoundingClientRect();
+      const [x, y] = [(Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2, (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2];
+      return document.elementsFromPoint(x, y).findIndex((one) => tag.contains(one)) > 0 ? 'under' : 'ON TOP';
+    }).join(' ');
+  });
+  say(under === 'under under', `${sky}: a name that comes to the strip or the corner's words goes under them (${under})`);
+  say(some > 0 && onStrip.length === 0, `${sky}: in SANDBOX no name is on top of the strip or the corner's words (${some} places; ${onStrip.join(', ')})`);
   await page.keyboard.press('Escape');
   await sleep(1500);
   say((await page.locator(strip).count()) === 0, `${sky}: the next ESC leaves SANDBOX, as ever`);
