@@ -14,12 +14,14 @@
  *
  * What goes: HEAD plus the changes to files git already tracks. A new file goes only when --also names it, because THE REPO
  * AND ITS LOGS ARE PUBLIC. Never a key: .env* is refused, and so is a change that looks like one.
+ * Checks named in fleet-windows.json need Windows: they go together on one Windows computer, one of the --shards.
  * What must stay at home: the database, the live site, .env, Luke's own programs, and a verdict on speed.
  * Exit: 0 all passed, 1 something failed, 2 refused or not run.
  */
 const { execFileSync, spawnSync } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join, resolve, relative } = require('node:path');
+const { github, waitForRun } = require('./fleet-wait.cjs');
 
 const args = process.argv.slice(2);
 const dash = args.indexOf('--');
@@ -54,8 +56,18 @@ function shards(want, count) {
     console.log(`fleet: ${(said.match(/^.*checks can be affected\./m) || ['the runner named no checks'])[0]}`);
   } else if (want !== 'all') asked = want.split(',').map((s) => s.trim()).filter(Boolean);
   const home = JSON.parse(readFileSync(join(__dirname, 'fleet-home.json'), 'utf8'));
+  const windows = JSON.parse(readFileSync(join(__dirname, 'fleet-windows.json'), 'utf8'));
+  // A list that has gone wrong stops the call: a check must never drop out of the run without saying so.
+  const known = new Set([...all, ...also.map((file) => file.replace(/^.*[\\/]/, ''))]);
+  const both = Object.keys(windows).filter((name) => home[name]);
+  const gone = [...Object.keys(home), ...Object.keys(windows)].filter((name) => !known.has(name));
+  if (both.length) refuse(`named in both fleet-home.json and fleet-windows.json: ${both.join(', ')}`);
+  if (gone.length) refuse(`named in fleet-home.json or fleet-windows.json, but not in the repo: ${gone.join(', ')}`);
   atHome = asked.filter((name) => home[name]);
-  const names = asked.filter((name) => !home[name]);
+  // With --os windows every computer is a Windows one, so nothing needs setting apart.
+  const onWindows = os === 'windows-latest' ? [] : asked.filter((name) => windows[name]);
+  const names = asked.filter((name) => !home[name] && !onWindows.includes(name));
+  if (onWindows.length && names.length) count = Math.max(1, count - 1);
   let times = {};
   try { times = JSON.parse(readFileSync(join(__dirname, 'fleet-times.json'), 'utf8')); } catch { /* none yet: all weigh the same */ }
   const bins = Array.from({ length: Math.min(count, names.length) }, () => ({ s: 0, names: [] }));
@@ -64,7 +76,10 @@ function shards(want, count) {
     bin.s += times[name] ?? 5;
     bin.names.push(name);
   }
-  return bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, command: `npm run -s checks -- --jobs 3 --names ${bin.names.join(',')}` }));
+  const run = (list) => `npm run -s checks -- --jobs 3 --names ${list.join(',')}`;
+  const spread = bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, command: run(bin.names) }));
+  if (onWindows.length) spread.push({ name: `checks on Windows (${onWindows.length})`, os: 'windows-latest', command: run(onWindows) });
+  return spread;
 }
 
 const jobs = commands.map((command) => ({ name: command.slice(0, 90), command }));
@@ -75,6 +90,11 @@ if (jobs.length === 0 && wantChecks) { sayHome(); console.log('fleet: no check t
 if (jobs.length === 0) refuse('no command after -- and no --checks');
 if (jobs.length > 60) refuse(`${jobs.length} jobs in one call: 60 at most`);
 const plan = jobs.map((job, i) => ({ id: `job-${i}`, os, minutes, keep, ...job }));
+
+// Read once, kept in memory, never printed (scripts/fleet-wait.cjs asks with it).
+const signIn = spawnSync('gh', ['auth', 'token'], { encoding: 'utf8' });
+const token = signIn.status === 0 ? signIn.stdout.trim() : '';
+if (!token) refuse('gh is not signed in here (gh auth token gave nothing)');
 
 // The commit that goes: HEAD, tracked changes, and the files --also names. Your own index and branch are not touched.
 const index = join(git(['rev-parse', '--absolute-git-dir']), `fleet-index-${process.pid}`);
@@ -101,29 +121,20 @@ try {
 const pushed = spawnSync('git', ['push', '-q', 'origin', `${sha}:refs/heads/${branch}`], { encoding: 'utf8' });
 if (pushed.status !== 0) refuse(`the push was refused: ${pushed.stderr.trim().slice(0, 400)}`);
 
-const api = (path, more = []) => { const r = spawnSync('gh', ['api', ...more, `repos/${REPO}/${path}`], { encoding: 'utf8', maxBuffer: 1 << 28 }); return r.status === 0 ? r.stdout : null; };
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const giveUp = (why) => { console.error(`fleet: NOT RUN: ${why}`); process.exitCode = 2; };
+const gh = github({ repo: REPO, token, sleep });
+
+(async () => {
 const began = Date.now();
 console.log(`fleet: ${plan.length} job(s) on ${os} for ${group} (${git(['rev-parse', '--short', 'HEAD'])} + changes)`);
-let run = null;
-let list = [];
-const deadline = began + (minutes + 45) * 60000;
-while (Date.now() < deadline) {
-  sleep(run ? 12000 : 5000);
-  if (!run) {
-    const found = api(`actions/runs?branch=${encodeURIComponent(branch)}&per_page=1`);
-    run = found ? JSON.parse(found).workflow_runs?.[0] ?? null : null;
-    if (!run && Date.now() - began > 180000) break;
-    continue;
-  }
-  const now = api(`actions/runs/${run.id}/jobs?per_page=100`);
-  if (!now) continue;
-  list = JSON.parse(now).jobs;
-  if (list.length >= plan.length + 1 && list.every((job) => job.status === 'completed')) break;
-  if (list.some((job) => job.name === 'plan' && job.conclusion && job.conclusion !== 'success')) break;
-}
+const { run, list, reached, lost, denied } = await waitForRun({ gh, branch, minutes, sleep });
 spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${branch}`], { encoding: 'utf8' });
-if (!run) refuse('GitHub never started the run (see the Actions page)');
+// From here on no process.exit: after a fetch it can crash Node on Windows, with a code of its own. Not red either:
+// nothing is known about the run.
+if (denied) return giveUp(`GitHub refused the sign-in (gh auth status says why): what the run did is not known  ${run?.html_url ?? ''}`);
+if (!run) return giveUp(reached ? 'GitHub never started the run (see the Actions page)' : 'GitHub could not be reached: what the run did is not known (see the Actions page)');
+if (lost) return giveUp(`GitHub could not be reached: what the run did is not known  ${run.html_url}`);
 
 const out = join(ROOT, 'Temp', 'fleet', branch.slice(6));
 mkdirSync(out, { recursive: true });
@@ -131,7 +142,7 @@ const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.
 const real = list.filter((job) => job.name !== 'plan');
 let bad = plan.length - real.length;
 for (const job of real) {
-  const text = (api(`actions/jobs/${job.id}/logs`, ['--allow-escape-sequences']) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '');
+  const text = (await gh.ask(`actions/jobs/${job.id}/logs`, { text: true }) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '');
   const file = join(out, `${job.name.replace(/[^\w-]+/g, '-').slice(0, 60)}.log`);
   writeFileSync(file, text);
   const ok = job.conclusion === 'success';
@@ -147,4 +158,5 @@ for (const job of real) {
 if (existsSync(out)) writeFileSync(join(out, 'run.json'), JSON.stringify({ url: run.html_url, sha, jobs: real.map((job) => ({ name: job.name, conclusion: job.conclusion, seconds: secs(job) })) }, null, 1));
 sayHome();
 console.log(`fleet: ${real.length - bad >= 0 ? plan.length - bad : 0} of ${plan.length} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
-process.exit(bad === 0 ? 0 : 1);
+process.exitCode = bad === 0 ? 0 : 1;
+})().catch((error) => giveUp(`the waiting failed: ${error.message}`));

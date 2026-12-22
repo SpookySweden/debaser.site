@@ -32,10 +32,40 @@ const BROWSED = 0.5;
 /** A thing played 30 seconds or more in an ordinary tab (step 8): a play of its own, known by its title alone. */
 const TABBED = { played: 1, finished: 2 } as const;
 
+/** What was brought in from elsewhere (SPEC-bring-your-history.md, step 4): old watches count less, halved every three months. */
+const BROUGHT_HALF_LIFE_DAYS = 90;
+/** A watch brought in, and a page that was only opened. */
+const BROUGHT_WATCHED = 1;
+const BROUGHT_OPENED = 0.5;
+/**
+ * All that was brought in about one maker or one word, however many lines say it, is worth less than one thing played here
+ * (1), so a huge import never drowns what the person does on the site today. A word can be taught by watches and by pages:
+ * the two together stay under 1 too.
+ */
+export const BROUGHT_MAKER_MOST = 1;
+export const BROUGHT_WORD_MOST = 0.6;
+/** A page from any other site: a light push for its title's words. */
+export const BROUGHT_SUBJECT_MOST = 0.35;
+/**
+ * This many recent watches are half of the most; in a big import it is a quarter of the most-watched one's, so that a
+ * channel watched lately still stands above one watched as much long ago.
+ */
+const BROUGHT_HALF_AT = 3;
+const BROUGHT_HALF_OF_TOP = 0.25;
+/** The most makers, and title words, kept of it for each format: taste stays quick whatever the size of the import. */
+export const BROUGHT_MAKERS_KEPT = 200;
+export const BROUGHT_WORDS_KEPT = 300;
+
 export type Verdict = keyof typeof SAID;
 
-/** One thing the person did, as taste hears it. `maker` may be empty: then only the title's words teach. */
-export type Lesson = { format: FormatRead; maker: string; title: string; weight: number };
+/**
+ * One thing the person did, as taste hears it. `maker` may be empty: then only the title's words teach. `subject`: words of
+ * a page brought in from a site that plays nothing; they order video, sound and MEDIA's rows, and are never searched for.
+ */
+export type Lesson = { format: FormatRead | 'subject'; maker: string; title: string; weight: number };
+
+/** One line brought in: a YouTube or YouTube Music watch, or a page opened in another browser. */
+export type Brought = { source: 'youtube' | 'youtube-music' | 'browser'; address: string; title: string; maker: string; at: number };
 
 /** A song the person likes or has BARR'd. */
 export type SongSaid = { title: string; maker: string };
@@ -54,18 +84,22 @@ export type LearnedInput = {
   browsed?: readonly Browsed[];
   /** Media played in ordinary tabs; empty unless the extension's switch was turned on. */
   tabbed?: readonly Tabbed[];
+  /** Lines brought in; empty unless LEARN FROM BROUGHT-IN HISTORY is on (`history/visits/suggest.ts`). */
+  brought?: readonly Brought[];
   now: number;
 };
 
 export type Learned = {
   lessons: readonly Lesson[];
-  /** The one name (`playedKeys(ref).own`) of what was played, opened in BROWSER or played in a tab, in the last 30 days. */
+  /** The one name (`playedKeys(ref).own`) of what was played, opened in BROWSER or played in a tab, in the last 30 days, and of everything brought in that was read. */
   seen: ReadonlySet<string>;
+  /** The part of `seen` that was brought in: FOR YOU, which reads its own history for the rest, leaves these out too. */
+  elsewhere: ReadonlySet<string>;
   /** A thing's one name -> what you have played straight after it, most often first. */
   follows: ReadonlyMap<string, readonly string[]>;
 };
 
-export const NOTHING_LEARNED: Learned = { lessons: [], seen: new Set(), follows: new Map() };
+export const NOTHING_LEARNED: Learned = { lessons: [], seen: new Set(), elsewhere: new Set(), follows: new Map() };
 
 export function playVerdict(play: Pick<Play, 'kind' | 'leftAtSeconds' | 'lengthSeconds'>): Verdict {
   const { kind, leftAtSeconds: left, lengthSeconds: length } = play;
@@ -104,7 +138,68 @@ export function mediaPage(address: string): { format: 'video' | 'music' | null }
 /** A site's name tacked on a page's title says nothing about the thing. */
 const siteTitle = (title: string) => title.replace(/\s+[-|·]\s+(YouTube Music|YouTube|Vimeo|Twitch|SoundCloud|Bandcamp)\s*$/i, '').trim();
 
-export function learn({ plays, liked = [], barred = [], browsed = [], tabbed = [], now }: LearnedInput): Learned {
+/** A YouTube Music channel is named "Someone - Topic": the maker is Someone. */
+const broughtMaker = (maker: string) => maker.replace(/\s+-\s+Topic$/i, '').trim();
+
+const hostOf = (address: string): string => {
+  try {
+    return new URL(address).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * What the lines brought in teach, added up by maker and by title word and each held under its most, so tens of thousands of
+ * lines are a few hundred lessons. Everything read counts as already seen. A site is never a maker, nor its name a word.
+ */
+function broughtLearning(lines: readonly Brought[], now: number): { lessons: Lesson[]; seen: string[] } {
+  const makers = new Map<Lesson['format'], Map<string, number>>();
+  const words = new Map<Lesson['format'], Map<string, number>>();
+  const seen: string[] = [];
+  const add = (into: typeof makers, format: Lesson['format'], name: string, by: number) => {
+    let of = into.get(format);
+    if (of === undefined) into.set(format, (of = new Map()));
+    of.set(name, (of.get(name) ?? 0) + by);
+  };
+
+  for (const line of lines) {
+    if (!Number.isFinite(line.at)) continue;
+    seen.push(playedKeys(line.address).own);
+    const fade = 0.5 ** (Math.max(0, now - line.at) / DAY_MS / BROUGHT_HALF_LIFE_DAYS);
+    let format: Lesson['format'];
+    let maker = '';
+    let strength = BROUGHT_OPENED;
+    if (line.source === 'browser') {
+      const site = mediaPage(line.address);
+      // An Internet Archive page may be anything: as with BROWSER's own, it only counts as seen.
+      if (site !== null && site.format === null) continue;
+      format = site?.format ?? 'subject';
+    } else {
+      format = line.source === 'youtube-music' ? 'music' : 'video';
+      maker = broughtMaker(line.maker);
+      strength = BROUGHT_WATCHED;
+    }
+    if (maker !== '') add(makers, format, maker.toLowerCase(), strength * fade);
+    const host = format === 'subject' ? hostOf(line.address) : '';
+    for (const word of titleWords([siteTitle(line.title)], 20)) if (host === '' || !host.includes(word)) add(words, format, word, strength * fade);
+  }
+
+  const lessons: Lesson[] = [];
+  const held = (from: typeof makers, most: number, kept: number, lesson: (format: Lesson['format'], name: string, weight: number) => Lesson) => {
+    for (const [format, of] of from) {
+      const under = format === 'subject' ? BROUGHT_SUBJECT_MOST : most;
+      const largest = [...of].sort((a, b) => b[1] - a[1]).slice(0, kept);
+      const half = Math.max(BROUGHT_HALF_AT, (largest[0]?.[1] ?? 0) * BROUGHT_HALF_OF_TOP);
+      for (const [name, sum] of largest) lessons.push(lesson(format, name, (under * sum) / (sum + half)));
+    }
+  };
+  held(makers, BROUGHT_MAKER_MOST, BROUGHT_MAKERS_KEPT, (format, maker, weight) => ({ format, maker, title: '', weight }));
+  held(words, BROUGHT_WORD_MOST, BROUGHT_WORDS_KEPT, (format, title, weight) => ({ format, maker: '', title, weight }));
+  return { lessons, seen };
+}
+
+export function learn({ plays, liked = [], barred = [], browsed = [], tabbed = [], brought = [], now }: LearnedInput): Learned {
   const lessons: Lesson[] = [];
   const seen = new Set<string>();
   const after = new Map<string, Map<string, number>>();
@@ -157,18 +252,21 @@ export function learn({ plays, liked = [], barred = [], browsed = [], tabbed = [
     if (site.format !== null) lessons.push({ format: site.format, maker: '', title: siteTitle(watch.title), weight: TABBED[finished ? 'finished' : 'played'] * fade(watch.at) });
   }
 
+  const fromElsewhere = broughtLearning(brought, now);
+  for (const lesson of fromElsewhere.lessons) lessons.push(lesson);
+  for (const key of fromElsewhere.seen) seen.add(key);
+
   const follows = new Map([...after].map(([key, next]) => [key, [...next].sort((a, b) => b[1] - a[1]).map(([one]) => one)]));
-  return { lessons, seen, follows };
+  return { lessons, seen, elsewhere: new Set(fromElsewhere.seen), follows };
 }
 
 const makerName = (maker: string) => maker.trim().toLowerCase();
 
-/** One format's taste: how much each maker and title word has been taught. Another format's lessons are not heard. */
-export function formatTaste(lessons: readonly Lesson[], format: FormatRead): { makers: Record<string, number>; words: Record<string, number> } {
+function tasteOf(lessons: readonly Lesson[], hears: (format: Lesson['format']) => boolean): { makers: Record<string, number>; words: Record<string, number> } {
   const makers: Record<string, number> = {};
   const words: Record<string, number> = {};
   for (const lesson of lessons) {
-    if (lesson.format !== format) continue;
+    if (!hears(lesson.format)) continue;
     const maker = makerName(lesson.maker);
     if (maker !== '') makers[maker] = (makers[maker] ?? 0) + lesson.weight;
     for (const word of titleWords([lesson.title], 20)) words[word] = (words[word] ?? 0) + lesson.weight;
@@ -176,7 +274,15 @@ export function formatTaste(lessons: readonly Lesson[], format: FormatRead): { m
   return { makers, words };
 }
 
-const held = (value: number, most: number) => Math.max(-most, Math.min(most, value));
+/**
+ * One format's taste: how much each maker and title word has been taught. Another format's lessons are not heard. A
+ * brought-in page's subjects are heard by every format but books, whose words are searched for (`use-up-next-books.ts`).
+ */
+export function formatTaste(lessons: readonly Lesson[], format: FormatRead): { makers: Record<string, number>; words: Record<string, number> } {
+  return tasteOf(lessons, (of) => of === format || (of === 'subject' && format !== 'book'));
+}
+
+const held =(value: number, most: number) => Math.max(-most, Math.min(most, value));
 
 /** A thumb up teaches as much as MORE LIKE THIS; one down, a little against (and the thing is never offered). */
 const THUMB_UP = 4;
@@ -196,7 +302,8 @@ export function feedLean(lessons: readonly Lesson[]): (item: { platform: string;
     const format = readFormat({ ref: `${item.platform}:`, kind: item.kind, title: item.title });
     let lean = byFormat.get(format);
     if (lean === undefined) {
-      lean = leanOf(formatTaste(lessons, format));
+      // MEDIA's articles read as books here: this only orders rows, so their subjects are heard too.
+      lean = leanOf(tasteOf(lessons, (of) => of === format || of === 'subject'));
       byFormat.set(format, lean);
     }
     return FEED_SHARE * lean({ title: item.title, maker: item.creator ?? '' });

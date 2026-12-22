@@ -1,0 +1,7 @@
+{
+ "check-checks-by-memory.cjs": "the check runner ends its extra checks with taskkill",
+ "check-download-jobs.cjs": "the download tools' own Windows paths",
+ "check-free-models-agy.cjs": "lists processes through Windows PowerShell",
+ "check-luke-list-setup.cjs": "runs Luke's Windows PowerShell 5.1 scripts",
+ "check-pings-key.cjs": "runs a Windows PowerShell 5.1 script"
+}
