@@ -66,14 +66,19 @@ assert.equal(looks.OMEGA_LOOKS, undefined, 'there is no list of looks');
 assert.equal(looks.matchesLook, undefined, 'and no rule for a pressed look');
 // The def's defaults ARE the one default (THEME, which every background is given, is the preference's and reads on).
 // (What is read back also carries the defaults of settings the window no longer has, NEBULAE since LIVING SKY part 2: compared on the knobs there are.)
-const onKnobs = (values) => Object.fromEntries(def.knobs.map((k) => [k.key, values[k.key]]));
+// (TRUE BODIES, 2026-12-22: SIZE too: with the bodies at their true size it would do nothing, so the window has no row for it (def.ts `withoutSize`). Its value is
+// still stored and read back, so it is compared here with the rest; that no row is drawn for it is held below.)
+const gone = load('lib/backdrops/starfieldplus/stretch.js').RATIOS.SUN === 1 ? [] : ['size'];
+const allKeys = [...def.knobs.map((k) => k.key), ...gone];
+assert.equal(new Set(allKeys).size, allKeys.length, 'SIZE is a knob of the def exactly while the true size is off');
+const onKnobs = (values) => Object.fromEntries(allKeys.map((key) => [key, values[key]]));
 const { theme: defTheme, ...defDefaults } = onKnobs(def.defaults);
 assert.deepEqual(defDefaults, ONE, 'CYCLICAL_DEF.defaults is the one default, setting for setting');
 assert.equal(defTheme, true, 'THEME in the def reads on (the preference is what decides; no default carries it)');
 console.log('one default frozen at 2026-12-12; the def holds it exactly');
 
 /* -------------------------------------------------------------- 2. every knob named, every value accepted */
-const keys = def.knobs.map((k) => k.key).sort();
+const keys = [...allKeys].sort();
 assert.deepEqual(Object.keys(looks.OMEGA_DEFAULT).sort(), keys.filter((k) => k !== 'theme'), 'the default names every knob of the def but THEME, and no other');
 assert.deepEqual(onKnobs(knobs.parseValues(def, { ...looks.OMEGA_DEFAULT, theme: true })), { ...looks.OMEGA_DEFAULT, theme: true }, 'every value is one its knob accepts as it is');
 assert.deepEqual(Object.keys(looks.OMEGA_OLD_SAVED_BASE).sort(), keys, 'the old saved base names every knob of the def');
@@ -156,6 +161,7 @@ assert.ok(!drawn.knobs.includes('theme'), 'THEME is in the top bar, not a row');
 const actionIds = def.actions.map((a) => a.id);
 for (const id of drawn.actions) assert.ok(actionIds.includes(id), `the sheet's action "${id}" is one the def has`);
 const html = renderToString(React.createElement(BackdropKnobs, { id: 'cyclical' })).replace(/<!-- -->/g, '');
+for (const key of gone) assert.ok(!html.includes(`data-backdrop-knob="${key}"`), `"${key}" is not drawn: it would do nothing`);
 // A row that matters in one mode only (WHEN OMEGA is in RUSH, WHEN there are several universes) is drawn then, not at the defaults:
 // it must be hidden now, and shown by some one change of a choice or switch.
 const conditional = new Map();

@@ -10,6 +10,8 @@
  *   4. the hold: a hand pulling the moon where it is drawn sizes its orbit exactly as the same hand does unmoved;
  *   5. a spike's world where it is drawn;
  *   6. the comet: with the gear on, where it is drawn (`sx`, `sy`); with it off, as before.
+ *   7. TRUE BODIES (2026-12-22): with worlds drawn 52 times as far from their sun and moons 18 times as far from their world, the press
+ *      takes the moon where it is drawn, and the same pull sizes it the same (the hand's reach goes by the rail as it is drawn).
  * Plants (G1_FATED_PLANT=name, or --plants): each must fail.
  * Run: node Temp/check-cyclical-g1-fated.cjs [--plants]
  */
@@ -22,15 +24,17 @@ const ts = require('typescript');
 const OUT = path.join(__dirname, '..', 'app', 'lib', 'backdrops');
 const LIVE_TS = path.join(OUT, 'cyclical/fated-live.ts');
 const PLANTS = {
-  'press-unframed': [LIVE_TS, "    if (b.gone || sky.sb.how[b.system] !== WHOLE || !placeOf(sky, b, at, centre)) continue;\n    framed(sky, b.system);", "    if (b.gone || sky.sb.how[b.system] !== WHOLE || !placeOf(sky, b, at, centre)) continue;"],
-  'seen-unframed': [LIVE_TS, "    if (b.gone || !placeOf(sky, b, at, centre)) continue;\n    framed(sky, b.system);", "    if (b.gone || !placeOf(sky, b, at, centre)) continue;"],
-  'seen-body-only': [LIVE_TS, "const framed = (sky: FatedSky, k: number): void => {\n  sky.frame?.(at, k);\n  sky.frame?.(centre, k);", "const framed = (sky: FatedSky, k: number): void => {\n  sky.frame?.(at, k);"],
-  'hold-unframed': [LIVE_TS, "  framed(sky, b.system);\n  // The hand's ray", "  // The hand's ray"],
+  'press-unframed': [LIVE_TS, "    if (b.gone || sky.sb.how[b.system] !== WHOLE || !placeOf(sky, b, at, centre)) continue;\n    framed(sky, b);", "    if (b.gone || sky.sb.how[b.system] !== WHOLE || !placeOf(sky, b, at, centre)) continue;"],
+  'seen-unframed': [LIVE_TS, "    if (b.gone || !placeOf(sky, b, at, centre)) continue;\n    framed(sky, b);", "    if (b.gone || !placeOf(sky, b, at, centre)) continue;"],
+  'seen-body-only': [LIVE_TS, "  drawnOf(sky, b, centre, at);\n  sky.frame?.(centre, b.system);\n", "  drawnOf(sky, b, centre, at);\n"],
+  'hold-unframed': [LIVE_TS, "  framed(sky, b);\n  const drawnOwn", "  const drawnOwn"],
   'spike-unframed': [LIVE_TS, "      sky.frame?.(at, e.system);\n", ''],
   'comet-always-projected': [LIVE_TS, "at: sky.geared?.() === true ? (", "at: false ? ("],
   'comet-always-drawn': [LIVE_TS, "at: sky.geared?.() === true ? (", "at: true ? ("],
   'comet-hidden-projected': [LIVE_TS, "(Number.isNaN(g.body.sx) ? null :", "(Number.isNaN(g.body.sx) ? seenOf(g.body, camera, w, h) :"],
-  'frame-the-galaxy-way': [LIVE_TS, "  sky.frame?.(at, k);\n  sky.frame?.(centre, k);", "  sky.frame?.(at, -1);\n  sky.frame?.(centre, -1);"],
+  'hold-by-the-old-rail': [LIVE_TS, "reach / drawnOwn", "reach / own"],
+  'moon-by-the-suns-width': [LIVE_TS, "  if (b.moon >= 0 && sky.moon !== undefined) sky.moon(parent, p, b.system, b.planet);\n  else sky.frame?.(p, b.system);", "  sky.frame?.(p, b.system);"],
+  'frame-the-galaxy-way': [LIVE_TS, "  drawnOf(sky, b, centre, at);\n  sky.frame?.(centre, b.system);\n", "  sky.frame?.(at, -1);\n  sky.frame?.(centre, -1);\n"],
 };
 const plant = process.env.G1_FATED_PLANT;
 if (process.argv.includes('--plants')) {
@@ -107,13 +111,23 @@ const FRAMES = {
     },
     geared: () => true,
   }),
+  wide: (w) => ({
+    frame: (p, k) => { Object.assign(p, outBy(p, P.centreOf(w.sb, w.systems[k], k, { x: 0, y: 0, z: 0 }), WIDE)); },
+    moon: (world, moon, k) => {
+      const drawn = outBy(world, P.centreOf(w.sb, w.systems[k], k, { x: 0, y: 0, z: 0 }), WIDE);
+      Object.assign(moon, { x: drawn.x + (moon.x - world.x) * MOONS, y: drawn.y + (moon.y - world.y) * MOONS, z: drawn.z + (moon.z - world.z) * MOONS });
+    },
+    geared: () => true,
+  }),
 };
+const [WIDE, MOONS] = [52, 18];
+const outBy = (p, from, by) => ({ x: from.x + (p.x - from.x) * by, y: from.y + (p.y - from.y) * by, z: from.z + (p.z - from.z) * by });
 
 function world(how) {
   const systems = U.makeUniverse(1998).slice(0, 40);
   const sb = P.newSandbox();
   const w = { systems, sb, t: 0 };
-  w.sky = { systems, sb, time: () => w.t, ...FRAMES[how]() };
+  w.sky = { systems, sb, time: () => w.t, ...FRAMES[how](w) };
   sb.crash = () => false;
   const floor = Math.min(0.95, (F.MOON_FLOOR * systems[RK].planets[RP].radius) / systems[RK].planets[RP].moons[0].a);
   const events = [
@@ -153,16 +167,16 @@ const near = (a, b, e = 1e-6) => a !== null && b !== null && Math.abs(a.x - b.x)
  * A run of the sinking moon, three minutes before its moment: a press on it where it is drawn, then a hand pulling it to 1.05
  * of its own orbit for half a minute. `drawnAt`: where the camera and the hand think the system is (D with the gear on).
  */
-function run(how, drawnAt = (p) => p) {
+function run(how, drawnAt = (p) => p, d = 6) {
   const w = world(how);
   const planet = w.systems[RK].planets[RP];
   let s = AT - 3.2 / MINUTES;
   for (; s < AT - 3 / MINUTES; s += DS) frame(w, s, null, U.newCamera());
   const at = whereOf(w);
   const orbit = planet.moons[0];
-  const camera = cameraOver(orbit, drawnAt(at.parent));
+  const camera = cameraOver(orbit, drawnAt(at.parent, at), d);
   const seen0 = JSON.parse(JSON.stringify(L.fatedSeen(w.live, w.sky, camera, W, H)));
-  const p = screenOf(camera, drawnAt(at.moon));
+  const p = screenOf(camera, drawnAt(at.moon, at));
   const q = screenOf(camera, at.moon);
   const pressed = L.fatedPress(w.live, w.sky, p.sx, p.sy, camera, W, H);
   const sizes = [];
@@ -171,7 +185,7 @@ function run(how, drawnAt = (p) => p) {
     const own = w.live.rail.get(orbit) ?? orbit.a;
     const [dx, dy, dz] = [a.moon.x - a.parent.x, a.moon.y - a.parent.y, a.moon.z - a.parent.z];
     const d = Math.hypot(dx, dy, dz);
-    const goal = drawnAt({ x: a.parent.x + (dx / d) * own * 1.05, y: a.parent.y + (dy / d) * own * 1.05, z: a.parent.z + (dz / d) * own * 1.05 });
+    const goal = drawnAt({ x: a.parent.x + (dx / d) * own * 1.05, y: a.parent.y + (dy / d) * own * 1.05, z: a.parent.z + (dz / d) * own * 1.05 }, a);
     const g = screenOf(camera, goal);
     frame(w, s, { x: g.sx, y: g.sy, down: true }, camera);
     sizes.push(w.live.hold === null ? null : w.live.hold.size);
@@ -238,6 +252,21 @@ for (const how of ['on', 'still']) {
     ok(hidden !== null && hidden.at === null && hidden.drawn === null, `6. and not drawn: nowhere on the screen (${JSON.stringify(hidden?.at)})`);
   }
   else ok(comet !== null && (projected.depth <= 0 ? comet.at === null : near(comet.at, { x: projected.sx, y: projected.sy })), `6. and with the gear off, as before: projected (${JSON.stringify(comet?.at)})`);
+}
+
+// 7. The true width: worlds and moons drawn farther out, each from its own centre.
+{
+  const wide = run('wide', (p, a) => {
+    const world = outBy(a.parent, a.sun, WIDE);
+    return { x: world.x + (p.x - a.parent.x) * MOONS, y: world.y + (p.y - a.parent.y) * MOONS, z: world.z + (p.z - a.parent.z) * MOONS };
+  }, 6 * MOONS);
+  ok(wide.pressed, `7. THE TRUE WIDTH: the press takes the moon where it is drawn (cell ${wide.p.sx.toFixed(1)}, ${wide.p.sy.toFixed(1)})`);
+  ok(wide.sizes.length === off.sizes.length && wide.sizes.every((x, i) => x !== null && Math.abs(x - off.sizes[i]) < 1e-6), `7. and the same pull on the rail as drawn sizes it the same (ending ${wide.sizes.at(-1)?.toFixed(6)} / ${off.sizes.at(-1)?.toFixed(6)})`);
+  const rail = L.heldRail(wide.w.live, wide.w.sky, 96, true);
+  const a = whereOf(wide.w);
+  const world = outBy(a.parent, a.sun, WIDE);
+  const own = wide.w.live.rail.get(wide.w.systems[RK].planets[RP].moons[0]) ?? wide.w.systems[RK].planets[RP].moons[0].a;
+  ok(rail.length === 96 && rail.every((q) => Math.abs(Math.hypot(q.x - world.x, q.y - world.y, q.z - world.z) / (own * MOONS) - 1) < 1e-6), '7. and its rail is dotted round its world as drawn, as wide as its moons are');
 }
 
 console.log(`check-cyclical-g1-fated: ${claims} claims passed`);
