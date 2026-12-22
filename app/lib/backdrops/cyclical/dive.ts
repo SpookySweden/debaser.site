@@ -1181,7 +1181,10 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     crowdDots(crowd, galaxy, gv);
   }
   // (With AUTO off, a check's own hand is on the levels.)
-  if (AUTO.on) Object.assign(galaxy.gov, shedNear(NEAR_WATCH, galaxy.gov.ground));
+  // (A DETAIL picked keeps the older watch, over 22 ms, the sky's and the ground's (D17), exactly as it was: AUTO's steps are AUTO's alone. What they had let go
+  // comes back as it is picked, and that watch goes on from a whole picture.)
+  if (AUTO.on && values.detail === 'auto') Object.assign(galaxy.gov, shedNear(NEAR_WATCH, galaxy.gov.ground));
+  else if (AUTO.on && galaxy.gov.night !== undefined) Object.assign(galaxy.gov, { level: 0, ground: 0, night: undefined });
   // FOUR WAYS OF SEEING: the galaxies about you keep the inks they had on the web as you came in, so another layer has its own made.
   if (state.sky) state.sky = skyIn(state.sky, SEEING.layer, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (dot) => webInkOf(state.cosmos, dot); });
   farSky.list = skyShown(state);

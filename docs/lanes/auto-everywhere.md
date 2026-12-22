@@ -42,8 +42,9 @@ What this says:
 
 ## What is different from before, to know
 
-- A DETAIL picked (HIGH, MEDIUM, LOW) now means nothing in a galaxy sheds by itself. Until now an older watch shed the sky and the ground
-  there over 22 ms whatever DETAIL said. The heart's own care (`grand.ts` CARE) and the crowd's room (`live-cap.ts`) are as they were.
+- A DETAIL picked (HIGH, MEDIUM, LOW) keeps exactly what it had: the older watch still sheds the sky and the ground there over 22 ms (Luke's D17; the
+  coordinator, 2026-12-22: these steps are AUTO's alone). The branch first took that away; mended as it was joined, with claim 7b and two plants.
+  The heart's own care (`grand.ts` CARE) and the crowd's room (`live-cap.ts`) are as they were.
 - With AUTO, that older watch no longer sheds the sky: these steps do, sooner (14 ms) and more slowly (2.5 s a step, not 0.4).
 - DOT SIZE 4 is how it comes, so somebody who chose 4 on purpose can't be told apart and may get 5. Any other DOT SIZE is kept, so AUTO never
   goes past 5.
@@ -57,7 +58,7 @@ place gone to while paused had the night sky of the place before.
 
 ## Proof
 
-- `Temp/check-omega-auto-near.cjs`: a made-up clock, then the real sky. 29 faults planted, each seen red (`Temp/AUTO-EVERYWHERE/mutate.cjs`).
+- `Temp/check-omega-auto-near.cjs`: a made-up clock, then the real sky. 31 faults planted, each seen red (`Temp/AUTO-EVERYWHERE/mutate.cjs`).
 - Stepping for real, frames made 3.2 times longer (`Temp/AUTO-EVERYWHERE/slow.cjs`, two at a time on a busy machine), the middle frame before and after,
   ms: a star 28.8 to 19.7, a world 32.7 to 21.2, the ground 39.2 to 19.1, out from a star 27.0 to 23.4; all three steps within 10 s, the view turned by
   0.07 degrees at most as the dots changed. Quick again, the star and the world had their dots back after 30 s; the ground and the galaxy had not within the 36 s watched.

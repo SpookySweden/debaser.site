@@ -8,7 +8,9 @@
  *     only for DETAIL AUTO with DOT SIZE as it comes.
  *  6. The night sky's share moves softly, never by a jump, while in a galaxy.
  *  7. The real sky (dive.ts, its clock ours): slow at a star it steps down and says so, on the web the web's own DETAIL is untouched; the
- *     same slowness with DETAIL HIGH changes nothing; and a quick machine's pictures are AUTO switched off's, cell for cell.
+ *     same slowness with DETAIL HIGH moves none of AUTO's steps; and a quick machine's pictures are AUTO switched off's, cell for cell.
+ * 7b. A DETAIL picked keeps the older watch (Luke's D17; the coordinator, 2026-12-22): on the real ground at HIGH, drawn slowly, the ground steps down to its last
+ *     step and the sky sheds, as before AUTO EVERYWHERE; and HIGH picked while AUTO's steps are on brings back what they had let go.
  *  8. STARFIELDPLUS keeps its own watch.
  *  9. SANDBOX paused, or at REAL TIME: nothing is judged, nothing steps down or back, nothing fades, the ground's own step neither; a minute a
  *     second and the calm background are watched as ever; and once it goes on the place settles first, as after a hidden tab.
@@ -182,7 +184,23 @@ const said = (p) => O.omegaEngine.meters(p.st, p.v, p.env).some((r) => r.id === 
 {
   const p = sky('high'); p.cost(30); drawnAt.clear();
   for (let n = 0; n < 700; n += 1) p.frame();
-  assert.deepEqual([[...drawnAt], p.st.galaxy.gov.night ?? 1, said(p)], [[0], 1, false], 'DETAIL HIGH picked: nothing goes');
+  assert.deepEqual([[...drawnAt], p.st.galaxy.gov.night ?? 1, said(p)], [[0], 1, false], "DETAIL HIGH picked: none of AUTO's steps");
+}
+{ // 7b
+  const p = sky('auto'); p.cost(30); for (let n = 0; n < 700; n += 1) p.frame();
+  assert.ok(p.st.galaxy.gov.level > 0 && p.st.galaxy.gov.night < 1, "AUTO's steps are on");
+  Object.assign(p.v, { detail: 'high' }); p.frame();
+  assert.deepEqual([p.st.galaxy.gov.level, p.st.galaxy.gov.ground, p.st.galaxy.gov.night ?? 1], [0, 0, 1], 'HIGH picked: what AUTO let go is back');
+  process.env.NIGHT_SKY_TREE = TREE;
+  const N = require('./NIGHT-SKY/pictures.cjs'); const g = N.into(); N.ground(g, N.near(g.sky, 0.45), 0.5);
+  const M = (f) => N.L.of(f); const CARE = M('starfieldplus/grand.ts').CARE, globe = M('starfieldplus/terrain/globe.ts');
+  let t = 0; let drawMs = 4; let wide = false; CARE.now = () => t; { const was = globe.terrainDraw; globe.terrainDraw = (...a) => { t += drawMs; const out = was(...a); wide = out.near; return out; }; }
+  M('cyclical/sim.ts').AUTO.on = true; g.v.detail = 'high';
+  const run = (n) => { for (let k = 0; k < n; k += 1) { g.skip(1); g.draw(); } return [g.sky.gov.level, g.sky.gov.ground]; };
+  assert.deepEqual([run(30), wide], [[0, 0], true], 'low over the real ground, a quick machine: whole');
+  drawMs = 40; const down = run(170);
+  assert.deepEqual(down, [M('starfieldplus/skydial.ts').GOVERN.most, 2], 'DETAIL HIGH, a slow machine: the ground steps down to its last step and the sky sheds, as ever');
+  drawMs = 4; assert.deepEqual(run(1400), [0, 0], 'and all of it comes back when it is quick again');
 }
 {
   const run = (on) => { const p = sky('auto', on); const out = []; for (let n = 0; n < 400; n += 1) { p.frame(); if (n % 40 === 0) out.push(p.px.slice()); } return out; };
