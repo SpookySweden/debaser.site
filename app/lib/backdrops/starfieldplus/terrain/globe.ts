@@ -694,8 +694,8 @@ const DAY_FROM = 0.06;
 const DAY_TO = -0.02;
 /** Above this every cell is in full day: no night dither, no warm band. */
 const DAY_LEAST = Math.max(NIGHT_FROM, DUSK_HALF);
-/** TERRAIN READABLE: the light along that line goes in steps this fine (a sixtieth of the way from day to night each). */
-const DUSK_STEPS = 1000;
+/** TERRAIN READABLE: the light along that line goes in steps this fine (some 260 from day to night: under one of 255 each). */
+const DUSK_STEPS = 4000;
 
 // Per-sample scratch, grown as needed (module level holds only scratch: one galaxy state per thread, SPEC-3).
 let cap = 0;
@@ -3158,24 +3158,29 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             c = pal[biome * TONES + tone];
           }
           if (read && mu < DAY_LEAST) {
-            // (Speed: the light goes in steps too small to see, so a cell by its neighbour is most often the same colour: worked out once.)
-            const step = (mu * DUSK_STEPS) | 0;
             const star = starIn > 0 ? tvL + (tvR - tvL) * fu : 0;
-            const from = c;
-            const tone = star | 0;
-            if (from === duskFrom && step === duskStep && biome === duskKind && tone === duskTone) c = duskInk;
-            else {
-              if (mu < NIGHT_FROM) c = nightOn(c, biome, star, mu);
-              if (dusky && mu > -DUSK_HALF && mu < DUSK_HALF) c = duskOn(c, mu);
-              duskFrom = from;
-              duskStep = step;
-              duskKind = biome;
-              duskTone = tone;
-              duskInk = c;
-            }
             if (manmade && mu < 0) {
+              // (Life's lights lie under the warm band, as in `general`.)
+              if (mu < NIGHT_FROM) c = nightOn(c, biome, star, mu);
               if (lfp < 0) lfp = lightFp(s00, GW);
               c = lightsOn(c, biome, s00, fu, fv, lfp);
+              if (dusky && mu > -DUSK_HALF && mu < DUSK_HALF) c = duskOn(c, mu);
+            } else {
+              // (Speed: the light goes in steps too small to see, so a cell by its neighbour is most often the same colour: worked out once.)
+              const step = (mu * DUSK_STEPS) | 0;
+              const from = c;
+              // (The tone `nightOn` picks by it.)
+              const tone = (star - 0.05) | 0;
+              if (from === duskFrom && step === duskStep && biome === duskKind && tone === duskTone) c = duskInk;
+              else {
+                if (mu < NIGHT_FROM) c = nightOn(c, biome, star, mu);
+                if (dusky && mu > -DUSK_HALF && mu < DUSK_HALF) c = duskOn(c, mu);
+                duskFrom = from;
+                duskStep = step;
+                duskKind = biome;
+                duskTone = tone;
+                duskInk = c;
+              }
             }
           }
         }

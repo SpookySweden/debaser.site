@@ -20,6 +20,7 @@
 //   NIGHT   no shadow of a cloud with the sun under the horizon
 //   STANDS  weather changed while the clock stands comes in at once
 //   SPARED  what the ground leaves out or looks up for speed can't be seen: 3% of the cells at most are clearly another colour than worked out the long way, none left bare
+//   LINE    along the line into night a cell has the colour it would have worked out by itself, by starlight and with life's lights under the warm band
 //   DUSK    the warm band along the line into night is on the ground: with the sun on the horizon it changes a good many cells
 //   SEAM    no stripe where two of the ground map's six faces meet, close up: the cells along the edge as light as those beside it (6 of 255)
 //   KEEPS   one colour all the way down: the ground's mean colour just over and just under where the close look comes in (0.045 radii) is the same (5 of 255)
@@ -55,6 +56,8 @@ const PLANTS = [
   { n: 19, red: 'SPIN', what: 'the inks stay when SPIN or AXIS is edited', at: [[G, ':${w.locked}:${w.spin}:${w.axis}`;', ':${w.locked}`;']] },
   { n: 20, red: 'NIGHT', what: 'shadows with the sun under the horizon', at: [[G, 'if (mu < SHADOW_NONE) return -1;', ''], [G, 'if (!clouded && m00 <= 0 && m10 <= 0 && m01 <= 0 && m11 <= 0) continue;', ''], [G, 'shade > SHADOW_FROM && mu > 0)', 'shade > SHADOW_FROM)'], [G, 'mu < SHADOW_LOW ? 256 -', 'mu < -9 ? 256 -']] },
   { n: 21, red: 'STANDS', what: 'weather changed while the clock stands never comes in', at: [[G, ' || (clock === f.last && !sameWeather(f.to, g))', '']] },
+  { n: 24, red: 'LINE', what: "the line's colours kept by the wrong tone", at: [[G, 'const tone = (star - 0.05) | 0;', 'const tone = star | 0;']] },
+  { n: 25, red: 'LINE', what: "life's lights laid over the warm band", at: [[G, 'if (manmade && mu < 0) {\n              // (Life', 'if (manmade && mu < 0) {\n              if (mu < NIGHT_FROM) c = nightOn(c, biome, star, mu);\n              if (dusky && mu > -DUSK_HALF) c = duskOn(c, mu);\n              if (lfp < 0) lfp = lightFp(s00, GW);\n              c = lightsOn(c, biome, s00, fu, fv, lfp);\n            } else if (manmade && mu < 0) {\n              // (Life']] },
   { n: 22, red: 'SPARED', what: 'ground left out that no cloud covers', at: [[G, 'BAYER[(x & 3) + by] + 1e-6) over |= bit;', 'BAYER[(x & 3) + by] - 0.3) over |= bit;']] },
   { n: 23, red: 'SPARED', what: 'kinds taken for alike that are not', at: [[G, 'if (same) LIKE[b] = a;', 'LIKE[b] = a;']] },
   { n: 10, red: 'GROUND', what: 'the switch moves the hills', at: [['planet.ts', 'if (world.eight) scaleEight(world);', 'if (world.eight && !world.read) scaleEight(world);']] },
@@ -62,9 +65,11 @@ const PLANTS = [
 /** Everything the ground leaves out or looks up for speed, done the long way: what SPARED holds the picture to. */
 const LONG = [
   [G, 'const FINE_LEAST = 0.25;', 'const FINE_LEAST = 99;'], [G, 'const FINE_LEAST_HIGH = 0.16;', 'const FINE_LEAST_HIGH = 99;'], [G, 'if (same) LIKE[b] = a;', ''], [G, 'if (same) LIKE_DARK[b] = a;', ''],
-  [G, 'if (hidden && SN <= 4 && (', 'if (hidden && SN <= 0 && ('], [G, 'const CLUMP_NEAR = 0.11;', 'const CLUMP_NEAR = 99;'], [G, 'const DUSK_STEPS = 1000;', 'const DUSK_STEPS = 1e9;'],
+  [G, 'if (hidden && SN <= 4 && (', 'if (hidden && SN <= 0 && ('], [G, 'const CLUMP_NEAR = 0.11;', 'const CLUMP_NEAR = 99;'], [G, 'const DUSK_STEPS = 4000;', 'const DUSK_STEPS = 1e9;'],
   [G, 'const cloudNear = (g: Weather, detail: Float32Array, x: number, y: number, z: number, sunLon: number, drift: number, whole: boolean): number =>\n  cloudOver(g, detail, angleOf(y, Math.sqrt(x * x + z * z)), angleOf(z, x),', 'const cloudNear = (g: Weather, detail: Float32Array, x: number, y: number, z: number, sunLon: number, drift: number, whole: boolean): number =>\n  cloudOver(g, detail, Math.asin(y), Math.atan2(z, x),'],
 ];
+/** The line into night with every cell worked out by itself, its lights under the warm band. */
+const EACH = [[G, 'if (manmade && mu < 0) {\n              // (Life', 'if (mu < DAY_LEAST) {\n              // (Life'], [G, 'c = lightsOn(c, biome, s00, fu, fv, lfp);\n              if (dusky', 'if (mu < 0) c = lightsOn(c, biome, s00, fu, fv, lfp);\n              if (dusky']];
 const PLANT = Number(process.env.READABLE_PLANT ?? 0);
 
 if (process.argv.includes('--plants')) {
@@ -93,7 +98,7 @@ if (process.argv.includes('--plants')) {
   let failed = 0;
   const claim = (name, ok, said) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(7)} ${said}`); if (!ok) failed += 1; };
   const wants = (name) => only === undefined || only === name;
-  for (const p of [...PLANTS, { n: 'LONG', at: LONG }]) for (const [file, from] of p.at) if (!text(path.join(TERRAIN, file)).includes(from)) claim('AIMED', false, `plant ${p.n}: its text is gone from ${file}: ${from.slice(0, 60)}`);
+  for (const p of [...PLANTS, { n: 'LONG', at: [...LONG, ...EACH] }]) for (const [file, from] of p.at) if (!text(path.join(TERRAIN, file)).includes(from)) claim('AIMED', false, `plant ${p.n}: its text is gone from ${file}: ${from.slice(0, 60)}`);
   if (failed === 0) claim('AIMED', true, `${PLANTS.length} plants, each text in its file`);
   const L = load({ plants: PLANTS.find((p) => p.n === PLANT)?.at ?? [] });
   const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
@@ -341,6 +346,16 @@ if (process.argv.includes('--plants')) {
     const full = (g, n) => (n < 1 ? { ...g, cloud: g.cloud.map(() => 0.1) } : { ...g, cloud: g.cloud.map(() => 0.9) });
     fly(L, { kind: 'temperate', path: 'still', away: 1.3, frames: 2, speed: 0, W: 240, H: 135, sky: full }, (f) => { let n = 0; for (let i = 0; i < 2000; i += 1) if (f.probe.sCloud[i] > 0) n += 1; seen.push(n); });
     claim('STANDS', seen[1] > seen[0] + 200, `the clock standing, weather changed from little cloud to much is drawn at once: ${seen[0]} samples of cloud, then ${seen[1]}`);
+  }
+  if (wants('LINE')) {
+    const each = load({ plants: EACH });
+    let off = 0;
+    let lit = 0;
+    for (const lights of [false, true]) for (const [nth, away] of [[0, 1.012], [0, 1.04], [1, 1.012], [0, 1.4], [1, 1.4], [2, 1.4]]) {
+      const [a, b, bare] = [[L, lights], [each, lights], [each, false]].map(([one, on]) => { let got = null; fly(one, { kind: 'temperate', nth, away, sunHigh: -0.02, path: 'still', frames: 1, clouds: false, lights: on }, (f) => { got = f.px.slice(); }); return got; });
+      for (let i = 0; i < a.length; i += 1) { if (far(a[i], b[i]) > 1.5) off += 1; if (b[i] !== bare[i]) lit += 1; }
+    }
+    claim('LINE', off <= 5 && lit > 100, `along the line into night, ${off} cells of twelve pictures another colour than each worked out by itself (5 at most; ${lit} cells of life's lights in them)`);
   }
   if (wants('SPARED')) {
     // (What is left out or looked up for speed: the picture against the same one worked out the long way.)
