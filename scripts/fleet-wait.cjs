@@ -16,6 +16,8 @@ function github({ repo, token, fetch = globalThis.fetch, sleep, now = Date.now, 
   let left = null;
   let warned = false;
   let held = 0; // no asking before this moment: GitHub said to stop
+  let denied = false; // GitHub will not take the sign-in: waiting longer changes nothing
+  const drop = (response) => response.body?.cancel().catch(() => {}); // an unread answer keeps its connection busy
 
   function note(response) {
     const remaining = response.headers.get('x-ratelimit-remaining');
@@ -38,13 +40,22 @@ function github({ repo, token, fetch = globalThis.fetch, sleep, now = Date.now, 
         });
         note(response);
         // A log lives on another host, behind an address that is its own pass: the sign-in does not travel there.
-        if (response.status >= 300 && response.status < 400) response = await fetch(response.headers.get('location'), { signal: AbortSignal.timeout(timeoutMs) });
+        if (response.status >= 300 && response.status < 400) {
+          await drop(response);
+          response = await fetch(response.headers.get('location'), { signal: AbortSignal.timeout(timeoutMs) });
+        }
         if (response.ok) return text ? await response.text() : await response.json();
         if (response.status === 429 || (response.status === 403 && (left === 0 || response.headers.get('retry-after')))) {
           const reset = Number(response.headers.get('x-ratelimit-reset')) * 1000;
           const wait = Number(response.headers.get('retry-after')) * 1000 || Math.max(0, reset - now()) || 60000;
           held = now() + Math.min(wait, 300000);
           say(`fleet: GitHub says to stop asking for a while (${response.status})`);
+          await drop(response);
+          return null;
+        }
+        await drop(response);
+        if (response.status === 401 || response.status === 403) {
+          denied = true;
           return null;
         }
       } catch { /* no connection, or no answer in time: again */ }
@@ -58,13 +69,14 @@ function github({ repo, token, fetch = globalThis.fetch, sleep, now = Date.now, 
     return Math.max(usual, held - now());
   }
 
-  return { ask, pause };
+  return { ask, pause, denied: () => denied };
 }
 
 /**
  * Waits for the run that the push of `branch` started. The jobs are asked for only once the run is over, or time is up.
- * Returns { run, list, reached, lost }: `run` null when none was found, `reached` false when GitHub never answered, `lost`
- * true when time ran out without a word from GitHub for two minutes, so that how the run went is not known.
+ * Returns { run, list, reached, lost, denied }: `run` null when none was found, `reached` false when GitHub never answered,
+ * `lost` true when time ran out and how the run went is not known (no word for two minutes, or its jobs could not be read),
+ * `denied` true when GitHub would not take the sign-in.
  */
 async function waitForRun({ gh, branch, minutes, sleep, now = Date.now }) {
   const began = now();
@@ -82,8 +94,10 @@ async function waitForRun({ gh, branch, minutes, sleep, now = Date.now }) {
   };
   const jobsOf = async () => (await look(`actions/runs/${run.id}/jobs?per_page=100`))?.jobs ?? null;
 
-  while (now() < deadline) {
-    await sleep(run ? gh.pause(now() - began) : Math.min(10000, gh.pause(0)));
+  while (now() < deadline && !gh.denied()) {
+    // The run is looked for a little sooner, unless GitHub or the few requests left say otherwise.
+    const rest = gh.pause(run ? now() - began : 0);
+    await sleep(run || rest > 20000 ? rest : 10000);
     if (!run) {
       const found = await look(`actions/runs?branch=${encodeURIComponent(branch)}&per_page=1`);
       run = found?.workflow_runs?.[0] ?? null;
@@ -94,10 +108,11 @@ async function waitForRun({ gh, branch, minutes, sleep, now = Date.now }) {
     const state = await look(`actions/runs/${run.id}`);
     if (!state || state.status !== 'completed') continue;
     const list = await jobsOf();
-    if (list && list.every((job) => job.status === 'completed')) return { run, list, reached: true, lost: false };
+    if (list && list.every((job) => job.status === 'completed')) return { run, list, reached: true, lost: false, denied: false };
   }
-  const list = run ? await jobsOf() : null;
-  return { run, list: list ?? [], reached: answered !== null, lost: heard === null || now() - heard > 120000 };
+  const list = run && !gh.denied() ? await jobsOf() : null;
+  const lost = (run !== null && list === null) || heard === null || now() - heard > 120000;
+  return { run, list: list ?? [], reached: answered !== null, lost, denied: gh.denied() };
 }
 
 module.exports = { github, waitForRun, FEW_LEFT };

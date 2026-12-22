@@ -108,16 +108,19 @@ const pushed = spawnSync('git', ['push', '-q', 'origin', `${sha}:refs/heads/${br
 if (pushed.status !== 0) refuse(`the push was refused: ${pushed.stderr.trim().slice(0, 400)}`);
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const giveUp = (why) => { console.error(`fleet: NOT RUN: ${why}`); process.exitCode = 2; };
 const gh = github({ repo: REPO, token, sleep });
 
 (async () => {
 const began = Date.now();
 console.log(`fleet: ${plan.length} job(s) on ${os} for ${group} (${git(['rev-parse', '--short', 'HEAD'])} + changes)`);
-const { run, list, reached, lost } = await waitForRun({ gh, branch, minutes, sleep });
+const { run, list, reached, lost, denied } = await waitForRun({ gh, branch, minutes, sleep });
 spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${branch}`], { encoding: 'utf8' });
-if (!run) refuse(reached ? 'GitHub never started the run (see the Actions page)' : 'GitHub could not be reached: what the run did is not known (see the Actions page)');
-// Not red: nothing is known about it.
-if (lost) refuse(`GitHub could not be reached: what the run did is not known  ${run.html_url}`);
+// From here on no process.exit: after a fetch it can crash Node on Windows, with a code of its own. Not red either:
+// nothing is known about the run.
+if (denied) return giveUp(`GitHub refused the sign-in (gh auth status says why): what the run did is not known  ${run?.html_url ?? ''}`);
+if (!run) return giveUp(reached ? 'GitHub never started the run (see the Actions page)' : 'GitHub could not be reached: what the run did is not known (see the Actions page)');
+if (lost) return giveUp(`GitHub could not be reached: what the run did is not known  ${run.html_url}`);
 
 const out = join(ROOT, 'Temp', 'fleet', branch.slice(6));
 mkdirSync(out, { recursive: true });
@@ -141,5 +144,5 @@ for (const job of real) {
 if (existsSync(out)) writeFileSync(join(out, 'run.json'), JSON.stringify({ url: run.html_url, sha, jobs: real.map((job) => ({ name: job.name, conclusion: job.conclusion, seconds: secs(job) })) }, null, 1));
 sayHome();
 console.log(`fleet: ${real.length - bad >= 0 ? plan.length - bad : 0} of ${plan.length} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
-process.exit(bad === 0 ? 0 : 1);
-})().catch((error) => refuse(`the waiting failed: ${error.message}`));
+process.exitCode = bad === 0 ? 0 : 1;
+})().catch((error) => giveUp(`the waiting failed: ${error.message}`));

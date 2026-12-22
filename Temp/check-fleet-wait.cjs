@@ -111,10 +111,31 @@ const gaps = (times) => times.slice(1).map((time, i) => time - times[i]);
     assert.ok(!w.said.join('\n').includes(TOKEN));
   });
 
+  await claim('an ended run whose jobs could never be read is "not known", not failed', async () => {
+    const w = world({ ends: 30000, answer: (url) => (url.includes('/jobs?') ? { status: 502 } : null) });
+    const out = await w.wait(1);
+    assert.deepEqual([out.run.id, out.list, out.lost], [7, [], true]);
+  });
+
+  await claim('a refused sign-in ends the wait at once, and says so', async () => {
+    const w = world({ answer: () => ({ status: 401 }) });
+    const out = await w.wait();
+    assert.deepEqual([out.run, out.denied, w.calls.length], [null, true, 1]);
+  });
+
+  await claim('told to stop asking before the run is found: it holds off then too', async () => {
+    let refused = false;
+    const w = world({ answer: () => (!refused ? ((refused = true), { status: 429, headers: { 'retry-after': '240' } }) : null) });
+    await w.wait();
+    assert.ok(w.calls[1].t - w.calls[0].t >= 240000, `asked again after ${w.calls[1].t - w.calls[0].t}`);
+  });
+
   claim('fleet.cjs starts `gh` for the sign-in alone, and ends "not known" as not run (exit 2)', () => {
     const fleet = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'fleet.cjs'), 'utf8');
     assert.deepEqual(fleet.match(/spawnSync\('gh', \[[^\]]*\]/g), ["spawnSync('gh', ['auth', 'token']"]);
-    assert.match(fleet, /if \(lost\) refuse\(/);
+    assert.match(fleet, /if \(lost\) return giveUp\(/);
+    assert.match(fleet, /process\.exitCode = 2/);
+    assert.doesNotMatch(fleet.slice(fleet.indexOf('await waitForRun(')), /process\.exit\(|\brefuse\(/, 'nothing exits outright after a fetch');
     assert.doesNotMatch(fleet, /console\.\w+\([^\n]*\btoken\b|\$\{token\}/);
   });
 
