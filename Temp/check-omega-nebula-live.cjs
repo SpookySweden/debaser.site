@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -13,7 +13,9 @@ const PLANTS = {
   wait: [LIVE, "    if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;", "    if (v !== round && v.shown === null) return false;\n    if (v.shown === null || v.risen <= 0) continue;"],
   own: [LIVE, '(Math.floor(tick / ahead) + 1) * ahead;', 'tick + ahead;'],
   still: [LIVE, 'if (want >= 1) newer(v, b);', 'pair.part = want;'],
-  twice: [LIVE, '? 1 - round.risen : 1;', '? 1 : 1;'],
+  twice: [LIVE, 'const part = (end - least) / 256;', 'const part = 1;'],
+  double: [LIVE, 'const [least, end] = v === round ? [0, 256] : leftBy(round, v.members[0].stood.name);', 'const [least, end] = [0, 256];'],
+  busy: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'hushed = msg.on;', ''],
   lost: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'if (looks.size + makes.size + deals.size === 0) end();\n    else rest();', 'end();'],
   holes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const keeps = 256 - (second >>> 24);', 'const keeps = veil === 0 ? 256 : 0;'],
   stale: [LIVE, 'return c === undefined ? 1 : Math.min(1, lightAt(c.off) / lightAt(shot.off));', 'return 1;'],
@@ -117,6 +119,14 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, y: 0, z: -205 }; p.settle();
   const all = () => { let sum = 0; for (let y = 5; y < H; y += 6) for (let x = 5; x < W; x += 6) sum += p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 900); return sum; };
   p.camera = { ...p.camera, z: -190 }; let least = Infinity; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); least = Math.min(least, all()); } const then = all(); ok(p.Y.NEBULAE_SEEN.within === 1 && least > then * 0.9, `as a cloud becomes the sky round you, the suns behind it keep at the least ${((100 * least) / then).toFixed(0)}% of what they have after`);
+}
+{ // Come into a bright cloud from its skin: while one picture of it gives way to the other it is never brighter than before or after.
+  const p = on(); p.camera = { ...p.camera, y: 0, z: -205 }; p.settle(); const light = () => p.px.reduce((n, c) => n + (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), 0);
+  const before = light(); p.camera = { ...p.camera, z: -190 }; let most = 0; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); most = Math.max(most, light()); } const after = light(); ok(p.Y.NEBULAE_SEEN.within === 1 && most < Math.max(before, after) * 1.12, `as a cloud becomes the sky round you it is at the most ${((100 * most) / Math.max(before, after)).toFixed(0)}% as bright as before or after`);
+}
+{ // The making rests while it is told to, and goes on after.
+  const p = on(), said = [], h = p.HP.makeHelper((m) => said.push(m.type), () => 0); h.take({ type: 'make', id: 1, block: { name: 'q', side: 16, making: p.stood[0].making } }); h.take({ type: 'hush', on: true }); const idle = !h.more(); for (let k = 0; k < 50; k += 1) h.goOn(); const none = said.length; h.take({ type: 'hush', on: false }); for (let k = 0; k < 400 && h.more(); k += 1) h.goOn();
+  ok(idle && none === 0 && said.join() === 'made', `told to rest, the helper makes nothing (${none} made), and then goes on (${said.join()})`);
 }
 { // A sun behind the dust is dimmed by it, one before it is not.
   const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, z: -420, y: 0 }; p.settle();

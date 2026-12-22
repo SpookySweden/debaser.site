@@ -70,8 +70,9 @@ const MOST = { outside: 320, within: 100 };
 const OUT = { fine: 1.4, round: 4, rough: 9 };
 /** Asked and not answered, at the most, of what can't wait: one being looked at, one to go on with. */
 const ASKED = 2;
-/** What can wait (a finer one, the next tick) waits so many times as long as the last look took: a small machine draws its own pictures more slowly while its helper is at work, so the helper rests more than it works. */
+/** What can wait (a finer one, the next tick) waits so many times as long as the last look took: a small machine draws its own pictures more slowly while its helper is at work, so the helper rests more than it works; and as you fly, when a picture costs the most, longer. */
 const REST = 3;
+const REST_FLYING = 6;
 /** A need from here on can't wait. */
 const AT_ONCE = 40;
 /** While the sky stands still (moves by less than `still` cells a picture) its rows are gone over in four turns; by less than `moved` in three, up to `more` in two, and past that every other row stands for two. */
@@ -241,6 +242,20 @@ function thinned(shot: Shot, clouds: ReadonlyMap<string, Cloud>): number {
   return c === undefined ? 1 : Math.min(1, lightAt(c.off) / lightAt(shot.off));
 }
 
+/**
+ * Which cells (their own `WHICH`, 0 to 256: from, to) are left to a cloud's own picture while the sky round you shows it too: those the round one does
+ * not fill with it. So one goes over into the other, and no cell ever has the cloud twice.
+ */
+function leftBy(round: View, name: string): [number, number] {
+  if (round.shown === null || round.risen <= 0) return [0, 256];
+  const most = 256 * round.risen;
+  const between = round.old === null ? most : most * round.swapped;
+  const now = round.shown.a.names.includes(name);
+  const was = round.old !== null && round.old.a.names.includes(name);
+  if (now) return [was ? most : between, 256];
+  return was ? [0, between] : [0, 256];
+}
+
 /** Whether a view shows a cloud wholly: it is in its picture, and in the older one still going out. */
 const holds = (v: View, name: string): boolean => v.shown !== null && v.risen >= 1 && v.shown.a.names.includes(name) && (v.old === null || v.old.a.names.includes(name));
 
@@ -259,6 +274,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   if (held === null || held.sky !== sky) {
     held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0, sheet: new Int32Array(0), wide: 0, row: 0, was: { ...camera }, swing: 0, flies: false, dusty: [] };
     restTill = 0;
+    thread.hush(false);
   }
   const { clouds, round } = held;
   // (A tab that slept: no time went by.)
@@ -329,7 +345,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   Object.assign(held, { wide: w, swing, was: { ...camera }, row: (held.row + 1) % turns });
   const { sheet } = held;
   const flies = whole && swing + slide > ROWS.more;
-  held.flies = flies && dt > 0;
+  if (held.flies !== (flies && dt > 0)) {
+    held.flies = !held.flies;
+    thread.hush(held.flies);
+  }
   const [first, every] = flies ? [0, 2] : whole ? [0, 1] : [held.row, turns];
   for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
   for (const v of views) {
@@ -337,9 +356,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;
     drawn += 1;
     const from = v === round ? { ...camera, x: 0, y: 0, z: 0 } : v.members[0].e;
-    const most = 256 * v.risen;
-    const between = v.old === null ? most : most * v.swapped;
-    cells += layPair(sheet, w, h, from, v.shown, 0, between * thinned(v.shown.a, clouds), first, every);
+    const [least, end] = v === round ? [0, 256] : leftBy(round, v.members[0].stood.name);
+    const most = least + (end - least) * v.risen;
+    const between = v.old === null ? most : least + (most - least) * v.swapped;
+    cells += layPair(sheet, w, h, from, v.shown, least, least + (between - least) * thinned(v.shown.a, clouds), first, every);
     if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, between + (most - between) * thinned(v.old.a, clouds), first, every);
   }
   if (flies) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
@@ -360,7 +380,8 @@ function dustyNow(views: readonly View[], round: View, camera: Camera, w: number
     const c = held.clouds.get(v.shown.a.near);
     if (c === undefined || (v !== round && !c.ahead)) continue;
     const { stood, e } = c;
-    const part = v !== round && (round.shown?.a.names.includes(stood.name) ?? false) ? 1 - round.risen : 1;
+    const [least, end] = v === round ? [0, 256] : leftBy(round, stood.name);
+    const part = (end - least) / 256;
     if (part <= 0) continue;
     const off = Math.hypot(stood.x - camera.x, stood.y - camera.y, stood.z - camera.z);
     const ahead = -(e.x * e.fx + e.y * e.fy + e.z * e.fz);
@@ -532,7 +553,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
     NEBULAE_SEEN.looks += 1;
     if (held !== null && held === mine) {
       const long = Math.max(0, Math.min(6, held.at - from));
-      restTill = held.at + long * REST;
+      restTill = held.at + long * (held.flies ? REST_FLYING : REST);
       v.took += (long - v.took) * 0.5;
     }
     shot.tiles = tiles;

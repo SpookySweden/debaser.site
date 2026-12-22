@@ -3,7 +3,7 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const run = (check, ...args) => spawnSync(process.execPath, [path.join(__dirname, '..', check), ...args], { encoding: 'utf8' });
 let bad = 0;
-for (const [check, plants] of [['check-omega-nebulae.cjs', ['light', 'shadow', 'early', 'lives', 'gas', 'rolled', 'short', 'flood', 'smother', 'near']], ['check-omega-nebula-live.cjs', ['jump', 'wait', 'own', 'still', 'frame', 'stale', 'undimmed', 'twice', 'lost', 'holes']]]) {
+for (const [check, plants] of [['check-omega-nebulae.cjs', ['light', 'shadow', 'early', 'lives', 'gas', 'rolled', 'short', 'flood', 'smother', 'near']], ['check-omega-nebula-live.cjs', ['jump', 'wait', 'own', 'still', 'frame', 'stale', 'undimmed', 'twice', 'lost', 'holes', 'double', 'busy']]]) {
   if (run(check).status !== 0) { bad += 1; console.log(`FAIL ${check} is red by itself`); }
   for (const plant of plants) { const r = run(check, '--plant', plant), red = r.stdout.split('\n').find((l) => l.startsWith('FAIL')); if (r.status !== 1 || red === undefined) bad += 1; console.log(`${red === undefined ? 'FAIL not seen' : 'ok   seen red'}: ${plant}: ${(red ?? r.stderr.split('\n').find((l) => /rror/.test(l)) ?? '').slice(0, 170)}`); }
 }

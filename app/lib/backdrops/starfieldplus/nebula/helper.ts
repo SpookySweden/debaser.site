@@ -4,6 +4,7 @@
  *
  *   - `deal`: which clouds a galaxy will ever have, where and when (`cyclical/nebula-deal.ts`): once a galaxy;
  *   - `make`: a cloud's block, a piece at a time between other work, so a long one keeps no picture waiting;
+ *   - `hush`: nothing is made meanwhile (you are flying);
  *   - `look`: a picture of one cloud or of several together, whose blocks are there (or small ones, made on the spot), at an age, from a place: done at once.
  *
  * The helper keeps the blocks, the last used last, up to `KEEP` bytes; one asked for again after that is made again. Messages and
@@ -28,6 +29,7 @@ export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 
 export type ToHelper =
   | { type: 'deal'; id: number; galaxy: Galaxy }
   | { type: 'make'; id: number; block: Block }
+  | { type: 'hush'; on: boolean }
   | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number };
 export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | { type: 'failed' };
 
@@ -44,6 +46,7 @@ type Kept = { block: Volume; bytes: number; lit: string };
 export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => void, now: () => number): { take(msg: ToHelper): void; more(): boolean; goOn(): void } {
   const kept = new Map<string, Kept>();
   const nameOf = (b: Block): string => `${b.name}/${b.side}`;
+  let hushed = false;
   const line: { id: number; block: Block; work: Generator<void, Volume, void> | null }[] = [];
   const put = (name: string, block: Volume): Kept => {
     const made = { block, bytes: block.cells.byteLength + block.straight.byteLength + block.lit.byteLength + block.bare.byteLength, lit: '' };
@@ -61,7 +64,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   /** Goes on with the making for so long (ms). */
   const goOn = (ms: number): void => {
     const job = line[0];
-    if (job === undefined) return;
+    if (job === undefined || hushed) return;
     const until = now() + ms;
     if (!kept.has(nameOf(job.block))) {
       job.work ??= making(job.block);
@@ -78,9 +81,13 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
     say({ type: 'made', id: job.id }, []);
   };
   return {
-    more: () => line.length > 0,
+    more: () => line.length > 0 && !hushed,
     goOn: () => goOn(PIECE),
     take(msg) {
+      if (msg.type === 'hush') {
+        hushed = msg.on;
+        return;
+      }
       if (msg.type === 'make') {
         line.push({ id: msg.id, block: msg.block, work: null });
         return;
@@ -126,6 +133,8 @@ export type Helper = {
   look(ask: Omit<Extract<ToHelper, { type: 'look' }>, 'type' | 'id'>, then: (tiles: Tile[]) => void): void;
   make(block: Block, then: () => void): void;
   deal(galaxy: Galaxy, then: (all: Standing[]) => void): void;
+  /** Lets the making rest, or go on. (Only told to a helper that is there.) */
+  hush(on: boolean): void;
   /** Ends it now; it starts again by itself when next asked. */
   end(): void;
 };
@@ -145,6 +154,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
   let heard = 0;
   /** (Judged from the last time the page itself was awake: a long sleep of the tab is no silence.) */
   let asked = 0;
+  let resting = false;
   const looks = new Map<number, (tiles: Tile[]) => void>();
   const makes = new Map<number, () => void>();
   const deals = new Map<number, (all: Standing[]) => void>();
@@ -222,6 +232,8 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
       const at = now();
       if (at - asked > 1000) heard = Math.max(heard, at);
       asked = at;
+      // (Told to rest with only making left: its silence is no fault.)
+      if (resting && looks.size + deals.size === 0) heard = at;
       if (!failed && looks.size + makes.size + deals.size > 0 && at - heard > silentMs) fail();
       return !failed;
     },
@@ -238,6 +250,10 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
     deal(galaxy, then) {
       const id = (next += 1);
       if (send({ type: 'deal', id, galaxy })) deals.set(id, then);
+    },
+    hush(on) {
+      resting = on;
+      if (worker !== null) send({ type: 'hush', on });
     },
     end,
   };
