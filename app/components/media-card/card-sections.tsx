@@ -23,6 +23,7 @@ import WebDownloadKey from '../WebDownloadKey';
 import { WebDiscussKey } from '../WebBridgeKeys';
 import WatchLaterKey, { OnWatchLater, TakeOutKey } from '../WatchLaterKey';
 import { LetterPlaylistKey } from '../WebRowKeys';
+import { cardNames } from '../../lib/web/card-words';
 import { startingEmbed } from '../../lib/web/row-addresses';
 import { AlsoOn, DATE_INK, embedReferrer, EMBED_SANDBOX, lengthOf, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type CardKind } from './card-parts';
 import MediaThumb from './MediaThumb';
@@ -154,23 +155,24 @@ ${item.description}` : item.title)} className="ml-1.5" />
  * the picture does not say what a thing is (an article, a paper, a book) its kind leads. No channel, no date: nothing is made up.
  */
 export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator: (name: string) => void; kindWord: string | null }) {
-  const { item, view, slot, source, reading, seriesCount, link, date, age } = m;
-  const from = reading ? (item.outlet ?? source) : source;
-  const searchable = item.creator && authorWords(item.creator) !== null;
+  const { item, view, slot, seriesCount, link, date, age } = m;
+  // The creator and the source come from the one rule the dock window's card reads too (lib/web/card-words.ts).
+  const { creator, from } = cardNames(item);
+  const searchable = creator !== null && authorWords(creator) !== null;
   const parts: ReactNode[] = [];
   if (kindWord !== null) parts.push(<span key="kind" className="min-w-0 truncate text-ink-quiet" data-card-kind>{kindWord}</span>);
-  if (item.creator) {
+  if (creator !== null) {
     parts.push(
       searchable ? (
-        <button key="who" type="button" onClick={() => onCreator(item.creator ?? '')} aria-label={`Search for more from ${item.creator}`} title={`More from ${item.creator}`} {...explain('Searches for more from this channel or author.', 'The search above fills in with their name.')} dir="auto" className="min-w-0 cursor-pointer truncate text-left font-media-text text-ink-quiet hover:underline max-sm:min-h-tap" data-card-creator>
-          {item.creator}
+        <button key="who" type="button" onClick={() => onCreator(creator)} aria-label={`Search for more from ${creator}`} title={`More from ${creator}`} {...explain('Searches for more from this channel or author.', 'The search above fills in with their name.')} dir="auto" className="min-w-0 cursor-pointer truncate text-left font-media-text text-ink-quiet hover:underline max-sm:min-h-tap" data-card-creator>
+          {creator}
         </button>
       ) : (
-        <span key="who" dir="auto" title={item.creator} className="min-w-0 truncate font-media-text text-ink-quiet" data-card-creator>{item.creator}</span>
+        <span key="who" dir="auto" title={creator} className="min-w-0 truncate font-media-text text-ink-quiet" data-card-creator>{creator}</span>
       ),
     );
   }
-  if (from.trim() !== '' && from !== kindWord) parts.push(<span key="from" className="min-w-0 max-w-[45%] truncate" data-card-source>{from}</span>);
+  if (from !== null) parts.push(<span key="from" className="min-w-0 max-w-[45%] truncate" data-card-source>{from}</span>);
   if (item.live) {
     parts.push(<span key="when" className="shrink-0 bg-acid px-1 font-bold text-ink-plate" data-live-mark>● LIVE</span>);
     if (item.signInToWatch === true && view !== 'grid') parts.push(<span key="signin" className="shrink-0 whitespace-nowrap border border-ink-plate px-1 font-bold text-ink" data-sign-in-mark>18+ · SIGN IN</span>);

@@ -216,6 +216,48 @@ long file or a failed log; `fm_summarise` for long text. Without those tools, or
 - End-of-turn reports start with what is now live (commit) in one line, then in plain English what Luke will see, how it
   was proved, and what wasn't. Never "should work".
 
+## The fleet, and never paying to wait (Luke, 2026-12-22: "we need to make sure that we are way more efficient this time ... focus on efficiency and achieving the goal more so than anything else"; the same day: "i want to ensure i use it all before the end of the week ... cut down on that in a way that also makes the actual quantity of work getting done way larger")
+**Test steps go to GitHub's own computers first.** The repo is public, so its Actions computers are free and unlimited:
+20 at once, 4 processors and 16 GB each, Linux or Windows, never paused by a game. Proved 2026-12-22: 588 checks,
+typecheck, lint, tokens and a full build, 19 of 19 jobs green in 508 s; three browser drives side by side in 166 s.
+- `node scripts/fleet.cjs <GROUP> --checks changed --shards 6 -- "npm run typecheck" "npm run lint" "npm run -s tokens" "npm run build && node Temp/check-build-trace.cjs"`
+  is the whole proof of a change, 2 to 5 minutes. On a COMMITTED sha with nothing uncommitted it is a clean copy, so it
+  counts as `verify:clean`. `--checks all --shards 15` is the whole suite, about 8 minutes.
+- Browser drives: `--os windows -- "node Temp/run-mock-drive.cjs scripts/drive-x.cjs"`, one job per drive, `--keep Temp/shots`
+  for its pictures. Chrome is there; there is no graphics card (software drawing), so OMEGA looks go to the gaming PC.
+- It sends HEAD plus changes to tracked files; a new file only when `--also` names it. **The branch and its logs are public**:
+  never a key, never Luke's data, never a visitor's. `scripts/fleet-home.json` names the checks that stay home, and why.
+- **What stays home, through heavy-step:** the database, the live site, `.env`, SERVER's own programs, speed verdicts, the
+  graphics card. Nothing else waits in the home queue.
+- 20 jobs is the account's limit: a lane asks for 6 shards, not 15, and only the train runs everything.
+
+**What waiting costs (measured on the week of 2026-12-18, main account).** Waiting itself is free. Coming back is not:
+every answer re-reads the whole conversation, and a conversation left alone too long is stored again at 40 times the price
+of a re-read. A session's stored conversation lasts an hour; **a helper agent's lasts 5 minutes**. So:
+1. **A helper agent (Agent or Workflow) never waits for a machine.** 166 times last week one waited 5 to 60 minutes and paid
+   to load its whole conversation again: 13.6% of the week. A helper reads, writes code or reviews, and hands back; the
+   session that started it runs the steps.
+2. **One wait is one call.** Start the step in the background and end the turn, or block once on its result. No loop of
+   looks, no `--who`, no `list_events`, no `tail` to see how it goes: 17% of the week went on answers that only waited.
+   Every background step carries its own time limit, so that a wait can't last for ever (one lane slept 2.5 h on 12-20).
+3. **One piece, one fresh session.** An answer in a conversation over 400k cost ten times one under 100k (35% of the week
+   went there). Hand over and start fresh at about 250k or when the piece is live, whichever comes first.
+4. **Don't wake a big session that has been idle over an hour for a small question** (4.6%): read its hand-over, and start a
+   fresh one from it.
+5. **No swarm for a status, a plan or a brief.** Rundowns, slates and plan checks by 6 to 12 agents took over a tenth of the
+   week. The coordinator reads the notes itself. Swarms are for writing code in separate files, or for reviewing it.
+6. **Builders are matched to what they own, not to a number.** 03:00 to 08:30Z on 12-19 took a third of the week while 30
+   steps queued for two machines, and three updates went out. With the fleet the limit is separate files, not machines.
+7. **Ship small.** A piece that is proved goes out alone, the same hour. Trains waited for their slowest passenger.
+8. **Red once is information, red twice is a stop.** 39% of all steps came back red. After a red, read the log and re-run
+   only what failed; no whole run until it is green.
+
+**Cloud sessions** (`start_session` with `target: "cloud"`; about 4 processors, 16 GB, their own machine each) take whole
+building lanes off SERVER; they use the weekly allowance like any other. Five of nine never pushed a branch on 2026-12-07, so
+each brief says: push your branch within 20 minutes and after every step, prove with the fleet's commands in your own copy
+(`npm ci`, then the checks by name), never push `main`. The coordinator looks at the branch once, at 30 minutes: nothing
+there means it is stopped and given to someone else.
+
 ## The heavy-step turn (ONE AT A TIME ON SERVER, 2026-11-27)
 **In one line** (moved from `.claude/rules/core.md`, "How to work", 2026-12-18; the rule to use the turn stays there):
 SERVER runs two at once while it has 6 GB of memory free, else one, plus light steps beside them; the PC takes its full

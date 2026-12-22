@@ -240,7 +240,9 @@ export async function readPaused(): Promise<boolean> {
   const db = getSupabaseBrowserClient();
   if (db === null) return mockPaused();
   if (!(await signedIn())) return false;
-  const { data } = await db.from('user_history_settings').select('paused').maybeSingle();
+  const { data, error } = await db.from('user_history_settings').select('paused').maybeSingle();
+  // A read that failed cannot say the history is running: it reads as paused (nothing is saved on a guess), as the Watch Later guard does.
+  if (error !== null) return true;
   return data?.paused === true;
 }
 

@@ -1,4 +1,4 @@
-import { neverBroughtIn, siteOfAddress, siteUnder, visitAddress } from './visit-address';
+import { hostOfAddress, neverBroughtIn, siteOfAddress, siteUnder, visitAddress } from './visit-address';
 import type { AddResult, SiteRule, Visit, VisitIn } from './types';
 
 /**
@@ -89,7 +89,8 @@ export function addLater(rows: readonly LaterRow[], lines: readonly { address: s
       result.refused += 1;
       continue;
     }
-    const site = siteOfAddress(address);
+    // The refusal and FORGET's delete read the host by ONE rule (hostOfAddress), so what is refused is exactly what a delete would take.
+    const site = hostOfAddress(address);
     if (rules.some((rule) => rule.rule === 'forget' && siteUnder(site, rule.site))) {
       result.refused += 1;
       continue;
@@ -105,7 +106,7 @@ export function addLater(rows: readonly LaterRow[], lines: readonly { address: s
 }
 
 /** FORGET THIS SITE takes that site's Watch Later lines too. */
-export const laterWithoutSite = (rows: readonly LaterRow[], site: string): LaterRow[] => rows.filter((row) => !siteUnder(siteOfAddress(row.address), site));
+export const laterWithoutSite = (rows: readonly LaterRow[], site: string): LaterRow[] => rows.filter((row) => !siteUnder(hostOfAddress(row.address), site));
 
 /** FORGET THIS SITE or DON'T LEARN FROM THIS SITE: the rule is kept, and for FORGET the site's lines (and its sub-sites') go. */
 export function setRule(state: VisitsState, siteName: string, rule: SiteRule['rule']): { state: VisitsState; gone: number } {

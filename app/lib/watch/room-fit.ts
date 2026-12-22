@@ -91,8 +91,21 @@ if (typeof window !== 'undefined') {
 
 let stepping: ReturnType<typeof setTimeout> | null = null;
 
+/**
+ * After a fit: the title line takes a second row for its keys in a narrow window and gives it back in a wider one (R1206-04,
+ * `use-title-rows.ts`), so what stands round the picture may be taller or shorter than when it was measured. Then it is fitted
+ * once more, from where it is, and the picture has its shape.
+ */
+function settle(aroundH: number): void {
+  requestAnimationFrame(() => {
+    if (handMoving() || stepping !== null || liveWindow(ROOM)?.restore !== null || fullscreenBox() !== null) return;
+    const again = roomFitTarget();
+    if (again !== null && Math.abs(again.aroundH - aroundH) >= 1) setWindowRect(ROOM, again.to);
+  });
+}
+
 /** Where the room window is drawn now and the box it should have for its picture's shape; null when there is nothing to fit. */
-export function roomFitTarget(): { from: WindowRect; to: WindowRect } | null {
+export function roomFitTarget(): { from: WindowRect; to: WindowRect; aroundH: number } | null {
   const element = document.querySelector<HTMLElement>(ROOM_ELEMENT);
   if (picture === null || element === null) return null;
   const outer = element.getBoundingClientRect();
@@ -129,6 +142,7 @@ export function roomFitTarget(): { from: WindowRect; to: WindowRect } | null {
   return {
     from: { x: outer.left, y: outer.top, w: outer.width, h: outer.height },
     to: { x, y: outer.top, w, h },
+    aroundH,
   };
 }
 
@@ -179,6 +193,7 @@ export function fitRoom(auto = false): void {
       h: from.h + (target.h - from.h) * share,
     });
     stepping = index < steps ? setTimeout(() => step(index + 1), STEP_MS) : null;
+    if (index === steps) settle(fit.aroundH);
   };
   step(1);
 }

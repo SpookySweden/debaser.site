@@ -332,6 +332,8 @@ async function openRoom(page) {
 
   console.log('1. your own music, no room');
   await playSong(page);
+  // The prompt's dashed space for the missing bar (step 4) is still closing for a moment after PLAY NOW: measure once it has.
+  await waitFor(async () => { const x = await foot(page); return x !== null && x.personal !== null && x.personal.width > 1300 ? x : null; }, 30);
   let f = await foot(page);
   check(f !== null && f.bars === 'personal', 'one bar on the foot', JSON.stringify(f?.bars));
   check(f !== null && f.personal !== null && f.personal.width > 1300, 'it runs the full width', String(f?.personal?.width));

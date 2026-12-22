@@ -3,6 +3,7 @@ import { getSupabaseBrowserClient } from '../../supabase/client';
 import { HISTORY_DATA_SOURCE } from '../repository';
 import type { SavedLine } from './takeout-visits';
 import { CHUNK, HistoryPaused, MOST_LINES, type AddResult, type BroughtSource, type SiteRule, type Visit, type VisitIn } from './types';
+import { eraseLaterUnder, pausedOrUnknown, type LaterErase } from './account-guards';
 import { addLater, addVisits, EMPTY_STATE, laterWithoutSite, setRule as setRuleIn, type LaterRow, type VisitsState } from './visits-core';
 
 /**
@@ -23,9 +24,12 @@ export type VisitsRepository = {
   erase(source: BroughtSource | null): Promise<boolean>;
   rules(): Promise<SiteRule[]>;
   /** FORGET or DON'T LEARN: how many lines went, or null if it could not be done. */
-  setRule(site: string, rule: SiteRule['rule']): Promise<number | null>;
+  setRule(site: string, rule: SiteRule['rule']): Promise<RuleDone | null>;
   clearRule(site: string): Promise<boolean>;
 };
+
+/** FORGET / DON'T LEARN done: the log lines the rule's own delete took, and what happened to the Watch Later lines (FORGET only). */
+export type RuleDone = { gone: number; later: LaterErase };
 
 export { HistoryPaused };
 
@@ -72,14 +76,14 @@ export const readMockRules = (): SiteRule[] => readState().rules;
 function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
   return {
     async add(lines) {
-      if (await paused()) throw new HistoryPaused('history is paused');
+      if (await paused().catch(() => true)) throw new HistoryPaused('history is paused');
       const { state, result } = addVisits(readState(), lines, Date.now());
       if (!keep(state)) throw new Error('could not keep');
       return result;
     },
     async addSaved(lines) {
-      // Like the watches: a paused history takes nothing, and a forgotten site is never taken again.
-      if (await paused()) throw new HistoryPaused('history is paused');
+      // Like the watches: a paused history takes nothing (one that cannot be read counts as paused), and a forgotten site is never taken again.
+      if (await paused().catch(() => true)) throw new HistoryPaused('history is paused');
       const { rows, result } = addLater(readLater(), lines, readState().rules);
       window.localStorage.setItem(MOCK_LATER, JSON.stringify(rows));
       return result;
@@ -107,8 +111,16 @@ function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
     async setRule(site, rule) {
       try {
         const { state, gone } = setRuleIn(readState(), site, rule);
-        if (rule === 'forget') window.localStorage.setItem(MOCK_LATER, JSON.stringify(laterWithoutSite(readLater(), state.rules[state.rules.length - 1].site)));
-        return keep(state) ? gone : null;
+        // The rule and the log first; Watch Later only once that is kept (both or neither).
+        if (!keep(state)) return null;
+        let later = 0;
+        if (rule === 'forget') {
+          const before = readLater();
+          const after = laterWithoutSite(before, state.rules[state.rules.length - 1].site);
+          window.localStorage.setItem(MOCK_LATER, JSON.stringify(after));
+          later = before.length - after.length;
+        }
+        return { gone, later: { gone: later, left: 0, incomplete: false } };
       } catch {
         return null;
       }
@@ -161,8 +173,9 @@ function createSupabaseVisits(client: SupabaseClient, paused: () => Promise<bool
       const { data } = await client.auth.getSession();
       const person = data.session?.user.id;
       if (!person) throw new Error('sign in first');
-      // The table has no pause or site rule of its own, so both are kept here, before anything is written.
-      if (await paused()) throw new HistoryPaused('history is paused');
+      // The table has no pause or site rule of its own, so both are kept here, before anything is written. Both reads fail closed: the
+      // injected one (the site's own pause) and one made here from the database itself; either one saying "paused" or "cannot tell" stops it.
+      if ((await paused().catch(() => true)) || (await pausedOrUnknown(client))) throw new HistoryPaused('history is paused');
       const { data: ruled, error: ruleError } = await client.from('user_site_rules').select('site, rule').eq('rule', 'forget');
       if (ruleError !== null) throw new Error('could not keep');
       const rules = (ruled ?? []).map((row) => ({ site: String(row.site), rule: 'forget' }) as SiteRule);
@@ -229,16 +242,20 @@ function createSupabaseVisits(client: SupabaseClient, paused: () => Promise<bool
     async setRule(site, rule) {
       const { data, error } = await client.rpc('user_site_rule_set', { p_site: site, p_rule: rule });
       if (error !== null) return null;
+      // The rule is saved and the log lines erased by now; what Watch Later does next is reported, never turned into a plain failure.
+      const done: RuleDone = { gone: Number(data ?? 0), later: { gone: 0, left: 0, incomplete: false } };
       if (rule === 'forget') {
-        // The rule's own delete covers the lines in the log only; the member may delete their own Watch Later rows.
+        // The rule's own delete covers the lines in the log only; the member may delete their own Watch Later rows, picked by HOST.
         const name = site.trim().toLowerCase().replace(/^www\./, '');
         if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) {
           const { data: session } = await client.auth.getSession();
           const person = session.session?.user.id;
-          if (person) await client.from('watch_later').delete().eq('person', person).or(`address.like.https://${name}/*,address.like.https://*.${name}/*`);
+          if (person) {
+            done.later = await eraseLaterUnder(client, person, name);
+          }
         }
       }
-      return Number(data ?? 0);
+      return done;
     },
     async clearRule(site) {
       const { data } = await client.auth.getSession();

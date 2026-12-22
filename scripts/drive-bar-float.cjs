@@ -350,6 +350,8 @@ async function dragEdge(page, name, edge, dx) {
   page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   if (THEME !== null) await context.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
 
+  const GAPS = args.includes('--gaps');
+  if (!GAPS) {
   console.log('F1. both bars, then FLOAT on PERSONAL');
   await playSong(page);
   await openRoom(page);
@@ -670,6 +672,113 @@ async function dragEdge(page, name, edge, dx) {
     await lctx.close();
   }
 
+  }
+  console.log('F12. S4: a lone PERSONAL bar with a video on its screen keeps the video parts when it floats');
+  {
+    const vctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await vctx.addInitScript(seed, items);
+    await vctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+    if (THEME !== null) await vctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+    const one = await vctx.newPage();
+    one.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+    await playSong(one);
+    await one.click('[data-bar-drop="music"] [aria-label="Pause"], [data-bar-drop="music"] [data-bar-key="play"], [data-bar-drop="music"] button:has-text("Playing")').catch(() => undefined);
+    await waitFor(async () => (await music(one)).paused === true);
+    await one.goto(`${BASE}/files?kind=video`, { waitUntil: 'domcontentloaded' }).catch(() => undefined);
+    await sleep(1500);
+    await dismissAsks(one);
+    const send = one.locator('li.rule-pixel:has-text("A Driven Video") [data-bar-send]').first();
+    for (let n = 0; n < 6 && (await send.count()) === 0; n += 1) {
+      await one.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('[+]') && b.getAttribute('aria-expanded') !== 'true')?.click());
+      await sleep(1500);
+    }
+    await send.evaluate((n) => n.click());
+    await one.waitForSelector('[data-bar-prompt] [data-bar-prompt-key="play-now"]', { timeout: 15000 });
+    await one.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
+    await one.waitForSelector('[data-personal-screen-key]', { timeout: 20000 });
+    await sleep(1200);
+    // The page was loaded afresh, so the song is not playing: the video holds the bar's display.
+    const words = () => barWords(one);
+    const video = () => one.evaluate(() => { const v = [...document.querySelectorAll('video')].find((n) => n.closest('[data-floating-player]') !== null); return v ? { paused: v.paused, ended: v.ended } : null; });
+    check((await words()).includes('A Driven Video') && !(await words()).includes('YOUR ROOM'), 'docked: the display names the video, and does not call it your room\'s', await words());
+    await one.click('[data-bar-slot="personal"] [data-bar-float-key]');
+    await sleep(900);
+    check((await slotInfo(one, 'personal'))?.floating === true, 'PERSONAL floats');
+    check((await words()).includes('A Driven Video'), 'floating: the display still names the video', await words());
+    check((await one.locator('[data-bar-slot="personal"] [data-player-tv]').count()) === 1, 'and the little TV is still there');
+    const over = await one.evaluate(() => {
+      const slot = document.querySelector('[data-bar-slot="personal"]');
+      const tv = [...slot.querySelectorAll('[data-player-tv], [data-player-tv] [data-tv-block]')].map((n) => n.getBoundingClientRect());
+      return [...slot.querySelectorAll('[data-bar-body] button')].filter((key) => { const k = key.getBoundingClientRect(); return tv.some((t) => Math.min(t.right, k.right) - Math.max(t.left, k.left) > 2 && Math.min(t.bottom, k.bottom) - Math.max(t.top, k.top) > 2); }).map((key) => key.getAttribute('aria-label') ?? key.textContent.trim());
+    });
+    check(over.length === 0, 'and the TV stands on none of the bar\'s keys', JSON.stringify(over));
+    await one.evaluate(() => { const v = [...document.querySelectorAll('video')].find((n) => n.closest('[data-floating-player]') !== null); if (v) { v.loop = true; void v.play(); } });
+    await sleep(600);
+    await one.click('[data-bar-slot="personal"] [data-bar-key="play"]');
+    await sleep(700);
+    check((await video())?.paused === true && (await music(one)).paused === true, 'its play key pauses the VIDEO, and starts no song', JSON.stringify(await video()));
+    await one.click('[data-bar-slot="personal"] [data-bar-key="play"]');
+    await sleep(700);
+    check((await video())?.paused === false, 'and plays it again', JSON.stringify(await video()));
+    await shot(one, 'float-8-video-floating.png');
+    await one.close();
+    await vctx.close();
+  }
+
+  console.log('F13. S5: UP NEXT stands beside a floating PERSONAL bar, never over it or the dock');
+  {
+    const uctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    // UP NEXT offers songs after a song, so there have to be other songs to offer.
+    await uctx.addInitScript(seed, [...items, mk('drive-sound-b', 'audio', 'audio/mpeg', `${SOUND}?b`, 'Driven Sound B'), mk('drive-sound-c', 'audio', 'audio/mpeg', `${SOUND}?c`, 'Driven Sound C')]);
+    await uctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(20) }));
+    if (THEME !== null) await uctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+    // UP NEXT picks from the music shelf, so the shelf has songs of its own to offer.
+    await uctx.addInitScript((sound) => {
+      const song = (id, title, src) => ({ id, title, credit: 'THE BAND', kind: 'UPLOADED TO THE SHELF', src, length: '0:20', tags: [], folderPath: null, shelf: 'bucket' });
+      try { if (localStorage.getItem('debaser.audio.mock.v1') === null) localStorage.setItem('debaser.audio.mock.v1', JSON.stringify({ version: 1, tracks: [song('drive-shelf-1', 'Shelf Song One', sound + '?s1'), song('drive-shelf-2', 'Shelf Song Two', sound + '?s2'), song('drive-shelf-3', 'Shelf Song Three', sound + '?s3')] })); } catch {}
+    }, SOUND);
+    // AUTOPLAY off: its countdown would play a card and take the box away while it is being measured.
+    await uctx.addInitScript(() => { try { localStorage.setItem('debaser.upnext.autoplay.v1', '0'); } catch {} });
+    const up = await uctx.newPage();
+    up.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+    // A song of the shelf's own, by the bar's middle key: pressed round until it reads Playing (playing, repeat off).
+    await up.goto(`${BASE}/files?kind=audio`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await up.waitForSelector('[data-bar-drop="music"]', { timeout: 120000 });
+    await sleep(2500);
+    await dismissAsks(up);
+    const middle = up.getByRole('button', { name: /^(Playing|Looping|Paused)$/ }).first();
+    for (let press = 0; press < 4 && (await middle.getAttribute('title')) !== 'Playing'; press += 1) {
+      await middle.click();
+      await sleep(700);
+    }
+    check((await middle.getAttribute('title')) === 'Playing', 'a shelf song plays on the bar, repeat off');
+    await up.click('[data-bar-slot="personal"] [data-bar-float-key]');
+    await sleep(900);
+    const came = await up.waitForSelector('[data-bar-up-next] [data-up-next="shown"]', { timeout: 60000 }).then(() => true, () => false);
+    check(came, 'the queue runs out and UP NEXT comes');
+    const where = () => up.evaluate(() => {
+      const box = (s) => { const n = document.querySelector(s); if (n === null) return null; const r = n.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width), height: Math.round(r.height) }; };
+      return { cards: box('[data-bar-up-next] > div'), bar: box('[data-bar-slot="personal"] [data-bar-body]'), dock: box('[data-dock]') };
+    });
+    const hit = (a, b) => a !== null && b !== null && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    const beside = (w) => w.cards !== null && w.bar !== null && w.cards.height > 60 && !hit(w.cards, w.bar) && !hit(w.cards, w.dock) && w.cards.top >= 0 && w.cards.bottom <= 900 && Math.min(Math.abs(w.bar.top - w.cards.bottom), Math.abs(w.cards.top - w.bar.bottom)) <= 24 && Math.min(w.cards.right, w.bar.right) - Math.max(w.cards.left, w.bar.left) > 200;
+    if (came) {
+      await sleep(1500);
+      let w = await where();
+      check(beside(w), 'the cards stand right beside the floating bar, clear of it and of the dock', JSON.stringify(w));
+      await shot(up, 'float-9-up-next.png');
+      // To the top of the screen: there is no room above, so they go below it.
+      await up.focus('[data-bar-slot="personal"] [data-bar-grip]');
+      for (let i = 0; i < 40; i += 1) await up.keyboard.press('ArrowUp');
+      await sleep(900);
+      w = await where();
+      check(beside(w) && w.cards.top >= w.bar.bottom - 1, 'with the bar at the top they stand below it', JSON.stringify(w));
+    }
+    await up.close();
+    await uctx.close();
+  }
+
+  if (!GAPS) {
   console.log('F8. 390 wide');
   await page.setViewportSize({ width: 390, height: 844 });
   await sleep(800);
@@ -679,6 +788,7 @@ async function dragEdge(page, name, edge, dx) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await sleep(600);
   await shot(page, 'float-7-final.png');
+  }
 
   check(pageErrors.length === 0, 'no page errors', JSON.stringify(pageErrors.slice(0, 3)));
   console.log(`\n${passed} passed, ${failed} failed`);

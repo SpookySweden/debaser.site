@@ -20,6 +20,7 @@ import type { WebStreamItem } from '../lib/web/dedupe';
 import { downloadPlan } from '../lib/web/download-plan';
 import { embedWithPlace, timeSourceOf } from '../lib/web/embed-time';
 import { leaveCard, previewFor, PREVIEW_REST_MS, restingCard, restingCardOnServer, restOn, subscribeToResting } from '../lib/web/hover-preview';
+import { cardWordsParts } from '../lib/web/card-words';
 import { contentLanguage } from '../lib/web/language';
 import { closeMediaWindow, leaveForPage, mediaCardTitleId } from '../lib/web/media-window';
 import { noteRowOpened } from '../lib/web/opened';
@@ -295,7 +296,8 @@ export default function MediaGridCard({
 
   const length = item.durationSeconds !== undefined && item.durationSeconds > 0 ? formatMediaTime(item.durationSeconds) : null;
   const date = item.publishedAt.slice(0, 10);
-  const quiet = [item.creator, reading ? (item.outlet ?? source) : source, date].filter((part) => typeof part === 'string' && part.length > 0).join(' · ');
+  // The same words as the page's card says (card-words.ts): the kind where the picture does not, who, where from, how old.
+  const quietParts = cardWordsParts(item);
   // Where the grow stands from: an edge card grows inwards, so the window's own edge never cuts it.
   const column = index % columns;
   const edge = columns > 1 && column === 0 ? 'left' : columns > 1 && column === columns - 1 ? 'right' : 'middle';
@@ -375,7 +377,18 @@ export default function MediaGridCard({
                 {titleKind}
               </span>
             ) : null}
-            {quiet.length > 0 ? <span className="mt-0.5 block truncate text-label text-ink">{quiet}</span> : null}
+            {quietParts.length > 0 ? (
+              // One line: the long parts give way (truncate), the age stays whole at the end, as the page's card does.
+              <span className="mt-0.5 flex min-w-0 items-baseline gap-1 whitespace-nowrap text-label text-ink" title={date} data-media-card-words>
+                {quietParts.map((part, at) => (
+                  // The age is read from the clock, so (like the page's <time>) a draw on the server and the browser may differ by a minute.
+                  <span key={at} suppressHydrationWarning className={part.whole ? 'shrink-0' : 'min-w-0 truncate'} data-words-whole={part.whole ? '' : undefined}>
+                    {at > 0 ? '· ' : ''}
+                    {part.text}
+                  </span>
+                ))}
+              </span>
+            ) : null}
           </button>
           <button
             ref={menuKey}

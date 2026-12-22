@@ -126,6 +126,28 @@ export function resizeEdge(place: FloatPlace, edge: 'left' | 'right', dx: number
  * the browser's copy as the first-paint cache), so a bar's place follows a person to another machine; with none installed (a check) they are
  * held for this visit only. Switching where they are kept is this one seam.
  */
+/** The widest and narrowest UP NEXT's cards are drawn beside a floating bar, the room it likes above, and the gap between the two. */
+const BESIDE_MIN_W = 360;
+const BESIDE_MAX_W = 576;
+const BESIDE_ENOUGH = 240;
+const BESIDE_GAP = 4;
+
+/** Where something stands beside a floating bar: `bottom` (from the window's foot) above it, or `top` below it, and never taller than `maxHeight`. */
+export type Beside = { left: number; width: number; maxHeight: number; top?: number; bottom?: number };
+
+/**
+ * UP NEXT beside a floating PERSONAL bar (step 3's gap S5): just above it, or below it where there is not the room above; never over
+ * the bar, the top bar, or the dock (`floor` is the dock's top edge).
+ */
+export function besideBar(place: FloatPlace, barHeight: number, viewport: Viewport, top: number, floor: number): Beside {
+  const width = Math.min(viewport.w, Math.max(BESIDE_MIN_W, Math.min(BESIDE_MAX_W, place.w)));
+  const left = Math.max(0, Math.min(viewport.w - width, Math.round(place.x + (place.w - width) / 2)));
+  const above = place.y - top - BESIDE_GAP;
+  const below = floor - (place.y + barHeight) - BESIDE_GAP;
+  if (above >= BESIDE_ENOUGH || above >= below) return { left, width, bottom: viewport.h - place.y + BESIDE_GAP, maxHeight: Math.max(0, above) };
+  return { left, width, top: place.y + barHeight + BESIDE_GAP, maxHeight: Math.max(0, below) };
+}
+
 export type BarStore = {
   read(): BarChoices;
   save(choices: BarChoices): void;

@@ -321,8 +321,8 @@ const otherPlayers = (page) =>
     return { players: [...elements, ...window.__audios].map(say), listens: window.__listens, blank: document.querySelector('[data-watch-blank]')?.getAttribute('data-watch-blank') ?? null };
   });
 
-/** The room's corner keys, each by its words (or by what it is read as, when it wears a drawn mark). */
-const cornerKeys = (page) => page.locator('[data-room-corner-keys] button').evaluateAll((keys) => keys.map((key) => key.innerText.trim() || `(${key.getAttribute('aria-label')})`));
+/** VIS, CANVAS and REMOTE, each by its words (or by what it is read as, when it wears a drawn mark): on the title line since R1206-04, in the picture's corner full screen. */
+const cornerKeys = (page) => page.locator(':is([data-room-title-keys], [data-room-corner-keys]) button').evaluateAll((keys) => keys.map((key) => key.innerText.trim() || `(${key.getAttribute('aria-label')})`));
 
 /** A picture of the room for looking at how it is dressed, with the PC's own screen left out of it. */
 async function shot(page, name) {
@@ -370,7 +370,7 @@ async function partClosed(browser) {
     await openRoom(page);
     await sleep(2500);
     const keys = await cornerKeys(page);
-    assert.ok((await page.locator('[data-room-corner-keys] [data-visualiser-toggle]').count()) === 1, `the room's corner keys are there: ${keys.join(' ')}`);
+    assert.ok((await page.locator(':is([data-room-title-keys], [data-room-corner-keys]) [data-visualiser-toggle]').count()) === 1, `the room's corner keys are there: ${keys.join(' ')}`);
     assert.equal(await page.locator('[data-screen-toggle]').count(), 0, 'no [ SCREEN ] key');
     assert.ok(!keys.some((text) => text.includes('SCREEN')), 'by its words either');
     pass('a visitor of a server started without SCREENS_DEV_OPEN sees no [ REMOTE ] key in a room', `the engine was running all the while (asked directly, it said control is "${there.control}"); the room's corner keys read: ${keys.join(' ')}`);

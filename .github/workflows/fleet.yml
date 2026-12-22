@@ -1,0 +1,69 @@
+# THE FLEET: GitHub's own computers run our tests (public repo: free, 20 at once, 4 processors and 16 GB each).
+# scripts/fleet.cjs pushes a throwaway branch fleet/<group>-<time> whose .github/fleet.json lists the commands, one job each.
+# No secret is ever used here, and the logs are public: never add one.
+name: fleet
+on:
+  push:
+    branches: ['fleet/**']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.read.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github
+      - id: read
+        run: echo "jobs=$(tr -d '\n' < .github/fleet.json)" >> "$GITHUB_OUTPUT"
+  run:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.jobs) }}
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.minutes }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: ''
+      NEXT_TELEMETRY_DISABLED: '1'
+      FLEET: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - id: packages
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: packages-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: packages
+        if: steps.packages.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+      - name: route types
+        run: npx next typegen > /dev/null
+      - name: the step
+        env:
+          FLEET_COMMAND: ${{ matrix.command }}
+        run: bash -c "$FLEET_COMMAND"
+      - name: keep what it wrote
+        if: ${{ always() && matrix.keep != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.id }}
+          path: ${{ matrix.keep }}
+          retention-days: 1
+          if-no-files-found: ignore
