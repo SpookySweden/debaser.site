@@ -8,7 +8,7 @@
  */
 import { mix } from '../engine';
 
-export const PAGE = { ink: 0, on: false };
+export const PAGE = { ink: 0, on: false, /** The rule's one switch, as `AWAY.on`: off, OMEGA's lights are laid as STARFIELDPLUS's are. */ rule: true };
 const brighter = (a: number, b: number): number => (0xff000000 | Math.max(a & 0xff0000, b & 0xff0000) | Math.max(a & 0xff00, b & 0xff00) | Math.max(a & 0xff, b & 0xff)) >>> 0;
 /** `c`, no darker than the page in any of its three colours. */
 export function onPage(c: number, page = PAGE.ink): number {
@@ -16,5 +16,5 @@ export function onPage(c: number, page = PAGE.ink): number {
 }
 /** `mix`, for a light over the empty sky. */
 export const overPage = (from: number, to: number, part: number): number => onPage(mix(from, to, part));
-/** The far light `c` on a cell that holds `under` (0: empty): the brighter of the two, so a faint one leaves what shines there as it was. */
-export const laidOn = (under: number, c: number): number => (PAGE.on && under !== 0 ? brighter(under, c) : c);
+/** The far light `c` on a cell that holds `under`: the brighter of the two, so a faint one leaves what shines there as it was; on an empty one (0), no darker than the page. */
+export const laidOn = (under: number, c: number): number => (!PAGE.on ? c : under === 0 ? onPage(c) : brighter(under, c));

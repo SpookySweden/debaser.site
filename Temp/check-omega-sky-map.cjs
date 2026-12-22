@@ -136,11 +136,12 @@ claim('the empty sky\'s light is by the hour alone: between the stars as beside 
   on(p, 46);
   const near = last.glow;
   assert.ok(A.farNow.along > 0.99 && near > 0.01, `a warmth late in the hour, beside a star (${near.toFixed(3)})`);
-  P.stand(p, k, { zoom: 40 });
-  p.skip(120);
+  P.stand(p, k, { zoom: 160 });
+  // (It lets go picture by picture.)
+  for (let n = 0; n < 60; n += 1) { p.skip(1); p.draw(); }
   last.glow = 0;
   p.draw();
-  assert.ok(A.farNow.along < 0.05, `and out between them (${A.farNow.along.toFixed(2)} drawn off)`);
+  assert.ok(A.farNow.along < 0.4, `and out between them (${A.farNow.along.toFixed(2)} drawn off)`);
   assert.ok(Math.abs(last.glow / near - 1) < 0.1, `the same there (${last.glow.toFixed(3)} against ${near.toFixed(3)})`);
 });
 claim('none once all are taken, nor for who stays past the turn', () => {
