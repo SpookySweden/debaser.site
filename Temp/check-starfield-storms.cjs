@@ -73,10 +73,12 @@ function over(s) {
   const sys = s.systems[system];
   U.placeOnOrbit(sys.planets[planet], ST.simTime(s), at);
   const off = s.sb.off;
-  const v = [s.camera.x - sys.x - off[system * 3] - at.x - s.visit.ox, s.camera.y - sys.y - off[system * 3 + 1] - at.y - s.visit.oy, s.camera.z - sys.z - off[system * 3 + 2] - at.z - s.visit.oz];
+  const to = { x: sys.x + off[system * 3] + at.x, y: sys.y + off[system * 3 + 1] + at.y, z: sys.z + off[system * 3 + 2] + at.z };
+  // (TRUE BODIES, once it is in: OMEGA draws a system's orbits wider than their numbers and its worlds at their own size.)
+  ST.planetPlace?.(s, system, planet, to);
+  const v = [s.camera.x - to.x - s.visit.ox, s.camera.y - to.y - s.visit.oy, s.camera.z - to.z - s.visit.oz];
   const length = Math.hypot(...v);
-  const size = 0.5 + 0.5 * Number(values.size);
-  return { way: v.map((c) => c / length), away: length / (sys.planets[planet].radius * size) };
+  return { way: v.map((c) => c / length), away: length / (sys.planets[planet].radius * s.drawnSize) };
 }
 /** How much of the ground round the spot under TERRAIN's camera, and of the whole world, has storm drawn over it (as `cloudAt` lays the weather on the globe). */
 const GL = require(path.join(OUT, 'starfieldplus/terrain/globe.js'));

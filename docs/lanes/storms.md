@@ -49,3 +49,8 @@ what `DockWindow.tsx` gives way to (a dialogue, an open list, a field with words
 ## Known limits
 - Over a gas world at TIME 3 BACKWARDS, a storm near a pole can slip out of reach for a few seconds (the low view may not look
   that far round, `PITCH_MOST_CLOSE`): the ride climbs, waits for the planet to bring it round, and comes down again.
+
+## Merging `lane/planets` (tried 2026-12-22 at 66a44300, thrown away)
+One conflict, in `cyclical/dive.ts`'s imports: take PLANETS's three lines and add
+`import { stormMarks, stormRingAt } from '../starfieldplus/storms';`. `sim.ts` merges by itself. With that, check-cyclical-storms
+(64), check-starfield-storms (54) and check-starfield-weather-time (23) all pass; the ride comes to the same 1.06 drawn radii.
