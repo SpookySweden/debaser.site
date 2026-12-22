@@ -1059,7 +1059,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const baked = warming ? 0 : bakeSome(wt, now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
   const rest = restStep(ts, seen, now, width, height, whose === ts);
-  const v = rest === null ? now : rest.view;
+  const asked = rest === null ? now : rest.view;
+  // (EYE WORLDS: the clouds stand over the living ring; clear over the scorched middle, thin over the ice.)
+  const v = asked.weather !== null && isEyed(w) ? { ...asked, weather: eyeSky(asked.weather) } : asked;
   whose = ts;
   const black = pixel(0, 0, 0);
   const white = v.palette.white ?? pixel(255, 255, 255);
@@ -1226,15 +1228,13 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const rimCan = RIM_MOST * (1 - skyS) > 0.5 * skyS * 0.2 * 0.55;
   // (T7 LOOK: coming down under them, the clouds thin off the ground and are gone once it all stands up: they are painted on
   // it, so on a mountain's face they were flat patches. Clouds overhead are the CLOUDS step's.)
-  // (EYE WORLDS: the clouds stand over the living ring; clear over the scorched middle, thin over the ice.)
-  const allSky = v.weather !== null && isEyed(w) ? eyeSky(v.weather) : v.weather;
-  const weather = closeIn >= 1 ? null : allSky;
+  const weather = closeIn >= 1 ? null : v.weather;
   const drift = v.clock * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
-  const over = viaCam && allSky !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;
+  const over = viaCam && v.weather !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;
   const deckIn = over <= 0 ? 0 : over >= 1 ? 1 : over * over * (3 - 2 * over);
-  const deck = deckIn > 0 ? allSky : null;
+  const deck = deckIn > 0 ? v.weather : null;
   if (deck !== null) {
     const dayK = muCam <= -0.05 ? 0 : muCam >= 0.12 ? 1 : (muCam + 0.05) / 0.17;
     const duskness = Math.max(0, 1 - Math.abs(muCam) / 0.2);
