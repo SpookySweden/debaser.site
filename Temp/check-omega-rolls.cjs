@@ -308,12 +308,12 @@ const journey = (at, still = false) => {
   return go;
 };
 const { galaxySeed, specOfDot } = require(path.join(OUT, 'cyclical/galaxies.js'));
-const others = (at, kinds, most) => {
+const others = (at, kinds, most, every = 13) => {
   const { state, env } = journey(at);
   const { cosmos } = state;
   const { matter } = cosmos.cycle;
   const found = [];
-  for (let i = 0; i < matter.n && found.length < most; i += 5) {
+  for (let i = 0; i < matter.n && found.length < most; i += every) {
     if (cosmos.rails.matterIn[i] === 1) continue;
     const p = S.dotAt(cosmos, i, env);
     if (p.x < 60 || p.x > 420 || p.y < 40 || p.y > 215) continue;
@@ -341,7 +341,7 @@ const bad = (what, first) => {
 };
 {
   const PX = require(path.join(OUT, 'starfieldplus/universe.js'));
-  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 7)) for (const [px, py] of [[240, 135], [330, 170]]) { // (seven of each moment, not four: in the universe of K1, ONE LIFE, fewer of them have a star beyond the heart under the pointer)
+  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 7, 5)) for (const [px, py] of [[240, 135], [330, 170]]) { // (seven of each moment, not four: in the universe of K1, ONE LIFE, fewer of them have a star beyond the heart under the pointer)
     const go = journey(at);
     if (!enter(go, dot, 5)) continue;
     for (let n = 0; n < 48; n += 1) go.step();
