@@ -352,6 +352,8 @@ export type Visit = {
   aside?: number;
   heading?: number;
   lean?: number;
+  /** FOLLOW AN EYE WORLD (`flights.ts` keepEye): how fast the view turns and tips to keep up with it now (radians a second). */
+  eye?: { turn: number; tip: number };
   /**
    * OMEGA's road (`cyclical/road.ts`): what is followed is this point of the galaxy (`system` the sun nearest it); the cell it is
    * kept at, from the middle of the bare patch, and how far round the view of it is turned; how far settled to the far end's view it was when that was chosen

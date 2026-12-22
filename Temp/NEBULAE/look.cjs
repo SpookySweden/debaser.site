@@ -63,7 +63,7 @@ if (opt.galaxy !== '0') {
 close();
 lookAt(p, it);
 settle(6, false);
-settle(1.5);
+settle(2.2);
 still('1-outside');
 p.P.goTo(g, it.sun, p.gv());
 const stops = (opt.stops ?? '2,1.5,1.1,0.8').split(',').map(Number), row = [];
@@ -80,7 +80,7 @@ lookAt(p, it);
 const b = { yaw: g.visit.yaw, pitch: g.visit.pitch };
 const round = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)), shown = g.visit.zoom;
 for (let k = 0; k <= 240; k += 1) { const t = k / 240, e = t * t * (3 - 2 * t); g.visit.zoom = g.visit.shown = shown * (Number(opt.zoom ?? 0.05) / shown) ** e; Object.assign(g.visit, { yaw: a.yaw + round * e, pitch: a.pitch + (b.pitch - a.pitch) * e }); frame(); }
-settle(4);
+settle(5);
 still('4-inside');
 if (film !== null) { fs.closeSync(film); console.log(`film: ${name}.rgb, ${w}x${h}, 30 pictures a second`); }
 process.exit(0);

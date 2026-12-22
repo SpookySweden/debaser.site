@@ -4,7 +4,7 @@ import { reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { FATED_COMETS } from './fated-live';
 import { addFree, centreOf, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
-import { attendTo, bodyUnder, freePlace, galaxyCameraOf, simTime, type StarState } from '../starfieldplus/sim';
+import { ageStars, attendTo, bodyUnder, freePlace, galaxyCameraOf, simTime, type StarState } from '../starfieldplus/sim';
 import { RATIOS } from '../starfieldplus/stretch';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
 import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
@@ -50,6 +50,8 @@ export type EditLive = {
    * where it was on the screen; `[ FOLLOW ]` moves it to the card's body. Gone (swallowed), it falls back to the sun.
    */
   hold?: { id: string; dx: number; dy: number; dz: number; yaw: number; pitch: number } | null;
+  /** How its sun was when the system was taken, for `[ RESET ]`: WHOLE or a DWARF (`aged`: by its galaxy's age), and what it had grown by swallowing. */
+  sun?: { how: number; aged: boolean; grown: number };
 };
 
 /** Steps between cards sent while the bodies move freely (their numbers change every step; ten a second is plenty). */
@@ -278,6 +280,7 @@ function take(live: EditLive, galaxy: StarState): void {
   const system = galaxy.systems[k];
   centreOf(sb, system, k, here);
   const [vx, vy, vz] = [sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2]];
+  live.sun = { how: sb.how[k], aged: galaxy.agedDwarf[k] === 1, grown: sb.grown[k] };
   sb.how[k] = GONE;
   sb.vel[k * 3] = sb.vel[k * 3 + 1] = sb.vel[k * 3 + 2] = 0;
   sb.touched = true;
@@ -542,7 +545,15 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   live.bound.clear();
   live.hold = null;
   if (galaxy.ruler.attend === live.k) attendTo(galaxy, -1);
-  if (live.taken) sb.how[live.k] = WHOLE;
+  // The sun as it was taken: a white dwarf a dwarf again (it came back a whole sun, 1/0.6 as heavy: 0.226 SUNS read 0.376),
+  // (one its galaxy's age made: as its age is now); and what it had swallowed before, no more.
+  // (Not GONE any more: a rewind or CLEAR has put the system back already, as it was then.)
+  const was = live.sun;
+  if (live.taken && was !== undefined && sb.how[live.k] === GONE) {
+    sb.how[live.k] = was.aged ? WHOLE : was.how;
+    sb.grown[live.k] = was.grown;
+    if (was.aged) ageStars(galaxy, galaxy.age);
+  }
   live.taken = false;
   resetLook(galaxy.systems, live.k);
   live.es = reset(skyState(galaxy, live.k));
