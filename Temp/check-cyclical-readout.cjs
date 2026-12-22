@@ -34,7 +34,7 @@ function stub(file, exports) {
 const world = { id: 'cyclical', values: { readout: 'on', minutes: 60 }, meters: [], settings: false, said: undefined };
 const noop = () => () => {};
 stub('lib/ui/backdrop-slot.js', { backdropState: () => ({ id: world.id }), subscribeToBackdrop: noop });
-stub('lib/backdrops/store.js', { backdropValues: (id) => (id === 'cyclical' ? world.values : {}), subscribeToBackdropScenes: noop, backdropWindowState: () => ({ open: world.settings }), subscribeToBackdropWindow: noop });
+stub('lib/backdrops/store.js', { backdropValues: (id) => (id === 'cyclical' ? { colours: 'true', layer: 'natural', ...world.values } : {}), subscribeToBackdropScenes: noop, backdropWindowState: () => ({ open: world.settings }), subscribeToBackdropWindow: noop });
 stub('lib/backdrops/runtime.js', { backdropMeters: () => world.meters, serverMeters: () => [], subscribeToMeters: noop });
 
 // The real readout.ts and cycle.ts, from the same compile: what the component must say.
@@ -87,6 +87,13 @@ const html = shown(NOW);
 assert.equal(SEEN.words, 'SEEN IN NATURAL. RED IS HYDROGEN', 'the last line says what you look through, as OMEGA comes');
 assert.match(SEEN.key, /^<button type="button" class="seen-in" data-seen-in="natural"/, 'and is a key');
 assert.equal(SEEN.hidden, true, 'the other lines, and not it, are hidden from screen readers');
+world.values = { readout: 'on', minutes: 60, layer: 'heat' };
+shown(NOW);
+assert.equal(SEEN.words, 'SEEN IN HEAT. DUST TURNS TO MIST', 'in HEAT it says so');
+world.values = { readout: 'on', minutes: 60, colours: 'rainbow' };
+shown(NOW);
+assert.equal(SEEN.words, 'SEEN IN YOUR OWN COLOURS', 'and in colours of the reader\'s own it claims no camera');
+world.values = { readout: 'on', minutes: 60 };
 const lines = O.readoutAt(NOW, 60, world.meters);
 assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · COSMIC DAWN$/, `the moment is COSMIC DAWN, his act (${lines.title})`);
 // Push 4b (Luke: "3b", a small corner label above the windows): one box, two lines, on the label's layer and the player's
