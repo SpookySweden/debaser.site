@@ -101,6 +101,8 @@ type View = {
   swapped: number;
   risen: number;
   asked: boolean;
+  /** Seconds its looks take to come, lately. */
+  took: number;
   /** How far out of place its picture is (cells), and how fast that grows (cells a second). */
   out: number;
   drift: number;
@@ -153,7 +155,7 @@ export function endNebulae(): void {
   restTill = 0;
 }
 
-const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, swapped: 1, risen: 0, asked: false, out: 0, drift: 0, seenAt: now });
+const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, swapped: 1, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, seenAt: now });
 function newCloud(stood: Stood, now: number): Cloud {
   const c: Cloud = { stood, side: 0, e: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 1 }, off: 0, cells: 0, ahead: false, view: newView(now) };
   c.view.members.push(c);
@@ -321,7 +323,7 @@ function tell(clouds: readonly Cloud[], tick: number): void {
   if (most === null) return void (seen.nebulae = { ...NEBULAE_SEEN, most: null });
   const { e, view, stood } = most;
   const shot = (holds(held.round, stood.name) ? held.round : view).shown?.a;
-  seen.nebulae = { ...NEBULAE_SEEN, tick, most: { name: stood.name, age: stood.ageAt(tick / TICKS), off: most.off, cells: most.cells, side: most.side, dots: shot?.dots ?? 0, behind: shot === undefined ? null : tick - shot.tick, took, right: Math.atan2(-(e.x * e.rx + e.y * e.ry + e.z * e.rz), -(e.x * e.fx + e.y * e.fy + e.z * e.fz)), up: Math.asin(Math.max(-1, Math.min(1, -e.y / Math.max(1e-6, most.off)))) - Math.asin(e.fy) } };
+  seen.nebulae = { ...NEBULAE_SEEN, tick, most: { name: stood.name, age: stood.ageAt(tick / TICKS), off: most.off, cells: most.cells, side: most.side, dots: shot?.dots ?? 0, behind: shot === undefined ? null : tick - shot.tick, took: (held.round.members.includes(most) ? held.round : view).took, right: Math.atan2(-(e.x * e.rx + e.y * e.ry + e.z * e.rz), -(e.x * e.fx + e.y * e.fy + e.z * e.fz)), up: Math.asin(Math.max(-1, Math.min(1, -e.y / Math.max(1e-6, most.off)))) - Math.asin(e.fy) } };
 }
 
 function layPair(pixels: Uint32Array, w: number, h: number, from: From, p: Pair, least: number, most: number): number {
@@ -415,7 +417,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   let { tick } = now;
   if (like !== null) {
     // (A slow machine: as many ticks on as it takes to be made in time.)
-    const ahead = Math.max(1, Math.min(8, Math.ceil(Math.abs(now.pace) * took * (1 + REST))));
+    const ahead = Math.max(1, Math.min(8, Math.ceil(Math.abs(now.pace) * v.took * (1 + REST))));
     const first = now.pace < 0 ? Math.ceil(tick) - ahead : Math.floor(tick) + ahead;
     tick = now.still ? like.tick + (now.pace < 0 ? -4 : 4) : first === like.tick ? first + Math.sign(now.pace || 1) : first;
   }
@@ -438,13 +440,12 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
     if (held !== null && held === mine) {
       const long = Math.max(0, Math.min(6, held.at - from));
       restTill = held.at + long * REST;
-      if (like !== null) took += (long - took) * 0.5;
+      v.took += (long - v.took) * 0.5;
     }
     shot.tiles = tiles;
     if (why === NEXT && v.shown !== null && v.shown.b === null && v.shown.a.tick !== shot.tick && v.shown.a.frames === frames) Object.assign(v.shown, { b: shot, part: 0, turned: 0 });
     else newer(v, shot);
   });
 }
-/** Seconds a next tick's look takes to come, lately; and till when the helper rests. */
-let took = 0.5;
+/** Till when the helper rests. */
 let restTill = 0;
