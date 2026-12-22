@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext } from 'react';
+import { createContext, type ReactNode } from 'react';
 import { PLATE_LINK } from '../../lib/ui/controls';
 import { cardKind, type CardKind } from '../../lib/web/card-kind';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
@@ -13,7 +13,7 @@ import { PLATFORM_LABELS, type WebItem } from '../../lib/web/types';
 import type { layoutView } from '../../lib/web/media-view';
 import { DEFAULT_DENSITY, type MediaDensity } from '../../lib/web/media-density';
 import { formatMediaTime } from '../../lib/watch/rules';
-import { explain, NOTE } from '../../lib/ui/explain';
+import { explain, NOTE, type Explanation } from '../../lib/ui/explain';
 
 /* The parts every card shares (MEDIA redesign phase 1): the class maps that lay a row out per view, the labels, and the small
    pieces both the row and the folded BROWSER cards use. Moved out of WebStream.tsx unchanged. */
@@ -92,6 +92,22 @@ export const CREATOR_ONE_LINE = 'block max-w-full truncate';
 
 /** Why a row of the default feed is here (feed-rank.ts), and the people who are the reason. */
 export type FeedWhy = { why: string; people: readonly Person[]; block: number };
+
+/**
+ * The keys a place other than MEDIA gives the card (Luke, 2026-12-16 to 18: "Same card (Recommended)"; "In the ... menu
+ * (Recommended)"): what a press on the picture and the title does, what stands on the picture's corner where MEDIA has + QUEUE,
+ * and what waits behind the dots after those two, in place of MEDIA's own keys. The card looks the same; without this it is MEDIA's.
+ */
+export type CardHost = {
+  /** `label` is its name for a screen reader. */
+  main: { words: string; label: string; explain: Explanation; press: () => void };
+  second: { words: string; label: string; explain: Explanation; href: string } | null;
+  /** The look of the two keys above where they are drawn as words behind the dots: the place's own key. */
+  look: string;
+  menu: ReactNode;
+  /** One quiet line under the words: why it is here. */
+  note?: string;
+};
 
 /** One face beside a why-line: the person's picture, named by their profile when the pick didn't say (a room's queue). */
 export function FeedFace({ person }: { person: Person }) {

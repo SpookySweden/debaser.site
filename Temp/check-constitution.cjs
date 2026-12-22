@@ -131,6 +131,44 @@ install();
   stop();
 }
 
+/* 2b. EDITORIAL's solid default (Luke, 2026-12-22): <html> says whether a material was pressed, and one rule reads it. */
+{
+  stored.clear();
+  install();
+  const c = fresh('lib/ui/constitution-slot.js');
+  const paint = () => {
+    const attrs = {};
+    const context = { CSS: asked.CSS, matchMedia: asked.matchMedia, localStorage: { getItem: (k) => (stored.has(k) ? stored.get(k) : null) }, document: { documentElement: { setAttribute: (k, v) => (attrs[k] = v) } } };
+    context.window = context;
+    vm.runInNewContext(c.constitutionBootScript(), context);
+    return attrs;
+  };
+  assert.ok(!('data-constitution-chosen' in paint()), 'nothing stored: the first paint says nothing was chosen');
+  const doc = root();
+  const dispose = c.initConstitution(doc);
+  assert.equal(doc.dataset.constitutionChosen, undefined, 'and so does the page');
+  c.setConstitution(c.DEFAULT_CONSTITUTION);
+  assert.equal(stored.get('debaser.site.constitution.v2'), c.DEFAULT_CONSTITUTION, 'pressing the default already worn keeps it as a choice');
+  assert.equal(doc.dataset.constitutionChosen, '', 'and <html> says so at once');
+  assert.ok('data-constitution-chosen' in paint(), 'and before the first paint of the next visit');
+  dispose();
+  // Another material chosen is not LIQUID GLASS: a profile's borrowed glass stays solid for that reader.
+  stored.set('debaser.site.constitution.v2', 'bevel');
+  assert.ok(!('data-constitution-chosen' in paint()), 'a stored BEVEL does not mark LIQUID GLASS as chosen at the first paint');
+  const other = fresh('lib/ui/constitution-slot.js');
+  const page = root();
+  const done = other.initConstitution(page);
+  other.wearConstitution('glass');
+  assert.equal(page.dataset.constitution, 'glass', 'a borrowed glass is worn');
+  assert.equal(page.dataset.constitutionChosen, undefined, 'and it is not the reader\'s choice');
+  done();
+  stored.clear();
+  fresh('lib/ui/constitution-slot.js'); // the sections below start from a store with nothing chosen
+  const sheet = fs.readFileSync('app/theme/constitution.css', 'utf8');
+  assert.match(sheet, /html\[data-constitution='glass'\]\[data-theme='editorial'\]:not\(\[data-constitution-chosen\]\) \{[^}]*--con-glass-fill: 100%; --con-glass-page: 100%;/, "EDITORIAL's unchosen glass is solid");
+  console.log('  editorial  : solid until a material is pressed');
+}
+
 /* 3. ORIGINAL has no rule */
 {
   const c = require(path.join(OUT, 'lib/ui/constitution-slot.js'));

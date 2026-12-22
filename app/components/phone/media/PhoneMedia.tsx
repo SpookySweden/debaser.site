@@ -8,6 +8,8 @@ import { orderLabel, type SortChoice } from '../../../lib/web/web-sort';
 import { searchWordsShown } from '../../../lib/web/media-request';
 import { moreResultsLabel } from '../../../lib/web/live-merge';
 import { onMediaAsk } from '../../../lib/phone/media/media-ask';
+import { attributesOf, impossibleWords, MORE_TO_READ, READING_ON } from '../../../lib/web/attribute-filters';
+import { AskedAttributes } from '../../media-card/UnknownMark';
 import { phoneMediaAddress, useMediaFeed } from '../../../lib/phone/media/use-media-feed';
 import { YOUTUBE_LINK_ON } from '../../../lib/web/youtube-link';
 import { explain } from '../../../lib/ui/explain';
@@ -104,6 +106,9 @@ export default function PhoneMedia() {
   const searching = feed.shown.kind === 'search';
   const emptyLine = (() => {
     if (!feed.empty || feed.failed) return null;
+    const impossible = feed.shown.kind === 'link' ? null : impossibleWords(feed.shown.filters);
+    if (impossible !== null) return impossible;
+    if (feed.emptied) return feed.busy ? READING_ON : MORE_TO_READ;
     if (feed.nextSeed !== null || (feed.browsing && feed.busy)) return 'READING MEDIA...';
     if (feed.browsing) return 'NOTHING TO SHOW HERE YET. TYPE WORDS TO SEARCH.';
     if (feed.shown.kind === 'link') return feed.busy ? 'READING THE LINK...' : LINK_WORDS[feed.linkOutcome ?? 'no-answer'];
@@ -207,6 +212,7 @@ export default function PhoneMedia() {
         ) : null}
         {feed.browsing && cards.length > 0 ? <p className="phone-media-line phone-media-quiet">PICKED FOR YOU</p> : null}
         {cards.length > 0 ? (
+          <AskedAttributes.Provider value={feed.shown.kind === 'link' ? {} : attributesOf(feed.shown.filters)}>
           <ul className="phone-media-cards" aria-label={feed.browsing ? 'Picked for you' : 'Results'}>
             {cards.map((entry) => {
               if (entry.kind === 'browsed') return <PhoneFoldedCard key={`browsed-${entry.card.key}`} lane="browsed" card={entry.card} keys={feed.browsedKeys} />;
@@ -228,6 +234,7 @@ export default function PhoneMedia() {
             );
             })}
           </ul>
+          </AskedAttributes.Provider>
         ) : null}
         {feed.failed ? (
           <p role="alert" className="phone-media-line">
