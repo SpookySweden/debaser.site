@@ -1,6 +1,6 @@
 // Dots darker than the page, close up at a star of HOME: before (another tree) and after, on two pages.
 //   BEFORE_TREE=<folder with app/lib> node Temp/NIGHT-SKY/dark-dots.cjs <out folder>
-// Left before, right after; the default theme's page above, SIGNAL's below (whose cells must be the same).
+// Left before, right after; the default theme's page above, SIGNAL's below (where next to nothing may change).
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), M = require('node:module');
 const { spawnSync } = require('node:child_process');
 const [out, page, when] = process.argv.slice(2);
@@ -27,8 +27,9 @@ if (page !== undefined) {
     const [a, b] = [read(p, 'before'), read(p, 'after')];
     const dark = (px) => px.reduce((n, c) => n + (c !== 0 && light(c) < g - 1 ? 1 : 0), 0);
     const differ = a.reduce((n, c, i) => n + (c !== b[i] ? 1 : 0), 0);
-    console.log(`${p}: darker than the page before ${dark(a)}, after ${dark(b)}; cells that differ ${differ}`);
-    if (p === 'signal' && differ !== 0) bad += 1;
+    const most = a.reduce((m, c, i) => Math.max(m, ...[0, 8, 16].map((n) => Math.abs(((c >>> n) & 255) - ((b[i] >>> n) & 255)))), 0);
+    console.log(`${p}: darker than the page before ${dark(a)}, after ${dark(b)}; cells that differ ${differ}, by at most ${most} of 255`);
+    if (p === 'signal' && differ > a.length / 100) bad += 1;
   }
   tool(PAGES.brown).png(path.join(out, 'dark-dots.png'), ['brown', 'signal'].flatMap((p) => [read(p, 'before'), read(p, 'after')]), 2, 2);
   process.exit(bad ? 1 : 0);

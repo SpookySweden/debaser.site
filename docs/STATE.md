@@ -354,6 +354,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   and what a layer makes of it (`layers.ts`); hydrogen red, oxygen teal, dust dark. Any other COLOURS draws as before, cell for cell.
   store.ts: OMEGA's defaults stamp is 4; an older copy still on MIX goes to TRUE, one that picked other COLOURS keeps them; named saved
   settings and profile looks keep theirs. `check-omega-seeing` (its own plants), `check-omega-looks`; the pinned pictures of the older checks run in MIX.
+  GASES and HEAT (2026-12-22, `claude/seeing-3-gases-heat`): the corner's last line is a key (or V, or SEEN IN beside COLOURS in the settings):
+  NATURAL, GASES (gold hydrogen, teal oxygen, red sulphur), HEAT (dust turns to mist; ground by its warmth, an EYE world hottest under its sun).
+  The reader's own choice, in this browser only (`seeing/seen-in.ts`): in no setting, look, scene or PARTY. `drive-seen-in` proves the switch.
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
@@ -461,6 +464,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   twinkle, fire, rain, wind and the drift keep their pace, and a planet's ground slows no further than real time
   (`paceGalaxy` in `dive.ts`, `slowShare` in `sandbox.ts`). Checks `check-cyclical-pace`, dive; drive
   `scripts/drive-omega-realtime.cjs`.
+  SANDBOX FAULTS (2026-12-22, branch `claude/sandbox-faults`): PAUSE holds a galaxy's bodies still at every speed of your own
+  clock (`heldShare` in `sandbox.ts`; your own flight and the twinkle go on); the EDIT card's RESET brings a white dwarf back a
+  dwarf, no heavier than it was; a crash's countdown gives the time on your own clock at every speed, and stands when paused.
+  Check `check-sandbox-faults` (`--plants`), drive `scripts/drive-sandbox-pause.cjs`.
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
   a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
@@ -656,7 +663,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   L1 THE BEACONS (GRAND BODY, 7e570c62 live 2026-12-13, SCALE-STRETCH card 4): in OMEGA a world or moon under a cell is one
   cell in its own colour (never its dim night side, never under 55%), so nothing vanishes when small; a world too small to draw
   its moons shows them as cells round it (MOON HALO). BEACONS.on in starfieldplus/beacons.ts; STARFIELDPLUS untouched. The
-  GLARE's numbers are written, not drawn: they wait on G0's stretch.ts. Check: check-starfieldplus-beacons (68 claims, 6 plants).
+  GLARE's numbers are written, not drawn: they wait on G0's stretch.ts. Check: check-starfieldplus-beacons (76 claims, 6 plants).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.

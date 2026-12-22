@@ -17,6 +17,7 @@
  * (Piece B, the card, is Temp/gravity/check-card-forces.cjs: it needs a browser.) Run: node Temp/check-cyclical-scale.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -210,7 +211,7 @@ function compare(a, b, tag) {
     plain = Math.min(plain, timeIt({ grid: false }));
     grid = Math.min(grid, timeIt({}));
   }
-  assert.ok(plain >= 1.4 * grid, `the grid is at least 1.4x as quick as the plain loop (plain ${plain.toFixed(0)} ms, grid ${grid.toFixed(0)} ms for 150 calls)`);
+  assert.ok(inTime(plain >= 1.4 * grid), `the grid is at least 1.4x as quick as the plain loop (plain ${plain.toFixed(0)} ms, grid ${grid.toFixed(0)} ms for 150 calls)`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

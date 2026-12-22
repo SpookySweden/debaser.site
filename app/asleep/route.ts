@@ -43,7 +43,7 @@ function page(): string {
     'p{margin:0;font-size:1rem;line-height:1.5}',
     '.quiet{color:var(--color-ink-quiet)}',
     'button{align-self:flex-start;font:inherit;font-size:1rem;letter-spacing:.04em;padding:.75rem 1rem;min-height:44px;cursor:pointer;background:var(--color-sun);color:var(--color-ink-plate);border:2px solid var(--color-ink)}',
-    'button:focus-visible{outline:3px solid var(--color-ena);outline-offset:2px}',
+    'button:focus-visible{outline:3px solid var(--color-focus-ring);outline-offset:2px}',
     'button[disabled]{cursor:wait}',
   ].join('');
   const script = [

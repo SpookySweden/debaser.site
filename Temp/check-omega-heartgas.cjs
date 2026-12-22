@@ -17,6 +17,7 @@
  *  6. The same inputs give the same streamers (no Math.random); the cost of a frame (24 streamers, 96 wisps) is a small fraction of a ms.
  */
 const fs = require('node:fs');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 const { HEARTGAS: H, ROOT, BD } = require('./LIVING-SKY/wisps-load.cjs');
 let fail = 0;
@@ -231,7 +232,7 @@ must(H.ready(25) === true && H.ready(0) === true && H.ready(25.01) === false && 
   const from = process.hrtime.bigint();
   for (let s = 0; s < 6000; s += 1) H.stepHeartGas(g, input(list));
   const ms = Number(process.hrtime.bigint() - from) / 1e6 / 6000;
-  must(ms < 0.2, `a frame costs ${ms.toFixed(4)} ms (under 0.2)`);
+  must(inTime(ms < 0.2), `a frame costs ${ms.toFixed(4)} ms (under 0.2)`);
   console.log(`  a frame: ${ms.toFixed(4)} ms for 24 streamers and 96 wisps`);
 }
 

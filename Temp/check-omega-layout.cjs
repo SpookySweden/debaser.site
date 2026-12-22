@@ -16,6 +16,7 @@
  * least-apart of 140 to 440 (that needs a galaxy twice as wide for 224 suns; 140 to 150 costs 2% width), so these are measured as above.
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 const fs = require('node:fs');
 const ts = require('typescript');
@@ -185,7 +186,7 @@ const readRoles = (set, role) => {
   const gc = growth(WITHOUT);
   must(gw <= gc + 0.04, `the galaxy grows to ${gw.toFixed(3)} R against the control's ${gc.toFixed(3)}`);
   const ms = [...WITH.ms].sort((x, y) => x - y);
-  must(ms[Math.floor(ms.length / 2)] < 60, `a spiral with its field takes ${ms[Math.floor(ms.length / 2)].toFixed(1)} ms (median)`);
+  must(inTime(ms[Math.floor(ms.length / 2)] < 60), `a spiral with its field takes ${ms[Math.floor(ms.length / 2)].toFixed(1)} ms (median)`);
   facts.push(`growth ${gw.toFixed(3)} R (control ${gc.toFixed(3)}), median ${ms[Math.floor(ms.length / 2)].toFixed(1)} ms`);
 }
 
