@@ -4,7 +4,7 @@ The look is the one Luke has films of. Those films stand; none was made again.
 
 ## What it costs now
 On the cloud machine, never the laptop. Old, first READY (14559f84) and now took turns of ten pictures in one run (`Temp/terrain-readable/cost.cjs`); the middle picture / the slowest one in
-twenty, milliseconds, the middle of three runs. The ground alone, moving, by day. One run differs from the next by up to 1 ms either way, so read the tenths loosely.
+twenty, milliseconds, the middle of three runs (made just before STORMS was merged in). The ground alone, moving, by day. One run differs from the next by up to 1 ms either way, so read the tenths loosely.
 
 | view | DOT SIZE 5: old -> first READY -> now | DOT SIZE 4: old -> first READY -> now |
 |---|---|---|
@@ -13,9 +13,18 @@ twenty, milliseconds, the middle of three runs. The ground alone, moving, by day
 | temperate, 1.5 | 5.6 / 7.8 -> 7.9 / 11.2 -> 6.0 / 9.0 | 5.5 / 7.5 -> 9.5 / 12.1 -> 7.0 / 9.3 |
 | temperate, 2.2 | 4.4 / 6.1 -> 5.8 / 8.2 -> 5.1 / 6.8 | 4.4 / 5.6 -> 7.7 / 9.3 -> 6.0 / 7.7 |
 
-- **From high up** the extra at DOT SIZE 5 is 0.4 to 0.7 ms: under the 1 ms asked for. At DOT SIZE 4 it was 3.3 to 4 and is 1.5 in this table; over the five runs taken (two more, later) the
-  middle extra is 1.0 at 1.5 radii and 1.2 at 2.2. **So at DOT SIZE 4 the aim is just missed here.**
-- **Low down** the aim of 0.5 is met at DOT SIZE 4 (temperate +0.5, ice no dearer) and for ice at DOT SIZE 5 (+0.4). Temperate at DOT SIZE 5 shows +1.4 and no gain on the first READY: **not met there.**
+**What it adds to the old ground, middle picture, ms** (the middle of every run taken, four to six a view, the last of them on the final code). This is the fairer reading: each run is compared with itself.
+
+| view | DOT SIZE 5: first READY -> now | DOT SIZE 4: first READY -> now |
+|---|---|---|
+| temperate, many clouds, 1.012 | +1.3 -> +1.4 | +1.0 -> +0.1 |
+| ice, 1.005 | +0.8 -> +0.4 | +0.6 -> -0.1 |
+| temperate, 1.5 | +2.4 -> +0.6 | +3.6 -> +1.1 |
+| temperate, 2.2 | +1.6 -> +0.3 | +3.0 -> +1.0 |
+
+- **From high up**, asked for: 1 ms at most. Met at DOT SIZE 5; at DOT SIZE 4 it sits right at the line (1.5 radii a hair over).
+- **Low down**, asked for: 0.5. Met everywhere but temperate at DOT SIZE 5, **which gained nothing here: not met.**
+- The slowest one in twenty is still 1 to 3 ms over the old ground's from high up, and up to 2 low down.
 
 ## Where the time went, and what was done
 - The edge between two kinds of ground, worked out for every square, was the dearest thing from high up. It is now worked out once for each piece of ground and kept with it, and not at all between two
@@ -25,7 +34,7 @@ twenty, milliseconds, the middle of three runs. The ground alone, moving, by day
 - Two savings the old ground gets too (the same picture to the bit): empty space round a world is passed over, and the air's edge is no longer worked out twice.
 
 **Given up:** nothing seen side by side, still or picture by picture. Up to 1% of the squares, nearly all on an edge, are another colour than worked out the long way (SPARED).
-**Not given up:** the clouds' shadows at every height, the clumps from orbit, and every cloud asked for from orbit. Two suggestions were tried and left out: fading the clumps with height gave no gain that
+**Not given up:** the clouds' shadows at every height, the clumps from orbit, and every cloud asked for from orbit. Two suggestions were tried and left out: fading the clumps with height (timed with none at all) gave no gain that
 could be told from the noise and changes the look; asking for fewer clouds from orbit made the clouds jump as a move begins (from 3.8% of the ground to 8.6 or 12.6). They are the first two to go if
 the laptop says it is still too slow.
 
@@ -40,19 +49,28 @@ the laptop says it is still too slow.
 The columns 1.5 and 2.2 are new: the old ground has 36, 48, 40 and 18% at 1.5, and 6.6, 5.0, 4.9 and 3.0% at 2.2. At 1.5, moved this fast, a fifth of a cloudy world still changes: it was so in the films.
 
 ## The rest of FEEDBACK.md
-- **Point 2, clouds on the world's own time: NOT IN.** STORMS (`claude/storms-land`) was not on `main` at the last merge, so `draw-bodies.ts` was left alone. Clouds still drift while time is stopped.
+- **Point 2, clouds on the world's own time: IN.** STORMS landed on `main` during this session and brought the air's own clock (`airClock`) with it, which the clouds' drift now goes by. This lane's
+  share: between two steps of the weather the clouds go by that clock too, whichever way it runs. Claimed (CLOCK): stopped, no cloud and no shadow moves; run back, they go back. Proved on the ground's
+  own code with a clock made for it, not by pressing PAUSE in a browser. `claude/one-world-clock` was not on `main`.
 - The review's points 1 to 9: 3, 4, 5, 6, 7, 8 and 9 done; 1 and 2 tried and left out (above). The inks follow SPIN and AXIS (claim SPIN); BANDS now looks at the drawn ground too; no shadow with the sun under
   the horizon (NIGHT); weather changed while the clock stands comes in at once (STANDS).
 - Not done, of its smaller ones: the clouds overhead at rest, and the detail of a piece of ground's parent by night.
 - `main`'s "picture that stands alone" (motion off) came in: such a picture takes its weather as it is, not blended with the picture before.
 
 ## The proof
-A review by a helper that had not seen the reasoning: two must-fix, both along the line into night (a colour kept by the wrong tone; life's lights over the warm band and not under it), both mended and claimed
-(LINE). It did not force storms, HEAT's inks, gas or EYE worlds, and it has not looked again since the mend.
-`Temp/check-terrain-readable.cjs` has 25 planted faults now: the 17 and eight new, each seen red.
-The whole proof is running on the commit this line is in.
+Two reviews by helpers that had not seen the reasoning. The first: two must-fix, both along the line into night (a colour kept by the wrong tone; life's lights over the warm band and not under it). The
+second, of those mends and the clock: one must-fix (weather edited while paused could be missed, as the standing clock trembles by a hair). All three mended and claimed (LINE, STANDS); the last mend has not
+been reviewed again. Neither review forced storms, HEAT's inks, gas or EYE worlds.
+`Temp/check-terrain-readable.cjs` has 29 planted faults now: the 17 and twelve new, each seen red on the final code.
 
-**Still to do:** the coordinator's timing on Luke's laptop.
+The whole proof, on the cloud machine, on 9c918bf7 with `main` merged; after it only this file changed. Lint, tokens, typecheck and build green. Of the 139 checks the change can reach 137 were run (the two that
+need the database were not); 133 green, **four red**:
+- `check-floating-player`, `check-starfieldplus-descent` (a pinned print) and `check-starfieldplus-grand` (1 of its 165): red with the same words on `main` itself on this machine, so not this lane's.
+- **`check-cyclical-true-colour`: this lane's, and left red.** One planet of the 772 bodies it reads (the RAINBOW theme, a giant galaxy, planet 1.0, one of four turns) goes from violet far off to a pinker violet close up: 48 degrees of hue and a
+  fraction, where 48 is the most. `main` passes. It was red at 49 when this session began, from the first session's inks joined with a newer `main`. Mending it means moving the colours Luke has films of, or the
+  check's limit: his or the coordinator's to decide.
+
+**Still to do:** the coordinator's timing on Luke's laptop; a word on `check-cyclical-true-colour`.
 
 ---
 
