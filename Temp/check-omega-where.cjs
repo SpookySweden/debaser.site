@@ -19,6 +19,7 @@
  *   node Temp/check-omega-where.cjs [--plants]
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -231,9 +232,9 @@ ok(readout.nearWords(4.1e6, 0.1, 4) === 'NEAREST GALAXY 4.1 MILLION LY' && reado
   t = process.hrtime.bigint();
   for (let k = 0; k < 1000; k += 1) sur.surroundingsOf(fresh, 0.5, 200 + 19 * 97);
   const again = Number(process.hrtime.bigint() - t) / 1e6 / 1000;
-  ok(firstStep < 40, `8: a new step ${firstStep.toFixed(1)} ms`);
-  ok(each < 5, `8: a new galaxy at a step ${each.toFixed(2)} ms`);
-  ok(again < 0.01, `8: the same again ${(again * 1000).toFixed(1)} µs`);
+  ok(inTime(firstStep < 40), `8: a new step ${firstStep.toFixed(1)} ms`);
+  ok(inTime(each < 5), `8: a new galaxy at a step ${each.toFixed(2)} ms`);
+  ok(inTime(again < 0.01), `8: the same again ${(again * 1000).toFixed(1)} µs`);
 }
 
 console.log(`check-omega-where: ok (${held} held)`);

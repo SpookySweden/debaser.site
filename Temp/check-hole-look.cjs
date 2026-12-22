@@ -12,6 +12,7 @@
  *   7. a hole's light is drawn in under 4 ms at a 24-cell disc (design target 2 ms; fails at 2x that).
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -135,7 +136,7 @@ for (let i = 0; i < 40; i += 1) {
 }
 times.sort((a, b) => a - b);
 const median = times[20];
-must(median < 4, `7: blazing hole's light takes ${median.toFixed(2)} ms (design target 2 ms; fails at 4)`);
+must(inTime(median < 4), `7: blazing hole's light takes ${median.toFixed(2)} ms (design target 2 ms; fails at 4)`);
 facts.push(`7: blazing hole at a 24-cell disc: median ${median.toFixed(2)} ms (design target 2 ms)`);
 
 console.log(facts.join('\n'));

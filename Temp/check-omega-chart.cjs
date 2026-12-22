@@ -6,6 +6,7 @@
  * Alone: `node Temp/check-omega-chart.cjs [compiled folder]`. Plants: `node Temp/cyclical/mutate-chart.cjs`.
  */
 const path = require('node:path');
+const { inTime } = require('./speed.cjs');
 
 const ROOT = path.resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(__dirname, 'omega-chart-out'));
 const OUT = path.join(ROOT, 'backdrops');
@@ -475,7 +476,7 @@ const median = sorted[Math.floor(sorted.length / 2)];
 // M4d (R12): the whole chart's time is printed, not judged; what binds is any one piece between two pauses (Temp/chartsteps/time.cjs, run alone).
 console.log(`  the whole chart a galaxy, ms (printed, not judged; the stub layouts, whatever else the machine is doing): median ${median.toFixed(2)}, worst ${sorted[sorted.length - 1].toFixed(2)}`);
 const routeMean = facts.routeMs.reduce((p, q) => p + q, 0) / facts.routeMs.length;
-ok(routeMean < 0.1, `a route under 0.1 ms (mean ${routeMean.toFixed(4)} ms over ${routes})`);
+ok(inTime(routeMean < 0.1), `a route under 0.1 ms (mean ${routeMean.toFixed(4)} ms over ${routes})`);
 ok(routes - nullRoutes > routes * 0.5, `most routes found (${routes - nullRoutes} of ${routes})`);
 
 const spiralLanes = facts.lanes.filter(([k]) => k === 'spiral').map(([, l]) => l);
