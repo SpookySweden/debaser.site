@@ -15,6 +15,7 @@
  * Not proved here: the drive's "richest stop at least 3 times the poorest" (needs the wired sky running), the sweep over half a second
  * on the screen (the dial's easing is `check-omega-skydial`'s; the sweep is that easing read by `skyValues`).
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
