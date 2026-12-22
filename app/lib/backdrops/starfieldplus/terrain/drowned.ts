@@ -56,14 +56,14 @@ const GREAT_MORE = 0.05;
 const GREAT_RINGS = 0.85;
 /** Every size of island under them: cells across the unit, the share of cells that hold one where the flock is thickest, its radius (radians: least, and how much more), the share that are rings. */
 const SIZES: readonly (readonly [number, number, number, number, number])[] = [
-  [8, 0.8, 0.011, 0.01, 0.4],
-  [20, 0.7, 0.0045, 0.004, 0.25],
-  [60, 0.6, 0.0014, 0.0015, 0.1],
-  [180, 0.5, 0.0005, 0.0005, 0],
-  [540, 0.4, 0.00016, 0.00018, 0],
+  [8, 1, 0.011, 0.01, 0.4],
+  [20, 1, 0.0045, 0.004, 0.25],
+  [60, 0.9, 0.0014, 0.0015, 0.1],
+  [180, 0.75, 0.0005, 0.0005, 0],
+  [540, 0.6, 0.00016, 0.00018, 0],
 ];
 /** A cell's middle is kept only this near the sphere (in cells), then brought onto it: so a point only has to look at 8 cells. */
-const SHELL = 0.12;
+const SHELL = 0.075;
 /** The outline wanders by this share of the radius; an island's shoal ends at this many radii. */
 const WANDER = 0.24;
 const SHOAL_FROM = 1.15;
@@ -242,9 +242,10 @@ export function drownedAt(w: World, lin: number, x: number, y: number, z: number
     const iy = Math.floor(py) - (py - Math.floor(py) < 0.5 ? 1 : 0);
     const iz = Math.floor(pz) - (pz - Math.floor(pz) < 0.5 ? 1 : 0);
     for (let k = 0; k < 8; k += 1) {
-      const cx = ix + (k & 1);
-      const cy = iy + ((k >> 1) & 1);
-      const cz = iz + ((k >> 2) & 1);
+      // (By which of its numbers are odd, never by where the point is: two islands that touch are laid in one order from every side.)
+      const cx = ix + ((ix ^ k) & 1);
+      const cy = iy + ((iy ^ (k >> 1)) & 1);
+      const cz = iz + ((iz ^ (k >> 2)) & 1);
       const h0 = hash32(cx, cy, hash32(cz, n + 71, w.seed));
       if (h0 / 4294967296 > share) continue;
       const h1 = hash32(h0, 1);

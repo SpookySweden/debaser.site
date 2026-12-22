@@ -20,7 +20,7 @@ export const BENCHES = 6;
 const TALL = 0.022;
 const TALL_MORE = 0.02;
 /** A bench stands this many times as tall as the ground it was cut in rose. */
-const STANDS = 3;
+export const STANDS = 3;
 /** What a bench's tread keeps of its ground's own rise, and the share of its ground that is the step up to the next. */
 const TREAD = 0.2;
 const RISER = 0.3;
@@ -38,7 +38,7 @@ const STEP_TO = 15;
 const UPLAND = 1.35;
 /** Where the benches are worn away: waves of the noise, and the least left of them. */
 const WORN_F = 9;
-const WORN_LEAST = 0.8;
+const WORN_LEAST = 0.35;
 /** How soon over the last bench the land is as it was. */
 const OVER = 0.05;
 
@@ -95,18 +95,19 @@ export const BENCH = STEP;
 export function saltAt(w: World, lin: number, x: number, y: number, z: number, fp: number, slope: boolean): number {
   lin -= LAST_SEA;
   benchAt(shoresOf(w), lin, fp);
-  // (The pans are never worn away: only the land over them.)
+  // Worn toward the plain slope that climbs as far, so a worn bench stands at the same old shore. (The pans, and the land over the last bench, never.)
   const n = snoise(w.warpNoise, x * WORN_F - 14.2, y * WORN_F + 3.8, z * WORN_F + 27.5, slope);
-  const rise = smooth(0, 0.02, lin);
+  const benched = lin > 0 && lin < shoresOf(w)[BENCHES];
+  const rise = benched ? smooth(0, 0.02, lin) : 0;
   const worn = (1 - WORN_LEAST) * smooth(0.1, 0.6, n);
   const k = 1 - worn * rise;
-  const off = STEP[0] - lin;
-  SHAPE[0] = 1 + k * (STEP[1] - 1) - worn * smoothSlope(0, 0.02, lin) * off;
+  const off = benched ? STEP[0] - STANDS * lin : 0;
+  SHAPE[0] = benched ? STANDS + k * (STEP[1] - STANDS) - worn * smoothSlope(0, 0.02, lin) * off : STEP[1];
   const g = slope ? -(1 - WORN_LEAST) * smoothSlope(0.1, 0.6, n) * rise * off * WORN_F : 0;
   SHAPE[1] = g * GRAD[0];
   SHAPE[2] = g * GRAD[1];
   SHAPE[3] = g * GRAD[2];
-  return lin + k * off;
+  return benched ? STANDS * lin + k * off : STEP[0];
 }
 
 /** What the land is made of at height `h` and slope (radii per radian), `j` the dither (-0.5 to 0.5): pan, benches with their lines of salt, and the bare uplands. */
