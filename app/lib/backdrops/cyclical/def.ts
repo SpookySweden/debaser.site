@@ -78,7 +78,7 @@ const OWN: BackdropDef = {
       label: 'SPREAD',
       tip: 'WHERE IN THEIR CYCLES THE PARALLEL UNIVERSES ARE',
       options: [
-        { value: 'spread', label: 'SPREAD', tip: 'EVENLY APART, SO NONE IS FIRST: NOT CONCURRENT BUT PARALLEL' },
+        { value: 'spread', label: 'SPREAD', tip: 'EVENLY APART, SO NONE IS FIRST: PARALLEL AND CONCURRENT' },
         { value: 'step', label: 'IN STEP', tip: 'ALL AT THE SAME MOMENT, TO COMPARE THEM' },
       ],
     },
@@ -86,8 +86,8 @@ const OWN: BackdropDef = {
       kind: 'choice',
       key: 'pbh',
       tab: 'cycle',
-      label: 'PBH SPREAD',
-      tip: 'HOW WIDELY THE PRIMORDIAL BLACK HOLES DIFFER IN SIZE',
+      label: 'OLD VAULTS',
+      tip: "HOW MUCH THE LAST UNIVERSE'S VAULTS DIFFER IN SIZE",
       options: [
         { value: 'narrow', label: 'NARROW', tip: 'FEWER BLACK HOLES, A LATER, SMOOTHER WEB' },
         { value: 'middle', label: 'MIDDLE', tip: 'AS IT COMES' },

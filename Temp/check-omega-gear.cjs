@@ -30,6 +30,7 @@ const PLANTS = {
   'worlds-not-widened': ['stretch.ts', 'const s = sunRamp(ro, sun.radius, k.SUNGEAR ?? k.SUN);', 'const s = 1;', /GEAR: THE FIRST WORLD/],
   'clock': ['sim.ts', '      state.gear[k] = gearHere;', '      state.gear[k] = gearHere * (1 + 0.05 * Math.sin(state.t * 3));', /GEAR: NO CLOCK/],
 };
+for (const p of Object.values(PLANTS)) require('./omega-sim.cjs').moved(APP, p); // (sim.ts's lines: in the piece that holds them now)
 
 if (process.env.GEAR_CHILD !== '1') {
   const run = (env) => {

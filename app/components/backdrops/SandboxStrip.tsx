@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
-import { ACT_SPANS } from '../../lib/backdrops/cyclical/cosmology';
-import { CYCLE_EPOCH } from '../../lib/backdrops/cyclical/cycle';
+import { ACT_SPANS, measuresAt, NO_MEASURE } from '../../lib/backdrops/cyclical/cosmology';
+import { CYCLE_EPOCH, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import {
   askedPace,
   backToNow,
@@ -325,7 +325,7 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
   const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
   const clock = sandbox.clock;
   const sim = simNow(clock, real);
-  // LIVE's pace here; through POINT B's stillness, the long aeon's (so the multiples above it still mean something).
+  // LIVE's pace here; where there are no years (POINT B's stillness, and until THE MAP), the long aeon's (so the multiples above it still mean something).
   const live = livePace(sim, minutes) || (YEARS_PER_CYCLE * YEAR_S) / (cycleMs(minutes) / 1000);
   const rungs = [...PACES.filter((each) => each.pace < live * 0.999).map((each) => each.pace), ...SPEEDS.map((each) => live * each)];
   const lo = Math.log10(PACES[0].pace);
@@ -390,7 +390,7 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
         {word}
       </span>
       <span className={`sandbox-word sandbox-running ${short ? 'sandbox-short' : 'text-ink-bar'}`} data-sandbox-running="" data-short={short ? 'true' : 'false'} data-explain="THE WORLD TIME THE MACHINE ACTUALLY MANAGES EACH SECOND. AMBER WHEN IT FALLS SHORT OF WHAT YOU ASKED">
-        RUNNING {paused ? 'PAUSED' : paceWords(running)}
+        RUNNING {paused ? 'PAUSED' : measuresAt(cycleAt(sim, minutes).f).rate ? paceWords(running) : NO_MEASURE}
       </span>
       <span className="text-ink-bar" data-sandbox-frame="" data-explain={`WHAT EACH PICTURE TAKES TO MAKE, AGAINST THE ${BUDGET_MS} MS THE SKY AIMS TO STAY UNDER`}>
         FRAME {frame === undefined ? '-' : frame.toFixed(1)} / {BUDGET_MS} MS

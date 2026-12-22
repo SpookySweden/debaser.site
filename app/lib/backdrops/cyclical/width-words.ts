@@ -1,5 +1,5 @@
 import { RESCALE_FROM, SPREAD_TO, STILL_FROM } from './cycle';
-import { WIDTH, widthAt } from './cosmology';
+import { measuresAt, NO_MEASURE, spreadAt, WIDTH, widthAt } from './cosmology';
 
 /**
  * GL6 words: the universe's true width, said in the corner readout's style (GALAXY-LIFE section 6.2, OUT AND BACK). Pure: no
@@ -45,14 +45,25 @@ export function widthLy(f: number): number {
   return POINT_B_LY * widthAt(clamp01(f));
 }
 
+/**
+ * What the sky's cosmos distances (`view-ly`, `home-ly`) are multiplied by to be measured as WIDTH is: they come on a box that is
+ * always as wide as at THE TURN, with the galaxies' drawn spread (`spreadAt`) left out of the view and put into the distance; the
+ * box's true width is `widthLy`. So the whole universe on the screen reads the same as WIDTH.
+ */
+export function trueShare(f: number): number {
+  const g = clamp01(f);
+  return widthAt(g) / (WIDTH.widest * spreadAt(g));
+}
+
 /** `61 BILLION`: whole billions from 10 up, one decimal under (the spread starts at about 1.9). */
 export function billions(ly: number): string {
   const b = ly / 1e9;
   return `${b >= 9.95 ? String(Math.round(b)) : b.toFixed(1)} BILLION`;
 }
 
-/** The corner line: `WIDTH 61 BILLION LIGHT-YEARS · SPREADING OUT`. */
+/** The corner line: `WIDTH 61 BILLION LIGHT-YEARS · SPREADING OUT`; `WIDTH —` where there is nothing to measure against (`measuresAt`). */
 export function widthLine(f: number): string {
+  if (!measuresAt(clamp01(f)).size) return `WIDTH ${NO_MEASURE}`;
   return `WIDTH ${billions(widthLy(f))} LIGHT-YEARS · ${widthWord(f)}`;
 }
 
