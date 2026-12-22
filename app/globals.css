@@ -4775,9 +4775,14 @@ html[data-theme='observatory'] .rule-pixel::after {
   }
 }
 
-/* A field's hint in words (SEARCH, Say something...) is half its ink everywhere, which here is a hair under 4.5:1: a little stronger. */
+/* A field's hint in words (SEARCH, Say something...) is half its ink everywhere, which here is a hair under 4.5:1, and less through the glass: stronger. */
 html[data-theme='observatory'] ::placeholder {
-  color: color-mix(in srgb, currentColor 70%, transparent);
+  color: color-mix(in srgb, currentColor 80%, transparent);
+}
+
+/* MEDIA's dates are dimmed to three quarters elsewhere; through the glass with white behind it that is 3.4:1 here, so they keep their ink. */
+html[data-theme='observatory'] [class~='text-ink-quiet/75'] {
+  color: var(--color-ink-quiet);
 }
 
 /* The empty desk: one small dot in every 24 pixels, instead of the checker. */
