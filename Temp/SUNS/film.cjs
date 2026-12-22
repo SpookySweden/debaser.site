@@ -72,6 +72,8 @@ function scene(K, of, p, w, h) {
   // (How far off, in the galaxy's own units, as a zoom of this visit.)
   const zoomFor = (v) => (typeof v === 'number' ? v : (Number(v.slice(6)) * W.starsOf(g)) / visitDistance(g, g.visit, D.galaxyValues(state, values), Math.min(w, h) / 2, 1));
   const hold = (t) => {
+    // (A sun that has blown up lets go of whoever was visiting it, as the site has it.)
+    if (g.visit === null) return;
     const s = g.systems[p.sun];
     let zoom;
     if (p.whole !== undefined) {

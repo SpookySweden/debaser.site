@@ -8,7 +8,9 @@
  *   5. what it was born with says how it ends: the small ones never change, the middling leave a dim ember that is never blank, the great ones flash and
  *      are gone, and so does an ember its partner fed; a sun like ours swells to where Earth goes round;
  *   6. nothing is done at a stroke but the flash;
- *   7. one book for both: the sparkle and the suns are handed the very same one.
+ *   7. one book for both: the sparkle and the suns are handed the very same one, written once however they take turns;
+ *   8. joined to a sky: a sun the book has put out is marked as the galaxy's age marks one, and given back as time goes back; what a hand did is let be;
+ *      another cycle's book, or none, and the last one's dead are forgotten.
  * Plants (SUNS_PLANT=name, or --plants): each must fail at the claim named.
  * Run: node Temp/check-omega-suns.cjs [--plants]
  */
@@ -31,6 +33,10 @@ const PLANTS = {
   'no-late-end': ['5', NOW, 'late < NEVER && at >= late ? late : -1', '-1'],
   'gone-at-a-stroke': ['6', NOW, 'sheds: 4,', 'sheds: 0.001,'],
   'lit-at-a-stroke': ['6', NOW, 'rises: 2,', 'rises: 0.001,'],
+  'marks-nobody-as-aged': ['8', 'cyclical/suns-hookup.ts', 'sky.agedDwarf[k] = now === WHOLE ? 0 : 1;', ''],
+  'undoes-a-hand': ['8', 'cyclical/suns-hookup.ts', 'if (how[k] !== WHOLE && sky.agedDwarf[k] !== 1) continue;', ''],
+  'keeps-the-last-cycle': ['8', 'cyclical/suns-hookup.ts', '    livesNoMore(sky);\n    mine =', '    mine ='],
+  'sparkle-writes-its-own': ['7', 'cyclical/sparkle-hookup.ts', 'yield* readingBook(sky, seed, fate)', "yield* writing(bookInput(sky.systems, field, seed, fate))", "import { readingBook } from './book-held';", "import { bookInput } from './book-held';\nimport { writing } from './book';"],
   'two-books': ['7', 'cyclical/book-held.ts', '    HELD.set(sky.systems, held);\n', ''],
 };
 if (process.argv.includes('--plants')) {
@@ -178,16 +184,58 @@ if (on('6')) {
   ok(light < 0.04 && red < 0.2, `6: nor lights or reddens at one (${light.toFixed(3)}, ${red.toFixed(3)})`);
 }
 if (on('7')) {
-  const { sky, seed, fate } = all[0];
-  const read = () => { const run = H.readingBook(sky, seed, fate); let step = run['next'](); while (!step.done) step = run['next'](); return step.value; };
-  const first = read();
-  ok(first === read(), '7: who asks again is handed the very same book');
-  ok(told(first) === told(B.bookOf(H.bookInput(sky.systems, sky.portrait.field, seed, fate))), '7: and it is the rule\'s');
+  // A sky nobody has asked about yet, that counts how often its gas is read: once for each sun is one writing.
+  const { sky: was, seed, fate } = all[0];
+  let reads = 0;
+  const field = { ...was.portrait.field, at: (...a) => { reads += 1; return was.portrait.field.at(...a); } };
+  const sky = { systems: [...was.systems], portrait: { ...was.portrait, field } };
   const { making } = K.at('cyclical/sparkle-hookup');
-  const sparkle = making(sky, seed, 420, fate);
-  let pieces = 0;
-  for (; pieces < 5 && !sparkle['next']().done; pieces += 1);
-  ok(first === read(), '7: and the sparkle asked for it too, and wrote no other');
-  ok(first.lines.some((l) => l.what === 'BORN'), '7: it is a book of something');
+  const [sparkle, suns] = [making(sky, seed, 420, fate), H.readingBook(sky, seed, fate)];
+  let mine = null;
+  for (let turn = 0; mine === null; turn += 1) {
+    if (turn % 3 !== 1) sparkle['next']();
+    if (reads > sky.systems.length) break;
+    const step = suns['next']();
+    if (step.done) mine = step.value;
+  }
+  ok(mine !== null && reads === sky.systems.length, `7: taking turns, the sparkle and the suns have one book written (${reads} readings of the gas for ${sky.systems.length} suns)`);
+  const again = H.readingBook(sky, seed, fate)['next']();
+  ok(again.done && again.value === mine, '7: who asks again is handed the very same book');
+  ok(told(mine) === told(B.bookOf(H.bookInput(was.systems, was.portrait.field, seed, fate))), "7: and it is the rule's");
+}
+if (on('8')) {
+  const { sky: was, seed, fate, book } = all[0];
+  const { joinSuns } = K.at('cyclical/suns-hookup');
+  const { DWARF, GONE, WHOLE } = K.at('starfieldplus/powers');
+  const sky = { ...was, sb: { how: new Uint8Array(400) }, agedDwarf: new Uint8Array(400) };
+  const joined = (step, how = fate) => joinSuns(sky, seed, how, step / B.STEPS, true);
+  joined(700);
+  ok(N.sunHere(sky, 0) === null && sky.agedDwarf.every((v) => v === 0), '8: switched off, no sun is touched');
+  N.SUNS_LIVE.on = true;
+  // One destroyed and one put out by a hand, before and after the book would have.
+  const dead = [...book.dies.keys()].filter((k) => book.born[k] >= 0 && book.mass[k] >= 500 && book.dies[k] < 690);
+  const [byHand, other] = [dead[0], [...book.dies.keys()].find((k) => book.mass[k] < 500 && book.born[k] >= 0 && book.born[k] < 600)];
+  sky.sb.how[byHand] = GONE;
+  sky.sb.how[other] = DWARF;
+  joined(700);
+  let [embers, gone] = [0, 0];
+  for (const k of dead) {
+    if (k === byHand) continue;
+    const want = at(book, k, 700).state === 'gone' ? GONE : DWARF;
+    ok(sky.sb.how[k] === want && sky.agedDwarf[k] === 1 && N.sunHere(sky, k) !== null, `8: sun ${k}, put out by the book, is marked so, and as nobody's hand`);
+    if (want === GONE) gone += 1;
+    else embers += 1;
+  }
+  ok(embers > 20 && gone > 0, `8: enough of them (${embers} embers, ${gone} gone)`);
+  ok(sky.sb.how[byHand] === GONE && sky.agedDwarf[byHand] === 0 && N.sunHere(sky, byHand) === null && sky.sb.how[other] === DWARF && sky.agedDwarf[other] === 0, '8: what a hand did is let be');
+  joined(book.from - 5);
+  ok(dead.every((k) => k === byHand || (sky.sb.how[k] === WHOLE && sky.agedDwarf[k] === 0)), '8: going back in time gives them back');
+  joined(700);
+  joinSuns(sky, seed, { ...fate, tau: fate.tau * 1.5 }, 700 / B.STEPS);
+  ok(N.sunHere(sky, dead[1]) === null, '8: another life for the galaxy, and the last one is not read while its book is written');
+  joined(700);
+  joined(700, { ...fate, ignite: Infinity });
+  ok(N.sunHere(sky, dead[1]) === null, '8: a galaxy that never lights has no book');
+  N.SUNS_LIVE.on = false;
 }
 console.log(`SUNS LIVE AND DIE: ${claims} claims held`);

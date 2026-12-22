@@ -14,6 +14,7 @@
  *
  * PURE: a formula of the moment: the same for everyone, backwards as forwards, and still when time is. Nothing on the site asks it yet.
  */
+import { WHOLE } from './powers';
 import type { StarState } from './state';
 import { HEAVY, LATE, NEVER, STEPS, type Book } from '../cyclical/book';
 
@@ -130,12 +131,14 @@ export const SUNS_LIVE = { on: false as boolean };
 const LIVED = new WeakMap<StarState, { readonly book: Book; readonly f: number }>();
 /** Gives a sky its book and the moment it is read at. */
 export const livesIn = (state: StarState, book: Book, f: number): void => void LIVED.set(state, { book, f });
+/** And takes it away again (another cycle, or a galaxy that never lights). */
+export const livesNoMore = (state: StarState): void => void LIVED.delete(state);
 const here = newSunNow();
-/** Sun `k` of a sky as it is now, or null: it has no book, and is as it was dealt. (One object, used again: read it before asking for another.) */
+/** Sun `k` of a sky as it is now, or null: it has no book, or somebody's own hand put it out or destroyed it, and it is as it was. (One object, used again: read it before asking for another.) */
 export function sunHere(state: StarState, k: number): SunNow | null {
   if (!SUNS_LIVE.on) return null;
   const lived = LIVED.get(state);
-  return lived === undefined ? null : sunNow(lived.book, k, lived.f, here);
+  return lived === undefined || (state.sb.how[k] !== WHOLE && state.agedDwarf[k] !== 1) ? null : sunNow(lived.book, k, lived.f, here);
 }
 /** The book a sky's suns are read from, and its moment (what stands round the dead ones reads it too). */
 export const livedBy = (state: StarState): { readonly book: Book; readonly f: number } | null => (SUNS_LIVE.on ? (LIVED.get(state) ?? null) : null);
