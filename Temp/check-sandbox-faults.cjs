@@ -130,6 +130,8 @@ function check() {
   /** A fresh OMEGA in cycle 24 at share `f`, its web made. */
   const open = (f) => {
     real = at(f);
+    // (On the shared clock: a new sky's SANDBOX is one object with the last part's, whose own clock stood at its hour.)
+    need('cyclical/sandbox.js').CALM.clock = B.SHARED;
     const state = engine.init(env, values);
     engine.step(state, values, env);
     return state;
