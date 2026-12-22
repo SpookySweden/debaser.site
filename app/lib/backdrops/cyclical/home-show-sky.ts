@@ -1,5 +1,5 @@
 import { dye, mix, type DYES, type Palette, type Reading } from '../engine';
-import { GONE } from '../starfieldplus/powers';
+import { GONE, sunRadiusOf } from '../starfieldplus/powers';
 import { galaxyCameraOf, type StarState } from '../starfieldplus/sim';
 import { NEAR_PLANE, project, type Camera, type Projected } from '../starfieldplus/universe';
 import { BREATH_RING } from './home-arrival';
@@ -135,18 +135,61 @@ function drawDots(pixels: Uint32Array, w: number, h: number, ground: number, sx:
 const CAMERA: Camera = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, focal: 1, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
 const WHERE: Projected = { sx: 0, sy: 0, depth: 0 };
 
+/** The widest glow round a sun come up to, in cells: past this its disc is so large that a dotted ring alone marks it. */
+export const SUN_GLOW_MOST = 30;
+
+type Ring = { sx: number; sy: number; reach: number; dots: number; ink: number; part: number };
+
+/**
+ * One sun's light, seen through `camera`: its glow added (`putGlows` puts it on) and its ring of dots listed in `rings`.
+ * `near`: the camera is up at this sun, so the light goes round its disc rather than shrinking with the galaxy.
+ */
+function lightSun(sun: SunShow, life: boolean, galaxy: StarState, camera: Camera, near: boolean, palette: Palette, w: number, h: number, rings: Ring[]): void {
+  const light = life ? sun.glow : sun.room;
+  if (light <= 0) return;
+  const system = galaxy.systems[sun.system];
+  const k3 = sun.system * 3;
+  const { off } = galaxy.sb;
+  project(camera, system.x + off[k3], system.y + off[k3 + 1], system.z + off[k3 + 2], w, h, WHERE);
+  if (WHERE.depth < NEAR_PLANE) return;
+  const kind = !life ? LIGHTS.entropy : sun.green > 0 ? LIGHTS.green : LIGHTS.stirring;
+  const disc = near ? (sunRadiusOf(galaxy.sb, system, sun.system) * galaxy.drawnSize * camera.focal) / WHERE.depth : 0;
+  const reach = near ? disc + kind.most : Math.min(kind.most, Math.max(kind.least, (kind.size * camera.focal) / WHERE.depth));
+  if (WHERE.sx < -reach || WHERE.sx > w + reach || WHERE.sy < -reach || WHERE.sy > h + reach) return;
+  const ink = dye(palette, kind.dye);
+  if (reach > SUN_GLOW_MOST) {
+    const r = disc + BREATH_RING.out;
+    rings.push({ sx: WHERE.sx, sy: WHERE.sy, reach: r, dots: Math.round((2 * Math.PI * r) / BREATH_RING.every), ink, part: 0.3 + 0.6 * light });
+    return;
+  }
+  addGlow(w, h, WHERE.sx, WHERE.sy, reach, ink, kind.light * light);
+  if (kind === LIGHTS.green && reach >= GREEN_DOTS.from) rings.push({ sx: WHERE.sx, sy: WHERE.sy, reach, dots: GREEN_DOTS.dots, ink, part: sun.green });
+}
+
+/** The glows put on, then the rings, so none is lost under a neighbour's glow. */
+function putLights(pixels: Uint32Array, w: number, h: number, ground: number, rings: readonly Ring[]): void {
+  putGlows(pixels, ground);
+  for (const { sx, sy, reach, dots, ink, part } of rings) drawDots(pixels, w, h, ground, sx, sy, reach, dots, ink, part);
+}
+
 /**
  * The picture's own part. At GALAXY scale every sun is lit where it is drawn (the galaxy's own camera, so true distances hold);
- * from SYSTEM scale in, the worlds of the sun visited, each by a ring of dots just outside it (`planetAt`: where one is drawn),
- * its light brighter the more there is.
+ * from SYSTEM scale in, the sun visited, and each of its worlds that is on the screen by a ring of dots just outside it
+ * (`planetAt`: where one is drawn), its light brighter the more there is.
  */
 export function drawHomeShow(sky: object, ask: ShowAsk, scale: number, planetAt: (system: number, planet: number) => { sx: number; sy: number; r: number } | null, pixels: Uint32Array, palette: Palette, w: number, h: number, ground: number): void {
   const kept = workedOut(sky, ask);
   if (kept === null) return;
   const life = kept.show === 'life';
   const { galaxy } = ask;
+  const rings: Ring[] = [];
+  glowRoom(w * h);
   if (scale >= 2) {
     const visiting = galaxy.visit?.system ?? -1;
+    // The sun visited keeps its mark: at their true distances its worlds are mostly far off the screen, and their rings with them.
+    const own = kept.suns.find((each) => each.system === visiting);
+    if (own !== undefined) lightSun(own, life, galaxy, galaxy.camera, true, palette, w, h, rings);
+    putLights(pixels, w, h, ground, rings);
     for (const world of listOf(ask.worlds)) {
       if (Math.floor(world.key / 256) !== visiting) continue;
       const now = life ? lifeOfWorld(world, ask.home, ask.years) : null;
@@ -162,25 +205,8 @@ export function drawHomeShow(sky: object, ask: ShowAsk, scale: number, planetAt:
     return;
   }
   const camera = galaxyCameraOf(galaxy, CAMERA);
-  const { off } = galaxy.sb;
-  const ringed: { sx: number; sy: number; reach: number; part: number }[] = [];
-  glowRoom(w * h);
-  for (const sun of kept.suns) {
-    const light = life ? sun.glow : sun.room;
-    if (light <= 0) continue;
-    const system = galaxy.systems[sun.system];
-    const k3 = sun.system * 3;
-    project(camera, system.x + off[k3], system.y + off[k3 + 1], system.z + off[k3 + 2], w, h, WHERE);
-    if (WHERE.depth < NEAR_PLANE) continue;
-    const kind = !life ? LIGHTS.entropy : sun.green > 0 ? LIGHTS.green : LIGHTS.stirring;
-    const reach = Math.min(kind.most, Math.max(kind.least, (kind.size * camera.focal) / WHERE.depth));
-    if (WHERE.sx < -reach || WHERE.sx > w + reach || WHERE.sy < -reach || WHERE.sy > h + reach) continue;
-    addGlow(w, h, WHERE.sx, WHERE.sy, reach, dye(palette, kind.dye), kind.light * light);
-    if (kind === LIGHTS.green && reach >= GREEN_DOTS.from) ringed.push({ sx: WHERE.sx, sy: WHERE.sy, reach, part: sun.green });
-  }
-  putGlows(pixels, ground);
-  // The rings go on after every glow, so none is lost under a neighbour's.
-  for (const { sx, sy, reach, part } of ringed) drawDots(pixels, w, h, ground, sx, sy, reach, GREEN_DOTS.dots, dye(palette, LIGHTS.green.dye), part);
+  for (const sun of kept.suns) lightSun(sun, life, galaxy, camera, false, palette, w, h, rings);
+  putLights(pixels, w, h, ground, rings);
 }
 
 /** The counts for the panel, as quiet readings; none while neither is shown. */

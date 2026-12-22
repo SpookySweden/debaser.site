@@ -38,6 +38,7 @@ const PLANTS = [
   ['glows that pile up where suns crowd', 'home-show-sky.ts', ['if (a > GLOW.strength[i]) {\n        if (GLOW.strength[i] === 0) GLOW.cells[GLOW.count++] = i;\n        GLOW.strength[i] = a;', 'if (a > 0) {\n        if (GLOW.strength[i] === 0) GLOW.cells[GLOW.count++] = i;\n        GLOW.strength[i] += a;']],
   ["a light that outshines the suns", 'home-show-sky.ts', ['part * (1 - SPARE * bright)', 'part']],
   ['a light on empty sky mixed from black', 'home-show-sky.ts', ['was === 0 ? ground : was', 'was']],
+  ['the sun come up to left unmarked', 'home-show-sky.ts', ['    if (own !== undefined) lightSun(own, life, galaxy, galaxy.camera, true, palette, w, h, rings);\n', '']],
   ['OFF that stays on', 'home-show-sky.ts', ['  else kept.show = show;\n', "  else if (show !== 'off') kept.show = show;\n"]],
   ['the moment kept from the first picture', 'home-show-sky.ts', ['kept.years !== ask.years || ', 'Number.isNaN(kept.years) || ']],
   ["the page's word taken as a touch", 'dive.ts', ['  if (takeShow(state, action)) return;\n', '  if (takeShow(state, action)) {\n    if (state.drift !== undefined) state.drift.alone = 0;\n    return;\n  }\n']],
@@ -231,6 +232,39 @@ function check() {
   for (let j = 0; j < 60; j += 1) frame();
   ok(s.rung === 'galaxy' && O.scaleOf(s) === 1 && g.ruler.g > 1, `4: a sun followed, at GALAXY scale, in its own ruler (scale ${O.scaleOf(s)}, ${g.ruler.g})`);
   tried('a sun followed');
+
+  /* ---- 4b. come up to a sun with life, to SYSTEM scale: its worlds are far off the screen at their true distances, so the sun keeps its own mark */
+  {
+    const lively = () => g.visit !== null && g.visit.system >= 0 && SH.showAt(worlds, all, -1, 1e9).suns.some((sun) => sun.system === g.visit.system && sun.green > 0 && sun.room > 0);
+    for (let n = 0; n < 8 && !lively(); n += 1) {
+      e.action(s, 'next', v, env);
+      for (let j = 0; j < 1500 && (g.visit === null || g.visit.heart !== undefined || g.visit.spot !== undefined || g.visit.arrive < 1); j += 1) frame();
+    }
+    for (let k = 0; k < 120 && O.scaleOf(s) < 2; k += 1) {
+      e.action(s, 'wheel-in', v, env);
+      for (let j = 0; j < 12; j += 1) frame();
+    }
+    for (let j = 0; j < 120; j += 1) frame();
+    ok(lively() && O.scaleOf(s) === 2, `4: up at a living sun, at SYSTEM scale (scale ${O.scaleOf(s)})`);
+    const clock = s.cosmos.root.sandbox.clock;
+    s.cosmos.root.sandbox.clock = B.setPace(B.scrubTo(clock, t, B.momentAt(clock, t, 10, CO.fOfYears(1e9))), t, B.HOUR_S, 10);
+    const draw = (show) => {
+      e.action(s, `home-show ${show}`, v, env);
+      const out = new Uint32Array(W * H);
+      e.render(s, v, out, palette, env);
+      return out;
+    };
+    const bare = draw('off');
+    const k = g.visit.system;
+    const at = U.project(g.camera, g.systems[k].x + g.sb.off[k * 3], g.systems[k].y + g.sb.off[k * 3 + 1], g.systems[k].z + g.sb.off[k * 3 + 2], W, H, { sx: 0, sy: 0, depth: 0 });
+    for (const show of ['life', 'entropy']) {
+      const out = draw(show);
+      const round = out.reduce((n, colour, i) => n + (colour !== bare[i] && Math.hypot((i % W) - at.sx, Math.floor(i / W) - at.sy) <= SK.SUN_GLOW_MOST ? 1 : 0), 0);
+      ok(at.depth > 0 && at.sx > 0 && at.sx < W && at.sy > 0 && at.sy < H && round > 20, `4: ${show.toUpperCase()} still marks the sun come up to (${round} cells round it, at ${at.sx.toFixed(0)}, ${at.sy.toFixed(0)})`);
+    }
+    const back = draw('off');
+    ok(back.every((colour, i) => colour === bare[i]), '4: OFF puts the SYSTEM picture back, dot for dot');
+  }
 
   function inSky(where) {
     place = ` [${where}]`;
