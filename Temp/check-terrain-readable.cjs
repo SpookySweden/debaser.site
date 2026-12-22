@@ -18,6 +18,7 @@
 //           and as the ground is drawn: a steep sample gone over to the next scale changes no more than the rest
 //   SPIN    SPIN or AXIS edited, a world's inks are chosen anew: those of a world made so
 //   NIGHT   no shadow of a cloud with the sun under the horizon
+//   CLOCK   the clouds and their shadows go by the air's own clock: it stopped, none moves; run back, they go back
 //   STANDS  weather changed while the clock stands comes in at once
 //   SPARED  what the ground leaves out or looks up for speed can't be seen: 3% of the cells at most are clearly another colour than worked out the long way, none left bare
 //   LINE    along the line into night a cell has the colour it would have worked out by itself, by starlight and with life's lights under the warm band
@@ -55,7 +56,10 @@ const PLANTS = [
   { n: 18, red: 'BANDS', what: 'the ground is drawn with the bands that double, whatever strataBetween does', at: [[G, '(read ? strataBetween(u0, v0, steep, gf)', '(read ? cliffStrata(u0, v0, steep)']] },
   { n: 19, red: 'SPIN', what: 'the inks stay when SPIN or AXIS is edited', at: [[G, ':${w.locked}:${w.spin}:${w.axis}`;', ':${w.locked}`;']] },
   { n: 20, red: 'NIGHT', what: 'shadows with the sun under the horizon', at: [[G, 'if (mu < SHADOW_NONE) return -1;', ''], [G, 'if (!clouded && m00 <= 0 && m10 <= 0 && m01 <= 0 && m11 <= 0) continue;', ''], [G, 'shade > SHADOW_FROM && mu > 0)', 'shade > SHADOW_FROM)'], [G, 'mu < SHADOW_LOW ? 256 -', 'mu < -9 ? 256 -']] },
-  { n: 21, red: 'STANDS', what: 'weather changed while the clock stands never comes in', at: [[G, ' || (clock === f.last && !sameWeather(f.to, g))', '']] },
+  { n: 21, red: 'STANDS', what: 'weather changed while the clock stands never comes in', at: [[G, ' || (gone === 0 && !sameWeather(f.to, g))', '']] },
+  { n: 26, red: 'CLOCK', what: "the clouds drift on the screen's clock", at: [[G, 'const drift = (v.airClock ?? v.clock) * 0.004;', 'const drift = v.clock * 0.004;']] },
+  { n: 27, red: 'CLOCK', what: "between two steps of the weather they go by the screen's clock", at: [[G, 'flowOf(seen, now.weather, now.airClock ?? now.clock)', 'flowOf(seen, now.weather, now.clock)']] },
+  { n: 28, red: 'CLOCK', what: 'time run back is taken for time gone by', at: [[G, 'const gone = f === undefined ? 0 : Math.abs(air - f.air);', 'const gone = f === undefined ? 0 : air < f.air ? 9 : air - f.air;']] },
   { n: 24, red: 'LINE', what: "the line's colours kept by the wrong tone", at: [[G, 'const tone = (star - 0.05) | 0;', 'const tone = star | 0;']] },
   { n: 25, red: 'LINE', what: "life's lights laid over the warm band", at: [[G, 'if (manmade && mu < 0) {\n              // (Life', 'if (manmade && mu < 0) {\n              if (mu < NIGHT_FROM) c = nightOn(c, biome, star, mu);\n              if (dusky && mu > -DUSK_HALF) c = duskOn(c, mu);\n              if (lfp < 0) lfp = lightFp(s00, GW);\n              c = lightsOn(c, biome, s00, fu, fv, lfp);\n            } else if (manmade && mu < 0) {\n              // (Life']] },
   { n: 22, red: 'SPARED', what: 'ground left out that no cloud covers', at: [[G, 'BAYER[(x & 3) + by] + 1e-6) over |= bit;', 'BAYER[(x & 3) + by] - 0.3) over |= bit;']] },
@@ -340,6 +344,26 @@ if (process.argv.includes('--plants')) {
       }
     }
     claim('NIGHT', off === 0 && all > 20000, `with the sun under the horizon ${off} of ${all} cells of clear ground are changed by the clouds`);
+  }
+  if (wants('CLOCK')) {
+    // (The air's own clock beside the screen's, which always runs: on for a while, stopped between two steps of the weather, then run back. The weather goes by it too, ten steps a second, as the climate's does.)
+    const tick = (air) => Math.floor((air - 1000) * 10 + 1e-6);
+    const airs = (n) => 1000.5 + 0.02 * (n < 0 ? 0 : n < 61 ? n : n < 72 ? 61 : 61 - (n - 72));
+    let first = null;
+    const sky = (g, n) => { first ??= { ...g, cloud: g.cloud.slice(), storm: g.storm.slice() }; return { ...first, cloud: first.cloud.map((c) => Math.min(1, c * (0.7 + 0.03 * tick(airs(n))))) }; };
+    const seen = [];
+    fly(L, { kind: 'temperate', path: 'still', away: 1.3, frames: 138, W: 160, H: 90, sky, airs }, (f) => { const n = f.probe.PROBE_AT.GW * Math.floor(90 / f.probe.PROBE_AT.SN); seen.push([f.probe.sCloud.slice(0, n), f.probe.sShade.slice(0, n)]); f.ts.rest = undefined; });
+    const apart = (a, b) => [0, 1].map((k) => { let d = 0; for (let i = 0; i < seen[a][k].length; i += 1) d += Math.abs(seen[a][k][i] - seen[b][k][i]); return d / seen[a][k].length; });
+    const ran = apart(8, 61);
+    const stood = [62, 64, 71].map((n) => Math.max(...apart(61, n)));
+    // (Picture 125 has the clock of picture 8; the weather is a step behind its clock, either way.)
+    const back = apart(8, 125);
+    // (And evenly on the way back.)
+    const went = [];
+    for (let n = 86; n < 136; n += 1) went.push(apart(n, n + 1)[0]);
+    const mid = [...went].sort((a, b) => a - b)[went.length >> 1];
+    const even = Math.max(...went) / mid;
+    claim('CLOCK', Math.min(...ran) > 1e-3 && Math.max(...stood) === 0 && back[0] < ran[0] * 0.25 && back[1] < ran[1] * 0.25 && even < 1.3, `the air's clock running, clouds and shadows move by ${ran.map((v) => v.toFixed(4)).join(' and ')}; stopped, by ${Math.max(...stood)}; run back, they are ${back.map((v) => v.toFixed(5)).join(' and ')} from where they were, the longest step ${even.toFixed(1)} times the middle one`);
   }
   if (wants('STANDS')) {
     const seen = [];

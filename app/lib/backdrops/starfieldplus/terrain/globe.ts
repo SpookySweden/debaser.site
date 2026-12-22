@@ -288,10 +288,11 @@ export type Weather = { cloud: Float32Array; storm: Float32Array; rows: number; 
 
 /**
  * TERRAIN READABLE: the climate moves in steps (climate.ts CLIMATE_DT: ten a second, fewer near the ground where time is slow), and over their even drift the
- * clouds gave a small jolt at each. Between two steps they go evenly from the one to the next, one step behind it. `last`: the clock at the frame before;
+ * clouds gave a small jolt at each. Between two steps they go evenly from the one to the next, one step behind it. By the air's
+ * own clock (`GlobeView.airClock`), whichever way it runs, and standing when it stands: `air` is that at the frame before, `last` how far it has gone in all, back or forth;
  * `long`: how long the step before took, which is how long this one is given.
  */
-type Flow = { from: Weather; to: Weather; at: number; last: number; long: number; shown: Weather; /** The step `shown` is wholly at. */ whole?: Weather };
+type Flow = { from: Weather; to: Weather; at: number; last: number; air: number; long: number; shown: Weather; /** The step `shown` is wholly at. */ whole?: Weather };
 const FLOW = 0.1;
 const FLOW_MOST = 2;
 const sameWeather = (a: Weather, b: Weather): boolean => {
@@ -300,14 +301,17 @@ const sameWeather = (a: Weather, b: Weather): boolean => {
   return true;
 };
 const copyOf = (g: Weather): Weather => ({ ...g, cloud: g.cloud.slice(), storm: g.storm.slice() });
-function flowOf(seen: { flow?: Flow }, g: Weather, clock: number): Weather {
+function flowOf(seen: { flow?: Flow }, g: Weather, air: number): Weather {
   const f = seen.flow;
+  const gone = f === undefined ? 0 : Math.abs(air - f.air);
   // (First seen, or not looked at for a while: as it is. And while the clock stands: weather changed then, by an edit, would never come in.)
-  if (f === undefined || clock < f.last || clock - f.last > 1 || (clock === f.last && !sameWeather(f.to, g)) || f.to.cloud.length !== g.cloud.length) {
+  if (f === undefined || gone > 1 || (gone === 0 && !sameWeather(f.to, g)) || f.to.cloud.length !== g.cloud.length) {
     const first = copyOf(g);
-    seen.flow = { from: first, to: first, at: clock, last: clock, long: FLOW, shown: copyOf(g) };
+    seen.flow = { from: first, to: first, at: 0, last: 0, air, long: FLOW, shown: copyOf(g) };
     return first;
   }
+  const clock = f.last + gone;
+  f.air = air;
   if (!sameWeather(f.to, g)) {
     f.from = copyOf(f.shown);
     f.to = copyOf(g);
@@ -356,6 +360,8 @@ export type GlobeView = {
   /** Its ground's inks already made (`seeing/looking.ts` `groundInks`: HEAT, by how warm each kind stands), by day; its night gives `NIGHT_WARM` of them. None: mixed from the dyes. */
   inks?: Uint32Array;
   clock: number;
+  /** The clock its clouds drift by (`../state.ts` airClock: OMEGA's stands when its time does); not given: `clock`. */
+  airClock?: number;
   manmade: boolean;
   weather: Weather | null;
   /**
@@ -1087,7 +1093,7 @@ for (let b = 0; b < BIOMES; b += 1) {
 const GLINT_MOST = 0.72;
 const GLINT_THIN = 185;
 const GLINT_LEAST = 0.025;
-const GLINT_NONE = Math.log((GLINT_LEAST * 0.5) / GLINT_MOST) - 0.01;
+const GLINT_NONE = 1 + (Math.log((GLINT_LEAST * 0.5) / GLINT_MOST) - 0.01) / GLINT_THIN;
 /** Of the lit, the brightest (this share of the share: many in the middle, next to none at the edge), and how many more are a sheen. */
 const GLINT_BRIGHT = 0.8;
 const GLINT_SHEEN = 2;
@@ -1624,7 +1630,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   if (ts.whole === true) wt.hand = null;
   const baked = warming ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
-  const flowing = read && now.weather !== null && ts.whole !== true ? { ...now, weather: flowOf(seen, now.weather, now.clock) } : now;
+  const flowing = read && now.weather !== null && ts.whole !== true ? { ...now, weather: flowOf(seen, now.weather, now.airClock ?? now.clock) } : now;
   const rest = restStep(ts, seen, flowing, width, height, whose === ts);
   const asked = rest === null ? flowing : rest.view;
   // (EYE WORLDS: the clouds stand over the living ring; clear over the scorched middle, thin over the ice.)
@@ -1802,7 +1808,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const weather = closeIn >= 1 || !cloudy ? null : v.weather;
   // (TERRAIN READABLE: their shadows stay on the ground all the way down: the clouds are overhead then, not gone.)
   const cast = read && cloudy ? v.weather : null;
-  const drift = v.clock * 0.004;
+  const drift = (v.airClock ?? v.clock) * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
   const over = viaCam && v.weather !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;
@@ -2191,8 +2197,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           const gz = Lz - dz;
           const gn = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
           // (Under GLINT_NONE it is less than half the least that shows: most of a sea, spared the exponential.)
-          const thin = ((hx * gx + hy * gy + hz * gz) / gn - 1) * GLINT_THIN;
-          if (thin > GLINT_NONE) gl = GLINT_MOST * Math.exp(thin);
+          const thin = (hx * gx + hy * gy + hz * gz) / gn;
+          if (thin > GLINT_NONE) gl = GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN);
           if (gl < GLINT_LEAST * 0.5) gl = 0;
         }
       } else {
