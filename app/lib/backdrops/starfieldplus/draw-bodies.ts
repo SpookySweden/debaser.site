@@ -145,7 +145,7 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
   for (let band = close ? 0 : 1; band < (close ? 3 : 2); band += 1) {
     const reach = planet.radius * size * (close ? 1.55 + band * 0.32 : 2.1);
     const dots = Math.max(12, Math.min(close ? 220 : 90, Math.round(s.rad[n] * (close ? 6 + band * 3 : 9))));
-    const colour = mix(pixel(0, 0, 0), s.colour[n], close ? (band === 1 ? 0.75 : 0.45) : 0.55);
+    const colour = overPage(pixel(0, 0, 0), s.colour[n], close ? (band === 1 ? 0.75 : 0.45) : 0.55);
     for (let d = 0; d < dots; d += 1) {
       const turn = (d / dots) * Math.PI * 2;
       const c = Math.cos(turn) * reach;

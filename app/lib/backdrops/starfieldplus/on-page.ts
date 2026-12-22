@@ -16,5 +16,5 @@ export function onPage(c: number, page = PAGE.ink): number {
 }
 /** `mix`, for a light over the empty sky. */
 export const overPage = (from: number, to: number, part: number): number => onPage(mix(from, to, part));
-/** The far light `c` on a cell that holds `under` (0: empty): the brighter of the two, so a faint one leaves what shines there as it was. */
-export const laidOn = (under: number, c: number): number => (PAGE.on && under !== 0 ? brighter(under, c) : c);
+/** The far light `c` on a cell that holds `under`: the brighter of the two, so a faint one leaves what shines there as it was; on an empty one (0), no darker than the page. */
+export const laidOn = (under: number, c: number): number => (!PAGE.on ? c : under === 0 ? onPage(c) : brighter(under, c));

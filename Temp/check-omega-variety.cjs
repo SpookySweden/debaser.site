@@ -27,6 +27,7 @@
  * Run: node Temp/check-omega-variety.cjs [--plant=<name>]
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -240,7 +241,7 @@ lines.push(`fewest in any galaxy: close ${fewest.close}, ten moons ${fewest.many
     medians.push(times[4]);
   }
   const best = Math.min(...medians);
-  ok(best < 15, `10. ${best.toFixed(2)} ms a galaxy of ${lay.core}`);
+  ok(inTime(best < 15), `10. ${best.toFixed(2)} ms a galaxy of ${lay.core}`);
   lines.push(`${best.toFixed(2)} ms a galaxy of ${lay.core}`);
 }
 

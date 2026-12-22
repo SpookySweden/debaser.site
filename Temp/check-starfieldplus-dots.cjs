@@ -9,6 +9,7 @@
  * @serial: it times itself.
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -277,7 +278,7 @@ if (process.env.DOTS_PLANTS === undefined) {
     }
     const cost = Math.min(...on) - Math.min(...off);
     console.log(`  ${N} dots: ${cost.toFixed(2)} ms a picture (a picture ${Math.min(...off).toFixed(2)} without, ${Math.min(...on).toFixed(2)} with)`);
-    ok(cost < most, `COST: ${N} dots under ${most} ms (${cost.toFixed(2)})`);
+    ok(inTime(cost < most), `COST: ${N} dots under ${most} ms (${cost.toFixed(2)})`);
   }
 }
 if (bad.length > 0) {

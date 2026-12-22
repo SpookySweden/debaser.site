@@ -133,6 +133,7 @@ for (const file of AWAITING_LUKE) {
 const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/mark-go.ts', 'app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
 WAITING_WIRING.add('app/lib/backdrops/starfieldplus/lanes.ts'); // GALAXY MEANING M5a part 1: part 2's call in sim.ts takes it off
 WAITING_WIRING.add('app/lib/backdrops/cyclical/book.ts'); // THE BOOK (K2, 2026-12-22): a galaxy's births and deaths with their causes, dark until K3 reads it; K3's call takes it off
+WAITING_WIRING.add('app/lib/backdrops/cyclical/drawing-in.ts'); // THE DRAWING IN (D1, 2026-12-22): when each galaxy is taken after the turn, switched off until Luke has judged its film; the rails' call takes it off
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);
