@@ -1251,6 +1251,11 @@ function parentSlopes(t: Tile, i0: number, j0: number, fu: number, fv: number): 
 }
 /** A kind of land in its world's own colour (hue.ts). */
 const biomeUnder = (b: number): number => (b < BIOMES ? b + BIOMES : b);
+/** The close ground's grain at a place on its map, `rise` of the way from one scale (`g0`) to the next: its bumps and two octaves broader (crispBlock). */
+function grainOf(u: number, v: number, g0: number, rise: number): number {
+  const at = (k: number): number => grainAt(u * k + GRAIN_LIFT * 0.5, v * k + GRAIN_LIFT * 0.5) * 0.6 + grainAt(u * k * 0.25 + GRAIN_LIFT * 0.125, v * k * 0.25 + GRAIN_LIFT * 0.125) * 0.5;
+  return rise <= 0 ? at(g0 * 0.5) : rise >= 1 ? at(g0) : at(g0 * 0.5) * (1 - rise) + at(g0) * rise;
+}
 /** How far along the ground a cloud's shadow falls from it (radii, by a sun on the horizon). */
 const SHADOW_STEP = 0.035;
 /** The sun's height (sine) under which a cloud's shadow fades out. */
@@ -1529,7 +1534,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // (TERRAIN READABLE: on a big screen its samples stand as far apart at rest as moving, wider than they did, so at rest the clouds overhead are asked at each of them, and
   // those over the ground from higher up at any time: they look as they did.)
   const deckWhole = read && width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) === 0;
-  const cloudCoarse = (viaCam && D - 1 < (read && width * height > BIG_SCREEN ? 0.045 : CLOUD_COARSE)) || (!read && width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0);
+  // (...and over the ground at every other one while the view moves fast, as they were; TERRAIN READABLE: but from orbit, where every other one is too far apart to hold them still.)
+  const cloudCoarse = (viaCam && D - 1 < (read && width * height > BIG_SCREEN ? 0.045 : CLOUD_COARSE)) || (width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0 && !(read && D - 1 > 0.7));
 
   // Through a camera the planet may fill any part of the screen: the whole screen is looked at.
   const x0 = viaCam ? 0 : Math.max(0, Math.floor(cx - r * reach));
@@ -2959,6 +2965,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   let kS0 = -1;
   let kL0 = 0;
   let kL1 = 0;
+  let kL2 = 0;
   let kU0 = 0;
   let kV0 = 0;
   let kU1 = 0;
@@ -3015,21 +3022,15 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     let sl01 = 0;
     let sl11 = 0;
     if (!joined) kG0 = kS0 = -1;
-    else if (read && (rise <= 0 || rise >= 1)) {
-      // (TERRAIN READABLE: where one scale of the grain is read alone, its slow one alone too.)
-      const at = g0 * (rise <= 0 ? 0.125 : 0.25);
-      const lift = GRAIN_LIFT * (rise <= 0 ? 0.125 : 0.25);
-      if (at === kS0 && u00 === kU0 && v00 === kV0 && sGu[s01] === kU1 && sGv[s01] === kV1) {
-        sl00 = kL0;
-        sl01 = kL1;
-      } else {
-        sl00 = 0.5 * grainAt(u00 * at + lift, v00 * at + lift);
-        sl01 = 0.5 * grainAt(sGu[s01] * at + lift, sGv[s01] * at + lift);
-      }
-      sl10 = 0.5 * grainAt(sGu[s10] * at + lift, sGv[s10] * at + lift);
-      sl11 = 0.5 * grainAt(sGu[s11] * at + lift, sGv[s11] * at + lift);
-      kG0 = -1;
-      kS0 = at;
+    else if (read) {
+      // (TERRAIN READABLE: all of its grain read at the block's corners and shared out over its cells, as the slow scales are: its bumps are many cells across.)
+      const same = kS0 === g0 && kL2 === rise && u00 === kU0 && v00 === kV0 && sGu[s01] === kU1 && sGv[s01] === kV1;
+      sl00 = same ? kL0 : grainOf(u00, v00, g0, rise);
+      sl01 = same ? kL1 : grainOf(sGu[s01], sGv[s01], g0, rise);
+      sl10 = grainOf(sGu[s10], sGv[s10], g0, rise);
+      sl11 = grainOf(sGu[s11], sGv[s11], g0, rise);
+      kS0 = g0;
+      kL2 = rise;
       kU0 = sGu[s10];
       kV0 = sGv[s10];
       kU1 = sGu[s11];
@@ -3103,7 +3104,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         let g = g1;
         if (!joined) g = g1 = 0;
         else if (read) {
-          g = (rise <= 0 ? grainAt(gu * 0.5, gv * 0.5) : rise >= 1 ? grainAt(gu, gv) : grainAt(gu * 0.5, gv * 0.5) * (1 - rise) + grainAt(gu, gv) * rise) * 0.6 + sl;
+g = sl;
           g1 = g;
         } else if (eight) {
           // Speed E2 (exact): grainAt(gu, gv) and grainAt(gu / 2, gv / 2) from one pair of floors: the first read is `ga`, and the half
