@@ -64,10 +64,14 @@ function homeFree(ms) {
   return false;
 }
 
-/** Boxes (CSS px, at this window) that stay over the sky with the windows hidden, DESK's and the dock's: a wheel over one never reaches the sky. */
-const COVERED = [[1100, 150, 1580, 370], [930, 1080, 1470, 1290]];
+/**
+ * The middle of the screen, as shares of it (left, top, right, bottom). HOME arrives where the wheel pointed at its dot, so a
+ * dot near an edge arrives near that edge and SANDBOX's strip can push it off; and DESK's and the dock's boxes, which stay
+ * over the sky with the windows hidden and take the wheel, are both outside this.
+ */
+const MIDDLE = [0.25, 0.31, 0.75, 0.72];
 
-/** Whether HOME's dot, at `ms`, is where the wheel reaches it. */
+/** Whether HOME's dot, at `ms`, is in the middle of the screen. */
 function homeClear(ms) {
   clockBy = ms - Date.now();
   const env = { w: Math.ceil(WIDE / CELL), h: Math.ceil(TALL / CELL), pointer: null, solids: [], random: Math.random };
@@ -78,23 +82,23 @@ function homeClear(ms) {
   if (dot === undefined) return false;
   const p = S.dotAt(cosmos, dot, env);
   const [x, y] = [p.x * CELL, p.y * CELL];
-  return x > 0 && x < WIDE && y > 0 && y < TALL && !COVERED.some(([l, top, r, b]) => x >= l && x <= r && y >= top && y <= b);
+  return x >= MIDDLE[0] * WIDE && y >= MIDDLE[1] * TALL && x <= MIDDLE[2] * WIDE && y <= MIDDLE[3] * TALL;
 }
 
 /**
- * A moment HOME is free for the two minutes it takes to load the page and roll in, its dot clear, 35 to 55% into a cycle to
+ * A moment HOME is free for the two minutes it takes to load the page and roll in, its dot in the middle, 35 to 55% into a cycle to
  * come. `skip`: how many such moments to pass over, so that another go is at another moment.
  */
 function chooseMoment(skip = 0) {
   const length = MINUTES * 60_000;
   const n0 = C.cycleAt(Date.now(), MINUTES).n + 1;
-  for (let n = n0; n < n0 + 60; n += 1) {
+  for (let n = n0; n < n0 + 300; n += 1) {
     for (const share of [0.35, 0.45, 0.55]) {
       const ms = C.CYCLE_EPOCH + (n + share) * length;
       if ([0, 60_000, 120_000].every((d) => homeFree(ms + d)) && [0, 20_000].every((d) => homeClear(ms + d)) && skip-- === 0) return ms;
     }
   }
-  throw new Error('HOME is not free to roll into in the next 60 cycles');
+  throw new Error('HOME is not free to roll into, in the middle of the screen, in the next 300 cycles');
 }
 
 function overhear() {
