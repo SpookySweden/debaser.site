@@ -73,7 +73,7 @@ export default function WebShelves<E extends ShelfInput>({
               </button>
             ) : null}
             <p className="ml-auto text-label text-ink-quiet pointer-coarse:hidden" data-shelf-hints>
-              ◄ ► ▲ ▼ MOVE · ENTER KEYS · ESC BACK
+              IN A ROW: ◄ ► ▲ ▼ MOVE · ENTER KEYS · ESC BACK
             </p>
           </div>
           <MediaViewIn.Provider value="large">

@@ -91,6 +91,16 @@ check('no picture anywhere: the first row is the pick', () => {
   const plan = shelves.planShelves(feed([['you', 'text', false], ['you', 'text', false]]), true);
   assert.deepEqual(plan.picks.map(idOf), ['row-0']);
 });
+check("a film or server title is never the big pick (it draws its own row, not a big card)", () => {
+  needPlan();
+  const films = feed([['you', 'video', true], ['you', 'video', true]]);
+  films[0].row.item.media = { copies: [] };
+  assert.deepEqual(shelves.planShelves(films, true).picks.map(idOf), ['row-1']);
+  films[1].row.item.media = { copies: ['a'] };
+  const none = shelves.planShelves(films, true);
+  assert.equal(none.picks.length, 0);
+  everyOnce(films, none);
+});
 check('every card stands once: in the picks or in one row', () => {
   needPlan();
   everyOnce(withBrowser, shelves.planShelves(withBrowser, true));

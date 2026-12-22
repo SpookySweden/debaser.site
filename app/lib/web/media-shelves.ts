@@ -18,7 +18,7 @@ import { SECTIONS, sectionOf, type SectionId } from './feed-sections';
 
 /** What the plan reads of one entry of the folded feed (feed-fold.ts `Folded`): a ranked row, or one of BROWSER's cards. */
 export type ShelfInput =
-  | { kind: 'feed'; row: { lane: FeedLane; why: string; item: { id: string; kind: string; thumbnailUrl?: string | null } } }
+  | { kind: 'feed'; row: { lane: FeedLane; why: string; item: { id: string; kind: string; thumbnailUrl?: string | null; media?: unknown } } }
   | { kind: 'browsed' }
   | { kind: 'kept' };
 
@@ -83,9 +83,11 @@ export function planShelves<E extends ShelfInput>(entries: readonly E[], signedI
   const personal = isPersonal(entries, signedIn);
   const feed = entries.filter((entry): entry is E & { kind: 'feed' } => entry.kind === 'feed');
   // The big picks: the first rows with a picture (a row with none would be a big empty frame), else the very first row.
-  const pictured = feed.filter((entry) => typeof entry.row.item.thumbnailUrl === 'string' && entry.row.item.thumbnailUrl !== '');
+  // A film's or a media server's title is never the pick: it draws its own row, the same in every view (WebMediaRow.tsx), so it would not be big.
+  const cards = feed.filter((entry) => entry.row.item.media === undefined);
+  const pictured = cards.filter((entry) => typeof entry.row.item.thumbnailUrl === 'string' && entry.row.item.thumbnailUrl !== '');
   const count = Math.min(PICKS_MAX, Math.max(1, Math.floor(feed.length / CARDS_A_PICK)));
-  const picks: E[] = (pictured.length > 0 ? pictured : feed).slice(0, count);
+  const picks: E[] = (pictured.length > 0 ? pictured : cards).slice(0, count);
   const onTop = new Set<E>(picks);
 
   const lanes = new Map<LaneId, E[]>();
@@ -113,7 +115,7 @@ export function planShelves<E extends ShelfInput>(entries: readonly E[], signedI
   for (const kind of KIND_ORDER) {
     const list = kinds.get(kind);
     if (list === undefined) continue;
-    shelves.push({ id: `kind-${kind}`, title: KIND_WORDS[kind], why: 'THE REST OF YOUR FEED, BY KIND', entries: list, ...(kind === 'other' ? {} : { seeAll: `type:${kind}` }) });
+    shelves.push({ id: `kind-${kind}`, title: KIND_WORDS[kind], why: 'THE REST OF THE FEED, BY KIND', entries: list, ...(kind === 'other' ? {} : { seeAll: `type:${kind}` }) });
   }
   return { picks, shelves, personal };
 }

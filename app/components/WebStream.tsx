@@ -1358,7 +1358,7 @@ export default function WebStream() {
           SLOWING DOWN: THE SITE ASKED FOR A PAUSE. WAIT A MOMENT, THEN TRY AGAIN.
         </p>
       ) : null}
-      {emptyLine === 'READING MEDIA...' ? shelvesOn && browsing ? <ShelvesLoading /> : <LoadingCards view={view} /> : null}
+      {emptyLine === 'READING MEDIA...' ? shelvesOn && mixOn ? <ShelvesLoading /> : <LoadingCards view={view} /> : null}
       {!empty && shown.kind !== 'stream' && !browsing ? (
         <p className="text-label font-bold text-ink-quiet wrap-anywhere">
           {shown.kind === 'link'

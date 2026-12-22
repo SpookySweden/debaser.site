@@ -40,6 +40,8 @@ function seed({ signedIn, now, theme }) {
     window.localStorage.removeItem('debaser.media.view.v1');
     if (!signedIn) return;
     const person = 'mock-test-account';
+    // The privacy first look would cover the page: already seen.
+    window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [person]: { userId: person, displayName: 'TEST ACCOUNT (MOCK)', bio: '', tags: [], comments: [], updatedAt: new Date(now).toISOString(), privacySeen: true } } }));
     window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [{ id: person, email: 'test-mock@debaser.site', displayName: 'TEST ACCOUNT (MOCK)', createdAt: '2026-11-14T00:00:00.000Z', salt: '', secretHash: '', hidden: true }], sessionUserId: person, bannedIds: [] }));
     const at = (days) => new Date(now - days * 86_400_000).toISOString();
     window.localStorage.setItem(

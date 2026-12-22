@@ -2585,9 +2585,10 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
   scroll-snap-align: start;
 }
 
-/* A row that is not a card (a film's or a media server's whole-width card) is one card wide in a strip. */
-.media-grid.media-shelf > li:not(.media-card) {
-  grid-column: auto;
+/* A row that is not a card (a film's or a media server's title, a list row with its poster beside its words) is two cards wide in a
+   strip, so its words don't run down a narrow column. Named as exactly as GRID's whole-width rule below, which would otherwise win. */
+.media-grid.media-shelf > li:not(.media-card):not(:has(> ul > .media-card)) {
+  grid-column: span 2;
   grid-row: span 7;
 }
 
