@@ -137,7 +137,7 @@ must(SKYDIAL.coreOf([1, 2, 3]) === 3, 'with no core set a galaxy is all its own'
 
 /* ---- 4. the hook lines. */
 const src = (f) => fs.readFileSync(path.join(BD, f), 'utf8').replace(/\r\n/g, '\n');
-const dive = src('cyclical/dive.ts'), structure = src('cyclical/structure.ts'), sim = src('starfieldplus/sim.ts');
+const dive = src('cyclical/dive.ts'), structure = src('cyclical/structure.ts'), sim = require('./omega-sim.cjs').simText();
 must(dive.includes('return skyValues(state.galaxy, state.seed, phase.laid); // SKY'), 'dive.ts: galaxyValues returns skyValues');
 must(dive.includes('starfieldplusEngine.step(stand.galaxy, standLaid,') && dive.includes('skyValues(stand.galaxy, stand.seed, stand.laid), stood'), "dive.ts: the stand's step and render take skyValues");
 must(dive.includes('pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : [], sb.how, WHOLE, sb.moving)') && dive.includes('sb.pins.set(PIN_NOW)'), "dive.ts: the pin set is the system in, one pushed or gone, and HOME's five, written to sb.pins");

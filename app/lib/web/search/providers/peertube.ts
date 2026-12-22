@@ -23,6 +23,7 @@ import type { WebItem } from '../../types';
 import { peertubeHosts } from '../peertube-index';
 import type { ProviderPage, SearchDeps, SearchOrder, SearchPage, SearchProvider } from '../types';
 import { normaliseLanguage } from '../../language';
+import { firstDay, lastDay, type Attributes, type DurPick } from '../../attribute-filters';
 
 const SEPIA = 'sepiasearch.org';
 export const PT_SEARCH_HOSTS = [SEPIA] as const;
@@ -44,14 +45,34 @@ function sepiaPicture(value: unknown): string | undefined {
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const THUMB_PATH = /^\/(lazy-static|static)\/thumbnails\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp))$/;
+const PREVIEW_PATH = /^\/lazy-static\/previews\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp))$/;
 const PUBLIC = 1;
 const MAX_DURATION_SECONDS = 7 * 24 * 60 * 60;
 
 /** Sepia's own sort for an order; best match sends none. */
 const PT_SORTS: Record<SearchOrder, string | null> = { relevance: null, popular: '-views', newest: '-publishedAt', oldest: 'publishedAt' };
 
+/**
+ * DATE and LENGTH as Sepia's own parameters (every PeerTube video has a date and a length, so asking loses no row). Not
+ * LICENCE: a video may name none, and those rows are kept. A live stream has no length, so `durationMin` / `durationMax`
+ * may leave lives out; none is lost, as lives are never listed from here (`toWebItem`). Accepted by the live index
+ * (2026-12-22).
+ */
+const PT_LENGTHS: Record<DurPick, readonly (readonly [string, string])[]> = {
+  short: [['durationMax', '239']],
+  medium: [['durationMin', '240'], ['durationMax', '1200']],
+  long: [['durationMin', '1201']],
+};
+function ptAttributes({ dur, since, until }: Attributes): (readonly [string, string])[] {
+  return [
+    ...(since === undefined ? [] : [['startDate', `${firstDay(since)}T00:00:00.000Z`] as const]),
+    ...(until === undefined ? [] : [['endDate', `${lastDay(until)}T23:59:59.999Z`] as const]),
+    ...(dur === undefined ? [] : PT_LENGTHS[dur]),
+  ];
+}
+
 /** `lang` (M13, a LANGUAGE filter): Sepia's own `languageOneOf`, the language the uploader set. */
-export function sepiaSearchUrl(words: string, start: number, order: SearchOrder = 'relevance', lang?: string): string {
+export function sepiaSearchUrl(words: string, start: number, order: SearchOrder = 'relevance', lang?: string, attributes: Attributes = {}): string {
   const sort = PT_SORTS[order];
   return buildUrl(SEPIA, ['api', 'v1', 'search', 'videos'], [
     ['search', words],
@@ -60,6 +81,7 @@ export function sepiaSearchUrl(words: string, start: number, order: SearchOrder 
     ['nsfw', 'false'],
     ...(sort === null ? [] : [['sort', sort] as const]),
     ...(lang === undefined || !/^[a-z]{2,3}$/.test(lang) ? [] : [['languageOneOf', lang] as const]),
+    ...ptAttributes(attributes),
   ]);
 }
 
@@ -143,6 +165,31 @@ export function toWebItem(doc: unknown, allowed: ReadonlySet<string>, fetchedAt:
   };
 }
 
+/** Sepia's answer for several videos at once (the picture helper's catalogue rows: up to 20 in one ask). */
+export function sepiaBatchUrl(uuids: readonly string[]): string {
+  const some = uuids.filter((uuid) => UUID.test(uuid)).slice(0, PT_SEARCH_COUNT);
+  return buildUrl(SEPIA, ['api', 'v1', 'search', 'videos'], [...some.map((uuid) => ['uuids', uuid] as const), ['count', String(Math.max(1, some.length))], ['nsfw', 'false']]);
+}
+
+/**
+ * The pictures one Sepia result offers for its video, best first, for the picture helper: Sepia's own copy, then the video's own
+ * server's thumbnail and its larger preview. Held to the same checks as `toWebItem` (one indexed instance named alike by the account,
+ * the channel and the page; public, safe for work, finished) and every address rebuilt from the host and the exact file shape. Null
+ * when the video isn't one this site may show. Nothing here is a count.
+ */
+export function pictureCandidates(doc: unknown, allowed: ReadonlySet<string>): { uuid: string; addresses: string[] } | null {
+  const video = record(doc);
+  if (!video) return null;
+  const uuid = str(video.uuid);
+  if (!uuid || !UUID.test(uuid) || idOf(video.privacy) !== PUBLIC || video.nsfw !== false || video.isLive === true) return null;
+  const host = str(record(video.account)?.host);
+  if (!host || !allowed.has(host) || str(record(video.channel)?.host) !== host || hostIn(video.url) !== host) return null;
+  const thumb = str(video.thumbnailPath)?.match(THUMB_PATH);
+  const preview = str(video.previewPath)?.match(PREVIEW_PATH);
+  const addresses = [sepiaPicture(video.thumbnailUrl), thumb ? buildUrl(host, [thumb[1], 'thumbnails', thumb[2]]) : undefined, preview ? buildUrl(host, ['lazy-static', 'previews', preview[1]]) : undefined, sepiaPicture(video.previewUrl)];
+  return { uuid, addresses: [...new Set(addresses.filter((address): address is string => address !== undefined))] };
+}
+
 /** The items and the next start out of a Sepia answer; a thrown error when the shape is wrong. */
 export function parseSepia(body: unknown, start: number, allowed: ReadonlySet<string>, fetchedAt: string): SearchPage {
   const data = record(body)?.data;
@@ -173,7 +220,7 @@ export const peertubeSearch: SearchProvider = {
   async search(words: string, page: ProviderPage | null, deps: SearchDeps): Promise<SearchPage> {
     const start = startOf(page);
     const [body, allowed] = await Promise.all([
-      safeFetchJson(sepiaSearchUrl(words, start, deps.order, deps.lang), { allowedHosts: PT_SEARCH_HOSTS, fetchImpl: deps.fetch }),
+      safeFetchJson(sepiaSearchUrl(words, start, deps.order, deps.lang, deps.attributes), { allowedHosts: PT_SEARCH_HOSTS, fetchImpl: deps.fetch }),
       allowedHosts(deps),
     ]);
     return parseSepia(body, start, allowed, (deps.now?.() ?? new Date()).toISOString());

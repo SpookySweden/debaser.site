@@ -27,6 +27,7 @@ const PLANTS = {
   'flight-to-the-old-place': ['cyclical/crash-go.ts', 'const a = aAt === null ? null : seen(aAt);\n  const b = bAt === null ? null : seen(bAt);', 'const a = aAt;\n  const b = bAt;', /FLIGHT:/],
   'flash-at-the-old-place': ['starfieldplus/sim.ts', 'if (own) seenPlace(state, f, at);', 'if (own) seenAt(state, f.x, f.y, f.z, at);', /FLASH:/],
 };
+for (const p of Object.values(PLANTS)) require('./omega-sim.cjs').moved(APP, p); // (sim.ts's lines: in the piece that holds them now)
 
 if (process.env.GEAR_CHILD !== '1') {
   const run = (env) => {

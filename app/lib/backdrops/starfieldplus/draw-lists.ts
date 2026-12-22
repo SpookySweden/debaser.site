@@ -1,0 +1,303 @@
+/* OMEGA's picture, WHAT IT KEEPS WHILE IT DRAWS: the list of bodies in view, the dots held back, the cells that can be picked. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import { pixel } from '../engine';
+import type { TwoLight } from './closeup';
+import { MOST_GRAINS } from './portrait';
+import { newFarCells } from './stages';
+import { lightOfSun } from './beacons';
+import { DIM_COST } from '../cyclical/two-suns';
+import { type Companion, type VariedSystem, kelvinOf } from '../cyclical/variety';
+import { type Camera, MOST_HOLES, MOST_SYSTEMS, NEAR_PLANE, type Projected, type StarSystem, type Vec, placeOnOrbit, project } from './universe';
+import { BAYER } from './draw-marks';
+import { MOST_DRAWN, type StarState } from './state';
+
+/** TWO SUNS: the systems with other suns than the first (a dealt galaxy's pairs and triples; never HOME's), else null. */
+export const companionsOf = (system: StarSystem): readonly Companion[] | null => {
+  const list = (system as VariedSystem).companions;
+  return list !== undefined && list.length > 0 ? list : null;
+};
+export const TWO_AT: Vec = { x: 0, y: 0, z: 0 };
+const TWO: TwoLight = { x: 0, y: 0, z: 0, cut1: 0, cut2: 0 };
+/** The shape's second light for the disc drawers, or none (one sun: drawn exactly as before). */
+export function twoAt(n: number): TwoLight | undefined {
+  const s = scratch;
+  if (s.two[n] !== 1) return undefined;
+  [TWO.x, TWO.y, TWO.z, TWO.cut1, TWO.cut2] = [s.l2x[n], s.l2y[n], s.l2z[n], s.cut1[n], s.cut2[n]];
+  return TWO;
+}
+type Axes = { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number };
+/**
+ * TWO SUNS: the light of a world of a pair (`at`: its place from the first sun, as its first light is worked out): the brightest
+ * of the other suns there, its direction in `fr` (the frame the first light is in), and each sun's cut for being dimmer than the
+ * brightest there (`two-suns.ts` `litValue`; a triple's dimmest other sun lights nothing).
+ */
+export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec, time: number, n: number, fr: Axes): void {
+  const l1 = lightOfSun(system.radius, kelvinOf(system.heat)) / Math.max(at.x * at.x + at.y * at.y + at.z * at.z, 1e-9);
+  let [best, bx, by, bz] = [0, 0, 0, 0];
+  for (const comp of pair) {
+    placeOnOrbit(comp.orbit, time, TWO_AT);
+    const [vx, vy, vz] = [TWO_AT.x - at.x, TWO_AT.y - at.y, TWO_AT.z - at.z];
+    const d2 = vx * vx + vy * vy + vz * vz;
+    const l = lightOfSun(comp.radius, kelvinOf(comp.heat)) / Math.max(d2, 1e-9);
+    if (l > best) {
+      const d = Math.sqrt(d2) || 1;
+      [best, bx, by, bz] = [l, vx / d, vy / d, vz / d];
+    }
+  }
+  if (!(best > 0)) return;
+  const most = Math.max(l1, best);
+  const s = scratch;
+  s.two[n] = 1;
+  s.l2x[n] = bx * fr.rx + by * fr.ry + bz * fr.rz;
+  s.l2y[n] = -(bx * fr.ux + by * fr.uy + bz * fr.uz);
+  s.l2z[n] = bx * fr.fx + by * fr.fy + bz * fr.fz;
+  s.cut1[n] = (1 - l1 / most) * DIM_COST;
+  s.cut2[n] = (1 - best / most) * DIM_COST;
+}
+
+/** Which sky was drawn last into `scratch`, and how many bodies it listed (a click looks there for what is under it). */
+export const drawnBy: { is: StarState | null } = { is: null };
+/** The far stages' cells this frame (`./stages.ts`): at most a sun, four arms and seven planets for each system. */
+// Room for RUSH's repeats as distant stars too (R1201-11 push (b): a few thousand in view at most).
+// (And for a galaxy's grains, R12.)
+export const farCells = newFarCells(MOST_SYSTEMS * 24 + MOST_GRAINS);
+/** C8: a clump of gas where a sun will be: 5 cells, dithered (its middle and the four corners round it), no disc. */
+export const CLUMP_X = [0, -1, 1, -1, 1];
+/** C8: the suns round a heart in a galaxy with none lit (one list, so what is worked out round it is kept). */
+export const NO_SUNS: StarSystem[] = [];
+export const CLUMP_Y = [0, -1, -1, 1, 1];
+/** C8: a clump's ink, half the ground's light plus 12 in each colour (dim, but never lost on the ground). */
+export const clumpOf = (ground: number): number => pixel(Math.min(255, Math.round((ground & 255) * 0.5 + 12)), Math.min(255, Math.round(((ground >>> 8) & 255) * 0.5 + 12)), Math.min(255, Math.round(((ground >>> 16) & 255) * 0.5 + 12)));
+export const grainInks = new Uint32Array(256);
+export const bodySuns = new Uint32Array(MOST_SYSTEMS);
+export const drawnLast = { is: 0 };
+/**
+ * A STAR TO CLICK (R1201-14 step 2): where each system drawn past the old reach (a far stage's cell, its sun's place) was
+ * drawn last, so a click or a roll in over one flies to it. FAR_PICK: how near the pointer must be, in cells (a single cell
+ * is hard to hit; a sun's own reach is 5).
+ */
+export const farPick = { k: new Int32Array(MOST_SYSTEMS), sx: new Float32Array(MOST_SYSTEMS), sy: new Float32Array(MOST_SYSTEMS), n: 0 };
+export const FAR_PICK = 3;
+/** Where the giant hole was drawn last, in cells (NaN when it was not): read only, for the dive film's HEART scenario. */
+export const heartAt = { x: NaN, y: NaN };
+/** The far stars the last picture drew, as [system, x, y] (for the check). */
+export function farStarsDrawn(): Array<readonly [number, number, number]> {
+  return Array.from({ length: farPick.n }, (_, n) => [farPick.k[n], farPick.sx[n], farPick.sy[n]] as const);
+}
+/** TWO SUNS: where the last picture drew each other sun of a pair, as [system, x, y] (a disc's centre, a far cell's middle; for checks). */
+export const pairPick = { k: new Int32Array(MOST_SYSTEMS * 4), sx: new Float32Array(MOST_SYSTEMS * 4), sy: new Float32Array(MOST_SYSTEMS * 4), n: 0 };
+export function pairDrawn(): Array<readonly [number, number, number]> {
+  return Array.from({ length: pairPick.n }, (_, n) => [pairPick.k[n], pairPick.sx[n], pairPick.sy[n]] as const);
+}
+/** G3: where the last picture drew each moon (a disc's centre) and how far from its world's drawn centre (in space, not on the screen), as [system, planet, moon, x, y, apart], for checks; at most MOON_PICKS. */
+export const MOON_PICKS = 96;
+export const moonPick = { at: new Float32Array(MOON_PICKS * 6), n: 0 };
+export function moonsDrawn(): Array<readonly [number, number, number, number, number, number]> {
+  return Array.from({ length: moonPick.n }, (_, n) => [moonPick.at[n * 6], moonPick.at[n * 6 + 1], moonPick.at[n * 6 + 2], moonPick.at[n * 6 + 3], moonPick.at[n * 6 + 4], moonPick.at[n * 6 + 5]] as const);
+}
+export const pairPicked = (k: number, x: number, y: number) => {
+  if (pairPick.n >= pairPick.k.length) return;
+  pairPick.k[pairPick.n] = k;
+  pairPick.sx[pairPick.n] = x;
+  pairPick.sy[pairPick.n] = y;
+  pairPick.n += 1;
+};
+
+/** Reused every step: nothing is made anew while drawing. */
+export const scratch = {
+  kind: new Uint8Array(MOST_DRAWN),
+  sx: new Float32Array(MOST_DRAWN),
+  sy: new Float32Array(MOST_DRAWN),
+  depth: new Float32Array(MOST_DRAWN),
+  rad: new Float32Array(MOST_DRAWN),
+  colour: new Uint32Array(MOST_DRAWN),
+  night: new Uint32Array(MOST_DRAWN),
+  /** Toward the sun, in the camera's frame (planets and moons). */
+  lx: new Float32Array(MOST_DRAWN),
+  ly: new Float32Array(MOST_DRAWN),
+  lz: new Float32Array(MOST_DRAWN),
+  /** Which system and planet, for a ring. -1: no ring. */
+  ring: new Int32Array(MOST_DRAWN),
+  /** Close up (`./closeup.ts`): stripes on a big planet (0: patches instead), their tilt, and which one it is for its own turn. */
+  bands: new Uint8Array(MOST_DRAWN),
+  tilt: new Float32Array(MOST_DRAWN),
+  /** TURNS (turns.ts): a planet's own frame (9 numbers each: facing to planet, as globeFrame's) and how far it has turned. */
+  frame: new Float64Array(MOST_DRAWN * 9),
+  spun: new Float64Array(MOST_DRAWN),
+  air: new Float32Array(MOST_DRAWN),
+  cap: new Float32Array(MOST_DRAWN),
+  /** TWO SUNS: 1 where a world has a second sun's light (`l2x..`, its frame as `lx..`), with each sun's cut (`twoLight`). */
+  two: new Uint8Array(MOST_DRAWN),
+  l2x: new Float32Array(MOST_DRAWN),
+  l2y: new Float32Array(MOST_DRAWN),
+  l2z: new Float32Array(MOST_DRAWN),
+  cut1: new Float32Array(MOST_DRAWN),
+  cut2: new Float32Array(MOST_DRAWN),
+  which: new Int32Array(MOST_DRAWN),
+  system: new Int32Array(MOST_DRAWN),
+  wx: new Float32Array(MOST_DRAWN),
+  wy: new Float32Array(MOST_DRAWN),
+  wz: new Float32Array(MOST_DRAWN),
+  order: [] as number[],
+};
+export const where: Projected = { sx: 0, sy: 0, depth: 0 };
+/** Where a HALO's planet is on the screen (R1201-11). */
+export const haloAt: Projected = { sx: 0, sy: 0, depth: 0 };
+/** Where `cameFrom` puts a thing as the camera saw it a step ago, from where it was then but facing as it does now. */
+export const came: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/**
+ * OMEGA's streaks (grey streaks, 2026-12-12): where (x, y, z) was on the screen a step ago if the camera had faced then as it
+ * does now: its move streaks a thing, its turn does not. Put in `came` (with the hole's bend, `bentX`/`bentY`, as now);
+ * false when it was not in front then.
+ */
+export function cameFrom(camera: Camera, last: Vec, x: number, y: number, z: number, w: number, h: number, bentX: number, bentY: number): boolean {
+  project(camera, x + camera.x - last.x, y + camera.y - last.y, z + camera.z - last.z, w, h, came);
+  came.sx += bentX;
+  came.sy += bentY;
+  return came.depth > NEAR_PLANE;
+}
+/** The black holes between the systems seen big enough this frame to draw their disc: where, how big, how far. */
+export const holeSX = new Float32Array(MOST_HOLES);
+export const holeSY = new Float32Array(MOST_HOLES);
+export const holeSR = new Float32Array(MOST_HOLES);
+export const holeSD = new Float32Array(MOST_HOLES);
+/** Which of the state's holes, where it may be drawn GRAND (OMEGA's); -1. */
+export const holeOf = new Int32Array(MOST_HOLES);
+/** A hole out between the suns is drawn GRAND from so many cells across its dark's half on, wholly from so many more. */
+export const LOOSE_FROM = 6;
+export const LOOSE_OVER = 6;
+/** Where the giant hole is seen this frame (`grand` may hold another). */
+export const giantSeen = { hx: 0, hy: 0, front: false, edge: 0, distance: 1, ahead: 1, reach: 0 };
+/** The same for the giants (HEART): a galaxy has one. */
+export const MOST_HEARTS = 2;
+export const heartSX = new Float32Array(MOST_HEARTS);
+export const heartSY = new Float32Array(MOST_HEARTS);
+export const heartSR = new Float32Array(MOST_HEARTS);
+export const heartSD = new Float32Array(MOST_HEARTS);
+/** 1: the giant hole is near but not in front of the camera, so its place on the screen is an old one (grand.ts writes it only in front). */
+export const heartBack = new Uint8Array(MOST_HEARTS);
+/** Every black hole in view this frame that bends the sky: where, its ring, how far; and the order to bend them in. */
+export const lensX: number[] = [];
+export const lensY: number[] = [];
+export const lensRing: number[] = [];
+export const lensDepth: number[] = [];
+/** For a giant (HEART), its disc's radius on the screen; 0 for a plain hole. */
+export const lensDisc: number[] = [];
+/** The colours a heart was drawn in this frame: an orbit's dot in front of it goes over them as over empty sky. */
+export const heartInk = new Set<number>();
+/** The colours of the galaxy band's dither this frame, which a giant bends as an even dither (`bendRim`); none with GALAXY at 0. */
+export const bandGlow: number[] = [];
+export const lensOrder: number[] = [];
+/** The most holes bent in one frame (the biggest rings), and how much sky they may bend in all, in screens. */
+export const MOST_LENSES = 8;
+export const LENS_SCREENS = 2;
+export const lensKeep: number[] = [];
+/** Orbit dots in front of a hole that bends the sky under them: where, their colour, how far; drawn once it has bent. */
+export const laterAt: number[] = [];
+/** A square of the picture kept, and given back where what was drawn over it is not to be seen yet (`share` of it: in the same cells as a hole that is so much there, `./grand.ts`). */
+let kept = new Uint32Array(0);
+const keptBox = { x0: 0, y0: 0, x1: -1, y1: -1 };
+export function keepCells(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, reach: number): void {
+  const [x0, x1] = [Math.max(0, Math.floor(cx - reach)), Math.min(w - 1, Math.ceil(cx + reach))];
+  const [y0, y1] = [Math.max(0, Math.floor(cy - reach)), Math.min(h - 1, Math.ceil(cy + reach))];
+  Object.assign(keptBox, { x0, y0, x1, y1 });
+  if (x1 < x0 || y1 < y0) return;
+  const wide = x1 - x0 + 1;
+  if (kept.length < wide * (y1 - y0 + 1)) kept = new Uint32Array(wide * (y1 - y0 + 1));
+  for (let y = y0; y <= y1; y += 1) kept.set(pixels.subarray(y * w + x0, y * w + x1 + 1), (y - y0) * wide);
+}
+export function giveBack(pixels: Uint32Array, w: number, share: number): void {
+  const { x0, y0, x1, y1 } = keptBox;
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = x0; x <= x1; x += 1) if (BAYER[((x >> 1) & 3) + (((y >> 1) & 3) << 2)] <= share) pixels[y * w + x] = kept[(y - y0) * (x1 - x0 + 1) + x - x0];
+  }
+}
+export const laterCol: number[] = [];
+export const laterDepth: number[] = [];
+export const laterOrder: number[] = [];
+/**
+ * THE ORBIT LAYERS (DESCENT push 3, `./layers.ts`): what is painted in among the bodies by depth (the near half of each
+ * layer's rings, and the satellites' and stations' lights), so a planet hides what is behind it and what is in front shows:
+ * where, its colour, how far, and `glintOver` how much it lightens a cell already drawn (-1: a light, drawn over whatever is
+ * there).
+ */
+export const glintAt: number[] = [];
+export const glintCol: number[] = [];
+export const glintDepth: number[] = [];
+export const glintOver: number[] = [];
+/** A near dot's own ink over what is drawn already (RT2's wakes); 0 or none: white, as every one was. */
+export const glintInk: number[] = [];
+export const glintOrder: number[] = [];
+/** C6, the dots handed over: where, their colours, how far, and each one's depth and number in one number, to sort by. */
+export const MOST_DOTS = 8192;
+export const dotAt = new Int32Array(MOST_DOTS);
+export const dotCol = new Uint32Array(MOST_DOTS);
+export const dotDepth = new Float64Array(MOST_DOTS);
+/** Each one's depth in 64ths (one whole number), and the order they sort into: nearest first (see `sortDots`). */
+export const dotKey = new Uint32Array(MOST_DOTS);
+export const dotOrder = new Uint16Array(MOST_DOTS);
+export const dotSpare = new Uint16Array(MOST_DOTS);
+export const dotCount = new Uint32Array(256);
+export const DOT_TONES = 64;
+export const dotTones = new Uint32Array(DOT_TONES);
+export const dotSeen: Vec = { x: 0, y: 0, z: 0 };
+/** The far half of each ring: put down last, on the cells still empty, so it covers nothing (a body, its air, an orbit). */
+export const backAt: number[] = [];
+export const backCol: number[] = [];
+export const layerAt: Vec = { x: 0, y: 0, z: 0 };
+export const layerWhere: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/**
+ * READABLE AT TRUE SIZE (SCALE-STRETCH 23.4 rules 4 and 5, card RT2), only while `RATIOS.SUN` is not 1 in OMEGA (`readable`): off, as shipped,
+ * every dotted orbit and rail is drawn by the lines it always was. At true size a world is one cell, and an orbit's dots were drawn on the empty
+ * sky only, so in a galaxy's gas the orbit was gone and the world one lit cell among thousands. Here a dot is its ink laid over whatever the sky has
+ * there (on the empty sky exactly the colour it was), its near arc brighter, and behind the body a wake in the body's own ink.
+ */
+/** An orbit has at most this many dots. */
+const RING_MOST = 140;
+/** Each dot of the ring being drawn: where, and how far (0 depth: not drawn). */
+export const ringX = new Float64Array(RING_MOST);
+export const ringY = new Float64Array(RING_MOST);
+export const ringDepth = new Float64Array(RING_MOST);
+export const at: Vec = { x: 0, y: 0, z: 0 };
+export const moonAt: Vec = { x: 0, y: 0, z: 0 };
+
+/**
+ * THE 7a SWEEP, B9: the planet followed as a ball in the world (middle and radius; radius 0: none), so what its sphere hides
+ * is put down behind it. Bodies and lights were put in order by their MIDDLE's depth, and close up the planet's middle is a
+ * radius away under the ground: a moon off to the side, a satellite's glint or an orbit dot nearer than that middle was drawn
+ * over the ground even from behind the horizon.
+ */
+export const hider = { x: 0, y: 0, z: 0, r: 0, depth: 0, horizon: 0 };
+export const hiderWhere: Projected = { sx: 0, sy: 0, depth: 0 };
+/** Whether the followed planet's sphere lies between the camera and the point (x, y, z). */
+export function hiddenByFollowed(camera: Camera, x: number, y: number, z: number): boolean {
+  if (hider.r <= 0) return false;
+  const dx = x - camera.x, dy = y - camera.y, dz = z - camera.z;
+  const length = Math.hypot(dx, dy, dz);
+  if (length <= 0) return false;
+  const cx = hider.x - camera.x, cy = hider.y - camera.y, cz = hider.z - camera.z;
+  const along = (cx * dx + cy * dy + cz * dz) / length;
+  if (along <= 0) return false;
+  const off2 = cx * cx + cy * cy + cz * cz - along * along;
+  const r2 = hider.r * hider.r;
+  if (off2 >= r2) return false;
+  // Where the line first meets the sphere: before the point, so the point is behind it.
+  return along - Math.sqrt(r2 - off2) < length;
+}
+/**
+ * A body's depth for the drawing order: one the followed planet hides (its middle behind the sphere) goes down before it.
+ * Through the terrain camera all that is farther than the horizon does, in its own order (a moon half under it, too).
+ */
+export function depthBehind(camera: Camera, x: number, y: number, z: number, depth: number): number {
+  if (hider.r > 0 && hider.horizon > 0) {
+    const away = Math.hypot(x - camera.x, y - camera.y, z - camera.z);
+    return away > hider.horizon ? Math.max(depth, hider.depth * 1.000001 + away * 1e-7) : depth;
+  }
+  return hiddenByFollowed(camera, x, y, z) ? Math.max(depth, hider.depth * 1.000001 + 1e-9) : depth;
+}
+
+/** THE BLOOM: how much of its sun's colour a planet's or a moon's lit side takes (its lit edge takes more: `sunEdge`). */
+export const SUN_TINT = 0.03;
+/** The cells (x, y pairs) of this frame's planet dots out beside their suns: the glow is kept off them, as it is off a planet's disc. */
+export const BLOOM_DOTS: number[] = [];

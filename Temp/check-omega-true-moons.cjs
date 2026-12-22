@@ -28,6 +28,7 @@ const PLANTS = {
   'view-not-widened': ['sim.ts', 'moonsOut(planet, sizeOf(state, values))) * moonScaleOf(state, planet) * state.camera.focal', 'moonsOut(planet, sizeOf(state, values))) * state.camera.focal', /3\. THE MOONS ARE FAR/],
   'rails-not-widened': ['sim.ts', 'layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px,', 'layerRing(pixels, camera, w, h, moon, (1 + out / moon.a), px,', /4\. THE RAILS/],
 };
+for (const p of Object.values(PLANTS)) require('./omega-sim.cjs').moved(APP, p); // (sim.ts's lines: in the piece that holds them now)
 
 if (process.env.MOONS_CHILD !== '1') {
   const run = (env) => {
@@ -112,6 +113,9 @@ const SHIPPED = { SUN: WM.SR.RATIOS.SUN, MOONS: WM.SR.RATIOS.MOONS };
 WM.SR.trueSun(false);
 WM.SR.trueMoons(false);
 const WB = world(main, MAIN_APP);
+// (main's own code turns the true width on as it loads since 2026-12-22, so its side is set to 'as shipped' the same way.)
+WB.SR.trueSun?.(false);
+WB.SR.trueMoons?.(false);
 const V = WM.K.parseValues(WM.D.STARFIELD_PLUS_DEF, {});
 const palette = Object.fromEntries(WM.E.DYES.map((name, n) => [name, WM.E.pixel(60 + ((n * 97) % 180), 60 + ((n * 57) % 180), 60 + ((n * 151) % 180))]));
 const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };

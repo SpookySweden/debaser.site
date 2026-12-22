@@ -1,0 +1,56 @@
+# OMEGA's galaxy: which file for what
+
+`app/lib/backdrops/starfieldplus/sim.ts` was one file of 6,300 lines, needed by nearly every OMEGA piece, so they waited for
+each other. Since the split (2026-12-22, Luke's OK the same day) it is a conductor of about 110 lines, and the code lives in
+the files below, in the same folder. It was moved, not rewritten. Everyone outside still imports from `starfieldplus/sim`,
+which passes the names on: a new name the rest of the site needs gets one line there.
+
+## The picture, in the order it is drawn
+
+`sim.ts` `drawStars` calls these one after another. Each stage is handed the picture so far (`f`), takes what it needs from it
+on its first line, and hands on what later stages need in its last line (`return { ... }`).
+
+| File | What it draws | Whose next work is here |
+|---|---|---|
+| `draw-open.ts` | nothing: the colours, the camera, the sizes, how many systems | |
+| `draw-behind.ts` | the galaxy's own body, its jets, the far stars, the old nebulae, the moments | a galaxy torn by a collision (GL5, GL8), the visitor growing in the sky (GL9) |
+| `draw-holes.ts` | nothing: which black holes bend the sky | |
+| `draw-gas.ts` | clouds, wisps, novas in the gas, the heart's veils, an unlit galaxy's gas | the burst and the blow-out of a collision (GL9) |
+| `draw-systems.ts` | the suns: far cell, spark, glare, halo, the streaks of a jump | the CHOSEN sun and its rivals (RT4); the galaxy's LINES (`lanes.ts`) after its loop |
+| `draw-worlds.ts` | nothing itself: one open system's worlds, listed | the ring at a system's edge (RT5) |
+| `draw-orbits.ts` | the dotted orbits and the moons' rails | the CHOSEN world's orbit, its rivals' at 0.6 (RT4) |
+| `draw-moons.ts` | a world's moons, their rails, their halo | the ring at a family's edge (RT5) |
+| `draw-added.ts` | loose bodies, the crowd's dots, sparks, flashes | crashes |
+| `draw-bodies.ts` | every body, farthest first: suns, worlds, weather, rings, air, ground, the heart | STORMS; what a world's weather looks like |
+| `draw-last.ts` | the bracket, the eye's exposure, the order of glow, dust and bloom | the CHOSEN's breathing bracket (RT4) |
+| `draw-glow.ts`, `draw-dust.ts` | the afterglow; the near dust | |
+| `draw-marks.ts` | the small shapes the others use: a dot, a disc, a dotted ring | |
+| `draw-lists.ts` | the lists they share: the bodies in view, what can be picked | |
+
+## What moves
+
+| File | What it does | Whose next work is here |
+|---|---|---|
+| `state.ts` | everything a sky keeps (`StarState`), a visit (`Visit`), the shared numbers | anyone adding a field: one line here, one in `new-stars.ts` |
+| `new-stars.ts` | makes a sky; its age; which systems have been found | |
+| `step.ts` | one step: the clocks and who moves | STORMS' one line |
+| `step-fly.ts` | RUSH and the fly-bys | |
+| `step-visit.ts` | the camera on a visit | |
+| `step-ground.ts` | the camera near the ground, a world's day | the floor coming down (TERRAIN) |
+| `whereabouts.ts` | where a thing stands: the ruler, the gears, the galaxy camera | true sizes |
+| `framing.ts` | how near the camera stands, how far the zoom goes | THE FRAMINGS |
+| `flights.ts` | flying to a system, a world, the heart, and back | MARK AND GO |
+| `hands-picks.ts` | what is under the pointer; clicks and the wheel | CLICK A STAR, MARK AND GO |
+| `hands.ts` | taking hold, throwing, POWERS | |
+| `keys.ts` | the action buttons and keys | |
+| `hear.ts` | what SKY SOUND and SPACE SOUND read | |
+
+## Rules that keep it working
+
+- **No rings.** A file never imports one that (by any road) imports it. `sim.ts` is imported by none of them.
+- **`.is`:** a variable that one file writes and another reads is a small box (`moonHold.is`), because a file can't change
+  another's variable.
+- **The checks** ask `Temp/omega-sim.cjs` for the text or for the file that holds a line, never for a file by name. A piece's
+  first line says "Cut from `sim.ts`"; that is how they, and `npm run checks:changed`, know it. Keep it.
+- **A change that must not change the picture** is proved by
+  `node Temp/SPLIT-OMEGA/same-sky.cjs <a commit from before> .` (or a few scenes: `--only system,ground`).
