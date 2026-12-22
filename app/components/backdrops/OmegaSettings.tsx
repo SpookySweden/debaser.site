@@ -169,7 +169,7 @@ function WaysRow({ row, panel, watch }: { row: Extract<Row, { type: 'ways' }>; p
           const chosen = panel.values.layer === way.id;
           const as = { ...panel.values, layer: way.id };
           return (
-            <button key={way.id} type="button" aria-pressed={chosen} title={wayTip(as)} onClick={() => seeIn(way.id)} className={`${chosen ? KEY_ON : KEY} text-title! leading-5!`} data-omega-way={way.id} {...explain(`Shows OMEGA ${seenIn(as).replace('SEEN ', '')}.`, wayTip(as))}>
+            <button key={way.id} type="button" aria-pressed={chosen} title={wayTip(as)} onClick={() => seeIn(way.id)} className={`${chosen ? KEY_ON : KEY} text-title! leading-5!`} data-omega-way={way.id} {...explain(`Changes how you look at OMEGA, never what is there: ${seenIn(as)}.`, wayTip(as))}>
               [ {way.label} ]
             </button>
           );
