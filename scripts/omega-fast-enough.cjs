@@ -16,7 +16,7 @@
  *
  * On the laptop it takes the worker's slot ALONE (worker-slots.cjs: never beside a lane job, only while plugged in, not with
  * worker.off) and waits its turn. It sends a copy of app/lib and this file, and deletes them afterwards. An unpushed commit
- * works too. Only for this question: an OLD AGAINST NEW comparison goes through heavy-step --old-new.
+ * works too. It deletes only the one folder its run made. Only for this question: an OLD AGAINST NEW comparison goes through heavy-step --old-new.
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -237,12 +237,22 @@ async function browserCases(dir, nodePath, say) {
 }
 
 /*
+ * A TIDY-UP DELETES ONLY THE FOLDER ITS OWN RUN MADE, BY ITS FULL NAME, NEVER THE PARENT (the coordinator, 2026-12-22: a
+ * recursive delete of the shared speed folder ran while another lane was measuring in it).
+ */
+const OWN_RUN = /^omega-fast-[a-z0-9]+$/;
+function removeOwnRun(dir) {
+  if (!OWN_RUN.test(path.win32.basename(dir))) return;
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* left for the next look: only ever this run's own */ }
+}
+
+/*
  * NOTHING LEFT BEHIND ON THE LAPTOP (Luke's own machine): stopping the call on SERVER does not stop a program Windows'
  * ssh started there, so this side watches the line itself. When SERVER goes, the case running is ended, the folder deleted.
  */
 let running = null;
 function goWhenServerGoes(dir) {
-  const quit = () => { try { running?.kill(); } catch { /* gone */ } try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* the next run clears it */ } process.exit(4); };
+  const quit = () => { try { running?.kill(); } catch { /* gone */ } removeOwnRun(dir); process.exit(4); };
   process.stdin.on('end', quit);
   process.stdin.on('error', quit);
   process.stdin.resume();
@@ -288,10 +298,13 @@ async function onTheLaptop(dir) {
     if (inBrowser) { await browserCases(dir, process.env.NODE_PATH, row); return 0; }
     if (control) {
       // The same code against itself, in turns: how far apart two runs stand on this machine.
-      console.log('\n(CONTROL: each place run 6 times as A and 6 as B, in turns; the columns below are replaced)');
+      console.log('\n(CONTROL: each place run 4 times as A and 4 as B, in turns; the columns below are replaced)');
+      // The laptop is shared: never held more than 40 minutes. Name the places and the size for a whole answer.
+      const began = Date.now();
       for (const place of places) for (const size of sizes) {
+        if (Date.now() - began > 40 * 60_000) { console.log('(stopped at 40 minutes: ask for fewer places or one size)'); return 1; }
         const got = { a: [], b: [] };
-        for (let n = 0; n < 6; n += 1) for (const which of n % 2 ? ['b', 'a'] : ['a', 'b']) {
+        for (let n = 0; n < 4; n += 1) for (const which of n % 2 ? ['b', 'a'] : ['a', 'b']) {
           const r = await caseRun(['--max-old-space-size=2500', __filename, '--one', `${place}:${size}`, '--screen', screen, '--frames', String(frames), '--detail', 'high', dir]);
           got[which].push(JSON.parse(r.stdout.trim().split('\n').pop()).mid);
         }
@@ -301,7 +314,7 @@ async function onTheLaptop(dir) {
       return 0;
     }
     for (const place of places) for (const size of sizes) {
-      if (Date.now() - whole > 50 * 60_000) { console.log('(stopped at 50 minutes)'); return 1; }
+      if (Date.now() - whole > 40 * 60_000) { console.log('(stopped at 40 minutes: the laptop is shared)'); return 1; }
       const r = await caseRun(['--max-old-space-size=2500', __filename, '--one', `${place}:${size}`, '--screen', screen, '--frames', String(frames), dir]);
       let got = null;
       try { got = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { /* said below */ }
@@ -338,7 +351,7 @@ async function fromServer(sha) {
     });
   } finally {
     fs.rmSync(tar, { force: true });
-    ssh(`rmdir /s /q "${dir}" & rmdir "${LAPTOP}\\speed" 2>nul`, { timeout: 60000 });
+    if (OWN_RUN.test(id)) ssh(`if exist "${dir}" rmdir /s /q "${dir}"`, { timeout: 60000 });
   }
 }
 
@@ -347,7 +360,7 @@ if (require.main !== module) { /* omega-old-new.cjs reads the names */ } else if
   const [place, size] = one.split(':');
   play(nodeLoader(argv[argv.length - 1]), place, Number(size), screen, frames, null, detail).then((got) => console.log(JSON.stringify(got)), (e) => { console.error(`Error: ${e.message}`); process.exit(1); });
 } else if (here) {
-  const leave = (code) => { try { fs.rmSync(here, { recursive: true, force: true }); } catch { /* SERVER removes it */ } process.exit(code); };
+  const leave = (code) => { removeOwnRun(here); process.exit(code); };
   onTheLaptop(here).then(leave, (e) => { console.log(`NOT MEASURED: ${e.message}`); leave(2); });
 } else {
   fromServer(argv.find((a) => !a.startsWith('--')) || 'HEAD').then((c) => { process.exitCode = c; }, (e) => { console.log(`NOT MEASURED: ${e.message}`); process.exitCode = 2; });
