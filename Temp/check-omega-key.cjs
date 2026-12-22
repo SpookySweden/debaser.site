@@ -11,18 +11,15 @@
  *   4. the card is on the strip: SandboxStrip.tsx has a `[ KEY ]` key that opens `<MapKey />`, and MapKey reads `RAMP`.
  * Run: node Temp/check-omega-key.cjs
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
 
 const ROOT = path.join(__dirname, '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const SRC = process.env.KEY_SRC || path.join(ROOT, 'app', 'lib', 'backdrops', 'cyclical', 'map-key.ts');
-const js = ts.transpileModule(fs.readFileSync(SRC, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-const mod = { exports: {} };
-new Function('module', 'exports', 'require', js)(mod, mod.exports, require);
-const K = mod.exports;
+const K = require('./cyclical/ts-load.cjs').loadTs(SRC, path.join(ROOT, 'app', 'lib', 'backdrops', 'cyclical', 'map-key.ts'));
 
 const sim = read('app', 'lib', 'backdrops', 'cyclical', 'sim.ts');
 const block = sim.match(/export const RAMP[^=]*= \[([\s\S]*?)\n\];/);
