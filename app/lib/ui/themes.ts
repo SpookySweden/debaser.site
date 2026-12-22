@@ -1461,7 +1461,7 @@ export const EDITORIAL_THEME: Theme = {
     'ena-deep': DYES.editorialInk,
     sun: DYES.editorialBuff,
     pointed: DYES.editorialRow,
-    'pointed-quiet': DYES.editorialShade,
+    'pointed-quiet': DYES.editorialRow,
     'sun-pale': DYES.editorialSheet,
     ice: DYES.editorialSheet,
     'ice-pale': DYES.editorialShade,

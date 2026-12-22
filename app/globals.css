@@ -4296,3 +4296,8 @@ html[data-theme='editorial'] [data-media-density] li[data-view] [data-card-words
   font-family: var(--font-strong);
   color: var(--color-ink);
 }
+
+/* The volume sliders name Royal Blue in their own style; in print the one accent is the red. */
+html[data-theme='editorial'] input[type='range'] {
+  accent-color: var(--color-accent) !important;
+}
