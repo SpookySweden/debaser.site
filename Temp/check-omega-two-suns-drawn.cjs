@@ -23,15 +23,12 @@ if (PLANT) {
   const copy = path.join(REPO, 'Temp', 'two-suns-plant-src');
   fs.rmSync(copy, { recursive: true, force: true });
   fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(copy, 'lib'), { recursive: true });
-  const f = path.join(copy, 'lib', 'backdrops', 'starfieldplus', 'sim.ts');
-  let t = fs.readFileSync(f, 'utf8');
-  const swap = (a, b) => { if (t.split(a).length !== 2) throw new Error('plant anchor: ' + a); t = t.replace(a, () => b); };
+  const swap = (a, b) => require('./omega-sim.cjs').swap(path.join(copy, 'lib', 'backdrops', 'starfieldplus'), a, b);
   if (PLANT === 'disc') swap('      for (let c = 0; c < pair.length && drawn < MOST_DRAWN; c += 1) {', '      for (let c = 0; c < 0 && drawn < MOST_DRAWN; c += 1) {');
   else if (PLANT === 'light') swap('s.cap[n], frame, twoAt(n));', 's.cap[n], frame, undefined);'), swap('s.colour[n], s.night[n], twoAt(n));', 's.colour[n], s.night[n], undefined);');
   else if (PLANT === 'far') swap('            farCell(farCells, pixels, w, h, cx + dx, cy + dy,', '            if (false) farCell(farCells, pixels, w, h, cx + dx, cy + dy,');
   else if (PLANT === 'gate') swap('const pair = state.features.omega && how !== DWARF ? companionsOf(system) : null;', 'const pair = how !== DWARF ? companionsOf(system) : null;');
   else throw new Error('no plant ' + PLANT);
-  fs.writeFileSync(f, t);
   lib = path.join(copy, 'lib');
 }
 const OUT_DIR = path.join(REPO, 'Temp', PLANT ? 'two-suns-plant-out' : 'two-suns-drawn-out');

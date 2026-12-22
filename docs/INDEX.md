@@ -11,9 +11,9 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `.claude/rules/art.md` | when a file in its area is opened | 2144 |
 | `.claude/rules/backend.md` | when a file in its area is opened | 389 |
 | `.claude/rules/browser.md` | when a file in its area is opened | 2619 |
-| `.claude/rules/core.md` | every session | 4238 |
+| `.claude/rules/core.md` | every session | 3705 |
 | `.claude/rules/frontend.md` | when a file in its area is opened | 954 |
-| `.claude/rules/media.md` | when a file in its area is opened | 3104 |
+| `.claude/rules/media.md` | when a file in its area is opened | 3404 |
 
 ## Skills
 
@@ -44,11 +44,11 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-live-streams.md` | live streams from Twitch and YouTube in MEDIA and in rooms | 5106 |
 | `SPEC-media-catalogue.md` | the media catalogue (`/media`) | 2455 |
 | `SPEC-media-feed-v2.md` | MEDIA's default feed, version 2: a real ranking (FEEDALGO, 2026-11-17) | 5812 |
-| `SPEC-media-feed.md` | MEDIA's default feed (Luke's second list, 2026-11-16) | 5761 |
+| `SPEC-media-feed.md` | MEDIA's default feed (Luke's second list, 2026-11-16) | 5784 |
 | `SPEC-media-picks.md` | MEDIA picks (Luke, 2026-11-04) | 1471 |
 | `SPEC-media-redesign.md` | MEDIA redesign (2026-12-16, Lane 2) | 1392 |
 | `SPEC-media-servers.md` | media servers in WEB (/web) | 1912 |
-| `SPEC-media-window.md` | the medium MEDIA window (R1205-10) | 5021 |
+| `SPEC-media-window.md` | the medium MEDIA window (R1205-10) | 5080 |
 | `SPEC-reader.md` | the DEBASER reader (Luke, 2026-11-11) | 1368 |
 | `SPEC-reading-places.md` | keeping your place in every book (Luke, 2026-11-13) | 1392 |
 | `SPEC-recommendations.md` | recommendations (Luke, 2026-11-10) | 1199 |
@@ -106,7 +106,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-bring-your-history.md` | your real YouTube and browser history, and WATCH LATER, on the site (Luke, 2026-12-17, Lane 2) | 2005 |
+| `SPEC-bring-your-history.md` | your real YouTube and browser history, and WATCH LATER, on the site (Luke, 2026-12-17, Lane 2) | 2370 |
 | `SPEC-comic.md` | COMIC, the comic reader, lore links and the ARG (2026-11-20) | 5511 |
 | `SPEC-forum-search.md` | Forum: HOT sort and Discord-style search | 1867 |
 | `SPEC-forum-v2.md` | Forum v2, the board's keys working together (2026-11-17) | 2339 |
@@ -141,7 +141,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-tag-station.md` | TAG STATION (Luke, 2026-11-05) | 3277 |
 | `SPEC-themes-marmalade.md` | the orange and green themes (MARMALADE, OVERDRIVE, TIGERBREAD, CLEMENTINE) | 4920 |
 | `SPEC-windows.md` | Snapping, resizable windows (desktop) | 1654 |
-| `docs/design.md` | DEBASER_OS design guide | 6830 |
+| `docs/design.md` | DEBASER_OS design guide | 7680 |
 
 ## GAMES
 
@@ -160,12 +160,12 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 |---|---|---|
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
-| `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 49487 |
+| `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8997 |
+| `docs/STATE.md` | State of the site (the one current picture) | 60839 |
 | `docs/commands.md` | Commands | 5835 |
-| `docs/decisions.md` | Luke's standing decisions | 8319 |
+| `docs/decisions.md` | Luke's standing decisions | 9772 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 17208 |
+| `docs/sessions.md` | How sessions are run | 19673 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
@@ -184,17 +184,18 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 6037 |
 | `SPEC-listen-offline.md` | SPEC-listen-offline.md: keep songs and videos to play with no connection (card R1205-23) | 7582 |
 | `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 8831 |
-| `SPEC-player-bars.md` | movable player bars, two bars, drag-to-bar, the personal video window (Luke, 2026-12-16 and 2026-12-17, Lane 2) | 2460 |
+| `SPEC-player-bars.md` | movable player bars, two bars, drag-to-bar, the personal video window (Luke, 2026-12-16 and 2026-12-17, Lane 2) | 2685 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-playlist-versions.md` | SPEC-playlist-versions.md: an imported song's other versions, shown neatly, the best one playing (card R1206-06) | 3467 |
 | `SPEC-profile-pages.md` | profile pages (R1205-11, PROFILE PAGES) | 6915 |
 | `SPEC-starfield-2.md` | CYCLICAL OMEGA (STARFIELD-2, R1205-12) — DRAFT, waiting for Luke's OK | 9423 |
 | `SPEC-starfield-3.md` | CYCLICAL OMEGA, ONE UNIVERSE (STARFIELD-3, R1206-08) (drafted by the STARFIELD-3 scout, committed by coordinator-1206 2026-12-06) | 22989 |
-| `SPEC-starfield-descent.md` | STARFIELD DESCENT (R1204-02) | 4004 |
-| `SPEC-starfield-terrain.md` | STARFIELD TERRAIN (R1206-09): real planets, orbit to surface, in Luke's LOD stages | 14128 |
+| `SPEC-starfield-descent.md` | STARFIELD DESCENT (R1204-02) | 4193 |
+| `SPEC-starfield-terrain.md` | STARFIELD TERRAIN (R1206-09): real planets, orbit to surface, in Luke's LOD stages | 14443 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |
-| `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |
+| `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1522 |
+| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 1038 |
 | `docs/phone.md` | The phone layout (`/m`) | 25486 |
 | `docs/theming.md` | Theming: how the look is changed | 3585 |
 

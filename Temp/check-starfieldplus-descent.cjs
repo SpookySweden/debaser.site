@@ -191,7 +191,7 @@ const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const E = require(path.join(OUT, 'engine.js'));
 const DEF = D.STARFIELD_PLUS_DEF;
-const sim = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'sim.ts'), 'utf8');
+const sim = require('./omega-sim.cjs').simText();
 ok(!/from '\.\/bodies'/.test(sim) && /from '\.\/layers'/.test(sim), 'the sky reads the groundwork only through the orbit layers (push 1 still shows nothing of its own)');
 
 // ------------------------------------------------------------------ the switch

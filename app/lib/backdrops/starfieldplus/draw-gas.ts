@@ -1,0 +1,275 @@
+/* OMEGA's picture, 4: the great clouds, the near wisps, the novas in them, the heart's veils, an unlit galaxy's gas. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import { pixel } from '../engine';
+import { BLOOM, bloomStart } from './bloom';
+import { ARRIVE_AT, GRAND_PLANE, bendPoint, grand, grandRadius, skyX, skyY, skyZ, spot as bent } from './grand';
+import type { Portrait } from './portrait';
+import { cloudLightAt, cloudsAt, drawClouds, drawWisps, wispInk } from './nebulae';
+import { WISPS, type Wisps, makeWisps, nearGas, stepWisps } from './wisps';
+import { UNLIT, type UnlitGas, gulfOf as unlitGulf, heatOf, newUnlitGas, ringOf, rippleOf as wellRipple, speedAt, stepUnlit } from './unlitgas';
+import { HEARTGAS } from './heartgas';
+import { newDeadSuns, withShells } from './deadshells';
+import { type Hush as VeilHush, drawVeils, newVeils, stepVeils } from './heartveil';
+import { GASLIGHT, type Shell, newNovas, shellsOf, startNova, stepNovas } from './gaslight';
+import { newWake, stepWake } from './gasflow';
+import { cloudsFactor, shedOf, wispPlaces } from './skydial';
+import { farCell } from './stages';
+import { type Camera, MOST_SYSTEMS, NEAR_PLANE, type Projected, project } from './universe';
+import { DWARF, GONE } from './powers';
+import { BLOOM_DOTS, farCells } from './draw-lists';
+import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
+import type { OpenSystems } from './draw-open';
+import { AGE_DWARFS, ageDraw } from './new-stars';
+import { type StarState, sunOn } from './state';
+
+/**
+ * The near wisps of the galaxy drawn (one sky's at a time: a new portrait, or a new sky of the same galaxy, starts them again, so
+ * two skies of one galaxy never share them), and the clock they were stepped at.
+ */
+const wispsHeld = { portrait: null as Portrait | null, sky: null as StarState | null, wisps: null as Wisps | null };
+const wispClock = { at: 0 };
+/** LIVING SKY: the shells round this galaxy's dead suns, joined to its clouds (`./deadshells.ts`). */
+export const deadSuns = newDeadSuns();
+/**
+ * LIVING SKY part 8: what the heart of a lit galaxy draws in (`./heartveil.ts`): the near wisps streaming round it, in the hot
+ * disc's own plane and way, each seen past the hole where the hole bends it.
+ */
+export const heartVeils = newVeils();
+const DISC_WAY = [GRAND_PLANE.NX, GRAND_PLANE.NY, GRAND_PLANE.NZ] as const;
+const veilAt: Projected = { sx: 0, sy: 0, depth: 0 };
+/** Steps and draws the veils, and says where the still wisps go quiet (null: no heart here). */
+function drawHeartVeils(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, wisps: Wisps, look: { seed: number; clock: number; still: boolean; ground: number; white: number }): VeilHush | null {
+  const heart = state.holes.find((hole) => hole.giant === true);
+  if (heart === undefined) return null;
+  stepVeils(heartVeils, { heart, wisps, seed: look.seed, normal: DISC_WAY, clock: look.clock, still: look.still, share: look.still ? 1 : state.care.share });
+  drawVeils(heartVeils, {
+    ground: look.ground,
+    white: look.white,
+    see: (x, y, z, out) => {
+      project(camera, x, y, z, w, h, veilAt);
+      if (veilAt.depth < NEAR_PLANE) return false;
+      const bends = grand.on && bendPoint(camera, x, y, z, w, h);
+      out.sx = bends ? bent.x : veilAt.sx;
+      out.sy = bends ? bent.y : veilAt.sy;
+      return true;
+    },
+    put: (x, y, colour) => farCell(farCells, pixels, w, h, x, y, colour),
+  });
+  return heartVeils.hush;
+}
+/**
+ * C8 part 2 (COSMOLOGY.md, INSIDE AN UNLIT GALAXY): the gas falling toward a heart that has no suns yet (`./unlitgas.ts` moves it): places of gas
+ * along three to five lanes, the nearest streaming round and down as `heartgas.ts` has them, the well's one ripple, and the lanes shown by
+ * the far stars they bend. One galaxy's at a time. Cells only (farCell), under the bodies, nothing allocated a frame.
+ */
+const unlitHeld = { sky: null as StarState | null, gas: null as UnlitGas | null, seed: -1, at: 0 };
+const unlitA: Projected = { sx: 0, sy: 0, depth: 0 };
+const unlitB: Projected = { sx: 0, sy: 0, depth: 0 };
+const unlitC: Projected = { sx: 0, sy: 0, depth: 0 };
+/** The cool blue of far gas and the white-hot of the ring, mixed by heat (0 to 1) and dimmed by `level`. */
+const gasInk = (heat: number, level: number): number => {
+  const k = Math.max(0, Math.min(1, heat));
+  const r = 70 + 185 * k;
+  const g = 110 + 135 * k;
+  const b = 230 - 10 * k;
+  const l = Math.max(0, Math.min(1, level));
+  return pixel(Math.round(r * l), Math.round(g * l), Math.round(b * l));
+};
+/** What the last picture drew (read by `Temp/check-omega-unlit-gas.cjs`). */
+/** The check's switch: the gas off, the same view (the picture beside it that shows what the gas adds). */
+export const unlitOff = { on: false };
+export const unlitSeen = { phase: 'groove' as 'groove' | 'rush' | 'seed', places: 0, streams: 0, lanes: 0, ring: 0, speed: 0, cells: 0, fallen: 0 };
+function drawUnlitGas(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, hole: { x: number; y: number; z: number; r: number }, share: number, clock: number, still: boolean): void {
+  const gulf = unlitGulf(hole.r);
+  const reach = HEARTGAS.reach * gulf;
+  const key = ((Math.imul(Math.round(hole.x), 73856093) ^ Math.imul(Math.round(hole.y), 19349663) ^ Math.imul(Math.round(hole.z), 83492791)) >>> 0) % 1000003;
+  if (unlitHeld.sky !== state || unlitHeld.gas === null || unlitHeld.seed !== key) Object.assign(unlitHeld, { sky: state, gas: newUnlitGas(key, reach), seed: key, at: clock });
+  const g = unlitHeld.gas as UnlitGas;
+  const dt = still ? 0 : Math.max(0, Math.min(0.5, clock - unlitHeld.at));
+  unlitHeld.at = clock;
+  stepUnlit(g, { heart: hole, share, dt });
+  const before = farCells.count;
+  const top = reach / UNLIT.crossing;
+  const rush = g.phase === 'rush';
+  const ringWorld = ringOf(hole.r);
+  let places = 0;
+  // The places of gas: each a run of cells along its fall toward the heart (along its lane), cool blue at its outer end and white-hot at the
+  // inner, the longer the faster it goes (a dot or two in the groove, up to 4 times its width in the rush).
+  for (let i = 0; i < UNLIT.places; i += 1) {
+    const p = g.list[i];
+    project(camera, p.x, p.y, p.z, w, h, unlitA);
+    if (unlitA.depth < NEAR_PLANE) continue;
+    const v = speedAt(g.phase, g.rho[i], reach, g.lane[i] >= 0);
+    const n = rush ? Math.round(3 + 11 * Math.min(1, v / (top * 4))) : g.phase === 'seed' ? 3 : 2;
+    places += 1;
+    const heat0 = heatOf(g.rho[i], ringWorld);
+    project(camera, p.x - g.dx[i] * 10, p.y - g.dy[i] * 10, p.z - g.dz[i] * 10, w, h, unlitB);
+    const ux = unlitB.depth < NEAR_PLANE ? 0 : unlitB.sx - unlitA.sx;
+    const uy = unlitB.depth < NEAR_PLANE ? 0 : unlitB.sy - unlitA.sy;
+    const l = Math.hypot(ux, uy) || 1;
+    for (let c = 0; c < n; c += 1) {
+      const along = n > 1 ? c / (n - 1) : 0;
+      farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 + (ux / l) * c), Math.round(unlitA.sy - 0.5 + (uy / l) * c), gasInk(Math.min(1, heat0 + 0.5 * along), (rush ? 0.7 : 0.5) + 0.4 * along));
+    }
+  }
+  // The streamers (`heartgas.ts`): the nearest, each a dotted run along its way round and down, tinted by how near the ring it is.
+  const sg = g.streams;
+  let streams = 0;
+  const longer = rush ? 1 + (UNLIT.streak - 1) * 0.5 : 1;
+  for (let k = 0; k < HEARTGAS.most; k += 1) {
+    if (!(sg.light[k] > 0)) continue;
+    project(camera, sg.x[k], sg.y[k], sg.z[k], w, h, unlitA);
+    if (unlitA.depth < NEAR_PLANE) continue;
+    project(camera, sg.x[k] + sg.tx[k] * 10, sg.y[k] + sg.ty[k] * 10, sg.z[k] + sg.tz[k] * 10, w, h, unlitB);
+    if (unlitB.depth < NEAR_PLANE) continue;
+    const ux = unlitB.sx - unlitA.sx;
+    const uy = unlitB.sy - unlitA.sy;
+    const l = Math.hypot(ux, uy) || 1;
+    const heat = heatOf(Math.hypot(sg.x[k] - hole.x, sg.y[k] - hole.y, sg.z[k] - hole.z), ringWorld);
+    const n = Math.max(1, Math.round(sg.run[k] * longer));
+    streams += 1;
+    for (let c = 0; c < n; c += 1) farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 + (ux / l) * c), Math.round(unlitA.sy - 0.5 + (uy / l) * c), gasInk(Math.min(1, heat + 0.3 * (c / n)), 0.9 * Math.min(1, sg.light[k])));
+  }
+  // The lanes, shown by the far stars they bend: along each lane two rows of faint stars, pushed out from its axis (the more the nearer the heart),
+  // so a lane reads as a band with clear ground between and the stars bunched along its edges.
+  const flank = pixel(104, 134, 220);
+  const SAMPLES = 90;
+  for (let k = 0; k < g.laneCount; k += 1) {
+    for (let side = -1; side <= 1; side += 2) {
+      for (let j = 1; j <= SAMPLES; j += 1) {
+        const at = (0.04 + 0.96 * (j / SAMPLES)) * UNLIT.outTo * reach;
+        const lx = hole.x + side * g.lanes[k * 3] * at;
+        const ly = hole.y + side * g.lanes[k * 3 + 1] * at;
+        const lz = hole.z + side * g.lanes[k * 3 + 2] * at;
+        project(camera, lx, ly, lz, w, h, unlitA);
+        if (unlitA.depth < NEAR_PLANE) continue;
+        project(camera, lx + g.lanes[k * 3] * 10, ly + g.lanes[k * 3 + 1] * 10, lz + g.lanes[k * 3 + 2] * 10, w, h, unlitC);
+        if (unlitC.depth < NEAR_PLANE) continue;
+        const ux = unlitC.sx - unlitA.sx;
+        const uy = unlitC.sy - unlitA.sy;
+        const l = Math.hypot(ux, uy) || 1;
+        const off = 2 + 7 * Math.exp(-at / reach) + 1.2 * Math.sin(j * 1.9 + k * 2.3);
+        farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 - (uy / l) * off), Math.round(unlitA.sy - 0.5 + (ux / l) * off), flank);
+        farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 + (uy / l) * off), Math.round(unlitA.sy - 0.5 - (ux / l) * off), flank);
+      }
+    }
+  }
+  // The well: a ring 1.6 times the hole's full radius snaps in and one ripple runs out through the gas.
+  const rip = wellRipple(g, hole.r);
+  let ring = 0;
+  if (rip !== null) {
+    project(camera, hole.x, hole.y, hole.z, w, h, unlitA);
+    if (unlitA.depth > NEAR_PLANE) {
+      const rc = (rip.radius * camera.focal) / unlitA.depth;
+      const n = Math.max(12, Math.min(260, Math.round(rc * 2.2)));
+      const level = g.ripple < 0.4 ? 1 : rip.left;
+      const ink = gasInk(1, 0.35 + 0.65 * level);
+      for (let c = 0; c < n; c += 1) {
+        const a = (c / n) * Math.PI * 2;
+        farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 + Math.cos(a) * rc), Math.round(unlitA.sy - 0.5 + Math.sin(a) * rc), ink);
+      }
+      ring = rc;
+    }
+  }
+  unlitSeen.phase = g.phase;
+  unlitSeen.places = places;
+  unlitSeen.streams = streams;
+  unlitSeen.lanes = g.laneCount;
+  unlitSeen.ring = ring;
+  unlitSeen.speed = g.speed;
+  unlitSeen.cells = farCells.count - before;
+  unlitSeen.fallen = sg.fallen;
+}
+const WISP_FIELD = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
+function wispsFor(portrait: Portrait, seed: number, sky: StarState): Wisps {
+  if (wispsHeld.portrait !== portrait || wispsHeld.sky !== sky || wispsHeld.wisps === null) Object.assign(wispsHeld, { portrait, sky, wisps: makeWisps(seed, WISPS.most) });
+  return wispsHeld.wisps as Wisps;
+}
+/**
+ * LIVING SKY part 6: the novas lighting a galaxy's gas (`./gaslight.ts`: a shell over 9 s, an afterglow over a minute), and part 7's wake (`./gasflow.ts`), one
+ * sky's at a time (as the wisps), and those blown since the last picture (started there, where the sun's colour is known; each
+ * with its sky, so one blown in another sky is never started in this one).
+ */
+const novasHeld = { portrait: null as Portrait | null, sky: null as StarState | null, novas: newNovas(), at: 0, flow: { wake: newWake(), moving: false }, blown: [] as { x: number; y: number; z: number; k: number; sky: StarState }[] };
+/** The shells the wisps are handed each picture (kept, so none is made a picture). */
+const wispShells: Shell[] = [];
+/** (Read by `Temp/check-omega-gaslight-real.cjs`.) */
+export const NOVAS_IN_GAS = novasHeld;
+export function novaInGas(state: StarState, k: number): void {
+  if (state.portrait?.clouds === undefined || novasHeld.blown.length >= GASLIGHT.kept) return;
+  const s = state.systems[k];
+  novasHeld.blown.push({ x: s.x + state.sb.off[k * 3], y: s.y + state.sb.off[k * 3 + 1], z: s.z + state.sb.off[k * 3 + 2], k, sky: state });
+}
+
+/** The galaxy's gas, over its grains and under its systems. */
+export function drawGas(f: OpenSystems) {
+  const {
+    state, values, pixels, palette, w, h, camera, chosen, sunColour, white, glow, rush, portrait, wave, still, farGround, starless, heartShare,
+    count, visiting, airy, sb,
+  } = f;
+  // OMEGA GRAND part 3: a galaxy's own nebulae, over its grains and under its systems.
+  // LIVING SKY part 2: which it has, and how thick, come from the place (`cloudsAt`: the gas its galaxy has left), not a knob.
+  // LIVING SKY part 9: the SKY dial says how many of them, and what the governor has shed (the flow, then a third of their samples).
+  const shed = shedOf(state.gov.level);
+  // ROUND EIGHT's ground step (skydial.ts GROUND_GOVERN): whether the terrain's camera was in the wide band this picture.
+  const groundNear = false;
+  const groundMs = -1;
+  const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
+  glowOver.is = shown.length > 0 && !rush;
+  if (portrait?.clouds !== undefined && !rush) {
+    const colourOfSun = (k: number) => (k < 0 || !sunOn(state, k, count) || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
+    // LIVING SKY part 6: the novas in the gas step once a picture (a new galaxy starts them afresh), and those blown since the
+    // last start here, in their sun's colour (motion off: no shell, the afterglow at once).
+    if (novasHeld.portrait !== portrait || novasHeld.sky !== state) Object.assign(novasHeld, { portrait, sky: state, novas: newNovas(), at: state.t + state.heldT, flow: { wake: newWake(), moving: false } });
+    const gasDt = Math.max(0, Math.min(0.25, state.t + state.heldT - novasHeld.at));
+    stepNovas(novasHeld.novas, gasDt);
+    // LIVING SKY part 7: the camera's last places, its wake in the gas (`./gasflow.ts`), once a picture; motion off, none.
+    stepWake(novasHeld.flow.wake, camera.x, camera.y, camera.z, gasDt, !still);
+    novasHeld.flow.moving = !still;
+    novasHeld.at = state.t + state.heldT;
+    for (const b of novasHeld.blown) if (b.sky === state) startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
+    novasHeld.blown.length = 0;
+    // LIVING SKY: and the shells round the suns that have died of the galaxy's age (`./deadshells.ts`).
+    const gassed = state.features.omega === true && !starless ? withShells(deadSuns, shown, { systems: state.systems, count: MOST_SYSTEMS, drawOf: ageDraw, dwarfs: AGE_DWARFS, age: state.age, radius: portrait.radius, seed: portrait.field?.seed ?? 0 }) : shown;
+    drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples });
+    // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
+    // great clouds, under the systems. Where the field's gas is, plus half a great cloud's light; none from outside the galaxy.
+    if (portrait.field !== undefined) {
+      const field = portrait.field;
+      const gasNow = shareOf(values, 'gasShare');
+      const clock = state.t + state.heldT;
+      const wisps = wispsFor(portrait, field.seed, state);
+      const heart = state.visit?.heart;
+      const nearHeart = heart !== undefined && Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z) < ARRIVE_AT * grandRadius(heart.r);
+      const look = { palette, colours: chosen, suns: state.systems, sunColour: colourOfSun };
+      stepWisps(wisps, {
+        camera,
+        dt: wisps.last === null ? 0 : clock - wispClock.at,
+        width: w,
+        height: h,
+        motion: !still,
+        places: wispPlaces(state.dial),
+        share: shed.wisps,
+        gasAt: nearGas((x, y, z) => field.at(x, y, z, WISP_FIELD).gas * gasNow + 0.5 * cloudLightAt(shown, x, y, z)),
+        inkAt: (x, y, z) => wispInk(shown, x, y, z, look),
+        ...(nearHeart ? { most: 24 } : {}),
+        // LIVING SKY part 6: a nova's shell crossing a wisp brightens it and carries it outward.
+        shells: shellsOf(novasHeld.novas, wispShells),
+      });
+      wispClock.at = clock;
+      // LIVING SKY part 8: round the galaxy's heart the near wisps stream instead of drifting (an unlit galaxy has its own: below).
+      const hush = state.features.omega === true && !starless ? drawHeartVeils(state, pixels, w, h, camera, wisps, { seed: field.seed, clock, still, ground: farGround, white }) : null;
+      drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : clock, hush });
+    }
+  }
+  // C8 part 2: the gas falling toward an unlit galaxy's heart (`unlitgas.ts`), over the far stars and under the bodies.
+  if (starless && !rush && !unlitOff.on) {
+    const unlitHole = state.holes.find((hole) => hole.giant === true);
+    if (unlitHole !== undefined) drawUnlitGas(state, pixels, w, h, camera, unlitHole, heartShare, state.t + state.heldT, still);
+  }
+  const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;
+  if (blooming) bloomStart(w, h);
+  BLOOM_DOTS.length = 0;
+  return { groundNear, groundMs, blooming };
+}
+/** What the picture has so far: everything the stages up to this one hand on. */
+export type DrawGas = OpenSystems & ReturnType<typeof drawGas>;
