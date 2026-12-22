@@ -59,7 +59,7 @@ export const WANDER_MASS: readonly [number, number] = [0.1, 0.4];
 export const WANDER_OF_HOST = 0.8;
 /** Its heat: red (the coolest of the suns' six colours), or, beside a sun that is red itself, orange: two suns are never one colour. */
 export const WANDER_RED: readonly [number, number] = [0.02, 0.15];
-export const WANDER_ORANGE: readonly [number, number] = [0.19, 0.32];
+export const WANDER_ORANGE: readonly [number, number] = [0.25, 0.32];
 const HOST_RED = 1 / 6;
 
 /** What a wanderer is and the way it goes, worked out once from its event and its system as made. */
@@ -162,6 +162,12 @@ function put(w: Wander, r: number, turn: number, over: number, now: WanderNow): 
   now.z = w.p.z * c + w.q.z * s + w.up.z * u;
 }
 
+/** A place on its wide orbit's own plane, `r` out and `turn` round (for the dotted rail). */
+export const wanderPlace = (w: Wander, r: number, turn: number): Vec => {
+  const [c, s] = [Math.cos(turn) * r, Math.sin(turn) * r];
+  return { x: w.p.x * c + w.q.x * s, y: w.p.y * c + w.q.y * s, z: w.p.z * c + w.q.z * s };
+};
+
 /** How bright (0 to 1) and how big (a share of its size) one that is there for `ends` seconds is, `t` seconds in. */
 const showing = (t: number, ends: number): [number, number] => {
   const near = Math.min(t, ends - t);
@@ -225,6 +231,8 @@ export function wanderAt(w: Wander, t: number, now: WanderNow = out): WanderNow 
 export const LET_GO = 1.1;
 /** How far out it may be pulled. */
 export const PULLED_MOST = 4;
+/** This near its system's worlds (outermost orbits) one let go goes off over them, straight up from their plane, not out through them. */
+export const LOOSE_OVER = 1.25;
 /** A loose one's fading (seconds of the shared clock), and its least speed outwards, in its orbits a second. */
 export const LOOSE_S = 90;
 export const LOOSE_SPEED = 0.02;
@@ -235,6 +243,10 @@ export type Loose = { from: number; x: number; y: number; z: number; vx: number;
 /** One let loose at `at` with the speed (`vx`, `vy`, `vz`) it had: that speed, but always outwards, so it never comes in among the worlds. */
 export function letLoose(w: Wander, at: Pick<WanderNow, 'x' | 'y' | 'z' | 'light' | 'radius'>, v: Vec, from: number): Loose {
   const d = Math.hypot(at.x, at.y, at.z) || 1;
+  if (d < LOOSE_OVER * w.outer) {
+    const up = w.near * LOOSE_SPEED * (dot(at, w.up) < 0 ? -1 : 1);
+    return { from, x: at.x, y: at.y, z: at.z, vx: w.up.x * up, vy: w.up.y * up, vz: w.up.z * up, light: at.light, radius: at.radius };
+  }
   const [ux, uy, uz] = [at.x / d, at.y / d, at.z / d];
   const most = w.near * LOOSE_SPEED * 5;
   const fast = Math.hypot(v.x, v.y, v.z);

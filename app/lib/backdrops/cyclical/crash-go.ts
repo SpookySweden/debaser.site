@@ -62,9 +62,14 @@ export type Go = {
 const turn = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const ease = (k: number): number => k * k * (3 - 2 * k);
 
+/** V4b: a second sun's key (`fw:<its event's id>`), and who knows where it is (`fated-hookup.ts` says): it is one of its system's suns, not a loose body. */
+export const WANDER_KEY = 'fw:';
+export const WANDER_AT: { of: ((sb: Sandbox, id: string) => Vec | null) | null } = { of: null };
+
 /** Where a body is, by its key (`f12` a free body, `s3` a system's sun); null when it is gone or the heart. */
 export function bodyAt(sb: Sandbox, systems: readonly StarSystem[], key: string): Vec | null {
   if (key === HEART_KEY) return null;
+  if (key.startsWith(WANDER_KEY)) return WANDER_AT.of?.(sb, key.slice(WANDER_KEY.length)) ?? null;
   if (key[0] === 'f') {
     const id = Number(key.slice(1));
     for (const b of sb.free) if (b.alive && b.id === id) return b;
@@ -142,7 +147,8 @@ export function stepGo(go: Go, sb: Sandbox, systems: readonly StarSystem[], came
   let ty = met.y;
   let tz = met.z;
   let gap = 0;
-  if (a !== null && b !== null && !done) {
+  // (V4b: nothing is met when a second sun goes, so the view stays on the two of them to the end.)
+  if (a !== null && b !== null && (!done || go.who[0].startsWith(WANDER_KEY))) {
     [tx, ty, tz] = [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2];
     gap = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   }
