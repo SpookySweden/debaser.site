@@ -424,8 +424,10 @@ function covered(pixels: Uint32Array, w: number, x0: number, y0: number, x1: num
  * The glow drawn: painted on the empty sky, and added as light to a faint dot or a flame already there (so nothing thin ever
  * looks darker than the glow behind it), never on a planet, a moon or a hole (`bloomKeep`), nor on anything bright.
  * `ground` is what the empty sky is painted, `share` how much of the glow (0 to 1); `lift` off: the empty sky only (over a ground).
+ * `night` (`./faraway.ts`, 0 to 1): there the dots are laid on the ground's own colour already, so only the glow's light is added to
+ * them, in its own dots (the ground added again, from the glow's first whole step in, drew the edge of a great disc round the sun).
  */
-export function bloomDraw(pixels: Uint32Array, w: number, h: number, ground: number, share: number, lift = true): void {
+export function bloomDraw(pixels: Uint32Array, w: number, h: number, ground: number, share: number, lift = true, night = 0): void {
   if (share <= 0) return;
   spread(grids[2], grids[1]);
   spread(grids[1], grids[0]);
@@ -448,11 +450,11 @@ export function bloomDraw(pixels: Uint32Array, w: number, h: number, ground: num
   const lifts = lift && gr < 96 && gg < 96 && gb < 96;
   // (A row of tiles at a time, its own function: called ninety times a drawing, it is made fast once and stays so; the whole drawing
   // as one loop was made fast part way through each time and thrown away at its end.)
-  for (let ty = 0; ty < down; ty += 1) bloomRow(pixels, w, h, ty, across, sum, wide, gr, gg, gb, share, lifts);
+  for (let ty = 0; ty < down; ty += 1) bloomRow(pixels, w, h, ty, across, sum, wide, gr, gg, gb, share, lifts, night);
 }
 
 /** One row of the glow's tiles (`bloomDraw`). */
-function bloomRow(pixels: Uint32Array, w: number, h: number, ty: number, across: number, sum: Float32Array, wide: number, gr: number, gg: number, gb: number, share: number, lifts: boolean): void {
+function bloomRow(pixels: Uint32Array, w: number, h: number, ty: number, across: number, sum: Float32Array, wide: number, gr: number, gg: number, gb: number, share: number, lifts: boolean, night: number): void {
   const black = 0xff000000;
   {
     const yEnd = Math.min(h, ty * 4 + 4);
@@ -492,7 +494,13 @@ function bloomRow(pixels: Uint32Array, w: number, h: number, ty: number, across:
             pixels[row + x] = BAYER[line + (x & 3)] < lit ? high : low;
             continue;
           }
-          if (!lifts || whole === 0 || (was & 0x808080) !== 0 || isKept(x, y)) continue;
+          if (!lifts || (whole === 0 && night <= 0) || (was & 0x808080) !== 0 || isKept(x, y)) continue;
+          if (night > 0) {
+            const add = BAYER[line + (x & 3)] < lit * night ? k1 : k0;
+            const base = whole === 0 ? 0 : t0 * (1 - night);
+            pixels[row + x] = (black | (Math.min(255, ((was >>> 16) & 255) + gb * base + b * add) << 16) | (Math.min(255, ((was >>> 8) & 255) + gg * base + g * add) << 8) | Math.min(255, (was & 255) + gr * base + r * add)) >>> 0;
+            continue;
+          }
           const wr = Math.min(255, (was & 255) + (low & 255));
           const wg = Math.min(255, ((was >>> 8) & 255) + ((low >>> 8) & 255));
           const wb = Math.min(255, ((was >>> 16) & 255) + ((low >>> 16) & 255));
