@@ -136,6 +136,13 @@ const ok = (cond, what) => {
     const aged = K.yearsAt(fOf(B.simNow(clock, real + 60_000)));
     const ran = (60 * pace) / YEAR_S;
     ok(Math.abs(aged / ran - 1) < 1e-4, `at ${B.paceWords(pace)} from the start, a minute on the universe is as old as the minute ran (${aged.toPrecision(5)} of ${ran.toPrecision(5)} years)`);
+    // Across the turn: the next cycle's years count from its own start, not from where the clock was opened.
+    const late = momentOf(0.9);
+    const over = B.setPace(B.openSlow(B.SHARED, late, MINUTES), late, pace, MINUTES);
+    const since = B.simNow(over, late + 0.1 * LENGTH + 2_000);
+    const young = K.yearsAt(fOf(since));
+    const two = (2 * pace) / YEAR_S;
+    ok(since > momentOf(1) && Math.abs(young / two - 1) < 1e-3, `at ${B.paceWords(pace)} opened in POINT B, two seconds past the turn the universe is two seconds' run old (${young.toPrecision(4)} of ${two.toPrecision(4)} years)`);
     const from = momentOf(0.9);
     const open = B.setPace(B.openSlow(B.SHARED, from, MINUTES), from, pace, MINUTES);
     const was = B.simNow(open, from + 20_000);

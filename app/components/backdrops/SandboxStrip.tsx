@@ -384,7 +384,7 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
           data-live-at={Math.log10(live)}
           data-explain="HOW FAST YOUR OWN COPY OF TIME RUNS: FROM AN HOUR A SECOND, THROUGH DAYS AND YEARS, TO LIVE (THE TICK, WHERE EVERYONE ELSE IS) AND UP TO A MILLION TIMES LIVE. THE ARROW KEYS GO RUNG TO RUNG"
         />
-        <span className="sandbox-live-tick" style={{ left: share(Math.log10(live)) }} data-sandbox-live-tick="" />
+        <span className="sandbox-live-tick" style={{ left: share(Math.max(lo, Math.log10(live))) }} data-sandbox-live-tick="" />
       </span>
       <span className="sandbox-word sandbox-asked text-ink-bar" data-sandbox-speed="">
         {word}

@@ -157,6 +157,8 @@ function paceMoment(clock: SimClock, real: number): number {
     start = end;
     from = end;
     f = 0;
+    // The next cycle's world time: what has run since its start.
+    world = ((at - fromReal) / 1000) * clock.pace;
   }
   return from;
 }
