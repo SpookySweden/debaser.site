@@ -28,11 +28,11 @@ Down on a world (under 1.15 of its radii from its middle; back above 1.2) WEIGHT
 
 | View | DOT SIZE | NATURAL's web (COLOURS MIX) | WEIGHT before | WEIGHT now |
 |---|---|---|---|---|
-| Web, 20:00 of the hour | 4 | 5.2 to 6.5 | 4.1 to 4.7 | 1.7 |
+| Web, 20:00 of the hour | 4 | 5.2 to 6.5 | 4.1 to 4.7 | 1.7 to 1.8 |
 | The same | 6 | 2.4 to 2.8 | 2.7 to 2.9 | 1.0 |
 | The same, a ten-minute cycle | 4 | 5.8 to 6.5 | 6.2 | 3.8 |
-| Whole web at 10:00, solid dark matter in it | 4 | 4.5 | (none) | 4.7 |
-| The same | 6 | 2.2 | (none) | 2.2 |
+| Whole web at 10:00, solid dark matter in it | 4 | 4.3 to 4.5 | (none) | 4.0 to 4.7 |
+| The same | 6 | 2.1 to 2.2 | (none) | 1.4 to 2.2 |
 
 - **What a picture spent it on:** not mostly the laying. About 1.4 ms went on listing 18,000 galaxies, and most of the rest on asking every cell of the screen afresh. Both are mended. Laying the map is 0.5 ms a picture on average in an hour's cycle: 2 ms in about one picture in four.
 - **Need the sunk threads be laid?** The thinnest patches no longer are, which makes a map about a quarter quicker to lay (34.5 to 26.4 ms, spread over many pictures). The rest must be: what weighs round a place is their sum, so leaving more out would dim the knots too.
@@ -40,12 +40,26 @@ Down on a world (under 1.15 of its radii from its middle; back above 1.2) WEIGHT
 **For the coordinator to time on the laptop:** CYCLICAL OMEGA, WEIGHT, the whole web (zoom 1) at 10:00 of the hour, DOT SIZE 4 and 6. It is the dearest view, with the solid dark matter in it. Then the same at 20:00.
 
 ## Proof
-Still running when this was written.
+The code proved is `7a155aa5`, with `main` to `ece806cd` in it (STORMS too: its one conflict, in `draw-bodies.ts`, is settled, and its air is heard through `hearAir`). After it come only this report and the last commit. All of it ran on the cloud machine itself.
+
+| What | Result |
+|---|---|
+| `check-omega-seeing` | Green: 91 claims, 52 deliberate breaks, each caught |
+| `checks:changed` | 177 of 179. The two reds, `check-floating-player` and `check-starfieldplus-descent`, are red on plain `main` with the same message |
+| Typecheck, lint, build, `check-build-trace` | Green |
+| `same-sky` against `main`, WEIGHT off | All 1,576 pictures the same, in 27 scenes |
+| `drive-seen-in`, `drive-settings-sheet` | Green here, in Chromium. Green on Windows too, three merges earlier (`bf1af425`) |
+| Review by a fresh helper | No fault in the code. It saw the work before the last merges |
+
+- `check-omega-clay` had one line changed: it asked WEIGHT to draw the clay's own grey picture, and now holds that WEIGHT never does.
+- `check-starfieldplus-grand` sits at its own speed limit on this machine (17 ms): in earlier runs it missed by 0.1 to 0.2 ms, in the last it passed. The old picture is the same cell for cell.
 
 ## Known, and left
 - With time at x1000 the middle of the map moves in steps; at x10000 it stays coarse. Several universes side by side each lay their own map (read, not timed).
 - `cyclical/darksheet.ts` began as a copy from `claude/dark-web-1222-6fb210` and is now this lane's own (`LEADS`).
 - SPARKLE came to `main` switched off. It is light, so WEIGHT skips it. Nothing checks that yet, since nothing shows it.
 - The check "WEIGHT's wind is NATURAL's" no longer has a deliberate break of its own: on the ground they are now one picture.
+
+- Four throwaway branches of the fleet's are left on GitHub, `fleet/WEIGHT4B-*` and `fleet/WEIGHT4C-*`: this session may not delete branches.
 
 **Not proved:** speed on Luke's laptop; the page as it is live.
