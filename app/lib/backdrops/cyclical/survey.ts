@@ -337,15 +337,20 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
 }
 
 /** A cell's own luck, 0 to 1: which cells of the picture left behind go first as it draws away. */
-const luck = (i: number): number => ((Math.imul(i + 1, 2654435761) ^ Math.imul(i + 7, 1597334677)) >>> 0) / 4294967296;
+function luck(i: number): number {
+  let k = Math.imul(i ^ (i >>> 16), 0x7feb352d);
+  k = Math.imul(k ^ (k >>> 15), 0x846ca68b);
+  return ((k ^ (k >>> 16)) >>> 0) / 4294967296;
+}
 
-/** The picture as it was left, drawn `size` of its own size where its middle is on the web now, giving way cell by cell. */
+/** The picture as it was left, drawn `size` of its own size where its middle is on the web now, giving way cell by cell, its edges first (never a card with corners). */
 function drawShot(shot: Uint32Array, survey: Survey, pixels: Uint32Array, env: EngineEnv, size: number, cam: Cam, k: number): void {
   const near = Math.max(1, survey.from.z * k);
   const q = size / near;
   const left = 1 - ease(Math.log(1 / q) / Math.log(Math.min(SURVEY.gone, near)));
   if (left <= 0) return;
   const { w, h } = env;
+  const round = ease((1 - q) / 0.2);
   const s = Math.max(w / W, h / H) * cam.z * k;
   const px = w / 2 + nearOn(survey.from.x - cam.x, W) * s;
   const py = h / 2 + nearOn(survey.from.y - cam.y, H) * s;
@@ -354,7 +359,10 @@ function drawShot(shot: Uint32Array, survey: Survey, pixels: Uint32Array, env: E
     if (sy < 0 || sy >= h) continue;
     for (let x = Math.max(0, Math.floor(px - (w / 2) * q)); x < Math.min(w, px + (w / 2) * q); x += 1) {
       const sx = Math.floor(w / 2 + (x + 0.5 - px) / q);
-      if (sx < 0 || sx >= w || luck(y * w + x) >= left) continue;
+      if (sx < 0 || sx >= w) continue;
+      const [ex, ey] = [(2 * sx) / w - 1, (2 * sy) / h - 1];
+      const edge = 1 - round * ease((Math.sqrt(ex * ex + ey * ey) - 0.35) / 0.6);
+      if (luck(y * w + x) >= left * edge) continue;
       pixels[y * w + x] = shot[sy * w + sx];
     }
   }
