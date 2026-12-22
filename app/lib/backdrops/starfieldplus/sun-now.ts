@@ -13,6 +13,7 @@
  *
  * PURE: a formula of the moment: the same for everyone, backwards as forwards, and still when time is. Nothing on the site asks it yet.
  */
+import type { StarState } from './state';
 import { HEAVY, LATE, NEVER, STEPS, type Book } from '../cyclical/book';
 
 export type SunState = 'unborn' | 'shining' | 'swelling' | 'ember' | 'gone';
@@ -22,6 +23,8 @@ export type SunNow = {
   age: number;
   /** Times its dealt radius. */
   size: number;
+  /** The biggest it has been, the same way: what stood nearer than that has been swallowed. */
+  reached: number;
   /** How far its colour has gone from the dealt one to the reddest, 0 to 1. */
   red: number;
   /** How much of its light it shows: up as it is born; an ember's, less as it cools. */
@@ -57,11 +60,12 @@ export const SUN_NOW = {
 const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 const smooth = (t: number): number => clamp(t) * clamp(t) * (3 - 2 * clamp(t));
 
-export const newSunNow = (): SunNow => ({ state: 'unborn', age: 0, size: 1, red: 0, light: 0, shell: -1, flash: 0 });
-function set(out: SunNow, state: SunState, age: number, size: number, red: number, light: number, shell: number, flash: number): SunNow {
+export const newSunNow = (): SunNow => ({ state: 'unborn', age: 0, size: 1, reached: 1, red: 0, light: 0, shell: -1, flash: 0 });
+function set(out: SunNow, state: SunState, age: number, size: number, red: number, light: number, shell: number, flash: number, reached = size): SunNow {
   out.state = state;
   out.age = age;
   out.size = size;
+  out.reached = reached;
   out.red = red;
   out.light = light;
   out.shell = shell;
@@ -98,11 +102,26 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   if (blew >= 0) {
     const since = at - blew;
     const run = since / (SUN_NOW.blast * STEPS);
-    return set(out, 'gone', 1, 0, 0, 0, run < 1 ? run : -1, since < SUN_NOW.flash ? (1 - since / SUN_NOW.flash) ** 2 : 0);
+    return set(out, 'gone', 1, 0, 0, 0, run < 1 ? run : -1, since < SUN_NOW.flash ? (1 - since / SUN_NOW.flash) ** 2 : 0, giantOf(life));
   }
   const since = -left;
   const run = since / (SUN_NOW.shell * STEPS);
   const { size, light, cold, cools } = SUN_NOW.ember;
   const bare = smooth(since / SUN_NOW.sheds);
-  return set(out, 'ember', 1, giantOf(life) ** (1 - bare) * size ** bare, 1 - bare, cold + (light - cold) * Math.exp(-since / (cools * STEPS)), run < 1 ? run : -1, 0);
+  return set(out, 'ember', 1, giantOf(life) ** (1 - bare) * size ** bare, 1 - bare, cold + (light - cold) * Math.exp(-since / (cools * STEPS)), run < 1 ? run : -1, 0, giantOf(life));
 }
+
+/** SUNS LIVE AND DIE: off, and every sun is as it always was. (Nothing on the site gives a sky its book yet: `cyclical/suns-hookup.ts`.) */
+export const SUNS_LIVE = { on: false as boolean };
+const LIVED = new WeakMap<StarState, { readonly book: Book; readonly f: number }>();
+/** Gives a sky its book and the moment it is read at. */
+export const livesIn = (state: StarState, book: Book, f: number): void => void LIVED.set(state, { book, f });
+const here = newSunNow();
+/** Sun `k` of a sky as it is now, or null: it has no book, and is as it was dealt. (One object, used again: read it before asking for another.) */
+export function sunHere(state: StarState, k: number): SunNow | null {
+  if (!SUNS_LIVE.on) return null;
+  const lived = LIVED.get(state);
+  return lived === undefined ? null : sunNow(lived.book, k, lived.f, here);
+}
+/** The book a sky's suns are read from, and its moment (what stands round the dead ones reads it too). */
+export const livedBy = (state: StarState): { readonly book: Book; readonly f: number } | null => (SUNS_LIVE.on ? (LIVED.get(state) ?? null) : null);
