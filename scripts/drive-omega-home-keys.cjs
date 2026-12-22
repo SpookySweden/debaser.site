@@ -64,14 +64,34 @@ function homeFree(ms) {
   return false;
 }
 
-/** A moment HOME is free for the two minutes it takes to load the page and roll in, 35 to 55% into a cycle to come. */
-function chooseMoment() {
+/** Boxes (CSS px, at this window) that stay over the sky with the windows hidden, DESK's and the dock's: a wheel over one never reaches the sky. */
+const COVERED = [[1100, 150, 1580, 370], [930, 1080, 1470, 1290]];
+
+/** Whether HOME's dot, at `ms`, is where the wheel reaches it. */
+function homeClear(ms) {
+  clockBy = ms - Date.now();
+  const env = { w: Math.ceil(WIDE / CELL), h: Math.ceil(TALL / CELL), pointer: null, solids: [], random: Math.random };
+  const cosmos = S.cyclicalEngine.init(env, VALUES);
+  S.cyclicalEngine.step(cosmos, VALUES, env);
+  cosmos.root.cam = { ...cosmos.root.camTo };
+  const dot = Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => isHome(cosmos, i));
+  if (dot === undefined) return false;
+  const p = S.dotAt(cosmos, dot, env);
+  const [x, y] = [p.x * CELL, p.y * CELL];
+  return x > 0 && x < WIDE && y > 0 && y < TALL && !COVERED.some(([l, top, r, b]) => x >= l && x <= r && y >= top && y <= b);
+}
+
+/**
+ * A moment HOME is free for the two minutes it takes to load the page and roll in, its dot clear, 35 to 55% into a cycle to
+ * come. `skip`: how many such moments to pass over, so that another go is at another moment.
+ */
+function chooseMoment(skip = 0) {
   const length = MINUTES * 60_000;
   const n0 = C.cycleAt(Date.now(), MINUTES).n + 1;
   for (let n = n0; n < n0 + 60; n += 1) {
     for (const share of [0.35, 0.45, 0.55]) {
       const ms = C.CYCLE_EPOCH + (n + share) * length;
-      if ([0, 60_000, 120_000].every((d) => homeFree(ms + d))) return ms;
+      if ([0, 60_000, 120_000].every((d) => homeFree(ms + d)) && [0, 20_000].every((d) => homeClear(ms + d)) && skip-- === 0) return ms;
     }
   }
   throw new Error('HOME is not free to roll into in the next 60 cycles');
@@ -93,7 +113,7 @@ function overhear() {
 const errors = [];
 
 /** One go. False when the wheel's roll did not reach HOME (its dot moves, and a machine drawing in software can miss it). */
-async function drive(browser) {
+async function drive(browser, go) {
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 0.8 });
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   // The dev server makes the page the first time it is asked: done before the moment is chosen, so the clock is not running meanwhile.
@@ -102,7 +122,7 @@ async function drive(browser) {
   await first.waitForSelector('.backdrop-canvas', { timeout: 60000 }).catch(() => {});
   await first.close();
 
-  const moment = chooseMoment();
+  const moment = chooseMoment(go);
   clockBy = moment - Date.now();
   console.log(`the moment: ${new Date(moment).toISOString()} (${(C.cycleAt(moment, MINUTES).f * 100).toFixed(0)}% into its cycle)`);
   await context.addInitScript((minutes) => {
@@ -282,7 +302,7 @@ async function narrow(browser) {
   try {
     try {
       let arrived = false;
-      for (let go = 1; go <= 3 && !arrived; go += 1) arrived = await drive(browser);
+      for (let go = 0; go < 3 && !arrived; go += 1) arrived = await drive(browser, go);
       if (!arrived) say(false, 'the wheel did not reach HOME in three goes');
     } catch (error) {
       say(false, `stopped: ${error && error.message ? error.message : error}`);
