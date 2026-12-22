@@ -326,8 +326,8 @@ if (ask('JUMP')) {
     for (let n = 0; n < 900 && s.visit.arrive < 1; n += 1) engine.step(s, V, env, 1 / 60);
     for (let n = 0; n < 240; n += 1) engine.step(s, V, env, 1 / 60);
     engine.render(s, V, px, palette, env);
-    // (Near enough to see its rings.)
-    for (let n = 0; n < 40 && !(s.pickR[0] >= 60); n += 1) {
+    // (Near enough to see its rings, far enough that the disc is read as a flat one: nearer in, the edge of what is seen is not the edge of the ball.)
+    for (let n = 0; n < 40 && !(s.pickR[0] >= 32); n += 1) {
       engine.action(s, 'wheel-in', V, { ...env, pointer: { x: s.pickX[0], y: s.pickY[0], down: false } });
       for (let q = 0; q < 12; q += 1) engine.step(s, V, env, 1 / 60);
       engine.render(s, V, px, palette, env);
@@ -373,9 +373,9 @@ if (ask('JUMP')) {
         if (cloudy[i] !== clear[i]) n[where][0] += 1;
       }
       const [m, g] = [n.middle[0] / n.middle[1], n.ring[0] / n.ring[1]];
-      good = good && n.middle[1] > 500 && n.ring[1] > 500 && restless === 0 && m < 0.03 && g > 0.15;
+      good = good && n.middle[1] > 300 && n.ring[1] > 300 && restless === 0 && m < 0.03 && g > 0.15;
       rings.push(g);
-      said.push(`s${k}p0 ${name} ${(m * 100).toFixed(1)}/${Math.round(g * 100)}${restless ? ` (${restless} cells not still)` : ''}${n.middle[1] > 500 && n.ring[1] > 500 ? '' : ` (too little of it seen: ${n.middle[1]} cells of the middle, ${n.ring[1]} of the ring)`}`);
+      said.push(`s${k}p0 ${name} ${(m * 100).toFixed(1)}/${Math.round(g * 100)}${restless ? ` (${restless} cells not still)` : ''}${n.middle[1] > 300 && n.ring[1] > 300 ? '' : ` (too little of it seen: ${n.middle[1]} cells of the middle, ${n.ring[1]} of the ring)`}`);
     }
     // (Within a quarter of the ring: the two draw their clouds each in their own way, on every world.)
     good = good && Math.abs(rings[0] - rings[1]) < 0.25;
