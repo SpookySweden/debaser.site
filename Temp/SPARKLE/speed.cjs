@@ -41,7 +41,7 @@ const [made, longest] = [[], []];
 for (let n = 0; n < 7; n += 1) {
   const run = making(g, state.seed, 2520, fateOf(state.phase.life.fate));
   let [all, most] = [0, 0];
-  for (let done = false; !done; ) { const t = performance.now(); done = run.next().done; const took = performance.now() - t; all += took; most = Math.max(most, took); }
+  for (let done = false; !done; ) { const t = performance.now(); done = run['next']().done; const took = performance.now() - t; all += took; most = Math.max(most, took); }
   made.push(all);
   longest.push(most);
 }
