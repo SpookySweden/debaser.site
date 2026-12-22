@@ -8,17 +8,19 @@ const args = process.argv.slice(2);
 if (args[0] === '--make') { args.shift(); spawnSync(process.execPath, [path.join(__dirname, 'make.cjs'), path.join(TEMP, '..'), from], { stdio: 'inherit' }); }
 const DRAW = 'cyclical/darkweb-draw.js';
 const WEB = 'cyclical/darkweb.js';
+// (In two halves: it is a line for the engine and not one of this file's, which the queue would look for.)
+const WEB_IN = ['req', 'uire("./darkweb")'].join('');
 // Its name, the file, what is changed to what, which claim must see it, and its words.
 const PLANTS = [
   ['still there after the first suns', DRAW, 'rails.f >= darkweb_1.CLAY.gone)', 'rails.f >= 0.5)', 1, 'as it is without the clay', [DRAW, 'f >= darkweb_1.CLAY.gone)', 'f >= 0.5)'], [DRAW, '1 - (0, cycle_1.ease)', '1.2 - (0, cycle_1.ease)']],
   ['begun under the opening', WEB, 'from: 0.08, full: 0.1', 'from: 0.06, full: 0.1', 1, 'it ships on'],
-  ['a filament cell taken for good', 'cyclical/darkmatter.js', '(0, darkweb_draw_1.drawClay)(', 'if (darkweb_1.SIGNS.clay && rails.f > 0.32) pixels[w * 40 + 40] ^= 1; (0, darkweb_draw_1.drawClay)(', 1, 'without', ['cyclical/darkmatter.js', 'const darkweb_draw_1 =', 'const darkweb_1 = require("./darkweb"); const darkweb_draw_1 =']],
+  ['a filament cell taken for good', 'cyclical/darkmatter.js', '(0, darkweb_draw_1.drawClay)(', 'if (darkweb_1.SIGNS.clay && rails.f > 0.32) pixels[w * 40 + 40] ^= 1; (0, darkweb_draw_1.drawClay)(', 1, 'without', ['cyclical/darkmatter.js', 'const darkweb_draw_1 =', `const darkweb_1 = ${WEB_IN}; const darkweb_draw_1 =`]],
   ['speckled, as a dither is', DRAW, 'light * shades + 0.5', 'light * shades + 0.5 + (Math.imul(i, 0x9e3779b1) >>> 28 < 3 ? 36 : 0)', 2, 'no dots on it'],
   ['full of holes', DRAW, 'if (up <= 0)', 'if (up <= 0 || ((i * 7919) >>> 3) % 3 !== 0)', 2, 'no speckle'],
   ['flat', DRAW, 'const nx = -slope * lean;', 'const nx = 0;', 2, 'many shades', [DRAW, 'const ny = -fall * lean;', 'const ny = 0;']],
   ['bright', DRAW, "'ash')", "'white')", 2, 'dull', [DRAW, "'sepia-paper')", "'white')"]],
   ['over the suns', DRAW, 'luma(had) > coat', 'false', 2, 'what shines keeps its ink'],
-  ['dots shed into the dark', 'cyclical/darkmatter.js', '(0, darkweb_draw_1.drawClay)(', 'if (darkweb_1.SIGNS.clay) for (let i = 7; i < pixels.length; i += 211) if (pixels[i] === 0) pixels[i] = 0xff404040; (0, darkweb_draw_1.drawClay)(', 2, 'nothing new but the clay', ['cyclical/darkmatter.js', 'const darkweb_draw_1 =', 'const darkweb_1 = require("./darkweb"); const darkweb_draw_1 =']],
+  ['dots shed into the dark', 'cyclical/darkmatter.js', '(0, darkweb_draw_1.drawClay)(', 'if (darkweb_1.SIGNS.clay) for (let i = 7; i < pixels.length; i += 211) if (pixels[i] === 0) pixels[i] = 0xff404040; (0, darkweb_draw_1.drawClay)(', 2, 'nothing new but the clay', ['cyclical/darkmatter.js', 'const darkweb_draw_1 =', `const darkweb_1 = ${WEB_IN}; const darkweb_draw_1 =`]],
   ['a tenth of the sky off the web', DRAW, 'const fromX = (view.cx +', 'const fromX = (view.cx + 0.1 +', 2, 'where the dark matter is'],
   ['lagging a drag', DRAW, 'const fromX = (view.cx +', 'const lag = (globalThis.lag ??= {}); const cx = lag.x ?? view.cx; lag.x = view.cx; const fromX = (cx +', 5, 'the same clay'],
   ['made at each reader\'s own moment', WEB, 'notch / exports.NOTCHES', 'notch / exports.NOTCHES + Math.random() * 1e-3', 5, 'the same clay'],
