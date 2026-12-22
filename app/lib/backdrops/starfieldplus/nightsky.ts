@@ -63,15 +63,57 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
   }
 }
 
+/* ------------------------------------------------------------------ the faint field */
+
+/** The very many stars too faint to know one by one: single cells, thick where the galaxy is, hardly any out of it. */
+export const FIELD = { count: 30000, light: 0.66 };
+type FieldStars = { seed: number; way: Float32Array; rank: Float32Array; bright: Float32Array; heat: Float32Array };
+let field: FieldStars | null = null;
+function fieldOf(seed: number): FieldStars {
+  if (field?.seed === seed) return field;
+  const random = seeded((seed ^ 0x1f83d9ab) >>> 0);
+  const n = FIELD.count;
+  field = { seed, way: new Float32Array(n * 3), rank: new Float32Array(n), bright: new Float32Array(n), heat: new Float32Array(n) };
+  for (let k = 0; k < n; k += 1) {
+    const y = random() * 2 - 1;
+    const turn = random() * Math.PI * 2;
+    const r = Math.sqrt(1 - y * y);
+    field.way[k * 3] = r * Math.cos(turn);
+    field.way[k * 3 + 1] = y;
+    field.way[k * 3 + 2] = r * Math.sin(turn);
+    field.rank[k] = random();
+    // (Each step fainter there are more of them.)
+    field.bright[k] = 0.22 + 0.78 * random() ** 3;
+    field.heat[k] = random();
+  }
+  return field;
+}
+/** `through`: how much of the galaxy lies that way (0 to 1); `inkOf`: a star's ink by its own number. On empty cells only. */
+export function drawField(pixels: Uint32Array, w: number, h: number, camera: Camera, look: { seed: number; share: number; through: (x: number, y: number, z: number) => number; inkOf: (heat: number) => number; black: number }): void {
+  if (look.share <= 0) return;
+  const stars = fieldOf(look.seed);
+  const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
+  for (let k = 0; k < FIELD.count; k += 1) {
+    const [x, y, z] = [stars.way[k * 3], stars.way[k * 3 + 1], stars.way[k * 3 + 2]];
+    const depth = x * fx + y * fy + z * fz;
+    if (depth < 0.2) continue;
+    const sx = Math.floor(w / 2 + ((x * rx + y * ry + z * rz) / depth) * focal);
+    const sy = Math.floor(h / 2 - ((x * ux + y * uy + z * uz) / depth) * focal);
+    if (sx < 0 || sx >= w || sy < 0 || sy >= h || pixels[sy * w + sx] !== 0) continue;
+    const lit = smooth(0, 0.1, (0.05 + 0.95 * look.through(x, y, z)) * look.share - stars.rank[k]);
+    if (lit > 0) pixels[sy * w + sx] = mix(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
+  }
+}
+
 /* ------------------------------------------------------------------ the far galaxies */
 
 export const SMALL = {
   /** How many there are all round, and the least and the most of a half length (radians). */
-  count: 2600,
+  count: 3400,
   least: 0.0045,
-  most: 0.016,
+  most: 0.026,
   /** How bright the brightest is at its middle. */
-  light: 0.6,
+  light: 0.72,
 };
 type Small = { x: number; y: number; z: number; long: number; flat: number; lean: number; rank: number; ink: number };
 let small: { seed: number; list: Small[] } | null = null;
@@ -83,7 +125,7 @@ function smallOf(seed: number): Small[] {
     const turn = random() * Math.PI * 2;
     const r = Math.sqrt(1 - y * y);
     // (Most are small: a big one is one in dozens.)
-    return { x: r * Math.cos(turn), y, z: r * Math.sin(turn), long: SMALL.least + (SMALL.most - SMALL.least) * random() ** 5, flat: 0.22 + 0.68 * random(), lean: random() * Math.PI, rank: random(), ink: random() };
+    return { x: r * Math.cos(turn), y, z: r * Math.sin(turn), long: SMALL.least + (SMALL.most - SMALL.least) * random() ** 7, flat: 0.14 + 0.82 * random() ** 1.3, lean: random() * Math.PI, rank: random(), ink: random() };
   });
   small = { seed, list };
   return list;
@@ -121,6 +163,8 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
     const ink = look.inks[Math.floor(g.ink * look.inks.length)];
     const light = SMALL.light * lit * (0.45 + 0.55 * smooth(1, 4, long));
     const reach = Math.ceil(long);
+    // (Big enough, and turned to face us: two arms wound round its middle.)
+    const arms = long > 4 && g.flat > 0.5 ? Math.min(1, (long - 4) / 2) : 0;
     for (let y = Math.max(0, Math.floor(cy) - reach); y <= Math.min(h - 1, Math.floor(cy) + reach); y += 1) {
       for (let x = Math.max(0, Math.floor(cx) - reach); x <= Math.min(w - 1, Math.floor(cx) + reach); x += 1) {
         const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
@@ -130,7 +174,8 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
         if (q >= 1) continue;
         const i = y * w + x;
         if (pixels[i] !== 0) continue;
-        const k = light * (1 - Math.sqrt(q)) ** 0.8;
+        const wound = arms > 0 && q > 0.05 ? 1 - arms * 0.75 * (0.5 - 0.5 * Math.cos(2 * Math.atan2(v, u) + 5.2 * Math.log(q) * (g.rank < 0.5 ? 1 : -1))) : 1;
+        const k = light * (1 - Math.sqrt(q)) ** (arms > 0 ? 0.55 : 0.8) * wound;
         // (Its edge goes in dots, its middle whole: soft, with no hard point.)
         if (k < 0.3 && k * 3.4 <= BAYER[(x & 3) + ((y & 3) << 2)]) continue;
         pixels[i] = mix(look.black, ink, Math.max(0.12, k));
