@@ -3,13 +3,13 @@
  * COSMOLOGY.md; Luke, 2026-12-12: "Slow opening", "Your diagram's"). Pure: nothing drawn.
  *
  * Held here:
- *   1. the age never falls, meets every anchor (1,000 years at f 0.02, 380,000 at 0.08, 10 million at 0.20, 50 million at
+ *   1. the age never falls, meets every anchor (1,000 years at f 0.02, 380,000 at 0.08, 10 million at 0.20, 100 million at
  *      0.25), is continuous at every join, and stands still from POINT B;
  *   2. `fOfYears` undoes `yearsAt` to 1e-9 over 10,000 points;
  *   3. from dawn on it is OMEGA's own clock: for 2,000 ignitions (all at or after `IGNITE.from`) the years between two moments
  *      are `fate.ts`'s, to the year; the slow clock ends exactly where the first sun can light;
  *   4. `rateAt` is the slope (14 years a second at the bounce of an hour's cycle);
- *   5. the acts cover the cycle in order, his diagram's names, no line over 64 characters;
+ *   5. the acts cover the cycle in order, each saying the line Luke approved (2026-12-22), no line over 64 characters;
  *   6. C2, the naming line: an act's line is said once as it begins while the page watches (`lineAt`), never on a reload, a
  *      scrub or a step back, and across the turn the bounce's; the readout's title names the act (not the old phase word) and
  *      its clock line carries the age; SANDBOX's strip is the ten acts end to end.
@@ -35,12 +35,12 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     assert.ok(y >= was, `the age never falls (at ${f}: ${y} after ${was})`);
     was = y;
   }
-  for (const [f, years] of [[0, 0], [0.02, 1_000], [0.08, 380_000], [0.2, 10e6], [0.25, 50e6]]) {
+  for (const [f, years] of [[0, 0], [0.02, 1_000], [0.08, 380_000], [0.2, 10e6], [0.25, 100e6]]) {
     assert.ok(Math.abs(K.yearsAt(f) - years) <= years * 1e-9 + 1e-9, `at f ${f} the universe is ${years} years old (${K.yearsAt(f)})`);
     if (f > 0) assert.ok(Math.abs(K.yearsAt(f - 1e-9) - K.yearsAt(f + 1e-9)) < years * 1e-5, `and it is continuous there (${K.yearsAt(f - 1e-9)} against ${K.yearsAt(f + 1e-9)})`);
   }
   assert.equal(K.yearsAt(0.9), K.yearsAt(STILL_FROM), 'from POINT B the clock stands still');
-  assert.ok(Math.abs(K.yearsAt(STILL_FROM) - 60.05e9) < 1e6, `POINT B is 60 billion years in (${K.yearsAt(STILL_FROM)})`);
+  assert.ok(Math.abs(K.yearsAt(STILL_FROM) - 60.1e9) < 1e6, `POINT B is 60 billion years in (${K.yearsAt(STILL_FROM)})`);
 }
 
 // 2. Its inverse.
@@ -83,8 +83,20 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
 
 // 5. The acts.
 {
-  const want = ['THE BIG BOUNCE', 'INFANT UNIVERSE', 'DISPERSAL', 'THE DARK AGES'];
-  assert.deepEqual(K.ACTS.slice(0, 4).map((a) => a.name), want, "his diagram's names, in order");
+  const want = [
+    ['bounce', 0, 'THE VAULTS OPEN: WHAT WAS HIDDEN CAN BE READ'],
+    ['infant', 0.004, 'THE GOO: WHAT WERE HOLES ARE THREADS NOW'],
+    ['dispersal', 0.02, 'THE MAP: THE GOO IS THE DARK MATTER. RELATIVITY RETURNS'],
+    ['dark-ages', 0.08, "THE DARK AGES: GAS FALLS INTO THE GOO'S OLD GROOVES"],
+    ['phase-lock', 0.2, 'THE SEED: THE WEB GROWS ALONG THE OLD ONE'],
+    ['dawn', 0.25, 'COSMIC DAWN: THE FIRST SUNS LIGHT. FRICTION BEGINS'],
+    ['event-horizon', 0.6, 'EVENT HORIZON: THE HOLES WRITE IT ALL DOWN'],
+    ['point-b', 0.85, 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS'],
+    ['shrink', 0.92, 'THAT IS THIS AND THIS IS THAT: EVERYTHING DRAWS INTO ONE'],
+    ['pinch', 0.978, 'ONE HORIZON: THE HOLES STRETCH ALONG IT AND COME APART'],
+  ];
+  assert.deepEqual(K.ACTS.map((a) => [a.id, a.from, a.line]), want, 'the ten acts, their ids and starts as they were, in the lines Luke approved');
+  for (const act of K.ACTS) assert.equal(act.name, act.line.split(':')[0], `${act.id}'s name is its line up to the colon`);
   assert.equal(K.ACTS[0].from, 0, 'the acts start at the bounce');
   for (let k = 1; k < K.ACTS.length; k += 1) assert.ok(K.ACTS[k].from > K.ACTS[k - 1].from && K.ACTS[k].from < 1, `in order (${K.ACTS[k].id})`);
   for (const act of K.ACTS) assert.ok(act.line.length <= 64 && act.line.startsWith(act.name), `${act.id}'s line is its own and short (${act.line.length})`);

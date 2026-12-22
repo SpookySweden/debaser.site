@@ -19,12 +19,12 @@ export type Phase = { id: PhaseId; word: string; from: number; to: number };
 
 /**
  * The seven phases, as shares of one cycle (SPEC "What Luke sees, phase by phase"). `word` is what the corner readout says.
- * OPEN MOMENT: his B7 ("the open moment"). PRIMORDIAL BLACK HOLES, DARK MATTER, FRICTION, EVENT HORIZON, POINT B: his
- * glossary. THAT IS THIS AND THIS IS THAT: his phrase (B4), shown while the zoom carries one cycle into the next.
+ * OPEN MOMENT: his B7 ("the open moment"). THE GOO: his word (2026-12-22; the id stays `pbh`). DARK MATTER, FRICTION, EVENT
+ * HORIZON, POINT B: his glossary. THAT IS THIS AND THIS IS THAT: his phrase (B4), shown while the zoom carries one cycle into the next.
  */
 export const PHASES: readonly Phase[] = [
   { id: 'open', word: 'OPEN MOMENT', from: 0, to: 0.02 },
-  { id: 'pbh', word: 'PRIMORDIAL BLACK HOLES', from: 0.02, to: 0.08 },
+  { id: 'pbh', word: 'THE GOO', from: 0.02, to: 0.08 },
   { id: 'dark', word: 'DARK MATTER', from: 0.08, to: 0.25 },
   { id: 'friction', word: 'FRICTION', from: 0.25, to: 0.6 },
   { id: 'horizon', word: 'EVENT HORIZON', from: 0.6, to: 0.85 },
@@ -36,7 +36,7 @@ export const PHASES: readonly Phase[] = [
 export const STILL_FROM = 0.85;
 /** Where the zoom into the next cycle begins. */
 export const RESCALE_FROM = 0.92;
-/** Where the new cycle has spread out to its full size (the end of PRIMORDIAL BLACK HOLES). */
+/** Where the new cycle has spread out to its full size (the end of THE GOO). */
 export const SPREAD_TO = 0.08;
 
 /**
@@ -81,7 +81,7 @@ export function ease(u: number): number {
 
 /**
  * How big the universe is shown, 1 at full size. During the zoom it shrinks from 1 to e^-ZOOM_LN; through OPEN MOMENT and
- * PRIMORDIAL BLACK HOLES the new cycle grows back from e^-ZOOM_LN to 1. So the last frame of one cycle and the first of the
+ * THE GOO the new cycle grows back from e^-ZOOM_LN to 1. So the last frame of one cycle and the first of the
  * next are drawn at the same size.
  */
 export function scaleAt(f: number): number {
