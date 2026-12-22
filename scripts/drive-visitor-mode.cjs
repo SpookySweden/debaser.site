@@ -314,6 +314,16 @@ async function theFoot(browser) {
   await page.mouse.move(700, 899);
   await sleep(1500);
   check((await seen(page)).opacity === 1, 'the bottom edge brings it up');
+  // The whole site fullscreen, as Luke's installed app has it: a newcomer's hidden dock must still rise.
+  await page.mouse.move(700, 200);
+  await sleep(1500);
+  const full = await page.evaluate(() => document.documentElement.requestFullscreen().then(() => true, () => false));
+  await sleep(800);
+  await page.mouse.move(700, (await page.evaluate(() => window.innerHeight)) - 1);
+  await sleep(1500);
+  check(full && (await seen(page)).opacity === 1, 'and with the whole site fullscreen too', JSON.stringify({ full, ...(await seen(page)) }));
+  await page.evaluate(() => document.exitFullscreen()).catch(() => undefined);
+  await sleep(800);
   await page.screenshot({ path: join(OUT, 'newcomer-foot-risen.png') });
   await page.locator('[data-dock-hide]').click();
   await page.mouse.move(700, 200);
