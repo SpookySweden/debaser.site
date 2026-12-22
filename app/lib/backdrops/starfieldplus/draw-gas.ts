@@ -238,7 +238,7 @@ export function drawGas(f: OpenSystems) {
   const groundMs = -1;
   const olden = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
   glowOver.is = olden.length > 0 && !rush;
-  // NEBULAE (`./nebula/live.ts`; switched off for now): clouds made and lit by the suns that are there, in place of the old coloured ones.
+  // NEBULAE (`./nebula/live.ts`, one switch): clouds made and lit by the suns that are there, in place of the old coloured ones.
   const layer = SEEING.layer === 'off' ? 'natural' : SEEING.layer;
   const made = NEBULAE.on && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, away: farNow.along > 0 ? cloudOff : undefined });
   const shown = made ? NO_CLOUDS : olden;
