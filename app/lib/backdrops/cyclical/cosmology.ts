@@ -59,7 +59,7 @@ export const ACTS: readonly Act[] = [
   { id: 'event-horizon', from: 0.6, name: 'EVENT HORIZON', line: 'EVENT HORIZON: THE HOLES WRITE IT ALL DOWN' },
   { id: 'point-b', from: 0.85, name: 'POINT B', line: 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS' },
   { id: 'shrink', from: 0.92, name: 'THAT IS THIS AND THIS IS THAT', line: 'THAT IS THIS AND THIS IS THAT: EVERYTHING DRAWS INTO ONE' },
-  { id: 'pinch', from: 0.978, name: 'ONE HORIZON', line: 'ONE HORIZON: THE HOLES STRETCH ALONG IT AND COME APART' },
+  { id: 'pinch', from: 0.978, name: 'ONE HORIZON', line: 'ONE HORIZON: NOTHING LEFT UNACCOUNTED FOR. RELATIVITY CEASES' },
 ];
 
 /** The act at share `f` of the cycle. */
