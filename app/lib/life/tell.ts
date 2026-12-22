@@ -110,18 +110,19 @@ export class Teller {
   private readonly goals = new Map<string, MindEvent>(); // each one's latest goal of each kind: `id kind`
   private readonly errands = new Map<string, Errand[]>();
   private readonly events = new Map<number, { day: number; type: string }>();
+  private asking: { by: string; of: string; day: number; time: string } | null = null; // the last time somebody asked for their dead too
   private readonly told = new Set<string>();
   private readonly deaths = new Map<string, number>(); // who went on which day
   private readonly widowed = new Map<Npc, Npc>(); // whose partner went, and who that was
   private readonly grudges = new Map<string, { said: string; weighed: string }>(); // the reason given for a hatred, and the one that weighed most
-  private readonly start: { npc: Npc; age: number; values: Record<string, number> }[];
+  private readonly start: { npc: Npc; age: number; values: Record<string, number>; love: string | null }[];
   private readonly counts: Record<string, number> = {};
   private readonly plates: { day: number; to: string; by: string; fed: boolean }[] = []; // who was given food, or refused it, by whom
   private readonly turns = new Map<string, { people: number; bearing: number }>(); // each season's first morning
 
   constructor(readonly village: Village) {
     for (const npc of village.everyone) this.meet(npc);
-    this.start = village.everyone.map((npc) => ({ npc, age: this.age(npc), values: { ...village.social.valuesOf(npc) } }));
+    this.start = village.everyone.map((npc) => ({ npc, age: this.age(npc), values: { ...village.social.valuesOf(npc) }, love: npc.partner?.data.name ?? null }));
     village.worldEvents.on('npc-added', (npc: Npc) => this.meet(npc));
     village.worldEvents.on('note', (text: string, who: string[]) => this.noted(text, who));
     village.brain.log.on((e) => this.heard(e));
@@ -132,7 +133,7 @@ export class Teller {
 
   // The first morning of each season: how many live here, and how much of the ground bears food.
   private look(): void {
-    const s = `${this.season(this.village.clock.day)}`;
+    const s = this.turn(this.village.clock.day);
     if (!this.turns.has(s)) this.turns.set(s, { people: this.village.everyone.length, bearing: this.village.foodSpots.filter((f) => this.village.hasFood(f)).length });
   }
 
@@ -231,6 +232,7 @@ export class Teller {
       if (this.told.has(key)) return;
       this.told.add(key);
       this.add('dead', who, dead, `${who} asked ${to} for food, and asked for ${dead} too. ${dead} had been dead ${this.daysDead(e)}.`);
+      this.asking = { by: e.actor, of: e.target ?? '', day, time };
     } else if (e.type === 'let-go' && npc) {
       const visits = Number(e.detail?.visits ?? 0);
       const dead = this.names.get(e.target ?? '') ?? '';
@@ -248,6 +250,14 @@ export class Teller {
     } else if (e.type === 'gave-food' && npc && other) this.gave(npc, other, String(e.detail?.item ?? 'food').toLowerCase());
     else if (e.type === 'refused-food' && npc && other) {
       this.plates.push({ day, to, by: who, fed: false });
+      // (Said already how it was asked: the answer goes with it.)
+      const q = this.asking;
+      if (q?.by === e.target && q?.of === e.actor && q?.day === day && q?.time === time) {
+        this.moments[this.moments.length - 1].text += ` ${who} said no.`;
+        this.counts.refused = (this.counts.refused ?? 0) + 1;
+        this.asking = null;
+        return;
+      }
       const spare = this.because(npc, other, -1, 2);
       this.add('refused', who, to, `${this.aged(other)} asked ${this.aged(npc)} for food, with a heart ${this.heart(other)} full, and ${who} said no.${spare ? ` What ${who} held against ${to}: ${spare}.` : ` ${who}'s own heart was ${this.heart(npc)} full.`}`);
     } else if (e.type === 'insult' && npc && other) {
@@ -256,7 +266,7 @@ export class Teller {
     else if (e.type === 'expecting' && npc?.pregnant && other) this.add('expecting', who, to, `${who} and ${to} were expecting a child, ${who} to carry it until ${this.month(npc.pregnant.due)}.`);
     else if (e.type === 'took-in' && npc && other) {
       const from = String(e.detail?.from ?? '');
-      this.add('taken-in', who, to, `${from ? `With ${nice(from)} gone, ` : `Nobody had been raising ${to}: `}${who} took ${this.aged(other)} in. ${(TAKING[e.reason] ?? (() => ''))(who, to, nice(from)).replace(/^./, (c) => c.toUpperCase())}.`);
+      this.add('taken-in', who, to, e.reason === 'MY CHILD' && from ? `With ${nice(from)} gone, ${who} was left to raise ${this.aged(other)} alone.` : `${from ? `With ${nice(from)} gone, ` : `Nobody had been raising ${to}: `}${who} took ${this.aged(other)} in. ${(TAKING[e.reason] ?? (() => ''))(who, to, nice(from)).replace(/^./, (c) => c.toUpperCase())}.`);
     } else if (e.type === 'left-alone' && npc) {
       const from = nice(String(e.detail?.from ?? ''));
       const why = String(e.detail?.why ?? '').split('; ').filter(Boolean).map((w) => w.split(': ')).map(([n, r]) => (TAKING[r] ?? (() => r.toLowerCase()))(nice(n), who, from));
@@ -364,6 +374,12 @@ export class Teller {
     return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
   }
 
+  // A day's season, told apart from the same season a year on.
+  private turn(day: number): string {
+    const again = day > this.village.clock.yearDays ? ' again' : '';
+    return `${this.season(day)}${again}`;
+  }
+
   private month(at: number): string {
     return MONTHS[new Date(at).getUTCMonth()];
   }
@@ -376,13 +392,12 @@ export class Teller {
     return valueWord((mindsData as unknown as { values: ValuesData }).values, v, n).toLowerCase();
   }
 
-  private person({ npc, age, values }: (typeof this.start)[number]): string {
+  private person({ npc, age, values, love }: (typeof this.start)[number]): string {
     if (age < 5) return `- **${nice(npc.data.name)}**, ${age < 1 ? 'not yet one' : age}, child of ${list(npc.parents.map(nice))}.`;
     const strongest = [...VALUE_NAMES].sort((a, b) => Math.abs(values[b]) - Math.abs(values[a])).slice(0, 2);
     const family = npc.parents.length ? `, child of ${list(npc.parents.map(nice))}` : '';
-    const love = npc.partner && !npc.children ? `, with ${nice(npc.partner.data.name)}` : '';
     const food = npc.favourite ? { apple: 'apples', berries: 'berries' }[npc.favourite] : null;
-    return `- **${nice(npc.data.name)}**, ${age}${family}${love}. ${list(strongest.map((v) => this.holds(v, values[v]))).replace(/^./, (c) => c.toUpperCase())}.${food ? ` Likes ${food} best.` : ''}`;
+    return `- **${nice(npc.data.name)}**, ${age}${family}${love ? `, with ${nice(love)}` : ''}. ${list(strongest.map((v) => this.holds(v, values[v]))).replace(/^./, (c) => c.toUpperCase())}.${food ? ` Likes ${food} best.` : ''}`;
   }
 
   // The days that mattered most, in the order they came.
@@ -442,7 +457,7 @@ export class Teller {
     lines.push('## Who lived there', '', ...this.start.map((p) => this.person(p)), '', '## The days that mattered', '');
     let season = '';
     for (const m of this.chosen()) {
-      const s = this.season(m.day);
+      const s = this.turn(m.day);
       const turn = this.turns.get(s);
       if (s !== season) lines.push(`### ${s}`, '', ...(turn ? [`*On its first morning ${number(turn.people)} people lived here, and ${turn.bearing} of the ${place.food.length} bushes and trees bore food.*`, ''] : []));
       season = s;
@@ -500,7 +515,7 @@ export function errand({ goal, reason }: { goal: string; reason: string }): stri
     case 'repay':
       return `Went to pay ${name(/^([A-Z]+) GAVE/)} back for ${/GAVE ME (\w+)/.exec(reason)?.[1].toLowerCase() ?? 'food'}.`;
     case 'feed':
-      return `Went to feed ${name(/^([A-Z]+) CAN'T/)}, who couldn't feed themselves: ${pct}% hungry.`;
+      return `Went to feed ${name(/^([A-Z]+) /)}, ${/CAN'T/.test(reason) ? "who couldn't feed themselves" : 'who was starving'}: a heart ${pct}% full.`;
     case 'mourn':
       return `Went to where ${name(/WITH ([A-Z]+)/)} had lived. ${name(/WITH ([A-Z]+)/)} is dead.`;
     case 'child':

@@ -9,7 +9,7 @@ import { approach, curve, pickBest, score } from './brainMath';
 import type { ValueName, Values } from './Values';
 import type { Spot } from './Needs';
 import type { DreamIdea } from '../shapes';
-import { can, isBaby } from './ages';
+import { can, isBaby, isSmall } from './ages';
 import type { Dead } from './Mourning';
 
 // Shape of /public/data/brain.json.
@@ -32,7 +32,7 @@ export interface BrainData {
     friend: ActionData & { likedFrom: number; radius: number; near: number; stayMs: number; giveUpMs: number };
     repay: ActionData & { withinMs: number; radius: number; near: number; giveUpMs: number };
     share: ActionData & { below: number; radius: number; near: number; giveUpMs: number; hateAt: number };
-    feed: ActionData & { below: number; near: number; giveUpMs: number };
+    feed: ActionData & { below: number; older: number; near: number; giveUpMs: number };
     mourn: ActionData & { near: number; stayMs: number; giveUpMs: number };
     child: ActionData & { near: number; far: number; stayMs: number; giveUpMs: number };
     away: ActionData & { radius: number; hateAt: number };
@@ -165,7 +165,6 @@ export interface BrainHooks {
   armourWork(npc: Npc): number; // how much there is to do about armour now, 0-1 (pixels close by, enough to forge, armour to repair)
   values(npc: Npc): Values; // what it holds right or wrong (Values.ts)
   young(npc: Npc): Npc[]; // its young children here (population.json young)
-  small(npc: Npc): Npc[]; // the ones too small to fetch their own food that are its to feed (ages.ts, Raising.ts)
   foodFor(npc: Npc): Spot | null; // the nearest food it could fetch for one of them
   gather(npc: Npc, spot: Spot): boolean; // fetches it, into its pouch
   toVisit(npc: Npc): Dead | null; // the dead one it would go to now (Mourning.ts)
@@ -540,17 +539,17 @@ export class Brain {
         }
         if (best) out.push(best);
       }
-      // FEED A SMALL CHILD: one of its own to feed is going hungry with nothing to eat: it takes it what it has, or goes and
-      // fetches some. (How readily goes by its LOYALTY, as with its friends: brain.json values.)
+      // FEED A CHILD: one of its own is going hungry with nothing to eat (a small one, who can't fetch its own; an older one
+      // only once it's starving): it takes it what it has, or goes and fetches some. (How readily goes by its LOYALTY, as with its friends: brain.json values.)
       if (!off('feed')) {
         let best: Option | null = null;
-        for (const c of h.small(npc)) {
+        for (const c of h.young(npc)) {
           const has = c.life.value / Math.max(1, c.life.max);
-          if (has >= a.feed.below || c.pouch?.hasFood) continue;
+          if (has >= (isSmall(c) ? a.feed.below : a.feed.older) || c.pouch?.hasFood) continue;
           const spot = npc.pouch?.hasFood ? undefined : h.foodFor(npc);
           if (spot === null) continue;
           const s = score(a.feed.weight, [curve(this.data.needs.hunger.curve, has)]);
-          if (!best || s > best.score) best = { kind: 'feed', score: s, target: c, spot, why: `${c.data.name} CAN'T FEED ITSELF, AND IS ${pct(1 - has)} HUNGRY` };
+          if (!best || s > best.score) best = { kind: 'feed', score: s, target: c, spot, why: `${c.data.name} ${isSmall(c) ? "CAN'T FEED ITSELF" : 'IS STARVING'}, HEART ${pct(has)} FULL` };
         }
         if (best) out.push(best);
       }

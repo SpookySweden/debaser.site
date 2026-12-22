@@ -34,7 +34,7 @@
     "friend": {"label":"SEEK A FRIEND","weight":0.6,"likedFrom":3,"radius":320,"near":22,"stayMs":1200000,"giveUpMs":900000},
     "repay": {"label":"REPAY A KINDNESS","weight":0.7,"withinMs":259200000,"radius":320,"near":12,"giveUpMs":900000},
     "share": {"label":"SHARE FOOD","weight":0.6,"below":0.55,"radius":200,"near":12,"giveUpMs":900000,"hateAt":-4},
-    "feed": {"label":"FEED A SMALL CHILD","weight":0.95,"below":0.7,"near":12,"giveUpMs":1800000},
+    "feed": {"label":"FEED A CHILD","weight":0.95,"below":0.7,"older":0.5,"near":12,"giveUpMs":1800000},
     "mourn": {"label":"VISIT THE DEAD","weight":0.65,"near":12,"stayMs":1800000,"giveUpMs":900000},
     "child": {"label":"LOOK AFTER MY CHILD","weight":0.7,"near":64,"far":240,"stayMs":1800000,"giveUpMs":900000},
     "away": {"label":"KEEP AWAY","weight":0.85,"radius":72,"hateAt":-4},
