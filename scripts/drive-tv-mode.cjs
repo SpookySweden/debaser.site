@@ -261,6 +261,15 @@ const PARTS = {
     check(at.card && at.at === end, `held down, RIGHT runs to the end of the row (${at.at} of ${end})`);
     check(later.at === at.at && later.row === at.row, 'let go, it stops there and then');
     check(log.off === 0 && log.cut === 0 && log.jump === 0, `in ${log.frames} frames the focus was never off a card, cut, or two cards on (${log.off}, ${log.cut}, ${log.jump})`);
+    // Six presses in one frame, as a busy page gets them: one move, not six played out after the key is let go.
+    for (let n = 0; n < 12; n += 1) await press(page, 'ArrowLeft', 10);
+    const crowd = await page.evaluate(() => {
+      const at = () => [...document.activeElement.parentElement.children].indexOf(document.activeElement);
+      const from = at();
+      for (let n = 0; n < 6; n += 1) document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', repeat: true, bubbles: true, cancelable: true }));
+      return at() - from;
+    });
+    check(crowd === 1, `six held presses in one frame are one move (${crowd})`);
     const cost = await page.evaluate(() => {
       const times = [];
       for (let n = 0; n < 40; n += 1) {
@@ -542,7 +551,8 @@ async function run(job, number) {
       const at = await now(page);
       check(at.on && at.card && at.whole, `the key switches it on and the focus is on a card (${say(at)})`);
     };
-    const shot = (name) => page.screenshot({ path: join(SHOTS, `${theme === DEFAULT ? 'default' : theme}-${name}.png`) });
+    // Without the development server's own badge, which is not the site's.
+    const shot = (name) => page.screenshot({ path: join(SHOTS, `${theme === DEFAULT ? 'default' : theme}-${name}.png`), style: 'nextjs-portal { display: none; }' });
     await (job.run ?? PARTS[part])({ page, check, enter, shot, theme });
     const errors = session.log.errors.filter((line) => !/ResizeObserver/.test(line));
     check(errors.length === 0, `no page errors${errors.length ? `: ${errors.slice(0, 2).join(' | ')}` : ''}`);
