@@ -143,7 +143,7 @@ const cardOf = (page, title) => page.locator(`${NEAR} li.media-card`).filter({ h
 
 async function takePictures(browser) {
   mkdirSync(PICTURES, { recursive: true });
-  for (const theme of ['dark', 'signal']) {
+  for (const theme of ['default', 'dark', 'signal']) {
     const { context, page } = await open(browser, { theme });
     await station(page);
     await page.locator('#ts-near').evaluate((node) => node.scrollIntoView({ block: 'start' }));
@@ -154,6 +154,15 @@ async function takePictures(browser) {
       await dots.click();
       await sleep(300);
       await page.screenshot({ path: join(PICTURES, `station-menu-${theme}.png`) });
+      await dots.click();
+    }
+    // An item only seen in a search: FIND IN MEDIA stands on its picture with no pointer near.
+    const seen = cardOf(page, 'ONLY SEEN IN A SEARCH');
+    if (await seen.count()) {
+      await seen.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+      await page.mouse.move(0, 0);
+      await sleep(500);
+      await page.screenshot({ path: join(PICTURES, `station-seen-${theme}.png`) });
     }
     await profile(page);
     await page.locator('[data-showcase]').evaluate((node) => node.scrollIntoView({ block: 'center' }));
