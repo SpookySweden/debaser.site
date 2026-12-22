@@ -487,8 +487,9 @@ part('calm', () => {
   ok(!V.surveying(run.state) && same(run.draw(), before) === 0, 'and back is the picture it was');
 });
 const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
-ok(/cyclical: surveyEngine/.test(read('app/lib/backdrops/backdrop.worker.ts')), 'the thread runs it');
-ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{surveyEngine\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
+// (By way of the block's engine, `check-omega-block.cjs`: with its switch off, WHOLE's own.)
+ok(/cyclical: blockEngine/.test(read('app/lib/backdrops/backdrop.worker.ts')) && /\.\.\.surveyEngine,/.test(read('app/lib/backdrops/cyclical/block.ts')), 'the thread runs it');
+ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{blockEngine\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
 ok(/w: 'survey', W: 'survey'/.test(read('app/components/backdrops/CanvasBackdrop.tsx')), 'W is its key');
 ok(e.lib('cyclical/def.ts').CYCLICAL_DEF.actions.some((a) => a.id === V.SURVEY_ACTION && a.label === 'WHOLE'), 'and it is in the settings window, by the name Luke gave it');
 
