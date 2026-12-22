@@ -31,13 +31,15 @@
  *      twin's still sets loose; a planet's MASS re-fits its moons; DISTANCE and SPEED re-fit; into the sun or past escape:
  *      loose; `refit` gives a rail back exactly. (Section 3 now sets a body loose with `letLoose` where it needs one loose.)
  *      (In the sky: check-cyclical-dive section 13d.)
+ *  13. BODY EDITOR B6: MASS, SIZE and DENSITY linked, one held; a sun follows its MASS by the universe's rule; GRAVITY and
+ *      ESCAPE; a gas world lit at 0.08 suns, a star dark under it, a black hole at the top of DENSITY; the card; in the sky.
  *   Also held (3f-3j, 4b, 4c): an edit with a word the row hasn't, or a number that isn't one, changes nothing; density
  *   follows mass and size; a sun made a dwarf keeps 0.6 of its mass and 0.3 of its size; many small steps are one big step;
  *   no input state is ever changed (frozen ones go in); RESET takes away an added body and brings back a removed moon;
  *   MOONS takes away the outermost; `edited` sees an added or removed body; added bodies get their own ids.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/cyclical/edit-model.ts app/components/backdrops/InspectCard.tsx --rootDir app --outDir Temp/omega-edit-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/cyclical/edit-model.ts app/lib/backdrops/cyclical/dive.ts app/components/backdrops/InspectCard.tsx --rootDir app --outDir Temp/omega-edit-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strict
  *
  * CYCLICAL_EDIT_OUT: only for showing the check red on a planted bug (Temp/cyclical/mutate-edit.cjs); `npm run checks` never sets it.
  */
@@ -1130,6 +1132,363 @@ const sameNumbers = (a, b, what) => {
   assert.equal((html.match(/data-inspect-mark=""/g) || []).length, 4, '12. MASS and SIZE marked, with GRAVITY and ESCAPE (DENSITY held: not)');
   assert.ok(!/\[ (UNDO|PAUSE|PLAY|COPY|PASTE|NOVA|REMOVE) \]/.test(html), '12. no key with nothing behind it');
   console.log('12. BODY EDITOR B5: *2 doubles MASS, sums, units and silly numbers; a unit changes the number only; SIZE held: MASS x2 is DENSITY x2; marks and AS MADE on every kind of row; a sun one page, a world three; GONE');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 13. BODY EDITOR B6: MASS, SIZE and DENSITY belong together (one held, two moving), a sun follows its MASS by the universe's
+// rule, GRAVITY and ESCAPE, and kinds that come out by themselves. On systems read for this section alone.
+{
+  const L = require(path.join(OUT, 'lib/backdrops/starfieldplus/edits.js'));
+  const sys = U.makeUniverse();
+  const list = B.makeBodies(sys);
+  const read = (k, grow) => E.makeEditState(sys, list, k, T, grow);
+  const val = (s, id, key) => row(s, id, key).value;
+  const KEYS = ['mass', 'radius', 'density'];
+  const three = (s, id) => KEYS.map((key) => val(s, id, key));
+  /** Everything the universe made of a body that an edit here can touch, to the last bit. */
+  const madeBits = (s, id) => { const b = body(s, id); return [b.type, b.m, b.r, b.heat]; };
+  const lineOf = (s, id) => E.cardOf(s, id).line.split(' · ')[0];
+  const gasOf = (s) => s.bodies.find((b) => b.role === 'planet' && b.type === 'gas');
+  let gasK = 0;
+  while (gasOf(read(gasK)) === undefined || list[gasK].suns.length > 1 || read(gasK).bodies.filter((b) => b.role === 'planet').length < 3) gasK += 1;
+  const gas = gasOf(read(gasK)).id;
+  const twinK = list.findIndex((d) => d.suns.length > 1);
+
+  // a. The table, line by line, up and down, on a sun, a second sun, a world and a moon.
+  const TABLE = [
+    ['density', 'mass', 'radius', (by) => Math.cbrt(by)], ['density', 'radius', 'mass', (by) => by ** 3],
+    ['radius', 'mass', 'density', (by) => by], ['radius', 'density', 'mass', (by) => by],
+    ['mass', 'radius', 'density', (by) => 1 / by ** 3], ['mass', 'density', 'radius', (by) => 1 / Math.cbrt(by)],
+  ];
+  const s3 = read(3);
+  const bodiesTried = [[read(7), 's7'], [read(twinK), `s${twinK}b`], [read(7), 's7p1'], [s3, s3.bodies.find((b) => b.role === 'moon').id]];
+  for (const [s0, id] of bodiesTried) {
+    for (const [held, key, follows, law] of TABLE) {
+      for (const by of [2, 0.7, 1.05]) {
+        const s = hold(s0, id, held);
+        assert.deepEqual(KEYS.filter((k) => row(s, id, k).held), [held], `13a. ${id}: exactly ${held} is held`);
+        const after = E.applyEdit(s, id, key, val(s, id, key) * by);
+        close(val(after, id, held) / val(s, id, held), 1, 1e-12, `13a. ${id}: ${held} held, ${key} x${by}: ${held} does not move`);
+        close(val(after, id, key), val(s, id, key) * by, 1e-12, `13a. ${id}: ${held} held, ${key} x${by}`);
+        close(val(after, id, follows) / val(s, id, follows), law(by), 1e-9, `13a. ${id}: ${held} held, ${key} x${by}: ${follows} follows`);
+        // The held row can't be changed, typed or put back; it says why.
+        assert.ok(row(s, id, held).locked.length > 10, `13a. ${id}: ${held} says why it can't be changed`);
+        for (const value of [val(s, id, held) * 2, E.AS_MADE]) assert.equal(E.applyEdit(after, id, held, value), after, `13a. ${id}: ${held} held: setting it changes nothing`);
+        // AS MADE on the row that was changed gives all three back, to the last bit.
+        const back = E.applyEdit(after, id, key, E.AS_MADE);
+        assert.deepEqual(madeBits(back, id), madeBits(s0, id), `13a. ${id}: ${held} held, ${key} x${by}, AS MADE: as made to the last bit`);
+        assert.deepEqual(madeBits(E.reset(after), id), madeBits(s0, id), `13a. ${id}: ${held} held, ${key} x${by}, RESET`);
+        assert.equal(E.heldOf(s0, id), body(s0, id).role === 'sun' ? null : 'density', `13a. ${id}: RESET gives the holds back`);
+      }
+    }
+  }
+  // A long drag, there and back, a hundred stops: nothing drifts.
+  {
+    const s0 = read(7);
+    let s = hold(s0, 's7p1', 'density');
+    const m0 = val(s, 's7p1', 'mass');
+    for (let i = 0; i <= 100; i += 1) s = E.applyEdit(s, 's7p1', 'mass', m0 * 1.05 ** (i <= 50 ? i : 100 - i));
+    three(s, 's7p1').forEach((v, i) => close(v / three(s0, 's7p1')[i], 1, 1e-11, `13a. a drag there and back: ${KEYS[i]}`));
+    E.reset(s);
+  }
+  // Pushed past its end a row stops where what follows it stops, and what is held still stays.
+  for (const [s0, id] of bodiesTried) for (const [held, key] of TABLE) for (const to of [1e30, -1]) {
+    const s = hold(s0, id, held);
+    const after = E.applyEdit(s, id, key, to);
+    if (body(after, id).type !== 'hole') close(val(after, id, held) / val(s, id, held), 1, 1e-9, `13a. ${id}: ${held} held, ${key} to ${to}: it still stays`);
+    E.reset(after);
+  }
+  console.log('13a. the table: six lines on a sun, a second sun, a world and a moon, up and down; the held row never moves and refuses; a drag there and back; AS MADE and RESET to the last bit');
+
+  // b. A sun nobody has touched follows its MASS by the universe's rule, from what it has.
+  let suns = 0;
+  for (let k = 0; k < sys.length; k += 9) {
+    const id = `s${k}`;
+    const s0 = read(k);
+    const b0 = body(s0, id);
+    assert.equal(E.heldOf(s0, id), null, `13b. ${id}: nothing held`);
+    assert.equal(row(s0, id, 'kelvin').follows, 'mass', `13b. ${id}: SURFACE says it follows MASS`);
+    assert.equal(row(s0, id, 'radius').follows, 'mass', `13b. ${id}: and SIZE`);
+    assert.equal(E.applyEdit(s0, id, 'density', 3), s0, `13b. ${id}: DENSITY follows and can't be set`);
+    for (const m of [0.6, 1, 1.7, 2.4, 3.2]) {
+      const b = body(E.applyEdit(s0, id, 'mass', m), id);
+      close(b.r, b0.r + 0.42 * (m - b0.m), 1e-9, `13b. ${id} to ${m}: SIZE by 0.55 + 0.42 x mass`);
+      close(b.heat, Math.min(1, Math.max(0, b0.heat + (m - b0.m) / 2.6)), 1e-9, `13b. ${id} to ${m}: heat moved by the rule's difference`);
+    }
+    // Down past the rule, up past it, and home: smaller all the way down, bigger all the way up, and as it was.
+    let s = s0;
+    let last = 0;
+    for (const m of [0.08, 0.1, 0.2, 0.4, 0.59, 0.61, 1, 3, 3.3, 10, 100, 1000]) {
+      s = E.applyEdit(s, id, 'mass', m);
+      assert.ok(body(s, id).r > last * 1.01, `13b. ${id} at ${m} SUNS is bigger than a lighter one (${body(s, id).r})`);
+      last = body(s, id).r;
+    }
+    s = E.applyEdit(s, id, 'mass', b0.m);
+    for (const key of ['m', 'r', 'heat']) close(body(s, id)[key], b0[key], 1e-12, `13b. ${id}: MASS put back by hand: ${key} as it was`);
+    assert.ok(E.rowsOf(s, id).every((r) => !r.changed), `13b. ${id}: and nothing marked`);
+    suns += 1;
+  }
+  {
+    // Set SIZE or SURFACE, or hold a row, and it stops following; put back, it follows again.
+    const id = 's7';
+    const s0 = read(7);
+    const m = val(s0, id, 'mass');
+    const hot = E.applyEdit(s0, id, 'kelvin', 9000);
+    const hotter = E.applyEdit(hot, id, 'mass', m * 2);
+    close(val(hotter, id, 'kelvin'), 9000, 1e-9, '13b. SURFACE set by hand: MASS leaves it');
+    assert.equal(E.heldOf(hot, id), 'density', '13b. and DENSITY is held');
+    const cool = E.applyEdit(E.applyEdit(hotter, id, 'mass', E.AS_MADE), id, 'kelvin', E.AS_MADE);
+    assert.deepEqual(madeBits(cool, id), madeBits(s0, id), '13b. both put back');
+    assert.equal(E.heldOf(cool, id), null, '13b. and it follows again');
+    const big = E.applyEdit(s0, id, 'radius', val(s0, id, 'radius') * 1.2);
+    close(val(big, id, 'mass'), m * 1.2 ** 3, 1e-9, '13b. SIZE set by hand: DENSITY held, MASS by the cube');
+    E.reset(big);
+    const same = E.applyEdit(hold(s0, id, 'radius'), id, 'mass', m * 3);
+    assert.deepEqual([body(same, id).r, body(same, id).heat], [body(s0, id).r, body(s0, id).heat], '13b. SIZE held: MASS x3 changes the mass alone');
+    E.reset(same);
+    // One that has swallowed: from what it has now, and as the sky had it on AS MADE.
+    const fed = read(7, { m: 1.5, r: Math.cbrt(1.5) });
+    const fedBack = E.applyEdit(E.applyEdit(fed, id, 'mass', val(fed, id, 'mass') * 1.4), id, 'mass', E.AS_MADE);
+    assert.deepEqual(madeBits(fedBack, id), madeBits(fed, id), '13b. a sun that has swallowed: AS MADE is as the sky had it');
+    E.reset(fed);
+  }
+  console.log(`13b. ${suns} suns follow MASS by the rule from what they have, smaller below it and bigger above, and home again; SURFACE or SIZE set, or a row held, stops it`);
+
+  // c. GRAVITY and ESCAPE: the Earth, Jupiter, the Sun.
+  {
+    const nowhere = { system: -1, name: 'ADDED', time: 0, bodies: [], rails: [], added: 0 };
+    const one = (init, m, r) => {
+      const added = E.addToState(nowhere, { x: 0, y: 0, z: 0, ...init });
+      let s = E.applyEdit(hold(added.state, added.id, 'mass'), added.id, 'radius', r);
+      s = E.applyEdit(hold(s, added.id, 'radius'), added.id, 'mass', m);
+      return [val(s, added.id, 'gravity'), val(s, added.id, 'escape')];
+    };
+    for (const [name, got, g, v] of [['the Earth', one({ type: 'rock' }, 1, 1), 1, 11.19], ['Jupiter', one({ type: 'gas' }, 317.83, 10.97), 2.64, 60.2], ['the Sun', one({ type: 'star' }, 1, 1), 27.9, 618]]) {
+      close(got[0] / g, 1, 0.002, `13c. ${name}: GRAVITY`);
+      close(got[1] / v, 1, 0.002, `13c. ${name}: ESCAPE`);
+    }
+    const hole = E.applyEdit(read(7), 's7', 'type', 'hole');
+    assert.ok(row(hole, 's7', 'gravity') === undefined && row(hole, 's7', 'escape') === undefined && row(hole, 's7', 'density') === undefined && row(hole, 's7', 'reach') !== undefined, '13c. a black hole has REACH, and neither');
+    E.reset(hole);
+    console.log('13c. GRAVITY and ESCAPE: the Earth 1.00 and 11.2, Jupiter 2.64 and 60, the Sun 27.9 and 618; a black hole has neither');
+  }
+
+  // d. A gas world of 0.08 suns burns, a star under it goes dark: by the number, once, both ways.
+  const at = (suns) => suns * EARTHS_PER_SUN;
+  /** Every kind `id` is on the way through `values` of MASS. */
+  const kinds = (s0, id, values) => {
+    let s = s0;
+    const seen = [body(s, id).type];
+    for (const m of values) {
+      s = E.applyEdit(s, id, 'mass', m);
+      close(val(s, id, 'mass') / m, 1, 1e-12, `13d. ${id}: MASS reads ${m} whatever it now is`);
+      if (seen[seen.length - 1] !== body(s, id).type) seen.push(body(s, id).type);
+    }
+    return { s, seen };
+  };
+  const steps = (from, to) => Array.from({ length: 81 }, (_, i) => from + ((to - from) * i) / 80);
+  {
+    const s0 = read(gasK);
+    const others = () => s0.bodies.filter((b) => b.id !== gas && b.parent !== gas);
+    const lit = E.applyEdit(s0, gas, 'mass', at(0.081));
+    const dark = E.applyEdit(lit, gas, 'mass', at(0.079));
+    assert.equal(body(lit, gas).type, 'star', '13d. 0.081 suns: a star');
+    assert.equal(body(E.applyEdit(s0, gas, 'mass', at(0.079)), gas).type, 'gas', '13d. 0.079: not');
+    assert.equal(body(dark, gas).type, 'gas', '13d. and back down it goes dark');
+    assert.equal(body(E.applyEdit(dark, gas, 'mass', at(0.081)), gas).type, 'star', '13d. and lights again');
+    close(body(lit, gas).m, 0.081, 1e-12, '13d. lit, it pulls as 0.081 suns');
+    assert.equal(lineOf(lit, gas), 'STAR M', '13d. red (its line says the new kind)');
+    assert.equal(E.cardOf(lit, gas).name, E.cardOf(s0, gas).name, '13d. the same name');
+    assert.ok(val(lit, gas, 'brightness') < 0.05, '13d. and dim');
+    close(val(lit, gas, 'radius'), val(E.applyEdit(s0, gas, 'mass', at(0.0799999)), gas, 'radius'), 1e-2, '13d. as big as it was');
+    assert.equal(row(lit, gas, 'mass').unit, row(s0, gas, 'mass').unit, '13d. in the same unit');
+    assert.deepEqual(kinds(s0, gas, [...steps(at(0.07), at(0.09)), ...steps(at(0.09), at(0.07))]).seen, ['gas', 'star', 'gas'], '13d. a drag over the line and back: once each way');
+    // What does not go round it keeps its rail; where all were, they still are.
+    for (const b of others()) assert.ok(!body(lit, b.id).loose === !b.loose && body(lit, b.id).x === b.x, `13d. ${b.id} stays on its rail`);
+    assert.ok(body(lit, gas).loose, '13d. the new star is loose');
+    // Home: MASS AS MADE, and RESET, the made numbers and the made kind.
+    assert.deepEqual(madeBits(E.applyEdit(lit, gas, 'mass', E.AS_MADE), gas), madeBits(s0, gas), '13d. AS MADE on MASS: the made numbers and the made kind');
+    assert.deepEqual(madeBits(E.applyEdit(lit, gas, 'type', E.AS_MADE), gas), madeBits(s0, gas), '13d. AS MADE on TYPE: the kind came out of the numbers, so they go back with it');
+    assert.deepEqual(E.reset(lit), read(gasK), '13d. RESET');
+    // SIZE dragged (DENSITY held) or DENSITY (SIZE held) gets there too.
+    let s = E.applyEdit(hold(s0, gas, 'density'), gas, 'radius', 50);
+    assert.equal(body(s, gas).type, 'star', '13d. by SIZE, DENSITY held');
+    close(val(s, gas, 'density'), val(s0, gas, 'density'), 1e-9, '13d. which stays');
+    s = E.applyEdit(hold(E.applyEdit(hold(s0, gas, 'density'), gas, 'radius', 30), gas, 'radius'), gas, 'density', 9);
+    assert.equal(body(s, gas).type, 'star', '13d. by DENSITY, SIZE held');
+    E.reset(s);
+    // A kind set by hand and then a new MASS: TYPE put back leaves the MASS (it did not come out of it).
+    const handmade = E.applyEdit(E.applyEdit(s0, gas, 'type', 'metal'), gas, 'mass', 500);
+    close(val(E.applyEdit(handmade, gas, 'type', E.AS_MADE), gas, 'mass'), 500, 1e-9, '13d. TYPE by hand, MASS, TYPE AS MADE: the MASS stays');
+    E.reset(handmade);
+    // Rock, ice and metal only get heavier; TYPE by hand wins till MASS next changes.
+    for (const type of ['rock', 'ice', 'metal']) assert.equal(body(E.applyEdit(E.applyEdit(s0, gas, 'type', type), gas, 'mass', at(0.1)), gas).type, type, `13d. ${type} at 0.1 suns stays ${type}`);
+    const forced = E.applyEdit(s0, gas, 'type', 'star');
+    assert.equal(body(forced, gas).type, 'star', '13d. TYPE by hand: a star of any mass');
+    close(val(forced, gas, 'mass'), val(s0, gas, 'mass'), 1e-12, '13d. its mass kept');
+    assert.equal(body(E.applyEdit(forced, gas, 'spin', 9), gas).type, 'star', '13d. another row leaves it');
+    assert.equal(body(E.applyEdit(forced, gas, 'mass', val(s0, gas, 'mass') * 1.01), gas).type, 'gas', '13d. till MASS changes');
+    E.reset(forced);
+  }
+  // A sun starved, a twin's second sun, a moon of gas, an added gas world and a sun that has swallowed: each over the line and back.
+  {
+    const starved = (s0, id) => {
+      const m = val(s0, id, 'mass');
+      const { s, seen } = kinds(s0, id, [...steps(m, 0.06), ...steps(0.06, m)]);
+      assert.deepEqual(seen, ['star', 'gas', 'star'], `13d. ${id} starved and fed: once each way`);
+      for (const key of ['m', 'r', 'heat']) close(body(s, id)[key], body(s0, id)[key], 1e-9, `13d. ${id}: ${key} as it was`);
+      const dark = E.applyEdit(s0, id, 'mass', 0.079);
+      assert.equal(lineOf(dark, id), 'GAS GIANT', `13d. ${id} at 0.079 is a gas world`);
+      close(body(dark, id).m, 0.079, 1e-12, `13d. ${id} pulls on as it weighs`);
+      assert.deepEqual(madeBits(E.applyEdit(dark, id, 'mass', E.AS_MADE), id), madeBits(s0, id), `13d. ${id} AS MADE burns again`);
+      E.reset(dark);
+    };
+    starved(read(7), 's7');
+    starved(read(twinK), `s${twinK}b`);
+    starved(read(9, { m: 1.3, r: Math.cbrt(1.3) }), 's9');
+    const lit = (s0, id) => {
+      const s = E.applyEdit(E.applyEdit(s0, id, 'type', 'gas'), id, 'mass', at(0.081));
+      assert.equal(body(s, id).type, 'star', `13d. ${id} of gas at 0.081 burns`);
+      assert.equal(body(E.applyEdit(s, id, 'mass', at(0.079)), id).type, 'gas', `13d. ${id} at 0.079 does not`);
+    };
+    lit(s3, s3.bodies.find((b) => b.role === 'moon').id);
+    E.reset(s3);
+    const added = E.addToState(read(7), { type: 'rock', x: 40, y: 0, z: 0 });
+    lit(added.state, added.id);
+    E.reset(added.state);
+    // A white dwarf stays one, however light.
+    const dwarf = E.applyEdit(read(7), 's7', 'type', 'dwarf');
+    assert.equal(body(E.applyEdit(dwarf, 's7', 'mass', 0.06), 's7').type, 'dwarf', '13d. a white dwarf of 0.06 stays a white dwarf');
+    E.reset(dwarf);
+  }
+  console.log('13d. a gas world burns from 0.08 suns and a star under it goes dark, once each way over a drag, MASS reading on; a twin, a moon, an added body, a sun that has swallowed; rock, ice, metal and a white dwarf do not; TYPE by hand till MASS changes');
+
+  // e. The top of DENSITY: a black hole of the same mass.
+  {
+    let most = 0;
+    for (let k = 0; k < sys.length; k += 1) for (const sun of list[k].suns) most = Math.max(most, (1.41 * sun.mass * 0.6) / (sun.radius * 0.3) ** 3);
+    assert.ok(most > 30 && most * 20 < E.COLLAPSES_AT, `13e. the densest white dwarf made of a sun (${most.toFixed(1)}) is far under the top (${E.COLLAPSES_AT})`);
+    for (const [s0, id] of [[read(7), 's7'], [read(gasK), gas], [read(7), 's7p1'], [s3, s3.bodies.find((b) => b.role === 'moon').id]]) {
+      const heldMass = hold(s0, id, 'mass');
+      assert.equal(row(heldMass, id, 'density').max, E.COLLAPSES_AT, `13e. ${id}: the DENSITY row goes to the top`);
+      const near = E.applyEdit(heldMass, id, 'density', E.COLLAPSES_AT * 0.99);
+      assert.notEqual(body(near, id).type, 'hole', `13e. ${id}: just under the top it is what it was`);
+      const m = val(near, id, 'mass');
+      const hole = E.applyEdit(near, id, 'density', 1e9);
+      assert.equal(lineOf(hole, id), 'BLACK HOLE', `13e. ${id}: at the top it falls in`);
+      close(val(hole, id, 'mass') / m, 1, 1e-12, `13e. ${id}: of the same mass`);
+      assert.equal(row(hole, id, 'mass').unit, row(s0, id, 'mass').unit, `13e. ${id}: in the same unit`);
+      close(body(hole, id).m, id === 's7' ? m : m / EARTHS_PER_SUN, 1e-12, `13e. ${id}: and it pulls as that`);
+      assert.deepEqual(madeBits(E.applyEdit(E.applyEdit(hole, id, 'mass', m * 1.5), id, 'mass', E.AS_MADE), id), madeBits(s0, id), `13e. ${id}: AS MADE on MASS: the made numbers and the made kind`);
+      assert.deepEqual(madeBits(E.reset(hole), id), madeBits(s0, id), `13e. ${id}: RESET`);
+    }
+    // By MASS with SIZE held, and by SIZE with MASS held.
+    const s0 = read(7);
+    assert.equal(body(E.applyEdit(hold(s0, 's7', 'radius'), 's7', 'mass', 1000), 's7').type, 'hole', '13e. a sun of 1,000 in its own size falls in');
+    assert.equal(body(E.applyEdit(hold(s0, 's7', 'mass'), 's7', 'radius', 0.05), 's7').type, 'hole', '13e. a sun packed into a twentieth of the Sun\'s size too');
+    E.reset(s0);
+    // TYPE by hand never makes or loses mass, but for a white dwarf.
+    for (const [id, types] of [['s7', ['gas', 'hole', 'star']], ['s7p1', ['star', 'hole', 'rock', 'gas', 'hole', 'metal']]]) {
+      let s = read(7);
+      const m = val(s, id, 'mass');
+      for (const type of types) {
+        s = E.applyEdit(s, id, 'type', type);
+        close(val(s, id, 'mass') / m, 1, 1e-12, `13e. ${id} made ${type}: the same mass`);
+        assert.ok(row(s, id, 'mass').value >= row(s, id, 'mass').min && row(s, id, 'mass').value <= row(s, id, 'mass').max, `13e. ${id} made ${type}: MASS inside its row`);
+      }
+      E.reset(s);
+    }
+    console.log(`13e. at ${E.COLLAPSES_AT} G/CM3 a sun, a gas world, a metal world and a moon each fall in, the mass kept; the densest white dwarf is ${most.toFixed(1)}; TYPE by hand keeps the mass too`);
+  }
+
+  // f. The card drawn: one HELD, its keys off, what is off says why, the line under the rows.
+  {
+    const React = require('react');
+    const { renderToStaticMarkup } = require('react-dom/server');
+    const InspectCard = require(path.join(OUT, 'components/backdrops/InspectCard.js')).default;
+    const noop = () => {};
+    const draw = (s, id) => renderToStaticMarkup(React.createElement(InspectCard, { card: E.cardOf(s, id), initialTab: 'body', onEdit: noop, onReset: noop }));
+    const html = draw(hold(read(7), 's7p1', 'radius'), 's7p1');
+    const li = (h, key) => h.split('<li ').find((part) => part.includes(`data-inspect-row="${key}"`));
+    assert.equal((html.match(/>\[ HELD \]</g) || []).length, 1, '13f. one row says HELD');
+    assert.ok(li(html, 'radius').includes('[ HELD ]') && li(html, 'radius').includes('text-ink-quiet'), '13f. SIZE, dim');
+    assert.equal((li(html, 'radius').match(/disabled=""/g) || []).length, 3, '13f. its two keys and its slider are off');
+    assert.ok(!/<button[^>]*data-inspect-number/.test(li(html, 'radius')) && li(html, 'radius').includes('HOLD ANOTHER ROW'), '13f. it can\'t be typed, and says why');
+    assert.equal((li(html, 'mass').match(/disabled=""/g) || []).length, 0, '13f. MASS can be set');
+    assert.ok(html.includes('SIZE IS HELD: MASS AND DENSITY MOVE TOGETHER'), '13f. the line under the rows');
+    const sun = draw(hold(read(7), 's7', null), 's7');
+    assert.equal((sun.match(/>FOLLOWS MASS</g) || []).length, 4, '13f. a sun: SIZE, DENSITY, SURFACE and CLASS follow MASS');
+    assert.ok(!sun.includes('[ HELD ]') && sun.includes('SIZE, DENSITY AND SURFACE FOLLOW MASS'), '13f. and none is held');
+    E.reset(read(7));
+  }
+
+  // g. In the sky (`edit-live.ts`): a gas world lit is a sun there, with one flash; over the line and back is not a pile of
+  //    them; the card keeps its body, name and mass; a starved sun still holds its planets; RESET.
+  {
+    const EL = require(path.join(OUT, 'lib/backdrops/cyclical/edit-live.js'));
+    const O = require(path.join(OUT, 'lib/backdrops/cyclical/dive.js'));
+    const GX = require(path.join(OUT, 'lib/backdrops/cyclical/galaxies.js'));
+    const P = require(path.join(OUT, 'lib/backdrops/starfieldplus/powers.js'));
+    const ST = require(path.join(OUT, 'lib/backdrops/starfieldplus/sim.js'));
+    const LY = require(path.join(OUT, 'lib/backdrops/starfieldplus/layers.js'));
+    const env = { w: 120, h: 80, pointer: null, solids: [], random: () => 0.5, ground: 0, still: true };
+    const sky = O.galaxyOf(GX.HOME_SEED, env);
+    const bodies = LY.bodiesOf(sky.systems);
+    const openOn = (k, id) => ({ k, id, es: E.makeEditState(sky.systems, bodies, k, ST.simTime(sky)), taken: false, bound: new Map(), was: null, version: 1, sent: 0, since: 0, hold: null });
+    const cardOn = (live) => { live.version += 1; return EL.cardLive(live, sky).card; };
+    const massOn = (live) => cardOn(live).rows.find((r) => r.key === 'mass').value;
+    let k = 0;
+    for (; k < sky.systems.length; k += 1) if (bodies[k].suns.length === 1 && sky.systems[k].planets.length > 2 && gasOf(E.makeEditState(sky.systems, bodies, k, 0)) !== undefined) break;
+    const id = gasOf(E.makeEditState(sky.systems, bodies, k, 0)).id;
+    const live = openOn(k, id);
+    const name = cardOn(live).name;
+    const m0 = massOn(live);
+    EL.editLive(live, sky, 'mass', at(0.079));
+    const flashes = () => sky.sb.flashes.length;
+    assert.equal(flashes(), 0, '13g. under the line: no flash');
+    EL.editLive(live, sky, 'mass', at(0.081));
+    assert.equal(flashes(), 1, '13g. over it: one');
+    assert.equal(live.bound.get(id).kind, P.SUN, '13g. a sun in the sky');
+    close(live.bound.get(id).m, 0.081, 1e-12, '13g. of 0.081');
+    assert.equal(live.taken, true, '13g. its system set loose (the sky draws no star on a planet\'s rail)');
+    close(massOn(live) / at(0.081), 1, 1e-9, '13g. the card reads the same mass from the sky');
+    assert.deepEqual([cardOn(live).id, cardOn(live).name, cardOn(live).line.split(' · ')[0]], [id, name, 'STAR M'], '13g. the same body, the same name, the new kind');
+    for (let n = 0; n < 12; n += 1) EL.editLive(live, sky, 'mass', at(n % 2 === 0 ? 0.079 : 0.081));
+    assert.equal(flashes(), 1, '13g. back and forth twelve times: still the one flash');
+    EL.editLive(live, sky, 'type', 'gas');
+    EL.editLive(live, sky, 'type', 'star');
+    assert.equal(flashes(), 1, '13g. TYPE by hand does not flash');
+    EL.editLive(live, sky, 'type', 'gas');
+    sky.sb.flashes = [];
+    EL.editLive(live, sky, 'mass', at(0.09));
+    assert.equal(flashes(), 1, '13g. once that one has faded, lit again it flashes again');
+    EL.resetLive(live, sky);
+    close(massOn(live), m0, 0, '13g. RESET: its mass as made');
+    assert.equal(cardOn(live).line.split(' · ')[0], 'GAS GIANT', '13g. and its kind');
+    assert.ok(cardOn(live).rows.every((r) => !r.changed), '13g. nothing marked');
+    // A sun starved: dark, in the sky a body of its own mass, its planets still pulled by all of it.
+    const sun = openOn(k, `s${k}`);
+    sky.sb.flashes = [];
+    EL.editLive(sun, sky, 'mass', 0.079);
+    assert.equal(sun.bound.get(`s${k}`).kind, P.PLANET, '13g. a sun of 0.079 is no sun in the sky');
+    close(sun.bound.get(`s${k}`).m, 0.079, 1e-12, '13g. and pulls as 0.079');
+    close(massOn(sun), 0.079, 1e-12, '13g. the card says so');
+    assert.equal(flashes(), 0, '13g. going dark is no flash');
+    EL.editLive(sun, sky, 'mass', E.AS_MADE);
+    assert.equal(sun.bound.get(`s${k}`).kind, P.SUN, '13g. AS MADE: it burns');
+    EL.resetLive(sun, sky);
+    assert.deepEqual(madeBits(sun.es, `s${k}`), madeBits(E.makeEditState(sky.systems, bodies, k, 0), `s${k}`), '13g. RESET');
+    // On the rails: MASS on a sun swells and heats the sky's own sun, the system still whole; RESET to the last bit.
+    const [r, heat, mass] = [sky.systems[k].radius, sky.systems[k].heat, sky.systems[k].mass];
+    EL.editLive(sun, sky, 'mass', mass * 1.2);
+    close(sky.systems[k].radius, r + 0.42 * mass * 0.2, 1e-9, '13g. the sky\'s sun swells');
+    close(sky.systems[k].heat, Math.min(1, heat + (mass * 0.2) / 2.6), 1e-9, '13g. and is hotter');
+    EL.editLive(sun, sky, 'mass', E.AS_MADE);
+    assert.deepEqual([sky.systems[k].radius, sky.systems[k].heat, sky.systems[k].mass], [r, heat, mass], '13g. AS MADE: to the last bit');
+    EL.resetLive(sun, sky);
+    void L;
+    console.log(`13g. in the sky: ${id} lit is a sun of 0.081 with one flash, twelve times over the line still one; the card keeps it; a starved sun pulls as it weighs; a sun's MASS swells and heats it on its rails; RESET`);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

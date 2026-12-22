@@ -849,9 +849,11 @@ function setLinked(state: EditState, b: EditBody, key: Held, number: number): vo
   } else if (held === 'mass') r = now.r * Math.cbrt(now.d / number);
   else m = (now.m * number) / now.d;
   setShown(state, b, m, r);
-  state.book?.forced.delete(b.id);
   const kind = kindFrom(state, b);
-  if (kind !== b.type) become(state, b, kind);
+  if (kind !== b.type) {
+    state.book?.forced.delete(b.id);
+    become(state, b, kind);
+  }
   if (byRule && (was === 'star' || b.type === 'star')) b.heat = heatHeld(off + ruleHeat(sunsOf(state, b)));
 }
 
@@ -1294,17 +1296,20 @@ function putBack(state: EditState, id: string, row: Row): EditState {
   const here = state.bodies.find((b) => b.id === id) as EditBody;
   const made = madeOf(state, here) as EditBody;
   const patch = (from: EditState, fields: Partial<EditBody>): EditState => ({ ...from, bodies: from.bodies.map((b) => (b.id === id ? { ...b, ...fields } : { ...b })) });
+  // BODY EDITOR B6: a kind that came out by itself came out of the numbers, so to put it back is to put them all back.
+  const byItself = here.type !== made.type && state.book?.forced.has(id) === false;
+  const whole = (): EditState => {
+    const next = patch(state, { type: made.type, m: made.m, r: made.r, heat: made.heat });
+    loosenChildren(next.bodies as EditBody[], id);
+    return settle(next, id, made);
+  };
   switch (row.key) {
     case 'mass':
     case 'radius':
     case 'density': {
       if (isHole(here)) {
-        // A body that fell in by itself comes back as the universe made it; one made a hole by hand keeps being one.
-        if (state.book?.forced.has(id) === false && made.type !== 'hole') {
-          const whole = patch(state, { type: made.type, m: made.m, r: made.r, heat: made.heat });
-          loosenChildren(whole.bodies as EditBody[], id);
-          return whole;
-        }
+        // A body that fell in by itself comes back whole; one made a hole by hand keeps being one.
+        if (byItself) return whole();
         if (row.key === 'radius') return patch(state, { r: made.r });
       }
       const want = shownOf(state, made);
@@ -1322,6 +1327,7 @@ function putBack(state: EditState, id: string, row: Row): EditState {
     case 'rings':
       return patch(state, { rings: made.rings });
     case 'type': {
+      if (byItself) return whole();
       // The mass stays as it is (a MASS edit is its own row, and what goes round it is on rails made for it); a sun's size and
       // heat go back with its type, and a world that was a black hole gets its size back.
       const next = applyEdit(state, id, 'type', made.type);
