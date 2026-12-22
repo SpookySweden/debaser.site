@@ -915,7 +915,8 @@ async function browserDrive(base) {
           const title = rows[0];
           const status = rows.find((row) => row.startsWith('TIME ')) ?? '';
           const [time, , strips = ''] = status.split(' · ');
-          const found = /^CYCLICAL OMEGA · CYCLE (\d+) · (.+)$/.exec(title);
+          // (The scale in view comes after the act, `· COSMOS`: not part of it.)
+          const found = /^CYCLICAL OMEGA · CYCLE (\d+) · ([^·]+?)(?: · .*)?$/.exec(title);
           assert.ok(found, `the readout's title line reads as the SPEC's (${title})`);
           seen.push({ n: Number(found[1]), word: found[2], time, strips });
           // With --shots: the whole screen once in COSMIC DAWN (FRICTION before C2) and once well into POINT B, readout and all.
