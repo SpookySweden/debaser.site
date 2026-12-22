@@ -200,7 +200,404 @@ async function takePictures(browser) {
   );
 }
 
-const PARTS = {};
+/** What is true of every card of a list: MEDIA's own, whole, with its why-line. */
+const readCards = (page, list) =>
+  page.$$eval(`${list} li`, (rows) => rows.map((row) => ({
+    card: row.matches('li.media-card[data-view="grid"]') && ['[data-card-thumb]', '[data-card-title]', '[data-card-words]'].every((part) => row.querySelector(part) !== null),
+    dots: row.querySelector('[data-card-dots]') !== null,
+    title: row.querySelector('[data-card-title]')?.textContent ?? '',
+    why: row.querySelector('p[data-why]')?.textContent.trim() ?? '',
+    whyShown: (row.querySelector('p[data-why]')?.getBoundingClientRect().height ?? 0) > 10,
+    height: Math.round(row.getBoundingClientRect().height),
+    left: Math.round(row.getBoundingClientRect().left),
+    shape: (() => { const box = row.querySelector('[data-card-thumb]')?.getBoundingClientRect(); return box ? box.width / box.height : 0; })(),
+  })));
+const cardIn = (page, lane, at = 0) => page.locator(`${laneAt(LANES[lane])} li`).nth(at);
+const sideways = (page) => page.evaluate(() => Math.max(...[document.documentElement, ...document.querySelectorAll('[data-scroll-pane], [data-seeing-tray]')].map((box) => box.scrollWidth - box.clientWidth)));
+const menuKeys = (card) => card.locator('[data-row-more] :is(a, button)').evaluateAll((keys) => keys.map((key) => key.getAttribute('aria-label')));
+/** Keys too small to press, by name. The picture's own press is the whole picture. */
+const small = (page, root) => page.$$eval(`${root} li.media-card :is(button, a):not([data-thumb-play])`, (keys) => keys.filter((key) => key.getClientRects().length > 0).map((key) => [key.getAttribute('aria-label') ?? key.textContent, key.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5).map(([name, r]) => `${name} ${Math.round(r.width)}x${Math.round(r.height)}`));
+/** Whatever a request carried of what is private: `names`, looked for in its address and its body. */
+const leaks = (asked, names, but = () => false) => asked.filter((one) => !but(one) && names.some((name) => one.url.includes(name) || decodeURIComponent(one.body).includes(name))).map((one) => `${one.type} ${one.url}`);
+
+const PARTS = {
+  async lanes(browser) {
+    // MEDIA is kept in its one-line view: these are the uniform card all the same.
+    const { context, page } = await open(browser, { view: 'dense' });
+    await forYou(page);
+    for (const [name, id] of Object.entries(LANES)) {
+      const cards = await readCards(page, laneAt(id));
+      await step(`lanes: ${name}: four picks, each the uniform card, its dots and its why-line drawn`, () => {
+        assert.equal(cards.length, 4);
+        assert.deepEqual(cards.filter((one) => !one.card || !one.dots || one.why === '' || !one.whyShown || Math.abs(one.shape - 16 / 9) > 0.03), []);
+      });
+      await step(`lanes: ${name}: two across at least, and every card one height after MORE`, async () => {
+        assert.ok(new Set(cards.map((one) => one.left)).size >= 2, JSON.stringify(cards.map((one) => one.left)));
+        await page.locator(`${laneAt(id)} > button`).click();
+        const more = await readCards(page, laneAt(id));
+        assert.ok(more.length > 4 && more.length <= 8, `${more.length}`);
+        assert.ok(more.every((one) => one.card));
+        assert.ok(Math.max(...more.map((one) => one.height)) - Math.min(...more.map((one) => one.height)) <= 1, JSON.stringify(more.map((one) => one.height)));
+      });
+    }
+    await step('lanes: SONGS is still a list of rows', async () => {
+      assert.ok((await page.locator('[data-for-you-lane="for-you-songs"] li').count()) >= 4);
+      assert.equal(await page.locator('[data-for-you-lane="for-you-songs"] li.media-card').count(), 0);
+    });
+    await step('lanes: a live says LIVE, a book says BOOK and its author', async () => {
+      assert.match(await cardIn(page, 'live').locator('[data-card-words]').innerText(), /● LIVE/);
+      assert.match(await cardIn(page, 'books').locator('[data-card-words]').innerText(), /BOOK[^]*A Mock Author/);
+    });
+    await step('lanes: no name is given to two things on the page', async () => {
+      const twice = await page.evaluate(() => { const ids = [...document.querySelectorAll('[id^="web-row-"]')].map((node) => node.id); return ids.filter((id, at) => ids.indexOf(id) !== at); });
+      assert.deepEqual(twice, []);
+    });
+    await context.close();
+  },
+
+  async presses(browser) {
+    const { context, page } = await open(browser);
+    const title = (card) => card.locator('[data-card-press]');
+    const picture = (card) => card.locator('[data-thumb-play]');
+    for (const [how, press] of [['title', title], ['picture', picture]]) {
+      await forYou(page);
+      await step(`presses: MEDIA: the ${how} goes to the thing on the map`, async () => {
+        const card = cardIn(page, 'media');
+        const words = await card.locator('[data-card-title]').innerText();
+        assert.equal(await title(card).getAttribute('aria-label'), `Go to ${words}`);
+        await press(card).click();
+        await page.waitForURL(/item=/, { timeout: 10_000 });
+        assert.match(await page.locator('section[aria-labelledby="ts-input"]').innerText(), new RegExp(words.slice(0, 12)));
+      });
+      await step(`presses: FROM YOUR YOUTUBE: the ${how} opens YouTube in a new tab, and nothing of this page goes along`, async () => {
+        const key = press(cardIn(page, 'youtube'));
+        assert.match(await key.getAttribute('href'), /^https:\/\/youtu\.be\/oneCard03\d\d$/);
+        assert.equal(await key.getAttribute('target'), '_blank');
+        assert.equal(await key.getAttribute('rel'), 'noopener noreferrer nofollow');
+        const [tab] = await Promise.all([context.waitForEvent('page', { timeout: 10_000 }), key.click()]);
+        await tab.close();
+      });
+      await step(`presses: LIVE NOW: the ${how} puts it on in your room`, async () => {
+        const card = cardIn(page, 'live');
+        assert.match(await title(card).getAttribute('aria-label'), /^Watch .* in your room$/);
+        const words = await card.locator('[data-card-title]').innerText();
+        await press(card).click();
+        await page.waitForFunction((text) => document.body.innerText.includes(`CURRENT VIDEO: ${text}`), words, { timeout: 20_000 });
+      });
+      await forYou(page);
+      await step(`presses: BOOKS: the ${how} goes to the book's page`, async () => {
+        const key = press(cardIn(page, 'books'));
+        const to = await key.getAttribute('href');
+        assert.match(to, /^\/media\/book\/books:OL90\dW$/);
+        await key.click();
+        await page.waitForURL(`**${to}`, { timeout: 60_000 });
+      });
+      await forYou(page);
+      await step(`presses: FROM YOUR BROWSING: the ${how} opens it in BROWSER, in this tab`, async () => {
+        await press(cardIn(page, 'browsed')).click();
+        await page.waitForURL(/\/browser/, { timeout: 60_000 });
+        await page.waitForFunction((id) => document.querySelector('[data-seeing-address]')?.value.includes(id), PRIVATE[0], { timeout: 30_000 });
+        // Behind the #, which no request carries.
+        assert.ok(!page.url().split('#')[0].includes(PRIVATE[0]), page.url());
+        assert.equal(context.pages().length, 1);
+      });
+    }
+    await context.close();
+  },
+
+  async feedback(browser) {
+    const { context, page } = await open(browser);
+    await forYou(page);
+    const list = page.locator('[data-feedback-menu]');
+    const openList = async (card) => {
+      if ((await card.locator('[data-row-more]').count()) === 0) await card.locator('[data-card-dots]').click();
+      await card.locator('[data-row-more] [data-feedback-key] > button').click();
+      await list.waitFor();
+    };
+    for (const name of Object.keys(LANES)) {
+      const card = cardIn(page, name);
+      const title = await card.locator('[data-card-title]').innerText();
+      const channel = name === 'books' ? ['SHOW LESS FROM THIS MAKER'] : name === 'browsed' ? [] : ['SHOW LESS FROM THIS CHANNEL'];
+      await step(`feedback: ${name}: behind the dots, everything the key had`, async () => {
+        await openList(card);
+        assert.deepEqual(await list.locator('[role^="menuitem"]').allInnerTexts(), ['NOT FOR ME', ...channel, 'MORE LIKE THIS', 'WHY THIS']);
+        await list.getByRole('menuitem', { name: 'WHY THIS' }).click();
+        assert.equal((await list.locator('[data-why]').innerText()).trim(), (await card.locator('p[data-why][data-card-note]').textContent()).trim());
+      });
+      await step(`feedback: ${name}: NOT FOR ME takes that pick away, and it is kept`, async () => {
+        await list.getByRole('menuitemcheckbox', { name: 'NOT FOR ME' }).click();
+        await page.waitForFunction(([lane, words]) => ![...document.querySelectorAll(`${lane} li [data-card-title]`)].some((node) => node.innerText === words), [laneAt(LANES[name]), title], { timeout: 10_000 });
+        const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('debaser.history.mock.v1')).filter((row) => row.action === 'not_for_me').map((row) => row.title));
+        assert.ok(kept.some((words) => words.slice(0, 40) === title.slice(0, 40)), JSON.stringify(kept));
+        assert.equal(await cardIn(page, name).count(), 1);
+      });
+    }
+    await step('feedback: MORE LIKE THIS is kept', async () => {
+      const card = cardIn(page, 'books', 1);
+      const title = await card.locator('[data-card-title]').innerText();
+      await openList(card);
+      await list.getByRole('menuitemcheckbox', { name: 'MORE LIKE THIS' }).click();
+      await page.waitForFunction((words) => JSON.parse(localStorage.getItem('debaser.history.mock.v1')).some((row) => row.action === 'more' && row.title === words), title, { timeout: 10_000 });
+    });
+    await context.close();
+  },
+
+  async keys(browser) {
+    const { context, page } = await open(browser);
+    await forYou(page);
+    const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    for (const name of Object.keys(LANES)) {
+      const card = cardIn(page, name, 1);
+      const title = await card.locator('[data-card-title]').innerText();
+      await step(`keys: ${name}: Tab goes from the title to its dots, Enter opens them on their first key, Esc shuts them`, async () => {
+        const press = card.locator('[data-card-press]');
+        await press.focus();
+        assert.ok((await focused()).includes(title));
+        await page.keyboard.press('Tab');
+        assert.equal(await focused(), `More for "${title}"`);
+        await page.keyboard.press('Enter');
+        await card.locator('[data-row-more]').waitFor();
+        assert.equal(await focused(), (await menuKeys(card))[0]);
+        await page.keyboard.press('Escape');
+        assert.equal(await card.locator('[data-row-more]').count(), 0);
+        assert.equal(await focused(), `More for "${title}"`);
+      });
+      await card.locator('[data-card-dots]').click();
+      await step(`keys: ${name}: every key behind the dots has a name and is reached by a press at its corners`, async () => {
+        const names = await menuKeys(card);
+        assert.ok(names.length >= 2 && names.every((one) => one), JSON.stringify(names));
+        const covered = await card.locator('[data-row-more]').evaluate((box) => [...box.querySelectorAll('a, button')].filter((key) => { const r = key.getBoundingClientRect(); return [[r.left + 2, r.top + 2], [r.right - 2, r.bottom - 2]].some(([x, y]) => !key.contains(document.elementFromPoint(x, y))); }).map((key) => key.textContent));
+        assert.deepEqual(covered, []);
+      });
+    }
+    await step('keys: every key on the cards and behind their dots is 44 px or more', async () => assert.deepEqual(await small(page, '[data-for-you]'), []));
+    await step('keys: a key that goes nowhere is never drawn', async () => {
+      const dead = await page.$$eval('[data-for-you] li.media-card :is(button, a)', (keys) => keys.filter((key) => key.matches('a') ? !key.getAttribute('href') : key.disabled).map((key) => key.outerHTML.slice(0, 120)));
+      assert.deepEqual(dead, []);
+    });
+    await context.close();
+  },
+
+  async browsed(browser) {
+    const { context, page, asked } = await open(browser);
+    await forYou(page);
+    const card = cardIn(page, 'browsed');
+    const key = card.locator('[data-card-thumb] [data-browsed-room]');
+    await step('browsed: + QUEUE stands on the picture, and one press queues it and says so on the card', async () => {
+      assert.equal((await key.innerText()).trim(), '+ QUEUE');
+      const height = (await card.boundingBox()).height;
+      await key.click();
+      await card.locator('[data-browsed-said="queue"]').waitFor({ timeout: 15_000 });
+      assert.match(await card.locator('[data-browsed-said]').innerText(), /QUEUE ✓/);
+      assert.equal(await card.locator('[role="status"]').count(), 1);
+      assert.equal((await card.boundingBox()).height, height);
+    });
+    await step('browsed: ... and the key behind the dots does it too, shutting them so the answer is seen', async () => {
+      const second = cardIn(page, 'browsed', 1);
+      await second.locator('[data-card-dots]').click();
+      assert.deepEqual((await menuKeys(second)).slice(0, 2), [`Open ${await second.locator('[data-card-title]').innerText()} in BROWSER`, `Add to your queue: ${await second.locator('[data-card-title]').innerText()}`]);
+      await second.locator('[data-row-more]').getByRole('button', { name: /^Add to your queue/ }).click();
+      await second.locator('[data-browsed-said]').waitFor({ timeout: 15_000 });
+      assert.equal(await second.locator('[data-row-more]').count(), 0);
+    });
+    await step('browsed: nothing of what was browsed is in any request, but its own picture', () => {
+      const titles = BROWSED.map((row) => row.title.replace(' - YouTube', ''));
+      assert.ok(asked.length > 20);
+      assert.deepEqual(leaks(asked, [...PRIVATE, ...titles], (one) => one.type === 'image' && one.url.startsWith('https://i.ytimg.com/')), []);
+    });
+    await step('browsed: nor of the reader\'s own YouTube', () => assert.deepEqual(leaks(asked, MINE.map((item) => item.externalId), (one) => one.type === 'image' && one.url.startsWith('https://i.ytimg.com/')), []));
+    await context.close();
+    const play = await open(browser, { place: 'play' });
+    await forYou(play.page);
+    await step('browsed: with ▶ PLAY the last place used in BROWSER, the key is ▶ PLAY and plays it in your room', async () => {
+      const first = cardIn(play.page, 'browsed');
+      assert.equal((await first.locator('[data-card-thumb] [data-browsed-room="play"]').innerText()).trim(), '▶ PLAY');
+      await first.locator('[data-card-thumb] [data-browsed-room]').click();
+      await first.locator('[data-browsed-said="play"]').waitFor({ timeout: 15_000 });
+      assert.match(await first.locator('[data-browsed-said]').innerText(), /ON IN YOUR ROOM/);
+    });
+    await play.context.close();
+  },
+
+  async narrow(browser) {
+    await Promise.all([1440, 1000, 390].map(async (width) => {
+      const { context, page } = await open(browser, { width });
+      await forYou(page);
+      await step(`narrow: FOR YOU at ${width}: nothing scrolls sideways${width === 1440 ? ', four across' : ''}`, async () => {
+        assert.ok((await sideways(page)) <= 0, `${await sideways(page)} px`);
+        const across = new Set((await readCards(page, laneAt(LANES.media))).map((one) => one.left)).size;
+        assert.ok(across >= (width === 1440 ? 4 : width === 1000 ? 2 : 1), `${across} across`);
+      });
+      await context.close();
+    }));
+  },
+
+  async tray(browser) {
+    const { context, page, asked } = await open(browser);
+    await tray(page);
+    const box = '[data-seeing-tray]';
+    const cards = await readCards(page, box);
+    await step('tray: six finds first, each the uniform card, all one size, in the tray\'s order', () => {
+      assert.equal(cards.length, 6);
+      assert.ok(cards.every((one) => one.card && one.dots && Math.abs(one.shape - 16 / 9) < 0.03), JSON.stringify(cards));
+      assert.equal(new Set(cards.map((one) => one.height)).size, 1, JSON.stringify(cards.map((one) => one.height)));
+      assert.deepEqual(cards.map((one) => one.title), FINDS.slice(0, 6).map((one) => one.title));
+    });
+    await step('tray: the length, the site and the kind are on the card, and a find with no picture has its kind\'s mark', async () => {
+      const first = page.locator(`${box} li`).first();
+      assert.equal(await first.locator('[data-length-badge]').innerText(), '10:35');
+      assert.match(await first.locator('[data-card-words]').innerText(), /youtube\.com[^]*YOUTUBE/);
+      assert.equal(await page.locator(`${box} li[data-tray-picture="none"] [data-media-mark]`).count(), 1);
+      assert.equal(await first.locator('img').getAttribute('src'), FINDS[0].picture);
+    });
+    await step('tray: every key is 44 px or more, PLAY and QUEUE both on every picture, and nothing is wider than the tray', async () => {
+      assert.deepEqual(await small(page, box), []);
+      assert.equal(await page.locator(`${box} li [data-card-thumb] [data-tray-key="play"]`).count(), 6);
+      assert.equal(await page.locator(`${box} li [data-card-thumb] [data-tray-key="queue"]`).count(), 6);
+      assert.equal(Math.round((await page.locator(box).boundingBox()).width), 320);
+      assert.ok((await sideways(page)) <= 0);
+    });
+    await step('tray: MORE (2) shows the rest, FEWER the first six again', async () => {
+      const more = page.locator('[data-tray-more]');
+      assert.equal(await more.innerText(), 'MORE (2)');
+      await more.click();
+      assert.equal(await page.locator(`${box} li`).count(), 8);
+      assert.equal(await more.innerText(), 'FEWER');
+      await more.click();
+      assert.equal(await page.locator(`${box} li`).count(), 6);
+      await more.click();
+    });
+    await step('tray: a find that can\'t be sent is the same card, one size with the rest, its reason said and no key at all', async () => {
+      const last = page.locator(`${box} li`).filter({ hasText: 'A find that can not be sent' });
+      assert.match(await last.locator('[data-tray-reason]').innerText(), /ONLY HTTPS LINKS/);
+      assert.equal(await last.locator('button, a').count(), 0);
+      const heights = (await readCards(page, box)).map((one) => one.height);
+      assert.equal(new Set(heights).size, 1, JSON.stringify(heights));
+      assert.equal(await last.locator('[role="status"]').count(), 0);
+    });
+    await step('tray: by keyboard, PLAY, QUEUE, the title, the dots; Esc shuts them', async () => {
+      const names = [];
+      await page.locator(`${box} li`).first().locator('[data-tray-key="play"]').focus();
+      for (let at = 0; at < 4; at += 1) {
+        names.push(await page.evaluate(() => document.activeElement.getAttribute('aria-label')));
+        if (at < 3) await page.keyboard.press('Tab');
+      }
+      assert.deepEqual(names, ['Play in room: The first find', 'Queue: The first find', 'Add "The first find" to the queue', 'More for "The first find"']);
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await menuKeys(page.locator(`${box} li`).first()), ['Play in room: The first find', 'Queue: The first find', 'Send "The first find" to the bar: queue it or play it now']);
+      assert.deepEqual(await small(page, box), []);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('[data-row-more]').count(), 0);
+      assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'More for "The first find"');
+    });
+    await step('tray: nothing of what the page holds is in any request, but the pictures and the page itself being opened', () => {
+      const secret = [...FINDS.map((one) => one.address), ...FINDS.map((one) => one.title), 'trayVideo'];
+      assert.deepEqual(leaks(asked, [...secret, 'private-page'], (one) => (one.type === 'image' && one.url.startsWith('https://pictures.example.org/')) || one.url.endsWith('/api/see/open')), []);
+    });
+    await context.close();
+  },
+
+  async sends(browser) {
+    const { context, page } = await open(browser);
+    await tray(page);
+    const row = (at) => page.locator('[data-seeing-tray] li').nth(at);
+    const place = () => page.locator('[data-tray-place]').getAttribute('data-tray-place');
+    const queued = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => /queue|room|watch/i.test(key)).map(([, value]) => value).join('\n'));
+    /** Folds away the room's window, which PLAY opens over the page. */
+    const foldRoom = async () => {
+      const room = page.locator('[data-dock-window="stream"]');
+      if ((await room.count()) > 0) await room.getByRole('button', { name: /^Fold / }).click();
+    };
+    await step('sends: a press on the picture queues to begin with, says so on the card, and moves nothing', async () => {
+      assert.equal(await place(), 'queue');
+      const before = await row(1).boundingBox();
+      await row(0).locator('[data-tray-picture-press]').click();
+      await row(0).locator('[data-tray-said="queue"]').waitFor();
+      assert.match(await row(0).locator('[data-tray-said]').innerText(), /QUEUE ✓/);
+      assert.equal(await row(0).locator('[role="status"]').count(), 1);
+      assert.deepEqual(await row(1).boundingBox(), before);
+      assert.match(await queued(), /trayVideo01/);
+    });
+    await step('sends: the title does the same as the picture', async () => {
+      await row(1).locator('[data-card-press]').click();
+      await row(1).locator('[data-tray-said="queue"]').waitFor();
+      assert.equal(await place(), 'queue');
+      assert.match(await queued(), /trayVideo02/);
+    });
+    await step('sends: ▶ PLAY plays it in your room and is the place from now on, said at the top and by every title', async () => {
+      await row(3).locator('[data-tray-key="play"]').click();
+      await row(3).locator('[data-tray-said="play"]').waitFor();
+      assert.match(await row(3).locator('[data-tray-said]').innerText(), /ON IN YOUR ROOM/);
+      assert.equal(await place(), 'play');
+      assert.match(await page.locator('[data-tray-place]').innerText(), /A PICTURE PRESS: ▶ PLAY/);
+      await foldRoom();
+      assert.equal(await row(2).locator('[data-card-press]').getAttribute('aria-label'), 'Play "No picture on this one" in your room');
+    });
+    await step('sends: ... so a picture now plays', async () => {
+      await row(2).locator('[data-tray-picture-press]').click();
+      await row(2).locator('[data-tray-said="play"]').waitFor();
+      await foldRoom();
+    });
+    await step('sends: + QUEUE makes that the place again, and + QUEUE behind the dots says its answer where it is seen', async () => {
+      await row(4).locator('[data-card-dots]').click();
+      await row(4).locator('[data-row-more]').getByRole('button', { name: /^Queue: / }).click();
+      await row(4).locator('[data-tray-said="queue"]').waitFor();
+      assert.equal(await row(4).locator('[data-row-more]').count(), 0);
+      assert.equal(await place(), 'queue');
+    });
+    await step('sends: a file that will not load is refused on its own card, in words', async () => {
+      await row(5).locator('[data-tray-key="play"]').click();
+      await row(5).locator('[data-tray-said="play"]').waitFor({ timeout: 25_000 });
+      assert.match(await row(5).locator('[data-tray-said]').innerText(), /WOULDN.T LOAD/i);
+    });
+    await step('sends: the place outlives a reload', async () => {
+      assert.equal(await place(), 'play');
+      await tray(page);
+      assert.equal(await place(), 'play');
+    });
+    await context.close();
+  },
+
+  async drag(browser) {
+    const { context, page } = await open(browser);
+    await tray(page);
+    const first = page.locator('[data-seeing-tray] li').first();
+    const prompt = page.locator('[data-bar-prompt]');
+    const dragOut = async (card, bar) => {
+      const picture = card.locator('[data-card-thumb]');
+      await picture.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+      const from = await picture.boundingBox();
+      const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 20, y + 30, { steps: 4 });
+      assert.match(await page.locator('[data-bar-drag-ghost]').innerText(), /The first find/);
+      // While a card is carried the foot is two halves, the music bar and the stream bar.
+      const to = await page.locator(`[data-bar-drop="${bar}"]`).first().boundingBox();
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+      await page.mouse.up();
+      await prompt.waitFor({ timeout: 5000 });
+    };
+    await step('drag: a find dragged to the music bar is told it takes sound only', async () => {
+      await dragOut(first, 'music');
+      assert.match(await prompt.innerText(), /THE MUSIC BAR PLAYS SOUND ONLY/);
+      await page.keyboard.press('Escape');
+    });
+    await step('drag: dragged to the stream bar it offers QUEUE and PLAY NOW, and QUEUE queues it', async () => {
+      await dragOut(first, 'stream');
+      assert.deepEqual(await prompt.locator('[data-bar-prompt-key]').evaluateAll((keys) => keys.map((key) => key.dataset.barPromptKey)), ['queue', 'play-now', 'cancel']);
+      await prompt.locator('[data-bar-prompt-key="queue"]').click();
+      await first.locator('[data-tray-said="queue"]').waitFor();
+    });
+    await step('drag: TO BAR behind the dots is the keyboard\'s way to the same', async () => {
+      await first.locator('[data-card-dots]').click();
+      await first.locator('[data-bar-send]').click();
+      await prompt.waitFor();
+      assert.match(await prompt.innerText(), /The first find/);
+    });
+    await context.close();
+  },
+};
 
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true });
