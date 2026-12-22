@@ -115,27 +115,34 @@ async function open(browser, n, minute) {
 }
 
 (async () => {
-  // The next hour with a spiral that lights early, is taken between minutes 33 and 45, and stands well on the screen before it is.
+  // The next hour with two spirals well on the screen that lit early: one its hole takes between minutes 36 and 43, one that outlasts them.
   let n = C.cycleAt(Date.now(), 10).n + 1;
   let probe;
   let going = -1;
-  for (; ; n += 1) {
-    clockBy = C.CYCLE_EPOCH + (n + 0.5) * CYCLE_MS - Date.now();
-    probe = S.cyclicalEngine.init(env, VALUES);
+  let staying = -1;
+  /** The spiral with the most room round it at minute `minute` that is taken between `least` and `most` of the hour (-1: none). */
+  const roomiest = (minute, least, most) => {
     const { cycle: c } = probe;
     const places = P.placesOf(c);
-    clockBy = C.CYCLE_EPOCH + (n + 0.55) * CYCLE_MS - Date.now();
+    clockBy = C.CYCLE_EPOCH + (n + minute / 60) * CYCLE_MS - Date.now();
     S.cyclicalEngine.step(probe, VALUES, env);
-    let room = 0;
+    let [best, room] = [-1, 0];
     for (let i = 0; i < c.matter.n; i += 1) {
-      if (places.kind[i] !== 1 || places.home[i] !== 0 || !(c.ignite[i] < 0.33) || !(c.swallow[i] > 0.6 && c.swallow[i] < 0.72)) continue;
+      if (places.kind[i] !== 1 || places.home[i] !== 0 || !(c.ignite[i] < 0.33) || !(c.swallow[i] > least && c.swallow[i] < most)) continue;
       const p = S.dotAt(probe, i, env);
       if (p.x < env.w * 0.25 || p.x > env.w * 0.75 || p.y < env.h * 0.25 || p.y > env.h * 0.7) continue;
       let near = Infinity;
       for (let j = 0; j < c.matter.n; j += 1) if (j !== i && probe.rails.matterIn[j] !== 1) near = Math.min(near, Math.hypot(probe.rails.matterX[j] - probe.rails.matterX[i], probe.rails.matterY[j] - probe.rails.matterY[i]));
-      if (near > room) [going, room] = [i, near];
+      if (near > room) [best, room] = [i, near];
     }
-    if (going >= 0) break;
+    return best;
+  };
+  for (; ; n += 1) {
+    clockBy = C.CYCLE_EPOCH + (n + 0.5) * CYCLE_MS - Date.now();
+    probe = S.cyclicalEngine.init(env, VALUES);
+    staying = roomiest(33, 0.72, 0.85);
+    going = roomiest(33, 0.6, 0.72);
+    if (staying >= 0 && going >= 0) break;
   }
   const { cycle } = probe;
   console.log(`cycle ${n}: dot ${going} lit at minute ${(cycle.ignite[going] * 60).toFixed(1)}, taken at ${(cycle.swallow[going] * 60).toFixed(1)}`);
@@ -181,23 +188,10 @@ async function open(browser, n, minute) {
     const billions = (said) => Number(/([\d.]+) BILLION YEARS IN/.exec(said)?.[1] ?? NaN);
     console.log('\n2. INSIDE A SPIRAL, staying');
     {
-      const places = P.placesOf(cycle);
-      clockBy = C.CYCLE_EPOCH + (n + 33 / 60) * CYCLE_MS - Date.now();
-      S.cyclicalEngine.step(probe, VALUES, env);
-      let spiral = -1;
-      let room = 0;
-      for (let i = 0; i < cycle.matter.n; i += 1) {
-        if (places.kind[i] !== 1 || places.home[i] !== 0 || !(cycle.ignite[i] < 0.32) || !(cycle.swallow[i] > 0.72)) continue;
-        const p = S.dotAt(probe, i, env);
-        if (p.x < env.w * 0.25 || p.x > env.w * 0.75 || p.y < env.h * 0.25 || p.y > env.h * 0.7) continue;
-        let near = Infinity;
-        for (let j = 0; j < cycle.matter.n; j += 1) if (j !== i && probe.rails.matterIn[j] !== 1) near = Math.min(near, Math.hypot(probe.rails.matterX[j] - probe.rails.matterX[i], probe.rails.matterY[j] - probe.rails.matterY[i]));
-        if (near > room) [spiral, room] = [i, near];
-      }
       const at = await open(browser, n, 32);
-      await at.rollInto(spiral);
+      await at.rollInto(staying);
       const came = await at.words();
-      say(came.includes('THIS GALAXY'), `rolled into dot ${spiral}: ${came}`);
+      say(came.includes('THIS GALAXY'), `rolled into dot ${staying}: ${came}`);
       for (let k = 0; k < 10; k += 1) { await at.page.mouse.wheel(0, -100); await sleep(200); }
       await at.page.mouse.move(20, TALL - 20);
       await sleep(4000);
