@@ -1,6 +1,8 @@
 import { mix, pixel, type Palette } from '../engine';
 import { layingSheet, newSheet, type LayerView, type Sheet } from '../cyclical/darksheet';
-import { H, W, type Cycle, type RailState } from '../cyclical/rails';
+import { GH, GW, H, W, type Cycle, type HolePlaces, type RailState } from '../cyclical/rails';
+import { BODY as CLAY_BODY, solidAt } from '../cyclical/darkweb-draw';
+import { CLAY, curve, layerOf } from '../cyclical/darkweb';
 import { along, eyeOf } from './layers';
 
 /**
@@ -20,19 +22,72 @@ const TONES = 24;
 /** Coming in, the map thins out as a galaxy's own weight takes over (`weigh.ts`), as the web's own light does. */
 const THINS = { from: 12, to: 36 };
 
-type Laid = { sheet: Sheet; /** The sheet in sixteenths of a tone, for the dither. */ at: Uint16Array; w: number; h: number; s: number; cx: number; cy: number; f: number; /** Cells of the screen a cell of it is. */ of: number };
-type Kept = { shown: Laid | null; next: Laid; making: Generator<void, void> | null; /** The whole universe's sheet, coarse, going round: shown wherever the view's own has not come to yet (rolling out, or back after a while). */ base: Laid | null; nextBase: Laid; ofBase: boolean; /** The last one laid was the whole universe's: the view's own is next, however fast time goes. */ baseLast: boolean };
+const RISES = 0.25;
+type Laid = { sheet: Sheet; /** The sheet in sixteenths of a tone, for the dither. */ at: Uint16Array; w: number; h: number; s: number; cx: number; cy: number; f: number; /** Cells of the screen a cell of it is. */ of: number; /** How far up the solid dark matter is in it (0: none). */ solid: number };
+type Kept = { shown: Laid | null; next: Laid; making: Generator<void, void> | null; /** The whole universe's sheet, coarse, going round: shown wherever the view's own has not come to yet (rolling out, or back after a while). */ base: Laid | null; nextBase: Laid; ofBase: boolean; /** The last one laid was the whole universe's: the view's own is next, however fast time goes. */ baseLast: boolean; /** How far the solid dark matter has come up since its shape was made: a step a sheet. */ risen: number };
 const KEPT = new WeakMap<object, Kept>();
+/**
+ * THE SOLID DARK MATTER (`../cyclical/darkweb-draw.ts`; Luke, 2026-12-22: "i think the clay should be kept as a visual layer that is switched off"; WEIGHT is the
+ * one place it shows). In the dark ages the dark layer is one solid body: here its shape is taken, not its picture, whose lit and shaded sides are light, and WEIGHT has none.
+ * It is part of the map and not laid over it: a quiet even tone from `rim` at its edge to `heart` where it is thickest (`deep` over the edge), and a thread or a knot that weighs more stands on it.
+ * It comes and goes as the clay does: up at the knots, out along the threads, and back.
+ */
+type Solid = NonNullable<ReturnType<typeof layerOf>>;
+export const BODY = { rim: 0.15, heart: 0.4, deep: 1.3, least: CLAY_BODY.least };
+/** Its shape at this moment, or null: none is wanted, or none is made yet (a slice a picture: about a second). `now`: made in this one picture (motion off). */
+function bodyOf(cycle: Cycle & HolePlaces, rails: RailState, now: boolean): Solid | null {
+  if (rails.f < CLAY.from - 0.01 || rails.f >= CLAY.gone) return null;
+  let layer = layerOf(cycle, rails, true);
+  for (let n = 0; now && layer === null && n < 400; n += 1) layer = layerOf(cycle, rails, true);
+  return layer !== null && layer.now.top > 0 && solidAt(rails.f) > 0 ? layer : null;
+}
+function* layBody(sheet: Float32Array, w: number, h: number, sx: number, sy: number, left: number, top: number, layer: Solid, solid: number): Generator<void, void> {
+  const { now, over } = layer;
+  const was = layer.was !== null && layer.was.top > 0 ? layer.was : now;
+  const most = now.top * over + was.top * (1 - over);
+  const least = most + (BODY.least - most) * Math.sqrt(solid);
+  const c = new Float64Array(4);
+  const row = new Float32Array(GW);
+  // Each column's four squares and their shares of it, once.
+  const squares = new Int32Array(w);
+  const shares = new Float32Array(w * 4);
+  for (let x = 0; x < w; x += 1) {
+    const g = ((left + x + 0.5) / sx) * (GW / W) - 0.5;
+    squares[x] = Math.floor(g) - 1;
+    curve(g - Math.floor(g), c);
+    shares.set(c, x * 4);
+  }
+  for (let y = 0; y < h; y += 1) {
+    if (y % 24 === 23) yield;
+    const g = ((top + y + 0.5) / sy) * (GH / H) - 0.5;
+    curve(g - Math.floor(g), c);
+    row.fill(0);
+    for (let j = 0; j < 4; j += 1) {
+      const from = ((Math.floor(g) - 1 + j) & (GH - 1)) * GW;
+      const [mine, theirs] = [c[j] * over, c[j] * (1 - over)];
+      for (let q = 0; q < GW; q += 1) row[q] += now.tall[from + q] * mine + was.tall[from + q] * theirs;
+    }
+    for (let x = 0, k = 0, i = y * w; x < w; x += 1, k += 4, i += 1) {
+      const q = squares[x];
+      const up = row[q & (GW - 1)] * shares[k] + row[(q + 1) & (GW - 1)] * shares[k + 1] + row[(q + 2) & (GW - 1)] * shares[k + 2] + row[(q + 3) & (GW - 1)] * shares[k + 3] - least;
+      if (up <= 0) continue;
+      const tone = BODY.rim + (BODY.heart - BODY.rim) * Math.min(1, up / BODY.deep);
+      if (tone > sheet[i]) sheet[i] = tone;
+    }
+  }
+}
 /** The sheet laid, and then in sixteenths of a tone: made once, not at every look. */
-function* laying(laid: Laid, w: number, h: number, sx: number, sy: number, left: number, top: number, cycle: Cycle, rails: RailState, whole: boolean): Generator<void, void> {
+function* laying(laid: Laid, w: number, h: number, sx: number, sy: number, left: number, top: number, cycle: Cycle & HolePlaces, rails: RailState, whole: boolean, body: Solid | null): Generator<void, void> {
   yield* layingSheet(laid.sheet, w, h, sx, sy, left, top, cycle, rails, whole);
+  yield;
+  if (body !== null) yield* layBody(laid.sheet.sheet, w, h, sx, sy, left, top, body, solidAt(laid.f) * laid.solid);
   yield;
   const { sheet } = laid.sheet;
   if (laid.at.length !== sheet.length) laid.at = new Uint16Array(sheet.length);
   const { at } = laid;
   for (let i = 0; i < sheet.length; i += 1) at[i] = Math.min(4095, sheet[i] * TONES * 16);
 }
-const newLaid = (): Laid => ({ sheet: newSheet(), at: new Uint16Array(0), w: 0, h: 0, s: 0, cx: 0, cy: 0, f: -1, of: 1 });
+const newLaid = (): Laid => ({ sheet: newSheet(), at: new Uint16Array(0), w: 0, h: 0, s: 0, cx: 0, cy: 0, f: -1, of: 1, solid: 0 });
 
 let inks: { palette: Palette | null; ground: number; of: Uint32Array } = { palette: null, ground: -1, of: new Uint32Array(0) };
 /** Thin to thick, from the ground up: violet, rose, gold, pale. */
@@ -57,25 +112,32 @@ const round = (v: number, span: number): number => { const at = v - span * Math.
 /** The shortest way round a thing that goes round (the universe does, both ways). */
 const near = (d: number, span: number): number => d - span * Math.round(d / span);
 /** One more slice of it, begun when the view or the web has moved on. True: nothing is left to lay. */
-function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState): boolean {
+function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle & HolePlaces, rails: RailState, still: boolean): boolean {
   const { shown } = kept;
+  const body = bodyOf(cycle, rails, still);
+  // (Its shape comes a while after its hour is jumped to, or WEIGHT is switched to: then it comes up from the knots over a few sheets, not all at once.)
+  if (body === null) kept.risen = 0;
+  else if (still) kept.risen = 1;
+  else if (kept.risen === 0) kept.risen = RISES;
+  const solid = kept.risen;
+  const whole = body === null ? 0 : 1;
   if (kept.making === null) {
     // (Something to show at once comes first, then the whole universe's, then the view's own, finer.)
-    if (shown !== null && !kept.baseLast && (kept.base === null || Math.abs(kept.base.f - rails.f) > BASE.f)) {
+    if (shown !== null && !kept.baseLast && (kept.base === null || Math.abs(kept.base.f - rails.f) > BASE.f || kept.base.solid !== whole)) {
       const [gw, gh] = [BASE.across, Math.round((BASE.across * H) / W)];
-      Object.assign(kept.nextBase, { w: gw, h: gh, s: gw / W, cx: 0, cy: 0, f: rails.f, of: 1 });
-      kept.making = laying(kept.nextBase, gw, gh, gw / W, gh / H, 0, 0, cycle, rails, true);
+      Object.assign(kept.nextBase, { w: gw, h: gh, s: gw / W, cx: 0, cy: 0, f: rails.f, of: 1, solid: whole });
+      kept.making = laying(kept.nextBase, gw, gh, gw / W, gh / H, 0, 0, cycle, rails, true, body);
       kept.ofBase = true;
     }
   }
   if (kept.making === null) {
-    const same = shown !== null && shown.of === 1 && shown.w === w && shown.h === h && Math.abs(shown.s / view.s - 1) < 1e-3 && Math.hypot(near(shown.cx - view.cx, W), near(shown.cy - view.cy, H)) * view.s < STALE.cells && Math.abs(shown.f - rails.f) < STALE.f;
+    const same = shown !== null && shown.of === 1 && shown.w === w && shown.h === h && Math.abs(shown.s / view.s - 1) < 1e-3 && Math.hypot(near(shown.cx - view.cx, W), near(shown.cy - view.cy, H)) * view.s < STALE.cells && Math.abs(shown.f - rails.f) < STALE.f && shown.solid === solid;
     if (same) return true;
     // (The first is coarse, to have something to show at once.)
     const of = shown === null || shown.w !== w || shown.h !== h ? 3 : 1;
     const [gw, gh, s] = [Math.ceil(w / of), Math.ceil(h / of), view.s / of];
-    Object.assign(kept.next, { w, h, s: view.s, cx: view.cx, cy: view.cy, f: rails.f, of });
-    kept.making = laying(kept.next, gw, gh, s, s, view.cx * s - gw / 2, view.cy * s - gh / 2, cycle, rails, false);
+    Object.assign(kept.next, { w, h, s: view.s, cx: view.cx, cy: view.cy, f: rails.f, of, solid });
+    kept.making = laying(kept.next, gw, gh, s, s, view.cx * s - gw / 2, view.cy * s - gh / 2, cycle, rails, false, body);
   }
   const from = SLICE.now();
   do {
@@ -90,6 +152,7 @@ function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, ra
         return false;
       }
       kept.baseLast = false;
+      if (kept.next.solid > 0) kept.risen = Math.min(1, kept.next.solid + RISES);
       const was = kept.shown;
       kept.shown = kept.next;
       kept.next = was ?? newLaid();
@@ -106,16 +169,16 @@ export type Mass = { x: number; y: number; r: number; hole: boolean };
  * The web by its weight. `z`: the zoom; `share`: how much of it there is to show yet (the opening's light still over it: under 1); `masses`: what stands in
  * it, each a small round weight of its own, galaxies as they are and holes the top of the scale.
  */
-export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerView, z: number, cycle: Cycle, rails: RailState, palette: Palette, groundGiven: number, share: number, still: boolean, each: (put: (x: number, y: number, r: number, hole: boolean) => void) => void): void {
+export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerView, z: number, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, groundGiven: number, share: number, still: boolean, each: (put: (x: number, y: number, r: number, hole: boolean) => void) => void): void {
   const ground = groundGiven === 0 ? pixel(0, 0, 0) : groundGiven;
   let kept = KEPT.get(cycle);
-  if (kept === undefined) KEPT.set(cycle, (kept = { shown: null, next: newLaid(), making: null, base: null, nextBase: newLaid(), ofBase: false, baseLast: false }));
+  if (kept === undefined) KEPT.set(cycle, (kept = { shown: null, next: newLaid(), making: null, base: null, nextBase: newLaid(), ofBase: false, baseLast: false, risen: 0 }));
   const tones = weightInks(palette, ground);
   const there = share * (z <= THINS.from ? 1 : Math.max(0, 1 - Math.log(z / THINS.from) / Math.log(THINS.to / THINS.from)));
   if (there > 0.01) {
-    let done = lay(kept, w, h, view, cycle, rails);
+    let done = lay(kept, w, h, view, cycle, rails, still);
     // (Motion off: one still picture, so it is laid whole for it, till nothing is left to lay.)
-    while (still && !done) done = lay(kept, w, h, view, cycle, rails);
+    while (still && !done) done = lay(kept, w, h, view, cycle, rails, still);
     const { shown } = kept;
     if (shown !== null) {
       const { at } = shown;

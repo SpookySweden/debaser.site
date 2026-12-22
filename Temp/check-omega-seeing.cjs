@@ -362,6 +362,40 @@ function pictured(L, scene) {
     }
     return out;
   }
+  if (scene === 'clay') {
+    // Ten minutes into the hour, in the dark ages: the solid dark matter is in WEIGHT, and in no other way of seeing before it or after it.
+    const O = L.of('cyclical/dive.ts');
+    const { SIGNS } = L.of('cyclical/darkweb.ts');
+    const p = omega(L, { colours: 'true', at: 10 / 60 }, { into: false });
+    p.run(4, 99);
+    const draw = (layer, times = 6) => { p.state.passage = undefined; for (let k = 0; k < times; k += 1) O.omegaEngine.render(p.state, { ...p.v, layer }, p.pixels, palette, p.env); return Uint32Array.from(p.pixels); };
+    const off = (a, b) => a.reduce((n, one, i) => n + (one !== b[i] ? 1 : 0), 0);
+    const ways = ['natural', 'gases', 'heat'];
+    // (Without it: as if its hours were over before they began, so that nothing can have drawn it.)
+    const { CLAY } = L.of('cyclical/darkweb.ts');
+    const { gone } = CLAY;
+    CLAY.gone = 0;
+    draw('natural', 12);
+    const before = ways.map((way) => (draw(way, 12), draw(way)));
+    const bare = draw('weight', 200);
+    CLAY.gone = gone;
+    const soon = ways.map((way) => (draw(way, 40), draw(way)));
+    let weight = draw('weight', 1);
+    let took = 1;
+    while (took < 400 && off(weight, bare) < weight.length * 0.03) { weight = draw('weight', 1); took += 1; }
+    weight = draw('weight', 160);
+    const left = SIGNS.clay;
+    const after = ways.map((way) => draw(way, 1));
+    const later = ways.map((way) => (draw(way, 12), draw(way)));
+    claim(14, `the solid dark matter is in no other layer, before WEIGHT or after it (${ways.map((way, n) => `${way} ${[soon, after, later].map((one) => off(before[n], one[n])).join(', ')}`).join('; ')} cells off)`, ways.every((way, n) => [soon, after, later].every((one) => off(before[n], one[n]) === 0)));
+    claim(14, 'and no picture after WEIGHT\'s has it', left === false);
+    claim(14, `in WEIGHT it is there soon after (${took} pictures)`, took <= 120);
+    const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+    const more = weight.reduce((n, one, i) => n + (one !== bare[i] ? 1 : 0), 0);
+    const less = weight.reduce((n, one, i) => n + (lum(one) < lum(bare[i]) - 1 ? 1 : 0), 0);
+    claim(14, `in WEIGHT it is a part of the map: ${((100 * more) / weight.length).toFixed(0)}% of the cells are its body, and none of the map's own is hidden by it (${less})`, more > weight.length * 0.04 && less === 0);
+    return out;
+  }
   if (scene === 'ends') {
     const O = L.of('cyclical/dive.ts');
     const tones = new Set([...L.of('seeing/weigh-web.ts').weightInks(palette, E.pixel(0, 0, 0)), 0, E.pixel(0, 0, 0)]);
@@ -557,6 +591,10 @@ const PLANTS = [
   { name: 'the whole universe\'s map again and again in fast time', part: 14, file: 'seeing/weigh-web.ts', from: '!kept.baseLast && ', to: '' },
   { name: 'marks through the galaxy\'s camera', part: 14, file: 'starfieldplus/sim.ts', from: '    state.camera = all.realCamera;', to: '', scene: 'galaxy' },
   { name: 'the map\'s sides left thin', part: 14, file: 'cyclical/darksheet.ts', from: 'if (x > -1 && y > -1 && x < w && y < h) atSide(', to: 'if (x > w) atSide(' },
+  { name: 'the solid dark matter left on', part: 14, file: 'cyclical/dive.ts', from: '    showClay(false);\n', to: '', scene: 'clay' },
+  { name: 'the solid dark matter in every layer', part: 14, file: 'cyclical/dive.ts', from: "showClay(SEEING.layer === 'weight');", to: 'showClay(true);', scene: 'clay' },
+  { name: 'no solid dark matter in WEIGHT', part: 14, file: 'cyclical/dive.ts', from: "showClay(SEEING.layer === 'weight');", to: '', scene: 'clay' },
+  { name: 'its body over the map', part: 14, file: 'seeing/weigh-web.ts', from: 'if (tone > sheet[i]) sheet[i] = tone;', to: 'sheet[i] = tone;', scene: 'clay' },
   { name: 'every thread as strong as a knot', part: 14, file: 'cyclical/darksheet.ts', from: 'const up = Math.min(1, (weighs - LEADS.least) * rises);', to: 'const up = 1;' },
   { name: 'every galaxy the top of the scale', part: 14, file: 'seeing/weigh-web.ts', from: 'const SPECK = Math.round(TONES * 0.36);', to: 'const SPECK = TONES - 1;' },
   { name: 'a galaxy over a knot darkens it', part: 14, file: 'seeing/weigh-web.ts', from: 'if (weighsLess(tones, pixels[at], SPECK)) pixels', to: 'pixels' },
@@ -601,8 +639,8 @@ const played = (scene, name) => new Promise((done) => {
   let bad = 0;
   const pure = wanted() ? claimsOf(loader()) : [];
   const scenes = {};
-  [scenes.galaxy, scenes.web, scenes.far, scenes.eye, scenes.ends] = await Promise.all(['galaxy', 'web', 'far', 'eye', 'ends'].map((scene) => (wanted(scene) ? played(scene) : [])));
-  const clean = [...pure, ...(scenes.galaxy ?? [[7, 'the galaxy was never drawn', false]]), ...(scenes.web ?? [[8, 'the web was never drawn', false]]), ...(scenes.far ?? [[13, 'the web close to was never drawn', false]]), ...(scenes.eye ?? [[12, 'the EYE world was never drawn', false]]), ...(scenes.ends ?? [[14, 'the ends of a cycle were never drawn', false]])];
+  [scenes.galaxy, scenes.web, scenes.far, scenes.eye, scenes.ends, scenes.clay] = await Promise.all(['galaxy', 'web', 'far', 'eye', 'ends', 'clay'].map((scene) => (wanted(scene) ? played(scene) : [])));
+  const clean = [...pure, ...(scenes.galaxy ?? [[7, 'the galaxy was never drawn', false]]), ...(scenes.web ?? [[8, 'the web was never drawn', false]]), ...(scenes.far ?? [[13, 'the web close to was never drawn', false]]), ...(scenes.eye ?? [[12, 'the EYE world was never drawn', false]]), ...(scenes.ends ?? [[14, 'the ends of a cycle were never drawn', false]]), ...(scenes.clay ?? [[14, 'the dark ages were never drawn', false]])];
   for (const [part, words, holds] of clean) {
     if (!holds) bad += 1;
     console.log(`${holds ? 'ok  ' : 'RED '} ${part}. ${words}`);

@@ -56,6 +56,7 @@ import { webMarksOf } from './web-crash-marks';
 import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
+import { showClay } from './darkweb-draw';
 import { inVault } from '../starfieldplus/mix';
 
 /**
@@ -2161,6 +2162,8 @@ function marksWeb(state: OmegaState, mode: Mode, values: Values, env: EngineEnv)
  */
 export function seen(state: OmegaState, values: Values, pixels: Uint32Array, env: EngineEnv, draw: () => void, web = state.rung !== 'galaxy'): void {
   seeThrough(values);
+  // (The solid dark matter of the dark ages is drawn in WEIGHT alone: Luke, 2026-12-22, "kept as a visual layer that is switched off".)
+  showClay(SEEING.layer === 'weight');
   const passage = (state.passage ??= newPassage());
   const seconds = CYCLICAL_CLOCK.now() / 1000;
   // (WEIGHT's maps of the web and of a galaxy are two maps: one passes into the other as a layer does.)
@@ -2169,6 +2172,7 @@ export function seen(state: OmegaState, values: Values, pixels: Uint32Array, env
     draw();
     passageOver(passage, pixels, env.w, env.h, seconds, env.still === true);
   } finally {
+    showClay(false);
     seeThrough(null);
   }
 }
