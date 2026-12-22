@@ -84,6 +84,7 @@ for (let seed = 1 + FROM; seed <= SEEDS + FROM; seed += 1) {
   const state = engine.init(env, v);
   const story = [];
   let was = null;
+  let settling = 0; // (pictures left of the three after a minute away, in which the view settles on where its galaxy is now)
   const depth = (st) => O.depthOf(st, v);
   let quiet = 0;
   const fail = (what) => {
@@ -95,6 +96,7 @@ for (let seed = 1 + FROM; seed <= SEEDS + FROM; seed += 1) {
   const look = () => {
     frames += 1;
     const d = depth(state);
+    if (settling > 0) settling -= 1;
     const g = state.galaxy;
     const inside = state.rung === 'galaxy';
     quiet += 1;
@@ -113,7 +115,7 @@ for (let seed = 1 + FROM; seed <= SEEDS + FROM; seed += 1) {
         // off that way at the most, HOME switched off 2.2; as it was measured, main broke it 5 times in 48 and only the first nine seeds never did. Back to 2 with SMOOTH ROLLS 2, which mends this hand-over.)
         const along = gap === 0 || was.move === null ? 0 : Math.max(0, Math.min(1, ((at.x - was.at.x) * was.move.x + (at.y - was.at.y) * was.move.y) / Math.max(1e-9, was.move.x ** 2 + was.move.y ** 2)));
         const jump = gap === 0 || was.move === null ? gap : Math.hypot(at.x - was.at.x - along * was.move.x, at.y - was.at.y - along * was.move.y);
-        if (jump > 2.7) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
+        if (jump > 2.7 && settling === 0) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
         if (inside) ins += 1;
         else outs += 1;
       }
@@ -225,6 +227,7 @@ for (let seed = 1 + FROM; seed <= SEEDS + FROM; seed += 1) {
     } else if (p < 0.98) {
       story.push('tab left a minute');
       t += 60_000;
+      settling = 4;
       was = null; // (A minute is 1.7 billion years: every galaxy has moved, and nobody saw it from one picture to the next.)
       run(3);
     } else {
