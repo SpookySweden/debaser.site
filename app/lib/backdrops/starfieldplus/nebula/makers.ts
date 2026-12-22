@@ -94,7 +94,7 @@ export type Making = {
 
 /** One nebula's block, by its kind: which gas, and which of its suns eat it. */
 export function makeNebula(m: Making): Generator<void, Volume, void> {
-  const own = { x: 0, y: 0, z: 0, heat: 1, power: 1, red: 1, green: 1, blue: 1 };
+  const own = { x: 0, y: 0, z: 0, heat: 1, power: 1 };
   if (m.kind === 'planetary') return makeVolume(m.kind, m.seed, wind(m.seed, m.waist ?? 0), m.lamps, m.lamps.length > 0 ? [m.lamps[0]] : [own], DUST.planetary, m.side);
   if (m.kind === 'remnant') return makeVolume(m.kind, m.seed, between(m.seed), m.lamps, [own], DUST.remnant, m.side);
   const random = seeded((m.seed ^ 0x510e527f) >>> 0);

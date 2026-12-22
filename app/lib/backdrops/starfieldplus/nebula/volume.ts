@@ -15,10 +15,11 @@
  * `march.ts` looks at it. PURE: seeded, no clock, no browser, no Math.random; both makers are generators, so the work can be spread
  * over frames or done by a helper thread.
  */
+import { kelvinOf } from '../../cyclical/variety';
 import { seeded } from '../universe';
 
-/** A sun at work in the block: where (the block goes from -1 to 1 each way), how hot (0 to 1), how much light, its colour (0 to 1 each). */
-export type Lamp = { x: number; y: number; z: number; heat: number; power: number; red: number; green: number; blue: number };
+/** A sun at work in the block: where (the block goes from -1 to 1 each way), how hot (0 to 1), how much light. */
+export type Lamp = { x: number; y: number; z: number; heat: number; power: number };
 
 export type NebulaKind = 'birth' | 'dark' | 'reflection' | 'planetary' | 'remnant';
 
@@ -34,7 +35,7 @@ export type Volume = {
   readonly front: Float32Array;
   readonly straight: Float32Array;
   readonly lamps: readonly Lamp[];
-  /** The light that arrives at `age`, by colour (three numbers a sample), and the age it was worked out for (-1: none yet). */
+  /** The starlight that arrives at `age`, and the same times how hot its suns are in kelvin (two numbers a sample), and the age it was worked out for (-1: none yet). */
   readonly lit: Float32Array;
   age: number;
   /** How much the dust in it stops: what a line through gas of 1, half the block long, dims by (as a power of e). */
@@ -216,7 +217,7 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
       front[at] = gone / total;
     }
   } else front.fill(2);
-  return { kind, n, gas, front, straight, lamps, lit: new Float32Array(all * 3), age: -1, dust, seed };
+  return { kind, n, gas, front, straight, lamps, lit: new Float32Array(all * 2), age: -1, dust, seed };
 }
 
 /* ------------------------------------------------------------------ 3. the light */
@@ -226,9 +227,6 @@ export const coldOf = (front: number, age: number): number => {
   const k = (front - age) / 0.022;
   return k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
 };
-
-/** Dust stops blue more than red: what comes through it is reddened. */
-export const REDDEN = [0.72, 1, 1.38] as const;
 
 /** Carries each sun's light through what is left at `age`. `on(k)`: whether lamp k burns. */
 export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean = () => true): Generator<void, void, void> {
@@ -242,6 +240,7 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
   for (let l = 0; l < lamps.length; l += 1) {
     if (!on(l)) continue;
     const m = lamps[l];
+    const kelvin = kelvinOf(m.heat);
     for (let k = 0, at = 0; k < n; k += 1) {
       const z = placeOf(k, n);
       for (let j = 0; j < n; j += 1) {
@@ -257,9 +256,8 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
             deep += (sample(left, n, m.x + dx * q, m.y + dy * q, m.z + dz * q) * r * dust) / steps;
           }
           const arrives = m.power / (r2 + 0.06);
-          lit[at * 3] += m.red * arrives * Math.exp(-deep * REDDEN[0]);
-          lit[at * 3 + 1] += m.green * arrives * Math.exp(-deep * REDDEN[1]);
-          lit[at * 3 + 2] += m.blue * arrives * Math.exp(-deep * REDDEN[2]);
+          lit[at * 2] += arrives * Math.exp(-deep);
+          lit[at * 2 + 1] += arrives * Math.exp(-deep) * kelvin;
         }
         if ((j & 3) === 3) yield;
       }

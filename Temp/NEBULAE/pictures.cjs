@@ -13,29 +13,40 @@ const { L, W, H, stand, LAW } = P;
 /** HOME, reached once for all the pictures one run makes. */
 const into = (o) => (kept ??= P.into(o));
 const N = L.of('cyclical/nebula-deal.ts'), M = L.of('starfieldplus/nebula/makers.ts'), V = L.of('starfieldplus/nebula/volume.ts'), D = L.of('starfieldplus/nebula/place.ts');
-const dye = dyes(), mid = (a, b, k = 0.5) => a.map((q, n) => q * (1 - k) + b[n] * k);
-const inks = { hydrogen: mid(dye('rose'), dye('salmon')), oxygen: mid(dye('mint'), dye('light-blue')), skin: mid(dye('tangerine'), dye('vellum')), dust: dye('vellum') };
-/** A sun as a lamp: its light by its heat, its colour by its heat; `size`: half the block it is in. */
-const lampOf = (s, it) => { const h = s.heat; const c = h >= 0.7 ? [0.72, 0.84, 1] : h > 0.4 ? [0.85, 0.92, 1] : [1, 0.72, 0.45]; return { x: (s.x - it.x) / it.size, y: (s.y - it.y) / it.size, z: (s.z - it.z) / it.size, heat: h, power: (0.04 + 1.1 * h ** 3) * (150 / it.size) ** 1.2, red: c[0], green: c[1], blue: c[2] }; };
+const dye = dyes();
+const E = L.of('engine.ts'), Y = L.of('seeing/layers.ts'), MT = L.of('starfieldplus/nebula/march.ts');
+const palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...dye(n).map((q) => Math.round(q * 255)))]));
+const eyeNow = () => Y.eyeOf(opt.layer ?? 'natural', palette);
+/** A sun as a lamp: its light by its heat; `size`: half the block it is in. */
+const lampOf = (s, it) => { const h = s.heat; return { x: (s.x - it.x) / it.size, y: (s.y - it.y) / it.size, z: (s.z - it.z) / it.size, heat: h, power: (0.04 + 1.1 * h ** 3) * (150 / it.size) ** 1.2 }; };
 /** A nebula of the deal, made and lit. `off`: its suns that are put out. */
 function stood(it, systems, { age = it.age, off = [], side = Number(opt.side ?? 96), suns = it.suns } = {}) {
-  const ember = it.kind === 'planetary' ? [{ x: 0, y: 0, z: 0, heat: 1, power: 0.7, red: 0.75, green: 0.88, blue: 1 }] : null;
+  const ember = it.kind === 'planetary' ? [{ x: 0, y: 0, z: 0, heat: 1, power: 0.7 }] : null;
   const list = ember ?? (it.kind === 'remnant' ? [] : suns.map((k) => lampOf(systems[k], it)));
   const volume = V.finish(M.makeNebula({ kind: it.kind, seed: it.seed, along: it.along, lamps: list, waist: it.waist, side }));
   const on = list.map((_, n) => !off.includes(n));
-  V.finish(V.lightVolume(volume, it.kind === 'remnant' ? 0.05 + 0.2 * age : it.kind === 'planetary' ? 0.15 + 0.6 * age : 0.03 + 0.92 * age, (k) => on[k]));
-  return { volume, x: it.x, y: it.y, z: it.z, size: it.size, on };
+  V.finish(V.lightVolume(volume, it.kind === 'remnant' ? 0.05 + 0.2 * age : it.kind === 'planetary' ? 0.12 + 0.4 * age : 0.03 + 0.92 * age, (k) => on[k]));
+  return { volume, x: it.x, y: it.y, z: it.z, size: it.size, on, out: it.kind === 'planetary' || it.kind === 'remnant' ? [] : off.map((n) => suns[n]).filter((k) => k !== undefined) };
 }
 /** The picture with these standing in it. */
 function shot(p, list, { frames = 10, expose = 1 } = {}) {
   LAW.on = true;
+  const { how } = p.sky.sb, was = how.slice(), GONE = L.of('starfieldplus/powers.ts').GONE, told = MT.newTold();
+  // (A sun put out is put out in the sky too; and one behind thick dust is hidden by it, as the build will do with one look for each sun.)
+  for (const s of list) s.out?.forEach((k) => { how[k] = GONE; });
+  globalThis.__nebulae = (px, w, h, camera) => { p.gcam = { ...camera }; };
+  p.draw();
+  const c = p.gcam;
+  p.sky.systems.forEach((s, k) => { for (const n of list) { const d = [s.x - c.x, s.y - c.y, s.z - c.z], l = Math.hypot(...d), far = Math.hypot(n.x - c.x, n.y - c.y, n.z - c.z); if (l < far || k === p.sky.visit.system) continue; MT.look(n.volume, n.on, (c.x - n.x) / n.size, (c.y - n.y) / n.size, (c.z - n.z) / n.size, d[0] / l, d[1] / l, d[2] / l, 0.5, told); if (told.slab.slice(0, told.n).reduce((q, t) => q + t.dust, 0) > 1.6) how[k] = GONE; } });
   // (The old clouds are never drawn, not even in the frames before: their afterglow would show.)
   globalThis.__nebulae = () => {};
   for (let k = 0; k < frames; k += 1) { p.skip(1); p.draw(); }
   let ms = 0;
-  globalThis.__nebulae = (px, w, h, camera, ground, away) => { p.gcam = { ...camera }; const t = process.hrtime.bigint(); D.drawStanding(px, w, h, camera, list, { inks, ground, expose, away }); ms = Number(process.hrtime.bigint() - t) / 1e6; };
+  globalThis.__nebulae = (px, w, h, camera, ground, away) => { p.gcam = { ...camera }; const t = process.hrtime.bigint(); D.drawStanding(px, w, h, camera, list, { eye: eyeNow(), ground, expose, away }); ms = Number(process.hrtime.bigint() - t) / 1e6; };
   p.draw();
   p.ms = ms;
+  how.set(was);
+  globalThis.__nebulae = () => {};
   return Uint32Array.from(p.px, (c) => ((c & 0xffffff) === 0 ? p.env.ground : c));
 }
 const deal = (p, hour) => { const g = p.sky; return N.nebulaeAt(g.systems, g.portrait.field, 1998, 0.25, 0.42, hour / 60); };
@@ -77,7 +88,7 @@ const SCENES = {
     if (opt.both === '1') list.push(stood(it, g.systems, { off: it.suns.map((_, n) => n) }));
     const px = list.map((s) => shot(p, [s, ...others], { expose: Number(opt.expose ?? 1) }));
     png(path.join(out, (opt.name ?? name) + '.png'), px, px.length, W, H, Number(opt.big ?? 2), p.env.ground);
-    console.log(say(it, g), 'from', from, 'off by', Math.hypot(g.systems[from].x - it.x, g.systems[from].y - it.y, g.systems[from].z - it.z).toFixed(0), `drawn in ${p.ms.toFixed(0)} ms, zoom ${g.visit.zoom.toFixed(2)}, camera ${(Math.hypot(p.gcam.x - it.x, p.gcam.y - it.y, p.gcam.z - it.z) / it.size).toFixed(2)} sizes off, along ${L.of('starfieldplus/faraway.ts').farNow.along.toFixed(2)}`);
+    console.log(say(it, g), 'from', from, 'off by', Math.hypot(g.systems[from].x - it.x, g.systems[from].y - it.y, g.systems[from].z - it.z).toFixed(0), `drawn in ${p.ms.toFixed(0)} ms, zoom ${(g.visit?.zoom ?? 0).toFixed(2)}, camera ${(Math.hypot(p.gcam.x - it.x, p.gcam.y - it.y, p.gcam.z - it.z) / it.size).toFixed(2)} sizes off, along ${L.of('starfieldplus/faraway.ts').farNow.along.toFixed(2)}`);
   },
   /** The whole galaxy from outside, its nebulae in place: as it is today beside as it would be. */
   galaxy: () => {

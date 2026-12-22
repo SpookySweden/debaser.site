@@ -5,14 +5,16 @@
  */
 import { mix } from '../../engine';
 import type { Camera } from '../universe';
-import { look, newSeen, type Inks } from './march';
+import { newSeen, see, type Eye } from '../../seeing/layers';
+import { look, newTold } from './march';
 import type { Volume } from './volume';
 
 /** One that stands somewhere: its block, where (the galaxy's units), half its side, and which of its lamps burn. */
 export type Standing = { volume: Volume; x: number; y: number; z: number; size: number; on: readonly boolean[] };
 
 export type PlaceLook = {
-  inks: Inks;
+  /** The layer it is seen through (`seeing/layers.ts` `eyeOf`). */
+  eye: Eye;
   /** The page's own ground: dim gas goes toward it, never toward black. */
   ground: number;
   /** How bright the light is taken (the eye's). */
@@ -33,7 +35,7 @@ export function drawStanding(pixels: Uint32Array, w: number, h: number, camera: 
   light.fill(0);
   for (let n = 3; n < light.length; n += 4) light[n] = 1;
   const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = camera;
-  const seen = newSeen();
+  const [told, seen] = [newTold(), newSeen()];
   const placed = list
     .map((it) => {
       let [x, y, z] = [it.x - camera.x, it.y - camera.y, it.z - camera.z];
@@ -66,13 +68,17 @@ export function drawStanding(pixels: Uint32Array, w: number, h: number, camera: 
         let [dx, dy, dz] = [fx * focal + rx * a + ux * b, fy * focal + ry * a + uy * b, fz * focal + rz * a + uz * b];
         const long = Math.sqrt(dx * dx + dy * dy + dz * dz);
         [dx, dy, dz] = [dx / long, dy / long, dz / long];
-        look(it.volume, how.inks, it.on, ox, oy, oz, dx, dy, dz, (52.9829189 * ((0.06711056 * i + 0.00583715 * j) % 1)) % 1, seen);
-        if (seen.pass >= 1 && seen.red + seen.green + seen.blue <= 0) continue;
+        look(it.volume, it.on, ox, oy, oz, dx, dy, dz, (52.9829189 * ((0.06711056 * i + 0.00583715 * j) % 1)) % 1, told);
+        if (told.n === 0) continue;
         const at = (j * w + i) * 4;
-        light[at] = light[at] * seen.pass + seen.red;
-        light[at + 1] = light[at + 1] * seen.pass + seen.green;
-        light[at + 2] = light[at + 2] * seen.pass + seen.blue;
-        light[at + 3] *= seen.pass;
+        // (Its slabs from the farthest to the nearest, each as the layer sees it.)
+        for (let q = told.n - 1; q >= 0; q -= 1) {
+          see(told.slab[q], how.eye, seen);
+          light[at] = light[at] * seen.passR + seen.r;
+          light[at + 1] = light[at + 1] * seen.passG + seen.g;
+          light[at + 2] = light[at + 2] * seen.passB + seen.b;
+          light[at + 3] *= seen.passG;
+        }
       }
     }
   }
