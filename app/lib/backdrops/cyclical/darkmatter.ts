@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { drawClay } from './darkweb-draw';
-import { advance, H, newState, oldHolesOf, W, type Cycle, type HolePlaces, type RailState } from './rails';
+import { advance, H, LAG, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
 import { SEEING } from '../seeing/layers';
 
 /**
@@ -294,18 +294,21 @@ const DISC = 0.66;
 /** The screen, in cells, a vault's ring is measured on for `matterInVault`: the widest view of the usual one (`HOW.area`). */
 const VAULT_SCREEN = { w: 640, h: 360 };
 /**
- * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether matter dot `dot` lies inside a sealed
- * vault now, within its ring as the widest view draws it. Only yes or no leaves this file (`dive.ts`'s `dotInVault`). None
- * in the old grey look, before the dispersal is gone, nor where a vault's hole has woken. (Since COSMOLOGY's C5 no vault is
- * drawn there; the place is still the old hole's.)
+ * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether the galaxy of patch `patch` lit inside a
+ * sealed vault, within its ring as the widest view draws it: read at its first light and kept all its life, so its suns never change
+ * colour, whenever somebody comes and at every DETAIL (no dot is read). Only yes or no leaves this file (`dive.ts`'s `dotInVault`).
+ * None in the old grey look, where a vault's hole has woken, or for a galaxy that never lights. (Since COSMOLOGY's C5 no vault
+ * is drawn there; the place is still the old hole's.)
  */
-export function matterInVault(cycle: Cycle, rails: RailState, dot: number): boolean {
-  if (DARK.look !== 'unseen' || rails.f < OPENING.gone || dot < 0 || dot >= cycle.matter.n) return false;
+export function matterInVault(cycle: Cycle & HolePlaces, patch: number): boolean {
+  const lives = patchRailsOf(cycle);
+  const lit = lives.ignite[patch];
+  if (DARK.look !== 'unseen' || !(lit < Infinity)) return false;
   const reach = vaultRing(1) / Math.max(VAULT_SCREEN.w / W, VAULT_SCREEN.h / H);
-  const [x, y] = [rails.matterX[dot], rails.matterY[dot]];
+  const { x, y } = webPlaceAt(cycle, lives.qx[patch], lives.qy[patch], lit - LAG);
   for (const v of vaultsOf(cycle)) {
-    if (v.wakes >= 0 && rails.holeMass[v.wakes] > 0) continue;
-    const at = vaultAt(v, cycle, rails);
+    if (v.wakes >= 0 && cycle.holes[v.wakes].born <= lit) continue;
+    const at = webPlaceAt(cycle, v.qx, v.qy, lit);
     const dx = x - at.x - W * Math.round((x - at.x) / W);
     const dy = y - at.y - H * Math.round((y - at.y) / H);
     if (dx * dx + dy * dy < reach * reach) return true;
