@@ -232,6 +232,9 @@ function farDrawn(list: readonly Far[], by: number): Far[] {
   return drawnFar;
 }
 
+/** How often the far stars' sky has changed (`drawField`), and whose it is. */
+const skyAsked = { of: null as Sky | null, times: 0 };
+
 /** What lies behind every system. */
 export function drawBehind(f: OpenFrame) {
   const {
@@ -353,7 +356,7 @@ export function drawBehind(f: OpenFrame) {
   // The SKY dial (SPARSE 0 to RICH 100, 50 as designed; OMEGA's knob, so STARFIELDPLUS alone has none: 50) scales the depth, eased over half a second; the governor's last step puts the stars over rank 0.7 out.
   const dialWanted = typeof values.sky === 'number' ? values.sky : 50;
   state.dial = still || state.dial < 0 ? dialWanted : easeDial(state.dial, dialWanted, 1 / 60);
-  if (sky !== null && portrait !== null && skyField !== undefined) stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial) * unlit, ceil: shedOf(state.gov.level).starRank, outside: wave, night: along, snap: still });
+  if (sky !== null && portrait !== null && skyField !== undefined) if (stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial) * unlit, ceil: shedOf(state.gov.level).starRank, outside: wave, night: along, snap: still }) || skyAsked.of !== sky) Object.assign(skyAsked, { of: sky, times: skyAsked.times + 1 });
   const skyOn = sky !== null && skyField !== undefined;
   // LIVING SKY: a far star seen through lit gas twinkles more (`./twinkle.ts`), by the TWINKLE dial; held still, not at all.
   const gasTwinkle = skyOn && !still ? twinkle * shareOf(values, 'gasShare') : 0;
@@ -415,7 +418,7 @@ export function drawBehind(f: OpenFrame) {
   // NIGHT SKY: and the very many faint ones behind them, thick along the river.
   if (along > 0 && skyOn && !starless) {
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
-    drawField(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * Math.min(1, (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial)), through: (x, y, z) => depthAt(sky as Sky, x, y, z), inkOf: (heat) => heatDyes[STAR_HEAT_OF[Math.floor(heat * STAR_HEAT_OF.length)]], black });
+    drawField(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * Math.min(1, (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial)), sky: skyAsked.times, through: (x, y, z) => depthAt(sky as Sky, x, y, z), inkOf: (heat) => heatDyes[STAR_HEAT_OF[Math.floor(heat * STAR_HEAT_OF.length)]], black });
   }
   for (let n = 0; galaxy <= 0 && n < starCount; n += 1) {
     const lit = skyOn ? lightOf(sky, n) : 1;

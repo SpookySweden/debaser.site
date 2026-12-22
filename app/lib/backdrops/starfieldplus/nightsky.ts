@@ -67,13 +67,13 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
 
 /** The very many stars too faint to know one by one: single cells, thick where the galaxy is, hardly any out of it. */
 export const FIELD = { count: 30000, light: 0.66 };
-type FieldStars = { seed: number; way: Float32Array; rank: Float32Array; bright: Float32Array; heat: Float32Array };
+type FieldStars = { seed: number; way: Float32Array; rank: Float32Array; bright: Float32Array; heat: Float32Array; /** How much of the galaxy lies behind each, and for which sky that was worked out. */ behind: Float32Array; asked: Float64Array };
 let field: FieldStars | null = null;
 function fieldOf(seed: number): FieldStars {
   if (field?.seed === seed) return field;
   const random = seeded((seed ^ 0x1f83d9ab) >>> 0);
   const n = FIELD.count;
-  field = { seed, way: new Float32Array(n * 3), rank: new Float32Array(n), bright: new Float32Array(n), heat: new Float32Array(n) };
+  field = { seed, way: new Float32Array(n * 3), rank: new Float32Array(n), bright: new Float32Array(n), heat: new Float32Array(n), behind: new Float32Array(n), asked: new Float64Array(n) };
   for (let k = 0; k < n; k += 1) {
     const y = random() * 2 - 1;
     const turn = random() * Math.PI * 2;
@@ -88,12 +88,13 @@ function fieldOf(seed: number): FieldStars {
   }
   return field;
 }
-/** `through`: how much of the galaxy lies that way (0 to 1); `inkOf`: a star's ink by its own number. On empty cells only. */
-export function drawField(pixels: Uint32Array, w: number, h: number, camera: Camera, look: { seed: number; share: number; through: (x: number, y: number, z: number) => number; inkOf: (heat: number) => number; black: number }): void {
+/** `sky`: a number that changes whenever `through` would answer differently (while you stand still it does not, and each star keeps its answer).
+ * `through`: how much of the galaxy lies that way (0 to 1); `inkOf`: a star's ink by its own number. On empty cells only. */
+export function drawField(pixels: Uint32Array, w: number, h: number, camera: Camera, look: { seed: number; share: number; sky: number; through: (x: number, y: number, z: number) => number; inkOf: (heat: number) => number; black: number }): void {
   if (look.share <= 0) return;
   const stars = fieldOf(look.seed);
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
-  const { way, rank } = stars;
+  const { way, rank, behind, asked } = stars;
   // (Nothing nearer the edge of sight than the screen's corner: most are turned away with one sum.)
   const corner = focal / Math.sqrt(focal * focal + (w * w + h * h) / 4) - 1e-3;
   for (let k = 0; k < FIELD.count; k += 1) {
@@ -106,7 +107,11 @@ export function drawField(pixels: Uint32Array, w: number, h: number, camera: Cam
     if (sx < 0 || sx >= w) continue;
     const sy = Math.floor(h / 2 - ((x * ux + y * uy + z * uz) / depth) * focal);
     if (sy < 0 || sy >= h || pixels[sy * w + sx] !== 0) continue;
-    const lit = smooth(0, 0.1, (0.05 + 0.95 * look.through(x, y, z)) * look.share - rank[k]);
+    if (asked[k] !== look.sky) {
+      behind[k] = look.through(x, y, z);
+      asked[k] = look.sky;
+    }
+    const lit = smooth(0, 0.1, (0.05 + 0.95 * behind[k]) * look.share - rank[k]);
     if (lit > 0) pixels[sy * w + sx] = mix(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
   }
 }
