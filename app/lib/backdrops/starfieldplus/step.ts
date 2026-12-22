@@ -3,12 +3,13 @@ import type { EngineEnv } from '../engine';
 import type { Values } from '../knobs';
 import { FULL_LEVEL, loudness } from './music';
 import { skyAir } from './edits';
-import { STEPS_A_FRAME_OMEGA, WEATHER, stepWeather } from './climate';
+import { STEPS_A_FRAME_OMEGA, WEATHER, stepSharedWeather, stepWeather } from './climate';
 import { deckEase } from './giants';
 import { terrainWorld, timeEase } from './terrain';
 import { rollCamera, rollOf } from './portrait';
 import { stepMoments } from './moments';
 import { type Vec, placeOnOrbit } from './universe';
+import { TURNING } from './turns';
 import { DWARF, GONE, stepSandbox } from './powers';
 import { endFlight, flyBack, leaveVisit } from './flights';
 import { outerStep } from './framing';
@@ -93,20 +94,31 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const slow = state.features.omega ? easeNow(state) : 1;
   state.ease = slow;
   const asked = values.backwards === true ? -real : real;
-  const dt = asked * slow;
+  const back = values.backwards === true;
+  // (OMEGA: time run back stops at the start of the cycle, world time nought.)
+  const stop = (step: number, at: number): number => (state.features.omega && back ? Math.max(step, Math.min(0, -at)) : step);
+  const dt = state.simRate === undefined ? stop(asked * slow, state.t) : asked * slow;
   state.t += dt;
   state.heldT += asked - dt;
   // R7: with a sim rate of its own the sim's time goes at that rate (BACKWARDS still turns it round); thrown bodies take at
   // most TIME's own top step (3x), so a rate of a million moves the orbits, solved exactly, without blowing them apart.
   const rate = state.simRate;
-  const simStep = rate === undefined ? dt : (values.backwards === true ? -1 : 1) * (Math.max(0, rate) / 60) * slow;
+  const simStep = rate === undefined ? dt : stop((back ? -1 : 1) * (Math.max(0, rate) / 60) * slow, state.simT);
   // Unset, it keeps up with `t` (unread), so a rate set later goes on from where the orbits are, not from 0.
   state.simT = rate === undefined ? state.t : state.simT + simStep;
   const sandboxStep = rate === undefined ? dt : Math.max(-SANDBOX_MOST_STEP, Math.min(SANDBOX_MOST_STEP, simStep));
   state.clock += 1 / 60;
-  state.heldClock += (1 - slow) / 60;
+  if (state.features.omega) {
+    // ONE WORLD CLOCK: the days and the weather go the way time goes.
+    state.heldClock += 1 / 60 - stop(((back ? -1 : 1) * slow * (state.dayRate ?? 1)) / 60, state.clock - 1 / 60 - state.heldClock);
+    [TURNING.day, TURNING.orbit] = [worldClock(state), simTime(state)];
+  }
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
-  if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, worldClock(state), state.features.omega ? STEPS_A_FRAME_OMEGA : undefined);
+  if (WEATHER.on) {
+    const [k, p] = state.visit === null ? [-1, -1] : [state.visit.system, state.visit.planet];
+    if (state.features.omega) stepSharedWeather(state.weather, state.systems, k, p, worldClock(state), STEPS_A_FRAME_OMEGA, back);
+    else stepWeather(state.weather, state.systems, k, p, worldClock(state));
+  }
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   syncRuler(state);
   state.lastCamera.x = state.camera.x;

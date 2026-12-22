@@ -73,6 +73,8 @@ export type StarState = {
    * twinkle keep `t`. Read it through `simTime`.
    */
   simRate?: number;
+  /** OMEGA: the days' and the weather's share of their usual pace, where a slow clock of your own or a pause holds them (`paceGalaxy`; unset: all of it). */
+  dayRate?: number;
   /** The sim's own time when `simRate` is set (R7); unused while it is unset. */
   simT: number;
   /**
@@ -273,10 +275,12 @@ export const TOP_SPEED = 140;
  * drawn close up by TERRAIN (as `TERRAIN.on` does for every state). `skySound`: SKY SOUND's readings in the meters (R1205-18), while the state's `skysound` knob is up.
  * `omega`: the small ways a galaxy of CYCLICAL OMEGA's differs (how you get about in it); unset, it is one if it was given
  * an atlas of its own, as only OMEGA's are.
+ *
+ * `now` (ONE WORLD CLOCK): the world time it begins at, in seconds: its orbits, its days and its weather (`cyclical/world-clock.ts`); nought unless given.
  */
 export type StarFeatures = { terrain?: boolean; skySound?: boolean; omega?: boolean };
 
-export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number; portrait?: Portrait | null };
+export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number; portrait?: Portrait | null; now?: number };
 
 /** Whether the camera flies (RUSH) rather than drifts. */
 export const rushMode = (values: Values): boolean => values.mode === 'rush';
@@ -301,7 +305,7 @@ export const GLOW_SWELL = 0.5;
 export const DRIFT_SWELL = 0.6;
 export const RUSH_SWELL = 0.25;
 
-/** The clock the planets turn and have their weather by: `clock`, less what the ground's slow time has held back. */
+/** World time as the days and the weather have it: `clock` (which always goes on), less what was held back or, time run back, taken back. */
 export const worldClock = (state: StarState): number => state.clock - state.heldClock;
 
 /** How fast a planet turns (radians a second of the world's clock). */

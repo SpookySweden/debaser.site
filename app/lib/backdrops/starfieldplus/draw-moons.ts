@@ -13,7 +13,7 @@ import { beaconed } from './draw-marks';
 import { heldCells, heldNo, layerRing, onRing } from './draw-orbits';
 import { MOST_DRAWN, type StarState, simTime } from './state';
 import { drawnAt } from './step-visit';
-import { moonGearOf, moonsIn, moonsOut, stretched } from './whereabouts';
+import { moonGearOf, moonsIn, moonsOut, slowed, stretched } from './whereabouts';
 
 /** The rails round one world, and its moons as cells while it is too small for them. */
 export function drawRails({
@@ -60,7 +60,7 @@ export function drawRails({
     if (moons) {
       for (const moon of planet.moons) {
         if (readable) {
-          onRing.m = moon.m0 + moon.n * (out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state));
+          onRing.m = moon.m0 + moon.n * (out > 0 ? simTime(state) * slowed(moon, planet, out) : simTime(state));
           onRing.e = moon.e;
           onRing.ink = planetColour(moon.tone * 0.3 + 0.55, k);
           onRing.light = Math.min(1, fade) * airy * Math.min(1, Math.max(0, ((moon.a + out) * moonScale * focal) / where.depth - 3) / ORBIT_FADE);
@@ -96,7 +96,7 @@ export function drawRails({
     const shown = moonHaloWeight(((planet.moons[planet.moons.length - 1].a + out) * moonScale * focal) / where.depth, k * 16 + p + 1);
     if (shown > 0.02) {
       for (const moon of planet.moons) {
-        placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
+        placeOnOrbit(moon, out > 0 ? simTime(state) * slowed(moon, planet, out) : simTime(state), moonAt);
         if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
         const mh = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
         project(camera, mh.x, mh.y, mh.z, w, h, haloAt);
@@ -163,7 +163,7 @@ export function drawMoons({
     moonNo += 1;
     if (drawn >= MOST_DRAWN) break;
     // (Farther out it goes round slower, as far things do: at its own rail's pace it would cross the sky several times as fast.)
-    placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
+    placeOnOrbit(moon, out > 0 ? simTime(state) * slowed(moon, planet, out) : simTime(state), moonAt);
     if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
     const mp = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
     project(camera, mp.x, mp.y, mp.z, w, h, where);
