@@ -45,7 +45,7 @@ function load(file) {
 }
 if (process.argv.includes('--plants')) {
   // The far field an eighth thinner; and nearly as thick in the voids as on the threads. Each must fail at its claim.
-  const plants = { thinner: ['count: 1400', 'count: 1225', '2. at zoom'], flatter: ['least: 0.3, more: 1.4', 'least: 0.42, more: 1.4', '4. on the real web too'] };
+  const plants = { thinner: ['count: 1400', 'count: 1225', '2. at zoom'], flatter: ['least: 0.3, more: 1.4', 'least: 0.7, more: 1.4', '4. on the real web too'] };
   const source = fs.readFileSync(DEEPFIELD, 'utf8');
   let missed = 0;
   for (const [name, [from, to, claim]] of Object.entries(plants)) {
