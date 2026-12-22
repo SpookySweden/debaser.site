@@ -321,7 +321,7 @@ async function drive(browser, moment) {
   await click('[data-sandbox-key="scenes"]');
   await page.fill('[data-scene-name]', 'slow');
   await click('[data-sandbox-key="scene-save"]');
-  await page.waitForFunction(() => /SAVED/.test(document.querySelector('[data-scene-word]')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => /^SAVED /.test(document.querySelector('[data-scene-word]')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
   await slider.fill(rung(86400));
   await sleep(500);
   const between = (await strip()).asked;
