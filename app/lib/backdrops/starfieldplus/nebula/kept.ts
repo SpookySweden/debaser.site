@@ -45,7 +45,7 @@ export const LEAST = 0.035;
  * THE MOST A CLOUD MAY DO TO A CELL, by how far you are from its middle (its own sizes): standing in it, `light` of a full ink and `hides` of what
  * is behind it, a faint veil; more the farther you draw off, and all of it from `to`, where it is a thing before you and not the air about you.
  */
-export const VEILED = { light: 0.3, hides: 0.5, from: 0.98, to: 2.3 };
+export const VEILED = { light: 0.3, hides: 0.5, from: 0.98, to: 2 };
 const drawnOff = (off: number): number => {
   const t = Math.max(0, Math.min(1, (off - VEILED.from) / (VEILED.to - VEILED.from)));
   return t * t * (3 - 2 * t);

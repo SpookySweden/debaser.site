@@ -21,6 +21,7 @@ const PLANTS = [
   ['a trail dimmed to black', 'draw-glow.ts', '    if (now === 0) {\n      if (r <= gr', '    if (false) {\n      if (r <= gr'],
   ['a faint streak over a bright cell darkens it', 'page.ts', '(PAGE.on && under !== 0 ? brighter(under, c) : c)', '(c)'],
   ['a faint sun a black speck on a bright cloud', 'draw-bodies.ts', 'laidOn(pixels[y * w + x], s.colour[n])', 's.colour[n]'],
+  ['the crowd of far stars black specks on a bright cloud', 'draw-bodies.ts', 'laidOn(pixels[dotAt[d]], dotCol[d])', 'dotCol[d]'],
   ['STARFIELDPLUS lit by it', 'draw-open.ts', 'PAGE.on = state.features.omega;', 'PAGE.on = true;'],
 ];
 if (process.argv.includes('--plants')) {

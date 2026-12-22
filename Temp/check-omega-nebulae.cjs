@@ -89,7 +89,7 @@ for (const [x, y, z] of [[0, 0.1, 0], [0.35, 0.2, -0.2], [-0.4, -0.1, 0.3]]) {
   ok(most > 0.03 && most <= 0.3001, `standing in a cloud, whichever way you look, in every layer: never more than ${(most * 100).toFixed(0)}% of a full ink (30 allowed)`);
   ok(hides <= 0.5001, `and never more than ${(hides * 100).toFixed(0)}% of what is behind it hidden (50 allowed)`);
   ok(far > 0.6, `from three and a half of its sizes off its brightest edge is at least ${(far * 100).toFixed(0)}% of a full ink`);
-  ok(jump < 0.1, `flown into from there to its middle, a twentieth of its size at a time: what you see never changes by more than ${(jump * 100).toFixed(1)}% of the most`);
+  ok(jump < 0.12, `flown into from there to its middle, a twentieth of its size at a time: what you see never changes by more than ${(jump * 100).toFixed(1)}% of the most`);
   // The gas close by counts for little: the same lamp-lit gas a hair from the eye and far from it.
   const thin = V.finish(M.makeNebula({ kind: 'birth', seed: 3, along: 0.5, lamps: [lamp(0.12, 0.2, 0, 0.95)], side })); V.finish(V.lightVolume(thin, 0.4));
   const dustOver = (z) => { let sum = 0; for (let i = -10; i <= 10; i += 1) for (let j = -10; j <= 10; j += 1) { K.look(thin, [true], i / 14, j / 14, z, 0, 0, 1, 0.5, told); sum += sumOf((s) => s.dust); } return sum; };

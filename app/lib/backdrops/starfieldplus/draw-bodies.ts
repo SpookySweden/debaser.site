@@ -204,13 +204,13 @@ export function drawBodies(f: AddBodies) {
       pixels[i] = glintOver[g] < 0 || pixels[i] === 0 ? glintCol[g] : mix(pixels[i], glintInk[g] || white, glintOver[g]);
     }
   };
-  // The handed dots (C6), as far as this depth: each covers what is behind it, as a satellite's light does.
+  // The handed dots (C6), as far as this depth: each is a light over what is behind it, as a satellite is, and darkens nothing (`page.ts`).
   let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black, rf, gearG) : 0;
   const handedTo = (depth: number) => {
     for (; handed > 0; handed -= 1) {
       const d = dotOrder[handed - 1];
       if (dotDepth[d] < depth) break;
-      pixels[dotAt[d]] = dotCol[d];
+      pixels[dotAt[d]] = laidOn(pixels[dotAt[d]], dotCol[d]);
     }
   };
   const bendAt = (k: number) => {
