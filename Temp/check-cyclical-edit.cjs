@@ -1941,6 +1941,20 @@ const sameNumbers = (a, b, what) => {
     assert.equal(numbersOf(k), made, '14g. RESET: as made');
     assert.equal(sky.sb.free.filter((f) => f.alive && f.part?.k === k).length, 0, '14g. and none of its bodies, nor a rewind\'s copies of them, left flying');
 
+    // A galaxy opened afresh on the same systems while one is loose here: as made there; and loose here still when come back to.
+    EL.editLive(live, sky, 'mass', rowOn(live, 'mass') * 3);
+    EL.editLive(live, sky, 'type', 'gas');
+    step(2);
+    const afresh = ST.newStars(env.w, env.h, { systems: sky.systems, holes: sky.holesBorn, span: sky.span, features: sky.features, atlas: null });
+    assert.equal(JSON.stringify([sky.systems[k], bodies[k], [...afresh.sb.off.slice(k * 3, k * 3 + 3)]]), made, '14g. a galaxy opened afresh: its systems as made, nothing of the other\'s');
+    ST.stepStars(afresh, v, env);
+    assert.equal(sky.systems[k].planets[p].loose, undefined, '14g. and its worlds on their rails');
+    step(1);
+    picture();
+    assert.ok(sky.systems[k].planets[p].loose !== undefined && drawnAs(k, p).bands > 0, '14g. the first one come back to: loose, and GAS, still');
+    EL.resetLive(live, sky);
+    assert.equal(numbersOf(k), made, '14g. and RESET there: as made');
+
     const sun = openOn(k, `s${k}`);
     EL.editLive(sun, sky, 'type', 'hole');
     step(3, () => EL.holdCamera(sun, sky));

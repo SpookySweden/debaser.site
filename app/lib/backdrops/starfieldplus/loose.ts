@@ -191,8 +191,24 @@ function dropLooks(state: StarState, k = -1): void {
 const sunAt: Vec = { x: 0, y: 0, z: 0 };
 const found = new Map<number, Map<string, Free>>();
 
+/** Per universe: the galaxy whose loose bodies its systems are written from. One galaxy opened afresh (a dive again, a scene loaded) shares its systems with the last. */
+const written = new WeakMap<readonly StarSystem[], StarState>();
+/** Galaxy `state`'s systems its own: what another galaxy's loose bodies had written on them put back (it writes them again when it is stepped again). */
+export function ownSystems(state: StarState): void {
+  const other = written.get(state.systems);
+  if (other === state) return;
+  written.set(state.systems, state);
+  if (other === undefined) return;
+  for (const k of [...(other.sb.loose?.keys() ?? [])]) dropLoose(other, k);
+  for (const one of looked.get(other.sb)?.values() ?? []) {
+    one.back();
+    one.set.clear();
+  }
+}
+
 /** Every system off its rails written from where its bodies are now: after each step, and as soon as one is set loose. */
 export function settleLoose(state: StarState): void {
+  ownSystems(state);
   const { sb, systems } = state;
   found.clear();
   for (const f of sb.free) {

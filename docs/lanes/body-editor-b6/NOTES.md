@@ -49,6 +49,7 @@ made a hole, gone dark or fallen into something leaves its worlds as plain balls
 - SIZE with DENSITY held changes the mass by the cube. HOLD MASS for a change of looks only.
 - A sun at x2 loosens 304 of 319 one-sun systems, and worlds then fall in. As before.
 - A loose sun goes on swallowing what falls in, so its MASS can creep up after AS MADE; it is then marked, truthfully.
+- In the RAINBOW and NIGROSINE colour sets a sun's colour is dealt by its heat, so it changes hue as its MASS is dragged, off its rails as on them. In TRUE COLOUR it goes red to blue.
 - [ + ] pressed many times very fast can lose a press or two: each press adds a tenth to the last number the sky sent back.
 
 ## Files outside the brief's list
@@ -57,3 +58,16 @@ each in `draw-open`, `draw-behind`, `draw-gas`, `draw-dust`, `flights`, `step-fl
 
 ## Time this
 A sun's MASS dragged up and down with its system in sight, DOT SIZE 4. And a world's, at the world. Not judged here.
+
+## The review
+A helper with fresh eyes: two must-fix and three should-fix, all mended; asked again, one more must-fix and one should-fix, both mended, each with a claim and a plant.
+Mending them turned up three more, mended the same way: RESET after a sun had been a hole put it where it had drifted; RESET straight after a rewind left copies flying; a galaxy
+opened afresh showed the last one's loose system.
+
+## Proof
+- `check-cyclical-edit.cjs`: all held, sections 13a2, 14a to 14g new. PLANTS
+- DRIVE
+- `same-sky.cjs` against `main`: 25 of 27 scenes the same, STARFIELDPLUS's among them. `edit` differs by the card's words. `ground` differs only in what the pointer names (the hidden sun):
+  with that one mend taken out it is the same, and every picture is cell for cell the same with it.
+- Build, typecheck, lint, tokens: passed. CHECKS
+- **Not proved:** speed; how it looks to Luke; anything on the live site; FATED crashes in a system off its rails (they leave such a system alone, read in the code).

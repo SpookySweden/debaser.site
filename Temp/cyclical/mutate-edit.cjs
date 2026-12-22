@@ -136,6 +136,7 @@ const PLANTS = [
   { file: 'loose', name: 'REVIEW: a rewind between two edits off the rails keeps the later look', from: 'if (worlds.every((look, p) => set.get(p) === look)) return;', to: 'if (worlds.every((look, p) => look === undefined || set.has(p))) return;' },
   { file: 'live', name: 'REVIEW: a card shut takes the camera back when opened', from: '    live.hold = live.visit = live.seen = null;\n    if', to: '    if' },
   { file: 'live', name: "REVIEW: RESET leaves a rewind's copies flying", from: '  for (const f of sb.free) if (f.part?.k === live.k) f.alive = false;\n', to: '' },
+  { file: 'loose', name: "REVIEW: a loose system leaks into a galaxy opened afresh", from: '  if (other === undefined) return;\n', to: '  if (true) return;\n' },
   { file: 'live', name: 'REVIEW: a loaded scene has no card for its worlds', from: '  if (live === undefined) return fromParts(galaxy, k);', to: '  if (live === undefined) return null;' },
   { file: 'live', name: "REVIEW: a loaded system's made numbers read off its rails", from: '  dropLoose(galaxy, k);\n  const es', to: '  const es' },
   { file: 'model', name: 'REVIEW: ICE pressed by hand says nothing', from: "parts.push(`MADE OF ${b.type === 'ice' ? 'ICE' : 'ROCK'}`);", to: 'void 0;' },
