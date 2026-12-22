@@ -65,16 +65,16 @@ All twenty together, and in brackets the spread: the lowest village, the middle 
 
 | | Before | Fields only | Fields and dried fruit (as it is now) |
 |---|---|---|---|
-| People after 1 year (from 152) | 78 (2, 4, 6) | 133 (3, 7, 14) | **159** (3, 8, 14) |
-| after 2 years | 72 (2, 4, 5) | 102 (3, 4, 13) | **131** (3, 6, 15) |
-| after 3 years | 68 (2, 3, 5) | 82 (2, 4, 8) | **81** (2, 4, 7) |
-| Starved | 244 (10, 12, 15) | 199 (1, 10, 18) | **190** (1, 8, 23) |
-| Died of crowding | 11 (0, 0, 2) | 98 (1, 5, 14) | **86** (0, 4, 11) |
-| Born | 33 (1, 2, 3) | 50 (1, 2, 5) | **52** (1, 2, 6) |
-| Strangers who came in | 141 (5, 7, 11) | 181 (3, 9, 19) | **154** (0, 7, 19) |
+| People after 1 year (from 152) | 78 (2, 4, 6) | 134 (3, 7, 14) | **158** (3, 8, 14) |
+| after 2 years | 72 (2, 4, 5) | 102 (3, 4, 13) | **123** (3, 6, 15) |
+| after 3 years | 68 (2, 3, 5) | 83 (2, 4, 9) | **92** (2, 5, 12) |
+| Starved | 244 (10, 12, 15) | 199 (1, 10, 18) | **184** (1, 8, 23) |
+| Died of crowding | 11 (0, 0, 2) | 100 (1, 5, 14) | **89** (0, 4, 13) |
+| Born | 33 (1, 2, 3) | 51 (1, 2, 5) | **51** (1, 2, 6) |
+| Strangers who came in | 141 (5, 7, 11) | 183 (3, 9, 19) | **163** (0, 7, 19) |
 | Days of food at midwinter, year 1 | 0 | (0, 15, 71) | **(0, 24, 92)** |
-| year 2 | 0 | (0, 6, 87) | **(0, 15, 69)** |
-| year 3 | 0 | (0, 0, 66) | **(0, 3, 46)** |
+| year 2 | 0 | (0, 5, 87) | **(0, 14, 69)** |
+| year 3 | 0 | (0, 0, 46) | **(0, 3, 107)** |
 
 Days of food count the seed too, which most won't eat until they are nearly dead.
 
@@ -82,29 +82,31 @@ Days of food count the seed too, which most won't eat until they are nearly dead
 
 **Read it with these three things in mind:**
 - **"Starved" fell less than it looks like it should, and "crowding" hides some hunger.** The game counts a place as crowded when it has
-  little food, so in winter those two are nearly the same death. Together they went from 255 to 276. But many more people were
+  little food, so in winter those two are nearly the same death. Together they went from 255 to 273. But many more people were
   alive to die: for each year somebody lived there, the chance of either fell by about a third (roughly; it's worked out from the
   year-end numbers).
-- **The gain is real for two years and mostly gone by the third.** After three years there are 81 people against 68.
-- **They still live on strangers.** 154 came in for 52 born. That fault is smaller, not mended.
+- **The gain is real for two years and mostly gone by the third.** After three years there are 92 people against
+  68, and that last number is shaky: one small mend near the end, which touched four villages, moved it from 81 to 92, because
+  village 6 ended with 12 people instead of 4.
+- **They still live on strangers.** 163 came in for 51 born. That fault is smaller, not mended.
 
 ## What still starves them
 | Where they stood the day before | Starved | Crowding |
 |---|---|---|
-| Their store was empty, with a crop in the ground | 92 | 30 |
-| Their store was empty, and nothing was sown | 81 | 14 |
-| Sitting beside the seed corn | 16 | 35 |
-| They had no store to eat from | 1 | 2 |
-| There was food in their store | 0 | 5 |
+| Their store was empty, with a crop in the ground | 90 | 32 |
+| Their store was empty, and nothing was sown | 76 | 12 |
+| Sitting beside the seed corn | 17 | 40 |
+| They had no store to eat from | 1 | 1 |
+| There was food in their store | 0 | 4 |
 
 1. **The lean season is longer than the store.** The middle village has 24 days of food in mid-January, and the bushes give next to
    nothing until March or April. Nearly all of the deaths fall from November to March.
 2. **The seed gets eaten.** One bad winter eats next year's field, and the next year is worse. In all twenty together the crops of the
-   second year took 33,500 measures of seed, and those of the third 10,600.
+   second year took 31,600 measures of seed, and those of the third 12,200.
 3. **Plenty draws people in.** A good harvest makes a place look rich, strangers come, and the same store has more mouths by winter. Of
-   those who died, 94 had come in within the year before. In the hot villages, where grain ripens all year, it goes furthest: village 15 went
+   those who died, 99 had come in within the year before. In the hot villages, where grain ripens all year, it goes furthest: village 15 went
    from 7 people to 23, and then down to 2.
-4. **Weather.** 92 harvests came in under three for one, mostly from drought or standing water.
+4. **Weather.** 81 harvests came in under three for one, mostly from drought or standing water.
 
 Nothing was added to stop any of this.
 
