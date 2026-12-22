@@ -1,0 +1,117 @@
+/**
+ * RUNS (app/lib/backdrops/starfieldplus/closeup.ts `RUN`): on a banded planet far bigger than the screen eight cells are filled at once where nothing can change
+ * between them. That is for speed alone, so:
+ *   1. with runs and without, every picture is the same, cell for cell: 1,500 banded planets of 200 cells across its radius and up, at every light, tilt, turn,
+ *      cap, air and number of bands, under one sun and two;
+ *   2. and it is worth it: riding low over a gas giant most of its day side is filled that way (a margin made too wide once left 1 in 100, and nothing said so).
+ * `--plants`: each fault of the list is put in and must be caught, at the claim it is about.
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const ts = require('typescript');
+
+const DIR = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus');
+const PLANTS = {
+  'no-room-for-the-day': [1, 'const day = 0.12 + (two === undefined ? 0 : two.cut1) + light;', 'const day = 0.05;'],
+  'a-second-sun-forgotten': [1, '(two === undefined ? 0 : two.cut1)', '0'],
+  'into-the-haze': [1, 'const whole = Math.min(1 - 1e-6, inside);', 'const whole = 1 - 1e-6;'],
+  'twilight-as-night': [1, 'const nightFrom = -0.12 - thick * 1.2;', 'const nightFrom = -0.12;'],
+  'over-a-row-of-the-map': [1, 'if (along !== ALONG[asinAt(-high)]) return 0;', ''],
+  'over-a-column': [1, 'if (column !== Math.floor(Math.max(ua, ub) + aside)) return 0;', ''],
+  'edges-not-dithered': [1, 'if (f > 0.14 && g < 0.86) runEven', 'if (f > 0 && g < 1) runEven'],
+  'room-as-at-the-rim': [2, 'capStep[Math.min(CAP_BINS, ((Math.max(a.d2, b.d2) * CAP_BINS) | 0) + 1)]', 'capStep[CAP_BINS]'],
+};
+if (process.argv.includes('--plants')) {
+  let bad = 0;
+  for (const [name, [claim]] of Object.entries(PLANTS)) {
+    const run = spawnSync(process.execPath, [__filename], { encoding: 'utf8', env: { ...process.env, RUNS_PLANT: name } });
+    const said = (run.stderr.match(/AssertionError[^\n]*?: (\d+: [^\n]*)/) ?? [])[1] ?? '';
+    const caught = run.status !== 0 && said.startsWith(`${claim}: `);
+    if (!caught) bad += 1;
+    console.log(`${caught ? 'caught' : 'MISSED'} ${name}: ${said.slice(0, 160) || run.stderr.slice(0, 300) || 'no claim failed'}`);
+  }
+  process.exit(bad === 0 ? 0 : 1);
+}
+const cache = new Map();
+function load(file) {
+  if (cache.has(file)) return cache.get(file).exports;
+  let code = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  if (file.endsWith('closeup.ts')) {
+    const plant = PLANTS[process.env.RUNS_PLANT];
+    if (plant !== undefined) {
+      assert.equal(code.split(plant[1]).length, 2, `the plant finds its line once: ${plant[1]}`);
+      code = code.replace(plant[1], () => plant[2]);
+    }
+  }
+  const mod = { exports: {} };
+  cache.set(file, mod);
+  const js = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function('module', 'exports', 'require', js)(mod, mod.exports, (spec) => {
+    if (!spec.startsWith('.')) return require(spec);
+    const base = path.resolve(path.dirname(file), spec);
+    return load([`${base}.ts`, path.join(base, 'index.ts')].find((f) => fs.existsSync(f)));
+  });
+  return mod.exports;
+}
+const C = load(path.join(DIR, 'closeup.ts'));
+let x = 777;
+const rnd = () => { x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff; return x / 0x7fffffff; };
+const way = () => { const v = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]; const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+const [w, h] = [200, 90];
+const FROM = C.RUN.from;
+/** Every tone its own ink, so that no two can be taken for each other. */
+const [COLOUR, NIGHT, WHITE] = [0xff4080c0, 0xff301005, 0xfff0ffe0];
+
+let [cells, planets] = [0, 0];
+for (let n = 0; n < 1500; n += 1) {
+  const r = FROM + rnd() ** 2 * 2600;
+  // (Some of its face on the screen: from its very middle out to its edge.)
+  const [off, round] = [Math.sqrt(rnd()) * r, rnd() * Math.PI * 2];
+  const [cx, cy] = [w / 2 + off * Math.cos(round), h / 2 + off * Math.sin(round)];
+  const [light, second, a, b] = [way(), way(), way(), way()];
+  const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const q = b.map((v, i) => v - a[i] * dot);
+  const ql = Math.hypot(...q) || 1;
+  const u = q.map((v) => v / ql);
+  const frame = Float32Array.from([...a, ...u, a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]]);
+  const cap = rnd() < 0.7 ? 0.05 + rnd() * 1.45 : Math.PI / 2;
+  const two = rnd() < 0.3 ? { x: second[0], y: second[1], z: second[2], cut1: rnd() * 0.4, cut2: rnd() * 0.4 } : undefined;
+  const [bands, air] = [1 + Math.floor(rnd() * 14), rnd() < 0.75 ? 0.008 + rnd() * 0.06 : 0];
+  const [spin, which] = [rnd() * 4000 - 2000, Math.floor(rnd() * 4000)];
+  const [plain, runs] = [Infinity, FROM].map((from) => {
+    C.RUN.from = from;
+    const px = new Uint32Array(w * h);
+    C.bandedDisc(px, w, h, cx, cy, r, ...light, COLOUR, NIGHT, bands, 0.3, spin, which, WHITE, air, cap, frame, two);
+    return px;
+  });
+  C.RUN.from = FROM;
+  let differ = 0;
+  for (let i = 0; i < plain.length; i += 1) { if (plain[i] !== runs[i]) differ += 1; if (plain[i] !== 0) cells += 1; }
+  planets += 1;
+  assert.equal(differ, 0, `1: planet ${n} (radius ${r.toFixed(0)}, cap ${cap.toFixed(2)}, air ${air.toFixed(3)}, ${bands} bands, ${two === undefined ? 'one sun' : 'two suns'}): ${differ} cells are not what they are one by one`);
+}
+assert.ok(cells > planets * 4000, `1: planets were looked at (${cells} cells)`);
+console.log(`  ok  ${planets} planets, ${cells} cells: the same with runs and without`);
+
+// Riding: the numbers of the view low over a gas giant (galaxy 1, sun 0, planet 1), by day. How much of it is filled at once shows in how seldom a cell is asked alone.
+{
+  const [W, H] = [600, 323];
+  const [cx, cy, r, cap, air] = [300, 1071, 938.65, 0.338, 0.017];
+  const frame = Float32Array.from([0.96, 0, 0.28, 0, 1, 0, -0.28, 0, 0.96]);
+  const asked = (cellsARun) => {
+    // (Every cell worked out alone reads the frame's fourth number once, and so does each end of a run.)
+    let reads = 0;
+    const counted = new Proxy(frame, { get: (of, key) => { if (key === '3') reads += 1; return of[key]; } });
+    C.RUN.from = cellsARun ? FROM : Infinity;
+    C.bandedDisc(new Uint32Array(W * H), W, H, cx, cy, r, 0.98, -0.11, -0.15, COLOUR, NIGHT, 4, 0.2, 40, 2, WHITE, air, cap, counted, undefined);
+    C.RUN.from = FROM;
+    return reads;
+  };
+  const [alone, runs] = [asked(false), asked(true)];
+  assert.ok(alone > 40000, `2: the planet fills much of the screen by day (${alone} cells asked)`);
+  assert.ok(runs < alone * 0.6, `2: runs spare ${(100 - (runs / alone) * 100).toFixed(0)}% of the asking (${runs} of ${alone} left), less than they are for`);
+  console.log(`  ok  low over a gas giant ${(100 - (runs / alone) * 100).toFixed(0)}% of the asking is spared`);
+}
+console.log('check-starfieldplus-runs: 2 claims hold');
