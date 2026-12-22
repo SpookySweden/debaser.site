@@ -17,6 +17,12 @@ const { findChrome } = require('./browser.cjs');
 
 const args = process.argv.slice(2);
 const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3362';
+// `--luke`: his screen, 1920 x 1080 at 80% zoom (2400 x 1350 CSS pixels less the browser's own bars: 2400 x 1290, ratio 0.8).
+const LUKE = args.includes('--luke');
+const WIDTH = LUKE ? 2400 : 1366;
+const HEIGHT = LUKE ? 1290 : 900;
+const EDGE_X = Math.round(WIDTH / 2);
+const EDGE_Y = HEIGHT - 1;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
 const pass = (what) => {
@@ -54,7 +60,7 @@ async function dismissAsks(page) {
   assert.ok(executablePath, 'no Chrome on this machine');
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
-    const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: LUKE ? 0.8 : 1 });
     await context.route(/supabase\.(co|in)|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage();
     const errors = [];
@@ -92,7 +98,7 @@ async function dismissAsks(page) {
     pass(`pressed: up while the pointer is there; the pointer gone, dock ${now.bar === null ? '' : 'and bar '}unseen and unpressable, reserves 0`);
 
     console.log('3. THE BOTTOM EDGE');
-    await page.mouse.move(683, 899);
+    await page.mouse.move(EDGE_X, EDGE_Y);
     await sleep(250);
     assert.equal((await state(page)).up, false, 'not at once: the pointer has to rest there');
     await sleep(600);
@@ -107,14 +113,14 @@ async function dismissAsks(page) {
     await page.mouse.move(600, 300);
     await sleep(1100);
     assert.equal((await state(page)).up, false, 'the pointer off them: gone again');
-    await page.mouse.move(683, 899);
+    await page.mouse.move(EDGE_X, EDGE_Y);
     await sleep(150);
     await page.mouse.move(600, 300);
     await sleep(700);
     assert.equal((await state(page)).up, false, 'a quick pass over the edge brings nothing up');
     pass('off them they go again; a quick pass over the edge brings nothing');
     // Up, the pointer on a dock tile keeps it, and the tile takes its press.
-    await page.mouse.move(683, 899);
+    await page.mouse.move(EDGE_X, EDGE_Y);
     await sleep(800);
     const tile = await page.locator('[data-dock-key="modules"]').boundingBox();
     await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2, { steps: 6 });
@@ -151,21 +157,62 @@ async function dismissAsks(page) {
     assert.equal((await state(page)).up, false);
 
     console.log('6. FULLSCREEN');
+    // The whole site fullscreen, as the installed app enters it on the first press (installed-fullscreen.ts): the foot still
+    // rises (Luke, 2026-12-22: "the module bar doesnt seem to come back when hovering at the bottom of the screen").
     await page.mouse.click(600, 300);
-    const full = await page.evaluate(() => document.documentElement.requestFullscreen().then(() => true, () => false));
-    if (full) {
-      await page.mouse.move(683, 899);
-      await sleep(900);
-      assert.equal((await state(page)).up, false, 'fullscreen: the bottom edge brings nothing up');
-      await page.evaluate(() => document.exitFullscreen());
-      await sleep(300);
-      pass('while something is fullscreen, resting on the bottom edge brings nothing up');
-    } else console.log('  --  NOT PROVED: this browser refused fullscreen to the drive');
+    assert.equal(await page.evaluate(() => document.documentElement.requestFullscreen().then(() => true, () => false)), true, 'the browser lets the drive put the site fullscreen');
+    await sleep(300);
     await page.mouse.move(600, 300);
-    await sleep(700);
+    await sleep(900);
+    assert.equal((await state(page)).up, false);
+    await page.mouse.move(EDGE_X, EDGE_Y);
+    await sleep(900);
+    now = await state(page);
+    assert.equal(now.up, true, 'the whole site fullscreen: resting on the bottom edge still brings them up');
+    assert.equal(now.dock.opacity, '1');
+    pass('the whole site fullscreen (the installed app): resting on the bottom edge brings them up');
+    await page.mouse.move(600, 300);
+    await sleep(1100);
+    assert.equal((await state(page)).up, false, 'and they go again');
+    // A picture fullscreen on top of it (a room's stage, a player): the edge is its own bar's, nothing rises.
+    await page.mouse.click(600, 300);
+    assert.equal(await page.evaluate(() => {
+      const box = document.createElement('div');
+      box.setAttribute('data-drive-picture', '');
+      document.body.append(box);
+      return box.requestFullscreen().then(() => true, () => false);
+    }), true, 'the browser lets the drive put a box fullscreen');
+    await sleep(300);
+    await page.mouse.move(EDGE_X, EDGE_Y);
+    await sleep(900);
+    assert.equal((await state(page)).up, false, 'a picture fullscreen: the bottom edge brings nothing up');
+    pass('a picture fullscreen on top of the site: resting on the bottom edge brings nothing up');
+    // Back out of the picture to the still-fullscreen site: it rises again.
+    await page.mouse.move(600, 300);
+    await page.evaluate(() => document.exitFullscreen());
+    await sleep(400);
+    assert.equal(await page.evaluate(() => document.fullscreenElement === document.documentElement), true, 'back on the fullscreen site');
+    await page.evaluate(() => document.querySelector('[data-drive-picture]').remove());
+    await page.mouse.move(EDGE_X, EDGE_Y);
+    await sleep(900);
+    assert.equal((await state(page)).up, true, 'out of the picture, the site still fullscreen: it rises again');
+    pass('out of the picture, back on the fullscreen site: it rises again');
+    await page.mouse.move(600, 300);
+    await page.evaluate(() => document.exitFullscreen());
+    await sleep(1100);
+    assert.equal((await state(page)).up, false);
+    // The edge is easy to hit: the bottom 5 pixels of the screen all feel the pointer (about 4 on a screen zoomed to 80%).
+    for (const up of [1, 3, 5]) {
+      await page.mouse.move(EDGE_X, HEIGHT - up);
+      await sleep(900);
+      assert.equal((await state(page)).up, true, `${up} px above the bottom edge still brings them up`);
+      await page.mouse.move(600, 300);
+      await sleep(1100);
+    }
+    pass('1, 3 and 5 px above the bottom edge all bring them up');
 
     console.log('7. THE ARROW STAYS');
-    await page.mouse.move(683, 899);
+    await page.mouse.move(EDGE_X, EDGE_Y);
     await sleep(800);
     await page.locator('[data-dock-hide]').click();
     await sleep(300);
