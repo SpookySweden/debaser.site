@@ -21,3 +21,10 @@ SAY WITH THEM how a visitor comes across one in an ordinary galaxy. Known: a cli
 # Learnt the hard way
 - Many checks plant faults by exact source text: `const next = ...`, `const gx = ...`, `const deck = ...` in globe.ts and planet.ts must stay word for word.
 - Fleet logs with the same first 60 letters overwrite each other: start each command with its own `echo NAME &&`. `--keep` files come down with `gh run download <run>`.
+
+# LUKE'S ANSWER, 2026-12-22 (it wins over what stands above)
+Shown the four pictures and asked "Can the brighter land go live, with snow kept a little softer than white?", he chose: "Yes, softer snow".
+- The mend ships as pictured, for land, orbit and the other backgrounds, SAND's oil too.
+- SNOW is held a little below white, because he has poor eyesight and picture 3's ground is nearly a flat white screen. Close up most (about 0.8 of white's light), less from orbit, where snow should still read as white beside clouds. Hold it by a slightly deeper, cooler tone and not by plain dimming, which goes grey (that is today's fault). Its lit and shaded sides must be easy to tell apart.
+- A claim in the check: sunlit snow filling the screen near the ground stays under that light. Seen red without it.
+- One more pair of pictures of the snow, near and from orbit, in this folder. He needn't be asked again: the coordinator looks and ships.

@@ -53,6 +53,7 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const path = require('node:path');
+const ON_SERVER = require('node:os').hostname().toUpperCase() === 'SERVER'; // no speed verdict on SERVER (Luke, 2026-12-22)
 
 // CYCLICAL_DIVE_OUT: only for the plants (Temp/cyclical/mutate-dive.cjs), never set by `npm run checks`.
 const OUT = path.join(process.env.CYCLICAL_DIVE_OUT || path.join(__dirname, 'cyclical-dive-out'), 'backdrops');
@@ -917,7 +918,7 @@ const rolledOut = (state, values, env, most = 80) => {
   const p95 = sorted[Math.floor(sorted.length * 0.95)];
   console.log(`  hand-over at ${W} x ${H} cells: median ${sorted[Math.floor(sorted.length / 2)].toFixed(2)} ms, 95th ${p95.toFixed(2)} ms, worst ${sorted.at(-1).toFixed(2)} ms`);
   // CYCLICAL_SPEED=off (a run beside other work, when the claims are wanted and not the speed): said, not held.
-  if (process.env.CYCLICAL_SPEED === 'off') console.log('  SPEED NOT HELD (CYCLICAL_SPEED=off)');
+  if (process.env.CYCLICAL_SPEED === 'off' || ON_SERVER) console.log(`  SPEED NOT HELD (${ON_SERVER ? 'never measured on SERVER' : 'CYCLICAL_SPEED=off'})`);
   else ok(p95 < 12, `the hand-over's frames inside 12 ms (95th ${p95.toFixed(2)} ms)`);
 }
 
@@ -2669,7 +2670,7 @@ const rolledOut = (state, values, env, most = 80) => {
     console.log(`  ${what} at ${HW} x ${HH}: median ${t.median.toFixed(2)} ms, 95th ${t.p95.toFixed(2)} ms`);
     // (The court is round the giant hole, which fills the view there: OMEGA GRAND, 2026-12-11.)
     const [middle, most] = what === 'the court' ? [17, 22] : [8, 12];
-    if (process.env.CYCLICAL_SPEED !== 'off') ok(t.median < middle && t.p95 < most, `a galaxy frame at ${what} inside ${middle} / ${most} ms (median ${t.median.toFixed(2)}, 95th ${t.p95.toFixed(2)})`);
+    if (process.env.CYCLICAL_SPEED !== 'off' && !ON_SERVER) ok(t.median < middle && t.p95 < most, `a galaxy frame at ${what} inside ${middle} / ${most} ms (median ${t.median.toFixed(2)}, 95th ${t.p95.toFixed(2)})`);
   }
 }
 

@@ -20,7 +20,7 @@
  *  13. SWITCHED IS THE SAME AS COME IN: on the web, near enough to see the far light, a layer switched to is cell for cell the one there from the start
  *      (nothing kept from the layer before shows); the far galaxies bent round the web have each layer's colours, in the same places.
  *  14. WEIGHT, the web: the map is laid a slice a picture, slides with a hand at once, and thicker is never darker; no light from the far galaxies is in it. On a world's
- *      ground the horizon stays where it is.
+ *      ground the horizon stays where it is, and its wind is heard. The opening and the end are on the map's own scale; your own hole is on it.
  * The old picture itself is held against main by `Temp/SPLIT-OMEGA/same-sky.cjs`; here switched off is held against never switched on.
  * Run: node Temp/check-omega-seeing.cjs (the clean run, then each plant: it must turn its own claim red).
  */
@@ -207,7 +207,7 @@ function claimsOf(L) {
     const px = new Uint32Array(ww * wh);
     let ticks = 0;
     Q.SLICE.now = () => (ticks += 1);
-    const lookAt = (v = view) => { px.fill(0); Q.weighWeb(px, ww, wh, v, 2, cycle, rails, palette, 0, 1, () => {}); return px.join(); };
+    const lookAt = (v = view) => { px.fill(0); Q.weighWeb(px, ww, wh, v, 2, cycle, rails, palette, 0, 1, false, () => {}); return px.join(); };
     const first = lookAt();
     let laid = 1;
     let now = first;
@@ -227,6 +227,25 @@ function claimsOf(L) {
     let of = 0;
     for (let y = 0; y < wh; y += 1) for (let x = 0; x < ww - 20; x += 1) { if (px[y * ww + x + 20] === 0 && moved[y * ww + x] === 0) continue; of += 1; if ((px[y * ww + x + 20] === 0) === (moved[y * ww + x] === 0)) same += 1; }
     claim(14, `a hand that slides the web slides the map at once (${(same / of).toFixed(2)} of it where it should be)`, same / of > 0.85);
+    // Over the universe's edge (its places go round): the map goes with the view, and is not a whole universe behind.
+    const edge = { ...view, cx: 2 / view.s, s: view.s * 2 };
+    // (Twice: the first may only end what was begun for another view.)
+    Q.SLICE.now = () => 0;
+    lookAt(edge);
+    lookAt(edge);
+    Q.SLICE.now = () => (ticks += 100);
+    const before = Uint32Array.from(px);
+    px.fill(0);
+    lookAt({ ...edge, cx: RR.W - 1 / edge.s });
+    const lit = (c) => c.reduce((n, one) => n + (one !== 0 ? 1 : 0), 0);
+    claim(14, `sliding over the universe's edge keeps the map (${lit(before)} cells, then ${lit(px)})`, lit(before) > 300 && lit(px) > lit(before) * 0.7);
+    // Motion off, there is one picture: the map is whole in it.
+    Q.SLICE.now = () => (ticks += 100);
+    const only = RR.makeCycle(RR.CYCLICAL_SEED, 3, { detail: 'low' });
+    const onlyRails = RR.advance(only, RR.newState(only), 0.4);
+    px.fill(0);
+    Q.weighWeb(px, ww, wh, view, 2, only, onlyRails, palette, 0, 1, true, () => {});
+    claim(14, 'motion off: the one picture has the whole map', px.join() === now);
     const inks = Q.weightInks(palette, 0);
     claim(14, 'thicker is never darker', inks.every((c, n) => n === 0 || lum(c) >= lum(inks[n - 1]) - 1));
   }
@@ -264,6 +283,15 @@ function pictured(L, scene) {
     // (The map is laid a slice a picture: drawn till it stands, then with and without them.)
     draw('weight', 200);
     claim(14, 'WEIGHT has no light from the far galaxies in it', alone('weight').at.length === 0);
+    // Your own black hole is on it (POINTER's BLACK HOLE).
+    draw('weight', 60);
+    const unheld = Uint32Array.from(p.pixels);
+    const { cam } = c.root;
+    c.root.pokes.push({ kind: 'hole', x: cam.x, y: cam.y, at: S.CYCLICAL_CLOCK.now() - 4000 });
+    const held = draw('weight');
+    c.root.pokes.length = 0;
+    const mid = (p.env.h >> 1) * w + (w >> 1);
+    claim(14, 'your own black hole is on the map, where you put it', held.some((one, i) => one !== unheld[i]) && held[mid] === Math.max(...held));
     // One step, so nothing but the layer differs: switched to from another, against come to after everything kept was let go.
     const fresh = (layer) => { const { w: ww, h: hh } = p.env; const was = p.pixels; const other = new Uint32Array((ww - 8) * hh); for (let k = 0; k < 3; k += 1) O.omegaEngine.render(p.state, { ...p.v, layer }, other, palette, { ...p.env, w: ww - 8 }); p.pixels = was; return draw(layer); };
     for (const [from, to] of [['natural', 'gases'], ['gases', 'heat'], ['heat', 'natural'], ['weight', 'natural']]) {
@@ -273,6 +301,24 @@ function pictured(L, scene) {
       let off = 0;
       for (let i = 0; i < own.length; i += 1) if (own[i] !== switched[i]) off += 1;
       claim(13, `${from} to ${to}: as if it had been ${to} all along (${off} cells off, of ${w} across)`, off === 0);
+    }
+    return out;
+  }
+  if (scene === 'ends') {
+    const O = L.of('cyclical/dive.ts');
+    const tones = new Set([...L.of('seeing/weigh-web.ts').weightInks(palette, E.pixel(0, 0, 0)), 0, E.pixel(0, 0, 0)]);
+    for (const [at, what] of [[0.02, 'the opening'], [0.065, 'as the map comes over it'], [0.95, 'as it all shrinks'], [0.99, 'the last pinch']]) {
+      const p = omega(L, { colours: 'true', at }, { into: false });
+      p.run(4, 99);
+      const draw = (layer) => { p.state.passage = undefined; for (let k = 0; k < 6; k += 1) O.omegaEngine.render(p.state, { ...p.v, layer }, p.pixels, palette, p.env); return Uint32Array.from(p.pixels); };
+      const natural = draw('natural');
+      const weight = draw('weight');
+      const lit = weight.reduce((n, one) => n + ((one & 0xffffff) !== 0 ? 1 : 0), 0);
+      // (HOME's own ring and name on the map are a mark, not light: the same cell for cell in both, close together.)
+      const alike = [...weight.keys()].filter((i) => !tones.has(weight[i]) && weight[i] === natural[i]);
+      const HOME_MARK = () => alike.length < 300;
+      const other = weight.reduce((n, one, i) => n + (tones.has(one) || (one === natural[i] && HOME_MARK(i)) ? 0 : 1), 0);
+      claim(14, `${what} (${at} of the cycle): there, and in WEIGHT's own inks alone (${lit} cells, ${other} of others)`, lit > 20 && other === 0 && natural.some((one) => !tones.has(one)));
     }
     return out;
   }
@@ -309,6 +355,10 @@ function pictured(L, scene) {
     const horizon = (layer) => { draw(layer); const { w, h } = p.env; return [0.2, 0.5, 0.8].map((a) => { const row = (y) => { let sum = 0; for (let x = Math.floor(w * a); x < w * a + 8; x += 1) sum += lum(p.pixels[y * w + x]); return sum; }; let [at, most] = [0, -1]; for (let y = 3; y < h - 3; y += 1) { const step = Math.abs(row(y + 2) + row(y + 1) - row(y - 1) - row(y - 2)); if (step > most) [at, most] = [y, step]; } return at; }); };
     const [warm, heavy] = ['heat', 'weight'].map(horizon);
     claim(14, `on its ground WEIGHT has the horizon where HEAT has it (rows ${warm.join(', ')} and ${heavy.join(', ')} of ${p.env.h})`, warm[1] > 5 && warm.every((y, n) => Math.abs(y - heavy[n]) <= 3));
+    // What you hear of its air is what you hear, whatever you look through.
+    const hears = (layer) => { draw(layer); const { air, wind, storm } = g.hear; return JSON.stringify([air, wind, storm]); };
+    const heard = ['natural', 'weight'].map(hears);
+    claim(14, `down in its air WEIGHT sounds as NATURAL does (${heard.join(' and ')})`, heard[0] === heard[1] && g.hear.air > 0.1);
     return out;
   }
   if (scene === 'web') {
@@ -360,6 +410,30 @@ function pictured(L, scene) {
     const skies = [undefined, 'natural', 'gases', 'heat', undefined].map(skyIs);
     const inksOf = (sky) => sky.map((g) => g.ink).join();
     claim(7, `the ${skies[0].length} galaxies about you take each layer's inks, not the one you came in with, and give them back`, skies[0].length > 20 && inksOf(skies[2]) !== inksOf(skies[1]) && inksOf(skies[3]) !== inksOf(skies[1]) && inksOf(skies[3]) !== inksOf(skies[2]) && inksOf(skies[4]) === inksOf(skies[0]) && skies.every((sky) => sky.map((g) => g.at).join() === skies[0].map((g) => g.at).join()));
+    // WHOLE, the chart of the universe (`cyclical/survey.ts`), from inside this galaxy: looked at another way there, the picture of the way back is of that way.
+    {
+      const V = L.of('cyclical/survey.ts');
+      const shown = (layer) => { const v = { ...p.v, layer, colours: 'true' }; V.surveyEngine.render(p.state, v, p.pixels, palette, p.env); return Buffer.from(Uint32Array.from(p.pixels).buffer); };
+      const go = (n) => { for (let k = 0; k < n; k += 1) { L.tick(16); V.surveyEngine.step(p.state, p.v, p.env); } };
+      const taken = [];
+      const { render } = O.omegaEngine;
+      O.omegaEngine.render = (state, v, ...rest) => { taken.push(v.layer); return render(state, v, ...rest); };
+      p.state.passage = undefined;
+      V.surveyEngine.action(p.state, 'survey', p.v, p.env);
+      go(1); shown('natural'); go(200);
+      const chart = shown('natural');
+      const began = shown('heat');
+      p.state.passage = undefined;
+      const heat = shown('heat');
+      claim(7, 'on the chart of the WHOLE universe a layer shows, and one passes into the next there too', !chart.equals(heat) && chart.equals(began));
+      taken.length = 0;
+      V.surveyEngine.action(p.state, 'survey', p.v, p.env);
+      go(2); shown('heat'); go(2); shown('heat');
+      claim(7, 'and the way back into the galaxy is by a picture of it taken in the way you see now, once', taken.join() === 'heat');
+      go(200);
+      O.omegaEngine.render = render;
+      claim(7, 'back, no layer is left on', (shown('heat'), Y.SEEING.layer === 'off') && !V.surveying(p.state));
+    }
     // At the galaxy's great hole, whose light and streams keep colours of their own.
     p.act(O.TO_HEART ?? 'toheart');
     const g = p.sky();
@@ -388,10 +462,16 @@ const PLANTS = [
   { name: 'NATURAL whatever the COLOURS', part: 10, file: 'seeing/looking.ts', from: "values?.colours === 'true' ? 'natural' : 'off'", to: "'natural'" },
   { name: 'the old picture kept too long', part: 11, file: 'seeing/passage.ts', from: 'if (turn > along)', to: 'if (turn > Math.min(along, 0.5))' },
   { name: 'a worn look brings its owner\'s layer', part: 10, file: 'backdrops/store.ts', from: '  if (values[WAY_KEY] === way) return values;', to: '  if (values[WAY_KEY] !== undefined) return values;' },
-  { name: 'far light laid over the map', part: 14, file: 'cyclical/sim.ts', from: '    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed));\n', to: '    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed));\n    drawBent(pixels, w, h, { ...low, tick: state.tick }, cycle, rails, palette, state.ground, 1);\n', scene: 'far' },
+  { name: 'far light laid over the map', part: 14, file: 'cyclical/sim.ts', from: '    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed), main, env.still === true);\n', to: '    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed), main, env.still === true);\n    drawBent(pixels, w, h, { ...low, tick: state.tick }, cycle, rails, palette, state.ground, 1);\n', scene: 'far' },
   { name: 'the ground a ball straight ahead', part: 14, file: 'seeing/weigh.ts', from: 'const down = terrainNow === null ? null : terrainNow.basis;', to: 'const down = terrainNow === null || drawn >= 0 ? null : terrainNow.basis;', scene: 'eye' },
+  { name: 'the universe\'s edge not gone round', part: 14, file: 'seeing/weigh-web.ts', from: 'const near = (d: number, span: number): number => d - span * Math.round(d / span);', to: 'const near = (d: number, span: number): number => d + span * 0;' },
+  { name: 'one slice of the map with motion off', part: 14, file: 'seeing/weigh-web.ts', from: 'while (still && ', to: 'while (still && w < 0 && ' },
+  { name: 'your own hole left off the map', part: 14, file: 'cyclical/sim.ts', from: "poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0", to: '0', scene: 'far' },
+  { name: 'the end lit', part: 14, file: 'cyclical/sim.ts', from: '    if (weighs) weighLight(', to: '    if (weighs && w < 0) weighLight(', scene: 'ends' },
+  { name: 'the opening lit', part: 14, file: 'cyclical/sim.ts', from: "  if (SEEING.layer === 'weight') weighLight(", to: "  if (SEEING.layer === 'weight' && w < 0) weighLight(", scene: 'ends' },
+  { name: 'no wind in WEIGHT', part: 14, file: 'starfieldplus/sim.ts', from: ' hearAir(all, n);', to: ' void n;', scene: 'eye' },
   { name: 'the map laid in one go', part: 14, file: 'seeing/weigh-web.ts', from: '} while (SLICE.now() - from < SLICE.ms);', to: '} while (true);' },
-  { name: 'the map left behind by a hand', part: 14, file: 'seeing/weigh-web.ts', from: '((view.cx - shown.cx) * shown.s) / shown.of + gw / 2', to: 'gw / 2' },
+  { name: 'the map left behind by a hand', part: 14, file: 'seeing/weigh-web.ts', from: '(near(view.cx - shown.cx, W) * shown.s) / shown.of + gw / 2', to: 'gw / 2' },
   { name: 'snow hot', part: 12, file: 'seeing/looking.ts', from: 'white: 0.16, vellum', to: 'white: 0.9, vellum' },
   { name: 'burnt rock cold', part: 12, file: 'seeing/looking.ts', from: 'BASALT: 0.94', to: 'BASALT: 0.2' },
   { name: 'slopes the wrong way up', part: 12, file: 'seeing/looking.ts', from: 'const SLOPES = [0.6, 0.74, 0.87, 0.95, 1];', to: 'const SLOPES = [1, 0.95, 0.87, 0.74, 0.6];' },
@@ -403,6 +483,8 @@ const PLANTS = [
   { name: 'the bent galaxies keep the layer before', part: 13, file: 'cyclical/darkweb.ts', from: ' && seen.way === SEEING.layer;', to: ';', scene: 'far' },
   { name: 'the bent galaxies NATURAL in every layer', part: 13, file: 'cyclical/darkweb.ts', from: '  const way = SEEING.layer;', to: "  const way: string = 'natural';", scene: 'far' },
   { name: 'the galaxies about you keep the layer you came in with', part: 7, file: 'cyclical/dive.ts', from: 'if (state.sky) state.sky = skyIn(', to: 'if (state.sky && state.sky.length < 0) state.sky = skyIn(', scene: 'galaxy' },
+  { name: 'the way back in the layer you left in', part: 7, file: 'cyclical/survey.ts', from: 'survey.shotIn !== layerOfValues(values)', to: 'survey.shotIn === undefined', scene: 'galaxy' },
+  { name: 'the chart jumps to the next layer', part: 7, file: 'cyclical/survey.ts', from: '  seen(state, values, pixels, env, () => {', to: '  state.passage = undefined;\n  seen(state, values, pixels, env, () => {', scene: 'galaxy' },
   { name: 'the layer left on', part: 7, file: 'cyclical/dive.ts', from: 'seeThrough(null);', to: '', scene: 'galaxy' },
   { name: 'the hole keeps the layer\'s colours', part: 9, file: 'starfieldplus/around.ts', from: ' || sourcesIn !== SEEING.layer', to: '' },
   { name: 'one memory for every pane', part: 8, file: 'cyclical/sim.ts', from: "(state.seenIn ?? 'off') === SEEING.layer", to: "((globalThis.__one ??= 'off') === SEEING.layer || ((globalThis.__one = SEEING.layer), false))", scene: 'web' },
@@ -425,8 +507,8 @@ const played = (scene, name) => new Promise((done) => {
   let bad = 0;
   const pure = claimsOf(loader());
   const scenes = {};
-  [scenes.galaxy, scenes.web, scenes.far, scenes.eye] = await Promise.all(['galaxy', 'web', 'far', 'eye'].map((scene) => played(scene)));
-  const clean = [...pure, ...(scenes.galaxy ?? [[7, 'the galaxy was never drawn', false]]), ...(scenes.web ?? [[8, 'the web was never drawn', false]]), ...(scenes.far ?? [[13, 'the web close to was never drawn', false]]), ...(scenes.eye ?? [[12, 'the EYE world was never drawn', false]])];
+  [scenes.galaxy, scenes.web, scenes.far, scenes.eye, scenes.ends] = await Promise.all(['galaxy', 'web', 'far', 'eye', 'ends'].map((scene) => played(scene)));
+  const clean = [...pure, ...(scenes.galaxy ?? [[7, 'the galaxy was never drawn', false]]), ...(scenes.web ?? [[8, 'the web was never drawn', false]]), ...(scenes.far ?? [[13, 'the web close to was never drawn', false]]), ...(scenes.eye ?? [[12, 'the EYE world was never drawn', false]]), ...(scenes.ends ?? [[14, 'the ends of a cycle were never drawn', false]])];
   for (const [part, words, holds] of clean) {
     if (!holds) bad += 1;
     console.log(`${holds ? 'ok  ' : 'RED '} ${part}. ${words}`);

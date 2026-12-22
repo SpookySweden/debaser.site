@@ -2125,6 +2125,24 @@ function marksWeb(state: OmegaState, mode: Mode, values: Values, env: EngineEnv)
   return { mode, now: 0, rate: 1, world: slowShare(state.cosmos.root.sandbox.clock) !== undefined, marks };
 }
 
+/**
+ * FOUR WAYS OF SEEING: `draw` seen through the layer the values name (none unless they name one), and none again after it, so that no other background is;
+ * another than the picture before, and one passes into the other. OMEGA's own picture, and WHOLE's (`survey.ts`).
+ */
+export function seen(state: OmegaState, values: Values, pixels: Uint32Array, env: EngineEnv, draw: () => void, web = state.rung !== 'galaxy'): void {
+  seeThrough(values);
+  const passage = (state.passage ??= newPassage());
+  const seconds = CYCLICAL_CLOCK.now() / 1000;
+  // (WEIGHT's maps of the web and of a galaxy are two maps: one passes into the other as a layer does.)
+  passageBegins(passage, pixels, SEEING.layer === 'weight' ? `weight ${web ? 'web' : 'galaxy'}` : SEEING.layer, seconds, env.still === true);
+  try {
+    draw();
+    passageOver(passage, pixels, env.w, env.h, seconds, env.still === true);
+  } finally {
+    seeThrough(null);
+  }
+}
+
 export const omegaEngine: Engine<OmegaState> = {
   keeps: true,
   id: 'cyclical',
@@ -2133,18 +2151,7 @@ export const omegaEngine: Engine<OmegaState> = {
   init: (env, values) => ({ cosmos: cyclicalEngine.init(env, values), galaxy: null, rung: 'cosmos', fade: 0, dot: -1, seed: -1, odd: false, under: null }),
   step: stepOmega,
   render: (state, values, pixels, palette, env) => {
-    // FOUR WAYS OF SEEING: the layer this picture is seen through (none unless the values name one), and none again after it, so that no other background is.
-    seeThrough(values);
-    const passage = (state.passage ??= newPassage());
-    const seconds = CYCLICAL_CLOCK.now() / 1000;
-    // (WEIGHT's maps of the web and of a galaxy are two maps: one passes into the other as a layer does.)
-    passageBegins(passage, pixels, SEEING.layer === 'weight' ? `weight ${state.rung === 'galaxy' ? 'galaxy' : 'web'}` : SEEING.layer, seconds, env.still === true);
-    try {
-      renderOmega(state, values, pixels, palette, env);
-      passageOver(passage, pixels, env.w, env.h, seconds, env.still === true);
-    } finally {
-      seeThrough(null);
-    }
+    seen(state, values, pixels, env, () => renderOmega(state, values, pixels, palette, env));
     frameDone(state);
   },
   action: actOmega,

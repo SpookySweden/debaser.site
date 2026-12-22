@@ -4,7 +4,8 @@ import { MOST_SYSTEMS } from './universe';
 import { freeCap } from './powers';
 import { addBodies } from './draw-added';
 import { drawBehind } from './draw-behind';
-import { drawBodies } from './draw-bodies';
+import { drawBodies, hearAir } from './draw-bodies';
+import { scratch } from './draw-lists';
 import { skySoundMeters, spaceSoundMeters } from './draw-dust';
 import { drawGas } from './draw-gas';
 import { listHoles } from './draw-holes';
@@ -79,6 +80,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   // FOUR WAYS OF SEEING: WEIGHT has no light in it: a chart of what weighs, from the places just listed.
   if (SEEING.layer === 'weight') {
     weighGalaxy(all);
+    for (let n = 0; n < all.drawn; n += 1) if (scratch.kind[n] === 1 && scratch.system[n] === all.visiting && scratch.which[n] === all.visiting * 16 + all.followedPlanet + 1) hearAir(all, n);
     return;
   }
   const drawn = { ...all, ...drawBodies(all) };

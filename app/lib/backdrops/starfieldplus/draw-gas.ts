@@ -232,11 +232,11 @@ export function drawGas(f: OpenSystems) {
   // ROUND EIGHT's ground step (skydial.ts GROUND_GOVERN): whether the terrain's camera was in the wide band this picture.
   const groundNear = false;
   const groundMs = -1;
-  // (WEIGHT: no gas is lit, so none is worked out.)
-  if (SEEING.layer === 'weight') {
+  const unlit = () => {
     glowOver.is = false;
     return { groundNear, groundMs, blooming: false };
-  }
+  };
+  if (SEEING.layer === 'weight' && (portrait?.clouds === undefined || rush)) return unlit();
   const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
   glowOver.is = shown.length > 0 && !rush;
   if (portrait?.clouds !== undefined && !rush) {
@@ -263,6 +263,8 @@ export function drawGas(f: OpenSystems) {
       }
     }
     novasHeld.blown.length = 0;
+    // (WEIGHT: no gas is lit, so none is worked out; but a sun blown up in it, and the shell going out, went on all the same.)
+    if (SEEING.layer === 'weight') return unlit();
     // LIVING SKY: and the shells round the suns that have died of the galaxy's age (`./deadshells.ts`).
     const gassed = state.features.omega === true && !starless ? withShells(deadSuns, shown, { systems: state.systems, count: MOST_SYSTEMS, drawOf: ageDraw, dwarfs: AGE_DWARFS, age: state.age, radius: portrait.radius, seed: portrait.field?.seed ?? 0 }) : shown;
     drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: looking() === null ? chosen : SEEING.layer, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples });

@@ -1,6 +1,6 @@
 import { mix, pixel, type Palette } from '../engine';
 import { layingSheet, newSheet, type LayerView, type Sheet } from '../cyclical/darksheet';
-import type { Cycle, RailState } from '../cyclical/rails';
+import { H, W, type Cycle, type RailState } from '../cyclical/rails';
 import { along, eyeOf } from './layers';
 
 /**
@@ -39,11 +39,13 @@ export function weightInks(palette: Palette, ground: number): Uint32Array {
 
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
+/** The shortest way round a thing that goes round (the universe does, both ways). */
+const near = (d: number, span: number): number => d - span * Math.round(d / span);
 /** One more slice of it, begun when the view or the web has moved on. */
 function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState): void {
   const { shown } = kept;
   if (kept.making === null) {
-    const same = shown !== null && shown.of === 1 && shown.w === w && shown.h === h && Math.abs(shown.s / view.s - 1) < 1e-3 && Math.hypot(shown.cx - view.cx, shown.cy - view.cy) * view.s < STALE.cells && Math.abs(shown.f - rails.f) < STALE.f;
+    const same = shown !== null && shown.of === 1 && shown.w === w && shown.h === h && Math.abs(shown.s / view.s - 1) < 1e-3 && Math.hypot(near(shown.cx - view.cx, W), near(shown.cy - view.cy, H)) * view.s < STALE.cells && Math.abs(shown.f - rails.f) < STALE.f;
     if (same) return;
     // (The first is coarse, to have something to show at once.)
     const of = shown === null || shown.w !== w || shown.h !== h ? 3 : 1;
@@ -70,7 +72,7 @@ export type Mass = { x: number; y: number; r: number; hole: boolean };
  * The web by its weight. `z`: the zoom; `share`: how much of it there is to show yet (the opening's light still over it: under 1); `masses`: what stands in
  * it, each a small round weight of its own, galaxies as they are and holes the top of the scale.
  */
-export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerView, z: number, cycle: Cycle, rails: RailState, palette: Palette, groundGiven: number, share: number, each: (put: (x: number, y: number, r: number, hole: boolean) => void) => void): void {
+export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerView, z: number, cycle: Cycle, rails: RailState, palette: Palette, groundGiven: number, share: number, still: boolean, each: (put: (x: number, y: number, r: number, hole: boolean) => void) => void): void {
   const ground = groundGiven === 0 ? pixel(0, 0, 0) : groundGiven;
   let kept = KEPT.get(cycle);
   if (kept === undefined) KEPT.set(cycle, (kept = { shown: null, next: newLaid(), making: null, seen: 0 }));
@@ -78,6 +80,8 @@ export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerV
   const there = share * (z <= THINS.from ? 1 : Math.max(0, 1 - Math.log(z / THINS.from) / Math.log(THINS.to / THINS.from)));
   if (there > 0.01) {
     lay(kept, w, h, view, cycle, rails);
+    // (Motion off: one still picture, so it is laid whole for it, the coarse one and then the fine.)
+    while (still && (kept.making !== null || kept.shown?.of !== 1)) lay(kept, w, h, view, cycle, rails);
     const { shown } = kept;
     if (shown !== null) {
       const { sheet } = shown.sheet;
@@ -85,8 +89,8 @@ export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerV
       const gh = Math.ceil(shown.h / shown.of);
       // Where a cell of the screen lies on the sheet, now.
       const step = shown.s / view.s / shown.of;
-      const x0 = ((view.cx - shown.cx) * shown.s) / shown.of + gw / 2 + (0.5 - w / 2) * step;
-      const y0 = ((view.cy - shown.cy) * shown.s) / shown.of + gh / 2 + (0.5 - h / 2) * step;
+      const x0 = (near(view.cx - shown.cx, W) * shown.s) / shown.of + gw / 2 + (0.5 - w / 2) * step;
+      const y0 = (near(view.cy - shown.cy, H) * shown.s) / shown.of + gh / 2 + (0.5 - h / 2) * step;
       const [dx, dy] = [Math.round(view.cx * view.s) & 3, Math.round(view.cy * view.s) & 3];
       const most = TONES - 1;
       const gain = there * TONES;
@@ -105,28 +109,68 @@ export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerV
       }
     }
   }
+  each((x, y, r, hole) => putMass(pixels, w, h, tones, x, y, r, hole));
+}
+/** One round weight at (`x`, `y`), `r` cells across its half. */
+function putMass(pixels: Uint32Array, w: number, h: number, tones: Uint32Array, x: number, y: number, r: number, hole: boolean): void {
   const top = tones[TONES - 1];
-  each((x, y, r, hole) => {
-    if (r < 1 && !hole) {
-      const at = Math.floor(y) * w + Math.floor(x);
-      if (x >= 0 && x < w && y >= 0 && y < h) pixels[at] = top;
-      return;
-    }
-    // A galaxy is a round weight, thickest at its middle; a hole is all of its own at once.
-    const reach = hole ? Math.max(0.8, r) : r * 1.6;
-    const [ya, yb, xa, xb] = [Math.max(0, Math.floor(y - reach)), Math.min(h - 1, Math.ceil(y + reach)), Math.max(0, Math.floor(x - reach)), Math.min(w - 1, Math.ceil(x + reach))];
-    for (let q = ya; q <= yb; q += 1) {
-      for (let p = xa; p <= xb; p += 1) {
-        const d2 = ((p + 0.5 - x) ** 2 + (q + 0.5 - y) ** 2) / (reach * reach);
-        if (d2 > 1) continue;
-        const at = q * w + p;
-        if (hole) {
-          pixels[at] = top;
-          continue;
-        }
-        const n = Math.floor((1 - Math.sqrt(d2)) * 1.1 * TONES + (BAYER4[((q & 3) << 2) | (p & 3)] + 0.5) / 16 - 0.5);
-        if (n > 0) pixels[at] = tones[Math.min(TONES - 1, n)];
+  if (r < 1 && !hole) {
+    const at = Math.floor(y) * w + Math.floor(x);
+    if (x >= 0 && x < w && y >= 0 && y < h) pixels[at] = top;
+    return;
+  }
+  // A galaxy is a round weight, thickest at its middle; a hole is all of its own at once.
+  const reach = hole ? Math.max(0.8, r) : r * 1.6;
+  const [ya, yb, xa, xb] = [Math.max(0, Math.floor(y - reach)), Math.min(h - 1, Math.ceil(y + reach)), Math.max(0, Math.floor(x - reach)), Math.min(w - 1, Math.ceil(x + reach))];
+  for (let q = ya; q <= yb; q += 1) {
+    for (let p = xa; p <= xb; p += 1) {
+      const d2 = ((p + 0.5 - x) ** 2 + (q + 0.5 - y) ** 2) / (reach * reach);
+      if (d2 > 1) continue;
+      const at = q * w + p;
+      if (hole) {
+        pixels[at] = top;
+        continue;
       }
+      const n = Math.floor((1 - Math.sqrt(d2)) * 1.1 * TONES + (BAYER4[((q & 3) << 2) | (p & 3)] + 0.5) / 16 - 0.5);
+      if (n > 0) pixels[at] = tones[Math.min(TONES - 1, n)];
     }
+  }
+}
+
+const lumaOf = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+/**
+ * What the map has no sum for, the opening's light and the last pinch, on the map's own scale: as thick as it was bright (all there was is what is there), and
+ * none of its colours. A cell of the map itself stays as it is. `keeps`: the share of its cells that stay (it thins out as the map comes over it).
+ */
+export function weighLight(pixels: Uint32Array, w: number, palette: Palette, groundGiven: number, keeps = 1): void {
+  const tones = weightInks(palette, groundGiven === 0 ? pixel(0, 0, 0) : groundGiven);
+  if (scaleOf.of !== tones) {
+    scaleOf.of = tones;
+    for (let l = 0, n = 0; l < 256; l += 1) {
+      while (n < TONES - 1 && lumaOf(tones[n]) < l - 0.5) n += 1;
+      scaleOf.at[l] = n;
+    }
+  }
+  for (let i = 0; i < pixels.length; i += 1) {
+    const c = pixels[i];
+    if ((c & 0xffffff) === 0) continue;
+    const n = scaleOf.at[Math.round(lumaOf(c))];
+    const x = i % w;
+    pixels[i] = n === 0 || (BAYER4[((((i - x) / w) & 3) << 2) | (x & 3)] + 0.5) / 16 > keeps ? 0 : tones[n];
+  }
+}
+const scaleOf: { of: Uint32Array | null; at: Uint8Array } = { of: null, at: new Uint8Array(256) };
+
+/**
+ * The universe by its weight as it shrinks (the cycle's end), `s` cells a unit, many times over. The holes have had the web by then, so there is no map to
+ * lay: only what still stands, in as many universes as there are on the screen (`each`: places in the universe's units).
+ */
+export function weighSmall(pixels: Uint32Array, w: number, h: number, s: number, cx: number, cy: number, palette: Palette, groundGiven: number, each: (put: (x: number, y: number, r: number, hole: boolean) => void) => void): void {
+  const tones = weightInks(palette, groundGiven === 0 ? pixel(0, 0, 0) : groundGiven);
+  const [ws, hs] = [W * s, H * s];
+  pixels.fill(0);
+  each((mx, my, r, hole) => {
+    const [left, top] = [(mx - cx) * s + w / 2, (my - cy) * s + h / 2];
+    for (let y = top - hs * Math.ceil((top + r) / hs); y - r < h; y += hs) for (let x = left - ws * Math.ceil((left + r) / ws); x - r < w; x += ws) putMass(pixels, w, h, tones, x, y, r, hole);
   });
 }

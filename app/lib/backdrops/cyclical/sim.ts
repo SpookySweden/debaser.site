@@ -25,7 +25,7 @@ import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
-import { weighWeb } from '../seeing/weigh-web';
+import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
@@ -360,7 +360,8 @@ export type Root = {
   lag: number;
 };
 
-function newRoot(): Root {
+/** (SURVEY, `survey.ts`, looks through a root of its own, so the one it came from is left as it is.) */
+export function newRoot(): Root {
   return { sandbox: CALM, cam: { ...HOME_CAM }, camTo: { ...HOME_CAM }, drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null, lag: 0 };
 }
 
@@ -2023,16 +2024,20 @@ function driveSeen(state: CyclicalState, cam: Cam, sigma: number): void {
  * One pane drawn into `pixels`, `env.w` by `env.h`, through `view`; `pulse`: the realm's pulse this frame (0 to 1). `main`: the
  * one universe on the screen, which alone carries your pokes.
  */
-/** FOUR WAYS OF SEEING, WEIGHT: the opening keeps its own picture till here (a share of the cycle); then the map comes over it. */
+/** FOUR WAYS OF SEEING, WEIGHT: the opening's own picture, on the map's scale (`weighLight`), till here (a share of the cycle); then the map comes over it as it thins. */
 const WEIGHS = { from: 0.05, full: 0.08 };
 /** The web by its weight, in place of its light (`../seeing/weigh-web.ts`): the hidden sheet, every galaxy where it is drawn, every hole. */
-function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w: number, h: number, view: View, low: View, seen: number, cycle: Cycle & HolePlaces, rails: RailState, calm: boolean, clock: number): void {
+function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w: number, h: number, view: View, low: View, seen: number, cycle: Cycle & HolePlaces, rails: RailState, calm: boolean, clock: number, main: boolean, still: boolean): void {
   const { s, ox, oy, ws, hs, free } = low;
   pixels.fill(0);
+  Object.assign(state, { countKey: '', countW: w, countH: h });
   state.gooStale = true;
   const share = Math.min(1, (rails.f - WEIGHS.from) / (WEIGHS.full - WEIGHS.from));
-  if (share < 1) drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, clock, calm, () => 0);
-  weighWeb(pixels, w, h, low, seen, cycle, rails, palette, state.ground, ease(share), (put) => {
+  if (share < 1) {
+    drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, clock, calm, () => 0);
+    weighLight(pixels, w, palette, state.ground, 1 - ease(share));
+  }
+  weighWeb(pixels, w, h, low, seen, cycle, rails, palette, state.ground, ease(share), still, (put) => {
     const traits = traitsOf(cycle);
     const deep = liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k);
     if (openAt(deep.height) > 0) {
@@ -2047,6 +2052,13 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
       if (!(rails.holeMass[k] > 0)) continue;
       const r = discOf(rails.holeMass[k], s / low.k, h);
       for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) put(x, y, r, true);
+    }
+    // Your own, as they grow and go (POINTER's BLACK HOLE).
+    if (main) for (const poke of state.root.pokes) {
+      const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
+      if (!(mass > 0)) continue;
+      const r = discOf(mass, s / low.k, h);
+      for (const x of copiesOf(poke.x * s - ox, ws, w, r, true)) for (const y of copiesOf(poke.y * s - oy, hs, h, r, true)) put(x, y, r, true);
     }
   });
 }
@@ -2068,7 +2080,16 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const calm = env.still === true || speed > 100;
   if (main) driveSeen(state, cam, sigma);
   if (sigma < 1) {
-    drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
+    // (WEIGHT: what stands shrinks as the universe does; what the last pinch makes of it is on the map's scale too.)
+    const weighs = SEEING.layer === 'weight';
+    if (weighs && rails.f >= STILL_FROM) {
+      const ss = viewOf(w, h).s * sigma * cam.z;
+      weighSmall(pixels, w, h, ss, cam.x, cam.y, palette, state.ground, (put) => {
+        const traits = traitsOf(cycle);
+        for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] !== 1) put(rails.matterX[i], rails.matterY[i], smudgeRadius(cam.z * sigma, traits[i]) * (cam.z * sigma >= ZOOM.smudgeFrom ? 1 : 0), false);
+        for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) put(rails.holeX[k], rails.holeY[k], discOf(rails.holeMass[k], ss, h), true);
+      });
+    } else drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
     const next = state.next;
     // (COSMOLOGY's pinch: where the small universe shows each old hole, and the clock, `drawEnding`'s `SmallView`.)
     if (DARK.look !== 'goo') drawEnding(pixels, w, h, rails.f, palette, state.ground, next?.cycle ?? null, calm, { s: viewOf(w, h).s * sigma * cam.z, cx: cam.x, cy: cam.y, clock: momentOf(state) / Math.max(1, speed) });
@@ -2080,11 +2101,12 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (turnOf(x, y) < u) pixels[y * w + x] = other[y * w + x];
     }
     state.gooStale = true;
+    if (weighs) weighLight(pixels, w, palette, state.ground);
     return;
   }
 
   if (SEEING.layer === 'weight' && rails.f >= WEIGHS.from) {
-    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed));
+    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed), main, env.still === true);
     return;
   }
   if (DARK.look === 'goo') countGoo(state, w, h, low);
@@ -2207,6 +2229,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
     }
   }
+  // (WEIGHT, before there is a web to weigh: the opening, on the map's scale.)
+  if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
 }
 
 /** The box is the observable universe: 93 billion light-years across (the DESIGN's `UNIVERSE_LY`). */
@@ -2424,7 +2448,7 @@ export const focusDot = (state: CyclicalState, i: number): boolean => focusOn(st
  */
 export const GRIP = { mix: 0.35, keep: 0.875, least: 0.05, click: 2 };
 
-type Followed = { dot: number; n: number; x: number; y: number; k: number };
+export type Followed = { dot: number; n: number; x: number; y: number; k: number };
 
 /**
  * THE FOLLOW BETWEEN ROLLS: the galaxy rolled on, where it is before the web steps, while the pointer stays on it; null: none.
@@ -2453,7 +2477,7 @@ function followed(state: CyclicalState, env: EngineEnv): Followed | null {
 }
 
 /** The camera, and where it eases to, moved with the galaxy followed (its own move and the spread's): it keeps its cell. */
-function follow(state: CyclicalState, was: Followed): void {
+export function follow(state: CyclicalState, was: Followed): void {
   const { root, rails } = state;
   // (A new universe: none of its galaxies is the one followed.)
   if (state.n !== was.n || rails.matterIn[was.dot] === 1) return;

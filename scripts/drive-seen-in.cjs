@@ -40,8 +40,8 @@ const STORED = 'debaser.site.backdrop.cyclical.v1';
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader'] });
   const errors = [];
   /** OMEGA with this stored copy of its settings (null: none), the page's own furniture away. */
-  const open = async (stored) => {
-    const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const open = async (stored, still = false) => {
+    const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, ...(still ? { reducedMotion: 'reduce' } : {}) });
     await context.addInitScript(([key, copy]) => {
       localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
       if (copy !== null && localStorage.getItem(key) === null) localStorage.setItem(key, copy);
@@ -110,6 +110,21 @@ const STORED = 'debaser.site.backdrop.cyclical.v1';
   await sleep(500);
   say((await way(page)) === 'natural', 'V from the last is the first again');
   await context.close();
+
+  console.log('\nMotion off');
+  {
+    const { context: calmContext, page: calmPage } = await open(null, true);
+    // (The one still picture itself, on the page and not in a thread.) Every other way and home again is the same picture; a world made afresh for each
+    // press is another (0.923 of it alike, without CanvasBackdrop's `seenOnly`, 2026-12-22).
+    const grab = () => calmPage.evaluate(() => { const canvas = document.querySelector('[data-backdrop-scene="cyclical"] canvas'); return Array.from(new Uint32Array(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.buffer)); });
+    const alike = (a, b) => a.filter((c, i) => c === b[i]).length / a.length;
+    const first = await grab();
+    let [ways, other] = [0, 1];
+    do { await calmPage.keyboard.press('v'); await sleep(900); ways += 1; if (ways === 1) other = alike(first, await grab()); } while ((await way(calmPage)) !== 'natural' && ways < 9);
+    const same = alike(first, await grab());
+    say(ways > 2 && other < 0.995 && same > 0.97, `every way of seeing and home again is the same world (${ways} presses; ${other.toFixed(3)} alike in another way, ${same.toFixed(3)} home again)`);
+    await calmContext.close();
+  }
   await browser.close();
   say(errors.length === 0, `no errors on the page${errors.length > 0 ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
   console.log(bad === 0 ? '\ndrive-seen-in: all held' : `\ndrive-seen-in: ${bad} BAD`);
