@@ -5,7 +5,7 @@
  * THE ACTS: the cycle cut by what happens in it, his five phases among OMEGA's own. `cycle.ts`'s `PHASES` are not these and are
  * not touched (other code reads their ids).
  * THE CLOCK: the universe's age runs slow through the opening and lets go at dawn. From the bounce to the first sun (f 0 to
- * 0.25) it covers his first 50 million years; from there on it is OMEGA's own, a cycle's worth of `YEARS_PER_CYCLE`, so every
+ * 0.25) it covers the first 100 million years; from there on it is OMEGA's own, a cycle's worth of `YEARS_PER_CYCLE`, so every
  * "years in" a sun or galaxy reads (`fate.ts`, all at or after `IGNITE.from` 0.25) is as it was. It stops at POINT B.
  *
  * Pure: nothing is kept, nothing is drawn. The corner readout reads it (C2, the naming line): the act's name in its title, the
@@ -17,7 +17,7 @@ import { CYCLICAL_SEED, hash } from './rails';
 
 /**
  * GALAXY-LIFE section 6.2, OUT AND BACK (Luke, 2026-12-13: "Out and back"): the universe's true width, 1 at POINT B. THE SPREAD
- * (to f SPREAD_TO) and THE SHRINK and THE PINCH (from RESCALE_FROM) are `scaleAt`'s, his; between them OUT, a quarter of a sine
+ * (to f SPREAD_TO) and THE SHRINK (from RESCALE_FROM) are `scaleAt`'s, his; between them OUT, a quarter of a sine
  * up to WIDEST at THE TURN (f 0.6, EVENT HORIZON), and BACK, the code's `ease` down to 1 by POINT B (f STILL_FROM), still at
  * both ends. The true number only: the readout, the merger reach (section 6.4) and the far light read it; the picture's own
  * size is GL6's.
@@ -47,18 +47,18 @@ export type ActId = 'bounce' | 'infant' | 'dispersal' | 'dark-ages' | 'phase-loc
 /** `line`: what is said as it begins (C2 shows it). */
 export type Act = { id: ActId; from: number; name: string; line: string };
 
-/** The acts in order, each from its `from` to the next one's, covering the cycle. */
+/** The acts in order, each from its `from` to the next one's, covering the cycle. The ids are older than the names (2026-12-22) and stay: other code reads them. */
 export const ACTS: readonly Act[] = [
-  { id: 'bounce', from: 0, name: 'THE BIG BOUNCE', line: 'THE BIG BOUNCE: EVERY HOLE COMES THROUGH WHOLE' },
-  { id: 'infant', from: 0.004, name: 'INFANT UNIVERSE', line: 'INFANT UNIVERSE: THE OLD HOLES ARE THE DARK MATTER' },
-  { id: 'dispersal', from: 0.02, name: 'DISPERSAL', line: 'DISPERSAL: THE HOLES DISSOLVE' },
+  { id: 'bounce', from: 0, name: 'THE VAULTS OPEN', line: 'THE VAULTS OPEN: WHAT WAS HIDDEN CAN BE READ' },
+  { id: 'infant', from: 0.004, name: 'THE GOO', line: 'THE GOO: WHAT WERE HOLES ARE THREADS NOW' },
+  { id: 'dispersal', from: 0.02, name: 'THE MAP', line: 'THE MAP: THE GOO IS THE DARK MATTER. RELATIVITY RETURNS' },
   { id: 'dark-ages', from: 0.08, name: 'THE DARK AGES', line: "THE DARK AGES: GAS FALLS INTO THE GOO'S OLD GROOVES" },
-  { id: 'phase-lock', from: 0.2, name: 'PHASE-LOCK', line: 'PHASE-LOCK: THE GOO SETS AT THE OLD SCARS' },
+  { id: 'phase-lock', from: 0.2, name: 'THE SEED', line: 'THE SEED: THE WEB GROWS ALONG THE OLD ONE' },
   { id: 'dawn', from: 0.25, name: 'COSMIC DAWN', line: 'COSMIC DAWN: THE FIRST SUNS LIGHT. FRICTION BEGINS' },
   { id: 'event-horizon', from: 0.6, name: 'EVENT HORIZON', line: 'EVENT HORIZON: THE HOLES WRITE IT ALL DOWN' },
   { id: 'point-b', from: 0.85, name: 'POINT B', line: 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS' },
-  { id: 'shrink', from: 0.92, name: 'THAT IS THIS AND THIS IS THAT', line: 'THAT IS THIS AND THIS IS THAT: THE OLD UNIVERSE SHRINKS TO DUST' },
-  { id: 'pinch', from: 0.978, name: 'THE PINCH', line: 'THE PINCH: EVERY HOLE FALLS TO ONE POINT' },
+  { id: 'shrink', from: 0.92, name: 'THAT IS THIS AND THIS IS THAT', line: 'THAT IS THIS AND THIS IS THAT: EVERYTHING DRAWS INTO ONE' },
+  { id: 'pinch', from: 0.978, name: 'ONE HORIZON', line: 'ONE HORIZON: THE HOLES STRETCH ALONG IT AND COME APART' },
 ];
 
 /** The act at share `f` of the cycle. */
@@ -74,7 +74,7 @@ export const AGES: readonly (readonly [number, number])[] = [
   [0.02, 1_000],
   [0.08, 380_000],
   [0.2, 10e6],
-  [0.25, 50e6],
+  [0.25, 100e6],
 ];
 const DAWN = AGES[AGES.length - 1];
 

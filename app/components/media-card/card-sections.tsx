@@ -1,5 +1,6 @@
 'use client';
 
+import { UnknownMark } from './UnknownMark';
 import { useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { PLATE, PLATE_LINK } from '../../lib/ui/controls';
@@ -200,6 +201,7 @@ export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator?:
   return (
     <p className={`flex min-w-0 items-center gap-x-1 whitespace-nowrap text-label text-ink-quiet ${slot.creator}`} data-row-facts data-card-words>
       {parts.flatMap((part, index) => (index === 0 ? [part] : [<TightDot key={`dot${index}`} />, part]))}
+      <UnknownMark item={item} />
       {seriesCount === null ? null : <span className="ml-1 shrink-0 bg-acid px-1 font-bold text-ink-plate" data-series-mark>{seriesMark(seriesCount)}</span>}
       <KeptMark ask={{ thingId: item.id, url: link ?? null }} className="ml-1.5 shrink-0" />
     </p>

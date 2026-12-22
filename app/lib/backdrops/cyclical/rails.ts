@@ -16,12 +16,13 @@ import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
  *   grid, grown by the Zel'dovich approximation, the standard first model of the cosmic web. "Sticky": a dot stops along
  *   the direction it first collapses in (it has reached a sheet), then slides along the sheet until it collapses the other
  *   way too (a thread or a knot). So threads stay sharp and every position is a formula of time.
- * - 85 / 15 (his B7, Q1): the goo (Planck-mass black holes, the dark matter) is 85% of the dots, ordinary matter 15%.
+ * - 85 / 15 (his B7, Q1): the goo (the dark matter) is 85% of the dots, ordinary matter 15%.
  * - GROWS WHERE OLD HOLES WERE (his answer to the Q2 stand-in): each cycle's ripples carry a bump at every black hole the
  *   last cycle had, so each universe inherits the last one's map.
  * - BLACK HOLES NEVER EVAPORATE (B7): a hole's mass only rises; what it takes never comes back.
- * - ZERO ENTROPY AT POINT B (B3, his "a singular form of zero entropy"): ENTROPY counts only what is outside the holes
- *   (B7: what a hole holds is "not actually accessable to the greater universe"), and by POINT B everything is inside.
+ * - ENTROPY is how much is hidden (Luke, 2026-12-22): of all the matter, what has burned and what a hole has taken. It is
+ *   what POTENTIAL is not, so the two always add up to 1: it never falls through a cycle, is 1 from POINT B to the turn
+ *   (everything is inside), and 0 as the next cycle opens.
  * - INHERITED CONSTANTS (B9, "passing the constants of nature"): each cycle's gravity and burn rate come from the cycles
  *   before it, nudged by the seed.
  * - PBH SPREAD: a wide spread of the black holes' masses adds small-scale ripples (as primordial black holes would), so the
@@ -178,7 +179,7 @@ export function holesOf(u: number, n: number, spread: number): Hole[] {
         qx: wrapX(x),
         qy: wrapY(y),
         mass0: birth.mass0 * (1 + age),
-        // A carried hole is complete by 15 to 50 million years (`cosmology.ts`'s clock: f 0.2126 to 0.25), before any sun:
+        // A carried hole is complete by 18 to 100 million years (`cosmology.ts`'s clock: f 0.2126 to 0.25), before any sun:
         // DIRECT collapse, no star phase (COSMOLOGY.md C6). The same draw as before (0.22 + 0.06 x it), so their order holds.
         born: age > 0 ? 0.2126 + 0.0374 * draw : 0.3 + 0.15 * draw,
         fall: age > 0 ? 0.22 + 0.06 * draw : 0.3 + 0.15 * draw,
@@ -246,8 +247,7 @@ export type Cycle = {
   /** Each hole's swallowing times, sorted, and the mass each dot adds. */
   takes: Float32Array[];
   unit: number;
-  /** The highest ENTROPY and FRICTION this cycle reaches, so the meters read 0 to 1. */
-  entropyMost: number;
+  /** The highest FRICTION this cycle reaches, so its meter reads 0 to 1. */
   frictionMost: number;
 };
 
@@ -762,15 +762,13 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     gooSwallow,
     takes,
     unit: (2 * holes.length) / matter.n,
-    entropyMost: 1,
     frictionMost: 1,
     hx,
     hy,
   };
-  // The meters' tops: the cycle's own highest ENTROPY and FRICTION, sampled through it.
+  // FRICTION's top: the cycle's own highest, sampled through it.
   // Every dot adds to each sample time its burn, one dot at a time (one pass over the dots, no allocation per sample).
   const SAMPLES = METER_SAMPLES;
-  const entropyAt = new Float64Array(SAMPLES + 1);
   const frictionAt = new Float64Array(SAMPLES + 1);
   const step = STILL_FROM / SAMPLES;
   for (let i = 0; i < matter.n; i += 1) {
@@ -781,23 +779,16 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     for (let k = Math.max(0, Math.ceil(from / step)); k <= SAMPLES; k += 1) {
       const t = k * step;
       if (until <= t) break;
-      const p = Math.exp(-(t - from) * rate);
-      entropyAt[k] += 1 - p;
-      frictionAt[k] += p * TAU_REF * rate;
+      frictionAt[k] += Math.exp(-(t - from) * rate) * TAU_REF * rate;
     }
   }
-  let entropyMost = 0;
   let frictionMost = 0;
-  for (let k = 0; k <= SAMPLES; k += 1) {
-    if (entropyAt[k] > entropyMost) entropyMost = entropyAt[k];
-    if (frictionAt[k] > frictionMost) frictionMost = frictionAt[k];
-  }
-  cycle.entropyMost = entropyMost || 1;
+  for (let k = 0; k <= SAMPLES; k += 1) if (frictionAt[k] > frictionMost) frictionMost = frictionAt[k];
   cycle.frictionMost = frictionMost || 1;
   return cycle;
 }
 
-/** How many times through the cycle the meters' tops are sampled (every 1% of it). */
+/** How many times through the cycle FRICTION's top is sampled (every 1% of it). */
 const METER_SAMPLES = 85;
 
 /** Everything about a cycle at one moment, in arrays the picture reads. */
@@ -940,14 +931,13 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
     state.gooIn[i] = inside;
   }
   const matter = cycle.matter;
-  let entropy = 0;
   let potential = 0;
   let friction = 0;
   for (let i = 0; i < matter.n; i += 1) {
     const left = cycle.swallow[i] - t;
     const h = cycle.owner[i];
     if (left <= 0) {
-      // Taken: it sits at its hole and counts for nothing outside. Its potential and burn are still worked out for the arrays.
+      // Taken: it sits at its hole, all of it hidden, so it adds nothing to what is left outside. Its potential and burn are still worked out for the arrays.
       const since = t - cycle.ignite[i];
       const inverse = 1 / cycle.tau[i];
       const p = since >= 0 ? Math.exp(-since * inverse) : 1;
@@ -977,7 +967,6 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
       x = atX;
       y = atY;
     }
-    entropy += 1 - p;
     potential += p;
     friction += rate;
     x = x < 0 ? x + W : x >= W ? x - W : x;
@@ -985,8 +974,9 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
     state.matterX[i] = x < 0 || x >= W ? wrapX(x) : x;
     state.matterY[i] = y < 0 || y >= H ? wrapY(y) : y;
   }
-  state.entropy = Math.min(1, entropy / cycle.entropyMost);
   state.potentialLeft = potential / matter.n;
+  // A dot outside hides the share it has burned, a dot inside a hole all of it: what is not left.
+  state.entropy = 1 - state.potentialLeft;
   state.frictionNow = Math.min(1, friction / cycle.frictionMost);
 }
 
