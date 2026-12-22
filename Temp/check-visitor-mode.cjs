@@ -2,7 +2,7 @@
  * VISITOR / OPERATOR modes (SPEC-visitor-operator.md; Luke, 2026-12-05): the rule of who sees which, the four places, the
  * offer's trigger, the synced `mode` setting on the mock store, and (push 2) this browser's store and the script in <head>,
  * which must answer alike. The screen itself is driven: scripts/drive-visitor-mode.cjs.
- *   npx tsc app/lib/ui/visitor-mode.ts app/lib/ui/visitor-mode-store.ts app/lib/settings/account-settings.ts app/lib/settings/settings-rules.ts app/lib/settings/settings-bus.ts app/lib/forum/read-state.ts app/lib/ui/first-visit-tour.ts app/components/VisitorModeKeeper.tsx --jsx react-jsx --rootDir app --outDir Temp/out-visitor-mode --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
+ *   npx tsc app/lib/ui/visitor-mode.ts app/lib/ui/visitor-mode-store.ts app/lib/settings/account-settings.ts app/lib/settings/settings-rules.ts app/lib/settings/settings-bus.ts app/lib/forum/read-state.ts app/lib/ui/first-visit-tour.ts app/components/VisitorModeKeeper.tsx --jsx react-jsx --rootDir app --outDir Temp/out-visitor-mode --module commonjs --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck --esModuleInterop --moduleResolution node
  *   node Temp/check-visitor-mode.cjs
  */
 const assert = require('node:assert/strict');

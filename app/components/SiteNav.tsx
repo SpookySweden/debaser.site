@@ -327,14 +327,15 @@ function VisitorNavKeys({ active, choices, bar, ruled }: { active?: NavKey; choi
     const isActive = def === undefined ? visitor.isOn(place) : def.key === active && !onYou;
     const ink = def === undefined ? 'var(--color-ink)' : moduleHoverInk(def, choices, bar);
     const look = !isActive ? { style: { '--module-ink': ink } as CSSProperties } : !ruled || def === undefined ? { style: { '--module-ink': 'var(--color-ink)' } as CSSProperties } : { 'data-module': def.key };
-    const common = { className: `${wordClass(isActive)} module-key`, 'aria-current': isActive ? ('page' as const) : undefined, 'data-visitor-key': place.id, ...look, ...explain(VISITOR_WHAT[place.id], 'One of the four places of the simple desktop. [ FULL DESKTOP ] on the dock shows every page.') };
+    const common = { className: `${wordClass(isActive)} module-key`, 'aria-current': isActive ? ('page' as const) : undefined, 'data-visitor-key': place.id, ...look };
+    const explained = explain(VISITOR_WHAT[place.id], 'One of the four places of the simple desktop. [ FULL DESKTOP ] on the dock shows every page.');
     // YOU does two things when signed in (the profile, and ACCOUNT over it), so it is a button; the rest are links.
     return place.href === null ? (
-      <button key={place.id} type="button" onClick={() => visitor.press(place)} {...common} className={`${common.className} cursor-pointer`}>
+      <button key={place.id} type="button" onClick={() => visitor.press(place)} {...common} className={`${common.className} cursor-pointer`} {...explained}>
         {place.label}
       </button>
     ) : (
-      <Link key={place.id} href={place.href} {...common}>
+      <Link key={place.id} href={place.href} {...common} {...explained}>
         {place.label}
       </Link>
     );
