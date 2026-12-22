@@ -242,10 +242,17 @@ function farDrawn(list: readonly Far[], by: number): Far[] {
 /** How often the far stars' sky has changed (`drawField`), and whose it is. */
 const skyAsked = { of: null as Sky | null, times: 0 };
 
+/**
+ * THE LONG RED GLOW, for a galaxy's grains at `state.age` (none, as in STARFIELDPLUS: nothing changes). The hot grains are the short-lived
+ * suns, so as it ages each place is left with its cooler ones: `cool`, how much cooler its light is at age 1; `fade`, how much of it
+ * the hottest place has lost. `heat`: in COLOURS MIX its body goes from every colour to its suns' own between these two ages (the
+ * second is where the phase layer turns to SKY, `phase-layer.ts` 0.6 of `RED_AGE`), so it never changes colour at a stroke while you are in it.
+ */
+const ARMS = { cool: 0.5, fade: 0.55, heat: [0.21, 0.51] } as const;
 /** What lies behind every system. */
 export function drawBehind(f: OpenFrame) {
   const {
-    state, values, pixels, palette, w, h, realCamera, gcam, camera, picked, chosen, fromSet, sunColour, white, size, twinkle, focal,
+    state, values, pixels, palette, w, h, realCamera, gcam, camera, picked, chosen, fromSet, cool, sunColour, white, size, twinkle, focal,
     rush, portrait, wave, still, farGround, starless, heartShare,
   } = f;
   // THE GALAXY behind everything (`./galaxy.ts`): its band, its glow, the far galaxies. GALAXY 0 draws none of it and leaves
@@ -325,12 +332,21 @@ export function drawBehind(f: OpenFrame) {
   if (portrait !== null && !rush) {
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
-    const gasBody = gasOnly(Math.round(num(values, 'systems')), coreOf(state.systems), state.age); // SKY
-    const band = (heat: number, tone: number) => (picked === 'mix' ? fromSet(tone) : sunColour(heat, tone));
+    const gasBody = starless || gasOnly(Math.round(num(values, 'systems')), coreOf(state.systems), state.age); // SKY
+    const old = state.age ?? 0;
+    const heated = picked === 'mix' ? Math.min(1, Math.max(0, (old - ARMS.heat[0]) / (ARMS.heat[1] - ARMS.heat[0]))) : 1;
+    const band = (heat: number, tone: number) => (heated === 0 ? fromSet(tone) : heated === 1 ? sunColour(heat * (1 - ARMS.cool * old), tone) : mix(fromSet(tone), sunColour(heat * (1 - ARMS.cool * old), tone), heated));
     if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
     // (A galaxy's body is its band, not its suns: in MIX, every colour, as V4's grains had it.)
-    else if (looking() !== null) grainInksInto(looking()!, palette, wave, grainInks);
-    else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(mix(band(n / 256, grainHue(n / 256)), white, grainWhite(n / 256)), band(n / 256, farHue(n / 256)), wave);
+    else if (looking() !== null) {
+      grainInksInto(looking()!, palette, wave, grainInks);
+      // (An old place's light is that of its cooler suns: the ink they have when young, from the hottest down, so none is read after it is changed.)
+      if (old > 0) for (let n = 255; n >= 0; n -= 1) grainInks[n] = mix(grainInks[Math.floor(n * cool * (1 - old))], farGround, ARMS.fade * old * (n / 256));
+    } else for (let n = 0; n < 256; n += 1) {
+      const heat = n / 256;
+      const ink = mix(mix(band(heat, grainHue(heat)), white, grainWhite(heat) * (1 - old)), band(heat, farHue(heat)), wave);
+      grainInks[n] = old === 0 ? ink : mix(ink, farGround, ARMS.fade * old * heat);
+    }
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || (k >= suns && state.sb.pins[k] !== 1) || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
     const close = closeShare(followedRadii(state, size, realCamera));
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)

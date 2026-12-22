@@ -10,15 +10,15 @@ import type { Cycle } from './rails';
  * never changes what it is given. `rails.ts` names no stages of its own (it speaks of "ignites", "burns", "swallowed"), so these
  * follow its words.
  *
- * The stages (named shares of the burn time `tau`, from the moment of ignition):
+ * The stages (by age, which goes with the time since ignition in burn times, `tau`):
  *   unlit      before it ignites, or never lit                    age 0
- *   young      the first YOUNG_TO of tau                          age 0 .. YOUNG_TO
- *   burning    up to BURNING_TO of tau                            age YOUNG_TO .. BURNING_TO
- *   fading     up to FADING_TO (one whole tau) of tau             age BURNING_TO .. 1
- *   spent      from one tau on: what is left is a dwarf's glow    age 1
+ *   young      thick with gas and blue suns                       age 0 .. YOUNG_TO
+ *   burning    the gas going, gold                                age YOUNG_TO .. BURNING_TO
+ *   fading     the gas gone, reddening                            age BURNING_TO .. 1
+ *   spent      the RED GLOW, from about 4.3 tau on, to the end    age 1
  *   swallowed  from `swallow` on: the black hole has it           age as it was at that moment
- * `age` is the share of the burn time gone, `since / tau` clamped to 0..1: STARFIELD's `ageStars` takes it as is (R3:
- * 0 = young, 1 = spent). A stage boundary belongs to the LATER stage (`since / tau >= YOUNG_TO` is burning). Swallowing
+ * `age` is how far its light has gone from whole to the red glow (`ageOf`, below), 0..1: STARFIELD's `ageStars` takes it (R3:
+ * 0 = young, 1 = the red glow). A stage boundary belongs to the LATER stage (an age of YOUNG_TO is burning). Swallowing
  * wins over every other stage from `f >= swallow`, even for a dot that never lit (then age 0).
  *
  * Odd input has a stated answer, never NaN: a NaN `f` is read as 0 (the cycle's start); a NaN `ignite`
@@ -31,10 +31,60 @@ export type Stage = 'unlit' | 'young' | 'burning' | 'fading' | 'spent' | 'swallo
 /** The stages in the order a dot lives them: a dot only ever moves forward through this list. */
 export const STAGES: readonly Stage[] = ['unlit', 'young', 'burning', 'fading', 'spent', 'swallowed'];
 
-/** Where each stage ends, as a share of `tau` since ignition (age units): young, burning and fading; spent is the rest. */
+/** The age at which each stage ends: young, burning and fading; spent is the rest. */
 export const YOUNG_TO = 0.25;
 export const BURNING_TO = 0.6;
 export const FADING_TO = 1;
+
+/**
+ * THE LONG RED GLOW (Luke, 2026-12-22: "A long red glow"; and the same day: things "should be emergent"). What a galaxy has left is
+ * worked out from what it is made of, in burn times (`tau`) since its first light:
+ *   GAS turns into stars, a share of what is left of it at a time (`gasLong`), so births are thick at first and thin out by themselves;
+ *   STARS are born in one mix always: big `blue` ones that burn out almost at once, ones like the sun, and small red ones that outlast
+ *   the cycle (`part` of each birth, and how `long` they burn).
+ * So a galaxy is blue while it has gas, gold when the gas is gone and the blue ones with it, then red: nothing paints its age, and none
+ * goes dark by itself (a hole takes it first). Until then it was one fall, `exp(-x)`: most were ash before the universe turned.
+ * One curve, read by the web's colour, the meters and the life inside (`ageOf`), so a galaxy has one age at every zoom.
+ */
+export const GLOW = {
+  gasLong: 0.8,
+  stars: [
+    { name: 'blue', part: 0.52, long: 0.1 },
+    { name: 'sunlike', part: 0.28, long: 1.6 },
+    { name: 'red', part: 0.2, long: 30 },
+  ],
+  /** What is left when the glow is all red (age 1). */
+  redAt: 0.22,
+};
+/** The gas not yet turned into stars after `x` burn times, 1 at first light. */
+export const gasAt = (x: number): number => (x > 0 ? Math.exp(-x / GLOW.gasLong) : 1);
+/** Of all that turned into stars, what stars that burn for `long` still have to burn (every birth so far, each as burnt as it is old). */
+const unburnt = (x: number, long: number): number => (long * (Math.exp(-x / long) - Math.exp(-x / GLOW.gasLong))) / (long - GLOW.gasLong);
+/** The curve (gas and unburnt stars) and how fast it burns, worked out once: `GLOW_STEPS` a burn time, to `GLOW_MOST` of them. */
+const GLOW_STEPS = 32;
+const GLOW_MOST = 32;
+const LEFT = new Float64Array(GLOW_STEPS * GLOW_MOST + 2);
+const BURN = new Float64Array(GLOW_STEPS * GLOW_MOST + 2);
+for (let k = 0; k < LEFT.length; k += 1) {
+  const x = k / GLOW_STEPS;
+  LEFT[k] = gasAt(x);
+  for (const sort of GLOW.stars) {
+    const still = sort.part * unburnt(x, sort.long);
+    LEFT[k] += still;
+    BURN[k] += still / sort.long;
+  }
+}
+function onCurve(curve: Float64Array, x: number): number {
+  if (!(x > 0)) return curve[0];
+  const at = x >= GLOW_MOST ? GLOW_STEPS * GLOW_MOST : x * GLOW_STEPS;
+  const k = at | 0;
+  return curve[k] + (curve[k + 1] - curve[k]) * (at - k);
+}
+/** What is left (1 at first light) after `x` burn times, and how fast it burns then (a burn time's share). */
+export const leftAt = (x: number): number => onCurve(LEFT, x);
+export const burnAt = (x: number): number => onCurve(BURN, x);
+/** The age (0 young, 1 the red glow) after `x` burn times: how far it has gone from whole to `GLOW.redAt`. */
+export const ageOf = (x: number): number => Math.min(1, Math.max(0, (1 - leftAt(x)) / (1 - GLOW.redAt)));
 
 /** The burn time read for a `tau` that is NaN or not above 0 (a share of the cycle): out in an instant. */
 export const TAU_LEAST = 1e-6;
@@ -48,7 +98,7 @@ export const YEARS_PER_CYCLE = 100e9;
 const YEARS_MOST = 99.9e9;
 
 /** The longest `words` is. */
-export const WORDS_MOST = 32;
+export const WORDS_MOST = 33;
 
 /** A dot's fate: the same three columns `rails.ts` keeps per matter dot. */
 export type Fate = { ignite: number; tau: number; swallow: number };
@@ -117,7 +167,7 @@ function placeOf(out: Place, ignite0: number, tau0: number, swallow0: number, f:
   const gone = lit ? end - ignite : 0;
   const since = gone >= 0 ? gone : 0; // Infinity minus Infinity (both ends unbounded) is no time at all
   const share = since / tau;
-  const age = lit ? (share < 1 ? share : 1) : 0; // Infinity / Infinity (an unending burn at the far end) reads as 1
+  const age = lit ? (share === share ? ageOf(share) : 1) : 0; // Infinity / Infinity (an unending burn at the far end) reads as 1
   out.age = age;
   out.years = since * YEARS_PER_CYCLE;
   if (taken) out.stage = 'swallowed';
@@ -132,14 +182,14 @@ function placeOf(out: Place, ignite0: number, tau0: number, swallow0: number, f:
 /** `2.1 BILLION YEARS`, `340.0 MILLION YEARS`, `12,000 YEARS`: the site's own style (as `sunsOf`). */
 export function yearsOf(years: number): string {
   const y = years !== years || years < 0 ? 0 : Math.min(YEARS_MOST, years);
-  if (y >= 1e9) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
+  if (y >= 999.95e6) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
   if (y >= 1e6) return `${(y / 1e6).toFixed(1)} MILLION YEARS`;
   return `${(Math.round(y / 1000) * 1000).toLocaleString('en-US')} YEARS`;
 }
 
 /** The word for a stage, everywhere it is said: the label under the pointer (`sim.ts`) and the corner's (`wordsOf`). */
 export function stageWord(stage: Stage): string {
-  return stage.toUpperCase();
+  return stage === 'spent' ? 'RED GLOW' : stage.toUpperCase();
 }
 
 /** The readout's label for a place: the stage word first, then how far in (`BURNING · 2.1 BILLION YEARS IN`). */

@@ -151,8 +151,8 @@ const planetKey = (k: number, p: number): string => `${k}:${p}`;
 /**
  * A galaxy's fated crashes for cycle `n`, sorted by `at`: the same on every machine. `kind` sets how many; `fate` is its dot's
  * life (`ignite`, `tau`, `swallow` as shares), and none are dealt outside its lit life (never unlit, spent or swallowed), twice
- * as thick while young. HOME (Luke: "Every kind") never ages in its look, so its list is a burning galaxy's over the whole
- * cycle, and its falls only inside its dot's fading stretch (`fadingOf`).
+ * as thick while young. HOME (Luke: "Every kind") has a burning galaxy's list, dealt over the whole cycle (`fated-live.ts` plays what falls
+ * in its lit life), and its falls only inside its own dot's fading stretch (`fadingOf`).
  */
 export function fatedOf(seed: number, n: number, kind: KindId, systems: readonly StarSystem[], fate: Fate, home = false): FatedEvent[] {
   if (!FATED.on || systems.length === 0) return [];
