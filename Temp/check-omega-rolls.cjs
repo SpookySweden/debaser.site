@@ -105,8 +105,11 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
       if (crossed) {
         const at = inside ? (Number.isNaN(g.aim.x) ? null : R.middleCell(g)) : state.cosmos.rails.matterIn[state.dot] === 1 ? null : S.dotAt(state.cosmos, state.dot, env);
         const gap = at === null || was.at === null ? 0 : Math.hypot(at.x - was.at.x, at.y - was.at.y);
-        // (The web is turning under its dots, and a camera rolling keeps one cell still, not every one.)
-        if (gap > 6) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
+        // A jump is what the hand-over adds to how it was moving already: rolled fast, far from the pointer, it goes 6 cells a
+        // frame before, through and after it (seed 10, 2026-12-22: 5.2, 6.1, 6.4, 7.5, a red at the 6 this allowed). So it may
+        // stay where it was or go on as it went, within the two cells of rule 3 (136 hand-overs over 24 seeds: 1.2 at most).
+        const jump = gap === 0 || was.move === null ? gap : Math.min(gap, Math.hypot(at.x - was.at.x - was.move.x, at.y - was.at.y - was.move.y));
+        if (jump > 2) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
         if (inside) ins += 1;
         else outs += 1;
       }
@@ -114,7 +117,9 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     let at = null;
     if (inside && g.visit !== null) at = R.middleCell(g);
     else if (state.dot >= 0 && state.cosmos.rails.matterIn[state.dot] !== 1) at = S.dotAt(state.cosmos, state.dot, env);
-    was = { d, at, w: env.w, inside };
+    // (How it moved this frame, in cells; null where there is nothing to compare: the first frame, a window resized, a hand-over.)
+    const move = at !== null && was !== null && was.at !== null && was.w === env.w && was.inside === inside ? { x: at.x - was.at.x, y: at.y - was.at.y } : null;
+    was = { d, at, w: env.w, inside, move };
     // At rest, when nothing has been asked for three seconds.
     if (inside && quiet === 181 && g.visit !== null && g.visit.planet < 0 && g.visit.arrive >= 1) {
       rests += 1;
