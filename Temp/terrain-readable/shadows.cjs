@@ -4,7 +4,7 @@
 //   node Temp/terrain-readable/shadows.cjs
 const { load, fly, BEFORE } = require('./lib.cjs');
 const { keep, whereIn, far } = require('./flicker.cjs');
-const OFF = { old: [['globe.ts', 'sTv[s] -= 1.4;', 'sTv[s] -= 0;']], now: [['globe.ts', 'cover <= 0 && shade > SHADOW_FROM && mu > 0', 'shade > 9']] };
+const OFF = { old: [['globe.ts', 'sTv[s] -= 1.4;', 'sTv[s] -= 0;']], now: [['read.ts', 'export const SHADOW = 0.36;', 'export const SHADOW = 0;']] };
 const side = process.argv[2];
 if (side === undefined) {
   const { spawnSync } = require('node:child_process');
@@ -12,7 +12,7 @@ if (side === undefined) {
 } else {
   const rev = side === 'old' ? BEFORE : undefined;
   const [A, B] = [load({ rev }), load({ rev, plants: OFF[side] })];
-  for (const away of [2.2, 1.3, 1.1, 1.05, 1.035]) {
+  for (const away of [2.2, 1.3, 1.1, 1.05, 1.035, 1.02, 1.01]) {
     const conf = { kind: 'temperate', nth: 0, path: 'drag', away, frames: 9, skip: 40, pace: 2 };
     const bare = [];
     fly(B, conf, (f) => bare.push(f.px.slice()));

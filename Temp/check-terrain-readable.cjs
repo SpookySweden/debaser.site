@@ -44,7 +44,7 @@ const PLANTS = [
   { n: 14, red: 'NOON', what: 'the tone goes by the height of the sun', at: [[G, 'read && mu > LEVEL_SUN ?', 'read && mu > 9 ?']] },
   { n: 15, red: 'NOON', what: 'near-black faces by day', at: [[G, 'if (tv < least) tv = least;', '']] },
   { n: 16, red: 'LOW', what: 'no shadow under the deck', at: [[G, 'const cast = read ? v.weather : null;', 'const cast = read ? weather : null;']] },
-  { n: 17, red: 'BANDS', what: 'the bands double in one step', at: [[G, 'cliffStrata(u, v, steep) * (1 - part) + cliffStrata(u * 2, v * 2, steep) * part', 'cliffStrata(u, v, steep)']] },
+  { n: 17, red: 'BANDS', what: 'the bands double in one step', at: [[G, 'cliffStrata(u, v, steep) * (1 - part) + cliffStrata(u * 2, v * 2, steep) * part', 'cliffStrata(u, v, steep)'], [G, '(read ? strataBetween(u0, v0, steep, gf)', '(read ? cliffStrata(u0, v0, steep)']] },
   { n: 10, red: 'GROUND', what: 'the switch moves the hills', at: [['planet.ts', 'if (world.eight) scaleEight(world);', 'if (world.eight && !world.read) scaleEight(world);']] },
 ];
 const PLANT = Number(process.env.READABLE_PLANT ?? 0);

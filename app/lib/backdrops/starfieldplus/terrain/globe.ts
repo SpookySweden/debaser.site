@@ -2761,6 +2761,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     if (edges) kindsOf(s00, GW, SN, cliffHere);
     const clumped = read && Math.max(mu00, mu10, mu01, mu11) > NIGHT_TO && (MARKS[b00] < 1 || MARKS[b10] < 1 || MARKS[b01] < 1 || MARKS[b11] < 1) && clumpsOf(s00, GW, SN);
     const perSN = 1 / SN;
+    // (By a high sun never darker than the shaded tone, as at the samples: all the ways a block is drawn.)
+    const least = Math.min(mu00, mu10, mu01, mu11) > LEVEL_SUN ? 1 : -9;
     // T7 SPEED: the haze of the block's middle (cells apart it is the same to a shade), each colour hazed once; and what
     // can't happen in this block (a storm, the warm band) never asked per cell.
     const part = (pa00 + pa10 + pa01 + pa11) * 0.25;
@@ -2866,7 +2868,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             const tone = tv < 0 ? 0 : tv >= 3 ? 3 : tv | 0;
             c = pal[biome * TONES + tone];
           } else {
-            if (clumped && clumpAt(x - xs, y - ys) > MARKS[biome]) tv -= 1;
+            if (clumped && clumpAt(x - xs, y - ys) > MARKS[biome]) tv = Math.max(least, tv - 1);
             let tone = tv < 0 ? 0 : tv >= 4 ? 4 : tv | 0;
             if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
             c = pal[biome * TONES + tone];
@@ -3361,6 +3363,7 @@ g = sl;
         const one = k00 === k10 && k00 === k01 && k00 === k11;
         const clumped = read && (MARKS[b00] < 1 || MARKS[sBiome[s10]] < 1 || MARKS[sBiome[s01]] < 1 || MARKS[sBiome[s11]] < 1) && clumpsOf(s00, GW, SN);
         if (read) kindsOf(s00, GW, SN, cliffHere);
+        const least = m00 > LEVEL_SUN && m10 > LEVEL_SUN && m01 > LEVEL_SUN && m11 > LEVEL_SUN ? 1 : -9;
         let ink0 = 0;
         let out0 = 0;
         let ink1 = 0;
@@ -3390,7 +3393,7 @@ g = sl;
               const tw = w00 + w10 + w01 + w11;
               tv = (tw > 1e-6 ? (t00 * w00 + t10 * w10 + t01 * w01 + t11 * w11) / tw : sTv[s]) + bayer - 0.5;
             }
-            if (clumped && clumpAt(x - xs, y - ys) > MARKS[biome]) tv -= 1;
+            if (clumped && clumpAt(x - xs, y - ys) > MARKS[biome]) tv = Math.max(least, tv - 1);
             const most = 4 - sea;
             let tone = tv < 0 ? 0 : tv >= most ? most : tv | 0;
             if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
@@ -3427,6 +3430,7 @@ g = sl;
         // (Round eight: flat tones but on the sea and the greens.)
         const dithered = !read && (!eight || SEA_OF[b00] === 1 || VEG_OF[b00] === 1);
         const over = read && MARKS[b00] < 1 && clumpsOf(s00, GW, SN) ? MARKS[b00] : 9;
+        const least = over < 1 && m00 > LEVEL_SUN && m10 > LEVEL_SUN && m01 > LEVEL_SUN && m11 > LEVEL_SUN ? 1 : 0;
         const tLow = Math.min(t00, t10, t01, t11) + (dithered ? BAYER_LOW : 0.5) - 1e-6 - (over < 1 ? 1 : 0);
         const tHigh = Math.max(t00, t10, t01, t11) + (dithered ? BAYER_HIGH : 0.5) + 1e-6;
         const toneLow = tLow < 0 ? 0 : tLow >= most ? most : tLow | 0;
@@ -3489,7 +3493,7 @@ g = sl;
           const i = y * width;
           for (let x = xs; x <= xe; x += 1, t += dt) {
             const tv = t + (dithered ? BAYER4[(x & 3) + by] : over < 1 && clumpAt(x - xs, y - ys) > over ? -0.5 : 0.5);
-            pixels[i + x] = TONE_INK[tv < 0 ? 0 : tv >= most ? most : tv | 0];
+            pixels[i + x] = TONE_INK[tv < least ? least : tv >= most ? most : tv | 0];
           }
         }
       } else if (plain && m00 < NIGHT_TO && m10 < NIGHT_TO && m01 < NIGHT_TO && m11 < NIGHT_TO && m00 < -DUSK_HALF && m10 < -DUSK_HALF && m01 < -DUSK_HALF && m11 < -DUSK_HALF && !(v.manmade && SEA_OF[b00] === 0 && LIGHTS_OF[b00] === 1)) {
