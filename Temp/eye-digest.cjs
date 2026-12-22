@@ -14,7 +14,8 @@ function digest(root = ROOT, per = 3, load = makeLoader()) {
   const E = load(path.join(root, 'app', 'lib', 'backdrops', 'engine.ts'));
   const themes = load(path.join(root, 'app', 'lib', 'ui', 'themes.ts'));
   const palette = {};
-  for (const [name, hex] of Object.entries(themes.DYES)) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
+  // (The engine's own dyes, all a visitor's page hands the sky, CanvasBackdrop.tsx: a theme's new dye must not move a world here.)
+  for (const [name, hex] of Object.entries(themes.DYES)) if (E.DYES.includes(name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
   TL.bakeHand.start = null;
   const out = {};
   const facts = crypto.createHash('sha1');

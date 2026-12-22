@@ -98,13 +98,19 @@ let SKY: Sky = { cloud: new Float32Array(0), storm: new Float32Array(0), rows: 0
 const RING_CLOUD = 0.34;
 const NOON_CLOUD = 0.05;
 const BACK_CLOUD = 0.3;
+/**
+ * The plain disc (closeup.ts `cloudDisc`) paints a grid's cloud nearly solid from a third of cover up; the ground breaks the same cover into
+ * clouds with clear air between. For the disc the cover is brought down to what shows as much cloud as the ground does.
+ */
+const DISC_FROM = 0.13;
+const DISC_SHARE = 0.17;
 
 /**
  * The climate's cloud and storm as an EYE world has them: gathered over the living ring, where the hot side's wet air meets the
  * cold; none to speak of under the sun, thin over the ice. The grid's columns are turned as the climate's are (its sun at
  * `sunAt`). One grid, kept and filled again (a few microseconds a frame).
  */
-export function eyeSky(g: Sky): Sky {
+export function eyeSky(g: Sky, disc = false): Sky {
   const cells = g.rows * g.cols;
   if (SKY.cloud.length !== cells) SKY = { ...SKY, cloud: new Float32Array(cells), storm: new Float32Array(cells) };
   SKY.rows = g.rows;
@@ -117,7 +123,8 @@ export function eyeSky(g: Sky): Sky {
       const mu = cosLat * Math.cos(((i + 0.5) * Math.PI * 2) / g.cols - g.sunAt);
       const ring = eyeRing(mu);
       const away = mu > 0 ? NOON_CLOUD : BACK_CLOUD;
-      SKY.cloud[k] = Math.min(1, g.cloud[k] * (away + (0.75 - away) * ring) + RING_CLOUD * ring);
+      const cover = Math.min(1, g.cloud[k] * (away + (0.75 - away) * ring) + RING_CLOUD * ring);
+      SKY.cloud[k] = disc ? Math.min(cover, DISC_FROM + DISC_SHARE * cover) : cover;
       SKY.storm[k] = g.storm[k] * ring;
     }
   }

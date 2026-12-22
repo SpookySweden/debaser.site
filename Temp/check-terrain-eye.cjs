@@ -16,7 +16,7 @@
 //   SAME    a place is the same ring from orbit to the ground
 //   CLOUDS  the clouds stand over the ring, and it is nearly clear under the sun
 //   JUMP    in the sky itself (sim.ts, app/lib/backdrops/starfieldplus/draw-bodies.ts), one world from one place, drawn as the plain disc and as
-//           the ground that takes over from it: both have their cloud over the ring and none over the middle, so none jumps on the way down
+//           the ground that takes over from it: both have their cloud over the ring, about as much of it, and none over the middle, so none jumps on the way down
 //   GREEN   the hue rule never tints the ring
 //   EDIT    set turning by hand its eye closes (belts and poles on the same land); RESET gives the very same world back;
 //           one first made while an edit has it turning (a page loaded with the edit) is an EYE world too, and RESET opens its eye
@@ -276,7 +276,8 @@ if (ask('CLOUDS')) {
   const E = load(path.join(SF, '..', 'engine.ts'));
   const themes = load(path.join(SF, '..', '..', 'ui', 'themes.ts'));
   const palette = {};
-  for (const [name, hex] of Object.entries(themes.DYES)) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
+  // (The engine's own dyes, all a visitor's page hands the sky, CanvasBackdrop.tsx: a theme's new dye must not move a world here.)
+  for (const [name, hex] of Object.entries(themes.DYES)) if (E.DYES.includes(name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
   const full = { rows: 16, cols: 32, sunAt: Math.PI, cloud: new Float32Array(512).fill(0.8), storm: new Float32Array(512) };
   const ts = Object.assign(T.makeTerrainState(), { riversOff: true });
   const shot = (weather) => {
@@ -315,6 +316,7 @@ if (ask('JUMP')) {
   const said = [];
   let good = true;
   for (const k of [43, 224]) {
+    const rings = [];
     const s = ST.newStars(W, H, { atlas: null });
     ST.goTo(s, k, V, 0);
     for (let n = 0; n < 900 && s.visit.arrive < 1; n += 1) engine.step(s, V, env, 1 / 60);
@@ -360,9 +362,12 @@ if (ask('JUMP')) {
         if (cloudy[i] !== clear[i]) n[where][0] += 1;
       }
       const [m, g] = [n.middle[0] / n.middle[1], n.ring[0] / n.ring[1]];
-      good = good && n.middle[1] > 500 && n.ring[1] > 500 && restless === 0 && m < 0.03 && g > 0.25;
+      good = good && n.middle[1] > 500 && n.ring[1] > 500 && restless === 0 && m < 0.03 && g > 0.15;
+      rings.push(g);
       said.push(`s${k}p0 ${name} ${(m * 100).toFixed(1)}/${Math.round(g * 100)}${restless ? ` (${restless} cells not still)` : ''}`);
     }
+    // (Within a quarter of the ring: the two draw their clouds each in their own way, on every world.)
+    good = good && Math.abs(rings[0] - rings[1]) < 0.25;
   }
   claim('JUMP', good, `cloud over the middle/ring, %: ${said.join(', ')}`);
 }

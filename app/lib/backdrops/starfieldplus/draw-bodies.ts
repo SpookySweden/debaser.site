@@ -45,12 +45,12 @@ function weatherOf(state: StarState, system: number, planet: number): Climate | 
 }
 /**
  * EYE WORLDS (`terrain/eye.ts`): the same weather gathered over its living ring, for all that is drawn or heard of it outside
- * `terrainDraw` (which does so itself): so the clouds of its plain disc are the ones its ground has.
+ * `terrainDraw` (which does so itself): so the clouds of its plain disc (`disc`: as thick as that draws them) are its ground's.
  */
-function skyWeather(state: StarState, system: number, planet: number): Climate | null {
+function skyWeather(state: StarState, system: number, planet: number, disc = false): Climate | null {
   const climate = weatherOf(state, system, planet);
   if (climate === null || !isEyeBody(turnBody(state.systems, system, planet))) return climate;
-  const { cloud, storm } = eyeSky({ cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt });
+  const { cloud, storm } = eyeSky({ cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt }, disc);
   return { ...climate, cloud, storm };
 }
 /** The planet followed hides the cells well inside its edge, once it is this many cells across its radius. */
@@ -362,7 +362,7 @@ export function drawBodies(f: AddBodies) {
           if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white);
         }
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
-        const weather = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], (s.which[n] - 1) % 16) : null;
+        const weather = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], (s.which[n] - 1) % 16, true) : null;
         if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame);
         if (groundPart > 0) drawDeck(groundPart);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], twoAt(n));
