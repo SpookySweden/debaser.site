@@ -274,9 +274,17 @@ if (wants(8)) {
   F.fft2 = fft2;
   assert.ok(most > 0, 'they were counted');
   SIGNS.bent = false;
+  // One who has seen no clay yet, scrubbed there: two shapes to make, and no picture waits for them.
+  const first = sky(0.6, { x: 0.5, y: 0.25, z: 1 }).draw().to(0.15);
+  let waits = 0;
+  while (waits < 200 && first.move(17).draw() && drew.lit === 0) waits += 1;
+  assert.ok(waits >= 45 && waits < 120, `scrubbed there for the first time, no picture stops to make it (there after ${waits})`);
   assert.ok(most <= 1, `never a whole layer in one picture (${most} of its two transforms)`);
   const full = lits[lits.length - 1];
   assert.ok(full > 5000, `after a jump it comes (${full} cells)`);
+  const comes = lits.findIndex((n) => n > 0);
+  say(`jumped from life into the dark ages: the clay is there after ${comes} pictures`);
+  assert.ok(comes >= 25, `its shape is made a slice a picture (there after ${comes})`);
   const has = L.layerOf(s.state.cycle, s.state.rails);
   assert.ok(Math.abs(has.now.notch - s.state.rails.f * 400) <= 2, 'with the shape of the moment it stands at');
 }

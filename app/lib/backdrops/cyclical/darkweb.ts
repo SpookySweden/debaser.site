@@ -250,6 +250,8 @@ function* makeLayer({ next: out, alone, dots, re, im }: Kept, notch: number): Ge
   }
 }
 
+/** Whether a universe has its layers: until it has, asking for one not `soon` makes them at once, in that picture. */
+export const hasLayers = (cycle: Cycle): boolean => KEPT.get(cycle)?.first === false;
 /** The most notches ahead a layer is made for. */
 const LEADS = 16;
 /**

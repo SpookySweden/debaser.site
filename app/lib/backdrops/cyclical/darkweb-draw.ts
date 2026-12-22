@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { SEEING } from '../seeing/layers';
 import { ease } from './cycle';
-import { CLAY, curve, layerOf, NOTCHES, SIGNS, type LayerView } from './darkweb';
+import { CLAY, curve, hasLayers, layerOf, NOTCHES, SIGNS, type Layer, type LayerView } from './darkweb';
 import { GH, GW, H, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
@@ -67,15 +67,18 @@ let rows: Float32Array[] = [];
  * in only where they have already gone, so that not one of their cells is touched (`only`). Returns the cells it is seen in.
  */
 export function drawClay(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, there: number, only: boolean, floor: number): number {
+  let risen = RISEN.get(cycle);
+  const fresh = risen === undefined;
+  if (risen === undefined) RISEN.set(cycle, (risen = { tick: NaN, layer: null, now: 1 }));
   // (Its light and its warmth are none: it isn't in GASES or HEAT. A little before it first shows its shape is begun, so that no picture has to wait for it.)
   if (!SIGNS.clay || SEEING.layer === 'gases' || SEEING.layer === 'heat' || rails.f < CLAY.from - 0.01 || rails.f >= CLAY.gone) return 0;
   const aim = solidAt(rails.f) * there;
-  let risen = RISEN.get(cycle);
-  if (risen === undefined) RISEN.set(cycle, (risen = { tick: NaN, layer: null, now: 1 }));
   if (view.tick !== risen.tick) {
+    // (Only a universe's very first picture, a page opened in the dark ages, makes its shape at once: later, a jump into them must not stop the picture.)
+    const layer = layerOf(cycle, rails, aim < WAITS.under || (!fresh && !hasLayers(cycle)));
     // (After a jump the layer may still be one with no shape for it, or with that of quite another moment: then none, until its own is made.)
-    const layer = layerOf(cycle, rails, aim < WAITS.under);
-    const has = layer !== null && layer.now.top > 0 && Math.abs(layer.now.notch - rails.f * NOTCHES) < WAITS.near;
+    const near = (of: Layer): boolean => Math.abs(of.notch - rails.f * NOTCHES) < WAITS.near;
+    const has = layer !== null && layer.now.top > 0 && near(layer.now) && (layer.was === null || near(layer.was));
     Object.assign(risen, { tick: view.tick, layer: has ? layer : null, now: has ? Math.min(1, risen.now + WAITS.rises) : 0 });
   }
   const { layer } = risen;
