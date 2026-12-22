@@ -318,6 +318,8 @@ const floesAt = (w: World, x: number, y: number, z: number): number =>
  * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point.
  */
 export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5): Biome {
+  // SALT WORLDS: three grounds, by the shape alone (before the climate, whose first reading samples other places).
+  if (w.kind === 'salt') return BIOME[saltGround()];
   climateAt(w, x, y, z, h);
   const j = jitter - 0.5;
   const t = CLIMATE[0] + JITTER_HEAT * 2 * j;
@@ -358,9 +360,8 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     return h < 0.3 + 0.1 * j ? BIOME.DUNES : BIOME.HOT_DESERT;
   }
 
-  // DROWNED and SALT WORLDS: their land is all their own (no snow on a stack, no grass on a bench).
+  // DROWNED WORLDS: their land is all their own (no snow on a stack).
   if (w.kind === 'drowned') return BIOME[drownedGround(w, x, y, z, h, slope, t + LAPSE * h, j)];
-  if (w.kind === 'salt') return BIOME[saltGround()];
 
   // Snow and bare rock by height, temperature and slope.
   if (t < -12 + 4 * j) return wet > 0.05 ? (steep ? BIOME.ROCK : w.kind === 'ice' || h < 0.5 ? BIOME.ICE : BIOME.SNOW) : BIOME.COLD_DESERT;

@@ -1,5 +1,5 @@
 // DROWNED and SALT WORLDS (terrain/drowned.ts, terrain/salt.ts; Luke, 2026-12-12: "DROWNED worlds,SALT worlds"): an ocean world of an old
-// system is sea from pole to pole with only stacks and ring islands; a desert world of one is white pans with a flight of benches round them.
+// system is sea from pole to pole with only stacks and ring islands; a desert world of one is wide white pans, their old shores round them in steps.
 // Files it reads and plants on (named in full so checks:changed picks it up): app/lib/backdrops/starfieldplus/terrain/drowned.ts, salt.ts,
 // planet.ts, biome.ts, tiles.ts, rivers.ts, finish.ts, palette.ts, hue.ts, app/lib/backdrops/starfieldplus/true-colour.ts,
 // app/lib/backdrops/cyclical/edit-model.ts.
@@ -8,10 +8,12 @@
 //   OTHERS  every other world as main has it (Temp/terrain-eye-others.json, pinned from main's source by Temp/eye-digest.cjs)
 //   LAND    on every DROWNED world the land is small, in many pieces, none large, and no ice on its sea; both stacks and lagoons are there
 //   DRY     no sea, river or lake anywhere on a SALT world, in its places or its baked tiles; its pans are wide
-//   BENCHES climbing from a pan one crosses level treads and steps between, and the treads lie at the world's own shores, all round it
+//   STEPS   out from a pan the ground climbs by level treads and short steps, and the first shore's line of rock runs unbroken round every pan
+//   THREE   a SALT world is three colours, the pan, one sand and one rock, in any light; no dark spots on the treads
+//   GENTLE  sunlit salt is about 0.8 of white's light, held there by a cooler tone and not dimmed (Luke's eyes; the limit he chose for snow)
 //   WHOLE   the slope said is the height's own, on both kinds
 //   SAME    a place is the same ground from orbit and from close to, and no flat planes are cut in it (finish.ts: they made pyramids of stacks)
-//   FAR     from afar a DROWNED world has its sea's hue and a SALT world its salt's; its salt is white under any world's colour
+//   FAR     from afar a DROWNED world has its sea's hue and a SALT world its salt's; its salt keeps its own colour under any world's
 //   WORDS   the body card says DROWNED WORLD and SALT WORLD, and of no other world; edited out of it it does not; put back, or RESET, it does
 // Run: npm run checks -- --names check-terrain-drowned-salt.cjs   (or: node Temp/check-terrain-drowned-salt.cjs; --plants runs every plant)
 const fs = require('node:fs');
@@ -29,15 +31,22 @@ const PLANTS = [
   { n: 4, red: 'LAND', file: 'terrain/drowned.ts', from: 'const FLOOR_TOP = -0.13;', to: 'const FLOOR_TOP = 0.13;' },
   { n: 5, red: 'LAND', file: 'terrain/biome.ts', from: '  drowned: [20, 28],\n', to: '' },
   { n: 6, red: 'DRY', file: 'terrain/planet.ts', from: '  salt: [0, 0],\n', to: '  salt: [0.04, 0.12],\n' },
-  { n: 7, red: 'BENCHES', file: 'terrain/salt.ts', from: 'const TREAD = 0.2;', to: 'const TREAD = 2.6;' },
+  { n: 7, red: 'STEPS', file: 'terrain/salt.ts', from: 'const TREAD = 0.35;', to: 'const TREAD = 1;' },
   { n: 8, red: 'WHOLE', file: 'terrain/drowned.ts', from: 'AT[1] = AT[1] * (1 - k1) + dk * ox + a * FB[1];', to: 'AT[1] = AT[1] * (1 - k1) + dk * ox;' },
-  { n: 9, red: 'WHOLE', file: 'terrain/salt.ts', from: 'STANDS + k * (STEP[1] - STANDS)', to: 'STANDS + 0 * (STEP[1] - STANDS)' },
+  { n: 9, red: 'WHOLE', file: 'terrain/salt.ts', from: 'by = (TALL * RISE[1]) / APART;', to: 'by = TALL / APART;' },
   { n: 10, red: 'SAME', file: 'terrain/drowned.ts', from: 'const h0 = hash32(cx, cy, hash32(cz, n + 71, w.seed));', to: 'const h0 = hash32(cx, cy, hash32(cz, n + 71, w.seed + (fp < 0.001 ? 1 : 0)));' },
   { n: 11, red: 'FAR', file: 'true-colour.ts', from: 'salt: [[[BIOME.SALT, 1]]]', to: 'salt: [[[BIOME.JUNGLE, 1]]]' },
-  { n: 12, red: 'FAR', file: 'terrain/palette.ts', from: "w.kind === 'salt' && (k <", to: "w.kind === 'eye' && (k <" },
+  { n: 12, red: 'THREE', file: 'terrain/hue.ts', from: "if (w.kind === 'salt') look = 'not';", to: '' },
   { n: 13, red: 'WORDS', file: 'edit-model.ts', from: 'parts[0] = oldWords(state, b) ?? parts[0];', to: '' },
   { n: 14, red: 'WORDS', file: 'edit-model.ts', from: "kind: 'rocky', air: b.air, starDistance: b.orbit.a }, sun)", to: "kind: 'rocky', air: 0.008, starDistance: b.orbit.a }, sun)" },
-  { n: 15, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'drowned' || w.kind === 'salt' ? 0 :", to: '' },
+  { n: 15, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'drowned' ? 0 :", to: '' },
+  { n: 16, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'salt' ? 0 : 1;", to: '1;' },
+  { n: 17, red: 'STEPS', file: 'terrain/salt.ts', from: 'const SEEN = 1.7;', to: 'const SEEN = 0;' },
+  { n: 18, red: 'THREE', file: 'terrain/palette.ts', from: "SUN_AS_VALUE.has(b) || w.kind === 'salt' ?", to: 'SUN_AS_VALUE.has(b) ?' },
+  { n: 19, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const soft = salt ? SOFT_SALT :', to: 'const soft = salt ? undefined :' },
+  { n: 20, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const SOFT_SALT: readonly number[] = [0.73, 0.79, 0.8];', to: 'const SOFT_SALT: readonly number[] = [0.5, 0.55, 0.6];' },
+  { n: 21, red: 'LAND', file: 'terrain/drowned.ts', from: 'const GREAT_MORE = 0.05;', to: 'const GREAT_MORE = 0.16;' },
+  { n: 22, red: 'THREE', file: 'terrain/salt.ts', from: 'const WANDER_FALL = 0.3;', to: 'const WANDER_FALL = 0.62;' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
 
@@ -117,6 +126,11 @@ const biomeOf = (w, p, fp = 0.004) => {
 };
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
 
+/** A place `t` radians from `p` toward `u` (both unit, at right angles). */
+const go = (p, u, t) => p.map((v, i) => v * Math.cos(t) + u[i] * Math.sin(t));
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
+
 /* ------------------------------------------------------------------ WHICH */
 const got = { drowned: [], salt: [] };
 {
@@ -153,6 +167,8 @@ if (ask('OTHERS')) {
 if (ask('LAND')) {
   // The land's pieces: places of land within a step and a half of one another are one piece.
   const near = Math.sqrt((4 * Math.PI) / N) * 1.5;
+  const bigs = [];
+  let deep = 0;
   let [most, big, fewest, ice, stacks, lagoons] = [0, 0, Infinity, 0, Infinity, Infinity];
   for (const { w } of got.drowned) {
     const land = [];
@@ -171,6 +187,7 @@ if (ask('LAND')) {
     land.forEach((p, i) => { const k = key(...p); cells.set(k, [...(cells.get(k) ?? []), i]); });
     const seen = new Uint8Array(land.length);
     let pieces = 0;
+    const heads = [];
     for (let i = 0; i < land.length; i += 1) {
       if (seen[i]) continue;
       pieces += 1;
@@ -186,20 +203,52 @@ if (ask('LAND')) {
           todo.push(j);
         }
       }
-      big = Math.max(big, size / N);
+      heads.push([size, land[i]]);
     }
+    // (The five that look largest, measured again finely: their rings are thinner than the places above lie apart. Its own area, and how far from water one can stand on it.)
+    let own = 0;
+    const [G, step] = [150, 0.003];
+    for (const [, m] of heads.sort((a, b) => b[0] - a[0]).slice(0, 5)) {
+      const e = unit(cross([0.1, 1, 0.3], m));
+      const f = cross(m, e);
+      const dry = new Uint8Array(G * G);
+      for (let j = 0; j < G; j += 1) for (let i = 0; i < G; i += 1) {
+        const [a, b] = [(i - G / 2) * step, (j - G / 2) * step];
+        if (T.sample(w, ...unit(m.map((v, n) => v + a * e[n] + b * f[n])), step, false) >= 0) dry[j * G + i] = 1;
+      }
+      const been = new Uint8Array(G * G);
+      for (let k = 0; k < G * G; k += 1) {
+        if (dry[k] === 0 || been[k] === 1) continue;
+        been[k] = 1;
+        const todo = [k];
+        let size = 0;
+        while (todo.length) {
+          const at = todo.pop();
+          size += 1;
+          let gap = 1;
+          for (; gap < 40; gap += 1) if ([[gap, 0], [-gap, 0], [0, gap], [0, -gap], [gap, gap], [-gap, gap], [gap, -gap], [-gap, -gap]].some(([x, y]) => { const [i, j] = [(at % G) + x, Math.floor(at / G) + y]; return i >= 0 && j >= 0 && i < G && j < G && dry[j * G + i] === 0; })) break;
+          deep = Math.max(deep, gap * step);
+          for (const o of [at - 1, at + 1, at - G, at + G]) if (o >= 0 && o < G * G && Math.abs((o % G) - (at % G)) < 2 && dry[o] === 1 && been[o] === 0) { been[o] = 1; todo.push(o); }
+        }
+        own = Math.max(own, (size * step * step) / (4 * Math.PI));
+      }
+    }
+    big = Math.max(big, own);
+    bigs.push(own);
     most = Math.max(most, land.length / N);
     fewest = Math.min(fewest, pieces);
     stacks = Math.min(stacks, tall);
     lagoons = Math.min(lagoons, pale / N);
   }
-  claim('LAND', most > 0 && most < 0.06 && big < 0.004 && fewest >= 60 && stacks > 0 && lagoons > 0.02 && ice / N / 10 < 0.005, `land ${pct(most)} of a DROWNED world at most, in ${fewest} pieces or more, the largest ${pct(big)}; tall rock on all, shallows ${pct(lagoons)} or more, ice ${pct(ice / N / 10)}`);
+  claim('LAND', most > 0 && most < 0.06 && big < 0.0015 && deep < 0.03 && fewest >= 60 && stacks > 0 && lagoons > 0.02 && ice / N / 10 < 0.005, `land ${pct(most)} of a DROWNED world at most, in ${fewest} pieces or more, the largest on each ${bigs.map((v) => (v * 100).toFixed(2)).join(' ')} % of its world, nowhere on them over ${deep.toFixed(3)} radians from water; tall rock on all, shallows ${pct(lagoons)} or more, ice ${pct(ice / N / 10)}`);
 }
 
 /* ------------------------------------------------------------------ DRY */
 if (ask('DRY')) {
   let [wet, looked, least, most] = [0, 0, 1, 0];
   for (const { w } of got.salt) {
+    // (No sea in its numbers either: the weather, the fog and the glint go by them.)
+    if (w.hasSea || w.water !== 0) wet += 1;
     let pan = 0;
     for (let n = 0; n < N; n += 4) {
       const [biome, h] = biomeOf(w, placeAt(n));
@@ -220,40 +269,124 @@ if (ask('DRY')) {
   claim('DRY', wet === 0 && looked > 20000 && least > 0.25 && most < 0.7, `${wet} places of water on the SALT worlds (${looked} cells of tiles looked at too); pans over ${pct(least)} to ${pct(most)} of each`);
 }
 
-/* ------------------------------------------------------------------ BENCHES */
-if (ask('BENCHES')) {
-  // Along great circles through each world, fine enough for a step: how level the ground is in the bench country. A flight is level
-  // for most of its way and climbs on little of it; ordinary slopes spread their rise over all of it.
-  let least = 1;
-  let few = Infinity;
+/* ------------------------------------------------------------------ STEPS */
+const groundAt = (w, p, fp) => { const h = T.sample(w, ...p, fp, true); return [T.biomeAt(w, ...p, h, 0, 0.5), h, SA.OUTWARD[0], SA.OUTWARD[4]]; };
+if (ask('STEPS')) {
+  // Straight out from the middle of every pan, 72 ways: the climb is done on little of the way (level treads, short steps). And the first
+  // great shore, followed all the way round: its line of rock is there at every place, from orbit and from low down, and is thin.
+  let [level, holes, asked, wide, fat] = [1, 0, 0, 0, 0];
+  const last = SA.SHORES * SA.APART;
   for (const { w } of got.salt) {
-    const shores = SA.shoresOf(w);
-    const top = shores[SA.BENCHES] * SA.STANDS;
+    const pans = SA.pansOf(w);
     const rises = [];
-    const treads = new Set();
-    for (let c = 0; c < 24; c += 1) {
-      const [a, b] = [placeAt(c * 877 + 5), placeAt(c * 1201 + 9000)];
-      const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-      const u = b.map((v, i) => v - d * a[i]);
-      const l = Math.hypot(...u);
-      let was = null;
-      for (let t = 0; t < 3; t += 0.0005) {
-        const h = T.sample(w, ...a.map((v, i) => v * Math.cos(t) + (u[i] / l) * Math.sin(t)), 0.0005, false);
-        if (was !== null && h > 0 && h < top && was > 0 && was < top) {
-          rises.push(Math.abs(h - was));
-          if (Math.abs(h - was) < 0.0015) for (let n = 0; n < SA.BENCHES; n += 1) if (h >= shores[n] * SA.STANDS && h < shores[n] * SA.STANDS + 0.35 * (shores[n + 1] - shores[n])) treads.add(n);
+    for (let n = 0; n < pans.length; n += 4) {
+      const m = [pans[n], pans[n + 1], pans[n + 2]];
+      const e = unit(cross([0.3, 1, 0.2], m));
+      const f = cross(m, e);
+      for (let k = 0; k < 72; k += 1) {
+        const u = e.map((v, i) => v * Math.cos((k * Math.PI) / 36) + f[i] * Math.sin((k * Math.PI) / 36));
+        for (const fp of [0.012, 0.002]) {
+          let was = null;
+          let found = false;
+          for (let t = 0.1; t < 1.4; t += fp / 2) {
+            const [biome, h, out] = groundAt(w, go(m, u, t), fp);
+            if (!found && out >= SA.APART) {
+              // The first great shore: just under it, found to a hair.
+              found = true;
+              let [lo, hi] = [t - fp / 2, t];
+              for (let i = 0; i < 24; i += 1) { const mid = (lo + hi) / 2; if (groundAt(w, go(m, u, mid), fp)[2] < SA.APART * (1 - 0.2 * SA.RISER)) lo = mid; else hi = mid; }
+              asked += 1;
+              if (groundAt(w, go(m, u, lo), fp)[0] !== B.ROCK) holes += 1;
+            }
+            if (out >= last || (found && fp > 0.01)) break;
+            if (fp > 0.01 || out <= 0) { was = null; continue; }
+            if (was !== null) rises.push(Math.abs(h - was));
+            was = h;
+            if (out < last * 0.93) { wide += 1; if (biome === B.ROCK) fat += 1; }
+          }
         }
-        was = h;
       }
     }
     rises.sort((x, y) => y - x);
     const all = rises.reduce((x, y) => x + y, 0);
     let sum = 0;
     for (let n = 0; n < rises.length * 0.3; n += 1) sum += rises[n];
-    least = Math.min(least, sum / all);
-    few = Math.min(few, treads.size);
+    level = Math.min(level, sum / all);
   }
-  claim('BENCHES', least > 0.75 && few === SA.BENCHES, `${pct(least)} or more of the climbing is done on the steepest three tenths of the way; level ground at ${few} of ${SA.BENCHES} old shores or more on every SALT world`);
+  claim('STEPS', level > 0.7 && asked > 3000 && holes / asked < 0.02 && fat / wide > 0.05 && fat / wide < 0.4, `${pct(level)} or more of the climb is on the steepest three tenths of the way; the first shore's line is there at ${asked - holes} of ${asked} places round the pans, from orbit and low down; rock on ${pct(fat / wide)} of the treads' way`);
+}
+
+/* ------------------------------------------------------------------ THREE */
+if (ask('THREE')) {
+  // Every place, from orbit and close to, is the pan, the sand or the rock; and none of the three turns to another colour in the light, under any world's or sun's.
+  const { palette } = require('./old-draw.cjs');
+  const OK = new Set([B.SALT, B.DUNES, B.ROCK]);
+  let [other, turned, specks, land] = [0, 0, 0, 0];
+  for (const { b, sun, w } of got.salt) {
+    for (let n = 0; n < N; n += 7) for (const fp of [0.012, 0.0005]) if (!OK.has(groundAt(w, placeAt(n), fp)[0])) other += 1;
+    for (const own of ['mint', 'orchid', 'daffodil', 'coral']) for (const star of ['salmon', 'tangerine', 'vellum', 'light-blue']) for (const near of [false, true]) {
+      const pal = PA.huedPaletteOf(P.hueWorldOf(b, sun), palette, { world: palette[own], sun: palette[star] }, near);
+      for (const g of [B.DUNES, B.ROCK]) for (let n = 2; n < T.TONES; n += 1) {
+        const c = pal[g * T.TONES + n];
+        if (pal[(g + T.BIOMES) * T.TONES + n] !== c || (HU.huesApart(c, pal[g * T.TONES + 2]) > 12 && Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) - Math.min(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > 12)) turned += 1;
+      }
+    }
+    // Specks: a place of rock with none within two samples, on the treads, from orbit's distance.
+    for (let n = 0; n < N; n += 5) {
+      const p = placeAt(n);
+      const [biome, , out] = groundAt(w, p, 0.012);
+      if (biome !== B.ROCK || out > SA.SHORES * SA.APART) continue;
+      land += 1;
+      const e = unit(cross([0.3, 1, 0.2], p));
+      const f = cross(p, e);
+      let by = 0;
+      for (let k = 0; k < 8; k += 1) if (groundAt(w, go(p, e.map((v, i) => v * Math.cos(k * 0.7854) + f[i] * Math.sin(k * 0.7854)), 0.018), 0.012)[0] === B.ROCK) by += 1;
+      if (by < 2) specks += 1;
+    }
+  }
+  claim('THREE', other === 0 && turned === 0 && land > 1000 && specks / land < 0.04, `${other} places neither pan, sand nor rock; ${turned} tones of sand or rock turned to another colour; ${specks} of ${land} places of a step's rock stand alone as spots`);
+}
+
+/* ------------------------------------------------------------------ GENTLE */
+if (ask('GENTLE')) {
+  // Sunlit salt is about 0.8 of white's light and no more, not dimmed either, and leans cooler than the same salt on another world; and a frame of nothing but noon pan is.
+  const D = require('./old-draw.cjs');
+  const { palette } = D;
+  const light = (c) => (0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255)) / 255;
+  let [least, most, warm] = [1, 0, 0];
+  for (const { b, sun } of got.salt) for (const own of ['mint', 'light-blue', 'salmon', 'tangerine', 'orchid', 'daffodil', 'coral']) for (const star of ['salmon', 'tangerine', 'daffodil', 'vellum', 'white', 'light-blue']) {
+    const hw = P.hueWorldOf(b, sun);
+    const inks = { world: palette[own], sun: palette[star] };
+    const was = PA.paletteOf({ ...hw, kind: 'desert' }, palette, inks)[B.SALT * T.TONES + 2];
+    for (const near of [false, true]) {
+      const pal = PA.huedPaletteOf(hw, palette, inks, near);
+      for (let n = 2; n < T.TONES; n += 1) {
+        const c = pal[B.SALT * T.TONES + n];
+        least = Math.min(least, light(c));
+        most = Math.max(most, light(c));
+        const cool = (v) => (((v >>> 16) & 255) - (v & 255)) / (255 * light(v));
+        if (cool(c) < cool(was) - 0.005) warm += 1;
+      }
+    }
+  }
+  // The frames: straight down over a pan's middle at noon, from orbit's edge and from low down, on three worlds.
+  let [seen, frames] = [0, 0];
+  for (const o of [got.salt[0], got.salt[4], got.salt[9]]) {
+    const s = D.subject(o.b.system, o.b.planet);
+    const pans = SA.pansOf(o.w);
+    let big = 0;
+    for (let n = 4; n < pans.length; n += 4) if (pans[n + 3] > pans[big + 3]) big = n;
+    const m = [pans[big], pans[big + 1], pans[big + 2]];
+    for (const away of [1.12, 1.02]) {
+      const px = D.draw(s, { at: m, heading: unit(cross([0.3, 1, 0.2], m)), away, sun: m, noCloud: true }, 160, 100);
+      let sum = 0;
+      // (The lower third: ground, never sky.)
+      for (let n = 160 * 67; n < px.length; n += 1) sum += light(px[n]);
+      seen = Math.max(seen, sum / (160 * 33));
+      frames += 1;
+    }
+  }
+  claim('GENTLE', least > 0.7 && most <= 0.81 && warm === 0 && seen <= 0.82 && seen > 0.6, `sunlit salt ${least.toFixed(2)} to ${most.toFixed(2)} of white's light under any world and sun, ${warm} tones warmer than the salt of other worlds; ${frames} frames of noon pan at most ${seen.toFixed(2)}`);
 }
 
 /* ------------------------------------------------------------------ WHOLE */

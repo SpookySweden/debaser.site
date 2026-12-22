@@ -82,7 +82,7 @@ export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: num
   const faces = FACES[kind];
   if (faces === undefined) return own;
   const look = hw === null ? 'not' : hueOf(hw).look;
-  const land = look === 'not' || hw === null ? paletteOf({ seed: 0 } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun });
+  const land = look === 'not' || hw === null ? paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun });
   // (A green ink's world shows its forests with its sea; any other, its sea.)
   const face = faces.length > 1 && green(own) > red(own) && green(own) > blue(own) ? faces[1] : faces[0];
   let r = 0;

@@ -210,7 +210,8 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     // (T3b2: an airless world's highlands step further toward white, as T2's did: with no air and no colour, their light
     // and shade is all the relief they show.)
     const steps = STEP_LIT.has(b);
-    const sunlit = SUN_AS_VALUE.has(b) ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
+    // (A SALT world's sand and rock too: a sand part pink, part gold is a colour too many.)
+    const sunlit = SUN_AS_VALUE.has(b) || w.kind === 'salt' ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
     out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
     const salt = w.kind === 'salt' && b === BIOME.SALT;

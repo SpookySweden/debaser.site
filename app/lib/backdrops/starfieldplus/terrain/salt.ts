@@ -19,9 +19,9 @@ import type { World } from './planet';
 /** How much of a younger world's hills are left. */
 export const SMOOTHED = 0.07;
 /** How many pans; their radius (radians), the least and how much more; how softly two near ones flow into one. */
-export const PANS = 5;
-const PAN_LEAST = 0.36;
-const PAN_MORE = 0.28;
+export const PANS = 6;
+const PAN_LEAST = 0.4;
+const PAN_MORE = 0.26;
 const PAN_JOIN = 0.07;
 /** A shore wanders by this much (radians) in waves this wide, and by WANDER_FALL of it at each 2.1 times finer. */
 const WANDER = 0.1;
@@ -29,12 +29,12 @@ const WANDER_F = 1.9;
 const WANDER_FALL = 0.3;
 const WANDER_OCTAVES = 11;
 /** The great shores round a pan: how many, how far apart (radians), and how high one stands over the last. */
-export const SHORES = 3;
-export const APART = 0.16;
-export const TALL = 0.32;
+export const SHORES = 2;
+export const APART = 0.15;
+export const TALL = 0.26;
 /** What a tread keeps of its step's rise (its lesser shores climb it), and the share of the way that is the step up. */
 const TREAD = 0.35;
-const RISER = 0.025;
+export const RISER = 0.015;
 /** The lesser shores on a tread, and the finer ones on theirs: how many to each. */
 const LESSER = 3;
 /** A step is never drawn narrower than this many samples (thinner it broke into dots), nor wider than this share of its tread. */
@@ -143,7 +143,8 @@ function stair(t: number, wide: number, fp: number, tiers: number): void {
   const seen = tiers > 0 ? 1 - smooth(0.17, 0.23, fp / less) : 0;
   let up = Math.min(1, t / from);
   let by = t < from ? 1 / from : 0;
-  if (1 - t < share * OUTWARD[4]) ON_STEP[0] = 1;
+  // (A step seen whole is bare all over.)
+  if (1 - t < share * OUTWARD[4] || (t >= from && share === RISER)) ON_STEP[0] = 1;
   if (t < from && seen > 0) {
     const s = up * LESSER;
     const n = Math.min(LESSER - 1, Math.floor(s));
