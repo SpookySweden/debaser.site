@@ -128,7 +128,7 @@ export function calm(w: World): void {
   w.contAmp *= 0.3;
   w.rangeAmp *= 0.3;
   // (A seam is a trench: narrow, its walls the broken edges of the plates, its floor the lava.)
-  w.rangeWidth *= 0.24;
+  w.rangeWidth *= 0.3;
   w.riftDepth *= 2;
   w.hillAmp *= 0.38;
   for (let n = 0; n < w.plateCount; n += 1) w.lift[n] *= 0.4;

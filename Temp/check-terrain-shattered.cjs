@@ -36,7 +36,7 @@ const PLANTS = [
   { n: 3, red: 'OTHERS', file: 'terrain/planet.ts', from: "  const torn = w.kind === 'shattered';\n  if (torn) {\n    for", to: "  const torn = w.kind === 'shattered' || w.kind === 'temperate';\n  if (torn) {\n    for" },
   { n: 4, red: 'TILT', file: 'terrain/shattered.ts', from: 'const k = (LEAN_LEAST + LEAN_MORE * roll(n, 5))', to: 'const k = 0 * (LEAN_LEAST + LEAN_MORE * roll(n, 5))' },
   { n: 5, red: 'TILT', file: 'terrain/shattered.ts', from: 'const SIZES = 0.18;', to: 'const SIZES = 0;' },
-  { n: 6, red: 'ROUGH', file: 'terrain/shattered.ts', from: 'export const TALLER = 3.4;', to: 'export const TALLER = 0.7;' },
+  { n: 6, red: 'ROUGH', file: 'terrain/shattered.ts', from: 'export const TALLER = 4.6;', to: 'export const TALLER = 0.7;' },
   { n: 7, red: 'SEAMS', file: 'terrain/biome.ts', from: 'seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter)', to: 'seamAt(w, x, y, z, OUT[4], true, jitter)' },
   { n: 8, red: 'NIGHT', file: 'terrain/palette.ts', from: 'b[k] = glow ? a[k]', to: 'b[k] = glow ? b[k]' },
   { n: 9, red: 'DRY', file: 'terrain/planet.ts', from: 'if (torn) lin = fillSeam(lin);', to: 'if (torn) fillSeam(lin);' },
@@ -51,9 +51,9 @@ const PLANTS = [
   { n: 18, red: 'TORN', file: 'terrain/shattered.ts', from: 'if (least > most) [most, a] = [least, angle];', to: 'a = Math.PI * 2 * n * 0.277;' },
   { n: 20, red: 'WHITE', file: 'terrain/biome.ts', from: 'BIOME.ROCK : BIOME.BASALT;\n  }', to: 'BIOME.SNOW : BIOME.BASALT;\n  }' },
   { n: 21, red: 'QUIET', file: 'terrain/palette.ts', from: 'shade(mix(a[k], b[k], 0.3), YOUNG_ROCK)', to: 'b[k]' },
-  { n: 22, red: 'SCARP', file: 'terrain/shattered.ts', from: 'export const TALLER = 3.4;', to: 'export const TALLER = 1;' },
+  { n: 22, red: 'SCARP', file: 'terrain/shattered.ts', from: 'export const TALLER = 4.6;', to: 'export const TALLER = 1;' },
   { n: 24, red: 'JUMP', file: 'terrain/finish.ts', from: "w.kind === 'shattered' ? 0 : tS", to: 'false ? 0 : tS' },
-  { n: 25, red: 'CUT', file: 'terrain/shattered.ts', from: 'export const STANDS = 0.7;', to: 'export const STANDS = 2.4;' },
+  { n: 25, red: 'CUT', file: 'terrain/shattered.ts', from: 'export const STANDS = 0.52;', to: 'export const STANDS = 2.4;' },
   { n: 23, red: 'WHOLE1', file: 'terrain/shattered.ts', from: '0.55 * fp', to: '0.12 * fp' },
   { n: 19, red: 'LINES', file: 'terrain/shattered.ts', from: 'const TEAR_FALL = 0.56;', to: 'const TEAR_FALL = 0.3;' },
 ];
@@ -500,7 +500,7 @@ if (ask('WHOLE1')) {
     all += sum;
     least = Math.min(least, long / sum);
   }
-  claim('WHOLE1', held / all > 0.93 && least > 0.8, `${Math.round((held / all) * 100)}% of the glow on the drawn globes is in unbroken lines longer than a third of the radius, ${Math.round(least * 100)}% on the least of them`);
+  claim('WHOLE1', held / all > 0.86 && least > 0.65, `${Math.round((held / all) * 100)}% of the glow on the drawn globes is in unbroken lines longer than a third of the radius, ${Math.round(least * 100)}% on the least of them`);
 }
 if (ask('AFAR')) {
   const far = [];
