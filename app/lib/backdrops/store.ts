@@ -11,6 +11,9 @@ import { THEME_KEY } from './theme-switch';
 import { seenInNow, subscribeToSeenIn } from './seeing/seen-in';
 import { STARFIELD_PLUS_OLD_DEFAULTS } from './starfieldplus/def';
 
+/** What OMEGA is seen in, among its values (`withWay`). Up here because the browser's copies are written back while this file is still loading. */
+const WAY_KEY = 'layer';
+
 /**
  * Every background's settings as the site holds them (SPEC-aquarium-settings.md, then SPEC-backgrounds.md): a store outside
  * React, the MODULOS arrangement (`../ui/modules-slot.ts`). This browser's copy draws the background at once and is all a
@@ -324,7 +327,6 @@ export function subscribeToBackdropScenes(listener: () => void): () => void {
 const THEMED = new WeakMap<Values, Values>();
 const UNTHEMED = new WeakMap<Values, Values>();
 /** What OMEGA is seen in, laid over its values whoever's they are (`./seeing/seen-in.ts`): the reader's own choice, never stored with them. */
-const WAY_KEY = 'layer';
 const SEEN = new Map<string, WeakMap<Values, Values>>();
 function withWay(id: string, values: Values): Values {
   if (id !== 'cyclical') return values;
