@@ -428,6 +428,8 @@ export function drawBehind(f: OpenFrame) {
   // NIGHT SKY: and the very many faint ones behind them, thick along the river.
   if (along > 0 && skyOn && !starless) {
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
+    const seen = looking();
+    if (seen !== null) starInks(seen, palette, heatDyes);
     drawField(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * Math.min(1, (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial)), sky: skyAsked.times, through: (x, y, z) => depthAt(sky as Sky, x, y, z), inkOf: (heat) => heatDyes[STAR_HEAT_OF[Math.floor(heat * STAR_HEAT_OF.length)]], black });
   }
   for (let n = 0; galaxy <= 0 && n < starCount; n += 1) {
