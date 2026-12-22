@@ -64,7 +64,7 @@ import { FARSKY, lightOf, makeSky, stepSky, throughOf, tintOf, type Sky } from '
 import { twinkleOf as gasTwinkleOf } from './twinkle';
 import { cloudsFactor, coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, wispPlaces, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
-import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from './beacons';
+import { arcLight, beaconLight, behindOf, fallOf, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, wakeOf, worldTiers, BEACONS, DISC_FULL, WAKE_PEAK } from './beacons';
 import { DIM_COST } from '../cyclical/two-suns';
 import { kelvinOf } from '../cyclical/variety';
 import type { Companion, VariedSystem } from '../cyclical/variety';
@@ -89,8 +89,8 @@ import {
   type StarSystem,
   type Vec,
 } from './universe';
-import { RATIOS, seen, sunRamp, type Hang, type Ratios } from './stretch';
-import { moonsOf, seenNear, type Anchor } from './spheres';
+import { gearOf, GIANT_MOONS_ROLLS, MOONS_ROLLS, RATIOS, seen, SUN_ROLLS, sunRamp, type Hang, type Ratios } from './stretch';
+import { GIANT_RADIUS, moonsOf, seenNear, SPHERE_SPAN, type Anchor } from './spheres';
 import {
   addFree,
   clearSandbox,
@@ -286,6 +286,9 @@ export type StarState = {
   sunR: number;
   /** SIZE as the last picture drew it (`0.5 + 0.5 * size`): the sizes `seen` reads (stretch.ts). */
   drawnSize: number;
+  /** SECTION 24: each system's gear (how wide its orbits are drawn, 1 to the true SUN as you roll in) and each world's moon gear (`k * 16 + p`) as the last picture worked them out; NaN: not yet, the true width. */
+  gear: Float32Array;
+  moonGear: Float32Array;
   /** Where on the screen a visit is shown and how much room it has, gliding after the bare patch of desk as windows move. */
   aim: { x: number; y: number; r: number };
   /** POWERS (step 4): what has been done to the universe (`./powers.ts`), and a clock that always runs forward (for what pulses). */
@@ -525,6 +528,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     pickR: new Float32Array(MOST_PICKED),
     sunR: 0,
     drawnSize: 1,
+    gear: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
+    moonGear: new Float32Array(MOST_SYSTEMS * 16).fill(Number.NaN),
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(span),
     clock: 0,
@@ -1086,11 +1091,37 @@ const STRETCH_HANG: Hang = { ringEdge: 0, firstMoon: 0 };
  * (SCALE-STRETCH 17.2 rule 1: the fat chart look retires from OMEGA; the ramps are for touching, so a body falling in meets the disc it is drawn
  * with). `RATIOS.SUN` is 1 as shipped: the knob as it always was. Plain STARFIELDPLUS (not OMEGA) always keeps it.
  */
-const sizeOf = (state: StarState, values: Values): number => (state.features.omega === true && RATIOS.SUN !== 1 ? 1 : 0.5 + 0.5 * num(values, 'size'));
+const sizeOf = (state: StarState, values: Values): number => (sunIn(state) !== 1 ? 1 : 0.5 + 0.5 * num(values, 'size'));
+/** READABLE AT TRUE SIZE (SCALE-STRETCH 23.4; cards RT2, RT3): with the planets at their true distance in OMEGA, and only then. */
+const readableIn = (state: StarState): boolean => BEACONS.on && sunIn(state) !== 1;
 /** G3: the ramp's flat part ends this share of the first moon's distance (a moon inside it would never move out). */
 const MOON_FLAT = 0.97;
 /** G3: how many times as far out a world's moons are drawn (its own: a giant's 6; 1 as shipped, MOONS off). */
-const moonScaleOf = (planet: Planet): number => (RATIOS.MOONS === 1 ? 1 : moonsOf(planet.radius, RATIOS.MOONS));
+const moonScaleOf = (state: StarState, planet: Planet): number => (moonsIn(state) === 1 ? 1 : moonsOf(planet.radius, moonsIn(state)));
+/** G2 and G3 are OMEGA's: plain STARFIELDPLUS (frozen) reads 1 whatever the rulers say, as `starsOf` does for STARS. */
+const sunIn = (state: StarState): number => (state.features.omega === true ? RATIOS.SUN : 1);
+const moonsIn = (state: StarState): number => (state.features.omega === true ? RATIOS.MOONS : 1);
+/**
+ * SECTION 24: the true width's half on the screen at the system's arrival framing: where `visitDistance` puts the camera (extent x focal / room, with its extent: the orbits
+ * drawn SUN times as wide and a little more), so the gear is exactly full there whatever `room` is. Exported for the proof.
+ */
+export function arrivalHalf(system: StarSystem, sun: number, size: number, room: number): number {
+  return (room * system.reach * sun) / (system.reach * sun * 1.1 + system.radius * size * 2);
+}
+/** One roll's share of a distance (1.25), as the wheel has it. */
+const LOG_ROLL = Math.log(1.25);
+/** SECTION 24: system `k`'s gear as the last picture worked it out (the true width `full` until it has been drawn). */
+const gearOfSystem = (state: StarState, k: number, full: number): number => {
+  const g = k >= 0 ? state.gear[k] : Number.NaN;
+  return g > 0 ? g : full;
+};
+/** SECTION 24: world `p` of system `k`'s moon gear as the last picture worked it out (its true width until then). */
+function moonGearOf(state: StarState, k: number, planet: Planet, system: StarSystem, atFull: boolean): number {
+  const full = moonsOf(planet.radius, moonsIn(state));
+  if (atFull || full === 1) return full;
+  const g = k >= 0 ? state.moonGear[k * 16 + system.planets.indexOf(planet)] : Number.NaN;
+  return g > 0 ? g : full;
+}
 /** The rulers `stretched` hands `seen`: STARS as the camera's numbers have it (G1, `shrinkOf`), the rest as they are. */
 const STRETCH_RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };
 /**
@@ -1110,6 +1141,7 @@ const FREE_SUN: Anchor = { id: -1, at: { x: 0, y: 0, z: 0 }, drawn: { x: 0, y: 0
 const FREE_OFFSET: Vec = { x: 0, y: 0, z: 0 };
 const FREE_OWN: Vec = { x: 0, y: 0, z: 0 };
 const FREE_SPHERES: Anchor[] = [FREE_SUN];
+const FREE_WORLD: Vec = { x: 0, y: 0, z: 0 };
 /**
  * G2 THE TRUE SUN: where a loose body of system `j` (a crash, a thrown or fallen world; `at` its place in the galaxy's numbers, written back)
  * is drawn in the frame: its offset from its sun widened by the sun's ramp as the worlds' are (so it keeps among them), and, where it comes
@@ -1123,7 +1155,7 @@ function widenFree(state: StarState, j: number, b: Free, at: Vec): void {
   const sx = system.x + off[j * 3], sy = system.y + off[j * 3 + 1], sz = system.z + off[j * 3 + 2];
   const dx = at.x - sx, dy = at.y - sy, dz = at.z - sz;
   const sunR = sunRadiusOf(state.sb, system, j) * size;
-  const s = sunRamp(Math.sqrt(dx * dx + dy * dy + dz * dz), sunR, RATIOS.SUN);
+  const s = sunRamp(Math.sqrt(dx * dx + dy * dy + dz * dz), sunR, gearOfSystem(state, j, RATIOS.SUN));
   FREE_OWN.x = sx + dx * s;
   FREE_OWN.y = sy + dy * s;
   FREE_OWN.z = sz + dz * s;
@@ -1135,6 +1167,29 @@ function widenFree(state: StarState, j: number, b: Free, at: Vec): void {
   FREE_OFFSET.x = dx;
   FREE_OFFSET.y = dy;
   FREE_OFFSET.z = dz;
+  // (And within a world's sphere, by that world as it is drawn: a comet strikes the world it flies to, not a place 52 times its last gap away.)
+  // (Not for what is in the hand: it is drawn under the hand, wherever that passes.)
+  let near = 1;
+  if (state.sb.how[j] === WHOLE && state.sb.grab?.body !== b) {
+    const gear = gearOfSystem(state, j, RATIOS.SUN);
+    for (let p = 0; p < system.planets.length; p += 1) {
+      const planet = system.planets[p];
+      if (planet.gone === true || b.of === j * 16 + p) continue;
+      const radius = planet.radius * size;
+      placeOnOrbit(planet, simTime(state), FREE_WORLD);
+      const gap = Math.hypot(dx - FREE_WORLD.x, dy - FREE_WORLD.y, dz - FREE_WORLD.z);
+      if (gap >= (radius + b.r * size) * SPHERE_SPAN) continue;
+      const a = (FREE_SPHERES[near] ??= { id: 0, at: { x: 0, y: 0, z: 0 }, drawn: { x: 0, y: 0, z: 0 }, radius: 0, reach: 0 });
+      const out = sunRamp(Math.hypot(FREE_WORLD.x, FREE_WORLD.y, FREE_WORLD.z), sunR, gear);
+      a.id = p;
+      [a.at.x, a.at.y, a.at.z] = [FREE_WORLD.x, FREE_WORLD.y, FREE_WORLD.z];
+      [a.drawn.x, a.drawn.y, a.drawn.z] = [sx + FREE_WORLD.x * out, sy + FREE_WORLD.y * out, sz + FREE_WORLD.z * out];
+      a.radius = a.reach = radius;
+      near += 1;
+    }
+  }
+  // (Those past `near` are a last call's: too far off to pull.)
+  for (let n = near; n < FREE_SPHERES.length; n += 1) FREE_SPHERES[n].at.x = Infinity;
   seenNear(FREE_OWN, FREE_OFFSET, b.r * size, -2, FREE_SPHERES, 1, at);
 }
 /** G2: a dot of a planet's orbit, where the stretch draws it. */
@@ -1160,29 +1215,34 @@ const RING_REACH = 2.2;
  * `moon` the moon's from the planet (with OMEGA's moons-out already in it). Every ratio 1 (G0): the very sums as before,
  * (sun + orbit) + moon, so no dot moves. Drawing, the camera's target, the flight's held-back step and the hiding ball all ask here.
  */
-function stretched(state: StarState, system: StarSystem, planet: Planet | null, sx: number, sy: number, sz: number, orbit: Vec, moon: Vec, out: Vec): Vec {
+function stretched(state: StarState, system: StarSystem, planet: Planet | null, sx: number, sy: number, sz: number, orbit: Vec, moon: Vec, out: Vec, atFull = false): Vec {
   const size = state.drawnSize;
   STRETCH_SUN.x = sx;
   STRETCH_SUN.y = sy;
   STRETCH_SUN.z = sz;
   // G2: the sun's own radius as it is drawn (grown by what it swallowed, a dwarf's small one: `sunRadiusOf`, as its disc), the ramp's 2 sun
   // radii counted from there. SUN as shipped is 1, where the radius moves nothing and the made one is kept (no cost, no change).
-  const sun = RATIOS.SUN;
-  STRETCH_SUN.radius = sun === 1 ? system.radius * size : sunRadiusOf(state.sb, system, systemIndex(state, system)) * size;
+  const sun = sunIn(state);
+  const moonsK = moonsIn(state);
+  const index = sun === 1 && moonsK === 1 ? -1 : systemIndex(state, system);
+  STRETCH_SUN.radius = sun === 1 ? system.radius * size : sunRadiusOf(state.sb, system, index) * size;
+  // SECTION 24: the gears the ramps run at (the camera's own target asks at the full width: where a world will be when you arrive); sizes and the divisor stay the true ones.
+  const gear = sun === 1 || atFull ? sun : gearOfSystem(state, index, sun);
+  const moonGear = moonsK === 1 || planet === null ? moonsK : moonGearOf(state, index, planet, system, atFull);
   // (A planet's own place has no moon offset, so its moons' hang is never read: not worked out.)
   // (Worked out once for a planet and its moons in a row: the same planet, size and OMEGA give the same hang.)
-  if (moon !== NO_MOON && planet !== null && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true) || STRETCH_HUNG.moons !== RATIOS.MOONS)) {
+  if (moon !== NO_MOON && planet !== null && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true) || STRETCH_HUNG.moons !== moonGear)) {
     STRETCH_HUNG.planet = planet;
-    STRETCH_HUNG.moons = RATIOS.MOONS;
-    STRETCH_HANG.moons = RATIOS.MOONS === 1 ? undefined : moonsOf(planet.radius, RATIOS.MOONS);
+    STRETCH_HUNG.moons = moonGear;
+    STRETCH_HANG.moons = moonsK === 1 ? undefined : moonGear;
     STRETCH_HUNG.size = size;
     STRETCH_HUNG.omega = state.features.omega === true;
     const ringEdge = planet.radius * size * (planet.ring ? RING_REACH : 1);
     const out1 = state.features.omega ? moonsOut(planet, size) : 0;
     let first = Infinity;
     for (const m of planet.moons) first = Math.min(first, m.a + out1);
-    STRETCH_HANG.ringEdge = RATIOS.MOONS === 1 ? ringEdge : Math.min(ringEdge, first * MOON_FLAT);
-    STRETCH_HANG.firstMoon = RATIOS.MOONS === 1 ? Math.max(first, ringEdge * 1.05) : first;
+    STRETCH_HANG.ringEdge = moonsK === 1 ? ringEdge : Math.min(ringEdge, first * MOON_FLAT);
+    STRETCH_HANG.firstMoon = moonsK === 1 ? Math.max(first, ringEdge * 1.05) : first;
   }
   // (In the drawing's frame every system is at today's size: G1, `drawStars`.)
   // G2: in the system's own ruler (the frame, or the camera inside the system) bodies keep today's sizes, so with SUN on nothing divides
@@ -1190,9 +1250,134 @@ function stretched(state: StarState, system: StarSystem, planet: Planet | null, 
   const frame = IN_FRAME.on || (sun !== 1 && shrinkOf(state) === 1);
   STRETCH_RATIOS.STARS = frame ? 1 : shrinkOf(state);
   STRETCH_RATIOS.SUN = sun;
-  STRETCH_RATIOS.MOONS = RATIOS.MOONS;
+  STRETCH_RATIOS.SUNGEAR = gear;
+  STRETCH_RATIOS.MOONS = moonsK;
   STRETCH_RATIOS.FRAME = frame && sun !== 1;
   return seen(STRETCH_SUN, orbit, moon, STRETCH_HANG, out, STRETCH_RATIOS);
+}
+
+const PLACE_AT: Vec = { x: 0, y: 0, z: 0 };
+const PLACE_SUN: Vec = { x: 0, y: 0, z: 0 };
+/**
+ * Where planet `p` of system `k` is drawn now, into `out` (the sun's place plus its offset through the stretch law, in the ruler the camera is in): for the
+ * checks that project a world themselves (the rulers move it from where its orbit puts it).
+ */
+export function planetPlace(state: StarState, k: number, p: number, out: Vec): Vec {
+  const system = state.systems[k];
+  const planet = system.planets[p];
+  inFrameOf(state, system.x + state.sb.off[k * 3], system.y + state.sb.off[k * 3 + 1], system.z + state.sb.off[k * 3 + 2], k, PLACE_SUN);
+  placeOnOrbit(planet, simTime(state), PLACE_AT);
+  return stretched(state, system, planet, PLACE_SUN.x, PLACE_SUN.y, PLACE_SUN.z, PLACE_AT, NO_MOON, out);
+}
+
+/**
+ * SECTION 24: a point of system `k` in today's space (a fated world's place, a held body's rail) as the picture draws it, into `out`: its offset from the sun through the
+ * system's gear (`sunRamp`, as every planet is), then where the frame has the system (`inFrameOf`). So a crash's mark and rail sit where the world is drawn, at every gear.
+ */
+export function inFrameDrawn(state: StarState, x: number, y: number, z: number, k: number, out: Vec): Vec {
+  const sun = sunIn(state);
+  if (k >= 0 && sun !== 1 && k < state.systems.length) {
+    const system = state.systems[k];
+    const off = state.sb.off;
+    const [sx, sy, sz] = [system.x + off[k * 3], system.y + off[k * 3 + 1], system.z + off[k * 3 + 2]];
+    const [dx, dy, dz] = [x - sx, y - sy, z - sz];
+    const s = sunRamp(Math.sqrt(dx * dx + dy * dy + dz * dz), sunRadiusOf(state.sb, system, k) * state.drawnSize, gearOfSystem(state, k, sun));
+    return inFrameOf(state, sx + dx * s, sy + dy * s, sz + dz * s, k, out);
+  }
+  return inFrameOf(state, x, y, z, k, out);
+}
+const FREE_PLACE: Vec = { x: 0, y: 0, z: 0 };
+/**
+ * Where a free body is drawn in the ruler the camera is in, into `out`: a planet of a system (a loose world) through the stretch law (`widenFree`) when the orbits
+ * are drawn wider, else its own place. What holds the camera on a loose world (BODY EDITOR's hold) asks here, so the camera stays where the world is DRAWN.
+ */
+export function freePlace(state: StarState, b: Vec | Free, out: Vec = FREE_PLACE): Vec {
+  out.x = b.x;
+  out.y = b.y;
+  out.z = b.z;
+  if ('kind' in b && b.kind === PLANET && b.of !== undefined && sunIn(state) !== 1) widenFree(state, b.of >> 4, b, out);
+  return out;
+}
+
+/** A bare point asked about as a loose thing of no size and no system. */
+const POINT: Free = { kind: HOLE, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, m: 0, r: 0, tone: 0, heat: 0, lx: 0, ly: 0, lz: 0, alive: true, sx: 0, sy: 0, sr: 0 };
+const DRAWN_ROUND: Vec = { x: 0, y: 0, z: 0 };
+/**
+ * TRUE BODIES: where a loose body (or a bare point: a crash's place, a line's dot) is drawn, in the numbers of `state.camera`, into `out`: in a system's own
+ * ruler by the very sum the picture uses (`freeInFrame`), so what is projected or flown to from outside the drawing lands where the body is seen. Out in
+ * the galaxy's ruler, and with the gear off, its own place.
+ */
+export function seenPlace(state: StarState, b: Vec | Free, out: Vec): Vec {
+  const body = 'kind' in b ? b : POINT;
+  [out.x, out.y, out.z] = [b.x, b.y, b.z];
+  const ruler = state.ruler;
+  if (ruler.of < 0 || ruler.g === 1) return out;
+  Object.assign(DRAWN_ROUND, rulerAt(state, ruler.of));
+  freeInFrame(state, body, out, DRAWN_ROUND, ruler.g, ruler.of);
+  return out;
+}
+const UNDRAWN: Vec = { x: 0, y: 0, z: 0 };
+const UNDRAWN_SUN: Vec = { x: 0, y: 0, z: 0 };
+/** The sun a loose body is drawn round in this ruler: its own system's (a planet let loose), else the ruler's; its place, and into `UNDRAWN_SUN` where that is drawn. */
+function drawnRound(state: StarState, body: Free): Vec {
+  const k = body.kind === PLANET && body.of !== undefined ? body.of >> 4 : state.ruler.of;
+  const [system, off] = [state.systems[k], state.sb.off];
+  const sun = { x: system.x + off[k * 3], y: system.y + off[k * 3 + 1], z: system.z + off[k * 3 + 2] };
+  inFrameOf(state, sun.x, sun.y, sun.z, k, UNDRAWN_SUN);
+  return sun;
+}
+/** Whether what the hand holds has to be taken back through the widening: in a system's own ruler with the true width on. */
+const handWidened = (state: StarState): boolean => state.ruler.of >= 0 && state.ruler.g !== 1 && sunIn(state) !== 1;
+/**
+ * TRUE BODIES: `seenPlace` backwards: `at`, a place under the hand in a system's own ruler, becomes the place `body` (null: a bare point) has to be at to be
+ * drawn there. Returns that place's distance from the sun over the drawn one's: what a speed of the hand is times that, to look as fast. 1, and `at` as it
+ * was, with the true width off or out in the galaxy's ruler.
+ */
+export function fromDrawn(state: StarState, body: Free | null, at: Vec): number {
+  if (!handWidened(state)) return 1;
+  const held = body ?? POINT;
+  const sun = drawnRound(state, held);
+  const [cx, cy, cz] = [UNDRAWN_SUN.x, UNDRAWN_SUN.y, UNDRAWN_SUN.z];
+  const [dx, dy, dz] = [at.x - cx, at.y - cy, at.z - cz];
+  const away = Math.hypot(dx, dy, dz);
+  if (!(away > 1e-9)) return 1;
+  Object.assign(DRAWN_ROUND, rulerAt(state, state.ruler.of));
+  // (A thing is never drawn nearer its sun than it is, and farther the farther it is: halved in on.)
+  let [least, most] = [0, 1];
+  for (let n = 0; n < 30; n += 1) {
+    const share = (least + most) / 2;
+    [UNDRAWN.x, UNDRAWN.y, UNDRAWN.z] = [sun.x + dx * share, sun.y + dy * share, sun.z + dz * share];
+    freeInFrame(state, held, UNDRAWN, DRAWN_ROUND, state.ruler.g, state.ruler.of);
+    if (Math.hypot(UNDRAWN.x - cx, UNDRAWN.y - cy, UNDRAWN.z - cz) < away) least = share;
+    else most = share;
+  }
+  [at.x, at.y, at.z] = [sun.x + dx * most, sun.y + dy * most, sun.z + dz * most];
+  return most;
+}
+/** The same share for a body where it is now (`fromDrawn`'s): a throw's speed on the screen, times this, is its speed. */
+export function handShare(state: StarState, body: Free): number {
+  if (!handWidened(state)) return 1;
+  const sun = drawnRound(state, body);
+  seenPlace(state, body, UNDRAWN);
+  const drawn = Math.hypot(UNDRAWN.x - UNDRAWN_SUN.x, UNDRAWN.y - UNDRAWN_SUN.y, UNDRAWN.z - UNDRAWN_SUN.z);
+  const own = Math.hypot(body.x - sun.x, body.y - sun.y, body.z - sun.z);
+  return drawn > 1e-9 && own > 1e-9 ? Math.min(1, own / drawn) : 1;
+}
+/**
+ * TRUE BODIES: a moon of world `p` of system `k` at `moon`, its world at `world` (both today's places), as the picture draws it, into `out`: its world out by the
+ * sun's ramp, itself out from its world by the moons' (`stretched`, in the frame): a sinking moon's press, rail and mark.
+ */
+export function moonDrawn(state: StarState, world: Vec, moon: Vec, k: number, p: number, out: Vec): Vec {
+  const [system, off] = [state.systems[k], state.sb.off];
+  const [sx, sy, sz] = [system.x + off[k * 3], system.y + off[k * 3 + 1], system.z + off[k * 3 + 2]];
+  const orbit = { x: world.x - sx, y: world.y - sy, z: world.z - sz };
+  const hung = { x: moon.x - world.x, y: moon.y - world.y, z: moon.z - world.z };
+  inFrameOf(state, sx, sy, sz, k, out);
+  const was = IN_FRAME.on;
+  IN_FRAME.on = true;
+  stretched(state, system, system.planets[p], out.x, out.y, out.z, orbit, hung, out);
+  IN_FRAME.on = was;
+  return out;
 }
 
 /** G1: STARS as this galaxy draws it (outside OMEGA always 1, so plain STARFIELDPLUS never moves a dot). */
@@ -1378,7 +1563,8 @@ function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
   if (visit.planet >= 0) {
     const planet = system.planets[visit.planet];
     placeOnOrbit(planet, simTime(state), orbitAt);
-    stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out);
+    // (SECTION 24: at the full width, where the world will be when the camera gets there, whatever its system's gear is now.)
+    stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out, true);
   }
   return out;
 }
@@ -1411,10 +1597,18 @@ function visitDistance(state: StarState, visit: Visit, values: Values, room: num
   const size = sizeOf(state, values);
   // How far from its middle what is shown reaches: the whole system, or a planet and its moons.
   let extent: number;
-  if (visit.planet < 0) extent = system.reach * RATIOS.SUN * 1.1 + system.radius * size * 2; // (G2: the system drawn SUN times as wide)
+  // (G2: the system drawn SUN times as wide; a visit that follows a SPOT, the galaxy's middle a dive arrives on, is in the GALAXY's ruler and keeps today's width here: with the last system's reach x 52 in its unit zoomMost fell to its floor and the camera arrived farther out than the galaxy's far end, so the hand-over's depth dropped: STARFIELD, 2026-12-19.)
+  if (visit.planet < 0) extent = system.reach * (visit.spot !== undefined ? 1 : sunIn(state)) * 1.1 + system.radius * size * 2;
   else {
     const planet = system.planets[visit.planet];
-    const moons = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + (state.features.omega ? moonsOut(planet, size) : 0)) * moonScaleOf(planet) * 1.15 : 0;
+    if (readableIn(state)) {
+      // RT3, THE FRAMINGS (rule 8): the sum as it is worked with the true sun off, the SIZE knob's own number and the moons where that draws them; then
+      // the camera that many times nearer. So the world is as wide on the screen as it always was on arrival, and nothing is drawn bigger than it is.
+      const knob = 0.5 + 0.5 * num(values, 'size');
+      const rails = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + moonsOut(planet, knob)) * 1.15 : 0;
+      return (((Math.max(planet.radius * knob * 3.5, rails) + 0.3) / knob) * state.camera.focal * zoom) / Math.max(8, room);
+    }
+    const moons = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + (state.features.omega ? moonsOut(planet, size) : 0)) * moonScaleOf(state, planet) * 1.15 : 0;
     extent = Math.max(planet.radius * size * 3.5, moons) + 0.3;
   }
   // Far enough out that it fits the bare patch of desk it is shown in (`room`: that patch's half-width, in dots).
@@ -1436,9 +1630,27 @@ const PULL_FAR_RUSH = 380;
 export const BRACKET = 4;
 const BRACKET_LIGHT = 0.55;
 
-/** How far out the wheel may take this visit: ZOOM_SYSTEM for a planet, the PULL-BACK's end for a sun. */
+/** RT3: the outermost moon's rail, at its true distance, takes this share of the view's half-width in "a world with its moons". */
+export const MOONS_FRAME = 0.8;
+/**
+ * A WORLD WITH ITS MOONS (rule 8): the zoom at which its outermost moon's rail is MOONS_FRAME of the view. Null with the true sun off, for a sun, and
+ * for a world with no moon (or the moons switched off).
+ */
+export function zoomMoons(state: StarState, visit: Visit, values: Values): number | null {
+  if (!readableIn(state) || visit.planet < 0 || visit.heart !== undefined || values.moons !== true) return null;
+  const planet = state.systems[visit.system].planets[visit.planet];
+  if (planet.moons.length === 0) return null;
+  const last = planet.moons[planet.moons.length - 1];
+  const room = Math.max(8, Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r);
+  const away = ((last.a * (1 + last.e) + moonsOut(planet, sizeOf(state, values))) * moonScaleOf(state, planet) * state.camera.focal) / (MOONS_FRAME * room);
+  return away / Math.max(1e-6, visitDistance(state, visit, values, room, 1));
+}
+/** How far out a planet's own visit goes: ZOOM_SYSTEM; at true sizes to its moons' framing, when that is farther (the wheel stops there, and steps out to its sun from there). */
+const planetMost = (state: StarState, visit: Visit, values: Values): number => Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0);
+
+/** How far out the wheel may take this visit: `planetMost` for a planet, the PULL-BACK's end for a sun. */
 export function zoomMost(state: StarState, visit: Visit, values: Values): number {
-  if (visit.planet >= 0) return ZOOM_SYSTEM;
+  if (visit.planet >= 0) return planetMost(state, visit, values);
   const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
   const unit = visitDistance(state, visit, values, room) / visit.zoom;
   // R12: a galaxy with a portrait ends where it is as big as the cosmos's oval of it.
@@ -1454,7 +1666,9 @@ export function zoomMost(state: StarState, visit: Visit, values: Values): number
  * the first STARS times out from the system is the gulf, the roll not begun). The gear off: `outwards` as it was.
  */
 export function outOf(state: StarState, visit: Visit, shown: number, most: number): number {
-  const g = visit.heart === undefined && visit.spot === undefined ? starsOf(state) : 1;
+  // (Section 24: the gulf is STARS rolls of the zoom, not STARS x SUN: the unit already carries the true sun width (`visitDistance`), so the
+  // roll starts as far out in the galaxy as it does with the true width off.)
+  const g = visit.heart === undefined && visit.spot === undefined ? starsOf(state) / sunIn(state) : 1;
   return outwards(shown / g, ZOOM_SYSTEM, most / g);
 }
 
@@ -1502,7 +1716,13 @@ export function zoomLeast(state: StarState, visit: Visit, values: Values): numbe
     if (grandly(state)) return Math.min(1, radiiOff(grandRadius(visit.heart.r), NEAREST_AT) / Math.max(1e-6, unit));
     return Math.min(1, (visit.heart.r * state.camera.focal) / (state.h * HEART_NEAREST) / Math.max(1e-6, unit));
   }
-  if (visit.planet < 0) return ZOOM_NEAREST;
+  if (visit.planet < 0) {
+    // SECTION 24: at the true width a sun is come up to by its own radii (its disc 62 cells across its radius as at width 1), not by a share of a unit grown about 52 times.
+    if (sunIn(state) === 1 || visit.spot !== undefined) return ZOOM_NEAREST;
+    const unit = visitDistance(state, visit, values, Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r) / visit.zoom;
+    const sunR = sunRadiusOf(state.sb, state.systems[visit.system], visit.system) * sizeOf(state, values);
+    return Math.min(ZOOM_NEAREST, (sunR * state.camera.focal) / (62 * Math.max(1e-6, unit)));
+  }
   // INTO THE AIR (DESCENT push 4): on down past SKYLINE to AIR_LOW (`air.ts`: the height over the ground follows the zoom).
   if (AIR.on) return skylineZoom(state, visit, values) * AIR_SHARE_LEAST;
   return Math.min(ZOOM_NEAREST, skylineZoom(state, visit, values));
@@ -1821,23 +2041,27 @@ function toDaySide(state: StarState, visit: Visit, values: Values): void {
   // The bare patch and the view's width as they will be followed (flown straight to from roaming, neither is set yet).
   const room = Number.isNaN(state.aim.x) ? Math.min(state.w, state.h) / 2 : state.aim.r;
   const usual = visitDistance(state, visit, values, room, 1) * ((Math.max(state.w, state.h) * 0.55) / state.camera.focal);
-  const distance = Math.min(usual, Math.max(out * 0.6, planet.radius * size * 3.2));
+  // (RT3: at true sizes a world close in to its sun is come to as near as the knob's size always made it, and its sun is as far off as it is drawn.)
+  const [nearer, sunOut] = readableIn(state) ? [0.5 + 0.5 * num(values, 'size'), out * RATIOS.SUN] : [1, out];
+  const distance = Math.min(usual, Math.max(out * 0.6, planet.radius * size * nearer * 3.2) / nearer);
   visit.first = visit.zoom = visit.shown = distance / usual;
   visit.swing = 0;
   visit.lean = visit.pitch = dayPitch(out);
   let aside = DAY_ASIDE;
-  while (aside < 1.35 && Math.hypot(Math.cos(aside) * out - distance, Math.sin(aside) * out) < system.radius * size * 2.4) aside += 0.1;
+  while (aside < 1.35 && Math.hypot(Math.cos(aside) * sunOut - distance, Math.sin(aside) * sunOut) < system.radius * size * 2.4) aside += 0.1;
   const away = (side: number): number => Math.abs(turnBetween(visit.yaw, yaw + side));
   visit.aside = away(aside) <= away(-aside) ? aside : -aside;
   visit.heading = visit.yaw = yaw + visit.aside;
 }
 
 /** Whether a planet passes inside its own sun (or within `room` of its radii), both as big as SIZE draws them. */
-function swallowed(state: StarState, k: number, n: number, values: Values, room = 1.1): boolean {
+function swallowed(state: StarState, k: number, n: number, values: Values, room = 1.1, size = sizeOf(state, values)): boolean {
   const system = state.systems[k];
   const planet = system.planets[n];
-  return planet.a * (1 - planet.e) < system.radius * sizeOf(state, values) * room;
+  return planet.a * (1 - planet.e) < system.radius * size * room;
 }
+/** What FOLLOW takes a sun's size to be when it skips the worlds skimming it: the default SIZE's 3 (at true size the sun is drawn 3 times smaller, but the innermost worlds go round faster than the day side can be held, `DAY_TURN`). */
+const FOLLOW_SKIM_SIZE = 3;
 
 /** The way round from one heading to another, the short way. */
 const turnBetween = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -1983,6 +2207,8 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
         const left = n % 2 === 0;
         underScreen(camera, state.w, state.h, left ? -state.w * 0.1 : state.w * 1.1, state.h * (0.15 + random() * 0.7), depth * (0.8 + random() * 0.4), from);
         underScreen(camera, state.w, state.h, state.w * (0.3 + random() * 0.4), state.h * (0.3 + random() * 0.4), depth, to);
+        fromDrawn(state, null, from);
+        fromDrawn(state, null, to);
         const dx = to.x - from.x;
         const dy = to.y - from.y;
         const dz = to.z - from.z;
@@ -2063,8 +2289,9 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       // while there are others; nor ever one its sun has swallowed.
       if (state.features.omega) {
         let room = 1.1;
-        for (let n = 0; n < planets; n += 1) if (!swallowed(state, visit.system, n, values, 1.6)) room = 1.6;
-        while (next >= 0 && swallowed(state, visit.system, next, values, room)) next = next + 1 < planets ? next + 1 : -1;
+        const skim = sunIn(state) === 1 ? sizeOf(state, values) : Math.max(sizeOf(state, values), FOLLOW_SKIM_SIZE);
+        for (let n = 0; n < planets; n += 1) if (!swallowed(state, visit.system, n, values, 1.6, skim)) room = 1.6;
+        while (next >= 0 && swallowed(state, visit.system, next, values, room, skim)) next = next + 1 < planets ? next + 1 : -1;
       }
       goTo(state, visit.system, values, next);
       return;
@@ -2714,8 +2941,11 @@ function pressPower(state: StarState, x: number, y: number, values: Values, powe
         if (body.kind === SUN) novaFree(sb, body, random);
         return true;
       }
-      seenAt(state, body.x, body.y, body.z, seen);
-      take(state, 'free', -1, body, Math.max(1, depthOf(camera, seen)), x, y, seen, body);
+      // (TRUE BODIES: held where it is drawn; `holdStep` takes the hand's place back through the widening.)
+      const widened = handWidened(state);
+      if (widened) seenPlace(state, body, seen);
+      else seenAt(state, body.x, body.y, body.z, seen);
+      take(state, 'free', -1, body, Math.max(1, depthOf(camera, seen)), x, y, seen, widened ? seen : body);
       return true;
     }
     const k = sunUnder(state, values, x, y, Math.max(6, state.visit !== null ? state.sunR + 2 : 0));
@@ -2737,19 +2967,22 @@ function pressPower(state: StarState, x: number, y: number, values: Values, powe
   underScreen(camera, w, h, x, y, depth, seen);
   [real.x, real.y, real.z] = [seen.x, seen.y, seen.z];
   toUniverse(state, real);
+  // (TRUE BODIES: made where it will be DRAWN under the hand; the hand's own numbers go on being the drawn ones.)
+  const put = { ...real };
+  fromDrawn(state, null, put);
   const still = { x: 0, y: 0, z: 0 };
   switch (power) {
     case 'sun':
-      take(state, 'free', -1, addFree(sb, SUN, real, still, 1.6, 0.8, random(), 0.3 + random() * 0.7), depth, x, y, seen, real);
+      take(state, 'free', -1, addFree(sb, SUN, put, still, 1.6, 0.8, random(), 0.3 + random() * 0.7), depth, x, y, seen, real);
       return true;
     case 'planet':
-      take(state, 'free', -1, addFree(sb, PLANET, real, still, 0.06, 0.25 + random() * 0.3, random(), 0), depth, x, y, seen, real, true);
+      take(state, 'free', -1, addFree(sb, PLANET, put, still, 0.06, 0.25 + random() * 0.3, random(), 0), depth, x, y, seen, real, true);
       return true;
     case 'hole':
-      take(state, 'free', -1, addFree(sb, HOLE, real, still, 25, 1.2, 0, 0), depth, x, y, seen, real);
+      take(state, 'free', -1, addFree(sb, HOLE, put, still, 25, 1.2, 0, 0), depth, x, y, seen, real);
       return true;
     case 'well':
-      sb.well = { x: real.x, y: real.y, z: real.z };
+      sb.well = { x: put.x, y: put.y, z: put.z };
       take(state, 'well', -1, null, depth, x, y, seen, real);
       return true;
     default:
@@ -2780,15 +3013,21 @@ function holdStep(state: StarState, values: Values, env: EngineEnv): void {
   const y = handAt.y + grab.shiftY;
   const z = handAt.z + grab.shiftZ;
   if (grab.body !== null) {
-    [grab.body.x, grab.body.y, grab.body.z] = [x, y, z];
-    [grab.body.vx, grab.body.vy, grab.body.vz] = [grab.vx, grab.vy, grab.vz];
+    [handAt.x, handAt.y, handAt.z] = [x, y, z];
+    const share = fromDrawn(state, grab.body, handAt);
+    [grab.body.x, grab.body.y, grab.body.z] = [handAt.x, handAt.y, handAt.z];
+    [grab.body.vx, grab.body.vy, grab.body.vz] = [grab.vx * share, grab.vy * share, grab.vz * share];
   } else if (grab.what === 'system') {
     const k = grab.index;
     const system = state.systems[k];
     [sb.off[k * 3], sb.off[k * 3 + 1], sb.off[k * 3 + 2]] = [x - system.x, y - system.y, z - system.z];
     [sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2]] = [grab.vx, grab.vy, grab.vz];
     if (!sb.moving.includes(k)) sb.moving.push(k);
-  } else sb.well = { x, y, z };
+  } else {
+    [handAt.x, handAt.y, handAt.z] = [x, y, z];
+    fromDrawn(state, null, handAt);
+    sb.well = { x: handAt.x, y: handAt.y, z: handAt.z };
+  }
 }
 
 /** A throw is the hand's speed, a little more. Read by CYCLICAL OMEGA's aim path (where a held body flies if let go now). */
@@ -2798,9 +3037,11 @@ function letGo(state: StarState, values: Values): void {
   const sb = state.sb;
   const grab = sb.grab as Grab;
   sb.grab = null;
-  const vx = grab.vx * THROW;
-  const vy = grab.vy * THROW;
-  const vz = grab.vz * THROW;
+  // (TRUE BODIES: as fast as the hand on the screen, which is that much slower among orbits drawn wider: `handShare`.)
+  const thrown = grab.body === null ? THROW : THROW * handShare(state, grab.body);
+  const vx = grab.vx * thrown;
+  const vy = grab.vy * thrown;
+  const vz = grab.vz * thrown;
   if (grab.what === 'well') {
     sb.well = null;
     return;
@@ -2996,10 +3237,11 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
   // OMEGA: a steady roll (a notch at a time, as a hand turns a mouse's wheel) steps out too, one notch's beat at the stop: rolled out
   // steadily from a planet it never left (Luke, 2026-12-11: zooming out is "really buggy"; CYCLICAL's steady drive). A flick's
   // burst comes faster than STEADY_GAP and still stops there.
-  const atStop = visit.zoom >= ZOOM_SYSTEM && (visit.planet >= 0 || visit.zoom === ZOOM_SYSTEM);
+  const stop = visit.planet >= 0 ? planetMost(state, visit, values) : ZOOM_SYSTEM;
+  const atStop = visit.zoom >= stop && (visit.planet >= 0 || visit.zoom === ZOOM_SYSTEM);
   state.wheelSteady = state.features.omega && atStop && gap > STEADY_GAP ? (state.wheelSteady ?? 0) + 1 : 0;
   const fresh = gap > 0.4 || state.wheelSteady >= STEADY_ROLLS;
-  if (visit.zoom < ZOOM_SYSTEM) visit.zoom = Math.min(ZOOM_SYSTEM, visit.zoom * (heartStep(state, visit) ?? outBy));
+  if (visit.zoom < stop) visit.zoom = Math.min(stop, visit.zoom * (heartStep(state, visit) ?? outBy));
   else if (visit.planet >= 0) {
     if (fresh) stepOut(state, visit, values);
   } else if (visit.zoom > ZOOM_SYSTEM || fresh) visit.zoom = Math.min(zoomMost(state, visit, values), visit.zoom * outBy);
@@ -3027,6 +3269,10 @@ function stepOut(state: StarState, visit: Visit, values: Values): void {
 function keepsTo(state: StarState, visit: Visit, under: number, x: number, y: number): boolean {
   if (visit.heart !== undefined) return true;
   if (visit.planet < 0) return false;
+  // (SECTION 24: while the planet's system is still opening (its gear under the full width) the camera aims at where the planet WILL be and it is drawn nearer its sun, so another world can sit under the pointer: the roll stays with the planet followed.)
+  const full = sunIn(state);
+  const gear = state.gear[visit.system];
+  if (full !== 1 && gear > 0 && gear < full - 1e-6) return true;
   if (under < 0 || visit.arrive < 1 || visit.zoom < (visit.first ?? 1) * 0.99) return true;
   const gap = Math.hypot(state.pickX[visit.planet] - x, state.pickY[visit.planet] - y);
   return gap < state.pickR[visit.planet] + 2;
@@ -3632,6 +3878,8 @@ const glintAt: number[] = [];
 const glintCol: number[] = [];
 const glintDepth: number[] = [];
 const glintOver: number[] = [];
+/** A near dot's own ink over what is drawn already (RT2's wakes); 0 or none: white, as every one was. */
+const glintInk: number[] = [];
 const glintOrder: number[] = [];
 /** C6, the dots handed over: where, their colours, how far, and each one's depth and number in one number, to sort by. */
 export const MOST_DOTS = 8192;
@@ -3653,18 +3901,106 @@ const layerAt: Vec = { x: 0, y: 0, z: 0 };
 const layerWhere: Projected = { sx: 0, sy: 0, depth: 0 };
 
 /**
+ * READABLE AT TRUE SIZE (SCALE-STRETCH 23.4 rules 4 and 5, card RT2), only while `RATIOS.SUN` is not 1 in OMEGA (`readable`): off, as shipped,
+ * every dotted orbit and rail is drawn by the lines it always was. At true size a world is one cell, and an orbit's dots were drawn on the empty
+ * sky only, so in a galaxy's gas the orbit was gone and the world one lit cell among thousands. Here a dot is its ink laid over whatever the sky has
+ * there (on the empty sky exactly the colour it was), its near arc brighter, and behind the body a wake in the body's own ink.
+ */
+/** An orbit has at most this many dots. */
+const RING_MOST = 140;
+/** Each dot of the ring being drawn: where, and how far (0 depth: not drawn). */
+const ringX = new Float64Array(RING_MOST);
+const ringY = new Float64Array(RING_MOST);
+const ringDepth = new Float64Array(RING_MOST);
+/** The nearest and farthest of them, and how much of the near arc's difference the ring's tilt earns (none face-on, all from a quarter). */
+const ringSpan = { near: 0, far: 0, tilt: 0 };
+/** What is under this ring's dots, so two dots of a small ring in one cell lay the ink once (the brighter), not twice. */
+let ringNo = 0;
+let ringSeen = new Int32Array(0);
+let ringUnder = new Uint32Array(0);
+let ringLit = new Float32Array(0);
+/** RT2 rule 3: the cells a small world's moon holds this frame (stamped `heldNo`); no near orbit dot is laid over them. Only with the readable sky on. */
+let moonHold = false;
+let heldNo = 0;
+let heldCells = new Uint32Array(0);
+/** The body on the ring: its mean anomaly, its ink, its light (0 to 1) and its disc's radius in cells. */
+const onRing = { m: 0, e: 0, ink: 0, light: 0, disc: 0 };
+const NEAR_ARC_TILT = 0.25;
+
+function ringSpans(dots: number, radius: number, cells: number): void {
+  let near = Infinity, far = 0;
+  for (let d = 0; d < dots; d += 1) {
+    if (ringDepth[d] <= 0) continue;
+    near = Math.min(near, ringDepth[d]);
+    far = Math.max(far, ringDepth[d]);
+  }
+  ringSpan.near = near;
+  ringSpan.far = far;
+  ringSpan.tilt = far > near ? Math.min(1, (far - near) / (2 * radius * NEAR_ARC_TILT)) : 0;
+  if (ringSeen.length !== cells) [ringSeen, ringUnder, ringLit, ringNo] = [new Int32Array(cells), new Uint32Array(cells), new Float32Array(cells), 0];
+  ringNo += 1;
+}
+/** The light of a ring's dot (of its ink) and, in `wakeShare`, how much of that ink is the body's: `own` its light with no body near. */
+let wakeShare = 0;
+function ringLight(own: number, dotE: number, depth: number): number {
+  const base = own * (1 - (1 - arcLight(depth, ringSpan.near, ringSpan.far)) * ringSpan.tilt);
+  const lit = wakeOf(behindOf(onRing.m, dotE, onRing.e), base, onRing.light, onRing.disc);
+  wakeShare = lit > base ? Math.min(1, (lit - base) / Math.max(1e-6, WAKE_PEAK * onRing.light - base)) : 0;
+  return lit;
+}
+function ringDot(pixels: Uint32Array, i: number, ink: number, lit: number, black: number): void {
+  if (ringSeen[i] === ringNo) {
+    if (lit <= ringLit[i]) return;
+  } else {
+    ringSeen[i] = ringNo;
+    ringUnder[i] = pixels[i];
+  }
+  // (Never on a hole's dark.)
+  if (ringUnder[i] === black) return;
+  ringLit[i] = lit;
+  pixels[i] = mix(ringUnder[i] === 0 ? black : ringUnder[i], ink, lit);
+}
+
+/**
  * One faint dotted ring round a planet at (px, py, pz), `depth` away: `rail` scaled by `scale` (1 for a moon's rail in world
  * units, the planet's drawn radius for a satellite's), `light` its share of the planet's colour, fading in from 3 cells
  * across as the planets' orbits do. Its far half on the empty sky only, as every orbit dot is (the planet then covers it);
  * its near half in among the bodies by depth, so it crosses its planet's face as a faint lighter dotted line (a moon goes
  * round just outside its world's disc, so most of a moon's ring is in front of it or behind it).
  */
-function layerRing(pixels: Uint32Array, camera: Camera, w: number, h: number, rail: Orbit, scale: number, px: number, py: number, pz: number, depth: number, focal: number, colour: number, light: number, black: number): void {
+function layerRing(pixels: Uint32Array, camera: Camera, w: number, h: number, rail: Orbit, scale: number, px: number, py: number, pz: number, depth: number, focal: number, colour: number, light: number, black: number, readable = false): void {
   const onScreen = (rail.a * scale * focal) / depth;
   const shown = Math.min(1, Math.max(0, (onScreen - 3) / ORBIT_FADE));
   if (shown <= 0.02 || light <= 0) return;
   const col = mix(black, colour, light * shown);
   const dots = Math.max(10, Math.min(140, Math.round((onScreen * 6.3) / 4)));
+  if (readable) {
+    for (let d = 0; d < dots; d += 1) {
+      pointOnEllipse(rail, (d / dots) * Math.PI * 2, layerAt);
+      const [x, y, z] = [px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale];
+      project(camera, x, y, z, w, h, layerWhere);
+      [ringX[d], ringY[d]] = [layerWhere.sx, layerWhere.sy];
+      ringDepth[d] = layerWhere.depth < NEAR_PLANE ? 0 : layerWhere.depth;
+    }
+    ringSpans(dots, rail.a * scale, w * h);
+    for (let d = 0; d < dots; d += 1) {
+      const [ox, oy] = [Math.floor(ringX[d]), Math.floor(ringY[d])];
+      if (ringDepth[d] <= 0 || ox < 0 || ox >= w || oy < 0 || oy >= h) continue;
+      const E = (d / dots) * Math.PI * 2;
+      const lit = ringLight(light * shown, E, ringDepth[d]);
+      const ink = wakeShare > 0 ? mix(colour, onRing.ink, wakeShare) : colour;
+      pointOnEllipse(rail, E, layerAt);
+      if (ringDepth[d] < depth && !hiddenByFollowed(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale)) {
+        // The near half goes over its world and under every moon nearer than it, so no dot lies on a moon's one cell; its wake in the moon's ink, not white.
+        glintAt.push(oy * w + ox);
+        glintCol.push(mix(black, ink, lit));
+        glintDepth.push(depth * (1 - 1e-9));
+        glintOver.push(lit);
+        glintInk[glintAt.length - 1] = wakeShare > 0 ? mix(pixel(255, 255, 255), onRing.ink, wakeShare) : 0;
+      } else ringDot(pixels, oy * w + ox, ink, lit, black); // (The far half now, before any body: over the sky, under every world.)
+    }
+    return;
+  }
   for (let d = 0; d < dots; d += 1) {
     pointOnEllipse(rail, (d / dots) * Math.PI * 2, layerAt);
     project(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale, w, h, layerWhere);
@@ -3794,7 +4130,7 @@ const looseOver: number[] = [];
  */
 function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number, rulerSun: number): void {
   if (b.kind === PLANET && b.of !== undefined) {
-    if (RATIOS.SUN !== 1) widenFree(state, b.of >> 4, b, at);
+    if (sunIn(state) !== 1) widenFree(state, b.of >> 4, b, at);
     shiftInFrame(state, at, b.of >> 4, rf, gearG, rulerSun);
     return;
   }
@@ -3816,7 +4152,7 @@ function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number,
     if (u >= 1 || v >= 1) continue;
     const t = (1 - u * u * (3 - 2 * u)) * (1 - v * v * (3 - 2 * v));
     [looseAt.x, looseAt.y, looseAt.z] = [x, y, z];
-    if (RATIOS.SUN !== 1) widenFree(state, n, b, looseAt);
+    if (sunIn(state) !== 1) widenFree(state, n, b, looseAt);
     shiftInFrame(state, looseAt, n, rf, gearG, rulerSun);
     [wx, wy, wz, sum] = [wx + t * (looseAt.x - gx), wy + t * (looseAt.y - gy), wz + t * (looseAt.z - gz), sum + t];
   }
@@ -4108,6 +4444,13 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   const white = dye(palette, 'white');
   const size = sizeOf(state, values);
   state.drawnSize = size;
+  // READABLE AT TRUE SIZE (RT2): with the true sun on, and only then.
+  const readable = readableIn(state);
+  moonHold = readable;
+  if (readable) {
+    if (heldCells.length < w * h) heldCells = new Uint32Array(w * h);
+    heldNo = (heldNo + 1) >>> 0 || 1;
+  }
   STRETCH_HUNG.planet = null;
   const orbitsShown = num(values, 'orbits') / 100;
   const glow = (num(values, 'glow') / 100) * (1 + GLOW_SWELL * state.swell);
@@ -4426,7 +4769,23 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       plain += 1;
       bend(hole.x, hole.y, hole.z, hole.r, true, loose ? k : -1);
     }
-    for (const b of state.sb.free) if (b.kind === HOLE) bend(b.x, b.y, b.z, b.r, false);
+    for (const b of state.sb.free) {
+      if (b.kind !== HOLE) continue;
+      if (state.ruler.of < 0 || state.ruler.g === 1) {
+        bend(b.x, b.y, b.z, b.r, false);
+        continue;
+      }
+      // (TRUE BODIES: in a system's own ruler the sky is bent where the hole is DRAWN, by the real camera, whose depths are the frame's already.)
+      seenPlace(state, b, at);
+      project(realCamera, at.x, at.y, at.z, w, h, where);
+      const ring = ((b.r * size * focal) / where.depth) * LENS.ring;
+      if (where.depth < NEAR_PLANE || where.depth / state.ruler.g > far || where.sx < -ring * 4 || where.sx > w + ring * 4 || where.sy < -ring * 4 || where.sy > h + ring * 4) continue;
+      lensX.push(where.sx);
+      lensY.push(where.sy);
+      lensRing.push(ring);
+      lensDepth.push(Math.fround(where.depth));
+      lensDisc.push(0);
+    }
     if (lensX.length > 1) capLenses(w, h);
   }
   laterAt.length = 0;
@@ -4434,6 +4793,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   glintCol.length = 0;
   glintDepth.length = 0;
   glintOver.length = 0;
+  glintInk.length = 0;
   backAt.length = 0;
   backCol.length = 0;
   laterCol.length = 0;
@@ -4466,6 +4826,9 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   state.stageAt = state.clock;
   const stageWatching = staged && state.visit !== null && !still;
   const halfDiagonal = Math.hypot(w / 2, h / 2);
+  // SECTION 24: the room the arrival framing uses (visitDistance's own: the bare patch of desk, else the view's half), a world's moons at 0.8 of it (RT3's zoomMoons).
+  const gearRoom = Math.max(8, Number.isNaN(state.aim.r) ? Math.min(w, h) / 2 : state.aim.r);
+  const gearFrameMoons = gearRoom * 0.8;
   let followedAway = Infinity;
   let bracketX = Number.NaN;
   let bracketY = Number.NaN;
@@ -4609,11 +4972,25 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     const [aside, above] = [(bentX * depth) / focal, (-bentY * depth) / focal];
     // (G1: its glow by how far it truly is, whichever ruler: today's round a sun the camera is near, today's galaxy glow far off,
     // and in between a glare that keeps its size on the screen, `bloomStretch`.)
-    const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6), gearG);
-    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6) * glowBy, system.radius * glowBy, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
-    const reachOnScreen = depth > NEAR_PLANE ? (system.reach * RATIOS.SUN * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide)
+    // (SECTION 24: and a system drawn wider glows wider: its glow is the whole system's, as wide as its orbits are drawn now, its gear; 1 as it was with the true width off.)
+    const bloomGear = sunIn(state) === 1 ? 1 : gearOfSystem(state, k, sunIn(state));
+    const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6) * bloomGear, gearG);
+    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6) * bloomGear * glowBy, system.radius * glowBy, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
+    const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
+    // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
+    // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.
+    const sunTrue = sunIn(state);
+    let gearHere = sunTrue;
+    if (sunTrue !== 1) {
+      // (By the sun's true DISTANCE, not its depth, so it does not change as the camera turns, and a system behind the camera has its own.)
+      const away = Math.max(1e-6, Math.hypot(bx - camera.x, by - camera.y, bz - camera.z));
+      gearHere = gearOf(Math.log((away * arrivalHalf(system, sunTrue, state.drawnSize, gearRoom)) / (system.reach * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);
+      state.gear[k] = gearHere;
+    }
+    // (Which look it gets goes by its DRAWN size: its true width on the screen as wide as its gear lets the orbits be.)
+    const drawnReach = reachOnScreen * (gearHere / sunTrue);
     // Behind the camera and not reaching round it, or too far: not drawn.
-    if (depth < -system.reach * RATIOS.SUN || gd > farSys) {
+    if (depth < -system.reach * sunIn(state) || gd > farSys) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       continue;
@@ -4626,7 +5003,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     const sunInFront = depth > NEAR_PLANE;
     // Its size as its stage shows it (fresh, or off the screen last time: as it is).
     const middleOut = Math.min(1, Math.hypot(where.sx - w / 2, where.sy - h / 2) / halfDiagonal);
-    const stageR = stageSize(state.stageShown, k, reachOnScreen, middleOut, stageDt, stageWatching);
+    const stageR = stageSize(state.stageShown, k, drawnReach, middleOut, stageDt, stageWatching);
     if (k === visiting && bracket > 0 && sunInFront) [bracketX, bracketY] = [where.sx, where.sy];
     // Inside the old reach a sun is a body as it always was (counted, clicked, glowing); past it, a far stage's cell.
     const near = gd <= far;
@@ -4714,10 +5091,12 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     } else if (BEACONS.on && state.features.omega && RATIOS.SUN !== 1 && sunInFront && how !== DWARF) {
       // THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM (SCALE-STRETCH 23.4 rule 2): at true size the sun you are in is under a cell, so its cross
       // (its own at the end of its fall) and its cell at full light hand over to its disc by 6 cells of radius. Only with trueSun on.
+      // (And out of its system it fades to a SPARK as any sun does: from the far end of its galaxy no cross stands over it.)
       const disc = (sunRadiusOf(state.sb, system, k) * size * focal) / depth;
-      const cells = ownCrossFor(state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), disc, GLARE_CELLS);
+      const shown = 1 - sunTiers(stageR, k, gearG).spark;
+      const cells = ownCrossFor(state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), disc, GLARE_CELLS, fallOf(stageR, k, gearG), shown);
       const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
-      const keep = ownCrossWeight(disc);
+      const keep = ownCrossWeight(disc) * shown;
       if (keep > 0) farCell(farCells, pixels, w, h, gx, gy, mix(farGround, signature, keep * fade));
       for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));
     }
@@ -4801,16 +5180,44 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       // FATED CRASHES (CYCLICAL OMEGA's F4): a world fallen into its sun is not drawn (nor picked: picks are what is drawn).
       if (planet.gone === true) continue;
       // The orbit, dotted, once it is a few cells across: more dots the bigger it is on the screen.
-      const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * RATIOS.SUN * focal) / depth : 400;
+      const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * gearHere * focal) / depth : 400;
       // Under the far stages it fades in from 3 cells across and dims past the old reach (`orbitFade`), never popping out.
       const shownFor = (staged ? orbitFade(orbitOnScreen, near, fade) : 1) * airy;
       if (orbitsShown > 0 && orbitOnScreen > 3 && shownFor > 0.02) {
         const dots = Math.max(10, Math.min(140, Math.round((orbitOnScreen * 6.3) / 4)));
         const orbitCol = mix(black, sunCol, (0.12 + orbitsShown * 0.32) * shownFor);
-        for (let d = 0; d < dots; d += 1) {
+        if (readable) {
+          placeOnOrbit(planet, simTime(state), at);
+          const body = stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);
+          const off = Math.hypot(body.x - camera.x, body.y - camera.y, body.z - camera.z);
+          onRing.m = planet.m0 + planet.n * simTime(state);
+          onRing.e = planet.e;
+          onRing.ink = planetInk(k, p);
+          onRing.light = shownFor * Math.min(1, fade);
+          onRing.disc = (planet.radius * size * focal) / Math.max(NEAR_LEAST, off);
+          for (let d = 0; d < dots; d += 1) {
+            pointOnEllipse(planet, (d / dots) * Math.PI * 2, at);
+            stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);
+            project(camera, orbitDot.x, orbitDot.y, orbitDot.z, w, h, where);
+            [ringX[d], ringY[d]] = [where.sx + bentX, where.sy + bentY];
+            ringDepth[d] = where.depth < NEAR_PLANE || where.depth / gearG > farSys ? 0 : where.depth;
+          }
+          ringSpans(dots, planet.a * RATIOS.SUN, w * h);
+          for (let d = 0; d < dots; d += 1) {
+            const [ox, oy] = [Math.floor(ringX[d]), Math.floor(ringY[d])];
+            if (ringDepth[d] <= 0 || ox < 0 || ox >= w || oy < 0 || oy >= h) continue;
+            const lit = ringLight((0.12 + orbitsShown * 0.32) * shownFor, (d / dots) * Math.PI * 2, ringDepth[d]);
+            const ink = wakeShare > 0 ? mix(sunCol, onRing.ink, wakeShare) : sunCol;
+            if (lensX.length > 0 && beforeALens(ringX[d], ringY[d], ringDepth[d])) {
+              laterAt.push(oy * w + ox);
+              laterCol.push(mix(black, ink, lit));
+              laterDepth.push(ringDepth[d]);
+            } else ringDot(pixels, oy * w + ox, ink, lit, black);
+          }
+        } else for (let d = 0; d < dots; d += 1) {
           pointOnEllipse(planet, (d / dots) * Math.PI * 2, at);
           // (G2: through the same law as the world on it, so the dotted orbit passes through the world; SUN 1: the old line, exactly.)
-          if (RATIOS.SUN === 1) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);
+          if (sunIn(state) === 1) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);
           else {
             stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);
             project(camera, orbitDot.x, orbitDot.y, orbitDot.z, w, h, where);
@@ -4839,6 +5246,14 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       const terra = followed && terrainNow !== null;
       if (followed) projectNear(camera, px, py, pz, w, h, where);
       else project(camera, px, py, pz, w, h, where);
+      // SECTION 24: this world's moon gear, from how near its moons' true width is to filling the view ("a world with its moons": 0.8 of the half view), a giant's in 6 rolls, the rest's in 9.
+      if (moonsIn(state) !== 1 && planet.moons.length > 0) {
+        const trueMoons = moonsOf(planet.radius, moonsIn(state));
+        const outer = planet.moons[planet.moons.length - 1];
+        // (The same sum `zoomMoons` frames by, the outermost moon's FAR end: so the gear is exactly full where the wheel stops.)
+        const reachMoons = where.depth > NEAR_PLANE ? (((outer.a * (1 + outer.e) + (state.features.omega ? moonsOut(planet, size) : 0)) * trueMoons) * focal) / where.depth : Infinity;
+        state.moonGear[k * 16 + p] = reachMoons === Infinity ? trueMoons : gearOf(Math.log(gearFrameMoons / reachMoons) / LOG_ROLL, trueMoons, planet.radius > GIANT_RADIUS ? GIANT_MOONS_ROLLS : MOONS_ROLLS);
+      }
       if (terra) [where.sx, where.sy, where.depth] = [w / 2, h / 2, Math.hypot(px - camera.x, py - camera.y, pz - camera.z)];
       else if ((followed ? where.depth <= NEAR_LEAST : where.depth < NEAR_PLANE) || where.depth / gearG > farSys || drawn >= MOST_DRAWN) continue;
       if (terra && drawn >= MOST_DRAWN) continue;
@@ -4907,13 +5322,23 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       s.wz[drawn] = pz;
       drawn += 1;
       const out = state.features.omega ? moonsOut(planet, size) : 0;
-      const moonScale = moonScaleOf(planet); // (G3: the moons' rails and halo are drawn that many times as far out: x1 as shipped)
+      const moonScale = moonsIn(state) === 1 ? 1 : moonGearOf(state, k, planet, system, false); // (G3 and SECTION 24: the moons' rails and halo are drawn that many times as far out as the gear has them now: x1 as shipped)
       if (LAYERS.on && k === visiting) {
         // THE ORBIT LAYERS (DESCENT push 3): the moons' rails (the sky's, and the ringed giant's data-only ones), and with
         // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.
         if (moons) {
-          for (const moon of planet.moons) layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
-          for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, (1 + out / rail.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
+          for (const moon of planet.moons) {
+            if (readable) {
+              onRing.m = moon.m0 + moon.n * (out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state));
+              onRing.e = moon.e;
+              onRing.ink = planetColour(moon.tone * 0.3 + 0.55, k);
+              onRing.light = Math.min(1, fade) * airy * Math.min(1, Math.max(0, ((moon.a + out) * moonScale * focal) / where.depth - 3) / ORBIT_FADE);
+              onRing.disc = (moon.radius * size * focal) / where.depth;
+            }
+            layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black, readable);
+          }
+          onRing.light = 0; // (A ringed giant's rails with no moon drawn on them leave no wake.)
+          for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, (1 + out / rail.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black, readable);
         }
         if (values.manmade === true) {
           const scale = planet.radius * size;
@@ -4954,7 +5379,16 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
             const gap = Math.hypot(dx, dy);
             if (gap < 1e-6) continue;
             if (gap < 1) [dx, dy] = [dx / gap, dy / gap];
-            farCell(farCells, pixels, w, h, Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy), mix(farGround, planetColour(moon.tone * 0.3 + 0.55, k), HALO_LIGHT * fade * shown));
+            const [mhx, mhy] = [Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy)];
+            let moonCell = mix(farGround, planetColour(moon.tone * 0.3 + 0.55, k), HALO_LIGHT * fade * shown);
+            if (readable && mhx >= 0 && mhx < w && mhy >= 0 && mhy < h) {
+              // (RT2 rule 3: a cell of its own over whatever brighter gas lies there, laid on as its round opens, so nothing switches.)
+              const under = pixels[mhy * w + mhx];
+              moonCell = mix(under === 0 ? farGround : under, moonCell, Math.min(1, shown * 1.5) * Math.min(1, fade));
+              pixels[mhy * w + mhx] = 0;
+              heldCells[mhy * w + mhx] = heldNo; // (its sisters' near rails go round it, not over it)
+            }
+            farCell(farCells, pixels, w, h, mhx, mhy, moonCell);
           }
         }
       }
@@ -5115,7 +5549,8 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     for (; glintNext < glintOrder.length && glintDepth[glintOrder[glintNext]] >= depth; glintNext += 1) {
       const g = glintOrder[glintNext];
       const i = glintAt[g];
-      pixels[i] = glintOver[g] < 0 || pixels[i] === 0 ? glintCol[g] : mix(pixels[i], white, glintOver[g]);
+      if (moonHold && glintOver[g] >= 0 && heldCells[i] === heldNo) continue; // (RT2: a near orbit dot goes round a small world's moon, as round a drawn one)
+      pixels[i] = glintOver[g] < 0 || pixels[i] === 0 ? glintCol[g] : mix(pixels[i], glintInk[g] || white, glintOver[g]);
     }
   };
   // The handed dots (C6), as far as this depth: each covers what is behind it, as a satellite's light does.
@@ -5340,10 +5775,8 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   handedTo(-Infinity);
   for (let k = 0; k < backAt.length; k += 1) if (pixels[backAt[k]] === 0) pixels[backAt[k]] = backCol[k];
   if (sb.touched) {
-    state.camera = gcam;
-    drawSparks(state, pixels, (tone) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.floor(tone * SUN_HEAT.length) % SUN_HEAT.length]) : fromSet(tone)));
+    drawSparks(state, pixels, gcam, (tone) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.floor(tone * SUN_HEAT.length) % SUN_HEAT.length]) : fromSet(tone)));
     drawFlashes(state, pixels, (heat) => sunColour(heat, heat), white);
-    state.camera = realCamera;
   }
   // AFTERGLOW before the near dust: the dust already draws its own speed streaks, and glowing those turned a RUSH into a web
   // of lines (the first look renders, STARFIELDPLUS-3 step 5), so the dust is drawn over the glow and never kept in it.
@@ -5627,16 +6060,21 @@ function holeDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
 }
 
 /** The sparks of what blew apart or was swallowed: dots flying out, fading as they go. */
-function drawSparks(state: StarState, pixels: Uint32Array, colourOf: (tone: number) => number): void {
-  const { w, h, camera } = state;
+function drawSparks(state: StarState, pixels: Uint32Array, gcam: Camera, colourOf: (tone: number) => number): void {
+  const { w, h, camera, ruler } = state;
+  // (TRUE BODIES: in a system's own ruler, one near its sun among its worlds as they are drawn; the rest by the galaxy's camera, as the galaxy is.)
+  const sun = ruler.of >= 0 && ruler.g !== 1 ? { ...rulerAt(state, ruler.of) } : null;
+  const near = sun === null ? 0 : state.systems[ruler.of].reach * LOOSE_OUT + 2;
   const black = pixel(0, 0, 0);
   const s = state.sb.sparks;
   for (let n = 0; n < MOST_SPARKS; n += 1) {
     const i = n * 8;
     const life = s[i + 6];
     if (life <= 0) continue;
-    seenAt(state, s[i], s[i + 1], s[i + 2], at);
-    project(camera, at.x, at.y, at.z, w, h, where);
+    const own = sun !== null && Math.hypot(s[i] - sun.x, s[i + 1] - sun.y, s[i + 2] - sun.z) < near;
+    if (own) inFrameDrawn(state, s[i], s[i + 1], s[i + 2], ruler.of, at);
+    else seenAt(state, s[i], s[i + 1], s[i + 2], at);
+    project(own ? camera : gcam, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE || where.sx < 0 || where.sx >= w || where.sy < 0 || where.sy >= h) continue;
     pixels[Math.floor(where.sy) * w + Math.floor(where.sx)] = mix(black, colourOf(s[i + 7]), Math.min(1, life / 1.5) * 0.95);
   }
@@ -5653,16 +6091,29 @@ function dottedRing(pixels: Uint32Array, w: number, h: number, cx: number, cy: n
   }
 }
 
+/** How much wider a flash is drawn in a system's own ruler: its gear for one on that sun and as wide as its system (a nova), 1 for any other. */
+function flashWide(state: StarState, f: Vec & { size: number }): number {
+  const k = state.ruler.of;
+  const [system, off] = [state.systems[k], state.sb.off];
+  if (f.size < system.reach || Math.hypot(f.x - system.x - off[k * 3], f.y - system.y - off[k * 3 + 1], f.z - system.z - off[k * 3 + 2]) > system.radius * 2) return 1;
+  return sunIn(state) === 1 ? 1 : gearOfSystem(state, k, sunIn(state));
+}
+
 /** Flashes (a ring growing and fading, white at its heart for a moment) and the gravity well (rings drawn in toward the hand). */
 function drawFlashes(state: StarState, pixels: Uint32Array, colourOf: (heat: number) => number, white: number): void {
   const { w, h, camera, sb } = state;
   const black = pixel(0, 0, 0);
+  const own = state.ruler.of >= 0 && state.ruler.g !== 1;
   for (const f of sb.flashes) {
-    seenAt(state, f.x, f.y, f.z, at);
+    // (TRUE BODIES: where the bodies that met are drawn.)
+    if (own) seenPlace(state, f, at);
+    else seenAt(state, f.x, f.y, f.z, at);
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE) continue;
     const k = f.age / 1.6;
-    const r = (f.size * (0.1 + 0.9 * Math.sqrt(k)) * camera.focal) / where.depth;
+    // (A sun's own flash, as wide as its system, goes as wide as its orbits are drawn.)
+    const wide = own ? flashWide(state, f) : 1;
+    const r = (f.size * wide * (0.1 + 0.9 * Math.sqrt(k)) * camera.focal) / where.depth;
     if (r > w + h) continue;
     if (f.age < 0.15) {
       const core = Math.min(120, r * 0.6);
@@ -5676,7 +6127,8 @@ function drawFlashes(state: StarState, pixels: Uint32Array, colourOf: (heat: num
     dottedRing(pixels, w, h, where.sx, where.sy, r, mix(black, colourOf(f.heat), (1 - k) * 0.9));
   }
   if (sb.well !== null) {
-    seenAt(state, sb.well.x, sb.well.y, sb.well.z, at);
+    if (own) seenPlace(state, sb.well, at);
+    else seenAt(state, sb.well.x, sb.well.y, sb.well.z, at);
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE) return;
     for (let ring = 0; ring < 3; ring += 1) {

@@ -451,10 +451,153 @@ html[data-sandbox] .cyclical-readout-label {
   background: var(--dye-amber);
 }
 
-/* CYCLICAL OMEGA's EDIT card: from under the dock's row to just above SANDBOX's strip (`--sandbox-room`, SandboxStrip.tsx). */
+/* BODY EDITOR (B5): CYCLICAL OMEGA's EDIT card, begin. The holder runs from where the card stands (under the dock's row, or
+   where it was dragged: `--inspect-top`) to just above SANDBOX's strip (`--sandbox-room`, SandboxStrip.tsx). A row is one
+   line: name, control, number, unit, HOLD, AS MADE, each in its own column, so a key that comes or goes moves nothing. A card
+   too narrow for that puts the control on a line of its own. */
 .omega-inspect {
   max-height: calc(100vh - var(--spacing) * 14 - var(--sandbox-room, calc(var(--spacing) * 12)));
+  scrollbar-gutter: stable;
 }
+
+.omega-inspect[data-inspect-placed='dragged'] {
+  max-height: calc(100vh - var(--inspect-top) - var(--sandbox-room, 0px));
+}
+
+.omega-inspect .inspect-card {
+  width: min(calc(var(--spacing) * 160), max(calc(var(--spacing) * 88), 48vw));
+  max-width: calc(100vw - var(--spacing) * 4);
+}
+
+.inspect-card {
+  container: inspect / inline-size;
+}
+
+.inspect-grab {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.inspect-row {
+  display: grid;
+  grid-template-columns: 11ch minmax(0, 1fr) 8ch 10ch 9ch 12ch;
+  align-items: center;
+  column-gap: var(--spacing);
+  min-height: calc(var(--spacing) * 7);
+}
+
+.inspect-row > * {
+  grid-row: 1;
+  min-width: 0;
+}
+
+.inspect-name {
+  grid-column: 1;
+  display: flex;
+  white-space: nowrap;
+}
+
+.inspect-mark {
+  width: 1ch;
+  flex: none;
+}
+
+.inspect-control {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing);
+}
+
+.inspect-choices {
+  grid-column: 2 / 6;
+  flex-wrap: wrap;
+}
+
+.inspect-choices .key {
+  padding-inline: 0;
+}
+
+/* The pressed choice has an outline; the rest keep its room, so a pick moves nothing. */
+.inspect-choices .key:not(.key-fill) {
+  margin-inline: var(--border-width-line);
+}
+
+.inspect-row .key {
+  white-space: nowrap;
+}
+
+.inspect-number {
+  grid-column: 3;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.inspect-unit {
+  grid-column: 4;
+  white-space: nowrap;
+}
+
+.inspect-hold {
+  grid-column: 5;
+}
+
+.inspect-made {
+  grid-column: 6;
+}
+
+/* A number or a unit that can be pressed: a line under it (dotted is what a key that can't be pressed wears). */
+.inspect-value {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.inspect-box {
+  width: 100%;
+  text-align: right;
+}
+
+.inspect-word {
+  display: flex;
+  min-height: calc(var(--spacing) * 5);
+}
+
+@container inspect (max-width: 36rem) {
+  .inspect-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .inspect-control {
+    order: 9;
+    flex-basis: 100%;
+  }
+
+  /* Fixed places, so a key that comes, goes or changes its word moves nothing on the first line. */
+  .inspect-name {
+    flex: 0 0 11ch;
+    min-height: calc(var(--spacing) * 7);
+    align-items: center;
+  }
+
+  .inspect-number {
+    flex: 0 0 9ch;
+  }
+
+  .inspect-unit {
+    flex: 0 0 10ch;
+  }
+
+  .inspect-made {
+    flex: 0 0 12ch;
+  }
+
+  .inspect-box {
+    width: 9ch;
+  }
+}
+/* BODY EDITOR: end. */
 
 /* The saved scenes' rows, in the strip: they scroll within a third of the screen when there are many. */
 .sandbox-scenes {
@@ -2581,6 +2724,67 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
   outline-offset: var(--spacing);
 }
 
+/* SHELVES (WebShelves.tsx; MEDIA redesign piece 5): each row is a GRID list laid along one strip that scrolls sideways inside
+   itself, so the page never does. The cards are GRID's own, on the strip's seven lines (subgrid), so the keys stand at one height
+   along a row. A card is a little under a GRID column wide, so the edge of the next one shows there is more. The padding is
+   room for the focus ring, which a scrolling strip would otherwise cut. */
+[data-media-density] .media-grid.media-shelf,
+[data-media-density] .media-shelves-loading > .media-grid,
+.media-grid.media-shelf,
+.media-shelves-loading > .media-grid {
+  grid-template-columns: none;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: min(80%, max(var(--media-card-min, calc(var(--spacing) * 52)), calc((100% - var(--media-card-gap, calc(var(--spacing) * 3)) * var(--media-card-across, 4)) / (var(--media-card-across, 4) + 0.35))));
+  column-gap: var(--media-card-gap, calc(var(--spacing) * 3));
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 2);
+}
+
+.media-shelf > li {
+  scroll-snap-align: start;
+}
+
+/* A row that is not a card (a film's or a media server's title, a list row with its poster beside its words) is two cards wide in a
+   strip, so its words don't run down a narrow column. Named as exactly as GRID's whole-width rule below, which would otherwise win. */
+.media-grid.media-shelf > li:not(.media-card):not(:has(> ul > .media-card)) {
+  grid-column: span 2;
+  grid-row: span 7;
+}
+
+/* The big pick: a LARGE card with a wider picture, its words beside it. */
+.media-billboard [data-card-thumb] {
+  width: min(50%, calc(var(--spacing) * 180));
+}
+
+/* The pick's words stay short beside its picture, so NEXT PICK hardly moves the rows below. */
+.media-billboard [data-card-title] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.media-billboard .line-clamp-6 {
+  -webkit-line-clamp: 3;
+}
+
+@media (max-width: 639px) {
+  .media-billboard [data-card-thumb] {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-grid.media-shelf {
+    scroll-snap-type: none;
+  }
+}
+
 /* Any other row in a GRID list (a film with no player here, NoPlayerRow) takes a whole line of its own, so the cards after it
    still start their lines together. */
 .media-grid > li:not(.media-card):not(:has(> ul > .media-card)) {
@@ -4008,6 +4212,31 @@ html[data-foot-up] .foot-edge {
 
 /* The dock's own arrow (STAY / HIDE), at the end of the plate, level with the tiles' middles. */
 .dock-hide {
+  align-self: center;
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
+  cursor: pointer;
+}
+
+/* VISITOR (SPEC-visitor-operator.md; Luke, 2026-12-05: "Same desktop, pared down"). The server draws the full desktop for
+   everyone; a newcomer's browser says so on <html> before the first paint (app/lib/ui/visitor-mode-store.ts), and these take
+   away what VISITOR does not show. Hidden, never removed: every address still opens. A regular has no mark and none of this.
+   The top bar keeps VISITOR's own keys, SEARCH and REPORTS; the panel keeps who you are and the bell. */
+html[data-site-mode='visitor'] nav[aria-label='Modules'] > .module-key:not([data-visitor-key], [data-search-key], [data-reports-key]),
+html[data-site-mode='visitor'] [data-side-panel] [data-tour='shelf'],
+/* The directory: the one block after the shelf that is not COMMS' own section. */
+html[data-site-mode='visitor'] [data-side-panel] [data-tour='shelf'] ~ div,
+/* COMMS' key and its list; the bell beside it stays. */
+html[data-site-mode='visitor'] [data-side-panel] [aria-controls='sidebar-comms-list'],
+html[data-site-mode='visitor'] [data-side-panel] #sidebar-comms-list,
+/* ...and signed out, where there is no bell either, the empty line it would leave. */
+html[data-site-mode='visitor'] [data-side-panel] section:has([aria-controls='sidebar-comms-list']):not(:has(button:not([aria-controls]), a)),
+/* The player bar, until something has played or a room is open (VisitorModeKeeper). */
+html[data-site-mode='visitor']:not([data-visitor-bar]) [data-tour='music'] {
+  display: none;
+}
+
+/* [ FULL DESKTOP ], at the end of VISITOR's dock, level with the tiles' middles. */
+.dock-full {
   align-self: center;
   padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
   cursor: pointer;

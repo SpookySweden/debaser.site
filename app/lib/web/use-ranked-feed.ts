@@ -172,7 +172,10 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
   const [mixProfile, setMixProfile] = useState<Profile | null>(null);
   const [mixHistory, setMixHistory] = useState<readonly HistoryRow[] | null>(null);
   const [mixVisitor, setMixVisitor] = useState<boolean | null>(null);
-  if (mixGate && mixProfile === null && pool !== null && peopleSignals !== null) {
+  // What the profile was made with: read again (LEARN FROM BROUGHT-IN HISTORY, PAUSE, a site rule), it is made again.
+  const [mixLearned, setMixLearned] = useState<FeedPeopleSignals['learned']>(undefined);
+  if (mixGate && pool !== null && peopleSignals !== null && (mixProfile === null || peopleSignals.learned !== mixLearned)) {
+    setMixLearned(peopleSignals.learned);
     const byId = new Map(pool.map((item) => [item.id, item]));
     setMixProfile(
       buildProfile({
@@ -300,5 +303,6 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
     setFeedBlocks((blocks) => blocks + FEED_MORE_BLOCKS);
     if (next !== undefined) focus(next.item.id);
   };
-  return { mixed, feedRows, folded, fromBrowsing, moreFeed };
+  /** `ready`: everything the first screen waits for has answered, so an empty list is an answer and not a wait. */
+  return { mixed, feedRows, folded, fromBrowsing, moreFeed, ready: mixGate };
 }

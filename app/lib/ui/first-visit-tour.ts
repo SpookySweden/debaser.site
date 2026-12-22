@@ -32,6 +32,8 @@ export type TourStep = {
   target: string;
   title: string;
   line: string;
+  /** VISITOR mode's words, where the full desktop's would name something a newcomer doesn't see (SPEC-visitor-operator.md). */
+  visitorLine?: string;
   /** Only for one kind of reader: the visitor's LOG IN, the account's DESK. */
   who?: 'visitor' | 'account';
 };
@@ -39,7 +41,7 @@ export type TourStep = {
 /** The seven steps (Luke's C), in the order the eye meets them. Words kept to a few: the outline does the showing. */
 export const TOUR_STEPS: readonly TourStep[] = [
   { id: 'board', target: '[data-tour="board"]', title: 'THE BOARD', line: 'THE DESKTOP. POSTS, PICTURES AND STREAMS.' },
-  { id: 'modules', target: 'nav[aria-label="Modules"]', title: 'THE BAR', line: 'EACH WORD IS A PAGE: MEDIA, STREAM...' },
+  { id: 'modules', target: 'nav[aria-label="Modules"]', title: 'THE BAR', line: 'EACH WORD IS A PAGE: MEDIA, STREAM...', visitorLine: 'EACH WORD IS A PAGE: THE COMIC, THE ROOMS...' },
   { id: 'search', target: '[data-search-key]', title: '⌕ SEARCH', line: 'THE WHOLE SITE. CTRL+K.' },
   { id: 'login', target: '[data-tour="login"]', title: 'LOG IN', line: 'TO POST, TALK AND KEEP THINGS.', who: 'visitor' },
   { id: 'modulos', target: '[data-tour="modulos"]', title: 'MODULOS', line: 'PICK THE PAGES ON YOUR BAR.' },
@@ -50,8 +52,10 @@ export const TOUR_STEPS: readonly TourStep[] = [
 ];
 
 /** The steps for this reader, leaving out any whose thing is not on screen (`shown` says). Pure. */
-export function stepsFor(signedIn: boolean, shown: (target: string) => boolean): TourStep[] {
-  return TOUR_STEPS.filter((step) => (step.who === undefined || step.who === (signedIn ? 'account' : 'visitor')) && shown(step.target));
+export function stepsFor(signedIn: boolean, shown: (target: string) => boolean, simple = false): TourStep[] {
+  return TOUR_STEPS.filter((step) => (step.who === undefined || step.who === (signedIn ? 'account' : 'visitor')) && shown(step.target)).map((step) =>
+    simple && step.visitorLine !== undefined ? { ...step, line: step.visitorLine } : step,
+  );
 }
 
 /** Whether the tour plays now: on the board, nothing holding it, and replayed or not yet toured since v2. Pure. */
