@@ -147,7 +147,7 @@ export default function FloatingPlayer() {
       // bar plucked out to float (it stays on screen), it shows. (foot-hide.ts)
       const html = document.documentElement;
       const inHiddenFoot = box !== undefined && box.isConnected && html.hasAttribute('data-foot-hide') && !html.hasAttribute('data-foot-up') && box.closest(FOOT_PARTS) !== null && box.closest('[data-bar-floating]') === null;
-      const tucked = inHiddenFoot || (folded !== null && box?.closest('[data-room-picture-out]') == null && !asked);
+      const tucked = (inHiddenFoot && !asked) || (folded !== null && box?.closest('[data-room-picture-out]') == null && !asked);
       element.style.visibility = tucked ? 'hidden' : '';
       element.dataset.floatingTucked = tucked ? 'true' : 'false';
       if (tucked) {

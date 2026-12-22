@@ -760,6 +760,21 @@ async function dragEdge(page, name, edge, dx) {
     await one.evaluate(() => document.querySelector('[data-bar-slot="personal"] [data-bar-float-key]').click());
     await sleep(900);
     check((await slotInfo(one, 'personal'))?.floating === true && (await layerNow())?.visibility === 'visible', 'a bar floated out of the hidden foot stays, and so does its picture', JSON.stringify(await layerNow()));
+    // A video he floated himself (PIP on, the PERSONAL SCREEN closed again, so its box is back in the bar's small picture but he still asked for it floating) is not
+    // tucked away with the bar: it stays over the site, seen (review of f392e313).
+    await one.evaluate(() => document.documentElement.removeAttribute('data-foot-hide'));
+    await one.evaluate(() => document.querySelector('[data-bar-slot="personal"] [data-bar-float-key]').click());
+    await sleep(900);
+    await one.evaluate(() => document.querySelector('[data-personal-screen-key]').click());
+    await one.waitForSelector('[data-personal-screen]', { timeout: 20000 });
+    await one.evaluate(() => document.querySelector('button[aria-label^="PIP:"]').click());
+    await sleep(500);
+    await one.evaluate(() => document.querySelector('[aria-label="Close PERSONAL SCREEN"]')?.click());
+    await sleep(900);
+    await one.evaluate(() => document.documentElement.setAttribute('data-foot-hide', 'on'));
+    await sleep(700);
+    const pipped = await one.evaluate(() => { const l = document.querySelector('[data-floating-player]'); return l === null ? null : { visibility: getComputedStyle(l).visibility, kind: l.getAttribute('data-floating-player'), w: Math.round(l.getBoundingClientRect().width) }; });
+    check(pipped !== null && pipped.visibility === 'visible' && pipped.kind === 'floating', 'PIP on with the foot hidden: the video he floated stays on screen, floating, playing', JSON.stringify(pipped));
     await one.evaluate(() => document.documentElement.removeAttribute('data-foot-hide'));
     await shot(one, 'float-8-video-floating.png');
     await one.close();
