@@ -123,12 +123,14 @@ function check() {
     const env = { w: W, h: H, pointer: null, solids: [], random, ground: 0 };
     const st = e.init(env, v);
     e.step(st, v, env);
+    // (Since RED GLOW HOME is born like any other, in most hours after the 1 billion years asked about here: an hour when it is lit by then.)
+    if (cyc('fate').stageOf(cyc('fate').fateOf(cyc('fate').fateAt(st.cosmos.cycle, S.homeDotOf(st.cosmos.cycle), cyc('fate').newFate())), CO.fOfYears(1e9)).stage !== 'young') return -1;
     const { matter } = st.cosmos.cycle;
     for (let i = 0; i < matter.n; i += 1) if (st.cosmos.rails.matterIn[i] !== 1 && G.galaxySeed(st.cosmos.u, st.cosmos.n, matter, i) === G.HOME_SEED) return i;
     return -1;
   };
   let [T0, DOT] = [-1, -1];
-  for (let n = 1086; n < 1130 && T0 < 0; n += 1) {
+  for (let n = 1086; n < 1300 && T0 < 0; n += 1) {
     for (const share of [0.4, 0.5]) {
       if (T0 >= 0) break;
       const ms = C.CYCLE_EPOCH + (n + share) * 600000;

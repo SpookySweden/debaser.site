@@ -39,6 +39,9 @@ Nothing was ever in the database. HOME's finds stay under the atlas key `home`.
    screen in 34 seconds (0.6 before). `check-omega-drift` allows 4, where it was 2. Tighten the drift, or say it is fine.
 3. **It is born and taken like any other galaxy now** (RED GLOW; Luke, the same day: "It goes like any other"), so it shines for only
    about a third of the hour. That is why it was switched off: settle what a home is while it is dark.
+   LIFE and ENTROPY meet it first: they light HOME's suns from their own dates, and at 1 billion years HOME is unlit in most hours, so
+   the lights lie over an empty sky and the hover finds no sun. `check-cyclical-home-show` asks in an hour when HOME is lit by then;
+   `drive-omega-home-keys` has one red claim for this reason ("its light with it"): left red, for whoever settles it.
 4. **Opening.** With HOME on OMEGA rests on HOME at zoom 1, which shows only a third of the web by minute 36. With HOME off it opens
    on the whole web, and left alone it then shows less of it as the web spreads (Luke's "you see it spread"); ESC shows it all again.
    Decide whether that stays.
