@@ -247,11 +247,26 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
   {
     // A window whose foot is just over a name's: only the top of the name would lie on it. Then all but a corner of the sky covered.
     const cell = engine.cell(values);
-    const over = (tag, box) => {
-      const wide = (`STORM ${tag.name}${tag.over ? ' IS OVER' : ''}`.length * 8 + 8) / cell;
+    /** The room a name takes on the page (20 px letters, and 16 px ones under the ridden one's): drive-storms.cjs measures the real one against this. */
+    const room = (tag) => {
+      const wide = (Math.max(`STORM ${tag.name}${tag.over ? ' IS OVER' : ''}`.length * 12, tag.riding && !tag.over ? 20 * 9.6 : 0) + 8) / cell;
       const left = tag.riding ? tag.x - wide / 2 : tag.x;
-      return tag.light > 0 && left < box.x1 && left + wide > box.x0 && tag.y - 26 / cell < box.y1 && tag.y > box.y0;
+      return { x0: left, x1: left + wide, y0: tag.y - (36 + (tag.riding && !tag.over ? 22 : 0)) / cell, y1: tag.y };
     };
+    const over = (tag, box, r = room(tag)) => tag.light > 0 && r.x0 < box.x1 && r.x1 > box.x0 && r.y0 < box.y1 && r.y1 > box.y0;
+    // Turned all the way round its planet, no name is ever written over another.
+    {
+      const s = at(place);
+      let [met, together] = [0, 0];
+      for (let n = 0; n < 48; n += 1) {
+        s.galaxy.visit.yaw += Math.PI / 24;
+        run(s, 1);
+        const tags = show(s).filter((one) => one.light > 0);
+        if (tags.length > 1) together += 1;
+        for (const a of tags) for (const b of tags) if (a !== b && over(a, room(b))) met += 1;
+      }
+      ok(met === 0 && (rocky || together > 0), `${word}: turned all round it, no storm's name lies over another's (${met} times; ${together} views with two or more)`);
+    }
     for (const s of [at(place), riding(place)]) {
       const tag = show(s).find((one) => one.light > 0);
       const window = { x0: tag.x - 40, y0: 0, x1: tag.x + 60, y1: tag.y - 3 };

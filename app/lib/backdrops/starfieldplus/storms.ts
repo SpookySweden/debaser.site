@@ -58,10 +58,14 @@ const BEHIND = 0.1;
 const HURRY = 0.4;
 const KEEPS = 0.5;
 const CLIMBS_TO = 0.25;
-/** A name on the page (`.storm-tag`), in screen pixels: a letter's width, its line's height, and the padding round it both ways. */
-const LETTER = 8.6;
-const LINE = 20;
+/** A name on the page (`.storm-tag`), in screen pixels: a letter's width, its line's height, and the padding round it both ways; and the same of the line under the ridden one's that says how to leave. */
+const LETTER = 13.2;
+const LINE = 30;
 const PAD = 8;
+const HINT_LETTER = 10.6;
+const HINT_LINE = 24;
+/** How to leave a storm, under the name of the one ridden (`StormTags.tsx`). */
+export const LEAVE_WORDS = 'ESC OR DRAG TO LEAVE';
 const COVERED = 8;
 
 type Storm = {
@@ -501,16 +505,16 @@ function project(v: StormView, w: number, h: number, qx: number, qy: number, qz:
   return true;
 }
 
-/** Light words on a dark sky, dark dots on a bright cloud: either way a faint one. */
-const lumOf = (c: number): number => ((c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11) / 255;
-
-/** Whether a storm's name with its foot there is clear of every window, all of it: it stands on `y`, from `x` on (`middle`: about `x`). */
-function clear(solids: readonly Box[], cell: number, name: string, x: number, y: number, middle = false, over = false): boolean {
-  const wide = (('STORM '.length + name.length + (over ? ' IS OVER'.length : 0)) * LETTER + PAD) / cell;
-  const high = (LINE + PAD) / cell;
-  const left = middle ? x - wide / 2 : x;
-  return !solids.some((box) => left < box.x1 + 1 && left + wide > box.x0 - 1 && y - high < box.y1 + 1 && y > box.y0 - 1);
+/** The room a storm's name takes with its foot there, in cells: it stands on `y`, from `x` on (`riding`: about `x`, with how to leave under it). */
+function roomOf(cell: number, name: string, x: number, y: number, riding = false, over = false): Box {
+  const hint = riding && !over;
+  const letters = 'STORM '.length + name.length + (over ? ' IS OVER'.length : 0);
+  const wide = (Math.max(letters * LETTER, hint ? LEAVE_WORDS.length * HINT_LETTER : 0) + PAD) / cell;
+  const left = riding ? x - wide / 2 : x;
+  return { x0: left, y0: y - (LINE + PAD + (hint ? HINT_LINE : 0)) / cell, x1: left + wide, y1: y };
 }
+/** Whether that room is clear of every window, and of every name written already. */
+const clear = (solids: readonly Box[], room: Box): boolean => !solids.some((box) => room.x0 < box.x1 + 1 && room.x1 > box.x0 - 1 && room.y0 < box.y1 + 1 && room.y1 > box.y0 - 1);
 
 /** The rings of the storms of the planet just drawn, and where their names go. */
 export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array, w: number, h: number, white: number, view: StormView): void {
@@ -527,9 +531,12 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
   const black = pixel(0, 0, 0);
   // The strongest one round the far side: named at the planet's edge when none is in sight, so there is always one to go to.
   let hid: { s: Storm; x: number; y: number } | null = null;
-  for (const s of storms.list) {
+  // The windows, and each name's own room as it is written: the ridden one's first.
+  const rooms = [...view.solids];
+  const isRidden = (s: Storm): boolean => storms.ride?.storm === s || (s.over && s.ridden);
+  for (const s of [...storms.list.filter(isRidden), ...storms.list.filter((one) => !isRidden(one))]) {
     if (s.light <= 0) continue;
-    const riding = storms.ride?.storm === s || (s.over && s.ridden);
+    const riding = isRidden(s);
     const { x: qx, y: qy, z: qz } = onGround(s.x, s.y, s.z, grid, sunX, sunZ, view.globe);
     // Two ways along the ground from its middle, square to each other.
     const flat = Math.hypot(qx, qz);
@@ -554,7 +561,9 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
       if (seen.x - seen.y > best) [tagX, tagY, best] = [seen.x, seen.y, seen.x - seen.y];
       if (x < 0 || y < 0 || x >= w || y >= h) continue;
       const i = y * w + x;
-      pixels[i] = mix(pixels[i], lumOf(pixels[i]) > 0.55 ? black : white, 0.85 * s.light);
+      // (A light dot with a dark one at its foot: it reads on the night side and on the brightest cloud, dithered or not.)
+      pixels[i] = mix(pixels[i], white, 0.9 * s.light);
+      if (x + 1 < w && y + 1 < h) pixels[i + w + 1] = mix(pixels[i + w + 1], black, 0.9 * s.light);
       marked.push(i, pixels[i]);
     }
     storms.marked.set(s.name, marked);
@@ -568,11 +577,24 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
       continue;
     }
     // (The ridden one's, where a window is: in the bare patch too, and with no room there either, not written.)
-    let free = clear(view.solids, storms.cell, s.name, tagX, tagY, riding, s.over);
+    let room = roomOf(storms.cell, s.name, tagX, tagY, riding, s.over);
+    let free = clear(rooms, room);
     if (!free && riding) {
       [tagX, tagY] = [view.aim.x, view.aim.y - view.aim.r * 0.55];
-      free = clear(view.solids, storms.cell, s.name, tagX, tagY, true, s.over);
+      room = roomOf(storms.cell, s.name, tagX, tagY, true, s.over);
+      free = clear(rooms, room);
+    } else if (!free) {
+      // (Another storm's name is there: a line higher or lower.)
+      const foot = tagY;
+      for (const lines of [-1, 1, -2]) {
+        if (free) break;
+        tagY = foot + lines * (room.y1 - room.y0 + 3);
+        const next = roomOf(storms.cell, s.name, tagX, tagY, false, s.over);
+        free = clear(rooms, next);
+        if (free) room = next;
+      }
     }
+    if (free) rooms.push(room);
     if (free) storms.tags.push({ name: s.name, x: tagX, y: tagY, light: s.light, riding, over: s.over, held: storms.ride?.storm === s });
   }
   if (hid !== null) {
@@ -584,7 +606,7 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
     }
     storms.marked.set(hid.s.name, marked);
   }
-  if (hid !== null && storms.tags.length === 0 && clear(view.solids, storms.cell, hid.s.name, hid.x, hid.y)) storms.tags.push({ name: hid.s.name, x: hid.x, y: hid.y, light: hid.s.light * 0.7, riding: false, over: false, held: false });
+  if (hid !== null && storms.tags.length === 0 && clear(rooms, roomOf(storms.cell, hid.s.name, hid.x, hid.y))) storms.tags.push({ name: hid.s.name, x: hid.x, y: hid.y, light: hid.s.light * 0.7, riding: false, over: false, held: false });
 }
 
 /** Whether a nearer world, or anything else, was drawn over all of a storm's ring since, a while now: its name would stand on that. (A few cells can't tell.) */

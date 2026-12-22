@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { backgroundCovered, fireBackdropAction } from '../../lib/backdrops/runtime';
-import { STORM_ACTION } from '../../lib/backdrops/starfieldplus/storms';
+import { LEAVE_WORDS, STORM_ACTION } from '../../lib/backdrops/starfieldplus/storms';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 
 /** What is over everything, or folds on ESC wherever the keyboard is, and so has ESC before a ride has (as `../DockWindow.tsx`'s windows give way to it). */
@@ -60,11 +60,12 @@ export default function StormTags() {
       {storms.map((storm) => (
         <span
           key={storm.name}
-          className="storm-tag text-label"
+          className="storm-tag text-display"
           // (Whole pixels: a name that moves by parts of one shimmers.)
           style={{ left: Math.round(storm.x * marks.cell), top: Math.round(storm.y * marks.cell), opacity: storm.light }}
           data-storm-tag={storm.name}
           data-storm-riding={storm.riding && !storm.over ? '' : undefined}
+          data-storm-middle={storm.riding ? '' : undefined}
           data-explain="A STORM ON THIS PLANET: CLICK TO RIDE IT, DOWN INTO THE AIR UNDER IT AND ALONG WITH IT AS IT MOVES. DRAG, OR PRESS ESC, TO LET GO"
           onPointerDown={(event) => {
             down.current = { x: event.clientX, y: event.clientY };
@@ -79,6 +80,7 @@ export default function StormTags() {
           }}
         >
           {`STORM ${storm.name}${storm.over ? ' IS OVER' : ''}`}
+          {storm.riding && !storm.over ? <span className="block text-title" data-storm-leave="">{LEAVE_WORDS}</span> : null}
         </span>
       ))}
     </div>
