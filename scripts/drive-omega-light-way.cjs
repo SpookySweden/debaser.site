@@ -89,28 +89,18 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
     localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high' }));
   });
   await context.addInitScript(shiftClock, by);
-  // (The sky's thread opens OMEGA at its first message, so that waits until its clock is shifted too: as drive-omega-home-off.)
-  await context.addInitScript(() => {
-    const post = Worker.prototype.postMessage;
-    const made = new WeakMap();
-    Worker.prototype.postMessage = function (...args) {
-      if (!made.has(this)) made.set(this, performance.now());
-      const left = made.get(this) + 1500 - performance.now();
-      if (left > 0) setTimeout(() => post.apply(this, args), left);
-      else post.apply(this, args);
-    };
-  });
-  // (A sky whose own clock was not set is at another moment than the words: it is said, not passed over.)
-  const skies = [];
-  page.on('worker', (worker) => skies.push(worker.evaluate(shiftClock, by).then(() => null, (error) => String(error).slice(0, 160))));
+  // The sky drawn on the page and not in a thread of its own, so that it and the words go by the one clock set above. (Setting a thread's clock from out here now and then
+  // failed on a slow machine: the sky was at another moment than the words, and no line stood.)
+  await context.addInitScript(() => { delete HTMLCanvasElement.prototype.transferControlToOffscreen; });
+  let threads = 0;
+  page.on('worker', () => { threads += 1; });
   await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
   await page.waitForFunction(() => /COSMOS/.test(document.querySelector('[data-cyclical-title]')?.innerText ?? ''), null, { timeout: 40000 });
   if ((await page.evaluate(() => document.documentElement.getAttribute('data-site-hidden'))) !== 'on') await page.locator('[data-hide-window-key]').first().click({ timeout: 15000 });
   await page.mouse.move(WIDE / 2, 30);
   await sleep(2500);
-  const unset = (await Promise.all(skies)).filter((said) => said !== null);
-  say(skies.length > 0 && unset.length === 0, `the sky's own clock is set (${skies.length} threads) ${unset.join(' / ')}`);
+  say(threads === 0, `the sky is drawn on the page, by the page's clock (${threads} threads)`);
   const ink = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--dye-moon-ink').trim());
   const hex = (v) => [1, 3, 5].map((n) => parseInt(v.slice(n, n + 2), 16));
 
