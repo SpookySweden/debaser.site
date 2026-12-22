@@ -197,7 +197,7 @@ part('first', () => {
   for (const [x, y] of [[root.cam.x, root.cam.y], [0.137, 0.402]]) {
     root.cam = { ...root.cam, x, y };
     run.step(1);
-    run.b.off = 1;
+    Object.assign(run.b, { off: 1, rings: false });
     const shown = run.draw();
     const { x0, y0, bw, bh } = V.fitBox(run.env.w, run.env.h);
     const view = S.viewAt(bw, bh, root.cam, e.spreadAt(rails.f));
@@ -215,7 +215,6 @@ part('first', () => {
     }
     // (A hole's disc hides what is behind it: those cells are not asked.)
     const discs = new Set();
-    run.b.rings = false;
     const holes = Array.from(rails.holeX, (hx, k) => [hx, rails.holeY[k], rails.holeMass[k]]).filter(([, , mass]) => mass > 0);
     for (const [hx, hy, mass] of holes) {
       const r = Math.max(1.5, S.discOf(mass, view.s / e.spreadAt(rails.f))) + 3;

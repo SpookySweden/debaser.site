@@ -61,7 +61,9 @@ function sky(e, { n = 424, f = 0.45, w = 384, h = 216, minutes = 60, solids = []
   run.at = (share) => {
     e.clock.now = e.moment(n, share, minutes);
   };
-  run.says = () => engine.marks(state, values, env)?.block;
+  /** What it says, or last said (it says nothing when nothing has changed). */
+  let last = null;
+  run.says = () => (last = engine.marks(state, values, env)?.block ?? last);
   return run;
 }
 
