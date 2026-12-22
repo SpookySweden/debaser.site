@@ -11,6 +11,7 @@ import { TMDB_API_HOST, withTmdbToken } from '../tmdb';
 import { ownPictureAddress } from './address';
 import { keepable, PICTURE_TYPES } from './judge';
 import { readShare, soundPicture, youtubeStill } from './share';
+import { pictureGuard } from './guard';
 import { BOOK_ID, bookCovers, FILM_ID, filmPicture, SHOW_ID, showPicture, TUBE_ID } from './sources';
 import { openStore, picturesDir, type Method, type Note, type PictureStore } from './store';
 
@@ -59,7 +60,10 @@ const WAITING_MOST = 1_000;
 const SOUND = /^openverse:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 type Want = { id: string; method: Method; address: string };
-export type HelperDeps = { way: AnySiteWay | null; dir: string; now?: () => number; sleep?: (ms: number) => Promise<void>; fetch?: FetchLike; tmdbToken?: string | null; caps?: Partial<Record<Method, number>> };
+export type HelperDeps = { way: AnySiteWay | null; dir: string; now?: () => number; sleep?: (ms: number) => Promise<void>; fetch?: FetchLike; tmdbToken?: string | null; caps?: Partial<Record<Method, number>>;
+  /** Which ids that are not a story of the feed may be looked for: those this server sent, and the catalogue's. Not given: any. */
+  guard?: { allows(id: string): boolean };
+};
 
 /** A found copy; a verdict of none with the times to look again; or no verdict (a site that was resting or did not answer), to try again after `wait` ms with no look spent. */
 type Outcome = { key: string } | { again: readonly number[] } | { wait: number };
@@ -168,8 +172,7 @@ export function createHelper(deps: HelperDeps) {
   async function sharePage(address: string): Promise<Outcome> {
     const still = youtubeStill(address);
     if (still !== null) {
-      const key = await picture(still);
-      return key === null ? { again: [] } : { key };
+      return concluded(await firstOf([still], null), []);
     }
     const page = await safeFetchAnySite(address, { way: deps.way as AnySiteWay, accept: 'text/html,application/xhtml+xml', maxBytes: PAGE_ENOUGH, enough: true, timeoutMs: TIMEOUT_MS, maxRedirects: REDIRECTS, types: /^(?:text\/html|application\/xhtml\+xml)$/, refuses });
     if ([401, 402, 403, 429, 451].includes(page.status)) return { again: REFUSED_AGAIN };
@@ -177,38 +180,34 @@ export function createHelper(deps: HelperDeps) {
     if (page.status !== 200) return { again: [] };
     const { pictures, adult } = readShare(wordsOf(page.body, page.charset), page.url);
     if (adult) return { again: [] };
-    for (const each of pictures) {
-      const key = await picture(each).catch(() => null);
-      if (key !== null) return { key };
-    }
-    return { again: NONE_AGAIN };
+    // A picture's site that is down, or says 503, has given no verdict on the story: it waits and is looked at again.
+    return concluded(await firstOf(pictures, null), NONE_AGAIN);
   }
 
   async function sound(address: string): Promise<Outcome> {
     const body = await safeFetchJson(address, { allowedHosts: ['api.openverse.org'], fetchImpl: deps.fetch, timeoutMs: 2 * TIMEOUT_MS });
     const found = soundPicture(body, address.split('/').at(-2) ?? '');
     if (found === null) return { again: [] };
-    const key = await picture(found.address, found.wave);
-    return key === null ? { again: DOWN_AGAIN } : { key };
+    return concluded(await firstOf([found.address], null, found.wave), DOWN_AGAIN);
   }
 
   /** A picture from an address, after the pause its site is owed (a catalogue of one instance's videos is not a burst on it). */
-  async function paced(address: string, method: Method): Promise<string | null> {
+  async function paced(address: string, method: Method | null, wave = false): Promise<string | null> {
     const host = hostOf(address);
     // A site that said no is not asked again today, and nobody waits for it.
     if ((blocked.get(host) ?? 0) > now()) return null;
     const wait = (ready.get(host) ?? 0) - now();
     if (wait > 0) await sleep(wait);
-    spend(method);
+    if (method !== null) spend(method);
     try {
-      return await picture(address);
+      return await picture(address, wave);
     } finally {
       ready.set(host, now() + BETWEEN_VISITS_MS);
     }
   }
 
   /** The first of these addresses that gives a good picture. A bad one (private, SVG, blank...) is passed over, never fatal. */
-  async function firstOf(addresses: readonly string[], method: Method): Promise<Seen> {
+  async function firstOf(addresses: readonly string[], method: Method | null, wave = false): Promise<Seen> {
     let wait = 0;
     for (const address of addresses) {
       const host = hostOf(address);
@@ -219,7 +218,7 @@ export function createHelper(deps: HelperDeps) {
         continue;
       }
       try {
-        const key = await paced(address, method);
+        const key = await paced(address, method, wave);
         if (key !== null) return { key };
       } catch (error) {
         if (isDown(error)) wait = Math.max(wait, HOUR);
@@ -448,6 +447,8 @@ export function createHelper(deps: HelperDeps) {
         const story = stories.get(id);
         const openverse = SOUND.exec(id)?.[1];
         if (story !== undefined) queue({ id, method: 'share-page', address: story }, true);
+        // An id nobody here sent, and the catalogue does not hold, is made up: it asks nobody and spends nothing (Luke, 2026-12-22).
+        else if (deps.guard !== undefined && !deps.guard.allows(id)) continue;
         else if (openverse !== undefined) queue({ id, method: 'freesound', address: `https://api.openverse.org/v1/audio/${openverse}/` }, true);
         // Things named by an id their own source knows: nothing is ever searched by title, and the page never sends an address.
         else if (TUBE_ID.test(id)) queue({ id, method: 'peertube', address: `https://${SEPIA_HOST}/` }, true);
@@ -473,4 +474,4 @@ export type PictureHelper = ReturnType<typeof createHelper>;
 
 /** Held on the process, so each route's own copy of this file shares the one line. */
 const holder = globalThis as typeof globalThis & { debaserPictures?: PictureHelper };
-export const pictureHelper = (): PictureHelper => (holder.debaserPictures ??= createHelper({ way: wayOut(process.env), dir: picturesDir() }));
+export const pictureHelper = (): PictureHelper => (holder.debaserPictures ??= createHelper({ way: wayOut(process.env), dir: picturesDir(), guard: pictureGuard() }));
