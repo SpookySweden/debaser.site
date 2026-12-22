@@ -312,7 +312,7 @@ export class Farming implements LandBrain {
   }
 
   /** ...only what its hands hold, for a child. True = it has some. */
-  fetch(npc: Npc, heart: number): boolean {
+  takeSome(npc: Npc, heart: number): boolean {
     const s = this.larder(npc, heart);
     if (!s || this.far(npc, s) > REACH * 2) return false;
     this.fill(npc, s, heart);

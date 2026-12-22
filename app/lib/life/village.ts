@@ -281,7 +281,7 @@ export class Village implements Stage {
       foodFor: (npc) => this.nearestFood(npc, { x: npc.x, y: npc.y, radius: hard.choices.search.radius }, (s) => !this.takenFirst(npc, s)),
       gather: (npc, spot) => this.needs.get(npc)?.gather(spot) ?? false,
       larder: (npc, child) => this.farming.larder(npc, child.life.value / Math.max(1, child.life.max)),
-      fetch: (npc, child) => this.farming.fetch(npc, child.life.value / Math.max(1, child.life.max)),
+      takeSome: (npc, child) => this.farming.takeSome(npc, child.life.value / Math.max(1, child.life.max)),
       toVisit: (npc) => this.mourning.toVisit(npc),
       shares: (npc, dead) => this.mourning.shares(npc, dead),
       visit: (npc, id) => this.mourning.visit(npc, id),

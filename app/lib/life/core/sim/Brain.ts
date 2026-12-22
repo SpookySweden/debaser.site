@@ -176,7 +176,7 @@ export interface BrainHooks {
   foodFor(npc: Npc): Spot | null; // the nearest food it could fetch for one of them
   gather(npc: Npc, spot: Spot): boolean; // fetches it, into its pouch
   larder(npc: Npc, child: Npc): { x: number; y: number } | null; // the store it could take some from for a child (Farming.ts)
-  fetch(npc: Npc, child: Npc): boolean; // it's there: takes some, into its pouch
+  takeSome(npc: Npc, child: Npc): boolean; // it's there: takes some, into its pouch
   toVisit(npc: Npc): Dead | null; // the dead one it would go to now (Mourning.ts)
   shares(npc: Npc, dead: Dead): boolean; // would it leave them some food (its own hunger against its hold on them)
   visit(npc: Npc, id: string): void; // it's where they lived
@@ -758,7 +758,7 @@ export class Brain {
           const far = (p: { x: number; y: number }) => hypot(p.x - npc.x, p.y - npc.y);
           if (store && (!spot || far(store) <= far(spot))) {
             if (far(store) > a.feed.near) npc.walkTo(store.x, store.y);
-            else this.hooks.fetch(npc, target);
+            else this.hooks.takeSome(npc, target);
           } else if (spot) this.hooks.gather(npc, spot);
         } else if (d <= a.feed.near) {
           if (this.hooks.give(npc, target, false)) m.reached = now;
