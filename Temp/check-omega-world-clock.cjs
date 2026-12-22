@@ -254,8 +254,8 @@ function check(PART) {
     const [stayed, come] = [CL.makeWeather(), CL.makeWeather()];
     const k = change.at;
     for (let tick = 17_800; tick < 17_970; tick += 1) CL.stepSharedWeather(stayed, systems, k, -1, tick * 0.1 + 0.05, Infinity, false);
-    // (Its clouds up to 1,650 s first, then the clock dragged on: one run is still at hand, the next is not.)
-    for (let n = 0; n < 900; n += 1) CL.stepSharedWeather(come, systems, k, -1, 1650, 8, false);
+    // (Its clouds up to 1,705 s first, then the clock dragged on: one run is still at hand, the next is not.)
+    for (let n = 0; n < 900; n += 1) CL.stepSharedWeather(come, systems, k, -1, 1705, 8, false);
     let shown = 0;
     for (let n = 0; n < 900; n += 1) {
       CL.stepSharedWeather(come, systems, k, -1, 1796.95, 8, false);
