@@ -222,6 +222,8 @@ function install({ epoch, length }) {
     const list = [];
     for (let i = 0; i < matter.n; i += 1) {
       if (stages[i] !== stage || cosmos.rails.matterIn[i] === 1 || swallow[i] < (until || alive + 0.06)) continue;
+      // (Not one that lights while you are on your way in it.)
+      if (stage === 'unlit' && ignite[i] < f + 0.06) continue;
       const own = fn.galaxySeed(cosmos.u, cosmos.n, matter, i);
       if (own === 1998) continue;
       const p = fn.dotAt(cosmos, i, env);
@@ -339,8 +341,10 @@ function install({ epoch, length }) {
       // (Down on a world its ground is the picture, and no sun may be in it.)
       if (a.ground || b.ground) {
         // How much more of the picture changes at once than in the pictures beside it: a cut, as you come down to a world's ground or leave it.
-        let beside = 0;
-        for (let m = Math.max(1, n - NEAR); m <= Math.min(trail.length - 1, n + NEAR); m += 1) if (m !== n) beside = Math.max(beside, trail[m].changed);
+        // (Beside the second most of them: one picture of something else changes twice, going and coming back.)
+        const near = [];
+        for (let m = Math.max(1, n - NEAR); m <= Math.min(trail.length - 1, n + NEAR); m += 1) if (m !== n) near.push(trail[m].changed);
+        const beside = near.sort((x, y) => y - x)[1] ?? 0;
         if (b.changed - beside > worst.cut.cells) worst.cut = told(n, b.changed - beside, a.ground !== b.ground ? 'as the ground takes over or lets go, ' : '');
         continue;
       }

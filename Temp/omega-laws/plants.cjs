@@ -15,8 +15,8 @@ const PLANTS = [
   { law: 'moment', what: 'the suns of a galaxy that never ages', on: '0.45/taken/star/moment', says: /its suns are drawn at age/, put: swap(/(phase\.age = age;\s*)\(0, [\w$]+\["ageStars"\]\)\(galaxy, age\);/, '$1') },
   { law: 'still', what: 'the web goes on when paused', on: '0.45/web/web/still', put: swap('const at = clock.paused ? clock.anchorReal : real;', 'if (clock.paused) return clock.anchorSim + (real - clock.anchorReal) * 3;\n    const at = real;') },
   { law: 'jump', what: 'the camera left at another depth as a galaxy is left for the web', on: '0.3/fading/out/jump', put: swap(/(root\.cam = \(0, [\w$]+\["camForDot"\]\)\(cosmos, state\.dot, z)(?=,)/, '$1 * 0.5') },
-  { law: 'dark', what: 'the far suns mixed toward black', on: '0.45/burning/gulf/dark', put: swap(/(\(0\.15 \+ 0\.4 \* \(tone \* 13 % 1\)\)) \* flicker/, '$1 * 0.01') },
-  { law: 'cut', what: 'one picture on the way down looks the other way', on: '0.45/burning/in/cut', put: swap(/\n(\s*)ts\.frame \+= 1;/, '\n$1ts.frame += 1; if (ts.frame % 97 === 0 && now.camera) now = { ...now, camera: { ...now.camera, fx: -now.camera.fx, fy: -now.camera.fy, fz: -now.camera.fz } };') },
+  { law: 'dark', what: 'the page never told to the lights that fade', on: '0.72/young/gulf/dark', put: swap(/(\w+|[\w$]+\["PAGE"\])\.ink = [^;]+;/, '$1.ink = 0;') },
+  { law: 'cut', what: 'now and then a picture of something else on the way down', on: '0.45/burning/in/cut', put: swap(/\n(\s*)roomWatch\(state, galaxy\);/, '\n$1roomWatch(state, galaxy);\n$1if (galaxy.visit?.terrain && (globalThis.__cutAt = (globalThis.__cutAt ?? 0) + 1) % 50 === 0) pixels.fill(0xff808080);') },
   { law: 'many', what: 'far galaxies in a sky that has none', on: '0.05/unlit/star/many', put: swap(/galaxies: smooth\(HOURS\.suns, HOURS\.lit, at\)/, 'galaxies: 1') },
   { law: 'replay', what: 'the strip dragged back into the cycle before', on: 'replay/web/back/replay', put: swap('Math.min(1 - 1e-9, Math.max(0, f))', '(f < 0.001 ? -0.05 : f)') },
 ];
