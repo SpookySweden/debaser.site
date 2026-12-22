@@ -1,3 +1,4 @@
+import { attributesOf, hasAttributes, matchesAttributes } from '../../../lib/web/attribute-filters';
 import { looksLikeLink } from '../../../lib/web/link-shape';
 import { filterLanguage } from '../../../lib/web/language';
 import { compareItems } from '../../../lib/web/paging';
@@ -12,14 +13,14 @@ import { searchEverywhere } from '../../../lib/web/search/run';
 import { SEARCH_KINDS, SEARCH_ORDERS } from '../../../lib/web/search/types';
 import { PLATFORM_LABELS, type WebItem } from '../../../lib/web/types';
 import { dropShorts } from '../../../lib/web/search/shorts-check';
-import { anchorsWildcard, ASKED_ONLY_WHEN_CHOSEN } from '../../../lib/web/web-filters';
+import { anchorsWildcard, ASKED_ONLY_WHEN_CHOSEN, boxFromAddress, parseWebSearch } from '../../../lib/web/web-filters';
 import { noteSeenLater } from '../../../lib/web/seen-items';
 import { wildcardSearch } from '../../../lib/web/wildcard-search';
 
 /**
  * WEB search everywhere (SPEC-web-search.md):
  *
- *   GET /api/web/search?q=<words>[&from=<a creator>][&provider=<one platform>][&order=<relevance|popular|newest|oldest>][&live=1][&cursor=<from the last answer>]
+ *   GET /api/web/search?q=<words>[&dur=<short|medium|long>][&since=<date>][&until=<date>][&lic=<pd|cc|open>][&from=<a creator>][&provider=<one platform>][&order=<relevance|popular|newest|oldest>][&live=1][&cursor=<from the last answer>]
  *     -> { items, statuses: [{ platform, label, problem }], nextCursor }
  *
  * `order` (SPEC-web-sort.md): each provider's own order for it, or "NO POPULARITY ORDER" / "CAN'T SORT BY DATE"
@@ -93,6 +94,8 @@ export async function GET(request: Request): Promise<Response> {
   // `lang=<code>` (M13, the LANGUAGE filter): a language the providers that can ask their platform by language pass on.
   const lang = filterLanguage(params.get('lang') ?? undefined) ?? undefined;
   const live = params.get('live') === '1';
+  // `dur=` `since=` `until=` `lic=` (LENGTH, DATE, LICENCE), read as the page's address is; junk is dropped.
+  const attributes = attributesOf(parseWebSearch(boxFromAddress({ get: (name) => (['dur', 'since', 'until', 'lic'].includes(name) ? params.get(name) : null) })));
   const deps = {
     fetch: cachedFetch,
     liveFetch,
@@ -103,6 +106,7 @@ export async function GET(request: Request): Promise<Response> {
       TWITCH_CLIENT_SECRET: process.env.TWITCH_CLIENT_SECRET,
     },
     ...(live ? { live } : {}),
+    ...(hasAttributes(attributes) ? { attributes } : {}),
     // No YouTube Shorts in an answer (shorts-check.ts): asked of YouTube's own /shorts/ page, plain fetch (never the cache).
     dropShorts: (items: WebItem[]) => dropShorts(items),
     ...(vibe ? { vibe } : {}),
@@ -160,7 +164,8 @@ export async function GET(request: Request): Promise<Response> {
   // A word search filtered to one provider (Luke, 2026-11-13: BOOKS for "dune frank herbert") also keeps the provider's
   // order, so a relevance-ranked match stays at the top instead of being re-sorted by date.
   const keepProviderOrder = order !== undefined || (words !== null && only !== null && only.length > 0);
-  const items = keepProviderOrder ? [...result.items, ...wildcard] : [...result.items, ...wildcard].sort(compareItems);
+  const titles = wildcard.filter((item) => matchesAttributes(item, attributes));
+  const items = keepProviderOrder ? [...result.items, ...titles] : [...result.items, ...titles].sort(compareItems);
   // Names only, once the answer has gone: what appeared gets Claude's words in the next batch (SPEC-tag-station.md).
   noteSeenLater(request, items);
   return json({ items, statuses, nextCursor: result.nextCursor }, 200, complete);

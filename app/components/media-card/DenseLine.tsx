@@ -7,6 +7,7 @@ import SplitKey from '../SplitKey';
 import WatchLaterKey from '../WatchLaterKey';
 import { KeptMark } from '../KeepOfflineKey';
 import { DATE_INK, KIND_LABELS, rowTitleId } from './card-parts';
+import { UnknownMark } from './UnknownMark';
 import { CardDetails, CardPlayers, TAGS_SHOWN, type RowModel } from './card-sections';
 
 /**
@@ -32,6 +33,7 @@ export default function DenseLine({ m }: { m: RowModel }) {
         ) : (
           <time dateTime={item.publishedAt} className={`whitespace-nowrap text-label ${DATE_INK}`}>{date}</time>
         )}
+        <UnknownMark item={item} />
         {/* A few tags on one cut line; every tag is in DETAILS. */}
         {tags.length === 0 ? null : (
           <span className="block max-w-xs truncate text-label text-ink-quiet" data-row-tags>

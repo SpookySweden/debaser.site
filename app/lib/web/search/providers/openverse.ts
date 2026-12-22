@@ -15,6 +15,7 @@
  * No popularity order exists, so POPULAR never asks Openverse (Luke).
  */
 import { OV_FETCH_TIMEOUT_MS, OV_PAGE_SIZE, toWebItem } from '../../adapters/openverse';
+import type { LicPick } from '../../attribute-filters';
 import { SafeFetchError, safeFetchJson } from '../../safe-fetch';
 import { buildUrl } from '../../urls';
 import type { WebItem } from '../../types';
@@ -31,8 +32,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Anonymous use sees at most 240 results; five pages is plenty and spends the shared budget slowly. */
 const MAX_PAGE = 5;
 
+/** The API's own licence codes for a LICENCE filter. Every Openverse work names one, so asking loses no row. */
+const OV_LICENCES: Record<LicPick, string> = { pd: 'cc0,pdm', cc: 'cc0,by,by-sa,by-nc,by-nd,by-nc-sa,by-nc-nd', open: 'cc0,pdm,by,by-sa' };
+
 /** `author`: a `from:` creator for the API's own `creator` filter; `words` may then be empty and is left out. */
-export function ovSearchUrl(words: string, page: number, author = '', order: SearchOrder = 'relevance'): string {
+export function ovSearchUrl(words: string, page: number, author = '', order: SearchOrder = 'relevance', lic?: LicPick): string {
   const dated = order === 'newest' || order === 'oldest';
   // The trailing '' gives the API's own trailing slash, which saves a redirect.
   return buildUrl(API_HOST, ['v1', 'images', ''], [
@@ -41,6 +45,7 @@ export function ovSearchUrl(words: string, page: number, author = '', order: Sea
     ['page_size', String(OV_PAGE_SIZE)],
     ['page', String(page)],
     ['mature', 'false'],
+    ...(lic === undefined ? [] : [['license', OV_LICENCES[lic]] as const]),
     ...(dated ? ([['unstable__sort_by', 'indexed_on'], ['unstable__sort_dir', order === 'newest' ? 'desc' : 'asc']] as const) : []),
   ]);
 }
@@ -82,7 +87,7 @@ export const openverseSearch: SearchProvider = {
   byAuthor: true,
   async search(words: string, page: ProviderPage | null, deps: SearchDeps, author?: string): Promise<SearchPage> {
     const at = pageNumber(page);
-    const body = await safeFetchJson(ovSearchUrl(words, at, author, deps.order), { allowedHosts: OV_SEARCH_HOSTS, fetchImpl: deps.fetch, timeoutMs: OV_SEARCH_TIMEOUT_MS });
+    const body = await safeFetchJson(ovSearchUrl(words, at, author, deps.order, deps.attributes?.lic), { allowedHosts: OV_SEARCH_HOSTS, fetchImpl: deps.fetch, timeoutMs: OV_SEARCH_TIMEOUT_MS });
     const found = parseOvSearch(body, at, (deps.now?.() ?? new Date()).toISOString());
     if (!inDateOrder(found.items, deps.order ?? 'relevance')) throw new SearchProblemError("CAN'T SORT BY DATE");
     return found;

@@ -46,6 +46,7 @@ import type { WebStreamItem } from '../lib/web/dedupe';
 import MediaGridCard from './MediaGridCard';
 import MediaWindowLive from './MediaWindowLive';
 import StreamArtShelf from './StreamArtShelf';
+import { attributesOf, hasAttributes, impossibleWords, MORE_TO_READ, READING_ON, SKIP_PAGES } from '../lib/web/attribute-filters';
 import WebCatalogueFinds, { useCatalogueFinds } from './WebCatalogueFinds';
 import MediaWatching, { type Watched } from './MediaWatching';
 import MediaWindowFilters, { MEDIA_WINDOW_FILTERS_ID } from './MediaWindowFilters';
@@ -154,8 +155,12 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   // (its column, the edge it grows from, the arrows) counts only the cards drawn. Re-read as YouTube answers.
   useSyncExternalStore(subscribeShorts, shortsVersion, () => 0);
   const rows = feed.rows.filter(({ item }) => !hiddenShortNow(item));
-  const canLoad = feed.moreKey === 'feed' || feed.moreKey === 'list';
-  const { more, busy } = feed;
+  // Emptied by LENGTH, DATE or LICENCE: the search has read on by itself already, so only the key asks further.
+  const canLoad = (feed.moreKey === 'feed' || feed.moreKey === 'list') && !feed.emptied;
+  const { more, busy, shown: searched } = feed;
+  /** Under those filters, pages the foot has asked for in a row that added no card: it stops at `SKIP_PAGES`. */
+  const dry = useRef<{ of: unknown; cards: number; times: number }>({ of: null, cards: 0, times: 0 });
+  const filtered = searched.kind !== 'link' && hasAttributes(searched.filters);
 
   // More cards load by themselves when the foot of the grid comes near; LOAD MORE stays for a browser that never says so.
   useEffect(() => {
@@ -164,13 +169,19 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
     if (target === null || area === null || !canLoad || busy) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) more();
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        if (filtered) {
+          const same = dry.current.of === searched && dry.current.cards === rows.length;
+          if (same && dry.current.times >= SKIP_PAGES) return;
+          dry.current = { of: searched, cards: rows.length, times: same ? dry.current.times + 1 : 1 };
+        }
+        more();
       },
       { root: area, rootMargin: `0px 0px ${FOOT_NEAR}px 0px` },
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [canLoad, busy, more, rows.length]);
+  }, [canLoad, busy, more, rows.length, filtered, searched]);
 
   // WATCHING (stage 2): what a press put on in your room. The grid stays drawn underneath, hidden, so BACK finds it as it was.
   const [watched, setWatched] = useState<Watched | null>(null);
@@ -285,7 +296,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   if (siteFiles.length > 0 && sitePlaced?.key !== siteKey) setSitePlaced({ key: siteKey, first: rows.length === 0 });
   const [siteOpened, setSiteOpened] = useState<string | null>(null);
   // The tagged catalogue's finds, after the results, as the page lists them (WebStream.tsx): a search in English.
-  const finds = useCatalogueFinds(shown.kind === 'search' && (shown.filters.lang ?? 'en') === 'en' ? { query: shown.query, source: shown.filters.source, type: shown.filters.type, authors: authorsOf(shown.filters) } : null);
+  const finds = useCatalogueFinds(shown.kind === 'search' && (shown.filters.lang ?? 'en') === 'en' ? { query: shown.query, source: shown.filters.source, type: shown.filters.type, authors: authorsOf(shown.filters), attributes: attributesOf(shown.filters) } : null);
   const resultIds = useMemo(() => new Set(rows.map(({ item }) => item.id)), [rows]);
   // This site's live rooms first, where the page draws its own (WebStream.tsx): under a search or LIVE ONLY, every source, video or any kind, no from:.
   const liveRooms = (shown.kind === 'search' || (shown.kind === 'stream' && shown.filters.live === true)) && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'video') && authorsOf(shown.filters).length === 0;
@@ -349,6 +360,12 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   const line = feed.empty
     ? feed.failed
       ? (feed.refusal ?? (feed.shown.kind === 'stream' ? 'COULD NOT READ THE STREAM.' : 'COULD NOT SEARCH.'))
+      : feed.shown.kind !== 'link' && impossibleWords(feed.shown.filters) !== null
+        ? impossibleWords(feed.shown.filters)
+      : feed.emptied
+        ? feed.busy
+          ? READING_ON
+          : MORE_TO_READ
       : feed.busy || feed.nextSeed !== null
         ? feed.shown.kind === 'stream' || feed.browsing
           ? 'READING THE STREAM...'

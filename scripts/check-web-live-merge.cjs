@@ -88,7 +88,7 @@ let oldest = arrive(emptyLive({ kind: 'date', dir: 'asc' }), [row('youtube:n', '
 same(ids(oldest.shown), ['youtube:o', 'youtube:n'], 'arrivals slot in in the chosen order (oldest first here)');
 oldest = release(arrive(freeze(oldest), [row('peertube:z', '2030-01-01T00:00:00.000Z'), row('peertube:a', '1990-01-01T00:00:00.000Z')]));
 same(ids(oldest.shown), ['peertube:a', 'peertube:z', 'youtube:o', 'youtube:n'], 'MORE RESULTS still puts them at the top, in the chosen order among themselves');
-ok(/arrive\(current, own, end, \{ lane: source, more: page\.nextCursor !== null, swapOnly: swapsOnly\(source, what\), page: sent \}/.test(page), 'a search tells the merge which source each page came from and whether it has more');
+ok(/arrive\(current, own, end, \{ lane: source, more: page\.nextCursor !== null, swapOnly: swapsOnly\(source, what\), page: sent, asked: what\.filters \}/.test(page), 'a search tells the merge which source each page came from and whether it has more');
 
 /* ---------------------------------------------------------------- the MORE RESULTS count (R1205-24, Luke 2026-12-05) */
 // Luke's option: the key "says the real number waiting, or just MORE RESULTS when the number isn't known yet". Seen: it
