@@ -7,6 +7,8 @@ import { BAR_HELP, OMEGA_COLUMNS, type Row } from '../../lib/backdrops/cyclical/
 import { GHOST_SECONDS, fireBackdropAction, ghostState, serverGhostState, startGhost, stopGhost, subscribeToGhost } from '../../lib/backdrops/runtime';
 import { setBackdropLock, setBackdropSway, setBackdropValues } from '../../lib/backdrops/store';
 import { THEME_KEY } from '../../lib/backdrops/theme';
+import { seeIn } from '../../lib/backdrops/seeing/seen-in';
+import { WAYS } from '../../lib/backdrops/seeing/switch';
 import { setApplyThemeToBackdrops } from '../../lib/backdrops/theme-pref';
 import { resetValues } from '../../lib/backdrops/theme-switch';
 import { themeById } from '../../lib/ui/themes';
@@ -155,6 +157,27 @@ function ChoiceRow({ row, knob, panel, watch }: { row: Extract<Row, { type: 'cho
   );
 }
 
+/** SEEN IN (FOUR WAYS OF SEEING): the reader's own choice, beside OMEGA's settings and not one of them, so nothing here locks, sways or resets it. */
+function WaysRow({ row, panel, watch }: { row: Extract<Row, { type: 'ways' }>; panel: OmegaPanel; watch: Watch }) {
+  return (
+    <Line watched={{ label: row.label, help: row.help, knobs: [] }} watch={watch} className={`${LINE} items-start`}>
+      <span className="flex min-h-4.5 items-center">
+        <Name label={row.label} locked={false} swaying={false} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1" role="group" aria-label={row.label}>
+        {WAYS.map((way) => {
+          const chosen = panel.values.layer === way.id;
+          return (
+            <button key={way.id} type="button" aria-pressed={chosen} title={way.tip} onClick={() => seeIn(way.id)} className={chosen ? KEY_ON : KEY} data-omega-way={way.id} {...explain(`Shows OMEGA in ${way.label}: ${way.line}.`, way.tip)}>
+              [ {way.label} ]
+            </button>
+          );
+        })}
+      </span>
+    </Line>
+  );
+}
+
 /** A run of switches on one line: MOONS, MAN-MADE; REVERSE, STEER. */
 function SwitchRun({ rows, panel, watch }: { rows: readonly Extract<Row, { type: 'switch' }>[]; panel: OmegaPanel; watch: Watch }) {
   return (
@@ -205,6 +228,10 @@ function Rows({ rows, panel, watch, active }: { rows: readonly Row[]; panel: Ome
     run = [];
   };
   for (const [index, row] of rows.entries()) {
+    if (row.type === 'ways') {
+      out.push(<WaysRow key="ways" row={row} panel={panel} watch={watch} />);
+      continue;
+    }
     if (row.type === 'actions') {
       flush();
       out.push(<ActionRun key={`actions-${index}`} row={row} panel={panel} watch={watch} active={active} />);

@@ -8,6 +8,7 @@ import { parseLocks, parseSway, parseValues, sameValues, type BackdropDef, type 
 import { BACKDROP_DEFS, backdropDef } from './registry';
 import { applyThemeToBackdrops, subscribeToApplyTheme } from './theme-pref';
 import { THEME_KEY } from './theme-switch';
+import { seenInNow, subscribeToSeenIn } from './seeing/seen-in';
 import { STARFIELD_PLUS_OLD_DEFAULTS } from './starfieldplus/def';
 
 /**
@@ -116,7 +117,7 @@ function parseScene(def: BackdropDef, raw: unknown): Scene {
 function sceneObject(scene: Scene, lean?: BackdropDef, keepSaved = SAVED_MAX): Record<string, unknown> {
   const stored: Record<string, unknown> = {};
   // THEME is never stored with a background: it is the one preference's (`./theme-pref.ts`).
-  for (const [key, value] of Object.entries(scene.values)) if (key !== THEME_KEY && (lean === undefined || lean.defaults[key] !== value)) stored[key] = value;
+  for (const [key, value] of Object.entries(scene.values)) if (key !== THEME_KEY && key !== WAY_KEY && (lean === undefined || lean.defaults[key] !== value)) stored[key] = value;
   if (scene.extras.locks.length > 0) stored._locks = scene.extras.locks;
   if (Object.keys(scene.extras.sway).length > 0) stored._sway = scene.extras.sway;
   // The saved settings, lean against their frozen base; as many as the account's row has room for (see `rowObject`).
@@ -305,10 +306,12 @@ const wornSceneListeners = new Set<() => void>();
 export function subscribeToBackdropScenes(listener: () => void): () => void {
   const unsubscribe = scenesSlot.subscribe(listener);
   const stopTheme = subscribeToApplyTheme(listener);
+  const stopWay = subscribeToSeenIn(listener);
   wornSceneListeners.add(listener);
   return () => {
     unsubscribe();
     stopTheme();
+    stopWay();
     wornSceneListeners.delete(listener);
   };
 }
@@ -320,6 +323,22 @@ export function subscribeToBackdropScenes(listener: () => void): () => void {
  */
 const THEMED = new WeakMap<Values, Values>();
 const UNTHEMED = new WeakMap<Values, Values>();
+/** What OMEGA is seen in, laid over its values whoever's they are (`./seeing/seen-in.ts`): the reader's own choice, never stored with them. */
+const WAY_KEY = 'layer';
+const SEEN = new Map<string, WeakMap<Values, Values>>();
+function withWay(id: string, values: Values): Values {
+  if (id !== 'cyclical') return values;
+  const way = seenInNow();
+  if (values[WAY_KEY] === way) return values;
+  let cache = SEEN.get(way);
+  if (cache === undefined) SEEN.set(way, (cache = new WeakMap()));
+  const kept = cache.get(values);
+  if (kept !== undefined) return kept;
+  const next = { ...values, [WAY_KEY]: way };
+  cache.set(values, next);
+  return next;
+}
+
 function withApplyTheme(values: Values): Values {
   const on = applyThemeToBackdrops();
   if (values[THEME_KEY] === on) return values;
@@ -373,7 +392,7 @@ export const backdropKnobsWorn = (): boolean => wornScene !== null;
 
 /** A background's settings as drawn: worn knobs ahead of eased ones ahead of the reader's own. The same object until one of its knobs changes. */
 export function backdropValues(id: string): Values {
-  return withApplyTheme(wornKnobs(id) ?? easedKnobs(id) ?? scenesSlot.state()[id]?.values ?? backdropDef(id)?.defaults ?? {});
+  return withWay(id, withApplyTheme(wornKnobs(id) ?? easedKnobs(id) ?? scenesSlot.state()[id]?.values ?? backdropDef(id)?.defaults ?? {}));
 }
 
 /** The reader's own settings for a background, whatever is worn: what is saved, and what the LOOK tab copies. */

@@ -49,7 +49,7 @@ assert.ok(def, 'CYCLICAL OMEGA is registered');
 const ONE = {
   detail: 'auto', cell: 4, readout: 'on', skysound: 0, spacesound: 0, music: 50,
   minutes: 60, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'friction',
-  systems: 320, planets: 7, size: 5, crowd: 60, holes: 50, orbits: 35, moons: true, manmade: false, colours: 'true', layer: 'natural',
+  systems: 320, planets: 7, size: 5, crowd: 60, holes: 50, orbits: 35, moons: true, manmade: false, colours: 'true',
   sky: 50, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,
   mode: 'drift', drift: 76, spin: -40, speed: 55, flybys: 50, warp: 40, reverse: false, steer: false, time: 1, backwards: false, afterglow: 10, press: 'look', pull: 50,
 };
@@ -170,7 +170,7 @@ for (const key of gone) assert.ok(!html.includes(`data-backdrop-knob="${key}"`),
 const conditional = new Map();
 for (const column of sheet.OMEGA_COLUMNS)
   for (const section of column.sections)
-    for (const group of section.groups) for (const row of group.rows) if (row.type !== 'actions' && row.when) conditional.set(row.key, row.when);
+    for (const group of section.groups) for (const row of group.rows) if (row.type !== 'actions' && row.type !== 'ways' && row.when) conditional.set(row.key, row.when);
 const oneChange = def.knobs.flatMap((k) => (k.kind === 'choice' ? k.options.map((o) => ({ ...def.defaults, [k.key]: o.value })) : k.kind === 'switch' ? [{ ...def.defaults, [k.key]: !def.defaults[k.key] }] : []));
 for (const [key, when] of conditional) {
   assert.ok(when(def.defaults) || oneChange.some((v) => when(v)), `"${key}" is drawn in some mode: its rule is not never true`);

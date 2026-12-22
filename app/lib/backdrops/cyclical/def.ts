@@ -2,7 +2,6 @@ import type { BackdropDef, Values } from '../knobs';
 import { STARFIELD_PLUS_DEF, withMix } from '../starfieldplus/def';
 import { RATIOS } from '../starfieldplus/stretch';
 import { CYCLE_MINUTES } from './cycle';
-import { WAYS } from '../seeing/switch';
 
 /**
  * CYCLICAL OMEGA's knobs (SPEC-starfield-2.md, "Settings"). Push 2 has the ones the picture needs: the cycle's length (his
@@ -37,8 +36,6 @@ const DEFAULTS: Values = {
   // COLOURS TRUE (Luke, 2026-12-22, "should OMEGA open in NATURAL": "Yes, natural first (Recommended)"; it came MIX from 2026-12-11 until
   // then): seen as a camera would (`../seeing/`). Any other COLOURS is the free colours there always were.
   colours: 'true',
-  // WAYS OF SEEING (`../seeing/switch.ts`): NATURAL, as OMEGA opens.
-  layer: 'natural',
 };
 
 const OWN: BackdropDef = {
@@ -110,15 +107,6 @@ const OWN: BackdropDef = {
         { value: 'medium', label: 'MEDIUM', tip: 'ABOUT 60,000 DOTS' },
         { value: 'low', label: 'LOW', tip: 'ABOUT 30,000 DOTS' },
       ],
-    },
-    {
-      // (PARTY leaves it alone: what you look through is not a mood.)
-      kind: 'choice',
-      key: 'layer',
-      tab: 'look',
-      label: 'SEEN IN',
-      tip: 'WHAT YOU LOOK THROUGH: EACH IS A REAL WAY ASTRONOMERS GATHER LIGHT. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE. V SWITCHES IT TOO',
-      options: WAYS.map(({ id, label, tip }) => ({ value: id, label, tip })),
     },
     {
       kind: 'choice',
