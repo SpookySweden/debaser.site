@@ -9,8 +9,8 @@ import type { Values } from '../knobs';
  * FROZEN. Every setting written out in full, never read from `CYCLICAL_DEF.defaults`, so a later change of a default (a new
  * starting value for NEBULAE, say) never moves what SAVED SETTINGS are stored against, and `Temp/check-omega-looks.cjs` goes red
  * if the def and this ever part (a deliberate change to the default changes both). It is OMEGA as it came on 2026-12-12: OMEGA's
- * own colours on the site's NIGROSINE ground, DETAIL AUTO (D5, 2026-12-18; it was HIGH from 12-12: `OMEGA_ONE_LOOK_BASE`), GRID 4 px, COLOURS MIX (the suns and planets as SKY, the rest as
- * RAINBOW). (No NEBULAE: the clouds come from the place, LIVING SKY part 2; an old entry holding one loads without it.) THEME is not in it: whether the backgrounds wear the site's theme is one preference for every
+ * own colours on the site's NIGROSINE ground, DETAIL AUTO (D5, 2026-12-18; it was HIGH from 12-12: `OMEGA_ONE_LOOK_BASE`), GRID 4 px, COLOURS TRUE (2026-12-22: NATURAL, `../seeing/`; it was MIX, the suns and planets as SKY, the rest as
+ * RAINBOW: `OMEGA_D5_BASE`). (No NEBULAE: the clouds come from the place, LIVING SKY part 2; an old entry holding one loads without it.) THEME is not in it: whether the backgrounds wear the site's theme is one preference for every
  * background (`../theme-pref.ts`, APPLY THEME TO BACKDROPS in PREFERENCES), and no default, look or RESET carries it.
  * The dark matter is not a setting (`DARK.look = 'unseen'`, darkmatter.ts): the one there is.
  */
@@ -37,7 +37,7 @@ export const OMEGA_DEFAULT: Values = {
   orbits: 35,
   moons: true,
   manmade: false,
-  colours: 'mix',
+  colours: 'true',
   sky: 50,
   stars: 360,
   galaxy: 60,
@@ -101,4 +101,17 @@ export const OMEGA_ONE_LOOK_DEFAULTS: Values = { detail: 'high' };
  * What a list of SAVED SETTINGS written from ONE LOOK until D5 (`_sb: 2`) was stored lean against: the one default as it was then,
  * DETAIL HIGH. FROZEN like `OMEGA_DEFAULT`, so every such entry loads with exactly the values it had.
  */
-export const OMEGA_ONE_LOOK_BASE: Values = { ...OMEGA_DEFAULT, ...OMEGA_ONE_LOOK_DEFAULTS };
+export const OMEGA_ONE_LOOK_BASE: Values = { ...OMEGA_DEFAULT, colours: 'mix', ...OMEGA_ONE_LOOK_DEFAULTS };
+
+/**
+ * What a list of SAVED SETTINGS written since D5 (`_sb: 3`) is stored lean against: the default as it was then, COLOURS MIX. FROZEN, so every
+ * such entry loads with exactly the look it had; one in TRUE says so itself.
+ */
+export const OMEGA_D5_BASE: Values = { ...OMEGA_DEFAULT, colours: 'mix' };
+
+/**
+ * NATURAL FIRST (Luke, 2026-12-22): what a stored copy written before it (`_d` under 4) reads as the new default where it holds it, though a
+ * knob moved keeps its old default otherwise: MIX was how OMEGA came, so a copy in MIX (or saying nothing) is of somebody who picked no
+ * colours, and opens in TRUE. Any other COLOURS was picked, and stays.
+ */
+export const OMEGA_LET_GO: Values = { colours: 'mix' };
