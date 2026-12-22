@@ -163,6 +163,7 @@ install();
   assert.equal(page.dataset.constitutionChosen, undefined, 'and it is not the reader\'s choice');
   done();
   stored.clear();
+  fresh('lib/ui/constitution-slot.js'); // the sections below start from a store with nothing chosen
   const sheet = fs.readFileSync('app/theme/constitution.css', 'utf8');
   assert.match(sheet, /html\[data-constitution='glass'\]\[data-theme='editorial'\]:not\(\[data-constitution-chosen\]\) \{[^}]*--con-glass-fill: 100%; --con-glass-page: 100%;/, "EDITORIAL's unchosen glass is solid");
   console.log('  editorial  : solid until a material is pressed');
