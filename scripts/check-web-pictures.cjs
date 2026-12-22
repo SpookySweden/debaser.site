@@ -629,7 +629,7 @@ async function main() {
     // TAG STATION's never-saved results: the live host answers at most a thousand rows, and the station asks only for rows with words in them.
     const seenRows = [
       ...Array.from({ length: 1100 }, (_, i) => ({ id: `peertube:${uu(8000 + i)}`, words: [] })),
-      ...Array.from({ length: 400 }, (_, i) => ({ id: `peertube:${uu(9500 + i)}`, words: ['x'] })),
+      ...Array.from({ length: 1400 }, (_, i) => ({ id: `peertube:${uu(9500 + i)}`, words: ['x'] })),
       { id: `peertube:${uu(6000)}`, words: ['x'] },
       { id: 'tvmaze:6000', words: ['x'] },
     ];
