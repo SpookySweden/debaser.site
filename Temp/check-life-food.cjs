@@ -32,7 +32,7 @@ const { spawn } = require('node:child_process');
 const BUILT = path.join(__dirname, 'life-food-out');
 const FARM = 'core/sim/Farming.js';
 /** Village 6's first 115 days (two harvests), event by event. */
-const PINNED = '7680e478829d01f9';
+const PINNED = 'f1fdb3c2fc3cb615';
 
 /** name: [compiled file, from, to] */
 const PLANTS = {
@@ -258,7 +258,7 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
     for (const p of land.strips) Object.assign(p, { state: 'rough', by: null, seed: 0 });
     Object.assign(dug, { state: 'dug', by: s, broken: true });
     Object.assign(farm.mind(a), { craft: 200, hope: 5, dread: 0.8, ...mind });
-    Object.assign(s, { grain: 0, seed });
+    Object.assign(s, { grain: 0, seed, dried: 0 });
     return farm.workFor(a)?.field.task ?? null;
   };
   assert.equal(set({}, 60), 'sowing', 'one who knows, has seed and believes in it sows');

@@ -152,7 +152,7 @@ export class Teller {
   private readonly start: { npc: Npc; age: number; values: Record<string, number>; love: string | null }[];
   private readonly counts: Record<string, number> = {};
   private readonly plates: { day: number; to: string; by: string; fed: boolean }[] = []; // who was given food, or refused it, by whom
-  private readonly turns = new Map<string, { people: number; bearing: number; days: number }>(); // each season's first morning
+  private readonly turns = new Map<string, { people: number; bearing: number; days: number; seed: boolean }>(); // each season's first morning
 
   constructor(readonly village: Village) {
     for (const npc of village.everyone) this.meet(npc);
@@ -168,7 +168,9 @@ export class Teller {
   // The first morning of each season: how many live here, and how much of the ground bears food.
   private look(): void {
     const s = this.turn(this.village.clock.day);
-    if (!this.turns.has(s)) this.turns.set(s, { people: this.village.everyone.length, bearing: this.village.foodSpots.filter((f) => this.village.hasFood(f)).length, days: this.village.farming.stock().days });
+    if (this.turns.has(s)) return;
+    const { days, seed } = this.village.farming.stock();
+    this.turns.set(s, { people: this.village.everyone.length, bearing: this.village.foodSpots.filter((f) => this.village.hasFood(f)).length, days, seed: seed > 0 });
   }
 
   private meet(npc: Npc): void {
@@ -533,7 +535,7 @@ export class Teller {
     for (const m of this.chosen()) {
       const s = this.turn(m.day);
       const turn = this.turns.get(s);
-      if (s !== season) lines.push(`### ${s}`, '', ...(turn ? [`*On its first morning ${number(turn.people)} people lived here, and ${turn.bearing} of the ${place.food.length} bushes and trees bore food${turn.days ? `; the stores held enough for ${turn.days === 1 ? 'a day' : `${number(turn.days)} days`}` : ''}.*`, ''] : []));
+      if (s !== season) lines.push(`### ${s}`, '', ...(turn ? [`*On its first morning ${number(turn.people)} people lived here, and ${turn.bearing} of the ${place.food.length} bushes and trees bore food${turn.days ? `; the stores held enough for ${turn.days === 1 ? 'a day' : `${number(turn.days)} days`}${turn.seed ? ', counting the seed kept back for sowing' : ''}` : ''}.*`, ''] : []));
       season = s;
       lines.push(`**${this.date(m.day)}, ${m.time}.** ${m.text}`, '');
     }

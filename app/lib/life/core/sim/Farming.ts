@@ -19,7 +19,7 @@ import type { Values } from './Values';
 //    by the harvests it saw and what it's told) and how it dreads the lean months (`dread`, by the hunger it lived through and
 //    the deaths it saw). Someone who doesn't know how, or has seen it fail, doesn't sow, and nothing makes them.
 // Grain comes from the sacks founders bring, from a reaped strip and from wild grass, fruit from the bushes, and neither from
-// anywhere else (`book`, which a check adds up). No rolls while it runs: what a newcomer knows is theirs by name; the weather is worked out from the seed.
+// anywhere else (`book`, which a check adds up). No rolls while it runs: what a newcomer knows is theirs by seed and name; the weather is worked out from the seed.
 // Numbers: data/farming.json; where each comes from: docs/lanes/life/FOOD-LAWS.md.
 
 export interface FarmingData {
@@ -99,7 +99,8 @@ export interface Strip {
   plants: number; // 0-1: the share of them alive
   weeds: number; // 0-1
   reaped: number; // 0-1: the share brought in
-  got: number; // measures
+  got: number; // measures, into the store whose it is
+  gone: number; // 0-1: the share brought in by a store that had it before (its account, not this one's)
   lost: Record<Hurt, number>; // the share of the crop each took
 }
 
@@ -192,7 +193,7 @@ export class Farming implements LandBrain {
   addLand(place: string, at: { x: number; y: number }, strips: { x: number; y: number }[], tufts: { x: number; y: number }[], sky: Sky): void {
     this.lands.push({
       place, ...at, sky, water: 1,
-      strips: strips.map((s) => ({ id: this.nextId++, ...s, soil: this.hooks.soil(s.x, s.y), rested: 1, state: 'rough', broken: false, by: null, done: 0, seed: 0, grown: 0, plants: 1, weeds: 1, reaped: 0, got: 0, lost: NONE() })),
+      strips: strips.map((s) => ({ id: this.nextId++, ...s, soil: this.hooks.soil(s.x, s.y), rested: 1, state: 'rough', broken: false, by: null, done: 0, seed: 0, grown: 0, plants: 1, weeds: 1, reaped: 0, got: 0, gone: 0, lost: NONE() })),
       tufts: tufts.map((t) => ({ ...t, left: this.data.wild.perTuft })),
     });
   }
@@ -207,12 +208,12 @@ export class Farming implements LandBrain {
 
   // ---------- the minds ----------
 
-  // What it knows, believes and fears. A grown newcomer's is its own from wherever it came from (by its name: no roll); a
-  // child starts with none.
+  // What it knows, believes and fears. A grown newcomer's is its own from wherever it came from (by the village's seed and its
+  // name: no roll, and two of the same name in two villages are two people); a child starts with none.
   mind(npc: Npc): LandMind {
     if (npc.land) return npc.land;
     const m = this.data.mind;
-    const rng = new Rng(hashText(`land|${npc.data.name}|${npc.id}`));
+    const rng = new Rng(hashText(`land|${this.main.worldData.seed}|${npc.data.name}|${npc.id}`));
     const between = ([a, b]: [number, number]) => a + (b - a) * rng.next();
     const grown = can(npc, 'fend');
     const farmed = grown && rng.next() < m.farmed;
@@ -392,9 +393,10 @@ export class Farming implements LandBrain {
     return best;
   }
 
-  /** The keeper a thief would have to face: the one nearest the store. */
+  /** The keeper a thief would have to face: the one nearest the store, of those at home and old enough to mind (else of them all). */
   keeperAt(s: Store): Npc {
-    return s.keepers.reduce((a, b) => (this.far(b, s) < this.far(a, s) ? b : a));
+    const minds = s.keepers.filter((k) => can(k, 'choose') && !k.journey);
+    return (minds.length ? minds : s.keepers).reduce((a, b) => (this.far(b, s) < this.far(a, s) ? b : a));
   }
 
   /** What two hands carry off: one is returned, the rest is in the thief's pouch. */
@@ -482,10 +484,13 @@ export class Farming implements LandBrain {
 
   // Its ground is nobody's. (What stands on it is whoever's who reaps it.)
   private abandon(s: Store): void {
+    s.now = null; // (nobody is left to have had a harvest)
     for (const l of this.lands)
       for (const p of l.strips) {
         if (p.by !== s) continue;
         p.by = null;
+        // (What was brought in is with the store that had it: whoever reaps the rest has only the rest to count.)
+        [p.gone, p.got] = [p.reaped, 0];
         if (p.state === 'dug') p.state = 'rough';
       }
   }
@@ -512,6 +517,9 @@ export class Farming implements LandBrain {
       s.seed += mine.seed;
       s.dried += mine.dried;
       mine.grain = mine.seed = mine.dried = 0;
+      // (The part of its harvest that is in already goes on the same account.)
+      if (mine.now) this.count(s, { ...mine.now });
+      mine.now = null;
       for (const l of this.lands) for (const p of l.strips) if (p.by === mine) p.by = s;
     }
   }
@@ -844,7 +852,7 @@ export class Farming implements LandBrain {
       s.seed -= seed;
       this.book.sown += seed;
       this.stats.crops++;
-      Object.assign(p, { state: 'sown', done: 0, seed, grown: 0, plants: 1, reaped: 0, got: 0, lost: NONE() });
+      Object.assign(p, { state: 'sown', done: 0, seed, grown: 0, plants: 1, reaped: 0, got: 0, gone: 0, lost: NONE() });
       this.causes?.event('sowed', npc.id, 'SOWED A STRIP', { detail: { seed: Math.round(seed), soil: Math.round(p.soil * 100), strip: p.id, store: s.id, hope: Math.round(this.mind(npc).hope * 10) / 10, dread: Math.round(this.mind(npc).dread * 100) } });
       return;
     }
@@ -877,18 +885,24 @@ export class Farming implements LandBrain {
   private finish(p: Strip, l: Land, npc: Npc | null): void {
     const s = p.by;
     const full = p.seed * this.data.strip.returns * p.soil * p.rested;
-    if (s) {
-      const h = (s.now ??= { day: this.day, strips: 0, sown: 0, got: 0, lost: NONE() });
-      h.day = this.day;
-      h.strips++;
-      h.sown += p.seed;
-      h.got += p.got;
-      for (const k of Object.keys(p.lost) as Hurt[]) h.lost[k] += p.lost[k] * full;
-    }
-    if (p.got < p.seed) this.stats.lostCrops++;
+    const mine = 1 - p.gone;
+    const lost = NONE();
+    for (const k of Object.keys(p.lost) as Hurt[]) lost[k] = p.lost[k] * full * mine;
+    if (s) this.count(s, { day: this.day, strips: 1, sown: p.seed * mine, got: p.got, lost });
+    if (p.got < p.seed * mine) this.stats.lostCrops++;
     p.rested *= 1 - this.data.strip.tiredBy;
-    Object.assign(p, { state: 'rough', done: 0, seed: 0, grown: 0, plants: 1, weeds: 1, reaped: 0, got: 0, lost: NONE() });
+    Object.assign(p, { state: 'rough', done: 0, seed: 0, grown: 0, plants: 1, weeds: 1, reaped: 0, got: 0, gone: 0, lost: NONE() });
     if (s && !l.strips.some((o) => o.by === s && (o.state === 'sown' || o.state === 'ripe'))) this.home(s, l, npc);
+  }
+
+  // More of the harvest that's coming in to a store.
+  private count(s: Store, more: Harvest): void {
+    const h = (s.now ??= { day: more.day, strips: 0, sown: 0, got: 0, lost: NONE() });
+    h.day = Math.max(h.day, more.day);
+    h.strips += more.strips;
+    h.sown += more.sown;
+    h.got += more.got;
+    for (const k of Object.keys(more.lost) as Hurt[]) h.lost[k] += more.lost[k];
   }
 
   // The last of a store's crop is in: everybody at the table saw what a seed gave back, the neighbours heard.

@@ -538,7 +538,7 @@ export class Population {
     // (on the field it stays on the field; out on the plane, next to its parent)
     const { x, y } = this.main.staying(near, Math.round(near.x + cos(angle) * this.data.childOffset), Math.round(near.y + sin(angle) * this.data.childOffset), 16);
     const child = this.main.addNpc({ ...data, x, y, eatMe: worldRandom() < this.data.eatMeChance });
-    if (near.journey) child.journey = { ...near.journey, ev: null }; // (born on the road: it goes where its parent goes)
+    // (Born on the road it has no journey of its own: whoever carries it does, and Raising puts it where they are.)
     child.life.change(Math.max(1, gift) - child.life.value);
     child.born = { day: this.clock.day, arrived: false, at: this.clock.now };
     child.birth = this.clock.now; // 0 years old
