@@ -4003,6 +4003,8 @@ html[data-site-mode='visitor'] [data-side-panel] [data-tour='shelf'] ~ div,
 /* COMMS' key and its list; the bell beside it stays. */
 html[data-site-mode='visitor'] [data-side-panel] [aria-controls='sidebar-comms-list'],
 html[data-site-mode='visitor'] [data-side-panel] #sidebar-comms-list,
+/* ...and signed out, where there is no bell either, the empty line it would leave. */
+html[data-site-mode='visitor'] [data-side-panel] section:has([aria-controls='sidebar-comms-list']):not(:has(button:not([aria-controls]), a)),
 /* The player bar, until something has played or a room is open (VisitorModeKeeper). */
 html[data-site-mode='visitor']:not([data-visitor-bar]) [data-tour='music'] {
   display: none;

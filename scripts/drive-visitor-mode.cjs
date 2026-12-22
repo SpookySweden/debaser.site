@@ -91,6 +91,8 @@ function screen(page) {
       shelf: words('[data-side-panel] [data-tour="shelf"]').length > 0,
       comms: words('[data-side-panel] [aria-controls="sidebar-comms-list"]').length > 0,
       music: words('[data-tour="music"]').length > 0,
+      under: (document.querySelector('[data-site-window="frame"]')?.getBoundingClientRect().bottom ?? 0) > (document.querySelector('[data-dock] nav')?.getBoundingClientRect().top ?? Infinity) + 2,
+      emptyLine: [...document.querySelectorAll('[data-side-panel] section')].some((section) => section.querySelector('[aria-controls="sidebar-comms-list"]') !== null && seen(section)),
       path: location.pathname,
       wide: document.documentElement.scrollWidth,
     };
@@ -123,6 +125,7 @@ async function newcomer(browser) {
   let now = await screen(page);
   check(isSimple(now), 'COMIC, BOARD, ROOMS, YOU on the bar and the dock, FULL DESKTOP at its end; no shelf, no comms', said(now));
   check(!now.music, 'no player bar while nothing has played', said(now));
+  check(!now.under && !now.emptyLine, 'the page stands clear of the dock, and no empty COMMS line', JSON.stringify({ under: now.under, emptyLine: now.emptyLine }));
   await page.screenshot({ path: join(OUT, 'newcomer-desktop.png') });
 
   for (const [word, path] of [['ROOMS', '/stream'], ['BOARD', '/forum'], ['COMIC', '/comic'], ['YOU', '/account']]) {
@@ -144,6 +147,7 @@ async function newcomer(browser) {
   now = await screen(page);
   check(isFull(now), 'FULL DESKTOP brings the whole bar, dock and shelf', said(now));
   check(now.music, 'and the player bar', said(now));
+  check(!now.under, 'and the page window moves up clear of the dock, without a reload');
   await page.screenshot({ path: join(OUT, 'full-desktop-pressed.png') });
   await page.reload();
   await go(page);
@@ -229,6 +233,7 @@ async function newAccount(browser) {
   await sleep(2500);
   now = await screen(page);
   check(isSimple(now), 'and VISITOR goes back to the simple one', said(now));
+  check(!now.under, 'the page clear of the dock there too');
   check((await saved()) === 'visitor', 'saved to the account too', String(await saved()));
   await context.close();
 }

@@ -341,7 +341,8 @@ export default function SiteNav({ active }: { active?: NavKey }) {
       <SiteArrows />
       {mode === 'visitor' ? VISITOR_PLACES.map((place) => {
         const module = MODULES.find((def) => def.key === place.module);
-        const isActive = module === undefined ? visitor.isOn(place) : module.key === active;
+        // On your own profile it is YOU that is lit, not the board the page counts itself under.
+        const isActive = module === undefined ? visitor.isOn(place) : module.key === active && !VISITOR_PLACES.some((other) => other.href === null && visitor.isOn(other));
         const ink = module === undefined ? 'var(--color-ink)' : moduleHoverInk(module, choices, bar);
         const look = !isActive ? { style: { '--module-ink': ink } as CSSProperties } : wordRules === '' || module === undefined ? { style: { '--module-ink': 'var(--color-ink)' } as CSSProperties } : { 'data-module': module.key };
         const common = { className: `${wordClass(isActive)} module-key`, 'aria-current': isActive ? ('page' as const) : undefined, 'data-visitor-key': place.id, ...look };

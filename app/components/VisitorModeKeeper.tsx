@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { accountSettingsLoaded, serverAccountSettingsLoaded, subscribeToAccountSettingsLoaded } from '../lib/settings/account-settings';
 import { currentMode, MODE_MARK, noteAccount, serverMode, subscribeToMode } from '../lib/ui/visitor-mode-store';
 import { useAuth } from './AuthProvider';
@@ -9,6 +9,8 @@ import { useMusicPlayer } from './MusicPlayerProvider';
 
 /** Set once something has played or a room opened in this visit: a newcomer's bar stands from then on (globals.css). */
 export const VISITOR_BAR_MARK = 'data-visitor-bar';
+/** Long enough for the bar to have said its own height first. */
+const REMEASURE_MS = 200;
 
 /**
  * VISITOR / OPERATOR (SPEC-visitor-operator.md): keeps the store told who is signed in, keeps <html>'s mark in step with the
@@ -37,6 +39,20 @@ export default function VisitorModeKeeper() {
   useEffect(() => {
     if (playing || inRoom) document.documentElement.setAttribute(VISITOR_BAR_MARK, '');
   }, [playing, inRoom]);
+
+  // The dock stands on the player bar, and says how high it reaches only when its size changes. A bar that has just come or
+  // gone for a newcomer moves the dock without resizing it, so the foot's strips are asked to measure again, as for a resized
+  // window; without this the page window ran on under the dock. A regular is never asked.
+  const wasVisitor = useRef(false);
+  useEffect(() => {
+    const visitor = currentMode() === 'visitor';
+    if (!visitor && !wasVisitor.current) return;
+    const again = window.setTimeout(() => {
+      wasVisitor.current = visitor;
+      window.dispatchEvent(new Event('resize'));
+    }, REMEASURE_MS);
+    return () => window.clearTimeout(again);
+  }, [mode, playing, inRoom]);
 
   return null;
 }
