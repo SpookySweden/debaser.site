@@ -105,8 +105,8 @@ export const OMEGA_ONE_LOOK_DEFAULTS: Values = { detail: 'high' };
 export const OMEGA_ONE_LOOK_BASE: Values = { ...OMEGA_DEFAULT, colours: 'mix', ...OMEGA_ONE_LOOK_DEFAULTS };
 
 /**
- * What a list of SAVED SETTINGS written from D5 until NATURAL (`_sb: 3`) was stored lean against: COLOURS MIX. FROZEN, so every such
- * entry loads with exactly the look it had.
+ * What a list of SAVED SETTINGS written since D5 (`_sb: 3`) is stored lean against: the default as it was then, COLOURS MIX. FROZEN, so every
+ * such entry loads with exactly the look it had; one in TRUE says so itself.
  */
 export const OMEGA_D5_BASE: Values = { ...OMEGA_DEFAULT, colours: 'mix' };
 

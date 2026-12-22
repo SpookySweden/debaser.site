@@ -2,7 +2,7 @@ import { USING_MOCK_AUTH } from '../auth/auth-repository';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { BACKDROPS, DEFAULT_BACKDROP, backdropState, savedBackdropState, setBackdrop, subscribeToSavedBackdrop, wearBackdrop, type BackdropId } from '../ui/backdrop-slot';
 import { createWindowSlot } from '../ui/window-slot';
-import { OMEGA_D5_BASE, OMEGA_DEFAULT, OMEGA_LET_GO, OMEGA_OLD_DEFAULTS, OMEGA_OLD_SAVED_BASE, OMEGA_ONE_LOOK_BASE, OMEGA_ONE_LOOK_DEFAULTS } from './cyclical/looks';
+import { OMEGA_D5_BASE, OMEGA_LET_GO, OMEGA_OLD_DEFAULTS, OMEGA_OLD_SAVED_BASE, OMEGA_ONE_LOOK_BASE, OMEGA_ONE_LOOK_DEFAULTS } from './cyclical/looks';
 import { parseSaved, savedObject, SAVED_MAX, type SavedSetting } from './cyclical/saved-settings';
 import { parseLocks, parseSway, parseValues, sameValues, type BackdropDef, type Values } from './knobs';
 import { BACKDROP_DEFS, backdropDef } from './registry';
@@ -79,14 +79,15 @@ function movedFor(id: string, held: Record<string, unknown>): Values | undefined
  * values and not against the def's defaults, so a default that moves later moves nothing the person saved.
  * ONE LOOK (2026-12-12): the frozen set is now the one default. A list written before it (no `_sb` stamp) was stored lean against
  * CLASSIC, and is read against that: every entry loads with exactly the values it had. A list written from then carried `_sb: 2`,
- * read against the one default as it was until D5 (2026-12-18, DETAIL HIGH); one written from D5 `_sb: 3`,
- * read against COLOURS MIX; one written since NATURAL (2026-12-22) carries `_sb: 4`.
+ * read against the one default as it was until D5 (2026-12-18, DETAIL HIGH); one written since carries `_sb: 3`.
+ * NATURAL (2026-12-22) moved the default and not this: the base stays the default with COLOURS MIX, so an entry in TRUE says so itself, and a
+ * page still open from before that day reads every entry as it was.
  */
-const SAVED_BASES: Readonly<Record<string, Values>> = { cyclical: OMEGA_DEFAULT };
+const SAVED_BASES: Readonly<Record<string, Values>> = { cyclical: OMEGA_D5_BASE };
 /** By the stamp a list carries, what it was stored lean against, where that is not today's. */
-const STAMPED_SAVED_BASES: Readonly<Record<string, Readonly<Record<number, Values>>>> = { cyclical: { 2: OMEGA_ONE_LOOK_BASE, 3: OMEGA_D5_BASE } };
+const STAMPED_SAVED_BASES: Readonly<Record<string, Readonly<Record<number, Values>>>> = { cyclical: { 2: OMEGA_ONE_LOOK_BASE } };
 const LEGACY_SAVED_BASES: Readonly<Record<string, Values>> = { cyclical: OMEGA_OLD_SAVED_BASE };
-const SAVED_BASE_STAMP = 4;
+const SAVED_BASE_STAMP = 3;
 
 /** A background's stored object read back: its values, and its locks and sways. */
 function parseScene(def: BackdropDef, raw: unknown): Scene {
