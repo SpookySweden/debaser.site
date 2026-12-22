@@ -1,0 +1,306 @@
+/*
+ * SURVEY (`cyclical/survey.ts`), run through OMEGA's own engine in plain node:
+ *  1. the whole universe is on the screen: every place of it, at every window shape;
+ *  2. in every act of the cycle, the picture inside the chart is the whole web's own, dot for dot, and the strips are it going round;
+ *  3. back is the same place: from inside a galaxy (its picture dot for dot), from the web zoomed in (the same camera), and with a
+ *     galaxy picked (on the same cell though its thread has moved it);
+ *  4. the chart does not move while you look, as the universe spreads and draws in;
+ *  5. rolling out past the furthest zoom comes here; a roll in leaves it for that place; ESC goes back;
+ *  6. reduced motion: one press, one still picture; the page has the key and the engine.
+ *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { REPO, engine, random } = require('./THE-VIEW/load.cjs');
+
+const PLANTS = {
+  // The box filled, not fitted; the root you were on looked through; the zoom not following the spread; the strips not the map going round; what crosses the edge cut off there.
+  fill: [/Math\.min\(w \/ W, h \/ H\) \/ Math\.max/, 'Math.max(w / W, h / H) / Math.max', /const tall = w \/ W <= h \/ H;/, 'const tall = w / W > h / H;'],
+  touch: [/const own: Root = \{ \.\.\.newRoot\(\)/, 'const own: Root = Object.assign(left, newRoot()) && { ...newRoot()'],
+  spread: [/const z = 1 \/ spreadNow\(cosmos\);/, 'const z = 1;'],
+  round: [/const from = fold\(y - y0, bh\) \* bw;/, 'const from = Math.min(bh - 1, Math.max(0, y - y0)) * bw;'],
+  edge: [/x: HOME_CAM\.x \+ 1e-9/, 'x: HOME_CAM.x'],
+};
+/** `--only galaxy`: one part of it (each stands by itself). */
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+const part = (name, run) => {
+  if (only === null || only === name) run();
+};
+const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
+const e = engine(
+  plant === null
+    ? null
+    : (file, source) => {
+        if (path.basename(file) !== 'survey.ts') return source;
+        const p = PLANTS[plant];
+        for (let i = 0; i < p.length; i += 2) {
+          assert.match(source, p[i], `the plant "${plant}" still has its line`);
+          source = source.replace(p[i], p[i + 1]);
+        }
+        return source;
+      },
+);
+const { S, O, V, C, clock, palette, spreadAt } = e;
+const { H, W } = e.lib('cyclical/rails.ts');
+const values = e.values({ detail: 'low' });
+let claims = 0;
+const ok = (told, words) => {
+  assert.ok(told, words);
+  claims += 1;
+};
+const DT = 1000 / 60;
+const N = 40;
+
+/** A sky at share `f`, on a grid. */
+function sky(f, w = 240, h = 129, still = false) {
+  clock.now = e.moment(N, f);
+  const env = { w, h, pointer: null, solids: [], random: random(7), still, ground: 0 };
+  const state = V.surveyEngine.init(env, values);
+  const run = { env, state, pixels: new Uint32Array(w * h) };
+  run.step = (n = 1, dt = DT) => {
+    for (let k = 0; k < n; k += 1) {
+      clock.now += dt;
+      V.surveyEngine.step(state, values, env);
+    }
+  };
+  run.draw = () => {
+    run.pixels.fill(0);
+    V.surveyEngine.render(state, values, run.pixels, palette, env);
+    return run.pixels.slice();
+  };
+  run.act = (name) => V.surveyEngine.action(state, name, values, env);
+  /** Steps and draws until the way is over (at most two seconds). */
+  run.way = (want, dt = DT) => {
+    for (let k = 0; k < 130; k += 1) {
+      run.draw();
+      if ((V.surveying(state) && k > 90) || (want === 'back' && state.cosmos.root !== run.own && k > 0)) return;
+      run.step(1, dt);
+    }
+  };
+  run.survey = () => {
+    run.act('survey');
+    run.step();
+    run.own = state.cosmos.root;
+    run.way('on');
+  };
+  run.back = () => {
+    run.act('survey');
+    run.way('back');
+  };
+  run.step(2);
+  return run;
+}
+const same = (a, b) => {
+  let off = 0;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) off += 1;
+  return off;
+};
+
+/* ---------------------------------------------------------------- 1. every shape of window */
+part('shapes', () => {
+for (const [w, h] of [[600, 323], [480, 270], [860, 360], [320, 320], [98, 211], [161, 90], [1000, 200], [301, 160]]) {
+  const { x0, y0, bw, bh } = V.fitBox(w, h);
+  ok(x0 >= 0 && y0 >= 0 && x0 + bw <= w && y0 + bh <= h, `${w} by ${h}: the chart is on the screen (${x0}, ${y0}, ${bw} by ${bh})`);
+  ok(bw === w || bh === h, `${w} by ${h}: as big as it goes`);
+  const view = S.viewAt(bw, bh, { x: W / 2, y: H / 2, z: 1 }, 1);
+  ok(view.ws - bw <= 1.01 && view.hs - bh <= 1.01, `${w} by ${h}: all of it, within a cell (${view.ws.toFixed(1)} by ${view.hs.toFixed(1)} in ${bw} by ${bh})`);
+}
+});
+
+/* ---------------------------------------------------------------- 2. every act: the chart is the whole web, and goes round */
+const ACTS = [0.002, 0.012, 0.03, 0.07, 0.15, 0.3, 0.6, 0.75, 0.88];
+part('acts', () => {
+for (const f of ACTS) {
+  const run = sky(f, 240, 135);
+  run.survey();
+  const { x0, y0, bw, bh } = V.fitBox(240, 135);
+  const shown = run.draw();
+  const root = run.state.cosmos.root;
+  const k = spreadAt(run.state.cosmos.rails.f);
+  ok(Math.abs(root.cam.z * k - 1) < 1e-9, `f ${f}: at the whole universe (${root.cam.z} by ${k})`);
+  ok(S.viewAt(bw, bh, root.cam, k).free, `f ${f}: what crosses an edge is drawn on both sides of it`);
+  // Every galaxy still there is inside the box.
+  const inside = { ...run.env, w: bw, h: bh };
+  let out = 0;
+  for (let i = 0; i < run.state.cosmos.cycle.matter.n; i += 1) {
+    if (run.state.cosmos.rails.matterIn[i] === 1) continue;
+    const at = S.dotAt(run.state.cosmos, i, inside);
+    if (at.x < -1 || at.y < -1 || at.x > bw + 1 || at.y > bh + 1) out += 1;
+  }
+  ok(out === 0, `f ${f}: every galaxy is on the chart (${out} off it)`);
+  // The strips: the box's far rows, dimmer, never something of their own.
+  let wrong = 0;
+  let lit = 0;
+  for (let y = 0; y < y0 - 1; y += 1) {
+    for (let x = 0; x < 240; x += 1) {
+      const strip = shown[y * 240 + x];
+      const there = shown[(y + bh) * 240 + x];
+      if (strip !== 0) lit += 1;
+      if (y + bh >= y0 && y + bh < y0 + bh && (strip === 0) !== (there === 0)) wrong += 1;
+    }
+  }
+  ok(wrong === 0, `f ${f}: the strips are the map going round (${wrong} cells are not)`);
+  if (f > 0.02 && f < 0.7) ok(lit > 0, `f ${f}: and they show`);
+}
+});
+
+/* ---------------------------------------------------------------- the crunch: whole without a box, and at the end the picture it always was */
+part('shrink', () => {
+for (const [w, h] of [[240, 129], [240, 135], [98, 211]]) {
+  const share = Math.min(w / W, h / H) / Math.max(w / W, h / H);
+  for (let f = 0.92; f < 0.9999; f += 0.0007) {
+    const scale = C.scaleAt(f);
+    const size = scale * V.shrinkZoom(w, h, scale);
+    assert.ok(size <= share + 1e-9 || share === 1, `f ${f.toFixed(4)}, ${w} by ${h}: the whole of it is on the screen`);
+  }
+  claims += 1;
+  ok(Math.abs(V.shrinkZoom(w, h, 1) - share) < 1e-9, `${w} by ${h}: the crunch begins where the chart was`);
+  ok(V.shrinkZoom(w, h, share * 0.99) === 1 && V.edgeAt(0.99, share) === 0, `${w} by ${h}: and goes on as it always did`);
+}
+});
+part('crunch', () => {
+  const run = sky(0.985);
+  run.survey();
+  const surveyed = run.draw();
+  const { state, env } = run;
+  state.cosmos.root = { ...S.newRoot(), sandbox: state.cosmos.root.sandbox };
+  const plain = new Uint32Array(env.w * env.h);
+  S.cyclicalEngine.render(state.cosmos, values, plain, palette, env);
+  ok(same(surveyed, plain) === 0, `the crunch is the picture it always was (${same(surveyed, plain)} cells differ)`);
+});
+
+/* ---------------------------------------------------------------- 3. back is the same place */
+part('galaxy', () => {
+  // From inside a galaxy, close to one of its suns.
+  const run = sky(0.5);
+  const { state, env } = run;
+  O.dive(state, S.homeDotOf(state.cosmos.cycle), values, env);
+  for (let k = 0; k < 60 && state.rung !== 'galaxy'; k += 1) run.step();
+  for (let k = 0; k < 14; k += 1) {
+    run.act('zoom-in');
+    run.step(6);
+  }
+  run.step(200);
+  // (Its picture eases as it is drawn: the eye's opening.)
+  for (let k = 0; k < 40; k += 1) {
+    run.step();
+    run.draw();
+  }
+  ok(state.rung === 'galaxy' && state.galaxy.visit !== null, 'inside a galaxy, at a sun');
+  const galaxy = state.galaxy;
+  const root = state.cosmos.root;
+  const before = run.draw();
+  const { system, planet, zoom, shown } = galaxy.visit;
+  run.survey();
+  ok(V.surveying(state) && state.galaxy === galaxy, 'surveying, the galaxy kept');
+  ok(V.surveyEngine.meters(state, values, env).some((m) => m.id === 'survey' && m.value === 1), 'the page is told');
+  run.step(600);
+  const drawn = galaxy.clock;
+  run.act('survey');
+  // The last picture of the way back, before the galaxy goes on.
+  let last = null;
+  for (let k = 0; k < 130 && state.cosmos.root !== root; k += 1) {
+    last = run.draw();
+    if (galaxy.clock !== drawn) break;
+    run.step();
+  }
+  ok(state.cosmos.root === root && state.rung === 'galaxy' && state.galaxy === galaxy, 'back in it, the web behind it as it was');
+  const v = galaxy.visit;
+  ok(v.system === system && v.planet === planet && v.zoom === zoom, 'at the same sun, at the same zoom');
+  ok(Math.abs(v.shown / shown - 1) < 0.01, `the picture as near as it was (${shown} to ${v.shown})`);
+  ok(last !== null && same(last, before) / before.length < 0.2, `the last of the way back is the picture left (${same(last, before)} of ${before.length} cells differ, ${((100 * same(last, before)) / before.length).toFixed(1)}%)`);
+});
+part('web', () => {
+  // From the web, zoomed in, nothing picked: the camera, to the last digit.
+  const run = sky(0.45);
+  const { state } = run;
+  Object.assign(state.cosmos.root, { roamed: true, cam: { x: 0.61, y: 0.33, z: 9, lift: 0 }, camTo: { x: 0.61, y: 0.33, z: 9, lift: 0 } });
+  run.step(3);
+  const root = state.cosmos.root;
+  const cam = { ...root.cam };
+  run.survey();
+  run.step(1200);
+  run.back();
+  ok(state.cosmos.root === root, 'the web as it was left');
+  assert.deepEqual({ x: root.cam.x, y: root.cam.y, z: root.cam.z }, { x: cam.x, y: cam.y, z: cam.z }, 'the same place and zoom, to the last digit');
+  claims += 1;
+});
+part('picked', () => {
+  // With a galaxy picked by a click: on the same cell, though it has moved and space has spread.
+  const run = sky(0.35);
+  const { state, env } = run;
+  const dot = S.homeDotOf(state.cosmos.cycle);
+  const go = e.lib('cyclical/click-go.ts').goOf(state.cosmos.root);
+  const cam = S.camForDot(state.cosmos, dot, 18, 90, 60, env);
+  Object.assign(state.cosmos.root, { roamed: true, cam: { ...cam }, camTo: { ...cam } });
+  Object.assign(go, { to: dot, gliding: false });
+  const at = S.dotAt(state.cosmos, dot, env);
+  run.survey();
+  // (Half a minute: this one is taken by a hole within two.)
+  run.step(60, 500);
+  ok(state.cosmos.rails.matterIn[dot] !== 1, 'it is still there');
+  run.back();
+  const now = S.dotAt(state.cosmos, dot, env);
+  ok(e.lib('cyclical/click-go.ts').clickedTo(state.cosmos.root) === dot, 'the same galaxy picked');
+  ok(Math.hypot(now.x - at.x, now.y - at.y) < 0.6, `on the same cell (${at.x.toFixed(2)}, ${at.y.toFixed(2)} to ${now.x.toFixed(2)}, ${now.y.toFixed(2)})`);
+});
+
+/* ---------------------------------------------------------------- 4. the chart holds still */
+part('still', () => {
+  const run = sky(0.3);
+  run.survey();
+  const { cosmos } = run.state;
+  const { cam } = cosmos.root;
+  const put = [];
+  for (let f = 0.31; f < 0.84; f += 0.05) {
+    clock.now = e.moment(N, f);
+    run.step(2);
+    const c = cosmos.root.cam;
+    put.push([c.x === cam.x && c.y === cam.y, Math.abs(c.z * spreadAt(cosmos.rails.f) - 1) < 1e-9]);
+  }
+  ok(put.every(([still]) => still), 'the chart does not move by itself');
+  ok(put.every(([, whole]) => whole), 'and stays the whole universe, however far it has spread');
+});
+
+/* ---------------------------------------------------------------- 5. rolling out to it, and off it */
+part('rolls', () => {
+  const run = sky(0.5);
+  const { state } = run;
+  for (let k = 0; k < 40 && !V.surveying(state); k += 1) {
+    run.act('wheel-out');
+    run.step(4);
+  }
+  ok(V.surveying(state), 'rolling out past the furthest zoom comes to it');
+  run.way('on');
+  run.env.pointer = { x: 60, y: 40, down: false };
+  run.act('wheel-in');
+  for (let k = 0; k < 60; k += 1) run.step();
+  ok(!V.surveying(state) && state.rung === 'cosmos' && state.cosmos.root.cam.z > 1 / spreadAt(state.cosmos.rails.f), 'a roll in leaves it for that place');
+  run.env.pointer = null;
+  const root = state.cosmos.root;
+  run.survey();
+  run.act('wide');
+  run.way('back');
+  ok(!V.surveying(state) && state.cosmos.root === root, 'ESC goes back');
+});
+
+/* ---------------------------------------------------------------- 6. reduced motion, and the page */
+part('calm', () => {
+  const run = sky(0.5, 240, 129, true);
+  const before = run.draw();
+  run.act('survey');
+  ok(V.surveying(run.state), 'reduced motion: there at once');
+  const chart = run.draw();
+  ok(same(before, chart) > 0, 'the still picture is the chart');
+  run.act('survey');
+  ok(!V.surveying(run.state) && same(run.draw(), before) === 0, 'and back is the picture it was');
+});
+const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
+ok(/cyclical: surveyEngine/.test(read('app/lib/backdrops/backdrop.worker.ts')), 'the thread runs it');
+ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{surveyEngine\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
+ok(/s: 'survey', S: 'survey'/.test(read('app/components/backdrops/CanvasBackdrop.tsx')), 'S is its key');
+ok(e.lib('cyclical/def.ts').CYCLICAL_DEF.actions.some((a) => a.id === V.SURVEY_ACTION), 'and it is in the settings window');
+
+console.log(`check-omega-survey: ${claims} claims hold`);

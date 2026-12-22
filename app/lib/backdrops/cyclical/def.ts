@@ -150,6 +150,13 @@ const OWN: BackdropDef = {
       tip: 'THE TIME IS YOURS: PAUSE, SPEED UP TO A MILLION TIMES, DRAG ALONG THE CYCLE, WATCH A WHOLE CYCLE IN A MINUTE. THE WINDOWS STEP ASIDE; ESC OR [ LEAVE ] BRINGS THEM BACK AND GLIDES THE UNIVERSE BACK TO THE SHARED MOMENT',
     },
     {
+      // SURVEY (`survey.ts` SURVEY_ACTION spells the id the same; S on the page).
+      id: 'survey',
+      tab: 'look',
+      label: 'SURVEY',
+      tip: 'THE WHOLE UNIVERSE ON THE SCREEN AT ONCE, FROM WHEREVER YOU ARE. AGAIN (OR ESC): BACK EXACTLY WHERE YOU WERE. THE S KEY DOES IT TOO',
+    },
+    {
       // OMEGA-STRUCTURE part 8 (`structure.ts` TO_HEART spells the id the same): inside a galaxy, fly to a system beside its heart.
       id: 'toheart',
       tab: 'look',

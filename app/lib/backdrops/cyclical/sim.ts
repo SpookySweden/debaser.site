@@ -355,7 +355,8 @@ export type Root = {
   lag: number;
 };
 
-function newRoot(): Root {
+/** (SURVEY, `survey.ts`, looks through a root of its own, so the one it came from is left as it is.) */
+export function newRoot(): Root {
   return { sandbox: CALM, cam: { ...HOME_CAM }, camTo: { ...HOME_CAM }, drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null, lag: 0 };
 }
 
@@ -2384,7 +2385,7 @@ export const focusDot = (state: CyclicalState, i: number): boolean => focusOn(st
  */
 export const GRIP = { mix: 0.35, keep: 0.875, least: 0.05, click: 2 };
 
-type Followed = { dot: number; n: number; x: number; y: number; k: number };
+export type Followed = { dot: number; n: number; x: number; y: number; k: number };
 
 /**
  * THE FOLLOW BETWEEN ROLLS: the galaxy rolled on, where it is before the web steps, while the pointer stays on it; null: none.
@@ -2413,7 +2414,7 @@ function followed(state: CyclicalState, env: EngineEnv): Followed | null {
 }
 
 /** The camera, and where it eases to, moved with the galaxy followed (its own move and the spread's): it keeps its cell. */
-function follow(state: CyclicalState, was: Followed): void {
+export function follow(state: CyclicalState, was: Followed): void {
   const { root, rails } = state;
   // (A new universe: none of its galaxies is the one followed.)
   if (state.n !== was.n || rails.matterIn[was.dot] === 1) return;
