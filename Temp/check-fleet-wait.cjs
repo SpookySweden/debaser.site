@@ -123,6 +123,14 @@ const gaps = (times) => times.slice(1).map((time, i) => time - times[i]);
     assert.deepEqual([out.run, out.denied, w.calls.length], [null, true, 1]);
   });
 
+  await claim('a "forbidden" that names no wait is not a refused sign-in: a minute, then the run is judged', async () => {
+    let refused = false;
+    const w = world({ ends: 100000, answer: (url) => (!refused && /actions\/runs\/7$/.test(url) ? ((refused = true), { status: 403 }) : null) });
+    const out = await w.wait();
+    assert.deepEqual([out.denied, out.lost, out.list.length], [false, false, 2]);
+    assert.ok(gaps(looks(w.calls))[0] >= 60000, `waited ${gaps(looks(w.calls))[0]}`);
+  });
+
   await claim('told to stop asking before the run is found: it holds off then too', async () => {
     let refused = false;
     const w = world({ answer: () => (!refused ? ((refused = true), { status: 429, headers: { 'retry-after': '240' } }) : null) });

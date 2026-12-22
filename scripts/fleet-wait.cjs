@@ -54,8 +54,13 @@ function github({ repo, token, fetch = globalThis.fetch, sleep, now = Date.now, 
           return null;
         }
         await drop(response);
-        if (response.status === 401 || response.status === 403) {
+        if (response.status === 401) {
           denied = true;
+          return null;
+        }
+        // Any other "forbidden" may be GitHub's burst limit, which names no wait: a minute, and the run is still ours.
+        if (response.status === 403) {
+          held = now() + 60000;
           return null;
         }
       } catch { /* no connection, or no answer in time: again */ }
