@@ -28,6 +28,7 @@ import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
 import { PLANET_SPIN, type StarState, worldClock } from './state';
 import { terrainAway } from './step-ground';
+import { overPage } from './on-page';
 
 /** The rule's grid for a planet drawn close without a climate of its own (one at a time: filled when it is drawn). */
 const ruled: { grid: Climate | undefined } = { grid: undefined };
@@ -108,7 +109,7 @@ function neighbourStar(pixels: Uint32Array, w: number, h: number, x: number, y: 
   };
   const long = 1 + Math.min(3, Math.round(r * 2));
   for (let n = 1; n <= long; n += 1) {
-    const faint = mix(pixel(0, 0, 0), ink, 0.85 * (1 - (n - 1) / long));
+    const faint = overPage(pixel(0, 0, 0), ink, 0.85 * (1 - (n - 1) / long));
     const out = Math.round(r) + n - 1;
     put(cx + out, cy, faint);
     put(cx - out, cy, faint);
@@ -144,7 +145,7 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
   for (let band = close ? 0 : 1; band < (close ? 3 : 2); band += 1) {
     const reach = planet.radius * size * (close ? 1.55 + band * 0.32 : 2.1);
     const dots = Math.max(12, Math.min(close ? 220 : 90, Math.round(s.rad[n] * (close ? 6 + band * 3 : 9))));
-    const colour = mix(pixel(0, 0, 0), s.colour[n], close ? (band === 1 ? 0.75 : 0.45) : 0.55);
+    const colour = overPage(pixel(0, 0, 0), s.colour[n], close ? (band === 1 ? 0.75 : 0.45) : 0.55);
     for (let d = 0; d < dots; d += 1) {
       const turn = (d / dots) * Math.PI * 2;
       const c = Math.cos(turn) * reach;
@@ -254,7 +255,7 @@ export function drawBodies(f: AddBodies) {
       if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * 2.5 + 3, part, entry.from === level ? null : () => drawSun(entry.from >= 1), () => drawSun(level >= 1));
       else drawSun(level >= 1);
       // DISCOVERY: a sun you have been to wears a faint dotted ring, so you can see where you have been.
-      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), mix(black, white, 0.32));
+      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), overPage(black, white, 0.32));
       continue;
     }
     if (s.kind[n] === 4) {

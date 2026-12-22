@@ -13,6 +13,7 @@
 import { mix } from '../engine';
 import { WIDTH, widthAt } from '../cyclical/cosmology';
 import { seeded, type Camera } from './universe';
+import { overPage } from './on-page';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 const smooth = (a: number, b: number, x: number): number => {
@@ -127,7 +128,7 @@ export function drawField(pixels: Uint32Array, w: number, h: number, camera: Cam
       asked[k] = look.sky;
     }
     const lit = smooth(0, 0.1, (0.05 + 0.95 * behind[k]) * look.share - rank[k]);
-    if (lit > 0) pixels[sy * w + sx] = mix(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
+    if (lit > 0) pixels[sy * w + sx] = overPage(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
   }
 }
 
@@ -207,7 +208,7 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
         const k = light * (1 - Math.sqrt(q)) ** 0.8;
         // (Its edge goes in dots, its middle whole: soft, with no hard point.)
         if (k < 0.3 && k * 3.4 <= BAYER[(x & 3) + ((y & 3) << 2)]) continue;
-        pixels[i] = mix(look.black, ink, Math.max(0.12, k));
+        pixels[i] = overPage(look.black, ink, Math.max(0.12, k));
       }
     }
   }
