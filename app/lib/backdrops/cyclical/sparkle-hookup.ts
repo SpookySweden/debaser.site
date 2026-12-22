@@ -33,7 +33,7 @@ type Joined = {
 const JOINED = new WeakMap<StarState, Joined>();
 
 /** The one place that says how many suns are born when, and what pushes what: THE BOOK, from the galaxy's fate. */
-function* making(sky: StarState, seed: number, cycle: number, fate: Fate): Generator<void, Sparkle, void> {
+export function* making(sky: StarState, seed: number, cycle: number, fate: Fate): Generator<void, Sparkle, void> {
   const portrait = sky.portrait as NonNullable<StarState['portrait']>;
   const field = portrait.field as unknown as Field;
   const suns = sky.systems.map(({ x, y, z, mass, heat }) => ({ x, y, z, mass, heat }));
@@ -50,7 +50,7 @@ export function joinSparkle(sky: StarState, seed: number, cycle: number, fate: F
     const fresh: Joined = { name, making: making(sky, seed, cycle, fate), made: null, points: newPoints(), f, minutes, moment, real, pace: 1, since: real };
     JOINED.set(sky, fresh);
     sparkleIn(sky, (still) => {
-      if (fresh.made === null) return null;
+      if (fresh.made === null || !SPARKLE.on) return null;
       const points = sparkleAt(fresh.made, fresh.f, fresh.minutes, fresh.pace, still, fresh.points);
       const up = still ? 1 : Math.min(1, (fresh.real - fresh.since) / COMES_UP);
       if (up < 1) for (let i = 0; i < points.n; i += 1) points.light[i] *= up;
