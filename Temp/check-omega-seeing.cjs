@@ -12,7 +12,8 @@
  *      camera and no body; after OMEGA's picture no layer is left on for another background.
  *   8. THE WEB, two universes side by side: each pane takes the layer, and gives it back.
  *   9. ROUND A GREAT HOLE the colours kept between pictures are made again when the layer changes.
- *  10. THE SWITCH goes through every layer and home again; OMEGA comes in NATURAL; COLOURS of the reader's own go before NATURAL alone.
+ *  10. THE SWITCH goes through every layer and home again; OMEGA comes in NATURAL; COLOURS of the reader's own go before NATURAL alone. It is the
+ *      reader's own on anybody's page: no worn look, PARTY or saved setting moves it, and no copy of the settings holds it.
  *  11. ONE PASSES INTO THE NEXT: the old picture goes dot by dot, never back, and is gone in 0.7 s; at once with motion off.
  *  12. WORLDS close up: their land by its warmth in HEAT.
  * The old picture itself is held against main by `Temp/SPLIT-OMEGA/same-sky.cjs`; here switched off is held against never switched on.
@@ -132,6 +133,26 @@ function claimsOf(L) {
   claim(10, `the switch goes through ${met.join(', ')} and home`, new Set(met).size === S.WAYS.length && on(round) === 'natural');
   claim(10, 'each has a line of its own, and colours of the reader\'s own claim none', new Set(S.WAYS.map((way) => S.seenIn({ ...def.defaults, layer: way.id }))).size === S.WAYS.length && !/HYDROGEN/.test(S.seenIn({ ...def.defaults, colours: 'rainbow' })));
   claim(10, 'NATURAL in colours of the reader\'s own is no layer', on({ ...def.defaults, colours: 'rainbow' }) === 'off');
+  // Beside OMEGA's settings and not one of them: laid over whoever's they are, never stored with them.
+  const memory = new Map();
+  const before = global.window;
+  global.window = { localStorage: { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => void memory.set(k, String(v)), removeItem: (k) => void memory.delete(k) }, addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout };
+  const store = L.of('store.ts');
+  const mine = L.of('seeing/seen-in.ts');
+  let heard = 0;
+  const stop = store.subscribeToBackdropScenes(() => (heard += 1));
+  mine.seeIn('heat');
+  const laid = store.backdropValues('cyclical');
+  claim(10, 'the choice is heard, laid over OMEGA\'s values, and the same object till it changes', heard === 1 && laid.layer === 'heat' && store.backdropValues('cyclical') === laid && store.backdropValues('starfieldplus').layer === undefined);
+  store.wearBackdropValues('cyclical', { ...def.defaults, sky: 35, layer: 'gases' });
+  claim(10, 'a profile\'s worn look puts nobody else\'s on you, and the key works there', store.backdropValues('cyclical').sky === 35 && store.backdropValues('cyclical').layer === 'heat' && (mine.seeIn('gases'), store.backdropValues('cyclical').layer === 'gases' && store.backdropKnobsWorn()));
+  store.wearBackdropValues(null, null);
+  store.setBackdropValues('cyclical', { ...store.backdropValues('cyclical'), sky: 70 });
+  store.setBackdropValues('cyclical', L.of('knobs.ts').partyValues(def, () => 0.4, store.backdropValues('cyclical'), []));
+  claim(10, 'PARTY leaves it, and no copy of the settings holds it', store.backdropValues('cyclical').layer === 'gases' && ![...memory].some(([k, v]) => k !== 'debaser.omega.seen-in.v1' && /"layer"/.test(v)));
+  stop();
+  global.window = before;
+  if (before === undefined) delete global.window;
   claim(10, 'GASES and HEAT go before COLOURS', on({ ...def.defaults, layer: 'heat', colours: 'rainbow' }) === 'heat');
 
   // 11
@@ -236,6 +257,7 @@ const PLANTS = [
   { name: 'a theme repaints OMEGA', part: 6, file: 'backdrops/theme.ts', from: '            : {};\n  return { ...base, ...paint };', to: '            : { rose: ink[0] };\n  return { ...base, ...paint };' },
   { name: 'NATURAL whatever the COLOURS', part: 10, file: 'seeing/looking.ts', from: "values?.colours === 'true' ? 'natural' : 'off'", to: "'natural'" },
   { name: 'the old picture kept too long', part: 11, file: 'seeing/passage.ts', from: 'if (turn > along)', to: 'if (turn > Math.min(along, 0.5))' },
+  { name: 'a worn look brings its owner\'s layer', part: 10, file: 'backdrops/store.ts', from: '  if (values[WAY_KEY] === way) return values;', to: '  if (values[WAY_KEY] !== undefined) return values;' },
   { name: 'snow hot', part: 12, file: 'seeing/looking.ts', from: 'white: 0.16, vellum', to: 'white: 0.9, vellum' },
   { name: 'the layer left on', part: 7, file: 'cyclical/dive.ts', from: 'seeThrough(null);', to: '', scene: 'galaxy' },
   { name: 'the hole keeps the layer\'s colours', part: 9, file: 'starfieldplus/around.ts', from: ' || sourcesIn !== SEEING.layer', to: '' },

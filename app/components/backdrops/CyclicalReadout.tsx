@@ -7,8 +7,9 @@ import { galaxyLines, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine,
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
-import { backdropValues, backdropWindowState, savedBackdropValues, setBackdropValues, subscribeToBackdropScenes, subscribeToBackdropWindow } from '../../lib/backdrops/store';
-import { nextWay, seenIn, wayOf } from '../../lib/backdrops/seeing/switch';
+import { backdropValues, backdropWindowState, subscribeToBackdropScenes, subscribeToBackdropWindow } from '../../lib/backdrops/store';
+import { nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/seeing/switch';
+import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
 import { explain } from '../../lib/ui/explain';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import Contained from '../Contained';
@@ -41,11 +42,8 @@ import HomeArrival from './HomeArrival';
  * age, and as an act begins while the page watches, its line shows under the title for 12 seconds (`LINES`), once; a page
  * opened part way through an act, a scrub along SANDBOX's strip or READOUT off says nothing (`lineAt`).
  */
-/** On to the next way of seeing (`../../lib/backdrops/seeing/switch.ts`): the corner's words and the V key. The reader's own, kept with OMEGA's settings. */
-function seeNext(): void {
-  const mine = savedBackdropValues('cyclical');
-  setBackdropValues('cyclical', { ...mine, layer: nextWay(mine).id });
-}
+/** On to the next way of seeing (`../../lib/backdrops/seeing/`): the corner's words and the V key. The reader's own, on anybody's page. */
+const seeNext = (): void => seeIn(nextWay({ layer: seenInNow() }).id);
 
 export default function CyclicalReadout() {
   // Read as a plain name: this file is typechecked before 'cyclical' joins the list of backgrounds (the hookup is its own commit).
@@ -91,12 +89,16 @@ export default function CyclicalReadout() {
       setSaid(undefined);
     };
   }, [shown, fast, minutes]);
-  // V, as the sky's other keys: on the bare page only, with nothing held, and not one somebody took already.
+  // V, as the sky's other keys: on the bare page (or with the corner's own key just pressed), with nothing held. Whoever else hears the key hears it
+  // first (ANIMATE's V hides a drawing's layer), and one that took it keeps it.
   useEffect(() => {
     if (!ours) return;
     const key = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'v' || event.repeat || event.defaultPrevented || event.target !== document.body || event.ctrlKey || event.metaKey || event.altKey) return;
-      seeNext();
+      if (event.key.toLowerCase() !== 'v' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target !== document.body && !(event.target instanceof Element && event.target.matches('[data-seen-in]'))) return;
+      window.setTimeout(() => {
+        if (!event.defaultPrevented) seeNext();
+      }, 0);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -148,7 +150,7 @@ export default function CyclicalReadout() {
         </div>
         </div>
         {/* The one control in the corner (Luke, 2026-12-22: "switchable layers"): the words say what you look through, a press looks through the next. */}
-        <button type="button" className="seen-in" onClick={seeNext} data-seen-in={wayOf(values).id} {...explain(wayOf(values).tip, 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
+        <button type="button" className="seen-in" onClick={seeNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
           {seenIn(values)}
         </button>
       </div>
