@@ -287,6 +287,15 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
   - A window that shuts to move the page (OPEN IN OS, a search sent to the page) leaves the address to that move: it
     never spends its own word after it.
 
+## VISITOR and OPERATOR (SPEC-visitor-operator.md, 2026-12-05)
+A newcomer gets the same desktop pared down: COMIC, BOARD, ROOMS, YOU on the dock and the top bar, then [ FULL DESKTOP ].
+Everyone else keeps today's (OPERATOR). Who is which: `app/lib/ui/visitor-mode.ts`; the mark on `<html>`:
+`visitor-mode-store.ts`; what VISITOR hides: the block headed VISITOR in `globals.css`.
+- **A new module, dock button or side-panel part is hidden in VISITOR unless it is added.** The four places are the list
+  (`VISITOR_PLACES`); a new thing in the side panel outside the SHELF needs a line in that `globals.css` block.
+- Hidden, never removed: every address still opens in VISITOR.
+- The server always draws OPERATOR. Anything VISITOR shows that OPERATOR doesn't is drawn by React after the page wakes.
+
 ## Constitutions (SPEC-constitution.md, 2026-12-01)
 The Gnorp window above is ORIGINAL, the default. A reader can make the surfaces of something else in PREFERENCES
 (LIQUID GLASS, DITHERED, BEVEL, PHOSPHOR, BLUEPRINT, RISOGRAPH, SOFT PLASTIC); the theme still picks the colours and the
