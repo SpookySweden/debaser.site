@@ -170,14 +170,14 @@ if (on('6')) {
 }
 if (on('7')) {
   const { sky, seed, fate } = all[0];
-  const read = () => { const run = H.readingBook(sky, seed, fate); let step = run.next(); while (!step.done) step = run.next(); return step.value; };
+  const read = () => { const run = H.readingBook(sky, seed, fate); let step = run['next'](); while (!step.done) step = run['next'](); return step.value; };
   const first = read();
   ok(first === read(), '7: who asks again is handed the very same book');
   ok(told(first) === told(B.bookOf(H.bookInput(sky.systems, sky.portrait.field, seed, fate))), '7: and it is the rule\'s');
   const { making } = K.at('cyclical/sparkle-hookup');
   const sparkle = making(sky, seed, 420, fate);
   let pieces = 0;
-  for (; pieces < 5 && !sparkle.next().done; pieces += 1);
+  for (; pieces < 5 && !sparkle['next']().done; pieces += 1);
   ok(first === read(), '7: and the sparkle asked for it too, and wrote no other');
   ok(first.lines.some((l) => l.what === 'BORN'), '7: it is a book of something');
 }

@@ -148,7 +148,7 @@ ok(galaxies.map((g) => g.kind[0]).join('') === 'sssssggddd', `0: the ten galaxie
       going = false;
       runs.forEach((r, i) => {
         for (let k = 0; k < size + (i % 3) && r.book === null; k += 1) {
-          const step = r.run.next();
+          const step = r.run['next']();
           if (step.done) r.book = step.value;
           else r.pauses += 1;
         }
