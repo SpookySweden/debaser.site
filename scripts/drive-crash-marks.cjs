@@ -10,6 +10,7 @@
  * Pictures: I:\DEBASER\sessions\handovers\crash-marks-page-1-red-hover.png, -2-red-click.png, -3-purple-hover.png (and in Temp/browse).
  * Nothing reaches the live database.
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');

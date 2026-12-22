@@ -285,7 +285,7 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
         <button type="button" className={shelf ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => onShelf(!shelf)} aria-expanded={shelf} data-sandbox-key="scenes" data-explain="SAVES THE UNIVERSE AS IT IS NOW UNDER A NAME, AND BRINGS BACK THE ONES YOU SAVED BEFORE">
           [ SCENES ]
         </button>
-        <button type="button" className={key ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => setKey(!key)} aria-expanded={key} data-sandbox-key="key" data-explain="A KEY TO THE MAP'S MARKS: THE THREE KINDS, THE COLOURS FROM FRESH TO SPENT, AND THE RINGS">
+        <button type="button" className={key ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => setKey(!key)} aria-expanded={key} data-sandbox-key="key" data-explain="A KEY TO THE MAP'S MARKS: THE THREE KINDS, THE COLOURS FROM FRESH TO SPENT, AND THE MARKS ROUND A GALAXY">
           [ KEY ]
         </button>
         <button type="button" className={PLATE_ON_BLACK} onClick={() => fireBackdropAction('cyclical', 'survey')} data-sandbox-key="survey" data-explain="SHOWS THE WHOLE UNIVERSE AT ONCE; AGAIN, AND YOU ARE BACK EXACTLY WHERE YOU WERE. THE W KEY DOES IT TOO">

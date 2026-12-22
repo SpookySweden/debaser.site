@@ -50,6 +50,7 @@
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const path = require('node:path');
@@ -769,8 +770,11 @@ const rolledOut = (state, values, env, most = 80) => {
   O.AROUND.from = 2;
   // (NIGHT SKY: OMEGA tells its galaxy the universe's hour as it draws it, for how dark the sky is: the plain one is told the same.)
   const { farSky } = require(path.join(OUT, 'starfieldplus/galaxy.js'));
+  // (And what its map has alight at that hour, `nightmap.ts`: the same.)
   let hour;
   Object.defineProperty(farSky, 'hour', { configurable: true, enumerable: true, get: () => hour, set: (now) => { if (now !== undefined) hour = now; } });
+  const map = {};
+  for (const told of ['near', 'share']) Object.defineProperty(farSky, told, { configurable: true, enumerable: true, get: () => map[told], set: (now) => { if (now !== undefined) map[told] = now; } });
   const through = play(
     (e) => engine.step(state, v, e),
     (px, e) => engine.render(state, v, px, palette, e),
@@ -794,7 +798,8 @@ const rolledOut = (state, values, env, most = 80) => {
     () => plain,
   );
   ok(hour > 0 && hour < 1, `the galaxy was told the hour (${hour})`);
-  Object.defineProperty(farSky, 'hour', { value: undefined, configurable: true, enumerable: true, writable: true });
+  ok(Array.isArray(map.near) && map.share > 0 && map.share <= 1, `and what the map has alight (${map.near?.length}, ${map.share})`);
+  for (const told of ['hour', 'near', 'share']) Object.defineProperty(farSky, told, { value: undefined, configurable: true, enumerable: true, writable: true });
   O.AROUND.from = from;
   ok(state.rung === 'galaxy', 'still inside after the script (ESC at a visit, not past the open sky)');
   assert.deepEqual(through, own, 'every picture, reading and hover answer through OMEGA is a plain STARFIELDPLUS\'s own');

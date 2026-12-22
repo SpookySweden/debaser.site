@@ -36,7 +36,7 @@ const PLANTS = {
   'motion off nobody is put out': [DIVE, "if (env.still === true && state.rung === 'galaxy' && goneNow(state, values) !== null) {", "if (false) {"],
   'a door into HOME once it is gone': [DIVE, '  if (goneAt(lifeOf(cosmos, dot), { n: cosmos.n, f: cosmos.rails.f })) return;\n', ''],
   'a knob moved lays the end over the picture': [DIVE, 'if (!state.dark && (phase.own', 'if ((phase.own'],
-  'the new web seen off to one side': [DIVE, 'root.camTo = h < 0 ? { ...HOME_CAM } :', 'root.camTo = h < 0 ? { ...root.camTo, z: 1 } :'],
+  'the new web seen off to one side': [DIVE, 'root.camTo = h < 0 ? openCam(spreadAt(rails.f)) :', 'root.camTo = h < 0 ? { ...root.camTo, z: 1 } :'],
 };
 const names = Object.keys(PLANTS);
 const planted = process.env.WAY_OUT_PLANT;
@@ -106,6 +106,8 @@ const dot = spirals[0];
 const taken = cycle.swallow[dot];
 const overHole = (state, id) => { const at0 = holeOf(state, id); const c = state.cosmos.root.cam; return at0 !== null && Math.hypot(c.x - at0.x, c.y - at0.y) * w * c.z < 3; };
 
+/** The whole web in view, however far its galaxies are spread now, as OMEGA opens (`openCam`). */
+const whole = (state) => { const c = state.cosmos.root.cam; const z = 1 / at('cyclical/cosmology').spreadAt(state.cosmos.rails.f); return Math.abs(c.z / z - 1) < 0.01 && c.x === S.HOME_CAM.x && c.y === S.HOME_CAM.y && state.cosmos.root.roamed === false; };
 /* 1. Its hole takes it. */
 {
   const state = inside(dot, taken - 0.004);
@@ -195,11 +197,10 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
   }
   ok(seen === 0, `${who}: no picture of a galaxy that is gone (${seen})`);
   ok(state.rung === 'cosmos' && draw(state) > 0, `${who}: out on the web`);
-  ok(state.cosmos.root.cam.z === 1 && state.cosmos.root.cam.x === S.HOME_CAM.x && !state.cosmos.root.roamed, `${who}: with the whole web in view`);
+  ok(whole(state), `${who}: with the whole web in view`);
 }
 /* 8. The end is seen whole. */
 {
-  const whole = (state) => { const c = state.cosmos.root.cam; return c.z === 1 && c.x === S.HOME_CAM.x && c.y === S.HOME_CAM.y && state.cosmos.root.roamed === false; };
   const engine = at('starfieldplus/sim').starfieldplusEngine;
   const real = engine.render;
   let drawn = 0;
@@ -291,8 +292,11 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
   E.action(state, 'left', values, still);
   ok(state.rung === 'cosmos' && !state.dark && draw(state, still) > 0 && overHole(state, idOf(dot)), 'motion off: the next still is the web over its hole');
 }
-/* 6. HOME, by whichever dot. */
+/* 6. HOME, by whichever dot (switched off on the site, `home-switch.ts`: held here with it on). */
 {
+  at('cyclical/home-switch').HOME.on = true;
+  const cycle = R.makeCycle(0, N, { detail: 'high' });
+  const idOf = (dot) => cycle.holes[cycle.owner[dot]].id;
   const own = S.homeDotOf(cycle);
   const doors = [];
   for (let i = 0; i < cycle.matter.n; i += 1) if (i !== own && GAL.galaxySeed(0, N, cycle.matter, i) === GAL.HOME_SEED) doors.push(i);

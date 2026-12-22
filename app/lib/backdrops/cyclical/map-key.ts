@@ -1,3 +1,5 @@
+import { HOME } from './home-switch';
+
 /**
  * A KEY TO THE MARKS (Luke, 12-12, "build all five", map idea 4): `[ KEY ]` on SANDBOX's strip opens a small card saying what
  * the universe map's marks mean. PORTABLE: this is the card's content only (pure, no clock, no browser); `MapKey.tsx` draws it,
@@ -18,9 +20,10 @@ export const KINDS: readonly KeyRow[] = [
   { id: 'giant', word: 'GIANT', says: 'THE BIGGEST, WITH A HEAVY HEART', sample: 'kind', size: 3 },
 ];
 
+const HOME_ROW: KeyRow = { id: 'home', word: 'HOME', says: 'YOUR GALAXY: TWO DOTTED RINGS AND ITS NAME', sample: 'ring', size: 2 };
 /** The marks that sit round a galaxy and in it. The ANCHOR ring and the UNCHARTED hatch are added by GALAXY MEANING M9 when the map draws them. */
 export const MARKS: readonly KeyRow[] = [
-  { id: 'home', word: 'HOME', says: 'YOUR GALAXY: TWO DOTTED RINGS AND ITS NAME', sample: 'ring', size: 2 },
+  ...(HOME.on ? [HOME_ROW] : []),
   { id: 'visited', word: 'BEEN THERE', says: 'FOUR FAINT CORNER TICKS', sample: 'ticks' },
   { id: 'hole', word: 'BLACK HOLE', says: 'A DARK DISC THAT TAKES WHAT COMES NEAR', sample: 'disc' },
 ];

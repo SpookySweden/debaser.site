@@ -26,6 +26,7 @@
  * falls are dealt), the count of differing lines reported. Each event draws from its own stream (`fated.ts`), so one dealt
  * differently there never reshuffles the rest.
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
