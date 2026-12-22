@@ -307,7 +307,7 @@ const PARTS = {
     check(at.on && at.card && say(at) === card && (await page.locator('[data-row-more]').count()) === 0, `Esc shuts them and is back on the card (${say(at)})`);
     // BACK as most televisions send it: a page back.
     await press(page, 'Enter', 300);
-    await page.goBack();
+    await page.goBack({ waitUntil: 'commit' });
     await page.waitForTimeout(200);
     at = await now(page);
     check(at.on && at.card && say(at) === card, `BACK (a page back) does the same (${say(at)})`);
@@ -323,7 +323,7 @@ const PARTS = {
     await press(page, 'ArrowRight');
     const second = await page.evaluate(() => (document.activeElement.closest('[data-popout-window]') === null ? 'out of it' : document.activeElement.textContent));
     check(opened && /PLAY/.test(first) && second !== first && second !== 'out of it', `DETAILS opens, and the arrows go among its keys (${first} / ${second})`);
-    await page.goBack();
+    await page.goBack({ waitUntil: 'commit' });
     const shut = await until(page, () => document.querySelector('[data-popout-window]') === null);
     await page.waitForTimeout(200);
     at = await now(page);
@@ -349,7 +349,7 @@ const PARTS = {
     check(at.on && at.card, `a remote's own BACK key goes to the card (${say(at)})`);
     const address = page.url();
     await page.waitForTimeout(500);
-    await page.goBack();
+    await page.goBack({ waitUntil: 'commit' });
     await page.waitForTimeout(300);
     at = await now(page);
     check(!at.on && !at.nowhere && page.url() === address, `BACK on the card leaves TV MODE, not the page (${new URL(page.url()).pathname}, ${say(at)})`);
@@ -360,7 +360,7 @@ const PARTS = {
     await press(page, 'ArrowDown');
     let at = await press(page, 'ArrowRight');
     const was = at.title;
-    await page.reload({ timeout: 60_000 });
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 });
     let back = await until(page, (title) => document.documentElement.hasAttribute('data-tv-mode') && document.activeElement?.closest('[data-shelf-row] > li, [data-shelf-billboard] li') !== null && title !== '', was);
     at = await now(page);
     check(back && at.card, `a reload: the rows arrive late and the focus is on a card, no key pressed (${say(at)})`);
@@ -372,9 +372,9 @@ const PARTS = {
     for (let n = 0; n < 6 && !/READ YOUR OWN BOOK/.test(at.words); n += 1) at = await press(page, n < 3 ? 'ArrowUp' : 'ArrowRight');
     for (let n = 0; n < 8 && !/READ YOUR OWN BOOK/.test(at.words); n += 1) at = await press(page, 'ArrowLeft');
     await page.keyboard.press('Enter');
-    await page.waitForURL(/\/read/, { timeout: 60_000 });
+    await page.waitForURL(/\/read/, { waitUntil: 'commit', timeout: 60_000 });
     check(await until(page, isOn, false), 'on another page nothing of it is left');
-    await page.goBack();
+    await page.goBack({ waitUntil: 'commit' });
     back = await until(page, () => document.documentElement.hasAttribute('data-tv-mode') && /READ YOUR OWN BOOK/.test(document.activeElement?.textContent ?? ''));
     await page.waitForTimeout(400);
     at = await now(page);
@@ -421,7 +421,7 @@ const PARTS = {
     check(/type=video/.test(address), `the address is the search's (${new URL(address).search})`);
     at = await press(page, 'ArrowDown');
     check(!at.nowhere && at.whole, `the arrows go on there (${say(at)})`);
-    await page.goBack();
+    await page.goBack({ waitUntil: 'commit' });
     await until(page, isOn, false);
     check(page.url() === address, `BACK leaves TV MODE and the search stays (${new URL(page.url()).search})`);
   },
@@ -438,7 +438,7 @@ const PARTS = {
     check(box.here === 'web-search' && box.value === 'doctor' && box.caret < 6, `the search box keeps its arrows (caret at ${box.caret} of 6)`);
     await page.keyboard.press('Escape');
     check((await now(page)).on && (await page.locator('#web-search').inputValue()) === '', 'and its Esc: the words clear, TV MODE stays');
-    await page.goBack();
+    await page.goBack({ waitUntil: 'commit' });
     await page.waitForTimeout(200);
     let at = await now(page);
     check(at.on && at.card, `BACK out of the box is the card again (${say(at)})`);
@@ -507,7 +507,7 @@ const PARTS = {
     await after("a remote's BACK key", await uncovered());
     await cover();
     await page.waitForTimeout(500);
-    await page.goBack();
+    await page.goBack({ waitUntil: 'commit' });
     await after('BACK as a page back', await uncovered());
     // The whole site fullscreen, as the installed app has it.
     await page.evaluate(() => document.documentElement.requestFullscreen());
@@ -518,7 +518,7 @@ const PARTS = {
     at = await press(page, 'Enter', 300);
     check(at.inKeys, `and OK opens the card's keys (${say(at)})`);
     await page.waitForTimeout(500);
-    await page.goBack();
+    await page.goBack({ waitUntil: 'commit' });
     await page.waitForTimeout(300);
     at = await now(page);
     check(at.on && at.card && say(at) === card && (await page.evaluate(() => document.fullscreenElement === document.documentElement)), `BACK goes to the card and the site stays fullscreen (${say(at)})`);
@@ -564,7 +564,7 @@ const offer = (kind) => async ({ page, check, shot }) => {
   await page.keyboard.press('Escape');
   await until(page, isOn, false);
   await page.locator('[data-tv-offer-no]').click();
-  await page.reload({ timeout: 60_000 });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 });
   await page.waitForFunction(ready, null, { timeout: 60_000 });
   await page.waitForTimeout(500);
   check((await page.locator('[data-tv-offer]').count()) === 0 && (await page.locator('[data-tv-mode-key]').count()) === 1, 'turned down, it stays away after a reload; the key is still there');
@@ -591,7 +591,7 @@ async function run(job, number) {
   try {
     await page.route((url) => url.hostname !== 'localhost', (route) => (route.request().resourceType() === 'image' ? route.fulfill({ status: 200, contentType: 'image/svg+xml', body: stand }).catch(() => {}) : route.abort().catch(() => {})));
     await page.addInitScript(seed, { signedIn, theme, backdrop, agent });
-    await page.goto(`${BASE}/media?view=shelves`, { timeout: 120_000 });
+    await page.goto(`${BASE}/media?view=shelves`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
     await page.waitForFunction(ready, null, { timeout: 90_000 });
     // The ranker settles once the reader's history has been read.
     await page.waitForTimeout(1200);
