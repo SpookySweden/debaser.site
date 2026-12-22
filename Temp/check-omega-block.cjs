@@ -129,14 +129,15 @@ part('exact', () => {
   ok(deep * 1920 < 0.001, `none leaves the cut (${(deep * 1920).toExponential(1)} of a pixel at most)`);
   ok(rule === 0, `each lights by the same rule (${rule} by another)`);
   ok(folds === 0, `and folds at the same time (${folds} at another)`);
-  // Which hole takes each, with every hole of the block pulling.
+  // Which hole takes each, with every hole of the block pulling. (A dot lives the life of its patch's galaxy, K1 ONE LIFE 2026-12-22: asked where that one stands, not the dot.)
+  const patches = R.patchRailsOf(cycle);
   const life = L.makeLife(cycle);
   const g = C.growthAt(C.STILL_FROM - R.LAG);
   for (const detail of ['high', 'medium', 'low']) {
     const shown = detail === 'high' ? cycle : R.makeCycle(0, 424, { detail });
     let taken = 0;
     for (let i = 0; i < shown.matter.n; i += 1) {
-      const [x, y] = onMap(i, g, shown.matter);
+      const [x, y] = onMap(R.lifePatchOf(R.patchAt(shown.matter.qx[i], shown.matter.qy[i])), g, patches);
       let [best, most] = [-1, -1];
       life.holes.forEach((hole, k) => {
         const pull = hole.pull / (near(hole.x + hole.px - x, W) ** 2 + near(hole.y + hole.py - y, H) ** 2 + near(hole.z + hole.pz, F.D) ** 2 + 1e-5);
