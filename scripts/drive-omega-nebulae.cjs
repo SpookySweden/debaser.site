@@ -4,7 +4,7 @@
  * from the helper thread (a second worker beside the sky's), sharpens, and changes while the page is left alone. Pictures kept; no page errors;
  * how long till the first cloud is there, and the longest the sky went without a picture meanwhile (no verdict on speed: a machine with no graphics card).
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs [--stars 30]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs [--stars 70]
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -87,11 +87,11 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
   const press = async (name) => { const W = '[data-dock-window="aquarium"]'; if ((await page.locator(W).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click()); await page.locator(`${W} [data-backdrop-knob="${name}"]`).waitFor({ state: 'attached', timeout: 30000 }); await page.evaluate((s) => document.querySelector(s).click(), `${W} [data-backdrop-knob="${name}"]`); await page.keyboard.press('Escape'); };
   // On from star to star, till one has a great cloud by it, or stands in one.
   let best = 0, found = 0;
-  for (let k = 0; k < Number(arg('--stars', 30)) && found < 2; k += 1) {
+  for (let k = 0; k < Number(arg('--stars', 70)) && found < 2; k += 1) {
     await press('next');
-    await sleep(6500);
+    await sleep(4800);
     v = await seen();
-    if (!(v?.most?.cells > 95)) continue;
+    if (!(v?.most?.cells > 80)) continue;
     found += 1;
     await page.mouse.move(WIDE / 2, TALL / 2);
     for (let n = 0; n < 6; n += 1) { await page.mouse.wheel(0, -100); await sleep(150); }

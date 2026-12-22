@@ -29,6 +29,20 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-marks.ts` | the small shapes the others use: a dot, a disc, a dotted ring | |
 | `draw-lists.ts` | the lists they share: the bodies in view, what can be picked | |
 
+## The clouds (NEBULAE, 2026-12-22)
+
+A galaxy's star-birth, dark and blue clouds are made and looked at on a helper thread; the page only looks up kept pictures. One switch: `NEBULAE.on`
+in `nebula/live.ts` (off, or with no helper thread: the old clouds of `nebulae.ts`, which still draws the dead suns' shells and the near wisps).
+
+| File | What it does |
+|---|---|
+| `starfieldplus/nebula/live.ts` | the page's side: which picture is shown of each cloud, how one takes another's place, what the helper is asked for |
+| `nebula/kept.ts` | a kept picture: painted by the helper, laid on the screen by the page |
+| `nebula/helper.ts`, `nebula.worker.ts`, `boot.ts` | the helper thread, its messages, where it starts |
+| `nebula/volume.ts`, `makers.ts`, `march.ts` | a cloud: its gas, when its suns' front reaches each place, its light; the kinds; what a line of sight goes through |
+| `cyclical/nebula-hookup.ts`, `nebula-deal.ts` | which clouds stand in a galaxy at this moment of the cycle |
+| `cyclical/gas-there.ts`, `sun-lives.ts` | what they are asked of: how much gas is where, which sun lives when (both stand-ins for now) |
+
 ## What moves
 
 | File | What it does | Whose next work is here |
