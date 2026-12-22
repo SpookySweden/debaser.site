@@ -1,0 +1,28 @@
+{
+ "counted": 1669,
+ "facts": "cda935736c1784cb",
+ "worlds": {
+  "s0p0 airless": "cff004424be8",
+  "s0p1m0 airless": "5936e9d4b760",
+  "s0p3m0 airless": "2fde3febe676",
+  "s1p1 ocean": "059adf9c3afd",
+  "s3p1 temperate": "9bd5d75a3997",
+  "s3p2m0 temperate": "5654fff77916",
+  "s4p1 metal": "873cf57741af",
+  "s4p3 ice": "9d71d2c6d30f",
+  "s5p0 desert": "d49c79f85273",
+  "s5p2 ice": "308cf2d47df7",
+  "s7p1 metal": "cf5ba8829abc",
+  "s8p0 temperate": "c40ada0cd86b",
+  "s9p0 ocean": "88be1cee50c4",
+  "s9p1 metal": "8cf3a770a2da",
+  "s10p2 ice": "d673fe653b89",
+  "s12p0 desert": "12e2d843a64e",
+  "s14p2 ocean": "cdce888f7735",
+  "s18p0 desert": "b4a617e7eaf4",
+  "s36p0 volcanic": "84739a878e33",
+  "s46p0 volcanic": "394e1009bfff",
+  "s47p0 volcanic": "4acd0b89a037",
+  "s318p1 metal": "ceaf4a35421e"
+ }
+}

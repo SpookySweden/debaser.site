@@ -1,0 +1,336 @@
+// EYE WORLDS (terrain/eye.ts; Luke, 2026-12-12: "EYE worlds (Recommended)"): a world with air that keeps one face to its sun is
+// burnt under it, green round the twilight line and ice behind. Files it reads and plants on (named in full so checks:changed
+// picks it up): app/lib/backdrops/starfieldplus/terrain/eye.ts, planet.ts, biome.ts, tiles.ts, globe.ts, hue.ts, climate.ts,
+// turns.ts, bodies.ts, app/lib/backdrops/cyclical/home-arrival.ts.
+//   AIMED   every plant's target text is still in its file, once
+//   WHICH   the locked rocky worlds with air are EYE worlds, all of them and no other (6 of the universe's 1675 bodies), and the
+//           same world made twice is the same world
+//   OTHERS  no world of another kind changed: every one's first facts, and the ground, climate, tiles and two drawn frames of
+//           three worlds of each kind, are the ones main had before EYE worlds (pinned from main's source at d38a58d8)
+//   SUN     the eye is under its sun, seen from the ground's own frame: at TIME forwards, stopped and backwards, near and far on
+//           its orbit, within a hundredth of a degree
+//   RINGS   on every EYE world: the middle is burnt rock, sand and pans with no water at all; the ring's land is mostly green; the
+//           back is ice, snow, cold rock and frozen sea
+//   RIVERS  rivers run in the ring; none crosses the burnt middle
+//   WHOLE   where the seas dry away the height has no step, and the slope said is the height's own wherever it was before the drying
+//   SAME    a place is the same ring from orbit to the ground
+//   CLOUDS  the clouds stand over the ring, and it is nearly clear under the sun
+//   GREEN   the hue rule never tints the ring
+//   EDIT    set turning by hand its eye closes (belts and poles on the same land); RESET gives the very same world back
+//   WORDS   the hover line calls it an EYE WORLD, and no other world
+// Run: npm run checks -- --names check-terrain-eye.cjs   (or: node Temp/check-terrain-eye.cjs; --plants runs every plant)
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+
+const SF = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus');
+const HOME = path.join(SF, '..', 'cyclical', 'home-arrival.ts');
+const at = (f) => (f === 'home-arrival.ts' ? HOME : path.join(SF, f));
+const PLANTS = [
+  { n: 1, red: 'WHICH', file: 'terrain/planet.ts', from: "if (body.locked === true) return 'eye';", to: "if (body.locked === true && roll < 0.5) return 'eye';" },
+  { n: 2, red: 'OTHERS', file: 'terrain/planet.ts', from: "const eye = w.kind === 'eye';", to: "const eye = w.kind === 'eye' || w.kind === 'temperate';" },
+  { n: 3, red: 'SUN', file: 'turns.ts', from: 'if (body.locked !== true) return body.spin * clock;', to: 'return body.spin * clock;' },
+  { n: 4, red: 'RINGS', file: 'terrain/eye.ts', from: 'export const eyeMu = (x: number): number => -x;', to: 'export const eyeMu = (x: number): number => x;' },
+  { n: 5, red: 'RIVERS', file: 'terrain/tiles.ts', from: "if (RO.lake > 0.5 && w.kind === 'eye' && SCORCHED.has(t.biome[k])) {", to: 'if (false) {' },
+  { n: 6, red: 'WHOLE', file: 'terrain/planet.ts', from: 'gx = gx * DRY[0] - DRY[1] * bend;', to: 'gx = gx * DRY[0];' },
+  { n: 7, red: 'CLOUDS', file: 'terrain/globe.ts', from: 'v.weather !== null && isEyed(w) ? eyeSky(v.weather) : v.weather', to: 'v.weather' },
+  { n: 8, red: 'GREEN', file: 'terrain/hue.ts', from: "field = w.kind === 'eye' ? 'eye' : 'angle';", to: "field = 'angle';" },
+  { n: 9, red: 'EDIT', file: 'terrain/globe.ts', from: 'eye ? { ...first, spin, axis, locked }', to: 'eye ? { ...first, spin, axis }' },
+  { n: 10, red: 'WORDS', file: 'home-arrival.ts', from: "...(p.kind === 'eye' ? { eye: true as const } : {})", to: '' },
+];
+const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
+
+if (process.argv.includes('--plants')) {
+  // (Four at a time: each is its own run of this file.)
+  const list = [...PLANTS];
+  let bad = 0;
+  const one = async () => {
+    for (let p = list.shift(); p !== undefined; p = list.shift()) {
+      const out = await new Promise((done) => {
+        let text = '';
+        const c = spawn(process.execPath, [__filename], { env: { ...process.env, EYE_PLANT: String(p.n) } });
+        c.stdout.on('data', (d) => (text += d));
+        c.stderr.on('data', (d) => (text += d));
+        c.on('close', () => done(text));
+      });
+      const red = out.split('\n').filter((l) => l.startsWith('FAIL')).map((l) => l.split(/\s+/)[1]);
+      const ok = red.includes(p.red);
+      if (!ok) bad += 1;
+      console.log(`PLANT ${p.n} (${p.red}): ${ok ? 'red as wanted' : 'NOT RED'} [${red.join(' ')}]${ok ? '' : `\n${out.slice(-600)}`}`);
+    }
+  };
+  Promise.all([one(), one(), one(), one()]).then(() => {
+    console.log(bad === 0 ? 'every plant turned its claim red' : `${bad} plant(s) not red`);
+    process.exit(bad === 0 ? 0 : 1);
+  });
+  return;
+}
+
+let failed = 0;
+/** A plant's run asks only the claim it must turn red. */
+const ask = (...names) => process.env.EYE_PLANT === undefined || names.includes(PLANTS.find((p) => p.n === Number(process.env.EYE_PLANT)).red);
+const claim = (name, ok, text) => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(7)} ${text}`);
+  if (!ok) failed += 1;
+};
+{
+  const lost = PLANTS.filter((p) => read(p.file).split(p.from).length !== 2).map((p) => p.n);
+  claim('AIMED', lost.length === 0, `each of ${PLANTS.length} plants finds its place once${lost.length ? ` (lost: ${lost})` : ''}`);
+}
+const { makeLoader } = require('./terrain-bake2/loader.cjs');
+const overrides = {};
+const plant = PLANTS.find((p) => p.n === Number(process.env.EYE_PLANT ?? 0));
+if (plant !== undefined) {
+  const f = path.join(os.tmpdir(), `eye-plant-${process.pid}.ts`);
+  fs.writeFileSync(f, read(plant.file).replace(plant.from, () => plant.to));
+  process.on('exit', () => fs.rmSync(f, { force: true }));
+  overrides[at(plant.file)] = f;
+}
+const load = makeLoader(overrides);
+const T = load(at('terrain/index.ts'));
+const TL = load(at('terrain/tiles.ts'));
+const EY = load(at('terrain/eye.ts'));
+const HU = load(at('terrain/hue.ts'));
+const U = load(at('universe.ts'));
+const L = load(at('layers.ts'));
+const TU = load(at('turns.ts'));
+const HA = load(HOME);
+const P = load(at('terrain/planet.ts'));
+TL.bakeHand.start = null;
+const B = T.BIOME;
+const NAMES = T.BIOME_NAMES;
+const systems = U.makeUniverse();
+const list = L.bodiesOf(systems);
+
+/* ------------------------------------------------------------------ WHICH */
+const eyes = [];
+let wrong = 0;
+let bodies = 0;
+for (const e of list) for (const b of e.bodies) {
+  bodies += 1;
+  const q = P.worldBasics(b, e.suns[0]);
+  const should = b.locked === true && b.kind === 'rocky' && b.air > 0;
+  if ((q.kind === 'eye') !== should) wrong += 1;
+  if (q.kind === 'eye') eyes.push({ b, sun: e.suns[0], w: T.makeWorld(b, e.suns[0]), again: T.makeWorld(b, e.suns[0]) });
+}
+const PTS = T.fibonacci(6000);
+const placeAt = (n) => [PTS[n * 3], PTS[n * 3 + 1], PTS[n * 3 + 2]];
+const biomeOf = (w, [x, y, z], fp = 0.004) => {
+  T.sample(w, x, y, z, T.BIOME_FOOTPRINT, true);
+  const s = T.slopeOfOut();
+  const h = T.sample(w, x, y, z, fp, true);
+  return [T.biomeAt(w, x, y, z, h, s, 0.5), h];
+};
+let twice = 0;
+for (const { w, again } of eyes) for (let n = 0; n < 6000; n += 37) if (biomeOf(w, placeAt(n)).join() !== biomeOf(again, placeAt(n)).join()) twice += 1;
+claim('WHICH', wrong === 0 && eyes.length === 6 && twice === 0, `${eyes.length} EYE worlds of ${bodies} bodies (${eyes.map((e) => e.b.id).join(' ')}), ${wrong} wrongly named, ${twice} places differ on a second making`);
+
+/* ------------------------------------------------------------------ OTHERS */
+if (ask('OTHERS')) {
+  const pinned = JSON.parse(fs.readFileSync(path.join(__dirname, 'terrain-eye-others.json'), 'utf8'));
+  const now = require('./eye-digest.cjs').digest(undefined, 3, load);
+  const off = Object.keys({ ...pinned.worlds, ...now.worlds }).filter((k) => pinned.worlds[k] !== now.worlds[k]);
+  claim('OTHERS', off.length === 0 && now.facts === pinned.facts && now.counted === pinned.counted, `${now.counted} other bodies' facts ${now.facts === pinned.facts ? 'as they were' : 'MOVED'}, ${Object.keys(now.worlds).length} worlds' ground, tiles and frames as they were${off.length ? ` but for ${off.join(', ')} (another ground change meant? pin again: node Temp/eye-digest.cjs > Temp/terrain-eye-others.json)` : ''}`);
+}
+
+/* ------------------------------------------------------------------ SUN */
+if (ask('SUN')) {
+  const FACE = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
+  const M = new Float64Array(9);
+  const o = { x: 0, y: 0, z: 0 };
+  let worst = 0;
+  let spread = 0;
+  for (const { b } of eyes) {
+    const orbit = systems[b.system].planets[b.planet];
+    let [near, far] = [Infinity, 0];
+    for (const t of [0, 0, 1.7, 40, 41, 40, 39, 12345.6, 9e5, -3, -777.7]) {
+      TU.planetFrame(M, 0, systems, b.system, b.planet, t, t, FACE);
+      U.placeOnOrbit(orbit, t, o);
+      const d = Math.hypot(o.x, o.y, o.z);
+      [near, far] = [Math.min(near, d), Math.max(far, d)];
+      // Toward its sun, in the facing frame (y down), brought to the ground's own: the eye is where x is -1.
+      const s = [-o.x / d, o.y / d, -o.z / d];
+      const g = [0, 3, 6].map((r) => M[r] * s[0] + M[r + 1] * s[1] + M[r + 2] * s[2]);
+      worst = Math.max(worst, (Math.atan2(Math.hypot(g[1], g[2]), -g[0]) * 180) / Math.PI);
+    }
+    spread = Math.max(spread, far / near);
+  }
+  claim('SUN', worst < 0.01, `the eye is ${worst.toFixed(5)} degrees from under its sun at worst (orbits stretched up to ${spread.toFixed(2)} to 1)`);
+}
+
+/* ------------------------------------------------------------------ RINGS, SAME */
+// (COLD_DESERT: the bare tops of the middle's high mountains.)
+const BURNT = new Set([B.BASALT, B.SALT, B.DUNES, B.HOT_DESERT, B.ROCK, B.COLD_DESERT]);
+const GREEN = new Set([B.GRASS, B.SAVANNA, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND]);
+const COLD = new Set([B.ICE, B.SNOW, B.SEA_ICE, B.ROCK, B.COLD_DESERT, B.TUNDRA]);
+if (ask('RINGS', 'SAME')) {
+  const worst = { hot: 1, green: 1, cold: 1, same: 1 };
+  let wet = 0;
+  const said = [];
+  for (const { b, w } of eyes) {
+    const c = { hot: [0, 0], green: [0, 0], cold: [0, 0], same: [0, 0] };
+    for (let n = 0; n < 6000; n += 3) {
+      const p = placeAt(n);
+      const mu = -p[0];
+      const [biome] = biomeOf(w, p);
+      const add = (k, yes) => { c[k][0] += yes ? 1 : 0; c[k][1] += 1; };
+      if (mu > 0.75) { add('hot', BURNT.has(biome)); if (T.isSea(biome)) wet += 1; }
+      if (mu > 0.24 && mu < 0.44 && !T.isSea(biome)) add('green', GREEN.has(biome));
+      if (mu < -0.25) add('cold', COLD.has(biome));
+      if (n % 33 === 0) add('same', biomeOf(w, p, 0.00005)[0] === biome);
+    }
+    const share = Object.fromEntries(Object.entries(c).map(([k, [a, all]]) => [k, a / all]));
+    for (const k of Object.keys(worst)) worst[k] = Math.min(worst[k], share[k]);
+    said.push(`${b.id} ${['hot', 'green', 'cold'].map((k) => Math.round(share[k] * 100)).join('/')}`);
+  }
+  claim('RINGS', wet === 0 && worst.hot > 0.97 && worst.green > 0.6 && worst.cold > 0.97, `burnt / green / cold, % of each ring: ${said.join(', ')}; ${wet} places of water under the sun`);
+  claim('SAME', worst.same > 0.9, `the same ground from orbit and from the ground at ${Math.round(worst.same * 100)}% of places or more`);
+}
+
+/* ------------------------------------------------------------------ RIVERS */
+if (ask('RIVERS')) {
+  let ring = 0;
+  let burnt = 0;
+  let looked = 0;
+  for (const { w } of eyes) {
+    const wt = T.makeWorldTiles(w, true);
+    const spots = [];
+    for (let n = 0; n < 6000; n += 1) {
+      const p = placeAt(n);
+      const mu = -p[0];
+      if ((mu > 0.8 && n % 3 === 0) || (mu > 0.2 && mu < 0.46 && n % 6 === 0)) spots.push(p);
+    }
+    for (const p of spots) {
+      T.faceOf(p[0], p[1], p[2]);
+      const [face, a, b] = T.FA;
+      const level = 3;
+      let t = null;
+      for (let n = 0; n < 20; n += 1) { t = T.finest(wt, face, a, b, level, 1); if (t.level >= level) break; T.bakeSome(wt, 0, 1e9, () => 0, 1); }
+      t.seenBy ??= true;
+    }
+    const walk = (t) => {
+      if (t.level === 3) for (let k = 0; k < t.biome.length; k += 1) {
+        const P3 = new Float64Array(3);
+        const n = T.TILE - 1;
+        T.facePoint(t.face, t.a0 + ((k % T.TILE) / n) * t.side, t.b0 + (Math.floor(k / T.TILE) / n) * t.side, P3);
+        const mu = -P3[0];
+        const river = t.biome[k] === B.SHELF && T.sample(w, P3[0], P3[1], P3[2], 0.01, false) > 0.004;
+        looked += 1;
+        if (river && mu > 0.8) burnt += 1;
+        if (river && mu > 0.2 && mu < 0.46) ring += 1;
+      }
+      for (const c of t.children) if (c !== null) walk(c);
+    };
+    for (const r of wt.roots) walk(r);
+  }
+  claim('RIVERS', ring > 200 && burnt === 0, `${ring} cells of river and lake in the rings, ${burnt} in the burnt middles, of ${looked} looked at`);
+}
+
+/* ------------------------------------------------------------------ WHOLE */
+if (ask('WHOLE')) {
+  // The drying alone, as one function of height and sun; then the planet's own slope against its height (the noise ground, no planes).
+  let step = 0;
+  for (let mu = -1; mu <= 1; mu += 0.01) for (let l = -1.2; l < 1; l += 0.002) step = Math.max(step, Math.abs(EY.dryMiddle(l + 0.002, mu) - EY.dryMiddle(l, mu)), Math.abs(EY.dryMiddle(l, mu + 0.002) - EY.dryMiddle(l, mu)));
+  let off = 0;
+  let count = 0;
+  // (Its erosion off: that layer's slope is held still on every world, planet.ts, and would hide what is asked here.)
+  const w = { ...eyes[0].w, eight: false, erosion: 0 };
+  const undried = { ...w, kind: 'temperate' };
+  let gate = 0;
+  for (let n = 0; n < 6000; n += 1) {
+    const p = placeAt(n);
+    const mu = -p[0];
+    if (mu < 0.44 || mu > 0.66) continue;
+    // (Along the ground, away from the sun: the way the drying changes.)
+    const d = [1 - p[0] * p[0], -p[0] * p[1], -p[0] * p[2]];
+    const dl = Math.hypot(...d);
+    const u = d.map((v) => v / dl);
+    const astray = (one) => {
+      T.sample(one, p[0], p[1], p[2], 0.05, true);
+      const said = T.OUT[1] * u[0] + T.OUT[2] * u[1] + T.OUT[3] * u[2];
+      const go = (s) => { const q = p.map((v, i) => v + u[i] * s); const l = Math.hypot(...q); return T.sample(one, q[0] / l, q[1] / l, q[2] / l, 0.05, false); };
+      const real = (go(1e-5) - go(-1e-5)) / 2e-5;
+      return Math.abs(real - said) > 0.004 + 0.06 * Math.abs(real);
+    };
+    if (T.sample(w, p[0], p[1], p[2], 0.05, false) < 0.0005) continue;
+    count += 1;
+    const before = astray(undried);
+    if (before) gate += 1;
+    else if (astray(w)) off += 1;
+  }
+  claim('WHOLE', step < 0.02 && count > 100 && off <= 2, `no step over ${step.toFixed(4)} as the seas dry; of ${count} places there, the drying puts the slope wrong at ${off} (${gate} were rough before it)`);
+}
+
+/* ------------------------------------------------------------------ CLOUDS */
+if (ask('CLOUDS')) {
+  // Drawn: the same world with a sky wholly of cloud, and with none, from over the middle and over the ring.
+  const E = load(path.join(SF, '..', 'engine.ts'));
+  const themes = load(path.join(SF, '..', '..', 'ui', 'themes.ts'));
+  const palette = {};
+  for (const [name, hex] of Object.entries(themes.DYES)) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
+  const full = { rows: 16, cols: 32, sunAt: Math.PI, cloud: new Float32Array(512).fill(0.8), storm: new Float32Array(512) };
+  const ts = Object.assign(T.makeTerrainState(), { riversOff: true });
+  const shot = (weather) => {
+    const px = new Uint32Array(120 * 120);
+    // (Looking along +x from the sun: the middle of the disc is right under it. Rows: the planet's axes in the facing frame.)
+    for (let n = 0; n < 40; n += 1) { px.fill(0); if (T.terrainDraw(ts, eyes[0].w, px, 120, 120, { cx: 60, cy: 60, r: 54, away: 60, lx: 0, ly: 0, lz: -1, spin: 0, tilt: 0, frame: [0, 0, 1, 0, -1, 0, 1, 0, 0], colour: palette.coral, sun: palette.white, airHeight: 0.04, palette, clock: 50, manmade: false, weather, bakeMs: 1e6 }).wanted === 0) break; }
+    return px;
+  };
+  const [clear, cloudy] = [shot(null), shot(full)];
+  const n = { middle: [0, 0], ring: [0, 0] };
+  for (let y = 0; y < 120; y += 1) for (let x = 0; x < 120; x += 1) {
+    const rr = Math.hypot(x + 0.5 - 60, y + 0.5 - 60) / 54;
+    const mu = rr < 1 ? Math.sqrt(1 - rr * rr) : -1;
+    const k = mu > 0.75 ? 'middle' : mu > 0.18 && mu < 0.45 ? 'ring' : null;
+    if (k === null) continue;
+    n[k][1] += 1;
+    if (clear[y * 120 + x] !== cloudy[y * 120 + x]) n[k][0] += 1;
+  }
+  const [m, r] = [n.middle[0] / n.middle[1], n.ring[0] / n.ring[1]];
+  claim('CLOUDS', r > 0.25 && m < 0.05, `under one same cloudy climate, cloud over ${Math.round(r * 100)}% of the ring and ${Math.round(m * 100)}% of the middle`);
+}
+
+/* ------------------------------------------------------------------ GREEN, EDIT, WORDS */
+{
+  const most = Math.max(...eyes.map(({ w }) => HU.shareAt(HU.hueOf(w), 0.2, 0.45)));
+  const graded = eyes.filter(({ w }) => HU.hueOf(w).look === 'graded').length;
+  const middle = Math.min(...eyes.filter(({ w }) => HU.hueOf(w).look === 'graded').map(({ w }) => HU.shareAt(HU.hueOf(w), 0.2, 0.9)));
+  claim('GREEN', most === 0 && graded > 0 && middle === 1, `none of the ring takes the world's own colour, the middle of ${graded} all of it`);
+}
+{
+  const { b } = eyes[1];
+  const ts = T.makeTerrainState();
+  let now = 0;
+  ts.timeNow = () => now;
+  ts.riversOff = true;
+  const get = () => {
+    let w = null;
+    for (let n = 0; n < 4; n += 1) { w = T.terrainWorld(ts, systems, b.system, b.planet); now += 400; for (let k = 0; ts.retune !== undefined && k < 1e5; k += 1) if (ts.retune.steps.next().done) ts.retune = undefined; }
+    return w;
+  };
+  const first = get();
+  const pole = [0.02, Math.sqrt(1 - 0.0008), 0.02];
+  const noon = [-1, 0, 0];
+  const heat = (w, p) => { T.climateAt(w, p[0], p[1], p[2], 0.01); return T.CLIMATE[0]; };
+  const was = [heat(first, noon), heat(first, [1, 0, 0])];
+  // (Its very own rate and lean, only no longer held: the hardest case.)
+  TU.setTurning(systems, b.system, b.planet, b.spin, b.axis);
+  const turned = get();
+  const open = EY.isEyed(first) && !EY.isEyed(turned);
+  const evened = Math.abs(heat(turned, noon) - heat(turned, [1, 0, 0]));
+  let land = 0;
+  for (let n = 0; n < 6000; n += 23) if (T.sample(first, ...placeAt(n), 0.01, false) !== T.sample(turned, ...placeAt(n), 0.01, false)) land += 1;
+  const poles = heat(turned, noon) - heat(turned, pole);
+  TU.resetTurning(systems, b.system);
+  const back = get();
+  claim('EDIT', open && was[0] - was[1] > 80 && evened < 35 && poles > 10 && land === 0 && back === first, `day and night sides ${Math.round(was[0] - was[1])} degrees apart, ${Math.round(evened)} once it turns, its poles ${Math.round(poles)} colder, ${land} heights moved; RESET: ${back === first ? 'the very same world' : 'ANOTHER world'}`);
+}
+{
+  const line = (kind) => HA.worldLine(HA.homeWorldFacts({ seed: 5, light: 1.4, kind, water: 0.3, thick: 0.5 }), true);
+  const others = ['temperate', 'ocean', 'desert', 'ice', 'volcanic', 'metal', 'airless'].filter((k) => /EYE/.test(line(k)));
+  claim('WORDS', /^AN EYE WORLD/.test(line('eye')) && others.length === 0, `"${line('eye')}"; no other kind says it`);
+}
+void NAMES;
+console.log(failed === 0 ? 'check-terrain-eye: all claims held' : `check-terrain-eye: ${failed} claim(s) failed`);
+process.exit(failed === 0 ? 0 : 1);

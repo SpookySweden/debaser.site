@@ -231,7 +231,7 @@ export const warmLight = (light: number): boolean => light >= 0.35;
 
 /** The one line about a world, at the bottom while the pointer is near it: `A WARM ONE. WATER UNDER ITS CLOUD. IT WILL GREEN BY 160.0 MILLION YEARS.` */
 export function worldLine(w: HoverFacts, warm: boolean): string {
-  const parts = [w.eye === true ? 'AN EYE WORLD: ONE FACE TO ITS SUN FOR EVER, GREEN WHERE DAY MEETS NIGHT.' : warm ? 'A WARM ONE.' : 'A COLD ONE.'];
+  const parts = [w.eye === true ? 'AN EYE WORLD: ONE FACE ALWAYS TO ITS SUN.' : warm ? 'A WARM ONE.' : 'A COLD ONE.'];
   if (w.water > 0) parts.push(w.thick ? 'WATER UNDER ITS CLOUD.' : 'WATER, AND THIN AIR.');
   else parts.push(w.thick ? 'DRY, UNDER CLOUD.' : 'DRY AND BARE.');
   const at = greenAt(w);
