@@ -4188,24 +4188,81 @@ html[data-theme='signal'] .title-line {
   color: var(--color-ink);
   text-align: center;
 }
+/* The edges of a bar (Luke, 2026-12-22: "wider edges to grab"): a floating bar's straddle its border, 16 px across; a docked bar's lie just inside
+   it, 10 px across, in a margin the docked bar keeps free for them (the bar is then at the window's edge, or against the other bar). Pointing at one, or the keyboard on it, tints it and draws a
+   line of the ink along the bar's edge, so it is plain where it will catch. Pulled in, a docked bar's edge floats the bar at the new width. */
 .bars-resize {
   position: absolute;
   top: 0;
   bottom: 0;
   z-index: var(--z-index-panel-stuck);
-  width: 10px;
+  width: 16px;
   cursor: ew-resize;
   touch-action: none;
 }
 .bars-resize-left {
-  left: -5px;
+  left: -8px;
 }
 .bars-resize-right {
-  right: -5px;
+  right: -8px;
+}
+.bars-resize-docked {
+  width: 10px;
+}
+/* A docked bar leaves the width of its edge strips free at each side, so no key stands under one (a press on the outer pixels of a key would be the edge's). */
+.bars-slot:not([data-bar-floating]) .bar-half {
+  padding-inline: 10px;
+}
+.bars-resize-docked.bars-resize-left {
+  left: 0;
+}
+.bars-resize-docked.bars-resize-right {
+  right: 0;
+}
+.bars-resize::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 2px);
+  width: 4px;
+  background: var(--color-ink);
+  opacity: 0;
+}
+.bars-resize-docked.bars-resize-left::after {
+  left: 0;
+}
+.bars-resize-docked.bars-resize-right::after {
+  left: auto;
+  right: 0;
 }
 .bars-resize:hover,
 .bars-resize:focus-visible {
   background: color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+.bars-resize:hover::after,
+.bars-resize:focus-visible::after {
+  opacity: 1;
+}
+/* A docked bar's body is the place its edges are drawn from. */
+.bars-slot:not([data-bar-floating]) > [data-bar-body] {
+  position: relative;
+}
+/* Any empty part of a bar picks it up (BarsFoot.tsx): the hand shows where; keys, fields, links and the display keep their own cursor. */
+.bars-foot > .bars-slot > [data-bar-body] {
+  cursor: grab;
+  user-select: none;
+}
+.bars-foot > .bars-slot > [data-bar-body] :is(button:not(:disabled), a, select, label, summary, [role='button'], input[type='range'], input[type='checkbox']) {
+  cursor: var(--cursor-pointer);
+}
+.bars-foot > .bars-slot > [data-bar-body] :is(input:not([type='range'], [type='checkbox']), textarea) {
+  cursor: var(--cursor-text);
+  user-select: auto;
+}
+/* With both bars up the display carries its media to the other bar (it is not the bar's own handle); alone, it is as empty as the rest. */
+.bars-foot[data-bars-in-use='both'] > .bars-slot > [data-bar-body] :is([data-bar-led], [data-stream-bar-screen]) {
+  cursor: var(--cursor-arrow);
 }
 /* The house ring on whatever the keyboard is on: the name strip and the edges. */
 .bars-foot [data-bar-grip]:focus-visible,
