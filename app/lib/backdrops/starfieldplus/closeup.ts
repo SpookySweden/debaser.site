@@ -359,6 +359,8 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   // Nearer the middle than this, a cell is on the disc and out of the haze.
   const whole = Math.min(1 - 1e-6, inside);
   const nightFrom = -0.12 - thick * 1.2;
+  // (`runOf`'s bend: three times what the ball can turn, and of a cap of it as much less as less of it is seen.)
+  const turns = (3 * Math.min(1, (1.2 * cap) / (Math.PI / 2)) * (RUN.cells / r) ** 2) / 8;
   let runEven = 0;
   let runOdd = 0;
   const endOf = (end: End, nx: number, ny: number): void => {
@@ -376,8 +378,11 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   };
   /** What a whole run between two ends is: 1 night, 2 a belt's tone (`runEven`, `runOdd` by the dither), 0 it may change on the way. */
   const runOf = (a: End, b: End): number => {
-    // (What lies between two ends stays between them, or strays by a small part of what they differ, and by the light table's steps there, twice over.)
-    const jump = (capped ? 2 * capStep[Math.min(CAP_BINS, ((Math.max(a.d2, b.d2) * CAP_BINS) | 0) + 1)] : 0) + 1e-4;
+    // How far what lies between two ends can stray from the line between them: the ball bends away under the run (`bend`: the run's length squared over
+    // eight, times the most a place on it can turn there, which grows without end toward the rim), and the light table goes in steps (twice over).
+    const out = Math.max(a.d2, b.d2);
+    const bend = turns / Math.max(1e-9, 1 - out) ** 1.5;
+    const jump = bend + (capped ? 2 * capStep[Math.min(CAP_BINS, ((out * CAP_BINS) | 0) + 1)] : 0) + 1e-4;
     const light = jump + 0.3 * Math.abs(a.light - b.light);
     if (two === undefined && a.light < nightFrom - light && b.light < nightFrom - light) return 1;
     // (A second sun can only add to the day.)
@@ -395,7 +400,7 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
     // (Round a pole a small step is a long way round; and `atanOf` is a hair out where its halves meet.)
     const girth = Math.sqrt(Math.max(0, 1 - Math.max(high * high, low * low)));
     if (girth < 0.1) return 0;
-    const aside = 0.02 + (jump / girth) * PER_TURN + 0.3 * Math.abs(ua - ub);
+    const aside = 0.02 + (jump / girth + (2 * bend) / girth ** 2) * PER_TURN + 0.3 * Math.abs(ua - ub);
     const column = Math.floor(Math.min(ua, ub) - aside);
     if (column !== Math.floor(Math.max(ua, ub) + aside)) return 0;
     const wobble = (patches[along + (column & (MAP_W - 1))] - 0.5) * 0.7;

@@ -3,6 +3,8 @@
  * between them. That is for speed alone, so:
  *   1. with runs and without, every picture is the same, cell for cell: 1,500 banded planets of 200 cells across its radius and up, at every light, tilt, turn,
  *      cap, air and number of bands, under one sun and two;
+ *      And 20,000 rows laid on the hard place on purpose: the light, or a belt's or a map row's edge, at its height or its depth just inside a run, a hair off
+ *      its border (chance alone met one in 300,000 pictures);
  *   2. and it is worth it: riding low over a gas giant most of its day side is filled that way (a margin made too wide once left 1 in 100, and nothing said so).
  * `--plants`: each fault of the list is put in and must be caught, at the claim it is about.
  */
@@ -21,7 +23,9 @@ const PLANTS = {
   'over-a-row-of-the-map': [1, 'if (along !== ALONG[asinAt(-high)]) return 0;', ''],
   'over-a-column': [1, 'if (column !== Math.floor(Math.max(ua, ub) + aside)) return 0;', ''],
   'edges-not-dithered': [1, 'if (f > 0.14 && g < 0.86) runEven', 'if (f > 0 && g < 1) runEven'],
-  'room-as-at-the-rim': [2, 'capStep[Math.min(CAP_BINS, ((Math.max(a.d2, b.d2) * CAP_BINS) | 0) + 1)]', 'capStep[CAP_BINS]'],
+  'as-if-it-were-flat': [1, 'const jump = bend + ', 'const jump = '],
+  'round-it-as-if-flat': [1, 'const aside = 0.02 + (jump / girth + (2 * bend) / girth ** 2) * PER_TURN + 0.3 * Math.abs(ua - ub);', 'const aside = 0;'],
+  'room-as-at-the-rim': [2, 'capStep[Math.min(CAP_BINS, ((out * CAP_BINS) | 0) + 1)]', 'capStep[CAP_BINS]'],
 };
 if (process.argv.includes('--plants')) {
   let bad = 0;
@@ -94,6 +98,49 @@ for (let n = 0; n < 1500; n += 1) {
 }
 assert.ok(cells > planets * 4000, `1: planets were looked at (${cells} cells)`);
 console.log(`  ok  ${planets} planets, ${cells} cells: the same with runs and without`);
+
+// The hard place, on purpose.
+{
+  const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const unit = (p) => { const l = Math.hypot(...p) || 1; return p.map((v) => v / l); };
+  const [rw, rh] = [48, 1];
+  let rows = 0;
+  for (let n = 0; n < Number(process.env.ROWS ?? 20000); n += 1) {
+    const r = FROM + rnd() ** 3 * 900;
+    const cap = rnd() < 0.5 ? 0.1 + rnd() * 1.4 : Math.PI / 2;
+    // (A place on the disc, more often near its rim, and the middle of the row laid on it.)
+    const [d, round] = [Math.sqrt(1 - rnd() ** 2 * 0.999), rnd() * Math.PI * 2];
+    const [px, py] = [d * Math.cos(round), d * Math.sin(round)];
+    const [cx, cy] = [rw / 2 - px * r + rnd(), 0.5 - py * r];
+    /** Where on the ball the place across from there by `s` lies. */
+    const on = (s) => { const q = Math.min(0.999999, Math.hypot(px + s, py)); const a = Math.asin(q) * (cap / (Math.PI / 2)); const out = Math.sin(a) / q; return [(px + s) * out, py * out, -Math.cos(a)]; };
+    const step = 0.5 / r;
+    const [here, along] = [unit(on(0)), unit(on(step).map((v, i) => v - on(-step)[i]))];
+    const aside = unit(cross(here, along));
+    const [bands, air] = [1 + Math.floor(rnd() * 14), rnd() < 0.5 ? 0 : 0.008 + rnd() * 0.05];
+    /** The way from which `here` stands at `level`, and it is the most (or the least) along the row. */
+    const turned = (level) => { const l = Math.max(-0.999, Math.min(0.999, level + (rnd() - 0.5) * 10 ** (-2 - rnd() * 4))); const sign = rnd() < 0.5 ? 1 : -1; return here.map((v, i) => v * l + aside[i] * sign * Math.sqrt(1 - l * l)); };
+    const light = turned([0.12, -0.12, -0.12 - air * 1.2][Math.floor(rnd() * 3)]);
+    const bright = rnd() < 0.5 ? unit(here.map((v, i) => v + (rnd() - 0.5) * 0.3 * (i + 1))) : light;
+    // (`bandedDisc` counts the light against the way it shines from: x and y as they are, z the other way about, as `on` has it.)
+    const north = turned(rnd() < 0.5 ? Math.sin((Math.round((Math.asin(rnd() * 1.98 - 0.99) / Math.PI) * 64) / 64) * Math.PI) : 1 - (2 * Math.round(rnd() * bands * 8)) / 8 / bands);
+    const [e1, e2] = (() => { const q = unit(cross(north, Math.abs(north[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])); return [q, cross(north, q)]; })();
+    const frame = Float32Array.from([...e1, ...north, ...e2]);
+    const [spin, which] = [rnd() * 400, Math.floor(rnd() * 4000)];
+    const shine = rnd() < 0.5 ? light : bright;
+    const [plain, runs] = [Infinity, FROM].map((from) => {
+      C.RUN.from = from;
+      const px2 = new Uint32Array(rw * rh);
+      C.bandedDisc(px2, rw, rh, cx, cy, r, ...shine, COLOUR, NIGHT, bands, 0.3, spin, which, WHITE, air, cap, frame, undefined);
+      return px2;
+    });
+    C.RUN.from = FROM;
+    rows += 1;
+    const differ = plain.reduce((m, v, i) => m + (v !== runs[i] ? 1 : 0), 0);
+    assert.equal(differ, 0, `1: a row on the hard place ${n} (radius ${r.toFixed(0)}, ${d.toFixed(3)} of the way out, cap ${cap.toFixed(2)}, ${bands} bands): ${differ} cells are not what they are one by one`);
+  }
+  console.log(`  ok  ${rows} rows on the hard place: the same`);
+}
 
 // Riding: the numbers of the view low over a gas giant (galaxy 1, sun 0, planet 1), by day. How much of it is filled at once shows in how seldom a cell is asked alone.
 {

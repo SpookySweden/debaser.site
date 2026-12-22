@@ -66,7 +66,8 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
   const high = mix(ground, ink, (Math.floor(level) + 1) * STEP);
   const part = level - Math.floor(level);
   const [red, green, blue] = [ground & 0xff, ground & 0xff00, ground & 0xff0000];
-  const dark = (c: number): boolean => c !== 0 && (c & 0xff) <= red && (c & 0xff00) <= green && (c & 0xff0000) <= blue;
+  const solid = ground >>> 24 === 255;
+  const dark = (c: number): boolean => solid && c !== 0 && (c & 0xff) <= red && (c & 0xff00) <= green && (c & 0xff0000) <= blue;
   const black = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : dark(pixels[y * w + x]) ? 1 : 0);
   for (let y = 0; y < h; y += 1) {
     const row = y * w;
