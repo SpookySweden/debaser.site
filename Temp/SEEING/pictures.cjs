@@ -10,7 +10,9 @@ const zlib = require('node:zlib');
 const ts = require('typescript');
 const { loader, SIM } = require('../SPLIT-OMEGA/same-sky.cjs');
 const ROOT = path.join(__dirname, '..', '..');
-const [W, H] = [600, 322];
+// (`SEEING_CELL`: another DOT SIZE, the same screen.)
+const CELL = Number(process.env.SEEING_CELL ?? 4);
+const [W, H] = [Math.floor(2400 / CELL), Math.floor(1290 / CELL)];
 const L = loader(ROOT);
 const E = L.of('engine.ts');
 const mod = { exports: {} };
@@ -25,7 +27,7 @@ const SEEING = L.of('seeing/layers.ts').SEEING;
 function open(hour) {
   const C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts');
   S.AUTO.on = false;
-  const v = L.of('knobs.ts').parseValues(L.of('cyclical/def.ts').CYCLICAL_DEF, { minutes: 10, detail: 'high', cell: 4 });
+  const v = L.of('knobs.ts').parseValues(L.of('cyclical/def.ts').CYCLICAL_DEF, { minutes: 10, detail: 'high', cell: CELL });
   S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((hour / 60) * 600_000);
   const env = { w: W, h: H, pointer: null, solids: [], random: Math.random, ground: GROUND };
   const st = O.omegaEngine.init(env, v);
@@ -122,6 +124,32 @@ const SCENES = {
   },
 };
 
+/** A place by what a system is like, `zoom` of its arrival (or `radii` from its world), looking off to the side of the heart. */
+const near = (kind, share, zoom, world, hour) => () => {
+  const p = into({ kind, hour });
+  const g = p.sky;
+  const rocky = (s) => s.planets.findIndex((q) => q.radius <= 0.36);
+  const k = best(g, (s) => (rocky(s) < 0 ? -Infinity : -Math.abs(Math.hypot(s.x, s.z) / g.portrait.radius - share) - Math.abs(s.y) / 2000));
+  if (world === undefined) return stand(p, k, zoom, HUB, 0.5, 0.1);
+  SIM(L).goTo(g, k, p.gv(), rocky(g.systems[k]));
+  p.skip(700);
+  const f = L.of('starfieldplus/framing.ts');
+  g.visit.zoom = g.visit.shown = f.skylineZoom(g, g.visit, p.gv()) * (world / f.SKYLINE);
+  p.skip(3);
+  if (world < 4) { for (let n = 0; n < 60 && !(SIM(L).terrainAway(g) !== null && SIM(L).terrainAway(g) < 1.045); n += 1) { p.act('zoom-in'); p.skip(6); } p.skip(40); }
+  return p;
+};
+Object.assign(SCENES, {
+  system: near('home', 0.45, 1),
+  orbit: near('home', 0.45, 1, 6),
+  ground: near('home', 0.45, 1, 3),
+  giant: near('giant', 0.4, 0.05),
+  dwarf: near('dwarf', 0.6, 0.05),
+  young: near('spiral', 0.45, 0.05, undefined, 16),
+  old: near('spiral', 0.45, 0.05, undefined, 34),
+  heart: () => { const p = into(); p.act(L.of('cyclical/dive.ts').TO_HEART ?? 'toheart'); if (!p.sky.visit?.heart) SIM(L).goToHeart(p.sky, 0, p.gv()); p.skip(500); return p; },
+});
+
 const crcOf = new Uint32Array(256).map((_, n) => { let c = n; for (let i = 0; i < 8; i += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcOf[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 function png(file, pictures, cols, big = 2, gap = 8) {
@@ -136,7 +164,11 @@ function png(file, pictures, cols, big = 2, gap = 8) {
 }
 /** The picture as the page shows it (an empty cell: the ground), after a few frames in a layer. */
 function shot(p, layer, frames = 16) {
-  SEEING.layer = layer;
+  // (The layer by name goes through the settings, as on the site; `off`: the free colours OMEGA came in before.)
+  if (layer === 'off') Object.assign(p.v, { colours: 'mix', layer: 'none' });
+  else Object.assign(p.v, { colours: 'true', layer });
+  // (Changed in place: what was laid from it before is let go, as a new setting on the site lets it go.)
+  if (p.st.phase) p.st.phase.own = null;
   for (let k = 0; k < frames; k += 1) { p.skip(1); p.draw(); }
   const t = process.hrtime.bigint();
   for (let k = 0; k < 5; k += 1) p.draw();

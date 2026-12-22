@@ -6,7 +6,7 @@
  *
  * 1. The web near minute 38 with the pointer never on it: the galaxies that have just met shine blue (they are worked out with no hover).
  * 2. A spiral gone in to at minute 33: its years in the corner go on while somebody stays (they stood still), the sky keeps drawing.
- * 3. HOME gone in to, and its hole takes it with somebody inside: the corner says so, the sky keeps drawing, the wheel rolls out to the web.
+ * 3. A spiral whose hole takes it with somebody inside: the corner says so, the sky keeps drawing, the wheel rolls out to the web.
  * Pictures: Temp/browse/red-glow/. The moments themselves: Temp/check-omega-red-glow.cjs. Nothing reaches the live database.
  */
 const { execFileSync } = require('node:child_process');
@@ -115,22 +115,30 @@ async function open(browser, n, minute) {
 }
 
 (async () => {
-  // The next hour in which HOME lights early, is taken between minutes 33 and 45, and stands on the screen before it is.
+  // The next hour with a spiral that lights early, is taken between minutes 33 and 45, and stands well on the screen before it is.
   let n = C.cycleAt(Date.now(), 10).n + 1;
   let probe;
+  let going = -1;
   for (; ; n += 1) {
     clockBy = C.CYCLE_EPOCH + (n + 0.5) * CYCLE_MS - Date.now();
     probe = S.cyclicalEngine.init(env, VALUES);
-    const home = S.homeDotOf(probe.cycle);
-    if (!(probe.cycle.ignite[home] < 0.33 && probe.cycle.swallow[home] > 0.55 && probe.cycle.swallow[home] < 0.75)) continue;
-    clockBy = C.CYCLE_EPOCH + (n + probe.cycle.swallow[home] - 0.05) * CYCLE_MS - Date.now();
+    const { cycle: c } = probe;
+    const places = P.placesOf(c);
+    clockBy = C.CYCLE_EPOCH + (n + 0.55) * CYCLE_MS - Date.now();
     S.cyclicalEngine.step(probe, VALUES, env);
-    const p = S.dotAt(probe, home, env);
-    if (p.x > env.w * 0.1 && p.x < env.w * 0.9 && p.y > env.h * 0.1 && p.y < env.h * 0.8) break;
+    let room = 0;
+    for (let i = 0; i < c.matter.n; i += 1) {
+      if (places.kind[i] !== 1 || places.home[i] !== 0 || !(c.ignite[i] < 0.33) || !(c.swallow[i] > 0.6 && c.swallow[i] < 0.72)) continue;
+      const p = S.dotAt(probe, i, env);
+      if (p.x < env.w * 0.25 || p.x > env.w * 0.75 || p.y < env.h * 0.25 || p.y > env.h * 0.7) continue;
+      let near = Infinity;
+      for (let j = 0; j < c.matter.n; j += 1) if (j !== i && probe.rails.matterIn[j] !== 1) near = Math.min(near, Math.hypot(probe.rails.matterX[j] - probe.rails.matterX[i], probe.rails.matterY[j] - probe.rails.matterY[i]));
+      if (near > room) [going, room] = [i, near];
+    }
+    if (going >= 0) break;
   }
   const { cycle } = probe;
-  const home = S.homeDotOf(cycle);
-  console.log(`cycle ${n}: HOME lit at minute ${(cycle.ignite[home] * 60).toFixed(1)}, taken at ${(cycle.swallow[home] * 60).toFixed(1)}`);
+  console.log(`cycle ${n}: dot ${going} lit at minute ${(cycle.ignite[going] * 60).toFixed(1)}, taken at ${(cycle.swallow[going] * 60).toFixed(1)}`);
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run', '--hide-scrollbars'] });
   try {
     console.log('\n1. THE WEB, nobody pointing');
@@ -208,18 +216,20 @@ async function open(browser, n, minute) {
       say(at.errors.length === 0, `no errors on the page${at.errors.length > 0 ? `: ${at.errors.join(' | ')}` : ''}`);
       await at.context.close();
     }
-    console.log('\n3. HOME, taken with somebody inside');
+    console.log('\n3. A SPIRAL, taken with somebody inside');
     {
-      const taken = cycle.swallow[home] * 60;
-      const at = await open(browser, n, taken - 3);
-      await at.rollInto(home);
+      const taken = cycle.swallow[going] * 60;
+      const at = await open(browser, n, taken - 4);
+      await at.rollInto(going);
       const came = await at.words();
-      say(/THIS GALAXY · (BURNING|FADING|RED GLOW)/.test(came), `HOME says its stage: ${came}`);
+      say(/THIS GALAXY · (BURNING|FADING|RED GLOW)/.test(came), `rolled into it: ${came}`);
       await at.page.mouse.move(20, TALL - 20);
-      await at.shot('home-before');
+      for (let k = 0; k < 6; k += 1) { await at.page.mouse.wheel(0, -100); await sleep(200); }
+      await sleep(3000);
+      await at.shot('taken-before');
       await at.clockTo(taken - 0.15);
       await sleep(5000);
-      await at.shot('home-taken');
+      await at.shot('taken-after');
       const gone = await at.words();
       say(gone.includes('THIS GALAXY · SWALLOWED'), `its hole has it: ${gone}`);
       const drawn = await at.drawing();
@@ -232,7 +242,7 @@ async function open(browser, n, minute) {
       }
       say(out.endsWith('COSMOS'), `the wheel rolls out to the web: ${out}`);
       await sleep(1500);
-      await at.shot('home-left');
+      await at.shot('taken-left');
       say(at.errors.length === 0, `no errors on the page${at.errors.length > 0 ? `: ${at.errors.join(' | ')}` : ''}`);
       await at.context.close();
     }

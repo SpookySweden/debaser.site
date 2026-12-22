@@ -188,6 +188,10 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- VISITOR / OPERATOR (SPEC-visitor-operator.md; live 2026-12-22): a newcomer (a browser holding nothing, signed out; an account made
+  from 12:00Z that day) gets COMIC, BOARD, ROOMS, YOU and FULL DESKTOP, then a one-time offer; everyone else is unchanged
+  (`app/lib/ui/visitor-mode.ts`, `visitor-mode-store.ts`; `scripts/drive-visitor-mode.cjs`). Signed out, a browser that
+  came as a newcomer has [ SIMPLE DESKTOP ] on the full dock as the way back (PREFERENCES needs an account).
 - SCALE STRETCH (STARFIELD, G0 live 0aa39f04, 2026-12-18): every planet and moon centre drawn, followed or clicked goes through
   `starfieldplus/stretch.ts` seen, with the three rulers at 1, so nothing on screen changed (proof: `Temp/check-omega-stretch-seam.cjs` + its
   plants, the pinned STARFIELDPLUS pictures). G1 THE STAR GULF step 1 (live 0fac515a, 2026-12-18): STARS 211 in code behind its OFF
@@ -341,6 +345,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   level after a few slow seconds and climbs back; a hand-picked DETAIL is kept. store.ts: OMEGA's defaults stamp is 3
   (STARFIELDPLUS keeps 2); an OMEGA copy stamped 2 that moved a knob keeps HIGH; saved lists _sb 3, _sb 2 read on ONE LOOK's base.
   check-omega-looks D5 block, 7 plants (Temp/cyclical/d5/mutate-d5.cjs), mock drive Temp/cyclical/d5/drive-d5.cjs.
+  FOUR WAYS OF SEEING, NATURAL (2026-12-22; Luke, "should OMEGA open in NATURAL": "Yes, natural first (Recommended)"): OMEGA comes in
+  COLOURS TRUE (was MIX), and TRUE is seen as a long exposure takes it: `app/lib/backdrops/seeing/` says what each thing IS (`matter.ts`)
+  and what a layer makes of it (`layers.ts`); hydrogen red, oxygen teal, dust dark. Any other COLOURS draws as before, cell for cell.
+  store.ts: OMEGA's defaults stamp is 4; an older copy still on MIX goes to TRUE, one that picked other COLOURS keeps them; named saved
+  settings and profile looks keep theirs. `check-omega-seeing` (its own plants), `check-omega-looks`; the pinned pictures of the older checks run in MIX.
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by

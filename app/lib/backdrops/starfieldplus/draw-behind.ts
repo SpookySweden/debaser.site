@@ -12,7 +12,7 @@ import { drawMoments } from './moments';
 import { drawAround, setSources } from './around';
 import { FARSKY, type Sky, depthAt, lightOf, stepSky, throughOf, tintOf } from './starsky';
 import { twinkleOf as gasTwinkleOf } from './twinkle';
-import { grainInk, hotInk, looking, starInks } from '../seeing/looking';
+import { grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
 import { coreOf, easeDial, shedOf, starDepth } from './skydial';
 import { type Camera, type Hole, MOST_HOLES, NEAR_PLANE, project, seeded } from './universe';
 import { DWARF, GONE } from './powers';
@@ -246,9 +246,8 @@ const skyAsked = { of: null as Sky | null, times: 0 };
  * suns, so as it ages each place is left with its cooler ones: `cool`, how much cooler its light is at age 1; `fade`, how much of it
  * the hottest place has lost. `heat`: in COLOURS MIX its body goes from every colour to its suns' own between these two ages (the
  * second is where the phase layer turns to SKY, `phase-layer.ts` 0.6 of `RED_AGE`), so it never changes colour at a stroke while you are in it.
- * `seen`: in a way of seeing (`grainInk`, which goes by true heat) an old place's light is that of small red suns, under 4,000 kelvin.
  */
-const ARMS = { cool: 0.5, fade: 0.55, heat: [0.21, 0.51], seen: 0.1 } as const;
+const ARMS = { cool: 0.5, fade: 0.55, heat: [0.21, 0.51] } as const;
 /** What lies behind every system. */
 export function drawBehind(f: OpenFrame) {
   const {
@@ -338,10 +337,13 @@ export function drawBehind(f: OpenFrame) {
     const band = (heat: number, tone: number) => (heated === 0 ? fromSet(tone) : heated === 1 ? sunColour(heat * (1 - ARMS.cool * old), tone) : mix(fromSet(tone), sunColour(heat * (1 - ARMS.cool * old), tone), heated));
     if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
     // (A galaxy's body is its band, not its suns: in MIX, every colour, as V4's grains had it.)
-    else for (let n = 0; n < 256; n += 1) {
+    else if (looking() !== null) {
+      grainInksInto(looking()!, palette, wave, grainInks);
+      // (An old place's light is that of its cooler suns: the ink they have when young, from the hottest down, so none is read after it is changed.)
+      if (old > 0) for (let n = 255; n >= 0; n -= 1) grainInks[n] = mix(grainInks[Math.floor(n * cool * (1 - old))], farGround, ARMS.fade * old * (n / 256));
+    } else for (let n = 0; n < 256; n += 1) {
       const heat = n / 256;
-      const seen = looking();
-      const ink = seen !== null ? grainInk(seen, palette, heat * cool * (1 - old) - ARMS.seen * old, wave) : mix(mix(band(heat, grainHue(heat)), white, grainWhite(heat) * (1 - old)), band(heat, farHue(heat)), wave);
+      const ink = mix(mix(band(heat, grainHue(heat)), white, grainWhite(heat) * (1 - old)), band(heat, farHue(heat)), wave);
       grainInks[n] = old === 0 ? ink : mix(ink, farGround, ARMS.fade * old * heat);
     }
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || (k >= suns && state.sb.pins[k] !== 1) || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
@@ -442,6 +444,8 @@ export function drawBehind(f: OpenFrame) {
   // NIGHT SKY: and the very many faint ones behind them, thick along the river.
   if (along > 0 && skyOn && !starless) {
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
+    const seen = looking();
+    if (seen !== null) starInks(seen, palette, heatDyes);
     drawField(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * Math.min(1, (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial)), sky: skyAsked.times, through: (x, y, z) => depthAt(sky as Sky, x, y, z), inkOf: (heat) => heatDyes[STAR_HEAT_OF[Math.floor(heat * STAR_HEAT_OF.length)]], black });
   }
   for (let n = 0; galaxy <= 0 && n < starCount; n += 1) {

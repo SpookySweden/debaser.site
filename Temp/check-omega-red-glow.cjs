@@ -107,8 +107,9 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
     D.omegaEngine.step(state, values, env);
     if (who === 'HOME') {
       const line = S.galaxyLine(state.cosmos, dot);
-      ok(/^HOME · GALAXY · SPIRAL · .+ · YOUNG · /.test(line), `under the pointer HOME says its stage (${line.split('\n')[0]})`);
-      ok(/TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+$/.test(line) && !/MEETS|MEETING|MET /.test(line), `and when it is taken (${line.split('\n').at(-1)})`);
+      // (HOME by name only while the site has one; without it, it is a galaxy like the rest.)
+      ok(/^(HOME · )?GALAXY · SPIRAL · .+ · YOUNG · /.test(line), `under the pointer HOME says its stage (${line.split('\n')[0]})`);
+      ok(/TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+$/.test(line) && (!line.startsWith('HOME') || !/MEETS|MEETING|MET /.test(line)), `and when it is taken (${line.split('\n').at(-1)})`);
     }
     D.dive(state, dot, values, env);
     const go = (k) => { for (let j = 0; j < k; j += 1) { now += 1000 / 60; D.omegaEngine.step(state, values, env); } };
