@@ -19,7 +19,8 @@ const PLANTS = [
   ['a fading star dimmed to black', 'draw-behind.ts', 'laidOn(under, overPage(black, base, Math.min(0.95,', 'laidOn(under, mix(black, base, Math.min(0.95,'],
   ['the page never told', 'draw-open.ts', 'PAGE.ink = PAGE.on ? farGround : 0;', 'PAGE.ink = 0;'],
   ['a trail dimmed to black', 'draw-glow.ts', '    if (now === 0) {\n      if (r <= gr', '    if (false) {\n      if (r <= gr'],
-  ['a faint streak over a bright cell darkens it', 'on-page.ts', '(PAGE.on && under !== 0 ? brighter(under, c) : c)', '(c)'],
+  ['a faint streak over a bright cell darkens it', 'on-page.ts', 'under === 0 ? onPage(c) : brighter(under, c)', 'c'],
+  ['a streak begins darker than the page (its first cell is laid as it comes)', 'on-page.ts', 'under === 0 ? onPage(c) :', 'under === 0 ? c :'],
   ['STARFIELDPLUS lit by it', 'draw-open.ts', 'PAGE.on = state.features.omega;', 'PAGE.on = true;'],
 ];
 if (process.argv.includes('--plants')) {
@@ -71,6 +72,8 @@ claim('the rule: a light over the page is in no colour darker than it, on every 
     const bright = E.pixel(200, 120, 90);
     assert.equal(PAGE.laidOn(bright, PAGE.overPage(E.pixel(0, 0, 0), E.pixel(255, 200, 100), 0.01)), bright, `${name}: a star all but out darkens what shines behind it`);
     assert.equal(PAGE.laidOn(0, ground), ground);
+    // (A streak round a hole begins with a colour of its own table, dimmed to black: raised here, or its first cell is a speck.)
+    parts(PAGE.laidOn(0, E.pixel(9, 4, 1))).forEach((v, n) => assert.ok(v >= parts(ground)[n], `${name}: a faint light laid on an empty cell is darker than the page`));
   }
 });
 claim('a trail over the empty sky is never darker than the page, to its end, on every theme', () => {
