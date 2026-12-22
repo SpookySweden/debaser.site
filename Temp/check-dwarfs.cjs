@@ -134,9 +134,6 @@ function run(lib) {
   const { potential, friction } = s.state.rails;
   const dwarf = (i) => kinds[i] === 0;
   const burning = (i) => dwarf(i) && potential[i] > 0.32 && friction[i] > 0.001;
-  // (Spent from the first look on: what it has left falls as the check watches.)
-  const first = Float32Array.from(potential);
-  const spent = (i) => dwarf(i) && first[i] < 0.19;
 
   // blue, rest, spent: 24 seconds, a look every 800 ms.
   {
@@ -169,7 +166,27 @@ function run(lib) {
         rises.push(rise);
         blues.push(b(peak.ink) - r(peak.ink));
         if (luma(low.was) < 140) restPart = Math.min(restPart, luma(low.ink) / luma(low.was));
-      } else if (spent(i)) {
+      }
+    }
+    // SPENT. Since THE LONG RED GLOW (3c3b1af8, 2026-12-22) a dwarf runs down so far only late: none at 0.45, about one in ten of those still there at 0.75. So
+    // they are watched there, as long, in as many cycles one after the other as it takes to have seen more than 50 on the screen.
+    let skies = 0;
+    for (; skies < 12 && spentSeen <= 50; skies += 1) {
+      const late = sky.at(0.75 + skies);
+      const old = sky.start(late);
+      const sort = sky.kindOf(old.state.cycle);
+      // (Spent from the first look on: what it has left falls as the check watches.)
+      const first = Float32Array.from(old.state.rails.potential);
+      const looked = new Map();
+      for (let k = 0; k <= 30; k += 1) {
+        for (const [i, look] of old.frame(late + k * 800)) {
+          if (sort[i] !== 0 || !(first[i] < 0.19)) continue;
+          if (!looked.has(i)) looked.set(i, []);
+          looked.get(i).push(look);
+        }
+      }
+      for (const looks of looked.values()) {
+        if (looks.length < 28) continue;
         spentSeen += 1;
         for (const look of looks) {
           spentPart = Math.max(spentPart, luma(look.ink) / Math.max(1, luma(look.was)));
@@ -178,7 +195,8 @@ function run(lib) {
         }
       }
     }
-    facts.push(`${watched} burning dwarfs watched 24 s, ${((100 * sparkled) / watched).toFixed(0)}% sparkled (the middle one up ${median(rises).toFixed(0)} of 255 in brightness, blue ${median(blues)} above red); ${spentSeen} spent`);
+    sky.now(t0);
+    facts.push(`${watched} burning dwarfs watched 24 s, ${((100 * sparkled) / watched).toFixed(0)}% sparkled (the middle one up ${median(rises).toFixed(0)} of 255 in brightness, blue ${median(blues)} above red); ${spentSeen} spent, seen at 0.75 of ${skies} cycles`);
     must('blue', watched > 500 && sparkled > watched * 0.85, `burning dwarfs swell to blue-white, clearly brighter than at rest (${sparkled} of ${watched}; ${wrong})`);
     must('spent', spentSeen > 50 && spentPart < 0.95, `there are spent dwarfs and they are dim (${spentSeen}, at most ${spentPart.toFixed(2)} of their colour)`);
     must('rest', restPart > spentPart, `a resting burning dwarf is not dimmer against its colour than a spent one (${restPart.toFixed(2)} against ${spentPart.toFixed(2)})`);
@@ -236,6 +254,31 @@ function run(lib) {
       one.tell(sandbox);
       // (The glide is 2 seconds: from a third of a second in to its end.)
       const m = strip(one, t0 + 330, claim === 'glide' ? 40 : 10, 33);
+      if (claim === 'x100') {
+        // And where dwarfs go out, late in the hour since the long red glow (none does at 0.45): their light must go down without a step.
+        const late = sky.at(0.66);
+        const other = sky.start(late);
+        other.tell({ on: true, clock: B.setSpeed(B.setSpeed(B.SHARED, late, 1), late, 100), tool: 'look' });
+        const before = Float32Array.from(other.state.rails.potential);
+        const l = strip(other, late + 330, 30, 33);
+        const out = other.state.rails.potential.reduce((n, p, i) => n + (before[i] > D.DWARFS.spentBelow && p <= D.DWARFS.spentBelow ? 1 : 0), 0);
+        must(claim, out > 20, `dwarfs go out while it is watched (${out})`);
+        m.n += l.n;
+        m.of += l.of;
+        m.far = Math.max(m.far, l.far);
+        // One going out in the sky is dimmer than `rest` by then, so its cap can't show there: held on the ink itself, a bright one run down in fine steps.
+        // (The first version, a plant of mutate-dwarfs.cjs, has no `dwarfsOf`: red there by the pace alone.)
+        const dwarfs = D.dwarfsOf?.(other.state.cycle);
+        const dot = dwarfs?.is.indexOf(1);
+        let step = 0;
+        let was = null;
+        for (let p = 0.32; dwarfs !== undefined && p > 0.18; p -= 0.0005) {
+          const now = luma(D.dwarfInk((255 << 24) | (200 << 16) | (235 << 8) | 255, dwarfs, dot, p, 0.5, 0, late, true));
+          if (was !== null) step = Math.max(step, Math.abs(now - was));
+          was = now;
+        }
+        must(claim, step <= 3, `a bright dwarf goes out without a step (${step.toFixed(1)} of 255 at once)`);
+      }
       must(claim, m.of > 2000 && m.n === 0, `${claim}: no dwarf's light moves between two frames (${m.n} of ${m.of} did, by up to ${m.far.toFixed(0)})`);
       if (claim === 'glide') must(claim, B.gliding(one.state.root.sandbox.clock, t0 + 330 + 40 * 33), 'the glide is still on at the last frame looked at');
     }
