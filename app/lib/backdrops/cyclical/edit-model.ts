@@ -1119,7 +1119,7 @@ function putBack(state: EditState, id: string, row: Row): EditState {
     case 'distance':
     case 'stretch': {
       const o = made.orbit as Orbit;
-      return applyEdit(state, id, row.key, row.key === 'distance' ? o.a * UNITS.auPerUnit : o.e);
+      return onMadeRail(applyEdit(state, id, row.key, row.key === 'distance' ? o.a * UNITS.auPerUnit : o.e), id, made);
     }
     case 'tilt': {
       // The orbit turned onto the made plane (its angle alone leaves it anywhere round the cone).
@@ -1139,7 +1139,7 @@ function putBack(state: EditState, id: string, row: Row): EditState {
       Object.assign(b, { x: parent.x + r.x, y: parent.y + r.y, z: parent.z + r.z, vx: parent.vx + v.x, vy: parent.vy + v.y, vz: parent.vz + v.z });
       if (keepsRails(state, here, 'tilt')) refitOrLoosen(b, parent, parent.m, state.time);
       else loosen(b);
-      return { ...next, bodies: placeAll(bodies, state.time) };
+      return onMadeRail({ ...next, bodies: placeAll(bodies, state.time) }, id, made);
     }
     case 'speed':
     case 'heading':
@@ -1154,6 +1154,22 @@ function putBack(state: EditState, id: string, row: Row): EditState {
     default:
       return state;
   }
+}
+
+/**
+ * With its size, shape and plane all as made again, body `id` goes back on the made rail itself: its year too, which a rail
+ * re-fitted to a sun the sky has shrunk or grown would leave a little off.
+ */
+function onMadeRail(state: EditState, id: string, made: EditBody): EditState {
+  const b = state.bodies.find((one) => one.id === id);
+  const o = made.orbit;
+  if (b === undefined || o === null || b.loose || b.orbit === null) return state;
+  if (differs(b.orbit.a, o.a) || Math.abs(b.orbit.e - o.e) > 1e-6 || differs(1, dot(orbitFacing(b.orbit), orbitFacing(o)))) return state;
+  const bodies = copyBodies(state);
+  const mine = bodies.find((one) => one.id === id) as EditBody;
+  mine.orbit = { ...o };
+  mine.held = made.held;
+  return { ...state, bodies: placeAll(bodies, state.time) };
 }
 
 /** `v` turned by `angle` round the unit `axis` (Rodrigues). */

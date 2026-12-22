@@ -277,7 +277,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                       className="inspect-box bg-paper text-accent-ink outline-2 outline-offset-1 outline-focus-ring outline-dotted"
                     />
                   ) : row.kind === 'range' || row.kind === 'count' ? (
-                    <button type="button" className="key hit inspect-value cursor-text text-accent-ink" data-inspect-number="" aria-label={`${row.label} ${text} ${unit?.word ?? row.unit}, type a number`} onClick={() => type(row)} {...explain(`TYPES A NUMBER INTO ${row.label}`, 'A NUMBER, A SUM (*2, /3, +1) OR A UNIT (300 EARTHS)')}>
+                    <button type="button" className="key hit inspect-value cursor-text" data-inspect-number="" aria-label={`${row.label} ${text} ${unit?.word ?? row.unit}, type a number`} onClick={() => type(row)} {...explain(`TYPES A NUMBER INTO ${row.label}`, 'A NUMBER, A SUM (*2, /3, +1) OR A UNIT (300 EARTHS)')}>
                       {text}
                     </button>
                   ) : (
@@ -290,7 +290,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
               {numbered && (
                 <span className="inspect-unit">
                   {unit !== null && (row.units?.length ?? 0) > 1 ? (
-                    <button type="button" className="key hit inspect-value cursor-pointer text-accent-ink" data-inspect-unit="" aria-label={`${unit.word}, change the unit of ${row.label}`} onClick={() => nextUnit(row)} {...explain(`SHOWS ${row.label} IN ANOTHER UNIT`, unit.what, 'THE NUMBER CHANGES, THE BODY DOES NOT')}>
+                    <button type="button" className="key hit inspect-value cursor-pointer" data-inspect-unit="" aria-label={`${unit.word}, change the unit of ${row.label}`} onClick={() => nextUnit(row)} {...explain(`SHOWS ${row.label} IN ANOTHER UNIT`, unit.what, 'THE NUMBER CHANGES, THE BODY DOES NOT')}>
                       {unit.word}
                     </button>
                   ) : (

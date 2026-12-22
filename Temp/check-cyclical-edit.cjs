@@ -1060,6 +1060,13 @@ const sameNumbers = (a, b, what) => {
     close(row(home, 's7', 'radius').value, row(s, 's7', 'radius').value, 1e-9, `12. after MASS ${silly}, AS MADE brings SIZE back`);
   }
 
+  // Round an aged sun: DISTANCE put back leaves no row marked (the made rail itself, its year too).
+  const round = () => E.makeEditState(fresh, LY.bodiesOf(fresh), 7, T, { m: 0.6, r: 0.3 });
+  for (const key of ['distance', 'stretch', 'tilt']) {
+    const moved = E.applyEdit(round(), PL, key, key === 'distance' ? row(round(), PL, key).value * 1.1 : key === 'stretch' ? 0.2 : 15);
+    assert.deepEqual(marked(E.applyEdit(moved, PL, key, E.AS_MADE)), [], `12. aged sun: ${key} put back, nothing marked`);
+  }
+
   // RINGS off and AIR 0 keep their rows (they can be put back).
   const ringed = E.makeEditState(systems, all, 0, T);
   const bare = E.applyEdit(E.applyEdit(ringed, 's0p3', 'rings', false), 's0p3', 'air', 0);
