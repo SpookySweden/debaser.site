@@ -338,7 +338,7 @@ const lineDots = (dots) => dots.filter((d) => d.kind <= DOT.trace);
 
 {
   // The ring rule, against dottedRing itself: sim.ts's text is read, transpiled and run on a pixel buffer (never imported or edited).
-  const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'sim.ts'), 'utf8');
+  const src = require('./omega-sim.cjs').simText();
   const m = src.match(/function dottedRing\([^)]*\): void \{[\s\S]*?\r?\n\}\r?\n/);
   ok(m !== null, 'dottedRing is found in sim.ts');
   if (m !== null) {
