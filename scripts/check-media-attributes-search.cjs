@@ -14,7 +14,7 @@ const { makeAsserts } = require('./web-search-check-kit.cjs');
 const OUT = join(__dirname, '..', 'Temp', 'out-media-attributes-search', 'lib', 'web', 'search');
 const { searchEverywhere } = require(join(OUT, 'run.js'));
 const { emptiedByFilters, matchesAttributes } = require(join(OUT, '..', 'attribute-filters.js'));
-const { arrive, emptyLive, heldBack } = require(join(OUT, '..', 'live-merge.js'));
+const { arrive, emptyLive, heldBack, lanesToAsk } = require(join(OUT, '..', 'live-merge.js'));
 const { internetArchiveSearch } = require(join(OUT, 'providers', 'internet-archive.js'));
 const { openverseSearch } = require(join(OUT, 'providers', 'openverse.js'));
 const { peertubeSearch } = require(join(OUT, 'providers', 'peertube.js'));
@@ -68,6 +68,14 @@ async function asked(search, attributes) {
       list = arrive(list, kept, false, { lane: each.platform, more: page.nextCursor !== null, page: page.items, asked: attributes });
     }
     same([list.shown.map((row) => row.id).sort(), heldBack(list)], [['internet_archive:1', 'internet_archive:2'], 0], `${dir}: a source short of the dates, its page emptied, does not hold the others back`);
+    // ... and is still asked by LOAD MORE while another source's rows wait: holding nothing back, it is never the one that holds them.
+    let three = emptyLive({ kind: 'date', dir });
+    const [first, second] = dir === 'desc' ? ['2003', '2001'] : ['2007', '2009'];
+    for (const [platform, year] of [['youtube', far], ['internet_archive', first], ['peertube', second]]) {
+      const row = { ...item(`${platform}9`, { id: `${platform}:9`, platform, externalId: '9', publishedAt: `${year}-03-01T00:00:00.000Z` }), alsoOn: [] };
+      three = arrive(three, platform === 'youtube' ? [] : [row], false, { lane: platform, more: true, page: [row], asked: attributes });
+    }
+    same([heldBack(three), lanesToAsk(three).sort()], [1, ['internet_archive', 'youtube']], `${dir}: LOAD MORE asks the source holding rows back and the one short of the dates`);
   }
 
   // A source that refuses is named and never empties the others.

@@ -288,12 +288,13 @@ export function moreResultsLabel(list: LiveList, busy: boolean): string {
 
 /**
  * Which sources LOAD MORE asks. By date, with rows held back: only the source holding them back (its frontier is
- * the newest of those with more), so the list grows in order. Otherwise every source that has more.
+ * the newest of those with more), so the list grows in order, and beside it any still short of the asked dates (`ahead`):
+ * they hold nothing back, so they would never be asked. Otherwise every source that has more.
  */
 export function lanesToAsk(list: LiveList): string[] {
   const more = Object.entries(list.lanes).filter(([, lane]) => lane.more);
   if (list.order.kind !== 'date' || heldBack(list) === 0) return more.map(([name]) => name);
   const bound = newestFrontier(list.lanes, list.order.dir);
-  const limiting = more.find(([, lane]) => lane.frontier === bound || lane.frontier === null);
-  return limiting ? [limiting[0]] : more.map(([name]) => name);
+  const limiting = more.find(([, lane]) => !lane.ahead && (lane.frontier === bound || lane.frontier === null));
+  return limiting ? more.filter(([name, lane]) => name === limiting[0] || lane.ahead).map(([name]) => name) : more.map(([name]) => name);
 }
