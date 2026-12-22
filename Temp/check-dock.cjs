@@ -299,7 +299,7 @@ assert.match(css, /\.dock-slot:hover \.dock-tile/, 'the pointer is read on the s
   // the window's colour), pointed at (the window's colour on the ink) and pressed (the plate ink on bubble).
   const { contrastRatio } = require('./themes-out/colour.js');
   const { THEMES } = require('./themes-out/themes.js');
-  assert.equal(THEMES.length, 20, 'all 20 themes');
+  assert.equal(THEMES.length, 21, 'all 21 themes');
   const short = [];
   for (const theme of THEMES) {
     for (const [ink, ground, when] of [['accent-ink', 'sun-pale', 'at rest'], ['paper', 'accent-ink', 'pointed at'], ['ink-plate', 'bubble', 'pressed'], ['ink', 'sun-pale', 'the raised tab\'s edge']]) {
