@@ -272,6 +272,7 @@ const VEIL = 0x01000000;
 export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS): number {
   if (most <= least) return 0;
   const { ground, big } = how;
+  const page = ground & 0xffffff;
   const light = Math.round(how.light * 256);
   const dust = Math.round(how.hides * 256);
   const dims = light < 256 || dust < 256;
@@ -389,9 +390,11 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
             }
             // (Another cloud behind this one: its dust dims that one's light, evenly and not in dots, or it would be full of black specks; and its own light is added.)
             const keeps = 256 - (second >>> 24);
-            const red = (((was & 255) * keeps) >> 8) + (ink & 255);
-            const green = ((((was >>> 8) & 255) * keeps) >> 8) + ((ink >>> 8) & 255);
-            const blue = ((((was >>> 16) & 255) * keeps) >> 8) + (ink >>> 16);
+            // (Toward the page, never under it: `../on-page.ts`. No ink of its own is the page's.)
+            const own = ink === 0 ? page : ink;
+            const red = ((((was & 255) - (page & 255)) * keeps) >> 8) + (own & 255);
+            const green = ((((was >>> 8) & 255) - ((page >>> 8) & 255)) * keeps >> 8) + ((own >>> 8) & 255);
+            const blue = ((((was >>> 16) & 255) - (page >>> 16)) * keeps >> 8) + (own >>> 16);
             sheet[at] = (red > 255 ? 255 : red) | ((green > 255 ? 255 : green) << 8) | ((blue > 255 ? 255 : blue) << 16) | (was & VEIL) | (VEIL & veil);
           }
         }

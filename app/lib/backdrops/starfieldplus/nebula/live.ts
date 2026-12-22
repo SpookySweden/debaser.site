@@ -502,12 +502,14 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   if (a.round && a.tiles.some((t) => t.w < a.dots * 0.6 && facing(t, now))) return [now.turning ? 22 : 40, 0];
   // (You have come to rest, and it is still the rough one made as you flew: a good one now.)
   if (v.swapped >= 1 && v.drift < 2 && a.dots < dotsFor(v, round, now, false) * 0.6) return [45, 0];
+  // (Paused between two ticks it never gets to the second: then the place and the fineness are seen to as ever.)
+  const midway = p.b !== null;
   // (Between one tick and the next, so the two of a pair are always seen from one place and are looked up as one.)
-  if (p.b !== null || v.swapped < 1) return [0, 0];
+  if ((midway && Math.abs(now.pace) > 0.02) || v.swapped < 1) return [0, 0];
   if (v.out > (a.round ? OUT.round : OUT.fine)) return [30, 0];
   if (fineOf(v) > a.fine || (v.drift < 2 && a.dots < dotsFor(v, round, now, false) * 0.8)) return [25, 0];
   // The next tick, before it is wanted: so far ahead as a look takes to come.
-  if (v.members.some((c) => c.stood.changes) && (Math.abs(now.tick - a.tick) > 0.35 || Math.abs(now.pace) > 0.02)) return [20, NEXT];
+  if (!midway && v.members.some((c) => c.stood.changes) && (Math.abs(now.tick - a.tick) > 0.35 || Math.abs(now.pace) > 0.02)) return [20, NEXT];
   return [0, 0];
 }
 /** Whether any of a tile round you is on the screen. */

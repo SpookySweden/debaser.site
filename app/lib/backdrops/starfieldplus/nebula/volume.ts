@@ -174,8 +174,8 @@ export function sample(field: Float32Array | Uint16Array | Uint8Array, n: number
 
 /* ------------------------------------------------------------------ out from a sun */
 
-/** (One store for the front's lines and one for the light's: a cloud may be made a piece at a time while another is lit.) */
-const stores = [new Float32Array(0), new Float32Array(0)];
+/** (The light's lines, kept from one lighting to the next: a cloud is lit in one go. The front's are each making's own: one may be made a piece at a time while another is made whole.) */
+let lightRays = new Float32Array(0);
 /**
  * What lies between a sun and every place: `field` (its `n` samples a side, and `floor` more everywhere) added up along straight lines out
  * from it, times the square of how far out (`spread`) or not. Every place on one line shares that line's sum, so it is worked out once for
@@ -189,9 +189,9 @@ function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floo
   // (Past the ball the gas is in there is only the floor: added straight on.)
   const far = Math.hypot(from.x, from.y, from.z) + 1;
   const deep = Math.ceil(far / step) + 1;
-  const mine = spread ? 0 : 1;
-  if (stores[mine].length < 6 * wide * wide * deep) stores[mine] = new Float32Array(6 * wide * wide * deep);
-  const rays = stores[mine];
+  const room = 6 * wide * wide * deep;
+  if (!spread && lightRays.length < room) lightRays = new Float32Array(room);
+  const rays = spread ? new Float32Array(room) : lightRays;
   for (let face = 0, at = 0; face < 6; face += 1) {
     const axis = face >> 1;
     const way = (face & 1) === 0 ? 1 : -1;
@@ -274,8 +274,6 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
     // Each eats its own way; together they are as fast as all of them.
     const speed = new Float32Array(all);
     for (const m of makers) yield* outFrom(m, gas, n, n, 0.004, true, (at, work) => { speed[at] += m.power / Math.max(1e-9, work); });
-    // (Let go again: a cloud is made once.)
-    stores[0] = new Float32Array(0);
     for (let at = 0; at < all; at += 1) front[at] = 1 / speed[at];
     yield;
     const direct = front.slice();

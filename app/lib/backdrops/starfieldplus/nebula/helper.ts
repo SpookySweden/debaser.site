@@ -174,9 +174,9 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
     makes.clear();
     deals.clear();
   }
-  /** Ends it when nobody has asked for a while; never with an answer still out (a machine that slept wakes with this first, and what was asked would be lost for good). */
+  /** Ends it when nobody has asked for a while; never with an answer still out (a machine that slept wakes with this first, and what was asked would be lost for good), but for a making it was told to let rest: the sky was left in a flight, and nobody will say go on. */
   function idle(): void {
-    if (looks.size + makes.size + deals.size === 0) end();
+    if (looks.size + deals.size + (resting ? 0 : makes.size) === 0) end();
     else rest();
   }
   function rest(): void {
