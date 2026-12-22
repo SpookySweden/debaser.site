@@ -38,6 +38,7 @@ const EDIT = require(path.join(OUT, 'cyclical/edit-words.js'));
 const { engine, values, env } = sky(OUT);
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const B = require(path.join(OUT, 'cyclical/sandbox.js'));
+const GIANTS = require(path.join(OUT, 'starfieldplus/giants.js'));
 const ST = require(path.join(OUT, 'starfieldplus/state.js'));
 const { CYCLICAL_CLOCK } = require(path.join(OUT, 'cyclical/sim.js'));
 const pixels = new Uint32Array(env.w * env.h);
@@ -351,6 +352,39 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
       const due = wants === 'runs' ? 1 : wants === 'slow' ? 1 / 3600 : 0;
       ok(Math.abs(went - due) < 1e-6, `${word}: riding, ${said}: the air's lightning goes at ${due.toFixed(5)} of its pace (${went.toFixed(5)}, time slowed to ${s.galaxy.ease.toFixed(4)} by the ground)`);
       s.cosmos.root.sandbox.clock = B.SHARED;
+    }
+    // Lower than a ride goes, among a gas world's own belts and ovals (`giants.ts`): the clock they are drawn by.
+    if (!rocky) {
+      const drawn = [];
+      const tops = GIANTS.cloudTops;
+      GIANTS.cloudTops = (...args) => {
+        drawn.push(args[7].clock);
+        return tops(...args);
+      };
+      try {
+        const g = at(place);
+        for (let n = 0; n < 90; n += 1) {
+          engine.action(g, 'zoom-in', bare, env);
+          go(g, 4);
+        }
+        /** How far the ovals go in a second of steps. */
+        const second = () => {
+          show(g, bare);
+          const was = drawn[drawn.length - 1];
+          run(g, 60, bare, () => (real += 1000 / 60));
+          show(g, bare);
+          return drawn[drawn.length - 1] - was;
+        };
+        const running = second();
+        g.cosmos.root.sandbox.clock = B.togglePause(pace(B.HOUR_S), real);
+        const paused = second();
+        g.cosmos.root.sandbox.clock = pace(1);
+        const slow = second();
+        g.cosmos.root.sandbox.clock = B.SHARED;
+        ok(Math.abs(running - 1) < 1e-6 && Math.abs(paused) < 1e-9 && Math.abs(slow - 1 / 3600) < 1e-6, `${word}: low among its belts, its own storms go (${running?.toFixed(3)} s a second), stand when paused (${paused?.toFixed(3)}) and crawl at REAL TIME (${slow?.toFixed(5)})`);
+      } finally {
+        GIANTS.cloudTops = tops;
+      }
     }
     // From beside it, where the view turns by itself: the storms stay where they are on the weather, and none is named or gone.
     const t = at(place);

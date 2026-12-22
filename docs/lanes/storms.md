@@ -86,6 +86,19 @@ Galaxy 1, sun 0, planet 1 (the gas world), STORM VOREL ridden, TIME 1 forward, 6
 400 gas`, its `riding` line. It draws the most the storms add (the air's sky, rings, names). Not judged here: this machine is no
 measure of his laptop.
 
+## Landing (2026-12-22), what was run
+On this branch with `main` of 75e85d0f in it:
+- The browser drive on Windows (gas world) and on Linux (gas and rocky): all held. It now presses PAUSE while riding, ESC in
+  SANDBOX, opens a real window over the planet, and lays a name on SANDBOX's strip and the corner's words.
+- `same-sky.cjs` against `main`: 27 scenes, 1,576 pictures, all the same (no scene of it stays on a planet long enough for a storm).
+- Typecheck, lint, tokens, build: green. `prove-lines.cjs`: each line broken is seen red.
+- `checks:changed`: 160 picked, 151 green at the first go. `check-specimen` was this branch's (the names' new layer was not on the
+  list) and is mended. `check-cyclical-dive` (with its limits off) and `check-cyclical-prefetch` are green run again.
+- **Red on plain `main` too, on the same machine:** `check-floating-player`, `check-starfieldplus-descent` (one old print; with it
+  put right the other 15,702 claims are green on both), and the time limits of `check-starfieldplus-dots` and `-grand`.
+- **Not judged here:** speed. `check-starfieldplus.cjs` is green with its time limits off (`SFP_TIMING=0`), red with them on this machine.
+  `check-build-trace` is green on the fresh build.
+
 ## Known limits
 - At the pole of a gas world low down, the clouds draw as spokes round one point: the weather's grid meets itself there, as on `main`.
 - Near a rocky world's ground a press takes hold of the land (TERRAIN) and is never a click: a ring there can't be clicked, its
