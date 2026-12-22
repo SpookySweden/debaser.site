@@ -8,9 +8,12 @@
  *   3. the births by each step are the budget's, no more and no less; no place is born twice; nothing outside the book's steps;
  *   4. what a sun ends as is what its birth mass says, at the end of its life; `birthMass` never falls as the dealt mass rises,
  *      and of 100,000 dealt masses 0.6 to 0.8 in 100 are over 8;
- *   5. a hot sun born in thick gas shines at least until it has eaten its cloud;
+ *   5. a great sun is shown at least 2.6 minutes of 60, wherever it stands, and no other sun any longer than its mass gives it;
  *   6. in the spirals a quarter to half of the births have a cause, in the giants (next to no gas) under 1 in 10: ranges to notice a break by;
  *   7. `livesOf` tells the same births and deaths, in shares of the cycle; a galaxy that never lights has an empty book.
+ *   8. every birth tells how great its crowd was, and that is the gas there;
+ *   9. the late kind: only a middling sun with a close, heavy enough partner; after its own shell, and because of it; a pair a hair too light never;
+ *      the closer the sooner; about 2 in 1,000 of a crowd in life's own mix, 0.04 to 40 billion years after both have swollen.
  * Plants (BOOK_PLANT=name, or --plants): each must fail, at the claim it is about.
  * Run: node Temp/check-omega-book.cjs [--plants]
  */
@@ -31,7 +34,13 @@ const PLANTS = {
   'cause-after-effect': [2, ['pushed[best] > RULE.cause ? pusher[best] : -1', 'pushed[best] > RULE.cause ? lines.length + 1 : -1']],
   'budget-ignored': [3, ['count < made[s - first]', 'count < Math.min(n, made[s - first] + 3)']],
   'end-by-lot': [4, ['if (mass[k] >= HEAVY * 1000) press', 'if (draw(k, seed + 99) < 0.1) press']],
-  'hot-rule-off': [5, ['s.heat >= HOT && gas[k] >= CLOUD ? eatenOf(gas[k], s.heat) : 1', '1']],
+  'great-ones-a-moment': [5, ['Math.max(lifeOf(mass, lives), whole(SHOWN * STEPS))', 'lifeOf(mass, lives)']],
+  'all-shown-long': [5, ['whole(mass * 1000) >= HEAVY * 1000 ? Math.max(', 'mass >= 0 ? Math.max(']],
+  'crowd-by-heat': [8, ['{ crowd: gas[best] }', '{ crowd: whole(suns[best].heat * 1000) }']],
+  'fed-whatever-it-weighs': [9, ['emberOf(first) + second - emberOf(second) >= LATE.most', 'true']],
+  'late-before-its-shell': [9, ['Math.max(life[k], lifeOf(second, lives)) + Math.max(1, whole(waits * STEPS))', 'Math.max(1, whole(waits * STEPS))']],
+  'widest-first': [9, ['Math.max(0, Math.min(1, near))', '(1 - Math.max(0, Math.min(1, near)))']],
+  'late-by-itself': [9, ['shell[k], { late: true }', 'birth[k], { late: true }']],
   'nothing-pushes': [6, ['pushed[next[i]] += Math.floor((how * left[i]) / reach2);', '']],
   'death-hidden': [7, ['book.dies[k] < STEPS ? book.dies[k] / STEPS : Infinity', 'book.dies[k] < STEPS / 2 ? book.dies[k] / STEPS : Infinity']],
 };
@@ -113,7 +122,7 @@ function galaxyOf(patch) {
   const field = fieldFor(kind, seed, RADIUS[kind], 'young');
   const random = seeded(R.hash(1205, 77, CYCLE, patch));
   const tau = P.PLACE_IDS[places.place[patch]] === 'void' ? 0.12 + 0.08 * random() : 0.035 + 0.025 * random();
-  const suns = systems.map((s) => Object.freeze({ x: s.x, y: s.y, z: s.z, mass: s.mass, heat: s.heat }));
+  const suns = systems.map((s) => Object.freeze({ x: s.x, y: s.y, z: s.z, mass: s.mass, heat: s.heat, ...(B.pairOf(s) === undefined ? {} : { pair: Object.freeze(B.pairOf(s)) }) }));
   return { patch, kind, input: Object.freeze({ seed, suns: Object.freeze(suns), gas: (s) => field.at(s.x, s.y, s.z).gas, from: rails.ignite[patch], tau, until: Math.min(rails.swallow[patch], 0.85) }) };
 }
 const galaxies = PATCHES.map(galaxyOf);
@@ -124,7 +133,7 @@ const ok = (cond, what) => {
   assert.ok(cond, what);
   claims += 1;
 };
-const told = (book) => JSON.stringify([book.lines, book.from, book.until, ...[book.born, book.dies, book.mass, book.gas].map((a) => Array.from(a))]);
+const told = (book) => JSON.stringify([book.lines, book.from, book.until, ...[book.born, book.dies, book.mass, book.gas, book.late].map((a) => Array.from(a))]);
 const count = (book, what) => book.lines.filter((l) => l.what === what).length;
 ok(galaxies.map((g) => g.kind[0]).join('') === 'sssssggddd', `0: the ten galaxies are the kinds they were (${galaxies.map((g) => g.kind)})`);
 
@@ -160,7 +169,7 @@ ok(galaxies.map((g) => g.kind[0]).join('') === 'sssssggddd', `0: the ten galaxie
   for (let turn = 0; turn < 12; turn += 1) {
     const nudged = loader(maths)(BOOK_TS);
     cases.forEach((c, i) => {
-      const suns = c.input.suns.map((s) => ({ x: off(s.x), y: off(s.y), z: off(s.z), mass: off(s.mass), heat: off(s.heat), was: s }));
+      const suns = c.input.suns.map((s) => ({ x: off(s.x), y: off(s.y), z: off(s.z), mass: off(s.mass), heat: off(s.heat), was: s, ...(s.pair === undefined ? {} : { pair: { share: off(s.pair.share), near: off(s.pair.near) } }) }));
       const book = nudged.bookOf({ ...c.input, suns, gas: (s) => off(c.input.gas(s.was)), tau: off(c.input.tau), from: off(c.input.from), until: off(c.input.until) });
       ok(told(book) === kept[i], `1: ${c.patch} ${c.lives}: the same with every sum off by 1 in 10^13 (turn ${turn})`);
     });
@@ -187,7 +196,7 @@ for (const { patch, lives, input, book } of cases) {
     if (l.because < 0) return ok(l.what === 'BORN', `${say}: only a birth can have no cause`);
     const why = lines[l.because];
     ok(why.at <= l.at, `${say}: its cause is no later`);
-    if (l.what !== 'BORN') return ok(why.what === 'BORN' && why.place === l.place, `${say}: its cause is its own sun's birth`);
+    if (l.what !== 'BORN') return ok(why.what === (l.late ? 'SHELL' : 'BORN') && why.place === l.place, `${say}: its cause is its own sun's ${l.late ? 'shell' : 'birth'}`);
     const [a, b] = [at(l.place), at(why.place)];
     ok((why.what === 'FRONT' || why.what === 'BLAST') && why.place !== l.place && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < B.RULE.reach, `${say}: its cause is a push from within reach`);
     ok(why.what !== 'FRONT' || book.gas[why.place] >= B.RULE.thick, `${say}: only thick gas sends a front`);
@@ -225,7 +234,7 @@ for (const { patch, lives, input, book } of cases) {
 {
   for (const { patch, lives, input, book } of cases) {
     input.suns.forEach((s, k) => {
-      const ends = book.lines.filter((l) => l.place === k && (l.what === 'BLAST' || l.what === 'SHELL'));
+      const ends = book.lines.filter((l) => l.place === k && !l.late && (l.what === 'BLAST' || l.what === 'SHELL'));
       const mass = B.birthMass(s.mass);
       const shone = book.dies[k] - book.born[k];
       ok(ends.length === (book.dies[k] < book.until ? 1 : 0), `4: ${patch} ${lives}: sun ${k} ends once, if in the book's time`);
@@ -249,18 +258,19 @@ for (const { patch, lives, input, book } of cases) {
   ok(B.lifeOf(1, 'true') === 120 && B.lifeOf(1, 'root') === 480, '4: a sun like ours shines 6 minutes of 60, stretched 24');
 }
 
-// ---- 5. a hot sun and its cloud ----
+// ---- 5. a great sun is shown ----
 {
   let held = 0;
   for (const { patch, lives, input, book } of cases) {
     input.suns.forEach((s, k) => {
-      if (s.heat < 0.7 || book.gas[k] < 80) return;
-      const share = 0.11 * Math.max(0.4, Math.min(1.8, ((book.gas[k] / 1000 / 0.4) * 0.6) / (0.04 + 0.96 * s.heat ** 3)));
-      ok((book.dies[k] - book.born[k]) / B.STEPS >= share, `5: ${patch} ${lives}: hot sun ${k} shines until its cloud is eaten (${share.toFixed(3)} of the cycle)`);
-      held += 1;
+      const [mass, shone] = [B.birthMass(s.mass), (book.dies[k] - book.born[k]) / B.STEPS];
+      if (book.mass[k] >= 8000) {
+        ok(shone >= 0.0436 && shone < 0.05, `5: ${patch} ${lives}: great sun ${k} is shown 2.6 minutes (${(shone * 60).toFixed(2)})`);
+        held += 1;
+      } else ok(book.dies[k] - book.born[k] === B.lifeOf(mass, lives), `5: ${patch} ${lives}: sun ${k}, born with ${mass.toFixed(2)}, lives as long as its mass gives it`);
     });
   }
-  ok(held > 30, `5: enough hot suns in thick gas looked at (${held})`);
+  ok(held > 10, `5: enough great suns looked at (${held})`);
 }
 
 // ---- 6. how many are set off by a neighbour ----
@@ -292,5 +302,42 @@ for (const { patch, kind, lives, book } of cases) {
   ok(B.bookOf({ ...input, suns: [] }).lines.length === 0, '7: a galaxy with no suns has an empty book');
   ok(count(B.bookOf({ ...input, until: Infinity }), 'BORN') === input.suns.length, '7: a book with no end stops with the cycle');
   ok(count(B.bookOf({ ...input, tau: 0 }), 'BORN') === input.suns.length, '7: gas used at once still makes every sun');
+}
+// ---- 8. crowds ----
+for (const { patch, lives, input, book } of cases) for (const l of book.lines) ok(l.what === 'BORN' ? l.crowd === book.gas[l.place] && Math.abs(l.crowd - input.gas(input.suns[l.place]) * 1000) <= 1 : l.crowd === undefined, `8: ${patch} ${lives}: the birth at ${l.place} tells how great its crowd was (${l.crowd})`);
+ok(cases.some(({ book }) => book.lines.some((l) => l.crowd >= B.GREAT_CROWD)) && cases.filter(({ kind }) => kind === 'giant').every(({ book }) => book.lines.every((l) => !(l.crowd >= B.GREAT_CROWD))), '8: there are great crowds in spirals and none in the giants, which have no gas');
+
+// ---- 9. the late kind ----
+{
+  // One galaxy, each of its suns given in turn a partner by hand.
+  const { input } = galaxies[0];
+  const dealtFor = (want) => { let [lo, hi] = [0.6, 3.2]; for (let i = 0; i < 60; i += 1) { const mid = (lo + hi) / 2; if (B.birthMass(mid) < want) lo = mid; else hi = mid; } return hi; };
+  const with_ = (first, second, near) => { const suns = input.suns.map((s, k) => (k === 0 ? { ...s, mass: dealtFor(first), pair: { share: second / first, near } } : { ...s, pair: undefined })); const book = B.bookOf({ ...input, suns, lives: 'true', until: 1 }); return { book, late: book.lines.filter((l) => l.late) }; };
+  const one = with_(3, 2, 0.2);
+  ok(one.late.length === 1 && one.late[0].what === 'BLAST' && one.late[0].place === 0, '9: 3 and 2 Suns, close: one late blast');
+  const why = one.book.lines[one.late[0].because];
+  ok(why.what === 'SHELL' && why.place === 0 && why.at < one.late[0].at && why.at === one.book.dies[0], '9: after its own shell, and because of it');
+  ok(one.late[0].at === one.book.late[0] && one.late[0].at >= one.book.born[0] + Math.max(B.lifeOf(3, 'true'), B.lifeOf(2, 'true')), '9: after both have swollen');
+  // An ember of 0.721 and a partner of m gives m x 0.891 - 0.394: 1.4 Suns from m = 1.2043.
+  ok(with_(3, 1.21, 0.2).late.length === 1 && with_(3, 1.199, 0.2).late.length === 0, '9: a pair a hair too light never blows');
+  ok(with_(8.2, 5, 0.2).late.length === 0 && with_(0.45, 0.4, 0).late.length === 0, '9: nor does one whose first is great, or small');
+  const at = [0, 0.25, 0.5, 0.75].map((near) => { const w = with_(3, 2, near); return w.late[0].at - w.book.born[0]; });
+  ok(at.every((v, i) => i === 0 || v > at[i - 1]), `9: the closer the pair the sooner (${at})`);
+  // The same law over a crowd in life's own mix, one sun in 17 with a close partner.
+  let [fed, heavy, least, most] = [0, 0, Infinity, 0];
+  const N = 200000;
+  for (let i = 0; i < N; i += 1) {
+    const mass = B.birthMass(0.6 + 2.6 * ((i + 0.5) / N) ** 2);
+    if (mass >= 8) heavy += 1;
+    const wait = B.lateWait(mass, mass * (0.35 + 0.55 * ((i * 0.6180339887) % 1)), (i * 0.7548776662) % 1);
+    if (wait === null) continue;
+    fed += 1;
+    [least, most] = [Math.min(least, wait), Math.max(most, wait)];
+  }
+  const per = (1000 * fed * (1 / 24 + 1 / 60)) / N;
+  ok(per > 1.2 && per < 3, `9: ${per.toFixed(2)} late ones to 1,000 born, beside ${((1000 * heavy) / N).toFixed(1)} heavy ones`);
+  ok(least > 0.00039 && least < 0.0005 && most > 0.35 && most <= 0.4001, `9: they wait from ${(least * 100).toFixed(2)} to ${(most * 100).toFixed(1)} billion years`);
+  const real = cases.reduce((sum, { book }) => sum + book.lines.filter((l) => l.late).length, 0);
+  console.log(`late blasts in the ten galaxies, both laws of life together: ${real}; to 1,000 born: ${per.toFixed(2)} late, ${((1000 * heavy) / N).toFixed(1)} heavy`);
 }
 console.log(`THE BOOK: ${claims} claims held`);
