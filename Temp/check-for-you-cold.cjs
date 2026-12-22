@@ -93,7 +93,7 @@ assert.ok(history.includes("if (error || !data) return null;"), "an error or a m
 assert.ok(history.includes("readHistoryNow(limit).catch(() => null)"), "a throw is null");
 assert.ok(history.includes("return (await readHistoryKnown(limit)) ?? [];"), "readHistory still gives its other callers an empty list");
 const learned = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'watch', 'up-next-learned.ts'), 'utf8');
-assert.equal(learned.split('.catch(left(').length - 1, 4, 'every part readLearned leaves out on failure is noted as failed');
+assert.equal(learned.split('.catch(left(').length - 1, 5, 'every part readLearned leaves out on failure is noted as failed');
 assert.ok(learned.includes("learned: NOTHING_LEARNED, failed: true"), "the whole read failing is noted");
 assert.ok(learned.includes("return (await readLearnedChecked(userId, songs, plays)).learned;"), "readLearned gives its other callers what it always did");
 console.log('  ok  failed reads: history null, lessons failed, handed to the rule');
