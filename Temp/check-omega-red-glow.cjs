@@ -50,6 +50,7 @@ const BLUE = at('cyclical/last-blue');
 const READ = at('cyclical/readout');
 const SKY = at('starfieldplus/sim');
 const values = { ...OMEGA_DEFAULT, minutes: 10, detail: 'high', cell: 4, pointer: 'ignore', twinkle: 0, moments: 0, crowd: 0 };
+const HIGH = values;
 const LENGTH = 600_000;
 const [w, h] = [240, 136];
 const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground, still: false };
@@ -61,13 +62,14 @@ let claims = 0;
 const ok = (yes, what) => { assert.ok(yes, what); claims += 1; };
 const rgb = (p) => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
 
-/* 1. No galaxy goes dark by itself. */
-{
+/* 1. No galaxy goes dark by itself, at any DETAIL. */
+for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48], 2000], ['medium', [28, 36, 44], 500], ['low', [28, 36, 44], 100]]) {
   const N = 2520;
+  const values = { ...HIGH, detail };
   now = moment(N, 0.3);
   const cosmos = S.cyclicalEngine.init(env, values);
   let old = 0;
-  for (const minute of [20, 24, 28, 32, 36, 40, 44, 48]) {
+  for (const minute of minutes) {
     now = moment(N, minute / 60);
     S.cyclicalEngine.step(cosmos, values, env);
     S.cyclicalEngine.render(cosmos, values, px, palette, env);
@@ -83,10 +85,10 @@ const rgb = (p) => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
       // (Warm: more red than blue once little is left; a last blue one is blue for its minute.)
       if (rails.potential[i] < 0.3) { old += 1; const lit2 = BLUE.lastBlueOf(cycle); if (r <= b + 30 && (lit2 === null || BLUE.blueAt(lit2, i, rails.f) < 0.05) && P.placesOf(cycle).kind[i] !== 0) cold += 1; }
     }
-    ok(lit > 50 && grey === 0, `minute ${minute}: every one of the ${lit} lit galaxies no hole has taken has colour (${grey} have not${first === '' ? '' : `: ${first}`})`);
+    ok(lit > 50 && grey === 0, `${detail.toUpperCase()}, minute ${minute}: every one of the ${lit} lit galaxies no hole has taken has colour (${grey} have not${first === '' ? '' : `: ${first}`})`);
     ok(cold === 0, `minute ${minute}: and the old ones a warm one (${cold} are not)`);
   }
-  ok(old > 2000, `old galaxies were looked at (${old})`);
+  ok(old > least, `${detail.toUpperCase()}: old galaxies were looked at (${old})`);
   now = moment(N, 0.86);
   S.cyclicalEngine.step(cosmos, values, env);
   ok(cosmos.rails.matterIn.every((x) => x === 1), 'by POINT B a hole has taken every one');
