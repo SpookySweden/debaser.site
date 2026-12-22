@@ -148,7 +148,7 @@ if (wants(2)) for (const [f, cam] of [[0.12, wide(0.12)], [0.2, wide(0.2)], [0.2
   assert.ok(lit > w * h * (f > 0.25 ? 0.01 : 0.03) && lit < w * h * 0.6, `${name}: there is clay, and dark between it (${lit} cells)`);
   assert.ok(lone < lit * 0.004, `${name}: one body, no speckle (${lone} cells of ${lit} alone)`);
   assert.ok(specks < lit * 0.001, `${name}: smooth, no dots on it (${specks} of ${lit})`);
-  assert.ok(shades.size > 12, `${name}: round, in many shades (${shades.size})`);
+  assert.ok(shades.size > 60, `${name}: round, in many shades (${shades.size})`);
   assert.ok(Math.max(...[...shades].map(luma)) < 190, `${name}: dull`);
   for (let i = 0; i < clay.length; i += 1) assert.ok(clay[i] === 0 || luma(under[i]) <= coat, `${name}: what shines keeps its ink (cell ${i})`);
   // Against the same moment without it, before the holes bend it: nothing new but the clay. (The filaments give way beside it.)
@@ -223,7 +223,7 @@ if (wants(6)) {
     assert.ok(jump < top * 0.035, `${name}: a little a picture (at most ${jump} of ${top})`);
   }
   const s = sky(0.16, { x: 0.5, y: 0.25, z: 1 });
-  // (As space spreads the view steps a hair at a time, and a shade's border with it: one shade of the forty is not a change anyone sees.)
+  // (As space spreads the view steps a hair at a time, and a shade's border with it: a shade or two of so many is not a change anyone sees.)
   const moved = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i] && Math.abs(luma(a[i]) - luma(b[i])) > 8) n += 1; return n; };
   let [last, worst, all, n] = [null, 0, 0, 0];
   for (let i = 0; i < 200; i += 1) {

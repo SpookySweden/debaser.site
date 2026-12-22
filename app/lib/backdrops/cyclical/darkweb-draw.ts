@@ -23,10 +23,10 @@ export function solidAt(f: number): number {
 }
 
 /**
- * `least`: how thick the web must be to be body when all of it is (a logarithm). `round`: how round its sides are. `tones`: in how many steps it is shaded (many and undithered: smooth); `bright`: how far up them its light goes.
+ * `least`: how thick the web must be to be body when all of it is (a logarithm). `round`: how round its sides are. `tones`: in how many steps it is shaded (so many, and undithered, that near in too it is smooth: forty showed as the lines of a map); `bright`: how far up them its light goes.
  * `apart`: how far apart the knots may be, in squares of the layer (over about one, its thinnest threads grow corners).
  */
-export const BODY = { least: 0.27, round: 1.05, tones: 40, bright: 1.057, apart: 1.05 };
+export const BODY = { least: 0.27, round: 1.05, tones: 160, bright: 1.057, apart: 1.05 };
 /** Under this much of it, it can wait for its shape to be made a slice a picture; by how much a picture it comes up once there is one, after a jump; and how many layers off a moment's own may still stand for it. */
 const WAITS = { under: 0.1, rises: 0.05, near: 20 };
 
