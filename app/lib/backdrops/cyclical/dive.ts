@@ -1122,7 +1122,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   // Card 1b-2: the guide that only leans: the worlds that will green breathe, and the world under the hand draws its orbit.
   if (state.seed === HOME_SEED) drawHomeGuide(state, galaxy, pixels, palette, env);
   // HOME's LIFE and ENTROPY keys (`home-show-sky.ts`).
-  if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') drawHomeShow(state, showAsk(state, galaxy, gv, values), scaleOf(state), (k, p) => planetOnScreen(galaxy, k, p, env), pixels, palette, env.w, env.h, env.ground);
+  if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') drawHomeShow(state, showAsk(state, galaxy, gv, values), scaleOf(state), (k, p) => planetOnScreen(galaxy, k, p, env), pixels, palette, env.w, env.h, env.ground ?? 0);
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   roomWatch(state, galaxy);
 }
