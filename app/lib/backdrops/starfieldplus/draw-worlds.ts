@@ -5,6 +5,7 @@ import { planetFrame, rollOf as poleRoll } from './turns';
 import { isBanded, skyAir } from './edits';
 import { BEACONS, DISC_FULL } from './beacons';
 import type { Companion } from '../cyclical/variety';
+import { nightShare } from '../seeing/looking';
 import { type Camera, NEAR_PLANE, type StarSystem, placeOnOrbit, project } from './universe';
 import { GIANT_MOONS_ROLLS, MOONS_ROLLS, gearOf } from './stretch';
 import { GIANT_RADIUS, moonsOf } from './spheres';
@@ -32,7 +33,7 @@ export function drawWorlds({
   gearG: number;
   camera: Camera;
   black: number;
-  planetColour: (tone: number, k?: number) => number;
+  planetColour: (tone: number, k?: number, a?: number) => number;
   planetInk: (k: number, p: number) => number;
   white: number;
   size: number;
@@ -127,7 +128,7 @@ export function drawWorlds({
     s.depth[drawn] = followed ? where.depth : depthBehind(camera, px, py, pz, where.depth);
     s.rad[drawn] = rad;
     s.colour[drawn] = fade < 1 ? overPage(black, col, fade) : col;
-    s.night[drawn] = mix(black, hue, 0.22 * fade);
+    s.night[drawn] = mix(black, hue, nightShare(0.22) * fade);
     // SCALE STRETCH L1, the BEACON (OMEGA): a world too small to draw is one cell in its own ink, never its dim night side and
     // never under BEACON_FLOOR, so it never vanishes when small; it hands over to its disc as it grows (`beacons.ts`).
     if (BEACONS.on && state.features.omega && rad < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], rad, k * 16 + p + 1);

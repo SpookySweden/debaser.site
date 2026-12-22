@@ -1,0 +1,49 @@
+import { WAYS, type Way } from './switch';
+
+/**
+ * FOUR WAYS OF SEEING, which one is on: the reader's own choice, kept in this browser and nowhere else (Luke, 2026-12-22: "design multiple switchable
+ * layers"; yours alone, the universe is the same for everybody). It is not one of OMEGA's settings, as THEME is not (`../theme-pref.ts`): so a
+ * profile's worn look never puts its owner's on a visitor, and PARTY, RESET, MORPH and a saved setting leave it as it is. `../store.ts` lays it
+ * over OMEGA's values as `layer`, which is all the drawing sees.
+ */
+
+const SEEN_IN_KEY = 'debaser.omega.seen-in.v1';
+const listeners = new Set<() => void>();
+/** The choice for this visit only, when this browser's storage can't be written. */
+let held: string | null = null;
+
+const known = (id: string | null): Way['id'] => WAYS.find((way) => way.id === id)?.id ?? WAYS[0].id;
+
+/** What OMEGA is seen in: NATURAL till somebody chooses (and on the server, which has no storage). */
+export function seenInNow(): Way['id'] {
+  if (typeof window === 'undefined') return WAYS[0].id;
+  try {
+    return known(held ?? window.localStorage.getItem(SEEN_IN_KEY));
+  } catch {
+    return known(held);
+  }
+}
+
+export function seeIn(id: Way['id']): void {
+  if (id === seenInNow()) return;
+  try {
+    window.localStorage.setItem(SEEN_IN_KEY, id);
+    held = null;
+  } catch {
+    held = id;
+  }
+  for (const listener of listeners) listener();
+}
+
+/** Hears it change here or in another tab. */
+export function subscribeToSeenIn(listener: () => void): () => void {
+  listeners.add(listener);
+  const fromTab = (event: StorageEvent) => {
+    if (event.key === SEEN_IN_KEY) listener();
+  };
+  if (typeof window !== 'undefined') window.addEventListener('storage', fromTab);
+  return () => {
+    listeners.delete(listener);
+    if (typeof window !== 'undefined') window.removeEventListener('storage', fromTab);
+  };
+}

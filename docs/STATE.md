@@ -355,6 +355,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   and what a layer makes of it (`layers.ts`); hydrogen red, oxygen teal, dust dark. Any other COLOURS draws as before, cell for cell.
   store.ts: OMEGA's defaults stamp is 4; an older copy still on MIX goes to TRUE, one that picked other COLOURS keeps them; named saved
   settings and profile looks keep theirs. `check-omega-seeing` (its own plants), `check-omega-looks`; the pinned pictures of the older checks run in MIX.
+  GASES and HEAT (2026-12-22, `claude/seeing-3-gases-heat`): the corner's last line is a key (or V, or SEEN IN beside COLOURS in the settings):
+  NATURAL, GASES (gold hydrogen, teal oxygen, red sulphur), HEAT (dust turns to mist; ground by its warmth, an EYE world hottest under its sun).
+  The reader's own choice, in this browser only (`seeing/seen-in.ts`): in no setting, look, scene or PARTY. `drive-seen-in` proves the switch.
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
