@@ -16,10 +16,11 @@ import type { ModuleKey } from './modules';
 export type SiteMode = 'visitor' | 'operator';
 
 /**
- * Accounts made from this instant are newcomers: the day the pared-down desktop goes live, so everybody who has seen the full
- * one keeps it. SET THIS to the ship day in the commit that ships push 2.
+ * Accounts made from this instant are newcomers: the moment the pared-down desktop went live (2026-12-22), set a little after
+ * the push so an account made while the site was still rebuilding, which saw the full desktop, keeps it. Never move it
+ * earlier; nobody made before it is ever treated as new.
  */
-export const VISITOR_SINCE: string | null = '2026-12-23T00:00:00Z';
+export const VISITOR_SINCE: string | null = '2026-12-22T12:00:00Z';
 
 /** Anything else stored (an old value, junk) means nobody chose. */
 export function parseMode(raw: unknown): SiteMode | null {
