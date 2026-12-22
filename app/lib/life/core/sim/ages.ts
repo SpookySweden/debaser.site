@@ -5,7 +5,7 @@ import type { Npc } from '../world/Npc';
 //
 //   0      is carried: fed, missed, mourned; it walks nowhere, chooses nothing and holds nothing against anybody
 //   1-4    keeps near whoever raises it, takes what it's given, likes; no grudge, no foraging, no stealing, no saying no
-//   5-11   forages close by, resents, takes food that isn't theirs, asks and is asked
+//   5-11   forages close by, resents, takes food that isn't theirs, asks and is asked; from 8, helps in the field
 //   12-17  everything but love
 const FROM = {
   walk: 1, // on its own legs, near whoever raises it
@@ -16,6 +16,7 @@ const FROM = {
   witness: 5, // sees what others do for what it is
   forage: 5, // fetches its own food, close by
   steal: 5,
+  toil: 8, // lends a hand in the field, at half a grown-up's pace
   confide: 12, // talks deeply, talks others round
   roam: 12, // looks for food far off, moves house
   band: 12,
