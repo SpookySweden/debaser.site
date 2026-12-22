@@ -3,7 +3,7 @@
  *   1. how many there are is the map's own share alight at that hour, counted here again from the rails: none before the first is lit, none once all are taken,
  *      none for who stays on past the turn;
  *   2. every one long enough to have a shape stands where one of the map's neighbours is, alight now; and those neighbours that the galaxy's own stars do not hide are there;
- *   3. the ones painted in behind are specks, no longer than two cells;
+ *   3. in all the sky at most four have a shape, the nearest on the map; every other is a single cell;
  *   4. the empty sky's own light is by the hour alone: between the stars as beside one.
  * `--plants [0,1]`: each bug below put into a copy of the code, which must turn this check red.      Run: node Temp/check-omega-sky-map.cjs
  */
@@ -18,7 +18,7 @@ const PLANTS = [
   ['the old curve in place of the map\'s share', 'starfieldplus/draw-behind.ts', '(farSky.share ?? hour.galaxies)', 'hour.galaxies'],
   ['neighbours shown whether they are alight or not', 'cyclical/nightmap.ts', 'const lit = alight(cycle, g.dot, f);', 'const lit = 1;'],
   ['neighbours in other places than the map\'s', 'cyclical/nightmap.ts', 'list.push({ x: g.x, y: g.y, z: g.z,', 'list.push({ x: g.z, y: g.y, z: -g.x,'],
-  ['the painted ones as long as the map\'s', 'starfieldplus/nightsky.ts', '  behind: 1,', '  behind: 3,'],
+  ['every neighbour with a shape', 'cyclical/nightmap.ts', '  shapes: 4,', '  shapes: 160,'],
   ['the sky\'s light only near a star', 'starfieldplus/draw-last.ts', 'Math.max(farNow.along, 1 - wave)', 'farNow.along'],
 ];
 if (process.argv.includes('--plants')) {
@@ -100,22 +100,26 @@ claim('how many is the map\'s own share alight, at every hour', () => {
   assert.equal(M.shareAlight(cycle, 0.2), 0, 'none before the first is lit');
   assert.equal(M.nightOf(cycle, p.st.sky, 0.2, () => 1).length, 0, 'nor any of the neighbours');
 });
-claim('each one with a shape is one of the map\'s, where the map has it and alight; the painted ones behind are specks', () => {
+claim('each one with a shape is one of the map\'s nearest four, where the map has it and alight; every other is a single cell', () => {
   let [shapes, there, asked] = [0, 0, 0];
   for (const m of [47, 30]) {
     if (m < at) { clock(24); p.skip(70); }
     on(p, m);
-    for (const turn of [0, 1.2, 2.6, 4]) {
-      p.st.galaxy.visit.yaw += turn;
+    // (Turned to look straight at each of the nearest four, and somewhere else.)
+    for (const g of [...p.st.sky.slice(0, 4), { x: 1, y: 0.1, z: 0 }]) {
+      Object.assign(p.st.galaxy.visit, { yaw: Math.atan2(g.x, g.z), pitch: Math.max(-1.2, Math.min(1.2, Math.atan2(g.y, Math.hypot(g.x, g.z)))) + 0.12 });
+      delete p.st.galaxy.visit.aside;
       p.skip(2);
       p.draw();
       const real = (last.look.real ?? []);
       const lit = new Set(p.st.sky.filter((g) => cycle.ignite[g.dot] < m / 60 && m / 60 < cycle.swallow[g.dot]).map((g) => `${g.x.toFixed(6)},${g.y.toFixed(6)}`));
-      const map = p.st.sky.filter((g) => lit.has(`${g.x.toFixed(6)},${g.y.toFixed(6)}`)).map(place).filter((c) => c !== null);
+      const map = p.st.sky.slice(0, 4).filter((g) => lit.has(`${g.x.toFixed(6)},${g.y.toFixed(6)}`)).map(place).filter((c) => c !== null);
+      assert.ok(real.filter((g) => g.shape > 0).length <= 4, `at most four in all the sky have a shape (${real.filter((g) => g.shape > 0).length})`);
+      assert.ok(last.patches.every((one) => one.long <= 6), 'none is over six cells');
       for (const one of last.patches) {
-        if (one.long < 3) continue; // (a painted one is two cells at the most)
+        if (one.long <= 2) continue; // (two single ones may touch)
         shapes += 1;
-        assert.ok(map.some(([x, y]) => Math.hypot(x - one.x, y - one.y) <= 4), `minute ${m}: one ${one.long} cells long at ${one.x.toFixed(0)}, ${one.y.toFixed(0)} is no galaxy of the map alight now`);
+        assert.ok(map.some(([x, y]) => Math.hypot(x - one.x, y - one.y) <= 4), `minute ${m}: one ${one.long} cells long at ${one.x.toFixed(0)}, ${one.y.toFixed(0)} is none of the map's nearest four alight now`);
       }
       for (const g of real) {
         const c = place(g);
@@ -125,7 +129,7 @@ claim('each one with a shape is one of the map\'s, where the map has it and alig
       }
     }
   }
-  assert.ok(shapes > 10, `there are some to judge (${shapes})`);
+  assert.ok(shapes >= 3, `there are some to judge (${shapes})`);
   assert.ok(asked > 10 && there / asked > 0.7, `the neighbours nothing hides are seen (${there} of ${asked}; the rest behind a star or a world)`);
 });
 claim('the empty sky\'s light is by the hour alone: between the stars as beside one', () => {

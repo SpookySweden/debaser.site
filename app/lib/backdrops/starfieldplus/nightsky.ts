@@ -2,7 +2,7 @@
  * NIGHT SKY, THE PLACE'S OWN SKY (Luke, 2026-12-22: "it should look more like a night sky by the time we get that close, with some
  * exceptions for nebulas"): what comes up as everything far draws away (`./faraway.ts`).
  *
- * - THE FAR GALAXIES (`drawSmall`): a few faint smudges some cells long, never a hard point, so they are not taken for stars, and never one you can make out
+ * - THE FAR GALAXIES (`drawSmall`): in all the sky at most four with a shape, a faint soft smudge up to six cells long, the map's nearest; every other one faint cell. Never one you can make out
  *   the arms of (Luke, 2026-12-22, at a planet: "the outer universe shouldnt be so visible or look so close"), at any hour; only where
  *   the galaxy's own suns and dust do not stand in front of them, so there are few along its disc and many over it, at its rim, in a small galaxy.
  * - HOW DARK IT IS (`skyHour`), by the universe's own hour: a glow all over before the sky clears, black through the long middle, a faint ember
@@ -136,19 +136,16 @@ export function drawField(pixels: Uint32Array, w: number, h: number, camera: Cam
 /* ------------------------------------------------------------------ the far galaxies */
 
 export const SMALL = {
-  /** How many there are all round, and the least and the most of a half length (radians). */
+  /** How many are painted in all round, behind the map's own. */
   count: 3400,
-  least: 0.0045,
-  most: 0.008,
-  /** ...and in cells, however far the view is zoomed and whatever the hour: one of the map's own galaxies, and one of those painted in behind them. */
+  /** The half length of one near enough to have a shape, the least and the most, in cells (the map's nearest few alone: `nightmap.ts` `shapes`). Every other is one cell. */
+  least: 1.2,
   cells: 3,
-  behind: 1,
-  /** How bright the brightest is at its middle. */
+  /** How bright the brightest is at its middle, and how bright a single one: a faint star's light. */
   light: 0.5,
-  /** ...and how much of that one painted in behind has. */
-  fainter: 0.6,
+  dot: 0.34,
 };
-type Small = { x: number; y: number; z: number; long: number; flat: number; lean: number; rank: number; ink: number };
+type Small = { x: number; y: number; z: number; rank: number; ink: number };
 let small: { seed: number; list: Small[] } | null = null;
 function smallOf(seed: number): Small[] {
   if (small?.seed === seed) return small.list;
@@ -157,8 +154,7 @@ function smallOf(seed: number): Small[] {
     const y = random() * 2 - 1;
     const turn = random() * Math.PI * 2;
     const r = Math.sqrt(1 - y * y);
-    // (Most are small: a big one is one in dozens.)
-    return { x: r * Math.cos(turn), y, z: r * Math.sin(turn), long: SMALL.least + (SMALL.most - SMALL.least) * random() ** 7, flat: 0.14 + 0.82 * random() ** 1.3, lean: random() * Math.PI, rank: random(), ink: random() };
+    return { x: r * Math.cos(turn), y, z: r * Math.sin(turn), rank: random(), ink: random() };
   });
   small = { seed, list };
   return list;
@@ -180,38 +176,41 @@ export type SmallLook = {
   real?: readonly NightGalaxy[];
   shown?: number;
 };
-/** Draws them on the empty cells; says how many. */
+/** Draws them on the empty cells, the map's own first; says how many. */
 export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Camera, look: SmallLook): number {
   let drawn = 0;
   const { focal } = camera;
-  for (const g of look.real ?? []) {
+  /** Where one is on the screen: its cell's number (-1: off it, or behind), and its middle in `at`. */
+  const at = { x: 0, y: 0 };
+  const cellOf = (g: { x: number; y: number; z: number }): number => {
     const depth = g.x * camera.fx + g.y * camera.fy + g.z * camera.fz;
-    if (depth < 0.2) continue;
-    const cx = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * focal;
-    const cy = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * focal;
-    if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
+    if (depth < 0.2) return -1;
+    at.x = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * focal;
+    at.y = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * focal;
+    return at.x < 0 || at.x >= w || at.y < 0 || at.y >= h ? -1 : Math.floor(at.y) * w + Math.floor(at.x);
+  };
+  for (const g of look.real ?? []) {
+    const cell = cellOf(g);
+    if (cell < 0) continue;
     const lit = g.lit * (look.shown ?? 1) * smooth(0, 0.5, 1 - Math.min(1, look.before(g.x, g.y, g.z)));
     if (lit <= 0.02) continue;
     drawn += 1;
-    const long = Math.max(1.5, Math.min(SMALL.cells, (SMALL.least + (SMALL.most - SMALL.least) * g.big) * focal * look.grow));
-    smudge(pixels, w, h, cx, cy, long, Math.max(0.75, long * g.flat), g.lean, g.ink, SMALL.light * lit * (0.6 + 0.4 * smooth(1, 3, long)), look.black);
+    if (g.shape > 0) {
+      const long = Math.min(SMALL.cells, (SMALL.least + (SMALL.cells - SMALL.least) * g.shape) * look.grow);
+      smudge(pixels, w, h, at.x, at.y, long, Math.max(0.75, long * g.flat), g.lean, g.ink, SMALL.light * lit, look.black);
+    } else if (pixels[cell] === 0) pixels[cell] = overPage(look.black, g.ink, SMALL.dot * lit);
   }
   if (look.share <= 0) return drawn;
   for (const g of smallOf(look.seed)) {
-    const depth = g.x * camera.fx + g.y * camera.fy + g.z * camera.fz;
-    if (depth < 0.2) continue;
-    const cx = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * focal;
-    const cy = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * focal;
-    if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
-    const clear = look.share * (1 - Math.min(1, look.before(g.x, g.y, g.z)));
-    const lit = smooth(0, 0.15, clear - g.rank);
+    if (g.rank >= look.share) continue;
+    const cell = cellOf(g);
+    if (cell < 0 || pixels[cell] !== 0) continue;
+    const lit = smooth(0, 0.05, look.share * (1 - Math.min(1, look.before(g.x, g.y, g.z))) - g.rank);
     if (lit <= 0) continue;
     drawn += 1;
-    const long = Math.min(SMALL.behind, g.long * focal * look.grow);
     // (Each goes over to its later colour in its own time.)
     const inks = look.young > (g.ink * 7.31) % 1 ? look.youngInks : look.inks;
-    const ink = inks[Math.floor(g.ink * inks.length)];
-    smudge(pixels, w, h, cx, cy, long, Math.max(0.75, long * g.flat), g.lean, ink, SMALL.light * SMALL.fainter * lit * (0.6 + 0.4 * g.rank), look.black);
+    pixels[cell] = overPage(look.black, inks[Math.floor(g.ink * inks.length)], SMALL.dot * lit * (0.5 + 0.5 * ((g.ink * 3.7) % 1)));
   }
   return drawn;
 }

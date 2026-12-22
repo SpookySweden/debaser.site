@@ -12,6 +12,8 @@ export const NIGHTMAP = {
   /** How long one takes to come alight, and to go out before its hole has it (shares of a cycle). */
   comes: 0.012,
   goes: 0.012,
+  /** How many have a shape in that sky: the nearest to the one you are in, and no other when one of them is gone. */
+  shapes: 4,
   /** The answers are worked out again this many times a cycle. */
   steps: 1200,
 };
@@ -36,8 +38,8 @@ export function shareAlight(cycle: Pick<Cycle, 'ignite' | 'swallow'>, f: number)
   return shared.share;
 }
 
-/** One of the map's galaxies as the night sky is given it: its direction, how big it is against the biggest there (0 to 1), its flatness and lean, its ink, and how much it is alight. */
-export type NightGalaxy = { x: number; y: number; z: number; big: number; flat: number; lean: number; ink: number; lit: number };
+/** One of the map's galaxies as the night sky is given it: its direction, how big it is if it has a shape (over 0, to 1; 0: one cell), its flatness and lean, its ink, and how much it is alight. */
+export type NightGalaxy = { x: number; y: number; z: number; shape: number; flat: number; lean: number; ink: number; lit: number };
 let kept: { of: readonly SkyGalaxy[] | null; cycle: object | null; step: number; list: NightGalaxy[] } = { of: null, cycle: null, step: -1, list: [] };
 const NONE: NightGalaxy[] = [];
 /** The neighbours in `sky` (`websky.ts`, made as you went in) that are alight at `f`; `inkOf`: the web's ink for a dot now. */
@@ -45,11 +47,13 @@ export function nightOf(cycle: Pick<Cycle, 'ignite' | 'swallow'>, sky: readonly 
   if (sky === null || !(f >= 0 && f < 1)) return NONE;
   const step = Math.floor(f * NIGHTMAP.steps);
   if (kept.of === sky && kept.cycle === cycle && kept.step === step) return kept.list;
-  const biggest = sky.reduce((most, g) => Math.max(most, g.size), 1e-9);
+  // (`sky` is nearest first.)
+  const biggest = sky.slice(0, NIGHTMAP.shapes).reduce((most, g) => Math.max(most, g.size), 1e-9);
   const list: NightGalaxy[] = [];
-  for (const g of sky) {
+  for (let n = 0; n < sky.length; n += 1) {
+    const g = sky[n];
     const lit = alight(cycle, g.dot, f);
-    if (lit > 0) list.push({ x: g.x, y: g.y, z: g.z, big: Math.sqrt(g.size / biggest), flat: g.flat, lean: g.lean, ink: inkOf(g.dot), lit });
+    if (lit > 0) list.push({ x: g.x, y: g.y, z: g.z, shape: n < NIGHTMAP.shapes ? Math.max(0.01, Math.min(1, g.size / biggest)) : 0, flat: g.flat, lean: g.lean, ink: inkOf(g.dot), lit });
   }
   kept = { of: sky, cycle, step, list };
   return list;
