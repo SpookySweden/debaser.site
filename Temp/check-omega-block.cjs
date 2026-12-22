@@ -28,7 +28,7 @@ const PLANTS = {
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
   slope: ['block-fields.ts', 'const Br = -br / s2;', 'const Br = 0 * s2;'],
   seam: ['block.ts', 'grid[(row + y0) * bw + col] += light;', 'grid[(row + y0) * bw + col] += row > bh / 3 ? light : light * 0.5;'],
-  copies: ['block.ts', 'for (let k = 0; k < 4; k += 1) {', 'for (let k = 0; k < 1; k += 1) {'],
+  copies: ['block.ts', 'if ((k & 1 && !down) || (k & 2 && !deeper)) continue;', 'if (k > 0) continue;'],
   face: ['block-life.ts', 'if (Math.abs(pz) < reach[i]) continue;', 'if (Math.abs(pz) < HALF_CUT) continue;'],
   edge: ['block.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
   greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
@@ -293,6 +293,7 @@ part('turn', () => {
   const rest = run.b.angle;
   const cut = run.draw();
   run.step(120, 0);
+  run.b.shotFor = '';
   ok(run.b.angle === rest && off(cut, run.draw()) === 0, `let go, it rests (${rest.toFixed(1)} degrees, and nothing moves)`);
   ok(off(before, cut) > 5000, 'the cut is another picture');
   ok(blockLines(run.says())[0] === `TURNED ${Math.round(rest)}°`, `it says so: ${blockLines(run.says()).join(' / ')}`);
@@ -347,6 +348,13 @@ part('turn', () => {
   run.act('survey');
   run.step(420, 0);
   ok(Math.abs(run.b.angle - was) < 1e-9, `and W again brings the cut back as it was (${run.b.angle.toFixed(1)} degrees)`);
+  // At rest a picture stands for a few frames; then it is drawn again, and shows what has moved.
+  const stood = run.draw();
+  e.clock.now += 20_000;
+  run.step(1, 0);
+  run.b.places = { ...run.b.places };
+  const kept = Array.from({ length: 16 }, () => off(stood, run.draw()));
+  ok(kept.some((n) => n > 0), `at rest it is drawn again, and shows what has moved, within ${kept.findIndex((n) => n > 0) + 1} pictures`);
 });
 
 /* ---------------------------------------------------------------- 5. letting more in */

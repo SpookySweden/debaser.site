@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
-import { blockHere } from '../../lib/backdrops/cyclical/block';
+import { blockHere, endBlockHere } from '../../lib/backdrops/cyclical/block';
 import { BLOCK, blockAsked, blockLines, type BlockSays } from '../../lib/backdrops/cyclical/block-words';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
@@ -12,11 +12,17 @@ import { siteHidden } from '../../lib/ui/site-hidden';
  * CYCLICAL OMEGA's block (`../../lib/backdrops/cyclical/block.ts`) on the page: its switch, its keys and its large words. Off, this
  * is nothing at all. On when the address ends in `?block=1`, until [ LEAVE ]: the windows step aside as they do in SANDBOX (in this
  * tab only, nothing is remembered), the whole universe comes up, and a strip along the foot says how far the cut is turned and how
- * much is let in, in large letters, with a key for each thing. The strip is the page's own foot meanwhile (`--bottom-bar`), so the
+ * much is let in, in large letters, with a key for each thing. The strip says how much of the foot it takes (`--block-bar`), so the
  * chart stands clear of it.
  */
 
 const STILL = '(prefers-reduced-motion: reduce)';
+function subscribeToStill(listener: () => void) {
+  const query = window.matchMedia(STILL);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+}
+const isStill = () => window.matchMedia(STILL).matches;
 /** How often the switch is said again until the sky answers (its thread may still be starting). */
 const AGAIN_MS = 700;
 
@@ -51,7 +57,9 @@ function Strip({ onLeave }: { onLeave: () => void }) {
   const marks = useSyncExternalStore(subscribeToMarks, marksNow, () => null);
   const [here, setHere] = useState<BlockSays | null>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const says = marks?.block ?? here;
+  const calm = useSyncExternalStore(subscribeToStill, isStill, () => false);
+  // (With motion off the sky runs on the page and sends no marks: its words are asked for.)
+  const says = marks?.block ?? (calm ? here : null);
   const answered = useRef(false);
   useEffect(() => {
     answered.current = says !== null;
@@ -59,10 +67,10 @@ function Strip({ onLeave }: { onLeave: () => void }) {
 
   // The switch, said until it is heard; with motion off, the picture asked for again until the block is made.
   useEffect(() => {
-    const calm = window.matchMedia(STILL);
     const tick = () => {
-      if (!answered.current) send(BLOCK.on);
-      if (!calm.matches) return;
+      // (A still sky is made anew when the window changes size: told each time.)
+      if (!answered.current || isStill()) send(BLOCK.on);
+      if (!isStill()) return;
       if (blockHere()?.made !== 'yes') send(BLOCK.look);
       setHere(blockHere());
     };
@@ -71,18 +79,18 @@ function Strip({ onLeave }: { onLeave: () => void }) {
     return () => {
       window.clearInterval(timer);
       send(BLOCK.off);
+      endBlockHere();
     };
   }, []);
 
   // The windows aside, and the strip as the page's foot.
   useEffect(() => {
     const root = document.documentElement;
-    const foot = root.style.getPropertyValue('--bottom-bar');
     root.setAttribute('data-sandbox', 'on');
     root.setAttribute('data-site-hidden', 'on');
     const measure = () => {
       const box = strip.current?.getBoundingClientRect();
-      if (box !== undefined) root.style.setProperty('--bottom-bar', `${Math.ceil(window.innerHeight - box.top)}px`);
+      if (box !== undefined) root.style.setProperty('--block-bar', `${Math.ceil(window.innerHeight - box.top)}px`);
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -93,39 +101,44 @@ function Strip({ onLeave }: { onLeave: () => void }) {
       window.removeEventListener('resize', measure);
       root.removeAttribute('data-sandbox');
       if (!siteHidden()) root.removeAttribute('data-site-hidden');
-      if (foot === '') root.style.removeProperty('--bottom-bar');
-      else root.style.setProperty('--bottom-bar', foot);
+      root.style.removeProperty('--block-bar');
     };
   }, []);
 
   // (A press on the strip leaves the focus where it was, so the sky's own keys go on working: `onMouseDown`, below.)
   // The keys, heard before the page's own: with nothing focused, or one of the strip's.
-  const holding = useRef<string | null>(null);
+  // (`by`: the key of the keyboard that is down, or none for the mouse.)
+  const holding = useRef<{ key: string; by: string } | null>(null);
   const stop = useCallback(() => {
-    if (holding.current !== null) send(HELD[holding.current][2]);
+    if (holding.current !== null) send(HELD[holding.current.key][2]);
     holding.current = null;
   }, []);
   useEffect(() => {
     const ours = (event: KeyboardEvent) => event.target === document.body || (event.target instanceof Element && strip.current?.contains(event.target) === true);
     const down = (event: KeyboardEvent) => {
       if (!ours(event) || event.ctrlKey || event.metaKey || event.altKey) return;
-      const key = event.key.toLowerCase();
+      const by = event.key.toLowerCase();
+      const on = event.target instanceof HTMLElement ? event.target.dataset : {};
+      const pressed = (by === 'enter' || by === ' ') && on.held !== undefined;
+      const key = pressed ? (on.held as string) : by;
       const held = HELD[key];
-      if (held === undefined && PRESSED[key] === undefined) return;
+      const calm = isStill();
+      // (With motion off the sky hears no ESC: it is heard here.)
+      const once = calm && by === 'escape' ? BLOCK.map : PRESSED[key];
+      if (held === undefined && once === undefined) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      const calm = window.matchMedia(STILL).matches;
       if (event.repeat && !calm) return;
-      if (held === undefined) send(PRESSED[key]);
+      if (held === undefined) send(once);
       else {
         stop();
-        if (!calm) holding.current = key;
-        send(held[event.shiftKey ? 1 : 0]);
+        if (!calm) holding.current = { key, by };
+        send(held[event.shiftKey || (pressed && on.other !== undefined) ? 1 : 0]);
       }
       if (calm) setHere(blockHere());
     };
     const up = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === holding.current) stop();
+      if (event.key.toLowerCase() === holding.current?.by) stop();
     };
     window.addEventListener('keydown', down, { capture: true });
     window.addEventListener('keyup', up, { capture: true });
@@ -144,7 +157,7 @@ function Strip({ onLeave }: { onLeave: () => void }) {
     event.currentTarget.setPointerCapture(event.pointerId);
     const { held = '', other } = event.currentTarget.dataset;
     stop();
-    if (!window.matchMedia(STILL).matches) holding.current = held;
+    if (!isStill()) holding.current = { key: held, by: '' };
     send(HELD[held][other === undefined ? 0 : 1]);
     setHere(blockHere());
   }, [stop]);

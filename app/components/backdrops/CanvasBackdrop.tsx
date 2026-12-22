@@ -86,7 +86,8 @@ function readSolids(cell: number, w: number, h: number, stage: boolean): Box[] {
   if (stage) return boxes;
   const root = document.documentElement.style;
   const top = parseFloat(root.getPropertyValue('--top-bar')) || 0;
-  const bottom = parseFloat(root.getPropertyValue('--bottom-bar')) || 0;
+  // (`--block-bar`: the block's strip, while its switch is on: `OmegaBlock.tsx`.)
+  const bottom = Math.max(parseFloat(root.getPropertyValue('--bottom-bar')) || 0, parseFloat(root.getPropertyValue('--block-bar')) || 0);
   if (top > 0) add(0, 0, window.innerWidth, top);
   if (bottom > 0) add(0, window.innerHeight - bottom, window.innerWidth, window.innerHeight);
   return boxes;

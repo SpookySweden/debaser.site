@@ -59,12 +59,18 @@ function time(name, one, set = () => undefined) {
   return share(took, 0.5);
 }
 const at = (angle, cuts) => Object.assign(b, { angle, cuts, off: 1, spin: 0, turn: 0, more: 0, way: null });
+/** (At rest the page draws its points one picture in fifteen; here, each time.) */
+const afresh = () => {
+  b.shotFor = '';
+};
 console.log(`\n${w} by ${h} cells, ${b.places.places.count} galaxies off the first cut\n| a frame | middle ms | slow ms (1 in 20) |\n|---|---|---|`);
 time('WHOLE as it is on the site', plain);
 Object.assign(b, { angle: 0, cuts: 1, off: 0 });
 time('on the map, the block on', run);
+time('WHOLE again (the control)', plain);
 at(45, 1);
 time('turned 45, at rest', run);
+time('turned 45, at rest, every picture drawn afresh', run, afresh);
 time('turning', run, (k) => {
   if (k === 0) at(20, 1);
   b.turn = 1;
@@ -72,6 +78,7 @@ time('turning', run, (k) => {
 b.turn = 0;
 at(45, 12);
 time('all of it let in, at rest', run);
+time('all of it let in, every picture drawn afresh', run, afresh);
 time('all of it let in, turning', run, (k) => {
   if (k === 0) at(20, 12);
   b.turn = 1;

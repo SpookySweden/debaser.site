@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { D } from './block-fields';
-import { EDGE, HALF_CUT, standOf } from './block-life';
+import { EDGE, HALF_CUT, SOFT, standOf } from './block-life';
 import { startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
 import { BLOCK, CUTS, type BlockSays } from './block-words';
 import { spreadAt } from './cosmology';
@@ -28,9 +28,9 @@ import { charted, fitBox, SURVEY, SURVEY_ACTION, surveyEngine, surveying } from 
 /**
  * `turn`: degrees a second. `grow`: how fast more is let in (a second, on the logarithm). `soft`: the share of the way to its speed
  * each step. `leave`: steps from the map's own picture to the points. `back`: degrees a second on the way home.
- * `every`: how often places are asked for (ms), turned and on the map.
+ * `every`: how often places are asked for (ms), turned and on the map. `again`: at rest, one picture in so many is drawn afresh.
  */
-export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, mapEvery: 8000, still: 15 };
+export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, mapEvery: 8000, still: 15, again: 15 };
 /** How bright a square is: `first`, how many galaxies in it make it half as bright as it gets on one cut; `more`, how much that rises with each galaxy a square holds on the average; `top`, the brightest, toward the ink. */
 export const POINTS = { first: 0.35, more: 1.6, top: 0.92 };
 /** What motion off steps the thickness through. */
@@ -69,6 +69,10 @@ export type Block = {
   failed: boolean;
   places: Places | null;
   askedAt: number;
+  /** The points as last drawn, what they were drawn for, and how many pictures ago. */
+  shot: Uint32Array;
+  shotFor: string;
+  shotAge: number;
   /** The words as last sent, and the marks they went with. */
   told: string;
   marks: object;
@@ -77,6 +81,14 @@ const BLOCKS = new WeakMap<OmegaState, Block>();
 /** The words of the block run on this thread, for a page whose sky is one still picture. */
 let said: BlockSays | null = null;
 export const blockHere = (): BlockSays | null => said;
+/** The helper this thread started last: one at a time. */
+let helping: BlockHelper | null = null;
+/** Ends it, for a page whose sky ran here and is gone. */
+export function endBlockHere(): void {
+  helping?.end();
+  helping = null;
+  said = null;
+}
 /** A sky's block, or nothing while its switch is off (the checks). */
 export const blockOf = (state: OmegaState): Block | undefined => BLOCKS.get(state);
 
@@ -90,7 +102,7 @@ const onMap = (b: Block): boolean => b.angle === 0 && b.cuts <= 1 && Math.abs(b.
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: 0, turn: 0, more: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, places: null, askedAt: -Infinity, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, places: null, askedAt: -Infinity, shot: new Uint32Array(0), shotFor: '', shotAge: 0, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** The answer for these galaxies, or null while there is none. */
@@ -102,10 +114,13 @@ function placesOf(b: Block, cosmos: CyclicalState): Places | null {
 /** Asks the helper where everything is now, if it is free and it is time. */
 function ask(b: Block, cosmos: CyclicalState, force = false): void {
   if (b.failed) return;
-  b.helper ??= startBlockHelper((reply) => {
-    if (reply.type === 'failed') b.failed = true;
-    else b.places = reply;
-  });
+  if (b.helper === null) {
+    helping?.end();
+    b.helper = helping = startBlockHelper((reply) => {
+      if (reply.type === 'failed') b.failed = true;
+      else b.places = reply;
+    });
+  }
   if (b.helper === null) {
     b.failed = true;
     return;
@@ -303,6 +318,10 @@ function gather(cut: Cut, count: number, xs: Float32Array, ys: Float32Array, zs:
   const seen = Math.max(halfH, (h / 2 + Math.abs(y0 + bh / 2 - h / 2)) / cells);
   // (Where the cut's own middle is on the chart, whole cells and all as WHOLE lays them.)
   const middle = fold(my * cells - oy - bh / 2 + hs / 2, hs) - hs / 2 + bh / 2;
+  // Which copies the cut can meet on the screen at all: the next one down, the next one deeper.
+  const most = thicker + HALF_CUT * (1 + SOFT);
+  const down = seen * Math.abs(c) + most * Math.abs(s) > halfH;
+  const deeper = seen * Math.abs(s) + most * Math.abs(c) > halfD;
   for (let i = 0; i < count; i += 1) {
     if (own !== null && own.gone[i] === 1) continue;
     const out = reaches[i] + thicker;
@@ -313,6 +332,7 @@ function gather(cut: Cut, count: number, xs: Float32Array, ys: Float32Array, zs:
     if (dz >= halfD) dz -= D;
     else if (dz < -halfD) dz += D;
     for (let k = 0; k < 4; k += 1) {
+      if ((k & 1 && !down) || (k & 2 && !deeper)) continue;
       const py = k & 1 ? (dy >= 0 ? dy - H : dy + H) : dy;
       const pz = k & 2 ? (dz >= 0 ? dz - D : dz + D) : dz;
       const w = pz * c - py * s;
@@ -448,7 +468,23 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const part = ease(b.off);
   if (part < 1) surveyEngine.render(state, values, pixels, palette, env);
   // (DETAIL AUTO times WHOLE's own pictures: none was drawn.)
-  else state.cosmos.root.frameFrom = -1;
+  else {
+    state.cosmos.root.frameFrom = -1;
+    // At rest the same picture stands for a few frames.
+    const { x, y, z } = b.middle;
+    const now = `${b.angle} ${b.cuts} ${x} ${y} ${z} ${b.spin} ${b.rings} ${b.places?.id} ${env.w} ${env.h} ${env.solids.length} ${chartOf(env).bh} ${env.ground} ${state.cosmos.n} ${palette['moon-ink']}`;
+    b.shotAge += 1;
+    if (now === b.shotFor && b.shotAge < TURN.again && b.shot.length === pixels.length) {
+      pixels.set(b.shot);
+      return;
+    }
+    drawPoints(state, b, pixels, palette, env, part);
+    if (b.shot.length !== pixels.length) b.shot = new Uint32Array(pixels.length);
+    b.shot.set(pixels);
+    b.shotFor = now;
+    b.shotAge = 0;
+    return;
+  }
   drawPoints(state, b, pixels, palette, env, part);
 }
 
@@ -461,6 +497,7 @@ function stillStep(b: Block, name: string): void {
   else if (name === BLOCK.less) b.cuts = [...STILL_CUTS].reverse().find((cuts) => cuts < b.cuts) ?? 1;
   if (Math.abs(b.angle) >= 360) b.angle = 0;
   b.off = onMap(b) ? 0 : 1;
+  b.was = true;
 }
 
 function act(state: OmegaState, b: Block, name: string, values: Values, env: EngineEnv): void {
@@ -486,6 +523,8 @@ function act(state: OmegaState, b: Block, name: string, values: Values, env: Eng
     else b.more = name === BLOCK.more ? 1 : -1;
   }
   if (env.still === true) {
+    // (Nothing else moves its time on while it waits to turn.)
+    if (name === BLOCK.look) step(state, values, env);
     if (turnable(cosmos.rails.f)) ask(b, cosmos);
     said = saysOf(state, b);
   }
@@ -509,9 +548,8 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   }
   if (b === undefined) return OURS.has(name) ? undefined : surveyEngine.action?.(state, name, values, env);
   if (name === BLOCK.off) {
-    b.helper?.end();
+    endBlockHere();
     BLOCKS.delete(state);
-    said = null;
     if (surveying(state)) surveyEngine.action?.(state, SURVEY_ACTION, values, env);
     return;
   }
