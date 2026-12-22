@@ -217,7 +217,7 @@ async function inSandbox(sky, place, { page, tags, land, click, ridden }) {
       const all = document.elementsFromPoint(x, y);
       box.style.pointerEvents = '';
       const [name, words] = [all.findIndex((one) => tag.contains(one)), all.findIndex((one) => box.contains(one))];
-      return name > words && words >= 0 ? 'under' : 'ON TOP';
+      return name > words && words >= 0 ? 'under' : `ON TOP (at ${Math.round(x)},${Math.round(y)}: ${all.slice(0, 5).map((one) => one.className || one.tagName).join(' | ')}; the words ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)})`;
     }).join(' ');
   });
   say(under === 'under under', `${sky}: a name that comes to the strip or the corner's words goes under them (${under})`);
