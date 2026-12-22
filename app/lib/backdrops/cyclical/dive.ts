@@ -834,6 +834,7 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   const standLaid = skyValues(stand.galaxy, stand.seed, stand.laid); // SKY
   fromDot(cosmos, stand.galaxy, stand.dot, standLaid, env, false);
   keepHearts(stand.galaxy, heartOf(standLaid));
+  paceGalaxy(stand.galaxy, state.cosmos.root.sandbox.clock, standLaid);
   starfieldplusEngine.step(stand.galaxy, standLaid, { ...env, pointer: null });
 }
 

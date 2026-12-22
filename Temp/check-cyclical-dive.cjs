@@ -1276,6 +1276,17 @@ const rolledOut = (state, values, env, most = 80) => {
         engine.step(state, v, env);
         ok(ST.simTime(galaxy) - at > 0 && ST.simTime(galaxy) - at < 0.05, `back at 1 HOUR/S they go on from where they are, no jump (${(ST.simTime(galaxy) - at).toFixed(4)} s in a frame)`);
       }
+      // A scene keeps where the orbits are, not the drift's time, which runs far ahead of them after a slow pace.
+      {
+        const L = require(path.join(OUT, 'cyclical/scene-live.js'));
+        const g = state.galaxy;
+        const saved = L.galaxyOut(g, state.dot, null, null);
+        ok(g.simRate !== undefined && Math.abs(g.t - g.simT) > 1 && saved.t === ST.simTime(g), `a scene saved after REAL TIME keeps the orbits' time (${saved.t.toFixed(2)}, the drift at ${g.t.toFixed(2)})`);
+        const fresh = ST.newStars(w, h, { atlas: OA.OMEGA_ATLAS.of('home') });
+        fresh.simRate = 1 / 3600;
+        L.putBack(fresh, saved, []);
+        ok(ST.simTime(fresh) === saved.t, 'and puts them back there');
+      }
       const frame = reading('frame-ms');
       ok(frame !== undefined && frame.value > 0 && frame.quiet === true, `and FRAME, what a frame takes, for the bar (${frame?.value.toFixed(2)} ms)`);
       cosmos.root.sandbox.clock = keep;
