@@ -689,6 +689,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     swallow[i] = lives.swallow[patch];
   }
 
+  // (The goo is taken by the law it always was; its seeded spread is dealt anew, as the galaxies no longer draw from this stream before it.)
   const fates = seeded(hash(CYCLICAL_SEED, 5, u, n));
   const gooOwner = new Int16Array(gooAtPointB === 'swallowed' ? goo.n : 0);
   const gooSwallow = new Float32Array(gooAtPointB === 'swallowed' ? goo.n : 0);
@@ -1048,6 +1049,20 @@ export function patchAt(qx: number, qy: number): number {
 
 const PATCH_RAILS = new WeakMap<Float64Array, PatchRails>();
 
+/**
+ * HOME's patches (the few whose middle lies in LOW's middle patch: `galaxies.ts` isHomePatch, by the same rule) hold one galaxy, so they
+ * live one life, that of the one nearest the middle: `HOME_LIFE[0]`. (The web's dot for HOME sits in another of them at each DETAIL.)
+ */
+const HOME_LIFE: readonly number[] = (() => {
+  const [cols, rows] = LATTICES.high.matter;
+  const [c0, r0] = LATTICES.low.matter;
+  const off = (i: number): number => Math.hypot((((i % cols) + 0.5) / cols - 0.5) * W, ((Math.floor(i / cols) + 0.5) / rows - 0.5) * H);
+  const all = Array.from({ length: cols * rows }, (_, i) => i).filter((i) => Math.floor((((i % cols) + 0.5) / cols) * c0) === Math.floor(c0 / 2) && Math.floor(((Math.floor(i / cols) + 0.5) / rows) * r0) === Math.floor(r0 / 2));
+  return all.sort((a, b) => off(a) - off(b) || a - b);
+})();
+/** The patch whose life patch `patch`'s galaxy lives: its own, but HOME's. */
+export const lifePatchOf = (patch: number): number => (HOME_LIFE.includes(patch) ? HOME_LIFE[0] : patch);
+
 function pushOf(cycle: Pick<Cycle, 'ripples'>): ReturnType<typeof makePush> {
   let push = PUSHES.get(cycle.ripples);
   if (!push) {
@@ -1138,6 +1153,7 @@ export function patchRailsOf(cycle: Ripples): PatchRails {
     s.owner[i] = best;
     s.swallow[i] = start + (LAST_SWALLOW - start) * share;
   }
+  for (const i of HOME_LIFE) for (const life of [s.ignite, s.tau, s.owner, s.swallow]) life[i] = life[HOME_LIFE[0]];
   PATCH_RAILS.set(cycle.ripples, s);
   return s;
 }

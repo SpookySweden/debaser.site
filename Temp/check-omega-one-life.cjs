@@ -17,6 +17,7 @@ const { load } = require('./red-glow/kit.cjs');
 
 const PLANTS = {
   "a dot's life is its own again": ['cyclical/rails.ts', '    const patch = patchAt(matter.qx[i], matter.qy[i]);\n    ignite[i]', '    const patch = i;\n    ignite[i]'],
+  "HOME's life goes by its patch": ['cyclical/rails.ts', 'for (const i of HOME_LIFE) for', 'for (const i of [] as number[]) for'],
   'only the burn time is its own': ['cyclical/rails.ts', '    tau[i] = lives.tau[patch];', '    tau[i] = lives.tau[i];'],
   'its size goes by the dot': ['cyclical/sim.ts', 'hash(CYCLICAL_SEED, 33, patch)', 'hash(CYCLICAL_SEED, 33, i)'],
   "a seat's heart is counted in dots": ['cyclical/places.ts', 'taken * WITH_GOO * lives.unit', 'cycle.takes[hole].length * cycle.unit'],
@@ -64,15 +65,17 @@ const patchOf = (cycle, i) => P.patchIndexOf(cycle.matter.qx[i], cycle.matter.qy
 const N = 420;
 const cycles = Object.fromEntries(DETAILS.map((detail) => [detail, R.makeCycle(0, N, { detail })]));
 const high = cycles.high;
+/** HOME's patches (none while the site has no HOME). */
+const homes = Array.from({ length: high.matter.n }, (_, p) => p).filter((p) => GAL.galaxySeed(0, N, high.matter, p) === GAL.HOME_SEED);
 for (const detail of ['medium', 'low']) {
   const cycle = cycles[detail];
   const { matter } = cycle;
-  let [other, made, looked, first, unlike] = [0, 0, 0, '', ''];
+  let [other, made, looked, home, first, unlike] = [0, 0, 0, 0, '', ''];
   const stages = { 20: 0, 28: 0, 36: 0 };
   for (let i = 0; i < matter.n; i += 1) {
     const p = patchOf(cycle, i); // (HIGH has one dot a patch, its own number: check-cyclical-dive)
     const seed = GAL.galaxySeed(0, N, matter, i);
-    if (seed === GAL.HOME_SEED) continue;
+    if (seed === GAL.HOME_SEED) home += 1;
     looked += 1;
     for (const m of [20, 28, 36]) if (F.stageOf(F.fateOf(F.fateAt(cycle, i, F.newFate())), m / 60).stage !== F.stageOf(F.fateOf(F.fateAt(high, p, F.newFate())), m / 60).stage) stages[m] += 1;
     if (['ignite', 'tau', 'swallow', 'owner'].some((key) => cycle[key][i] !== high[key][p])) { other += 1; first ||= `dot ${i}`; }
@@ -80,7 +83,16 @@ for (const detail of ['medium', 'low']) {
     if (JSON.stringify(a) !== JSON.stringify(b)) { made += 1; unlike ||= `${JSON.stringify(a)} / ${JSON.stringify(b)}`; }
   }
   ok(looked > 4000 && other === 0, `${detail.toUpperCase()} and HIGH: ${looked} galaxies, ${other} with another life (at another stage at minute 20: ${stages[20]}, 28: ${stages[28]}, 36: ${stages[36]}${first === '' ? '' : `; ${first}`})`);
+  if (homes.length > 0) ok(home > 0, `HOME among them (${home})`);
   ok(made === 0, `and ${made} made otherwise${unlike === '' ? '' : ` (${unlike})`}`);
+}
+if (homes.length > 0) {
+  const lifeAt = (cycle) => { const i = S.homeDotOf(cycle); return ['ignite', 'tau', 'swallow', 'owner'].map((key) => cycle[key][i]).join(); };
+  for (let n = N; n < N + 12; n += 1) {
+    const said = DETAILS.map((detail) => lifeAt(n === N ? cycles[detail] : R.makeCycle(0, n, { detail })));
+    ok(said.every((x) => x === said[0]), `cycle ${n}: HOME lives one life at HIGH, MEDIUM and LOW (${said.join(' / ')})`);
+  }
+  ok(homes.length > 1 && homes.every((p) => R.lifePatchOf(p) === R.lifePatchOf(homes[0])) && Array.from({ length: high.matter.n }, (_, p) => p).filter((p) => R.lifePatchOf(p) !== p).every((p) => homes.includes(p)), `its ${homes.length} patches live one life, and nobody else's does`);
 }
 {
   const lives = R.patchRailsOf(high);
@@ -111,24 +123,24 @@ function round(state) {
   };
 }
 /** Somebody who comes to patch `p` at minute `from` at `detail`, and is looked at at minute `to`, there all the while. */
-function visitor(p, detail, from, to) {
+function visitor(p, detail, from, to, N0 = N) {
   const asked = { ...values, detail };
-  now = moment(N, from / 60);
+  now = moment(N0, from / 60);
   const state = D.omegaEngine.init(env, asked);
   state.asked = asked;
   const go = (k) => { for (let j = 0; j < k; j += 1) D.omegaEngine.step(state, asked, env); };
   go(1);
   const { matter } = state.cosmos.cycle;
   let dot = -1;
-  for (let i = 0; i < matter.n && dot < 0; i += 1) if (patchOf(state.cosmos.cycle, i) === p) dot = i;
+  for (let i = 0; i < matter.n && dot < 0; i += 1) if (p === 'home' ? i === S.homeDotOf(state.cosmos.cycle) : patchOf(state.cosmos.cycle, i) === p) dot = i;
   assert.ok(dot >= 0, `patch ${p} is on the web at ${detail}`);
   D.dive(state, dot, asked, env);
   for (let k = 0; k < 400 && state.rung !== 'galaxy'; k += 1) go(1);
   go(2 * D.PHASE_EVERY);
   const came = round(state);
   // (The minutes between, a look every fifth of one.)
-  for (let m = from; m < to; m += 0.2) { now = moment(N, Math.min(m, to) / 60); go(D.AGE_EVERY); }
-  now = moment(N, to / 60);
+  for (let m = from; m < to; m += 0.2) { now = moment(N0, Math.min(m, to) / 60); go(D.AGE_EVERY); }
+  now = moment(N0, to / 60);
   go(2 * D.PHASE_EVERY);
   return { came, seen: round(state) };
 }
@@ -160,6 +172,19 @@ function visitor(p, detail, from, to) {
       for (const key of Object.keys(stayed.seen)) ok(other.seen[key] === stayed.seen[key], `${who} at minute 40: "${key}" the same for the one who came at 20 at HIGH and the one who ${when} (${String(stayed.seen[key]).slice(0, 60)} / ${String(other.seen[key]).slice(0, 60)})`);
     }
     if (who === 'one lit in a vault') ok(stayed.seen.rainbow.split('1').length - 1 > stayed.seen.rainbow.length * 0.12, `${who}: about one system in four is RAINBOW (${stayed.seen.rainbow.split('1').length - 1} of ${stayed.seen.rainbow.length})`);
+  }
+}
+
+/* 2b. HOME, by its own dot at each DETAIL (each in a patch of its own), at moments of its own life. */
+if (homes.length > 0) {
+  let [n, cycle, dot] = [N - 1, null, -1];
+  do { n += 1; cycle = R.makeCycle(0, n, { detail: 'high' }); dot = S.homeDotOf(cycle); } while (!(cycle.swallow[dot] - cycle.ignite[dot] > 0.15));
+  const [from, to] = [(cycle.ignite[dot] + 0.01) * 60, (cycle.ignite[dot] + 0.1) * 60];
+  const stayed = visitor('home', 'high', from, to, n);
+  ok(stayed.seen.age > stayed.came.age + 0.1, `HOME aged round the one who stayed, ${stayed.came.age.toFixed(2)} to ${stayed.seen.age.toFixed(2)}`);
+  for (const detail of ['medium', 'low']) {
+    const other = visitor('home', detail, to, to, n).seen;
+    for (const key of Object.keys(stayed.seen)) ok(other[key] === stayed.seen[key], `HOME: "${key}" the same for the one who stayed at HIGH and the one who just came at ${detail.toUpperCase()} (${String(stayed.seen[key]).slice(0, 60)} / ${String(other[key]).slice(0, 60)})`);
   }
 }
 

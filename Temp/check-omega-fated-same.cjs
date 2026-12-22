@@ -41,7 +41,8 @@ const PLANTS = {
   'old-fate-left-on': ['fated-hookup.js', 'if (was !== undefined && was !== live)', 'if (false)'],
   'list-from-math-random': ['fated.js', 'const random = (0, universe_1.seeded)((base ^', 'const random = Math.random || (0, universe_1.seeded)((base ^'],
   // Dealt by the dot you came in at, as it was.
-  'dealt-by-the-way-in': ['sim.js', '=== galaxies_1.HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== galaxies_1.HOME_SEED ? dot : dot;'],
+  // (Since ONE LIFE all of HOME's patches live one life in `rails.ts`, whichever dot is asked: broken in both.)
+  'dealt-by-the-way-in': ['sim.js', '=== galaxies_1.HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== galaxies_1.HOME_SEED ? dot : dot;', 'rails.js', 'for (const i of HOME_LIFE)', 'for (const i of [])'],
   // Played outside HOME's lit life.
   'played-when-taken': ['fated-live.js', '.filter((e) => e.at >= live.lives[0] && e.at < live.lives[1])', ''],
   // One stream for the whole list again: an event dealt differently inside a fading stretch reshuffles every one after it.
@@ -74,11 +75,13 @@ if (one < 0) {
     { cwd: ROOT, stdio: 'inherit' },
   );
   if (plant !== undefined) {
-    const [file, from, to] = PLANTS[plant];
-    const at = path.join(OUT, 'backdrops', 'cyclical', file);
-    const text = fs.readFileSync(at, 'utf8');
-    assert.ok(text.includes(from), `plant text found: ${plant}`);
-    fs.writeFileSync(at, text.replace(from, to));
+    for (let k = 0; k < PLANTS[plant].length; k += 3) {
+      const [file, from, to] = PLANTS[plant].slice(k, k + 3);
+      const at = path.join(OUT, 'backdrops', 'cyclical', file);
+      const text = fs.readFileSync(at, 'utf8');
+      assert.ok(text.includes(from), `plant text found: ${plant}`);
+      fs.writeFileSync(at, text.replace(from, to));
+    }
   }
 }
 
@@ -262,7 +265,7 @@ console.log(`DETAIL HIGH against LOW: ${differ} event lines differ across ${deta
   console.log(`HOME's fading stretch moved: ${odd} event lines differ over ${lists} lists (${ins} inside the stretches, ${aft} on a body those touched, ${bad} not explained)`);
 }
 ok(checked >= 3, `HOME checked in ${checked} of 4 cycles (free to enter at 30%)`);
-ok(ways > 5 && whenGone > 0, `HOME entered ${ways} other ways, ${whenGone} of them after its own dot was taken`);
+ok(ways > 5 && whenGone === 0, `HOME entered ${ways} other ways, none of them after its own dot was taken (${whenGone}): all its dots go together`);
 ok(playedOut === 0, `and nothing is played outside HOME's lit life (${playedOut})`);
 ok(played > 0, `a played-on HOME did write fate into the shared planets (${played} planets), so the builds after it were tested against that`);
 console.log(`FATED same list: ${claims} claims held`);

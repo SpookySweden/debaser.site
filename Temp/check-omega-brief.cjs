@@ -112,6 +112,10 @@ if (OLD === null) {
 } else {
   const random = U.seeded(4242);
   let n = 0;
+  // (And against the old text as it stood, not a letter changed: HOME's lists, and those of galaxies taken inside their first burn time, where
+  // the two laws are one. So comets, rings and falls are dealt as ever, and only how long the list runs has changed.)
+  const AS_IT_STOOD = loader(mainText)(FATED_TS);
+  const alike = { comet: 0, ring: 0, fall: 0 };
   for (let g = 0; g < 240; g += 1) {
     const kind = KINDS[g % 3];
     const home = g % 12 === 11;
@@ -120,9 +124,14 @@ if (OLD === null) {
     const mine = F.fatedOf(9000 + g * 31, g % 7, kind, sys, fate, home);
     const theirs = OLD.fatedOf(9000 + g * 31, g % 7, kind, sys, fate, home);
     assert.equal(json(mine), json(theirs), `1: galaxy ${g} (${kind}${home ? ', HOME' : ''}): the list as dealt before V4a`);
+    if (home || Math.min(1, fate.swallow) <= fate.ignite + fate.tau) {
+      assert.equal(json(mine), json(AS_IT_STOOD.fatedOf(9000 + g * 31, g % 7, kind, sys, fate, home)), `1: galaxy ${g} (${kind}${home ? ', HOME' : ''}): the list as the old text, untouched, deals it`);
+      for (const e of mine) alike[e.kind] += 1;
+    }
     for (const minutes of [10, 60]) assert.equal(json(F.cappedOf(mine, minutes)), json(OLD.cappedOf(theirs, minutes)), `1: galaxy ${g}: the capped list at ${minutes} minutes as main's`);
     n += mine.length;
   }
+  ok(Object.values(alike).every((k) => k > 30), `1: comets, rings and falls all as the untouched old text has them (${JSON.stringify(alike)})`);
   ok(n > 1000, `1: OFF, 240 galaxies' lists (${n} events) and their capped lists are the ones before V4a, to the bit`);
 }
 

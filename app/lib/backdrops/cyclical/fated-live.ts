@@ -1,5 +1,5 @@
 import type { AtlasStore } from '../starfieldplus/atlas';
-import { addFree, burst, centreOf, flash, freeCap, PLANET, SUN, sunRadiusOf, underScreen, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
+import { addFree, burst, centreOf, DWARF, flash, freeCap, PLANET, SUN, sunRadiusOf, underScreen, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { placeOnOrbit, project, type Camera, type Moon, type Planet, type StarSystem, type Vec } from '../starfieldplus/universe';
 import type { Shed } from './debris';
 import { cappedOf, fatedState, sinkShare, spikeMoons, type BodyFate, type FatedEvent, type FatedState } from './fated';
@@ -32,7 +32,7 @@ import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLiv
  */
 export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number; frame?: (p: Vec, k: number) => void; moon?: (world: Vec, moon: Vec, k: number, p: number) => void; geared?: () => boolean; /** Whether system `k`'s sun went out with the galaxy's age (nobody's hand). */ aged?: (k: number) => boolean };
 /** Nobody has touched system `k`: its sun as it was, or gone out of old age (who came later finds it out too, and has stopped nothing). */
-const untouched = (sky: FatedSky, k: number): boolean => sky.sb.how[k] === WHOLE || sky.aged?.(k) === true;
+const untouched = (sky: FatedSky, k: number): boolean => sky.sb.how[k] === WHOLE || (sky.sb.how[k] === DWARF && sky.aged?.(k) === true);
 
 /** A comet is a body for this long before its moment (real seconds). */
 export const COMET_S = 40;

@@ -27,6 +27,7 @@ import { armsOf, heartRadius, type Kind, LY_PER_UNIT, RADIUS } from './layout';
 import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
+import { lifePatchOf } from './rails';
 import type { MarkOut } from '../marks';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
@@ -376,8 +377,7 @@ const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ f
 export function dotInVault(cosmos: CyclicalState, dot: number): boolean {
   if (dot < 0) return false;
   const { matter } = cosmos.cycle;
-  const own = lifeDotOf(cosmos, dot);
-  return matterInVault(cosmos.cycle, patchIndexOf(matter.qx[own], matter.qy[own]));
+  return matterInVault(cosmos.cycle, lifePatchOf(patchIndexOf(matter.qx[dot], matter.qy[dot])));
 }
 
 /** The galaxy's time rate: sim seconds a real second, negative running BACKWARDS (TIME's speed on GALAXY_DAY_S; slower by its `ease` near a planet's ground). */
