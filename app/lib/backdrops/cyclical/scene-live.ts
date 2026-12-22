@@ -90,7 +90,7 @@ export function galaxyOut(galaxy: StarState, dot: number, place: Place | null, h
   }
   const visit = galaxy.visit;
   return {
-    t: galaxy.t,
+    t: galaxy.simRate === undefined ? galaxy.t : galaxy.simT,
     along: galaxy.along,
     dot,
     place: place === null ? null : { stage: place.stage, age: place.age, years: place.years },
@@ -155,6 +155,7 @@ export function putBack(galaxy: StarState, saved: SavedGalaxy, bodies: unknown):
   const sb = galaxy.sb;
   const count = galaxy.systems.length;
   galaxy.t = saved.t;
+  galaxy.simT = saved.t;
   galaxy.along = saved.along;
   for (const row of saved.systems) {
     const k = row[0];

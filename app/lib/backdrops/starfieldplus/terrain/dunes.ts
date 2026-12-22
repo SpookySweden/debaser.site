@@ -19,6 +19,7 @@
  * height for a given sand share (the share's own slow change is held still).
  */
 import { CLIMATE } from './biome';
+import { EYE } from './eye';
 import { GRAD, snoise } from './noise';
 import type { World } from './planet';
 
@@ -55,7 +56,8 @@ const fadeOf = (f: number, fp: number): number => {
  * last `climateAt` (biomeAt) left in CLIMATE for this same point: call it straight after `biomeAt`.
  */
 export function sandOf(w: World, h: number, biomeSlope: number): number {
-  if (w.kind !== 'desert' && w.kind !== 'temperate' && w.kind !== 'ocean' && w.kind !== 'ice') return 0;
+  const eye = w.kind === 'eye';
+  if (!eye && w.kind !== 'desert' && w.kind !== 'temperate' && w.kind !== 'ocean' && w.kind !== 'ice') return 0;
   if (w.hasSea && h < 0) return 0;
   const t = CLIMATE[0];
   const wet = CLIMATE[1];
@@ -65,6 +67,8 @@ export function sandOf(w: World, h: number, biomeSlope: number): number {
   const low = smooth(0.4, 0.12, h);
   const flat = smooth(0.32, 0.12, biomeSlope);
   const shore = w.hasSea ? smooth(0, 0.004, h) : 1;
+  // (EYE WORLDS: no sand on the burnt rock under the sun, nor on the white pans.)
+  if (eye) return dry * hot * low * flat * smooth(EYE.burnt + 1, EYE.burnt - 4, t) * smooth(EYE.pan, EYE.pan * 2, h);
   return dry * hot * low * flat * shore;
 }
 

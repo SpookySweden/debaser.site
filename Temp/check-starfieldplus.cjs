@@ -275,6 +275,14 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const atMillion = moved(1e6);
   assert.ok(atTop > 0 && atMillion < atTop * 1.5 && atMillion > atTop / 1.5, `R7: at a million a free body steps as at TIME's top (${atMillion.toExponential(2)} against ${atTop.toExponential(2)})`);
   assert.ok(s.sb.free.every((b) => [b.x, b.y, b.z].every(Number.isFinite)), 'and every free body is still somewhere real');
+  // SANDBOX's REAL TIME and its pause (rates under TIME's own): bodies creep or stand, but a flash still burns out (1.6 s).
+  for (const rate of [1 / 3600, 0]) {
+    engine.action(s, 'nova', values, env);
+    assert.ok(s.sb.flashes.length > 0, 'a nova flashes');
+    s.simRate = rate;
+    for (let n = 0; n < 120; n += 1) engine.step(s, values, env);
+    assert.equal(s.sb.flashes.length, 0, `at a sim rate of ${rate.toFixed(5)} the flash is gone in 2 s`);
+  }
   // Unset again: the orbits read t again.
   delete s.simRate;
   assert.equal(ST.simTime(s), s.t, 'R7: unset again, the orbits read t again');
