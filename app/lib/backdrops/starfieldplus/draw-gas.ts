@@ -232,6 +232,11 @@ export function drawGas(f: OpenSystems) {
   // ROUND EIGHT's ground step (skydial.ts GROUND_GOVERN): whether the terrain's camera was in the wide band this picture.
   const groundNear = false;
   const groundMs = -1;
+  // (WEIGHT: no gas is lit, so none is worked out.)
+  if (SEEING.layer === 'weight') {
+    glowOver.is = false;
+    return { groundNear, groundMs, blooming: false };
+  }
   const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
   glowOver.is = shown.length > 0 && !rush;
   if (portrait?.clouds !== undefined && !rush) {

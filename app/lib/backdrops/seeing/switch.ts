@@ -5,12 +5,13 @@ import type { Values } from '../knobs';
  * (Luke, 2026-12-22: "design multiple switchable layers to view everything through"). The corner words, the V key and the
  * settings row all read this. Yours alone, kept with OMEGA's settings: the universe is the same for everybody.
  */
-export type Way = { readonly id: 'natural' | 'gases' | 'heat'; readonly label: string; readonly line: string; readonly tip: string };
+export type Way = { readonly id: 'natural' | 'gases' | 'heat' | 'weight'; readonly label: string; readonly line: string; readonly tip: string };
 
 export const WAYS: readonly Way[] = [
   { id: 'natural', label: 'NATURAL', line: 'RED IS HYDROGEN', tip: 'WHAT A CAMERA TAKES IN A LONG EXPOSURE. YOUR EYE WOULD SEE GREY: IN THE DARK IT LOSES RED FIRST' },
   { id: 'gases', label: 'GASES', line: 'GOLD HYDROGEN, TEAL OXYGEN, RED SULPHUR', tip: 'THREE NARROW FILTERS, ONE GAS EACH. WHERE EACH GAS GLOWS IS TRUE, THE COLOURS ARE CHOSEN' },
   { id: 'heat', label: 'HEAT', line: 'DUST TURNS TO MIST', tip: 'INFRARED LIGHT: IT PASSES THROUGH DUST, AND WARM DUST GLOWS. SHORT WAVES SHOWN BLUE, LONG ONES RED' },
+  { id: 'weight', label: 'WEIGHT', line: 'NO LIGHT: WHERE THE MASS IS', tip: 'A MAP, NOT A PICTURE: MASS IS FOUND BY THE LIGHT IT BENDS AND THE WAY THINGS MOVE. MOST OF IT GIVES NO LIGHT AT ALL' },
 ];
 
 /** The way of seeing these settings ask for (one that is none reads as the first). */

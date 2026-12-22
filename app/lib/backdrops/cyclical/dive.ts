@@ -1138,7 +1138,7 @@ let spots: Float32Array = new Float32Array(0);
 function renderWeb(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { cosmos } = state;
   const stand = state.stand ?? null;
-  const share = standShare(state);
+  const share = SEEING.layer === 'weight' ? 0 : standShare(state); // (WEIGHT: a galaxy on the web is its weight, not its picture)
   cosmos.standIn = stand !== null && share > 0 ? { dot: stand.dot, left: 1 - share } : null;
   cyclicalEngine.render(cosmos, values, pixels, palette, env);
   cosmos.standIn = null;
@@ -1187,7 +1187,7 @@ export function skyShown(state: OmegaState): SkyGalaxy[] | null {
 function drawAround(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { galaxy, cosmos } = state;
   const light = aroundLight(state);
-  if (galaxy === null || light <= 0) return;
+  if (galaxy === null || light <= 0 || SEEING.layer === 'weight') return;
   const at = middleCell(galaxy);
   if (around.length !== pixels.length) around = new Uint32Array(pixels.length);
   around.fill(0);
@@ -2106,7 +2106,8 @@ export const omegaEngine: Engine<OmegaState> = {
     seeThrough(values);
     const passage = (state.passage ??= newPassage());
     const seconds = CYCLICAL_CLOCK.now() / 1000;
-    passageBegins(passage, pixels, SEEING.layer, seconds, env.still === true);
+    // (WEIGHT's maps of the web and of a galaxy are two maps: one passes into the other as a layer does.)
+    passageBegins(passage, pixels, SEEING.layer === 'weight' ? `weight ${state.rung === 'galaxy' ? 'galaxy' : 'web'}` : SEEING.layer, seconds, env.still === true);
     try {
       renderOmega(state, values, pixels, palette, env);
       passageOver(passage, pixels, env.w, env.h, seconds, env.still === true);

@@ -24,6 +24,7 @@ import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
+import { weighWeb } from '../seeing/weigh-web';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
@@ -2021,6 +2022,33 @@ function driveSeen(state: CyclicalState, cam: Cam, sigma: number): void {
  * One pane drawn into `pixels`, `env.w` by `env.h`, through `view`; `pulse`: the realm's pulse this frame (0 to 1). `main`: the
  * one universe on the screen, which alone carries your pokes.
  */
+/** FOUR WAYS OF SEEING, WEIGHT: the opening keeps its own picture till here (a share of the cycle); then the map comes over it. */
+const WEIGHS = { from: 0.05, full: 0.08 };
+/** The web by its weight, in place of its light (`../seeing/weigh-web.ts`): the hidden sheet, every galaxy where it is drawn, every hole. */
+function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w: number, h: number, view: View, low: View, seen: number, cycle: Cycle & HolePlaces, rails: RailState, calm: boolean, clock: number): void {
+  const { s, ox, oy, ws, hs, free } = low;
+  pixels.fill(0);
+  state.gooStale = true;
+  const share = Math.min(1, (rails.f - WEIGHS.from) / (WEIGHS.full - WEIGHS.from));
+  if (share < 1) drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, clock, calm, () => 0);
+  weighWeb(pixels, w, h, low, seen, cycle, rails, palette, state.ground, ease(share), (put) => {
+    const traits = traitsOf(cycle);
+    const deep = liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k);
+    if (openAt(deep.height) > 0) {
+      placeDots(placed, cycle, rails, deep, MARGIN);
+      for (let n = 0; n < placed.n; n += 1) put(placed.x[n], placed.y[n], smudgeRadius(placed.zoom[n], traits[placed.dot[n]]), false);
+    } else for (let i = 0; i < cycle.matter.n; i += 1) {
+      if (rails.matterIn[i] === 1) continue;
+      const r = view.z >= ZOOM.smudgeFrom ? smudgeRadius(view.z, traits[i]) : 0;
+      for (const x of copiesOf(rails.matterX[i] * view.s - view.ox, view.ws, w, r * 2, view.free)) for (const y of copiesOf(rails.matterY[i] * view.s - view.oy, view.hs, h, r * 2, view.free)) put(x, y, r, false);
+    }
+    for (let k = 0; k < cycle.holes.length; k += 1) {
+      if (!(rails.holeMass[k] > 0)) continue;
+      const r = discOf(rails.holeMass[k], s / low.k, h);
+      for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) put(x, y, r, true);
+    }
+  });
+}
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
   const { w, h } = env;
   const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
@@ -2054,6 +2082,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     return;
   }
 
+  if (SEEING.layer === 'weight' && rails.f >= WEIGHS.from) {
+    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed));
+    return;
+  }
   if (DARK.look === 'goo') countGoo(state, w, h, low);
   if (DARK.look !== 'goo') {
     Object.assign(state, { countKey: '', countW: w, countH: h });

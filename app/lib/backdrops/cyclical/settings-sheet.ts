@@ -40,7 +40,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             rows: [
               { type: 'choice', key: 'detail', label: 'DETAIL', help: 'How many dots the sky is made of. AUTO draws as many as this computer can keep smooth.' },
               { type: 'range', key: 'cell', label: 'DOT SIZE', help: 'How big one dot is on the screen. Bigger dots are chunkier and easier on the computer.' },
-              { type: 'choice', key: 'layer', label: 'SEEN IN', help: 'How the sky is gathered, never what is there: a camera, one filter a gas, or heat. V switches it too.' },
+              { type: 'choice', key: 'layer', label: 'SEEN IN', help: 'How the sky is gathered, never what is there: a camera, a filter a gas, heat, or its mass. V switches it.' },
               { type: 'choice', key: 'readout', label: 'CORNER WORDS', help: 'The words and bars in the bottom-left corner that say where the cycle is. OFF: the sky alone.' },
             ],
           },

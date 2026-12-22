@@ -17,6 +17,8 @@ import { newStars } from './new-stars';
 import { type StarState, num } from './state';
 import { stepStars } from './step';
 import { IN_FRAME } from './whereabouts';
+import { SEEING } from '../seeing/layers';
+import { weighGalaxy } from '../seeing/weigh';
 
 /**
  * STARFIELDPLUS (SPEC-backgrounds.md, "STARFIELDPLUS"): a universe (Luke, 2026-11-29: "instead of things rushing past make it
@@ -74,6 +76,11 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   const gassed = { ...ready, ...drawGas(ready) };
   const listed = { ...gassed, ...drawSystems(gassed) };
   const all = { ...listed, ...addBodies(listed) };
+  // FOUR WAYS OF SEEING: WEIGHT has no light in it: a chart of what weighs, from the places just listed.
+  if (SEEING.layer === 'weight') {
+    weighGalaxy(all);
+    return;
+  }
   const drawn = { ...all, ...drawBodies(all) };
   drawLast(drawn);
 }

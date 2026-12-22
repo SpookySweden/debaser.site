@@ -10,12 +10,12 @@ import { fades, nothing, strips } from './matter';
 
 export { SEEING };
 
-/** The layers that can be switched on so far (WEIGHT, a map of its own, comes last). */
-const READY: readonly unknown[] = ['gases', 'heat'];
+/** The layers asked for by name (NATURAL goes by its COLOURS: `seeThrough`). */
+const READY: readonly unknown[] = ['gases', 'heat', 'weight'];
 /** The layer the picture is seen through; null: none, the picture as it always was. */
 export const looking = (): LayerId | null => (SEEING.layer === 'off' ? null : SEEING.layer);
 /**
- * Sets it for the picture about to be drawn, from OMEGA's settings: GASES and HEAT by name; else NATURAL in COLOURS TRUE, and in any other
+ * Sets it for the picture about to be drawn, from OMEGA's settings: GASES, HEAT and WEIGHT by name; else NATURAL in COLOURS TRUE, and in any other
  * COLOURS the free colours OMEGA always had (no layer). No settings: none.
  */
 export function seeThrough(values: Values | null): void {
