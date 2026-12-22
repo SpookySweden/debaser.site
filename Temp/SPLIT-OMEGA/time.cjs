@@ -1,6 +1,6 @@
 /*
  * SPLIT OMEGA, the frame time: two trees, the same frames of the same skies, in turns on one machine (A, B, B, A, ...).
- *   node Temp/SPLIT-OMEGA/time.cjs [COMMIT before] [rounds, 6]     no commit: today's code against a copy split.cjs has cut
+ *   node Temp/SPLIT-OMEGA/time.cjs [COMMIT before] [rounds, 6] [--control]     no commit: today's code against a copy split.cjs has cut
  * The verdict is for home, alone: heavy-step --alone. The sky's own clock ticks the same in both (same-sky.cjs), so both do the
  * same work and only the machine's clock differs. Says the median frame of each and what B costs; red past 5% AND 0.15 ms.
  */
@@ -38,6 +38,8 @@ if (process.argv[2] === '--one') {
     execFileSync(process.execPath, [path.join(__dirname, 'split.cjs'), '--write', '--to', path.join(tmp, 'app', 'lib', 'backdrops', 'starfieldplus')], { cwd: ROOT });
     trees.after = tmp;
   }
+  // --control: before against before, how far two runs of the same code stand apart on this machine.
+  if (process.argv.includes('--control')) trees.after = trees.before;
   const med = (v) => [...v].sort((a, b) => a - b)[v.length >> 1];
   let bad = 0;
   console.log(`SPLIT OMEGA frame time on ${os.cpus()[0].model.trim()}, ${rounds} rounds, 240 frames of 455 x 256 cells each`);
