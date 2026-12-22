@@ -21,6 +21,8 @@ setTimeout(() => { console.error('drive-omega-nebulae: stopped at its 12-minute 
 fs.mkdirSync(SHOTS, { recursive: true });
 const L = loader(ROOT), S = L.of('cyclical/sim.ts'), C = L.of('cyclical/cycle.ts'), D = L.of('cyclical/dive.ts'), G = L.of('cyclical/galaxies.ts'), F = L.of('cyclical/fate.ts'), K = L.of('knobs.ts'), { CYCLICAL_DEF } = L.of('cyclical/def.ts');
 const [WIDE, TALL, CELL] = [1536, 864, 4];
+/** Between two rolls: the camera goes no faster than ROLL_PACE (`starfieldplus/zoomfx.ts`), and a roll before it is there is about another place. */
+const ROLL_MS = 1200;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const shiftClock = (by) => { const real = Date.now.bind(Date); Date.now = () => real() + by; };
 let clockBy = 0;
@@ -72,11 +74,19 @@ function chooseMoment() { const n0 = Number(arg('--cycle', C.cycleAt(Date.now(),
   const before = page.workers().length;
   const still = () => { S.cyclicalEngine.step(cosmos, VALUES, env); cosmos.root.cam = { ...cosmos.root.camTo }; };
   still();
-  const rollIn = async () => { still(); const p = S.dotAt(cosmos, dot, env); await page.mouse.move(p.x * CELL, p.y * CELL); const was = await page.evaluate(() => window.__drawn); await page.waitForFunction((k) => window.__drawn >= k + 3, was, { polling: 30, timeout: 20000 }); await page.mouse.wheel(0, -100); S.cyclicalEngine.action(cosmos, 'wheel-in', VALUES, { ...env, pointer: { ...p, down: false } }); await sleep(60); };
-  while (cosmos.root.camTo.z < S.ZOOM.most * 0.999) await rollIn();
-  for (let k = 0; k < 4 && (await words()).endsWith('COSMOS'); k += 1) { await rollIn(); for (let n = 0; n < 44 && (await words()).endsWith('COSMOS'); n += 1) await sleep(50); }
+  const rollIn = async () => { still(); const p = S.dotAt(cosmos, dot, env); await page.mouse.move(p.x * CELL, p.y * CELL); const was = await page.evaluate(() => window.__drawn); await page.waitForFunction((k) => window.__drawn >= k + 3, was, { polling: 30, timeout: 20000 }); await page.mouse.wheel(0, -100); S.cyclicalEngine.action(cosmos, 'wheel-in', VALUES, { ...env, pointer: { ...p, down: false } }); await sleep(ROLL_MS); };
+  // (Rolled up to it, then as a visitor goes in: a click flies to the galaxy under the pointer, and one on it there goes in.)
+  while (cosmos.root.camTo.z < 12) await rollIn();
+  await sleep(1500);
+  still();
+  const place = S.dotAt(cosmos, dot, env);
+  await page.mouse.click(place.x * CELL, place.y * CELL);
+  await sleep(5000);
+  for (let k = 0; k < 3 && (await words()).endsWith('COSMOS'); k += 1) { await page.mouse.click(WIDE / 2, TALL / 2); for (let n = 0; n < 120 && (await words()).endsWith('COSMOS'); n += 1) await sleep(50); }
   const t0 = Date.now();
-  say(!(await words()).endsWith('COSMOS'), `into a spiral: ${await words()}`);
+  await sleep(1500);
+  const corner = (await page.evaluate(() => document.body.innerText)).split('\n').find((l) => /LY ACROSS/.test(l)) ?? 'no galaxy';
+  say(!(await words()).endsWith('COSMOS') && /SPIRAL/.test(corner), `into a spiral: ${await words()}: ${corner}`);
   await page.evaluate(() => { window.__gap = 0; });
   let v = null;
   for (let k = 0; k < 120 && !(v?.bytes > 0); k += 1) { v = await seen(); await sleep(30); }
