@@ -110,8 +110,8 @@ const left = new Set(wanted.length > 0 ? wanted : Object.keys(WANTED));
     if ((await page.locator(SETTINGS).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
     await page.locator(`${SETTINGS} [data-backdrop-knob="${name}"]`).waitFor({ state: 'attached', timeout: 30000 });
     await page.evaluate((s) => document.querySelector(s).click(), `${SETTINGS} [data-backdrop-knob="${name}"]`);
-    await page.keyboard.press('Escape');
-    await page.locator(SETTINGS).waitFor({ state: 'detached', timeout: 10000 });
+    // (The first ESC may be taken by a tip that stands open.)
+    await until(async () => { await page.keyboard.press('Escape'); await sleep(400); return (await page.locator(SETTINGS).count()) === 0; }, 10000);
     await page.mouse.move(WIDE / 2, TALL / 2);
     await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   };
@@ -177,6 +177,7 @@ const left = new Set(wanted.length > 0 ? wanted : Object.keys(WANTED));
           if (WANTED[hit](still.where)) {
             await page.screenshot({ path: path.join(SHOTS, `${hit}-${WIDE}.jpg`), type: 'jpeg', quality: 88 });
             const after = (await corner()).where;
+            await page.mouse.move(WIDE / 2, TALL / 2);
             if (after === still.where) {
               left.delete(hit);
               say(true, `${hit}: "${after}", ${still.lines} lines, ${still.wide} by ${still.tall}`);
