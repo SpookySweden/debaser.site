@@ -175,6 +175,8 @@ export function farInk(palette: Palette, own: number, n: number): number {
   const { scale } = eyeOf(layer, palette);
   return inked(along(scale, 0.35 + 0.6 * ((n * 0.37) % 1)), 1);
 }
+/** The gas of a galaxy before its first suns (`own`: its dye in NATURAL): nothing strips it, so in GASES it hardly shows; in HEAT it is barely warm, deep red. */
+export const coldGas = (palette: Palette, own: number): number => (SEEING.layer === 'gases' ? inked(eyeOf('gases', palette).suns[0], 0.2) : SEEING.layer === 'heat' ? inked(eyeOf('heat', palette).scale[0], 0.7) : own);
 /** The empty sky's own light (NIGHT SKY's, by the universe's hour): three narrow filters let little of it by; HEAT sees it best. */
 export const skyShare = (): number => (SEEING.layer === 'gases' ? 0.3 : SEEING.layer === 'heat' ? 1.6 : 1);
 /** A galaxy on the web: how much of its life is left (1 fresh, 0 ash) and how hard it burns now, each 0 to 1. Fresh: blue suns, gas to light. Old: red suns, no gas. */

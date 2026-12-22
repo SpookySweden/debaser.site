@@ -12,7 +12,7 @@ import { drawMoments } from './moments';
 import { drawAround, setSources } from './around';
 import { FARSKY, type Sky, depthAt, lightOf, stepSky, throughOf, tintOf } from './starsky';
 import { twinkleOf as gasTwinkleOf } from './twinkle';
-import { farInk, grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
+import { coldGas, farInk, grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
 import { coreOf, easeDial, shedOf, starDepth } from './skydial';
 import { type Camera, type Hole, MOST_HOLES, NEAR_PLANE, project, seeded } from './universe';
 import { DWARF, GONE } from './powers';
@@ -336,7 +336,7 @@ export function drawBehind(f: OpenFrame) {
     const old = state.age ?? 0;
     const heated = picked === 'mix' ? Math.min(1, Math.max(0, (old - ARMS.heat[0]) / (ARMS.heat[1] - ARMS.heat[0]))) : 1;
     const band = (heat: number, tone: number) => (heated === 0 ? fromSet(tone) : heated === 1 ? sunColour(heat * (1 - ARMS.cool * old), tone) : mix(fromSet(tone), sunColour(heat * (1 - ARMS.cool * old), tone), heated));
-    if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
+    if (gasBody) grainInks.fill(coldGas(palette, dye(palette, GAS_DYE)));
     // (A galaxy's body is its band, not its suns: in MIX, every colour, as V4's grains had it.)
     else if (looking() !== null) {
       grainInksInto(looking()!, palette, wave, grainInks);
