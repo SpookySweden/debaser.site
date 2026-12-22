@@ -348,7 +348,7 @@ export class Teller {
         const days = last ? this.now.day - this.deaths.get(last.id)! : Infinity;
         return last && days <= 365 ? [` ${nice(n.data.name)}'s partner ${nice(last.data.name)} had gone ${days < 1 ? 'that same day' : days === 1 ? 'the day before' : `${number(days)} days before`}.`] : [];
       });
-      this.add('love', x, y, `${x} and ${y} fell in love.${before.join('')}${one ? ` What they had to go on: ${one}.` : ''}${two ? ` ${y} also had this: ${two}.` : ''}`);
+      this.add('love', x, y, `${x} and ${y} fell in love.${before.join('')}${one ? ` What they had to go on: ${one}.` : ''}${two && !one.includes(two) ? ` ${y} also had this: ${two}.` : ''}`);
     } else if (/ NOW HATES /.test(text)) {
       const again = this.told.has(`${x} ${y}`);
       this.told.add(`${x} ${y}`);
