@@ -20,7 +20,7 @@ import { DWARF } from './powers';
 import { LOOSE_FROM, NO_SUNS, bodySuns, giantSeen, grainInks, heartInk, laterAt, where } from './draw-lists';
 import { BAYER, type DyeName, GLINT, STAR_HEAT, STAR_HEAT_OF, SUN_HEAT, heatDyes, shareOf } from './draw-marks';
 import type { OpenFrame } from './draw-open';
-import { AWAY, awayAlong, awayBy, farNow } from './faraway';
+import { AWAY, awayAlong, awayBy, farNow, holeOff } from './faraway';
 import { drawField, drawSmall, skyHour } from './nightsky';
 import { grandly } from './framing';
 import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState, num, wrap } from './state';
@@ -174,7 +174,7 @@ function bentTwin(state: StarState, n: number, pixels: Uint32Array, chosen: stri
 }
 
 /** NIGHT SKY (`./faraway.ts`): how far along everything far has drawn away in this picture: by the star the camera is nearest to, for its size. OMEGA's, never in RUSH. */
-const SHOWN_ALONG = new WeakMap<StarState, number>();
+const SHOWN_ALONG = new WeakMap<StarState, { along: number; clock: number }>();
 function farAlong(state: StarState, camera: Camera, still: boolean): number {
   farNow.nearest = 0;
   const g = starsOf(state);
@@ -200,13 +200,15 @@ function farAlong(state: StarState, camera: Camera, still: boolean): number {
   // (A flight leaves a star, and comes to the next, through all of it in a few pictures: then it follows on at `AWAY.pace`. At rest it
   // is there to the last bit; motion off, at once.)
   const was = still ? undefined : SHOWN_ALONG.get(state);
-  const now = was === undefined ? want : want > was ? Math.min(want, was + AWAY.pace) : Math.max(want, was - AWAY.pace);
-  SHOWN_ALONG.set(state, now);
+  // (By the sky's own clock, so it takes as long on a slow machine as on a quick one.)
+  const go = was === undefined ? 0 : AWAY.pace * Math.min(3, Math.max(1, Math.round((state.clock - was.clock) * 60)));
+  const now = was === undefined ? want : want > was.along ? Math.min(want, was.along + go) : Math.max(want, was.along - go);
+  SHOWN_ALONG.set(state, { along: now, clock: state.clock });
   return now;
 }
 
 /** How many times farther off than it is a hole is drawn (`./faraway.ts`). */
-export const holeAway = (hole: Hole, camera: Camera): number => awayBy(farNow.along, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
+export const holeAway = (hole: Hole, camera: Camera): number => holeOff(hole, camera);
 /** How much of a hole drawn away is still drawn (`own`: its dark radius as it is): all of it while that is a cell on the screen, none under a quarter (its bright disc is five times as wide); all of it, always, out in the galaxy. */
 export function holeLight(hole: Hole, own: number, camera: Camera): number {
   const by = holeAway(hole, camera);

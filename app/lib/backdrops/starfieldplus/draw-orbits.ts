@@ -11,7 +11,7 @@ import {
 } from './draw-lists';
 import { type StarState, simTime } from './state';
 import { NEAR_LEAST, NO_MOON, orbitDot, stretched, sunIn } from './whereabouts';
-import { overPage } from './on-page';
+import { laidOn, overPage } from './on-page';
 
 /** The nearest and farthest of them, and how much of the near arc's difference the ring's tilt earns (none face-on, all from a quarter). */
 const ringSpan = { near: 0, far: 0, tilt: 0 };
@@ -59,7 +59,7 @@ function ringDot(pixels: Uint32Array, i: number, ink: number, lit: number, black
   // (Never on a hole's dark.)
   if (ringUnder[i] === black) return;
   ringLit[i] = lit;
-  pixels[i] = (ringUnder[i] === 0 ? overPage(black, ink, lit) : mix(ringUnder[i], ink, lit));
+  pixels[i] = (ringUnder[i] === 0 ? overPage(black, ink, lit) : laidOn(ringUnder[i], mix(ringUnder[i], ink, lit)));
 }
 
 /**
