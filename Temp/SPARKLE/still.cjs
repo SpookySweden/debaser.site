@@ -7,7 +7,7 @@ const [file, view = 'whole', zoom = '400', minutes = '19', pitch = '-0.95', on =
   const trees = [load(root, 'off', ['cyclical/sparkle.ts', 'on: true', 'on: false']), load(root)];
   const of = galaxy(trees[1], Number(process.env.NTH || 0));
   console.log(JSON.stringify(of));
-  const rows = minutes.split(',').map(Number), [w, h] = view === 'whole' ? [600, 600] : [240, 270], [pw, ph, px, gap] = [240, 270, 4, 2];
+  const rows = minutes.split(',').map(Number), [w, h] = process.env.HIS ? [480, 270] : view === 'whole' ? [600, 600] : [240, 270], [pw, ph, px, gap] = [240, 270, 4, 2];
   const W = (pw * 2 + gap) * px, buf = Buffer.alloc(W * rows.length * (ph + gap) * px * 3, 255);
   for (const [r, at] of rows.entries()) for (const [c, K] of trees.entries()) {
     const v = enter(K, { dot: of.dot, at, w, h, view, zoom: +zoom, pitch: +pitch });
