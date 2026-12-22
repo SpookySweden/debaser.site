@@ -1,26 +1,45 @@
 import { seeded } from '../starfieldplus/universe';
 import { D, foldsOf, makeFields, newRails3, P3, pushAt, railAt, webAt3, type Rails3 } from './block-fields';
 import { growthAt, STILL_FROM, timeOfGrowth, universeTime } from './cycle';
-import { CYCLICAL_SEED, FALL, H, hash, IGNITE, LAG, LAST_SWALLOW, W, type Cycle, type HolePlaces } from './rails';
+import { CYCLICAL_SEED, FALL, H, hash, IGNITE, LAG, LAST_SWALLOW, patchRailsOf, W, type Cycle, type HolePlaces, type Species } from './rails';
 
 /**
  * CYCLICAL OMEGA's block (`block.ts`), its galaxies: every one off the first cut, from its start to the black hole that takes it, by
  * `rails.ts` `makeCycle`'s rules with a depth in the distances. The map's own galaxies are never worked out here: they are where the
- * map has them, each at a small depth of its own (`depthOf`).
+ * map has them, each at a small depth of its own (`standOf`).
+ *
+ * A CUT SHOWS THE GALAXIES WITHIN THEIR REACH OF IT. Each has a reach of its own, from its seed. The map's own all lie within theirs of
+ * the cut at depth 0; no other galaxy ever comes within its own of it.
  */
 
 /** The galaxies off the first cut: columns, rows, layers; a layer's depth, and half the first cut's thickness. */
-export const LAYOUT = { cols: 96, rows: 48, layers: 44 };
+export const LAYOUT = { cols: 96, rows: 48, layers: 48 };
 export const LAYER = D / 48;
 export const HALF_CUT = 2 * LAYER;
+/** A reach is half a cut, give or take this share of it; a galaxy fades over the outer `EDGE` of its reach. */
+export const SOFT = 0.6;
+export const EDGE = 0.35;
+/** A hole off the first cut pulls at most this share of what would take one of the map's galaxies. */
+const SPARE = 0.9;
 /** A black hole stopped this much short of the first cut's face. */
 const CLEAR = 0.012;
 
 const near = (d: number, span: number): number => d - span * Math.round(d / span);
 const wrapped = (v: number, span: number): number => v - span * Math.floor(v / span);
 
-/** The depth of the map's own galaxy `i`, within the first cut. */
-export const depthOf = (u: number, n: number, i: number): number => ((hash(u, n, i, 64) / 4294967296) * 2 - 1) * HALF_CUT;
+/** A number from 0 to 1 for galaxy `i`, by its seed; `k`: which of its numbers. */
+const luckOf = (u: number, n: number, i: number, k: number): number => hash(u, n, i, k) / 4294967296;
+/** How far from a cut a galaxy still shows, by its number `luck`. */
+export const reachAt = (luck: number): number => HALF_CUT * (1 + SOFT * (luck - 0.5) * 2);
+
+/** Where the map's own galaxy `i` stands: its depth, and its reach, which is farther. */
+export function standOf(u: number, n: number, i: number): [number, number] {
+  for (let k = 0; ; k += 2) {
+    const depth = (luckOf(u, n, i, 70 + k) * 2 - 1) * HALF_CUT * (1 + SOFT);
+    const reach = reachAt(luckOf(u, n, i, 71 + k));
+    if (Math.abs(depth) < reach) return [depth, reach];
+  }
+}
 
 /** A black hole of the block: where it starts, its push at full growth, how hard it pulls (`pull`), its mass; `known`: the map's own. */
 export type BlockHole = { x: number; y: number; z: number; px: number; py: number; pz: number; pull: number; born: number; fall: number; mass0: number; known: boolean };
@@ -28,11 +47,12 @@ export type BlockHole = { x: number; y: number; z: number; px: number; py: numbe
 export type BlockLife = {
   u: number;
   n: number;
-  /** How many galaxies, their rails, which side of the first cut each started on, whether it is turned back at the cut's face. */
+  /** How many galaxies, their rails, which side of the first cut each started on, whether it is turned back at the cut's face, its reach. */
   count: number;
   rails: Rails3;
   side: Int8Array;
   turned: Uint8Array;
+  reach: Float32Array;
   /** Each one's number, 0 to 1: a share of them is those under it. */
   luck: Float32Array;
   owner: Int16Array;
@@ -49,9 +69,8 @@ export type BlockLife = {
   leftOut: number;
 };
 
-/** Where each of the map's own galaxies ends: x, y, one after another. */
-function endsOf(cycle: Cycle): Float64Array {
-  const m = cycle.matter;
+/** Where each of the map's own ends: x, y, one after another. */
+function endsOf(m: Species): Float64Array {
   const g = growthAt(STILL_FROM - LAG);
   const out = new Float64Array(m.n * 2);
   for (let i = 0; i < m.n; i += 1) {
@@ -74,23 +93,27 @@ export function makeLife(cycle: Cycle & HolePlaces): BlockLife {
   // Where each starts: one to a box of the lattice, moved about in it.
   const rails = newRails3(all);
   const side = new Int8Array(all);
+  const reach = new Float32Array(all);
   const places = seeded(hash(CYCLICAL_SEED, 62, u, n));
   for (let l = 0, i = 0; l < layers; l += 1) {
-    const deep = l < layers / 2 ? 2.5 + l : -(2.5 + l - layers / 2);
     for (let r = 0; r < rows; r += 1) {
       for (let c = 0; c < cols; c += 1, i += 1) {
+        const z = (l + 0.5 - layers / 2 + 0.9 * (places() - 0.5)) * LAYER;
         const x = ((c + 0.5 + 0.9 * (places() - 0.5)) / cols) * W;
         const y = ((r + 0.5 + 0.9 * (places() - 0.5)) / rows) * H;
-        side[i] = deep > 0 ? 1 : -1;
-        railAt(fields, rails, i, x, y, (deep + 0.9 * (places() - 0.5)) * LAYER);
+        side[i] = z > 0 ? 1 : -1;
+        reach[i] = reachAt(luckOf(u, n, i + m.n, 66));
+        railAt(fields, rails, i, x, y, z);
       }
     }
   }
 
-  // The holes: the map's own, then the others, each stopped short of the first cut and held back until it takes none of the map's galaxies.
+  // The holes: the map's own, then the others, each stopped short of the first cut and held back until it takes none of the map's galaxies
+  // (asked of their patches, which are the same at every DETAIL).
   const holes: BlockHole[] = cycle.holes.map((hole, k) => ({ x: hole.qx, y: hole.qy, z: 0, px: cycle.hx[k * 2 + 1], py: cycle.hy[k * 2 + 1], pz: 0, pull: hole.mass0 + 0.5, born: hole.born, fall: hole.fall, mass0: hole.mass0, known: true }));
   const known = holes.length;
-  const ends = endsOf(cycle);
+  const patches = patchRailsOf(cycle);
+  const ends = endsOf(patches);
   let held = 0;
   let stopped = 0;
   for (const hole of fields.deep) {
@@ -104,12 +127,12 @@ export function makeLife(cycle: Cycle & HolePlaces): BlockLife {
     }
     const [ex, ey, ez] = [hole.qx + push[0], hole.qy + push[1], hole.qz + push[2]];
     let pull = hole.mass0 + 0.5;
-    for (let i = 0; i < m.n; i += 1) {
-      const own = holes[cycle.owner[i]];
+    for (let i = 0; i < patches.n; i += 1) {
+      const own = holes[patches.owner[i]];
       const [x, y] = [ends[i * 2], ends[i * 2 + 1]];
       const theirs = near(own.x + own.px - x, W) ** 2 + near(own.y + own.py - y, H) ** 2 + 1e-5;
       const its = near(ex - x, W) ** 2 + near(ey - y, H) ** 2 + near(ez, D) ** 2 + 1e-5;
-      pull = Math.min(pull, (0.999 * own.pull * its) / theirs);
+      pull = Math.min(pull, (SPARE * own.pull * its) / theirs);
     }
     if (pull < hole.mass0 + 0.5) held += 1;
     holes.push({ x: hole.qx, y: hole.qy, z: hole.qz, px: push[0], py: push[1], pz: push[2], pull, born: hole.born, fall: hole.fall, mass0: hole.mass0, known: false });
@@ -131,6 +154,7 @@ export function makeLife(cycle: Cycle & HolePlaces): BlockLife {
   const hz = Float64Array.from(holes, (hole) => wrapped(hole.z + hole.pz, D));
   const pulls = Float64Array.from(holes, (hole) => hole.pull);
   for (let i = 0; i < all; i += 1) {
+    if (Math.abs(rails.q[i * 3 + 2]) < reach[i]) continue;
     const [a, b] = foldsOf(rails, i);
     const r = fates();
     const first = timeOfGrowth(a) + LAG;
@@ -164,9 +188,9 @@ export function makeLife(cycle: Cycle & HolePlaces): BlockLife {
     const from = Math.max(0, holes[best].fall + FALL);
     swallow[i] = from + (LAST_SWALLOW - from) * Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(away) / fields.spacing), 0.6) * (0.75 + 0.25 * fates()));
     // (Its road is straight between folds, so it is looked at where it folds.)
-    luck[i] = hash(u, n, i, 66) / 4294967296;
-    const crosses = comesIn(rails, i, growthAt(Math.max(0, Math.min(STILL_FROM, swallow[i]) - LAG)));
-    if (crosses && hash(u, n, i + m.n, 65) / 4294967296 >= 0.5) continue;
+    luck[i] = luckOf(u, n, i + m.n, 67);
+    const crosses = comesIn(rails, i, reach[i], growthAt(Math.max(0, Math.min(STILL_FROM, swallow[i]) - LAG)));
+    if (crosses && luckOf(u, n, i + m.n, 65) >= 0.5) continue;
     turned[i] = crosses ? 1 : 0;
     kept[count] = i;
     count += 1;
@@ -182,6 +206,7 @@ export function makeLife(cycle: Cycle & HolePlaces): BlockLife {
     }
     for (let j = 0; j < 9; j += 1) rails.steps[k * 9 + j] = rails.steps[i * 9 + j];
     side[k] = side[i];
+    reach[k] = reach[i];
     turned[k] = turned[i];
     luck[k] = luck[i];
     ignite[k] = ignite[i];
@@ -197,6 +222,7 @@ export function makeLife(cycle: Cycle & HolePlaces): BlockLife {
     rails,
     side,
     turned,
+    reach,
     luck,
     owner,
     swallow,
@@ -211,33 +237,34 @@ export function makeLife(cycle: Cycle & HolePlaces): BlockLife {
   };
 }
 
-/** Whether galaxy `i` comes into the first cut before growth `end`. */
-function comesIn(rails: Rails3, i: number, end: number): boolean {
+/** Whether galaxy `i` comes within its reach of the first cut before growth `end`. */
+function comesIn(rails: Rails3, i: number, reach: number, end: number): boolean {
   const stops = [0, rails.folds[i * 3], rails.folds[i * 3 + 1], rails.folds[i * 3 + 2]].filter((g) => g < end).sort((a, b) => a - b);
   let was: number | null = null;
   for (const g of [...stops, end]) {
     webAt3(rails, i, g);
     const z = P3[2];
     const off = near(z, D);
-    if (Math.abs(off) < HALF_CUT) return true;
+    if (Math.abs(off) < reach) return true;
     if (was !== null && Math.sign(off) !== Math.sign(near(was, D)) && Math.abs(z - was) < D / 2 && Math.abs(off) < D / 4) return true;
     was = z;
   }
   return false;
 }
 
-/** The block at a moment: every galaxy still outside a hole (x, y, z; z from -D/2 to D/2), and the holes off the first cut (x, y, z, mass). */
-export type BlockPlaces = { count: number; x: Float32Array; y: Float32Array; z: Float32Array; holes: Float32Array };
+/** The block at a moment: every galaxy still outside a hole (x, y, z, and its reach; z from -D/2 to D/2), and the holes off the first cut (x, y, z, mass). */
+export type BlockPlaces = { count: number; x: Float32Array; y: Float32Array; z: Float32Array; reach: Float32Array; holes: Float32Array };
 
 /** At point `f` of the cycle; `share`: only the galaxies whose number is under it. */
 export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
-  const { rails, holes, owner, swallow, side, turned, luck } = life;
+  const { rails, holes, owner, swallow, side, turned, luck, reach } = life;
   const t = universeTime(f);
   const g = growthAt(t);
   const gm = growthAt(Math.max(0, t - LAG));
   const x = new Float32Array(life.count);
   const y = new Float32Array(life.count);
   const z = new Float32Array(life.count);
+  const far = new Float32Array(life.count);
   let count = 0;
   for (let i = 0; i < life.count; i += 1) {
     const left = swallow[i] - t;
@@ -246,10 +273,10 @@ export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
     let [px, py, pz] = P3;
     pz = near(pz, D);
     if (turned[i] === 1) {
-      // Turned back at the face of the first cut it came from.
+      // Turned back at its own reach of the first cut.
       const way = side[i];
       const out = pz * way;
-      if (out < HALF_CUT && Math.abs(rails.q[i * 3 + 2] - P3[2]) < D / 2) pz = (2 * HALF_CUT - out) * way;
+      if (out < reach[i] && Math.abs(rails.q[i * 3 + 2] - P3[2]) < D / 2) pz = (2 * reach[i] - out) * way;
     }
     if (left < FALL) {
       const hole = holes[owner[i]];
@@ -264,11 +291,12 @@ export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
       py = hy + (dx * s + dy * c) * k;
       pz = near(hz + near(pz - hz, D) * k, D);
     }
-    // Inside the first cut on its way to a hole: dark already.
-    if (Math.abs(pz) < HALF_CUT) continue;
+    // Within its reach of the first cut on its way to a hole: dark already.
+    if (Math.abs(pz) < reach[i]) continue;
     x[count] = px - Math.floor(px);
     y[count] = ((py % H) + H) % H;
     z[count] = pz;
+    far[count] = reach[i];
     count += 1;
   }
   const deep: number[] = [];
@@ -281,5 +309,5 @@ export function placesAt(life: BlockLife, f: number, share = 1): BlockPlaces {
     const hy = hole.y + g * hole.py;
     deep.push(hx - Math.floor(hx), ((hy % H) + H) % H, near(hole.z + g * hole.pz, D), hole.mass0 + taken * life.unit);
   });
-  return { count, x: x.slice(0, count), y: y.slice(0, count), z: z.slice(0, count), holes: Float32Array.from(deep) };
+  return { count, x: x.slice(0, count), y: y.slice(0, count), z: z.slice(0, count), reach: far.slice(0, count), holes: Float32Array.from(deep) };
 }

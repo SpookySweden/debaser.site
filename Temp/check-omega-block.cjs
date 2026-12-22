@@ -6,12 +6,14 @@
  *  2. off: with the switch off every picture is WHOLE's engine's own, dot for dot, and its keys do nothing;
  *  3. first: on the first cut the picture is WHOLE's own, dot for dot; as points, every galaxy is in the cell the map has it in,
  *     and no other galaxy is there;
+ *     law: one law for every cut (a galaxy shows while the cut is within its own reach): at nought degrees it gives the map's
+ *     living galaxies, each at full light, and no stranger, at four moments; half a degree on, the picture is all but the same;
  *  4. turn: a quarter turn takes about five seconds, it rests where it is let go, and B brings the map back dot for dot;
  *     what stays still is the screen's middle or the universe's;
  *  5. more: all of it let in, at any angle, is every galaxy once; the picture never goes near white;
  *  6. when: it turns from 4:48 to 51:00 of an hour's cycle, and comes home by itself after;
  *  7. calm: with motion off, a press is one step;  8. page: the switch, the keys, the words.
- *   --only <part>    --plant <name>: a fault put in on purpose (each is caught): third, slope, twice, face, home, leak
+ *   --only <part>    --plant <name>: a fault put in on purpose (each is caught): third, slope, twice, face, edge, greedy, home, leak
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -20,11 +22,13 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 const PLANTS = {
-  // The first cut's curve across it not asked for; its slope not; a galaxy counted at every copy; the cut's face crossed; home not reached; WHOLE's keys taken with the switch off.
+  // The first cut's curve across it not asked for; its slope not; a galaxy counted at every copy; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home not reached; WHOLE's keys taken with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
   slope: ['block-fields.ts', 'const Br = -br / s2;', 'const Br = 0 * s2;'],
   twice: ['block.ts', 'if (off < best) {', 'grid[0] += 1; PUT.is += k === 0 ? 0 : 1; if (off < best) {'],
-  face: ['block-life.ts', 'if (Math.abs(pz) < HALF_CUT) continue;', ''],
+  face: ['block-life.ts', 'if (Math.abs(pz) < reach[i]) continue;', 'if (Math.abs(pz) < HALF_CUT) continue;'],
+  edge: ['block.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
+  greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
   home: ['block.ts', 'if (to >= 1) land(b);', 'if (to >= 1) b.way = null;'],
   leak: ['block.ts', 'if (b === undefined) return surveyEngine.step(state, values, env);', 'if (b === undefined) return surveyEngine.step(state, values, { ...env, w: env.w - 1 });'],
 };
@@ -80,7 +84,7 @@ part('exact', () => {
     F.railAt(fields, rails, i, x, y, 0);
   }
   /** The map's own rule (`rails.ts` webAt). */
-  const onMap = (i, g) => {
+  const onMap = (i, g, m = cycle.matter) => {
     const first = Math.min(g, m.d1[i]);
     const along = Math.max(0, Math.min(g, m.d2[i]) - m.d1[i]) * m.slide[i];
     return [m.qx[i] + first * m.px[i] + along * m.ex[i], m.qy[i] + first * m.py[i] + along * m.ey[i]];
@@ -111,25 +115,28 @@ part('exact', () => {
   // Which hole takes each, with every hole of the block pulling.
   const life = L.makeLife(cycle);
   const g = C.growthAt(C.STILL_FROM - R.LAG);
-  let taken = 0;
-  for (let i = 0; i < m.n; i += 1) {
-    const [x, y] = onMap(i, g);
-    let [best, most] = [-1, -1];
-    life.holes.forEach((hole, k) => {
-      const pull = hole.pull / (near(hole.x + hole.px - x, W) ** 2 + near(hole.y + hole.py - y, H) ** 2 + near(hole.z + hole.pz, F.D) ** 2 + 1e-5);
-      if (pull > most) [best, most] = [k, pull];
-    });
-    if (best !== cycle.owner[i]) taken += 1;
+  for (const detail of ['high', 'medium', 'low']) {
+    const shown = detail === 'high' ? cycle : R.makeCycle(0, 424, { detail });
+    let taken = 0;
+    for (let i = 0; i < shown.matter.n; i += 1) {
+      const [x, y] = onMap(i, g, shown.matter);
+      let [best, most] = [-1, -1];
+      life.holes.forEach((hole, k) => {
+        const pull = hole.pull / (near(hole.x + hole.px - x, W) ** 2 + near(hole.y + hole.py - y, H) ** 2 + near(hole.z + hole.pz, F.D) ** 2 + 1e-5);
+        if (pull > most) [best, most] = [k, pull];
+      });
+      if (best !== shown.owner[i]) taken += 1;
+    }
+    ok(taken === 0, `at ${detail.toUpperCase()} each goes to the same black hole, with ${life.holes.length} pulling and not ${cycle.holes.length} (${taken} to another; ${life.held} held back)`);
   }
-  ok(taken === 0, `each goes to the same black hole, with ${life.holes.length} pulling and not ${cycle.holes.length} (${taken} to another; ${life.held} held back)`);
   const by = (list) => [0.28, 0.4, 0.5, 0.65, 0.8].map((q) => { let n = 0; for (let i = 0; i < life.count; i += 1) if (list[i] <= q) n += 1; return `${q}: ${((100 * n) / life.count).toFixed(0)}%`; }).join('  ');
   console.log(`       (${life.count} galaxies off the first cut, ${life.leftOut} left out; lit by ${by(life.ignite)}; taken by ${by(life.swallow)})`);
   let strangers = 0;
   for (const f of [0.09, 0.3, 0.45, 0.6, 0.7, 0.8]) {
-    const { count, z } = L.placesAt(life, f);
-    for (let i = 0; i < count; i += 1) if (Math.abs(z[i]) < L.HALF_CUT - 1e-7) strangers += 1;
+    const { count, z, reach } = L.placesAt(life, f);
+    for (let i = 0; i < count; i += 1) if (Math.abs(z[i]) < reach[i]) strangers += 1;
   }
-  ok(strangers === 0, `no other galaxy is ever in the first cut (${strangers} at six moments)`);
+  ok(strangers === 0, `no other galaxy is ever within its reach of the first cut (${strangers} at six moments)`);
 });
 
 /* ---------------------------------------------------------------- 2. the switch off */
@@ -214,6 +221,49 @@ part('first', () => {
     }
     ok(missing === 0 && extra === 0 && B.PUT.is === galaxies, `as points, the chart's middle at ${x.toFixed(3)}, ${y.toFixed(3)}: ${galaxies} galaxies in their own cells and no other (${missing} missing, ${extra} too many, ${B.PUT.is} drawn)`);
     run.b.off = 0;
+  }
+});
+
+/** How alike two pictures are, 1 the same: their light in squares of 6 by 6 cells, compared (as a correlation). */
+function likeness(a, b, w, h) {
+  const boxes = (p) => {
+    const out = [];
+    for (let y = 0; y + 6 <= h; y += 6) for (let x = 0; x + 6 <= w; x += 6) {
+      let sum = 0;
+      for (let dy = 0; dy < 6; dy += 1) for (let dx = 0; dx < 6; dx += 1) sum += (p[(y + dy) * w + x + dx] >>> 8) & 255;
+      out.push(sum);
+    }
+    return out;
+  };
+  const [p, q] = [boxes(a), boxes(b)];
+  const [mp, mq] = [p, q].map((l) => l.reduce((x, y) => x + y, 0) / l.length);
+  let [pq, pp, qq] = [0, 0, 0];
+  p.forEach((v, i) => {
+    pq += (v - mp) * (q[i] - mq);
+    pp += (v - mp) ** 2;
+    qq += (q[i] - mq) ** 2;
+  });
+  return pq / Math.sqrt(pp * qq);
+}
+
+part('law', () => {
+  for (const f of [0.3, 0.45, 0.6, 0.8]) {
+    const run = turned({ f });
+    run.b.rings = false;
+    const { matterIn } = run.state.cosmos.rails;
+    const living = matterIn.reduce((n, gone) => n + (gone === 1 ? 0 : 1), 0);
+    const at = (angle) => {
+      Object.assign(run.b, { angle, cuts: 1, off: 1 });
+      return [run.draw(), B.PUT.is, B.PUT.light];
+    };
+    const [nought, shown, light] = at(0);
+    // (On a grid this shape the whole chart is on the screen to within a cell's width of its edge.)
+    ok(shown <= living && shown >= living * 0.99 && light === shown, `f ${f}: at nought degrees, ${shown} of the map's ${living} living galaxies, their light together ${light.toFixed(1)}`);
+    const strangers = [...run.b.places.places.z].filter((z, i) => Math.abs(z) < run.b.places.places.reach[i]).length;
+    ok(strangers === 0, `f ${f}: and no stranger (${strangers})`);
+    const [half, there] = at(0.5);
+    const like = likeness(nought, half, run.env.w, run.env.h);
+    ok(like > 0.98, `f ${f}: half a degree on, the picture is ${like.toFixed(3)} like it (${there} galaxies)`);
   }
 });
 

@@ -27,8 +27,8 @@ export function makeBlockHelper(): (asked: ToBlockThread) => { reply: FromBlockT
       }
       const from = performance.now();
       const places = placesAt(kept.life, f, share);
-      const { x, y, z, holes } = places;
-      return { reply: { type: 'places', id, u, n, f, share, places, spacing: kept.life.spacing, madeMs: kept.madeMs, placedMs: performance.now() - from }, transfer: [x, y, z, holes].map((each) => each.buffer as ArrayBuffer) };
+      const { x, y, z, reach, holes } = places;
+      return { reply: { type: 'places', id, u, n, f, share, places, spacing: kept.life.spacing, madeMs: kept.madeMs, placedMs: performance.now() - from }, transfer: [x, y, z, reach, holes].map((each) => each.buffer as ArrayBuffer) };
     } catch (failure) {
       return { reply: { type: 'failed', id, message: failure instanceof Error ? failure.message : String(failure) }, transfer: [] };
     }

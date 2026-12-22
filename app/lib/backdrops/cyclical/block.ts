@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { D } from './block-fields';
-import { depthOf, HALF_CUT } from './block-life';
+import { EDGE, HALF_CUT, standOf } from './block-life';
 import { startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
 import { BLOCK, CUTS, type BlockSays } from './block-words';
 import { spreadAt } from './cosmology';
@@ -21,15 +21,16 @@ import { charted, fitBox, SURVEY, SURVEY_ACTION, surveyEngine, surveying } from 
  * first cut, at rest, the picture is WHOLE's own; as the cut leaves it the points take its place.
  *
  * A place on the cut: `x` across, `v` along the cut (down the screen), `w` off it. Turned by `a` about a middle (y, z):
- * v = dy cos a + dz sin a, w = dz cos a - dy sin a. The block goes round on every side.
+ * v = dy cos a + dz sin a, w = dz cos a - dy sin a. The block goes round on every side. A galaxy shows while its w is within its own
+ * reach (`block-life.ts`), and farther by as much as the cut is thicker than one.
  */
 
 /**
  * `turn`: degrees a second. `grow`: how fast more is let in (a second, on the logarithm). `soft`: the share of the way to its speed
- * each step. `leave`: steps from the map's own picture to the points. `back`: degrees a second on the way home. `edge`: how much of
- * a cut's half its galaxies fade over. `every`: how often places are asked for (ms), turned and on the map.
+ * each step. `leave`: steps from the map's own picture to the points. `back`: degrees a second on the way home.
+ * `every`: how often places are asked for (ms), turned and on the map.
  */
-export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, edge: 0.35, every: 2000, mapEvery: 8000, still: 15 };
+export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, mapEvery: 8000, still: 15 };
 /** How bright a square is: `first`, how many galaxies in it make it half as bright as it gets on one cut; `more`, how much that rises with each galaxy a square holds on the average; `top`, the brightest, toward the ink. */
 export const POINTS = { first: 0.55, more: 1.6, top: 0.8 };
 /** What motion off steps the thickness through. */
@@ -263,41 +264,52 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
 
 /* ------------------------------------------------------------------ the points */
 
-/** The depths of a cycle's own galaxies. */
-const DEPTHS = new WeakMap<object, Float32Array>();
-function depthsOf(cosmos: CyclicalState): Float32Array {
+/** Where galaxies stand off the first cut: their depth, their reach, and how far off a cut they are still at full light. */
+type Stand = { depth: Float32Array; reach: Float32Array; full: Float32Array };
+/** A cycle's own galaxies: each at full light at least as far off as it stands. */
+const STANDS = new WeakMap<object, Stand>();
+function standsOf(cosmos: CyclicalState): Stand {
   const { cycle } = cosmos;
-  const had = DEPTHS.get(cycle);
+  const had = STANDS.get(cycle);
   if (had !== undefined) return had;
-  const made = Float32Array.from({ length: cycle.matter.n }, (_, i) => depthOf(cycle.u, cycle.n, i));
-  DEPTHS.set(cycle, made);
+  const { n } = cycle.matter;
+  const made: Stand = { depth: new Float32Array(n), reach: new Float32Array(n), full: new Float32Array(n) };
+  for (let i = 0; i < n; i += 1) {
+    const [depth, reach] = standOf(cycle.u, cycle.n, i);
+    made.depth[i] = depth;
+    made.reach[i] = reach;
+    made.full[i] = Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE));
+  }
+  STANDS.set(cycle, made);
   return made;
 }
 
 /** How thick a cut of so many is, from its middle to its face; from three quarters of the depth on it grows faster, so that all of the block is in at any angle. */
-export const halfOf = (cuts: number): number => ((D * cuts) / CUTS / 2) * (1 + 0.5 * ease((cuts / CUTS - 0.75) / 0.25));
+export const halfOf = (cuts: number): number => HALF_CUT * cuts * (1 + 0.5 * ease((cuts / CUTS - 0.75) / 0.25));
 
 /** Everything that says which galaxies are on a cut and where, for one picture. */
-type Cut = { c: number; s: number; y: number; z: number; half: number; soft: number; cells: number; ox: number; oy: number; ws: number; hs: number; bw: number; bh: number; y0: number; h: number };
+type Cut = { c: number; s: number; y: number; z: number; thicker: number; cells: number; ox: number; oy: number; ws: number; hs: number; bw: number; bh: number; y0: number; h: number };
 let grid = new Float32Array(0);
-/** How many galaxies the last picture put on the chart (the checks). */
-export const PUT = { is: 0 };
+/** The light of a galaxy so far off a cut: all of it up to `full`, none from `reach` on. */
+const lightAt = (off: number, full: number, reach: number): number => (off <= full ? 1 : (reach - off) / (reach - full));
+/** How many galaxies the last picture put on the chart, and their light together (the checks). */
+export const PUT = { is: 0, light: 0 };
 
 /** Galaxies counted into the grid's squares, each once on the chart (by whichever of its copies round the block lies nearest the cut), and wherever the cut goes on past it. */
-function gather(cut: Cut, count: number, xs: Float32Array, ys: Float32Array, zAt: Float32Array, gone: Uint8Array | null, times: Float32Array | null): void {
-  const { c, s, y: my, z: mz, half, soft, cells, ox, oy, ws, hs, bw, bh, y0, h } = cut;
-  const out = half + soft;
+function gather(cut: Cut, count: number, xs: Float32Array, ys: Float32Array, zs: Float32Array, reaches: Float32Array, own: { full: Float32Array; gone: Uint8Array; part: Float32Array } | null): void {
+  const { c, s, y: my, z: mz, thicker, cells, ox, oy, ws, hs, bw, bh, y0, h } = cut;
   const [halfH, halfD] = [H / 2, D / 2];
   const reach = Math.max(y0, h - y0 - bh) > 0;
   const seen = (h / 2 + Math.abs(y0 + bh / 2 - h / 2)) / cells;
   // (Where the cut's own middle is on the chart, whole cells and all as WHOLE lays them.)
   const middle = fold(my * cells - oy - bh / 2 + hs / 2, hs) - hs / 2 + bh / 2;
   for (let i = 0; i < count; i += 1) {
-    if (gone !== null && gone[i] === 1) continue;
+    if (own !== null && own.gone[i] === 1) continue;
+    const out = reaches[i] + thicker;
     let dy = ys[i] - my;
     if (dy >= halfH) dy -= H;
     else if (dy < -halfH) dy += H;
-    let dz = (times === null ? zAt[i] : zAt[i] * times[i]) - mz;
+    let dz = (own === null ? zs[i] : zs[i] * own.part[i]) - mz;
     if (dz >= halfD) dz -= D;
     else if (dz < -halfD) dz += D;
     const ey = dy >= 0 ? dy - H : dy + H;
@@ -320,7 +332,7 @@ function gather(cut: Cut, count: number, xs: Float32Array, ys: Float32Array, zAt
         const row = Math.floor(middle + v * cells);
         // (On the chart's own rows only what is counted once.)
         if (row >= 0 && row < bh) continue;
-        lay(cut, xs[i], row, off);
+        lay(cut, xs[i], row, lightAt(off, (own === null ? reaches[i] * (1 - EDGE) : own.full[i]) + thicker, out));
       }
     }
     if (best === Infinity) continue;
@@ -333,18 +345,20 @@ function gather(cut: Cut, count: number, xs: Float32Array, ys: Float32Array, zAt
     if (fx < 0) fx += ws;
     const col = Math.floor(fx);
     if (col >= bw) continue;
-    grid[(row + y0) * bw + col] += best <= half - soft ? 1 : 0.5 * (1 - (best - half) / soft);
+    const light = lightAt(best, (own === null ? reaches[i] * (1 - EDGE) : own.full[i]) + thicker, out);
+    grid[(row + y0) * bw + col] += light;
     PUT.is += 1;
+    PUT.light += light;
   }
 }
 /** One galaxy past the chart's top or foot. */
-function lay(cut: Cut, x: number, row: number, off: number): void {
-  const { half, soft, cells, ox, ws, bw, y0, h } = cut;
+function lay(cut: Cut, x: number, row: number, light: number): void {
+  const { cells, ox, ws, bw, y0, h } = cut;
   if (row + y0 < 0 || row + y0 >= h) return;
   let fx = x * cells - ox;
   if (fx < 0) fx += ws;
   const col = Math.floor(fx);
-  if (col < bw) grid[(row + y0) * bw + col] += off <= half - soft ? 1 : 0.5 * (1 - (off - half) / soft);
+  if (col < bw) grid[(row + y0) * bw + col] += light;
 }
 
 const TONES = 48;
@@ -361,20 +375,17 @@ function drawPoints(state: OmegaState, b: Block, pixels: Uint32Array, palette: P
   const k = spreadAt(rails.f);
   const view = viewAt(bw, bh, { x: b.middle.x, y: b.middle.y, z: 1 / k }, k);
   const a = (b.angle * Math.PI) / 180;
-  const half = halfOf(b.cuts);
-  // (No soft edge on the first cut: it is there within four degrees, or half a cut.)
-  const soft = Math.max(1e-9, HALF_CUT * TURN.edge * ease(Math.min(1, Math.max(Math.abs(b.angle) / 4, (b.cuts - 1) * 2))));
-  const cut: Cut = { c: Math.cos(a), s: Math.sin(a), y: b.middle.y, z: b.middle.z, half, soft, cells, ox: view.ox, oy: view.oy, ws: view.ws, hs: view.hs, bw, bh, y0, h };
+  const cut: Cut = { c: Math.cos(a), s: Math.sin(a), y: b.middle.y, z: b.middle.z, thicker: halfOf(b.cuts) - HALF_CUT, cells, ox: view.ox, oy: view.oy, ws: view.ws, hs: view.hs, bw, bh, y0, h };
   if (grid.length !== bw * h) grid = new Float32Array(bw * h);
   else grid.fill(0);
-  PUT.is = 0;
+  PUT.is = PUT.light = 0;
   // The map's own, from the map as it runs; one falling into its hole goes to its hole's depth.
   const { cycle } = cosmos;
-  const depth = depthsOf(cosmos);
+  const { depth, reach, full } = standsOf(cosmos);
   if (onHole.length !== depth.length) onHole = new Float32Array(depth.length);
   for (let i = 0; i < depth.length; i += 1) onHole[i] = Math.min(1, Math.max(0, (cycle.swallow[i] - rails.t) / FALL));
-  gather(cut, depth.length, rails.matterX, rails.matterY, depth, rails.matterIn, onHole);
-  if (places !== null) gather(cut, places.places.count, places.places.x, places.places.y, places.places.z, null, null);
+  gather(cut, depth.length, rails.matterX, rails.matterY, depth, reach, { full, gone: rails.matterIn, part: onHole });
+  if (places !== null) gather(cut, places.places.count, places.places.x, places.places.y, places.places.z, places.places.reach, null);
 
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const ink = dye(palette, 'moon-ink');
@@ -419,7 +430,8 @@ function drawHoles(state: OmegaState, b: Block, places: Places | null, cut: Cut,
   const clear = 1 - ease((b.cuts - 1) / 3);
   if (clear <= 0) return;
   const reach = (places?.spacing ?? 0) / 2;
-  const { c, s, half, cells, bh, bw, ox, y0, hs } = cut;
+  const { c, s, cells, bh, bw, ox, y0, hs } = cut;
+  const half = HALF_CUT + cut.thicker;
   const middle = fold(b.middle.y * cells - cut.oy - bh / 2 + hs / 2, hs) - hs / 2 + bh / 2;
   const hole = (x: number, y: number, z: number, mass: number): void => {
     if (!(mass > 0)) return;
