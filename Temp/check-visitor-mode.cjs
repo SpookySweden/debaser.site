@@ -1,11 +1,13 @@
 /**
- * VISITOR / OPERATOR modes (SPEC-visitor-operator.md; Luke, 2026-12-05), push 1: the rule of who sees which, the four
- * places, the offer's trigger, and the synced `mode` setting on the mock store.
- *   npx tsc app/lib/ui/visitor-mode.ts app/lib/settings/account-settings.ts app/lib/settings/settings-rules.ts app/lib/settings/settings-bus.ts app/lib/forum/read-state.ts --rootDir app --outDir Temp/out-visitor-mode --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
+ * VISITOR / OPERATOR modes (SPEC-visitor-operator.md; Luke, 2026-12-05): the rule of who sees which, the four places, the
+ * offer's trigger, the synced `mode` setting on the mock store, and (push 2) this browser's store and the script in <head>,
+ * which must answer alike. The screen itself is driven: scripts/drive-visitor-mode.cjs.
+ *   npx tsc app/lib/ui/visitor-mode.ts app/lib/ui/visitor-mode-store.ts app/lib/settings/account-settings.ts app/lib/settings/settings-rules.ts app/lib/settings/settings-bus.ts app/lib/forum/read-state.ts app/lib/ui/first-visit-tour.ts app/components/VisitorModeKeeper.tsx --jsx react-jsx --rootDir app --outDir Temp/out-visitor-mode --module commonjs --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck --esModuleInterop --moduleResolution node
  *   node Temp/check-visitor-mode.cjs
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const OUT = path.join(__dirname, 'out-visitor-mode');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -16,6 +18,10 @@ function fakeStorage() {
     getItem: (key) => (map.has(key) ? map.get(key) : null),
     setItem: (key, value) => void map.set(key, String(value)),
     removeItem: (key) => void map.delete(key),
+    key: (at) => [...map.keys()][at] ?? null,
+    get length() {
+      return map.size;
+    },
   };
 }
 function stub(file, exports) {
@@ -58,7 +64,7 @@ const mode = ({ storage = true, chosen = null, createdAt = null, keys = [] } = {
   assert.equal(mode({ createdAt: SHIP }), 'visitor', 'made on the ship instant counts');
   assert.equal(mode({ createdAt: 'not a date' }), 'operator', 'a date that cannot be read moves nobody');
   assert.equal(rule.accountIsNew(NEW, null), false, 'before the pared-down desktop ships, no account is new');
-  assert.equal(rule.VISITOR_SINCE, null, 'push 1 puts nothing on screen: the ship day is set with push 2');
+  assert.ok(Number.isFinite(Date.parse(rule.VISITOR_SINCE)), 'the pared-down desktop has a ship day');
 
   /* A chosen mode ------------------------------------------------------------------------------------------------- */
   for (const createdAt of [null, OLD, NEW]) {
@@ -118,6 +124,93 @@ const mode = ({ storage = true, chosen = null, createdAt = null, keys = [] } = {
   storage.removeItem(bus.SYNCED_KEYS.mode);
   await sync.setSettingsAccount('p1');
   assert.equal(storage.getItem(bus.SYNCED_KEYS.mode), 'visitor', 'and arrives on another computer at sign-in');
+
+  /* This browser: the store and the script in <head> answer alike -------------------------------------------------- */
+  const store = require(path.join(OUT, 'lib/ui/visitor-mode-store.js'));
+  assert.equal(store.MODE_KEY, bus.SYNCED_KEYS.mode, "the store's key is the one that follows the account");
+  /** A browser holding `keys`: what the script marks, then what the store says of the same storage. */
+  const browser = (keys, { webdriver = false, blocked = false } = {}) => {
+    const held = fakeStorage();
+    for (const [key, value] of Object.entries(keys)) held.setItem(key, value);
+    const localStorage = blocked ? { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } } : held;
+    const marks = {};
+    const context = vm.createContext({ window: { localStorage }, navigator: { webdriver }, document: { documentElement: { setAttribute: (name, value) => void (marks[name] = value) } } });
+    vm.runInContext(store.visitorModeBootScript(SHIP), context);
+    return { held, localStorage, first: marks['data-site-mode'] === 'visitor' ? 'visitor' : 'operator' };
+  };
+  const tour = 'debaser.tour.v2';
+  const cases = [
+    ['a fresh browser', {}, 'visitor'],
+    ['only a test switch', { 'debaser.gate.drive': '1' }, 'visitor'],
+    ['the tour mark', { [tour]: 'done' }, 'operator'],
+    ['a key with a dash', { 'debaser-companion': '{}' }, 'operator'],
+    ['decided before, a newcomer still', { [store.MODE_START_KEY]: 'visitor', [tour]: 'done' }, 'visitor'],
+    ['chosen visitor', { [store.MODE_KEY]: 'visitor', [tour]: 'done' }, 'visitor'],
+    ['chosen operator, fresh', { [store.MODE_KEY]: 'operator' }, 'operator'],
+    ['an older account signed in', { [store.MODE_ACCOUNT_KEY]: OLD, [store.MODE_START_KEY]: 'visitor' }, 'operator'],
+    ['a new account signed in', { [store.MODE_ACCOUNT_KEY]: NEW, [tour]: 'done' }, 'visitor'],
+    ['a new account that chose the full desktop', { [store.MODE_ACCOUNT_KEY]: NEW, [store.MODE_KEY]: 'operator' }, 'operator'],
+    ['a junk date', { [store.MODE_ACCOUNT_KEY]: 'junk', [tour]: 'done' }, 'operator'],
+  ];
+  for (const [name, keys, expected] of cases) {
+    const run = browser(keys);
+    assert.equal(run.first, expected, `the script in <head>: ${name}`);
+    global.window = { localStorage: run.localStorage, navigator: { webdriver: false } };
+    const start = run.held.getItem(store.MODE_START_KEY);
+    const createdAt = run.held.getItem(store.MODE_ACCOUNT_KEY);
+    const said = rule.siteMode({ storage: true, chosen: rule.parseMode(run.held.getItem(store.MODE_KEY)), account: createdAt === null ? null : { createdAt }, start }, SHIP);
+    assert.equal(said, expected, `the rule, of the same storage: ${name}`);
+  }
+  assert.equal(browser({}, { blocked: true }).first, 'operator', 'storage refused: no mark');
+  assert.equal(browser({}, { webdriver: true }).first, 'operator', "a script's browser is left alone");
+  assert.equal(browser({}, { webdriver: true }).held.getItem(store.MODE_START_KEY), null, 'and nothing is written in it');
+  assert.equal(browser({ [store.MODE_DRIVE_KEY]: '1' }, { webdriver: true }).first, 'visitor', 'unless a drive asks to be a person');
+  assert.equal(browser({}).held.getItem(store.MODE_START_KEY), 'visitor', 'the first answer is kept');
+  assert.equal(browser({ [tour]: 'done' }).held.getItem(store.MODE_START_KEY), 'operator');
+
+  /* The store: presses, sign-in, sign-out ------------------------------------------------------------------------- */
+  const held = fakeStorage();
+  global.window = { localStorage: held, navigator: { webdriver: false } };
+  held.setItem(store.MODE_START_KEY, 'visitor');
+  assert.equal(store.currentMode(), 'visitor');
+  assert.equal(store.serverMode(), 'operator', 'the server always draws the full desktop');
+  const older = '2020-01-01T00:00:00Z';
+  const newer = '2099-01-01T00:00:00Z';
+  store.noteAccount({ createdAt: newer }, false);
+  assert.equal(held.getItem(store.MODE_ACCOUNT_KEY), null, "a newcomer's account waits for its saved settings");
+  store.noteAccount({ createdAt: newer }, true);
+  assert.equal(store.currentMode(), 'visitor');
+  store.noteAccount({ createdAt: older }, false);
+  assert.equal(store.currentMode(), 'operator', 'sign-in to an older account: the full desktop, at once');
+  store.noteAccount(null, false);
+  assert.equal(store.currentMode(), 'operator', 'and signing out does not shrink it');
+  let heard = 0;
+  global.window = { localStorage: held, navigator: { webdriver: false }, addEventListener: () => {}, removeEventListener: () => {} };
+  const off = store.subscribeToMode(() => (heard += 1));
+  store.chooseMode('visitor');
+  off();
+  assert.equal(store.currentMode(), 'visitor', 'a press wins');
+  assert.equal(held.getItem(store.MODE_KEY), 'visitor');
+  assert.equal(heard, 1, 'and is heard');
+  global.window = { localStorage: { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } }, navigator: { webdriver: false } };
+  assert.equal(store.currentMode(), 'operator', 'storage refused: what a regular sees');
+  store.chooseMode('visitor');
+  assert.equal(store.currentMode(), 'visitor', 'and a press still holds for the page');
+
+  /* The tour's words for a newcomer -------------------------------------------------------------------------------- */
+  const tourRules = require(path.join(OUT, 'lib/ui/first-visit-tour.js'));
+  const bar = (simple) => tourRules.stepsFor(false, () => true, simple).find((step) => step.id === 'modules').line;
+  assert.ok(bar(false).includes('MEDIA'), "the full desktop's words are as they were");
+  assert.ok(!bar(true).includes('MEDIA'), 'a newcomer is not told of a page they do not see');
+
+  /* The keeper, drawn once in the layout, draws nothing --------------------------------------------------------------- */
+  stub(path.join(OUT, 'components/AuthProvider.js'), { useAuth: () => ({ status: 'anonymous', user: null }) });
+  stub(path.join(OUT, 'components/MusicPlayer.js'), { usePlayerDock: () => ({ folded: false, inRoom: false, streamOn: false }) });
+  stub(path.join(OUT, 'components/MusicPlayerProvider.js'), { useMusicPlayer: () => ({ playing: false }) });
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const VisitorModeKeeper = require('./out-visitor-mode/components/VisitorModeKeeper.js').default;
+  assert.equal(renderToStaticMarkup(React.createElement(VisitorModeKeeper)), '');
 
   console.log('check-visitor-mode: passed');
 })().catch((error) => {
