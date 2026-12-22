@@ -175,7 +175,10 @@ const SHOWN_ALONG = new WeakMap<StarState, number>();
 function farAlong(state: StarState, camera: Camera, still: boolean): number {
   farNow.nearest = 0;
   const g = starsOf(state);
-  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) return 0;
+  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {
+    SHOWN_ALONG.delete(state);
+    return 0;
+  }
   const heart = state.holes.find((hole) => hole.giant === true);
   const toHeart = heart === undefined ? Infinity : Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z);
   const room = Math.min(state.w, state.h) / 2;
@@ -247,7 +250,7 @@ export function drawBehind(f: OpenFrame) {
   // the far stars as they were.
   const galaxy = num(values, 'galaxy') / 100;
   // NIGHT SKY: how far off everything far is drawn (1 out in the galaxy: as it always was).
-  farNow.along = farAlong(state, gcam, still);
+  farNow.along = farAlong(state, gcam, still || wave > 0.5); // (seen from outside, or just come to: at once, whatever it was when last left)
   const { along } = farNow;
   // (Before its first suns a galaxy has no stars to show close to: its sky is black, with a little gas.)
   const unlit = starless ? 1 - along : 1;
@@ -295,7 +298,7 @@ export function drawBehind(f: OpenFrame) {
     const part = whole * holeLight(hole, own, gcam);
     if (part <= 0) return;
     if (hole !== mainHole) setGrand(gcam, hole.x, hole.y, hole.z, dark, w, h);
-    const look = { camera: gcam, clock: still ? 0 : state.clock, colour, white, black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
+    const look = { camera: gcam, clock: still ? 0 : state.clock, colour, white, black: f.black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
     holed.is = true;
     const ink = laterAt.length > 0 ? heartInk : undefined;
     // (C8: an unlit galaxy has no sun yet to light round its heart. By the hole's own size, not the drawn one: its streams keep

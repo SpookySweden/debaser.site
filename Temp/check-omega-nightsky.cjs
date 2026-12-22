@@ -31,11 +31,12 @@ const PLANTS = [
   ['the law in one step, not wound', 'faraway.ts', '  return 1 - gearAlong(n - AWAY.whole, rolls);', '  return n < 17 ? 1 : 0;'],
   ['the hole left at its size', 'draw-behind.ts', 'mainSize = (grandRadius(grandHole.r) * heartShare) / holeAway(grandHole, gcam);', 'mainSize = grandRadius(grandHole.r) * heartShare;'],
   ['the hole listed though it is out of sight', 'draw-holes.ts', 'if (holeLight(hole, grandRadius(hole.r) * heartShare, camera) <= 0) continue;', ''],
+  ["the hole's middle in the page's colour", 'draw-behind.ts', 'colour, white, black: f.black, light:', 'colour, white, black, light:'],
   ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = along;'],
   ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 1 - along : 1;', 'const unlit = 1;'],
   ['the sky warm all through the middle', 'nightsky.ts', 'const drawnIn = at < WIDTH.turn ? 0 :', 'const drawnIn = at < WIDTH.turn ? 0.5 :'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.72,', '  light: 1.6,'],
-  ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) return 0;', 'if (g === 1) return 1;'],
+  ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {', 'if (g === 1) return 1;\n  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {'],
   ['a cloud gone the moment you are past its edge', 'nebulae.ts', '(1 - smooth(c.r, c.r * 1.3, off))', '(off < c.r ? 1 : 0)'],
   ["a click on another star swaps the suns' glows", 'draw-systems.ts', 'const own = farNow.along > 0 ? ownSun(k) : 0;', 'const own = k === visiting ? 1 : 0;'],
   ['the sky bursting back on a flight from star to star', 'faraway.ts', '  pace: 1 / 50,', '  pace: 1,'],
@@ -160,6 +161,13 @@ claim('at an ordinary star no hole is drawn or found; at the nearest it is', () 
   still(p, 0.05);
   assert.equal(G.grand.drawn, true, 'from the nearest star it hangs in the sky');
   assert.ok(G.grand.edge > 0.003 && G.grand.edge < 0.06, `and as small as its distance makes it (${((G.grand.edge * 360) / Math.PI).toFixed(1)} degrees across)`);
+  const was = p.env.ground;
+  p.env.ground = E.pixel(80, 40, 120);
+  const px = still(p, 0.05);
+  p.env.ground = was;
+  let [dark, page] = [0, 0];
+  for (let y = -3; y <= 3; y += 1) for (let x = -3; x <= 3; x += 1) { const c = px[(Math.floor(G.grand.hy) + y) * p.env.w + Math.floor(G.grand.hx) + x]; if (c === E.pixel(0, 0, 0)) dark += 1; else if (c === E.pixel(80, 40, 120)) page += 1; }
+  assert.ok(dark >= 5 && page === 0, `it is black on a violet page too, never the colour of the page (${dark} black cells, ${page} of the page's)`);
 });
 claim('rolled in to the star and out again, every cell is back; out in the galaxy the law changes no cell', () => {
   const k = byOff[byOff.length >> 1][1];
