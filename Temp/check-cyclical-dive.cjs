@@ -231,13 +231,17 @@ function inGalaxy(env, values) {
   // (TRUE BODIES, 2026-12-19: and with the true sun and moons off, which OMEGA draws on: the same old picture, dot for dot, is what these pin.)
   const widened = GEAR.RATIOS.SUN !== 1;
   const moonsOut = GEAR.RATIOS.MOONS !== 1;
+  // (And with OMEGA's rule that light only adds off, 2026-12-22: a star over a star keeps the brighter there; here the last one drawn is on top.)
+  const { PAGE } = require(path.join(OUT, 'starfieldplus/on-page.js'));
   const gearOff = (draw) => {
+    PAGE.rule = false;
     GEAR.gearStars(false);
     GEAR.trueSun(false);
     GEAR.trueMoons(false);
     try {
       return draw();
     } finally {
+      PAGE.rule = true;
       GEAR.gearStars(geared);
       GEAR.trueSun(widened);
       GEAR.trueMoons(moonsOut);
