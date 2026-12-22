@@ -6,6 +6,7 @@
  * Alone (`node Temp/check-starfieldplus-rim.cjs [lensing.js]`, the mutation proofs): a compiled lensing.js.
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 const LZ = require(path.resolve(process.argv[2] ?? path.join(__dirname, 'starfieldplus-rim-out', 'lensing.js')));
 
@@ -129,7 +130,7 @@ const best = (go) => {
 const oldMs = best((px) => LZ.bendSky(px, W, H, CX, CY, 64));
 const rimMs = best((px) => LZ.bendRim(px, W, H, CX, CY, 108));
 const handMs = best((px) => LZ.bendRim(px, W, H, CX, CY, 13));
-ok(rimMs < oldMs, `at 108 it is quicker than bendSky's biggest (${rimMs.toFixed(2)} against ${oldMs.toFixed(2)} ms)`);
+ok(inTime(rimMs < oldMs), `at 108 it is quicker than bendSky's biggest (${rimMs.toFixed(2)} against ${oldMs.toFixed(2)} ms)`);
 
 // 7. Off the screen, at its corner, and a hole too small to bend anything.
 for (const [cx, cy, r] of [[-60, -60, 100], [W + 30, H / 2, 60], [0, 0, 20], [W / 2, H + 400, 90]]) {

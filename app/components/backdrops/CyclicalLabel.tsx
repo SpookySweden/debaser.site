@@ -9,7 +9,7 @@ const OTHERS = '[data-cyclical-readout], [data-sandbox-strip], [data-omega-inspe
 /**
  * CYCLICAL OMEGA's hover label (SPEC-starfield-3.md, "the hover label"): with the pointer resting half a second on the bare
  * background over a knot or a black hole, a small line of the site's type beside it names what it is (`KNOT 41 · FRICTION ·
- * 12 SUNS BURNING`). The sky's thread says the words (`Engine.probe`, `../../lib/backdrops/cyclical/sim.ts`); the hookup asks
+ * 12 GALAXIES ALIGHT`). The sky's thread says the words (`Engine.probe`, `../../lib/backdrops/cyclical/sim.ts`); the hookup asks
  * and clears (`CanvasBackdrop.tsx`, `../../lib/backdrops/probe.ts`). Type only, no box art, gone the moment the pointer moves,
  * never taking a click. In the readout's ink with its black edge, so it reads over any dot. Measured before it is seen, and
  * always whole on the screen (`labelSpot`).

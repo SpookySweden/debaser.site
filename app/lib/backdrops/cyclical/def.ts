@@ -53,7 +53,7 @@ const OWN: BackdropDef = {
       key: 'minutes',
       tab: 'cycle',
       label: 'CYCLE',
-      tip: 'HOW LONG ONE WHOLE CYCLE TAKES, FROM THE OPEN MOMENT TO THE ZOOM INTO THE NEXT. ON THE REAL CLOCK, THE SAME FOR EVERYONE',
+      tip: 'HOW LONG ONE WHOLE CYCLE TAKES, FROM THE VAULTS OPENING TO THE ZOOM INTO THE NEXT. ON THE REAL CLOCK, THE SAME FOR EVERYONE',
       min: CYCLE_MINUTES.least,
       max: CYCLE_MINUTES.most,
       step: 5,
@@ -127,7 +127,7 @@ const OWN: BackdropDef = {
       tip: 'WHAT A PRESS ON THE BARE BACKGROUND DOES (A DRAG MOVES THE WHOLE UNIVERSE). YOURS ALONE, AND IT FADES BACK INTO THE SHARED TIMELINE IN A FEW MINUTES',
       options: [
         { value: 'friction', label: 'FRICTION', tip: 'PRESS AND HOLD TO MAKE THE MATTER UNDER THE POINTER BURN' },
-        { value: 'hole', label: 'BLACK HOLE', tip: 'A PRESS DROPS A SMALL BLACK HOLE THAT GROWS LIKE THE OTHERS' },
+        { value: 'hole', label: 'BLACK HOLE', tip: 'A PRESS DROPS A BLACK HOLE THAT GROWS LIKE THE OTHERS' },
         { value: 'ignore', label: 'IGNORE', tip: 'THE UNIVERSE IGNORES THE POINTER' },
       ],
     },
@@ -149,6 +149,13 @@ const OWN: BackdropDef = {
       tab: 'look',
       label: 'SANDBOX',
       tip: 'THE TIME IS YOURS: PAUSE, SPEED UP TO A MILLION TIMES, DRAG ALONG THE CYCLE, WATCH A WHOLE CYCLE IN A MINUTE. THE WINDOWS STEP ASIDE; ESC OR [ LEAVE ] BRINGS THEM BACK AND GLIDES THE UNIVERSE BACK TO THE SHARED MOMENT',
+    },
+    {
+      // WHOLE (Luke's name for it, 2026-12-22; SURVEY in the code: `survey.ts` SURVEY_ACTION spells the id the same; W on the page).
+      id: 'survey',
+      tab: 'look',
+      label: 'WHOLE',
+      tip: 'THE WHOLE UNIVERSE ON THE SCREEN AT ONCE, FROM WHEREVER YOU ARE. AGAIN (OR ESC): BACK EXACTLY WHERE YOU WERE. THE W KEY DOES IT TOO',
     },
     {
       // OMEGA-STRUCTURE part 8 (`structure.ts` TO_HEART spells the id the same): inside a galaxy, fly to a system beside its heart.

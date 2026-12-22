@@ -1,5 +1,6 @@
 import { mix, pixel, type Box } from '../engine';
 import { seeded, type Camera } from './universe';
+import { overPage } from './on-page';
 
 /**
  * MOMENTS (STARFIELDPLUS-2 step 2, SPEC-backgrounds.md "STARFIELDPLUS"; Luke, 2026-11-30: "lets make it the best it can be"):
@@ -260,7 +261,7 @@ function cell(pixels: Uint32Array, w: number, h: number, x: number, y: number, c
   const old = pixels[i];
   const was = Math.max(old & 255, (old >> 8) & 255, (old >> 16) & 255) / 255;
   if (was > part) return;
-  pixels[i] = mix(BLACK, colour, Math.max(part, 0.3));
+  pixels[i] = overPage(BLACK, colour, Math.max(part, 0.3));
 }
 const BLACK = pixel(0, 0, 0);
 

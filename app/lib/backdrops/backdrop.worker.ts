@@ -1,4 +1,4 @@
-import { omegaEngine } from './cyclical/dive';
+import { surveyEngine } from './cyclical/survey';
 import { fluidEngine } from './fluid/sim';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -58,7 +58,7 @@ if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !==
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
-  cyclical: omegaEngine as Engine<unknown>,
+  cyclical: surveyEngine as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;

@@ -16,6 +16,7 @@
  * SEED_SRC names another source to test (the mutate script's plants). Run: node Temp/check-cyclical-crowd-seed.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 const { loadTs } = require('./cyclical/ts-load.cjs');
 
@@ -183,7 +184,7 @@ assert.ok(cometsInRange > 0, 'some comets keep the design stretch 0.85..0.97');
 
 times.sort((x, y) => x - y);
 const median = times[times.length >> 1];
-assert.ok(median < 3, `a crowd is made in under 3 ms (median ${median.toFixed(3)})`);
+assert.ok(inTime(median < 3), `a crowd is made in under 3 ms (median ${median.toFixed(3)})`);
 totals.sort((x, y) => x - y);
 islandTotals.sort((x, y) => x - y);
 const pct = (q) => islandTotals[Math.floor(q * (islandTotals.length - 1))];

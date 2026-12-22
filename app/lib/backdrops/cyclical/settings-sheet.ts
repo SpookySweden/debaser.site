@@ -59,7 +59,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
           {
             label: 'ITS LIFE',
             rows: [
-              { type: 'range', key: 'minutes', label: 'ONE LIFETIME', help: 'How long one whole cycle takes, from the open moment to the zoom into the next. The same for everyone.' },
+              { type: 'range', key: 'minutes', label: 'ONE LIFETIME', help: 'How long one whole cycle takes, from the vaults opening to the zoom into the next. The same for everyone.' },
               { type: 'choice', key: 'pbh', label: 'OLD VAULTS', names: { narrow: 'FEW', middle: 'MIDDLE', wide: 'MANY' }, help: "What the last universe's holes leave behind. More: more pulsing as the vaults open, more wells, clumpier web." },
               { type: 'choice', key: 'parallel', label: 'UNIVERSES', names: { off: '1' }, help: 'Sibling universes side by side, each from a related seed. A possibility in the theory, not a claim.' },
               { type: 'choice', key: 'spread', label: 'THEIR TIMES', names: { spread: 'APART', step: 'IN STEP' }, when: several, help: 'Where in their lives the universes are: evenly apart so none is first, or all at the same moment.' },
@@ -88,7 +88,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
               { type: 'range', key: 'orbits', label: 'ORBIT LINES', help: 'How clearly each planet’s path is dotted in. 0 hides them.' },
               { type: 'switch', key: 'moons', label: 'MOONS', help: 'Moons round the bigger planets.' },
               { type: 'switch', key: 'manmade', label: 'MAN-MADE', help: 'What life has built: satellites and stations round worlds with air, and crossing lights down in it.' },
-              { type: 'choice', key: 'colours', label: 'COLOURS', help: 'TRUE is what a camera would take: red is hydrogen, black is dust. The others are free colours.' },
+              { type: 'choice', key: 'colours', label: 'COLOURS', help: "TRUE is as a camera sees: red hydrogen, black dust. The others are free, till a galaxy's age sets them." },
             ],
           },
           {
@@ -136,6 +136,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
               {
                 type: 'actions',
                 items: [
+                  { id: 'survey', label: 'WHOLE', help: 'See the whole universe at once. Press it again and you are back exactly where you were. The W key too.' },
                   { id: 'nearest', label: 'NEAREST SUN', help: 'Fly to the nearest sun and go round it.' },
                   { id: 'next', label: 'NEXT', help: 'A tour: on to the nearest sun you have not seen yet.' },
                   { id: 'big', label: 'A BIG ONE', help: 'Fly to the nearest sun with a full family of planets.' },
