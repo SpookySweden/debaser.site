@@ -66,10 +66,9 @@ export type SoupFrom = { w: number; h: number; owner: Uint8Array; level: Float32
 type Site = { x: number; y: number; born: number; /** Its three others and where the four meet, if it is one of a four. */ four: { x: number; y: number } | null; first: boolean; size: number };
 type Soup = {
   n: number;
-  /** The web's thickness as waves, evened out first; each wave's number squared. */
+  /** The web's thickness as waves, the long ones. */
   re: Float64Array;
   im: Float64Array;
-  k2: Float64Array;
   /** The opening's colours as light: each square's thickness, turned to its place's hue (an arrow: two that differ add up to a shorter one, paler), as waves. */
   hueRe: Float64Array;
   hueIm: Float64Array;
@@ -240,7 +239,7 @@ function* making(n: number, from: SoupFrom): Generator<void, Soup> {
   const [big, mid] = [patches(6, 3, n * 7 + 1), patches(14, 7, n * 7 + 2)];
   const turn = new Float32Array(SIZE);
   for (let y = 0; y < SH; y += 1) for (let x = 0; x < SW; x += 1) turn[y * SW + x] = 1.1 * (big(x, y) - 0.5) + 0.4 * (mid(x, y) - 0.5);
-  return { n, re, im, k2, hueRe, hueIm, knotRe, knotIm, mean, turn, comes, sites, at: NaN, loose: NaN, field: new Float32Array(SIZE), web: new Float32Array(SIZE), gold: new Float32Array(SIZE), beads: new Float32Array(SIZE), arrowX: new Float32Array(SIZE), arrowY: new Float32Array(SIZE), spread: new Float32Array(SIZE) };
+  return { n, re: longOf(re), im: longOf(im), hueRe: longOf(hueRe), hueIm: longOf(hueIm), knotRe: longOf(knotRe), knotIm: longOf(knotIm), mean, turn, comes, sites, at: NaN, loose: NaN, field: new Float32Array(SIZE), web: new Float32Array(SIZE), gold: new Float32Array(SIZE), beads: new Float32Array(SIZE), arrowX: new Float32Array(SIZE), arrowY: new Float32Array(SIZE), spread: new Float32Array(SIZE) };
 }
 
 /** A cycle's soup, its making moved on by one part (`all`: made now). */
@@ -255,32 +254,62 @@ export function soupOf(cycle: { n: number }, from: SoupFrom, all: boolean): Soup
   return kept.made;
 }
 
-/** Two laws by a wave's size, worked out for a quarter of the waves (the rest mirror them), and put on the whole. */
-const QW = SW / 2 + 1;
-const QH = SH / 2 + 1;
+/**
+ * The waves are put back together on a grid of half the squares each way (nothing it carries is smaller than two of them, and it is a
+ * fifth of the work), then doubled. Two laws by a wave's size, worked out for a quarter of the waves: the rest mirror them.
+ */
+const HW = SW / 2;
+const HH = SH / 2;
+const HALF = HW * HH;
+const QW = HW / 2 + 1;
+const QH = HH / 2 + 1;
 const lawA = new Float64Array(QW * QH);
 const lawB = new Float64Array(QW * QH);
-const quarter = Uint16Array.from({ length: SIZE }, (_, i) => {
-  const [x, y] = [i % SW, Math.floor(i / SW)];
-  return Math.min(y, SH - y) * QW + Math.min(x, SW - x);
-});
+const quarter = Uint16Array.from({ length: HALF }, (_, i) => Math.min(Math.floor(i / HW), HH - Math.floor(i / HW)) * QW + Math.min(i % HW, HW - (i % HW)));
 const quarterK2 = Float64Array.from({ length: QW * QH }, (_, q) => ((TAU * (q % QW)) / SW) ** 2 + ((TAU * Math.floor(q / QW)) / SH) ** 2);
+const halfRe = new Float64Array(HALF);
+const halfIm = new Float64Array(HALF);
+/** The long waves alone of a whole grid's (its values come out as the whole grid's own). */
+function longOf(all: Float64Array): Float64Array {
+  return Float64Array.from({ length: HALF }, (_, i) => {
+    const [x, y] = [i % HW, Math.floor(i / HW)];
+    if (x === HW / 2 || y === HH / 2) return 0;
+    return all[(y < HH / 2 ? y : y + HH) * SW + (x < HW / 2 ? x : x + HW)] / 4;
+  });
+}
+/** A half grid doubled, each square between by the four about it, first along and then down. */
+function doubled(from: Float64Array, by: number, to: Float32Array): void {
+  for (let y = 0; y < HH; y += 1) {
+    const r = y * HW;
+    const out = y * 2 * SW;
+    for (let x = 0; x < HW; x += 1) {
+      const here = from[r + x];
+      to[out + x * 2] = here * by;
+      to[out + x * 2 + 1] = ((here + from[r + ((x + 1) & (HW - 1))]) * 0.5625 - (from[r + ((x - 1) & (HW - 1))] + from[r + ((x + 2) & (HW - 1))]) * 0.0625) * by;
+    }
+  }
+  for (let y = 0; y < HH; y += 1) {
+    const b = y * 2 * SW;
+    const a = ((y * 2 - 2) & (SH - 1)) * SW;
+    const c = ((y * 2 + 2) & (SH - 1)) * SW;
+    const d = ((y * 2 + 4) & (SH - 1)) * SW;
+    const out = b + SW;
+    for (let x = 0; x < SW; x += 1) to[out + x] = (to[b + x] + to[c + x]) * 0.5625 - (to[a + x] + to[d + x]) * 0.0625;
+  }
+}
 /** The waves given times `lawA`, and the web's own times `lawB` beside them (two real fields of the one transform), each against the web's mean, its even part left out. */
 function twoFields(soup: Soup, fromRe: Float64Array, fromIm: Float64Array, one: Float32Array, two: Float32Array): void {
   const { re, im } = soup;
   lawA[0] = lawB[0] = 0;
-  for (let i = 0; i < SIZE; i += 1) {
+  for (let i = 0; i < HALF; i += 1) {
     const a = lawA[quarter[i]];
     const b = lawB[quarter[i]];
-    workRe[i] = fromRe[i] * a - im[i] * b;
-    workIm[i] = fromIm[i] * a + re[i] * b;
+    halfRe[i] = fromRe[i] * a - im[i] * b;
+    halfIm[i] = fromIm[i] * a + re[i] * b;
   }
-  fft2(workRe, workIm, SW, SH, true);
-  const part = 1 / soup.mean;
-  for (let i = 0; i < SIZE; i += 1) {
-    one[i] = workRe[i] * part;
-    two[i] = workIm[i] * part;
-  }
+  fft2(halfRe, halfIm, HW, HH, true);
+  doubled(halfRe, 1 / soup.mean, one);
+  doubled(halfIm, 1 / soup.mean, two);
 }
 /** Held under 1 either way, gently. */
 const held = (v: number): number => v / Math.sqrt(1 + v * v);
@@ -349,8 +378,8 @@ export function turnOf(ink: number): number {
 function heat(palette: Palette, c: number): [number, number, number] {
   const d = (name: Name): number => dye(palette, name);
   const stops: [number, number, number][] = [
-    [mix(d('vellum'), d('moon-ink'), 0.45), mix(mix(d('moon-ink'), d('light-blue'), 0.42), d('royal-blue'), 0.17), mix(d('daffodil'), d('tangerine'), 0.3)],
-    [mix(d('sepia-paper'), d('daffodil'), 0.12), mix(mix(d('tangerine'), d('daffodil'), 0.12), d('moon-ink'), 0.42), mix(d('daffodil'), d('tangerine'), 0.3)],
+    [mix(d('vellum'), d('moon-ink'), 0.85), mix(mix(d('moon-ink'), d('light-blue'), 0.42), d('royal-blue'), 0.17), mix(d('daffodil'), d('tangerine'), 0.3)],
+    [mix(mix(d('sepia-paper'), d('daffodil'), 0.12), d('tangerine'), 0.13), mix(mix(d('tangerine'), d('daffodil'), 0.12), d('moon-ink'), 0.42), mix(d('daffodil'), d('tangerine'), 0.3)],
     [mix(mix(d('daffodil'), d('tangerine'), 0.4), d('vellum'), 0.35), mix(d('tangerine'), d('light-red'), 0.3), d('daffodil')],
     [mix(d('tangerine'), d('daffodil'), 0.3), mix(d('light-red'), d('deep-red'), 0.5), d('daffodil')],
     [mix(d('light-red'), d('deep-red'), 0.45), mix(d('deep-red'), d('nigrosine'), 0.45), d('daffodil')],
@@ -396,12 +425,14 @@ function loosen(soup: Soup, f: number): void {
   }
   twoFields(soup, soup.re, soup.im, field, soup.spread);
   lawB[0] = 1;
-  for (let i = 0; i < SIZE; i += 1) {
+  for (let i = 0; i < HALF; i += 1) {
     const keep = lawB[quarter[i]];
-    workRe[i] = soup.hueRe[i] * keep;
-    workIm[i] = soup.hueIm[i] * keep;
+    halfRe[i] = soup.hueRe[i] * keep;
+    halfIm[i] = soup.hueIm[i] * keep;
   }
-  fft2(workRe, workIm, SW, SH, true);
+  fft2(halfRe, halfIm, HW, HH, true);
+  doubled(halfRe, 1, soup.arrowX);
+  doubled(halfIm, 1, soup.arrowY);
   const paling = Math.min(1, opens * 1.5);
   for (let i = 0; i < SIZE; i += 1) {
     const lit = clamp01((1 + field[i]) * soup.mean);
@@ -409,7 +440,7 @@ function loosen(soup: Soup, f: number): void {
     const by = fizz * (1 - Math.min(1, lit * 1.7)) * (0.95 + turn[i]);
     const at = ((by * 1024) | 0) & 1023;
     const [sin, cos] = [SINES[at], SINES[at + 256]];
-    const [x, y] = [workRe[i], workIm[i]];
+    const [x, y] = [soup.arrowX[i], soup.arrowY[i]];
     const long = Math.sqrt(x * x + y * y) + 1e-9;
     soup.arrowX[i] = (x * cos - y * sin) / long;
     soup.arrowY[i] = (x * sin + y * cos) / long;
@@ -454,7 +485,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
       // Sound at one speed; what is smaller than the light has leaked is gone.
       const went = along(f, SOUP.sound);
       const r = SOUP.reach * SW * went;
-      const leak = 1.1 + 1.3 * went;
+      const leak = 1.45 + 0.95 * went;
       const shade = 4.5 - 2.9 * went;
       const loud = swells * (0.95 + 0.6 * went);
       for (let q = 0; q < quarterK2.length; q += 1) {

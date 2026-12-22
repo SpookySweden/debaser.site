@@ -117,21 +117,21 @@ function painter(run) {
   };
 }
 
-/** Six large pictures in order, two across, each with its words. */
+/** Large pictures in order, one under another (a phone's width), each with its words. */
 if (opt('sheet') !== null) {
   const run = start(true);
   const paint = painter(run);
   const at = opt('at').split(',').map(minuteOf);
-  const rows = Math.ceil(at.length / 2);
-  const gap = 24;
-  const [sw, sh] = [WIDE * 2 + gap, (TALL + gap) * rows - gap];
+  const rows = at.length;
+  const gap = 30;
+  const [sw, sh] = [WIDE, (TALL + gap) * rows - gap];
   const sheet = new Uint32Array(sw * sh).fill(run.e.E.pixel(70, 70, 78));
   // (Stepped there, as the page would be.)
   for (let f = 0.045, n = 0; n < at.length; f += 1 / 9000) {
     const p = run.frame(Math.min(f, at[n]));
     if (f < at[n]) continue;
     const frame = paint(at[n], p);
-    for (let y = 0; y < TALL; y += 1) sheet.set(frame.subarray(y * WIDE, y * WIDE + WIDE), (Math.floor(n / 2) * (TALL + gap) + y) * sw + (n % 2) * (WIDE + gap));
+    for (let y = 0; y < TALL; y += 1) sheet.set(frame.subarray(y * WIDE, y * WIDE + WIDE), (n * (TALL + gap) + y) * sw);
     n += 1;
   }
   png(opt('sheet'), sheet, sw, sh);
@@ -238,14 +238,17 @@ if (process.argv.includes('--prove')) {
   console.log(`cycle ${N}: ${same} pictures outside the soup the same cell for cell, ${bad} not; ${differ} of ${inside} inside it differ`);
   // The same moment drawn on a page opened just then.
   let odd = 0;
-  const ran = start(true);
+  const [ran, plain] = [start(true), start(false)];
   const moments = [0.0525, 0.056, 0.0625, 0.0655, 0.069, 0.073, 0.0765, 0.0805];
   for (let f = 0.045, n = 0; n < moments.length; f += 1 / 3600) {
-    if (f < moments[n]) { ran.frame(f); continue; }
+    if (f < moments[n]) { ran.frame(f); plain.frame(f); continue; }
     const [a, b] = [ran.frame(moments[n]), start(true).frame(moments[n])];
     const cells = a.filter((v, i) => v !== b[i]).length;
-    console.log(`a page opened at ${(moments[n] * 60).toFixed(2)} min against one that ran there: ${cells} cells differ`);
-    odd += cells;
+    // (The far light behind the web settles by the frame, soup or no soup: what differs without it is not the soup's.)
+    const [c, d] = [plain.frame(moments[n]), start(false).frame(moments[n])];
+    const own = c.filter((v, i) => v !== d[i]).length;
+    console.log(`a page opened at ${(moments[n] * 60).toFixed(2)} min against one that ran there: ${cells} cells differ (with the soup off: ${own})`);
+    odd += Math.max(0, cells - own);
     n += 1;
   }
   if (bad > 0 || differ < inside * 0.98 || odd > 0) process.exitCode = 1;
