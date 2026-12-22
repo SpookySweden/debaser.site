@@ -14,8 +14,8 @@ const source = fs.readFileSync(REAL, 'utf8').replace(/\r\n/g, '\n');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'key-plant-'));
 const run = (src) => spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, KEY_SRC: src } });
 const PLANTS = [
-  { name: 'ramp reversed', from: 'return ramp.map((stop, i) => ({', to: 'return [...ramp].reverse().map((stop, i) => ({' },
-  { name: 'a stop dropped', from: 'return ramp.map((stop, i) => ({', to: 'return ramp.slice(1).map((stop, i) => ({' },
+  { name: 'ramp reversed', from: 'return ramp\n', to: 'return [...ramp].reverse()\n' },
+  { name: 'a stop dropped', from: 'stop.p >= LEAST_LEFT)', to: 'stop.p >= 0.3)' },
   { name: 'a wrong dye', from: 'ink: stop.name,', to: "ink: 'lime'," },
   { name: 'FRESH not first', from: "word: i === 0 ? 'FRESH'", to: "word: i === 1 ? 'FRESH'" },
   { name: 'the giant forgotten', from: "  { id: 'giant', word: 'GIANT', says: 'THE BIGGEST, WITH A HEAVY HEART', sample: 'kind', size: 3 },\n", to: '' },
@@ -48,7 +48,7 @@ PLANTS.forEach((plant, i) => {
 // The hookup: the strip's key and the card's ramp, each taken out of the real file for one run and put back.
 const HOOKS = [
   { name: 'the strip has no KEY key', file: path.join(ROOT, 'app', 'components', 'backdrops', 'SandboxStrip.tsx'), from: '{key && <MapKey />}', to: '' },
-  { name: 'the card is not drawn from RAMP', file: path.join(ROOT, 'app', 'components', 'backdrops', 'MapKey.tsx'), from: 'keyRows(RAMP)', to: 'keyRows([])' },
+  { name: 'the card is not drawn from RAMP', file: path.join(ROOT, 'app', 'components', 'backdrops', 'MapKey.tsx'), from: 'keyRows(RAMP, ', to: 'keyRows([], ' },
 ];
 for (const hook of HOOKS) {
   const real = fs.readFileSync(hook.file, 'utf8');
