@@ -213,6 +213,7 @@ async function browserCases(dir, nodePath, say) {
     window.play = ${play.toString()};
   `);
   const browser = await chromium.launch({ executablePath: ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((f) => fs.existsSync(f)), headless: true, args: ['--no-first-run', '--mute-audio', '--ignore-gpu-blocklist', '--enable-gpu'] });
+  browserNow = browser;
   try {
     for (const place of places) for (const size of sizes) {
       const page = await browser.newPage({ viewport: { width: sw, height: sh } });
@@ -251,11 +252,27 @@ function removeOwnRun(dir) {
  * ssh started there, so this side watches the line itself. When SERVER goes, the case running is ended, the folder deleted.
  */
 let running = null;
+let browserNow = null;
 function goWhenServerGoes(dir) {
   const quit = () => { try { running?.kill(); } catch { /* gone */ } removeOwnRun(dir); process.exit(4); };
   process.stdin.on('end', quit);
   process.stdin.on('error', quit);
   process.stdin.resume();
+}
+/**
+ * ONE CLOCK FOR THE WHOLE TURN: at 40 minutes whatever is running is ended (a case, or the browser), the slot goes back and
+ * this run's folder goes. A check between cases was not enough (review, 2026-12-22): a browser pass had no limit at all.
+ */
+const HOLD_MS = Math.min(Number(process.env.OMEGA_HOLD_MS) || 40 * 60_000, 40 * 60_000);
+function endAt40(slots, slot, dir) {
+  setTimeout(async () => {
+    console.log(`(stopped at ${Math.round(HOLD_MS / 60_000)} minutes: the laptop is shared; ask for fewer places or one size)`);
+    try { running?.kill(); } catch { /* gone */ }
+    try { await Promise.race([browserNow?.close(), new Promise((r) => setTimeout(r, 5000))]); } catch { /* gone */ }
+    try { slots.releaseSlot(slot); } catch { /* it goes stale with this process */ }
+    removeOwnRun(dir);
+    process.exit(1);
+  }, HOLD_MS).unref();
 }
 /** One case in a process of its own, without blocking the watch above. */
 const caseRun = (args) => new Promise((done) => {
@@ -287,6 +304,7 @@ async function onTheLaptop(dir) {
     slots = fresh();
     taken = slots.takeSlot(want, { id: path.basename(dir) });
   }
+  endAt40(slots, taken.slot, dir);
   try {
     execFileSync('tar', ['-xf', 'lib.tar'], { cwd: dir });
     console.log(`${os.cpus()[0].model.trim()}, ${os.cpus().length} threads; window ${screen}; DETAIL AUTO; ms per frame, ${inBrowser ? 'in headless Edge (one step, one picture, put on a canvas)' : 'one step and one picture, pure Node, no browser'}\n`);
@@ -341,8 +359,9 @@ async function fromServer(sha) {
     const to = `${HOST}:/${dir.replace(/\\/g, '/')}`;
     for (const [from, name] of [[tar, 'lib.tar'], [__filename, 'omega-fast-enough.cjs']]) if (spawnSync('scp', ['-q', from, `${to}/${name}`], { timeout: 180000, windowsHide: true }).status !== 0) throw new Error(`could not send ${name}`);
     console.log(`commit ${full.slice(0, 8)}, sent to the laptop`);
+    const hold = /^\d{4,8}$/.test(process.env.OMEGA_HOLD_MS || '') ? `set "OMEGA_HOLD_MS=${process.env.OMEGA_HOLD_MS}" & ` : ''; // only ever shorter than 40 minutes matters: a test
     // typescript comes from a lane copy already installed there.
-    const cmd = `(for /d %d in (${LAPTOP}\\lane\\*) do @if exist %d\\node_modules\\typescript\\package.json set "NODE_PATH=%d\\node_modules") & cmd /v:on /c node "${dir}\\omega-fast-enough.cjs" --here "${dir}" --sizes ${sizes.join(',')} --places ${places.join(',')} --screen ${screen} --frames ${frames}${inBrowser ? ' --browser' : ''}${control ? ' --control' : ''}`;
+    const cmd = `${hold}(for /d %d in (${LAPTOP}\\lane\\*) do @if exist %d\\node_modules\\typescript\\package.json set "NODE_PATH=%d\\node_modules") & cmd /v:on /c node "${dir}\\omega-fast-enough.cjs" --here "${dir}" --sizes ${sizes.join(',')} --places ${places.join(',')} --screen ${screen} --frames ${frames}${inBrowser ? ' --browser' : ''}${control ? ' --control' : ''}`;
     // Its input stays open while this runs: its end is how the laptop knows SERVER has gone.
     return await new Promise((done) => {
       const child = spawn('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true });

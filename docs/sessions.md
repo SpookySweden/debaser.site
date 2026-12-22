@@ -280,8 +280,9 @@ There are two kinds of speed question, and each has its machines:
 - **OMEGA:** `node scripts/omega-old-new.cjs <old sha> [--control]` under `--old-new` (the web, a galaxy, a star, a world,
   the ground, the court round a giant hole, the fall into a galaxy; DETAIL HIGH). `omega-fast-enough.cjs` is the laptop's
   table (DOT SIZE 4, 5, 6 at DETAIL AUTO; `--browser` in headless Edge; `--control`); call it directly, it takes the
-  laptop's slot itself. The two checks that hold a frame time (check-cyclical-dive, check-starfieldplus-grand) say
-  "SPEED NOT HELD" on SERVER.
+  laptop's slot itself. The two home-only speed checks (check-cyclical-dive, check-starfieldplus-grand) hold no
+  frame time on SERVER. **Not yet:** other checks with a limit in ms (check-cyclical, check-omega-foresee and the rest of
+  `TIMING` in `scripts/run-checks.cjs`) still judge it wherever `npm run checks` runs them, SERVER included.
 - **The laptop is Luke's own** (the floor for OMEGA): one job at a time, only while plugged in and at 20% battery or more,
   nothing left behind, no setting changed.
 - **GitHub's computers** are good enough for an old-against-new run in turns on one job when the difference you expect is
@@ -292,7 +293,7 @@ One rented Linux computer in London (8 threads, 31 GB, no graphics card), paid b
 2027**. Nothing is charged unless he presses Upgrade; when the credit or the 90 days end it stops, and 30 days later its
 disk is deleted: keep nothing there.
 - **Wake and sleep:** the queue wakes it when a step wants it (`google-door.cjs wake` in the lane folder); it switches
-  itself off after 15 idle minutes; Google stops it after 12 hours. Running costs about £0.33 an hour, its disk £0.14 a day:
+  itself off after 15 minutes with no connection from SERVER; Google stops it after 12 hours. Running costs about £0.33 an hour, its disk £0.14 a day:
   about 6.8 running hours a day to the end date, unused hours carried over (the door refuses past that).
   `node "<lane>\google-door.cjs" status` says where it stands. A guard the queue runs (at most every 10 minutes) stops a
   running one when the budget is spent, the trial has ended, `google.off` is there, or it has run 8 hours on end.
