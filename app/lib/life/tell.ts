@@ -612,7 +612,7 @@ export function errand({ goal, reason }: { goal: string; reason: string }): stri
     case 'search':
       return `Walked further than usual for food: ${pct}% desperate.`;
     case 'steal':
-      return `Set out to steal from ${name(/, ([A-Z]+) HAS/)}: ${pct}% desperate.`;
+      return `Set out to steal from ${name(/, ([A-Z]+)(?:'S STORE)? HAS/)}: ${pct}% desperate.`;
     case 'band':
       return 'Looked for someone to face the hunger with.';
     default:
