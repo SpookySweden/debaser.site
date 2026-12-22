@@ -40,3 +40,17 @@ What they need is there: `twoAt` in `draw-lists.ts` gives the second sun's direc
 ## With other lanes
 - STORMS came onto `main` meanwhile and changes the same two lines of `draw-bodies.ts`: joined by hand, its air clock and both suns' light kept.
 - SUNS LIVE AND DIE has its own way for a sun to end (`sun-now.ts`). When it goes on, `untouched` in `fated-live.ts` has to know its embers and its gone suns too, or a sun that ends by itself will count as a push again.
+
+## Proof (on `324c1ce4`, both switches off, `main` at f726282a merged)
+- `check-omega-second-suns`: 22 claims and 46 plants, every plant seen red: the first session's 30 and 16 new ones. (The plants ran just before the last two merges of `main`; the claims after them.)
+- Against that `main` (`same-sky.cjs`): all 1,576 pictures the same, cell for cell. None of its scenes shows a born pair's world large enough to see its new second side.
+- Build, typecheck and lint clean (6 lint warnings, no errors). `checks:changed` with `CYCLICAL_SPEED=off`: 152 checks, 146 green. `check-omega-brief` was red only because this copy lacked an old commit; with it fetched, green.
+  The other five are red on plain `main` on the same machine too: `check-cyclical` and `check-starfieldplus` (both a time limit), `check-floating-player`,
+  `check-starfieldplus-descent`, `check-starfieldplus-grand`.
+- The branch had come to me with both switches ON (the first session's last commit), and the first comparison with `main` caught it. They are off since `14464147`.
+- A fresh review: one must-fix (a plant of `check-omega-two-suns-drawn` whose text had moved) and a jump where a small lit disc hands over to a close one. Both mended.
+
+## Not proved
+- Nothing was driven in a real browser this time: the drive needs the switches on, so it belongs to the last commit.
+- Speed.
+- A system born with two suns that a third passes: a world there is lit by its first sun and the brighter of the other two, so its second side could change suns in one step. Read in the code, not seen.
