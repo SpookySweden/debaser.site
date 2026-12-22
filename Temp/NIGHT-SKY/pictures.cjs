@@ -139,7 +139,7 @@ function shot(p, on, frames = 24) {
   const t = process.hrtime.bigint();
   for (let k = 0; k < 5; k += 1) p.draw();
   p.ms = Number(process.hrtime.bigint() - t) / 5e6;
-  return Uint32Array.from(p.px, (c) => ((c & 0xffffff) === 0 ? GROUND : c));
+  return Uint32Array.from(p.px, (c) => (c === 0 ? GROUND : c));
 }
 module.exports = { ground, airy, SCENES, shot, png, into, stand, near, best, worldOf, flat, L, LAW, W, H };
 if (require.main === module) {

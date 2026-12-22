@@ -87,6 +87,8 @@ export const THEME_TUNES: Readonly<Record<ThemeId, ThemeTune>> = {
   signal: { inks: ['neonGreen', 'amber', 'cyan', 'signalInk', 'magenta', 'lime'], star: 'signalInk', ground: 'signalGround', groundShare: 1, sea: 'neonGreen', seaTint: 25, seaLight: 75, seaMurk: 10, glow: 1, energy: 0.2, crisp: 0.6 },
   // EDITORIAL: a press at night: paper, straw and red on the near-black of its ink, slow and clean.
   editorial: { inks: ['editorialCoral', 'editorialBuff', 'editorialPaper', 'editorialShade', 'editorialRed', 'editorialStraw'], star: 'editorialPaper', ground: 'editorialInk', groundShare: 1, sea: 'editorialDesk', seaTint: 20, seaLight: 100, seaMurk: 0, glow: 0.9, energy: -0.5, crisp: 0.3 },
+  // OBSERVATORY: a night sky over a dark room: gold, pale ink and cool blue on the desk's blue-black, slow and exact.
+  observatory: { inks: ['gold', 'observatoryQuiet', 'moonInk', 'observatoryLine', 'amber', 'observatoryBar'], star: 'moonInk', ground: 'observatoryDesk', groundShare: 1, sea: 'observatoryBar', seaTint: 30, seaLight: 75, seaMurk: 5, glow: 0.95, energy: -0.4, crisp: 0.7 },
 };
 
 const tuneOf = (theme: string): ThemeTune => THEME_TUNES[theme as ThemeId] ?? THEME_TUNES.dark;
