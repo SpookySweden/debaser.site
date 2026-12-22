@@ -4805,18 +4805,49 @@ html[data-theme='observatory'] [data-media-density] li[data-view] :is([data-card
   flex-shrink: 0;
   margin-right: --spacing(1.5);
   font-size: var(--text-label);
+  white-space: nowrap;
   color: var(--color-accent-ink);
 }
 
-/* MEDIA's cards: a thin blue frame with a short gold tick along each edge at its four corners. Lines only, painted as the card's own
-   ground (the ticks first, over the frame), so nothing covers a key and the keyboard's ring keeps its outline. */
+/* On a card the number has a line to itself above the words, so who made it and where it is from keep all their room. */
+html[data-theme='observatory'] [data-media-density] .media-card [data-card-words] {
+  position: relative;
+  padding-top: 1lh;
+}
+
+html[data-theme='observatory'] [data-media-density] .media-card [data-card-words]::before {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
+/* CATALOGUE: every number takes the same room, so the titles stand in one straight column. */
+html[data-theme='observatory'] [data-media-density] [data-dense-line]::before {
+  min-width: 13ch;
+}
+
+/* The volume sliders name Royal Blue in their own style, which is lost on midnight blue: gold, as every key is. */
+html[data-theme='observatory'] input[type='range'][style*='accent-color'] {
+  accent-color: var(--color-accent) !important;
+}
+
+/* MEDIA's cards: a thin blue frame with a short gold tick along each edge at its four corners. Lines only, on a layer of their own (the
+   ticks first, over the frame) that lets every click through, so the card's ground stays the page's and the keyboard's ring its outline. */
 html[data-theme='observatory'] [data-media-density] .media-card {
+  position: relative;
+  margin-bottom: --spacing(5);
+  padding: --spacing(2);
+}
+
+html[data-theme='observatory'] [data-media-density] .media-card::before {
   --tick: --spacing(3);
   --tick-line: var(--border-width-line);
   --rule-line: var(--default-border-width);
   --tick-ink: linear-gradient(var(--color-accent-ink), var(--color-accent-ink));
   --rule-ink: linear-gradient(var(--dye-observatory-line), var(--dye-observatory-line));
-  padding: --spacing(2);
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   background-image: var(--tick-ink), var(--tick-ink), var(--tick-ink), var(--tick-ink), var(--tick-ink), var(--tick-ink), var(--tick-ink), var(--tick-ink), var(--rule-ink), var(--rule-ink), var(--rule-ink), var(--rule-ink);
   background-repeat: no-repeat;
   background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%, 0 0, 0 100%, 0 0, 100% 0;
