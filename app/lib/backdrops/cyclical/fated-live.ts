@@ -2,7 +2,9 @@ import type { AtlasStore } from '../starfieldplus/atlas';
 import { addFree, burst, centreOf, DWARF, flash, freeCap, PLANET, SUN, sunRadiusOf, underScreen, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { placeOnOrbit, project, type Camera, type Moon, type Planet, type StarSystem, type Vec } from '../starfieldplus/universe';
 import type { Shed } from './debris';
-import { cappedOf, fatedState, sinkShare, spikeMoons, type BodyFate, type FatedEvent, type FatedState } from './fated';
+import { cappedOf, fatedState, isBrief, sinkShare, spikeMoons, type BodyFate, type FatedEvent, type FatedState } from './fated';
+import type { Companion, VariedSystem } from './variety';
+import { asCompanion, isWanderer, LET_GO, letLoose, looseAt, PULLED_MOST, wanderAt, wanderEnds, wanderOf, wanderSeconds, wanderWords, type Loose, type Wander, type WanderNow } from './wander-play';
 import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLive } from './spike-play';
 
 /**
@@ -99,13 +101,23 @@ export type FatedLive = {
   state: FatedState;
   /** V4c: the spikes being played for this reader (their lumps on rails), by event id. */
   spikes: Map<string, SpikeLive>;
+  /** V4b: the wanderer suns being played for this reader, by event id, and the one in the hand. */
+  wanderers: Map<string, WanderLive>;
+  sun: { id: string; steps: number } | null;
 };
+
+/**
+ * V4b: one second sun in this reader's sky: its way (`wander-play.ts`), the system it is at and the suns that was made with, itself
+ * as one of that system's suns, where it is now (null: not there), how far the hand has it from its own way, its speed, and
+ * its own way once it was let go of (`loose`; `let` how far off its way that was); and how its first sun was then (`how`: WHOLE, GONE, DWARF).
+ */
+export type WanderLive = { w: Wander; system: VariedSystem; made: Companion[] | undefined; suns: Companion[] | null; sun: Companion; now: WanderNow | null; kept: WanderNow; off: Vec; let: Vec; v: Vec; loose: Loose | null; how: number };
 
 const indexOf = (e: FatedEvent): number => Number(e.id.split('.')[2]);
 
 /** A galaxy's live fate, with the reader's store of what they stopped (loaded now; `null`: none kept). */
 export function newFatedLive(seed: number, n: number, events: FatedEvent[], systems: readonly StarSystem[], store: AtlasStore | null, lives: readonly [number, number] = [0, Infinity]): FatedLive {
-  const live: FatedLive = { seed, n, events, all: events, cappedFor: Number.NaN, lives, stopped: new Map(), store, s: Number.NaN, minutes: 60, met: new Set(), yours: new Map(), after: new Map(), hold: null, guided: null, flown: new Set(), struck: new Set(), rail: new Map(), moons: new Map(), ring: new Map(), state: { bodies: new Map(), rings: new Set() }, spikes: new Map() };
+  const live: FatedLive = { seed, n, events, all: events, cappedFor: Number.NaN, lives, stopped: new Map(), store, s: Number.NaN, minutes: 60, met: new Set(), yours: new Map(), after: new Map(), hold: null, guided: null, flown: new Set(), struck: new Set(), rail: new Map(), moons: new Map(), ring: new Map(), state: { bodies: new Map(), rings: new Set() }, spikes: new Map(), wanderers: new Map(), sun: null };
   for (const e of events) {
     const planet = systems[e.system]?.planets[e.planet];
     if (e.kind === 'comet' || planet === undefined) continue;
@@ -163,7 +175,7 @@ export function fatedStep(live: FatedLive, sky: FatedSky, s: number, minutes: nu
   }
   // The lasting ones: whose they are when their sinking begins, and their moment met.
   for (const e of live.events) {
-    if (e.kind === 'comet' || e.kind === 'spike') continue;
+    if (e.kind === 'comet' || isBrief(e)) continue;
     const whole = untouched(sky, e.system);
     const from = e.at - sinkShare(e, minutes);
     if (s >= from && !live.yours.has(e.id)) live.yours.set(e.id, Number.isNaN(last) || last < from ? !whole : false);
@@ -183,6 +195,7 @@ export function fatedStep(live: FatedLive, sky: FatedSky, s: number, minutes: nu
   cometStep(live, sky, s, minutes, opts);
   // (After the comets: at its moment the struck moon is still on its rail for the strike, then it is lumps.)
   writeSpikes(live, sky, s, minutes, opts.random);
+  wanderStep(live, sky, last, opts);
 }
 
 /**
@@ -218,8 +231,13 @@ function writeSpikes(live: FatedLive, sky: FatedSky, s: number, minutes: number,
   }
 }
 
-/** Every body fate touches back on its rail as made (before the next cycle's fate takes the galaxy over). */
+/** Every body fate touches back on its rail as made, and every system with the suns it was made with (before the next cycle's fate takes the galaxy over). */
 export function fatedRestore(live: FatedLive): void {
+  railsBack(live);
+  for (const one of live.wanderers.values()) takeOff(one);
+}
+
+function railsBack(live: FatedLive): void {
   for (const [body, a] of live.rail) body.a = a;
   for (const [planet, moons] of live.moons) {
     planet.moons = moons;
@@ -230,7 +248,7 @@ export function fatedRestore(live: FatedLive): void {
 
 /** Every touched body's rail as fate (and the hand) has it now; the rest as made. */
 function writeRails(live: FatedLive, systems: readonly StarSystem[]): void {
-  fatedRestore(live);
+  railsBack(live);
   for (const b of live.state.bodies.values()) {
     const planet = systems[b.system]?.planets[b.planet];
     if (planet === undefined) continue;
@@ -314,7 +332,7 @@ export function fatedPress(live: FatedLive, sky: FatedSky, x: number, y: number,
     const d = Math.hypot(where.sx - x, where.sy - y);
     if (d < Math.max(4, (r * camera.focal) / where.depth + 2) && d < gap) [best, gap] = [b, d];
   }
-  if (best === null) return false;
+  if (best === null) return sunPress(live, sky, x, y, camera, w, h);
   live.hold = { key: best.key, event: best.event, size: sizeOf(live, best) };
   live.after.delete(best.event.id);
   return true;
@@ -418,6 +436,13 @@ export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: num
     held: live.hold === null ? null : live.hold.event.id,
     stopped: [...live.stopped.entries()],
     s: live.s,
+    // V4b: each second sun that is there, on the screen, how bright, and what it is doing.
+    suns: [...live.wanderers].flatMap(([id, one]) => {
+      const sun = wandererAt(live, sky, id);
+      if (sun === null) return [];
+      sky.frame?.(sun, one.w.event.system);
+      return [{ id, kind: one.w.event.kind, system: one.w.event.system, end: one.w.end, at: seenOf(sun, camera, w, h), light: one.kept.light, far: Math.hypot(one.kept.x, one.kept.y, one.kept.z) / one.w.near, near: one.w.near, outer: one.w.outer, doing: one.kept.doing, held: live.sun?.id === id, loose: one.loose !== null }];
+    }),
     // V4c: each spiked world on the screen, its moons now and how far through its spike (the strip's drive clicks it to follow it).
     spikes: live.events.filter((e) => e.kind === 'spike').map((e) => {
       const planet = sky.systems[e.system]?.planets[e.planet];
@@ -495,7 +520,193 @@ export function heldRail(live: FatedLive, sky: FatedSky, count: number, drawn = 
 }
 
 /** Whether a body is held (the galaxy's own step then gets no pointer: the hand is on the body, not the camera). */
-export const fatedHeld = (live: FatedLive | undefined): boolean => live?.hold !== null && live?.hold !== undefined;
+export const fatedHeld = (live: FatedLive | undefined): boolean => live !== undefined && (live.hold !== null || live.sun !== null);
+
+// ---- V4b: the second suns ----
+
+/** Every wanderer ever put on a system: what a system was MADE with never has one, whoever left it there. */
+const WANDERERS = new WeakSet<Companion>();
+
+/** How fast a NOVA pushes one off (its distance from it, a second). */
+const BLOWN = 0.05;
+
+/** A system as it was made: its own list of suns again, or none at all. */
+function takeOff(one: WanderLive): void {
+  if (one.suns === null || one.system.companions !== one.suns) return;
+  if (one.made === undefined) delete one.system.companions;
+  else one.system.companions = one.made;
+  one.suns = null;
+}
+
+/** The wanderer of event `e` as this reader first meets it (null: its system is not there). */
+function newWander(e: FatedEvent, systems: readonly StarSystem[]): WanderLive | null {
+  const system = systems[e.system] as VariedSystem | undefined;
+  if (system === undefined) return null;
+  const own = system.companions?.filter((c) => !WANDERERS.has(c));
+  const made = own === undefined || own.length === system.companions?.length ? system.companions : own.length > 0 ? own : undefined;
+  const w = wanderOf(e, system, made ?? []);
+  const kept: WanderNow = { x: 0, y: 0, z: 0, light: 0, radius: 0, rail: 0, doing: 'comes' };
+  const sun = asCompanion(w, kept);
+  WANDERERS.add(sun);
+  return { w, system, made, suns: null, sun, now: null, kept, off: { x: 0, y: 0, z: 0 }, let: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, loose: null, how: Number.NaN };
+}
+
+/**
+ * Every wanderer where it is at this moment, put on its system as one of its suns; not there, or stopped: taken off. One in
+ * the hand is held off its way by `off`; a PASS near the WELL, or let go of, goes its own way (`loose`), in this copy only.
+ */
+function wanderStep(live: FatedLive, sky: FatedSky, last: number, opts: StepOpts): void {
+  const { s, minutes } = live;
+  // (One the list no longer plays: another CYCLE length caps it otherwise.)
+  for (const [id, one] of live.wanderers) if (!live.events.includes(one.w.event)) {
+    takeOff(one);
+    live.wanderers.delete(id);
+  }
+  for (const e of live.events) {
+    if (!isWanderer(e)) continue;
+    const t = wanderSeconds(e, s, minutes);
+    let one = live.wanderers.get(e.id);
+    if (one === undefined) {
+      if (!(t > 0) || live.stopped.has(e.id)) continue;
+      const made = newWander(e, sky.systems);
+      if (made === null) continue;
+      live.wanderers.set(e.id, (one = made));
+    } else if (one.system !== sky.systems[e.system] && sky.systems[e.system] !== undefined) {
+      // (Its system made anew under it: the old one left as it was made.)
+      takeOff(one);
+      one.system = sky.systems[e.system];
+    }
+    const { kept, off } = one;
+    const [x, y, z, there] = [kept.x, kept.y, kept.z, one.now !== null];
+    if (one.loose === null) {
+      one.now = live.stopped.has(e.id) ? null : wanderAt(one.w, t, kept);
+      if (live.sun?.id === e.id) sunHeld(live, sky, one, opts);
+      else if (off.x !== 0 || off.y !== 0 || off.z !== 0) {
+        [off.x, off.y, off.z] = [off.x * (1 - SETTLE), off.y * (1 - SETTLE), off.z * (1 - SETTLE)];
+        if (Math.hypot(off.x, off.y, off.z) < 1e-4 * one.w.near) [off.x, off.y, off.z] = [0, 0, 0];
+      }
+      if (one.now !== null) {
+        [kept.x, kept.y, kept.z] = [kept.x + off.x, kept.y + off.y, kept.z + off.z];
+        // Its first sun blown up (NOVA) as it goes by pushes it off, straight out.
+        if (e.kind === 'pass' && one.loose === null && one.how === WHOLE && sky.sb.how[e.system] !== WHOLE) letGo(live, one, { x: kept.x * BLOWN, y: kept.y * BLOWN, z: kept.z * BLOWN });
+        // The WELL pulls one passing by off its way, as it does a comet.
+        if (e.kind === 'pass' && one.loose === null && live.sun?.id !== e.id && sky.sb.well !== null) {
+          centreOf(sky.sb, one.system, e.system, centre);
+          const [wx, wy, wz] = [sky.sb.well.x - centre.x - kept.x, sky.sb.well.y - centre.y - kept.y, sky.sb.well.z - centre.z - kept.z];
+          const d = Math.hypot(wx, wy, wz) || 1;
+          if (d < WELL_REACH) letGo(live, one, { x: one.v.x + (wx / d) * one.w.near, y: one.v.y + (wy / d) * one.w.near, z: one.v.z + (wz / d) * one.w.near });
+        }
+      }
+    }
+    if (one.loose !== null) one.now = looseAt(one.loose, (s - one.loose.from) * Math.max(1, minutes) * 60, kept);
+    one.how = sky.sb.how[e.system];
+    const dt = (s - last) * Math.max(1, minutes) * 60;
+    if (there && one.now !== null && dt > 0) one.v = { x: (kept.x - x) / dt, y: (kept.y - y) / dt, z: (kept.z - z) / dt };
+    if (one.now === null) {
+      takeOff(one);
+      if (live.sun?.id === e.id) live.sun = null;
+      continue;
+    }
+    asCompanion(one.w, one.now, one.sun);
+    if (one.suns === null || one.system.companions !== one.suns) one.system.companions = one.suns = [...(one.made ?? []), one.sun];
+  }
+}
+
+/** This one goes its own way from here: stopped, in this reader's copy, for good. */
+function letGo(live: FatedLive, one: WanderLive, v: Vec): void {
+  one.loose = letLoose(one.w, one.kept, v, live.s);
+  one.let = one.off;
+  one.off = { x: 0, y: 0, z: 0 };
+  stop(live, one.w.event, STOPPED.stopped);
+}
+
+/** A sun in the hand held this many steps or more was taken, not clicked (a quarter of a second). */
+const SUN_HELD = 15;
+
+/**
+ * The sun in the hand (`one.kept` its own place at this moment): held out from its orbit as far as the hand is from its system's sun, in the
+ * plane it goes round in, heavily, and never nearer than its own place; one already sinking among the worlds stays where it
+ * was taken. Let go: a PASS goes its own way; a CAUGHT one does past LET_GO of its orbit (or taken as it sank), else back.
+ */
+function sunHeld(live: FatedLive, sky: FatedSky, one: WanderLive, opts: StepOpts): void {
+  const hold = live.sun;
+  const now = one.now;
+  if (hold === null) return;
+  if (now === null || !holdable(one)) {
+    live.sun = null;
+    return;
+  }
+  hold.steps += 1;
+  const { off, w } = one;
+  const own = Math.hypot(now.x, now.y, now.z) || 1;
+  const pointer = opts.pointer;
+  if (pointer === null || !pointer.down) {
+    live.sun = null;
+    const far = Math.hypot(now.x + off.x, now.y + off.y, now.z + off.z) / own;
+    if (hold.steps < SUN_HELD || (w.event.kind === 'caught' && now.doing !== 'sinks' && far < LET_GO)) return;
+    [now.x, now.y, now.z] = [now.x + off.x, now.y + off.y, now.z + off.z];
+    letGo(live, one, one.v);
+    return;
+  }
+  if (now.doing === 'sinks') {
+    // (`v` is its speed: held still, what it would have moved is taken back.)
+    const at = one.sun.orbit;
+    [off.x, off.y, off.z] = [at.px * at.a - now.x, at.py * at.a - now.y, at.pz * at.a - now.z];
+    return;
+  }
+  const k = w.event.system;
+  centreOf(sky.sb, one.system, k, centre);
+  [at.x, at.y, at.z] = [centre.x + now.x, centre.y + now.y, centre.z + now.z];
+  sky.frame?.(at, k);
+  sky.frame?.(centre, k);
+  const drawn = Math.hypot(at.x - centre.x, at.y - centre.y, at.z - centre.z);
+  const c = opts.camera;
+  underScreen(c, opts.w, opts.h, pointer.x, pointer.y, 1, hand);
+  const [dx, dy, dz] = [hand.x - c.x, hand.y - c.y, hand.z - c.z];
+  const [nx, ny, nz] = [w.p.y * w.q.z - w.p.z * w.q.y, w.p.z * w.q.x - w.p.x * w.q.z, w.p.x * w.q.y - w.p.y * w.q.x];
+  const facing = dx * nx + dy * ny + dz * nz;
+  const t = Math.abs(facing) > 1e-6 ? ((centre.x - c.x) * nx + (centre.y - c.y) * ny + (centre.z - c.z) * nz) / facing : 0;
+  const reach = t > 0 ? Math.hypot(c.x + dx * t - centre.x, c.y + dy * t - centre.y, c.z + dz * t - centre.z) : drawn;
+  const want = Math.min(PULLED_MOST, Math.max(1, reach / Math.max(1e-9, drawn))) - 1;
+  [off.x, off.y, off.z] = [off.x + (now.x * want - off.x) * HOLD.world, off.y + (now.y * want - off.y) * HOLD.world, off.z + (now.z * want - off.z) * HOLD.world];
+}
+
+/** Whether this one can still be stopped: there, seen, and not yet settled as a close pair (as a world that has fallen in cannot be). */
+const holdable = (one: WanderLive): boolean => one.now !== null && one.loose === null && one.now.doing !== 'pair';
+
+/** A press at (`x`, `y`) on a second sun takes hold of it: true when it did. (`fatedPress`'s own rule, and its reach.) */
+function sunPress(live: FatedLive, sky: FatedSky, x: number, y: number, camera: Camera, w: number, h: number): boolean {
+  let gap = Infinity;
+  for (const [id, one] of live.wanderers) {
+    const k = one.w.event.system;
+    if (!holdable(one) || one.kept.light < SEEN_FROM || sky.sb.how[k] !== WHOLE) continue;
+    centreOf(sky.sb, one.system, k, at);
+    [at.x, at.y, at.z] = [at.x + one.kept.x, at.y + one.kept.y, at.z + one.kept.z];
+    sky.frame?.(at, k);
+    project(camera, at.x, at.y, at.z, w, h, where);
+    if (where.depth <= 0) continue;
+    const d = Math.hypot(where.sx - x, where.sy - y);
+    if (d < Math.max(5, (one.kept.radius * camera.focal) / where.depth + 2) && d < gap) [live.sun, gap] = [{ id, steps: 0 }, d];
+  }
+  return gap < Infinity;
+}
+/** One fainter than this is not there to be taken yet. */
+const SEEN_FROM = 0.25;
+
+/**
+ * The second sun of event `id` in the galaxy now, as a loose body of its system; null when it is not there. `flight`: for a
+ * mark's flight (`crash-go.ts`), which keeps it in view: less what the hand has moved it by, so the camera holds still while
+ * it is held (else the view backs away as it is pulled, and the hand is farther out again).
+ */
+export function wandererAt(live: FatedLive, sky: FatedSky, id: string, flight = false): Free | null {
+  const one = live.wanderers.get(id);
+  if (one === undefined || one.now === null) return null;
+  const k = one.w.event.system;
+  centreOf(sky.sb, one.system, k, centre);
+  const by = one.loose === null ? one.off : one.let;
+  const less = flight ? 1 : 0;
+  return { kind: PLANET, x: centre.x + one.kept.x - by.x * less, y: centre.y + one.kept.y - by.y * less, z: centre.z + one.kept.z - by.z * less, vx: 0, vy: 0, vz: 0, m: 0, r: one.kept.radius, tone: 0, heat: one.w.heat, lx: 0, ly: 0, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0, of: k << 4 };
+}
 
 // ---- F3: the comets ----
 
@@ -681,8 +892,8 @@ function strikeMoon(sky: FatedSky, g: Guided, opts: StepOpts): void {
 
 // ---- F2: the marks ----
 
-/** A FATED mark: its event, where it is now (on its target as it moves; a world gone, its sun), real seconds until it (past: negative), and how this reader stopped it (-1: not). */
-export type FatedMark = { event: FatedEvent; x: number; y: number; z: number; left: number; stopped: number };
+/** A FATED mark: its event, where it is now (on its target as it moves; a world gone, its sun), real seconds until it (past: negative), and how this reader stopped it (-1: not); V4b, a second sun that is there now: what it is doing in words, and real seconds until it is gone; `there`: it is there, stopped or not. */
+export type FatedMark = { event: FatedEvent; x: number; y: number; z: number; left: number; stopped: number; now?: { words: string; ends: number }; there: boolean };
 
 /** How much of a crash each is (X7's weight; a lasting change counts 0.3 more): a comet 0.3 (0.45 fast), a ring 0.6, a fall 0.8. */
 export const fatedWeight = (e: FatedEvent): number => (e.kind === 'comet' ? 0.3 + (e.fast ? 0.15 : 0) : e.kind === 'ring' ? 0.6 : 0.8);
@@ -722,11 +933,18 @@ export function fatedMarks(live: FatedLive, sky: FatedSky, s: number, minutes: n
   const behind = live.events.filter((e) => e.at <= s);
   const chosen = behind.slice(Math.max(0, behind.length - MARKS_PAST)).filter((e) => !live.struck.has(e.id));
   if (red) for (const e of live.events) if (e.at > s && e.at - s <= ahead && !live.stopped.has(e.id)) chosen.push(e);
+  // (V4b: a second sun that is there keeps its mark however many crashes have come since.)
+  for (const one of live.wanderers.values()) if (one.now !== null && !chosen.includes(one.w.event)) chosen.push(one.w.event);
   for (const e of chosen) {
     const system = sky.systems[e.system];
     if (system === undefined) continue;
     if (targetOf(sky, e, target) < 0) centreOf(sky.sb, system, e.system, target);
-    out.push({ event: e, x: target.x, y: target.y, z: target.z, left: (e.at - s) * minutes * 60, stopped: live.stopped.get(e.id) ?? -1 });
+    // V4b: a second sun's mark is on it while it is there (on its system before and after).
+    const sun = isWanderer(e) ? wandererAt(live, sky, e.id) : null;
+    if (sun !== null) [target.x, target.y, target.z] = [sun.x, sun.y, sun.z];
+    const one = sun === null || live.stopped.has(e.id) ? undefined : live.wanderers.get(e.id);
+    const t = wanderSeconds(e, s, minutes);
+    out.push({ event: e, x: target.x, y: target.y, z: target.z, left: (e.at - s) * minutes * 60, stopped: live.stopped.get(e.id) ?? -1, there: sun !== null, ...(one === undefined ? {} : { now: { words: wanderWords(one.w, t), ends: wanderEnds(one.w) - t } }) });
   }
   return out;
 }

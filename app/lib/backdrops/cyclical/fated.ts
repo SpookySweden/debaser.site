@@ -78,7 +78,7 @@ export const SINK_MINUTES: Readonly<Record<'ring' | 'fall', number>> = { ring: 5
 export const MOON_FLOOR = 1.6;
 
 /**
- * V4a: each kind off until it is played: PASS and CAUGHT by V4b (CYCLICAL), SPIKE by V4c (CROWD ONE; on: `spike-play.ts`). The slots are always
+ * V4a: each kind has its own switch, on once it is played: PASS and CAUGHT by V4b (`wander-play.ts`), SPIKE by V4c (`spike-play.ts`). The slots are always
  * worked out for all three, and a kind that is off gives its slots back to the old kinds, so turning one on never moves
  * another's slots (V4b and V4c land in either order). All off, every list is the one it always was, to the bit.
  */
