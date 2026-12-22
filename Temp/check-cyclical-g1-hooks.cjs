@@ -13,6 +13,7 @@
  *   4. THE RULER: the RULER's width is the gear off's, between suns (light-years by the galaxy) and arrived (AU by the system);
  *   5. A CRASH FLIGHT: a mark clicked on a crash with a free body in it holds that system's ruler (attended) from the start, and
  *      any other key lets it go; one of two suns stays in the galaxy's numbers. With the gear off the ruler never changes.
+ *   6. FATED's frame, and 7. A CRASH'S MARK (2026-12-22, TRUE BODIES): the mark of a crash beside a world is over where the picture draws that place.
  * G1_HOOKS_LIB names a planted copy of app/lib (Temp/cyclical/g1/mutate-g1.cjs).
  */
 const assert = require('node:assert/strict');
@@ -265,6 +266,12 @@ for (const p of [0, 0.5]) {
   say(`ruler at ${p}: off ${JSON.stringify(r0)}; on ${JSON.stringify(r1)}`);
   ok(r0.scale === r1.scale && Number.isFinite(r0.ly) && Math.abs(r1.ly / r0.ly - 1) < 0.01, `4. THE RULER at scale ${r0.scale}: ${r1.ly} LY, the gear off's ${r0.ly}`);
 }
+{
+  // (TRUE BODIES, 2026-12-22: and it agrees with the orbits it is laid over: at the system's own view it is the view's width in AU as the system's own numbers have them.)
+  const across = ruler(true, 0).ly * 63_241;
+  const reach = state.galaxy.systems[K0].reach * 0.25;
+  ok(across > reach && across < reach * 12, `4. THE RULER agrees with the orbits (the view ${across.toFixed(1)} AU across, the system ${reach.toFixed(1)} AU each way)`);
+}
 
 /* ------------------------------------------------------------------ 5. a crash flight */
 /** `held`: a system someone else (EDIT) attends to before the flight. */
@@ -369,6 +376,29 @@ ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of 
   ok(f1.of === K0 && f1.own < 1e-9 && f1.out > 10, `6. and a point of the ruler's own system is where the picture draws it, widened (${f1.out.toFixed(1)} times as far from its sun; off by ${f1.own})`);
   ok(fn.of === K0 && fn.geared === true && fn.stayed < 1e-9 && fn.own < 1e-9, `6. with the true width off it stays as it is (${fn.stayed}, ${fn.own})`);
   ok(f0.moved === 0 && f0.off === 0, `6. GEAR OFF: FATED's frame moves nothing (${f0.off})`);
+}
+
+/* ------------------------------------------------------------------ 7. a crash's mark */
+{
+  SR.trueSun(true);
+  SR.trueMoons(true);
+  const galaxy = visitAt(true, K0, 0, 'system');
+  state.crashes = 'all';
+  const home = sunOf(galaxy, K0);
+  const last = galaxy.systems[K0].planets.length - 1;
+  const orbit = U.placeOnOrbit(galaxy.systems[K0].planets[last], ST.simTime(galaxy), { x: 0, y: 0, z: 0 });
+  const met = { x: home.x + orbit.x, y: home.y + orbit.y, z: home.z + orbit.z };
+  const body = PW.addFree(galaxy.sb, PW.PLANET, met, { x: 0, y: 0, z: 0 }, 1e-9, 0.1, 0.4, 0);
+  ok(typeof galaxy.sb.onCrash === 'function', '7. (the galaxy writes its crashes down)');
+  galaxy.sb.onCrash({ t: ST.simTime(galaxy), ...met, a: { kind: PW.PLANET, m: 1e-3, body: null, system: K0, planet: last }, b: { kind: PW.PLANET, m: 1e-9, body, system: -1, planet: -1 }, fast: true, outcome: 'shattered', lumps: [] });
+  const marks = engine.marks(state, v, env)?.marks ?? [];
+  const world = ST.planetPlace(galaxy, K0, last, { x: 0, y: 0, z: 0 });
+  const drawn = U.project(galaxy.camera, world.x, world.y, world.z, galaxy.w, galaxy.h, { sx: 0, sy: 0, depth: 0 });
+  const compact = U.project(galaxy.camera, met.x, met.y, met.z, galaxy.w, galaxy.h, { sx: 0, sy: 0, depth: 0 });
+  const mark = marks.find((m) => !m.soon && m.key.startsWith('c'));
+  say(`crash mark: ${JSON.stringify(marks.map((m) => [m.key, m.x, m.y]))}; drawn ${JSON.stringify(drawn)}; compact ${JSON.stringify(compact)}`);
+  ok(Math.hypot(drawn.sx - compact.sx, drawn.sy - compact.sy) > 10, '7. (the world is drawn well away from its compact place)');
+  ok(mark !== undefined && Math.hypot(mark.x - drawn.sx, mark.y - drawn.sy) < 1, `7. A CRASH'S MARK is over the world it struck, where it is drawn (${mark?.x}, ${mark?.y}; the world at ${drawn.sx.toFixed(2)}, ${drawn.sy.toFixed(2)})`);
 }
 
 SR.gearStars(false);
