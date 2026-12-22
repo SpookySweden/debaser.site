@@ -727,3 +727,11 @@ the first try.
   heavy overflow to the business API key, via `scripts/claude-route/` (`claude-pro`, `claude-local`, `claude-or`,
   `claude-api`). Rules: `.claude/rules/core.md`, "Token routing"; the launchers in full, the Lane 2 how-to and SERVER's
   local-state map: `.claude/lane2-playbook.md`.
+
+## Reading Luke (2026-12-22)
+The short rule is in `.claude/rules/core.md`; this is the whole of it.
+- His words: "interpret my goal and what im trying to achieive from what im saying, and work with me on the greater goal because its huge" (2026-12-22); "consider with each prompt what im trying to achieve, and work with me" (2026-12-16).
+- Before planning or briefing, work out what he is trying to achieve, every other place the same thing is true, and the one rule behind his examples. Say it back in a line or two first, so a wrong reading is caught early.
+- Carry the greater goal between requests, tell him when a request works against it, and suggest what would serve it better.
+- The greater goal as understood so far: `I:\DEBASER\sessions\GOAL.md` (private: never in the repo, a cloud lane or a free model). When he corrects it, change it the same turn.
+- Keep his words and the coordinator's opinions apart: an opinion is offered to him as one, and never put in a brief as his wish.
