@@ -48,6 +48,10 @@ const PLANTS = {
   'stopped-comes-back': [LIVE, 'one.now = live.stopped.has(e.id) ? null : wanderAt(one.w, t, kept);', 'one.now = wanderAt(one.w, t, kept);'],
   'stopped-after-a-reload': [LIVE, 'if (!(t > 0) || live.stopped.has(e.id)) continue;\n      const made', 'if (!(t > 0)) continue;\n      live.stopped.delete(e.id);\n      const made'],
   'let-go-inwards': [WANDER, 'const more = Math.max(outwards, w.near * LOOSE_SPEED) - outwards;', 'const more = 0;'],
+  'nova-does-nothing': [LIVE, 'one.how === WHOLE && sky.sb.how[e.system] !== WHOLE', 'false'],
+  'mark-lost-in-the-crowd': [LIVE, 'if (one.now !== null && !chosen.includes(one.w.event)) chosen.push(one.w.event);', ';'],
+  'camera-fights-the-hand': [LIVE, 'const less = flight ? 1 : 0;', 'const less = 0;'],
+  'mark-not-red-while-there': [HOOK, 'soon: on || m.left > 0', 'soon: m.left > 0'],
   'cannot-be-held': [LIVE, 'if (best === null) return sunPress(live, sky, x, y, camera, w, h);', 'if (best === null) return false;'],
   'well-does-nothing': [LIVE, 'if (d < WELL_REACH) letGo(', 'if (d < 0) letGo('],
   'dropped-by-the-cap-stays-on': [LIVE, '    takeOff(one);\n    live.wanderers.delete(id);', '    live.wanderers.delete(id);'],
@@ -425,7 +429,15 @@ function hold(a, from, out, steps, kept) {
     if (!w.off()) least = Math.min(least, dist(w.place()) / PASS.w.near);
   }
   assert.ok(w.live.stopped.has(PASS.e.id) && least >= 1 - 1e-9 && w.off(), '7: the WELL pulls a PASS off its way, never in among the worlds, and it goes');
-  ok(true, '7: a PASS taken hold of, or pulled by the WELL, goes its own way in this copy only and stays stopped');
+  // Its first sun blown up beside it.
+  const b = reader(PASS.g, PASS.e);
+  for (let t = 60; t < 70; t += 0.25) b.at(t);
+  P.nova(b.sb, b.systems[PASS.e.system], PASS.e.system, 8, 0, RANDOM);
+  b.at(70.25);
+  const from = dist(b.place());
+  b.at(80);
+  assert.ok(b.live.stopped.has(PASS.e.id) && dist(b.place()) > from, '7: a NOVA of its first sun pushes a PASS off, outwards');
+  ok(true, '7: a PASS taken hold of, pulled by the WELL or pushed by a NOVA, goes its own way in this copy only and stays stopped');
 }
 {
   // One sinking, taken over the worlds: let go it leaves over them.
@@ -470,6 +482,7 @@ function hold(a, from, out, steps, kept) {
     const next = reader(a.g, a.e, store(), r.systems);
     const fresh = reader(a.g, a.e);
     assert.equal(json(next.at(120)), json(fresh.at(120)), '8: one left on a system changes nobody\'s sun');
+    // (The list reads no companions as it is dealt today: this holds it to that.)
     Object.assign(F.BRIEF, { pass: true, caught: true, spike: true });
     assert.equal(json(F.fatedOf(a.g.seed, a.g.n, a.g.kind, r.systems, BURNING)), json(F.fatedOf(a.g.seed, a.g.n, a.g.kind, a.g.systems, BURNING)), '8: nor anybody\'s list');
     Object.assign(F.BRIEF, shipped);
@@ -612,6 +625,23 @@ function hold(a, from, out, steps, kept) {
   const full = seen.filter(([, l]) => l > 0.98).map(([, , c]) => c);
   const mean = (list) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
   assert.ok(early.length > 0 && full.length > 0 && mean(early) < 0.45 * mean(full), `11: a cell that switches on: ${mean(early).toFixed(0)} in its first seconds, ${mean(full).toFixed(0)} when it is whole`);
+  // Its mark as the page has it: kept, red, whatever has come since, and named for the flight.
+  const markOf = () => H.fatedCandidates(state.galaxy, 0, 1, 1e9).find((c) => c.key === `fated:${e.id}`);
+  let mark = markOf();
+  assert.ok(mark !== undefined && mark.soon && mark.who[0] === GOES.WANDER_KEY + e.id && mark.t > 0, '11: its mark is red while it is there, and names it');
+  live.events.unshift(...Array.from({ length: 9 }, (_, i) => ({ ...e, kind: 'comet', id: `x.0.${900 + i}`, at: live.s - 1e-6 })));
+  live.events.sort((a, b) => a.at - b.at);
+  assert.ok(markOf() !== undefined, '11: nine crashes later it still has its mark');
+  live.events = live.events.filter((x) => !x.id.startsWith('x.'));
+  // Held out from its orbit: the flight's place for it does not move with the hand.
+  const own = GOES.bodyAt(state.galaxy.sb, state.galaxy.systems, mark.who[0]);
+  live.wanderers.get(e.id).off = { x: 5, y: 0, z: 0 };
+  stepAt(state, 75);
+  const held = GOES.bodyAt(state.galaxy.sb, state.galaxy.systems, mark.who[0]);
+  assert.ok(own !== null && Math.hypot(held.x - own.x, held.y - own.y, held.z - own.z) < 0.5, '11: the flight holds still while the hand moves it');
+  stepAt(state, e.minutes * 60 + 200);
+  mark = markOf();
+  assert.ok(mark === undefined || (!mark.soon && !mark.who[0].startsWith(GOES.WANDER_KEY)), '11: gone, its mark is a past one');
   // Two readers in the whole galaxy: one from the start, one come in later.
   stepAt(state, 400);
   const late = into(e.at + 395 / 3600);

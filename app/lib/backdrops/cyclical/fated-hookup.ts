@@ -34,7 +34,7 @@ const KNOBS = new WeakMap<StarState, { orbits: number; glow: number }>();
 WANDER_AT.of = (sb, id) => {
   const galaxy = GALAXY_OF.get(sb);
   const live = galaxy === undefined ? undefined : FATED_OF.get(galaxy);
-  return galaxy === undefined || live === undefined ? null : wandererAt(live, fatedSky(galaxy), id);
+  return galaxy === undefined || live === undefined ? null : wandererAt(live, fatedSky(galaxy), id, true);
 };
 /** The fate last written onto a set of systems (one HOME's universe is every HOME's). */
 const WRITTEN = new WeakMap<object, FatedLive>();
@@ -232,10 +232,10 @@ export function fatedCandidates(galaxy: StarState, now: number, rate: number, re
     // A comet flying on its path is named by its loose body's key, twice, so X3's flight follows the comet itself in, held
     // still on the screen (Luke's (b), 2026-12-12; midway to its sun it swung round the screen as it came).
     const comet = fatedCometKey(live, e.id);
-    // V4b: a second sun that is there is still going on: its mark stays red till it goes, and the flight to it keeps both suns in view till then.
+    // V4b: a second sun that is there is still going on: its mark stays red till it goes, and the flight to it keeps both suns in view till then (or till it has been let go of: a moment more, then the camera glides back).
     const on = m.now !== undefined;
     const until = on ? Math.min(STAYS_S, Math.max(0, m.now!.ends - AFTER_S)) : m.left;
-    out.push({ key, soon: on || m.left > 0, weight: fatedMarkWeight(e, on || m.left > 0), x: m.x, y: m.y, z: m.z, system: e.system, who: on ? [WANDER_KEY + e.id, systemKey(e.system)] : comet === null ? [key, systemKey(e.system)] : [comet, comet], made: [], t: now + until * rate, words: ['FATED', targetWords(e, sky.systems)], fast: e.fast, outcome: e.kind === 'comet' ? (e.planet < 0 ? 'swallowed' : e.fast ? 'shattered' : 'merged') : e.kind === 'ring' ? 'shattered' : 'swallowed', n: 0 });
+    out.push({ key, soon: on || m.left > 0, weight: fatedMarkWeight(e, on || m.left > 0), x: m.x, y: m.y, z: m.z, system: e.system, who: m.there ? [WANDER_KEY + e.id, systemKey(e.system)] : comet === null ? [key, systemKey(e.system)] : [comet, comet], made: [], t: now + until * rate, words: ['FATED', targetWords(e, sky.systems)], fast: e.fast, outcome: e.kind === 'comet' ? (e.planet < 0 ? 'swallowed' : e.fast ? 'shattered' : 'merged') : e.kind === 'ring' ? 'shattered' : 'swallowed', n: 0 });
   }
   return out;
 }

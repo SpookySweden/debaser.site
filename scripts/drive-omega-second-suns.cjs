@@ -1,0 +1,264 @@
+#!/usr/bin/env node
+/**
+ * SECOND SUNS (docs/lanes/second-suns/BRIEF.md) in a real browser on mock data, in ordinary galaxies (never HOME): the galaxies of the
+ * page's own cycle are looked through here with the engine's own code, one with a PASS and one with a CAUGHT sun chosen, and for each a
+ * page opened just before its moment: the wheel in to the galaxy, its red mark hovered and clicked, then
+ *   PASS: the camera goes to its system and keeps both suns in the picture through the whole of its three minutes, brightening
+ *   from nothing and gone at the end;
+ *   CAUGHT: once it is on its orbit, its words; taken hold of and pulled out, and let go: it leaves, and is stopped; the page loaded
+ *   again, it is still stopped.
+ * A picture at each. Nothing reaches the live database.
+ *
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-second-suns.cjs [--built]
+ *
+ * Needs them dealt in the build it drives (`fated.ts`'s BRIEF.pass and .caught on).
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { chromium } = require('playwright-core');
+const { findChrome } = require('./browser.cjs');
+
+const ROOT = path.join(__dirname, '..');
+const OUT = path.join(ROOT, 'Temp', 'omega-second-suns-drive-out');
+const SHOTS = path.join(ROOT, 'Temp', 'browse', 'omega-second-suns');
+const at = process.argv.indexOf('--base');
+if (at < 0) {
+  console.error('drive-omega-second-suns: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-second-suns.cjs`');
+  process.exit(2);
+}
+const BASE = process.argv[at + 1];
+setTimeout(() => {
+  console.error('drive-omega-second-suns: stopped at its 20-minute limit');
+  process.exit(3);
+}, 20 * 60_000).unref();
+fs.mkdirSync(SHOTS, { recursive: true });
+execFileSync(process.execPath, [path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), 'app/lib/backdrops/cyclical/dive.ts', 'app/lib/backdrops/cyclical/def.ts', 'app/lib/backdrops/engine.ts',
+  '--outDir', OUT, '--rootDir', 'app/lib', '--module', 'commonjs', '--target', 'es2020', '--lib', 'es2023,dom,dom.iterable', '--skipLibCheck', '--strict', '--types', 'node'], { cwd: ROOT, stdio: 'inherit' });
+const mod = (file) => require(path.join(OUT, 'backdrops', 'cyclical', `${file}.js`));
+const [S, C, D, G, F, H, W] = ['sim', 'cycle', 'dive', 'galaxies', 'fated', 'fated-hookup', 'wander-play'].map(mod);
+const { CYCLICAL_DEF } = mod('def');
+const K = require(path.join(OUT, 'backdrops', 'knobs.js'));
+if (!F.BRIEF.pass || !F.BRIEF.caught) {
+  console.error("drive-omega-second-suns: the build has them off (fated.ts's BRIEF)");
+  process.exit(2);
+}
+const VALUES = { ...CYCLICAL_DEF.defaults, detail: 'high' };
+const [WIDE, TALL, CYCLE_MS] = [1920, 1080, 60 * 60_000];
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const shiftClock = (by) => {
+  const real = Date.now.bind(Date);
+  Date.now = () => real() + by;
+};
+let clockBy = 0;
+S.CYCLICAL_CLOCK.now = () => Date.now() + clockBy;
+let bad = 0;
+const say = (right, text) => {
+  if (!right) bad += 1;
+  console.log(`  ${right ? 'ok  ' : 'BAD '} ${text}`);
+};
+
+/** The galaxy of dot `dot` gone into at `ms`, as the page makes it; null when it cannot be. */
+function into(ms, dot) {
+  clockBy = ms - Date.now();
+  const env = { w: 228, h: 128, pointer: null, solids: [], random: Math.random, ground: 0 };
+  const v = K.parseValues(CYCLICAL_DEF, { ...VALUES, twinkle: 0, crowd: 0 });
+  const state = D.omegaEngine.init(env, v);
+  D.omegaEngine.step(state, v, env);
+  const { matter } = state.cosmos.cycle;
+  if (dot < 0) return { matter, state };
+  if (state.cosmos.rails.matterIn[dot] === 1) return null;
+  const seed = G.galaxySeed(state.cosmos.u, state.cosmos.n, matter, dot);
+  if (seed === G.HOME_SEED) return null;
+  D.dive(state, dot, v, env);
+  for (let k = 0; k < 900 && state.rung !== 'galaxy'; k += 1) D.omegaEngine.step(state, v, env);
+  D.omegaEngine.step(state, v, env);
+  const live = state.rung === 'galaxy' ? H.FATED_OF.get(state.galaxy) : undefined;
+  return live === undefined ? null : { live, galaxy: state.galaxy, seed };
+}
+const n = C.cycleAt(Date.now(), 60).n + 1;
+const momentOf = (e) => C.CYCLE_EPOCH + (n + e.at) * CYCLE_MS;
+
+/** An event of `kind` in an ordinary galaxy that can be gone into just before it, at a living sun. */
+function choose(kind) {
+  const ms = C.CYCLE_EPOCH + (n + 0.45) * CYCLE_MS;
+  const { matter } = into(ms, -1);
+  for (let dot = 0; dot < Math.min(matter.n, 400); dot += 1) {
+    const g = into(ms, dot);
+    const e = g?.live.events.find((x) => x.kind === kind && g.galaxy.sb.how[x.system] === 0 && (x.at + (x.minutes ?? 0) / 60) < Math.min(0.97, g.live.lives[1]) && (kind === 'pass' || x.minutes > 9));
+    if (e === undefined || into(momentOf(e) - 70_000, dot) === null) continue;
+    const system = g.galaxy.systems[e.system];
+    return { dot, e, target: F.targetWords(e, g.galaxy.systems), w: W.wanderOf(e, system, system.companions) };
+  }
+  return null;
+}
+
+async function drive(browser, kind) {
+  const pick = choose(kind);
+  if (pick === null) return say(false, `${kind}: none in the galaxies looked through`);
+  const { e, dot } = pick;
+  const moment = momentOf(e);
+  console.log(`\n${kind.toUpperCase()}: dot ${dot}, cycle ${n}, ${(e.at * 60).toFixed(1)} minutes in, ${pick.target}, ${e.minutes.toFixed(1)} minutes, ${pick.w.end}`);
+  const context = await browser.newContext({ viewport: { width: WIDE, height: TALL } });
+  await context.addInitScript(() => {
+    localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+    localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high' }));
+  });
+  await context.addInitScript(() => {
+    window.__drawn = 0;
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message', (event) => {
+          if (event.data?.type === 'drawn') window.__drawn += 1;
+        });
+      }
+    };
+  });
+  await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+  const errors = [];
+  /** A page with its clock `lead` ms before the moment, gone into the galaxy by the wheel. */
+  const enter = async (lead) => {
+    clockBy = moment - lead - Date.now();
+    const page = await context.newPage();
+    await page.addInitScript(shiftClock, clockBy);
+    page.on('pageerror', (error) => errors.push(String(error)));
+    page.on('worker', (worker) => worker.evaluate(shiftClock, clockBy).then(() => worker.evaluate(() => void (globalThis.__debaserFatedSeen = {}))).catch(() => {}));
+    await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
+    await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
+    await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
+    await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
+    const cell = Number(await page.evaluate(() => document.querySelector('.backdrop-canvas')?.dataset.cell)) || 3;
+    const env = { w: Math.ceil(WIDE / cell), h: Math.ceil(TALL / cell), pointer: null, solids: [], random: Math.random };
+    await page.mouse.move(WIDE / 2, TALL / 2);
+    await sleep(3000);
+    const words = () => page.evaluate(() => ['title', 'galaxy', 'where'].map((x) => document.querySelector(`[data-cyclical-${x}]`)?.textContent).filter(Boolean).join(' | '));
+    const inside = async () => (await words()).split(' | ')[0].split(' · ').pop() !== 'COSMOS';
+    // (The copy here rolls with the page's, so the pointer is on the dot whichever way the web is rolled.)
+    const cosmos = S.cyclicalEngine.init(env, VALUES);
+    const roll = async () => {
+      S.cyclicalEngine.step(cosmos, VALUES, env);
+      cosmos.root.cam = { ...cosmos.root.camTo };
+      const p = S.dotAt(cosmos, dot, env);
+      await page.mouse.move(p.x * cell, p.y * cell);
+      const was = await page.evaluate(() => window.__drawn);
+      await page.waitForFunction((k) => window.__drawn >= k + 3, was, { polling: 30, timeout: 10000 });
+      await page.mouse.wheel(0, -100);
+      S.cyclicalEngine.action(cosmos, 'wheel-in', VALUES, { ...env, pointer: { ...p, down: false } });
+      await sleep(60);
+    };
+    while (cosmos.root.camTo.z < S.ZOOM.most * 0.999) await roll();
+    for (let k = 0; k < 4 && !(await inside()); k += 1) {
+      await roll();
+      await sleep(2200);
+    }
+    const seen = async () => {
+      for (const worker of page.workers()) {
+        const value = await worker.evaluate(() => globalThis.__debaserFatedSeen ?? null).catch(() => null);
+        if (value?.list !== undefined) return value;
+      }
+      return null;
+    };
+    say((await inside()) && (await seen())?.list.some((x) => x.id === e.id), `into its galaxy, and the page's own list has it (${await words()})`);
+    return { page, cell, seen, since: () => (Date.now() + clockBy - moment) / 1000 };
+  };
+  let shots = 0;
+  const shot = async (view, name) => {
+    const file = path.join(SHOTS, `${kind}-${(shots += 1)}-${name}.png`);
+    await view.page.screenshot({ path: file });
+    console.log(`       picture: ${path.basename(file)} (${view.since().toFixed(0)} s after its moment)`);
+  };
+  /** Its mark among those shown, found by its words, and clicked. */
+  const mark = async (view) => {
+    for (const handle of await view.page.$$('[data-crash-mark]')) {
+      const box = await handle.boundingBox();
+      if (box === null) continue;
+      await view.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await sleep(250);
+      const said = await view.page.evaluate(() => document.querySelector('[data-crash-words]')?.textContent ?? '');
+      if (said.includes('SECOND SUN') || said.includes('CAUGHT ') || said.includes('PASSING NOW')) if (said.includes(pick.target)) return { box, said: said.replace(/\n/g, ' / ') };
+    }
+    return null;
+  };
+  const sunOf = async (view) => (await view.seen())?.suns?.find((x) => x.id === e.id) ?? null;
+  const inView = (sun, view) => sun !== null && sun.at !== null && sun.at.x > 0 && sun.at.x < WIDE / view.cell && sun.at.y > 0 && sun.at.y < TALL / view.cell;
+  const until = async (view, sec) => {
+    while (view.since() < sec) await sleep(100);
+  };
+  const view = await enter(kind === 'pass' ? 75_000 : -150_000);
+  const found = await mark(view);
+  say(found !== null, `its mark: ${found?.said ?? 'none found'}`);
+  if (found !== null) await view.page.mouse.click(found.box.x + found.box.width / 2, found.box.y + found.box.height / 2);
+  await view.page.mouse.move(40, TALL - 40);
+  if (kind === 'pass') {
+    say(view.since() < 0, `the mark was there before it came (${(-view.since()).toFixed(0)} s)`);
+    let [last, step, kept, looks] = [0, 0, 0, 0];
+    const at2 = [15, 40, 90, 140, 170];
+    while (view.since() < 176) {
+      const sun = await sunOf(view);
+      if (sun !== null) {
+        step = Math.max(step, Math.abs(sun.light - last));
+        last = sun.light;
+        if (view.since() > 12) [looks, kept] = [looks + 1, kept + (inView(sun, view) ? 1 : 0)];
+      }
+      if (at2.length > 0 && view.since() > at2[0]) await shot(view, `at-${at2.shift()}`);
+      await sleep(250);
+    }
+    say(step > 0 && step < 0.12, `it brightens and fades, never switched on (${step.toFixed(3)} at most between two looks)`);
+    say(looks > 50 && kept >= looks * 0.98, `the view from its mark keeps it in the picture through the whole of it (${kept} of ${looks} looks)`);
+    await until(view, 186);
+    say((await sunOf(view)) === null, 'and it is gone after its three minutes');
+    await shot(view, 'after');
+  } else {
+    await sleep(4000);
+    const again = await mark(view);
+    say(/CAUGHT \d+ MIN AGO · (LEAVES|SINKS) IN \d+|IT STAYS/.test(again?.said ?? ''), `its words: ${again?.said}`);
+    await shot(view, 'held-by-its-sun');
+    const sun = await sunOf(view);
+    say(inView(sun, view), `the view from its mark has it (${JSON.stringify(sun?.at)})`);
+    if (inView(sun, view)) {
+      const [x, y] = [sun.at.x * view.cell, sun.at.y * view.cell];
+      const [mx, my] = [x - WIDE / 2, y - TALL / 2];
+      const far = Math.hypot(mx, my) || 1;
+      await view.page.mouse.move(x, y);
+      await view.page.mouse.down();
+      await sleep(300);
+      say((await sunOf(view))?.held === true, 'a press takes hold of it');
+      for (let k = 1; k <= 20; k += 1) {
+        await view.page.mouse.move(x + (mx / far) * 12 * k, y + (my / far) * 12 * k);
+        await sleep(60);
+      }
+      await sleep(1500);
+      const pulled = await sunOf(view);
+      say(pulled !== null && pulled.far > 1.1, `it follows the hand out (${pulled?.far.toFixed(2)} of its orbit)`);
+      await shot(view, 'pulled-out');
+      await view.page.mouse.up();
+      await sleep(1500);
+      const gone = await view.seen();
+      say(gone.stopped.some(([id]) => id === e.id), 'let go outside its orbit, it is stopped');
+      await shot(view, 'leaving');
+      await sleep(92_000);
+      say((await sunOf(view)) === null, 'and it has left');
+      await view.page.close();
+      const later = await enter(-(view.since() * 1000 + 15_000));
+      await sleep(2500);
+      const kept = await later.seen();
+      say(kept.stopped.some(([id]) => id === e.id) && !kept.suns.some((s) => s.id === e.id), 'the page loaded again, it is still stopped and not there');
+      await shot(later, 'after-a-reload');
+    }
+  }
+  say(errors.length === 0, `no errors on the page${errors.length > 0 ? `: ${errors.join(' | ')}` : ''}`);
+  await context.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run', '--hide-scrollbars', '--use-angle=swiftshader'] });
+  try {
+    for (const kind of ['pass', 'caught']) await drive(browser, kind).catch((error) => say(false, `${kind}: stopped: ${error?.message ?? error}`));
+  } finally {
+    await browser.close();
+  }
+  console.log(bad === 0 ? '\ndrive-omega-second-suns: ok' : `\ndrive-omega-second-suns: ${bad} BAD`);
+  process.exit(bad === 0 ? 0 : 1);
+})();

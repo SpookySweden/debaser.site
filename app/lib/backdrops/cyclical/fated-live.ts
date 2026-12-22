@@ -107,9 +107,9 @@ export type FatedLive = {
 /**
  * V4b: one second sun in this reader's sky: its way (`wander-play.ts`), the system it is at and the suns that was made with, itself
  * as one of that system's suns, where it is now (null: not there), how far the hand has it from its own way, its speed, and
- * its own way once it was let go of (`loose`).
+ * its own way once it was let go of (`loose`; `let` how far off its way that was); and how its first sun was then (`how`: WHOLE, GONE, DWARF).
  */
-export type WanderLive = { w: Wander; system: VariedSystem; made: Companion[] | undefined; suns: Companion[] | null; sun: Companion; now: WanderNow | null; kept: WanderNow; off: Vec; v: Vec; loose: Loose | null };
+export type WanderLive = { w: Wander; system: VariedSystem; made: Companion[] | undefined; suns: Companion[] | null; sun: Companion; now: WanderNow | null; kept: WanderNow; off: Vec; let: Vec; v: Vec; loose: Loose | null; how: number };
 
 const indexOf = (e: FatedEvent): number => Number(e.id.split('.')[2]);
 
@@ -525,6 +525,9 @@ export const fatedHeld = (live: FatedLive | undefined): boolean => live !== unde
 /** Every wanderer ever put on a system: what a system was MADE with never has one, whoever left it there. */
 const WANDERERS = new WeakSet<Companion>();
 
+/** How fast a NOVA pushes one off (its distance from it, a second). */
+const BLOWN = 0.05;
+
 /** A system as it was made: its own list of suns again, or none at all. */
 function takeOff(one: WanderLive): void {
   if (one.suns === null || one.system.companions !== one.suns) return;
@@ -543,7 +546,7 @@ function newWander(e: FatedEvent, systems: readonly StarSystem[]): WanderLive | 
   const kept: WanderNow = { x: 0, y: 0, z: 0, light: 0, radius: 0, rail: 0, doing: 'comes' };
   const sun = asCompanion(w, kept);
   WANDERERS.add(sun);
-  return { w, system, made, suns: null, sun, now: null, kept, off: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, loose: null };
+  return { w, system, made, suns: null, sun, now: null, kept, off: { x: 0, y: 0, z: 0 }, let: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, loose: null, how: Number.NaN };
 }
 
 /**
@@ -564,7 +567,7 @@ function wanderStep(live: FatedLive, sky: FatedSky, last: number, opts: StepOpts
     if (one === undefined) {
       if (!(t > 0) || live.stopped.has(e.id)) continue;
       const made = newWander(e, sky.systems);
-      if (made === null || t >= wanderEnds(made.w)) continue;
+      if (made === null) continue;
       live.wanderers.set(e.id, (one = made));
     } else if (one.system !== sky.systems[e.system] && sky.systems[e.system] !== undefined) {
       // (Its system made anew under it: the old one left as it was made.)
@@ -582,6 +585,8 @@ function wanderStep(live: FatedLive, sky: FatedSky, last: number, opts: StepOpts
       }
       if (one.now !== null) {
         [kept.x, kept.y, kept.z] = [kept.x + off.x, kept.y + off.y, kept.z + off.z];
+        // Its first sun blown up (NOVA) as it goes by pushes it off, straight out.
+        if (e.kind === 'pass' && one.loose === null && one.how === WHOLE && sky.sb.how[e.system] !== WHOLE) letGo(live, one, { x: kept.x * BLOWN, y: kept.y * BLOWN, z: kept.z * BLOWN });
         // The WELL pulls one passing by off its way, as it does a comet.
         if (e.kind === 'pass' && one.loose === null && live.sun?.id !== e.id && sky.sb.well !== null) {
           centreOf(sky.sb, one.system, e.system, centre);
@@ -592,6 +597,7 @@ function wanderStep(live: FatedLive, sky: FatedSky, last: number, opts: StepOpts
       }
     }
     if (one.loose !== null) one.now = looseAt(one.loose, (s - one.loose.from) * Math.max(1, minutes) * 60, kept);
+    one.how = sky.sb.how[e.system];
     const dt = (s - last) * Math.max(1, minutes) * 60;
     if (there && one.now !== null && dt > 0) one.v = { x: (kept.x - x) / dt, y: (kept.y - y) / dt, z: (kept.z - z) / dt };
     if (one.now === null) {
@@ -607,6 +613,7 @@ function wanderStep(live: FatedLive, sky: FatedSky, last: number, opts: StepOpts
 /** This one goes its own way from here: stopped, in this reader's copy, for good. */
 function letGo(live: FatedLive, one: WanderLive, v: Vec): void {
   one.loose = letLoose(one.w, one.kept, v, live.s);
+  one.let = one.off;
   one.off = { x: 0, y: 0, z: 0 };
   stop(live, one.w.event, STOPPED.stopped);
 }
@@ -684,13 +691,19 @@ function sunPress(live: FatedLive, sky: FatedSky, x: number, y: number, camera: 
 /** One fainter than this is not there to be taken yet. */
 const SEEN_FROM = 0.25;
 
-/** The second sun of event `id` in the galaxy now, as a loose body of its system (`crash-go.ts`'s flight keeps it in view by this); null when it is not there. */
-export function wandererAt(live: FatedLive, sky: FatedSky, id: string): Free | null {
+/**
+ * The second sun of event `id` in the galaxy now, as a loose body of its system; null when it is not there. `flight`: for a
+ * mark's flight (`crash-go.ts`), which keeps it in view: less what the hand has moved it by, so the camera holds still while
+ * it is held (else the view backs away as it is pulled, and the hand is farther out again).
+ */
+export function wandererAt(live: FatedLive, sky: FatedSky, id: string, flight = false): Free | null {
   const one = live.wanderers.get(id);
   if (one === undefined || one.now === null) return null;
   const k = one.w.event.system;
   centreOf(sky.sb, one.system, k, centre);
-  return { kind: PLANET, x: centre.x + one.kept.x, y: centre.y + one.kept.y, z: centre.z + one.kept.z, vx: 0, vy: 0, vz: 0, m: 0, r: one.kept.radius, tone: 0, heat: one.w.heat, lx: 0, ly: 0, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0, of: k << 4 };
+  const by = one.loose === null ? one.off : one.let;
+  const less = flight ? 1 : 0;
+  return { kind: PLANET, x: centre.x + one.kept.x - by.x * less, y: centre.y + one.kept.y - by.y * less, z: centre.z + one.kept.z - by.z * less, vx: 0, vy: 0, vz: 0, m: 0, r: one.kept.radius, tone: 0, heat: one.w.heat, lx: 0, ly: 0, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0, of: k << 4 };
 }
 
 // ---- F3: the comets ----
@@ -877,8 +890,8 @@ function strikeMoon(sky: FatedSky, g: Guided, opts: StepOpts): void {
 
 // ---- F2: the marks ----
 
-/** A FATED mark: its event, where it is now (on its target as it moves; a world gone, its sun), real seconds until it (past: negative), and how this reader stopped it (-1: not); V4b, a second sun that is there now: what it is doing in words, and real seconds until it is gone. */
-export type FatedMark = { event: FatedEvent; x: number; y: number; z: number; left: number; stopped: number; now?: { words: string; ends: number } };
+/** A FATED mark: its event, where it is now (on its target as it moves; a world gone, its sun), real seconds until it (past: negative), and how this reader stopped it (-1: not); V4b, a second sun that is there now: what it is doing in words, and real seconds until it is gone; `there`: it is there, stopped or not. */
+export type FatedMark = { event: FatedEvent; x: number; y: number; z: number; left: number; stopped: number; now?: { words: string; ends: number }; there: boolean };
 
 /** How much of a crash each is (X7's weight; a lasting change counts 0.3 more): a comet 0.3 (0.45 fast), a ring 0.6, a fall 0.8. */
 export const fatedWeight = (e: FatedEvent): number => (e.kind === 'comet' ? 0.3 + (e.fast ? 0.15 : 0) : e.kind === 'ring' ? 0.6 : 0.8);
@@ -918,6 +931,8 @@ export function fatedMarks(live: FatedLive, sky: FatedSky, s: number, minutes: n
   const behind = live.events.filter((e) => e.at <= s);
   const chosen = behind.slice(Math.max(0, behind.length - MARKS_PAST)).filter((e) => !live.struck.has(e.id));
   if (red) for (const e of live.events) if (e.at > s && e.at - s <= ahead && !live.stopped.has(e.id)) chosen.push(e);
+  // (V4b: a second sun that is there keeps its mark however many crashes have come since.)
+  for (const one of live.wanderers.values()) if (one.now !== null && !chosen.includes(one.w.event)) chosen.push(one.w.event);
   for (const e of chosen) {
     const system = sky.systems[e.system];
     if (system === undefined) continue;
@@ -927,7 +942,7 @@ export function fatedMarks(live: FatedLive, sky: FatedSky, s: number, minutes: n
     if (sun !== null) [target.x, target.y, target.z] = [sun.x, sun.y, sun.z];
     const one = sun === null || live.stopped.has(e.id) ? undefined : live.wanderers.get(e.id);
     const t = wanderSeconds(e, s, minutes);
-    out.push({ event: e, x: target.x, y: target.y, z: target.z, left: (e.at - s) * minutes * 60, stopped: live.stopped.get(e.id) ?? -1, ...(one === undefined ? {} : { now: { words: wanderWords(one.w, t), ends: wanderEnds(one.w) - t } }) });
+    out.push({ event: e, x: target.x, y: target.y, z: target.z, left: (e.at - s) * minutes * 60, stopped: live.stopped.get(e.id) ?? -1, there: sun !== null, ...(one === undefined ? {} : { now: { words: wanderWords(one.w, t), ends: wanderEnds(one.w) - t } }) });
   }
   return out;
 }
