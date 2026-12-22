@@ -73,9 +73,12 @@ How bright a cloud is goes by where you are: bright from outside, a thin veil on
 |---|---|
 | `matter.ts` | what a thing says about itself (its light and heat, the light on it, its dust, its glowing gas, its weight): never a colour |
 | `layers.ts` | NATURAL, GASES, HEAT and WEIGHT looking at that; their dyes; `tone` |
-| `looking.ts` | where the drawing asks: a sun's ink, a grain's, a cloud's, a galaxy's on the web; `seeThrough` sets the layer for one picture |
+| `looking.ts` | where the drawing asks: a sun's ink, a grain's, a cloud's, a galaxy's on the web; `seeThrough` sets the layer for one picture; HEAT's ground by how warm each kind stands (`groundInks`) |
+| `passage.ts` | one layer passing into the next, dot by dot, in 0.7 s |
+| `switch.ts` | what each layer is called, its line, its tip, which comes next: the corner's words, the V key and SEEN IN in the settings read it |
+| `seen-in.ts` | which one is on: the reader's own choice, in this browser only, never one of OMEGA's settings (`store.ts` lays it over them) |
 
-A file that makes a thing never asks which layer is on: it fills the description in. The layer is set for one picture of OMEGA's (`cyclical/dive.ts`) and off again after it.
+A file that makes a thing never asks which layer is on: it fills the description in. The layer is set for one picture of OMEGA's (`cyclical/dive.ts`) and off again after it. What is kept between pictures and holds a colour must know the layer it was made in: `around.ts`, `cyclical/sim.ts`, `darkmatter.ts` (its inks, and the far light kept at rest), `darkweb.ts`, `nebulae.ts`, `draw-gas.ts`.
 
 ## Rules that keep it working
 
