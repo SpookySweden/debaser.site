@@ -600,7 +600,7 @@ function drawRing(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
 /* ------------------------------------------------------------------ what it shines on */
 /** THE BLOOM: a planet's lit edge takes its sun's colour, dithered in over its last few cells (its lit side only). */
 const EDGE = 0.08;
-export function sunEdge(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number): void {
+export function sunEdge(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, cut = 0): void {
   const wide = Math.max(1, r * EDGE);
   const inner = (r - wide) * (r - wide);
   const y0 = Math.max(0, Math.floor(cy - r));
@@ -624,7 +624,7 @@ export function sunEdge(pixels: Uint32Array, w: number, h: number, cx: number, c
       }
       const d2 = dx * dx + dy * dy;
       const z = Math.sqrt(Math.max(0, 1 - d2 / (r * r)));
-      const facing = (dx / r) * lx + (dy / r) * ly - z * lz;
+      const facing = (dx / r) * lx + (dy / r) * ly - z * lz - cut;
       if (facing <= 0.05) continue;
       const k = (1 - (r - Math.sqrt(d2)) / wide) * Math.min(1, facing * 1.8);
       if (k <= BAYER[(x & 3) + ((y & 3) << 2)]) continue;

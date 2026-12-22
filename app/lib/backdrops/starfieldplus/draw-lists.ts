@@ -15,13 +15,17 @@ export const companionsOf = (system: StarSystem): readonly Companion[] | null =>
   const list = (system as VariedSystem).companions;
   return list !== undefined && list.length > 0 ? list : null;
 };
+/** SECOND SUNS: how far out the one that has come to a system is (0: none is there), so a system is drawn while that one may be in view; and its suns, where the first is burnt out and only such a one is still drawn. */
+export const comerFar = (system: StarSystem): number => companionsOf(system)?.reduce((far, c) => (c.shows === undefined ? far : Math.max(far, c.orbit.a)), 0) ?? 0;
+export const comersOf = (system: StarSystem): readonly Companion[] | null => (comerFar(system) > 0 ? companionsOf(system) : null);
 export const TWO_AT: Vec = { x: 0, y: 0, z: 0 };
 const TWO: TwoLight = { x: 0, y: 0, z: 0, cut1: 0, cut2: 0 };
-/** The shape's second light for the disc drawers, or none (one sun: drawn exactly as before). */
-export function twoAt(n: number): TwoLight | undefined {
+/** The shape's second light for the disc drawers, or none (one sun: drawn exactly as before); `inkOf`: with its sun's own colour, from that sun's heat. */
+export function twoAt(n: number, inkOf?: (heat: number) => number): TwoLight | undefined {
   const s = scratch;
   if (s.two[n] !== 1) return undefined;
   [TWO.x, TWO.y, TWO.z, TWO.cut1, TWO.cut2] = [s.l2x[n], s.l2y[n], s.l2z[n], s.cut1[n], s.cut2[n]];
+  TWO.ink = inkOf?.(s.heat2[n]);
   return TWO;
 }
 type Axes = { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number };
@@ -29,10 +33,11 @@ type Axes = { rx: number; ry: number; rz: number; ux: number; uy: number; uz: nu
  * TWO SUNS: the light of a world of a pair (`at`: its place from the first sun, as its first light is worked out): the brightest
  * of the other suns there, its direction in `fr` (the frame the first light is in), and each sun's cut for being dimmer than the
  * brightest there (`two-suns.ts` `litValue`; a triple's dimmest other sun lights nothing).
+ * One that comes and goes (`Companion.shows`) opens its lit side from a point as its disc swells, and closes it so: at 0 its cut leaves nothing lit (SHUT).
  */
 export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec, time: number, n: number, fr: Axes): void {
   const l1 = lightOfSun(system.radius, kelvinOf(system.heat)) / Math.max(at.x * at.x + at.y * at.y + at.z * at.z, 1e-9);
-  let [best, bx, by, bz] = [0, 0, 0, 0];
+  let [best, bx, by, bz, shows, heat] = [0, 0, 0, 0, 1, 0];
   for (const comp of pair) {
     placeOnOrbit(comp.orbit, time, TWO_AT);
     const [vx, vy, vz] = [TWO_AT.x - at.x, TWO_AT.y - at.y, TWO_AT.z - at.z];
@@ -40,7 +45,7 @@ export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec
     const l = lightOfSun(comp.radius, kelvinOf(comp.heat)) / Math.max(d2, 1e-9);
     if (l > best) {
       const d = Math.sqrt(d2) || 1;
-      [best, bx, by, bz] = [l, vx / d, vy / d, vz / d];
+      [best, bx, by, bz, shows, heat] = [l, vx / d, vy / d, vz / d, comp.shows ?? 1, comp.heat];
     }
   }
   if (!(best > 0)) return;
@@ -51,8 +56,12 @@ export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec
   s.l2y[n] = -(bx * fr.ux + by * fr.uy + bz * fr.uz);
   s.l2z[n] = bx * fr.fx + by * fr.fy + bz * fr.fz;
   s.cut1[n] = (1 - l1 / most) * DIM_COST;
-  s.cut2[n] = (1 - best / most) * DIM_COST;
+  const cut = (1 - best / most) * DIM_COST;
+  s.cut2[n] = shows < 1 ? cut + (SHUT - cut) * (1 - shows) : cut;
+  s.heat2[n] = heat;
 }
+/** A cut that leaves nothing lit: a face straight on to its sun (1) comes to the end of the dither into night (-0.12). */
+const SHUT = 1.12;
 
 /** Which sky was drawn last into `scratch`, and how many bodies it listed (a click looks there for what is under it). */
 export const drawnBy: { is: StarState | null } = { is: null };
@@ -83,8 +92,8 @@ export const heartAt = { x: NaN, y: NaN };
 export function farStarsDrawn(): Array<readonly [number, number, number]> {
   return Array.from({ length: farPick.n }, (_, n) => [farPick.k[n], farPick.sx[n], farPick.sy[n]] as const);
 }
-/** TWO SUNS: where the last picture drew each other sun of a pair, as [system, x, y] (a disc's centre, a far cell's middle; for checks). */
-export const pairPick = { k: new Int32Array(MOST_SYSTEMS * 4), sx: new Float32Array(MOST_SYSTEMS * 4), sy: new Float32Array(MOST_SYSTEMS * 4), n: 0 };
+/** TWO SUNS: where the last picture drew each other sun of a pair (`c`: which of its system's), as [system, x, y] (a disc's centre, a far cell's middle; for checks). */
+export const pairPick = { k: new Int32Array(MOST_SYSTEMS * 4), c: new Uint8Array(MOST_SYSTEMS * 4), sx: new Float32Array(MOST_SYSTEMS * 4), sy: new Float32Array(MOST_SYSTEMS * 4), n: 0 };
 export function pairDrawn(): Array<readonly [number, number, number]> {
   return Array.from({ length: pairPick.n }, (_, n) => [pairPick.k[n], pairPick.sx[n], pairPick.sy[n]] as const);
 }
@@ -94,9 +103,10 @@ export const moonPick = { at: new Float32Array(MOON_PICKS * 6), n: 0 };
 export function moonsDrawn(): Array<readonly [number, number, number, number, number, number]> {
   return Array.from({ length: moonPick.n }, (_, n) => [moonPick.at[n * 6], moonPick.at[n * 6 + 1], moonPick.at[n * 6 + 2], moonPick.at[n * 6 + 3], moonPick.at[n * 6 + 4], moonPick.at[n * 6 + 5]] as const);
 }
-export const pairPicked = (k: number, x: number, y: number) => {
+export const pairPicked = (k: number, c: number, x: number, y: number) => {
   if (pairPick.n >= pairPick.k.length) return;
   pairPick.k[pairPick.n] = k;
+  pairPick.c[pairPick.n] = c;
   pairPick.sx[pairPick.n] = x;
   pairPick.sy[pairPick.n] = y;
   pairPick.n += 1;
@@ -132,6 +142,8 @@ export const scratch = {
   l2z: new Float32Array(MOST_DRAWN),
   cut1: new Float32Array(MOST_DRAWN),
   cut2: new Float32Array(MOST_DRAWN),
+  /** That second sun's heat, for its colour. */
+  heat2: new Float32Array(MOST_DRAWN),
   which: new Int32Array(MOST_DRAWN),
   system: new Int32Array(MOST_DRAWN),
   wx: new Float32Array(MOST_DRAWN),

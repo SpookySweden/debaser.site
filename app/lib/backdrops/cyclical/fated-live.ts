@@ -109,9 +109,9 @@ export type FatedLive = {
 /**
  * V4b: one second sun in this reader's sky: its way (`wander-play.ts`), the system it is at and the suns that was made with, itself
  * as one of that system's suns, where it is now (null: not there), how far the hand has it from its own way, its speed, and
- * its own way once it was let go of (`loose`; `let` how far off its way that was); and how its first sun was then (`how`: WHOLE, GONE, DWARF).
+ * its own way once it was let go of (`loose`; `let` how far off its way that was); and whether nobody had touched its first sun then (`whole`: burning, or burnt out of old age).
  */
-export type WanderLive = { w: Wander; system: VariedSystem; made: Companion[] | undefined; suns: Companion[] | null; sun: Companion; now: WanderNow | null; kept: WanderNow; off: Vec; let: Vec; v: Vec; loose: Loose | null; how: number };
+export type WanderLive = { w: Wander; system: VariedSystem; made: Companion[] | undefined; suns: Companion[] | null; sun: Companion; now: WanderNow | null; kept: WanderNow; off: Vec; let: Vec; v: Vec; loose: Loose | null; whole: boolean };
 
 const indexOf = (e: FatedEvent): number => Number(e.id.split('.')[2]);
 
@@ -548,7 +548,7 @@ function newWander(e: FatedEvent, systems: readonly StarSystem[]): WanderLive | 
   const kept: WanderNow = { x: 0, y: 0, z: 0, light: 0, radius: 0, rail: 0, doing: 'comes' };
   const sun = asCompanion(w, kept);
   WANDERERS.add(sun);
-  return { w, system, made, suns: null, sun, now: null, kept, off: { x: 0, y: 0, z: 0 }, let: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, loose: null, how: Number.NaN };
+  return { w, system, made, suns: null, sun, now: null, kept, off: { x: 0, y: 0, z: 0 }, let: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, loose: null, whole: false };
 }
 
 /**
@@ -577,7 +577,7 @@ function wanderStep(live: FatedLive, sky: FatedSky, last: number, opts: StepOpts
       one.system = sky.systems[e.system];
     }
     const { kept, off } = one;
-    const [x, y, z, there] = [kept.x, kept.y, kept.z, one.now !== null];
+    const [x, y, z, there, was] = [kept.x, kept.y, kept.z, one.now !== null, one.loose];
     if (one.loose === null) {
       one.now = live.stopped.has(e.id) ? null : wanderAt(one.w, t, kept);
       if (live.sun?.id === e.id) sunHeld(live, sky, one, opts);
@@ -587,8 +587,8 @@ function wanderStep(live: FatedLive, sky: FatedSky, last: number, opts: StepOpts
       }
       if (one.now !== null) {
         [kept.x, kept.y, kept.z] = [kept.x + off.x, kept.y + off.y, kept.z + off.z];
-        // Its first sun blown up (NOVA) as it goes by pushes it off, straight out.
-        if (e.kind === 'pass' && one.loose === null && one.how === WHOLE && sky.sb.how[e.system] !== WHOLE) letGo(live, one, { x: kept.x * BLOWN, y: kept.y * BLOWN, z: kept.z * BLOWN });
+        // Its first sun blown up (NOVA) as it goes by pushes it off, straight out. (Not one that goes out of old age: nobody did that, and who comes later sees it go by.)
+        if (e.kind === 'pass' && one.loose === null && one.whole && !untouched(sky, e.system)) letGo(live, one, { x: kept.x * BLOWN, y: kept.y * BLOWN, z: kept.z * BLOWN });
         // The WELL pulls one passing by off its way, as it does a comet.
         if (e.kind === 'pass' && one.loose === null && live.sun?.id !== e.id && sky.sb.well !== null) {
           centreOf(sky.sb, one.system, e.system, centre);
@@ -598,9 +598,10 @@ function wanderStep(live: FatedLive, sky: FatedSky, last: number, opts: StepOpts
         }
       }
     }
-    if (one.loose !== null) one.now = looseAt(one.loose, (s - one.loose.from) * Math.max(1, minutes) * 60, kept);
-    one.how = sky.sb.how[e.system];
-    const dt = (s - last) * Math.max(1, minutes) * 60;
+    // (How long since the last picture, whichever way the clock runs: one let go of goes on its way with time running back too, and a clock dragged far is past its end.)
+    const dt = Math.abs(s - last) * Math.max(1, minutes) * 60;
+    if (one.loose !== null) one.now = looseAt(one.loose, one.loose === was ? (one.loose.age += dt) : 0, kept);
+    one.whole = untouched(sky, e.system);
     if (there && one.now !== null && dt > 0) one.v = { x: (kept.x - x) / dt, y: (kept.y - y) / dt, z: (kept.z - z) / dt };
     if (one.now === null) {
       takeOff(one);
@@ -614,7 +615,7 @@ function wanderStep(live: FatedLive, sky: FatedSky, last: number, opts: StepOpts
 
 /** This one goes its own way from here: stopped, in this reader's copy, for good. */
 function letGo(live: FatedLive, one: WanderLive, v: Vec): void {
-  one.loose = letLoose(one.w, one.kept, v, live.s);
+  one.loose = letLoose(one.w, one.kept, v);
   one.let = one.off;
   one.off = { x: 0, y: 0, z: 0 };
   stop(live, one.w.event, STOPPED.stopped);
@@ -679,7 +680,7 @@ function sunPress(live: FatedLive, sky: FatedSky, x: number, y: number, camera: 
   let gap = Infinity;
   for (const [id, one] of live.wanderers) {
     const k = one.w.event.system;
-    if (!holdable(one) || one.kept.light < SEEN_FROM || sky.sb.how[k] !== WHOLE) continue;
+    if (!holdable(one) || one.kept.light < SEEN_FROM || !untouched(sky, k)) continue;
     centreOf(sky.sb, one.system, k, at);
     [at.x, at.y, at.z] = [at.x + one.kept.x, at.y + one.kept.y, at.z + one.kept.z];
     sky.frame?.(at, k);

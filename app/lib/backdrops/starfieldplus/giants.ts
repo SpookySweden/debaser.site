@@ -11,6 +11,7 @@
  * Everything comes from the world's own number and the sky's steady clock: the same moment, the same picture.
  */
 import { mix, pixel } from '../engine';
+import { TWO_TINT, type TwoLight } from './closeup';
 import { noise3 } from './ground';
 import { bodiesOf } from './layers';
 import type { StarSystem } from './universe';
@@ -131,6 +132,8 @@ export type DeckLook = {
   air: number;
   day: number;
   clock: number;
+  /** TWO SUNS: its other sun's light, in the frame `lx` is in (absent: one sun, lit as before). */
+  two?: TwoLight;
 };
 
 /**
@@ -142,6 +145,7 @@ const at = new Float64Array(3);
 const across = new Float64Array(3);
 const down = new Float64Array(3);
 const sun = new Float64Array(3);
+const sun2 = new Float64Array(3);
 function seat(w: number, h: number, cx: number, cy: number, r: number, look: DeckLook): void {
   const { frame: m, focal } = look;
   const away = Math.max(1.0001, look.away);
@@ -162,6 +166,7 @@ function seat(w: number, h: number, cx: number, cy: number, r: number, look: Dec
     down[n] = (up * ey + right * ex) / focal;
     at[n] = ahead - across[n] * topX - down[n] * topY;
     sun[n] = x * look.lx + y * look.ly + z * look.lz;
+    if (look.two !== undefined) sun2[n] = x * look.two.x + y * look.two.y + z * look.two.z;
   }
 }
 
@@ -189,6 +194,16 @@ function meet(x: number, y: number): number {
 let gridA = new Float32Array(0);
 let gridB = new Float32Array(0);
 let gridL = new Float32Array(0);
+/** TWO SUNS: how much more the other sun lights each corner than the first (over 0: it is that sun's side). */
+let gridO = new Float32Array(0);
+/** How lit the place `spot` is (by the sun that lights it more), its share by the other sun put down at `g`. */
+function litAt(look: DeckLook, g: number): number {
+  const one = spot[0] * sun[0] + spot[1] * sun[1] + spot[2] * sun[2];
+  if (look.two === undefined) return one;
+  const [a, b] = [one - look.two.cut1, spot[0] * sun2[0] + spot[1] * sun2[1] + spot[2] * sun2[2] - look.two.cut2];
+  gridO[g] = b - a;
+  return Math.max(a, b);
+}
 
 /** The part of the disc on the screen, its grid, and how far the ripple has come (as `ground.ts` groundView). */
 type Part = { x0: number; x1: number; y0: number; y1: number; cols: number; rows: number; ring: number; seam: number };
@@ -207,6 +222,7 @@ function partOf(w: number, h: number, cx: number, cy: number, r: number, part: n
     gridA = new Float32Array(cols * rows);
     gridB = new Float32Array(cols * rows);
     gridL = new Float32Array(cols * rows);
+    gridO = new Float32Array(cols * rows);
   }
   return { x0, x1, y0, y1, cols, rows, ring, seam: ring - Math.max(1, (far - nearest) / 80) };
 }
@@ -296,7 +312,7 @@ export function cloudTops(pixels: Uint32Array, w: number, h: number, cx: number,
           if (out < 0.82) cloudLights.storm += 1;
         }
       }
-      const lit = spot[0] * sun[0] + north * sun[1] + z * sun[2];
+      const lit = litAt(look, g);
       // Lower sun, longer shadows: the clouds dim toward the night side.
       gridA[g] = light * (0.6 + 0.4 * clamp01((lit + 0.1) / 0.45)) * (tones.length - 1);
       gridL[g] = lit;
@@ -346,7 +362,7 @@ export function anomalyGround(pixels: Uint32Array, w: number, h: number, cx: num
       const round = (Math.atan2(spot[0], spot[2]) / (Math.PI * 2)) * CELLS_ROUND - ahead;
       gridA[g] = round - Math.round(round / CELLS_ROUND) * CELLS_ROUND + ahead;
       gridB[g] = Math.asin(Math.max(-1, Math.min(1, spot[1]))) * CELLS_TALL + drift;
-      gridL[g] = spot[0] * sun[0] + spot[1] * sun[1] + spot[2] * sun[2];
+      gridL[g] = litAt(look, g);
     }
   }
   paint(pixels, w, h, cx, cy, r, area, look, tones, pattern);
@@ -361,6 +377,8 @@ function paint(pixels: Uint32Array, w: number, h: number, cx: number, cy: number
   const { colour, night, white } = look;
   const black = pixel(0, 0, 0);
   const dim = tones.map((tone) => mix(night, tone, NIGHT_KEEP));
+  const other = look.two?.ink;
+  const theirs = other === undefined ? tones : tones.map((tone) => mix(tone, other, TWO_TINT));
   const thick = clamp01(look.air / 0.017);
   const haze = mix(black, mix(colour, white, 0.5), 0.3 + 0.7 * look.day);
   const nightHaze = mix(night, haze, 0.25);
@@ -392,7 +410,8 @@ function paint(pixels: Uint32Array, w: number, h: number, cx: number, cy: number
       else {
         const value = gridA[g] * a + gridA[g + 1] * b + gridA[g + cols] * c + gridA[g + cols + 1] * d;
         const tone = pattern === null ? Math.floor(value + bayer) : patternTone(pattern, value, gridB[g] * a + gridB[g + 1] * b + gridB[g + cols] * c + gridB[g + cols + 1] * d);
-        out = (dark ? dim : tones)[tone < 0 ? 0 : tone > most ? most : tone];
+        const lights = other !== undefined && gridO[g] * a + gridO[g + 1] * b + gridO[g + cols] * c + gridO[g + cols + 1] * d > 0 ? theirs : tones;
+        out = (dark ? dim : lights)[tone < 0 ? 0 : tone > most ? most : tone];
       }
       pixels[y * w + x] = reach >= seam ? mix(out, white, 0.35) : out;
     }

@@ -21,8 +21,10 @@ export const BURN = { on: true, cover: true };
  * TWO SUNS (OMEGA, SCALE STRETCH V2, `cyclical/two-suns.ts`): a second sun's light on a world, in the same frame as `lx, ly, lz`,
  * and how much each sun's lit side is cut back for being dimmer than the brightest there (`DIM_COST` times one less its share
  * of the brightest's light): the lit number is the most of the two. Absent for a world of one sun: lit exactly as before.
+ * `ink`: the other sun's own colour, for a world close up: the side only it lights takes TWO_TINT of it.
  */
-export type TwoLight = { x: number; y: number; z: number; cut1: number; cut2: number };
+export type TwoLight = { x: number; y: number; z: number; cut1: number; cut2: number; ink?: number };
+export const TWO_TINT = 0.3;
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
@@ -316,6 +318,7 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   const darker = mix(black, colour, 0.55);
   const paleBand = mix(colour, white, 0.2);
   const tones = [colour, darker, paleBand, dark];
+  const other = two?.ink;
   const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
   const shift = hash(which) * MAP_W;
   const turn = (spin / (Math.PI * 2)) * MAP_W;
@@ -361,13 +364,14 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
       }
       const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
       const one = capped ? capSin[bin] * (nx * lx + ny * ly) - capCos[bin] * lz : nx * lx + ny * ly - Math.sqrt(1 - d2) * lz;
-      const brightness = two === undefined ? one : Math.max(one - two.cut1, (capped ? capSin[bin] * (nx * two.x + ny * two.y) - capCos[bin] * two.z : nx * two.x + ny * two.y - Math.sqrt(1 - d2) * two.z) - two.cut2);
+      const second = two === undefined ? -Infinity : (capped ? capSin[bin] * (nx * two.x + ny * two.y) - capCos[bin] * two.z : nx * two.x + ny * two.y - Math.sqrt(1 - d2) * two.z) - two.cut2;
+      const brightness = two === undefined ? one : Math.max(one - two.cut1, second);
       const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
       if (thick > 0) {
         // Inside the edge on the sunny side, the air seen edge-on: a lit haze band, its inner edge dithered.
         const inward = (1 - Math.sqrt(d2)) / (thick * 0.6);
         if (inward < 1 && brightness > 0.12 && (inward < 0.7 || bayer < 0.5)) {
-          pixels[y * w + x] = haze;
+          pixels[y * w + x] = other !== undefined && two !== undefined && second > one - two.cut1 ? mix(haze, other, TWO_TINT) : haze;
           continue;
         }
         // Where day turns to night: a dim, thin band in the air's colour, dithered on both sides.
@@ -413,6 +417,7 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
         const p = patches[row + u] + (bayer - 0.5) * 0.12;
         body = p < 0.36 ? darker : p < 0.46 ? dark : colour;
       }
+      if (other !== undefined && two !== undefined && second > one - two.cut1) body = mix(body, other, TWO_TINT);
       pixels[y * w + x] = brightness > 0.12 ? body : brightness > -0.12 && bayer < 0.5 ? body : night;
     }
   }
@@ -436,7 +441,7 @@ const BLOCK = 2;
  * covered or not by a dither on how cloudy it is there (ragged at the edges by the patch map), in the planet's colour paled
  * toward white by day, faint on the night side; a storm darker, its core solid. Only over the disc (the air's rim stays).
  */
-export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, white: number, tilt: number, cap: number, cloud: Float32Array, storm: Float32Array, rows: number, cols: number, sunAt: number, frame?: ArrayLike<number>): void {
+export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, white: number, tilt: number, cap: number, cloud: Float32Array, storm: Float32Array, rows: number, cols: number, sunAt: number, frame?: ArrayLike<number>, two?: TwoLight): void {
   const black = pixel(0, 0, 0);
   const lit = mix(colour, white, 0.72);
   const shade = mix(colour, white, 0.42);
@@ -527,7 +532,9 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
           const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
           // Banks, not a haze of dots: solid where it is cloudy, dithered only across the edge from clear to covered.
           if (bayer >= solid) continue;
-          const brightness = capped ? capSin[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * (px * lx + py * ly) - capCos[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * lz : px * lx + py * ly - Math.sqrt(1 - d2) * lz;
+          const facing = capped ? capSin[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * (px * lx + py * ly) - capCos[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * lz : px * lx + py * ly - Math.sqrt(1 - d2) * lz;
+          // (TWO SUNS: lit where the disc under it is, by whichever of the two lights it more.)
+          const brightness = two === undefined ? facing : Math.max(facing - two.cut1, (capped ? capSin[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * (px * two.x + py * two.y) - capCos[Math.min(CAP_BINS, (d2 * CAP_BINS) | 0)] * two.z : px * two.x + py * two.y - Math.sqrt(1 - d2) * two.z) - two.cut2);
           const day = brightness > 0.12 ? 2 : brightness > -0.12 ? (bayer < 0.5 ? 1 : 0) : 0;
           if (fury > 0.05 && bayer < fury * 1.2) pixels[y * w + x] = day === 0 ? stormDark : fury > 0.55 && bayer < fury * 0.6 ? stormCore : stormLit;
           else if (day === 2) pixels[y * w + x] = fine + (bayer - 0.5) * 0.2 < 0.42 ? shade : lit;
