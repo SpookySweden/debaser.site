@@ -1,6 +1,6 @@
 import type { Values } from '../../knobs';
 import { addFree, burst, flash, GONE, HOLE, massOf, PLANET, pullOf, SUN, sunRadiusOf, WHOLE, type Crash, type Free } from '../../starfieldplus/powers';
-import { inFrameOf, simTime, type StarDots, type StarState } from '../../starfieldplus/sim';
+import { inFrameOf, planetPlace, simTime, type StarDots, type StarState } from '../../starfieldplus/sim';
 import { RATIOS, sunRamp } from '../../starfieldplus/stretch';
 import { NEAR_PLANE, project, type Projected, type StarSystem } from '../../starfieldplus/universe';
 import { DEBRIS_COUNT, shed, type Shed } from '../debris';
@@ -524,19 +524,19 @@ export function crowdBack(c: CrowdSky, galaxy: StarState, seconds: number): void
 // ---------------------------------------------------------------------------------------------------------------------
 // The picture
 
-let orbitAt: Float64Array = new Float64Array(6);
+const worldAt = { x: 0, y: 0, z: 0 };
 
 /** How much of the crowd shows from where the camera is (none down in a planet's air). */
-function clearOf(galaxy: StarState, values: Values, t: number): number {
-  const { visit, sb, camera } = galaxy;
+function clearOf(galaxy: StarState): number {
+  const { visit, camera } = galaxy;
   if (visit === null || visit.planet < 0) return 1;
   if (visit.terrain !== undefined && visit.terrain !== null) return 0;
   const k = visit.system;
-  const system = galaxy.systems[k];
-  const planet = system?.planets[visit.planet];
+  const planet = galaxy.systems[k]?.planets[visit.planet];
   if (planet === undefined) return 1;
-  orbitAt = originsOf(system.x + sb.off[k * 3], system.y + sb.off[k * 3 + 1], system.z + sb.off[k * 3 + 2], [planet], t, orbitAt);
-  const away = Math.hypot(orbitAt[3] - camera.x, orbitAt[4] - camera.y, orbitAt[5] - camera.z) / (planet.radius * (0.5 + 0.5 * num(values, 'size', 1)));
+  // (TRUE BODIES: from the world where it is drawn, in its radii as they are drawn: the camera stands by that one.)
+  planetPlace(galaxy, k, visit.planet, worldAt);
+  const away = Math.hypot(worldAt.x - camera.x, worldAt.y - camera.y, worldAt.z - camera.z) / (planet.radius * galaxy.drawnSize);
   return Math.min(1, Math.max(0, (away - NEAR_TO) / (NEAR_FROM - NEAR_TO)));
 }
 
@@ -581,7 +581,7 @@ function widened(galaxy: StarState, k: number, home: Home, origins: Float64Array
 export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void {
   galaxy.dots = null;
   if (c.near.size === 0 || galaxy.rushing) return;
-  const part = clearOf(galaxy, values, simTime(galaxy));
+  const part = clearOf(galaxy);
   if (part <= 0) return;
   const { light } = c;
   const room = c.shown + light.count;

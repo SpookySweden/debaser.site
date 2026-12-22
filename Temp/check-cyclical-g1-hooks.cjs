@@ -268,7 +268,8 @@ for (const p of [0, 0.5]) {
 }
 {
   // (TRUE BODIES, 2026-12-22: and it agrees with the orbits it is laid over: at the system's own view it is the view's width in AU as the system's own numbers have them.)
-  const across = ruler(true, 0).ly * 63_241;
+  // (`visitAt` stands ZOOM_SYSTEM times as far out as that view.)
+  const across = (ruler(true, 0).ly * 63_241) / ST.ZOOM_SYSTEM;
   const reach = state.galaxy.systems[K0].reach * 0.25;
   ok(across > reach && across < reach * 12, `4. THE RULER agrees with the orbits (the view ${across.toFixed(1)} AU across, the system ${reach.toFixed(1)} AU each way)`);
 }

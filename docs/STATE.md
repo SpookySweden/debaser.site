@@ -211,7 +211,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   The physics keeps the old compact numbers, so whatever meets a body from outside the drawing asks where it is DRAWN: `inFrameDrawn` (a point of a system), `planetPlace`,
   `moonDrawn`, `seenPlace` (a loose body or a bare point), and backwards `fromDrawn` (the hand). A new thing that projects, aims at or picks a body uses one of these. The RULER
   counts a system's unit as 0.25/52 AU. Known: two loose worlds that meet touch in the numbers, not on the screen (up to 52 times their gap apart); a comet that strikes a MOON
-  is drawn by its world. Open: Luke's D22 (sizes). Proof: `Temp/check-omega-gear.cjs` (10 plants), `-drawn-places` (5), `-true-bodies` (11), `-true-sun`, `-true-moons`,
+  is drawn by its world. Open: Luke's D22 (sizes). Proof: `Temp/check-omega-gear.cjs` (10 plants), `-drawn-places` (6), `-true-bodies` (11), `-true-sun`, `-true-moons`,
   `-readable-sky`, `-stretch-law`; pictures: `Temp/true-bodies/planets-live.cjs`.
   TWO SUNS (STARFIELD, live 223798c2, 2026-12-18; OMEGA, dealt galaxies only, HOME has none): a pair's other suns drawn as their own
   discs in their own heat, its worlds lit by both (each sun cut for being dimmer), far off a pair is two cells. Not lit by the second sun

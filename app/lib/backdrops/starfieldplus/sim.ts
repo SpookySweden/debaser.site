@@ -1155,8 +1155,9 @@ function widenFree(state: StarState, j: number, b: Free, at: Vec): void {
   FREE_OFFSET.y = dy;
   FREE_OFFSET.z = dz;
   // (And within a world's sphere, by that world as it is drawn: a comet strikes the world it flies to, not a place 52 times its last gap away.)
+  // (Not for what is in the hand: it is drawn under the hand, wherever that passes.)
   let near = 1;
-  if (state.sb.how[j] === WHOLE) {
+  if (state.sb.how[j] === WHOLE && state.sb.grab?.body !== b) {
     const gear = gearOfSystem(state, j, RATIOS.SUN);
     for (let p = 0; p < system.planets.length; p += 1) {
       const planet = system.planets[p];

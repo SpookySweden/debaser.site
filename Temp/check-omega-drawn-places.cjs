@@ -7,7 +7,7 @@
  *   FLIGHT: the flight to a coming crash ends looking at the two that will meet, where they are drawn;
  *   FLASH: a crash's flash is drawn where the crash was seen.
  * With the true width off the hand's place is the body's own, number for number.
- * Plants (each must fail its own claim): held by the hand's own place, thrown at the hand's own speed, no world pulls what flies to it, the flight to the old place, the flash at the old place.
+ * Plants (each must fail its own claim): held by the hand's own place, a body carried past a world sticking to it, thrown at the hand's own speed, no world pulls what flies to it, the flight to the old place, the flash at the old place.
  * Run: node Temp/check-omega-drawn-places.cjs (the clean run, then every plant).
  */
 'use strict';
@@ -21,6 +21,7 @@ const APP = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus
 const PLANT = process.env.GEAR_PLANT || '';
 const PLANTS = {
   'held-by-the-hand': ['sim.ts', 'const share = fromDrawn(state, grab.body, handAt);', 'const share = 1;', /HAND:/],
+  'held-sticks-to-worlds': ['sim.ts', ' && state.sb.grab?.body !== b) {', ') {', /HAND:/],
   'thrown-too-fast': ['sim.ts', 'const thrown = grab.body === null ? THROW : THROW * handShare(state, grab.body);', 'const thrown = THROW;', /THROW:/],
   'no-world-pulls': ['sim.ts', 'if (gap >= (radius + b.r * size) * SPHERE_SPAN) continue;', 'if (gap >= 0) continue;', /STRIKE:/],
   'flight-to-the-old-place': ['crash-go.ts', 'const a = aAt === null ? null : seen(aAt);\n  const b = bAt === null ? null : seen(bAt);', 'const a = aAt;\n  const b = bAt;', /FLIGHT:/],
@@ -154,6 +155,22 @@ claim('HAND: a sun, a world and a hole made by a press at a system\'s own view a
       assert.ok(apart(b, sunOf(state)) < state.systems[K0].reach * 3, `${press}: and it is among the worlds in the numbers they move by (${(apart(b, sunOf(state)) / state.systems[K0].reach).toFixed(2)} reaches out)`);
       for (let n = 0; n < 12; n += 1) frame(state, (hand = { x: hand.x - 3, y: hand.y + (spot.y > H / 2 ? -2 : 2), down: true }), values);
       assert.ok(Math.hypot(b.sx - hand.x, b.sy - hand.y) < 1.5, `${press} dragged to ${hand.x}, ${hand.y}: drawn at ${b.sx?.toFixed(1)}, ${b.sy?.toFixed(1)}`);
+    }
+  }
+  // Carried right past a world, a little to its side: it goes on under the hand, and does not stick to the world.
+  {
+    const state = one;
+    state.sb.grab = null;
+    ST.actOn(state, 'clear', V, envAt(null));
+    frame(state);
+    const by = cellOf(state, worldOf(state, 2).drawn);
+    const values = { ...V, press: 'planet' };
+    let hand = { x: by.sx - 12, y: by.sy + 3, down: true };
+    ST.pressSky(state, hand.x, hand.y, values, envAt(null));
+    const b = state.sb.grab.body;
+    for (let n = 0; n < 12; n += 1) {
+      frame(state, (hand = { x: hand.x + 2, y: hand.y, down: true }), values);
+      assert.ok(Math.hypot(b.sx - hand.x, b.sy - hand.y) < 1.5, `carried past a world at ${by.sx.toFixed(0)}, ${by.sy.toFixed(0)}: the hand at ${hand.x.toFixed(1)}, ${hand.y.toFixed(1)}, drawn at ${b.sx?.toFixed(1)}, ${b.sy?.toFixed(1)}`);
     }
   }
   // Taken again by SHIFT, where it is seen: it stays there.
