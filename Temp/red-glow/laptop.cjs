@@ -164,6 +164,8 @@ async function play(L, place, size, screen, frames, shown, detail = 'auto') {
       for (let k = 0; k < down; k += 1) { act('zoom-in'); if (k % 4 === 3) { for (let n = 0; n < 6; n += 1) draw(); } else skip(6); }
     }
   }
+  // (Looking the same way in both: the flight comes in from the sun first landed at, which goes by how many are shown, so one tree had the heart in view and the other not.)
+  if (place === 'star') { Object.assign(sky().visit, { yaw: 0.6, pitch: -0.2, zoom: 0.332, shown: 0.332 }); skip(60); Object.assign(sky().visit, { yaw: 0.6, pitch: -0.2 }); }
   for (let n = 0; n < 6; n += 1) draw();
   L.clock.go();
   // AUTO settles: at least three of its 5-second windows (HIGH to MEDIUM to LOW takes two) and 30 frames.
