@@ -2540,13 +2540,22 @@ const rolledOut = (state, values, env, most = 80) => {
     const sun = sys[keptVisit.system];
     const wantUnits = (spiral.galaxy.w * Math.hypot(cam.x - sun.x, cam.y - sun.y, cam.z - sun.z)) / cam.focal;
     const scale = O.scaleOf(spiral);
-    ok(Math.abs(ruler - (scale >= 2 ? (wantUnits * 0.25) / 63_241 : wantUnits * 23)) <= 1e-9 * ruler && ruler > 0 && ruler < st.acrossLy * 2, `M2: the ruler's reading, the view's width at the visited sun (${ruler.toPrecision(3)} LY across at scale ${scale})`);
+    // (TRUE BODIES, 2026-12-22: in a system's ruler its orbits are drawn SUN times as wide as their numbers, so a unit is that many times fewer AU.)
+    const wide = require(path.join(OUT, 'starfieldplus/stretch.js')).RATIOS.SUN;
+    ok(Math.abs(ruler - (scale >= 2 ? (wantUnits * 0.25) / wide / 63_241 : wantUnits * 23)) <= 1e-9 * ruler && ruler > 0 && ruler < st.acrossLy * 2, `M2: the ruler's reading, the view's width at the visited sun (${ruler.toPrecision(3)} LY across at scale ${scale})`);
   }
   spiral.galaxy.visit.planet = 0;
   const au = meterOf(spiral, 'sun-au');
   { const vis = spiral.galaxy.visit; const pl = spiral.galaxy.systems[vis.system].planets[vis.planet]; ok(vis.planet >= 0 && Math.abs(au - pl.a * 0.25) < 1e-9, `at a planet: ${au} AU from its sun (its orbit times 0.25)`); }
   ok(/AU/.test(RO.whereLine(engine.meters(spiral, v, env)) ?? ''), 'the label says it in AU');
   ok(meterOf(spiral, 'ruler-ly') < 0.01, `M2: at a planet the ruler reads in AU, a system's width (${meterOf(spiral, 'ruler-ly')} LY)`);
+  {
+    // (2026-12-22: and agrees with the orbits on the screen: at a system's own view it is about as wide as the system's own reach, twice over, never SUN times it.)
+    const at = spiral.galaxy.systems[spiral.galaxy.visit.system];
+    const acrossAu = meterOf(spiral, 'ruler-ly') * 63_241;
+    const reachAu = at.reach * 0.25;
+    ok(acrossAu > reachAu && acrossAu < reachAu * 12, `M2: the ruler agrees with the orbits it is laid over (the view ${acrossAu.toFixed(1)} AU across, the system reaching ${reachAu.toFixed(1)} AU each way)`);
+  }
 
   // A dwarf: no heart, so TO THE HEART does nothing; heart-suns 0.
   const dwarf = intoKind('dwarf');

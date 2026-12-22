@@ -7,6 +7,7 @@ import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
+import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, galaxyCameraOf, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
@@ -1553,7 +1554,9 @@ function rulerReading(state: OmegaState, values: Values): Reading {
   const sun = visit === null ? undefined : galaxy.systems[visit.system];
   const d = Math.hypot(camera.x - (sun?.x ?? 0), camera.y - (sun?.y ?? 0), camera.z - (sun?.z ?? 0));
   const units = (galaxy.w * Math.max(1e-6, d)) / Math.max(1e-9, camera.focal);
-  const ly = scaleOf(state) >= 2 ? (units * RULER_AU_PER_UNIT) / AU_PER_LY : units * LY_PER_UNIT;
+  // (TRUE BODIES: in a system's own ruler its orbits are drawn SUN times as wide as their numbers, so a unit there is that many times fewer AU; SUN 1: as it was.)
+  const wide = galaxy.features.omega === true ? RATIOS.SUN : 1;
+  const ly = scaleOf(state) >= 2 ? (units * RULER_AU_PER_UNIT) / wide / AU_PER_LY : units * LY_PER_UNIT;
   return { id: 'ruler-ly', label: 'RULER', value: ly, most: UNIVERSE_LY, quiet: true };
 }
 

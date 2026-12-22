@@ -324,10 +324,13 @@ ok(ho.going && ho.during.attend === OTHER && ho.after.attend === OTHER, `5. and 
 ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of === K0, `5. and one in the very system it holds does not let it go when it ends (${hk.during.attend}, ${hk.after.attend}, ruler ${hk.after.of})`);
 
 /* ------------------------------------------------------------------ 6. FATED's sky */
-// (fated-hookup's sky: `frame` is inFrameOf, `geared` the gear; check-cyclical-g1-fated proves fated-live reads them.)
+// (fated-hookup's sky: `frame` is inFrameDrawn, `geared` the gear; check-cyclical-g1-fated proves fated-live reads them.)
 {
   const FH = at('cyclical/fated-hookup.js');
-  const read = (gear, ruled) => {
+  // (`wide`: the true width, on with the gear as shipped; the gear off is both off, as in claim 5.)
+  const read = (gear, ruled, wide = gear) => {
+    SR.trueSun(wide);
+    SR.trueMoons(wide);
     const galaxy = visitAt(gear, K0, ruled ? 0 : 0.5, ruled ? 'system' : 'galaxy');
     // (Out in the drift, no visit: the galaxy's ruler.)
     if (!ruled) {
@@ -342,18 +345,29 @@ ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of 
     const want = ST.inFrameDrawn(galaxy, p.x, p.y, p.z, k, { x: 0, y: 0, z: 0 });
     const got = { ...p };
     sky.frame?.(got, k);
-    const mine = { ...p };
-    sky.frame?.(mine, galaxy.ruler.of);
-    return { gear, ruled, of: galaxy.ruler.of, geared: sky.geared?.() ?? null, moved: Math.hypot(want.x - p.x, want.y - p.y, want.z - p.z), off: Math.hypot(got.x - want.x, got.y - want.y, got.z - want.z), own: Math.hypot(mine.x - p.x, mine.y - p.y, mine.z - p.z) };
+    // A point of the ruler's own system: where its first world's orbit has it in today's space, against where the picture draws that world (`planetPlace`).
+    const home = sunOf(galaxy, K0);
+    const orbit = U.placeOnOrbit(galaxy.systems[K0].planets[0], ST.simTime(galaxy), { x: 0, y: 0, z: 0 }) ?? null;
+    const spot = { x: 0, y: 0, z: 0 };
+    U.placeOnOrbit(galaxy.systems[K0].planets[0], ST.simTime(galaxy), spot);
+    const today = { x: home.x + spot.x, y: home.y + spot.y, z: home.z + spot.z };
+    const drawn = ST.planetPlace(galaxy, K0, 0, { x: 0, y: 0, z: 0 });
+    const mine = { ...today };
+    sky.frame?.(mine, K0);
+    const between = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    return { gear, ruled, of: galaxy.ruler.of, geared: sky.geared?.() ?? null, moved: Math.hypot(want.x - p.x, want.y - p.y, want.z - p.z), off: Math.hypot(got.x - want.x, got.y - want.y, got.z - want.z), own: between(mine, drawn), stayed: between(mine, today), out: between(mine, home) / between(today, home) };
   };
   const f1 = read(true, true);
   const f2 = read(true, false);
   const f0 = read(false, true);
-  say(`fated sky: ${JSON.stringify([f1, f2, f0])}`);
+  const fn = read(true, true, false);
+  say(`fated sky: ${JSON.stringify([f1, f2, f0, fn])}`);
   ok(f1.geared === true && f2.geared === true && f0.geared === false, `6. FATED's sky says the gear is on only with it on (${f1.geared}, ${f2.geared}, ${f0.geared})`);
   ok(f1.moved > 1 && f1.off < 1e-9 && f2.moved > 1 && f2.off < 1e-9, `6. FATED's frame is inFrameDrawn (2026-12-19: the seam the picture moves a point by, the gear's ramp then the frame): another system's point moved as the picture moves it, in a sun's ruler and in the galaxy's (${f1.moved.toFixed(1)}, ${f2.moved.toFixed(1)} units; off by ${f1.off}, ${f2.off})`);
   ok(f2.of === -1, `6. (the second read out in the drift, in the galaxy's ruler: ${f2.of})`);
-  ok(f1.of === K0 && f1.own === 0, `6. and a point of the ruler's own system stays as it is (${f1.own})`);
+  // (Restated 2026-12-22: it "stays as it is" only with the true width off; with it on the world is drawn SUN times as far from its sun, and FATED's mark goes with it.)
+  ok(f1.of === K0 && f1.own < 1e-9 && f1.out > 10, `6. and a point of the ruler's own system is where the picture draws it, widened (${f1.out.toFixed(1)} times as far from its sun; off by ${f1.own})`);
+  ok(fn.of === K0 && fn.geared === true && fn.stayed < 1e-9 && fn.own < 1e-9, `6. with the true width off it stays as it is (${fn.stayed}, ${fn.own})`);
   ok(f0.moved === 0 && f0.off === 0, `6. GEAR OFF: FATED's frame moves nothing (${f0.off})`);
 }
 
