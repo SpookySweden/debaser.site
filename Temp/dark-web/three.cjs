@@ -17,6 +17,11 @@ if (process.env.PART) {
     fs.writeFileSync(path.join(kit.PICS, `${process.env.PART}-${v.replace(/,/g, '_')}.raw`), Buffer.from(s.pixels.buffer));
   }
 } else {
+  const old = path.join(__dirname, 'approved');
+  if (!fs.existsSync(old)) {
+    fs.mkdirSync(old);
+    spawnSync('git fetch -q --depth 1 origin claude/dark-web-1222-6fb210 && git archive FETCH_HEAD app/lib/backdrops app/theme/tokens.css | tar -x -C Temp/dark-web/approved', { cwd: path.join(__dirname, '..', '..'), shell: true, stdio: 'inherit' });
+  }
   for (const part of ['today', 'approved', 'new']) {
     const r = spawnSync(process.execPath, [__filename, out, ...views], { stdio: 'inherit', env: { ...process.env, PART: part, DARKWEB_OUT: `out-${part === 'approved' ? 'approved' : 'new'}`, ...(part === 'approved' ? { DARKWEB_ROOT: path.join(__dirname, 'approved') } : {}), ...(part === 'new' ? { MADE: '1' } : {}) } });
     if (r.status !== 0) process.exit(1);
