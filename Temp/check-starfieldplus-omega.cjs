@@ -1193,12 +1193,12 @@ ok(slow.visit.zoom < (slow.visit.first ?? 1) * 0.5 && Math.abs(turn(bearing(slow
   const differ = same(fullSky, fullRainbow, behind);
   ok(differ.of - differ.alike > 500, `(SKY and RAINBOW draw the sky behind differently: ${differ.of - differ.alike} dots)`);
   ok(skyBehind.alike === skyBehind.of, `MIX: the sky behind as RAINBOW has it (${skyBehind.of - skyBehind.alike} of ${skyBehind.of} dots differ)`);
-  // OMEGA comes in MIX (CYCLICAL's knobs over STARFIELDPLUS's); STARFIELDPLUS, frozen, as it came (RAINBOW; SKY before POP).
-  ok(CD.CYCLICAL_DEF.defaults.colours === 'mix', `OMEGA comes in MIX (${CD.CYCLICAL_DEF.defaults.colours})`);
+  // OMEGA comes in TRUE (NATURAL, 2026-12-22; it was MIX; CYCLICAL's knobs over STARFIELDPLUS's); STARFIELDPLUS, frozen, as it came (RAINBOW; SKY before POP).
+  ok(CD.CYCLICAL_DEF.defaults.colours === 'true', `OMEGA comes in TRUE (${CD.CYCLICAL_DEF.defaults.colours})`);
   ok(D.STARFIELD_PLUS_DEF.defaults.colours === 'rainbow' && D.STARFIELD_PLUS_OLD_DEFAULTS.colours === 'sky', 'STARFIELDPLUS comes as it came');
   // MIX is OMEGA's alone: frozen STARFIELDPLUS's menu (and so its PARTY) never offers it, and a MIX handed to it is not kept.
   const menu = (def) => def.knobs.find((knob) => knob.key === 'colours').options.map((option) => option.value).join(' ');
-  ok(menu(CD.CYCLICAL_DEF) === 'sky white dyes warm rainbow mix' && menu(D.STARFIELD_PLUS_DEF) === 'sky white dyes warm rainbow', `MIX in OMEGA's COLOURS only (${menu(CD.CYCLICAL_DEF)} | ${menu(D.STARFIELD_PLUS_DEF)})`);
+  ok(menu(CD.CYCLICAL_DEF) === 'true sky white dyes warm rainbow mix' && menu(D.STARFIELD_PLUS_DEF) === 'sky white dyes warm rainbow', `TRUE and MIX in OMEGA's COLOURS only (${menu(CD.CYCLICAL_DEF)} | ${menu(D.STARFIELD_PLUS_DEF)})`);
   ok(K.parseValues(D.STARFIELD_PLUS_DEF, { colours: 'mix' }).colours === 'rainbow', 'STARFIELDPLUS given MIX keeps its own');
   ok(K.parseValues(CD.CYCLICAL_DEF, { colours: 'mix' }).colours === 'mix' && K.parseValues(CD.CYCLICAL_DEF, { colours: 'sky' }).colours === 'sky', 'MIX is kept when chosen, and a COLOURS chosen before stays');
   GR.CARE.on = care;

@@ -345,6 +345,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   level after a few slow seconds and climbs back; a hand-picked DETAIL is kept. store.ts: OMEGA's defaults stamp is 3
   (STARFIELDPLUS keeps 2); an OMEGA copy stamped 2 that moved a knob keeps HIGH; saved lists _sb 3, _sb 2 read on ONE LOOK's base.
   check-omega-looks D5 block, 7 plants (Temp/cyclical/d5/mutate-d5.cjs), mock drive Temp/cyclical/d5/drive-d5.cjs.
+  FOUR WAYS OF SEEING, NATURAL (2026-12-22; Luke, "should OMEGA open in NATURAL": "Yes, natural first (Recommended)"): OMEGA comes in
+  COLOURS TRUE (was MIX), and TRUE is seen as a long exposure takes it: `app/lib/backdrops/seeing/` says what each thing IS (`matter.ts`)
+  and what a layer makes of it (`layers.ts`); hydrogen red, oxygen teal, dust dark. Any other COLOURS draws as before, cell for cell.
+  store.ts: OMEGA's defaults stamp is 4; an older copy still on MIX goes to TRUE, one that picked other COLOURS keeps them; named saved
+  settings and profile looks keep theirs. `check-omega-seeing` (its own plants), `check-omega-looks`; the pinned pictures of the older checks run in MIX.
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by

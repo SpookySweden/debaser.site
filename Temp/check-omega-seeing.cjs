@@ -131,7 +131,7 @@ function pictured(L, scene) {
   const palette = Object.fromEntries(E.DYES.map((name) => [name, E.pixelFromHex(DYES[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] ?? '') ?? 0]));
   if (scene === 'web') {
     const O = L.of('cyclical/dive.ts');
-    const p = omega(L, { parallel: '2' }, { into: false });
+    const p = omega(L, { parallel: '2', colours: 'mix' }, { into: false });
     p.run(4, 99);
     const draw = (layer) => { for (let k = 0; k < 3; k += 1) O.omegaEngine.render(p.state, layer === undefined ? p.v : { ...p.v, layer }, p.pixels, palette, p.env); return Uint32Array.from(p.pixels); };
     // (Each pane's own table of its galaxies' colours: the threads' light is another file's.)
@@ -151,7 +151,8 @@ function pictured(L, scene) {
   }
   {
     const O = L.of('cyclical/dive.ts');
-    const p = omega(L, {});
+    // (In the free colours it had before: TRUE, as it comes, is a layer.)
+    const p = omega(L, { colours: 'mix' });
     p.skip(20);
     // The last few pictures are drawn over and over from one moment; the first of each is thrown away (what it remembers settles).
     const draw = (layer) => { const v = layer === undefined ? p.v : { ...p.v, layer }; for (let k = 0; k < 5; k += 1) O.omegaEngine.render(p.state, v, p.pixels, palette, p.env); return Buffer.from(Uint32Array.from(p.pixels).buffer); };
@@ -161,6 +162,11 @@ function pictured(L, scene) {
     const stood = where();
     claim(7, 'the same moment drawn twice is one picture', plain.equals(draw()));
     claim(7, 'no value that is no layer changes a cell', plain.equals(draw('rust')) && plain.equals(draw('off')));
+    const first = draw('natural');
+    p.v.colours = 'true';
+    claim(7, 'COLOURS TRUE, as OMEGA comes, is NATURAL', first.equals(draw()));
+    p.v.colours = 'mix';
+    draw();
     const each = ['natural', 'gases', 'heat'].map((layer) => { const px = draw(layer); return { px, stood: where() }; });
     const apart = (a, b) => { const x = new Uint32Array(a.buffer, a.byteOffset, a.length / 4); const y = new Uint32Array(b.buffer, b.byteOffset, b.length / 4); let n = 0; let lit = 0; for (let i = 0; i < x.length; i += 1) { if (((x[i] | y[i]) & 0xffffff) !== 0) lit += 1; if (x[i] !== y[i]) n += 1; } return n / Math.max(1, lit); };
     claim(7, `the three differ from the old picture and from each other (${apart(each[0].px, each[1].px).toFixed(2)}, ${apart(each[1].px, each[2].px).toFixed(2)} of the lit cells)`, each.every((e) => apart(e.px, plain) > 0.2) && apart(each[0].px, each[1].px) > 0.2 && apart(each[1].px, each[2].px) > 0.2);
@@ -187,9 +193,9 @@ function pictured(L, scene) {
 const PLANTS = [
   { name: 'gas glows round any sun', part: 1, file: 'seeing/matter.ts', from: '(kelvin - 9000) / 4500', to: '(kelvin - 3000) / 4500' },
   { name: 'oxygen as faint as it first was', part: 2, file: 'seeing/layers.ts', from: 'glow * 1.05 * hard * hard', to: 'glow * 0.2 * hard * hard' },
-  { name: 'lit dust flat', part: 2, file: 'seeing/layers.ts', from: 'falls ** 1.5', to: 'falls ** 0.2' },
+  { name: 'lit dust flat', part: 2, file: 'seeing/layers.ts', from: 'falls * Math.sqrt(falls)', to: 'falls ** 0.2' },
   { name: 'dust grey', part: 2, file: 'seeing/layers.ts', from: 'natural: [0.78, 1, 1.32]', to: 'natural: [1, 1, 1]' },
-  { name: 'sulphur in hydrogen\'s dye', part: 3, file: 'seeing/layers.ts', from: 'add(eye.sulphur, glow * skin)', to: 'add(eye.hydrogen, glow * skin)' },
+  { name: 'sulphur in hydrogen\'s dye', part: 3, file: 'seeing/layers.ts', from: 'r += sulphur[0] * skin;', to: 'r += hydrogen[0] * skin; g += 0.7 * skin;' },
   { name: 'HEAT stopped by dust', part: 4, file: 'seeing/layers.ts', from: 'heat: [0.078, 0.041, 0.078]', to: 'heat: [0.78, 1, 1.32]' },
   { name: 'NATURAL sees the cold', part: 5, file: 'seeing/layers.ts', from: "layer === 'heat' ? [120, 500] : [900, 2600]", to: '[120, 500]' },
   { name: 'a theme repaints OMEGA', part: 6, file: 'backdrops/theme.ts', from: '            : {};\n  return { ...base, ...paint };', to: '            : { rose: ink[0] };\n  return { ...base, ...paint };' },
