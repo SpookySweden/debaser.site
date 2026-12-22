@@ -269,6 +269,8 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
     // Each eats its own way; together they are as fast as all of them.
     const speed = new Float32Array(all);
     for (const m of makers) yield* outFrom(m, gas, n, n, 0.004, true, (at, work) => { speed[at] += m.power / Math.max(1e-9, work); });
+    // (Let go again: a cloud is made once.)
+    stores[0] = new Float32Array(0);
     for (let at = 0; at < all; at += 1) front[at] = 1 / speed[at];
     yield;
     const direct = front.slice();

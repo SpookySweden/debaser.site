@@ -27,25 +27,26 @@ let clockBy = 0;
 S.CYCLICAL_CLOCK.now = () => Date.now() + clockBy;
 let bad = 0;
 const say = (right, text) => { if (!right) bad += 1; console.log(`  ${right ? 'ok  ' : 'BAD '} ${text}`); };
-/** An ordinary spiral in the middle of its life at `f` of the cycle, there to be rolled into (-1: none). */
-const spiralDot = (cosmos, f) => {
-  const { matter } = cosmos.cycle;
+/** The ordinary spirals in the middle of their lives at `f` of the cycle, there to be rolled into. */
+const spiralDots = (cosmos, f) => {
+  const { matter } = cosmos.cycle, out = [];
   for (let i = 0; i < matter.n; i += 1) {
     if (cosmos.rails.matterIn[i] === 1) continue;
     const seed = G.galaxySeed(cosmos.u, cosmos.n, matter, i);
     if (seed === G.HOME_SEED || G.specOfDot(cosmos.cycle, matter, i, seed).kind !== 'spiral') continue;
     const life = F.stageOf(F.fateOf(F.fateAt(cosmos.cycle, i, F.newFate())), f);
-    if (life.stage === 'burning' && life.age > 0.27 && life.age < 0.4) return i;
+    if (life.stage === 'burning' && life.age < 0.5) out.push(i);
   }
-  return -1;
+  return out;
 };
 const VALUES = K.parseValues(CYCLICAL_DEF, { detail: 'high', cell: CELL });
-function spiralAt(ms) { clockBy = ms - Date.now(); const env = { w: 228, h: 128, pointer: null, solids: [], random: Math.random, ground: 0 }, state = D.omegaEngine.init(env, VALUES); D.omegaEngine.step(state, VALUES, env); return spiralDot(state.cosmos, C.cycleAt(ms, 60).f); }
+function spiralAt(ms) { clockBy = ms - Date.now(); const env = { w: 228, h: 128, pointer: null, solids: [], random: Math.random, ground: 0 }, state = D.omegaEngine.init(env, VALUES); D.omegaEngine.step(state, VALUES, env); return spiralDots(state.cosmos, C.cycleAt(ms, 60).f); }
 /** A moment half way through a cycle with such a spiral there for the next minutes. */
-function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n = n0; n < n0 + 40; n += 1) for (const share of [0.48, 0.45, 0.42]) { const ms = C.CYCLE_EPOCH + (n + share) * 3_600_000, dots = [-60_000, 60_000, 240_000].map((d) => spiralAt(ms + d)); if (dots[0] >= 0 && dots.every((d) => d === dots[0])) return ms; } throw new Error('no such spiral in the next 40 cycles'); }
+function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n = n0; n < n0 + 40; n += 1) for (const share of [0.48, 0.45, 0.42]) { const ms = C.CYCLE_EPOCH + (n + share) * 3_600_000, dots = [0, 60_000, 240_000].map((d) => spiralAt(ms + d)), dot = dots[0].find((d) => dots.every((l) => l.includes(d))); if (dot !== undefined) return [ms, dot]; } throw new Error('no such spiral in the next 40 cycles'); }
 
 (async () => {
-  clockBy = chooseMoment() - Date.now();
+  const [moment, dot] = chooseMoment();
+  clockBy = moment - Date.now();
   const env = { w: Math.ceil(WIDE / CELL), h: Math.ceil(TALL / CELL), pointer: null, solids: [], random: Math.random }, cosmos = S.cyclicalEngine.init(env, VALUES);
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio'] });
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL } });
@@ -69,7 +70,6 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
   await sleep(3000);
   const still = () => { S.cyclicalEngine.step(cosmos, VALUES, env); cosmos.root.cam = { ...cosmos.root.camTo }; };
   still();
-  const dot = spiralDot(cosmos, C.cycleAt(Date.now() + clockBy, 60).f);
   const rollIn = async () => { still(); const p = S.dotAt(cosmos, dot, env); await page.mouse.move(p.x * CELL, p.y * CELL); const was = await page.evaluate(() => window.__drawn); await page.waitForFunction((k) => window.__drawn >= k + 3, was, { polling: 30, timeout: 20000 }); await page.mouse.wheel(0, -100); S.cyclicalEngine.action(cosmos, 'wheel-in', VALUES, { ...env, pointer: { ...p, down: false } }); await sleep(60); };
   while (cosmos.root.camTo.z < S.ZOOM.most * 0.999) await rollIn();
   const before = page.workers().length;

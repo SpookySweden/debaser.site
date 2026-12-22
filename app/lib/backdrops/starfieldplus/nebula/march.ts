@@ -131,14 +131,15 @@ function burningOf(v: Volume, on: readonly boolean[]): Burning[] {
   return burning;
 }
 
-/** How much torn gas is near its suns, place by place, `SUNNY` samples a side: what strips it (two numbers a sample: how much, and how hard), worked out once for a cloud and the suns that burn in it. */
-const SUNNY = 56;
+/** How much torn gas is near its suns, place by place, `sunnyIn` samples a side: what strips it (two numbers a sample: how much, and how hard), worked out once for a cloud and the suns that burn in it. */
+const sunnyIn = (v: Volume): number => (v.n > 64 ? 48 : 24);
 const sunny = new WeakMap<Volume, { on: string; field: Float32Array }>();
 function sunnyOf(v: Volume, on: readonly boolean[]): Float32Array {
   const word = on.join();
   const known = sunny.get(v);
   if (known !== undefined && known.on === word) return known.field;
-  const field = known?.field ?? new Float32Array(SUNNY ** 3 * 2);
+  const field = known?.field ?? new Float32Array(sunnyIn(v) ** 3 * 2);
+  const SUNNY = sunnyIn(v);
   const suns = burningOf(v, on);
   for (let k = 0, at = 0; k < SUNNY; k += 1) for (let j = 0; j < SUNNY; j += 1) for (let i = 0; i < SUNNY; i += 1, at += 2) {
     const [x, y, z] = [((i + 0.5) / SUNNY) * 2 - 1, ((j + 0.5) / SUNNY) * 2 - 1, ((k + 0.5) / SUNNY) * 2 - 1];
@@ -175,6 +176,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   if (to <= from) return out;
   const { n, gas, front, lit, m: side, age, dust, kind, bare, cubes } = v;
   const suns = sunnyOf(v, on);
+  const sunSide = sunnyIn(v);
   const short = 2 / LOOK.steps;
   let ds = short;
   // (Little cubes across the block, a step.)
@@ -250,7 +252,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     // (The air right round you is clear: what you see is what stands off.)
     const thick = Math.max(0, g * (1 + 1.9 * fine)) * (inside ? smooth(0.03, 0.16, s) : 1);
     if (cold < 1) {
-      const near = light2(suns, SUNNY, x, y, z);
+      const near = light2(suns, sunSide, x, y, z);
       const hard = second;
       if (near > 0 && ember) {
         // (Its fast thin wind has swept the middle clear: what glows is the shell between, oxygen inside, sulphur at the rim.)

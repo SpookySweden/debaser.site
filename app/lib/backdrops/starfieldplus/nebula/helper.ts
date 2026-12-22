@@ -32,7 +32,7 @@ export type ToHelper =
 export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | { type: 'failed' };
 
 /** The most bytes of blocks kept. */
-const KEEP = 48e6;
+const KEEP = 40e6;
 /** How long a piece of making goes on before the messages are looked at again (ms). */
 const PIECE = 12;
 
