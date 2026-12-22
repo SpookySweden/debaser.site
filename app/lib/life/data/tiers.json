@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "checkMs": 60000,
+  "squareChunks": 3,
+  "walkerRingChunks": 1,
+  "farFromHomeChunks": 2,
+  "demoteAfterMs": 120000,
+  "nearbyChunks": 16,
+  "nearbyForMs": 604800000,
+  "coarse": {"everyMs":3600000,"momentsPerHour":0.25,"awakeHours":16,"monsterCatch":0.64},
+  "statistical": {"everyMs":86400000,"countEvery":6},
+  "catchUp": {"maxSteppedDays":30,"growthPerDay":0.02,"deathPerDay":0.01,"deathMost":0.05,"birthPerYear":0.15,"settleAt":0.5},
+  "words": ["WATCHED","NEARBY","DISTANT","UNSEEN"]
+}
