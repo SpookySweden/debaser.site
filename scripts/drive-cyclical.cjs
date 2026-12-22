@@ -31,7 +31,7 @@
  *  10. (SPEC-starfield-3 push 2a) THE DIVE: = to the deepest zoom and once more dives into the dot in the middle (a galaxy,
  *      round a sun); FIND, FOLLOW, DESCENT into the air by STARFIELDPLUS's own keys in OMEGA's window; ESC up, out of the
  *      visit, out onto the web; in again (frames through the hand-over) and out with -. Push 3: the corner label's title
- *      names the scale (GALAXY, PLANET, COSMOS) and a galaxy not home its own stage. Runs before step 9; `--dive-only`
+ *      names the scale (GALAXY; SYSTEM until the planet followed is reached, then PLANET; COSMOS) and a galaxy not home its own stage. Runs before step 9; `--dive-only`
  *      stops after it.
  * `--clock-only`: steps 6 (a whole cycle on a fast clock) and 5 (390 wide) alone.
  * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
@@ -60,7 +60,7 @@ setTimeout(() => {
 const TSC = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 execFileSync(
   process.execPath,
-  [TSC, '--strictNullChecks', 'app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cycle.ts', 'app/lib/backdrops/cyclical/sim.ts', 'app/lib/backdrops/cyclical/def.ts', 'app/lib/backdrops/cyclical/readout.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'],
+  [TSC, '--strictNullChecks', 'app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cycle.ts', 'app/lib/backdrops/cyclical/sim.ts', 'app/lib/backdrops/cyclical/def.ts', 'app/lib/backdrops/cyclical/readout.ts', 'app/lib/backdrops/starfieldplus/flights.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'],
   { cwd: ROOT, stdio: 'inherit' },
 );
 const R = require(path.join(OUT, 'cyclical', 'rails.js'));
@@ -116,6 +116,7 @@ async function browserDrive(base) {
   const { backdropCells } = require('./backdrop-pixels.cjs');
   const { readPng } = require('./png-read.cjs');
   const S = require(path.join(OUT, 'cyclical', 'sim.js'));
+  const F = require(path.join(OUT, 'starfieldplus', 'flights.js'));
   const E = require(path.join(OUT, 'engine.js'));
   const SHOTS = path.join(ROOT, 'Temp', 'browse', 'cyclical');
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -346,6 +347,33 @@ async function browserDrive(base) {
           const box = el?.getBoundingClientRect();
           return el === null || el === undefined ? null : { at: Number(mark?.getAttribute('data-ruler-at')), band: el.getAttribute('data-ruler-band'), right: box.right, width: window.innerWidth, names: el.querySelectorAll('.cyclical-ruler-name').length };
         });
+      // FOLLOW, then the flight to the planet, waited for: the title's word changes as you arrive, not as you set off (`scaleOf`),
+      // and planets stand at their true distances, so 4 seconds in it is often still on the way. Every word the title says from
+      // the press on, and when: SYSTEM until it lands, no sooner than the site's shortest flight; PLANET by its longest and 2
+      // seconds (the thread's first frame of it, and the readings' way to the page).
+      const [SHORTEST, LONGEST] = [F.flightSeconds(0, true), F.flightSeconds(Infinity, true)];
+      const followed = async () => {
+        await page.evaluate(() => {
+          const seen = [];
+          const from = performance.now();
+          const look = () => {
+            const word = document.querySelector('[data-cyclical-title]')?.textContent?.split(' · ').pop() ?? 'no title';
+            if (seen.at(-1)?.word !== word) seen.push({ word, s: (performance.now() - from) / 1000 });
+          };
+          look();
+          const timer = setInterval(look, 50);
+          window.__scales = { seen, stop: () => clearInterval(timer) };
+        });
+        await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
+        await page.waitForFunction(() => window.__scales.seen.at(-1).word === 'PLANET', null, { timeout: (LONGEST + 2) * 1000 }).catch(() => {});
+        // (And it stays: no other word after it.)
+        await sleep(1000);
+        const seen = await page.evaluate(() => (window.__scales.stop(), window.__scales.seen));
+        const said = seen.map((one) => `${one.word} at ${one.s.toFixed(1)} s`).join(', ');
+        console.log(`      the title from FOLLOW on: ${said}`);
+        assert.ok(seen.at(-1).word === 'PLANET', `the title says PLANET once the planet is reached, within the longest flight (${LONGEST} s) and 2 s (${said})`);
+        assert.ok(seen.length === 2 && seen[0].word === 'SYSTEM' && seen[1].s >= SHORTEST, `until it is reached the title says SYSTEM, and no flight is shorter than ${SHORTEST} s (${said})`);
+      };
       const rulers = [];
       const STAGE_LINE = /^THIS GALAXY · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED)( · [0-9.,]+ (BILLION |MILLION )?YEARS IN)?$/;
       const galaxyLines = [];
@@ -398,8 +426,7 @@ async function browserDrive(base) {
       await sheet();
       await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
       await sleep(10_000);
-      await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
-      await sleep(4000);
+      await followed();
       await shut();
       at = await meter();
       const planet = (at.match(/AT .*?, PLANET \d+/) ?? [null])[0];
@@ -498,8 +525,7 @@ async function browserDrive(base) {
         await sheet();
         await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
         await sleep(10_000);
-        await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
-        await sleep(4000);
+        await followed();
         await shut();
         await bare('cyclical-dive-skyline-bare');
         for (let n = 0; n < 24; n += 1) {
