@@ -49,7 +49,8 @@ export const fatedAfter = (galaxy: StarState): void => fatedGuide(FATED_OF.get(g
 
 /**
  * One step of a galaxy's fate: `seed` and `n` its galaxy and cycle, `fate` its dot's (null: a galaxy put in by hand, which has
- * none), `share` the cosmos's moment as a share of its cycle, `home` whether it is HOME.
+ * none), `share` the cosmos's moment as a share of its cycle, `home` whether it is HOME. (HOME's `fate` is
+ * its own dot's whichever of the web's dots you came in by, `lifeDotOf`, so its list is the same for everyone and at any moment.)
  */
 export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fate | null, home: boolean, share: number, minutes: number, values: Values, env: EngineEnv, going: string | null = null): void {
   if (fate === null) return;
@@ -64,7 +65,7 @@ export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fat
     const kind = STRUCTURE_OF.get(galaxy)?.kind ?? 'spiral';
     const events = fatedOf(seed, n, kind, galaxy.systems, fate, home);
     // (No fate this cycle, or FATED off: no store is opened.)
-    live = newFatedLive(seed, n, events, galaxy.systems, events.length > 0 ? OMEGA_ATLAS.of(`fated-${seed}-${n}`) : null);
+    live = newFatedLive(seed, n, events, galaxy.systems, events.length > 0 ? OMEGA_ATLAS.of(`fated-${seed}-${n}`) : null, [fate.ignite, Number.isNaN(fate.swallow) ? Infinity : fate.swallow]);
     FATED_OF.set(galaxy, live);
     WRITTEN.set(galaxy.systems, live);
   }

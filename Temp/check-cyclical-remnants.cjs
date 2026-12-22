@@ -1,7 +1,8 @@
 /**
  * LIVING SKY's remnants (cyclical/remnants.ts): shells round dead suns, a small ring round a white dwarf, as cloud records.
  *   1. no clock and no Math.random in the source;
- *   2. only DEAD suns (fate.ts stage `spent`, inside the galaxy, not faded away) have records; none for living, unlit or
+ *   2. only DEAD suns (its own burn time `tau` over, inside the galaxy, not faded away; until 2026-12-22 this read fate.ts's stage
+ *      `spent`, which is a galaxy's and now its red glow: a sun that is out is out) have records; none for living, unlit or
  *      swallowed suns, none for a sun outside the galaxy; every dead fresh sun has them;
  *   3. a white dwarf (mass under the massive line) has a shell and a ring, the ring smaller than the shell; a massive sun's
  *      remnant has a shell and no ring;
@@ -42,7 +43,9 @@ assert.ok(!/Math\.random|performance\.now|Date\.now|new Date\(/.test(bare(SRC)),
 const R = load(SRC, REAL_DIR);
 const FATE = load(path.join(REAL_DIR, 'fate.ts'), REAL_DIR);
 const { remnantsOf } = R;
-const { stageInto, YEARS_PER_CYCLE, FADING_TO } = FATE;
+const { YEARS_PER_CYCLE } = FATE;
+/** Where a sun is in its own life. */
+const lifeOf = (fate, f) => (f >= fate.swallow ? 'swallowed' : !(f >= fate.ignite) ? 'unlit' : f >= fate.ignite + fate.tau ? 'dead' : 'burning');
 const STEPS = 2048;
 const at = (n) => n / STEPS; // an f that is exactly a step
 
@@ -86,8 +89,7 @@ function galaxyOf(seed, n, { dead = 0.5 } = {}) {
 }
 const clone = (g) => JSON.parse(JSON.stringify(g, (k, v) => (v === Infinity ? '__inf' : v)), (k, v) => (v === '__inf' ? Infinity : v));
 const MASSIVE = 8;
-const place = { stage: 'unlit', age: 0, years: 0 };
-const yearsSince = (fate, f) => (f - (fate.ignite + FADING_TO * fate.tau)) * YEARS_PER_CYCLE;
+const yearsSince = (fate, f) => (f - (fate.ignite + fate.tau)) * YEARS_PER_CYCLE;
 const recordsOf = (list, sun) => list.filter((c) => c.x === sun.x && c.y === sun.y && c.z === sun.z);
 
 // 2, 3: who has records. 20 suns so even all-dwarf galaxies stay under the cap.
@@ -102,12 +104,12 @@ const recordsOf = (list, sun) => list.filter((c) => c.x === sun.x && c.y === sun
       const list = remnantsOf(gal, f);
       let fresh = 0;
       for (const sun of gal.suns) {
-        stageInto(place, sun.fate, f);
+        const life = lifeOf(sun.fate, f);
         const years = yearsSince(sun.fate, f);
         const inside = Math.hypot(sun.x, sun.z) <= RADIUS * 1.05;
         const mine = recordsOf(list, sun);
-        const dead = place.stage === 'spent' && inside;
-        if (!dead) assert.equal(mine.length, 0, `2. ${label}: a sun that is ${place.stage}${inside ? '' : ' and outside'} has no record (f ${f})`);
+        const dead = life === 'dead' && inside;
+        if (!dead) assert.equal(mine.length, 0, `2. ${label}: a sun that is ${life}${inside ? '' : ' and outside'} has no record (f ${f})`);
         else if (years < 15e9) {
           fresh += 1;
           const dwarf = sun.mass < MASSIVE;

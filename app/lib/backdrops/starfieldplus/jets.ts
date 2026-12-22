@@ -102,15 +102,18 @@ export type JetsLook = {
   readonly gold: number;
   /** How much of their light shows (1: all of it). */
   readonly light: number;
+  /** How many times farther off than it is the heart is drawn, and its jets with it (`faraway.ts`; none given: as it is). */
+  readonly away?: number;
 };
 
 /** Draws them over what is there; says how many grains it drew. */
 export function drawJets(pixels: Uint32Array, w: number, h: number, camera: Camera, look: JetsLook): number {
   const { heart, light } = look;
   if (!hasJets(heart.r) || light <= 0) return 0;
-  const long = JET_LONG * look.radius;
-  const foot = JET_FOOT * heart.r;
-  const dark = grandRadius(heart.r);
+  const away = look.away ?? 1;
+  const long = (JET_LONG * look.radius) / away;
+  const foot = (JET_FOOT * heart.r) / away;
+  const dark = grandRadius(heart.r) / away;
   const start = dark * CLEAR;
   const [halfW, halfH] = [w / 2, h / 2];
   const gone = look.clock * JET_SPEED;

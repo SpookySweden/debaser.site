@@ -9,6 +9,7 @@
   "max": 10,
   "loveAt": 6,
   "hateAt": -4,
+  "turnedDown": -2,
   "overHateAt": 0,
   "avoidRadius": 28,
   "fleeDistance": 40,

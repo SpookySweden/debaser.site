@@ -136,6 +136,9 @@ for (let k = 0; k < 90 && s.rung !== 'galaxy'; k += 1) {
 assert.equal(s.rung, 'galaxy', `rolled into dot ${DOT}'s galaxy`);
 assert.equal(s.dot, DOT, `the dive went into dot ${DOT} (it went into ${s.dot})`);
 assert.equal(s.phase?.place?.stage, 'unlit', `dot ${DOT}'s galaxy is UNLIT (it is ${s.phase?.place?.stage})`);
+// (Its age held where it is: since THE LONG RED GLOW, 2026-12-22, a galaxy ages while you are in it, and in this walk's 156 seconds its suns would
+// light. This holds the unlit one; its worlds, once lit, pass close by in the flights, which is a claim of its own: `hop` below.)
+s.phase.life = null;
 
 const overlaps = (b) => b.sx + b.rad > 0 && b.sx - b.rad < W && b.sy + b.rad > 0 && b.sy - b.rad < H;
 const inside = (b) => b.sx - b.rad > 0 && b.sx + b.rad < W && b.sy - b.rad > 0 && b.sy + b.rad < H;

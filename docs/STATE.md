@@ -402,8 +402,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   section 7, sandbox section 6.
   Push 3 (2026-12-07): a dot's galaxy looks its own stage on its rails (`fate.ts`, `phase-layer.ts`, PORTABLE, from the API
   lane): unlit dark, young brightest, then fewer and dimmer suns, more dwarfs, bigger holes (R3 `ageStars`), never
-  frozen (D7); home always alive. Inside one its age goes at the clock shown (a day a second), or as far as you speed time up in
-  SANDBOX (2026-12-11). The corner label names the scale as you arrive at it (COSMOS, GALAXY, SYSTEM, PLANET; E P F stay the cosmos's), says
+  frozen (D7); HOME like any other since 2026-12-22 (THE LONG RED GLOW, below), and the age inside is the universe's own moment. The corner label names the scale as you arrive at it (COSMOS, GALAXY, SYSTEM, PLANET; E P F stay the cosmos's), says
   `THIS GALAXY · <stage> · <years> IN`, and reads the galaxy's time rate (TIME at a day a second) inside one; OMEGA's label
   readings are `quiet` (the settings window's meters skip them). Check: dive section 8, 34 plants.
   Push 3b (2026-12-07): the stages are plain where a dive lands. Young is brighter than your own settings, spent is ash in the
@@ -498,11 +497,22 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   farther it is (20 times at 240 units, 1,000 at most), so close up you stand under dark space with a faint field of stars and small far galaxies; a system near a giant hole still
   sees it (distance alone decides); rolling out gives the first picture back. The empty sky's darkness follows the universe's hour. `starfieldplus/faraway.ts` (`AWAY.on` is the one
   switch), `starfieldplus/nightsky.ts`. STARFIELDPLUS untouched. Check: `check-omega-nightsky` (13 claims, 16 plants). Clouds close up are the NEBULAE lane's.
+  NEAR SKY (Luke, 2026-12-22, at a planet: "this close to a planet that the outer universe shouldnt be so visible or look so close?"): close to a star or a world another galaxy is a
+  faint smudge of 7 cells at the most with no arms, at every hour and in every state; none is left once a universe has drawn in, nor for who stays in an old galaxy when the next begins
+  (its hour is past its cycle's end); a giant hole's plumes draw off with it. `SMALL` in `nightsky.ts`, `away` in `jets.ts`. Check: `check-omega-near-sky` (9 states, 6 plants); a real
+  page through the turn: `Temp/NIGHT-SKY/turn-drive.cjs`.
   The heart draws it in (2026-12-18): near wisps within three gulfs of a galaxy's giant heart stream round it and fall in (`heartveil.ts`), gas round suns that have died
   (`deadshells.ts`), far stars shimmer through the gas on their ray (`twinkle.ts`). SPACE SOUND (Luke, 2026-12-13, "Separate knob, off"): a LOOK knob, 0 as it comes;
   a low wash in gas clouds and a faint hiss in the gaps (`placesound.ts`, `spacesound.ts`, `SkySound.tsx`); planet wind is separate, space is silent unless it is on.
   Not wired, on purpose: `cyclical/gasdraw.ts` (a gas-rich galaxy's web dot bluer from afar). Measured by CYCLICAL 2026-12-19 (`Temp/cyclical/g1on/probe-gas.cjs`):
   a spiral with gas is already drawn blue, so it would show on about 4 in 10 spirals near f 0.30 and none at f 0.15, 0.45, 0.60 or 0.75, for about 20 s of background work a cycle.
+  THE LONG RED GLOW (Luke, 2026-12-22: "Yes, build it"): no galaxy goes dark by itself, a hole takes it. Its age comes from its gas and three sorts of star
+  (`cyclical/fate.ts` `GLOW`, `ageOf`): blue while there is gas (2.4 burn times), then gold, then a red glow to the end; the label says RED GLOW where it said
+  SPENT. One age at every zoom: stay inside and it grows old round you at the universe's own moment (`dive.ts` `rephase`, four small steps a second), and is
+  taken when its hole takes it. HOME goes like any other ("It goes like any other"): its hover says its stage and when it is taken, and the web's several ways
+  into it share one list of crashes, dealt by its own dot (`fated-hookup.ts`). Two galaxies that meet light blue suns from the gas they have left
+  (`last-blue.ts`), worked out from the first picture of the web with no hover. Left to CAUSES: the hole seen coming from inside, suns with lives of their own.
+  Checks: `check-omega-red-glow` (ten plants), `check-cyclical-fate`; drive: `drive-omega-red-glow`.
   THE DRAG (Luke, 2026-12-11): a press and drag on the bare web moves the whole universe, at any zoom, with no edge; it glides on a little
   when let go; rolled all the way out it stays where you dragged it, ESC is home (`dragCyclical` in `sim.ts`; `scripts/drive-omega-drag.cjs`, a mock drive).
   OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the
