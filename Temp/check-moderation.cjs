@@ -6,7 +6,7 @@
  * always ends in an error, so the moderator row, the posts, the block and the report it makes are all rolled back. It acts as the
  * kept TEST ACCOUNTS A (made a moderator inside the block), B (who writes things) and C (who blocks and reports B).
  * MODERATION_CHECK_BREAK=hide runs the same questions with the hidden rule dropped first, which is how this check is shown catching
- * a hidden post that everybody can still read.
+ * a hidden post that everybody can still read. What can be read from the files is judged by check-moderation-code.cjs.
  */
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
@@ -19,7 +19,6 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\
 // The moderation migration, then its report alerts on the bell (both re-runnable).
 const MIGRATION = ['supabase/migrations/20261120090000_moderation.sql', 'supabase/migrations/20261120034700_moderation_report_alerts.sql'].map(read).join('\n');
 assert.ok(!MIGRATION.includes('$migration_text$'), 'the migration must not use the dollar tag this check wraps it in');
-assert.doesNotMatch(MIGRATION, /@[a-z0-9.-]+\.[a-z]+/i, 'the migration names no address (the first moderator is a write by account id, outside the repository)');
 
 /* --- the database's side, rolled back ---------------------------------------------------------------------------------- */
 const breakHide = process.env.MODERATION_CHECK_BREAK === 'hide'
@@ -198,11 +197,5 @@ const failed = /FAIL ([^"\n\\]*)/.exec(words);
 assert.equal(failed?.[1] ?? null, null, `the moderation rules let this through: ${failed?.[1]}`);
 assert.match(words, /ALL-HELD/, `the block did not finish: ${words.slice(-600)}`);
 console.log('  ok    hide, block, report, appeal and the log hold on the live database (rolled back)');
-
-/* --- the code's side -------------------------------------------------------------------------------------------------- */
-const admin = read('app/components/ForumModerationControls.tsx');
-assert.doesNotMatch(admin.slice(admin.indexOf('export function useAdmin'), admin.indexOf('function failure')), /isSiteAccount/,
-  'who moderates is the moderator list, not the house account');
-console.log('  ok    the board asks the moderator list, not the house account');
 
 console.log('moderation: the rules hold, and nothing was left behind.');
