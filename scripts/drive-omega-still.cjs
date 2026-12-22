@@ -143,38 +143,47 @@ async function main() {
     for (let n = 1; n <= 4; n += 1) await ask(`a roll in (${n})`, roll(-1), 1);
     await ask('a key, left', () => page.keyboard.press('ArrowLeft'), 1);
     await ask('ESC, out to the whole', () => page.keyboard.press('Escape'), 1);
-    // A click on a galaxy: any that is there, tried round about.
-    let went = 0;
-    await page.mouse.move(760, 420);
-    for (let n = 0; n < 4; n += 1) await roll(-1)();
-    await sleep(350);
-    await look();
-    let at = [760, 420];
-    for (const [x, y] of await bright(760, 420, 90)) {
-      await page.mouse.click(x, y);
+    // A click on a galaxy, then rolled on in: a click counts only if the rolls after it go into one (a bright spot may be the web's glow).
+    let last = null;
+    const spots = [[760, 420], [600, 640], [1240, 380]];
+    for (let n = 0; n < spots.length && !/GALAXY$/.test(last?.title ?? ''); n += 1) {
+      const [x0, y0] = spots[n];
+      await page.keyboard.press('Escape');
+      await sleep(300);
+      await page.mouse.move(x0, y0);
+      for (let k = 0; k < 4; k += 1) await roll(-1)();
       await sleep(350);
-      const l = await look();
-      if (process.argv.includes('--clicks')) say(`click ${x}, ${y}`, l);
-      if (l.changed > 1) went = l.changed;
-      if (went > 0) {
-        at = [x, y];
-        say(`a click at ${x}, ${y}`, l);
-        break;
+      await look();
+      for (const [x, y] of (await bright(x0, y0, 90)).slice(0, 3)) {
+        await page.mouse.click(x, y);
+        await sleep(350);
+        const clicked = await look();
+        for (let k = 0; k < 24 && !/GALAXY$/.test(last?.title ?? ''); k += 1) {
+          await roll(-1)();
+          await sleep(120);
+          last = await look();
+        }
+        if (process.argv.includes('--clicks') || /GALAXY$/.test(last.title)) say(`a click at ${Math.round(x)}, ${Math.round(y)}`, clicked);
+        if (/GALAXY$/.test(last.title)) break;
+        // (Not a galaxy: back out, and the next.)
+        await page.keyboard.press('Escape');
+        await sleep(300);
+        await page.mouse.move(x0, y0);
+        for (let k = 0; k < 4; k += 1) await roll(-1)();
+        await sleep(350);
       }
     }
-    if (went === 0) wrong.push('no click went anywhere');
-    let last = null;
-    for (let n = 1; n <= 70 && !/ (SYSTEM|STAR)$/.test(last?.title ?? ''); n += 1) {
-      // (On the web a hand keeps the pointer on the galaxy it goes to; inside, it rests.)
-      if (n === 1 && went > 0) await page.mouse.move(...at);
-      else if (went === 0 && /COSMOS$/.test(last?.title ?? 'COSMOS')) await page.mouse.move(...((await bright(...at, 14))[0] ?? at));
+    if (!/GALAXY$/.test(last?.title ?? '')) wrong.push('no click and the rolls after it went into a galaxy');
+    // (Inside, the pointer rests in the middle.)
+    await page.mouse.move(960, 540);
+    for (let n = 1; n <= 80 && !/ (SYSTEM|STAR|PLANET)$/.test(last.title); n += 1) {
       await roll(-1)();
-      await sleep(150);
+      await sleep(120);
       last = await look();
-      if (n % 6 === 0) say(`in, roll ${n}`, last);
+      if (n % 8 === 0) say(`in, roll ${n}`, last);
     }
     say('rolled in', last);
-    if (!/SYSTEM$/.test(last.title)) wrong.push(`never rolled in to a star: ${last.title}`);
+    if (!/ (SYSTEM|STAR|PLANET)$/.test(last.title)) wrong.push(`never rolled in to a star: ${last.title}`);
     await alone('at a star');
     // WHOLE (W): its chart, its own words, and back.
     const whole = await ask('W, the whole universe', () => page.keyboard.press('w'), 5);
@@ -207,11 +216,11 @@ async function main() {
     await page.mouse.move(960, 540);
     if ((await seen()).can !== true) wrong.push('no world with ground was found');
     let away = null;
-    for (let n = 1; n <= 12 && away === null; n += 1) {
+    for (let n = 1; n <= 12 && typeof away !== 'number'; n += 1) {
       await ask(`down to a world (${n})`, roll(-1), 0.1);
       ({ away } = await seen());
     }
-    if (away === null) wrong.push('twelve rolls never got down to the ground');
+    if (typeof away !== 'number') wrong.push('twelve rolls never got down to the ground');
     else {
       for (let n = 1; n <= 9; n += 1) {
         await ask(`on the ground, roll ${n}`, roll(-1), 1);
