@@ -158,8 +158,10 @@ assert.equal(honest.status, 0, honest.stdout + honest.stderr);
 assert.match(honest.stdout, /\(nothing is run\)/);
 console.log('  ok    --read-only refuses the clean-up and passes an honest with ... select (dry runs only)');
 
-// The tool itself: through npm's name, a command-line write stops before any credential or database is asked for.
-const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'db.cjs'), '--write', 'delete from auth.users u'], {
+// The tool itself: through npm's name, a command-line write stops before any credential or database is asked for. Pointed at
+// the old cloud project with a made-up token (2026-12-22), so that a broken guard reaches nothing: without `--cloud` this
+// sent the delete at the live database on SERVER and trusted the guard alone, and no other machine got as far as the guard.
+const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'db.cjs'), '--cloud', '--write', 'delete from auth.users u'], {
   encoding: 'utf8',
   env: { ...process.env, npm_lifecycle_event: 'db', SUPABASE_ACCESS_TOKEN: 'not-a-token', NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co' },
   cwd: path.join(__dirname, '..'),
