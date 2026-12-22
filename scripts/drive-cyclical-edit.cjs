@@ -207,13 +207,17 @@ async function main() {
       const at = { x: 900, y: 450 };
       await page.mouse.move(at.x, at.y);
       // (One roll at a time, till the sun is a disc: how far a roll goes depends on where the flight had got to.)
+      // (Its disc, not only light near it: its orbits, seen whole, are as many lit cells as the disc is, and the sun still a dot.)
       let near = await glow(at, 200);
-      for (let n = 0; n < 40 && (near.n < 5000 || near.n > 16000); n += 1) {
+      let disc = (await glow(at, 18)).n / 36 ** 2;
+      for (let n = 0; n < 40 && (disc < 0.6 || near.n > 16000); n += 1) {
         // (Too much lit: a world has come between, or the camera is on its ground. Back out.)
-        await page.mouse.wheel(0, near.n < 5000 ? -120 : 240);
+        await page.mouse.wheel(0, near.n > 16000 ? 240 : -120);
         await sleep(900);
         near = await glow(at, 200);
+        disc = (await glow(at, 18)).n / 36 ** 2;
       }
+      console.log(`      rolled in: ${near.n} lit cells, ${Math.round(disc * 100)}% of the middle`);
       await sleep(2000);
       assert.equal((await page.locator('[data-inspect-link]').innerText()).trim(), 'SIZE, DENSITY AND SURFACE FOLLOW MASS TILL YOU HOLD OR SET ONE', "an untouched sun's line");
       const was = { mass: num(await rowText('mass')), radius: num(await rowText('radius')), kelvin: num(await rowText('kelvin')) };
@@ -240,14 +244,7 @@ async function main() {
       assert.ok(now.radius > was.radius * 1.28 && now.kelvin > was.kelvin, `the sun swells and is hotter (${was.radius} -> ${now.radius}, ${was.kelvin} K -> ${now.kelvin} K)`);
       await typeIn('mass', String(was.mass * 3));
       await sleep(1200);
-      let sky1 = await glow(at, 200);
-      // (Loose, its worlds fall past it: one in front of it hides it for a moment. The most of a few looks.)
-      for (let n = 0; n < 8 && sky1.n <= sky0.n * 1.15; n += 1) {
-        await shot(`b6-sun-hidden-${n}`);
-        await sleep(700);
-        const again = await glow(at, 200);
-        if (again.n > sky1.n) sky1 = again;
-      }
+      const sky1 = await glow(at, 200);
       await shot('b6-sun-mass-x3');
       console.log(`      the sun's place in the sky: ${sky0.n} lit cells, ${sky1.n} at three times the mass; blue against red ${sky0.blue.toFixed(2)} -> ${sky1.blue.toFixed(2)}`);
       assert.ok(sky1.n > sky0.n * 1.15, 'and it can be seen to: bigger in the sky');
