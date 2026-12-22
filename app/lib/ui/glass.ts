@@ -33,6 +33,7 @@ export const GLASS_FILL: Readonly<Record<string, number>> = {
   clementine: 81,
   signal: 75,
   editorial: 77,
+  observatory: 84,
 };
 export const GLASS_SHEEN = 8;
 

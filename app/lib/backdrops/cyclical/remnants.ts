@@ -1,5 +1,5 @@
 import type { Cloud } from '../starfieldplus/nebulae';
-import { FADING_TO, stageInto, YEARS_PER_CYCLE, type Fate, type Place } from './fate';
+import { YEARS_PER_CYCLE, type Fate } from './fate';
 
 /**
  * LIVING SKY, parked item "Shell remnants round dead suns, and a ring round a white dwarf": the gas a dead sun leaves, as CLOUD
@@ -126,7 +126,6 @@ export function shellOf(radius: number, years: number): { r: number; strength: n
 }
 
 const KEPT = new WeakMap<object, Map<number, readonly Cloud[]>>();
-const SCRATCH: Place = { stage: 'unlit', age: 0, years: 0 };
 
 /** `f` as a step number: NaN reads as 0, and f is held to 0..1. */
 const stepOf = (f: number): number => {
@@ -147,10 +146,10 @@ function build(galaxy: RemnantGalaxy, step: number): Cloud[] {
     if (away > REMNANTS.inside * R) continue;
     const fate = sun.fate;
     if (!fate || !Number.isFinite(fate.ignite) || !(fate.tau > 0)) continue;
-    stageInto(SCRATCH, fate, f);
-    if (SCRATCH.stage !== 'spent') continue;
-    // Years since it went out: the burn's whole time `tau` after ignition is when it died.
-    const years = (f - (fate.ignite + FADING_TO * fate.tau)) * YEARS_PER_CYCLE;
+    // One sun, not a galaxy (`fate.ts`'s stages): it burns its whole time `tau` and goes out, unless a hole has it.
+    const died = fate.ignite + fate.tau;
+    if (!(f >= died) || f >= fate.swallow) continue;
+    const years = (f - died) * YEARS_PER_CYCLE;
     const shell = shellOf(R, years);
     if (!shell) continue;
     const dwarf = !(sun.mass >= REMNANTS.massive);
