@@ -32,7 +32,7 @@ const PLANTS = [
   ['its switch does nothing', DRAW, '!darkweb_1.SIGNS.clay ||', '', 7, 'switch off', [WEB, 'if (exports.SIGNS.clay && notch', 'if (notch']],
   ['seen in HEAT', DRAW, "layers_1.SEEING.layer === 'heat'", 'false', 7, 'none in HEAT'],
   ['a whole layer in one picture after a jump', WEB, 'while (kept.first && !soon)', 'while ((kept.first || lost()) && !soon)', 8, 'never a whole layer'],
-  ['its shape made whole in one picture', WEB, 'yield* shapeLayer(out);', 'for (const _ of shapeLayer(out));', 8, 'made a slice a picture'],
+  ['its shape made whole in one picture', WEB, 'yield* shapeLayer(out);', 'for (const _ of shapeLayer(out));', 8, 'no picture stops to make it'],
   ['a picture stopped by a first jump into it', DRAW, '(!fresh && ', '(false && ', 8, 'no picture stops to make it'],
   ['up at once after a jump', DRAW, 'rises: 0.05', 'rises: 1', 8, 'it comes up'],
   ['over the opening\'s colours', DRAW, '(only || ', '(', 9, "opening's colours have gone"],
