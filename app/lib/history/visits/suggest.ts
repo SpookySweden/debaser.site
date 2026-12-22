@@ -1,7 +1,7 @@
 'use client';
 
 import { readPlaysPaused, subscribePlays } from '../plays';
-import { BROUGHT_CHANGED_KEY, readLearn, subscribeVisits, visitsFor } from './client';
+import { BROUGHT_CHANGED_KEY, readLearn, subscribeSteering, visitsFor } from './client';
 import type { Visit } from './types';
 import { siteUnder } from './visit-address';
 
@@ -45,8 +45,9 @@ export async function readBrought(): Promise<BroughtRead> {
 }
 
 /**
- * Told when what may steer suggestions changed: the key, a site rule, [ X ], ERASE, an import or PAUSE, in this tab, or
- * (all but a PAUSE pressed where nothing was listening) in another. Whoever holds something learned reads it again.
+ * Told when what may steer suggestions changed: the key, a site rule, [ X ], ERASE or PAUSE, in this tab, or (all but a
+ * PAUSE pressed where nothing was listening) in another. Whoever holds something learned reads it again. Nothing else
+ * tells it: what is on screen is never reordered for a play noted or an import.
  */
 export function subscribeBroughtChanges(listener: () => void): () => void {
   let live = true;
@@ -63,7 +64,7 @@ export function subscribeBroughtChanges(listener: () => void): () => void {
       });
   lookAtPause();
   const offPlays = subscribePlays(lookAtPause);
-  const offVisits = subscribeVisits(listener);
+  const offVisits = subscribeSteering(listener);
   const elsewhere = (event: StorageEvent) => {
     if (event.key === BROUGHT_CHANGED_KEY) listener();
   };

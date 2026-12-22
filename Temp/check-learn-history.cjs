@@ -304,6 +304,8 @@ const reset = () => {
     at.state.playListeners.forEach((listener) => listener());
     await settle();
     assert.equal(told, 0, 'a play noted');
+    at.client.visitsChanged();
+    assert.equal(told, 0, 'an import takes effect at the next read: nothing on screen is reordered for it');
     await at.client.setLearn(false);
     assert.equal(told, 1, 'the key');
     await at.client.removeVisit('1');
