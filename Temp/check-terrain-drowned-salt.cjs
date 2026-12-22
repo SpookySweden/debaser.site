@@ -10,7 +10,7 @@
 //   DRY     no sea, river or lake anywhere on a SALT world, in its places or its baked tiles; its pans are wide
 //   BENCHES climbing from a pan one crosses level treads and steps between, and the treads lie at the world's own shores, all round it
 //   WHOLE   the slope said is the height's own, on both kinds
-//   SAME    a place is the same ground from orbit and from close to
+//   SAME    a place is the same ground from orbit and from close to, and no flat planes are cut in it (finish.ts: they made pyramids of stacks)
 //   FAR     from afar a DROWNED world has its sea's hue and a SALT world its salt's; its salt is white under any world's colour
 //   WORDS   the body card says DROWNED WORLD and SALT WORLD, and of no other world; edited out of it it does not; put back, or RESET, it does
 // Run: npm run checks -- --names check-terrain-drowned-salt.cjs   (or: node Temp/check-terrain-drowned-salt.cjs; --plants runs every plant)
@@ -37,7 +37,7 @@ const PLANTS = [
   { n: 12, red: 'FAR', file: 'terrain/palette.ts', from: "w.kind === 'salt' && Math.floor", to: "w.kind === 'eye' && Math.floor" },
   { n: 13, red: 'WORDS', file: 'edit-model.ts', from: 'parts[0] = oldWords(state, b) ?? parts[0];', to: '' },
   { n: 14, red: 'WORDS', file: 'edit-model.ts', from: "kind: 'rocky', air: b.air, starDistance: b.orbit.a }, sun)", to: "kind: 'rocky', air: 0.008, starDistance: b.orbit.a }, sun)" },
-  { n: 15, red: 'BENCHES', file: 'terrain/finish.ts', from: "w.kind === 'drowned' || w.kind === 'salt' ? 0 :", to: '' },
+  { n: 15, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'drowned' || w.kind === 'salt' ? 0 :", to: '' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
 
@@ -295,6 +295,7 @@ if (ask('WHOLE')) {
 if (ask('SAME')) {
   const said = [];
   let good = true;
+  let planes = 0;
   const SEA = new Set([B.DEEP, B.SEA, B.SHELF, B.SEA_ICE]);
   for (const k of ['drowned', 'salt']) {
     let least = 1;
@@ -302,12 +303,14 @@ if (ask('SAME')) {
     let land = 0;
     for (const { w } of got[k]) {
       let [same, all] = [0, 0];
+      const plain = { ...w, eight: false };
       for (let n = 0; n < N; n += 9) {
         const p = placeAt(n);
         // (Of a DROWNED world, its islands and shallows only: its open sea would hide them.)
         const [far, h] = biomeOf(w, p, 0.004);
         if (k === 'drowned' && h < -0.07) continue;
         const [close, hc] = biomeOf(w, p, 0.00005);
+        if (Math.abs(hc - T.sample(plain, ...p, 0.00005, false)) > 1e-9) planes += 1;
         all += 1;
         if (k === 'drowned' ? SEA.has(far) === SEA.has(close) : h < 0 === hc < 0) same += 1;
         if (h > 0.3) { land += 1; if (hc < 0) gone += 1; }
@@ -317,7 +320,7 @@ if (ask('SAME')) {
     good = good && least > 0.85 && land > 20 && gone / land < 0.03;
     said.push(`${k} ${pct(least)} or more (${gone} of ${land} high places gone)`);
   }
-  claim('SAME', good, `land and sea, pan and shore the same from orbit as from the ground: ${said.join('; ')}`);
+  claim('SAME', good && planes === 0, `land and sea, pan and shore the same from orbit as from the ground: ${said.join('; ')}; ${planes} places cut flat`);
 }
 
 /* ------------------------------------------------------------------ FAR */
