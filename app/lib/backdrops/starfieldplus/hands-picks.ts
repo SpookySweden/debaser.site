@@ -9,6 +9,7 @@ import { endFlight, goTo, goToHeart, leaveVisit } from './flights';
 import { ZOOM_SYSTEM, heartStep, planetMost, pulledBack, zoomLeast, zoomMost } from './framing';
 import { pressPower, sunUnder } from './hands';
 import { HYPER_SECONDS, type StarState, type Visit, rushMode } from './state';
+import { stormUnder } from './storms';
 import { starsOf, sunIn } from './whereabouts';
 
 /** A warp jump. */
@@ -260,6 +261,8 @@ export function clickSky(state: StarState, x: number, y: number, values: Values)
   const visit = state.visit;
   if (visit !== null) {
     const best = pickedInVisit(state, visit, x, y);
+    // STORMS: a click in one's ring on the planet followed rides it.
+    if (state.features.omega && best >= 0 && best === visit.planet && stormUnder(state.storms, x, y)) return;
     if (best > -2 && (best !== visit.planet || visit.heart !== undefined)) goTo(state, visit.system, values, best);
     else if (best === -2) {
       // A STAR TO CLICK (R1201-14 step 2): another star clicked, near or far, is flown to and followed; the star followed,
