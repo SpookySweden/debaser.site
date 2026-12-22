@@ -93,6 +93,8 @@ const lane = (page, state) => page.waitForSelector(`[data-web-lane="${state}"]`)
 const mediaTops = (page) => page.evaluate(() => [...document.querySelectorAll('ul[aria-label^="Results"] > li')].slice(0, 6).map((li) => Math.round(li.getBoundingClientRect().top)));
 const same = (a, b) => a.length > 0 && a.length === b.length && a.every((top, n) => Math.abs(top - b[n]) <= 1);
 const fits = (page) => page.evaluate(() => { const pane = document.querySelector('[data-scroll-pane="page"]'); return document.documentElement.scrollWidth <= window.innerWidth + 1 && (pane === null || pane.scrollWidth <= pane.clientWidth + 1); });
+/** Everything in each SITE picture stands inside it. */
+const whole = (page) => page.evaluate(() => [...document.querySelectorAll('[data-web-lane] [data-card-thumb]')].every((thumb) => { const t = thumb.getBoundingClientRect(); return [...thumb.querySelectorAll('[data-site-mark], [data-site-label], [data-site-open]')].every((part) => { const p = part.getBoundingClientRect(); return p.top >= t.top && p.bottom <= t.bottom && p.left >= t.left && p.right <= t.right; }); }));
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
 
 const PARTS = {
@@ -118,16 +120,17 @@ const PARTS = {
       const sites = [...document.querySelectorAll('[data-web-lane] li')];
       const media = [...document.querySelectorAll('ul[aria-label^="Results"] > li')];
       const first = sites[0];
-      return { sites: sites.map((li) => [Math.round(box(li).width), Math.round(box(li).height)].join('x')), media: media.map((li) => [Math.round(box(li).width), Math.round(box(li).height)].join('x')), mark: first.querySelector('[data-site-mark]').textContent, label: first.querySelector('[data-site-label]').textContent, title: first.querySelector('[data-card-title]').textContent, words: first.querySelector('[data-card-words]').textContent, imgs: first.querySelectorAll('img').length, stolen: window.stolen ?? null, queue: document.querySelectorAll('[data-web-lane] [data-queue-hover]').length, clipped: [...document.querySelectorAll('[data-web-lane] [data-site-open]')].some((key) => { const k = box(key); const t = box(key.closest('[data-card-thumb]')); return k.left < t.left || k.right > t.right || k.bottom > t.bottom; }) };
+      return { sites: sites.map((li) => [Math.round(box(li).width), Math.round(box(li).height)].join('x')), media: media.map((li) => [Math.round(box(li).width), Math.round(box(li).height)].join('x')), mark: first.querySelector('[data-site-mark]').textContent, label: first.querySelector('[data-site-label]').textContent, title: first.querySelector('[data-card-title]').textContent, words: first.querySelector('[data-card-words]').textContent, imgs: first.querySelectorAll('img').length, stolen: window.stolen ?? null, queue: document.querySelectorAll('[data-web-lane] [data-queue-hover]').length };
     });
     check(new Set([...facts.sites, ...facts.media]).size === 1, `every SITE card is the size of every MEDIA card (${[...new Set(facts.sites)]} against ${[...new Set(facts.media)]})`);
     check(facts.mark === 'www' && facts.label === 'SITE' && facts.words.includes('synth.museum'), `www, SITE and the site's name (${facts.mark} / ${facts.label} / ${facts.words})`);
     check(facts.title === SITES[0].title && facts.imgs === 0 && facts.stolen === null, 'markup in a title is shown as words, never run');
-    check(facts.queue === 0 && !facts.clipped, 'no queue key, and OPEN IN BROWSER stands whole inside the picture');
+    check(facts.queue === 0 && (await whole(page)), 'no queue key, and OPEN IN BROWSER stands whole inside the picture');
     await shot(page, 'web-on-1440-dark');
     await page.locator('[data-web-lane] [data-card-dots]').first().click();
     const menu = await page.locator('[data-web-lane] [data-row-more]').innerText();
     check(menu.includes('OPEN IN BROWSER') && menu.includes('⋯') && menu.includes(SITES[0].address) && !/QUEUE/.test(menu), 'the dots open its keys, what it says and its address, and no queue');
+    check(await page.evaluate(() => { const box = document.querySelector('[data-web-lane] [data-site-address]').getBoundingClientRect(); return [0.02, 0.3, 0.5].every((part) => document.elementFromPoint(box.left + box.width * part, box.top + box.height / 2)?.hasAttribute('data-site-address')); }), 'nothing of the card shows through the open menu');
     await shot(page, 'web-dots-1440-dark');
     await page.locator('[data-web-lane] [data-row-more] [data-feedback-key] button').first().click();
     await page.locator('[data-feedback-menu] >> text=NOT FOR ME').click();
@@ -235,6 +238,7 @@ const PARTS = {
         { name: 'large', view: 'large' },
         { name: 'editorial', view: 'editorial' },
         { name: 'shelves 1280', view: 'shelves', size: [1280, 800] },
+        { name: 'a narrow window, 760 wide', size: [760, 900], shot: 'web-on-760-dark' },
         { name: '390 wide', size: [390, 844], mobile: true, shot: 'web-on-390-dark' },
       ].map(async (setup) => {
         const { context, page, log } = await open(browser, setup);
@@ -248,6 +252,7 @@ const PARTS = {
         const after = await mediaTops(page);
         check(asking && same(before, after), `${setup.name}: nothing moves when the web answers (${before[0]} then ${after[0]})`);
         check(await fits(page), `${setup.name}: no sideways scroll`);
+        check(await whole(page), `${setup.name}: www, SITE and the key stand whole in the picture`);
         if (setup.signedIn === false) {
           await page.locator('[data-web-lane] [data-card-dots]').first().click();
           check((await page.locator('[data-web-lane] [data-row-more]').innerText()).includes('OPEN IN BROWSER'), 'signed out, the dots still open');

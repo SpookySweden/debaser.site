@@ -48,11 +48,11 @@ export default function SiteCard({ site, view: shown, why, onOpen, onHide }: { s
       <div className={ROW_LAYOUT[view]}>
         <span data-card-thumb className={`relative block ${thumbBox(view, 'video')} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
           <span className="media-frame" data-media-frame="text" data-media-state="missing" data-site-frame>
-            <span aria-hidden="true" className={`${grid || view === 'large' ? 'text-title' : 'text-label'} bg-paper px-1 font-bold leading-none text-accent-ink`} data-site-mark>
+            <span aria-hidden="true" className={`${grid || view === 'large' ? 'text-4xl' : 'text-label'} bg-paper px-1 font-bold leading-none text-accent-ink`} data-site-mark>
               www
             </span>
             {full ? <span aria-hidden="true" className="media-frame-label text-label" data-site-label>SITE</span> : null}
-            {grid ? <span className="relative z-10 bg-paper">{openKey('picture')}</span> : null}
+            {grid ? <span className="bg-paper">{openKey('picture')}</span> : null}
           </span>
         </span>
         <div className={grid ? 'contents' : full ? 'min-w-0 flex-1' : 'flex min-w-0 flex-1 items-center gap-2'}>
@@ -82,6 +82,7 @@ export default function SiteCard({ site, view: shown, why, onOpen, onHide }: { s
               {site?.says ?? ''}
             </p>
           ) : null}
+          <div className={grid ? 'contents' : 'flex min-w-0 items-center gap-2'}>
           <p className={`flex min-w-0 items-center gap-x-1 whitespace-nowrap text-label text-ink-quiet ${slot.creator}`} data-row-facts data-card-words>
             <span className="shrink-0">SITE</span>
             <TightDot />
@@ -89,7 +90,8 @@ export default function SiteCard({ site, view: shown, why, onOpen, onHide }: { s
               {site?.site ?? ''}
             </span>
           </p>
-          {grid ? null : <div className={full ? 'mt-1' : 'shrink-0'} data-row-keys>{openKey('row')}</div>}
+          {grid ? null : <span className="shrink-0" data-row-keys>{openKey('row')}</span>}
+          </div>
           {open && site !== null ? (
             <div
               ref={area}
