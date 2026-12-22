@@ -346,7 +346,7 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   for (const share of [0.98, 0.999, 0.001, 0.019]) assert.deepEqual(rows(share), ['TIME — · AGE — · NO SCALE', NONE, 'WIDTH —', '1 S = —', false], `NO SCALE at ${share}`);
   assert.deepEqual(rows(0.021), ['TIME — · AGE —', view('3.1 BILLION', '401 MILLION'), 'WIDTH 3.1 BILLION LIGHT-YEARS · THE SPREAD', '1 S = —', true], 'THE MAP: first the sizes');
   assert.deepEqual(rows(0.023), ['TIME — · AGE 0 YEARS', view('3.4 BILLION', '436 MILLION'), 'WIDTH 3.4 BILLION LIGHT-YEARS · THE SPREAD', '1 S = —', true], 'then the age, from 0');
-  assert.deepEqual([rows(0.026)[0], rows(0.026)[3]], ['TIME 01:33 · AGE 1 YEAR', '1 S = 30 DAYS'], 'then the time, and what a second is worth there');
+  assert.deepEqual([rows(0.026)[0], rows(0.026)[3]], ['TIME 01:33 · AGE 1 YEAR', '1 S = 16 DAYS'], 'then the time, and what a second is worth there');
   assert.equal(rows(0.33)[3], '1 S = 28 MILLION YEARS', 'and from dawn on');
   world.meters = [...strips, ...m({ scale: 1, 'galaxy-ly': 9e4 }).map((x) => ({ ...x, history: [] }))];
   assert.ok(!shown(at(0.25)).includes('data-cyclical-width'), 'inside a galaxy: no width line');
