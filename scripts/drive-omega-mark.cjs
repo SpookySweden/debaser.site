@@ -5,7 +5,7 @@
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-mark.cjs
  *
  *   1. The click marks it and flies nowhere. 2. Rolled in, its system opens. 3. Rolled out, he is back at the star he was at, the other still marked.
- *   4. ESC lets it go, and only that. All of it with the wheel at 1920 wide, by the + and - keys, and with the wheel at 1280 wide.
+ *   4. ESC lets it go, and only that (the star's EDIT card, which a press on any star opens as it always has, takes the first ESC). All of it with the wheel at 1920 wide, by the + and - keys, and with the wheel at 1280 wide.
  */
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
@@ -21,8 +21,8 @@ setTimeout(() => {
   console.error('drive-omega-mark: stopped at its 6-minute limit');
   process.exit(3);
 }, 6 * 60_000).unref();
-/** The same moment of the same universe each run: cycle 2552, three tenths in. */
-const MOMENT = Date.UTC(2026, 11, 5) + (2552 + 1 + 0.3) * 600_000;
+/** The same moment of the same universe each run: cycle 2552, four tenths in. */
+const MOMENT = Date.UTC(2026, 11, 5) + (2552 + 1 + 0.4) * 600_000;
 
 
 async function journey(browser, [WIDE, TALL], how, wrong) {
@@ -38,6 +38,8 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
   }, MOMENT - Date.now());
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage();
+  // (The sky runs in a thread of its own: its clock, and its window, are opened there.)
+  page.on('worker', (worker) => worker.evaluate((ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; globalThis.__debaserDriveSeen = {}; }, MOMENT - Date.now()).catch(() => {}));
   const name = `${how} at ${WIDE}`;
   page.on('pageerror', (error) => wrong.push(`${name}: page error: ${error}`));
   await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180_000 });
@@ -47,10 +49,12 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
   await page.mouse.move(WIDE / 2, TALL / 2);
   await page.waitForSelector('[data-cyclical-clock]', { timeout: 60_000 });
   await sleep(1500);
-  const seen = () => page.evaluate(() => {
-    const { mark, visit, suns } = window.__debaserDriveSeen;
-    return { mark, visit, suns, cell: Number(document.querySelector('.backdrop-canvas').dataset.cell), title: document.querySelector('[data-cyclical-title]').textContent };
-  });
+  const seen = async () => {
+    const page1 = await page.evaluate(() => ({ told: window.__debaserDriveSeen, cell: Number(document.querySelector('.backdrop-canvas').dataset.cell), title: document.querySelector('[data-cyclical-title]').textContent }));
+    let told = page1.told;
+    for (const worker of page.workers()) told = (await worker.evaluate(() => (globalThis.__debaserDriveSeen?.mark === undefined ? null : globalThis.__debaserDriveSeen)).catch(() => null)) ?? told;
+    return { mark: told.mark, visit: told.visit, suns: told.suns, cell: page1.cell, title: page1.title };
+  };
   const roll = async (way) => { if (how === 'the keys') await page.keyboard.press(way < 0 ? '+' : '-'); else await page.mouse.wheel(0, way * 100); };
   /** Rolled until `done` says so. */
   const until = async (way, most, done, gap = 160) => {
@@ -68,15 +72,20 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
   for (const [px, py] of [[0.4, 0.4], [0.62, 0.42], [0.33, 0.62], [0.55, 0.65], [0.7, 0.3], [0.25, 0.3], [0.5, 0.5]]) {
     await page.mouse.move(WIDE * px, TALL * py);
     let at = null;
-    for (let n = 0; n < 34 && !inside(at ?? (await seen())); n += 1) { await page.mouse.wheel(0, -100); await sleep(120); at = await seen(); }
+    // (A few rolls at the spot, then the + key, which goes in to the galaxy nearest the middle.)
+    for (let n = 0; n < 40 && !inside(at ?? (await seen())); n += 1) { if (n < 6) await page.mouse.wheel(0, -100); else await page.keyboard.press('+'); await sleep(150); at = await seen(); }
     if (inside(at ?? (await seen()))) {
       await page.mouse.move(WIDE / 2, TALL / 2);
       for (let n = 0; n < 80 && !near(at); n += 1) { await page.mouse.wheel(0, -100); await sleep(120); at = await seen(); }
-      await sleep(2500);
+      await sleep(1500);
+      // A star well aside. Where none stands in this one's sky, a few rolls out, where there are more.
+      const aside = (now) => (now.suns ?? []).filter(([k, x, y]) => k !== now.visit && x * now.cell > 120 && x * now.cell < WIDE * 0.6 && y * now.cell > 120 && y * now.cell < TALL - 200 && Math.hypot(x * now.cell - WIDE / 2, y * now.cell - TALL / 2) > 200);
       at = await seen();
-      // A star well aside, and seen from here.
-      const far = (at.suns ?? []).filter(([k, x, y]) => k !== at.visit && x * at.cell > 120 && x * at.cell < WIDE * 0.6 && y * at.cell > 120 && y * at.cell < TALL - 200 && Math.hypot(x * at.cell - WIDE / 2, y * at.cell - TALL / 2) > 220);
-      if (near(at) && far.length > 0) { found = far[far.length - 1]; break; }
+      for (let n = 0; n < 40 && inside(at) && aside(at).length === 0; n += 1) { await page.mouse.wheel(0, 100); await sleep(n < 8 ? 450 : 200); at = await seen(); }
+      await sleep(1500);
+      at = await seen();
+      const far = aside(at);
+      if (inside(at) && far.length > 0) { found = far[far.length - 1]; break; }
     }
     for (let n = 0; n < 8 && !/COSMOS$/.test((await seen()).title); n += 1) { await page.keyboard.press('Escape'); await sleep(900); }
     await page.keyboard.press('Escape');
@@ -113,10 +122,15 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
   if (home.mark.star !== k) wrong.push(`${name}: back, and the star is no longer marked`);
   await page.keyboard.press('Escape');
   await sleep(500);
+  const card = (await seen()).mark.star === k;
+  if (card) {
+    await page.keyboard.press('Escape');
+    await sleep(500);
+  }
   const let_go = await seen();
   if (let_go.mark.star !== -1) wrong.push(`${name}: ESC did not let it go`);
   if (let_go.visit !== from.visit || let_go.title !== home.title) wrong.push(`${name}: ESC did more than let it go: ${home.title} to ${let_go.title}`);
-  console.log(`${name}: star ${k} from ${from.visit}, there in ${rolls} rolls (${there.title.split(' · ').pop()}), back in ${back}, ESC ${let_go.mark.star === -1 ? 'let it go' : 'did not'}`);
+  console.log(`${name}: star ${k} from ${from.visit}, there in ${rolls} rolls (${there.title.split(' · ').pop()}), back in ${back}, ${card ? 'one ESC put the card away, the next' : 'ESC'} ${let_go.mark.star === -1 ? 'let it go' : 'did not'}`);
   await context.close();
 }
 

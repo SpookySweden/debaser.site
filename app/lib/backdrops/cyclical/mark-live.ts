@@ -764,6 +764,7 @@ function tellDrive(state: Omega & object): void {
   if (typeof told !== 'object' || told === null || drawnBy.is !== state.galaxy) return;
   const suns: number[][] = [];
   for (let n = 0; n < drawnLast.is; n += 1) if (scratch.kind[n] === 0 && scratch.system[n] >= 0) suns.push([scratch.system[n], scratch.sx[n], scratch.sy[n]]);
+  for (let n = 0; n < farPick.n; n += 1) suns.push([farPick.k[n], farPick.sx[n], farPick.sy[n]]);
   Object.assign(told, { mark: markNow(state), visit: state.galaxy?.visit?.system ?? -1, suns });
 }
 
