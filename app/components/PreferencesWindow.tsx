@@ -35,6 +35,8 @@ import { setAutoplayChoice, useAutoplayChoice } from '../lib/profile/use-profile
 import { footHides, footHidesOnServer, setFootHides, subscribeToFootHide } from '../lib/ui/foot-hide';
 import { setKeysInPicture, useKeysInPicture } from '../lib/watch/keys-in-picture';
 import { useOptionalAuth } from './AuthProvider';
+import { chooseMode, currentMode, serverMode, subscribeToMode } from '../lib/ui/visitor-mode-store';
+import type { SiteMode } from '../lib/ui/visitor-mode';
 
 /** The window's name on the page (`data-dock-window`); the layout store knows it as `PREFERENCES_LAYOUT`. */
 const PREFERENCES_ID = 'preferences';
@@ -376,6 +378,28 @@ function FootChoice() {
   );
 }
 
+const MODES: readonly { mode: SiteMode; does: string }[] = [
+  { mode: 'visitor', does: 'Shows the simple desktop: COMIC, BOARD, ROOMS and YOU. Everything else is put away, never removed.' },
+  { mode: 'operator', does: 'Shows the full desktop: every page, the side panel and the whole row of buttons.' },
+];
+
+/** MODE: VISITOR or OPERATOR, under LAYOUT. Signed in, the choice follows the account; signed out, it stays in this browser. */
+function ModeChoice() {
+  const mode = useSyncExternalStore(subscribeToMode, currentMode, serverMode);
+  return (
+    <section className="mt-2 hidden sm:block">
+      <div className="flex flex-wrap items-center gap-1 px-2" role="group" aria-label="MODE" data-preferences-mode={mode}>
+        <span className="text-label">MODE</span>
+        {MODES.map((option) => (
+          <button key={option.mode} type="button" aria-pressed={mode === option.mode} onClick={() => chooseMode(option.mode)} className={mode === option.mode ? PLATE_PRESSED : PLATE} data-mode-choice={option.mode} {...explain(option.does, 'Signed in, your choice follows your account to any computer.')}>
+            [ {option.mode.toUpperCase()} ]
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** ASK (the start), ALWAYS SHOW or NEVER: one of three, the chosen one pressed in. */
 function OutsidePicturesChoice() {
   const { mode } = useSyncExternalStore(subscribeToOutsidePictures, outsidePicturesState, outsidePicturesServerState);
@@ -619,6 +643,9 @@ export default function PreferencesWindow() {
 
       {/* Phone view or desktop for this browser (R1201-18): one line, at every width. */}
       <LayoutChoiceRow />
+
+      {/* The simple desktop or the full one (SPEC-visitor-operator.md; Luke, 2026-12-05). */}
+      <ModeChoice />
 
       {/* The pointer: a desktop thing too, since a phone has no cursor to change. */}
       <section className="mt-2 hidden sm:block">

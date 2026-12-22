@@ -565,8 +565,10 @@ const sameNumbers = (a, b, what) => {
   let shown = 0;
   let explained = 0;
   for (const [k, id] of [[0, 's0p3'], [29, 's29'], [3, 's3p2m0']]) {
-    const card = E.cardOf(stateOf(k), id);
-    const html = renderToStaticMarkup(React.createElement(InspectCard, { card, onEdit: noop, onReset: noop, onFollow: noop }));
+    const whole = E.cardOf(stateOf(k), id);
+    for (const tab of [...new Set(whole.rows.map((r) => r.group))]) {
+    const card = { ...whole, rows: whole.rows.filter((r) => r.group === tab) };
+    const html = renderToStaticMarkup(React.createElement(InspectCard, { card: whole, initialTab: tab, onEdit: noop, onReset: noop, onFollow: noop }));
     assert.ok(html.includes(`data-inspect-card="${id}"`), `6. ${id}: the card`);
     assert.ok(html.includes(esc(card.name)), `6. ${id}: its name`);
     assert.ok(html.includes(esc(card.line)), `6. ${id}: its line`);
@@ -601,6 +603,8 @@ const sameNumbers = (a, b, what) => {
     for (const r of card.rows) assert.ok(r.tip.trim().length > 0 && !r.tip.includes('\n'), `6. ${id}: ${r.key} has a one-line tip`);
     explained += buttons.length + inputs.length;
     shown += card.rows.length;
+    for (const r of whole.rows) assert.equal(html.includes(`data-inspect-row="${r.key}"`), r.group === tab, `6. ${id}: ${r.key} is on the ${r.group.toUpperCase()} tab only`);
+    }
   }
   console.log(`6. the card rendered for a ringed giant, a twin sun and a partner moon: ${shown} rows, every label, value, tip, slider and key, [ RESET ] and [ FOLLOW ]; no svg, img or canvas; ${explained} keys and sliders, each with its data-explain and why`);
 }
@@ -630,7 +634,7 @@ const sameNumbers = (a, b, what) => {
       const next = SL.sliderValue(r, SL.sliderAt(r) + 1) / SL.sliderValue(r, SL.sliderAt(r));
       assert.ok(next > 1 && next < 1.012, `8. F2 ${id}: one place along ${key}'s slider is a nudge (x${next.toFixed(4)}), not a leap`);
       // The rendered slider: places 0 to 1000, standing where sliderAt says.
-      const html = renderToStaticMarkup(React.createElement(InspectCard, { card: E.cardOf(s, id), onEdit: noop, onReset: noop }));
+      const html = renderToStaticMarkup(React.createElement(InspectCard, { card: E.cardOf(s, id), initialTab: 'body', onEdit: noop, onReset: noop }));
       const label = key === 'mass' ? 'MASS' : 'SIZE';
       const input = (html.match(/<input\b[^>]*>/g) || []).find((el) => el.includes(`aria-label="${label}"`));
       assert.ok(input !== undefined && input.includes('min="0"') && input.includes('max="1000"') && input.includes(`value="${want}"`), `8. F2 ${id}: ${label}'s slider drawn over 1000 places at ${want}: ${input}`);
@@ -891,6 +895,224 @@ const sameNumbers = (a, b, what) => {
   assert.equal(E.applyEdit(s0, 's0', 'round', 'round'), s0, '11. ROUND ORBIT on it changes nothing');
   assert.equal(E.applyEdit(s0, 's0p2', 'round', 'square'), s0, '11. a word the key has not got changes nothing');
   console.log(`11. BODY EDITOR B9: ${rounded} stretched bodies made round where they stood (a circle's speed, square to the parent, the way they went), on rails, STRETCH 0, the rest on theirs; a loose one set round stays loose and as far out; nothing to go round, no key`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 12. BODY EDITOR B5 (the card after Universe Sandbox): typed numbers with sums and units, a unit that changes the number and
+// not the body, HOLD on SIZE or DENSITY, the changed mark and AS MADE, tabs, GONE. Each with the sky's own road in between: an
+// edit on the rails is set on the system (setLook) and the system read again, as edit-live does.
+{
+  const T5 = require(path.join(OUT, 'lib/backdrops/cyclical/edit-type.js'));
+  const L = require(path.join(OUT, 'lib/backdrops/starfieldplus/edits.js'));
+  const LY = require(path.join(OUT, 'lib/backdrops/starfieldplus/layers.js'));
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const InspectCard = require(path.join(OUT, 'components/backdrops/InspectCard.js')).default;
+  const noop = () => {};
+  const fresh = U.makeUniverse();
+  const read = (k) => E.makeEditState(fresh, LY.bodiesOf(fresh), k, T);
+  const s = read(7);
+  const PL = 's7p1';
+
+  // Typed: sums, changes to what is there, units, a silly number, an empty box.
+  const mass = row(s, PL, 'mass');
+  const typed = (text, r = mass, at = 0) => T5.readTyped(text, r, at);
+  close(typed('*2').value, mass.value * 2, 1e-12, '12. *2 doubles the mass');
+  close(typed('/3').value, mass.value / 3, 1e-12, '12. /3');
+  close(typed('+1').value, mass.value + 1, 1e-12, '12. +1');
+  close(typed('-1').value, mass.value - 1, 1e-12, '12. -1 takes one off a row that cannot be under 0');
+  close(typed('3*4+1').value, 13, 1e-12, '12. a sum');
+  close(typed('(2+3)/5').value, 1, 1e-12, '12. brackets');
+  close(typed('5,000').value, 5000, 1e-12, '12. a thousands comma');
+  close(typed('300 earths').value, 300, 1e-12, '12. 300 earths');
+  close(typed('1 jupiter').value, 317.83, 1e-12, '12. 1 jupiter is 317.83 earths');
+  close(typed('2jupiters').value, 635.66, 1e-12, '12. no space');
+  close(typed('+1 jupiters').value, mass.value + 317.83, 1e-12, '12. add a jupiter');
+  assert.deepEqual(typed(''), {}, '12. an empty box: nothing');
+  assert.deepEqual(typed('   '), {}, '12. blanks: nothing');
+  for (const bad of ['lots', '12 bananas', '1/0', '2+', '*', '()']) assert.deepEqual(typed(bad), { why: 'NOT A NUMBER' }, `12. "${bad}" is not a number`);
+  assert.deepEqual(typed('1e12'), { value: mass.max, why: 'MOST IS 5,000 EARTHS' }, '12. a silly number is held, with a word why');
+  assert.deepEqual(typed('0'), { value: mass.min, why: 'LEAST IS 0.050 EARTHS' }, '12. and at the bottom');
+  const tiltRow = row(s, PL, 'axis');
+  close(typed('-30', tiltRow).value, -30, 1e-12, '12. on a row that can be under 0, -30 is -30');
+  const heatRow = row(s, 's7', 'kelvin');
+  const celsius = heatRow.units.findIndex((u) => u.word === '°C');
+  close(typed('5000 c', heatRow).value, 5273.15, 1e-9, '12. 5000 c in kelvin');
+  close(typed('5000', heatRow, celsius).value, 5273.15, 1e-9, '12. read in °C, 5000 is 5000 °C');
+  close(typed('+100', heatRow, celsius).value, heatRow.value + 100, 1e-9, '12. +100 in °C adds 100 K');
+  // The sum typed through the card's own edit: the mass doubles.
+  close(row(E.applyEdit(s, PL, 'mass', typed('*2').value), PL, 'mass').value, mass.value * 2, 1e-9, '12. *2 on MASS doubles it');
+
+  // Units: another number, the same body.
+  const earths = T5.readRow(mass, 0);
+  const jupiters = T5.readRow(mass, mass.units.findIndex((u) => u.word === 'JUPITERS'));
+  assert.equal(earths.unit.word, 'EARTHS', '12. a world is read in EARTHS first');
+  assert.equal(earths.text, mass.text, '12. its own unit reads as the sky has it');
+  close(Number(jupiters.text.replace(/,/g, '')), mass.value / 317.83, 5e-3, '12. in JUPITERS the number changes');
+  assert.equal(mass.units.length, 4, '12. SUNS, JUPITERS, EARTHS, MOONS');
+  assert.deepEqual(row(s, 's7', 'mass').units.map((u) => u.word), ['SUNS', 'JUPITERS', 'EARTHS', 'MOONS'], '12. a sun starts at SUNS');
+
+  // HOLD: DENSITY to begin with; SIZE held, a mass edit leaves the size.
+  assert.equal(row(s, PL, 'density').held, true, '12. DENSITY is held to begin with');
+  assert.equal(row(s, PL, 'radius').held, false, '12. SIZE is not');
+  assert.equal(row(s, PL, 'radius').follows, 'mass', '12. and follows MASS');
+  assert.equal(row(s, PL, 'mass').held, undefined, '12. MASS has no HOLD key yet (B6)');
+  const holding = E.applyEdit(s, PL, 'hold', 'radius');
+  assert.notEqual(holding, s, '12. HOLD is a change to show');
+  assert.equal(row(holding, PL, 'radius').held, true, '12. SIZE held');
+  assert.equal(row(holding, PL, 'density').follows, 'mass', '12. DENSITY now follows');
+  const denser = E.applyEdit(holding, PL, 'mass', mass.value * 2);
+  close(row(denser, PL, 'radius').value, row(s, PL, 'radius').value, 1e-12, '12. MASS x2 with SIZE held: the same size');
+  close(row(denser, PL, 'density').value, row(s, PL, 'density').value * 2, 1e-9, '12. and twice as dense');
+  assert.equal(row(read(7), PL, 'radius').held, true, '12. the hold outlives the next reading of the sky');
+  assert.equal(E.applyEdit(s, PL, 'hold', 'mass'), s, '12. nothing else can be held yet');
+  E.applyEdit(s, PL, 'hold', 'density');
+
+  // Marks and AS MADE, on the sky's own road: set on the system, read again.
+  assert.ok(E.rowsOf(s, PL).every((r) => !r.changed && !r.asMade), '12. as made, nothing is marked');
+  assert.ok(E.rowsOf(s, 's7').every((r) => !r.changed), '12. nor on the sun');
+  const marked = (state, id = PL) => E.rowsOf(state, id).filter((r) => r.changed).map((r) => r.key);
+  // SIZE up: the planet's MASS does not jump on the next reading (its density's scale is the made body's).
+  const sizeUp = row(s, PL, 'radius').value * 2;
+  const bigger = E.applyEdit(s, PL, 'radius', sizeUp);
+  assert.equal(L.setLook(fresh, 7, PL, { radius: E.UNITS.earthsPerRadius ? sizeUp / E.UNITS.earthsPerRadius : 0 }), true, '12. set on the rails');
+  const again = read(7);
+  close(row(again, PL, 'mass').value, mass.value, 1e-9, '12. SIZE x2, read again: MASS as it was');
+  close(row(again, PL, 'radius').value, sizeUp, 1e-9, '12. and SIZE x2');
+  assert.deepEqual(marked(again), ['radius', 'density'], '12. SIZE and DENSITY are marked, nothing else');
+  assert.deepEqual(marked(bigger), ['radius', 'density'], '12. the same before the reading');
+  assert.equal(row(again, PL, 'radius').asMade, true, '12. SIZE can be put back');
+  assert.equal(row(again, PL, 'density').asMade, undefined, '12. a worked-out row has no key');
+  const back = E.applyEdit(again, PL, 'radius', E.AS_MADE);
+  close(row(back, PL, 'radius').value, row(s, PL, 'radius').value, 1e-12, '12. AS MADE: the made size');
+  assert.deepEqual(marked(back), [], '12. and no mark left');
+  assert.equal(E.applyEdit(s, PL, 'radius', E.AS_MADE), s, '12. nothing to put back: nothing');
+  L.resetLook(fresh, 7);
+
+  // Every row that offers AS MADE puts that row back (rows that keep the rails, on a gas world).
+  const tries = { mass: mass.value * 3, spin: row(s, PL, 'spin').value + 20, axis: 40, distance: row(s, PL, 'distance').value * 1.3, stretch: 0.3, tilt: 20 };
+  for (const [key, value] of Object.entries(tries)) {
+    const edited = E.applyEdit(read(7), PL, key, value);
+    assert.equal(row(edited, PL, key).changed, true, `12. ${key} marked`);
+    assert.equal(row(edited, PL, key).asMade, true, `12. ${key} can be put back`);
+    const put = E.applyEdit(edited, PL, key, E.AS_MADE);
+    close(row(put, PL, key).value, row(s, PL, key).value, 1e-6, `12. ${key} AS MADE`);
+    assert.ok(!row(put, PL, key).changed, `12. ${key}: the mark gone`);
+  }
+  // SPEED AS MADE puts the whole made orbit back.
+  const fast = E.applyEdit(read(7), PL, 'speed', row(s, PL, 'speed').value * 1.15);
+  assert.equal(row(fast, PL, 'speed').changed, true, '12. speed marked');
+  const orbit = E.applyEdit(fast, PL, 'speed', E.AS_MADE);
+  assert.deepEqual(orbit.bodies.find((b) => b.id === PL).orbit, read(7).rails.find((b) => b.id === PL).orbit, '12. SPEED AS MADE: the made rail, number for number');
+  assert.deepEqual(marked(orbit), [], '12. no mark on any row');
+  // A sun's mass: marked on the sun, and on the planets whose orbits it re-fitted.
+  const heavy = E.applyEdit(read(7), 's7', 'mass', row(s, 's7', 'mass').value * 1.3);
+  assert.deepEqual(marked(heavy, 's7').filter((k) => k === 'mass' || k === 'radius'), ['mass', 'radius'], '12. the sun: MASS and SIZE marked');
+  assert.ok(marked(heavy).includes('distance'), '12. and its planet\'s DISTANCE');
+  const light = E.applyEdit(heavy, 's7', 'mass', E.AS_MADE);
+  close(row(light, 's7', 'mass').value, row(s, 's7', 'mass').value, 1e-12, '12. the sun AS MADE');
+  close(row(light, 's7', 'radius').value, row(s, 's7', 'radius').value, 1e-9, '12. its size with it (density held)');
+  // TYPE AS MADE: its size too.
+  const made = row(s, PL, 'type').text;
+  const other = made === 'ICE' ? 'metal' : 'ice';
+  const swapped = E.applyEdit(read(7), PL, 'type', other);
+  const unswapped = E.applyEdit(swapped, PL, 'type', E.AS_MADE);
+  assert.equal(row(unswapped, PL, 'type').text, made, '12. TYPE AS MADE');
+  close(row(unswapped, PL, 'radius').value, row(s, PL, 'radius').value, 1e-12, '12. and its size');
+
+  // TYPE back keeps the mass an edit set, and the moons on rails made for it (on a planet with moons).
+  const withMoons = E.makeEditState(systems, all, 0, T);
+  const m1 = row(withMoons, 's0p3', 'mass').value * 2;
+  const both = E.applyEdit(E.applyEdit(withMoons, 's0p3', 'mass', m1), 's0p3', 'type', 'ice');
+  const typeBack = E.applyEdit(both, 's0p3', 'type', E.AS_MADE);
+  close(row(typeBack, 's0p3', 'mass').value, m1, 1e-9, '12. TYPE AS MADE leaves the MASS edit');
+  const planetMass = typeBack.bodies.find((b) => b.id === 's0p3').m;
+  assert.ok(typeBack.bodies.filter((b) => b.parent === 's0p3' && !b.loose).every((b) => Math.abs(b.held - planetMass) < 1e-9 * planetMass), '12. its moons stay on rails made for its mass');
+  // TILT put back from flat: the made plane, and no mark left.
+  const flat = E.applyEdit(read(7), PL, 'tilt', 0);
+  const upright = E.applyEdit(flat, PL, 'tilt', E.AS_MADE);
+  assert.ok(!row(upright, PL, 'tilt').changed, '12. TILT back from 0: the made plane');
+  // A moon an edit added shuts its card at RESET; a swallowed body of no system offers no RESET.
+  const more = E.applyEdit(read(7), PL, 'moons', row(read(7), PL, 'moons').value + 1);
+  const added = more.bodies.find((b) => b.id.startsWith(`${PL}+`)).id;
+  E.cardOf(more, added);
+  assert.equal(E.cardOf(E.reset(more), added), null, '12. RESET: the added moon\'s card shuts');
+  const lone = E.addToState({ system: -1, name: 'ADDED', time: 0, bodies: [], rails: [], added: 0 }, { type: 'rock', x: 0, y: 0, z: 0 });
+  E.cardOf(lone.state, lone.id);
+  const eaten = E.cardOf({ ...lone.state, bodies: [] }, lone.id);
+  assert.equal(eaten.gone, true, '12. a swallowed added body reads GONE');
+  assert.ok(!renderToStaticMarkup(React.createElement(InspectCard, { card: eaten, onEdit: noop, onReset: noop, onClose: noop })).includes('[ RESET ]'), '12. with no RESET to offer');
+
+  // A sun the sky has shrunk by itself (a white dwarf of age: 0.6 the mass, 0.3 the size) is not marked, and AS MADE after
+  // an edit puts it back to what the sky had.
+  const aged = () => E.makeEditState(fresh, LY.bodiesOf(fresh), 9, T, { m: 0.6, r: 0.3 });
+  assert.ok(E.rowsOf(aged(), 's9').every((r) => !r.changed), '12. an aged sun, untouched: nothing marked');
+  const agedHeavy = E.applyEdit(aged(), 's9', 'mass', row(aged(), 's9', 'mass').value * 1.3);
+  assert.equal(row(agedHeavy, 's9', 'mass').changed, true, '12. its mass edited: marked');
+  const agedBack = E.applyEdit(agedHeavy, 's9', 'mass', E.AS_MADE);
+  close(row(agedBack, 's9', 'mass').value, row(aged(), 's9', 'mass').value, 1e-12, '12. AS MADE: as the sky had it');
+  assert.ok(E.rowsOf(agedBack, 's9').every((r) => !r.changed), '12. and no mark left');
+
+  // A silly mass drives SIZE to its limit: AS MADE on MASS brings both back.
+  for (const silly of [1e12, 0]) {
+    const pushed = E.applyEdit(read(7), 's7', 'mass', silly);
+    const home = E.applyEdit(pushed, 's7', 'mass', E.AS_MADE);
+    close(row(home, 's7', 'radius').value, row(s, 's7', 'radius').value, 1e-9, `12. after MASS ${silly}, AS MADE brings SIZE back`);
+  }
+
+  // Round an aged sun: DISTANCE put back leaves no row marked (the made rail itself, its year too).
+  const round = () => E.makeEditState(fresh, LY.bodiesOf(fresh), 7, T, { m: 0.6, r: 0.3 });
+  for (const key of ['distance', 'stretch', 'tilt']) {
+    const moved = E.applyEdit(round(), PL, key, key === 'distance' ? row(round(), PL, key).value * 1.1 : key === 'stretch' ? 0.2 : 15);
+    assert.deepEqual(marked(E.applyEdit(moved, PL, key, E.AS_MADE)), [], `12. aged sun: ${key} put back, nothing marked`);
+  }
+
+  // Orbit rows put back under a sun made twice as heavy go round at that sun's speed, not the old one.
+  const doubled = E.applyEdit(read(7), 's7', 'mass', row(s, 's7', 'mass').value * 2);
+  const sunM = doubled.bodies.find((b) => b.id === 's7').m;
+  let put = doubled;
+  for (const key of ['distance', 'stretch', 'tilt', 'speed']) if (row(put, PL, key).asMade) put = E.applyEdit(put, PL, key, E.AS_MADE);
+  const planetNow = put.bodies.find((b) => b.id === PL);
+  if (!planetNow.loose) close(planetNow.orbit.n, Math.sqrt((G * sunM) / planetNow.orbit.a ** 3), 1e-9, '12. its rail\'s year is the heavier sun\'s');
+  const twice = E.applyEdit(E.applyEdit(doubled, PL, 'distance', E.AS_MADE), PL, 'stretch', E.AS_MADE).bodies.find((b) => b.id === PL);
+  if (!twice.loose) close(twice.orbit.n, Math.sqrt((G * sunM) / twice.orbit.a ** 3), 1e-9, '12. DISTANCE then STRETCH put back: the heavier sun\'s year');
+
+  // RINGS off and AIR 0 keep their rows (they can be put back).
+  const ringed = E.makeEditState(systems, all, 0, T);
+  const bare = E.applyEdit(E.applyEdit(ringed, 's0p3', 'rings', false), 's0p3', 'air', 0);
+  assert.ok(row(bare, 's0p3', 'rings') !== undefined && row(bare, 's0p3', 'air') !== undefined, '12. a row edited to nothing stays');
+
+  // MOONS: marked, no AS MADE (RESET brings the universe's own back).
+  const fewer = E.applyEdit(ringed, 's0p3', 'moons', row(ringed, 's0p3', 'moons').value - 1);
+  assert.equal(row(fewer, 's0p3', 'moons').changed, true, '12. MOONS marked');
+  assert.equal(row(fewer, 's0p3', 'moons').asMade, undefined, '12. with no AS MADE');
+
+  // Tabs: a sun and a hole have one page, a world three; a body with no rings or air still has its pages.
+  const groups = (state, id) => [...new Set(E.rowsOf(state, id).map((r) => r.group))];
+  assert.deepEqual(groups(s, 's7'), ['body'], '12. a sun: BODY only');
+  assert.deepEqual(groups(s, PL).sort(), ['body', 'motion', 'surface'], '12. a world: three pages');
+  const hole = E.applyEdit(read(7), 's7', 'type', 'hole');
+  assert.deepEqual(groups(hole, 's7'), ['body'], '12. a black hole: BODY only');
+  assert.ok(E.rowsOf(hole, 's7').every((r) => r.held === undefined), '12. a black hole holds nothing');
+  const moon = E.makeEditState(systems, all, 3, T);
+  assert.deepEqual(groups(moon, 's3p2m0').sort(), ['body', 'motion', 'surface'], '12. a moon');
+
+  // GONE: a body that had a card and was swallowed says so; one never carded is just not there.
+  const whole = read(7);
+  E.cardOf(whole, PL);
+  const without = { ...whole, bodies: whole.bodies.filter((b) => b.id !== PL && b.id !== 's7p0') };
+  assert.deepEqual(E.cardOf(without, PL), { id: PL, name: E.cardOf(whole, PL).name, line: 'GONE · SWALLOWED OR MERGED', loose: true, rows: [], gone: true }, '12. GONE');
+  assert.equal(E.cardOf(without, 'nothing'), null, '12. never there: no card');
+  const goneHtml = renderToStaticMarkup(React.createElement(InspectCard, { card: E.cardOf(without, PL), onEdit: noop, onReset: noop, onFollow: noop, onClose: noop }));
+  assert.ok(goneHtml.includes('GONE') && goneHtml.includes('>[ RESET ]<') && goneHtml.includes('>[ CLOSE ]<') && !goneHtml.includes('>[ FOLLOW ]<'), '12. a gone card: RESET and CLOSE, no FOLLOW');
+
+  // The card drawn: one control a row, the mark, the keys; no key with nothing behind it.
+  const html = renderToStaticMarkup(React.createElement(InspectCard, { card: E.cardOf(E.applyEdit(read(7), PL, 'mass', mass.value * 2), PL), initialTab: 'body', onEdit: noop, onReset: noop, onClose: noop }));
+  assert.equal((html.match(/data-inspect-hold=""/g) || []).length, 2, '12. HOLD on SIZE and DENSITY');
+  assert.equal((html.match(/data-inspect-as-made=""/g) || []).length, 2, '12. AS MADE on MASS and SIZE');
+  assert.equal((html.match(/data-inspect-mark=""/g) || []).length, 2, '12. MASS and SIZE marked (DENSITY held: not)');
+  assert.ok(!/\[ (UNDO|PAUSE|PLAY|COPY|PASTE|NOVA|REMOVE) \]/.test(html), '12. no key with nothing behind it');
+  console.log('12. BODY EDITOR B5: *2 doubles MASS, sums, units and silly numbers; a unit changes the number only; SIZE held: MASS x2 is DENSITY x2; marks and AS MADE on every kind of row; a sun one page, a world three; GONE');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
