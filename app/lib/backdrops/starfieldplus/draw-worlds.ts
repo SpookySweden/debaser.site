@@ -32,7 +32,7 @@ export function drawWorlds({
   gearG: number;
   camera: Camera;
   black: number;
-  planetColour: (tone: number, k?: number) => number;
+  planetColour: (tone: number, k?: number, a?: number) => number;
   planetInk: (k: number, p: number) => number;
   white: number;
   size: number;

@@ -87,7 +87,7 @@ const STORED = 'debaser.site.backdrop.cyclical.v1';
   console.log(`  note the longest gap between two pictures: ${calm.toFixed(0)} ms before, ${busy.toFixed(0)} ms as it passed over`);
   await sleep(800);
   pictures.push(await shot('gases'));
-  // (With the corner's own key just pressed, as a reader has it.)
+  say(await page.evaluate(() => document.activeElement === document.body), 'the press gives the page its keys back (ESC, the arrows, + and -)');
   await page.keyboard.press('v');
   await sleep(1500);
   say((await way(page)) === 'heat', `V: ${await words(page)}`);
