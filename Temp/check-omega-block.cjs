@@ -13,7 +13,7 @@
  *  5. more: all of it let in, at any angle, is every galaxy once; the picture never goes near white;
  *  6. when: it turns from 4:48 to 51:00 of an hour's cycle, and comes home by itself after;
  *  7. calm: with motion off, a press is one step;  8. page: the switch, the keys, the words.
- *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, twice, face, edge, greedy, home, leak
+ *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, twice, face, edge, greedy, home, leak
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -21,6 +21,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
+/** The part of the check that catches each. */
+const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', twice: 'more', home: 'turn', leak: 'off' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; a galaxy counted at every copy; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home not reached; WHOLE's keys taken with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -33,6 +35,17 @@ const PLANTS = {
   leak: ['block.ts', 'if (b === undefined) return surveyEngine.step(state, values, env);', 'if (b === undefined) return surveyEngine.step(state, values, { ...env, w: env.w - 1 });'],
 };
 const opt = (name) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : null);
+if (process.argv.includes('--plants')) {
+  // Every fault in turn, each in a run of its own.
+  const { spawnSync } = require('node:child_process');
+  let missed = 0;
+  for (const [name, by] of Object.entries(CAUGHT_BY)) {
+    const run = spawnSync(process.execPath, [__filename, '--only', by, '--plant', name], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    if (run.status !== 0) missed += 1;
+    console.log(`${run.status === 0 ? 'caught    ' : 'NOT CAUGHT'} ${name}\n${run.stdout.split('\n').filter((line) => /^ {2}RED/.test(line)).slice(0, 3).join('\n')}${run.stderr.split('\n').filter((line) => /Error/.test(line)).slice(0, 2).join('\n')}`);
+  }
+  process.exit(missed === 0 ? 0 : 1);
+}
 const [only, plant] = [opt('only'), opt('plant')];
 const e = block(
   plant === null
