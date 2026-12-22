@@ -51,7 +51,8 @@ that were already there (guilt, who is watching, how desperate).
 - **What it fears.** One number, dread of the lean months. It grows with every day spent under half a heart and every death by
   hunger in the village, and halves in two years. Founders and strangers arrive with their own; children with none.
 - **What it decides.** How many strips to want: the days it dreads, times the mouths at its table, over what it believes a strip
-  gives. Then working the land is weighed against everything else it might do, with the same sums as before.
+  gives. Then working the land is weighed against everything else it might do, with the same sums as before, and the weight the game gave its
+  own work (making armour).
 - **Laying by.** Dread again: with more on the bushes than it can eat, it dries fruit for the store. It needs no craft.
 - **Sparing the store.** While any bush within a walk still bears, whoever dreads more lean days than the store would last goes to
   the bush. Whoever dreads nothing just eats.

@@ -57,7 +57,7 @@
     "watching": 0.25,
     "watchRadius": 48
   },
-  "work": {"label":"WORK THE LAND","weight":0.8,"spellMs":7200000,"burns":0.6,"child":0.5,"weedFrom":0.25,"far":[[0,1],[160,0.9],[640,0.5]]},
+  "work": {"label":"WORK THE LAND","weight":0.6,"spellMs":7200000,"burns":0.6,"child":0.5,"weedFrom":0.25,"far":[[0,1],[160,0.9],[640,0.5]]},
   "join": {
     "label": "ASK TO SHARE A STORE",
     "weight": 0.7,

@@ -516,6 +516,7 @@ for (const { village, events } of [one, other]) {
   village.step(240);
   const [giver, hungry] = village.everyone.filter((n) => n.years >= 18);
   giver.values = { ...village.social.valuesOf(giver), SHARING: 90 };
+  village.farming.mind(giver).dread = 0; // (one who dreads the winter lays food by first: check-life-food says so)
   let shared = null;
   for (let i = 0; i < 180 && !shared; i += 1) {
     while (hungry.pouch.takeFood());

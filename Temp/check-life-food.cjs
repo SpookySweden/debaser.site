@@ -32,7 +32,7 @@ const { spawn } = require('node:child_process');
 const BUILT = path.join(__dirname, 'life-food-out');
 const FARM = 'core/sim/Farming.js';
 /** Village 6's first 115 days (two harvests), event by event. */
-const PINNED = '78b179817d7caa32';
+const PINNED = '7680e478829d01f9';
 
 /** name: [compiled file, from, to] */
 const PLANTS = {
@@ -300,6 +300,9 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
     farm.run(a, { kind: 'field' }, a.pendingWork, village.clock.elapsed + i * 60_000);
   }
   assert.ok(farm.book.dried - from >= 2, `two hours, for one new to it, strip two bushes at least (${farm.book.dried - from})`);
+  // Even one who lives to share: the more it dreads the winter, the more laying by weighs against feeding a hungry neighbour.
+  const lays = (dread) => { farm.mind(a).dread = dread; return farm.workFor(a)?.score ?? 0; };
+  assert.ok(lays(0.95) > lays(0.5) && lays(0.5) > lays(0.1), 'the frightened lay by before anything');
   farm.mind(a).dread = 0;
   assert.ok(farm.workFor(a) === null, 'one who dreads nothing lays nothing by');
   farm.hooks.wild = real;
