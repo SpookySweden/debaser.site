@@ -1,6 +1,7 @@
 'use client';
 
-import { readPlaysPaused, subscribePlays } from '../plays';
+import { getSupabaseBrowserClient } from '../../supabase/client';
+import { historyKeptInBrowser, readPlaysPaused, subscribePlays } from '../plays';
 import { BROUGHT_CHANGED_KEY, readLearn, subscribeSteering, visitsFor } from './client';
 import type { Visit } from './types';
 import { siteUnder } from './visit-address';
@@ -45,6 +46,22 @@ export async function readBrought(): Promise<BroughtRead> {
 }
 
 /**
+ * PAUSE as it stands, or null when it cannot be read. For telling a PRESS from nothing: a read that fails (a laptop just
+ * woken) is nobody pressing PAUSE, so it must not reorder a page. What may be heard is judged by `read` above, which takes
+ * the same failure as paused.
+ */
+async function pauseNow(): Promise<boolean | null> {
+  try {
+    const db = getSupabaseBrowserClient();
+    if (db === null || (await historyKeptInBrowser())) return await readPlaysPaused();
+    const { data, error } = await db.from('user_history_settings').select('paused').maybeSingle();
+    return error === null ? data?.paused === true : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Told when what may steer suggestions changed: the key, a site rule, [ X ], ERASE or PAUSE, in this tab or another
  * (a PAUSE pressed elsewhere is seen when this tab is looked at again). Whoever holds something learned reads it again.
  * Nothing else tells it: what is on screen is never reordered for a play noted or an import.
@@ -54,14 +71,12 @@ export function subscribeBroughtChanges(listener: () => void): () => void {
   let paused: boolean | null = null;
   // HISTORY's own listeners also hear every play noted, so only a change of PAUSE is passed on.
   const lookAtPause = () =>
-    void readPlaysPaused()
-      .catch(() => true)
-      .then((now) => {
-        if (!live) return;
-        const was = paused;
-        paused = now;
-        if (was !== null && was !== now) listener();
-      });
+    void pauseNow().then((now) => {
+      if (!live || now === null) return;
+      const was = paused;
+      paused = now;
+      if (was !== null && was !== now) listener();
+    });
   lookAtPause();
   const offPlays = subscribePlays(lookAtPause);
   const offVisits = subscribeSteering(listener);

@@ -78,6 +78,7 @@ function site({ source = 'mock', db = null } = {}) {
       return state.paused;
     },
     signedInForHistory: async () => state.signedIn,
+    historyKeptInBrowser: async () => source === 'mock',
     subscribePlays: (listener) => {
       state.playListeners.add(listener);
       return () => state.playListeners.delete(listener);
@@ -501,6 +502,26 @@ const reset = () => {
     again(fresh);
     assert.equal(kept.get('looking').cards, fresh);
     assert.notEqual(kept.start('open'), null, 'and the open one is looked for again');
+  });
+
+  await check('real site: a PAUSE read that fails is nobody pressing PAUSE; a real one is told', async () => {
+    const tables = { ...good };
+    const at = site({ source: 'supabase', db: account(tables).db });
+    let told = 0;
+    const off = at.suggest.subscribeBroughtChanges(() => (told += 1));
+    const lookAgain = async () => {
+      tell('focus');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    };
+    await lookAgain();
+    tables.user_history_settings = { data: null, error: { message: 'offline' } };
+    await lookAgain();
+    assert.equal(told, 0, 'woken with no network: nothing on screen is touched');
+    assert.deepEqual((await at.suggest.readBrought()).lines, [], 'though nothing is heard while it cannot be read');
+    tables.user_history_settings = { data: { paused: true }, error: null };
+    await lookAgain();
+    assert.equal(told, 1, 'PAUSE pressed');
+    off();
   });
 
   /* --- the table: a made-up person, before (key off) and after (key on) --- */
