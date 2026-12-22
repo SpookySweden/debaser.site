@@ -19,9 +19,9 @@ import { DISP, meander } from '../starfieldplus/terrain/rivers';
  * All sizes are in radians of the world's round (its own size makes them KM), slopes in radii a radian, heights in `planet.ts`'s.
  */
 
-/** The footprints the ground is read at: a place's height, the ground round it, a river's line looked for near by. */
+/** The footprints the ground is read at: a place and the ground round it, the look along the view, a river's line looked for near by. */
 const FP = 0.001;
-const ROUND_FP = 0.002;
+const LOOK_FP = 0.002;
 const LINE_FP = 0.0004;
 /** How far round a place its lie is judged; and how near water is BY it. */
 const ROUND = 0.003;
@@ -130,6 +130,16 @@ function craterAt(w: World, p: Point, part: number, clear?: Point): Crater | nul
   }
   return best;
 }
+/** Whether it still shows as one: its rim over its middle most of the way round (a range or a later crater may have broken it). */
+function stands(w: World, c: Crater): boolean {
+  const middle = sample(w, c.x, c.y, c.z, FP, false) + RISE.hills;
+  let up = 0;
+  for (let k = 0; k < 8; k += 1) {
+    const q = goFrom([c.x, c.y, c.z], (k * Math.PI) / 4, c.rim);
+    if (sample(w, q[0], q[1], q[2], FP, false) >= middle) up += 1;
+  }
+  return up >= 6;
+}
 /** ...and where its rim is nearest along one of the eight ways, if it stands over `h`, the height at `p` (another crater may have cut it down). */
 function rimFrom(w: World, p: Point, h: number, c: Crater): Point | null {
   let best: Point | null = null;
@@ -158,11 +168,11 @@ export function kindAt(w: World, net: RiverNet | null, p: Point): number {
   if (biome === BIOME.LAVA) return LAVA;
   if (lakeAt(w, net, p, h, biome)) return FROZEN.has(biome) || w.kind === 'ice' ? ICE : LAKE;
   const bowl = craterAt(w, p, CRATER.floor);
-  if (bowl !== null && rimFrom(w, p, h, bowl) !== null) return BOWL;
+  if (bowl !== null && stands(w, bowl) && rimFrom(w, p, h, bowl) !== null) return BOWL;
   let [least, most] = [h, h];
-  for (let k = 0; k < 6; k += 1) {
-    const q = goFrom(p, (k * Math.PI) / 3, ROUND);
-    const there = sample(w, q[0], q[1], q[2], ROUND_FP, false);
+  for (let k = 0; k < 12; k += 1) {
+    const q = goFrom(p, (k * Math.PI) / 6, k % 2 === 0 ? ROUND : ROUND / 2);
+    const there = sample(w, q[0], q[1], q[2], FP, false);
     least = Math.min(least, there);
     most = Math.max(most, there);
   }
@@ -208,6 +218,12 @@ const FROM: Partial<Record<number, readonly number[]>> = {
 const LEVELS = [...WATERS, HILLS, MOUNTAINS, ICE, LAVA, BOWL];
 export const worthFrom = (word: number, afloat: boolean): readonly number[] => (word === ICE && afloat ? [SEA, LAND] : (FROM[word] ?? LEVELS));
 
+/** A crater worth going to at `q`, not one `p` is in. */
+function craterThere(w: World, q: Point, p: Point): boolean {
+  const c = craterAt(w, q, 1, p);
+  return c !== null && stands(w, c);
+}
+
 /** What of `wanted` a place is, or -1. `p`: where you are (a crater you stand in is not one to go to). */
 function thingAt(w: World, net: RiverNet | null, q: Point, wanted: readonly number[], p: Point): number {
   if (wanted[0] === LAND) return sample(w, q[0], q[1], q[2], FP, false) >= 0 ? LAND : -1;
@@ -217,7 +233,7 @@ function thingAt(w: World, net: RiverNet | null, q: Point, wanted: readonly numb
   if (isSea(biome)) kind = biome === BIOME.SEA_ICE ? ICE : SEA;
   else if (wanted.includes(LAND)) kind = LAND;
   else if (wanted.includes(RIVER) && riverHere(w, net, q, LINE_FP, biome)) kind = RIVER;
-  else if (wanted.includes(BOWL) && craterAt(w, q, 1, p) !== null) kind = BOWL;
+  else if (wanted.includes(BOWL) && craterThere(w, q, p)) kind = BOWL;
   // (Level ground, no water, no ice: seen at a glance, and nearly everywhere.)
   else if (slope < LEVEL && !COLD.has(biome) && biome !== BIOME.LAVA && !wanted.includes(PLAIN) && !lakeAt(w, net, q, h, biome)) return -1;
   else kind = kindAt(w, net, q);
@@ -243,14 +259,17 @@ const astray = (bearing: number): number => Math.abs(bearing - (Math.round(beari
 function* riversFrom(w: World, net: RiverNet, p: Point): Generator<undefined, { far: number; at: Point } | null> {
   const cells: { c: number; near: number }[] = [];
   for (let c = 0; c < net.cells; c += 1) {
+    if (c % 4096 === 0) yield;
     if (net.down[c] < 0 || net.height[c] < 0 || net.flow[net.down[c]] < RIVER_FLOW) continue;
     const near = p[0] * net.P[c * 3] + p[1] * net.P[c * 3 + 1] + p[2] * net.P[c * 3 + 2];
-    if (near > 0.8) cells.push({ c, near });
+    // (The nearest so many, kept in order as they are met.)
+    if (near < 0.8 || (cells.length === RIVER_CELLS && near <= cells[RIVER_CELLS - 1].near)) continue;
+    let k = cells.length === RIVER_CELLS ? RIVER_CELLS - 1 : cells.length;
+    for (; k > 0 && cells[k - 1].near < near; k -= 1) cells[k] = cells[k - 1];
+    cells[k] = { c, near };
   }
-  cells.sort((a, b) => b.near - a.near);
   let best: { far: number; at: Point } | null = null;
-  yield;
-  for (const { c, near } of cells.slice(0, RIVER_CELLS)) {
+  for (const { c, near } of cells) {
     // (A cell's stretch lies within three of its sides of its middle, the meander's own reach with it.)
     if (best !== null && Math.acos(Math.min(1, near)) - 0.06 > best.far) break;
     const d = net.down[c];
@@ -300,11 +319,11 @@ export function* search(w: World, net: RiverNet | null, p: Point, word: number, 
         // Its near edge: between the ring before, where it was not, and this one.
         let [a, b] = [far > inner * 1.2 ? far / RINGS.by : far, far];
         for (let k = 0; k < 3 && a < b; k += 1) {
+          yield;
           const m = (a + b) / 2;
           if (thingAt(w, net, goFrom(p, bearing, m), [thing], p) === thing) b = m;
           else a = m;
         }
-        yield;
         if (best === null || b < best.far) best = { thing, far: b, bearing };
       }
     }
@@ -321,13 +340,13 @@ export function* search(w: World, net: RiverNet | null, p: Point, word: number, 
 export const STANDS = 5;
 const basis: CameraBasis = { px: 0, py: 0, pz: 0, rx: 1, ry: 0, rz: 0, dx: 0, dy: 1, dz: 0, fx: 0, fy: 0, fz: 1 };
 
-/** The place under the middle of the view, or null when it looks past the world: met with the ground as it is drawn, standing up, the camera riding over what is under it (`globe.ts`, T5 RAYCAST). */
+/** The place under the middle of the view, or null when it looks past the world: met with the ground as it is drawn, standing up, the camera riding over what is under it (`globe.ts`, T5 RAYCAST; under height 0 it is drawn level). */
 export function middleOf(w: World, c: TerrainCamera): Point | null {
   const b = cameraBasis(c, basis);
   const away = Math.hypot(b.px, b.py, b.pz);
   const t = Math.min(1, Math.max(0, (RAYCAST_FROM - (away - 1)) / (RAYCAST_FROM - RAYCAST_FULL)));
   const tall = t * t * (3 - 2 * t) * RELIEF * STANDS;
-  const ride = 1 + (tall * sample(w, b.px / away, b.py / away, b.pz / away, Math.max(FP, away - 1), false)) / away;
+  const ride = 1 + (tall * Math.max(0, sample(w, b.px / away, b.py / away, b.pz / away, Math.max(FP, away - 1), false))) / away;
   const [px, py, pz] = [b.px * ride, b.py * ride, b.pz * ride];
   const along = px * b.fx + py * b.fy + pz * b.fz;
   const pp = px * px + py * py + pz * pz;
@@ -343,10 +362,10 @@ export function middleOf(w: World, c: TerrainCamera): Point | null {
   };
   const over = (far: number): number => {
     const q = at(far);
-    const height = Math.hypot(px + b.fx * far, py + b.fy * far, pz + b.fz * far) - 1;
-    return height - Math.max(w.hasSea ? 0 : -Infinity, sample(w, q[0], q[1], q[2], ROUND_FP, false)) * tall;
+    const height = px * q[0] + py * q[1] + pz * q[2] + far * (b.fx * q[0] + b.fy * q[1] + b.fz * q[2]) - 1;
+    return height - Math.max(0, sample(w, q[0], q[1], q[2], LOOK_FP, false)) * tall;
   };
-  const deep = meets(w.hasSea ? 0 : -tall);
+  const deep = meets(0);
   if (!(deep > 0)) return null;
   if (tall === 0) return at(deep);
   const top = Math.max(0, meets(1.3 * tall) || 0);
@@ -380,13 +399,21 @@ export const SHARE_MS = 0.25;
 const MOVED = 3e-4;
 const MOVED_SHARE = 0.08;
 const REST = 20;
+/** The middle of the view is looked for once in so many pictures. */
+const LOOK_EVERY = 4;
+
+/** Where the view looks this picture. */
+export function viewOf(g: GroundWords, w: World, c: TerrainCamera, still: boolean): Point | null {
+  if (g.world?.key !== w.key || g.view === null || still || g.tick % LOOK_EVERY === 0) g.view = middleOf(w, c);
+  return g.view;
+}
 
 /** `km` and `way` (0 NORTH, by east, to 7) are of `thing`; -1 with nothing to go to. */
 export type Said = { word: number; thing: number; km: number; way: number };
 export type GroundWords = {
   world: World | null;
-  /** Whether the rivers were made when the last search began. */
-  rivers: boolean;
+  /** The place under the middle of the view, as last looked for (every LOOK_EVERY pictures). */
+  view: Point | null;
   /** Where the word was read; where the search began, and what it is finding or found. */
   word: { word: number; afloat: boolean; at: Point } | null;
   from: Point | null;
@@ -399,7 +426,7 @@ export type GroundWords = {
   said: Said | null;
   saidAt: number;
 };
-export const newGroundWords = (): GroundWords => ({ world: null, rivers: false, word: null, from: null, job: null, found: undefined, last: null, rest: 0, tick: 0, said: null, saidAt: 0 });
+export const newGroundWords = (): GroundWords => ({ world: null, view: null, word: null, from: null, job: null, found: undefined, last: null, rest: 0, tick: 0, said: null, saidAt: 0 });
 
 export const never = (): boolean => false;
 const apart = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -422,8 +449,8 @@ export function groundStep(g: GroundWords, w: World, net: RiverNet | null, p: Po
   // (The same ground with another climate, EDIT's: read again.)
   const anew = g.world !== w;
   g.world = w;
-  const settled = spent === never || g.rest === REST;
-  if (g.word === null || anew || (settled && g.word.at !== p) || (g.tick % 6 === 0 && apart(g.word.at, p) > 1e-4)) {
+  const settled = spent === never || g.rest >= REST;
+  if (g.word === null || anew || (settled && apart(g.word.at, p) > 0) || (g.tick % 6 === 0 && apart(g.word.at, p) > 1e-4)) {
     const next = { ...wordAt(w, net, p), at: p };
     if (g.word === null || anew || next.word !== g.word.word || next.afloat !== g.word.afloat) {
       if (g.found && !anew && next.word !== BOWL && g.found.thing !== RIM && worthFrom(next.word, next.afloat).includes(g.found.thing)) g.from = null;
@@ -436,7 +463,7 @@ export function groundStep(g: GroundWords, w: World, net: RiverNet | null, p: Po
   const to = g.found ? wayFrom(p, [g.found.x, g.found.y, g.found.z]) : null;
   const lost = to !== null && (to.far < RINGS.first / 2 || astray(to.bearing) > ASTRAY);
   const moved = g.from === null ? Infinity : apart(g.from, p);
-  if (g.job === null && (g.found === undefined || lost || moved > Math.max(MOVED, MOVED_SHARE * (to?.far ?? 0.1)) || (settled && moved > 0))) {
+  if ((settled && moved > 0) || (g.job === null && (g.found === undefined || lost || moved > Math.max(MOVED, MOVED_SHARE * (to?.far ?? 0.1))))) {
     g.job = search(w, net, p, word, afloat);
     g.from = p;
   }

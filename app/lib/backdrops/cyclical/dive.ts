@@ -49,7 +49,7 @@ import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
 import { GROUND, SCALES, STRIPS, WAYS } from './readout';
-import { groundStep, LOW, middleOf, never, newGroundWords, SHARE_MS, type GroundWords } from './ground-words';
+import { groundStep, LOW, never, newGroundWords, SHARE_MS, viewOf, type GroundWords } from './ground-words';
 import { awayOf, terrainWorld } from '../starfieldplus/terrain';
 import { easedShare, heldShare, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
@@ -1628,13 +1628,13 @@ function groundLook(galaxy: StarState, still: boolean): void {
   const known = GROUND_OF.get(galaxy);
   const high = terrain === null ? Infinity : awayOf(terrain.c) - 1;
   const world = visit === null || terrain === null || visit.planet < 0 || high > (known === undefined ? LOW.from : LOW.till) ? null : terrainWorld(galaxy.terrain, galaxy.systems, terrain.system, terrain.planet);
-  const middle = world === null || terrain === null ? null : middleOf(world, terrain.c);
+  const from = CYCLICAL_CLOCK.perf();
+  const ground = known ?? newGroundWords();
+  const middle = world === null || terrain === null ? null : viewOf(ground, world, terrain.c, still);
   if (world === null || middle === null) {
     if (known !== undefined) GROUND_OF.delete(galaxy);
     return;
   }
-  const ground = known ?? newGroundWords();
-  const from = CYCLICAL_CLOCK.perf();
   if (known === undefined) GROUND_OF.set(galaxy, ground);
   groundStep(ground, world, galaxy.terrain.seen.get(world.key)?.tiles.rivers ?? null, middle, CYCLICAL_CLOCK.now(), still ? never : () => CYCLICAL_CLOCK.perf() - from >= SHARE_MS);
 }
