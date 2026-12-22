@@ -248,7 +248,9 @@ const JOURNEYS = {
       const odd = arg('--odd', 'unlit');
       const hour = await sky.hour();
       let dot = -1;
-      if (odd === 'meeting') {
+      // (`--dot`: that very galaxy.)
+      if (arg('--dot', null) !== null) sky.galaxy = { i: (dot = Number(arg('--dot'))) };
+      else if (odd === 'meeting') {
         const live = (await sky.meetings()).filter((m) => m.start < hour - 0.005 && m.start + m.len > hour + 0.05);
         const seen = new Map((await sky.galaxies({})).map((g) => [g.i, g]));
         console.log(`  ${live.length} meetings under way`);
