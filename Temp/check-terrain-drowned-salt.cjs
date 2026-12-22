@@ -8,11 +8,11 @@
 //   OTHERS  every other world as main has it (Temp/terrain-eye-others.json, pinned from main's source by Temp/eye-digest.cjs)
 //   LAND    on every DROWNED world the land is small, in many pieces, none large, and no ice on its sea; both stacks and lagoons are there
 //   DRY     no sea, river or lake anywhere on a SALT world, in its places or its baked tiles; its pans are wide
-//   STEPS   out from a pan the ground climbs by level treads and short steps, and the first shore's line of rock runs unbroken round every pan
-//   THREE   a SALT world is three colours, the pan, one sand and one rock, in any light; no dark spots on the treads
+//   STEPS   out from a pan the ground climbs by level treads and short steps, and the first great shore's line of rock runs unbroken round every pan (the lesser ones are not asked)
+//   THREE   a SALT world is three colours, the pan, one sand and one rock, in any light; from orbit no specks of rock alone on the treads (dusk's patches are the light's, not asked)
 //   GENTLE  sunlit salt is about 0.8 of white's light, held there by a cooler tone and not dimmed (Luke's eyes; the limit he chose for snow)
 //   WHOLE   the slope said is the height's own, on both kinds
-//   SAME    a place is the same ground from orbit and from close to, and no flat planes are cut in it (finish.ts: they made pyramids of stacks)
+//   SAME    a place is the same ground from orbit and from close to (land or water, pan or shore: SALT's lesser steps come as one comes down), and no flat planes are cut in it (finish.ts: they made pyramids of stacks)
 //   FAR     from afar a DROWNED world has its sea's hue and a SALT world its salt's; its salt keeps its own colour under any world's
 //   WORDS   the body card says DROWNED WORLD and SALT WORLD, and of no other world; edited out of it it does not; put back, or RESET, it does
 // Run: npm run checks -- --names check-terrain-drowned-salt.cjs   (or: node Temp/check-terrain-drowned-salt.cjs; --plants runs every plant)
@@ -45,6 +45,7 @@ const PLANTS = [
   { n: 18, red: 'THREE', file: 'terrain/palette.ts', from: "SUN_AS_VALUE.has(b) || w.kind === 'salt' ?", to: 'SUN_AS_VALUE.has(b) ?' },
   { n: 19, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const soft = salt ? SOFT_SALT :', to: 'const soft = salt ? undefined :' },
   { n: 20, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const SOFT_SALT: readonly number[] = [0.73, 0.79, 0.8];', to: 'const SOFT_SALT: readonly number[] = [0.5, 0.55, 0.6];' },
+  { n: 23, red: 'GENTLE', file: 'terrain/palette.ts', from: 'const SALT_COOL = 0.14;', to: 'const SALT_COOL = 0;' },
   { n: 21, red: 'LAND', file: 'terrain/drowned.ts', from: 'const GREAT_MORE = 0.05;', to: 'const GREAT_MORE = 0.16;' },
   { n: 22, red: 'THREE', file: 'terrain/salt.ts', from: 'const WANDER_FALL = 0.3;', to: 'const WANDER_FALL = 0.62;' },
 ];
@@ -354,7 +355,8 @@ if (ask('GENTLE')) {
   const D = require('./old-draw.cjs');
   const { palette } = D;
   const light = (c) => (0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255)) / 255;
-  let [least, most, warm] = [1, 0, 0];
+  let [least, most, warm, turn] = [1, 0, 0, 0];
+  let tones = 0;
   for (const { b, sun } of got.salt) for (const own of ['mint', 'light-blue', 'salmon', 'tangerine', 'orchid', 'daffodil', 'coral']) for (const star of ['salmon', 'tangerine', 'daffodil', 'vellum', 'white', 'light-blue']) {
     const hw = P.hueWorldOf(b, sun);
     const inks = { world: palette[own], sun: palette[star] };
@@ -367,6 +369,8 @@ if (ask('GENTLE')) {
         most = Math.max(most, light(c));
         const cool = (v) => (((v >>> 16) & 255) - (v & 255)) / (255 * light(v));
         if (cool(c) < cool(was) - 0.005) warm += 1;
+        turn += cool(c) - cool(was);
+        tones += 1;
       }
     }
   }
@@ -387,7 +391,7 @@ if (ask('GENTLE')) {
       frames += 1;
     }
   }
-  claim('GENTLE', least > 0.7 && most <= 0.81 && warm === 0 && seen <= 0.82 && seen > 0.6, `sunlit salt ${least.toFixed(2)} to ${most.toFixed(2)} of white's light under any world and sun, ${warm} tones warmer than the salt of other worlds; ${frames} frames of noon pan at most ${seen.toFixed(2)}`);
+  claim('GENTLE', least > 0.7 && most <= 0.81 && warm === 0 && turn / tones > 0.04 && seen <= 0.82 && seen > 0.6, `sunlit salt ${least.toFixed(2)} to ${most.toFixed(2)} of white's light under any world and sun, turned ${(turn / tones).toFixed(3)} toward blue from the salt of other worlds (${warm} tones the other way); ${frames} frames of noon pan at most ${seen.toFixed(2)}`);
 }
 
 /* ------------------------------------------------------------------ WHOLE */

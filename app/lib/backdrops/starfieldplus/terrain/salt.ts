@@ -131,7 +131,7 @@ function outward(w: World, x: number, y: number, z: number, fp: number, slope: b
   OUTWARD[4] = slope ? Math.min(LINE_MOST, Math.sqrt(Math.max(0, gx * gx + gy * gy + gz * gz - off * off))) : 1;
 }
 
-/** One stair's climb at `t` (0 to 1 over its tread, then its step up): RISE[0] how far up (0 to 1), RISE[1] its slope. `finer`: how many lesser shores share its tread. */
+/** One stair's climb at `t` (0 to 1 over its tread, then its step up): RISE[0] how far up (0 to 1), RISE[1] its slope. `tiers`: how many sizes of lesser shore may still share its tread. */
 const RISE = new Float64Array(2);
 /** Whether the last place read lies on a step up (great, lesser or finer): 1, else 0. */
 export const ON_STEP = new Float64Array(1);
