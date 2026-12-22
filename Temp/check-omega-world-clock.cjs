@@ -26,8 +26,8 @@ const { spawn } = require('node:child_process');
 const BUILT = path.join(__dirname, 'world-clock-out');
 const PARTS = ['same', 'back', 'held', 'turn', 'slow', 'fated', 'replay', 'gas', 'edit'];
 const PLANTS = {
-  'days-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day] = [time, time]', '[line.orbit, line.day] = [time, line.day]'],
-  'orbits-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day] = [time, time]', '[line.orbit, line.day] = [line.orbit, time]'],
+  'days-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day, line.air] = [time, time, time]', '[line.orbit, line.day, line.air] = [time, line.day, time]'],
+  'orbits-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day, line.air] = [time, time, time]', '[line.orbit, line.day, line.air] = [line.orbit, time, time]'],
   'weather-begun-at-arrival': ['same', 'starfieldplus/climate.js', '(run = newRun(c, n, offset))', '(run = Object.assign(newRun(c, Math.floor(tick / 20) / 50, offset), { n }))'],
   'no-mix-of-runs': ['same', 'starfieldplus/climate.js', 'if (u > 0) {', 'if (false) {'],
   'clouds-blink-off': ['same', 'starfieldplus/climate.js', 'if (there) {', 'if (!there) weather.grids.delete(key); else {'],
@@ -41,7 +41,7 @@ const PLANTS = {
   'stays-behind-after-replay': ['back', 'cyclical/dive.js', 'const orbit = (0, world_clock_1.follow)(line.orbit - at.orbit, orbits, STEPPED.elapsed, free);', 'const orbit = 0;'],
   'real-time-makes-up': ['held', 'cyclical/world-clock.js', 'running !== null && !sameRun(was, clock)', 'false'],
   'drag-leaves-the-worlds': ['held', 'cyclical/world-clock.js', '- (0, sandbox_1.simNow)(was, clock.anchorReal)) > 1', '- (0, sandbox_1.simNow)(was, clock.anchorReal)) > Infinity'],
-  'turn-starts-the-count-again': ['turn', 'cyclical/world-clock.js', 'if (running === null)\n        line.start', 'if (true)\n        line.start'],
+  'turn-starts-the-count-again': ['turn', 'cyclical/world-clock.js', 'if (running === null || before < 0)\n        line.start', 'if (true)\n        line.start'],
   'slow-machine-left-behind': ['slow', 'cyclical/world-clock.js', 'exports.CATCH = { fast: 3, slow: 0.5, gain: 2 }', 'exports.CATCH = { fast: 1, slow: 1, gain: 0 }'],
   'leaps-in-view': ['slow', 'cyclical/world-clock.js', 'if (free)\n        return left;', 'return left;'],
   'comet-by-the-galaxys-hours': ['fated', 'cyclical/fated-live.js', 'if (s >= g.event.at) {', 'if (s >= g.event.at + 0.001) {'],
@@ -634,12 +634,19 @@ function check(PART) {
     // One loaded on the shared clock, before the sky's first step: at its own time all the same, until [ NOW ].
     const f = { state: engine.init(env, plain), values: plain };
     f.step = () => engine.step(f.state, f.values, env);
+    // (One universe behind every sky here, its clock too.)
+    setClock(f, B.SHARED);
     O.sceneIn(f.state, scene, plain, env);
     pass([f], 30);
     ok(Math.abs(hours(f).orbit - h0.orbit - 30) < 0.05 && Math.abs(hours(f).day - h0.day - 30) < 0.05, `loaded first of all, on the shared clock, it keeps its own time (${(hours(f).orbit - h0.orbit).toFixed(2)} s on)`);
     setClock(f, B.backToNow(B.openSlow(B.SHARED, real, MINUTES), real, MINUTES));
     pass([f], 3);
     ok(Math.abs(hours(f).orbit - (real - at(0)) / 1000) < 0.05, 'and [ NOW ] takes it to the shared moment');
+    // A line that begins inside a galaxy counts from its cycle's start, not from 1970.
+    const L = need('cyclical/world-clock.js');
+    const line = L.newLine();
+    L.moveLine(line, B.SHARED, real, MINUTES, { orbit: 1, day: 1, air: 1, plain: true, at: { orbit: 0, day: 0, air: 0 } });
+    ok(Math.abs(line.orbit - (real - at(0)) / 1000) < 0.001, `begun inside a galaxy, the line counts from the cycle's start (${line.orbit.toFixed(1)} s)`);
     console.log('  edit: an edit throws no world aside, a scene keeps its hour');
   }
   assert.ok(held > 0, `no such part: ${PART}`);

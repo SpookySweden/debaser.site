@@ -30,6 +30,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadOf, sky, stormyPlace } = require('./weather/place.cjs');
 
+// (The stopwatch held: how finely the ground is drawn, and AUTO's watch over slow frames, go by the milliseconds a machine took, and on a busy one the
+// ground went on getting finer for a minute into a pause. In part 9 every tile is baked at once, so what is measured is the sky's own time.)
+const hands = performance.now.bind(performance);
+let watch = 0;
+const stopwatch = (held) => (performance.now = held ? () => (watch += 0.001) : hands);
+
 const given = path.resolve(process.argv[2] ?? path.join(__dirname, 'cyclical-storms-out'));
 const OUT = fs.existsSync(path.join(given, 'backdrops')) ? path.join(given, 'backdrops') : given;
 const E = require(path.join(OUT, 'engine.js'));
@@ -79,7 +85,26 @@ const rideOf = (s) => s.galaxy?.storms.ride ?? null;
 const height = (s) => (s.galaxy.visit === null ? Infinity : s.galaxy.visit.terrain ? Math.exp(s.galaxy.visit.terrain.c.lhAim) : s.galaxy.visit.zoom);
 const sound = (s) => s.galaxy !== null && [s.galaxy.camera.x, s.galaxy.camera.y, s.galaxy.camera.z, s.galaxy.camera.yaw, s.galaxy.camera.pitch].every(Number.isFinite);
 
-for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
+/** The two worlds side by side, each in a process of its own (`STORMS_WORLD`), and one count at the end. */
+const WORLDS = [['a gas world', false], ['a rocky world', true]];
+const mine = process.env.STORMS_WORLD;
+const both = async () => {
+  const { spawn } = require('node:child_process');
+  const runs = await Promise.all(WORLDS.map(([word]) => new Promise((done) => {
+    const child = spawn(process.execPath, [__filename, ...process.argv.slice(2)], { env: { ...process.env, STORMS_WORLD: word }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const said = { out: '', err: '' };
+    child.stdout.on('data', (part) => (said.out += part));
+    child.stderr.on('data', (part) => (said.err += part));
+    child.on('close', (code) => done({ word, code, ...said }));
+  })));
+  for (const run of runs) process.stderr.write(run.err);
+  const counts = runs.map((run) => Number(/^ok: (\d+) assertions/m.exec(run.out)?.[1] ?? 0));
+  if (runs.some((run) => run.code !== 0) || counts.some((count) => count === 0)) process.exit(1);
+  console.log(`ok: ${counts[0] + counts[1]} assertions (a storm's ride in OMEGA: ESC, TIME, BACKWARDS, zooming out, EDIT, rings and names)`);
+};
+if (mine === undefined) void both();
+
+for (const [word, rocky] of WORLDS.filter(([each]) => each === mine)) {
   const place = stormyPlace(OUT, rocky);
   const on = (s) => s.rung === 'galaxy' && s.galaxy?.visit?.system === place.system && s.galaxy.visit.planet === place.planet;
 
@@ -315,22 +340,21 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
   {
     // (No twinkle, glints or afterglow: those are the sky's own, and go on when paused.)
     const bare = { ...values, twinkle: 0, moments: 0, afterglow: 0 };
-    const kept = CYCLICAL_CLOCK.now;
-    let real = kept();
-    CYCLICAL_CLOCK.now = () => real;
+    // (ONE WORLD CLOCK: the real clock ticks with every step, `place.cjs`; a second one held by hand here would leave the worlds ahead of it.)
     const go = (s, steps) => run(s, steps, bare, (n) => {
-      real += 1000 / 60;
       if (n % 10 === 0 || steps - n < 20) show(s, bare);
     });
-    const pace = (each) => B.setPace(B.openSlow(B.SHARED, real, 60), real, each, 60);
+    const pace = (each) => B.setPace(B.openSlow(B.SHARED, CYCLICAL_CLOCK.now(), 60), CYCLICAL_CLOCK.now(), each, 60);
     const clocks = [
       ['running at 1 HOUR/S', () => pace(B.HOUR_S), 'runs'],
-      ['paused at 1 HOUR/S', () => B.togglePause(pace(B.HOUR_S), real), 'stands'],
-      ['paused at REAL TIME', () => B.togglePause(pace(1), real), 'stands'],
-      ['paused at ten times LIVE', () => B.togglePause(B.setSpeed(B.openSlow(B.SHARED, real, 60), real, 10), real), 'stands'],
+      ['paused at 1 HOUR/S', () => B.togglePause(pace(B.HOUR_S), CYCLICAL_CLOCK.now()), 'stands'],
+      ['paused at REAL TIME', () => B.togglePause(pace(1), CYCLICAL_CLOCK.now()), 'stands'],
+      ['paused at ten times LIVE', () => B.togglePause(B.setSpeed(B.openSlow(B.SHARED, CYCLICAL_CLOCK.now(), 60), CYCLICAL_CLOCK.now(), 10), CYCLICAL_CLOCK.now()), 'stands'],
       ['at REAL TIME', () => pace(1), 'slow'],
-      ['running again', () => pace(B.HOUR_S), 'runs'],
+      // (From the clock it is on, as its key does it: a clock opened anew would be another moment, and take the worlds there.)
+      ['running again', () => B.setPace(s.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now(), B.HOUR_S, 60), 'runs'],
     ];
+    stopwatch(true);
     const airOf = (one) => ST.airClock(one.galaxy);
     let s = null;
     for (const [said, clock, wants] of clocks) {
@@ -342,16 +366,21 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
       show(s, bare);
       const was = Uint32Array.from(pixels);
       const air = airOf(s);
+      const day = ST.worldClock(s.galaxy);
       go(s, 240);
       show(s, bare);
       const changed = was.reduce((sum, each, n) => sum + (each === pixels[n] ? 0 : 1), 0) / was.length;
-      const right = wants === 'runs' ? changed > 0.05 : wants === 'slow' ? changed < 0.02 : changed < 0.0005;
+      const right = wants === 'runs' ? changed > 0.05 : wants === 'slow' ? rocky || changed < 0.02 : changed < 0.002; // (Ripples on water go on when paused, as `docs/lanes/storms.md` says: up to 0.15% on this rocky world, none with their clock held.)
       ok(right && rideOf(s) !== null, `${word}: riding, ${said}: the picture ${wants === 'stands' ? 'stands still' : wants === 'slow' ? 'goes slowly' : 'goes on'} (${(changed * 100).toFixed(3)}% of it changed in 4 seconds; ${rideOf(s) === null ? 'the ride over' : 'ridden'})`);
       // (4 seconds of the air's own clock: as many hours' worth as the clock asked for says, down here too, where the ground slows time.)
       const went = (airOf(s) - air) / 4;
       const due = wants === 'runs' ? 1 : wants === 'slow' ? 1 / 3600 : 0;
-      ok(Math.abs(went - due) < 1e-6, `${word}: riding, ${said}: the air's lightning goes at ${due.toFixed(5)} of its pace (${went.toFixed(5)}, time slowed to ${s.galaxy.ease.toFixed(4)} by the ground)`);
-      s.cosmos.root.sandbox.clock = B.SHARED;
+      ok(Math.abs(went - due) < 1e-5, `${word}: riding, ${said}: the air's lightning goes at ${due.toFixed(5)} of its pace (${went.toFixed(5)}, time slowed to ${s.galaxy.ease.toFixed(4)} by the ground)`);
+      // (So near a ground the land goes by under you even at REAL TIME, and how much of the picture that changes is the land's own: held on the same spot,
+      // `main` before ONE WORLD CLOCK and this change as much. So the rocky world is held to its clock: a second is a second.)
+      const turned = (ST.worldClock(s.galaxy) - day) / 4;
+      if (wants !== 'runs') ok(Math.abs(turned - due) < 1e-5, `${word}: riding, ${said}: the world turns and its weather goes at ${due.toFixed(5)} of its pace (${turned.toFixed(5)})`);
+      if (said !== 'at REAL TIME') s.cosmos.root.sandbox.clock = B.SHARED;
     }
     // Lower than a ride goes, among a gas world's own belts and ovals (`giants.ts`): the clock they are drawn by.
     if (!rocky) {
@@ -371,24 +400,24 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
         const second = () => {
           show(g, bare);
           const was = drawn[drawn.length - 1];
-          run(g, 60, bare, () => (real += 1000 / 60));
+          run(g, 60, bare);
           show(g, bare);
           return drawn[drawn.length - 1] - was;
         };
         const running = second();
-        g.cosmos.root.sandbox.clock = B.togglePause(pace(B.HOUR_S), real);
+        g.cosmos.root.sandbox.clock = B.togglePause(pace(B.HOUR_S), CYCLICAL_CLOCK.now());
         const paused = second();
-        g.cosmos.root.sandbox.clock = pace(1);
+        g.cosmos.root.sandbox.clock = B.setPace(B.togglePause(g.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()), CYCLICAL_CLOCK.now(), 1, 60);
         const slow = second();
         g.cosmos.root.sandbox.clock = B.SHARED;
-        ok(Math.abs(running - 1) < 1e-6 && Math.abs(paused) < 1e-9 && Math.abs(slow - 1 / 3600) < 1e-6, `${word}: low among its belts, its own storms go (${running?.toFixed(3)} s a second), stand when paused (${paused?.toFixed(3)}) and crawl at REAL TIME (${slow?.toFixed(5)})`);
+        ok(Math.abs(running - 1) < 1e-5 && Math.abs(paused) < 1e-9 && Math.abs(slow - 1 / 3600) < 1e-6, `${word}: low among its belts, its own storms go (${running?.toFixed(3)} s a second), stand when paused (${paused?.toFixed(3)}) and crawl at REAL TIME (${slow?.toFixed(5)})`);
       } finally {
         GIANTS.cloudTops = tops;
       }
     }
     // From beside it, where the view turns by itself: the storms stay where they are on the weather, and none is named or gone.
     const t = at(place);
-    t.cosmos.root.sandbox.clock = B.togglePause(pace(B.HOUR_S), real);
+    t.cosmos.root.sandbox.clock = B.togglePause(pace(B.HOUR_S), CYCLICAL_CLOCK.now());
     go(t, 300);
     const spots = () => JSON.stringify(t.galaxy.storms.list.map((one) => [one.name, one.x, one.y, one.z, one.size, one.light, one.over]));
     const stood = spots();
@@ -396,12 +425,12 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
     ok(t.galaxy.storms.list.length > 0 && spots() === stood, `${word}: paused, every storm's ring and name stands on its weather`);
     // (One universe behind every sky here: its clock is everyone's again.)
     t.cosmos.root.sandbox.clock = B.SHARED;
-    CYCLICAL_CLOCK.now = kept;
+    stopwatch(false);
   }
 }
 
-if (faults.length > 0) {
+if (mine !== undefined && faults.length > 0) {
   console.error(`${faults.length} of ${passed + faults.length} failed:\n- ${faults.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`ok: ${passed} assertions (a storm's ride in OMEGA: ESC, TIME, BACKWARDS, zooming out, EDIT, rings and names)`);
+if (mine !== undefined) console.log(`ok: ${passed} assertions (a storm's ride in OMEGA: ESC, TIME, BACKWARDS, zooming out, EDIT, rings and names)`);

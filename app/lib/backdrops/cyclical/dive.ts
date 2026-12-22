@@ -63,8 +63,8 @@ import { webMarksOf } from './web-crash-marks';
 import { AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { nightOf, shareAlight } from './nightmap';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
-import { ASLEEP_S, follow, moveLine, newLine, type Moved, type Running, type WorldLine } from './world-clock';
-import { airClock } from '../starfieldplus/state';
+import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
+import { airClock, worldClock } from '../starfieldplus/state';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
 
@@ -457,7 +457,7 @@ function worldStep(state: OmegaState, values: Values): void {
     const gv = goValues(state.go, simTime(galaxy), galaxyValues(state, values));
     const way = gv.backwards === true ? -1 : 1;
     const held = heldShare(clock);
-    running = { orbit: way * (held ?? (gv.time as number)), day: way * (held ?? Math.min(TIME_MOST, gv.time as number)), plain: way > 0 && gv.time === 1 && !PUT_BACK.has(galaxy), at: hoursOf(galaxy) };
+    running = { orbit: way * (held ?? (gv.time as number)), day: way * (held ?? Math.min(TIME_MOST, gv.time as number)), air: way * (held ?? (gv.time as number)), plain: way > 0 && gv.time === 1 && !PUT_BACK.has(galaxy), at: hoursOf(galaxy) };
     if (clock.glide !== null) PUT_BACK.delete(galaxy);
   }
   const now = CYCLICAL_CLOCK.now();
@@ -469,7 +469,7 @@ function worldStep(state: OmegaState, values: Values): void {
 /** The galaxies of saved scenes: the reader's own copies, at their own time until [ NOW ] or until they are left. */
 const PUT_BACK = new WeakSet<StarState>();
 const STEPPED: { moved: Moved; elapsed: number } = { moved: 'none', elapsed: 0 };
-const hoursOf = (galaxy: StarState): { orbit: number; day: number } => ({ orbit: simTime(galaxy), day: galaxy.clock - galaxy.heldClock });
+const hoursOf = (galaxy: StarState): Hours => ({ orbit: simTime(galaxy), day: worldClock(galaxy), air: airClock(galaxy) });
 /** A galaxy's worlds moved in time by so much, what keeps its own pace (the twinkle, your flight) left as it is. */
 function shiftWorlds(galaxy: StarState, orbit: number, day: number): void {
   galaxy.t += orbit;
@@ -487,7 +487,7 @@ function followLine(state: OmegaState, galaxy: StarState, values: Values): void 
   const way = values.backwards === true ? -1 : 1;
   const free = STEPPED.moved === 'set' || outOfSight(state, galaxy);
   // (The air is never slowed by the ground, so it keeps to the line down there too: `airClock`.)
-  galaxy.heldAir -= follow(line.orbit - airClock(galaxy), way * (galaxy.airRate ?? galaxy.simRate ?? (values.time as number)), STEPPED.elapsed, free);
+  galaxy.heldAir -= follow(line.air - airClock(galaxy), way * (galaxy.airRate ?? galaxy.simRate ?? (values.time as number)), STEPPED.elapsed, free);
   if (!free && galaxy.ease < 1) return;
   const at = hoursOf(galaxy);
   const orbits = way * (galaxy.simRate ?? (values.time as number)) * galaxy.ease;
