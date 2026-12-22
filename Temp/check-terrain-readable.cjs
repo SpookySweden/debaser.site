@@ -12,6 +12,8 @@
 //   CLOUD   the clouds look as they did (Luke: "the clouds actually look okay"): of the cells their cover makes cloud, 95% or more are the same pixel with the switch on as off
 //   SNOW    sunlit snow and ice near the ground stay under white (0.82 of its light), and no land's brightest tone is over 0.9 there: never a screen of near-white
 //   SHADOW  a cloud's shadow falls on the sea as on the land, and is still there close in (1.05), where main had lost nearly all of it
+//   DUSK    the warm band along the line into night is on the ground: with the sun on the horizon it changes a good many cells
+//   SEAM    no stripe where two of the ground map's six faces meet, close up: the cells along the edge as light as those beside it (6 of 255)
 //   KEEPS   one colour all the way down: the ground's mean colour just over and just under where the close look comes in (0.045 radii) is the same (5 of 255)
 //   GROUND  no world moved: the same seed's heights, coasts and big rivers with the switch off and on
 //   WHITE   the build's short colours are read (#fff, #000)
@@ -34,6 +36,8 @@ const PLANTS = [
   { n: 8, red: 'SHADOW', what: 'no shadow of a cloud', at: [[G, 'shade > SHADOW_FROM && mu > 0) dim(', 'shade > 9) dim(']] },
   { n: 9, red: 'KEEPS', what: "the close ground drops its world's own colour", at: [[G, 'if (read && sHued[s] > 0.5) sUnder[s] = biomeUnder(sUnder[s]);', '']] },
   { n: 11, red: 'SNOW', what: 'snow lightened toward white like any other ground', at: [['read.ts', 'if (COLD_ALL.has(kind)) continue;', '']] },
+  { n: 12, red: 'DUSK', what: 'no warm band', at: [[G, 'blend(c, dusk, 0.32 * (1 - Math.abs(mu) / DUSK_HALF) * duskK);', 'c;']] },
+  { n: 13, red: 'SEAM', what: 'the grain laid across the edge of a face', at: [[G, 'const joined = !read || joins(s00, GW);', 'const joined = true;']] },
   { n: 10, red: 'GROUND', what: 'the switch moves the hills', at: [['planet.ts', 'if (world.eight) scaleEight(world);', 'if (world.eight && !world.read) scaleEight(world);']] },
 ];
 const PLANT = Number(process.env.READABLE_PLANT ?? 0);
@@ -150,7 +154,7 @@ if (process.argv.includes('--plants')) {
     // (384 x 216, DOT SIZE 5, where the samples stand as far apart either way.)
     const said = [];
     let ok = true;
-    for (const [kind, nth, away] of [['temperate', 0, 2.2], ['temperate', 0, 1.3], ['temperate', 0, 1.06], ['ocean', 0, 1.2]]) {
+    for (const [kind, nth, away] of [['temperate', 0, 2.2], ['temperate', 0, 1.3], ['temperate', 0, 1.06], ['temperate', 1, 1.06], ['ice', 1, 1.05], ['ocean', 0, 1.2]]) {
       const drawn = [false, true].map((on) => {
         let got = null;
         L.FIN.READ.on = on;
@@ -210,6 +214,33 @@ if (process.argv.includes('--plants')) {
       }
     }
     claim('SHADOW', shade.land > 60 && shade.sea > 60 && near.land > 60 && near.sea > 60, `samples in a cloud's shadow: from afar ${shade.land} of land and ${shade.sea} of sea, close in ${near.land} and ${near.sea}`);
+  }
+  if (wants('DUSK')) {
+    const without = load({ plants: PLANTS.find((p) => p.n === 12).at });
+    const [a, b] = [L, without].map((one) => { let got = null; fly(one, { kind: 'temperate', nth: 0, path: 'still', away: 1.4, frames: 1, clouds: false, sunHigh: 0.01 }, (f) => { got = f.px.slice(); }); return got; });
+    let warm = 0;
+    for (let i = 0; i < a.length; i += 1) if (far(a[i], b[i]) > 0 && (a[i] & 255) >= (b[i] & 255)) warm += 1;
+    claim('DUSK', warm > 1500, `${warm} cells of ground warmed by it`);
+  }
+  if (wants('SEAM')) {
+    const l = Math.hypot(1, 0.2, 1);
+    let off = 0;
+    fly(L, { kind: 'desert', nth: 0, away: 1.02, path: 'still', frames: 1, clouds: false, over: { g: [1 / l, 0.2 / l, 1 / l], t: [0, 1, 0] } }, (f) => {
+      const [edge, by] = [[0, 0], [0, 0]];
+      for (let y = 120; y < 262; y += 1) {
+        // (The edge: where the ground's x and z are the same.)
+        let at = -1;
+        const { SN, GW } = f.probe.PROBE_AT;
+        for (let gi = 0; gi < GW - 1; gi += 1) {
+          const s = ((y / SN) | 0) * GW + gi;
+          if ((f.probe.sQx[s] > f.probe.sQz[s]) !== (f.probe.sQx[s + 1] > f.probe.sQz[s + 1])) at = gi * SN;
+        }
+        if (at < 40 || at > 440) continue;
+        for (let x = at - 14; x < at + 18; x += 1) { const into = x >= at && x < at + SN ? edge : by; into[0] += lum(f.px[y * f.W + x]); into[1] += 1; }
+      }
+      off = Math.abs(edge[0] / edge[1] - by[0] / by[1]);
+    });
+    claim('SEAM', off < 6, `the cells along the edge differ by ${off.toFixed(1)} of 255 from those beside it`);
   }
   if (wants('KEEPS')) {
     const mean = (away, nth, step = 0) => {

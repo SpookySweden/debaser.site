@@ -121,10 +121,10 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity }, each) {
+function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null }, each) {
   const { w, system, planet, body } = worldOf(L, kind, nth);
   const palette = paletteOf(L, white);
-  const place = placeOf(L, w);
+  const place = over ?? placeOf(L, w);
   const focal = Math.max(W, H) * 0.55;
   const fov = Math.atan(H / 2 / focal);
   const top = 2.35;

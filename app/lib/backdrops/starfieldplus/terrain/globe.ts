@@ -285,31 +285,36 @@ function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: num
 export type Weather = { cloud: Float32Array; storm: Float32Array; rows: number; cols: number; sunAt: number };
 
 /**
- * TERRAIN READABLE: the climate steps ten times a second (climate.ts CLIMATE_DT), and over their even drift the clouds gave a small jolt at each. Between two
- * steps they go evenly from the one to the next, a tenth of a second behind it.
+ * TERRAIN READABLE: the climate moves in steps (climate.ts CLIMATE_DT: ten a second, fewer near the ground where time is slow), and over their even drift the
+ * clouds gave a small jolt at each. Between two steps they go evenly from the one to the next, one step behind it. `last`: the clock at the frame before;
+ * `long`: how long the step before took, which is how long this one is given.
  */
-type Flow = { from: Weather; to: Weather; at: number; shown: Weather };
+type Flow = { from: Weather; to: Weather; at: number; last: number; long: number; shown: Weather };
 const FLOW = 0.1;
+const FLOW_MOST = 2;
 const sameWeather = (a: Weather, b: Weather): boolean => {
-  if (a.sunAt !== b.sunAt || a.cloud.length !== b.cloud.length) return false;
-  for (let n = 0; n < a.cloud.length; n += 7) if (a.cloud[n] !== b.cloud[n]) return false;
+  if (a.sunAt !== b.sunAt) return false;
+  for (let n = 0; n < a.cloud.length; n += 1) if (a.cloud[n] !== b.cloud[n] || a.storm[n] !== b.storm[n]) return false;
   return true;
 };
 const copyOf = (g: Weather): Weather => ({ ...g, cloud: Float32Array.from(g.cloud), storm: Float32Array.from(g.storm) });
 function flowOf(seen: { flow?: Flow }, g: Weather, clock: number): Weather {
   const f = seen.flow;
   // (First seen, or not looked at for a while: as it is.)
-  if (f === undefined || clock < f.at || clock - f.at > 1 || f.to.cloud.length !== g.cloud.length) {
+  if (f === undefined || clock < f.last || clock - f.last > 1 || f.to.cloud.length !== g.cloud.length) {
     const first = copyOf(g);
-    seen.flow = { from: first, to: first, at: clock, shown: copyOf(g) };
+    seen.flow = { from: first, to: first, at: clock, last: clock, long: FLOW, shown: copyOf(g) };
     return first;
   }
   if (!sameWeather(f.to, g)) {
     f.from = copyOf(f.shown);
     f.to = copyOf(g);
-    f.at = clock;
+    // (Under way from the frame before, so weather that is new every frame moves every frame.)
+    f.long = Math.min(FLOW_MOST, Math.max(clock - f.last, f.last - f.at));
+    f.at = f.last;
   }
-  const t = Math.min(1, (clock - f.at) / FLOW);
+  f.last = clock;
+  const t = Math.min(1, (clock - f.at) / f.long);
   const { from, to, shown } = f;
   for (let n = 0; n < shown.cloud.length; n += 1) {
     shown.cloud[n] = from.cloud[n] + (to.cloud[n] - from.cloud[n]) * t;
@@ -1260,7 +1265,14 @@ function sunward(g: Weather, detail: Float32Array, qx: number, qy: number, qz: n
 const CL = { u: 0, v: 0, ux: 0, uy: 0, vx: 0, vy: 0, rise: 0 };
 /** How many cells a point of the clumps' map spans, at least (its own bumps are about six points across). */
 const CLUMP_CELLS = 0.85;
-function clumpsOf(s00: number, GW: number, SN: number): void {
+/** Whether a block's four samples lie on one of the cube's faces. */
+function joins(s00: number, GW: number): boolean {
+  const face = sTile[s00]?.face;
+  return face === sTile[s00 + 1]?.face && face === sTile[s00 + GW]?.face && face === sTile[s00 + GW + 1]?.face;
+}
+/** False where there are none to lay: the block lies over an edge between two of the cube's faces, whose maps do not join. */
+function clumpsOf(s00: number, GW: number, SN: number): boolean {
+  if (!joins(s00, GW)) return false;
   const a = sA[s00];
   const b = sB[s00];
   CL.ux = (sA[s00 + 1] - a) / SN;
@@ -1279,6 +1291,7 @@ function clumpsOf(s00: number, GW: number, SN: number): void {
   CL.uy *= g;
   CL.vx *= g;
   CL.vy *= g;
+  return true;
 }
 /** The grain under a cell of that block (-1 to 1; x, y cells from its corner). */
 const clumpAt = (x: number, y: number): number => {
@@ -2473,12 +2486,20 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // TERRAIN READABLE: the ground's cells pick without a dither, and its clouds are laid over it after (`cloudRow`).
   const DITH = read ? FLAT : BAYER4;
   const under = read ? null : weather;
+  /** The day going out of the ground along that line, evenly, in place of night's dots coming in: `c` by day, `tv` its shade. */
+  const nightOn = (c: number, biome: number, tv: number, mu: number): number => {
+    const star = tv - 0.05;
+    const dark = starIn > 0 ? starPal[biome * STARS + (star >= STARS - 1 ? STARS - 1 : star > 0 ? star | 0 : 0)] : nightPal[biome];
+    return blend(dark, c, (mu - NIGHT_TO) / NIGHT_SPAN);
+  };
+  /** The warm band along the line into night, as a tint in place of its dots: as much of it at each height of the sun as the dots gave. */
+  const duskOn = (c: number, mu: number): number => blend(c, dusk, 0.32 * (1 - Math.abs(mu) / DUSK_HALF) * duskK);
   const cliffHere = closeIn > 0 && crisp <= 0 ? cliff : -1;
   /** The glints of a block's sea, laid over it once it is drawn: where `general` shows sea by day, its ripples' light and the sheen between. */
-  const glintNumbers = { GW, SN, width, weather: under, glint, glintSoft, glintFaint, rippleTime, dusk, duskK, thick, hazeAt, sGlint, sMu, sCloud, sPart, sQx, sQy, sQz, sBiome, BAYER4: DITH, SEA_OF };
+  const glintNumbers = { read, duskOn, GW, SN, width, weather: under, glint, glintSoft, glintFaint, rippleTime, dusk, duskK, thick, hazeAt, sGlint, sMu, sCloud, sPart, sQx, sQy, sQz, sBiome, BAYER4: DITH, SEA_OF };
   loosen('glint', glintNumbers);
   const glintBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
-    const { GW, SN, width, weather, glint, glintSoft, glintFaint, rippleTime, dusk, duskK, thick, hazeAt, sGlint, sMu, sCloud, sPart, sQx, sQy, sQz, sBiome, BAYER4, SEA_OF } = glintNumbers;
+    const { read, duskOn, GW, SN, width, weather, glint, glintSoft, glintFaint, rippleTime, dusk, duskK, thick, hazeAt, sGlint, sMu, sCloud, sPart, sQx, sQy, sQz, sBiome, BAYER4, SEA_OF } = glintNumbers;
     const s10 = s00 + 1;
     const s01 = s00 + GW;
     const s11 = s01 + 1;
@@ -2532,9 +2553,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         if (cl && (cvL + (cvR - cvL) * fu) * 4.5 > bayer) continue;
         if ((fu > bayer ? (fv > 1 - bayer ? k11 : k10) : fv > 1 - bayer ? k01 : k00) === 0) continue;
         const mu = muL + (muR - muL) * fu;
-        if (bayer > (mu - NIGHT_TO) / NIGHT_SPAN) continue;
+        if (read ? mu <= NIGHT_TO : bayer > (mu - NIGHT_TO) / NIGHT_SPAN) continue;
         let c = turned < g ? (turned < g * g * GLINT_BRIGHT ? bright : soft) : faint;
-        if (thick > 0 && mu < DUSK_HALF && bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
+        if (thick > 0 && mu < DUSK_HALF) {
+          if (read) c = duskOn(c, mu);
+          else if (bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
+        }
         pixels[i] = c;
       }
       RAN[y - ys] = was;
@@ -2599,7 +2623,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const biome = read && !(sBiome[s00] === sBiome[s10] && sBiome[s00] === sBiome[s01] && sBiome[s00] === sBiome[s11]) ? kindAt(s00, GW, fu, fv, cliffHere) : sBiome[k];
     const sea = SEA_OF[biome];
     // Night across the line into it: dithered from the first of the dark (NIGHT_FROM) to all of it (NIGHT_TO).
-    if (bayer > (mu - NIGHT_TO) / NIGHT_SPAN) {
+    if (read ? mu <= NIGHT_TO : bayer > (mu - NIGHT_TO) / NIGHT_SPAN) {
       c = nightPal[biome];
       if (starIn > 0) {
         const star = (sTv[s00] * w00 + sTv[s10] * w10 + sTv[s01] * w01 + sTv[s11] * w11) / (w00 + w10 + w01 + w11) - 0.55 + bayer;
@@ -2644,11 +2668,15 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
         c = pal[biome * TONES + tone];
       }
+      if (read && mu < NIGHT_FROM) c = nightOn(c, biome, (sTv[s00] * w00 + sTv[s10] * w10 + sTv[s01] * w01 + sTv[s11] * w11) / (w00 + w10 + w01 + w11), mu);
     }
     // Along the line into night, the air's warm band over land and sea alike.
-    if (thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF && bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
+    if (thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF) {
+      if (read) c = duskOn(c, mu);
+      else if (bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
+    }
     pixels[i] = part < 0.04 ? c : veil(c, hazeAt(s00, mu, part), part);
-    if (read && weather !== null) cloudCell(i, screenBayer(x, y), sCloud[s00] * w00 + sCloud[s10] * w10 + sCloud[s01] * w01 + sCloud[s11] * w11, sShade[s00] * w00 + sShade[s10] * w10 + sShade[s01] * w01 + sShade[s11] * w11, mu, stormAt(s00, fu, fv), hazeAt(s00, mu, part), part);
+    if (read && weather !== null) cloudCell(i, screenBayer(x, y), sCloud[s00] * w00 + sCloud[s10] * w10 + sCloud[s01] * w01 + sCloud[s11] * w11, sShade[s00] * w00 + sShade[s10] * w10 + sShade[s01] * w01 + sShade[s11] * w11, mu, stormAt(s00, fu, fv), hazeAt(s00, mu, part), part, false);
   };
 
   /**
@@ -2662,10 +2690,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const down = Math.hypot(sQx[s + GW] - sQx[s], sQy[s + GW] - sQy[s], sQz[s + GW] - sQz[s]);
     return Math.sqrt(across * down) / SN;
   };
-  const generalNumbers = { read, cliffHere, eight, GW, SN, width, weather: under, thick, duskK, dusk, pal, nightPal, starPal, starIn, hazeAt, manmade, BAYER4: DITH, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, lightOn, lightDim };
+  const generalNumbers = { read, duskOn, nightOn, cliffHere, eight, GW, SN, width, weather: under, thick, duskK, dusk, pal, nightPal, starPal, starIn, hazeAt, manmade, BAYER4: DITH, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, lightOn, lightDim };
   loosen('general', generalNumbers);
   const generalBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
-    const { read, cliffHere, eight, GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, hazeAt, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, lightOn, lightDim } = generalNumbers;
+    const { read, duskOn, nightOn, cliffHere, eight, GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, hazeAt, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, lightOn, lightDim } = generalNumbers;
     const s10 = s00 + 1;
     const s01 = s00 + GW;
     const s11 = s01 + 1;
@@ -2739,7 +2767,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const down = fv > 1 - pick;
         const biome = edges ? KINDS[((y - ys) << 3) | (x - xs)] : right ? (down ? b11 : b10) : down ? b01 : b00;
         const sea = SEA_OF[biome];
-        if (bayer > (mu - NIGHT_TO) / NIGHT_SPAN) {
+        if (read ? mu <= NIGHT_TO : bayer > (mu - NIGHT_TO) / NIGHT_SPAN) {
           c = nightPal[biome];
           if (starIn > 0) {
             const star = tvL + (tvR - tvL) * fu - 0.55 + bayer;
@@ -2792,8 +2820,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
             c = pal[biome * TONES + tone];
           }
+          if (read && mu < NIGHT_FROM) c = nightOn(c, biome, tvL + (tvR - tvL) * fu, mu);
         }
-        if (dusky && mu > -DUSK_HALF && mu < DUSK_HALF && bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
+        if (dusky && mu > -DUSK_HALF && mu < DUSK_HALF) {
+          if (read) c = duskOn(c, mu);
+          else if (bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
+        }
         if (hazed) {
           if (c === ink0) c = out0;
           else if (c === ink1) c = out1;
@@ -2828,10 +2860,11 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     if (mu > 0) return bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
     return bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
   };
-  const cloudCell = (i: number, bayer: number, cover: number, shade: number, mu: number, fury: number, sky: number, part: number): void => {
+  const cloudCell = (i: number, bayer: number, cover: number, shade: number, mu: number, fury: number, sky: number, part: number, plain: boolean): void => {
     if (cover * 4.5 > bayer) {
       const c = cloudInk(mu, fury, bayer);
-      pixels[i] = part < 0.04 ? c : blend(c, sky, part);
+      // (Over one kind of ground by day a cloud's soft edge took the haze as it is, elsewhere by the hue rule: as it was.)
+      pixels[i] = part < 0.04 ? c : plain ? blend(c, sky, part) : veil(c, sky, part);
     } else if (cover <= 0 && shade > SHADOW_FROM && mu > 0) dim(i, shade < SHADOW_WHOLE ? shadowHalf : shadowFull);
     // (None in the soft edge of a cloud: seen between its dots, which stand on the screen, it flickered as the view moved.)
   };
@@ -2852,6 +2885,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const m00 = sMu[s00], m10 = sMu[s10], m01 = sMu[s01], m11 = sMu[s11];
       const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
       const sky = part < 0.04 || !clouded ? 0 : hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
+      const b00 = sBiome[s00];
+      const plain = b00 === sBiome[s10] && b00 === sBiome[s01] && b00 === sBiome[s11] && m00 > STORM_LIT && m10 > STORM_LIT && m01 > STORM_LIT && m11 > STORM_LIT && !(c00 > SOLID && c10 > SOLID && c01 > SOLID && c11 > SOLID);
       const wild = sStorm[s00] > 0.05 || sStorm[s10] > 0.05 || sStorm[s01] > 0.05 || sStorm[s11] > 0.05;
       const xs = x0 + bi * SN;
       const xe = Math.min(xs + SN - 1, x1);
@@ -2865,7 +2900,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const dm = (m10 + (m11 - m10) * fv - mu) * perSN;
         const by = (y & 3) << 2;
         let i = y * width + xs;
-        for (let x = xs; x <= xe; x += 1, i += 1, c += dc, h += dh, mu += dm) if (c > 0 || h > SHADOW_FROM) cloudCell(i, BAYER4[(x & 3) + by], c, h, mu, wild ? stormAt(s00, (x - xs) * perSN, fv) : 0, sky, part);
+        for (let x = xs; x <= xe; x += 1, i += 1, c += dc, h += dh, mu += dm) if (c > 0 || h > SHADOW_FROM) cloudCell(i, BAYER4[(x & 3) + by], c, h, mu, wild ? stormAt(s00, (x - xs) * perSN, fv) : 0, sky, part, plain);
       }
     }
   };
@@ -2916,7 +2951,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     let out1 = 0;
     const cliffRow = cliff * TONES;
     const dith = eight ? 0 : (1 - crisp) * 0.9;
-    const grit = crisp * (eight ? 1.1 : 0.42);
+    // (TERRAIN READABLE: none over an edge between two of the cube's faces, where its map does not join: it drew the edge as a pale stripe.)
+    const joined = !read || joins(s00, GW);
+    const grit = joined ? crisp * (eight ? 1.1 : 0.42) : 0;
     // The map's scale here: the whole halvings that keep a point of it between one cell across and two.
     const du = Math.abs(sGu[s10] - sGu[s00]) + Math.abs(sGu[s01] - sGu[s00]);
     const dv = Math.abs(sGv[s10] - sGv[s00]) + Math.abs(sGv[s01] - sGv[s00]);
@@ -2945,7 +2982,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     let sl10 = 0;
     let sl01 = 0;
     let sl11 = 0;
-    if (read && (rise <= 0 || rise >= 1)) {
+    if (!joined) kG0 = kS0 = -1;
+    else if (read && (rise <= 0 || rise >= 1)) {
       // (TERRAIN READABLE: where one scale of the grain is read alone, its slow one alone too.)
       const at = g0 * (rise <= 0 ? 0.125 : 0.25);
       const lift = GRAIN_LIFT * (rise <= 0 ? 0.125 : 0.25);
@@ -3031,7 +3069,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         let g1 = read ? 0 : ga * (1 - rise) + grainMap[at2] * rise;
         // (Round eight: two scales of grain folded together, coarser than today's.)
         let g = g1;
-        if (read) {
+        if (!joined) g = g1 = 0;
+        else if (read) {
           g = (rise <= 0 ? grainAt(gu * 0.5, gv * 0.5) : rise >= 1 ? grainAt(gu, gv) : grainAt(gu * 0.5, gv * 0.5) * (1 - rise) + grainAt(gu, gv) * rise) * 0.6 + sl;
           g1 = g;
         } else if (eight) {
@@ -3234,8 +3273,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const t01 = sTv[s01];
         const t11 = sTv[s11];
         const one = k00 === k10 && k00 === k01 && k00 === k11;
-        const clumped = read && (MARKS[b00] < 1 || MARKS[sBiome[s10]] < 1 || MARKS[sBiome[s01]] < 1 || MARKS[sBiome[s11]] < 1);
-        if (clumped) clumpsOf(s00, GW, SN);
+        const clumped = read && (MARKS[b00] < 1 || MARKS[sBiome[s10]] < 1 || MARKS[sBiome[s01]] < 1 || MARKS[sBiome[s11]] < 1) && clumpsOf(s00, GW, SN);
         if (read) kindsOf(s00, GW, SN, cliffHere);
         let ink0 = 0;
         let out0 = 0;
@@ -3302,8 +3340,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const sky = hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
         // (Round eight: flat tones but on the sea and the greens.)
         const dithered = !read && (!eight || SEA_OF[b00] === 1 || VEG_OF[b00] === 1);
-        const over = read ? MARKS[b00] : 9;
-        if (over < 1) clumpsOf(s00, GW, SN);
+        const over = read && MARKS[b00] < 1 && clumpsOf(s00, GW, SN) ? MARKS[b00] : 9;
         const tLow = Math.min(t00, t10, t01, t11) + (dithered ? BAYER_LOW : 0.5) - 1e-6 - (over < 1 ? 1 : 0);
         const tHigh = Math.max(t00, t10, t01, t11) + (dithered ? BAYER_HIGH : 0.5) + 1e-6;
         const toneLow = tLow < 0 ? 0 : tLow >= most ? most : tLow | 0;
