@@ -21,7 +21,7 @@ import { useBarDrag } from '../BarDrop';
 import SplitKey from '../SplitKey';
 import { isReadable } from '../../lib/books/types';
 import { PLATFORM_LABELS } from '../../lib/web/types';
-import { layoutView, useMediaView } from '../../lib/web/media-view';
+import { layoutView, useMediaView, type MediaView } from '../../lib/web/media-view';
 import { contentLanguage } from '../../lib/web/language';
 import { isBarAudioPlatform, parseWebAudioSrc, playsInBar, webAudioFilePath, webTrackId } from '../../lib/web/web-audio';
 import { loadWebItem } from '../../lib/web/web-track-lookup';
@@ -110,9 +110,10 @@ export function useBarPlay(item: WebStreamItem, onOpen: () => void, elsewhere: {
 
 /**
  * Everything a row works out before it draws (moved out of WebRow unchanged, MEDIA redesign phase 1): which player, which keys,
- * which addresses, the open and shut state of its folds. The card's parts read it and only draw.
+ * which addresses, the open and shut state of its folds. The card's parts read it and only draw. `fixedView` is for a place that
+ * always draws one view (Tag Station, a profile's SHOWCASE), whatever the reader keeps for MEDIA.
  */
-export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: boolean, feedWhy?: FeedWhy) {
+export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: boolean, feedWhy?: FeedWhy, fixedView?: MediaView) {
   /** A reader (a book's page-turner) stays in its row; a video or a sound is the site's one floating player. */
   const floats = item.kind === 'video' || item.kind === 'audio';
   const playId = `web:${item.id}`;
@@ -142,7 +143,8 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   const inBar = playsInBar(item);
   const date = item.publishedAt.slice(0, 10);
   // EDITORIAL's rows are LIST rows and DENSE's COMPACT ones (layoutView); `shown` is the view the reader chose.
-  const shown = useMediaView();
+  const kept = useMediaView();
+  const shown = fixedView ?? kept;
   const view = layoutView(shown);
   /** COMPACT shows the title and the main keys only. */
   const full = view !== 'compact';
