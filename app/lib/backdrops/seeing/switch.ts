@@ -17,12 +17,17 @@ export const WAYS: readonly Way[] = [
 /** The way of seeing these settings ask for (one that is none reads as the first). */
 export const wayOf = (values: Values): Way => WAYS.find((way) => way.id === values.layer) ?? WAYS[0];
 /** What it is, on a hover. */
-export const wayTip = (values: Values): string => (ownColours(values) ? 'OMEGA IN PICKED COLOURS, NOT A CAMERA’S. COLOURS: TRUE IN ITS SETTINGS GIVES THE CAMERA’S' : wayOf(values).tip);
+export const wayTip = (values: Values, meters: readonly { id: string; value: number }[] = []): string => (nothingToWeigh(values, meters) ? 'STANDING ON A WORLD, EVERYTHING PULLS YOU THE SAME WAY: DOWN. RISE BACK INTO ORBIT AND THE MAP RETURNS' : ownColours(values) ? 'OMEGA IN PICKED COLOURS, NOT A CAMERA’S. COLOURS: TRUE IN ITS SETTINGS GIVES THE CAMERA’S' : wayOf(values).tip);
 const ownColours = (values: Values): boolean => wayOf(values).id === 'natural' && values.colours !== 'true';
 /** The one after it, round and round. */
 export const nextWay = (values: Values): Way => WAYS[(WAYS.indexOf(wayOf(values)) + 1) % WAYS.length];
+/** OMEGA's quiet reading: above 0 while you are down on a world (`../cyclical/dive.ts`, `onWorld`), where WEIGHT has nothing to map and shows what NATURAL does. */
+export const ON_WORLD_READING = 'on-world';
+/** WEIGHT is on and there is nothing for it to map: you are down on a world. */
+export const nothingToWeigh = (values: Values, meters: readonly { id: string; value: number }[]): boolean => wayOf(values).id === 'weight' && meters.some((meter) => meter.id === ON_WORLD_READING && meter.value > 0);
 /** The corner's words. NATURAL in picked COLOURS (the reader's, or a worn look's) is no camera's, so it says no more than that. */
-export function seenIn(values: Values): string {
+export function seenIn(values: Values, meters: readonly { id: string; value: number }[] = []): string {
   const way = wayOf(values);
+  if (nothingToWeigh(values, meters)) return 'WEIGHT: ALL ONE PULL DOWN HERE. SHOWN AS NATURAL';
   return ownColours(values) ? 'SEEN IN PICKED COLOURS' : `SEEN IN ${way.label}. ${way.line}`;
 }

@@ -160,8 +160,8 @@ export default function CyclicalReadout() {
         </div>
         </div>
         {/* The one control in the corner (Luke, 2026-12-22: "switchable layers"): the words say what you look through, a press looks through the next. */}
-        <button type="button" className="seen-in" onClick={pressNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
-          {seenIn(values)}
+        <button type="button" className="seen-in" onClick={pressNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values, meters), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
+          {seenIn(values, meters)}
         </button>
       </div>
       {mark === null ? null : (

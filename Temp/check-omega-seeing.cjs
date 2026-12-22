@@ -440,17 +440,32 @@ function pictured(L, scene) {
     // (The site's own colours: under its sun it is pale orange, 586 of 765; its ground mixed from the dyes, as it first was, 259.)
     const light = h.map((c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)).sort((a, b) => a - b)[h.length >> 1];
     claim(12, `and in HEAT its middle glows by its warmth (${light} of 765)`, light > 420);
-    // Down on its ground: the horizon is where it is, whatever it is seen through.
-    for (let n = 0; n < 60 && !((L.of('starfieldplus/sim.ts').terrainAway(g) ?? 9) < 1.045); n += 1) { p.act('zoom-in'); p.skip(6); }
-    p.skip(40);
+    // Coming down to its ground, still over it: the horizon is where it is, whatever it is seen through.
+    const away = () => L.of('starfieldplus/sim.ts').terrainAway(g) ?? 9;
+    for (let n = 0; n < 200 && !(away() < 1.3); n += 1) { p.act('zoom-in'); p.skip(1); }
+    const over = away();
     const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
     const horizon = (layer) => { draw(layer); const { w, h } = p.env; return [0.2, 0.5, 0.8].map((a) => { const row = (y) => { let sum = 0; for (let x = Math.floor(w * a); x < w * a + 8; x += 1) sum += lum(p.pixels[y * w + x]); return sum; }; let [at, most] = [0, -1]; for (let y = 3; y < h - 3; y += 1) { const step = Math.abs(row(y + 2) + row(y + 1) - row(y - 1) - row(y - 2)); if (step > most) [at, most] = [y, step]; } return at; }); };
     const [warm, heavy] = ['heat', 'weight'].map(horizon);
-    claim(14, `on its ground WEIGHT has the horizon where HEAT has it (rows ${warm.join(', ')} and ${heavy.join(', ')} of ${p.env.h})`, warm[1] > 5 && warm.every((y, n) => Math.abs(y - heavy[n]) <= 3));
+    claim(14, `over its ground (${over.toFixed(2)} radii from its middle) WEIGHT has the horizon where HEAT has it (rows ${warm.join(', ')} and ${heavy.join(', ')} of ${p.env.h})`, warm[1] > 5 && warm.every((y, n) => Math.abs(y - heavy[n]) <= 3));
+    // Down on it: all one pull, so WEIGHT is what NATURAL is, cell for cell, and the corner says why.
+    const S = L.of('seeing/switch.ts');
+    const words = (layer) => S.seenIn({ colours: 'true', layer }, O.omegaEngine.meters(p.state, { ...p.v, layer }, p.env));
+    const whole = (layer) => { draw(layer); return Uint32Array.from(p.pixels); };
+    const unlike = () => { for (let k = 0; k < 6; k += 1) draw('natural'); const [a, b] = ['natural', 'weight'].map(whole); return a.reduce((n, c, i) => n + (c !== b[i] ? 1 : 0), 0) / a.length; };
+    const above = [unlike(), words('weight')];
+    for (let n = 0; n < 60 && !(away() < 1.045); n += 1) { p.act('zoom-in'); p.skip(6); }
+    p.skip(40);
+    const below = [unlike(), words('weight')];
+    claim(14, `standing on it WEIGHT shows what NATURAL does (${(100 * below[0]).toFixed(1)}% of the cells other), and from over it its own map (${(100 * above[0]).toFixed(0)}%)`, below[0] === 0 && above[0] > 0.5);
+    claim(14, `and the corner says why, there alone (${above[1]} / ${below[1]})`, /WHERE THE MASS IS/.test(above[1]) && /ALL ONE PULL/.test(below[1]) && words('natural') === S.WAYS.map((way) => `SEEN IN ${way.label}. ${way.line}`)[0]);
     // What you hear of its air is what you hear, whatever you look through.
     const hears = (layer) => { draw(layer); const { air, wind, storm } = g.hear; return JSON.stringify([air, wind, storm]); };
     const heard = ['natural', 'weight'].map(hears);
-    claim(14, `down in its air WEIGHT sounds as NATURAL does (${heard.join(' and ')})`, heard[0] === heard[1] && g.hear.air > 0.1);
+    claim(14, `down in its air (${away().toFixed(2)} radii) WEIGHT sounds as NATURAL does (${heard.join(' and ')})`, heard[0] === heard[1] && g.hear.air > 0.1);
+    // (A little up and down again just there does not flick between the two.)
+    const asked = [1.14, 1.16, 1.19, 1.21, 1.16, 1.14].map((radii) => O.onWorld({ ...p.state, get down() { return p.was; }, set down(is) { p.was = is; }, galaxy: { visit: { deck: radii } } }));
+    claim(14, `down begins at one height and ends a little over it (${asked.join(' ')})`, asked.join() === 'true,true,true,false,false,true');
     return out;
   }
   if (scene === 'web') {
@@ -585,7 +600,6 @@ const PLANTS = [
   { name: 'your own hole left off the map', part: 14, file: 'cyclical/sim.ts', from: "poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0", to: '0', scene: 'far' },
   { name: 'the end lit', part: 14, file: 'cyclical/sim.ts', from: '    if (weighs) weighLight(', to: '    if (weighs && w < 0) weighLight(', scene: 'ends' },
   { name: 'the opening lit', part: 14, file: 'cyclical/sim.ts', from: "  if (SEEING.layer === 'weight') weighLight(", to: "  if (SEEING.layer === 'weight' && w < 0) weighLight(", scene: 'ends' },
-  { name: 'no wind in WEIGHT', part: 14, file: 'starfieldplus/sim.ts', from: ' hearAir(all, n);', to: ' void n;', scene: 'eye' },
   { name: 'nothing past the view\'s own sheet', part: 14, file: 'seeing/weigh-web.ts', from: '      const { base } = kept;', to: '      const base = null as Laid | null;' },
   { name: 'far suns not marked', part: 14, file: 'seeing/weigh.ts', from: 'n < farPick.n; n += 1) put', to: 'n < 0; n += 1) put', scene: 'galaxy' },
   { name: 'the whole universe\'s map again and again in fast time', part: 14, file: 'seeing/weigh-web.ts', from: '!kept.baseLast && ', to: '' },
@@ -593,6 +607,9 @@ const PLANTS = [
   { name: 'the map\'s sides left thin', part: 14, file: 'cyclical/darksheet.ts', from: 'if (x > -1 && y > -1 && x < w && y < h) atSide(', to: 'if (x > w) atSide(' },
   { name: 'the solid dark matter left on', part: 14, file: 'cyclical/dive.ts', from: '    showClay(false);\n', to: '', scene: 'clay' },
   { name: 'the solid dark matter in every layer', part: 14, file: 'cyclical/dive.ts', from: "showClay(SEEING.layer === 'weight');", to: 'showClay(true);', scene: 'clay' },
+  { name: 'the ground two flat browns', part: 14, file: 'cyclical/dive.ts', from: "values.layer === 'weight' && !web && onWorld(state) ? { ...values, layer: 'natural' } : values", to: 'values', scene: 'eye' },
+  { name: 'WEIGHT is NATURAL over the ground too', part: 14, file: 'cyclical/dive.ts', from: '{ down: 1.15, up: 1.2 }', to: '{ down: 2.4, up: 2.5 }', scene: 'eye' },
+  { name: 'the corner says nothing of it', part: 14, file: 'seeing/switch.ts', from: 'if (nothingToWeigh(values, meters)) return', to: 'if (nothingToWeigh(values, [])) return', scene: 'eye' },
   { name: 'no solid dark matter in WEIGHT', part: 14, file: 'cyclical/dive.ts', from: "showClay(SEEING.layer === 'weight');", to: '', scene: 'clay' },
   { name: 'its body over the map', part: 14, file: 'seeing/weigh-web.ts', from: 'if (tone > sheet[i]) sheet[i] = tone;', to: 'sheet[i] = tone;', scene: 'clay' },
   { name: 'every thread as strong as a knot', part: 14, file: 'cyclical/darksheet.ts', from: 'const up = Math.min(1, (weighs - LEADS.least) * rises);', to: 'const up = 1;' },

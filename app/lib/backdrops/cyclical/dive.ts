@@ -6,11 +6,12 @@ import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
 import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { SEEING, seeThrough } from '../seeing/looking';
+import { ON_WORLD_READING } from '../seeing/switch';
 import { newPassage, passageBegins, passageOver, type Passage } from '../seeing/passage';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
-import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, starfieldplusEngine, terrainAway, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { cycleAt, scaleAt, STILL_FROM } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
@@ -151,6 +152,8 @@ export type OmegaState = {
   phase?: GalaxyPhase | null;
   /** One way of seeing passing into the next (`../seeing/passage.ts`). */
   passage?: Passage;
+  /** Down on a world (`onWorld`), as it was last asked. */
+  down?: boolean;
   /** Rolled in past the web's deepest zoom: into a galaxy as soon as the picture is there (`aimed`: at the pointer). */
   due?: { aimed: boolean } | null;
   /** Rolled in as far as the web goes with no galaxy in reach: the nearest one, shown the way to for a second (`HINT`). */
@@ -1607,7 +1610,7 @@ function scaleReading(state: OmegaState): Reading {
  * words (`fate.ts` wordsOf, `time-scale.ts` scaleWords).
  */
 function galaxyReadings(state: OmegaState, values: Values): Reading[] {
-  const out: Reading[] = [scaleReading(state)];
+  const out: Reading[] = [scaleReading(state), { id: ON_WORLD_READING, label: 'DOWN', value: onWorld(state) ? 1 : 0, most: 1, quiet: true }];
   const phase = state.phase;
   // Which cycle the sky is at now, against the one this galaxy is of: stayed in past the turn, it is the last universe's still.
   const { n, f } = cycleAt(momentOf(state.cosmos), minutesOf(values), state.cosmos.offset);
@@ -2157,11 +2160,23 @@ function marksWeb(state: OmegaState, mode: Mode, values: Values, env: EngineEnv)
 }
 
 /**
+ * Down on a world: its ground (or a great world's cloud deck) lies all along the foot of the view. `up`, `down`: how far from its middle, in its radii, that begins and ends;
+ * a little apart, so that hanging just there does not flick between the two.
+ */
+const ON_WORLD = { down: 1.15, up: 1.2 };
+export function onWorld(state: OmegaState): boolean {
+  const { galaxy } = state;
+  const away = galaxy === null || state.rung !== 'galaxy' ? null : terrainAway(galaxy) ?? galaxy.visit?.deck ?? null;
+  return (state.down = away !== null && away < (state.down === true ? ON_WORLD.up : ON_WORLD.down));
+}
+
+/**
  * FOUR WAYS OF SEEING: `draw` seen through the layer the values name (none unless they name one), and none again after it, so that no other background is;
  * another than the picture before, and one passes into the other. OMEGA's own picture, and WHOLE's (`survey.ts`).
+ * Down on a world WEIGHT is NATURAL (the coordinator for Luke, 2026-12-22): all about you pulls one way, so there is nothing to map, and the corner says so (`seenIn`).
  */
 export function seen(state: OmegaState, values: Values, pixels: Uint32Array, env: EngineEnv, draw: () => void, web = state.rung !== 'galaxy'): void {
-  seeThrough(values);
+  seeThrough(values.layer === 'weight' && !web && onWorld(state) ? { ...values, layer: 'natural' } : values);
   // (The solid dark matter of the dark ages is drawn in WEIGHT alone: Luke, 2026-12-22, "kept as a visual layer that is switched off".)
   showClay(SEEING.layer === 'weight');
   const passage = (state.passage ??= newPassage());
