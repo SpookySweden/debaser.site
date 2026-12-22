@@ -141,14 +141,17 @@ console.log(`In a vault: ${vault.wild} of ${vault.told} RAINBOW (one in ${(vault
   const inside = [];
   const outside = [];
   // (ONE LIFE, 2026-12-22: a galaxy is a vault's by where it first lit and stays so, whoever comes when; so each by where it is at the moment it lights.)
+  // (A galaxy's place is its patch's middle's, `patchRailsOf`; the dot drawn for it starts up to half a ring off, elsewhere at each DETAIL.)
   let sealed = [];
+  const lives = R.patchRailsOf(cycle);
   for (let f = 0.252; f < 0.45; f += 0.004) {
     const then = R.stateAt(cycle, f);
     sealed = D.vaultsOf(cycle).filter((v) => !(v.wakes >= 0 && then.holeMass[v.wakes] > 0)).map((v) => R.webPlaceAt(cycle, v.qx, v.qy, then.t));
     for (let dot = 0; dot < cycle.matter.n; dot += 1) {
       if (rails.matterIn[dot] === 1 || Math.abs(cycle.ignite[dot] - then.t) > 0.002) continue;
-      const g = Math.min(...sealed.map((a) => Math.hypot(short(then.matterX[dot] - a.x, R.W), short(then.matterY[dot] - a.y, R.H))));
-      if (g < reach * 0.6) inside.push(dot);
+      const here = R.webPlaceAt(cycle, lives.qx[dot], lives.qy[dot], then.t - R.LAG);
+      const g = Math.min(...sealed.map((a) => Math.hypot(short(here.x - a.x, R.W), short(here.y - a.y, R.H))));
+      if (g < reach * 0.8) inside.push(dot);
       else if (g > reach * 3) outside.push(dot);
     }
   }
