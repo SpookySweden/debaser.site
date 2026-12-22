@@ -158,6 +158,10 @@ export function* sparkling({ seed, cycle, book, suns, faint, at }: SparkleInput)
     if (s % 64 === 63) yield;
   }
 
+  const clearOf = (px: number, py: number, pz: number): boolean => {
+    for (const s of suns) if ((s.x - px) ** 2 + (s.y - py) ** 2 + (s.z - pz) ** 2 < SPARKLE.clear ** 2) return false;
+    return true;
+  };
   // ---- where: the galaxy's faint suns, each by the gas round it, and by how old its place is ----
   const n = Math.min(faint.n, SPARKLE.among);
   const x = new Float32Array(n);
@@ -168,8 +172,7 @@ export function* sparkling({ seed, cycle, book, suns, faint, at }: SparkleInput)
   const own = new Float64Array(n);
   for (let i = 0; i < n; i += 1) {
     [x[i], y[i], z[i]] = [faint.x[i], faint.y[i], faint.z[i]];
-    let clear = true;
-    for (const s of suns) if ((s.x - x[i]) ** 2 + (s.y - y[i]) ** 2 + (s.z - z[i]) ** 2 < SPARKLE.clear ** 2) { clear = false; break; }
+    const clear = clearOf(x[i], y[i], z[i]);
     const here = at(x[i], y[i], z[i]);
     own[i] = clear ? whole(here.gas * 1000) : 0;
     gas[i] = own[i] + (i > 0 ? gas[i - 1] : 0);
@@ -212,11 +215,12 @@ export function* sparkling({ seed, cycle, book, suns, faint, at }: SparkleInput)
     if (book.born[k] < 0 || book.gas[k] < SPARKLE.thick) continue;
     const [few, many] = SPARKLE.crowd;
     const count = Math.min(many, few + Math.floor(((many - few + 1) * (book.gas[k] - SPARKLE.thick)) / (1000 - SPARKLE.thick)));
-    const dies = book.born[k] + eatenOf(book.gas[k], 1);
+    const dies = Math.min(book.until, book.born[k] + eatenOf(book.gas[k], 1));
     for (let j = 0; j < count; j += 1) {
       const turn = (j + 0.7 * luck(seed, k, j, 1)) * 2.4;
       const out = SPARKLE.reach[0] + (SPARKLE.reach[1] - SPARKLE.reach[0]) * Math.sqrt(luck(seed, k, j, 2));
-      crowds.push({ born: book.born[k], dies, x: suns[k].x + out * Math.cos(turn), y: suns[k].y + 0.4 * out * (2 * luck(seed, k, j, 3) - 1), z: suns[k].z + out * Math.sin(turn) });
+      const c = { born: book.born[k], dies, x: suns[k].x + out * Math.cos(turn), y: suns[k].y + 0.4 * out * (2 * luck(seed, k, j, 3) - 1), z: suns[k].z + out * Math.sin(turn) };
+      if (clearOf(c.x, c.y, c.z)) crowds.push(c);
     }
   }
   return { seed: (seed ^ Math.imul(cycle + 1, 0x51ed270b)) >>> 0, born, blue, late, x, y, z, gas, old, pushes, crowds, slots: new Map(), seats: new Map(), slotsOf: 0 };
@@ -306,6 +310,23 @@ function put(out: Points, x: number, y: number, z: number, light: number, white:
 /** How bright a prick is, `t` (0 to 1) of the way through: up at once, and down softly. */
 export const prickAt = (t: number): number => (t < 0 || t >= 1 ? 0 : smooth(t / 0.14) * (1 - smooth((t - 0.3) / 0.7)));
 
+/** Where between two doublings of the pace (`calmTo`) one deal of pricks has gone and the next begins. */
+const TURN = 0.1;
+/** One deal's pricks, each with the blue point it ends (there before it, and going under it), `share` of their light. */
+function pricksOf(s: Sparkle, ms: number, stepMs: number, deal: number, share: number, out: Points): void {
+  if (share <= 0) return;
+  const long = 2 ** deal;
+  const first = Math.max(0, Math.floor((ms - (SPARKLE.prick + SPARKLE.early) * long) / (SPARKLE.seat * long)));
+  const last = Math.floor((ms + SPARKLE.before * long) / (SPARKLE.seat * long));
+  for (let seat = first; seat <= last; seat += 1) {
+    const p = kept(s.seats, seat * 64 + deal, () => seatOf(s, long, deal, seat, stepMs));
+    if (p === null) continue;
+    const on = ms - p.from;
+    if (p.blue) put(out, p.x, p.y, p.z, share * (on < 0 ? smooth(1 + on / (SPARKLE.before * long)) : 1 - smooth(on / p.stays)), 0);
+    if (on >= 0) put(out, p.x, p.y, p.z, share * prickAt(on / p.stays), 1);
+  }
+}
+
 /**
  * The points there are when the cycle (`minutes` long) is `f` (0 to 1) of the way through, into `out`. `pace`: how many times as fast as its own
  * pace time runs (1: everyone's); `still`: motion off.
@@ -350,18 +371,9 @@ export function sparkleAt(s: Sparkle, f: number, minutes: number, pace: number, 
       }
     }
   }
-  // The pricks: always from the longer deal, so that they never come faster on the screen than at time's own pace.
-  const d = part > 0 ? deal + 1 : deal;
-  const long = 2 ** d;
-  const first = Math.max(0, Math.floor((ms - (SPARKLE.prick + SPARKLE.early) * long) / (SPARKLE.seat * long)));
-  const last = Math.floor((ms + SPARKLE.before * long) / (SPARKLE.seat * long));
-  for (let seat = first; seat <= last; seat += 1) {
-    const p = kept(s.seats, seat * 64 + d, () => seatOf(s, long, d, seat, stepMs));
-    if (p === null) continue;
-    const on = ms - p.from;
-    if (on < 0) {
-      if (p.blue) put(out, p.x, p.y, p.z, smooth(1 + on / (SPARKLE.before * long)), 0);
-    } else put(out, p.x, p.y, p.z, prickAt(on / p.stays), 1);
-  }
+  // The pricks: from one deal at a time, the longer, so that they never come faster on the screen; as the pace goes by a doubling the one deal's
+  // go out before the next one's come in.
+  if (part <= TURN) pricksOf(s, ms, stepMs, deal, deal === 0 ? 1 - part / TURN : smooth((TURN - part) / 0.4), out);
+  else pricksOf(s, ms, stepMs, deal + 1, Math.min(smooth((part - TURN) / 0.3), smooth((1 + TURN - part) / 0.4)), out);
   return out;
 }

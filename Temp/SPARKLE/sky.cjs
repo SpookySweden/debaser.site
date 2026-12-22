@@ -50,7 +50,7 @@ function enter(K, { dot, at, w, h, view = 'whole', zoom, pitch = -0.95, cycle = 
   now = begin;
   // Where the galaxy's middle is on the picture (the camera holds a sun of it), for `crop`.
   const heart = () => { const o = { sx: 0, sy: 0, depth: 0 }; K.at('starfieldplus/universe').project(St.galaxyCameraOf(g), 0, 0, 0, w, h, o); return [Math.round(o.sx), Math.round(o.sy)]; };
-  return { state, g, env, heart, frame() { go(per, 1000 / 60); draw(); return pixels; } };
+  return { state, g, env, values, heart, frame() { go(per, 1000 / 60); draw(); return pixels; } };
 }
 /** `pw` x `ph` cells of a `w` wide picture, from (x0, y0). */
 const crop = (pixels, w, h, x0, y0, pw, ph) => { const out = new Uint32Array(pw * ph); for (let y = 0; y < ph; y += 1) for (let x = 0; x < pw; x += 1) if (x + x0 >= 0 && x + x0 < w && y + y0 >= 0 && y + y0 < h) out[y * pw + x] = pixels[(y + y0) * w + x + x0]; return out; };

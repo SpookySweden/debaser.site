@@ -16,7 +16,9 @@ const STORY_TO = 0.85;
 const WORK_MS = 0.6;
 const COMES_UP = 1500;
 /** How soon the pace falls back to time's own after it was run fast (a share left each step). */
-const SETTLES = 0.93;
+const SETTLES = 0.985;
+/** The two clocks are read a moment apart: over less than this (ms) nothing is said of the pace. */
+const LEAST_MS = 8;
 
 type Joined = {
   readonly name: string;
@@ -41,8 +43,8 @@ export function* making(sky: StarState, seed: number, cycle: number, fate: Fate)
   return yield* sparkling({ seed, cycle, book, suns, faint: portrait.grains, at: (x, y, z) => field.at(x, y, z) });
 }
 
-/** Once a step, in a galaxy: `f` how far its cycle has gone, `moment` the universe's clock and `real` the wall's (ms). */
-export function joinSparkle(sky: StarState, seed: number, cycle: number, fate: Fate | null, f: number, minutes: number, moment: number, real: number): void {
+/** Once a step, in a galaxy: `f` how far its cycle has gone, `moment` the universe's clock and `real` the wall's (ms). `whole`: motion off, where no step may follow: all at once. */
+export function joinSparkle(sky: StarState, seed: number, cycle: number, fate: Fate | null, f: number, minutes: number, moment: number, real: number, whole = false): void {
   if (!SPARKLE.on || fate === null || sky.portrait === null || sky.portrait.field === undefined || !Number.isFinite(fate.ignite)) return;
   const name = `${seed}/${cycle}/${fate.ignite}/${fate.tau}/${fate.swallow}`;
   let mine = JOINED.get(sky);
@@ -66,15 +68,18 @@ export function joinSparkle(sky: StarState, seed: number, cycle: number, fate: F
         [mine.made, mine.making, mine.since] = [step.value, null, real];
         break;
       }
-    } while (CARE.now() < until);
+    } while (whole || CARE.now() < until);
   }
   // How fast time runs: at its own pace it is 1 to the last digit, so everyone has the same points; run fast or dragged, it is felt a little longer.
   const passed = real - mine.real;
-  if (passed > 0) {
+  mine.f = f;
+  mine.minutes = minutes;
+  if (passed >= LEAST_MS || passed < 0) {
     const now = Math.abs((moment - mine.moment) / passed);
     mine.pace = Math.max(now, mine.pace > SPARKLE.calmTo ? mine.pace * SETTLES : 0);
+    mine.moment = moment;
+    mine.real = real;
   }
-  Object.assign(mine, { f, minutes, moment, real });
 }
 
 /** A galaxy's sparkle once it is worked out (null: not yet, or none). */

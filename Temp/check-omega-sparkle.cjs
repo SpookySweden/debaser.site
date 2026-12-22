@@ -27,6 +27,9 @@ const PLANTS = {
   'no-limit-to-pricks': ['5', SPARKLE_TS, 'seat: 700,', 'seat: 200,'],
   'fast-time-is-fast': ['5', SPARKLE_TS, 'const over = Math.log2(Math.max(1, Math.abs(pace) / SPARKLE.calmTo)) || 0;', 'const over = 0;'],
   'points-blink': ['6', SPARKLE_TS, 'swell: 1600,', 'swell: 40,'],
+  'pricks-dealt-anew-at-a-stroke': ['6', SPARKLE_TS, 'if (part <= TURN) pricksOf(', 'if (part <= 0) pricksOf(', 'Math.min(smooth((part - TURN) / 0.3), smooth((1 + TURN - part) / 0.4))', '1'],
+  'motion-off-never-made': ['7', 'cyclical/sparkle-hookup.ts', 'while (whole || CARE.now() < until)', 'while (CARE.now() < until && whole === null)'],
+  'motion-off-never-asked': ['7', 'cyclical/dive.ts', 'if (env.still === true) sparkleNow(state, galaxy, values, true);', ''],
   'motion-off-ignored': ['6', SPARKLE_TS, 'if (still) {', 'if (still && s.crowds === null) {'],
   'points-on-suns': ['7', SPARKLE_TS, 'clear: 22,', 'clear: 0,'],
 };
@@ -174,25 +177,37 @@ if (on('5')) {
 }
 
 // ---- 6. calm ----
-for (const pace of on('6') ? [1, 1.7, 7, 300] : []) {
+// (0: from three hundred times as fast back to its own pace, as after the time strip is let go.)
+for (const speed of on('6') ? [1, 1.7, 7, 300, 0] : []) {
   const g = spirals[0];
   const s = g.make();
-  let was = new Map();
-  let worst = 0;
+  let was = null;
+  let [blue, white, begun, seen] = [0, 0, [], new Set()];
+  let f = g.from + 0.01;
+  let pace = speed === 0 ? 300 : speed;
   for (let k = 0; k < 1200; k += 1) {
-    const f = g.from + 0.01 + (k * pace) / 60 / 600;
+    if (speed === 0) pace = Math.max(1, pace * 0.985);
+    f += (speed === 0 ? 1 : pace) / 60 / 600;
     if (f > g.until) break;
     const p = sees(s, f, 10, pace);
-    const now = new Map();
-    for (let i = 0; i < p.n; i += 1) { if (p.white[i] > 0) continue; const key = `${p.x[i]} ${p.y[i]}`; now.set(key, (now.get(key) ?? 0) + p.light[i]); }
-    // (Those that end in a prick go as it comes: it is the prick's light that goes on.)
-    const white = new Set(Array.from({ length: p.n }, (_, i) => i).filter((i) => p.white[i] > 0).map((i) => `${p.x[i]} ${p.y[i]}`));
-    for (const [key, light] of now) worst = Math.max(worst, light - (was.get(key) ?? 0));
-    if (white.size === 0) for (const [key, light] of was) if (light < 0.9) worst = Math.max(worst, light - (now.get(key) ?? 0));
-    was = k === 0 ? now : now;
-    if (k === 0) worst = 0;
+    const now = [new Map(), new Map()];
+    for (let i = 0; i < p.n; i += 1) { const key = `${p.x[i]} ${p.y[i]}`; const of = now[p.white[i] > 0 ? 1 : 0]; of.set(key, (of.get(key) ?? 0) + p.light[i]); }
+    for (const key of now[1].keys()) if (!seen.has(key)) begun.push(k / 60);
+    seen = new Set(now[1].keys());
+    if (was !== null) {
+      for (const kind of [0, 1]) for (const key of new Set([...now[kind].keys(), ...was[kind].keys()])) {
+        const step = Math.abs((now[kind].get(key) ?? 0) - (was[kind].get(key) ?? 0));
+        if (kind === 0) blue = Math.max(blue, step);
+        else white = Math.max(white, step);
+      }
+    }
+    was = now;
   }
-  ok(worst < 0.09, `6: time ${pace} times as fast: no point changes by more than a tenth of its light a picture (${worst.toFixed(3)})`);
+  const most = Math.max(0, ...begun.map((at) => begun.filter((t) => t >= at && t < at + 0.95).length));
+  const said = speed === 0 ? 'coming back from fast time' : `time ${speed} times as fast`;
+  ok(blue < 0.1, `6: ${said}: no blue point changes by more than a tenth of its light a picture, coming or going (${blue.toFixed(3)})`);
+  ok(white < 0.4, `6: ${said}: a prick never cuts in or out (${white.toFixed(3)})`);
+  ok(most <= 3, `6: ${said}: ${most} pricks began in one second`);
 }
 if (on('6')) {
   const g = spirals[0];
@@ -241,5 +256,13 @@ if (on('7')) {
   const s = spirals[0].make();
   const picks = Array.from({ length: 1000 }, (_, i) => Sp.placeAt(s, 400, (i + 0.5) / 1000, (i * 0.618) % 1));
   ok(picks.every((i) => spirals[0].input.suns.every((sun) => Math.hypot(sun.x - s.x[i], sun.y - s.y[i], sun.z - s.z[i]) >= 21.9)), '7: no point stands on a sun you can go to');
+  ok(s.crowds.length > 5 && s.crowds.every((c) => spirals[0].input.suns.every((sun) => Math.hypot(sun.x - c.x, sun.y - c.y, sun.z - c.z) >= 21.9)), '7: nor does a crowd');
+  // Motion off there may be no step after you go in: the first picture has it all the same.
+  const { v } = see(K, dot);
+  const fresh = { ...v.g };
+  v.state.galaxy = fresh;
+  v.env.still = true;
+  K.D.omegaEngine.render(v.state, v.values, new Uint32Array(w * h), K.palette, v.env);
+  ok(K.at('starfieldplus/draw-sparkle').sparkleSeen.points > 10, `7: motion off, the first picture has it (${K.at('starfieldplus/draw-sparkle').sparkleSeen.points})`);
 }
 console.log(`THE SPARKLE: ${claims} claims held`);

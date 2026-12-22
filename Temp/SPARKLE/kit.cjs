@@ -34,6 +34,7 @@ function load(root = ROOT, name = 'now', plant = null) {
   };
   for (const f of ['sim', 'dive', 'cycle', 'rails', 'fate', 'places', 'looks', 'galaxies', 'structure', 'field', 'layout']) go(path.join(base, 'cyclical', `${f}.ts`));
   for (const f of ['book', 'sparkle']) if (fs.existsSync(path.join(base, 'cyclical', `${f}.ts`))) go(path.join(base, 'cyclical', `${f}.ts`));
+  go(path.join(base, 'starfieldplus', 'def.ts'));
   if (!planted) throw new Error(`nothing loads ${plant[0]}`);
   const at = (f) => require(path.join(OUT, `${f}.js`));
   const S = at('cyclical/sim');
