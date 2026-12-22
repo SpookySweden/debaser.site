@@ -154,9 +154,8 @@ async function open(browser, n, minute) {
       // (A minute of the hour is 10 seconds: time for the meetings to be worked out in the page's idle time.)
       await sleep(45_000);
       const own = B.makeLastBlue(at.state.cycle, G.meetingsOf(at.state.cycle));
-      let best = 0;
-      let seen = '';
-      for (const minute of [37.6, 38.4]) {
+      let [blue, shown] = [0, 0];
+      for (const minute of [35, 36.2, 37.4, 38.4, 39.4]) {
         await at.clockTo(minute);
         await sleep(1500);
         await at.shot(`web-${minute}`);
@@ -164,8 +163,7 @@ async function open(browser, n, minute) {
         const f = at.state.rails.f;
         const { data, info } = await sharp(path.join(SHOTS, `web-${minute}.png`)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
         const alight = [];
-        for (let i = 0; i < at.state.cycle.matter.n; i += 1) if (at.state.rails.matterIn[i] !== 1 && B.blueAt(own, i, f) > 0.5) alight.push(i);
-        let [blue, shown] = [0, 0];
+        for (let i = 0; i < at.state.cycle.matter.n; i += 1) if (at.state.rails.matterIn[i] !== 1 && B.blueAt(own, i, f) > 0.45) alight.push(i);
         for (const i of alight) {
           const p = S.dotAt(at.state, i, env);
           if (!(p.x > 3 && p.x < env.w - 3 && p.y > 3 && p.y < env.h - 3)) continue;
@@ -178,9 +176,8 @@ async function open(browser, n, minute) {
           }
           if (got) blue += 1;
         }
-        if (blue / Math.max(1, shown) >= best) [best, seen] = [blue / Math.max(1, shown), `${blue} of the ${shown} alight on the screen at minute ${minute}`];
       }
-      say(best > 0.6, `the galaxies that have just met shine blue with no hover: ${seen}`);
+      say(shown > 0 && blue / shown > 0.7, `the galaxies that have just met shine blue with no hover: ${blue} of the ${shown} alight on the screen at five moments`);
       say((await at.drawing()) > 5, `the sky draws on (${await at.drawing()} pictures a second)`);
       say(at.errors.length === 0, `no errors on the page${at.errors.length > 0 ? `: ${at.errors.join(' | ')}` : ''}`);
       await at.context.close();
