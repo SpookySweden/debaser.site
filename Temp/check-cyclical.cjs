@@ -638,8 +638,8 @@ S.AUTO.on = false;
     const knob = D.CYCLICAL_DEF.knobs.find((k) => k.key === 'readout');
     assert.deepEqual(knob.options.map((o) => o.value), ['on', 'off'], 'READOUT is ON or OFF');
     const meters = [{ id: 'entropy', value: 37 }, { id: 'potential', value: 100 }, { id: 'friction', value: 4 }, { id: 'cycle', value: 24 }];
-    const WORDS = { bounce: 'THE VAULTS OPEN', infant: 'THE GOO', dispersal: 'THE MAP', 'dark-ages': 'THE DARK AGES', 'phase-lock': 'THE SEED', dawn: 'COSMIC DAWN', 'event-horizon': 'EVENT HORIZON', 'point-b': 'POINT B', shrink: 'THAT IS THIS AND THIS IS THAT', pinch: 'ONE HORIZON' };
-    const MOMENTS = { bounce: 0.002, infant: 0.01, dispersal: 0.05, 'dark-ages': 0.15, 'phase-lock': 0.22, dawn: 0.33, 'event-horizon': 0.7, 'point-b': 0.88, shrink: 0.95, pinch: 0.99 };
+    const WORDS = { bounce: 'THE VAULTS OPEN', infant: 'THE GOO', dispersal: 'THE MAP', 'dark-ages': 'THE DARK AGES', 'phase-lock': 'THE SEED', dawn: 'COSMIC DAWN', friction: 'FRICTION', 'event-horizon': 'EVENT HORIZON', 'point-b': 'POINT B', shrink: 'THAT IS THIS AND THIS IS THAT', pinch: 'ONE HORIZON' };
+    const MOMENTS = { bounce: 0.002, infant: 0.01, dispersal: 0.05, 'dark-ages': 0.15, 'phase-lock': 0.22, dawn: 0.255, friction: 0.33, 'event-horizon': 0.7, 'point-b': 0.88, shrink: 0.95, pinch: 0.99 };
     for (const [id, f] of Object.entries(MOMENTS)) {
       const lines = O.readoutAt(base + f * minutes * 60_000, minutes, meters);
       assert.equal(lines.title, `CYCLICAL OMEGA · CYCLE 24 · ${WORDS[id]}`, `${id}: the title line names the cycle and the act in his words`);

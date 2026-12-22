@@ -15,6 +15,7 @@
  */
 import { mix, pixel } from '../engine';
 import { LAT, LON, type Climate } from './climate';
+import { onPage } from './on-page';
 
 /** The gate: off, nothing here happens (the pinned pictures predate it). */
 export const SKY = { on: true };
@@ -139,7 +140,7 @@ function light(pixels: Uint32Array, w: number, h: number, x: number, y: number, 
   const r = Math.max(was & 255, add & 255);
   const g = Math.max((was >>> 8) & 255, (add >>> 8) & 255);
   const b = Math.max((was >>> 16) & 255, (add >>> 16) & 255);
-  pixels[i] = pixel(r, g, b);
+  pixels[i] = onPage(pixel(r, g, b));
 }
 
 /** A line of light from one cell to another, its light going from `p0` to `p1` along it. */
