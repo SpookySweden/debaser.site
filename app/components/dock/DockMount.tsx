@@ -1,5 +1,6 @@
 import { DOCK_SHORT_SCREEN } from '../../lib/ui/dock';
 import Dock from './Dock';
+import FootHideEdge from './FootHideEdge';
 
 /**
  * THE DOCK as the layout mounts it (SPEC-dock.md, Fixed: "no layout jump on load"). The dock and the bar say how far up the
@@ -11,14 +12,17 @@ import Dock from './Dock';
  *
  * Nothing here runs after the page wakes: the reserves then belong to the components, which write the same names.
  */
+// While the reader has the foot hiding (`foot-hide.ts`, its mark put on `<html>` in `<head>`), both are 0 from the start.
 // On a short screen the dock is tucked away and takes no room (Luke: "Tuck away (A)"), so it writes no `--stream-box`.
-const DOCK_RESERVE_SCRIPT = `(function(){try{var r=document.documentElement,h=window.innerHeight,d=document.querySelector('[data-dock]');if(d===null)return;var b=document.querySelector('[data-tour="music"],[data-stream-bar]');if(b!==null){var t=b.getBoundingClientRect();if(t.height>0)r.style.setProperty('--music-top',Math.ceil(Math.max(0,h-t.top))+'px');}if(window.matchMedia('${DOCK_SHORT_SCREEN}').matches)return;var k=d.getBoundingClientRect();if(k.height>0)r.style.setProperty('--stream-box',Math.ceil(Math.max(0,h-k.top))+'px');}catch(e){}})();`;
+const DOCK_RESERVE_SCRIPT = `(function(){try{var r=document.documentElement,h=window.innerHeight,d=document.querySelector('[data-dock]');if(d===null)return;if(r.hasAttribute('data-foot-hide')){r.style.setProperty('--music-top','0px');r.style.setProperty('--stream-box','0px');return;}var b=document.querySelector('[data-tour="music"],[data-stream-bar]');if(b!==null){var t=b.getBoundingClientRect();if(t.height>0)r.style.setProperty('--music-top',Math.ceil(Math.max(0,h-t.top))+'px');}if(window.matchMedia('${DOCK_SHORT_SCREEN}').matches)return;var k=d.getBoundingClientRect();if(k.height>0)r.style.setProperty('--stream-box',Math.ceil(Math.max(0,h-k.top))+'px');}catch(e){}})();`;
 
 export default function DockMount() {
   return (
     <>
       <Dock />
       <script dangerouslySetInnerHTML={{ __html: DOCK_RESERVE_SCRIPT }} />
+      {/* After the script, which must run straight after the dock's markup (check-dock). */}
+      <FootHideEdge />
     </>
   );
 }
