@@ -36,6 +36,12 @@ const say = (right, text) => {
 };
 const STORED = 'debaser.site.backdrop.cyclical.v1';
 
+const HOUR = 3_600_000;
+const CYCLE_EPOCH = (() => {
+  const said = /export const CYCLE_EPOCH = ([^;]+);/.exec(require('node:fs').readFileSync(path.join(__dirname, '..', 'app/lib/backdrops/cyclical/cycle.ts'), 'utf8'));
+  return Number(eval(said[1]));
+})();
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader'] });
   const errors = [];
@@ -47,6 +53,8 @@ const STORED = 'debaser.site.backdrop.cyclical.v1';
       if (copy !== null && localStorage.getItem(key) === null) localStorage.setItem(key, copy);
     }, [STORED, stored === null ? null : JSON.stringify(stored)]);
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+    // (Motion off: at a third of a cycle, always. Near a cycle's end there is all but nothing on the screen to tell one picture from another by.)
+    if (still) await context.clock.setFixedTime(CYCLE_EPOCH + (Math.floor((Date.now() - CYCLE_EPOCH) / HOUR) + 1 / 3) * HOUR);
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(String(error)));
     await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
@@ -114,15 +122,19 @@ const STORED = 'debaser.site.backdrop.cyclical.v1';
   console.log('\nMotion off');
   {
     const { context: calmContext, page: calmPage } = await open(null, true);
-    // (The one still picture itself, on the page and not in a thread.) Every other way and home again is the same picture; a world made afresh for each
-    // press is another (0.923 of it alike, without CanvasBackdrop's `seenOnly`, 2026-12-22).
+    // (The one still picture itself, on the page and not in a thread.) W shows the WHOLE universe: every other way of seeing and home again is still that
+    // same chart, where a world made afresh for each press would be back on the web.
     const grab = () => calmPage.evaluate(() => { const canvas = document.querySelector('[data-backdrop-scene="cyclical"] canvas'); return Array.from(new Uint32Array(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.buffer)); });
     const alike = (a, b) => a.filter((c, i) => c === b[i]).length / a.length;
+    const web = await grab();
+    await calmPage.keyboard.press('w');
+    await sleep(1500);
     const first = await grab();
     let [ways, other] = [0, 1];
     do { await calmPage.keyboard.press('v'); await sleep(900); ways += 1; if (ways === 1) other = alike(first, await grab()); } while ((await way(calmPage)) !== 'natural' && ways < 9);
     const same = alike(first, await grab());
-    say(ways > 2 && other < 0.995 && same > 0.97, `every way of seeing and home again is the same world (${ways} presses; ${other.toFixed(3)} alike in another way, ${same.toFixed(3)} home again)`);
+    const moved = alike(first, web);
+    say(ways > 2 && moved < 0.97 && other < 0.995 && same > 0.99, `every way of seeing and home again keeps your place (${ways} presses; the chart ${moved.toFixed(3)} like the web, ${other.toFixed(3)} like itself in another way, ${same.toFixed(3)} home again)`);
     await calmContext.close();
   }
   await browser.close();
