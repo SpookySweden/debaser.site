@@ -27,8 +27,8 @@ function othersEscape(event: KeyboardEvent): boolean {
  * (`Backdrops.tsx`): a bad name breaks only the names.
  *
  * ESC while one is ridden is the ride's, heard on its way down before the docked windows hear it: it lets go, and does nothing
- * else. (The window in front took the first ESC, one put out of sight by HIDE WINDOW too, and with the keyboard on a key of the
- * page none reached the sky.) Held down, it is still that one press.
+ * else. (The docked window in front, YOUR DESK in its corner say, took the first ESC and shut; and with the keyboard on a key of
+ * the page none reached the sky.) Held down, it is still that one press.
  */
 export default function StormTags() {
   const marks = useSyncExternalStore(subscribeToMarks, marksNow, () => null);

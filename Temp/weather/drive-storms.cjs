@@ -1,29 +1,38 @@
 #!/usr/bin/env node
 /*
  * STORMS YOU CAN FOLLOW and THE WEATHER KEEPS TIME (R1205-19, -20), in a real browser at Luke's own setup: 2400 x 1290 at
- * scale 0.8, theme signal, signed in (mock), CYCLICAL OMEGA with CYCLE 10 and DETAIL HIGH (600 x 323 cells). OMEGA only:
- * STARFIELDPLUS is frozen (2026-12-06) and has no storms (check-starfield-storms.cjs holds it, picture for picture).
+ * scale 0.8, theme signal, signed in (mock), CYCLICAL OMEGA with DETAIL HIGH (600 x 323 cells). OMEGA only: STARFIELDPLUS is
+ * frozen (2026-12-06) and has no storms (check-starfield-storms.cjs holds it, picture for picture).
  *
- *   node Temp/run-mock-drive.cjs Temp/weather/drive-storms.cjs
+ *   node Temp/weather/run.cjs Temp/weather/drive-storms.cjs            (--rocky: a world with ground, not one of gas)
  *
- * Local mock server only. Held: a planet followed gets a storm's name on the screen; a click on the name rides it (the name
- * says so and stays over the middle while the view comes down); TIME BACKWARDS pressed while riding breaks nothing; ESC lets
- * go and keeps the planet; no page error. Pictures: Temp/weather/shots (omega-2-riding.png: a followed storm, ridden).
+ * Local mock server only. Where it goes is chosen before the browser opens, with the sky's own code (`place.cjs`: a galaxy, a
+ * planet and a storm there that lasts), and handed to the page's sky as a saved scene: the same storm every run. Held: the
+ * storm chosen is named on the screen; a real click on its name rides it; twelve seconds on its name still says so; TIME
+ * BACKWARDS and back breaks nothing; then ESC, one press, three times over (the keyboard on the page, on the background's own
+ * key, and the key held down): it lets go, and no window closes, the planet stays followed and the view where it was; the next
+ * ESC is the window's, as ever. No page error. Pictures: Temp/weather/shots (omega-2-riding.png: a followed storm, ridden).
  */
 'use strict';
-const { mkdirSync } = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const { existsSync, mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('../../scripts/browser.cjs');
+const { loadOf, stormyPlace } = require('./place.cjs');
 
 const args = process.argv.slice(2);
 const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3217';
 if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(BASE)) throw new Error('Local mock servers only.');
+const ROCKY = args.includes('--rocky');
 const SHOTS = join('Temp', 'weather', 'shots');
 mkdirSync(SHOTS, { recursive: true });
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const [WIDE, TALL] = [2400, 1290];
 const SETTINGS = '[data-dock-window="aquarium"]';
+// (A cloud machine has Playwright's own Chromium and no Chrome where `findChrome` looks.)
+const CLOUDS = '/opt/pw-browsers/chromium';
+const chrome = () => (existsSync(CLOUDS) ? CLOUDS : findChrome());
 let bad = 0;
 const say = (right, text) => {
   if (!right) bad += 1;
@@ -43,19 +52,25 @@ function seed({ sky }) {
   const user = { id: 'storm-luke', email: 'storm-luke@debaser.site', displayName: 'STORM CHASER', createdAt: new Date(0).toISOString(), salt: '', secretHash: '', hidden: true };
   set('debaser.auth.mock.v1', { users: [user], sessionUserId: user.id, bannedIds: [] });
 }
-// The page and the sky's thread see a moment when the cosmic web stands (galaxies to dive into).
-const shiftClock = (by) => {
-  const real = Date.now.bind(Date);
-  Date.now = () => real() + by;
+/** Keeps the sky's thread (`__sky`), to hand it a scene, and what the page last sent it (`__sent`: its actions). */
+const holdSky = () => {
+  const Real = window.Worker;
+  window.__sent = [];
+  window.Worker = class extends Real {
+    postMessage(message, ...rest) {
+      if (message?.type === 'init' && message.engine === 'cyclical') window.__sky = this;
+      if (message?.type === 'action' && !message.name.startsWith('home-pick')) window.__sent.push(message.name);
+      return super.postMessage(message, ...rest);
+    }
+  };
 };
 
-async function open(browser, sky, by) {
+async function open(browser, sky) {
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 0.8 });
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   await context.addInitScript(seed, { sky });
-  if (by !== 0) await context.addInitScript(shiftClock, by);
+  await context.addInitScript(holdSky);
   const page = await context.newPage();
-  if (by !== 0) page.on('worker', (worker) => worker.evaluate(shiftClock, by).catch(() => {}));
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error).slice(0, 200)));
   await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
@@ -72,100 +87,105 @@ async function open(browser, sky, by) {
     const knob = `${SETTINGS} [data-backdrop-knob="${name}"]`;
     await page.locator(knob).first().waitFor({ state: 'attached', timeout: 30000 });
     await page.evaluate((s) => document.querySelector(s).click(), knob);
-    await page.keyboard.press('Escape');
+    // (Shut by its own key: an ESC would be the ride's.)
+    await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
     await page.locator(SETTINGS).waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
   };
   const tags = () => page.evaluate(() => [...document.querySelectorAll('[data-storm-tag]')].map((el) => ({ name: el.dataset.stormTag, words: el.textContent, riding: el.dataset.stormRiding !== undefined, seen: Number(el.style.opacity), x: el.getBoundingClientRect().x, y: el.getBoundingClientRect().y, size: getComputedStyle(el).fontSize })));
   return { context, page, errors, key, tags };
 }
 
-/** Round the planets until one has a storm named, then the ride. */
-async function rideOne(sky, { page, key, tags, errors }) {
-  let named = [];
-  for (let n = 0; n < 8 && named.length === 0; n += 1) {
-    if (n % 8 === 0) {
-      await key('big');
-      await sleep(7000);
+const PRESSES = [
+  ['with the keyboard on the page', (page) => page.evaluate(() => document.activeElement?.blur?.())],
+  ["with the keyboard on the background's key", (page) => page.evaluate(() => document.querySelector('[data-backdrop-key]').focus())],
+  ['held down', (page) => page.evaluate(() => document.activeElement?.blur?.())],
+];
+
+/** The storm chosen, named; ridden; TIME turned round; and let go of. */
+async function rideOne(sky, place, { page, key, tags, errors }) {
+  const tag = page.locator(`[data-storm-tag="${place.name}"]`);
+  const until = (test, wait, given) => page.waitForFunction(test, given, { timeout: wait, polling: 50 }).then(() => true, () => false);
+  const ridden = () => until((name) => document.querySelector(`[data-storm-tag="${name}"][data-storm-riding]`) !== null, 8000, place.name);
+  /** A press of the mouse where the name is at that moment (it moves with its planet). */
+  const click = async () => {
+    for (let n = 0; n < 5; n += 1) {
+      const box = await tag.boundingBox().catch(() => null);
+      if (box === null) return false;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      if (await until((name) => document.querySelector(`[data-storm-tag="${name}"][data-storm-riding]`) !== null, 1500, place.name)) return true;
     }
-    await key('follow');
-    await page.waitForFunction(() => [...document.querySelectorAll('[data-storm-tag]')].some((el) => Number(el.style.opacity) > 0.65), null, { timeout: 40000, polling: 250 }).catch(() => {});
-    const all = await tags();
-    if (n === 0 || n === 3 || n === 7) await page.screenshot({ path: join(SHOTS, `${sky}-round-${n}.png`) });
-    console.log('   title:', await page.evaluate(() => document.querySelector('[data-cyclical-title]')?.textContent ?? ''));
-    console.log(`  (round ${n}: ${all.length} names in the page: ${all.map((tag) => `${tag.words}:${tag.seen}`).join(' ')})`);
-    named = all.filter((tag) => tag.seen > 0.65);
-  }
-  if (!say(named.length > 0, `${sky}: a planet followed has a storm named (${named.map((tag) => `${tag.words} at ${Math.round(tag.x)},${Math.round(tag.y)} ${tag.size}`).join('; ')})`)) return;
-  // Nearer, as he would, so the ring is plain to see.
-  for (let n = 0; n < 3; n += 1) {
-    await page.mouse.wheel(0, -100);
-    await sleep(250);
-  }
-  await sleep(1500);
+    return false;
+  };
+  const land = async () => {
+    await page.evaluate((load) => window.__sky.postMessage({ type: 'action', name: load }), loadOf(place.scene));
+    return until((name) => Number(document.querySelector(`[data-storm-tag="${name}"]`)?.style.opacity ?? 0) > 0.65, 40000, place.name);
+  };
+  if (!say(await land(), `${sky}: the storm chosen is named (${(await tags()).map((one) => `${one.words} at ${Math.round(one.x)},${Math.round(one.y)} ${one.size}`).join('; ')})`)) return;
   await page.screenshot({ path: join(SHOTS, `${sky}-1-ring.png`) });
-  const pick = (await tags()).sort((a, b) => b.seen - a.seen)[0];
-  if (!say(pick !== undefined, `${sky}: still named from nearer (${pick?.words})`)) return;
-  // Clicked by its name, where it is at that moment (it moves with the planet).
-  await page.evaluate((name) => {
-    const el = document.querySelector(`[data-storm-tag="${name}"]`);
-    const box = el.getBoundingClientRect();
-    const at = { bubbles: true, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2, button: 0 };
-    el.dispatchEvent(new PointerEvent('pointerdown', at));
-    el.dispatchEvent(new MouseEvent('click', at));
-  }, pick.name);
-  const riding = await page.waitForFunction((name) => document.querySelector(`[data-storm-tag="${name}"][data-storm-riding]`) !== null, pick.name, { timeout: 4000, polling: 50 }).then(() => true, () => false);
-  say(riding, `${sky}: its name clicked, it is ridden (${pick.words})`);
+  if (!say(await click(), `${sky}: its name clicked, it is ridden (STORM ${place.name})`)) return;
+  await page.mouse.move(WIDE / 2, TALL - 40);
   await sleep(12000);
-  const now = (await tags()).find((tag) => tag.riding || /IS OVER/.test(tag.words));
-  say(now !== undefined, `${sky}: twelve seconds on, down in its air, its name still says where you are (${now?.words ?? 'no name'})`);
+  const now = (await tags()).find((one) => one.riding);
+  say(now?.name === place.name, `${sky}: twelve seconds on, down in its air, its name still says where you are (${now?.words ?? 'no name'})`);
   await page.screenshot({ path: join(SHOTS, `${sky}-2-riding.png`) });
   await key('backwards');
-  await sleep(6000);
+  await sleep(4000);
   await page.screenshot({ path: join(SHOTS, `${sky}-3-backwards.png`) });
   await key('backwards');
-  await sleep(1500);
-  await page.keyboard.press('Escape');
-  const free = await page.waitForFunction(() => document.querySelector('[data-storm-riding]') === null, null, { timeout: 4000, polling: 50 }).then(() => true, () => false);
-  say(free, `${sky}: ESC lets go`);
-  if (!free) {
-    for (let n = 1; n <= 3; n += 1) {
-      await page.keyboard.press('Escape');
-      const gone = await page.waitForFunction(() => document.querySelector('[data-storm-riding]') === null, null, { timeout: 3000, polling: 50 }).then(() => true, () => false);
-      console.log(`   ESC number ${n + 1}: ${gone ? 'let go' : 'still riding'}`);
-      if (gone) break;
+  await sleep(500);
+  say((await tags()).some((one) => one.riding), `${sky}: BACKWARDS, and forward again: still ridden`);
+
+  const windows = () => page.evaluate(() => [...document.querySelectorAll('[data-dock-window]')].map((el) => el.dataset.dockWindow).join(' '));
+  const where = () => page.evaluate(() => (document.querySelector('[data-cyclical-title]')?.textContent ?? '').split(' · ').pop());
+  for (const [how, ready] of PRESSES) {
+    if (!(await until(() => document.querySelector('[data-storm-riding]') !== null, 200))) {
+      if (!say((await land()) && (await click()) && (await ridden()), `${sky}: ridden again, for ESC ${how}`)) return;
+      await page.mouse.move(WIDE / 2, TALL - 40);
     }
-    console.log('   still:', JSON.stringify(await tags()), JSON.stringify(await page.evaluate(() => ({ windows: [...document.querySelectorAll('[data-dock-window]')].map((el) => el.dataset.dockWindow), active: document.activeElement?.tagName }))));
-    await page.screenshot({ path: join(SHOTS, `${sky}-4-esc.png`) });
+    await ready(page);
+    const [open, place0] = [await windows(), await where()];
+    await page.evaluate(() => (window.__sent.length = 0));
+    await page.keyboard.down('Escape');
+    // (Held: Playwright sends each further `down` as the key's own repeat.)
+    if (how === 'held down') for (let n = 0; n < 12; n += 1) await sleep(60).then(() => page.keyboard.down('Escape'));
+    await page.keyboard.up('Escape');
+    say(await until(() => document.querySelector('[data-storm-riding]') === null, 4000), `${sky}: ESC, one press ${how}, lets go`);
+    await sleep(700);
+    const sent = await page.evaluate(() => window.__sent.join(' '));
+    say((await windows()) === open && (await where()) === place0 && sent === 'storm:', `${sky}: and does nothing else (windows "${open}" then "${await windows()}"; ${place0} then ${await where()}; the sky told "${sent}")`);
   }
+  // With nothing ridden an ESC is what it was: the window in front takes it, and with none the sky.
+  const open = await windows();
+  await page.evaluate(() => (window.__sent.length = 0));
+  await page.keyboard.press('Escape');
+  await sleep(700);
+  const sent = await page.evaluate(() => window.__sent.join(' '));
+  say(open === '' ? sent === 'wide' : sent === '' && (await windows()) !== open, `${sky}: the next ESC is ${open === '' ? "the sky's" : "the front window's"}, as ever (windows "${open}" then "${await windows()}"; the sky told "${sent}")`);
   say(errors.length === 0, `${sky}: no page error (${errors.join(' | ')})`);
 }
 
 async function main() {
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
+  const OUT = join('Temp', 'weather', 'omega-out');
+  // (Its type errors are the build's to judge: this only needs the code.)
+  try {
+    execFileSync(process.execPath, [join('node_modules', 'typescript', 'bin', 'tsc'), 'app/lib/backdrops/cyclical/dive.ts', 'app/lib/backdrops/cyclical/def.ts', 'app/lib/backdrops/engine.ts', 'app/lib/backdrops/knobs.ts', '--outDir', OUT, '--rootDir', 'app/lib', '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'], { stdio: 'ignore' });
+  } catch {
+    /* as above */
+  }
+  const place = stormyPlace(join(process.cwd(), OUT, 'backdrops'), ROCKY);
+  console.log(`galaxy ${place.seed}, sun ${place.system}, planet ${place.planet}: STORM ${place.name}`);
+  const browser = await chromium.launch({ executablePath: chrome(), headless: true, args: ['--no-first-run'] });
   try {
     console.log('CYCLICAL OMEGA, at his setup');
-    // A third of the way through a ten-minute cycle.
-    const cycle = 60 * 60_000; // an hour a cycle, begun at 0.62: EVENT HORIZON, 14 minutes of it (a ten-minute one ended mid-drive and its young, unlit galaxies had no weather to see)
-    const { execFileSync } = require('node:child_process');
-    const OUT = join('Temp', 'weather', 'cycle-out');
-    execFileSync(process.execPath, [join('node_modules', 'typescript', 'bin', 'tsc'), 'app/lib/backdrops/cyclical/cycle.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--skipLibCheck'], { stdio: 'inherit' });
-    const C = require(join(process.cwd(), OUT, 'cycle.js'));
-    const by = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1.62) * cycle - Date.now();
-    const omega = await open(browser, 'cyclical', by);
-    const title = () => omega.page.evaluate(() => document.querySelector('[data-cyclical-title]')?.textContent ?? '');
-    await omega.page.mouse.move(WIDE / 2, TALL / 2);
-    for (let n = 0; n < 60 && /COSMOS|^$/.test((await title()).split(' · ').pop()); n += 1) {
-      await omega.page.keyboard.press('=');
-      await sleep(n < 14 ? 80 : 1500);
-      if (n >= 14 && n % 2 === 1) await omega.page.keyboard.press('ArrowLeft');
-    }
+    const omega = await open(browser, 'cyclical');
+    await omega.page.waitForFunction(() => window.__sky !== undefined, null, { timeout: 30000 });
     // His grid: DETAIL HIGH's cell over the 2400 x 1290 window.
     const grid = await omega.page.evaluate(() => {
       const cell = Number(document.querySelector('.backdrop-canvas')?.dataset.cell);
       return [Math.ceil(window.innerWidth / cell), Math.ceil(window.innerHeight / cell)];
     });
     say(grid[0] === 600 && grid[1] === 323, `the sky is ${grid.join(' x ')} cells, as his`);
-    if (say(!/COSMOS$/.test(await title()), `into a galaxy (${await title()})`)) await rideOne('omega', omega);
+    await rideOne(ROCKY ? 'omega-rocky' : 'omega', place, omega);
     await omega.context.close();
   } finally {
     await browser.close();
