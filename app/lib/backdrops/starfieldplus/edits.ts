@@ -162,6 +162,28 @@ export function setLook(systems: readonly StarSystem[], k: number, id: string, l
   return true;
 }
 
+/**
+ * How every world of system `k` looks now (its air, ring, kind, TYPE, spin and axis), and the way to put that back: what is set
+ * while the system is off its rails is written here too, and goes with a rewind to when it was on them.
+ */
+export function looksNow(systems: readonly StarSystem[], k: number): () => void {
+  const worlds = systems[k].planets.map((planet) => ({ planet, ring: planet.ring, air: airs.get(planet), band: bands.get(planet) }));
+  const all = (bodiesOf(systems)[k]?.bodies ?? []).map((body) => ({ body, typed: typed.get(body), was: { kind: body.kind, air: body.air, rings: body.rings, spin: body.spin, axis: body.axis, locked: body.locked } }));
+  const put = <K extends object, V>(map: WeakMap<K, V>, at: K, value: V | undefined): void => void (value === undefined ? map.delete(at) : map.set(at, value));
+  return () => {
+    for (const w of worlds) {
+      w.planet.ring = w.ring;
+      put(airs, w.planet, w.air);
+      put(bands, w.planet, w.band);
+    }
+    for (const b of all) {
+      Object.assign(b.body, b.was);
+      put(typed, b.body, b.typed);
+    }
+    LOOK.version += 1;
+  };
+}
+
 /** EDIT's `[ RESET ]`: every edit on the rails of system `k` undone (looks, rails, masses), each thing as the universe made it. */
 export function resetLook(systems: readonly StarSystem[], k: number): void {
   const list = made.get(systems)?.get(k);

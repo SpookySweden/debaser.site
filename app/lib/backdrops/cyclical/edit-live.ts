@@ -193,6 +193,7 @@ export function openEdit(galaxy: StarState, x: number, y: number, open: EditLive
     if (shut !== null) for (const [id, f] of shut.bound) if (f === picked.free) return at(shut, id);
     return lone(picked.free);
   }
+  if (open !== null) backOnRails(open, galaxy);
   if (open !== null && open.k === picked.k) return !open.taken || open.bound.has(picked.id) ? at(open, picked.id) : open;
   const shut = standing(galaxy, picked.k);
   if (shut !== null) return shut.bound.has(picked.id) ? at(shut, picked.id) : open;
@@ -207,13 +208,59 @@ const standings = new WeakMap<Sandbox, Map<number, EditLive>>();
 function standing(galaxy: StarState, k: number): EditLive | null {
   const kept = standings.get(galaxy.sb);
   const live = kept?.get(k);
-  if (live === undefined) return null;
+  if (live === undefined) return fromParts(galaxy, k);
   if (galaxy.sb.how[k] === GONE && live.taken) {
     refresh(live, galaxy);
+    // (Where its camera was when it was shut is no matter now.)
+    live.hold = live.visit = live.seen = null;
     if (live.bound.size > 0) return live;
   }
   kept?.delete(k);
   return null;
+}
+
+/** A system off its rails with no card (a saved scene loaded): one made for it, each body found by which it is (`Free.part`). Null: it is drawn as no system. */
+function fromParts(galaxy: StarState, k: number): EditLive | null {
+  const { sb } = galaxy;
+  if (sb.loose?.has(k) !== true) return null;
+  // (Read as it is on its rails, so that its made numbers are.)
+  dropLoose(galaxy, k);
+  const es = skyState(galaxy, k);
+  settleLoose(galaxy);
+  const bound = new Map<string, Free>();
+  const added: EditBody[] = [];
+  for (const f of sb.free) {
+    if (!f.alive || f.part?.k !== k) continue;
+    const { p, m } = f.part;
+    const id = p < 0 ? `s${k}${m < 0 ? '' : 'b'}` : `s${k}p${p}${m < 0 ? '' : m < ADDED ? `m${m}` : `+${m - ADDED}`}`;
+    bound.set(id, f);
+    const world = es.bodies.find((b) => b.id === `s${k}p${p}`);
+    if (m < ADDED || world === undefined) continue;
+    const mass = cardMassOf(f, true);
+    added.push({ ...world, id, name: `${world.name}-${m - ADDED}`, role: 'moon', type: 'rock', parent: world.id, m: mass, r: f.r, made: { type: 'rock', m: mass, r: f.r }, heat: 0, air: 0, rings: false, orbit: null, loose: true, soil: undefined, eye: undefined });
+  }
+  const live: EditLive = { k, id: `s${k}`, es: { ...es, bodies: [...es.bodies, ...added], added: added.reduce((most, b) => Math.max(most, Number(b.id.split('+')[1])), 0) }, taken: true, bound, was: null, version: 1, sent: 0, since: 0, sun: { how: WHOLE, aged: false, grown: sb.grown[k] } };
+  const kept = standings.get(sb) ?? new Map<number, EditLive>();
+  standings.set(sb, kept.set(k, live));
+  refresh(live, galaxy);
+  return live;
+}
+
+/** A rewind or CLEAR has put the system of `live` back on its rails: its card reads them again. */
+function backOnRails(live: EditLive, galaxy: StarState): void {
+  if (!live.taken || live.k < 0 || galaxy.sb.how[live.k] === GONE) return;
+  settleLoose(galaxy);
+  standings.get(galaxy.sb)?.delete(live.k);
+  live.taken = false;
+  live.bound.clear();
+  live.hold = live.seen = null;
+  if (live.visit && galaxy.visit === null) {
+    galaxy.visit = live.visit;
+    galaxy.back = 0;
+  }
+  live.visit = null;
+  live.es = skyState(galaxy, live.k);
+  live.version += 1;
 }
 
 /** The open card moved to another body of its system. */
@@ -283,6 +330,7 @@ function asInSky(b: EditBody, f: Free): EditBody {
  * next edit starts from there rather than putting back the mass the card had.
  */
 function refresh(live: EditLive, galaxy: StarState): void {
+  backOnRails(live, galaxy);
   if (!live.taken) return;
   const sb = galaxy.sb;
   // (A rewind's copies of its bodies, by their number.)

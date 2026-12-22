@@ -1127,6 +1127,8 @@ export function cardOf(state: EditState, id: string): Card | null {
     names.set(id, b.name);
   }
   const parts = [whatItIs(b)];
+  // (ROCK or ICE pressed by hand changes its stuff, never its ground: said, so the key is seen to have done something.)
+  if ((b.type === 'rock' || b.type === 'ice') && b.role === 'planet' && b.type !== madeOf(state, b)?.type) parts.push(`MADE OF ${b.type === 'ice' ? 'ICE' : 'ROCK'}`);
   if (b.role === 'moon') parts.push('MOON');
   const moons = state.bodies.filter((m) => m.parent === b.id).length;
   if (b.role === 'planet') parts.push(`${moons} ${moons === 1 ? 'MOON' : 'MOONS'}`);

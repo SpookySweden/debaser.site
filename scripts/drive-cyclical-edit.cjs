@@ -15,11 +15,12 @@
  *      fits; a sun made a HOLE and RESET. On the planet's card: every tab, one line a row, DISTANCE typed, ESC closes it;
  *   BODY EDITOR B6: MASS dragged by the hand on the sun: it swells and is bluer, on the card and in the sky, and [ AS MADE ]
  *      brings all of it back; the held row's keys are off; a world made of gas is a star at 26,700 EARTHS and not at 26,600.
+ *      Ten presses of [ + ] on the sun, then on the planet: the corner still says SYSTEM or PLANET and the body is still there.
  *   3. [ SCENES ]: a name and [ SAVE ], the scene listed; ESC shuts the row before it leaves SANDBOX; after the page is loaded
  *      afresh the scene is still there and [ LOAD ] puts the galaxy back (the label's title is inside a galaxy again);
  *      [ DELETE ] asks once more, then it is gone.
  * What is put back, bit for bit, is Temp/check-cyclical-dive.cjs's section 15; here: the page and the sky's thread do it.
- * The clock is put 40% into the next cycle (`--at 0.52`: 52%), so the web is formed whatever the hour. It stops itself after 8 minutes.
+ * The clock is put 40% into cycle 426 (`--at 0.52`: 52%; `--cycle 427`: the next), so it is the same universe whatever the hour. It stops itself after 8 minutes.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -60,7 +61,9 @@ async function main() {
     // formed, and the real clock in THE GOO (minutes 1 to 5 of every hour) has no galaxy to dive into.
     const EPOCH = Date.UTC(2026, 11, 5, 0, 0, 0);
     const HOUR = 60 * 60_000;
-    const webbed = EPOCH + (Math.floor((Date.now() - EPOCH) / HOUR) + 1 + Number(arg('--at', '0.4'))) * HOUR;
+    // (One universe, by its number, so that it flies to the same place whatever the hour it is run at: the next hour's own could
+    // put it in a galaxy not yet lit, with no sun to press.)
+    const webbed = EPOCH + (Number(arg('--cycle', '426')) + Number(arg('--at', '0.4'))) * HOUR;
     const shift = (at) => {
       const real = Date.now.bind(Date);
       const by = at - real();
@@ -279,6 +282,9 @@ async function main() {
 
     /** BODY EDITOR B5 on the sun's card. */
     const theCard = async () => {
+      // (Read alike to a hundredth: the grains an edit shook loose fall into the sun afterwards, and it truly weighs a little more:
+      // 0.601 became 0.602. That, and a world swallowed, is what made *2 on 0.601 read 1.26: the number typed was right.)
+      const same = (a, b) => Math.abs(num(a) - num(b)) <= 0.01 * num(b);
       await oneLine("the sun's card");
       await picture('sun-card');
       await until(async () => (await marks()) === 0, 'as made, nothing is marked');
@@ -291,7 +297,7 @@ async function main() {
       assert.ok((await marks()) >= 2, 'MASS and SIZE are marked');
       await picture('sun-card-heavier');
       await asMade('mass');
-      await until(async () => (await rowText('mass')) === m0 && (await rowText('radius')) === r0, `[ AS MADE ] puts MASS and SIZE back (${m0}, ${r0} before)`).catch(async (error) => {
+      await until(async () => same(await rowText('mass'), m0) && same(await rowText('radius'), r0), `[ AS MADE ] puts MASS and SIZE back (${m0}, ${r0} before)`).catch(async (error) => {
         await shot('b6-as-made-failed');
         throw new Error(`${error.message}; now ${await rowText('mass')}, ${await rowText('radius')}: ${(await card())?.line}`);
       });
@@ -302,14 +308,14 @@ async function main() {
       await until(async () => (await hold('radius').getAttribute('aria-pressed')) === 'true', '[ HOLD ] on SIZE is pressed');
       await typeIn('mass', '*1.2');
       await until(async () => near(num(await rowText('mass')), 1.2 * num(m0)), 'MASS x1.2 with SIZE held');
-      assert.equal(await rowText('radius'), r0, 'SIZE held: the sun stays its size');
+      assert.ok(same(await rowText('radius'), r0), 'SIZE held: the sun stays its size');
       const held = page.locator('[data-inspect-row="radius"]');
       assert.equal(await held.locator('button[data-inspect-number]').count(), 0, "the held row's number can't be typed");
       assert.ok((await held.locator('button', { hasText: '[ + ]' }).isDisabled()) && (await slide('radius').isDisabled()), 'nor slid, nor stepped');
       assert.equal((await hold('radius').innerText()).trim(), '[ HELD ]', 'it says HELD');
       await picture('sun-card-size-held');
       await asMade('mass');
-      await until(async () => (await rowText('mass')) === m0, 'back again');
+      await until(async () => same(await rowText('mass'), m0), 'back again');
       await hold('density').click();
       await until(async () => (await hold('density').getAttribute('aria-pressed')) === 'true', 'DENSITY held again');
       console.log('  ok  SIZE held: a mass edit leaves the size');
@@ -319,9 +325,9 @@ async function main() {
       await page.locator('[data-inspect-box]').waitFor({ state: 'detached', timeout: 5000 });
       await sleep(600);
       assert.ok((await card()) !== null, 'ESC shuts the box, not the card');
-      assert.equal(await rowText('mass'), m0, 'and changes nothing');
+      assert.ok(same(await rowText('mass'), m0), 'and changes nothing');
       await typeIn('mass', '');
-      assert.equal(await rowText('mass'), m0, 'an empty box changes nothing');
+      assert.ok(same(await rowText('mass'), m0), 'an empty box changes nothing');
       await typeIn('mass', '1e12');
       await until(async () => (await rowText('mass')) === '1,000', `a silly number is held at the most (${await rowText('mass')})`);
       assert.match(await page.locator('[data-inspect-word]').innerText(), /MOST IS 1,000 SUNS/, 'with a word why');
@@ -330,7 +336,7 @@ async function main() {
       await until(async () => (await marks()) === 0 && !/LOOSE/.test((await card()).line), 'RESET puts the system back on its rails, nothing marked');
       assert.equal((await page.locator('[data-inspect-word]').innerText()).trim(), '', 'and the warning goes');
       await sleep(1500);
-      assert.deepEqual([await rowText('mass'), await rowText('radius')], [m0, r0], 'after RESET, MASS and SIZE read as they did at the start');
+      assert.ok(same(await rowText('mass'), m0) && same(await rowText('radius'), r0), 'after RESET, MASS and SIZE read as they did at the start');
       console.log('  ok  ESC, an empty box and a silly number; RESET gives MASS and SIZE back');
 
       const unit = page.locator('[data-inspect-row="mass"] [data-inspect-unit]');
@@ -339,7 +345,7 @@ async function main() {
       assert.ok(num(await rowText('mass')) > num(m0) * 900, `the number changes (${m0} SUNS reads ${await rowText('mass')})`);
       assert.equal(await marks(), 0, `the body does not (marked: ${await page.locator('[data-inspect-card] [data-inspect-row]:has([data-inspect-mark])').evaluateAll((all) => all.map((one) => one.getAttribute('data-inspect-row')).join(' '))})`);
       for (let n = 0; n < 3; n += 1) await unit.click();
-      assert.equal(await rowText('mass'), m0, 'round to SUNS again, the same number');
+      assert.ok(same(await rowText('mass'), m0), 'round to SUNS again, the same number');
       console.log('  ok  the unit key changes the number and not the body');
 
       const title = page.locator('[data-inspect-title]');
@@ -493,6 +499,19 @@ async function main() {
     const suns = await heavier("the sun's card");
     await shot('card-sun-heavier');
     console.log(`  ok  the sun's card: ${sun.rows.length} rows, ${suns}`);
+    // BODY EDITOR B6, feedback B: ten presses in all: its system may go loose, and the sun stays in sight, its system visited.
+    {
+      const key = page.locator('[data-inspect-row="mass"] button', { hasText: '[ + ]' });
+      for (let n = 0; n < 7; n += 1) {
+        await key.click({ timeout: 5000 });
+        await sleep(250);
+      }
+      await sleep(3000);
+      assert.match(await title(), / · (SYSTEM|PLANET)$/, `a sun ten presses heavier: still at its system (${await title()}; ${(await card()).line})`);
+      assert.ok((await lit(sun.at)) >= 12, 'and there is light where it was pressed');
+      await shot('card-sun-ten');
+      console.log(`  ok  a sun ten presses heavier stays in sight (${(await card()).line})`);
+    }
     await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
     await theCard();
     await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
@@ -552,6 +571,19 @@ async function main() {
     }
     assert.ok(litBefore >= 12 && there, `the planet stays where it was pressed through its mass edit (lit cells round it: ${litBefore} before, ${litLater} five seconds after)`);
     console.log(`  ok  the planet stays in view through its mass edit (lit cells round where it was pressed: ${litBefore} before, ${litLater} five seconds after)`);
+    // BODY EDITOR B6, feedback A: ten presses in all, far enough to let its moons go: still the world you are at.
+    assert.match(await title(), / · PLANET$/, 'at a world the corner says PLANET');
+    {
+      const key = page.locator('[data-inspect-row="mass"] button', { hasText: '[ + ]' });
+      for (let n = 0; n < 7; n += 1) {
+        await key.click({ timeout: 5000 });
+        await sleep(250);
+      }
+      await sleep(3000);
+      assert.match(await title(), / · PLANET$/, `ten presses heavier, still PLANET (${await title()}; ${(await card()).line})`);
+      await shot('card-1-ten');
+      console.log(`  ok  ten presses heavier the corner still says PLANET (${(await card()).line})`);
+    }
     assert.deepEqual(errors, [], 'no page errors (the card)');
     console.log(`  ok  a body's card in a real browser: ${planet.id}, ${planet.rows.length} rows, ${one}`);
     await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();

@@ -1872,6 +1872,65 @@ const sameNumbers = (a, b, what) => {
     console.log(`14a-d. s${k}p${p} ten presses heavier keeps its ground, its air and its place in the middle for 600 steps, swelling; look edits, SIZE 7, its card shut and opened, a rewind, RESET, CLEAR and a saved scene; its sun x2.6 stays in the middle`);
   }
 
+  // g. (The review, 2026-12-22.) A rewind with the card open: a live card on its rails, and what was set off them gone with it; a
+  //    camera held by a card since shut is not taken up again; a scene loaded has the world's own card, and RESET.
+  {
+    const id = `s${k}p${p}`;
+    const made = numbersOf(k);
+    goThere(k, p);
+    const before = drawnAs(k, p);
+    const live = openOn(k, id);
+    const line = cardOn(live).line;
+    const ring = RW.newRewind(0.001, 10);
+    RW.rewindTick(ring, sky.sb, 1);
+    EL.editLive(live, sky, 'mass', rowOn(live, 'mass') * 3);
+    EL.editLive(live, sky, 'type', 'gas');
+    EL.editLive(live, sky, 'air', 9);
+    step(5, () => EL.holdCamera(live, sky));
+    assert.ok(live.taken && cardOn(live).line.startsWith('GAS GIANT'), '14g. off its rails and made GAS');
+    RW.rewindBack(ring, sky.sb, 0);
+    step(1, () => EL.holdCamera(live, sky));
+    assert.equal(cardOn(live).line, line, '14g. a rewind with its card open: the card reads it on its rails, as it was');
+    assert.ok(cardOn(live).rows.every((r) => !r.changed), '14g. nothing marked');
+    assert.equal(numbersOf(k), made, '14g. its TYPE and AIR as made too');
+    picture();
+    const face = drawnAs(k, p);
+    assert.equal(EL.openEdit(sky, face.x, face.y, live).id, id, '14g. pressed again: its card');
+    EL.resetLive(live, sky);
+
+    const sun = openOn(k, `s${k}`);
+    EL.editLive(sun, sky, 'type', 'hole');
+    step(3, () => EL.holdCamera(sun, sky));
+    assert.ok(sun.hold, '14g. a sun made a hole: the camera is held on it');
+    const hole = sun.bound.get(`s${k}`);
+    Object.assign(hole, { sx: 60, sy: 40, sr: 3 });
+    const again = EL.openEdit(sky, 60, 40, null);
+    assert.ok(again === sun && again.hold == null, '14g. its card shut and opened later: the camera is left where it is');
+    EL.resetLive(sun, sky);
+
+    goThere(k, p);
+    EL.editLive(live, sky, 'mass', rowOn(live, 'mass') * 2.6);
+    EL.editLive(live, sky, 'moons', rowOn(live, 'moons') + 2);
+    step(5, () => EL.holdCamera(live, sky));
+    const [mass, moons] = [rowOn(live, 'mass'), rowOn(live, 'moons')];
+    const saved = JSON.parse(JSON.stringify({ galaxy: SL.galaxyOut(sky, -1, null, null), bodies: SL.bodiesOut(sky.sb).bodies }));
+    EL.resetLive(live, sky);
+    SL.putBack(sky, saved.galaxy, saved.bodies);
+    step(1);
+    picture();
+    const loaded = drawnAs(k, p);
+    const card = EL.openEdit(sky, loaded.x, loaded.y, null);
+    assert.equal(card.id, id, '14g. a scene loaded, its world pressed: its own card, not an added body\'s');
+    close(rowOn(card, 'mass'), mass, 1e-9, '14g. its MASS as saved');
+    assert.equal(rowOn(card, 'moons'), moons, '14g. and its moons, the added ones too');
+    assert.ok(cardOn(card).rows.find((r) => r.key === 'mass').changed, '14g. marked against what the universe made');
+    EL.resetLive(card, sky);
+    sky.sb.off.fill(0);
+    assert.equal(numbersOf(k), made, '14g. RESET puts it on its rails as made');
+    void before;
+    console.log('14g. a rewind with the card open, a shut card opened again, a scene loaded: each gives the body its own card, on its rails by RESET');
+  }
+
   // e. What the pointer is on covers what is behind it: a sun behind a world's face is not pointed at through it.
   {
     goThere(k, p);
@@ -1906,6 +1965,7 @@ const sameNumbers = (a, b, what) => {
     const s0 = E.makeEditState(U.makeUniverse(), B.makeBodies(U.makeUniverse()), 7, 0);
     const mild = s0.bodies.find((b) => b.role === 'planet' && b.type === 'rock' && b.air > 0) ?? s0.bodies.find((b) => b.role === 'planet' && b.type === 'metal');
     const airless = E.applyEdit(s0, mild.id, 'air', 0);
+    if (mild.type === 'rock') assert.match(E.cardOf(E.applyEdit(s0, mild.id, 'type', 'ice'), mild.id).line, / · MADE OF ICE · /, '14f. ICE pressed on a world whose ground is not: the ground, and what it is made of');
     if (mild.type === 'rock') assert.ok(E.cardOf(airless, mild.id).line.startsWith('AIRLESS WORLD'), '14f. its air taken: AIRLESS');
     console.log(`14f. the card names the ground of all ${worlds} worlds of ${systems.length} systems, ten kinds`);
   }

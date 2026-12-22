@@ -16,7 +16,7 @@
  * kept, and put back the moment the system is no longer loose (RESET, a rewind, CLEAR). Nobody's bodies carry a `part` in
  * STARFIELDPLUS's own sky, so nothing here runs there.
  */
-import { keepMade } from './edits';
+import { keepMade, looksNow } from './edits';
 import { type Free, G, GONE, PLANET, SUN, type Sandbox, centreOf } from './powers';
 import { type StarState, simTime } from './state';
 import type { Moon, Orbit, Planet, StarSystem, Vec } from './universe';
@@ -28,7 +28,7 @@ const railOf = (o: Orbit): Rail => ({ a: o.a, e: o.e, px: o.px, py: o.py, pz: o.
 type KeptMoon = { moon: Moon | Orbit; m: number; rail: Rail; radius?: number };
 type KeptWorld = { planet: Planet; rail: Rail; radius: number; moons: KeptMoon[] };
 /** A loose system as it was on its rails, how far out its worlds are and its bodies now. */
-export type LooseSystem = { radius: number; heat: number; mass: number; off: [number, number, number]; far: number; worlds: KeptWorld[]; parts: Map<string, Free> };
+export type LooseSystem = { radius: number; heat: number; mass: number; off: [number, number, number]; far: number; looks: () => void; worlds: KeptWorld[]; parts: Map<string, Free> };
 const key = (p: number, m: number): string => `${p}:${m}`;
 
 /** Whether system `k` is not there to be drawn or visited: gone, and not a loose one drawn as itself. */
@@ -119,6 +119,7 @@ function keep(state: StarState, k: number): LooseSystem {
     heat: system.heat,
     mass: system.mass,
     far: 0,
+    looks: looksNow(state.systems, k),
     off: [off[k * 3], off[k * 3 + 1], off[k * 3 + 2]],
     worlds: system.planets.map((planet, p) => ({
       planet,
@@ -151,6 +152,7 @@ export function dropLoose(state: StarState, k: number, place = false): void {
     back(w.planet, w.rail, w.radius);
     for (const m of w.moons) back(m.moon, m.rail, m.radius);
   }
+  was.looks();
   if (place) for (let d = 0; d < 3; d += 1) state.sb.off[k * 3 + d] = was.off[d];
   state.sb.loose?.delete(k);
 }
