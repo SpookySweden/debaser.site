@@ -1,5 +1,6 @@
 import { mix } from '../engine';
 import { STILL_FROM } from './cycle';
+import { leftAt } from './fate';
 import { hash, type Cycle } from './rails';
 
 /**
@@ -100,7 +101,7 @@ export function holeLookOf(cycle: Cycle, k: number, t: number, f: number): HoleL
     if (when <= lo || when > t) continue;
     galaxies += 1;
     const since = when - cycle.ignite[i];
-    left += since >= 0 ? Math.exp(-since / cycle.tau[i]) : 1;
+    left += since >= 0 ? leftAt(since / cycle.tau[i]) : 1;
   }
   let level = 0;
   for (let j = 0; j < LEVEL_AT.length; j += 1) if (taken >= LEVEL_AT[j]) level = j + 1;

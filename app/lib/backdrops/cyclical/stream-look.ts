@@ -14,7 +14,7 @@ import type { UniverseFrame } from './web-bend';
  * spiral the dot in, the stream shortens with it and the two hand over.
  *
  * Read from `cycle.owner` and `cycle.swallow` (the rails' own record), so it is the same for everyone at the same moment; nothing from POINT B on;
- * HOME is never torn, so a dot HOME holds has no stream (`skip`). One colour for a galaxy, two for a pair (`pair`): two strands braided as
+ * a caller may name dots that have no stream (`skip`; HOME was one until 2026-12-22, "It goes like any other"). One colour for a galaxy, two for a pair (`pair`): two strands braided as
  * one stream, each in its own colour. Light only: single grains, dotted, no solid line, no drawn shape.
  *
  * PORTABLE: pure, no clock, no browser, no `Math.random`; it only writes the pixels it is given.
@@ -189,7 +189,7 @@ type Candidate = { i: number; k: number; left: number };
 /**
  * Every galaxy inside its last three minutes, drawn as a stream into the hole that owns it (the pair's other dot, from `pair`, as a second
  * colour: one stream for the two). `colourOf(i)`: a galaxy's own colour at its brightness (the sim's, as the web's far galaxies read it);
- * `white`: the colour the ring heats to. `skip(i)`: a dot that is never torn (HOME). Nothing from POINT B, nor before COSMIC DAWN.
+ * `white`: the colour the ring heats to. `skip(i)`: a dot with no stream. Nothing from POINT B, nor before COSMIC DAWN.
  * Biggest hurry first, `MOST` at most. Returns the grains set.
  */
 export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: UniverseFrame, colourOf: (i: number) => number, white: number, skip?: (i: number) => boolean, pair?: (i: number) => number): number {
