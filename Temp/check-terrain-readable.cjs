@@ -12,6 +12,9 @@
 //   CLOUD   the clouds look as they did (Luke: "the clouds actually look okay"): of the cells their cover makes cloud, 95% or more are the same pixel with the switch on as off
 //   SNOW    sunlit snow and ice near the ground stay under white (0.82 of its light), and no land's brightest tone is over 0.9 there: never a screen of near-white
 //   SHADOW  a cloud's shadow falls on the sea as on the land, and is still there close in (1.05), where main had lost nearly all of it
+//   NOON    with the sun nearly overhead (0.95) the hills are still there: most of the land but its snow in the middle tone, its steep faces in the shaded one (4% of it from higher up), none under that
+//   LOW     a cloud's shadow stays on the ground under the cloud deck (1.012), where there was none at all
+//   BANDS   the bands of a steep face come in evenly: where one scale of them ends the one twice as fine begins, at 500 places
 //   DUSK    the warm band along the line into night is on the ground: with the sun on the horizon it changes a good many cells
 //   SEAM    no stripe where two of the ground map's six faces meet, close up: the cells along the edge as light as those beside it (6 of 255)
 //   KEEPS   one colour all the way down: the ground's mean colour just over and just under where the close look comes in (0.045 radii) is the same (5 of 255)
@@ -33,11 +36,15 @@ const PLANTS = [
   { n: 5, red: 'INKS', what: 'every kind its own colour', at: [[G, 'fourInks(w, huedPaletteOf(w, v.palette, inks, near), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255))', 'huedPaletteOf(w, v.palette, inks, near)']] },
   { n: 6, red: 'STEPS', what: 'the tones left as close as they were', at: [['read.ts', 'out[k + 2] = shade(base, 0.86);', 'out[k + 2] = base;']] },
   { n: 7, red: 'CLOUD', what: "a cloud is drawn in another colour", at: [[G, 'if (mu > CLOUD_LIT) return cloudLit;', 'if (mu > CLOUD_LIT) return cloudShade;']] },
-  { n: 8, red: 'SHADOW', what: 'no shadow of a cloud', at: [[G, 'cover <= 0 && shade > SHADOW_FROM && mu > 0', 'shade > 9']] },
+  { n: 8, red: 'SHADOW', what: 'no shadow of a cloud', at: [['read.ts', 'export const SHADOW = 0.36;', 'export const SHADOW = 0;']] },
   { n: 9, red: 'KEEPS', what: "the close ground drops its world's own colour", at: [[G, 'if (read && sHued[s] > 0.5) sUnder[s] = biomeUnder(sUnder[s]);', '']] },
   { n: 11, red: 'SNOW', what: 'snow lightened toward white like any other ground', at: [['read.ts', 'if (COLD_ALL.has(kind)) continue;', '']] },
   { n: 12, red: 'DUSK', what: 'no warm band', at: [[G, 'blend(c, dusk, 0.32 * (1 - Math.abs(mu) / DUSK_HALF) * duskK);', 'c;']] },
   { n: 13, red: 'SEAM', what: 'the grain laid across the edge of a face', at: [[G, 'const joined = !read || joins(s00, GW);', 'const joined = true;']] },
+  { n: 14, red: 'NOON', what: 'the tone goes by the height of the sun', at: [[G, 'read && mu > LEVEL_SUN ?', 'read && mu > 9 ?']] },
+  { n: 15, red: 'NOON', what: 'near-black faces by day', at: [[G, 'if (tv < least) tv = least;', '']] },
+  { n: 16, red: 'LOW', what: 'no shadow under the deck', at: [[G, 'const cast = read ? v.weather : null;', 'const cast = read ? weather : null;']] },
+  { n: 17, red: 'BANDS', what: 'the bands double in one step', at: [[G, 'cliffStrata(u, v, steep) * (1 - part) + cliffStrata(u * 2, v * 2, steep) * part', 'cliffStrata(u, v, steep)']] },
   { n: 10, red: 'GROUND', what: 'the switch moves the hills', at: [['planet.ts', 'if (world.eight) scaleEight(world);', 'if (world.eight && !world.read) scaleEight(world);']] },
 ];
 const PLANT = Number(process.env.READABLE_PLANT ?? 0);
@@ -214,6 +221,32 @@ if (process.argv.includes('--plants')) {
       }
     }
     claim('SHADOW', shade.land > 60 && shade.sea > 60 && near.land > 60 && near.sea > 60, `samples in a cloud's shadow: from afar ${shade.land} of land and ${shade.sea} of sea, close in ${near.land} and ${near.sea}`);
+  }
+  if (wants('NOON')) {
+    let ok = true;
+    const said = [];
+    for (const [kind, nth, away] of [['temperate', 0, 1.012], ['ice', 1, 1.012], ['ice', 1, 1.3]]) fly(L, { kind, nth, away, path: 'still', frames: 1, clouds: false, sunHigh: 0.95 }, (f) => {
+      const { sTv, sBiome, sMu, PROBE_AT } = f.probe;
+      const n = [0, 0, 0, 0, 0];
+      let all = 0;
+      for (let s = 0; s < PROBE_AT.GW * Math.floor(f.H / PROBE_AT.SN); s += 1) if (sBiome[s] !== 255 && sBiome[s] % 27 > 3 && ![L.G_BIOME.SNOW, L.G_BIOME.ICE].includes(sBiome[s] % 27) && sMu[s] > 0.7) { all += 1; n[Math.min(4, Math.max(0, Math.floor(sTv[s])))] += 1; }
+      const [dark, shaded, level] = n.map((v) => v / all);
+      if (!(dark === 0 && shaded >= (away > 1.1 ? 0.04 : 0) && level >= 0.6)) ok = false;
+      said.push(`${kind} ${away}: ${(100 * shaded).toFixed(0)}% shaded, ${(100 * level).toFixed(0)}% level, ${(100 * dark).toFixed(1)}% near-black`);
+    });
+    claim('NOON', ok, `the land but its snow, under a high sun: ${said.join('; ')}`);
+  }
+  if (wants('LOW')) {
+    let under = 0;
+    let all = 0;
+    const { a, b } = pair({ kind: 'temperate', nth: 0, away: 1.012 });
+    for (let i = 0; i < b.length; i += 1) if (!Number.isNaN(a.k.P[i * 3])) { all += 1; if (lum(a.px[i]) - lum(b[i]) < -4) under += 1; }
+    claim('LOW', under > 400, `under the clouds ${under} of ${all} cells of ground stand in a shadow`);
+  }
+  if (wants('BANDS')) {
+    let worst = 0;
+    for (let n = 0; n < 500; n += 1) worst = Math.max(worst, Math.abs(L.G.strataBetween(n * 0.37, n * 1.13, 1.6, 0.999999) - L.G.strataBetween(n * 0.74, n * 2.26, 1.6, 0)));
+    claim('BANDS', worst < 0.001, `from one scale of a face's bands to the next the shade moves by ${worst.toFixed(4)} at most`);
   }
   if (wants('DUSK')) {
     const without = load({ plants: PLANTS.find((p) => p.n === 12).at });

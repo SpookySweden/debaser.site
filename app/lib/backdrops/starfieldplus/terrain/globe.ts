@@ -972,6 +972,9 @@ for (const b of [BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.BOREAL, BIOME.J
 /** Round eight: rock, snow and ice (their soft grain stronger far off). */
 const ROCKY_OF = new Uint8Array(256);
 for (const b of [BIOME.ROCK, BIOME.SNOW, BIOME.ICE]) ROCKY_OF[b] = ROCKY_OF[b + BIOMES] = 1;
+/** Snow and ice of every kind (they stay light under a high sun, check-terrain-snow.cjs). */
+const COLD_OF = new Uint8Array(256);
+for (const b of [BIOME.SNOW, BIOME.ICE, BIOME.SEA_ICE]) COLD_OF[b] = COLD_OF[b + BIOMES] = 1;
 /** Round eight: snow and ice, where its few dark stones lie. */
 const LOOSE_OF = new Uint8Array(256);
 for (const b of [BIOME.SNOW, BIOME.ICE]) LOOSE_OF[b] = LOOSE_OF[b + BIOMES] = 1;
@@ -988,6 +991,10 @@ function cliffStrata(u: number, v: number, steep: number): number {
   const sv = v * 0.5 + u * 0.35;
   const sw = sv + 0.45 * Math.sin(sv * 0.37 + 1.3);
   return ((((Math.floor(sw) * 0.618034) % 1) + 1) % 1) * Math.min(1, (steep - 1.2) * 3);
+}
+/** TERRAIN READABLE: the same between two of its scales, `part` of the way from one to the one twice as fine (they doubled in one step on the way down). */
+export function strataBetween(u: number, v: number, steep: number, part: number): number {
+  return steep > 1.2 ? cliffStrata(u, v, steep) * (1 - part) + cliffStrata(u * 2, v * 2, steep) * part : 0;
 }
 const CRISP_STEEP = 0.2;
 /** A steep face's rock, by the world's kind (rust-red cliffs on a desert or a metal world). */
@@ -1258,6 +1265,11 @@ function grainOf(u: number, v: number, g0: number, rise: number): number {
 }
 /** How far along the ground a cloud's shadow falls from it (radii, by a sun on the horizon). */
 const SHADOW_STEP = 0.035;
+/** The sun's height (sine) from which level ground gets no lighter. */
+const LEVEL_SUN = 0.5;
+/** How much more strongly a slope is told from level ground by each step of the sun over that: land, and snow (whose level tone goes on rising with the sun: it stays light). */
+const TELL = 2;
+const TELL_SNOW = 1.2;
 /** The sun's height (sine) under which a cloud's shadow fades out. */
 const SHADOW_LOW = 0.05;
 /** The cloud (cloudAt's cover, without its finest rags: a shadow is soft) between the ground point q and its sun (P, the sun's height there `mu`). */
@@ -1513,6 +1525,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // (T7 LOOK: coming down under them, the clouds thin off the ground and are gone once it all stands up: they are painted on
   // it, so on a mountain's face they were flat patches. Clouds overhead are the CLOUDS step's.)
   const weather = closeIn >= 1 ? null : v.weather;
+  // (TERRAIN READABLE: their shadows stay on the ground all the way down: the clouds are overhead then, not gone.)
+  const cast = read ? v.weather : null;
   const drift = v.clock * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
@@ -1921,7 +1935,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const up = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
         const lit = (nx * Px + ny * Py + nz * Pz) * up;
         const day = mu > DAY_FROM ? 1 : mu < DAY_TO ? 0 : (mu - DAY_TO) / (DAY_FROM - DAY_TO);
-        const relit = mu + (lit - mu) * RELIEF_SHADE;
+        // (TERRAIN READABLE: level ground stays at the middle tone however high the sun, and a slope is told from it more strongly the higher it stands: with the
+        // sun overhead level ground and every face to it were one bright tone, and no hill could be seen.)
+        // (Snow a little less so: it stays light, check-terrain-snow.cjs.)
+        const relit = read && mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
         tv = 0.55 + (relit > 0 ? relit * day : 0) * 3.9;
         if (closeIn > 0) {
           // T7 LOOK (see grainMap). The map's scale here: two whole halvings round the size of a cell, blended.
@@ -1958,7 +1975,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             const u0 = along * 0.4 * g0;
             const v0 = (high + along * 0.08) * g0;
             // (Round eight: clean tilted strata on the faces, none on the gentler ground.)
-            const bands = eight ? cliffStrata(u0, v0, steep) : crisp >= 1 ? grainMap[((Math.floor(v0) & 63) << 6) | (Math.floor(u0) & 63)] * (1 - gf) + grainMap[((Math.floor(v0 * 2) & 63) << 6) | (Math.floor(u0 * 2) & 63)] * gf : grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf;
+            const bands = eight ? (read ? strataBetween(u0, v0, steep, gf) : cliffStrata(u0, v0, steep)) : crisp >= 1 ? grainMap[((Math.floor(v0) & 63) << 6) | (Math.floor(u0) & 63)] * (1 - gf) + grainMap[((Math.floor(v0 * 2) & 63) << 6) | (Math.floor(u0 * 2) & 63)] * gf : grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf;
             steep -= bands * 0.5;
             steepAt = steep;
             if (steep > 0.45) {
@@ -1969,7 +1986,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
               if (tv > 2.6) tv += (2.6 - tv) * closeIn;
             } else {
               // (With the soft grain as well: one lit facet on a dark hillside was a smooth white oval.)
-              if (tv > 2.9) tv += (2.9 - tv) * closeIn;
+              if (tv > (read ? 3.7 : 2.9)) tv += ((read ? 3.7 : 2.9) - tv) * closeIn;
               const soft = eight || crisp >= 1 ? 0 : (grainAt(a * g0 * 0.6, b * g0 * 0.6) * (1 - gf) + grainAt(a * g0 * 1.2, b * g0 * 1.2) * gf) * 0.9 * (1 - crisp);
               tv += ((bands - 0.25) * 1.6 + soft) * closeIn;
             }
@@ -1982,6 +1999,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             if (soft > 0) tv += (grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf - 0.2) * 0.65 * closeIn * soft;
           }
           tv += shade * closeIn;
+        }
+        // (TERRAIN READABLE: with the sun well up the darkest a face goes is the shaded tone, never the one under it: near-black patches in full sun hid the shape.
+        // Under a low one that tone stays: it is what tells the hills' far sides.)
+        if (read && mu > 0.35) {
+          const least = mu > LEVEL_SUN ? 1.05 : ((mu - 0.35) / (LEVEL_SUN - 0.35)) * 1.05;
+          if (tv < least) tv = least;
         }
         if (starIn > 0 && day < 1) {
           // By starlight: the slopes turned to one side of the sky (east) catch it, those turned from it stay dark.
@@ -2006,9 +2029,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       if (weather !== null && (!cloudCoarse || ((gi | gj) & 1) === 0)) {
         cover = cloudAt(weather, detail, qx, qy, qz, sunLon, drift) - closeIn * 0.8;
         fury = STORM[0];
-        // (TERRAIN READABLE: a shadow is soft, so at every other sample each way; the ones between are the middle of those beside them.)
-        if (read && ((gi | gj) & 1) === 0) sShade[s] = sunward(weather, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift) - closeIn * 0.8;
       }
+      // (TERRAIN READABLE: a shadow is soft, so at every other sample each way; the ones between are the middle of those beside them.)
+      if (cast !== null && ((gi | gj) & 1) === 0) sShade[s] = sunward(cast, detail, qx, qy, qz, Px, Py, Pz, mu, sunLon, drift);
       // The haze between the camera and here: thicker toward the limb (a longer path), as bright as the sun lights it.
       let part = 0;
       if (thick > 0) {
@@ -2068,7 +2091,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   for (let gj = row0; gj < row1; gj += 1) sampleRow(gj);
   if (deck !== null && ends) deckBetween(GW, GH);
   // (The clouds of the samples between: along the rows first, then the rows between.)
-  if ((cloudCoarse || read) && weather !== null && ends) {
+  if ((cast !== null || (cloudCoarse && weather !== null)) && ends) {
     const betweenRow = (gj: number): void => {
       const down = (gj & 1) === 1;
       for (let gi = down ? 0 : 1; gi < GW; gi += down ? 1 : 2) {
@@ -2080,14 +2103,14 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const c = s + (across ? 1 : 0) - (down ? GW : 0);
         const d = s - (across ? 1 : 0) + (down ? GW : 0);
         if ((across && gi + 1 >= GW) || (down && gj + 1 >= GH) || sBiome[a] === OFF || sBiome[b] === OFF || sBiome[c] === OFF || sBiome[d] === OFF) {
-          if (cloudCoarse) {
+          if (cloudCoarse && weather !== null) {
             sCloud[s] = cloudAt(weather, detail, sQx[s], sQy[s], sQz[s], sunLon, drift) - closeIn * 0.8;
             sStorm[s] = STORM[0];
           }
-          if (read) sShade[s] = sunward(weather, detail, sQx[s], sQy[s], sQz[s], Px, Py, Pz, sMu[s], sunLon, drift) - closeIn * 0.8;
+          if (cast !== null) sShade[s] = sunward(cast, detail, sQx[s], sQy[s], sQz[s], Px, Py, Pz, sMu[s], sunLon, drift);
         } else {
-          if (read) sShade[s] = (sShade[a] + sShade[b] + sShade[c] + sShade[d]) * 0.25;
-          if (cloudCoarse) {
+          if (cast !== null) sShade[s] = (sShade[a] + sShade[b] + sShade[c] + sShade[d]) * 0.25;
+          if (cloudCoarse && weather !== null) {
             sCloud[s] = (sCloud[a] + sCloud[b] + sCloud[c] + sCloud[d]) * 0.25;
             sStorm[s] = (sStorm[a] + sStorm[b] + sStorm[c] + sStorm[d]) * 0.25;
           }
@@ -2702,7 +2725,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       else if (bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
     }
     pixels[i] = part < 0.04 ? c : veil(c, hazeAt(s00, mu, part), part);
-    if (read && weather !== null) cloudCell(i, screenBayer(x, y), sCloud[s00] * w00 + sCloud[s10] * w10 + sCloud[s01] * w01 + sCloud[s11] * w11, sShade[s00] * w00 + sShade[s10] * w10 + sShade[s01] * w01 + sShade[s11] * w11, mu, stormAt(s00, fu, fv), hazeAt(s00, mu, part), part, false);
+    if (cast !== null) cloudCell(i, screenBayer(x, y), sCloud[s00] * w00 + sCloud[s10] * w10 + sCloud[s01] * w01 + sCloud[s11] * w11, sShade[s00] * w00 + sShade[s10] * w10 + sShade[s01] * w01 + sShade[s11] * w11, mu, stormAt(s00, fu, fv), hazeAt(s00, mu, part), part, false);
   };
 
   /**
@@ -2906,7 +2929,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
     // (None in the soft edge of a cloud: seen between its dots, which stand on the screen, it flickered as the view moved.)
   };
+  const cloudNumbers = { x0, y0, x1, y1, GW, SN, width, viaCam, cloudLit, shadowHalf, shadowFull, perSN: 1 / SN, sBiome, sCloud, sShade, sStorm, sHit, sMu, sPart, pixels };
+  loosen('cloud', cloudNumbers);
   const cloudRow = (bj: number): void => {
+    const { x0, y0, x1, y1, GW, SN, width, viaCam, cloudLit, shadowHalf, shadowFull, perSN, sBiome, sCloud, sShade, sStorm, sHit, sMu, sPart, pixels } = cloudNumbers;
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
     for (let bi = 0; bi < GW - 1; bi += 1) {
@@ -2928,6 +2954,31 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const wild = sStorm[s00] > 0.05 || sStorm[s10] > 0.05 || sStorm[s01] > 0.05 || sStorm[s11] > 0.05;
       const xs = x0 + bi * SN;
       const xe = Math.min(xs + SN - 1, x1);
+      if (!wild && m00 > SHADOW_LOW && m10 > SHADOW_LOW && m01 > SHADOW_LOW && m11 > SHADOW_LOW) {
+        // (Speed: a day's block, no storm: one cloud colour, one strength of light. What `cloudCell` gives each cell, without its sums.)
+        const ink = !clouded || part < 0.04 ? cloudLit : plain ? blend(cloudLit, sky, part) : veil(cloudLit, sky, part);
+        const whole = c00 > SOLID && c10 > SOLID && c01 > SOLID && c11 > SOLID;
+        for (let y = ys; y <= ye; y += 1) {
+          const fv = (y - ys) * perSN;
+          let c = c00 + (c01 - c00) * fv;
+          const dc = (c10 + (c11 - c10) * fv - c) * perSN;
+          let h = h00 + (h01 - h00) * fv;
+          const dh = (h10 + (h11 - h10) * fv - h) * perSN;
+          const by = (y & 3) << 2;
+          let i = y * width + xs;
+          if (whole) for (let x = xs; x <= xe; x += 1, i += 1) pixels[i] = ink;
+          else for (let x = xs; x <= xe; x += 1, i += 1, c += dc, h += dh) {
+            if (c > 0) {
+              if (c * 4.5 > BAYER4[(x & 3) + by]) pixels[i] = ink;
+            } else if (h > SHADOW_FROM) {
+              const k = h < SHADOW_WHOLE ? shadowHalf : shadowFull;
+              const from = pixels[i];
+              pixels[i] = (0xff000000 | ((((from & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((from & 0xff00) * k) >>> 8) & 0xff00)) >>> 0;
+            }
+          }
+        }
+        continue;
+      }
       for (let y = ys; y <= ye; y += 1) {
         const fv = (y - ys) * perSN;
         let c = c00 + (c01 - c00) * fv;
@@ -2989,6 +3040,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     let ink1 = 0;
     let out1 = 0;
     const cliffRow = cliff * TONES;
+    // (TERRAIN READABLE: by day never darker than the shaded tone, as at the samples.)
+    const floor = read && sMu[s00] > LEVEL_SUN && sMu[s10] > LEVEL_SUN && sMu[s01] > LEVEL_SUN && sMu[s11] > LEVEL_SUN ? 1 : 0;
     const dith = eight ? 0 : (1 - crisp) * 0.9;
     // (TERRAIN READABLE: none over an edge between two of the cube's faces, where its map does not join: it drew the edge as a pale stripe.)
     const joined = !read || joins(s00, GW);
@@ -3139,7 +3192,7 @@ g = sl;
         const fu = (x - xs) * perSN + g * 0.25;
         let row: number;
         let most = 4;
-        let least = 0;
+        let least = floor;
         let mark = 9;
         if (steep > 0.45) {
           row = cliffRow;
@@ -3496,7 +3549,7 @@ g = sl;
   for (let bj = 0; bj < GH - 1; bj += 1) {
     blockRow(bj);
     glintRow(bj);
-    if (read && weather !== null) cloudRow(bj);
+    if (cast !== null) cloudRow(bj);
   }
   if (warmed < WARMS * WARM_EVERY && !warming && width * height > BIG_SCREEN) warmUp(ts, w, now);
   // BAKE2: what this draw asked for goes to the helpers now, not at the start of the next frame (the descent's hops, one frame each).
