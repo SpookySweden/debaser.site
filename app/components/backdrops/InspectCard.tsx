@@ -1,17 +1,22 @@
 'use client';
 
-import type { Card, Row, RowKey } from '../../lib/backdrops/cyclical/edit-model';
+import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { AS_MADE, type Card, type Group, type Row, type RowKey } from '../../lib/backdrops/cyclical/edit-model';
 import { nudged, SLIDER_PLACES, sliderAt, sliderValue } from '../../lib/backdrops/cyclical/edit-slider';
+import { readRow, readTyped } from '../../lib/backdrops/cyclical/edit-type';
 import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 
 /**
- * CYCLICAL OMEGA's INSPECT and EDIT card (SPEC-starfield-3.md, push 5 and Luke's D6 "EDIT EVERYTHING"): the body you clicked,
- * its name, one line saying what it is, and every property the simulation uses as a row in real units, each set live. Type
- * and bracket keys only, in the site's own look (a framed window, a title line, `[ - ]` / `[ + ]` keys, sliders): nothing
- * drawn. Props only: the rows come in from `cardOf` (`edit-model.ts`), every change goes out through `onEdit` with the row's
- * key and its new value in the row's shown unit (a choice by its word, a switch true or false, the moons by their count),
- * and `[ RESET ]` asks for the rails back. Where the card sits on the screen is its caller's.
+ * CYCLICAL OMEGA's INSPECT and EDIT card (SPEC-starfield-3.md, push 5 and Luke's D6 "EDIT EVERYTHING"), rebuilt after
+ * Universe Sandbox's panel (BODY EDITOR B5, OMEGA-STRUCTURE's BODY-EDITOR.md, "THE CARD"; Luke, 2026-12-12: "almost
+ * identical to universe sandbox 2 in implementation with improvements wherever possible, much slicker ui"): the body you
+ * clicked, its name, one line saying what it is, the keys that are always there, and tabs of one-line rows. A number is
+ * typed (sums and units: `*2`, `300 earths`), its unit is switched without touching the body, SIZE or DENSITY is held, and
+ * a row that is not as the universe made it is marked, with `[ AS MADE ]`. Type and keys only, in the site's own look:
+ * nothing drawn. The rows come in from `cardOf` (`edit-model.ts`), every change goes out through `onEdit` with the row's key
+ * and its new value in the row's own unit (a choice by its word, a switch true or false, the moons by their count). Where
+ * the card sits on the screen is its caller's. The open tab and the units picked stay until the page reloads.
  */
 export type InspectCardProps = {
   card: Card | null;
@@ -21,24 +26,52 @@ export type InspectCardProps = {
   onFollow?: () => void;
   /** Shown when given: put the card away. */
   onClose?: () => void;
+  /** The title line taken hold of (to drag the card), and pressed twice (to put it back). */
+  onGrab?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onDock?: () => void;
+  /** The tab to open on (else the one last picked). */
+  initialTab?: Group;
 };
 
+const TABS: readonly { group: Group; label: string; what: string }[] = [
+  { group: 'body', label: 'BODY', what: 'WHAT IT IS, WHAT IT WEIGHS AND HOW BIG IT IS' },
+  { group: 'motion', label: 'MOTION', what: 'ITS ORBIT, ITS SPEED AND HOW IT TURNS' },
+  { group: 'surface', label: 'SURFACE', what: 'ITS AIR, RINGS, MOONS AND WARMTH' },
+];
 
-function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdit'] }) {
-  if (row.kind === 'worked') return null;
+/** The tab and the units picked, kept while the page is open. */
+const memory: { tab: Group; units: Map<string, number> } = { tab: 'body', units: new Map() };
+
+type Box = { card: string; key: RowKey; start: string; text: string };
+type Say = (row: Row) => number;
+
+/** The mark on a row, or a tab, that is not as the universe made it. */
+function Mark({ on }: { on: boolean }) {
+  return (
+    <span className="inspect-mark text-accent-ink" data-inspect-mark={on ? '' : undefined}>
+      <span aria-hidden="true">{on ? '•' : ''}</span>
+      {on && <span className="sr-only">CHANGED </span>}
+    </span>
+  );
+}
+
+function RowControl({ row, reads, onEdit }: { row: Row; reads: string; onEdit: InspectCardProps['onEdit'] }) {
+  if (row.kind === 'worked') return <span className="inspect-control text-ink-quiet">{row.follows === undefined ? '' : 'FOLLOWS MASS'}</span>;
   if (row.kind === 'key') {
     // BODY EDITOR B9: one key that does one thing (`[ ROUND ORBIT ]`).
     const option = row.options?.[0];
-    if (option === undefined) return null;
+    if (option === undefined) return <span className="inspect-control" />;
     return (
-      <button type="button" className={PLATE} onClick={() => onEdit(row.key, option.value)} {...explain(row.tip, 'ON ITS RAILS, THE RAIL BECOMES THAT CIRCLE; A LOOSE BODY IS SET GOING ROUND')}>
-        [ {option.label} ]
-      </button>
+      <span className="inspect-control">
+        <button type="button" className={PLATE} onClick={() => onEdit(row.key, option.value)} {...explain(row.tip, 'ON ITS RAILS, THE RAIL BECOMES THAT CIRCLE; A LOOSE BODY IS SET GOING ROUND')}>
+          [ {option.label} ]
+        </button>
+      </span>
     );
   }
   if (row.kind === 'choice' || row.kind === 'switch') {
     return (
-      <span className="flex flex-wrap gap-1" role="group" aria-label={row.label}>
+      <span className="inspect-control inspect-choices" role="group" aria-label={row.label}>
         {(row.options ?? []).map((option, index) => {
           const on = index === row.value;
           return (
@@ -59,21 +92,21 @@ function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdi
   }
   if (row.kind === 'count') {
     return (
-      <span className="flex gap-1">
-        <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, row.value - 1)} {...explain('TAKES AWAY THE OUTERMOST MOON', row.tip)}>
+      <span className="inspect-control">
+        <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, row.value - 1)} aria-label="TAKE AWAY A MOON" {...explain('TAKES AWAY THE OUTERMOST MOON', row.tip)}>
           [ - MOON ]
         </button>
-        <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, row.value + 1)} {...explain('ADDS A MOON FURTHER OUT THAN THE REST', row.tip)}>
+        <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, row.value + 1)} aria-label="ADD A MOON" {...explain('ADDS A MOON FURTHER OUT THAN THE REST', row.tip)}>
           [ + MOON ]
         </button>
       </span>
     );
   }
-  // BODY EDITOR F2: MASS and SIZE slide by their logarithm and move a tenth a press (`edit-model.ts`, `Row.log`).
+  // BODY EDITOR F2: MASS, SIZE and DISTANCE slide by their logarithm and move a tenth a press (`edit-model.ts`, `Row.log`).
   const log = row.log === true;
   return (
-    <span className="flex items-center gap-1">
-      <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, nudged(row, -1))} {...explain(log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`, row.tip)}>
+    <span className="inspect-control">
+      <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, nudged(row, -1))} aria-label={`LOWER ${row.label}`} {...explain(log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`, row.tip)}>
         [ - ]
       </button>
       <input
@@ -83,55 +116,230 @@ function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdi
         step={log ? 1 : row.step}
         value={sliderAt(row)}
         aria-label={row.label}
-        aria-valuetext={`${row.text} ${row.unit}`.trim()}
+        aria-valuetext={reads}
         {...explain(`SETS ${row.label} BY SLIDING`, row.tip)}
         onChange={(event) => onEdit(row.key, sliderValue(row, Number(event.target.value)))}
         className="h-5 w-full min-w-0 flex-1 cursor-pointer accent-bubble"
       />
-      <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, nudged(row, 1))} {...explain(log ? `RAISES ${row.label} BY A TENTH` : `RAISES ${row.label} BY ONE STEP`, row.tip)}>
+      <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, nudged(row, 1))} aria-label={`RAISE ${row.label}`} {...explain(log ? `RAISES ${row.label} BY A TENTH` : `RAISES ${row.label} BY ONE STEP`, row.tip)}>
         [ + ]
       </button>
     </span>
   );
 }
 
-export default function InspectCard({ card, onEdit, onReset, onFollow, onClose }: InspectCardProps) {
+export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, onGrab, onDock, initialTab }: InspectCardProps) {
+  const [tab, setTab] = useState<Group>(initialTab ?? memory.tab);
+  // Bumped by a unit picked (the picks themselves are the page's memory).
+  const [, setPicks] = useState(0);
+  const [box, setBox] = useState<Box | null>(null);
+  const [word, setWord] = useState<{ card: string; text: string } | null>(null);
+  // The row whose number gets the keyboard back once its box shuts, and whether the box's word is already dealt with.
+  const back = useRef<RowKey | null>(null);
+  const done = useRef(false);
+  const root = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (box !== null || back.current === null) return;
+    root.current?.querySelector<HTMLElement>(`[data-inspect-row="${back.current}"] [data-inspect-number]`)?.focus();
+    back.current = null;
+  });
   if (card === null) return null;
+
+  const groups = TABS.filter((one) => card.rows.some((row) => row.group === one.group));
+  const open = groups.some((one) => one.group === tab) ? tab : (groups[0]?.group ?? 'body');
+  const rows = card.rows.filter((row) => row.group === open);
+  const unitKey = (row: Row): string => `${row.key}:${row.unit}`;
+  const unitAt: Say = (row) => memory.units.get(unitKey(row)) ?? 0;
+
+  const nextUnit = (row: Row) => {
+    memory.units.set(unitKey(row), (unitAt(row) + 1) % (row.units?.length ?? 1));
+    setBox(null);
+    setPicks((n) => n + 1);
+  };
+  const type = (row: Row) => {
+    const { text } = readRow(row, unitAt(row));
+    const start = text.replace(/,/g, '');
+    done.current = false;
+    setWord(null);
+    setBox({ card: card.id, key: row.key, start, text: start });
+  };
+  /** The box's words taken: the value sent (only when it is another number), and a word when it was held or refused. */
+  const commit = (row: Row, text: string) => {
+    const typed = readTyped(text, row, unitAt(row));
+    if (typed.value !== undefined && Math.abs(typed.value - row.value) > 1e-9 * Math.abs(row.value)) onEdit(row.key, typed.value);
+    setWord(typed.why === undefined ? null : { card: card.id, text: `${row.label}: ${typed.why}` });
+  };
+  /** Shuts the box: `keep` takes its words (left as they were: nothing to take), `refocus` gives the number the keyboard. */
+  const shut = (row: Row, keep: boolean, refocus: boolean) => {
+    if (done.current || box === null) return;
+    done.current = true;
+    if (keep && box.text !== box.start) commit(row, box.text);
+    if (refocus) back.current = row.key;
+    setBox(null);
+  };
+
   return (
-    <section className="inspect-card frame w-80 max-w-full bg-paper p-1.5 text-label text-ink" aria-label={`${card.name}: its numbers`} data-inspect-card={card.id}>
-      <div className={`${TITLE_BAR} flex items-center justify-between gap-1`}>
-        <span>{card.name}</span>
+    <section ref={root} className="inspect-card frame max-w-full bg-paper p-1.5 text-label text-ink" aria-label={`${card.name}: its numbers`} data-inspect-card={card.id}>
+      <div
+        className={`${TITLE_BAR}${onGrab === undefined ? '' : ' inspect-grab'}`}
+        data-inspect-title=""
+        onPointerDown={onGrab}
+        onDoubleClick={onDock}
+        {...(onGrab === undefined ? {} : explain('DRAG TO MOVE THE CARD', 'TWO PRESSES PUT IT BACK AT THE RIGHT EDGE'))}
+      >
+        {card.name}
+      </div>
+      <div className="text-ink-quiet" data-inspect-line="">
+        {card.line}
+      </div>
+      <div className="flex flex-wrap gap-1" data-inspect-keys="">
+        {onFollow !== undefined && card.gone !== true && (
+          <button type="button" className={PLATE} onClick={onFollow} {...explain('THE CAMERA FOLLOWS THIS BODY', 'IT KEEPS IT IN THE MIDDLE AS IT MOVES')}>
+            [ FOLLOW ]
+          </button>
+        )}
+        {card.lone !== true && (
+          <button type="button" className={PLATE} onClick={() => { setWord(null); onReset(); }} {...explain('PUTS EVERY BODY BACK ON ITS RAILS', 'EVERY EDIT IN THIS SYSTEM IS UNDONE, ADDED BODIES GO')}>
+            [ RESET ]
+          </button>
+        )}
         {onClose !== undefined && (
           <button type="button" className={PLATE} onClick={onClose} {...explain('PUTS THIS CARD AWAY', 'THE BODY STAYS AS YOU LEFT IT')}>
             [ CLOSE ]
           </button>
         )}
       </div>
-      <div data-inspect-line="">{card.line}</div>
-      <ul className="mt-1">
-        {card.rows.map((row) => (
-          <li key={row.key} className="rule-pixel py-0.5" data-inspect-row={row.key}>
-            <div className="flex justify-between gap-1" title={row.tip}>
-              <span>{row.label}</span>
-              <span className="text-accent-ink">
-                {row.text}
-                {row.unit === '' ? '' : ` ${row.unit}`}
+      {groups.length > 1 && (
+        <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label="CARD PAGES">
+          {groups.map((one) => (
+            <button
+              key={one.group}
+              type="button"
+              aria-pressed={one.group === open}
+              className={one.group === open ? PLATE_PRESSED : PLATE}
+              data-inspect-tab={one.group}
+              onClick={() => {
+                memory.tab = one.group;
+                setTab(one.group);
+                setBox(null);
+              }}
+              {...explain(`SHOWS THE ${one.label} PAGE`, one.what)}
+            >
+              [ {one.label}
+              <span aria-hidden="true" className={card.rows.some((row) => row.group === one.group && row.changed) ? '' : 'invisible'}>
+                {' •'}
               </span>
-            </div>
-            <RowControl row={row} onEdit={onEdit} />
-          </li>
-        ))}
+              {card.rows.some((row) => row.group === one.group && row.changed) && <span className="sr-only"> CHANGED</span>} ]
+            </button>
+          ))}
+        </div>
+      )}
+      <ul className="mt-1">
+        {rows.map((row) => {
+          const { text, unit } = readRow(row, unitAt(row));
+          const numbered = row.kind === 'range' || row.kind === 'count' || row.kind === 'worked' || row.kind === 'key';
+          const typing = box !== null && box.card === card.id && box.key === row.key;
+          return (
+            <li key={row.key} className={`inspect-row rule-pixel py-0.5${row.held === true ? ' text-ink-quiet' : ''}`} data-inspect-row={row.key} data-inspect-kind={row.kind}>
+              <span className="inspect-name" title={row.tip}>
+                <Mark on={row.changed === true} />
+                <span>{row.label}</span>
+              </span>
+              <RowControl row={row} reads={`${text} ${unit?.word ?? row.unit}`.trim()} onEdit={onEdit} />
+              {numbered && (
+                <span className="inspect-number">
+                  {typing ? (
+                    <input
+                      type="text"
+                      autoFocus
+                      data-inspect-box=""
+                      data-keeps-escape=""
+                      value={box.text}
+                      aria-label={`TYPE ${row.label}`}
+                      {...explain(`TYPE ${row.label}: A NUMBER, A SUM (*2, /3, +1) OR A UNIT`, 'ENTER SETS IT, ESC LEAVES IT AS IT WAS')}
+                      onFocus={(event) => event.currentTarget.select()}
+                      onChange={(event) => setBox({ ...box, text: event.target.value })}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          shut(row, true, true);
+                        } else if (event.key === 'Escape') {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          shut(row, false, true);
+                        }
+                      }}
+                      onBlur={(event) => {
+                        // ESC is taken by the card's mount, which marks the box before taking the keyboard from it.
+                        const cancelled = event.currentTarget.dataset.cancel !== undefined;
+                        shut(row, !cancelled, cancelled);
+                      }}
+                      className="inspect-box bg-paper text-accent-ink outline-2 outline-offset-1 outline-focus-ring outline-dotted"
+                    />
+                  ) : row.kind === 'range' || row.kind === 'count' ? (
+                    <button type="button" className="key hit inspect-value cursor-text" data-inspect-number="" aria-label={`${row.label} ${text} ${unit?.word ?? row.unit}, type a number`} onClick={() => type(row)} {...explain(`TYPES A NUMBER INTO ${row.label}`, 'A NUMBER, A SUM (*2, /3, +1) OR A UNIT (300 EARTHS)')}>
+                      {text}
+                    </button>
+                  ) : (
+                    <span className="text-ink-quiet" data-inspect-number="">
+                      {text}
+                    </span>
+                  )}
+                </span>
+              )}
+              {numbered && (
+                <span className="inspect-unit">
+                  {unit !== null && (row.units?.length ?? 0) > 1 ? (
+                    <button type="button" className="key hit inspect-value cursor-pointer" data-inspect-unit="" aria-label={`${unit.word}, change the unit of ${row.label}`} onClick={() => nextUnit(row)} {...explain(`SHOWS ${row.label} IN ANOTHER UNIT`, unit.what, 'THE NUMBER CHANGES, THE BODY DOES NOT')}>
+                      {unit.word}
+                    </button>
+                  ) : (
+                    <span className="text-ink-quiet">{unit?.word ?? row.unit}</span>
+                  )}
+                </span>
+              )}
+              {row.held !== undefined && (
+                <span className="inspect-hold">
+                  <button
+                    type="button"
+                    aria-pressed={row.held}
+                    className={row.held ? PLATE_PRESSED : PLATE}
+                    data-inspect-hold=""
+                    aria-label={`HOLD ${row.label}`}
+                    onClick={() => onEdit('hold', row.key)}
+                    {...explain(`HOLDS ${row.label} WHEN MASS CHANGES`, row.key === 'radius' ? 'A HEAVIER BODY STAYS THE SAME SIZE AND GETS DENSER' : 'A HEAVIER BODY SWELLS AND STAYS AS DENSE')}
+                  >
+                    [ HOLD ]
+                  </button>
+                </span>
+              )}
+              <span className="inspect-made">
+                {row.asMade === true && (
+                  <button
+                    type="button"
+                    className={PLATE}
+                    data-inspect-as-made=""
+                    aria-label={`${row.label} AS MADE`}
+                    onClick={(event) => {
+                      event.currentTarget.closest('[data-inspect-row]')?.querySelector<HTMLElement>('input[type="range"], [aria-pressed="true"], button[data-inspect-number]')?.focus();
+                      setWord(null);
+                      onEdit(row.key, AS_MADE);
+                    }}
+                    {...explain(`PUTS ${row.label} BACK AS THE UNIVERSE MADE IT`, row.key === 'speed' || row.key === 'heading' || row.key === 'climb' ? 'ITS WHOLE ORBIT GOES BACK AS MADE' : row.tip)}
+                  >
+                    [ AS MADE ]
+                  </button>
+                )}
+              </span>
+            </li>
+          );
+        })}
       </ul>
-      <div className="mt-1 flex flex-wrap gap-1">
-        {onFollow !== undefined && (
-          <button type="button" className={PLATE} onClick={onFollow} {...explain('THE CAMERA FOLLOWS THIS BODY', 'IT KEEPS IT IN THE MIDDLE AS IT MOVES')}>
-            [ FOLLOW ]
-          </button>
-        )}
-        <button type="button" className={PLATE} onClick={onReset} {...explain('PUTS EVERY BODY BACK ON ITS RAILS', 'EVERY EDIT IN THIS SYSTEM IS UNDONE, ADDED BODIES GO')}>
-          [ RESET ]
-        </button>
-      </div>
+      {card.gone !== true && (
+        <div className="inspect-word" role="status" data-inspect-word="">
+          {word !== null && word.card === card.id && <span className="w-fit bg-bubble-pale px-1 text-ink-bar">{word.text}</span>}
+        </div>
+      )}
     </section>
   );
 }
