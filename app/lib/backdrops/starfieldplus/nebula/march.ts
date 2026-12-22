@@ -13,7 +13,7 @@
  */
 import { kelvinOf } from '../../cyclical/variety';
 import { nothing, strips, type Stuff } from '../../seeing/matter';
-import { coldOf, crags, many, sample, type Volume } from './volume';
+import { coldOf, CUBE, LEAST_GAS, many, noise, sample, type Volume } from './volume';
 
 /** The most slabs a line is told in. */
 export const SLABS = 14;
@@ -41,9 +41,91 @@ const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-/** The front's own grain at a place: folds and creases at every size, a sixth of the block down to a hundredth. */
-const grainAt = (kind: Volume['kind'], x: number, y: number, z: number, layers: number): number =>
-  kind === 'planetary' || kind === 'remnant' ? many(x * 8 + 3, y * 8 + 7, z * 8 + 1, layers) - 0.5 : crags(x * 6 + 3, y * 6 + 7, z * 6 + 1, layers) - 0.55;
+/* The front's own grain in a cloud: folds and creases at every size (a creased noise laid over itself, each layer 2.17 times finer and 0.6 as
+ * strong as the last), a sixth of the block down to a hundredth. It is the same in every cloud, so its three broadest layers are kept in a
+ * table, made once, and only the finest are worked out where they are asked for. */
+const FIRST = 6;
+const FINER = 2.17;
+const LESS = 0.6;
+const KEPT = 3;
+const GRAIN_SIDE = 128;
+let broad: Uint8Array | null = null;
+/** The sum of the layers' weights up to `layers`. */
+const weighs = (layers: number): number => (1 - LESS ** layers) / (1 - LESS);
+/** Where each layer from `KEPT` on looks in the noise, from a place in the block: a turn and a step (nine numbers and three a layer), and how strong it is. */
+const deeper = (() => {
+  // (Of a place x: layer 0 looks at 6x + (3, 7, 1); each next at 2.17 T x + t.)
+  let m = [FIRST, 0, 0, 0, FIRST, 0, 0, 0, FIRST];
+  let t = [3, 7, 1];
+  const turn = [0.36, 0.48, -0.8, -0.8, 0.6, 0, 0.48, 0.64, 0.6].map((q) => q * FINER);
+  const step = [7.9, 13.3, 3.1];
+  const made: { m: number[]; t: number[]; weight: number }[] = [];
+  for (let layer = 0; layer < 6; layer += 1) {
+    made.push({ m, t, weight: LESS ** layer });
+    const was = m;
+    const at = t;
+    m = [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => turn[r * 3] * was[c] + turn[r * 3 + 1] * was[3 + c] + turn[r * 3 + 2] * was[6 + c]));
+    t = [0, 1, 2].map((r) => turn[r * 3] * at[0] + turn[r * 3 + 1] * at[1] + turn[r * 3 + 2] * at[2] + step[r]);
+  }
+  return made;
+})();
+const layerAt = (n: number, x: number, y: number, z: number): number => {
+  const { m, t } = deeper[n];
+  const v = noise(m[0] * x + m[1] * y + m[2] * z + t[0], m[3] * x + m[4] * y + m[5] * z + t[1], m[6] * x + m[7] * y + m[8] * z + t[2]);
+  return deeper[n].weight * (n === 0 ? v : 1 - Math.abs(2 * v - 1));
+};
+/** The table made (a tenth of a second, once: the helper makes it before it is needed). */
+export function grainTable(): Uint8Array {
+  if (broad !== null) return broad;
+  const n = GRAIN_SIDE;
+  const made = new Uint8Array(n ** 3);
+  for (let k = 0, at = 0; k < n; k += 1) for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1, at += 1) {
+    const [x, y, z] = [(i / (n - 1)) * 2 - 1, (j / (n - 1)) * 2 - 1, (k / (n - 1)) * 2 - 1];
+    made[at] = Math.round((255 * (layerAt(0, x, y, z) + layerAt(1, x, y, z) + layerAt(2, x, y, z))) / weighs(KEPT));
+  }
+  return (broad = made);
+}
+const GRAIN_BY = weighs(KEPT) / 255;
+function broadAt(x: number, y: number, z: number): number {
+  const t = broad ?? grainTable();
+  const n = GRAIN_SIDE;
+  const most = n - 1.001;
+  const gx = Math.max(0, Math.min(most, (x + 1) * 0.5 * (n - 1)));
+  const gy = Math.max(0, Math.min(most, (y + 1) * 0.5 * (n - 1)));
+  const gz = Math.max(0, Math.min(most, (z + 1) * 0.5 * (n - 1)));
+  const [ix, iy, iz] = [gx | 0, gy | 0, gz | 0];
+  const [fx, fy, fz] = [gx - ix, gy - iy, gz - iz];
+  const o = (iz * n + iy) * n + ix;
+  const p = o + n * n;
+  const a = t[o] + (t[o + 1] - t[o]) * fx;
+  const b = t[o + n] + (t[o + n + 1] - t[o + n]) * fx;
+  const c = t[p] + (t[p + 1] - t[p]) * fx;
+  const d = t[p + n] + (t[p + n + 1] - t[p + n]) * fx;
+  const e = a + (b - a) * fy;
+  return (e + (c + (d - c) * fy - e) * fz) * GRAIN_BY;
+}
+/** The grain at a place, `layers` of it. */
+function grainAt(kind: Volume['kind'], x: number, y: number, z: number, layers: number): number {
+  if (kind === 'planetary' || kind === 'remnant') return many(x * 8 + 3, y * 8 + 7, z * 8 + 1, layers) - 0.5;
+  let sum = broadAt(x, y, z);
+  for (let n = KEPT; n < layers; n += 1) sum += layerAt(n, x, y, z);
+  return sum / weighs(layers) - 0.55;
+}
+
+/** What of a volume's suns a look asks at every step, worked out once: where each burning one is, and how much gas it strips. */
+type Burning = { x: number; y: number; z: number; much: number; hard: number };
+let burning: Burning[] = [];
+let burnt: { v: Volume | null; on: readonly boolean[] | null } = { v: null, on: null };
+function burningOf(v: Volume, on: readonly boolean[]): Burning[] {
+  if (burnt.v === v && burnt.on === on) return burning;
+  burnt = { v, on };
+  burning = [];
+  v.lamps.forEach((m, k) => {
+    const strip = on[k] ? strips(v.kind === 'planetary' ? 14080 : kelvinOf(m.heat) + 700) : 0;
+    if (strip > 0) burning.push({ x: m.x, y: m.y, z: m.z, much: m.power * strip, hard: m.power * strip * strip });
+  });
+  return burning;
+}
 
 /**
  * Looks from (ox, oy, oz) along the unit way (dx, dy, dz), all in the block's own places; `on`: which of its lamps burn; `aside`:
@@ -60,8 +142,12 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const from = Math.max(0, -b - half);
   const to = -b + half;
   if (to <= from) return out;
-  const { n, gas, front, lit, age, dust, kind, lamps } = v;
+  const { n, gas, front, lit, m: side, age, dust, kind, bare, cubes } = v;
+  const suns = burningOf(v, on);
   const ds = 2 / LOOK.steps;
+  // (Little cubes across the block, a step.)
+  const wide = n / CUBE / 2;
+  const strides = (CUBE * 2) / n / ds;
   const blast = kind === 'remnant';
   const ember = kind === 'planetary';
   const inside = c < 0;
@@ -91,8 +177,14 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     const y = oy + dy * s;
     const z = oz + dz * s;
     const g = sample(gas, n, x, y, z);
-    if (g < 0.004) {
+    if (g < LEAST_GAS) {
       before = -1;
+      // (Nothing here: on, in whole steps, to where there might be something.)
+      const [cx, cy, cz] = [((x + 1) * wide) | 0, ((y + 1) * wide) | 0, ((z + 1) * wide) | 0];
+      if (cx >= 0 && cy >= 0 && cz >= 0 && cx < cubes && cy < cubes && cz < cubes) {
+        const off = bare[(cz * cubes + cy) * cubes + cx];
+        if (off > 1) s += ds * Math.floor((off - 1) * strides);
+      }
       continue;
     }
     const fine = grainAt(kind, x, y, z, 4);
@@ -117,13 +209,12 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     const thick = Math.max(0, g * (1 + 1.9 * fine)) * (inside ? smooth(0.03, 0.16, s) : 1);
     if (cold < 1) {
       let [near, hard] = [0, 0];
-      for (let k = 0; k < lamps.length; k += 1) {
-        const m = lamps[k];
-        const strip = on[k] ? strips(ember ? 14080 : kelvinOf(m.heat) + 700) : 0;
-        if (strip <= 0) continue;
+      for (let k = 0; k < suns.length; k += 1) {
+        const m = suns[k];
         const r2 = (x - m.x) ** 2 + (y - m.y) ** 2 + (z - m.z) ** 2;
-        near += (m.power * strip) / (r2 + 0.05);
-        hard += m.power * strip * strip * Math.exp(-r2 / 0.16);
+        near += m.much / (r2 + 0.05);
+        // (Past half the block that is a hundredth, and past all of it nothing.)
+        if (r2 < 1) hard += m.hard * Math.exp(-r2 / 0.16);
       }
       if (near > 0 && ember) {
         // (Its fast thin wind has swept the middle clear: what glows is the shell between, oxygen inside, sulphur at the rim.)
@@ -151,7 +242,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     before = f;
     const stops = (thick * cold * (ember ? 0.05 : dust) * ds) / 0.921;
     if (stops > 0) {
-      const shine = light2(lit, n, x, y, z);
+      const shine = light2(lit, side, x, y, z);
       sDust += stops;
       sLit += stops * shine * LOOK.light;
       sBy += stops * shine * LOOK.light * shineBy;
@@ -175,14 +266,11 @@ function skinAt(v: Volume, on: readonly boolean[], x: number, y: number, z: numb
   const long = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
   [ax, ay, az] = [ax / long, ay / long, az / long];
   let sum = 0;
-  for (let k = 0; k < v.lamps.length; k += 1) {
-    const m = v.lamps[k];
-    const strip = on[k] ? strips(v.kind === 'planetary' ? 14080 : kelvinOf(m.heat) + 700) : 0;
-    if (strip <= 0) continue;
+  for (const m of burningOf(v, on)) {
     const [tx, ty, tz] = [m.x - x, m.y - y, m.z - z];
     const r2 = tx * tx + ty * ty + tz * tz;
     const faces = Math.max(0, (ax * tx + ay * ty + az * tz) / Math.sqrt(r2 + 1e-9));
-    sum += (0.03 + 1.2 * faces * faces) * Math.min(1.7, (0.3 * m.power * strip) / (r2 + 0.05));
+    sum += (0.03 + 1.2 * faces * faces) * Math.min(1.7, (0.3 * m.much) / (r2 + 0.05));
   }
   // (It is thin and clear: seen edge on there is more of it on the line, so ridges burn and broad faces are dim.)
   const edge = Math.min(4, 0.4 / (Math.abs(ax * dx + ay * dy + az * dz) + 0.06));

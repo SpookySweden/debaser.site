@@ -35,12 +35,16 @@ export type Volume = {
   readonly front: Float32Array;
   readonly straight: Float32Array;
   readonly lamps: readonly Lamp[];
-  /** The starlight that arrives at `age`, and the same times how hot its suns are in kelvin (two numbers a sample), and the age it was worked out for (-1: none yet). */
+  /** The starlight that arrives at `age`, and the same times how hot its suns are in kelvin (two numbers a sample, `m` samples a side: light changes slowly from place to place), and the age it was worked out for (-1: none yet). */
+  readonly m: number;
   readonly lit: Float32Array;
   age: number;
   /** How much the dust in it stops: what a line through gas of 1, half the block long, dims by (as a power of e). */
   readonly dust: number;
   readonly seed: number;
+  /** Where there is nothing: for every little cube of `CUBE` samples a side, how many cubes off the nearest gas is (0: here), so a look strides over the empty parts. */
+  readonly bare: Uint8Array;
+  readonly cubes: number;
 };
 
 /** How fast the front eats sideways, out of the light, against straight on. */
@@ -105,6 +109,37 @@ export function crags(x: number, y: number, z: number, layers: number): number {
 /** The samples a side: how fine a nebula is worked out. */
 export const VOLUME_SIDE = 96;
 
+/** The light is kept at this share of those samples a side. */
+const LIGHT_SIDE = 2 / 3;
+/** Samples a side of the little cubes that say where there is nothing. */
+export const CUBE = 4;
+/** The least gas a look sees. */
+export const LEAST_GAS = 0.004;
+
+/** How far, in little cubes, each is from the nearest that has gas in it (or touching it). */
+function bareOf(gas: Float32Array, n: number, cubes: number): Uint8Array {
+  const far = new Uint8Array(cubes ** 3).fill(255);
+  for (let k = 0, at = 0; k < n; k += 1) {
+    for (let j = 0; j < n; j += 1) {
+      for (let i = 0; i < n; i += 1, at += 1) {
+        if (gas[at] < LEAST_GAS) continue;
+        // (Between two samples it is somewhere between them: so a sample speaks for the cubes it touches.)
+        for (let c = Math.max(0, (k - 1) >> 2); c <= Math.min(cubes - 1, (k + 1) >> 2); c += 1) for (let b = Math.max(0, (j - 1) >> 2); b <= Math.min(cubes - 1, (j + 1) >> 2); b += 1) for (let a = Math.max(0, (i - 1) >> 2); a <= Math.min(cubes - 1, (i + 1) >> 2); a += 1) far[(c * cubes + b) * cubes + a] = 0;
+      }
+    }
+  }
+  for (let ring = 0; ring < 12; ring += 1) {
+    for (let c = 0, at = 0; c < cubes; c += 1) for (let b = 0; b < cubes; b += 1) for (let a = 0; a < cubes; a += 1, at += 1) {
+      if (far[at] !== ring) continue;
+      for (let z = Math.max(0, c - 1); z <= Math.min(cubes - 1, c + 1); z += 1) for (let y = Math.max(0, b - 1); y <= Math.min(cubes - 1, b + 1); y += 1) for (let x = Math.max(0, a - 1); x <= Math.min(cubes - 1, a + 1); x += 1) {
+        const to = (z * cubes + y) * cubes + x;
+        if (far[to] > ring + 1) far[to] = ring + 1;
+      }
+    }
+  }
+  return far;
+}
+
 /** The place of sample `i` along a side, -1 to 1. */
 const placeOf = (i: number, n: number): number => ((i + 0.5) / n) * 2 - 1;
 
@@ -130,6 +165,80 @@ export function sample(field: Float32Array, n: number, x: number, y: number, z: 
   return e + (c + (d - c) * fy - e) * fz;
 }
 
+/* ------------------------------------------------------------------ out from a sun */
+
+let rays = new Float32Array(0);
+/**
+ * What lies between a sun and every place: `field` (its `n` samples a side, and `floor` more everywhere) added up along straight lines out
+ * from it, times the square of how far out (`spread`) or not. Every place on one line shares that line's sum, so it is worked out once for
+ * a fan of lines (six faces of a cube round the sun), and each place reads it between the four lines nearest it. `each` gets every
+ * sample of a block of `side` samples a side.
+ */
+function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floor: number, spread: boolean, each: (at: number, sum: number, r2: number) => void): Generator<void, void, void> {
+  const wide = Math.max(24, Math.round(n * 0.75)) + 1;
+  const step = 2.4 / n;
+  // (Past the ball the gas is in there is only the floor: added straight on.)
+  const far = Math.hypot(from.x, from.y, from.z) + 1;
+  const deep = Math.ceil(far / step) + 1;
+  if (rays.length < 6 * wide * wide * deep) rays = new Float32Array(6 * wide * wide * deep);
+  for (let face = 0, at = 0; face < 6; face += 1) {
+    const axis = face >> 1;
+    const way = (face & 1) === 0 ? 1 : -1;
+    for (let q = 0; q < wide; q += 1) {
+      const b = (q / (wide - 1)) * 2 - 1;
+      for (let p = 0; p < wide; p += 1) {
+        const a = (p / (wide - 1)) * 2 - 1;
+        const long = 1 / Math.sqrt(1 + a * a + b * b);
+        const dx = (axis === 0 ? way : a) * long;
+        const dy = (axis === 1 ? way : axis === 0 ? a : b) * long;
+        const dz = (axis === 2 ? way : b) * long;
+        let sum = 0;
+        rays[at] = 0;
+        at += 1;
+        for (let k = 1; k < deep; k += 1, at += 1) {
+          const r = (k - 0.5) * step;
+          sum += (sample(field, n, from.x + dx * r, from.y + dy * r, from.z + dz * r) + floor) * (spread ? r * r : 1) * step;
+          rays[at] = sum;
+        }
+      }
+      if ((q & 7) === 7) yield;
+    }
+  }
+  const half = (wide - 1) / 2;
+  for (let k = 0, at = 0; k < side; k += 1) {
+    const dz = placeOf(k, side) - from.z;
+    const az = Math.abs(dz);
+    for (let j = 0; j < side; j += 1) {
+      const dy = placeOf(j, side) - from.y;
+      const ay = Math.abs(dy);
+      for (let i = 0; i < side; i += 1, at += 1) {
+        const dx = placeOf(i, side) - from.x;
+        const ax = Math.abs(dx);
+        let [face, a, b, most] = [0, 0, 0, ax];
+        if (ax >= ay && ax >= az) [face, a, b] = [dx >= 0 ? 0 : 1, dy, dz];
+        else if (ay >= az) [face, a, b, most] = [dy >= 0 ? 2 : 3, dx, dz, ay];
+        else [face, a, b, most] = [dz >= 0 ? 4 : 5, dx, dy, az];
+        const r2 = dx * dx + dy * dy + dz * dz;
+        if (most < 1e-9) {
+          each(at, 0, r2);
+          continue;
+        }
+        const gp = Math.min(wide - 1.001, (a / most + 1) * half);
+        const gq = Math.min(wide - 1.001, (b / most + 1) * half);
+        const gr = Math.min(deep - 1.001, Math.sqrt(r2) / step);
+        const [ip, iq, ir] = [gp | 0, gq | 0, gr | 0];
+        const [fp, fq, fr] = [gp - ip, gq - iq, gr - ir];
+        const o = ((face * wide + iq) * wide + ip) * deep + ir;
+        const down = wide * deep;
+        const near = (rays[o] * (1 - fp) + rays[o + deep] * fp) * (1 - fq) + (rays[o + down] * (1 - fp) + rays[o + down + deep] * fp) * fq;
+        const next = (rays[o + 1] * (1 - fp) + rays[o + deep + 1] * fp) * (1 - fq) + (rays[o + down + 1] * (1 - fp) + rays[o + down + deep + 1] * fp) * fq;
+        each(at, near + (next - near) * fr, r2);
+      }
+    }
+    if ((k & 7) === 7) yield;
+  }
+}
+
 /* ------------------------------------------------------------------ 2. the front */
 
 /**
@@ -151,32 +260,11 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
   const straight = new Float32Array(all);
   if (makers.length > 0) {
     const step = 2 / n;
-    for (let k = 0, at = 0; k < n; k += 1) {
-      const z = placeOf(k, n);
-      for (let j = 0; j < n; j += 1) {
-        const y = placeOf(j, n);
-        for (let i = 0; i < n; i += 1, at += 1) {
-          const x = placeOf(i, n);
-          // Each eats its own way; together they are as fast as all of them.
-          let speed = 0;
-          for (const m of makers) {
-            const [dx, dy, dz] = [x - m.x, y - m.y, z - m.z];
-            const r = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            const steps = Math.max(1, Math.ceil(r / step));
-            const dr = r / steps;
-            let work = 0;
-            for (let s = 0; s < steps; s += 1) {
-              const q = (s + 0.5) / steps;
-              const rs = q * r;
-              work += (sample(gas, n, m.x + dx * q, m.y + dy * q, m.z + dz * q) + 0.004) * rs * rs * dr;
-            }
-            speed += m.power / Math.max(1e-9, work);
-          }
-          front[at] = 1 / speed;
-        }
-        if ((j & 3) === 3) yield;
-      }
-    }
+    // Each eats its own way; together they are as fast as all of them.
+    const speed = new Float32Array(all);
+    for (const m of makers) yield* outFrom(m, gas, n, n, 0.004, true, (at, work) => { speed[at] += m.power / Math.max(1e-9, work); });
+    for (let at = 0; at < all; at += 1) front[at] = 1 / speed[at];
+    yield;
     const direct = front.slice();
     // From the sides: a place is reached from its neighbour a little later, by how much gas is in it (there and back through the block, twice).
     const near = [1, n, n * n];
@@ -207,17 +295,21 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
     }
     for (let at = 0; at < all; at += 1) straight[at] = Math.min(1, front[at] / direct[at]);
     // As the share of its gas gone by then: so an age means the same in every cloud.
-    const order = Uint32Array.from({ length: all }, (_, at) => at).sort((a, b) => front[a] - front[b]);
-    yield;
+    const by = new Uint32Array(front.buffer);
+    const upTo = new Float64Array(1 << 17);
     let total = 0;
-    for (let at = 0; at < all; at += 1) total += gas[at];
-    let gone = 0;
-    for (const at of order) {
-      gone += gas[at];
-      front[at] = gone / total;
+    for (let at = 0; at < all; at += 1) {
+      upTo[by[at] >>> 14] += gas[at];
+      total += gas[at];
     }
+    let gone = 0;
+    for (let b = 0; b < upTo.length; b += 1) upTo[b] = gone += upTo[b];
+    // (A number's own bits, taken as a whole number, stand in the same order as the numbers: so no sorting. `>>> 14`: told apart to a five-hundredth.)
+    for (let at = 0; at < all; at += 1) front[at] = upTo[by[at] >>> 14] / total;
   } else front.fill(2);
-  return { kind, n, gas, front, straight, lamps, lit: new Float32Array(all * 2), age: -1, dust, seed };
+  const m = Math.max(16, Math.round(n * LIGHT_SIDE));
+  const cubes = Math.ceil(n / CUBE);
+  return { kind, n, gas, front, straight, lamps, m, lit: new Float32Array(m ** 3 * 2), age: -1, dust, seed, bare: bareOf(gas, n, cubes), cubes };
 }
 
 /* ------------------------------------------------------------------ 3. the light */
@@ -230,41 +322,25 @@ export const coldOf = (front: number, age: number): number => {
 
 /** Carries each sun's light through what is left at `age`. `on(k)`: whether lamp k burns. */
 export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean = () => true): Generator<void, void, void> {
-  const { n, gas, front, lit, lamps, dust } = v;
-  const step = 2 / n;
-  lit.fill(0);
+  const { n, m, gas, front, lit, lamps, dust } = v;
   // (The dust left, made once: read along every line.)
-  const left = new Float32Array(gas.length);
-  for (let at = 0; at < left.length; at += 1) left[at] = gas[at] * coldOf(front[at], age);
+  if (left.length !== gas.length) left = new Float32Array(gas.length);
+  for (let at = 0; at < left.length; at += 1) left[at] = gas[at] < LEAST_GAS ? gas[at] : gas[at] * coldOf(front[at], age);
+  lit.fill(0);
   yield;
   for (let l = 0; l < lamps.length; l += 1) {
     if (!on(l)) continue;
-    const m = lamps[l];
-    const kelvin = kelvinOf(m.heat);
-    for (let k = 0, at = 0; k < n; k += 1) {
-      const z = placeOf(k, n);
-      for (let j = 0; j < n; j += 1) {
-        const y = placeOf(j, n);
-        for (let i = 0; i < n; i += 1, at += 1) {
-          const [dx, dy, dz] = [placeOf(i, n) - m.x, y - m.y, z - m.z];
-          const r2 = dx * dx + dy * dy + dz * dz;
-          const r = Math.sqrt(r2);
-          const steps = Math.max(1, Math.ceil(r / (step * 1.5)));
-          let deep = 0;
-          for (let s = 0; s < steps && deep < 9; s += 1) {
-            const q = (s + 0.5) / steps;
-            deep += (sample(left, n, m.x + dx * q, m.y + dy * q, m.z + dz * q) * r * dust) / steps;
-          }
-          const arrives = m.power / (r2 + 0.06);
-          lit[at * 2] += arrives * Math.exp(-deep);
-          lit[at * 2 + 1] += arrives * Math.exp(-deep) * kelvin;
-        }
-        if ((j & 3) === 3) yield;
-      }
-    }
+    const kelvin = kelvinOf(lamps[l].heat);
+    const { power } = lamps[l];
+    yield* outFrom(lamps[l], left, n, m, 0, false, (at, sum, r2) => {
+      const arrives = (power / (r2 + 0.06)) * Math.exp(-Math.min(9, sum * dust));
+      lit[at * 2] += arrives;
+      lit[at * 2 + 1] += arrives * kelvin;
+    });
   }
   v.age = age;
 }
+let left = new Float32Array(0);
 
 /** All of a maker's work at once (the checks and the pictures; the site spreads it). */
 export function finish<T>(work: Generator<void, T, void>): T {
