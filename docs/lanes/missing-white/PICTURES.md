@@ -62,6 +62,10 @@ was and stays clearly darker. From orbit it has 0.82 or more. It eases from one 
 - The two heaviest views to time: a clear day over snow at 1.02 radii (the cell-by-cell ground at its widest), and the way down from 1.8 to 1.05 radii over a
   temperate world, where the snow's colours are worked out anew each frame (eighteen colours, nothing per cell).
 
+Proof of soft snow: on GitHub types, lint, tokens, build and 136 checks green (run 51130515439); check-starfieldplus-omega and check-cyclical-true-colour green on this
+machine, on `main` and here (both are on the stay-home list as red on `main`). Reviewed by two helpers: 0 must-fix left. NOT proved: speed (check-cyclical-dive,
+check-omega-rolls, check-starfieldplus-grand stay home), the live site, phones.
+
 # FOLLOW goes to an EYE world (his pick, film a)
 `9-follow-goes-to-an-eye-world.mp4`: 12 seconds of the real sky in a real browser, FOLLOW pressed for real at its sun, in an ordinary galaxy at the speed OMEGA opens
 at: the last two and a half seconds of the flight, then nearly one whole round (10 seconds) of the world. The eye stays in sight; the stars turn behind.
@@ -76,3 +80,7 @@ at: the last two and a half seconds of the flight, then nearly one whole round (
   sight 1% or less (the most stretched and steepest orbits).
 - The two heaviest views to time: an EYE world followed for a whole round from the distance FOLLOW comes to (the sky turns under every star each frame), and the same with
   the glow and the galaxy's middle in view. The new sums themselves are a handful a frame.
+
+Proof of FOLLOW: on GitHub types, lint, tokens, build and 137 checks green (run 51130515364); the same two stay-home checks green here. Reviewed by a fresh helper, which
+found one fault (come to on the dark side with TIME up), mended and claimed: 0 must-fix left. NOT proved: speed, the live site, phones. Small and left: EDIT setting a
+followed EYE world turning changes the view's turning in one frame, and so may TIME raised that high in the middle of the flight there.
