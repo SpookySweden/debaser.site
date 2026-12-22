@@ -70,8 +70,8 @@ const ASKED = 2;
 const REST = 3;
 /** A need from here on can't wait. */
 const AT_ONCE = 40;
-/** While the sky moves by less than so many cells a picture, its rows are gone over in so many turns. */
-const ROWS = { moved: 0.5, turns: 3 };
+/** While the sky moves by less than so many cells a picture, its rows are gone over in so many turns; past `flies`, half of them are. */
+const ROWS = { moved: 0.5, turns: 3, flies: 3 };
 /** Seconds a cloud out of sight keeps its picture. */
 const FORGET = 20;
 
@@ -313,7 +313,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   if (held.sheet.length !== w * h) held.sheet = new Int32Array(w * h);
   Object.assign(held, { wide: w, swing, was: { ...camera }, row: (held.row + 1) % ROWS.turns });
   const { sheet } = held;
-  const [first, every] = whole ? [0, 1] : [held.row, ROWS.turns];
+  // (And when it flies by, every other one, and the one under it is its double.)
+  const flies = whole && swing + slide > ROWS.flies && swing + slide < h;
+  const [first, every] = flies ? [0, 2] : whole ? [0, 1] : [held.row, ROWS.turns];
   for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
   for (const v of views) {
     for (const p of [v.shown, v.old]) for (const s of [p?.a, p?.b]) for (const t of s?.tiles ?? []) bytes += t.under.byteLength * 2;
@@ -325,6 +327,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     cells += layPair(sheet, w, h, from, v.shown, 0, between, first, every);
     if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, most, first, every);
   }
+  if (flies) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
   if (drawn > 0) putSheet(pixels, sheet);
   ask([...clouds.values()], round, thread, now);
   Object.assign(NEBULAE_SEEN, { clouds: clouds.size, drawn, cells, bytes, within: round.members.length, waited: [...clouds.values()].filter((c) => c.ahead && c.view.here && c.cells > SPECK && c.view.shown === null && !(round.shown?.a.names.includes(c.stood.name) ?? false)).length });
@@ -398,7 +401,9 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   if (p === null) return [ahead ? (round ? 300 : 1e5) : 1, 0];
   if (!ahead) return [0, 0];
   const { a } = p;
-  if (a.word !== wordOf(v, now) || v.out > OUT.rough) return [60, 0];
+  if (a.word !== wordOf(v, now)) return [60, 0];
+  // (While you fly it is stretched to where the cloud is, and a new one waits its turn; the moment you slow down it comes at once.)
+  if (v.out > OUT.rough) return [v.drift > OUT.rough ? 35 : 60, 0];
   // (From within: a part you have turned to that was only roughly looked at. While you still turn it can wait: it would be behind you again.)
   if (a.round && a.tiles.some((t) => t.w < a.dots * 0.6 && facing(t, now))) return [now.turning ? 22 : 40, 0];
   // (You have come to rest, and it is still the rough one made as you flew: a good one now.)
