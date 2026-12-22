@@ -45,9 +45,9 @@ export async function readBrought(): Promise<BroughtRead> {
 }
 
 /**
- * Told when what may steer suggestions changed: the key, a site rule, [ X ], ERASE or PAUSE, in this tab, or (all but a
- * PAUSE pressed where nothing was listening) in another. Whoever holds something learned reads it again. Nothing else
- * tells it: what is on screen is never reordered for a play noted or an import.
+ * Told when what may steer suggestions changed: the key, a site rule, [ X ], ERASE or PAUSE, in this tab or another
+ * (a PAUSE pressed elsewhere is seen when this tab is looked at again). Whoever holds something learned reads it again.
+ * Nothing else tells it: what is on screen is never reordered for a play noted or an import.
  */
 export function subscribeBroughtChanges(listener: () => void): () => void {
   let live = true;
@@ -69,10 +69,12 @@ export function subscribeBroughtChanges(listener: () => void): () => void {
     if (event.key === BROUGHT_CHANGED_KEY) listener();
   };
   window.addEventListener('storage', elsewhere);
+  window.addEventListener('focus', lookAtPause);
   return () => {
     live = false;
     offPlays();
     offVisits();
     window.removeEventListener('storage', elsewhere);
+    window.removeEventListener('focus', lookAtPause);
   };
 }

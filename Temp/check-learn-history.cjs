@@ -52,7 +52,8 @@ async function check(name, fn) {
 
 const store = new Map();
 let storageRefuses = false;
-const windowListeners = new Set();
+const windowListeners = new Map();
+const tell = (type, event) => windowListeners.forEach((of, listener) => of === type && listener(event));
 global.window = {
   localStorage: {
     getItem: (key) => {
@@ -62,7 +63,9 @@ global.window = {
     setItem: (key, value) => void store.set(key, String(value)),
     removeItem: (key) => void store.delete(key),
   },
-  addEventListener: (type, listener) => type === 'storage' && windowListeners.add(listener),
+  setTimeout: (run, ms) => setTimeout(run, ms),
+  clearTimeout: (timer) => clearTimeout(timer),
+  addEventListener: (type, listener) => windowListeners.set(listener, type),
   removeEventListener: (type, listener) => windowListeners.delete(listener),
 };
 
@@ -103,6 +106,128 @@ function site({ source = 'mock', db = null } = {}) {
     taste: of('app/lib/watch/up-next-taste.ts'),
     learned: of('app/lib/watch/up-next-learned.ts'),
     books: of('app/lib/watch/up-next-books.ts'),
+  };
+}
+
+/**
+ * MEDIA's two feed hooks, the real ones (`use-ranked-feed.ts` over `use-feed-signals.ts`), run in a stand-in for React with
+ * stand-ins for every read, counting how often the profile is made. `change()` is the key, PAUSE, a rule or [ X ].
+ */
+function rankedFeed() {
+  const cells = [];
+  let at = 0;
+  let dirty = false;
+  let queued = [];
+  const differs = (a, b) => a === undefined || b === undefined || a.length !== b.length || a.some((one, i) => !Object.is(one, b[i]));
+  const react = {
+    useState(first) {
+      const here = at++;
+      if (!(here in cells)) cells[here] = { value: typeof first === 'function' ? first() : first };
+      const cell = cells[here];
+      cell.set ??= (next) => {
+        const value = typeof next === 'function' ? next(cell.value) : next;
+        if (!Object.is(value, cell.value)) dirty = true;
+        cell.value = value;
+      };
+      return [cell.value, cell.set];
+    },
+    useMemo(make, deps) {
+      const here = at++;
+      if (!(here in cells) || differs(cells[here].deps, deps)) cells[here] = { deps, value: make() };
+      return cells[here].value;
+    },
+    useRef(first) {
+      const here = at++;
+      cells[here] ??= { current: first };
+      return cells[here];
+    },
+    useEffect(run, deps) {
+      const here = at++;
+      if (!(here in cells) || differs(cells[here].deps, deps)) {
+        const before = cells[here];
+        cells[here] = { deps };
+        queued.push(() => {
+          before?.clean?.();
+          cells[here].clean = run();
+        });
+      }
+    },
+    useSyncExternalStore: (subscribe, read) => read(),
+  };
+  const listeners = new Set();
+  let built = 0;
+  const item = { id: 'youtube:row00000001', platform: 'youtube', externalId: 'row00000001', kind: 'video', title: 'A row', creator: 'Someone', alsoOn: [] };
+  const list = async () => [];
+  const keptModules = new Map();
+  const signalsHooks = load(
+    'app/lib/web/use-feed-signals.ts',
+    {
+      react,
+      '../audio/repository': { getMusicRepository: () => ({ forYou: list }) },
+      '../history/visits/suggest': { subscribeBroughtChanges: (listener) => (listeners.add(listener), () => listeners.delete(listener)) },
+      '../kept/kept': { keptAccountOf: (user) => user ?? 'guest', keptSessionAccount: () => null, readKept: async () => null, writeKept: async () => false },
+      '../letters/repository': { getLettersRepository: () => ({ listOf: list, items: list }) },
+      '../recommendations/repository': { getRecommendationsRepository: () => ({ list, items: list }) },
+      '../supabase/client': { getSupabaseBrowserClient: () => null },
+      '../tag-station/presets': { getPresetStore: () => ({ list }), withPreset: (recipe) => recipe },
+      '../tag-station/recipe': { EMPTY_RECIPE: { must: [], any: [] } },
+      '../watch/repository': { WATCH_DATA_SOURCE: 'mock' },
+      '../watch/up-next-learned': { readLearned: async () => ({ lessons: [], seen: new Set(), follows: new Map() }) },
+      '../watch/up-next-taste': { feedLean: () => () => 0, thumbLessons: () => [] },
+      '../watch/up-next-thumbs': { readThumbs: list },
+      './recommendations': { getRecommendationStore: () => ({ feed: list, mine: list }) },
+      './paging': { MAX_PAGE_SIZE: 100 },
+      './repository': { getWebRepository: () => ({ listPool: async () => [item], itemWords: async () => new Map(), listItems: async () => ({ items: [], nextCursor: null }) }) },
+    },
+    keptModules,
+  );
+  const stable = { live: [], lanes: { discover: null, people: null }, browsed: { cards: null }, pages: [], hidden: new Set(), auth: { user: { id: 'me' }, status: 'signed-in' } };
+  const { useRankedFeed } = load(
+    'app/lib/web/use-ranked-feed.ts',
+    {
+      react,
+      './use-feed-signals': signalsHooks,
+      './use-brief': { useBrief: () => null },
+      './use-feed-lanes': { useFeedLanes: () => stable.lanes },
+      './use-live-lane': { useLiveLane: () => stable.live },
+      './feed-mix': { readingOpens: () => ({}) },
+      './feed-profile': { buildProfile: ({ learned }) => ((built += 1), { lean: learned?.lean }), strongestSpelled: () => [] },
+      './feed-rank': { BLOCK_SIZE: 12, rankFeed: ({ pool }) => pool.map((one) => ({ item: one, block: 0 })), rolesFor: () => [], sameKeyOf: (one) => one.id },
+      './curated-hidden': { useCuratedHidden: () => stable.hidden },
+      './passed-over': { noteFirstBlock: () => undefined, readResting: () => new Set() },
+      './first-pictures': { keepFirstPictures: async () => undefined },
+      './use-hidden-short': { hiddenShortNow: () => false },
+      './shorts-client': { shortsVersion: () => 0, subscribeShorts: () => () => undefined },
+      './feed-fold': { BROWSED_IN_ALL: 4, feedKeys: () => new Set(), foldFeed: (rows) => rows, linkKey: (link) => link, notInFeed: (cards) => cards },
+      './web-filters': { authorsOf: () => [] },
+      '../recommender/engine': { keyOf: (kind, ref) => `${kind}:${ref}` },
+      '../seeing/pages': { keptAddress: (one) => one },
+      '../seeing/pages-store': { keptPages: () => stable.pages, keptPagesOnServer: () => stable.pages, openKeptPagesOf: async () => undefined, subscribeToKeptPages: () => () => undefined },
+      '../../components/AuthProvider': { useAuth: () => stable.auth },
+      '../../components/use-browsed': { useBrowsed: () => stable.browsed },
+    },
+    keptModules,
+  );
+  const input = { on: true, hasRows: true, history: [], historyUsed: [], historyNow: Date.now(), taste: {}, savedTaste: {}, youtube: { items: [], signals: {} }, notForMe: new Set(), openedAt: Date.now(), focus: () => undefined };
+  let result;
+  return {
+    built: () => built,
+    result: () => result,
+    change: () => listeners.forEach((listener) => listener()),
+    /** Draws until nothing more changes, the reads answering between draws. */
+    async settle() {
+      for (let draws = 0; draws < 60; draws += 1) {
+        at = 0;
+        dirty = false;
+        result = useRankedFeed(input);
+        const run = queued;
+        queued = [];
+        run.forEach((effect) => effect());
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        if (!dirty) return;
+      }
+      throw new Error('the feed never stopped drawing again');
+    },
   };
 }
 
@@ -160,6 +285,13 @@ const reset = () => {
     const big = learn({ plays: [], brought: [...watched(900, 'new', 'Kiln', 'Lately', 5), ...watched(900, 'was', 'Loom', 'Long Ago', 360)], now: NOW });
     const { makers } = formatTaste(big.lessons, 'video');
     assert.ok(makers.lately > 2 * makers['long ago'], `${makers.lately} against ${makers['long ago']}: age still counts in a big import`);
+  });
+
+  await check('a word taught by watches and by pages together still counts for less than one thing played here', () => {
+    const got = learn({ plays: [], brought: [...watched(900, 'neb', 'Nebula', 'Sky'), ...Array.from({ length: 900 }, (_, i) => page(`https://example.org/${i}`, 'Nebula'))], now: NOW });
+    assert.ok(formatTaste(got.lessons, 'video').words.nebula < 1, `${formatTaste(got.lessons, 'video').words.nebula}`);
+    assert.ok(got.elsewhere.has(`youtube:${id('neb', 0)}`), 'FOR YOU is told what was watched elsewhere');
+    assert.equal(learn({ plays: [play(video('jazz0000001'), 'Jazz', 'Blue Room')], now: NOW }).elsewhere.size, 0, 'and only that');
   });
 
   await check('a page from another site teaches its title words only: no maker, no site name, never a book or a search', () => {
@@ -315,12 +447,35 @@ const reset = () => {
     at.state.playListeners.forEach((listener) => listener());
     await settle();
     assert.equal(told, 4, 'PAUSE');
-    windowListeners.forEach((listener) => listener({ key: at.client.BROUGHT_CHANGED_KEY }));
-    windowListeners.forEach((listener) => listener({ key: 'something.else' }));
+    tell('storage', { key: at.client.BROUGHT_CHANGED_KEY });
+    tell('storage', { key: 'something.else' });
     assert.equal(told, 5, 'another tab');
+    tell('focus');
+    await settle();
+    assert.equal(told, 5, 'looked at again with nothing changed');
+    at.state.paused = false;
+    tell('focus');
+    await settle();
+    assert.equal(told, 6, 'PAUSE pressed in another tab, seen when this one is looked at again');
     assert.ok(store.has(at.client.BROUGHT_CHANGED_KEY), 'this tab leaves word for the others');
     off();
     assert.equal(windowListeners.size, 0);
+  });
+
+  await check("MEDIA's feed: a plain page load makes its profile once; only a change to what may be learned makes it again", async () => {
+    const feed = rankedFeed();
+    await feed.settle();
+    assert.ok(feed.result().feedRows.length > 0, 'the feed is drawn');
+    assert.equal(feed.built(), 1, 'one profile on a plain page load');
+    const drawn = feed.result().mixed;
+    for (let i = 0; i < 5; i += 1) await feed.settle();
+    assert.equal(feed.built(), 1, 'drawn again for any other reason, the profile is not made again');
+    assert.equal(feed.result().mixed, drawn, 'and nothing on screen is ranked again');
+    feed.change();
+    await feed.settle();
+    assert.equal(feed.built(), 2, 'the key, PAUSE, a site rule or [ X ]: made again, once');
+    for (let i = 0; i < 5; i += 1) await feed.settle();
+    assert.equal(feed.built(), 2);
   });
 
   /* --- the table: a made-up person, before (key off) and after (key on) --- */

@@ -157,6 +157,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
 
   // What plays, BROWSER pages and thumbs teach (SPEC-up-next.md step 7), each lane hearing its own format only.
   const [lessons, setLessons] = useState<readonly Lesson[]>([]);
+  /** Watched elsewhere and brought in (LEARN FROM BROUGHT-IN HISTORY): not offered as new, while the key is on. */
+  const [watched, setWatched] = useState<ReadonlySet<string>>(() => new Set());
   const [lessonsRead, setLessonsRead] = useState(false);
   const [lessonsFailed, setLessonsFailed] = useState(false);
   /** An open room with something on is leading OPEN ROOMS (told by ForYouCommunity, which reads the rooms). */
@@ -178,6 +180,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
       ]);
       if (!on) return;
       setLessons([...read.learned.lessons, ...thumbLessons(thumbs)]);
+      setWatched(new Set([...read.learned.elsewhere].map((ref) => keyOf('media', ref))));
       setLessonsFailed(read.failed || missed);
       setLessonsRead(true);
       const down = thumbs.filter((thumb) => !thumb.up);
@@ -208,8 +211,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
     const candidates: Candidate<StationItem>[] = index.graph.items
       .filter((item) => !item.seenOnly && !isShort(item))
       .map((item) => ({ key: keyOf('media', item.id), words: item.words.map((word) => word.word), maker: item.creator, item }));
-    return pickLane(candidates, videoContext);
-  }, [index, videoContext]);
+    return pickLane(candidates.filter((one) => !watched.has(one.key)), videoContext);
+  }, [index, videoContext, watched]);
 
   /*
    * LIVE NOW (SPEC-live-streams.md; Luke, 2026-11-17: "reccomend twitch streams based on user history- linked youtube and tags and
@@ -234,8 +237,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
   }, [historyRead, userId]);
   const livePicks = useMemo(() => {
     const candidates: Candidate<WebItem>[] = (lives ?? []).map((item) => ({ key: keyOf('media', item.id), words: item.tags ?? [], maker: item.creator, item }));
-    return pickLane(candidates, videoContext);
-  }, [lives, videoContext]);
+    return pickLane(candidates.filter((one) => !watched.has(one.key)), videoContext);
+  }, [lives, videoContext, watched]);
 
   /* SONGS: the site's own music; people close to the reader count as an openly shared reason (VANITY's FOR YOU). */
   const songData = useSongs(userId);

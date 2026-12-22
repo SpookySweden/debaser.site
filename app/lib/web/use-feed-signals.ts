@@ -231,7 +231,8 @@ export function useFeedSignals(on: boolean, userId: string | null, signedOut: bo
   // What was learned, read again because what may be learned from changed: it replaces the one held for the visit.
   const [relearned, setRelearned] = useState<{ userId: string; learned: FeedSignals['learned'] } | null>(null);
   useEffect(() => {
-    if (!on || userId === null) return;
+    // Listened for even while the feed is behind a search or a filter: the change must hold when the feed comes back.
+    if (userId === null) return;
     let live = true;
     let asked = 0;
     const off = subscribeBroughtChanges(() => {
@@ -246,7 +247,7 @@ export function useFeedSignals(on: boolean, userId: string | null, signedOut: bo
       live = false;
       off();
     };
-  }, [on, userId]);
+  }, [userId]);
   const rooms = roomIds === null ? null : roomIds.join(',');
   // The kept copy, before the sign-in state or the history are read: it is whoever the stored session names now.
   useEffect(() => {

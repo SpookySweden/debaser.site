@@ -38,13 +38,14 @@ const BROUGHT_HALF_LIFE_DAYS = 90;
 const BROUGHT_WATCHED = 1;
 const BROUGHT_OPENED = 0.5;
 /**
- * All that was brought in about one maker or one word, however many lines say it, is worth less than this: under one thing
- * played here (1) for a maker, so a huge import never drowns what the person does on the site today.
+ * All that was brought in about one maker or one word, however many lines say it, is worth less than one thing played here
+ * (1), so a huge import never drowns what the person does on the site today. A word can be taught by watches and by pages:
+ * the two together stay under 1 too.
  */
 export const BROUGHT_MAKER_MOST = 1;
-export const BROUGHT_WORD_MOST = 0.75;
+export const BROUGHT_WORD_MOST = 0.6;
 /** A page from any other site: a light push for its title's words. */
-export const BROUGHT_SUBJECT_MOST = 0.5;
+export const BROUGHT_SUBJECT_MOST = 0.35;
 /**
  * This many recent watches are half of the most; in a big import it is a quarter of the most-watched one's, so that a
  * channel watched lately still stands above one watched as much long ago.
@@ -92,11 +93,13 @@ export type Learned = {
   lessons: readonly Lesson[];
   /** The one name (`playedKeys(ref).own`) of what was played, opened in BROWSER or played in a tab, in the last 30 days, and of everything brought in that was read. */
   seen: ReadonlySet<string>;
+  /** The part of `seen` that was brought in: FOR YOU, which reads its own history for the rest, leaves these out too. */
+  elsewhere: ReadonlySet<string>;
   /** A thing's one name -> what you have played straight after it, most often first. */
   follows: ReadonlyMap<string, readonly string[]>;
 };
 
-export const NOTHING_LEARNED: Learned = { lessons: [], seen: new Set(), follows: new Map() };
+export const NOTHING_LEARNED: Learned = { lessons: [], seen: new Set(), elsewhere: new Set(), follows: new Map() };
 
 export function playVerdict(play: Pick<Play, 'kind' | 'leftAtSeconds' | 'lengthSeconds'>): Verdict {
   const { kind, leftAtSeconds: left, lengthSeconds: length } = play;
@@ -254,7 +257,7 @@ export function learn({ plays, liked = [], barred = [], browsed = [], tabbed = [
   for (const key of fromElsewhere.seen) seen.add(key);
 
   const follows = new Map([...after].map(([key, next]) => [key, [...next].sort((a, b) => b[1] - a[1]).map(([one]) => one)]));
-  return { lessons, seen, follows };
+  return { lessons, seen, elsewhere: new Set(fromElsewhere.seen), follows };
 }
 
 const makerName = (maker: string) => maker.trim().toLowerCase();
