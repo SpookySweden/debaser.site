@@ -1,6 +1,7 @@
 import { seeded } from '../starfieldplus/universe';
 import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
+import { burnAt, leftAt } from './fate';
 
 /**
  * CYCLICAL OMEGA's universe "on rails" (SPEC-starfield-2.md, push 1; Luke, 2026-12-05: "treating it as a continuous but
@@ -779,7 +780,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     for (let k = Math.max(0, Math.ceil(from / step)); k <= SAMPLES; k += 1) {
       const t = k * step;
       if (until <= t) break;
-      frictionAt[k] += Math.exp(-(t - from) * rate) * TAU_REF * rate;
+      frictionAt[k] += burnAt((t - from) * rate) * TAU_REF * rate;
     }
   }
   let frictionMost = 0;
@@ -940,9 +941,8 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
       // Taken: it sits at its hole, all of it hidden, so it adds nothing to what is left outside. Its potential and burn are still worked out for the arrays.
       const since = t - cycle.ignite[i];
       const inverse = 1 / cycle.tau[i];
-      const p = since >= 0 ? Math.exp(-since * inverse) : 1;
-      state.potential[i] = p;
-      state.friction[i] = since >= 0 ? p * TAU_REF * inverse : 0;
+      state.potential[i] = since >= 0 ? leftAt(since * inverse) : 1;
+      state.friction[i] = since >= 0 ? burnAt(since * inverse) * TAU_REF * inverse : 0;
       state.matterIn[i] = 1;
       state.matterX[i] = state.holeX[h];
       state.matterY[i] = state.holeY[h];
@@ -956,8 +956,8 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
     let rate = 0;
     if (since >= 0) {
       const inverse = 1 / cycle.tau[i];
-      p = Math.exp(-since * inverse);
-      rate = p * TAU_REF * inverse;
+      p = leftAt(since * inverse);
+      rate = burnAt(since * inverse) * TAU_REF * inverse;
     }
     state.potential[i] = p;
     state.friction[i] = rate;

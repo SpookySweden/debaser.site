@@ -52,7 +52,9 @@ const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 9
 palette.white = E.pixel(255, 255, 255);
 // His light-void settings, as check-omega-scale-retained has them.
 const LUKE = { ...CLASSIC, theme: false, detail: 'high', cell: 6, minutes: 10, pbh: 'narrow', colours: 'mix', nebulae: 0, dust: 0 };
-let t = C.CYCLE_EPOCH + 1086 * 600000 + 170000;
+// (Minute 30 of the hour: HOME's suns lit at 19.5 and its hole comes at 43.8. Until 2026-12-22 it was the minute he saw, 17, and HOME was always
+// lit; it goes like any other now, so at 17 it has no sun to streak.)
+let t = C.CYCLE_EPOCH + 1086 * 600000 + 300000;
 S.CYCLICAL_CLOCK.now = () => t;
 S.CYCLICAL_CLOCK.perf = () => t;
 require(OUT + '/cyclical/aim-path.js').AIM_CLOCK.now = () => t;
@@ -73,7 +75,7 @@ const frame = () => {
   e.render(s, v, px, palette, env);
 };
 require(OUT + '/cyclical/darkmatter.js').pourOf(s.cosmos.cycle, 1e9);
-// HOME: always lit (its suns drawn, so theirs streak too).
+// HOME, lit by now (its suns drawn, so theirs streak too).
 const DOT = S.homeDotOf(s.cosmos.cycle);
 const at = S.dotAt(s.cosmos, DOT, env);
 env.pointer.x = Math.min(W - 1, Math.max(0, at.x));
