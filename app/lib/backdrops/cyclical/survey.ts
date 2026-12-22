@@ -1,6 +1,6 @@
 import { dye, mix, pixel, type Box, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
-import { seeThrough } from '../seeing/looking';
+import { layerOfValues } from '../seeing/looking';
 import { photographer } from '../starfieldplus/photo';
 import { forgetGo, goOf } from './click-go';
 import { spreadAt } from './cosmology';
@@ -8,7 +8,7 @@ import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { OPENING, shownScale } from './darkmatter';
 import { AUTO_DOTS } from './auto-near';
-import { climb, omegaEngine, STAND, WEB_EASE, type OmegaState } from './dive';
+import { climb, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
 import { H, W } from './rails';
@@ -61,6 +61,8 @@ type Survey = {
   about: { x: number; y: number } | null;
   /** The picture as it was left: it draws away into its place on the web, and out of it again into a galaxy. */
   shot: Uint32Array | null;
+  /** The way of seeing it was taken in. */
+  shotIn?: string;
   rolls: string[];
 };
 const SURVEYS = new WeakMap<OmegaState, Survey>();
@@ -72,6 +74,9 @@ export const surveying = (state: OmegaState): boolean => {
   const mode = SURVEYS.get(state)?.mode;
   return mode === 'on' || mode === 'out';
 };
+
+/** Whether the chart is what is on the screen, at rest (not on the way out, back or there). */
+export const charted = (state: OmegaState): boolean => SURVEYS.get(state)?.mode === 'on';
 
 /** The biggest box of the universe's own shape on a grid `w` by `h`, in the middle of what the bars right across it (`solids`) leave of its height. */
 export function fitBox(w: number, height: number, solids: readonly Box[] = []): { x0: number; y0: number; bw: number; bh: number } {
@@ -429,23 +434,29 @@ function drawShot(shot: Uint32Array, survey: Survey, pixels: Uint32Array, env: E
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const survey = SURVEYS.get(state);
   if (survey === undefined || ownWeb(state, survey)) return omegaEngine.render(state, values, pixels, palette, env);
-  if (survey.mode === 'out' && survey.shot === null) shoot(state, survey, values, palette, env);
-  // FOUR WAYS OF SEEING: the chart is seen as the web is (`dive.ts` does the same round its own picture).
-  seeThrough(values);
-  try {
+  // (The picture as it was left is one of a way of seeing: looked at another way since, it is taken again.)
+  if ((survey.mode === 'out' && survey.shot === null) || (survey.shot !== null && (survey.mode === 'out' || (survey.mode === 'back' && state.rung === 'galaxy')) && survey.shotIn !== layerOfValues(values))) shoot(state, survey, values, palette, env);
+  // FOUR WAYS OF SEEING: the chart is seen as the web is, and one way passes into the next on it too.
+  seen(state, values, pixels, env, () => {
     if (survey.mode === 'on') drawChart(state, survey, values, pixels, palette, env);
     else drawWay(state, survey, values, pixels, palette, env);
-  } finally {
-    seeThrough(null);
-  }
+  });
 }
 
 /** What is on the screen as it is left, once. */
 function shoot(state: OmegaState, survey: Survey, values: Values, palette: Palette, env: EngineEnv): void {
   survey.shot = new Uint32Array(env.w * env.h);
+  survey.shotIn = layerOfValues(values);
+  // (Whole in its own way of seeing: one passing into the next is the screen's business, not this picture's.)
+  const { passage } = state;
+  state.passage = undefined;
   state.cosmos.root = survey.left;
-  omegaEngine.render(state, values, survey.shot, palette, env);
-  state.cosmos.root = survey.own;
+  try {
+    omegaEngine.render(state, values, survey.shot, palette, env);
+  } finally {
+    state.cosmos.root = survey.own;
+    state.passage = passage;
+  }
 }
 
 /** A picture of the way out, back or there. */
