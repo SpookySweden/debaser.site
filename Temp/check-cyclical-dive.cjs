@@ -185,8 +185,10 @@ function inGalaxy(env, values) {
   for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell' && key !== 'nebulae' && key !== 'colours') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
   // (NEBULAE is OMEGA's own, 60 where STARFIELDPLUS's is 0: OMEGA GRAND part 3, Luke 2026-12-11 "the nebulae needs to feel fuller" (def.ts).)
   ok(v.nebulae === 60 && sfp.nebulae === 0, "NEBULAE comes at OMEGA's own 60, STARFIELDPLUS's at 0");
-  // (COLOURS: OMEGA comes in its own MIX, Luke, 2026-12-11: "also yes make colours mix the default"; STARFIELDPLUS as it came.)
+  // (COLOURS: OMEGA comes in TRUE, seen as a camera would, Luke, 2026-12-22: "Yes, natural first (Recommended)"; STARFIELDPLUS as it came.)
   ok(v.colours === 'true' && sfp.colours === 'rainbow', `OMEGA comes in TRUE, STARFIELDPLUS in RAINBOW (${v.colours}, ${sfp.colours})`);
+  // From here on in the free colours both have (MIX): TRUE is seen through a layer (`seeing/`), which the plain engine these pictures are held to has none of.
+  v.colours = 'mix';
   // Updated on purpose 2026-12-11 (OMEGA SETTINGS; Luke: DOT SIZE comes at 4 for someone with nothing saved): GRID 4, as it came was 3.
   ok(v.cell === 4 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they do (GRID 4)");
   ok(CYCLICAL_DEF.looks[0].id === 'cycle', 'the CYCLE look first');
@@ -764,21 +766,19 @@ const rolledOut = (state, values, env, most = 80) => {
   const { farSky } = require(path.join(OUT, 'starfieldplus/galaxy.js'));
   let hour;
   Object.defineProperty(farSky, 'hour', { configurable: true, enumerable: true, get: () => hour, set: (now) => { if (now !== undefined) hour = now; } });
-  // (In free colours: TRUE, as OMEGA comes since 2026-12-22, is seen through a layer, which the plain one has none of: `seeing/`.)
-  const free = { ...v, colours: 'mix' };
   const through = play(
-    (e) => engine.step(state, free, e),
-    (px, e) => engine.render(state, free, px, palette, e),
-    (a, e) => engine.action(state, a, free, e),
-    (x, y, m, e) => engine.press(state, x, y, free, e, m),
-    (x, y, e) => engine.probe(state, x, y, free, e),
+    (e) => engine.step(state, v, e),
+    (px, e) => engine.render(state, v, px, palette, e),
+    (a, e) => engine.action(state, a, v, e),
+    (x, y, m, e) => engine.press(state, x, y, v, e, m),
+    (x, y, e) => engine.probe(state, x, y, v, e),
     // OMEGA's own quiet readings (push 3: the scale, the time rate, for its readout) left aside: section 8 holds them.
-    (e) => engine.meters(state, free, e).filter((r) => r.quiet !== true),
+    (e) => engine.meters(state, v, e).filter((r) => r.quiet !== true),
     () => state.galaxy,
   );
   // The plain one runs on the knobs the dot's galaxy runs on (push 3: its phase laid over the reader's own; the clock stands
   // still here, so they stay as they are).
-  const lv = { ...O.galaxyValues(state, free) };
+  const lv = { ...O.galaxyValues(state, v) };
   const own = play(
     (e) => SFP.step(plain, lv, e),
     (px, e) => SFP.render(plain, lv, px, palette, e),
