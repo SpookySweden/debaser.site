@@ -3,6 +3,7 @@ import type { ItemDef } from '../shapes';
 import type { Stage as MainScene } from '../Stage';
 import type { Npc } from '../world/Npc';
 import type { Site, SettlementsData } from '../world/Sites';
+import { can, isBaby } from './ages';
 import type { Causes } from './Causes';
 import type { Crowding } from './Crowding';
 import { DAY_MS, type DayClock } from './DayClock';
@@ -174,7 +175,7 @@ export class Settlements {
     }
     for (const n of main.everyone) {
       n.settlement = null;
-      if (!n.journey) this.atHome(n.data.x, n.data.y).people.push(n);
+      if (!n.journey && !(isBaby(n) && n.carer?.journey)) this.atHome(n.data.x, n.data.y).people.push(n);
     }
     if (main.embodied) {
       const h = this.hooks.yourHome();
@@ -273,7 +274,9 @@ export class Settlements {
   }
 
   // `npc` sets off for `to` (the decision is logged by Crowding). Its home stays where it was until it gets there.
+  // (A baby has no journey of its own: it's carried, so it goes where its carer goes, or stays with them.)
   setOff(npc: Npc, from: Place, to: Place, hungry: boolean, why: string, ev: number | null): void {
+    if (isBaby(npc)) return;
     const a = to.area(this.main);
     // (`from`: the settlement as measured, its id on the lists, even if it's one off every site.)
     npc.journey = { from: npc.settlement ?? from.id, to: to.id, x: Math.round((a.left + a.right) / 2), y: Math.round((a.top + a.bottom) / 2), hungry, why, ev, began: this.clock.now, nextLook: this.clock.elapsed + this.data.road.everyMs };
@@ -317,7 +320,7 @@ export class Settlements {
   private roadMeal(npc: Npc): void {
     if (npc.life.value >= npc.life.max * this.survival.hunger.eatBelow) return;
     const carried = npc.pouch?.takeFood();
-    const texture = carried ? null : this.looksFood(npc.x, npc.y, this.data.road.tiles);
+    const texture = carried || !can(npc, 'forage') ? null : this.looksFood(npc.x, npc.y, this.data.road.tiles);
     const source = texture ? this.survival.food.sources[texture] : null;
     const item = carried ?? (source ? this.items.get(source.item) : undefined);
     if (!item) return;

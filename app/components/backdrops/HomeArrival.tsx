@@ -20,7 +20,9 @@ import {
   visitedWorld,
   type Home,
 } from '../../lib/backdrops/cyclical/home-arrival';
+import { yearsAt } from '../../lib/backdrops/cyclical/cosmology';
 import { HOME_STORE } from '../../lib/backdrops/cyclical/home-store';
+import { entropyLines, fOfLifeScale, LIFE_SCALE, lifeMarks, lifeMoment, lifeParts, lifeScaleOf, showAction, shownCount, type HomeShow, type ShowCount } from '../../lib/backdrops/cyclical/home-show';
 import { LAYOUT_VERSION } from '../../lib/backdrops/cyclical/layout';
 import { backToNow, CALM, momentAt, sandboxNow, scrubTo, setSandbox, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { backdropMeters, fireBackdropAction, pictureAt, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
@@ -37,21 +39,23 @@ import { openSandbox } from './SandboxStrip';
 const KEYS = ['timeline', 'entropy', 'life', 'lines', 'home'] as const;
 type Key = (typeof KEYS)[number];
 
-/** What a key shows until its part is built (§15.2: "LIFE: COMING" rather than inventing a figure). */
-const COMING: Record<'entropy' | 'life' | 'lines', string> = {
-  entropy: 'ENTROPY: COMING. WHERE MORE COULD BE WRITTEN WILL SHOW HERE AS LIGHT',
-  life: 'LIFE: COMING. WHERE LIFE WILL IGNITE AND GREEN WILL SHOW HERE',
-  lines: 'LINES: COMING. THE LINEAGES THAT CAME THROUGH THE LAST BOUNCE WILL SHOW HERE',
-};
+/** What a key says until its part is built (§15.2: "COMING" rather than inventing a figure). */
+const LINES_COMING = 'LINES: COMING. THE LINEAGES THAT CAME THROUGH AS THE VAULTS OPENED WILL SHOW HERE';
+/** ENTROPY's other half: what has been written waits for peoples to write it. */
+const WRITTEN_COMING = 'WHAT IS WRITTEN: COMING, WITH THE FIRST MINDS';
 
-const MARKS = timelineMarks();
+/** The two scales to drag: the whole cycle, and LIFE's, its beginning opened out. `at`: a place along one as the cycle's share. */
+const SCALES = {
+  cycle: { marks: timelineMarks(), at: fOfScale, of: (f: number) => f },
+  life: { marks: lifeMarks(), at: fOfLifeScale, of: lifeScaleOf },
+};
 
 /** What each corner key does, on hover (EXPLAIN). */
 const KEY_EXPLAIN: Record<Key, string> = {
   timeline: 'SHOWS THE TIMELINE: A SCALE THROUGH HOME\'S WHOLE CYCLE, TO DRAG AND SEE HOW IT WILL LOOK, AND ITS SEED',
-  entropy: 'WILL SHOW WHERE MORE COULD BE WRITTEN IN HOME, AS LIGHT; FOR NOW IT SAYS WHAT IS COMING',
-  life: 'WILL SHOW WHERE LIFE WILL IGNITE AND GREEN IN HOME; FOR NOW IT SAYS WHAT IS COMING',
-  lines: 'WILL SHOW THE LINEAGES THAT CAME THROUGH THE LAST BOUNCE INTO HOME; FOR NOW IT SAYS WHAT IS COMING',
+  entropy: 'LIGHTS THE SUNS WHERE MORE COULD BE WRITTEN: THE BRIGHTER, THE MORE ROOM FOR LIFE ON THEIR WORLDS AND THE MORE TIME LEFT. DRAG THE SCALE TO SEE IT RISE AND RUN OUT',
+  life: 'LIGHTS THE SUNS WHERE THERE IS LIFE: BLUE WHERE IT STIRS, GREEN WHERE IT HAS TAKEN HOLD. DRAG THE SCALE TO SEE IT IGNITE, THIN OUT AND GREEN',
+  lines: 'WILL SHOW THE LINEAGES THAT CAME THROUGH AS THE VAULTS OPENED INTO HOME; FOR NOW IT SAYS WHAT IS COMING',
   home: 'YOUR HOME WORLD: ITS NAME, OR WITH NONE PICKED, HOW TO PICK ONE (ANY WORLD WILL DO)',
 };
 
@@ -102,6 +106,19 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
     return () => window.clearInterval(timer);
   }, [now === null, home?.system, home?.planet, home?.name, home?.colour]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // What the sky shows over HOME's suns, told again every two seconds for the same reason; off when the panel is not out.
+  const show: HomeShow = here && windowsAway && (key === 'life' || key === 'entropy') ? key : 'off';
+  useEffect(() => {
+    if (show === 'off') return;
+    const send = () => fireBackdropAction('cyclical', showAction(show));
+    send();
+    const timer = window.setInterval(send, 2000);
+    return () => {
+      window.clearInterval(timer);
+      fireBackdropAction('cyclical', showAction('off'));
+    };
+  }, [show]);
+
   // The moment shown, five times a second while inside HOME.
   useEffect(() => {
     if (!here) return;
@@ -116,6 +133,8 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
   const liveF = cycleAt(simNow(CALM.clock, real), minutes).f;
   const shownF = preview ?? f;
   const visited = visitedWorld(meters);
+  const along = key === 'life' ? SCALES.life : SCALES.cycle;
+  const count = shownCount(meters);
 
   const keep = async (next: Home) => {
     await HOME_STORE.of().save(next);
@@ -126,7 +145,7 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
   const scrub = (event: ReactPointerEvent<HTMLDivElement>) => {
     const rect = scale.current?.getBoundingClientRect();
     if (rect === undefined || rect.width <= 0) return;
-    const at = fOfScale((event.clientX - rect.left) / rect.width);
+    const at = along.at((event.clientX - rect.left) / rect.width);
     setPreview(at);
     const clock = sandboxNow().clock;
     setSandbox({ ...sandboxNow(), clock: scrubTo(clock, Date.now(), momentAt(clock, Date.now(), minutes, at)) });
@@ -159,7 +178,17 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
           </div>
         ))}
         {now.state === 'redealt' && <div data-home-redealt="">{REDEALT}</div>}
-        {key === 'timeline' && (
+        {key === 'life' && count !== null && (
+          <div data-home-life="">
+            <LifeWords count={count} />
+          </div>
+        )}
+        {key === 'entropy' && count !== null && entropyLines(count, shownF).map((line) => (
+          <div key={line} data-home-entropy="">
+            {line}
+          </div>
+        ))}
+        {(key === 'timeline' || key === 'life' || key === 'entropy') && (
           <>
             {sandbox.on ? (
               <div
@@ -176,10 +205,11 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
                 onPointerUp={letGo}
                 onPointerCancel={letGo}
               >
-                {MARKS.map((mark) => (
+                {along.marks.map((mark) => (
                   <span key={mark.word} className="home-mark" style={{ left: `${mark.f * 100}%` }} title={mark.word} />
                 ))}
-                <span className="home-here" style={{ left: `${shownF * 100}%` }} />
+                {/* Past the LIFE scale's end there is no place on it for the moment: a mark at the end would say it is there. */}
+                {!(key === 'life' && yearsAt(shownF) > LIFE_SCALE.to) && <span className="home-here" style={{ left: `${along.of(shownF) * 100}%` }} />}
               </div>
             ) : (
               <button type="button" className={PLATE_ON_BLACK} onClick={openSandbox} data-home-start="" data-explain="OPENS SANDBOX ON YOUR OWN CLOCK, AN HOUR A SECOND, SO THE SCALE BELOW CAN TAKE YOUR HOME THROUGH ITS WHOLE CYCLE">
@@ -187,14 +217,21 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
               </button>
             )}
             <div className="text-ink-bar" data-home-preview="">
-              {words ?? 'NOW'} · {actWord(shownF)}
+              {key === 'life' ? lifeMoment(shownF, words !== null || preview !== null) : `${words ?? 'NOW'} · ${actWord(shownF)}`}
             </div>
-            <div className="time-scale" data-home-seed="">
-              {SEED_LINE}
-            </div>
+            {key === 'timeline' && (
+              <div className="time-scale" data-home-seed="">
+                {SEED_LINE}
+              </div>
+            )}
+            {key === 'entropy' && (
+              <div className="time-scale" data-home-written="">
+                {WRITTEN_COMING}
+              </div>
+            )}
           </>
         )}
-        {(key === 'entropy' || key === 'life' || key === 'lines') && <div data-home-coming={key}>{COMING[key]}</div>}
+        {key === 'lines' && <div data-home-coming={key}>{LINES_COMING}</div>}
         {key === 'home' && home !== null && naming === null && (
           <>
             <div data-home-name="">
@@ -269,6 +306,18 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
           </form>
         )}
       </div>
+    </>
+  );
+}
+
+/** LIFE's line, each count in its own light's colour, so the words are the lights' key. */
+function LifeWords({ count }: { count: ShowCount }) {
+  const { green, stirring, rest } = lifeParts(count);
+  return (
+    <>
+      {green !== null && <span className="home-green">{green} </span>}
+      {stirring !== null && <span className="home-stirring">{stirring} </span>}
+      {rest}
     </>
   );
 }

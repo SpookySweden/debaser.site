@@ -44,6 +44,6 @@ Tools: `Temp/look-at-it/trace.cjs` (new), `LOOK_BASE=` a server kept by `film.cj
 Claims, each red on the code before: `check-omega-rolls` 11 (the ground), 12 (the flick), 13 (out undoes in); `drive-omega-still` (one flick, one picture, then rest).
 
 To know:
-- `check-omega-rolls` rule 3 (the hand-over's jump) was changed. The mended roll out sends the random rolls down other roads, and two reds came up. The code before has the same faults on other seeds (20 to 39: 3 there, 2 here). A minute away moves the web itself, so the frame after it isn't measured against the one before; and a galaxy whose middle is off the picture in both frames has 6 cells, not 2. On the picture it is 2, as it was.
+- The hand-over's limit (the feedback's 20:30Z addition), over 48 seeds with `main`'s new measure: 1,029 hand-overs, the worst 2.52 cells, once; the next worst 1.07. So the limit stays at 2.7: 2 would be red on one seed of the 48 (green on the nine the check runs). That one was not looked into.
 - One picture on the ground can hold a slow machine up: the reviewer timed up to 1 s on first nearing a world at 1920 x 1080, and up to 1.5 s at twice the cells each way. To time at home.
 - The fresh review: no must-fix on the site. It doubted claim 12 (green with the mend out) and saw two spots where a flick still differed. The rolls one at a time were letting the web's clock run on meanwhile; with the clock held the two are the same at 36 of 36, and without the mend 12 of 36 differ. Claim 12 holds the clock now.
