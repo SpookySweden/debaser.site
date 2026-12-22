@@ -6,49 +6,19 @@
  *
  *   node scripts/drive-youtube-refusal.cjs --base http://localhost:3337
  *
- * For a local dev server on mock data only. YouTube is never asked: its script is a stand-in served here, which plays
- * until the page is told what to refuse with. A visitor's own room, so nothing is signed in and nothing is written.
+ * For a local dev server on mock data only. YouTube is never asked: its script is the shared stand-in (youtube-stand-in.cjs),
+ * which plays until the page is told what to refuse with. A visitor's own room, so nothing is signed in and nothing is written.
  */
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
+const { YOUTUBE_STAND_IN } = require('./youtube-stand-in.cjs');
 
 const args = process.argv.slice(2);
 const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3337';
 const SONG = '/drive-refusal.wav';
 const LINK = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const FAKE_YT = `(() => {
-  const STATE = { unstarted: -1, ended: 0, playing: 1, paused: 2, buffering: 3, cued: 5 };
-  window.YT = {
-    PlayerState: STATE,
-    Player: function (element, options) {
-      const player = this;
-      let since = null, gone = false;
-      const refuses = window.__youtubeRefuses;
-      const say = (data) => setTimeout(() => !gone && options.events.onStateChange({ data }), 30);
-      Object.assign(player, {
-        playVideo() { if (since === null) { since = Date.now(); say(STATE.playing); } },
-        pauseVideo() { if (since !== null) { since = null; say(STATE.paused); } },
-        seekTo() {},
-        getCurrentTime: () => (since === null ? 0 : (Date.now() - since) / 1000),
-        getDuration: () => 600,
-        setVolume() {}, mute() {}, unMute() {}, setPlaybackRate() {},
-        getVideoData: () => ({ isLive: false }),
-        destroy() { gone = true; },
-      });
-      const frame = document.createElement('iframe');
-      element.replaceWith(frame);
-      setTimeout(() => {
-        if (gone) return;
-        if (refuses === undefined) options.events.onReady();
-        else options.events.onError({ data: refuses });
-      }, 60);
-    },
-  };
-  if (typeof window.onYouTubeIframeAPIReady === 'function') window.onYouTubeIframeAPIReady();
-})()`;
 
 /** Three quarters of a minute of silence, so the bar has a song to start the room with. Nothing is written to disk. */
 function silence() {
@@ -69,10 +39,14 @@ function silence() {
   return wav;
 }
 
-/** In the page: while your room's window is open the bar along the foot is the room's; its TV key turns it to the music player. */
-async function musicFace(page) {
-  await page.evaluate(() => document.querySelector('[data-stream-bar-swap="stream"]')?.click());
-  await page.waitForSelector('[data-bar-queue]', { timeout: 10000 });
+/**
+ * In the page: the room's own ▶▶ starts what is queued. Since the two bars of 2026-12-17 (SPEC-player-bars.md) the music
+ * player's bar, with its ▶▶, is left out while your room is open and the player is not in use: the room's bar is the one there.
+ */
+async function nextInTheRoom(page) {
+  const key = 'button[aria-label="Skip to the next video"]:not([disabled])';
+  await page.waitForSelector(key, { timeout: 15000 });
+  await page.evaluate((key) => document.querySelector(key).click(), key);
 }
 
 async function noteAfterRefusal(browser, code) {
@@ -98,7 +72,7 @@ async function noteAfterRefusal(browser, code) {
   // `blocked` refuses the player's script from the moment the link is in the queue: this browser could not have taken it
   // otherwise (a pasted link is tried first), as with a link queued from another device.
   let refuseScript = false;
-  await context.route(/^https:\/\/www\.youtube\.com\/iframe_api/, (route) => (refuseScript ? route.abort('blockedbyclient') : route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_YT })));
+  await context.route(/^https:\/\/www\.youtube\.com\/iframe_api/, (route) => (refuseScript ? route.abort('blockedbyclient') : route.fulfill({ status: 200, contentType: 'text/javascript', body: YOUTUBE_STAND_IN })));
   // The second way to the script (R1130-74: this site's route, then the player script's own file) fails with it, so
   // YouTube is not asked either way.
   await context.route('**/api/watch/youtube-widget', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"script":null}' }));
@@ -150,8 +124,7 @@ async function noteAfterRefusal(browser, code) {
     await page.locator('[data-own-room-door] button').click();
     await page.waitForSelector('[data-dock-window="stream"] [data-room-picture]', { timeout: 15000 });
     if (code !== 'blocked') await page.evaluate((code) => (window.__youtubeRefuses = code), code);
-    await musicFace(page);
-    await page.evaluate(() => document.querySelector('button[aria-label="Next track"]').click());
+    await nextInTheRoom(page);
     const note = page.locator('[data-dock-window="stream"] [data-watch-dead] [role="alert"]');
     await note.waitFor({ timeout: 20000 });
     const said = (await note.innerText()).replace(/\s+/g, ' ').trim();

@@ -2925,6 +2925,49 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
     text-align: center;
   }
 
+  /* The room window's title line (Luke, 2026-12-06, R1206-04: "remove also the ----"): no rules, the name at the left, the
+     room's own keys right after it (`.title-after`), and the window's keys at the right end, the second rule's place kept
+     as a clear gap between them. Hidden, not see-through: DITHERED, BEVEL and RISOGRAPH draw that rule their own way
+     (theme/constitution.css), as a band, a groove or dots. */
+  .title-unruled::before {
+    display: none;
+  }
+
+  .title-unruled::after {
+    visibility: hidden;
+  }
+
+  /* The name is whole while there is room, and gives way down to a dozen letters or so (a shorter one is never cut). */
+  .title-unruled > :first-child {
+    flex: 1000 0 --spacing(32);
+    max-width: max-content;
+    text-align: left;
+  }
+
+  .title-line > .title-after {
+    order: 0;
+  }
+
+  /* A window too narrow for that (measured, lib/ui/use-title-rows.ts): the name and the window's own keys keep the first row, so
+     those are always inside the window and in its top corner, and the room's keys take the row under it. */
+  .title-line[data-title-rows='2'] {
+    flex-wrap: wrap;
+    row-gap: --spacing(1);
+  }
+
+  .title-line[data-title-rows='2'] > .title-after {
+    order: 3;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+  }
+
+  /* The one key with words of any length, `[ PAGE: some.long.address ]`: cut short rather than run under the window's keys. */
+  .title-after [data-seen-together] {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* On a phone a title with extras gets two rows: `——— TITLE ———` across the top, the count or the
      keys on their own row under it, at the right. One row squeezed the title to `FOR…` beside its
      keys. A grid rather than wrapping, because a wrapped flex row drops the *title* to the second row
@@ -4098,6 +4141,77 @@ html[data-theme='signal'] .title-line {
 }
 .bars-foot [data-bar-grip] {
   border: var(--border-width-line) dashed transparent;
+}
+/* A bar plucked off the foot (step 3): the same slot, taken out of the grid by position: fixed, framed like a window, with a grab at
+   each side edge (the bar's height is its own frame, so only the width changes). */
+.bars-slot[data-bar-floating] > [data-bar-body] {
+  z-index: var(--z-index-float);
+  height: auto;
+  /* An opaque face, so what stands behind a floating bar (a playing video, the other bar) never shows through its words. */
+  background-color: var(--color-paper);
+  border: var(--border-width-line) solid var(--color-ink);
+  box-shadow: 4px 4px 0 var(--color-ink);
+}
+.bars-slot[data-bar-floating][data-bar-carried] {
+  outline: none;
+}
+.bars-slot[data-bar-floating][data-bar-carried] > [data-bar-body] {
+  box-shadow: 6px 6px 0 var(--color-ink);
+}
+/* The words for the keys, drawn just above a bar while its name strip or an edge has the keyboard. */
+.bars-key-hint {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: var(--spacing);
+  max-width: 100%;
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  border: var(--border-width-line) solid var(--color-ink);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: var(--text-label);
+  pointer-events: none;
+}
+/* The foot stretches every child of a bar body to the body's height; the words for the keys are one short line, not a panel. */
+.bars-foot > .bars-slot > [data-bar-body] > .bars-key-hint {
+  height: auto;
+}
+/* The missing bar's space, open for a carried card (step 4): named, dashed, the foot's own height. */
+.bars-space {
+  display: grid;
+  height: 100%;
+  min-height: calc(var(--spacing) * 24);
+  place-content: center;
+  gap: var(--spacing);
+  border: var(--border-width-line) dashed var(--color-ink);
+  background: var(--color-sun-pale);
+  color: var(--color-ink);
+  text-align: center;
+}
+.bars-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: var(--z-index-panel-stuck);
+  width: 10px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.bars-resize-left {
+  left: -5px;
+}
+.bars-resize-right {
+  right: -5px;
+}
+.bars-resize:hover,
+.bars-resize:focus-visible {
+  background: color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+/* The house ring on whatever the keyboard is on: the name strip and the edges. */
+.bars-foot [data-bar-grip]:focus-visible,
+.bars-resize:focus-visible {
+  outline: var(--border-width-line) dotted var(--color-focus-ring);
+  outline-offset: 1px;
 }
 .bars-foot [data-bar-grip]:hover {
   border-color: var(--color-ink);

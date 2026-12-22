@@ -6,6 +6,7 @@ import { chooseScreen, useScreenView } from '../lib/watch/canvas-view';
 import { setVisualiserOn } from '../lib/watch/visualiser';
 import ArtMark from './ArtMark';
 import { explain } from '../lib/ui/explain';
+import { ROOM_TITLE_KEY, ROOM_TITLE_KEY_PRESSED } from '../lib/watch/room-frame';
 
 /** The toggle's hand-drawn mark (`mark-canvas` in app/lib/ui/art/slots.ts), shown at 16px. */
 const CANVAS_MARK_SRC = `/${artSlot('mark-canvas')?.path ?? 'assets/icons/canvas.png'}`;
@@ -16,6 +17,8 @@ type CanvasToggleProps = {
   /** Audio is playing (a song): the canvas is then the default, the picture otherwise. */
   audio: boolean;
   className?: string;
+  /** On the room window's title line (R1206-04): drawn as that line's keys are, not as a plate on the black picture. */
+  onTitle?: boolean;
 };
 
 /**
@@ -24,13 +27,13 @@ type CanvasToggleProps = {
  * a black screen of another kind): put it in the screen's corner and draw `RoomCanvas` over the screen while
  * `useScreenView(roomId, audio)` says `canvas`.
  */
-export default function CanvasToggle({ roomId, audio, className }: CanvasToggleProps) {
+export default function CanvasToggle({ roomId, audio, className, onTitle = false }: CanvasToggleProps) {
   const view = useScreenView(roomId, audio);
   const onCanvas = view === 'canvas';
   return (
     <button
       type="button"
-      className={`${onCanvas ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} ${className ?? ''}`}
+      className={`${onCanvas ? (onTitle ? ROOM_TITLE_KEY_PRESSED : PLATE_ON_BLACK_PRESSED) : onTitle ? ROOM_TITLE_KEY : PLATE_ON_BLACK} ${className ?? ''}`}
       aria-pressed={onCanvas}
       aria-label={onCanvas ? 'Show the picture' : 'Show the canvas'}
       title={onCanvas ? 'Picture' : 'Canvas'}

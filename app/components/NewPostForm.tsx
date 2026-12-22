@@ -45,6 +45,9 @@ type NewPostFormProps = {
    * rather than onto the board with the file attached.
    */
   initialTarget?: string;
+  /** Words to start with, where the screen that opens it knows what the post is about (the PERSONAL SCREEN's DISCUSS). */
+  initialTitle?: string;
+  initialBody?: string;
   /**
    * The form without its window (the phone's NEW POST sheet, SPEC-android-app.md step 8: the sheet draws its own title
    * and close): the same fields, with the submit key and any ERROR under them. Absent, the window as before.
@@ -84,7 +87,7 @@ function BareFrame({ actions, children }: { title: string; onClose: () => void; 
  * artwork - a sheet is a file in the project assets folder, and the picker only points at it
  * (CLAUDE.md).
  */
-export default function NewPostForm({ onClose, onCreated, initialTrack = null, initialTarget, bare = false }: NewPostFormProps) {
+export default function NewPostForm({ onClose, onCreated, initialTrack = null, initialTarget, initialTitle = '', initialBody = '', bare = false }: NewPostFormProps) {
   const Frame = bare ? BareFrame : PopoutWindow;
   const forum = useForum();
   // Inside the FORUM window its ids wear the window's prefix, so the board's own form open beneath is never its twin.
@@ -96,8 +99,8 @@ export default function NewPostForm({ onClose, onCreated, initialTrack = null, i
   // The shelf, so every track on it is a destination: a post can be filed under a song the way it
   // is filed under a sheet (app/lib/audio/forum-tracks.ts, `trackAnchor`).
   const { queue } = useMusicPlayer();
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [title, setTitle] = useState(initialTitle);
+  const [body, setBody] = useState(initialBody);
   const [tags, setTags] = useState<string[]>([]);
   const [targetKey, setTargetKey] = useState<string>(initialTarget ?? POST_TARGETS[0].key);
   const [mediaId, setMediaId] = useState('');

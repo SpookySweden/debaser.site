@@ -19,6 +19,10 @@ const U = require(path.join(OUT, 'starfieldplus/universe.js'));
 const D = require(path.join(OUT, 'starfieldplus/def.js'));
 const E = require(path.join(OUT, 'engine.js'));
 const K = require(path.join(OUT, 'knobs.js'));
+// G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more) (2026-12-18): these claims are the dots' depth logic at ratio 1, so the gear is off till the cost; with it on (as shipped)
+// a handed dot is a point of the galaxy, drawn by the frame (check-omega-stretch claim 9, its plant `dots`).
+const SR = require(path.join(OUT, 'starfieldplus/stretch.js'));
+SR.gearStars(false);
 
 let count = 0;
 const bad = [];
@@ -228,6 +232,7 @@ GRAND.on = true;
 
 /* ------------------------------------------------------------------ what they cost */
 if (process.env.DOTS_PLANTS === undefined) {
+  SR.gearStars(true); // (as shipped)
   const [w, h] = [640, 360];
   const state = ST.newStars(w, h, { atlas: null });
   Object.assign(state.camera, { x: 10, y: 4, z: -120, yaw: Math.PI, pitch: 0, focal: w * 0.55 });

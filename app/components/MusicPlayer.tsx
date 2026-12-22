@@ -22,6 +22,7 @@ import {
 } from '../lib/audio/queue-window';
 import { closeFloating, floatingState, orderFloating, subscribeToFloating, takesOrders, type FloatingEntry } from '../lib/ui/floating-player';
 import { ownRoomState, subscribeToOwnRoom } from '../lib/watch/own-room-client';
+import { queuedWords } from '../lib/watch/queue-says';
 import { upcoming } from '../lib/watch/rules';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
 import { SIDE_MUSIC, SIDE_QUEUES } from './SiteNav';
@@ -50,7 +51,11 @@ import MusicOptionsPrompt from './MusicOptionsPrompt';
 import PopoutWindow from './PopoutWindow';
 import SoundGraph, { TabListenKey } from './SoundGraph';
 import PlayerTv from './PlayerTv';
-import BarsFoot from './BarsFoot';
+import BarsFoot, { barGripKey, toggleBarFloat } from './BarsFoot';
+import BarCarry from './BarCarry';
+import PlayerBox from './PlayerBox';
+import { openPersonalScreen } from '../lib/ui/personal-screen';
+import { useFloatModes } from '../lib/ui/bar-float';
 import { swapBars, useTwoBarsHere } from '../lib/ui/bar-layout';
 import { explain } from '../lib/ui/explain';
 import { noticePress, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
@@ -191,6 +196,9 @@ export default function MusicPlayer() {
   const player = useMusicPlayer();
   const compact = useCompactViewport();
   const twoBars = useTwoBarsHere();
+  const floats = useFloatModes();
+  // A video on the personal bar (step 5) brings the bar up, a room open and no song or not.
+  const personalVideoOn = usePersonalVideo() !== null;
   const setting = useSyncExternalStore(subscribeBar, getBarSnapshot, getBarServerSnapshot);
   const [shelfOpen, setShelfOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -269,17 +277,19 @@ export default function MusicPlayer() {
   // Wide: the two bars share the foot (SPEC-player-bars.md, step 2). The room's bar whenever a room is open; your own player's
   // whenever it is in use (a track or a queue), or when no room is open. A live room's song plays through the same player
   // (`player.room`), so that song is the room bar's, not a second bar.
-  const personalInUse = roomId === null || (!player.roomSong && (player.track !== undefined || (player.room === null && player.upNext.length > 0)));
+  const personalInUse = roomId === null || personalVideoOn || (!player.roomSong && (player.track !== undefined || (player.room === null && player.upNext.length > 0)));
   const hide = () => setBarOpen(false);
   const options = () => setSettingsOpen(true);
   const both = roomId !== null && personalInUse;
+  // Side by side (the swap key) only while neither is plucked off; a floating bar is drawn in the half frame too.
+  const dockedFor = (name: 'personal' | 'room'): Docked => ({ both: both || floats[name], swap: both && !floats.personal && !floats.room, floating: floats[name], sendTo: both ? (name === 'personal' ? 'room' : 'personal') : null });
 
   return (
     <>
       {twoBars ? (
         <BarsFoot
-          personal={personalInUse ? <DockedBar roomId={roomId} onHide={hide} onSettings={options} docked={{ both }} /> : null}
-          room={roomId !== null ? <StreamStrip roomId={roomId} onHide={hide} onSettings={options} docked={{ both }} /> : null}
+          personal={personalInUse ? <DockedBar roomId={roomId} onHide={hide} onSettings={options} docked={dockedFor('personal')} /> : null}
+          room={roomId !== null ? <StreamStrip roomId={roomId} onHide={hide} onSettings={options} docked={dockedFor('room')} /> : null}
         />
       ) : roomId !== null && streamOn ? (
         <StreamStrip roomId={roomId} onHide={() => setBarOpen(false)} onSettings={() => setSettingsOpen(true)} />
@@ -297,6 +307,7 @@ export default function MusicPlayer() {
 
       {/* The queue ran out: UP NEXT's cards above the bar. Not over the folded tile; they are there when it is opened. */}
       <BarUpNext />
+      {twoBars ? <BarCarry /> : null}
 
       {shelfOpen ? <ShelfWindow onClose={() => setShelfOpen(false)} /> : null}
       {settingsOpen ? <MusicOptionsPrompt onClose={() => setSettingsOpen(false)} /> : null}
@@ -305,21 +316,34 @@ export default function MusicPlayer() {
 }
 
 /** A bar standing in the foot (./BarsFoot.tsx) rather than fixed along the edge on its own; `both` is whether the other one shows too. */
-type Docked = { both: boolean };
+type Docked = { both: boolean; swap: boolean; floating: boolean; /** The other bar, when both are in use: the key that sends what is playing across. */ sendTo: 'personal' | 'room' | null };
 
 /** The bar's name strip: what it is, and (with both showing) the place to pick it up by, with the ⇄ key beside it. */
-function BarGrip({ name, label, both }: { name: 'personal' | 'room'; label: string; both: boolean }) {
+function BarGrip({ name, label, swap, floating }: { name: 'personal' | 'room'; label: string; swap: boolean; floating: boolean }) {
+  const onKeyDown = (event: React.KeyboardEvent<HTMLSpanElement>) => barGripKey(event, name, { floating, swap });
   return (
     <span className="flex items-center gap-1">
       <span
-        className={`px-1 text-label ${both ? 'cursor-grab touch-none select-none' : ''}`}
-        data-bar-grip={both ? name : undefined}
+        className="cursor-grab touch-none select-none px-1 text-label"
+        data-bar-grip={name}
         data-bar-name={name}
-        title={both ? 'Pick this bar up by its name to move it' : undefined}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        title="Pick this bar up by its name to move it"
       >
         {label}
       </span>
-      {both ? (
+      <button
+        type="button"
+        onClick={() => toggleBarFloat(name)}
+        className={PLATE_HARDWARE}
+        aria-label={floating ? 'Dock the bar back on the foot' : 'Float the bar like a window'}
+        data-bar-float-key
+        {...explain(floating ? 'Puts the bar back on the foot of the screen.' : 'Lifts the bar off the foot so it floats like a window.', 'You can also pick a bar up by its name and drag it. A floating bar keeps its place; its arrow keys move it.')}
+      >
+        {floating ? '↙' : '↗'}
+      </button>
+      {swap ? (
         <button
           type="button"
           onClick={swapBars}
@@ -419,7 +443,7 @@ function StreamStrip({ roomId, onHide, onSettings, docked }: { roomId: string; o
         data-room-look={look ?? 'none'}
         data-surface={look === null ? 'shell' : undefined}
       >
-        <BarHalf mark={<ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />} name="room" label="ROOM" carry onHide={onHide} onSettings={onSettings} headKeys={keys} optionsAttr="data-stream-bar-options">
+        <BarHalf mark={<ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />} name="room" label="ROOM" carry swap={docked.swap} floating={docked.floating} sendTo={docked.sendTo} onHide={onHide} onSettings={onSettings} headKeys={keys} optionsAttr="data-stream-bar-options">
           {/* The room draws its display and its keys into this box; the box takes no place of its own, so they are the frame's lines 2 and 3. */}
           <div ref={target} className="contents" data-bar-halves="" />
         </BarHalf>
@@ -442,7 +466,7 @@ function StreamStrip({ roomId, onHide, onSettings, docked }: { roomId: string; o
           {docked !== undefined ? (
             <>
               <ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />
-              <BarGrip name="room" label="ROOM" both={docked.both} />
+              <BarGrip name="room" label="ROOM" swap={docked.swap} floating={docked.floating} />
             </>
           ) : (
           <button
@@ -491,10 +515,19 @@ type CardControls = BarControls & {
  *
  * It used to read `UPLOADED :: UPLOADED TO THE SHELF :: sweden :: LOOPING THIS ONE`; the shelf and the
  * kind were furniture, and the `↻` already says looping (SPEC-efficiency.md). The caller still puts a
- * follow note in front of it, and an error in its place.
+ * follow note in front of it, and an error in its place. With no song on the bar it says what waits in the queue.
  */
-function uploaderCaption(track: AudioTrack | undefined): string {
-  return track === undefined ? 'NOTHING QUEUED' : track.credit;
+function uploaderCaption(track: AudioTrack | undefined, waiting: number): string {
+  return track === undefined ? queuedWords(waiting) : track.credit;
+}
+
+/** How many things wait in the queue the bar counts: a live room's while the bar is that room's, otherwise your own. */
+function useQueueWaiting(): number {
+  const own = useSyncExternalStore(subscribeToOwnRoom, ownRoomState, ownRoomState);
+  const liveId = useMusicPlayer().room?.roomId ?? null;
+  // The room's window keeps the copy fresh.
+  const { read } = useWatchRoom(liveId ?? own.roomId, { follow: false });
+  return read === undefined || read === null ? 0 : upcoming(read.queue).length;
 }
 
 /**
@@ -508,7 +541,7 @@ function ScreenNow({ entry, paused, onNext }: { entry: FloatingEntry; paused: bo
   return (
     <div className="flex h-[46px] min-w-0 items-center gap-2 overflow-hidden" data-bar-screen={entry.shape}>
       <div className="min-w-0 flex-1 leading-tight">
-        <p className="truncate text-label leading-readout font-bold text-ink-bar">YOUR ROOM :: {picture ? 'PICTURE' : entry.shape === 'audio' ? 'PLAYER' : 'VIDEO'}</p>
+        <p className="truncate text-label leading-readout font-bold text-ink-bar">{entry.bar === 'personal' ? 'PERSONAL' : 'YOUR ROOM'} :: {picture ? 'PICTURE' : entry.shape === 'audio' ? 'PLAYER' : 'VIDEO'}</p>
         <MarqueeText className="block text-key leading-readout font-bold text-acid" durationSeconds={22} text={entry.title} />
       </div>
       {picture ? (
@@ -525,17 +558,22 @@ function ScreenNow({ entry, paused, onNext }: { entry: FloatingEntry; paused: bo
   );
 }
 
+/** The line under a video's title: where it is, and what its player lets the bar do. A video of your own is not on your room's screen. */
+function screenNote(entry: FloatingEntry, obeys: boolean): string {
+  const where = entry.bar === 'personal' ? 'ON YOUR PERSONAL BAR' : 'ON YOUR SCREEN';
+  if (entry.shape === 'picture') return `${where} :: HELD UNTIL NEXT`;
+  return obeys ? where : `${where} :: USE THE PLAYER'S OWN KEYS TO PAUSE`;
+}
+
 /**
  * `[ QUEUE ]` on the bar: your room's queue window, on its QUEUE tab, with how many things wait in it. The same window the
  * SHELF's key opens (`queue-window.ts`), so the two cannot disagree about what QUEUE means.
  */
 function BarQueueKey({ plate = PLATE_HARDWARE }: { plate?: string }) {
-  const own = useSyncExternalStore(subscribeToOwnRoom, ownRoomState, ownRoomState);
   const shown = useSyncExternalStore(subscribeToQueueWindow, queueWindowState, queueWindowServerState);
-  // In a live room the bar is that room's, and so is the queue it counts (the room's window keeps the copy fresh).
+  // In a live room the bar is that room's, and so is the queue it counts.
   const liveId = useMusicPlayer().room?.roomId ?? null;
-  const { read } = useWatchRoom(liveId ?? own.roomId, { follow: false });
-  const waiting = read === undefined || read === null ? 0 : upcoming(read.queue).length;
+  const waiting = useQueueWaiting();
   const open = shown.open && shown.tab !== 'radio';
 
   return (
@@ -714,7 +752,25 @@ function followNote(follow: FollowState): string {
   return follow.ended.length === 0 ? 'STOPPED FOLLOWING :: ' : `STOPPED FOLLOWING - ${follow.ended} :: `;
 }
 
+/** The video on the personal bar now (step 5), or null: its small live picture and the key to the PERSONAL SCREEN stand in the bar. */
+function usePersonalVideo(): FloatingEntry | null {
+  return useSyncExternalStore(subscribeToFloating, () => (floatingState().entry?.bar === 'personal' ? floatingState().entry : null), () => null);
+}
+
+/** The small picture, live, and the key that opens the window (a frame in the layer takes the presses, so the window has its own key). */
+function PersonalPicture({ entry }: { entry: FloatingEntry }) {
+  return (
+    <span className="flex items-center gap-1" data-personal-picture>
+      <PlayerBox id={entry.id} title={entry.title} className="h-8 w-14 shrink-0 bg-ink-plate" />
+      <button type="button" onClick={openPersonalScreen} className={PLATE_HARDWARE} data-personal-screen-key {...explain('Opens the video in its own window, without reloading it.', 'Closing the window puts it back in the bar and it plays on.')}>
+        SCREEN
+      </button>
+    </span>
+  );
+}
+
 function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
+  const personalVideo = usePersonalVideo();
   // The page window keeps clear of this strip (`--bottom-bar`, read by ./SiteWindow.tsx); in the foot of two bars, the foot says it.
   const strip = useRef<HTMLDivElement>(null);
   useEdgeReserve(strip, '--bottom-bar', docked === undefined);
@@ -722,6 +778,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
   const nameKeys = useRef<HTMLSpanElement>(null);
   usePublishKeyLeft(nameKeys);
   const player = useMusicPlayer();
+  const waiting = useQueueWaiting();
   const { track, playing, loading, error, elapsed, duration, volume, loop } = player;
   const follow = useSyncExternalStore(subscribeToFollow, followState, followState);
   const progress = Number.isFinite(duration) && duration > 0 ? elapsed / duration : 0;
@@ -796,17 +853,22 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
 
   if (docked?.both === true) {
     const title = loading ? 'READING THE SHELF...' : (track?.title ?? (player.queue.length === 0 ? 'NO TRACKS ON THE SHELF' : 'NOTHING PLAYING'));
+    // A bar standing alone and floated is drawn in this frame too, so a video on its screen is named, paused and shown here as docked.
+    const held = videoOn && screen.shape === 'picture';
     const total = Number.isFinite(duration) ? duration : lengthSeconds(track?.length);
     return (
       <div ref={strip} className="half-plain relative border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink" data-tour="music" data-surface="shell" data-bar-drop="music" data-bar-playing={playing ? 'true' : 'false'} data-bar-track={track?.src ?? ''}>
         <BarrNotice anchor={strip} />
-        <BarHalf name="personal" label="♪ PERSONAL" carry onHide={onHide} onSettings={onSettings} headKeys={nameKeys} optionsAttr="data-bar-options">
+        <BarHalf name="personal" label="♪ PERSONAL" carry swap={docked.swap} floating={docked.floating} sendTo={docked.sendTo} onHide={onHide} onSettings={onSettings} headKeys={nameKeys} optionsAttr="data-bar-options">
           <BarDisplay
             graph={<SoundGraph />}
-            picture={<UploaderPicture src={track?.src ?? null} size={30} />}
-            tip={`${followNote(follow)}${error ?? uploaderCaption(track)}`}
-            first={<MarqueeText className="block min-w-0 flex-1 text-key font-bold text-acid" text={`${followNote(follow)}${error ?? title}`} />}
+            picture={personalVideo !== null ? <PersonalPicture entry={personalVideo} /> : <UploaderPicture src={track?.src ?? null} size={30} />}
+            tip={videoOn ? screenNote(screen, obeys) : `${followNote(follow)}${error ?? uploaderCaption(track, waiting)}`}
+            first={<MarqueeText className="block min-w-0 flex-1 text-key font-bold text-acid" text={videoOn ? screen.title : `${followNote(follow)}${error ?? title}`} />}
             second={
+              videoOn ? (
+                <span className="truncate" data-bar-screen={screen.shape}>{screenNote(screen, obeys)}</span>
+              ) : (
               <>
                 <span className="shrink-0 tabular-nums">
                   {formatClock(Math.max(0, elapsed))} / {Number.isFinite(total) ? formatClock(total) : '-:--'}
@@ -815,8 +877,15 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
                   <span className="block h-1 bg-acid" style={{ width: `${Math.round(progress * 100)}%` }} />
                 </span>
               </>
+              )
             }
-            end={<TabListenKey />}
+            end={
+              <>
+                {/* Half size in the half frame, as the room's bar draws it: full size it stands up over the head keys. */}
+                {videoOn ? <PlayerTv scale={0.5} /> : null}
+                <TabListenKey />
+              </>
+            }
           />
           <BarKeys
             transport={
@@ -824,10 +893,10 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
                 <button type="button" onClick={player.previous} disabled={loading || (player.queue.length === 0 && player.room?.hosting !== true)} className={`${HALF_KEY} shrink-0`} aria-label="Previous track" title="Previous track" data-bar-key="back" {...explain('Goes back to the previous track.', 'In a room you host, everyone listening along moves with you.')}>
                   [ ◀◀ ]
                 </button>
-                <button type="button" onClick={player.toggle} disabled={loading || (player.queue.length === 0 && player.room?.hosting !== true)} className={`${HALF_KEY} shrink-0`} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'} data-bar-key="play" {...explain(playing ? 'Pauses the music where it is.' : 'Plays the music.', 'The position is kept.')}>
-                  {playing ? '[ ❚❚ ]' : '[ ▶ ]'}
+                <button type="button" onClick={obeys ? pressVideo : player.toggle} disabled={!obeys && (loading || (player.queue.length === 0 && player.room?.hosting !== true))} className={`${HALF_KEY} shrink-0`} aria-label={(obeys ? !videoPaused : playing) ? 'Pause' : 'Play'} title={(obeys ? !videoPaused : playing) ? 'Pause' : 'Play'} data-bar-key="play" {...explain((obeys ? !videoPaused : playing) ? (obeys ? 'Pauses the video where it is.' : 'Pauses the music where it is.') : obeys ? 'Plays the video.' : 'Plays the music.', 'The position is kept.')}>
+                  {(obeys ? !videoPaused : playing) ? '[ ❚❚ ]' : '[ ▶ ]'}
                 </button>
-                <button type="button" onClick={player.next} disabled={loading || (player.queue.length === 0 && player.room?.hosting !== true)} className={`${HALF_KEY} shrink-0`} aria-label="Next track" title="Next track" data-bar-key="next" {...explain('Goes on to the next track.', 'In a room you host, everyone listening along moves with you.')}>
+                <button type="button" onClick={held ? nextFromPicture : player.next} disabled={!held && (loading || (player.queue.length === 0 && player.room?.hosting !== true))} className={`${HALF_KEY} shrink-0`} aria-label="Next track" title="Next track" data-bar-key="next" {...explain('Goes on to the next track.', 'In a room you host, everyone listening along moves with you.')}>
                   [ ▶▶ ]
                 </button>
                 <button type="button" onClick={() => player.setLoop(!loop)} aria-pressed={loop} className={`${loop ? PLATE_PRESSED : HALF_KEY} shrink-0`} aria-label="Loop this track" title={loop ? 'Looping: starts again when it ends' : 'Loop this track'} data-bar-key="loop" {...explain(loop ? 'Stops repeating this track.' : 'Repeats this track: it starts again when it ends.', 'Filled while it repeats.')}>
@@ -869,7 +938,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
               Kept in one recess so the two read as a unit. `♪ PLAYER`, not `♪ DEBASER PLAYER`: the
               site's name is already on the window above it. */}
           <span ref={nameKeys} className="flex items-center gap-1">
-            {docked !== undefined ? <BarGrip name="personal" label="♪ PERSONAL" both={docked.both} /> : <PlayerName roomId={roomId} className="px-1 text-label text-ink" />}
+            {docked !== undefined ? <BarGrip name="personal" label="♪ PERSONAL" swap={docked.swap} floating={docked.floating} /> : <PlayerName roomId={roomId} className="px-1 text-label text-ink" />}
 
             <button
               type="button"
@@ -886,6 +955,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
               while the graph may not yet hear the tab. */}
           <span className={`relative flex min-w-0 flex-1 items-start gap-2 frame bg-hardware px-2 py-1`} data-bar-led>
             <SoundGraph />
+            {personalVideo !== null ? <PersonalPicture entry={personalVideo} /> : null}
             <span className="relative min-w-0 flex-1">
             {/* The song, in the same details format RADI-OH uses (`TrackDetails`): the uploader's picture,
                 what it is being heard as part of, the name, and where it is out of its length. */}
@@ -905,7 +975,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             <MarqueeText
               className="mt-1 block text-label leading-readout-tight text-ink-bar"
               durationSeconds={22}
-              text={videoOn ? (screen.shape === 'picture' ? 'ON YOUR SCREEN :: HELD UNTIL NEXT' : obeys ? 'ON YOUR SCREEN' : "ON YOUR SCREEN :: USE THE PLAYER'S OWN KEYS TO PAUSE") : `${followNote(follow)}${error ?? uploaderCaption(track)}`}
+              text={videoOn ? screenNote(screen, obeys) : `${followNote(follow)}${error ?? uploaderCaption(track, waiting)}`}
             />
             <span className="mt-1 block h-1 w-full bg-ena-deep">
               <span className="block h-1 bg-acid" style={{ width: `${videoOn ? 0 : Math.round(progress * 100)}%` }} />
@@ -1155,6 +1225,7 @@ function CompactBar({ roomId, onHide, onMusic, onQueues, onSettings }: CardContr
   /** The card itself: BARR's question and the song panel open over it, lined up with its left edge. */
   const card = useRef<HTMLElement>(null);
   useEdgeReserve(card, '--music-top', true);
+  const waiting = useQueueWaiting();
   const { track, playing, error, elapsed, duration, volume, loop } = player;
   const follow = useSyncExternalStore(subscribeToFollow, followState, followState);
   const lengthSeconds = Number.isFinite(duration) ? Math.floor(duration) : 0;
@@ -1204,7 +1275,7 @@ function CompactBar({ roomId, onHide, onMusic, onQueues, onSettings }: CardContr
               uploader only, as on the bar: the `[ ↻ ]` key below says whether it loops. */}
           <p className="truncate text-label text-ink-bar">
             {followNote(follow)}
-            {error ?? uploaderCaption(track)}
+            {error ?? uploaderCaption(track, waiting)}
           </p>
         </div>
 

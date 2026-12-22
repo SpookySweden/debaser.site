@@ -52,6 +52,8 @@ const PLANTS = [
   { name: "part 9: any hole is a heart", file: 'cyclical/hearts.ts', from: '    if (hole.giant !== true) continue;\n', to: '' },
   { name: "part 9: the aim's line flies on through the heart", file: 'cyclical/aim-path.ts', from: ' || !mine.alive', to: '' },
   { name: "part 9: the aim knows no heart", file: 'cyclical/aim-path.ts', from: 'makeLiveStepper({ hearts, quiet: true })', to: 'makeLiveStepper()' },
+  { name: 'G1: the dots name no system', file: HOOK, from: '    dots.system[n] = k;', to: '    dots.system[n] = -1;' },
+  { name: 'G1: a system measured in the galaxy\'s numbers', file: HOOK, from: '  ({ x, y, z } = inFrameOf(galaxy, x, y, z, k, framed));\n', to: '' },
 ];
 
 if (process.env.HOOKUP_PLANT !== undefined && require.main !== module) {

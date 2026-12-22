@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { hiddenKeys } from '../lib/recommender/engine';
 import { notForMe, readHistory, subscribeHistory } from '../lib/recommender/history';
 import { browserHref } from '../lib/seeing/address';
@@ -21,8 +21,11 @@ export type Browsed = {
   me: string | null;
   /** The cards, newest first; null until the read has answered (a signed-out reader has none at once: `[]`). */
   cards: readonly BrowsedCard[] | null;
-  /** Every one of the reader's own browsed cards, newest first, not just the newest 18 (ORIGIN's title search reads them all). */
-  every: readonly BrowsedCard[] | null;
+  /**
+   * Every one of the reader's own browsed cards, newest first, not just the newest 18 (ORIGIN's title search reads them all). A function, and built the first
+   * time it is asked and not before: a page that never uses ORIGIN (FOR YOU, a plain MEDIA load) never pays for thousands of cards.
+   */
+  every: () => readonly BrowsedCard[] | null;
   /** The reader's "browser suggestions" switch: null until it has been read (and for a signed-out reader). */
   on: boolean | null;
   /** Where the room key sends (the place BROWSER's MEDIA tray last went: QUEUE to begin with). */
@@ -78,10 +81,10 @@ export function useBrowsed(): Browsed {
     return browsedCards(read.rows, kept, me, hidden);
   }, [me, read, kept, hiddenHere]);
 
-  const every = useMemo((): readonly BrowsedCard[] | null => {
-    if (me === null) return [];
-    if (read === null) return null;
-    if (!read.on) return [];
+  // A function, built only when ORIGIN asks (WebStream.tsx keeps the answer in its own memo): nothing is computed on a plain load.
+  const every = useCallback((): readonly BrowsedCard[] | null => {
+    if (read === null && me !== null) return null;
+    if (me === null || read === null || !read.on) return [];
     return browsedCards(read.rows, kept, me, new Set([...read.hidden, ...hiddenHere]), Infinity);
   }, [me, read, kept, hiddenHere]);
 

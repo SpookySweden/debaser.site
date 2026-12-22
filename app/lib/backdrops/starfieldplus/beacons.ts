@@ -76,6 +76,10 @@ export type Glare = { arm: number; light: number };
 /**
  * The GLARE of a sun of `radius` (the Sun's) at `kelvin`, `fall` of the way through the fall (`fallOf`). By its light, never
  * its disc: two suns of equal light have equal glare whatever their sizes. Longer and brighter with every roll nearer.
+ * NEARNESS LEADS (SCALE-STRETCH 23.4 rule 1, as re-ruled 2026-12-19): the arm's length is a tenth of its end length at the start of the fall and
+ * rises as ten to the power of (near - 1) to the whole at the end, times 0.45 to 1 for its light; the cell's light goes by nearness alone. A near
+ * faint sun has a longer cross and a brighter cell than a far bright one ("a blue star behind a red star may look closer"): the one at least a third
+ * further through its fall has both, whatever their lights; of two suns equally near the brighter has the longer cross and the cells are equal.
  */
 export function glareOf(radius: number, kelvin: number, fall: number): Glare {
   const light = lightOfSun(radius, kelvin);
@@ -83,8 +87,8 @@ export function glareOf(radius: number, kelvin: number, fall: number): Glare {
   const own = 0.1 + 0.9 * clamp01(Math.log(light / LIGHT_LEAST) / Math.log(LIGHT_MOST / LIGHT_LEAST));
   const near = clamp01(fall);
   return {
-    arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * own * (0.35 + 0.65 * near),
-    light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near * (0.6 + 0.4 * own),
+    arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * 10 ** (near - 1) * (0.45 + 0.55 * own),
+    light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near,
   };
 }
 
@@ -137,6 +141,23 @@ export function glareFor(r: number, k: number, stars: number, radius: number, ke
   return glareCross(out, g.arm, tiers.glare * g.light);
 }
 
+/**
+ * THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM (SCALE-STRETCH 23.4 rule 2). At true size the sun of the system you are in is under a cell
+ * wide from the system's view, so a cross is what shows it. The cross is not given up when the system opens: it hands over to the sun's disc,
+ * full while the disc is under `OWN_FULL` cells in radius, gone by `OWN_GONE`, smooth between. Its arms are the sun's own at the end of its fall.
+ */
+export const OWN_FULL = 2;
+export const OWN_GONE = 6;
+/** How much of its cross the sun you are in shows, by its disc's radius on the screen (cells). */
+export const ownCrossWeight = (disc: number): number => 1 - ease(OWN_FULL, OWN_GONE, disc);
+/** The cross of the sun you are in, written into `out`; the number of cells (none once its disc is over `OWN_GONE`). */
+export function ownCrossFor(radius: number, kelvin: number, disc: number, out: GlareCells): number {
+  const weight = ownCrossWeight(disc);
+  if (weight <= 0) return 0;
+  const g = glareOf(radius, kelvin, 1);
+  return glareCross(out, g.arm, weight * g.light);
+}
+
 /** A world's or moon's look: one cell in its own ink (BEACON) or its drawn disc (DISC); they sum to 1. */
 export type WorldTiers = { beacon: number; disc: number };
 
@@ -156,6 +177,61 @@ export function worldTiers(rho: number, id: number): WorldTiers {
 /** The light of a BEACON's cell (of the world's ink) at radius `rho` on the screen: whole at a cell, never under the floor. */
 export function beaconLight(rho: number): number {
   return BEACON_FLOOR + (1 - BEACON_FLOOR) * clamp01(rho / DISC_FROM);
+}
+
+/**
+ * A BEACON IS A CELL OF ITS OWN (SCALE-STRETCH 23.4 rule 3). A world or moon whose disc is under half a cell (`DISC_FROM`, each its own a little more
+ * or less: `worldTiers`) is drawn as exactly one cell at its centre in its own ink, over whatever the sky has there, at `beaconLight` (never under
+ * `BEACON_FLOOR`); it hands over to the disc by `worldTiers`, as designed, so the two never leave a world lit by neither. This is that cell's light
+ * (of the world's ink) at disc radius `rho` cells, world `id`; the dark side's lift (`beaconed`) stays for the discs between half a cell and one
+ * and a half and is not this cell. Today a body under half a cell lights nothing: there is no disc to lift.
+ */
+export function beaconCell(rho: number, id: number): number {
+  return worldTiers(rho, id).beacon * beaconLight(rho);
+}
+
+/**
+ * THE WAKE (SCALE-STRETCH 23.4 rule 4). A star and a small world are both one cell; what tells them apart is that a world leaves a wake on its orbit:
+ * the orbit's dotted line is brighter just behind the body, from `orbitLight` up to `WAKE_PEAK` of the body's own light at the body, falling back to
+ * the orbit's own over the `WAKE_TURN` of a turn behind it, and nothing ahead of it (it is where the body has just been, so it is true). Only while the
+ * body is a beacon or a small disc: it fades out as the disc grows from `WAKE_FULL` to `WAKE_GONE` cells in radius. `behind` is how far round the
+ * orbit behind the body the dot is, in turns (0 at the body, 0.25 a quarter turn behind; negative ahead). Returns the dot's light.
+ */
+export const WAKE_PEAK = 0.8;
+export const WAKE_TURN = 0.25;
+export const WAKE_FULL = 1;
+export const WAKE_GONE = 3;
+export function wakeOf(behind: number, orbitLight: number, bodyLight: number, disc: number): number {
+  if (!(behind >= 0) || behind >= WAKE_TURN) return orbitLight;
+  const peak = Math.max(orbitLight, WAKE_PEAK * bodyLight);
+  const wake = peak - (peak - orbitLight) * ease(0, WAKE_TURN, behind);
+  const keep = 1 - ease(WAKE_FULL, WAKE_GONE, disc);
+  return orbitLight + (wake - orbitLight) * keep;
+}
+
+/**
+ * How far round its orbit, in turns of time, a dot is BEHIND the body (the wake's `behind`): `bodyM` the body's mean anomaly (what `placeOnOrbit` works
+ * out as `m`, any whole number of turns), `dotE` the dot's eccentric anomaly (what `pointOnEllipse` takes as its angle), `e` the orbit's eccentricity. In
+ * [0, 1): 0 at the body, 0.25 a quarter of the period behind it, near 1 just ahead of it (where the wake is none).
+ */
+export function behindOf(bodyM: number, dotE: number, e: number): number {
+  const turn = Math.PI * 2;
+  const gap = bodyM - (dotE - e * Math.sin(dotE));
+  const behind = (((gap % turn) + turn) % turn) / turn;
+  // The dot at the body itself, to rounding, is at the body (not a whole turn ahead of it).
+  return behind > 1 - 1e-9 ? 0 : behind;
+}
+
+/**
+ * THE NEAR ARC IS BRIGHTER (SCALE-STRETCH 23.4 rule 5). An orbit seen at a slant is an oval; its dots are lit by how near they are to you, the far half
+ * at `ARC_FAR` of the near half, smooth between, so the oval reads as a ring lying in depth and a world on the bright arc is on your side of its sun.
+ * `depth` the dot's depth, `near` and `far` the orbit's nearest and farthest dots'. Face-on (no depth between them) all are equal. A factor of the
+ * dot's own light, 1 at the nearest.
+ */
+export const ARC_FAR = 0.5;
+export function arcLight(depth: number, near: number, far: number): number {
+  if (!(far - near > 1e-9)) return 1;
+  return 1 - (1 - ARC_FAR) * ease(near, far, depth);
 }
 
 /**

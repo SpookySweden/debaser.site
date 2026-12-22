@@ -7,8 +7,8 @@
 /** Which bar takes the drop: the music bar (your own music) or the stream bar (the room you are in). */
 export type BarKind = 'music' | 'stream';
 
-/** What a bar does with an item: the card's own queue half and its own play, exactly as its keys call them. */
-export type BarChoice = { queue: () => void; playNow: () => void };
+/** What a bar does with an item: the card's own queue half and its own play, exactly as its keys call them (`queue` null: this bar has no queue for it, as a video on the personal bar, so the prompt offers PLAY NOW only). */
+export type BarChoice = { queue: (() => void) | null; playNow: () => void };
 
 /** One draggable item: its words, and what each bar can do with it (`null`: that bar cannot play it). */
 export type BarDropSpec = { title: string; music: BarChoice | null; stream: BarChoice | null };

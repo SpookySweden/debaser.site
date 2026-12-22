@@ -152,6 +152,26 @@ let server = null;
     assert.equal(lines, 24, 'one line per watch, never two');
     pass(`V2 the same files again: "${second.trim()}"; ${lines} lines in the log`);
 
+    // V2b (np2): the repository's own pause guard, not the window's. The pause is set in the browser's storage WITHOUT telling the window, so the
+    // window thinks history is running and hands the file over; only the repository can refuse it. A Watch Later file of two NEW videos must
+    // be turned away with the paused words and the kept Watch Later list must be exactly as it was.
+    const laterKey = 'debaser.watch-later.mock.v1';
+    const keptBefore = await page.evaluate((key) => window.localStorage.getItem(key), laterKey);
+    const newer = path.join(path.dirname(sample.later), 'Watch later-videos.csv.new');
+    const newerFile = path.join(path.dirname(newer), 'new', 'Watch later-videos.csv');
+    fs.mkdirSync(path.dirname(newerFile), { recursive: true });
+    fs.writeFileSync(newerFile, ['Video ID,Playlist video creation timestamp', 'later000091,2026-11-03T10:00:00+00:00', 'later000092,2026-11-04T10:00:00+00:00'].join('\n'));
+    await page.locator('[data-history-bring]').click();
+    await page.evaluate(() => window.localStorage.setItem('debaser.history.mock-paused.v1', '1'));
+    await bring([newerFile]);
+    const guarded = await said().textContent();
+    assert.match(guarded, /SO NOTHING MORE WAS TAKEN/, `the repository refused a Watch Later import while paused: ${guarded}`);
+    assert.doesNotMatch(guarded, /[1-9]\d* CAME IN/, 'nothing came in');
+    assert.equal(await page.evaluate((key) => window.localStorage.getItem(key), laterKey), keptBefore, 'the kept Watch Later list is exactly as it was');
+    await page.evaluate(() => window.localStorage.setItem('debaser.history.mock-paused.v1', '0'));
+    await page.locator('[data-history-bring]').click();
+    pass('V2b a Watch Later file is refused by the repository while paused (window not told), and nothing is kept');
+
     // V3: arrange and show.
     await page.locator('[data-history-by="source"]').click();
     const groups = await page.locator('[data-history-group]').allTextContents();
@@ -201,6 +221,12 @@ let server = null;
     await forget.click();
     await page.waitForFunction(() => document.querySelectorAll('[data-history-line^="v:"]').length < 23, null, { timeout: 20_000 });
     const left = await page.locator('[data-history-line^="v:"]').count();
+    // The words say what was done: the count is the log's lines AND the Watch Later lines (23 + 2), and no youtube.com Watch Later line is left.
+    const forgotten = await page.locator('[data-history-said]').textContent();
+    assert.match(forgotten, /(\d+) LINES ERASED \(WATCH LATER INCLUDED\)/, forgotten);
+    assert.equal(Number(forgotten.match(/(\d+) LINES ERASED/)[1]), 25, `23 log lines + 2 Watch Later lines: ${forgotten}`);
+    const laterLeft = await page.evaluate(() => JSON.parse(window.localStorage.getItem('debaser.watch-later.mock.v1') ?? '[]'));
+    assert.equal(laterLeft.filter((row) => /youtube\.com/.test(row.address)).length, 0, 'no youtube.com Watch Later line is left');
     pass(`V4 [ X ] took one line out (23 left); FORGET THIS SITE asked twice then left ${left} lines`);
     await page.locator('[data-history-bring]').click();
     await bring([sample.history, sample.later]);

@@ -33,7 +33,10 @@ const S = require(path.join(OUT, 'cyclical/sim.js'));
 require(path.join(OUT, 'cyclical/cosmology.js')).SPREAD.on = false;
 require(path.join(OUT, 'cyclical/stream-look.js')).STREAMS.on = false; // The web rolling is the goo's: a stream's whole spiral is cut by the edge a hole lies over (this check masks only the disc), as its glow is; the streams have their own checks (check-stream-look, check-cyclical).
 require(path.join(OUT, 'cyclical/darkmatter.js')).DARK.look = 'goo'; // The grey goo's own drawing, kept as the way back; the unseen is check-omega-darkmatter.cjs's.
-const B = require(path.join(OUT, 'cyclical/sandbox.js'));
+// UV1b (2026-12-19): a dwarf galaxy sparkles as time goes by, in inks of its own; this check's claims are the same moment drawn twice and the matter's
+// own colours, so the dwarfs are off here. How they go with SANDBOX's speeds, the glide, a pause and FRICTION is check-dwarfs.cjs's.
+require(path.join(OUT, 'cyclical/dwarfs.js')).DWARFS.on = false;
+const B =require(path.join(OUT, 'cyclical/sandbox.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 const M = require(path.join(OUT, 'cyclical/momentum.js'));
 const R = require(path.join(OUT, 'cyclical/rails.js'));

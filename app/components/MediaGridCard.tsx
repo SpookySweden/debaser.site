@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { openAccountWindow } from '../lib/auth/account-window';
 import { isReadable } from '../lib/books/types';
 import type { FeedWhy } from '../lib/phone/media/use-media-feed';
@@ -20,11 +20,13 @@ import type { WebStreamItem } from '../lib/web/dedupe';
 import { downloadPlan } from '../lib/web/download-plan';
 import { embedWithPlace, timeSourceOf } from '../lib/web/embed-time';
 import { leaveCard, previewFor, PREVIEW_REST_MS, restingCard, restingCardOnServer, restOn, subscribeToResting } from '../lib/web/hover-preview';
+import { cardWordsParts } from '../lib/web/card-words';
 import { contentLanguage } from '../lib/web/language';
 import { closeMediaWindow, leaveForPage, mediaCardTitleId } from '../lib/web/media-window';
 import { noteRowOpened } from '../lib/web/opened';
 import { rowAddresses, startingEmbed, type ExtraHosts } from '../lib/web/row-addresses';
 import { PLATFORM_LABELS, type WebItem } from '../lib/web/types';
+import { useCardPicture } from '../lib/web/use-card-picture';
 import { useHiddenShort } from '../lib/web/use-hidden-short';
 import { isBarAudioPlatform, playsInBar } from '../lib/web/web-audio';
 import { parseWebSearch, searchAddress } from '../lib/web/web-filters';
@@ -36,6 +38,7 @@ import MediaThumb from './media-card/MediaThumb';
 import { useBarDrag } from './BarDrop';
 import { useQueueHalf } from './QueueHalf';
 import { useBarPlay } from './useBarPlay';
+import WatchLaterKey, { OnWatchLater, TakeOutKey } from './WatchLaterKey';
 import { canWatch } from './WebBridgeKeys';
 import WebDownloadKey from './WebDownloadKey';
 
@@ -109,7 +112,7 @@ export default function MediaGridCard({
   const addresses = reading ? readingRowAddresses(item) : rowAddresses(item, extraHosts);
   const { link, embed } = addresses;
   const readable = (item.platform === 'books' || item.platform === 'ipfs' || item.platform === 'standard_ebooks' || (item.platform === 'internet_archive' && item.kind === 'text')) && isReadable(item.id);
-  const thumb = addresses.thumb;
+  const { src: thumb, failed: thumbFailed } = useCardPicture(item, addresses.thumb);
   const inBar = playsInBar(item);
   const pictureAddress = item.kind === 'image' ? addresses.thumb : null;
   const roomLink = canWatch(item) ? watchLinkForItem(item) : pictureAddress !== null && pictureAddress !== undefined ? pictureLink(pictureAddress, item.title, item.creator) : null;
@@ -132,6 +135,7 @@ export default function MediaGridCard({
           : null,
   });
   const hiddenShort = useHiddenShort(item);
+  const takeOut = useContext(OnWatchLater);
   const seriesCount = useSeriesCount(item);
   const titled = item.media !== undefined && (item.media.type === 'movie' || item.media.type === 'tv') && onTitle !== undefined;
   const canDownload = !reading && downloadPlan(item.live ? { platform: item.platform, kind: item.kind, live: true } : item).kind !== 'none';
@@ -287,11 +291,13 @@ export default function MediaGridCard({
     items[next]?.focus();
   };
 
-  if (hiddenShort) return null;
+  // On the reader's own WATCH LATER everything they saved shows, a Short too.
+  if (hiddenShort && takeOut === null) return null;
 
   const length = item.durationSeconds !== undefined && item.durationSeconds > 0 ? formatMediaTime(item.durationSeconds) : null;
   const date = item.publishedAt.slice(0, 10);
-  const quiet = [item.creator, reading ? (item.outlet ?? source) : source, date].filter((part) => typeof part === 'string' && part.length > 0).join(' · ');
+  // The same words as the page's card says (card-words.ts): the kind where the picture does not, who, where from, how old.
+  const quietParts = cardWordsParts(item);
   // Where the grow stands from: an edge card grows inwards, so the window's own edge never cuts it.
   const column = index % columns;
   const edge = columns > 1 && column === 0 ? 'left' : columns > 1 && column === columns - 1 ? 'right' : 'middle';
@@ -306,10 +312,11 @@ export default function MediaGridCard({
     <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} data-media-card-kind={item.kind} data-media-card-date={item.publishedAt} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey} {...barDrag.grip}>
       <div className={`media-card-body ${grown ? 'z-10' : ''}`} data-media-card-body data-grown={grown ? 'true' : 'false'} data-edge={edge} data-top={top ? 'true' : 'false'}>
         <div className="@container relative aspect-video w-full overflow-hidden border border-ink-plate bg-paper">
-          <MediaThumb src={thumb} kind={mediaMarkKind(item)} size="card" />
+          <MediaThumb src={thumb} kind={mediaMarkKind(item)} size="card" onFailed={thumbFailed} />
           {preview !== null && preview.kind !== 'none' ? <HoverPreview preview={preview} platform={item.platform} title={item.title} /> : null}
           <button type="button" tabIndex={-1} aria-hidden="true" onClick={press} className="absolute inset-0 block h-full w-full cursor-pointer" data-media-card-press {...explain(pressWhat)} />
           <span className="pointer-events-none absolute left-1 right-1 top-1 flex flex-wrap gap-1">
+            {takeOut !== null ? <TakeOutKey title={item.title} onPress={() => takeOut(item)} className="pointer-events-auto" /> : null}
             {queueHalf !== null && !readable ? (
               <button
                 type="button"
@@ -370,7 +377,18 @@ export default function MediaGridCard({
                 {titleKind}
               </span>
             ) : null}
-            {quiet.length > 0 ? <span className="mt-0.5 block truncate text-label text-ink">{quiet}</span> : null}
+            {quietParts.length > 0 ? (
+              // One line: the long parts give way (truncate), the age stays whole at the end, as the page's card does.
+              <span className="mt-0.5 flex min-w-0 items-baseline gap-1 whitespace-nowrap text-label text-ink" title={date} data-media-card-words>
+                {quietParts.map((part, at) => (
+                  // The age is read from the clock, so (like the page's <time>) a draw on the server and the browser may differ by a minute.
+                  <span key={at} suppressHydrationWarning className={part.whole ? 'shrink-0' : 'min-w-0 truncate'} data-words-whole={part.whole ? '' : undefined}>
+                    {at > 0 ? '· ' : ''}
+                    {part.text}
+                  </span>
+                ))}
+              </span>
+            ) : null}
           </button>
           <button
             ref={menuKey}
@@ -384,7 +402,7 @@ export default function MediaGridCard({
             aria-label={`More for "${item.title}"`}
             className={`${PLATE} shrink-0`}
             data-media-card-menu-key
-            {...explain('The rest for this one: its details, the MEDIA page, its source, its link.', 'Key: M.')}
+            {...explain('The rest for this one: its details, WATCH LATER, the MEDIA page, its source, its link.', 'Key: M.')}
           >
             MORE
           </button>
@@ -410,6 +428,7 @@ export default function MediaGridCard({
             >
               DETAILS
             </button>
+            <WatchLaterKey item={item} link={link} picture={thumb} menu />
             {barItem !== null || roomSource !== undefined ? (
               <button
                 type="button"

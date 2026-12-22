@@ -41,7 +41,7 @@ export type MediaEntry = { kind: 'feed'; row: MediaRow } | { kind: 'browsed'; ca
  * Left out on the phone in step 4a, said in docs/phone.md: M14's page restore (media-keep), the catalogue finds and the
  * site's own files in a search, DID YOU MEAN and the related topics, STREAM ART, RECOMMENDED and DISCOVER lists, view modes.
  */
-export function useMediaFeed(params: { get(name: string): string | null; getAll?(name: string): string[] }, options: { address?: (desktopAddress: string) => string | null } = {}) {
+export function useMediaFeed(params: { get(name: string): string | null; getAll?(name: string): string[] }, options: { address?: (desktopAddress: string) => string | null; shows?: boolean } = {}) {
   // WebStream.tsx 614-640: the reader's taste, held still for the visit.
   const [savedTaste] = useState(readTaste);
   const youtube = useYourYouTube();
@@ -107,6 +107,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
     notForMe,
     openedAt,
     focus: setFocusId,
+    shows: options.shows,
   });
   const empty = list.shown.length === 0 && list.held.length === 0;
 

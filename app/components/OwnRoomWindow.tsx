@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useLedgeHeadroom } from '../lib/companion/use-ledge-headroom';
 import { useCatalogue } from '../lib/media/catalogue';
 import { PLATE_LINK, PLATE_MAIN, PLATE_ON_BLACK, TITLE_BAR, TITLE_BAR_BUTTON } from '../lib/ui/controls';
-import { closeFloating, floatingClock, floatingState, orderFloating, subscribeToFloating, subscribeToFloatingClock, takesOrders, togglePlayerFullscreen } from '../lib/ui/floating-player';
+import { closeFloating, floatingClock, floatingState, orderFloating, roomScreenOf, subscribeToFloating, subscribeToFloatingClock, takesOrders, togglePlayerFullscreen } from '../lib/ui/floating-player';
 import { blankPrefill, type BlankKey } from '../lib/watch/blank-screen';
 import { ownRoomState, subscribeToOwnRoom } from '../lib/watch/own-room-client';
 import { getWatchRepository } from '../lib/watch/repository';
@@ -35,7 +35,8 @@ const ROOM_SIZE = { w: 2560, h: 1440 };
 const ROOM_MIN = { w: 560, h: 420 };
 
 const noScreen = () => null;
-const screenNow = () => floatingState().entry;
+// A video on the PERSONAL bar (step 5) is not the room's screen: this window neither shows nor drives it.
+const screenNow = () => roomScreenOf(floatingState().entry);
 const noClock = () => null;
 
 /**

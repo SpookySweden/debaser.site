@@ -295,6 +295,7 @@ export default function FloatingPlayer() {
           if (order === 'pause') file.pause();
           else if (order === 'play') void file.play().catch(() => undefined);
           else if ('seek' in order) file.currentTime = order.seek;
+          else if ('rate' in order) file.playbackRate = order.rate;
           else {
             file.volume = Math.min(1, Math.max(0, order.volume));
             file.muted = order.muted;
@@ -315,6 +316,8 @@ export default function FloatingPlayer() {
           tell(frameSource === 'youtube' ? { event: 'command', func: order === 'pause' ? 'pauseVideo' : 'playVideo', args: [] } : { method: order });
         } else if ('seek' in order) {
           tell(frameSource === 'youtube' ? { event: 'command', func: 'seekTo', args: [order.seek, true] } : { method: 'setCurrentTime', value: order.seek });
+        } else if ('rate' in order) {
+          // No frame's speed is set from outside (`takesSpeed`): nothing is told.
         } else if (frameSource === 'youtube') {
           // YouTube counts its volume to a hundred, and mutes apart from it.
           tell({ event: 'command', func: 'setVolume', args: [Math.round(Math.min(1, Math.max(0, order.volume)) * 100)] });
@@ -364,7 +367,7 @@ export default function FloatingPlayer() {
   if (entry === null) return null;
   const { player } = entry;
   /** Our own file's clock, for the keys under your room's screen (`noteClock`). */
-  const tellClock = (file: HTMLVideoElement) => noteClock(entry.play, { seconds: file.currentTime, duration: file.duration, paused: file.paused, volume: file.volume, muted: file.muted });
+  const tellClock = (file: HTMLVideoElement) => noteClock(entry.play, { seconds: file.currentTime, duration: file.duration, paused: file.paused, volume: file.volume, muted: file.muted, rate: file.playbackRate });
   // Our own file can use the browser's pop-out, the one that stays above other apps. An outside player can't be lifted
   // out. `floating` is never true on the server, where there is no document to ask.
   const canPopOut = floating && player.kind === 'file' && document.pictureInPictureEnabled === true;
@@ -487,6 +490,7 @@ export default function FloatingPlayer() {
               const own = shapeFrom(event.currentTarget.videoWidth, event.currentTarget.videoHeight);
               if (own !== null && playKey !== null) setShape({ play: playKey, shape: own });
             }}
+            onRateChange={(event) => tellClock(event.currentTarget)}
             onTimeUpdate={(event) => {
               notePlace(entry.id, event.currentTarget.currentTime);
               tellClock(event.currentTarget);

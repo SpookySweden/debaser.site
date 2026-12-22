@@ -186,30 +186,43 @@ async function send(page, words) {
     const closeQueue = page.locator('[data-dock-window] button[aria-label^="Close QUEUE"], [data-dock-window] button[aria-label^="Close Queue"]');
     if (await closeQueue.count()) await closeQueue.first().click().catch(() => undefined);
 
-    // The music bar's own back arrow (TV turns the bar to the music player).
-    await press(page, '[data-stream-bar-swap="stream"]');
-    await page.waitForSelector('button[aria-label="Previous track"]', { timeout: 10000 });
-    await press(page, 'button[aria-label="Previous track"]');
-    await page.waitForFunction((id) => JSON.parse(localStorage.getItem('debaser.watch.v1')).rooms.some((room) => room.currentEntryId === id), first.id, { timeout: 10000 });
-    if (process.env.DRIVE_DEBUG) {
-      for (let tick = 0; tick < 8; tick += 1) {
-        await sleep(500);
-        const room = await ownRoom(page);
-        console.log('    after back:', room.currentEntryId === first.id ? 'first' : room.currentEntryId === second.id ? 'second' : room.currentEntryId, room.positionSeconds, room.isPlaying, JSON.stringify(await roomVideo(page)));
+    // The music bar's own back arrow (TV turns the bar to the music player), where one bar shows. Since the two bars
+    // (2026-12-17, de0b780e: the bar swaps only under 1000 px) the room has a bar of its own at this width, with no swap
+    // key, and the music player's bar is away while the player is unused: no music bar to go back with, the room's own
+    // [ ◀◀ ] above is the back key. Said out loud, not counted.
+    const twoBars = (await page.locator('[data-bars-foot]').count()) > 0;
+    if (twoBars) console.log("  --  two bars at this width: no music bar beside your room while the player is unused, so no back arrow of its own to press (the room's [ ◀◀ ] was pressed above)");
+    else {
+      await press(page, '[data-stream-bar-swap="stream"]');
+      await page.waitForSelector('button[aria-label="Previous track"]', { timeout: 10000 });
+      await press(page, 'button[aria-label="Previous track"]');
+      await page.waitForFunction((id) => JSON.parse(localStorage.getItem('debaser.watch.v1')).rooms.some((room) => room.currentEntryId === id), first.id, { timeout: 10000 });
+      if (process.env.DRIVE_DEBUG) {
+        for (let tick = 0; tick < 8; tick += 1) {
+          await sleep(500);
+          const room = await ownRoom(page);
+          console.log('    after back:', room.currentEntryId === first.id ? 'first' : room.currentEntryId === second.id ? 'second' : room.currentEntryId, room.positionSeconds, room.isPlaying, JSON.stringify(await roomVideo(page)));
+        }
       }
+      pass('the music bar\'s back arrow went back to what played before, in the room');
+      await press(page, '[data-stream-bar-swap="music"]');
     }
-    pass('the music bar\'s back arrow went back to what played before, in the room');
-    await press(page, '[data-stream-bar-swap="music"]');
     await page.waitForSelector('[data-room-loop]', { timeout: 10000 });
 
-    // Loop: on, it starts again at its end; off, the room moves on.
+    // Loop: on, it starts again at its end; off, the room moves on. (One bar: the first row, from the music bar's back
+    // arrow. Two bars: the second, replayed from the QUEUE window.)
+    const looping = (await ownRoom(page)).currentEntryId;
     await press(page, '[data-room-loop]');
     await page.waitForSelector('[data-room-loop="on"]', { timeout: 5000 });
-    await press(page, '[data-stream-bar-swap="stream"]');
-    await page.waitForSelector('button[aria-label="Previous track"]', { timeout: 10000 });
+    if (!twoBars) {
+      await press(page, '[data-stream-bar-swap="stream"]');
+      await page.waitForSelector('button[aria-label="Previous track"]', { timeout: 10000 });
+    }
     await page.screenshot({ path: join(SHOTS, '1-bar-looping.png') });
-    await press(page, '[data-stream-bar-swap="music"]');
-    await page.waitForSelector('[data-room-loop="on"]', { timeout: 5000 });
+    if (!twoBars) {
+      await press(page, '[data-stream-bar-swap="music"]');
+      await page.waitForSelector('[data-room-loop="on"]', { timeout: 5000 });
+    }
     let wrapped = false;
     let seenLate = false;
     for (let tick = 0; tick < 40 && !wrapped; tick += 1) {
@@ -220,7 +233,7 @@ async function send(page, words) {
       if (seenLate && video !== null && video.time < 2 && !video.paused) wrapped = true;
     }
     assert.ok(wrapped, 'looping: the video ran to its end and started again');
-    assert.equal((await ownRoom(page)).currentEntryId, first.id, 'still the same row');
+    assert.equal((await ownRoom(page)).currentEntryId, looping, 'still the same row');
     pass('[ ↻ ] looped what was on: at its end it started again, the room did not move on');
     await press(page, '[data-room-loop]');
     await page.waitForSelector('[data-room-loop="off"]', { timeout: 5000 });

@@ -37,6 +37,7 @@ export function useQueueHalf({
   playId,
   title,
   onPress,
+  ownOnly = false,
 }: {
   /** The item, when the music bar can play it. */
   bar: { platform: BarAudioPlatform; externalId: string } | null;
@@ -47,8 +48,10 @@ export function useQueueHalf({
   title: string;
   /** Told on a press (a search result asks to be saved; save-opened.ts). */
   onPress?: () => void;
+  /** Your own queue and nothing else, in a room or not (the PERSONAL SCREEN: see my-queue.ts). */
+  ownOnly?: boolean;
 }): Half | null {
-  const roomKey = useRoomKey({ source: room, series, playId, title, onPress });
+  const roomKey = useRoomKey({ source: ownOnly ? undefined : room, series, playId, title, onPress });
   const player = useMusicPlayer();
   const userId = useAuth().user?.id ?? null;
   const [state, setState] = useState<'idle' | 'busy' | 'queued' | 'none'>('idle');
@@ -113,7 +116,7 @@ export function useQueueHalf({
       setState('busy');
       setRefused(null);
       try {
-        await addToMyQueue(room.link !== undefined ? { title, link: room.link, ...(room.webRef === undefined ? {} : { webRef: room.webRef }) } : { title, mediaItemId: room.mediaItemId }, userId);
+        await addToMyQueue(room.link !== undefined ? { title, link: room.link, ...(room.webRef === undefined ? {} : { webRef: room.webRef }) } : { title, mediaItemId: room.mediaItemId }, userId, { ownOnly });
         setState('queued');
         if (timer.current !== null) window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => setState('idle'), QUEUED_MS);

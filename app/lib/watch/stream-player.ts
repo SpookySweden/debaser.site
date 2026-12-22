@@ -178,7 +178,13 @@ export function attachStream(video: HTMLVideoElement, link: WatchLink, events: S
       detached = true;
       video.removeEventListener('playing', recovered);
       qualityListeners.clear();
-      undo();
+      // Asked in an effect's clean-up (WatchRoom.tsx), where an error takes the whole page down. dash.js throws here when it never
+      // started (a browser with no MediaSource): there is nothing left to undo then.
+      try {
+        undo();
+      } catch {
+        // Already let go of, as far as this room goes.
+      }
     },
     qualities: () => qualityList,
     get quality() {

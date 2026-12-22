@@ -149,6 +149,8 @@ function keepLockFresh() {
   return () => { try { child.kill(); } catch { /* gone */ } };
 }
 
+/** How the last run() child ended: { status, signal, output } (the build's dead-wrapper judgement reads it). */
+let lastRun = { status: null, signal: null, output: '' };
 function run(cwd, command, args, env) {
   const stopKeeper = keepLockFresh(); // a clone, npm ci or the build (its heavy-step queue too) can run for longer than an hour
   let r;
@@ -158,7 +160,72 @@ function run(cwd, command, args, env) {
     stopKeeper();
   }
   appendFileSync(LOG, (r.stdout || '') + (r.stderr || ''));
+  lastRun = { status: r.status, signal: r.signal ?? null, output: String((r.stdout || '') + (r.stderr || '')).slice(-200000) };
   return r.status === 0;
+}
+
+// ---- A build whose WRAPPER died is not a failed build (coordinator-1218, 2026-12-19) -------------------------------------------
+// At 03:29:54Z a Lane 2 builder stopped every process whose command line matched 'heavy-step', and HOSTING-UPDATE (this site's
+// own wrapper) went with it. `next build` ran on and finished whole, but the dead wrapper's status read as BUILD FAILED for
+// c7febe51, which line 200 never tries again. Now a status that is not 0 is told apart: a DEAD WRAPPER (no ledger line for that
+// HOSTING-UPDATE run, or no error in the output while .next/BUILD_ID is newer than the start) builds the same commit once more
+// at once; a second failure counts as failed, as before. The first build's output is never served (a half-checked build).
+const BUILD_ERROR = /Failed to compile|Build error occurred|Type error:|Module not found|SyntaxError|npm ERR!|ELIFECYCLE|Command failed/i;
+/** { died, why } for a build that ended not 0. viaWrapper: it ran through heavy-step; ledgerHasRun: that wrapper left its ledger line. */
+function judgeBuildFailure({ output = '', viaWrapper = false, ledgerHasRun = true, buildIdNewer = false }) {
+  // An error in the output is a real failure whatever the wrapper did.
+  if (BUILD_ERROR.test(String(output))) return { died: false, why: 'the output holds a build error' };
+  if (viaWrapper && !ledgerHasRun) return { died: true, why: 'the wrapper (HOSTING-UPDATE) left no ledger line and the output holds no error: it was ended, not the build' };
+  if (buildIdNewer) return { died: true, why: 'no error in its output and .next/BUILD_ID is newer than the start: the build finished' };
+  return { died: false, why: 'no sign that the build finished and the wrapper left its ledger line' };
+}
+/**
+ * attempt() runs one build and returns { ok, output, viaWrapper, ledgerHasRun, buildIdNewer }. Returns { ok, tries, died }.
+ * clearLock() removes a heavy-step.hosting.lock whose process is gone. Never serves a build whose wrapper died.
+ */
+function buildWithRetry({ attempt, clearLock = () => {}, settle = () => {}, log: say = () => {} }) {
+  const first = attempt();
+  if (first.ok) return { ok: true, tries: 1, died: false };
+  const j = judgeBuildFailure(first);
+  if (!j.died) {
+    say(`BUILD FAILED, a real build failure (${j.why}): not tried again`);
+    return { ok: false, tries: 1, died: false };
+  }
+  say(`the build WRAPPER DIED, the build did not fail (${j.why}): building the same commit once more at once; the first result is not served`);
+  try { clearLock(); } catch (error) { say(`could not clear the hosting lock (${error.message})`); }
+  // A wrapper ended during the build leaves `next build` running on: a second build in the same folder would be refused by next's own
+  // lock (.next/lock) and read as a second failure. Wait for the first to let go (at most 25 minutes), then build.
+  try { settle(); } catch (error) { say(`could not wait for the first build to end (${error.message})`); }
+  const second = attempt();
+  if (second.ok) {
+    say('the second build passed');
+    return { ok: true, tries: 2, died: true };
+  }
+  say(`BUILD FAILED on the second try too (${judgeBuildFailure(second).died ? 'the wrapper died again' : 'a real build failure'}); counted as failed, as before`);
+  return { ok: false, tries: 2, died: true };
+}
+/** Waits while next's build lock file exists (a build still running in that folder); at most maxMs; returns how long it waited (ms). */
+function waitForBuildLock({ lockPath, maxMs = 25 * 60 * 1000, everyMs = 5000, exists = (p) => existsSync(p), sleep = sleepSync, now = Date.now, log: say = () => {} }) {
+  const start = now();
+  let said = false;
+  while (exists(lockPath) && now() - start < maxMs) {
+    if (!said) { say(`a build is still running in that folder (${lockPath} exists): waiting for it to end, 25 min at most`); said = true; }
+    sleep(everyMs);
+  }
+  const waited = now() - start;
+  if (said) say(`waited ${Math.round(waited / 1000)} s for the first build: ${exists(lockPath) ? 'it is still there, building anyway' : 'it ended'}`);
+  return waited;
+}
+/** Removes the hosting lock when the process it names is gone; returns what it did. Nothing else is touched. */
+function clearDeadHostingLock({ lockFile, alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }, read = (f) => readFileSync(f, 'utf8'), unlink = (f) => rmSync(f, { force: true }) }) {
+  let text;
+  try { text = read(lockFile); } catch { return 'no lock'; }
+  let pid = null;
+  try { pid = Number(JSON.parse(text).pid); } catch { /* unreadable */ }
+  if (!Number.isInteger(pid) || pid <= 0) return 'unreadable lock: left alone';
+  if (alive(pid)) return `held by pid ${pid}, alive: left alone`;
+  unlink(lockFile);
+  return `cleared: pid ${pid} is gone`;
 }
 
 const RUN_PRIORITY = 'PRIORITY_ABOVE_NORMAL'; // Luke 2026-12-06: "Above normal"; 'PRIORITY_NORMAL' if his games stutter too much
@@ -227,12 +294,39 @@ function main() {
     try { knowsWaitMax = readFileSync(HEAVY, 'utf8').includes("'--wait-max'"); } catch { /* not there */ }
     if (!existsSync(HEAVY)) log(`HEAVY not found at ${HEAVY}: built at once`);
     else if (!knowsWaitMax) log(`HEAVY at ${HEAVY} does not know --wait-max: built at once`);
-    const build = knowsWaitMax
-      ? run(other, process.execPath, [HEAVY, 'HOSTING-UPDATE', '--wait-max', WAIT_MAX_MIN, '--', process.execPath, NPM, 'run', 'build'], env)
-      : run(other, process.execPath, [NPM, 'run', 'build'], env);
-    if (!build) {
+    const HEAVY_DIR = require('node:path').dirname(HEAVY);
+    const HOSTING_LOCK = join(HEAVY_DIR, 'heavy-step.hosting.lock');
+    const attempt = () => {
+      const started = Date.now();
+      const ok = knowsWaitMax
+        ? run(other, process.execPath, [HEAVY, 'HOSTING-UPDATE', '--wait-max', WAIT_MAX_MIN, '--', process.execPath, NPM, 'run', 'build'], env)
+        : run(other, process.execPath, [NPM, 'run', 'build'], env);
+      let buildIdNewer = false;
+      try { buildIdNewer = statSync(join(other, '.next', 'BUILD_ID')).mtimeMs > started; } catch { /* no build id */ }
+      let ledgerHasRun = true;
+      if (knowsWaitMax && !ok) {
+        try {
+          const lines = readFileSync(join(HEAVY_DIR, 'heavy-step.ledger.jsonl'), 'utf8').split('\n').slice(-400);
+          ledgerHasRun = lines.some((l) => { try { const r = JSON.parse(l); return r.who === 'HOSTING-UPDATE' && Date.parse(r.ended || r.started || r.asked) >= started - 2000; } catch { return false; } });
+        } catch { ledgerHasRun = true; /* cannot read it: do not call a wrapper dead on that */ }
+      }
+      return { ok, output: lastRun.output, viaWrapper: knowsWaitMax, ledgerHasRun, buildIdNewer };
+    };
+    try { const left = clearDeadHostingLock({ lockFile: HOSTING_LOCK }); if (!/^no lock/.test(left)) log(`hosting lock: ${left}`); } catch { /* the next run copes */ }
+    const built = buildWithRetry({ attempt, log, settle: () => waitForBuildLock({ lockPath: join(other, '.next', 'lock'), log }), clearLock: () => log(`hosting lock: ${clearDeadHostingLock({ lockFile: HOSTING_LOCK })}`) });
+    if (!built.ok) {
       writeFileSync(STATUS, JSON.stringify({ failed: target, at: new Date().toISOString(), serving: current }, null, 1));
       return log(`BUILD FAILED for ${target.slice(0, 7)}; still serving ${current.slice(0, 7)}`);
+    }
+
+    // KEEP THE OLD PIECES (TOOLING-1218, 2026-12-19): a tab opened before this switch loads its later pieces (/_next/static/...) from the
+    // new site, which would answer 404 for what only the build now serving has. Copy those into the new copy BEFORE the start (Next lists
+    // the folder once, when it starts: proved on a scratch pair). 48 h by each file's own time, 400 MB, never overwrites, deletes
+    // nothing; the log line says how many files and MB. A failure only logs: the switch always goes on.
+    try {
+      require(join(HOST, 'carry-static.cjs')).carryStatic({ from: join(served, '.next', 'static'), to: join(other, '.next', 'static'), log });
+    } catch (error) {
+      log(`carry-static skipped: ${error.message}`);
     }
 
     // R1205-07: stopping the site ends any download it is making, so first wait while it says some are running
@@ -297,7 +391,7 @@ async function warmDiscover(target) {
   }
 }
 
-module.exports = { decideSettle, waitForSettle, markWarmed, SETTLE_MAX_MS, decideLock, selfUpdateAlive, keepLockFresh, run, LOCK_STUCK_MS, runAboveNormal };
+module.exports = { judgeBuildFailure, buildWithRetry, clearDeadHostingLock, waitForBuildLock, decideSettle, waitForSettle, markWarmed, SETTLE_MAX_MS, decideLock, selfUpdateAlive, keepLockFresh, run, LOCK_STUCK_MS, runAboveNormal };
 
 // Only when run as the program (the DebaserUpdate task, deploy-status), never when a check loads the settle rule.
 if (require.main === module) {

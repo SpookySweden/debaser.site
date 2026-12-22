@@ -21,6 +21,7 @@ import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
+import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
@@ -349,7 +350,7 @@ export type Root = {
   /** AUTO's ladder: when this frame's first step began (-1: none yet). */
   frameFrom: number;
   /** 7c, THE AIM: the dot a roll of the wheel is aimed at (the zoom keeps it under the pointer, or `dx`, `dy` cells off it; -1: none was near), where the pointer was, and when it last rolled. */
-  aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number } | null;
+  aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number; follow?: boolean } | null;
   /** Aimed at a galaxy of another height, the zoom reads otherwise though the picture is the same (`lift.ts`): what goes by the zoom alone (the haze, the light) takes this (a logarithm) off it, easing to nothing. */
   lag: number;
 };
@@ -568,11 +569,15 @@ export function stepCyclical(state: CyclicalState, values: Values, env: EngineEn
   const k = panesShown(state);
   steer(state, values, env, k);
   if (k === 1) {
+    const was = followed(state, env);
     stepPane(state, values, env, 0, now, lowView(env.w, env.h, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state))));
     // (After the step: the spread of the moment it moved to.)
+    if (was !== null) follow(state, was);
     floorCam(root, spreadOf(state));
     return;
   }
+  // (Over PARALLEL's panes there is no camera to follow with.)
+  root.aim = null;
   for (let i = 0; i < k; i += 1) {
     const box = paneBox(env.w, env.h, k, i);
     stepPane(i === 0 ? state : state.panes[i - 1], values, { ...env, w: box.bw, h: box.bh }, i, now, viewAt(box.bw, box.bh, HOME_CAM));
@@ -1314,6 +1319,7 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
   const since = env.still === true ? -1 : sincePulse(real);
   wave.run = waveRun(since);
   wave.strength = waveStrength(since);
+  setSparkle(state, env, real);
   const k = panesShown(state);
   if (k === 1) {
     renderPane(state, pixels, palette, env, pulse, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state)), true);
@@ -1766,6 +1772,7 @@ function heatAt(heat: Float32Array, x: number, y: number): number {
 export function renderNeighbours(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cam: Cam, skip: number): void {
   if (scaleAt(state.rails.f) < 1) return;
   colours(state, palette, env.ground ?? 0, cam.z);
+  setSparkle(state, env, CYCLICAL_CLOCK.now());
   drawMatter(state, pixels, env.w, env.h, viewAt(env.w, env.h, cam, spreadOf(state)), null, skip, cam.z);
 }
 
@@ -1790,6 +1797,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   crowd.n = 0;
   crowd.moving = pannedFast(pixels, false, s, ox, oy, 1);
   const edge = free ? 0 : -1;
+  const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
   for (let i = 0; i < cycle.matter.n; i += 1) {
     if (rails.matterIn[i] === 1 || i === skip) continue;
     let fx = rails.matterX[i] * s - ox;
@@ -1803,7 +1811,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
       y = fy | 0;
       if (x < 0 || x >= w || y < 0 || y >= h) continue;
     } else if ((fx > w + biggest && fx - ws < -biggest) || (fy > h + biggest && fy - hs < -biggest)) continue;
-    const colour = inkOf(state, i, heat);
+    const colour = inkOf(state, i, heat, 0, dwarfs);
     if (smudge === 0) pixels[y * w + x] = colour;
     else {
       const trait = traits.length > i ? traits[i] : TRAIT_PLAIN;
@@ -1821,15 +1829,26 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
 }
 
 /** A galaxy's ink: its colour by what it has left, its light by how hard it burns now (and how hard you stirred it). `older`
- * (UV1a): that many age steps on (`STAMP_LOOK.age` of the colour's steps each), as a stamp's core and swell are read. */
-function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older = 0): number {
+ * (UV1a): that many age steps on (`STAMP_LOOK.age` of the colour's steps each), as a stamp's core and swell are read. `dwarfs` (UV1b):
+ * the web's own drawing, where a dwarf sparkles or sits dim (dwarfs.ts); without them (a stamp, the sky inside a galaxy) the ink is steady. */
+function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older = 0, dwarfs: Dwarfs | null = null): number {
   const { rails } = state;
-  let burn = rails.friction[i];
-  if (heat !== null) burn += heatAt(heat, rails.matterX[i], rails.matterY[i]) * POKE.burn;
+  const stirred = heat === null ? 0 : heatAt(heat, rails.matterX[i], rails.matterY[i]);
+  const burn = rails.friction[i] + stirred * POKE.burn;
   const k = Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1));
   const m = Math.round(Math.min(1, Math.sqrt(burn * BURN_FULL)) * (BRIGHT_STEPS - 1));
   const aged = older === 0 ? k : Math.min(POTENTIAL_STEPS - 1, Math.max(0, k - older * STAMP_LOOK.age));
-  return state.matterLut[aged * BRIGHT_STEPS + m];
+  const lit = state.matterLut[aged * BRIGHT_STEPS + m];
+  if (dwarfs === null || dwarfs.is[i] === 0) return lit;
+  return dwarfInk(lit, dwarfs, i, rails.potential[i], Math.min(1, Math.sqrt(rails.friction[i] * BURN_FULL)), stirred, SPARKLE.moment, SPARKLE.calm);
+}
+/** UV1b: the frame's moment, and whether the sparkle is held still. */
+const SPARKLE = { moment: 0, calm: true };
+/** Held still under reduced motion and whenever time is not at its own pace (sped up, WATCH THE CYCLE, the glide back to NOW): a spell lasts seconds, so faster it is noise. */
+function setSparkle(state: CyclicalState, env: EngineEnv, real: number): void {
+  const { clock } = state.root.sandbox;
+  SPARKLE.moment = momentOf(state);
+  SPARKLE.calm = env.still === true || speedNow(clock, real) > 1 || gliding(clock, real);
 }
 
 /**
@@ -1940,6 +1959,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
   crowd.stood = -1;
   crowd.left = state.standIn?.left;
   placeDots(placed, state.cycle, state.rails, view, MARGIN);
+  const dwarfs = DWARFS.on ? dwarfsOf(state.cycle) : null;
   for (let n = 0; n < placed.n; n += 1) {
     const i = placed.dot[n];
     const zoom = placed.zoom[n];
@@ -1952,7 +1972,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
       continue;
     }
     const light = placed.light[n];
-    const ink = inkOf(state, i, heat);
+    const ink = inkOf(state, i, heat, 0, dwarfs);
     // (No brighter than its own colour goes: past that it would turn white.)
     const colour = light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
     if (zoom < ZOOM.smudgeFrom) {
@@ -2364,6 +2384,45 @@ export const focusDot = (state: CyclicalState, i: number): boolean => focusOn(st
  */
 export const GRIP = { mix: 0.35, keep: 0.875, least: 0.05, click: 2 };
 
+type Followed = { dot: number; n: number; x: number; y: number; k: number };
+
+/**
+ * THE FOLLOW BETWEEN ROLLS: the galaxy rolled on, where it is before the web steps, while the pointer stays on it; null: none.
+ * Each galaxy moves along its thread, and the spread (GL6b) draws that move up to 3 times longer, so one rolled on slid out from
+ * under a still pointer. It is followed only while the camera is being sent to keep it there: a drag, a glide, a click's glide, an
+ * arrow, a flight or home sends it elsewhere, and any of them lets go. Followed, the aim does not run out (`AIM.hold`), so rolling
+ * back out keeps it too.
+ */
+function followed(state: CyclicalState, env: EngineEnv): Followed | null {
+  const { root, rails } = state;
+  const aim = root.aim;
+  if (aim === null || aim.dot < 0) return null;
+  const p = env.pointer;
+  const now = CYCLICAL_CLOCK.now();
+  const still = p !== null && !p.down && Math.hypot(p.x - aim.px, p.y - aim.py) <= AIM.moved && rails.matterIn[aim.dot] !== 1;
+  // (Let go of, it runs out as before. Followed the step before, a tab left for a minute does not let go of it.)
+  if (!still || root.glide !== null || (aim.follow !== true && now - aim.at > AIM.hold)) {
+    aim.follow = false;
+    return null;
+  }
+  const sent = dotAt(state, aim.dot, env, root.camTo);
+  aim.follow = Math.hypot(sent.x - aim.px - aim.dx, sent.y - aim.py - aim.dy) <= AIM.moved;
+  if (!aim.follow) return null;
+  aim.at = now;
+  return { dot: aim.dot, n: state.n, x: rails.matterX[aim.dot], y: rails.matterY[aim.dot], k: spreadOf(state) };
+}
+
+/** The camera, and where it eases to, moved with the galaxy followed (its own move and the spread's): it keeps its cell. */
+function follow(state: CyclicalState, was: Followed): void {
+  const { root, rails } = state;
+  // (A new universe: none of its galaxies is the one followed.)
+  if (state.n !== was.n || rails.matterIn[was.dot] === 1) return;
+  const by = was.k / spreadOf(state);
+  const moved = (cam: Cam): Cam => ({ ...cam, x: fold(rails.matterX[was.dot] - nearOn(was.x - cam.x, W) * by, W), y: fold(rails.matterY[was.dot] - nearOn(was.y - cam.y, H) * by, H) });
+  root.cam = moved(root.cam);
+  root.camTo = moved(root.camTo);
+}
+
 /** GL6b: never nearer out than the whole universe (1/k), as BACK draws it in. */
 function floorCam(root: Root, k: number): void {
   const least = 1 / k;
@@ -2508,6 +2567,8 @@ function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: numbe
   // (Nearer already than the wheel goes, a galaxy going by, it is not sent back out by a roll in.)
   // (GL6b: the floor is 1/k, the whole universe however far it has spread.)
   const z = by > 1 ? Math.max(t.z, Math.min(most, t.z * by)) : Math.max(1 / k, t.z * by);
+  // (All the way out the galaxy rolled on is let go of: where home draws it under the pointer still, the follow would take the view off home.)
+  if (z * k <= 1 + 1e-9) root.aim = null;
   // Zoomed all the way out on the calm background, the view goes home, unless you have dragged it elsewhere.
   if (z * k <= 1 + 1e-9 && !root.sandbox.on && !root.roamed) {
     root.camTo = { ...HOME_CAM, z: 1 / k, lift: t.lift };
@@ -2685,6 +2746,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
 /** The camera sent home, wherever the web was dragged to. */
 function goHome(state: CyclicalState): void {
   state.root.camTo = { ...HOME_CAM, lift: state.root.cam.lift };
+  state.root.aim = null;
   state.root.roamed = false;
   letWebGo(state);
 }

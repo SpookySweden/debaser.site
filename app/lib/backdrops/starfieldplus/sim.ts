@@ -21,6 +21,7 @@ import { drawJets } from './jets';
 import { arc, ARRIVE_AT, bendPoint, GRAND_PLANE, drawnOut, drawGrand, GRAND, grand, grandRadius, grandReach, HEART_STEP_TO, HEART_WHEEL, imageOf, NEAREST_AT, CARE, careAfter, newCare, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, sunk, twinOf, type Care } from './grand';
 import { skyLights, skyHear, SKY, type Heard } from './sky';
 import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
+import { anomalyGround, cloudTops, deckEase, deckOf, ringNear, ringside, GAS_DECK, NO_DECK, type Ringside } from './giants';
 import {
   CAMERA_FROM,
   awayOf,
@@ -62,7 +63,7 @@ import { FARSKY, lightOf, makeSky, stepSky, throughOf, tintOf, type Sky } from '
 import { twinkleOf as gasTwinkleOf } from './twinkle';
 import { cloudsFactor, coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, wispPlaces, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
-import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from './beacons';
+import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from './beacons';
 import { DIM_COST } from '../cyclical/two-suns';
 import { kelvinOf } from '../cyclical/variety';
 import type { Companion, VariedSystem } from '../cyclical/variety';
@@ -759,7 +760,8 @@ const worldClock = (state: StarState): number => state.clock - state.heldClock;
 /** How slow time runs where the camera is now: TERRAIN's ease, raised to the planet's own power (`slowing`); 1 from the orbit out. */
 function easeNow(state: StarState): number {
   const away = terrainAway(state);
-  return away === null ? 1 : Math.pow(timeEase(away), state.visit?.terrain?.slowing ?? 1);
+  // (Over a world with no ground, `giants.ts`: its own slowing, from SKYLINE down.)
+  return away === null ? deckEase(state.visit?.deck) : Math.pow(timeEase(away), state.visit?.terrain?.slowing ?? 1);
 }
 
 /** How fast a planet turns (radians a second of the world's clock). */
@@ -903,6 +905,10 @@ export type Visit = {
   clicked?: boolean;
   /** TERRAIN H2 (this state's `features.terrain` only): the terrain camera, while it holds the view below CAMERA_FROM radii. */
   terrain?: TerrainView | null;
+  /** OMEGA, a gas giant or an odd world (`giants.ts`): how far the camera is from its middle, in its radii. */
+  deck?: number;
+  /** OMEGA, a ringed giant rolled down to (`giants.ts` ringside): where the orbit goes so its ring stands open ahead. */
+  ringside?: Ringside | null;
   /** The ESC climb remembered (`features.terrain` only): ESC in the air climbed to SKYLINE, so the next one leaves. */
   climbed?: boolean;
   /** OMEGA, TO THE HEART (`goToHeart`): what it goes to and looks at is this, the galaxy's giant hole (`system` is one beside it). */
@@ -1050,7 +1056,7 @@ export const NEAR_GROUND = { from: 1.15, gone: 1.1 };
 
 /** How much of them is left: 1 anywhere but down by the ground under TERRAIN's camera. */
 function nearGround(state: StarState): number {
-  const away = terrainAway(state);
+  const away = terrainAway(state) ?? state.visit?.deck ?? null;
   return away === null ? 1 : Math.min(1, Math.max(0, (away - NEAR_GROUND.gone) / (NEAR_GROUND.from - NEAR_GROUND.gone)));
 }
 
@@ -1832,10 +1838,12 @@ function keepDay(state: StarState, visit: Visit): void {
   const planet = state.systems[visit.system].planets[visit.planet];
   if (planet === undefined) return;
   placeOnOrbit(planet, simTime(state), sunward);
-  const turn = turnBetween(visit.yaw, Math.atan2(sunward.x, sunward.z) + (visit.aside ?? 0));
+  const line = Math.atan2(sunward.x, sunward.z);
+  visit.ringside = ringside(state.systems, visit.system, visit.planet, visit.deck, line, sunward, equatorOf(state.systems, visit.system, visit.planet), visit.ringside ?? null);
+  const turn = turnBetween(visit.yaw, line + (visit.ringside?.aside ?? visit.aside ?? 0));
   visit.yaw += visit.arrive < 1 ? turn : Math.max(-DAY_TURN / 60, Math.min(DAY_TURN / 60, turn));
   visit.heading = visit.yaw;
-  const tip = dayPitch(Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z))) - visit.pitch;
+  const tip = (visit.ringside?.pitch ?? dayPitch(Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z)))) - visit.pitch;
   visit.pitch += visit.arrive < 1 ? tip : Math.max(-DAY_TURN / 60, Math.min(DAY_TURN / 60, tip));
   visit.lean = visit.pitch;
 }
@@ -2108,7 +2116,7 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit);
   else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
-    visit.yaw += (0.05 + (num(values, 'spin') / 100) * 0.3) / 60;
+    visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck);
   }
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
   visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
@@ -2134,13 +2142,17 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   if (state.portrait !== null) {
     Object.assign(state.outer.sun, target);
     const left = road ? 1 : 1 - aimOf(outside);
-    [target.x, target.y, target.z] = [target.x * left, target.y * left, target.z * left];
+    // (G1: the middle where the frame draws it; in a system's ruler, its g times as far from that sun. The gear off: 0, 0, 0.)
+    const f = state.ruler.of >= 0 ? rulerAt(state, state.ruler.of) : null;
+    const [mx, my, mz] = f === null ? [0, 0, 0] : [f.x * (1 - state.ruler.g), f.y * (1 - state.ruler.g), f.z * (1 - state.ruler.g)];
+    [target.x, target.y, target.z] = [mx + (target.x - mx) * left, my + (target.y - my) * left, mz + (target.z - mz) * left];
   }
   // SKYLINE: never nearer a planet's middle than SKYLINE radii (a bare patch of desk growing would otherwise bring it in).
   const radius = visit.planet >= 0 ? radiusOf(state, visit, values) : 0;
   const plain = visitDistance(state, visit, values, bare.r, visit.shown);
   // INTO THE AIR (DESCENT push 4): nearer than SKYLINE the height over the ground follows the zoom, down to AIR_LOW.
   const distance = AIR.on && radius > 0 ? airDistance(plain, radius) : Math.max(plain, SKYLINE * radius);
+  visit.deck = state.features.omega && GROUND.on && radius > 0 && visit.arrive >= 1 && deckOf(state.systems, visit.system, visit.planet) !== NO_DECK ? distance / radius : undefined;
   // And the view tips to look across the planet as it goes down: the horizon from a third of the way down toward the middle.
   const across = AIR.on && radius > 0 ? 1 - TILT * descentOf(distance / radius) : 1;
   // Nearer than SKY_FROM radii the view tips up as it comes: at SKYLINE the planet's edge lies a third of the way down the
@@ -2876,11 +2888,13 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
   const s = scratch;
   let best = -1;
   let bestGap = Infinity;
+  // (G1: a drawn depth is the frame's, the ruler's g times the galaxy's; the old reach is the galaxy's.)
+  const far = NEAR_FAR * state.span * (state.ruler.of >= 0 ? state.ruler.g : starsOf(state));
   for (let n = 0; n < drawnLast; n += 1) {
     // Moons, black holes and what POWERS added (no system of its own) are not followed.
     if (s.kind[n] > 1 || s.system[n] < 0) continue;
     // Past the old reach (a big system drawn WHOLE far off, R1201-11): not followed by a click, as before.
-    if (s.depth[n] > NEAR_FAR * state.span) continue;
+    if (s.depth[n] > far) continue;
     const gap = Math.hypot(s.sx[n] - x, s.sy[n] - y);
     // A sun is easy to hit (as before: 5 dots); a planet within its size and two dots more; the nearer of two that overlap.
     const reach = s.kind[n] === 0 ? Math.max(5, s.rad[n] + 1) : Math.max(3.5, s.rad[n] + 2);
@@ -2891,16 +2905,19 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
   if (best < 0) {
     if (state.features.omega && behindHole(x, y, Infinity)) return null;
     // A STAR TO CLICK (R1201-14 step 2): nothing near there, so a far coloured star there is its system's sun.
-    const far = farStarUnder(x, y);
-    return far < 0 ? null : [far, -1];
+    const star = farStarUnder(x, y);
+    return star < 0 ? null : [star, -1];
   }
   return s.kind[best] === 0 ? [s.system[best], -1] : [s.system[best], (s.which[best] - 1) % 16];
 }
 
+/** Whether a drawn thing is a giant hole that is not in front of the camera: it is on no spot of the screen. */
+const notInFront = (n: number): boolean => scratch.kind[n] === 4 && scratch.which[n] < 0;
+
 /** Whether a spot is on the disc of a black hole the last picture drew, one nearer than a depth. */
 function behindHole(x: number, y: number, depth: number): boolean {
   const s = scratch;
-  for (let n = 0; n < drawnLast; n += 1) if (s.kind[n] >= 3 && s.depth[n] < depth && Math.hypot(s.sx[n] - x, s.sy[n] - y) < s.rad[n]) return true;
+  for (let n = 0; n < drawnLast; n += 1) if (s.kind[n] >= 3 && !notInFront(n) && s.depth[n] < depth && Math.hypot(s.sx[n] - x, s.sy[n] - y) < s.rad[n]) return true;
   return false;
 }
 
@@ -3547,6 +3564,8 @@ const heartSX = new Float32Array(MOST_HEARTS);
 const heartSY = new Float32Array(MOST_HEARTS);
 const heartSR = new Float32Array(MOST_HEARTS);
 const heartSD = new Float32Array(MOST_HEARTS);
+/** 1: the giant hole is near but not in front of the camera, so its place on the screen is an old one (grand.ts writes it only in front). */
+const heartBack = new Uint8Array(MOST_HEARTS);
 /** Every black hole in view this frame that bends the sky: where, its ring, how far; and the order to bend them in. */
 const lensX: number[] = [];
 const lensY: number[] = [];
@@ -4330,6 +4349,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       heartSY[heartsSeen] = g.hy;
       heartSR[heartsSeen] = focal * Math.tan(Math.min(1.5, g.edge));
       heartSD[heartsSeen] = g.ahead * g.distance * gearG;
+      heartBack[heartsSeen] = g.front ? 0 : 1;
       heartsSeen += 1;
       continue;
     }
@@ -4354,6 +4374,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     heartSY[heartsSeen] = where.sy;
     heartSR[heartsSeen] = rad;
     heartSD[heartsSeen] = where.depth * gearG;
+    heartBack[heartsSeen] = 0;
     heartsSeen += 1;
   }
   if (heartsSeen > 0 && portrait !== null && !rush) bodyColours(bandGlow);
@@ -4460,6 +4481,9 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   // LIVING SKY part 2: which it has, and how thick, come from the place (`cloudsAt`: the gas its galaxy has left), not a knob.
   // LIVING SKY part 9: the SKY dial says how many of them, and what the governor has shed (the flow, then a third of their samples).
   const shed = shedOf(state.gov.level);
+  // ROUND EIGHT's ground step (skydial.ts GROUND_GOVERN): whether the terrain's camera was in the wide band this picture.
+  let groundNear = false;
+  let groundMs = -1;
   const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
   glowOver = shown.length > 0 && !rush;
   if (portrait?.clouds !== undefined && !rush) {
@@ -4669,6 +4693,15 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     if (BEACONS.on && state.features.omega && spread && sunInFront && how !== DWARF) {
       const cells = glareFor(stageR, k, gearG, state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), GLARE_CELLS);
       const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
+      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));
+    } else if (BEACONS.on && state.features.omega && RATIOS.SUN !== 1 && sunInFront && how !== DWARF) {
+      // THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM (SCALE-STRETCH 23.4 rule 2): at true size the sun you are in is under a cell, so its cross
+      // (its own at the end of its fall) and its cell at full light hand over to its disc by 6 cells of radius. Only with trueSun on.
+      const disc = (sunRadiusOf(state.sb, system, k) * size * focal) / depth;
+      const cells = ownCrossFor(state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), disc, GLARE_CELLS);
+      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
+      const keep = ownCrossWeight(disc);
+      if (keep > 0) farCell(farCells, pixels, w, h, gx, gy, mix(farGround, signature, keep * fade));
       for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));
     }
     if (halo > 0.02) {
@@ -5026,7 +5059,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     s.rad[drawn] = heartSR[k];
     s.ring[drawn] = -1;
     s.bands[drawn] = 0;
-    s.which[drawn] = 0;
+    s.which[drawn] = heartBack[k] === 1 ? -1 : 0;
     s.system[drawn] = -1;
     s.kind[drawn] = 4;
     s.colour[drawn] = holeColour;
@@ -5166,8 +5199,10 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     const level = entry === null ? ((s.kind[n] === 1 || (s.kind[n] === 2 && state.features.omega && s.system[n] >= 0)) && r > CLOSE.planet ? 1 : 0) : entry.rung;
     // LOW ACROSS THE GROUND (DESCENT push 7a, `./ground.ts`): at the bottom of the descent onto a rocky or metal world, its
     // ground seen across, a rung of its own (picked by where the zoom is going), so it ripples in from the planet's middle out.
+    // (GAS GIANTS, DESCENT 7b, `./giants.ts`: in OMEGA a gas giant's cloud tops or an odd world's pattern comes in the same way.)
+    const deck = state.features.omega && mine && s.kind[n] === 1 && !terraHere ? deckOf(state.systems, s.system[n], (s.which[n] - 1) % 16) : NO_DECK;
     const groundRung =
-      GROUND.on && AIR.on && mine && s.kind[n] === 1 && s.bands[n] === 0 && followedAway < Infinity
+      GROUND.on && AIR.on && mine && s.kind[n] === 1 && (s.bands[n] === 0 || deck !== NO_DECK) && followedAway < Infinity
         ? rungOf(state.rungs, -0.5 - s.which[n] /* the half-steps between the air sky's keys */, state.clock, still, (was) => (over(was < 0 ? null : was > 0, descentOf(1 + (followedAway - 1) / ah), GROUND_FROM) ? 1 : 0))
         : null;
     const groundPart = groundRung === null ? 0 : groundRung.rung === 1 ? rippleOf(groundRung, state.clock) : groundRung.from === 1 ? 1 - rippleOf(groundRung, state.clock) : 0;
@@ -5175,8 +5210,11 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     const own = s.kind[n] === 1 && s.system[n] >= 0;
     const frame = own ? s.frame.subarray(n * 9, n * 9 + 9) : undefined;
     const spun = own ? s.spun[n] : worldClock(state) * PLANET_SPIN;
+    const low = deck === NO_DECK || frame === undefined ? null : { colour: s.colour[n], night: s.night[n], white, which: s.which[n], bands: s.bands[n], lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame, away: followedAway, focal, air: s.air[n], day: dayOf(s.lz[n]), clock: state.clock, pattern: deck };
+    const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
     const drawPlanet = (close: boolean) => {
-      if (ring >= 0 && !terraHere) drawRing(pixels, state, n, ring, size, true, close);
+      const ringDots = ring >= 0 && (low === null || groundPart === 0);
+      if (ringDots && !terraHere) drawRing(pixels, state, n, ring, size, true, close);
       // TERRAIN (R1206-09, hook H1): with its gate on (or this state's `features.terrain`: CYCLICAL OMEGA's), the planet followed, rocky with no bands, is drawn by the terrain (its
       // disc, night side, ground and clouds, from tiles), in place of the four draws below. Gas giants and anomalies keep
       // today's (`terrainWorld` gives none for them), as does every planet with the gate off.
@@ -5184,7 +5222,9 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       if (world !== null) {
         const system = state.systems[s.system[n]];
         const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
-        terrainDraw(state.terrain, world, pixels, w, h, {
+        const groundFrom = CARE.now();
+        const groundDrawn = terrainDraw(state.terrain, world, pixels, w, h, {
+          crispStep: state.gov.ground,
           cx: terraHere ? w / 2 : s.sx[n],
           cy: terraHere ? h / 2 : s.sy[n],
           r: terraHere ? h / 2 : r,
@@ -5205,7 +5245,10 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
           manmade: values.manmade === true,
           weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
         });
-      } else if (close) {
+        if (groundDrawn.near) groundNear = true;
+        groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);
+      } else if (close && low !== null && groundPart === 1) drawDeck(1);
+      else if (close) {
         bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white, s.air[n], s.cap[n], frame, twoAt(n));
         if (GROUND.on) {
           // NIGHT TEXTURE (R1202-08): its patches or bands, very dim, on its night side, close up only (the planet visited: the
@@ -5213,16 +5256,17 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
           // THE 7a SWEEP, B5: the ground first, so it still finds bandedDisc's night cells (texture first, they were recoloured
           // and the ground drew them as lit day: a flash of day on the night side through every ripple); the texture then
           // takes only the night cells the ground has not reached.
-          if (groundPart > 0) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: spun, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white });
+          if (groundPart > 0 && low === null) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: spun, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white });
           if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white);
         }
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
         const weather = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
         if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame);
+        if (groundPart > 0) drawDeck(groundPart);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], twoAt(n));
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
       if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(state.systems[s.system[n]].heat, (state.systems[s.system[n]].heat * 7.3) % 1, s.system[n]));
-      if (ring >= 0) drawRing(pixels, state, n, ring, size, false, close);
+      if (ringDots) drawRing(pixels, state, n, ring, size, false, close);
     };
     const part = entry === null ? 1 : rippleOf(entry, state.clock);
     if (terraHere) drawPlanet(true);
@@ -5252,6 +5296,8 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
         }
       }
     }
+    // A ringed giant's ring across the sky, over its air (or the day would hide it).
+    if (low !== null && ring >= 0 && groundPart > 0) ringNear(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, low);
     // SKY SOUND under TERRAIN's camera (OMEGA's `features.skySound` only): down in the air the terrain view is the sky, so
     // nothing of the air sky is drawn over it, but its wind, storm and lightning are heard as they would be, as far down as
     // the terrain camera is.
@@ -5311,14 +5357,14 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   if (blooming) {
     bloomKeepNone(h);
     // (A planet's or a moon's dot, however small, keeps its own colour: the glow lights only the sky and the faint stars, never a world: Luke, 2026-12-11, planets changing colour with distance.)
-    for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
+    for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && !notInFront(n) && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
     for (let n = 0; n < BLOOM_DOTS.length; n += 2) bloomKeep(w, h, BLOOM_DOTS[n] + 0.5, BLOOM_DOTS[n + 1] + 0.5, 0.8);
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null);
   }
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
   if (holed && !still) careAfter(state.care, CARE.now() - from);
-  if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60);
+  if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60, groundNear, groundMs);
 }
 
 /**
