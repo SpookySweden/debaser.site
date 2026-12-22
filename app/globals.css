@@ -4773,6 +4773,11 @@ html[data-theme='observatory'] .rule-pixel::after {
   background-color: var(--dye-observatory-bar);
 }
 
+/* A field's hint in words (SEARCH, Say something...) is half its ink everywhere, which here is a hair under 4.5:1: a little stronger. */
+html[data-theme='observatory'] ::placeholder {
+  color: color-mix(in srgb, currentColor 70%, transparent);
+}
+
 /* The empty desk: one small dot in every 24 pixels, instead of the checker. */
 html[data-theme='observatory'] .desktop-tile {
   background-image: var(--art-desktop-tile, radial-gradient(var(--dye-observatory-bar) 1px, transparent 1.5px));
