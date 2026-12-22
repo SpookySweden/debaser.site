@@ -16,7 +16,7 @@ place of `0.88 AU FROM ITS SUN · 90,000 LY FROM THE HEART`, which comes back as
 | `OVER LAVA` | the ground there is lava |
 | `OVER A LAKE` / `BY A LAKE` | on a lake; or within 0.0015 of the world's radius of one (16 to 43 km, by the size of the world) |
 | `A CRATER FLOOR` | inside a crater at least 0.006 of the radius from middle to rim, in the inner 7 tenths of it, its rim still standing most of the way round |
-| `BY A RIVER` | on a river, or about as near as BY A LAKE. The rivers you can plainly see drawn; never the finest threads of water, never a frozen one |
+| `BY A RIVER` | on a river, or about as near as BY A LAKE. Rivers of a fair size; never the small streams that show close in (question 1), never a frozen one |
 | `MOUNTAINS` | the ground within 0.003 of the radius (33 to 86 km) rises and falls by 0.12 or more of the world's tallest peaks |
 | `HILLS` | the same, by 0.03 or more. Wooded, sandy or icy hills are HILLS |
 | `A BEACH` | level sand with the sea beside it |
@@ -54,3 +54,13 @@ place of `0.88 AU FROM ITS SUN · 90,000 LY FROM THE HEART`, which comes back as
 - EYE worlds: the same words; the desert is under the sun, the ice behind.
 - By night, under cloud, and in every way of seeing: the same words. The picture is never asked.
 - `DESERT` and `ICE` are the EDIT card's own words for those worlds.
+
+## The three pictures (1920 wide, from a real browser)
+- `sea-1920.jpg`: `OVER OPEN SEA · LAND 20,000 KM WEST`, on a world that is nearly all sea.
+- `coast-1920.jpg`: `OVER THE SEA · LAND 30 KM NORTH-EAST`.
+- `plain-1920.jpg`: `A PLAIN · THE SEA 400 KM NORTH`. The thin streams near the middle are the ones that are not named.
+
+## For you to choose
+1. **Small streams.** Left out, or most green country would say `A RIVER` and little else: as it is, a river is already what 4 lines in 10 on land point to. They can be let in with one number.
+2. **`HILLS` before `A FOREST`, `A DESERT` or `OVER ICE`.** Wooded hills say HILLS. It could be the other way about.
+3. **The words themselves**, any of them.
