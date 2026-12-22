@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
+import { getDocsRepository } from '../lib/docs/repository';
+import { docPath, snippetOf } from '../lib/docs/rules';
 import { THING_WORDS, bookIsListed, threadThing, type HighlightReply, type ThreadThing as Thing } from '../lib/forum/thread-thing';
 import type { ForumThread } from '../lib/forum/types';
 import { KIND_LABELS, cardPicture } from '../lib/letters/things';
@@ -121,6 +123,7 @@ export default function ThreadThing({ thread }: { thread: Pick<ForumThread, 'anc
   const thing = threadThing(thread);
   if (thing === null) return null;
   if (thing.kind === 'recommendation') return <RecommendationThing thing={thing} />;
+  if (thing.kind === 'doc') return <DocThing thing={thing} />;
   return <BookThing thing={thing} />;
 }
 
@@ -205,6 +208,39 @@ function RecommendationThing({ thing }: { thing: Extract<Thing, { kind: 'recomme
         read.state === 'gone' ? undefined : (
           <Link href={thing.href} prefetch={false} className={PLATE} data-thing-key {...explain('Opens this recommendation and everything in it.', 'The post is where people talk about it.')}>
             [ OPEN IT ]
+          </Link>
+        )
+      }
+    />
+  );
+}
+
+/* --- a document or a lore page -------------------------------------------------------------------- */
+
+type DocCard = { title: string; lines: string; href: string; lore: boolean };
+
+/** The document, if this reader may open it: the docs' own store answers, and only what the card says is kept. */
+async function askDoc(id: string, viewer: string | null): Promise<DocCard | null> {
+  const doc = await getDocsRepository(viewer).getDoc(id);
+  if (doc === null) return null;
+  return { title: doc.title, lines: snippetOf(doc.bodyText, 280) || doc.summary.trim() || 'NOTHING WRITTEN YET.', href: docPath(doc), lore: doc.slug !== null };
+}
+
+function DocThing({ thing }: { thing: Extract<Thing, { kind: 'doc' }> }) {
+  const read = useKept('doc', thing.id, askDoc);
+  const doc = read.state === 'here' ? read.value : null;
+  return (
+    <Card
+      thing={thing}
+      state={read.state}
+      word={doc?.lore ? 'LORE' : undefined}
+      mark="text"
+      title={doc?.title}
+      lines={read.state === 'reading' ? <ReadingLine /> : doc === null ? (read.state === 'failed' ? FAILED : NOT_YOURS) : <span className="line-clamp-3 text-prose">{doc.lines}</span>}
+      keys={
+        doc === null ? undefined : (
+          <Link href={doc.href} prefetch={false} className={PLATE} data-thing-key {...explain(doc.lore ? 'Opens this lore page.' : 'Opens this document.', 'The post holds the comments on it.')}>
+            [ OPEN ]
           </Link>
         )
       }
