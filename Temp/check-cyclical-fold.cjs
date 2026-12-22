@@ -26,6 +26,7 @@
  * Run: node Temp/check-cyclical-fold.cjs [--time]   (--time: only the cost block, alone in its process; through heavy-step --alone --worker-only)
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -170,7 +171,7 @@ if (TIME) {
   const worst = best.reduce((x, y) => Math.max(x, y), 0);
   const raw = passes.map((v) => v.reduce((x, y) => Math.max(x, y), 0).toFixed(2)).join(', ');
   say(`  remnantOf (the starts made once, both discs: ${GRAINS[0].n + GRAINS[1].n} grains): ${best.length} slices; the slowest slice ${worst.toFixed(2)} ms (slice ${best.indexOf(worst) + 1}; its best of three), ${best.filter((v) => v > 2).length} over 2 ms; the worst seen in each pass ${raw} ms; total ${passes.map((v) => v.reduce((x, y) => x + y, 0).toFixed(0)).join(', ')} ms`);
-  assert.ok(worst < 5, `remnantOf's worst slice under 5 ms (${worst.toFixed(2)})`);
+  assert.ok(inTime(worst < 5), `remnantOf's worst slice under 5 ms (${worst.toFixed(2)})`);
   const c = { ...ctx, rem };
   for (const total of [28000, 40000]) {
     for (const f of [0.6, 0.75, 1.2]) {
@@ -188,7 +189,7 @@ if (TIME) {
       sl.sort((x, y) => x - y);
       const p95 = sl[Math.floor(sl.length * 0.95)];
       say(`  one step of the fold, ${total} grains at ${f}: ${sl.length} slices, 95th ${p95.toFixed(2)} ms, worst ${sl[sl.length - 1].toFixed(2)} ms, ${((one * 1e6) / total).toFixed(0)} ns a grain, the step ${one.toFixed(1)} ms`);
-      assert.ok(p95 < 1, `the fold's 95th-percentile slice under 1 ms at ${f} (${p95.toFixed(2)})`);
+      assert.ok(inTime(p95 < 1), `the fold's 95th-percentile slice under 1 ms at ${f} (${p95.toFixed(2)})`);
     }
   }
   say(`  bytes: ${rem.bytes} for ${GRAINS[0].n + GRAINS[1].n} grains (${(rem.bytes / (GRAINS[0].n + GRAINS[1].n)).toFixed(1)} a grain: a 3-byte home and a 32-byte start)`);

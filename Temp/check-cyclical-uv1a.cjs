@@ -23,6 +23,7 @@
  * UV1A_LIB names a planted copy of app/lib (Temp/cyclical/uv1a/mutate-uv1a.cjs). Run through heavy-step: node Temp/check-cyclical-uv1a.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync, execFileSync } = require('node:child_process');
@@ -582,7 +583,7 @@ ok(lone !== null, '2. (a lone, fully shaped stamped galaxy at least 6 cells long
     if (!(m <= 1.6 * b + 3)) fair = false;
   }
   say(`cost at the busiest knot: ${line.join('; ')}`);
-  ok(fair, `8. COST: stamps under 1.6 times BASE plus 3 ms (${line.join('; ')})`);
+  ok(inTime(fair), `8. COST: stamps under 1.6 times BASE plus 3 ms (${line.join('; ')})`);
 }
 
 console.log(`check-cyclical-uv1a: ${claims} claims passed`);

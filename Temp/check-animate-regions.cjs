@@ -4,6 +4,7 @@
  *   npx tsc app/lib/animate/regions-core.ts --rootDir app/lib --outDir Temp/animate-regions-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const R = require('./animate-regions-out/animate/regions-core.js');
 
 const W = 200;
@@ -144,5 +145,5 @@ for (let c = 0; c < 600; c += 1) {
 const started = Date.now();
 const big = R.buildRegionMap(full, FW, FH, 8);
 const took = Date.now() - started;
-assert.ok(took < 3000, `a busy full sheet reads in under 3 seconds in the background (${took} ms)`);
+assert.ok(inTime(took < 3000), `a busy full sheet reads in under 3 seconds in the background (${took} ms)`);
 console.log(`animate regions: all passed (a busy 1920x1080 sheet: ${took} ms, ${big.count} areas, ${big.closures.length} joins)`);

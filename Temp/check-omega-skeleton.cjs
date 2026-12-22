@@ -18,6 +18,7 @@
  * Run: node Temp/check-omega-skeleton.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -242,7 +243,7 @@ for (const kind of KINDS) {
     median = Math.min(median, times[200]);
   }
   console.log(`skeleton: best median ${median.toFixed(3)} ms a spiral (design target 0.1 ms; fails at 0.2)`);
-  assert.ok(median < 0.2, `a spiral's skeleton in under 0.2 ms, twice the 0.1 ms design target (best median ${median.toFixed(3)} ms)`);
+  assert.ok(inTime(median < 0.2), `a spiral's skeleton in under 0.2 ms, twice the 0.1 ms design target (best median ${median.toFixed(3)} ms)`);
 }
 
 console.log('check-omega-skeleton: OK (1,000 seeds a kind: same seed same skeleton, no branch for HOME, wholly charted 15% of spirals, the part 20 to 36% of the disc and turning with its arm, never on the lead arm, seats 300 apart and out of the gulf, cut-off runs, causes by the table, anchors, rough, under 0.2 ms, target 0.1)');

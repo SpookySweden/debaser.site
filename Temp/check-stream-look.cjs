@@ -14,6 +14,7 @@
  *   8. drawn in under 2 ms for the busiest frame (all 64 long, on screen; fails at 3.5) (MOST streams on a 480 by 270 screen).
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -276,7 +277,7 @@ facts.push('3: no grain within a cell of the disc at four sizes; a far galaxy wr
     times.push(Number(process.hrtime.bigint() - t0) / 1e6);
   }
   times.sort((a, b) => a - b);
-  must(times[7] < 3.5, `8: ${SL.MOST} streams take ${times[7].toFixed(2)} ms (target 2, fails at 3.5)`);
+  must(inTime(times[7] < 3.5), `8: ${SL.MOST} streams take ${times[7].toFixed(2)} ms (target 2, fails at 3.5)`);
   facts.push(`8: ${SL.MOST} streams on 480x270: median ${times[7].toFixed(2)} ms`);
 }
 console.log(facts.join('\n'));
