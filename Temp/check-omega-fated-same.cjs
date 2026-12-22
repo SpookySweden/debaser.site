@@ -15,6 +15,12 @@
  * and every pick after it). The fix (`fated-hookup.ts`): the last fate on a set of systems is put back before another's
  * list is made on them.
  *
+ * THE WAY IN (RED-GLOW-2, 2026-12-22): the web has several dots that hold HOME, each with a life of its own, and the list was dealt by the
+ * one you came in at. While the first was still there everyone came in by it, so it looked the same; once its hole had taken it, late
+ * comers came in by the next and were dealt another list (cycle 173: a fall for one, a ring for the other). It is dealt by HOME's own dot
+ * now, whichever way you come in and even when that dot is gone, and what of it happens is what falls in that dot's lit life: there is one
+ * HOME, and it goes like any other galaxy (Luke, the same day): nothing before its suns, nothing once a hole has it.
+ *
  * DETAIL (coordinator-1211, 2026-12-12, "(a)"): the same DETAIL always gives the same list; another DETAIL is another
  * lattice, so HOME's dot and its fate can be another, and the lists may differ only inside the fading stretches (where
  * falls are dealt), the count of differing lines reported. Each event draws from its own stream (`fated.ts`), so one dealt
@@ -34,6 +40,10 @@ const one = process.argv.indexOf('--one');
 const PLANTS = {
   'old-fate-left-on': ['fated-hookup.js', 'if (was !== undefined && was !== live)', 'if (false)'],
   'list-from-math-random': ['fated.js', 'const random = (0, universe_1.seeded)((base ^', 'const random = Math.random || (0, universe_1.seeded)((base ^'],
+  // Dealt by the dot you came in at, as it was.
+  'dealt-by-the-way-in': ['sim.js', '=== galaxies_1.HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== galaxies_1.HOME_SEED ? dot : dot;'],
+  // Played outside HOME's lit life.
+  'played-when-taken': ['fated-live.js', '.filter((e) => e.at >= live.lives[0] && e.at < live.lives[1])', ''],
   // One stream for the whole list again: an event dealt differently inside a fading stretch reshuffles every one after it.
   'one-stream-for-all': ['fated.js', 'const random = (0, universe_1.seeded)((base ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);', ''],
 };
@@ -86,17 +96,18 @@ const CYCLE_MS = 60 * 60_000;
 let clock = 0;
 S.CYCLICAL_CLOCK.now = () => clock;
 
-/** HOME entered at cycle `n`, `share` of the way in, at DETAIL `detail`; then played on to `later` (null: not). Its list, as words. */
-function homeList(n, share, detail, later = null) {
+/** HOME entered at cycle `n`, `share` of the way in, at DETAIL `detail`, by the first of its ways in still there or the `door`th; then played on to `later` (null: not). Its list, as words. */
+function homeList(n, share, detail, later = null, door = 0) {
   clock = C.CYCLE_EPOCH + (n + share) * CYCLE_MS;
   const env = { w: 228, h: 128, pointer: null, solids: [], random: () => 0.5, ground: 0 };
   const v = K.parseValues(CYCLICAL_DEF, { ...CYCLICAL_DEF.defaults, detail, twinkle: 0, crowd: 0 });
   const state = D.omegaEngine.init(env, v);
   D.omegaEngine.step(state, v, env);
   const { matter } = state.cosmos.cycle;
-  let dot = -1;
-  for (let i = 0; i < matter.n && dot < 0; i += 1) if (state.cosmos.rails.matterIn[i] !== 1 && G.galaxySeed(state.cosmos.u, state.cosmos.n, matter, i) === G.HOME_SEED) dot = i;
-  if (dot < 0) return null;
+  const doors = [];
+  for (let i = 0; i < matter.n; i += 1) if (state.cosmos.rails.matterIn[i] !== 1 && G.galaxySeed(state.cosmos.u, state.cosmos.n, matter, i) === G.HOME_SEED) doors.push(i);
+  if (doors.length <= door) return null;
+  const dot = doors[door];
   D.dive(state, dot, v, env);
   for (let k = 0; k < 900 && state.rung !== 'galaxy'; k += 1) D.omegaEngine.step(state, v, env);
   D.omegaEngine.step(state, v, env);
@@ -110,10 +121,14 @@ function homeList(n, share, detail, later = null) {
       D.omegaEngine.step(state, v, env);
     }
   }
-  // HOME's fading stretch this cycle (its dot's fate, which is the dot's at this DETAIL): where its falls may be dealt.
-  const fate = FA.fateOf(state.phase.life.fate);
+  // HOME's fading stretch this cycle (its own dot's fate, which is that dot's at this DETAIL): where its falls may be dealt.
+  const own = S.homeDotOf(state.cosmos.cycle);
+  const fate = FA.fateOf(FA.fateAt(state.cosmos.cycle, own, FA.newFate()));
+  const lived = FA.fateOf(state.phase.life.fate);
+  const one = lived.ignite === fate.ignite && lived.tau === fate.tau && lived.swallow === fate.swallow;
+  const outside = live.events.filter((e) => !(e.at >= lived.ignite && e.at < lived.swallow)).length;
   const fading = F.fadingOf(fate);
-  return { words, count: live.all.length, written: wrote(state.galaxy.systems), fading, fate, state, live };
+  return { words, count: live.all.length, written: wrote(state.galaxy.systems), fading, fate, state, live, dot, doors: doors.length, outside, one, gone: state.cosmos.rails.matterIn[own] === 1 };
 }
 
 /** How many of the universe's planets and moons fate has moved off their rails or taken (a planet gone, a moon gone). */
@@ -156,6 +171,7 @@ let played = 0;
 // (DETAIL's claims last: the rest are made for every cycle first.)
 const details = [];
 let checked = 0;
+let [ways, whenGone, playedOut] = [0, 0, 0];
 for (let n = FIRST; n < FIRST + 4; n += 1) {
   const first = homeList(n, 0.3, 'high');
   if (first === null) continue;
@@ -172,6 +188,21 @@ for (let n = FIRST; n < FIRST + 4; n += 1) {
   if (low !== null) details.push([n, first, low]);
   const late = homeList(n, 0.6, 'high');
   ok(late !== null && late.words === first.words, `cycle ${n}: HOME entered later in the cycle (60%), the same ${first.count} events (${parted(first.words, late && late.words)})`);
+  // Every other way in, early and late, HOME's own dot taken or not.
+  for (const share of [0.3, 0.6, 0.72]) {
+    const first0 = share === 0.3 ? first : share === 0.6 ? late : homeList(n, share, 'high');
+    if (first0 === null) continue; // (every way in taken by then)
+    for (let door = share === 0.72 ? 0 : 1; door < first0.doors; door += 1) {
+      const by = homeList(n, share, 'high', null, door);
+      ok(by.words === first.words, `cycle ${n}: HOME entered by its dot ${by.dot} at ${share}${by.gone ? ', its own dot gone' : ''}, the same ${first.count} events (${parted(first.words, by.words)})`);
+      ok(by.one, `cycle ${n}: and it lives HOME's one life there (dot ${by.dot} at ${share})`);
+      ways += 1;
+      if (by.gone) whenGone += 1;
+      playedOut += by.outside;
+    }
+    playedOut += first0.outside;
+    if (share === 0.6 && first0.gone) whenGone += 1; // (`late` itself, claimed above)
+  }
   const fresh = spawnSync(process.execPath, [__filename, '--one', String(n), '0.3', 'high'], { env: { ...process.env, FATED_SAME_PLANT: '' }, encoding: 'utf8' });
   ok(fresh.status === 0 && JSON.parse(fresh.stdout) === first.words, `cycle ${n}: in a fresh process, the same ${first.count} events`);
 }
@@ -230,5 +261,7 @@ console.log(`DETAIL HIGH against LOW: ${differ} event lines differ across ${deta
   console.log(`HOME's fading stretch moved: ${odd} event lines differ over ${lists} lists (${ins} inside the stretches, ${aft} on a body those touched, ${bad} not explained)`);
 }
 ok(checked >= 3, `HOME checked in ${checked} of 4 cycles (free to enter at 30%)`);
+ok(ways > 5 && whenGone > 0, `HOME entered ${ways} other ways, ${whenGone} of them after its own dot was taken`);
+ok(playedOut === 0, `and nothing is played outside HOME's lit life (${playedOut})`);
 ok(played > 0, `a played-on HOME did write fate into the shared planets (${played} planets), so the builds after it were tested against that`);
 console.log(`FATED same list: ${claims} claims held`);
