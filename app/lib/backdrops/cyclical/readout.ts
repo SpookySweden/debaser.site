@@ -1,6 +1,7 @@
 import { actAt, ageAt, measuresAt, NO_MEASURE, NO_SCALE, unmeasured, yearsAt, type Moment } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, STILL_FROM } from './cycle';
 import { STAGES, stageWord, wordsOf } from './fate';
+import { heartWords } from './places';
 import { distanceShare, trueShare, viewWidthLine, widthLine } from './width-words';
 import { scaleWords } from '../shared/time-scale';
 import { galaxyWords, systemWords } from './chart-lines';
@@ -163,7 +164,8 @@ export function paceLine(f: number, inside: boolean, worlds: number | null, univ
  *   place        COSMOS: the place of the view's middle, 0 VOID, 1 THREAD, 2 KNOT; `knot` its number (the hover label's)
  *   home-ly      COSMOS: how far home is, in light-years; `home-in-view` above 0 while it is in the view
  *   kind         inside a galaxy: 0 DWARF, 1 SPIRAL, 2 GIANT
- *   galaxy-ly    GALAXY: the galaxy's width in light-years; `heart-suns` its heart's mass in suns (0: none)
+ *   galaxy-ly    GALAXY: the galaxy's width in light-years; `heart-suns` its heart's mass in suns now (0: none), `heart-stage`
+ *                0 no heart yet, 1 a heavy seed, 2 a heart (in the hover's words: `heartWords`, and its figure)
  *   heart-ly     SYSTEM and PLANET: light-years from the heart (0: at it; a dwarf's: from the middle); `next-ly` to the next sun
  *   sun-au       PLANET: AU from its sun
  */
@@ -187,14 +189,6 @@ export function lyWords(ly: number): string {
   if (ly >= 1e9) return `${figure(ly / 1e9)} BILLION LY`;
   if (ly >= 999_500) return `${figure(ly / 1e6)} MILLION LY`;
   return `${grouped(ly)} LY`;
-}
-
-/** A mass in suns: `900 SUNS`, `400 THOUSAND SUNS`, `4.0 MILLION SUNS`, `1.0 BILLION SUNS`. */
-export function sunsWords(suns: number): string {
-  if (suns >= 1e9) return `${figure(suns / 1e9)} BILLION SUNS`;
-  if (suns >= 1e6) return `${figure(suns / 1e6)} MILLION SUNS`;
-  if (suns >= 1e3) return `${figure(suns / 1e3)} THOUSAND SUNS`;
-  return `${Math.round(suns)} SUNS`;
 }
 
 /** A distance in AU: `0.45 AU`, `1.3 AU`, `26 AU`. */
@@ -357,7 +351,7 @@ function whereNow(meters: readonly { id: string; value: number; label?: string }
     const across = of('galaxy-ly');
     const heart = of('heart-suns');
     if (kind === null || across === null || heart === null) return null;
-    const line = `${kind} · ${lyWords(across)} ACROSS · ${heart > 0 ? `HEART ${sunsWords(heart)}` : 'NO HEART'}`;
+    const line = `${kind} · ${lyWords(across)} ACROSS · ${heart > 0 ? `${of('heart-stage') === 1 ? 'HEAVY SEED' : 'HEART'} ${heartWords(heart)}` : kind === 'DWARF' || of('heart-stage') !== 0 ? 'NO HEART' : 'NO HEART YET'}`;
     // GL1: where the galaxy is, after what it is.
     const place = placeLine(of, apart);
     const placed = place === null ? line : `${line} · ${place}`;

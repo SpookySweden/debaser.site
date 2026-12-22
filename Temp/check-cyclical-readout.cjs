@@ -218,8 +218,6 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   // The unit steps: LY, THOUSAND, MILLION, BILLION; AU.
   const ly = [[300, '300 LY'], [6_912, '6,900 LY'], [26_347, '26,000 LY'], [100_000, '100,000 LY'], [999_999, '1.0 MILLION LY'], [4.04e6, '4.0 MILLION LY'], [17.2e6, '17 MILLION LY'], [1.9e9, '1.9 BILLION LY'], [93e9, '93 BILLION LY'], [12.4e9, '12 BILLION LY']];
   for (const [n, want] of ly) assert.equal(O.lyWords(n), want, `${n} light-years in words`);
-  const suns = [[900, '900 SUNS'], [4e5, '400 THOUSAND SUNS'], [4e6, '4.0 MILLION SUNS'], [1.7e7, '17 MILLION SUNS'], [1e9, '1.0 BILLION SUNS']];
-  for (const [n, want] of suns) assert.equal(O.sunsWords(n), want, `${n} suns in words`);
   for (const [n, want] of [[0.45, '0.45 AU'], [1.3, '1.3 AU'], [26.4, '26 AU']]) assert.equal(O.auWords(n), want, `${n} AU in words`);
   // Each line of the design's table.
   const lines = [
@@ -229,7 +227,11 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     [{ scale: 0, 'view-ly': 1.9e9, place: 2, knot: 7, 'home-ly': 0, 'home-in-view': 1 }, 'IN KNOT 7 · HOME IN VIEW'],
     [{ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 4e6 }, 'SPIRAL · 100,000 LY ACROSS · HEART 4.0 MILLION SUNS'],
     [{ scale: 1, kind: 0, 'galaxy-ly': 32_000, 'heart-suns': 0 }, 'DWARF · 32,000 LY ACROSS · NO HEART'],
-    [{ scale: 1, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 6e8 }, 'GIANT · 140,000 LY ACROSS · HEART 600 MILLION SUNS'],
+    [{ scale: 1, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 6e8 }, 'GIANT · 140,000 LY ACROSS · HEART 600.0 MILLION SUNS'],
+    // The heart as it stands at the moment, in the hover's words (2026-12-22: the corner gave its size at the cycle's end all along).
+    [{ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 0, 'heart-stage': 0 }, 'SPIRAL · 100,000 LY ACROSS · NO HEART YET'],
+    [{ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 12_000, 'heart-stage': 1 }, 'SPIRAL · 100,000 LY ACROSS · HEAVY SEED 12,000 SUNS'],
+    [{ scale: 1, kind: 0, 'galaxy-ly': 32_000, 'heart-suns': 0, 'heart-stage': 0 }, 'DWARF · 32,000 LY ACROSS · NO HEART'],
     [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900 }, '26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY'],
     // SCALE-STRETCH M2 (§9 QUIET): crowded, quiet and between, by the visited sun's `lonely`.
     [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 900, lonely: 0.1, 'near3-ly': 4_000 }, '26,000 LY FROM THE HEART · NEAREST SUN 900 LY · 3 SUNS WITHIN 4,000 LY'],
@@ -252,7 +254,7 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     const chartLines = [
       [m({ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 4e6, 'chart-suns': 171, 'chart-anchors': 7 }), 'SPIRAL · 100,000 LY ACROSS · HEART 4.0 MILLION SUNS · 171 CHARTED SUNS OF 200 BILLION · 7 ANCHORS'],
       [m({ scale: 1, kind: 0, 'galaxy-ly': 32_000, 'heart-suns': 0, 'chart-suns': 0, 'chart-anchors': 0 }), 'DWARF · 32,000 LY ACROSS · NO HEART · 0 CHARTED SUNS OF 2 BILLION · NO ANCHORS'],
-      [m({ scale: 1, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 6e8, 'chart-suns': 1, 'chart-anchors': 1 }), 'GIANT · 140,000 LY ACROSS · HEART 600 MILLION SUNS · 1 CHARTED SUN OF 2 TRILLION · 1 ANCHOR'],
+      [m({ scale: 1, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 6e8, 'chart-suns': 1, 'chart-anchors': 1 }), 'GIANT · 140,000 LY ACROSS · HEART 600.0 MILLION SUNS · 1 CHARTED SUN OF 2 TRILLION · 1 ANCHOR'],
       [named({ ...sys, 'chart-at': 0, 'chart-trunk': 0, 'chart-anchor': 0, 'chart-to': 3, 'chart-lane': -1 }, 'KESH'), "26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY · ON THE LEAD ARM'S TRUNK · 3 LANES TO KESH"],
       [named({ ...sys, 'chart-at': 0, 'chart-trunk': 2, 'chart-anchor': 0, 'chart-to': 1, 'chart-lane': -1 }, 'ORRO'), "26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY · ON THE THIRD ARM'S TRUNK · 1 LANE TO ORRO"],
       [named({ ...sys, 'chart-at': 0, 'chart-trunk': 0, 'chart-anchor': 1, 'chart-to': -1, 'chart-lane': -1 }, ''), '26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY · AT AN ANCHOR'],
@@ -304,6 +306,34 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   assert.ok(withLine.indexOf(tag) < withLine.indexOf('data-time-scale'), 'above the time scale');
   assert.ok(!/<div data-cyclical-clock="">[^<]*VIEW/.test(withLine), 'the clock and meters line does not carry it');
   assert.ok(withLine.startsWith(LABEL) && withLine.includes('max-sm:hidden'), 'inside the label, which is hidden under 640 wide');
+  // Inside a galaxy: both paces named; a galaxy never older than its universe; one from another cycle says so.
+  {
+    const K = require(path.join(OUT, 'lib/backdrops/cyclical/cosmology.js'));
+    const YEAR = 31_557_600;
+    const universe = (27.8e6 * YEAR);
+    assert.equal(O.paceLine(0.33, false, null, universe), '1 S = 28 MILLION YEARS', 'on the web the one pace');
+    assert.equal(O.paceLine(0.33, true, 86_400, universe), 'ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS', 'inside, each with what it is the pace of');
+    assert.equal(O.paceLine(0.33, true, 3_600, 3_600), 'ITS WORLDS AND THE UNIVERSE 1 S = 1 HOUR', 'one pace for both, said once');
+    assert.equal(O.paceLine(0.33, true, null, universe * 60), 'THE UNIVERSE 1 S = 1.7 BILLION YEARS', "sped up: the universe's");
+    assert.equal(O.paceLine(0.88, true, 86_400, 0), 'ITS WORLDS 1 S = 1 DAY · THE UNIVERSE TIME STOPPED · NO YEARS LEFT TO COUNT', 'through POINT B');
+    assert.equal(O.paceLine(0.95, true, 86_400, 0), '1 S = —', 'no measurement: neither');
+    const fading = { 'galaxy-stage': 3, 'galaxy-years': 10.1e9, 'galaxy-cycle': 411 };
+    const line = (more, moment) => O.galaxyLines(m({ scale: 1, ...fading, ...more }), moment).galaxy;
+    assert.equal(line({}, { n: 411, f: 0.4 }), 'THIS GALAXY · FADING · 10.1 BILLION YEARS IN');
+    assert.equal(line({}, { n: 412, f: 0.27 }), 'THIS GALAXY · FROM CYCLE 411 · FADING', 'stayed in past the turn (AGE 2.1 BILLION beside 10.1 BILLION YEARS IN, 2026-12-22)');
+    assert.equal(line({ 'galaxy-cycle': -1 }, { n: 412, f: 0.4 }), 'THIS GALAXY · FROM A SAVED SCENE · FADING');
+    assert.equal(line({}, { n: 411, f: 0.3 }), 'THIS GALAXY · FADING', `never older than its universe (${K.ageAt(0.3)})`);
+    assert.equal(line({ 'galaxy-behind': 20e9 }, { n: 411, f: 0.6 }), 'THIS GALAXY · FADING · 10.1 BILLION YEARS IN, AS YOU FOUND IT', 'the universe gone on without it');
+    // Distances between galaxies, measured at the moment.
+    const near = { scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 4e6, 'here-place': 2, 'here-count': 31, 'near-galaxy-ly': 93e6 };
+    assert.match(O.whereLine(m(near), 0.6), /NEAREST GALAXY 93 MILLION LY/, 'at the widest');
+    assert.match(O.whereLine(m(near), 0.86), /NEAREST GALAXY 31 MILLION LY/, 'at POINT B a third of it');
+    const kept = world.meters;
+    world.meters = m({ scale: 1, ...fading, 'galaxy-rate': 86_400 }).map((x) => ({ ...x, history: [] }));
+    const html = shown(NOW);
+    assert.ok(html.includes(SCALE('ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS')) && /THIS GALAXY · FROM CYCLE 411 · FADING/.test(html), 'and the corner says them');
+    world.meters = kept;
+  }
   // It follows the scale: COSMOS with no view reading draws none.
   world.meters = world.meters.filter((x) => x.id !== 'view-ly');
   assert.ok(!shown(NOW).includes('data-cyclical-where'), 'no readings for the scale: no line drawn');

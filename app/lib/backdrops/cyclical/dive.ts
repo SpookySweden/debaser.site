@@ -53,7 +53,7 @@ import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -1615,7 +1615,14 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   if (galaxy !== null && structure !== undefined) {
     const asked = galaxyValues(state, values).systems;
     const shown = typeof asked === 'number' ? Math.round(asked) : galaxy.systems.length;
-    out.push(...structureReadings(structure, galaxy.systems, galaxy.visit, shown));
+    const own = structureReadings(structure, galaxy.systems, galaxy.visit, shown);
+    // Its heart as it stands now, the hover's own figure (it grows from its seed; `structure` has it as the cycle leaves it).
+    if (state.dot >= 0 && state.seed !== HOME_SEED && life?.n === state.cosmos.n) {
+      const heart = heartNow(state.cosmos, state.dot);
+      for (const reading of own) if (reading.id === 'heart-suns') reading.value = heart.suns;
+      out.push({ id: 'heart-stage', label: 'HEART', value: heart.stage === 'none' ? 0 : heart.stage === 'rush' ? 1 : 2, most: 2, quiet: true });
+    }
+    out.push(...own);
     // SCALE-STRETCH M2: how crowded or quiet the visited sun's place is (`quiet.ts`, the layout's `lonely`), for the same line.
     out.push(...quietReadings(galaxy.systems, galaxy.visit, shown));
     // GALAXY MEANING M8a: the chart in the corner (none while `CHART.on` is off).

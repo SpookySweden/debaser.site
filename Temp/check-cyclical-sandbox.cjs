@@ -594,7 +594,7 @@ function straight(sim, v = low) {
   assert.equal(rest.see({ x: 11, y: 10 }, 1516), 'clear', 'a move clears the label');
   assert.ok(!rest.fresh(id), 'and the answer for where it was is dropped');
   let asked = 0;
-  for (let t = 2032; t < 6000; t += 16) if (rest.see({ x: 11 + (t % 64 < 32 ? 1 : 0), y: 10 }, t) === 'ask') asked += 1;
+  for (let t = 1532; t < 6000; t += 16) if (rest.see({ x: 11 + (t % 64 < 32 ? 1 : 0), y: 10 }, t) === 'ask') asked += 1;
   assert.equal(asked, 0, 'while the pointer moves it is never asked');
   assert.equal(rest.see(null, 6100), 'clear', 'the pointer gone (or held down) clears it');
   rest.see({ x: 5, y: 5 }, 7000);

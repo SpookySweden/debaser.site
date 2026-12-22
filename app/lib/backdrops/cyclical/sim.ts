@@ -12,7 +12,7 @@ import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
-import { heartBornOf, seedStage, seedSuns, shownSuns, spreadAt } from './cosmology';
+import { heartBornOf, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
@@ -2925,18 +2925,22 @@ export function heartSeedOf(state: CyclicalState, dot: number): { id: number; bo
 }
 
 function heartLine(state: CyclicalState, dot: number, home: boolean): string {
-  const heart = heartSunsOf(state, dot);
-  if (home) return `HEART ${heartWords(heart)}`;
+  if (home) return `HEART ${heartWords(heartSunsOf(state, dot))}`;
+  const now = heartNow(state, dot);
+  if (now.stage === 'none') return now.dwarf ? 'NO HEART' : 'NO HEART YET';
+  return now.stage === 'rush' ? `HEAVY SEED ${heartWords(now.suns)}` : now.suns > 0 ? `HEART ${heartWords(now.suns)}` : 'NO HEART';
+}
+
+/** What a galaxy's heart holds at this moment (not HOME's, always whole), for the hover above and for the corner inside it (`dive.ts`): one figure in both. */
+export function heartNow(state: CyclicalState, dot: number): { stage: SeedStage; suns: number; dwarf: boolean } {
   const own = heartSeedOf(state, dot);
-  if (own === null) return 'NO HEART';
+  if (own === null) return { stage: 'none', suns: 0, dwarf: true };
   const { id, born } = own;
   const cycle = state.cycle;
   const f = state.rails.f;
   const stage = seedStage(f, born, id, cycle.n);
-  if (stage === 'none') return 'NO HEART YET';
-  const suns = shownSuns(f, born, id, cycle.n, heart);
-  if (stage === 'rush') return `HEAVY SEED ${heartWords(seedSuns(id, cycle.n))}`;
-  return suns > 0 ? `HEART ${heartWords(suns)}` : 'NO HEART';
+  if (stage === 'none') return { stage, suns: 0, dwarf: false };
+  return { stage, suns: stage === 'rush' ? seedSuns(id, cycle.n) : shownSuns(f, born, id, cycle.n, heartSunsOf(state, dot)), dwarf: false };
 }
 
 export function probeCyclical(state: CyclicalState, x: number, y: number, env: EngineEnv): string | null {
