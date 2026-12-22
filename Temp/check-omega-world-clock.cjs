@@ -10,6 +10,7 @@
  *   slow     20 frames a second, and a frame of one second: in step again, and no frame moves a world more than three frames' worth of its length.
  *   fated    a comet strikes once, at its moment, for one who came before it and one who came during it; one who comes after sees it done.
  *   replay   time run back stops at the start of the cycle, on the shared clock and on your own; the strip's first cell is never the cycle before.
+ *   gas      paused, the gas of the sky and round the great hole stands to the cell; run back, it goes back by the way it came.
  *   edit     a notch of SPIN turns no world aside; a sinking moon is not whirled; a saved scene opens at its own time.
  *
  * Plants (--plants), on the compiled code: see PLANTS.
@@ -23,7 +24,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const BUILT = path.join(__dirname, 'world-clock-out');
-const PARTS = ['same', 'back', 'held', 'turn', 'slow', 'fated', 'replay', 'edit'];
+const PARTS = ['same', 'back', 'held', 'turn', 'slow', 'fated', 'replay', 'gas', 'edit'];
 const PLANTS = {
   'days-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day] = [time, time]', '[line.orbit, line.day] = [time, line.day]'],
   'orbits-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day] = [time, time]', '[line.orbit, line.day] = [line.orbit, time]'],
@@ -49,6 +50,10 @@ const PLANTS = {
   'crash-aged-by-the-drag': ['edit', 'cyclical/dive.js', 'record.t += byHand', 'record.t += 0'],
   'still-page-left-behind': ['held', 'cyclical/dive.js', 'if (env.still === true)\n        worldStep(state, values);', ''],
   'sinking-moon-says-nothing': ['edit', 'cyclical/fated-live.js', 'moon.made = live.rail.get(moon) ?? moon.a;\n                moon.a = moon.made * size;', 'moon.a = (live.rail.get(moon) ?? moon.a) * size;'],
+  'gas-by-its-own-clock': ['gas', 'starfieldplus/state.js', 'state.features.omega ? (0, exports.worldClock)(state) : own', 'own'],
+  'heart-gas-never-back': ['gas', 'starfieldplus/heartgas.js', '(input.gas ?? dt)', 'Math.max(0, input.gas ?? dt)'],
+  'dark-gas-thrown-in': ['gas', 'starfieldplus/unlitgas.js', 'g.rho[i] > reach * exports.UNLIT.outTo', 'g.rho[i] > reach'],
+  'wisps-never-back': ['gas', 'starfieldplus/wisps.js', 'Math.max(-0.5, Math.min(0.5, input.drift))', 'Math.max(0, Math.min(0.5, input.drift))'],
   'spin-thrown-aside': ['edit', 'starfieldplus/turns.js', 'exports.TURNING.day !== 0', 'false'],
   'sinking-moon-whirled': ['edit', 'starfieldplus/whereabouts.js', '(moon.made ?? moon.a)', 'moon.a'],
   'scene-loses-its-time': ['edit', 'cyclical/dive.js', 'Object.assign(state.line, hoursOf(galaxy),', 'Object.assign(state.line,'],
@@ -465,6 +470,84 @@ function check(PART) {
       ok(C.cycleAt(start, minutes).n === n && C.cycleAt(start, minutes).f < 1e-6, `the strip's first cell is this cycle's start (${minutes} minutes, cycle ${n})`);
     }
     console.log('  replay: time run back stops where the cycle starts');
+  }
+
+  if (PART === 'gas') {
+    const E = need('engine.js');
+    const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+    const quiet = { twinkle: 0, crowd: 0, dust: 0, moments: 0, drift: 0, spin: 0, afterglow: 0 };
+    const [on, back] = [K.parseValues(CYCLICAL_DEF, quiet), K.parseValues(CYCLICAL_DEF, { ...quiet, backwards: true })];
+    const px = new Uint32Array(env.w * env.h);
+    const draw = (p) => { engine.render(p.state, p.values, px, palette, env); return px.slice(); };
+    const unlike = (a, b) => a.reduce((sum, v, i) => sum + (v === b[i] ? 0 : 1), 0) / a.length;
+    // (The view goes round the hole by itself, your own flight's: held where it is, so that what differs is the gas.)
+    const run = (p, seconds) => { const { visit } = p.state.galaxy; const { yaw } = visit; pass([p], seconds, () => { draw(p); visit.yaw = yaw; }); };
+    const GAS = need('starfieldplus/draw-gas.js');
+    for (const [words, place, f] of [['by a star, in the gas of the sky', 'star', 0.42], ['by the great hole', 'heart', 0.42], ['by the heart of a galaxy not lit yet', 'heart', 0.12]]) {
+      const GX = need('cyclical/galaxies.js');
+      let p = null;
+      // (The great hole's streamers are taken from the wisps near it, and not every heart has any: the first that has.)
+      for (let i = 40, tries = 0; p === null && tries < 14; i += 7) {
+        real = at(f * 3600);
+        const q = page();
+        q.values = on;
+        const { cosmos } = q.state;
+        for (; i < cosmos.cycle.matter.n; i += 7) if (cosmos.rails.matterIn[i] !== 1 && (f > 0.2 ? ['young', 'burning'] : ['unlit']).includes(O.dotPlace(cosmos, i, on).stage) && GX.specOfDot(cosmos.cycle, cosmos.cycle.matter, i, GX.galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, i)).kind === 'spiral') break;
+        tries += 1;
+        go(q, i);
+        if (place === 'heart') O.actOmega(q.state, need('cyclical/structure.js').TO_HEART, on, env);
+        else q.state.galaxy.visit.planet = -1;
+        run(q, 7);
+        if (place === 'heart' && f > 0.2 && !(GAS.heartVeils.gas?.drawn > 1)) continue;
+        p = q;
+      }
+      ok(p !== null, `${words}: a galaxy with some`);
+      run(p, 5);
+      // Paused: nothing of it moves, though the view's own clock goes on.
+      setClock(p, B.togglePause(B.openSlow(B.SHARED, real, MINUTES), real));
+      run(p, 6);
+      const stood = draw(p);
+      run(p, 4);
+      const still = unlike(stood, draw(p));
+      ok(still < 0.002, `${words}: paused, the picture stands (${(still * 100).toFixed(2)}% of its cells differ after four seconds)`);
+      setClock(p, B.togglePause(p.state.cosmos.root.sandbox.clock, real));
+      // On, and back: the streamers and the drift by the way they came.
+      if (place === 'star') {
+        const first = [...GAS.wispsNow().drift];
+        const far = () => Math.max(...first.map((v, i) => Math.abs(v - GAS.wispsNow().drift[i])));
+        run(p, 3);
+        const moved = far();
+        p.values = back;
+        run(p, 3);
+        const off = far();
+        ok(moved > 0 && off < 0.1 * moved, `${words}: three seconds on and three back, it is where it was (${off.toExponential(1)} off, of ${moved.toExponential(1)})`);
+      }
+      console.log(`  gas: ${words}: still ${(still * 100).toFixed(2)}% of the cells differ`);
+    }
+    // The hole's own streamers, and the gas falling to a heart not lit yet, on their arithmetic: on, and back the same way.
+    const HG = need('starfieldplus/heartgas.js');
+    const UG = need('starfieldplus/unlitgas.js');
+    const hole = { x: 0, y: 0, z: 0, r: 2 };
+    const wisps = Array.from({ length: 30 }, (_, i) => ({ x: 60 * Math.cos(i), y: i % 5, z: 60 * Math.sin(i), light: 0.3, size: 20, ink: 1 }));
+    const frame = (gas) => ({ heart: hole, gulf: UG.gulfOf(hole.r), normal: [0, 1, 0], way: 1, dt: 1 / 60, gas, share: 1, list: wisps });
+    const streams = need('starfieldplus/heartseed.js').seedHeart(5, frame(0));
+    const unlit = UG.newUnlitGas(5, HG.HEARTGAS.reach * UG.gulfOf(hole.r));
+    const falls = (gas) => UG.stepUnlit(unlit, { heart: hole, share: 0, dt: 1 / 60, gas });
+    for (const [words, step, read] of [['the great hole', (gas) => HG.stepHeartGas(streams, frame(gas)), () => [...streams.phi, ...streams.rho]], ['a heart not lit yet', falls, () => [...unlit.rho]]]) {
+      step(1 / 60);
+      const first = read();
+      const far = () => read().map((v, i) => Math.abs(v - first[i])).sort((a, b) => a - b);
+      for (let n = 0; n < 60; n += 1) step(0);
+      ok(far().at(-1) === 0, `the gas round ${words}: a second with time stopped, it stands`);
+      for (let n = 0; n < 60; n += 1) step(1 / 60);
+      const on60 = far();
+      for (let n = 0; n < 60; n += 1) step(-1 / 60);
+      const off = far();
+      // (One that fell in meanwhile began again: the middle one of them all is asked.)
+      const mid = (list) => list[Math.floor(list.length * 0.75)];
+      ok(mid(on60) > 0 && mid(off) < 0.05 * mid(on60), `the gas round ${words}: a second on and a second back, it is where it was (${mid(off).toExponential(1)} off, of ${mid(on60).toExponential(1)})`);
+    }
+    console.log('  gas: the great hole\'s and a dark heart\'s go back by the way they came');
   }
 
   if (PART === 'edit') {

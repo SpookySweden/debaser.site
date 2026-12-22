@@ -308,6 +308,15 @@ export const RUSH_SWELL = 0.25;
 /** World time as the days and the weather have it: `clock` (which always goes on), less what was held back or, time run back, taken back. */
 export const worldClock = (state: StarState): number => state.clock - state.heldClock;
 
+/**
+ * STOPPED IS STOPPED (ONE WORLD CLOCK): the time a galaxy's gas goes by. OMEGA's is world time, a second a second as before while you watch:
+ * paused it stands, run back it goes back. Your own flight's part in it (its wake, what fades as you come) keeps `own`, and so does STARFIELDPLUS.
+ */
+export const gasTime = (state: StarState, own: number): number => (state.features.omega ? worldClock(state) : own);
+
+/** The viewer's own clock, for what their flight does to the gas: OMEGA's never stands or runs back. */
+export const ownTime = (state: StarState): number => (state.features.omega ? state.clock : state.t + state.heldT);
+
 /** How fast a planet turns (radians a second of the world's clock). */
 export const PLANET_SPIN = 0.08;
 
