@@ -12,6 +12,7 @@
  */
 import { mix } from '../engine';
 import { WIDTH, widthAt } from '../cyclical/cosmology';
+import type { NightGalaxy } from '../cyclical/nightmap';
 import { seeded, type Camera } from './universe';
 import { overPage } from './on-page';
 
@@ -139,10 +140,13 @@ export const SMALL = {
   count: 3400,
   least: 0.0045,
   most: 0.008,
-  /** ...and in cells, however far the view is zoomed and whatever the hour. */
+  /** ...and in cells, however far the view is zoomed and whatever the hour: one of the map's own galaxies, and one of those painted in behind them. */
   cells: 3,
+  behind: 1,
   /** How bright the brightest is at its middle. */
   light: 0.5,
+  /** ...and how much of that one painted in behind has. */
+  fainter: 0.6,
 };
 type Small = { x: number; y: number; z: number; long: number; flat: number; lean: number; rank: number; ink: number };
 let small: { seed: number; list: Small[] } | null = null;
@@ -172,12 +176,27 @@ export type SmallLook = {
   youngInks: readonly number[];
   young: number;
   black: number;
+  /** The map's own galaxies alight round this one, each where the web has it, and how much of them shows (1: close to a star). Drawn first; the rest are painted in behind them. */
+  real?: readonly NightGalaxy[];
+  shown?: number;
 };
 /** Draws them on the empty cells; says how many. */
 export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Camera, look: SmallLook): number {
-  if (look.share <= 0) return 0;
   let drawn = 0;
   const { focal } = camera;
+  for (const g of look.real ?? []) {
+    const depth = g.x * camera.fx + g.y * camera.fy + g.z * camera.fz;
+    if (depth < 0.2) continue;
+    const cx = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * focal;
+    const cy = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * focal;
+    if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
+    const lit = g.lit * (look.shown ?? 1) * smooth(0, 0.5, 1 - Math.min(1, look.before(g.x, g.y, g.z)));
+    if (lit <= 0.02) continue;
+    drawn += 1;
+    const long = Math.max(1.5, Math.min(SMALL.cells, (SMALL.least + (SMALL.most - SMALL.least) * g.big) * focal * look.grow));
+    smudge(pixels, w, h, cx, cy, long, Math.max(0.75, long * g.flat), g.lean, g.ink, SMALL.light * lit * (0.6 + 0.4 * smooth(1, 3, long)), look.black);
+  }
+  if (look.share <= 0) return drawn;
   for (const g of smallOf(look.seed)) {
     const depth = g.x * camera.fx + g.y * camera.fy + g.z * camera.fz;
     if (depth < 0.2) continue;
@@ -188,29 +207,31 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
     const lit = smooth(0, 0.15, clear - g.rank);
     if (lit <= 0) continue;
     drawn += 1;
-    const long = Math.max(1.5, Math.min(SMALL.cells, g.long * focal * look.grow));
-    const short = Math.max(0.75, long * g.flat);
-    const [c, s] = [Math.cos(g.lean), Math.sin(g.lean)];
+    const long = Math.min(SMALL.behind, g.long * focal * look.grow);
     // (Each goes over to its later colour in its own time.)
     const inks = look.young > (g.ink * 7.31) % 1 ? look.youngInks : look.inks;
     const ink = inks[Math.floor(g.ink * inks.length)];
-    const light = SMALL.light * lit * (0.45 + 0.55 * smooth(1, 4, long));
-    const reach = Math.ceil(long);
-    for (let y = Math.max(0, Math.floor(cy) - reach); y <= Math.min(h - 1, Math.floor(cy) + reach); y += 1) {
-      for (let x = Math.max(0, Math.floor(cx) - reach); x <= Math.min(w - 1, Math.floor(cx) + reach); x += 1) {
-        const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
-        const u = (dx * c + dy * s) / long;
-        const v = (dy * c - dx * s) / short;
-        const q = u * u + v * v;
-        if (q >= 1) continue;
-        const i = y * w + x;
-        if (pixels[i] !== 0) continue;
-        const k = light * (1 - Math.sqrt(q)) ** 0.8;
-        // (Its edge goes in dots, its middle whole: soft, with no hard point.)
-        if (k < 0.3 && k * 3.4 <= BAYER[(x & 3) + ((y & 3) << 2)]) continue;
-        pixels[i] = overPage(look.black, ink, Math.max(0.12, k));
-      }
-    }
+    smudge(pixels, w, h, cx, cy, long, Math.max(0.75, long * g.flat), g.lean, ink, SMALL.light * SMALL.fainter * lit * (0.6 + 0.4 * g.rank), look.black);
   }
   return drawn;
+}
+/** One of them: a soft tilted oval on the empty cells, its half lengths in cells. */
+function smudge(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, long: number, short: number, lean: number, ink: number, light: number, black: number): void {
+  const [c, s] = [Math.cos(lean), Math.sin(lean)];
+  const reach = Math.ceil(long);
+  for (let y = Math.max(0, Math.floor(cy) - reach); y <= Math.min(h - 1, Math.floor(cy) + reach); y += 1) {
+    for (let x = Math.max(0, Math.floor(cx) - reach); x <= Math.min(w - 1, Math.floor(cx) + reach); x += 1) {
+      const [dx, dy] = [x + 0.5 - cx, y + 0.5 - cy];
+      const u = (dx * c + dy * s) / long;
+      const v = (dy * c - dx * s) / short;
+      const q = u * u + v * v;
+      if (q >= 1) continue;
+      const i = y * w + x;
+      if (pixels[i] !== 0) continue;
+      const k = light * (1 - Math.sqrt(q)) ** 0.8;
+      // (Its edge goes in dots, its middle whole: soft, with no hard point.)
+      if (k < 0.3 && k * 3.4 <= BAYER[(x & 3) + ((y & 3) << 2)]) continue;
+      pixels[i] = overPage(black, ink, Math.max(0.12, k));
+    }
+  }
 }

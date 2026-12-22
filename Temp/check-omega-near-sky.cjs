@@ -17,8 +17,8 @@ const DIR = path.join('app', 'lib', 'backdrops', 'starfieldplus');
 const arg = (name) => (process.argv.includes(name) ? (process.argv[process.argv.indexOf(name) + 1] ?? '') : undefined);
 /** [the bug, file, from, to, the state that must catch it] */
 const PLANTS = [
-  ['a far galaxy as large as it was (Luke\'s picture)', 'nightsky.ts', 'Math.min(SMALL.cells, g.long * focal * look.grow)', '(g.long * 3.2 * focal * look.grow)', 0],
-  ['the old universe\'s galaxies still there after the turn', 'nightsky.ts', '(1 - smooth(0.5, 1, drawnIn))', '(1 - 0.7 * smooth(0.5, 1, drawnIn))', 1],
+  ['a far galaxy as large as it was (Luke\'s picture)', 'nightsky.ts', 'Math.min(SMALL.cells, (SMALL.least + (SMALL.most - SMALL.least) * g.big) * focal * look.grow)', '((SMALL.least + 0.0215 * g.big) * focal * look.grow)', 0],
+  ['the old universe\'s galaxies still there after the turn', 'draw-behind.ts', '(farSky.share ?? hour.galaxies)', '1', 1],
   ['the plumes left standing when their hole has drawn off', 'draw-behind.ts', ' * holeLight(jetsOf, grandRadius(jetsOf.r) * heartShare, gcam), away: holeAway(jetsOf, gcam) }', ' }', 5],
   ['the web\'s own galaxies left at their size', 'draw-behind.ts', 'farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));', 'farSky.list = web;', 2],
   ['the painted galaxies of a saved scene left at their size', 'draw-behind.ts', 'if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(),', 'if (along > 0 && web !== null) farSky.list = farDrawn(web,', 7],

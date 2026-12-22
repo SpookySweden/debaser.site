@@ -1,7 +1,7 @@
 /* OMEGA's picture, 8, OVER EVERYTHING: the bracket, the eye's exposure, the afterglow, the near dust, the bloom. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix } from '../engine';
 import { bloomDraw, bloomKeep, bloomKeepNone } from './bloom';
-import { farNow } from './faraway';
+import { AWAY, farNow } from './faraway';
 import { farSky } from './galaxy';
 import { drawGlow, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
@@ -21,7 +21,7 @@ import { notInFront } from './hands-picks';
 export function drawLast(f: DrawBodies): void {
   const {
     state, values, pixels, palette, w, h, gcam, chosen, fromSet, sunColour, white, still, farGround, trail, from, holed, count, drawn,
-    systemsInView, bodiesInView, terrainNow, airy, bracket, bracketX, bracketY, sb, groundNear, groundMs, blooming,
+    systemsInView, bodiesInView, terrainNow, airy, bracket, bracketX, bracketY, sb, groundNear, groundMs, blooming, portrait, wave,
   } = f;
   const s = scratch;
   if (sb.touched) {
@@ -64,9 +64,11 @@ export function drawLast(f: DrawBodies): void {
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, farNow.along);
   }
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
-  if (farNow.along > 0) {
+  // (By the hour alone, the same in all of the galaxy, near a star or between them; it goes as you rise out of it to the web.)
+  const inside = state.features.omega && AWAY.on && portrait !== null ? Math.max(farNow.along, 1 - wave) : 0;
+  if (inside > 0) {
     const hour = skyHour(farSky.hour);
-    drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * farNow.along, hour.first);
+    drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * inside, hour.first);
   }
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;

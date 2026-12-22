@@ -1,0 +1,56 @@
+import type { Cycle } from './rails';
+import type { SkyGalaxy } from './websky';
+
+/**
+ * CYCLICAL OMEGA, THE SKY FOLLOWS THE MAP: what the night sky close to a star (`starfieldplus/nightsky.ts`) is told of the web's galaxies at this moment, read
+ * off the rails: which of the neighbours it was entered among are alight, and how many of all there are. So a galaxy seen in that sky is one that is on the map,
+ * in its own direction and ink; none is seen before the first is lit, and none once its hole has taken it, or once the cycle has turned.
+ *
+ * PURE: the cycle's own lists and a share of it; nothing is kept but the last answer.
+ */
+export const NIGHTMAP = {
+  /** How long one takes to come alight, and to go out before its hole has it (shares of a cycle). */
+  comes: 0.012,
+  goes: 0.012,
+  /** The answers are worked out again this many times a cycle. */
+  steps: 1200,
+};
+const ease = (u: number): number => { const t = Math.max(0, Math.min(1, u)); return t * t * (3 - 2 * t); };
+/** How much dot `i`'s galaxy is alight at share `f` of its cycle, 0 to 1. */
+export const alight = (cycle: Pick<Cycle, 'ignite' | 'swallow'>, i: number, f: number): number =>
+  !(f < 1) ? 0 : ease((f - cycle.ignite[i]) / NIGHTMAP.comes) * (1 - ease((f - cycle.swallow[i]) / NIGHTMAP.goes + 1));
+
+let shared: { of: object | null; step: number; share: number } = { of: null, step: -1, share: 0 };
+/** How many of the galaxies that are ever alight are so at `f`, 0 to 1. */
+export function shareAlight(cycle: Pick<Cycle, 'ignite' | 'swallow'>, f: number): number {
+  if (!(f >= 0 && f < 1)) return 0;
+  const step = Math.floor(f * NIGHTMAP.steps);
+  if (shared.of === cycle && shared.step === step) return shared.share;
+  let [now, ever] = [0, 0];
+  for (let i = 0; i < cycle.ignite.length; i += 1) {
+    if (!(cycle.ignite[i] < 1)) continue;
+    ever += 1;
+    if (cycle.ignite[i] <= f && f < cycle.swallow[i]) now += 1;
+  }
+  shared = { of: cycle, step, share: ever === 0 ? 0 : now / ever };
+  return shared.share;
+}
+
+/** One of the map's galaxies as the night sky is given it: its direction, how big it is against the biggest there (0 to 1), its flatness and lean, its ink, and how much it is alight. */
+export type NightGalaxy = { x: number; y: number; z: number; big: number; flat: number; lean: number; ink: number; lit: number };
+let kept: { of: readonly SkyGalaxy[] | null; cycle: object | null; step: number; list: NightGalaxy[] } = { of: null, cycle: null, step: -1, list: [] };
+const NONE: NightGalaxy[] = [];
+/** The neighbours in `sky` (`websky.ts`, made as you went in) that are alight at `f`; `inkOf`: the web's ink for a dot now. */
+export function nightOf(cycle: Pick<Cycle, 'ignite' | 'swallow'>, sky: readonly SkyGalaxy[] | null, f: number, inkOf: (dot: number) => number): NightGalaxy[] {
+  if (sky === null || !(f >= 0 && f < 1)) return NONE;
+  const step = Math.floor(f * NIGHTMAP.steps);
+  if (kept.of === sky && kept.cycle === cycle && kept.step === step) return kept.list;
+  const biggest = sky.reduce((most, g) => Math.max(most, g.size), 1e-9);
+  const list: NightGalaxy[] = [];
+  for (const g of sky) {
+    const lit = alight(cycle, g.dot, f);
+    if (lit > 0) list.push({ x: g.x, y: g.y, z: g.z, big: Math.sqrt(g.size / biggest), flat: g.flat, lean: g.lean, ink: inkOf(g.dot), lit });
+  }
+  kept = { of: sky, cycle, step, list };
+  return list;
+}

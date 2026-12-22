@@ -53,6 +53,7 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
 import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { nightOf, shareAlight } from './nightmap';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -1135,11 +1136,15 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   }
   farSky.list = skyShown(state);
   farSky.hour = shareNow(state.cosmos, values);
+  farSky.near = nightOf(state.cosmos.cycle, state.sky ?? null, farSky.hour, (dot) => webInkOf(state.cosmos, dot));
+  farSky.share = shareAlight(state.cosmos.cycle, farSky.hour);
   try {
     starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
   } finally {
     farSky.list = null;
     farSky.hour = undefined;
+    farSky.near = undefined;
+    farSky.share = undefined;
   }
   drawAround(state, values, pixels, palette, env);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
