@@ -55,12 +55,9 @@ function claims(root) {
   const Hu = require(path.join(dir, 'terrain', 'hue.js'));
   const themes = require(path.join(root, 'ui', 'themes.js'));
   const palette = {};
-  // The dyes a background is given on the page (engine.ts DYES, read by CanvasBackdrop), never a theme's own tints: with every
-  // theme's colour in it, EDITORIAL's paper shades were picked as a world's ink here and nowhere on the site (2026-12-22).
-  for (const [name, hex] of Object.entries(themes.DYES)) {
-    const token = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-    if (E.DYES.includes(token)) palette[token] = E.pixelFromHex(hex);
-  }
+  // EDITORIAL's paper tints are left out (2026-12-22): the page never hands them to a background (engine.ts DYES), and with them
+  // here the world's ink was picked from them, which moved this globe's numbers for a theme that draws no ground.
+  for (const [name, hex] of Object.entries(themes.DYES)) if (!name.startsWith('editorial')) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
   const failed = [];
   let count = 0;
   const ok = (yes, what) => {
