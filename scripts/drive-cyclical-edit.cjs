@@ -18,7 +18,7 @@
  *      afresh the scene is still there and [ LOAD ] puts the galaxy back (the label's title is inside a galaxy again);
  *      [ DELETE ] asks once more, then it is gone.
  * What is put back, bit for bit, is Temp/check-cyclical-dive.cjs's section 15; here: the page and the sky's thread do it.
- * The clock is put 30% into the next cycle, so the web is formed whatever the hour. It stops itself after 8 minutes.
+ * The clock is put 30% into the next cycle (`--at 0.45`: 45%), so the web is formed whatever the hour. It stops itself after 8 minutes.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -59,7 +59,7 @@ async function main() {
     // formed, and the real clock in PRIMORDIAL BLACK HOLES (minutes 1 to 5 of every hour) has no galaxy to dive into.
     const EPOCH = Date.UTC(2026, 11, 5, 0, 0, 0);
     const HOUR = 60 * 60_000;
-    const webbed = EPOCH + (Math.floor((Date.now() - EPOCH) / HOUR) + 1.3) * HOUR;
+    const webbed = EPOCH + (Math.floor((Date.now() - EPOCH) / HOUR) + 1 + Number(arg('--at', '0.3'))) * HOUR;
     const shift = (at) => {
       const real = Date.now.bind(Date);
       const by = at - real();
