@@ -50,7 +50,7 @@ const there = S.dotAt(s.cosmos, DOT, env);
 [env.pointer.x, env.pointer.y] = [there.x, there.y];
 for (let j = 0; j < 6; j += 1) raw();
 for (let k = 0; k < 90 && s.rung !== 'galaxy'; k += 1) { e.action(s, 'wheel-in', v, env); for (let j = 0; j < 7 && s.rung !== 'galaxy'; j += 1) raw(); }
-[env.pointer.x, env.pointer.y] = [W / 2, 4];
+[env.pointer.x, env.pointer.y] = [W / 2, H / 2];
 const g = s.galaxy;
 raw();
 for (let j = 0; j < 1200 && (g.visit === null || g.visit.arrive < 1 || g.visit.behind === true); j += 1) raw();
