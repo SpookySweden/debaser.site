@@ -351,8 +351,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       // (The home and SANDBOX's clock are told again on a timer: a new picture only when they say something new.)
       const again = /^(home-pick|sandbox) /.test(action) && repeats.get(action.split(' ')[0]) === action;
       if (stills) repeats.set(action.split(' ')[0], action);
-      if (stills && !again) settleSoon();
-      else if (still) paint();
+      if (still && !stills) paint();
+      else if (stills && !again) settleSoon();
       if (was !== null) fadeOut(was, element);
     };
     const stopActions = onBackdropAction(engine.id, act);

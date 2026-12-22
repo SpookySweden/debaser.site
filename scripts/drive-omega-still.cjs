@@ -1,20 +1,48 @@
 #!/usr/bin/env node
-/* LOOK AT IT with the computer's reduce-motion on (SMOOTH ROLLS, 2026-12-22): the real page, a real wheel, keys and clicks. Says how
- * much of the picture each changes, whether anything moves once it is there, and whether the words run on over a picture that doesn't.
- *   LOOK_BASE=http://localhost:3000 node Temp/look-at-it/still.cjs --cycle 2552 --at 0.3 [--film x.mp4]   (exit 1: a claim is broken) */
-const { film, serve, sleep, WIDE, TALL } = require('./omega.cjs');
-const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
+/**
+ * CYCLICAL OMEGA with the computer's reduce-motion on, on the real page (`CanvasBackdrop.tsx`): a real wheel, keys and clicks, nothing live.
+ *
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-still.cjs [--clicks]
+ *
+ *   1. One flick (many rolls between two frames of the page) is ONE picture, drawn once, and then nothing is drawn.
+ *   2. A roll, a click, a key, W and ESC each change the picture; left alone nothing moves, and the words stand with it.
+ *   3. All the way in to a star and out to the web again.
+ *   4. Down on a world's ground: each roll is one picture there, a turn too, and one ESC is back in orbit.
+ */
+const { chromium } = require('playwright-core');
+const { findChrome } = require('./browser.cjs');
+
+const [WIDE, TALL] = [1920, 1080];
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const base = process.argv.indexOf('--base');
+if (base < 0) {
+  console.error('drive-omega-still: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-still.cjs`');
+  process.exit(2);
+}
+const BASE = process.argv[base + 1];
+setTimeout(() => {
+  console.error('drive-omega-still: stopped at its 6-minute limit');
+  process.exit(3);
+}, 6 * 60_000).unref();
+/** The same moment of the same universe each run: cycle 2552, three tenths in. */
+const MOMENT = Date.UTC(2026, 11, 5) + (2552 + 1 + 0.3) * 600_000;
 
 async function main() {
-  const server = await serve(process.env.LOOK_BASE);
-  const { chromium } = require('playwright');
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
+  const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
-  const by = (Number(arg('--cycle', '2552')) + 1 + Number(arg('--at', '0.3'))) * 600_000 - (Date.now() - Date.UTC(2026, 11, 5));
+  const by = MOMENT - Date.now();
   await context.addInitScript((ms) => {
     const real = Date.now.bind(Date);
     Date.now = () => real() + ms;
     localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+    // Every picture the page draws on the sky's canvas is counted; and the sky says where its camera is (`driveSeen`).
+    window.__pictures = 0;
+    window.__debaserDriveSeen = {};
+    const put = CanvasRenderingContext2D.prototype.putImageData;
+    CanvasRenderingContext2D.prototype.putImageData = function (...rest) {
+      if (this.canvas.classList.contains('backdrop-canvas')) window.__pictures += 1;
+      return put.apply(this, rest);
+    };
     localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail: 'high', cell: 4, colours: 'true' }));
     localStorage.setItem('debaser.site.theme.v3', 'signal');
     addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.bars-foot, .dock, nextjs-portal { visibility: hidden !important }' })));
@@ -23,7 +51,7 @@ async function main() {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
-  await page.goto(`${server.base}/forum`, { waitUntil: 'load', timeout: 180_000 });
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180_000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60_000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60_000 }).catch(() => {});
   await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
@@ -85,9 +113,33 @@ async function main() {
       },
       [x, y, reach],
     );
+  const drawn = () => page.evaluate(() => window.__pictures);
+  /** Many rolls between two frames of the page: one picture of where they lead, then none. */
+  const flick = async (where, rolls, by) => {
+    const was = await drawn();
+    await page.evaluate(([n, d]) => {
+      const [x, y] = window.__hand;
+      for (let k = 0; k < n; k += 1) document.elementFromPoint(x, y).dispatchEvent(new WheelEvent('wheel', { deltaY: d, clientX: x, clientY: y, bubbles: true }));
+    }, [rolls, by * 100]);
+    await sleep(1200);
+    const one = (await drawn()) - was;
+    const l = await look();
+    say(`a flick of ${rolls} ${where}`, l);
+    if (one !== 1) wrong.push(`a flick of ${rolls} ${where}: ${one} pictures, not one`);
+    if (l.changed < 1) wrong.push(`a flick of ${rolls} ${where}: only ${l.changed}% of the picture changed`);
+    await sleep(2500);
+    const more = (await drawn()) - was - one;
+    if (more !== 0) wrong.push(`after a flick ${where}: ${more} more pictures drawn by nobody's asking`);
+  };
   const all = async () => {
+    await page.evaluate(() => {
+      window.__hand = [600, 380];
+      addEventListener('pointermove', (event) => (window.__hand = [event.clientX, event.clientY]), true);
+    });
     await alone('on the web');
     await page.mouse.move(600, 380);
+    await flick('on the web', 5, -1);
+    await ask('ESC, after the flick', () => page.keyboard.press('Escape'), 1);
     for (let n = 1; n <= 4; n += 1) await ask(`a roll in (${n})`, roll(-1), 1);
     await ask('a key, left', () => page.keyboard.press('ArrowLeft'), 1);
     await ask('ESC, out to the whole', () => page.keyboard.press('Escape'), 1);
@@ -131,6 +183,51 @@ async function main() {
     const back = await ask('W again, back', () => page.keyboard.press('w'), 5);
     if (/THE WHOLE UNIVERSE/.test(back.words)) wrong.push('W again: the words still say the whole universe');
     await alone('back from W');
+    // Down on a world's ground: FOLLOW (a key of the settings window) to a world with ground, NEXT when a sun has none.
+    const seen = () => page.evaluate(() => ({ ...window.__debaserDriveSeen }));
+    const key = async (name) => {
+      const box = '[data-dock-window="aquarium"]';
+      if ((await page.locator(box).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+      await page.locator(`${box} [data-backdrop-knob="${name}"]`).waitFor({ state: 'attached', timeout: 30_000 });
+      await page.evaluate((at) => document.querySelector(at).click(), `${box} [data-backdrop-knob="${name}"]`);
+      await sleep(400);
+      await page.keyboard.press('Escape');
+      await page.locator(box).waitFor({ state: 'detached', timeout: 10_000 });
+      await sleep(700);
+    };
+    let around = 0;
+    for (let n = 0; n < 24 && (await seen()).can !== true; n += 1) {
+      if ((await seen()).planet < 0 && (around += 1) > 1) {
+        around = 0;
+        await key('next');
+      }
+      await key('follow');
+    }
+    await look();
+    await page.mouse.move(960, 540);
+    if ((await seen()).can !== true) wrong.push('no world with ground was found');
+    let away = null;
+    for (let n = 1; n <= 12 && away === null; n += 1) {
+      await ask(`down to a world (${n})`, roll(-1), 0.1);
+      ({ away } = await seen());
+    }
+    if (away === null) wrong.push('twelve rolls never got down to the ground');
+    else {
+      for (let n = 1; n <= 9; n += 1) {
+        await ask(`on the ground, roll ${n}`, roll(-1), 1);
+        const now = (await seen()).away;
+        if (!((away - 1) / (now - 1) > 1.15)) wrong.push(`on the ground, roll ${n} went nowhere: ${away} to ${now} radii`);
+        away = now;
+      }
+      const shots = require('node:path').join(__dirname, '..', 'Temp', 'shots');
+      require('node:fs').mkdirSync(shots, { recursive: true });
+      await page.screenshot({ path: `${shots}/omega-still-ground.png` });
+      await ask('on the ground, an arrow', () => page.keyboard.press('ArrowLeft'), 1);
+      await flick('on the ground', 3, 1);
+      await alone('on the ground');
+      await ask('one ESC off the ground', () => page.keyboard.press('Escape'), 1);
+      if ((await seen()).away !== null) wrong.push('one ESC did not get off the ground');
+    }
     for (let n = 1; n <= 140 && !/COSMOS$/.test(last.title); n += 1) {
       await roll(1)();
       await sleep(110);
@@ -139,15 +236,11 @@ async function main() {
     say('rolled out', last);
     if (!/COSMOS$/.test(last.title)) wrong.push(`never rolled out to the web: ${last.title}`);
   };
-  if (process.argv.includes('--film')) {
-    const told = await film({ page, context }, arg('--film'), all, { width: 1280, crf: 27 });
-    console.log(`film: ${told.seconds.toFixed(1)} s, ${told.pictures} pictures`);
-  } else await all();
+  await all();
   for (const error of errors) wrong.push(`page error: ${error}`);
   for (const each of wrong) console.log(`WRONG ${each}`);
   console.log(wrong.length === 0 ? 'every claim holds' : `${wrong.length} claims broken`);
   await browser.close();
-  server.stop();
   process.exit(wrong.length === 0 ? 0 : 1);
 }
 main().catch((error) => {
