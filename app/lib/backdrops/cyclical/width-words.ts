@@ -1,12 +1,13 @@
 import { RESCALE_FROM, SPREAD_TO, STILL_FROM } from './cycle';
-import { measuresAt, NO_MEASURE, spreadAt, WIDTH, widthAt } from './cosmology';
+import { FLIGHT_TO, measuresAt, NO_MEASURE, spreadAt, WIDTH, widthAt } from './cosmology';
 
 /**
  * GL6 words: the universe's true width, said in the corner readout's style (GALAXY-LIFE section 6.2, OUT AND BACK). Pure: no
  * clock, no random, nothing kept, nothing drawn; reads `widthAt` (1 at POINT B) and says it in light-years.
  *
  * The phases of the width, by share `f` of the cycle:
- *   0 to SPREAD_TO (0.08)        THE SPREAD       the new universe grows out from 1/16 of its size
+ *   0 to SPREAD_TO (0.08)        THE SPREAD       the new universe races out from a light-year to 1/16 of its size with the flight
+ *                                                 out (to f 0.004), then grows to its POINT B size
  *   to WIDEST's near end (0.58)  SPREADING OUT    still widening, up to THE TURN
  *   0.58 to 0.62 (0.6 +- 0.02)   AT ITS WIDEST    within 0.02 of THE TURN, both ends in
  *   after 0.62 to STILL_FROM     DRAWING IN       coming back to its POINT B size
@@ -40,9 +41,14 @@ export function widthWord(f: number): WidthWord {
   return 'THE SHRINK';
 }
 
-/** The universe's width in light-years at share `f` (never NaN: a share that is not a number reads as 0). */
+/**
+ * The universe's width in light-years at share `f` (never NaN: a share that is not a number reads as 0). Through the flight out
+ * it races from one light-year, by equal ratios, to where `widthAt` has it as the flight ends: the figure only (`widthAt` itself,
+ * which the mergers read, is as it was).
+ */
 export function widthLy(f: number): number {
-  return POINT_B_LY * widthAt(clamp01(f));
+  const g = clamp01(f);
+  return g < FLIGHT_TO ? (POINT_B_LY * widthAt(FLIGHT_TO)) ** (g / FLIGHT_TO) : POINT_B_LY * widthAt(g);
 }
 
 /**
@@ -52,19 +58,23 @@ export function widthLy(f: number): number {
  */
 export function trueShare(f: number): number {
   const g = clamp01(f);
-  return widthAt(g) / (WIDTH.widest * spreadAt(g));
+  return widthLy(g) / (POINT_B_LY * WIDTH.widest * spreadAt(g));
 }
 
-/** `61 BILLION`: whole billions from 10 up, one decimal under (the spread starts at about 1.9). */
-export function billions(ly: number): string {
-  const b = ly / 1e9;
-  return `${b >= 9.95 ? String(Math.round(b)) : b.toFixed(1)} BILLION`;
+/** `61 BILLION`, `4.0 MILLION`, `26,000`: whole from 10 up, one decimal under; two figures under a million (as `readout.ts`'s `lyWords`). */
+export function widthFigure(ly: number): string {
+  const one = (n: number): string => (n >= 9.95 ? String(Math.round(n)) : n.toFixed(1));
+  if (ly >= 1e9) return `${one(ly / 1e9)} BILLION`;
+  if (ly >= 999_500) return `${one(ly / 1e6)} MILLION`;
+  const step = ly < 1000 ? 1 : 10 ** (Math.floor(Math.log10(ly)) - 1);
+  return (Math.round(ly / step) * step).toLocaleString('en-US');
 }
 
 /** The corner line: `WIDTH 61 BILLION LIGHT-YEARS · SPREADING OUT`; `WIDTH —` where there is nothing to measure against (`measuresAt`). */
 export function widthLine(f: number): string {
   if (!measuresAt(clamp01(f)).size) return `WIDTH ${NO_MEASURE}`;
-  return `WIDTH ${billions(widthLy(f))} LIGHT-YEARS · ${widthWord(f)}`;
+  const figure = widthFigure(widthLy(f));
+  return `WIDTH ${figure} LIGHT-YEAR${figure === '1' ? '' : 'S'} · ${widthWord(f)}`;
 }
 
 export { WIDTH };

@@ -4,14 +4,15 @@
  *
  * THE ACTS: the cycle cut by what happens in it, his five phases among OMEGA's own. `cycle.ts`'s `PHASES` are not these and are
  * not touched (other code reads their ids).
- * THE CLOCK: the universe's age starts at 0 as THE MAP begins (f 0.02; before it there is none), runs slow through the opening
- * and lets go at dawn. From there to the first sun (f 0.25) it covers the first 100 million years; from there on it is OMEGA's own, a cycle's worth of `YEARS_PER_CYCLE`, so every
+ * THE CLOCK: the universe's age starts at 0 with the flight out (f 0), races to its first year as the flight ends, runs slow
+ * through the rest of the opening and lets go at dawn. From 0 to the first sun (f 0.25) it covers the first 100 million years; from there on it is OMEGA's own, a cycle's worth of `YEARS_PER_CYCLE`, so every
  * "years in" a sun or galaxy reads (`fate.ts`, all at or after `IGNITE.from` 0.25) is as it was. It stops at POINT B.
  *
  * Pure: nothing is kept, nothing is drawn. The corner readout reads it (C2, the naming line): the act's name in its title, the
  * age beside the time, an act's line once as it begins; SANDBOX's strip is cut by the acts.
  */
 import { RESCALE_FROM, SPREAD_TO, STILL_FROM, ease, scaleAt } from './cycle';
+import { YEAR_S } from '../shared/time-scale';
 import { YEARS_PER_CYCLE } from './fate';
 import { CYCLICAL_SEED, hash } from './rails';
 
@@ -51,7 +52,7 @@ export type Act = { id: ActId; from: number; name: string; line: string };
 export const ACTS: readonly Act[] = [
   { id: 'bounce', from: 0, name: 'THE VAULTS OPEN', line: 'THE VAULTS OPEN: WHAT WAS HIDDEN CAN BE READ' },
   { id: 'infant', from: 0.004, name: 'THE GOO', line: 'THE GOO: WHAT WERE HOLES ARE THREADS NOW' },
-  { id: 'dispersal', from: 0.02, name: 'THE MAP', line: 'THE MAP: THE GOO IS THE DARK MATTER. RELATIVITY RETURNS' },
+  { id: 'dispersal', from: 0.02, name: 'THE MAP', line: 'THE MAP: THE GOO IS THE DARK MATTER' },
   { id: 'dark-ages', from: 0.08, name: 'THE DARK AGES', line: "THE DARK AGES: GAS FALLS INTO THE GOO'S OLD GROOVES" },
   { id: 'phase-lock', from: 0.2, name: 'THE SEED', line: 'THE SEED: THE WEB GROWS ALONG THE OLD ONE' },
   { id: 'dawn', from: 0.25, name: 'COSMIC DAWN', line: 'COSMIC DAWN: THE FIRST SUNS LIGHT. FRICTION BEGINS' },
@@ -68,22 +69,23 @@ export function actAt(f: number): Act {
   return at;
 }
 
-/** The slow clock's anchors: share of the cycle, age in years. None before the first; straight from it to the second (equal ratios can't start from 0), then by equal ratios between each two. The opening's colour is all but gone by 1,000 years (4:30 of an hour's cycle); the rest of the 380,000 pass in the 18 seconds after. */
+/** The slow clock's anchors: share of the cycle, age in years. Straight to the second (equal ratios can't start from 0): one second, about a second into the flight out; then by equal ratios between each two, a year as the flight ends. The opening's colour is all but gone by 1,000 years (4:30 of an hour's cycle); the rest of the 380,000 pass in the 18 seconds after. */
 export const AGES: readonly (readonly [number, number])[] = [
-  [0.02, 0],
-  [0.025, 1],
+  [0, 0],
+  [0.0003, 1 / YEAR_S],
+  [0.004, 1],
   [0.075, 1_000],
   [0.08, 380_000],
   [0.2, 10e6],
   [0.25, 100e6],
 ];
 const DAWN = AGES[AGES.length - 1];
-/** Where the age starts (0 years): THE MAP. Before it, as from POINT B on, the clock has no years to count. */
+/** Where the age starts (0 years): with the flight out, at the cycle's start. Were it later, the clock would have no years to count before it, as from POINT B on. */
 export const AGE_FROM = AGES[0][0];
 /** Years a whole share of the cycle over the straight first stretch. */
 const FIRST_RATE = AGES[1][1] / (AGES[1][0] - AGE_FROM);
 
-/** The universe's age at share `f`, in years: 0 to THE MAP, never falls after; held from POINT B on. */
+/** The universe's age at share `f`, in years: never falls; held from POINT B on. */
 export function yearsAt(f: number): number {
   const g = Math.min(Math.max(f, 0), STILL_FROM);
   if (g >= DAWN[0]) return DAWN[1] + (g - DAWN[0]) * YEARS_PER_CYCLE;
@@ -109,7 +111,7 @@ export function fOfYears(years: number): number {
   return DAWN[0];
 }
 
-/** Years a whole share of the cycle at `f` (the slope of `yearsAt`): 0 before THE MAP and from POINT B on. */
+/** Years a whole share of the cycle at `f` (the slope of `yearsAt`): 0 from POINT B on. */
 export function rateAt(f: number): number {
   if (f < AGE_FROM || f >= STILL_FROM) return 0;
   if (f >= DAWN[0]) return YEARS_PER_CYCLE;
@@ -224,7 +226,14 @@ export function lineAt(before: Moment | null, after: Moment): string | null {
 /** Whether a line begun at real time `at` still stands at `now`, at share `f`: for its `shown` ms, while its own act lasts (a scrub into another act takes it down). */
 export const lineStands = (said: { line: string; at: number }, now: number, f: number): boolean => now - said.at < LINES.shown && actAt(f).line === said.line;
 
-/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60.0 BILLION`. */
+const FIRST_YEAR: readonly (readonly [number, string])[] = [
+  [86_400, 'DAY'],
+  [3_600, 'HOUR'],
+  [60, 'MINUTE'],
+  [1, 'SECOND'],
+];
+
+/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60.0 BILLION`; under a year whole `DAYS`, `HOURS`, `MINUTES` or `SECONDS`. */
 export function ageWords(years: number): string {
   const y = Math.max(0, years);
   if (y >= 1e9) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
@@ -234,25 +243,31 @@ export function ageWords(years: number): string {
     const step = 10 ** (Math.floor(Math.log10(y)) - 2);
     return `${(Math.round(y / step) * step).toLocaleString('en-US')} YEARS`;
   }
+  if (y < 1) {
+    // The first year, by the clock: seconds, minutes, hours, days.
+    const [size, word] = FIRST_YEAR.find(([each]) => y * YEAR_S >= each) ?? FIRST_YEAR[FIRST_YEAR.length - 1];
+    const n = Math.floor((y * YEAR_S) / size);
+    return `${n} ${word}${n === 1 ? '' : 'S'}`;
+  }
   const whole = Math.floor(y);
   return `${whole} ${whole === 1 ? 'YEAR' : 'YEARS'}`;
 }
 
 /**
- * NO SCALE (Luke, 2026-12-22): where the readouts give a measurement. From THAT IS THIS AND THIS IS THAT to THE MAP they give
- * none, and from ONE HORIZON to THE MAP they say NO SCALE. Then one at a time: sizes as THE MAP begins, the age (still 0) a
- * `step` of the cycle later (9 seconds of an hour's), the time a step after that, as the first year is out. Words only: the
+ * NO SCALE (Luke, 2026-12-22): where the readouts give a measurement. From THAT IS THIS AND THIS IS THAT to the turn they give
+ * none, and from ONE HORIZON they say NO SCALE. Sizes, the age and the time start again together with the next cycle, as the
+ * flight out does, and race with it (`AGES`, `width-words.ts`). Words only: the
  * picture reads none of this. The one rule for the corner, SANDBOX's strip and HOME's panel.
  */
 const fromOf = (id: ActId): number => ACTS.find((act) => act.id === id)?.from ?? 0;
-export const MEASURED = { goneFrom: fromOf('shrink'), noScaleFrom: fromOf('pinch'), sizeFrom: fromOf('dispersal'), step: 0.0025 };
+export const MEASURED = { goneFrom: fromOf('shrink'), noScaleFrom: fromOf('pinch') };
+/** Where the flight out ends. */
+export const FLIGHT_TO = fromOf('infant');
 /** `rate`: what a second is worth; `time`: the clock, which also stops through POINT B. */
 export type Measures = { size: boolean; age: boolean; rate: boolean; time: boolean; noScale: boolean };
 export function measuresAt(f: number): Measures {
-  const { goneFrom, noScaleFrom, sizeFrom, step } = MEASURED;
-  const from = (at: number): boolean => f >= at && f < goneFrom;
-  const rate = from(sizeFrom + 2 * step);
-  return { size: from(sizeFrom), age: from(sizeFrom + step), rate, time: rate && f < STILL_FROM, noScale: f >= noScaleFrom || f < sizeFrom };
+  const given = f < MEASURED.goneFrom;
+  return { size: given, age: given, rate: given, time: f < STILL_FROM, noScale: f >= MEASURED.noScaleFrom };
 }
 
 /** What stands where a measurement would be. */
