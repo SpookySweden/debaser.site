@@ -40,7 +40,10 @@ export const ASLEEP_S = 5;
 /** A glide back to the shared moment ([ NOW ]) carries the worlds over at most this much world time; from farther off it begins this near. */
 export const GLIDE_MOST = 30;
 
-/** The orbits' time, the days' and the air's (which the ground never slows: the clouds' drift, the lightning). They are one but where something has held one of them. */
+/**
+ * The orbits' time, the days' and the air's. Three hands of the one line: the first two part only where the orbits alone go at TIME's pace, or in a
+ * scene saved so; the air's is never slowed by a planet's ground, so on a clock of your own it stays as far ahead of them as the ground has put it.
+ */
 export type Hours = { orbit: number; day: number; air: number };
 
 export type WorldLine = Hours & {
@@ -75,7 +78,7 @@ export function moveLine(line: WorldLine, clock: SimClock, real: number, minutes
   const elapsed = before < 0 ? 0 : Math.max(0, (real - before) / 1000);
   const shown = simNow(clock, real);
   // The web: no world is in view, so the line may start its count at the cycle on the screen.
-  if (running === null) line.start = cycleStart(shown, minutes);
+  if (running === null || before < 0) line.start = cycleStart(shown, minutes);
   const to = (time: number): void => void ([line.orbit, line.day, line.air] = [time, time, time]);
   if (was === null || before < 0) {
     to(worldTime(clock, real, line.start));

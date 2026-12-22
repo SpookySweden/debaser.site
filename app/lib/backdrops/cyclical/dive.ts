@@ -64,7 +64,7 @@ import { AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEng
 import { nightOf, shareAlight } from './nightmap';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
-import { airClock } from '../starfieldplus/state';
+import { airClock, worldClock } from '../starfieldplus/state';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
 
@@ -469,7 +469,7 @@ function worldStep(state: OmegaState, values: Values): void {
 /** The galaxies of saved scenes: the reader's own copies, at their own time until [ NOW ] or until they are left. */
 const PUT_BACK = new WeakSet<StarState>();
 const STEPPED: { moved: Moved; elapsed: number } = { moved: 'none', elapsed: 0 };
-const hoursOf = (galaxy: StarState): Hours => ({ orbit: simTime(galaxy), day: galaxy.clock - galaxy.heldClock, air: airClock(galaxy) });
+const hoursOf = (galaxy: StarState): Hours => ({ orbit: simTime(galaxy), day: worldClock(galaxy), air: airClock(galaxy) });
 /** A galaxy's worlds moved in time by so much, what keeps its own pace (the twinkle, your flight) left as it is. */
 function shiftWorlds(galaxy: StarState, orbit: number, day: number): void {
   galaxy.t += orbit;
