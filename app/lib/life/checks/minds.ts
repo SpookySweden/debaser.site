@@ -21,79 +21,79 @@ const expect = (ok: boolean, msg: string) => ok || problems.push(msg);
 
 // Stand-ins for characters (Memories only needs them as keys, and their names when saving).
 const someone = (name: string) => ({ data: { name } }) as unknown as Npc;
-const dave = someone('DAVE');
-const linda = someone('LINDA');
+const orla = someone('ORLA');
+const margo = someone('MARGO');
 const nameOf = (n: Npc) => n.data.name;
-const find = (name: string) => [dave, linda].find((n) => n.data.name === name);
+const find = (name: string) => [orla, margo].find((n) => n.data.name === name);
 const DAY = 86_400_000;
 
 // A timed memory counts in full, then fades, then is forgotten.
 {
   const m = new Memories(minds, social);
   const lasts = minds.kinds.fedMe.lastsMs!;
-  m.add(dave, 'fedMe', 3, 0, { item: 'FISH' });
-  expect(m.opinion(dave) === 3, `fedMe +3: opinion ${m.opinion(dave)}, not 3`);
-  expect(m.reasons(dave, 0)[0]?.label === 'GAVE ME FISH', `the label reads "${m.reasons(dave, 0)[0]?.label}"`);
+  m.add(orla, 'fedMe', 3, 0, { item: 'FISH' });
+  expect(m.opinion(orla) === 3, `fedMe +3: opinion ${m.opinion(orla)}, not 3`);
+  expect(m.reasons(orla, 0)[0]?.label === 'GAVE ME FISH', `the label reads "${m.reasons(orla, 0)[0]?.label}"`);
   m.update(lasts * minds.fadeShare * 0.9);
-  expect(m.opinion(dave) === 3, 'fedMe should still count in full before it starts to fade');
+  expect(m.opinion(orla) === 3, 'fedMe should still count in full before it starts to fade');
   m.update(lasts + 1);
-  expect(m.opinion(dave) === 0 && !m.knows(dave), 'fedMe should be forgotten once its time is up');
+  expect(m.opinion(orla) === 0 && !m.knows(orla), 'fedMe should be forgotten once its time is up');
 }
 
 // Many of one kind count less and less, and the total stays between min and max.
 {
   const m = new Memories(minds, social);
-  for (let i = 0; i < 20; i++) m.add(dave, 'fedMe', 3, i * 1000);
+  for (let i = 0; i < 20; i++) m.add(orla, 'fedMe', 3, i * 1000);
   const stack = minds.kinds.fedMe.stack ?? 1;
   expect(m.count === stack, `20 fedMe kept ${m.count}, not ${stack}`);
-  expect(m.opinion(dave) <= social.max, `opinion ${m.opinion(dave)} is over max ${social.max}`);
-  expect(m.opinion(dave) < 3 * stack, 'five fedMe should count less than five times one');
-  for (let i = 0; i < 20; i++) m.add(dave, 'atePartner', -30, i);
-  expect(m.opinion(dave) >= social.min, `opinion ${m.opinion(dave)} is under min ${social.min}`);
+  expect(m.opinion(orla) <= social.max, `opinion ${m.opinion(orla)} is over max ${social.max}`);
+  expect(m.opinion(orla) < 3 * stack, 'five fedMe should count less than five times one');
+  for (let i = 0; i < 20; i++) m.add(orla, 'atePartner', -30, i);
+  expect(m.opinion(orla) >= social.min, `opinion ${m.opinion(orla)} is under min ${social.min}`);
 }
 
 // A running total (chats) adds up within its own limits and fades a little a day.
 {
   const m = new Memories(minds, social);
   const r = minds.kinds.chats.running!;
-  for (let i = 0; i < 30; i++) m.add(linda, 'chats', 1, 0);
-  expect(m.opinion(linda) === Math.min(r.max, social.max), `30 chats: ${m.opinion(linda)}`);
+  for (let i = 0; i < 30; i++) m.add(margo, 'chats', 1, 0);
+  expect(m.opinion(margo) === Math.min(r.max, social.max), `30 chats: ${m.opinion(margo)}`);
   m.update(0);
   m.update(2 * DAY);
-  expect(m.opinion(linda) === Math.min(r.max, social.max) - 2 * r.fadePerDay, `chats after 2 days: ${m.opinion(linda)}`);
+  expect(m.opinion(margo) === Math.min(r.max, social.max) - 2 * r.fadePerDay, `chats after 2 days: ${m.opinion(margo)}`);
   m.update(2 * DAY + 100 * DAY);
-  expect(!m.knows(linda), 'chats should fade to nothing in the end');
+  expect(!m.knows(margo), 'chats should fade to nothing in the end');
 }
 
 // What it thinks of someone is the sum of its reasons, kept between min and max.
 {
   const m = new Memories(minds, social);
-  m.add(dave, 'chats', 4, 0);
-  m.add(dave, 'refusedMe', -1, 10);
-  m.add(dave, 'gaveMe', 4, 20, { item: 'COIN' });
-  m.add(YOU, 'sawEat', -4, 30, { name: 'DAVE' });
-  const sum = m.reasons(dave, 30).reduce((a, r) => a + r.n, 0);
-  expect(m.opinion(dave) === Math.max(social.min, Math.min(social.max, sum)), `opinion ${m.opinion(dave)} isn't the sum of its reasons (${sum})`);
+  m.add(orla, 'chats', 4, 0);
+  m.add(orla, 'refusedMe', -1, 10);
+  m.add(orla, 'gaveMe', 4, 20, { item: 'COIN' });
+  m.add(YOU, 'sawEat', -4, 30, { name: 'ORLA' });
+  const sum = m.reasons(orla, 30).reduce((a, r) => a + r.n, 0);
+  expect(m.opinion(orla) === Math.max(social.min, Math.min(social.max, sum)), `opinion ${m.opinion(orla)} isn't the sum of its reasons (${sum})`);
   expect(m.opinion(YOU) === -4 && m.others().size === 1, 'memories of you are kept apart from the others');
 
   // Saving and loading gives the same opinions and reasons.
   const back = new Memories(minds, social);
   back.load(JSON.parse(JSON.stringify(m.save(nameOf))), find, 30);
-  expect(back.opinion(dave) === m.opinion(dave) && back.opinion(YOU) === m.opinion(YOU), 'a save and load changed the opinions');
-  expect(JSON.stringify(back.reasons(dave, 30)) === JSON.stringify(m.reasons(dave, 30)), 'a save and load changed the reasons');
+  expect(back.opinion(orla) === m.opinion(orla) && back.opinion(YOU) === m.opinion(YOU), 'a save and load changed the opinions');
+  expect(JSON.stringify(back.reasons(orla, 30)) === JSON.stringify(m.reasons(orla, 30)), 'a save and load changed the reasons');
   expect(back.count === m.count, 'a save and load changed how many memories there are');
   // ...and plain numbers (out in the world) come back as a memory from before.
   const plain = new Memories(minds, social);
   plain.restore(m.plain(nameOf), find, 0);
-  expect(plain.opinion(dave) === m.opinion(dave) && plain.opinion(YOU) === m.opinion(YOU), 'plain numbers came back different');
-  expect(plain.reasons(dave, 0)[0]?.kind === 'past', 'plain numbers should come back as a memory from before');
+  expect(plain.opinion(orla) === m.opinion(orla) && plain.opinion(YOU) === m.opinion(YOU), 'plain numbers came back different');
+  expect(plain.reasons(orla, 0)[0]?.kind === 'past', 'plain numbers should come back as a memory from before');
 }
 
 // An older save (impressions, opinionOfPlayer) is put back as memories from before.
 {
   const m = new Memories(minds, social);
-  m.restore({ impressions: [['DAVE', 6], ['NOBODY', 3]], opinionOfPlayer: -2 }, find, 0);
-  expect(m.opinion(dave) === 6 && m.opinion(YOU) === -2 && m.others().size === 1, 'an older save came back wrong');
+  m.restore({ impressions: [['ORLA', 6], ['NOBODY', 3]], opinionOfPlayer: -2 }, find, 0);
+  expect(m.opinion(orla) === 6 && m.opinion(YOU) === -2 && m.others().size === 1, 'an older save came back wrong');
 }
 
 // Family (minds.json family, Social.familyTies): the bond outweighs chats. Even the worst chats can't make a parent
@@ -114,7 +114,7 @@ const DAY = 86_400_000;
 
 // Chemistry: the same both ways, the same every time, between -1 and 1, and mostly around its mean.
 {
-  const names = ['DAVE', 'LINDA', 'WANDERER', 'SMALL ONE', 'TALL BRAMBLE', 'DORAN ALDER', 'YOU', 'WREN THE QUIET WEAVER'];
+  const names = ['ORLA', 'MARGO', 'WANDERER', 'SMALL ONE', 'TALL BRAMBLE', 'DORAN ALDER', 'YOU', 'WREN THE QUIET WEAVER'];
   let sum = 0;
   let n = 0;
   for (const a of names)
@@ -135,7 +135,7 @@ const DAY = 86_400_000;
   expect(curve(hunger, 0) === 1 && curve(hunger, 1) === hunger[hunger.length - 1][1], 'the hunger curve ends wrong');
   for (let x = 0; x < 1; x += 0.01) expect(curve(hunger, x) >= curve(hunger, x + 0.01) - 1e-9, `the hunger curve rises at ${x.toFixed(2)}`);
   expect(curve([[0, 0], [10, 1]], 5) === 0.5 && curve([[0, 0], [10, 1]], 20) === 1, 'a curve is wrong between or beyond its points');
-  expect(Math.abs(score(1, [0.5, 0.5]) - 0.390625) < 1e-9, `two 0.5s should score 0.39 (Dave Mark's table), not ${score(1, [0.5, 0.5])}`);
+  expect(Math.abs(score(1, [0.5, 0.5]) - 0.390625) < 1e-9, `two 0.5s should score 0.39 (Orla Mark's table), not ${score(1, [0.5, 0.5])}`);
   expect(score(0.8, [1, 1, 1]) === 0.8 && score(1, [0.7, 0]) === 0, 'all 1s should give the weight, any 0 should veto');
   expect(score(1, [0.6, 0.6, 0.6]) > 0.6 ** 3, 'softening should lift a product of several considerations');
   const opts = [{ k: 'a', score: 1 }, { k: 'b', score: 0.95 }, { k: 'c', score: 0.5 }];
@@ -157,7 +157,7 @@ const DAY = 86_400_000;
     const v = startValues(vd, `X|${i}`, 'X', false);
     expect(VALUE_NAMES.every((n) => v[n] >= -100 && v[n] <= 100), `values out of range: ${JSON.stringify(v)}`);
     spread += Math.abs(v.LIFE - vd.start.LIFE[0]);
-    monsterLife += startValues(vd, `M|${i}`, 'DAVE', true).LIFE;
+    monsterLife += startValues(vd, `M|${i}`, 'ORLA', true).LIFE;
   }
   expect(spread / 400 > 5, 'values should differ from one character to the next');
   expect(monsterLife / 400 < -30, `monsters should hold eating people fine (LIFE ${Math.round(monsterLife / 400)} on average)`);
@@ -210,35 +210,35 @@ const DAY = 86_400_000;
   expect(persuaded(0, 80, 6, 0.9, 1) < persuaded(0, 80, 6, 0.1, 1), 'the firmer, the less it moves');
   expect(persuaded(0, 80, 6, 0, 0) === 0, "not at all by someone it doesn't like");
   // Reading the chat: names, claims, phrases.
-  const people = [{ name: 'LINDA', near: 50 }, { name: 'DORAN ALDER', near: 20 }, { name: 'WREN THE QUIET WEAVER', near: 90 }, { name: 'WREN THE QUIET WEAVER 2', near: 10 }, { name: 'SMALL ONE', near: 5 }];
-  expect(findName('linda refused me food', people, c.stopWords) === 'LINDA', 'a name in the message');
+  const people = [{ name: 'MARGO', near: 50 }, { name: 'DORAN ALDER', near: 20 }, { name: 'WREN THE QUIET WEAVER', near: 90 }, { name: 'WREN THE QUIET WEAVER 2', near: 10 }, { name: 'SMALL ONE', near: 5 }];
+  expect(findName('margo refused me food', people, c.stopWords) === 'MARGO', 'a name in the message');
   expect(findName('alder is greedy', people, c.stopWords) === 'DORAN ALDER', 'a word of a name');
-  expect(findName('wren the quiet weaver ate dave', people, c.stopWords) === 'WREN THE QUIET WEAVER', 'the whole name wins');
-  expect(findName('wren ate dave', people, c.stopWords) === 'WREN THE QUIET WEAVER 2', 'several alike: the nearest');
+  expect(findName('wren the quiet weaver ate orla', people, c.stopWords) === 'WREN THE QUIET WEAVER', 'the whole name wins');
+  expect(findName('wren ate orla', people, c.stopWords) === 'WREN THE QUIET WEAVER 2', 'several alike: the nearest');
   expect(findName('a small berry', people, c.stopWords) === null, "common words aren't names");
-  expect(findClaim('LINDA REFUSED FOOD', c.claims)?.id === 'refused', "a claim's words");
-  expect(findClaim('linda is a greedy hoarder!', c.claims)?.id === 'refused', 'any of its words, punctuation ignored');
-  expect(findClaim('linda shares', c.claims)?.good === true, 'a good claim');
+  expect(findClaim('MARGO REFUSED FOOD', c.claims)?.id === 'refused', "a claim's words");
+  expect(findClaim('margo is a greedy hoarder!', c.claims)?.id === 'refused', 'any of its words, punctuation ignored');
+  expect(findClaim('margo shares', c.claims)?.good === true, 'a good claim');
   expect(findPhrase('sharing is good, people', c.persuade.phrases)?.value === 'SHARING', 'a persuasion phrase');
   expect(!hasKeyword('date', ['ate']), 'whole words only');
   // The memories: heard, not seen; what can be told; deeds.
   addActKinds(minds.kinds, read('acts'));
   const m = new Memories(minds, social);
-  m.add(dave, 'refusedMe', -3, 0);
-  m.add(linda, 'chats', 5, 0);
+  m.add(orla, 'refusedMe', -3, 0);
+  m.add(margo, 'chats', 5, 0);
   m.add(YOU, 'act:eat_person', -6, 0, { name: 'WREN' });
   const told = m.tellable(0, -1, t.gossip.minTell, () => false);
   expect(told?.about === YOU && told.memory.kind === 'act:eat_person', 'the strongest thing worth telling (not a running total like chats)');
-  expect(m.tellable(0, -1, t.gossip.minTell, (a) => a === YOU)?.about === dave, 'skipping someone, the next strongest');
-  m.add(linda, 'heardBad', -2, 0, { from: 'DAVE', story: 'EATS PEOPLE', act: 'eat_person', hops: 1 });
-  expect(m.heard(linda, 'DAVE', 'EATS PEOPLE') && !m.heard(linda, 'WREN', 'EATS PEOPLE'), 'it knows who told it what');
-  expect(m.reasons(linda, 0).some((r) => r.label === 'HEARD FROM DAVE: EATS PEOPLE'), 'gossip reads HEARD FROM {who}: {what}');
+  expect(m.tellable(0, -1, t.gossip.minTell, (a) => a === YOU)?.about === orla, 'skipping someone, the next strongest');
+  m.add(margo, 'heardBad', -2, 0, { from: 'ORLA', story: 'EATS PEOPLE', act: 'eat_person', hops: 1 });
+  expect(m.heard(margo, 'ORLA', 'EATS PEOPLE') && !m.heard(margo, 'WREN', 'EATS PEOPLE'), 'it knows who told it what');
+  expect(m.reasons(margo, 0).some((r) => r.label === 'HEARD FROM ORLA: EATS PEOPLE'), 'gossip reads HEARD FROM {who}: {what}');
   expect(m.heardCount === 1, 'one heard memory');
   const back = new Memories(minds, social);
   back.load(m.save(nameOf), find, 0);
-  expect(back.heard(linda, 'DAVE', 'EATS PEOPLE'), 'where gossip came from is saved and loaded');
-  expect(m.deeds(linda, 0) === -2 && m.opinion(linda) === 3, 'deeds leave out running totals like chats');
-  expect(m.has(dave, ['refusedMe']) && !m.has(dave, ['fedMe']), 'has: its own memories of a kind');
+  expect(back.heard(margo, 'ORLA', 'EATS PEOPLE'), 'where gossip came from is saved and loaded');
+  expect(m.deeds(margo, 0) === -2 && m.opinion(margo) === 3, 'deeds leave out running totals like chats');
+  expect(m.has(orla, ['refusedMe']) && !m.has(orla, ['fedMe']), 'has: its own memories of a kind');
 }
 
 // Children growing up faster (population.json age.childSpeed; ageMath.ts).

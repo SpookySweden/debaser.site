@@ -352,6 +352,12 @@ export class Village implements Stage {
       note: (text, who) => this.chat.note(text, who),
     });
     this.brain.hard = this.hardTimes;
+    // (Someone gone is forgotten everywhere: nobody stays in a band with the dead.)
+    this.worldEvents.on('npc-removed', (npc: Npc) => {
+      this.brain.forget(npc);
+      this.social.forgetAsked(npc);
+      this.hardTimes.forget(npc);
+    });
     this.rolls = worldRandomState();
     setWorldRandomState(before);
   }

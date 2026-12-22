@@ -14,7 +14,7 @@ export function curve(points: [number, number][], x: number): number {
   return points[points.length - 1][1];
 }
 
-// An action's score: its weight times each consideration (0-1), each softened by how many there are (Edda Mark's
+// An action's score: its weight times each consideration (0-1), each softened by how many there are (Dave Mark's
 // compensation factor: with n considerations, c' = c + (1 - c) x (1 - 1/n) x c), so that many middling ones don't
 // drag a good choice to nothing (two 0.5s make 0.39, not 0.25). Any 0 still vetoes it.
 export function score(weight: number, considerations: number[]): number {

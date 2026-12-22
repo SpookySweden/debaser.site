@@ -38,7 +38,7 @@ const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'e
 
 /** What a memory of somebody says, in words: the one who remembers (a) and the one remembered (b). */
 const MEMORY: Record<string, (a: string, b: string, way: 1 | -1) => string> = {
-  chats: (a, b, way) => (way > 0 ? `${a} and ${b} talked easily day after day` : `${a} and ${b} never had a good word together`),
+  chats: (a, b, way) => (way > 0 ? `${a} and ${b} had got on well` : `${a} and ${b} had not got on`),
   fedMe: (a, b) => `${b} had fed ${a}`,
   iFedThem: (a, b) => `${a} had fed ${b}`,
   repaidMe: (a, b) => `${b} had paid ${a} back for a kindness`,
@@ -54,6 +54,10 @@ const MEMORY: Record<string, (a: string, b: string, way: 1 | -1) => string> = {
   heardBad: (a, b) => `the talk ${a} had heard against ${b}`,
   heardGood: (a, b) => `the good ${a} had heard of ${b}`,
   deepTalk: (a, b) => `${a} and ${b} had talked deeply`,
+  lied: (a, b) => `${b} had lied to ${a}`,
+  liedAboutMe: (a, b) => `${b} had told lies about ${a}`,
+  toldOnMe: (a, b) => `${b} had told on ${a}`,
+  turnedDown: (a, b) => `${b} had turned ${a} down`,
   insulted: (a, b) => `${b} had insulted ${a}`,
   'act:give_food': (a, b) => `${a} had seen ${b} share food`,
   'act:refuse_food': (a, b) => `${a} had seen ${b} turn the hungry away`,
@@ -129,8 +133,8 @@ export class Teller {
   // Why `a` thinks what it does of `b`, from its own memories: the strongest ones that pull that way.
   private because(a: Npc, b: Npc, way: 1 | -1, most = 3, not: readonly string[] = []): string {
     const [x, y] = [nice(a.data.name), nice(b.data.name)];
-    const parts = a.memories
-      .reasons(b, this.village.clock.elapsed)
+    const all = a.memories.reasons(b, this.village.clock.elapsed); // (best liked first)
+    const parts = (way > 0 ? all : all.reverse())
       .filter((r) => Math.sign(r.n) === way && MEMORY[r.kind] && !not.includes(r.kind))
       .slice(0, most)
       .map((r) => `${MEMORY[r.kind](x, y, way)}${r.kind === 'chats' ? '' : times(r.count)}`);
@@ -157,7 +161,7 @@ export class Teller {
     else if (e.type === 'refused-food' && npc && other) {
       this.plates.push({ day, to, by: who, fed: false });
       const spare = this.because(npc, other, -1, 2);
-      this.add('refused', who, to, `${to} asked ${who} for food, with a heart ${this.heart(other)} full, and ${who} said no.${spare ? ` What ${who} held against ${to}: ${spare}.` : ` ${who} held nothing against ${to}; ${who}'s own heart was ${this.heart(npc)} full.`}`);
+      this.add('refused', who, to, `${to} asked ${who} for food, with a heart ${this.heart(other)} full, and ${who} said no.${spare ? ` What ${who} held against ${to}: ${spare}.` : ` ${who}'s own heart was ${this.heart(npc)} full.`}`);
     } else if (e.type === 'insult' && npc && other) {
       const why = this.because(npc, other, -1);
       this.add('insult', who, to, `${who} insulted ${to} to their face.${why ? ` Behind it: ${why}.` : ''}`);
@@ -201,7 +205,7 @@ export class Teller {
     const mine = this.plates.filter((p) => p.to === who && p.day > day - 7);
     const by = (fed: boolean) => [...new Set(mine.filter((p) => p.fed === fed).map((p) => p.by))];
     const [fed, refused] = [by(true), by(false).filter((n) => !by(true).includes(n))];
-    if (!fed.length && !refused.length) return ' In their last week nobody gave them food, and they asked nobody.';
+    if (!fed.length && !refused.length) return ' Nobody had given them food in their last week.';
     return ` In their last week ${fed.length ? `${list(fed)} had fed them` : 'nobody had fed them'}${refused.length ? `; ${list(refused)} had said no` : ''}.`;
   }
 
@@ -226,7 +230,7 @@ export class Teller {
       this.told.add(`${x} ${y}`);
       const why = this.because(a, b, -1);
       const still = this.because(a, b, 1, 1);
-      if (!again) this.add('hate', x, y, `${x} came to hate ${y}${a.partner === b ? ', their partner' : ''}${why ? `: ${why}` : ''}.${still ? ` It had not always been so: ${still}.` : ''}`);
+      if (!again) this.add('hate', x, y, `${x} came to hate ${y}${a.partner === b ? ', their partner' : ''}${why ? `: ${why}` : ''}.${still ? ` Yet ${still}.` : ''}`);
     } else if (/ STOLE /.test(text)) {
       const item = /STOLE (\w+) FROM/.exec(text)?.[1].toLowerCase() ?? 'food';
       const seen = /SEEN BY ([^)]*)\)/.exec(text)?.[1];

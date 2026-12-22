@@ -8,8 +8,9 @@
  *      program and when the days are cut into odd pieces; another seed is another village;
  *   5. a village lives: everyone eats, nobody dies in the first ten days, every goal has its reason, and a hungry neighbour is
  *      brought food unasked;
- *   6. the telling only says what the minds recorded: each share it tells of is a gave-food event of that minute, by that pair,
- *      and a theft's desperation is the thief's own;
+ *   6. the telling only says what the minds recorded: every moment of every kind has its event or note, of that minute and those
+ *      people; a theft's desperation is the thief's own; the ordinary day is that person's goals; a hatred names its worst
+ *      grievance first; and the dead are forgotten (nobody stays in a band with them);
  *   7. nothing outside app/lib/life imports the village, the telling, the core or its data: no page can have grown;
  *   8. the game's borrowed cast is not in the folder.
  * `--plants` breaks the compiled code one way at a time and proves each break is caught.
@@ -36,6 +37,10 @@ const PLANTS = {
   'no-share': ['core/sim/Brain.js', "!off('share')", "false && !off('share')"],
   'heart-too-big': ['village.js', 'const HEART = 26;', 'const HEART = 90;'],
   'reason-lost': ['core/sim/MindLog.js', '{ id: this.next++, ...e }', "{ id: this.next++, ...e, reason: '' }"],
+  'mildest-first': ['tell.js', 'all.reverse()', 'all'],
+  'band-with-the-dead': ['village.js', 'this.hardTimes.forget(npc);', ''],
+  'made-up-moment': ['tell.js', "this.plates.push({ day, to, by: who, fed: false });", "this.plates.push({ day, to, by: who, fed: false }); this.add('refused', to, who, 'made up');"],
+  'made-up-day': ['tell.js', 'goal: e.goal, reason: e.reason', "goal: 'repay', reason: 'NOBODY GAVE ME BERRIES'"],
   'made-up-need': ['tell.js', '${need}% desperate', '${need + 1}% desperate'],
   'borrowed-name': ['village.js', "'TOVA'", "'SONIC'"],
 };
@@ -106,7 +111,7 @@ for (const f of compiled) {
   const what = path.relative(OUT, f);
   const curved = /Math\.(sin|cos|tan|exp|log|pow|hypot|atan2?|cbrt|log2|log10)\b|[\w)\]]\s*\*\*\s*[\w(]/.exec(code);
   assert.equal(curved, null, `${what} uses a built-in curve: ${curved?.[0]}`);
-  const impure = /Math\.random|Date\.now|new Date\(\)|performance\.|\bwindow\.|\bdocument\.|\bnavigator\.|localStorage|\bfetch\(|setTimeout|setInterval|require\("node:|process\.|getTimezoneOffset|\.getHours\(|\.getFullYear\(|\.toLocale|Intl\./.exec(code);
+  const impure = /Math\.random|Date\.now|new Date\(\)|performance\.|\bwindow\.|\bdocument\.|\bnavigator\.|localStorage|\bfetch\(|setTimeout|setInterval|require\("node:|process\.|getTimezoneOffset|\.get(Hours|Minutes|Day|Date|Month|FullYear)\(|new Date\([^()]*,|\.toLocale|localeCompare|Intl\./.exec(code);
   assert.equal(impure, null, `${what} is not pure: ${impure?.[0]}`);
 }
 console.log(`steady sums right to 12 digits; ${compiled.length} files pure`);
@@ -168,21 +173,56 @@ for (const { village, events } of [one, other]) {
 }
 console.log('they live: all eat, none dies in ten days, and a hungry neighbour is fed unasked');
 
-// 6. The telling keeps to the record.
+// 6. The telling keeps to the record. (Someone is made to starve, a child is born and food is refused, so those are told too.)
 {
-  const all = one.events.map((e) => JSON.parse(e));
-  const name = new Map(one.village.everyone.map((n) => [n.id, n.data.name.charAt(0) + n.data.name.slice(1).toLowerCase()]));
-  const told = one.teller.moments;
-  for (const m of told.filter((x) => x.kind === 'share' || x.kind === 'repay'))
-    assert.ok(all.some((e) => e.type === 'gave-food' && e.day === m.day && e.time === m.time && name.get(e.actor) === m.who && name.get(e.target) === m.to), `told but not recorded: ${m.text}`);
-  const thefts = told.filter((x) => x.kind === 'theft');
-  assert.ok(thefts.length > 0, 'village 7 has a theft in its first days');
-  for (const m of thefts) {
+  const { village, teller, events } = one;
+  const [first, second, third] = village.everyone;
+  first.band = second.band = first.id;
+  village.population.starved(first);
+  assert.equal(second.band, null, 'nobody stays in a band with the dead');
+  const child = village.population.devChild(second, third);
+  assert.ok(child, 'a child is born');
+  if (!third.pouch.hasFood) third.pouch.add('berries');
+  assert.equal(village.social.askFor(second, third, 0), false, 'somebody asks for food and is told no');
+  const all = events.map((e) => JSON.parse(e));
+  const low = (n) => n.charAt(0) + n.slice(1).toLowerCase();
+  const name = new Map([first, ...village.everyone].map((n) => [n.id, low(n.data.name)]));
+  const EVENT = { share: 'gave-food', repay: 'gave-food', refused: 'refused-food', born: 'born', gone: 'gone', arrived: 'arrived', band: 'band', insult: 'insult' };
+  const NOTE = { love: /^(.+) and (.+) fell in love$/, hate: /^(.+) NOW HATES (.+)$/, theft: /^(.+) STOLE \w+ FROM (.+?) \(/ };
+  const kinds = new Set();
+  for (const m of teller.moments) {
+    kinds.add(m.kind);
+    const pair = !['born', 'gone', 'arrived'].includes(m.kind);
+    const found = EVENT[m.kind]
+      ? all.some((e) => e.type === EVENT[m.kind] && e.day === m.day && e.time === m.time && name.get(e.actor) === m.who && (!pair || name.get(e.target) === m.to))
+      : village.notes.some((n) => {
+          const who = NOTE[m.kind]?.exec(n.text);
+          return who && n.day === m.day && low(who[1]) === m.who && low(who[2]) === m.to;
+        });
+    assert.ok(found, `told but not recorded: ${m.kind}: ${m.text}`);
+    if (m.kind !== 'theft') continue;
     const goal = all.filter((e) => e.type === 'goal-added' && e.goal === 'steal' && name.get(e.actor) === m.who && e.day <= m.day).pop();
     const need = /DESPERATE (\d+)%/.exec(goal?.reason ?? '')?.[1];
     assert.ok(need && m.text.includes(` ${need}% desperate`), `${m.text} | the mind said: ${goal?.reason}`);
   }
-  console.log(`told: ${told.length} moments, each on the record`);
+  for (const k of ['theft', 'gone', 'born', 'refused']) assert.ok(kinds.has(k), `the days told hold a ${k} (${[...kinds].join(', ')})`);
+  const text = teller.text();
+  const [, who, date] = /## One ordinary day: (.+), (\d+) March/.exec(text);
+  const errands = [...text.slice(text.indexOf('## One ordinary day')).matchAll(/^- \*\*(\d\d:\d\d)\*\* (Went to eat|Went to bed|Went to find (\w+)|\S+)(?:: (\d+)%)?/gm)];
+  assert.ok(errands.length > 2, 'the ordinary day has its errands');
+  for (const [, time, did, friend, pct] of errands) {
+    const goals = all.filter((e) => e.type === 'goal-added' && e.day === Number(date) && e.time === time && name.get(e.actor) === who);
+    const goal = did === 'Went to eat' ? 'eat' : did === 'Went to bed' ? 'sleep' : friend ? 'friend' : null;
+    assert.ok(goals.some((e) => (!goal || e.goal === goal) && (!pct || e.reason.includes(`${pct}%`))), `${who} at ${time}: ${did}; the mind said ${goals.map((e) => e.reason).join(' / ')}`);
+    assert.ok(goal || goals.length > 0);
+  }
+  // The worst grievance comes first.
+  const now = village.clock.elapsed;
+  second.memories.forget(third);
+  second.memories.add(third, 'wokeMe', -1, now);
+  second.memories.add(third, 'stoleFromMe', -6, now);
+  assert.match(teller.because(second, third, -1, 1), /had stolen food from/, 'a hatred names its worst grievance first');
+  console.log(`told: ${teller.moments.length} moments (${[...kinds].join(', ')}), each on the record; an ordinary day of ${errands.length} errands too`);
 }
 
 // 7. Nothing on a page.

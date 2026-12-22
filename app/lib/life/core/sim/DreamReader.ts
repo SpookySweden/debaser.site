@@ -268,7 +268,7 @@ export class DreamReader {
         for (const f of this.inflections(word, pos)) add(f, word, pos);
       }
     }
-    for (const list of this.phrases.values()) list.sort((a, b) => b.length - a.length || a.join(' ').localeCompare(b.join(' ')));
+    for (const list of this.phrases.values()) list.sort((a, b) => b.length - a.length || (a.join(' ') < b.join(' ') ? -1 : 1));
     for (const [form, base] of Object.entries(this.data.irregulars)) {
       if (form.startsWith('_') || !lex[base]) continue;
       for (const pos of ([] as string[]).concat(lex[base].pos)) if (pos !== 'adv') add(form, base, pos);

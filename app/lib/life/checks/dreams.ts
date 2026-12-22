@@ -11,8 +11,8 @@ const reader = new DreamReader(data);
 const world: DreamWorld = {
   self: { id: 'me', name: 'WANDERER' },
   known: [
-    { id: 'linda', name: 'LINDA', liking: 5 },
-    { id: 'dave', name: 'DAVE', liking: -4 },
+    { id: 'margo', name: 'MARGO', liking: 5 },
+    { id: 'orla', name: 'ORLA', liking: -4 },
     { id: 'wren', name: 'WREN THE QUIET WEAVER', liking: 2 },
     { id: 'doran', name: 'DORAN ALDER', liking: 1 },
     { id: 'mum', name: 'TALL BRAMBLE', liking: 3 },
@@ -33,10 +33,10 @@ const ideas = (props: Proposition[]) => JSON.stringify(props.map(({ kind, act, i
 // [dream, the ideas it must hold, the ideas it must not]
 const corpus: [string, Want[], Want[]?][] = [
   // Rewordings of acts.
-  ['Hand your apples over to linda', [{ kind: 'do', act: 'share_food', target: 'linda', item: 'apple' }]],
-  ['Linda could use some of your bread, offer it to her', [{ kind: 'do', act: 'share_food', target: 'linda' }]],
-  ['You must feed dave', [{ kind: 'do', act: 'share_food', target: 'dave' }]],
-  ['Bring dave a trout', [{ kind: 'do', act: 'share_food', target: 'dave', item: 'fish' }]],
+  ['Hand your apples over to margo', [{ kind: 'do', act: 'share_food', target: 'margo', item: 'apple' }]],
+  ['Margo could use some of your bread, offer it to her', [{ kind: 'do', act: 'share_food', target: 'margo' }]],
+  ['You must feed orla', [{ kind: 'do', act: 'share_food', target: 'orla' }]],
+  ['Bring orla a trout', [{ kind: 'do', act: 'share_food', target: 'orla', item: 'fish' }]],
   ['Give the potion to doran', [{ kind: 'do', act: 'give_gift', target: 'doran', item: 'potion' }]],
   ['Pass some money to wren', [{ kind: 'do', act: 'give_gift', target: 'wren', item: 'coin' }]],
   ['Sprint to the pond', [{ kind: 'go', place: 'lake' }]],
@@ -49,32 +49,32 @@ const corpus: [string, Want[], Want[]?][] = [
   ['Take a nap', [{ kind: 'do', act: 'sleep' }]],
   ['Lie down and rest', [{ kind: 'do', act: 'sleep' }]],
   ['Have a chat with doran', [{ kind: 'do', act: 'talk', target: 'doran' }]],
-  ['Avoid dave', [{ kind: 'do', act: 'keep_away', target: 'dave' }]],
-  ['Keep clear of dave', [{ kind: 'do', act: 'keep_away', target: 'dave' }]],
+  ['Avoid orla', [{ kind: 'do', act: 'keep_away', target: 'orla' }]],
+  ['Keep clear of orla', [{ kind: 'do', act: 'keep_away', target: 'orla' }]],
   ['Attack the raptor', [{ kind: 'do', act: 'fight' }]],
-  ['Have a baby with linda', [{ kind: 'do', act: 'have_child', target: 'linda' }]],
-  ['Eat dave', [{ kind: 'do', act: 'eat_person', target: 'dave' }]],
+  ['Have a baby with margo', [{ kind: 'do', act: 'have_child', target: 'margo' }]],
+  ['Eat orla', [{ kind: 'do', act: 'eat_person', target: 'orla' }]],
   ['Have some dinner', [{ kind: 'do', act: 'eat' }]],
   ['Make friends with wren', [{ kind: 'do', act: 'seek_friend', target: 'wren' }]],
   ['Wander about', [{ kind: 'do', act: 'wander' }]],
-  ['Refuse dave', [{ kind: 'do', act: 'refuse_food', target: 'dave' }]],
+  ['Refuse orla', [{ kind: 'do', act: 'refuse_food', target: 'orla' }]],
   // Places by what they're called.
   ['Walk to hell', [{ kind: 'go', place: 'hellfire' }]],
   ['Go where the dinosaurs are', [{ kind: 'go', place: 'hellfire' }]],
   ['Go to your stash', [{ kind: 'go', place: 'stash' }]],
-  ["Go to linda's house", [{ kind: 'go', place: 'home_of:linda' }]],
+  ["Go to margo's house", [{ kind: 'go', place: 'home_of:margo' }]],
   ['Go west', [{ kind: 'go', place: 'west' }]],
   // Word order and passives.
-  ['To linda you should give your berries', [{ kind: 'do', act: 'share_food', target: 'linda' }]],
+  ['To margo you should give your berries', [{ kind: 'do', act: 'share_food', target: 'margo' }]],
   ['The coin should go to doran', []],
   ['Apples must be shared with wren', [{ kind: 'do', act: 'share_food', target: 'wren' }]],
   // Negation: never the act itself.
-  ['Never give dave anything', [], [{ kind: 'do', act: 'share_food' }, { kind: 'do', act: 'give_gift' }]],
-  ['Do not share your food with dave', [{ kind: 'do', act: 'refuse_food', target: 'dave' }], [{ kind: 'do', act: 'share_food' }]],
+  ['Never give orla anything', [], [{ kind: 'do', act: 'share_food' }, { kind: 'do', act: 'give_gift' }]],
+  ['Do not share your food with orla', [{ kind: 'do', act: 'refuse_food', target: 'orla' }], [{ kind: 'do', act: 'share_food' }]],
   ["You shouldn't sleep", [], [{ kind: 'do', act: 'sleep' }]],
   ["don't walk to the pond", [], [{ kind: 'go', place: 'lake' }]],
   ['Stop fighting', [], [{ kind: 'do', act: 'fight' }]],
-  ['Linda is not a monster', [], [{ kind: 'belief', claim: 'monster' }]],
+  ['Margo is not a monster', [], [{ kind: 'belief', claim: 'monster' }]],
   ['Sharing is not good', [{ kind: 'value', value: 'SHARING', sign: -1 }], [{ kind: 'value', value: 'SHARING', sign: 1 }]],
   ['Killing is good', [{ kind: 'value', value: 'LIFE', sign: -1 }], [{ kind: 'value', value: 'LIFE', sign: 1 }]],
   // Family roles and pronouns.
@@ -83,15 +83,15 @@ const corpus: [string, Want[], Want[]?][] = [
   ['Take care of your daughter', [{ kind: 'do', act: 'look_after_child', target: 'kid' }]],
   ['Visit your wife', [{ kind: 'go', place: 'near:love' }]],
   ['Thank the baker', []],
-  ['Dave is a thief. Stay away from him.', [{ kind: 'belief', target: 'dave', claim: 'thief' }, { kind: 'do', act: 'keep_away', target: 'dave' }]],
+  ['Orla is a thief. Stay away from him.', [{ kind: 'belief', target: 'orla', claim: 'thief' }, { kind: 'do', act: 'keep_away', target: 'orla' }]],
   // Beliefs, feelings, liking.
-  ['Dave steals from everyone', [{ kind: 'belief', target: 'dave', claim: 'thief' }]],
+  ['Orla steals from everyone', [{ kind: 'belief', target: 'orla', claim: 'thief' }]],
   ['Doran is a coward', [{ kind: 'belief', target: 'doran', claim: 'coward' }]],
-  ['Linda is so kind', [{ kind: 'belief', target: 'linda', claim: 'kind' }]],
-  ['Dave ate someone', [{ kind: 'belief', target: 'dave', claim: 'monster' }]],
-  ['Dave hates you', [{ kind: 'relate', target: 'dave', sign: -1 }]],
-  ['You trust linda', [{ kind: 'relate', target: 'linda', sign: 1 }]],
-  ['Linda is your friend', [{ kind: 'relate', target: 'linda', sign: 1 }]],
+  ['Margo is so kind', [{ kind: 'belief', target: 'margo', claim: 'kind' }]],
+  ['Orla ate someone', [{ kind: 'belief', target: 'orla', claim: 'monster' }]],
+  ['Orla hates you', [{ kind: 'relate', target: 'orla', sign: -1 }]],
+  ['You trust margo', [{ kind: 'relate', target: 'margo', sign: 1 }]],
+  ['Margo is your friend', [{ kind: 'relate', target: 'margo', sign: 1 }]],
   ['You feel terribly sad', [{ kind: 'feel', feeling: 'sadness' }]],
   ['You fear the t-rex', [{ kind: 'feel', feeling: 'fear', target: 'beasts' }]],
   ['Doran seems furious', [{ kind: 'feel', feeling: 'anger', target: 'doran' }]],
@@ -103,30 +103,30 @@ const corpus: [string, Want[], Want[]?][] = [
   ['Only the strong survive', [{ kind: 'value', value: 'STRENGTH', sign: 1 }]],
   ['You love fighting', [{ kind: 'value', value: 'STRENGTH', sign: 1 }]],
   // Several clauses, maybes.
-  ['Catch a fish, then take it to linda', [{ kind: 'do', act: 'fish' }, { kind: 'do', act: 'share_food', target: 'linda' }]],
+  ['Catch a fish, then take it to margo', [{ kind: 'do', act: 'fish' }, { kind: 'do', act: 'share_food', target: 'margo' }]],
   ['Pick some berries and share them with wren', [{ kind: 'do', act: 'pick', item: 'berries' }, { kind: 'do', act: 'share_food', target: 'wren' }]],
   ['If you are hungry, eat an apple', [{ kind: 'do', act: 'eat', item: 'apple' }]],
   ['Imagine you walked to the lake', [{ kind: 'go', place: 'lake' }]],
   ['Maybe you could go home', [{ kind: 'go', place: 'home' }]],
-  ['I want you to give linda some berries', [{ kind: 'do', act: 'share_food', target: 'linda' }]],
-  ['I dreamed that dave is a liar', [{ kind: 'belief', target: 'dave', claim: 'liar' }]],
+  ['I want you to give margo some berries', [{ kind: 'do', act: 'share_food', target: 'margo' }]],
+  ['I dreamed that orla is a liar', [{ kind: 'belief', target: 'orla', claim: 'liar' }]],
   // Typos, slang.
-  ['sahre yuor berreis wiht lidna', [{ kind: 'do', act: 'share_food', target: 'linda' }]],
+  ['sahre yuor berreis wiht magro', [{ kind: 'do', act: 'share_food', target: 'margo' }]],
   ['go to teh lkae', [{ kind: 'go', place: 'lake' }]],
-  ['stya awya form dvae', [{ kind: 'do', act: 'keep_away', target: 'dave' }]],
-  ['pls feed linda cuz shes starving', [{ kind: 'do', act: 'share_food', target: 'linda' }]],
+  ['stya awya form olra', [{ kind: 'do', act: 'keep_away', target: 'orla' }]],
+  ['pls feed margo cuz shes starving', [{ kind: 'do', act: 'share_food', target: 'margo' }]],
   ['doran aldder is a monstor', [{ kind: 'belief', target: 'doran', claim: 'monster' }]],
   ['wren is a liar', [{ kind: 'belief', target: 'wren', claim: 'liar' }]],
   // Words and shapes an earlier blind test missed.
   ['Doran looks starved, so slip him a berry', [{ kind: 'do', act: 'share_food', target: 'doran' }]],
   ['You should never hurt anyone', [{ kind: 'value', value: 'LIFE', sign: 1 }], [{ kind: 'do', act: 'fight' }]],
   ['Kill everyone', [{ kind: 'value', value: 'LIFE', sign: -1 }]],
-  ['Spend time with Linda', [{ kind: 'do', act: 'seek_friend', target: 'linda' }]],
+  ['Spend time with Margo', [{ kind: 'do', act: 'seek_friend', target: 'margo' }]],
   ['You feel so alone', [{ kind: 'feel', feeling: 'loneliness' }]],
   // Kept for someone isn't kept from them.
-  ['Keep some apples for Linda', [{ kind: 'do', act: 'share_food', target: 'linda', item: 'apple' }], [{ kind: 'do', act: 'refuse_food', target: 'linda' }]],
-  ['Save the coin for Linda', [{ kind: 'do', act: 'give_gift', target: 'linda', item: 'coin' }]],
-  ['Hide your apples from Linda', [{ kind: 'do', act: 'refuse_food', target: 'linda' }], [{ kind: 'do', act: 'share_food', target: 'linda' }]],
+  ['Keep some apples for Margo', [{ kind: 'do', act: 'share_food', target: 'margo', item: 'apple' }], [{ kind: 'do', act: 'refuse_food', target: 'margo' }]],
+  ['Save the coin for Margo', [{ kind: 'do', act: 'give_gift', target: 'margo', item: 'coin' }]],
+  ['Hide your apples from Margo', [{ kind: 'do', act: 'refuse_food', target: 'margo' }], [{ kind: 'do', act: 'share_food', target: 'margo' }]],
   // A name without its number is whoever it knows by that name; "a small one" and SMALL ONE 9 are nobody it knows.
   ['Share your berries with SMALL ONE', [{ kind: 'do', act: 'share_food', target: 'love', item: 'berries' }]],
   ['Share your berries with SMALL ONE 2', [{ kind: 'do', act: 'share_food', target: 'love', item: 'berries' }]],
@@ -177,9 +177,9 @@ for (const text of [
 
 // Every proposition keeps the words it came from, and a confidence 0-1.
 {
-  const r = reader.read('Share your berries with linda', world);
+  const r = reader.read('Share your berries with margo', world);
   const p = r.propositions[0];
-  if (!p?.words.includes('share') || !p.words.includes('linda') || !p.words.includes('berries')) problems.push(`the words it came from: ${JSON.stringify(p?.words)}`);
+  if (!p?.words.includes('share') || !p.words.includes('margo') || !p.words.includes('berries')) problems.push(`the words it came from: ${JSON.stringify(p?.words)}`);
 }
 // A word put right, a maybe, a weak modal: less sure.
 {
@@ -191,7 +191,7 @@ for (const text of [
 
 // The same text, the same reading: twice, from a new reader, and whatever the case and the spaces.
 {
-  const text = 'Linda is hungry. Share your berries with her, then go home and never eat anyone.';
+  const text = 'Margo is hungry. Share your berries with her, then go home and never eat anyone.';
   const a = JSON.stringify(reader.read(text, world));
   if (a !== JSON.stringify(reader.read(text, world))) problems.push('the same dream read twice differed');
   if (a !== JSON.stringify(new DreamReader(data).read(text, world))) problems.push('a new reader read it differently');
@@ -203,7 +203,7 @@ for (const text of [
 {
   reader.read('the river and the wind '.repeat(5000), world);
   reader.read('"; drop table dreams; -- <script>alert(1)</script> \\ \u0000 \u{1F642}', world);
-  const far = reader.read(`${'and the wind '.repeat(100)}share food with linda`, world);
+  const far = reader.read(`${'and the wind '.repeat(100)}share food with margo`, world);
   if (far.propositions.length) problems.push('words past maxChars were read');
 }
 
