@@ -228,7 +228,8 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
       const up = document.createElement('div');
       up.className = 'cyclical-line';
       up.textContent = line;
-      label.insertBefore(up, label.querySelector('[data-cyclical-clock]'));
+      const clock = label.querySelector('[data-cyclical-clock]');
+      clock.parentNode.insertBefore(up, clock);
     }
     const { right, top } = label.getBoundingClientRect();
     const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bottom-bar')) || 0;
