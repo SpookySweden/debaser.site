@@ -2,8 +2,9 @@
  * CYCLICAL OMEGA's map, NOTHING POPS: a black hole comes from nothing and grows to its full disc. From the real drawing, picture by picture:
  *   1. from before its birth to minutes after, its black disc never jumps and never shrinks, nor does the light round it come at once, nor its warm rim;
  *   2. once grown it is exactly the disc its mass says, and stays so;
- *   3. it is pointed at, and kept clear of words, by the disc that is drawn;
+ *   3. it is pointed at, and kept clear of words, by the disc that is drawn; what it does to the web goes by that disc too;
  *   4. it grows by the law its words and its galaxy's heart go by.
+ *   5. one just born takes no other hole's bend away.
  * `--plants`: each fault of the list is put in and must be caught.
  */
 const assert = require('node:assert/strict');
@@ -19,6 +20,9 @@ const PLANTS = [
   ['its light round it at once', 'const span = ringOf(r) * come;', 'const span = ringOf(r);'],
   ['its warm rim at once', 'const warmth = 0.6 * smooth(', 'const warmth = 0.6 * Math.max(1, '],
   ['pointed at by the disc it will have', 'const r = Math.max(holeDisc(cycle, rails, k, low.s / low.k, env.h), 1);', 'const r = Math.max(discOf(rails.holeMass[k], low.s / low.k, env.h), 1);'],
+  ['the words on the disc it will have', 'Math.max(holeDisc(cycle, rails, k, low.s / low.k, env.h), 1) + 1.5', 'Math.max(discOf(rails.holeMass[k], low.s / low.k, env.h), 1) + 1.5'],
+  ['its pull on the web not told', ' grown: (k) => grownOf(cycle, rails.f, k), copiesOf };', ' copiesOf };'],
+  ['the biggest by mass, though not yet there', 'mass * grownOf(cycle, rails.f, k) : 0', 'mass : 0'],
   ['never grown', 'cycle.n) * comeOf(cycle, f, k);', 'cycle.n) * comeOf(cycle, f, k) * 0.8;'],
 ];
 if (process.argv.includes('--plants')) {
@@ -117,7 +121,44 @@ claim('it is pointed at by the disc that is drawn, at every size', () => {
     const { r } = look(k, d);
     const shown = m.S.holesShown(m.st.cosmos, env).reduce((a, b) => (Math.hypot(b.x - mids[0], b.y - mids[1]) < Math.hypot(a.x - mids[0], a.y - mids[1]) ? b : a));
     assert.ok(Math.abs(r - shown.r) < 1.1, `${d} minutes after its birth: ${r.toFixed(1)} cells drawn, ${shown.r.toFixed(1)} pointed at`);
+    const said = (off) => /BLACK HOLE/.test(m.S.probeCyclical(m.st.cosmos, mids[0] + off, mids[1], env) ?? '');
+    assert.ok(said(0) && !said(r + 4), `${d} minutes after its birth: the words are on its disc and not beside it (${said(0)}, ${said(r + 4)})`);
   }
+});
+claim('its pull on the web and the streams into it are told how far it has grown', () => {
+  const { DARK } = L.of('cyclical/darkmatter.ts');
+  const W = L.of('cyclical/web-bend.ts');
+  const { bendWebToHoles } = W;
+  const { look: was } = DARK;
+  let frame = null;
+  W.bendWebToHoles = (px, w, h, f) => { frame = f; return bendWebToHoles(px, w, h, f); };
+  DARK.look = 'goo';
+  look(JUDGED[0], 1.2);
+  DARK.look = was;
+  W.bendWebToHoles = bendWebToHoles;
+  const now = m.S.grownOf(cycle, rails.f, JUDGED[0]);
+  assert.ok(now > 0.1 && now < 0.9 && frame?.grown?.(JUDGED[0]) === now, `${frame?.grown?.(JUDGED[0])}, and it is ${now} grown`);
+});
+claim('one just born takes no other hole\'s bend away', () => {
+  const B = L.of('starfieldplus/lensing.ts');
+  const { bendSky } = B;
+  // (A hole that feeds bends the sky as long as its meal lasts, whatever is born: left out here.)
+  const F = L.of('cyclical/hole-look.ts');
+  const { holeLookOf } = F;
+  F.holeLookOf = (...a) => ({ ...holeLookOf(...a), state: 0 });
+  let rings = [];
+  B.bendSky = (px, w, h, cx, cy, ring, unit) => { if (ring >= 1) rings.push([cx, cy, ring]); return bendSky(px, w, h, cx, cy, ring, unit); };
+  const bending = (at) => { m.go(at); m.at(0.5, 0.25, 1); m.go(at); rings = []; m.draw(); return rings.length; };
+  let asked = 0;
+  for (const { born } of cycle.holes) {
+    if (!(born < 0.6)) continue;
+    const [before, after] = [bending(born * 60 - 0.02), bending(born * 60 + 0.02)];
+    if (before > 0) asked += 1;
+    assert.ok(after >= before, `minute ${(born * 60).toFixed(1)}: ${before} bends in the sky before its birth, ${after} after`);
+  }
+  B.bendSky = bendSky;
+  F.holeLookOf = holeLookOf;
+  assert.ok(asked > 3, `births with others' bends in the sky (${asked})`);
 });
 claim('it grows by the law its words and its heart go by, after its first moment', () => {
   for (const q of cycle.holes.keys()) {

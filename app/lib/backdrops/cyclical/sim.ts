@@ -762,6 +762,13 @@ export function discOf(mass: number, s: number, h = 0): number {
 const HOLE_COMES = 0.012;
 const comeOf = (cycle: Pick<Cycle, 'holes'>, f: number, k: number): number => smooth(Math.max(0, Math.min(1, (f - cycle.holes[k].born) / HOLE_COMES)));
 export const grownOf = (cycle: Pick<Cycle, 'holes' | 'n'>, f: number, k: number): number => heartShareAt(f, cycle.holes[k].born, cycle.holes[k].id, cycle.n) * comeOf(cycle, f, k);
+/** The holes there are, the biggest first by what is drawn of them now: one just born takes no other's place among those that bend the sky. */
+function bornBySize(cycle: Cycle, rails: RailState): number[] {
+  const size = Array.from(rails.holeMass, (mass, k) => (mass > 0 ? mass * grownOf(cycle, rails.f, k) : 0));
+  const born: number[] = [];
+  for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) born.push(k);
+  return born.sort((a, b) => size[b] - size[a]);
+}
 const holeDisc = (cycle: Cycle, rails: RailState, k: number, s: number, h = 0): number => discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k);
 
 /**
@@ -1283,9 +1290,7 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
   }
 
   // The holes, at every copy: the six biggest bend first, then every disc and its light.
-  const born: number[] = [];
-  for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) born.push(k);
-  born.sort((a, b) => rails.holeMass[b] - rails.holeMass[a]);
+  const born = bornBySize(cycle, rails);
   if (small.outside > 0 || matterOut) {
     for (let j = 0; j < Math.min(state.lenses, born.length); j += 1) {
       const k = born[j];
@@ -2144,9 +2149,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // The black holes: the biggest few bend what is behind them, then every hole is a black disc with a faint glow of light
   // round it, so that at POINT B, with the goo and the matter all taken, the holes are what is left to see (Luke: "The holes
   // take it too": "at POINT B the sky is dark, with only the holes left"). Through a moved camera, at each copy that shows.
-  const born: number[] = [];
-  for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) born.push(k);
-  born.sort((a, b) => rails.holeMass[b] - rails.holeMass[a]);
+  const born = bornBySize(cycle, rails);
   const lensed = born.slice(0, Math.min(state.lenses, born.length));
   const also = state.lensAlso ?? -1;
   if (also >= 0 && rails.holeMass[also] > 0 && !lensed.includes(also)) lensed.push(also);
