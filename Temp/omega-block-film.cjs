@@ -1,13 +1,13 @@
 /*
  * The block (`cyclical/block.ts`) as a clip and as a sheet of stills, drawn by the engine the page runs: 600 by 323 cells of 4 (a
  * 2400 by 1292 window), the strip along the foot standing in for the page's own.
- *   node Temp/BLOCK/film.cjs [--sheet out.png] [--mp4 out.mp4] [--f 0.45] [--n 424]      (--mp4 needs ffmpeg on the path)
+ *   node Temp/omega-block-film.cjs [--sheet out.png] [--mp4 out.mp4] [--f 0.45] [--n 424]      (--mp4 needs ffmpeg on the path)
  */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { block, png, sky } = require('./run.cjs');
+const { block, png, sky } = require('./BLOCK/run.cjs');
 
 const opt = (name, fallback) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : fallback);
 const FPS = 30;

@@ -307,6 +307,7 @@ part('turn', () => {
     at.b.still = still;
     const own = at.state.cosmos.root;
     own.cam = { ...own.cam, y: 0.33 };
+    own.camTo = { ...own.cam };
     at.step(1, 0);
     at.act(BLOCK.turn);
     at.step(160, 0);
