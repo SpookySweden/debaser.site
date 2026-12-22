@@ -79,6 +79,7 @@ export interface CrowdingHooks {
   roomIn(stage: string): boolean; // has that stage room for more people (from its own count, saved with it)?
   stashFor(npc: Npc): boolean; // may it eat from your stash now (it's hungry, there's food in it, it's near enough, it may: Dealings.ts)?
   mayUseStash(npc: Npc | null): boolean; // may it ever eat from your stash (null = your main character: Dealings.mayTake)?
+  kept?(place: { x: number; y: number }): number; // heart pixels a day the stores here can give until the next harvest (Farming.ts)
   // Has it still some hope here, starving (hard times: it's trying something, or has something worth trying:
   // HardTimes.hope)? Then it doesn't set off to find food yet. (Nobody watching: hard times aren't tried, so no.)
   hope(npc: Npc): boolean;
@@ -343,7 +344,9 @@ export class Crowding {
     // Food in your stash feeds only those who may eat from it (your characters that use it, and those they trust).
     const stashShare = this.stashShare;
     const stored = stashShare * (this.hooks.stash()?.items ?? []).reduce((a, t) => a + (this.hooks.items.get(t.id)?.food ? heal(t.id) : 0), 0);
-    const fed = (growsBack * d.food.growsBackShare + (onGround + carried + stored) / Math.max(0.01, d.food.stockDays)) / need;
+    // (What's in the village's own stores counts by the days it has to last, for the share who may eat from them.)
+    const kept = this.keptHere(others);
+    const fed = (kept + growsBack * d.food.growsBackShare + (onGround + carried + stored) / Math.max(0.01, d.food.stockDays)) / need;
 
     // What's been built.
     const built = d.infrastructure.map((b) => ({ ...b, count: BUILT[b.id]?.(this.hooks, this) ?? 0 }));
@@ -395,8 +398,15 @@ export class Crowding {
     spots.forEach((s, i) => {
       if (this.inReach(s.x, x)) grows += this.yieldOf(s.texture) * chances[i] * this.growth.perDay;
     });
+    grows += this.hooks.kept?.(this.place) ?? 0;
     const sharing = this.place.people.filter((n) => this.inReach(n.data.x, x)).length + (this.place.body && this.inReach(this.hooks.yourHome().x, x) ? 1 : 0);
     return grows / (1 + sharing);
+  }
+
+  // What the stores here give a day, for the share of the people who may eat from one.
+  private keptHere(people: readonly Npc[]): number {
+    const kept = this.hooks.kept?.(this.place) ?? 0;
+    return kept > 0 ? (kept * people.filter((n) => this.hooks.mayUseStash(n)).length) / Math.max(1, people.length) : 0;
   }
 
   // Heart pixels one pick of this kind of food heals (berries: 2 berries of 2 each).

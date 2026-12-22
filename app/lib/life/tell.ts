@@ -36,6 +36,7 @@ const MATTERS: Record<Kind, { weight: number; most: number }> = {
   band: { weight: 4, most: 2 },
 };
 const MOST = 24;
+const LOYAL_FROM = 15; // minds.json: from here on somebody stands by their own
 const A_SEASON = 3; // every season is heard from: this many of its days at least, when it has them
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -205,7 +206,8 @@ export class Teller {
     const what = { partner: `${y} had been ${x}'s partner`, child: `${y} had been ${x}'s child`, parent: `${y} had been ${x}'s parent`, friend: '' }[d.tie];
     const why = d.why.filter((r) => r.kind !== 'parent' && r.kind !== 'child').map((r) => this.memory(r.kind, x, y, 1, r.count)).filter(Boolean).slice(0, 2);
     const loyal = this.village.social.valuesOf(npc).LOYALTY;
-    return ` ${list(folded([what, ...why].filter(Boolean)))}. ${x} ${this.holds('LOYALTY', loyal)} (${signed(loyal)}).`;
+    // (Said only of the loyal, where it is part of why: "doesn't care about loyalty" beside a visit to the dead reads as a slip.)
+    return ` ${list(folded([what, ...why].filter(Boolean)))}.${loyal >= LOYAL_FROM ? ` ${x} ${this.holds('LOYALTY', loyal)} (${signed(loyal)}).` : ''}`;
   }
 
   private daysDead(e: MindEvent): string {

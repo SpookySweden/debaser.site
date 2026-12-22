@@ -46,6 +46,14 @@ export type WorldEventType =
   | 'counted-in' // ...asked for food for them too (details.dead)
   | 'let-go' // ...and isn't bound any more (details.days, visits)
   | 'hates' // it came to hate somebody (details.said: the grievance it gives, weighed: the one that weighed most; memory kinds)
+  | 'sowed' // a strip was sown (Farming.ts; details.seed, soil, hope, dread)
+  | 'harvest' // the last of a store's crop is in (details.strips, sown, got, seed, mouths, days, worst, lost)
+  | 'gleaned' // somebody began a store from the seed of wild grass
+  | 'ate-seed' // ...ate the seed kept back for next year
+  | 'store-empty' // ...took the last of it
+  | 'shared-store' // ...let somebody live by their store too (target; the reason weighed most)
+  | 'turned-away' // ...or wouldn't
+  | 'inherited' // a store passed on, or was found with nobody to keep it (details.from, left)
   | 'growth-moment' // a child's growth moment (step 29: details.tag, value, values, had, by)
   | 'leaf-absorbed' // a newcomer's leaf took a hurt whole (step 51: Newcomers.ts; details.how, left)
   | 'leaf-spent' // ...and has no hurts left

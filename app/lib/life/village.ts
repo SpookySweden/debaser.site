@@ -4,11 +4,12 @@
  * whole thing on with `step`. Pure: no page, no clock of its own, no unseeded roll. Two villages in one program never
  * share their dice: each keeps its own place in the stream and puts it in for the length of a step.
  *
- * Left out, because they stayed in the game: a player's body, monsters, armour, weather, users' dreams and Ink.
+ * Left out, because they stayed in the game: a player's body, monsters, armour, users' dreams and Ink.
  */
 import acts from './data/acts.json';
 import brainData from './data/brain.json';
 import crowdingData from './data/crowding.json';
+import farmingData from './data/farming.json';
 import generation from './data/generation.json';
 import hardtimes from './data/hardtimes.json';
 import influenceData from './data/influence.json';
@@ -29,6 +30,7 @@ import { Causes } from './core/sim/Causes';
 import { isBaby, isSmall } from './core/sim/ages';
 import { Crowding, type CrowdingData } from './core/sim/Crowding';
 import { DayClock, darknessAt, type TimeData } from './core/sim/DayClock';
+import { Farming, type FarmingData } from './core/sim/Farming';
 import { FoodGrowth } from './core/sim/FoodGrowth';
 import { HardTimes, type HardTimesData } from './core/sim/HardTimes';
 import { Influence, type InfluenceData } from './core/sim/Influence';
@@ -43,6 +45,7 @@ import { pettiness } from './core/sim/reasons';
 import { hashText } from './core/sim/Rng';
 import { Settlements, type Place } from './core/sim/Settlements';
 import { Skills, type SkillsData } from './core/sim/Skills';
+import { Sky } from './core/sim/Sky';
 import { Sleep, type Homing } from './core/sim/Sleep';
 import { Social, type SocialData } from './core/sim/Social';
 import { hypot, cos, sin } from './core/sim/steady';
@@ -96,6 +99,7 @@ export class Village implements Stage {
 
   readonly clock: DayClock;
   readonly growth: FoodGrowth;
+  readonly farming: Farming;
   readonly population: Population;
   readonly settlements: Settlements;
   readonly social: Social;
@@ -132,7 +136,8 @@ export class Village implements Stage {
     addActKinds(minds.kinds, acts as unknown as ActsData);
     const people = populationData as unknown as PopulationData;
     const time = timeData as unknown as TimeData;
-    const hard = hardtimes as unknown as HardTimesData;
+    const hard = structuredClone(hardtimes) as unknown as HardTimesData;
+    hard.text.stoleStash = "{name} STOLE {item} FROM {other}'S STORE{seen}"; // (the game had one stash, yours; a village has its stores)
     const crowd = crowdingData as unknown as CrowdingData;
     const skills = skillsData as unknown as SkillsData;
     const gen = generation as unknown as SiteGeneration;
@@ -176,6 +181,23 @@ export class Village implements Stage {
     };
     this.skills = new Skills(skills);
     this.growth = new FoodGrowth(survival.growth, this.clock, this, () => 1, () => 1);
+    // (Before the minds that forget: who was whose decides who has a store when its keeper dies.)
+    this.farming = new Farming(farmingData as unknown as FarmingData, this.clock, this, {
+      items: this.items,
+      values: (npc) => this.social.valuesOf(npc),
+      hungry: (npc) => this.needs.get(npc)?.hungry ?? false,
+      wildInReach: (npc) => !!this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: survival.hunger.npcSearchRadius }, (s) => !this.takenFirst(npc, s)),
+      eatsADay: (npc) => (npc.life.max * survival.hunger.drain * DAY_STEPS * STEP_MS) / survival.hunger.drainEveryMs,
+      burn: (npc, hours) => this.needs.get(npc)?.burn((hours * 3_600_000 * survival.hunger.drain) / survival.hunger.drainEveryMs),
+      soil: (x, y) => this.growth.soil({ texture: 'field', x, y }),
+      remember: (npc, about, kind, ev) => this.social.ofStores(npc, about, kind, ev),
+      month: () => new Date(this.clock.now).getUTCMonth() + 1,
+      dayOfYear: () => {
+        const d = new Date(this.clock.now);
+        return Math.min(364, Math.floor((this.clock.now - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000));
+      },
+    });
+    this.fields(plan, seed);
     this.population = new Population(people, this.clock, this, this.chat);
     this.population.spareNames = NAMES;
     // (Strangers who come later take the names nobody here was given.)
@@ -200,8 +222,9 @@ export class Village implements Stage {
       trust: () => 'neutral',
       playerName: '',
       roomIn: () => false,
-      stashFor: () => false,
-      mayUseStash: () => false,
+      stashFor: (npc) => !!this.farming.larder(npc),
+      mayUseStash: (npc) => !!npc && !!this.farming.storeOf(npc),
+      kept: (at) => this.farming.kept(at),
       hope: (npc) => this.hardTimes.hope(npc),
       takenFirst: (npc, spot) => this.takenFirst(npc, spot),
       walkOn: (npc, _side, note, hungry) => this.walkOff(npc, note, hungry),
@@ -220,6 +243,9 @@ export class Village implements Stage {
     this.settlements.refresh(true);
     for (const family of families) this.age(family, people);
     this.population.countYears();
+    // (Every grown-up who founded the place brought a sack of grain: one store to a household.)
+    for (const { parents, children } of families) this.farming.found([...parents, ...children], parents.length);
+    for (const n of this.npcs) if (!this.farming.stores.some((s) => s.keepers.includes(n))) this.farming.found([n], 1);
     this.population.gave = (parent, child, item) => this.social.gave(parent, child, item);
     this.social.mayLove = (a, b) => this.population.mayLove(a, b);
     this.social.on('log', () => this.settlements.heard(this.social.log[this.social.log.length - 1]));
@@ -254,6 +280,8 @@ export class Village implements Stage {
       young: (npc) => this.population.youngOf(npc),
       foodFor: (npc) => this.nearestFood(npc, { x: npc.x, y: npc.y, radius: hard.choices.search.radius }, (s) => !this.takenFirst(npc, s)),
       gather: (npc, spot) => this.needs.get(npc)?.gather(spot) ?? false,
+      larder: (npc, child) => this.farming.larder(npc, child.life.value / Math.max(1, child.life.max)),
+      fetch: (npc, child) => this.farming.fetch(npc, child.life.value / Math.max(1, child.life.max)),
       toVisit: (npc) => this.mourning.toVisit(npc),
       shares: (npc, dead) => this.mourning.shares(npc, dead),
       visit: (npc, id) => this.mourning.visit(npc, id),
@@ -281,6 +309,7 @@ export class Village implements Stage {
     this.population.causes = this.causes;
     this.raising.causes = this.causes;
     this.mourning.causes = this.causes;
+    this.farming.causes = this.causes;
     this.social.mourning = this.mourning;
     for (const place of this.settlements.places) place.crowding.causes = this.causes;
     this.settlements.causes = this.causes;
@@ -289,6 +318,7 @@ export class Village implements Stage {
       const death = this.causes.gone(npc, cause);
       this.raising.told(death);
       this.mourning.told(death);
+      this.farming.told();
     });
     // (Whose deeds a memory traces back to: with no users in the world, nobody's.)
     this.social.influence = new Influence(influenceData as unknown as InfluenceData, {
@@ -326,6 +356,7 @@ export class Village implements Stage {
       this.brain.moment(a, b);
       this.upbringing.moment(a, b);
       this.skills.did(a, 'TALKING', 'moment');
+      if (a !== YOU && b !== YOU) this.farming.talked(a, b);
     });
     this.social.on('gave-food', (giver: Npc | typeof YOU, to: Npc | typeof YOU) => {
       const own = giver !== YOU && to !== YOU && to.parents.includes(giver.data.name) && this.population.isYoung(to);
@@ -356,10 +387,16 @@ export class Village implements Stage {
       family: (a, b) => a.parents.includes(b.data.name) || b.parents.includes(a.data.name) || a.parents.some((p) => b.parents.includes(p)) || a.partner === b,
       young: (npc) => this.population.youngOf(npc),
       countedIn: (npc) => this.mourning.countedIn(npc).map((d) => d.name),
-      stash: () => null,
-      stashReach: 0,
+      stash: (npc) => {
+        const s = this.farming.storeToRob(npc, hard.choices.steal.radius);
+        return s && { x: s.x, y: s.y, food: s.grain + s.seed, of: this.farming.keeperAt(s) };
+      },
+      stashReach: hard.choices.steal.radius,
       mayUseStash: () => false,
-      stealFromStash: () => null,
+      stealFromStash: (npc) => {
+        const s = this.farming.storeToRob(npc, hard.choices.steal.radius);
+        return s && this.farming.rob(npc, s);
+      },
       you: () => null,
       wouldYouGive: () => 0,
       askYou: () => {},
@@ -374,6 +411,7 @@ export class Village implements Stage {
       note: (text, who) => this.chat.note(text, who),
     });
     this.brain.hard = this.hardTimes;
+    this.brain.land = this.farming;
     // (Someone gone is forgotten everywhere: nobody stays in a band with the dead.)
     this.worldEvents.on('npc-removed', (npc: Npc) => {
       this.brain.forget(npc);
@@ -416,6 +454,7 @@ export class Village implements Stage {
     this.settlements.update();
     for (const npc of [...this.npcs]) if (!isBaby(npc)) this.sleep.update(npc, undefined, false, this.homingOf(npc));
     this.growth.update();
+    this.farming.update();
     this.population.update();
     this.upbringing.update();
     this.mourning.update();
@@ -466,6 +505,28 @@ export class Village implements Stage {
       c.carer = parents[i % parents.length];
     });
     for (const p of parents) p.lastBirth = births[births.length - 1];
+  }
+
+  // The ground that could be tilled round each settlement (squares of land with nothing growing that would have to be felled or
+  // rolled away), its wild grass, and the weather it lies under.
+  private fields(plan: SiteGeneration, seed: number): void {
+    const { tiles, reach } = this.farming.data.strip;
+    const ground = makeGenerator(plan, seed);
+    const inTheWay = ['tree', 'dead_tree', 'apple_tree', 'berry_bush', 'rock'];
+    this.sites.forEach((site, k) => {
+      if (site.field) return;
+      const [cx, cy, n] = [Math.floor(site.x / plan.tile), Math.floor(site.y / plan.tile), Math.floor(reach / plan.tile)];
+      const strips: { x: number; y: number }[] = [];
+      const tufts: { x: number; y: number }[] = [];
+      for (let y = -n; y < n; y += tiles)
+        for (let x = -n; x < n; x += tiles) {
+          const all = Array.from({ length: tiles * tiles }, (_, i) => ground.tile(cx + x + (i % tiles), cy + y + Math.floor(i / tiles)));
+          for (const t of all) if (t.feature === this.farming.data.wild.feature) tufts.push(featureSpot(t.x, t.y));
+          if (all.every((t) => t.surface === 'land' && !inTheWay.includes(t.feature ?? ''))) strips.push({ x: (cx + x + tiles / 2) * plan.tile, y: (cy + y + tiles / 2) * plan.tile });
+        }
+      const { temperature, humidity } = ground.tile(cx, cy);
+      this.farming.addLand(site.id, site, strips, tufts, new Sky(this.farming.data.sky, (seed ^ hashText(`sky ${k}`)) >>> 0, { temperature, humidity }));
+    });
   }
 
   // The founding families, as the game founds them: two parents, their children, then neighbours; no more than
@@ -528,6 +589,8 @@ export class Village implements Stage {
       picked: (source) => this.skills.did(npc, 'FORAGING', source),
       quicker: () => this.skills.quicker(npc, 'FORAGING'),
       ate: () => this.social.witnessEating(npc),
+      stash: () => this.farming.larder(npc),
+      fromStash: () => this.farming.draw(npc),
       get asleep() {
         return npc.asleep;
       },
