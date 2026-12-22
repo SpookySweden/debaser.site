@@ -322,7 +322,8 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     settleAt(survey, cosmos);
     return;
   }
-  survey.at += 1;
+  // (Motion off: no way there, only the place.)
+  survey.at = env.still === true ? survey.steps : survey.at + 1;
   if (survey.at >= survey.steps) {
     if (survey.mode === 'out') {
       settle(survey, cosmos);
@@ -370,7 +371,7 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     if (box.length !== bw * bh) box = new Uint32Array(bw * bh);
     const inside: EngineEnv = { ...boxEnv(env), pointer: survey.mode === 'on' ? boxEnv(env).pointer : null };
     cyclicalEngine.render(cosmos, values, box, palette, inside);
-    drawMapMarks(cosmos, box, palette, inside);
+    drawMapMarks(cosmos, box, palette, inside, omegaEngine.cell(values));
     if (survey.mode === 'on') drawGoBracket(cosmos, box, palette, inside);
     for (let y = 0; y < h; y += 1) {
       const from = fold(y - y0, bh) * bw;
@@ -486,7 +487,7 @@ function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint
     return;
   }
   cyclicalEngine.render(cosmos, values, pixels, palette, env);
-  drawMapMarks(cosmos, pixels, palette, env);
+  drawMapMarks(cosmos, pixels, palette, env, omegaEngine.cell(values));
   // (On the way back to the web the web itself comes up; into a galaxy, which stood still, its own picture.)
   const { shot } = survey;
   if (shot !== null && shot.length === w * h && (survey.mode === 'out' || state.rung === 'galaxy')) drawShot(shot, survey, pixels, env, size, cam, spreadNow(cosmos));

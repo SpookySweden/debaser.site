@@ -84,7 +84,7 @@ const PLANTS = [
   { name: 'ROAD: the galaxy drawn in the middle, not under the pointer', rolls: true, file: DIVE, from: /visit\.off = \{ x: at\.x - [^}]*\};/, to: 'visit.off = { x: 0, y: 0 };' },
   { name: 'ROAD: the web not put where the galaxy was', rolls: true, file: DIVE, from: /root\.cam = \(0, \w+\.camForDot\)\(cosmos, state\.dot, z, at\.x, at\.y, env\);/, to: '' },
   { name: 'ROAD: rolling out never gets to the web', rolls: true, file: DIVE, from: 'return visit.zoom > far * 1.0001 && visit.shown >= far;', to: 'return false;' },
-  { name: 'ROAD: rolling in never gets into a galaxy', rolls: true, file: DIVE, from: /if \(state\.fade > exports\.DIVE\.unseen\)/, to: 'if (false)' },
+  { name: 'ROAD: rolling in never gets into a galaxy', rolls: true, file: DIVE, from: /if \(state\.fade > exports\.DIVE\.unseen && \(/, to: 'if (false && (' },
   { name: 'ROAD: the web drawn over a galaxy', rolls: true, file: DIVE, from: 'drawAround(state, values, pixels, palette, env);\n    if (state.aimPath', to: "drawAround(state, values, pixels, palette, env);\n    if (galaxy.outer.p > 0.9) sim_2.cyclicalEngine.render(state.cosmos, values, pixels, palette, env);\n    if (state.aimPath" },
   { name: 'ROAD: your own galaxy drawn twice, as one of those round it', file: DIVE, from: /at\.x, at\.y, env\), state\.dot\);/, to: 'at.x, at.y, env), -1);' },
   { name: 'ROAD: the galaxies round it never drawn', file: DIVE, from: 'drawAround(state, values, pixels, palette, env);\n    if (state.aimPath', to: 'if (state.aimPath' },

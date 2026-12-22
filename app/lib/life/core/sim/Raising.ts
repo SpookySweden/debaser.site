@@ -3,6 +3,7 @@ import type { Stage } from '../Stage';
 import { can, isBaby, isSmall } from './ages';
 import type { Causes } from './Causes';
 import type { DayClock } from './DayClock';
+import { hypot } from './steady';
 import type { Values } from './Values';
 
 const HOUR_MS = 3_600_000;
@@ -10,6 +11,11 @@ const HOUR_MS = 3_600_000;
 const WILLING = 0.35;
 /** Below this share of a full heart, nobody takes on a child that isn't their own. */
 const TOO_HUNGRY = 0.3;
+/** On the road, how near (px) somebody must be to a child to take it on. */
+const BESIDE = 128;
+
+/** Is `n` where the child is: in its settlement, or beside it on the road? (Nobody takes a child from another village.) */
+const here = (n: Npc, child: Npc): boolean => (child.settlement === null ? hypot(n.x - child.x, n.y - child.y) <= BESIDE : n.settlement === child.settlement);
 
 /** Why somebody would pick a child up, or wouldn't: how much (0-1), and the thing in them that weighed most. */
 export type Willing = { npc: Npc; much: number; why: string };
@@ -64,7 +70,7 @@ export class Raising {
   // The ones who could take `child`, the most willing first. `gone` = the one who had it.
   asked(child: Npc, gone: Npc | null): Willing[] {
     return this.main.everyone
-      .filter((n) => n !== child && n !== gone && can(n, 'care'))
+      .filter((n) => n !== child && n !== gone && can(n, 'care') && here(n, child))
       .map((n) => this.willing(n, child, gone))
       .sort((a, b) => b.much - a.much || (a.npc.id < b.npc.id ? -1 : 1));
   }
