@@ -238,7 +238,7 @@ export function fatedRestore(live: FatedLive): void {
 function railsBack(live: FatedLive): void {
   for (const [body, a] of live.rail) {
     body.a = a;
-    if ('made' in body) delete body.made;
+    if ('railMade' in body) delete body.railMade;
   }
   for (const [planet, moons] of live.moons) {
     planet.moons = moons;
@@ -259,8 +259,8 @@ function writeRails(live: FatedLive, systems: readonly StarSystem[]): void {
       if (moon === undefined) continue;
       if (b.gone) planet.moons = planet.moons.filter((m) => m !== moon);
       else {
-        moon.made = live.rail.get(moon) ?? moon.a;
-        moon.a = moon.made * size;
+        moon.railMade = live.rail.get(moon) ?? moon.a;
+        moon.a = moon.railMade * size;
       }
     } else if (b.gone) planet.gone = true;
     else planet.a = (live.rail.get(planet) ?? planet.a) * size;

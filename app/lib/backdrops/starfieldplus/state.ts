@@ -309,10 +309,12 @@ export const RUSH_SWELL = 0.25;
 export const worldClock = (state: StarState): number => state.clock - state.heldClock;
 
 /**
- * STOPPED IS STOPPED (ONE WORLD CLOCK): the time a galaxy's gas goes by. OMEGA's is world time, a second a second as before while you watch:
- * paused it stands, run back it goes back. Your own flight's part in it (its wake, what fades as you come) keeps `own`, and so does STARFIELDPLUS.
+ * STOPPED IS STOPPED (ONE WORLD CLOCK): the time a galaxy's gas goes by. OMEGA's is world time, at the pace it always had while you watch: paused
+ * it stands, run back it goes back. The gas of the sky goes at TIME's pace with the orbits (`gasTime`); what a hole has round it, the galaxy's own
+ * wheel and its jets, a second a second with the days (`holeTime`). STARFIELDPLUS keeps the clocks it had.
  */
-export const gasTime = (state: StarState, own: number): number => (state.features.omega ? worldClock(state) : own);
+export const gasTime = (state: StarState): number => (state.features.omega ? simTime(state) : state.t + state.heldT);
+export const holeTime = (state: StarState): number => (state.features.omega ? worldClock(state) : state.clock);
 
 /** The viewer's own clock, for what their flight does to the gas: OMEGA's never stands or runs back. */
 export const ownTime = (state: StarState): number => (state.features.omega ? state.clock : state.t + state.heldT);

@@ -662,4 +662,4 @@ export const moonsOut = (planet: Planet, size: number): number => (MOONS.on ? 1 
  * Farther out than its rail (`out`) a moon goes round slower, as far things do: by how much. By the rail it was made with where fate shrinks
  * it: a sinking moon's shrinks a little each frame, and an hour of world time turned that into a whirl.
  */
-export const slowed = (moon: Moon, out: number): number => (1 + out / (moon.made ?? moon.a)) ** -1.5;
+export const slowed = (moon: Moon, out: number): number => (1 + out / (moon.railMade ?? moon.a)) ** -1.5;

@@ -44,6 +44,8 @@ export type SimClock = {
   pace: number;
   world: number;
   length: number;
+  /** The strip was dragged to a moment gone by (the corner's bars are that moment's), until [ NOW ]. */
+  then?: boolean;
 };
 
 export const SHARED: SimClock = { own: false, anchorReal: 0, anchorSim: 0, speed: 1, paused: false, watch: null, glide: null, pace: 0, world: 0, length: 0 };
@@ -268,7 +270,7 @@ function anchored(clock: SimClock, real: number, change: Partial<SimClock>): Sim
   }
   const at = simNow(clock, real);
   const pace = clock.own ? clock.pace : 0;
-  return { own: true, anchorReal: real, anchorSim: at, speed: pace > 0 ? 1 : speedNow(clock, real) || clock.speed, paused: clock.own && clock.paused, watch: null, glide: null, pace, world: 0, length: clock.length, ...change };
+  return { own: true, anchorReal: real, anchorSim: at, speed: pace > 0 ? 1 : speedNow(clock, real) || clock.speed, paused: clock.own && clock.paused, watch: null, glide: null, pace, world: 0, length: clock.length, ...(clock.own && clock.then === true ? { then: true } : {}), ...change };
 }
 
 /**
@@ -315,7 +317,7 @@ export function setSpeed(clock: SimClock, real: number, speed: number): SimClock
 
 /** The cycle strip dragged: the clock to sim moment `sim` (paused stays paused; running runs on from there). */
 export function scrubTo(clock: SimClock, real: number, sim: number): SimClock {
-  return anchored(clock, real, { anchorSim: sim });
+  return anchored(clock, real, { anchorSim: sim, then: sim <= real });
 }
 
 /**

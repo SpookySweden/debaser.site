@@ -49,13 +49,15 @@ const PLANTS = {
   'edit-then-back-throws': ['edit', 'starfieldplus/climate.js', 'if (mark === undefined)\n            return false;', 'require("node:assert").ok(mark !== undefined, "no mark");'],
   'crash-aged-by-the-drag': ['edit', 'cyclical/dive.js', 'record.t += byHand', 'record.t += 0'],
   'still-page-left-behind': ['held', 'cyclical/dive.js', 'if (env.still === true)\n        worldStep(state, values);', ''],
-  'sinking-moon-says-nothing': ['edit', 'cyclical/fated-live.js', 'moon.made = live.rail.get(moon) ?? moon.a;\n                moon.a = moon.made * size;', 'moon.a = (live.rail.get(moon) ?? moon.a) * size;'],
-  'gas-by-its-own-clock': ['gas', 'starfieldplus/state.js', 'state.features.omega ? (0, exports.worldClock)(state) : own', 'own'],
+  'sinking-moon-says-nothing': ['edit', 'cyclical/fated-live.js', 'moon.railMade = live.rail.get(moon) ?? moon.a;\n                moon.a = moon.railMade * size;', 'moon.a = (live.rail.get(moon) ?? moon.a) * size;'],
+  'gas-by-its-own-clock': ['gas', 'starfieldplus/state.js', 'state.features.omega ? (0, exports.simTime)(state) : state.t + state.heldT', 'state.t + state.heldT'],
   'heart-gas-never-back': ['gas', 'starfieldplus/heartgas.js', '(input.gas ?? dt)', 'Math.max(0, input.gas ?? dt)'],
   'dark-gas-thrown-in': ['gas', 'starfieldplus/unlitgas.js', 'g.rho[i] > reach * exports.UNLIT.outTo', 'g.rho[i] > reach'],
   'wisps-never-back': ['gas', 'starfieldplus/wisps.js', 'Math.max(-0.5, Math.min(0.5, input.drift))', 'Math.max(0, Math.min(0.5, input.drift))'],
+  'planet-loses-its-sort': ['edit', 'cyclical/fated-live.js', "if ('railMade' in body)", "delete body.made; if ('railMade' in body)"],
+  'then-on-opening': ['held', 'cyclical/sandbox.js', 'pace: exports.START_PACE, world: 0,', 'pace: exports.START_PACE, then: true, world: 0,'],
   'spin-thrown-aside': ['edit', 'starfieldplus/turns.js', 'exports.TURNING.day !== 0', 'false'],
-  'sinking-moon-whirled': ['edit', 'starfieldplus/whereabouts.js', '(moon.made ?? moon.a)', 'moon.a'],
+  'sinking-moon-whirled': ['edit', 'starfieldplus/whereabouts.js', '(moon.railMade ?? moon.a)', 'moon.a'],
   'scene-loses-its-time': ['edit', 'cyclical/dive.js', 'Object.assign(state.line, hoursOf(galaxy),', 'Object.assign(state.line,'],
 };
 
@@ -346,6 +348,7 @@ function check(PART) {
     setClock(p, B.scrubTo(p.state.cosmos.root.sandbox.clock, real, B.momentAt(p.state.cosmos.root.sandbox.clock, real, MINUTES, 0.4)));
     pass([p], 0.1);
     ok(Math.abs(hours(p).day - 1440) < 0.01, `the strip dragged to 0.4 of the cycle: the worlds are at that moment (${hours(p).day.toFixed(2)} s)`);
+    ok(p.state.cosmos.root.sandbox.clock.then === true && B.openSlow(B.SHARED, real, MINUTES).then === undefined && B.setPace(p.state.cosmos.root.sandbox.clock, real, B.HOUR_S, MINUTES).then === true && B.setSpeed(p.state.cosmos.root.sandbox.clock, real, 10).then === true && B.backToNow(p.state.cosmos.root.sandbox.clock, real, MINUTES).then === undefined, 'dragged to a moment gone by, the clock says so, at any pace, until [ NOW ]; opened, it does not');
     // [ NOW ]: over with the glide, and a crash is as long ago as it was.
     const record = { t: hours(p).orbit - 10 };
     O.CRASHES_OF.get(p.state.galaxy).records.push(record);
@@ -602,6 +605,11 @@ function check(PART) {
       sunk += 1;
       if (sunk === 2) break;
     }
+    // (`made` is a planet's own: which world of its sort it was made as. Fate puts rails back and leaves that alone.)
+    const LV = need('cyclical/fated-live.js');
+    const [rail, world] = [{ a: 1, railMade: 2 }, { a: 1, made: 2 }];
+    LV.fatedRestore({ rail: new Map([[rail, 2], [world, 2]]), moons: new Map(), ring: new Map(), wanderers: new Map() });
+    ok(rail.railMade === undefined && rail.a === 2 && world.made === 2, 'the rails put back, a planet is still the world it was made as');
     ok(sunk > 0 && worst < 1.1, `a sinking moon goes round at its own pace (${worst.toFixed(2)} times at most, ${sunk} moons)`);
     real = at(1600);
     pass([p], 1);
