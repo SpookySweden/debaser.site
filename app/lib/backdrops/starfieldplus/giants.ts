@@ -194,15 +194,13 @@ function meet(x: number, y: number): number {
 let gridA = new Float32Array(0);
 let gridB = new Float32Array(0);
 let gridL = new Float32Array(0);
-/** TWO SUNS: how much more the other sun lights each corner than the first (over 0: it is that sun's side). */
+/** TWO SUNS: how the other sun lights each corner, as gridL is the first's. */
 let gridO = new Float32Array(0);
-/** How lit the place `spot` is (by the sun that lights it more), its share by the other sun put down at `g`. */
+/** How the first sun lights the place `spot`, the other sun's light put down at `g`. */
 function litAt(look: DeckLook, g: number): number {
   const one = spot[0] * sun[0] + spot[1] * sun[1] + spot[2] * sun[2];
-  if (look.two === undefined) return one;
-  const [a, b] = [one - look.two.cut1, spot[0] * sun2[0] + spot[1] * sun2[1] + spot[2] * sun2[2] - look.two.cut2];
-  gridO[g] = b - a;
-  return Math.max(a, b);
+  if (look.two !== undefined) gridO[g] = spot[0] * sun2[0] + spot[1] * sun2[1] + spot[2] * sun2[2];
+  return one;
 }
 
 /** The part of the disc on the screen, its grid, and how far the ripple has come (as `ground.ts` groundView). */
@@ -314,7 +312,7 @@ export function cloudTops(pixels: Uint32Array, w: number, h: number, cx: number,
       }
       const lit = litAt(look, g);
       // Lower sun, longer shadows: the clouds dim toward the night side.
-      gridA[g] = light * (0.6 + 0.4 * clamp01((lit + 0.1) / 0.45)) * (tones.length - 1);
+      gridA[g] = light * (0.6 + 0.4 * clamp01(((look.two === undefined ? lit : Math.max(lit, gridO[g])) + 0.1) / 0.45)) * (tones.length - 1);
       gridL[g] = lit;
     }
   }
@@ -377,8 +375,9 @@ function paint(pixels: Uint32Array, w: number, h: number, cx: number, cy: number
   const { colour, night, white } = look;
   const black = pixel(0, 0, 0);
   const dim = tones.map((tone) => mix(night, tone, NIGHT_KEEP));
-  const other = look.two?.ink;
-  const theirs = other === undefined ? tones : tones.map((tone) => mix(tone, other, TWO_TINT));
+  const two = look.two;
+  const ours = two === undefined || two.lit1 >= 1 ? tones : tones.map((tone) => mix(night, tone, two.lit1));
+  const theirs = two === undefined ? tones : tones.map((tone) => mix(night, mix(tone, two.ink, TWO_TINT), two.lit2));
   const thick = clamp01(look.air / 0.017);
   const haze = mix(black, mix(colour, white, 0.5), 0.3 + 0.7 * look.day);
   const nightHaze = mix(night, haze, 0.25);
@@ -403,15 +402,18 @@ function paint(pixels: Uint32Array, w: number, h: number, cx: number, cy: number
       const [a, b, c] = [1 - tx - ty + d, tx - d, ty - d];
       const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
       const lit = gridL[g] * a + gridL[g + 1] * b + gridL[g + cols] * c + gridL[g + cols + 1] * d;
-      const dark = lit < -0.12 || (lit < 0.12 && bayer > (lit + 0.12) / 0.24);
+      const night1 = lit < -0.12 || (lit < 0.12 && bayer > (lit + 0.12) / 0.24);
+      const far = two === undefined ? -1 : gridO[g] * a + gridO[g + 1] * b + gridO[g + cols] * c + gridO[g + cols + 1] * d;
+      // Whose side it is: the brighter one's of those that light it.
+      const other = two !== undefined && !(far < -0.12 || (far < 0.12 && bayer > (far + 0.12) / 0.24)) && (night1 || two.lit2 > two.lit1);
+      const dark = night1 && !other;
       const fog = thick > 0 ? clamp01(1 - (r - reach) / fogReach) * (0.35 + 0.65 * thick) : 0;
       let out: number;
       if (bayer < fog * (dark ? 0.6 : 1)) out = dark ? nightHaze : haze;
       else {
         const value = gridA[g] * a + gridA[g + 1] * b + gridA[g + cols] * c + gridA[g + cols + 1] * d;
         const tone = pattern === null ? Math.floor(value + bayer) : patternTone(pattern, value, gridB[g] * a + gridB[g + 1] * b + gridB[g + cols] * c + gridB[g + cols + 1] * d);
-        const lights = other !== undefined && gridO[g] * a + gridO[g + 1] * b + gridO[g + cols] * c + gridO[g + cols + 1] * d > 0 ? theirs : tones;
-        out = (dark ? dim : lights)[tone < 0 ? 0 : tone > most ? most : tone];
+        out = (dark ? dim : other ? theirs : ours)[tone < 0 ? 0 : tone > most ? most : tone];
       }
       pixels[y * w + x] = reach >= seam ? mix(out, white, 0.35) : out;
     }

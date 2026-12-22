@@ -318,7 +318,7 @@ export function drawBodies(f: AddBodies) {
     const spun = own ? s.spun[n] : worldClock(state) * PLANET_SPIN;
     // TWO SUNS: its other sun's light too, in that sun's own colour, close up and from low over its clouds; and the day there is by whichever is higher.
     const second = twoAt(n, (heat) => sunColour(heat, (heat * 7.3) % 1, s.system[n]));
-    const day = second === undefined || deck === NO_DECK ? dayOf(s.lz[n]) : Math.max(dayOf(s.lz[n]), dayOf(second.z + second.cut2));
+    const day = second === undefined || deck === NO_DECK ? dayOf(s.lz[n]) : Math.max(dayOf(s.lz[n]) * second.lit1, dayOf(second.z) * second.lit2);
     const low = deck === NO_DECK || frame === undefined ? null : { two: second, colour: s.colour[n], night: s.night[n], white: pale, which: s.which[n], bands: s.bands[n], lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame, away: followedAway, focal, air: s.air[n], day, clock: state.clock, pattern: deck };
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
     const drawPlanet = (close: boolean) => {
@@ -377,7 +377,7 @@ export function drawBodies(f: AddBodies) {
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
       if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(state.systems[s.system[n]].heat, (state.systems[s.system[n]].heat * 7.3) % 1, s.system[n]));
       // (And its other sun's along the edge that one lights; not on ground the terrain draws, which that sun does not light yet.)
-      if (blooming && close && world === null && r >= 3 && second?.ink !== undefined) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, second.x, second.y, second.z, second.ink, second.cut2);
+      if (blooming && close && world === null && r >= 3 && second !== undefined) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, second.x, second.y, second.z, mix(black, second.ink, second.lit2));
       if (ringDots) drawRing(pixels, state, n, ring, size, false, close);
     };
     const part = entry === null ? 1 : rippleOf(entry, state.clock);

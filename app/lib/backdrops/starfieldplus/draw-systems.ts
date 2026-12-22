@@ -170,15 +170,14 @@ export function drawSystems(f: DrawGas) {
     // (Which look it gets goes by its DRAWN size: its true width on the screen as wide as its gear lets the orbits be.)
     const drawnReach = reachOnScreen * (gearHere / sunTrue);
     // (SECOND SUNS: one that has come to it is out past its worlds: the system is drawn while that one may be in view, though the first sun is not.)
-    const holds = state.features.omega ? Math.max(1, comerFar(system) / system.reach) : 1;
-    const edge = reachOnScreen * holds;
+    const comer = state.features.omega ? comerFar(system) : 0;
     // Behind the camera and not reaching round it, or too far: not drawn.
-    if (depth < -system.reach * holds * sunIn(state) || gd > farSys) {
+    if (depth < -Math.max(system.reach, comer) * sunIn(state) || gd > farSys) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       continue;
     }
-    if (depth > NEAR_PLANE && (where.sx < -edge || where.sx > w + edge || where.sy < -edge || where.sy > h + edge)) {
+    if (depth > NEAR_PLANE && comer === 0 && (where.sx < -reachOnScreen || where.sx > w + reachOnScreen || where.sy < -reachOnScreen || where.sy > h + reachOnScreen)) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       continue;

@@ -1,6 +1,6 @@
 /* OMEGA's picture, WHAT IT KEEPS WHILE IT DRAWS: the list of bodies in view, the dots held back, the cells that can be picked. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { pixel } from '../engine';
-import type { TwoLight } from './closeup';
+import { type TwoLight, litShare } from './closeup';
 import { MOST_GRAINS } from './portrait';
 import { newFarCells } from './stages';
 import { lightOfSun } from './beacons';
@@ -19,13 +19,13 @@ export const companionsOf = (system: StarSystem): readonly Companion[] | null =>
 export const comerFar = (system: StarSystem): number => companionsOf(system)?.reduce((far, c) => (c.shows === undefined ? far : Math.max(far, c.orbit.a)), 0) ?? 0;
 export const comersOf = (system: StarSystem): readonly Companion[] | null => (comerFar(system) > 0 ? companionsOf(system) : null);
 export const TWO_AT: Vec = { x: 0, y: 0, z: 0 };
-const TWO: TwoLight = { x: 0, y: 0, z: 0, cut1: 0, cut2: 0 };
+const TWO: TwoLight = { x: 0, y: 0, z: 0, cut1: 0, cut2: 0, lit1: 1, lit2: 0, ink: 0 };
 /** The shape's second light for the disc drawers, or none (one sun: drawn exactly as before); `inkOf`: with its sun's own colour, from that sun's heat. */
 export function twoAt(n: number, inkOf?: (heat: number) => number): TwoLight | undefined {
   const s = scratch;
   if (s.two[n] !== 1) return undefined;
   [TWO.x, TWO.y, TWO.z, TWO.cut1, TWO.cut2] = [s.l2x[n], s.l2y[n], s.l2z[n], s.cut1[n], s.cut2[n]];
-  TWO.ink = inkOf?.(s.heat2[n]);
+  [TWO.lit1, TWO.lit2, TWO.ink] = [s.lit1[n], s.lit2[n], inkOf?.(s.heat2[n]) ?? 0];
   return TWO;
 }
 type Axes = { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number };
@@ -58,6 +58,8 @@ export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec
   s.cut1[n] = (1 - l1 / most) * DIM_COST;
   const cut = (1 - best / most) * DIM_COST;
   s.cut2[n] = shows < 1 ? cut + (SHUT - cut) * (1 - shows) : cut;
+  s.lit1[n] = litShare(l1 / most);
+  s.lit2[n] = litShare(best / most) * shows;
   s.heat2[n] = heat;
 }
 /** A cut that leaves nothing lit: a face straight on to its sun (1) comes to the end of the dither into night (-0.12). */
@@ -142,7 +144,9 @@ export const scratch = {
   l2z: new Float32Array(MOST_DRAWN),
   cut1: new Float32Array(MOST_DRAWN),
   cut2: new Float32Array(MOST_DRAWN),
-  /** That second sun's heat, for its colour. */
+  /** How bright each sun's side is close up (`litShare`), and that second sun's heat, for its colour. */
+  lit1: new Float32Array(MOST_DRAWN),
+  lit2: new Float32Array(MOST_DRAWN),
   heat2: new Float32Array(MOST_DRAWN),
   which: new Int32Array(MOST_DRAWN),
   system: new Int32Array(MOST_DRAWN),
