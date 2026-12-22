@@ -265,7 +265,8 @@ export function layerOf(cycle: Cycle & HolePlaces, rails: RailState, soon = fals
   if (kept === undefined) KEPT.set(cycle, (kept = newKept(cycle)));
   const g = Math.min(rails.f, STILL_FROM) * NOTCHES;
   const behind = Math.floor(g);
-  const lost = (): boolean => kept.now.notch < 0 || behind < (kept.was ?? kept.now).notch - 1 || behind > kept.now.notch + 8;
+  // (Nor are two far apart this moment's, though it lies between them: what is left of very fast time, after a jump back.)
+  const lost = (): boolean => kept.now.notch < 0 || behind < (kept.was ?? kept.now).notch - 1 || behind > kept.now.notch + 8 || (kept.was !== null && kept.now.notch - kept.was.notch > LEADS + 8);
   // (One moment drawn twice is the same picture twice; but paused or not, what has no layer of its own yet gets one.)
   if (kept.at !== rails.f || kept.first || lost()) {
     kept.at = rails.f;
