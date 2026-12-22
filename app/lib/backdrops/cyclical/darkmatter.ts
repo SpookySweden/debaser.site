@@ -2,6 +2,7 @@ import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
 import { advance, H, newState, oldHolesOf, W, type Cycle, type HolePlaces, type RailState } from './rails';
 import { SEEING } from '../seeing/layers';
+import { drawSoup, SOUP, soupNeedsOpening, soupOf, turnOf, type SoupFrom } from './soup';
 
 /**
  * CYCLICAL OMEGA's dark matter, UNSEEN (Luke, 2026-12-11: "you cannot see dark matter in real life only its affect"; "it
@@ -396,14 +397,14 @@ function linedUp(off: number): number {
  * The dark matter's effects, over the galaxies' picture and under the black holes' (which bend it too): the far light, the
  * vaults, the sparks. `clock`: ms, for the sparks (it stands while SANDBOX is paused). `still`: reduced motion, or time running too fast to follow (no sparks, no opening).
  */
-export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, groundGiven: number, clock: number, still: boolean, sparkInk: (dot: number) => number): void {
+function drawWeb(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, groundGiven: number, clock: number, still: boolean, sparkInk: (dot: number) => number): void {
   DREW.specks = DREW.sparks = DREW.vaults = 0;
   if (DARK.look === 'goo') return;
   const ground = groundGiven === 0 ? BLACK : groundGiven;
   // The opening, calm too (its rings held still): never the bare black of the sealed vaults. Its floor is the gif's nigrosine in
   // every theme (a theme's own ground under the blue made it a flat lavender), going to what lies behind as it thins.
-  if (rails.f < OPENING.gone) drawOpening(pixels, w, h, view, cycle, rails, palette, dye(palette, 'nigrosine'), ground, clock, still);
-  else POURS.delete(cycle);
+  if (rails.f < OPENING.gone && !(soupFor(cycle, rails.f, palette) !== null && !soupNeedsOpening(rails.f))) drawOpening(pixels, w, h, view, cycle, rails, palette, dye(palette, 'nigrosine'), ground, clock, still);
+  else if (!SOUP.on || rails.f >= SOUP.to) POURS.delete(cycle);
   if (rails.f < OPENING.dust) return;
   const field = fieldOf(cycle, rails);
   // The holes take the dust with the matter, so its effects go with it: none is left at POINT B.
@@ -443,6 +444,25 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
   }
   if (WELLS.on) for (const one of seen) vault(pixels, w, h, one, view, inks, ringed * come, ringed, ground);
   if (!still && light > 0.02) sparks(own.sparks, pixels, w, h, view, cycle, rails, field, inks, ground, clock, sparkInk);
+}
+
+/** The soup's making and what it reads of the opening, once the pour is made and while the soup is on (`SOUP.on`); made a part a frame from the pour's start, at once where a page opens in it. */
+const SOUP_FROM = new WeakMap<object, SoupFrom>();
+function soupFor(cycle: Cycle & HolePlaces, f: number, palette: Palette): ReturnType<typeof soupOf> {
+  if (!SOUP.on || f < OPENING.pour || f >= SOUP.to) return null;
+  const pour = POURS.get(cycle)?.pour ?? (f >= OPENING.gone ? pourOf(cycle, OPENING.late) : null);
+  if (pour === null || pour.places.length === 0) return null;
+  let from = SOUP_FROM.get(cycle);
+  if (from === undefined) SOUP_FROM.set(cycle, (from = { w: PW, h: PH, owner: pour.owner, level: pour.level, hue: pour.inks.map((k) => turnOf(dye(palette, INTENTS[k][0]))) }));
+  return soupOf(cycle, from, f >= SOUP.from);
+}
+
+/** The dark matter as it shows on the frame; and while the soup lasts, the soup, last of all of it. */
+export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, groundGiven: number, clock: number, still: boolean, sparkInk: (dot: number) => number): void {
+  drawWeb(pixels, w, h, view, cycle, rails, palette, groundGiven, clock, still, sparkInk);
+  const soup = DARK.look === 'goo' || rails.f <= SOUP.from ? null : soupFor(cycle, rails.f, palette);
+  const from = SOUP_FROM.get(cycle);
+  if (soup !== null && from !== undefined) drawSoup(pixels, w, h, view, soup, from, rails.f, palette, groundGiven === 0 ? BLACK : groundGiven);
 }
 
 /** How near a galaxy the far light may come: two cells, or at the widest view never right beside one, where the galaxies are a cell each and everywhere. */
@@ -1727,7 +1747,8 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   const flight = calm ? 1 : clamp01(f / OPENING.flight);
   const infant = clamp01((f - OPENING.flight) / (OPENING.pour - OPENING.flight));
   const t = clamp01((f - OPENING.pour) / (OPENING.full - OPENING.pour));
-  const thin = clamp01((f - OPENING.full) / (OPENING.gone - OPENING.full));
+  // (With the soup its colours do not thin: they turn into it, `soup.ts`.)
+  const thin = soupFor(cycle, f, palette) !== null ? 0 : clamp01((f - OPENING.full) / (OPENING.gone - OPENING.full));
   const white = dye(palette, 'white');
   const deep = dye(palette, 'royal-blue');
   // The floor flashes pale at the burst, cools to a deep blue, to the ground through the infant minute, to what lies behind as it thins.
