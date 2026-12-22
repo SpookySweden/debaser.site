@@ -71,9 +71,7 @@ if (PLANT) {
   const copy = path.join(REPO, 'Temp', 'stretch-plant-src');
   fs.rmSync(copy, { recursive: true, force: true });
   fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(copy, 'lib'), { recursive: true });
-  const f = path.join(copy, 'lib', 'backdrops', 'starfieldplus', 'sim.ts');
-  let t = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
-  const swap = (a, b) => { if (t.split(a).length !== 2) throw new Error('plant anchor: ' + a); t = t.replace(a, () => b); };
+  const swap = (a, b) => require('./omega-sim.cjs').swap(path.join(copy, 'lib', 'backdrops', 'starfieldplus'), a, b);
   const swapIn = (file, a, b) => {
     const p = path.join(copy, 'lib', 'backdrops', file);
     const u = fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
@@ -107,7 +105,6 @@ if (PLANT) {
   else if (PLANT === 'mark') swap('s.kind[n] !== 0 && !notInFront(n) && (s.rad', 's.kind[n] !== 0 && (s.rad');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1)', '(RATIOS.STARS * RATIOS.SUN)');
   else throw new Error('no plant ' + PLANT);
-  fs.writeFileSync(f, t);
   lib = path.join(copy, 'lib');
 }
 const OUT_DIR = path.join(REPO, 'Temp', PLANT ? 'stretch-plant-out' : 'stretch-out');

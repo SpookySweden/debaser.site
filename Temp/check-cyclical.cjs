@@ -7,7 +7,8 @@
  *   2. the same seed gives the same universe at any moment, and a moment worked out straight from the time equals the one
  *      reached step by step;
  *   3. 85 / 15 at every detail; no black hole ever shrinks; nothing swallowed comes back; everything is inside by POINT B
- *      and ENTROPY is 0 there; POINT B is still (nothing changes from 0.85 to the end); burning peaks about a third of
+ *      and ENTROPY is full there: it is what POTENTIAL is not, never falls on the way, and is empty as the next cycle opens
+ *      (2026-12-22); POINT B is still (nothing changes from 0.85 to the end); burning peaks about a third of
  *      the way through (SPEC: "Burning peaks about a third of the way through and then dies down");
  *   4. GROWS WHERE OLD HOLES WERE: cycle n+1's ripples stand high where cycle n's holes were, and a far cycle's don't;
  *      a hole carried on sits within a drift of where it was;
@@ -69,7 +70,7 @@ const at = (cycle, f) => copy(R.stateAt(cycle, f));
   const words = C.PHASES.map((phase) => phase.word);
   assert.deepEqual(
     words,
-    ['OPEN MOMENT', 'PRIMORDIAL BLACK HOLES', 'DARK MATTER', 'FRICTION', 'EVENT HORIZON', 'POINT B', 'THAT IS THIS AND THIS IS THAT'],
+    ['OPEN MOMENT', 'THE GOO', 'DARK MATTER', 'FRICTION', 'EVENT HORIZON', 'POINT B', 'THAT IS THIS AND THIS IS THAT'],
     'the seven phases, in order, in his words',
   );
   assert.ok(C.PHASES[0].from === 0 && C.PHASES[C.PHASES.length - 1].to === 1, 'the phases cover the whole cycle');
@@ -152,7 +153,7 @@ const cycle = R.makeCycle(0, 5, { detail: 'low' });
   }
   const b = at(cycle, C.STILL_FROM);
   assert.ok(b.matterIn.every((v) => v === 1), 'by POINT B every bit of matter is inside a black hole');
-  assert.ok(b.meters[0] === 0 && b.meters[1] === 0 && b.meters[2] === 0, `ENTROPY, POTENTIAL and FRICTION are 0 at POINT B (${b.meters})`);
+  assert.ok(b.meters[0] === 1 && b.meters[1] === 0 && b.meters[2] === 0, `at POINT B ENTROPY is full, POTENTIAL and FRICTION empty (${b.meters})`);
   for (const f of [0.86, 0.9, 0.91, 0.95, 0.999]) assert.deepEqual(sameState(at(cycle, f), b), [], `POINT B is still: nothing has changed at ${f}`);
   const e = (f) => at(cycle, f).meters[0];
   assert.ok(e(0.2) === 0 && e(0.3) > 0 && e(0.4) > e(0.3) && e(0.45) > e(0.4), `ENTROPY is 0 before FRICTION and rises through it (${[0.2, 0.3, 0.4, 0.45].map((f) => e(f).toFixed(2))})`);
@@ -162,14 +163,22 @@ const cycle = R.makeCycle(0, 5, { detail: 'low' });
       const state = R.newState(one);
       let peak = 0;
       let most = -1;
+      let hidden = 0;
       for (let k = 0; k <= 85; k += 1) {
         R.stateAt(one, k / 100, state);
         for (const m of [state.entropy, state.potentialLeft, state.frictionNow]) assert.ok(m >= 0 && m <= 1, `the meters read 0 to 1 (cycle ${n} at ${k / 100})`);
+        // ENTROPY is what is hidden: it never falls, and it is what POTENTIAL is not.
+        assert.ok(state.entropy >= hidden, `ENTROPY never falls (cycle ${n}, spread ${spread}, at ${k / 100}: ${state.entropy} after ${hidden})`);
+        hidden = state.entropy;
+        assert.ok(Math.abs(state.entropy + state.potentialLeft - 1) < 1e-12, `ENTROPY and POTENTIAL add up to the whole (cycle ${n} at ${k / 100}: ${state.entropy} and ${state.potentialLeft})`);
         if (state.frictionNow > most) {
           most = state.frictionNow;
           peak = k / 100;
         }
       }
+      assert.equal(hidden, 1, `ENTROPY is full by POINT B (cycle ${n}, spread ${spread})`);
+      assert.equal(R.stateAt(one, 0.999, state).entropy, 1, `and full through the zoom (cycle ${n}, spread ${spread})`);
+      assert.equal(R.stateAt(R.makeCycle(0, n + 1, { detail: 'low', spread }), 0).entropy, 0, `and empty as the next cycle opens (cycle ${n + 1}, spread ${spread})`);
       assert.ok(peak >= 0.28 && peak <= 0.4, `burning peaks about a third of the way through (cycle ${n}, spread ${spread}: at ${peak})`);
     }
   }
@@ -625,7 +634,7 @@ S.AUTO.on = false;
     const knob = D.CYCLICAL_DEF.knobs.find((k) => k.key === 'readout');
     assert.deepEqual(knob.options.map((o) => o.value), ['on', 'off'], 'READOUT is ON or OFF');
     const meters = [{ id: 'entropy', value: 37 }, { id: 'potential', value: 100 }, { id: 'friction', value: 4 }, { id: 'cycle', value: 24 }];
-    const WORDS = { bounce: 'THE BIG BOUNCE', infant: 'INFANT UNIVERSE', dispersal: 'DISPERSAL', 'dark-ages': 'THE DARK AGES', 'phase-lock': 'PHASE-LOCK', dawn: 'COSMIC DAWN', 'event-horizon': 'EVENT HORIZON', 'point-b': 'POINT B', shrink: 'THAT IS THIS AND THIS IS THAT', pinch: 'THE PINCH' };
+    const WORDS = { bounce: 'THE VAULTS OPEN', infant: 'THE GOO', dispersal: 'THE MAP', 'dark-ages': 'THE DARK AGES', 'phase-lock': 'THE SEED', dawn: 'COSMIC DAWN', 'event-horizon': 'EVENT HORIZON', 'point-b': 'POINT B', shrink: 'THAT IS THIS AND THIS IS THAT', pinch: 'ONE HORIZON' };
     const MOMENTS = { bounce: 0.002, infant: 0.01, dispersal: 0.05, 'dark-ages': 0.15, 'phase-lock': 0.22, dawn: 0.33, 'event-horizon': 0.7, 'point-b': 0.88, shrink: 0.95, pinch: 0.99 };
     for (const [id, f] of Object.entries(MOMENTS)) {
       const lines = O.readoutAt(base + f * minutes * 60_000, minutes, meters);
@@ -635,21 +644,24 @@ S.AUTO.on = false;
     }
     assert.equal(O.readoutAt(base + (19 * 60 + 48) * 1000, minutes, null).clock, 'TIME 19:48', 'the clock is the time into the cycle');
     assert.equal(O.readoutAt(base + (99 * 60 + 5) * 1000, 120, null).clock, 'TIME 1:39:05', 'past the hour it counts hours (CYCLE goes to three)');
-    assert.equal(O.readoutAt(base + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 24 · THE BIG BOUNCE', 'the cycle counts from the clock');
-    assert.equal(O.readoutAt(base + 60 * 60_000 + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 25 · THE BIG BOUNCE', 'and one more after the turn');
+    assert.equal(O.readoutAt(base + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 24 · THE VAULTS OPEN', 'the cycle counts from the clock');
+    assert.equal(O.readoutAt(base + 60 * 60_000 + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 25 · THE VAULTS OPEN', 'and one more after the turn');
     const lines = O.readoutAt(base + 0.33 * minutes * 60_000, minutes, meters);
     assert.deepEqual(lines.strips.map((s) => s.label), ['ENTROPY', 'POTENTIAL', 'FRICTION'], 'the three strips, in the SPEC\'s order');
     // Push 4b (the corner label): five text cells, by their first letters, on the label's second line after the clock.
     assert.deepEqual(lines.strips.map((s) => s.bar), ['■■···', '■■■■■', '·····'], 'each a bar of five text cells, its value of 100 lit');
     assert.equal(lines.status, `${lines.clock} · ${lines.age} · E ■■··· P ■■■■■ F ·····`, `the label's second line: the clock, the age, then E, P and F (${lines.status})`);
-    assert.equal(O.readoutAt(base + 0.0001 * minutes * 60_000, minutes, null).age, 'AGE 4 YEARS', 'the age a third of a second after the bounce, on the slow clock (whole years, rounded down)');
+    assert.equal(O.readoutAt(base + 0.0001 * minutes * 60_000, minutes, null).age, 'AGE 0 SECONDS', 'the age starts as a cycle opens');
     assert.equal(O.readoutAt(base + 0.08 * minutes * 60_000, minutes, null).age, 'AGE 380,000 YEARS', 'the last light at 0.08');
-    assert.equal(O.readoutAt(base + 0.25 * minutes * 60_000, minutes, null).age, 'AGE 50.0 MILLION YEARS', 'the first sun at 0.25');
+    assert.equal(O.readoutAt(base + 0.25 * minutes * 60_000, minutes, null).age, 'AGE 100.0 MILLION YEARS', 'the first sun at 0.25');
     assert.ok(O.readoutAt(base, minutes, null).strips.every((s) => s.bar === '·····' && s.value === null), 'before the sky says its numbers, the strips are empty');
-    // The engine's own meters feed them: at POINT B ENTROPY is 0 and the strips hold still (the sky holds still).
+    // The engine's own meters feed them: at POINT B ENTROPY is full and the strips hold still (the sky holds still).
     const held = [0.86, 0.88, 0.91].map((f) => S.cyclicalMeters(picture(f).state));
     assert.ok(held.every((m) => JSON.stringify(m) === JSON.stringify(held[0])), 'at POINT B the meters, and so the strips, stop');
-    assert.equal(held[0].find((m) => m.id === 'entropy').value, 0, 'at POINT B ENTROPY reads 0');
+    assert.equal(held[0].find((m) => m.id === 'entropy').value, 100, 'at POINT B ENTROPY reads 100');
+    assert.equal(held[0].find((m) => m.id === 'potential').value, 0, 'and POTENTIAL 0');
+    assert.equal(S.cyclicalMeters(picture(0.99).state).find((m) => m.id === 'entropy').value, 100, 'ENTROPY still reads 100 through the zoom');
+    assert.equal(S.cyclicalMeters(picture(0.001).state).find((m) => m.id === 'entropy').value, 0, 'and 0 as a cycle opens');
   }
 
   // 11. Push 4 (SPEC "The parallel switch", "Black holes share one realm"): PARALLEL's panes are the sibling universes, at
@@ -662,6 +674,8 @@ S.AUTO.on = false;
     assert.deepEqual(knob('spread').options.map((o) => o.label), ['SPREAD', 'IN STEP'], 'SPREAD is SPREAD or IN STEP');
     assert.deepEqual(knob('pbh').options.map((o) => o.label), ['NARROW', 'MIDDLE', 'WIDE'], 'PBH SPREAD is narrow to wide');
     assert.ok(values.parallel === 'off' && values.spread === 'spread' && values.pbh === 'middle', 'PARALLEL comes OFF, SPREAD spread, PBH SPREAD in the middle');
+    assert.equal(knob('spread').options[0].tip, 'EVENLY APART, SO NONE IS FIRST: PARALLEL AND CONCURRENT', 'SPREAD\'s tip, his words of 2026-12-22');
+    assert.equal(knob('pbh').tip, "HOW MUCH THE LAST UNIVERSE'S VAULTS DIFFER IN SIZE", 'PBH SPREAD\'s tip');
     assert.ok(/ONE REALM/.test(knob('parallel').tip) && /A POSSIBILITY/.test(knob('parallel').tip), 'the hover tip marks the shared realm as a possibility in his theory');
     assert.ok(knob('parallel').tab === 'cycle' && knob('spread').tab === 'cycle' && knob('pbh').tab === 'cycle', 'all three on the CYCLE tab');
 
@@ -808,4 +822,4 @@ S.AUTO.on = false;
   S.CYCLICAL_CLOCK.now = () => Date.now();
 }
 
-console.log('check-cyclical: OK (clock and phases; same seed, same universe; straight equals stepped; 85/15; holes never shrink; nothing comes back; POINT B still with ENTROPY 0; burning peaks near a third; grows where old holes were; siblings; PBH SPREAD; the goo three ways; finite; under 150 ms; the picture phase by phase, still at POINT B, THEME, slices, the goo shown whole (no scan lines), pinned, the frame; the readout; push 4: the PARALLEL panes are the siblings, spread or in step, on one budget, turned and divided; the realm pulses together, never at POINT B; PBH SPREAD)');
+console.log('check-cyclical: OK (clock and phases; same seed, same universe; straight equals stepped; 85/15; holes never shrink; nothing comes back; POINT B still with ENTROPY full, never falling on the way, empty as the next opens; burning peaks near a third; grows where old holes were; siblings; PBH SPREAD; the goo three ways; finite; under 150 ms; the picture phase by phase, still at POINT B, THEME, slices, the goo shown whole (no scan lines), pinned, the frame; the readout; push 4: the PARALLEL panes are the siblings, spread or in step, on one budget, turned and divided; the realm pulses together, never at POINT B; PBH SPREAD)');

@@ -55,7 +55,7 @@ async function main() {
       }
     });
     // The page and the sky's thread see the clock at 30% into the next cycle (drive-cyclical's `webbed`): the dive needs the web
-    // formed, and the real clock in PRIMORDIAL BLACK HOLES (minutes 1 to 5 of every hour) has no galaxy to dive into.
+    // formed, and the real clock in THE GOO (minutes 1 to 5 of every hour) has no galaxy to dive into.
     const EPOCH = Date.UTC(2026, 11, 5, 0, 0, 0);
     const HOUR = 60 * 60_000;
     const webbed = EPOCH + (Math.floor((Date.now() - EPOCH) / HOUR) + 1 + Number(arg('--at', '0.4'))) * HOUR;

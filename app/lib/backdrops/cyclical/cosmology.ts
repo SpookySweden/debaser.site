@@ -4,20 +4,21 @@
  *
  * THE ACTS: the cycle cut by what happens in it, his five phases among OMEGA's own. `cycle.ts`'s `PHASES` are not these and are
  * not touched (other code reads their ids).
- * THE CLOCK: the universe's age runs slow through the opening and lets go at dawn. From the bounce to the first sun (f 0 to
- * 0.25) it covers his first 50 million years; from there on it is OMEGA's own, a cycle's worth of `YEARS_PER_CYCLE`, so every
+ * THE CLOCK: the universe's age starts at 0 with the flight out (f 0), races to its first year as the flight ends, runs slow
+ * through the rest of the opening and lets go at dawn. From 0 to the first sun (f 0.25) it covers the first 100 million years; from there on it is OMEGA's own, a cycle's worth of `YEARS_PER_CYCLE`, so every
  * "years in" a sun or galaxy reads (`fate.ts`, all at or after `IGNITE.from` 0.25) is as it was. It stops at POINT B.
  *
  * Pure: nothing is kept, nothing is drawn. The corner readout reads it (C2, the naming line): the act's name in its title, the
  * age beside the time, an act's line once as it begins; SANDBOX's strip is cut by the acts.
  */
 import { RESCALE_FROM, SPREAD_TO, STILL_FROM, ease, scaleAt } from './cycle';
+import { YEAR_S } from '../shared/time-scale';
 import { YEARS_PER_CYCLE } from './fate';
 import { CYCLICAL_SEED, hash } from './rails';
 
 /**
  * GALAXY-LIFE section 6.2, OUT AND BACK (Luke, 2026-12-13: "Out and back"): the universe's true width, 1 at POINT B. THE SPREAD
- * (to f SPREAD_TO) and THE SHRINK and THE PINCH (from RESCALE_FROM) are `scaleAt`'s, his; between them OUT, a quarter of a sine
+ * (to f SPREAD_TO) and THE SHRINK (from RESCALE_FROM) are `scaleAt`'s, his; between them OUT, a quarter of a sine
  * up to WIDEST at THE TURN (f 0.6, EVENT HORIZON), and BACK, the code's `ease` down to 1 by POINT B (f STILL_FROM), still at
  * both ends. The true number only: the readout, the merger reach (section 6.4) and the far light read it; the picture's own
  * size is GL6's.
@@ -47,18 +48,18 @@ export type ActId = 'bounce' | 'infant' | 'dispersal' | 'dark-ages' | 'phase-loc
 /** `line`: what is said as it begins (C2 shows it). */
 export type Act = { id: ActId; from: number; name: string; line: string };
 
-/** The acts in order, each from its `from` to the next one's, covering the cycle. */
+/** The acts in order, each from its `from` to the next one's, covering the cycle. The ids are older than the names (2026-12-22) and stay: other code reads them. */
 export const ACTS: readonly Act[] = [
-  { id: 'bounce', from: 0, name: 'THE BIG BOUNCE', line: 'THE BIG BOUNCE: EVERY HOLE COMES THROUGH WHOLE' },
-  { id: 'infant', from: 0.004, name: 'INFANT UNIVERSE', line: 'INFANT UNIVERSE: THE OLD HOLES ARE THE DARK MATTER' },
-  { id: 'dispersal', from: 0.02, name: 'DISPERSAL', line: 'DISPERSAL: THE HOLES DISSOLVE' },
+  { id: 'bounce', from: 0, name: 'THE VAULTS OPEN', line: 'THE VAULTS OPEN: WHAT WAS HIDDEN CAN BE READ' },
+  { id: 'infant', from: 0.004, name: 'THE GOO', line: 'THE GOO: WHAT WERE HOLES ARE THREADS NOW' },
+  { id: 'dispersal', from: 0.02, name: 'THE MAP', line: 'THE MAP: THE GOO IS THE DARK MATTER' },
   { id: 'dark-ages', from: 0.08, name: 'THE DARK AGES', line: "THE DARK AGES: GAS FALLS INTO THE GOO'S OLD GROOVES" },
-  { id: 'phase-lock', from: 0.2, name: 'PHASE-LOCK', line: 'PHASE-LOCK: THE GOO SETS AT THE OLD SCARS' },
+  { id: 'phase-lock', from: 0.2, name: 'THE SEED', line: 'THE SEED: THE WEB GROWS ALONG THE OLD ONE' },
   { id: 'dawn', from: 0.25, name: 'COSMIC DAWN', line: 'COSMIC DAWN: THE FIRST SUNS LIGHT. FRICTION BEGINS' },
   { id: 'event-horizon', from: 0.6, name: 'EVENT HORIZON', line: 'EVENT HORIZON: THE HOLES WRITE IT ALL DOWN' },
   { id: 'point-b', from: 0.85, name: 'POINT B', line: 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS' },
-  { id: 'shrink', from: 0.92, name: 'THAT IS THIS AND THIS IS THAT', line: 'THAT IS THIS AND THIS IS THAT: THE OLD UNIVERSE SHRINKS TO DUST' },
-  { id: 'pinch', from: 0.978, name: 'THE PINCH', line: 'THE PINCH: EVERY HOLE FALLS TO ONE POINT' },
+  { id: 'shrink', from: 0.92, name: 'THAT IS THIS AND THIS IS THAT', line: 'THAT IS THIS AND THIS IS THAT: EVERYTHING DRAWS INTO ONE' },
+  { id: 'pinch', from: 0.978, name: 'ONE HORIZON', line: 'ONE HORIZON: THE HOLES STRETCH ALONG IT AND COME APART' },
 ];
 
 /** The act at share `f` of the cycle. */
@@ -68,21 +69,27 @@ export function actAt(f: number): Act {
   return at;
 }
 
-/** The slow clock's anchors: share of the cycle, age in years. Straight to the first, then by equal ratios between each two. */
+/** The slow clock's anchors: share of the cycle, age in years. Straight to the second (equal ratios can't start from 0): one second, about a second into the flight out; then by equal ratios between each two, a year as the flight ends (the second and the year are only there to make the race readable: no claim). The opening's colour is all but gone by 1,000 years (4:30 of an hour's cycle); the rest of the 380,000 pass in the 18 seconds after. */
 export const AGES: readonly (readonly [number, number])[] = [
   [0, 0],
-  [0.02, 1_000],
+  [0.0003, 1 / YEAR_S],
+  [0.004, 1],
+  [0.075, 1_000],
   [0.08, 380_000],
   [0.2, 10e6],
-  [0.25, 50e6],
+  [0.25, 100e6],
 ];
 const DAWN = AGES[AGES.length - 1];
+/** Where the age starts (0 years): with the flight out, at the cycle's start. Were it later, the clock would have no years to count before it, as from POINT B on. */
+export const AGE_FROM = AGES[0][0];
+/** Years a whole share of the cycle over the straight first stretch. */
+const FIRST_RATE = AGES[1][1] / (AGES[1][0] - AGE_FROM);
 
 /** The universe's age at share `f`, in years: never falls; held from POINT B on. */
 export function yearsAt(f: number): number {
   const g = Math.min(Math.max(f, 0), STILL_FROM);
   if (g >= DAWN[0]) return DAWN[1] + (g - DAWN[0]) * YEARS_PER_CYCLE;
-  if (g <= AGES[1][0]) return (g / AGES[1][0]) * AGES[1][1];
+  if (g <= AGES[1][0]) return Math.max(0, g - AGE_FROM) * FIRST_RATE;
   for (let k = 1; k < AGES.length - 1; k += 1) {
     const [fa, ya] = AGES[k];
     const [fb, yb] = AGES[k + 1];
@@ -91,11 +98,11 @@ export function yearsAt(f: number): number {
   return DAWN[1];
 }
 
-/** The share of the cycle at which the universe is `years` old (the first, where the clock stands still at POINT B). */
+/** The share of the cycle at which the universe is `years` old (at 0, where the age starts; the first, where the clock stands still at POINT B). */
 export function fOfYears(years: number): number {
-  if (years <= 0) return 0;
+  if (years <= 0) return AGE_FROM;
   if (years >= DAWN[1]) return Math.min(STILL_FROM, DAWN[0] + (years - DAWN[1]) / YEARS_PER_CYCLE);
-  if (years <= AGES[1][1]) return (years / AGES[1][1]) * AGES[1][0];
+  if (years <= AGES[1][1]) return AGE_FROM + years / FIRST_RATE;
   for (let k = 1; k < AGES.length - 1; k += 1) {
     const [fa, ya] = AGES[k];
     const [fb, yb] = AGES[k + 1];
@@ -106,9 +113,9 @@ export function fOfYears(years: number): number {
 
 /** Years a whole share of the cycle at `f` (the slope of `yearsAt`): 0 from POINT B on. */
 export function rateAt(f: number): number {
-  if (f >= STILL_FROM) return 0;
+  if (f < AGE_FROM || f >= STILL_FROM) return 0;
   if (f >= DAWN[0]) return YEARS_PER_CYCLE;
-  if (f < AGES[1][0]) return AGES[1][1] / AGES[1][0];
+  if (f < AGES[1][0]) return FIRST_RATE;
   return yearsAt(f) * slopeOf(f);
 }
 /** The log-slope of the stretch `f` lies in. */
@@ -216,7 +223,17 @@ export function lineAt(before: Moment | null, after: Moment): string | null {
   return after.n !== before.n || actAt(before.f).id !== now.id ? now.line : null;
 }
 
-/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60.0 BILLION`. */
+/** Whether a line begun at real time `at` still stands at `now`, at share `f`: for its `shown` ms, while its own act lasts (a scrub into another act takes it down). */
+export const lineStands = (said: { line: string; at: number }, now: number, f: number): boolean => now - said.at < LINES.shown && actAt(f).line === said.line;
+
+const FIRST_YEAR: readonly (readonly [number, string])[] = [
+  [86_400, 'DAY'],
+  [3_600, 'HOUR'],
+  [60, 'MINUTE'],
+  [1, 'SECOND'],
+];
+
+/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60.0 BILLION`; under a year whole `DAYS`, `HOURS`, `MINUTES` or `SECONDS`. */
 export function ageWords(years: number): string {
   const y = Math.max(0, years);
   if (y >= 1e9) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
@@ -226,6 +243,39 @@ export function ageWords(years: number): string {
     const step = 10 ** (Math.floor(Math.log10(y)) - 2);
     return `${(Math.round(y / step) * step).toLocaleString('en-US')} YEARS`;
   }
+  if (y < 1) {
+    // The first year, by the clock: seconds, minutes, hours, days.
+    const [size, word] = FIRST_YEAR.find(([each]) => y * YEAR_S >= each) ?? FIRST_YEAR[FIRST_YEAR.length - 1];
+    const n = Math.floor((y * YEAR_S) / size);
+    return `${n} ${word}${n === 1 ? '' : 'S'}`;
+  }
   const whole = Math.floor(y);
   return `${whole} ${whole === 1 ? 'YEAR' : 'YEARS'}`;
 }
+
+/**
+ * NO SCALE (Luke, 2026-12-22): where the readouts give a measurement. From THAT IS THIS AND THIS IS THAT to the turn they give
+ * none, and from ONE HORIZON they say NO SCALE. Sizes, the age and the time start again together with the next cycle, as the
+ * flight out does, and race with it (`AGES`, `width-words.ts`). Words only: the
+ * picture reads none of this. The one rule for the corner, SANDBOX's strip and HOME's panel.
+ */
+const fromOf = (id: ActId): number => ACTS.find((act) => act.id === id)?.from ?? 0;
+export const MEASURED = { goneFrom: fromOf('shrink'), noScaleFrom: fromOf('pinch') };
+/** Where the flight out ends. */
+export const FLIGHT_TO = fromOf('infant');
+/** `rate`: what a second is worth; `time`: the clock, which also stops through POINT B. */
+export type Measures = { size: boolean; age: boolean; rate: boolean; time: boolean; noScale: boolean };
+export function measuresAt(f: number): Measures {
+  const given = f < MEASURED.goneFrom;
+  return { size: given, age: given, rate: given, time: f < STILL_FROM, noScale: f >= MEASURED.noScaleFrom };
+}
+
+/** What stands where a measurement would be. */
+export const NO_MEASURE = '—';
+export const NO_SCALE = 'NO SCALE';
+
+/** The age at share `f` in words, or `—` where there is none to give. */
+export const ageAt = (f: number): string => (measuresAt(f).age ? ageWords(yearsAt(f)) : NO_MEASURE);
+
+/** A line with its distances and its years taken out: `VIEW 93 BILLION LY ACROSS` to `VIEW — ACROSS`. Counts and masses stay. */
+export const unmeasured = (line: string): string => line.replace(/\d[\d,.]*(?: (?:THOUSAND|MILLION|BILLION|TRILLION))? (?:LY|AU|LIGHT-YEARS|YEARS?)\b/g, NO_MEASURE);
