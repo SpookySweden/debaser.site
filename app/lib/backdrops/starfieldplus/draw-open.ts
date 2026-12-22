@@ -110,7 +110,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const still = env?.still === true;
   // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
   const farGround = env?.ground ?? black;
-  PAGE.on = state.features.omega;
+  PAGE.on = PAGE.rule && state.features.omega;
   PAGE.ink = PAGE.on ? farGround : 0;
   farCells.count = 0;
   // C8, INSIDE AN UNLIT GALAXY (COSMOLOGY.md; OMEGA only): `starless` draws no sun, planet, ring or moon, but a small dim clump of
