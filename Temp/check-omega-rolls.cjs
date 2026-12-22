@@ -308,12 +308,12 @@ const journey = (at, still = false) => {
   return go;
 };
 const { galaxySeed, specOfDot } = require(path.join(OUT, 'cyclical/galaxies.js'));
-const others = (at, kinds, most, every = 13) => {
+const others = (at, kinds, most) => {
   const { state, env } = journey(at);
   const { cosmos } = state;
   const { matter } = cosmos.cycle;
   const found = [];
-  for (let i = 0; i < matter.n && found.length < most; i += every) {
+  for (let i = 0; i < matter.n && found.length < most; i += 5) {
     if (cosmos.rails.matterIn[i] === 1) continue;
     const p = S.dotAt(cosmos, i, env);
     if (p.x < 60 || p.x > 420 || p.y < 40 || p.y > 215) continue;
@@ -341,7 +341,7 @@ const bad = (what, first) => {
 };
 {
   const PX = require(path.join(OUT, 'starfieldplus/universe.js'));
-  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 7, 5)) for (const [px, py] of [[240, 135], [330, 170]]) { // (seven of each moment, not four: in the universe of K1, ONE LIFE, fewer of them have a star beyond the heart under the pointer)
+  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 7)) for (const [px, py] of [[240, 135], [330, 170]]) { // (seven of each moment, not four: in the universe of K1, ONE LIFE, fewer of them have a star beyond the heart under the pointer)
     const go = journey(at);
     if (!enter(go, dot, 5)) continue;
     for (let n = 0; n < 48; n += 1) go.step();
@@ -424,11 +424,17 @@ for (const dot of others(0.3, ['spiral', 'giant'], 3)) {
   if (go.state.rung !== 'galaxy') bad('10. motion off, never got into a galaxy', `galaxy ${dot}`);
   go.point(240, 135);
   for (let n = 0; n < 90 && O.scaleOf(go.state) < 2; n += 1) {
-    // (A flick now and then: many rolls, one picture.)
+    // (A flick now and then: many rolls, one picture.) How far in you are is counted from the galaxy's MIDDLE, so near a star far from it
+    // that hardly changes while each roll brings you a fifth nearer the star (galaxy 50, 2026-12-22), and it drifts by itself as the star goes
+    // round. So at one and the same star, before and after, the star's own distance is what is asked.
+    const star = () => (go.state.rung === 'galaxy' && go.state.galaxy.visit !== null ? { of: go.state.galaxy.visit.system, off: go.state.galaxy.visit.shown } : null);
+    const from = star();
     const by = still('wheel-in', () => {
       for (let k = n % 7 === 3 ? 4 : 1; k > 0; k -= 1) go.act('wheel-in');
     });
-    if (Math.abs(Math.log(by)) < 1e-4 && O.scaleOf(go.state) < 2) bad('10. motion off, a roll in a galaxy changed nothing', `galaxy ${dot}, roll ${n}`);
+    const to = star();
+    const dead = from !== null && to !== null && from.of === to.of ? Math.abs(Math.log(to.off / from.off)) < 1e-3 : Math.abs(Math.log(by)) < 1e-4;
+    if (dead && O.scaleOf(go.state) < 2) bad('10. motion off, a roll in a galaxy changed nothing', `galaxy ${dot}, roll ${n}`);
   }
   if (O.scaleOf(go.state) !== 2) bad('10. motion off, never got to a star', `galaxy ${dot}`);
   still('follow');
