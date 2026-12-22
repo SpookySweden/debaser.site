@@ -41,7 +41,7 @@ const inksOf = (palette: Palette, names: readonly string[]): Ink[] => names.map(
 
 /** Each layer's dyes. HEAT's `scale` is dust from cool to hot; WEIGHT's is thin to thick. */
 export const LAYER_DYES = {
-  natural: { hydrogen: 'rose', oxygen: 'mint', sulphur: 'deep-red', suns: ['tangerine', 'tangerine', 'sepia-paper', 'white', 'light-blue', 'light-blue'], scale: ['black'] },
+  natural: { hydrogen: 'rose', oxygen: 'mint+light-blue', sulphur: 'deep-red', suns: ['tangerine', 'tangerine', 'sepia-paper', 'white', 'light-blue', 'light-blue'], scale: ['black'] },
   gases: { hydrogen: 'daffodil+tangerine', oxygen: 'mint+light-blue', sulphur: 'rose', suns: ['moon-ink'], scale: ['black'] },
   heat: { hydrogen: 'light-blue', oxygen: 'light-blue', sulphur: 'coral', suns: ['coral', 'vellum', 'moon-ink', 'light-blue', 'light-blue', 'light-blue'], scale: ['deep-red', 'deep-red', 'light-red', 'tangerine', 'tangerine', 'vellum'] },
   weight: { hydrogen: 'black', oxygen: 'black', sulphur: 'black', suns: ['black'], scale: ['royal-blue', 'orchid', 'light-red', 'tangerine', 'vellum'] },
@@ -128,7 +128,8 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
       const red = 1 - 0.8 * hard * hard;
       add(eye.hydrogen, glow * 0.78 * red);
       add(eye.suns[0], glow * 0.2 * red);
-      add(eye.oxygen, glow * 1.1 * hard * hard);
+      // (Its dye leans to blue: hydrogen's own blue line comes with it.)
+      add(eye.oxygen, glow * 1.05 * hard * hard);
     } else if (layer === 'gases') {
       const skin = Math.max(0, 1 - hard / 0.45);
       add(eye.sulphur, glow * skin);
@@ -137,9 +138,9 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
     } else add(eye.hydrogen, glow * 0.34 * (0.4 + hard));
   }
   if (lit > 0 && dust > 0) {
-    // Starlight on dust. Its brightness on a stretched scale: a real range of a hundred thousand has to fit in one picture (squared, or a wall in shadow would be half as bright as one in full light).
+    // Starlight on dust. Its brightness on a stretched scale: a real range of a hundred thousand has to fit in one picture (and a little steeper than that, or a wall in shadow would be half as bright as one in full light).
     const falls = Math.min(1, Math.log10(1 + lit) / 4);
-    if (layer === 'natural') add(along(eye.suns, sunPlace(stuff.by * 1.5)), 0.6 * falls * falls * (1 - out.passB) * through(dust, 0.3));
+    if (layer === 'natural') add(along(eye.suns, sunPlace(stuff.by * 1.5)), 0.5 * falls ** 1.5 * (1 - out.passB) * through(dust, 0.3));
     else if (layer === 'heat') {
       // Its own glow: cool dust deep red, warm dust pale; none to speak of below about 25 kelvin.
       const warm = dustKelvin(lit);
