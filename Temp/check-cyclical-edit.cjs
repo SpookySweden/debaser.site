@@ -39,7 +39,7 @@
  *   MOONS takes away the outermost; `edited` sees an added or removed body; added bodies get their own ids.
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/cyclical/edit-model.ts app/lib/backdrops/cyclical/dive.ts app/components/backdrops/InspectCard.tsx --rootDir app --outDir Temp/omega-edit-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/backdrops/cyclical/edit-model.ts app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/components/backdrops/InspectCard.tsx --rootDir app --outDir Temp/omega-edit-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strict
  *
  * CYCLICAL_EDIT_OUT: only for showing the check red on a planted bug (Temp/cyclical/mutate-edit.cjs); `npm run checks` never sets it.
  */
@@ -1435,6 +1435,9 @@ const sameNumbers = (a, b, what) => {
     const P = require(path.join(OUT, 'lib/backdrops/starfieldplus/powers.js'));
     const ST = require(path.join(OUT, 'lib/backdrops/starfieldplus/sim.js'));
     const LY = require(path.join(OUT, 'lib/backdrops/starfieldplus/layers.js'));
+    const K = require(path.join(OUT, 'lib/backdrops/knobs.js'));
+    const EN = require(path.join(OUT, 'lib/backdrops/engine.js'));
+    const DEF = require(path.join(OUT, 'lib/backdrops/cyclical/def.js'));
     const env = { w: 120, h: 80, pointer: null, solids: [], random: () => 0.5, ground: 0, still: true };
     const sky = O.galaxyOf(GX.HOME_SEED, env);
     const bodies = LY.bodiesOf(sky.systems);
@@ -1470,6 +1473,34 @@ const sameNumbers = (a, b, what) => {
     close(massOn(live), m0, 0, '13g. RESET: its mass as made');
     assert.equal(cardOn(live).line.split(' · ')[0], 'GAS GIANT', '13g. and its kind');
     assert.ok(cardOn(live).rows.every((r) => !r.changed), '13g. nothing marked');
+    // The camera keeps it: a sun loosed by its own MASS stands still in the middle of the picture, big enough to be seen, and
+    // swells there. (Held where it is and not where it is drawn, it slid out of sight; from a visit's stand it is under a cell.)
+    {
+      const v = K.parseValues(DEF.CYCLICAL_DEF, { time: 1 });
+      const px = new Uint32Array(env.w * env.h);
+      const palette = Object.fromEntries(EN.DYES.map((name) => [name, 0xff808080]));
+      ST.goTo(sky, k, v);
+      for (let n = 0; n < 200; n += 1) ST.stepStars(sky, v, env);
+      const heavy = openOn(k, `s${k}`);
+      EL.editLive(heavy, sky, 'mass', sky.systems[k].mass * 3);
+      assert.equal(heavy.taken, true, '13g. MASS x3 lets the system loose');
+      const sizes = [];
+      for (let n = 0; n < 120; n += 1) {
+        ST.stepStars(sky, v, env);
+        EL.holdCamera(heavy, sky);
+        if (n % 30 !== 0) continue;
+        ST.renderStars(sky, v, px, palette, env);
+        const f = heavy.bound.get(`s${k}`);
+        assert.ok(Math.hypot(f.sx - env.w / 2, f.sy - env.h / 2) < 2, `13g. ${n} steps on, the sun is in the middle (${f.sx.toFixed(1)}, ${f.sy.toFixed(1)})`);
+        assert.ok(f.sr > 3, `13g. and can be seen (${f.sr.toFixed(2)} cells)`);
+        sizes.push(f.sr);
+      }
+      EL.editLive(heavy, sky, 'mass', sky.systems[k].mass * 6);
+      EL.holdCamera(heavy, sky);
+      ST.renderStars(sky, v, px, palette, env);
+      assert.ok(heavy.bound.get(`s${k}`).sr > sizes[sizes.length - 1] * 1.2, '13g. heavier still, it swells where it stands');
+      EL.resetLive(heavy, sky);
+    }
     // A sun starved: dark, in the sky a body of its own mass, its planets still pulled by all of it.
     const sun = openOn(k, `s${k}`);
     sky.sb.flashes = [];

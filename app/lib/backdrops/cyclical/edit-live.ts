@@ -4,7 +4,7 @@ import { reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { FATED_COMETS } from './fated-live';
 import { addFree, centreOf, flash, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Flash, type Free, type Sandbox } from '../starfieldplus/powers';
-import { attendTo, bodyUnder, freePlace, galaxyCameraOf, simTime, type StarState } from '../starfieldplus/sim';
+import { attendTo, bodyUnder, freePlace, galaxyCameraOf, seenPlace, simTime, type StarState } from '../starfieldplus/sim';
 import { RATIOS } from '../starfieldplus/stretch';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
 import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
@@ -307,12 +307,37 @@ function take(live: EditLive, galaxy: StarState): void {
   live.hold = holdOn(galaxy, on, live.bound.get(on));
 }
 
+/**
+ * Where a held body is DRAWN (TRUE BODIES). A loose world: `freePlace`. A sun, a hole or a sun gone dark (BODY EDITOR B6): by the
+ * very sum the picture uses, since its own small way from where its system stood is drawn up to 52 times as far: held where it is,
+ * the camera kept watch over an empty place while the sun slid out of sight.
+ */
+const drawnAt = (galaxy: StarState, body: Vec): Vec =>
+  'kind' in body && !((body as Free).kind === PLANET && (body as Free).of !== undefined) ? seenPlace(galaxy, body, { x: 0, y: 0, z: 0 }) : freePlace(galaxy, body);
+
+/**
+ * BODY EDITOR B6: a loose sun or hole is drawn at its true size, under a cell from where a visit stands (on its rails it has its
+ * cross to be seen by), so the one just edited went out of sight. The camera comes in along its own line of sight till the body is
+ * this share of the screen across; one that shows bigger already stays as it is, so what an edit does to its size is seen.
+ */
+const SEEN_SHARE = 1 / 24;
+function comeIn(live: EditLive, galaxy: StarState): void {
+  const hold = live.hold;
+  const f = live.bound.get(live.id);
+  if (!hold || hold.id !== live.id || !alive(galaxy.sb, f) || (f.kind === PLANET && f.of !== undefined)) return;
+  const away = Math.hypot(hold.dx, hold.dy, hold.dz);
+  const want = (f.r * galaxy.drawnSize * galaxy.camera.focal) / (Math.min(galaxy.w, galaxy.h) * SEEN_SHARE);
+  if (!(away > want)) return;
+  const by = want / away;
+  live.hold = { ...hold, dx: hold.dx * by, dy: hold.dy * by, dz: hold.dz * by };
+}
+
 /** The camera's place and look against free body `f` (named `id`) as it stands now, or null with no body. */
 function holdOn(galaxy: StarState, id: string, f: Free | undefined): EditLive['hold'] {
   const cam = galaxy.camera;
   if (f === undefined) return null;
   // (TRUE BODIES: against where the body is DRAWN, which the widened orbits move from where it is.)
-  const at = freePlace(galaxy, f);
+  const at = drawnAt(galaxy, f);
   return { id, dx: cam.x - at.x, dy: cam.y - at.y, dz: cam.z - at.z, yaw: cam.yaw, pitch: cam.pitch };
 }
 
@@ -342,9 +367,10 @@ export function holdCamera(live: EditLive, galaxy: StarState): void {
       // against the sun.
       const gone = live.bound.get(hold.id);
       const cam = galaxy.camera;
-      const was = gone === undefined ? null : freePlace(galaxy, gone);
+      const was = gone === undefined ? null : { ...drawnAt(galaxy, gone) };
       const at = was === null ? cam : { x: was.x + hold.dx, y: was.y + hold.dy, z: was.z + hold.dz };
-      live.hold = { id: `s${live.k}`, dx: at.x - sun.x, dy: at.y - sun.y, dz: at.z - sun.z, yaw: hold.yaw, pitch: hold.pitch };
+      const to = drawnAt(galaxy, sun);
+      live.hold = { id: `s${live.k}`, dx: at.x - to.x, dy: at.y - to.y, dz: at.z - to.z, yaw: hold.yaw, pitch: hold.pitch };
       on = sun;
     }
   }
@@ -368,6 +394,7 @@ export function followLive(live: EditLive, galaxy: StarState): void {
   const away = (extent * cam.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
   const ahead = { x: Math.sin(cam.yaw) * Math.cos(cam.pitch), y: Math.sin(cam.pitch), z: Math.cos(cam.yaw) * Math.cos(cam.pitch) };
   live.hold = { id: live.id, dx: -ahead.x * away, dy: -ahead.y * away, dz: -ahead.z * away, yaw: cam.yaw, pitch: cam.pitch };
+  comeIn(live, galaxy);
   standFrom(galaxy, f, live.hold);
 }
 
@@ -375,7 +402,7 @@ export function followLive(live: EditLive, galaxy: StarState): void {
 export function standFrom(galaxy: StarState, body: Vec, hold: { dx: number; dy: number; dz: number; yaw: number; pitch: number }): void {
   const cam = galaxy.camera;
   // (TRUE BODIES: from where a loose world is drawn: `freePlace`; a sun or anything else, its own place.)
-  const at = freePlace(galaxy, body);
+  const at = drawnAt(galaxy, body);
   cam.x = at.x + hold.dx;
   cam.y = at.y + hold.dy;
   cam.z = at.z + hold.dz;
@@ -501,6 +528,7 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
   live.version += 1;
   if (!live.taken) {
     take(live, galaxy);
+    comeIn(live, galaxy);
     lightUp(live, galaxy, before, key);
     return;
   }
@@ -528,6 +556,7 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
     f.m = pullOfBody(b);
     f.r = b.r;
     f.heat = b.heat;
+    if (kindOf(b) !== kindOf(before.bodies.find((one) => one.id === b.id) ?? b)) comeIn(live, galaxy);
     if (!MOVES.has(key) || b.id !== live.id) continue;
     if (live.k < 0) {
       f.vx = b.vx;

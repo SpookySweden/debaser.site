@@ -13,6 +13,8 @@
  *      box changes nothing; a silly number is held with a word why; the unit key changes the number only; SIZE held, a mass
  *      edit leaves the size; [ AS MADE ] puts it back and the mark goes; the card dragged past two corners stays in the window and two presses dock it; in a narrow window it
  *      fits; a sun made a HOLE and RESET. On the planet's card: every tab, one line a row, DISTANCE typed, ESC closes it;
+ *   BODY EDITOR B6: MASS dragged by the hand on the sun: it swells and is bluer, on the card and in the sky, and [ AS MADE ]
+ *      brings all of it back; the held row's keys are off; a world made of gas is a star at 26,700 EARTHS and not at 26,600.
  *   3. [ SCENES ]: a name and [ SAVE ], the scene listed; ESC shuts the row before it leaves SANDBOX; after the page is loaded
  *      afresh the scene is still there and [ LOAD ] puts the galaxy back (the label's title is inside a galaxy again);
  *      [ DELETE ] asks once more, then it is gone.
@@ -177,6 +179,96 @@ async function main() {
       if (shots !== null) await page.locator('[data-omega-inspect]').screenshot({ path: path.join(shots, `${name}.png`) });
     };
 
+    const slide = (key) => page.locator(`[data-inspect-row="${key}"] input[type="range"]`);
+    const kind = async () => (await card())?.line.split(' · ')[0] ?? 'NO CARD';
+    /** The lit cells in a box round `at` and how blue against red they are together (a hot sun is bluer). */
+    const glow = async (at, half) => {
+      const sharp = require('sharp');
+      const box = { x: Math.max(0, at.x - half), y: Math.max(0, at.y - half), width: half * 2, height: half * 2 };
+      const { data, info } = await sharp(await page.screenshot({ clip: box })).raw().toBuffer({ resolveWithObject: true });
+      let [n, red, blue] = [0, 0, 0];
+      for (let i = 0; i < data.length; i += info.channels) {
+        if (data[i] + data[i + 1] + data[i + 2] <= 150) continue;
+        n += 1;
+        red += data[i];
+        blue += data[i + 2];
+      }
+      return { n, blue: blue / Math.max(1, red) };
+    };
+
+    /** BODY EDITOR B6 on the sun's card: MASS dragged by the hand, SIZE and SURFACE following it, and home again. */
+    const theDrag = async () => {
+      // A wide window, so the docked card stands clear of the sun, and close in: from a visit's own stand a sun is a dot.
+      await page.setViewportSize({ width: 1800, height: 900 });
+      await sleep(2500);
+      const at = { x: 900, y: 450 };
+      await page.mouse.move(at.x, at.y);
+      for (let n = 0; n < Number(arg('--wheel', '14')); n += 1) {
+        await page.mouse.wheel(0, -120);
+        await sleep(200);
+      }
+      await sleep(3000);
+      assert.equal((await page.locator('[data-inspect-link]').innerText()).trim(), 'SIZE, DENSITY AND SURFACE FOLLOW MASS', "an untouched sun's line");
+      const was = { mass: num(await rowText('mass')), radius: num(await rowText('radius')), kelvin: num(await rowText('kelvin')) };
+      const sky0 = await glow(at, 200);
+      await shot('b6-sun-as-made');
+      const box = await slide('mass').boundingBox();
+      const place = Number(await slide('mass').inputValue()) / 1000;
+      // (A thumb's middle runs from half its width in to half its width short of the end: about 8 pixels.)
+      const px = (share) => box.x + 8 + share * (box.width - 16);
+      const y = box.y + box.height / 2;
+      await page.mouse.move(px(place), y);
+      await page.mouse.down();
+      const seen = [];
+      for (let n = 1; n <= 10; n += 1) {
+        await page.mouse.move(px(place + (0.111 * n) / 10), y);
+        await sleep(200);
+        seen.push(num(await rowText('mass')));
+      }
+      await page.mouse.up();
+      await sleep(600);
+      assert.ok(seen.every((m, i) => i === 0 || m >= seen[i - 1]) && new Set(seen).size >= 5, `MASS goes up all the way along the drag, live (${seen.join(', ')})`);
+      const now = { mass: num(await rowText('mass')), radius: num(await rowText('radius')), kelvin: num(await rowText('kelvin')) };
+      assert.ok(now.mass > was.mass * 2.2 && now.mass < was.mass * 4, `dragged to about three times (${was.mass} -> ${now.mass})`);
+      assert.ok(now.radius > was.radius * 1.4 && now.kelvin > was.kelvin * 1.3, `the sun swells and is hotter (${was.radius} -> ${now.radius}, ${was.kelvin} K -> ${now.kelvin} K)`);
+      await typeIn('mass', String(was.mass * 3));
+      await sleep(1200);
+      const sky1 = await glow(at, 200);
+      await shot('b6-sun-mass-x3');
+      console.log(`      the sun's place in the sky: ${sky0.n} lit cells, ${sky1.n} at three times the mass; blue against red ${sky0.blue.toFixed(2)} -> ${sky1.blue.toFixed(2)}`);
+      assert.ok(sky1.n > sky0.n * 1.15 && sky1.blue > sky0.blue * 1.05, 'and it can be seen to: bigger and bluer in the sky');
+      await asMade('mass');
+      await until(async () => (await marks()) === 0, '[ AS MADE ] on MASS puts SIZE and SURFACE back with it');
+      console.log(`  ok  MASS dragged on a sun: ${was.mass} -> ${now.mass} SUNS, SIZE ${was.radius} -> ${now.radius}, ${was.kelvin} -> ${now.kelvin} K; [ AS MADE ] puts all three back`);
+    };
+
+    /** BODY EDITOR B6 on a world's card: of gas, over 0.08 suns and back. */
+    const theStar = async () => {
+      const id = (await card()).id;
+      await page.locator('[data-inspect-row="type"] button', { hasText: '[ GAS ]' }).click();
+      await until(async () => /^GAS/.test(await kind()), 'made of gas');
+      const unit = async () => (await page.locator('[data-inspect-row="mass"] [data-inspect-unit]').innerText()).trim();
+      assert.equal(await unit(), 'EARTHS', 'in EARTHS');
+      await typeIn('mass', '26600');
+      await until(async () => (await rowText('mass')) === '26,600', `26,600 EARTHS (${await rowText('mass')})`);
+      assert.match(await kind(), /^GAS/, 'just under the line: gas');
+      await sleep(1000);
+      await shot('b6-gas-just-before');
+      await typeIn('mass', '26700');
+      await until(async () => /^STAR/.test(await kind()), `just over it: a star (${await kind()})`);
+      await shot('b6-star-just-after');
+      assert.deepEqual([(await card()).id, await rowText('mass'), await unit()], [id, '26,700', 'EARTHS'], 'the same card, the MASS reading on in the same unit');
+      await oneLine("the star's card");
+      await sleep(2500);
+      await shot('b6-star-later');
+      await typeIn('mass', '26000');
+      await until(async () => /^GAS/.test(await kind()), 'back under it: dark again');
+      console.log(`  ok  ${id} of gas burns at 26,700 EARTHS and is dark at 26,600 and 26,000, its card open throughout`);
+      await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
+      await until(async () => (await marks()) === 0 && !/LOOSE/.test((await card()).line), 'RESET: as made, on its rails');
+      await sleep(1500);
+    };
+
     /** BODY EDITOR B5 on the sun's card. */
     const theCard = async () => {
       await oneLine("the sun's card");
@@ -199,6 +291,11 @@ async function main() {
       await typeIn('mass', '*2');
       await until(async () => near(num(await rowText('mass')), 2 * num(m0)), 'MASS doubled with SIZE held');
       assert.equal(await rowText('radius'), r0, 'SIZE held: the sun stays its size');
+      const held = page.locator('[data-inspect-row="radius"]');
+      assert.equal(await held.locator('button[data-inspect-number]').count(), 0, "the held row's number can't be typed");
+      assert.ok((await held.locator('button', { hasText: '[ + ]' }).isDisabled()) && (await slide('radius').isDisabled()), 'nor slid, nor stepped');
+      assert.equal((await hold('radius').innerText()).trim(), '[ HELD ]', 'it says HELD');
+      await picture('sun-card-size-held');
       await asMade('mass');
       await until(async () => (await rowText('mass')) === m0, 'back again');
       await hold('density').click();
@@ -386,7 +483,12 @@ async function main() {
     await shot('card-sun-heavier');
     console.log(`  ok  the sun's card: ${sun.rows.length} rows, ${suns}`);
     await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
-    await sleep(800);
+    // (RESET flies back to the system: the sky is still again after about five seconds.)
+    await sleep(6500);
+    await theDrag();
+    await page.setViewportSize({ width: W, height: H });
+    await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
+    await sleep(6500);
     await theCard();
     await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
     await sleep(1500);
@@ -420,6 +522,7 @@ async function main() {
     await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
     await sleep(1000);
     await theTabs();
+    await theStar();
     await shot('card-world');
     // ESC with the keyboard in the card closes the card, and only the card.
     await page.locator('[data-inspect-tab="body"]').focus();

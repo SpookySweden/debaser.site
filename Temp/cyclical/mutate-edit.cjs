@@ -108,6 +108,8 @@ const PLANTS = [
   { file: 'live', name: 'B6: a flash each time over the line', from: '  if (last !== undefined && galaxy.sb.flashes.includes(last)) return;\n', to: '  void last;\n' },
   { file: 'live', name: 'B6: no flash', from: '  flash(galaxy.sb, f, LIT_FLASH, f.heat);\n', to: '' },
   { file: 'live', name: "B6: a starved sun pulling as a planet's weight", from: 'kindOf(b) !== PLANET || plainScale(b) ? b.m', to: 'kindOf(b) !== PLANET ? b.m' },
+  { file: 'live', name: 'B6: the camera held where a loose sun is, not where it is drawn', from: '(body as Free).of !== undefined) ? seenPlace(galaxy, body, { x: 0, y: 0, z: 0 }) :', to: '(body as Free).of !== undefined) ? body :' },
+  { file: 'live', name: 'B6: a loose sun left under a cell', from: '  if (!(away > want)) return;\n', to: '  if (away > 0) return;\n' },
   { file: 'card', name: 'B6: the held row drawn with its keys on', from: '  const locked = row.locked !== undefined;', to: '  const locked = false;' },
   { file: 'card', name: 'B6: no line saying what moves together', from: "card.link !== undefined && <span", to: "card.link === '' && <span" },
 ];

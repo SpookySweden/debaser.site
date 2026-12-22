@@ -1843,7 +1843,9 @@ const rolledOut = (state, values, env, most = 80) => {
   const planetsGone = planets.reduce((sum, f) => (f.alive ? sum : sum + otherM[others.indexOf(f)]), 0);
   ok(kept >= 1 && worst < 3 && sun.m - sunM1 <= merged + 1e-9 * sun.m && sun.m - sunM1 >= planetsGone - 1e-9 * sun.m, `three seconds on, its planets still go round the heavier sun (${kept} of ${planets.length}, farthest ${worst.toFixed(2)} x where it started; the rest merged into it: the sun ${sunM1.toFixed(4)} -> ${sun.m.toFixed(4)})`);
   const cam = galaxy.camera;
-  const held = Math.hypot(cam.x - sun.x - live.hold.dx, cam.y - sun.y - live.hold.dy, cam.z - sun.z - live.hold.dz);
+  // (BODY EDITOR B6: held on where the sun is DRAWN, which its system's ruler moves from where it is: `seenPlace`.)
+  const sunShown = ST.seenPlace(galaxy, sun, { x: 0, y: 0, z: 0 });
+  const held = Math.hypot(cam.x - sunShown.x - live.hold.dx, cam.y - sunShown.y - live.hold.dy, cam.z - sunShown.z - live.hold.dz);
   ok(galaxy.visit === null && held < 1e-9 && live.hold.id === `s${k}`, 'the visit is left (the system GONE) but the camera stays with the sun, the system in view');
   // BODY EDITOR F4: the card reads the sky back. A planet (not the one pressed below) put inside the sun merges into it; the
   // sun's card then reads the sky's mass, and a heat edit leaves that mass as it is (it put the card's old mass back).
