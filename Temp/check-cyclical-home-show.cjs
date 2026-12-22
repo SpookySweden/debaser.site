@@ -34,7 +34,7 @@ const PLANTS = [
   ["the lights put by the followed sun's ruler, not the galaxy's", 'home-show-sky.ts', ['const camera = galaxyCameraOf(galaxy, CAMERA);', 'const camera = galaxy.camera;']],
   ['stirring drawn as green', 'home-show-sky.ts', ['!life ? LIGHTS.entropy : sun.green > 0 ? LIGHTS.green : LIGHTS.stirring;', '!life ? LIGHTS.entropy : LIGHTS.green;']],
   ['lights that do not shrink with the galaxy', 'home-show-sky.ts', ['Math.min(kind.most, Math.max(kind.least, (kind.size * camera.focal) / WHERE.depth))', 'kind.most']],
-  ['the glow with no edge', 'home-show-sky.ts', ['const a = u > 0 ? light * u * u : 0;', 'const a = light;']],
+  ['the glow with no edge', 'home-show-sky.ts', ['const a = u > 0 ? light * u : 0;', 'const a = light;']],
   ['glows that pile up where suns crowd', 'home-show-sky.ts', ['if (a > GLOW.strength[i]) {\n        if (GLOW.strength[i] === 0) GLOW.cells[GLOW.count++] = i;\n        GLOW.strength[i] = a;', 'if (a > 0) {\n        if (GLOW.strength[i] === 0) GLOW.cells[GLOW.count++] = i;\n        GLOW.strength[i] += a;']],
   ["a light that outshines the suns", 'home-show-sky.ts', ['part * (1 - SPARE * bright)', 'part']],
   ['a light on empty sky mixed from black', 'home-show-sky.ts', ['was === 0 ? ground : was', 'was']],

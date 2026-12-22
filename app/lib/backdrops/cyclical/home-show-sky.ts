@@ -103,7 +103,7 @@ function addGlow(w: number, h: number, sx: number, sy: number, reach: number, in
   for (let y = Math.max(0, cy - r); y <= Math.min(h - 1, cy + r); y += 1) {
     for (let x = Math.max(0, cx - r); x <= Math.min(w - 1, cx + r); x += 1) {
       const u = 1 - ((x - cx) * (x - cx) + (y - cy) * (y - cy)) / (reach * reach);
-      const a = u > 0 ? light * u * u : 0;
+      const a = u > 0 ? light * u : 0;
       const i = y * w + x;
       if (a > GLOW.strength[i]) {
         if (GLOW.strength[i] === 0) GLOW.cells[GLOW.count++] = i;
