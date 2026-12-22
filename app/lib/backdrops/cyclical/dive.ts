@@ -1131,6 +1131,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   farSky.list = skyShown(state);
   farSky.hour = shareNow(state.cosmos, values);
   try {
+    cyclicalEngine.render(cosmos, values, pixels, palette, env);
     starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
   } finally {
     farSky.list = null;
