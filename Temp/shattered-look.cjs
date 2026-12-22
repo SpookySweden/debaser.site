@@ -16,6 +16,7 @@ fs.writeFileSync(K, k);
 let t = fs.readFileSync('scripts/drive-crash-marks.cjs', 'utf8').replace(/\r\n/g, '\n');
 // (HOME is not on the screen in every cycle: a spiral does as well.)
 t = t.replaceAll(".find('home');", ".find(copyOfCosmos().find('home') === null ? 'spiral' : 'home');").replace("function copyOfCosmos() {", 'function copyOfCosmos() {');
+t = t.replace("JSON.stringify(await label()));\n    await sleep(3000);", 'JSON.stringify(await label()));');
 const from = t.indexOf("    // In further, over the galaxy's middle, until a system fills the view.");
 const to = t.indexOf('  } finally {', from);
 if (from < 0 || to < 0) throw new Error('the scene');
@@ -25,15 +26,16 @@ t = `${t.slice(0, from)}
   const FRAMES = path.join('Temp', 'browse', 'shattered');
   fs.mkdirSync(FRAMES, { recursive: true });
   const WINDOW = '#WIN#';
-  await page.evaluate(() => document.documentElement.removeAttribute('data-site-hidden'));
   for (const worker of page.workers()) await worker.evaluate(() => { globalThis.__debaserDriveSeen = {}; }).catch(() => {});
   const sky = async (key) => { await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur()); await page.keyboard.press(key); };
   const knob = async (id, wait) => {
     if ((await page.locator(WINDOW).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
     await page.locator(WINDOW).waitFor({ timeout: 30000 });
-    await page.locator(WINDOW + ' [data-backdrop-knob="' + id + '"]').click();
+    // (Pressed without the mouse: moved off the galaxy, it lets the view slip out.)
+    await page.evaluate((q) => document.querySelector(q).click(), WINDOW + ' [data-backdrop-knob="' + id + '"]');
     await sleep(wait);
-    await page.keyboard.press('Escape');
+    // (Its own key, not ESC: with the window's focus lost, ESC climbs out of the galaxy instead.)
+    await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
     await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 10000 });
     await sleep(300);
   };
@@ -48,9 +50,29 @@ t = `${t.slice(0, from)}
   const frame = async (name) => {
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
     await sleep(150);
+    if (/^(nearest|next)/.test(name)) console.log('      ' + name + ': ' + (await scale()));
     await page.screenshot({ path: path.join(FRAMES, name + '.jpg'), type: 'jpeg', quality: 80 });
     await page.evaluate(() => document.documentElement.removeAttribute('data-site-hidden'));
   };
+  // (The view can slip back out to the cosmos within seconds of coming in: then in again, over the same galaxy, till it holds.)
+  let held = 0;
+  for (let n = 0; n < 60 && held < 5; n += 1) {
+    if ((await scale()) === 'COSMOS') {
+      held = 0;
+      cosmos.still();
+      await point(home.where());
+      await page.mouse.wheel(0, -100);
+      await sleep(1800);
+    } else held += 1;
+    await sleep(700);
+    if (n % 5 === 0 || held === 5) console.log('      ' + n + ': ' + (await scale()));
+  }
+  if (held < 5) throw new Error('slipped out of the galaxy');
+  for (let n = 0; n < 16; n += 1) { await page.mouse.wheel(0, -100); await sleep(350); }
+  await sleep(2500);
+  console.log('      deeper: ' + JSON.stringify(await label()).slice(0, 200));
+  // (Only now the site's windows back: with them up the pointer is over a page, not the sky.)
+  await page.evaluate(() => document.documentElement.removeAttribute('data-site-hidden'));
   let now = null;
   for (let n = 0; n < 5 && now?.kind !== 'shattered'; n += 1) {
     await knob('nearest', 6000); await frame('nearest-' + n); await knob('next', 9000);
@@ -60,6 +82,18 @@ t = `${t.slice(0, from)}
     console.log('      at', JSON.stringify({ system: now?.system, planet: now?.planet, kind: now?.kind, day: now?.day }));
   }
   assert.equal(now?.kind, 'shattered', 'a SHATTERED world is followed');
+  // (Early in a galaxy's life its suns are not lit and nothing is drawn: a flight then proves nothing. So the world must be on the screen first, and in every picture near it.)
+  const sharp = require('sharp');
+  const drawn = async () => {
+    const { data } = await sharp(await page.screenshot({ clip: { x: 0, y: 300, width: 900, height: 500 } })).resize(90, 50, { kernel: 'nearest' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const seenInks = new Set();
+    for (let n = 0; n < data.length; n += 3) seenInks.add((data[n] >> 4) * 256 + (data[n + 1] >> 4) * 16 + (data[n + 2] >> 4));
+    return seenInks.size;
+  };
+  let inks = 0;
+  for (let n = 0; n < 60 && inks < 25; n += 1) { await sleep(5000); inks = await drawn(); }
+  console.log('      the world is on the screen: ' + inks + ' inks');
+  assert.ok(inks >= 25, 'the world is drawn before the flight begins');
   for (const side of ['day', 'night']) {
     let turns = 0;
     for (; turns < 90 && !(side === 'day' ? (now.day ?? 1) > 0.6 : (now.day ?? 1) < -0.45); turns += 1) { await sky('ArrowLeft'); await sleep(220); now = await seen(); }
@@ -73,6 +107,7 @@ t = `${t.slice(0, from)}
     await sleep(4000);
     now = await seen();
     await keep('down');
+    console.log('      on the ground, inks: ' + (await drawn()));
     assert.ok(now.away !== null && now.away < 1.006, side + ': down on the ground (' + now.away + ')');
     for (let n = 0; n < 70 && now.away !== null; n += 1) { await sky('-'); await sleep(900); now = await seen(); if (n % 3 === 0 || now.away === null || now.away > 1.6) await keep('up'); }
     await sleep(2000);
@@ -83,7 +118,7 @@ t = `${t.slice(0, from)}
   assert.deepEqual(errors, [], 'no page errors');
   pass('no page error');
 ${t.slice(to)}`;
-t = t.replace('let SHARE = 0.3;', 'let SHARE = Number(process.env.SHARE ?? 0.2);').replace('8 * 60_000).unref()', '20 * 60_000).unref()').replace('#WIN#', () => /^const WINDOW = '(.*)';$/m.exec(fs.readFileSync('scripts/drive-starfieldplus.cjs', 'utf8').replace(/\r/g, ''))[1]);
+t = t.replaceAll('C.cycleAt(Date.now(), 60).n + 1', `${Number(process.env.CYCLE ?? 426)}`).replace('let SHARE = 0.3;', 'let SHARE = Number(process.env.SHARE ?? 0.2);').replace('8 * 60_000).unref()', '20 * 60_000).unref()').replace('#WIN#', () => /^const WINDOW = '(.*)';$/m.exec(fs.readFileSync('scripts/drive-starfieldplus.cjs', 'utf8').replace(/\r/g, ''))[1]);
 if (process.env.CHROME) t = t.replace('executablePath: findChrome()', `executablePath: '${process.env.CHROME}'`).replace("'--no-first-run',", "'--no-first-run', '--no-sandbox',");
 fs.writeFileSync('scripts/drive-shattered-look.cjs', t);
 const r = spawnSync(process.execPath, ['Temp/run-mock-drive.cjs', 'scripts/drive-shattered-look.cjs'], { stdio: 'inherit' });
