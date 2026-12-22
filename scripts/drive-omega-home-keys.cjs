@@ -92,6 +92,7 @@ function overhear() {
 
 const errors = [];
 
+/** One go. False when the wheel's roll did not reach HOME (its dot moves, and a machine drawing in software can miss it). */
 async function drive(browser) {
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 0.8 });
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
@@ -187,7 +188,12 @@ async function drive(browser) {
     await until(() => !(document.querySelector('[data-cyclical-title]')?.textContent ?? '').endsWith('COSMOS'), null, 2500);
   }
   await page.mouse.move(WIDE / 2, 8);
-  say(await until(() => document.querySelector('[data-home-arrival]') !== null, null, 15000), `in HOME, at ${await scale()} scale`);
+  if (!(await until(() => document.querySelector('[data-home-arrival]') !== null, null, 15000))) {
+    console.log(`       the roll ended at ${await scale()} scale, not in HOME`);
+    await context.close();
+    return false;
+  }
+  say(true, `in HOME, at ${await scale()} scale`);
   await sleep(3000);
   const plain = await look('1-home-before');
 
@@ -255,6 +261,7 @@ async function drive(browser) {
   say(after.green < now.green / 2, `TIMELINE: the sky is as it was (${after.green} green pixels; ${now.green} with LIFE)`);
   say(errors.length === 0, `no errors on the page${errors.length > 0 ? `: ${errors.join(' | ')}` : ''}`);
   await context.close();
+  return true;
 }
 
 /** One look at 390 wide: nothing scrolls sideways (the panel is not shown under 640). */
@@ -274,7 +281,9 @@ async function narrow(browser) {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run', '--hide-scrollbars'] });
   try {
     try {
-      await drive(browser);
+      let arrived = false;
+      for (let go = 1; go <= 3 && !arrived; go += 1) arrived = await drive(browser);
+      if (!arrived) say(false, 'the wheel did not reach HOME in three goes');
     } catch (error) {
       say(false, `stopped: ${error && error.message ? error.message : error}`);
     }
