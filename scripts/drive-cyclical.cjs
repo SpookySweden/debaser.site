@@ -32,7 +32,7 @@
  *      round a sun); FIND, FOLLOW, DESCENT into the air by STARFIELDPLUS's own keys in OMEGA's window; ESC up, out of the
  *      visit, out onto the web; in again (frames through the hand-over) and out with -. Push 3: the corner label's title
  *      names the scale (GALAXY; SYSTEM until the planet followed is reached, then PLANET; COSMOS) and a galaxy not home its own stage. Runs before step 9; `--dive-only`
- *      stops after it.
+ *      stops after it, `--cycles-on 2` (3...) dives in a later cycle than the next: another hour's web, now.
  * `--clock-only`: steps 6 (a whole cycle on a fast clock) and 5 (390 wide) alone.
  * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
  * STARFIELDPLUS-4 lands at push 3. Without it the drive says so and stops.
@@ -308,7 +308,7 @@ async function browserDrive(base) {
       // visit, ESC out of the galaxy onto the web; in again with = (the hand-over's frames counted) and out with -. What is
       // drawn, dot for dot, and the same dot in and out are Temp/check-cyclical-dive.cjs's; here: the page and its thread do it.
       // On a moment with the web well formed: the next cycle, a little after the middle of DARK MATTER's stretch.
-      const webbed = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1.3) * 60 * 60_000;
+      const webbed = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + Number(arg('--cycles-on', '1')) + 0.3) * 60 * 60_000;
       const { context, page, errors } = await open(browser, { at: webbed });
       const SETTINGS = '[data-dock-window="aquarium"]';
       const sheet = async () => {
@@ -365,6 +365,9 @@ async function browserDrive(base) {
           window.__scales = { seen, stop: () => clearInterval(timer) };
         });
         await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
+        await sleep(1000);
+        // (Nothing to follow here: no flight set off, so there is no arrival to wait for.)
+        if (!/, PLANET \d/.test(await page.locator(`${SETTINGS} [data-backdrop-meters]`).innerText())) return false;
         await page.waitForFunction(() => window.__scales.seen.at(-1).word === 'PLANET', null, { timeout: (LONGEST + 2) * 1000 }).catch(() => {});
         // (And it stays: no other word after it.)
         await sleep(1000);
@@ -373,6 +376,19 @@ async function browserDrive(base) {
         console.log(`      the title from FOLLOW on: ${said}`);
         assert.ok(seen.at(-1).word === 'PLANET', `the title says PLANET once the planet is reached, within the longest flight (${LONGEST} s) and 2 s (${said})`);
         assert.ok(seen.length === 2 && seen[0].word === 'SYSTEM' && seen[1].s >= SHORTEST, `until it is reached the title says SYSTEM, and no flight is shorter than ${SHORTEST} s (${said})`);
+        return true;
+      };
+      // FIND (NEAREST), then FOLLOW. The nearest sun can be a dead one, whose worlds FOLLOW passes over, by the hour: then NEXT, the
+      // tour, which goes to suns with worlds, and FOLLOW there.
+      const findAndFollow = async () => {
+        await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
+        await sleep(10_000);
+        let toured = 0;
+        for (; !(await followed()) && toured < 4; toured += 1) {
+          await page.locator(`${SETTINGS} [data-backdrop-knob="next"]`).click();
+          await sleep(10_000);
+        }
+        if (toured > 0) console.log(`      no world to follow at the nearest sun: ${toured} on by NEXT`);
       };
       const rulers = [];
       const STAGE_LINE = /^THIS GALAXY · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED)( · [0-9.,]+ (BILLION |MILLION )?YEARS IN)?$/;
@@ -424,9 +440,7 @@ async function browserDrive(base) {
       assert.ok(rulers[0][1].at === 0 && rulers[0][1].band === 'GALAXY' && rulers[1][1].band === 'GALAXY', 'M2: in the cosmos and at the galaxy\'s far end the marker is at GALAXY');
       if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-dive-galaxy.png') });
       await sheet();
-      await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
-      await sleep(10_000);
-      await followed();
+      await findAndFollow();
       await shut();
       at = await meter();
       const planet = (at.match(/AT .*?, PLANET \d+/) ?? [null])[0];
@@ -523,9 +537,7 @@ async function browserDrive(base) {
       if (keepShots) {
         await bare('cyclical-dive-galaxy-2');
         await sheet();
-        await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
-        await sleep(10_000);
-        await followed();
+        await findAndFollow();
         await shut();
         await bare('cyclical-dive-skyline-bare');
         for (let n = 0; n < 24; n += 1) {
