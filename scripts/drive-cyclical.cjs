@@ -33,6 +33,7 @@
  *      visit, out onto the web; in again (frames through the hand-over) and out with -. Push 3: the corner label's title
  *      names the scale (GALAXY, PLANET, COSMOS) and a galaxy not home its own stage. Runs before step 9; `--dive-only`
  *      stops after it.
+ * `--clock-only`: steps 6 (a whole cycle on a fast clock) and 5 (390 wide) alone.
  * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
  * STARFIELDPLUS-4 lands at push 3. Without it the drive says so and stops.
  *
@@ -119,6 +120,8 @@ async function browserDrive(base) {
   const SHOTS = path.join(ROOT, 'Temp', 'browse', 'cyclical');
   fs.mkdirSync(SHOTS, { recursive: true });
   const keepShots = process.argv.includes('--shots');
+  // The fast clock (step 6) and 390 wide (step 5) alone, so the other steps can run beside them.
+  const clockOnly = process.argv.includes('--clock-only');
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
   let passed = 0;
   const pass = (what) => {
@@ -256,7 +259,7 @@ async function browserDrive(base) {
   console.log(`BROWSER DRIVE on ${base}`);
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
   try {
-    {
+    if (!clockOnly) {
       const { context, page, errors } = await open(browser);
       const chosen = await page.evaluate(() => localStorage.getItem('debaser.site.backdrop.v3'));
       const offered = await page.evaluate(() => document.querySelector('.backdrop-canvas') !== null);
@@ -297,7 +300,7 @@ async function browserDrive(base) {
       assert.deepEqual(errors, [], 'no page errors');
       await context.close();
     }
-    if (!process.argv.includes('--sandbox-only')) {
+    if (!clockOnly && !process.argv.includes('--sandbox-only')) {
       // 10. (SPEC-starfield-3 push 2a) THE DIVE: the = key down to the cosmos's deepest zoom and once more dives into the dot in
       // the middle: a galaxy, round a sun at the far end of the PULL-BACK, and from there STARFIELDPLUS's own keys in OMEGA's
       // window: FIND (NEAREST), FOLLOW, the = key on into the planet's air (DESCENT); then ESC up to SKYLINE, ESC out of the
@@ -510,7 +513,7 @@ async function browserDrive(base) {
       pass(`THE DIVE: into a galaxy at ${sun}${tries > 0 ? ` (${14 + tries} presses of =)` : ''}; FIND then FOLLOW (${planet}); DESCENT into its air; ESC to SKYLINE, out of the visit, out onto the web; in again (${handover.fps.toFixed(1)} frames a second through the hand-over) and out with -; another dot, another galaxy (round ${other}); the label names the scale (GALAXY, PLANET, COSMOS) and the galaxy's own stage (${galaxyLines.filter((line) => line !== null).join(' | ')})`);
       if (process.argv.includes('--dive-only')) return;
     }
-    {
+    if (!clockOnly) {
       // 9. SANDBOX (SPEC-starfield-3 push 1): the settings window's [ SANDBOX ] key puts the windows away and the strip along
       // the bottom (the corner label stays, the dock's row goes; every phase's words whole); the strip's keys; WATCH THE CYCLE stopped by a touch; the hover
       // label after half a second still, gone on a move; ESC puts the tool back to LOOK first, then leaves, the windows back;
@@ -698,7 +701,7 @@ async function browserDrive(base) {
       pass(`AUTO's ladder: six times slower, DETAIL stepped down to ${detail === 2 ? 'MEDIUM' : 'LOW'}`);
       if (process.argv.includes('--sandbox-only')) return;
     }
-    {
+    if (!clockOnly) {
       // 7. PARALLEL 4 (push 4): four sibling universes side by side, spread through the cycle, on one budget: the screen shows
       // the engine's own picture of them, the frames hold, and the readout gives the title once and a line at each pane.
       const knobs = { parallel: '4' };
@@ -729,7 +732,7 @@ async function browserDrive(base) {
       pass(`PARALLEL 4: four panes drawn (${seen.count} squares lit), the label naming the main timeline and a line at each other pane, ${four.fps.toFixed(1)} frames a second`);
       await context.close();
     }
-    {
+    if (!clockOnly) {
       // 8. The corner label (push 4b; Luke: "3b", a small label above the windows). Over the board window and on top of it,
       // clicks through to the window under it, clear of the music bar, the dock row and FULLSCREEN, under the layer-99 things
       // mounted after it (the dock row here; the floating video is the same layer, mounted after it too), gone with READOUT
@@ -837,13 +840,13 @@ async function browserDrive(base) {
       await off.context.close();
       pass(`the corner label: three lines at ${px(place.label)}, on top of the board window, clicks through to it, clear of the music bar, the dock row and FULLSCREEN, under the dock row's layer; READOUT OFF hides it`);
     }
-    {
+    if (!clockOnly) {
       const { context, page } = await open(browser, { backdrop: 'tile' });
       const tile = await cost(page);
       console.log(`      TILE: ${tile.fps.toFixed(1)} frames a second; main thread busy ${tile.busy.toFixed(0)} ms a second (the page's own, to set CYCLICAL OMEGA's against)`);
       await context.close();
     }
-    {
+    if (!clockOnly) {
       // 4. Reduced motion: the still frame, drawn on the page.
       const { context, page, errors } = await open(browser, { motion: 'reduce' });
       const still = await whole(page, 'cyclical-still');
