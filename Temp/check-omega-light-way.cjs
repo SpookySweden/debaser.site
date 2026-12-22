@@ -31,6 +31,7 @@ const PLANTS = {
   'words on the pointer': ['if (at !== null) taken.push(', 'if (false) taken.push('],
   'words on a black hole': ['const holes = holesShown(state, env);', 'const holes = [];'],
   'under the corner\'s label': ['label: 190', 'label: 60'],
+  'gone while it is hidden': ['&& !within(label, x, y)', ''],
   'words small': ['WORDS.tall / (LETTER.h * cell)', '1 / (LETTER.h * cell)'],
 };
 const plantAt = process.argv.indexOf('--plant');
@@ -250,6 +251,22 @@ for (const minute of [15.5, 18, 30, 40, 45.25, 50]) {
     holds(`minute ${minute}, slid ${k * 45} degrees`, state, newEnv(), to, saidOf(cosmos, to));
   }
   // There: the line has gone.
+  S.centreOnDot(cosmos, target, S.ZOOM.most);
+  // Hidden there under the corner's label (and in SANDBOX under its strip) it is not seen: the line stands.
+  const hidden = (x, y) => {
+    const cam = S.camForDot(cosmos, target, S.ZOOM.most, x, y, newEnv());
+    cosmos.root.cam = { ...cam };
+    cosmos.root.camTo = { ...cam };
+    return !lit.some(({ i }) => i !== target && shows(cosmos, i) && inView(cosmos, i));
+  };
+  if (hidden(60, h - 30)) claim(3, marks(state, newEnv()).line.length >= 12, `minute ${minute}: that galaxy under the corner's label, the line stands`);
+  if (hidden(w / 2, h - 20)) {
+    claim(3, marks(state, newEnv()).line.length === 0, `minute ${minute}: at the foot of the sky, the line is gone`);
+    const { sandbox } = cosmos.root;
+    cosmos.root.sandbox = { ...sandbox, on: true };
+    claim(3, marks(state, newEnv({ solids: [] })).line.length >= 12, `minute ${minute}: there in SANDBOX, under its strip, the line stands`);
+    cosmos.root.sandbox = sandbox;
+  }
   S.centreOnDot(cosmos, target, S.ZOOM.most);
   claim(3, marks(state, newEnv()).line.length === 0, `minute ${minute}: arrived at the galaxy it pointed to, the line is gone`);
 }

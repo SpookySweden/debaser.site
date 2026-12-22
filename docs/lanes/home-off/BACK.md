@@ -9,13 +9,31 @@ changing anything: `NEXT_PUBLIC_OMEGA_HOME=on` before the dev server, a check or
 |---|---|
 | `galaxies.ts` `isHomePatch` | a few patches in the universe's middle all hold the one HOME galaxy (seed 1998); off, never |
 | `places.ts` `placesOf` | the same patches marked `home`: a spiral always, and no knot's giant is seated there |
-| `map-marks.ts` `drawMapMarks` | its two rings, its word, the line at the screen's edge toward it (a visited galaxy's ticks go on) |
+| `map-marks.ts` `drawMapMarks` | its two rings, its word, the line at the screen's edge toward it (a visited galaxy's ticks go on). Off, that line is `light-way.ts`'s instead (below) |
 | `sim.ts` `whereReadings` | the readings behind `HOME IN VIEW` and `HOME 12 BILLION LY` |
 | `sim.ts` `openCam` | OMEGA opens, and ESC goes back to, the view resting on HOME; off, the whole web |
 | `map-key.ts` | the KEY's HOME line |
 | `readout.ts` `wayIn` | off only: the corner's line on how to go into a galaxy |
 | `dive.ts` `sceneIn`, `SceneShelf.tsx` | off only: a scene saved inside HOME opens on the whole web, and says so |
 | `CyclicalReadout.tsx` | the HOME panel (`HomeArrival.tsx`): TIMELINE, ENTROPY, LIFE, LINES, PICK ONE |
+
+## The edge line while HOME is off: the way to the light (`light-way.ts`)
+HOME's line was the only thing that told somebody lost in a void where to go, so with HOME off it points at **the nearest lit
+galaxy**, with its kind and how far it is beside it in big letters (`SPIRAL GALAXY` / `2.6 BILLION LY`; 40 pixels tall at GRID 4,
+never under 24). Before any galaxy is lit (to minute 15) it points at the nearest thread (`NEAREST THREAD`).
+- **It stands while nothing lit is on the screen, and goes when something is.** One hidden under the corner's label or SANDBOX's strip
+  doesn't count as on the screen. A thread is dim, so its line stays until the thread is well in.
+- **Its words are never over** the middle of the screen, the pointer and what the hover says, a black hole, the ruler, the label, the
+  bars. Where no such place is left (a tiny window) the line stands alone.
+- Galaxies the view has already gone by on its way down (`lift.ts`) are not counted: they are not drawn, so nothing would be there.
+- At POINT B every galaxy has been taken: no line.
+- Pictures: `9-rolled-in-on-a-void.png`, `10-a-lit-galaxy-in-view.png`.
+
+**When HOME comes back** the switch gives the edge to HOME's line again and this one sleeps (`map-marks.ts`, the line `if (!HOME.on)`).
+Decide then whether both are wanted: HOME may be dark or far, and this one helps either way. HOME's line has no words and 1-cell dots; this
+one's are easier to read. The room it leaves for the page's own label, ruler and strip is written as numbers (`CLEAR`): if one of those
+grows, the drive says so. Held by `Temp/check-omega-light-way.cjs` (`--plants` breaks it eleven ways) and
+`scripts/drive-omega-light-way.cjs`.
 
 ## What sleeps because no galaxy has HOME's seed (nothing to switch)
 - `dive.ts`: its one age, its own dot's (`lifeDotOf`, `sim.ts`; until RED GLOW, the same day, it was always alive), its five odd suns

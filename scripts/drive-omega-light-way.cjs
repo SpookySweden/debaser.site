@@ -188,19 +188,23 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   // Followed: the arrow keys, the way it points.
   let now = lost;
   let pressed = 0;
-  const seen = [];
+  let last = [];
+  const press = async (key) => { await page.keyboard.press(key); last.push(key); };
   while (now.line > 0 && pressed < 400) {
+    last = [];
     const [ux, uy] = [Math.cos(now.bearing), Math.sin(now.bearing)];
     const [across, down] = [Math.round(Math.abs(ux) * 6), Math.round(Math.abs(uy) * 6)];
     for (let k = 0; k < Math.max(across, down); k += 1) {
-      if (k < across) await page.keyboard.press(ux > 0 ? 'ArrowRight' : 'ArrowLeft');
-      if (k < down) await page.keyboard.press(uy > 0 ? 'ArrowDown' : 'ArrowUp');
+      if (k < across) await press(ux > 0 ? 'ArrowRight' : 'ArrowLeft');
+      if (k < down) await press(uy > 0 ? 'ArrowDown' : 'ArrowUp');
     }
     pressed += across + down;
     await sleep(700);
     now = await look();
-    seen.push(now.line);
   }
+  // (A little farther on, so that it stands clear of the edge for the picture.)
+  for (const key of last.slice(0, 4)) await page.keyboard.press(key);
+  await sleep(900);
   const there = await look('a-lit-galaxy-in-view.png');
   say(there.line === 0 && there.words === 0, `followed for ${pressed} presses of the arrow keys, the line is gone (${there.line}, ${there.words})`);
   say(errors.length === 0, `no errors on the page ${errors.slice(0, 2).join(' / ')}`);

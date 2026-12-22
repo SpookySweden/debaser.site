@@ -44,8 +44,8 @@ const meet = (a: Rect, b: Rect): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 <
 const within = (r: Rect, x: number, y: number): boolean => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1;
 
 /**
- * The galaxy to point at (its dot, how far off on the web), or null while a lit one is on the screen (in `open`, not under the corner's
- * `label`), or none is left. Before any is lit, a thread's: dim things, so it is pointed at until it is well in (in `room`).
+ * The galaxy to point at (its dot, how far off on the web), or null while a lit one is on the screen (in `open`, the sky clear of the bars and
+ * SANDBOX's strip, and not under the corner's `label`), or none is left. Before any is lit, a thread's: dim things, so it is pointed at until it is well in (in `room`).
  */
 export function wayTo(state: CyclicalState, env: EngineEnv, open: Rect, room: Rect, label: Rect): { dot: number; lit: boolean; dx: number; dy: number } | null {
   const { cycle, rails } = state;
@@ -108,6 +108,8 @@ export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): Li
     y1: open.y1 - Math.min(third, cells(sandbox ? CLEAR.strip : CLEAR.label)),
   };
   const label = sandbox ? { x0: 0, y0: 0, x1: cells(CLEAR.wide), y1: room.y0 } : { x0: 0, y0: room.y1, x1: cells(CLEAR.wide), y1: h };
+  // (Under SANDBOX's strip nothing is seen.)
+  if (sandbox) open.y1 = room.y1;
   const to = wayTo(state, env, open, room, label);
   if (to === null) return null;
   const far = Math.hypot(to.dx, to.dy) || 1;
