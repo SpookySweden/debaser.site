@@ -1395,7 +1395,12 @@ function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, 
     const layer = looking();
     if (layer !== null) {
       const shine = (0.35 + 0.65 * tone) * flicker * light * veilAt(x, y, Math.hypot(right, up, ahead));
-      if (shine > 0.25) pixels[y * w + x] = mix(pixels[y * w + x] === 0 ? look.ground : pixels[y * w + x], newbornInk(layer, look.palette, tone), shine);
+      if (shine <= 0.2) continue;
+      const star = newbornInk(layer, look.palette, tone);
+      const at = y * w + x;
+      pixels[at] = mix(pixels[at] === 0 ? look.ground : pixels[at], star, layer === 'heat' ? 1 : shine);
+      // (HEAT's are the brightest things in the wall, so they have the telescope's cross.)
+      if (layer === 'heat') for (const arm of [at - 1, at + 1, at - w, at + w]) pixels[arm] = mix(pixels[arm] === 0 ? look.ground : pixels[arm], star, 0.35 + 0.4 * shine);
       continue;
     }
     pixels[y * w + x] = mix(look.ground, mix(ink, white, 0.35 + 0.65 * tone), (0.5 + 0.5 * tone) * flicker * light);

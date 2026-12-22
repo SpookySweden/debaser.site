@@ -131,7 +131,7 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
       // Its own glow: cool dust deep red, warm dust pale; none to speak of below about 25 kelvin.
       const warm = dustKelvin(lit);
       const k = Math.min(1, Math.max(0, (warm - 20) / 85));
-      if (k > 0) add(along(eye.scale, k), (0.3 + 0.75 * k) * (1 - through(dust, 0.45)));
+      if (k > 0) add(along(eye.scale, k), (0.22 + 0.62 * k) * (1 - through(dust, 0.45)));
     }
   }
   out.r = r;

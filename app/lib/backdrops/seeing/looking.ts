@@ -48,7 +48,7 @@ export function worldInk(layer: LayerId, palette: Palette, tone: number): number
 /** A star newly born in a cloud (`tone`: its own number): young, so hot. HEAT finds them best: wrapped in warm dust, they are the brightest things in the wall. */
 export function newbornInk(layer: LayerId, palette: Palette, tone: number): number {
   const eye = eyeOf(layer, palette);
-  if (layer === 'heat') return inked(along(eye.scale, 0.7 + 0.3 * tone), 1);
+  if (layer === 'heat') return palette.white ?? 0xffffffff;
   return inked(along(eye.suns, 0.55 + 0.45 * tone), layer === 'gases' ? 0.5 : 1);
 }
 /** What a sun's own glow is made of: its light, and in HEAT the fine warm dust that lies about it, red. */
