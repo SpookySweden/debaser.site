@@ -63,8 +63,9 @@ const STAGES = ['unlit', 'young', 'burning', 'fading', 'taken'];
 const INSIDE = ['end', 'gulf', 'star', 'world', 'air', 'ground'];
 /** Which kind of galaxy a trip goes into: those with a hole at their heart, and dwarfs, with nothing in front of their sky (where the far galaxies were seen big). */
 const KIND = { unlit: 'spiral', young: 'spiral', burning: 'dwarf', fading: 'giant', taken: 'spiral' };
-/** Suns are lit from 0.25 of the hour and every galaxy is gone by 0.85: a stage that no galaxy is at then has no cells. */
-const some = (f, stage) => (f < 0.25 ? stage === 'unlit' : f > 0.85 ? stage === 'taken' : !(f < 0.4 && stage === 'taken'));
+/** Suns are lit from 0.25 of the hour and every galaxy is gone by 0.85: a stage that no galaxy is at then has no cells. (Since ONE LIFE none of
+ * cycle 2552's 18,000 is young at 0.72.) */
+const some = (f, stage) => (f < 0.25 ? stage === 'unlit' : f > 0.85 ? stage === 'taken' : !(f < 0.4 && stage === 'taken') && !(f > 0.7 && stage === 'young'));
 /** A trip: one stay in one place of the universe, and the cells it answers. */
 const TRIPS = MOMENTS.flatMap(([name, f]) => [{ moment: name, f, stage: null, cells: ['web', 'deep'] }, ...STAGES.filter((stage) => some(f, stage)).flatMap((stage) => [{ moment: name, f, stage, cells: INSIDE }, { moment: name, f, stage, cells: ['in', 'out'], road: true }])]).concat([
   { moment: 'stay', f: 0.8, stage: 'taken', cells: ['0.85', '0.93', 'next'], stay: true },
