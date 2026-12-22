@@ -41,11 +41,11 @@ export function colourRows(ramp: readonly Stop[]): KeyRow[] {
     }));
 }
 
-/** The whole card, in order: kinds, then colours, then marks. */
-export function keyRows(ramp: readonly Stop[]): { title: string; rows: KeyRow[] }[] {
+/** The whole card, in order: kinds, then colours, then marks. The colours are NATURAL's: looked at through another way of seeing (`natural` false) the card says so. */
+export function keyRows(ramp: readonly Stop[], natural = true): { title: string; rows: KeyRow[] }[] {
   return [
     { title: 'KINDS', rows: [...KINDS] },
-    { title: 'COLOUR: WHAT IT HAS LEFT', rows: colourRows(ramp) },
+    { title: natural ? 'COLOUR: WHAT IT HAS LEFT' : 'COLOUR, WHEN SEEN IN NATURAL: WHAT IT HAS LEFT', rows: colourRows(ramp) },
     { title: 'MARKS', rows: [...MARKS] },
   ];
 }
