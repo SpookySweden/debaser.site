@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * HOME ARRIVAL (card 1b, LIFE-LAYER.md §15), in a real browser on mock data: into HOME by the wheel, its description and keys,
- * TIMELINE's START into SANDBOX, the scale dragged (PREVIEW) and let go (back to NOW), the other keys' COMING lines, then on to a
+ * TIMELINE's START into SANDBOX, the scale dragged (PREVIEW) and let go (back to NOW), LIFE's and ENTROPY's counts and LINES' COMING (all of them in scripts/drive-omega-home-keys.cjs), then on to a
  * planet (NEXT, FOLLOW), HOME's MAKE THIS HOME?, a name and a colour kept, the name in the panel, and kept over a reload. One
  * look at 390 wide: nothing scrolls sideways. A picture at each step and a sheet of them for the coordinator's strip.
  *
@@ -9,6 +9,7 @@
  *
  * Nothing reaches the live database: the pick is kept in this browser (IndexedDB, OMEGA's own atlas table).
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
@@ -76,16 +77,33 @@ function homeFreeOnce(ms) {
   return false;
 }
 
-/** A moment HOME is free from a minute before it to three after, from the next cycle on, 30 to 60% in. */
+/**
+ * Whether HOME's dot at `ms` is in the middle of the screen: a wheel over a window (DESK's and the dock's stay over the sky)
+ * never reaches the sky, and HOME arrives where the wheel pointed, so near an edge SANDBOX's strip can push it off.
+ */
+function homeInMiddle(ms) {
+  clockBy = ms - Date.now();
+  const cosmos = copyOfCosmos();
+  cosmos.still();
+  const { matter } = cosmos.state.cycle;
+  for (let i = 0; i < matter.n; i += 1) {
+    if (cosmos.state.rails.matterIn[i] === 1 || G.galaxySeed(cosmos.state.u, cosmos.state.n, matter, i) !== G.HOME_SEED) continue;
+    const p = cosmos.where(i);
+    return p.x * CELL >= 0.25 * WIDE && p.x * CELL <= 0.75 * WIDE && p.y * CELL >= 0.31 * TALL && p.y * CELL <= 0.72 * TALL;
+  }
+  return false;
+}
+
+/** A moment HOME is free from a minute before it to three after, its dot in the middle, from the next cycle on, 30 to 60% in. */
 function chooseMoment() {
   const n0 = C.cycleAt(Date.now(), 60).n + 1;
-  for (let n = n0; n < n0 + 40; n += 1) {
+  for (let n = n0; n < n0 + 400; n += 1) {
     for (const share of [0.3, 0.4, 0.5, 0.6]) {
       const ms = C.CYCLE_EPOCH + (n + share) * CYCLE_MS;
-      if ([-60_000, 0, 60_000, 180_000].every((d) => homeFreeOnce(ms + d))) return ms;
+      if ([-60_000, 0, 60_000, 180_000].every((d) => homeFreeOnce(ms + d)) && [0, 30_000].every((d) => homeInMiddle(ms + d))) return ms;
     }
   }
-  throw new Error('HOME is not free to roll into in the next 40 cycles');
+  throw new Error('HOME is not free to roll into, in the middle of the screen, in the next 400 cycles');
 }
 
 /** The cosmos as the page has it at the clock now set: the engine's own code, the same rolls. */
@@ -231,13 +249,17 @@ async function drive(browser, moment) {
     say(after !== null && after.startsWith('NOW'), `let go, it glides back to NOW (${gliding} -> ${after}; before the drag: ${before})`);
   } else say(false, 'no scale to drag');
 
-  // 3. The other keys say what is coming, not a made-up figure.
-  for (const k of ['entropy', 'life', 'lines']) {
+  // 3. LIFE and ENTROPY have their counts from the sky; LINES says what is coming, not a made-up figure.
+  for (const k of ['entropy', 'life']) {
     await click(`[data-home-key="${k}"]`);
-    await sleep(150);
-    const coming = await text(`[data-home-coming="${k}"]`);
-    say(coming !== null && coming.includes('COMING'), `${k.toUpperCase()}: ${coming}`);
+    await page.waitForSelector(`[data-home-${k}]`, { timeout: 8000 }).catch(() => {});
+    const counted = await text(`[data-home-${k}]`);
+    say(counted !== null && /\d+ (OF|WORLDS)/.test(counted), `${k.toUpperCase()}: ${counted}`);
   }
+  await click('[data-home-key="lines"]');
+  await sleep(150);
+  const coming = await text('[data-home-coming="lines"]');
+  say(coming !== null && coming.includes('COMING'), `LINES: ${coming}`);
   await click('[data-home-key="home"]');
   await sleep(200);
   say((await text('[data-home-pick]')) !== null, `PICK ONE before a world is flown to: ${await text('[data-home-pick]')}`);
