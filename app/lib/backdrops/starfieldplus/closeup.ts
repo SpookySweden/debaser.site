@@ -384,12 +384,14 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
     const day = 0.12 + (two === undefined ? 0 : two.cut1) + light;
     if (!(a.light > day && b.light > day)) return 0;
     const stray = jump + 0.3 * Math.abs(a.north - b.north);
-    const [low, high] = a.north < b.north ? [a.north - stray, b.north + stray] : [b.north - stray, a.north + stray];
+    const low = Math.min(a.north, b.north) - stray;
+    const high = Math.max(a.north, b.north) + stray;
     const along = ALONG[asinAt(-low)];
     if (along !== ALONG[asinAt(-high)]) return 0;
     const belt = Math.floor((1 - high) * 0.5 * bands);
     if (belt !== Math.floor((1 - low) * 0.5 * bands) || belt < 0 || belt >= belts.length || belt > bands + 1) return 0;
-    const [ua, ub] = [(a.lon + belts[belt]) * PER_TURN + shift, (b.lon + belts[belt]) * PER_TURN + shift];
+    const ua = (a.lon + belts[belt]) * PER_TURN + shift;
+    const ub = (b.lon + belts[belt]) * PER_TURN + shift;
     // (Round a pole a small step is a long way round; and `atanOf` is a hair out where its halves meet.)
     const girth = Math.sqrt(Math.max(0, 1 - Math.max(high * high, low * low)));
     if (girth < 0.1) return 0;
@@ -397,9 +399,10 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
     const column = Math.floor(Math.min(ua, ub) - aside);
     if (column !== Math.floor(Math.max(ua, ub) + aside)) return 0;
     const wobble = (patches[along + (column & (MAP_W - 1))] - 0.5) * 0.7;
-    const [top, bottom] = [(1 - high) * 0.5 * bands + wobble, (1 - low) * 0.5 * bands + wobble];
+    const top = (1 - high) * 0.5 * bands + wobble;
     const v = Math.floor(top);
-    const [f, g] = [top - v, bottom - v];
+    const f = top - v;
+    const g = (1 - low) * 0.5 * bands + wobble - v;
     if (f > 0.14 && g < 0.86) runEven = runOdd = tones[((v % 4) + 4) % 4];
     else if (g < 0.14 || (f > 0.86 && g < 1)) {
       runEven = tones[(((v + (g < 0.14 ? -1 : 1)) % 4) + 4) % 4];
@@ -414,15 +417,18 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
     const row = Math.min(MAP_H - 1, Math.floor(((lat + Math.PI / 2) / Math.PI) * MAP_H)) * MAP_W;
     const across = Math.sqrt(Math.max(0.0001, 1 - ny * ny));
     let known = -1; // (The cell `far` was asked at: the next run's near end.)
-    for (let x = x0; x <= x1; x += 1) {
+    // (Only as far as the disc and its air go in this row, and a cell over.)
+    const half = r * Math.sqrt(Math.max(0, beyond - ny * ny)) + 1.5;
+    const xEnd = Math.min(x1, Math.ceil(cx + half));
+    for (let x = Math.max(x0, Math.floor(cx - half)); x <= xEnd; x += 1) {
       const nx = (x + 0.5 - cx) / r;
       const d2 = nx * nx + ny * ny;
-      if (runs && x + RUN.cells <= x1 && x >= tryAt) {
+      if (runs && d2 < whole && x >= tryAt && x + RUN.cells <= x1) {
         if (known !== x) endOf(near, nx, ny);
         else [near, far] = [far, near];
         endOf(far, (x + RUN.cells + 0.5 - cx) / r, ny);
         known = x + RUN.cells;
-        const fill = near.d2 < whole && far.d2 < whole ? runOf(near, far) : 0;
+        const fill = far.d2 < whole ? runOf(near, far) : 0;
         if (fill !== 0) {
           const at = y * w + x;
           for (let n = 0; n < RUN.cells; n += 1) pixels[at + n] = fill === 1 ? night : BAYER[((x + n) & 3) + ((y & 3) << 2)] < 0.5 ? runEven : runOdd;
