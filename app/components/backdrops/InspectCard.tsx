@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { AS_MADE, type Card, type Group, type Row, type RowKey } from '../../lib/backdrops/cyclical/edit-model';
 import { nudged, SLIDER_PLACES, sliderAt, sliderValue } from '../../lib/backdrops/cyclical/edit-slider';
 import { readRow, readTyped } from '../../lib/backdrops/cyclical/edit-type';
@@ -12,7 +12,8 @@ import { explain } from '../../lib/ui/explain';
  * Universe Sandbox's panel (BODY EDITOR B5, OMEGA-STRUCTURE's BODY-EDITOR.md, "THE CARD"; Luke, 2026-12-12: "almost
  * identical to universe sandbox 2 in implementation with improvements wherever possible, much slicker ui"): the body you
  * clicked, its name, one line saying what it is, the keys that are always there, and tabs of one-line rows. A number is
- * typed (sums and units: `*2`, `300 earths`), its unit is switched without touching the body, SIZE or DENSITY is held, and
+ * typed (sums and units: `*2`, `300 earths`), its unit is switched without touching the body, one of MASS, SIZE and DENSITY
+ * is held (BODY EDITOR B6: the held row is dim and can't be set, and a line under the rows says which two move together), and
  * a row that is not as the universe made it is marked, with `[ AS MADE ]`. Type and keys only, in the site's own look:
  * nothing drawn. The rows come in from `cardOf` (`edit-model.ts`), every change goes out through `onEdit` with the row's key
  * and its new value in the row's own unit (a choice by its word, a switch true or false, the moons by their count). Where
@@ -44,6 +45,19 @@ const memory: { tab: Group; units: Map<string, number> } = { tab: 'body', units:
 
 type Box = { card: string; key: RowKey; start: string; text: string };
 type Say = (row: Row) => number;
+/**
+ * BODY EDITOR B6: the ends of a slider while it is dragged, as they were when it was taken hold of. A drag that lights a gas
+ * world, or drops a star into a black hole, changes how far the row can go: with the ends moving, the same place under the
+ * hand would mean another number, and the body would leap.
+ */
+type Drag = { card: string; key: RowKey; min: number; max: number; hole: boolean };
+
+/** What holding a row does to the other two. */
+const HOLDS: Partial<Record<RowKey, string>> = {
+  mass: 'MAKE IT SMALLER AND IT IS PACKED TIGHTER',
+  radius: 'A HEAVIER BODY STAYS THE SAME SIZE AND GETS DENSER',
+  density: 'A HEAVIER BODY SWELLS AND STAYS AS DENSE',
+};
 
 /** The mark on a row, or a tab, that is not as the universe made it. */
 function Mark({ on }: { on: boolean }) {
@@ -55,7 +69,7 @@ function Mark({ on }: { on: boolean }) {
   );
 }
 
-function RowControl({ row, reads, onEdit }: { row: Row; reads: string; onEdit: InspectCardProps['onEdit'] }) {
+function RowControl({ row, reads, onEdit, drag, onDrag }: { row: Row; reads: string; onEdit: InspectCardProps['onEdit']; drag: Pick<Drag, 'min' | 'max'> | null; onDrag: () => void }) {
   if (row.kind === 'worked') return <span className="inspect-control text-ink-quiet">{row.follows === undefined ? '' : 'FOLLOWS MASS'}</span>;
   if (row.kind === 'key') {
     // BODY EDITOR B9: one key that does one thing (`[ ROUND ORBIT ]`).
@@ -104,9 +118,13 @@ function RowControl({ row, reads, onEdit }: { row: Row; reads: string; onEdit: I
   }
   // BODY EDITOR F2: MASS, SIZE and DISTANCE slide by their logarithm and move a tenth a press (`edit-model.ts`, `Row.log`).
   const log = row.log === true;
+  const locked = row.locked !== undefined;
+  const slides = drag === null ? row : { ...row, min: drag.min, max: drag.max };
+  // A row held, or a sun's that follows its MASS: its keys are off, and what is pointed at says why.
+  const says = (what: string) => (row.locked === undefined ? explain(what, row.tip) : explain(row.locked, row.tip));
   return (
     <span className="inspect-control">
-      <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, nudged(row, -1))} aria-label={`LOWER ${row.label}`} {...explain(log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`, row.tip)}>
+      <button type="button" className={PLATE} disabled={locked || row.value <= row.min} onClick={() => onEdit(row.key, nudged(row, -1))} aria-label={`LOWER ${row.label}`} {...says(log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`)}>
         [ - ]
       </button>
       <input
@@ -114,14 +132,16 @@ function RowControl({ row, reads, onEdit }: { row: Row; reads: string; onEdit: I
         min={log ? 0 : row.min}
         max={log ? SLIDER_PLACES : row.max}
         step={log ? 1 : row.step}
-        value={sliderAt(row)}
+        value={sliderAt(slides)}
+        disabled={locked}
         aria-label={row.label}
         aria-valuetext={reads}
-        {...explain(`SETS ${row.label} BY SLIDING`, row.tip)}
-        onChange={(event) => onEdit(row.key, sliderValue(row, Number(event.target.value)))}
-        className="h-5 w-full min-w-0 flex-1 cursor-pointer accent-bubble"
+        {...says(`SETS ${row.label} BY SLIDING`)}
+        onPointerDown={onDrag}
+        onChange={(event) => onEdit(row.key, sliderValue(slides, Number(event.target.value)))}
+        className="h-5 w-full min-w-0 flex-1 cursor-pointer accent-bubble disabled:cursor-default"
       />
-      <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, nudged(row, 1))} aria-label={`RAISE ${row.label}`} {...explain(log ? `RAISES ${row.label} BY A TENTH` : `RAISES ${row.label} BY ONE STEP`, row.tip)}>
+      <button type="button" className={PLATE} disabled={locked || row.value >= row.max} onClick={() => onEdit(row.key, nudged(row, 1))} aria-label={`RAISE ${row.label}`} {...says(log ? `RAISES ${row.label} BY A TENTH` : `RAISES ${row.label} BY ONE STEP`)}>
         [ + ]
       </button>
     </span>
@@ -138,6 +158,17 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
   const back = useRef<RowKey | null>(null);
   const done = useRef(false);
   const root = useRef<HTMLElement>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  useEffect(() => {
+    if (drag === null) return;
+    const drop = () => setDrag(null);
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', drop);
+    return () => {
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', drop);
+    };
+  }, [drag]);
   useLayoutEffect(() => {
     if (box !== null || back.current === null) return;
     root.current?.querySelector<HTMLElement>(`[data-inspect-row="${back.current}"] [data-inspect-number]`)?.focus();
@@ -148,6 +179,13 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
   const groups = TABS.filter((one) => card.rows.some((row) => row.group === one.group));
   const open = groups.some((one) => one.group === tab) ? tab : (groups[0]?.group ?? 'body');
   const rows = card.rows.filter((row) => row.group === open);
+  const hole = card.rows.some((row) => row.key === 'reach');
+  const dragOf = (row: Row): Drag | null => (drag !== null && drag.card === card.id && drag.key === row.key ? drag : null);
+  /** A row's own change. A SIZE still dragged when the body fell in is not the hole's size: let go of till the next press. */
+  const edit = (row: Row): InspectCardProps['onEdit'] => (key, value) => {
+    if (dragOf(row)?.hole === false && hole && key !== 'mass') return;
+    onEdit(key, value);
+  };
   const unitKey = (row: Row): string => `${row.key}:${row.unit}`;
   const unitAt: Say = (row) => memory.units.get(unitKey(row)) ?? 0;
 
@@ -240,12 +278,12 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
           const numbered = row.kind === 'range' || row.kind === 'count' || row.kind === 'worked' || row.kind === 'key';
           const typing = box !== null && box.card === card.id && box.key === row.key;
           return (
-            <li key={row.key} className={`inspect-row rule-pixel py-0.5${row.held === true ? ' text-ink-quiet' : ''}`} data-inspect-row={row.key} data-inspect-kind={row.kind}>
+            <li key={row.key} className={`inspect-row rule-pixel py-0.5${row.locked !== undefined ? ' text-ink-quiet' : ''}`} data-inspect-row={row.key} data-inspect-kind={row.kind}>
               <span className="inspect-name" title={row.tip}>
                 <Mark on={row.changed === true} />
                 <span>{row.label}</span>
               </span>
-              <RowControl row={row} reads={`${text} ${unit?.word ?? row.unit}`.trim()} onEdit={onEdit} />
+              <RowControl row={row} reads={`${text} ${unit?.word ?? row.unit}`.trim()} onEdit={edit(row)} drag={dragOf(row)} onDrag={() => setDrag({ card: card.id, key: row.key, min: row.min, max: row.max, hole })} />
               {numbered && (
                 <span className="inspect-number">
                   {typing ? (
@@ -276,7 +314,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                       }}
                       className="inspect-box bg-paper text-accent-ink outline-2 outline-offset-1 outline-focus-ring outline-dotted"
                     />
-                  ) : row.kind === 'range' || row.kind === 'count' ? (
+                  ) : (row.kind === 'range' && row.locked === undefined) || row.kind === 'count' ? (
                     <button type="button" className="key hit inspect-value cursor-text" data-inspect-number="" aria-label={`${row.label} ${text} ${unit?.word ?? row.unit}, type a number`} onClick={() => type(row)} {...explain(`TYPES A NUMBER INTO ${row.label}`, 'A NUMBER, A SUM (*2, /3, +1) OR A UNIT (300 EARTHS)')}>
                       {text}
                     </button>
@@ -307,13 +345,14 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                     data-inspect-hold=""
                     aria-label={`HOLD ${row.label}`}
                     onClick={() => onEdit('hold', row.key)}
-                    {...explain(`HOLDS ${row.label} WHEN MASS CHANGES`, row.key === 'radius' ? 'A HEAVIER BODY STAYS THE SAME SIZE AND GETS DENSER' : 'A HEAVIER BODY SWELLS AND STAYS AS DENSE')}
+                    {...explain(row.held ? `${row.label} IS HELD: IT STAYS AS IT IS` : `HOLDS ${row.label} AS IT IS`, HOLDS[row.key] ?? row.tip)}
                   >
-                    [ HOLD ]
+                    [ {row.held ? 'HELD' : 'HOLD'} ]
                   </button>
                 </span>
               )}
               <span className="inspect-made">
+                {row.follows === 'mass' && row.kind !== 'worked' && row.asMade !== true && <span className="text-ink-quiet" data-inspect-follows="">FOLLOWS MASS</span>}
                 {row.asMade === true && (
                   <button
                     type="button"
@@ -337,6 +376,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
       </ul>
       {card.gone !== true && (
         <div className="inspect-word" role="status" data-inspect-word="">
+          {(word === null || word.card !== card.id) && open === 'body' && card.link !== undefined && <span className="px-1" data-inspect-link="">{card.link}</span>}
           {word !== null && word.card === card.id && <span className="w-fit bg-bubble-pale px-1 text-ink-bar">{word.text}</span>}
         </div>
       )}

@@ -153,9 +153,14 @@ export type EditState = {
   grow?: { m: number; r: number };
 };
 
-/** Which of SIZE and DENSITY a mass edit leaves as it is (BODY EDITOR B5; DENSITY to begin with). */
-export type Held = 'radius' | 'density';
-export type Book = { made: readonly EditBody[]; held: Map<string, Held> };
+/** Which of MASS, SIZE and DENSITY stays as it is while the other two move together (BODY EDITOR B5, B6; DENSITY to begin with). */
+export type Held = 'mass' | 'radius' | 'density';
+/**
+ * BODY EDITOR B6, by body: `held`, the `[ HOLD ]` pressed; `own`, suns whose SIZE or SURFACE was set by hand (they follow their
+ * MASS no more); `forced`, kinds set by the TYPE keys; `heat`, how far a sun's heat stands from the rule's for its mass.
+ */
+export type Book = { made: readonly EditBody[]; held: Map<string, Held>; own: Set<string>; forced: Set<string>; heat: Map<string, number> };
+const newBook = (made: readonly EditBody[]): Book => ({ made, held: new Map(), own: new Set(), forced: new Set(), heat: new Map() });
 
 const books = new WeakMap<readonly StarSystem[], Map<number, Book>>();
 /** The names of bodies that have had a card, so the card can say GONE when one is swallowed. */
@@ -168,7 +173,7 @@ function bookOf(systems: readonly StarSystem[], k: number, bodies: () => readonl
   let book = mine.get(k);
   if (book === undefined) {
     const made = bodies().map((b) => Object.freeze({ ...b, orbit: b.orbit === null ? null : Object.freeze({ ...b.orbit }) }));
-    mine.set(k, (book = { made: Object.freeze(made), held: new Map() }));
+    mine.set(k, (book = newBook(Object.freeze(made))));
   }
   return book;
 }
@@ -259,7 +264,11 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
 /** RESET: every body back on its rails exactly as made (added bodies gone, removed ones back), at the same moment. */
 export function reset(state: EditState): EditState {
   // (A moon an edit added is gone for good now: its card shuts rather than reading GONE.)
-  if (state.book !== undefined) carded.delete(state.book);
+  if (state.book !== undefined) {
+    carded.delete(state.book);
+    // BODY EDITOR B6: the holds go back too (DENSITY held, a sun following its MASS).
+    for (const kept of [state.book.held, state.book.own, state.book.forced, state.book.heat]) kept.clear();
+  }
   return { system: state.system, name: state.name, time: state.time, rails: state.rails, added: 0, bodies: placeAll(state.rails.map((b) => ({ ...b })), state.time), ...(state.book ? { book: state.book } : {}), ...(state.grow ? { grow: state.grow } : {}) };
 }
 
@@ -487,6 +496,8 @@ export type RowKey =
   | 'reach'
   | 'day'
   | 'round'
+  | 'gravity'
+  | 'escape'
   /** Not a row: the `[ HOLD ]` key's word (BODY EDITOR B5). */
   | 'hold';
 
@@ -519,10 +530,12 @@ export type Row = {
   group: Group;
   /** The units its number can be read in, its own first (`shown = value * per + plus`). */
   units?: readonly Unit[];
-  /** It moves when this other row is edited. */
+  /** It moves when this other row is edited, and only then. */
   follows?: RowKey;
-  /** Given on a row that can be held: whether it is. */
+  /** Given on a row that can be held: whether it is (BODY EDITOR B6: a held row can't be set until another is held). */
   held?: boolean;
+  /** BODY EDITOR B6: it can't be set now, and why. */
+  locked?: string;
   /** Not as the universe made it. */
   changed?: boolean;
   /** `[ AS MADE ]` can put it back (`applyEdit` with `AS_MADE`). */
@@ -535,8 +548,8 @@ export type Unit = { word: string; per: number; plus?: number; what: string };
 /** The value `[ AS MADE ]` sends. */
 export const AS_MADE = 'made';
 
-/** `gone`: the card's body was swallowed or merged; no rows. `lone`: it belonged to no system, so RESET has nothing to bring back. */
-export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[]; gone?: boolean; lone?: boolean };
+/** `link`: which of MASS, SIZE and DENSITY move together now (BODY EDITOR B6). `gone`: the card's body was swallowed or merged; no rows. `lone`: it belonged to no system, so RESET has nothing to bring back. */
+export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[]; gone?: boolean; lone?: boolean; link?: string };
 
 const GROUP_OF: Partial<Record<RowKey, Group>> = {
   speed: 'motion', heading: 'motion', climb: 'motion', distance: 'motion', stretch: 'motion', tilt: 'motion', year: 'motion', round: 'motion', spin: 'motion', day: 'motion', axis: 'motion',
@@ -560,6 +573,8 @@ const SPEED_UNITS = units([['KM/S', 1, 'KILOMETRES A SECOND'], ['MILES/S', 0.621
 const HEAT_UNITS = units([['K', 1, 'KELVIN: DEGREES ABOVE THE COLDEST THERE IS'], ['°C', 1, 'CELSIUS: WATER FREEZES AT 0', -273.15]]);
 const UNITS_OF: Partial<Record<RowKey, readonly Unit[]>> = {
   density: units([['G/CM3', 1, 'GRAMS A CUBIC CENTIMETRE: WATER IS 1'], ['EARTHS', 1 / 5.51, 'TIMES THE EARTH\'S DENSITY']]),
+  gravity: units([['G', 1, "TIMES THE EARTH'S PULL AT ITS SURFACE"], ['M/S2', 9.81, 'METRES A SECOND, EVERY SECOND']]),
+  escape: SPEED_UNITS,
   reach: LENGTH_UNITS,
   distance: LENGTH_UNITS,
   speed: SPEED_UNITS,
@@ -572,12 +587,20 @@ const UNITS_OF: Partial<Record<RowKey, readonly Unit[]>> = {
 
 const isSun = (b: EditBody): boolean => b.type === 'star' || b.type === 'dwarf';
 const isHole = (b: EditBody): boolean => b.type === 'hole';
-/** Whether a body is measured as a sun (Suns, the Sun's size) or as a planet (Earths). */
+/** Whether a body is a star, a dwarf or a black hole now: its mass and size are then on a sun's scale. */
 const heavy = (b: EditBody): boolean => isSun(b) || isHole(b);
+/**
+ * BODY EDITOR B6: whether a body was MADE a sun or a hole. Its card then reads in SUNS, else in EARTHS, whatever it is now: a
+ * number sent while a drag takes it from one kind to another means the same on both sides of the line.
+ */
+const sunMade = (b: EditBody): boolean => b.role === 'sun' || (b.made !== undefined && (b.made.type === 'star' || b.made.type === 'dwarf' || b.made.type === 'hole'));
+/** Whether its mass is in Suns (`m`) and its size in the Sun's (`r`): a world's are on scales of their own (`earthsPerMassOf`). */
+export const plainScale = (b: EditBody): boolean => heavy(b) || sunMade(b);
 
 const SUN_TYPES = [
   { value: 'star', label: 'STAR' },
   { value: 'dwarf', label: 'DWARF' },
+  { value: 'gas', label: 'GAS' },
   { value: 'hole', label: 'HOLE' },
 ] as const;
 const WORLD_TYPES = [
@@ -586,6 +609,7 @@ const WORLD_TYPES = [
   { value: 'gas', label: 'GAS' },
   { value: 'metal', label: 'METAL' },
   { value: 'anomaly', label: 'ANOMALY' },
+  { value: 'star', label: 'STAR' },
   { value: 'hole', label: 'HOLE' },
 ] as const;
 const CLASS_OPTIONS = STAR_CLASSES.map((c) => ({ value: c.value, label: c.value }));
@@ -604,6 +628,7 @@ export const MOST_MOONS = 12;
 export function figure(value: number): string {
   if (!Number.isFinite(value)) return '—';
   const size = Math.abs(value);
+  if (size >= 1e6) return value.toExponential(2);
   const places = size >= 100 ? 0 : size >= 10 ? 1 : size >= 1 ? 2 : size >= 0.01 ? 3 : 4;
   const text = value.toFixed(places);
   const [whole, part] = text.split('.');
@@ -675,33 +700,204 @@ function earthsPerMassOf(state: EditState, b: EditBody): number {
   return ((density / EARTH_DENSITY) * (made.r * UNITS.earthsPerRadius) ** 3) / made.m;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// BODY EDITOR B6: mass, size and density belong together, and a body's kind comes out of them
+
+const EARTHS_PER_SUN = MASS_IN_EARTHS.SUNS;
+const EARTHS_ACROSS_SUN = SIZE_IN_EARTHS["SUN'S"];
+/** The Sun's density, grams a cubic centimetre. */
+const SUN_DENSITY = 1.41;
+
+/** Body `b`'s mass, size and density as its card shows them: Suns for a body made a sun, Earths for one made a world. */
+type Shown = { m: number; r: number; d: number };
+function shownOf(state: EditState, b: EditBody): Shown {
+  const sun = sunMade(b);
+  const m = sun ? b.m : b.m * (heavy(b) ? EARTHS_PER_SUN : earthsPerMassOf(state, b));
+  const r = sun ? b.r : b.r * (heavy(b) ? EARTHS_ACROSS_SUN : UNITS.earthsPerRadius);
+  return { m, r, d: ((sun ? SUN_DENSITY : EARTH_DENSITY) * m) / r ** 3 };
+}
+/**
+ * ...and the other way: `b` given the mass and size its card shows, on the scale its kind now has. One that comes to what it was
+ * but for the rounding of there and back is left to the last bit (a mass that did not change re-fits no rail).
+ */
+function setShown(state: EditState, b: EditBody, m: number, r: number): void {
+  const sun = sunMade(b);
+  const mass = sun ? m : m / (heavy(b) ? EARTHS_PER_SUN : earthsPerMassOf(state, b));
+  const size = sun ? r : r / (heavy(b) ? EARTHS_ACROSS_SUN : UNITS.earthsPerRadius);
+  if (Math.abs(mass - b.m) > 1e-13 * b.m) b.m = mass;
+  if (Math.abs(size - b.r) > 1e-13 * b.r) b.r = size;
+}
+const sunsOf = (state: EditState, b: EditBody): number => shownOf(state, b).m / (sunMade(b) ? 1 : EARTHS_PER_SUN);
+
+/** The masses the universe makes its suns with (`starfieldplus/universe.ts`). */
+const RULE = { least: 0.6, most: 3.2 } as const;
+/**
+ * The universe's own size for a sun of `suns` (0.55 + 0.42 x mass). Under and over the suns it makes, a sun keeps its density
+ * instead (the cube root): the rule's line would stop shrinking at 0.55, and take a sun of 1,000 past its whole system.
+ */
+function ruleSize(suns: number): number {
+  const m = Math.min(RULE.most, Math.max(RULE.least, suns));
+  return (0.55 + 0.42 * m) * Math.cbrt(suns / m);
+}
+/** The universe's own heat for a sun of `suns`, before it is held to 0 to 1. */
+const ruleHeat = (suns: number): number => (suns - RULE.least) / (RULE.most - RULE.least);
+const heatHeld = (heat: number): number => Math.min(1, Math.max(0, heat));
+
+/** Nobody has held a row of `id`, nor set its SIZE or SURFACE. */
+const untouched = (state: EditState, id: string): boolean => state.book !== undefined && !state.book.held.has(id) && !state.book.own.has(id);
+/** A star that follows its MASS by the universe's own rule: its SIZE, DENSITY and SURFACE all move with it. */
+const ruled = (state: EditState, b: EditBody): boolean => b.type === 'star' && untouched(state, b.id);
+
+/**
+ * How far a sun's heat stands from the rule's (a sun as made has a little chance in it), kept so that a heat gone past 0 or 1
+ * comes back as it was. Worked out afresh when the sky has changed the sun since. A world that lit has no chance in it: 0.
+ */
+function heatOff(state: EditState, b: EditBody): number {
+  const by = ruleHeat(sunsOf(state, b));
+  const kept = state.book?.heat.get(b.id);
+  if (kept !== undefined && Math.abs(heatHeld(kept + by) - b.heat) < 1e-9) return kept;
+  const off = b.heat <= 0 && by < 0 ? 0 : b.heat - by;
+  state.book?.heat.set(b.id, off);
+  return off;
+}
+
+/** From here up a gas world burns: a star. Under it a star goes dark: a gas world. In Suns. */
+export const LIGHTS_AT = 0.08;
+/**
+ * The top of the DENSITY row, grams a cubic centimetre: a world or a star packed to it falls in and is a black hole. The
+ * heaviest-packed white dwarf the card can make of a sun as the universe made it is 36, so none gets there by itself.
+ */
+export const COLLAPSES_AT = 1000;
+const LEAST_DENSITY = 0.0001;
+
+/** The least and most MASS and SIZE of body `b`'s rows, in the card's units, whatever is held. */
+function endsOf(b: EditBody): { m: [number, number]; r: [number, number] } {
+  if (sunMade(b)) return { m: [0.05, 1000], r: [0.04, 20] };
+  // (A world's SIZE goes to 60 so that a gas world, its density held, gets past 0.08 suns: 48 EARTHS across there.)
+  return heavy(b) ? { m: [0.05, 1000 * EARTHS_PER_SUN], r: [0.05, 20 * EARTHS_ACROSS_SUN] } : { m: [0.05, EARTHS_PER_SUN], r: [0.05, 60] };
+}
+
+/**
+ * The ends of row `key`: its own, and no further than the row that follows it can go, so what is held never has to give. A row
+ * past its end already (a body as the sky has it) is not pulled in.
+ */
+function reachOfRow(state: EditState, b: EditBody, key: Held): [number, number] {
+  const now = shownOf(state, b);
+  const ends = endsOf(b);
+  const own = { mass: ends.m, radius: ends.r, density: [LEAST_DENSITY, COLLAPSES_AT] as [number, number] }[key];
+  const at = { mass: now.m, radius: now.r, density: now.d }[key];
+  let [low, high] = own;
+  const within = (from: number, to: number): void => {
+    low = Math.max(low, from);
+    high = Math.min(high, to);
+  };
+  const held = isHole(b) || (key === 'mass' && ruled(state, b)) ? null : (heldOf(state, b.id) ?? 'density');
+  if (key === 'mass' && held === 'density') within(now.m * (ends.r[0] / now.r) ** 3, now.m * (ends.r[1] / now.r) ** 3);
+  // (Over the top of DENSITY it collapses, so that end stops nothing.)
+  if (key === 'mass' && held === 'radius') within((now.m * LEAST_DENSITY) / now.d, Infinity);
+  if (key === 'radius' && held === 'density') within(now.r * Math.cbrt(ends.m[0] / now.m), now.r * Math.cbrt(ends.m[1] / now.m));
+  if (key === 'radius' && held === 'mass') within(0, now.r * Math.cbrt(now.d / LEAST_DENSITY));
+  if (key === 'density' && held === 'radius') within((now.d * ends.m[0]) / now.m, (now.d * ends.m[1]) / now.m);
+  if (key === 'density' && held === 'mass') within(now.d * (now.r / ends.r[1]) ** 3, now.d * (now.r / ends.r[0]) ** 3);
+  return [Math.min(low, at), Math.max(high, at)];
+}
+
+/** Body `b` made a `to` without gaining or losing mass or (but for a hole) size, on the scale of its new kind. */
+function become(state: EditState, b: EditBody, to: BodyType): void {
+  const now = shownOf(state, b);
+  b.type = to;
+  setShown(state, b, now.m, now.r);
+  if (to === 'hole') b.r = holeRadiusOf(b.m);
+}
+
+/** The kind that comes out of body `b`'s mass and density by itself: a hole and a white dwarf stay what they are. */
+function kindFrom(state: EditState, b: EditBody): BodyType {
+  if (isHole(b)) return b.type;
+  if (shownOf(state, b).d >= COLLAPSES_AT * (1 - 1e-9)) return 'hole';
+  const burns = sunsOf(state, b) >= LIGHTS_AT * (1 - 1e-12);
+  if (b.type === 'gas' && burns) return 'star';
+  if (b.type === 'star' && !burns) return 'gas';
+  return b.type;
+}
+
+/**
+ * MASS, SIZE or DENSITY of `b` set to `number`: the one held stays, the third follows, and the kind comes out of the two. A sun
+ * nobody has held or sized follows its MASS by the universe's rule. (A gas world's size goes by the same line: under 0.6 suns
+ * the rule keeps the density, so over the line and back is where it was.)
+ */
+function setLinked(state: EditState, b: EditBody, key: Held, number: number): void {
+  const now = shownOf(state, b);
+  if (isHole(b)) {
+    setShown(state, b, key === 'mass' ? number : now.m, key === 'radius' ? number : now.r);
+    if (key === 'mass') b.r = holeRadiusOf(b.m);
+    return;
+  }
+  const byRule = key === 'mass' && untouched(state, b.id) && (b.type === 'star' || b.type === 'gas');
+  const off = byRule ? heatOff(state, b) : 0;
+  const was = b.type;
+  const suns = sunsOf(state, b);
+  if (key === 'radius' && ruled(state, b)) state.book?.own.add(b.id);
+  const held = heldOf(state, b.id) ?? 'density';
+  let { m, r } = now;
+  if (key === 'mass') {
+    m = number;
+    if (byRule) r = Math.min(Math.max(endsOf(b).r[1], now.r), now.r * (ruleSize((suns * m) / now.m) / ruleSize(suns)));
+    else if (held === 'density') r = now.r * Math.cbrt(m / now.m);
+  } else if (key === 'radius') {
+    r = number;
+    if (held === 'density') m = now.m * (r / now.r) ** 3;
+  } else if (held === 'mass') r = now.r * Math.cbrt(now.d / number);
+  else m = (now.m * number) / now.d;
+  setShown(state, b, m, r);
+  state.book?.forced.delete(b.id);
+  const kind = kindFrom(state, b);
+  if (kind !== b.type) become(state, b, kind);
+  if (byRule && (was === 'star' || b.type === 'star')) b.heat = heatHeld(off + ruleHeat(sunsOf(state, b)));
+}
+
+const LINKED: ReadonlySet<RowKey> = new Set<RowKey>(['mass', 'radius', 'density']);
+const HELD_WHY = 'HELD: HOLD ANOTHER ROW TO CHANGE THIS ONE';
+const LINKS: Readonly<Record<Held | 'rule', string>> = {
+  rule: 'SIZE, DENSITY AND SURFACE FOLLOW MASS',
+  density: 'DENSITY IS HELD: MASS AND SIZE MOVE TOGETHER',
+  radius: 'SIZE IS HELD: MASS AND DENSITY MOVE TOGETHER',
+  mass: 'MASS IS HELD: A SMALLER BODY IS A DENSER ONE',
+};
+
 /** Every row the card shows for body `id`, in real units. Empty when there is no such body. */
 export function rowsOf(state: EditState, id: string): Row[] {
   const b = find(state, id);
   if (b === undefined) return [];
   const rows: Row[] = [];
   const big = heavy(b);
-  const massShown = big ? b.m * UNITS.sunsPerMass : b.m * earthsPerMassOf(state, b);
-  const radiusShown = big ? b.r * UNITS.sunRadiiPerRadius : b.r * UNITS.earthsPerRadius;
-  const starLike = big && b.role !== 'planet' && b.role !== 'moon';
+  const now = shownOf(state, b);
+  const sun = sunMade(b);
   rows.push(
-    starLike
-      ? choice('type', 'TYPE', 'WHAT IT IS: A BURNING STAR, A DEAD WHITE DWARF, OR A BLACK HOLE THAT SWALLOWS', SUN_TYPES, b.type)
-      : choice('type', 'TYPE', 'WHAT IT IS MADE OF; A BLACK HOLE SWALLOWS WHAT COMES NEAR', WORLD_TYPES, b.type),
+    sun
+      ? choice('type', 'TYPE', 'WHAT IT IS: A BURNING STAR, A DEAD WHITE DWARF, A DARK BALL OF GAS, OR A BLACK HOLE THAT SWALLOWS', SUN_TYPES, b.type)
+      : choice('type', 'TYPE', 'WHAT IT IS MADE OF; A STAR BURNS, A BLACK HOLE SWALLOWS WHAT COMES NEAR', WORLD_TYPES, b.type),
   );
-  if (big) rows.push(range('mass', 'MASS', isHole(b) ? 'HOW HARD IT PULLS; IT ONLY GROWS AS IT SWALLOWS' : 'HOW HARD IT PULLS: HEAVIER, ITS PLANETS GO ROUND FASTER', 'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05, true));
-  else rows.push(range('mass', 'MASS', 'HOW HARD IT HOLDS ITS MOONS', 'EARTHS', massShown, 0.05, 5000, 0.05, true));
-  if (big) rows.push(range('radius', 'SIZE', isHole(b) ? 'HOW BIG ITS BLACK DISC IS' : 'HOW BIG IT IS ACROSS', "SUN'S", radiusShown, 0.1, 20, 0.05, true));
-  else rows.push(range('radius', 'SIZE', 'HOW BIG IT IS ACROSS', 'EARTHS', radiusShown, 0.2, 30, 0.1, true));
-  // Density from the two, in grams a cubic centimetre (the Sun's is 1.41, the Earth's 5.51).
-  const density = big ? (1.41 * massShown) / radiusShown ** 3 : (EARTH_DENSITY * massShown) / radiusShown ** 3;
-  if (!isHole(b)) rows.push(worked('density', 'DENSITY', 'WORKED OUT FROM ITS MASS AND SIZE', 'G/CM3', density));
+  const [leastM, mostM] = reachOfRow(state, b, 'mass');
+  const [leastR, mostR] = reachOfRow(state, b, 'radius');
+  const pulls = isHole(b) ? 'HOW HARD IT PULLS; IT ONLY GROWS AS IT SWALLOWS' : big ? 'HOW HARD IT PULLS: HEAVIER, ITS PLANETS GO ROUND FASTER' : 'HOW HARD IT HOLDS ITS MOONS; A GAS WORLD OF 0.08 SUNS BURNS';
+  rows.push(range('mass', 'MASS', pulls, sun ? 'SUNS' : 'EARTHS', now.m, leastM, mostM, 0.05, true));
+  rows.push(range('radius', 'SIZE', isHole(b) ? 'HOW BIG ITS BLACK DISC IS' : 'HOW BIG IT IS ACROSS', sun ? "SUN'S" : 'EARTHS', now.r, leastR, mostR, sun ? 0.05 : 0.1, true));
+  if (!isHole(b)) {
+    // Grams a cubic centimetre (the Sun's is 1.41, the Earth's 5.51).
+    const [leastD, mostD] = reachOfRow(state, b, 'density');
+    rows.push(range('density', 'DENSITY', 'HOW TIGHTLY IT IS PACKED; AT 1,000 IT FALLS IN AND IS A BLACK HOLE', 'G/CM3', now.d, leastD, mostD, 0.05, true));
+    // In Earths: the pull at its surface, and the speed that leaves it for good.
+    const earths = now.m * (sun ? EARTHS_PER_SUN : 1);
+    const across = now.r * (sun ? EARTHS_ACROSS_SUN : 1);
+    rows.push(worked('gravity', 'GRAVITY', 'WORKED OUT: HOW HARD IT PULLS YOU DOWN, STANDING ON IT', 'G', earths / across ** 2));
+    rows.push(worked('escape', 'ESCAPE', 'WORKED OUT: HOW FAST YOU MUST GO TO LEAVE IT FOR GOOD', 'KM/S', 11.19 * Math.sqrt(earths / across)));
+  }
   if (isHole(b)) rows.push(worked('reach', 'REACH', 'ANYTHING CLOSER THAN THIS IS SWALLOWED', 'AU', b.r * HOLE_REACH * UNITS.auPerUnit));
   if (isSun(b)) {
     const kelvin = kelvinOf(b.heat);
     rows.push(range('kelvin', 'SURFACE', 'HOW HOT IT BURNS: COOL RED TO HOT BLUE', 'K', kelvin, 3200, 14080, 10));
     rows.push(choice('class', 'CLASS', 'ITS STAR CLASS BY HEAT, HOTTEST B TO COOLEST M', CLASS_OPTIONS, classOfKelvin(kelvin)));
-    rows.push(worked('brightness', 'BRIGHTNESS', 'WORKED OUT FROM ITS SIZE AND HEAT', 'SUNS', radiusShown ** 2 * (kelvin / SUN_KELVIN) ** 4));
+    rows.push(worked('brightness', 'BRIGHTNESS', 'WORKED OUT FROM ITS SIZE AND HEAT', 'SUNS', b.r ** 2 * (kelvin / SUN_KELVIN) ** 4));
   } else if (!isHole(b)) {
     rows.push(worked('warmth', 'SURFACE', 'WORKED OUT FROM ITS SUNS AND HOW FAR IT IS', 'K', warmthOf(state, b)));
   }
@@ -730,8 +926,8 @@ export function rowsOf(state: EditState, id: string): Row[] {
   }
   const world = b.role === 'planet' || b.role === 'moon';
   const asMade = madeList(state).find((r) => r.id === b.id);
-  if (world && !isHole(b) && (b.air > 0 || asMade?.air)) rows.push(range('air', 'AIR', 'HOW THICK ITS AIR IS, AS A SHARE OF ITS SIZE', '%', b.air * 100, 0, 20, 0.1));
-  if (b.role === 'planet' && !isHole(b) && (b.rings || b.type === 'gas' || asMade?.rings)) rows.push({ ...choice('rings', 'RINGS', 'A RING ROUND IT', SWITCH, b.rings ? 'on' : 'off'), kind: 'switch' });
+  if (world && !big && (b.air > 0 || asMade?.air)) rows.push(range('air', 'AIR', 'HOW THICK ITS AIR IS, AS A SHARE OF ITS SIZE', '%', b.air * 100, 0, 20, 0.1));
+  if (b.role === 'planet' && !big && (b.rings || b.type === 'gas' || asMade?.rings)) rows.push({ ...choice('rings', 'RINGS', 'A RING ROUND IT', SWITCH, b.rings ? 'on' : 'off'), kind: 'switch' });
   if (b.role === 'planet') {
     const moons = state.bodies.filter((m) => m.parent === b.id).length;
     rows.push({ key: 'moons', label: 'MOONS', tip: 'ADD ONE FURTHER OUT, OR TAKE AWAY THE OUTERMOST', unit: '', kind: 'count', value: moons, text: String(moons), min: 0, max: MOST_MOONS, step: 1, group: 'surface' });
@@ -741,28 +937,38 @@ export function rowsOf(state: EditState, id: string): Row[] {
 
 /** BODY EDITOR B5: each row's units, what holds and follows, and whether it is as the universe made it. */
 function dress(state: EditState, b: EditBody, rows: Row[]): Row[] {
-  const big = heavy(b);
+  const sun = sunMade(b);
   const held = heldOf(state, b.id);
-  const linked = !isHole(b) && state.book !== undefined && rows.some((r) => r.key === 'density');
+  const linked = !isHole(b) && state.book !== undefined;
+  const rule = ruled(state, b);
   const made = madeOf(state, b);
   for (const row of rows) {
-    if (row.key === 'mass') row.units = big ? named(MASS_IN_EARTHS, MASS_WHAT, 'SUNS') : named(MASS_IN_EARTHS, MASS_WHAT, 'EARTHS');
-    else if (row.key === 'radius') row.units = big ? named(SIZE_IN_EARTHS, SIZE_WHAT, "SUN'S") : named(SIZE_IN_EARTHS, SIZE_WHAT, 'EARTHS');
+    if (row.key === 'mass') row.units = sun ? named(MASS_IN_EARTHS, MASS_WHAT, 'SUNS') : named(MASS_IN_EARTHS, MASS_WHAT, 'EARTHS');
+    else if (row.key === 'radius') row.units = sun ? named(SIZE_IN_EARTHS, SIZE_WHAT, "SUN'S") : named(SIZE_IN_EARTHS, SIZE_WHAT, 'EARTHS');
     else if (UNITS_OF[row.key]) row.units = UNITS_OF[row.key];
-    if (linked && (row.key === 'radius' || row.key === 'density')) {
-      row.held = held === row.key;
-      if (!row.held) row.follows = 'mass';
+    if (linked && LINKED.has(row.key)) {
+      row.held = !rule && held === row.key;
+      if (row.held) row.locked = HELD_WHY;
+    }
+    if (rule && (row.key === 'radius' || row.key === 'density' || row.key === 'kelvin' || row.key === 'class')) {
+      row.follows = 'mass';
+      if (row.key === 'density') row.locked = 'FOLLOWS MASS: HOLD A ROW, OR SET SIZE OR SURFACE, AND IT STOPS';
     }
     if (isHole(b) && row.key === 'radius') row.follows = 'mass';
     if (made === undefined || !changedFrom(state, b, made, row)) continue;
     row.changed = true;
-    if (canPutBack(state, b, made, row)) row.asMade = true;
+    if (row.locked === undefined && !(rule && row.follows === 'mass') && canPutBack(state, b, made, row)) row.asMade = true;
   }
   return rows;
 }
 
-/** Which of SIZE and DENSITY a mass edit of body `id` leaves as it is. */
-export const heldOf = (state: EditState, id: string): Held => state.book?.held.get(id) ?? 'density';
+/** Which of MASS, SIZE and DENSITY of body `id` stays as it is; null: none, a sun that follows its MASS by the universe's rule. */
+export function heldOf(state: EditState, id: string): Held | null {
+  const held = state.book?.held.get(id);
+  if (held !== undefined) return held;
+  const b = find(state, id);
+  return b !== undefined && ruled(state, b) ? null : 'density';
+}
 
 /** Two numbers apart by more than a rounding. */
 const differs = (a: number, b: number): boolean => Math.abs(a - b) > 1e-6 * Math.max(Math.abs(a), Math.abs(b)) + 1e-9;
@@ -775,16 +981,22 @@ const orbitFacing = (o: Orbit): Vec => facing({ x: o.px, y: o.py, z: o.pz }, { x
 function changedFrom(state: EditState, b: EditBody, made: EditBody, row: Row): boolean {
   switch (row.key) {
     case 'mass':
-      return differs(b.m, made.m);
+      return differs(shownOf(state, b).m, shownOf(state, made).m);
     case 'radius':
-      return differs(b.r, made.r);
+      return differs(shownOf(state, b).r, shownOf(state, made).r);
     case 'density':
-      return differs(b.m / b.r ** 3, made.m / made.r ** 3);
+      return differs(shownOf(state, b).d, shownOf(state, made).d);
+    case 'gravity':
+    case 'escape': {
+      const [is, was] = [shownOf(state, b), shownOf(state, made)];
+      const by = row.key === 'gravity' ? 2 : 1;
+      return differs(is.m / is.r ** by, was.m / was.r ** by);
+    }
     case 'kelvin':
     case 'class':
       return differs(b.heat, made.heat);
     case 'brightness':
-      return differs(b.r ** 2 * kelvinOf(b.heat) ** 4, made.r ** 2 * kelvinOf(made.heat) ** 4);
+      return b.type !== made.type || differs(b.r ** 2 * kelvinOf(b.heat) ** 4, made.r ** 2 * kelvinOf(made.heat) ** 4);
     case 'type':
       return b.type !== made.type;
     case 'spin':
@@ -856,7 +1068,7 @@ export function cardOf(state: EditState, id: string): Card | null {
   if (b.role === 'planet') parts.push(`${moons} ${moons === 1 ? 'MOON' : 'MOONS'}`);
   if (b.role === 'added') parts.push('ADDED');
   parts.push(b.loose ? 'LOOSE' : b.parent === null ? 'STILL' : 'ON RAILS');
-  return { id: b.id, name: b.name, line: parts.join(' · '), loose: b.loose, rows: rowsOf(state, id) };
+  return { id: b.id, name: b.name, line: parts.join(' · '), loose: b.loose, rows: rowsOf(state, id), ...(state.book === undefined || isHole(b) ? {} : { link: LINKS[heldOf(state, id) ?? 'rule'] }) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -874,15 +1086,15 @@ function loosen(b: EditBody): void {
 }
 
 /** BODY EDITOR B1: the rows that change only how a body looks. */
-const LOOKS: ReadonlySet<RowKey> = new Set<RowKey>(['radius', 'kelvin', 'class', 'spin', 'axis', 'air', 'rings']);
+const LOOKS: ReadonlySet<RowKey> = new Set<RowKey>(['kelvin', 'class', 'spin', 'axis', 'air', 'rings']);
 
 /**
  * BODY EDITOR B1 (OMEGA-STRUCTURE's BODY-EDITOR.md, "LOOK EDITS STAY ON THE RAILS"): whether row `key` set to `value` only
- * changes how body `b` looks (its size, heat, air, rings, spin, axis, or a world's TYPE other than a black hole), so the body
+ * changes how body `b` looks (its heat, air, rings, spin, axis, or a world's TYPE other than a black hole or a star), so the body
  * keeps its rails (the sky sets it in place: `starfieldplus/edits.ts`). Its mass, its motion, a sun's TYPE and a world made a
  * black hole set it loose.
  */
-export const isLookEdit = (b: EditBody, key: RowKey, value: number | string | boolean): boolean => LOOKS.has(key) || (key === 'type' && !heavy(b) && value !== 'hole');
+export const isLookEdit = (b: EditBody, key: RowKey, value: number | string | boolean): boolean => LOOKS.has(key) || (key === 'type' && !plainScale(b) && value !== 'hole' && value !== 'star');
 
 /** Everything going round `id` leaves its rails (they were made for the mass it had). */
 function loosenChildren(bodies: EditBody[], id: string): void {
@@ -890,14 +1102,14 @@ function loosenChildren(bodies: EditBody[], id: string): void {
 }
 
 /** BODY EDITOR B2: the rows that re-fit a body's rail (or its children's) instead of setting it loose. */
-const RAILS: ReadonlySet<RowKey> = new Set<RowKey>(['mass', 'speed', 'heading', 'climb', 'distance', 'stretch', 'tilt', 'round']);
+const RAILS: ReadonlySet<RowKey> = new Set<RowKey>(['mass', 'radius', 'density', 'speed', 'heading', 'climb', 'distance', 'stretch', 'tilt', 'round']);
 
 /**
  * BODY EDITOR B2: whether row `key` of body `b` keeps the rails (re-fitted, `refit`): a body still on its rails, of a system with
- * one sun (a twin's second sun has no rail), a sun or world (not a black hole). The rest set it loose, as before.
+ * one sun (a twin's second sun has no rail; a world's own MASS, SIZE and DENSITY only touch its moons' rails, there too), a sun or world (not a black hole). The rest set it loose, as before.
  */
 const keepsRails = (state: EditState, b: EditBody, key: RowKey): boolean =>
-  RAILS.has(key) && !b.loose && !isHole(b) && b.role !== 'added' && state.rails.filter((r) => r.role === 'sun').length === 1;
+  RAILS.has(key) && !b.loose && !isHole(b) && b.role !== 'added' && ((LINKED.has(key) && b.role !== 'sun') || state.rails.filter((r) => r.role === 'sun').length === 1);
 
 /** BODY EDITOR B2: body `b` given the rail it makes now round `parent` (weighing `mass`), or set loose when it can make none. */
 function refitOrLoosen(b: EditBody, parent: EditBody, mass: number, time: number): void {
@@ -932,13 +1144,13 @@ export function letLoose(state: EditState, id: string): EditState {
  */
 export function applyEdit(state: EditState, id: string, key: RowKey, value: number | string | boolean): EditState {
   if (key === 'hold') {
-    // BODY EDITOR B5: nothing about a body changes, only what its next mass edit leaves alone (a new state, so it is shown).
-    if ((value !== 'radius' && value !== 'density') || state.book === undefined || !rowsOf(state, id).some((r) => r.held !== undefined)) return state;
+    // BODY EDITOR B5: nothing about a body changes, only what its next edit leaves alone (a new state, so it is shown).
+    if ((value !== 'mass' && value !== 'radius' && value !== 'density') || state.book === undefined || heldOf(state, id) === value || !rowsOf(state, id).some((r) => r.held !== undefined)) return state;
     state.book.held.set(id, value);
     return { ...state };
   }
   const row = rowsOf(state, id).find((r) => r.key === key);
-  if (row === undefined || row.kind === 'worked') return state;
+  if (row === undefined || row.kind === 'worked' || row.locked !== undefined) return state;
   if (value === AS_MADE) return putBack(state, id, row);
   // A word the row doesn't have, or a number that isn't one, changes nothing (it would set the body to garbage or NaN).
   if (row.kind === 'choice' && !(row.options ?? []).some((o) => o.value === value)) return state;
@@ -950,30 +1162,24 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
   const b = bodies.find((one) => one.id === id) as EditBody;
   const parent = b.parent === null ? undefined : bodies.find((one) => one.id === b.parent);
   const number = typeof value === 'number' ? clamp(value, row) : Number.NaN;
-  const big = heavy(b);
   if (key === 'moons') return setMoons(next, b, Math.round(clamp(Number(value), row)));
   const rails = keepsRails(state, b, key);
-  if (!isLookEdit(b, key, value) && !rails) loosen(b);
-  switch (key) {
-    case 'mass': {
-      const was = b.m;
-      b.m = big ? number / UNITS.sunsPerMass : number / earthsPerMassOf(state, b);
-      if (isHole(b)) b.r = holeRadiusOf(b.m);
-      else if (heldOf(state, id) !== 'radius') {
-        // BODY EDITOR F3: its density held, so its size goes with the cube root of its mass (the sky's own rule for a sun that
-        // swallows, `powers.ts`'s `sunRadiusOf`), not taken past the SIZE row's range (one already past it is not pulled in).
-        const size = rowsOf(state, id).find((r) => r.key === 'radius');
-        const per = big ? UNITS.sunRadiiPerRadius : UNITS.earthsPerRadius;
-        if (size !== undefined && was > 0) b.r = Math.min(Math.max(size.max / per, b.r), Math.max(Math.min(size.min / per, b.r), b.r * Math.cbrt(b.m / was)));
-      }
-      // BODY EDITOR B2: what goes round it keeps its place and speed, on the rail that makes round the new mass.
+  if (key === 'mass' || key === 'radius' || key === 'density') {
+    const [mass, kind] = [b.m, b.type];
+    setLinked(state, b, key, number);
+    // A size alone is a look: it stays on its rails. A new kind can't: the sky draws a star, a gas world and a hole each its own way.
+    if (b.type !== kind || (b.m !== mass && !rails)) loosen(b);
+    // BODY EDITOR B2: what goes round it keeps its place and speed, on the rail that makes round the new mass.
+    if (b.m !== mass) {
       if (rails) refitChildren(bodies, b, state.time);
       else loosenChildren(bodies, b.id);
-      break;
     }
-    case 'radius':
-      b.r = big ? number / UNITS.sunRadiiPerRadius : number / UNITS.earthsPerRadius;
-      break;
+    return next;
+  }
+  if (!isLookEdit(b, key, value) && !rails) loosen(b);
+  // BODY EDITOR B6: a sun's SURFACE set by hand is the sun's own from now on.
+  if ((key === 'kelvin' || key === 'class') && ruled(state, b)) state.book?.own.add(id);
+  switch (key) {
     case 'kelvin':
       b.heat = Math.min(1, Math.max(0, heatOfKelvin(number)));
       break;
@@ -997,18 +1203,11 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
       b.rings = value === true || value === 'on' || value === 1;
       break;
     case 'type': {
-      const from = b.type;
-      setType(bodies, b, String(value));
-      // A world made of something else keeps its mass (its pull on its moons, so it stays a look edit on the rails) and takes
-      // the new material's density: its size goes with the cube root of the densities, kept inside the SIZE row as a MASS
-      // edit's is (2026-12-12: ICE to METAL read the same density).
-      const dFrom = DENSITY_OF[from];
-      const dTo = DENSITY_OF[b.type];
-      if (b.type !== from && dFrom !== undefined && dTo !== undefined) {
-        const size = rowsOf(state, id).find((r) => r.key === 'radius');
-        const r = b.r * Math.cbrt(dFrom / dTo);
-        b.r = size === undefined ? r : Math.min(Math.max(size.max / UNITS.earthsPerRadius, b.r), Math.max(Math.min(size.min / UNITS.earthsPerRadius, b.r), r));
-      }
+      const mass = b.m;
+      setType(state, b, String(value) as BodyType);
+      state.book?.forced.add(id);
+      // (What goes round it was on rails made for the pull it had; a sun made a hole pulls as it did.)
+      if (b.m !== mass) loosenChildren(bodies, b.id);
       break;
     }
     case 'speed':
@@ -1096,11 +1295,24 @@ function putBack(state: EditState, id: string, row: Row): EditState {
   const made = madeOf(state, here) as EditBody;
   const patch = (from: EditState, fields: Partial<EditBody>): EditState => ({ ...from, bodies: from.bodies.map((b) => (b.id === id ? { ...b, ...fields } : { ...b })) });
   switch (row.key) {
+    case 'mass':
     case 'radius':
-      return patch(state, { r: made.r });
+    case 'density': {
+      if (isHole(here)) {
+        // A body that fell in by itself comes back as the universe made it; one made a hole by hand keeps being one.
+        if (state.book?.forced.has(id) === false && made.type !== 'hole') {
+          const whole = patch(state, { type: made.type, m: made.m, r: made.r, heat: made.heat });
+          loosenChildren(whole.bodies as EditBody[], id);
+          return whole;
+        }
+        if (row.key === 'radius') return patch(state, { r: made.r });
+      }
+      const want = shownOf(state, made);
+      return settle(applyEdit(state, id, row.key, { mass: want.m, radius: want.r, density: want.d }[row.key]), id, made);
+    }
     case 'kelvin':
     case 'class':
-      return patch(state, { heat: made.heat });
+      return settle(patch(state, { heat: made.heat }), id, made);
     case 'spin':
       return patch(state, { spin: made.spin });
     case 'axis':
@@ -1109,20 +1321,13 @@ function putBack(state: EditState, id: string, row: Row): EditState {
       return patch(state, { air: made.air });
     case 'rings':
       return patch(state, { rings: made.rings });
-    case 'mass': {
-      const next = applyEdit(state, id, 'mass', heavy(here) ? made.m * UNITS.sunsPerMass : made.m * earthsPerMassOf(state, here));
-      // A mass that drove SIZE to its limit cannot be scaled back from there: with DENSITY held, the made size comes back too.
-      const size = rowsOf(state, id).find((r) => r.key === 'radius');
-      const atLimit = size !== undefined && (!differs(size.value, size.max) || !differs(size.value, size.min));
-      return atLimit && !isHole(here) && heldOf(state, id) !== 'radius' ? patch(next, { r: made.r }) : next;
-    }
     case 'type': {
       // The mass stays as it is (a MASS edit is its own row, and what goes round it is on rails made for it); a sun's size and
       // heat go back with its type, and a world that was a black hole gets its size back.
       const next = applyEdit(state, id, 'type', made.type);
       if (next === state) return state;
-      if (heavy(here) && here.role === 'sun') return patch(next, { r: made.r, heat: made.heat });
-      return isHole(here) ? patch(next, { r: made.r }) : next;
+      if (here.role === 'sun') return settle(patch(next, { r: made.r, heat: made.heat }), id, made);
+      return settle(isHole(here) ? patch(next, { r: made.r }) : next, id, made);
     }
     case 'distance':
     case 'stretch': {
@@ -1164,6 +1369,21 @@ function putBack(state: EditState, id: string, row: Row): EditState {
 }
 
 /**
+ * BODY EDITOR B6: body `id` after a row was put back: every number that has come home but for a rounding is the made one to the
+ * last bit, and a sun whose size and heat are again the rule's for its mass follows its MASS again.
+ */
+function settle(state: EditState, id: string, made: EditBody): EditState {
+  const bodies = copyBodies(state);
+  const b = bodies.find((one) => one.id === id) as EditBody;
+  if (b.type !== made.type) return state;
+  if (!differs(b.m, made.m)) b.m = made.m;
+  if (!differs(b.r, made.r)) b.r = made.r;
+  if (!differs(b.heat, made.heat)) b.heat = made.heat;
+  if (b.type === 'star' && state.book !== undefined && !differs(b.r / ruleSize(b.m), made.r / ruleSize(made.m)) && !differs(b.heat, heatHeld(made.heat + ruleHeat(b.m) - ruleHeat(made.m)))) state.book.own.delete(id);
+  return { ...state, bodies };
+}
+
+/**
  * With its size, shape and plane all as made again, body `id` goes back on the made rail itself: its year too, which a rail
  * re-fitted to a sun the sky has shrunk or grown would leave a little off.
  */
@@ -1198,26 +1418,44 @@ function rotate(v: Vec, axis: Vec, angle: number): Vec {
   return add(add(scale(v, c), scale(cross(axis, v), s)), scale(axis, dot(axis, v) * (1 - c)));
 }
 
-/** A new type: a dwarf keeps a share of a star's mass and size; a hole keeps its mass and swallows; a world is relabelled. */
-function setType(bodies: EditBody[], b: EditBody, to: string): void {
+/**
+ * The TYPE keys: any kind, whatever its mass says, till MASS or DENSITY next changes. The mass stays what it was (BODY EDITOR B6),
+ * but for a white dwarf, which keeps a share of its star's mass and size and gives them back. A world made of something else takes
+ * the new material's density, its size with the cube root of the two (2026-12-12: ICE to METAL read the same density), kept
+ * inside the SIZE row; out of a black hole, which has no density, the size its material gives its mass.
+ */
+function setType(state: EditState, b: EditBody, to: BodyType): void {
   if (to === b.type) return;
   const from = b.type;
-  if (from === 'dwarf' && to !== 'dwarf') {
-    b.m /= DWARF_MASS;
-    b.r /= DWARF_SIZE;
+  let { m, r } = shownOf(state, b);
+  if (from === 'dwarf') {
+    m /= DWARF_MASS;
+    r /= DWARF_SIZE;
+  }
+  if (to === 'dwarf') m *= DWARF_MASS;
+  b.type = to;
+  setShown(state, b, m, r);
+  const suns = sunsOf(state, b);
+  const perSun = sunMade(b) ? 1 : EARTHS_ACROSS_SUN;
+  if (to === 'hole') {
+    b.r = holeRadiusOf(b.m);
+    return;
   }
   if (to === 'dwarf') {
-    if (from !== 'star' && from !== 'hole') return;
-    b.m *= DWARF_MASS;
-    b.r = (from === 'hole' ? 1 : b.r) * DWARF_SIZE;
+    r = (from === 'hole' ? perSun : r) * DWARF_SIZE;
     b.heat = DWARF_HEAT;
-    loosenChildren(bodies, b.id);
+  } else if (to === 'star') {
+    if (from === 'hole') r = ruleSize(suns) * perSun;
+  } else {
+    const dense = DENSITY_OF[to] ?? EARTH_DENSITY;
+    const was = heavyKind(from) ? DENSITY_OF.gas : (DENSITY_OF[from] ?? EARTH_DENSITY);
+    const size = from === 'hole' ? Math.cbrt(((sunMade(b) ? SUN_DENSITY : EARTH_DENSITY) * m) / dense) : r * Math.cbrt(was / dense);
+    const [least, most] = endsOf(b).r;
+    r = Math.min(Math.max(most, r), Math.max(Math.min(least, r), size));
   }
-  if (to === 'hole') b.r = holeRadiusOf(b.m);
-  if (to === 'star' && from === 'hole') b.r = 0.55 + b.m * 0.42;
-  if (from === 'dwarf' && to !== 'dwarf') loosenChildren(bodies, b.id);
-  b.type = to as BodyType;
+  setShown(state, b, m, r);
 }
+const heavyKind = (type: BodyType): boolean => type === 'star' || type === 'dwarf' || type === 'hole';
 
 /** Adds moons further out or takes the outermost away until the planet has `count`. */
 function setMoons(state: EditState, planet: EditBody, count: number): EditState {
@@ -1306,7 +1544,7 @@ export function addToState(state: EditState, init: AddInit): { state: EditState;
     vz: init.vz ?? 0,
     made: { type: init.type, m, r },
   };
-  const book = state.book ?? { made: [], held: new Map<string, Held>() };
+  const book = state.book ?? newBook([]);
   return { state: { ...state, bodies: [...state.bodies.map((b) => ({ ...b })), body], added, book }, id: body.id };
 }
 

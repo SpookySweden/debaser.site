@@ -1,9 +1,9 @@
-import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, reset, type Card, type EditBody, type EditState, type RowKey } from './edit-model';
+import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, plainScale, reset, type Card, type EditBody, type EditState, type RowKey } from './edit-model';
 import type { BodyKind } from '../starfieldplus/bodies';
 import { reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { FATED_COMETS } from './fated-live';
-import { addFree, centreOf, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
+import { addFree, centreOf, flash, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Flash, type Free, type Sandbox } from '../starfieldplus/powers';
 import { attendTo, bodyUnder, freePlace, galaxyCameraOf, simTime, type StarState } from '../starfieldplus/sim';
 import { RATIOS } from '../starfieldplus/stretch';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
@@ -65,10 +65,10 @@ const planetPull = (b: EditBody): number => (b.m * (0.04 + 0.1 * b.r)) / (MASS_P
  * three seconds); without it a moon is always lighter than its planet while its card mass is (0.1 r < 0.04 + 0.1 R for r < R).
  */
 const MOON_PULL = 0.1 / MASS_PER_RADIUS;
-const pullOfBody = (b: EditBody): number => (kindOf(b) !== PLANET ? b.m : b.role === 'moon' ? b.m * MOON_PULL : planetPull(b));
+const pullOfBody = (b: EditBody): number => (kindOf(b) !== PLANET || plainScale(b) ? b.m : b.role === 'moon' ? b.m * MOON_PULL : planetPull(b));
 const alive = (sb: Sandbox, f: Free | undefined): f is Free => f !== undefined && f.alive && sb.free.includes(f);
-/** BODY EDITOR F4: the card's mass for a free body (a planet's through the inverse of `planetPull`; a moon's, of its weight). */
-const cardMassOf = (f: Free, moon = false): number => (f.kind !== PLANET ? f.m : moon ? f.m / MOON_PULL : (f.m * MASS_PER_RADIUS * f.r) / (0.04 + 0.1 * f.r));
+/** BODY EDITOR F4: the card's mass for a free body (a planet's through the inverse of `planetPull`; a moon's, of its weight; a sun gone dark weighs plainly, `plain`). */
+const cardMassOf = (f: Free, moon = false, plain = false): number => (f.kind !== PLANET || plain ? f.m : moon ? f.m / MOON_PULL : (f.m * MASS_PER_RADIUS * f.r) / (0.04 + 0.1 * f.r));
 
 /**
  * A planet holds its own moons (the coordinator, 2026-12-12, option 1: "A planet holds its own moons with its moon-holding mass
@@ -231,6 +231,13 @@ function frame(live: EditLive, galaxy: StarState): boolean {
   return true;
 }
 
+/** Body `b` with the kind the sky has it as (BODY EDITOR B6: a lone body put back by `[ RESET ]`, a hole made by a merge). */
+function asInSky(b: EditBody, f: Free): EditBody {
+  if (kindOf(b) === f.kind) return b;
+  if (f.kind === PLANET) return { ...b, type: b.made !== undefined && KIND_OF[b.made.type] === undefined ? b.made.type : 'gas' };
+  return { ...b, type: f.kind === HOLE ? 'hole' : 'star' };
+}
+
 /**
  * The card's bodies brought up to where their free bodies are now (those swallowed or gone dropped): loose, as they are, and
  * (BODY EDITOR F4) as heavy, as big and as hot as the sky has them, so a sun that swallowed a planet reads heavier and the
@@ -241,8 +248,9 @@ function refresh(live: EditLive, galaxy: StarState): void {
   const sb = galaxy.sb;
   const there = frame(live, galaxy);
   const bodies: EditBody[] = [];
-  for (const b of live.es.bodies) {
-    const f = live.bound.get(b.id);
+  for (const was of live.es.bodies) {
+    const f = live.bound.get(was.id);
+    const b = f === undefined ? was : asInSky(was, f);
     if (!alive(sb, f)) {
       live.bound.delete(b.id);
       continue;
@@ -253,7 +261,7 @@ function refresh(live: EditLive, galaxy: StarState): void {
     }
     // A lone body keeps its own speed (the frame moves with it, so its speed against the frame would read 0).
     const still = live.k < 0;
-    bodies.push({ ...b, loose: true, orbit: null, m: cardMassOf(f, b.role === 'moon'), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
+    bodies.push({ ...b, loose: true, orbit: null, m: cardMassOf(f, b.role === 'moon', plainScale(b)), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
   }
   live.es = { ...live.es, bodies };
 }
@@ -450,6 +458,22 @@ function railEdits(galaxy: StarState, k: number, before: EditState, next: EditSt
 /** Keys that move a body (its speed, heading or orbit): its free body is set where the card puts it, against its parent. */
 const MOVES: ReadonlySet<RowKey> = new Set<RowKey>(['speed', 'heading', 'climb', 'distance', 'stretch', 'tilt', 'year', 'round']);
 
+/** BODY EDITOR B6: each body's last flash of its own, so one dragged over the line and back is not a pile of them. */
+const lit = new WeakMap<Free, Flash>();
+/** The one flash of a gas world that has just become a star by itself. */
+function lightUp(live: EditLive, galaxy: StarState, before: EditState, key: RowKey): void {
+  if (key === 'type') return;
+  const now = live.es.bodies.find((b) => b.id === live.id);
+  const f = live.bound.get(live.id);
+  if (now?.type !== 'star' || before.bodies.find((b) => b.id === live.id)?.type !== 'gas' || !alive(galaxy.sb, f)) return;
+  const last = lit.get(f);
+  if (last !== undefined && galaxy.sb.flashes.includes(last)) return;
+  flash(galaxy.sb, f, LIT_FLASH, f.heat);
+  lit.set(f, galaxy.sb.flashes[galaxy.sb.flashes.length - 1]);
+}
+/** How wide it grows (a sun swallowed by a hole: 10; a nova of a free sun: 14). */
+const LIT_FLASH = 6;
+
 /**
  * Row `key` of the open body set to `value` (the card's own words; `applyEdit` refuses a value the row hasn't got). The first
  * change takes the system off its rails; after that the body's numbers go onto its free body.
@@ -477,6 +501,7 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
   live.version += 1;
   if (!live.taken) {
     take(live, galaxy);
+    lightUp(live, galaxy, before, key);
     return;
   }
   const sb = galaxy.sb;
@@ -517,6 +542,7 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
       f.vz = pf.vz + b.vz - parent.vz;
     }
   }
+  lightUp(live, galaxy, before, key);
   if (!alive(sb, live.bound.get(live.id)) && live.k >= 0) live.es = { ...live.es, bodies: live.es.bodies.filter((b) => b.id !== live.id) };
 }
 
