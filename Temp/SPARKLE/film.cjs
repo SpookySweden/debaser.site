@@ -82,6 +82,10 @@ async function whole() {
   let from = 0;
   plan.forEach((p, n) => { const f = path.join(folder, `still-${n}.png`); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(folder, 'sparkle.mp4'), '-ss', String(from + (p.late ? 3.1 : p.secs / 2)), '-frames:v', '1', f]); stills.push(f); from += p.secs; });
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...stills.flatMap((f) => ['-i', f]), '-filter_complex', `vstack=inputs=${stills.length}`, path.join(folder, 'sheet.png')], { stdio: 'inherit' });
+  // For the maker's eye: the new half of the first part, eight pictures half a second apart; and of the last, twelve a tenth of a second apart round its prick.
+  const strip = (at, every, wide, high, name) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(at), '-i', path.join(folder, 'sparkle.mp4'), '-vf', `crop=958:1000:962:80,fps=${1 / every},scale=480:-1:flags=neighbor,tile=${wide}x${high}`, '-frames:v', '1', path.join(folder, name)], { stdio: 'inherit' });
+  strip(1, 0.5, 4, 2, 'strip-young.png');
+  strip(from - plan[plan.length - 1].secs + 2.6, 0.1, 6, 2, 'strip-old.png');
   for (const f of fs.readdirSync(folder)) if (f.endsWith('.raw')) fs.rmSync(path.join(folder, f));
   console.log(`sparkle.mp4: ${(fs.statSync(path.join(folder, 'sparkle.mp4')).size / 1e6).toFixed(1)} MB, ${from} seconds`);
 }
