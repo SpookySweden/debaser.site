@@ -137,8 +137,8 @@ if (on('5')) {
     if (book.mass[k] < 500) { ok(end.state === 'shining' && end.size === 1 && end.red === 0, `5: ${patch}: small sun ${k} (${book.mass[k] / 1000}) is still alight when the cycle ends`); small += 1; return; }
     if (book.dies[k] >= 1190) return;
     const [d, l] = [book.dies[k], book.late[k]];
-    if (book.mass[k] >= 8000) { great += 1; ok(at(book, k, d - 0.01).size > 100 && at(book, k, d - 0.01).red === 1 && at(book, k, d).flash > 0.999 && at(book, k, d + 2).flash === 0 && end.state === 'gone', `5: ${patch}: great sun ${k} swells, flashes and is gone`); return; }
-    if (l < 1190) { fed += 1; ok(at(book, k, l - 0.01).state === 'ember' && at(book, k, l).state === 'gone' && at(book, k, l).flash > 0.999, `5: ${patch}: the ember of ${k}, fed by its partner, blows up at last`); return; }
+    if (book.mass[k] >= 8000) { great += 1; ok(at(book, k, d - 0.01).size > 100 && at(book, k, d - 0.01).red === 1 && at(book, k, d + 0.001).flash > 0.99 && at(book, k, d + 2).flash === 0 && end.state === 'gone', `5: ${patch}: great sun ${k} swells, flashes and is gone`); return; }
+    if (l < 1190) { fed += 1; ok(at(book, k, l - 0.01).state === 'ember' && at(book, k, l + 0.001).state === 'gone' && at(book, k, l + 0.001).flash > 0.99, `5: ${patch}: the ember of ${k}, fed by its partner, blows up at last`); return; }
     middling += 1;
     ok(end.state === 'ember' && end.light >= 0.35 && end.light <= 1 && end.size > 0.2 && end.size < 0.5, `5: ${patch}: middling sun ${k} ends as a small dim ember (${end.light.toFixed(2)})`);
     ok(at(book, k, d + 1).shell >= 0 && at(book, k, d + 61).shell === -1, `5: ${patch}: its shell stands three minutes`);

@@ -108,7 +108,7 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   const run = since / (SUN_NOW.shell * STEPS);
   const { size, light, cold, cools } = SUN_NOW.ember;
   const bare = smooth(since / SUN_NOW.sheds);
-  return set(out, 'ember', 1, giantOf(life) ** (1 - bare) * size ** bare, 1 - bare, cold + (light - cold) * Math.exp(-since / (cools * STEPS)), run < 1 ? run : -1, 0, giantOf(life));
+  return set(out, 'ember', 1, giantOf(life) ** (1 - bare) * size ** bare, 1 - bare, rises * (cold + (light - cold) * Math.exp(-since / (cools * STEPS))), run < 1 ? run : -1, 0, giantOf(life));
 }
 
 /** SUNS LIVE AND DIE: off, and every sun is as it always was. (Nothing on the site gives a sky its book yet: `cyclical/suns-hookup.ts`.) */
