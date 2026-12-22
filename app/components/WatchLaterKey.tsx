@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore } 
 import { siteOfAddress } from '../lib/history/visits/visit-address';
 import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
-import { laterAddress, thingOfItem } from '../lib/watch-later/later';
+import { laterAddress, thingOfItem, type LaterSubject } from '../lib/watch-later/later';
 import { laterState, laterStateOnServer, NO_LATER, openLater, saveLater, subscribeToLater, takeLater, type LaterState } from '../lib/watch-later/store';
 import type { WebItem } from '../lib/web/types';
 import { useAuth } from './AuthProvider';
@@ -35,7 +35,7 @@ export function whyNotSaved(as: 'forgotten' | 'full' | 'failed', address: string
  * IN WATCH LATER, and the same press takes it off. Accounts only, and only a thing with an address to come back to. `link` and
  * `picture` are the card's own checked addresses. `menu`: drawn as a line of the MEDIA window card's menu.
  */
-export default function WatchLaterKey({ item, link, picture, menu = false }: { item: WebItem; link: string | null; picture: string | null | undefined; menu?: boolean }) {
+export default function WatchLaterKey({ item, link, picture, menu = false }: { item: LaterSubject; link: string | null; picture: string | null | undefined; menu?: boolean }) {
   const { me, later } = useWatchLater();
   const [busy, setBusy] = useState(false);
   const [fault, setFault] = useState<string | null>(null);

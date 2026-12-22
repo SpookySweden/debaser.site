@@ -30,8 +30,11 @@
  *  10. Folded, [ CHAT ] counts what others say ([ CHAT 2 ], filled, said in its name), over a reload too; unfolding clears it
  *      and shows the newest line.
  *  11. No ruled line after the keys in DITHERED, BEVEL and RISOGRAPH either, which draw that line their own way.
+ *  12. The count's two faults (2026-12-22): lines that arrive while the chat is open but cannot be seen (the page in the background, the
+ *      room window folded) are not read, and the phone's room (no CHAT key) reads lines as the desktop's open chat does, so they do not
+ *      come back as new. The background page is made by overriding document.visibilityState: no second browser window is used.
  *
- *   node scripts/drive-roomui.cjs --base http://localhost:3317 [--only 1,3,2,4,5,6,7,8,9,10,11] [--keep-going]
+ *   node scripts/drive-roomui.cjs --base http://localhost:3317 [--only 1,3,2,4,5,6,7,8,9,10,11,12] [--keep-going]
  * --keep-going: a claim of steps 9 to 11 that fails is printed as RED and the next one still runs (the run fails at its end).
  *
  * Start the server with Temp/browse/dev-mock-rooms.cjs (every data source on mock, Supabase empty): nothing reaches the
@@ -1155,6 +1158,108 @@ async function queueLink(page, url) {
         });
       }
       await page.evaluate((id) => (id === null ? document.documentElement.removeAttribute('data-constitution') : document.documentElement.setAttribute('data-constitution', id)), worn);
+    }
+
+    if (wants(12)) {
+      console.log("12. THE CHAT COUNT (2026-12-22): LINES THAT CANNOT BE SEEN ARE NOT READ, AND THE PHONE'S ROOM READS THEM AS THE DESKTOP'S DOES");
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.evaluate(() => localStorage.removeItem('debaser.site.room-chat-folded.v1'));
+      await page.evaluate(() => localStorage.removeItem('debaser.site.room-chat-seen.v1'));
+      await roomAgain();
+      const say = (words, by = 'somebody-else') =>
+        page.evaluate(
+          ([said, author]) => {
+            const tables = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+            const room = tables.rooms.find((held) => held.hostId === 'drive-user' && held.origin === 'music' && held.endedAt === null);
+            const last = tables.messages.reduce((latest, message) => Math.max(latest, Date.parse(message.createdAt)), 0);
+            said.forEach((body, at) =>
+              tables.messages.push({ id: crypto.randomUUID(), roomId: room.id, queueEntryId: null, mediaItemId: null, authorId: author, authorLabel: 'SOMEBODY', body, mediaSeconds: 0, createdAt: new Date(Math.max(Date.now(), last + 1) + at).toISOString() }),
+            );
+            localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
+            const wire = new BroadcastChannel('debaser-watch');
+            wire.postMessage({ type: 'changed', roomId: room.id });
+            wire.close();
+          },
+          [words, by],
+        );
+      const inList = (words) => page.waitForFunction(([room, text]) => [...document.querySelectorAll(`${room} [data-watch-message]`)].some((line) => line.textContent.includes(text)), [ROOM, words], { timeout: 10000 });
+      const chatWords = () => page.evaluate((room) => document.querySelector(`${room} [data-room-chat-key]`).innerText.trim(), ROOM);
+      /** Where this browser has had the room's chat in sight to, and the newest line said there. */
+      const marks = () =>
+        page.evaluate(() => {
+          const tables = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+          const room = tables.rooms.find((held) => held.hostId === 'drive-user' && held.origin === 'music' && held.endedAt === null);
+          const newest = tables.messages.filter((message) => message.roomId === room.id).reduce((latest, message) => (message.createdAt > latest ? message.createdAt : latest), '');
+          return { room: room.id, seen: JSON.parse(localStorage.getItem('debaser.site.room-chat-seen.v1') ?? '{}')[room.id] ?? null, newest };
+        });
+      const caughtUp = () => page.waitForFunction(() => {
+        const tables = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+        const room = tables.rooms.find((held) => held.hostId === 'drive-user' && held.origin === 'music' && held.endedAt === null);
+        const newest = tables.messages.filter((message) => message.roomId === room.id).reduce((latest, message) => (message.createdAt > latest ? message.createdAt : latest), '');
+        return (JSON.parse(localStorage.getItem('debaser.site.room-chat-seen.v1') ?? '{}')[room.id] ?? '') >= newest;
+      }, null, { timeout: 8000 });
+      const hidePage = (hidden) =>
+        page.evaluate((away) => {
+          if (away) Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+          else delete document.visibilityState;
+          document.dispatchEvent(new Event('visibilitychange'));
+        }, hidden);
+
+      await foldChat(false);
+      await say(['SIGHT ONE']);
+      await inList('SIGHT ONE');
+      await claim('open and in sight, a new line is read: it moves "seen" up to it', async () => {
+        await caughtUp();
+      });
+      await claim('the page in the background (a tab behind another): lines that come are not read; folding the chat then counts them', async () => {
+        await hidePage(true);
+        await say(['HIDDEN ONE', 'HIDDEN TWO']);
+        await inList('HIDDEN TWO');
+        await sleep(1000);
+        const held = await marks();
+        assert.ok(held.seen !== null && held.seen < held.newest, `seen ${held.seen} is behind the newest line ${held.newest}`);
+        await foldChat(true);
+        assert.equal(await chatWords(), '[ CHAT 2 ]', 'the two lines nobody saw are counted');
+        await hidePage(false);
+        await foldChat(false);
+        await caughtUp();
+        await foldChat(true);
+        assert.equal(await chatWords(), '[ CHAT ]', 'seen once the chat is open and the page is in front: nothing is new');
+        await foldChat(false);
+      });
+      await claim('the room window folded away ([ _ ]) with the chat open: lines are not read until the window is shown again', async () => {
+        await page.locator(`${ROOM} [data-window-key="fold"]`).click({ timeout: 5000 });
+        await page.waitForSelector(`${ROOM}[data-minimized="true"]`, { state: 'attached', timeout: 5000 });
+        await say(['WINDOW ONE']);
+        await sleep(1200);
+        const held = await marks();
+        assert.ok(held.seen !== null && held.seen < held.newest, `seen ${held.seen} is behind the newest line ${held.newest}`);
+        await page.locator('[data-room-shelf-key] button').click();
+        await page.waitForFunction((room) => document.querySelector(room).getAttribute('data-minimized') === null, ROOM, { timeout: 5000 });
+        await caughtUp();
+      });
+      await claim("the phone's room: lines read there are seen here, though the desktop has the chat folded", async () => {
+        await foldChat(true);
+        await say(['PHONE ONE']);
+        await inList('PHONE ONE');
+        assert.equal(await chatWords(), '[ CHAT 1 ]', 'folded here, the line is new');
+        const { room } = await marks();
+        const phone = await context.newPage();
+        phone.on('pageerror', (error) => errors.push(`phone: ${error.message}`));
+        await phone.setViewportSize({ width: 390, height: 844 });
+        // The phone's layout is asked for by a cookie (a desktop browser is sent to the desktop's room otherwise); the same browser store, so "seen" is shared.
+        await context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
+        await phone.goto(`${BASE}/m/room/${room}`, { waitUntil: 'domcontentloaded' });
+        await phone.waitForFunction((text) => [...document.querySelectorAll('[data-watch-message]')].some((line) => line.textContent.includes(text)), 'PHONE ONE', { timeout: 30000 });
+        await phone.screenshot({ path: join(SHOTS, '12-phone.png') });
+        await caughtUp();
+        assert.equal(await phone.locator('[data-room-chat-key]').count(), 0, 'it is the phone\'s room: no CHAT key to fold');
+        await phone.close();
+        await context.clearCookies({ name: 'debaser-layout' });
+        await page.waitForFunction((room) => document.querySelector(`${room} [data-room-chat-key]`).innerText.trim() === '[ CHAT ]', ROOM, { timeout: 8000 });
+        assert.equal(await chatWords(), '[ CHAT ]', 'back on the desktop nothing comes back as new');
+      });
+      await foldChat(false);
     }
 
     assert.deepEqual(errors, [], `no page errors (${errors.join(' | ')})`);

@@ -3035,6 +3035,16 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
 
 /* --- the chat ------------------------------------------------------------------------------------ */
 
+/** How long the open chat must be in sight before what it shows counts as read. */
+const SEEN_AFTER_MS = 150;
+
+/** Whether the chat's list can be seen right now: the page is the visible one and the list is drawn (not `display: none`, not `visibility: hidden`). */
+function chatInSight(list: HTMLElement | null): boolean {
+  if (list === null || document.visibilityState !== 'visible') return false;
+  const check = (list as HTMLElement & { checkVisibility?: (options?: { visibilityProperty?: boolean }) => boolean }).checkVisibility;
+  return typeof check === 'function' ? check.call(list, { visibilityProperty: true }) : list.getClientRects().length > 0 && getComputedStyle(list).visibility === 'visible';
+}
+
 function ChatPanel({
   read,
   item,
@@ -3148,15 +3158,39 @@ function ChatPanel({
   // What others say while the chat is folded away, counted for `[ CHAT 2 ]` on the title line: every line after the newest one
   // this browser has had in sight, but your own (said from another device). The browser's own choice is what is asked, not
   // `folded`, which is also false for the moment the window takes to be drawn: that moment must not count as having looked.
-  const putAway = useRoomChatFolded();
+  // And only where the CHAT key is, as `chatFolded` (WatchRoom's own) has it: the phone's room has no key to bring the chat back, so
+  // it shows the chat whatever the desktop chose, and lines read there are seen (2026-12-22: they used to come back as new).
+  const titleTarget = useRoomTitleTarget();
+  const putAway = useRoomChatFolded() && titleTarget !== null;
   const seen = useRoomChatSeen(read.room.id);
+  // In sight is more than not folded: the page must be the one on screen (not a tab in the background) and the room's window must be
+  // drawn (a folded window is `visibility: hidden`). Lines that arrive otherwise are not read, and are counted if the chat is then folded.
+  const [inSight, setInSight] = useState(false);
+  useEffect(() => {
+    const look = () => setInSight(chatInSight(listRef.current));
+    look();
+    document.addEventListener('visibilitychange', look);
+    // A window folded or shown again sends the page no event of its own.
+    const timer = window.setInterval(look, 500);
+    return () => {
+      document.removeEventListener('visibilitychange', look);
+      window.clearInterval(timer);
+    };
+  }, []);
   const newest = read.messages.reduce((latest, message) => (message.createdAt > latest ? message.createdAt : latest), '');
   const speaker = identity?.id ?? null;
   const unseen = !putAway || seen === null ? 0 : read.messages.filter((message) => message.createdAt > seen && message.authorId !== speaker && shows('room_line', message.id, message.authorId, message.hidden)).length;
   useEffect(() => {
     // A room first met with its chat folded: what was said before you came is not new.
-    if (!putAway || seen === null) noteRoomChatSeen(read.room.id, newest);
-  }, [putAway, seen, newest, read.room.id]);
+    if (putAway) {
+      if (seen === null) noteRoomChatSeen(read.room.id, newest);
+      return;
+    }
+    // Open: read once it has been in sight for a moment (the moment a window takes to be drawn, with its CHAT key not yet set, is not looking).
+    if (!inSight || (seen !== null && newest <= seen)) return;
+    const timer = window.setTimeout(() => noteRoomChatSeen(read.room.id, newest), SEEN_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [putAway, inSight, seen, newest, read.room.id]);
   useEffect(() => setRoomChatNew(unseen), [unseen]);
   useEffect(() => () => setRoomChatNew(0), []);
 
