@@ -10,9 +10,12 @@ const one = '(b) => b.moon === -1 && worldBasics(b, bodiesOf(state.systems)[N].s
 k = swap(k, "import { novaInGas } from './draw-gas';", "import { novaInGas } from './draw-gas';\nimport { bodiesOf } from './layers';\nimport { worldBasics } from './terrain/planet';");
 k = swap(k, 'const full = (n: number): boolean => state.sb.how[n] === WHOLE && state.systems[n].planets.length > 0;', `const full = (n: number): boolean => state.sb.how[n] === WHOLE && bodiesOf(state.systems)[n].bodies.some(${one.replace('N', 'n')});`);
 k = swap(k, "      if (k >= 0) goTo(state, k, values);\n      return;\n    }\n    case 'big'", `      if (k >= 0) goTo(state, k, values, bodiesOf(state.systems)[k].bodies.find(${one.replace('N', 'k')})?.planet);\n      return;\n    }\n    case 'big'`);
+k = swap(k, "    case 'next': {\n", "    case 'next': {\n      (globalThis as Record<string, unknown>).__cands = bodiesOf(state.systems).map((e, n) => [n, state.sb.how[n], e.bodies.some((b) => b.moon === -1 && worldBasics(b, e.suns[0]).kind === 'shattered')]).filter((c) => c[2]);\n");
 fs.writeFileSync(K, k);
 // The way into a galaxy is drive-crash-marks.cjs's (it knows where HOME is); from there on, this flight.
 let t = fs.readFileSync('scripts/drive-crash-marks.cjs', 'utf8').replace(/\r\n/g, '\n');
+// (HOME is not on the screen in every cycle: a spiral does as well.)
+t = t.replaceAll(".find('home');", ".find(copyOfCosmos().find('home') === null ? 'spiral' : 'home');").replace("function copyOfCosmos() {", 'function copyOfCosmos() {');
 const from = t.indexOf("    // In further, over the galaxy's middle, until a system fills the view.");
 const to = t.indexOf('  } finally {', from);
 if (from < 0 || to < 0) throw new Error('the scene');
@@ -50,8 +53,10 @@ t = `${t.slice(0, from)}
   };
   let now = null;
   for (let n = 0; n < 5 && now?.kind !== 'shattered'; n += 1) {
-    await knob('next', 9000);
+    await knob('nearest', 6000); await frame('nearest-' + n); await knob('next', 9000);
     for (let k = 0; k < 4 && now?.kind !== 'shattered'; k += 1) { await sleep(2000); now = await seen(false); }
+    for (const worker of page.workers()) console.log('      shattered here:', JSON.stringify(await worker.evaluate(() => globalThis.__cands ?? null).catch(() => null)));
+    await frame('next-' + n);
     console.log('      at', JSON.stringify({ system: now?.system, planet: now?.planet, kind: now?.kind, day: now?.day }));
   }
   assert.equal(now?.kind, 'shattered', 'a SHATTERED world is followed');
@@ -78,7 +83,7 @@ t = `${t.slice(0, from)}
   assert.deepEqual(errors, [], 'no page errors');
   pass('no page error');
 ${t.slice(to)}`;
-t = t.replace('8 * 60_000).unref()', '20 * 60_000).unref()').replace('#WIN#', () => /^const WINDOW = '(.*)';$/m.exec(fs.readFileSync('scripts/drive-starfieldplus.cjs', 'utf8').replace(/\r/g, ''))[1]);
+t = t.replace('let SHARE = 0.3;', 'let SHARE = Number(process.env.SHARE ?? 0.2);').replace('8 * 60_000).unref()', '20 * 60_000).unref()').replace('#WIN#', () => /^const WINDOW = '(.*)';$/m.exec(fs.readFileSync('scripts/drive-starfieldplus.cjs', 'utf8').replace(/\r/g, ''))[1]);
 if (process.env.CHROME) t = t.replace('executablePath: findChrome()', `executablePath: '${process.env.CHROME}'`).replace("'--no-first-run',", "'--no-first-run', '--no-sandbox',");
 fs.writeFileSync('scripts/drive-shattered-look.cjs', t);
 const r = spawnSync(process.execPath, ['Temp/run-mock-drive.cjs', 'scripts/drive-shattered-look.cjs'], { stdio: 'inherit' });

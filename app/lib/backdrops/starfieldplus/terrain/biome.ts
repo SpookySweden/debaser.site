@@ -351,7 +351,7 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   if (w.kind === 'shattered') {
     const seam = seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter);
     if (seam > 0) return seam === 2 ? BIOME.LAVA : steep ? BIOME.ROCK : BIOME.BASALT;
-    if (isBare(w, x, y, z, h, OUT[6], jitter)) return BIOME.ROCK;
+    if (isBare(w, x, y, z, h, OUT[6], t, jitter)) return BIOME.ROCK;
   }
 
   // EYE WORLDS: the scorched middle. Dark burnt rock right under the sun, white pans where its seas were, sand round it.

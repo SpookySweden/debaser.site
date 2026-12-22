@@ -53,8 +53,21 @@ function slabsOf(w: World): Float64Array {
   const roll = (n: number, k: number): number => hash32(w.seed, n, 0x5a77e0 + k) / 4294967296;
   for (let n = 0; n < w.plateCount; n += 1) {
     const [x, y, z] = [w.plates[n * 3], w.plates[n * 3 + 1], w.plates[n * 3 + 2]];
-    // (Neighbours on the plates' spiral are 1, 2, 3, 5, 8 or 13 apart: this turn keeps every such pair's shares well apart.)
-    const a = Math.PI * 2 * (n * 0.277 + 0.06 * roll(n, 0));
+    // Its shares, as an angle: of so many, the one furthest from its neighbours', the nearer the plate the more it counts. (Two plates
+    // with like shares tear alike, and the edge between them is a ruler's line across the world: seen in a browser, 2026-12-22.)
+    let a = 0;
+    let most = -Infinity;
+    for (let c = 0; c < SHARES; c += 1) {
+      const angle = (Math.PI * 2 * (c + roll(n, 0))) / SHARES;
+      let least = 4;
+      for (let m = 0; m < n; m += 1) {
+        const near = x * w.plates[m * 3] + y * w.plates[m * 3 + 1] + z * w.plates[m * 3 + 2];
+        if (near < 0.1) continue;
+        const [dx, dy] = [Math.cos(angle) - s[m * EACH], Math.sin(angle) - s[m * EACH + 1]];
+        least = Math.min(least, Math.sqrt(dx * dx + dy * dy) + 1.4 * (1 - near));
+      }
+      if (least > most) [most, a] = [least, angle];
+    }
     s[n * EACH] = Math.cos(a);
     s[n * EACH + 1] = Math.sin(a);
     s[n * EACH + 2] = SIZES * (roll(n, 1) - 0.5);
@@ -74,6 +87,8 @@ function slabsOf(w: World): Float64Array {
   kept.set(w.plates, s);
   return s;
 }
+/** How many angles a plate's shares are chosen from. */
+const SHARES = 24;
 const SIZES = 0.18;
 /** How far a plate leans, in raw heights per radian (a plate is about 0.8 across). */
 const LEAN_LEAST = 1;
@@ -96,7 +111,10 @@ export function calm(w: World): void {
 /** The tearing noise: its first waves, its size (in the closeness the plates are told apart by), how each finer one falls. */
 const TEAR_FREQ = 4.2;
 const TEAR = 0.034;
-const TEAR_FALL = 0.56;
+const TEAR_FALL = 0.72;
+/** The first so many octaves fall by that: the bays and capes seen from orbit, without which a seam ran straight along a tile. The finer ones fall faster: close to, a seam is one crack with ragged banks, not shreds. */
+const TEAR_BAYS = 4;
+const TEAR_FINE = 0.38;
 const TEAR_OCTAVES = 12;
 /** The furthest two plates' closeness can move against each other. */
 const TEAR_MOST = (2 * Math.SQRT2 * TEAR) / (1 - TEAR_FALL);
@@ -131,10 +149,16 @@ export function tear(w: World, dot: Float64Array, qx: number, qy: number, qz: nu
       TORN[k + 2] += amp * fade * f * GRAD[1];
       TORN[k + 3] += amp * fade * f * GRAD[2];
     }
-    amp *= TEAR_FALL;
+    amp *= o < TEAR_BAYS - 1 ? TEAR_FALL : TEAR_FINE;
     f *= 2.07;
   }
   for (let n = 0; n < w.plateCount; n += 1) dot[n] += s[n * EACH] * TORN[0] + s[n * EACH + 1] * TORN[4];
+}
+
+/** How differently plates a and n tear (0 alike: a straight edge between them; 2 the most), for the check. */
+export function apartOf(w: World, a: number, n: number): number {
+  const s = slabsOf(w);
+  return Math.hypot(s[a * EACH] - s[n * EACH], s[a * EACH + 1] - s[n * EACH + 1]);
 }
 
 /** ...and the tear's part in how the edge distance between plates a and n changes, added to `de` at `at`. */
@@ -242,14 +266,17 @@ export function seamAt(w: World, x: number, y: number, z: number, edge: number, 
 /**
  * Whether a place is so high up its plate's lean that nothing has settled on it: bare rock along the raised edges, its line broken by
  * the ground's own noise. The plates that ride highest (`lift`, the plate's own) are bare nearly down to the sea and the sunk ones hardly
- * at all, so by day a plate is told from its neighbour along the whole of its torn edge.
+ * at all, so by day a plate is told from its neighbour along the whole of its torn edge. No snow lies: where it is cold enough (`t`, degrees) the hot
+ * young crust is bare too.
  */
-export function isBare(w: World, x: number, y: number, z: number, h: number, lift: number, jitter: number): boolean {
+export function isBare(w: World, x: number, y: number, z: number, h: number, lift: number, t: number, jitter: number): boolean {
+  if (t < SNOWLESS) return true;
   const from = lift < 0 ? BARE_FROM + 0.2 : lift > RIDES_HIGH ? BARE_FROM - 0.3 : BARE_FROM;
   if (h < from - 0.2) return false;
   const n = 0.6 * snoise(w.hillNoise, x * 9 - 4.4, y * 9 + 2.6, z * 9 + 7.1) + 0.4 * snoise(w.contNoise, x * 41 + 1.3, y * 41 - 6.8, z * 41 + 3.5);
   return h > from + 0.16 * n + 0.08 * (jitter - 0.5);
 }
 const BARE_FROM = 0.42;
+const SNOWLESS = -2;
 /** A raised plate's lift (after `calm`: 0.064 to 0.12) from which it rides high. */
 const RIDES_HIGH = 0.088;

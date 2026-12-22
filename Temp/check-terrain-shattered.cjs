@@ -6,6 +6,9 @@
 //   WHICH   the rule, worked out here afresh, names 21 worlds, the same ones everywhere it is asked; made twice, the same world
 //   OTHERS  no world of another kind changed by a cell: their facts, ground, climate, tiles and frames are main's (terrain-eye-others.json)
 //   TILT    each plate leans: over its own ground the land climbs from one side to the other; and some plates are far bigger than others
+//   TORN    no two plates that touch tear alike: an edge between two that do is a ruler's line across the world
+//   WHITE   no snow or land ice lies on them: never a screen of near white
+//   LINES   no seam lies along a tile's grid from end to end, as a ruler's line does: next to none on all the coarse tiles of all of them
 //   ROUGH   flat ground is scarcer than on temperate worlds
 //   SEAMS   every world has lava, only where the nearest two plates part, and within the seam's width of that edge
 //   NIGHT   its seams glow from orbit on the side turned from its sun, in lava's own colours
@@ -40,6 +43,9 @@ const PLANTS = [
   { n: 15, red: 'AFAR', file: 'true-colour.ts', from: '[BIOME.HOT_DESERT, 0.6], [BIOME.ROCK, 0.4]', to: '[BIOME.DEEP, 1]' },
   { n: 16, red: 'WORDS', file: 'edit-model.ts', from: "crustOpen(state, b) ? 'SHATTERED WORLD' : ", to: '' },
   { n: 17, red: 'WORDS', file: 'edit-model.ts', from: "kind: 'rocky', air: b.air, starDistance: b.orbit.a }", to: "kind: 'rocky', air: b.air || 0.008, starDistance: b.orbit.a }" },
+  { n: 18, red: 'TORN', file: 'terrain/shattered.ts', from: 'if (least > most) [most, a] = [least, angle];', to: 'a = Math.PI * 2 * n * 0.277;' },
+  { n: 20, red: 'WHITE', file: 'terrain/shattered.ts', from: 'const SNOWLESS = -2;', to: 'const SNOWLESS = -99;' },
+  { n: 19, red: 'LINES', file: 'terrain/shattered.ts', from: 'const TEAR_FALL = 0.72;', to: 'const TEAR_FALL = 0.3;' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
 
@@ -189,6 +195,60 @@ if (ask('TILT')) {
     }
   }
   claim('TILT', leaning / plates > 0.85 && least > 2.2, `${leaning} of ${plates} plates climb by over a third of the tallest peak from one side to the other; the biggest plate of a world is ${least.toFixed(1)} times its fifth smallest or more`);
+}
+
+if (ask('TORN')) {
+  const S = load(at('terrain/shattered.ts'));
+  const pairs = new Map();
+  for (const { w, b } of mine) {
+    const dot = new Float64Array(w.plateCount);
+    for (let n = 0; n < COUNT; n += 1) {
+      const p = placeAt(n);
+      for (let k = 0; k < w.plateCount; k += 1) dot[k] = p[0] * w.plates[k * 3] + p[1] * w.plates[k * 3 + 1] + p[2] * w.plates[k * 3 + 2];
+      S.tear(w, dot, p[0], p[1], p[2], 0.02, 0.1, false);
+      const [i, j] = [...dot.keys()].sort((x, y) => dot[y] - dot[x]);
+      if (dot[i] - dot[j] > 0.02) continue;
+      const key = `${b.id} ${Math.min(i, j)}-${Math.max(i, j)}`;
+      const got = pairs.get(key) ?? [0, S.apartOf(w, i, j)];
+      got[0] += 1;
+      pairs.set(key, got);
+    }
+  }
+  // (An edge of a few places is a corner, not a line.)
+  const long = [...pairs].filter(([, [n]]) => n >= 8).sort((x, y) => x[1][1] - y[1][1]);
+  claim('TORN', long.length > 400 && long[0][1][1] > 0.45, `${long.length} edges; the two plates least unlike in how they tear (${long[0][0]}) are ${long[0][1][1].toFixed(2)} apart, of 2`);
+}
+
+if (ask('WHITE')) {
+  let white = 0;
+  for (const { w } of mine) for (let n = 0; n < COUNT; n += 1) { const { biome } = ground(w, placeAt(n)); if (biome === B.SNOW || biome === B.ICE) white += 1; }
+  claim('WHITE', white === 0, `${white} places of snow or land ice on all of them`);
+}
+if (ask('LINES')) {
+  let tiles = 0;
+  let lines = 0;
+  const N = T.TILE;
+  const hot = (v) => v === B.LAVA || v === B.BASALT;
+  for (const { w } of mine) {
+    const wt = T.makeWorldTiles(w, true);
+    for (let level = 0; level <= 2; level += 1) for (let face = 0; face < 6; face += 1) for (let i = 0; i < 1 << level; i += 1) for (let j = 0; j < 1 << level; j += 1) for (let n = 0; n < 12; n += 1) {
+      if (T.finest(wt, face, -1 + ((i + 0.5) * 2) / (1 << level), -1 + ((j + 0.5) * 2) / (1 << level), level, 1).level >= level) break;
+      T.bakeSome(wt, 0, 1e9, () => 0, 1);
+    }
+    const walk = (t) => {
+      tiles += 1;
+      for (const across of [true, false]) for (let r = 0; r < N; r += 1) {
+        const line = (o) => (o < 0 || o >= N ? [] : Array.from({ length: N }, (_, s) => hot(t.biome[across ? o * N + s : s * N + o])));
+        const beside = [...line(r - 2), ...line(r + 2)].filter(Boolean).length;
+        let [run, most] = [0, 0];
+        for (const v of line(r)) { run = v ? run + 1 : 0; most = Math.max(most, run); }
+        if (most >= 13 && beside < 9) lines += 1;
+      }
+      for (const c of t.children) if (c !== null) walk(c);
+    };
+    for (const r of wt.roots) walk(r);
+  }
+  claim('LINES', tiles > 2000 && lines <= 9, `${lines} ruler-straight stretches of seam on ${tiles} tiles`);
 }
 
 /* ------------------------------------------------------------------ ROUGH, SEAMS, DRY, SAME */
