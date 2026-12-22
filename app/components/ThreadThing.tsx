@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { THING_WORDS, bookIsListed, threadThing, type HighlightReply, type ThreadThing as Thing } from '../lib/forum/thread-thing';
 import type { ForumThread } from '../lib/forum/types';
+import { KIND_LABELS, cardPicture } from '../lib/letters/things';
+import { getRecommendationsRepository } from '../lib/recommendations/repository';
+import type { RecommendationItem } from '../lib/recommendations/types';
 import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { rowAddresses } from '../lib/web/row-addresses';
@@ -71,6 +74,8 @@ function ReadingLine() {
 }
 
 const FAILED = 'COULD NOT BE READ JUST NOW.';
+/** One answer for deleted, hidden and private: which of them it is isn't this reader's to know. */
+const NOT_YOURS = 'GONE, OR NOT OPEN TO YOU.';
 
 /* --- the card ------------------------------------------------------------------------------------- */
 
@@ -115,6 +120,7 @@ function Card({ thing, state, word, mark, picture, title, lines, keys }: CardPro
 export default function ThreadThing({ thread }: { thread: Pick<ForumThread, 'anchor'> }) {
   const thing = threadThing(thread);
   if (thing === null) return null;
+  if (thing.kind === 'recommendation') return <RecommendationThing thing={thing} />;
   return <BookThing thing={thing} />;
 }
 
@@ -150,6 +156,57 @@ function BookThing({ thing }: { thing: Extract<Thing, { kind: 'book' }> }) {
         >
           {thing.readable ? '[ READ ]' : '[ OPEN THE BOOK ]'}
         </Link>
+      }
+    />
+  );
+}
+
+/* --- a recommendation ----------------------------------------------------------------------------- */
+
+/** How many of a recommendation's things the card names before it counts the rest. */
+const THINGS_NAMED = 3;
+
+/** Its things, as this reader may read them: none at all means it is gone, or not theirs. */
+async function askRecommendation(id: string): Promise<RecommendationItem[] | null> {
+  const items = await getRecommendationsRepository().items(id);
+  return items.length === 0 ? null : items;
+}
+
+function RecommendationThing({ thing }: { thing: Extract<Thing, { kind: 'recommendation' }> }) {
+  const read = useKept('recommendation', thing.id, askRecommendation);
+  const items = read.state === 'here' ? read.value : [];
+  const more = items.length - THINGS_NAMED;
+  return (
+    <Card
+      thing={thing}
+      state={read.state}
+      mark="other"
+      picture={items.map((item) => cardPicture(item.picture)).find((picture) => picture !== undefined)}
+      lines={
+        read.state === 'reading' ? (
+          <ReadingLine />
+        ) : read.state !== 'here' ? (
+          read.state === 'failed' ? FAILED : NOT_YOURS
+        ) : (
+          <>
+            <ul>
+              {items.slice(0, THINGS_NAMED).map((item) => (
+                <li key={item.id} className="flex items-baseline gap-2">
+                  <span className="min-w-0 truncate text-key font-strong">{item.title || item.ref}</span>
+                  <span className="shrink-0 text-ink-quiet">{KIND_LABELS[item.kind]}</span>
+                </li>
+              ))}
+            </ul>
+            {more > 0 ? <p>+ {more} MORE</p> : null}
+          </>
+        )
+      }
+      keys={
+        read.state === 'gone' ? undefined : (
+          <Link href={thing.href} prefetch={false} className={PLATE} data-thing-key {...explain('Opens this recommendation and everything in it.', 'The post is where people talk about it.')}>
+            [ OPEN IT ]
+          </Link>
+        )
       }
     />
   );

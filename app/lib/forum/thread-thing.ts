@@ -1,5 +1,6 @@
 import { WORK_REF } from '../books/copies';
 import { QUOTE_MAX, isCfi, isReadable, readHref } from '../books/types';
+import { recommendationHref } from '../recommendations/address';
 import type { ForumThread } from './types';
 
 /**
@@ -9,10 +10,12 @@ import type { ForumThread } from './types';
  *
  * Pure, so `Temp/check-thread-thing.cjs` holds it against every shape of address and the near misses.
  */
-export type ThreadThing = { kind: 'book'; ref: string; title: string; href: string; readable: boolean };
+export type ThreadThing =
+  | { kind: 'book'; ref: string; title: string; href: string; readable: boolean }
+  | { kind: 'recommendation'; id: string; href: string };
 
 /** The kind in one word: the closed row's chip and the card's first line. */
-export const THING_WORDS: Record<ThreadThing['kind'], string> = { book: 'BOOK' };
+export const THING_WORDS: Record<ThreadThing['kind'], string> = { book: 'BOOK', recommendation: 'RECOMMENDED' };
 
 /** A book the reader doesn't open but which has a page on MEDIA: an audiobook, or one edition of a book. */
 const PAGE_ONLY_BOOK = /^(audiobooks:[1-9][0-9]{0,8}|edition:OL[1-9][0-9]{0,11}M)$/;
@@ -30,6 +33,12 @@ function bookOf(anchorId: string, label: string): ThreadThing | null {
   return { kind: 'book', ref, title: label.trim() || 'A BOOK', href: readable ? readHref(ref) : `/media/book/${ref}`, readable };
 }
 
+/** A public recommendation's thread, `recommendation:<id>` (`recommendationAnchor`). */
+function recommendationOf(anchorId: string): ThreadThing | null {
+  const id = /^recommendation:([A-Za-z0-9-]{1,64})$/.exec(anchorId)?.[1];
+  return id === undefined ? null : { kind: 'recommendation', id, href: recommendationHref(id) };
+}
+
 /** Whether the catalogue can be asked about a book: a copy on IPFS and a shadow copy are in none. */
 export function bookIsListed(ref: string): boolean {
   return !/^(ipfs|shadow):/.test(ref);
@@ -37,7 +46,7 @@ export function bookIsListed(ref: string): boolean {
 
 export function threadThing(thread: Pick<ForumThread, 'anchor'>): ThreadThing | null {
   const { kind, id, label } = thread.anchor;
-  if (kind === 'board') return bookOf(id, label);
+  if (kind === 'board') return bookOf(id, label) ?? recommendationOf(id);
   return null;
 }
 
