@@ -12,6 +12,7 @@
  * STARFIELDPLUS has no age: `Temp/SPLIT-OMEGA/same-sky.cjs` holds it cell for cell. The curve itself: check-cyclical-fate.
  *   node Temp/check-omega-red-glow.cjs [--plants]
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');

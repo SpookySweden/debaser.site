@@ -2,6 +2,7 @@ import { seeded } from '../starfieldplus/universe';
 import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
+import { HOME } from './home-switch';
 
 /**
  * CYCLICAL OMEGA's universe "on rails" (SPEC-starfield-2.md, push 1; Luke, 2026-12-05: "treating it as a continuous but
@@ -1052,6 +1053,7 @@ const PATCH_RAILS = new WeakMap<Float64Array, PatchRails>();
 /**
  * HOME's patches (the few whose middle lies in LOW's middle patch: `galaxies.ts` isHomePatch, by the same rule) hold one galaxy, so they
  * live one life, that of the one nearest the middle: `HOME_LIFE[0]`. (The web's dot for HOME sits in another of them at each DETAIL.)
+ * With HOME switched off (`home-switch.ts`) they are galaxies like the rest, each with a life of its own.
  */
 const HOME_LIFE: readonly number[] = (() => {
   const [cols, rows] = LATTICES.high.matter;
@@ -1061,7 +1063,7 @@ const HOME_LIFE: readonly number[] = (() => {
   return all.sort((a, b) => off(a) - off(b) || a - b);
 })();
 /** The patch whose life patch `patch`'s galaxy lives: its own, but HOME's. */
-export const lifePatchOf = (patch: number): number => (HOME_LIFE.includes(patch) ? HOME_LIFE[0] : patch);
+export const lifePatchOf = (patch: number): number => (HOME.on && HOME_LIFE.includes(patch) ? HOME_LIFE[0] : patch);
 
 function pushOf(cycle: Pick<Cycle, 'ripples'>): ReturnType<typeof makePush> {
   let push = PUSHES.get(cycle.ripples);
@@ -1153,7 +1155,7 @@ export function patchRailsOf(cycle: Ripples): PatchRails {
     s.owner[i] = best;
     s.swallow[i] = start + (LAST_SWALLOW - start) * share;
   }
-  for (const i of HOME_LIFE) for (const life of [s.ignite, s.tau, s.owner, s.swallow]) life[i] = life[HOME_LIFE[0]];
+  if (HOME.on) for (const i of HOME_LIFE) for (const life of [s.ignite, s.tau, s.owner, s.swallow]) life[i] = life[HOME_LIFE[0]];
   PATCH_RAILS.set(cycle.ripples, s);
   return s;
 }

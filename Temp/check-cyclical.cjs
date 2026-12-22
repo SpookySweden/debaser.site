@@ -27,6 +27,7 @@
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/cycle.ts app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/cyclical/readout.ts --outDir Temp/cyclical-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): the pictures pinned here are of the view that rests on it
 const assert = require('node:assert/strict');
 const { inTime } = require('./speed.cjs');
 const path = require('node:path');
@@ -493,7 +494,8 @@ S.AUTO.on = false;
   const plainNow = Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(undwarfed[id].pixels)]));
   if (JSON.stringify(plainNow) !== JSON.stringify(UNDWARFED)) console.log('dwarfs off, now:', JSON.stringify(plainNow), 'with them:', JSON.stringify(Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(shots[id].pixels)]))));
   for (const id of Object.keys(UNDWARFED)) assert.equal(fnv(undwarfed[id].pixels), UNDWARFED[id], `${id}: with the dwarfs off the picture is the red glow's own, no dwarf in it`);
-  const PINNED = { ...UNDWARFED, friction: '1f4679e8', horizon: '3f53b340' };
+  // (Friction again, the same day: a dwarf that has just lit swells up, where it was there at a stroke. With the dwarfs off it is unmoved.)
+  const PINNED = { ...UNDWARFED, friction: '460b31e', horizon: '3f53b340' };
   const drawnNow = Object.fromEntries(Object.keys(PINNED).map((id) => [id, fnv(shots[id].pixels)]));
   if (JSON.stringify(drawnNow) !== JSON.stringify(PINNED)) console.log('pinned now:', JSON.stringify(drawnNow));
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);

@@ -10,6 +10,7 @@
  * STARFIELDPLUS knows none of this: `Temp/SPLIT-OMEGA/same-sky.cjs` holds it cell for cell.
  *   node Temp/check-omega-one-life.cjs [--plants]
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here with the switch on, and once with it off (1b)
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -18,6 +19,7 @@ const { load } = require('./red-glow/kit.cjs');
 const PLANTS = {
   "a dot's life is its own again": ['cyclical/rails.ts', '    const patch = patchAt(matter.qx[i], matter.qy[i]);\n    ignite[i]', '    const patch = i;\n    ignite[i]'],
   "HOME's life goes by its patch": ['cyclical/rails.ts', 'for (const i of HOME_LIFE) for', 'for (const i of [] as number[]) for'],
+  'HOME switched off is one life still': ['cyclical/rails.ts', 'if (HOME.on) for (const i', 'for (const i'],
   'only the burn time is its own': ['cyclical/rails.ts', '    tau[i] = lives.tau[patch];', '    tau[i] = lives.tau[i];'],
   'its size goes by the dot': ['cyclical/sim.ts', 'hash(CYCLICAL_SEED, 33, patch)', 'hash(CYCLICAL_SEED, 33, i)'],
   "a seat's heart is counted in dots": ['cyclical/places.ts', 'taken * WITH_GOO * lives.unit', 'cycle.takes[hole].length * cycle.unit'],
@@ -93,6 +95,17 @@ if (homes.length > 0) {
     ok(said.every((x) => x === said[0]), `cycle ${n}: HOME lives one life at HIGH, MEDIUM and LOW (${said.join(' / ')})`);
   }
   ok(homes.length > 1 && homes.every((p) => R.lifePatchOf(p) === R.lifePatchOf(homes[0])) && Array.from({ length: high.matter.n }, (_, p) => p).filter((p) => R.lifePatchOf(p) !== p).every((p) => homes.includes(p)), `its ${homes.length} patches live one life, and nobody else's does`);
+}
+// 1b. HOME switched off, as it is on the site: its patches are galaxies like the rest, each with a life of its own, the same at every DETAIL.
+{
+  const { HOME } = at('cyclical/home-switch');
+  HOME.on = false;
+  const [far, near] = ['high', 'low'].map((detail) => R.makeCycle(0, N + 40, { detail }));
+  ok(homes.length === 6 && new Set(homes.map((p) => far.swallow[p])).size === 6 && homes.every((p) => R.lifePatchOf(p) === p), `HOME off: its ${homes.length} patches live ${new Set(homes.map((p) => far.swallow[p])).size} lives`);
+  let other = 0;
+  for (let i = 0; i < near.matter.n; i += 1) if (['ignite', 'tau', 'swallow', 'owner'].some((key) => near[key][i] !== far[key][patchOf(near, i)])) other += 1;
+  ok(other === 0, `HOME off: LOW and HIGH, every galaxy one life (${other} have not)`);
+  HOME.on = true;
 }
 {
   const lives = R.patchRailsOf(high);

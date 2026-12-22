@@ -1,3 +1,4 @@
+import { HOME } from './home-switch';
 import { CYCLICAL_SEED, H, LATTICES, W, foldsAt, hash, patchAt, patchRailsOf, type Cycle, type HolePlaces } from './rails';
 
 /**
@@ -42,7 +43,7 @@ export type Places = {
   /** Per patch (row * cols + column): the place and kind codes (0 void / dwarf, 1 thread / spiral, 2 knot / giant). */
   place: Uint8Array;
   kind: Uint8Array;
-  /** 1 where the patch is HOME. */
+  /** 1 where the patch is HOME (nowhere while `HOME.on` is off). */
   home: Uint8Array;
   /** The cosmos hole whose seat the patch is, or -1. */
   seat: Int16Array;
@@ -94,7 +95,7 @@ export function placesOf(cycle: Cycle): Places {
       const i = r * cols + c;
       const at = patchMiddle(c, r);
       const low = lowPatchOf(at.x, at.y);
-      if (low[0] === HOME_LOW[0] && low[1] === HOME_LOW[1]) out.home[i] = 1;
+      if (HOME.on && low[0] === HOME_LOW[0] && low[1] === HOME_LOW[1]) out.home[i] = 1;
       const f = foldsAt(cycle, at.x, at.y);
       const place = f.d2 <= KNOT_GROWTH ? 2 : f.d1 <= THREAD_GROWTH ? 1 : 0;
       out.place[i] = place;

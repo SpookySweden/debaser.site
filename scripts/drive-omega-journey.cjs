@@ -18,6 +18,7 @@
  * over the thing itself, as a hand would: where a galaxy lies on the web is worked out here by the engine's own code, on the
  * same clock. Nothing reaches the live database.
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
