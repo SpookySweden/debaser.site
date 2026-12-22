@@ -44,10 +44,10 @@ export function WebRow({
 }) {
   const m = { ...useMediaRow(item, extraHosts, found, feedWhy, view), feedLane, host };
   // On the reader's own WATCH LATER everything they saved shows, a Short too: hidden there, it would be lost without a word.
-  const ownList = useContext(OnWatchLater) !== null;
+  // Another place's list (a host's) has already counted what it shows, so there it draws too.
+  const ownList = useContext(OnWatchLater) !== null || host !== undefined;
   // No YouTube Shorts anywhere else in MEDIA (shorts-client.ts; Luke, 2026-11-14): a marked Short never draws.
-  // Another place's list has already counted what it shows, so there it draws.
-  if (m.hiddenShort && !ownList && host === undefined) return null;
+  if (m.hiddenShort && !ownList) return null;
   // DENSE draws a catalogue line of its own; every other view is the shared frame around the kind's body.
   if (m.shown === 'dense') return <DenseLine m={m} />;
   const { picture, body } = BODIES[cardKind(item)]({ m, onCreator });
