@@ -3,11 +3,14 @@
  * them. A cell is a DISTANCE (the web, deep in it, a galaxy's far end, the gulf between its suns, a star, a world, its air, its ground), a MOMENT of
  * the hour and the STAGE of the galaxy you are in. In each, what a person would notice, as a number:
  *   near    TOO NEAR: at a star or nearer, the longest far galaxy, in cells (and how many are over four)
+ *   many    ... and how many are longer than one cell, all round you
  *   before  BEFORE ITS TIME: cells of suns in a galaxy with none lit; far galaxies when the map has none lit; suns and worlds after every galaxy is gone
  *   moment  ONE MOMENT: how many of the corner's words, the sky's hour and the galaxy's stage and age disagree
  *   still   STILL MEANS STILL: SANDBOX paused, hands off: the share of the cells that differ four seconds later
  *   steady  STEADY: ground dragged slowly: the share of its cells that change though the same ground is under them
  *   jump    NO JUMP: in and out by the wheel, how much farther a thing goes in one picture than in those beside it, in cells
+ *   end     THE END: stayed on in a galaxy, untouched: what its engine still draws from 0.85, and whether the end is seen whole
+ *   replay  REPLAY: time dragged back never shows the cycle before, and says which moment its bars are of
  *   dark    NEVER DARKER: cells under half the page's light that no hole and no body is in
  *
  *   node Temp/check-omega-laws.cjs                         everything, in four browsers (four minutes on four processors)
@@ -40,13 +43,16 @@ const PAGE = 0xff041430;
 
 /** The laws' limits. Each is where a person stops noticing, or the lane's own limit where a lane has set one. */
 const LAWS = {
-  near: { word: 'TOO NEAR', what: "the longest far galaxy at a star or nearer, in cells (a cell is 4 of Luke's pixels); beside it, how many are over four", unit: 'cells', most: 8, why: 'the design' },
+  near: { word: 'TOO NEAR', what: "the longest far galaxy at a star or nearer, in cells (a cell is 4 of Luke's pixels); beside it, how many are over four", unit: 'cells', most: 6, why: 'the coordinator, 2026-12-22 (8 before)' },
+  many: { word: 'TOO MANY', what: 'at a star or nearer, the far galaxies longer than one cell in the whole sky, all round you (one more is let by while a galaxy meets yours)', unit: 'galaxies', most: 4, why: 'the coordinator, 2026-12-22' },
   before: { word: 'BEFORE ITS TIME', what: "cells of lit suns in a galaxy with none lit yet; far galaxies in a sky when the map has none lit; suns, worlds and galaxies there when every galaxy is gone", unit: 'cells or things', most: 0, why: 'none is none' },
   moment: { word: 'ONE MOMENT', what: "how many things disagree: the corner's cycle, act and age, the hour the sky is handed, the galaxy's stage and age, and whether the map still has it", unit: 'disagreements', most: 0, why: 'one screen, one moment' },
   still: { word: 'STILL MEANS STILL', what: "SANDBOX at 1 HOUR/S, PAUSED, hands off, TWINKLE, DUST, MOMENTS and DRIFT at 0: the share of the cells that differ four seconds later", unit: '% of the cells', most: 0.5, why: 'half a cell in a hundred: a far sun going out' },
   steady: { word: 'STEADY', what: "the ground dragged slowly: the share of its cells that change colour though the same ground is under them (TERRAIN READABLE's meter)", unit: '% of the ground', most: 5, why: "the meter's own zero is 1.3" },
   jump: { word: 'NO JUMP', what: "rolling in and out by the wheel: how much farther a thing goes in one picture than in any of the seven before and after", unit: 'cells', most: 10, why: 'ordinary rolling measures 0 to 9, a cut 20 and more' },
-  dark: { word: 'NEVER DARKER', what: "cells under half the light of the default theme's page, in no hole and no body (not asked down on a world: its night is dark by right)", unit: 'cells', most: 100, why: 'one in 1,300' },
+  end: { word: 'THE END', what: "stayed on in a galaxy from 0.80 of the hour and touching nothing: from 0.85, the most cells its own engine draws; at 0.93 and at 0.002 of the next cycle, the web camera's zoom, less 1", unit: 'over', most: 0, why: 'the end is seen whole, from outside' },
+  replay: { word: 'REPLAY', what: "SANDBOX's strip dragged back from 0.30 of the hour past its own left end: pictures of the cycle before, and moments whose F bar isn't marked as that moment's", unit: 'moments', most: 0, why: 'time run back never leaves this universe' },
+  dark: { word: 'NEVER DARKER', what: "cells under half the light of the default theme's page, in no hole and no body (not asked down on a world, whose night is dark by right, nor from 0.978 of the hour, when all is one horizon)", unit: 'cells', most: 100, why: 'one in 1,300' },
 };
 const MOMENTS = [['0.002', 0.002], ['0.05', 0.05], ['0.15', 0.15], ['0.3', 0.3], ['0.45', 0.45], ['0.72', 0.72], ['0.88', 0.88], ['0.99', 0.99], ['next', 1.0205]];
 const STAGES = ['unlit', 'young', 'burning', 'fading', 'taken'];
@@ -56,14 +62,19 @@ const KIND = { unlit: 'spiral', young: 'spiral', burning: 'dwarf', fading: 'gian
 /** Suns are lit from 0.25 of the hour and every galaxy is gone by 0.85: a stage that no galaxy is at then has no cells. */
 const some = (f, stage) => (f < 0.25 ? stage === 'unlit' : f > 0.85 ? stage === 'taken' : !(f < 0.4 && stage === 'taken'));
 /** A trip: one stay in one place of the universe, and the cells it answers. */
-const TRIPS = MOMENTS.flatMap(([name, f]) => [{ moment: name, f, stage: null, cells: ['web', 'deep'] }, ...STAGES.filter((stage) => some(f, stage)).flatMap((stage) => [{ moment: name, f, stage, cells: INSIDE }, { moment: name, f, stage, cells: ['in', 'out'], road: true }])]);
+const TRIPS = MOMENTS.flatMap(([name, f]) => [{ moment: name, f, stage: null, cells: ['web', 'deep'] }, ...STAGES.filter((stage) => some(f, stage)).flatMap((stage) => [{ moment: name, f, stage, cells: INSIDE }, { moment: name, f, stage, cells: ['in', 'out'], road: true }])]).concat([
+  { moment: 'stay', f: 0.8, stage: 'taken', cells: ['0.85', '0.93', 'next'], stay: true },
+  { moment: 'replay', f: 0.3, stage: null, cells: ['back'], replay: true },
+]);
 /** The galaxies a journey is made in, one after another, and the worst told: which star the wheel picks is chance, and so is what lies on the way. */
 const ROADS = [['spiral', 0], ['giant', 0], ['spiral', 1], ['giant', 1]];
 /** The laws a cell is asked. */
 const lawsOf = (trip, place) => {
+  if (trip.stay === true) return ['end'];
+  if (trip.replay === true) return ['replay'];
   if (place === 'in' || place === 'out') return trip.stage === 'taken' && place === 'in' ? [] : ['jump'];
-  if (trip.stage === null) return ['before', 'moment', 'still', 'dark'];
-  return [...(['star', 'world', 'air', 'ground'].includes(place) ? ['near'] : []), 'before', 'moment', 'still', ...(place === 'air' || place === 'ground' ? ['steady'] : ['dark'])]; // (Down on a world everything on the screen is that world's own land and air, dark at night by right.)
+  if (trip.stage === null) return ['before', 'moment', 'still', ...(trip.f > 0.978 && trip.f < 1 ? [] : ['dark'])];
+  return [...(['star', 'world', 'air', 'ground'].includes(place) ? ['near', 'many'] : []), 'before', 'moment', 'still', ...(place === 'air' || place === 'ground' ? ['steady'] : ['dark'])]; // (Down on a world everything on the screen is that world's own land and air, dark at night by right.)
 };
 const nameOf = (trip, place, law) => `${trip.moment}/${trip.stage ?? 'web'}/${place}/${law}`;
 const CELLS = TRIPS.flatMap((trip, t) => trip.cells.flatMap((place) => lawsOf(trip, place).map((law) => ({ trip: t, place, law, name: nameOf(trip, place, law) }))));
@@ -172,7 +183,8 @@ async function trip(sky, one, say) {
       fs.mkdirSync(pictures, { recursive: true });
       await sky.page.screenshot({ path: path.join(pictures, `${one.moment}-${one.stage ?? 'web'}-${place}.jpg`), type: 'jpeg', quality: 80 });
     }
-    tell('near', inside ? seen.farMost : 0, `${seen.farOver4} over four, ${seen.far} drawn`);
+    tell('near', inside ? +seen.farMost.toFixed(1) : 0, `${seen.farOver4} over four`);
+    tell('many', inside ? Math.max(0, seen.sphere - (seen.meeting ? 1 : 0)) : 0, seen.meeting ? 'and one that meets yours' : '');
     if (wants(place, 'before')) {
       const map = await L.map();
       const bad = [];
@@ -210,6 +222,7 @@ async function trip(sky, one, say) {
   };
 
   await L.home();
+  if (one.replay === true) return replay(sky, one, say);
   if (one.stage === null) {
     await now(30);
     await measure('web');
@@ -257,6 +270,23 @@ async function trip(sky, one, say) {
     if (world === null) throw new Error('no world with ground');
     return world;
   };
+
+  if (one.stay === true) {
+    // (Alive at 0.80, taken by 0.85 as every one is; at one of its worlds, as Luke stood.)
+    const galaxy = await L.find({ n: CYCLE, f: 0.8, stage: 'fading', kind: 'spiral', alive: 0.8, until: 0.82 });
+    if (galaxy === null) throw new Error('no such galaxy in reach');
+    [enter.n, enter.f] = [CYCLE, 0.79];
+    await back(galaxy);
+    const world = await land();
+    await L.fly(world.system, world.planet);
+    await L.clock(CYCLE, 0.8);
+    const gone = await L.stay(CYCLE, 0.93, CYCLE + 0.85);
+    say({ name: nameOf(one, '0.85', 'end'), value: gone.cells, note: `in ${gone.drew} of ${gone.pictures} pictures you are still inside` });
+    say({ name: nameOf(one, '0.93', 'end'), value: +(gone.zoom - 1).toFixed(3), note: gone.rung === 'galaxy' ? 'and you are still inside' : '' });
+    const next = await L.stay(CYCLE + 1, 0.002, CYCLE + 1);
+    say({ name: nameOf(one, 'next', 'end'), value: +(next.zoom - 1).toFixed(3), note: `${next.rung === 'galaxy' ? 'you are still inside, ' : ''}the web is cycle ${next.n}'s, it is ${CYCLE + 1}` });
+    return;
+  }
 
   if (one.road === true) {
     const worst = { in: { cells: -1 }, out: { cells: -1 } };
@@ -322,6 +352,48 @@ async function trip(sky, one, say) {
   }
 }
 
+/** REPLAY: SANDBOX opened by its own key and its strip dragged back, by the hand, from 0.30 of the hour to its left end and past it. */
+async function replay(sky, one, say) {
+  const { L } = sky;
+  const at = async () => {
+    await sky.page.evaluate((t) => void (globalThis.__held = t), await sky.ask(() => globalThis.__held));
+    await L.step(2, undefined, false);
+    await sleep(60);
+    const { n, f } = await L.moment();
+    return { n, f, words: await sky.words(), marked: await sky.page.evaluate(() => {
+      // (Marked how the lane likes: a word beside it, or an element of its own round the F bar.)
+      const line = document.querySelector('[data-cyclical-clock]');
+      return line !== null && (/F [■·]+ (THEN|REPLAY)|THEN F/.test(line.textContent) || [...line.querySelectorAll('*')].some((e) => /^\s*F\b/.test(e.textContent)));
+    }) };
+  };
+  await L.clock(CYCLE, one.f);
+  await L.step(3);
+  await at();
+  await sky.page.evaluate(() => document.documentElement.removeAttribute('data-site-hidden'));
+  await sky.sandbox();
+  const box = await sky.page.locator('[data-sandbox-cycle]').boundingBox();
+  const y = box.y + box.height / 2;
+  /** Where share `f` of the hour stands on the strip: its acts are all as wide as each other, whatever their length. */
+  const across = (f) => {
+    const k = ACTS.findLastIndex((act) => f >= act.from);
+    return k < 0 ? f : (k + (f - ACTS[k].from) / ((ACTS[k + 1]?.from ?? 1) - ACTS[k].from)) / ACTS.length;
+  };
+  await sky.page.mouse.move(box.x + box.width * across(one.f), y);
+  await sky.page.mouse.down();
+  const [before, bare] = [[], []];
+  const PLACES = 24;
+  for (let k = 0; k <= PLACES; k += 1) {
+    const share = one.f * (1 - k / (PLACES - 3));
+    await sky.page.mouse.move(box.x + box.width * across(share), y);
+    const is = await at();
+    if (k === 8 && Math.abs(is.f - share) > 0.01) throw new Error(`the strip dragged to ${share.toFixed(3)} shows ${is.f}`);
+    if (is.n !== CYCLE || !is.words.title.includes(`CYCLE ${CYCLE} `)) before.push(+share.toFixed(3));
+    if (!is.marked) bare.push(+share.toFixed(3));
+  }
+  await sky.page.mouse.up();
+  say({ name: nameOf(one, 'back', 'replay'), value: before.length + bare.length, note: `${before.length} show the cycle before, ${bare.length} of ${PLACES + 1} have an F bar with no mark` });
+}
+
 /* ------------------------------------------------------------------ all of them */
 
 /** One trip in a browser of its own, so nothing seen before it can change it. `say`: a cell's number. */
@@ -342,7 +414,7 @@ async function runTrip(t, say, plant) {
   say({ done: name, s: Math.round((Date.now() - from) / 1000) });
 }
 
-const weigh = (one) => (one.stage === null ? 0 : one.road === true ? (one.stage === 'taken' ? 1 : 2) : 3);
+const weigh = (one) => (one.stay === true ? 4 : one.stage === null ? 0 : one.road === true ? (one.stage === 'taken' ? 1 : 2) : 3);
 
 /** The cells asked for. */
 function wantedOf(only) {

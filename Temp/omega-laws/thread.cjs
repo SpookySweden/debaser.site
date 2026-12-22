@@ -38,6 +38,19 @@ function more(source) {
     // (What the sky is really handed, whatever the code hands it.)
     put(/([\w$]+\["farSky"\]\.hour) = (?!undefined)[^;\n]+;/, (m, at) => (FOUND.add('farSky'), `${m} if (globalThis.__laws !== undefined) globalThis.__laws.skyHour = ${at};`));
   }
+  // The far galaxies all round, not only where you look: each by the very lines that draw it, asked of the whole list first.
+  if (has('drawSmall') && /look\.share <= 0\) return 0;/.test(out)) {
+    const body = out.slice(out.search(/(\n|\*\/ )function drawSmall\(pixels/));
+    const own = (name) => body.match(new RegExp(`\\n\\s*(const ${name} = [^;\\n]*;)`))?.[1];
+    if (['clear', 'lit', 'long'].some((name) => own(name) === undefined)) missed.push('the far galaxies of the whole sky (drawSmall)');
+    else put(/if \(look\.share <= 0\) return 0;/, (m) => `${m} if (globalThis.__laws?.watch === true) { const { focal } = camera; for (const g of smallOf(look.seed)) { ${own('clear')} ${own('lit')} if (lit <= 0) continue; ${own('long').replace('const', 'let')} globalThis.__laws.sphere.push(2 * long); } }`);
+  }
+  if (has('drawFarGalaxies')) {
+    const [all, list] = out.match(/for \(const far of ([^{\n]*[\w$\])])\)\s?\{/) ?? [];
+    const least = Number(out.match(/if \(long < ([\d.]+) \|\| cx < -long/)?.[1] ?? 0.5);
+    if (list === undefined) missed.push('the far galaxies of the whole sky (drawFarGalaxies)');
+    else put(all, (m) => `if (globalThis.__laws?.watch === true) for (const far of ${list}) if (far.size * focal >= ${least}) globalThis.__laws.sphere.push(2 * far.size * focal);\n    ${m}`);
+  }
   // A piece that draws: the picture before it and after it, so its cells are known (and nothing else's).
   for (const [name, at, kind] of PIECES) {
     // (The build leaves a function on the line its comment ends on.)
@@ -118,7 +131,7 @@ function install({ epoch, length }) {
   L.draw = (values = L.v) =>
     mine(() => {
       L.nth = (L.nth ?? 0) + 1;
-      [L.bodies, L.stars, L.ground] = [[], [], null];
+      [L.bodies, L.stars, L.ground, L.sphere] = [[], [], null, []];
       if (L.keep !== true) L.pieces = [];
       const { pixels } = K;
       fn.render(st(), values, pixels, L.palette, env);
@@ -208,7 +221,7 @@ function install({ epoch, length }) {
     L.step(2);
     const list = [];
     for (let i = 0; i < matter.n; i += 1) {
-      if (stages[i] !== stage || cosmos.rails.matterIn[i] === 1 || swallow[i] < Math.max(alive + 0.06, until)) continue;
+      if (stages[i] !== stage || cosmos.rails.matterIn[i] === 1 || swallow[i] < (until || alive + 0.06)) continue;
       const own = fn.galaxySeed(cosmos.u, cosmos.n, matter, i);
       if (own === 1998) continue;
       const p = fn.dotAt(cosmos, i, env);
@@ -417,7 +430,9 @@ function install({ epoch, length }) {
     mine(() => fn.goTo(st().galaxy, system, fn.valuesOf(st(), L.v), planet));
     let n = 0;
     for (; n < 2400 && (visit()?.arrive ?? 0) < 1; n += 1) L.step(1);
-    L.step(180);
+    // (Everything far draws off a fiftieth of its way a PICTURE at the most, `faraway.ts` AWAY.pace: a second of them, and a bit.)
+    L.step(100);
+    L.run(70);
     return { scale: L.scale(), steps: n };
   };
   /** The camera set `share` of the way (in rolls) from a system filling the view to the galaxy's far end. */
@@ -447,24 +462,53 @@ function install({ epoch, length }) {
 
   const parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
   /** TOO NEAR and BEFORE ITS TIME: the far galaxies this picture drew, the suns, the bodies. */
-  L.look = () => {
+  L.look = (values = L.v) => {
     L.watch = true;
-    L.draw();
+    L.draw(values);
     L.watch = false;
     const s = st();
     const longs = L.pieces.filter((p) => p.kind === 'far').flatMap((p) => p.longs);
     const stars = new Set(L.stars);
     for (const p of L.pieces) if (p.kind === 'star') for (const i of p.cells) stars.add(i);
     const on = L.bodies.filter(([, x, y, r]) => x >= -r && y >= -r && x < env.w + r && y < env.h + r);
-    return { farMost: longs.length === 0 ? 0 : Math.max(...longs), farOver4: longs.filter((n) => n > 4).length, far: longs.length, stars: stars.size, pieces: Object.fromEntries(L.pieces.map((p) => [p.name, p.longs?.length ?? p.cells.length])), suns: on.filter((b) => b[0] === 0).length, worlds: on.filter((b) => b[0] === 1 || b[0] === 2).length, holes: on.filter((b) => b[0] >= 3).length, body: L.pieces.filter((p) => p.kind === 'body').reduce((sum, p) => sum + p.cells.length, 0), inside: s.rung === 'galaxy' };
+    return { farMost: Math.max(0, ...longs, ...(s.rung === 'galaxy' ? L.sphere : [])), sphere: L.sphere.filter((n) => n > 1).length, meeting: L.meeting(), farOver4: longs.filter((n) => n > 4).length, far: longs.length, stars: stars.size, pieces: Object.fromEntries(L.pieces.map((p) => [p.name, p.longs?.length ?? p.cells.length])), suns: on.filter((b) => b[0] === 0).length, worlds: on.filter((b) => b[0] === 1 || b[0] === 2).length, holes: on.filter((b) => b[0] >= 3).length, body: L.pieces.filter((p) => p.kind === 'body').reduce((sum, p) => sum + p.cells.length, 0), inside: s.rung === 'galaxy' };
+  };
+  /** Whether another galaxy is meeting yours at this moment. */
+  L.meeting = () => {
+    const s = st();
+    const f = fn.share(s.cosmos, L.v);
+    let list = null;
+    for (let k = 0; k < 40 && list === null; k += 1) list = globalThis.__lookMeetings?.(s.cosmos.cycle) ?? null;
+    return (list ?? []).some((m) => (m.i === s.dot || m.j === s.dot) && f >= m.start && f <= m.start + m.len);
+  };
+  /** Stayed on, untouched, to (n, f): a picture every third of a second. Of those from share `from` on: how many the galaxy's own engine drew, and the most cells. */
+  L.stay = (n, f, from) => {
+    const to = epoch + (n + f) * length;
+    const since = epoch + from * length;
+    let [pictures, drew, cells] = [0, 0, 0];
+    while (now() < to) {
+      L.step(20);
+      if (now() < since) continue;
+      L.draw();
+      pictures += 1;
+      if (st().rung !== 'galaxy') continue;
+      drew += 1;
+      let lit = 0;
+      for (const p of K.pixels) if (p !== env.ground) lit += 1;
+      cells = Math.max(cells, lit);
+    }
+    const { root } = st().cosmos;
+    return { pictures, drew, cells, zoom: +root.cam.z.toFixed(3), to: +root.camTo.z.toFixed(3), rung: st().rung, n: st().cosmos.n };
   };
   /** The most cells of lit suns in any picture of the next `s` seconds (a shooting star or a flare comes when it comes). */
   L.lit = (s) => {
     let most = 0;
     let what = {};
+    // (MOMENTS at its most, a setting of his: so that one comes in every place, not in this one and not in that.)
+    const v = { ...L.v, moments: 100 };
     for (let k = 0; k < s * 5; k += 1) {
-      L.step(12);
-      const is = L.look();
+      L.step(12, v);
+      const is = L.look(v);
       if (is.stars + is.suns > most) [most, what] = [is.stars + is.suns, is.pieces];
     }
     return { most, what };

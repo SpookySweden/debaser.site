@@ -4,7 +4,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const PLACES = { web: 'the web', deep: 'deep in the web', end: 'far end', gulf: 'the gulf', star: 'a star', world: 'a world', air: 'its air', ground: 'its ground', in: 'the way in', out: 'the way out' };
-const COLUMNS = ['near', 'before', 'moment', 'still', 'steady', 'jump', 'dark'];
+const COLUMNS = ['near', 'many', 'before', 'moment', 'still', 'steady', 'jump', 'end', 'replay', 'dark'];
 
 function write({ list, cells, galaxies, LAWS, TRIPS, knownOf, red }) {
   const file = path.join(__dirname, '..', '..', 'docs', 'lanes', 'laws-check', 'TABLE.md');
@@ -64,7 +64,7 @@ function write({ list, cells, galaxies, LAWS, TRIPS, knownOf, red }) {
       say(`| ${PLACES[place]} | ${laws.map((law) => {
         const c = row.find((each) => each.law === law);
         if (c === undefined) return '';
-        const text = law === 'near' ? `${c.value} (${c.note.split(' ')[0]} over 4)` : String(c.value);
+        const text = law === 'near' && c.note ? `${c.value} (${c.note.split(' ')[0]} over 4)` : String(c.value);
         return red(c.name, c.value) ? `**${text}**` : text;
       }).join(' | ')} |`);
     }
