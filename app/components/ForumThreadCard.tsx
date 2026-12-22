@@ -34,6 +34,7 @@ import AddToLetterKey from './AddToLetterKey';
 import StreamRecord, { StreamMarker, StreamRowFacts } from './StreamRecord';
 import MadeRecord, { MadeMarker, MadeTitle } from './MadeRecord';
 import { madeOf } from '../lib/forum/made';
+import { THING_WORDS, threadThing } from '../lib/forum/thread-thing';
 import { streamRoomId } from '../lib/watch/rules';
 import InlineTrackPlayer from './InlineTrackPlayer';
 import MentionRow from './MentionRow';
@@ -44,6 +45,7 @@ import PostRowDetails from './PostRowDetails';
 import SheetImage from './SheetImage';
 import TagStrip from './TagStrip';
 import ThreadSubjectRow from './ThreadSubjectRow';
+import ThreadThing from './ThreadThing';
 import TimeStamp from './TimeStamp';
 import { HiddenNote, ReportKey } from './ModerationKeys';
 import { useModeration } from './ModerationProvider';
@@ -218,6 +220,8 @@ export default function ForumThreadCard({ thread, isOpen, onToggle, tagFilter = 
   const streamRoom = streamRoomId(thread.anchor);
   /** A MADE row (SPEC-forum-v3.md, M3A): its count and its list are drawn from the things, not stored. */
   const made = madeOf(thread.anchor);
+  /** A book, a recommendation, a document or a MEDIA item the thread is about: its word on the row, its card in the open post. */
+  const thing = threadThing(thread);
 
   return (
     <article id={`${ids}${threadDomId(thread.id)}`} className={`rule-pixel px-2 py-2 ${isRead ? ROW_READ : ROW_UNREAD}`}>
@@ -278,6 +282,12 @@ export default function ForumThreadCard({ thread, isOpen, onToggle, tagFilter = 
                 {thread.track === undefined ? null : (
                   <span className="shrink-0 border border-ink-plate bg-ena px-1 text-label font-bold text-ink-bar">
                     ♪ MP3
+                  </span>
+                )}
+                {/* ...and one about a thing says what kind of thing, in the same dress. */}
+                {thing === null ? null : (
+                  <span className="shrink-0 border border-ink-plate bg-ena px-1 text-label font-bold text-ink-bar" data-thing-chip>
+                    {THING_WORDS[thing.kind]}
                   </span>
                 )}
               </div>
@@ -429,6 +439,8 @@ export default function ForumThreadCard({ thread, isOpen, onToggle, tagFilter = 
           Expanded: the picture and the small tags down the left, the body of the
           text and the replies to their right - the text gets the width.
         */}
+        {/* What the post is about, over its words and replies. Drawn only while the post is open, so a closed row asks for nothing. */}
+        {isOpen && thing !== null ? <ThreadThing thread={thread} /> : null}
         <div className="mt-2 flex flex-col gap-3 sm:flex-row">
           <div className="sm:w-44 sm:shrink-0">
             {layout.left.image === undefined ? null : (
