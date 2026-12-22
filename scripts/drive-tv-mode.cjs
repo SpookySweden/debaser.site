@@ -18,7 +18,8 @@
  */
 const { existsSync, mkdirSync } = require('node:fs');
 const { join } = require('node:path');
-const { CHROME_CANDIDATES, close, open } = require('./browser.cjs');
+const { chromium } = require('playwright-core');
+const { CHROME_CANDIDATES, GL_ARGS, close, findChrome, open } = require('./browser.cjs');
 
 // A cloud session's own Chromium (browser.cjs looks only where Windows keeps one).
 if (existsSync('/opt/pw-browsers/chromium')) CHROME_CANDIDATES.push('/opt/pw-browsers/chromium');
@@ -489,7 +490,8 @@ const PARTS = {
         box.style.cssText = 'position:fixed;left:0;top:0;width:40px;height:40px;z-index:2147483647;background:#000';
         box.addEventListener('pointerdown', (event) => event.stopPropagation());
         box.addEventListener('mousedown', (event) => { event.preventDefault(); event.stopPropagation(); });
-        box.addEventListener('click', (event) => { event.stopPropagation(); void box.requestFullscreen().catch(() => {}); });
+        box.addEventListener('click', (event) => { event.stopPropagation(); void box.requestFullscreen().then(() => { box.dataset.said = 'granted'; }, (why) => { box.dataset.said = String(why); }); });
+        box.dataset.said = 'the click never reached it';
       });
       await page.mouse.click(20, 20);
       return until(page, () => document.fullscreenElement?.id === 'drive-cover');
@@ -502,6 +504,8 @@ const PARTS = {
       await page.evaluate(() => document.getElementById('drive-cover')?.remove());
     };
     const covered = await cover();
+    const said = await page.evaluate(() => `${document.getElementById('drive-cover')?.dataset.said}, page ${document.visibilityState}, focus ${document.hasFocus()}, window ${window.outerWidth}x${window.outerHeight} on ${window.screen.width}x${window.screen.height}`);
+    check(covered, `the browser puts the picture fullscreen (${said})`);
     let at;
     for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Enter']) {
       at = await press(page, key);
@@ -581,20 +585,30 @@ const offer = (kind) => async ({ page, check, shot }) => {
 const JOBS = [
   { part: 'look', theme: DEFAULT, backdrop: null },
   { part: 'look', theme: 'signal', backdrop: null },
-  { part: 'off' }, { part: 'move' }, { part: 'held' }, { part: 'keys' }, { part: 'lost' }, { part: 'others' }, { part: 'full' },
+  { part: 'off' }, { part: 'move' }, { part: 'held' }, { part: 'keys' }, { part: 'lost' }, { part: 'others' }, { part: 'full', bare: true },
   { part: 'seeall', signedIn: false }, { part: 'motion', reducedMotion: true }, { part: 'phone', size: [390, 844], mobile: true },
   ...OFFERS.map((kind) => ({ part: 'offer', run: offer(kind), size: kind.size, mobile: kind.mobile, agent: kind.agent })),
 ].filter((job) => ONLY.length === 0 || ONLY.includes(job.part));
 
+/** A headless Chrome opened with a profile folder, as browser.cjs opens it, refuses every fullscreen ("not granted"); one without grants it. */
+async function openBare([width, height]) {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: GL_ARGS });
+  const context = await browser.newContext({ viewport: { width, height } });
+  const page = await context.newPage();
+  const log = { errors: [] };
+  page.on('pageerror', (error) => log.errors.push(String(error?.message ?? error)));
+  return { browser, context, page, log };
+}
+
 let failed = 0;
 async function run(job, number) {
-  const { part, theme = DEFAULT, backdrop = 'tile', size = [1920, 1080], mobile = false, signedIn = true, reducedMotion = false, agent } = job;
+  const { part, theme = DEFAULT, backdrop = 'tile', size = [1920, 1080], mobile = false, signedIn = true, reducedMotion = false, agent, bare = false } = job;
   const lines = [];
   const check = (ok, what) => {
     if (!ok) failed += 1;
     lines.push(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`);
   };
-  const session = await open({ size, scale: 1, mobile, reducedMotion, profile: join('Temp', 'browse', `tv-${process.pid}-${number}`) });
+  const session = bare ? await openBare(size) : await open({ size, scale: 1, mobile, reducedMotion, profile: join('Temp', 'browse', `tv-${process.pid}-${number}`) });
   const { page } = session;
   try {
     await page.route((url) => url.hostname !== 'localhost', (route) => (route.request().resourceType() === 'image' ? route.fulfill({ status: 200, contentType: 'image/svg+xml', body: stand }).catch(() => {}) : route.abort().catch(() => {})));
