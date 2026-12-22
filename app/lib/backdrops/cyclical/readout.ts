@@ -23,13 +23,13 @@ export const STRIPS = [
 export type ReadoutLines = {
   /** `CYCLICAL OMEGA · CYCLE 7 · COSMIC DAWN`: the main timeline's act (the first pane's, with PARALLEL on; COSMOLOGY.md C2). */
   title: string;
-  /** `TIME 34:12` into the cycle; `TIME —` from POINT B until the time comes back in THE MAP (`cosmology.ts` `measuresAt`). */
+  /** `TIME 34:12` into the cycle; `TIME —` from POINT B to the turn (`cosmology.ts` `measuresAt`). */
   clock: string;
   /** Each strip as a label and a text-cell bar, `■■■··`; empty cells until the sky's thread has said its numbers. */
   strips: { id: string; label: string; short: string; bar: string; value: number | null }[];
   /** `AGE 13.1 MILLION YEARS`: the universe's age on the slow clock (`cosmology.ts`), held through POINT B; `AGE —` while there is none. */
   age: string;
-  /** The label's second line (push 4b; the age since C2): `TIME 34:12 · AGE 9.0 BILLION YEARS · E ■■··· P ■■■·· F ■····`; with `NO SCALE` before the strips from ONE HORIZON to THE MAP. */
+  /** The label's second line (push 4b; the age since C2): `TIME 34:12 · AGE 9.0 BILLION YEARS · E ■■··· P ■■■·· F ■····`; with `NO SCALE` before the strips from ONE HORIZON to the turn. */
   status: string;
   /**
    * With PARALLEL on (push 4), each pane's own line, `CYCLE 7 · COSMIC DAWN`, first pane first. The first pane is the main

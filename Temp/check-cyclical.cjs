@@ -626,7 +626,7 @@ S.AUTO.on = false;
   }
 
   // 10. The corner readout's words (push 3; SPEC "The phase readout"; COSMOLOGY.md C2 since 2026-12-12): `CYCLICAL OMEGA ·
-  // CYCLE n · <act>` in his words for every act, the time into the cycle, `TIME —` from POINT B until a little into THE MAP, the universe's age,
+  // CYCLE n · <act>` in his words for every act, the time into the cycle, `TIME —` from POINT B to the turn, the universe's age,
   // and the three strips as text-cell bars.
   {
     const O = require(path.join(OUT, 'cyclical/readout.js'));
@@ -639,7 +639,7 @@ S.AUTO.on = false;
     for (const [id, f] of Object.entries(MOMENTS)) {
       const lines = O.readoutAt(base + f * minutes * 60_000, minutes, meters);
       assert.equal(lines.title, `CYCLICAL OMEGA · CYCLE 24 · ${WORDS[id]}`, `${id}: the title line names the cycle and the act in his words`);
-      const still = f >= C.STILL_FROM || f < 0.025;
+      const still = f >= C.STILL_FROM;
       assert.equal(lines.clock === 'TIME —', still, `${id}: the clock ${still ? 'stops' : 'runs'} (${lines.clock})`);
     }
     assert.equal(O.readoutAt(base + (19 * 60 + 48) * 1000, minutes, null).clock, 'TIME 19:48', 'the clock is the time into the cycle');
@@ -651,7 +651,7 @@ S.AUTO.on = false;
     // Push 4b (the corner label): five text cells, by their first letters, on the label's second line after the clock.
     assert.deepEqual(lines.strips.map((s) => s.bar), ['■■···', '■■■■■', '·····'], 'each a bar of five text cells, its value of 100 lit');
     assert.equal(lines.status, `${lines.clock} · ${lines.age} · E ■■··· P ■■■■■ F ·····`, `the label's second line: the clock, the age, then E, P and F (${lines.status})`);
-    assert.equal(O.readoutAt(base + 0.0001 * minutes * 60_000, minutes, null).age, 'AGE —', 'no age as a cycle opens');
+    assert.equal(O.readoutAt(base + 0.0001 * minutes * 60_000, minutes, null).age, 'AGE 0 SECONDS', 'the age starts as a cycle opens');
     assert.equal(O.readoutAt(base + 0.08 * minutes * 60_000, minutes, null).age, 'AGE 380,000 YEARS', 'the last light at 0.08');
     assert.equal(O.readoutAt(base + 0.25 * minutes * 60_000, minutes, null).age, 'AGE 100.0 MILLION YEARS', 'the first sun at 0.25');
     assert.ok(O.readoutAt(base, minutes, null).strips.every((s) => s.bar === '·····' && s.value === null), 'before the sky says its numbers, the strips are empty');
