@@ -15,7 +15,7 @@ const TOO_HUNGRY = 0.3;
 export type Willing = { npc: Npc; much: number; why: string };
 
 // WHO RAISES A SMALL CHILD. One under five belongs to somebody (Npc.carer): whoever gave birth to it, at first. A baby is
-// carried, so it is wherever they are; a small child keeps beside them and sleeps where they sleep. When that one dies or
+// carried, so it is wherever they are (from five to 13 they only still feed it); a small child keeps beside them and sleeps where they sleep. When that one dies or
 // goes, the others are asked at once, and every hour after: its own family first, then whoever has it in them, by what they
 // thought of the child and of the one who died, and by how they hold life and sharing. No roll: the same people decide the
 // same. If nobody will, it lies where it was left. Both are in the event log with their reasons ('took-in', 'left-alone').
