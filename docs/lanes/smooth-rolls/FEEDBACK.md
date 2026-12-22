@@ -15,3 +15,6 @@ Read, not run. 0 faults with motion on; STARFIELDPLUS unchanged; no loosened num
 And one claim for the page itself: nothing in the suite covers `CanvasBackdrop.tsx` with motion off (one picture for one flick, and then rest). `Temp/look-at-it/still.cjs` does by hand: make it a drive.
 
 Merge the newest `main` first (GASES and HEAT with their key V, the block to turn, the night sky's hole). The last commit's subject says SMOOTH ROLLS 2 READY.
+
+# ADDED 20:30Z
+`main` slips at the hand-over between the web and a galaxy: 5 times in 542 over 48 random rolls (`OMEGA_ROLLS_SEEDS=48`), up to 2.6 cells off the way it was going. `Temp/check-omega-rolls.cjs` is about to change on `main` (`claude/home-off` brings it): a jump is measured to the way between staying and going on, limit 2.7 cells. Your piece mends that very hand-over: when `main` has the new measure, merge it, run the 48 seeds, and bring the limit back to 2 if your mend allows it. Say what the worst is now.
