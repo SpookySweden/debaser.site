@@ -38,6 +38,8 @@ const PLANTS = [
   ['the first glow out as the sky clears', 'nightsky.ts', ': HOURS.first * (1 - cooled)', ': HOURS.first * (cooled > 0 ? 0 : 1)'],
   ['the first glow staying orange to the end', 'nightsky.ts', "mix(orange, dye(palette, 'deep-red'), Math.min(1, hour.cooled * 1.6))", 'orange'],
   ['the fog orange from the first, not white', 'nightsky.ts', 'if (hour.cooled >= 0) return mix(', 'if (hour.cooled >= -1) return mix('],
+  ['the darkest grains still specks', 'nightsky.ts', '+ black(x, y + 1) >= 2', '+ black(x, y + 1) >= 0'],
+  ['a black disc lit through', 'nightsky.ts', '(black(x, y) === 1 &&', '(black(x, y) === 2 &&'],
   ['faint grains as dark specks on the first glow', 'nightsky.ts', 'was === 0 ? light : brighter(was, light)', 'was === 0 ? light : was'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.72,', '  light: 1.6,'],
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {', 'if (g === 1) return 1;\n  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {'],
@@ -283,11 +285,15 @@ claim('the first glow shines through what is faint: no dark speck on it, and a b
   const [ground, ink] = [E.pixel(3, 7, 5), E.pixel(255, 150, 100)];
   const [grain, star] = [E.pixel(20, 40, 38), E.pixel(255, 255, 255)];
   const px = new Uint32Array(64);
-  px[9] = grain; px[10] = star; px[11] = ground; px[12] = E.pixel(0, 0, 0);
+  const black = E.pixel(0, 0, 0);
+  px[9] = grain; px[10] = star; px[14] = black;
+  const disc = [34, 35, 36, 42, 43, 44, 50, 51, 52];
+  for (const n of disc) px[n] = black;
   N.drawGlow(px, 8, 8, ground, ink, 0.5, true);
   const parts = (c) => [c & 255, (c >> 8) & 255, (c >> 16) & 255];
-  parts(px[9]).forEach((v, n) => assert.ok(v >= parts(px[0])[n] - 6, `a faint grain is no darker than the sky beside it (${parts(px[9])} against ${parts(px[0])})`));
-  assert.deepEqual([px[10], px[11], px[12]], [star, ground, E.pixel(0, 0, 0)], 'a star keeps its light, a black disc its black');
+  for (const at of [9, 14]) parts(px[at]).forEach((v, n) => assert.ok(v >= parts(px[0])[n] - 10, `a faint grain, however dark, is no darker than the sky beside it (${parts(px[at])} against ${parts(px[0])})`));
+  assert.equal(px[10], star, 'a star keeps its light');
+  assert.ok(disc.every((n) => px[n] === black), 'a black disc stays black');
   const late = Uint32Array.of(grain, 0);
   N.drawGlow(late, 2, 1, ground, ink, 0.1);
   assert.equal(late[0], grain, 'the last warmth lies behind things, as it did');

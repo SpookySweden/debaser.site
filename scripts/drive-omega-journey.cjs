@@ -62,7 +62,8 @@ const P = at('places');
 const { CYCLICAL_DEF } = at('def');
 
 const VALUES = { ...CYCLICAL_DEF.defaults, detail: 'high' };
-const CELL = 3;
+// (The sky's own default size of a dot, since 2026-12-12.)
+const CELL = 4;
 const [WIDE, TALL] = [1920, 1080];
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const wrap = (d, size) => d - Math.round(d / size) * size;
