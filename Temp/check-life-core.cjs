@@ -302,7 +302,10 @@ const couple = (village) => {
     assert.deepEqual([baby.x, baby.y], [a.x, a.y], 'a baby is wherever its carer is');
     if (!toddler.asleep && !a.asleep) assert.ok(Math.hypot(toddler.x - toddler.carer.x, toddler.y - toddler.carer.y) < 800, 'a small child is near whoever raises it');
     asleep += toddler.asleep ? 1 : 0;
-    for (const id of [baby, toddler]) assert.equal(village.needs.get(id).foodSpot, null, `${id.data.name} doesn't forage`);
+    for (const c of [baby, toddler]) {
+      assert.ok(village.everyone.includes(c), `${c.data.name} is kept alive by whoever has it`);
+      assert.equal(village.needs.get(c).foodSpot, null, `${c.data.name} doesn't forage`);
+    }
   }
   assert.ok(asleep > 0, 'a small child sleeps at night');
   const all = events.map((e) => JSON.parse(e));
