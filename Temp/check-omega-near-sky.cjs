@@ -176,8 +176,8 @@ const STATES = [
     atWorld(p);
     for (const m of [taken * 60 - 0.5, taken * 60 + 0.5, taken * 60 + 5]) { on(p, m, 5); look(p, `minute ${m.toFixed(1)}, taken at ${(taken * 60).toFixed(1)}`); }
   }],
-  ['in HOME, and in a giant whose hole throws plumes', () => {
-    for (const kind of ['home', 'giant']) {
+  ['in a spiral, and in a giant whose hole throws plumes', () => {
+    for (const kind of ['spiral', 'giant']) {
       const p = enter(26, { kind });
       P.stand(p, rim(p), { zoom: 0.05 });
       look(p, kind);
