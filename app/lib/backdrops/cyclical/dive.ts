@@ -35,6 +35,8 @@ import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
 import { lifePatchOf } from './rails';
 import type { MarkOut } from '../marks';
+import { AUTO_DOTS, COMES, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
+import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
 import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
@@ -52,14 +54,14 @@ import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
-import { easedShare, heldShare, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
+import { easedShare, heldShare, HOUR_S, timeHeld, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { nightOf, shareAlight } from './nightmap';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
@@ -458,8 +460,24 @@ function paced(values: Values, time: number | undefined): Values {
  * nothing. Both eased over about half a second.
  */
 const PACE_METER = { from: -1, frameMs: 0, real: -1, world: 0, running: -1, inside: false };
-function frameDone(state: OmegaState): void {
+/** AUTO EVERYWHERE (`auto-near.ts`): what this machine keeps smooth at each place; it lives with the thread, as `AUTO` does. */
+export const NEAR_WATCH = newNear();
+/** Where the viewer is, for it: null on a flight, `'web'` out of every galaxy. */
+export function nearPlace(state: OmegaState): NearPlace | 'web' | null {
+  const { galaxy } = state;
+  if (state.rung !== 'galaxy' || galaxy === null) return 'web';
+  const { visit } = galaxy;
+  if (visit === null) return 'galaxy';
+  if (visit.arrive < 1) return null;
+  if (visit.heart !== undefined) return 'heart';
+  if ((terrainAway(galaxy) ?? Infinity) < NEAR_GROUND.from) return 'ground';
+  return visit.planet >= 0 ? 'world' : scaleOf(state) === 1 ? 'galaxy' : 'star';
+}
+function frameDone(state: OmegaState, values: Values): void {
   const now = CYCLICAL_CLOCK.perf();
+  // (A DETAIL picked is kept to: nothing is watched, and nothing it had learnt is left on.)
+  if (!AUTO.on || values.detail !== 'auto') resetNear(NEAR_WATCH);
+  else if (PACE_METER.from >= 0) watchNear(NEAR_WATCH, nearPlace(state), now - PACE_METER.from, now, values.cell === COMES, timeHeld(state.cosmos.root.sandbox.clock));
   if (PACE_METER.from >= 0) {
     const cost = now - PACE_METER.from;
     PACE_METER.frameMs = PACE_METER.frameMs === 0 ? cost : PACE_METER.frameMs + (cost - PACE_METER.frameMs) * 0.1;
@@ -489,6 +507,8 @@ function frameDone(state: OmegaState): void {
 /** RUNNING (world seconds a real second; only on a pace clock) and FRAME (ms) for the selector, quiet (the readout's). */
 function paceReadings(): Reading[] {
   const out: Reading[] = [{ id: 'frame-ms', label: 'FRAME', value: PACE_METER.frameMs, most: 16, quiet: true }];
+  // AUTO's last step near something: the page makes the dots one size bigger (`CanvasBackdrop.tsx`).
+  if (NEAR_WATCH.dot) out.push({ id: AUTO_DOTS, label: 'AUTO DOTS', value: 1, most: 1, quiet: true });
   if (PACE_METER.running >= 0) out.push({ id: 'pace-running', label: 'RUNNING', value: PACE_METER.running, most: 1, quiet: true });
   return out;
 }
@@ -1164,6 +1184,11 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     if (env.still === true) crowdAfter(crowd, galaxy, gv, { dots: CROWD_DOTS.most, light: crowd.light.room }, 60);
     crowdDots(crowd, galaxy, gv);
   }
+  // (With AUTO off, a check's own hand is on the levels.)
+  // (A DETAIL picked keeps the older watch, over 22 ms, the sky's and the ground's (D17), exactly as it was: AUTO's steps are AUTO's alone. What they had let go
+  // comes back as it is picked, and that watch goes on from a whole picture.)
+  if (AUTO.on && values.detail === 'auto') Object.assign(galaxy.gov, shedNear(NEAR_WATCH, galaxy.gov.ground));
+  else if (AUTO.on && galaxy.gov.night !== undefined) Object.assign(galaxy.gov, { level: 0, ground: 0, night: undefined });
   // FOUR WAYS OF SEEING: the galaxies about you keep the inks they had on the web as you came in, so another layer has its own made.
   if (state.sky) state.sky = skyIn(state.sky, SEEING.layer, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (dot) => webInkOf(state.cosmos, dot); });
   farSky.list = skyShown(state);
@@ -2258,7 +2283,7 @@ export const omegaEngine: Engine<OmegaState> = {
   step: stepOmega,
   render: (state, values, pixels, palette, env) => {
     seen(state, values, pixels, env, () => renderOmega(state, values, pixels, palette, env));
-    frameDone(state);
+    frameDone(state, values);
   },
   action: actOmega,
   press: (state, x, y, values, env, move) => {
