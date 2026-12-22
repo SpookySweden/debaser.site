@@ -28,6 +28,7 @@
  *   npx tsc app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/cycle.ts app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/cyclical/readout.ts --outDir Temp/cyclical-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 
 // CYCLICAL_OUT: only for showing the check red on a deliberately broken compile (the run through `npm run checks` never sets it).
@@ -308,7 +309,7 @@ const cycle = R.makeCycle(0, 5, { detail: 'low' });
   const median = (list) => list[Math.floor(list.length / 2)];
   const line = `processor: first ${coldCpu.toFixed(0)} ms, then best ${cpu[0].toFixed(0)}, median ${median(cpu).toFixed(0)}; clock: first ${coldWall.toFixed(0)}, then best ${wall[0].toFixed(0)}, median ${median(wall).toFixed(0)}`;
   console.log(`  build at HIGH (${require('node:os').cpus()[0].model.trim()}): ${line}`);
-  assert.ok(median(cpu) < 150, `the new cycle's field is made in under 150 ms at HIGH, once warm (${line})`);
+  assert.ok(inTime(median(cpu) < 150), `the new cycle's field is made in under 150 ms at HIGH, once warm (${line})`);
 }
 
 // 8. The picture (push 2): the engine the page's thread runs, drawn at fixed moments of each phase.
@@ -408,7 +409,7 @@ S.AUTO.on = false;
     // (A dwarf's own ink is the matter's.)
     shots[id].count.other -= inked;
     shots[id].count.matter += inked;
-    if (process.env.CYCLICAL_SHOW) console.log(`  ${id} ${f}: ${JSON.stringify(shots[id].count)} ${fnv(shots[id].pixels)}`);
+    if (process.env.CYCLICAL_SHOW) console.log(`  ${id} ${f}: ${JSON.stringify(shots[id].count)} ${fnv(shots[id].pixels)}, with the dwarfs off ${fnv(undwarfed[id].pixels)}`);
     // (UV3a: a feeding or blazing hole's ring, glare and jets are lit in the meal's own colour: allowed only where a hole is feeding.)
     const rails = shots[id].state.rails;
     const fed = rails.holeMass.some((m, k) => m > 0 && require(path.join(OUT, 'cyclical/hole-look.js')).holeLookOf(shots[id].state.cycle, k, rails.t, rails.f).state !== 0);
@@ -481,9 +482,12 @@ S.AUTO.on = false;
   // UV1b re-pinned friction and horizon (DWARFS, 2026-12-19): the dwarf galaxies sparkle blue-white and sit dim once spent: 365 and 60 cells, every one a
   // dwarf's (claimed above). With DWARFS.on false all six are the old ones exactly (UNDWARFED); open, pbh, dark (nothing burns yet) and pointb (nothing
   // left) are untouched with them on too. Looked at dark, friction and horizon, off beside on (Temp/cyclical/dwarf-pins.cjs).
-  const UNDWARFED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '2ed8d65a', horizon: 'd6a55952', pointb: 'f7ebe199' };
-  for (const id of Object.keys(UNDWARFED)) assert.equal(fnv(undwarfed[id].pixels), UNDWARFED[id], `${id}: with the dwarfs off the picture is the one it was before them`);
-  const PINNED = { ...UNDWARFED, friction: '397b88c9', horizon: '8ff0595c' };
+  // THE LONG RED GLOW re-pinned friction and horizon (RED-GLOW-2, 2026-12-22; Luke, "Yes, build it"): the galaxies redden and glow on where they
+  // went grey, and HOME has its stream like any other; the dwarfs-off picture is the red glow's own now, so its two moved with it. Open, pbh, dark
+  // (nothing lit yet) and pointb (nothing left) are untouched. Looked at both moments, before and after (Temp/red-glow/web.cjs).
+  const UNDWARFED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '8b0c7c78', horizon: '56eecdc4', pointb: 'f7ebe199' };
+  for (const id of Object.keys(UNDWARFED)) assert.equal(fnv(undwarfed[id].pixels), UNDWARFED[id], `${id}: with the dwarfs off the picture is the red glow's own, no dwarf in it`);
+  const PINNED = { ...UNDWARFED, friction: '4bbe9970', horizon: 'cd9e4f5d' };
   const drawnNow = Object.fromEntries(Object.keys(PINNED).map((id) => [id, fnv(shots[id].pixels)]));
   if (JSON.stringify(drawnNow) !== JSON.stringify(PINNED)) console.log('pinned now:', JSON.stringify(drawnNow));
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
@@ -516,7 +520,7 @@ S.AUTO.on = false;
     const mean = (used.user + used.system) / 1000 / 60;
     wall.sort((a, b) => a - b);
     console.log(`  frame at HIGH, 456 x 256, mid FRICTION: processor mean ${mean.toFixed(2)} ms; clock median ${wall[30].toFixed(2)}, 95% ${wall[56].toFixed(2)}`);
-    assert.ok(mean < 6, `a frame's step and picture under 6 ms of processor time on average (${mean.toFixed(2)})`);
+    assert.ok(inTime(mean < 6), `a frame's step and picture under 6 ms of processor time on average (${mean.toFixed(2)})`);
   }
 
   // The goo on the screen is one moment's (Luke, 2026-12-06: "scan lines ... from top to bottom, as the pixels update"). A

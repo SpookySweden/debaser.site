@@ -9,7 +9,7 @@ import { CAMERA_FROM, cameraFromOrbit } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
 import { springStep } from './zoomfx';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
-import { DAY_ASIDE, keepDay } from './flights';
+import { DAY_ASIDE, keepDay, letEyeGo } from './flights';
 import { SKYLINE, SKY_FROM, ZOOM_SYSTEM, bareSpot, grandly, outerStep, radiusOf, visitDistance } from './framing';
 import { type Pose, type StarState, type Visit, num, simTime } from './state';
 import {
@@ -36,10 +36,12 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
     visit.yaw += (dx / Math.max(1, state.w)) * 5;
     visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
-  } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit);
+    letEyeGo(visit);
+  } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
   else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
     visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck);
+    letEyeGo(visit);
   }
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
   visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
@@ -317,6 +319,7 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   const up = toPlanet(m, camera.ux, camera.uy, camera.uz);
   const c = cameraFromOrbit(dir, up, distance / radius, TERRAIN_FLOOR);
   c.fovHalf = Math.atan(state.h / 2 / Math.max(1, camera.focal));
+  visit.eye = undefined;
   visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0, sun: null, late: 0, slowing: slowing(held, state, visit.system, visit.planet) };
   if (visit.aside !== undefined) {
     visit.terrain.sun = sunOver(state, visit.terrain);

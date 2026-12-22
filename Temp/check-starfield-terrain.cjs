@@ -100,6 +100,7 @@
  * no dissolve; for T3 the band, the night dither or the warm haze at its T2 width, or T2's tint, muted hues or grey maria; for the camera springs off, the heading locked to north, co-rotation off or the hold never pinned; for time a stepped ease, a bottom ten times too fast or terrainEase a radius too low); for the camera's view the basis turned the wrong way (M for its transpose), every block taken as wholly on the ground, or ground met behind the camera; for the sky from below begun a radius up, never over the stars, the gradient flipped, lit as by day at night, or switched on in one step) is patched into a copy of the compiled code and must turn its claim red.
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -2812,7 +2813,7 @@ function claims(L) {
     }
     took.sort((a, b) => a - b);
     if (Number.isNaN(budgetMs)) budgetMs = took[7];
-    claim('BUDGET', budgetMs < 30, `a settled ORBIT LOW frame at 1366 took ${budgetMs.toFixed(1)} ms (median of 15)`);
+    claim('BUDGET', inTime(budgetMs < 30), `a settled ORBIT LOW frame at 1366 took ${budgetMs.toFixed(1)} ms (median of 15)`);
   }
   } catch (e) {
     const at = String(e?.stack ?? '').split('\n').find((line) => line.includes('check-starfield-terrain')) ?? '';

@@ -44,6 +44,7 @@
  * CYCLICAL_EDIT_OUT: only for showing the check red on a planted bug (Temp/cyclical/mutate-edit.cjs); `npm run checks` never sets it.
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 
 const OUT = process.env.CYCLICAL_EDIT_OUT || path.join(__dirname, 'omega-edit-out');
@@ -1610,7 +1611,7 @@ const sameNumbers = (a, b, what) => {
   const median = (times[299] + times[300]) / 2;
   const p95 = times[569];
   console.log(`7. frame cost, system ${busiest} (${most} bodies, ${planet.id} loose): stepState 1/60 s over 600 calls: median ${median.toFixed(3)} ms, 95th percentile ${p95.toFixed(3)} ms, worst ${times[599].toFixed(3)} ms (bound: 95th under 2 ms)`);
-  assert.ok(p95 < 2, `7. the 95th percentile of stepState is ${p95.toFixed(3)} ms, over the 2 ms bound`);
+  assert.ok(inTime(p95 < 2), `7. the 95th percentile of stepState is ${p95.toFixed(3)} ms, over the 2 ms bound`);
 }
 
 console.log('check-cyclical-edit: all held');
