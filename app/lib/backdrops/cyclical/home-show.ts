@@ -86,8 +86,8 @@ export function showAt(worlds: readonly ShownWorld[], shown: (system: number) =>
 /* ------------------------------------------------------------------ the LIFE scale */
 
 /**
- * The LIFE scale: life's whole beginning, 10 to 320 million years, opened out. On the TIMELINE's own scale it is a quarter of
- * a hundredth of the length, under a pixel, so it could not be dragged through. The same clock: only the stretch differs.
+ * The LIFE scale: life's whole beginning, 10 to 320 million years, opened out. On the TIMELINE's own scale the ignition is
+ * under two hundredths of the length, a few pixels, too narrow to drag through. The same clock: only the stretch differs.
  */
 export const LIFE_SCALE = { from: LIFE_YEARS.protoFrom, to: 320e6 } as const;
 
