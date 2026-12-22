@@ -52,7 +52,8 @@ export function skyHour(hour: number | undefined): SkyHour {
 /** The brighter of two inks in each of red, green and blue. */
 const brighter = (a: number, b: number): number => (0xff000000 | Math.max(a & 0xff0000, b & 0xff0000) | Math.max(a & 0xff00, b & 0xff00) | Math.max(a & 0xff, b & 0xff)) >>> 0;
 /** The empty sky's own light, put on every empty cell in the site's dots between two of its steps. `ink` at `glow` over `ground`.
- * `through`: it shines through what is faint too, so that no grain is a dark speck on it (a hole's own black, no brighter than `ground`, stays black). */
+ * `through`: it shines through what is faint too, so that no grain is a dark speck on it. A hole's own black (no brighter than `ground`, two
+ * more of it beside, above or below) stays black. */
 export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: number, ink: number, glow: number, through = false): void {
   if (glow <= 0.004) return;
   const STEP = 0.03;
@@ -60,11 +61,15 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
   const low = mix(ground, ink, Math.floor(level) * STEP);
   const high = mix(ground, ink, (Math.floor(level) + 1) * STEP);
   const part = level - Math.floor(level);
+  const black = (x: number, y: number): number => {
+    const c = x < 0 || y < 0 || x >= w || y >= h ? 0 : pixels[y * w + x];
+    return c !== 0 && brighter(c, ground) === ground ? 1 : 0;
+  };
   for (let y = 0; y < h; y += 1) {
     const row = y * w;
     for (let x = 0; x < w; x += 1) {
       const was = pixels[row + x];
-      if (was !== 0 && (!through || brighter(was, ground) === ground)) continue;
+      if (was !== 0 && (!through || (black(x, y) === 1 && black(x - 1, y) + black(x + 1, y) + black(x, y - 1) + black(x, y + 1) >= 2))) continue;
       const light = BAYER[(x & 3) + ((y & 3) << 2)] < part ? high : low;
       pixels[row + x] = was === 0 ? light : brighter(was, light);
     }
