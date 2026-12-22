@@ -360,7 +360,7 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
 
   // DROWNED and SALT WORLDS: their land is all their own (no snow on a stack, no grass on a bench).
   if (w.kind === 'drowned') return BIOME[drownedGround(w, x, y, z, h, slope, t + LAPSE * h, j)];
-  if (w.kind === 'salt') return BIOME[saltGround(w, x, y, z, h, slope, j)];
+  if (w.kind === 'salt') return BIOME[saltGround()];
 
   // Snow and bare rock by height, temperature and slope.
   if (t < -12 + 4 * j) return wet > 0.05 ? (steep ? BIOME.ROCK : w.kind === 'ice' || h < 0.5 ? BIOME.ICE : BIOME.SNOW) : BIOME.COLD_DESERT;

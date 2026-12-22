@@ -51,13 +51,22 @@ function views(k, p, only) {
       if (kind === 'drowned') return round(q, r).filter((o) => { const d = heightAt(o); return d < 0 && d > -0.05; }).length + round(q, r).filter((o) => { const d = heightAt(o); return d > 0 && d < 0.1; }).length;
       return 6 - Math.abs(6 - wet) + Math.min(3, 0.2 * Math.max(...round(q, r / 2).map(heightAt)) * 10);
     };
-    const coast = best(coastal(kind === 'drowned' ? 0.05 : 0.03));
-    const stand = kind === 'drowned' ? best((q) => { const h = heightAt(q); return h > 0.5 && h < 1.1 && h >= Math.max(...round(q, 0.004).map(heightAt)) ? 1 - 0.05 * round(q, 0.02).filter((o) => heightAt(o) > 0).length : -1; }) : best(coastal(0.012));
+    // (A SALT world's: how far out from the pans' edge, salt.ts; the way out from there; and whether the pan and its shores lie clear before and behind. The desert it would have been is looked at in the same place.)
+    const SA = D.load(D.SF + '/terrain/salt.ts');
+    const outAt = (q) => { SA.saltAt(s.world, 0, ...q, 0.004, true); return SA.OUTWARD[0]; };
+    const outWay = (q) => { outAt(q); const g = [SA.OUTWARD[1], SA.OUTWARD[2], SA.OUTWARD[3]]; const o = g.reduce((v, c, i) => v + c * q[i], 0); return unit(g.map((c, i) => c - o * q[i])); };
+    const clear = (want) => (q) => { const o = outAt(q); if (Math.abs(o - want) > 0.02) return -99; const u = outWay(q); let v = 0; for (const t of [-0.5, -0.3, -0.15, 0.1, 0.2, 0.3, 0.4]) v -= Math.abs(outAt(unit(q.map((c, i) => c + t * u[i]))) - Math.max(-0.3, o + t)); return v; };
+    const dry = kind !== 'drowned' && process.env.OLD_SALT === '1';
+    const coast = dry ? best(clear(0.12)) : best(coastal(kind === 'drowned' ? 0.05 : 0.03));
+    const stand = kind === 'drowned' ? best((q) => { const h = heightAt(q); return h > 0.5 && h < 1.1 && h >= Math.max(...round(q, 0.004).map(heightAt)) ? 1 - 0.05 * round(q, 0.02).filter((o) => heightAt(o) > 0).length : -1; }) : dry ? best(clear(0.04)) : best(coastal(0.012));
     // Looking from the water (or the pan) at the land.
     const toLand = (q) => { const l = round(q, 0.02); const h = l.map(heightAt); const o = l[h.indexOf(Math.max(...h))]; return unit(o.map((c, i) => c - q[i])); };
     const sunAt = (q, head, up, side) => { const r = cross(head, q); return unit(q.map((c, i) => Math.sin(up) * c + Math.cos(up) * (Math.cos(side) * head[i] + Math.sin(side) * r[i]))); };
-    const [c, g] = [toLand(coast), kind === 'drowned' ? unit(cross(stand, [0.3, 1, 0.1])) : toLand(stand)];
-    out.push(D.draw(s, { at: coast, heading: c, away: 1.12, sun: sunAt(coast, c, 0.8, 2.2) }, W, H));
+    // (From the air out over the pan and its shores; lower, down the steps to the pan. Along the shores a little, so the steps run away from the eye and are seen side by side.)
+    const aslant = (q, to) => { const u = outWay(q); const r = cross(u, q); return unit(u.map((c, i) => to * c + 0.7 * r[i])); };
+    const [c, g] = dry ? [aslant(coast, -1), aslant(stand, -1)] : [toLand(coast), kind === 'drowned' ? unit(cross(stand, [0.3, 1, 0.1])) : toLand(stand)];
+    const m = dry ? aslant(coast, 1) : c;
+    out.push(D.draw(s, { at: coast, heading: m, away: 1.12, sun: sunAt(coast, m, 0.8, 2.2) }, W, H));
     out.push(D.draw(s, { at: coast, heading: c, away: 1.02, sun: sunAt(coast, c, 0.7, 2.2) }, W, H));
     out.push(D.draw(s, { at: stand, heading: g, away: NEAR, sun: sunAt(stand, g, 0.6, 2.2) }, W, H));
     out.push(D.draw(s, { at: stand, heading: g, away: NEAR, sun: sunAt(stand, g, 0.07, 0.5) }, W, H));
@@ -83,7 +92,7 @@ let made = 0;
 function run(k, p, only, ordinary) {
   const file = path.join(tmp, `v${(made += 1)}`);
   return new Promise((done, fail) => {
-    const c = spawn(process.execPath, [__filename], { env: { ...process.env, OLD_ONE: `${k} ${p} ${only} ${file}`, ...(ordinary ? { SRC_OVERRIDES: JSON.stringify({ 'planet.ts': young }) } : {}) } });
+    const c = spawn(process.execPath, [__filename], { env: { ...process.env, OLD_ONE: `${k} ${p} ${only} ${file}`, OLD_SALT: SALT.some(([a, b]) => a === Number(k) && b === Number(p)) ? '1' : '0', ...(ordinary ? { SRC_OVERRIDES: JSON.stringify({ 'planet.ts': young }) } : {}) } });
     let said = '';
     c.stdout.on('data', (d) => (said += d));
     c.stderr.on('data', (d) => (said += d));
