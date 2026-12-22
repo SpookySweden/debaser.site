@@ -457,6 +457,14 @@ function makeScene(over = {}) {
     assert.equal(S.encodeScene(makeScene()), S.encodeScene(makeScene()));
   }
 
+  // A scene saved on a pace clock keeps its pace (REAL TIME, 1 MINUTE/S); a broken one is dropped, the scene kept.
+  {
+    const slow = S.decodeScene(S.encodeScene(makeScene({ clock: { t: 5, rate: 1e-8, pace: 1 } })));
+    assert.equal(slow.clock.pace, 1, 'pace: kept');
+    assert.equal('pace' in S.decodeScene(S.encodeScene(makeScene({ clock: { t: 5, rate: 1 } }))).clock, false, 'pace: none when there was none');
+    assert.equal('pace' in S.cleanScene(makeScene({ clock: { t: 5, rate: 1, pace: 'x' } })).clock, false, 'pace: a broken one dropped');
+  }
+
   console.log('check-cyclical-scenes: OK');
 })().catch((e) => {
   console.error(e);
