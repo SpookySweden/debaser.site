@@ -1043,6 +1043,16 @@ const sameNumbers = (a, b, what) => {
   assert.equal(eaten.gone, true, '12. a swallowed added body reads GONE');
   assert.ok(!renderToStaticMarkup(React.createElement(InspectCard, { card: eaten, onEdit: noop, onReset: noop, onClose: noop })).includes('[ RESET ]'), '12. with no RESET to offer');
 
+  // A sun the sky has shrunk by itself (a white dwarf of age: 0.6 the mass, 0.3 the size) is not marked, and AS MADE after
+  // an edit puts it back to what the sky had.
+  const aged = () => E.makeEditState(fresh, LY.bodiesOf(fresh), 9, T, { m: 0.6, r: 0.3 });
+  assert.ok(E.rowsOf(aged(), 's9').every((r) => !r.changed), '12. an aged sun, untouched: nothing marked');
+  const agedHeavy = E.applyEdit(aged(), 's9', 'mass', row(aged(), 's9', 'mass').value * 1.3);
+  assert.equal(row(agedHeavy, 's9', 'mass').changed, true, '12. its mass edited: marked');
+  const agedBack = E.applyEdit(agedHeavy, 's9', 'mass', E.AS_MADE);
+  close(row(agedBack, 's9', 'mass').value, row(aged(), 's9', 'mass').value, 1e-12, '12. AS MADE: as the sky had it');
+  assert.ok(E.rowsOf(agedBack, 's9').every((r) => !r.changed), '12. and no mark left');
+
   // RINGS off and AIR 0 keep their rows (they can be put back).
   const ringed = E.makeEditState(systems, all, 0, T);
   const bare = E.applyEdit(E.applyEdit(ringed, 's0p3', 'rings', false), 's0p3', 'air', 0);

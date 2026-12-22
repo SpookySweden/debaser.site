@@ -147,6 +147,8 @@ export type EditState = {
    * `rails` then holds what the last edit left; the book holds the system as the universe made it, from its first reading.
    */
   book?: Book;
+  /** The sky's sun against the made one, as factors on mass and size (a white dwarf of age, a sun that swallowed). */
+  grow?: { m: number; r: number };
 };
 
 /** Which of SIZE and DENSITY a mass edit leaves as it is (BODY EDITOR B5; DENSITY to begin with). */
@@ -248,14 +250,14 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
   for (const b of rails) if (b.role !== 'sun' && !weighed.has(b.id)) b.m = book.made.find((one) => one.id === b.id)?.m ?? b.m;
   for (const b of rails) if (b.role === 'moon') b.held = rails.find((p) => p.id === b.parent)?.m ?? b.held;
   const frozen = Object.freeze(rails.map((b) => Object.freeze({ ...b })));
-  return { system: k, name: data.name, time, rails: frozen, added: 0, bodies: placeAll(frozen.map((b) => ({ ...b })), time), book };
+  return { system: k, name: data.name, time, rails: frozen, added: 0, bodies: placeAll(frozen.map((b) => ({ ...b })), time), book, ...(grow ? { grow } : {}) };
 }
 
 /** RESET: every body back on its rails exactly as made (added bodies gone, removed ones back), at the same moment. */
 export function reset(state: EditState): EditState {
   // (A moon an edit added is gone for good now: its card shuts rather than reading GONE.)
   if (state.book !== undefined) carded.delete(state.book);
-  return { system: state.system, name: state.name, time: state.time, rails: state.rails, added: 0, bodies: placeAll(state.rails.map((b) => ({ ...b })), state.time), ...(state.book ? { book: state.book } : {}) };
+  return { system: state.system, name: state.name, time: state.time, rails: state.rails, added: 0, bodies: placeAll(state.rails.map((b) => ({ ...b })), state.time), ...(state.book ? { book: state.book } : {}), ...(state.grow ? { grow: state.grow } : {}) };
 }
 
 /** Whether anything differs from the rails (an edited, added or removed body). */
@@ -335,6 +337,16 @@ const velocityOf = (b: EditBody): Vec => ({ x: b.vx, y: b.vy, z: b.vz });
 
 /** The system as the universe made it (BODY EDITOR B5: the book's; with none, this state's own rails). */
 const madeList = (state: EditState): readonly EditBody[] => (state.book !== undefined && state.book.made.length > 0 ? state.book.made : state.rails);
+
+/**
+ * Body `b` as made, to compare and to put back: a sun as the sky grows or shrinks it (a white dwarf of age is lighter and
+ * smaller by itself: that is no edit). An added body: as added. None: undefined.
+ */
+function madeOf(state: EditState, b: EditBody): EditBody | undefined {
+  const one = madeList(state).find((r) => r.id === b.id);
+  if (one === undefined) return b.made ? { ...b, ...b.made } : undefined;
+  return one.role === 'sun' && state.grow ? { ...one, m: one.m * state.grow.m, r: one.r * state.grow.r } : one;
+}
 
 /** The plane an orbit's tilt is measured from: a planet's, its system's first planet's rail; a moon's, its planet's rail. */
 function referenceNormal(state: EditState, b: EditBody): Vec {
@@ -729,7 +741,7 @@ function dress(state: EditState, b: EditBody, rows: Row[]): Row[] {
   const big = heavy(b);
   const held = heldOf(state, b.id);
   const linked = !isHole(b) && state.book !== undefined && rows.some((r) => r.key === 'density');
-  const made = madeList(state).find((r) => r.id === b.id) ?? (b.made ? { ...b, ...b.made } : undefined);
+  const made = madeOf(state, b);
   for (const row of rows) {
     if (row.key === 'mass') row.units = big ? named(MASS_IN_EARTHS, MASS_WHAT, 'SUNS') : named(MASS_IN_EARTHS, MASS_WHAT, 'EARTHS');
     else if (row.key === 'radius') row.units = big ? named(SIZE_IN_EARTHS, SIZE_WHAT, "SUN'S") : named(SIZE_IN_EARTHS, SIZE_WHAT, 'EARTHS');
@@ -1073,7 +1085,7 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
 function putBack(state: EditState, id: string, row: Row): EditState {
   if (!row.asMade) return state;
   const here = state.bodies.find((b) => b.id === id) as EditBody;
-  const made = madeList(state).find((r) => r.id === id) ?? { ...here, ...here.made };
+  const made = madeOf(state, here) as EditBody;
   const patch = (from: EditState, fields: Partial<EditBody>): EditState => ({ ...from, bodies: from.bodies.map((b) => (b.id === id ? { ...b, ...fields } : { ...b })) });
   switch (row.key) {
     case 'radius':
