@@ -4,7 +4,7 @@
  *   npx tsc app/components/TagStationParts.tsx app/components/media-card/MediaCard.tsx app/lib/tag-station/mock-tag-repository.ts app/lib/tag-station/graph.ts --rootDir app --outDir Temp/same-card-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  *   node Temp/check-same-card.cjs
  *
- * 1. An item in Tag Station and the same item in MEDIA's GRID are one card: the same frame, picture box and words line, letter for letter.
+ * 1. Whatever view the reader keeps for MEDIA, an item in Tag Station and the same item in MEDIA's GRID are one card: the same frame, picture box and words line, letter for letter.
  * 2. What differs is the keys: the station's title is "Go to ...", its corner FIND IN MEDIA for an item only seen and nothing for a saved
  *    one, and no + QUEUE; MEDIA's title is plain words and its corner + QUEUE.
  * 3. MEDIA's card never carries anything of a host's, in any view.
@@ -29,6 +29,11 @@ stub(path.join(OUT, 'components/ForumProvider.js'), { useForum: () => ({ threads
 stub(path.join(OUT, 'components/CommsProvider.js'), { useComms: () => ({ accounts: [] }), default: alone });
 stub(path.join(OUT, 'components/MusicPlayerProvider.js'), { useMusicPlayer: () => ({ track: null, playing: false, toggle() {}, playList() {}, queue: [] }), default: alone });
 
+// The reader's own MEDIA view, CATALOGUE for most of this check: the station must not follow it.
+const views = require(path.join(OUT, 'lib/web/media-view.js'));
+let kept = 'dense';
+views.useMediaView = () => kept;
+
 const { ItemCards } = require(path.join(OUT, 'components/TagStationParts.js'));
 const { WebRow } = require(path.join(OUT, 'components/media-card/MediaCard.js'));
 const { MOCK_STATION_ROWS } = require(path.join(OUT, 'lib/tag-station/mock-tag-repository.js'));
@@ -37,7 +42,12 @@ const { buildStationGraph } = require(path.join(OUT, 'lib/tag-station/graph.js')
 const items = buildStationGraph(MOCK_STATION_ROWS).items;
 assert.ok(items.length >= 30, 'the mock station has items to draw');
 const station = (item, note) => renderToStaticMarkup(el(ItemCards, { items: [{ item, note }], extraHosts: {}, onPick() {} }));
-const media = (item, view = 'grid') => renderToStaticMarkup(el(WebRow, { item: { ...item, alsoOn: [] }, extraHosts: {}, found: false, view }));
+const media = (item, view = 'grid') => {
+  kept = view;
+  const html = renderToStaticMarkup(el(WebRow, { item: { ...item, alsoOn: [] }, extraHosts: {}, found: false }));
+  kept = 'dense';
+  return html;
+};
 const part = (html, from, to) => {
   const start = html.indexOf(from);
   assert.notEqual(start, -1, `${from} is drawn`);

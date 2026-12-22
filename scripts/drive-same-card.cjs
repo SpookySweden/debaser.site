@@ -130,7 +130,8 @@ async function profile(page, path = `/profile/${OWNER.id}`) {
   await clearNotices(page);
   await sleep(800);
 }
-const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/** How far anything can be scrolled sideways: the page, or a pane of the site's window, which scrolls in its own box. */
+const sideways = (page) => page.evaluate(() => Math.max(...[document.documentElement, ...document.querySelectorAll('[data-scroll-pane]')].map((box) => box.scrollWidth - box.clientWidth)));
 /** The item cards of the neighbourhood, by the item's title. */
 const cardOf = (page, title) => page.locator(`${NEAR} li.media-card`).filter({ hasText: title }).first();
 
@@ -152,6 +153,9 @@ async function takePictures(browser) {
     await page.locator('[data-showcase]').evaluate((node) => node.scrollIntoView({ block: 'center' }));
     await sleep(800);
     await page.screenshot({ path: join(PICTURES, `showcase-${theme}.png`) });
+    await page.locator('[data-showcase-slot="book"] [data-card-dots]').click();
+    await sleep(300);
+    await page.screenshot({ path: join(PICTURES, `showcase-menu-${theme}.png`) });
     await context.close();
   }
 }
@@ -213,14 +217,14 @@ const PARTS = {
     await station(page);
     await step('keys: the title is named "Go to ..." and opens the item in the station', async () => {
       await page.getByRole('button', { name: 'Go to A PICTURE THAT BREAKS', exact: true }).click();
-      await page.waitForURL(/item=/);
+      await page.waitForURL(/item=/, { timeout: 10_000 });
       assert.equal(at(), AWKWARD[1].id);
       assert.match(await page.locator('section[aria-labelledby="ts-input"]').innerText(), /A PICTURE THAT BREAKS/);
     });
     await station(page);
     await step('keys: a press on the picture goes there too', async () => {
       await cardOf(page, 'NO PICTURE AT ALL').locator('[data-thumb-play]').click();
-      await page.waitForURL(/item=/);
+      await page.waitForURL(/item=/, { timeout: 10_000 });
       assert.equal(at(), AWKWARD[2].id);
     });
     await station(page);
@@ -231,7 +235,7 @@ const PARTS = {
       assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'More for "NO PICTURE AT ALL"');
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Enter');
-      await page.waitForURL(/item=/);
+      await page.waitForURL(/item=/, { timeout: 10_000 });
       assert.equal(at(), AWKWARD[2].id);
     });
     await station(page);
@@ -362,12 +366,12 @@ const PARTS = {
         const cards = await page.locator(`${NEAR} li.media-card`).count();
         await page.$$eval(`${NEAR} [data-more-keys="shut"]`, (dots) => dots.forEach((dot) => dot.click()));
         await sleep(300);
-        const cut = await page.$$eval(`${NEAR} [data-row-more]`, (menus) => menus.filter((menu) => menu.scrollWidth > menu.clientWidth + 1).length);
-        await step(`narrow: ${width} wide, text size ${size}: ${cards} cards, no sideways scroll, no key cut at the side`, async () => {
+        const cut = await page.$$eval(`${NEAR} [data-row-more]`, (menus) => menus.flatMap((menu) => [...menu.querySelectorAll('a, button')].filter((key) => key.getBoundingClientRect().height > 60 || key.scrollWidth > key.clientWidth + 1 || key.getBoundingClientRect().right > menu.getBoundingClientRect().right + 1).map((key) => key.textContent)));
+        await step(`narrow: ${width} wide, text size ${size}: ${cards} cards, no sideways scroll, no key cut or broken`, async () => {
           assert.ok(cards >= 4);
           assert.ok(over <= 1, `scrolls ${over} px sideways`);
           assert.ok((await sideways(page)) <= 1, 'with the dots open');
-          assert.equal(cut, 0);
+          assert.deepEqual(cut, []);
         });
         await context.close();
       }
