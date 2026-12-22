@@ -52,13 +52,13 @@ type Say = (row: Row) => number;
 function Mark({ on }: { on: boolean }) {
   return (
     <span className="inspect-mark text-accent-ink" data-inspect-mark={on ? '' : undefined}>
-      {on ? '•' : ''}
+      <span aria-hidden="true">{on ? '•' : ''}</span>
       {on && <span className="sr-only">CHANGED </span>}
     </span>
   );
 }
 
-function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdit'] }) {
+function RowControl({ row, reads, onEdit }: { row: Row; reads: string; onEdit: InspectCardProps['onEdit'] }) {
   if (row.kind === 'worked') return <span className="inspect-control text-ink-quiet">{row.follows === undefined ? '' : 'FOLLOWS MASS'}</span>;
   if (row.kind === 'key') {
     // BODY EDITOR B9: one key that does one thing (`[ ROUND ORBIT ]`).
@@ -96,10 +96,10 @@ function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdi
   if (row.kind === 'count') {
     return (
       <span className="inspect-control">
-        <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, row.value - 1)} {...explain('TAKES AWAY THE OUTERMOST MOON', row.tip)}>
+        <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, row.value - 1)} aria-label="TAKE AWAY A MOON" {...explain('TAKES AWAY THE OUTERMOST MOON', row.tip)}>
           [ - MOON ]
         </button>
-        <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, row.value + 1)} {...explain('ADDS A MOON FURTHER OUT THAN THE REST', row.tip)}>
+        <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, row.value + 1)} aria-label="ADD A MOON" {...explain('ADDS A MOON FURTHER OUT THAN THE REST', row.tip)}>
           [ + MOON ]
         </button>
       </span>
@@ -109,7 +109,7 @@ function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdi
   const log = row.log === true;
   return (
     <span className="inspect-control">
-      <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, nudged(row, -1))} {...explain(log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`, row.tip)}>
+      <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, nudged(row, -1))} aria-label={`LOWER ${row.label}`} {...explain(log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`, row.tip)}>
         [ - ]
       </button>
       <input
@@ -119,12 +119,12 @@ function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdi
         step={log ? 1 : row.step}
         value={sliderAt(row)}
         aria-label={row.label}
-        aria-valuetext={`${row.text} ${row.unit}`.trim()}
+        aria-valuetext={reads}
         {...explain(`SETS ${row.label} BY SLIDING`, row.tip)}
         onChange={(event) => onEdit(row.key, sliderValue(row, Number(event.target.value)))}
         className="h-5 w-full min-w-0 flex-1 cursor-pointer accent-bubble"
       />
-      <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, nudged(row, 1))} {...explain(log ? `RAISES ${row.label} BY A TENTH` : `RAISES ${row.label} BY ONE STEP`, row.tip)}>
+      <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, nudged(row, 1))} aria-label={`RAISE ${row.label}`} {...explain(log ? `RAISES ${row.label} BY A TENTH` : `RAISES ${row.label} BY ONE STEP`, row.tip)}>
         [ + ]
       </button>
     </span>
@@ -202,13 +202,15 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
           </button>
         )}
         {onPause !== undefined && (
-          <button type="button" className={paused ? PLATE_PRESSED : PLATE} aria-pressed={paused} onClick={onPause} data-inspect-pause="" {...explain(paused ? 'RUNS TIME ON AGAIN' : 'STOPS TIME WHERE IT IS', 'SET SEVERAL THINGS IN A STILL SKY, THEN LET IT RUN')}>
+          <button type="button" className={paused ? PLATE_PRESSED : PLATE} onClick={onPause} data-inspect-pause="" {...explain(paused ? 'RUNS TIME ON AGAIN' : 'STOPS TIME WHERE IT IS', 'SET SEVERAL THINGS IN A STILL SKY, THEN LET IT RUN')}>
             [ {paused ? 'PLAY' : 'PAUSE'} ]
           </button>
         )}
-        <button type="button" className={PLATE} onClick={onReset} {...explain('PUTS EVERY BODY BACK ON ITS RAILS', 'EVERY EDIT IN THIS SYSTEM IS UNDONE, ADDED BODIES GO')}>
-          [ RESET ]
-        </button>
+        {card.lone !== true && (
+          <button type="button" className={PLATE} onClick={onReset} {...explain('PUTS EVERY BODY BACK ON ITS RAILS', 'EVERY EDIT IN THIS SYSTEM IS UNDONE, ADDED BODIES GO')}>
+            [ RESET ]
+          </button>
+        )}
         {onClose !== undefined && (
           <button type="button" className={PLATE} onClick={onClose} {...explain('PUTS THIS CARD AWAY', 'THE BODY STAYS AS YOU LEFT IT')}>
             [ CLOSE ]
@@ -232,7 +234,10 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
               {...explain(`SHOWS THE ${one.label} PAGE`, one.what)}
             >
               [ {one.label}
-              {card.rows.some((row) => row.group === one.group && row.changed) ? ' •' : ''} ]
+              <span aria-hidden="true" className={card.rows.some((row) => row.group === one.group && row.changed) ? '' : 'invisible'}>
+                {' •'}
+              </span>
+              {card.rows.some((row) => row.group === one.group && row.changed) && <span className="sr-only"> CHANGED</span>} ]
             </button>
           ))}
         </div>
@@ -248,7 +253,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                 <Mark on={row.changed === true} />
                 <span>{row.label}</span>
               </span>
-              <RowControl row={row} onEdit={onEdit} />
+              <RowControl row={row} reads={`${text} ${unit?.word ?? row.unit}`.trim()} onEdit={onEdit} />
               {numbered && (
                 <span className="inspect-number">
                   {typing ? (
@@ -280,7 +285,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                       className="inspect-box bg-paper text-accent-ink outline-2 outline-offset-1 outline-focus-ring outline-dotted"
                     />
                   ) : row.kind === 'range' || row.kind === 'count' ? (
-                    <button type="button" className="key inspect-value cursor-text text-accent-ink" data-inspect-number="" onClick={() => type(row)} {...explain(`TYPES A NUMBER INTO ${row.label}`, 'A NUMBER, A SUM (*2, /3, +1) OR A UNIT (300 EARTHS)')}>
+                    <button type="button" className="key hit inspect-value cursor-text text-accent-ink" data-inspect-number="" aria-label={`${row.label} ${text} ${unit?.word ?? row.unit}, type a number`} onClick={() => type(row)} {...explain(`TYPES A NUMBER INTO ${row.label}`, 'A NUMBER, A SUM (*2, /3, +1) OR A UNIT (300 EARTHS)')}>
                       {text}
                     </button>
                   ) : (
@@ -293,7 +298,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
               {numbered && (
                 <span className="inspect-unit">
                   {unit !== null && (row.units?.length ?? 0) > 1 ? (
-                    <button type="button" className="key inspect-value cursor-pointer text-accent-ink" data-inspect-unit="" onClick={() => nextUnit(row)} {...explain(`SHOWS ${row.label} IN ANOTHER UNIT`, unit.what, 'THE NUMBER CHANGES, THE BODY DOES NOT')}>
+                    <button type="button" className="key hit inspect-value cursor-pointer text-accent-ink" data-inspect-unit="" aria-label={`${unit.word}, change the unit of ${row.label}`} onClick={() => nextUnit(row)} {...explain(`SHOWS ${row.label} IN ANOTHER UNIT`, unit.what, 'THE NUMBER CHANGES, THE BODY DOES NOT')}>
                       {unit.word}
                     </button>
                   ) : (
@@ -308,6 +313,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                     aria-pressed={row.held}
                     className={row.held ? PLATE_PRESSED : PLATE}
                     data-inspect-hold=""
+                    aria-label={`HOLD ${row.label}`}
                     onClick={() => onEdit('hold', row.key)}
                     {...explain(`HOLDS ${row.label} WHEN MASS CHANGES`, row.key === 'radius' ? 'A HEAVIER BODY STAYS THE SAME SIZE AND GETS DENSER' : 'A HEAVIER BODY SWELLS AND STAYS AS DENSE')}
                   >
@@ -315,20 +321,28 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                   </button>
                 </span>
               )}
-              {row.asMade === true && (
-                <span className="inspect-made">
-                  <button type="button" className={PLATE} data-inspect-as-made="" onClick={() => onEdit(row.key, AS_MADE)} {...explain(`PUTS ${row.label} BACK AS THE UNIVERSE MADE IT`, row.key === 'speed' || row.key === 'heading' || row.key === 'climb' ? 'ITS WHOLE ORBIT GOES BACK AS MADE' : row.tip)}>
+              <span className="inspect-made">
+                {row.asMade === true && (
+                  <button
+                    type="button"
+                    className={PLATE}
+                    data-inspect-as-made=""
+                    aria-label={`${row.label} AS MADE`}
+                    onClick={(event) => {
+                      event.currentTarget.closest('[data-inspect-row]')?.querySelector<HTMLElement>('input[type="range"], [aria-pressed="true"], button[data-inspect-number]')?.focus();
+                      onEdit(row.key, AS_MADE);
+                    }}
+                    {...explain(`PUTS ${row.label} BACK AS THE UNIVERSE MADE IT`, row.key === 'speed' || row.key === 'heading' || row.key === 'climb' ? 'ITS WHOLE ORBIT GOES BACK AS MADE' : row.tip)}
+                  >
                     [ AS MADE ]
                   </button>
-                </span>
-              )}
+                )}
+              </span>
             </li>
           );
         })}
       </ul>
-      {card.gone === true ? (
-        <p className="mt-1">RESET PUTS THE SYSTEM BACK AS MADE.</p>
-      ) : (
+      {card.gone !== true && (
         <div className="inspect-word" role="status" data-inspect-word="">
           {word !== null && word.card === card.id && <span className="w-fit bg-bubble-pale px-1 text-ink-bar">{word.text}</span>}
         </div>

@@ -354,6 +354,11 @@ async function main() {
     await sandbox();
     // The flight ends going round a sun, at the middle of the screen: its card first.
     const sun = await press((id) => /^s[0-9]+b?$/.test(id), 60);
+    if (sun === null) {
+      await shot('sun-missed');
+      const there = await page.evaluate(() => ({ sandbox: document.documentElement.hasAttribute('data-sandbox'), strip: document.querySelector('[data-sandbox-strip]') !== null, holder: document.querySelector('[data-omega-inspect]')?.outerHTML.slice(0, 300) ?? null, top: document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.outerHTML.slice(0, 200) }));
+      console.log(`      no card: ${JSON.stringify(there)}; title ${await title()}; page errors: ${errors.join(' | ').slice(0, 600) || 'none'}; console: ${said.join(' | ').slice(0, 900) || 'none'}`);
+    }
     assert.ok(sun !== null, 'pressing the sun at the middle opens its card');
     console.log(`      ${sun.id}: ${sun.line} (${sun.rows.join(', ')})`);
     await shot('card-sun');

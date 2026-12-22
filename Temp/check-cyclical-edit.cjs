@@ -1020,6 +1020,29 @@ const sameNumbers = (a, b, what) => {
   assert.equal(row(unswapped, PL, 'type').text, made, '12. TYPE AS MADE');
   close(row(unswapped, PL, 'radius').value, row(s, PL, 'radius').value, 1e-12, '12. and its size');
 
+  // TYPE back keeps the mass an edit set, and the moons on rails made for it (on a planet with moons).
+  const withMoons = E.makeEditState(systems, all, 0, T);
+  const m1 = row(withMoons, 's0p3', 'mass').value * 2;
+  const both = E.applyEdit(E.applyEdit(withMoons, 's0p3', 'mass', m1), 's0p3', 'type', 'ice');
+  const typeBack = E.applyEdit(both, 's0p3', 'type', E.AS_MADE);
+  close(row(typeBack, 's0p3', 'mass').value, m1, 1e-9, '12. TYPE AS MADE leaves the MASS edit');
+  const planetMass = typeBack.bodies.find((b) => b.id === 's0p3').m;
+  assert.ok(typeBack.bodies.filter((b) => b.parent === 's0p3' && !b.loose).every((b) => Math.abs(b.held - planetMass) < 1e-9 * planetMass), '12. its moons stay on rails made for its mass');
+  // TILT put back from flat: the made plane, and no mark left.
+  const flat = E.applyEdit(read(7), PL, 'tilt', 0);
+  const upright = E.applyEdit(flat, PL, 'tilt', E.AS_MADE);
+  assert.ok(!row(upright, PL, 'tilt').changed, '12. TILT back from 0: the made plane');
+  // A moon an edit added shuts its card at RESET; a swallowed body of no system offers no RESET.
+  const more = E.applyEdit(read(7), PL, 'moons', row(read(7), PL, 'moons').value + 1);
+  const added = more.bodies.find((b) => b.id.startsWith(`${PL}+`)).id;
+  E.cardOf(more, added);
+  assert.equal(E.cardOf(E.reset(more), added), null, '12. RESET: the added moon\'s card shuts');
+  const lone = E.addToState({ system: -1, name: 'ADDED', time: 0, bodies: [], rails: [], added: 0 }, { type: 'rock', x: 0, y: 0, z: 0 });
+  E.cardOf(lone.state, lone.id);
+  const eaten = E.cardOf({ ...lone.state, bodies: [] }, lone.id);
+  assert.equal(eaten.gone, true, '12. a swallowed added body reads GONE');
+  assert.ok(!renderToStaticMarkup(React.createElement(InspectCard, { card: eaten, onEdit: noop, onReset: noop, onClose: noop })).includes('[ RESET ]'), '12. with no RESET to offer');
+
   // RINGS off and AIR 0 keep their rows (they can be put back).
   const ringed = E.makeEditState(systems, all, 0, T);
   const bare = E.applyEdit(E.applyEdit(ringed, 's0p3', 'rings', false), 's0p3', 'air', 0);

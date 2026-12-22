@@ -15,7 +15,7 @@ export const baseFrom = (unit: Unit, shown: number): number => (shown - (unit.pl
 export function shownFigure(value: number): string {
   if (!Number.isFinite(value)) return '—';
   const size = Math.abs(value);
-  if (size !== 0 && (size < 0.001 || size >= 1e9)) return value.toExponential(2);
+  if (size !== 0 && (size < 0.001 || size >= 1e6)) return value.toExponential(2);
   const places = size >= 100 ? 0 : size >= 10 ? 1 : size >= 1 ? 2 : size >= 0.01 || size === 0 ? 3 : 4;
   const [whole, part] = value.toFixed(places).split('.');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');

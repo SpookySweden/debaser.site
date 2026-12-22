@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { backdropCard, subscribeToBackdropCard } from '../../lib/backdrops/card';
 import type { Card } from '../../lib/backdrops/cyclical/edit-model';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, editAction } from '../../lib/backdrops/cyclical/edit-words';
@@ -82,18 +82,22 @@ export default function OmegaInspect() {
   }, [shown]);
 
   // A card that grew (another tab, another body), or a smaller window, pulls a dragged card back inside.
-  useLayoutEffect(() => {
-    if (at === null || holder.current === null) return;
-    const next = inside(at, holder.current);
-    if (next.x !== at.x || next.y !== at.y) place(next);
-  });
   useEffect(() => {
-    const resized = () => {
-      if (left !== null && holder.current !== null) place(inside(left, holder.current));
+    const card = holder.current?.firstElementChild;
+    if (!shown || !card) return;
+    const pull = () => {
+      if (left === null || holder.current === null) return;
+      const next = inside(left, holder.current);
+      if (next.x !== left.x || next.y !== left.y) place(next);
     };
-    window.addEventListener('resize', resized);
-    return () => window.removeEventListener('resize', resized);
-  }, []);
+    const grown = new ResizeObserver(pull);
+    grown.observe(card);
+    window.addEventListener('resize', pull);
+    return () => {
+      grown.disconnect();
+      window.removeEventListener('resize', pull);
+    };
+  }, [shown]);
 
   if (!isSent(sent)) return null;
   const { card, follow } = sent;

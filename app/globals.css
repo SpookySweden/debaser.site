@@ -435,7 +435,12 @@ html[data-sandbox] .cyclical-readout-label {
    line: name, control, number, unit, HOLD, AS MADE, each in its own column, so a key that comes or goes moves nothing. A card
    too narrow for that puts the control on a line of its own. */
 .omega-inspect {
-  max-height: calc(100vh - var(--inspect-top, calc(var(--spacing) * 12)) - var(--spacing) * 2 - var(--sandbox-room, calc(var(--spacing) * 12)));
+  max-height: calc(100vh - var(--spacing) * 14 - var(--sandbox-room, calc(var(--spacing) * 12)));
+  scrollbar-gutter: stable;
+}
+
+.omega-inspect[data-inspect-placed='dragged'] {
+  max-height: calc(100vh - var(--inspect-top) - var(--sandbox-room, 0px));
 }
 
 .omega-inspect .inspect-card {
@@ -493,6 +498,20 @@ html[data-sandbox] .cyclical-readout-label {
   padding-inline: 0;
 }
 
+/* The pressed choice has an outline; the rest keep its room, so a pick moves nothing. */
+.inspect-choices .key:not(.key-fill) {
+  margin-inline: var(--border-width-line);
+}
+
+.inspect-row .key,
+.inspect-card [data-inspect-pause] {
+  white-space: nowrap;
+}
+
+.inspect-card [data-inspect-pause] {
+  min-width: 10ch;
+}
+
 .inspect-number {
   grid-column: 3;
   text-align: right;
@@ -512,9 +531,9 @@ html[data-sandbox] .cyclical-readout-label {
   grid-column: 6;
 }
 
-/* A number or a unit that can be pressed: a dotted line under it. */
+/* A number or a unit that can be pressed: a line under it (dotted is what a key that can't be pressed wears). */
 .inspect-value {
-  text-decoration: underline dotted;
+  text-decoration: underline;
   text-underline-offset: 3px;
 }
 
@@ -539,8 +558,23 @@ html[data-sandbox] .cyclical-readout-label {
     flex-basis: 100%;
   }
 
+  /* Fixed places, so a key that comes, goes or changes its word moves nothing on the first line. */
+  .inspect-name {
+    flex: 0 0 11ch;
+    min-height: calc(var(--spacing) * 7);
+    align-items: center;
+  }
+
   .inspect-number {
-    margin-left: auto;
+    flex: 0 0 9ch;
+  }
+
+  .inspect-unit {
+    flex: 0 0 10ch;
+  }
+
+  .inspect-made {
+    flex: 0 0 12ch;
   }
 
   .inspect-box {

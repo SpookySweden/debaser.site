@@ -253,6 +253,8 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
 
 /** RESET: every body back on its rails exactly as made (added bodies gone, removed ones back), at the same moment. */
 export function reset(state: EditState): EditState {
+  // (A moon an edit added is gone for good now: its card shuts rather than reading GONE.)
+  if (state.book !== undefined) carded.delete(state.book);
   return { system: state.system, name: state.name, time: state.time, rails: state.rails, added: 0, bodies: placeAll(state.rails.map((b) => ({ ...b })), state.time), ...(state.book ? { book: state.book } : {}) };
 }
 
@@ -518,8 +520,8 @@ export type Unit = { word: string; per: number; plus?: number; what: string };
 /** The value `[ AS MADE ]` sends. */
 export const AS_MADE = 'made';
 
-/** `gone`: the card's body was swallowed or merged; no rows. */
-export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[]; gone?: boolean };
+/** `gone`: the card's body was swallowed or merged; no rows. `lone`: it belonged to no system, so RESET has nothing to bring back. */
+export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[]; gone?: boolean; lone?: boolean };
 
 const GROUP_OF: Partial<Record<RowKey, Group>> = {
   speed: 'motion', heading: 'motion', climb: 'motion', distance: 'motion', stretch: 'motion', tilt: 'motion', year: 'motion', round: 'motion', spin: 'motion', day: 'motion', axis: 'motion',
@@ -823,7 +825,7 @@ export function cardOf(state: EditState, id: string): Card | null {
   const b = find(state, id);
   if (b === undefined) {
     const name = state.book === undefined ? undefined : carded.get(state.book)?.get(id);
-    return name === undefined ? null : { id, name, line: 'GONE · SWALLOWED OR MERGED', loose: true, rows: [], gone: true };
+    return name === undefined ? null : { id, name, line: 'GONE · SWALLOWED OR MERGED', loose: true, rows: [], gone: true, ...(state.system < 0 ? { lone: true } : {}) };
   }
   if (state.book !== undefined) {
     let names = carded.get(state.book);
@@ -1090,15 +1092,37 @@ function putBack(state: EditState, id: string, row: Row): EditState {
     case 'mass':
       return applyEdit(state, id, 'mass', heavy(here) ? made.m * UNITS.sunsPerMass : made.m * earthsPerMassOf(state, here));
     case 'type': {
+      // The mass stays as it is (a MASS edit is its own row, and what goes round it is on rails made for it); a sun's size and
+      // heat go back with its type, and a world that was a black hole gets its size back.
       const next = applyEdit(state, id, 'type', made.type);
-      return next === state ? state : patch(next, { r: made.r, m: made.m, heat: made.heat });
+      if (next === state) return state;
+      if (heavy(here) && here.role === 'sun') return patch(next, { r: made.r, heat: made.heat });
+      return isHole(here) ? patch(next, { r: made.r }) : next;
     }
     case 'distance':
-    case 'stretch':
-    case 'tilt': {
+    case 'stretch': {
       const o = made.orbit as Orbit;
-      const value = row.key === 'distance' ? o.a * UNITS.auPerUnit : row.key === 'stretch' ? o.e : Math.acos(Math.max(-1, Math.min(1, dot(orbitFacing(o), referenceNormal(state, here))))) * DEG;
-      return applyEdit(state, id, row.key, value);
+      return applyEdit(state, id, row.key, row.key === 'distance' ? o.a * UNITS.auPerUnit : o.e);
+    }
+    case 'tilt': {
+      // The orbit turned onto the made plane (its angle alone leaves it anywhere round the cone).
+      const next = patch(state, {});
+      const bodies = next.bodies as EditBody[];
+      const b = bodies.find((one) => one.id === id) as EditBody;
+      const parent = bodies.find((one) => one.id === b.parent);
+      const el = elementsOf(state, here);
+      const o = made.orbit;
+      if (parent === undefined || el === null || o === null || !(el.a < Infinity) || el.e >= 1) return state;
+      const from = facing(el.p, el.q);
+      const to = orbitFacing(o);
+      const across = cross(from, to);
+      const line = length(across) > 1e-9 ? unit(across) : el.p;
+      const angle = Math.atan2(length(across), dot(from, to));
+      const { r, v } = motionOfElements({ ...el, mu: G * parent.m, p: rotate(el.p, line, angle), q: rotate(el.q, line, angle) });
+      Object.assign(b, { x: parent.x + r.x, y: parent.y + r.y, z: parent.z + r.z, vx: parent.vx + v.x, vy: parent.vy + v.y, vz: parent.vz + v.z });
+      if (keepsRails(state, here, 'tilt')) refitOrLoosen(b, parent, parent.m, state.time);
+      else loosen(b);
+      return { ...next, bodies: placeAll(bodies, state.time) };
     }
     case 'speed':
     case 'heading':
