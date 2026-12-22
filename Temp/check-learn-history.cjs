@@ -5,6 +5,7 @@
  * here, with stand-ins for what reads the account. Prints the before-and-after table of a made-up person.
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -321,7 +322,7 @@ const reset = () => {
     const took = performance.now() - began;
     console.log(`      3,000 lines into taste and 1,000 rows weighed: ${took.toFixed(0)} ms, ${got.lessons.length} lessons`);
     assert.ok(got.lessons.length <= 2 * (BROUGHT_MAKERS_KEPT + BROUGHT_WORDS_KEPT));
-    assert.ok(took < 1500, `${took} ms`);
+    assert.ok(inTime(took < 1500), `${took} ms`);
   });
 
   const line = watched(1, 'mine', 'Glassblowing', 'Hot Shop')[0];

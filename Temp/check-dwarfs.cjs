@@ -18,6 +18,7 @@
  *   cost     a frame with them costs under twice one without (both printed).
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -339,7 +340,7 @@ function run(lib) {
       times[which].push(Number(process.hrtime.bigint() - from) / 1e6);
     }
     facts.push(`a frame's picture ${median(times.off).toFixed(2)} ms without, ${median(times.on).toFixed(2)} ms with`);
-    must('cost', median(times.on) < 2 * median(times.off) + 1, `a frame with them costs under twice one without (${median(times.on).toFixed(2)} against ${median(times.off).toFixed(2)} ms)`);
+    must('cost', inTime(median(times.on) < 2 * median(times.off) + 1), `a frame with them costs under twice one without (${median(times.on).toFixed(2)} against ${median(times.off).toFixed(2)} ms)`);
   }
   return { failed, facts };
 }

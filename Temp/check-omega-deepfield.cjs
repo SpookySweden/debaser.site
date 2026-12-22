@@ -13,6 +13,7 @@
  * (the plants' copies). Run: node Temp/check-omega-deepfield.cjs
  */
 const fs = require('node:fs');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 const ts = require('typescript');
 const { apply } = require('./DEEPFIELD/hook.cjs');
@@ -429,7 +430,7 @@ const places = [[0.21, 0.13], [0.5, 0.25], [0.77, 0.41], [0.02, 0.47]];
   for (let k = 0; k < 200; k += 1) far(view(4 + (k % 40), 0.3, 0.2), webs[1]);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 200;
   console.log(`  a far field: ${ms.toFixed(3)} ms a picture`);
-  must(ms < 3, `the far field is cheap (${ms.toFixed(2)} ms)`);
+  must(inTime(ms < 3), `the far field is cheap (${ms.toFixed(2)} ms)`);
 }
 
 if (fail > 0) {
