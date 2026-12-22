@@ -53,7 +53,9 @@ const PT_SORTS: Record<SearchOrder, string | null> = { relevance: null, popular:
 
 /**
  * DATE and LENGTH as Sepia's own parameters (every PeerTube video has a date and a length, so asking loses no row). Not
- * LICENCE: a video may name none, and those rows are kept. Not yet tried against the live index.
+ * LICENCE: a video may name none, and those rows are kept. A live stream has no length, so `durationMin` / `durationMax`
+ * may leave lives out; none is lost, as lives are never listed from here (`toWebItem`). Accepted by the live index
+ * (2026-12-22).
  */
 const PT_LENGTHS: Record<DurPick, readonly (readonly [string, string])[]> = {
   short: [['durationMax', '239']],
