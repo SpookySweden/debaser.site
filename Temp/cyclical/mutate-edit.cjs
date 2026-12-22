@@ -54,8 +54,8 @@ const PLANTS = [
   // New: the card.
   { file: 'card', name: "the card drawing an svg", from: "        {card.line}\n", to: "        {card.line}<svg width=\"4\" height=\"4\" />\n" },
   { file: 'card', name: '[ RESET ] missing its data-explain', from: "{...explain('PUTS EVERY BODY BACK ON ITS RAILS', 'EVERY EDIT IN THIS SYSTEM IS UNDONE, ADDED BODIES GO')}", to: '' },
-  { file: 'card', name: "a slider missing its data-explain", from: "        {...says(`SETS ${row.label} BY SLIDING`)}\n", to: "" },
-  { file: 'card', name: "a key's data-explain empty", from: "{...says(log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`)}", to: "{...explain('', row.tip)}" },
+  { file: 'card', name: "a slider missing its data-explain", from: "        {...explain(row.locked ?? `SETS ${row.label} BY SLIDING`, row.tip)}\n", to: "" },
+  { file: 'card', name: "a key's data-explain empty", from: "{...explain(row.locked ?? (log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`), row.tip)}", to: "{...explain('', row.tip)}" },
   // BODY EDITOR F2 and F3 (OMEGA-STRUCTURE's BODY-EDITOR.md, "THE SMALLEST FIX").
   { file: 'model', name: "F2: a sun\\'s MASS on the straight-line slider again (not a log row)", from: "now.m, leastM, mostM, 0.05, true)", to: "now.m, leastM, mostM, 0.05)" },
   { file: 'slider', name: 'F2: a key press on a log row moving it by its step, not a tenth', from: 'by > 0 ? row.value * NUDGE : row.value / NUDGE', to: 'row.value + by * row.step' },
@@ -103,7 +103,7 @@ const PLANTS = [
   { file: 'model', name: 'B6: the top of DENSITY under a white dwarf', from: 'export const COLLAPSES_AT = 1000;', to: 'export const COLLAPSES_AT = 30;' },
   { file: 'model', name: 'B6: AS MADE leaves the kind', from: '  const byItself = here.type !== made.type && state.book?.forced.has(id) === false;', to: '  const byItself = false;' },
   { file: 'model', name: 'B6: AS MADE a rounding off', from: '  if (!differs(b.r, made.r)) b.r = made.r;\n', to: '' },
-  { file: 'model', name: 'B6: RESET leaves a row held', from: '    for (const kept of [state.book.held, state.book.own, state.book.forced, state.book.heat]) kept.clear();\n', to: '' },
+  { file: 'model', name: 'B6: RESET leaves a row held', from: '    for (const kept of [state.book.held, state.book.own, state.book.forced, state.book.heat, state.book.fell]) kept.clear();\n', to: '' },
   { file: 'live', name: 'B6: RESET leaves the kind (the sky keeps the star)', from: '  for (const f of live.bound.values()) f.alive = false;\n  live.bound.clear();\n  live.hold = null;\n  if (galaxy.ruler.attend === live.k) attendTo(galaxy, -1);\n  if (live.taken) sb.how[live.k] = WHOLE;\n  live.taken = false;\n  resetLook(galaxy.systems, live.k);\n  live.es = reset(skyState(galaxy, live.k));', to: '  resetLook(galaxy.systems, live.k);' },
   { file: 'live', name: 'B6: a flash each time over the line', from: '  if (last !== undefined && galaxy.sb.flashes.includes(last)) return;\n', to: '  void last;\n' },
   { file: 'live', name: 'B6: no flash', from: '  flash(galaxy.sb, f, LIT_FLASH, f.heat);\n', to: '' },

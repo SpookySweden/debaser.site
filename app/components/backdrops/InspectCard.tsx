@@ -124,10 +124,9 @@ function RowControl({ row, reads, onEdit, drag, onDrag }: { row: Row; reads: str
   const locked = row.locked !== undefined;
   const slides = drag === null ? row : { ...row, min: drag.min, max: drag.max };
   // A row held, or a sun's that follows its MASS: its keys are off, and what is pointed at says why.
-  const says = (what: string) => (row.locked === undefined ? explain(what, row.tip) : explain(row.locked, row.tip));
   return (
     <span className="inspect-control">
-      <button type="button" className={PLATE} disabled={locked || row.value <= row.min} onClick={() => onEdit(row.key, nudged(row, -1))} aria-label={`LOWER ${row.label}`} {...says(log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`)}>
+      <button type="button" className={PLATE} disabled={locked || row.value <= row.min} onClick={() => onEdit(row.key, nudged(row, -1))} aria-label={`LOWER ${row.label}`} {...explain(row.locked ?? (log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`), row.tip)}>
         [ - ]
       </button>
       <input
@@ -140,12 +139,12 @@ function RowControl({ row, reads, onEdit, drag, onDrag }: { row: Row; reads: str
         aria-describedby={locked ? LINK_ID : undefined}
         aria-label={row.label}
         aria-valuetext={reads}
-        {...says(`SETS ${row.label} BY SLIDING`)}
+        {...explain(row.locked ?? `SETS ${row.label} BY SLIDING`, row.tip)}
         onPointerDown={onDrag}
         onChange={(event) => onEdit(row.key, sliderValue(slides, Number(event.target.value)))}
         className="h-5 w-full min-w-0 flex-1 cursor-pointer accent-bubble disabled:cursor-default"
       />
-      <button type="button" className={PLATE} disabled={locked || row.value >= row.max} onClick={() => onEdit(row.key, nudged(row, 1))} aria-label={`RAISE ${row.label}`} {...says(log ? `RAISES ${row.label} BY A TENTH` : `RAISES ${row.label} BY ONE STEP`)}>
+      <button type="button" className={PLATE} disabled={locked || row.value >= row.max} onClick={() => onEdit(row.key, nudged(row, 1))} aria-label={`RAISE ${row.label}`} {...explain(row.locked ?? (log ? `RAISES ${row.label} BY A TENTH` : `RAISES ${row.label} BY ONE STEP`), row.tip)}>
         [ + ]
       </button>
     </span>

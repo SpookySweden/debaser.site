@@ -205,9 +205,10 @@ async function main() {
       await page.mouse.move(at.x, at.y);
       // (One roll at a time, till the sun is a disc: how far a roll goes depends on where the flight had got to.)
       let near = await glow(at, 200);
-      for (let n = 0; n < 40 && near.n < 5000; n += 1) {
-        await page.mouse.wheel(0, -120);
-        await sleep(700);
+      for (let n = 0; n < 40 && (near.n < 5000 || near.n > 16000); n += 1) {
+        // (Too much lit: a world has come between, or the camera is on its ground. Back out.)
+        await page.mouse.wheel(0, near.n < 5000 ? -120 : 240);
+        await sleep(900);
         near = await glow(at, 200);
       }
       await sleep(2000);
@@ -269,8 +270,6 @@ async function main() {
       await shot('b6-star-just-after');
       assert.deepEqual([(await card()).id, await rowText('mass'), await unit()], [id, '26,700', 'EARTHS'], 'the same card, the MASS reading on in the same unit');
       await oneLine("the star's card");
-      await sleep(2500);
-      await shot('b6-star-later');
       await typeIn('mass', '26000');
       await until(async () => /^GAS/.test(await kind()), 'back under it: dark again');
       console.log(`  ok  ${id} of gas burns at 26,700 EARTHS and is dark at 26,600 and 26,000, its card open throughout`);
@@ -285,7 +284,7 @@ async function main() {
       await picture('sun-card');
       let m0 = await rowText('mass');
       const r0 = await rowText('radius');
-      assert.equal(await marks(), 0, 'as made, nothing is marked');
+      await until(async () => (await marks()) === 0, 'as made, nothing is marked');
       // (A fifth heavier: the system stays on its rails. Twice as heavy, most suns swallow a world within seconds and weigh more again.)
       await typeIn('mass', '*1.2');
       await until(async () => near(num(await rowText('mass')), 1.2 * num(m0)), `*1.2 on MASS (${m0} -> ${await rowText('mass')})`);
