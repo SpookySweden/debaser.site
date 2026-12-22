@@ -1205,6 +1205,80 @@ const sameNumbers = (a, b, what) => {
   }
   console.log('13a. the table: six lines on a sun, a second sun, a world and a moon, up and down; the held row never moves and refuses; a drag there and back; AS MADE and RESET to the last bit');
 
+  // a2. FEEDBACK 2: AS MADE gives back the made numbers from any order of steps. What only followed a row comes home with it,
+  //     whatever has been held or set since; two rows never push each other away. First each route by name, then many at random.
+  {
+    const press = (s, id, key) => { assert.ok(row(s, id, key).asMade, `13a2. ${id}: ${key} can be put back`); return E.applyEdit(s, id, key, E.AS_MADE); };
+    const suns7 = read(7);
+    for (const [what, step] of [['HOLD on DENSITY', ['hold', 'density']], ['HOLD on SIZE', ['hold', 'radius']]]) {
+      const s = E.applyEdit(E.applyEdit(suns7, 's7', 'mass', body(suns7, 's7').m * 3), 's7', ...step);
+      assert.deepEqual(madeBits(press(s, 's7', 'mass'), 's7'), madeBits(suns7, 's7'), `13a2. a sun x3, ${what}, AS MADE on MASS: SIZE and SURFACE come home too`);
+      E.reset(s);
+    }
+    {
+      let s = E.applyEdit(suns7, 's7', 'mass', body(suns7, 's7').m * 3);
+      s = press(E.applyEdit(s, 's7', 'kelvin', 4000), 's7', 'mass');
+      assert.deepEqual([body(s, 's7').m, body(s, 's7').r], [body(suns7, 's7').m, body(suns7, 's7').r], '13a2. a sun x3, SURFACE set, AS MADE on MASS: MASS and SIZE as made');
+      close(val(s, 's7', 'kelvin'), 4000, 1e-9, '13a2. and SURFACE stays as it was set');
+      assert.deepEqual(madeBits(press(s, 's7', 'kelvin'), 's7'), madeBits(suns7, 's7'), '13a2. AS MADE on SURFACE: all as made');
+      E.reset(s);
+    }
+    {
+      // A held row off its made number: SIZE, then HOLD on SIZE, on a gas world; two presses, where it went on for ever.
+      const g0 = read(gasK);
+      let s = E.applyEdit(g0, gas, 'hold', 'mass');
+      s = E.applyEdit(s, gas, 'radius', val(s, gas, 'radius') * 0.7);
+      s = E.applyEdit(s, gas, 'hold', 'density');
+      s = E.applyEdit(s, gas, 'mass', val(s, gas, 'mass') * 1.5);
+      s = press(press(s, gas, 'mass'), gas, 'radius');
+      assert.deepEqual(madeBits(s, gas), madeBits(g0, gas), '13a2. a gas world: SIZE, HOLD, MASS, then AS MADE on MASS and on SIZE');
+      E.reset(s);
+    }
+    {
+      // TYPE to a white dwarf, to a hole, and to a star again: its own mass, but a dwarf's white heat, and a key for that.
+      let s = suns7;
+      for (const type of ['dwarf', 'hole', 'star']) s = E.applyEdit(s, 's7', 'type', type);
+      assert.ok(row(s, 's7', 'kelvin').changed, '13a2. a star out of a dwarf and a hole burns white');
+      for (const key of ['kelvin', 'radius', 'mass']) if (row(s, 's7', key).changed) s = press(s, 's7', key);
+      assert.deepEqual(madeBits(s, 's7'), madeBits(suns7, 's7'), '13a2. and comes home by its own keys');
+      E.reset(s);
+    }
+    let seed = 20261222;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    const ROWS = ['mass', 'radius', 'density', 'kelvin', 'class', 'type'];
+    let [routes, longest] = [0, 0];
+    for (let n = 0; n < 4000; n += 1) {
+      const s0 = read(Math.floor(random() * sys.length));
+      E.reset(s0);
+      const id = pick(s0.bodies).id;
+      let s = s0;
+      const did = [];
+      for (let steps = 1 + Math.floor(random() * 5); steps > 0; steps -= 1) {
+        const key = pick([...ROWS, 'hold']);
+        const r = row(s, id, key);
+        if (r === undefined && key !== 'hold') continue;
+        const value = key === 'hold' ? pick(KEYS) : r.kind === 'choice' ? pick(r.options).value : pick([r.value * 3, r.value / 3, r.value * (0.2 + random() * 4), r.min, r.max]);
+        s = E.applyEdit(s, id, key, value);
+        did.push(`${key} ${value}`);
+      }
+      const marks = () => E.rowsOf(s, id).filter((r) => r.changed && ROWS.includes(r.key));
+      let presses = 0;
+      for (; marks().length > 0 && presses < 6; presses += 1) {
+        const can = marks().filter((r) => r.asMade);
+        assert.ok(can.length > 0, `13a2. ${id} after ${did.join(', ')}: ${marks().map((r) => r.key)} off, and no key brings them back`);
+        s = E.applyEdit(s, id, pick(can).key, E.AS_MADE);
+      }
+      assert.deepEqual(marks().map((r) => r.key), [], `13a2. ${id} after ${did.join(', ')}: as made after ${presses} presses`);
+      const [was, now] = [body(s0, id), body(s, id)];
+      assert.equal(now.type, was.type, `13a2. ${id}: its made kind`);
+      for (const key of ['m', 'r', 'heat']) close(now[key], was[key], presses > 0 ? 0 : 1e-6, `13a2. ${id} after ${did.join(', ')}: ${key} as made, to the last bit`);
+      [routes, longest] = [routes + 1, Math.max(longest, presses)];
+      E.reset(s);
+    }
+    console.log(`13a2. AS MADE from any order of steps: a sun x3 by HOLD, by SURFACE, a gas world held off its made density, and ${routes} random routes over every kind of body, each as made to the last bit in ${longest} presses or fewer`);
+  }
+
   // b. A sun nobody has touched follows its MASS by the universe's rule, from what it has.
   let suns = 0;
   for (let k = 0; k < sys.length; k += 9) {
@@ -1366,6 +1440,27 @@ const sameNumbers = (a, b, what) => {
     const added = E.addToState(read(7), { type: 'rock', x: 40, y: 0, z: 0 });
     lit(added.state, added.id);
     E.reset(added.state);
+    // FEEDBACK: rock, ice and metal take no part under the line either: one made a STAR by hand is itself again once its MASS
+    // changes, never a gas giant; and one made GAS by hand that lit goes dark as gas.
+    for (const [s0, id] of [[read(7), 's7p1'], [s3, s3.bodies.find((b) => b.role === 'planet' && b.type !== 'gas').id]]) {
+      const burning = E.applyEdit(s0, id, 'type', 'star');
+      assert.equal(body(burning, id).type, 'star', `13d. ${id} made a STAR by hand, whatever its mass`);
+      assert.equal(body(E.applyEdit(burning, id, 'mass', val(burning, id, 'mass') * 1.1), id).type, body(s0, id).type, `13d. ${id}: its MASS changed, it is ${body(s0, id).type} again`);
+      E.reset(s0);
+      let lamp = E.applyEdit(E.applyEdit(s0, id, 'type', 'gas'), id, 'mass', at(0.081));
+      lamp = E.applyEdit(lamp, id, 'mass', at(0.079));
+      assert.equal(body(lamp, id).type, 'gas', `13d. ${id} made GAS by hand, lit and starved: gas`);
+      E.reset(s0);
+    }
+    // FEEDBACK: SIZE dragged up on a gas world till it lights: the star is the size it was set to, and says so.
+    {
+      const s0 = read(gasK);
+      let s = s0;
+      while (body(s, gas).type === 'gas') s = E.applyEdit(s, gas, 'radius', val(s, gas, 'radius') * 1.1);
+      assert.equal(body(s, gas).type, 'star', '13d. a gas world lit by its SIZE');
+      assert.equal(E.rowsOf(s, gas).some((r) => r.follows === 'mass'), false, '13d. its SIZE was set by hand: nothing says FOLLOWS MASS');
+      E.reset(s0);
+    }
     // A white dwarf stays one, however light.
     const dwarf = E.applyEdit(read(7), 's7', 'type', 'dwarf');
     assert.equal(body(E.applyEdit(dwarf, 's7', 'mass', 0.06), 's7').type, 'dwarf', '13d. a white dwarf of 0.06 stays a white dwarf');
@@ -1406,6 +1501,17 @@ const sameNumbers = (a, b, what) => {
     assert.equal(body(E.applyEdit(hold(s0, 's7', 'radius'), 's7', 'mass', 1000), 's7').type, 'hole', '13e. a sun of 1,000 in its own size falls in');
     assert.equal(body(E.applyEdit(hold(s0, 's7', 'mass'), 's7', 'radius', 0.05), 's7').type, 'hole', '13e. a sun packed into a twentieth of the Sun\'s size too');
     E.reset(s0);
+    // FEEDBACK: fallen in, it stays a hole (DENSITY is no row of a hole's, so that drag can't bring it back), and the card says what does.
+    {
+      let s = E.applyEdit(hold(s0, 's7', 'mass'), 's7', 'density', E.COLLAPSES_AT);
+      assert.equal(body(s, 's7').type, 'hole', '13e. packed to the top');
+      assert.match(E.cardOf(s, 's7').link, /IT FELL IN: LESS MASS, OR \[ AS MADE \] ON TYPE/, '13e. the card says how to get back');
+      assert.equal(body(E.applyEdit(s, 's7', 'mass', val(s, 's7', 'mass') * 0.9), 's7').type, 'star', '13e. less MASS does');
+      E.reset(s0);
+      s = E.applyEdit(E.applyEdit(hold(s0, 's7', 'mass'), 's7', 'density', E.COLLAPSES_AT), 's7', 'type', E.AS_MADE);
+      assert.deepEqual(madeBits(s, 's7'), madeBits(s0, 's7'), '13e. and so does AS MADE on TYPE');
+      E.reset(s0);
+    }
     // TYPE by hand never makes or loses mass, but for a white dwarf.
     for (const [id, types] of [['s7', ['gas', 'hole', 'star']], ['s7p1', ['star', 'hole', 'rock', 'gas', 'hole', 'metal']]]) {
       let s = read(7);
