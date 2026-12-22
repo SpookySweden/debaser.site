@@ -48,7 +48,7 @@ export const FARSKY = {
   young: 0.35,
   tint: 1,
   /** NIGHT SKY: close to a star the eye makes out this many more, whichever way it looks (a share of them all, in a spiral of `reference` size; fewer in a small galaxy). */
-  nightMore: 0.5,
+  nightMore: 0.85,
   /** Lit gas in front of a star (the line's gas, over the galaxy's radius): this much or more is all of it (`twinkle.ts`'s gas light 1). A spiral's arm sky runs from about a fifth of it to nearly all; a giant has next to none. */
   gasFull: 0.08,
 } as const;

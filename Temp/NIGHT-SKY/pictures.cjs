@@ -18,12 +18,13 @@ new Function('module', 'exports', 'require', ts.transpileModule(fs.readFileSync(
 const hex = (name) => mod.exports.DYES[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] ?? (() => { throw new Error('no dye ' + name); })();
 const rgb = (h) => E.pixel(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16));
 const palette = Object.fromEntries(E.DYES.map((name) => [name, rgb(hex(name))]));
-const GROUND = rgb(mod.exports.DYES.nigrosine);
+// (His own theme's, SIGNAL: near black. `GROUND_DYE=nigrosine`: the dark theme's violet.)
+const GROUND = rgb(mod.exports.DYES[process.env.GROUND_DYE ?? 'signalGround']);
 const LAW = L.of('starfieldplus/faraway.ts').AWAY;
 
 /** OMEGA in a galaxy: HOME, or the first of a kind, at an hour of the cycle (0 to 60). */
-function into({ hour = 24, kind = 'home', nth = 0 } = {}) {
-  const C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts'), G = L.of('cyclical/galaxies.ts');
+function into({ hour = 24, kind = 'home', nth = 0, lives } = {}) {
+  const C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts'), G = L.of('cyclical/galaxies.ts'), F = L.of('cyclical/fate.ts');
   const { CYCLICAL_DEF } = L.of('cyclical/def.ts');
   S.AUTO.on = false;
   const v = L.of('knobs.ts').parseValues(CYCLICAL_DEF, { minutes: 10, detail: 'high', cell: 4 });
@@ -35,10 +36,10 @@ function into({ hour = 24, kind = 'home', nth = 0 } = {}) {
   const m = st.cosmos.cycle.matter;
   let left = nth, dot = -1;
   for (let i = 0; i < m.n && dot < 0; i += 1) {
-    if (st.cosmos.rails.matterIn[i] === 1) continue;
+    if (st.cosmos.rails.matterIn[i] === 1 && lives === undefined) continue;
     const seed = G.galaxySeed(st.cosmos.u, st.cosmos.n, m, i);
     const spec = G.specOfDot(st.cosmos.cycle, m, i, seed);
-    if (kind === 'home' ? seed === G.HOME_SEED : seed !== G.HOME_SEED && spec.kind === kind) { if (left-- === 0) dot = i; }
+    if (kind === 'home' ? seed === G.HOME_SEED : seed !== G.HOME_SEED && spec.kind === kind) { if (lives !== undefined && !lives.every(([h, stage]) => F.stageOf(F.fateOf(F.fateAt(st.cosmos.cycle, i, F.newFate())), h / 60).stage === stage)) continue; if (left-- === 0) dot = i; }
   }
   if (dot < 0) throw new Error('no ' + kind);
   S.centreOnDot(st.cosmos, dot, S.ZOOM.most);
@@ -71,9 +72,9 @@ const flat = (s) => Math.hypot(s.x, s.z);
 const worldOf = (s) => s.planets.findIndex((q) => q.radius <= 0.36);
 const near = (g, share) => best(g, (s) => (worldOf(s) < 0 ? -Infinity : -Math.abs(flat(s) / g.portrait.radius - share) - Math.abs(s.y) / 2000));
 
-/** The system deepest in a cloud of this kind (the galaxy's own; `nth` of them). */
-const inCloud = (g, kind) => best(g, (s) => (worldOf(s) < 0 ? -Infinity : Math.max(...g.portrait.clouds.map((c) => { const q = Math.hypot(c.x - s.x, c.y - s.y, c.z - s.z) / c.r; const other = g.portrait.clouds.some((o) => o !== c && Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z) / o.r < q); return c.kind !== kind || other ? -99 : -q; }))));
 
+/** How near a pole it comes down: so near that the galaxy's river lies low over the horizon ahead. */
+const LOW = Number(process.env.LOW ?? 1.32);
 /** Down on world p of system k, on its night side, turned `turn` round. */
 function ground(p, k, turn = 0) {
   const g = p.sky, U = L.of('starfieldplus/universe.ts'), S = L.of('starfieldplus/state.ts');
@@ -84,7 +85,7 @@ function ground(p, k, turn = 0) {
   // Over one of its poles, so the way ahead on the ground lies along the galaxy's disc, to its heart; the darker pole of the two.
   const s = g.systems[k], hh = heartOf(g), [toHeart] = way(hh.x - s.x, 0, hh.z - s.z), l = Math.hypot(o.x, o.y, o.z);
   const dark = (y, q) => (-o.x * Math.sin(y) * Math.cos(q) - o.y * Math.sin(q) - o.z * Math.cos(y) * Math.cos(q)) / l;
-  const ways = [[toHeart + turn, -1.15], [toHeart + Math.PI + turn, 1.15]].sort((m, n) => dark(...n) - dark(...m));
+  const ways = [[toHeart + turn, -LOW], [toHeart + Math.PI + turn, LOW]].sort((m, n) => dark(...n) - dark(...m));
   Object.assign(g.visit, { yaw: ways[0][0], pitch: ways[0][1] });
   p.dark = dark(...ways[0]);
   for (let n = 0; n < 60 && !(SIM(L).terrainAway(g) !== null && SIM(L).terrainAway(g) < 1.045); n += 1) { p.act('zoom-in'); p.skip(6); }
@@ -102,9 +103,6 @@ const SCENES = {
   rim: () => { const p = into(); return stand(p, best(p.sky, (s) => (worldOf(s) < 0 ? -Infinity : flat(s))), { zoom: 0.05 }); },
   high: () => { const p = into(); return stand(p, best(p.sky, (s) => (worldOf(s) < 0 ? -Infinity : Math.abs(s.y))), { zoom: 0.05 }); },
   giant: () => { const p = into({ kind: 'giant' }); return stand(p, near(p.sky, 0.4), { zoom: 0.05 }); },
-  cliff: () => { const p = into(); return stand(p, inCloud(p.sky, 'lit'), { zoom: 0.05, turn: 0.5 }); },
-  veil: () => { const p = into(); return stand(p, inCloud(p.sky, 'blue'), { zoom: 0.05 }); },
-  globes: () => { const p = into(); return stand(p, inCloud(p.sky, 'dark'), { zoom: 0.05 }); },
   dwarf: () => { const p = into({ kind: 'dwarf' }); return stand(p, near(p.sky, 0.6), { zoom: 0.05 }); },
 };
 
