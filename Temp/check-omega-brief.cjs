@@ -86,7 +86,10 @@ const load = loader();
 const F = load(FATED_TS);
 const U = load(path.join(OUT, 'starfieldplus/universe.ts'));
 const mainText = execFileSync('git', ['show', '8085924e~1:app/lib/backdrops/cyclical/fated.ts'], { cwd: ROOT, encoding: 'utf8' });
-const OLD = mainText.includes('BRIEF') ? null : loader(mainText)(FATED_TS);
+// (ONE LIFE, 2026-12-22: crashes go on all a galaxy's life; the one law changed since, given to the old text too, so what is compared is V4a's.)
+const lifeLong = mainText.replace(/\r\n/g, '\n').replace('ignite + fate.tau, Number.isNaN(fate.swallow) ? Infinity : fate.swallow);\n  const from = Math.max(0, ignite);', 'Number.isNaN(fate.swallow) ? Infinity : fate.swallow);\n  const from = Math.max(0, ignite);').replace('if (!(age >= 0) || age >= 1) return null;', 'if (!(age >= 0)) return null;');
+assert.ok(!lifeLong.includes('age >= 1') && lifeLong.includes('Math.min(1, Number.isNaN('), 'the old text has the life-long law');
+const OLD = mainText.includes('BRIEF') ? null : loader(lifeLong)(FATED_TS);
 const SYSTEMS = { dwarf: 96, spiral: 224, giant: 320 };
 
 let claims = 0;

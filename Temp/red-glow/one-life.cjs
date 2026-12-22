@@ -46,10 +46,12 @@ const seen = ({ state, values }) => {
     Object.assign(g.visit, { arrive: 1, yaw: 0.6, pitch: -0.75, zoom: 60, shown: 60 });
     D.omegaEngine.step(state, values, env);
   }
+  // (Pictures enough for all that eases a picture at a time, the far stars above all, to be where it goes.)
   const px = new Uint32Array(w * h);
-  D.omegaEngine.render(state, values, px, palette, env);
-  px.fill(0);
-  D.omegaEngine.render(state, values, px, palette, env);
+  for (let k = 0; k < 150; k += 1) {
+    px.fill(0);
+    D.omegaEngine.render(state, values, px, palette, env);
+  }
   return px;
 };
 (async () => {

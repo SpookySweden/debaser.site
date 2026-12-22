@@ -485,6 +485,8 @@ S.AUTO.on = false;
   // went grey, and HOME has its stream like any other; the dwarfs-off picture is the red glow's own now, so its two moved with it. Open, pbh, dark
   // (nothing lit yet) and pointb (nothing left) are untouched. Looked at both moments, before and after (Temp/red-glow/web.cjs).
   const UNDWARFED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '8b0c7c78', horizon: '56eecdc4', pointb: 'f7ebe199' };
+  const plainNow = Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(undwarfed[id].pixels)]));
+  if (JSON.stringify(plainNow) !== JSON.stringify(UNDWARFED)) console.log('dwarfs off, now:', JSON.stringify(plainNow), 'with them:', JSON.stringify(Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(shots[id].pixels)]))));
   for (const id of Object.keys(UNDWARFED)) assert.equal(fnv(undwarfed[id].pixels), UNDWARFED[id], `${id}: with the dwarfs off the picture is the red glow's own, no dwarf in it`);
   const PINNED = { ...UNDWARFED, friction: '4bbe9970', horizon: 'cd9e4f5d' };
   const drawnNow = Object.fromEntries(Object.keys(PINNED).map((id) => [id, fnv(shots[id].pixels)]));
