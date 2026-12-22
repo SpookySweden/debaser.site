@@ -1,3 +1,4 @@
+import type { Attributes } from '../attribute-filters';
 import type { FetchLike } from '../safe-fetch';
 import type { WebItem, WebPlatform } from '../types';
 
@@ -45,6 +46,11 @@ export type SearchDeps = {
    * that language from every source (web-filters.ts `matchesFilters`).
    */
   lang?: string;
+  /**
+   * LENGTH, DATE and LICENCE (attribute-filters.ts). A provider asks its platform for one only where that cannot lose a
+   * row that does not say it; run.ts then holds every answer to all of them.
+   */
+  attributes?: Attributes;
   /**
    * The order asked for (SPEC-web-sort.md). Absent is the platform's own best match. A provider is only handed
    * an order it lists in `orders`; run.ts answers for the rest with "NO POPULARITY ORDER" or "CAN'T SORT BY DATE".
