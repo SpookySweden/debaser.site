@@ -219,16 +219,23 @@ const focusAt = (page) =>
       tops.push(await rowTop());
       check(Math.abs(tops[1] - tops[0]) <= 60, `NEXT PICK barely moves the rows (${tops.join(' -> ')}px)`);
 
-      // 5. A video played in a row stays with its card as the row scrolls.
-      const played = await page.evaluate(() => {
-        // A press on the picture is PLAY.
-        const press = document.querySelector('[data-shelf-row] > li [data-thumb-play]');
-        if (!press) return null;
-        press.closest('li').setAttribute('data-drive-playing', '');
-        press.scrollIntoView({ block: 'center', inline: 'start' });
-        press.click();
-        return press.closest('[data-shelf]').getAttribute('data-shelf');
-      });
+      // 5. A video played in a row stays with its card as the row scrolls. A press on the picture is PLAY; a sound goes to
+      // the music bar and draws no box, so the cards are tried until one draws its player.
+      let played = null;
+      const presses = await page.locator('[data-shelf-row] > li [data-thumb-play]').count();
+      for (let at = 0; at < presses && at < 12 && played === null; at += 1) {
+        const shelf = await page.evaluate((index) => {
+          for (const old of document.querySelectorAll('[data-drive-playing]')) old.removeAttribute('data-drive-playing');
+          const press = document.querySelectorAll('[data-shelf-row] > li [data-thumb-play]')[index];
+          if (!press) return null;
+          press.closest('li').setAttribute('data-drive-playing', '');
+          press.scrollIntoView({ block: 'center', inline: 'start' });
+          press.click();
+          return press.closest('[data-shelf]').getAttribute('data-shelf');
+        }, at);
+        const box = await page.waitForSelector('[data-drive-playing] [data-player-box]', { timeout: 2500 }).then(() => true, () => false);
+        if (box) played = shelf;
+      }
       if (played !== null) {
         await page.waitForTimeout(2000);
         const where = () =>
