@@ -3,6 +3,7 @@
  * counts or token in the table or the browser's copy, and UNLINK deletes the row. Who may read and write it is asked of
  * the live database, at home, by check-youtube-taste.cjs.
  *   node Temp/check-youtube-taste-code.cjs
+ * Its claims are counted by Temp/claims.cjs.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

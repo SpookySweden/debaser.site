@@ -3,6 +3,7 @@
  * people only for signed-in accounts. What a visitor really gets is asked of the live site and database, at home, by
  * check-media-visitors.cjs.
  *   node Temp/check-media-visitors-code.cjs
+ * Its claims are counted by Temp/claims.cjs.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

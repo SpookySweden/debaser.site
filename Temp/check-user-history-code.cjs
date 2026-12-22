@@ -3,6 +3,7 @@
  * no counts, token or message text, it goes with the account, it is capped and cleaned, and the hourly fetch runs the
  * clean-up. What the live database does with a row is asked at home by check-user-history.cjs.
  *   node Temp/check-user-history-code.cjs
+ * Its claims are counted by Temp/claims.cjs.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

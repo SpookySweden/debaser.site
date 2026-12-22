@@ -2,6 +2,7 @@
  * Guests in streams (SPEC-guests.md): the site's code keeps its side of what a guest may near. What the database itself
  * lets a guest near is asked of the live database, at home, by check-guests.cjs.
  *   node Temp/check-guests-code.cjs
+ * Its claims are counted by Temp/claims.cjs.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -19,6 +20,7 @@ claim('the server routes that take a session token refuse a guest', () => {
 
 claim("only the room stores use a guest's connection", () => {
   const repository = read('app/lib/watch/supabase-watch-repository.ts');
+  assert.ok(repository.includes('/* --- the store ---'), 'the store marker was found');
   const beforeStore = repository.slice(0, repository.indexOf('/* --- the store ---'));
   const store = repository.slice(repository.indexOf('/* --- the store ---'));
   assert.doesNotMatch(store, /getSupabaseBrowserClient/, 'the room store goes by the room connection, or a guest in a private room hears nothing');

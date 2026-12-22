@@ -3,6 +3,7 @@
  * asks the moderator list who moderates. What the rules let through is asked of the live database, at home, by
  * check-moderation.cjs.
  *   node Temp/check-moderation-code.cjs
+ * Its claims are counted by Temp/claims.cjs.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

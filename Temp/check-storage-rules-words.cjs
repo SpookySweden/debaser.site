@@ -3,6 +3,7 @@
  * table, for every bucket, because a table's insert rules are all put together before any is decided: every signed-in upload on the site failed for three days
  * in November 2026 because of one such rule. A function can read it; a rule can't.
  *   node Temp/check-storage-rules-words.cjs
+ * Its claims are counted by Temp/claims.cjs.
  *
  * Reads the migrations in order, so it sees what is in force: a dropped rule stops counting, a recreated one counts by its new words.
  * `STORAGE_RULES_BEFORE=<timestamp>` reads only the migrations before that one, which is how this check is shown catching the rule that did it.

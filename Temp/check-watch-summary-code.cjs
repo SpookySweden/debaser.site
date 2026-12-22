@@ -3,6 +3,7 @@
  * table"), read from the files, with no database: the shape Luke OK'd and nothing more, and the hourly fetch runs the
  * clean-up. Who may read and write it is asked of the live database, at home, by check-watch-summary.cjs.
  *   node Temp/check-watch-summary-code.cjs
+ * Its claims are counted by Temp/claims.cjs.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

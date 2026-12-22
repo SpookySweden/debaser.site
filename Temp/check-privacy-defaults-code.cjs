@@ -3,6 +3,7 @@
  * judged with no database. The real database's own rules are asked at home by check-privacy-defaults.cjs.
  *   npx tsc app/lib/profile/visibility.ts app/lib/profile/mock-profile-repository.ts app/lib/profile/directory.ts app/components/PrivacyFirstLook.tsx --outDir Temp/privacy-defaults-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --jsx react-jsx
  *   node Temp/check-privacy-defaults-code.cjs
+ * Its claims are counted by Temp/claims.cjs.
  *
  *   1. The defaults, in the code and in the migration: everything off for a new account, nothing rewritten for an old one.
  *   2. The mock store: a new person has everything off and has not seen the window, a person with the lamp off is left out of the

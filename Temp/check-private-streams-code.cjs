@@ -3,6 +3,7 @@
  * real database lets through is asked at home by check-private-streams.cjs.
  *   npx tsc app/lib/watch/mock-watch-repository.ts app/components/GoLiveWindow.tsx app/components/RoomDoor.tsx app/components/RoomSettingsWindow.tsx --outDir Temp/private-streams-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --jsx react-jsx
  *   node Temp/check-private-streams-code.cjs
+ * Its claims are counted by Temp/claims.cjs.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
