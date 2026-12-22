@@ -57,7 +57,8 @@ function claims(root) {
   const palette = {};
   // EDITORIAL's paper tints are left out (2026-12-22): the page never hands them to a background (engine.ts DYES), and with them
   // here the world's ink was picked from them, which moved this globe's numbers for a theme that draws no ground.
-  for (const [name, hex] of Object.entries(themes.DYES)) if (!name.startsWith('editorial')) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
+  // OBSERVATORY's blues are left out for the same reason.
+  for (const [name, hex] of Object.entries(themes.DYES)) if (!/^(editorial|observatory)/.test(name)) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
   const failed = [];
   let count = 0;
   const ok = (yes, what) => {

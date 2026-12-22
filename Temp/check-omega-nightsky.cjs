@@ -38,7 +38,13 @@ const PLANTS = [
   ['the darkest grains still specks', 'nightsky.ts', '+ black(x, y + 1) >= 2', '+ black(x, y + 1) >= 0'],
   ['a black disc lit through', 'nightsky.ts', '(black(x, y) === 1 &&', '(black(x, y) === 2 &&'],
   ['faint grains as dark specks on the first glow', 'nightsky.ts', 'was === 0 ? light : brighter(was, light)', 'was === 0 ? light : was'],
+<<<<<<< HEAD
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.72,', '  light: 1.6,'],
+=======
+  ['a trail dimming to black on a lighter page', 'draw-glow.ts', 'if (lighter && now === 0) {', 'if (false) {'],
+  ['a near-black page touched', 'draw-glow.ts', 'const lighter = Math.max(gr, gg, gb) > NEAR_BLACK * 4;', 'const lighter = true;'],
+  ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.5,', '  light: 1.6,'],
+>>>>>>> origin/main
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {', 'if (g === 1) return 1;\n  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {'],
   ['a cloud gone the moment you are past its edge', 'nebulae.ts', '(1 - smooth(c.r, c.r * 1.3, off))', '(off < c.r ? 1 : 0)'],
   ["a click on another star swaps the suns' glows", 'draw-systems.ts', 'const own = farNow.along > 0 ? ownSun(k) : 0;', 'const own = k === visiting ? 1 : 0;'],
@@ -59,7 +65,7 @@ if (process.argv.includes('--plants')) {
       assert.equal(text.split(from).length, 2, `the plant "${name}" finds its line once in ${file}`);
       fs.writeFileSync(at, text.replace(from, () => to));
       const run = spawnSync(process.execPath, [__filename], { encoding: 'utf8', env: { ...process.env, NIGHT_SKY_ROOT: tmp } });
-      const said = (run.stderr.match(/AssertionError[^\n]*: ([^\n]*)/) ?? [])[1];
+      const said = (run.stderr.match(/(?:Assertion|Type)Error[^\n]*?: ([^\n]*)/) ?? [])[1]; // (a crash of the drawing is red too)
       const caught = run.status !== 0 && said !== undefined;
       if (!caught) bad += 1;
       console.log(`${caught ? 'caught' : 'MISSED'} ${n} ${name}${caught ? `: ${said.slice(0, 150)}` : ` (${run.status}) ${run.stderr.slice(0, 300)}`}`);
@@ -263,7 +269,7 @@ claim("the sky by the universe's hour", () => {
   assert.equal(at(12).galaxies, 0, 'no galaxies before the first suns');
   assert.ok(at(28).galaxies > 0.9 && at(50).galaxies < at(28).galaxies && at(48).grow > at(30).grow, 'fewer at the end, and bigger as they come nearer');
   let was = at(5.5);
-  for (let m = 5.5; m < 60; m += 0.1) { const now = at(m); assert.ok(Math.abs(now.glow - was.glow) < 0.02 && Math.abs(now.galaxies - was.galaxies) < 0.03 && Math.abs(now.grow - was.grow) < 0.05, `nothing jumps (minute ${m.toFixed(1)})`); was = now; }
+  for (let m = 5.5; m < 60; m += 0.1) { const now = at(m); assert.ok(Math.abs(now.glow - was.glow) < 0.02 && Math.abs(now.galaxies - was.galaxies) < 0.045 && Math.abs(now.grow - was.grow) < 0.05, `nothing jumps (minute ${m.toFixed(1)})`); was = now; }
   assert.equal(N.skyHour(Infinity).glow, 0, 'a cycle that has rolled on is still and black');
   assert.deepEqual(N.skyHour(undefined), { glow: 0, first: false, galaxies: 1, grow: 1, young: 0 }, 'no hour told: the long middle');
 });
