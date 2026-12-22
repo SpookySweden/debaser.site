@@ -1,0 +1,595 @@
+/*
+ * THE LAWS AS A CHECK, the half that lives in the sky's own thread (`Temp/check-omega-laws.cjs` is the check). Nothing in the site's
+ * code is changed: the script the BROWSER is given is patched on its way, as LOOK AT IT's own tool does (`Temp/look-at-it/omega.cjs`).
+ *   more(source)   that patch: what each piece draws is caught as it draws it, and the sky's thread can be held and stepped by hand
+ *   install()      run in the thread: `globalThis.__laws`, the hands (go in, fly, come down, roll out) and the eyes (one measure a law)
+ * Held, the page's own loop neither steps nor draws the sky: only this does, a sixtieth of a second a step on a clock of its own and
+ * with dice of its own. So a cell's numbers are the same on a quick machine and a slow one.
+ */
+
+/** Each piece whose own cells are caught: its name in the code, and which argument is the picture. */
+const PIECES = [['drawSmall', 0, 'far'], ['drawFarGalaxies', 3, 'far'], ['drawMoments', 4, 'star'], ['drawJets', 0, 'star'], ['drawField', 0, 'star'], ['drawGrand', 0, 'dark'], ['holeDisc', 0, 'dark'], ['drawHole', 1, 'dark']];
+
+function more(source) {
+  let out = source;
+  const named = (name) => out.match(new RegExp(`\\(0, ([\\w$]+\\["${name}"\\])\\)`))?.[1] ?? 'undefined';
+  /** A thing of another file, as this file's code says it. */
+  const whole = (name) => out.match(new RegExp(`[\\w$]+\\["${name}"\\]`))?.[0] ?? name;
+  const missed = [];
+  const put = (find, to) => {
+    const next = out.replace(find, to);
+    if (next === out) missed.push(String(find));
+    out = next;
+  };
+  if (/\nfunction stepOmega\(state, values, env\) \{/.test(out)) {
+    const fns = ['webZoom', 'middleCell', 'zoomMost', 'stageIntoBuf', 'fateAt', 'newFate', 'newPlace', 'cycleAt', 'momentOf', 'dotAt', 'galaxySeed', 'specOfDot', 'goTo'].map((n) => `${n}: ${named(n)}`).join(', ');
+    put(/\nfunction stepOmega\(state, values, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.fn ??= { step: stepOmega, render: renderOmega, act: actOmega, valuesOf: galaxyValues, share: shareNow, place: dotPlace, depth: depthOf, scale: scaleOf, held: dotHeld, press: (...a) => omegaEngine.press(...a), ${fns}, farSky: ${named('farSky') === 'undefined' ? out.match(/([\w$]+\["farSky"\])/)?.[1] ?? 'undefined' : named('farSky')} }; if (__l.held && !__l.mine) return; }`);
+    put(/\nfunction renderOmega\(state, values, pixels, palette, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.palette = palette; if (__l.held && !__l.mine) return; }`);
+    put(/(farSky"\]\.hour = shareNow\(state\.cosmos, values\);)/, (m) => `${m} if (globalThis.__laws !== undefined) globalThis.__laws.skyHour = shareNow(state.cosmos, values);`);
+  }
+  // A piece that draws: the picture before it and after it, so its cells are known (and nothing else's).
+  for (const [name, at, kind] of PIECES) {
+    const find = new RegExp(`\\nfunction ${name}\\(`);
+    if (!find.test(out)) continue;
+    put(find, () => `\nfunction ${name}(...a) { const l = globalThis.__laws; if (l === undefined || l.watch !== true || !(a[${at}] instanceof Uint32Array)) return __laws_${name}(...a); const was = a[${at}].slice(); const said = __laws_${name}(...a); l.caught(${JSON.stringify(name)}, ${JSON.stringify(kind)}, was, a[${at}]); return said; }\nfunction __laws_${name}(`);
+  }
+  if (/\nfunction drawSystems\(f\) \{/.test(out)) {
+    // Where every sun is on the screen, and every body the picture has (kind 0 a sun, 1 a planet, 2 a moon, 3 a hole, 4 the heart).
+    put(/\n(\s*)const gd = depth \/ gearG;/, (m) => `${m} globalThis.__laws?.suns?.push(k, ${whole('where')}.sx, ${whole('where')}.sy, depth);`);
+    put(/\n(\s*)for \(const n of order\)\s?\{/, (m) => `${m} if (globalThis.__laws?.watch === true) globalThis.__laws.bodies.push([s.kind[n], s.sx[n], s.sy[n], s.rad[n], terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting ? 1 : 0]);`);
+    // The far suns of a galaxy's sky, one by one: lit ones in a galaxy with none lit yet are before their time.
+    put(/\n(\s*)pixels\[i\] = (?=[^\n]*Math\.min\(0\.95, 0\.14)/, (m) => `\n if (globalThis.__laws?.watch === true) globalThis.__laws.stars.push(i);${m}`);
+  }
+  if (/\nfunction terrainDraw\(/.test(out)) {
+    // The ground under each sample of the picture (TERRAIN READABLE's meter, `flicker.cjs` on claude/terrain-readable).
+    put(/\n(\s*)let drawn = 0;\n\s*const perSN = 1 \/ SN;/, (m) => ` if (globalThis.__laws?.watch === true && !warming) globalThis.__laws.ground = { sHit, sQx, sQy, sQz, sH, sBiome, CE, M, w: width, at: { GW, SN, k: camK, lift: rayLift, cx, cy, r } };${m}`);
+  }
+  if (missed.length > 0) globalThis.__lawsMissed = [...(globalThis.__lawsMissed ?? []), ...missed];
+  return out;
+}
+
+/* ------------------------------------------------------------------ in the sky's thread */
+
+function install({ epoch, length }) {
+  const K = globalThis.__look;
+  const L = globalThis.__laws;
+  const STEP = 1000 / 60;
+  let seed = 20261222;
+  const dice = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  Math.random = dice;
+  // (OMEGA sheds detail by how long its work took: here every work is quick.)
+  let ticked = performance.now();
+  const realNow = performance.now.bind(performance);
+  performance.now = () => (ticked += 0.002);
+  L.real = realNow;
+  L.held = true;
+  L.suns = null;
+  L.bodies = [];
+  L.stars = [];
+  L.pieces = [];
+  L.watch = false;
+  const { fn } = L;
+  const st = () => K.state;
+  const env = { w: K.env.w, h: K.env.h, pointer: { x: K.env.w / 2, y: K.env.h / 2, down: false }, solids: [], random: dice, ground: K.ground };
+  L.env = env;
+  /** His own knobs; for a measure with the camera at rest, those that move by themselves off (they are meant to go on when time is stopped). */
+  L.v = { ...K.values };
+  const calm = () => ({ ...L.v, twinkle: 0, drift: 0, dust: 0, moments: 0, music: 0, crowd: 0, spin: -50 / 3 }); // (LOOK AROUND there: the slow turn of 0.05 a second round what is followed, undone.)
+  const mine = (act) => {
+    L.mine = true;
+    try {
+      return act();
+    } finally {
+      L.mine = false;
+    }
+  };
+  const now = () => globalThis.__held;
+  L.clock = (n, f) => (globalThis.__held = epoch + (n + f) * length);
+  L.step = (n, values = L.v, tick = true) =>
+    mine(() => {
+      for (let k = 0; k < n; k += 1) {
+        if (tick) globalThis.__held += STEP;
+        fn.step(st(), values, env);
+      }
+    });
+  L.act = (name) => mine(() => fn.act(st(), name, L.v, env));
+  L.draw = (values = L.v) =>
+    mine(() => {
+      [L.pieces, L.bodies, L.stars, L.ground] = [[], [], [], null];
+      const { pixels } = K;
+      fn.render(st(), values, pixels, L.palette, env);
+      for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = env.ground;
+      return pixels;
+    });
+  /** `n` pictures, a step each. */
+  L.run = (n, values = L.v) => {
+    for (let k = 0; k < n; k += 1) {
+      L.step(1, values);
+      L.draw(values);
+    }
+  };
+
+  /* ---------------- what the pieces draw */
+
+  /** The patches of cells a piece changed: how long the longest is, and how many are over four cells. */
+  const patches = (was, px) => {
+    const { w, h } = env;
+    const seen = new Uint8Array(px.length);
+    const out = [];
+    for (let i = 0; i < px.length; i += 1) {
+      if (seen[i] !== 0 || px[i] === was[i]) continue;
+      const todo = [i];
+      seen[i] = 1;
+      let [x0, x1, y0, y1] = [w, 0, h, 0];
+      while (todo.length > 0) {
+        const at = todo.pop();
+        const x = at % w;
+        const y = (at - x) / w;
+        [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+        for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+          const k = ny * w + nx;
+          if (nx >= 0 && nx < w && ny >= 0 && ny < h && seen[k] === 0 && px[k] !== was[k]) {
+            seen[k] = 1;
+            todo.push(k);
+          }
+        }
+      }
+      out.push(Math.max(x1 - x0 + 1, y1 - y0 + 1));
+    }
+    return out;
+  };
+  L.caught = (name, kind, was, px) => {
+    if (px.length !== env.w * env.h) return;
+    if (kind === 'far') L.pieces.push({ name, kind, longs: patches(was, px) });
+    else {
+      const cells = [];
+      for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i] && (kind !== 'dark' || (px[i] & 0xffffff) === 0)) cells.push(i);
+      L.pieces.push({ name, kind, cells });
+    }
+  };
+
+  /* ---------------- the hands */
+
+  globalThis.__debaserDriveSeen ??= {};
+  const away = () => (visit()?.terrain ? 1 + Math.exp(visit().terrain.c.lh) : null);
+  const visit = () => st().galaxy?.visit ?? null;
+  L.scale = () => ['COSMOS', 'GALAXY', 'SYSTEM', 'PLANET'][fn.scale(st())];
+  L.away = away;
+  const middle = () => Object.assign(env.pointer, { x: env.w / 2, y: env.h / 2, down: false });
+
+  /** Every dot of the web and its stage at (n, f), the clock left there. */
+  L.census = (n, f) => {
+    L.clock(n, f);
+    L.step(2);
+    const { cosmos } = st();
+    const { matter } = cosmos.cycle;
+    const count = { unlit: 0, young: 0, burning: 0, fading: 0, spent: 0, swallowed: 0 };
+    const stages = [];
+    for (let i = 0; i < matter.n; i += 1) {
+      const place = fn.place(cosmos, i, L.v);
+      const stage = cosmos.rails.matterIn[i] === 1 ? 'swallowed' : place.stage;
+      count[stage] += 1;
+      stages.push(stage);
+    }
+    L.count = count;
+    return { count, stages };
+  };
+  /** A galaxy to go into: of `stage` at the clock's moment, of `kind`, alive at share `alive` too and near the middle of the web. HOME never. */
+  L.find = ({ n, f, stage, kind, alive }) => {
+    const { stages } = L.census(n, f);
+    const { cosmos } = st();
+    const { matter, swallow, ignite } = cosmos.cycle;
+    L.clock(n, alive);
+    L.step(2);
+    const list = [];
+    for (let i = 0; i < matter.n; i += 1) {
+      if (stages[i] !== stage || cosmos.rails.matterIn[i] === 1 || swallow[i] < alive + 0.004) continue;
+      const p = fn.dotAt(cosmos, i, env);
+      const off = Math.hypot(p.x - env.w / 2, p.y - env.h / 2);
+      if (off > env.h * 0.42) continue;
+      const own = fn.galaxySeed(cosmos.u, cosmos.n, matter, i);
+      if (own === 1998) continue;
+      list.push({ i, off, own, ignite: ignite[i], swallow: swallow[i] });
+    }
+    list.sort((a, b) => a.off - b.off);
+    let first = null;
+    for (const g of list) {
+      g.kind = fn.specOfDot(cosmos.cycle, matter, g.i, g.own).kind;
+      first ??= g;
+      if (g.kind === kind) return g;
+    }
+    return first;
+  };
+  /** Out on the web, whole, whatever was open. */
+  L.home = () => {
+    for (let n = 0; n < 4000 && st().rung !== 'cosmos'; n += 1) {
+      if (n % 3 === 0) L.act('wheel-out');
+      L.step(1);
+    }
+    for (let n = 0; n < 60 && st().cosmos.root.camTo.z > 1.01; n += 1) {
+      L.act('wheel-out');
+      L.step(2);
+    }
+    L.step(60);
+    return st().rung;
+  };
+
+  /* ---------------- NO JUMP: every drawn thing followed from one picture to the next */
+
+  const trail = (L.trail = []);
+  /** Where each drawn thing stands: inside, every sun in front of you (on the screen or off it); on the web, one galaxy in seven. */
+  const spots = () => {
+    const s = st();
+    const at = new Map();
+    if (s.rung === 'galaxy') for (let n = 0; n < L.suns.length; n += 4) {
+      if (L.suns[n + 3] > 0) at.set(L.suns[n], [L.suns[n + 1], L.suns[n + 2]]);
+    }
+    else
+      for (let i = 0; i < s.cosmos.cycle.matter.n; i += 7) {
+        if (s.cosmos.rails.matterIn[i] === 1) continue;
+        const p = fn.dotAt(s.cosmos, i, env);
+        at.set(i, [p.x, p.y]);
+      }
+    return at;
+  };
+  /** One picture of a journey: a step, the picture, and where everything in it is. */
+  const frame = () => {
+    L.suns = [];
+    L.step(1);
+    L.draw();
+    const s = st();
+    const inside = s.rung === 'galaxy';
+    const at = spots();
+    L.suns = null;
+    const g = s.galaxy;
+    // (Your galaxy's own middle: what the web's picture of it and its own have in common.)
+    const mid = inside ? (visit() === null || Number.isNaN(g.aim.x) ? null : { ...fn.middleCell(g) }) : s.dot >= 0 && fn.held(s) ? { ...fn.dotAt(s.cosmos, s.dot, env) } : null;
+    trail.push({ inside, at, mid, depth: fn.depth(s, L.v), scale: L.scale(), system: visit()?.system ?? -1, planet: visit()?.planet ?? -1, ground: away() !== null });
+  };
+  /**
+   * The biggest jump of a journey, in cells: how much farther a thing went in one picture than it went itself in any of the seven
+   * before or the seven after. So neither a fast roll nor a sun you pass close by is a jump; a cut is, and a lurch.
+   */
+  const NEAR = 7;
+  const MOST = env.w;
+  const jumps = () => {
+    const none = { cells: 0, at: null };
+    const worst = { in: { ...none }, hand: { ...none } };
+    const on = ([x, y]) => x >= 0 && y >= 0 && x < env.w && y < env.h;
+    const went = (n, k) => {
+      const [p, q] = [trail[n - 1]?.at.get(k), trail[n]?.at.get(k)];
+      return p === undefined || q === undefined || trail[n - 1].inside !== trail[n].inside || trail[n - 1].ground !== trail[n].ground ? null : Math.min(MOST, Math.hypot(q[0] - p[0], q[1] - p[1]));
+    };
+    /** The same of your galaxy as a whole: its middle, and how much it grew at half the screen's height from it. */
+    const flow = (n) => {
+      const [a, b] = [trail[n - 1], trail[n]];
+      if (a === undefined || b === undefined) return 0;
+      const slid = a.mid === null || b.mid === null || a.system !== b.system ? 0 : Math.hypot(b.mid.x - a.mid.x, b.mid.y - a.mid.y);
+      return slid + Math.abs(b.depth / a.depth - 1) * (env.h / 2);
+    };
+    const told = (n, cells) => ({ cells: +cells.toFixed(1), at: `${trail[n - 1].scale} to ${trail[n].scale}${trail[n].system !== trail[n - 1].system ? ', another star picked' : ''}, picture ${n} of ${trail.length}`, zoomed: +(trail[n].depth / trail[n - 1].depth).toFixed(3) });
+    for (let n = 2; n < trail.length - 1; n += 1) {
+      const [a, b] = [trail[n - 1], trail[n]];
+      if (a.inside !== b.inside) {
+        let beside = 0;
+        for (let m = n - NEAR; m <= n + NEAR; m += 1) if (m !== n) beside = Math.max(beside, flow(m));
+        const by = flow(n) - beside;
+        if (by > worst.hand.cells) worst.hand = told(n, by);
+        continue;
+      }
+      // (Down on a world its ground is the picture: STEADY's.)
+      if (a.ground || b.ground) continue;
+      for (const [k, q] of b.at) {
+        const p = a.at.get(k);
+        if (p === undefined || (!on(p) && !on(q))) continue;
+        const by = went(n, k);
+        if (by === null || by <= worst.in.cells) continue;
+        let beside = 0;
+        let known = 0;
+        for (let m = n - NEAR; m <= n + NEAR; m += 1) {
+          const w = m === n ? null : went(m, k);
+          if (w === null) continue;
+          known += 1;
+          beside = Math.max(beside, w);
+        }
+        if (known >= NEAR && by - beside > worst.in.cells) worst.in = told(n, by - beside);
+      }
+    }
+    return worst;
+  };
+  const journey = (act) => {
+    trail.length = 0;
+    act();
+    return { ...jumps(), pictures: trail.length };
+  };
+
+  /** In to galaxy `dot` with the wheel, the pointer on it: ten rolls a second. */
+  L.into = (dot) => {
+    const told = journey(() => {
+      for (let n = 0; n < 2400 && st().rung !== 'galaxy'; n += 1) {
+        if (st().rung === 'cosmos') {
+          const p = fn.dotAt(st().cosmos, dot, env);
+          Object.assign(env.pointer, { x: Math.max(1, Math.min(env.w - 2, p.x)), y: Math.max(1, Math.min(env.h - 2, p.y)) });
+        }
+        if (n % 6 === 0 && st().rung === 'cosmos') L.act('wheel-in');
+        frame();
+      }
+      for (let n = 0; n < 12; n += 1) frame();
+    });
+    middle();
+    return { ...told, rung: st().rung, dot: st().dot };
+  };
+  /** Rolled on in, the pointer in the middle, until a system fills the view. */
+  L.rollIn = () => {
+    const told = journey(() => {
+      for (let n = 0; n < 1500 && L.scale() !== 'SYSTEM'; n += 1) {
+        if (n % 6 === 0) L.act('wheel-in');
+        frame();
+      }
+      for (let n = 0; n < 30; n += 1) frame();
+    });
+    return { ...told, scale: L.scale() };
+  };
+  /** From where you are, the wheel out and out, to the web. */
+  L.rollOut = () => {
+    const told = journey(() => {
+      for (let n = 0; n < 3000 && st().rung !== 'cosmos'; n += 1) {
+        if (n % 6 === 0) L.act('wheel-out');
+        frame();
+      }
+      for (let n = 0; n < 12; n += 1) frame();
+    });
+    return { ...told, rung: st().rung };
+  };
+
+  /** Worlds with ground: the first of the kinds asked for. */
+  L.world = (kinds) => {
+    const g = st().galaxy;
+    L.step(1);
+    let first = null;
+    const list = g.systems.map((s, k) => ({ k, s })).filter(({ k, s }) => g.sb.how[k] === 0 && s.planets.length >= 2).slice(0, 60);
+    for (const kind of kinds)
+      for (const { k, s } of list)
+        for (let p = 0; p < s.planets.length; p += 1) {
+          if (s.planets[p].radius > 0.36) continue;
+          const is = globalThis.__lookWorld?.(g, k, p)?.kind ?? null;
+          if (is === null) continue;
+          first ??= { system: k, planet: p, kind: is };
+          if (is === kind) return { system: k, planet: p, kind: is };
+        }
+    return first;
+  };
+  L.fly = (system, planet) => {
+    mine(() => fn.goTo(st().galaxy, system, fn.valuesOf(st(), L.v), planet));
+    let n = 0;
+    for (; n < 2400 && (visit()?.arrive ?? 0) < 1; n += 1) L.step(1);
+    L.step(180);
+    return { scale: L.scale(), steps: n };
+  };
+  /** The camera set `share` of the way (in rolls) from a system filling the view to the galaxy's far end. */
+  L.stand = (share) => {
+    const g = st().galaxy;
+    const v = visit();
+    const most = fn.zoomMost(g, v, fn.valuesOf(st(), L.v));
+    v.zoom = v.shown = Math.exp(Math.log(8) + (Math.log(most * 0.999) - Math.log(8)) * share);
+    L.step(90);
+    return { zoom: visit()?.zoom, most, scale: L.scale() };
+  };
+  /** Down with the wheel until the ground is `to` radii off its middle. */
+  L.down = (to) => {
+    middle();
+    for (let n = 0; n < 2000; n += 1) {
+      const a = away();
+      if (a !== null && a <= to) break;
+      if (n % 8 === 0) L.act('wheel-in');
+      L.step(1);
+      if (n % 8 === 0) L.draw(); // (The ground's own pieces are asked for by the pictures.)
+    }
+    L.step(60);
+    return away();
+  };
+
+  /* ---------------- the eyes */
+
+  const parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+  /** TOO NEAR and BEFORE ITS TIME: the far galaxies this picture drew, the suns, the bodies. */
+  L.look = () => {
+    L.watch = true;
+    L.draw();
+    L.watch = false;
+    const s = st();
+    const longs = L.pieces.filter((p) => p.kind === 'far').flatMap((p) => p.longs);
+    const stars = new Set(L.stars);
+    for (const p of L.pieces) if (p.kind === 'star') for (const i of p.cells) stars.add(i);
+    const on = L.bodies.filter(([, x, y, r]) => x >= -r && y >= -r && x < env.w + r && y < env.h + r);
+    return { farMost: longs.length === 0 ? 0 : Math.max(...longs), farOver4: longs.filter((n) => n > 4).length, far: longs.length, stars: stars.size, pieces: Object.fromEntries(L.pieces.map((p) => [p.name, p.longs?.length ?? p.cells.length])), suns: on.filter((b) => b[0] === 0).length, worlds: on.filter((b) => b[0] === 1 || b[0] === 2).length, holes: on.filter((b) => b[0] >= 3).length, inside: s.rung === 'galaxy' };
+  };
+  /** NEVER DARKER, on a page Luke's themes really have: cells under half the page's light in every colour that no hole, body or ground is in. */
+  L.dark = (page) => {
+    const ground = env.ground;
+    env.ground = page;
+    L.run(2);
+    L.watch = true;
+    L.draw();
+    L.watch = false;
+    env.ground = ground;
+    const { w, h } = env;
+    const off = new Uint8Array(w * h);
+    const disc = (cx, cy, r) => {
+      for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, cy + r); y += 1) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, cx + r); x += 1) if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) off[y * w + x] = 1;
+    };
+    let whole = false;
+    for (const [, x, y, r, terra] of L.bodies) {
+      if (terra === 1) whole = true;
+      if (r > 0.7) disc(x, y, r * 1.15 + 2);
+    }
+    for (const p of L.pieces) if (p.kind === 'dark') for (const i of p.cells) off[i] = 1;
+    const s = st();
+    if (s.rung !== 'galaxy') for (const [x, y, r] of L.webHoles()) disc(x, y, r);
+    if (whole && L.ground !== null) for (const i of groundCells()) off[i] = 1;
+    const own = parts(page);
+    let n = 0;
+    let [x0, y0, x1, y1] = [w, h, -1, -1];
+    for (let i = 0; i < K.pixels.length; i += 1) {
+      if (off[i] === 1 || !parts(K.pixels[i]).every((v, c) => v < own[c] * 0.45)) continue;
+      n += 1;
+      [x0, y0, x1, y1] = [Math.min(x0, i % w), Math.min(y0, Math.floor(i / w)), Math.max(x1, i % w), Math.max(y1, Math.floor(i / w))];
+    }
+    L.draw();
+    return { cells: n, share: +((100 * n) / (w * h)).toFixed(2), box: n === 0 ? null : [x0, y0, x1, y1] };
+  };
+  /** (Filled in below by the check's own look at the web's holes.) */
+  L.webHoles = () => [];
+
+  const far = (p, q) => p !== q && Math.abs((p & 255) - (q & 255)) + Math.abs(((p >>> 8) & 255) - ((q >>> 8) & 255)) + Math.abs(((p >>> 16) & 255) - ((q >>> 16) & 255)) >= 24;
+  /** STILL MEANS STILL: SANDBOX's own clock at `pace` world seconds a second, PAUSED, the camera held: cells that change over `ms`. */
+  L.still = (pace, frames = 60) => {
+    const { root } = st().cosmos;
+    const was = root.sandbox;
+    const t = now();
+    const clock = { own: true, anchorReal: t, anchorSim: t, speed: 1, paused: true, watch: null, glide: null, pace, world: 0, length };
+    L.act(`sandbox ${JSON.stringify({ on: true, clock, tool: 'look' })}`);
+    const v = calm();
+    const one = () => L.step(1, v);
+    for (let k = 0; k < 90; k += 1) one();
+    for (let k = 0; k < 30; k += 1) {
+      one();
+      L.draw(v);
+    }
+    const a = K.pixels.slice();
+    for (let k = 0; k < frames; k += 1) {
+      one();
+      if (k > frames - 20) L.draw(v);
+    }
+    const b = K.pixels;
+    L.pair = [a, b.slice()];
+    let n = 0;
+    for (let i = 0; i < b.length; i += 1) if (far(a[i], b[i])) n += 1;
+    globalThis.__held = t;
+    L.act(`sandbox ${JSON.stringify({ on: false, clock: { ...clock, own: false, paused: false, pace: 0 }, tool: 'look' })}`);
+    root.sandbox = was;
+    L.step(30);
+    return { cells: n, percent: +((100 * n) / b.length).toFixed(3) };
+  };
+
+  /* ---------------- STEADY: TERRAIN READABLE's meter (flicker.cjs), on the page's own ground */
+
+  const groundCells = () => {
+    const { sHit, sBiome, at } = L.ground;
+    const out = [];
+    for (let y = 0; y < env.h; y += 1)
+      for (let x = 0; x < env.w; x += 1) {
+        const s = ((y / at.SN) | 0) * at.GW + ((x / at.SN) | 0);
+        if ([s, s + 1, s + at.GW, s + at.GW + 1].some((k) => sHit[k] === 1 && sBiome[k] !== 255)) out.push(y * env.w + x);
+      }
+    return out;
+  };
+  const keep = () => {
+    const { sHit, sQx, sQy, sQz, sH, sBiome, CE, M, at } = L.ground;
+    const { w, h } = env;
+    const P = new Float32Array(w * h * 3).fill(NaN);
+    for (let y = 0; y < h; y += 1)
+      for (let x = 0; x < w; x += 1) {
+        const gi = (x / at.SN) | 0;
+        const gj = (y / at.SN) | 0;
+        const s = gj * at.GW + gi;
+        const c = [s, s + 1, s + at.GW, s + at.GW + 1];
+        if (c.some((k) => sBiome[k] === 255 || sHit[k] !== 1)) continue;
+        const u = x / at.SN - gi;
+        const v = y / at.SN - gj;
+        const m = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v];
+        const mix = (a) => a[c[0]] * m[0] + a[c[1]] * m[1] + a[c[2]] * m[2] + a[c[3]] * m[3];
+        const q = [mix(sQx), mix(sQy), mix(sQz)];
+        const k = (1 + mix(sH) * at.lift) / Math.hypot(...q);
+        for (let i = 0; i < 3; i += 1) P[(y * w + x) * 3 + i] = q[i] * k;
+      }
+    return { px: K.pixels.slice(), P, C: Float64Array.from(CE), M: Float64Array.from(M), at: { ...at }, w, h };
+  };
+  /** Point (x, y, z) of the world on frame a's screen: the world's own turning (M) first, for on the page it goes on turning. */
+  const seenIn = ({ C, M, at }, x, y, z, out) => {
+    const [dx, dy, dz] = [0, 1, 2].map((c) => M[c] * x + M[3 + c] * y + M[6 + c] * z - C[c]);
+    const d = dx * C[9] + dy * C[10] + dz * C[11];
+    out[0] = ((dx * C[3] + dy * C[4] + dz * C[5]) / d / at.k) * at.r + at.cx - 0.5;
+    out[1] = ((dx * C[6] + dy * C[7] + dz * C[8]) / d / at.k) * at.r + at.cy - 0.5;
+    out[2] = d;
+    return d > 0;
+  };
+  const [NOW, THEN] = [[0, 0, 0], [0, 0, 0]];
+  const whereIn = (a, b, i) => {
+    const [x, y, z] = [b.P[i * 3], b.P[i * 3 + 1], b.P[i * 3 + 2]];
+    if (!seenIn(b, x, y, z, NOW) || !seenIn(a, x, y, z, THEN)) return -1;
+    const fx = (i % b.w) + THEN[0] - NOW[0];
+    const fy = ((i / b.w) | 0) + THEN[1] - NOW[1];
+    const [cx, cy] = [Math.round(fx), Math.round(fy)];
+    if (Math.abs(fx - cx) > 0.15 || Math.abs(fy - cy) > 0.15) return -1;
+    if (cx < 0 || cy < 0 || cx >= a.w || cy >= a.h) return -1;
+    const j = cy * a.w + cx;
+    const e = Math.hypot(a.P[j * 3] - x, a.P[j * 3 + 1] - y, a.P[j * 3 + 2] - z);
+    return e < ((THEN[2] * a.at.k) / a.at.r) * 6 ? j : -1;
+  };
+  /** The meter's own zero: the ground painted over with two-tone squares fixed to the world, each about `wide` cells across where it is seen. */
+  const painted = (a, wide = 9) => {
+    const { C, M, at } = a;
+    for (let i = 0; i < a.px.length; i += 1) {
+      const [x, y, z] = [a.P[i * 3], a.P[i * 3 + 1], a.P[i * 3 + 2]];
+      if (Number.isNaN(x)) continue;
+      const off = Math.hypot(...[0, 1, 2].map((c) => M[c] * x + M[3 + c] * y + M[6 + c] * z - C[c]));
+      const per = 2 ** Math.floor(Math.log2(at.r / (off * at.k * wide)));
+      a.px[i] = (Math.floor(x * per) + Math.floor(y * per) + Math.floor(z * per)) & 1 ? 0xffffffff : 0xff000000;
+    }
+  };
+  /** `frames` pictures running while the ground is dragged slowly: ground cells whose colour changed though the same ground is under them. */
+  L.steady = (frames = 12, paint = false) => {
+    let last = null;
+    let [asked, changed] = [0, 0];
+    for (let n = 0; n < frames + 40; n += 1) {
+      // (An arrow key held: a quarter of the screen a press, carried along slowly by the camera's own spring.)
+      if (n % 24 === 0) L.act('right');
+      L.step(1);
+      L.watch = n >= 40;
+      L.draw();
+      L.watch = false;
+      if (n < 40 || L.ground === null) continue;
+      const is = keep();
+      if (paint) painted(is);
+      if (last !== null)
+        for (let i = 0; i < is.px.length; i += 1) {
+          if (Number.isNaN(is.P[i * 3])) continue;
+          const j = whereIn(last, is, i);
+          if (j < 0) continue;
+          asked += 1;
+          const [p, q] = [parts(is.px[i]), parts(last.px[j])];
+          if ((Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2])) / 3 >= 4) changed += 1;
+        }
+      last = is;
+    }
+    L.step(60);
+    return { percent: asked === 0 ? null : +((100 * changed) / asked).toFixed(2), cells: Math.round(asked / Math.max(1, frames - 1)) };
+  };
+
+  /** ONE MOMENT: what the thread knows, to be laid beside the page's words. */
+  L.moment = () => {
+    const s = st();
+    const f = fn.share(s.cosmos, L.v);
+    return { n: s.cosmos.n, f: Number.isFinite(f) ? f : 'past the end', skyHour: L.skyHour === undefined ? null : Number.isFinite(L.skyHour) ? L.skyHour : 'past the end', stage: s.phase?.place.stage ?? null, age: s.phase?.place.age ?? null, years: s.phase?.place.years ?? null, drawnAge: s.galaxy?.age ?? null, held: s.rung !== 'galaxy' || fn.held(s), scale: L.scale() };
+  };
+  L.map = () => {
+    const { cosmos } = st();
+    let lit = 0;
+    let left = 0;
+    for (let i = 0; i < cosmos.cycle.matter.n; i += 1) {
+      if (cosmos.rails.matterIn[i] === 1) continue;
+      left += 1;
+      if (['young', 'burning', 'fading', 'spent'].includes(fn.place(cosmos, i, L.v).stage)) lit += 1;
+    }
+    return { lit, left, n: cosmos.n };
+  };
+  return Object.entries(fn).filter(([, f]) => f === undefined).map(([k]) => k);
+}
+
+module.exports = { more, install };
