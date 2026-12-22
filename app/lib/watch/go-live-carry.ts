@@ -55,7 +55,8 @@ export function whatToCarry(bar: Bar, screenFirst = false): Carry {
 
   // One thing is on: a video while the bar is quiet, otherwise the bar's song.
   const screen = floatingState().entry;
-  if (screen !== null && (screenFirst || !bar.playing) && screen.room !== undefined) {
+  // A video on the PERSONAL bar is the person's own (step 5): GO LIVE never carries it into the room.
+  if (screen !== null && screen.bar !== 'personal' && (screenFirst || !bar.playing) && screen.room !== undefined) {
     return { song: null, video: { source: screen.room, place: placeOf(screen.id) }, waiting };
   }
   // A song that is playing, or a paused one your room has on (a song merely left on the bar is not "on").

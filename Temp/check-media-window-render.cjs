@@ -116,7 +116,15 @@ test('each card: its picture or its mark, its title, the keys on the picture, on
   assert.equal(count(html, /<img src="https:\/\/i\.ytimg\.com\//g), 5, 'the five with a picture show it');
   assert.ok(count(html, /data-media-mark="video"/g) >= 5, 'the rest show their kind\'s mark');
   assert.match(html, /data-media-card-title="[^"]*">CARD 0</, 'its title');
-  assert.match(html, /BLENDER · YOUTUBE · 2026-11-30/, 'who made it, from where and when, in a quiet line');
+  // The words line since 2026-12-19 (card-words.ts, the same as the page's card): who · from · age, each its own piece, the full date on hover.
+  const { ageWords } = require(`${OUT}/lib/web/media-age.js`);
+  const age = ageWords('2026-11-30T10:00:00Z');
+  const lines = [...html.matchAll(/title="2026-11-30" data-media-card-words[^>]*>((?:<span[^>]*>[^<]*<\/span>)+)<\/span>/g)].map((found) => [...found[1].matchAll(/<span([^>]*)>([^<]*)<\/span>/g)]);
+  assert.equal(lines.length, 10, 'every card has its quiet line, with the full date on hover');
+  for (const parts of lines) {
+    assert.deepEqual(parts.map((part) => part[2]), ['BLENDER', '· YOUTUBE', `· ${age}`], 'who made it, from where and how old, in a quiet line');
+    assert.deepEqual(parts.map((part) => part[1].includes('data-words-whole')), [false, false, true], 'the age keeps its whole width; the long pieces give way');
+  }
   assert.match(html, /12:34/, 'a length on the picture');
   assert.equal(count(html, /data-media-card-key="up-next"/g), 10, 'UP NEXT on each picture');
   assert.match(html, /data-media-card-key="up-next"[^>]*>UP NEXT</, 'its word');

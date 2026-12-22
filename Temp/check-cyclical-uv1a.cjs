@@ -64,6 +64,8 @@ const G = lib(mineOut, 'galaxies.js');
 const L = lib(mineOut, 'layout.js');
 const P = lib(mineOut, 'places.js');
 const E = require(path.join(mineOut, 'backdrops', 'engine.js'));
+// UV1b (2026-12-19): the dwarfs' sparkle came after BASE and changes ovals, not stamps: off here, so what differs from BASE is the stamps (check-dwarfs.cjs has them).
+lib(mineOut, 'dwarfs.js').DWARFS.on = false;
 const [W, H] = SIZE;
 
 let claims = 0;

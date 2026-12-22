@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { kindWordFor } from '../../lib/web/card-words';
 import { type CardKind } from './card-parts';
 import { CardMore, CardThumb, CardTitle, CardWords, type RowModel } from './card-sections';
 
@@ -12,11 +13,7 @@ import { CardMore, CardThumb, CardTitle, CardWords, type RowModel } from './card
 type BodyProps = { m: RowModel; onCreator: (name: string) => void };
 
 /** Where a card's kind is said in words: only where the picture does not tell it (an article, a paper, a book). */
-function kindWordOf(kind: CardKind, m: RowModel): string | null {
-  if (kind === 'book') return 'BOOK';
-  if (kind === 'article') return m.reading ? m.kind : 'ARTICLE';
-  return null;
-}
+const kindWordOf = (kind: CardKind, m: RowModel): string | null => kindWordFor(kind, m.item);
 
 /** The picture, then the title with its dots, the one words line, and what the dots open. */
 function shell({ m, onCreator, kind, snippet = false }: BodyProps & { kind: CardKind; extras?: readonly string[]; snippet?: boolean }): { picture: ReactNode; body: ReactNode } {

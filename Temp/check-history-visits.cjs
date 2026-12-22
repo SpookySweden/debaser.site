@@ -1,7 +1,7 @@
 /*
  * HISTORY, lines brought in (SPEC-bring-your-history.md, step 1; l2-history-1): the Takeout reader, the keeping rules, the
  * import run, ARRANGE BY and SHOW, and the promises in /privacy and DOWNLOAD MY THINGS, proved by running them.
- *   npx tsc app/lib/history/visits/visit-address.ts app/lib/history/visits/takeout-visits.ts app/lib/history/visits/visits-core.ts app/lib/history/visits/import-run.ts app/lib/history/visits/arrange.ts app/lib/export/contents.ts --rootDir app/lib --outDir Temp/history-visits-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/history/visits/visit-address.ts app/lib/history/visits/takeout-visits.ts app/lib/history/visits/visits-core.ts app/lib/history/visits/import-run.ts app/lib/history/visits/arrange.ts app/lib/export/contents.ts app/lib/history/visits/account-guards.ts --rootDir app/lib --outDir Temp/history-visits-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *   node Temp/check-history-visits.cjs
  *
  * - the never-brought-in site lists are the extension's own, line for line
@@ -374,6 +374,111 @@ const step = async (name, fn) => {
     const brought = read('app/components/HistoryBrought.tsx');
     for (const mark of ['data-history-bring-stop', 'data-history-forget-site', 'data-history-dont-learn', 'LEARN FROM BROUGHT-IN HISTORY', 'ERASE ALL BROUGHT IN']) assert.ok(brought.includes(mark), mark);
     assert.match(brought, /from '\.\/WebFilterFold'/, 'the shared key look');
+  });
+
+  // The account half's two guards, run against a fake database client (l2-history-3): what the real Supabase calls would see.
+  const guards = require(path.join(out, 'history/visits/account-guards.js'));
+  const fake = (tables) => {
+    const log = [];
+    const client = {
+      log,
+      from(table) {
+        const state = { table, filters: [], op: 'select', cols: null, range: null };
+        const done = () => {
+          const t = tables[table] ?? {};
+          if (state.op === 'select') {
+            if (t.error) return { data: null, error: { message: 'boom' } };
+            let rows = t.rows ?? [];
+            if (state.range) rows = rows.slice(state.range[0], state.range[1] + 1);
+            return { data: t.single ? (t.rows ?? [])[0] ?? null : rows, error: null };
+          }
+          log.push({ table, op: state.op, filters: state.filters });
+          const deletes = log.filter((l) => l.op === 'delete' && l.table === table).length;
+          if (t.deleteError || (t.deleteErrorAfter !== undefined && deletes > t.deleteErrorAfter)) return { data: null, error: { message: 'boom' } };
+          const inF = state.filters.find((f) => f[0] === 'in');
+          let hit = (t.rows ?? []).filter((r) => (inF ? inF[2].includes(r.address) : true));
+          if (t.matchOnly !== undefined) hit = hit.slice(0, t.matchOnly);
+          t.rows = (t.rows ?? []).filter((r) => !hit.includes(r));
+          return { data: hit, error: null };
+        };
+        const q = {
+          select: () => q,
+          delete: () => ((state.op = 'delete'), q),
+          eq: (c, v) => (state.filters.push(['eq', c, v]), q),
+          in: (c, v) => (state.filters.push(['in', c, v]), q),
+          order: () => q,
+          range: (a, b) => ((state.range = [a, b]), q),
+          maybeSingle: () => ((tables[table] = { ...(tables[table] ?? {}), single: true }), Promise.resolve(done())),
+          then: (ok, bad) => Promise.resolve(done()).then(ok, bad),
+        };
+        return q;
+      },
+    };
+    return client;
+  };
+
+  await step('PAUSE fails closed: a read error, an odd value or a throw is "paused"; only "no row" or false is not', async () => {
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { error: true } })), true, 'a read error = paused');
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [{ paused: 'yes' }] } })), true, 'an unknown value = paused');
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [{ paused: null }] } })), true, 'a null = paused');
+    assert.equal(await guards.pausedOrUnknown({ from() { throw new Error('offline'); } }), true, 'a throw = paused');
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [{ paused: true }] } })), true);
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [{ paused: false }] } })), false, 'known and not paused');
+    assert.equal(await guards.pausedOrUnknown(fake({ user_history_settings: { rows: [] } })), false, 'never set = not paused');
+  });
+
+  await step('FORGET reads the host a line really goes to: a name before the host, a trailing dot and upper case cannot move a line to another site (review S2/S3)', async () => {
+    const odd = [
+      { address: 'https://youtube.com:80@evil.com/x' },
+      { address: 'https://evil.com:x@youtube.com/x' },
+      { address: 'https://youtube.com./x' },
+      { address: 'https://YOUTUBE.COM:443/x' },
+      { address: 'not an address' },
+    ];
+    assert.deepEqual(guards.laterAddressesUnder(odd.map((r) => r.address), 'youtube.com'), [odd[1].address, odd[2].address, odd[3].address], 'the line that goes to evil.com stays; the three that go to youtube.com go');
+    assert.deepEqual(core.laterWithoutSite(odd.map((r) => ({ address: r.address })), 'youtube.com').map((r) => r.address), [odd[0].address, odd[4].address], "the mock's FORGET agrees");
+  });
+
+  await step('FORGET takes the site\'s Watch Later lines by their host, not by a pattern that runs across a path', async () => {
+    const rows = [
+      { address: 'https://www.youtube.com/watch?v=aaa' },
+      { address: 'https://music.youtube.com/watch?v=bbb' },
+      { address: 'https://youtube.com/watch?v=ccc' },
+      { address: 'https://evilyoutube.com/watch?v=ddd' },
+      { address: 'https://evil.com/a.youtube.com/watch' },
+      { address: 'https://web.archive.org/web/2020/https://www.youtube.com/watch?v=eee' },
+      { address: 'https://notyoutube.com/x' },
+    ];
+    assert.deepEqual(guards.laterAddressesUnder(rows.map((r) => r.address), 'youtube.com'), [rows[0].address, rows[1].address, rows[2].address], 'youtube.com, www. and music. only');
+    const client = fake({ watch_later: { rows: rows.map((r) => ({ ...r })) } });
+    const erased = await guards.eraseLaterUnder(client, 'me', 'youtube.com');
+    assert.deepEqual(erased, { gone: 3, left: 0, incomplete: false }, 'three lines went, none left');
+    const left = client.from('watch_later');
+    assert.deepEqual(client.log.map((l) => l.op), ['delete'], 'one delete call');
+    assert.ok(client.log[0].filters.some((f) => f[0] === 'eq' && f[1] === 'person' && f[2] === 'me'), 'only this person\'s rows');
+    assert.ok(!client.log.some((l) => l.filters.some((f) => f[0] === 'like' || f[0] === 'or')), 'no LIKE pattern is sent');
+    const unread = fake({ watch_later: { error: true } });
+    assert.deepEqual(await guards.eraseLaterUnder(unread, 'me', 'youtube.com'), { gone: 0, left: 0, incomplete: true }, 'a failed read deletes nothing and says it could not look');
+    assert.equal(unread.log.length, 0, 'no delete was sent after a failed read');
+  });
+
+  await step('FORGET after a failed batch: the count is what really went, the words say so (and never "could not do that")', async () => {
+    const many = Array.from({ length: 250 }, (_, n) => ({ address: `https://www.youtube.com/watch?v=v${String(n).padStart(4, '0')}` }));
+    const client = fake({ watch_later: { rows: many.map((r) => ({ ...r })), deleteErrorAfter: 1 } });
+    const part = await guards.eraseLaterUnder(client, 'me', 'youtube.com');
+    assert.deepEqual(part, { gone: 100, left: 150, incomplete: false }, 'the first batch of 100 went, 150 are still there: that is what is reported');
+    assert.equal(client.log.filter((l) => l.op === 'delete').length, 2, 'it stopped at the failing batch');
+    const words = guards.forgetWords('youtube.com', 2, part);
+    assert.match(words, /^YOUTUBE\.COM FORGOTTEN IN YOUR HISTORY: 2 LINES ERASED, NONE TAKEN AGAIN\./, words);
+    assert.match(words, /100 WATCH LATER LINES WENT, BUT 150 COULD NOT BE CLEARED\./, words);
+    assert.match(words, /ERASE ALL BROUGHT IN CLEARS THE REST\./, words);
+    assert.doesNotMatch(words, /COULD NOT DO THAT/, 'the rule and the log lines did go, so it must not say nothing was done');
+    const whole = guards.forgetWords('youtube.com', 23, { gone: 2, left: 0, incomplete: false });
+    assert.equal(whole, 'YOUTUBE.COM FORGOTTEN: 25 LINES ERASED (WATCH LATER INCLUDED), AND NONE TAKEN AGAIN.', 'a whole success counts log and Watch Later together');
+    assert.match(guards.forgetWords('youtube.com', 1, { gone: 0, left: 0, incomplete: true }), /SOME COULD NOT BE CHECKED/, 'an unread list is said, not hidden');
+    // a delete that matches fewer rows than asked (an odd address the request list cannot carry) is counted as left, not as done
+    const lessDeleted = fake({ watch_later: { rows: [{ address: 'https://youtube.com/a' }, { address: 'https://youtube.com/b' }], matchOnly: 1 } });
+    assert.deepEqual(await guards.eraseLaterUnder(lessDeleted, 'me', 'youtube.com'), { gone: 1, left: 1, incomplete: false }, 'a delete that took fewer than asked is not counted as done');
   });
 
   console.log(`check-history-visits: ${steps} steps green`);

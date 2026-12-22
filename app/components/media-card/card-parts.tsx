@@ -2,7 +2,7 @@
 
 import { createContext } from 'react';
 import { PLATE_LINK } from '../../lib/ui/controls';
-import { isBookItem } from '../MediaKindMark';
+import { cardKind, type CardKind } from '../../lib/web/card-kind';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import ProfileAvatarLink from '../ProfileAvatarLink';
 import type { WebStreamItem } from '../../lib/web/dedupe';
@@ -172,17 +172,8 @@ export function TightDot() {
   return <span aria-hidden="true">·</span>;
 }
 
-/** What a card is, for its shape: a publication, a recording, a preview, a document or a picture (MEDIA redesign phase 1). */
-export type CardKind = 'book' | 'audio' | 'video' | 'article' | 'image';
-
-/** The card's kind from what the item really is: its platform and kind, nothing guessed. */
-export function cardKind(item: WebItem): CardKind {
-  if (isBookItem(item)) return 'book';
-  if (item.kind === 'audio') return 'audio';
-  if (item.kind === 'image') return 'image';
-  if (item.kind === 'video' || item.media !== undefined) return 'video';
-  return 'article';
-}
+// What a card is, for its shape (cardKind) is read from lib/web/card-kind.ts, the one rule MEDIA's card and the QUEUE window's rows share.
+export { cardKind, type CardKind };
 
 /** The picture's box, by view and by kind: a cover is tall, a recording's art square, a preview 16:9, a picture its own 4:3 shown whole. */
 export function thumbBox(view: LayoutView, kind: CardKind): string {

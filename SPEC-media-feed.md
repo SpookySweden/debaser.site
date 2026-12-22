@@ -299,7 +299,7 @@ About 21 requests every 30 minutes in all.
      each source only about every 3 hours.
 2. **Hacker News and Lobsters links.**
    - **A (recommended):** straight to the story's own site, in a new tab, with that site's name on the row. Never
-     framed, never fetched, no picture. It is a one-off exception to "links only to listed sites", because those two
+     framed, never fetched, no picture (since 2026-12-17 SERVER opens each once for the picture its page names: "Yes, all stories"). It is a one-off exception to "links only to listed sites", because those two
      link to anywhere on the web.
    - **B:** link only to the story's page on Hacker News or Lobsters.
 3. **Papers.**

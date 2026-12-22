@@ -32,16 +32,18 @@ import { gridClass, QueuedCard } from './MediaWatching';
 import { useMusicLibrary } from './MusicLibraryProvider';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import QueuePlaylists from './QueuePlaylists';
+import WatchLaterShelf from './WatchLaterShelf';
 import { FILTER_KEY, FILTER_KEY_ON } from './WebFilterFold';
 import WebYouTubeHome from './WebYouTubeHome';
 
 /** The YOURS area's id, for the key's `aria-controls`. */
 export const MEDIA_WINDOW_YOURS_ID = 'media-window-yours';
 
-export type YoursList = 'up-next' | 'playlists' | 'kept' | 'history' | 'youtube';
+export type YoursList = 'up-next' | 'later' | 'playlists' | 'kept' | 'history' | 'youtube';
 
 const LISTS: readonly { list: YoursList; label: string; what: string; why: string }[] = [
   { list: 'up-next', label: 'UP NEXT', what: "Your room's queue, in the order it plays.", why: 'UP NEXT on any card adds to it.' },
+  { list: 'later', label: 'WATCH LATER', what: 'What you saved for later, from any source, newest first.', why: 'WATCH LATER under MORE on any card saves it.' },
   { list: 'playlists', label: 'PLAYLISTS', what: 'Your playlists. A press on one opens its songs.', why: 'PLAY makes it your queue; + QUEUE adds it to the end.' },
   { list: 'kept', label: 'KEPT', what: 'The pages you kept in BROWSER.', why: 'A press opens it in BROWSER.' },
   { list: 'history', label: 'HISTORY', what: 'What you played, newest first.', why: 'A press puts it on again, from where you left it. HISTORY on the dock has the whole log.' },
@@ -53,7 +55,7 @@ const LISTS: readonly { list: YoursList; label: string; what: string; why: strin
  * (a visitor's room is kept in the browser) and HISTORY (kept in the browser) work without one, so they show (coordinator-1206,
  * 2026-12-06: hiding things that work would read as broken).
  */
-const NEEDS_ACCOUNT: readonly YoursList[] = ['playlists', 'kept', 'youtube'];
+const NEEDS_ACCOUNT: readonly YoursList[] = ['later', 'playlists', 'kept', 'youtube'];
 
 /** Cards a list shows at first (HISTORY, YOUR YOUTUBE); MORE shows this many more. */
 const STEP = 24;
@@ -61,7 +63,7 @@ const STEP = 24;
 /**
  * YOURS, the MEDIA window's stage 4 (R1205-10, SPEC-media-window.md; Luke, 2026-12-05: "keep most things consolidated under one
  * button, with specific important buttons being one click only"). One YOURS key beside FILTERS; it opens on UP NEXT (coordinator-1206,
- * a default Luke may reverse), with one key each for UP NEXT, PLAYLISTS, KEPT, HISTORY and YOUR YOUTUBE, and the list shows as
+ * a default Luke may reverse), with one key each for UP NEXT, WATCH LATER, PLAYLISTS, KEPT, HISTORY and YOUR YOUTUBE, and the list shows as
  * the window's cards in the grid's place (the feed waits underneath, as it was). Esc or the key again shuts it.
  *
  * Every list is the site's own, read the way its own place reads it: your room's queue (WATCHING's UP NEXT), MY MUSIC's
@@ -121,6 +123,13 @@ export default function MediaWindowYours({
         {!member && NEEDS_ACCOUNT.includes(list) ? <SignedOut list={LISTS.find((each) => each.list === list)?.label ?? ''} /> : null}
         {list === 'up-next' ? <UpNext columns={columns} /> : null}
         {list === 'history' ? <History columns={columns} /> : null}
+        {member && list === 'later' ? (
+          <WatchLaterShelf
+            page={false}
+            listClass={gridClass(columns)}
+            renderCard={(item, index, hosts) => <MediaGridCard item={item} index={index} columns={columns} extraHosts={hosts} found canGrow={canGrow} canPreview={canPreview} onWatch={onWatch} />}
+          />
+        ) : null}
         {member && list === 'playlists' ? <Playlists columns={columns} /> : null}
         {member && list === 'kept' ? <Kept columns={columns} me={user.id} /> : null}
         {member && list === 'youtube' ? <YourYouTubeList columns={columns} extraHosts={extraHosts} canGrow={canGrow} canPreview={canPreview} onWatch={onWatch} /> : null}
@@ -145,7 +154,7 @@ function leaveWindow() {
   closeMediaWindow();
 }
 
-/** In a list kept on an account (PLAYLISTS, KEPT, YOUR YOUTUBE), signed out: what that list and an account add, and LOG IN. */
+/** In a list kept on an account (WATCH LATER, PLAYLISTS, KEPT, YOUR YOUTUBE), signed out: what that list and an account add, and LOG IN. */
 function SignedOut({ list }: { list: string }) {
   return (
     <div className="py-2" data-media-window-yours-account>

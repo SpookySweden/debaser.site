@@ -276,7 +276,8 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
         kept.relayId = id;
         kept.relay.src = relayPath(id);
         const at = videoAt();
-        if (at !== null) kept.relay.currentTime = at.seconds;
+        // A player may not know its time yet, and a browser throws at a place that is not a number: in an effect, that takes the page.
+        if (at !== null && Number.isFinite(at.seconds)) kept.relay.currentTime = at.seconds;
       }
       return kept.relay;
     };
@@ -294,7 +295,7 @@ export default function SoundGraph({ look = null }: { look?: string | null }) {
       const at = videoAt();
       if (at === null) return;
       if (at.paused) relay.pause();
-      else if (Math.abs(relay.currentTime - at.seconds) > RELAY_DRIFT_SECONDS) relay.currentTime = at.seconds;
+      else if (Number.isFinite(at.seconds) && Math.abs(relay.currentTime - at.seconds) > RELAY_DRIFT_SECONDS) relay.currentTime = at.seconds;
     };
 
     const stopRelay = (kept: NonNullable<typeof ears.current> | null) => {

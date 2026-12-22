@@ -20,7 +20,7 @@ import { readMyLists, type MyYouTubeLists } from '../lib/web/youtube-link';
 import YouTubeOwnListsKey from './YouTubeOwnListsKey';
 import { getWebRepository } from '../lib/web/repository';
 import { repositoryFor } from '../lib/watch/repository';
-import { putInRoom, putSeriesInRoom, putWebItem, type AddedWords } from '../lib/watch/room-add';
+import { addGoesToQueue, putInRoom, putSeriesInRoom, putWebItem, type AddedWords } from '../lib/watch/room-add';
 import { soloRefusal } from '../lib/watch/own-screen';
 import {
   additionUnits,
@@ -54,6 +54,7 @@ import { rowAddresses } from '../lib/web/row-addresses';
 import { authorList, matchesAuthor } from '../lib/web/search';
 import { SITE_SERVER_LABEL } from '../lib/web/site-server';
 import { PLATFORM_LABELS, type WebItem, type WebPlatform } from '../lib/web/types';
+import { emptyWords, failedWords, platformWord, queueRowFacts } from '../lib/web/queue-row-facts';
 import { type MediaServerId } from '../lib/web/media-servers';
 import { allAddNote, firstPick, pickedLine, pickHolders, roomAddFor, serverPlaysPick, type RoomAdd, type ServerPick } from '../lib/web/server-picks';
 import ServerPickers from './ServerPickers';
@@ -80,6 +81,9 @@ import PopoutWindow from './PopoutWindow';
 import ProfileAvatarLink from './ProfileAvatarLink';
 import ProfileName from './ProfileName';
 import QueueSearchFilters from './QueueSearchFilters';
+import { RecentSearches, SearchChips } from './media-search/SearchPieces';
+import { forgetAllQueueSearches, forgetQueueSearch, rememberQueueSearch, useQueueRecentSearches } from '../lib/web/recent-searches';
+import { queueChips, queueCleared, queueFiltersOn } from '../lib/watch/queue-chips';
 import { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
 import MediaThumb from './media-card/MediaThumb';
 import { explain } from '../lib/ui/explain';
@@ -329,6 +333,9 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
   /* --- the bar: words to search, or a pasted link ------------------------------------------------ */
 
   const [text, setText] = useState(prefill ?? '');
+  /** The SOURCE / TYPE / VIBE / SORT rows are tucked behind ADVANCED (QUEUE overhaul, Q1): search first, what is on shown as removable chips. */
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const recent = useQueueRecentSearches();
   const [linkName, setLinkName] = useState('');
   const [nameTyped, setNameTyped] = useState(false);
   const [linkState, setLinkState] = useState<LinkState>({ kind: 'idle' });
@@ -734,17 +741,22 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
    * its first queued row is 0 - or 1 while a series plays, whose episodes still to come stay in its block (a drop
    * never lands inside the series on screen).
    */
-  function slotAt(x: number, y: number): number | null {
+  function slotAt(x: number, y: number, dragged?: string): number | null {
     const zone = queueZone.current?.getBoundingClientRect();
     if (zone === undefined || x < zone.left || x > zone.right || y < zone.top || y > zone.bottom) return null;
     const rows = queueList.current?.querySelectorAll<HTMLElement>('[data-queue-state="queued"]') ?? [];
-    return slotBase + dropSlot(
-      [...rows].map((row) => {
-        const box = row.getBoundingClientRect();
-        return box.top + box.height / 2;
-      }),
-      y,
-    );
+    const raw =
+      slotBase +
+      dropSlot(
+        [...rows].map((row) => {
+          const box = row.getBoundingClientRect();
+          return box.top + box.height / 2;
+        }),
+        y,
+      );
+    // A queued row being moved is one of the rows counted above, but placeInQueue reads the slot among the others: past its own place, one less.
+    const own = dragged === undefined ? -1 : units.findIndex((unit) => unit.id === dragged);
+    return own !== -1 && raw > own ? raw - 1 : raw;
   }
 
   // While something is picked up: ESC puts it back (and is kept from closing the window), and a release that
@@ -773,12 +785,16 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
   }, [dragging]);
 
   /** What makes an addition row draggable for a crown: a press, a move past PICK_UP_PX, a release over the queue. */
-  function pickUp(key: string, title: string): PickUp {
-    return {
+  const grabbers: PickUp = {
       onPointerDown(event: ReactPointerEvent<HTMLElement>) {
         if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input') !== null) return;
+        // The row says what it is on itself (data-grab-key / data-grab-title), so one set of handlers serves every row and is not built during render.
+        const row = (event.target as HTMLElement).closest<HTMLElement>('[data-grab-key]');
+        if (row === null || !event.currentTarget.contains(row)) return;
+        const key = row.dataset.grabKey ?? '';
+        const title = row.dataset.grabTitle ?? '';
         press.current = { key, title, x: event.clientX, y: event.clientY, pointerId: event.pointerId };
-        event.currentTarget.setPointerCapture(event.pointerId);
+        row.setPointerCapture(event.pointerId);
       },
       onPointerMove(event: ReactPointerEvent<HTMLElement>) {
         const pressed = press.current;
@@ -790,7 +806,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
           return;
         }
         if (dragNow.current === null && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < PICK_UP_PX) return;
-        follow({ key: pressed.key, title: pressed.title, x: event.clientX, y: event.clientY, slot: slotAt(event.clientX, event.clientY) });
+        follow({ key: pressed.key, title: pressed.title, x: event.clientX, y: event.clientY, slot: slotAt(event.clientX, event.clientY, pressed.key) });
       },
       onPointerUp(event: ReactPointerEvent<HTMLElement>) {
         const pressed = press.current;
@@ -804,20 +820,23 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
         press.current = null;
         follow(null);
       },
-    };
-  }
+  };
 
   // Where the line in the queue shows the drop: above the queued row (or block) it would push down, under the last
   // one for the end, or under what is on when nothing is queued.
   const lastBlock = blocks[blocks.length - 1];
+  /** The units the line is drawn against: without the one being carried (the slot is counted without it). */
+  const unitsWithoutDragged = drag === null ? units : units.filter((unit) => unit.id !== drag.key);
   const lineAt: { key: string; edge: 'top' | 'bottom' } | null =
     drag === null || drag.slot === null
       ? null
-      : drag.slot < units.length
-        ? { key: blockOf(units[drag.slot]), edge: 'top' }
-        : lastBlock !== undefined
-          ? { key: lastBlock.key, edge: 'bottom' }
-          : null;
+      : drag.slot < unitsWithoutDragged.length
+        ? { key: blockOf(unitsWithoutDragged[drag.slot]), edge: 'top' }
+        : unitsWithoutDragged.length > 0
+          ? { key: blockOf(unitsWithoutDragged[unitsWithoutDragged.length - 1]), edge: 'bottom' }
+          : lastBlock !== undefined
+            ? { key: lastBlock.key, edge: 'bottom' }
+            : null;
   const line = (key: string) => (lineAt !== null && lineAt.key === key ? <DropLine edge={lineAt.edge} /> : null);
 
   /* --- the window ------------------------------------------------------------------------------ */
@@ -842,7 +861,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
           entry={entry}
           title={titleOf(entry)}
           picked={drag?.key === entry.id}
-          handlers={rights.arrange ? pickUp(entry.id, titleOf(entry)) : undefined}
+          handlers={rights.arrange ? grabbers : undefined}
           onPull={rights.arrange ? () => void place(entry.id, units.length) : null}
           onTakeBack={mayTakeBack(entry, userId) ? () => takeOut(entry, "IT COULDN'T BE TAKEN BACK.") : null}
         />
@@ -858,7 +877,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
         open={openFolds.has(fold)}
         onToggle={() => toggleFold(fold)}
         picked={drag?.key === unit.id}
-        handlers={rights.arrange ? pickUp(unit.id, title) : undefined}
+        handlers={rights.arrange ? grabbers : undefined}
         onPull={rights.arrange ? () => void place(unit.id, units.length) : null}
         onTakeBack={unit.entries.every((entry) => mayTakeBack(entry, userId)) ? () => takeOutSeries(unit.id, "IT COULDN'T BE TAKEN BACK.") : null}
         episodeOut={(entry) => (rights.arrange || mayTakeBack(entry, userId) ? () => takeOut(entry, 'THE EPISODE COULD NOT BE TAKEN OUT.') : null)}
@@ -895,7 +914,10 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
               event.preventDefault();
               if (seriesTarget !== null) void addSeriesLink(false);
               else if (address) void addLink(false);
-              else void find(text);
+              else {
+                if (text.trim() !== '') rememberQueueSearch(text);
+                void find(text);
+              }
             }}
           >
             <div className="flex items-center gap-1">
@@ -955,11 +977,47 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                 linkState.words
               ) : linkState.kind === 'refused' ? (
                 <span className="bg-bubble-pale px-1 text-ink-bar">{linkState.reason}</span>
+              ) : address ? (
+                <span className="text-ink-quiet" data-add-preview>
+                  {addGoesToQueue(read, rights.arrange, false)
+                    ? '[ + ADD ] PUTS IT AT THE END OF THE QUEUE.'
+                    : rights.arrange
+                      ? '[ + ADD ] PUTS IT ON THE ADDITIONS LIST. THE CROWN KEY PUTS IT AT THE END OF THE QUEUE.'
+                      : '[ + ADD ] PUTS IT ON THE ADDITIONS LIST, FOR A CROWN TO PULL INTO THE QUEUE.'}
+                </span>
               ) : (
                 ' '
               )}
             </p>
-            <QueueSearchFilters bar={text} disabled={address} onPick={pickFilter} />
+            {/* What is on, as chips (one press takes one filter off, the words stay), and the last searches while the bar is empty: the same pieces as MEDIA's search. */}
+            <SearchChips box={text} chips={queueChips(text)} cleared={queueCleared(text)} onBox={pickFilter} />
+            {text.trim() === '' ? (
+              <RecentSearches
+                recent={recent}
+                onPick={(box) => {
+                  rememberQueueSearch(box);
+                  pickFilter(box);
+                }}
+                onForget={forgetQueueSearch}
+                onForgetAll={forgetAllQueueSearches}
+              />
+            ) : null}
+            <div>
+              <button
+                type="button"
+                onClick={() => setAdvancedOpen((open) => !open)}
+                aria-expanded={advancedOpen}
+                aria-controls="stream-queue-advanced"
+                className={PLATE}
+                data-queue-advanced-key
+                {...explain(advancedOpen ? 'Folds the SOURCE, TYPE, VIBE and SORT keys away.' : 'Opens the SOURCE, TYPE, VIBE and SORT keys.', 'Search is first; these narrow it. Each key writes its word into the search bar, and what is on shows as a chip above.')}
+              >
+                {advancedOpen ? '[ − ADVANCED ]' : '[ + ADVANCED ]'}
+              </button>
+            </div>
+            <div id="stream-queue-advanced" hidden={!advancedOpen} data-queue-advanced>
+              <QueueSearchFilters bar={text} disabled={address} onPick={pickFilter} />
+            </div>
           </form>
         ) : read.room.endedAt === null && userId === null ? (
           <p className="font-bold">
@@ -985,7 +1043,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
         <div className="flex flex-col gap-3 md:flex-row md:items-start">
           {/* The queue: everybody reads it; a crown moves it, and drops an addition into it. */}
           <section ref={queueZone} aria-label="Queue" className="min-w-0 md:flex-1 md:self-stretch">
-            <ol ref={queueList} className="md:max-h-[60vh] md:overflow-y-auto" aria-label="Queue" data-watch-queue>
+            <ol ref={queueList} className="md:max-h-[60vh] md:overflow-y-auto" aria-label="Queue" data-watch-queue onPointerDown={rights.arrange ? grabbers.onPointerDown : undefined} onPointerMove={rights.arrange ? grabbers.onPointerMove : undefined} onPointerUp={rights.arrange ? grabbers.onPointerUp : undefined} onPointerCancel={rights.arrange ? grabbers.onPointerCancel : undefined}>
               {played.length + waiting.length === 0 ? <li className="font-bold text-ink-quiet">NOTHING QUEUED.</li> : null}
               {blocks.map((block) => {
                 const now = block.entries.some((entry) => entry.id === nowId);
@@ -1021,10 +1079,15 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                     </button>
                   ) : null;
                 const said = now ? 'Now playing: ' : queued ? `Next ${unitIndex + 1}: ` : 'Played: ';
+                // A crown can also take a queued row (or a series' block) by its body and drop it where it should play: the same pick-up the additions use.
+                const grab = rights.arrange && queued && unitIndex !== -1 ? true : undefined;
+                const grabKey = unitIndex !== -1 ? units[unitIndex].id : undefined;
+                const grabbed = grab !== undefined && drag?.key === units[unitIndex].id;
 
                 if (block.series === null) {
                   return (
-                    <li key={block.key} className="rule-pixel relative flex items-center gap-2 py-1" data-queue-state={state}>
+                    <li key={block.key} className={`rule-pixel relative flex items-center gap-2 py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name}>
+                      {grab === undefined ? null : <span aria-hidden className="shrink-0 text-ink-quiet">::</span>}
                       <EntryLanguageFlags entry={first} title={name} className="shrink-0" />
                       {state === 'played' && mayReplay ? (
                         <button
@@ -1053,7 +1116,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
                 const open = openFolds.has(block.key);
                 return (
-                  <li key={block.key} className="rule-pixel relative py-1" data-queue-state={state} data-series-block={block.series.id}>
+                  <li key={block.key} className={`rule-pixel relative py-1 ${grab === undefined ? '' : 'cursor-grab'} ${grabbed ? 'opacity-50' : ''}`} data-queue-state={state} data-queue-grab={grab === undefined ? undefined : ''} data-grab-key={grab === undefined ? undefined : grabKey} data-grab-title={name} data-series-block={block.series.id}>
                     <div className="flex items-center gap-2">
                       <SeriesLanguageFlags entries={block.entries} title={name} titleOf={titleOf} className="shrink-0" />
                       <button
@@ -1425,6 +1488,8 @@ function AdditionRow({
       {...handlers}
       className={`rule-pixel flex items-center gap-2 py-1 ${handlers === undefined ? '' : 'cursor-grab touch-pan-y select-none'} ${picked ? 'opacity-50' : ''}`}
       data-addition={entry.id}
+      data-grab-key={entry.id}
+      data-grab-title={title}
     >
       <EntryLanguageFlags entry={entry} title={title} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate" title={title}>
@@ -1473,7 +1538,7 @@ function AdditionBlock({
 }) {
   return (
     <li className={`rule-pixel py-1 ${picked ? 'opacity-50' : ''}`} data-addition={unit.id} data-series-block={unit.id}>
-      <div {...handlers} className={`flex items-center gap-2 ${handlers === undefined ? '' : 'cursor-grab touch-pan-y select-none'}`}>
+      <div {...handlers} data-grab-key={unit.id} data-grab-title={title} className={`flex items-center gap-2 ${handlers === undefined ? '' : 'cursor-grab touch-pan-y select-none'}`}>
         <SeriesLanguageFlags entries={unit.entries} title={title} titleOf={titleOf} className="shrink-0" />
         <button type="button" onClick={onToggle} aria-expanded={open} title={title} className="min-w-0 flex-1 cursor-pointer truncate text-left hover:underline max-sm:min-h-tap" {...explain(open ? 'Folds this series\' episodes away.' : 'Folds open this series\' episodes.', 'The number is how many episodes it has.')}>
           <span className="sr-only">Series: </span>
@@ -1635,17 +1700,26 @@ function Results({
         </button>
       </div>
       {search.kind === 'searching' ? (
-        <p className="font-bold">SEARCHING...</p>
+        <p className="font-bold" role="status" aria-busy="true" data-result-state="searching">
+          SEARCHING...
+        </p>
       ) : search.kind === 'failed' ? (
-        <p className="w-fit bg-bubble-pale px-1 font-bold text-ink-bar" role="alert">
-          {search.reason}
+        <p className="w-fit bg-bubble-pale px-1 font-bold text-ink-bar" role="alert" data-result-state="failed">
+          {failedWords(search.reason, queueFiltersOn(search.words))}
         </p>
       ) : (
         <ul className="md:max-h-[60vh] md:overflow-y-auto" aria-label="Results">
-          {search.ours.length + search.songs.length + search.web.length === 0 ? <li className="font-bold">NOTHING FOUND.</li> : null}
+          {search.ours.length + search.songs.length + search.web.length === 0 ? (
+            <li className="font-bold" role="status" data-result-state="empty">
+              {emptyWords(queueFiltersOn(search.words))}
+            </li>
+          ) : null}
           {search.ours.map((video) => (
-            <li key={video.id} className="rule-pixel flex items-center gap-2 py-1">
+            <li key={video.id} className="rule-pixel flex items-center gap-2 py-1" data-result-kind="VIDEO">
               <span className="w-28 shrink-0 bg-ice-pale px-1 text-center font-bold text-ink">{SITE_SERVER_LABEL}</span>
+              <span className="shrink-0 bg-acid px-1 font-bold text-ink-plate" data-result-kind-word>
+                VIDEO
+              </span>
               <span className="min-w-0 flex-1 truncate" title={video.title}>
                 {video.title}
               </span>
@@ -1654,8 +1728,11 @@ function Results({
             </li>
           ))}
           {search.songs.map((track) => (
-            <li key={track.src} className="rule-pixel flex items-center gap-2 py-1" data-song-result>
+            <li key={track.src} className="rule-pixel flex items-center gap-2 py-1" data-song-result data-result-kind="SONG">
               <span className="w-28 shrink-0 bg-ice-pale px-1 text-center font-bold text-ink">{SITE_SERVER_LABEL}</span>
+              <span className="shrink-0 bg-acid px-1 font-bold text-ink-plate" data-result-kind-word>
+                SONG
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate" title={track.title}>
                   ♪ {track.title}
@@ -1897,8 +1974,10 @@ function WebResult({
     );
   }
 
+  // What the row says about itself depends on what it is (queue-row-facts.ts): a book has an author and editions, a song an artist and a length, a video a channel and a length.
+  const said = queueRowFacts(item);
   return (
-    <li className="rule-pixel flex items-center gap-2 py-1">
+    <li className="rule-pixel flex items-center gap-2 py-1" data-result-kind={said.kindWord}>
       {/* A fixed box, so a slow or missing picture never moves the row. */}
       <span className="block h-18 w-24 shrink-0 overflow-hidden border border-ink-plate bg-paper">
         <MediaThumb src={thumb} kind={mediaMarkKind(item)} />
@@ -1907,10 +1986,21 @@ function WebResult({
         <span className="block truncate font-bold" title={item.title}>
           {item.title}
         </span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2">
-          <span className="bg-ice-pale px-1 font-bold">{PLATFORM_LABELS[item.platform]}</span>
-          {item.creator ? <span className="min-w-0 truncate">{item.creator}</span> : null}
-          {item.durationSeconds !== undefined && item.durationSeconds > 0 ? <span>{formatMediaTime(item.durationSeconds)}</span> : null}
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2" data-result-facts>
+          <span className="bg-acid px-1 font-bold text-ink-plate" data-result-kind-word>
+            {said.kindWord}
+          </span>
+          {platformWord(said.kindWord, PLATFORM_LABELS[item.platform]) === null ? null : <span className="bg-ice-pale px-1 font-bold">{PLATFORM_LABELS[item.platform]}</span>}
+          {said.who === null ? null : (
+            <span className="min-w-0 truncate" title={said.who.name} data-result-who>
+              {said.who.by ? `BY ${said.who.name}` : said.who.name}
+            </span>
+          )}
+          {said.facts.map((fact) => (
+            <span key={fact} data-result-fact>
+              {fact}
+            </span>
+          ))}
         </span>
       </span>
       <AddKey crowned={crowned} added={added} onAdd={onAdd} label={item.title} />
