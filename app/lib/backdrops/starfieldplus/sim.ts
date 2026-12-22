@@ -63,7 +63,7 @@ import { FARSKY, lightOf, makeSky, stepSky, throughOf, tintOf, type Sky } from '
 import { twinkleOf as gasTwinkleOf } from './twinkle';
 import { cloudsFactor, coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, wispPlaces, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
-import { arcLight, beaconLight, behindOf, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, wakeOf, worldTiers, BEACONS, DISC_FULL, WAKE_PEAK } from './beacons';
+import { arcLight, beaconLight, behindOf, fallOf, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, wakeOf, worldTiers, BEACONS, DISC_FULL, WAKE_PEAK } from './beacons';
 import { DIM_COST } from '../cyclical/two-suns';
 import { kelvinOf } from '../cyclical/variety';
 import type { Companion, VariedSystem } from '../cyclical/variety';
@@ -5074,10 +5074,12 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     } else if (BEACONS.on && state.features.omega && RATIOS.SUN !== 1 && sunInFront && how !== DWARF) {
       // THE SUN KEEPS ITS CROSS INSIDE ITS OWN SYSTEM (SCALE-STRETCH 23.4 rule 2): at true size the sun you are in is under a cell, so its cross
       // (its own at the end of its fall) and its cell at full light hand over to its disc by 6 cells of radius. Only with trueSun on.
+      // (And out of its system it fades to a SPARK as any sun does: from the far end of its galaxy no cross stands over it.)
       const disc = (sunRadiusOf(state.sb, system, k) * size * focal) / depth;
-      const cells = ownCrossFor(state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), disc, GLARE_CELLS);
+      const shown = 1 - sunTiers(stageR, k, gearG).spark;
+      const cells = ownCrossFor(state.rushing ? system.radius : system.radius / state.span, kelvinOf(system.heat), disc, GLARE_CELLS, fallOf(stageR, k, gearG), shown);
       const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
-      const keep = ownCrossWeight(disc);
+      const keep = ownCrossWeight(disc) * shown;
       if (keep > 0) farCell(farCells, pixels, w, h, gx, gy, mix(farGround, signature, keep * fade));
       for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));
     }
