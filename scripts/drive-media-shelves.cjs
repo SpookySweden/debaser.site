@@ -4,7 +4,7 @@
  *   NEXT_PUBLIC_MOCK_DELAY_MS=8000 node Temp/run-mock-drive.cjs scripts/drive-media-shelves.cjs --loading   (the wait, pictured)
  * Signed in at 1920 and 1280 wide in the default theme (NIGROSINE) and SIGNAL, a first visit signed out, and a phone 390 wide:
  *   1. /media?view=shelves draws one big pick (a LARGE card) and named rows of GRID cards, every card once on the page;
- *   2. the rows scroll sideways inside themselves and the page never does; the keys stand at one height along a row;
+ *   2. the rows scroll sideways inside themselves and the page never does; the cards' titles stand at one height along a row;
  *   3. by keyboard alone: Tab reaches a row as one stop, the arrows go along it and scroll it, DOWN goes to the next row,
  *      Enter goes into a card's keys and Esc comes back, Tab goes on to the next row;
  *   4. the ► key scrolls its row and ◄ is off at the start; NEXT PICK changes only the big card and barely moves the rows;
@@ -59,11 +59,8 @@ const read = (page) =>
     const pane = document.querySelector('[data-scroll-pane="page"]');
     const strips = [...document.querySelectorAll('[data-shelf-row]')];
     const ids = [...document.querySelectorAll('[data-shelves] p[id^="web-row-"]')].map((p) => p.id);
-    const keyTops = (strip) =>
-      [...strip.querySelectorAll(':scope > li')]
-        .map((li) => li.querySelector('[data-row-keys]'))
-        .filter((keys) => keys !== null && keys.getBoundingClientRect().width > 0)
-        .map((keys) => Math.round(keys.getBoundingClientRect().top));
+    // The cards' own titles (a film's row is laid out its own way; its keys wait behind the dots like every card's).
+    const titleTops = (strip) => [...strip.querySelectorAll(':scope > li.media-card [data-card-title]')].map((title) => Math.round(title.getBoundingClientRect().top));
     return {
       address: window.location.search,
       billboard: document.querySelectorAll('[data-shelf-billboard] li[data-view="large"]').length,
@@ -76,7 +73,7 @@ const read = (page) =>
       wider: strips.filter((strip) => strip.scrollWidth > strip.clientWidth + 1).length,
       oneLine: strips.every((strip) => new Set([...strip.querySelectorAll(':scope > li')].map((li) => Math.round(li.getBoundingClientRect().top))).size <= 1),
       keysLevel: strips.every((strip) => {
-        const tops = keyTops(strip);
+        const tops = titleTops(strip);
         return tops.every((top) => Math.abs(top - tops[0]) <= 1);
       }),
       twice: ids.filter((id, at) => ids.indexOf(id) !== at),
@@ -97,7 +94,7 @@ const focusAt = (page) =>
     if (!strip) return { where: now?.tagName ?? 'none', text: (now?.textContent ?? '').trim().slice(0, 30) };
     const cards = [...strip.querySelectorAll(':scope > li')];
     const card = cards.find((li) => li === now || li.contains(now));
-    return { row: strip.getAttribute('data-shelf-row'), at: cards.indexOf(card), onCard: card === now, inKeys: card !== now && now.closest('[data-row-keys]') !== null, stops: cards.filter((li) => li.getAttribute('tabindex') === '0').length, scroll: Math.round(strip.scrollLeft), pageX: Math.round(window.scrollX) };
+    return { row: strip.getAttribute('data-shelf-row'), at: cards.indexOf(card), onCard: card === now, inKeys: card !== now && card.contains(now), stops: cards.filter((li) => li.getAttribute('tabindex') === '0').length, scroll: Math.round(strip.scrollLeft), pageX: Math.round(window.scrollX) };
   });
 
 (async () => {
@@ -142,7 +139,7 @@ const focusAt = (page) =>
     check(facts.oneLine && facts.stripsScroll.every((value) => value === 'auto'), 'each row is one line that scrolls sideways inside itself');
     check(facts.wider > 0, `at least one row holds more than it shows (${facts.wider} of ${facts.titles.length})`);
     check(!facts.sideways, 'the page itself never scrolls sideways');
-    check(facts.keysLevel, 'the keys stand at one height along each row');
+    check(facts.keysLevel, "the cards' titles stand at one height along each row");
     if (setup.signedIn) check(facts.titles[0] === 'PICKED FOR YOU' && !facts.signIn, `signed in with a history: PICKED FOR YOU leads (${facts.titles[0]})`);
     else check(facts.signIn && facts.titles[0] === 'NEW AND NOTABLE' && facts.why === 'NEW HERE' && !facts.titles.includes('PICKED FOR YOU'), `signed out: LOG IN FOR PICKED FOR YOU, NEW AND NOTABLE / NEW HERE first, no PICKED FOR YOU (${facts.titles[0]} / ${facts.why})`);
     check(facts.sectionKeys === 0, 'no section keys: the rows are the sections');
@@ -224,12 +221,13 @@ const focusAt = (page) =>
 
       // 5. A video played in a row stays with its card as the row scrolls.
       const played = await page.evaluate(() => {
-        const keys = [...document.querySelectorAll('[data-shelf-row] li [data-row-keys] button')].find((button) => /▶\s*PLAY/.test(button.textContent ?? ''));
-        if (!keys) return null;
-        keys.closest('li').setAttribute('data-drive-playing', '');
-        keys.scrollIntoView({ block: 'center', inline: 'start' });
-        keys.click();
-        return keys.closest('[data-shelf]').getAttribute('data-shelf');
+        // A press on the picture is PLAY.
+        const press = document.querySelector('[data-shelf-row] > li [data-thumb-play]');
+        if (!press) return null;
+        press.closest('li').setAttribute('data-drive-playing', '');
+        press.scrollIntoView({ block: 'center', inline: 'start' });
+        press.click();
+        return press.closest('[data-shelf]').getAttribute('data-shelf');
       });
       if (played !== null) {
         await page.waitForTimeout(2000);
@@ -248,7 +246,7 @@ const focusAt = (page) =>
         const moved = await where();
         console.log(`    player after the row moved 80px: ${JSON.stringify(moved)}`);
         await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}-playing-scrolled.png`) });
-      } else console.log('    no card with a PLAY key in a row: playing not driven');
+      } else check(false, 'a card in a row can be played from its picture');
 
       // 6. Very long titles: a long sentence and one unbroken word.
       await page.evaluate(() => {
@@ -261,7 +259,7 @@ const focusAt = (page) =>
       });
       await page.waitForTimeout(500);
       const long = await read(page);
-      check(long.keysLevel && !long.sideways, 'very long titles: the keys stay level and the page does not scroll sideways');
+      check(long.keysLevel && !long.sideways, 'very long titles: the titles stay level and the page does not scroll sideways');
       await page.screenshot({ path: join(SHOTS, `shelves-${setup.name}-long-titles.png`) });
     }
     const errors = session.log.errors.filter((line) => !/ResizeObserver/.test(line));
