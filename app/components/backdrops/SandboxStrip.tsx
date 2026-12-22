@@ -325,7 +325,7 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
   const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
   const clock = sandbox.clock;
   const sim = simNow(clock, real);
-  // LIVE's pace here; where there are no years (POINT B's stillness, and until THE MAP), the long aeon's (so the multiples above it still mean something).
+  // LIVE's pace here; where there are no years (POINT B's stillness), the long aeon's (so the multiples above it still mean something).
   const live = livePace(sim, minutes) || (YEARS_PER_CYCLE * YEAR_S) / (cycleMs(minutes) / 1000);
   const rungs = [...PACES.filter((each) => each.pace < live * 0.999).map((each) => each.pace), ...SPEEDS.map((each) => live * each)];
   const lo = Math.log10(PACES[0].pace);
