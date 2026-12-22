@@ -33,6 +33,8 @@ const PLANTS = [
   ['shells-cut-off-at-their-rim', [['    fade: 2,\n  },\n  swarm', '    fade: 1,\n  },\n  swarm', 1]]],
   ['swarm-with-a-hard-rim', [['    fade: 2,\n  },\n  stream', '    fade: 1,\n  },\n  stream', 1]]],
   ['tail-lit-before-it-is-home', [['ease(clamp01((f - rem.fold) / Math.max(1e-9, rem.fEnd - rem.fold)))', 'ease(clamp01((f - rem.fold) / Math.max(1e-9, rem.meet - rem.fold)))', 1]]],
+  ['kept-disc-not-thickened', [['    out[1] = Math.abs(dy) < 1e-6 ? (u01(seed, 0x6b, rank, disc) * 2 - 1) * FOLD.flat * R : FOLD.deep * dy;', '    out[1] = dy;', 1]]],
+  ['fall-back-may-end-with-the-event', [['  if (!(pair.fEnd > 1)) throw', '  if (false) throw', 1]]],
   // claim 7, no jolt after the join
   ['fall-back-starts-with-a-jerk', [['    streamHome(rem, disc, rank, ease(s2), POS);', '    streamHome(rem, disc, rank, s2, POS);', 1]]],
   ['breath-with-a-corner', [['const bump = sb <= at3 ? ease(sb / at3) : 1 - ease((sb - at3) / (1 - at3));', 'const bump = sb <= at3 ? sb / at3 : 1 - (sb - at3) / (1 - at3);', 1]]],

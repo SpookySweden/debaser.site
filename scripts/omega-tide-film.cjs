@@ -29,7 +29,7 @@ const T = load(path.join(DIR, 'tide.ts'));
 const GR = load(path.join(DIR, 'grains.ts'));
 // The reader: BY FATE (GALAXY-LIFE 20.11: `tideFated`, the default) or the place-that-stars-race-through of 20.9 (`--real`: `tideReal`).
 const REAL = process.argv.includes('--real');
-// GALAXY-LIFE 20.13: `--light` dims each grain by its cell's LIGHT ((area still / area now)^power, 0 under FATE.thin.least); `--power N` sets the power (0.5).
+// GALAXY-LIFE 20.13: `--light` dims each grain by its cell's LIGHT ((area still / area now)^power, 0 under FATE.thin.least); `--power=N` sets the power (0.2).
 const LIGHT = process.argv.includes('--light');
 const powerArg = process.argv.find((a) => a.startsWith('--power='));
 const named = process.argv.slice(2).filter((a) => !a.startsWith('--'))[0];

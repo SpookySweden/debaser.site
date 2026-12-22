@@ -122,7 +122,7 @@ export type FoldPair = {
   kept: number;
   /** Each disc's grains (the whole list: the tenth and the inner-first share rank a whole disc), or null. */
   grains: [FoldGrains | null, FoldGrains | null];
-  /** The moment the fall-back ends (POINT B's, from the caller; HOME's is 1.875), held after. */
+  /** The moment the fall-back ends (POINT B's, from the caller; HOME's is 1.875), held after. Must be past 1. */
   fEnd: number;
 };
 
@@ -258,7 +258,7 @@ function homeHost(rem: Remnant, disc: 0 | 1, kind: number, rank: number, dx: num
     const lo = FOLD.swarm.clear;
     const hi = FOLD.swarm.reach * R;
     // the share of the way out is 1 - (1 - c^p)^(1 / fade), `p` set so that the median grain is at `median`
-    const p = Math.log(1 - Math.pow(1 - (FOLD.swarm.median * R - lo) / (hi - lo), FOLD.swarm.fade)) / Math.log(0.5);
+    const p = Math.log(1 - Math.pow(1 - Math.max(0.01, (FOLD.swarm.median * R - lo) / (hi - lo)), FOLD.swarm.fade)) / Math.log(0.5);
     const rho = lo + (hi - lo) * (1 - Math.pow(1 - Math.pow(c, p), 1 / FOLD.swarm.fade));
     const sz = Math.sqrt(Math.max(0, 1 - cz * cz));
     out[0] = rho * sz * Math.cos(TAU * b);
@@ -515,11 +515,12 @@ const SB = [0, 0, 0, 1];
  * Make the remnant. A generator: it yields (the grains done so far) after every `perSlice` of them, and returns the Remnant. First each
  * grain's START (the drawn place at `fold` by `tideFated`, its light, and the speed it was drawn moving just before: the one-sided second-order
  * difference of a reading that is smooth, e 1e-7); then the tail, KEPT and the visitor's shells dealt and every grain's kind and rank given; then each grain's swing
- * time. Throws a `FoldError` for a tearing (a visitor of radius 0).
+ * time. Throws a `FoldError` for a tearing (a visitor of radius 0), and for a fall-back that does not end after the event.
  */
 export function* remnantOf(tide: Tide, pair: FoldPair, perSlice: number = SLICE_DEFAULT): Generator<number, Remnant, void> {
   const [host, visitor] = pair.discs;
   if (visitor.radius === 0) throw new FoldError("a tearing is not folded: after its own reliable the stream into the hole is GL10's");
+  if (!(pair.fEnd > 1)) throw new FoldError(`the fall-back must end after the event does (fEnd ${pair.fEnd}): ending with it, the tail would jump home`);
   const m = pair.swing.moments;
   const short = m.apo <= m.pass1 + 1e-9;
   const slice = Math.max(1, Math.floor(perSlice));
@@ -544,7 +545,7 @@ export function* remnantOf(tide: Tide, pair: FoldPair, perSlice: number = SLICE_
     kept: pair.kept,
     fold: tide.fold,
     meet: m.meet,
-    fEnd: Math.max(pair.fEnd, 1),
+    fEnd: pair.fEnd,
     short,
     R: host.radius,
     axis: [own[0] / an, own[1] / an, own[2] / an],
@@ -599,17 +600,17 @@ export function* remnantOf(tide: Tide, pair: FoldPair, perSlice: number = SLICE_
     const tenthAt = sorted[Math.max(0, Math.floor(n * (1 - FOLD.tenth)))];
     const tailR = short ? Infinity : Math.max(FOLD.reachOut * d.radius, tenthAt);
     rem.tail[disc] = tailR;
-    const tailR2 = tailR;
     const tailRadii: number[] = [];
     let cx = 0;
     let cz = 0;
     for (let i = 0; i < n; i += 1) {
-      if (rStart[i] > tailR2) {
+      if (rStart[i] > tailR) {
         tailRadii.push(rStart[i]);
-        cx += Math.cos(Math.atan2(st[i * 8 + 2], st[i * 8]));
-        cz += Math.sin(Math.atan2(st[i * 8 + 2], st[i * 8]));
+        cx += st[i * 8] / rStart[i];
+        cz += st[i * 8 + 2] / rStart[i];
       }
     }
+    yield n;
     const tr = Float64Array.from(tailRadii).sort();
     rem.stream[disc] = { count: tr.length, root: tr.length > 0 ? Math.atan2(cz, cx) : 0, length: tr.length > 0 ? Math.max(0, tr[tr.length - 1] - FOLD.reachOut * d.radius) : 0 };
     yield n;
@@ -618,8 +619,10 @@ export function* remnantOf(tide: Tide, pair: FoldPair, perSlice: number = SLICE_
     const free: number[] = [];
     for (let i = 0; i < n; i += 1) {
       keys[i] = Math.hypot(g.x[i], g.z[i]) * (1 + FOLD.jitter * (u01(pair.seed, 0x4a, i, disc) - 0.5));
-      if (!(rStart[i] > tailR2)) free.push(keys[i]);
+      if (!(rStart[i] > tailR)) free.push(keys[i]);
+      if (hand()) yield i;
     }
+    yield n;
     let cutoff = -Infinity;
     let keptN = 0;
     if (disc === 0) {
@@ -628,10 +631,11 @@ export function* remnantOf(tide: Tide, pair: FoldPair, perSlice: number = SLICE_
       rem.shortfall = want - keptN;
       const ordered = Float64Array.from(free).sort();
       cutoff = keptN > 0 ? ordered[keptN - 1] : -Infinity;
+      yield n;
     }
     for (let i = 0; i < n; i += 1) {
       let kind: number;
-      if (rStart[i] > tailR2) {
+      if (rStart[i] > tailR) {
         kind = KIND.stream;
         // ranked by its distance at the hand-over: 0 the nearest, 1 the farthest
         let lo = 0;
@@ -651,6 +655,7 @@ export function* remnantOf(tide: Tide, pair: FoldPair, perSlice: number = SLICE_
       }
       kinds[i] = kind;
       rem.counts[disc][kind] += 1;
+      if (hand()) yield i;
     }
     yield n;
     // 4. the swing's time: the largest whose deepest point is no nearer the heart than half the lesser of the start's and the home's distance

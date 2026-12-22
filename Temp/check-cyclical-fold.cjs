@@ -3,6 +3,7 @@
  * rules for a pure module. The tide (tide.ts, with its TIDE LINE 2: `fateOf`, `tideFated`, GALAXY-LIFE 20.11) is read as it is on main; the discs are the sheet's (R 2,200,
  * mass 1; seeds 5 and 6), BOTH WITH [1, 1] and A AGAINST [-1, 1], handed over at 0.5625 and 0.5; the short form; a visitor tilted 0.6 and
  * turned 1.1. The folded things are GRAINS (28,000 a disc: real); a test star is folded as the grain at its dealt place (the STARS runs).
+ * Claims 1, 2 (on its home), 3 and 7 are read on an even SAMPLE of the grains (the printed counts), the homes themselves on every grain.
  *   1. THE JOIN: at `tide.fold` the fold's place IS `tideFated`'s (bit for bit; its light too) and the speed just after equals the speed it was drawn moving
  *      just before (a one-sided second-order difference, e 1e-7 against one at 3e-7; jump under 1e-3 of the outer circle speed a moment).
  *   2. THE HOMES: by `meet` (a stream's by 1) every grain is on its home; the shells are caps of a sphere about the joined heart, 45 degrees
@@ -17,7 +18,7 @@
  *   5. The same twice; the Remnant the same in one go and at two slice sizes; read backwards and shuffled as forwards.
  *   6. ARMS: KEPT 0.8's host grains at 1 show the arms, 0.1's none (ARMS_HIGH, ARMS_LOW times an even disc's share).
  *   7. NO JOLT: in the world (the hearts' own path included) every grain's speed just before and just after the join, the meeting, the breath's
- *      turn, the event's end and `fEnd` is the same, and at a true 60 frames a second of HOME's eight minutes no step is over 0.06 R.
+ *      turn, the event's end and `fEnd` is the same, and at a true 60 frames a second of HOME's eight minutes no step is over 0.06 R (one pair of frames in 41).
  *   Also: the short form has one shell and no stream; a tearing is refused with its named error; each grain's home and start take at most
  *   36 bytes; a lone read before `fold` is untouched. Printed: the least distance from the OTHER heart before `meet`, the fastest inward
  *   speed, the shortest swing, an unequal pair's figures.
@@ -127,6 +128,9 @@ const o2 = [0, 0, 0];
   assert.ok(/tearing is not folded/.test(said), `a tearing is refused with its named error (got "${said}")`);
 }
 
+// a fall-back that ends with the event is refused (the tail would jump home in no time)
+for (const fEnd of [1, 0.5, NaN]) assert.throws(() => run(F.remnantOf(STARS.tide, { ...STARS.pair, fEnd })), /fall-back must end after/, `fEnd ${fEnd} is refused`);
+
 // the grain at a place, at a moment (own frame, the place itself, not the shift)
 const grainAt = (ctx, d, g, f, out) => {
   F.foldGrainAt(ctx.tide, ctx.rem, f, d, g, sh);
@@ -142,6 +146,8 @@ if (TIME) {
   const ctx = WITH;
   const g = GRAINS[0];
   const n0 = 6000;
+  // warm first: the slice is sized by what tideFated costs once it is compiled
+  for (let i = 0; i < 20000; i += 1) T.tideFated(ctx.tide, ctx.pair.fate, 0.5, 0, Math.hypot(g.x[i], g.z[i]), Math.atan2(g.z[i], g.x[i]), sh);
   let a0 = realNow();
   for (let i = 0; i < n0; i += 1) { const k = (i * 4) % g.n; T.tideFated(ctx.tide, ctx.pair.fate, 0.5, 0, Math.hypot(g.x[k], g.z[k]), Math.atan2(g.z[k], g.x[k]), sh); }
   const nsReal = ((realNow() - a0) * 1e6) / n0;
@@ -155,7 +161,8 @@ if (TIME) {
   for (;;) { const r = it['next'](); const now = realNow(); slices.push(now - last); last = now; if (r.done) { rem = r.value; break; } if (realNow() - t0 > BUDGET_MS) { say('time limit: stopped'); process.exit(1); } }
   const makeTotal = slices.reduce((s, x) => s + x, 0);
   const worst = slices.reduce((a, b) => Math.max(a, b), 0);
-  say(`  remnantOf (the starts made once, both discs: ${GRAINS[0].n + GRAINS[1].n} grains): ${slices.length} slices of ${K}, worst ${worst.toFixed(2)} ms, total ${makeTotal.toFixed(0)} ms`);
+  const at = slices.indexOf(worst);
+  say(`  remnantOf (the starts made once, both discs: ${GRAINS[0].n + GRAINS[1].n} grains): ${slices.length} slices of ${K}, worst ${worst.toFixed(2)} ms (slice ${at + 1}), ${slices.filter((v) => v > 2).length} over 2 ms, total ${makeTotal.toFixed(0)} ms`);
   assert.ok(worst < 5, `remnantOf's worst slice under 5 ms (${worst.toFixed(2)})`);
   const c = { ...ctx, rem };
   for (const total of [28000, 40000]) {
@@ -273,6 +280,9 @@ for (const [name, ctx] of LIST) {
       }
       if (kind === KIND.kept) {
         assert.ok(Math.hypot(home[0] - G_.x[g], home[2] - G_.z[g]) < 1e-3, `${name}: a kept grain is at its dealt place in the plane`);
+        const y0 = G_.y[g];
+        if (Math.abs(y0) >= 1e-6) assert.ok(Math.abs(home[1] - F.FOLD.deep * y0) < 1e-3, `${name}: and ${F.FOLD.deep} times as high (${home[1].toFixed(2)} for ${y0.toFixed(2)})`);
+        else assert.ok(Math.abs(home[1]) <= F.FOLD.flat * R, `${name}: one dealt flat is given a height`);
       }
       if (kind !== KIND.kept) {
         const rr = Math.hypot(home[0], home[1], home[2]);
