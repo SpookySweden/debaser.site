@@ -200,6 +200,9 @@ export function slowShare(clock: SimClock): number | undefined {
  */
 export const heldShare = (clock: SimClock): number | undefined => (clock.own && clock.paused ? 0 : slowShare(clock));
 
+/** Your own clock paused, or at REAL TIME: the sky all but stands, a picture to look at (AUTO EVERYWHERE leaves it alone: `auto-near.ts`). */
+export const timeHeld = (clock: SimClock): boolean => clock.own && (clock.paused || (clock.pace > 0 && clock.pace <= REAL_PACE));
+
 /**
  * A slow pace's share near a planet's ground, where the sky slows time to `ease` of itself: slowed with it, but never under real
  * time (standing there at REAL TIME, a second is a second). Paused (0) stays paused.

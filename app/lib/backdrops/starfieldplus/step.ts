@@ -88,6 +88,10 @@ function easeNow(state: StarState): number {
  */
 export function stepStars(state: StarState, values: Values, env: EngineEnv): void {
   driveSeen(state);
+  // OMEGA, the same screen in dots of another size (AUTO's last step, or DOT SIZE turned): what is followed keeps its place on it. It is kept
+  // in cells, and eased, so the view swung round by 14 degrees and came slowly back.
+  const by = env.w / Math.max(1, state.w);
+  if (state.features.omega === true && by !== 1 && Math.abs(env.h / Math.max(1, state.h) / by - 1) < 0.02) for (const key of ['x', 'y', 'r'] as const) state.aim[key] *= by;
   state.w = env.w;
   state.h = env.h;
   // (Motion off: one picture, so the ground it stands on is made for it, not over the frames after.)
