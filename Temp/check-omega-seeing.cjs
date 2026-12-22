@@ -12,6 +12,13 @@
  *      camera and no body; after OMEGA's picture no layer is left on for another background.
  *   8. THE WEB, two universes side by side: each pane takes the layer, and gives it back.
  *   9. ROUND A GREAT HOLE the colours kept between pictures are made again when the layer changes.
+ *  10. THE SWITCH goes through every layer and home again; OMEGA comes in NATURAL; COLOURS of the reader's own go before NATURAL alone. It is the
+ *      reader's own on anybody's page: no worn look, PARTY or saved setting moves it, and no copy of the settings holds it.
+ *  11. ONE PASSES INTO THE NEXT: the old picture goes dot by dot, never back, and is gone in 0.7 s; at once with motion off.
+ *  12. WORLDS close up: their land by its warmth in HEAT, a lit slope never darker than one in shadow, an EYE world hottest under its sun; in GASES no
+ *      world is gold (that is hydrogen's); snow and cloud are theirs too where the page hands over no white, as the built page doesn't.
+ *  13. SWITCHED IS THE SAME AS COME IN: on the web, near enough to see the far light, a layer switched to is cell for cell the one there from the start
+ *      (nothing kept from the layer before shows); the far galaxies bent round the web have each layer's colours, in the same places.
  * The old picture itself is held against main by `Temp/SPLIT-OMEGA/same-sky.cjs`; here switched off is held against never switched on.
  * Run: node Temp/check-omega-seeing.cjs (the clean run, then each plant: it must turn its own claim red).
  */
@@ -118,6 +125,77 @@ function claimsOf(L) {
   let asked = 0;
   const askIn = (layer) => { Y.SEEING.layer = layer; asked = 0; A.setSources(suns, () => (asked += 1), 0, 0, 0, 1); Y.SEEING.layer = 'off'; return asked; };
   claim(9, 'round a great hole the colours are asked for once, kept, and asked for again in another layer', askIn('off') > 0 && askIn('off') === 0 && askIn('gases') > 0 && askIn('gases') === 0 && askIn('off') > 0);
+  // 10
+  const S = L.of('seeing/switch.ts');
+  const G = L.of('seeing/looking.ts');
+  const def = L.of('cyclical/def.ts').CYCLICAL_DEF;
+  const on = (values) => { G.seeThrough(values); const is = Y.SEEING.layer; G.seeThrough(null); return is; };
+  claim(10, 'OMEGA comes in NATURAL', on(def.defaults) === 'natural' && S.wayOf(def.defaults).id === 'natural');
+  let round = def.defaults;
+  const met = S.WAYS.map(() => { const at = on(round); round = { ...round, layer: S.nextWay(round).id }; return at; });
+  claim(10, `the switch goes through ${met.join(', ')} and home`, new Set(met).size === S.WAYS.length && on(round) === 'natural');
+  claim(10, 'each has a line of its own, and colours of the reader\'s own claim none', new Set(S.WAYS.map((way) => S.seenIn({ ...def.defaults, layer: way.id }))).size === S.WAYS.length && !/HYDROGEN/.test(S.seenIn({ ...def.defaults, colours: 'rainbow' })) && S.wayTip({ ...def.defaults, colours: 'rainbow' }) !== S.WAYS[0].tip && S.wayTip({ ...def.defaults, colours: 'rainbow', layer: 'heat' }) === S.WAYS[2].tip);
+  claim(10, 'NATURAL in colours of the reader\'s own is no layer', on({ ...def.defaults, colours: 'rainbow' }) === 'off');
+  // Beside OMEGA's settings and not one of them: laid over whoever's they are, never stored with them.
+  const memory = new Map();
+  const before = global.window;
+  global.window = { localStorage: { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => void memory.set(k, String(v)), removeItem: (k) => void memory.delete(k) }, addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout };
+  const store = L.of('store.ts');
+  const mine = L.of('seeing/seen-in.ts');
+  let heard = 0;
+  const stop = store.subscribeToBackdropScenes(() => (heard += 1));
+  mine.seeIn('heat');
+  const laid = store.backdropValues('cyclical');
+  claim(10, 'the choice is heard, laid over OMEGA\'s values, and the same object till it changes', heard === 1 && laid.layer === 'heat' && store.backdropValues('cyclical') === laid && store.backdropValues('starfieldplus').layer === undefined);
+  const slot = L.lib('ui/backdrop-slot.ts');
+  slot.wearBackdrop('cyclical');
+  store.wearBackdropValues('cyclical', { ...def.defaults, sky: 35, layer: 'gases' });
+  claim(10, 'a profile\'s worn look puts nobody else\'s on you, and the key works there', store.backdropValues('cyclical').sky === 35 && store.backdropValues('cyclical').layer === 'heat' && (mine.seeIn('gases'), store.backdropValues('cyclical').layer === 'gases' && store.backdropKnobsWorn()));
+  store.wearBackdropValues(null, null);
+  slot.wearBackdrop(null);
+  store.setBackdropValues('cyclical', { ...store.backdropValues('cyclical'), sky: 70 });
+  store.setBackdropValues('cyclical', L.of('knobs.ts').partyValues(def, () => 0.4, store.backdropValues('cyclical'), []));
+  claim(10, 'PARTY leaves it, and no copy of the settings holds it', store.backdropValues('cyclical').layer === 'gases' && ![...memory].some(([k, v]) => k !== 'debaser.omega.seen-in.v1' && /"layer"/.test(v)));
+  stop();
+  global.window = before;
+  if (before === undefined) delete global.window;
+  claim(10, 'GASES and HEAT go before COLOURS', on({ ...def.defaults, layer: 'heat', colours: 'rainbow' }) === 'heat');
+
+  // 11
+  const W = L.of('seeing/passage.ts');
+  const [w, h] = [40, 24];
+  const pass = W.newPassage();
+  const frame = (value, seen, at, still = false) => { const px = pass.px; W.passageBegins(pass, px, seen, at, still); px.fill(value); W.passageOver(pass, px, w, h, at, still); let old = 0; for (const c of px) if (c !== value) old += 1; return old / px.length; };
+  pass.px = new Uint32Array(w * h);
+  claim(11, 'the first picture comes whole', frame(1, 'natural', 100) === 0);
+  const shares = [0, 0.1, 0.25, 0.45, 0.65, 0.71].map((t) => frame(2, 'gases', 101 + t));
+  claim(11, `the old picture is all there, goes a little more each frame, and is gone (${shares.map((s) => s.toFixed(2)).join(' ')})`, shares[0] === 1 && shares.every((s, i) => i === 0 || s < shares[i - 1] || s === 0) && shares.at(-1) === 0);
+  claim(11, 'motion off: at once', frame(3, 'heat', 110, true) === 0 && frame(3, 'heat', 110.1, true) === 0);
+
+  // 12
+  Y.SEEING.layer = 'heat';
+  const land = G.landPalette(palette);
+  const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+  claim(12, 'in HEAT sand is brighter than sea, sea than snow, lava than all', lum(land['sepia-paper']) > lum(land['royal-blue']) && lum(land['royal-blue']) > lum(land.white) && lum(land.rose) > lum(land['sepia-paper']));
+  claim(12, 'a world near its sun is brighter in HEAT than one far out', lum(G.worldWarm(palette, 700)) > 1.5 * lum(G.worldWarm(palette, 80)));
+  const B = L.of('starfieldplus/terrain/biome.ts').BIOME;
+  const X = L.of('starfieldplus/terrain/palette.ts');
+  const ground = G.groundInks(palette);
+  const day = (b, n = 3) => lum(ground[b * X.TONES + n]);
+  claim(12, 'HEAT: burnt rock under an EYE world\'s sun is brighter than its sand, sand than its green ring, that than the sea, the sea than ice', [B.BASALT, B.DUNES, B.GRASS, B.SEA, B.ICE].every((b, i, all) => i === 0 || day(b) < day(all[i - 1])));
+  claim(12, 'HEAT: on no kind of ground is a lit slope darker than one in shadow', Object.values(B).every((b) => [1, 2, 3, 4].every((n) => day(b, n) >= day(b, n - 1))));
+  const { white: _, ...bare } = palette;
+  const whites = ['gases', 'heat'].map((layer) => { Y.SEEING.layer = layer; return [G.landPalette(palette).white, G.landPalette(bare).white, G.worldWhite(bare, 0xffffffff)]; });
+  claim(12, 'where the page hands over no white, snow and cloud are the layer\'s all the same', whites.every(([a, b, c]) => a === b && b === c && a !== 0xffffffff));
+  Y.SEEING.layer = 'gases';
+  const eyeWorld = { kind: 'eye', key: 'g:s1:p0', seed: 7, age: 0.6, thick: 0.6, water: 0.5, sunHeat: 0.05, locked: true, hasSea: true, light: 1 };
+  const grey = X.huedPaletteOf(eyeWorld, G.landPalette(palette), { world: G.worldInk('gases', palette, 0.3), sun: G.landSun(palette, G.sunInk('gases', palette, 0.4)) });
+  claim(12, 'GASES: no ground of an EYE world is gold', [...grey].every((c) => (c & 255) - ((c >>> 16) & 255) < 24));
+  const cold = ['natural', 'gases', 'heat'].map((layer) => { Y.SEEING.layer = layer; return G.coldGas(palette, palette['light-blue']); });
+  claim(12, 'gas before the first suns: its own in NATURAL, all but gone in GASES, deep red in HEAT', cold[0] === palette['light-blue'] && lum(cold[1]) < 0.35 * lum(cold[0]) && (cold[2] & 255) > 3 * ((cold[2] >>> 16) & 255));
+  Y.SEEING.layer = 'natural';
+  claim(12, 'in NATURAL a world\'s land is its own', G.landPalette(palette) === palette && G.groundInks(palette) === undefined && G.landSun(palette, 5) === 5 && G.worldWhite(palette, 5) === 5);
+  Y.SEEING.layer = 'off';
   return out;
 }
 
@@ -129,11 +207,71 @@ function pictured(L, scene) {
   const Y = L.of('seeing/layers.ts');
   const { DYES } = L.lib('ui/themes.ts');
   const palette = Object.fromEntries(E.DYES.map((name) => [name, E.pixelFromHex(DYES[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] ?? '') ?? 0]));
+  const gold = (c) => (c & 255) - ((c >>> 16) & 255) > 40;
+  if (scene === 'far') {
+    const O = L.of('cyclical/dive.ts');
+    const S = L.of('cyclical/sim.ts');
+    const p = omega(L, { colours: 'true', detail: 'high' }, { into: false });
+    const c = p.state.cosmos;
+    let dot = 0;
+    while (c.rails.matterIn[dot] === 1) dot += 1;
+    S.centreOnDot(c, dot, 4);
+    p.run(20, 5);
+    const draw = (layer, times = 24) => { p.state.passage = undefined; for (let k = 0; k < times; k += 1) O.omegaEngine.render(p.state, { ...p.v, layer }, p.pixels, palette, p.env); return Uint32Array.from(p.pixels); };
+    // (Each kind of thing kept is let go by a jump to another size and back, so a layer can be come to with nothing kept from the one before.)
+    const w = p.env.w;
+    const B = L.of('cyclical/darkweb.ts');
+    const alone = (layer) => { B.SIGNS.bent = false; const none = draw(layer); B.SIGNS.bent = true; const all = draw(layer); const at = []; for (let i = 0; i < all.length; i += 1) if (all[i] !== none[i]) at.push(i); return { at, all }; };
+    const [n, g, h] = ['natural', 'gases', 'heat'].map(alone);
+    claim(13, `the far galaxies are there (${n.at.length} cells) and in the same places in each layer`, n.at.length > 200 && n.at.join() === g.at.join() && n.at.join() === h.at.join());
+    const colour = (one) => one.at.reduce((sum, i) => sum + Math.abs((one.all[i] & 255) - ((one.all[i] >>> 16) & 255)), 0) / one.at.length;
+    const bright = (one) => one.at.reduce((sum, i) => sum + (one.all[i] & 255) + ((one.all[i] >>> 8) & 255) + ((one.all[i] >>> 16) & 255), 0) / one.at.length;
+    claim(13, `GASES: grey and fainter; HEAT: redder and brighter (colour ${colour(n).toFixed(0)}, ${colour(g).toFixed(0)}, ${colour(h).toFixed(0)}; light ${bright(n).toFixed(0)}, ${bright(g).toFixed(0)}, ${bright(h).toFixed(0)})`, colour(g) < 0.6 * colour(n) && bright(g) < 0.75 * bright(n) && colour(h) > 1.2 * colour(n) && bright(h) > 1.1 * bright(n));
+    // One step, so nothing but the layer differs: switched to from another, against come to after everything kept was let go.
+    const fresh = (layer) => { const { w: ww, h: hh } = p.env; const was = p.pixels; const other = new Uint32Array((ww - 8) * hh); for (let k = 0; k < 3; k += 1) O.omegaEngine.render(p.state, { ...p.v, layer }, other, palette, { ...p.env, w: ww - 8 }); p.pixels = was; return draw(layer); };
+    for (const [from, to] of [['natural', 'gases'], ['gases', 'heat'], ['heat', 'natural']]) {
+      const own = fresh(to);
+      fresh(from);
+      const switched = draw(to);
+      let off = 0;
+      for (let i = 0; i < own.length; i += 1) if (own[i] !== switched[i]) off += 1;
+      claim(13, `${from} to ${to}: as if it had been ${to} all along (${off} cells off, of ${w} across)`, off === 0);
+    }
+    return out;
+  }
+  if (scene === 'eye') {
+    const T = L.of('starfieldplus/terrain/index.ts');
+    const TU = L.of('starfieldplus/turns.ts');
+    const G = L.of('seeing/looking.ts');
+    let [p, at] = [null, null];
+    for (let nth = 0; nth < 8 && at === null; nth += 1) {
+      p = omega(L, { colours: 'true' }, { nth });
+      const { systems, sb } = p.sky();
+      for (let k = 0; k < systems.length && at === null; k += 1) for (let n = 0; n < systems[k].planets.length && at === null; n += 1) if (sb.how[k] === 0 && T.isEyeBody(TU.turnBody(systems, k, n))) at = [k, n];
+    }
+    if (at === null) return [[12, 'an EYE world to look at', false]];
+    const g = p.sky();
+    L.of('starfieldplus/sim.ts').goTo(g, at[0], p.gv(), at[1]);
+    p.skip(700);
+    const O = L.of('cyclical/dive.ts');
+    const f = L.of('starfieldplus/framing.ts');
+    // (Round to the side its sun lights.)
+    g.visit.yaw += Math.PI;
+    g.visit.zoom = g.visit.shown = f.skylineZoom(g, g.visit, p.gv()) * (4 / f.SKYLINE);
+    p.skip(3);
+    const draw = (layer) => { p.state.passage = undefined; for (let k = 0; k < 12; k += 1) O.omegaEngine.render(p.state, { ...p.v, layer }, p.pixels, palette, p.env); const px = p.pixels; const { w, h } = p.env; const got = []; for (let y = Math.floor(h * 0.4); y < h * 0.6; y += 1) for (let x = Math.floor(w / 2 - h * 0.1); x < w / 2 + h * 0.1; x += 1) got.push(px[y * w + x]); return got; };
+    const [n, s, h] = ['natural', 'gases', 'heat'].map(draw);
+    claim(12, 'an EYE world from orbit, the real picture: its middle in colour in NATURAL, and never gold in GASES', n.some((c) => Math.abs((c & 255) - ((c >>> 16) & 255)) > 40) && !s.some(gold));
+    // (The site's own colours: under its sun it is pale orange, 586 of 765; its ground mixed from the dyes, as it first was, 259.)
+    const light = h.map((c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)).sort((a, b) => a - b)[h.length >> 1];
+    claim(12, `and in HEAT its middle glows by its warmth (${light} of 765)`, light > 420);
+    return out;
+  }
   if (scene === 'web') {
     const O = L.of('cyclical/dive.ts');
     const p = omega(L, { parallel: '2', colours: 'mix' }, { into: false });
     p.run(4, 99);
-    const draw = (layer) => { for (let k = 0; k < 3; k += 1) O.omegaEngine.render(p.state, layer === undefined ? p.v : { ...p.v, layer }, p.pixels, palette, p.env); return Uint32Array.from(p.pixels); };
+    const draw = (layer) => { p.state.passage = undefined; for (let k = 0; k < 3; k += 1) O.omegaEngine.render(p.state, layer === undefined ? p.v : { ...p.v, layer }, p.pixels, palette, p.env); return Uint32Array.from(p.pixels); };
     // (Each pane's own table of its galaxies' colours: the threads' light is another file's.)
     const inks = (side) => (side === 0 ? p.state.cosmos : p.state.cosmos.panes[side - 1]).matterLut.join();
     const half = (px, side) => { const w = p.env.w; const got = []; for (let i = 0; i < px.length; i += 1) if ((i % w < w / 2 ? 0 : 1) === side) got.push(px[i]); return got.join(); };
@@ -155,18 +293,17 @@ function pictured(L, scene) {
     const p = omega(L, { colours: 'mix' });
     p.skip(20);
     // The last few pictures are drawn over and over from one moment; the first of each is thrown away (what it remembers settles).
-    const draw = (layer) => { const v = layer === undefined ? p.v : { ...p.v, layer }; for (let k = 0; k < 5; k += 1) O.omegaEngine.render(p.state, v, p.pixels, palette, p.env); return Buffer.from(Uint32Array.from(p.pixels).buffer); };
+    // (The clock stands here, so one layer passing into the next, claim 11's, would never be over: each is begun afresh.)
+    // (NATURAL by its COLOURS, as on the site; any other by its name.)
+    const draw = (layer) => { const v = layer === undefined ? p.v : layer === 'natural' ? { ...p.v, layer, colours: 'true' } : { ...p.v, layer }; p.state.passage = undefined; for (let k = 0; k < 5; k += 1) O.omegaEngine.render(p.state, v, p.pixels, palette, p.env); return Buffer.from(Uint32Array.from(p.pixels).buffer); };
     const where = () => { const g = p.sky(); const s = L.of('starfieldplus/draw-lists.ts').scratch; const c = g.camera; const n = L.of('starfieldplus/draw-bodies.ts').drawnLast?.is ?? 40; return JSON.stringify([c.x, c.y, c.z, c.yaw, c.pitch, c.focal, g.visit, Array.from(s.sx.slice(0, n)), Array.from(s.sy.slice(0, n)), Array.from(s.rad.slice(0, n))]); };
     draw();
     const plain = draw();
     const stood = where();
     claim(7, 'the same moment drawn twice is one picture', plain.equals(draw()));
     claim(7, 'no value that is no layer changes a cell', plain.equals(draw('rust')) && plain.equals(draw('off')));
-    const first = draw('natural');
-    p.v.colours = 'true';
-    claim(7, 'COLOURS TRUE, as OMEGA comes, is NATURAL', first.equals(draw()));
-    p.v.colours = 'mix';
-    draw();
+    claim(7, 'NATURAL in colours of the reader\'s own is their colours, cell for cell', plain.equals((p.v.layer = 'natural', draw())));
+    delete p.v.layer;
     const each = ['natural', 'gases', 'heat'].map((layer) => { const px = draw(layer); return { px, stood: where() }; });
     const apart = (a, b) => { const x = new Uint32Array(a.buffer, a.byteOffset, a.length / 4); const y = new Uint32Array(b.buffer, b.byteOffset, b.length / 4); let n = 0; let lit = 0; for (let i = 0; i < x.length; i += 1) { if (((x[i] | y[i]) & 0xffffff) !== 0) lit += 1; if (x[i] !== y[i]) n += 1; } return n / Math.max(1, lit); };
     claim(7, `the three differ from the old picture and from each other (${apart(each[0].px, each[1].px).toFixed(2)}, ${apart(each[1].px, each[2].px).toFixed(2)} of the lit cells)`, each.every((e) => apart(e.px, plain) > 0.2) && apart(each[0].px, each[1].px) > 0.2 && apart(each[1].px, each[2].px) > 0.2);
@@ -174,6 +311,35 @@ function pictured(L, scene) {
     claim(7, 'after OMEGA\'s picture no layer is left on', Y.SEEING.layer === 'off');
     draw();
     claim(7, 'and switched off again, the old picture is back cell for cell', plain.equals(draw()));
+    // The galaxies about you, kept from the web as you came in: each layer's own inks, in the same places, and their own again after.
+    const skyIs = (layer) => { draw(layer); return (p.state.sky ?? []).map((g) => ({ ink: g.ink, at: [g.dot, g.x, g.y, g.z, g.size, g.flat, g.lean].join() })); };
+    const skies = [undefined, 'natural', 'gases', 'heat', undefined].map(skyIs);
+    const inksOf = (sky) => sky.map((g) => g.ink).join();
+    claim(7, `the ${skies[0].length} galaxies about you take each layer's inks, not the one you came in with, and give them back`, skies[0].length > 20 && inksOf(skies[2]) !== inksOf(skies[1]) && inksOf(skies[3]) !== inksOf(skies[1]) && inksOf(skies[3]) !== inksOf(skies[2]) && inksOf(skies[4]) === inksOf(skies[0]) && skies.every((sky) => sky.map((g) => g.at).join() === skies[0].map((g) => g.at).join()));
+    // WHOLE, the chart of the universe (`cyclical/survey.ts`), from inside this galaxy: looked at another way there, the picture of the way back is of that way.
+    {
+      const V = L.of('cyclical/survey.ts');
+      const shown = (layer) => { const v = { ...p.v, layer, colours: 'true' }; V.surveyEngine.render(p.state, v, p.pixels, palette, p.env); return Buffer.from(Uint32Array.from(p.pixels).buffer); };
+      const go = (n) => { for (let k = 0; k < n; k += 1) { L.tick(16); V.surveyEngine.step(p.state, p.v, p.env); } };
+      const taken = [];
+      const { render } = O.omegaEngine;
+      O.omegaEngine.render = (state, v, ...rest) => { taken.push(v.layer); return render(state, v, ...rest); };
+      p.state.passage = undefined;
+      V.surveyEngine.action(p.state, 'survey', p.v, p.env);
+      go(1); shown('natural'); go(200);
+      const chart = shown('natural');
+      const began = shown('heat');
+      p.state.passage = undefined;
+      const heat = shown('heat');
+      claim(7, 'on the chart of the WHOLE universe a layer shows, and one passes into the next there too', !chart.equals(heat) && chart.equals(began));
+      taken.length = 0;
+      V.surveyEngine.action(p.state, 'survey', p.v, p.env);
+      go(2); shown('heat'); go(2); shown('heat');
+      claim(7, 'and the way back into the galaxy is by a picture of it taken in the way you see now, once', taken.join() === 'heat');
+      go(200);
+      O.omegaEngine.render = render;
+      claim(7, 'back, no layer is left on', (shown('heat'), Y.SEEING.layer === 'off') && !V.surveying(p.state));
+    }
     // At the galaxy's great hole, whose light and streams keep colours of their own.
     p.act(O.TO_HEART ?? 'toheart');
     const g = p.sky();
@@ -199,6 +365,23 @@ const PLANTS = [
   { name: 'HEAT stopped by dust', part: 4, file: 'seeing/layers.ts', from: 'heat: [0.078, 0.041, 0.078]', to: 'heat: [0.78, 1, 1.32]' },
   { name: 'NATURAL sees the cold', part: 5, file: 'seeing/layers.ts', from: "layer === 'heat' ? [120, 500] : [900, 2600]", to: '[120, 500]' },
   { name: 'a theme repaints OMEGA', part: 6, file: 'backdrops/theme.ts', from: '            : {};\n  return { ...base, ...paint };', to: '            : { rose: ink[0] };\n  return { ...base, ...paint };' },
+  { name: 'NATURAL whatever the COLOURS', part: 10, file: 'seeing/looking.ts', from: "values?.colours === 'true' ? 'natural' : 'off'", to: "'natural'" },
+  { name: 'the old picture kept too long', part: 11, file: 'seeing/passage.ts', from: 'if (turn > along)', to: 'if (turn > Math.min(along, 0.5))' },
+  { name: 'a worn look brings its owner\'s layer', part: 10, file: 'backdrops/store.ts', from: '  if (values[WAY_KEY] === way) return values;', to: '  if (values[WAY_KEY] !== undefined) return values;' },
+  { name: 'cold gas blue in every layer', part: 12, file: 'seeing/looking.ts', from: "SEEING.layer === 'heat' ? inked(eyeOf('heat', palette).scale[0], 0.7) : own", to: 'own' },
+  { name: 'snow hot', part: 12, file: 'seeing/looking.ts', from: 'white: 0.16, vellum', to: 'white: 0.9, vellum' },
+  { name: 'burnt rock cold', part: 12, file: 'seeing/looking.ts', from: 'BASALT: 0.94', to: 'BASALT: 0.2' },
+  { name: 'slopes the wrong way up', part: 12, file: 'seeing/looking.ts', from: 'const SLOPES = [0.6, 0.74, 0.87, 0.95, 1];', to: 'const SLOPES = [1, 0.95, 0.87, 0.74, 0.6];' },
+  { name: 'no white of its own', part: 12, file: 'seeing/looking.ts', from: '{ white: 0xffffffff, ...palette }', to: 'palette' },
+  { name: 'GASES\' gold sun on the land', part: 12, file: 'seeing/looking.ts', from: "(SEEING.layer === 'gases' ? inked(eyeOf('gases', palette).suns[0], 0.6) : sun)", to: 'sun' },
+  { name: 'the gold sun handed to the ground', part: 12, file: 'starfieldplus/draw-bodies.ts', from: 'sun: landSun(palette, ', to: 'sun: ((_: Palette, c: number) => c)(palette, ', scene: 'eye' },
+  { name: 'HEAT\'s ground mixed from dyes', part: 12, file: 'starfieldplus/draw-bodies.ts', from: '          inks: groundInks(palette),\n', to: '', scene: 'eye' },
+  { name: 'the far light keeps the layer before', part: 13, file: 'cyclical/darkmatter.ts', from: 'let key = `${SEEING.layer} ', to: 'let key = `', scene: 'far' },
+  { name: 'the bent galaxies keep the layer before', part: 13, file: 'cyclical/darkweb.ts', from: ' && seen.way === SEEING.layer;', to: ';', scene: 'far' },
+  { name: 'the bent galaxies NATURAL in every layer', part: 13, file: 'cyclical/darkweb.ts', from: '  const way = SEEING.layer;', to: "  const way: string = 'natural';", scene: 'far' },
+  { name: 'the galaxies about you keep the layer you came in with', part: 7, file: 'cyclical/dive.ts', from: 'if (state.sky) state.sky = skyIn(', to: 'if (state.sky && state.sky.length < 0) state.sky = skyIn(', scene: 'galaxy' },
+  { name: 'the way back in the layer you left in', part: 7, file: 'cyclical/survey.ts', from: 'survey.shotIn !== layerOfValues(values)', to: 'survey.shotIn === undefined', scene: 'galaxy' },
+  { name: 'the chart jumps to the next layer', part: 7, file: 'cyclical/survey.ts', from: '  seen(state, values, pixels, env, () => {', to: '  state.passage = undefined;\n  seen(state, values, pixels, env, () => {', scene: 'galaxy' },
   { name: 'the layer left on', part: 7, file: 'cyclical/dive.ts', from: 'seeThrough(null);', to: '', scene: 'galaxy' },
   { name: 'the hole keeps the layer\'s colours', part: 9, file: 'starfieldplus/around.ts', from: ' || sourcesIn !== SEEING.layer', to: '' },
   { name: 'one memory for every pane', part: 8, file: 'cyclical/sim.ts', from: "(state.seenIn ?? 'off') === SEEING.layer", to: "((globalThis.__one ??= 'off') === SEEING.layer || ((globalThis.__one = SEEING.layer), false))", scene: 'web' },
@@ -221,8 +404,8 @@ const played = (scene, name) => new Promise((done) => {
   let bad = 0;
   const pure = claimsOf(loader());
   const scenes = {};
-  [scenes.galaxy, scenes.web] = await Promise.all([played('galaxy'), played('web')]);
-  const clean = [...pure, ...(scenes.galaxy ?? [[7, 'the galaxy was never drawn', false]]), ...(scenes.web ?? [[8, 'the web was never drawn', false]])];
+  [scenes.galaxy, scenes.web, scenes.far, scenes.eye] = await Promise.all(['galaxy', 'web', 'far', 'eye'].map((scene) => played(scene)));
+  const clean = [...pure, ...(scenes.galaxy ?? [[7, 'the galaxy was never drawn', false]]), ...(scenes.web ?? [[8, 'the web was never drawn', false]]), ...(scenes.far ?? [[13, 'the web close to was never drawn', false]]), ...(scenes.eye ?? [[12, 'the EYE world was never drawn', false]])];
   for (const [part, words, holds] of clean) {
     if (!holds) bad += 1;
     console.log(`${holds ? 'ok  ' : 'RED '} ${part}. ${words}`);
@@ -231,6 +414,7 @@ const played = (scene, name) => new Promise((done) => {
   PLANTS.forEach((plant, i) => {
     // (Only a claim that held in the clean run counts: one that is red anyway catches nothing.)
     const was = plant.scene === undefined ? pure : (scenes[plant.scene] ?? []);
+    if (tried[i] === null) console.log(`plant "${plant.name}": its picture was never drawn (the machine too full?)`);
     const red = (tried[i] ?? []).filter(([, , holds], n) => !holds && was[n]?.[2] === true).map(([part]) => part);
     const caught = red.includes(plant.part);
     if (!caught) bad += 1;
