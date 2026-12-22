@@ -292,7 +292,7 @@ if (doing('PLACE', 'THERE', 'LAND')) {
       if (doing('PLACE')) claim('PLACE', isTrue(one, p, word), `${where} | drawn ${JSON.stringify(drawnAt(one, p, 2.5).out)}, rise ${riseAt(one.w, p).toFixed(3)}, height ${heightAt(one.w, p).toFixed(3)}${word === 'CRATER' ? `, walls ${bowlAt(one.w, p)} of 16` : ''}`);
       const to = readBack(line);
       // (`walk` goes by the ground's y; north is the pole it turns anticlockwise about, which is the other where the world turns backwards.)
-      if (to !== null && each.body.spin < 0 && each.body.locked !== true) {
+      if (to !== null && each.body.spin < 0) {
         to.degrees += 180;
         back += 1;
       }
@@ -352,6 +352,13 @@ if (doing('PLACE', 'THERE', 'LAND')) {
     claim('PLACE', bowls >= 40, `crater floors are found (${bowls})`);
   }
   claim('PLACE', Object.keys(tally).length >= 9 || !doing('PLACE'), `at least nine of the words met (${Object.keys(tally).length})`);
+  if (doing('THERE')) {
+    // EDIT sets a world that kept one face to its sun turning backwards: the world made again keeps `locked` (`globe.ts` `retuned`), and its north changes ends all the same.
+    const one = make(worlds.find((each) => each.kind === 'airless'));
+    const p = norm([0.4, 0.3, 0.8]);
+    const [on, against] = [0.1, -0.1].map((spin) => atOnce({ ...one, w: { ...one.w, locked: true, spin } }, p));
+    claim('THERE', on.thing >= 0 && against.thing === on.thing && against.way === (on.way + 4) % 8, `a locked world set turning backwards: "${lineOf(on)}" becomes "${lineOf(against)}"`);
+  }
   claim('THERE', back >= 10, `ways told on worlds that turn backwards (${back})`);
   claim('LAND', seaLines >= 25 || !doing('LAND'), `at least 25 seas with land named (${seaLines})`);
 }

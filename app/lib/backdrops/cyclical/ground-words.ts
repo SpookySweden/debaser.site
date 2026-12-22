@@ -80,7 +80,7 @@ function read(w: World, [x, y, z]: Point): void {
 }
 
 /** A world that turns the other way about its axis: the pole it is seen turning anticlockwise from, its north, is the other one (so its sun comes up in the east, as anywhere). */
-const backwards = (w: World): boolean => w.spin < 0 && w.locked !== true;
+const backwards = (w: World): boolean => w.spin < 0;
 /** The way to the ground's own pole (its y) at a place and square to it, along the ground: north and east, but both the other way about where a world turns `backwards`. */
 function compass([x, y, z]: Point): { n: Point; e: Point } {
   const across = Math.hypot(x, z);
