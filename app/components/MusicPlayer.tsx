@@ -329,7 +329,7 @@ function BarGrip({ name, label, swap, floating }: { name: 'personal' | 'room'; l
         data-bar-name={name}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        title="Pick this bar up by its name to move it"
+        title="Pick this bar up by its name, or by any empty part of it, to move it"
       >
         {label}
       </span>

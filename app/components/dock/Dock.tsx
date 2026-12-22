@@ -22,7 +22,7 @@ import { modulesState, modulesWindowOpen, serverModules, serverModulesWindowOpen
 import { setSiteHidden, siteHidden, siteHiddenOnServer, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { useEdgeReserve } from '../../lib/ui/use-edge-reserve';
 import { VISITOR_PLACES, type VisitorPlaceId } from '../../lib/ui/visitor-mode';
-import { chooseMode, currentMode, serverMode, subscribeToMode } from '../../lib/ui/visitor-mode-store';
+import { chooseMode, currentMode, serverMode, startedNewcomer, subscribeToMode } from '../../lib/ui/visitor-mode-store';
 import { ownRoomState, subscribeToOwnRoom } from '../../lib/watch/own-room-client';
 import { collapseWatch, expandWatch, openWatch, subscribeToWatchWindow, watchWindowServerState, watchWindowState } from '../../lib/watch/watch-window';
 import { DOCK_GRID, DOCK_MARKS, dockMarkFile } from '../../lib/ui/art/pixel-marks';
@@ -32,6 +32,7 @@ import { setBarOpen, usePlayerDock } from '../MusicPlayer';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import { SIDE_MUSIC } from '../SiteNav';
 import { useVisitorPlaces, VISITOR_WHAT } from '../use-visitor-places';
+import { useAuth } from '../AuthProvider';
 
 /**
  * THE DOCK (SPEC-dock.md; Luke, 2026-12-02: "the buttons along the bottom for room and window and player , rework the ui like
@@ -93,6 +94,7 @@ export default function Dock() {
   const footHiding = useSyncExternalStore(subscribeToFootHide, footHides, footHidesOnServer);
   const player = usePlayerDock();
   const mode = useSyncExternalStore(subscribeToMode, currentMode, serverMode);
+  const newcomerHere = useSyncExternalStore(subscribeToMode, startedNewcomer, no);
   const { playing } = useMusicPlayer();
   const open = {
     arcade: useOpen(subscribeToArcadeWindow, arcadeOpen),
@@ -282,6 +284,7 @@ export default function Dock() {
           return <Tile key={def.key} def={def} on={on} onPress={press[def.key]} name={def.label} mark={drawnOrPixel(def.key)} />;
         })}
         {simple ? <FullDesktopKey /> : null}
+        {!simple && newcomerHere ? <SimpleDesktopKey /> : null}
         {/* THE FOOT HIDES (Luke, 2026-12-22; `foot-hide.ts`): the arrow says which way a press sends the dock and the player bar.
             A text arrow like the top bar's, not a tile: it is the dock's own switch, not a thing it opens. */}
         <button
@@ -331,6 +334,27 @@ function VisitorRow({ hidden, accountOpen }: { hidden: boolean; accountOpen: boo
         />
       ))}
     </>
+  );
+}
+
+/**
+ * The way back, at the end of the full row, for a browser that arrived as a newcomer and is not signed in: the MODE row is in
+ * PREFERENCES, which needs an account (coordinator, 2026-12-22: "a one-way door isn't what Luke agreed to"). A component of
+ * its own so that the sign-in is asked for only where it may be drawn.
+ */
+function SimpleDesktopKey() {
+  const { status } = useAuth();
+  if (status !== 'anonymous') return null;
+  return (
+    <button
+      type="button"
+      onClick={() => chooseMode('visitor')}
+      className="dock-full key text-label"
+      data-visitor-simple
+      {...explain('Brings back the simple desktop: COMIC, BOARD, ROOMS and YOU.', 'Everything else is put away, never removed. FULL DESKTOP brings it back.')}
+    >
+      [ SIMPLE DESKTOP ]
+    </button>
   );
 }
 

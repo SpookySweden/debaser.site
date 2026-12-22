@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { accountSettingsLoaded, serverAccountSettingsLoaded, subscribeToAccountSettingsLoaded } from '../lib/settings/account-settings';
 import { floatingState, subscribeToFloating } from '../lib/ui/floating-player';
-import { currentMode, MODE_MARK, noteAccount, serverMode, subscribeToMode } from '../lib/ui/visitor-mode-store';
+import { currentMode, MODE_MARK, noteAccount, noteVisit, serverMode, subscribeToMode } from '../lib/ui/visitor-mode-store';
 import { useAuth } from './AuthProvider';
 import { usePlayerDock } from './MusicPlayer';
 import { useMusicPlayer } from './MusicPlayerProvider';
@@ -42,6 +42,11 @@ export default function VisitorModeKeeper() {
   useEffect(() => {
     if (playing || inRoom || barVideo) document.documentElement.setAttribute(VISITOR_BAR_MARK, '');
   }, [playing, inRoom, barVideo]);
+
+  // For the one-time offer: a day here counts once, by the reader's own calendar.
+  useEffect(() => {
+    noteVisit(new Date().toLocaleDateString('en-CA'));
+  }, [mode]);
 
   // The dock stands on the player bar, and says how high it reaches only when its size changes. A bar that has just come or
   // gone for a newcomer moves the dock without resizing it, so the foot's strips are asked to measure again, as for a resized
