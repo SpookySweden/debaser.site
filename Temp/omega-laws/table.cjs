@@ -4,7 +4,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const PLACES = { web: 'the web', deep: 'deep in the web', end: 'far end', gulf: 'the gulf', star: 'a star', world: 'a world', air: 'its air', ground: 'its ground', in: 'the way in', out: 'the way out' };
-const COLUMNS = ['near', 'many', 'before', 'moment', 'still', 'steady', 'jump', 'end', 'replay', 'dark'];
+const COLUMNS = ['near', 'many', 'before', 'moment', 'still', 'steady', 'jump', 'cut', 'end', 'replay', 'marked', 'dark'];
 
 function write({ list, cells, galaxies, LAWS, TRIPS, knownOf, red }) {
   const file = path.join(__dirname, '..', '..', 'docs', 'lanes', 'laws-check', 'TABLE.md');

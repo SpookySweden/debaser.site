@@ -12,7 +12,7 @@ const PIECES = [['drawSmall', 0, 'far'], ['drawFarGalaxies', 3, 'far'], ['drawMo
 
 /** The catches put in place so far, in every script the page was given: the check stops if one is missing. */
 const FOUND = new Set();
-const WANTED = [...PIECES.map(([name]) => name), 'stepOmega', 'drawSystems', 'renderCyclical', 'terrainDraw', 'farSky'];
+const WANTED = [...PIECES.map(([name]) => name), 'stepOmega', 'drawSystems', 'renderCyclical', 'terrainDraw', 'farSky', 'every small far galaxy', "every one of the web's"];
 const lost = () => WANTED.filter((name) => !FOUND.has(name));
 
 function more(source) {
@@ -43,13 +43,13 @@ function more(source) {
     const body = out.slice(out.search(/(\n|\*\/ )function drawSmall\(pixels/));
     const own = (name) => body.match(new RegExp(`\\n\\s*(const ${name} = [^;\\n]*;)`))?.[1];
     if (['clear', 'lit', 'long'].some((name) => own(name) === undefined)) missed.push('the far galaxies of the whole sky (drawSmall)');
-    else put(/if \(look\.share <= 0\) return 0;/, (m) => `${m} if (globalThis.__laws?.watch === true) { const { focal } = camera; for (const g of smallOf(look.seed)) { ${own('clear')} ${own('lit')} if (lit <= 0) continue; ${own('long').replace('const', 'let')} globalThis.__laws.sphere.push(2 * long); } }`);
+    else put(/if \(look\.share <= 0\) return 0;/, (m) => (FOUND.add('every small far galaxy'), `${m} if (globalThis.__laws?.watch === true) { const { focal } = camera; for (const g of smallOf(look.seed)) { ${own('clear')} ${own('lit')} if (lit <= 0) continue; ${own('long').replace('const', 'let')} globalThis.__laws.sphere.push(2 * long); } }`));
   }
   if (has('drawFarGalaxies')) {
     const [all, list] = out.match(/for \(const far of ([^{\n]*[\w$\])])\)\s?\{/) ?? [];
     const least = Number(out.match(/if \(long < ([\d.]+) \|\| cx < -long/)?.[1] ?? 0.5);
     if (list === undefined) missed.push('the far galaxies of the whole sky (drawFarGalaxies)');
-    else put(all, (m) => `if (globalThis.__laws?.watch === true) for (const far of ${list}) if (far.size * focal >= ${least}) globalThis.__laws.sphere.push(2 * far.size * focal);\n    ${m}`);
+    else put(all, (m) => (FOUND.add("every one of the web's"), `if (globalThis.__laws?.watch === true) for (const far of ${list}) if (far.size * focal >= ${least}) globalThis.__laws.sphere.push(2 * far.size * focal);\n    ${m}`));
   }
   // A piece that draws: the picture before it and after it, so its cells are known (and nothing else's).
   for (const [name, at, kind] of PIECES) {
@@ -280,11 +280,16 @@ function install({ epoch, length }) {
       }
     return at;
   };
+  let shown = null;
   /** One picture of a journey: a step, the picture, and where everything in it is. */
   const frame = () => {
     L.suns = [];
     L.step(1);
     L.draw();
+    const px = K.pixels;
+    let changed = 0;
+    if (shown !== null) for (let i = 0; i < px.length; i += 1) if (far(px[i], shown[i])) changed += 1;
+    shown = px.slice();
     const s = st();
     const inside = s.rung === 'galaxy';
     const at = spots();
@@ -292,7 +297,7 @@ function install({ epoch, length }) {
     const g = s.galaxy;
     // (Your galaxy's own middle: what the web's picture of it and its own have in common.)
     const mid = inside ? (visit() === null || Number.isNaN(g.aim.x) ? null : { ...fn.middleCell(g) }) : s.dot >= 0 && fn.held(s) ? { ...fn.dotAt(s.cosmos, s.dot, env) } : null;
-    trail.push({ inside, at, mid, depth: fn.depth(s, L.v), scale: L.scale(), system: visit()?.system ?? -1, planet: visit()?.planet ?? -1, ground: away() !== null });
+    trail.push({ inside, at, mid, depth: fn.depth(s, L.v), scale: L.scale(), system: visit()?.system ?? -1, planet: visit()?.planet ?? -1, ground: away() !== null, changed: (100 * changed) / px.length });
   };
   /**
    * The biggest jump of a journey, in cells: how much farther a thing went in one picture than it went itself in any of the seven
@@ -302,7 +307,7 @@ function install({ epoch, length }) {
   const MOST = env.w;
   const jumps = (way) => {
     const none = { cells: 0, at: null };
-    const worst = { in: { ...none }, hand: { ...none } };
+    const worst = { in: { ...none }, hand: { ...none }, cut: { ...none } };
     const on = ([x, y]) => x >= 0 && y >= 0 && x < env.w && y < env.h;
     const went = (n, k) => {
       const [p, q] = [trail[n - 1]?.at.get(k), trail[n]?.at.get(k)];
@@ -331,8 +336,14 @@ function install({ epoch, length }) {
         const against = (way > 0 ? a.depth / b.depth : b.depth / a.depth) - 1;
         if (against * (env.h / 2) > worst.in.cells) worst.in = told(n, against * (env.h / 2), 'thrown back against the wheel, ');
       }
-      // (Down on a world its ground is the picture: STEADY's.)
-      if (a.ground || b.ground) continue;
+      // (Down on a world its ground is the picture, and no sun may be in it.)
+      if (a.ground || b.ground) {
+        // How much more of the picture changes at once than in the pictures beside it: a cut, as you come down to a world's ground or leave it.
+        let beside = 0;
+        for (let m = Math.max(1, n - NEAR); m <= Math.min(trail.length - 1, n + NEAR); m += 1) if (m !== n) beside = Math.max(beside, trail[m].changed);
+        if (b.changed - beside > worst.cut.cells) worst.cut = told(n, b.changed - beside, a.ground !== b.ground ? 'as the ground takes over or lets go, ' : '');
+        continue;
+      }
       const leapt = [];
       for (const [k, q] of b.at) {
         const p = a.at.get(k);
@@ -364,6 +375,7 @@ function install({ epoch, length }) {
   /** `way`: the wheel's, 1 in and -1 out. */
   const journey = (way, act) => {
     trail.length = 0;
+    shown = null;
     act();
     return { ...jumps(way), pictures: trail.length };
   };
@@ -396,6 +408,18 @@ function install({ epoch, length }) {
       for (let n = 0; n < 30; n += 1) frame();
     });
     return { ...told, scale: L.scale() };
+  };
+  /** From a world's orbit down to its ground by the wheel, every picture looked at. */
+  L.rollDown = (to) => {
+    middle();
+    const told = journey(1, () => {
+      for (let n = 0; n < 1500 && !((away() ?? 9) <= to); n += 1) {
+        if (n % 6 === 0) L.act('wheel-in');
+        frame();
+      }
+      for (let n = 0; n < 20; n += 1) frame();
+    });
+    return { ...told, away: away() };
   };
   /** From where you are, the wheel out and out, to the web. */
   L.rollOut = () => {
@@ -644,6 +668,11 @@ function install({ epoch, length }) {
       const per = 2 ** Math.floor(Math.log2(at.r / (off * at.k * wide)));
       a.px[i] = (Math.floor(x * per) + Math.floor(y * per) + Math.floor(z * per)) & 1 ? 0xffffffff : 0xff000000;
     }
+  };
+  /** How many cells of ground the last picture had. */
+  L.land = () => {
+    L.look();
+    return L.ground === null ? 0 : groundCells().length;
   };
   /** `frames` pictures running while the ground is dragged slowly: ground cells whose colour changed though the same ground is under them. */
   L.steady = (frames = 12, paint = false) => {

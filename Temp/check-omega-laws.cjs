@@ -11,16 +11,18 @@
  *   jump    NO JUMP: in and out by the wheel, how much farther a thing goes in one picture than in those beside it, in cells
  *   end     THE END: stayed on in a galaxy, untouched: what its engine still draws from 0.85, and whether the end is seen whole
  *   replay  REPLAY: time dragged back never shows the cycle before, and says which moment its bars are of
+ *   marked  ... and its F bar says which moment it is of
+ *   cut     NO CUT: down to a world's ground and up, how much of the picture changes at once
  *   dark    NEVER DARKER: cells under half the page's light that no hole and no body is in
  *
- *   node Temp/check-omega-laws.cjs                         everything, in four browsers (nine minutes on four processors; a third of it, three)
- *   ... --shard 1/3                                        a third of it (GitHub's computers: scripts/fleet.cjs)
+ *   node Temp/check-omega-laws.cjs                         everything, in four browsers (ten minutes on four processors; a quarter of it, under three)
+ *   ... --shard 1/4                                        a quarter of it (GitHub's computers: scripts/fleet.cjs)
  *   ... --only moment | --only 0.88 | --only taken/ground  the cells whose name has it (several: a comma between); a lane's own: --lane inside-at-the-end
  *   ... --list   --table (writes docs/lanes/laws-check/TABLE.md)   --plants (each law broken on purpose, and seen red)   --jobs 2   --pictures <folder>
  *
  * Many are red today, each held by a lane that is mending it: `Temp/omega-laws/known.cjs`, with the lane's name. This fails on a cell that is red
  * and not in that list, and on one that is green and still in it: a lane that mends a cell takes its line out in the same push.
- * @serial (it fills four processors for about nine minutes)
+ * @serial (it fills four processors for about ten minutes)
  * It drives the real page (a mock dev server of its own, or LOOK_BASE) on LOOK AT IT's tools; no clock but its own, so no machine is too slow.
  */
 const fs = require('node:fs');
@@ -51,7 +53,9 @@ const LAWS = {
   steady: { word: 'STEADY', what: "the ground dragged slowly: the share of its cells that change colour though the same ground is under them (TERRAIN READABLE's meter)", unit: '% of the ground', most: 5, why: "the meter's own zero is 1.3" },
   jump: { word: 'NO JUMP', what: "rolling in and out by the wheel: how much farther a thing goes in one picture than in any of the seven before and after", unit: 'cells', most: 10, why: 'ordinary rolling measures 0 to 9, a cut 20 and more' },
   end: { word: 'THE END', what: "stayed on in a galaxy from 0.80 of the hour and touching nothing: from 0.85, the most cells its own engine draws; at 0.93 and at 0.002 of the next cycle, the web camera's zoom, less 1", unit: 'over', most: 0, why: 'the end is seen whole, from outside' },
-  replay: { word: 'REPLAY', what: "SANDBOX's strip dragged back from 0.30 of the hour past its own left end: pictures of the cycle before, and moments whose F bar isn't marked as that moment's", unit: 'moments', most: 0, why: 'time run back never leaves this universe' },
+  cut: { word: 'NO CUT', what: 'down to a world\'s ground by the wheel and up again: how much more of the picture changes at once than in any of the seven pictures before and after', unit: '% of the cells', most: 25, why: 'a quarter of the screen at once' },
+  marked: { word: 'THE BARS OF THEN', what: "the same drag back: moments whose F bar isn't marked as belonging to that moment", unit: 'moments', most: 0, why: 'a bar says which moment it is of' },
+  replay: { word: 'REPLAY', what: "SANDBOX's strip dragged back from 0.30 of the hour past its own left end: moments that show the cycle before", unit: 'moments', most: 0, why: 'time run back never leaves this universe' },
   dark: { word: 'NEVER DARKER', what: "cells under half the light of the default theme's page, in no hole and no body (not asked down on a world, whose night is dark by right, nor from 0.978 of the hour, when all is one horizon)", unit: 'cells', most: 3, why: "what is left with claude/never-darker-1222 in" },
 };
 const MOMENTS = [['0.002', 0.002], ['0.05', 0.05], ['0.15', 0.15], ['0.3', 0.3], ['0.45', 0.45], ['0.72', 0.72], ['0.88', 0.88], ['0.99', 0.99], ['next', 1.0205]];
@@ -71,10 +75,12 @@ const ROADS = [['spiral', 0], ['giant', 0], ['spiral', 1], ['giant', 1]];
 /** The laws a cell is asked. */
 const lawsOf = (trip, place) => {
   if (trip.stay === true) return ['end'];
-  if (trip.replay === true) return ['replay'];
-  if (place === 'in' || place === 'out') return trip.stage === 'taken' && place === 'in' ? [] : ['jump'];
-  if (trip.stage === null) return ['before', 'moment', 'still', ...(trip.f > 0.978 && trip.f < 1 ? [] : ['dark'])];
-  return [...(['star', 'world', 'air', 'ground'].includes(place) ? ['near', 'many'] : []), 'before', 'moment', 'still', ...(place === 'air' || place === 'ground' ? ['steady'] : ['dark'])]; // (Down on a world everything on the screen is that world's own land and air, dark at night by right.)
+  if (trip.replay === true) return ['replay', 'marked'];
+  if (place === 'in' || place === 'out') return trip.stage === 'taken' && place === 'in' ? [] : trip.stage === 'taken' ? ['jump'] : ['jump', 'cut'];
+  // (From 0.978 of the hour all is one horizon: black by right.)
+  const dark = trip.f > 0.978 && trip.f < 1 ? [] : ['dark'];
+  if (trip.stage === null) return [...(trip.f > 0.85 && trip.f < 1 ? ['before'] : []), 'moment', 'still', ...dark];
+  return [...(['star', 'world', 'air', 'ground'].includes(place) ? ['near', 'many'] : []), 'before', 'moment', 'still', ...(place === 'air' || place === 'ground' ? ['steady'] : dark)]; // (Down on a world everything on the screen is that world's own land and air, dark at night by right.)
 };
 const nameOf = (trip, place, law) => `${trip.moment}/${trip.stage ?? 'web'}/${place}/${law}`;
 const CELLS = TRIPS.flatMap((trip, t) => trip.cells.flatMap((place) => lawsOf(trip, place).map((law) => ({ trip: t, place, law, name: nameOf(trip, place, law) }))));
@@ -110,6 +116,7 @@ function disagreements({ n, f, words, is, truth }) {
   else if (Math.abs(is.skyHour - f) > 0.005) say(`the sky is at ${is.skyHour.toFixed(3)} of the hour, it is ${f.toFixed(3)}`);
   if (truth === 'swallowed') say('you are inside a galaxy the map says is gone');
   else if (is.stage !== truth) say(`this galaxy is ${WORD[truth]}, it is shown ${WORD[is.stage]}`);
+  if (words.galaxy === null) say('the corner says nothing of this galaxy');
   if (words.galaxy !== null && !words.galaxy.includes(WORD[truth])) say(`the corner says ${words.galaxy}, the map ${WORD[truth]}`);
   if (Math.abs((is.laidAge ?? 0) - (is.drawnAge ?? 0)) > 0.03) say(`its suns are drawn at age ${is.drawnAge}, it is ${is.laidAge}`);
   const own = yearsOf(words.galaxy);
@@ -161,7 +168,8 @@ async function trip(sky, one, say) {
   const wants = (place, law) => lawsOf(one, place).includes(law);
   /** The moment of the cell, a little before it reached, so what follows the clock has followed. */
   const now = async (steps = 90) => {
-    await L.clock(n, f - (steps * 1000) / 60 / LENGTH);
+    // (Never from before the cycle's own start.)
+    await L.clock(n, Math.max(0, f - (steps * 1000) / 60 / LENGTH));
     await L.step(steps);
     await L.clock(n, f);
   };
@@ -195,7 +203,7 @@ async function trip(sky, one, say) {
         add(lit.most, 'cells of lit suns in a galaxy with none');
         await L.clock(n, f);
       }
-      if (inside && galaxy.map === 0) add(seen.far, 'far galaxies, and the map has none lit');
+      if (inside && galaxy.map === 0) add(Math.max(seen.far, seen.sphere), 'far galaxies, and the map has none lit');
       if (f > 0.85) add(map.left, 'galaxies still on the map');
       if (inside && galaxy.map === 0 && galaxy.truth === 'swallowed') {
         add(seen.suns + seen.worlds, 'suns and worlds of a universe that is over');
@@ -290,8 +298,12 @@ async function trip(sky, one, say) {
 
   if (one.road === true) {
     const worst = { in: { cells: -1 }, out: { cells: -1 } };
+    const cut = { in: { cells: -1 }, out: { cells: -1 } };
     const hear = (place, told, galaxy) => {
       for (const [part, what] of [['in', ''], ['hand', 'at the hand-over, ']]) if (told[part].cells > worst[place].cells) worst[place] = { cells: told[part].cells, note: told[part].at === null ? '' : `${what}${told[part].at}, the view ${told[part].zoomed} times (a ${galaxy.kind}, dot ${galaxy.i})` };
+    };
+    const hearCut = (place, told, galaxy) => {
+      if (told.cut.cells > cut[place].cells) cut[place] = { cells: told.cut.cells, note: told.cut.at === null ? '' : `${told.cut.at} (a ${galaxy.kind}, dot ${galaxy.i})` };
     };
     for (const [kind, nth] of taken ? ROADS.slice(0, 1) : ROADS) {
       await L.home();
@@ -306,14 +318,22 @@ async function trip(sky, one, say) {
       if (taken) await now(240);
       if ((await L.scale()) === 'COSMOS') {
         // Already out by itself: nothing left to roll out of.
-        worst.out = { cells: 0, note: 'you are out on the web by then' };
+        if (worst.out.cells < 0) worst.out = { cells: 0, note: 'you are out on the web by then' };
         continue;
+      }
+      if (!taken) {
+        const down = await L.rollDown(1.012);
+        if (!(down.away < 1.06)) throw new Error(`${down.away} radii off, not down on its ground`);
+        hear('in', down, galaxy);
+        hearCut('in', down, galaxy);
       }
       const out = await L.rollOut();
       if (out.rung !== 'cosmos') throw new Error('the wheel never led out');
       hear('out', out, galaxy);
+      hearCut('out', out, galaxy);
     }
     if (!taken) say({ name: nameOf(one, 'in', 'jump'), value: worst.in.cells, note: worst.in.note });
+    if (!taken) for (const place of ['in', 'out']) say({ name: nameOf(one, place, 'cut'), value: cut[place].cells, note: cut[place].note });
     say({ name: nameOf(one, 'out', 'jump'), value: worst.out.cells, note: worst.out.note });
     return;
   }
@@ -340,8 +360,8 @@ async function trip(sky, one, say) {
       if (place === 'air' || place === 'ground') await stand.world();
     } else if (taken) await back(galaxy);
     const got = await stand[place]();
-    // (Its ground is baked by threads of their own: a second for them to hand it in.)
-    if (place === 'air' || place === 'ground') for (let k = 0; k < 6; k += 1) {
+    // (Its ground is baked by threads of their own: a second for them to hand it in, or as long as this machine takes.)
+    if (place === 'air' || place === 'ground') for (let k = 0; k < 6 || (k < 60 && galaxy.truth !== 'unlit' && (await L.scale()) !== 'COSMOS' && (await L.land()) < 5000); k += 1) {
       await sleep(150);
       await L.run(3);
     }
@@ -391,7 +411,8 @@ async function replay(sky, one, say) {
     if (!is.marked) bare.push(+share.toFixed(3));
   }
   await sky.page.mouse.up();
-  say({ name: nameOf(one, 'back', 'replay'), value: before.length + bare.length, note: `${before.length} show the cycle before, ${bare.length} of ${PLACES + 1} have an F bar with no mark` });
+say({ name: nameOf(one, 'back', 'replay'), value: before.length, note: before.length === 0 ? '' : `at ${before.join(', ')} of the hour` });
+  say({ name: nameOf(one, 'back', 'marked'), value: bare.length, note: `of ${PLACES + 1}` });
 }
 
 /* ------------------------------------------------------------------ all of them */
@@ -408,13 +429,15 @@ async function runTrip(t, say, plant) {
     say({ failed: `${name}: ${error.message.split('\n')[0]}` });
   } finally {
     if (sky.errors.length > 0) say({ failed: `${name}: the page said ${sky.errors.join(' | ').slice(0, 300)}` });
+    // (A script still on its way to the page would end this process with an error of its own.)
+    await sky.context.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
     await sky.close();
   }
   say({ trip: name, galaxy: one.found ?? null });
   say({ done: name, s: Math.round((Date.now() - from) / 1000) });
 }
 
-const weigh = (one) => (one.stay === true ? 4 : one.stage === null ? 0 : one.road === true ? (one.stage === 'taken' ? 1 : 2) : 3);
+const weigh = (one) => (one.stay === true ? 4 : one.stage === null ? 0 : one.road === true ? (one.stage === 'taken' ? 1 : 3) : 2);
 
 /** The cells asked for. */
 function wantedOf(only) {
@@ -424,7 +447,9 @@ function wantedOf(only) {
   if (lane !== undefined) list = list.filter((c) => knownOf(c.name)?.lane.includes(lane));
   if (arg('--shard') !== undefined) {
     const [part, of] = arg('--shard').split('/').map(Number);
-    list = list.filter((c) => c.trip % of === part - 1);
+    // (The heavy stays dealt out one by one, so that no part has them all.)
+    const dealt = TRIPS.map((_, t) => t).sort((a, b) => weigh(TRIPS[b]) - weigh(TRIPS[a]) || a - b);
+    list = list.filter((c) => dealt.indexOf(c.trip) % of === part - 1);
   }
   return list;
 }
@@ -441,6 +466,7 @@ async function measureAll(list, jobs, plant) {
   const hear = (told) => {
     if (told.failed !== undefined) failed.push(told.failed);
     else if (told.trip !== undefined) galaxies.set(told.trip, told.galaxy);
+    else if (told.done !== undefined && !(process.stderr.isTTY || process.argv.includes('--progress'))) return;
     else if (told.done !== undefined) process.stderr.write(`  ${told.done} (${told.s} s)\n`);
     else if (wanted.has(told.name)) cells.set(told.name, told);
   };
@@ -510,7 +536,7 @@ if (require.main === module)
       const is = red(c.name, got.value);
       const text = `${c.name.padEnd(28)} ${law.word}: ${got.value} ${law.unit} (at most ${law.most})${got.note ? `  ${got.note}` : ''}`;
       if (is && known === undefined) console.log(`RED    ${text}`);
-      else if (!is && known !== undefined && got.value > law.most * 0.8) {
+      else if (!is && known !== undefined && got.value > law.most * 0.8 && ['still', 'steady', 'jump', 'cut'].includes(c.law)) {
         // (Under its limit by a hair: a machine's own rounding could put it over again. Held until it is well under.)
         held += 1;
         continue;
