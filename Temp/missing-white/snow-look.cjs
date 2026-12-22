@@ -200,6 +200,15 @@ const shiftClock = (at) => {
       for (const hard of [true, false, true]) {
         await ask((v) => { globalThis.__hard = v; }, hard);
         await sleep(500);
+        if (name === 'near') console.log(hard ? 'old' : 'new', await ask(() => {
+          const { state } = globalThis.__look;
+          const { terrain } = state.visit;
+          const T = globalThis.__look.T;
+          const w = T.terrainWorld(state.terrain, state.systems, terrain.system, terrain.planet);
+          const { pal } = state.terrain.seen.get(w.key);
+          const hex = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255].map((v) => v.toString(16).padStart(2, '0')).join('');
+          return ['ICE', 'SNOW', 'SEA_ICE', 'TUNDRA'].map((n) => `${n} ${[0, T.BIOMES].map((h) => [0, 1, 2, 3, 4].map((k) => hex(pal[(T.BIOME[n] + h) * T.TONES + k])).join(' ')).join(' | ')}`).join('\n');
+        }));
         await shot(`${name}-${hard ? 'old' : 'new'}.png`);
       }
       console.log(name, JSON.stringify({ score: where.score, sun: where.m }));
