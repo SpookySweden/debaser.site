@@ -3036,7 +3036,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
 /* --- the chat ------------------------------------------------------------------------------------ */
 
 /** How long the open chat must be in sight before what it shows counts as read. */
-const SEEN_AFTER_MS = 150;
+const SEEN_AFTER_MS = 60;
 
 /** Whether the chat's list can be seen right now: the page is the visible one and the list is drawn (not `display: none`, not `visibility: hidden`). */
 function chatInSight(list: HTMLElement | null): boolean {
@@ -3166,6 +3166,10 @@ function ChatPanel({
   // In sight is more than not folded: the page must be the one on screen (not a tab in the background) and the room's window must be
   // drawn (a folded window is `visibility: hidden`). Lines that arrive otherwise are not read, and are counted if the chat is then folded.
   const [inSight, setInSight] = useState(false);
+  // The chat unfolded by a press is in sight at once, not at the next look: folded again a moment later, what it showed is read.
+  useLayoutEffect(() => {
+    setInSight(chatInSight(listRef.current));
+  }, [putAway]);
   useEffect(() => {
     const look = () => setInSight(chatInSight(listRef.current));
     look();
