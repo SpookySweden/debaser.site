@@ -392,6 +392,9 @@ for (const kind of ['spiral', 'giant']) {
   // (Read either side of the wave's start, 0.2, and no farther: since LIVING SKY the near wisps and clouds drift in front of
   // the middle, so the reading moves by 0.02 to 0.04 over any camera step of 0.006, wave or none; 0.199 and 0.205 read that
   // drift, not the gold. A gold that comes at once still jumps here, at the first cell of the wave.)
+  // (TRUE BODIES, 2026-12-22: first a few readings where it stands: the camera was put here from the system's own view, 40 notches away, and with the true width the suns' glow takes
+  // four pictures to settle after that (0.611, then 0.693 and steady); settled, the wave's start moves it by 0.003.)
+  for (let n = 0; n < 6; n += 1) round(0.1999);
   const [inside, just] = [round(0.1999), round(0.2001)];
   GRAND.on = true;
   assert.ok(Math.abs(just - inside) < 0.02, `its gold comes up with the wave (${inside.toFixed(3)}, then ${just.toFixed(3)})`);
