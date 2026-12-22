@@ -193,9 +193,9 @@ function pictured(L, scene) {
 const PLANTS = [
   { name: 'gas glows round any sun', part: 1, file: 'seeing/matter.ts', from: '(kelvin - 9000) / 4500', to: '(kelvin - 3000) / 4500' },
   { name: 'oxygen as faint as it first was', part: 2, file: 'seeing/layers.ts', from: 'glow * 1.05 * hard * hard', to: 'glow * 0.2 * hard * hard' },
-  { name: 'lit dust flat', part: 2, file: 'seeing/layers.ts', from: 'falls ** 1.5', to: 'falls ** 0.2' },
+  { name: 'lit dust flat', part: 2, file: 'seeing/layers.ts', from: 'falls * Math.sqrt(falls)', to: 'falls ** 0.2' },
   { name: 'dust grey', part: 2, file: 'seeing/layers.ts', from: 'natural: [0.78, 1, 1.32]', to: 'natural: [1, 1, 1]' },
-  { name: 'sulphur in hydrogen\'s dye', part: 3, file: 'seeing/layers.ts', from: 'add(eye.sulphur, glow * skin)', to: 'add(eye.hydrogen, glow * skin)' },
+  { name: 'sulphur in hydrogen\'s dye', part: 3, file: 'seeing/layers.ts', from: 'r += sulphur[0] * skin;', to: 'r += hydrogen[0] * skin; g += 0.7 * skin;' },
   { name: 'HEAT stopped by dust', part: 4, file: 'seeing/layers.ts', from: 'heat: [0.078, 0.041, 0.078]', to: 'heat: [0.78, 1, 1.32]' },
   { name: 'NATURAL sees the cold', part: 5, file: 'seeing/layers.ts', from: "layer === 'heat' ? [120, 500] : [900, 2600]", to: '[120, 500]' },
   { name: 'a theme repaints OMEGA', part: 6, file: 'backdrops/theme.ts', from: '            : {};\n  return { ...base, ...paint };', to: '            : { rose: ink[0] };\n  return { ...base, ...paint };' },
