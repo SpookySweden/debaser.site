@@ -4,7 +4,7 @@
  * OMEGA's whole web has no line; rolled in with the wheel on its emptiest place the dotted line stands, its words beside it;
  * followed with the arrow keys, wherever it points, it brings a galaxy on the screen and goes: the way it first pointed, and as far off as it
  * said (which galaxy is the nearest is `check-omega-light-way`'s, on the very camera: the page's is known only by its picture).
- * Everything is read off screenshots. `--minute`: of the hour (20: suns burn; 10: before any does, a thread); `--shots <folder>`;
+ * Everything is read off screenshots. `--minute`: of the hour (28: suns burn and few more light up, so the nearest stays the nearest; at 20, 220 light up in 15 seconds; 10: before any does, a thread); `--shots <folder>`;
  * `--sandbox`: in SANDBOX, whose strip and label stand elsewhere.
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-light-way.cjs
@@ -18,7 +18,7 @@ const { loadTs } = require('../Temp/cyclical/ts-load.cjs');
 
 const arg = (name, none) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : none);
 const BASE = arg('--base', null);
-const MINUTE = Number(arg('--minute', '20'));
+const MINUTE = Number(arg('--minute', '28'));
 const SHOTS = path.resolve(arg('--shots', path.join(__dirname, '..', 'Temp', 'browse', 'light-way')));
 if (BASE === null) {
   console.error('run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-light-way.cjs`');
@@ -173,7 +173,7 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   say(web.line === 0 && web.words === 0, `the whole web: no line (${web.line}, ${web.words} cells of its inks)`);
   const spot = voidOnScreen();
   await page.mouse.move(spot.px, spot.py);
-  for (let k = 0; k < 40; k += 1) {
+  for (let k = 0; k < 23; k += 1) {
     await page.mouse.wheel(0, -100);
     await sleep(90);
   }
