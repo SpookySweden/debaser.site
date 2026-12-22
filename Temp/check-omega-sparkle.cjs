@@ -27,7 +27,7 @@ const PLANTS = {
   'no-limit-to-pricks': ['5', SPARKLE_TS, 'seat: 700,', 'seat: 200,'],
   'fast-time-is-fast': ['5', SPARKLE_TS, 'const over = Math.log2(Math.max(1, Math.abs(pace) / SPARKLE.calmTo)) || 0;', 'const over = 0;'],
   'points-blink': ['6', SPARKLE_TS, 'swell: 1600,', 'swell: 40,'],
-  'pricks-dealt-anew-at-a-stroke': ['6', SPARKLE_TS, 'if (part <= TURN) pricksOf(', 'if (part <= 0) pricksOf(', 'Math.min(smooth((part - TURN) / 0.3), smooth((1 + TURN - part) / 0.4))', '1'],
+  'pricks-dealt-anew-at-a-stroke': ['6', SPARKLE_TS, 'if (part <= turn) pricksOf(', 'if (part <= 0) pricksOf(', 'Math.min(smooth((part - turn) / 0.36), smooth((1 + TURN.later - part) / 0.4))', '1'],
   'motion-off-never-made': ['7', 'cyclical/sparkle-hookup.ts', 'while (whole || CARE.now() < until)', 'while (CARE.now() < until && whole === null)'],
   'motion-off-never-asked': ['7', 'cyclical/dive.ts', 'if (env.still === true) sparkleNow(state, galaxy, values, true);', ''],
   'motion-off-ignored': ['6', SPARKLE_TS, 'if (still) {', 'if (still && s.crowds === null) {'],

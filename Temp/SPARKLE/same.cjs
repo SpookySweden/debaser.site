@@ -17,6 +17,8 @@ for (const file of execFileSync('git', ['ls-tree', '-r', '--name-only', old, '--
   fs.writeFileSync(to, execFileSync('git', ['show', `${old}:${file}`], { cwd: ROOT, maxBuffer: 1 << 26 }));
 }
 const trees = [load(tmp, 'before'), load(undefined, 'off', ['cyclical/sparkle.ts', 'on: true', 'on: false']), load(undefined, 'on')];
+// (Near a hole it draws less on a slow machine, by the clock: held still, so that only the code can differ.)
+for (const K of trees) K.at('starfieldplus/grand').CARE.now = () => 0;
 let bad = 0;
 const differs = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1; return n; };
 const { dot } = galaxy(trees[0]);

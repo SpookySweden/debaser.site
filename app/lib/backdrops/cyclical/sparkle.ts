@@ -310,8 +310,8 @@ function put(out: Points, x: number, y: number, z: number, light: number, white:
 /** How bright a prick is, `t` (0 to 1) of the way through: up at once, and down softly. */
 export const prickAt = (t: number): number => (t < 0 || t >= 1 ? 0 : smooth(t / 0.14) * (1 - smooth((t - 0.3) / 0.7)));
 
-/** Where between two doublings of the pace (`calmTo`) one deal of pricks has gone and the next begins. */
-const TURN = 0.1;
+/** Where between two doublings of the pace (`calmTo`) one deal of pricks has gone and the next begins (`first`: from time's own pace). */
+const TURN = { first: 0.24, later: 0.1 } as const;
 /** One deal's pricks, each with the blue point it ends (there before it, and going under it), `share` of their light. */
 function pricksOf(s: Sparkle, ms: number, stepMs: number, deal: number, share: number, out: Points): void {
   if (share <= 0) return;
@@ -373,7 +373,8 @@ export function sparkleAt(s: Sparkle, f: number, minutes: number, pace: number, 
   }
   // The pricks: from one deal at a time, the longer, so that they never come faster on the screen; as the pace goes by a doubling the one deal's
   // go out before the next one's come in.
-  if (part <= TURN) pricksOf(s, ms, stepMs, deal, deal === 0 ? 1 - part / TURN : smooth((TURN - part) / 0.4), out);
-  else pricksOf(s, ms, stepMs, deal + 1, Math.min(smooth((part - TURN) / 0.3), smooth((1 + TURN - part) / 0.4)), out);
+  const turn = deal === 0 ? TURN.first : TURN.later;
+  if (part <= turn) pricksOf(s, ms, stepMs, deal, deal === 0 ? 1 - part / turn : smooth((turn - part) / 0.4), out);
+  else pricksOf(s, ms, stepMs, deal + 1, Math.min(smooth((part - turn) / 0.36), smooth((1 + TURN.later - part) / 0.4)), out);
   return out;
 }
