@@ -422,18 +422,22 @@ function check() {
     let state = null;
     let event = null;
     let from = 0;
-    for (let tries = 0; tries < 30 && event === null; tries += 1) {
-      state = open(0.5);
+    let tries = 0;
+    // (Since RED GLOW 2 a fated crash plays only while its galaxy has suns: fewer are still ahead, so look earlier in the hour and further.)
+    const LOOK = 0.4;
+    for (; tries < 120 && event === null; tries += 1) {
+      state = open(LOOK);
       from = dotOf(state, ['young', 'burning', 'fading'], from);
       into(state, from);
       from += 1;
       setClock(state, { ...B.SHARED });
       frames(state, 2);
       const gap = 1 / MINUTES;
-      const list = (seen.list ?? []).filter((e) => e.at > 0.5 && e.at < 0.8);
+      const list = (seen.list ?? []).filter((e) => e.at > LOOK && e.at < 0.8);
       event = list.find((e, i) => (e.kind === 'fall' || e.kind === 'ring') && state.galaxy.sb.how[e.system] === PW.WHOLE && (i === 0 || e.at - list[i - 1].at > gap)) ?? null;
     }
-    ok(event !== null, `a galaxy with a crash of its own fate (${event?.kind}, ${event?.target})`);
+    ok(event !== null, `a galaxy with a crash of its own fate, found at try ${tries} (${event?.kind}, ${event?.target})`);
+    console.log(`  (a galaxy with a fated crash ahead: try ${tries}, a ${event.kind} at ${event.at.toFixed(3)})`);
     state.crashes = 'all';
     // There, looking at it.
     FL.goTo(state.galaxy, event.system, O.galaxyValues(state, values), -1);
