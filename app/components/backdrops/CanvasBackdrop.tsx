@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
+import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette } from '../../lib/backdrops/engine';
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
@@ -85,7 +86,8 @@ function readSolids(cell: number, w: number, h: number, stage: boolean): Box[] {
   if (stage) return boxes;
   const root = document.documentElement.style;
   const top = parseFloat(root.getPropertyValue('--top-bar')) || 0;
-  const bottom = parseFloat(root.getPropertyValue('--bottom-bar')) || 0;
+  // (`--block-bar`: the block's strip, while its switch is on: `OmegaBlock.tsx`.)
+  const bottom = Math.max(parseFloat(root.getPropertyValue('--bottom-bar')) || 0, parseFloat(root.getPropertyValue('--block-bar')) || 0);
   if (top > 0) add(0, 0, window.innerWidth, top);
   if (bottom > 0) add(0, window.innerHeight - bottom, window.innerWidth, window.innerHeight);
   return boxes;
@@ -316,7 +318,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         return;
       }
       if (state === null) return;
-      const was = still && action === 'survey' && context !== null ? pictureOf(element) : null;
+      const was = still && (action === 'survey' || BLOCK_FADES.has(action)) && context !== null ? pictureOf(element) : null;
       engine.action?.(state, action, values, env);
       if (still) paint();
       if (was !== null) fadeOut(was, element);
@@ -388,7 +390,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (waiting !== null) clearTimeout(waiting);
         waiting = setTimeout(() => {
           waiting = null;
+          const was = values;
           values = drawnValues(engine.id);
+          // (Only what it is seen through: the same world looked at another way, never made again.)
+          const seenOnly = was.layer !== values.layer && Object.keys({ ...was, ...values }).every((key) => key === 'layer' || was[key] === values[key]);
+          if (seenOnly && env.w === Math.max(1, Math.ceil(window.innerWidth / cell)) && env.h === Math.max(1, Math.ceil(window.innerHeight / cell))) {
+            paint();
+            return;
+          }
           retheme();
           cell = cellNow();
           build();
