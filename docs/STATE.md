@@ -444,6 +444,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   sun; no zoom, no flight, same sun; any touch hands it back; none with reduced motion, while M1 eases or in a drag.
   `dive.ts` driftStep writes visit.yaw before the galaxy's step (STARFIELD's OK; sim.ts untouched). Check
   `check-omega-drift` (25 claims, 8 plants), drive `scripts/drive-omega-drift.cjs`; home-arrival now 104 claims, 20 plants.
+  REAL TIME (2026-12-22): SANDBOX's speed goes down to `1 MINUTE/S` and `REAL TIME` below `1 HOUR/S` (it still opens at
+  1 HOUR/S). There only what goes by world time slows (orbits, spin, climate, thrown bodies; crash marks give world time);
+  twinkle, fire, rain, wind and the drift keep their pace, and a planet's ground slows no further than real time
+  (`paceGalaxy` in `dive.ts`, `slowShare` in `sandbox.ts`). Checks `check-cyclical-pace`, dive; drive
+  `scripts/drive-omega-realtime.cjs`.
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
   a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
