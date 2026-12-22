@@ -88,6 +88,10 @@ const save = (pixels, file) => {
           g.visit.zoom *= zoom;
         }
         g.visit.pitch = view === 'whole' ? -0.95 : -0.25;
+        if (view === 'whole') {
+          const s = g.systems[g.visit.system];
+          g.visit.yaw = Math.atan2(-s.x, -s.z);
+        }
         go(400);
         if (view === 'within') {
           // Looking in at the heart, the same way in every picture.
@@ -106,9 +110,17 @@ const save = (pixels, file) => {
         }
         if (view === 'whole') {
           // The galaxy brought to the middle of the picture (the camera holds a sun of it, not its heart).
-          let [n, cx, cy] = [0, 0, 0];
-          for (let i = 0; i < pixels.length; i += 1) if (pixels[i] !== 0 && pixels[i] !== ground && ((i / w) | 0) > h / 2 - 100 && i % w > 300) { n += 1; cx += i % w; cy += (i / w) | 0; }
-          const [dx, dy] = [Math.round(cx / n - WIDE / 2), Math.round(cy / n - SHOWN / 2)];
+          // The picture's place on the canvas: where the most lit cells are, by steps of 10.
+          const step = 10;
+          const sums = new Float64Array((w / step + 1) * (h / step + 1));
+          const row = w / step + 1;
+          for (let i = 0; i < pixels.length; i += 1) if (pixels[i] !== 0 && pixels[i] !== ground) sums[(((i / w / step) | 0) + 1) * row + (((i % w) / step) | 0) + 1] += 1;
+          for (let y = 1; y <= h / step; y += 1) for (let x = 1; x < row; x += 1) sums[y * row + x] += sums[y * row + x - 1] + sums[(y - 1) * row + x] - sums[(y - 1) * row + x - 1];
+          let [most, dx, dy] = [-1, 0, 0];
+          for (let y = 0; y + 12 <= h / step; y += 1) for (let x = 0; x + 12 < row; x += 1) {
+            const n = sums[(y + 12) * row + x + 12] - sums[y * row + x + 12] - sums[(y + 12) * row + x] + sums[y * row + x];
+            if (n > most) [most, dx, dy] = [n, (x + 6) * step - WIDE / 2, (y + 6) * step - ((SHOWN / 2) | 0)];
+          }
           if (process.env.ZOOMS) console.log('moved by', dx, dy);
           const moved = new Uint32Array(WIDE * SHOWN).fill(ground);
           for (let y = 0; y < SHOWN; y += 1) for (let x = 0; x < WIDE; x += 1) if (x + dx >= 0 && x + dx < w && y + dy >= 0 && y + dy < h) moved[y * WIDE + x] = pixels[(y + dy) * w + x + dx];
