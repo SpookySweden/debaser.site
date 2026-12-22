@@ -20,8 +20,8 @@ function load(root = ROOT, name = 'now', plant = null) {
     done.add(file);
     let text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
     if (plant !== null && file.replace(/\\/g, '/').endsWith(plant[0])) {
-      if (!text.includes(plant[1])) throw new Error(`plant text not found in ${plant[0]}: ${plant[1]}`);
-      text = text.replace(plant[1], () => plant[2]);
+      if (typeof plant[1] === 'string' ? !text.includes(plant[1]) : !plant[1].test(text)) throw new Error(`plant text not found in ${plant[0]}: ${plant[1]}`);
+      text = typeof plant[1] === 'string' ? text.replace(plant[1], () => plant[2]) : text.replace(plant[1], plant[2]);
       planted = true;
     }
     const js = ts.transpileModule(text, { compilerOptions: { module: 'commonjs', target: 'es2020', esModuleInterop: true } }).outputText;

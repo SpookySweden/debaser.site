@@ -51,6 +51,8 @@ export const SPARKLE = {
   crowd: [3, 8] as const,
   reach: [28, 85] as const,
   edge: 5,
+  /** No point nearer a sun you can go to than this (the galaxy's units). */
+  clear: 22,
   /** Time running faster than this many times its own pace, the points are dealt anew at twice the length for each doubling: never a flicker. */
   calmTo: 1.5,
   /** Motion off: this many steady faint points at the most, so bright. */
@@ -166,10 +168,12 @@ export function* sparkling({ seed, cycle, book, suns, faint, at }: SparkleInput)
   const own = new Float64Array(n);
   for (let i = 0; i < n; i += 1) {
     [x[i], y[i], z[i]] = [faint.x[i], faint.y[i], faint.z[i]];
+    let clear = true;
+    for (const s of suns) if ((s.x - x[i]) ** 2 + (s.y - y[i]) ** 2 + (s.z - z[i]) ** 2 < SPARKLE.clear ** 2) { clear = false; break; }
     const here = at(x[i], y[i], z[i]);
-    own[i] = whole(here.gas * 1000);
+    own[i] = clear ? whole(here.gas * 1000) : 0;
     gas[i] = own[i] + (i > 0 ? gas[i - 1] : 0);
-    old[i] = whole((1 - 0.85 * here.arm) * 1000) + (i > 0 ? old[i - 1] : 0);
+    old[i] = (clear ? whole((1 - 0.85 * here.arm) * 1000) : 0) + (i > 0 ? old[i - 1] : 0);
     if (i % 256 === 255) yield;
   }
 
@@ -312,8 +316,9 @@ export function sparkleAt(s: Sparkle, f: number, minutes: number, pace: number, 
   const ms = f * minutes * 60_000;
   const stepMs = (minutes * 60_000) / STEPS;
   const step = f * STEPS;
-  // The crowds: steady, coming and going with their clouds.
-  for (const c of s.crowds) if (step > c.born && step < c.dies) put(out, c.x, c.y, c.z, 0.8 * smooth((step - c.born) / SPARKLE.edge) * smooth((c.dies - step) / SPARKLE.edge), 0);
+  // The crowds: steady, coming and going with their clouds (never quicker on the screen than any other point).
+  const edge = Math.max(SPARKLE.edge, (SPARKLE.swell * Math.max(1, Math.abs(pace) || 0)) / stepMs);
+  for (const c of s.crowds) if (step > c.born && step < c.dies) put(out, c.x, c.y, c.z, 0.8 * smooth((step - c.born) / edge) * smooth((c.dies - step) / edge), 0);
   if (still) {
     // Motion off: a steady faint blue along the arms, no more of it than there is, and no pricks.
     const { most, light } = SPARKLE.steady;

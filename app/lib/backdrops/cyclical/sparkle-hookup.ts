@@ -76,3 +76,6 @@ export function joinSparkle(sky: StarState, seed: number, cycle: number, fate: F
   }
   Object.assign(mine, { f, minutes, moment, real });
 }
+
+/** A galaxy's sparkle once it is worked out (null: not yet, or none). */
+export const sparkleFor = (sky: StarState): Sparkle | null => JOINED.get(sky)?.made ?? null;
