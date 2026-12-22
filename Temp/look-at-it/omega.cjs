@@ -50,18 +50,6 @@ async function serve(base) {
   throw new Error('the mock server never answered');
 }
 
-/** A browser: Playwright's own where it is installed, else the machine's Chrome (GitHub's computers, the gaming PC, SERVER). */
-function browserHere() {
-  try {
-    const { chromium } = require('playwright');
-    if (fs.existsSync(chromium.executablePath())) return { chromium, chrome: {} };
-  } catch {
-    // (Not installed: the site's own playwright-core, which brings no browser.)
-  }
-  const { findChrome } = require('../../scripts/browser.cjs');
-  return { chromium: require('playwright-core').chromium, chrome: { executablePath: process.env.LOOK_CHROME ?? findChrome() } };
-}
-
 /* ---------------------------------------------------------------- the patch */
 
 /** The sky's thread, told to leave what it knows on `globalThis.__look`. Throws when the code has moved so far that it can't. */
@@ -75,7 +63,7 @@ function patch(source) {
   };
   const named = (name) => out.match(new RegExp(`\\(0, ([\\w$]+\\["${name}"\\])\\)`))?.[1] ?? 'undefined';
   swap(/function stepOmega\(state, values, env\) \{/, (m) => `${m}\n const __k = globalThis.__look ??= {}; __k.state = state; __k.values = values; __k.env = env; __k.fn ??= { dotPlace, dive, shareNow, depthOf, scaleOf, galaxyValues, dotAt: ${named('dotAt')}, galaxySeed: ${named('galaxySeed')}, specOfDot: ${named('specOfDot')}, goTo: ${named('goTo')} };`);
-  swap(/(const long = Math\.max\(1\.5, [^;\n]*g\.long \* focal \* look\.grow\)+;)/, (m) => `${m} (globalThis.__lookFar ??= []).push([cx, cy, long, 0]);`);
+  swap(/(const long = Math\.max\(1\.5, g\.long \* focal \* look\.grow\);)/, (m) => `${m} (globalThis.__lookFar ??= []).push([cx, cy, long, 0]);`);
   swap(/(if \(long < 1\.5 \|\| cx < -long \|\| cx > w \+ long[^\n]*continue;)/, (m) => `${m} (globalThis.__lookFar ??= []).push([cx, cy, long, 1]);`);
   swap(/(context\.putImageData\(image, 0, 0\);)/, (m) => `${m} if (globalThis.__look) { const k = globalThis.__look; k.far = globalThis.__lookFar ?? []; globalThis.__lookFar = []; k.w = image.width; k.h = image.height; k.pixels = pixels; k.ground = ground; k.frames = (k.frames ?? 0) + 1; k.onFrame?.(pixels, image.width, image.height); }`);
   // The kinds of world, as the ground itself knows them.
@@ -92,17 +80,16 @@ function patch(source) {
  * OMEGA open at share `at` of a cycle, as Luke has it. `values`: knobs over his. Returns `sky`: the page, and the hands and eyes.
  */
 async function open(options = {}) {
-  const { at = 0.4, cell = 4, theme = 'signal', minutes = 10, detail = 'high', colours = 'true', values = {}, reduced = false, base = process.env.LOOK_BASE, cycle, more } = options;
+  const { at = 0.4, cell = 4, theme = 'signal', minutes = 10, detail = 'high', colours = 'true', values = {}, reduced = false, base = process.env.LOOK_BASE } = options;
   const server = await serve(base);
-  const { chromium, chrome } = browserHere();
-  const browser = await chromium.launch({ ...chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
+  const { chromium } = require('playwright');
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, deviceScaleFactor: 1, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   const length = minutes * 60_000;
   // The moment: the next cycle, `at` of the way through, on the page's clock and the sky's thread's alike. (`+ boot`: it takes a while to open.)
   const share = (Date.now() - EPOCH) / length;
   // (`--cycle`: a cycle by its number, so that the same places come back on another day or another commit.)
-  // (`more`: another script's own patch of what the browser is given, done before this one's: Temp/check-omega-laws.cjs.)
-  const asked = cycle ?? (process.argv.includes('--cycle') ? Number(process.argv[process.argv.indexOf('--cycle') + 1]) : null);
+  const asked = process.argv.includes('--cycle') ? Number(process.argv[process.argv.indexOf('--cycle') + 1]) : null;
   const by = ((asked ?? Math.floor(share) + 1) + at) * length - (Date.now() - EPOCH);
   const shift = (ms) => {
     const real = Date.now.bind(Date);
@@ -148,7 +135,7 @@ async function open(options = {}) {
   await context.route(/_next\/static\/.*\.js/, async (route) => {
     const response = await route.fetch();
     const body = await response.text();
-    const { out, done } = patch(more === undefined ? body : more(body));
+    const { out, done } = patch(body);
     patched += done;
     await route.fulfill({ response, body: out });
   });
@@ -414,4 +401,4 @@ async function sheet(sky, out, title, cards, columns = 3, each = 960) {
   await context.close();
 }
 
-module.exports = { open, film, sheet, serve, sleep, browserHere, WIDE, TALL, ROOT };
+module.exports = { open, film, sheet, serve, sleep, WIDE, TALL, ROOT };

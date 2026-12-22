@@ -13,21 +13,21 @@
  *   replay  REPLAY: time dragged back never shows the cycle before, and says which moment its bars are of
  *   dark    NEVER DARKER: cells under half the page's light that no hole and no body is in
  *
- *   node Temp/check-omega-laws.cjs                         everything, in four browsers (four minutes on four processors)
+ *   node Temp/check-omega-laws.cjs                         everything, in four browsers (nine minutes on four processors; a third of it, three)
  *   ... --shard 1/3                                        a third of it (GitHub's computers: scripts/fleet.cjs)
  *   ... --only moment | --only 0.88 | --only taken/ground  the cells whose name has it (several: a comma between); a lane's own: --lane inside-at-the-end
  *   ... --list   --table (writes docs/lanes/laws-check/TABLE.md)   --plants (each law broken on purpose, and seen red)   --jobs 2   --pictures <folder>
  *
  * Many are red today, each held by a lane that is mending it: `Temp/omega-laws/known.cjs`, with the lane's name. This fails on a cell that is red
  * and not in that list, and on one that is green and still in it: a lane that mends a cell takes its line out in the same push.
- * @serial (it fills four processors for about four minutes)
+ * @serial (it fills four processors for about nine minutes)
  * It drives the real page (a mock dev server of its own, or LOOK_BASE) on LOOK AT IT's tools; no clock but its own, so no machine is too slow.
  */
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { browserHere, open, serve, sleep } = require('./look-at-it/omega.cjs');
+const { browserHere, open, serve, sleep } = require('./omega-laws/page.cjs');
 const { more, install, lost: uncaught } = require('./omega-laws/thread.cjs');
 const KNOWN = require('./omega-laws/known.cjs');
 
