@@ -11,7 +11,7 @@ Branch `claude/nebulae-3-landing`, cut from abc4de7a. **Not on `main`: Luke sees
 dust itself, deep red, pale by the hot suns, and what NATURAL hides behind dust shines through. Inside a cloud both are dim, as NATURAL is, by the lane's own rule (a veil you see out through).
 
 ## The join
-`main` was joined five times as it moved (last: ece806cd, with STORMS). Both sides are kept. Two things a merge does not see were found by the type check and by the checks:
+`main` was joined six times as it moved, the last by another session on this same branch (357aee62, AUTO EVERYWHERE). Both sides are kept. Two things a merge does not see were found by the type check and by the checks:
 a name the clouds use from `faraway.ts` was gone, and `check-omega-lanes` runs a cut-out function that now needs `laidOn`. One commit on this branch, 9301bc1b, went up with
 conflict marks left in `draw-bodies.ts`; the next, 4e5c09c1, puts it right.
 
@@ -67,14 +67,14 @@ screen) were built, timed, were no quicker, and were taken out again. The claim 
 - Fly out of a cloud with your back to it and never look round: it stays in the sky round you, a little extra work for the helper; the picture is right (last review, not a must-fix).
 
 ## The proof
-On the code as it stands at 4e5c09c1 (after it only this report and the browser drive's aim changed), on this Linux machine, Node 24:
-- `run-checks` on every check this branch can reach but those kept at home: **137 of 137**. `verify` (lint, tokens, types, build): passed.
-- The lane's planted faults, one at a time: **32 of 32 red**. `check-omega-never-darker`: 8 of 9 caught; the one missed (0, "a fading star dimmed to black") is missed on plain `main` too, so its plant no longer bites there. Not this lane's.
+On the code as it stands, 98256e1a (only this report has changed since), on this Linux machine, Node 24:
+- `run-checks` on every check this branch can reach but those kept at home: **139 of 139**. `verify` (lint, tokens, types, build): passed.
+- The lane's planted faults, one at a time: **32 of 32 red** (at 4e5c09c1; the clouds' code is the same since). `check-omega-never-darker`: 8 of 9 caught; the one missed (0, "a fading star dimmed to black") is missed on plain `main` too, so its plant no longer bites there. Not this lane's.
 - STARFIELDPLUS against `main`: 540 pictures in 6 scenes, the same cell for cell.
 - A real browser (Chromium, Linux, the built site on mock data): into a spiral, its clouds there within 1.5 s from a thread of their own, a great cloud found, no page errors. `drive-omega-nebulae` first
   went into the wrong galaxy: since SMOOTH ROLLS 2 the web's camera follows the wheel more slowly, and the drive rolled on before it was there. It now goes in by a click, as a visitor does, and says which galaxy it is in.
 - A fresh review by a helper that had not seen the reasoning: 2 must-fix faults, both mended; two more looks at the mends: none left.
-- The film and the pictures were made at fdc4bb64, before the last two joins with `main` (suns' lives, STORMS); the clouds' own code has not changed since.
+- The film and the pictures were made at fdc4bb64, before the last three joins with `main` (suns' lives, STORMS, AUTO EVERYWHERE); the clouds' own code has not changed since.
 
 **A trap:** Node 22 (this machine's own) has a fault in its optimiser: `check-omega-nebula-live` stops with "ragged is not a function" in `cyclical/field.ts`. The same code is right with Node 24,
 with that optimisation off, and in Chromium. Use Node 24, as the fleet does.
