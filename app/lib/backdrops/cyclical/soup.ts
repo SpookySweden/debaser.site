@@ -167,7 +167,7 @@ function* making(n: number, from: SoupFrom): Generator<void, Soup> {
   }
   fft2(knotRe, knotIm, SW, SH);
   for (let i = 0; i < SIZE; i += 1) {
-    const keep = 0.5 * Math.exp((-k2[i] * 5) / 2);
+    const keep = 0.33 * Math.exp((-k2[i] * 5) / 2);
     knotRe[i] += re[i] * keep;
     knotIm[i] += im[i] * keep;
   }
@@ -379,7 +379,7 @@ function heat(palette: Palette, c: number): [number, number, number] {
   const d = (name: Name): number => dye(palette, name);
   const stops: [number, number, number][] = [
     [mix(d('vellum'), d('moon-ink'), 0.85), mix(mix(d('moon-ink'), d('light-blue'), 0.42), d('royal-blue'), 0.17), mix(d('daffodil'), d('tangerine'), 0.3)],
-    [mix(mix(d('sepia-paper'), d('daffodil'), 0.12), d('tangerine'), 0.13), mix(mix(d('tangerine'), d('daffodil'), 0.12), d('moon-ink'), 0.42), mix(d('daffodil'), d('tangerine'), 0.3)],
+    [mix(mix(d('sepia-paper'), d('daffodil'), 0.12), d('tangerine'), 0.13), mix(mix(d('tangerine'), d('daffodil'), 0.1), d('moon-ink'), 0.2), mix(d('daffodil'), d('tangerine'), 0.3)],
     [mix(mix(d('daffodil'), d('tangerine'), 0.4), d('vellum'), 0.35), mix(d('tangerine'), d('light-red'), 0.3), d('daffodil')],
     [mix(d('tangerine'), d('daffodil'), 0.3), mix(d('light-red'), d('deep-red'), 0.5), d('daffodil')],
     [mix(d('light-red'), d('deep-red'), 0.45), mix(d('deep-red'), d('nigrosine'), 0.45), d('daffodil')],
@@ -485,9 +485,9 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
       // Sound at one speed; what is smaller than the light has leaked is gone.
       const went = along(f, SOUP.sound);
       const r = SOUP.reach * SW * went;
-      const leak = 1.45 + 0.95 * went;
+      const leak = 1.35 + 0.95 * went;
       const shade = 4.5 - 2.9 * went;
-      const loud = swells * (0.95 + 0.6 * went);
+      const loud = swells * (1.7 + 0.5 * went);
       for (let q = 0; q < quarterK2.length; q += 1) {
         const k = quarterK2[q];
         lawA[q] = Math.cos(Math.sqrt(k) * r) * Math.exp((-k * leak * leak) / 2);
@@ -495,7 +495,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
       }
       twoFields(soup, soup.knotRe, soup.knotIm, web, soup.spread);
       const gathers = 0.5 * ease(went);
-      for (let i = 0; i < SIZE; i += 1) web[i] = 0.54 + 0.5 * (held(loud * web[i]) - gathers * held(Math.max(0, soup.spread[i]) * 0.55));
+      for (let i = 0; i < SIZE; i += 1) web[i] = 0.52 + 0.56 * (held(loud * web[i]) - gathers * held(Math.max(0, soup.spread[i]) * 0.55));
     }
     /* The beads: bound in each bubble, drawn in, a quarter of them joined by fours. */
     const formed = along(f, SOUP.elements);
@@ -524,12 +524,12 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         }
       }
       if (!sounding) for (let i = 0; i < SIZE; i += 1) web[i] = 0.1 + 0.8 * beads[i];
-      else for (let i = 0; i < SIZE; i += 1) web[i] += (beads[i] * 0.75 - 0.3) * fades;
+      else for (let i = 0; i < SIZE; i += 1) web[i] += (beads[i] * 0.8 - 0.42) * fades;
     }
   }
 
   /* The inks of the moment. */
-  const cooled = 1.0 * through(f, [0.0705, 0.0742]) + 1.0 * through(f, [0.0735, 0.0768]) + 1.0 * through(f, [0.076, 0.0787]) + 1.0 * along(f, [0.0787, 0.082]);
+  const cooled = 1.0 * through(f, [0.0718, 0.0748]) + 1.0 * through(f, [0.0742, 0.077]) + 1.0 * through(f, [0.0764, 0.0787]) + 1.0 * along(f, [0.0787, 0.082]);
   const thins = through(f, SOUP.clear);
   const [hot, cool, honey] = heat(palette, Math.min(4, cooled));
   for (let k = 0; k < TONES; k += 1) {
