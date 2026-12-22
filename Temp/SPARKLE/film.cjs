@@ -42,7 +42,7 @@ async function part(n, which) {
     at = lateOne(New, enter(New, { dot: of.dot, at, w: 120, h: 120, view: p.view, zoom: p.zoom, warm: 2 }), at) - 0.3; // (3 seconds at CYCLE 10: 0.3 minutes of the 60)
     if (which === 'new') K.S.CYCLICAL_CLOCK.now = Date.now;
   }
-  const v = enter(K, { dot: of.dot, at, w, h, view: p.view, zoom: p.zoom, fps: FPS });
+  const v = enter(K, { dot: of.dot, at, w, h, view: p.view, zoom: p.zoom, pitch: p.pitch ?? -0.95, fps: FPS });
   const out = fs.createWriteStream(path.join(folder, `${n}-${which}.raw`));
   const seen = K.at('starfieldplus/draw-sparkle').sparkleSeen;
   let [least, most, pricks] = [1e9, 0, 0];

@@ -24,12 +24,12 @@ const SOURCES = new WeakMap<StarState, SparkleSource>();
 export const sparkleIn = (state: StarState, source: SparkleSource): void => void SOURCES.set(state, source);
 
 /** How soft a point is: how much of its light the four cells beside it have, and the four at its corners (a prick's: a little more, for a moment). */
-const BESIDE = [0.5, 0.62] as const;
-const CORNER = [0.2, 0.3] as const;
+const BESIDE = [0.62, 0.66] as const;
+const CORNER = [0.26, 0.3] as const;
 /** By a star, where the galaxy is a faint river, it goes quiet as the river does. */
 const BY_NIGHT = 0.4;
-/** How far a blue point is on the way from the hottest sun's own colour to white. */
-const WHITER = 0.4;
+/** How far a blue point's middle is on the way from the hottest sun's own colour (its rim's) to white. */
+const WHITER = 0.6;
 
 const where: Projected = { sx: 0, sy: 0, depth: 0 };
 /** What the last picture drew (read by the check and the film). */
@@ -47,7 +47,8 @@ export function drawSparkle(f: DrawGas): void {
   if (points === null || points.n === 0 || all <= 0) return;
   const layer = looking();
   // (So hot that the eye sees them nearly white.)
-  const blue = mix(layer === null ? dye(palette, 'light-blue') : sunInk(layer, palette, 1), white, WHITER);
+  const hot = layer === null ? dye(palette, 'light-blue') : sunInk(layer, palette, 1);
+  const middle = mix(hot, white, WHITER);
   const put = (x: number, y: number, ink: number, light: number): void => {
     if (x < 0 || x >= w || y < 0 || y >= h) return;
     const under = pixels[y * w + x];
@@ -69,8 +70,7 @@ export function drawSparkle(f: DrawGas): void {
     if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
     const light = points.light[i] * all * Math.min(1, (away - near) / (whole - near));
     const kind = points.white[i] > 0 ? 1 : 0;
-    const ink = kind === 1 ? white : blue;
-    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) put(sx + dx, sy + dy, ink, light * (dx === 0 && dy === 0 ? 1 : dx === 0 || dy === 0 ? BESIDE[kind] : CORNER[kind]));
+    for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) put(sx + dx, sy + dy, kind === 1 ? white : dx === 0 && dy === 0 ? middle : hot, light * (dx === 0 && dy === 0 ? 1 : dx === 0 || dy === 0 ? BESIDE[kind] : CORNER[kind]));
     sparkleSeen.points += 1;
     if (kind === 1) sparkleSeen.pricks += 1;
   }

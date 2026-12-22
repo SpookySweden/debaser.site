@@ -29,13 +29,12 @@ function enter(K, { dot, at, w, h, view = 'whole', zoom, pitch = -0.95, cycle = 
   const clear = (s) => Math.min(...g.holesBorn.map((o) => Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z) / Math.max(1, o.r)));
   const score = (s) => Math.abs(Math.hypot(s.x, s.y, s.z) / R0 - 0.55) + Math.max(0, 1 - clear(s) / 60);
   const mid = suns.reduce((b, s, k) => (score(s) < score(suns[b]) ? k : b), 0);
-  if (view === 'within') {
-    St.goTo(g, mid, D.galaxyValues(state, values));
-    go(1200);
-  }
+  // (The same sun followed at every age, so the pictures lie on each other.)
+  St.goTo(g, mid, D.galaxyValues(state, values));
+  go(view === 'within' ? 1200 : 700);
   const hold = () => {
     const s = g.systems[g.visit.system];
-    Object.assign(g.visit, { zoom, yaw: Math.atan2(-s.x, -s.z), pitch: view === 'whole' ? pitch : -0.2 });
+    Object.assign(g.visit, { zoom, yaw: Math.atan2(-s.x, -s.z), pitch });
   };
   hold();
   go(400);

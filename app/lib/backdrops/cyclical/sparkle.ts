@@ -258,7 +258,7 @@ function slotOf(s: Sparkle, long: number, deal: number, slot: number, stepMs: nu
     const i = placeAt(s, step, luck(s.seed, mine, deal, 12), luck(s.seed, mine, deal, 13));
     if (i < 0) continue;
     const stays = SPARKLE.stays[0] + (SPARKLE.stays[1] - SPARKLE.stays[0]) * luck(s.seed, mine, deal, 14);
-    out.push({ x: s.x[i], y: s.y[i], z: s.z[i], from: from + SPARKLE.slot * long * luck(s.seed, mine, deal, 15), stays: stays * long, light: 0.6 + 0.4 * luck(s.seed, mine, deal, 16), blue: true });
+    out.push({ x: s.x[i], y: s.y[i], z: s.z[i], from: from + SPARKLE.slot * long * luck(s.seed, mine, deal, 15), stays: stays * long, light: 0.72 + 0.28 * luck(s.seed, mine, deal, 16), blue: true });
   }
   return out;
 }
@@ -318,7 +318,7 @@ export function sparkleAt(s: Sparkle, f: number, minutes: number, pace: number, 
   const step = f * STEPS;
   // The crowds: steady, coming and going with their clouds (never quicker on the screen than any other point).
   const edge = Math.max(SPARKLE.edge, (SPARKLE.swell * Math.max(1, Math.abs(pace) || 0)) / stepMs);
-  for (const c of s.crowds) if (step > c.born && step < c.dies) put(out, c.x, c.y, c.z, 0.8 * smooth((step - c.born) / edge) * smooth((c.dies - step) / edge), 0);
+  for (const c of s.crowds) if (step > c.born && step < c.dies) put(out, c.x, c.y, c.z, 0.9 * smooth((step - c.born) / edge) * smooth((c.dies - step) / edge), 0);
   if (still) {
     // Motion off: a steady faint blue along the arms, no more of it than there is, and no pricks.
     const { most, light } = SPARKLE.steady;
