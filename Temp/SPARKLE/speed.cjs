@@ -15,7 +15,7 @@ let inside = 0;
 const draw = Dr.drawSparkle;
 Dr.drawSparkle = (f) => { const t = performance.now(); draw(f); inside += performance.now() - t; };
 console.log(`${os.hostname()}, ${os.cpus()[0].model.trim()}, node ${process.version}`);
-for (const [name, view, zoom, pitch] of [['the whole galaxy', 'whole', 480, -0.95], ['among its suns', 'within', 12, -0.5]]) {
+for (const [name, view, zoom, pitch] of [['the whole galaxy', 'whole', 480, -0.95], ['half of it', 'whole', 200, -0.95], ['among its suns', 'within', 12, -0.5]]) {
   const v = enter(K, { dot, at: 18.6, w: 480, h: 270, view, zoom, pitch, fps: 60 });
   const [on, off, own] = [[], [], []];
   let points = 0;
@@ -30,7 +30,7 @@ for (const [name, view, zoom, pitch] of [['the whole galaxy', 'whole', 480, -0.9
     if (hide) off.push(took);
     else { on.push(took); own.push(inside); points = Math.max(points, Dr.sparkleSeen.points); }
   }
-  console.log(`${name}: the sparkle itself ${med(own).toFixed(3)} ms a picture (slow 1 in 20: ${med(own, 0.95).toFixed(3)}), up to ${points} points; the whole picture ${med(off).toFixed(2)} without, ${med(on).toFixed(2)} with`);
+  console.log(`${name} (${v.g.outer.p.toFixed(2)} of the way out): the sparkle itself ${med(own).toFixed(3)} ms a picture (slow 1 in 20: ${med(own, 0.95).toFixed(3)}), up to ${points} points; the whole picture ${med(off).toFixed(2)} without, ${med(on).toFixed(2)} with`);
 }
 // Making it, once a galaxy (spread over steps, so no picture waits).
 Sp.SPARKLE.on = true;
