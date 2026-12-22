@@ -1,7 +1,7 @@
 /**
  * ONE STORY (docs/lanes/one-story/BRIEF.md, 2026-12-22): OMEGA's words never disagree with each other. The words themselves are held by
  * check-cyclical-readout; this holds that two of them say the same thing at the same moment, read off a real sky at 40 moments:
- *   1. (with the NAMES commit) the corner's act and a hover's are one;
+ *   1. the corner's act and the act a knot's hover (or the whole sky's, while it is drawn small) names are one;
  *   2. no age on the screen is greater than the universe's: a galaxy stayed in for the rest of its cycle, over the turn, and sent
  *      on and back in SANDBOX; from another cycle it says which, with no years; its place on the web goes with that web;
  *   3. what is in view is never more than there is, at any zoom, and all of it is said as ALL;
@@ -59,12 +59,16 @@ const widthFrom = (f, z) => R.widthReadout(C.CYCLE_EPOCH + (N0 + f) * LENGTH, MI
 for (const f of MOMENTS) {
   at(f);
   S.cyclicalEngine.step(web, values, env);
+  const title = R.readoutAt(clock, MINUTES, null).title.split(' · ').pop();
   for (let x = 8; x < env.w; x += 24)
     for (let y = 8; y < env.h; y += 24) {
       const words = S.probeCyclical(web, x, y, env);
       if (words === null) continue;
-      if (/^KNOT/.test(words)) {
+      if (C.scaleAt(f) < 1) assert.equal(words, title, `at ${f} the sky drawn small is called ${words}, the corner says ${title}`);
+      else if (/^KNOT/.test(words)) {
         knots += 1;
+        assert.equal(words.split(' · ')[1], title, `at ${f} a knot's hover says ${words}, the corner ${title}`);
+        assert.ok(!/SUNS?\b/.test(words), `each dot of a knot is a galaxy, not a sun (${words})`);
       }
     }
   /* 3. In view, never more than there is. */
