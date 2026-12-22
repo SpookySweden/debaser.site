@@ -2,11 +2,11 @@
  * THE DRAWING IN's second film (docs/lanes/drawing-in-law/FEEDBACK.md, part 2). NEVER SHIPPED. OMEGA's own engine run in plain node, twice:
  * on the left the first film's right-hand side (its own files, a checkout of a96e5be8), on the right this branch's.
  *   git worktree add --detach ../film1 a96e5be8        (and packages for it: a link to node_modules)
- *   node Temp/drawing-in-film/film.cjs <1|2|3|4> --was ../film1 [--mp4 out.mp4] [--stills folder [--at 40,42.5]] [--only] [--cycle 420]
+ *   node Temp/drawing-in-film/film.cjs <1|2|3|4> --was ../film1 [--mp4 out.mp4] [--stills folder [--at 40,42.5]] [--only] [--cycle 420] [--share 1 --lead 0.06 --name 'A SECOND TRY']
  *   node Temp/drawing-in-film/film.cjs find [--from 420]       universes whose heaviest hole is on the screen at rest
  *   node Temp/drawing-in-film/film.cjs sheet --stills folder --rows 1-4200,4-4300 --out sheet.jpg
  * --at: minutes of an hour's cycle kept as stills; with --only just those are drawn (each after a run-up), no film.
- * (The first film's own tool was never committed. This one draws its frames again to the cell: see FILM.md.)
+ * (The first film's own tool was never committed: this one was written again.)
  */
 'use strict';
 const fs = require('node:fs');
@@ -33,6 +33,10 @@ function side(root, clip) {
   const L = require(path.join(root, 'Temp', 'THE-VIEW', 'load.cjs'));
   const e = L.engine();
   e.lib('cyclical/map-marks.ts').MAP_MARKS.on = false;
+  if (root === REPO) {
+    if (opt('share') !== null) e.lib('cyclical/drawing-in.ts').REACH_OUT.share = Number(opt('share'));
+    if (opt('lead') !== null) e.lib('cyclical/rails.ts').FADE.lead = Number(opt('lead'));
+  }
   const ground = e.lib('theme.ts').themeGround('signal', true);
   const values = e.values({ minutes: clip.minutes });
   const env = { w: CW, h: CH, pointer: null, solids: [], random: L.random(7), ground };
@@ -89,7 +93,7 @@ function compose(frame, clip, a, b, t) {
   put(frame, FW, b, CW * 2 + GAP, BAR);
   for (let y = 0; y < FH; y += 1) for (let x = 0; x < GAP; x += 1) frame[y * FW + CW * 2 + x] = rgb(150, 150, 150);
   words(frame, FW, 'THE FIRST FILM', 24, 10, 6, WHITE);
-  words(frame, FW, 'THE SECOND', CW * 2 + GAP + 24, 10, 6, WHITE);
+  words(frame, FW, opt('name') ?? 'THE SECOND', CW * 2 + GAP + 24, 10, 6, WHITE);
   const said = clockWords(minuteOf(clip, t));
   for (const right of [CW * 2, FW]) words(frame, FW, said, right - wide(said, 6) - 24, 10, 6, YELLOW);
 }
@@ -170,9 +174,9 @@ function sheet() {
     const top = k * h * FW;
     out.set(from.subarray(BAR * FW), top + LABEL * FW);
     const picture = out.subarray(top, top + h * FW);
-    const [clip, at] = [CLIPS[row[0]], `${row.slice(2, 4)} ${row.slice(4)}`];
+    const [clip, at] = [CLIPS[row[0]], `${row.slice(2, 4)} ${row.slice(4, 6)}`];
     words(picture, FW, `${clip.title}  FIRST`, 24, 15, 10, WHITE);
-    words(picture, FW, 'SECOND', CW * 2 + GAP + 24, 15, 10, WHITE);
+    words(picture, FW, row.endsWith('t') ? 'SECOND TRY' : 'SECOND', CW * 2 + GAP + 24, 15, 10, WHITE);
     for (const right of [CW * 2, FW]) words(picture, FW, at, right - wide(at, 10) - 24, 15, 10, YELLOW);
   });
   const file = opt('out');
