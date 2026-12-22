@@ -144,6 +144,7 @@ const overHole = (state, id) => { const at0 = holeOf(state, id); const c = state
   step(state);
   D.dive(state, dot, values, env);
   for (let k = 0; k < 300 && state.rung !== 'galaxy'; k += 1) step(state);
+  step(state, 100);
   now = moment(N, taken) - 50;
   step(state, 1);
   const was = draw(state);
