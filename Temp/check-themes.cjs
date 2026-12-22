@@ -75,14 +75,20 @@ const MARMALADE = {
   leafDark: '#0c3f1b', leafGreen: '#17592a', limeLeaf: '#b7f06a', pithWhite: '#fff3d6',
   signalGround: '#030705', signalInk: '#b8ffd0', signalLine: '#2a8f4c'
 };
+// (2026-12-22) EDITORIAL's printed index (SPEC-media-redesign.md phase 5, Luke 2026-12-16): worn only by EDITORIAL.
+const EDITORIAL = {
+  editorialPaper: '#f4eee1', editorialSheet: '#faf6ec', editorialShade: '#e8dfca', editorialRow: '#ede5d3',
+  editorialDesk: '#e2d8c2', editorialDeskDot: '#d9cdb3', editorialInk: '#1b1410', editorialQuiet: '#57463a',
+  editorialRed: '#951b14', editorialCoral: '#d8654f', editorialBuff: '#ead59f', editorialStraw: '#f3e4ba'
+};
 const MARMALADE_THEME = (id) => /^(marmalade|overdrive|tigerbread)-/.test(id) || id === 'clementine' || id === 'signal';
 assert.deepEqual(
   [...Object.values(DYES)].sort(),
-  [...NINE, ...Object.values(SHERBET), ...Object.values(QUEUE_SHADES), ...Object.values(READER_PAPERS), ...Object.values(MARMALADE), ASH].sort(),
+  [...NINE, ...Object.values(SHERBET), ...Object.values(QUEUE_SHADES), ...Object.values(READER_PAPERS), ...Object.values(MARMALADE), ...Object.values(EDITORIAL), ASH].sort(),
   'every dye in themes.ts is one of these, and each is here',
 );
 assert.equal(new Set(Object.values(DYES)).size, Object.keys(DYES).length, 'and no colour is named twice');
-for (const [name, hex] of Object.entries({ ...SHERBET, ...QUEUE_SHADES, ...READER_PAPERS, ...MARMALADE, ash: ASH })) assert.equal(DYES[name], hex, `${name} is ${hex}`);
+for (const [name, hex] of Object.entries({ ...SHERBET, ...QUEUE_SHADES, ...READER_PAPERS, ...MARMALADE, ...EDITORIAL, ash: ASH })) assert.equal(DYES[name], hex, `${name} is ${hex}`);
 
 /** Whether this token, in this theme, may wear this colour: where each colour beyond the nine is allowed to go. */
 const wornAllowed = (themeId, token, hex) => {
@@ -99,6 +105,7 @@ const wornAllowed = (themeId, token, hex) => {
       (themeId === 'marmalade-moss' && hex === SHERBET.lime)
     );
   if (Object.values(MARMALADE).includes(hex)) return MARMALADE_THEME(themeId);
+  if (Object.values(EDITORIAL).includes(hex)) return themeId === 'editorial';
   return false;
 };
 
