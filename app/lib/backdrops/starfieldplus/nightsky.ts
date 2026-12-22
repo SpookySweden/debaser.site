@@ -93,14 +93,20 @@ export function drawField(pixels: Uint32Array, w: number, h: number, camera: Cam
   if (look.share <= 0) return;
   const stars = fieldOf(look.seed);
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
+  const { way, rank } = stars;
+  // (Nothing nearer the edge of sight than the screen's corner: most are turned away with one sum.)
+  const corner = focal / Math.sqrt(focal * focal + (w * w + h * h) / 4) - 1e-3;
   for (let k = 0; k < FIELD.count; k += 1) {
-    const [x, y, z] = [stars.way[k * 3], stars.way[k * 3 + 1], stars.way[k * 3 + 2]];
+    const x = way[k * 3];
+    const y = way[k * 3 + 1];
+    const z = way[k * 3 + 2];
     const depth = x * fx + y * fy + z * fz;
-    if (depth < 0.2) continue;
+    if (depth < corner || rank[k] >= look.share) continue;
     const sx = Math.floor(w / 2 + ((x * rx + y * ry + z * rz) / depth) * focal);
+    if (sx < 0 || sx >= w) continue;
     const sy = Math.floor(h / 2 - ((x * ux + y * uy + z * uz) / depth) * focal);
-    if (sx < 0 || sx >= w || sy < 0 || sy >= h || pixels[sy * w + sx] !== 0) continue;
-    const lit = smooth(0, 0.1, (0.05 + 0.95 * look.through(x, y, z)) * look.share - stars.rank[k]);
+    if (sy < 0 || sy >= h || pixels[sy * w + sx] !== 0) continue;
+    const lit = smooth(0, 0.1, (0.05 + 0.95 * look.through(x, y, z)) * look.share - rank[k]);
     if (lit > 0) pixels[sy * w + sx] = mix(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
   }
 }
