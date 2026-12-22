@@ -8,7 +8,7 @@ const { chromium } = require('playwright-core');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
 const wide = Number(arg('wide', 3840)); const stay = Number(arg('stay', 150)); const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', headless: true, args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ ...(process.platform === 'win32' ? { channel: 'chrome' } : { executablePath: '/opt/pw-browsers/chromium' }), headless: true, args: ['--no-sandbox'] });
   const page = await (await browser.newContext({ viewport: { width: wide, height: Math.round((wide * 9) / 16) } })).newPage();
   const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('crash', () => errors.push('PAGE CRASHED')); page.on('worker', (w) => w.on('close', () => errors.push('a thread closed: ' + w.url().slice(-50))));
   await page.addInitScript(() => {

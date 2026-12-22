@@ -9,7 +9,7 @@ const own = { ...(arg('detail') ? { detail: arg('detail') } : {}), ...(arg('cell
 const wide = Number(arg('wide', 3840)); const tall = Math.round((wide * 9) / 16); const stay = Number(arg('stay', 45));
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', headless: true, args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ ...(process.platform === 'win32' ? { channel: 'chrome' } : { executablePath: '/opt/pw-browsers/chromium' }), headless: true, args: ['--no-sandbox'] });
   const context = await browser.newContext({ viewport: { width: wide, height: tall } });
   await context.addInitScript((knobs) => {
     localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
