@@ -29,6 +29,8 @@ const recent = new Map<string, number>();
 const listeners = new Set<() => void>();
 
 const clip = (value: string | null | undefined, max: number) => (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+/** An address as the history keeps it (at most `MAX_REF` long): compare with this one, never the whole address. */
+export const keptRef = (ref: string): string => clip(ref, MAX_REF);
 const cleanWords = (words: readonly string[] | undefined) =>
   [...new Set((words ?? []).map((word) => clip(word, 60).toLowerCase()).filter(Boolean))].slice(0, MAX_WORDS);
 
@@ -151,7 +153,7 @@ export async function pressHistory(note: Omit<HistoryNote, 'action'>, action: 'm
 
 /** `[ NOT FOR ME ]`: this thing is hidden from FOR YOU, and its words and maker count less. */
 export async function notForMe(note: Omit<HistoryNote, 'action'>): Promise<boolean> {
-  const ref = clip(note.ref, MAX_REF);
+  const ref = keptRef(note.ref);
   if (ref === '') return false;
   const kept = await send(note.kind, ref, { title: clip(note.title, MAX_TITLE), maker: clip(note.maker, MAX_MAKER), words: cleanWords(note.words), action: 'not_for_me' }).catch(() => false);
   if (kept) changed();

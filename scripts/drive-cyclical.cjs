@@ -914,7 +914,9 @@ async function browserDrive(base) {
           const rows = text.split('\n');
           const title = rows[0];
           const status = rows.find((row) => row.startsWith('TIME ')) ?? '';
-          const [time, , strips = ''] = status.split(' · ');
+          const parts = status.split(' · ');
+          const time = parts[0];
+          const strips = parts.length > 2 ? parts[parts.length - 1] : '';
           // (The scale in view comes after the act, `· COSMOS`: not part of it.)
           const found = /^CYCLICAL OMEGA · CYCLE (\d+) · ([^·]+?)(?: · .*)?$/.exec(title);
           assert.ok(found, `the readout's title line reads as the SPEC's (${title})`);

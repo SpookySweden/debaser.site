@@ -110,6 +110,13 @@ async function addresses() {
   same(
     await config.redirects(),
     [
+      // Updated on purpose 2026-12-22: HTTPS ONLY (ebf4d39b, R1219-01) put its rule first: plain http on the live host moves to https.
+      {
+        source: '/:path((?!api(?:/|$)|_next(?:/|$)).*)',
+        has: [{ type: 'host', value: 'debaser\\.site' }, { type: 'header', key: 'cf-visitor', value: '\\{"scheme":"http"\\}' }],
+        destination: 'https://debaser.site/:path',
+        permanent: false,
+      },
       // Updated on purpose 2026-11-18: the site lives at debaser.site on Luke's PC and the Vercel address forwards there,
       // temporarily so going back stays possible (SPEC-self-hosting.md, Stage 5).
       { source: '/:path*', has: [{ type: 'host', value: 'debaser-site.vercel.app' }], destination: 'https://debaser.site/:path*', permanent: false },
@@ -203,7 +210,9 @@ const OLD_WORDS = [
   'THE MEDIA PAGE',
 ];
 for (const file of SCREENS) {
-  const text = readFileSync(join(ROOT, file), 'utf8');
+  // On purpose, 2026-12-22: WEB is a word on this page again in one place only, the key on the search box that finds web pages (Luke, 2026-12-16:
+  // "Yes, add WEB"). That one key is taken out before looking, so WEB as the page's old name is still caught anywhere else.
+  const text = readFileSync(join(ROOT, file), 'utf8').replace(/<button(?:(?!<button)[\s\S])*? data-web-key [\s\S]*?<\/button>/, '');
   const left = OLD_WORDS.filter((word) => text.includes(word));
   same(left, [], `${file}: none of the old WEB words is left`);
 }

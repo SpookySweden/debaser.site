@@ -17,6 +17,7 @@
 import { mix } from '../engine';
 import { arc, drawnOut, grand, GRAND_PLANE, imageOf, setArms, spot, twinAt, WIND } from './grand';
 import type { Camera } from './universe';
+import { SEEING } from '../seeing/layers';
 
 /** A sun its matter comes from: how far round and how far off in the disc's plane, how far over it, and its colour. */
 export type Source = { turn: number; off: number; over: number; colour: number };
@@ -33,15 +34,18 @@ const FROM_MOST = 40;
 const APART = 1.1;
 let sources: Source[] = [];
 let sourcesOf: unknown = null;
+/** The layer (FOUR WAYS OF SEEING) the colours kept were made in. */
+let sourcesIn: string = 'off';
 const known = new Map<string, { sources: Source[]; arms: number[] }>();
 /** Takes the suns round a hole at (`x`, `y`, `z`), `radius` its own radius. */
 export function setSources(suns: ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>, colourOf: (n: number) => number, x: number, y: number, z: number, radius: number): void {
   const key = `${x}/${y}/${z}/${radius}`;
-  if (suns !== sourcesOf) {
+  if (suns !== sourcesOf || sourcesIn !== SEEING.layer) {
     known.clear();
     skyColours = Array.from({ length: SKY_INKS }, (_, n) => (suns.length === 0 ? 0 : colourOf(Math.floor((n * suns.length) / SKY_INKS))));
   }
   sourcesOf = suns;
+  sourcesIn = SEEING.layer;
   const kept = known.get(key);
   if (kept !== undefined) {
     sources = kept.sources;

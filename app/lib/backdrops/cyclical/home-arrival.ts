@@ -1,6 +1,6 @@
 import { greenAt, habitability, HABIT, LIFE_YEARS, lifeAt, type WorldFacts } from '../../life/where';
 import { UNIVERSE_SEED } from '../starfieldplus/universe';
-import { ACTS, actAt, ageWords, fOfYears, yearsAt } from './cosmology';
+import { ACTS, actAt, ageAt, ageWords, fOfYears, measuresAt, NO_MEASURE, NO_SCALE } from './cosmology';
 import { dye, mix, type Palette } from '../engine';
 import { FACE, LETTER, wordCells, wordWidth } from './map-words';
 import { heartWords, KIND_IDS } from './places';
@@ -55,9 +55,15 @@ export function visitedWorld(meters: readonly HomeReading[]): { system: number; 
 /** Whether the galaxy in view is HOME (its reading). */
 export const inHome = (meters: readonly HomeReading[]): boolean => (reading(meters, HOME_READINGS.home) ?? 0) > 0;
 
+/** How far in moment `f` is: `300.2 MILLION YEARS IN`; `AGE —` while there is no age to give, `NO SCALE` where the corner says it. */
+function inWords(f: number): string {
+  const { age, noScale } = measuresAt(f);
+  return noScale ? NO_SCALE : age ? `${ageAt(f)} IN` : `AGE ${NO_MEASURE}`;
+}
+
 /** The words for a moment of the cycle: its act and its age, `COSMIC DAWN · 300.2 MILLION YEARS IN`. */
 export function momentWords(f: number): string {
-  return `${actAt(f).name} · ${ageWords(yearsAt(f))} IN`;
+  return `${actAt(f).name} · ${inWords(f)}`;
 }
 
 /** The act at moment `f`, for the scale's line under it (`NOW · COSMIC DAWN`, `PREVIEW · ... IN · EVENT HORIZON`). */
@@ -82,7 +88,7 @@ export function homeLines(meters: readonly HomeReading[], f: number): HomeLine[]
   if (heart !== null && heart > 0) {
     lines.push({ text: `ITS HEART: ${heartWords(heart)}${grown === null ? '' : grown < 1 ? ', GROWING' : ', GROWN'}`, from: 'heartWords, heartShareAt' });
   }
-  lines.push({ text: `NOW: ${momentWords(f)}`, from: 'actAt, yearsAt' });
+  lines.push({ text: `NOW: ${momentWords(f)}`, from: 'actAt, ageAt' });
   lines.push({ text: COMING.lines, from: 'coming' });
   return lines;
 }
@@ -112,7 +118,7 @@ export const AT_NOW = 0.0005;
 
 /** The words over the sky while the scale shows another moment (`PREVIEW · 41.0 BILLION YEARS IN`); null at the live one. */
 export function previewLine(f: number, liveF: number): string | null {
-  return Math.abs(f - liveF) < AT_NOW ? null : `PREVIEW · ${ageWords(yearsAt(f))} IN`;
+  return Math.abs(f - liveF) < AT_NOW ? null : `PREVIEW · ${inWords(f)}`;
 }
 
 /** The scale's place (0 to 1, left to right) as the cycle's `f`, kept inside it. */
