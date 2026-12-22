@@ -48,7 +48,7 @@ one (most one or two, the best six), 14 had none. Each is the planet nearest its
 
 # Soft snow (Luke: "Yes, softer snow")
 Left: the mend with snow at its full white. Right: soft snow, the same frozen moment. Taken in a real browser as the first four were.
-- `7-soft-snow-near.jpg`: low over the snow; on the ground; low over a world whose land is its own colour (green here); low over an ice world.
+- `7-soft-snow-near.jpg`: low over the snow; low over a world whose land is its own colour (pink here); low over an ice world.
 - `8-soft-snow-from-orbit.jpg`: from space, where snow stays white beside the clouds.
 
 What changed: near the ground a view full of sunlit snow has 0.71 to 0.77 of white's light (it had about 0.9), by turning a pale blue, not grey. Its shaded side is as it
