@@ -516,15 +516,15 @@ async function main() {
     await shut();
     await sandbox();
     let planet = await press((id) => !/^s[0-9]+b?$/.test(id), 60);
-    // (Another stand when a world hides behind another or a sister sun is nearer: the next sun and its first world; some suns have none.)
+    // (Another stand when a world hides behind another or a sister sun is nearer: the nearest sun with the most worlds, and its first.)
     for (let n = 0; n < 4 && planet === null; n += 1) {
       await shot(`planet-missed-${n}`);
       for (let e = 0; e < 5 && (await page.evaluate(() => document.documentElement.hasAttribute('data-sandbox'))); e += 1) {
         await page.keyboard.press('Escape');
         await sleep(600);
       }
-      await knob('nearest');
-      await sleep(6000);
+      await knob('big');
+      await sleep(7000);
       await knob('follow');
       await sleep(5000);
       await shut();
@@ -542,7 +542,16 @@ async function main() {
     await sleep(5000);
     const litLater = await lit(planet.at);
     await shot('card-1-later');
-    assert.ok(litBefore >= 12 && litLater >= litBefore * 0.4, `the planet stays where it was pressed through its mass edit (lit cells round it: ${litBefore} before, ${litLater} five seconds after)`);
+    // (It may have turned its night side by now: then a press where it was still opens its card.)
+    let there = litLater >= litBefore * 0.4;
+    if (!there) {
+      await page.locator('[data-inspect-card] button', { hasText: '[ CLOSE ]' }).click();
+      await sleep(500);
+      await page.mouse.click(planet.at.x, planet.at.y);
+      await until(async () => (await card()) !== null, 'a press where the planet was opens a card');
+      there = (await card()).id === planet.id;
+    }
+    assert.ok(litBefore >= 12 && there, `the planet stays where it was pressed through its mass edit (lit cells round it: ${litBefore} before, ${litLater} five seconds after)`);
     console.log(`  ok  the planet stays in view through its mass edit (lit cells round where it was pressed: ${litBefore} before, ${litLater} five seconds after)`);
     assert.deepEqual(errors, [], 'no page errors (the card)');
     console.log(`  ok  a body's card in a real browser: ${planet.id}, ${planet.rows.length} rows, ${one}`);
