@@ -194,6 +194,16 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
 /** Changed: the store and nothing else (the sky hears it from the store). */
 const change = (next: Partial<Sandbox>) => setSandbox({ ...sandboxNow(), ...next });
 
+/** The slider's `pace` taken, where LIVE goes at `live`: a pace of its own, or LIVE's nearest multiple. */
+function take(pace: number, live: number, minutes: number): void {
+  const now = sandboxNow();
+  if (ownPace(pace, live)) change({ clock: setPace(now.clock, Date.now(), pace, minutes) });
+  else {
+    const off = (times: number) => Math.abs(Math.log10(times) - Math.log10(pace / live));
+    change({ clock: setSpeed(now.clock, Date.now(), SPEEDS.reduce<number>((best, each) => (off(each) < off(best) ? each : best), SPEEDS[0])) });
+  }
+}
+
 function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: Sandbox; real: number; minutes: number; shelf: boolean; onShelf: (open: boolean) => void; onLeave: () => void }) {
   const [key, setKey] = useState(false);
   const clock = sandbox.clock;
@@ -347,14 +357,8 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
 
   /** The slider moved to `v` (a power of ten): the nearest rung if close, then that pace, or above LIVE its nearest multiple. */
   const choose = (v: number) => {
-    let pace = 10 ** v;
     const near = rungs.reduce((best, each) => (Math.abs(Math.log10(each) - v) < Math.abs(Math.log10(best) - v) ? each : best), rungs[0]);
-    if (Math.abs(Math.log10(near) - v) < SNAP) pace = near;
-    const now = sandboxNow();
-    if (!ownPace(pace, live)) {
-      const times = SPEEDS.reduce<number>((best, each) => (Math.abs(Math.log10(each) - Math.log10(pace / live)) < Math.abs(Math.log10(best) - Math.log10(pace / live)) ? each : best), SPEEDS[0]);
-      change({ clock: setSpeed(now.clock, Date.now(), times) });
-    } else change({ clock: setPace(now.clock, Date.now(), pace, minutes) });
+    take(Math.abs(Math.log10(near) - v) < SNAP ? near : 10 ** v, live, minutes);
   };
   /** The arrow keys go rung to rung. */
   const step = (by: number) => {
