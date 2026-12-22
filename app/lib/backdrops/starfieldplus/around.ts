@@ -18,6 +18,7 @@ import { mix } from '../engine';
 import { arc, drawnOut, grand, GRAND_PLANE, imageOf, setArms, spot, twinAt, WIND } from './grand';
 import type { Camera } from './universe';
 import { SEEING } from '../seeing/layers';
+import { onPage } from './page';
 
 /** A sun its matter comes from: how far round and how far off in the disc's plane, how far over it, and its colour. */
 export type Source = { turn: number; off: number; over: number; colour: number };
@@ -234,7 +235,7 @@ function cell(pixels: Uint32Array, w: number, h: number, x: number, y: number, c
 }
 function brighter(pixels: Uint32Array, i: number, colour: number): void {
   const was = pixels[i];
-  if ((was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (colour & 255) + ((colour >>> 8) & 255) + ((colour >>> 16) & 255)) pixels[i] = colour;
+  if ((was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (colour & 255) + ((colour >>> 8) & 255) + ((colour >>> 16) & 255)) pixels[i] = was === 0 ? onPage(colour) : colour; // (Over a hole's black an ember stays dim; over the open sky it is never darker than the page.)
 }
 /** Cells from one place to another, at most so many. */
 function stroke(pixels: Uint32Array, w: number, h: number, x0: number, y0: number, x1: number, y1: number, most: number, colour: number): void {
@@ -312,7 +313,7 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
       sources.forEach((s, at) => (streamInk[at][n] = mix(black, mix(s.colour === 0 ? colour : s.colour, colour, 0.3), k)));
     }
   }
-  if (ink !== undefined) for (const table of [hot, gold, pale, ...streamInk, ...skyInk]) for (const c of table) ink.add(c);
+  if (ink !== undefined) for (const table of [hot, gold, pale, ...streamInk, ...skyInk]) for (const c of table) ink.add(c).add(onPage(c));
   const far = grand.far;
   // Seen from far off it is all a few cells: fewer of them do.
   const detail = look.share ?? 1;

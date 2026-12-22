@@ -24,6 +24,7 @@ import { farNow, ownSun } from './faraway';
 import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, simTime, sunOn, sunTop, wrap } from './state';
 import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
+import { overPage } from './page';
 
 /**
  * R1201-11 push (b): in RUSH the cosmos repeats every REPEAT (REPEAT_UP upward) and a system was drawn only at its nearest
@@ -304,7 +305,7 @@ export function drawSystems(f: DrawGas) {
       s.sy[drawn] = where.sy;
       s.depth[drawn] = terrainNow === null ? depth : depthBehind(camera, bx, by, bz, depth);
       s.rad[drawn] = (sunRadiusOf(sb, system, k) * size * focal) / depth;
-      s.colour[drawn] = fade < 1 ? mix(black, centre, fade) : centre;
+      s.colour[drawn] = fade < 1 ? overPage(black, centre, fade) : centre;
       s.night[drawn] = mix(centre, white, 0.6);
       s.ring[drawn] = -1;
       s.which[drawn] = k;
@@ -317,7 +318,7 @@ export function drawSystems(f: DrawGas) {
       if (streak > 0.05 && trail > 0.2 && !Number.isNaN(state.lastX[k]) && (!state.features.omega || cameFrom(camera, lastCam, bx, by, bz, w, h, bentX, bentY))) {
         const [lx, ly] = state.features.omega ? [came.sx, came.sy] : [state.lastX[k], state.lastY[k]];
         const ex = where.sx + (lx - where.sx) * trail, ey = where.sy + (ly - where.sy) * trail;
-        if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 3) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, mix(black, sunCol, 0.25 + streak * 0.45));
+        if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 3) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, overPage(black, sunCol, 0.25 + streak * 0.45));
       }
       state.lastX[k] = where.sx;
       state.lastY[k] = where.sy;
@@ -342,7 +343,7 @@ export function drawSystems(f: DrawGas) {
         s.sy[drawn] = where.sy;
         s.depth[drawn] = terrainNow === null ? where.depth : depthBehind(camera, cp.x, cp.y, cp.z, where.depth);
         s.rad[drawn] = cr;
-        s.colour[drawn] = fade < 1 ? mix(black, cc, fade) : cc;
+        s.colour[drawn] = fade < 1 ? overPage(black, cc, fade) : cc;
         s.night[drawn] = mix(cc, white, 0.6);
         s.ring[drawn] = -1;
         s.which[drawn] = -(k * 4 + c + 1);

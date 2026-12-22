@@ -14,6 +14,7 @@ import { heldCells, heldNo, layerRing, onRing } from './draw-orbits';
 import { MOST_DRAWN, type StarState, simTime } from './state';
 import { drawnAt } from './step-visit';
 import { moonGearOf, moonsIn, moonsOut, stretched } from './whereabouts';
+import { overPage } from './page';
 
 /** The rails round one world, and its moons as cells while it is too small for them. */
 export function drawRails({
@@ -84,7 +85,7 @@ export function drawRails({
         // B9: behind the followed planet's sphere, not seen.
         if (hiddenByFollowed(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale)) continue;
         glintAt.push(gy * w + gx);
-        glintCol.push(mix(black, white, GLINT_LIGHT[rail.layer] * shown * fade));
+        glintCol.push(overPage(black, white, GLINT_LIGHT[rail.layer] * shown * fade));
         glintDepth.push(layerWhere.depth);
         glintOver.push(-1);
       }
@@ -184,7 +185,7 @@ export function drawMoons({
     // B9: a moon whose middle is behind the followed planet's sphere goes down before it (the planet covers what it hides).
     s.depth[drawn] = depthBehind(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, where.depth);
     s.rad[drawn] = (moon.radius * size * focal) / where.depth;
-    s.colour[drawn] = mix(black, blooming ? mix(mcol, sunCol, SUN_TINT) : mcol, 0.85 * fade);
+    s.colour[drawn] = overPage(black, blooming ? mix(mcol, sunCol, SUN_TINT) : mcol, 0.85 * fade);
     s.night[drawn] = mix(black, mcol, 0.18 * fade);
     if (BEACONS.on && state.features.omega && s.rad[drawn] < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], s.rad[drawn], (k * 16 + p + 1) * 64 + moonNo);
     s.lx[drawn] = (mx * camera.rx + my * camera.ry + mz * camera.rz) / ml;
