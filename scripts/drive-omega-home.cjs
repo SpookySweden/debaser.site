@@ -76,16 +76,33 @@ function homeFreeOnce(ms) {
   return false;
 }
 
-/** A moment HOME is free from a minute before it to three after, from the next cycle on, 30 to 60% in. */
+/**
+ * Whether HOME's dot at `ms` is in the middle of the screen: a wheel over a window (DESK's and the dock's stay over the sky)
+ * never reaches the sky, and HOME arrives where the wheel pointed, so near an edge SANDBOX's strip can push it off.
+ */
+function homeInMiddle(ms) {
+  clockBy = ms - Date.now();
+  const cosmos = copyOfCosmos();
+  cosmos.still();
+  const { matter } = cosmos.state.cycle;
+  for (let i = 0; i < matter.n; i += 1) {
+    if (cosmos.state.rails.matterIn[i] === 1 || G.galaxySeed(cosmos.state.u, cosmos.state.n, matter, i) !== G.HOME_SEED) continue;
+    const p = cosmos.where(i);
+    return p.x * CELL >= 0.25 * WIDE && p.x * CELL <= 0.75 * WIDE && p.y * CELL >= 0.31 * TALL && p.y * CELL <= 0.72 * TALL;
+  }
+  return false;
+}
+
+/** A moment HOME is free from a minute before it to three after, its dot in the middle, from the next cycle on, 30 to 60% in. */
 function chooseMoment() {
   const n0 = C.cycleAt(Date.now(), 60).n + 1;
-  for (let n = n0; n < n0 + 40; n += 1) {
+  for (let n = n0; n < n0 + 400; n += 1) {
     for (const share of [0.3, 0.4, 0.5, 0.6]) {
       const ms = C.CYCLE_EPOCH + (n + share) * CYCLE_MS;
-      if ([-60_000, 0, 60_000, 180_000].every((d) => homeFreeOnce(ms + d))) return ms;
+      if ([-60_000, 0, 60_000, 180_000].every((d) => homeFreeOnce(ms + d)) && [0, 30_000].every((d) => homeInMiddle(ms + d))) return ms;
     }
   }
-  throw new Error('HOME is not free to roll into in the next 40 cycles');
+  throw new Error('HOME is not free to roll into, in the middle of the screen, in the next 400 cycles');
 }
 
 /** The cosmos as the page has it at the clock now set: the engine's own code, the same rolls. */
