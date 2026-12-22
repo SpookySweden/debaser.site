@@ -1,0 +1,207 @@
+/**
+ * SHATTERED WORLDS (Luke, 2026-12-12, to "Which new kinds of world should be drawn for you to judge?": "EYE worlds
+ * (Recommended),SHATTERED (Recommended),DROWNED worlds,SALT worlds"): a very young, warm world whose crust has not settled.
+ * Its own plates (planet.ts) are great tilted slabs, one edge high and the other sunk, with glowing seams where they part.
+ *
+ * WHICH WORLDS: a rocky world with air, not locked to its sun, in the first tenth of its life, with at least four fifths of an
+ * Earth's light, that would have been a temperate or a desert world. Ocean and volcanic worlds stay what they are. No dice of its
+ * own: the age is the hue rule's (hue.ts `hueAge`), the light the world's.
+ *
+ * THE SHAPE, all of it worked out from the plates the world already has:
+ * - TORN: a plate's edge is no straight line. Each plate's closeness is moved by two noises, in shares of its own, so every pair's
+ *   edge wanders at every scale (bays, splinters, outliers) and three plates still meet in one point; and by a number of its own,
+ *   so some plates are far bigger than others.
+ * - TILTED: each plate leans its own way by its own amount, and the drop at its edge is half a cliff, half a long broken slope.
+ * - SEAMS: where two plates part, the crack is filled with lava to just over the sea, so no water stands in it.
+ * Every one gives back its own slope, so the light on the ground is the ground's.
+ */
+import { GRAD, hash32, snoise } from './noise';
+import type { World, WorldKind } from './planet';
+
+/** The first tenth of a life (hueAge's scale), and the least light (1 a middling planet's). */
+export const SHATTER = { age: 0.1, light: 0.8, seam: 0.0075, burnt: 0.021 };
+
+/** Whether a world that would otherwise be a `settled` one has a crust that never set. */
+export const isShattered = (age: number, light: number, settled: () => WorldKind): boolean => {
+  if (age >= SHATTER.age || light < SHATTER.light) return false;
+  const kind = settled();
+  return kind === 'temperate' || kind === 'desert';
+};
+
+const smooth = (edge0: number, edge1: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+};
+const smoothSlope = (edge0: number, edge1: number, x: number): number => {
+  const t = (x - edge0) / (edge1 - edge0);
+  return t <= 0 || t >= 1 ? 0 : (6 * t * (1 - t)) / (edge1 - edge0);
+};
+const fadeOf = (f: number, fp: number): number => {
+  const k = f * fp;
+  return k <= 1 ? 1 : k >= 2 ? 0 : 2 - k;
+};
+
+/* ------------------------------------------------------------------ each plate's own numbers */
+
+/** Per plate: 0-1 its shares of the two tearing noises, 2 how much closer it counts (its size), 3-5 which way it leans (heights per unit), 6 its own height. */
+const EACH = 7;
+const kept = new WeakMap<Float64Array, Float64Array>();
+function slabsOf(w: World): Float64Array {
+  let s = kept.get(w.plates);
+  if (s !== undefined) return s;
+  s = new Float64Array(w.plateCount * EACH);
+  const roll = (n: number, k: number): number => hash32(w.seed, n, 0x5a77e0 + k) / 4294967296;
+  for (let n = 0; n < w.plateCount; n += 1) {
+    const [x, y, z] = [w.plates[n * 3], w.plates[n * 3 + 1], w.plates[n * 3 + 2]];
+    // (Neighbours on the plates' spiral are 1, 2, 3, 5, 8 or 13 apart: this turn keeps every such pair's shares well apart.)
+    const a = Math.PI * 2 * (n * 0.277 + 0.06 * roll(n, 0));
+    s[n * EACH] = Math.cos(a);
+    s[n * EACH + 1] = Math.sin(a);
+    s[n * EACH + 2] = SIZES * (roll(n, 1) - 0.5);
+    // Any direction, laid along the ground at the plate's middle.
+    let [tx, ty, tz] = [roll(n, 2) - 0.5, roll(n, 3) - 0.5, roll(n, 4) - 0.5];
+    const l2 = x * x + y * y + z * z;
+    const out = (tx * x + ty * y + tz * z) / l2;
+    tx -= out * x;
+    ty -= out * y;
+    tz -= out * z;
+    const k = (LEAN_LEAST + LEAN_MORE * roll(n, 5)) / Math.max(0.05, Math.sqrt(tx * tx + ty * ty + tz * tz));
+    s[n * EACH + 3] = tx * k;
+    s[n * EACH + 4] = ty * k;
+    s[n * EACH + 5] = tz * k;
+    s[n * EACH + 6] = 0.16 * (roll(n, 6) - 0.5);
+  }
+  kept.set(w.plates, s);
+  return s;
+}
+const SIZES = 0.13;
+/** How far a plate leans, in raw heights per radian (a plate is about 0.8 across). */
+const LEAN_LEAST = 0.75;
+const LEAN_MORE = 0.95;
+
+/* ------------------------------------------------------------------ torn edges */
+
+/** The tearing noise: its first waves, its size (in the closeness the plates are told apart by), how each finer one falls. */
+const TEAR_FREQ = 4.2;
+const TEAR = 0.034;
+const TEAR_FALL = 0.56;
+const TEAR_OCTAVES = 12;
+/** The furthest two plates' closeness can move against each other. */
+const TEAR_MOST = (2 * TEAR) / (1 - TEAR_FALL);
+/** The two noises at the point (0, 4) and their slopes (1-3, 5-7). */
+const TORN = new Float64Array(8);
+
+/** Moves every plate's closeness in `dot` to its torn one, at the warped point q. `reach` is how near an edge anything reads. */
+export function tear(w: World, dot: Float64Array, qx: number, qy: number, qz: number, fp: number, reach: number, slope: boolean): void {
+  const s = slabsOf(w);
+  let first = -9;
+  let second = -9;
+  for (let n = 0; n < w.plateCount; n += 1) {
+    const d = (dot[n] += s[n * EACH + 2]);
+    if (d > first) {
+      second = first;
+      first = d;
+    } else if (d > second) second = d;
+  }
+  TORN.fill(0);
+  // (Deep inside a plate no tear can bring an edge near: nothing to work out.)
+  if (first - second > reach + TEAR_MOST) return;
+  let amp = TEAR;
+  let f = TEAR_FREQ;
+  for (let o = 0; o < TEAR_OCTAVES; o += 1) {
+    const fade = fadeOf(f, fp);
+    if (fade <= 0) break;
+    for (let k = 0; k < 8; k += 4) {
+      const off = k === 0 ? 13.7 : -27.1;
+      TORN[k] += amp * fade * snoise(w.ridgeNoise, qx * f + off, qy * f - off, qz * f + off * 0.6, slope);
+      if (!slope) continue;
+      TORN[k + 1] += amp * fade * f * GRAD[0];
+      TORN[k + 2] += amp * fade * f * GRAD[1];
+      TORN[k + 3] += amp * fade * f * GRAD[2];
+    }
+    amp *= TEAR_FALL;
+    f *= 2.07;
+  }
+  for (let n = 0; n < w.plateCount; n += 1) dot[n] += s[n * EACH] * TORN[0] + s[n * EACH + 1] * TORN[4];
+}
+
+/** ...and the tear's part in how the edge distance between plates a and n changes, added to `de` at `at`. */
+export function tearSlope(w: World, a: number, n: number, de: Float64Array, at: number): void {
+  const s = slabsOf(w);
+  const k0 = s[a * EACH] - s[n * EACH];
+  const k1 = s[a * EACH + 1] - s[n * EACH + 1];
+  for (let c = 0; c < 3; c += 1) de[at + c] += k0 * TORN[1 + c] + k1 * TORN[5 + c];
+}
+
+/* ------------------------------------------------------------------ tilted plates */
+
+/** How wide (in closeness) the cliff at a plate's edge is, and the broken slope beside it. */
+const CLIFF = 0.0045;
+const SLOPE = 0.04;
+/** What the last `tilt` found: 0 the height, 1-3 its slope. */
+export const TILT = new Float64Array(4);
+
+/** The plates' lean at the unit point u (the warped point, `ql` from the middle), blended over the `near` plates by their edge distances. */
+export function tilt(w: World, ux: number, uy: number, uz: number, ql: number, near: number, which: Int32Array, edge: Float64Array, de: Float64Array, slope: boolean): void {
+  const s = slabsOf(w);
+  let weights = 0;
+  let sum = 0;
+  for (let i = 0; i < near; i += 1) {
+    const k = which[i] * EACH;
+    const wt = 1 - 0.5 * smooth(0, CLIFF, edge[i]) - 0.5 * smooth(0, SLOPE, edge[i]);
+    if (wt <= 0) continue;
+    weights += wt;
+    sum += wt * (s[k + 6] + ux * s[k + 3] + uy * s[k + 4] + uz * s[k + 5]);
+  }
+  const height = sum / weights;
+  TILT[0] = height;
+  if (!slope) return;
+  TILT[1] = TILT[2] = TILT[3] = 0;
+  for (let i = 0; i < near; i += 1) {
+    const k = which[i] * EACH;
+    const wt = 1 - 0.5 * smooth(0, CLIFF, edge[i]) - 0.5 * smooth(0, SLOPE, edge[i]);
+    if (wt <= 0) continue;
+    const lean = ux * s[k + 3] + uy * s[k + 4] + uz * s[k + 5];
+    const dw = (-0.5 * (smoothSlope(0, CLIFF, edge[i]) + smoothSlope(0, SLOPE, edge[i])) * (s[k + 6] + lean - height)) / weights;
+    const g = wt / weights / ql;
+    TILT[1] += dw * de[i * 3] + g * (s[k + 3] - lean * ux);
+    TILT[2] += dw * de[i * 3 + 1] + g * (s[k + 4] - lean * uy);
+    TILT[3] += dw * de[i * 3 + 2] + g * (s[k + 5] - lean * uz);
+  }
+}
+
+/* ------------------------------------------------------------------ the seams */
+
+/** How much of a parting edge's rift is over the last point (0 to 1), and its slope there: planet.ts leaves it, `fillSeam` reads it. */
+export const RIFT = new Float64Array(4);
+/** The lava stands this high over the sea (before the land's bend) in a crack that would else be under it. */
+const LAVA_LEVEL = 0.03;
+/** The share of the rift from which the crack starts to fill, and from which it is full. */
+const FILL_FROM = 0.45;
+const FILL_FULL = 0.8;
+/** After `fillSeam`: 0 what the slope of the height before it is multiplied by, 1 what is added for each unit of RIFT's slope. */
+export const FILLED = new Float64Array(2);
+
+/** The height `lin` (0 the sea) with the seam's lava in it: what was under LAVA_LEVEL is filled to it, with no step anywhere. */
+export function fillSeam(lin: number): number {
+  FILLED[0] = 1;
+  FILLED[1] = 0;
+  const k = smooth(FILL_FROM, FILL_FULL, RIFT[0]);
+  if (k <= 0 || lin >= 2 * LAVA_LEVEL) return lin;
+  const g = lin <= 0 ? LAVA_LEVEL : LAVA_LEVEL + (lin * lin) / (4 * LAVA_LEVEL);
+  FILLED[0] = 1 + k * ((lin <= 0 ? 0 : lin / (2 * LAVA_LEVEL)) - 1);
+  FILLED[1] = smoothSlope(FILL_FROM, FILL_FULL, RIFT[0]) * (g - lin);
+  return lin + k * (g - lin);
+}
+
+/**
+ * What a seam leaves on the ground at a point whose nearest edge is `edge` away and parts: 2 glowing, 1 burnt black beside it, 0
+ * neither. Its banks wander and rafts of cooled crust lie in it, by noises tied to the ground.
+ */
+export function seamAt(w: World, x: number, y: number, z: number, edge: number, parts: boolean, jitter: number): 0 | 1 | 2 {
+  if (!parts || edge > SHATTER.burnt * 1.7) return 0;
+  const n = 0.6 * snoise(w.hillNoise, x * 34 + 3.1, y * 34 - 7.7, z * 34 + 1.9) + 0.4 * snoise(w.contNoise, x * 150 - 2.3, y * 150 + 5.9, z * 150 - 8.1);
+  const raft = snoise(w.warpNoise, x * 620 + 6.6, y * 620 - 1.2, z * 620 + 4.4) + 0.5 * snoise(w.hillNoise, x * 2300 - 3.7, y * 2300 + 8.2, z * 2300 - 0.6);
+  if (edge < SHATTER.seam * (1 + 0.55 * n) && raft < 0.62) return 2;
+  return edge < SHATTER.burnt * (1 + 0.6 * n + 0.3 * (jitter - 0.5)) ? 1 : 0;
+}

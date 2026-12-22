@@ -61,6 +61,7 @@ const B_TYPES: Partial<Record<string, readonly (readonly [BrushType, number, num
   ice: [['crag', 0.045, 0.35, 0.6], ['canyon', 0.06, 0.3, 0.6]],
   volcanic: [['crag', 0.045, 0.4, 0.7], ['crater', 0.05, 0.35, 0.6]],
   eye: [['canyon', 0.06, 0.35, 0.6], ['mesa', 0.045, 0.25, 0.5]],
+  shattered: [['canyon', 0.06, 0.4, 0.6], ['crag', 0.045, 0.3, 0.6]],
 };
 /** Brushes grow out of the land: broken outlines, varied and worn, a skirt, only where the ground already rises. */
 const GROW = { layerFrom: 0.5, layerTo: 0.8, rise: { crag: 2, mesa: 0.8, canyon: 0.6, crater: 0 }, vary: 0.55, warp: 0.28, erode: 0.45, skirt: 0.22, skirtTo: 1.7 };

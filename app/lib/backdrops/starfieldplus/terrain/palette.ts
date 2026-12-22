@@ -245,6 +245,8 @@ export function huedPaletteOf(w: World | HueWorld, given: Palette, inks: Inks): 
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // Land: its own hue at the natural tone's lightness.
   for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);
+  // (SHATTERED WORLDS: the seams glow in lava's own colours, whatever the world's.)
+  if (w.kind === 'shattered') for (let k = BIOME.LAVA * TONES; k < (BIOME.LAVA + 1) * TONES; k += 1) b[k] = a[k];
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);

@@ -23,6 +23,7 @@
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { snoise } from './noise';
+import { seamAt } from './shattered';
 
 /** The biomes, as numbers (one byte a sample in the tiles). */
 export const BIOME = {
@@ -107,6 +108,7 @@ const KIND_HEAT: Partial<Record<World['kind'], readonly [number, number]>> = {
   volcanic: [30, 80],
   // (Only once EDIT has set it turning: its eye closes, and it has belts and poles as any world.)
   eye: [10, 22],
+  shattered: [12, 27],
 };
 
 const mean = new WeakMap<World, Means>();
@@ -343,6 +345,12 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     if (h < 0.03 + 0.03 * j && !w.hasSea) return BIOME.LAVA;
     if (steep) return BIOME.ROCK;
     return wet + 0.3 * j > 0.3 ? BIOME.ASH : BIOME.BASALT;
+  }
+
+  // SHATTERED WORLDS (shattered.ts): lava in the seams between plates that part, burnt rock beside it; the world's own land on the plates.
+  if (w.kind === 'shattered') {
+    const seam = seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter);
+    if (seam > 0) return seam === 2 ? BIOME.LAVA : steep ? BIOME.ROCK : BIOME.BASALT;
   }
 
   // EYE WORLDS: the scorched middle. Dark burnt rock right under the sun, white pans where its seas were, sand round it.
