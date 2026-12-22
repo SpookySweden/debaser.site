@@ -23,6 +23,9 @@ const K = require(path.join(OUT, 'knobs.js'));
 // a handed dot is a point of the galaxy, drawn by the frame (check-omega-stretch claim 9, its plant `dots`).
 const SR = require(path.join(OUT, 'starfieldplus/stretch.js'));
 SR.gearStars(false);
+// (TRUE BODIES, 2026-12-22: ratio 1 is the three rulers' now: with the true width alone on, a dot is a point of a galaxy drawn 52 times as far, so one at 0.2 stands at 10.)
+SR.trueSun(false);
+SR.trueMoons(false);
 
 let count = 0;
 const bad = [];
@@ -233,6 +236,8 @@ GRAND.on = true;
 /* ------------------------------------------------------------------ what they cost */
 if (process.env.DOTS_PLANTS === undefined) {
   SR.gearStars(true); // (as shipped)
+  SR.trueSun(true);
+  SR.trueMoons(true);
   const [w, h] = [640, 360];
   const state = ST.newStars(w, h, { atlas: null });
   Object.assign(state.camera, { x: 10, y: 4, z: -120, yaw: Math.PI, pitch: 0, focal: w * 0.55 });

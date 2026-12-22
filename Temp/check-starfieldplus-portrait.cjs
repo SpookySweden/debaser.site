@@ -237,7 +237,9 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   // (Without the suns' glow, which lies over the same sky: bloom.ts.)
   const { BLOOM } = kit.of('starfieldplus', 'bloom.ts');
   BLOOM.on = false;
-  const [inside, going, outside] = [band(0.1), band(0.4), band(0.5)];
+  // (0.48, not 0.5, 2026-12-22: the last far galaxy leaves this picture between 0.50 and 0.51, 3 cells of it at 0.50 on main, and the true width puts the same p a hair farther out;
+  // at 0.48 there were 51 on main.)
+  const [inside, going, outside] = [band(0.1), band(0.4), band(0.48)];
   assert.ok([inside, going, outside].every((cells) => cells > 0 && cells < 400), `no band, and the far galaxies (${inside}, ${going}, ${outside} cells)`);
   BLOOM.on = true;
 }

@@ -8,8 +8,8 @@ import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrash
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
-import { ageStars, attendTo, bodyUnder, galaxyCameraOf, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
-import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected } from '../starfieldplus/universe';
+import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
@@ -1622,7 +1622,9 @@ function planetOnScreen(galaxy: StarState, k: number, p: number, env: EngineEnv)
   const planet = system?.planets[p];
   if (system === undefined || planet === undefined || planet.gone === true) return null;
   placeOnOrbit(planet, simTime(galaxy), homeAt);
-  const where = project(galaxy.camera, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, env.w, env.h, homeWhere);
+  // (TRUE BODIES: where the world is drawn, `inFrameDrawn`, not where its orbit's numbers have it.)
+  inFrameDrawn(galaxy, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, k, homeAt);
+  const where = project(galaxy.camera, homeAt.x, homeAt.y, homeAt.z, env.w, env.h, homeWhere);
   if (where.depth < NEAR_PLANE) return null;
   return { sx: where.sx, sy: where.sy, r: Math.max(1, (planet.radius * galaxy.camera.focal) / where.depth) };
 }
@@ -1718,7 +1720,8 @@ function drawHomeGuide(state: OmegaState, galaxy: StarState, pixels: Uint32Array
   const turn = (2 * Math.PI) / Math.abs(planet.n);
   for (let n = 0; n < ORBIT_DOTS.points; n += 1) {
     placeOnOrbit(planet, (turn * n) / ORBIT_DOTS.points, homeAt);
-    const where = project(galaxy.camera, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, env.w, env.h, homeWhere);
+    inFrameDrawn(galaxy, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, k, homeAt);
+    const where = project(galaxy.camera, homeAt.x, homeAt.y, homeAt.z, env.w, env.h, homeWhere);
     if (where.depth >= NEAR_PLANE) cells.push({ x: where.sx, y: where.sy });
   }
   drawOrbitDots(pixels, palette, env.w, env.h, cells);
@@ -1809,6 +1812,7 @@ function lookedAt(state: OmegaState, galaxy: StarState): string[] {
 }
 
 const marked: Projected = { sx: 0, sy: 0, depth: 0 };
+const markAt = { x: 0, y: 0, z: 0 };
 
 /** The numbers of the free bodies looked at. */
 function lookedIds(state: OmegaState, galaxy: StarState): number[] {
@@ -1886,9 +1890,12 @@ function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv)
     }
   }
   goAttend(galaxy, c);
-  state.go = startGo(c, galaxy.camera, rateOf(galaxy, values), values.time as number);
+  state.go = startGo(c, galaxy.camera, rateOf(galaxy, values), values.time as number, seenIn(galaxy));
   if (key.startsWith('fated:')) state.go.easing = false; // FATED (F2): fate keeps the CYCLE's clock, so TIME is left alone
 }
+
+/** TRUE BODIES: where a loose body or a crash's place is drawn in this galaxy, for the flight to it. */
+const seenIn = (galaxy: StarState) => (b: Vec): Vec => seenPlace(galaxy, b, { x: 0, y: 0, z: 0 });
 
 /** After a galaxy step (X3): the ghost made on or played on, and the camera kept on its way to the crash. */
 function goStep(state: OmegaState, galaxy: StarState, gv: Values, values: Values, env: EngineEnv): void {
@@ -1900,7 +1907,7 @@ function goStep(state: OmegaState, galaxy: StarState, gv: Values, values: Values
     if (ghost.state === 'none') state.ghost = undefined;
   }
   const go = state.go;
-  if (go !== undefined && !stepGo(go, galaxy.sb, galaxy.systems, galaxy.camera, simTime(galaxy), 1 / 60, values.time as number, env.w)) {
+  if (go !== undefined && !stepGo(go, galaxy.sb, galaxy.systems, galaxy.camera, simTime(galaxy), 1 / 60, values.time as number, env.w, seenIn(galaxy))) {
     state.go = undefined;
     goLetGo(galaxy);
     glideBack(galaxy);
@@ -1919,7 +1926,7 @@ function drawGhost(g: Ghost, galaxy: StarState, pixels: Uint32Array, palette: Pa
   const strength = ghostStrength(g);
   const white = dye(palette, 'white');
   for (let i = 0; i < Math.min(g.bodies, GHOST_DOTS); i += 1) {
-    ghostAt(g, i, ghostPoint);
+    seenPlace(galaxy, ghostAt(g, i, ghostPoint), ghostPoint);
     project(galaxy.camera, ghostPoint.x, ghostPoint.y, ghostPoint.z, w, h, ghosted);
     if (ghosted.depth < NEAR_PLANE) continue;
     const x = Math.floor(ghosted.sx);
@@ -2042,7 +2049,10 @@ function marksOmega(state: OmegaState, values: Values, env: EngineEnv): unknown 
   for (const c of cands) inSystem.set(c.system, (inSystem.get(c.system) ?? 0) + 1);
   const marks: MarkOut[] = [];
   for (const m of shown) {
-    project(galaxy.camera, m.x, m.y, m.z, galaxy.w, galaxy.h, marked);
+    // (TRUE BODIES: over where it is drawn: a FATED one's world in its system, any other a place among the loose bodies.)
+    if (m.key.startsWith('fated:')) inFrameDrawn(galaxy, m.x, m.y, m.z, m.system, markAt);
+    else seenPlace(galaxy, { x: m.x, y: m.y, z: m.z }, markAt);
+    project(galaxy.camera, markAt.x, markAt.y, markAt.z, galaxy.w, galaxy.h, marked);
     if (marked.depth < NEAR_PLANE || marked.sx < -8 || marked.sx > galaxy.w + 8 || marked.sy < -8 || marked.sy > galaxy.h + 8) continue;
     marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true, fated: fatedOut(m.key), sys: m.system, all: inSystem.get(m.system) ?? 1 });
   }
