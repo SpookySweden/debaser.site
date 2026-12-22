@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":40,"keep":"","name":"OMEGA_ROLLS_SEEDS=12 npm run -s checks -- --names check-omega-rolls.cjs","command":"OMEGA_ROLLS_SEEDS=12 npm run -s checks -- --names check-omega-rolls.cjs"}]
