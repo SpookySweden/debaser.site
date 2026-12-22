@@ -149,7 +149,8 @@ console.log(`In a vault: ${vault.wild} of ${vault.told} RAINBOW (one in ${(vault
     sealed = D.vaultsOf(cycle).filter((v) => !(v.wakes >= 0 && then.holeMass[v.wakes] > 0)).map((v) => R.webPlaceAt(cycle, v.qx, v.qy, then.t));
     for (let dot = 0; dot < cycle.matter.n; dot += 1) {
       if (rails.matterIn[dot] === 1 || Math.abs(cycle.ignite[dot] - then.t) > 0.002) continue;
-      const here = R.webPlaceAt(cycle, lives.qx[dot], lives.qy[dot], then.t - R.LAG);
+      const p = PL.patchIndexOf(cycle.matter.qx[dot], cycle.matter.qy[dot]);
+      const here = R.webPlaceAt(cycle, lives.qx[p], lives.qy[p], then.t - R.LAG);
       const g = Math.min(...sealed.map((a) => Math.hypot(short(here.x - a.x, R.W), short(here.y - a.y, R.H))));
       if (g < reach * 0.8) inside.push(dot);
       else if (g > reach * 3) outside.push(dot);
