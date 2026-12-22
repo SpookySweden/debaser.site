@@ -1,4 +1,5 @@
 import { dye, mix, type DYES, type Palette, type Reading } from '../engine';
+import { GONE } from '../starfieldplus/powers';
 import { galaxyCameraOf, type StarState } from '../starfieldplus/sim';
 import { NEAR_PLANE, project, type Camera, type Projected } from '../starfieldplus/universe';
 import { BREATH_RING } from './home-arrival';
@@ -43,10 +44,13 @@ function workedOut(sky: object, ask: ShowAsk): Kept | null {
   const kept = KEPT.get(sky);
   if (kept === undefined || kept.show === 'off') return null;
   const { sb } = ask.galaxy;
-  // Which suns are out: the SKY dial's first so many, and any it must not hide (the sim's own rule, `sunOn`).
-  const on = `${ask.count} ${sb.pinTop}`;
+  // Which suns are out: the SKY dial's first so many, and any it must not hide (the sim's own rule, `sunOn`), less any swallowed
+  // or blown apart (it is kept, so that it can be counted out, but it is not drawn).
+  let gone = 0;
+  for (let k = 0; k < sb.how.length; k += 1) if (sb.how[k] === GONE) gone += 1;
+  const on = `${ask.count} ${sb.pinTop} ${gone}`;
   if (kept.years !== ask.years || kept.worlds !== ask.worlds || kept.home !== ask.home || kept.on !== on) {
-    Object.assign(kept, { years: ask.years, worlds: ask.worlds, home: ask.home, on }, showAt(listOf(ask.worlds), (k) => k < ask.count || sb.pins[k] === 1, ask.home, ask.years));
+    Object.assign(kept, { years: ask.years, worlds: ask.worlds, home: ask.home, on }, showAt(listOf(ask.worlds), (k) => (k < ask.count || sb.pins[k] === 1) && sb.how[k] !== GONE, ask.home, ask.years));
   }
   return kept;
 }

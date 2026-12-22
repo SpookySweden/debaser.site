@@ -24,6 +24,7 @@ const PLANTS = [
   ["main's dive.ts: the keys light nothing", 'dive.ts', null],
   ['LIFE from the start of the cycle', 'home-show.ts', ['const life = lifeOfWorld(world, home, years);', 'const life = lifeOfWorld(world, home, Math.max(years, 1e9));']],
   ['the home picked left barren', 'home-show.ts', ['world.key === home ? { ...world.facts, home: true } : world.facts', 'world.facts']],
+  ['a sun gone still lit', 'home-show-sky.ts', [' && sb.how[k] !== GONE, ask.home', ', ask.home']],
   ['suns not out counted', 'home-show.ts', ['    if (!shown(system)) continue;\n', '']],
   ['potential that never runs out', 'home-show.ts', ['return room * rise * timeLeft(years);', 'return room * rise;']],
   ['potential before there is any gas', 'home-show.ts', ['w.litAt === null || years < LIFE_YEARS.protoFrom', 'w.litAt === null']],
@@ -90,6 +91,7 @@ function check() {
   const SH = cyc('home-show'), SK = cyc('home-show-sky'), O = cyc('dive'), CO = cyc('cosmology'), LW = loadTs(path.join(LIB, 'life', 'where.ts'));
   const S = cyc('sim'), C = cyc('cycle'), G = cyc('galaxies'), B = cyc('sandbox'), E = loadTs(path.join(LIB, 'backdrops', 'engine.ts')), K = loadTs(path.join(LIB, 'backdrops', 'knobs.ts'));
   const SF = loadTs(path.join(LIB, 'backdrops', 'starfieldplus', 'sim.ts')), U = loadTs(path.join(LIB, 'backdrops', 'starfieldplus', 'universe.ts'));
+  const PW = loadTs(path.join(LIB, 'backdrops', 'starfieldplus', 'powers.ts'));
   const { CYCLICAL_DEF } = cyc('def');
   const { OMEGA_DEFAULT } = cyc('looks');
 
@@ -296,8 +298,9 @@ function check() {
       const lit = differ(off, draw('life')).length;
       const xs = some.map(([, p]) => p.x), ys = some.map(([, p]) => p.y);
       const patch = (Math.max(...xs) - Math.min(...xs) + 1) * (Math.max(...ys) - Math.min(...ys) + 1);
-      ok(!big || lit < patch * 0.6, `4: the lights do not run together (${lit} cells of a patch of ${Math.round(patch)})`);
+      // (From afar the suns are closer than a light is wide, so there the strength claim above is the one that holds it.)
       if (big) {
+        ok(lit < patch * 0.6, `4: the lights do not run together (${lit} cells of a patch of ${Math.round(patch)})`);
         // Near suns' lights are bigger than far ones': the cells lit round the five nearest against the five farthest.
         const pixels = draw('life');
         const lightAt = (p) => differ(off, pixels).filter((i) => Math.hypot((i % W) - p.x, Math.floor(i / W) - p.y) <= SK.LIGHTS.green.most + 1).length;
@@ -306,6 +309,19 @@ function check() {
         const [near, far] = [mean(byDepth.slice(0, 5)), mean(byDepth.slice(-5))];
         ok(byDepth.length >= 10 && near > far * 1.5, `4: a near sun's light is bigger than a far one's (${near.toFixed(0)} cells round the nearest, ${far.toFixed(0)} round the farthest)`);
       }
+    }
+    // A sun swallowed or blown apart is not lit, though the clock stands still.
+    {
+      scrub(1e9);
+      draw('life');
+      const was = reading();
+      const dead = SH.showAt(worlds, all, -1, 1e9).suns.filter((sun) => sun.green > 0).map((sun) => sun.system).slice(0, 40);
+      const how = dead.map((k) => g.sb.how[k]);
+      for (const k of dead) g.sb.how[k] = PW.GONE;
+      draw('life');
+      const now = reading();
+      dead.forEach((k, n) => (g.sb.how[k] = how[n]));
+      ok(dead.length === 40 && now.worlds < was.worlds && now.green < was.green, `4: a sun gone is neither lit nor counted (${was.worlds} worlds, then ${now.worlds})`);
     }
     // Stirring and green are two lights.
     scrub(90e6);

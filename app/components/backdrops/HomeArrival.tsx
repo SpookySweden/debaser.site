@@ -21,7 +21,7 @@ import {
   type Home,
 } from '../../lib/backdrops/cyclical/home-arrival';
 import { HOME_STORE } from '../../lib/backdrops/cyclical/home-store';
-import { entropyLines, fOfLifeScale, lifeMarks, lifeMoment, lifeParts, lifeScaleOf, showAction, shownCount, type HomeShow, type ShowCount } from '../../lib/backdrops/cyclical/home-show';
+import { entropyLines, fOfLifeScale, LIFE_SCALE, lifeMarks, lifeMoment, lifeParts, lifeScaleOf, showAction, shownCount, type HomeShow, type ShowCount } from '../../lib/backdrops/cyclical/home-show';
 import { LAYOUT_VERSION } from '../../lib/backdrops/cyclical/layout';
 import { backToNow, CALM, momentAt, sandboxNow, scrubTo, setSandbox, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { backdropMeters, fireBackdropAction, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
@@ -53,7 +53,7 @@ const SCALES = {
 const KEY_EXPLAIN: Record<Key, string> = {
   timeline: 'SHOWS THE TIMELINE: A SCALE THROUGH HOME\'S WHOLE CYCLE, TO DRAG AND SEE HOW IT WILL LOOK, AND ITS SEED',
   entropy: 'LIGHTS THE SUNS WHERE MORE COULD BE WRITTEN: THE BRIGHTER, THE MORE ROOM FOR LIFE ON THEIR WORLDS AND THE MORE TIME LEFT. DRAG THE SCALE TO SEE IT RISE AND RUN OUT',
-  life: 'LIGHTS THE SUNS WHERE THERE IS LIFE: BLUE WHERE IT STIRS, GREEN WITH A RING OF DOTS WHERE IT HAS TAKEN HOLD. DRAG THE SCALE TO SEE IT IGNITE, THIN OUT AND GREEN',
+  life: 'LIGHTS THE SUNS WHERE THERE IS LIFE: BLUE WHERE IT STIRS, GREEN WHERE IT HAS TAKEN HOLD. DRAG THE SCALE TO SEE IT IGNITE, THIN OUT AND GREEN',
   lines: 'WILL SHOW THE LINEAGES THAT CAME THROUGH THE LAST BOUNCE INTO HOME; FOR NOW IT SAYS WHAT IS COMING',
   home: 'YOUR HOME WORLD: ITS NAME, OR WITH NONE PICKED, HOW TO PICK ONE (ANY WORLD WILL DO)',
 };
@@ -207,7 +207,8 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
                 {along.marks.map((mark) => (
                   <span key={mark.word} className="home-mark" style={{ left: `${mark.f * 100}%` }} title={mark.word} />
                 ))}
-                <span className="home-here" style={{ left: `${along.of(shownF) * 100}%` }} />
+                {/* Past the LIFE scale's end there is no place on it for the moment: a mark at the end would say it is there. */}
+                {!(key === 'life' && yearsAt(shownF) > LIFE_SCALE.to) && <span className="home-here" style={{ left: `${along.of(shownF) * 100}%` }} />}
               </div>
             ) : (
               <button type="button" className={PLATE_ON_BLACK} onClick={openSandbox} data-home-start="" data-explain="OPENS SANDBOX ON YOUR OWN CLOCK, AN HOUR A SECOND, SO THE SCALE BELOW CAN TAKE YOUR HOME THROUGH ITS WHOLE CYCLE">
