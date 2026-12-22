@@ -279,8 +279,6 @@ export default function Dock() {
         {simple ? <FullDesktopKey /> : null}
         {/* THE FOOT HIDES (Luke, 2026-12-22; `foot-hide.ts`): the arrow says which way a press sends the dock and the player bar.
             A text arrow like the top bar's, not a tile: it is the dock's own switch, not a thing it opens. */}
-        {/* In VISITOR it stands only while the foot hides, so the way to undo that is never lost. */}
-        {simple && !footHiding ? null : (
         <button
           type="button"
           onClick={() => setFootHides(!footHiding, true)}
@@ -296,7 +294,6 @@ export default function Dock() {
         >
           {footHiding ? '▲' : '▼'}
         </button>
-        )}
       </nav>
     </div>
   );

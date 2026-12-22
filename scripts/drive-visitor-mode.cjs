@@ -276,6 +276,62 @@ async function roomAndTabs(browser) {
   await context.close();
 }
 
+/** THE FOOT HIDES with a newcomer: never hidden unless somebody in this browser pressed it, and always a way back. */
+async function theFoot(browser) {
+  console.log('The hiding foot, and a newcomer');
+  const seen = (page) => page.evaluate(() => ({ hides: document.documentElement.hasAttribute('data-foot-hide'), opacity: Number(getComputedStyle(document.querySelector('[data-dock]')).opacity) }));
+  let { context, page } = await open(browser);
+  await go(page);
+  let dock = await seen(page);
+  check(!dock.hides && dock.opacity === 1 && (await page.locator('[data-dock-hide="stays"]').count()) === 1, 'a newcomer starts with the dock standing, the arrow at its end', JSON.stringify(dock));
+  await page.reload();
+  await go(page);
+  dock = await seen(page);
+  check(!dock.hides && dock.opacity === 1, 'and on the next visit', JSON.stringify(dock));
+  await page.locator('[data-dock-hide]').click();
+  await page.mouse.move(700, 200);
+  await sleep(1800);
+  dock = await seen(page);
+  check(dock.hides && dock.opacity === 0, 'their own press of the arrow hides it', JSON.stringify(dock));
+  await page.mouse.move(700, 899);
+  await sleep(1500);
+  check((await seen(page)).opacity === 1, 'the bottom edge brings it up');
+  await page.screenshot({ path: join(OUT, 'newcomer-foot-risen.png') });
+  await page.locator('[data-dock-hide]').click();
+  await page.mouse.move(700, 200);
+  await sleep(1800);
+  dock = await seen(page);
+  check(!dock.hides && dock.opacity === 1, 'the arrow again: it stays', JSON.stringify(dock));
+  await context.close();
+
+  ({ context, page } = await open(browser, { who: account(NEW) }));
+  await go(page);
+  await page.locator('[data-side-panel] button', { hasText: 'SETTINGS' }).first().click();
+  await page.locator('[data-side-panel] button', { hasText: 'PREFERENCES' }).first().click();
+  const row = page.locator('[data-preferences-foot]');
+  await row.waitFor({ timeout: 30000 });
+  await row.locator('button', { hasText: 'HIDES' }).click();
+  await sleep(1500);
+  check((await seen(page)).hides, "PREFERENCES' HIDES works in VISITOR");
+  await row.locator('button', { hasText: 'STAYS' }).click();
+  await sleep(1500);
+  dock = await seen(page);
+  check(!dock.hides && dock.opacity === 1, 'and STAYS brings it back', JSON.stringify(dock));
+  await context.close();
+
+  // A short laptop screen tucks the dock to a lip for everyone (Luke, 2026-12-04): a newcomer must be able to raise it.
+  ({ context, page } = await open(browser, { width: 1366, height: 700 }));
+  await go(page);
+  const lip = await page.locator('[data-dock]').boundingBox();
+  check(lip !== null && lip.y < 700 && !(await seen(page)).hides, 'on a short screen the dock shows its lip, not hidden', JSON.stringify(lip));
+  await page.mouse.move(683, 698);
+  await sleep(1000);
+  const risen = await page.locator('[data-visitor-full]').boundingBox();
+  check(risen !== null && risen.y + risen.height <= 700, 'pointed at, it rises with FULL DESKTOP on screen', JSON.stringify(risen));
+  await page.screenshot({ path: join(OUT, 'newcomer-short-screen.png') });
+  await context.close();
+}
+
 async function tourAndNarrow(browser) {
   console.log('The tour, and a narrow window');
   let { context, page } = await open(browser, { tour: true });
@@ -303,7 +359,7 @@ async function tourAndNarrow(browser) {
   try {
     if (CAPTURE) await capture(browser, CAPTURE);
     else {
-      for (const part of [newcomer, firstPaint, regulars, newAccount, roomAndTabs, tourAndNarrow]) {
+      for (const part of [newcomer, firstPaint, regulars, newAccount, roomAndTabs, theFoot, tourAndNarrow]) {
         try {
           await part(browser);
         } catch (error) {
