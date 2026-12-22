@@ -5,7 +5,7 @@ import type { TwoLight } from './closeup';
 import type { Cloud } from './nebulae';
 import { beaconLight, worldTiers } from './beacons';
 import { DIM_COST } from '../cyclical/two-suns';
-import { overPage } from './page';
+import { overPage } from './on-page';
 
 /* ================================================================== drawing */
 

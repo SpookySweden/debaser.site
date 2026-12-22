@@ -1,6 +1,6 @@
 import { mix, pixel, type Box } from '../engine';
 import { seeded, type Camera } from './universe';
-import { overPage } from './page';
+import { overPage } from './on-page';
 
 /**
  * MOMENTS (STARFIELDPLUS-2 step 2, SPEC-backgrounds.md "STARFIELDPLUS"; Luke, 2026-11-30: "lets make it the best it can be"):

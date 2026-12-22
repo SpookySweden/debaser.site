@@ -24,7 +24,7 @@ import { drawField, drawSmall, skyHour } from './nightsky';
 import { grandly } from './framing';
 import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState, num, wrap } from './state';
 import { followedRadii, starsOf, sunIn } from './whereabouts';
-import { laidOn, overPage } from './page';
+import { laidOn, overPage } from './on-page';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that

@@ -11,7 +11,7 @@
  */
 import { mix } from '../engine';
 import type { Camera } from './universe';
-import { overPage } from './page';
+import { overPage } from './on-page';
 
 /** The biggest its disc's radius gets, as a part of the screen's height: a close pass shows rim and rings, not a black screen. */
 export const HEART_MOST = 0.3;

@@ -170,7 +170,7 @@ claim('at an ordinary star no hole is drawn or found; at the nearest it is', () 
   p.env.ground = was;
   let [dark, page] = [0, 0];
   for (let y = -3; y <= 3; y += 1) for (let x = -3; x <= 3; x += 1) { const c = px[(Math.floor(G.grand.hy) + y) * p.env.w + Math.floor(G.grand.hx) + x]; if (c === E.pixel(0, 0, 0)) dark += 1; else if (c === E.pixel(80, 40, 120)) page += 1; }
-  // (A faint ember in a gap of it is the page's colour, as the gap itself is: `page.ts`.)
+  // (A faint ember in a gap of it is the page's colour, as the gap itself is: `on-page.ts`.)
   assert.ok(dark >= 5, `it is black on a violet page too, never the colour of the page (${dark} black cells, ${page} of the page's)`);
 });
 claim('rolled in to the star and out again, every cell is back; out in the galaxy the law changes no cell', () => {

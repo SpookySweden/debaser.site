@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { arc, drawnOut, grand, imageOf, skyX, skyY, skyZ, spot, twinOf } from './grand';
 import { seeded, type Camera } from './universe';
-import { overPage } from './page';
+import { overPage } from './on-page';
 
 /**
  * THE GALAXY (STARFIELDPLUS-2 step 1, SPEC-backgrounds.md "STARFIELDPLUS"; Luke, 2026-11-30: "lets make it the best it can

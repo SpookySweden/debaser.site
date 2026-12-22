@@ -15,7 +15,7 @@
  */
 import { mix } from '../engine';
 import type { Camera } from './universe';
-import { laidOn, overPage } from './page';
+import { laidOn, overPage } from './on-page';
 
 /** For the checks, as `BURN` and `MOONS` are: off, a heart is drawn and bends the sky as it did (`heart.ts`, `bendRim`). */
 export const GRAND = { on: true };

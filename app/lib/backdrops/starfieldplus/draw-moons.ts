@@ -14,7 +14,7 @@ import { heldCells, heldNo, layerRing, onRing } from './draw-orbits';
 import { MOST_DRAWN, type StarState, simTime } from './state';
 import { drawnAt } from './step-visit';
 import { moonGearOf, moonsIn, moonsOut, stretched } from './whereabouts';
-import { overPage } from './page';
+import { overPage } from './on-page';
 
 /** The rails round one world, and its moons as cells while it is too small for them. */
 export function drawRails({

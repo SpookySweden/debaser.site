@@ -16,7 +16,7 @@ import { LIMB_FROM } from './framing';
 import { MOST_DRAWN, MOST_PICKED, PLANET_SPIN, type StarState, type TerrainView, simTime, worldClock } from './state';
 import { drawnAt } from './step-visit';
 import { LOG_ROLL, NEAR_LEAST, NO_MOON, face, facingFrame, moonsIn, moonsOut, projectNear, stretched } from './whereabouts';
-import { overPage } from './page';
+import { overPage } from './on-page';
 
 /** One open system's worlds. */
 export function drawWorlds({
