@@ -10,6 +10,7 @@ import { rollCamera, rollOf } from './portrait';
 import { stepMoments } from './moments';
 import { type Vec, placeOnOrbit } from './universe';
 import { DWARF, GONE, stepSandbox } from './powers';
+import { stepStorms } from './storms';
 import { endFlight, flyBack, leaveVisit } from './flights';
 import { outerStep } from './framing';
 import { holdStep } from './hands';
@@ -109,10 +110,14 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   // Unset, it keeps up with `t` (unread), so a rate set later goes on from where the orbits are, not from 0.
   state.simT = rate === undefined ? state.t : state.simT + simStep;
   const sandboxStep = rate === undefined ? dt : Math.max(-SANDBOX_MOST_STEP, Math.min(SANDBOX_MOST_STEP, simStep));
+  // (The air keeps the sim's rate too, the ground's slowing left out: paused, a flash stands as it is.)
+  if (rate !== undefined) state.heldAir += asked - (state.airRate === undefined ? sandboxStep / slow : ((values.backwards === true ? -1 : 1) * state.airRate) / 60);
   state.clock += 1 / 60;
-  state.heldClock += (1 - slow) / 60;
+  // (OMEGA's turning and weather keep TIME's pace, and go back with BACKWARDS, R1205-19; STARFIELDPLUS's never did.)
+  state.heldClock += state.features.omega ? 1 / 60 - sandboxStep : (1 - slow) / 60;
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
   if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, worldClock(state), state.features.omega ? STEPS_A_FRAME_OMEGA : undefined);
+  if (state.features.omega) stepStorms(state.storms, state.weather, state.visit, worldClock(state), state.systems);
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   syncRuler(state);
   state.lastCamera.x = state.camera.x;

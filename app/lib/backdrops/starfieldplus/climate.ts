@@ -20,6 +20,8 @@
  * clock has the same weather, it moves as the clock runs, and with the day and the year never falling in step it does not
  * repeat as a fixed loop. A grid is warmed up `WARM` steps from the conditions rule before it is shown, long enough to forget
  * where it started, so a visit begun at another moment shows the same weather at the same clock.
+ * It goes at TIME's pace and, BACKWARDS, unwinds (R1205-19): no rule runs the weather back, so the steps already taken are
+ * played again in the other order (`Past`), and the same clock gives the same weather whichever way it was come to.
  * Full grids for every planet of the system visited (the planet followed and its neighbours); any other planet drawn close
  * gets the conditions rule alone (`ruleGrid`: the cloud the conditions give, straight, no stepping). It all runs where the sky
  * runs: on its background thread (push 2). Gated by `WEATHER.on` (as AIR.on): off, nothing here happens.
@@ -423,18 +425,117 @@ export const offsetOf = (planet: number) => ((planet % 6) / 6) * CLIMATE_DT;
 /** The step a planet's grid should have reached at clock `time`. */
 export const tickAt = (time: number, offset: number) => Math.floor((time + offset) / CLIMATE_DT + 1e-9);
 
-/** The grids kept: by system and planet (`system * 16 + planet`), for the system visited only. */
-export type Weather = { system: number; grids: Map<number, Climate> };
+/**
+ * A planet's weather gone by, kept so it can unwind (BACKWARDS): its whole state every `BLOCK` steps (`keys`, by block), and
+ * the block being gone back through, each of its steps worked out again from its key and kept (`reel`), with the block before
+ * it made ready meanwhile (`next`). Before the oldest key, a run from further back (`run`, up to `runTo`) fills more in,
+ * started as a visit begun then would start. `began`: the step its weather was last started at; `back`: going back now.
+ */
+type Reel = { block: number; made: number; steps: Climate[] };
+type Past = { back: boolean; began: number; keys: Map<number, Climate>; reel: Reel; next: Reel; run: Climate | null; runTo: number };
+/** Steps between two kept states (a whole share of `WARM`, so every run passes through the same ones). */
+export const BLOCK = 50;
+/** A grid this many steps from its start has forgotten it (to a thousandth of cover): what it is from then on is kept. */
+const SETTLED = 600;
+/** The most states kept behind the clock: 140 seconds of it at TIME 1. */
+const KEPT = 28;
+/** Going back, the steps a planet may take in a frame beyond what it needs now (the block before, the run from further back). */
+const AHEAD = 4;
 
-export const makeWeather = (): Weather => ({ system: -1, grids: new Map() });
+/** The grids kept: by system and planet (`system * 16 + planet`), for the system visited only, and each one's weather gone by. */
+export type Weather = { system: number; grids: Map<number, Climate>; past: Map<number, Past> };
+
+export const makeWeather = (): Weather => ({ system: -1, grids: new Map(), past: new Map() });
+
+/** One grid's whole state put into another. */
+function copyClimate(from: Climate, into: Climate): Climate {
+  for (const field of ['heat', 'east', 'north', 'wet', 'cloud', 'storm'] as const) into[field].set(from[field]);
+  into.tick = from.tick;
+  into.sunAt = from.sunAt;
+  into.sunNorth = from.sunNorth;
+  return into;
+}
+
+const makeReel = (): Reel => ({ block: NaN, made: 0, steps: [] });
+const makePast = (began: number): Past => ({ back: false, began, keys: new Map(), reel: makeReel(), next: makeReel(), run: null, runTo: 0 });
+
+/** Keeps a grid's state when it stands on a block's first step and has forgotten its start (`began`). */
+function keepKey(past: Past, grid: Climate, began: number): void {
+  if (grid.tick % BLOCK !== 0 || grid.tick - began < SETTLED) return;
+  const block = grid.tick / BLOCK;
+  if (!past.keys.has(block)) past.keys.set(block, copyClimate(grid, blank()));
+}
+
+/** Works `reel` out from its block's key, up to step `to` of it, in at most `most` steps. Returns the steps taken. */
+function fillReel(reel: Reel, key: Climate, block: number, to: number, c: Conditions, offset: number, most: number): number {
+  if (reel.block !== block) {
+    reel.block = block;
+    reel.made = 1;
+    copyClimate(key, (reel.steps[0] ??= blank()));
+  }
+  let taken = 0;
+  while (reel.made <= to && taken < most) {
+    const step = copyClimate(reel.steps[reel.made - 1], (reel.steps[reel.made] ??= blank()));
+    stepClimate(step, c, offset);
+    reel.made += 1;
+    taken += 1;
+  }
+  return taken;
+}
+
+/** The run that fills in the weather before the oldest key, on by at most `most` steps. Returns the steps taken. */
+function runOn(past: Past, c: Conditions, offset: number, upTo: number, most: number): number {
+  if (past.run === null) {
+    past.run = startClimate(c, upTo * BLOCK, offset);
+    past.began = past.run.tick;
+    past.runTo = upTo * BLOCK;
+  }
+  const run = past.run;
+  let taken = 0;
+  while (run.tick < past.runTo && taken < most) {
+    stepClimate(run, c, offset);
+    keepKey(past, run, past.began);
+    taken += 1;
+  }
+  if (run.tick >= past.runTo) past.run = null;
+  return taken;
+}
 
 /**
- * Keeps the system visited's grids up to the clock: every planet of it with air gets a grid (the planet followed first),
- * warmed up from the rule, all stepping together at most `most` steps a frame. Leaving the system drops them.
+ * BACKWARDS: `grid` taken back to step `due`, which it has been through before (or would have). At most `most` steps; until
+ * there are enough of them the grid holds where it is. Returns the steps taken.
+ */
+function unwind(past: Past, grid: Climate, c: Conditions, offset: number, due: number, most: number): number {
+  const block = Math.floor(due / BLOCK);
+  for (const key of past.keys.keys()) if (key > block + 1) past.keys.delete(key);
+  if (past.reel.block !== block && past.next.block === block) [past.reel, past.next] = [past.next, past.reel];
+  let left = most;
+  // What is due now, first: as many steps as it takes.
+  if (!past.keys.has(block)) left -= runOn(past, c, offset, block, left);
+  const key = past.keys.get(block);
+  if (key !== undefined) {
+    const at = due - block * BLOCK;
+    left -= fillReel(past.reel, key, block, at, c, offset, left);
+    if (past.reel.made > at) copyClimate(past.reel.steps[at], grid);
+  }
+  // Then, a few a frame, the block before it and the weather from before the oldest key.
+  let ahead = Math.min(AHEAD, left);
+  const before = past.keys.get(block - 1);
+  if (before !== undefined) ahead -= fillReel(past.next, before, block - 1, BLOCK - 1, c, offset, ahead);
+  let oldest = block;
+  while (past.keys.has(oldest - 1)) oldest -= 1;
+  if (ahead > 0 && (past.run !== null || block - oldest < WARM / BLOCK)) ahead -= runOn(past, c, offset, oldest - 1, ahead);
+  return most - left + (Math.min(AHEAD, left) - ahead);
+}
+
+/**
+ * Keeps the system visited's grids up to the clock, forward or back: every planet of it with air gets a grid (the planet
+ * followed first), warmed up from the rule, all stepping together at most `most` steps a frame. Leaving the system drops them.
  */
 export function stepWeather(weather: Weather, systems: readonly StarSystem[], system: number, followed: number, time: number, most = STEPS_A_FRAME): void {
   if (system !== weather.system) {
     weather.grids.clear();
+    weather.past.clear();
     weather.system = system;
   }
   if (system < 0) return;
@@ -449,19 +550,32 @@ export function stepWeather(weather: Weather, systems: readonly StarSystem[], sy
     // (BODY EDITOR, caches: a world an EDIT left with no air has no weather; its grid goes.)
     if (c === null) {
       weather.grids.delete(key);
+      weather.past.delete(key);
       continue;
     }
     const offset = offsetOf(p);
     const due = tickAt(time, offset);
     let grid = weather.grids.get(key);
-    // New, or so far behind (or ahead: the clock went back) that catching up would take longer than starting again.
-    if (grid === undefined || grid.tick > due || due - grid.tick > 2 * WARM) {
-      grid = startClimate(c, due, offset);
-      weather.grids.set(key, grid);
+    let past = weather.past.get(key);
+    // New, or so far behind (or ahead) that catching up would take longer than starting again.
+    if (grid === undefined || past === undefined || Math.abs(due - grid.tick) > 2 * WARM) {
+      if (grid === undefined || Math.abs(due - grid.tick) > 2 * WARM) weather.grids.set(key, (grid = startClimate(c, due, offset)));
+      weather.past.set(key, (past = makePast(grid.tick)));
+    }
+    if (grid.tick > due) past.back = true;
+    // (Going on again after going back: what was made ready for going further back is let go.)
+    else if (grid.tick < due && past.back) Object.assign(past, { back: false, run: null, reel: makeReel(), next: makeReel() });
+    // (Between two steps back too: it makes the next ones ready.)
+    if (past.back) {
+      budget -= unwind(past, grid, c, offset, due, budget);
+      continue;
     }
     while (grid.tick < due && budget > 0) {
       stepClimate(grid, c, offset);
       budget -= 1;
+      if (grid.tick % BLOCK !== 0) continue;
+      keepKey(past, grid, past.began);
+      past.keys.delete(grid.tick / BLOCK - KEPT);
     }
   }
 }
