@@ -157,16 +157,17 @@ claim("the hole is no larger in an old galaxy's night than in a young one's, and
   still(p, 0.05);
   // How wide its dark is, in degrees of the sky.
   const wide = (q) => { const c = SKY.galaxyCameraOf(g); return (G.grandRadius(q.r) / B.holeAway(q, c) / Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z)) * (180 / Math.PI) * 2; };
-  const old = { ...hole, r: hole.r * 2.5, born: hole.r };
-  assert.ok(Math.abs(wide(old) / wide(hole) - 1) < 0.01, `grown to 2.5 times it is no larger in the night sky (${wide(old).toFixed(2)} against ${wide(hole).toFixed(2)} degrees)`);
-  assert.ok(wide(hole) > 0.2 && wide(hole) < 4, `a small thing in the sky (${wide(hole).toFixed(2)} degrees)`);
+  const young = { ...hole, born: undefined };
+  const old = { ...young, r: hole.r * 2.5, born: hole.r };
+  assert.ok(Math.abs(wide(old) / wide(young) - 1) < 0.01, `grown to 2.5 times it is no larger in the night sky (${wide(old).toFixed(2)} against ${wide(young).toFixed(2)} degrees)`);
+  assert.ok(wide(young) > 0.2 && wide(young) < 4, `a small thing in the sky (${wide(young).toFixed(2)} degrees)`);
   const along = A.farNow.along;
   A.farNow.along = 0;
   assert.equal(B.holeAway(old, SKY.galaxyCameraOf(g)), 1, 'out in the galaxy it is drawn as big as it has grown');
   A.farNow.along = along;
   // (And the sky that ages a hole says what it was born with.)
   const NS = L.of('starfieldplus/new-stars.ts');
-  const sky = { ...g, sb: { ...g.sb, how: g.sb.how.slice() }, agedDwarf: g.agedDwarf.slice(), holesBorn: [{ ...hole }], holes: [{ ...hole }] };
+  const sky = { ...g, sb: { ...g.sb, how: g.sb.how.slice() }, agedDwarf: g.agedDwarf.slice(), holesBorn: [young], holes: [young] };
   NS.ageStars(sky, 1);
   assert.ok(sky.holes[0].r > hole.r * 2 && sky.holes[0].born === hole.r, `it has grown (${sky.holes[0].r.toFixed(1)}) and knows its first size (${sky.holes[0].born})`);
 });
