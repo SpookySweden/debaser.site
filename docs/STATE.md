@@ -496,6 +496,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   farther it is (20 times at 240 units, 1,000 at most), so close up you stand under dark space with a faint field of stars and small far galaxies; a system near a giant hole still
   sees it (distance alone decides); rolling out gives the first picture back. The empty sky's darkness follows the universe's hour. `starfieldplus/faraway.ts` (`AWAY.on` is the one
   switch), `starfieldplus/nightsky.ts`. STARFIELDPLUS untouched. Check: `check-omega-nightsky` (13 claims, 16 plants). Clouds close up are the NEBULAE lane's.
+  NEAR SKY (Luke, 2026-12-22, at a planet: "this close to a planet that the outer universe shouldnt be so visible or look so close?"): close to a star or a world another galaxy is a
+  faint smudge of 7 cells at the most with no arms, at every hour and in every state; none is left once a universe has drawn in, nor for who stays in an old galaxy when the next begins
+  (its hour is past its cycle's end); a giant hole's plumes draw off with it. `SMALL` in `nightsky.ts`, `away` in `jets.ts`. Check: `check-omega-near-sky` (9 states, 6 plants); a real
+  page through the turn: `Temp/NIGHT-SKY/turn-drive.cjs`.
   The heart draws it in (2026-12-18): near wisps within three gulfs of a galaxy's giant heart stream round it and fall in (`heartveil.ts`), gas round suns that have died
   (`deadshells.ts`), far stars shimmer through the gas on their ray (`twinkle.ts`). SPACE SOUND (Luke, 2026-12-13, "Separate knob, off"): a LOOK knob, 0 as it comes;
   a low wash in gas clouds and a faint hiss in the gaps (`placesound.ts`, `spacesound.ts`, `SkySound.tsx`); planet wind is separate, space is silent unless it is on.
