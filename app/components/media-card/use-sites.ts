@@ -20,13 +20,16 @@ async function askSites(words: string, signal: AbortSignal): Promise<SitesAnswer
 
 /**
  * The web pages for `words`, asked on their own: MEDIA's search neither waits for this nor hears of its failures. Null asks nothing.
- * A new search, or WEB switched off, cancels the one on its way.
+ * A new search, or WEB switched off, cancels the one on its way. `turn` goes up with every press of SEARCH or WEB: a search that failed is
+ * asked again then, one that was answered is not.
  */
-export function useSites(words: string | null): { answer: SitesAnswer | null; slow: boolean; retry: () => void } {
-  const [held, setHeld] = useState<{ words: string; answer: SitesAnswer } | null>(null);
+export function useSites(words: string | null, turn: number): { answer: SitesAnswer | null; slow: boolean; retry: () => void } {
+  const [held, setHeld] = useState<{ words: string; asked: string; answer: SitesAnswer } | null>(null);
   const [slowFor, setSlowFor] = useState<string | null>(null);
-  const [round, setRound] = useState(0);
-  const answer = words === null ? null : held?.words === words ? held.answer : last?.words === words ? last.answer : null;
+  const [again, setAgain] = useState(0);
+  /** This asking of these words. */
+  const asked = `${turn}.${again}.${words}`;
+  const answer = words === null ? null : held !== null && held.words === words && ('sites' in held.answer || held.asked === asked) ? held.answer : last?.words === words ? last.answer : null;
   const waiting = words !== null && answer === null;
   useEffect(() => {
     if (!waiting || words === null) return;
@@ -36,20 +39,16 @@ export function useSites(words: string | null): { answer: SitesAnswer | null; sl
       void askSites(words, control.signal).then((found) => {
         if (control.signal.aborted) return;
         if ('sites' in found) last = { words, answer: found };
-        setHeld({ words, answer: found });
+        setHeld({ words, asked, answer: found });
       });
     }, 0);
-    const slow = setTimeout(() => setSlowFor(words), SLOW_MS);
+    const slow = setTimeout(() => setSlowFor(asked), SLOW_MS);
     return () => {
       control.abort();
       clearTimeout(start);
       clearTimeout(slow);
     };
-  }, [waiting, words, round]);
-  const retry = useCallback(() => {
-    setHeld(null);
-    setSlowFor(null);
-    setRound((now) => now + 1);
-  }, []);
-  return { answer, slow: waiting && slowFor === words, retry };
+  }, [waiting, words, asked]);
+  const retry = useCallback(() => setAgain((now) => now + 1), []);
+  return { answer, slow: waiting && slowFor === asked, retry };
 }

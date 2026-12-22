@@ -1,4 +1,4 @@
-import { looksLikeLink } from '../../../lib/web/link-shape';
+import { holdsAddress } from '../../../components/media-card/site-results';
 import { searchText } from '../../../lib/web/search';
 import { clientAddress } from '../../../lib/web/search/rate-limit';
 import { findSites } from '../../../lib/web/search/sites';
@@ -62,7 +62,7 @@ export async function POST(request: Request): Promise<Response> {
     q = undefined;
   }
   // A pasted address is not words: it may be private, and is never handed to a search.
-  const words = looksLikeLink(q) ? null : searchText(q);
+  const words = typeof q !== 'string' || holdsAddress(q) ? null : searchText(q);
   if (words === null) return json({ problem: 'refused' }, 400);
   const over = overLimit(clientAddress(request.headers));
   if (over !== null) return json({ problem: over }, 429);

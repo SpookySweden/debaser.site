@@ -55,10 +55,10 @@ function seed({ signedIn, theme, view }) {
 }
 
 /** A page of its own: what the web search answers, and everything the page asked for. */
-async function open(browser, { size = [1440, 1000], theme = 'dark', signedIn = true, view = null, scale = 1, mobile = false } = {}) {
+async function open(browser, { size = [1440, 1000], theme = 'dark', signedIn = true, view = null, scale = SHOTS ? 2 : 1, mobile = false } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile });
   await context.addInitScript(seed, { signedIn, theme, view });
-  const log = { web: [], media: 0, outside: [], pages: 0, answer: 'found', wait: 0 };
+  const log = { web: [], media: 0, outside: [], pages: 0, answer: 'found' };
   context.on('page', () => (log.pages += 1));
   await context.route('**/*', async (route) => {
     const request = route.request();
@@ -69,8 +69,8 @@ async function open(browser, { size = [1440, 1000], theme = 'dark', signedIn = t
     }
     if (url.pathname === '/api/web/sites') {
       log.web.push({ method: request.method(), search: url.search, body: request.postData(), auth: request.headers().authorization ?? null });
-      const { answer, wait } = log;
-      if (wait > 0) await new Promise((done) => setTimeout(done, wait));
+      const { answer } = log;
+      await log.held;
       if (answer === 'down') return route.abort().catch(() => {});
       return route.fulfill({ status: answer === 'minute' ? 429 : 200, json: ANSWERS[answer] }).catch(() => {});
     }
@@ -82,6 +82,8 @@ async function open(browser, { size = [1440, 1000], theme = 'dark', signedIn = t
     if (url.pathname.startsWith('/api/web/')) return route.fulfill({ json: { items: [] } });
     return route.continue().catch(() => {});
   });
+  /** Holds the web's answer until `letGo`, so a slow machine never decides what is on the page meanwhile. */
+  log.hold = () => (log.held = new Promise((done) => (log.letGo = done)));
   const page = await context.newPage();
   log.pages = 0;
   page.setDefaultTimeout(45_000);
@@ -95,7 +97,7 @@ const same = (a, b) => a.length > 0 && a.length === b.length && a.every((top, n)
 const fits = (page) => page.evaluate(() => { const pane = document.querySelector('[data-scroll-pane="page"]'); return document.documentElement.scrollWidth <= window.innerWidth + 1 && (pane === null || pane.scrollWidth <= pane.clientWidth + 1); });
 /** Everything in each SITE picture stands inside it. */
 const whole = (page) => page.evaluate(() => [...document.querySelectorAll('[data-web-lane] [data-card-thumb]')].every((thumb) => { const t = thumb.getBoundingClientRect(); return [...thumb.querySelectorAll('[data-site-mark], [data-site-label], [data-site-open]')].every((part) => { const p = part.getBoundingClientRect(); return p.top >= t.top && p.bottom <= t.bottom && p.left >= t.left && p.right <= t.right; }); }));
-const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) }); };
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.jpg`), type: 'jpeg', quality: 82 }); };
 
 const PARTS = {
   async key(browser) {
@@ -106,10 +108,11 @@ const PARTS = {
     check(log.web.length === 0 && (await page.locator('[data-web-lane]').count()) === 0, 'off by default: a search asks the web nothing');
     check((await page.locator('[data-web-key]').getAttribute('aria-pressed')) === 'false' && (await page.locator('[data-chip="web"]').count()) === 0, 'the key is up and there is no chip');
     const media = log.media;
-    log.wait = 1200;
+    log.hold();
     await page.locator('[data-web-key]').click();
     await lane(page, 'asking');
     const before = await mediaTops(page);
+    log.letGo();
     await lane(page, 'found');
     check(log.web.length === 1 && log.web[0].method === 'POST' && log.web[0].search === '' && log.web[0].body === '{"q":"moog"}' && log.web[0].auth === null, `pressed: one question, the words alone (${log.web.length}: ${log.web[0]?.body})`);
     check(log.media === media, 'MEDIA\'s own search is not asked again');
@@ -159,6 +162,17 @@ const PARTS = {
     await lane(page, 'found');
     await page.waitForTimeout(500);
     check(log.web.length === 1 && log.media === media, `coming back shows it as it was, with nothing asked (${log.web.length})`);
+    // NOT FOR ME is kept: said here, the page is still gone after a reload.
+    await page.locator('[data-web-lane] [data-card-dots]').first().click();
+    await page.locator('[data-web-lane] [data-row-more] [data-feedback-key] button').first().click();
+    await page.locator('[data-feedback-menu] >> text=NOT FOR ME').click();
+    await page.waitForFunction(() => !document.querySelector('[data-web-lane]').textContent.includes('synth.museum'));
+    await page.waitForTimeout(300);
+    await page.reload();
+    await lane(page, 'found');
+    const gone = await page.waitForFunction(() => !document.querySelector('[data-web-lane="found"]').textContent.includes('synth.museum'), null, { timeout: 8000 }).then(() => true, () => false);
+    check(gone, 'NOT FOR ME is remembered: the page stays away after a reload');
+    log.web.length = 1;
     await page.locator('[data-chip="web"]').click();
     await page.waitForSelector('[data-web-lane]', { state: 'detached' });
     check(!new URL(page.url()).searchParams.has('web') && new URL(page.url()).searchParams.get('q') === 'moog', `the chip takes WEB off and keeps the words (${new URL(page.url()).search})`);
@@ -175,9 +189,15 @@ const PARTS = {
     await page.waitForTimeout(400);
     check(log.web.at(-1).body === '{"q":"ondes martenot"}' && new URL(page.url()).searchParams.get('web') === '1', 'on, a new search asks for its own words and the address keeps web=1');
     const asked = log.web.length;
-    await page.fill('#web-search', 'moog type:video');
+    // Not `looksLikeLink`'s kind of link, so MEDIA takes it for words: the web must not.
+    await page.fill('#web-search', 'myserver.private.net/reset?token=abc123');
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-web-line]');
+    await page.waitForTimeout(400);
+    check(log.web.length === asked && (await page.locator('[data-web-line]').innerText()).includes('NOT AN ADDRESS'), 'a pasted address is never sent, and it says so');
+    await page.fill('#web-search', 'moog type:video');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('[data-web-line]')?.textContent.includes('WHAT KIND'));
     await page.waitForTimeout(400);
     check(log.web.length === asked && (await page.locator('[data-web-line]').innerText()).includes('WHAT KIND'), 'a filter no web page can answer: not asked, and it says so');
     await page.locator('[data-chips-clear]').click();
@@ -197,7 +217,7 @@ const PARTS = {
     const check = say('outcomes');
     const { context, page, log } = await open(browser);
     log.answer = 'none';
-    log.wait = 4500;
+    log.hold();
     await page.goto(`${BASE}/media?q=moog&web=1`);
     await settled(page);
     check((await page.locator('[data-web-lane="asking"]').count()) === 1 && (await mediaTops(page)).length > 0, 'MEDIA\'s results are all there while the web is still being asked');
@@ -205,8 +225,8 @@ const PARTS = {
     check(true, 'a slow one says STILL ASKING THE WEB');
     const before = await mediaTops(page);
     await shot(page, 'web-asking-1440-dark');
+    log.letGo();
     await lane(page, 'none');
-    log.wait = 0;
     check(same(before, await mediaTops(page)) && (await page.locator('[data-web-says]').innerText()).includes(words.none), 'nothing found: said in its own words, no card moved');
     for (const how of ['busy', 'slow', 'minute', 'down']) {
       log.answer = how;
@@ -221,6 +241,12 @@ const PARTS = {
       check(said.includes(words[how]) && said.includes('TRY AGAIN') && (await mediaTops(page)).length > 0, `${how}: ${said.split('\n')[0]}`);
       if (how === 'busy') await shot(page, 'web-busy-1440-dark');
     }
+    const failedAt = log.web.length;
+    await page.locator('form[role="search"] button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-web-lane="failed"]') !== null);
+    await page.waitForTimeout(600);
+    check(log.web.length === failedAt + 1, 'SEARCH pressed again asks a failed web search again, once');
+    await settled(page);
     const still = await mediaTops(page);
     log.answer = 'few';
     await page.locator('[data-web-retry]').click();
@@ -242,11 +268,13 @@ const PARTS = {
         { name: '390 wide', size: [390, 844], mobile: true, shot: 'web-on-390-dark' },
       ].map(async (setup) => {
         const { context, page, log } = await open(browser, setup);
-        log.wait = 2500;
+        log.hold();
         await page.goto(`${BASE}/media?q=moog&web=1${setup.view ? `&view=${setup.view}` : ''}`);
         await settled(page);
         const asking = (await page.locator('[data-web-lane="asking"]').count()) === 1;
+        await page.waitForTimeout(300);
         const before = await mediaTops(page);
+        log.letGo();
         await lane(page, 'found');
         await page.waitForTimeout(300);
         const after = await mediaTops(page);
@@ -262,6 +290,14 @@ const PARTS = {
         await context.close();
       }),
     );
+  },
+  async lists(browser) {
+    const check = say('other lists');
+    const { context, page, log } = await open(browser);
+    await page.goto(`${BASE}/media?home=later&web=1`);
+    await page.waitForSelector('[data-web-line]');
+    check((await page.locator('[data-web-line]').innerText()).includes('NOT FOR THIS LIST') && log.web.length === 0, 'on WATCH LATER the key says why nothing shows, and asks nothing');
+    await context.close();
   },
   async keyboard(browser) {
     const check = say('keyboard');

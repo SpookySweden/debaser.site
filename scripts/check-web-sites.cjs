@@ -35,7 +35,8 @@ const MUTANTS = {
   slow: [SITES, "=== 'timed out'", "=== 'never'"],
   busy: [SITES, 'failure.status === 503', 'false'],
   crosssite: [ROUTE, "site === 'same-origin'", 'true'],
-  link: [ROUTE, '(0, link_shape_1.looksLikeLink)(q) ? null :', ''],
+  link: [ROUTE, '|| (0, site_results_1.holdsAddress)(q)', ''],
+  pasted: [PAGE, '|| holdsAddress((0, web_filters_1.parseWebSearch)(box).text)', ''],
   limit: [ROUTE, 'over !== null', 'false'],
   body: [ROUTE, 'size > BODY_MOST', 'false'],
   nostore: [ROUTE, ", cache: 'no-store'", ''],
@@ -174,7 +175,7 @@ function main() {
       assert.equal((await post({ q: 'moog' }, { ...from, 'sec-fetch-site': 'cross-site' })).status, 403);
       assert.equal((await post({ q: 'moog' }, { ...from, 'sec-fetch-site': 'same-site' })).status, 403);
       assert.equal((await post({ q: 'moog' }, { ...from, 'content-type': 'text/plain' })).status, 415);
-      for (const q of ['', '  ', '!!!', null, 7, 'https://private.net/doc?key=abc', 'www.private.net/x']) assert.equal((await post({ q }, from)).status, 400, `took ${q}`);
+      for (const q of ['', '  ', '!!!', null, 7, 'https://private.net/doc?key=abc', 'www.private.net/x', 'myserver.private.net/reset?token=abc123', `https://private.net/${'k'.repeat(700)}`, 'see me@private.net']) assert.equal((await post({ q }, from)).status, 400, `took ${q}`);
       assert.equal((await post('not json', from)).status, 400);
       assert.equal((await route.POST(new Request('https://debaser.site/api/web/sites', { method: 'POST', headers: { ...PERSON, ...from }, body: huge, duplex: 'half' }))).status, 400, 'a huge body');
       assert.equal(out.calls.length, 0);
@@ -201,7 +202,10 @@ function main() {
 
   const all = { source: 'all', type: 'all' };
   check('which searches ask the web at all', () => {
-    const ask = (shown) => page.webAsk(shown);
+    const ask = (shown, box = shown.query ?? '') => page.webAsk(shown, box);
+    // `shown` has only the words: the box is what tells an address.
+    for (const box of ['myserver.private.net/reset?token=abc123', `https://private.net/${'k'.repeat(700)}`, 'type:text nas:8080/x', 'mail me@private.net', 'look at http://private.net']) assert.equal(ask({ kind: 'search', query: 'private net reset', filters: all }, box).words, null, `would search the web for ${box.slice(0, 40)}`);
+    for (const box of ['node.js', 'ac/dc', 'what is 24/7', 'moog 1:1', 'j.s. bach', 'vol. 2']) assert.equal(ask({ kind: 'search', query: 'x', filters: all }, box).words, 'x', `would not search for ${box}`);
     assert.deepEqual(ask({ kind: 'search', query: 'moog', filters: all }), { words: 'moog', line: null });
     assert.equal(ask({ kind: 'search', query: 'moog', filters: { ...all, type: 'text' } }).words, 'moog');
     for (const shown of [{ kind: 'stream', filters: all }, { kind: 'link', link: 'https://a.com' }, { kind: 'search', query: 'jazz', filters: all, picked: true }, { kind: 'search', query: '', filters: { ...all, authors: ['x'] } }, ...[{ source: 'youtube' }, { type: 'video' }, { live: true }, { lang: 'fr' }, { authors: ['x'] }].map((more) => ({ kind: 'search', query: 'moog', filters: { ...all, ...more } }))]) {

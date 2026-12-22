@@ -203,7 +203,9 @@ const OLD_WORDS = [
   'THE MEDIA PAGE',
 ];
 for (const file of SCREENS) {
-  const text = readFileSync(join(ROOT, file), 'utf8');
+  // On purpose, 2026-12-22: WEB is a word on this page again in one place only, the key on the search box that finds web pages (Luke, 2026-12-16:
+  // "Yes, add WEB"). That one key is taken out before looking, so WEB as the page's old name is still caught anywhere else.
+  const text = readFileSync(join(ROOT, file), 'utf8').replace(/<button(?:(?!<button)[\s\S])*? data-web-key [\s\S]*?<\/button>/, '');
   const left = OLD_WORDS.filter((word) => text.includes(word));
   same(left, [], `${file}: none of the old WEB words is left`);
 }

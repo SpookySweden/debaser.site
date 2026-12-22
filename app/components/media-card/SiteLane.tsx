@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { askToSee } from '../../lib/seeing/ask';
 import { browserHref } from '../../lib/seeing/address';
+import { keyOf } from '../../lib/recommender/engine';
 import { notForMe } from '../../lib/recommender/history';
 import { explain } from '../../lib/ui/explain';
 import { layoutView, viewListClass, type MediaView } from '../../lib/web/media-view';
@@ -20,7 +21,7 @@ const ROWS = 3;
  * answered and when it has nothing or fails (its words stand in the empty row), so whatever this search does, no card under it moves.
  * SHOW ALL, pressed, lays the rest out; nothing more is asked for them.
  */
-export default function SiteLane({ words, line, answer, slow, onRetry, view }: { words: string | null; line: string | null; answer: SitesAnswer | null; slow: boolean; onRetry: () => void; view: MediaView }) {
+export default function SiteLane({ words, line, answer, slow, onRetry, view, never }: { words: string | null; line: string | null; answer: SitesAnswer | null; slow: boolean; onRetry: () => void; view: MediaView; /** What the reader said NOT FOR ME to, anywhere, before (recommender/engine.ts `hiddenKeys`). */ never: ReadonlySet<string> }) {
   const router = useRouter();
   const grid = layoutView(view) === 'grid';
   const list = useRef<HTMLUListElement>(null);
@@ -49,12 +50,12 @@ export default function SiteLane({ words, line, answer, slow, onRetry, view }: {
     );
   }
   const oneRow = grid ? columns : ROWS;
-  const sites = answer !== null && 'sites' in answer ? answer.sites.filter((site) => !hidden.has(site.address)) : [];
+  const sites = answer !== null && 'sites' in answer ? answer.sites.filter((site) => !hidden.has(site.address) && !never.has(keyOf('media', site.address))) : [];
   const all = allFor === words;
   const cards: readonly (SiteResult | null)[] = sites.length === 0 ? Array.from({ length: oneRow }, () => null) : all ? sites : sites.slice(0, oneRow);
   const problem = answer !== null && 'problem' in answer ? answer.problem : null;
   const says =
-    answer === null ? (slow ? 'STILL ASKING THE WEB...' : 'ASKING THE WEB...') : problem !== null ? PROBLEM_WORDS[problem] : sites.length === 0 ? `NO WEB PAGES FOUND FOR "${words.toUpperCase()}".` : null;
+    answer === null ? (slow ? 'STILL ASKING THE WEB...' : 'ASKING THE WEB...') : problem !== null ? PROBLEM_WORDS[problem] : sites.length === 0 && 'sites' in answer && answer.sites.length > 0 ? 'EVERY WEB PAGE THIS FOUND IS ONE YOU SAID IS NOT FOR YOU.' : sites.length === 0 ? `NO WEB PAGES FOUND FOR "${words.toUpperCase()}".` : null;
   const open = (site: SiteResult) => {
     askToSee(site.address);
     router.push(browserHref(null));

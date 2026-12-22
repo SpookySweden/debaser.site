@@ -338,7 +338,10 @@ export default function WebStream() {
   const [origin, setOrigin] = useState<Origin>(() => (params.get('origin') !== null ? originFrom(params.get('origin')) : (back?.origin ?? 'all')));
   /** WEB (media-card/site-results.ts; Luke, 2026-12-16): the search finds web pages too. Off until pressed; `web=1` in the address. */
   const [web, setWebState] = useState(() => (params.get('web') !== null ? webFrom(params.get('web')) : (back?.web ?? false)));
+  /** Goes up with each press of SEARCH or WEB, so a web search that failed is asked again. */
+  const [webTurn, setWebTurn] = useState(0);
   const setWeb = (on: boolean) => {
+    setWebTurn((turn) => turn + 1);
     setWebState(on);
     window.history.replaceState(window.history.state, '', withWeb(`${window.location.pathname}${window.location.search}`, on));
   };
@@ -423,10 +426,14 @@ export default function WebStream() {
   }, [siteKey, siteSpot, catalogue.loading, list.shown.length]);
   const siteFilesTop = siteSpot.top !== false;
 
+  /** The box as it was last searched, for WEB: `shown` keeps only its words. */
+  const [searchedBox, setSearchedBox] = useState(draft);
   /** A box searched. Anything that runs a search leaves RECOMMENDED or DISCOVER, or its results would sit behind the list. */
   const restart = useCallback(
     (box: string) => {
       setPicked(null);
+      setSearchedBox(box);
+      setWebTurn((turn) => turn + 1);
       restartSearch(box);
     },
     [restartSearch],
@@ -894,8 +901,8 @@ export default function WebStream() {
   const badgesOn = folded === null && !home && !art && picked === null && !originList;
   // WEB's pages: asked beside MEDIA's own search, only while its results are the list on the screen, and never waited for.
   const webOn = web && !home && !art && picked === null && !originWaiting && !originList;
-  const webNow = webAsk(shown);
-  const sites = useSites(webOn ? webNow.words : null);
+  const webNow = webAsk(shown, searchedBox);
+  const sites = useSites(webOn ? webNow.words : null, webTurn);
   const sitesFound = sites.answer !== null && 'sites' in sites.answer && sites.answer.sites.length > 0;
   const emptyLine = empty && !failed ? (nothingOn ? 'NOTHING IS TURNED ON.' : emptyWords(sitesFound)) : null;
   const originBlock = () => {
@@ -1334,6 +1341,11 @@ export default function WebStream() {
         </div>
       </div>
 
+      {web && !webOn && !originWaiting ? (
+        <p className="text-label font-bold text-ink-quiet" data-web-line>
+          WEB IS ON, BUT NOT FOR THIS LIST. IT SHOWS BESIDE WHAT A SEARCH FINDS.
+        </p>
+      ) : null}
       {home === 'later' ? (
         <WatchLaterShelf
           page
@@ -1346,7 +1358,7 @@ export default function WebStream() {
         </p>
       ) : originList ? originBlock() : picked !== null && !art ? <WebPickedList key={boxFilters.lang ?? 'any'} list={picked} sort={pickSortOf(boxFilters)} filters={boxFilters} renderRow={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)} /> : art ? <StreamArtShelf /> : <>
       {/* WEB PAGES, first and in room of their own, so they never move or hold up what MEDIA finds. */}
-      {webOn ? <SiteLane words={webNow.words} line={webNow.line} answer={sites.answer} slow={sites.slow} onRetry={sites.retry} view={view} /> : null}
+      {webOn ? <SiteLane words={webNow.words} line={webNow.line} answer={sites.answer} slow={sites.slow} onRetry={sites.retry} view={view} never={notForMe} /> : null}
       {/* DEBASER.SITE first: the site's own files the search finds. Keyed by the search, so ALL n FILES starts shut. */}
       {/* This site's live rooms, first of all (SPEC-live-streams.md: "prioritises user rooms"): under a search, or the LIVE key. */}
       {(shown.kind === 'search' || (shown.kind === 'stream' && (shown.filters.live === true || mixOn))) && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'video') && authorsOf(shown.filters).length === 0 ? (

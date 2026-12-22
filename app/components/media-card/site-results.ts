@@ -6,7 +6,7 @@
 import { looksLikeLink } from '../../lib/web/link-shape';
 import type { Shown } from '../../lib/web/media-request';
 import { chipsOf, clearedChips, type SearchChip } from '../../lib/web/search-panel';
-import { authorsOf } from '../../lib/web/web-filters';
+import { authorsOf, parseWebSearch } from '../../lib/web/web-filters';
 import { readAddress } from '../../lib/seeing/address';
 
 /** One web page a search found: its address, its site's name, and what the source says of it. All plain text. */
@@ -51,11 +51,21 @@ export function withWeb(address: string, on: boolean): string {
 }
 
 /**
+ * Whether some text holds an address, whole or part of one: `https://...`, `site.net/reset?token=...`, somebody's email. It may be private, so it is
+ * never searched for on the web. Wider than `looksLikeLink`, which knows only the links MEDIA can play. A name alone (`node.js`) is words.
+ */
+export function holdsAddress(text: string): boolean {
+  const link: boolean = looksLikeLink(text);
+  return link || text.split(/\s+/).some((part) => /:\/\//.test(part) || /^[^/?#]*\.[^/?#.]{2,}[/?#]./.test(part) || /^[^@]+@[^@]+\.[^@]+$/.test(part) || /^[^/]*:\d{2,5}(?:\/|$)/.test(part));
+}
+
+/**
  * What WEB asks for the search on screen: the words, or (null) nothing, with the line that says why. Only words somebody searched for: never
  * a pasted link, a word the page picked by itself, or a search under a filter no web page can answer.
+ * `box`: the box as it was searched, because `shown` holds only its words, where an address can no longer be told from any others.
  */
-export function webAsk(shown: Shown): { words: string | null; line: string | null } {
-  if (shown.kind === 'link') return { words: null, line: 'WEB SEARCHES FOR WORDS, NOT A LINK. BROWSER OPENS A LINK.' };
+export function webAsk(shown: Shown, box: string): { words: string | null; line: string | null } {
+  if (shown.kind === 'link' || holdsAddress(parseWebSearch(box).text)) return { words: null, line: 'WEB SEARCHES FOR WORDS, NOT AN ADDRESS. BROWSER OPENS AN ADDRESS.' };
   if (shown.kind !== 'search' || shown.picked === true) return { words: null, line: 'WEB IS ON. TYPE WORDS AND SEARCH TO FIND WEB PAGES.' };
   const { filters, query } = shown;
   const unfit = [
@@ -66,7 +76,7 @@ export function webAsk(shown: Shown): { words: string | null; line: string | nul
     ...(filters.live === true ? ['LIVE'] : []),
   ];
   if (unfit.length > 0) return { words: null, line: `THE WEB WAS NOT ASKED: WEB PAGES CAN’T BE FILTERED BY ${unfit.join(' OR ')}.` };
-  return query === '' || looksLikeLink(query) ? { words: null, line: 'WEB IS ON. TYPE WORDS AND SEARCH TO FIND WEB PAGES.' } : { words: query, line: null };
+  return query === '' ? { words: null, line: 'WEB IS ON. TYPE WORDS AND SEARCH TO FIND WEB PAGES.' } : { words: query, line: null };
 }
 
 /** WEB's chip among the box's own. A chip only hands back a box, so one that also turns WEB off says so in front of it. */
