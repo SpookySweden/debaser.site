@@ -42,6 +42,7 @@ const PLANTS = {
   'dead-knob': ['cyclical/def.ts', "knob.key !== 'size') });", "true) });", /7\. THE KNOB/],
   'worlds-not-widened': ['stretch.ts', 'const s = sunRamp(ro, sun.radius, k.SUNGEAR ?? k.SUN);', 'const s = 1;', /2\. THE SUN IS SMALL/],
 };
+for (const p of Object.values(PLANTS)) require('./omega-sim.cjs').moved(APP, p); // (sim.ts's lines: in the piece that holds them now)
 
 if (process.env.SUN_CHILD !== '1') {
   const run = (env) => {

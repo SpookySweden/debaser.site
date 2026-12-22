@@ -28,6 +28,7 @@ const PLANTS = {
   'view-not-widened': ['sim.ts', 'moonsOut(planet, sizeOf(state, values))) * moonScaleOf(state, planet) * state.camera.focal', 'moonsOut(planet, sizeOf(state, values))) * state.camera.focal', /3\. THE MOONS ARE FAR/],
   'rails-not-widened': ['sim.ts', 'layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px,', 'layerRing(pixels, camera, w, h, moon, (1 + out / moon.a), px,', /4\. THE RAILS/],
 };
+for (const p of Object.values(PLANTS)) require('./omega-sim.cjs').moved(APP, p); // (sim.ts's lines: in the piece that holds them now)
 
 if (process.env.MOONS_CHILD !== '1') {
   const run = (env) => {

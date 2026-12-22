@@ -111,6 +111,10 @@ const slice = (a, b, kids = []) => {
   const edits = kids.map((k) => ({ a: k.list[0].getStart(), b: k.list.at(-1).end, t: callOf(k) }));
   const go = (n) => {
     if (n.end <= a || n.getFullStart() >= b) return;
+    if (ts.isVariableDeclarationList(n) && n.flags & ts.NodeFlags.Let && n.getStart() >= a && !kids.some((k) => inside(k, n.getStart()))) {
+      const mine = [...locals.values()].filter((l) => l.decl.pos >= n.pos && l.decl.end <= n.end);
+      if (mine.length && mine.some((l) => l.writes.length) && !mine.some((l) => boxed.has(l)) && mine.every((l) => l.decl.initializer || ts.isBindingElement(l.decl)) && !mine.some((l) => l.writes.some((w) => w.pos >= a && w.pos < b))) edits.push({ a: n.getStart(), b: n.getStart() + 3, t: 'const' });
+    }
     if (ts.isIdentifier(n) && n.getStart() >= a && !kids.some((k) => inside(k, n.getStart())) && isBoxed(n)) {
       const p = n.parent;
       if (ts.isVariableDeclaration(p) && p.name === n) {
@@ -246,6 +250,13 @@ for (const [f, o] of Object.entries(out)) {
 }
 module.exports = { result };
 if (require.main === module) {
+  // Names that were not in sim.ts when the plan was last looked over: each went with its neighbour above. Read them, then --known to say so.
+  const list = path.join(__dirname, 'names.txt');
+  const all = decls.flatMap((d) => d.names.map((n) => [n, d.file]));
+  if (process.argv.includes('--known')) fs.writeFileSync(list, all.map(([n]) => n).join('\n') + '\n');
+  const had = new Set(fs.existsSync(list) ? fs.readFileSync(list, 'utf8').split(/\r?\n/) : []);
+  const fresh = all.filter(([n]) => !had.has(n));
+  console.log('new to the plan:', fresh.map(([n, f]) => `${n} (${f})`).join(', ') || 'none');
   console.log('boxed:', [...boxed].map((l) => l.name).join(' ') || 'none', '| top:', [...boxTop].map((d) => d.names[0]).join(' ') || 'none');
   for (const r of ranges) console.log(`${r.fn.padEnd(12)} ${r.file.padEnd(13)} reads ${r.reads.length}, changes [${r.wrote.map((l) => l.name).join(' ')}], makes ${r.makes.length}`);
   for (const [f, t] of Object.entries(result)) console.log(f.padEnd(13), String(t.split('\n').length - 1).padStart(5), 'lines');

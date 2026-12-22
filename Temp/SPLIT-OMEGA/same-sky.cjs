@@ -90,6 +90,17 @@ const giant = (s) => s.planets.findIndex((q) => q.radius > 0.36);
 const wheel = (p, way, notches, every = 6) => { for (let k = 0; k < notches; k += 1) { p.act(way); p.run(6, every); } };
 /** Rolls toward what is followed, a picture every fourth roll. */
 const down = (p, rolls, way = 'zoom-in') => { for (let k = 0; k < rolls; k += 1) { p.act(way); if (k % 4 === 3) p.run(6, 6); else p.skip(6); } };
+/** Every power pressed and dragged; what was added is then picked up by where it is drawn, thrown, let go still, and blown apart. */
+const throwing = (p) => {
+  const g = p.sky(); let taken = 0;
+  const drag = (x, y, dx, dy, move) => { p.env.pointer = { x, y, down: true }; p.press(x, y, move); for (let k = 0; k < 16; k += 1) { p.env.pointer = { x: x + k * dx, y: y + k * dy, down: true }; p.run(1, 1); if (g.sb.grab !== null) taken += 1; } p.env.pointer = { x: x + 16 * dx, y: y + 16 * dy, down: false }; p.run(20, 5); };
+  const shown = () => g.sb.free.find((b) => b.sx > 5 && b.sx < W - 5 && b.sy > 5 && b.sy < H - 5);
+  for (const power of ['planet', 'sun', 'planet', 'hole', 'well']) { p.v.press = power; drag(90, 60, power === 'well' ? 0 : 1, 0.4, false); drag(140, 50, 0, 0, false); }
+  for (const move of [true, true, false]) { const b = shown(); if (!b) continue; p.v.press = move ? 'move' : 'nova'; drag(Math.floor(b.sx), Math.floor(b.sy), move ? 2 : 0, 0, move); }
+  p.v.press = 'nova'; drag(128, 72, 0, 0, false);
+  need(taken > 0, 'a body in the hand');
+  return p;
+};
 const need = (ok, what) => { if (!ok) throw new Error('the scene never got there: ' + what); };
 const SIM = (L) => L.of('starfieldplus/sim.ts');
 
@@ -109,7 +120,8 @@ const SCENES = {
   // An edited body; a crash; what is added.
   edit: (L) => { const p = omega(L, {}); const g = p.sky(); const k = pick(g, (s) => giant(s) >= 0); SIM(L).goTo(g, k, p.gv(), giant(g.systems[k])); p.skip(320); p.run(5); const e = L.of('cyclical/edit-live.ts'); const open = e.openEdit(g, W >> 1, H >> 1, null); if (open === null) throw new Error('no card opened'); p.state.edit = open; const rows = e.cardLive(open, g).card.rows ?? []; for (const row of rows) { if (typeof row.value === 'number' && row.max !== undefined) { e.editLive(open, g, row.key, row.min + (row.max - row.min) * 0.8); p.run(12, 6); } } p.edited = rows.length; p.run(60, 10); return p; },
   crash: (L) => { const p = omega(L, {}); const g = p.sky(); const k = pick(g); SIM(L).goTo(g, k, p.gv()); p.skip(320); const c = g.systems[k]; const PW = L.of('starfieldplus/powers.ts'); const add = (kind, dx, vx, m, r) => PW.addFree(g.sb, kind, { x: c.x + dx, y: c.y + 6, z: c.z }, { x: vx, y: 0, z: 0 }, m, r, 0.6, 0.3); add(PW.PLANET, -6, 5, 1, 0.8); add(PW.PLANET, 6, -5, 0.4, 0.5); add(PW.SUN, 14, -4, 20, 1.2); g.sb.touched = true; let flashed = 0; for (let n = 0; n < 30; n += 1) { p.run(5); flashed += g.sb.flashes.length; } need(flashed > 0, 'a crash'); p.act('nova'); p.run(60, 5); p.act('hole'); p.run(60, 6); p.act('shower'); p.run(60, 6); p.act('clear'); p.run(10); return p; },
-  hands: (L) => { const p = plus(L, { press: 'planet' }); p.run(10); for (const power of ['planet', 'sun', 'hole', 'well', 'nova', 'move']) { p.v.press = power; p.env.pointer = { x: 90, y: 60, down: true }; p.press(90, 60, true); for (let k = 0; k < 20; k += 1) { p.env.pointer = { x: 90 + k * 3, y: 60 + k, down: true }; p.run(1, 5); } p.env.pointer = { x: 150, y: 80, down: false }; p.run(40, 5); } return p; },
+  hands: (L) => { const p = plus(L, { press: 'planet' }); p.run(10); return throwing(p); },
+  'hands-in': (L) => { const p = omega(L, { press: 'planet' }); const g = p.sky(); SIM(L).goTo(g, pick(g, (s) => s.planets.length > 2), p.gv()); p.skip(330); return throwing(p); },
   // Sun and moons at the old width, tinted ground, colours, old and unlit galaxies, a dial each way.
   'old-width': (L) => { L.of('starfieldplus/stretch.ts').trueSun(false); return SCENES.system(L); },
   tinted: (L) => { const p = omega(L, { sky: 100 }, { nth: 2, wide: true }); p.env.ground = 0xff4a3a2e; p.run(40, 10); SIM(L).goTo(p.sky(), pick(p.sky()), p.gv()); p.run(330, 30); return p; },
@@ -129,7 +141,7 @@ if (process.argv[2] === '--scene') {
   if (process.env.SAME_SKY_COVER) { session = new (require('node:inspector').Session)(); session.connect(); session.post('Profiler.enable'); session.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true }); }
   const p = SCENES[name](loader(root));
   let ran;
-  if (session) session.post('Profiler.takePreciseCoverage', (_, got) => { ran = got.result.filter((f) => /backdrops\/starfieldplus\/[\w-]+\.ts$/.test(f.url)).map((f) => ({ file: f.url.split('/').pop(), parts: f.functions.flatMap((fn) => fn.ranges.map((x) => [fn.functionName, x.startOffset, x.endOffset, x.count])) })); });
+  if (session) session.post('Profiler.takePreciseCoverage', (_, got) => { ran = got.result.filter((f) => /backdrops\/starfieldplus\/[\w-]+\.ts$/.test(f.url)).map((f) => ({ file: f.url.split('/').pop(), whole: f.functions.map((fn) => [fn.functionName, fn.ranges[0].startOffset, fn.ranges[0].count]), parts: f.functions.flatMap((fn) => fn.ranges.map((x) => [fn.functionName, x.startOffset, x.endOffset, x.count])) })); });
   process.stdout.write(JSON.stringify({ prints: p.prints, reached: p.reached, edited: p.edited, ran }));
 } else {
   const arg = (n, or) => { const i = process.argv.indexOf(n); return i < 0 ? or : process.argv[i + 1]; };
@@ -178,9 +190,9 @@ if (process.argv[2] === '--scene') {
     if (process.env.SAME_SKY_COVER) {
       // A part counts as run when any scene ran it (the innermost range round each character decides).
       const files = new Map();
-      for (const n of names) for (const f of got[n].b.ran ?? []) { const size = Math.max(...f.parts.map((x) => x[2])); const seen = new Uint8Array(size).fill(1); for (const [, a, b, c] of [...f.parts].sort((x, y) => (y[2] - y[1]) - (x[2] - x[1]))) seen.fill(c > 0 ? 1 : 0, a, b); const all = files.get(f.file) ?? { ran: new Uint8Array(size), names: new Map() }; for (let i = 0; i < size; i += 1) all.ran[i] |= seen[i]; for (const [name, a, , c] of f.parts) if (name) all.names.set(name + '@' + a, (all.names.get(name + '@' + a) ?? 0) + c); files.set(f.file, all); }
+      for (const n of names) for (const f of got[n].b.ran ?? []) { const size = Math.max(...f.parts.map((x) => x[2])); const seen = new Uint8Array(size).fill(1); for (const [, a, b, c] of [...f.parts].sort((x, y) => (y[2] - y[1]) - (x[2] - x[1]))) seen.fill(c > 0 ? 1 : 0, a, b); const all = files.get(f.file) ?? { ran: new Uint8Array(size), names: new Map() }; for (let i = 0; i < size; i += 1) all.ran[i] |= seen[i]; for (const [name, a, c] of f.whole) if (name) all.names.set(name + '@' + a, (all.names.get(name + '@' + a) ?? 0) + c); files.set(f.file, all); }
       const cut = new Set(require('../omega-sim.cjs').pieces(path.join(B, 'app', 'lib', 'backdrops', 'starfieldplus')).map((f) => path.basename(f)));
-      for (const [file, f] of [...files].sort()) if (cut.has(file)) console.log(`cover ${file}: ${Math.round((100 * f.ran.reduce((a, b) => a + b, 0)) / f.ran.length)}%; never called: ${[...f.names].filter(([, c]) => c === 0).map(([n]) => n.split('@')[0]).join(' ') || 'none'}`);
+      for (const [file, f] of [...files].sort()) if (cut.has(file)) console.log(`cover ${file}: ${Math.round((100 * f.ran.reduce((a, b) => a + b, 0)) / f.ran.length)}%; never called: ${[...new Set([...f.names].filter(([, c]) => c === 0).map(([n]) => n.split('@')[0]))].join(' ') || 'none'}`);
     }
     fs.rmSync(tmp, { recursive: true, force: true });
     console.log(bad === 0 ? `ALL THE SAME: ${pictures} pictures in ${names.length} scenes` : `${bad} of ${names.length} scenes RED`);

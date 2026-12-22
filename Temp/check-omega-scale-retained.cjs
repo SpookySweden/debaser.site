@@ -32,19 +32,24 @@ fs.rmSync(OUT_DIR, { recursive: true, force: true });
 fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(SRC, 'app', 'lib'), { recursive: true });
 const B = '(globalThis as any).__body?.';
 function probe(file, list) {
-  const f = path.join(SRC, 'app/lib/backdrops/starfieldplus', file);
-  const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
+  const dir = path.join(SRC, 'app/lib/backdrops/starfieldplus');
+  const { pieces } = require('./omega-sim.cjs');
   for (const { anchor, nth = 0, text } of list) {
+    // (sim.ts's anchors: in the one piece cut from it that has them.)
+    const has = (file === 'sim.ts' ? pieces(dir) : [path.join(dir, file)]).filter((x) => fs.readFileSync(x, 'utf8').includes(anchor));
+    assert.ok(has.length === 1, `the probe's anchor is in one file of ${file}'s: ${anchor} (found in ${has.length})`);
+    const f = has[0];
+    const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
     const at = [];
     lines.forEach((l, i) => { if (l.includes(anchor)) at.push(i); });
     assert.ok(at.length > nth, `the probe's anchor is in ${file}: ${anchor} (found ${at.length})`);
     lines.splice(at[nth] + 1, 0, text);
+    fs.writeFileSync(f, lines.join('\n'));
   }
-  fs.writeFileSync(f, lines.join('\n'));
 }
 probe('sim.ts', [
   { anchor: 'let mainSize = 0;', text: `  ${B}('state', 'st', wave, gas ? 1 : 0, camera.fx, camera.fy, camera.fz, state.visit !== null && state.visit.arrive < 1 ? 2 : 1);` },
-  { anchor: '    holed = true;', text: `    ${B}('whole', hole.giant === true ? 'giant' : 'h' + state.holes.indexOf(hole), ((camera.focal * dark) / Math.max(1e-6, grand.distance)) * part, part, grand.hx, grand.hy, grand.distance, camera.focal);` },
+  { anchor: '    holed.is = true;', text: `    ${B}('whole', hole.giant === true ? 'giant' : 'h' + state.holes.indexOf(hole), ((camera.focal * dark) / Math.max(1e-6, grand.distance)) * part, part, grand.hx, grand.hy, grand.distance, camera.focal);` },
   { anchor: 'const r = s.rad[n];', nth: 0, text: `      ${B}('sun', 's' + s.which[n], r, 0, s.sx[n], s.sy[n], s.depth[n], camera.focal);` },
   { anchor: 'if (s.kind[n] === 4) {', text: `      ${B}('heart', 'heart', Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot), state.heartKnot, s.sx[n], s.sy[n], s.depth[n], camera.focal);` },
   { anchor: 'const whole = hole === undefined', text: `      ${B}('hole', 'h' + s.which[n], s.rad[n], whole, s.sx[n], s.sy[n], s.depth[n], camera.focal);` },
