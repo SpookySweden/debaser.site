@@ -17,6 +17,8 @@ s = swap(s, 'find((b) => isEyeBody(b))', 'find(isKind(bodiesOf(state.systems)[k]
 s = s.replaceAll("'eye'", `'${kind}'`);
 // Up again, a picture every third notch, to the plain disc.
 s = swap(s, '  await context.close();\\n  return;\\n', "  for (let n = 0; n < 60 && now.away !== null; n += 1) {\\n    await sky('-');\\n    await sleep(900);\\n    now = await seen();\\n    if (n % 3 === 0) await keep();\\n  }\\n  await sleep(1500);\\n  await keep();\\n  assert.equal(now.away, null, 'back up in orbit');\\n  assert.deepEqual(errors, [], 'no page errors on the way up');\\n  pass('and up again to orbit');\\n  await context.close();\\n  return;\\n");
+// (No arrow between the presses: it changes which dot is nearest, and the dive may never come. drive-cyclical.cjs found it first.)
+s = swap(s, "const main = t.indexOf('async function main() {');", "t = swap(t, \"  for (let tries = 0; tries < 30 && !inside(at); tries += 1) {\\n    await sky('ArrowLeft');\\n    await sleep(300);\\n\", \"  for (let tries = 0; tries < 30 && !inside(at); tries += 1) {\\n\");\nconst main = t.indexOf('async function main() {');");
 fs.writeFileSync('Temp/old-fly-made.cjs', s);
 const r = spawnSync(process.execPath, ['Temp/old-fly-made.cjs'], { stdio: 'inherit' });
 process.exit(r.status ?? 1);

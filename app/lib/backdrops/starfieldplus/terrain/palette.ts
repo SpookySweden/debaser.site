@@ -240,8 +240,8 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks)
   const b = paletteOf(w as World, palette, inksH, 'world');
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // Land: its own hue at the natural tone's lightness.
-  // (A SALT world's salt is white under any colour.)
-  for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = w.kind === 'salt' && Math.floor(k / TONES) === BIOME.SALT ? a[k] : keepLight(b[k], a[k]);
+  // (A SALT world's salt is white under any colour, and the dust on it, SAND, is dust: in a green world's own colour it read as grass.)
+  for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = w.kind === 'salt' && (k < (BIOME.SAND + 1) * TONES || k >= BIOME.SALT * TONES) ? a[k] : keepLight(b[k], a[k]);
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);

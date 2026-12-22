@@ -34,7 +34,7 @@ const PLANTS = [
   { n: 9, red: 'WHOLE', file: 'terrain/salt.ts', from: 'STANDS + k * (STEP[1] - STANDS)', to: 'STANDS + 0 * (STEP[1] - STANDS)' },
   { n: 10, red: 'SAME', file: 'terrain/drowned.ts', from: 'const h0 = hash32(cx, cy, hash32(cz, n + 71, w.seed));', to: 'const h0 = hash32(cx, cy, hash32(cz, n + 71, w.seed + (fp < 0.001 ? 1 : 0)));' },
   { n: 11, red: 'FAR', file: 'true-colour.ts', from: 'salt: [[[BIOME.SALT, 1]]]', to: 'salt: [[[BIOME.JUNGLE, 1]]]' },
-  { n: 12, red: 'FAR', file: 'terrain/palette.ts', from: "w.kind === 'salt' && Math.floor", to: "w.kind === 'eye' && Math.floor" },
+  { n: 12, red: 'FAR', file: 'terrain/palette.ts', from: "w.kind === 'salt' && (k <", to: "w.kind === 'eye' && (k <" },
   { n: 13, red: 'WORDS', file: 'edit-model.ts', from: 'parts[0] = oldWords(state, b) ?? parts[0];', to: '' },
   { n: 14, red: 'WORDS', file: 'edit-model.ts', from: "kind: 'rocky', air: b.air, starDistance: b.orbit.a }, sun)", to: "kind: 'rocky', air: 0.008, starDistance: b.orbit.a }, sun)" },
   { n: 15, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'drowned' || w.kind === 'salt' ? 0 :", to: '' },
@@ -339,10 +339,10 @@ if (ask('FAR')) {
     const apart = ink === palette[own] ? 0 : HU.huesApart(ink, main);
     if (k === 'salt') {
       salt = Math.max(salt, apart);
-      for (const half of [0, T.BIOMES]) for (let n = 0; n < T.TONES; n += 1) if (pal[(B.SALT + half) * T.TONES + n] !== natural[B.SALT * T.TONES + n]) tinted += 1;
+      for (const half of [0, T.BIOMES]) for (const on of [B.SALT, B.SAND]) for (let n = 0; n < T.TONES; n += 1) if (pal[(on + half) * T.TONES + n] !== natural[on * T.TONES + n]) tinted += 1;
     } else sea = Math.max(sea, apart);
   }
-  claim('FAR', sea < 25 && salt < 25 && tinted === 0, `from afar at most ${Math.round(sea)} degrees of hue from the sea, ${Math.round(salt)} from the salt; ${tinted} tones of salt in a world's own colour`);
+  claim('FAR', sea < 25 && salt < 25 && tinted === 0, `from afar at most ${Math.round(sea)} degrees of hue from the sea, ${Math.round(salt)} from the salt; ${tinted} tones of salt or its dust in a world's own colour`);
 }
 
 /* ------------------------------------------------------------------ WORDS */

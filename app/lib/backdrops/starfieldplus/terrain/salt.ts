@@ -115,10 +115,10 @@ export function saltGround(w: World, x: number, y: number, z: number, h: number,
   if (h < 0.002 * j) {
     // (Never one bare white: long dusty stains, and the thin wandering lines its last brine dried along.)
     const stain = snoise(w.hillNoise, x * 7 + 1.1, y * 7 + 6.6, z * 7 - 2.4) + 0.4 * snoise(w.hillNoise, x * 31 - 4.8, y * 31 + 0.7, z * 31 + 8.2) + 0.3 * snoise(w.ridgeNoise, x * 170, y * 170 + 3.1, z * 170);
-    if (stain - 0.4 * j > 0.6) return 'HOT_DESERT';
+    if (stain - 0.4 * j > 0.6) return 'SAND';
     const brine =
       0.5 * snoise(w.warpNoise, x * 24 + 7.7, y * 24 - 1.9, z * 24 + 4.4) + 0.55 * snoise(w.ridgeNoise, x * 95 - 3.3, y * 95 + 6.1, z * 95) + 0.5 * snoise(w.ridgeNoise, x * 420 + 5.5, y * 420, z * 420 - 7.1) + 0.3 * snoise(w.hillNoise, x * 1900, y * 1900 + 2.2, z * 1900);
-    return brine + 0.3 * j > 0.4 ? 'HOT_DESERT' : 'SALT';
+    return brine + 0.3 * j > 0.4 ? 'SAND' : 'SALT';
   }
   const shores = shoresOf(w);
   const up = h / STANDS;
