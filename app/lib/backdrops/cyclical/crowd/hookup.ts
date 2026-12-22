@@ -1,6 +1,7 @@
 import type { Values } from '../../knobs';
 import { addFree, burst, flash, GONE, HOLE, massOf, PLANET, pullOf, SUN, sunRadiusOf, WHOLE, type Crash, type Free } from '../../starfieldplus/powers';
-import { inFrameOf, simTime, type StarDots, type StarState } from '../../starfieldplus/sim';
+import { inFrameOf, planetPlace, simTime, type StarDots, type StarState } from '../../starfieldplus/sim';
+import { RATIOS, sunRamp } from '../../starfieldplus/stretch';
 import { NEAR_PLANE, project, type Projected, type StarSystem } from '../../starfieldplus/universe';
 import { DEBRIS_COUNT, shed, type Shed } from '../debris';
 import type { Heart } from '../live-step';
@@ -399,7 +400,8 @@ const framed = { x: 0, y: 0, z: 0 };
 /** How many cells across from its sun system `k` reaches on the screen; 0 when none of it is on it. */
 function cellsOf(galaxy: StarState, k: number, x: number, y: number, z: number): number {
   const { camera, w, h } = galaxy;
-  const { reach } = galaxy.systems[k];
+  // (G2: the orbits drawn SUN times as wide in OMEGA, so the system reaches that many times as far on the screen: `RATIOS.SUN`, 1 until it is on.)
+  const reach = galaxy.systems[k].reach * gearOf(galaxy, k);
   // (G1: the sun where the frame draws it, its system at today's size; gear off, as it is.)
   ({ x, y, z } = inFrameOf(galaxy, x, y, z, k, framed));
   const far = Math.hypot(x - camera.x, y - camera.y, z - camera.z);
@@ -522,27 +524,64 @@ export function crowdBack(c: CrowdSky, galaxy: StarState, seconds: number): void
 // ---------------------------------------------------------------------------------------------------------------------
 // The picture
 
-let orbitAt: Float64Array = new Float64Array(6);
+const worldAt = { x: 0, y: 0, z: 0 };
 
 /** How much of the crowd shows from where the camera is (none down in a planet's air). */
-function clearOf(galaxy: StarState, values: Values, t: number): number {
-  const { visit, sb, camera } = galaxy;
+function clearOf(galaxy: StarState): number {
+  const { visit, camera } = galaxy;
   if (visit === null || visit.planet < 0) return 1;
   if (visit.terrain !== undefined && visit.terrain !== null) return 0;
   const k = visit.system;
-  const system = galaxy.systems[k];
-  const planet = system?.planets[visit.planet];
+  const planet = galaxy.systems[k]?.planets[visit.planet];
   if (planet === undefined) return 1;
-  orbitAt = originsOf(system.x + sb.off[k * 3], system.y + sb.off[k * 3 + 1], system.z + sb.off[k * 3 + 2], [planet], t, orbitAt);
-  const away = Math.hypot(orbitAt[3] - camera.x, orbitAt[4] - camera.y, orbitAt[5] - camera.z) / (planet.radius * (0.5 + 0.5 * num(values, 'size', 1)));
+  // (TRUE BODIES: from the world where it is drawn, in its radii as they are drawn: the camera stands by that one.)
+  planetPlace(galaxy, k, visit.planet, worldAt);
+  const away = Math.hypot(worldAt.x - camera.x, worldAt.y - camera.y, worldAt.z - camera.z) / (planet.radius * galaxy.drawnSize);
   return Math.min(1, Math.max(0, (away - NEAR_TO) / (NEAR_FROM - NEAR_TO)));
+}
+
+/**
+ * G2: where a sleeping grain is drawn when the orbits are drawn SUN times as wide, by the law the planets are drawn by (`stretch.ts` `sunRamp`): a grain
+ * of the sun's own (a belt, a comet) as far out as the ramp puts anything at its distance, so a belt lies between the same two orbits as before; a ring's
+ * grain with its planet, which goes out the same way, and its own offset from the planet as it was. SUN 1 (and outside OMEGA): where it was, untouched.
+ */
+const grainAt = { x: 0, y: 0, z: 0 };
+/** SECTION 24: system `k`'s width as the last picture drew it (its gear: 1 to the true SUN as you roll in); 1 outside OMEGA or with the true width off. */
+function gearOf(galaxy: StarState, k: number): number {
+  if (galaxy.features.omega !== true) return 1;
+  const g = galaxy.gear[k];
+  return g > 0 ? g : RATIOS.SUN;
+}
+function widened(galaxy: StarState, k: number, home: Home, origins: Float64Array, parent: number, x: number, y: number, z: number): { x: number; y: number; z: number } {
+  const sun = gearOf(galaxy, k);
+  grainAt.x = x;
+  grainAt.y = y;
+  grainAt.z = z;
+  if (sun === 1 || galaxy.features.omega !== true) return grainAt;
+  const sunR = sunRadiusOf(galaxy.sb, galaxy.systems[k], k) * galaxy.drawnSize;
+  const from = parent >= 0 ? (parent + 1) * 3 : 0;
+  // the body the grain goes round: the planet (its place today) or the sun; it goes out by the ramp of ITS distance from the sun
+  const ox = origins[from] - home.x, oy = origins[from + 1] - home.y, oz = origins[from + 2] - home.z;
+  const s = sunRamp(Math.sqrt(ox * ox + oy * oy + oz * oz), sunR, sun);
+  if (parent >= 0) {
+    grainAt.x = home.x + ox * s + (x - origins[from]);
+    grainAt.y = home.y + oy * s + (y - origins[from + 1]);
+    grainAt.z = home.z + oz * s + (z - origins[from + 2]);
+    return grainAt;
+  }
+  const dx = x - home.x, dy = y - home.y, dz = z - home.z;
+  const r = sunRamp(Math.sqrt(dx * dx + dy * dy + dz * dz), sunR, sun);
+  grainAt.x = home.x + dx * r;
+  grainAt.y = home.y + dy * r;
+  grainAt.z = home.z + dz * r;
+  return grainAt;
 }
 
 /** This frame's dots, handed to the galaxy to draw in among its bodies (none in a RUSH, or down in a planet's air). */
 export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void {
   galaxy.dots = null;
   if (c.near.size === 0 || galaxy.rushing) return;
-  const part = clearOf(galaxy, values, simTime(galaxy));
+  const part = clearOf(galaxy);
   if (part <= 0) return;
   const { light } = c;
   const room = c.shown + light.count;
@@ -574,14 +613,17 @@ export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void 
     for (let j = 0; j < seen.count; j += 1) {
       const row = seen.rows[j];
       const strength = (grains.kind[row] === COMET ? STRENGTH_LIGHT : STRENGTH) * alphaOf(wave.shownLevel, grains.threshold[row]);
-      dot(seen.at[j * 3], seen.at[j * 3 + 1], seen.at[j * 3 + 2], toneOf(k, seen.home, row), strength, k);
+      const at = widened(galaxy, k, seen.home, seen.origins, grains.parent[row], seen.at[j * 3], seen.at[j * 3 + 1], seen.at[j * 3 + 2]);
+      dot(at.x, at.y, at.z, toneOf(k, seen.home, row), strength, k);
     }
   }
   for (let i = 0; i < light.count; i += 1) {
     const near = c.near.get(light.key[i]);
     const home = light.homes.get(light.key[i]);
     if (near === undefined || home === undefined || near.wave.shownLevel <= 0) continue;
-    dot(light.x[i], light.y[i], light.z[i], toneOf(light.key[i], home, light.row[i]), STRENGTH_LIGHT, light.key[i]);
+    // (SECTION 24: an awake grain is drawn through the same law as a sleeping one, by the body it goes round, so it does not jump as it wakes or falls asleep; its physics is as it was.)
+    const at = widened(galaxy, light.key[i], home, near.seen.origins, home.grains.parent[light.row[i]], light.x[i], light.y[i], light.z[i]);
+    dot(at.x, at.y, at.z, toneOf(light.key[i], home, light.row[i]), STRENGTH_LIGHT, light.key[i]);
   }
   dots.count = n;
   galaxy.dots = dots;

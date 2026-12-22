@@ -26,6 +26,13 @@ export type Ratios = {
   /** How much further out the moons are against their planet (18, giants 6). */
   MOONS: number;
   /**
+   * SECTION 24: the RAMPS' own widths when they are not the true ones: this system's gear (`gearOf`, 1 to SUN as you come to it) and this world's moon gear. A body's
+   * SIZE and the divisor (STARS x SUN) always use the true SUN and MOONS; only how far the orbits and the moons are drawn from their centres follows the gear. Absent:
+   * the true width (SUN, and MOONS or the world's `hang.moons`).
+   */
+  SUNGEAR?: number;
+  MOONGEAR?: number;
+  /**
    * G2: drawn in the system's own ruler (the frame, or the camera inside the system), where bodies keep today's sizes: the orbits and
    * moons are widened by their ramps and NOTHING divides by SUN (and STARS is 1 there). Absent or false: the galaxy's ruler, where the
    * whole system, sizes included, is divided by STARS x SUN.
@@ -98,9 +105,9 @@ export type Hang = {
 export function seen(sun: SunPlace, orbit: Vec, moon: Vec, hang: Hang, out: Vec, k: Ratios = RATIOS): Vec {
   const shrink = k.FRAME === true ? k.STARS : k.STARS * k.SUN;
   const ro = Math.sqrt(orbit.x * orbit.x + orbit.y * orbit.y + orbit.z * orbit.z);
-  const s = sunRamp(ro, sun.radius, k.SUN);
+  const s = sunRamp(ro, sun.radius, k.SUNGEAR ?? k.SUN);
   const rm = Math.sqrt(moon.x * moon.x + moon.y * moon.y + moon.z * moon.z);
-  const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, hang.moons ?? k.MOONS);
+  const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, k.MOONGEAR ?? hang.moons ?? k.MOONS);
   const px = sun.x + (orbit.x * s) / shrink;
   const py = sun.y + (orbit.y * s) / shrink;
   const pz = sun.z + (orbit.z * s) / shrink;
@@ -115,23 +122,66 @@ export function sizeSeen(length: number, k: Ratios = RATIOS): number {
   return length / (k.FRAME === true ? k.STARS : k.STARS * k.SUN);
 }
 
+/**
+ * SECTION 24, THE WIDTH GROWS AS YOU ZOOM (Luke, 2026-12-19: "no it grows as you zoom"): a system's gear. `n` is how many rolls out you are from the system's own
+ * arrival framing (where its true-width orbits fit the view); the gear is `full` (the true width, 52) at n <= 0 and nearer, 1 from `rolls` further out, and between
+ * `full ^ (1 - gearAlong(n, rolls))`: the same share every roll in the middle (about 1.39 a roll for 52 over 12), each end eased over `GEAR_EASE` rolls so the rate has no
+ * corner. Pure: no clock, no memory, so rolling out winds it back exactly.
+ */
+/** Luke, 2026-12-19 08:07Z: "Over 18 notches" (the strip at 8, 12 and 18: 18, a long gentle opening). */
+export const SUN_ROLLS = 18;
+/** A world's moons: 9 rolls from "a world with its moons" (a giant's, 6). */
+export const MOONS_ROLLS = 9;
+export const GIANT_MOONS_ROLLS = 6;
+/** How many rolls each end of the gear is eased over. */
+export const GEAR_EASE = 1.5;
+/** How far along the gear's way (0 at the framing and nearer, 1 at `rolls` out and beyond) `n` rolls out is: constant speed between two eased ends. */
+export function gearAlong(n: number, rolls: number): number {
+  if (!(n > 0)) return 0;
+  if (!(n < rolls)) return 1;
+  const e = Math.min(GEAR_EASE, rolls / 2);
+  const rate = 1 / (rolls - e);
+  if (n < e) return (rate * n * n) / (2 * e);
+  if (n < rolls - e) return (rate * e) / 2 + rate * (n - e);
+  const left = rolls - n;
+  return 1 - (rate * left * left) / (2 * e);
+}
+/** The gear `n` rolls out from the arrival framing: `full` there and nearer, 1 from `rolls` out. */
+export function gearOf(n: number, full: number, rolls: number = SUN_ROLLS): number {
+  return full <= 1 ? 1 : full ** (1 - gearAlong(n, rolls));
+}
+
 /** SCALE-STRETCH G2 THE TRUE SUN: the SUN ruler's true value (17.1: the orbits 52 times wider against the bodies; 18 rolls). */
 export const SUN_TRUE = 52;
 /**
- * G2's own switch, apart from the STARS gear's (`gearStars`): `RATIOS.SUN` is 1 as shipped (the drawing as it was, with the gear on or off),
- * and `trueSun(true)` sets it to `SUN_TRUE`. Everything that reads the ruler (`seen`, `stretched`, the frame's spread `starsOf`) reads
+ * G2's own switch, apart from the STARS gear's (`gearStars`): `RATIOS.SUN` is 1 until this is called (it is, below, 2026-12-19),
+ * and `trueSun(true)` sets it to `SUN_WIDTH`. Everything that reads the ruler (`seen`, `stretched`, the frame's spread `starsOf`) reads
  * `RATIOS.SUN`, so this one call turns them all on together. It is meant for the STARS gear on (the roll budget counts both).
  */
 export function trueSun(on: boolean): void {
-  RATIOS.SUN = on ? SUN_TRUE : 1;
+  RATIOS.SUN = on ? SUN_WIDTH : 1;
 }
+/**
+ * The TRUE width OMEGA draws a system's orbits at once you are at it (Luke, 2026-12-19: "it scales to true distance", then "no it grows as you zoom": a system seen from
+ * far is compact and its width grows as you roll in, to this by the time you arrive; section 24, `gearOf`). RATIOS.SUN is this, always: the camera's ruler, the divisor and every
+ * size use it; what grows is each system's gear (`state.gear`, sim.ts), which only the ramps read.
+ */
+export const SUN_WIDTH = SUN_TRUE;
 
 /** SCALE-STRETCH G3 THE TRUE MOONS: the MOONS ruler's true value (17.1: a world's moons 18 times as far out against it; a giant's 6, `spheres.ts` `moonsOf`). */
 export const MOONS_TRUE = 18;
 /**
- * G3's own switch, apart from the STARS gear's and SUN's: `RATIOS.MOONS` is 1 as shipped (the drawing as it was, gear on or off), and
- * `trueMoons(true)` sets it to `MOONS_TRUE`. `stretched` and the rails, the moon halo and a planet visit's framing read it.
+ * G3's own switch, apart from the STARS gear's and SUN's: `RATIOS.MOONS` is 1 until this is called (it is, below, 2026-12-19), and
+ * `trueMoons(true)` sets it to `MOONS_WIDTH`. `stretched` and the rails, the moon halo and a planet visit's framing read it.
  */
 export function trueMoons(on: boolean): void {
-  RATIOS.MOONS = on ? MOONS_TRUE : 1;
+  RATIOS.MOONS = on ? MOONS_WIDTH : 1;
 }
+/** The moons' true width (18; a giant's 6 by `moonsOf`), as `SUN_WIDTH` is the orbits'. */
+export const MOONS_WIDTH = MOONS_TRUE;
+/**
+ * G2 and G3 are on (Luke, 2026-12-19, looking at the live site: "most planets still close to star"; the coordinator's word): OMEGA draws the planets at
+ * their true distance from their star and the moons at theirs; plain STARFIELDPLUS (frozen) never reads either (`sunIn` and `moonsIn` in sim.ts).
+ */
+trueSun(true);
+trueMoons(true);

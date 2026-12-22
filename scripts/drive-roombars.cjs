@@ -210,6 +210,33 @@ const barState = (page, sel) =>
         await page.mouse.move(picture.x + picture.width / 2 + 10, picture.y + picture.height / 2);
         assert.equal((await barState(page, PICTURE_KEYS)).awake, 'awake');
         pass('over the picture they go after 3 s still and come back on a move');
+        // "They stay up for me" (Luke, 2026-12-22). A key pressed with the mouse keeps the focus; the next key on the
+        // keyboard made the browser count it as reached by keyboard, which held the bar up for good.
+        const pressed = page.locator(`${PICTURE_KEYS} [data-bar-key="play"], ${PICTURE_KEYS} button`).first();
+        await pressed.click();
+        await page.keyboard.press('Shift');
+        await page.mouse.move(picture.x + picture.width / 2, picture.y + picture.height / 2);
+        await sleep(3600);
+        assert.equal((await barState(page, PICTURE_KEYS)).awake, 'asleep', 'a key pressed by mouse, then a key on the keyboard: still gone after 3 s');
+        pass('a key of theirs pressed, then a keyboard key: they still go after 3 s');
+        // And writing: every letter typed in a box woke them, so they stood over the picture while anyone typed.
+        await page.evaluate(() => {
+          const box = document.createElement('input');
+          box.type = 'text';
+          box.setAttribute('data-drive-box', '');
+          box.style.position = 'fixed';
+          box.style.top = '0';
+          box.style.left = '0';
+          document.body.append(box);
+          box.focus();
+        });
+        // At once, no waiting: the test video is five seconds long, and a room with nothing on has no keys to ask.
+        await page.keyboard.type('abc');
+        assert.equal((await barState(page, PICTURE_KEYS)).awake, 'asleep', 'typing in a box does not bring them up');
+        await page.evaluate(() => document.querySelector('[data-drive-box]').remove());
+        await page.mouse.move(picture.x + picture.width / 2 + 20, picture.y + picture.height / 2);
+        assert.equal((await barState(page, PICTURE_KEYS)).awake, 'awake');
+        pass('typing in a writing box leaves them gone; a move over the picture still brings them back');
         await page.locator(`${PICTURE_KEYS} [data-room-full="enter"]`).click();
         await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 8000 });
         await sleep(300);

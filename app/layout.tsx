@@ -8,6 +8,8 @@ import ForYouRadio from './components/ForYouRadio';
 import MusicRoomKeeper from './components/MusicRoomKeeper';
 import SiteHistoryKeeper from './components/SiteHistoryKeeper';
 import AccountSettingsKeeper from './components/AccountSettingsKeeper';
+import VisitorModeKeeper from './components/VisitorModeKeeper';
+import { visitorModeBootScript } from './lib/ui/visitor-mode-store';
 import AuthProvider from './components/AuthProvider';
 import CharacterBrowserWindow from './components/CharacterBrowserWindow';
 import CommsNotifier from './components/CommsNotifier';
@@ -67,6 +69,7 @@ import BackdropSettingsWindow, { BackdropKey } from './components/BackdropSettin
 import { siteFillBootScript } from './lib/ui/site-fill';
 import { siteHiddenBootScript } from './lib/ui/site-hidden';
 import { sidePanelBootScript } from './lib/ui/side-panel-place';
+import { footHideBootScript } from './lib/ui/foot-hide';
 import DockMount from './components/dock/DockMount';
 import DesktopOnly from './components/phone/DesktopOnly';
 import MediaWarm from './components/MediaWarm';
@@ -125,7 +128,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           later - and it exists because those writes land in a React effect, which is one painted frame
           too late: a reader who chose the dark theme saw a white flash first. */}
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript() + cursorBootScript() + backdropBootScript() + gateBootScript() + constitutionBootScript() + siteFillBootScript() + siteHiddenBootScript() + sidePanelBootScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: visitorModeBootScript() + themeBootScript() + cursorBootScript() + backdropBootScript() + gateBootScript() + constitutionBootScript() + siteFillBootScript() + siteHiddenBootScript() + sidePanelBootScript() + footHideBootScript() }} />
         {/* Whose tabs may tell REMOTE "here I am" (the hash of the owner's account, see above): asks nothing, opens nothing. */}
         {remoteHint ? <meta name="debaser-remote" content={remoteHint} /> : null}
       </head>
@@ -192,6 +195,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <Contained name="dragging to the bar"><BarDrop /></Contained>
                       {/* THE DOCK (SPEC-dock.md): OS, ROOM, PLAYER, MEDIA, FORUM, ACCOUNT, MODULES and the extras, centred above it. */}
                       <Contained name="the dock"><DockMount /></Contained>
+                      {/* VISITOR / OPERATOR (SPEC-visitor-operator.md): who is signed in, told to the newcomer's pared-down desktop. Draws nothing. */}
+                      <Contained name="VISITOR mode"><VisitorModeKeeper /></Contained>
                       {/* Your companion, walking the top edge of that bar (SPEC-companion.md); others' too, in a room. */}
                       <Contained name="the companion"><Companion /></Contained>
                       {/* MEDIA made ready before the press, after FORUM's own read and when the browser is idle (R1130-64). Draws nothing. */}

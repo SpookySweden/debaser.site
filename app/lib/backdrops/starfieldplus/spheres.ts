@@ -21,10 +21,10 @@
  */
 
 import type { Vec } from './universe';
-import { moonRamp, RATIOS, sizeSeen, sunRamp, type Ratios } from './stretch';
+import { MOONS_WIDTH, moonRamp, RATIOS, SUN_WIDTH, sizeSeen, sunRamp, type Ratios } from './stretch';
 
-/** The ratios the designs ask for (SCALE-STRETCH 17.1). G2 and G3 set `RATIOS` to these; the checks read them from here. */
-export const TRUE_RATIOS: Readonly<Ratios> = { STARS: 211, SUN: 52, MOONS: 18 };
+/** The ratios OMEGA draws (SCALE-STRETCH 17.1 asks for 211, 52, 18; `SUN_WIDTH` is the one number the width on is, in stretch.ts). G2 and G3 set `RATIOS` to these; the checks read them from here. */
+export const TRUE_RATIOS: Readonly<Ratios> = { STARS: 211, SUN: SUN_WIDTH, MOONS: MOONS_WIDTH };
 /** A giant's moons go this many times out (6), not 18 (SCALE-STRETCH 17.1). */
 export const GIANT_MOONS = 6;
 /** A world over this radius (today's space) is a giant: universe.ts gives the same ones four moons. */

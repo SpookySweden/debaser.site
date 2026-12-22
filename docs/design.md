@@ -234,6 +234,15 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
   bottom edge while the bar is folded). Pointing at the lip or tabbing into the dock raises it over the windows, which
   don't move; the pointer leaving tucks it again. The part not yet risen is clipped away, so it can't be pressed through
   the windows. It rises in three whole steps, or at once under reduced motion. Tall screens keep the standing dock.
+- **The foot hides** (Luke, 2026-12-22: "make the whole module bar come up like that setting in windows that makes the
+  window bar only appear if yo hover at the bottom"; "Bar goes too"; `app/lib/ui/foot-hide.ts`, `dock/FootHideEdge.tsx`):
+  one choice, STAYS or HIDES, kept in this browser, written by the arrow at the end of the dock (▼ hide, ▲ stay) and by
+  DOCK AND PLAYER BAR in PREFERENCES. Hiding, the dock and the player bar are unseen and reserve nothing (every foot
+  reserve says 0, `use-edge-reserve.ts`); the pointer resting on the bottom edge for `FOOT_RISE_MS` (half a second)
+  brings both up over the page, at once, and they go `FOOT_DROP_MS` after it leaves them. Tab onto one of their keys
+  brings them up too. Nothing rises while anything is fullscreen. New bottom furniture that should hide with them wears
+  one of `FOOT_PARTS`' marks. The arrow is a text key, not a tile with a pixel mark: it is the dock's switch, not a
+  launcher. `scripts/drive-foot-hide.cjs`.
 - **The marks** (step 2; Luke's exception in `.claude/rules/art.md`): the dock's buttons and the window keys carry
   pixel-block marks that code builds from a grid (`app/lib/ui/art/pixel-marks.ts`, drawn by `PixelMark.tsx`): the key's
   ink, a 1-pixel glint on the top and left edges, a shadow one block down and right. The constitution sets the glint and
@@ -277,6 +286,15 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
     change how you get in or end the account. `?accountwin=1` opens it.
   - A window that shuts to move the page (OPEN IN OS, a search sent to the page) leaves the address to that move: it
     never spends its own word after it.
+
+## VISITOR and OPERATOR (SPEC-visitor-operator.md, 2026-12-05)
+A newcomer gets the same desktop pared down: COMIC, BOARD, ROOMS, YOU on the dock and the top bar, then [ FULL DESKTOP ].
+Everyone else keeps today's (OPERATOR). Who is which: `app/lib/ui/visitor-mode.ts`; the mark on `<html>`:
+`visitor-mode-store.ts`; what VISITOR hides: the block headed VISITOR in `globals.css`.
+- **A new module, dock button or side-panel part is hidden in VISITOR unless it is added.** The four places are the list
+  (`VISITOR_PLACES`); a new thing in the side panel outside the SHELF needs a line in that `globals.css` block.
+- Hidden, never removed: every address still opens in VISITOR.
+- The server always draws OPERATOR. Anything VISITOR shows that OPERATOR doesn't is drawn by React after the page wakes.
 
 ## Constitutions (SPEC-constitution.md, 2026-12-01)
 The Gnorp window above is ORIGINAL, the default. A reader can make the surfaces of something else in PREFERENCES

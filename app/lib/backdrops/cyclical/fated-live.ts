@@ -27,9 +27,10 @@ import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLiv
 
 /**
  * The galaxy as fate reads it. G1: `frame` moves a point of system `k`'s to where the picture draws it for the camera
- * (`inFrameOf`: with the gear on, its system STARS times as far, at today's size); `geared` says the gear is on.
+ * (`inFrameDrawn`: with the gear on, its system STARS times as far, its worlds at their true distances); `moon` a moon of world `p`'s, from its
+ * world's place (both as they are): a moon goes out from its world by the moons' ruler, not the sun's; `geared` says the gear is on.
  */
-export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number; frame?: (p: Vec, k: number) => void; geared?: () => boolean };
+export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number; frame?: (p: Vec, k: number) => void; moon?: (world: Vec, moon: Vec, k: number, p: number) => void; geared?: () => boolean };
 
 /** A comet is a body for this long before its moment (real seconds). */
 export const COMET_S = 40;
@@ -282,9 +283,14 @@ const where = { sx: 0, sy: 0, depth: 0 };
 const hand: Vec = { x: 0, y: 0, z: 0 };
 
 /** G1: a body's place and its parent's (from `placeOf`), moved to where the picture draws its system. */
-const framed = (sky: FatedSky, k: number): void => {
-  sky.frame?.(at, k);
-  sky.frame?.(centre, k);
+const framed = (sky: FatedSky, b: BodyFate): void => {
+  drawnOf(sky, b, centre, at);
+  sky.frame?.(centre, b.system);
+};
+/** A place of body `b`'s (on its rail, or where it is), moved to where it is drawn: `parent` its parent's place as it is. */
+const drawnOf = (sky: FatedSky, b: BodyFate, parent: Vec, p: Vec): void => {
+  if (b.moon >= 0 && sky.moon !== undefined) sky.moon(parent, p, b.system, b.planet);
+  else sky.frame?.(p, b.system);
 };
 
 /**
@@ -296,7 +302,7 @@ export function fatedPress(live: FatedLive, sky: FatedSky, x: number, y: number,
   let gap = Infinity;
   for (const b of live.state.bodies.values()) {
     if (b.gone || sky.sb.how[b.system] !== WHOLE || !placeOf(sky, b, at, centre)) continue;
-    framed(sky, b.system);
+    framed(sky, b);
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth <= 0) continue;
     const system = sky.systems[b.system];
@@ -394,7 +400,7 @@ export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: num
   const bodies: Record<string, unknown>[] = []; // typed: the checks compiled without --strict read a bare [] as never[]
   for (const b of live.state.bodies.values()) {
     if (b.gone || !placeOf(sky, b, at, centre)) continue;
-    framed(sky, b.system);
+    framed(sky, b);
     project(camera, at.x, at.y, at.z, w, h, where);
     const near = where.depth;
     project(camera, centre.x, centre.y, centre.z, w, h, where);
@@ -441,7 +447,12 @@ function holdStep(live: FatedLive, sky: FatedSky, opts: StepOpts): void {
   const orbit = b.moon >= 0 ? (live.moons.get(planet) ?? planet.moons)[b.moon] : planet;
   if (orbit === undefined || !placeOf(sky, b, at, centre)) return;
   // (G1: the parent where the picture has it, so the hand's ray, from the camera as drawn, meets the orbit drawn.)
-  framed(sky, b.system);
+  // (TRUE BODIES: and the rail's own size as it is drawn, which the hand's reach is measured against.)
+  const own = live.rail.get(orbit) ?? orbit.a;
+  const onRail = { x: centre.x + orbit.px * own, y: centre.y + orbit.py * own, z: centre.z + orbit.pz * own };
+  drawnOf(sky, b, centre, onRail);
+  framed(sky, b);
+  const drawnOwn = sky.geared?.() !== true ? own : Math.max(1e-9, Math.hypot(onRail.x - centre.x, onRail.y - centre.y, onRail.z - centre.z));
   // The hand's ray against the orbit's plane (through the parent, across p and q).
   const c = opts.camera;
   underScreen(c, opts.w, opts.h, pointer.x, pointer.y, 1, hand);
@@ -455,13 +466,12 @@ function holdStep(live: FatedLive, sky: FatedSky, opts: StepOpts): void {
     const t = ((centre.x - c.x) * nx + (centre.y - c.y) * ny + (centre.z - c.z) * nz) / facing;
     reach = t > 0 ? Math.hypot(c.x + dx * t - centre.x, c.y + dy * t - centre.y, c.z + dz * t - centre.z) : 0;
   } else reach = 0;
-  const own = live.rail.get(orbit) ?? orbit.a;
-  const want = Math.min(HOLD.most, Math.max(b.event.floor, reach / own));
+  const want = Math.min(HOLD.most, Math.max(b.event.floor, reach / drawnOwn));
   hold.size += (want - hold.size) * (b.moon >= 0 ? HOLD.moon : HOLD.world);
 }
 
-/** The dotted circle a held body's orbit started from: `count` points of it, in the galaxy (empty when nothing is held). */
-export function heldRail(live: FatedLive, sky: FatedSky, count: number): Vec[] {
+/** The dotted circle a held body's orbit started from: `count` points of it, in the galaxy, or (`drawn`) where the picture draws them (empty when nothing is held). */
+export function heldRail(live: FatedLive, sky: FatedSky, count: number, drawn = false): Vec[] {
   const hold = live.hold;
   const b = hold === null ? undefined : live.state.bodies.get(hold.key);
   if (b === undefined || !placeOf(sky, b, at, centre)) return [];
@@ -473,7 +483,9 @@ export function heldRail(live: FatedLive, sky: FatedSky, count: number): Vec[] {
   for (let i = 0; i < count; i += 1) {
     const turn = (i / count) * Math.PI * 2;
     const [cs, sn] = [Math.cos(turn) * own, Math.sin(turn) * own];
-    out.push({ x: centre.x + orbit.px * cs + orbit.qx * sn, y: centre.y + orbit.py * cs + orbit.qy * sn, z: centre.z + orbit.pz * cs + orbit.qz * sn });
+    const point = { x: centre.x + orbit.px * cs + orbit.qx * sn, y: centre.y + orbit.py * cs + orbit.qy * sn, z: centre.z + orbit.pz * cs + orbit.qz * sn };
+    if (drawn) drawnOf(sky, b, centre, point);
+    out.push(point);
   }
   return out;
 }
