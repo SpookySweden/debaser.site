@@ -155,7 +155,8 @@ function check() {
   const multiple = (speed) => B.setSpeed(B.openSlow(B.SHARED, real, MINUTES), real, speed);
   const dotOf = (state, stages, from = 0) => {
     for (let i = from; i < state.cosmos.cycle.matter.n; i += 1) {
-      if (state.cosmos.rails.matterIn[i] === 1) continue;
+      // (One that lasts the part out: you are put out of a galaxy as its hole takes it, `way-out.ts`.)
+      if (state.cosmos.rails.matterIn[i] === 1 || state.cosmos.cycle.swallow[i] < state.cosmos.rails.f + 0.1) continue;
       if (stages.includes(O.dotPlace(state.cosmos, i, values).stage)) return i;
     }
     return -1;

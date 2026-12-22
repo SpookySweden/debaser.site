@@ -178,12 +178,14 @@ settled(lit, FULL);
 ok(flare(lit, any(lit)) === 0 && streak(lit) === 0, 'none in a taken one');
 /* 4. Held on the web. */
 {
-  const other = find((i) => places.kind[i] === 1 && cycle.ignite[i] < 0.31 && i !== lone && Math.abs(cycle.ignite[i] - cycle.ignite[lone]) > 0.01);
   const f = 0.4;
   now = moment(N, f);
   const state = E.init(env, values);
   step(state);
   const { cosmos } = state;
+  // (By the ages the web itself gives them: a galaxy's dots share one life.)
+  const ageOf = (i) => D.dotPlace(cosmos, i, values).age;
+  const other = find((i) => places.kind[i] === 1 && cosmos.rails.matterIn[i] !== 1 && Math.abs(ageOf(i) - ageOf(lone)) > 0.05);
   cosmos.root.cam = S.camForDot(cosmos, lone, 40, w / 2, h / 2, env);
   cosmos.root.camTo = { ...cosmos.root.cam };
   const aim = (dot) => { cosmos.root.aim = { dot, px: w / 2, py: h / 2, at: now, dx: 0, dy: 0 }; };
