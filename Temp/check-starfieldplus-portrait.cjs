@@ -509,26 +509,32 @@ for (const kind of ['spiral', 'giant']) {
 
 /* ---- 10. the dotted bracket round the sun followed goes as the grains come */
 {
-  const bracketAt = (world, p) => {
-    const { state, e } = kit.stateAt(world, W, H, VALUES, 40, p);
-    const px = kit.picture(state, VALUES, W, H, e);
+  // (2026-12-22: with no clouds, wisps, grains or far galaxies before it: at the true width the view stands a hair elsewhere, and there a bright cloud lay over all twelve dots.)
+  const clear = { ...VALUES, stars: 0, galaxy: 0, glow: 0 };
+  const bracketAt = (laid, p) => {
+    const world = laid.portrait === undefined ? laid : { ...without(laid), portrait: { ...without(laid).portrait, clouds: [], field: undefined } };
+    const { state, e } = kit.stateAt(world, W, H, clear, 40, p);
+    const px = kit.picture(state, clear, W, H, e);
     const s = world.systems[40];
     const at = place(ST.galaxyCameraOf(state), s.x, s.y, s.z);
     // (Where the render puts it: the sun followed is G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves)'s ruler, as it is in the frame's numbers, so by the camera the frame draws
     // from; the galaxy camera can put it 179.99999999999997 down against 180, a rounding tie a row away.)
     const drawn = place(state.camera, s.x, s.y, s.z);
     const [dx, dy] = [drawn.x, drawn.y];
-    const [x, y] = [Math.round(dx - 0.5), Math.round(dy - 0.5)];
-    // Its ink is a grey: how bright the darkest of its twelve dots is, if every one is that grey or lighter.
-    // (2026-12-22: the sun is held on the middle, a tie between two cells, and which it takes goes by the last digit of the ruler's numbers: read at that cell and its neighbours, the best one is it.)
+    // Its ink is a grey.
+    // (2026-12-22: the sun is held on the middle, a tie between two cells, and which it takes goes by the last digit of the ruler's numbers: of the cells the tie allows, the
+    // bracket is at the one whose twelve dots are all one ink, and that ink is the answer; at none, it is not there.)
+    const tie = (v) => [...new Set([Math.round(v - 0.5 - 1e-6), Math.round(v - 0.5 + 1e-6)])];
     let best = 0;
-    for (const oy of [-1, 0, 1]) for (const ox of [-1, 0, 1]) {
-      let least = 255;
+    for (const cy of tie(dy)) for (const cx of tie(dx)) {
+      const inks = new Map();
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const [a, b] of [[4, 4], [2, 4], [4, 2]]) {
-        const c = px[(y + oy + sy * b) * W + x + ox + sx * a];
-        least = Math.min(least, c & 255, (c >>> 8) & 255, (c >>> 16) & 255);
+        const c = px[(cy + sy * b) * W + cx + sx * a];
+        inks.set(c, (inks.get(c) ?? 0) + 1);
       }
-      best = Math.max(best, least);
+      const [ink, most] = [...inks].sort((q, r) => r[1] - q[1])[0];
+      if (process.env.DEBUG) console.log(p, cx, cy, [...inks].map(([c, n]) => `${n}x${c & 255},${(c >>> 8) & 255},${(c >>> 16) & 255}`).join(' '));
+      if (most === 12) best = Math.max(best, Math.min(ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255));
     }
     return best;
   };
