@@ -1,0 +1,189 @@
+{
+  "updateEveryMs": 60000,
+  "fadeShare": 0.7,
+  "stackFactor": 0.75,
+  "values": {
+    "start": {"LIFE":[50,25],"SHARING":[30,30],"LOYALTY":[30,30],"STRENGTH":[10,35]},
+    "monster": {"LIFE":-70},
+    "kinds": {
+      "WREN": {"STRENGTH":30,"LOYALTY":-10},
+      "BRAMBLE": {"SHARING":20,"STRENGTH":-10},
+      "ORIN": {"LOYALTY":15,"SHARING":-10},
+      "HOLLIS": {"LIFE":-15,"LOYALTY":-10},
+      "PIP": {"STRENGTH":-20,"SHARING":10},
+      "TOVA": {"LOYALTY":-15}
+    },
+    "child": {"parentShare":0.333,"noise":15},
+    "player": {"LIFE":50,"SHARING":30,"LOYALTY":40,"STRENGTH":20},
+    "words": {
+      "LIFE": [[-100,"RELISHES KILLING"],[-50,"FINE WITH KILLING"],[-15,"DOESN'T CARE ABOUT KILLING"],[15,"DISAPPROVES OF KILLING"],[50,"ABHORS KILLING"]],
+      "SHARING": [[-100,"HOARDS EVERYTHING"],[-50,"KEEPS ITS OWN"],[-15,"DOESN'T CARE ABOUT SHARING"],[15,"LIKES TO SHARE"],[50,"LIVES TO SHARE"]],
+      "LOYALTY": [[-100,"BETRAYS ITS OWN"],[-50,"LOOKS OUT FOR ITSELF"],[-15,"DOESN'T CARE ABOUT LOYALTY"],[15,"STANDS BY ITS OWN"],[50,"FIERCELY LOYAL"]],
+      "STRENGTH": [[-100,"SCORNS FIGHTING"],[-50,"SHUNS FIGHTS"],[-15,"DOESN'T CARE ABOUT STRENGTH"],[15,"ADMIRES STRENGTH"],[50,"LIVES FOR STRENGTH"]]
+    }
+  },
+  "firmness": {
+    "byAge": [[0,0.1],[3,0.2],[13,0.4],[18,0.6],[30,0.8]],
+    "hungry": {"below":0.5,"minus":0.2},
+    "unhappy": {"below":0.35,"minus":0.15},
+    "min": 0.05,
+    "words": [[0,"OPEN-MINDED"],[0.35,"STEADY"],[0.65,"SET IN ITS WAYS"]]
+  },
+  "talk": {
+    "enabled": true,
+    "insult": {"chance":0.05,"dislikeFrom":-3,"value":-2},
+    "deep": {"chance":0.05,"chemistryFrom":0.3,"likeFrom":2,"value":3},
+    "gossip": {
+      "chance": 0.05,
+      "minTell": 2,
+      "recentMs": 259200000,
+      "retell": 0.5,
+      "exaggerate": 0.1,
+      "exaggerateBy": 2,
+      "minHeard": 1,
+      "believe": {"base":0.3,"perTrust":0.07,"sides":0.2,"never":-2,"most":0.95},
+      "note": "{a} TOLD {b} THAT YOU {story}"
+    },
+    "persuade": {"chance":0.03,"strongFrom":50,"likeFrom":3,"step":2},
+    "lines": {
+      "insult": ["you disgust me, {name}","nobody likes you, {name}","ugh, {name} again"],
+      "deep": ["i never told anyone this, {name}...","you really get me, {name}","we should talk like this more"],
+      "gossip": ["did you hear about...?","between you and me, {name}...","you didn't hear it from me"],
+      "persuade": ["think about it, {name}","i'm telling you, {name}, it matters"]
+    }
+  },
+  "chat": {
+    "hearsay": 0.6,
+    "minHeard": 0.5,
+    "believe": {"base":0.2,"perTrust":0.08,"sides":0.15,"never":-2,"most":0.95},
+    "caught": {"lied":-3,"liedAboutMe":-5,"toldOn":-2},
+    "stopWords": ["small","little","quiet"],
+    "claims": [
+      {
+        "id": "ate",
+        "keywords": ["ate","eats people","eats","killer","killed","murderer","cannibal"],
+        "act": "eat_person",
+        "size": 6,
+        "story": "EATS PEOPLE",
+        "evidence": ["act:eat_person","sawEat","atePartner"],
+        "contrary": []
+      },
+      {
+        "id": "refused",
+        "keywords": ["refused","refuses","won't share","wont share","wouldn't share","didn't share","stingy","selfish","greedy","hoards","hoarder"],
+        "act": "refuse_food",
+        "size": 8,
+        "story": "WON'T SHARE FOOD",
+        "evidence": ["refusedMe","act:refuse_food","noSwap"],
+        "contrary": ["fedMe","repaidMe","act:give_food"]
+      },
+      {
+        "id": "shared",
+        "keywords": ["shared","shares","gave me","fed me","generous","kind"],
+        "act": "give_food",
+        "size": 4,
+        "good": true,
+        "story": "SHARES FOOD",
+        "evidence": ["fedMe","repaidMe","act:give_food","gaveMe","swapped"],
+        "contrary": ["refusedMe","act:refuse_food"]
+      },
+      {
+        "id": "brave",
+        "keywords": ["brave","fought","fighter","hero"],
+        "act": "fight_beast",
+        "size": 4,
+        "good": true,
+        "story": "FIGHTS BEASTS",
+        "evidence": ["act:fight_beast","act:help_in_fight"],
+        "contrary": []
+      },
+      {"id":"liar","keywords":["liar","lies","lying"],"value":-3,"story":"TELLS LIES","evidence":["lied","liedAboutMe"],"contrary":[]}
+    ],
+    "persuade": {
+      "likeFrom": 1,
+      "likeFull": 5,
+      "step": 6,
+      "against": 40,
+      "phrases": [
+        {"value":"SHARING","sign":1,"keywords":["sharing is good","sharing is caring","share your food","be generous","please share"]},
+        {"value":"SHARING","sign":-1,"keywords":["keep your food","sharing is bad","don't share","dont share","never share"]},
+        {
+          "value": "LIFE",
+          "sign": 1,
+          "keywords": ["killing is wrong","eating people is wrong","don't eat people","dont eat people","life is sacred","don't kill","dont kill"]
+        },
+        {"value":"LIFE","sign":-1,"keywords":["eating people is fine","killing is fine","eat them","eating people is good"]},
+        {"value":"LOYALTY","sign":1,"keywords":["be loyal","loyalty matters","stand by your friends","family first","stick together"]},
+        {"value":"LOYALTY","sign":-1,"keywords":["look out for yourself","trust no one","trust nobody","every one for themselves"]},
+        {"value":"STRENGTH","sign":1,"keywords":["be strong","be brave","strength is good","fight back","stand and fight"]},
+        {"value":"STRENGTH","sign":-1,"keywords":["fighting is bad","fighting is wrong","don't fight","dont fight","run away"]}
+      ]
+    },
+    "lines": {
+      "believed": ["no way... really?","i didn't know that about {name}","i'll remember that","huh. {name}, of all people"],
+      "knew": ["i know, i saw it","yeah, everyone knows that","tell me something new"],
+      "doubted": ["i don't believe you","that doesn't sound like {name}","says who?","hmm, i doubt it"],
+      "caught": ["that's a lie, {player}!","liar! i know {name} better than that","why would you lie about {name}?"],
+      "liedAboutMe": ["that's a LIE, {player}!","how dare you lie about me!","i never did that!"],
+      "toldOn": ["...who told you that?","that's none of your business","keep your mouth shut, {player}"],
+      "flattered": ["aww, you noticed!","hehe, thanks {player}"],
+      "agreed": ["you know, you're right","i'll think about that","hmm, maybe so","good point, {player}"],
+      "disagreed": ["i don't agree at all","never, {player}","that's just wrong"],
+      "ignored": ["why should i listen to you?","whatever","mind your own business"]
+    },
+    "notes": {"caught":"{name} CAUGHT YOU LYING ABOUT {about}","liedAboutMe":"{name} HEARD YOUR LIE ABOUT THEM"}
+  },
+  "infamy": {"enabled":true,"share":0.5,"minChange":1,"from":"PEOPLE HERE","badStory":"IS BAD NEWS","goodStory":"IS GOOD TO PEOPLE"},
+  "growing": {
+    "enabled": true,
+    "nurture": {"untilYears":6,"checkMs":3600000,"radius":40,"near":1,"moment":2,"pull":0.002,"keep":6},
+    "learn": {"step":1,"likeFrom":4,"hurt":2},
+    "anchor": {"pullPerDay":0.03},
+    "shock": {"partner":0.4,"child":0.3,"lastsMs":1209600000},
+    "moments": [3,7,13],
+    "tagFrom": 35,
+    "tags": {"LIFE":["GENTLE","BRUTE"],"SHARING":["GENEROUS","MISER"],"LOYALTY":["LOYAL","LONER"],"STRENGTH":["TOUGH","MEEK"]},
+    "effects": {"judge":1.5,"firm":0.3},
+    "choose": {"base":1,"perShare":4,"most":4},
+    "text": {"moment":"{name} IS GROWING UP: {tag}","question":"{name} IS GROWING UP. WHAT KIND OF PERSON WILL IT BE?","chosen":"{name} WILL BE {tag}"}
+  },
+  "family": {"bond":5},
+  "chemistry": {"mean":0.1,"spread":0.5,"goodChance":0.1},
+  "kinds": {
+    "chats": {"label":"CHATS","running":{"min":-7,"max":7,"fadePerDay":0.5}},
+    "said": {"label":"WHAT YOU SAID","running":{"min":-6,"max":6,"fadePerDay":1}},
+    "fedMe": {"label":"GAVE ME {item}","lastsMs":259200000,"stack":5,"told":"GAVE {teller} {item}"},
+    "iFedThem": {"label":"I GAVE THEM {item}","lastsMs":86400000,"stack":3},
+    "repaidMe": {"label":"PAID ME BACK WITH {item}","lastsMs":259200000,"stack":3,"told":"PAID {teller} BACK"},
+    "stoleFromMe": {"label":"STOLE {item} FROM ME","lastsMs":864000000,"stack":3,"told":"STOLE FROM {teller}"},
+    "tradedWithMe": {"label":"TRADED ME FOOD FOR A {item}","lastsMs":259200000,"stack":3},
+    "bandMate": {"label":"IN HARD TIMES WITH ME","lastsMs":864000000,"stack":1},
+    "refusedMe": {"label":"WOULDN'T FEED ME","lastsMs":172800000,"stack":5,"told":"WOULDN'T FEED {teller}"},
+    "swapped": {"label":"SWAPPED FOOD WITH ME","lastsMs":172800000,"stack":3,"told":"SWAPPED FOOD WITH {teller}"},
+    "noSwap": {"label":"WOULDN'T SWAP","lastsMs":86400000,"stack":3,"told":"WOULDN'T SWAP WITH {teller}"},
+    "ateInFront": {"label":"ATE IN FRONT OF ME","lastsMs":86400000,"stack":3,"told":"ATE IN FRONT OF {teller}"},
+    "wokeMe": {"label":"WOKE ME UP","lastsMs":86400000,"stack":3,"told":"WOKE {teller} UP"},
+    "sawEat": {"label":"ATE {name}","lastsMs":864000000,"stack":5,"told":"ATE {name}"},
+    "atePartner": {"label":"ATE {name}, MY PARTNER","stack":3,"told":"ATE {name}, {teller}'S PARTNER"},
+    "turnedDown": {"label":"TURNED ME DOWN","lastsMs":864000000,"stack":3,"told":"TURNED {teller} DOWN"},
+    "gaveMe": {"label":"GAVE ME A {item}","lastsMs":259200000,"stack":5,"told":"GAVE {teller} A {item}"},
+    "iGaveThem": {"label":"I GAVE THEM A {item}","lastsMs":86400000,"stack":3},
+    "dreamt": {"label":"SENT ME A DREAM","lastsMs":864000000,"stack":3},
+    "nightmare": {"label":"SENT ME A NIGHTMARE","lastsMs":864000000,"stack":3},
+    "actedOnDream": {"label":"ACTED ON THEIR DREAM","lastsMs":864000000,"stack":3},
+    "dreamtOf": {"label":"DREAMT OF {name}","lastsMs":259200000,"stack":2},
+    "vileNudge": {"label":"NUDGED ME TO SOMETHING VILE","lastsMs":864000000,"stack":3},
+    "actedOnNudge": {"label":"ACTED ON THEIR NUDGE","lastsMs":864000000,"stack":3},
+    "past": {"label":"FROM BEFORE","running":{"min":-10,"max":10,"fadePerDay":0.5}},
+    "parent": {"label":"MY PARENT"},
+    "child": {"label":"MY CHILD"},
+    "dev": {"label":"DEV TOOLS"},
+    "heardBad": {"label":"HEARD FROM {from}: {story}","lastsMs":172800000,"stack":3},
+    "heardGood": {"label":"HEARD FROM {from}: {story}","lastsMs":172800000,"stack":3},
+    "deepTalk": {"label":"A DEEP TALK","told":"IS GOOD COMPANY","lastsMs":432000000,"stack":2},
+    "insulted": {"label":"INSULTED ME","told":"INSULTED {teller}","lastsMs":172800000,"stack":3},
+    "lied": {"label":"LIED TO ME","told":"LIED TO {teller}","lastsMs":864000000,"stack":3},
+    "liedAboutMe": {"label":"TOLD LIES ABOUT ME","told":"TOLD LIES ABOUT {teller}","lastsMs":864000000,"stack":3},
+    "toldOnMe": {"label":"TOLD ON ME","lastsMs":259200000,"stack":3}
+  }
+}
