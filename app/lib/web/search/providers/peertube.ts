@@ -23,6 +23,7 @@ import type { WebItem } from '../../types';
 import { peertubeHosts } from '../peertube-index';
 import type { ProviderPage, SearchDeps, SearchOrder, SearchPage, SearchProvider } from '../types';
 import { normaliseLanguage } from '../../language';
+import { firstDay, lastDay, type Attributes, type DurPick } from '../../attribute-filters';
 
 const SEPIA = 'sepiasearch.org';
 export const PT_SEARCH_HOSTS = [SEPIA] as const;
@@ -50,8 +51,25 @@ const MAX_DURATION_SECONDS = 7 * 24 * 60 * 60;
 /** Sepia's own sort for an order; best match sends none. */
 const PT_SORTS: Record<SearchOrder, string | null> = { relevance: null, popular: '-views', newest: '-publishedAt', oldest: 'publishedAt' };
 
+/**
+ * DATE and LENGTH as Sepia's own parameters (every PeerTube video has a date and a length, so asking loses no row). Not
+ * LICENCE: a video may name none, and those rows are kept. Not yet tried against the live index.
+ */
+const PT_LENGTHS: Record<DurPick, readonly (readonly [string, string])[]> = {
+  short: [['durationMax', '239']],
+  medium: [['durationMin', '240'], ['durationMax', '1200']],
+  long: [['durationMin', '1201']],
+};
+function ptAttributes({ dur, since, until }: Attributes): (readonly [string, string])[] {
+  return [
+    ...(since === undefined ? [] : [['startDate', `${firstDay(since)}T00:00:00.000Z`] as const]),
+    ...(until === undefined ? [] : [['endDate', `${lastDay(until)}T23:59:59.999Z`] as const]),
+    ...(dur === undefined ? [] : PT_LENGTHS[dur]),
+  ];
+}
+
 /** `lang` (M13, a LANGUAGE filter): Sepia's own `languageOneOf`, the language the uploader set. */
-export function sepiaSearchUrl(words: string, start: number, order: SearchOrder = 'relevance', lang?: string): string {
+export function sepiaSearchUrl(words: string, start: number, order: SearchOrder = 'relevance', lang?: string, attributes: Attributes = {}): string {
   const sort = PT_SORTS[order];
   return buildUrl(SEPIA, ['api', 'v1', 'search', 'videos'], [
     ['search', words],
@@ -60,6 +78,7 @@ export function sepiaSearchUrl(words: string, start: number, order: SearchOrder 
     ['nsfw', 'false'],
     ...(sort === null ? [] : [['sort', sort] as const]),
     ...(lang === undefined || !/^[a-z]{2,3}$/.test(lang) ? [] : [['languageOneOf', lang] as const]),
+    ...ptAttributes(attributes),
   ]);
 }
 
@@ -173,7 +192,7 @@ export const peertubeSearch: SearchProvider = {
   async search(words: string, page: ProviderPage | null, deps: SearchDeps): Promise<SearchPage> {
     const start = startOf(page);
     const [body, allowed] = await Promise.all([
-      safeFetchJson(sepiaSearchUrl(words, start, deps.order, deps.lang), { allowedHosts: PT_SEARCH_HOSTS, fetchImpl: deps.fetch }),
+      safeFetchJson(sepiaSearchUrl(words, start, deps.order, deps.lang, deps.attributes), { allowedHosts: PT_SEARCH_HOSTS, fetchImpl: deps.fetch }),
       allowedHosts(deps),
     ]);
     return parseSepia(body, start, allowed, (deps.now?.() ?? new Date()).toISOString());
