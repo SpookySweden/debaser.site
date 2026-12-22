@@ -292,6 +292,12 @@ for (const [word, features, k, p] of [['OMEGA, a gas world', OMEGA, 3, 2], ['OME
   const onPlanet = dots.every((i) => Math.hypot((i % W) - ringed.pickX[2], Math.floor(i / W) - ringed.pickY[2]) <= r + 2);
   const same = gate.every((v, i) => v === none[i]);
   ok(storms(ringed).rings.length > 0 && dots.length >= 12 && dots.length < 600 && onPlanet, `its rings are faint dots, only on the planet (${dots.length} cells, ${onPlanet ? 'all on it' : 'some off it'})`);
+  // Read on night side and bright cloud alike: each dot is a light cell with a dark one at its foot, far apart in light, whatever lay there (a few, seen edge-on, crowd each other).
+  const lum = (c) => ((c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11) / 255;
+  const pairs = storms(ringed).list.flatMap((one) => (storms(ringed).marked.get(one.name) ?? []).filter((_, n) => n % 2 === 0)).filter((i) => i % W < W - 1 && i + W + 1 < rings.length);
+  const reads = pairs.filter((i) => lum(rings[i]) > 0.8 && lum(rings[i + W + 1]) < 0.2).length;
+  const ground = pairs.map((i) => lum(none[i])).sort((a, b) => a - b);
+  ok(pairs.length >= 12 && reads >= pairs.length * 0.75, `each dot of a ring is light on dark, on ground from ${ground[0]?.toFixed(2)} to ${ground[ground.length - 1]?.toFixed(2)} bright (${reads} of ${pairs.length})`);
   ok(storms(off).tags.length === 0 && storms(off).rings.length === 0 && same, `the gate off: no ring and no name, the picture dot for dot the one with none (${gate.filter((v, i) => v !== none[i]).length} cells apart)`);
 }
 

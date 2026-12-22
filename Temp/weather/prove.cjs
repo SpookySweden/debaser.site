@@ -1,7 +1,6 @@
-// Builds copies and runs the storms checks: `node Temp/weather/prove.cjs <print|red|green>`.
+// Builds copies and runs the storms checks: `node Temp/weather/prove.cjs <print|green>`.
 //  print: compiles origin/main's code, prints the four STARFIELDPLUS picture prints (main's own).
-//  red:   HEAD's code (before this run's storms.ts fix) against the storms check; and a copy where plain STARFIELDPLUS is given
-//         the storms (`features.omega` -> true) against both storms and weather-time checks.
+//  (each line seen red: prove-lines.cjs beside it, which knows the split files)
 //  green: the working tree against both.
 const cp = require('node:child_process');
 const fs = require('node:fs');
@@ -32,17 +31,6 @@ if (mode === 'print') {
   archive('origin/main', path.join(work, 'main-src'));
   compile(path.join(work, 'main-src'), path.join(work, 'main-out'));
   check('check-starfield-storms.cjs', path.join(work, 'main-out'), { FROZEN_PRINT: '1' });
-} else if (mode === 'red') {
-  archive('HEAD', path.join(work, 'head-src'));
-  compile(path.join(work, 'head-src'), path.join(work, 'head-out'));
-  check('check-starfield-storms.cjs', path.join(work, 'head-out'));
-  compile(root, path.join(work, 'mut-out'));
-  const sim = path.join(work, 'mut-out/backdrops/starfieldplus/sim.js');
-  const text = fs.readFileSync(sim, 'utf8');
-  console.log('mutations:', (text.match(/features\.omega/g) ?? []).length);
-  fs.writeFileSync(sim, text.replace(/state\.features\.omega/g, 'true').replace(/\bfeatures\.omega\b/g, 'true'));
-  check('check-starfield-storms.cjs', path.join(work, 'mut-out'));
-  check('check-starfield-weather-time.cjs', path.join(work, 'mut-out'));
 } else {
   compile(root, path.join(work, 'tree-out'));
   check('check-starfield-storms.cjs', path.join(work, 'tree-out'));
