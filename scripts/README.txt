@@ -567,3 +567,9 @@ OWN WEB keeping a page OWN EYE showed (extension 0.8.2), on the LIVE database wi
 the site's own `keepFromOwnEye`; B and a signed-out visitor are refused its card, its words, its file and a search for its words, and B
 can't delete it; A removes it. It makes one card and one file and removes them; no SQL. Short, one session at a time, only when the
 keeping code or those tables' rules change (run once, 2026-11-28: 11 passed).
+
+life-year.cjs
+  One seeded village's year in words, from the minds in app/lib/life (LIFE-LAYER.md card 5): who lived there and why they
+  did what they did. `node scripts/life-year.cjs 88` prints village 88's year; `--out file.md` writes it, `--days 30` is
+  only its first 30 days. The same number is the same year. Two to four minutes. On no page of the site.
+  `scripts/life-checks/` holds nine of the paused game's own checks; Temp/check-life-core.cjs runs them.
