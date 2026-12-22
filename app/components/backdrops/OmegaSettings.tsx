@@ -356,7 +356,7 @@ function BarGroup({ label, children, className = '' }: { label: string; children
 
 /**
  * The top bar. (ONE LOOK, 2026-12-12: there is one default, so no look keys; DEFAULT, below, is it.)
- * MATCH THE SITE'S COLOURS: the `[ THEME ]` toggle, unchanged in what it does. YOUR SETTINGS: DEFAULT (what RESET was), SAVE and the
+ * MATCH THE SITE'S THEME: the `[ THEME ]` toggle, unchanged in what it does. YOUR SETTINGS: DEFAULT (what RESET was), SAVE and the
  * list of saved settings (OmegaSaved.tsx). SURPRISE ME: PARTY. TAKE CONTROL: SANDBOX and PHOTO.
  */
 function Bar({ panel, theme, watch, active }: { panel: OmegaPanel; theme: string; watch: Watch; active: readonly string[] }) {
@@ -370,16 +370,16 @@ function Bar({ panel, theme, watch, active }: { panel: OmegaPanel; theme: string
   const photo = def.actions.find((action) => action.id === 'photo');
   return (
     <div className="flex flex-wrap items-start gap-x-4 gap-y-1 border-b border-ink pb-2" data-omega-bar="">
-      <BarGroup label="MATCH THE SITE’S COLOURS">
+      <BarGroup label="MATCH THE SITE’S THEME">
         <span className="flex items-center gap-1.5" data-backdrop-theme={themeOn ? 'on' : 'off'} onMouseEnter={() => watch(bar('THEME', BAR_HELP.theme))} onFocus={() => watch(bar('THEME', BAR_HELP.theme))}>
           <button
             type="button"
             aria-pressed={themeOn}
-            title="THE BACKGROUND MATCHED TO THE SITE'S THEME: ITS COLOURS, LIGHT AND MOOD, FOLLOWING THE THEME WHEN IT CHANGES. OFF: YOUR OWN SETTINGS"
+            title="THE DARK BEHIND OMEGA TAKES THE SITE'S THEME, FOLLOWING IT WHEN IT CHANGES. OMEGA'S OWN COLOURS STAY TRUE. OFF: PLAIN BLACK"
             onClick={() => setApplyThemeToBackdrops(!themeOn)}
             className={themeOn ? KEY_ON : KEY}
             data-backdrop-knob={THEME_KEY}
-            {...explain(themeOn ? 'Turns THEME off for every background: they go back to their own settings.' : "Turns THEME on for every background: they take the site theme's colours, light and mood, and follow the theme when it changes.", 'The same switch as APPLY THEME TO BACKDROPS in PREFERENCES. DEFAULT, PARTY and the saved settings leave it as it is.')}
+            {...explain(themeOn ? 'Turns THEME off for every background: they go back to their own settings.' : "Turns THEME on for every background: they follow the site's theme. OMEGA takes its dark ground and keeps its own colours.", 'The same switch as APPLY THEME TO BACKDROPS in PREFERENCES. DEFAULT, PARTY and the saved settings leave it as it is.')}
           >
             [ THEME: {themeOn ? 'ON' : 'OFF'} ]
           </button>

@@ -26,7 +26,7 @@ export const newSeen = (): Seen => ({ r: 0, g: 0, b: 0, passR: 1, passG: 1, pass
 
 type Ink = readonly [number, number, number];
 /** A layer's inks, taken from a palette once. `suns`: from the coolest to the hottest (3,200 to 14,080 kelvin, by equal steps of the logarithm). */
-export type Eye = { layer: LayerId; hydrogen: Ink; oxygen: Ink; sulphur: Ink; suns: readonly Ink[]; scale: readonly Ink[] };
+export type Eye = { layer: LayerId; hydrogen: Ink; oxygen: Ink; sulphur: Ink; suns: readonly Ink[]; scale: readonly Ink[]; /** How much light dust loses in it, against green: red, green, blue. */ loss: readonly [number, number, number] };
 
 /** A dye, or two mixed half and half (`daffodil+tangerine`: gold). */
 const inkOf = (palette: Palette, name: string): Ink => {
@@ -55,7 +55,7 @@ export function eyeOf(layer: LayerId, palette: Palette): Eye {
   const known = of[layer];
   if (known !== undefined) return known;
   const d = LAYER_DYES[layer];
-  return (of[layer] = { layer, hydrogen: inkOf(palette, d.hydrogen), oxygen: inkOf(palette, d.oxygen), sulphur: inkOf(palette, d.sulphur), suns: inksOf(palette, d.suns), scale: inksOf(palette, d.scale) });
+  return (of[layer] = { layer, hydrogen: inkOf(palette, d.hydrogen), oxygen: inkOf(palette, d.oxygen), sulphur: inkOf(palette, d.sulphur), suns: inksOf(palette, d.suns), scale: inksOf(palette, d.scale), loss: LOSS[layer] });
 }
 
 const between: [number, number, number] = [0, 0, 0];
@@ -98,72 +98,120 @@ const LOSS: Readonly<Record<LayerId, readonly [number, number, number]>> = {
   weight: [0, 0, 0],
 };
 
-/** The light being added up (`see`, thousands of times a picture: nothing is made for it). */
-let red = 0;
-let green = 0;
-let blue = 0;
-function add(ink: readonly number[], much: number): void {
-  red += ink[0] * much;
-  green += ink[1] * much;
-  blue += ink[2] * much;
+/** The ink of the suns that light the dust, kept from the sample before: a whole cloud's are the same. */
+const byInk: { eye: Eye | null; by: number; ink: [number, number, number] } = { eye: null, by: -1, ink: [0, 0, 0] };
+function litInk(eye: Eye, by: number): readonly number[] {
+  if (byInk.eye !== eye || byInk.by !== by) {
+    const [r, g, b] = along(eye.suns, sunPlace(by * 1.5));
+    Object.assign(byInk, { eye, by });
+    byInk.ink[0] = r;
+    byInk.ink[1] = g;
+    byInk.ink[2] = b;
+  }
+  return byInk.ink;
 }
-/** What this layer sees of `stuff`, into `out`. */
+/**
+ * What this layer sees of `stuff`, into `out`. Asked for each of thousands of samples a picture: its sums are its own (a number kept outside a
+ * function is made anew at every change), and nothing is made for it.
+ */
 export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
   const { layer } = eye;
-  red = 0;
-  green = 0;
-  blue = 0;
+  let r = 0;
+  let g = 0;
+  let b = 0;
   if (layer === 'weight') {
     // The map: nothing where it is thinner than even; its colour runs with the logarithm of how thick.
     const thick = Math.log2(1 + Math.max(0, stuff.weight)) / 4;
-    if (thick > 0) add(along(eye.scale, thick), Math.min(1, 0.25 + thick));
+    if (thick > 0) {
+      const ink = along(eye.scale, thick);
+      const much = Math.min(1, 0.25 + thick);
+      r = ink[0] * much;
+      g = ink[1] * much;
+      b = ink[2] * much;
+    }
     out.passR = 1;
     out.passG = 1;
     out.passB = 1;
-    out.r = red;
-    out.g = green;
-    out.b = blue;
+    out.r = r;
+    out.g = g;
+    out.b = b;
     return out;
   }
-  const { dust, glow, hard, lit } = stuff;
-  const loss = LOSS[layer];
-  out.passR = through(dust, loss[0]);
-  out.passG = through(dust, loss[1]);
-  out.passB = through(dust, loss[2]);
-  if (stuff.shine > 0) add(along(eye.suns, sunPlace(stuff.kelvin)), stuff.shine * sunShare(layer, stuff.kelvin) * warmEnough(layer, stuff.kelvin));
+  const { dust, glow, hard, lit, shine } = stuff;
+  let passB = 1;
+  if (dust > 0) {
+    const loss = eye.loss;
+    passB = through(dust, loss[2]);
+    out.passR = through(dust, loss[0]);
+    out.passG = through(dust, loss[1]);
+  } else {
+    out.passR = 1;
+    out.passG = 1;
+  }
+  out.passB = passB;
+  if (shine > 0) {
+    const ink = along(eye.suns, sunPlace(stuff.kelvin));
+    const much = shine * sunShare(layer, stuff.kelvin) * warmEnough(layer, stuff.kelvin);
+    r += ink[0] * much;
+    g += ink[1] * much;
+    b += ink[2] * much;
+  }
   if (glow > 0) {
+    const { hydrogen, oxygen, sulphur } = eye;
+    let ofH = 0;
+    let ofO = 0;
     if (layer === 'natural') {
       // Hydrogen's deep red, lifted toward coral by the paler lines beside it. Where the light is hardest oxygen's green outshines it: 1.3
       // times in Orion, near 5 in a planetary nebula's middle (measured: `DESIGN.md` 2 and 3; the figures here are NEBULAE's).
-      const left = 1 - 0.8 * hard * hard;
-      add(eye.hydrogen, glow * 0.78 * left);
-      add(eye.suns[0], glow * 0.2 * left);
+      const left = glow * (1 - 0.8 * hard * hard);
+      const coral = eye.suns[0];
+      r += coral[0] * 0.2 * left;
+      g += coral[1] * 0.2 * left;
+      b += coral[2] * 0.2 * left;
+      ofH = 0.78 * left;
       // (Its dye leans to blue: hydrogen's own blue line comes with it.)
-      add(eye.oxygen, glow * 1.05 * hard * hard);
+      ofO = glow * 1.05 * hard * hard;
     } else if (layer === 'gases') {
-      const skin = Math.max(0, 1 - hard / 0.45);
-      add(eye.sulphur, glow * skin);
-      add(eye.hydrogen, glow * Math.max(0, 1 - Math.abs(hard - 0.4) / (hard > 0.4 ? 0.28 : 0.4)));
-      add(eye.oxygen, glow * Math.min(1, Math.max(0, (hard - 0.4) / 0.4)));
-    } else add(eye.hydrogen, glow * 0.34 * (0.4 + hard));
+      const skin = glow * Math.max(0, 1 - hard / 0.45);
+      r += sulphur[0] * skin;
+      g += sulphur[1] * skin;
+      b += sulphur[2] * skin;
+      ofH = glow * Math.max(0, 1 - Math.abs(hard - 0.4) / (hard > 0.4 ? 0.28 : 0.4));
+      ofO = glow * Math.min(1, Math.max(0, (hard - 0.4) / 0.4));
+    } else ofH = glow * 0.34 * (0.4 + hard);
+    r += hydrogen[0] * ofH + oxygen[0] * ofO;
+    g += hydrogen[1] * ofH + oxygen[1] * ofO;
+    b += hydrogen[2] * ofH + oxygen[2] * ofO;
   }
   if (lit > 0 && dust > 0) {
     // Starlight on dust. Its brightness on a stretched scale: a real range of a hundred thousand has to fit in one picture (and a little steeper than that, or a wall in shadow would be half as bright as one in full light).
-    const falls = Math.min(1, Math.log10(1 + lit) / 4);
-    if (layer === 'natural') add(along(eye.suns, sunPlace(stuff.by * 1.5)), 0.5 * falls ** 1.5 * (1 - out.passB) * through(dust, 0.3));
-    else if (layer === 'heat') {
+    if (layer === 'natural') {
+      const falls = Math.min(1, Math.log(1 + lit) * PER_FALL);
+      const much = 0.5 * falls * Math.sqrt(falls) * (1 - passB) * through(dust, 0.3);
+      const ink = litInk(eye, stuff.by);
+      r += ink[0] * much;
+      g += ink[1] * much;
+      b += ink[2] * much;
+    } else if (layer === 'heat') {
       // Its own glow: cool dust deep red, warm dust pale; none to speak of below about 25 kelvin.
-      const warm = dustKelvin(lit);
-      const k = Math.min(1, Math.max(0, (warm - 20) / 85));
-      if (k > 0) add(along(eye.scale, k), (0.22 + 0.62 * k) * (1 - through(dust, 0.45)));
+      const k = Math.min(1, Math.max(0, (dustKelvin(lit) - 20) / 85));
+      if (k > 0) {
+        const much = (0.22 + 0.62 * k) * (1 - through(dust, 0.45));
+        const ink = along(eye.scale, k);
+        r += ink[0] * much;
+        g += ink[1] * much;
+        b += ink[2] * much;
+      }
     }
   }
-  out.r = red;
-  out.g = green;
-  out.b = blue;
+  out.r = r;
+  out.g = g;
+  out.b = b;
   return out;
 }
 
+/** A logarithm to the base ten, over four: a range of ten thousand from dark to full. */
+const PER_FALL = 1 / (4 * Math.LN10);
 const skyStuff = nothing();
 /** What this layer sees of the empty sky itself, into `out`: laid down first, behind everything. WEIGHT sees none: an even sheet leaves no mark. */
 export function seeSky(sky: SkyLight, eye: Eye, out: Seen): Seen {

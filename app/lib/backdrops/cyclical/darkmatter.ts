@@ -385,6 +385,8 @@ const OWNS = new WeakMap<object, { far: Far; threads: Threads; sparks: Spark[]; 
  */
 const SETTLES = { by: 0.25, jump: 0.5 };
 const settle = (was: number, aim: number): number => (Math.abs(aim - was) < 0.002 ? aim : was + (aim - was) * SETTLES.by);
+/** How much of the light behind the web a universe's last picture showed (0 to 1): the far galaxies bent round it (`darkweb.ts`) come and go with it. */
+export const behindLight = (cycle: Cycle): number => (DARK.look === 'goo' ? 0 : Math.max(0, OWNS.get(cycle)?.light ?? 0));
 /** How lined up a vault's glimpse is, 0 to 1. */
 function linedUp(off: number): number {
   return 1 - ease((Math.abs(off) - GLIMPSE.held) / GLIMPSE.pale);
