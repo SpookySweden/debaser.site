@@ -20,6 +20,7 @@ import { CHART } from './chart';
 import { chartedCount, sunWords, systemChart } from './chart-words';
 import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
+import { drawHomeShow, homeShowOf, showReadings, takeShow, withLife, type ShowAsk } from './home-show-sky';
 import { bodiesOf } from '../starfieldplus/layers';
 import { worldBasics } from '../starfieldplus/terrain/planet';
 import type { WorldFacts } from '../../life/where';
@@ -42,7 +43,7 @@ import { OMEGA_ATLAS } from './omega-atlas';
 import { drawGoBracket, drawMapMarks, forgetVisited, markVisited, setHomeName } from './map-marks';
 import { goIn, goingIn, wheelMeansGo } from './click-go';
 import { phaseLayer } from './phase-layer';
-import { heartShareAt, spreadAt } from './cosmology';
+import { heartShareAt, spreadAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
 import { cycleMs, easedShare, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, slowShare, speedNow, worldSince, worldUntil, type SimClock } from './sandbox';
@@ -1143,6 +1144,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   if (state.home && state.seed === HOME_SEED) drawHomeLabel(pixels, palette, env.w, env.h, homeOnScreen(galaxy, state.home, env), state.home.name, state.home.colour, scaleOf(state));
   // Card 1b-2: the guide that only leans: the worlds that will green breathe, and the world under the hand draws its orbit.
   if (state.seed === HOME_SEED) drawHomeGuide(state, galaxy, pixels, palette, env);
+  // HOME's LIFE and ENTROPY keys (`home-show-sky.ts`).
+  if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') drawHomeShow(state, showAsk(state, galaxy, gv, values), scaleOf(state), (k, p) => planetOnScreen(galaxy, k, p, env), pixels, palette, env.w, env.h, env.ground ?? 0);
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   roomWatch(state, galaxy);
 }
@@ -1325,6 +1328,8 @@ function letHeldGo(state: OmegaState): void {
 }
 
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
+  // What HOME's keys show, told by the page on a timer: never a touch.
+  if (takeShow(state, action)) return;
   // HOME's drift: a key or the wheel is a touch (the home and SANDBOX's clock, told by the page on a timer, are not).
   if (state.drift !== undefined && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.drift.alone = 0;
   // Push 7: a scene asked for, or put back.
@@ -1614,6 +1619,7 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     out.push(...chartReadings(state.seed, galaxy, structure, shown));
     // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
     if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
+    if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') out.push(...showReadings(state, showAsk(state, galaxy, galaxyValues(state, values), values)));
   }
   // GALAXY-LIFE GL1: where this galaxy stands on the web now (`surroundings.ts`, by its patch: the same at every DETAIL).
   if (state.dot >= 0) {
@@ -1723,7 +1729,8 @@ function driftStep(state: OmegaState, galaxy: StarState, env: EngineEnv): Visit 
 function drawHomeGuide(state: OmegaState, galaxy: StarState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   if (scaleOf(state) < LABEL_FROM_SCALE) return;
   const { breathing } = homeWorlds(galaxy);
-  const light = breathAt(CYCLICAL_CLOCK.now(), env.still === true);
+  // (LIFE and ENTROPY ring the worlds with their own dots: two rings on one world would say two things.)
+  const light = homeShowOf(state) === 'off' ? breathAt(CYCLICAL_CLOCK.now(), env.still === true) : null;
   // The visited system's own worlds only: rings round far systems' dots are clutter, and drawn over the near world.
   const visiting = galaxy.visit?.system ?? -1;
   if (light !== null && visiting >= 0) {
@@ -1750,6 +1757,12 @@ function drawHomeGuide(state: OmegaState, galaxy: StarState, pixels: Uint32Array
     if (where.depth >= NEAR_PLANE) cells.push({ x: where.sx, y: where.sy });
   }
   drawOrbitDots(pixels, palette, env.w, env.h, cells);
+}
+
+/** What HOME's LIFE and ENTROPY keys ask about: its worlds, the suns out (`gv`'s SYSTEMS), and the moment the TIMELINE's clock shows, whichever cycle that is in. */
+function showAsk(state: OmegaState, galaxy: StarState, gv: Values, values: Values): ShowAsk {
+  const years = yearsAt(cycleAt(momentOf(state.cosmos), minutesOf(values), state.cosmos.offset).f);
+  return { galaxy, worlds: homeWorlds(galaxy).worlds, count: typeof gv.systems === 'number' ? Math.round(gv.systems) : galaxy.systems.length, home: state.home ? homeKey(state.home.system, state.home.planet) : -1, years };
 }
 
 /** HOME ARRIVAL (card 1b-2): the hover line's words about one of HOME's planets (a giant's or an anomaly's: it has no ground). */
@@ -2160,7 +2173,9 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   probe: (state, x, y, values, env) => {
     if (state.rung === 'cosmos') return cyclicalEngine.probe?.(state.cosmos, x, y, values, env) ?? null;
-    return state.rung === 'galaxy' && state.galaxy !== null ? probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED) : null;
+    if (state.rung !== 'galaxy' || state.galaxy === null) return null;
+    const words = probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED);
+    return state.seed === HOME_SEED && homeShowOf(state) !== 'off' ? withLife(state, showAsk(state, state.galaxy, galaxyValues(state, values), values), bodyUnder(state.galaxy, x, y), words) : words;
   },
   meters: (state, values, env): Reading[] => {
     const cosmos = cyclicalEngine.meters?.(state.cosmos, values, env) ?? [];

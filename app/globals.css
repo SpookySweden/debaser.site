@@ -645,6 +645,15 @@ html[data-sandbox] .home-arrival {
   background: var(--color-sun);
 }
 
+/* LIFE's counts, in the colours of the sky's own lights (home-show-sky.ts's LIGHTS), so the words are their key. */
+.home-green {
+  color: var(--dye-emerald);
+}
+
+.home-stirring {
+  color: var(--dye-light-blue);
+}
+
 .home-name-input {
   width: 100%;
   padding: var(--spacing);
