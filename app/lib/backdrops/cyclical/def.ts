@@ -53,7 +53,7 @@ const OWN: BackdropDef = {
       key: 'minutes',
       tab: 'cycle',
       label: 'CYCLE',
-      tip: 'HOW LONG ONE WHOLE CYCLE TAKES, FROM THE OPEN MOMENT TO THE ZOOM INTO THE NEXT. ON THE REAL CLOCK, THE SAME FOR EVERYONE',
+      tip: 'HOW LONG ONE WHOLE CYCLE TAKES, FROM THE VAULTS OPENING TO THE ZOOM INTO THE NEXT. ON THE REAL CLOCK, THE SAME FOR EVERYONE',
       min: CYCLE_MINUTES.least,
       max: CYCLE_MINUTES.most,
       step: 5,

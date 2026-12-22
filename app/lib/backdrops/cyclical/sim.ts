@@ -12,10 +12,10 @@ import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
-import { heartBornOf, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
+import { actAt, heartBornOf, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
 import { advance, CYCLICAL_SEED, H, hash, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
@@ -2804,8 +2804,8 @@ export function sunsOf(mass: number): string {
 /**
  * The hover label's words for what is under a cell (SPEC-starfield-3, "the hover label"), or null where there is nothing to
  * name: a black hole (`BLACK HOLE · 3.1 MILLION SUNS · SWALLOWING`; yours: `BLACK HOLE · YOURS · ...`), else a knot of the web
- * (`KNOT 41 · FRICTION · 12 SUNS BURNING`). A knot is the matter one primordial hole will swallow, gathered round it (B5), so it
- * is numbered by that hole. While the universe is drawn small (the zoom at the turn, the spreading after it), the phase alone.
+ * (`KNOT 41 · FRICTION · 12 GALAXIES ALIGHT`). A knot is the matter one primordial hole will swallow, gathered round it (B5), so it
+ * is numbered by that hole. While the universe is drawn small (the zoom at the turn, the spreading after it), the act alone.
  */
 export const KNOT = { reach: 5, dense: 2, least: 3, burning: 0.1, near: 0.01 };
 
@@ -2947,8 +2947,9 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   if (panesShown(state) !== 1) return null;
   const rails = state.rails;
   const cycle = state.cycle;
-  const phase = phaseAt(rails.f);
-  if (scaleAt(rails.f) < 1) return phase.word;
+  // The act by the corner's own name for it (`cosmology.ts`), never another.
+  const act = actAt(rails.f).name;
+  if (scaleAt(rails.f) < 1) return act;
   const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
   const at = cellToUniverse(view, x, y);
   const real = CYCLICAL_CLOCK.now();
@@ -3030,10 +3031,10 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   for (const [h, count] of owners) if (count > most) [owner, most] = [h, count];
   let burning = 0;
   for (let i = 0; i < cycle.matter.n; i += 1) if (cycle.owner[i] === owner && rails.matterIn[i] !== 1 && rails.friction[i] >= KNOT.burning) burning += 1;
-  // (Knots light one after another, so one still dark after the first suns has not gone out.)
+  // (Each dot is a galaxy. Knots light one after another, so one still dark after the first suns has not gone out.)
   const lit = cycle.owner.some((h, i) => h === owner && cycle.ignite[i] <= rails.t);
-  const suns = burning > 0 ? `${burning} ${burning === 1 ? 'SUN' : 'SUNS'} BURNING` : lit ? 'ALL SUNS SPENT' : 'NO SUNS YET';
-  return `KNOT ${owner + 1} · ${phase.word} · ${suns}`;
+  const alight = burning > 0 ? `${burning} ${burning === 1 ? 'GALAXY' : 'GALAXIES'} ALIGHT` : lit ? 'NO GALAXIES ALIGHT ANY MORE' : 'NO GALAXIES ALIGHT YET';
+  return `KNOT ${owner + 1} · ${act} · ${alight}`;
 }
 
 /**

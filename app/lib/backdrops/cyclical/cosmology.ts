@@ -3,7 +3,8 @@
  * "follow the cosmology i layed out in how exactly they function", and to the box: "Slow opening", "Your diagram's").
  *
  * THE ACTS: the cycle cut by what happens in it, his five phases among OMEGA's own. `cycle.ts`'s `PHASES` are not these and are
- * not touched (other code reads their ids).
+ * not touched (other code reads their ids); their words are on no screen (2026-12-22): every line that names a moment, the corner's, the
+ * strip's, HOME's and the hover's, takes it from `actAt`.
  * THE CLOCK: the universe's age starts at 0 with the flight out (f 0), races to its first year as the flight ends, runs slow
  * through the rest of the opening and lets go at dawn. From 0 to the first sun (f 0.25) it covers the first 100 million years; from there on it is OMEGA's own, a cycle's worth of `YEARS_PER_CYCLE`, so every
  * "years in" a sun or galaxy reads (`fate.ts`, all at or after `IGNITE.from` 0.25) is as it was. It stops at POINT B.
@@ -44,7 +45,7 @@ export function spreadAt(f: number): number {
   return Math.round(widthAt(f) * SPREAD.step) / SPREAD.step;
 }
 
-export type ActId = 'bounce' | 'infant' | 'dispersal' | 'dark-ages' | 'phase-lock' | 'dawn' | 'event-horizon' | 'point-b' | 'shrink' | 'pinch';
+export type ActId = 'bounce' | 'infant' | 'dispersal' | 'dark-ages' | 'phase-lock' | 'dawn' | 'friction' | 'event-horizon' | 'point-b' | 'shrink' | 'pinch';
 /** `line`: what is said as it begins (C2 shows it). */
 export type Act = { id: ActId; from: number; name: string; line: string };
 
@@ -56,6 +57,8 @@ export const ACTS: readonly Act[] = [
   { id: 'dark-ages', from: 0.08, name: 'THE DARK AGES', line: "THE DARK AGES: GAS FALLS INTO THE GOO'S OLD GROOVES" },
   { id: 'phase-lock', from: 0.2, name: 'THE SEED', line: 'THE SEED: THE WEB GROWS ALONG THE OLD ONE' },
   { id: 'dawn', from: 0.25, name: 'COSMIC DAWN', line: 'COSMIC DAWN: THE FIRST SUNS LIGHT. FRICTION BEGINS' },
+  // The long middle (2026-12-22; its name and line are a proposal, Luke's to choose): until then COSMIC DAWN ran to 35 billion years. From 1.1 billion, about where the real one ended.
+  { id: 'friction', from: 0.26, name: 'FRICTION', line: 'FRICTION: POTENTIAL BURNS AWAY AS LIGHT' },
   { id: 'event-horizon', from: 0.6, name: 'EVENT HORIZON', line: 'EVENT HORIZON: THE HOLES WRITE IT ALL DOWN' },
   { id: 'point-b', from: 0.85, name: 'POINT B', line: 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS' },
   { id: 'shrink', from: 0.92, name: 'THAT IS THIS AND THIS IS THAT', line: 'THAT IS THIS AND THIS IS THAT: EVERYTHING DRAWS INTO ONE' },
