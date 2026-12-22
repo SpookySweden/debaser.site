@@ -14,10 +14,11 @@ import { fieldFor, type Field } from '../../cyclical/field';
 import { standInGas } from '../../cyclical/gas-there';
 import { allOf, type DealSun, type Standing } from '../../cyclical/nebula-deal';
 import type { SunLife } from '../../cyclical/sun-lives';
+import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
 import { grainTable } from './march';
-import { finish, lightVolume, type Volume } from './volume';
+import { finish, lightVolume, type NebulaKind, type Volume } from './volume';
 import { paint, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
@@ -41,6 +42,13 @@ const PIECE = 12;
 type Kept = { block: Volume; bytes: number; lit: string };
 
 /**
+ * The kinds as this file writes them. A word that came by message is a copy, and V8 (Node 22.24, 2026-12-22) can get `kind === 'spiral'` wrong for a copy
+ * in code it has made fast: a spiral's gas was asked as a dwarf's, and the deal failed. So a kind is looked up here before anything is asked with it.
+ */
+const KINDS = new Map<string, Kind | NebulaKind>((['dwarf', 'spiral', 'giant', 'birth', 'dark', 'reflection', 'planetary', 'remnant'] as const).map((word) => [word, word]));
+const ownWord = <T extends Kind | NebulaKind>(word: T): T => (KINDS.get(word) as T | undefined) ?? word;
+
+/**
  * The helper's hand: `take` a message, `more` (is there making left?) and `on` with it for a while. `say` posts an answer.
  */
 export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => void, now: () => number): { take(msg: ToHelper): void; more(): boolean; goOn(): void } {
@@ -60,7 +68,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
     }
     return made;
   };
-  const making = (b: Block): Generator<void, Volume, void> => makeNebula({ ...b.making, side: b.side });
+  const making = (b: Block): Generator<void, Volume, void> => makeNebula({ ...b.making, kind: ownWord(b.making.kind), side: b.side });
   /** Goes on with the making for so long (ms). */
   const goOn = (ms: number): void => {
     const job = line[0];
@@ -95,7 +103,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
       if (msg.type === 'deal') {
         const { field, suns, from, to, lives: each, seed } = msg.galaxy;
         const lives = { from, to, of: (k: number) => each[k] };
-        say({ type: 'dealt', id: msg.id, all: allOf(suns, standInGas(fieldFor(field.kind, field.seed, field.radius, field.stage), lives, suns.length), seed, lives) }, []);
+        say({ type: 'dealt', id: msg.id, all: allOf(suns, standInGas(fieldFor(ownWord(field.kind), field.seed, field.radius, field.stage), lives, suns.length), seed, lives) }, []);
         return;
       }
       grainTable();
