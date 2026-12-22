@@ -242,7 +242,7 @@ for (const [f, o] of Object.entries(out)) {
   t += parts.join('\n');
   if (o.conductor) { const i = t.indexOf('export const starfieldplusEngine'); const at = t.lastIndexOf('\n\n', i); t = t.slice(0, at) + '\n\n' + o.conductor + t.slice(at); }
   for (const c of o.chunks) t += '\n\n' + c;
-  result[f] = t.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
+  result[f] = t.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
 }
 module.exports = { result };
 if (require.main === module) {
