@@ -237,10 +237,16 @@ if (process.argv.includes('--prove')) {
   const inside = at.filter((f) => f > 0.05 && f < to).length;
   console.log(`cycle ${N}: ${same} pictures outside the soup the same cell for cell, ${bad} not; ${differ} of ${inside} inside it differ`);
   // The same moment drawn on a page opened just then.
-  const moment = 0.0625;
-  const late = start(true);
-  const [a, b] = [on.frame(moment), late.frame(moment)];
-  const odd = a.filter((v, i) => v !== b[i]).length;
-  console.log(`a page opened at 3:45 against one that ran there: ${odd} cells differ`);
+  let odd = 0;
+  const ran = start(true);
+  const moments = [0.0525, 0.056, 0.0625, 0.0655, 0.069, 0.073, 0.0765, 0.0805];
+  for (let f = 0.045, n = 0; n < moments.length; f += 1 / 3600) {
+    if (f < moments[n]) { ran.frame(f); continue; }
+    const [a, b] = [ran.frame(moments[n]), start(true).frame(moments[n])];
+    const cells = a.filter((v, i) => v !== b[i]).length;
+    console.log(`a page opened at ${(moments[n] * 60).toFixed(2)} min against one that ran there: ${cells} cells differ`);
+    odd += cells;
+    n += 1;
+  }
   if (bad > 0 || differ < inside * 0.98 || odd > 0) process.exitCode = 1;
 }

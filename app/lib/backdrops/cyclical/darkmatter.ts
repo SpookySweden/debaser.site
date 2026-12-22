@@ -461,8 +461,7 @@ function soupFor(cycle: Cycle & HolePlaces, f: number, palette: Palette): Return
 export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, groundGiven: number, clock: number, still: boolean, sparkInk: (dot: number) => number): void {
   drawWeb(pixels, w, h, view, cycle, rails, palette, groundGiven, clock, still, sparkInk);
   const soup = DARK.look === 'goo' || rails.f <= SOUP.from ? null : soupFor(cycle, rails.f, palette);
-  const from = SOUP_FROM.get(cycle);
-  if (soup !== null && from !== undefined) drawSoup(pixels, w, h, view, soup, from, rails.f, palette, groundGiven === 0 ? BLACK : groundGiven);
+  if (soup !== null) drawSoup(pixels, w, h, view, soup, rails.f, palette, groundGiven === 0 ? BLACK : groundGiven);
 }
 
 /** How near a galaxy the far light may come: two cells, or at the widest view never right beside one, where the galaxies are a cell each and everywhere. */
