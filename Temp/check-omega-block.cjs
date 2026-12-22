@@ -378,6 +378,8 @@ part('more', () => {
     const mean = shown.reduce((sum, p) => sum + ((p >>> 8) & 255), 0) / shown.length;
     ok(most < 215 && mean < 120, `and it is not white (the brightest cell ${most}, the mean ${mean.toFixed(0)} of 255)`);
   }
+  const said = [1, 1.4, 1.6, 4.8, 11.8, 12].map((cuts) => blockLines({ ...run.says(), view: 'cut', cuts })[1].replace(' LET IN', ''));
+  ok(said.join() === '1 CUT OF 12,1 CUT OF 12,2 CUTS OF 12,5 CUTS OF 12,11 CUTS OF 12,ALL 12 CUTS', `the words count whole cuts (${said.join(', ')})`);
   Object.assign(run.b, { angle: 0, cuts: 1, off: 0 });
   run.act(BLOCK.more);
   run.step(420, 0);
