@@ -255,9 +255,9 @@ function drawWoven(pixels: Uint32Array, w: number, h: number, view: LayerView, l
  * lattice, so the square between four neighbours is a patch of one sheet; as the web gathers, each patch is stretched thin across
  * a void or folded down to a line. Each is laid down whole, with the same weight however it is stretched, so what is thick
  * is where the sheet has folded on itself: threads that fork and thin to hairs, and hairs across the voids, none of them drawn by hand.
- * The colour is how thick it is and nothing else. `fine`: samples a cell of a patch's side. `thin`, `full`: the thicknesses the scale runs between (doublings against even). `calm`: how much of its colour it keeps. `crisp`: how far a hair is picked out from what lies about it. `faint`: a patch thinner than this is left out, and one a little over it is on its way.
+ * The colour is how thick it is and nothing else. `fine`: samples a cell of a patch's side. `thin`, `full`: the thicknesses the scale runs between (doublings against even). `natural`: its strength in the natural view, the one number for how strongly it is coloured (1: all of its colour, for a view of the mass alone). `crisp`: how far a hair is picked out from what lies about it. `faint`: a patch thinner than this is left out, and one a little over it is on its way.
  */
-export const MAP = { fine: 1.15, thin: -1, full: 6, calm: 0.68, crisp: 0.9, faint: 0.13 };
+export const MAP = { fine: 1.15, thin: -1, full: 6, natural: 0.68, crisp: 0.9, faint: 0.13 };
 const MAP_TONES = 24;
 let sheet = new Float32Array(0);
 let about = new Float32Array(0);
@@ -283,9 +283,9 @@ function boxed(a: Float32Array, out: Float32Array, tmp: Float32Array, w: number,
     }
   }
 }
-let mapInks: { palette: Palette | null; ground: number; inks: Uint32Array } = { palette: null, ground: -1, inks: new Uint32Array(0) };
-function mapInksOf(palette: Palette, ground: number): Uint32Array {
-  if (mapInks.palette === palette && mapInks.ground === ground) return mapInks.inks;
+let mapInks: { palette: Palette | null; ground: number; strength: number; inks: Uint32Array } = { palette: null, ground: -1, strength: -1, inks: new Uint32Array(0) };
+function mapInksOf(palette: Palette, ground: number, strength: number): Uint32Array {
+  if (mapInks.palette === palette && mapInks.ground === ground && mapInks.strength === strength) return mapInks.inks;
   const violet = mix(dye(palette, 'royal-blue'), dye(palette, 'orchid'), 0.55);
   const stops: [number, number, number][] = [[0, violet, 0], [0.3, violet, 0.3], [0.52, dye(palette, 'orchid'), 0.5], [0.72, dye(palette, 'salmon'), 0.66], [0.88, dye(palette, 'tangerine'), 0.8], [1, mix(dye(palette, 'tangerine'), dye(palette, 'daffodil'), 0.55), 0.95]];
   const inks = Uint32Array.from({ length: MAP_TONES }, (_, t) => {
@@ -294,12 +294,16 @@ function mapInksOf(palette: Palette, ground: number): Uint32Array {
     while (k < stops.length - 2 && u > stops[k + 1][0]) k += 1;
     const [a, b] = [stops[k], stops[k + 1]];
     const v = (u - a[0]) / (b[0] - a[0]);
-    return mix(ground, mix(a[1], b[1], v), (a[2] + (b[2] - a[2]) * v) * MAP.calm);
+    return mix(ground, mix(a[1], b[1], v), (a[2] + (b[2] - a[2]) * v) * strength);
   });
-  mapInks = { palette, ground, inks };
+  mapInks = { palette, ground, strength, inks };
   return inks;
 }
-function drawMap(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState, palette: Palette, ground: number, share: number): void {
+/**
+ * How thick the web is at every cell of a view, 0 to 1 along the map's scale (under 0: too thin to show): the thing itself, with no
+ * colour. Whatever shows the web in its own way (another view of the same sky) starts from this. The buffer is lent until the next call.
+ */
+export function thicknessOf(w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState): Float32Array {
   const { cols, rows } = cycle.goo;
   const { gooX, gooY, gooIn } = rails;
   if (sheet.length !== w * h) sheet = new Float32Array(w * h);
@@ -367,18 +371,24 @@ function drawMap(pixels: Uint32Array, w: number, h: number, view: LayerView, cyc
       }
     }
   }
-  const inks = mapInksOf(palette, ground);
-  const [dx0, dy0] = pinned(view);
   // In doublings; and the same run together over a few cells, to pick each hair out from.
   if (about.length !== w * h) [about, work] = [new Float32Array(w * h), new Float32Array(w * h)];
   for (let i = 0; i < sheet.length; i += 1) sheet[i] = sheet[i] <= 0.02 ? -5.6 : Math.log2(sheet[i]);
   boxed(sheet, about, work, w, h, 4);
   const span = MAP.full - MAP.thin;
+  for (let i = 0; i < sheet.length; i += 1) sheet[i] = (sheet[i] + MAP.crisp * (sheet[i] - about[i]) - MAP.thin) / span;
+  return sheet;
+}
+
+/** The map, coloured: `share` of its thickness shown (as it thins with the zoom, or lies under the clay), at `strength`. */
+function drawMap(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState, palette: Palette, ground: number, share: number, strength: number): void {
+  const thick = thicknessOf(w, h, view, cycle, rails);
+  const inks = mapInksOf(palette, ground, strength);
+  const [dx0, dy0] = pinned(view);
   for (let y = 0, i = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1, i += 1) {
       if (pixels[i] !== 0 && pixels[i] !== ground) continue;
-      const t = ((sheet[i] + MAP.crisp * (sheet[i] - about[i]) - MAP.thin) / span) * share;
-      const n = Math.floor(t * MAP_TONES + (BAYER4[(((y + dy0) & 3) << 2) | ((x + dx0) & 3)] + 0.5) / 16 - 0.5);
+      const n = Math.floor(thick[i] * share * MAP_TONES + (BAYER4[(((y + dy0) & 3) << 2) | ((x + dx0) & 3)] + 0.5) / 16 - 0.5);
       if (n > 0) pixels[i] = inks[n >= MAP_TONES ? MAP_TONES - 1 : n];
     }
   }
@@ -463,13 +473,13 @@ function drawFalls(pixels: Uint32Array, w: number, h: number, view: LayerView, l
 /** How much gas is falling onto the web: from when the old light has gone until the first suns have lit. */
 export const fallsAt = (f: number): number => ease((f - 0.07) / 0.02) * (1 - ease((f - 0.25) / 0.05));
 
-/** The web, behind all that is lit. `there`: how much of it this zoom shows (0 to 1). `clock`: ms, for the strands' gaps and the gas (it stands while SANDBOX is paused). `still`: reduced motion. `bare`: only where nothing at all is lit (the opening's own picture is never touched). */
-export function drawWeb(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState, palette: Palette, ground: number, there: number, clock: number, still: boolean, bare = false): void {
+/** The web, behind all that is lit. `there`: how much of it this zoom shows (0 to 1). `clock`: ms, for the strands' gaps and the gas (it stands while SANDBOX is paused). `still`: reduced motion. `bare`: only where nothing at all is lit (the opening's own picture is never touched). `strength`: the map's one number. */
+export function drawWeb(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState, palette: Palette, ground: number, there: number, clock: number, still: boolean, bare = false, strength = MAP.natural): void {
   if (there <= 0) return;
   const layer = layerOf(cycle, rails);
   const solid = solidAt(rails.f) * there;
   if (solid > 0) drawBody(pixels, w, h, view, layer, palette, ground, solid, bare);
-  if (WEB.look === 'map') drawMap(pixels, w, h, view, cycle, rails, palette, ground, there * (1 - 0.45 * solid));
+  if (WEB.look === 'map') drawMap(pixels, w, h, view, cycle, rails, palette, ground, there * (1 - 0.45 * solid), strength);
   // The strands never go: among the clay a few are left, the thin links between its pieces.
   else drawWoven(pixels, w, h, view, layer, cycle, rails, palette, ground, there * (1 - 0.6 * solid), still ? 0 : clock);
   const falls = fallsAt(rails.f) * there;
