@@ -28,7 +28,7 @@ export const AWAY = {
   heart: 0.15,
   /** ...but never over fewer rolls than this. */
   least: 10,
-  /** The most of its way it goes in one picture (nothing then grows or shrinks by more than about a seventh from one to the next). */
+  /** The most of its way it goes in one step of the sky's clock, a sixtieth of a second (nothing then grows or shrinks by more than about a seventh from one to the next); a slow machine's picture is up to three. */
   pace: 1 / 50,
 };
 
@@ -51,20 +51,14 @@ export function awayAlong(far: number, arrival: number, heart: number): number {
 export const awayBy = (along: number, off: number): number => (along <= 0 ? 1 : Math.max(1, Math.min(AWAY.most, AWAY.near * (off / AWAY.at) ** AWAY.grows)) ** along);
 
 /** What this picture is drawn with: how far along (0 to 1). Set once a picture, before anything far is drawn. */
-export const farNow = { along: 0, /** ...and how near each star is by the same reckoning, and the nearest: whose glow is "your own sun's" (`ownSun`). */ each: new Float32Array(0), nearest: 0, /** ...and where the star you are at is (between two on the way from one to the next). */ place: { x: 0, y: 0, z: 0 } };
+export const farNow = { along: 0, /** ...and how near each star is by the same reckoning, and the nearest: whose glow is "your own sun's" (`ownSun`). */ each: new Float32Array(0), nearest: 0 };
 /**
- * How many times farther off than it is a hole is drawn. Reckoned from the star you are at, not from the camera: so it is one size in all of a system, from
- * its whole view down to a world's ground (by the camera it went with the cube of how far back you stood: twice as wide from the star's view as from its
- * world). And by the size it was born with (`born`): an old galaxy's hole has grown to 2.5 times that, and out in the galaxy it is drawn so, but in a night
- * sky it stays a small thing far off, no larger than from the same star when it was young.
+ * How many times farther off than it is a hole is drawn: by its distance, and by the size it was born with (`born`). An old galaxy's hole has grown to 2.5
+ * times that, and out in the galaxy it is drawn so; in a night sky it stays a small thing far off, no larger than from the same star when it was young.
  */
 export function holeOff(hole: { x: number; y: number; z: number; r?: number; born?: number }, camera: { x: number; y: number; z: number }): number {
-  const { along, place } = farNow;
-  if (along <= 0) return 1;
-  const seen = Math.max(1e-6, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
-  const off = Math.hypot(hole.x - place.x, hole.y - place.y, hole.z - place.z);
   const grown = hole.r === undefined || hole.born === undefined ? 1 : hole.r / hole.born;
-  return Math.max(1, awayBy(along, off) * ((off / seen) * grown) ** along);
+  return awayBy(farNow.along, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z)) * grown ** farNow.along;
 }
 /** How much star `k` is the one you are at, 0 to 1: by nearness alone, so going from one to the next hands over smoothly. */
 export const ownSun = (k: number): number => (farNow.nearest > 0 && k < farNow.each.length ? (farNow.each[k] / Math.max(farNow.nearest, farNow.along)) ** 2 : 0);

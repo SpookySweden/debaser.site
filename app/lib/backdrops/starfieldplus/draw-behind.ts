@@ -173,7 +173,7 @@ function bentTwin(state: StarState, n: number, pixels: Uint32Array, chosen: stri
 }
 
 /** NIGHT SKY (`./faraway.ts`): how far along everything far has drawn away in this picture: by the star the camera is nearest to, for its size. OMEGA's, never in RUSH. */
-const SHOWN_ALONG = new WeakMap<StarState, number>();
+const SHOWN_ALONG = new WeakMap<StarState, { along: number; clock: number }>();
 function farAlong(state: StarState, camera: Camera, still: boolean): number {
   farNow.nearest = 0;
   const g = starsOf(state);
@@ -186,30 +186,23 @@ function farAlong(state: StarState, camera: Camera, still: boolean): number {
   const room = Math.min(state.w, state.h) / 2;
   const { off } = state.sb;
   let along = 0;
-  let [all, px, py, pz] = [0, 0, 0, 0];
   if (farNow.each.length < state.systems.length) farNow.each = new Float32Array(state.systems.length);
   // (One destroyed counts still: the sky over the place does not rush back in.)
   for (let k = 0; k < state.systems.length; k += 1) {
     const s = state.systems[k];
     const arrival = ((s.reach * sunIn(state) * 1.1 + s.radius * 2) * camera.focal) / room / g;
-    const [x, y, z] = [s.x + off[k * 3], s.y + off[k * 3 + 1], s.z + off[k * 3 + 2]];
-    const near = farNow.each[k] = awayAlong(Math.hypot(x - camera.x, y - camera.y, z - camera.z), arrival, toHeart);
-    along = Math.max(along, near);
-    if (near > 0) {
-      const much = near ** 16;
-      [all, px, py, pz] = [all + much, px + x * much, py + y * much, pz + z * much];
-    }
+    along = Math.max(along, farNow.each[k] = awayAlong(Math.hypot(s.x + off[k * 3] - camera.x, s.y + off[k * 3 + 1] - camera.y, s.z + off[k * 3 + 2] - camera.z), arrival, toHeart));
   }
-  if (all > 0) Object.assign(farNow.place, { x: px / all, y: py / all, z: pz / all });
-  else Object.assign(farNow.place, { x: camera.x, y: camera.y, z: camera.z });
   farNow.nearest = along;
   // (On a flight to the heart it is let go at once: a star passed on the way never draws off the hole you are going to.)
   const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;
   // (A flight leaves a star, and comes to the next, through all of it in a few pictures: then it follows on at `AWAY.pace`. At rest it
   // is there to the last bit; motion off, at once.)
   const was = still ? undefined : SHOWN_ALONG.get(state);
-  const now = was === undefined ? want : want > was ? Math.min(want, was + AWAY.pace) : Math.max(want, was - AWAY.pace);
-  SHOWN_ALONG.set(state, now);
+  // (By the sky's own clock, so it takes as long on a slow machine as on a quick one.)
+  const go = was === undefined ? 0 : AWAY.pace * Math.min(3, Math.max(1, Math.round((state.clock - was.clock) * 60)));
+  const now = was === undefined ? want : want > was.along ? Math.min(want, was.along + go) : Math.max(want, was.along - go);
+  SHOWN_ALONG.set(state, { along: now, clock: state.clock });
   return now;
 }
 
