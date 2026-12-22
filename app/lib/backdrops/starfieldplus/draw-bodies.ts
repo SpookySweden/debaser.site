@@ -29,12 +29,8 @@ import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
 import { PLANET_SPIN, type StarState, airClock, worldClock } from './state';
 import { terrainAway } from './step-ground';
-<<<<<<< HEAD
-import { laidOn, overPage } from './on-page';
-=======
 import { stormAir, stormRings } from './storms';
-import { overPage } from './on-page';
->>>>>>> origin/main
+import { laidOn, overPage } from './on-page';
 
 /** The rule's grid for a planet drawn close without a climate of its own (one at a time: filled when it is drawn). */
 const ruled: { grid: Climate | undefined } = { grid: undefined };
