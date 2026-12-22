@@ -1144,7 +1144,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   if (state.sky) state.sky = skyIn(state.sky, SEEING.layer, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (dot) => webInkOf(state.cosmos, dot); });
   farSky.list = skyShown(state);
   farSky.hour = shareNow(state.cosmos, values);
-  farSky.near = nightOf(state.cosmos.cycle, state.sky ?? null, farSky.hour, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (dot) => webInkOf(state.cosmos, dot); });
+  farSky.near = nightOf(state.cosmos.cycle, state.sky ?? null, farSky.hour, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (dot) => webInkOf(state.cosmos, dot); }, palette, env.ground ?? 0);
   farSky.share = shareAlight(state.cosmos.cycle, farSky.hour);
   try {
     starfieldplusEngine.render(galaxy, gv, pixels, palette, env);

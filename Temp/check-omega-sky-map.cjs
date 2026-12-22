@@ -4,7 +4,6 @@
  *      none for who stays on past the turn;
  *   2. every one long enough to have a shape stands where one of the map's neighbours is, alight now; and those neighbours that the galaxy's own stars do not hide are there;
  *   3. in all the sky at most four have a shape, the nearest on the map; every other is a single cell;
- *   4. the empty sky's own light is by the hour alone: between the stars as beside one.
  * `--plants [0,1]`: each bug below put into a copy of the code, which must turn this check red.      Run: node Temp/check-omega-sky-map.cjs
  */
 const assert = require('node:assert/strict');
@@ -20,7 +19,6 @@ const PLANTS = [
   ['neighbours in other places than the map\'s', 'cyclical/nightmap.ts', 'list.push({ x: g.x, y: g.y, z: g.z,', 'list.push({ x: g.z, y: g.y, z: -g.x,'],
   ['every neighbour with a shape', 'cyclical/nightmap.ts', '  shapes: 4,', '  shapes: 160,'],
   ['a neighbour drawn large', 'starfieldplus/nightsky.ts', '  cells: 3,', '  cells: 12,'],
-  ['the sky\'s light only near a star', 'starfieldplus/draw-last.ts', 'Math.max(farNow.along, 1 - wave)', 'farNow.along'],
 ];
 if (process.argv.includes('--plants')) {
   let bad = 0;
@@ -54,7 +52,7 @@ P.LAW.on = true;
 let held = 0;
 const claim = (what, run) => { run(); held += 1; console.log(`  ok  ${what}`); };
 /** What the last picture's small galaxies were told, and what they put down, one patch at a time: its length, and its middle. */
-const last = { look: null, camera: null, patches: [], drawn: 0, glow: 0 };
+const last = { look: null, camera: null, patches: [], drawn: 0 };
 const small = N.drawSmall;
 N.drawSmall = (px, w, h, camera, look) => {
   const was = px.slice();
@@ -75,11 +73,9 @@ N.drawSmall = (px, w, h, camera, look) => {
   }
   return last.drawn;
 };
-const glow = N.drawGlow;
-N.drawGlow = (...a) => { last.glow = a[5]; return glow(...a); };
 let at = 0;
 const clock = (m) => { at = m; S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((m / 60) * 600_000); };
-const on = (p, m, steps = 4) => { const from = at; for (let n = 1; n <= steps; n += 1) { clock(from + ((m - from) * n) / steps); p.skip(2); p.draw(); } p.skip(70); Object.assign(last, { look: null, patches: [], drawn: 0, glow: 0 }); p.draw(); };
+const on = (p, m, steps = 4) => { const from = at; for (let n = 1; n <= steps; n += 1) { clock(from + ((m - from) * n) / steps); p.skip(2); p.draw(); } p.skip(70); Object.assign(last, { look: null, patches: [], drawn: 0 }); p.draw(); };
 const place = (g) => { const c = last.camera, d = g.x * c.fx + g.y * c.fy + g.z * c.fz; return d < 0.2 ? null : [W / 2 + ((g.x * c.rx + g.y * c.ry + g.z * c.rz) / d) * c.focal, H / 2 - ((g.x * c.ux + g.y * c.uy + g.z * c.uz) / d) * c.focal]; };
 
 at = 18;
@@ -133,18 +129,6 @@ claim('each one with a shape is one of the map\'s nearest four, where the map ha
   }
   assert.ok(shapes >= 3, `there are some to judge (${shapes})`);
   assert.ok(asked > 10 && there / asked > 0.7, `the neighbours nothing hides are seen (${there} of ${asked}; the rest behind a star or a world)`);
-});
-claim('the empty sky\'s light is by the hour alone: between the stars as beside one', () => {
-  on(p, 46);
-  const near = last.glow;
-  assert.ok(A.farNow.along > 0.99 && near > 0.01, `a warmth late in the hour, beside a star (${near.toFixed(3)})`);
-  P.stand(p, k, { zoom: 160 });
-  // (It lets go picture by picture.)
-  for (let n = 0; n < 60; n += 1) { p.skip(1); p.draw(); }
-  last.glow = 0;
-  p.draw();
-  assert.ok(A.farNow.along < 0.4, `and out between them (${A.farNow.along.toFixed(2)} drawn off)`);
-  assert.ok(Math.abs(last.glow / near - 1) < 0.1, `the same there (${last.glow.toFixed(3)} against ${near.toFixed(3)})`);
 });
 claim('none once all are taken, nor for who stays past the turn', () => {
   P.stand(p, k, { zoom: 0.05 });

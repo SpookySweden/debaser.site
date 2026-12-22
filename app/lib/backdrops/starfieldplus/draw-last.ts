@@ -2,7 +2,7 @@
 import { dye, mix } from '../engine';
 import { bloomDraw, bloomKeep, bloomKeepNone } from './bloom';
 import { skyShare } from '../seeing/looking';
-import { AWAY, farNow } from './faraway';
+import { farNow } from './faraway';
 import { farSky } from './galaxy';
 import { drawGlow, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
@@ -22,7 +22,7 @@ import { notInFront } from './hands-picks';
 export function drawLast(f: DrawBodies): void {
   const {
     state, values, pixels, palette, w, h, gcam, chosen, fromSet, sunColour, white, still, farGround, trail, from, holed, count, drawn,
-    systemsInView, bodiesInView, terrainNow, airy, bracket, bracketX, bracketY, sb, groundNear, groundMs, blooming, portrait, wave,
+    systemsInView, bodiesInView, terrainNow, airy, bracket, bracketX, bracketY, sb, groundNear, groundMs, blooming,
   } = f;
   const s = scratch;
   if (sb.touched) {
@@ -65,11 +65,10 @@ export function drawLast(f: DrawBodies): void {
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, farNow.along);
   }
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
-  // (By the hour alone, the same in all of the galaxy, near a star or between them; it goes as you rise out of it to the web.)
-  const inside = state.features.omega && AWAY.on && portrait !== null ? Math.max(farNow.along, 1 - wave) : 0;
-  if (inside > 0) {
+  // (Close to a star only, never over the whole galaxy: there the black round it stays black. Luke: "the space itself needs to be blacker".)
+  if (farNow.along > 0) {
     const hour = skyHour(farSky.hour);
-    drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * inside * skyShare(), hour.first);
+    drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * farNow.along * skyShare(), hour.first);
   }
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
