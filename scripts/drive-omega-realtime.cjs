@@ -300,11 +300,21 @@ async function drive(browser, moment) {
   }
   await sleep(6000);
   const ground = [await changes(4000), await changes(4000)];
+  const stood = await strip();
   console.log(`       on the ground at REAL TIME, changing in 4 s: ${JSON.stringify(ground)}`);
+  say(/^RUNNING REAL TIME$/.test(stood.running ?? '') && /REAL TIME/.test(stood.corner ?? ''), `on the ground: ${stood.running}, the corner ${stood.corner}`);
   await shot('ground real-time', [(await strip()).asked ?? '', await words()]);
   await slider.fill(rung(3600));
   await sleep(5000);
+  console.log(`       on the ground at 1 HOUR/S, changing in 4 s: ${JSON.stringify([await changes(4000), await changes(4000)])}`);
   await shot('ground an-hour', [(await strip()).asked ?? '', await words()]);
+  // Back off the ground.
+  await page.mouse.move(WIDE / 2, TALL / 2);
+  for (let n = 0; n < 12; n += 1) {
+    await page.mouse.wheel(0, 100);
+    await sleep(150);
+  }
+  await sleep(3000);
 
   // A scene saved at REAL TIME comes back at REAL TIME.
   await slider.fill(rung(1));
@@ -315,9 +325,23 @@ async function drive(browser, moment) {
   await slider.fill(rung(86400));
   await sleep(500);
   const between = (await strip()).asked;
+  console.log(`       the scene: ${await text('[data-scene-word]')}; kept: ${JSON.stringify(await page.evaluate(() => new Promise((done) => {
+    const open = indexedDB.open('debaser-cyclical-scenes');
+    open.onerror = () => done('no database');
+    open.onsuccess = () => {
+      try {
+        const all = open.result.transaction('scenes', 'readonly').objectStore('scenes').getAll();
+        all.onsuccess = () => done(all.result.map((raw) => (typeof raw === 'string' ? raw : JSON.stringify(raw)).match(/"clock":\{[^}]*\}/)?.[0]));
+        all.onerror = () => done('unreadable');
+      } catch (error) {
+        done(String(error));
+      }
+    };
+  })))}`);
   await click('[data-sandbox-key="scene-load"]');
   await sleep(2500);
   const back = (await strip()).asked;
+  console.log(`       after loading: ${await text('[data-scene-word]')}`);
   say(between === '1 DAY/S' && back === 'REAL TIME', `a scene saved at REAL TIME, from ${between} loaded: ${back}`);
   await click('[data-sandbox-key="scenes"]');
 

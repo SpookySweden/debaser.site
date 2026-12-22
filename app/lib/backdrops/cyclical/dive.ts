@@ -44,7 +44,7 @@ import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt } from './cosmology';
 import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
-import { cycleMs, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, slowShare, speedNow, worldSince, worldUntil, type SimClock } from './sandbox';
+import { cycleMs, easedShare, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, slowShare, speedNow, worldSince, worldUntil, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
@@ -406,15 +406,17 @@ function paceTime(clock: SimClock): number | undefined {
 /**
  * REAL TIME and 1 MINUTE/S (Luke, 2026-12-22: "it should slow down to near real time if so chosen"), before each step of the
  * galaxy: only what goes by world time slows. The orbits, moons and thrown bodies run on a sim rate of their own (R7), and the
- * world's clock (planets' spin, their climate) is held back by the rest, as it is near a planet's ground. Twinkle, fire, rain,
- * wind, the drift and your flight keep their own pace. Paused there, the world time stands. Once a galaxy has a sim rate it
+ * world's clock (planets' spin, their climate) is held back by the rest, as it is near a planet's ground (where a slow pace
+ * stops at real time: `easedShare`). Twinkle, fire, rain, wind, the drift and your flight keep their own pace. Paused there, the world time stands. Once a galaxy has a sim rate it
  * keeps one, at TIME's: dropping it would jump the orbits back to the drift's own time.
  */
 function paceGalaxy(galaxy: StarState, clock: SimClock, values: Values): void {
   const slow = slowShare(clock);
   if (slow !== undefined) {
-    galaxy.simRate = slow;
-    galaxy.heldClock += ((1 - slow) * galaxy.ease) / 60;
+    // (The step eases the sim rate by the ground's `ease` itself, and holds the clock by the rest of 1.)
+    const eased = easedShare(slow, galaxy.ease);
+    galaxy.simRate = eased / galaxy.ease;
+    galaxy.heldClock += (galaxy.ease - eased) / 60;
   } else if (galaxy.simRate !== undefined) galaxy.simRate = values.time as number;
 }
 /** The values with TIME at the pace's (one object for each values and TIME, so what is kept by them stays kept). */
@@ -1623,8 +1625,10 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   // SANDBOX's time sped up: the cosmos's own rate is the one on the screen, and the one the galaxy ages at (`rephase`).
   const sped = speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 1;
   const slow = slowShare(state.cosmos.root.sandbox.clock);
-  const time = slow ?? paceTime(state.cosmos.root.sandbox.clock);
-  if (time !== undefined) out.push({ id: 'galaxy-rate', label: 'RATE', value: time * HOUR_S * (galaxy?.ease ?? 1), most: TIME_MOST * HOUR_S, quiet: true });
+  const time = paceTime(state.cosmos.root.sandbox.clock);
+  const ease = galaxy?.ease ?? 1;
+  const paced = slow !== undefined ? easedShare(slow, ease) : time === undefined ? undefined : time * ease;
+  if (paced !== undefined) out.push({ id: 'galaxy-rate', label: 'RATE', value: paced * HOUR_S, most: TIME_MOST * HOUR_S, quiet: true });
   else if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values) * (galaxy?.ease ?? 1), most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
 }

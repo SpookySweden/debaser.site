@@ -231,6 +231,13 @@ const ok = (cond, what) => {
   const read = B.readSandboxAction(B.sandboxAction({ on: true, clock: at(B.REAL_PACE), tool: 'look' }));
   ok(read.clock.pace === B.REAL_PACE, 'and the sky reads the slow pace back');
 }
+// Near a planet's ground (`ease` about a twelfth) a slow pace slows too, but never under real time.
+{
+  const [real, minute] = [B.REAL_PACE / B.HOUR_S, B.MINUTE_S / B.HOUR_S];
+  ok(B.easedShare(real, 1 / 12) === real && B.easedShare(real, 1) === real && B.easedShare(minute, 1) === minute, 'on the ground REAL TIME stays a second a second');
+  ok(Math.abs(B.easedShare(minute, 1 / 12) - minute / 12) < 1e-12 && B.easedShare(minute, 1 / 600) === real && B.easedShare(0, 1 / 12) === 0, 'a minute a second slows as far as real time; paused stays paused');
+}
+
 // 7. LIVE slower than the slow rungs (a cycle's first seconds): they stay paces of their own.
 {
   const slow = B.rungsAt(0.9);

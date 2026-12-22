@@ -193,6 +193,14 @@ export function slowShare(clock: SimClock): number | undefined {
 }
 
 /**
+ * A slow pace's share near a planet's ground, where the sky slows time to `ease` of itself: slowed with it, but never under real
+ * time (standing there at REAL TIME, a second is a second). Paused (0) stays paused.
+ */
+export function easedShare(share: number, ease: number): number {
+  return Math.max(share * ease, Math.min(share, REAL_PACE / HOUR_S));
+}
+
+/**
  * World seconds until (past: since, negative) the moment `left` seconds of the SHARED clock on from share `share` of a cycle of
  * `minutes`: how long a slow pace's own world has to wait for it. Where no years pass between the two, the cycle runs at x1,
  * so `left` itself.

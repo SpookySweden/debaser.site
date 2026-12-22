@@ -1266,7 +1266,12 @@ const rolledOut = (state, values, env, most = 80) => {
         ok(Math.abs(slow.own / hourly.own - 1) < 0.02 && Math.abs(slow.frames / hourly.frames - 1) < 1e-9, 'twinkle, gas and the drift, fire and rain keep their own pace');
         const real1 = running(SB.REAL_PACE, 60);
         ok(SB.paceWords(real1) === 'REAL TIME', `RUNNING says ${SB.paceWords(real1)} (${real1.toFixed(3)} world s a second)`);
-        ok(Math.abs(reading('galaxy-rate').value - SB.REAL_PACE * galaxy.ease) < 1e-9, "and so does the readout's galaxy clock");
+        ok(Math.abs(reading('galaxy-rate').value - SB.REAL_PACE) < 1e-9, "and so does the readout's galaxy clock");
+        // Near a planet's ground (`ease` small) REAL TIME is still a second a second.
+        const eased = galaxy.ease;
+        galaxy.ease = 1 / 12;
+        ok(SB.easedShare(SB.REAL_PACE / SB.HOUR_S, galaxy.ease) / galaxy.ease === 12 / 3600 && Math.abs(reading('galaxy-rate').value - SB.REAL_PACE) < 1e-9, 'on the ground the galaxy clock still says a second a second');
+        galaxy.ease = eased;
         cosmos.root.sandbox.clock = SB.togglePause(cosmos.root.sandbox.clock, real);
         const stood = ST.simTime(galaxy);
         for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
