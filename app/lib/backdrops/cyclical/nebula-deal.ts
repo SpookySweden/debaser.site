@@ -16,10 +16,10 @@
  *
  * PURE: no clock, no random: the same nebulae for everyone at the same moment.
  */
-import { HOT } from '../starfieldplus/nebula/makers';
+import { BORN_IN, BRIGHT, EATEN, HOT } from '../starfieldplus/nebula/makers';
 import type { NebulaKind } from '../starfieldplus/nebula/volume';
 import { gatherings, shapeAt, uphill, type Gas } from './gas-there';
-import { BORN_IN, BRIGHT, EATEN, type Lives } from './sun-lives';
+import type { Lives } from './sun-lives';
 
 /** The way something goes round a sun: how far off, and its plane (two unit ways at right angles). */
 type Rail = { readonly a: number; readonly px: number; readonly py: number; readonly pz: number; readonly qx: number; readonly qy: number; readonly qz: number };
@@ -89,11 +89,11 @@ export function waistOf(sun: DealSun): { waist: number; axis: readonly [number, 
 }
 
 /** What stands somewhere for a while: everything of a nebula that doesn't change with the moment, and when it comes and goes. */
-type Standing = Omit<Nebula, 'age' | 'suns' | 'dusty'> & { from: number; to: number; lasts: number };
+export type Standing = Omit<Nebula, 'age' | 'suns' | 'dusty'> & { from: number; to: number; lasts: number };
 
 const KEPT = new WeakMap<Lives, { gas: Gas; suns: readonly DealSun[]; seed: number; made: Standing[] }>();
-/** All a galaxy will ever have: worked out once from its gas and its suns' lives. */
-function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: Lives): Standing[] {
+/** All a galaxy will ever have: worked out once from its gas and its suns' lives (a fifth of a second: on the site the helper thread does it). */
+export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: Lives): Standing[] {
   const known = KEPT.get(lives);
   if (known !== undefined && known.gas === gas && known.suns === suns && known.seed === seed) return known.made;
   const made: Standing[] = [];
@@ -135,10 +135,13 @@ function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: Lives): 
 }
 
 /** The nebulae of a galaxy at the moment `f` of the cycle: what its gas and its suns' lives come to. `seed`: the turbulence, nothing else. */
-export function nebulaeAt(suns: readonly DealSun[], gas: Gas, seed: number, lives: Lives, f: number): Nebula[] {
+export const nebulaeAt = (suns: readonly DealSun[], gas: Gas, seed: number, lives: Lives, f: number): Nebula[] => standingAt(allOf(suns, gas, seed, lives), suns, gas, f);
+
+/** Which of `all` stand at `f`, and how old each is. */
+export function standingAt(all: readonly Standing[], suns: readonly DealSun[], gas: Gas, f: number): Nebula[] {
   const dusty = gas.dusty(f);
   const out: Nebula[] = [];
-  for (const m of allOf(suns, gas, seed, lives)) {
+  for (const m of all) {
     if (f < m.from || f >= m.to) continue;
     // (A dark one is there while its gas is still thick, and has the dust in it to hide anything; a reflection one shines by its dust.)
     if (m.kind === 'dark' && gas.cold(m.x, 0, m.z, f) * Math.min(1, dusty * 4) < GATHERED) continue;

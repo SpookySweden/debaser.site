@@ -2,12 +2,17 @@
  * NEBULAE, THE HELPER THREAD (the shape of `../terrain/bake-thread.ts`): clouds are made, lit and looked at on a thread of their own, and
  * the page is handed finished pictures (`./kept.ts`). A cloud is a pure function of what is asked, so every machine makes the same one.
  *
+ *   - `deal`: which clouds a galaxy will ever have, where and when (`cyclical/nebula-deal.ts`): once a galaxy;
  *   - `make`: a cloud's block, a piece at a time between other work, so a long one keeps no picture waiting;
  *   - `look`: a picture of a cloud whose block is there (or a small one, made on the spot), at an age, from a place: done at once.
  *
  * The helper keeps the blocks, the last used last, up to `KEEP` bytes; one asked for again after that is made again. Messages and
  * handed-over buffers only (no shared memory). The line that starts the thread is in `boot.ts`, which Node never loads.
  */
+import { fieldFor, type Field } from '../../cyclical/field';
+import { standInGas } from '../../cyclical/gas-there';
+import { allOf, type DealSun, type Standing } from '../../cyclical/nebula-deal';
+import type { SunLife } from '../../cyclical/sun-lives';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
 import { grainTable } from './march';
@@ -16,10 +21,13 @@ import { paint, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
+/** A galaxy as the deal needs it, in plain numbers: which map its gas is, its suns, and their lives. */
+export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 'stage'>; readonly suns: readonly DealSun[]; readonly from: number; readonly to: number; readonly lives: readonly (readonly SunLife[])[]; readonly seed: number };
 export type ToHelper =
+  | { type: 'deal'; id: number; galaxy: Galaxy }
   | { type: 'make'; id: number; block: Block }
   | { type: 'look'; id: number; block: Block; age: number; on: boolean[]; x: number; y: number; z: number; frames: Frame[]; inks: Inks };
-export type FromHelper = { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | { type: 'failed' };
+export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | { type: 'failed' };
 
 /** The most bytes of blocks kept. */
 const KEEP = 48e6;
@@ -73,6 +81,12 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         line.push({ id: msg.id, block: msg.block, work: null });
         return;
       }
+      if (msg.type === 'deal') {
+        const { field, suns, from, to, lives: each, seed } = msg.galaxy;
+        const lives = { from, to, of: (k: number) => each[k] };
+        say({ type: 'dealt', id: msg.id, all: allOf(suns, standInGas(fieldFor(field.kind, field.seed, field.radius, field.stage), lives, suns.length), seed, lives) }, []);
+        return;
+      }
       grainTable();
       const name = nameOf(msg.block);
       const mine = kept.get(name) ?? put(name, finish(making(msg.block)));
@@ -101,6 +115,7 @@ export type Helper = {
   makes(): number;
   look(ask: Omit<Extract<ToHelper, { type: 'look' }>, 'type' | 'id'>, then: (tiles: Tile[]) => void): void;
   make(block: Block, then: () => void): void;
+  deal(galaxy: Galaxy, then: (all: Standing[]) => void): void;
   /** Ends it now; it starts again by itself when next asked. */
   end(): void;
 };
@@ -122,6 +137,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
   let asked = 0;
   const looks = new Map<number, (tiles: Tile[]) => void>();
   const makes = new Map<number, () => void>();
+  const deals = new Map<number, (all: Standing[]) => void>();
   let timer: ReturnType<typeof setTimeout> | null = null;
   function end(): void {
     if (timer !== null) clearTimeout(timer);
@@ -136,6 +152,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
     worker = null;
     looks.clear();
     makes.clear();
+    deals.clear();
   }
   function fail(): void {
     end();
@@ -150,7 +167,11 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
           heard = now();
           const said = e.data;
           if (said.type === 'failed') fail();
-          else if (said.type === 'made') {
+          else if (said.type === 'dealt') {
+            const then = deals.get(said.id);
+            deals.delete(said.id);
+            then?.(said.all);
+          } else if (said.type === 'made') {
             const then = makes.get(said.id);
             makes.delete(said.id);
             then?.();
@@ -172,7 +193,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
       fail();
       return false;
     }
-    if (looks.size + makes.size === 0) heard = now();
+    if (looks.size + makes.size + deals.size === 0) heard = now();
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(end, idleMs);
     (timer as { unref?: () => void }).unref?.();
@@ -183,7 +204,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
       const at = now();
       if (at - asked > 1000) heard = Math.max(heard, at);
       asked = at;
-      if (!failed && looks.size + makes.size > 0 && at - heard > silentMs) fail();
+      if (!failed && looks.size + makes.size + deals.size > 0 && at - heard > silentMs) fail();
       return !failed;
     },
     looks: () => looks.size,
@@ -195,6 +216,10 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
     make(block, then) {
       const id = (next += 1);
       if (send({ type: 'make', id, block })) makes.set(id, then);
+    },
+    deal(galaxy, then) {
+      const id = (next += 1);
+      if (send({ type: 'deal', id, galaxy })) deals.set(id, then);
     },
     end,
   };

@@ -12,7 +12,7 @@
  *
  * PURE: no clock, no random: the same lives for everyone. Times are shares of the cycle, 0 to 1, as `fate.ts` has them.
  */
-import { HOT } from '../starfieldplus/nebula/makers';
+import { BORN_IN, BRIGHT, EATEN, HOT } from '../starfieldplus/nebula/makers';
 import { ageDraw } from '../starfieldplus/new-stars';
 import { gasShares, type Field } from './field';
 
@@ -28,11 +28,6 @@ export type Lives = {
 
 export type LivedSun = { readonly x: number; readonly y: number; readonly z: number; readonly heat: number };
 
-/** The least gas a hot sun, and a bright one that is not hot, must stand in to have been born of it lately; and how hot a bright one is. */
-export const BORN_IN = { hot: 0.08, bright: 0.2 };
-export const BRIGHT = 0.4;
-/** How long a middling star-birth cloud takes to be eaten, as it is shown (a share of the cycle), and how much longer the slowest takes. */
-export const EATEN = { lasts: 0.11, most: 1.8 };
 /** The share of its suns that die over a galaxy's whole life (`new-stars.ts` AGE_DWARFS). */
 const DIE = 0.5;
 

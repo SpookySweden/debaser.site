@@ -44,7 +44,7 @@ export function standInGas(field: Field, lives: Lives, count: number): Gas {
 export type Gathering = { x: number; z: number; /** How far it reaches: to where the gas is half as thick, along its long way and across. */ long: number; wide: number; /** Which way it is drawn out (radians in the disc). */ along: number };
 
 /** How far apart the places are that it begins to climb from (the answer does not hang on it: `check-omega-nebulae.cjs`). */
-export const LOOK = { every: 60 };
+export const LOOK = { every: 50 };
 const WAYS = 8;
 /** Ways looked while climbing: many, or it sticks on the back of a curved ridge short of its top. */
 const CLIMB = 24;
@@ -93,10 +93,15 @@ export function gatherings(gas: Gas, f: number, least: number, apart = 110): Gat
     for (let r = 12; r <= apart; r += 14) for (let a = 0; a < 32; a += 1) if (gas.cold(x + r * Math.cos((a * Math.PI) / 16), 0, z + r * Math.sin((a * Math.PI) / 16), f) > v * 1.002) return false;
     return true;
   };
-  for (let x = -gas.reach; x <= gas.reach; x += every) {
-    for (let z = -gas.reach; z <= gas.reach; z += every) {
-      if (gas.cold(x, 0, z, f) < least * 0.7) continue;
-      const top = uphill(gas, x, z, f, every * 1.5);
+  // (Looked at all over once; it climbs only from where no place beside is much thicker: every other would climb to the same tops.)
+  const wide = Math.floor((2 * gas.reach) / every) + 1;
+  const seen = new Float32Array(wide * wide);
+  for (let i = 0, at = 0; i < wide; i += 1) for (let j = 0; j < wide; j += 1, at += 1) seen[at] = gas.cold(i * every - gas.reach, 0, j * every - gas.reach, f);
+  for (let i = 1; i < wide - 1; i += 1) {
+    for (let j = 1; j < wide - 1; j += 1) {
+      const at = i * wide + j;
+      if (seen[at] < least * 0.7 || [-wide - 1, -wide, -wide + 1, -1, 1, wide - 1, wide, wide + 1].some((d) => seen[at + d] > seen[at] * 1.05)) continue;
+      const top = uphill(gas, i * every - gas.reach, j * every - gas.reach, f, every * 1.5);
       const v = gas.cold(top.x, 0, top.z, f);
       if (v >= least && tops.every((t) => Math.hypot(t.x - top.x, t.z - top.z) > 6) && highest(top.x, top.z, v)) tops.push({ ...top, v });
     }

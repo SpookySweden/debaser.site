@@ -11,6 +11,11 @@ import { makeVolume, many, noise, type GasMaker, type Lamp, type NebulaKind, typ
 
 /** How hot a sun must be for its light to tear gas apart, so that it glows of itself (a real one: hotter than about B1); under it, dust only throws its light back. */
 export const HOT = 0.7;
+/** How hot a bright one is; and the least gas a hot sun, and a bright one that is not hot, must stand in to have been born of it lately. */
+export const BRIGHT = 0.4;
+export const BORN_IN = { hot: 0.08, bright: 0.2 };
+/** How long a middling star-birth cloud takes to be eaten, as it is shown (a share of the cycle), and how much longer the slowest takes. */
+export const EATEN = { lasts: 0.11, most: 1.8 };
 
 /** How much dust stops, by kind (see `Volume.dust`). */
 const DUST: Record<NebulaKind, number> = { birth: 11, dark: 16, reflection: 3.5, planetary: 0.4, remnant: 0 };

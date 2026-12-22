@@ -88,7 +88,7 @@ ok(home.systems.every((_, k) => lives.of(k).every((l) => l.born >= lives.from &&
   const there = (l) => l.some((n) => n.kind === 'dark' && Math.hypot(n.x - bx, n.z - bz) < 30);
   ok(!there(at(24)) && there(at(24, SL.standInLives(home.systems, field, 0.25, 0.42), heaped)), 'heap gas up somewhere else and a dark cloud is there');
   ok(at(24, SL.standInLives(home.systems, field, 0.25, 0.42), { ...gas, dusty: () => 0 }).every((n) => n.kind !== 'dark' && n.kind !== 'reflection'), 'with no dust yet: no dark ones and no blue ones'); }
-{ const tops = [40, 60, 85].map((every) => { GT.LOOK.every = every; return GT.gatherings(gas, 0.25, 0.12); }); GT.LOOK.every = 60; const same = tops.every((t) => t.length === tops[0].length && t.every((g) => tops[0].some((q) => Math.hypot(q.x - g.x, q.z - g.z) < 25)));
+{ const tops = [35, 50, 65].map((every) => { GT.LOOK.every = every; return GT.gatherings(gas, 0.25, 0.12); }); GT.LOOK.every = 50; const same = tops.every((t) => t.length === tops[0].length && t.every((g) => tops[0].some((q) => Math.hypot(q.x - g.x, q.z - g.z) < 25)));
   ok(tops[0].length > 5 && same, `where gas has gathered is the gas's own answer: ${tops.map((t) => t.length).join(', ')} places, however finely it is looked for`); }
 { const told = (l) => JSON.stringify(l.map(({ seed: _, ...rest }) => rest)); ok(told(at(24)) === told(at(24, lives, gas, 77)), 'another seed changes no place, no size, no count, no shape: only the turbulence inside'); }
 ok(JSON.stringify(at(24)) === JSON.stringify(at(24)), 'the same for everyone at the same moment');

@@ -1,0 +1,81 @@
+/**
+ * NEBULAE, joined to a galaxy: which star-birth, dark and blue clouds stand in it now (`nebula-deal.ts`), as `starfieldplus/nebula/live.ts` draws
+ * them. The helper thread works out once which it will ever have; from then on only which stand, and how old each is, is read from the
+ * universe's clock: the same for everyone. (Dying suns' shells and blasts are not here yet: no sun goes out on the screen.)
+ */
+import { standNebulae, type Stood } from '../starfieldplus/nebula/live';
+import type { Lamp } from '../starfieldplus/nebula/volume';
+import { DWARF, GONE } from '../starfieldplus/powers';
+import type { StarState } from '../starfieldplus/state';
+import { fieldFor, type Field } from './field';
+import { standInGas } from './gas-there';
+import { standingAt, type Nebula, type Standing } from './nebula-deal';
+import { standInLives } from './sun-lives';
+
+/** HOME's own life in the cycle, as every other galaxy has its (`fate.ts`): it ages like the rest. */
+const HOME_LIFE = { from: 0.25, lasts: 0.42 };
+/** The kinds that are on. */
+const ON: readonly string[] = ['birth', 'dark', 'reflection'];
+/** How far on in the cycle before it is asked again which clouds stand (a cloud's age goes on every picture). */
+const ASK_AGAIN = 0.0004;
+
+/** A sun as a lamp in a cloud: where it stands in the cloud's block, and its light by its heat (a bigger block has it farther off). */
+export const lampOf = (s: { x: number; y: number; z: number; heat: number }, n: Pick<Nebula, 'x' | 'y' | 'z' | 'size'>): Lamp => ({ x: (s.x - n.x) / n.size, y: (s.y - n.y) / n.size, z: (s.z - n.z) / n.size, heat: s.heat, power: (0.04 + 1.1 * s.heat ** 3) * (150 / n.size) ** 1.2 });
+/** A cloud's age as its front goes: lit, it has begun; and the last of it is let be. */
+export const frontAt = (age: number): number => 0.03 + 0.92 * Math.max(0, Math.min(1, age));
+
+type Joined = { fate: string; f: number };
+const JOINED = new WeakMap<StarState, Joined>();
+
+/**
+ * Hands `sky` its clouds, at `f` of the cycle. `life`: when the galaxy's first suns light and how long it makes suns (shares of the
+ * cycle; null: HOME's, or one with no life of its own yet).
+ */
+export function joinNebulae(sky: StarState, f: number, home: boolean, life: { ignite: number; tau: number } | null): void {
+  const { from, lasts } = home || life === null ? HOME_LIFE : { from: life.ignite, lasts: life.tau };
+  const fate = `${from}/${lasts}`;
+  const known = JOINED.get(sky);
+  if (known !== undefined && known.fate === fate) {
+    known.f = f;
+    return;
+  }
+  const mine: Joined = { fate, f };
+  JOINED.set(sky, mine);
+  const map = sky.portrait?.field;
+  if (map === undefined || !Number.isFinite(from) || !Number.isFinite(lasts)) return;
+  // (The portrait knows it as a map and no more; it is a `Field`, `structure.ts` makes it.)
+  const { kind, seed, radius } = map as unknown as Field;
+  const field = fieldFor(kind, seed, radius, 'young');
+  const { systems } = sky;
+  const lives = standInLives(systems, field, from, lasts);
+  const gas = standInGas(field, lives, systems.length);
+  let all: Standing[] | null = null;
+  let asked = false;
+  let stand: { n: Nebula; making: Stood['making']; made: string; name: string; per: number }[] = [];
+  let at = Number.NaN;
+  standNebulae(sky, (helper) => {
+    if (all === null) {
+      if (!asked) {
+        asked = true;
+        helper.deal({ field: { kind, seed, radius, stage: 'young' }, suns: systems.map(({ x, y, z, heat, mass }) => ({ x, y, z, heat, mass })), from: lives.from, to: lives.to, lives: systems.map((_, k) => lives.of(k)), seed }, (dealt) => {
+          all = dealt.filter((s) => ON.includes(s.kind));
+        });
+      }
+      return null;
+    }
+    if (!(Math.abs(mine.f - at) < ASK_AGAIN)) {
+      at = mine.f;
+      const known = new Map(stand.map((s) => [s.name, s]));
+      stand = standingAt(all, systems, gas, at).map((n) => {
+        const name = `${n.kind} ${n.seed}`;
+        // (Its dust in eighths: it is made again as its galaxy's first suns die and fill it, and then no more.)
+        const made = `${Math.round(n.dusty * 8)}`;
+        const was = known.get(name);
+        if (was !== undefined && was.made === made) return { ...was, n };
+        const lasts = (all as Standing[]).find((s) => s.kind === n.kind && s.seed === n.seed)?.lasts ?? Infinity;
+        return { n, name, made, per: 1 / lasts, making: { kind: n.kind, seed: n.seed, along: n.along, long: n.long, thick: n.thick, dusty: Math.round(n.dusty * 8) / 8, lamps: n.suns.map((k) => lampOf(systems[k], n)) } };
+      });
+    }
+    return stand.map(({ n, name, making, made, per }) => ({ name, making, made, x: n.x, y: n.y, z: n.z, size: n.size, age: frontAt(n.age + (mine.f - at) * per), on: n.suns.map((k) => sky.sb.how[k] !== GONE && sky.sb.how[k] !== DWARF) }));
+  });
+}

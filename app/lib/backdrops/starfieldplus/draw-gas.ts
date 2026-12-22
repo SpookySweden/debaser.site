@@ -4,6 +4,8 @@ import { BLOOM, bloomStart } from './bloom';
 import { ARRIVE_AT, GRAND_PLANE, bendPoint, grand, grandRadius, skyX, skyY, skyZ, spot as bent } from './grand';
 import type { Portrait } from './portrait';
 import { cloudLightAt, cloudsAt, drawClouds, drawWisps, wispInk } from './nebulae';
+import { drawNebulae, NEBULAE } from './nebula/live';
+import { eyeOf, SEEING } from '../seeing/layers';
 import { WISPS, type Wisps, makeWisps, nearGas, stepWisps } from './wisps';
 import { UNLIT, type UnlitGas, gulfOf as unlitGulf, heatOf, newUnlitGas, ringOf, rippleOf as wellRipple, speedAt, stepUnlit } from './unlitgas';
 import { HEARTGAS } from './heartgas';
@@ -213,8 +215,12 @@ export function drawGas(f: OpenSystems) {
   // ROUND EIGHT's ground step (skydial.ts GROUND_GOVERN): whether the terrain's camera was in the wide band this picture.
   const groundNear = false;
   const groundMs = -1;
-  const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
-  glowOver.is = shown.length > 0 && !rush;
+  const olden = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
+  glowOver.is = olden.length > 0 && !rush;
+  // NEBULAE (`./nebula/live.ts`; switched off for now): clouds made and lit by the suns that are there, in place of the old coloured ones.
+  const layer = SEEING.layer === 'off' ? 'natural' : SEEING.layer;
+  const made = NEBULAE.on && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still });
+  const shown = made ? NO_CLOUDS : olden;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || !sunOn(state, k, count) || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
     // LIVING SKY part 6: the novas in the gas step once a picture (a new galaxy starts them afresh), and those blown since the
