@@ -417,6 +417,19 @@ const kept = (item) => {
     assert.match(privacy, /'WATCH LATER: what you save with WATCH LATER on a MEDIA card is kept on your account/);
     assert.match(privacy, /so PAUSE does not stop it; FORGET THIS SITE does/);
     assert.match(privacy, /your browser asks YouTube for its title and channel by its id/);
+    assert.match(privacy, /moves to the DONE part of the list with the time it was done, and 30 days later the site takes it out/, '/privacy says the DONE time and the 30 days');
+    // DONE (2026-12-22): who says a video was watched, and where the keys are.
+    assert.match(read('app/layout.tsx'), /<WatchLaterDoneKeeper \/>/, 'the keeper that hears a finish is mounted for every page');
+    const keeper = read('app/components/WatchLaterDoneKeeper.tsx');
+    for (const heard of ['subscribeToFloatingClock', 'onFloatingEnded', 'subscribeToFinished', 'isWatched(clock.seconds, clock.duration)']) assert.ok(keeper.includes(heard), `the keeper hears ${heard}`);
+    assert.match(read('app/components/WatchRoom.tsx'), /if \(entry\?\.link\) noteLinkFinished\(entry\.link\.url\);\n\s*moveOn\(false\);/, "a room's screen reaching its end says so");
+    assert.match(read('app/components/WatchLaterShelf.tsx'), /<DonePart things=\{finished\}/, 'the list draws its DONE part');
+    assert.match(read('app/components/WatchLaterKey.tsx'), /data-watch-later-done/, 'and the ✓ key');
+    for (const file of ['app/components/media-card/card-sections.tsx', 'app/components/MediaGridCard.tsx']) assert.match(read(file), /<CardTakeOutKey item=\{item\}/, `${file} draws × and ✓ together`);
+    const history = read('app/components/HistoryWindow.tsx');
+    assert.equal((history.match(/<HistoryLaterKey /g) ?? []).length, 2, "HISTORY's key is on a visit line and on a play line");
+    assert.match(history, /<WatchLaterKey item=\{subject\} link=\{address\} picture=\{shown\} \/>/, 'and it is the one WatchLaterKey, not a second key');
+    assert.doesNotMatch(history, /saveLater|takeLater/, 'HISTORY asks the list for nothing itself');
   });
 
   console.log(`${steps} steps, all passed`);
