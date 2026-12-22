@@ -301,6 +301,15 @@ function makeCap(cap: number): void {
   }
 }
 
+/**
+ * RUNS: on a planet far bigger than the screen a square of the patch map is a hundred cells wide, and a belt more, so the cells of a run are nearly always one
+ * colour. Both ends of a run are asked; where nothing can change between them (the day, the haze, the belt and its edge, the map's square: each with room to
+ * spare) the run is filled, else each of its cells is worked out as ever. The picture is the same, cell for cell. `from`: the least radius it is worth it at.
+ */
+export const RUN = { cells: 8, from: 200 };
+/** One end of a run: its square off the middle, its light, how far north it lies and round. */
+type End = { d2: number; light: number; north: number; lon: number };
+const ends: [End, End] = [{ d2: 0, light: 0, north: 0, lon: 0 }, { d2: 0, light: 0, north: 0, lon: 0 }];
 /** Each belt's own pace, worked out once a picture (it was a sine for every cell of a giant filling the screen). */
 const belts = new Float64Array(64);
 /**
@@ -340,14 +349,79 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   const x1 = Math.min(w - 1, Math.ceil(cx + reach));
   const y0 = Math.max(0, Math.floor(cy - reach));
   const y1 = Math.min(h - 1, Math.ceil(cy + reach));
+  const runs = frame !== undefined && bands > 0 && r >= RUN.from;
+  let [near, far] = ends;
+  // Nearer the middle than this, a cell is on the disc and out of the haze.
+  const whole = Math.min(1 - 1e-6, inside);
+  const nightFrom = -0.12 - thick * 1.2;
+  let runEven = 0;
+  let runOdd = 0;
+  const endOf = (end: End, nx: number, ny: number): void => {
+    const d2 = nx * nx + ny * ny;
+    end.d2 = d2;
+    if (!(d2 < whole) || frame === undefined) return;
+    const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
+    const out = capped ? capSin[bin] : 1;
+    const gz = capped ? -capCos[bin] : -Math.sqrt(1 - d2);
+    end.light = out * (nx * lx + ny * ly) + gz * lz;
+    const gx = nx * out;
+    const gy = ny * out;
+    end.north = frame[3] * gx + frame[4] * gy + frame[5] * gz;
+    end.lon = atanOf(frame[0] * gx + frame[1] * gy + frame[2] * gz, frame[6] * gx + frame[7] * gy + frame[8] * gz);
+  };
+  /** What a whole run between two ends is: 1 night, 2 a belt's tone (`runEven`, `runOdd` by the dither), 0 it may change on the way. */
+  const runOf = (a: End, b: End): number => {
+    // (What lies between two ends stays between them, or strays by a small part of what they differ.)
+    const light = 0.004 + 0.3 * Math.abs(a.light - b.light);
+    if (two === undefined && a.light < nightFrom - light && b.light < nightFrom - light) return 1;
+    // (A second sun can only add to the day.)
+    const day = 0.12 + (two === undefined ? 0 : two.cut1) + light;
+    if (!(a.light > day && b.light > day)) return 0;
+    const stray = 0.004 + 0.3 * Math.abs(a.north - b.north);
+    const [low, high] = a.north < b.north ? [a.north - stray, b.north + stray] : [b.north - stray, a.north + stray];
+    const along = ALONG[asinAt(-low)];
+    if (along !== ALONG[asinAt(-high)]) return 0;
+    const belt = Math.floor((1 - high) * 0.5 * bands);
+    if (belt !== Math.floor((1 - low) * 0.5 * bands) || belt < 0 || belt >= belts.length || belt > bands + 1) return 0;
+    const [ua, ub] = [(a.lon + belts[belt]) * PER_TURN + shift, (b.lon + belts[belt]) * PER_TURN + shift];
+    const aside = 0.05 + 0.3 * Math.abs(ua - ub);
+    const column = Math.floor(Math.min(ua, ub) - aside);
+    if (column !== Math.floor(Math.max(ua, ub) + aside)) return 0;
+    const wobble = (patches[along + (column & (MAP_W - 1))] - 0.5) * 0.7;
+    const [top, bottom] = [(1 - high) * 0.5 * bands + wobble, (1 - low) * 0.5 * bands + wobble];
+    const v = Math.floor(top);
+    const [f, g] = [top - v, bottom - v];
+    if (f > 0.14 && g < 0.86) runEven = runOdd = tones[((v % 4) + 4) % 4];
+    else if (g < 0.14 || (f > 0.86 && g < 1)) {
+      runEven = tones[(((v + (g < 0.14 ? -1 : 1)) % 4) + 4) % 4];
+      runOdd = tones[((v % 4) + 4) % 4];
+    } else return 0;
+    return 2;
+  };
   for (let y = y0; y <= y1; y += 1) {
+    let tryAt = x0;
     const ny = (y + 0.5 - cy) / r;
     const lat = Math.asin(Math.max(-1, Math.min(1, ny)));
     const row = Math.min(MAP_H - 1, Math.floor(((lat + Math.PI / 2) / Math.PI) * MAP_H)) * MAP_W;
     const across = Math.sqrt(Math.max(0.0001, 1 - ny * ny));
+    let known = -1; // (The cell `far` was asked at: the next run's near end.)
     for (let x = x0; x <= x1; x += 1) {
       const nx = (x + 0.5 - cx) / r;
       const d2 = nx * nx + ny * ny;
+      if (runs && x + RUN.cells <= x1 && x >= tryAt) {
+        if (known !== x) endOf(near, nx, ny);
+        else [near, far] = [far, near];
+        endOf(far, (x + RUN.cells + 0.5 - cx) / r, ny);
+        known = x + RUN.cells;
+        const fill = near.d2 < whole && far.d2 < whole ? runOf(near, far) : 0;
+        if (fill !== 0) {
+          const at = y * w + x;
+          for (let n = 0; n < RUN.cells; n += 1) pixels[at + n] = fill === 1 ? night : BAYER[((x + n) & 3) + ((y & 3) << 2)] < 0.5 ? runEven : runOdd;
+          x += RUN.cells - 1;
+          continue;
+        }
+        tryAt = x + RUN.cells;
+      }
       if (d2 > 1) {
         if (thick === 0) continue;
         // The rim against space: on the side toward the sun (a little round the edge, as air scatters), fading outward.
