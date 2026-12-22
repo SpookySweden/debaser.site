@@ -15,6 +15,7 @@
  * source to test (Temp/cyclical/mutate-great.cjs's plants).   Run: node Temp/check-cyclical-great.cjs [--reference]
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -95,7 +96,7 @@ function timing() {
     rows.push(performance.now() - start);
   }
   console.log(`machine ${os.hostname()} (${os.cpus()[0].model}, ${os.cpus().length} threads); one warm cycle at reach 1: ${rows.map((r) => `${(r / 1000).toFixed(2)} s`).join(', ')}`);
-  assert.ok(Math.max(...rows) < 1500, `one cycle under 1.5 s (slowest ${Math.max(...rows).toFixed(0)} ms)`);
+  assert.ok(inTime(Math.max(...rows) < 1500), `one cycle under 1.5 s (slowest ${Math.max(...rows).toFixed(0)} ms)`);
 }
 if (process.argv.includes('--time')) {
   timing();

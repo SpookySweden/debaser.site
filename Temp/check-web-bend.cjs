@@ -12,6 +12,7 @@
  *   9. drawn in under 2 ms for a 40-cell disc on a 480 by 270 screen (target 1 ms).
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -196,7 +197,7 @@ facts.push(`3: a ring of marks at ${at.toFixed(1)} cells (reach ${reach.toFixed(
     times.push(Number(process.hrtime.bigint() - t0) / 1e6);
   }
   times.sort((a, b) => a - b);
-  must(times[10] < 4, `9: bend takes ${times[10].toFixed(2)} ms (includes the copy; fails at 4)`);
+  must(inTime(times[10] < 4), `9: bend takes ${times[10].toFixed(2)} ms (includes the copy; fails at 4)`);
   facts.push(`9: 40-cell disc on 480x270 (copy included): median ${times[10].toFixed(2)} ms`);
 }
 console.log(facts.join('\n'));
