@@ -98,22 +98,32 @@ const LOSS: Readonly<Record<LayerId, readonly [number, number, number]>> = {
   weight: [0, 0, 0],
 };
 
+/** The light being added up (`see`, thousands of times a picture: nothing is made for it). */
+let red = 0;
+let green = 0;
+let blue = 0;
+function add(ink: readonly number[], much: number): void {
+  red += ink[0] * much;
+  green += ink[1] * much;
+  blue += ink[2] * much;
+}
 /** What this layer sees of `stuff`, into `out`. */
 export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
   const { layer } = eye;
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  const add = (ink: readonly number[], much: number): void => {
-    r += ink[0] * much;
-    g += ink[1] * much;
-    b += ink[2] * much;
-  };
+  red = 0;
+  green = 0;
+  blue = 0;
   if (layer === 'weight') {
     // The map: nothing where it is thinner than even; its colour runs with the logarithm of how thick.
     const thick = Math.log2(1 + Math.max(0, stuff.weight)) / 4;
     if (thick > 0) add(along(eye.scale, thick), Math.min(1, 0.25 + thick));
-    return Object.assign(out, { r, g, b, passR: 1, passG: 1, passB: 1 });
+    out.passR = 1;
+    out.passG = 1;
+    out.passB = 1;
+    out.r = red;
+    out.g = green;
+    out.b = blue;
+    return out;
   }
   const { dust, glow, hard, lit } = stuff;
   const loss = LOSS[layer];
@@ -125,9 +135,9 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
     if (layer === 'natural') {
       // Hydrogen's deep red, lifted toward coral by the paler lines beside it. Where the light is hardest oxygen's green outshines it: 1.3
       // times in Orion, near 5 in a planetary nebula's middle (measured: `DESIGN.md` 2 and 3; the figures here are NEBULAE's).
-      const red = 1 - 0.8 * hard * hard;
-      add(eye.hydrogen, glow * 0.78 * red);
-      add(eye.suns[0], glow * 0.2 * red);
+      const left = 1 - 0.8 * hard * hard;
+      add(eye.hydrogen, glow * 0.78 * left);
+      add(eye.suns[0], glow * 0.2 * left);
       // (Its dye leans to blue: hydrogen's own blue line comes with it.)
       add(eye.oxygen, glow * 1.05 * hard * hard);
     } else if (layer === 'gases') {
@@ -148,9 +158,9 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
       if (k > 0) add(along(eye.scale, k), (0.22 + 0.62 * k) * (1 - through(dust, 0.45)));
     }
   }
-  out.r = r;
-  out.g = g;
-  out.b = b;
+  out.r = red;
+  out.g = green;
+  out.b = blue;
   return out;
 }
 

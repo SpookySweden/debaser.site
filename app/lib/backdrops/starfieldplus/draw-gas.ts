@@ -9,7 +9,7 @@ import { UNLIT, type UnlitGas, gulfOf as unlitGulf, heatOf, newUnlitGas, ringOf,
 import { HEARTGAS } from './heartgas';
 import { newDeadSuns, withShells } from './deadshells';
 import { type Hush as VeilHush, drawVeils, newVeils, stepVeils } from './heartveil';
-import { GASLIGHT, type Shell, newNovas, shellsOf, startNova, stepNovas } from './gaslight';
+import { GASLIGHT, type Nova, type Shell, newNovas, shellsOf, startNova, stepNovas } from './gaslight';
 import { newWake, stepWake } from './gasflow';
 import { cloudsFactor, shedOf, wispPlaces } from './skydial';
 import { farCell } from './stages';
@@ -191,6 +191,9 @@ function wispsFor(portrait: Portrait, seed: number, sky: StarState): Wisps {
  * with its sky, so one blown in another sky is never started in this one).
  */
 const novasHeld = { portrait: null as Portrait | null, sky: null as StarState | null, novas: newNovas(), at: 0, flow: { wake: newWake(), moving: false }, blown: [] as { x: number; y: number; z: number; k: number; sky: StarState }[] };
+/** Which sun each nova was, and the layer (FOUR WAYS OF SEEING) their colours were made in: another layer, and they are made again. */
+const novaOf = new WeakMap<Nova, number>();
+let novasIn: string = 'off';
 /** The shells the wisps are handed each picture (kept, so none is made a picture). */
 const wispShells: Shell[] = [];
 /** (Read by `Temp/check-omega-gaslight-real.cjs`.) */
@@ -228,7 +231,18 @@ export function drawGas(f: OpenSystems) {
     stepWake(novasHeld.flow.wake, camera.x, camera.y, camera.z, gasDt, !still);
     novasHeld.flow.moving = !still;
     novasHeld.at = state.t + state.heldT;
-    for (const b of novasHeld.blown) if (b.sky === state) startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
+    for (const b of novasHeld.blown) if (b.sky === state) {
+      startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
+      const born = [...novasHeld.novas.list, ...novasHeld.novas.waiting].find((nova) => nova.x === b.x && nova.y === b.y && nova.z === b.z);
+      if (born !== undefined) novaOf.set(born, b.k);
+    }
+    if (novasIn !== SEEING.layer) {
+      novasIn = SEEING.layer;
+      for (const nova of [...novasHeld.novas.list, ...novasHeld.novas.waiting]) {
+        const k = novaOf.get(nova);
+        if (k !== undefined) nova.colour = sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1);
+      }
+    }
     novasHeld.blown.length = 0;
     // LIVING SKY: and the shells round the suns that have died of the galaxy's age (`./deadshells.ts`).
     const gassed = state.features.omega === true && !starless ? withShells(deadSuns, shown, { systems: state.systems, count: MOST_SYSTEMS, drawOf: ageDraw, dwarfs: AGE_DWARFS, age: state.age, radius: portrait.radius, seed: portrait.field?.seed ?? 0 }) : shown;

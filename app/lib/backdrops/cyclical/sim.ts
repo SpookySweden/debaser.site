@@ -295,6 +295,8 @@ export type CyclicalState = {
   gooLut: Uint32Array;
   /** How much of its light the goo has (`hazeAt`), as the colours were last worked out. */
   haze?: number;
+  /** The layer (FOUR WAYS OF SEEING) its colours were last made for (unset: none). */
+  seenIn?: string;
   /**
    * The next cycle at its first moment, made once POINT B begins (the screen is still, so the moment it takes is not seen):
    * the zoom's last frames show it through the dust, and at the turn it becomes this cycle without being made again.
@@ -673,13 +675,11 @@ function countSlice(state: CyclicalState, view: View, w: number, h: number, part
   }
 }
 
-/** The layer the colours below were last made for. */
-let seenIn: string = 'off';
 function colours(state: CyclicalState, palette: Palette, ground: number, zoom = 1): void {
   const haze = hazeAt(zoom);
   const layer = looking();
-  if (state.palette === palette && state.ground === ground && state.haze === haze && seenIn === SEEING.layer) return;
-  seenIn = SEEING.layer;
+  if (state.palette === palette && state.ground === ground && state.haze === haze && (state.seenIn ?? 'off') === SEEING.layer) return;
+  state.seenIn = SEEING.layer;
   state.haze = haze;
   state.palette = palette;
   state.ground = ground;

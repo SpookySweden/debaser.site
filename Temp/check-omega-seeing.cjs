@@ -10,11 +10,15 @@
  *   6. THE COLOURS ARE TRUE ON EVERY THEME: no theme repaints a dye a layer uses in OMEGA.
  *   7. THE PICTURE (a real galaxy): the layers differ; no value, or one that is no layer, is the old picture cell for cell; a layer moves no
  *      camera and no body; after OMEGA's picture no layer is left on for another background.
+ *   8. THE WEB, two universes side by side: each pane takes the layer, and gives it back.
+ *   9. ROUND A GREAT HOLE the colours kept between pictures are made again when the layer changes.
+ * The old picture itself is held against main by `Temp/SPLIT-OMEGA/same-sky.cjs`; here switched off is held against never switched on.
  * Run: node Temp/check-omega-seeing.cjs (the clean run, then each plant: it must turn its own claim red).
  */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const ts = require('typescript');
 const { omega } = require('./SPLIT-OMEGA/same-sky.cjs');
 const LIB = path.join(__dirname, '..', 'app', 'lib');
@@ -49,7 +53,7 @@ function loader(plant) {
 }
 
 /** Every claim, as [number, words, holds]. */
-function claimsOf(L, picture) {
+function claimsOf(L) {
   const out = [];
   const claim = (part, words, holds) => out.push([part, words, holds === true]);
   const E = L.of('engine.ts');
@@ -108,8 +112,44 @@ function claimsOf(L, picture) {
   claim(6, `each of the ${used.size} dyes a layer uses is one a background may ask for`, [...used].every((name) => E.DYES.includes(name)));
   claim(6, `no theme (${Object.keys(T.THEME_TUNES).length}) repaints one in OMEGA`, Object.keys(T.THEME_TUNES).every((theme) => { const p = T.themePalette(theme, 'cyclical', palette, true); return [...used].every((name) => p[name] === palette[name]); }));
 
-  // 7
-  if (picture) {
+  // 9
+  const A = L.of('starfieldplus/around.ts');
+  const suns = Array.from({ length: 9 }, (_, n) => ({ x: 20 + n * 9, y: n, z: n * 5 - 20 }));
+  let asked = 0;
+  const askIn = (layer) => { Y.SEEING.layer = layer; asked = 0; A.setSources(suns, () => (asked += 1), 0, 0, 0, 1); Y.SEEING.layer = 'off'; return asked; };
+  claim(9, 'round a great hole the colours are asked for once, kept, and asked for again in another layer', askIn('off') > 0 && askIn('off') === 0 && askIn('gases') > 0 && askIn('gases') === 0 && askIn('off') > 0);
+  return out;
+}
+
+/** The claims on a real picture: `galaxy` or `web`. */
+function pictured(L, scene) {
+  const out = [];
+  const claim = (part, words, holds) => out.push([part, words, holds === true]);
+  const E = L.of('engine.ts');
+  const Y = L.of('seeing/layers.ts');
+  const { DYES } = L.lib('ui/themes.ts');
+  const palette = Object.fromEntries(E.DYES.map((name) => [name, E.pixelFromHex(DYES[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] ?? '') ?? 0]));
+  if (scene === 'web') {
+    const O = L.of('cyclical/dive.ts');
+    const p = omega(L, { parallel: '2' }, { into: false });
+    p.run(4, 99);
+    const draw = (layer) => { for (let k = 0; k < 3; k += 1) O.omegaEngine.render(p.state, layer === undefined ? p.v : { ...p.v, layer }, p.pixels, palette, p.env); return Uint32Array.from(p.pixels); };
+    // (Each pane's own table of its galaxies' colours: the threads' light is another file's.)
+    const inks = (side) => (side === 0 ? p.state.cosmos : p.state.cosmos.panes[side - 1]).matterLut.join();
+    const half = (px, side) => { const w = p.env.w; const got = []; for (let i = 0; i < px.length; i += 1) if ((i % w < w / 2 ? 0 : 1) === side) got.push(px[i]); return got.join(); };
+    draw();
+    const plain = draw();
+    const own = [inks(0), inks(1)];
+    const heat = draw('heat');
+    const lent = [inks(0), inks(1)];
+    const back = draw();
+    for (const side of [0, 1]) {
+      claim(8, `pane ${side + 1} takes the layer, its galaxies too`, half(heat, side) !== half(plain, side) && lent[side] !== own[side]);
+      claim(8, `pane ${side + 1} gives it back cell for cell`, half(back, side) === half(plain, side) && inks(side) === own[side]);
+    }
+    return out;
+  }
+  {
     const O = L.of('cyclical/dive.ts');
     const p = omega(L, {});
     p.skip(20);
@@ -128,6 +168,18 @@ function claimsOf(L, picture) {
     claim(7, 'after OMEGA\'s picture no layer is left on', Y.SEEING.layer === 'off');
     draw();
     claim(7, 'and switched off again, the old picture is back cell for cell', plain.equals(draw()));
+    // At the galaxy's great hole, whose light and streams keep colours of their own.
+    p.act(O.TO_HEART ?? 'toheart');
+    const g = p.sky();
+    if (!g.visit?.heart) L.of('starfieldplus/sim.ts').goToHeart(g, 0, p.gv());
+    p.skip(400);
+    // (The old picture itself eases on there for some twenty drawings: till it stands still.)
+    for (let k = 0; k < 10; k += 1) draw();
+    const hole = draw();
+    claim(7, 'at the great hole the old picture stands still', hole.equals(draw()));
+    claim(7, 'at the great hole a layer shows', !hole.equals(draw('gases')));
+    draw();
+    claim(7, 'and switched off there, the old picture is back cell for cell', hole.equals(draw()));
   }
   return out;
 }
@@ -141,22 +193,43 @@ const PLANTS = [
   { name: 'HEAT stopped by dust', part: 4, file: 'seeing/layers.ts', from: 'heat: [0.078, 0.041, 0.078]', to: 'heat: [0.78, 1, 1.32]' },
   { name: 'NATURAL sees the cold', part: 5, file: 'seeing/layers.ts', from: "layer === 'heat' ? [120, 500] : [900, 2600]", to: '[120, 500]' },
   { name: 'a theme repaints OMEGA', part: 6, file: 'backdrops/theme.ts', from: '            : {};\n  return { ...base, ...paint };', to: '            : { rose: ink[0] };\n  return { ...base, ...paint };' },
-  { name: 'the layer left on', part: 7, file: 'cyclical/dive.ts', from: 'seeThrough(null);', to: '', picture: true },
+  { name: 'the layer left on', part: 7, file: 'cyclical/dive.ts', from: 'seeThrough(null);', to: '', scene: 'galaxy' },
+  { name: 'the hole keeps the layer\'s colours', part: 9, file: 'starfieldplus/around.ts', from: ' || sourcesIn !== SEEING.layer', to: '' },
+  { name: 'one memory for every pane', part: 8, file: 'cyclical/sim.ts', from: "(state.seenIn ?? 'off') === SEEING.layer", to: "((globalThis.__one ??= 'off') === SEEING.layer || ((globalThis.__one = SEEING.layer), false))", scene: 'web' },
 ];
 
-let bad = 0;
-const clean = claimsOf(loader(), true);
-for (const [part, words, holds] of clean) {
-  if (!holds) bad += 1;
-  console.log(`${holds ? 'ok  ' : 'RED '} ${part}. ${words}`);
-}
-for (const plant of PLANTS) {
+// A picture is played in a process of its own, all of them side by side: --picture <scene> [plant's name] says its claims as JSON.
+if (process.argv[2] === '--picture') {
+  const plant = PLANTS.find((one) => one.name === process.argv[4]);
   const L = loader(plant);
-  // (Only a claim that held in the clean run counts: one that is red anyway catches nothing.)
-  const red = claimsOf(L, plant.picture === true).filter(([, , holds], n) => !holds && clean[n][2]).map(([part]) => part);
-  const caught = L.planted() && red.includes(plant.part);
-  if (!caught) bad += 1;
-  console.log(`${caught ? 'ok  ' : 'RED '} plant "${plant.name}": ${caught ? `caught by ${plant.part}` : `not caught (red: ${red.join(', ') || 'none'})`}`);
+  process.stdout.write('CLAIMS ' + JSON.stringify(pictured(L, process.argv[3]).map((c) => (L.planted() ? c : [c[0], c[1], true]))) + '\n');
+  process.exit(0);
 }
-console.log(bad === 0 ? `omega-seeing: ${clean.length} claims and ${PLANTS.length} plants ran` : `omega-seeing: ${bad} RED`);
-process.exit(bad === 0 ? 0 : 1);
+const played = (scene, name) => new Promise((done) => {
+  const child = spawn(process.execPath, [__filename, '--picture', scene, ...(name === undefined ? [] : [name])], { stdio: ['ignore', 'pipe', 'inherit'] });
+  let text = '';
+  child.stdout.on('data', (piece) => (text += piece));
+  child.on('close', () => { const line = text.split('\n').find((one) => one.startsWith('CLAIMS ')); done(line === undefined ? null : JSON.parse(line.slice(7))); });
+});
+(async () => {
+  let bad = 0;
+  const pure = claimsOf(loader());
+  const scenes = {};
+  [scenes.galaxy, scenes.web] = await Promise.all([played('galaxy'), played('web')]);
+  const clean = [...pure, ...(scenes.galaxy ?? [[7, 'the galaxy was never drawn', false]]), ...(scenes.web ?? [[8, 'the web was never drawn', false]])];
+  for (const [part, words, holds] of clean) {
+    if (!holds) bad += 1;
+    console.log(`${holds ? 'ok  ' : 'RED '} ${part}. ${words}`);
+  }
+  const tried = await Promise.all(PLANTS.map(async (plant) => (plant.scene === undefined ? claimsOf(loader(plant)) : await played(plant.scene, plant.name))));
+  PLANTS.forEach((plant, i) => {
+    // (Only a claim that held in the clean run counts: one that is red anyway catches nothing.)
+    const was = plant.scene === undefined ? pure : (scenes[plant.scene] ?? []);
+    const red = (tried[i] ?? []).filter(([, , holds], n) => !holds && was[n]?.[2] === true).map(([part]) => part);
+    const caught = red.includes(plant.part);
+    if (!caught) bad += 1;
+    console.log(`${caught ? 'ok  ' : 'RED '} plant "${plant.name}": ${caught ? `caught by ${plant.part}` : `not caught (red: ${red.join(', ') || 'none'})`}`);
+  });
+  console.log(bad === 0 ? `omega-seeing: ${clean.length} claims and ${PLANTS.length} plants ran` : `omega-seeing: ${bad} RED`);
+  process.exit(bad === 0 ? 0 : 1);
+})();

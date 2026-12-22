@@ -5,7 +5,7 @@
  */
 import { mix, pixel, type Palette } from '../engine';
 import type { Values } from '../knobs';
-import { along, eyeOf, newSeen, SEEING, see, sunPlace, sunShare, type LayerId, type Seen } from './layers';
+import { along, eyeOf, newSeen, SEEING, see, sunPlace, sunShare, type Eye, type LayerId, type Seen } from './layers';
 import { nothing, strips } from './matter';
 
 export { SEEING };
@@ -43,8 +43,14 @@ export function grainInk(layer: LayerId, palette: Palette, heat: number, outside
   const eye = eyeOf(layer, palette);
   const kelvin = kelvinOf(0.12 + heat * 0.95);
   const young = strips(kelvin);
-  const stuff = Object.assign(nothing(), { shine: 1 - 0.4 * young * outside, kelvin, glow: 0.55 * young * outside, hard: 0.45, dust: 1.2 * young * outside, lit: 3000 * young * outside, by: kelvin });
-  const seen = see(stuff, eye, newSeen());
+  clean();
+  stuff.shine = 1 - 0.4 * young * outside;
+  stuff.kelvin = stuff.by = kelvin;
+  stuff.glow = 0.55 * young * outside;
+  stuff.hard = 0.45;
+  stuff.dust = 1.2 * young * outside;
+  stuff.lit = 3000 * young * outside;
+  const seen = see(stuff, eye, out);
   return inked([seen.r, seen.g, seen.b], 1);
 }
 /** A world by its sun's light, thrown back: GASES sees a pale scrap of it; HEAT sees its own warmth (`tone`: which world, till its real warmth is handed in). */
@@ -72,8 +78,14 @@ export function hotInk(layer: LayerId, palette: Palette): number {
 export function galaxyInk(layer: LayerId, palette: Palette, left: number, burns: number): number {
   const kelvin = 3300 * 3.6 ** left;
   const born = Math.min(1, burns * 1.3) * Math.min(1, left * 1.6);
-  const stuff = Object.assign(nothing(), { shine: 0.35 + 0.4 * burns, kelvin, glow: 0.95 * born, hard: 0.3 + 0.55 * left, dust: 2.4 * born, lit: 200 + 30000 * born, by: kelvin });
-  const seen = see(stuff, eyeOf(layer, palette), newSeen());
+  clean();
+  stuff.shine = 0.35 + 0.4 * burns;
+  stuff.kelvin = stuff.by = kelvin;
+  stuff.glow = 0.95 * born;
+  stuff.hard = 0.3 + 0.55 * left;
+  stuff.dust = 2.4 * born;
+  stuff.lit = 200 + 30000 * born;
+  const seen = see(stuff, eyeOf(layer, palette), out);
   return inked([seen.r, seen.g, seen.b], 1);
 }
 
@@ -85,31 +97,43 @@ export function wispSeen(layer: LayerId, palette: Palette, kind: 'lit' | 'blue',
   return layer === 'natural' ? (sun === 0 ? inked(eye.suns[4], 0.8) : mix(sun, inked(eye.suns[4], 1), 0.5)) : inked(eye.suns[0], 0.4);
 }
 
-/** What today's gas says of itself at a sample (`starfieldplus/nebulae.ts` layCloud). `near`: how near its hot sun, 1 beside it; `hot`: that sun's heat; `inside`: how far you are in it; `far`: how far outside the galaxy. */
-type Gas = { dense: number; lump: number; wisp: number; facing: number; edge: number; near: number; hot: number; inside: number; far: number };
+/** Clears the one description this file works with (thousands a picture: none is made for each). */
 const stuff = nothing();
 const out = newSeen();
-export function cloudSeen(layer: LayerId, palette: Palette, kind: 'lit' | 'blue' | 'dark', gas: Gas, light: number): Seen {
-  const { dense, lump, wisp, facing, edge, near, hot, inside, far } = gas;
-  const kelvin = kelvinOf(hot);
+function clean(): void {
+  stuff.shine = stuff.kelvin = stuff.lit = stuff.by = stuff.dust = stuff.glow = stuff.hard = stuff.weight = stuff.hot = 0;
+}
+
+/**
+ * What today's gas says of itself at a sample (`starfieldplus/nebulae.ts` layCloud fills it in and asks `cloudSeen`). `near`: how near its hot sun, 1 beside
+ * it; `hot`: that sun's heat; `inside`: how far you are in it; `far`: how far outside the galaxy.
+ */
+export const GAS = { dense: 0, lump: 0, wisp: 0, facing: 0, edge: 0, near: 0, hot: 0, inside: 0, far: 0 };
+export function cloudSeen(eye: Eye, kind: 'lit' | 'blue' | 'dark', light: number): Seen {
+  const { dense, lump, wisp, facing, edge, near, inside, far } = GAS;
+  const kelvin = kelvinOf(GAS.hot);
   const side = 1 + Math.max(-0.7, Math.min(1.1, facing * 1.2));
-  Object.assign(stuff, { shine: 0, kelvin: 0, by: kelvin, glow: 0, hard: 0 });
+  clean();
   // Thin gas glows or scatters; the thick of its lumps is dust that nothing gets through.
   const thick = Math.max(0, dense - 0.42);
-  if (kind === 'dark') Object.assign(stuff, { dust: 9 * dense * dense * (1 - 0.8 * far), lit: 2 + 12 * Math.max(0, facing), by: 4500 });
-  else if (kind === 'blue') Object.assign(stuff, { dust: 1.3 * dense * (1 + 0.8 * far), lit: 60 + 3000 * near * side, by: Math.max(9000, kelvin) });
-  else {
-    const strip = Math.max(0.35, strips(kelvin));
-    Object.assign(stuff, {
-      dust: (0.5 * dense + 16 * thick * thick * (0.3 + 1.2 * lump)) * (1 - 0.55 * inside) * (1 - 0.6 * far),
-      lit: 12 + 9000 * near * near * near * side * (1 + 2 * edge),
-      // (Lit from outside in: the light is spent on the skin, so the thick of it glows the less.)
-      glow: dense * strip * (0.3 + 0.7 * near + 0.7 * wisp) * side * (1 + 0.9 * edge) * Math.exp(-1.6 * thick) * (1 + 0.9 * far),
-      // (A star-birth cloud's heart is about 0.75, as Orion's is; 1 is a dying sun's ember or a fast shock.)
-      hard: Math.max(0, Math.min(0.75, 0.08 + 1.05 * near + 0.25 * edge - 0.55 * thick - 0.15 * (lump - 0.5))) * (1 - 0.45 * far),
-    });
+  if (kind === 'dark') {
+    stuff.dust = 9 * dense * dense * (1 - 0.8 * far);
+    stuff.lit = 2 + 12 * Math.max(0, facing);
+    stuff.by = 4500;
+  } else if (kind === 'blue') {
+    stuff.dust = 1.3 * dense * (1 + 0.8 * far);
+    stuff.lit = 60 + 3000 * near * side;
+    stuff.by = Math.max(9000, kelvin);
+  } else {
+    stuff.dust = (0.5 * dense + 16 * thick * thick * (0.3 + 1.2 * lump)) * (1 - 0.55 * inside) * (1 - 0.6 * far);
+    stuff.lit = 12 + 9000 * near * near * near * side * (1 + 2 * edge);
+    stuff.by = kelvin;
+    // (Lit from outside in: the light is spent on the skin, so the thick of it glows the less.)
+    stuff.glow = dense * Math.max(0.35, strips(kelvin)) * (0.3 + 0.7 * near + 0.7 * wisp) * side * (1 + 0.9 * edge) * Math.exp(-1.6 * thick) * (1 + 0.9 * far);
+    // (A star-birth cloud's heart is about 0.75, as Orion's is; 1 is a dying sun's ember or a fast shock.)
+    stuff.hard = Math.max(0, Math.min(0.75, 0.08 + 1.05 * near + 0.25 * edge - 0.55 * thick - 0.15 * (lump - 0.5))) * (1 - 0.45 * far);
   }
-  see(stuff, eyeOf(layer, palette), out);
+  see(stuff, eye, out);
   out.r *= light;
   out.g *= light;
   out.b *= light;
