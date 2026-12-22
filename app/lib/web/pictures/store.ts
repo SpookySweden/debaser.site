@@ -40,6 +40,10 @@ export type PictureStore = {
   write(note: Note): Promise<void>;
   put(copy: Uint8Array): Promise<string>;
   get(key: string): Promise<Buffer | null>;
+  /** How many asks a method has made in the last day, kept across a restart (`asks.ndjson`): the day's caps hold through every rebuild. */
+  asksToday(method: Method, at: number): number;
+  /** Counts one ask at once and writes it down. */
+  spend(method: Method, at: number): Promise<void>;
   /** Methods switched off by name, one a line, in `off.txt` in the folder: no rebuild needed. */
   off(): Promise<Set<string>>;
 };
@@ -76,8 +80,27 @@ export async function openStore(dir: string, now: () => number = Date.now): Prom
     }
   }
 
+  // The day's asks, one line each: "<method> <time>". Older ones are dropped on opening.
+  const asksFile = at('asks.ndjson');
+  const asks = new Map<string, number[]>();
+  let askLines = 0;
+  for (const line of (await readFile(asksFile, 'utf8').catch(() => '')).split('\n')) {
+    const [method, time] = line.split(' ');
+    const when = Number(time);
+    if (!method || !Number.isFinite(when)) continue;
+    askLines += 1;
+    if (now() - when < DAY) asks.set(method, [...(asks.get(method) ?? []), when]);
+  }
+  const askKept = [...asks.values()].reduce((sum, list) => sum + list.length, 0);
+  if (askLines > askKept) await writeFile(asksFile, [...asks].flatMap(([method, list]) => list.map((when) => `${method} ${when}\n`)).join('')).catch(() => undefined);
+
   return {
     notes,
+    asksToday: (method, when) => (asks.get(method) ?? []).filter((each) => when - each < DAY).length,
+    spend(method, when) {
+      asks.set(method, [...(asks.get(method) ?? []).filter((each) => when - each < DAY), when]);
+      return appendFile(asksFile, `${method} ${when}\n`);
+    },
     uses: (key) => counts.get(key) ?? 0,
     async write(note) {
       const before = notes.get(note.id)?.key;
