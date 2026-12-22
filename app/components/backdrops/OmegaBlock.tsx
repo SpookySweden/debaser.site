@@ -138,19 +138,16 @@ function Strip({ onLeave }: { onLeave: () => void }) {
     };
   }, [stop]);
 
-  /** A key on the strip that works while it is held, as its letter does. */
-  const hold = (key: string, other: boolean) => ({
-    onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
-      if (event.button !== 0) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      stop();
-      if (!window.matchMedia(STILL).matches) holding.current = key;
-      send(HELD[key][other ? 1 : 0]);
-      setHere(blockHere());
-    },
-    onPointerUp: stop,
-    onPointerCancel: stop,
-  });
+  /** A key of the strip that works while it is held, as its letter does (`other`: its other way). */
+  const press = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const { held = '', other } = event.currentTarget.dataset;
+    stop();
+    if (!window.matchMedia(STILL).matches) holding.current = held;
+    send(HELD[held][other === undefined ? 0 : 1]);
+    setHere(blockHere());
+  }, [stop]);
 
   const [first, second] = blockLines(says);
   return (
@@ -160,16 +157,16 @@ function Strip({ onLeave }: { onLeave: () => void }) {
         <span>{second}</span>
       </div>
       <div className="omega-block-keys text-xl">
-        <button type="button" className={KEY} {...hold('t', false)} data-block-key="turn" data-explain="TURNS THE CUT WHILE YOU HOLD IT, ABOUT THE LONG LINE ACROSS THE SCREEN. LET GO AND IT RESTS THERE. THE T KEY DOES IT TOO">
+        <button type="button" className={KEY} data-held="t" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="turn" data-explain="TURNS THE CUT WHILE YOU HOLD IT, ABOUT THE LONG LINE ACROSS THE SCREEN. LET GO AND IT RESTS THERE. THE T KEY DOES IT TOO">
           [ T TURN ]
         </button>
-        <button type="button" className={KEY} {...hold('t', true)} data-block-key="turn-back" data-explain="TURNS THE CUT THE OTHER WAY WHILE YOU HOLD IT. SHIFT AND THE T KEY TOGETHER DO IT TOO">
+        <button type="button" className={KEY} data-held="t" data-other="" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="turn-back" data-explain="TURNS THE CUT THE OTHER WAY WHILE YOU HOLD IT. SHIFT AND THE T KEY TOGETHER DO IT TOO">
           [ BACK ]
         </button>
-        <button type="button" className={KEY} {...hold('m', false)} data-block-key="more" data-explain="LETS MORE OF THE UNIVERSE IN WHILE YOU HOLD IT, UNTIL ALL OF IT IS THERE. THE M KEY DOES IT TOO">
+        <button type="button" className={KEY} data-held="m" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="more" data-explain="LETS MORE OF THE UNIVERSE IN WHILE YOU HOLD IT, UNTIL ALL OF IT IS THERE. THE M KEY DOES IT TOO">
           [ M LET MORE IN ]
         </button>
-        <button type="button" className={KEY} {...hold('m', true)} data-block-key="less" data-explain="LETS LESS IN AGAIN WHILE YOU HOLD IT, DOWN TO ONE THIN CUT. SHIFT AND THE M KEY TOGETHER DO IT TOO">
+        <button type="button" className={KEY} data-held="m" data-other="" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="less" data-explain="LETS LESS IN AGAIN WHILE YOU HOLD IT, DOWN TO ONE THIN CUT. SHIFT AND THE M KEY TOGETHER DO IT TOO">
           [ LESS ]
         </button>
         <button type="button" className={KEY} onClick={() => send(BLOCK.map)} data-block-key="map" data-explain="TURNS IT BACK BY ITSELF TO THE MAP YOU KNOW. THE B KEY DOES IT TOO, AND ESC">

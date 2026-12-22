@@ -13,7 +13,7 @@
  *  5. more: all of it let in, at any angle, is every galaxy once; the picture never goes near white;
  *  6. when: it turns from 4:48 to 51:00 of an hour's cycle, and comes home by itself after;
  *  7. calm: with motion off, a press is one step;  8. page: the switch, the keys, the words.
- *   --only <part>    --plant <name>: a fault put in on purpose (each is caught): third, slope, twice, face, edge, greedy, home, leak
+ *   --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, twice, face, edge, greedy, home, leak
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -410,4 +410,9 @@ part('page', () => {
 });
 
 console.log(`${claims} claims, ${wrong.length} red`);
+if (plant !== null) {
+  // (A plant is caught by a claim that ran and went red, never by a crash.)
+  console.log(wrong.length > 0 ? `CAUGHT: ${plant}` : `NOT CAUGHT: ${plant}`);
+  process.exit(wrong.length > 0 ? 0 : 1);
+}
 if (claims === 0 || wrong.length > 0) process.exit(1);

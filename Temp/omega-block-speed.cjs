@@ -1,0 +1,78 @@
+/*
+ * What the block (`cyclical/block.ts`) costs, at DOT SIZE 5 on a 1920 by 1080 screen: making it, a frame at rest on the map, at rest
+ * turned, turning, and with all of it let in. A frame is one step and one picture, in pure node; making it is the helper thread's
+ * own work, from the cycle to the last galaxy. Never on SERVER:
+ *   node "<lane>\heavy-step.cjs" <GROUP> --alone -- node Temp/omega-block-speed.cjs      (the laptop first)
+ */
+'use strict';
+const os = require('node:os');
+if (os.hostname().toUpperCase() === 'SERVER') {
+  console.log('NOT RUN: speed is never measured on SERVER');
+  process.exit(2);
+}
+const { block, sky } = require('./BLOCK/run.cjs');
+const ms = () => Number(process.hrtime.bigint()) / 1e6;
+const share = (list, at) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * at))];
+const e = block();
+const { B, BLOCK, V } = e;
+console.log(`${os.hostname()}, ${os.cpus()[0].model.trim()}, ${os.cpus().length} threads, node ${process.version}`);
+
+const mb = () => process.memoryUsage().arrayBuffers / 2 ** 20;
+const before = mb();
+let most = 0;
+const [making, placing] = [[], []];
+for (const n of [424, 425, 426, 427]) {
+  const handle = e.T.makeBlockHelper();
+  const { reply } = handle({ id: 1, u: 0, n, spread: 0.5, f: 0.45, share: 1 });
+  if (reply.type !== 'places') throw new Error(reply.message);
+  making.push(reply.madeMs);
+  most = Math.max(most, mb() - before);
+  for (const f of [0.3, 0.45, 0.6]) placing.push(handle({ id: 1, u: 0, n, spread: 0.5, f, share: 1 }).reply.placedMs);
+}
+console.log(`making the block, four cycles, the first cold: ${making.map((t) => (t / 1000).toFixed(2)).join(', ')} s (up to ${most.toFixed(0)} MB of arrays just after)`);
+console.log(`placing every galaxy (every two seconds, on the helper): ${share(placing, 0.5).toFixed(0)} ms, at most ${Math.max(...placing).toFixed(0)}`);
+
+const [w, h] = [Math.ceil(1920 / 5), Math.ceil(1080 / 5)];
+const solids = [{ x0: 0, y0: h - 21, x1: w, y1: h }];
+const run = sky(e, { w, h, solids });
+run.step(2);
+run.act(BLOCK.on);
+run.step(110);
+run.draw();
+e.made.quiet = true;
+const b = B.blockOf(run.state);
+const plain = sky(e, { w, h, solids, engine: V.surveyEngine });
+plain.step(2);
+plain.act('survey');
+plain.step(110);
+/** Frames timed one by one, after a warm-up; `set` before each. */
+function time(name, one, set = () => undefined) {
+  const took = [];
+  for (let k = 0; k < 420; k += 1) {
+    set(k);
+    const from = ms();
+    one.step(1);
+    one.draw();
+    if (k >= 120) took.push(ms() - from);
+  }
+  console.log(`| ${name} | ${share(took, 0.5).toFixed(1)} | ${share(took, 0.95).toFixed(1)} |`);
+  return share(took, 0.5);
+}
+const at = (angle, cuts) => Object.assign(b, { angle, cuts, off: 1, spin: 0, turn: 0, more: 0, way: null });
+console.log(`\n${w} by ${h} cells, ${b.places.places.count} galaxies off the first cut\n| a frame | middle ms | slow ms (1 in 20) |\n|---|---|---|`);
+time('WHOLE as it is on the site', plain);
+Object.assign(b, { angle: 0, cuts: 1, off: 0 });
+time('on the map, the block on', run);
+at(45, 1);
+time('turned 45, at rest', run);
+time('turning', run, (k) => {
+  if (k === 0) at(20, 1);
+  b.turn = 1;
+});
+b.turn = 0;
+at(45, 12);
+time('all of it let in, at rest', run);
+time('all of it let in, turning', run, (k) => {
+  if (k === 0) at(20, 12);
+  b.turn = 1;
+});
