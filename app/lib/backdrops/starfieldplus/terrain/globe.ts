@@ -1197,43 +1197,174 @@ function kindAt(s00: number, GW: number, fu: number, fv: number, cliff: number):
   const kind = kindIn(t, j * TL + i, (1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y);
   return SEA_OF[kind] === 0 && sHued[s00] * w00 + sHued[s10] * w10 + sHued[s01] * w01 + sHued[s11] * w11 > 0.5 ? kind + BIOMES : kind;
 }
-/** `kindAt` for every cell of a block at once, into KINDS (eight a row): where its four samples lie in one tile, as nearly all do, its cells are walked across it. */
+/** `kindAt` for every cell of a block at once, into KINDS (eight a row): its cells are walked across the tile (or tiles) they lie in, and the four samples of it round a cell read again only when the next cell has others. */
 const KINDS = new Uint8Array(64);
+/**
+ * A tile's kinds of ground between its samples (`kindIn` at each place), worked out once and kept with it, KINDS_FINE a step each way: it lies on the ground, so it is as
+ * steady as asking anew for every cell of every picture, which was the dearest thing in a picture from high up. Read where a place of it is at most about a cell and a half long.
+ */
+const KINDS_FINE = 4;
+const FINE_LEAST = 0.16;
+function fineOf(t: Tile): Uint8Array {
+  const n = STEPS * KINDS_FINE;
+  const out = new Uint8Array(n * n);
+  const B = t.biome;
+  for (let j = 0; j < STEPS; j += 1) {
+    for (let i = 0; i < STEPS; i += 1) {
+      const k = j * TL + i;
+      const one = B[k];
+      const same = one === B[k + 1] && one === B[k + TL] && one === B[k + TL + 1];
+      for (let y = 0; y < KINDS_FINE; y += 1) {
+        const g = (y + 0.5) / KINDS_FINE;
+        const at = (j * KINDS_FINE + y) * n + i * KINDS_FINE;
+        for (let x = 0; x < KINDS_FINE; x += 1) {
+          const f = (x + 0.5) / KINDS_FINE;
+          out[at + x] = same ? one : kindIn(t, k, (1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g);
+        }
+      }
+    }
+  }
+  t.kinds = out;
+  return out;
+}
 function kindsOf(s00: number, GW: number, SN: number, cliff: number): void {
   const s10 = s00 + 1;
   const s01 = s00 + GW;
   const s11 = s01 + 1;
-  const t = sTile[s00];
+  // (An import, and a sample list, is looked up anew at every use: once each, here.)
+  const N = STEPS;
+  const W = TL;
+  const SEA = SEA_OF;
+  const OUT = KINDS;
+  const LAND = BIOMES;
+  const first = sTile[s00];
+  const q = sTile[s10];
+  const p = sTile[s01];
+  const o = sTile[s11];
   const per = 1 / SN;
-  if (t === null || t !== sTile[s10] || t !== sTile[s01] || t !== sTile[s11] || cliff >= 0) {
-    for (let y = 0; y < SN; y += 1) for (let x = 0; x < SN; x += 1) KINDS[(y << 3) | x] = kindAt(s00, GW, x * per, y * per, cliff);
+  if (first === null || q === null || p === null || o === null || first.face !== q.face || first.face !== p.face || first.face !== o.face) {
+    for (let y = 0; y < SN; y += 1) for (let x = 0; x < SN; x += 1) OUT[(y << 3) | x] = sBiome[x * per > 0.5 ? (y * per > 0.5 ? s11 : s10) : y * per > 0.5 ? s01 : s00];
     return;
   }
-  const scale = STEPS / t.side;
-  const B = t.biome;
+  let t: Tile = first;
+  let B = t.biome;
+  let a0 = t.a0;
+  let b0 = t.b0;
+  let scale = N / t.side;
+  const a00 = sA[s00], a10 = sA[s10], a01 = sA[s01], a11 = sA[s11];
+  const b00 = sB[s00], b10 = sB[s10], b01 = sB[s01], b11 = sB[s11];
   const h00 = sHued[s00], h10 = sHued[s10], h01 = sHued[s01], h11 = sHued[s11];
+  // (Its cells lie between its samples: all of them in the first one's tile where that holds the four.)
+  const many = (first !== q && !holds(first, a10, b10)) || (first !== p && !holds(first, a01, b01)) || (first !== o && !holds(first, a11, b11));
+  const e00 = sSteep[s00], e10 = sSteep[s10], e01 = sSteep[s01], e11 = sSteep[s11];
   const hued = h00 > 0 || h10 > 0 || h01 > 0 || h11 > 0;
+  const ax = (a10 - a00) * per;
+  const bx = (b10 - b00) * per;
+  const ay = (a01 - a00) * per;
+  const by = (b01 - b00) * per;
+  const least = (FINE_LEAST * first.side) / N;
+  if (cliff < 0 && ax * ax + bx * bx > least * least && ay * ay + by * by > least * least) {
+    const n = N * KINDS_FINE;
+    let F = first.kinds ?? fineOf(first);
+    let per4 = n / first.side;
+    for (let y = 0; y < SN; y += 1) {
+      const fv = y * per;
+      let a = a00 + (a01 - a00) * fv;
+      const da = (a10 + (a11 - a10) * fv - a) * per;
+      let b = b00 + (b01 - b00) * fv;
+      const db = (b10 + (b11 - b10) * fv - b) * per;
+      for (let x = 0; x < SN; x += 1, a += da, b += db) {
+        if (many) {
+          const its = holds(first, a, b) ? first : holds(q, a, b) ? q : holds(p, a, b) ? p : holds(o, a, b) ? o : null;
+          if (its === null) {
+            OUT[(y << 3) | x] = sBiome[x * per > 0.5 ? (fv > 0.5 ? s11 : s10) : fv > 0.5 ? s01 : s00];
+            continue;
+          }
+          if (its !== t) {
+            t = its;
+            F = t.kinds ?? fineOf(t);
+            a0 = t.a0;
+            b0 = t.b0;
+            per4 = n / t.side;
+          }
+        }
+        const u = (a - a0) * per4;
+        const v = (b - b0) * per4;
+        const kind = F[(v >= n ? n - 1 : v | 0) * n + (u >= n ? n - 1 : u | 0)];
+        OUT[(y << 3) | x] = hued && SEA[kind] === 0 && (h00 * (1 - x * per) + h10 * x * per) * (1 - fv) + (h01 * (1 - x * per) + h11 * x * per) * fv > 0.5 ? kind + LAND : kind;
+      }
+    }
+    return;
+  }
+  // (The four samples in hand: where the first lies, their kinds; `sort` 1 all of a kind, 2 of two, 3 more.)
+  let at = -1;
+  let ka = 0;
+  let kz = 0;
+  let sort = 1;
+  let m10 = 0;
+  let m01 = 0;
+  let m11 = 0;
   for (let y = 0; y < SN; y += 1) {
     const fv = y * per;
-    let u = (sA[s00] + (sA[s01] - sA[s00]) * fv - t.a0) * scale;
-    const du = ((sA[s10] + (sA[s11] - sA[s10]) * fv - t.a0) * scale - u) * per;
-    let v = (sB[s00] + (sB[s01] - sB[s00]) * fv - t.b0) * scale;
-    const dv = ((sB[s10] + (sB[s11] - sB[s10]) * fv - t.b0) * scale - v) * per;
-    for (let x = 0; x < SN; x += 1, u += du, v += dv) {
-      const i = u >= STEPS ? STEPS - 1 : u | 0;
-      const j = v >= STEPS ? STEPS - 1 : v | 0;
-      const k = j * TL + i;
-      let kind = B[k];
-      if (kind !== B[k + 1] || kind !== B[k + TL] || kind !== B[k + TL + 1]) {
-        const p = u - i;
-        const q = v - j;
-        kind = kindIn(t, k, (1 - p) * (1 - q), p * (1 - q), (1 - p) * q, p * q);
+    let a = a00 + (a01 - a00) * fv;
+    const da = (a10 + (a11 - a10) * fv - a) * per;
+    let b = b00 + (b01 - b00) * fv;
+    const db = (b10 + (b11 - b10) * fv - b) * per;
+    for (let x = 0; x < SN; x += 1, a += da, b += db) {
+      const out = (y << 3) | x;
+      if (cliff >= 0 && (e00 * (1 - x * per) + e10 * x * per) * (1 - fv) + (e01 * (1 - x * per) + e11 * x * per) * fv > 0.45) {
+        OUT[out] = cliff;
+        continue;
       }
-      if (hued && SEA_OF[kind] === 0) {
+      if (many) {
+        const its = holds(first, a, b) ? first : holds(q, a, b) ? q : holds(p, a, b) ? p : holds(o, a, b) ? o : null;
+        if (its === null) {
+          OUT[out] = sBiome[x * per > 0.5 ? (fv > 0.5 ? s11 : s10) : fv > 0.5 ? s01 : s00];
+          continue;
+        }
+        if (its !== t) {
+          t = its;
+          B = t.biome;
+          a0 = t.a0;
+          b0 = t.b0;
+          scale = N / t.side;
+          at = -1;
+        }
+      }
+      const u = (a - a0) * scale;
+      const v = (b - b0) * scale;
+      const i = u >= N ? N - 1 : u | 0;
+      const j = v >= N ? N - 1 : v | 0;
+      const k = j * W + i;
+      if (k !== at) {
+        at = k;
+        ka = kz = B[k];
+        const kb = B[k + 1];
+        const kc = B[k + W];
+        const kd = B[k + W + 1];
+        m10 = kb === ka ? 1 : 0;
+        m01 = kc === ka ? 1 : 0;
+        m11 = kd === ka ? 1 : 0;
+        if (m10 + m01 + m11 === 3) sort = 1;
+        else {
+          kz = m10 === 0 ? kb : m01 === 0 ? kc : kd;
+          sort = (m01 === 1 || kc === kz) && (m11 === 1 || kd === kz) ? 2 : 3;
+        }
+      }
+      let kind = ka;
+      if (sort !== 1) {
+        const f = u - i;
+        const g = v - j;
+        if (sort === 2) {
+          // (Two kinds: the one with half of it.)
+          if ((1 - f + m10 * f) * (1 - g) + (m01 * (1 - f) + m11 * f) * g < 0.5) kind = kz;
+        } else kind = kindIn(t, k, (1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g);
+      }
+      if (hued && SEA[kind] === 0) {
         const fu = x * per;
-        if ((h00 * (1 - fu) + h10 * fu) * (1 - fv) + (h01 * (1 - fu) + h11 * fu) * fv > 0.5) kind += BIOMES;
+        if ((h00 * (1 - fu) + h10 * fu) * (1 - fv) + (h01 * (1 - fu) + h11 * fu) * fv > 0.5) kind += LAND;
       }
-      KINDS[(y << 3) | x] = kind;
+      OUT[out] = kind;
     }
   }
 }
@@ -1279,14 +1410,36 @@ const TELL = 2;
 const TELL_SNOW = 1.2;
 /** The sun's height (sine) under which a cloud's shadow fades out. */
 const SHADOW_LOW = 0.05;
+/** ...and under which none is worked out at all (lower than the line into night, whose cells take theirs from samples up to two apart). */
+const SHADOW_NONE = -0.2;
 /** The cloud (cloudAt's cover, without its finest rags: a shadow is soft) between the ground point q and its sun (P, the sun's height there `mu`). */
 function sunward(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, px: number, py: number, pz: number, mu: number, sunLon: number, drift: number): number {
+  // (Well into the night none falls: none is looked for.)
+  if (mu < SHADOW_NONE) return -1;
   const x = qx + (px - mu * qx) * SHADOW_STEP;
   const y = qy + (py - mu * qy) * SHADOW_STEP;
   const z = qz + (pz - mu * qz) * SHADOW_STEP;
   const n = 1 / Math.sqrt(x * x + y * y + z * z);
-  return cloudAt(g, detail, x * n, y * n, z * n, sunLon, drift, false);
+  return cloudNear(g, detail, x * n, y * n, z * n, sunLon, drift, false);
 }
+/**
+ * The angle of (x, y) as Math.atan2 has it, to a hundred-thousandth: a sixtieth of a point of the clouds' map. (TERRAIN READABLE asks for some thousands of places' latitude and
+ * longitude a picture, and the exact ones were a good part of its clouds' cost.)
+ */
+function angleOf(y: number, x: number): number {
+  const p = x < 0 ? -x : x;
+  const q = y < 0 ? -y : y;
+  const low = q < p;
+  const a = low ? q / p : p / (q + 1e-300);
+  const s = a * a;
+  const t = a * (0.999866 + s * (-0.3302995 + s * (0.180141 + s * (-0.085133 + s * 0.0208351))));
+  const up = low ? t : Math.PI / 2 - t;
+  const out = x < 0 ? Math.PI - up : up;
+  return y < 0 ? -out : out;
+}
+/** `cloudAt`, its place found by `angleOf`. */
+const cloudNear = (g: Weather, detail: Float32Array, x: number, y: number, z: number, sunLon: number, drift: number, whole: boolean): number =>
+  cloudOver(g, detail, angleOf(y, Math.sqrt(x * x + z * z)), angleOf(z, x), sunLon, drift, whole);
 /** The clumps lying on a kind of ground (read.ts PATTERN_OF), worked out for one block: where its cells read the grain's map, and over what mark a clump stands. */
 const CL = { u: 0, v: 0, ux: 0, uy: 0, vx: 0, vy: 0, rise: 0 };
 /** How many cells a point of the clumps' map spans, at least (its own bumps are about six points across). */
@@ -1319,11 +1472,20 @@ function clumpsOf(s00: number, GW: number, SN: number): boolean {
   CL.vy *= g;
   return true;
 }
+/** The clumps' map: the grain's, four places to each of its points and worked out between them once for all, so a cell reads one number of it (of 127). It lies on the ground as the grain does. */
+const CLUMP_MAP = (() => {
+  const out = new Int8Array(256 * 256);
+  for (let v = 0; v < 256; v += 1) for (let u = 0; u < 256; u += 1) out[(v << 8) | u] = Math.round(Math.max(-1, Math.min(1, grainAt((u + 0.5) / 4, (v + 0.5) / 4))) * 127);
+  return out;
+})();
 /** The grain under a cell of that block (-1 to 1; x, y cells from its corner). */
 const clumpAt = (x: number, y: number): number => {
-  const u = CL.u + CL.ux * x + CL.uy * y;
-  const v = CL.v + CL.vx * x + CL.vy * y;
-  return CL.rise <= 0 ? grainAt(u, v) : CL.rise >= 1 ? grainAt(u * 2, v * 2) : grainAt(u, v) * (1 - CL.rise) + grainAt(u * 2, v * 2) * CL.rise;
+  const u = (CL.u + CL.ux * x + CL.uy * y) * 4;
+  const v = (CL.v + CL.vx * x + CL.vy * y) * 4;
+  const rise = CL.rise;
+  if (rise <= 0) return CLUMP_MAP[((v & 255) << 8) | (u & 255)] / 127;
+  const fine = CLUMP_MAP[(((v * 2) & 255) << 8) | ((u * 2) & 255)] / 127;
+  return rise >= 1 ? fine : (CLUMP_MAP[((v & 255) << 8) | (u & 255)] / 127) * (1 - rise) + fine * rise;
 };
 /** A kind's mark: the share of the map's points over it is PATTERN_OF's. */
 const CLUMP_OVER = (() => {
@@ -1335,6 +1497,19 @@ const CLUMP_OVER = (() => {
 const MARKS = new Float32Array(256).fill(9);
 function marksAt(near: number): void {
   for (let b = 0; b < BIOMES * 2; b += 1) MARKS[b] = CLUMP_OVER[b] + (GREENS.has(b % BIOMES) ? 0 : (1 - near) * 2);
+}
+/** Per kind of ground, the first kind drawn just as it is by day (the same inks, the same clumps): between two of those there is no edge to work out (deep sea and sea, ice and snow from afar). */
+const LIKE = new Uint8Array(256);
+function likesOf(pal: Uint32Array): void {
+  for (let b = 0; b < BIOMES * 2; b += 1) {
+    let as = b;
+    for (let a = 0; a < b && as === b; a += 1) {
+      let same = SEA_OF[a] === SEA_OF[b] && GLOW_OF[a] === GLOW_OF[b] && (MARKS[a] === MARKS[b] || (MARKS[a] >= 1 && MARKS[b] >= 1));
+      for (let n = 0; same && n < TONES; n += 1) same = pal[a * TONES + n] === pal[b * TONES + n];
+      if (same) as = a;
+    }
+    LIKE[b] = as;
+  }
 }
 
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
@@ -1551,7 +1726,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       for (let k = 0; k < DECK_HAZES; k += 1) DECK_INK[n * DECK_HAZES + k] = mix(c, mix(black, skyLow, skyLit), (k / DECK_HAZES) * 0.75);
     }
   }
-  if (read) marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0);
+  if (read) {
+    marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0);
+    likesOf(pal);
+  }
   // (TERRAIN READABLE: on a big screen its samples stand as far apart at rest as moving, wider than they did, so at rest the clouds overhead are asked at each of them, and
   // those over the ground from higher up at any time: they look as they did.)
   const deckWhole = read && width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) === 0;
@@ -2034,7 +2212,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       let cover = -1;
       let fury = 0;
       if (weather !== null && (!cloudCoarse || ((gi | gj) & 1) === 0)) {
-        cover = cloudAt(weather, detail, qx, qy, qz, sunLon, drift) - closeIn * 0.8;
+        cover = (read ? cloudNear(weather, detail, qx, qy, qz, sunLon, drift, true) : cloudAt(weather, detail, qx, qy, qz, sunLon, drift)) - closeIn * 0.8;
         fury = STORM[0];
       }
       // (TERRAIN READABLE: a shadow is soft, so at every other sample each way; the ones between are the middle of those beside them.)
@@ -2938,10 +3116,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
     // (None in the soft edge of a cloud: seen between its dots, which stand on the screen, it flickered as the view moved.)
   };
-  const cloudNumbers = { x0, y0, x1, y1, GW, SN, width, viaCam, cloudLit, shadowHalf, shadowFull, perSN: 1 / SN, sBiome, sCloud, sShade, sStorm, sHit, sMu, sPart, pixels };
+  const cloudNumbers = { x0, y0, x1, y1, GW, SN, width, viaCam, cloudLit, shadowHalf, shadowFull, SHADOW_FROM, SHADOW_WHOLE, BAYER: BAYER4, perSN: 1 / SN, sBiome, sCloud, sShade, sStorm, sHit, sMu, sPart, pixels };
   loosen('cloud', cloudNumbers);
   const cloudRow = (bj: number): void => {
-    const { x0, y0, x1, y1, GW, SN, width, viaCam, cloudLit, shadowHalf, shadowFull, perSN, sBiome, sCloud, sShade, sStorm, sHit, sMu, sPart, pixels } = cloudNumbers;
+    const { x0, y0, x1, y1, GW, SN, width, viaCam, cloudLit, shadowHalf, shadowFull, SHADOW_FROM, SHADOW_WHOLE, BAYER, perSN, sBiome, sCloud, sShade, sStorm, sHit, sMu, sPart, pixels } = cloudNumbers;
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
     for (let bi = 0; bi < GW - 1; bi += 1) {
@@ -2967,6 +3145,29 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         // (Speed: a day's block, no storm: one cloud colour, one strength of light. What `cloudCell` gives each cell, without its sums.)
         const ink = !clouded || part < 0.04 ? cloudLit : plain ? blend(cloudLit, sky, part) : veil(cloudLit, sky, part);
         const whole = c00 > SOLID && c10 > SOLID && c01 > SOLID && c11 > SOLID;
+        // (...and most have only the one or the other in them: a shadow and no cloud, a cloud and no shadow.)
+        const shaded = h00 > SHADOW_FROM || h10 > SHADOW_FROM || h01 > SHADOW_FROM || h11 > SHADOW_FROM;
+        if (!clouded && h00 >= SHADOW_WHOLE && h10 >= SHADOW_WHOLE && h01 >= SHADOW_WHOLE && h11 >= SHADOW_WHOLE) {
+          for (let y = ys; y <= ye; y += 1) {
+            const to = y * width + xe;
+            for (let i = y * width + xs; i <= to; i += 1) {
+              const from = pixels[i];
+              pixels[i] = (0xff000000 | ((((from & 0xff00ff) * shadowFull) >>> 8) & 0xff00ff) | ((((from & 0xff00) * shadowFull) >>> 8) & 0xff00)) >>> 0;
+            }
+          }
+          continue;
+        }
+        if (!shaded && !whole) {
+          for (let y = ys; y <= ye; y += 1) {
+            const fv = (y - ys) * perSN;
+            let c = (c00 + (c01 - c00) * fv) * 4.5;
+            const dc = ((c10 + (c11 - c10) * fv) * 4.5 - c) * perSN;
+            const by = (y & 3) << 2;
+            const row = y * width;
+            for (let x = xs; x <= xe; x += 1, c += dc) if (c > BAYER[(x & 3) + by]) pixels[row + x] = ink;
+          }
+          continue;
+        }
         for (let y = ys; y <= ye; y += 1) {
           const fv = (y - ys) * perSN;
           let c = c00 + (c01 - c00) * fv;
@@ -2978,7 +3179,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           if (whole) for (let x = xs; x <= xe; x += 1, i += 1) pixels[i] = ink;
           else for (let x = xs; x <= xe; x += 1, i += 1, c += dc, h += dh) {
             if (c > 0) {
-              if (c * 4.5 > BAYER4[(x & 3) + by]) pixels[i] = ink;
+              if (c * 4.5 > BAYER[(x & 3) + by]) pixels[i] = ink;
             } else if (h > SHADOW_FROM) {
               const k = h < SHADOW_WHOLE ? shadowHalf : shadowFull;
               const from = pixels[i];
@@ -3340,12 +3541,13 @@ g = sl;
       }
       // No cover at any corner is no cloud anywhere between (a cell shows cloud only past its dither, above 0).
       const clear = weather === null || (c00 <= 0 && sCloud[s10] <= 0 && sCloud[s01] <= 0 && sCloud[s11] <= 0);
-      const oneBiome = b00 === sBiome[s10] && b00 === sBiome[s01] && b00 === sBiome[s11];
+      const day = m00 > DAY_LEAST && m10 > DAY_LEAST && m01 > DAY_LEAST && m11 > DAY_LEAST;
+      const like = LIKE[b00];
+      const oneBiome = read && day ? like === LIKE[sBiome[s10]] && like === LIKE[sBiome[s01]] && like === LIKE[sBiome[s11]] : b00 === sBiome[s10] && b00 === sBiome[s01] && b00 === sBiome[s11];
       const plain = clear && oneBiome;
       // T7 SPEED: cloud over one biome by day: lit cloud (or storm) where its cover passes the dither, a clear block's ground
       // elsewhere.
       const fair = !clear && oneBiome && m00 > STORM_LIT && m10 > STORM_LIT && m01 > STORM_LIT && m11 > STORM_LIT;
-      const day = m00 > DAY_LEAST && m10 > DAY_LEAST && m01 > DAY_LEAST && m11 > DAY_LEAST;
       const k00 = SEA_OF[b00];
       const k10 = SEA_OF[sBiome[s10]];
       const k01 = SEA_OF[sBiome[s01]];
@@ -3669,8 +3871,10 @@ const STORM = new Float64Array(3);
  * its sun is over the lit side as cloudDisc turns it) made ragged by the world's detail map, drifting slowly.
  */
 export function cloudAt(g: Weather, detail: Float32Array, x: number, y: number, z: number, sunLon: number, drift: number, whole = true): number {
-  const lat = Math.asin(y < -1 ? -1 : y > 1 ? 1 : y);
-  const lon = Math.atan2(z, x);
+  return cloudOver(g, detail, Math.asin(y < -1 ? -1 : y > 1 ? 1 : y), Math.atan2(z, x), sunLon, drift, whole);
+}
+/** ...by its latitude and longitude. */
+function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, sunLon: number, drift: number, whole: boolean): number {
   // The detail map, read first: it also bends where the grid is read (by up to about two of its cells), so the grid's rows
   // and columns never show as straight edges close up.
   const u = ((lon + Math.PI) / (Math.PI * 2) + drift) * DETAIL_W;

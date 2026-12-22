@@ -1,24 +1,72 @@
-// What a picture of the ground costs in this machine's own time, before and after: a view a line, the middle of many pictures, the best of three goes (milliseconds). Each
-// version runs in a process of its own (side by side in one, each spoils the other's compiled code). Only the RATIO means anything: Luke's laptop is timed on the laptop.
-// (The middle of the last 100 of 460: sooner than that half of the code still runs uncompiled, and it is the new code that then looks dear.)
-//   node Temp/terrain-readable/cost.cjs        with nothing else running
-const { spawnSync } = require('node:child_process');
-const VIEWS = [['temperate', 0, 2.2, 'drag'], ['temperate', 0, 1.5, 'drag'], ['temperate', 0, 1.2, 'drag'], ['temperate', 0, 1.08, 'drag'], ['temperate', 0, 1.03, 'drag'], ['temperate', 0, 1.012, 'drag'], ['ice', 1, 1.02, 'drag'], ['ice', 1, 1.005, 'drag'], ['desert', 0, 1.01, 'drag'], ['temperate', 0, 1.012, 'still'], ['temperate', 0, 1.5, 'still']];
-if (process.argv[2] === undefined) {
-  const run = (side) => JSON.parse(spawnSync(process.execPath, [__filename, side], { encoding: 'utf8', maxBuffer: 1e8 }).stdout);
-  const goes = [run('before'), run('after'), run('after'), run('before'), run('before'), run('after')];
-  const best = (which) => VIEWS.map((_, n) => Math.min(...which.map((g) => goes[g][n])));
-  const [a, b] = [best([0, 3, 4]), best([1, 2, 5])];
-  VIEWS.forEach(([kind, , away, way], n) => console.log(`${kind} ${away} ${way === 'drag' ? 'moving' : 'at rest'}`.padEnd(26), a[n].toFixed(2), '->', b[n].toFixed(2), `x${(b[n] / a[n]).toFixed(2)}`));
+// What a picture of the ground costs on this machine, old against new, in one run: a view a line, the middle picture and the slowest one in twenty (milliseconds). Each
+// version lives in a thread of its own (in one, each spoils the other's compiled code) and they take turns, ten pictures each and never two at once, so whatever else the
+// machine is doing falls on both alike. The tiles' baking is left out: on the site the helpers do it. Only the DIFFERENCE means anything here: Luke's laptop is timed on the laptop.
+//   node Temp/terrain-readable/cost.cjs [low|high|all|kind:nth:height,...] [side,side,...]        with nothing else running
+//     sides: off (the switch off: the ground as it was), on (as the files are), was (this lane at its first READY, 14559f84); or a plant of SIDES below
+const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
+const HIGH = [['temperate', 0, 1.3], ['temperate', 0, 1.5], ['temperate', 0, 2.2], ['ice', 1, 1.5], ['desert', 0, 1.5]];
+const LOW = [['temperate', 0, 1.012], ['ice', 1, 1.005], ['temperate', 0, 1.03], ['desert', 0, 1.01]];
+const SIZES = { 5: [384, 216], 4: [480, 270] };
+const FRAMES = Number(process.env.FRAMES ?? 460);
+const LAST = Number(process.env.LAST ?? 240);
+const G = 'globe.ts';
+/** The parts one at a time, to see what each costs (they change the picture; for timing only). */
+const SIDES = {
+  noclumps: [[G, 'function clumpsOf(s00: number, GW: number, SN: number): boolean {', 'function clumpsOf(s00: number, GW: number, SN: number): boolean {\n  if (1 + 1 === 2) return false;']],
+  noparent: [[G, 'if (own < 1) {', 'if (own < -1) {']],
+  nocast: [[G, 'const cast = read ? v.weather : null;', 'const cast: Weather | null = null as Weather | null;']],
+  coarse: [[G, ' && !(read && D - 1 > 0.7)', '']],
+  noedge: [[G, 'if (read) kindsOf(s00, GW, SN, cliffHere);', 'if (read) KINDS.fill(b00);']],
+  none: [],
+};
+if (isMainThread) {
+  const which = process.argv[2] ?? 'all';
+  const sides = (process.argv[3] ?? 'off,was,on').split(',');
+  const views = which.includes(':') ? which.split(',').map((v) => v.split(':')).map(([kind, nth, away]) => [kind, Number(nth), Number(away)]) : which === 'low' ? LOW : which === 'high' ? HIGH : [...LOW, ...HIGH];
+  const turn = new Int32Array(new SharedArrayBuffer(8));
+  const got = sides.map(() => null);
+  let left = sides.length;
+  sides.forEach((side, n) => new Worker(__filename, { workerData: { side, n, of: sides.length, turn, views } }).on('message', (m) => {
+    got[n] = m;
+    left -= 1;
+    if (left > 0) return;
+    const say = (v) => v.toFixed(1).padStart(5);
+    const at = (list, q) => list.slice().sort((a, b) => a - b)[Math.floor(list.length * q)];
+    console.log('view'.padEnd(18), 'dot', sides.map((s) => s.padEnd(14)).join(' '), '(the middle / one in twenty)');
+    got[0].forEach((_, k) => {
+      const { view, dot } = got[0][k];
+      console.log(`${view[0]} ${view[2]}`.padEnd(18), ` ${dot} `, got.map((g) => `${say(at(g[k].all, 0.5))} /${say(at(g[k].all, 0.95))} `.padEnd(14)).join(' '));
+    });
+  }).on('error', (e) => { console.error(e); process.exit(1); }));
 } else {
-  const { load, fly, BEFORE } = require('./lib.cjs');
-  const L = load({ rev: process.argv[2] === 'before' ? BEFORE : undefined });
+  const { side, n, of, turn, views } = workerData;
+  const { load, fly } = require('./lib.cjs');
+  const BAKE = 'const baked = warming ? 0 : bakeSome(';
+  const L = load({ rev: side === 'was' ? '14559f84' : undefined, plants: [...(SIDES[side] ?? []), [G, BAKE, 'const bakeFrom = performance.now();\n  const baked = warming ? 0 : bakeSome('], [G, 'const rest = restStep(ts, seen,', 'BAKED.ms = performance.now() - bakeFrom;\n  const rest = restStep(ts, seen,'], [G, 'const FLAT: readonly number[]', 'export const BAKED = { ms: 0 };\nconst FLAT: readonly number[]']] });
+  if (side === 'off') L.FIN.READ.on = false;
   const draw = L.T.terrainDraw;
   let all = [];
-  const T = { ...L.T, terrainDraw: (...a) => { const t = performance.now(); const r = draw(...a); all.push(performance.now() - t); return r; } };
-  console.log(JSON.stringify(VIEWS.map(([kind, nth, away, path]) => {
+  let count = 0;
+  // (turn[0]: whose go it is; a go is ten pictures.)
+  const T = { ...L.T, terrainDraw: (...a) => {
+    if (count % 10 === 0) { let t; while ((t = Atomics.load(turn, 0)) % of !== n) Atomics.wait(turn, 0, t); }
+    const t = performance.now();
+    const r = draw(...a);
+    all.push(performance.now() - t - L.G.BAKED.ms);
+    count += 1;
+    if (count % 10 === 0) { Atomics.add(turn, 0, 1); Atomics.notify(turn, 0); }
+    return r;
+  } };
+  const out = [];
+  for (const view of views) for (const dot of (process.env.DOT ?? '5,4').split(',')) {
     all = [];
-    fly({ ...L, T }, { kind, nth, away, path, frames: 460, skip: 40, pace: 2 }, () => {});
-    return all.slice(-100).sort((x, y) => x - y)[50];
-  })));
+    const [W, H] = SIZES[dot];
+    fly({ ...L, T }, { kind: view[0], nth: view[1], away: view[2], path: 'drag', frames: FRAMES, skip: 0, pace: 2, W, H }, () => {});
+    // (As many pictures from each, whatever its baking took: a go is always whole.)
+    while (count % 10 !== 0) { count += 1; if (count % 10 === 0) { Atomics.add(turn, 0, 1); Atomics.notify(turn, 0); } }
+    out.push({ view, dot, all: all.slice(-LAST) });
+  }
+  // (Done: its goes are passed on until the others are done too.)
+  parentPort.postMessage(out);
+  for (;;) { let t; while ((t = Atomics.load(turn, 0)) % of !== n) Atomics.wait(turn, 0, t); Atomics.add(turn, 0, 1); Atomics.notify(turn, 0); if (Atomics.add(turn, 1, 1) > 4000) break; }
 }

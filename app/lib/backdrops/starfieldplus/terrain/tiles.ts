@@ -56,6 +56,8 @@ export type Tile = {
   raw: Float32Array;
   biome: Uint8Array;
   biomeSlope: Float32Array;
+  /** TERRAIN READABLE: the kinds between its samples worked out once, KINDS_FINE a step each way (globe.ts `fineOf`; null until they are asked for). */
+  kinds: Uint8Array | null;
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */
@@ -173,6 +175,7 @@ export function makeTile(face: number, level: number, i: number, j: number, pare
     raw: eight ? new Float32Array(n * 3) : NO_RAW,
     biome: new Uint8Array(n),
     biomeSlope: new Float32Array(n),
+    kinds: null,
     parent,
     children: [null, null, null, null],
     born: -Infinity,
@@ -362,6 +365,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
     }
   }
   if (fine) streams(t, net);
+  t.kinds = null;
   t.born = clock;
   t.asked = false;
 }
