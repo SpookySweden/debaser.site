@@ -4,7 +4,7 @@
  * from the helper thread (a second worker beside the sky's), sharpens, and changes while the page is left alone. Pictures kept; no page errors;
  * how long till the first cloud is there, and the longest the sky went without a picture meanwhile (no verdict on speed: a machine with no graphics card).
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs [--stars 4]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs [--stars 30]
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -38,7 +38,7 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
   const env = { w: Math.ceil(WIDE / CELL), h: Math.ceil(TALL / CELL), pointer: null, solids: [], random: Math.random }, cosmos = S.cyclicalEngine.init(env, VALUES);
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio'] });
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL } });
-  await context.addInitScript((cell) => { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high', cell })); }, CELL);
+  await context.addInitScript((cell) => { localStorage.setItem('debaser.site.theme.v3', 'signal'); localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high', cell })); }, CELL);
   await context.addInitScript(shiftClock, clockBy);
   await context.addInitScript(() => { window.__drawn = 0; window.__gap = 0; let last = performance.now(); const Real = window.Worker; window.Worker = class extends Real { constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type !== 'drawn') return; window.__drawn += 1; const now = performance.now(); window.__gap = Math.max(window.__gap, now - last); last = now; }); } }; });
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
@@ -47,7 +47,8 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('worker', (w) => { workers.push(w); w.evaluate(shiftClock, clockBy).then(() => w.evaluate(() => void (globalThis.__debaserDriveSeen = {}))).catch(() => {}); });
   const seen = async () => { for (const w of page.workers()) { const v = await w.evaluate(() => globalThis.__debaserDriveSeen?.nebulae ?? null).catch(() => null); if (v !== null) return v; } return null; };
-  const shot = async (name) => { await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); console.log(`       picture: ${name}.png`); };
+  /** The page as it is, and (`alone`) the sky by itself. */
+  const shot = async (name, alone = false) => { await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); if (alone) { const t = await page.addStyleTag({ content: 'body * { visibility: hidden !important; } .backdrop-canvas { visibility: visible !important; }' }); await page.screenshot({ path: path.join(SHOTS, `${name}-alone.png`) }); await t.evaluate((e) => e.remove()); } console.log(`       picture: ${name}.png`); };
   const words = () => page.evaluate(() => document.querySelector('[data-cyclical-title]')?.textContent ?? '');
   await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
@@ -73,29 +74,31 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
   say(page.workers().length > before, `a thread of their own: ${before} before, ${page.workers().length} now`);
   await shot('1-home');
   const press = async (name) => { const W = '[data-dock-window="aquarium"]'; if ((await page.locator(W).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click()); await page.locator(`${W} [data-backdrop-knob="${name}"]`).waitFor({ state: 'attached', timeout: 30000 }); await page.evaluate((s) => document.querySelector(s).click(), `${W} [data-backdrop-knob="${name}"]`); await page.keyboard.press('Escape'); };
-  // On to stars, till one has a great cloud by it.
-  let best = 0;
-  for (let k = 0; k < Number(arg('--stars', 5)); k += 1) {
+  // On from star to star, till one has a great cloud by it, or stands in one.
+  let best = 0, found = 0;
+  for (let k = 0; k < Number(arg('--stars', 30)) && found < 2; k += 1) {
     await press('next');
-    await sleep(9000);
+    await sleep(6500);
+    v = await seen();
+    if (!(v?.most?.cells > 95)) continue;
+    found += 1;
     await page.mouse.move(WIDE / 2, TALL / 2);
-    for (let n = 0; n < 10; n += 1) { await page.mouse.wheel(0, -100); await sleep(150); }
-    // Turned to it, a drag at a time.
-    for (let n = 0; n < 10; n += 1) {
-      v = await seen();
-      const right = v?.most?.right ?? 0;
-      if (Math.abs(right) < 0.15) break;
-      const by = Math.max(-420, Math.min(420, right * 260));
-      await page.mouse.move(WIDE / 2 + by / 2, TALL * 0.7); await page.mouse.down(); await page.mouse.move(WIDE / 2 - by / 2, TALL * 0.7, { steps: 6 }); await page.mouse.up();
-      await sleep(500);
-      const now = (await seen())?.most?.right ?? 0;
-      if (n === 0 && Math.abs(now) > Math.abs(right) + 0.05) { await page.mouse.move(WIDE / 2 - by, TALL * 0.7); await page.mouse.down(); await page.mouse.move(WIDE / 2 + by, TALL * 0.7, { steps: 6 }); await page.mouse.up(); await sleep(400); }
+    for (let n = 0; n < 6; n += 1) { await page.mouse.wheel(0, -100); await sleep(150); }
+    // Turned to it, a drag at a time (the first says which way a drag turns).
+    let way = 1;
+    for (let n = 0; n < 12; n += 1) {
+      const right = (await seen())?.most?.right ?? 0;
+      if (Math.abs(right) < 0.2) break;
+      const by = way * Math.max(-300, Math.min(300, right * 200));
+      await page.mouse.move(WIDE / 2 + by / 2, TALL * 0.6); await page.mouse.down(); await page.mouse.move(WIDE / 2 - by / 2, TALL * 0.6, { steps: 6 }); await page.mouse.up();
+      await sleep(400);
+      if (Math.abs((await seen())?.most?.right ?? 0) > Math.abs(right) + 0.02) way = -way;
     }
     await page.mouse.move(WIDE / 2, TALL / 2);
-    await sleep(6000);
+    await sleep(5000);
     v = await seen();
     console.log(`       star ${k + 1}: ${JSON.stringify(v)}`);
-    await shot(`2-star-${k + 1}`);
+    await shot(`2-cloud-${found}`, true);
     best = Math.max(best, v?.cells ?? 0);
   }
   say(best > 2000, `a great cloud in view: ${best} cells looked up`);
@@ -103,7 +106,7 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
   await sleep(20000);
   v = await seen();
   say(v !== null && v.most !== null && (v.most.age !== age || v.most.name === undefined), `left alone for 20 s: its age ${age?.toFixed(4)} to ${v?.most?.age?.toFixed(4)}, ${v?.looks - looks} more pictures made`);
-  await shot('3-later');
+  await shot('3-later', true);
   console.log(`       the longest the sky went between two pictures: ${Math.round(await page.evaluate(() => window.__gap))} ms (${process.env.CI ? 'GitHub' : 'here'}, no graphics card; no verdict)`);
   say(errors.length === 0, `no page errors${errors.length > 0 ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
   await browser.close();

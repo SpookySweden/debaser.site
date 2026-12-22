@@ -64,7 +64,7 @@ const ASKED = 2;
 const FORGET = 20;
 
 /** A picture kept: from where, at what age, how fine, in which inks, with which suns. */
-type Shot = { tiles: Tile[]; x: number; y: number; z: number; age: number; side: number; dots: number; inks: string; on: string; made: string; round: boolean };
+type Shot = { tiles: Tile[]; /** The frames it is in (the same as another's: the two are looked up as one). */ frames: readonly Frame[]; x: number; y: number; z: number; age: number; side: number; dots: number; inks: string; on: string; made: string; round: boolean };
 /** What is shown: a picture, the next age's, and how far from the one to the other. */
 type Pair = { a: Shot; b: Shot | null; part: number };
 type Cloud = {
@@ -273,6 +273,7 @@ function tell(order: readonly Cloud[]): void {
 
 function layPair(pixels: Uint32Array, w: number, h: number, c: Cloud, p: Pair, least: number, most: number): number {
   const at = p.b === null ? least : least + (most - least) * p.part;
+  if (p.b !== null && p.b.frames === p.a.frames) return lay(pixels, w, h, c.e, p.a.tiles, p.a.x, p.a.y, p.a.z, least, most, p.b.tiles, at);
   const first = lay(pixels, w, h, c.e, p.a.tiles, p.a.x, p.a.y, p.a.z, at, most);
   return p.b === null ? first : first + lay(pixels, w, h, c.e, p.b.tiles, p.b.x, p.b.y, p.b.z, least, at);
 }
@@ -340,7 +341,9 @@ function dotsFor(c: Cloud, how: Looking, rough: boolean): number {
   return Math.max(6, Math.round(rough ? Math.min(90, all * 0.5) : Math.min(MOST.outside, all)));
 }
 function lookAt(c: Cloud, thread: Helper, how: Looking, cone: number, why: number): boolean {
-  const { x, y, z } = c.e;
+  // (The next age is looked at from where this one was, in the very same frames, while that is still near enough.)
+  const like = why === NEXT && c.shown !== null && c.shown.a.dots >= 0.8 * dotsFor(c, how, false) && c.out < OUT.fine * 2.5 ? c.shown.a : null;
+  const { x, y, z } = like ?? c.e;
   // A rough one where it must come at once: the first, and as you fly by.
   const rough = c.shown === null ? c.cells > 20 : c.drift > OUT.rough || c.out > OUT.rough;
   const side = c.shown === null && c.side === 0 ? SIDES[0].side : Math.min(Math.max(c.side, SIDES[0].side), sideFor(c.cells));
@@ -353,16 +356,18 @@ function lookAt(c: Cloud, thread: Helper, how: Looking, cone: number, why: numbe
     age = how.still ? c.shown.a.age + (c.pace < 0 ? -4 : 4) : first === c.shown.a.age ? first + Math.sign(c.pace || 1) : first;
   }
   age = Math.max(0, Math.min(AGES, age));
-  const dots = dotsFor(c, how, rough);
-  const round = c.off < ROUND;
-  const frames = round
+  const dots = like?.dots ?? dotsFor(c, how, rough);
+  const round = like?.round ?? c.off < ROUND;
+  const frames: readonly Frame[] = like !== null
+    ? like.frames
+    : round
     ? within((dx, dy, dz) => (dx * c.e.fx + dy * c.e.fy + dz * c.e.fz > Math.cos(Math.min(Math.PI, cone + TILE_REACH * 0.8)) ? dots : Math.max(8, Math.round(dots * 0.3))))
     : [outside(x, y, z, dots)];
-  const shot: Shot = { tiles: [], x, y, z, age, side, dots, inks: how.inks, on: onOf(c), made: c.stood.made, round };
+  const shot: Shot = { tiles: [], frames, x, y, z, age, side, dots, inks: how.inks, on: onOf(c), made: c.stood.made, round };
   c.asked = true;
   const from = how.now;
   const mine = held;
-  thread.look({ block: blockOf(c, side), age: age / AGES, on: [...c.stood.on], x, y, z, frames, inks: { eye: how.eye, ground: how.ground, expose: how.expose } }, (tiles) => {
+  thread.look({ block: blockOf(c, side), age: age / AGES, on: [...c.stood.on], x, y, z, frames: [...frames], inks: { eye: how.eye, ground: how.ground, expose: how.expose } }, (tiles) => {
     c.asked = false;
     c.side = Math.max(c.side, side);
     NEBULAE_SEEN.looks += 1;

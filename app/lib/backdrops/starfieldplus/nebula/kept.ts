@@ -134,29 +134,37 @@ export const TILE_REACH = 0.62;
 const BAYER = Uint8Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => Math.round((n + 0.5) * 16));
 /** Which of several pictures a cell shows, and how far aside it reads one coarser than the cells: noise with no pattern to it, 64 cells by 64. */
 const SPREAD = 64;
-const scatter = (di: number, dj: number): Uint8Array => Uint8Array.from({ length: SPREAD * SPREAD }, (_, n) => Math.floor(256 * ((52.9829189 * ((0.06711056 * ((n % SPREAD) + di) + 0.00583715 * (Math.floor(n / SPREAD) + dj)) % 1)) % 1)));
-const WHICH = scatter(0, 0);
-const ASIDE_X = scatter(11.3, 47.1);
-const ASIDE_Y = scatter(83.7, 19.9);
-/** Cells between two places worked out exactly along a row (between them, evenly: less than a tenth of a dot out). */
-const RUN = 8;
+const scatter = <T extends Uint8Array | Int32Array>(into: T, di: number, dj: number, less: number): T => {
+  for (let n = 0; n < into.length; n += 1) into[n] = Math.floor(256 * ((52.9829189 * ((0.06711056 * ((n % SPREAD) + di) + 0.00583715 * (Math.floor(n / SPREAD) + dj)) % 1)) % 1)) - less;
+  return into;
+};
+const WHICH = scatter(new Uint8Array(SPREAD * SPREAD), 0, 0, 0);
+const ASIDE_X = scatter(new Int32Array(SPREAD * SPREAD), 11.3, 47.1, 128);
+const ASIDE_Y = scatter(new Int32Array(SPREAD * SPREAD), 83.7, 19.9, 128);
+/** Cells between two places worked out exactly along a row (between them, evenly: less than a tenth of a dot out). Places are whole numbers, `FINE` to a dot. */
+const RUN = 16;
+const FINE = 65536;
 
 /** The camera as `lay` reads it: where it is in the block's places, how it is turned, how many cells to a tangent of 1. */
 export type From = { x: number; y: number; z: number; fx: number; fy: number; fz: number; rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; focal: number };
 
 /**
  * Lays a kept picture, looked at from (ex, ey, ez), over what is drawn, for the cells whose own `WHICH` is from `least` up to `most`
- * (0 to 256): so several pictures share the cells between them, and one can come in as another goes, a few cells at a time. Dust hides
- * what is behind it, in dots; light shows on the empty sky and over what is fainter than it. Says how many cells it looked up.
+ * (0 to 256): so several pictures share the cells between them, and one can come in as another goes, a few cells at a time. With `next` (a
+ * picture in the very same frames), the cells under `till` show that one: two for the price of one. Dust hides what is behind it, in dots;
+ * light shows on the empty sky and over what is fainter than it. Says how many cells it looked up.
  */
-export function lay(pixels: Uint32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number): number {
+export function lay(pixels: Uint32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, next: readonly Tile[] | null = null, till = 0): number {
   if (most <= least) return 0;
   const all = least <= 0 && most >= 256;
   let looked = 0;
-  for (const t of tiles) {
+  for (let nth = 0; nth < tiles.length; nth += 1) {
+    const t = tiles[nth];
     const S1 = c.rx * t.nx + c.ry * t.ny + c.rz * t.nz;
     const Sf = (c.fx * t.nx + c.fy * t.ny + c.fz * t.nz) * c.focal;
     const Su = c.ux * t.nx + c.uy * t.ny + c.uz * t.nz;
+    // (All of it behind you.)
+    if (Sf + Math.abs(Su) * (h / 2) + Math.abs(S1) * (w / 2) <= 0) continue;
     const P1 = c.rx * t.rx + c.ry * t.ry + c.rz * t.rz;
     const Pf = (c.fx * t.rx + c.fy * t.ry + c.fz * t.rz) * c.focal;
     const Pu = c.ux * t.rx + c.uy * t.ry + c.uz * t.rz;
@@ -164,7 +172,9 @@ export function lay(pixels: Uint32Array, w: number, h: number, c: From, tiles: r
     const Qf = (c.fx * t.ux + c.fy * t.uy + c.fz * t.uz) * c.focal;
     const Qu = c.ux * t.ux + c.uy * t.uy + c.uz * t.uz;
     // (Its place along the row, times how far ahead: a straight line in the cell's number, so where the row goes in and out of the tile is one division each.)
-    let [shareP, shiftP, shiftQ] = [1, -t.left, -t.low];
+    let shareP = 1;
+    let shiftP = -t.left;
+    let shiftQ = -t.low;
     if (t.plane > 0) {
       const [dx, dy, dz] = [c.x - ex, c.y - ey, c.z - ez];
       shareP = (t.plane - (dx * t.nx + dy * t.ny + dz * t.nz)) / t.plane;
@@ -172,24 +182,28 @@ export function lay(pixels: Uint32Array, w: number, h: number, c: From, tiles: r
       shiftP += (dx * t.rx + dy * t.ry + dz * t.rz) / t.plane;
       shiftQ += (dx * t.ux + dy * t.uy + dz * t.uz) / t.plane;
     }
-    const kx = t.w / t.wide;
-    const ky = t.h / t.high;
+    const tw = t.w;
+    const th = t.h;
+    const kx = tw / t.wide;
+    const ky = th / t.high;
     // (Coarser than the cells: each cell reads a little aside of its place, so its dots run into each other.)
-    const blur = Math.min(1, Math.max(0, (c.focal * shareP) / kx - 0.6) * 1.4) / 256;
-    const { under, over, w: tw, h: th } = t;
-    const X1 = (P1 * shareP + S1 * shiftP) * kx;
-    const Y1 = (Q1 * shareP + S1 * shiftQ) * ky;
+    const blur = Math.round((Math.min(1, Math.max(0, (c.focal * shareP) / kx - 1.02) * 1.6) * FINE) / 256);
+    const { under, over } = t;
+    const [under2, over2, from2, to2] = next === null ? [under, over, 0, 0] : [next[nth].under, next[nth].over, least, till];
+    const X1 = (P1 * shareP + S1 * shiftP) * kx * FINE;
+    const Y1 = (Q1 * shareP + S1 * shiftQ) * ky * FINE;
+    const [W, H] = [tw * FINE, th * FINE];
     for (let j = 0; j < h; j += 1) {
       const b = h / 2 - j - 0.5;
       const S0 = Sf + Su * b;
-      const X0 = ((Pf + Pu * b) * shareP + S0 * shiftP) * kx;
-      const Y0 = ((Qf + Qu * b) * shareP + S0 * shiftQ) * ky;
+      const X0 = ((Pf + Pu * b) * shareP + S0 * shiftP) * kx * FINE;
+      const Y0 = ((Qf + Qu * b) * shareP + S0 * shiftQ) * ky * FINE;
       let from = 0.5 - w / 2;
       let to = w / 2 - 0.5;
       // Where along the row all five of these are above nothing.
       for (let q = 0; q < 5; q += 1) {
-        const k0 = q === 0 ? S0 - 1e-3 : q === 1 ? X0 : q === 2 ? tw * S0 - X0 : q === 3 ? Y0 : th * S0 - Y0;
-        const k1 = q === 0 ? S1 : q === 1 ? X1 : q === 2 ? tw * S1 - X1 : q === 3 ? Y1 : th * S1 - Y1;
+        const k0 = q === 0 ? S0 - 1e-3 : q === 1 ? X0 : q === 2 ? W * S0 - X0 : q === 3 ? Y0 : H * S0 - Y0;
+        const k1 = q === 0 ? S1 : q === 1 ? X1 : q === 2 ? W * S1 - X1 : q === 3 ? Y1 : H * S1 - Y1;
         if (k1 > 1e-12) from = Math.max(from, -k0 / k1);
         else if (k1 < -1e-12) to = Math.min(to, -k0 / k1);
         else if (k0 < 0) to = -Infinity;
@@ -204,37 +218,35 @@ export function lay(pixels: Uint32Array, w: number, h: number, c: From, tiles: r
       const noise = (j & (SPREAD - 1)) * SPREAD;
       let a = i + 0.5 - w / 2;
       let s = 1 / (S0 + S1 * a);
-      let x = (X0 + X1 * a) * s;
-      let y = (Y0 + Y1 * a) * s;
+      let x = ((X0 + X1 * a) * s) | 0;
+      let y = ((Y0 + Y1 * a) * s) | 0;
       while (i <= end) {
         const stop = Math.min(end + 1, i + RUN);
         a = stop + 0.5 - w / 2;
         s = 1 / (S0 + S1 * a);
         const n = 1 / (stop - i);
-        const dx = ((X0 + X1 * a) * s - x) * n;
-        const dy = ((Y0 + Y1 * a) * s - y) * n;
-        for (; i < stop; i += 1, x += dx, y += dy) {
+        const dx = (((X0 + X1 * a) * s - x) * n) | 0;
+        const dy = (((Y0 + Y1 * a) * s - y) * n) | 0;
+        for (; i < stop; i += 1, x = (x + dx) | 0, y = (y + dy) | 0) {
           const z = noise + (i & (SPREAD - 1));
-          if (!all) {
-            const mine = WHICH[z];
-            if (mine < least || mine >= most) continue;
-          }
-          let tx = (x + (ASIDE_X[z] - 128) * blur) | 0;
-          let ty = (y + (ASIDE_Y[z] - 128) * blur) | 0;
-          if (tx < 0) tx = 0;
-          else if (tx >= tw) tx = tw - 1;
-          if (ty < 0) ty = 0;
-          else if (ty >= th) ty = th - 1;
+          const mine = WHICH[z];
+          if (!all && (mine < least || mine >= most)) continue;
+          let tx = (x + ASIDE_X[z] * blur) >> 16;
+          let ty = (y + ASIDE_Y[z] * blur) >> 16;
+          if (tx >>> 0 >= tw) tx = tx < 0 ? 0 : tw - 1;
+          if (ty >>> 0 >= th) ty = ty < 0 ? 0 : th - 1;
           const o = ty * tw + tx;
-          const second = over[o];
+          const two = mine < to2 && mine >= from2;
+          const second = two ? over2[o] : over[o];
           if (second === 0) continue;
-          const first = under[o];
-          const ink = first >>> 24 > BAYER[(i & 3) + tones] ? second & 0xffffff : first & 0xffffff;
+          const first = two ? under2[o] : under[o];
+          const ink = (first >>> 24 > BAYER[(i & 3) + tones] ? second : first) & 0xffffff;
           const at = row + i;
-          const was = pixels[at];
-          const empty = (was & 0xffffff) === 0;
-          if (!empty && second >>> 24 > BAYER[((i + 1) & 3) + veils]) pixels[at] = ink === 0 ? 0 : (ink | 0xff000000) >>> 0;
-          else if (ink !== 0 && (empty || (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (ink & 255) + ((ink >>> 8) & 255) + (ink >>> 16))) pixels[at] = (ink | 0xff000000) >>> 0;
+          const was = pixels[at] & 0xffffff;
+          if (was === 0) {
+            if (ink !== 0) pixels[at] = ink | 0xff000000;
+          } else if (second >>> 24 > BAYER[((i + 1) & 3) + veils]) pixels[at] = ink === 0 ? 0 : ink | 0xff000000;
+          else if (ink !== 0 && (was & 255) + ((was >>> 8) & 255) + (was >>> 16) < (ink & 255) + ((ink >>> 8) & 255) + (ink >>> 16)) pixels[at] = ink | 0xff000000;
         }
       }
     }

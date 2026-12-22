@@ -137,6 +137,18 @@ export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: L
 /** The nebulae of a galaxy at the moment `f` of the cycle: what its gas and its suns' lives come to. `seed`: the turbulence, nothing else. */
 export const nebulaeAt = (suns: readonly DealSun[], gas: Gas, seed: number, lives: Lives, f: number): Nebula[] => standingAt(allOf(suns, gas, seed, lives), suns, gas, f);
 
+const IN = new WeakMap<Standing, number[]>();
+/** The suns in a cloud's block, its maker first (they stand still: found once). */
+function sunsIn(m: Standing, suns: readonly DealSun[]): number[] {
+  let mine = IN.get(m);
+  if (mine === undefined) {
+    mine = suns.map((_, k) => k).filter((k) => k !== m.sun && Math.hypot(suns[k].x - m.x, suns[k].y - m.y, suns[k].z - m.z) < m.size * 0.95);
+    if (m.sun >= 0) mine.unshift(m.sun);
+    IN.set(m, mine);
+  }
+  return mine;
+}
+
 /** Which of `all` stand at `f`, and how old each is. */
 export function standingAt(all: readonly Standing[], suns: readonly DealSun[], gas: Gas, f: number): Nebula[] {
   const dusty = gas.dusty(f);
@@ -146,8 +158,7 @@ export function standingAt(all: readonly Standing[], suns: readonly DealSun[], g
     // (A dark one is there while its gas is still thick, and has the dust in it to hide anything; a reflection one shines by its dust.)
     if (m.kind === 'dark' && gas.cold(m.x, 0, m.z, f) * Math.min(1, dusty * 4) < GATHERED) continue;
     if (m.kind === 'reflection' && dusty <= 0) continue;
-    const near = suns.map((_, k) => k).filter((k) => k !== m.sun && Math.hypot(suns[k].x - m.x, suns[k].y - m.y, suns[k].z - m.z) < m.size * 0.95);
-    out.push({ kind: m.kind, seed: m.seed, sun: m.sun, x: m.x, y: m.y, z: m.z, size: m.size, age: (f - m.from) / m.lasts, suns: m.sun < 0 ? near : [m.sun, ...near], along: m.along, long: m.long, thick: m.thick, dusty, waist: m.waist, axis: m.axis });
+    out.push({ kind: m.kind, seed: m.seed, sun: m.sun, x: m.x, y: m.y, z: m.z, size: m.size, age: (f - m.from) / m.lasts, suns: sunsIn(m, suns), along: m.along, long: m.long, thick: m.thick, dusty, waist: m.waist, axis: m.axis });
   }
   return out;
 }
