@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import { lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
-import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
+import { HOME } from '../../lib/backdrops/cyclical/home-switch';
+import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, wayIn, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
@@ -112,7 +113,7 @@ export default function CyclicalReadout() {
   const extras = (
     <>
       <Contained name="OMEGA's SANDBOX strip"><SandboxStrip minutes={minutes} /></Contained>
-      <Contained name="OMEGA's HOME panel"><HomeArrival minutes={minutes} /></Contained>
+      {HOME.on && <Contained name="OMEGA's HOME panel"><HomeArrival minutes={minutes} /></Contained>}
       <Contained name="OMEGA's hover label"><CyclicalLabel /></Contained>
       <Contained name="OMEGA's crash marks"><CyclicalMarks /></Contained>
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>
@@ -130,6 +131,8 @@ export default function CyclicalReadout() {
   const measured = measuresAt(f);
   // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come).
   const where = whereLine(meters, f);
+  // HOME switched off: how to go into a galaxy, while on the web.
+  const way = wayIn(meters, sandbox.on || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   // GL6: at the cosmos scale, how much of the universe's true width is in view, and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
@@ -154,6 +157,7 @@ export default function CyclicalReadout() {
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
         {where === null ? null : <div data-cyclical-where="">{where}</div>}
         {width === null ? null : <div data-cyclical-width="">{width}</div>}
+        {way === null ? null : <div data-cyclical-way="">{way}</div>}
         {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
         <div className="time-scale" data-time-scale="">
           {pace}

@@ -4,6 +4,7 @@
  * (the two-minute cap), with HOME's dot's fading stretch (the only place its worlds fall).
  * Run after `node Temp/cyclical/compile-dive.cjs`: node Temp/fated-home-cycles.cjs
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const path = require('node:path');
 
 const OUT = path.join(process.env.CYCLICAL_DIVE_OUT || path.join(__dirname, 'cyclical', 'dive-plant-out'), 'backdrops');
