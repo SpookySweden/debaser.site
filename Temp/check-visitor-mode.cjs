@@ -2,7 +2,7 @@
  * VISITOR / OPERATOR modes (SPEC-visitor-operator.md; Luke, 2026-12-05): the rule of who sees which, the four places, the
  * offer's trigger, the synced `mode` setting on the mock store, and (push 2) this browser's store and the script in <head>,
  * which must answer alike. The screen itself is driven: scripts/drive-visitor-mode.cjs.
- *   npx tsc app/lib/ui/visitor-mode.ts app/lib/ui/visitor-mode-store.ts app/lib/settings/account-settings.ts app/lib/settings/settings-rules.ts app/lib/settings/settings-bus.ts app/lib/forum/read-state.ts app/lib/ui/first-visit-tour.ts --rootDir app --outDir Temp/out-visitor-mode --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
+ *   npx tsc app/lib/ui/visitor-mode.ts app/lib/ui/visitor-mode-store.ts app/lib/settings/account-settings.ts app/lib/settings/settings-rules.ts app/lib/settings/settings-bus.ts app/lib/forum/read-state.ts app/lib/ui/first-visit-tour.ts app/components/VisitorModeKeeper.tsx --jsx react-jsx --rootDir app --outDir Temp/out-visitor-mode --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
  *   node Temp/check-visitor-mode.cjs
  */
 const assert = require('node:assert/strict');
@@ -202,6 +202,15 @@ const mode = ({ storage = true, chosen = null, createdAt = null, keys = [] } = {
   const bar = (simple) => tourRules.stepsFor(false, () => true, simple).find((step) => step.id === 'modules').line;
   assert.ok(bar(false).includes('MEDIA'), "the full desktop's words are as they were");
   assert.ok(!bar(true).includes('MEDIA'), 'a newcomer is not told of a page they do not see');
+
+  /* The keeper, drawn once in the layout, draws nothing --------------------------------------------------------------- */
+  stub(path.join(OUT, 'components/AuthProvider.js'), { useAuth: () => ({ status: 'anonymous', user: null }) });
+  stub(path.join(OUT, 'components/MusicPlayer.js'), { usePlayerDock: () => ({ folded: false, inRoom: false, streamOn: false }) });
+  stub(path.join(OUT, 'components/MusicPlayerProvider.js'), { useMusicPlayer: () => ({ playing: false }) });
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const VisitorModeKeeper = require('./out-visitor-mode/components/VisitorModeKeeper.js').default;
+  assert.equal(renderToStaticMarkup(React.createElement(VisitorModeKeeper)), '');
 
   console.log('check-visitor-mode: passed');
 })().catch((error) => {

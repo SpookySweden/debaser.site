@@ -4,8 +4,16 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 import { openAccountWindow } from '../lib/auth/account-window';
 import { setSiteHidden } from '../lib/ui/site-hidden';
-import type { VisitorPlace } from '../lib/ui/visitor-mode';
+import type { VisitorPlace, VisitorPlaceId } from '../lib/ui/visitor-mode';
 import { useAuth } from './AuthProvider';
+
+/** What each place's key says while EXPLAIN is on, on the dock and the top bar alike. */
+export const VISITOR_WHAT: Record<VisitorPlaceId, string> = {
+  comic: 'Goes to COMIC, where you read the Debaser comic page by page.',
+  board: 'Goes to the BOARD: posts, pictures and replies.',
+  rooms: 'Goes to ROOMS: what people are watching and listening to together, open now.',
+  you: 'Your page and your account when you are signed in; the way to log in when you are not.',
+};
 
 const onPage = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 

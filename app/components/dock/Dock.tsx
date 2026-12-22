@@ -30,7 +30,7 @@ import PixelMark from '../PixelMark';
 import { setBarOpen, usePlayerDock } from '../MusicPlayer';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import { SIDE_MUSIC } from '../SiteNav';
-import { useVisitorPlaces } from '../use-visitor-places';
+import { useVisitorPlaces, VISITOR_WHAT } from '../use-visitor-places';
 
 /**
  * THE DOCK (SPEC-dock.md; Luke, 2026-12-02: "the buttons along the bottom for room and window and player , rework the ui like
@@ -92,7 +92,6 @@ export default function Dock() {
   const footHiding = useSyncExternalStore(subscribeToFootHide, footHides, footHidesOnServer);
   const player = usePlayerDock();
   const mode = useSyncExternalStore(subscribeToMode, currentMode, serverMode);
-  const visitor = useVisitorPlaces();
   const { playing } = useMusicPlayer();
   const open = {
     arcade: useOpen(subscribeToArcadeWindow, arcadeOpen),
@@ -218,28 +217,7 @@ export default function Dock() {
       <nav aria-label="DOCK" data-surface="window" className="dock-plate frame bg-sun-pale">
         {/* VISITOR (SPEC-visitor-operator.md): the four places in plain words and the way to everything, in place of the row. */}
         {mode === 'visitor' ? (
-          <>
-            {VISITOR_PLACES.map((place) => (
-              <Tile
-                key={place.id}
-                def={{ key: `visitor-${place.id}`, label: place.label, what: VISITOR_WHAT[place.id] }}
-                on={!hidden && (visitor.isOn(place) || (place.id === 'you' && open.account))}
-                onPress={() => visitor.press(place)}
-                name={place.label}
-                mark={pixel(VISITOR_MARKS[place.id])}
-                hint="Three more places and the rest of the site are one press away: FULL DESKTOP."
-              />
-            ))}
-            <button
-              type="button"
-              onClick={() => chooseMode('operator')}
-              className="dock-full key text-label"
-              data-visitor-full
-              {...explain('Brings the whole desktop: every page on the bar, the side panel and the full row of buttons here.', 'PREFERENCES has a MODE row to come back to this simple one.')}
-            >
-              [ FULL DESKTOP ]
-            </button>
-          </>
+          <VisitorRow hidden={hidden} accountOpen={open.account} />
         ) : (
           shown.map((def) => {
           const on = lit(def.key);
@@ -322,12 +300,37 @@ export default function Dock() {
 /** VISITOR's four tiles wear marks the dock already has; COMIC borrows MODULES' four panes, which read as a comic page. */
 const VISITOR_MARKS: Record<VisitorPlaceId, DockKey> = { comic: 'modules', board: 'forum', rooms: 'room', you: 'account' };
 
-const VISITOR_WHAT: Record<VisitorPlaceId, string> = {
-  comic: 'Goes to COMIC, where you read the Debaser comic page by page.',
-  board: 'Goes to the BOARD: posts, pictures and replies.',
-  rooms: 'Goes to ROOMS: what people are watching and listening to together, open now.',
-  you: 'Your page and your account when you are signed in; the way to log in when you are not.',
-};
+/**
+ * VISITOR's row: the four places and [ FULL DESKTOP ]. A component of its own so that nothing it asks for (the router, the
+ * sign-in) is asked while the full row is drawn.
+ */
+function VisitorRow({ hidden, accountOpen }: { hidden: boolean; accountOpen: boolean }) {
+  const visitor = useVisitorPlaces();
+  return (
+    <>
+      {VISITOR_PLACES.map((place) => (
+        <Tile
+          key={place.id}
+          def={{ key: `visitor-${place.id}`, label: place.label, what: VISITOR_WHAT[place.id] }}
+          on={!hidden && (visitor.isOn(place) || (place.id === 'you' && accountOpen))}
+          onPress={() => visitor.press(place)}
+          name={place.label}
+          mark={pixel(VISITOR_MARKS[place.id])}
+          hint="Every page and the rest of the desktop are one press away: FULL DESKTOP."
+        />
+      ))}
+      <button
+        type="button"
+        onClick={() => chooseMode('operator')}
+        className="dock-full key text-label"
+        data-visitor-full
+        {...explain('Brings the whole desktop: every page on the bar, the side panel and the full row of buttons here.', 'PREFERENCES has a MODE row to come back to this simple one.')}
+      >
+        [ FULL DESKTOP ]
+      </button>
+    </>
+  );
+}
 
 function Tile({
   def,
