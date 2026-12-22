@@ -1,0 +1,320 @@
+import { mix } from '../engine';
+import { ease, grainInto, isTail, MAKE, shownOf, toScreen, UNIT, type Left, type Pair, type Slot } from './pair-make';
+import { stampAt, type Stamp } from './stamps';
+
+/**
+ * GALAXIES MEET, the drawing (2026-12-22; `docs/lanes/galaxies-meet/BRIEF.md`; `HOOK.md` there says how the map calls it): two galaxies
+ * that collide, in their own grains, from the first touch to the one galaxy that is left. `makePair` (pair-make.ts) does the slow work
+ * first, in slices. Here one call draws one moment: pure but for the picture it writes to and the key moments it keeps (which
+ * change how fast it is, never what it draws). HOOKED UP NOWHERE YET.
+ *
+ * It begins as the two stamps the map draws, cell for cell, and lets go of them grain by grain before the pull begins (`HAND.over`);
+ * it ends as one stamp, taken from the fold's last moment, the same way (`HAND.back`). A grain is one cell, always. Where grains
+ * crowd their light adds up (the stamp's three tones); one alone and stretched thin is fainter by its own number. Light is never put
+ * where no grain is: no flare, no ring, no glow.
+ */
+export const HAND = {
+  /** The shares of the first pass's moment between which the stamps give way to grains. */
+  over: [0.1, 0.7] as readonly number[],
+  /** The moments between which the grains give way to the one stamp. */
+  back: [0.84, 1] as readonly number[],
+  /** The last tails go into the galaxy over this much of the end. */
+  last: 0.08,
+};
+export const LOOK = {
+  /** What a grain of each tone is worth, and the sums from which a cell shows the second and the third tone. */
+  worth: [0, 1, 1.5, 2.2] as readonly number[],
+  tones: [1.45, 2.15] as readonly number[],
+  /** How much brighter a grain is while new suns light in it (worth), and how far its colour goes to theirs. */
+  burst: 1.6,
+  blue: 0.8,
+  /** `strong` lifts a faint grain's light by this power (1: as it is). Luke's choice, one step. */
+  strong: 0.55,
+  /**
+   * A cell of a disc holds the light of more suns than one; drawn out into a tail they come apart. So a galaxy has this many times its
+   * grains, the ones past its own shown only when thrown (from `thrown[0]` to `thrown[1]` of its radius from its heart), each at `few` of a grain's light.
+   */
+  more: 3,
+  few: 0.6,
+  thrown: [1.15, 1.7] as readonly number[],
+  /** Two grains in one cell: how much nearer (in the host's radius) one must be to have the most of its colour. */
+  front: 0.12,
+};
+
+export type Place = { x: number; y: number };
+/** What the caller gives for a frame, the two galaxies in the order they were asked for. */
+export type PairNow = {
+  /** The moment: 0 as they meet, 1 as they are one, up to `MAKE.home` while the tails fall home. */
+  f: number;
+  /** Where the two hearts stand (cells). `heartsOf` says where the pass itself would have them. */
+  at: readonly [Place, Place];
+  /** Each one's oval: its long half (cells), and the stamp the map draws it with now. */
+  cells: readonly [number, number];
+  stamps: readonly [Stamp, Stamp];
+  /** Each one's twelve inks (four ages by three tones, `(shift + 1) * 3 + tone - 1`) and its share of young grains. */
+  inks: readonly [Uint32Array, Uint32Array];
+  young: readonly [number, number];
+  /** The ink of suns just lit, and the ground (for a grain fainter than a cell). */
+  fresh: number;
+  floor: number;
+  strong?: boolean;
+};
+export type Drawn = { grains: number; reads: number; lit: number };
+
+const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+const P6 = new Float64Array(6);
+
+/** From the host's heart to the visitor's, in the host's radius, on the screen (x, y) and into it. */
+function apartAt(pair: Pair, f: number): [number, number, number] {
+  pair.swing.path(Math.min(1, f), P6);
+  const d = [P6[3] - P6[0], P6[4] - P6[1], P6[5] - P6[2]];
+  return [0, 1, 2].map((q) => (pair.axes[0][q] * d[0] + pair.axes[1][q] * d[1] + pair.axes[2][q] * d[2]) / UNIT) as [number, number, number];
+}
+
+/**
+ * Where the two hearts stand at moment `f` if the map's rails have them at `a` and `b` and the host's oval is `cells` long: on the
+ * rails at 0, round one another by the pass's own path, one place from the meeting of the hearts on, and on the host's rail at the end.
+ */
+export function heartsOf(pair: Pair, f: number, a: Place, b: Place, cells: number): [Place, Place] {
+  const [h, v] = pair.swapped ? [b, a] : [a, b];
+  const way = apartAt(pair, f);
+  const first = apartAt(pair, 0);
+  const still = 1 - ease(f / pair.swing.moments.pass1);
+  const gx = v.x - h.x;
+  const gy = v.y - h.y;
+  const sx = way[0] * cells + (gx - first[0] * cells) * still;
+  const sy = way[1] * cells + (gy - first[1] * cells) * still;
+  const share = 1 - pair.heavy;
+  const home = share * (1 - ease((f - 1) / (MAKE.home - 1)));
+  const host = { x: h.x + gx * home - sx * share, y: h.y + gy * home - sy * share };
+  const other = { x: host.x + sx, y: host.y + sy };
+  return pair.swapped ? [other, host] : [host, other];
+}
+
+/** How hard new suns are lighting at `f`, 0 to 1: a first burst after the first pass, the great one as the two fall together. */
+export function burstAt(pair: Pair, f: number): number {
+  const m = pair.swing.moments;
+  const last = ease((f - m.pass2) / 0.06) * (1 - ease((f - m.meet) / 0.17));
+  const one = pair.ask.short ? 0 : 0.55 * ease((f - m.pass1) / 0.03) * (1 - ease((f - m.pass1 - 0.04) / 0.16));
+  return pair.ask.gas * Math.max(one, last);
+}
+
+/** The slot of key moment `key`, worked out for the first `n` grains of each side; `reads` is how many may be read (whether it is whole is the return's `whole`). */
+function keyed(pair: Pair, key: number, n: readonly [number, number], reads: number, near: number): { slot: Slot; spent: number; whole: boolean } {
+  let slot = pair.slots.find((s) => s.key === key);
+  if (slot === undefined) {
+    if (pair.slots.length < 3) {
+      slot = { key, done: [0, 0], at: [new Float32Array(pair.sides[0].seeds.n * 4), new Float32Array(pair.sides[1].seeds.n * 4)] };
+      pair.slots.push(slot);
+    } else {
+      slot = pair.slots.find((s) => s.key < near || s.key > near + 2) ?? pair.slots.reduce((p, q) => (q.key > p.key ? q : p));
+      slot.key = key;
+      slot.done = [0, 0];
+    }
+  }
+  let spent = 0;
+  for (const d of [0, 1] as const) {
+    while (slot.done[d] < n[d] && spent < reads) {
+      grainInto(pair, key / MAKE.keys, d, slot.done[d], slot.at[d], slot.done[d] * 4);
+      slot.done[d] += 1;
+      spent += 1;
+    }
+  }
+  return { slot, spent, whole: slot.done[0] >= n[0] && slot.done[1] >= n[1] };
+}
+
+const shownNow = (pair: Pair, cells: readonly [number, number]): [number, number] => {
+  const [h, v] = pair.swapped ? [cells[1], cells[0]] : cells;
+  return [shownOf(pair.sides[0], h), shownOf(pair.sides[1], v)];
+};
+const workedNow = (pair: Pair, cells: readonly [number, number]): [number, number] => shownNow(pair, cells).map((n, d) => Math.min(pair.sides[d].seeds.n, n * LOOK.more)) as [number, number];
+
+/** Work ahead, at most `reads` grains, on the key moments the next frames need (in the time left over from a frame). Never changes the picture. */
+export function aheadOf(pair: Pair, f: number, cells: readonly [number, number], reads: number): number {
+  const near = Math.floor(Math.max(0, f) * MAKE.keys);
+  const n = workedNow(pair, cells);
+  let left = reads;
+  for (let k = near; k <= near + 2 && left > 0; k += 1) left -= keyed(pair, k, n, left, near).spent;
+  return reads - left;
+}
+
+// One picture's sums, shared by all pairs: each cell's light, its colours by their weight, and the nearest grain's depth.
+let SUM = new Float32Array(0);
+let TOUCHED = new Int32Array(0);
+let CELL = new Int32Array(0);
+let WORTH = new Float32Array(0);
+let DEEP = new Float32Array(0);
+let NEW = new Float32Array(0);
+let SHIFT = new Int8Array(0);
+
+/** Draw the pair at a moment on `pixels` (`w` by `h`). */
+export function drawPair(pixels: Uint32Array, w: number, h: number, pair: Pair, now: PairNow): Drawn {
+  const { f, floor } = now;
+  const order = pair.swapped ? [1, 0] : [0, 1];
+  const host = order[0];
+  const m = pair.swing.moments;
+  const grain = ease((f / m.pass1 - HAND.over[0]) / (HAND.over[1] - HAND.over[0]));
+  const back = ease((f - HAND.back[0]) / (HAND.back[1] - HAND.back[0]));
+  const gone = ease((f - MAKE.home + HAND.last) / HAND.last);
+  let lit = 0;
+  if (grain < 1) for (const g of order) lit += stampAt(pixels, w, h, now.at[g].x, now.at[g].y, now.stamps[g], now.cells[g], (tone, shift) => now.inks[g][(shift + 1) * 3 + tone - 1], now.young[g], 1 - grain);
+
+  let grains = 0;
+  let reads = 0;
+  if (grain > 0 && gone < 1) {
+    const own = shownNow(pair, now.cells);
+    const n = workedNow(pair, now.cells);
+    const near = Math.floor(Math.max(0, f) * MAKE.keys);
+    const part = Math.max(0, f) * MAKE.keys - near;
+    const k0 = keyed(pair, near, n, Infinity, near);
+    const k1 = keyed(pair, near + 1, n, Infinity, near);
+    reads = k0.spent + k1.spent;
+    const room = n[0] + n[1];
+    if (SUM.length < w * h * 5) SUM = new Float32Array(w * h * 5);
+    if (CELL.length < room) {
+      const size = Math.max(room, MAKE.grains * 2);
+      [CELL, TOUCHED, WORTH, DEEP, NEW, SHIFT] = [new Int32Array(size), new Int32Array(size), new Float32Array(size), new Float32Array(size), new Float32Array(size), new Int8Array(size)];
+    }
+    const hostCells = now.cells[host];
+    const way = apartAt(pair, f);
+    const [ex, ey, ez] = [way[0] * hostCells, way[1] * hostCells, way[2] * hostCells];
+    const push = burstAt(pair, f);
+    let touched = 0;
+    for (const d of [0, 1] as const) {
+      const g = order[d];
+      const s = pair.sides[d];
+      const cells = now.cells[g];
+      const t = toScreen(s, now.stamps[g].flat, now.stamps[g].tilt);
+      const at = now.at[g];
+      const sign = d === 0 ? 1 : -1;
+      // (The caller may stand the hearts elsewhere than the pass has them: a grain near the other galaxy goes with that one.)
+      const missX = sign * (now.at[order[1]].x - now.at[host].x - ex);
+      const missY = sign * (now.at[order[1]].y - now.at[host].y - ey);
+      const [ox, oy, oz] = [sign * ex, sign * ey, sign * ez];
+      const p = k0.slot.at[d];
+      const q = k1.slot.at[d];
+      const { seeds } = s;
+      const first = d === 0 ? 0 : n[0];
+      const young = now.young[g] * 255;
+      for (let i = 0; i < n[d]; i += 1) {
+        const j = first + i;
+        CELL[j] = -1;
+        const lot = seeds.luck[i] / 255;
+        const tail = isTail(pair, d, i);
+        if (lot >= grain || (tail ? lot < gone || f >= MAKE.home : lot < back || f >= 1)) continue;
+        let light = p[i * 4 + 3] + (q[i * 4 + 3] - p[i * 4 + 3]) * part;
+        if (light <= 0.02) continue;
+        const x = p[i * 4] + (q[i * 4] - p[i * 4]) * part;
+        const y = p[i * 4 + 1] + (q[i * 4 + 1] - p[i * 4 + 1]) * part;
+        const z = p[i * 4 + 2] + (q[i * 4 + 2] - p[i * 4 + 2]) * part;
+        const sx = (t[0] * x + t[1] * y + t[2] * z) * cells;
+        const sy = (t[3] * x + t[4] * y + t[5] * z) * cells;
+        const sz = (t[6] * x + t[7] * y + t[8] * z) * cells;
+        const mine = sx * sx + sy * sy + sz * sz;
+        if (i >= own[d]) {
+          light *= LOOK.few * ease((Math.sqrt(mine) / cells - LOOK.thrown[0]) / (LOOK.thrown[1] - LOOK.thrown[0]));
+          if (light <= 0.02) continue;
+        }
+        const theirs = (sx - ox) * (sx - ox) + (sy - oy) * (sy - oy) + (sz - oz) * (sz - oz);
+        const lean = (mine * mine) / (mine * mine + theirs * theirs + 1e-9);
+        const cx = Math.floor(at.x + sx + missX * lean);
+        const cy = Math.floor(at.y + sy + missY * lean);
+        grains += 1;
+        if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
+        // New suns: where the gas is driven together (toward either heart, and where the two discs cross), each by its own luck.
+        let lights = 0;
+        if (push > 0) {
+          const r2 = hostCells * hostCells;
+          const close = Math.exp(-Math.min(mine, theirs) / (0.2 * r2));
+          const both = ease(1.6 - Math.sqrt(mine / r2)) * ease(1.6 - Math.sqrt(theirs / r2));
+          lights = ease((push * Math.max(close, both) - ((seeds.luck[i] * 157 + 83) & 255) / 255) / 0.15);
+        }
+        if (now.strong === true) light = Math.pow(light, LOOK.strong);
+        const cell = cy * w + cx;
+        const o = cell * 5;
+        const worth = LOOK.worth[seeds.tone[i]] * light + LOOK.burst * lights;
+        const deep = d === 0 ? sz : sz - oz;
+        if (SUM[o] === 0) {
+          TOUCHED[touched] = cell;
+          touched += 1;
+          SUM[o + 4] = deep;
+        } else if (deep < SUM[o + 4]) SUM[o + 4] = deep;
+        SUM[o] += worth;
+        CELL[j] = cell;
+        WORTH[j] = worth;
+        DEEP[j] = deep;
+        NEW[j] = lights;
+        SHIFT[j] = seeds.shift[i] < 0 && ((seeds.luck[i] * 91 + 17) & 255) >= young ? 0 : seeds.shift[i];
+      }
+    }
+    // Each cell's tone is its light in all; its colour its grains', the nearest the most.
+    const soft = LOOK.front * hostCells;
+    for (let j = 0; j < room; j += 1) {
+      const cell = CELL[j];
+      if (cell < 0) continue;
+      const o = cell * 5;
+      const sum = SUM[o];
+      const tone = sum >= LOOK.tones[1] ? 3 : sum >= LOOK.tones[0] ? 2 : 1;
+      let ink = now.inks[j < n[0] ? host : order[1]][(SHIFT[j] + 1) * 3 + tone - 1];
+      if (NEW[j] > 0) ink = mix(ink, now.fresh, NEW[j] * LOOK.blue);
+      const weight = WORTH[j] / (1 + Math.max(0, DEEP[j] - SUM[o + 4]) / soft);
+      SUM[o + 1] += weight * (ink & 255);
+      SUM[o + 2] += weight * ((ink >>> 8) & 255);
+      SUM[o + 3] += weight * ((ink >>> 16) & 255);
+      WORTH[j] = weight;
+    }
+    weigh(room);
+    for (let k = 0; k < touched; k += 1) {
+      const cell = TOUCHED[k];
+      const o = cell * 5;
+      const all = SUM[o + 4];
+      const ink = ((255 << 24) | (Math.round(SUM[o + 3] / all) << 16) | (Math.round(SUM[o + 2] / all) << 8) | Math.round(SUM[o + 1] / all)) >>> 0;
+      pixels[cell] = SUM[o] >= 1 ? ink : mix(pixels[cell] === 0 ? floor : pixels[cell], ink, SUM[o]);
+      SUM.fill(0, o, o + 5);
+      lit += 1;
+    }
+  }
+  if (back > 0) lit += drawLeft(pixels, w, h, pair.left, now.at[host], now.cells[host], now.inks[host], back);
+  return { grains, reads, lit };
+}
+
+/** The weights of each cell's colours summed, in the place of the nearest depth (which has done its work). */
+function weigh(room: number): void {
+  for (let j = 0; j < room; j += 1) if (CELL[j] >= 0) SUM[CELL[j] * 5 + 4] = 0;
+  for (let j = 0; j < room; j += 1) if (CELL[j] >= 0) SUM[CELL[j] * 5 + 4] += WORTH[j];
+}
+
+/** The one galaxy that is left, for the rest of the hour: `cells` the oval the host would have, `inks` its twelve. */
+export function drawLeft(pixels: Uint32Array, w: number, h: number, left: Left, at: Place, cells: number, inks: Uint32Array, part = 1): number {
+  return stampAt(pixels, w, h, at.x, at.y, left.stamp, cells * left.grown, (tone, shift) => inks[(shift + 1) * 3 + tone - 1], 0, part);
+}
+
+/** From afar, where a galaxy is one cell: two cells, brighter while suns are lighting, one from the meeting of the hearts on. */
+export function drawFar(pixels: Uint32Array, w: number, h: number, pair: Pick<Pair, 'swing' | 'ask'>, f: number, at: readonly [Place, Place], inks: readonly [Uint32Array, Uint32Array], fresh: number): number {
+  const m = pair.swing.moments;
+  const push = burstAt(pair as Pair, f);
+  const one = Math.floor(at[0].x) === Math.floor(at[1].x) && Math.floor(at[0].y) === Math.floor(at[1].y);
+  let lit = 0;
+  for (const g of one || f >= m.meet ? [0] : [0, 1]) {
+    const x = Math.floor(at[g].x);
+    const y = Math.floor(at[g].y);
+    if (x < 0 || x >= w || y < 0 || y >= h) continue;
+    const steady = mix(inks[g][3], inks[g][one || f >= m.meet ? 4 : 3], 1);
+    pixels[y * w + x] = mix(steady, fresh, push * LOOK.blue);
+    lit += 1;
+  }
+  return lit;
+}
+
+/** Let a pair go (three pairs at a time have grains): what stays is `left`, about 3 kB. */
+export function freePair(pair: Pair): Left {
+  const { left } = pair;
+  const bare = pair as Partial<Pair>;
+  delete bare.tide;
+  delete bare.fate;
+  delete bare.rem;
+  delete bare.sides;
+  pair.slots = [];
+  pair.bytes = left.stamp.dens.byteLength * 2;
+  return left;
+}

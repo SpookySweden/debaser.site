@@ -1,5 +1,5 @@
 import { foldGrainAt, KIND, remnantOf, type Remnant } from './fold';
-import { RADIUS, type Kind } from './layout';
+import type { Kind } from './layout';
 import { hash } from './rails';
 import { lookOf, makeStamp, STAMPS, type Stamp } from './stamps';
 import { SURROUND } from './surroundings';
@@ -35,9 +35,11 @@ export const MAKE = {
   gap: [1.25, 1.75] as readonly number[],
   /** How far apart they start (and swing back to), in disc widths: least and most. */
   apart: [1.6, 4.5] as readonly number[],
+  /** How many leans of the pass's plane are dealt, the best of them taken. */
+  leans: 4,
 };
-const UNIT = 2200;
-const TAU = Math.PI * 2;
+/** The host's radius in the tide's units (a spiral's own). */
+export const UNIT = 2200;
 const luck = (...parts: number[]): number => hash(...parts) / 4294967296;
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 export const ease = (x: number): number => clamp01(x) ** 2 * (3 - 2 * clamp01(x));
@@ -142,18 +144,28 @@ export function* makePair(ask: PairAsk): Generator<number, Pair, void> {
   const stamps = bodies.map((b) => makeStamp(lookOf(b.kind), b.kind, b.seed, STAMPS.half, b.flat, b.tilt));
   yield 0;
 
-  // The pass's plane: it holds the line the two stand on (the path starts along minus x) and leans to you by a seeded angle.
-  const lean = (0.35 + 0.65 * luck(seed, 1)) * (luck(seed, 2) < 0.5 ? 1 : -1);
+  // The pass's plane: it holds the line the two stand on (the path starts along minus x) and leans to you by a seeded angle. Of the few
+  // angles dealt, the one the discs lie nearest is taken: a great collision is one that throws tails. Which side of each disc is the far
+  // one is not to be seen on the map, so that is dealt too, and the way they pass is the one the heavier turns with, more or less.
   const ax: V3 = [-ask.dx * way, -ask.dy * way, 0];
-  const az: V3 = [-ax[1] * Math.cos(lean), ax[0] * Math.cos(lean), Math.sin(lean)];
-  const axes: [V3, V3, V3] = [ax, cross(az, ax), az];
-  // Which side of each disc is the far one is not to be seen on the map: dealt. The way they pass is the one the heavier turns with, more or less.
-  const lay = bodies.map((b, d) => {
+  const laid = bodies.map((b, d) => {
     const side: 1 | -1 = luck(seed, 3, d) < 0.5 ? 1 : -1;
-    const own = axesOf(b.flat, b.tilt, side);
-    return { side, own, turn: turnOf(stamps[d]), up: dot(own[1], axes[1]) };
+    return { side, own: axesOf(b.flat, b.tilt, side), turn: turnOf(stamps[d]) };
   });
-  const along = lay[0].turn * lay[0].up + ratio * lay[1].turn * lay[1].up;
+  let best = -1;
+  let along = 0;
+  let axes: [V3, V3, V3] = [ax, ax, ax];
+  for (let q = 0; q < MAKE.leans; q += 1) {
+    const lean = (0.3 + 0.75 * luck(seed, 1, q)) * (luck(seed, 2, q) < 0.5 ? 1 : -1);
+    const z: V3 = [-ax[1] * Math.cos(lean), ax[0] * Math.cos(lean), Math.sin(lean)];
+    const y = cross(z, ax);
+    const sum = laid[0].turn * dot(laid[0].own[1], y) + ratio * laid[1].turn * dot(laid[1].own[1], y);
+    if (Math.abs(sum) <= best) continue;
+    best = Math.abs(sum);
+    along = sum;
+    axes = [ax, y, z];
+  }
+  const lay = laid.map((l) => ({ ...l, up: dot(l.own[1], axes[1]) }));
   const sense: 1 | -1 = along >= 0 ? 1 : -1;
   const gap = MAKE.gap[0] + (MAKE.gap[1] - MAKE.gap[0]) * luck(seed, 4);
   const apart = Math.max(MAKE.apart[0], Math.min(MAKE.apart[1], ((long / bodies[0].cells) * UNIT) / (2 * mean)));
@@ -306,8 +318,8 @@ function* leftOf(pair: Pair): Generator<number, Left, void> {
     const lo = Math.floor(r);
     const ring = (q: number): number => rings[q] / Math.max(1, cells[q]);
     const even = ring(lo) + (ring(lo + 1) - ring(lo)) * (r - lo);
-    const thick = (0.5 * counts[at] + 0.5 * even) / area;
-    dens[at] = Math.round(255 * (1 - Math.exp(-thick)) * ease((1 - r / half) / 0.15));
+    const thick = (0.35 * counts[at] + 0.65 * even) / area;
+    dens[at] = Math.round(255 * (1 - Math.exp(-thick)) * ease((1 - r / half) / 0.6));
     shift[at] = dens[at] === 0 ? 0 : r < 0.16 * half ? 2 : r < 0.55 * half ? 1 : 0;
   }
   const host = pair.sides[0].body;
@@ -322,7 +334,3 @@ export function runPair(ask: PairAsk): Pair {
     if (r.done === true) return r.value;
   }
 }
-
-/** The kinds' sizes agree with the layout's: a body's oval from its kind is the caller's. (Kept so a film can lay out its own pair.) */
-export const spiralUnits = RADIUS.spiral / UNIT;
-export { TAU };
