@@ -165,14 +165,14 @@ ok(galaxies.map((g) => g.kind[0]).join('') === 'sssssggddd', `0: the ten galaxie
       ok(told(book) === kept[i], `1: ${c.patch} ${c.lives}: the same with every sum off by 1 in 10^13 (turn ${turn})`);
     });
   }
-  // A galaxy that lights and ends exactly on a step.
-  const stepped = { ...cases[0].input, from: 220 / B.STEPS, until: 500 / B.STEPS };
-  for (let turn = 0; turn < 12; turn += 1) ok(told(B.bookOf({ ...stepped, from: off(stepped.from), until: off(stepped.until) })) === told(B.bookOf(stepped)), `1: the same where it lights and ends on a step (turn ${turn})`);
   // Heights that stand exactly on a half, as some suns' do (236.5): off by the same hair, still the same book.
   const half = { ...cases[0].input, suns: cases[0].input.suns.map((s) => ({ ...s, y: Math.floor(s.y) + 0.5 })), gas: (s) => cases[0].input.gas(cases[0].input.suns[s.k ?? 0]) };
   half.suns.forEach((s, k) => (s.k = k));
   const plain = told(B.bookOf(half));
   for (let turn = 0; turn < 12; turn += 1) ok(told(B.bookOf({ ...half, suns: half.suns.map((s) => ({ ...s, y: off(s.y) })) })) === plain, `1: the same where heights stand on a half (turn ${turn})`);
+  // A galaxy that lights and ends exactly on a step.
+  const stepped = { ...cases[0].input, from: 220 / B.STEPS, until: 500 / B.STEPS };
+  for (let turn = 0; turn < 12; turn += 1) ok(told(B.bookOf({ ...stepped, from: off(stepped.from), until: off(stepped.until) })) === told(B.bookOf(stepped)), `1: the same where it lights and ends on a step (turn ${turn})`);
   ok(asked > 12 * 20 * 1000, `1: the sums were nudged (${asked})`);
 }
 
