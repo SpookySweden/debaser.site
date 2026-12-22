@@ -1,7 +1,7 @@
 /*
  * The picture helper (app/lib/web/pictures/; THUMBNAILS plan part 2), offline: a pretend web on this machine answers for every site,
  * and the clock is the check's own:
- *   npx tsc app/lib/web/pictures/helper.ts app/lib/web/pictures/address.ts app/lib/web/brief/addresses.ts --outDir Temp/out-web-pictures --rootDir app --module commonjs --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck --esModuleInterop --moduleResolution node --strictNullChecks
+ *   npx tsc app/lib/web/pictures/helper.ts app/lib/web/pictures/address.ts app/lib/web/brief/addresses.ts app/lib/web/pictures/guard.ts --outDir Temp/out-web-pictures --rootDir app --module commonjs --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck --esModuleInterop --moduleResolution node --strictNullChecks
  *
  * - a story's page is opened once, for its share picture; a small WebP copy is kept and the feed's answer carries it
  * - the feed never waits: its answer is made before any story is opened
@@ -20,6 +20,9 @@
  *   verdict however long the outage, a day's rest and the day's asks are kept through a rebuild and pruned by writing anew
  * - the final review's three: a story's picture, a YouTube still and a sound's wave on a site that is down, says 503 or TIMES OUT is no
  *   verdict on the story, however many hours it lasts
+ * - Luke's guard, "only ids we sent" and "also trust the catalogue": an id nobody here handed out (made up) asks nobody and spends nothing;
+ *   an id a search sent, one in the pool's files (read in the background, new files picked up later) or a saved row's is looked for; a
+ *   pool that cannot be read closes only its own ids, once, in the log
  * - part 3, by an item's own id and nothing else: a PeerTube catalogue video (Sepia in batches of 20, its own copy first, then the
  *   video's own server's, one instance paced), a TVmaze show, a Wikidata film (TMDB poster, the site's own token, never echoed), a book
  *   (a cover any edition holds, its ISBN's, an archive scan, Gutenberg's); a hostile or missing answer leaves the symbol
@@ -63,6 +66,8 @@ if (plant !== null) {
 const sharp = require('sharp');
 const { createHelper } = require(join(OUT, 'web', 'pictures', 'helper.js'));
 const { pictureLabel } = require(join(OUT, 'web', 'pictures', 'address.js'));
+const { createGuard } = require(join(OUT, 'web', 'pictures', 'guard.js'));
+const { encodePoolFile } = require(join(OUT, 'web', 'pool-files.js'));
 const { readingRowAddresses } = require(join(OUT, 'web', 'brief', 'addresses.js'));
 
 let passed = 0;
@@ -152,6 +157,9 @@ async function main() {
     'pt14.example.net/lazy-static/thumbnails/00000259-0000-4000-8000-000000000000.jpg': { status: 200, type: 'image/jpeg', body: FILLERS[1] },
     'pt15.example.net/lazy-static/thumbnails/000002bc-0000-4000-8000-000000000000.jpg': { status: 503, type: 'text/html', body: 'back soon' },
     'pt15.example.net/lazy-static/thumbnails/000002bd-0000-4000-8000-000000000000.jpg': { status: 503, type: 'text/html', body: 'back soon' },
+    'covers.openlibrary.org/b/id/1010-L.jpg': { status: 200, type: 'image/jpeg', body: POSTER },
+    'pt1.example.net/lazy-static/thumbnails/00000384-0000-4000-8000-000000000000.jpg': { status: 200, type: 'image/jpeg', body: FILLERS[4] },
+    'pt1.example.net/lazy-static/thumbnails/00000386-0000-4000-8000-000000000000.jpg': { status: 200, type: 'image/jpeg', body: FILLERS[5] },
     'covers.openlibrary.org/b/id/777-L.jpg': { status: 429, type: 'text/html', body: 'slow down' },
     'covers.openlibrary.org/b/id/888-L.jpg': { status: 429, type: 'text/html', body: 'slow down' },
     'covers.openlibrary.org/b/id/99-L.jpg': { status: 200, type: 'image/gif', body: ICON },
@@ -218,6 +226,7 @@ async function main() {
       ...Array.from({ length: 20 }, (_, i) => [100 + i, doc(100 + i, 'pt1.example.net', { thumbnailPath: thumbAt(100 + i) })]),
       ...Array.from({ length: 19 }, (_, i) => [300 + i, doc(300 + i, 'pt11.example.net', { thumbnailPath: thumbAt(300 + i) })]),
       ...Array.from({ length: 5 }, (_, i) => [400 + i, doc(400 + i, 'pt12.example.net', { thumbnailPath: thumbAt(400 + i) })]),
+      ...[900, 902].map((n) => [n, doc(n, 'pt1.example.net', { thumbnailPath: thumbAt(n) })]),
       ...[600, 601].map((n) => [n, doc(n, 'pt14.example.net', { thumbnailPath: thumbAt(n) })]),
       ...[700, 701].map((n) => [n, doc(n, 'pt15.example.net', { thumbnailPath: thumbAt(n) })]),
       ...Array.from({ length: 20 }, (_, i) => [500 + i, doc(500 + i, 'pt13.example.net', { thumbnailUrl: proxy('slow'), thumbnailPath: thumbAt(500 + i), previewPath: `/lazy-static/previews/${uu(500 + i)}.jpg` })]),
@@ -242,14 +251,14 @@ async function main() {
         if (id === 1) return json({ id, name: 'A', image: { medium: 'https://static.tvmaze.com/uploads/images/medium_portrait/1/1.jpg', original: 'https://static.tvmaze.com/uploads/images/original_untouched/1/1.jpg' } });
         if (id === 2) return json({ id, name: 'B', image: null });
         if (id >= 20 && id < 30 && tvmazeDown) return json({ status: 429 }, 429);
-        if (id >= 10 && id < 30) return json({ id, name: 'N', image: { original: 'https://static.tvmaze.com/uploads/images/original_untouched/1/1.jpg' } });
+        if ((id >= 10 && id < 30) || id === 900) return json({ id, name: 'N', image: { original: 'https://static.tvmaze.com/uploads/images/original_untouched/1/1.jpg' } });
         if (id === 3) return json({ id, name: 'C', image: { original: 'https://evil.example.org/uploads/images/original_untouched/3/3.jpg' } });
         return json({ status: 404 }, 404);
       }
       if (url.hostname === 'api.themoviedb.org') return url.pathname === '/3/find/Q1' ? json({ movie_results: [{ id: 5, poster_path: '/abcdefgh1234.jpg', vote_average: 8.1, popularity: 99 }], tv_results: [] }) : json({ movie_results: [], tv_results: [] });
       if (url.hostname === 'openlibrary.org') {
         const work = url.pathname.split('/')[2];
-        const edition = { OL1W: { covers: [-1, 12345], ocaid: 'a-scan' }, OL2W: { isbn_13: ['9780000000002'] }, OL3W: { title: 'only gutenberg' }, OL4W: { title: 'nothing' }, OL5W: { covers: [99], isbn_10: ['0123456789'] }, OL7W: { covers: [777] }, OL8W: { covers: [888] } }[work];
+        const edition = { OL1W: { covers: [-1, 12345], ocaid: 'a-scan' }, OL2W: { isbn_13: ['9780000000002'] }, OL3W: { title: 'only gutenberg' }, OL4W: { title: 'nothing' }, OL5W: { covers: [99], isbn_10: ['0123456789'] }, OL10W: { covers: [1010] }, OL7W: { covers: [777] }, OL8W: { covers: [888] } }[work];
         if (work === 'OL9W') return json({}, 410);
         return edition ? json({ entries: [edition] }) : json({}, 404);
       }
@@ -500,6 +509,69 @@ async function main() {
     await out.idle();
     const outFound = await out.asked(outIds);
     ok(outIds.every((id) => outFound[id] !== undefined), `a story's picture, a YouTube still and a sound's wave on a site that was down, said 503 or timed out are no verdict: found when it is back (${Object.keys(outFound).length} of 4)`);
+
+    // Luke's guard: only ids we sent, and the catalogue's.
+    const pool = (rows) => encodePoolFile(rows.map(([platform, externalId]) => ({ platform, externalId, host: null, kind: 'video', title: 't', creator: null, publishedAt: null, tmdbRef: null, words: [] })));
+    const shards = new Map([['a.bin', pool([['peertube', uu(900)], ['tvmaze', '900'], ['internet_archive', 'some-item']])]]);
+    let saved = [`peertube:${uu(903)}`];
+    let down = false;
+    const warnings = [];
+    const reader = {
+      shards: async () => {
+        if (down) throw new Error('POOL_FILES');
+        return [...shards.keys()];
+      },
+      file: async (path) => shards.get(path) ?? null,
+      saved: async () => saved,
+    };
+    const guard = createGuard({ reader, now: () => clock, warn: (message) => warnings.push(message) });
+    const guarded = make({ dir: join(dir, 'guarded'), guard });
+    const madeUp = [uuidOf(901), 'tvmaze:901', 'wikidata:Q901', 'books:OL901W', 'openverse:c0000000-0000-4000-8000-000000000000'];
+    const c9 = calls.length;
+    const v9 = visits.length;
+    await guarded.asked(madeUp);
+    await guard.idle();
+    await guarded.asked(madeUp);
+    await guarded.idle();
+    ok(calls.length === c9 && visits.length === v9, 'an id nobody here handed out asks nobody, however often it is asked');
+
+    const early = await guarded.asked([uuidOf(900), 'tvmaze:900']);
+    ok(Object.keys(early).length === 0, 'while the catalogue is still being read its ids get nothing');
+    await guard.idle();
+    await guarded.asked([uuidOf(900), 'tvmaze:900']);
+    await guarded.idle();
+    const inPool = await guarded.asked([uuidOf(900), 'tvmaze:900']);
+    ok(Object.keys(inPool).length === 2, "an id in the pool's own files is looked for once it has been read");
+
+    guard.sent(['books:OL10W', 'youtube:abcdefghijk', 'books:../x']);
+    ok(guard.allows('books:OL10W') && !guard.allows('youtube:abcdefghijk') && !guard.allows('books:../x'), "an id a search sent is allowed; ones the helper never looks for, or that are not ids, are not kept");
+    await guarded.asked(['books:OL10W']);
+    await guarded.idle();
+    ok(Object.keys(await guarded.asked(['books:OL10W'])).length === 1, 'and its picture is found');
+
+    guard.sent(Array.from({ length: 5001 }, (_, i) => `tvmaze:${70000 + i}`));
+    ok(!guard.allows('tvmaze:70000') && guard.allows('tvmaze:75000') && guard.allows('tvmaze:70001'), 'the ring holds the last five thousand');
+
+    ok(guard.allows(`peertube:${uu(903)}`), "a saved row's id is allowed");
+    shards.set('b.bin', pool([['peertube', uu(902)]]));
+    ok(!guard.allows(uuidOf(902)), 'a new file is not seen before the next refresh');
+    clock += 31 * 60_000;
+    guard.allows(uuidOf(902));
+    await guard.idle();
+    ok(guard.allows(uuidOf(902)), 'a half hour on, the new file is read');
+
+    down = true;
+    clock += 31 * 60_000;
+    guard.allows(uuidOf(902));
+    await guard.idle();
+    clock += 6 * 60_000;
+    guard.allows(uuidOf(902));
+    await guard.idle();
+    ok(warnings.length === 1 && guard.allows(uuidOf(902)) && guard.allows('tvmaze:75000'), 'a pool that cannot be read is said once in the log, and what was read before, and the ring, still stand');
+    const deadGuard = createGuard({ reader: { ...reader, shards: async () => Promise.reject(new Error('POOL_FILES')) }, now: () => clock, warn: (message) => warnings.push(message) });
+    deadGuard.sent(['books:OL10W']);
+    await deadGuard.idle();
+    ok(!deadGuard.allows(uuidOf(900)) && deadGuard.allows('books:OL10W') && createGuard({ reader: null }).allows('tvmaze:1') === false, 'with no catalogue to read, its ids get nothing and the ring still works');
 
     const shows = ['tvmaze:1', 'tvmaze:2', 'tvmaze:3', 'tvmaze:4'];
     const showsBefore = visits.length;

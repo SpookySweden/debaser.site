@@ -11,6 +11,7 @@ import { TMDB_API_HOST, withTmdbToken } from '../tmdb';
 import { ownPictureAddress } from './address';
 import { keepable, PICTURE_TYPES } from './judge';
 import { readShare, soundPicture, youtubeStill } from './share';
+import { pictureGuard } from './guard';
 import { BOOK_ID, bookCovers, FILM_ID, filmPicture, SHOW_ID, showPicture, TUBE_ID } from './sources';
 import { openStore, picturesDir, type Method, type Note, type PictureStore } from './store';
 
@@ -59,7 +60,10 @@ const WAITING_MOST = 1_000;
 const SOUND = /^openverse:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 type Want = { id: string; method: Method; address: string };
-export type HelperDeps = { way: AnySiteWay | null; dir: string; now?: () => number; sleep?: (ms: number) => Promise<void>; fetch?: FetchLike; tmdbToken?: string | null; caps?: Partial<Record<Method, number>> };
+export type HelperDeps = { way: AnySiteWay | null; dir: string; now?: () => number; sleep?: (ms: number) => Promise<void>; fetch?: FetchLike; tmdbToken?: string | null; caps?: Partial<Record<Method, number>>;
+  /** Which ids that are not a story of the feed may be looked for: those this server sent, and the catalogue's. Not given: any. */
+  guard?: { allows(id: string): boolean };
+};
 
 /** A found copy; a verdict of none with the times to look again; or no verdict (a site that was resting or did not answer), to try again after `wait` ms with no look spent. */
 type Outcome = { key: string } | { again: readonly number[] } | { wait: number };
@@ -443,6 +447,8 @@ export function createHelper(deps: HelperDeps) {
         const story = stories.get(id);
         const openverse = SOUND.exec(id)?.[1];
         if (story !== undefined) queue({ id, method: 'share-page', address: story }, true);
+        // An id nobody here sent, and the catalogue does not hold, is made up: it asks nobody and spends nothing (Luke, 2026-12-22).
+        else if (deps.guard !== undefined && !deps.guard.allows(id)) continue;
         else if (openverse !== undefined) queue({ id, method: 'freesound', address: `https://api.openverse.org/v1/audio/${openverse}/` }, true);
         // Things named by an id their own source knows: nothing is ever searched by title, and the page never sends an address.
         else if (TUBE_ID.test(id)) queue({ id, method: 'peertube', address: `https://${SEPIA_HOST}/` }, true);
@@ -468,4 +474,4 @@ export type PictureHelper = ReturnType<typeof createHelper>;
 
 /** Held on the process, so each route's own copy of this file shares the one line. */
 const holder = globalThis as typeof globalThis & { debaserPictures?: PictureHelper };
-export const pictureHelper = (): PictureHelper => (holder.debaserPictures ??= createHelper({ way: wayOut(process.env), dir: picturesDir() }));
+export const pictureHelper = (): PictureHelper => (holder.debaserPictures ??= createHelper({ way: wayOut(process.env), dir: picturesDir(), guard: pictureGuard() }));
