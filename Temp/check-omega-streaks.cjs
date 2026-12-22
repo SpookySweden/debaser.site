@@ -11,6 +11,7 @@
 //   2. MOVING: the camera going sideways 2 units a frame, not turning: suns and specks still streak (a streak of 3 cells or
 //      more), as long as before.
 //   3. STARFIELDPLUS (frozen, dot for dot): the same turn with OMEGA's flag off still streaks, as it always has.
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

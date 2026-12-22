@@ -55,7 +55,7 @@ import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, HOME_CAM, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, openCam, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -1280,8 +1280,8 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   if (typeof seed !== 'number' || !Number.isSafeInteger(seed) || seed < 0 || saved === null) return;
   // A scene saved inside HOME while HOME is switched off: the whole web (the scene itself is kept, for when HOME is back).
   if (seed === HOME_SEED && !HOME.on) {
-    cosmos.root.camTo = { ...HOME_CAM };
-    cosmos.root.cam = { ...HOME_CAM };
+    cosmos.root.camTo = openCam(spreadAt(cosmos.rails.f));
+    cosmos.root.cam = openCam(spreadAt(cosmos.rails.f));
     return;
   }
   const matter = cosmos.cycle.matter;

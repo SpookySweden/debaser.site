@@ -3,6 +3,7 @@
 // list is the same every time), the name's rule and its label's place and backing, and the store round-tripping with a
 // re-dealt sky offering the pick back and keeping the name. Plants: Temp/cyclical/mutate-home-arrival.cjs, which runs this
 // with `--src <a planted copy of home-arrival.ts>`.
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');

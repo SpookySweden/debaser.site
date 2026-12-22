@@ -17,6 +17,7 @@
  *      adds where the visited sun stands (the nearest anchor by lanes, by name), OFF THE LANES with the nearest lane, or
  *      UNCHARTED · NO FIX in place of the heart and next-sun figures.
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

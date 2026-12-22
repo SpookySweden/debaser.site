@@ -54,6 +54,11 @@ export const CYCLICAL_CLOCK = { now: (): number => Date.now(), perf: (): number 
 export type Cam = { x: number; y: number; z: number; lift?: number };
 export const HOME_CAM: Readonly<Cam> = { x: W / 2, y: H / 2, z: 1 };
 /**
+ * Where OMEGA opens, and where ESC goes: with HOME on, the view that rests on it (`HOME_CAM`). With HOME off there is nothing to
+ * rest on, so the whole web, however far its galaxies have spread by now (GL6b: `k`, `spreadAt`; the wheel's own floor, 1/k).
+ */
+export const openCam = (k: number): Cam => ({ ...HOME_CAM, z: HOME.on ? HOME_CAM.z : 1 / k });
+/**
  * The zoom's range and the wheel's step; from where the matter's dots are drawn as small smudges of light (the KNOT rung: a
  * galaxy seen from afar), and how big (cells per zoom); how far the camera eases toward where it is sent each step.
  */
@@ -360,8 +365,8 @@ export type Root = {
   lag: number;
 };
 
-function newRoot(): Root {
-  return { sandbox: CALM, cam: { ...HOME_CAM }, camTo: { ...HOME_CAM }, drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null, lag: 0 };
+function newRoot(k: number): Root {
+  return { sandbox: CALM, cam: openCam(k), camTo: openCam(k), drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null, lag: 0 };
 }
 
 /**
@@ -546,7 +551,7 @@ function buildPane(state: CyclicalState | null, values: Values, i: number, now: 
     buf: state?.buf ?? new Uint32Array(0),
     countKey: '',
     coarse: state?.coarse ?? new Float32Array(0),
-    root: state?.root ?? newRoot(),
+    root: state?.root ?? newRoot(spreadAt(f)),
   };
   traitsOf(cycle);
   liftsOf(cycle);
@@ -2755,7 +2760,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
 
 /** The camera sent home, wherever the web was dragged to. */
 function goHome(state: CyclicalState): void {
-  state.root.camTo = { ...HOME_CAM, lift: state.root.cam.lift };
+  state.root.camTo = { ...openCam(spreadOf(state)), lift: state.root.cam.lift };
   state.root.aim = null;
   state.root.roamed = false;
   letWebGo(state);

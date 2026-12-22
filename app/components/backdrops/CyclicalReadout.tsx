@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties }
 import { lineAt, lineStands, measuresAt, NO_MEASURE, unmeasured, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { HOME } from '../../lib/backdrops/cyclical/home-switch';
-import { galaxyLines, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
+import { galaxyLines, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, wayIn, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
@@ -105,6 +105,8 @@ export default function CyclicalReadout() {
   const measured = measuresAt(f);
   // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come).
   const where = whereLine(meters, f);
+  // HOME switched off: how to go into a galaxy, while on the web.
+  const way = wayIn(meters, sandbox.on || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   // GL6: at the cosmos scale, the universe's true width and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
@@ -124,6 +126,7 @@ export default function CyclicalReadout() {
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{measured.age ? inside.galaxy : unmeasured(inside.galaxy)}</div>}
         {where === null ? null : <div data-cyclical-where="">{where}</div>}
         {width === null ? null : <div data-cyclical-width="">{width}</div>}
+        {way === null ? null : <div data-cyclical-way="">{way}</div>}
         {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
         <div className="time-scale" data-time-scale="">
           {measured.rate ? scaleWords(rate) : `1 S = ${NO_MEASURE}`}

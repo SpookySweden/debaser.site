@@ -12,6 +12,7 @@
 //   5. a touch ends it at once: the pointer moved, a press, a key (a timer's home or SANDBOX word is not one);
 //   6. none with reduced motion, nor while M1 eases the view on (`behind`), nor in a drag, nor outside HOME, nor at SYSTEM scale.
 // Plants: Temp/cyclical/mutate-omega-drift.cjs, which runs this with `--out <a planted copy of the compiled code>`.
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

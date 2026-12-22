@@ -10,6 +10,7 @@
 //      no touch (HOME's drift goes on); away from HOME nothing is said.
 //   node Temp/check-cyclical-home-show.cjs            (the check)
 //   node Temp/check-cyclical-home-show.cjs --plants   (main's dive.ts first, then each planted fault: every one must be caught)
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');

@@ -9,6 +9,7 @@
  *
  * Nothing reaches the live database: every source is a mock, and the home is kept in this browser.
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const fs = require('node:fs');
 const path = require('node:path');
 const sharp = require('sharp');
