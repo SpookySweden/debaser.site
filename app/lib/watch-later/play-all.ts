@@ -24,6 +24,9 @@ export function playables(things: readonly LaterThing[], refuses: (link: WatchLi
   return { playable, left: wanted.length - playable.length };
 }
 
+/** PLAY ALL pressed while you watch somebody else's room: the site asked first (as every PLAY does), so nothing else is put anywhere. */
+export const ASKED_FIRST = "YOU ARE IN SOMEBODY ELSE'S ROOM, SO PLAYING ASKED YOU FIRST. NOTHING ELSE WAS QUEUED: ANSWER IT, THEN PRESS PLAY ALL AGAIN.";
+
 /** What was done, in words fit to show. */
 export function allSaid(did: 'queued' | 'playing', count: number, left: number, refusal: string | null): string {
   if (refusal !== null && count === 0) return refusal;

@@ -93,8 +93,11 @@ export default function WatchLaterShelf({
   const putBack = async () => {
     if (taken === null) return;
     const as = await saveLater(me, taken);
-    if (as === 'saved') setTaken(null);
-    else setFault(whyNotSaved(as, taken.address));
+    if (as === 'saved') {
+      // The save writes a line still to watch; a line that was DONE goes back to DONE, with its own date.
+      if (taken.doneAt !== null && !(await markDone(me, taken.address, taken.doneAt))) setFault('IT IS BACK, BUT COULD NOT BE MARKED DONE AGAIN. PRESS ✓.');
+      setTaken(null);
+    } else setFault(whyNotSaved(as, taken.address));
   };
   const thingOf = (item: WebItem) => {
     const address = laterAddress(item.url);

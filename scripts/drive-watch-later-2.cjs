@@ -130,7 +130,18 @@ async function run(browser) {
     await sleep(600);
     await press(page.locator('[data-watch-later-done-take]').first());
     await sleep(800);
-    check((await page.locator('[data-watch-later-done-part]').count()) === 0 && (await titlesOnList(page)).length === 2, '× on a DONE line takes it off the list for good');
+    check((await page.locator('[data-watch-later-done-part]').count()) === 0 && (await titlesOnList(page)).length === 2, '× on a DONE line takes it off the list');
+    // PUT BACK after that: it is DONE again (not a line to watch), on the screen and after a reload.
+    await press(page.locator('[data-watch-later-taken] button'));
+    await sleep(800);
+    check((await page.locator('[data-watch-later-done-part] [data-watch-later-done-line]').count()) === 1 && (await titlesOnList(page)).length === 2, 'PUT BACK: the line is in DONE again, not on the to-watch list');
+    await page.reload({ waitUntil: 'load', timeout: 240000 });
+    await page.waitForSelector(`${LIST}[data-watch-later-list="ready"]`, { timeout: 60000 });
+    await sleep(800);
+    check((await page.locator('[data-watch-later-done-part] [data-watch-later-done-line]').count()) === 1 && (await titlesOnList(page)).length === 2, 'and after a reload it is still DONE');
+    await press(page.locator('[data-watch-later-done-take]').first());
+    await sleep(800);
+    check((await page.locator('[data-watch-later-done-part]').count()) === 0, 'taken out again for good, for the steps that follow');
     // One back to DONE, for the QUEUE step.
     await press(page.locator(`${LIST} ul[aria-label="Saved for later"] > li`).first().locator('[data-watch-later-done]'));
     await sleep(600);

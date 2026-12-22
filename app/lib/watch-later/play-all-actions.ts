@@ -5,7 +5,7 @@ import { ownRoomState } from '../watch/own-room-client';
 import { addToMyQueue, NO_ROOM_YET, refuseIfOwnRoomIsShared } from '../watch/my-queue';
 import { soloRefusal } from '../watch/own-screen';
 import type { LaterThing } from './later';
-import { allSaid, playables } from './play-all';
+import { allSaid, ASKED_FIRST, playables } from './play-all';
 
 /**
  * PLAY ALL and QUEUE ALL (WatchLaterShelf.tsx), through the site's own calls and to YOUR OWN queue only: the PERSONAL SCREEN's switch
@@ -49,7 +49,10 @@ export async function playAll(things: readonly LaterThing[]): Promise<string> {
   const session = ownRoomState().session;
   if (session === null) return NO_ROOM_YET;
   // The first goes on in your own room (if you are in somebody else's, it asks first, as every PLAY does).
-  if (playInMainRoom({ link: first.link }, first.title) === 'none') return NO_ROOM_YET;
+  const started = playInMainRoom({ link: first.link }, first.title);
+  if (started === 'none') return NO_ROOM_YET;
+  // In somebody else's room it asked first: the rest waits for the answer, in nobody's queue.
+  if (started === 'ask') return ASKED_FIRST;
   let count = 1;
   let refusal: string | null = null;
   for (const { link } of [...rest].reverse()) {

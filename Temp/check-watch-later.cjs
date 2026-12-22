@@ -405,6 +405,27 @@ const kept = (item) => {
     assert.doesNotMatch(actions, /addToQueue|readRoom|ownOnly: false/, 'it never adds to a shared room by any other call');
   });
 
+  await step('a video still live is never "nine tenths"; a PLAY ALL that was asked first queues nothing; PUT BACK after × on a DONE line is DONE again (review of 2026-12-22)', () => {
+    const { watchTracker } = require(path.join(out, 'watch-later/finished.js'));
+    const run = (ticks) => {
+      const heard = watchTracker();
+      return ticks.map(([seconds, duration]) => heard(seconds, duration)).some(Boolean);
+    };
+    assert.equal(run([[10, 100], [50, 100], [91, 100]]), true, 'a video watched through: nine tenths counts');
+    assert.equal(run([[3000, 3000], [3001, 3001], [3002, 3002]]), false, "a live stream at its edge says its length is its place: never watched");
+    assert.equal(run([[2500, 3000], [2600, 3100], [2900, 3400], [3200, 3500]]), false, 'nor does one whose length keeps growing, though it started below nine tenths');
+    assert.equal(run([[95, 100], [96, 100], [100, 100]]), false, 'a video started past nine tenths is marked by its end, not at once');
+    assert.equal(run([[5, Number.NaN], [90, Number.NaN]]), false, 'a player that never says its length says nothing');
+    const keeper = read('app/components/WatchLaterDoneKeeper.tsx');
+    assert.match(keeper, /watchTracker\(\)/, 'the keeper reads the clock through the tracker, one per play');
+    assert.doesNotMatch(keeper, /isWatched\(clock/, 'and never by the bare nine-tenths rule');
+    const actions = read('app/lib/watch-later/play-all-actions.ts');
+    assert.match(actions, /const started = playInMainRoom\(\{ link: first\.link \}, first\.title\);\n\s*if \(started === 'none'\) return NO_ROOM_YET;[\s\S]*?if \(started === 'ask'\) return ASKED_FIRST;[\s\S]*?session\.enqueue/, "PLAY ALL stops where playing asked first, before anything is queued");
+    assert.match(require(path.join(out, 'watch-later/play-all.js')).ASKED_FIRST, /NOTHING ELSE WAS QUEUED/);
+    const shelf = read('app/components/WatchLaterShelf.tsx');
+    assert.match(shelf, /if \(taken\.doneAt !== null && !\(await markDone\(me, taken\.address, taken\.doneAt\)\)\)/, 'PUT BACK marks a line that was DONE as DONE again, with its own date');
+  });
+
   await step('the wiring: the key on every MEDIA card, the list on MEDIA and in its window, /privacy says what is true', () => {
     for (const file of ['app/components/media-card/card-sections.tsx', 'app/components/media-card/DenseLine.tsx', 'app/components/MediaGridCard.tsx']) assert.match(read(file), /<WatchLaterKey item=\{item\} link=\{link\} picture=\{/, file);
     const page = read('app/components/WebStream.tsx');

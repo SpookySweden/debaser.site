@@ -10,6 +10,9 @@ const plants = [
   { why: 'QUEUE ALL stops asking whether your room is open to others', file: 'app/lib/watch-later/play-all-actions.ts', from: "await addToMyQueue({ title, link }, userId, { ownOnly: true, checked: true });", to: "await addToMyQueue({ title, link }, userId, { checked: true });", run: 'Temp/later-1-run-check.cjs' },
   { why: 'the QUEUE source lists DONE lines too', file: 'app/lib/watch/blank-screen.ts', from: 'const kept = toWatch(things).filter(', to: 'const kept = [...things].filter(', run: 'Temp/later-1-run-qf.cjs' },
   { why: "WATCH LATER's word is dropped from the bar when another filter is pressed", file: 'app/lib/watch/blank-screen.ts', from: "const own = pressedOwn ?? (key !== 'in' ? ownSaid(bar) : null);", to: "const own = pressedOwn;", run: 'Temp/later-1-run-qf.cjs' },
+  { why: 'a live video counts as nine tenths at its edge', file: 'app/lib/watch-later/finished.ts', from: 'return below && !live;', to: 'return true;', run: 'Temp/later-1-run-check.cjs' },
+  { why: 'PLAY ALL goes on queueing after playing asked first', file: 'app/lib/watch-later/play-all-actions.ts', from: "  if (started === 'ask') return ASKED_FIRST;\n", to: '', run: 'Temp/later-1-run-check.cjs' },
+  { why: 'PUT BACK leaves a DONE line to watch again on the screen', file: 'app/components/WatchLaterShelf.tsx', from: 'if (taken.doneAt !== null && !(await markDone(me, taken.address, taken.doneAt))) setFault(', to: 'if (false as boolean) setFault(', run: 'Temp/later-1-run-check.cjs' },
 ];
 let bad = 0;
 for (const plant of plants) {
