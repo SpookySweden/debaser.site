@@ -89,7 +89,40 @@ async function speed(sky, ms = 4000) {
   });
 }
 
-module.exports = { flicker, near, dark, speed };
+/** Every picture while `act` runs: how much of it changed, how bright it is, and where you were. The biggest leaps come back. */
+async function leaps(sky, act) {
+  await sky.ask(() => {
+    const k = globalThis.__look;
+    const out = (globalThis.__leaps = []);
+    let was = null;
+    k.onFrame = (pixels) => {
+      let light = 0;
+      let red = 0;
+      let blue = 0;
+      let changed = 0;
+      for (let i = 0; i < pixels.length; i += 1) {
+        const p = pixels[i];
+        light += (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255);
+        red += p & 255;
+        blue += (p >>> 16) & 255;
+        if (was !== null && was[i] !== p) changed += 1;
+      }
+      was = pixels.slice();
+      const s = k.state;
+      out.push([performance.now(), changed / pixels.length, light / pixels.length / 3, red / pixels.length, blue / pixels.length, k.fn.depthOf(s, k.values), ['COSMOS', 'GALAXY', 'SYSTEM', 'PLANET'][k.fn.scaleOf(s)]]);
+    };
+  });
+  await act();
+  const all = await sky.ask(() => {
+    globalThis.__look.onFrame = undefined;
+    return globalThis.__leaps;
+  });
+  const t0 = all[0]?.[0] ?? 0;
+  const list = all.slice(1).map((f, n) => ({ s: +((f[0] - t0) / 1000).toFixed(2), scale: f[6], changed: +(100 * f[1]).toFixed(1), light: +f[2].toFixed(2), from: +all[n][2].toFixed(2), step: +(Math.abs(f[2] - all[n][2])).toFixed(2), redToBlue: +(f[3] - f[4]).toFixed(1), zoomed: +(f[5] / all[n][5]).toFixed(3), ms: +(f[0] - all[n][0]).toFixed(0) }));
+  return { pictures: all.length, biggestLight: [...list].sort((a, b) => b.step - a.step).slice(0, 6), biggestZoom: [...list].sort((a, b) => Math.abs(Math.log(b.zoomed)) - Math.abs(Math.log(a.zoomed))).slice(0, 6) };
+}
+
+module.exports = { flicker, near, dark, speed, leaps };
 
 if (require.main === module)
   (async () => {

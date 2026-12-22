@@ -7,7 +7,7 @@
  */
 const fs = require('node:fs');
 const { open, film, sheet, serve, sleep, WIDE, TALL } = require('./omega.cjs');
-const { flicker, near, dark, speed } = require('./measure.cjs');
+const { flicker, near, dark, speed, leaps } = require('./measure.cjs');
 
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 
@@ -20,7 +20,9 @@ async function arrive(sky, where, { stage = 'burning', kind, galaxy: sort, outli
       list = await sky.galaxies(wants);
       if (list.length > 0) break;
     }
-    list.sort((a, b) => (a.kind === 'dwarf') - (b.kind === 'dwarf'));
+    // (The nearest the middle, the big ones first.)
+    const off = (g) => Math.hypot(g.x - WIDE / sky.cell / 2, g.y - TALL / sky.cell / 2) + (g.kind === 'dwarf' ? 1e4 : 0);
+    list.sort((a, b) => off(a) - off(b));
     sky.galaxy = list[0];
     await sky.into(list[0].i);
   }
@@ -124,6 +126,8 @@ const JOURNEYS = {
       await arrive(sky, 'world', { stage: options.stage, kind: options.kind, galaxy: options.galaxy });
       const word = String(sky.world.kind).toUpperCase();
       await stop(`${word}: FROM ORBIT`, { flicker: await flicker(sky, 3000) });
+      // Down by day: the world's own turning brings it.
+      for (let n = 0; n < 40 && ((await sky.day()) ?? 1) < 0.55; n += 1) await sleep(300);
       await reel('down', async () => {
         await sky.down(1.12);
         await sleep(1500);
@@ -151,10 +155,182 @@ const JOURNEYS = {
       if (options.dusk !== false) {
         // Night brought on by the world's own turning: a faster TIME, standing where you are.
         await reel('dusk', async () => {
-          await sleep(Number(arg('--dusk', '24')) * 1000);
+          await sleep(Number(arg('--dusk', '12')) * 1000);
           await stop(`${word}: LATER`, { day: await sky.day() });
         });
       }
+    },
+  },
+  /** THE WEB through the hour: whole, and rolled in, at each moment; then the crunch and the turn as they run (`--turn`). */
+  J4: {
+    at: 0.88,
+    async go(sky, { stop, reel }) {
+      if (process.argv.includes('--turn'))
+        await reel('turn', async () => {
+          for (const f of [0.92, 0.95, 0.98, 0.995]) {
+            while ((await sky.hour()) < f) await sleep(200);
+            await stop(`${(f * 60).toFixed(1)} MIN OF THE HOUR`);
+          }
+          await sleep(0.007 * sky.length);
+          for (const f of [0.004, 0.02, 0.05, 0.08]) {
+            while ((await sky.hour()) < f || (await sky.hour()) > 0.9) await sleep(200);
+            await stop(`${(f * 60).toFixed(1)} MIN INTO THE NEXT`);
+          }
+        });
+      else
+        for (const f of arg('--hours', '0.005,0.03,0.07,0.12,0.2,0.27,0.35,0.5,0.65,0.8,0.86,0.93,0.97,0.995').split(',').map(Number)) {
+          await sky.setHour(f);
+          await sleep(2500);
+          await stop(`${(f * 60).toFixed(1)} MIN: THE WHOLE`, { flicker: await flicker(sky, 1500) });
+          await sky.page.mouse.move(700, 420);
+          await sky.roll(10, 60);
+          await sleep(1200);
+          await stop(`${(f * 60).toFixed(1)} MIN: ROLLED IN`, { flicker: await flicker(sky, 1500) });
+          await sky.roll(-14, 60);
+          await sky.page.mouse.move(WIDE / 2, TALL / 2);
+          await sleep(1000);
+        }
+    },
+  },
+  /** IN AND OUT without stopping: the web, a galaxy, its star, a world, the ground, and all the way back, by the wheel. */
+  J5: {
+    at: 0.45,
+    async go(sky, { stop, reel, options }) {
+      const list = await sky.galaxies({ stage: options.stage ?? 'burning' });
+      list.sort((a, b) => (a.kind === 'dwarf') - (b.kind === 'dwarf'));
+      sky.galaxy = list[0];
+      let told = {};
+      await reel('in', async () => {
+        told = await leaps(sky, async () => {
+          await sky.into(list[0].i, 70);
+          for (let n = 0; n < 60 && (await sky.see()).scale !== 'SYSTEM'; n += 1) await sky.roll(1, 90);
+        });
+      });
+      await stop('IN AT A STAR', { leaps: told });
+      await reel('world', async () => {
+        told = await leaps(sky, async () => {
+          await arrive(sky, 'ground', { kind: options.kind });
+        });
+      });
+      await stop('DOWN ON A WORLD', { leaps: told });
+      await reel('out', async () => {
+        told = await leaps(sky, async () => {
+          for (let n = 0; n < 220 && (await sky.see()).rung !== 'cosmos'; n += 1) await sky.roll(-1, 70);
+          await sky.roll(-20, 70);
+          await sleep(1000);
+        });
+      });
+      await stop('BACK OUT ON THE WEB', { leaps: told });
+    },
+  },
+  /** ODD GALAXIES: `--odd unlit|taken|spent|meeting`. */
+  J6: {
+    at: 0.45,
+    async go(sky, { stop, reel }) {
+      const odd = arg('--odd', 'unlit');
+      const hour = await sky.hour();
+      let dot = -1;
+      if (odd === 'meeting') {
+        const live = (await sky.meetings()).filter((m) => m.start < hour - 0.005 && m.start + m.len > hour + 0.05);
+        const seen = new Map((await sky.galaxies({})).map((g) => [g.i, g]));
+        console.log(`  ${live.length} meetings under way`);
+        const m = live.find((each) => seen.has(each.i) || seen.has(each.j)) ?? live[0];
+        if (m === undefined) throw new Error('no meeting under way at this hour');
+        dot = m.i;
+        sky.galaxy = m;
+      } else {
+        const list = await sky.galaxies(odd === 'taken' ? { takenBy: hour + 0.05 } : { stage: odd });
+        list.sort((a, b) => (odd === 'taken' ? b.swallow - a.swallow : (a.kind === 'dwarf') - (b.kind === 'dwarf')));
+        const best = odd === 'taken' ? (list.filter((g) => g.swallow > hour + 0.015).pop() ?? list[0]) : list[0];
+        if (best === undefined) throw new Error(`no galaxy ${odd} in reach at this hour`);
+        dot = best.i;
+        sky.galaxy = best;
+      }
+      await reel(odd, async () => {
+        await sky.into(dot);
+        await stop(`${odd.toUpperCase()}: FROM ITS FAR END`);
+        await sky.roll(16, 90);
+        await sleep(1500);
+        await stop(`${odd.toUpperCase()}: NEARER`);
+        await arrive(sky, 'star');
+        await stop(`${odd.toUpperCase()}: AT A STAR`);
+        await arrive(sky, 'world');
+        await stop(`${odd.toUpperCase()}: AT A WORLD`);
+        if (odd === 'taken') {
+          await sleep(20000);
+          await stop('TAKEN: 2 MINUTES OF THE HOUR LATER');
+        }
+        await sky.act('toheart');
+        await sleep(9000);
+        await stop(`${odd.toUpperCase()}: TO THE HEART`);
+      });
+    },
+  },
+  /** SANDBOX: pause, every speed, time backwards, the edit card on a sun and on a world. */
+  J7: {
+    at: 0.45,
+    async go(sky, { stop, options }) {
+      await arrive(sky, options.where ?? 'world', { stage: options.stage, kind: options.kind });
+      await sky.sandbox();
+      await sleep(1500);
+      const strip = () => sky.page.evaluate(() => ['speed', 'running', 'behind'].map((k) => document.querySelector(`[data-sandbox-${k}]`)?.textContent ?? '').join(' | '));
+      const part = arg('--part', 'speeds');
+      if (part === 'speeds')
+        for (const [pace, word] of [[1, 'REAL TIME'], [60, '1 MINUTE/S'], [3600, '1 HOUR/S'], [86400, '1 DAY/S'], [31557600, '1 YEAR/S'], [31557600e6, '1 MYR/S'], [5.3e15 * 100, 'LIVE x100']]) {
+          await sky.pace(pace);
+          await sleep(1500);
+          const going = await flicker(sky, 1500);
+          await sky.press('pause');
+          await sleep(1200);
+          await stop(`${word}, THEN PAUSED`, { strip: await strip(), going, paused: await flicker(sky, 1500) });
+          await sky.press('pause');
+        }
+      else if (part === 'back') {
+        await sky.act('zoom-out');
+        await stop('FORWARDS', { strip: await strip() });
+        await sky.pace(5.3e15 * 100);
+        await sleep(3000);
+        await stop('LIVE x100 FOR 3 S', { strip: await strip() });
+        const box = await sky.page.locator('[data-sandbox-cycle]').boundingBox();
+        for (const f of [0.2, 0.6, 0.9, 0.05]) {
+          await sky.page.mouse.click(box.x + box.width * f, box.y + box.height / 2);
+          await sky.page.mouse.move(700, 300);
+          await sleep(2500);
+          await stop(`THE STRIP PRESSED AT ${f}`, { strip: await strip() });
+        }
+        await sky.press('now');
+        await sleep(3500);
+        await stop('[ NOW ]', { strip: await strip() });
+      } else {
+        // The card: MASS, SIZE and TYPE changed on what is in the middle.
+        await sky.page.mouse.click(WIDE / 2, TALL / 2);
+        await sleep(1500);
+        await stop('THE CARD', { strip: await strip() });
+        const id = `s${sky.world.system}${sky.world.planet < 0 ? '' : `p${sky.world.planet}`}`;
+        for (const [row, value] of sky.world.planet < 0 ? [['mass', 8], ['type', 'hole']] : [['mass', 60], ['radius', 6], ['type', 'gas'], ['type', 'hole']]) {
+          await sky.act(`edit|${id}|${row}|${JSON.stringify(value)}`);
+          await sleep(3000);
+          await stop(`${row} = ${value}`);
+        }
+        await sky.act('edit-reset');
+        await sleep(3000);
+        await stop('RESET');
+      }
+    },
+  },
+  /** THE SWITCHES: one view, the setting given (`--colours`, `--detail`, `--cell`, `--still`). */
+  J8: {
+    at: 0.45,
+    async go(sky, { stop, options }) {
+      await stop('THE WEB');
+      await arrive(sky, 'galaxy', { stage: options.stage });
+      await sky.roll(12, 80);
+      await sleep(1500);
+      await stop('THE GALAXY', { flicker: await flicker(sky, 1500) });
+      await arrive(sky, 'world', { kind: options.kind });
+      await stop('A WORLD', { flicker: await flicker(sky, 1500), speed: await speed(sky, 1500) });
+      await sky.down(1.02);
+      await stop('ITS GROUND', { speed: await speed(sky, 1500) });
     },
   },
 };
@@ -170,7 +346,7 @@ async function main() {
   const journey = JOURNEYS[id];
   if (journey === undefined) throw new Error(`no journey ${id}: ${Object.keys(JOURNEYS).join(', ')}`);
   const out = arg('--out', `Temp/look-at-it/out/${id}.mp4`);
-  const options = { stage: arg('--stage'), kind: arg('--kind'), galaxy: arg('--galaxy') };
+  const options = { stage: arg('--stage'), kind: arg('--kind'), galaxy: arg('--galaxy'), where: arg('--where') };
   const settings = { at: Number(arg('--at', String(journey.at))), cell: Number(arg('--cell', '4')), theme: arg('--theme', 'signal'), detail: arg('--detail', 'high'), minutes: Number(arg('--minutes', '10')), colours: arg('--colours', 'true'), reduced: process.argv.includes('--still') };
   const sky = await open(settings);
   const { cards, stop } = album(sky);

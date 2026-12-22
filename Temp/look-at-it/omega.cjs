@@ -68,6 +68,9 @@ function patch(source) {
   swap(/(context\.putImageData\(image, 0, 0\);)/, (m) => `${m} if (globalThis.__look) { const k = globalThis.__look; k.far = globalThis.__lookFar ?? []; globalThis.__lookFar = []; k.w = image.width; k.h = image.height; k.pixels = pixels; k.ground = ground; k.frames = (k.frames ?? 0) + 1; k.onFrame?.(pixels, image.width, image.height); }`);
   // The kinds of world, as the ground itself knows them.
   swap(/function driveSeen\(state\) \{/, (m) => `${m}\n globalThis.__lookWorld = (s, k, p) => ${named('terrainWorld')}(s.terrain, s.systems, k, p);`);
+  swap(/function dotAt\(([^)]*)\) \{/, (m) => `${m}\n globalThis.__lookMeetings = (cycle) => ${named('meetingsSoon')}(cycle, 200, () => performance.now());`);
+  // `--white`: what the missing white (claude/missing-white) would change, shown without it: `#fff` read as `#ffffff`.
+  if (process.argv.includes('--white')) swap(/function pixelFromHex\(value\) \{/, (m) => `${m} value = value.trim().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3');`);
   return { out, done };
 }
 
@@ -141,7 +144,7 @@ async function open(options = {}) {
     for (const worker of page.workers()) if (await worker.evaluate(() => globalThis.__look?.pixels !== undefined).catch(() => false)) thread = worker;
     await sleep(500);
   }
-  if (thread === null) throw new Error(`the sky never showed itself (${patched} of 5 places patched): the code in omega.cjs patch() has moved`);
+  if (thread === null) throw new Error(`the sky never showed itself (${patched} of 6 places patched): the code in omega.cjs patch() has moved`);
 
   const sky = { page, context, browser, server, errors, cell, minutes, length, thread };
   sky.sleep = sleep;
@@ -244,6 +247,15 @@ async function open(options = {}) {
       }
       return few.filter((g) => w.kind === undefined || g.kind === w.kind).slice(0, 60);
     }, wants);
+  /** The great meetings under way at this hour: { i, j, start, end, len }. */
+  sky.meetings = async () => {
+    for (let n = 0; n < 40; n += 1) {
+      const list = await sky.ask(() => globalThis.__lookMeetings?.(globalThis.__look.state.cosmos.cycle) ?? null);
+      if (list !== null) return list;
+      await sleep(200);
+    }
+    return [];
+  };
   /** Rolled in on dot `i` with the wheel, the pointer kept on it, until inside. */
   sky.into = async (i, gap = 60) => {
     for (let n = 0; n < 140; n += 1) {
@@ -255,7 +267,9 @@ async function open(options = {}) {
       if (s.rung === 'galaxy') break;
       await page.mouse.move(s.x * cell, s.y * cell);
       if (n % 3 === 0) await sleep(40);
-      if (s.rung === 'cosmos') await sky.wheel(true);
+      // (Slid off the screen, on a busy machine: back out a little, and on again.)
+      const lost = s.x < 4 || s.y < 4 || s.x > WIDE / cell - 4 || s.y > TALL / cell - 4;
+      if (s.rung === 'cosmos') await sky.wheel(!lost);
       await sleep(gap);
     }
     await sleep(800);
@@ -352,7 +366,7 @@ async function film(sky, out, act, { width = 1920, crf = 26 } = {}) {
   const list = reel.map((r, n) => `file '${r.file}'\nduration ${Math.max(0.001, (reel[n + 1]?.t ?? r.t + 0.1) - r.t).toFixed(4)}`).join('\n');
   fs.writeFileSync(path.join(dir, 'list.txt'), `${list}\nfile '${reel[reel.length - 1].file}'\n`);
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-  await ffmpeg(['-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt'), '-vf', `fps=20,scale=${width}:-2:flags=neighbor`, '-c:v', 'libx264', '-preset', 'medium', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
+  await ffmpeg(['-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt'), '-vf', `fps=20,scale=${width}:-2:flags=neighbor`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
   fs.rmSync(dir, { recursive: true, force: true });
   return { pictures: reel.length, seconds: reel.length ? reel[reel.length - 1].t - reel[0].t : 0 };
 }
@@ -363,7 +377,7 @@ async function sheet(sky, out, title, cards, columns = 3, each = 960) {
   const page = await context.newPage();
   const safe = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const html = cards.map((c) => `<div style="width:${each}px"><img style="width:${each}px;display:block" src="data:image/png;base64,${c.png.toString('base64')}"><div style="font-size:30px;font-weight:bold;color:#fff">${safe(c.lines[0])}</div>${c.lines.slice(1).filter(Boolean).map((l) => `<div>${safe(l)}</div>`).join('')}</div>`).join('');
-  await page.setContent(`<body style="margin:20px;background:#333;color:#ddd;font:20px/1.3 monospace"><h1 style="margin:0 0 16px;font-size:44px;color:#ffd070">${safe(title)}</h1><div style="display:flex;flex-wrap:wrap;gap:20px">${html}</div></body>`, { waitUntil: 'load' });
+  await page.setContent(`<body style="margin:20px;background:#333;color:#ddd;font:20px/1.3 monospace;overflow-wrap:anywhere"><h1 style="margin:0 0 16px;font-size:44px;color:#ffd070">${safe(title)}</h1><div style="display:flex;flex-wrap:wrap;gap:20px">${html}</div></body>`, { waitUntil: 'load' });
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   await page.screenshot({ path: out, fullPage: true, type: 'jpeg', quality: 86 });
   await context.close();
