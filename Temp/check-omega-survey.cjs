@@ -1,5 +1,5 @@
 /*
- * SURVEY (`cyclical/survey.ts`), run through OMEGA's own engine in plain node:
+ * WHOLE (SURVEY in the code: `cyclical/survey.ts`), run through OMEGA's own engine in plain node:
  *  1. the whole universe is on the screen: every place of it, at every window shape;
  *  2. in every act of the cycle, the picture inside the chart is the whole web's own, dot for dot, and the strips are it going round;
  *  3. back is the same place: from inside a galaxy (its picture dot for dot), from the web zoomed in (the same camera), and with a
@@ -350,7 +350,7 @@ part('calm', () => {
 const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
 ok(/cyclical: surveyEngine/.test(read('app/lib/backdrops/backdrop.worker.ts')), 'the thread runs it');
 ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{surveyEngine\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
-ok(/s: 'survey', S: 'survey'/.test(read('app/components/backdrops/CanvasBackdrop.tsx')), 'S is its key');
-ok(e.lib('cyclical/def.ts').CYCLICAL_DEF.actions.some((a) => a.id === V.SURVEY_ACTION), 'and it is in the settings window');
+ok(/w: 'survey', W: 'survey'/.test(read('app/components/backdrops/CanvasBackdrop.tsx')), 'W is its key');
+ok(e.lib('cyclical/def.ts').CYCLICAL_DEF.actions.some((a) => a.id === V.SURVEY_ACTION && a.label === 'WHOLE'), 'and it is in the settings window, by the name Luke gave it');
 
 console.log(`check-omega-survey: ${claims} claims hold`);

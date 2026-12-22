@@ -15,7 +15,7 @@ import { readSandboxAction } from './sandbox';
 import { camForDot, cyclicalEngine, dotZoom, follow, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
 /**
- * SURVEY (Luke, 2026-12-22: the whole universe in one look, whenever he wants it): one key (S), from anywhere at any minute,
+ * SURVEY (Luke, 2026-12-22: the whole universe in one look, whenever he wants it; on the page he named it WHOLE): one key (W), from anywhere at any minute,
  * shows the WHOLE universe fitted to the screen; the same key takes you back exactly where you were. It is OMEGA's own engine
  * with this laid over it (`surveyEngine`), so `dive.ts` knows nothing of it.
  *
@@ -25,18 +25,18 @@ import { camForDot, cyclicalEngine, dotZoom, follow, HOME_CAM, newRoot, panesSho
  *   The page's own bars along the top and foot cover the sky, so the chart keeps clear of them.
  * - BACK: the web is looked at through a camera of its own (`Root`), and a galaxy you were in is left as it stands, so going
  *   back is putting back what was never touched: the same place, the same zoom, the same thing picked.
- * - IT STAYS: the chart never moves by itself, however the universe spreads. A drag or an arrow slides it. ESC goes back as S
+ * - IT STAYS: the chart never moves by itself, however the universe spreads. A drag or an arrow slides it. ESC goes back as W
  *   does; a roll in, or a click on a galaxy, leaves it for that place. Rolling out past the furthest zoom comes here too.
  * - THE CRUNCH AND THE OPENING are drawn as they always were: while the universe shrinks, the whole of it is on the screen
  *   without a box (`shrinkZoom`), and the edge's dimming and line are away until the flight out is over (`edgeAt`).
- * - Reduced motion: no way out or back, one still picture and then the other.
+ * - Reduced motion: no way out or back, one still picture fading into the other (the page fades them: `CanvasBackdrop`).
  */
 
 export const SURVEY_ACTION = 'survey';
 
 /** `least` to `most` steps (sixtieths of a second) for the way out or back, `each` for a doubling; `there`: leaving for a place on the chart. */
 export const SURVEY = { least: 16, each: 7, most: 78, there: 8, dim: 0.36, line: 0.6, gone: 6 };
-/** What the strips beside the chart show: the map going round, dimmed, or nothing. */
+/** What the strips beside the chart show: the map going round, dimmed (Luke, 2026-12-22: "A, it goes on round"), or nothing. */
 export const STRIPS_SHOW: { is: 'round' | 'bare' } = { is: 'round' };
 
 type Mode = 'out' | 'on' | 'back' | 'there';

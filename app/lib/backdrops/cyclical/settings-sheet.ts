@@ -136,7 +136,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
               {
                 type: 'actions',
                 items: [
-                  { id: 'survey', label: 'SURVEY', help: 'See the whole universe at once. Press it again and you are back exactly where you were. The S key too.' },
+                  { id: 'survey', label: 'WHOLE', help: 'See the whole universe at once. Press it again and you are back exactly where you were. The W key too.' },
                   { id: 'nearest', label: 'NEAREST SUN', help: 'Fly to the nearest sun and go round it.' },
                   { id: 'next', label: 'NEXT', help: 'A tour: on to the nearest sun you have not seen yet.' },
                   { id: 'big', label: 'A BIG ONE', help: 'Fly to the nearest sun with a full family of planets.' },

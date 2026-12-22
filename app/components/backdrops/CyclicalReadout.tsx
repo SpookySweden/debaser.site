@@ -109,14 +109,14 @@ export default function CyclicalReadout() {
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
   const mark = measured.size ? rulerMark(meters) : null;
   const rate = inside.rate ?? easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity));
-  // SURVEY: the title says so, and how to get back.
+  // WHOLE (`survey.ts`): the words say so, and how to get back.
   const survey = meters.some((meter) => meter.id === 'survey' && meter.value === 1);
   return (
     <>
       {extras}
       <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} aria-hidden="true" data-cyclical-readout="" data-cyclical-moment={now} data-sandbox-keep="">
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
-        {survey ? <div className="font-strong" data-cyclical-survey="">SURVEY: ALL OF IT. S TAKES YOU BACK</div> : null}
+        {survey ? <div className="font-strong" data-cyclical-survey="">THE WHOLE UNIVERSE. W TAKES YOU BACK</div> : null}
         {said === undefined ? null : (
           <div key={said.at} className="cyclical-line" data-cyclical-line="">
             {said.line}

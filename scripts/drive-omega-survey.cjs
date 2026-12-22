@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * CYCLICAL OMEGA's SURVEY in a real browser: S shows the whole universe fitted to the screen (its edge dotted top and bottom),
- * S or ESC goes back to the same place, the corner says so, rolling out past the furthest zoom gets there. SANDBOX's strip
- * has the key too (not driven here). `Temp/check-omega-survey.cjs` holds what it does; this holds that the page does it.
+ * CYCLICAL OMEGA's WHOLE (SURVEY in the code) in a real browser: W shows the whole universe fitted to the screen (its edge dotted top and bottom),
+ * W or ESC goes back to the same place, the corner says so, rolling out past the furthest zoom gets there. SANDBOX's strip
+ * has the key too, and with motion off one still picture fades into the other. `Temp/check-omega-survey.cjs` holds what it does; this holds that the page does it.
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-survey.cjs
  *
@@ -86,6 +86,53 @@ function alike(a, b) {
   return seen === 0 ? 0 : same / seen;
 }
 
+/** Into SANDBOX, by the settings window's own key. */
+async function openSandbox(page) {
+  const SETTINGS = '[data-dock-window="aquarium"]';
+  await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+  if ((await page.locator(SETTINGS).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+  await page.locator(`${SETTINGS} [data-backdrop-knob="sandbox"]`).click();
+  await page.waitForSelector('[data-sandbox-strip]', { timeout: 10000 });
+  await sleep(1200);
+}
+
+/** Motion off: W fades one still into the other, and back to the very same one. */
+async function calm(browser) {
+  const context = await browser.newContext({ viewport: { width: WIDE, height: TALL }, reducedMotion: 'reduce' });
+  await context.addInitScript(() => {
+    localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+    localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'low', cell: 4 }));
+  });
+  await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+  const page = await context.newPage();
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForSelector('[data-backdrop-running="still"] .backdrop-canvas', { timeout: 60000 });
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
+  await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
+  await sleep(3000);
+  const picture = () => page.evaluate(() => {
+    const all = [...document.querySelectorAll('.backdrop-canvas')];
+    const own = all.find((each) => each.dataset.fading === undefined);
+    const { data } = own.getContext('2d').getImageData(0, 0, own.width, own.height);
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 1) sum = (Math.imul(sum, 31) + data[i]) | 0;
+    return { sum, fading: all.length - 1 };
+  });
+  const press = async () => {
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.keyboard.press('w');
+    return picture();
+  };
+  const before = await picture();
+  const there = await press();
+  say(there.sum !== before.sum && there.fading === 1, `motion off: W shows the whole of it, the picture before fading over it (${there.fading})`);
+  await sleep(1200);
+  say((await picture()).fading === 0, 'and gone');
+  const back = await press();
+  say(back.sum === before.sum, 'and W again is the very same still');
+  await context.close();
+}
+
 /** Whether `b` is `a` where it is, rather than moved a little: the best fit of all shifts to 6 cells is none. */
 function unmoved(a, b) {
   const fit = (dx, dy) => {
@@ -145,14 +192,14 @@ function unmoved(a, b) {
   const own = alike(there, drift);
   say(edges(drift).length === 0, 'zoomed in: no edge on the screen');
 
-  await page.keyboard.press('s');
+  await page.keyboard.press('w');
   await sleep(2600);
   const chart = await cells(page, '2-survey');
   const rows = edges(chart);
   const bar = await page.evaluate(() => parseFloat(document.documentElement.style.getPropertyValue('--bottom-bar')) || 0);
   const foot = Math.floor((TALL - bar) / CELL);
   // (The edge's two lines stand just outside it; with no room for one above, there is only the one below.)
-  say(rows.length >= 1 && rows[rows.length - 1] <= foot && (rows.length === 1 || Math.abs(rows[1] - rows[0] - 1 - Math.min(chart.w / 2, foot)) <= 1), `S: the whole of it above the bar, its edge at rows ${rows.join(' and ')}, the bar from ${foot}`);
+  say(rows.length >= 1 && rows[rows.length - 1] <= foot && (rows.length === 1 || Math.abs(rows[1] - rows[0] - 1 - Math.min(chart.w / 2, foot)) <= 1), `W: the whole of it above the bar, its edge at rows ${rows.join(' and ')}, the bar from ${foot}`);
   await page.waitForSelector('[data-cyclical-survey]', { timeout: 3000 }).catch(() => {});
   say((await page.locator('[data-cyclical-survey]').count()) === 1, 'the corner says so, and how to get back');
   await page.screenshot({ path: path.join(OUT, 'survey-2-whole-page.png') });
@@ -161,15 +208,15 @@ function unmoved(a, b) {
   const again = edges(later);
   say(unmoved(chart, later) && again.join() === rows.join(), `it holds still (${(alike(chart, later) * 100).toFixed(0)}% cell for cell four seconds on, best fit unmoved)`);
 
-  await page.keyboard.press('s');
+  await page.keyboard.press('w');
   await sleep(2600);
   const back = await cells(page, '3-back');
   const same = alike(drift, back);
-  say(edges(back).length === 0 && unmoved(drift, back) && same > own * 0.7, `S again: the same place (${(same * 100).toFixed(0)}% cell for cell, best fit unmoved; as long a wait with no SURVEY ${(own * 100).toFixed(0)}%)`);
+  say(edges(back).length === 0 && unmoved(drift, back) && same > own * 0.7, `W again: the same place (${(same * 100).toFixed(0)}% cell for cell, best fit unmoved; as long a wait with no SURVEY ${(own * 100).toFixed(0)}%)`);
   await sleep(800);
   say((await page.locator('[data-cyclical-survey]').count()) === 0, 'and the corner no longer says it');
 
-  await page.keyboard.press('s');
+  await page.keyboard.press('w');
   await sleep(2600);
   await page.keyboard.press('Escape');
   await sleep(2600);
@@ -184,6 +231,17 @@ function unmoved(a, b) {
   await page.mouse.wheel(0, -120);
   await sleep(1500);
   say(edges(await cells(page, '6-in')).length === 0, 'a roll in leaves it');
+  // SANDBOX's strip has the key.
+  await page.evaluate(() => document.documentElement.removeAttribute('data-site-hidden'));
+  await openSandbox(page);
+  const key = page.locator('[data-sandbox-key="survey"]');
+  say((await key.count()) === 1 && /WHOLE/.test((await key.textContent()) ?? ''), 'SANDBOX\'s strip has [ WHOLE ]');
+  await key.click();
+  await sleep(2600);
+  await cells(page, '7-strip');
+  await page.waitForSelector('[data-cyclical-survey]', { timeout: 3000 }).catch(() => {});
+  say((await page.locator('[data-cyclical-survey]').count()) === 1, 'and pressed, it shows the whole of it');
+  await calm(browser);
   say(errors.length === 0, `no page errors${errors.length > 0 ? `: ${errors[0]}` : ''}`);
   await browser.close();
   console.log(bad === 0 ? '\ndrive-omega-survey: ok' : `\ndrive-omega-survey: ${bad} BAD`);
