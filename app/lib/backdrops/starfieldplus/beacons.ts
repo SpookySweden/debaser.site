@@ -150,11 +150,15 @@ export const OWN_FULL = 2;
 export const OWN_GONE = 6;
 /** How much of its cross the sun you are in shows, by its disc's radius on the screen (cells). */
 export const ownCrossWeight = (disc: number): number => 1 - ease(OWN_FULL, OWN_GONE, disc);
-/** The cross of the sun you are in, written into `out`; the number of cells (none once its disc is over `OWN_GONE`). */
-export function ownCrossFor(radius: number, kelvin: number, disc: number, out: GlareCells): number {
-  const weight = ownCrossWeight(disc);
+/**
+ * The cross of the sun you are in, written into `out`; the number of cells (none once its disc is over `OWN_GONE`). Pulled back out of its system it goes down the ladder every
+ * other sun's does: `fall` how far through its fall it is (`fallOf`: 1 in its system) and `shown` its share (1 - its SPARK: none left once it is a SPARK, so from its galaxy's far
+ * end it is a dot like the rest).
+ */
+export function ownCrossFor(radius: number, kelvin: number, disc: number, out: GlareCells, fall = 1, shown = 1): number {
+  const weight = ownCrossWeight(disc) * shown;
   if (weight <= 0) return 0;
-  const g = glareOf(radius, kelvin, 1);
+  const g = glareOf(radius, kelvin, fall);
   return glareCross(out, g.arm, weight * g.light);
 }
 

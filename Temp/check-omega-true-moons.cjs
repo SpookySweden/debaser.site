@@ -21,10 +21,11 @@ const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus');
 const PLANT = process.env.MOONS_PLANT || '';
 const PLANTS = {
-  'moons-on-as-shipped': ['stretch.ts', 'export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };', 'export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 18 };', /1\. DARK/],
-  'giants-take-18': ['stretch.ts', 'hang.moons ?? k.MOONS', 'k.MOONS', /3\. THE MOONS ARE FAR/],
-  'moons-not-widened': ['stretch.ts', 'const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, hang.moons ?? k.MOONS);', 'const m = 1;', /3\. THE MOONS ARE FAR/],
-  'view-not-widened': ['sim.ts', '* moonScaleOf(planet) * 1.15 : 0;', '* 1.15 : 0;', /3\. THE MOONS ARE FAR/],
+  // (2026-12-19: shipped ON now: the plant is the switch not turned on at load.)
+  'moons-not-on-as-shipped': ['stretch.ts', 'trueSun(true);\ntrueMoons(true);\n', '', /0\. SHIPPED ON/],
+  'giants-take-18': ['stretch.ts', 'k.MOONGEAR ?? hang.moons ?? k.MOONS', 'k.MOONS', /3\. THE MOONS ARE FAR/],
+  'moons-not-widened': ['stretch.ts', 'const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, k.MOONGEAR ?? hang.moons ?? k.MOONS);', 'const m = 1;', /3\. THE MOONS ARE FAR/],
+  'view-not-widened': ['sim.ts', 'moonsOut(planet, sizeOf(state, values))) * moonScaleOf(state, planet) * state.camera.focal', 'moonsOut(planet, sizeOf(state, values))) * state.camera.focal', /3\. THE MOONS ARE FAR/],
   'rails-not-widened': ['sim.ts', 'layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px,', 'layerRing(pixels, camera, w, h, moon, (1 + out / moon.a), px,', /4\. THE RAILS/],
 };
 
@@ -106,6 +107,10 @@ const world = (load, dir) => {
   return { ST: at('sim.ts'), SR: at('stretch.ts'), D: at('def.ts'), K: at('../knobs.ts'), E: at('../engine.ts'), LAY: at('layers.ts') };
 };
 const WM = world(mine, APP);
+// (TRUE BODIES, 2026-12-19: the true width is ON as the code loads, and what these checks call 'as shipped' is it OFF: every scene turns it on itself.)
+const SHIPPED = { SUN: WM.SR.RATIOS.SUN, MOONS: WM.SR.RATIOS.MOONS };
+WM.SR.trueSun(false);
+WM.SR.trueMoons(false);
 const WB = world(main, MAIN_APP);
 const V = WM.K.parseValues(WM.D.STARFIELD_PLUS_DEF, {});
 const palette = Object.fromEntries(WM.E.DYES.map((name, n) => [name, WM.E.pixel(60 + ((n * 97) % 180), 60 + ((n * 57) % 180), 60 + ((n * 151) % 180))]));
@@ -127,9 +132,10 @@ const GIANT = find(true);
 assert.ok(SMALL !== null && GIANT !== null, `a world with moons and a giant with moons exist (${SMALL}, ${GIANT})`);
 
 // A visit to world [k, p] (or the sun, p -1), arrived and drawn, with the gear and MOONS as given and the rails on or off.
-const scene = (X, gear, moons, [k, p], rails = true, out = true) => {
+const scene = (X, gear, moons, [k, p], rails = true, out = true, sun = !!moons) => {
   X.SR.gearStars(gear);
   if (moons && X.SR.trueMoons) X.SR.trueMoons(true);
+  if (X.SR.trueSun) X.SR.trueSun(sun); // (2026-12-19: the true width is both ratios together as OMEGA ships, so with MOONS on the SUN is on too, with MOONS off both off (the dark side): the world-with-its-moons framing, which the moon gear is counted from, exists only with the true sun on)
   X.LAY.LAYERS.on = rails;
   try {
     const engine = X.ST.starfieldplusEngine;
@@ -170,9 +176,14 @@ claim('2. the switch is real: with the gear on, MOONS on changes the sky', () =>
   const n = changed(scene(WM, true, false, SMALL).pixels, scene(WM, true, true, SMALL).pixels);
   assert.ok(n > 100, `MOONS on moved ${n} cells`);
 });
+claim('0. SHIPPED ON: the true width loads ON (MOONS 18 with SUN 52) as OMEGA ships (2026-12-19)', () => {
+  assert.equal(SHIPPED.MOONS, 18, 'MOONS is on as shipped');
+  assert.equal(SHIPPED.SUN, 52, 'and SUN with it');
+});
 claim('3. THE MOONS ARE FAR: every drawn moon 18 times as far from its world (a giant\'s 6), and none lost', () => {
   for (const [name, at, scale] of [['world', SMALL, 18], ['giant', GIANT, 6]]) {
-    const off = scene(WM, true, false, at);
+    // (2026-12-19: the baseline is the same true-size sky with MOONS off, so the moons' `moonsOut` (which follows the planet's drawn size) is the same on both sides: the ratio is the gear, 18 (a giant's 6) at the wheel's stop.)
+    const off = scene(WM, true, false, at, true, true, true);
     const on = scene(WM, true, true, at);
     if (process.env.MOONS_DEBUG) console.log('dbg', name, JSON.stringify({ at, planet: off.state.systems[at[0]].planets[at[1]].radius, moonsA: off.state.systems[at[0]].planets[at[1]].moons.map((m) => m.a), off: off.moons.map((m) => [m[2], m[3] | 0, m[4] | 0, +m[5].toFixed(2)]), on: on.moons.map((m) => [m[2], m[3] | 0, m[4] | 0, +m[5].toFixed(2)]), pickOff: off.pick, pickOn: on.pick }));
     assert.ok(off.moons.length >= 1, `${name}: moons drawn with MOONS off (${off.moons.length})`);

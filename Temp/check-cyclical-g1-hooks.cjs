@@ -13,6 +13,7 @@
  *   4. THE RULER: the RULER's width is the gear off's, between suns (light-years by the galaxy) and arrived (AU by the system);
  *   5. A CRASH FLIGHT: a mark clicked on a crash with a free body in it holds that system's ruler (attended) from the start, and
  *      any other key lets it go; one of two suns stays in the galaxy's numbers. With the gear off the ruler never changes.
+ *   6. FATED's frame, and 7. A CRASH'S MARK (2026-12-22, TRUE BODIES): the mark of a crash beside a world is over where the picture draws that place.
  * G1_HOOKS_LIB names a planted copy of app/lib (Temp/cyclical/g1/mutate-g1.cjs).
  */
 const assert = require('node:assert/strict');
@@ -186,7 +187,10 @@ const brief = (p) => JSON.stringify({ ...p, landed: p.landed?.slice(0, 2), onwar
 say(`pick: off ${brief(p0)}`);
 say(`pick: on  ${brief(p1)}`);
 ok(p0.none !== true && p1.none !== true, '1. a sun alone near the middle to press on, both ways');
-ok(p1.ruled === K0 && p0.ruled === -1, `1. the gear on puts the visit in its sun's ruler (${p1.ruled}), off in the galaxy's (${p0.ruled})`);
+// (Moved, section 24: the true sun width is always on in OMEGA, so with the STARS gear off a sun's visit is still in its own ruler, SUN times as far
+// (sim.ts `starsOf`); only with the true width off too is it in the galaxy's.)
+const offRuled = SR.RATIOS.SUN !== 1 ? K0 : -1;
+ok(p1.ruled === K0 && p0.ruled === offRuled, `1. the gear on puts the visit in its sun's ruler (${p1.ruled}), off in ${offRuled < 0 ? "the galaxy's" : "its sun's, at the true width"} (${p0.ruled})`);
 ok(p0.took && p1.took && p0.followed === p0.j && p1.followed === p1.j && p0.j === p1.j, `1. THE PICK: the press follows the sun under it, the same one both ways (off ${p0.followed}/${p0.j}, on ${p1.followed}/${p1.j})`);
 ok(p0.drift < 3 && p1.drift < 3, `1. it stays on the cell it was pressed at as the road flies in (off ${p0.drift.toFixed(2)}, on ${p1.drift.toFixed(2)} cells)`);
 ok(p0.before > 0.05 && Math.abs(p1.before - p0.before) < 0.01 && Math.abs(p1.after - p0.after) < 0.01, `1. the roll before the pick and just after it is the gear off's (off ${p0.before.toFixed(4)} then ${p0.after.toFixed(4)}, on ${p1.before.toFixed(4)} then ${p1.after.toFixed(4)})`);
@@ -262,11 +266,21 @@ for (const p of [0, 0.5]) {
   say(`ruler at ${p}: off ${JSON.stringify(r0)}; on ${JSON.stringify(r1)}`);
   ok(r0.scale === r1.scale && Number.isFinite(r0.ly) && Math.abs(r1.ly / r0.ly - 1) < 0.01, `4. THE RULER at scale ${r0.scale}: ${r1.ly} LY, the gear off's ${r0.ly}`);
 }
+{
+  // (TRUE BODIES, 2026-12-22: and it agrees with the orbits it is laid over: at the system's own view it is the view's width in AU as the system's own numbers have them.)
+  // (`visitAt` stands ZOOM_SYSTEM times as far out as that view.)
+  const across = (ruler(true, 0).ly * 63_241) / ST.ZOOM_SYSTEM;
+  const reach = state.galaxy.systems[K0].reach * 0.25;
+  ok(across > reach && across < reach * 12, `4. THE RULER agrees with the orbits (the view ${across.toFixed(1)} AU across, the system ${reach.toFixed(1)} AU each way)`);
+}
 
 /* ------------------------------------------------------------------ 5. a crash flight */
 /** `held`: a system someone else (EDIT) attends to before the flight. */
 function crash(gear, free, held = -1) {
   SR.gearStars(gear);
+  // (2026-12-19: the true width is on as shipped and moves the ruler by itself (starsOf = STARS x SUN): the gear off is both off, as this claim meant.)
+  SR.trueSun(gear);
+  SR.trueMoons(gear);
   O.dive(state, dot, v, env);
   const galaxy = state.galaxy;
   // (A dive arrives following the middle: out in the drift is with no visit.)
@@ -318,10 +332,13 @@ ok(ho.going && ho.during.attend === OTHER && ho.after.attend === OTHER, `5. and 
 ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of === K0, `5. and one in the very system it holds does not let it go when it ends (${hk.during.attend}, ${hk.after.attend}, ruler ${hk.after.of})`);
 
 /* ------------------------------------------------------------------ 6. FATED's sky */
-// (fated-hookup's sky: `frame` is inFrameOf, `geared` the gear; check-cyclical-g1-fated proves fated-live reads them.)
+// (fated-hookup's sky: `frame` is inFrameDrawn, `geared` the gear; check-cyclical-g1-fated proves fated-live reads them.)
 {
   const FH = at('cyclical/fated-hookup.js');
-  const read = (gear, ruled) => {
+  // (`wide`: the true width, on with the gear as shipped; the gear off is both off, as in claim 5.)
+  const read = (gear, ruled, wide = gear) => {
+    SR.trueSun(wide);
+    SR.trueMoons(wide);
     const galaxy = visitAt(gear, K0, ruled ? 0 : 0.5, ruled ? 'system' : 'galaxy');
     // (Out in the drift, no visit: the galaxy's ruler.)
     if (!ruled) {
@@ -333,22 +350,65 @@ ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of 
     const k = (K0 + 1) % galaxy.systems.length;
     const sun = galaxy.systems[k];
     const p = { x: sun.x + 1.5, y: sun.y - 0.5, z: sun.z + 2 };
-    const want = ST.inFrameOf(galaxy, p.x, p.y, p.z, k, { x: 0, y: 0, z: 0 });
+    const want = ST.inFrameDrawn(galaxy, p.x, p.y, p.z, k, { x: 0, y: 0, z: 0 });
     const got = { ...p };
     sky.frame?.(got, k);
-    const mine = { ...p };
-    sky.frame?.(mine, galaxy.ruler.of);
-    return { gear, ruled, of: galaxy.ruler.of, geared: sky.geared?.() ?? null, moved: Math.hypot(want.x - p.x, want.y - p.y, want.z - p.z), off: Math.hypot(got.x - want.x, got.y - want.y, got.z - want.z), own: Math.hypot(mine.x - p.x, mine.y - p.y, mine.z - p.z) };
+    // A point of the ruler's own system: where its first world's orbit has it in today's space, against where the picture draws that world (`planetPlace`).
+    const home = sunOf(galaxy, K0);
+    const orbit = U.placeOnOrbit(galaxy.systems[K0].planets[0], ST.simTime(galaxy), { x: 0, y: 0, z: 0 }) ?? null;
+    const spot = { x: 0, y: 0, z: 0 };
+    U.placeOnOrbit(galaxy.systems[K0].planets[0], ST.simTime(galaxy), spot);
+    const today = { x: home.x + spot.x, y: home.y + spot.y, z: home.z + spot.z };
+    const drawn = ST.planetPlace(galaxy, K0, 0, { x: 0, y: 0, z: 0 });
+    const mine = { ...today };
+    sky.frame?.(mine, K0);
+    const between = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    return { gear, ruled, of: galaxy.ruler.of, geared: sky.geared?.() ?? null, moved: Math.hypot(want.x - p.x, want.y - p.y, want.z - p.z), off: Math.hypot(got.x - want.x, got.y - want.y, got.z - want.z), own: between(mine, drawn), stayed: between(mine, today), out: between(mine, home) / between(today, home) };
   };
   const f1 = read(true, true);
   const f2 = read(true, false);
   const f0 = read(false, true);
-  say(`fated sky: ${JSON.stringify([f1, f2, f0])}`);
+  const fn = read(true, true, false);
+  say(`fated sky: ${JSON.stringify([f1, f2, f0, fn])}`);
   ok(f1.geared === true && f2.geared === true && f0.geared === false, `6. FATED's sky says the gear is on only with it on (${f1.geared}, ${f2.geared}, ${f0.geared})`);
-  ok(f1.moved > 1 && f1.off < 1e-9 && f2.moved > 1 && f2.off < 1e-9, `6. FATED's frame is inFrameOf: another system's point moved as the picture moves it, in a sun's ruler and in the galaxy's (${f1.moved.toFixed(1)}, ${f2.moved.toFixed(1)} units; off by ${f1.off}, ${f2.off})`);
+  ok(f1.moved > 1 && f1.off < 1e-9 && f2.moved > 1 && f2.off < 1e-9, `6. FATED's frame is inFrameDrawn (2026-12-19: the seam the picture moves a point by, the gear's ramp then the frame): another system's point moved as the picture moves it, in a sun's ruler and in the galaxy's (${f1.moved.toFixed(1)}, ${f2.moved.toFixed(1)} units; off by ${f1.off}, ${f2.off})`);
   ok(f2.of === -1, `6. (the second read out in the drift, in the galaxy's ruler: ${f2.of})`);
-  ok(f1.of === K0 && f1.own === 0, `6. and a point of the ruler's own system stays as it is (${f1.own})`);
+  // (Restated 2026-12-22: it "stays as it is" only with the true width off; with it on the world is drawn SUN times as far from its sun, and FATED's mark goes with it.)
+  ok(f1.of === K0 && f1.own < 1e-9 && f1.out > 10, `6. and a point of the ruler's own system is where the picture draws it, widened (${f1.out.toFixed(1)} times as far from its sun; off by ${f1.own})`);
+  ok(fn.of === K0 && fn.geared === true && fn.stayed < 1e-9 && fn.own < 1e-9, `6. with the true width off it stays as it is (${fn.stayed}, ${fn.own})`);
   ok(f0.moved === 0 && f0.off === 0, `6. GEAR OFF: FATED's frame moves nothing (${f0.off})`);
+}
+
+/* ------------------------------------------------------------------ 7. a crash's mark */
+{
+  SR.trueSun(true);
+  SR.trueMoons(true);
+  const galaxy = visitAt(true, K0, 0, 'system');
+  state.crashes = 'all';
+  const home = sunOf(galaxy, K0);
+  const last = galaxy.systems[K0].planets.length - 1;
+  const orbit = U.placeOnOrbit(galaxy.systems[K0].planets[last], ST.simTime(galaxy), { x: 0, y: 0, z: 0 });
+  const met = { x: home.x + orbit.x, y: home.y + orbit.y, z: home.z + orbit.z };
+  const body = PW.addFree(galaxy.sb, PW.PLANET, met, { x: 0, y: 0, z: 0 }, 1e-9, 0.1, 0.4, 0);
+  ok(typeof galaxy.sb.onCrash === 'function', '7. (the galaxy writes its crashes down)');
+  galaxy.sb.onCrash({ t: ST.simTime(galaxy), ...met, a: { kind: PW.PLANET, m: 1e-3, body: null, system: K0, planet: last }, b: { kind: PW.PLANET, m: 1e-9, body, system: -1, planet: -1 }, fast: true, outcome: 'shattered', lumps: [] });
+  // (A mark comes up over a moment of the real clock: a second of it.)
+  const perf = S.CYCLICAL_CLOCK.perf;
+  let ms = perf();
+  let marks = [];
+  S.CYCLICAL_CLOCK.perf = () => ms;
+  for (let n = 0; n < 20; n += 1) {
+    ms += 50;
+    marks = engine.marks(state, v, live)?.marks ?? marks;
+  }
+  S.CYCLICAL_CLOCK.perf = perf;
+  const world = ST.planetPlace(galaxy, K0, last, { x: 0, y: 0, z: 0 });
+  const drawn = U.project(galaxy.camera, world.x, world.y, world.z, galaxy.w, galaxy.h, { sx: 0, sy: 0, depth: 0 });
+  const compact = U.project(galaxy.camera, met.x, met.y, met.z, galaxy.w, galaxy.h, { sx: 0, sy: 0, depth: 0 });
+  const mark = marks.find((m) => !m.soon && m.key.startsWith('c'));
+  say(`crash mark: ${JSON.stringify(marks.map((m) => [m.key, m.x, m.y]))}; drawn ${JSON.stringify(drawn)}; compact ${JSON.stringify(compact)}`);
+  ok(Math.hypot(drawn.sx - compact.sx, drawn.sy - compact.sy) > 10, '7. (the world is drawn well away from its compact place)');
+  ok(mark !== undefined && Math.hypot(mark.x - drawn.sx, mark.y - drawn.sy) < 1, `7. A CRASH'S MARK is over the world it struck, where it is drawn (${mark?.x}, ${mark?.y}; the world at ${drawn.sx.toFixed(2)}, ${drawn.sy.toFixed(2)})`);
 }
 
 SR.gearStars(false);

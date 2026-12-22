@@ -33,7 +33,7 @@
 //      from as near, the bodies as big on the screen, as with the gear off (2%).
 //  16. THE ROLL BY THE GALAXY (R12's outer.p, the sky's whole look on the way out): in a sun's visit pulled out to the same
 //      galaxy distance (STARS times the zoom in its ruler) the roll is where it is with the gear off (1e-6), 50 times out from the system, a
-//      third and two thirds of the way out; and pulled out STARS times from the system it has not begun (the gulf).
+//      third and two thirds of the way from there to the farthest (section 24: the roll begins about there at the true width); and pulled out STARS times from the system it has not begun (the gulf).
 //  17. THE SHARED HELPER (inFrameOf, coordinator-1218's rule 2): every sun drawn, its own place handed through inFrameOf and
 //      projected with the camera, lands on the cell the picture drew it in (half a cell; 95% of them, a hole may bend a few),
 //      in the galaxy's ruler, in another system's ruler and for the ruler's own sun, and with the gear off; and FATED's dotted
@@ -89,18 +89,18 @@ if (PLANT) {
   else if (PLANT === 'dots') swap('      if (j >= 0 && j < state.systems.length) {', '      if (j >= 0 && j < 0) {');
   else if (PLANT === 'pair') swap('  c.x = f.x + (x - f.x) * ruler.g;', '  c.x = x;');
   else if (PLANT === 'free') swap('    if (rf !== null) freeInFrame(', '    if (rf !== null && gearG < 0) freeInFrame(');
-  else if (PLANT === 'attend') swap('    return k >= 0 && k < state.systems.length ? k : -1;', '    return k >= 0 && k < 0 ? k : -1;');
+  else if (PLANT === 'attend') swap('    return k >= 0 && k < state.systems.length && !state.rushing ? k : -1;', '    return k >= 0 && k < 0 && !state.rushing ? k : -1;'); // (anchor restated 2026-12-19: the rush rule joined the line)
   else if (PLANT === 'drift') swap('    if (state.ruler.of >= 0) setGalaxyCamera(state, { x: state.camera.x, y: state.camera.y, z: state.camera.z });', '');
   else if (PLANT === 'follow') swapIn('cyclical/fated-hookup.ts', '  setGalaxyCamera(galaxy, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });', '  Object.assign(galaxy.camera, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });');
   else if (PLANT === 'roll') swap(' : outOf(state, visit, visit.shown, zoomMost(state, visit, values));', ' : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));');
   else if (PLANT === 'helper') swap('  if (gearG === 1) return out;\n  shiftInFrame(', '  if (gearG !== 0) return out;\n  shiftInFrame(');
-  else if (PLANT === 'rail') swapIn('cyclical/fated-hookup.ts', '    project(galaxy.camera, at.x, at.y, at.z, w, h, where);', '    project(galaxy.camera, p.x, p.y, p.z, w, h, where);');
+  else if (PLANT === 'rail') swapIn('cyclical/fated-hookup.ts', 'heldRail(live, fatedSky(galaxy), 96, true)', 'heldRail(live, fatedSky(galaxy), 96)');
   else if (PLANT === 'rush') swap(' && !state.rushing ? k : -1;', ' ? k : -1;');
   else if (PLANT === 'band') swap('    const t = (1 - u * u * (3 - 2 * u)) * (1 - v * v * (3 - 2 * v));', '    const t = (u <= 0 ? 1 : 0) * (1 - v * v * (3 - 2 * v));');
   else if (PLANT === 'loose') swap('    const u = (Math.max(looseOver[n], LOOSE_IN)', '    if (n !== rulerSun) continue;\n    const u = (Math.max(looseOver[n], LOOSE_IN)');
   else if (PLANT === 'share') swap('  const by = sum > 1 ? 1 / sum : 1;', '  const by = 1;');
   else if (PLANT === 'sun') swap('(state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1)', '(state.features.omega === true ? RATIOS.STARS : 1)');
-  else if (PLANT === 'widen') swap('    if (RATIOS.SUN !== 1) widenFree(state, n, b, looseAt);\n', '');
+  else if (PLANT === 'widen') swap('    if (sunIn(state) !== 1) widenFree(state, n, b, looseAt);\n', '');
   else if (PLANT === 'pick') swap('  const far = NEAR_FAR * state.span * (state.ruler.of >= 0 ? state.ruler.g : starsOf(state));', '  const far = NEAR_FAR * state.span;');
   else if (PLANT === 'behind') swap('s.kind[n] >= 3 && !notInFront(n) && s.depth[n] < depth', 's.kind[n] >= 3 && s.depth[n] < depth');
   else if (PLANT === 'side') swap('s.kind[n] >= 3 && !notInFront(n) && s.depth[n] < depth', 's.kind[n] >= 3 && s.depth[n] > 0 && s.depth[n] < depth');
@@ -125,6 +125,11 @@ const SC = at('cyclical/structure.js');
 const P = at('cyclical/places.js');
 const UV = at('starfieldplus/universe.js');
 const GR = at('starfieldplus/grand.js');
+
+// (SCALE-STRETCH 17.1: this is the proof of the STARS gear, with a system as wide against its bodies as it always was. SUN and MOONS, on since 2026-12-19,
+// are put to 1 for it; what they do together with STARS is claims 20 and 21, and SUN's own proof is check-omega-true-sun.cjs.)
+SR.trueSun(false);
+SR.trueMoons(false);
 
 const [W, H] = [480, 270];
 const V = K.parseValues(D.STARFIELD_PLUS_DEF, {});
@@ -515,7 +520,9 @@ const nearestSystem = (state) => {
   KS.gearStars(false);
   const most = kit.ST.zoomMost(kit.stateAt(world, W, H, values, 3, 0).state, kit.stateAt(world, W, H, values, 3, 0).state.visit, values);
   const reachZoom = ST.ZOOM_SYSTEM * 50;
-  const zooms = [reachZoom, ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** (1 / 3), ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** (2 / 3)];
+  // (Moved, section 24: at the true width the roll begins only about 50 times out from the system (0.15 at 60, 1 at the farthest, 137), so a third and two
+  // thirds of its way are taken from there to the farthest, not from the system.)
+  const zooms = [reachZoom, reachZoom * (most / reachZoom) ** (1 / 3), reachZoom * (most / reachZoom) ** (2 / 3)];
   let worst = 0;
   const rows = [];
   for (const z of zooms) {
@@ -585,7 +592,8 @@ const nearestSystem = (state) => {
   ruled.systems.forEach((_, n) => { if (j < 0 && n !== k && ruled.lastX[n] >= 2 && ruled.lastX[n] < W - 2 && ruled.lastY[n] >= 2 && ruled.lastY[n] < H - 2) j = n; });
   const railRail = FL.heldRail;
   const [jx, jy, jz] = sunPlace(ruled, j);
-  FL.heldRail = () => [{ x: jx, y: jy, z: jz }];
+  // (2026-12-22: the rail frames its own points when asked for them as drawn, a moon's by its world: the stand-in does as it does.)
+  FL.heldRail = (_live, sky, _count, drawn) => { const p = { x: jx, y: jy, z: jz }; if (drawn === true) sky.frame(p, j); return [p]; };
   FH.FATED_OF.set(ruled, { hold: { key: 'x', event: { system: j }, size: 1 } });
   const railPixels = new Uint32Array(W * H);
   FH.drawFated(ruled, railPixels, palette, W, H);
