@@ -10,7 +10,7 @@ for (const f of [0.35, 0.45, 0.55]) {
   const s = sky({ f }); s.draw();
   for (const [x, y, z] of [[0.5, 0.25, 0.36], [0.2, 0.1, 1], [0.7, 0.4, 1], [0.314, 0.256, 3], [0.55, 0.12, 6]]) {
     const view = { s: (W / 1) * z * 2.8 * (323 / 300), z, cx: x, cy: y, k: 2.8 };
-    const sum = (b) => { const p = new Uint32Array(W * H); L.drawBent(p, W, H, view, s.state.cycle, s.state.rails, palette, ground, 1, b); let t = 0; for (const v of p) if (v !== 0) t += luma(v) - g0; return t; };
+    const sum = (b) => { const p = new Uint32Array(W * H); L.lookBent(p, W, H, view, s.state.cycle, s.state.rails, palette, ground, 1, b); let t = 0; for (const v of p) if (v !== 0) t += luma(v) - g0; return t; };
     ratios.push(sum(1) / sum(0));
   }
 }
