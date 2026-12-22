@@ -11,14 +11,22 @@ const ts = require('typescript');
 
 const ROOT = path.resolve(__dirname, '..');
 
+/** Each file transpiled once, however many made-up sites load it. */
+const built = new Map();
+function compiled(full) {
+  let out = built.get(full);
+  if (out === undefined) {
+    out = ts.transpileModule(fs.readFileSync(full, 'utf8'), { fileName: full, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+    built.set(full, out);
+  }
+  return out;
+}
+
 /** Loads a TypeScript module of the site's: `stubs` stand in by the exact words of an import, other relative ones are loaded the same way. */
 function load(file, stubs, kept) {
   const full = path.join(ROOT, file);
   if (kept.has(full)) return kept.get(full).exports;
-  const { outputText } = ts.transpileModule(fs.readFileSync(full, 'utf8'), {
-    fileName: full,
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  });
+  const outputText = compiled(full);
   const module = { exports: {} };
   kept.set(full, module);
   const need = (name) => {
@@ -149,6 +157,9 @@ const reset = () => {
   await check('old watches count less: half as much after three months', () => {
     const at = (days) => formatTaste(learn({ plays: [], brought: watched(1, 'old', 'Kiln', 'Potter', days), now: NOW }).lessons, 'video').makers.potter;
     assert.ok(at(1) > at(90) && at(90) > at(720));
+    const big = learn({ plays: [], brought: [...watched(900, 'new', 'Kiln', 'Lately', 5), ...watched(900, 'was', 'Loom', 'Long Ago', 360)], now: NOW });
+    const { makers } = formatTaste(big.lessons, 'video');
+    assert.ok(makers.lately > 2 * makers['long ago'], `${makers.lately} against ${makers['long ago']}: age still counts in a big import`);
   });
 
   await check('a page from another site teaches its title words only: no maker, no site name, never a book or a search', () => {

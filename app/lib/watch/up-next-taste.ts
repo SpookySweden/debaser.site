@@ -45,8 +45,12 @@ export const BROUGHT_MAKER_MOST = 1;
 export const BROUGHT_WORD_MOST = 0.75;
 /** A page from any other site: a light push for its title's words. */
 export const BROUGHT_SUBJECT_MOST = 0.5;
-/** This many recent watches are half of the most. */
+/**
+ * This many recent watches are half of the most; in a big import it is a quarter of the most-watched one's, so that a
+ * channel watched lately still stands above one watched as much long ago.
+ */
 const BROUGHT_HALF_AT = 3;
+const BROUGHT_HALF_OF_TOP = 0.25;
 /** The most makers, and title words, kept of it for each format: taste stays quick whatever the size of the import. */
 export const BROUGHT_MAKERS_KEPT = 200;
 export const BROUGHT_WORDS_KEPT = 300;
@@ -182,7 +186,9 @@ function broughtLearning(lines: readonly Brought[], now: number): { lessons: Les
   const held = (from: typeof makers, most: number, kept: number, lesson: (format: Lesson['format'], name: string, weight: number) => Lesson) => {
     for (const [format, of] of from) {
       const under = format === 'subject' ? BROUGHT_SUBJECT_MOST : most;
-      for (const [name, sum] of [...of].sort((a, b) => b[1] - a[1]).slice(0, kept)) lessons.push(lesson(format, name, (under * sum) / (sum + BROUGHT_HALF_AT)));
+      const largest = [...of].sort((a, b) => b[1] - a[1]).slice(0, kept);
+      const half = Math.max(BROUGHT_HALF_AT, (largest[0]?.[1] ?? 0) * BROUGHT_HALF_OF_TOP);
+      for (const [name, sum] of largest) lessons.push(lesson(format, name, (under * sum) / (sum + half)));
     }
   };
   held(makers, BROUGHT_MAKER_MOST, BROUGHT_MAKERS_KEPT, (format, maker, weight) => ({ format, maker, title: '', weight }));
