@@ -1,6 +1,7 @@
 /* OMEGA's picture, 8, OVER EVERYTHING: the bracket, the eye's exposure, the afterglow, the near dust, the bloom. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix } from '../engine';
 import { bloomDraw, bloomKeep, bloomKeepNone } from './bloom';
+import { skyShare } from '../seeing/looking';
 import { AWAY, farNow } from './faraway';
 import { farSky } from './galaxy';
 import { drawGlow, skyHour } from './nightsky';
@@ -68,7 +69,7 @@ export function drawLast(f: DrawBodies): void {
   const inside = state.features.omega && AWAY.on && portrait !== null ? Math.max(farNow.along, 1 - wave) : 0;
   if (inside > 0) {
     const hour = skyHour(farSky.hour);
-    drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * inside, hour.first);
+    drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * inside * skyShare(), hour.first);
   }
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
