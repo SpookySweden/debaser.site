@@ -38,8 +38,9 @@ place of `0.88 AU FROM ITS SUN · 90,000 LY FROM THE HEART`, which comes back as
 | mountains | the same without HILLS and MOUNTAINS, or `A PLAIN` |
 | a crater floor | `ITS RIM` |
 
-- **It is what you would be told there.** The same rule names the place you are and the place it sends you to. (One difference: `LAND` is any ground out of the sea.)
-- **The way** is one of eight, by the world's own north: the end of its axis from which it is seen turning anticlockwise, as the Earth's is. Only things that lie within
+- **It is what you would be told there.** The same rule names the place you are and the place it sends you to. Two differences: `LAND` is any ground out of the sea; and hills with a lake or a river in them
+  can say `BY A LAKE` or `BY A RIVER` when you get there, water before hills. A crater is pointed to at its rim, its floor further in.
+- **The way** is one of eight, by the world's own north: the end of its axis from which it is seen turning anticlockwise, as the Earth's is (so the sun comes up in the east everywhere; about one world in nine turns the other way, and its north is the other pole). Only things that lie within
   15 degrees of one of the eight are named, so the way said is the way to go. A small thing lying between two ways is passed over for the next.
 - **The distance** is along the round ground in KM, by the size the EDIT card gives that world: 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, then the same ten times larger.
   Never more than a fifth off.

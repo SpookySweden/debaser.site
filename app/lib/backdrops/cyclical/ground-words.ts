@@ -79,7 +79,9 @@ function read(w: World, [x, y, z]: Point): void {
   HERE.biome = biomeAt(w, x, y, z, HERE.h, HERE.slope * (w.eight ? 3 : 1));
 }
 
-/** The world's north at a place (toward the pole its axis comes out of, seen from which it turns anticlockwise) and its east, along the ground. */
+/** A world that turns the other way about its axis: the pole it is seen turning anticlockwise from, its north, is the other one (so its sun comes up in the east, as anywhere). */
+const backwards = (w: World): boolean => w.spin < 0 && w.locked !== true;
+/** The way to the ground's own pole (its y) at a place and square to it, along the ground: north and east, but both the other way about where a world turns `backwards`. */
 function compass([x, y, z]: Point): { n: Point; e: Point } {
   const across = Math.hypot(x, z);
   // (On the very pole every way is south: any will do.)
@@ -232,7 +234,8 @@ function thingAt(w: World, net: RiverNet | null, q: Point, wanted: readonly numb
   let kind: number;
   if (isSea(biome)) kind = biome === BIOME.SEA_ICE ? ICE : SEA;
   else if (wanted.includes(LAND)) kind = LAND;
-  else if (wanted.includes(RIVER) && riverHere(w, net, q, LINE_FP, biome)) kind = RIVER;
+  // (By its real line, and as wide as `wordAt` will have it.)
+  else if (wanted.includes(RIVER) && riverHere(w, net, q, LINE_FP, biome) && riverHere(w, net, q, FP, biome)) kind = RIVER;
   else if (wanted.includes(BOWL) && craterThere(w, q, p)) kind = BOWL;
   // (Level ground, no water, no ice: seen at a glance, and nearly everywhere.)
   else if (slope < LEVEL && !COLD.has(biome) && biome !== BIOME.LAVA && !wanted.includes(PLAIN) && !lakeAt(w, net, q, h, biome)) return -1;
@@ -288,7 +291,7 @@ function* riversFrom(w: World, net: RiverNet, p: Point): Generator<undefined, { 
       const { far, bearing } = wayFrom(p, at);
       if (far <= RIVER_NEAR || (best !== null && far >= best.far) || astray(bearing) > (12 * Math.PI) / 180) continue;
       read(w, at);
-      if (HERE.h >= 0 && riverHere(w, net, at, LINE_FP, HERE.biome)) best = { far, at };
+      if (HERE.h >= 0 && riverHere(w, net, at, LINE_FP, HERE.biome) && riverHere(w, net, at, FP, HERE.biome)) best = { far, at };
     }
   }
   return best;
@@ -479,7 +482,7 @@ export function groundStep(g: GroundWords, w: World, net: RiverNet | null, p: Po
     const { far, bearing } = wayFrom(p, [g.found.x, g.found.y, g.found.z]);
     // (Gone by, or no longer in one of the eight ways: the next search says.)
     if (far < RINGS.first / 2 || astray(bearing) > ASTRAY) return;
-    next = { word, thing: g.found.thing, km: far * kmOf(w), way: ((Math.round(bearing / (Math.PI / 4)) % 8) + 8) % 8 };
+    next = { word, thing: g.found.thing, km: far * kmOf(w), way: (((Math.round(bearing / (Math.PI / 4)) + (backwards(w) ? 4 : 0)) % 8) + 8) % 8 };
   }
   if (g.said !== null && (same(g.said, next) || (now - g.saidAt < HOLD && now >= g.saidAt))) return;
   g.said = next;

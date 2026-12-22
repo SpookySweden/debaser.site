@@ -26,6 +26,7 @@ const DIVE = path.join(LIB, 'cyclical', 'dive.ts');
 /** Each: the claim that must go red, the file, the text and what is put in its place. */
 const PLANTS = {
   'north turned round': ['THERE', WORDS, '% 8) + 8) % 8 };', '% 8) + 12) % 8 };'],
+  'a world that turns backwards taken for one that does not': ['THERE', WORDS, '(backwards(w) ? 4 : 0)', '0'],
   'east and west changed over': ['THERE', WORDS, 'bearing: Math.atan2(east, north)', 'bearing: Math.atan2(-east, north)'],
   'measured straight through the world': ['THERE', WORDS, 'far: Math.atan2(Math.hypot(north, east), up)', 'far: Math.hypot(up - 1, north, east)'],
   'every world the size of the Earth': ['THERE', WORDS, 'w.radius * UNITS.earthsPerRadius * 6371', '6371'],
@@ -263,6 +264,7 @@ const PLACES = 10;
 const tally = {};
 let seaLines = 0;
 let nothing = 0;
+let back = 0;
 if (doing('PLACE', 'THERE', 'LAND')) {
   const points = T.fibonacci(PLACES * worlds.length * 7);
   let at = 0;
@@ -288,6 +290,11 @@ if (doing('PLACE', 'THERE', 'LAND')) {
       if (process.argv.includes('--lines')) console.log(where);
       if (doing('PLACE')) claim('PLACE', isTrue(one, p, word), `${where} | drawn ${JSON.stringify(drawnAt(one, p, 2.5).out)}, rise ${riseAt(one.w, p).toFixed(3)}, height ${heightAt(one.w, p).toFixed(3)}${word === 'CRATER' ? `, walls ${bowlAt(one.w, p)} of 16` : ''}`);
       const to = readBack(line);
+      // (`walk` goes by the ground's y; north is the pole it turns anticlockwise about, which is the other where the world turns backwards.)
+      if (to !== null && each.body.spin < 0 && each.body.locked !== true) {
+        to.degrees += 180;
+        back += 1;
+      }
       if (to === null) {
         nothing += 1;
         continue;
@@ -344,6 +351,7 @@ if (doing('PLACE', 'THERE', 'LAND')) {
     claim('PLACE', bowls >= 40, `crater floors are found (${bowls})`);
   }
   claim('PLACE', Object.keys(tally).length >= 9 || !doing('PLACE'), `at least nine of the words met (${Object.keys(tally).length})`);
+  claim('THERE', back >= 10, `ways told on worlds that turn backwards (${back})`);
   claim('LAND', seaLines >= 25 || !doing('LAND'), `at least 25 seas with land named (${seaLines})`);
 }
 

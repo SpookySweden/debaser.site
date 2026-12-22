@@ -161,15 +161,18 @@ const left = new Set(wanted.length > 0 ? wanted : Object.keys(WANTED));
       say(low.wide <= Math.max(CLEAR.wide, on.wide) && low.tall <= on.tall, `the corner is ${low.wide} by ${low.tall} with ${low.lines} lines; from orbit it was ${on.wide} by ${on.tall} with ${on.lines}`);
       // Over the ground, a press at a time, till each has been under it by day.
       const from = Date.now();
+      let heading = 0;
+      let day = 1;
       while (left.size > 0 && Date.now() - from < 150_000) {
         const now = await corner();
         if (process.argv.includes('--trace')) console.log(`      ${((Date.now() - from) / 1000).toFixed(0)}s ${now.away?.toFixed(4)} day ${now.day?.toFixed(2)} steps ${now.steps}: ${now.where}`);
         const hit = [...left].find((name) => WANTED[name](now.where));
         if (hit !== undefined && (now.day ?? 1) > 0.25) {
-          await sleep(1600);
+          // (At rest: the line is of this very place.)
+          await sleep(4300);
           const still = await corner();
           if (WANTED[hit](still.where)) {
-            await page.screenshot({ path: path.join(SHOTS, `${hit}-${WIDE}.png`) });
+            await page.screenshot({ path: path.join(SHOTS, `${hit}-${WIDE}.jpg`), type: 'jpeg', quality: 88 });
             const after = (await corner()).where;
             if (after === still.where) {
               left.delete(hit);
@@ -179,11 +182,20 @@ const left = new Set(wanted.length > 0 ? wanted : Object.keys(WANTED));
             }
           }
         }
-        for (let k = 0; k < 6; k += 1) {
-          await page.keyboard.press(left.has('plain') || left.size > 1 ? 'ArrowUp' : 'ArrowRight');
+        // (Kept to the day: when the light goes, a little to the side and back the other way.)
+        if ((now.day ?? 1) < 0.4 && (now.day ?? 1) < day) {
+          heading = 2 - heading;
+          for (let k = 0; k < 4; k += 1) {
+            await page.keyboard.press('ArrowRight');
+            await sleep(110);
+          }
+        }
+        day = now.day ?? 1;
+        for (let k = 0; k < 3; k += 1) {
+          await page.keyboard.press(heading === 0 ? 'ArrowUp' : 'ArrowDown');
           await sleep(110);
         }
-        await sleep(900);
+        await sleep(700);
       }
       await until(async () => { await roll(6, false); return ((await corner()).away ?? 9) > 1.2; }, 30000);
       say(!/ KM /.test((await corner()).where), `back up: "${(await corner()).where}"`);
