@@ -50,6 +50,9 @@ const PLANTS = [
   ['sim', 'the roll leaves the aim behind', ['if (roll !== 0) [asideX', 'if (roll > 9) [asideX'], ['state.w / 2 + asideX, state.h / 2 + asideY', 'state.w / 2 + asideX + roll * 20, state.h / 2 + asideY']],
   ['sim', 'no light gained in the sky', ['?? 0), settled(state.outer.p), farGround', '?? 0), 0, farGround']],
   ['galaxy', "the far galaxies' cores as bright as ever", ['0.75 * light)', '0.75)']],
+  // (2026-12-22, THE GALAXY FROM OUTSIDE: a far galaxy beside it twice as bright, and the haze of the painted ones as it was.)
+  ['galaxy', 'a far galaxy beside it twice as bright', ["dye(palette, 'white'), 0.75 * light)", "dye(palette, 'white'), 1.5 * light)"], ['(0.25 + 0.45 * k) * pale', '2 * (0.25 + 0.45 * k) * pale']],
+  ['galaxy', "a painted galaxy's haze at its full ink from outside", ['(1 + 2 * light) / 3', '1']],
   ['galaxy', "the far galaxies' haze as bright as ever", ['k * 1.3 * light >', 'k * 1.3 >']],
   ['structure', 'every kind as big as a spiral', ['KIND_IDS.indexOf(kind) | (size << 8)', '1 | (size << 8)']],
   ['structure', 'a spiral no longer deep in', ["const long = kind === 'spiral' ? longOf(ZOOM.most) : 1;", 'const long = longOf(0);']],

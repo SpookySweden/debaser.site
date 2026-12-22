@@ -29,6 +29,19 @@ const H = 360;
 const MIDDLE = [W / 2, H / 2];
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a.toFixed(3)}, wanted ${b.toFixed(3)} to within ${by}`);
 const VALUES = kit.VALUES();
+// It comes in NATURAL, and the kit draws it so. (From bec9d547 to 2026-12-22 the kit named no layer and drew WHITE, a look nobody sees: three claims here went red on it.)
+{
+  const { SEEING } = kit.of('seeing', 'layers.ts');
+  const render = ST.starfieldplusEngine.render;
+  const drawn = [];
+  ST.starfieldplusEngine.render = (...a) => { drawn.push(SEEING.layer); return render(...a); };
+  for (const values of [VALUES, kit.VALUES({ colours: 'mix' })]) {
+    const { state, e } = kit.stateAt(kit.galaxy('dwarf', 77).world, 64, 36, values, 12, 1);
+    kit.picture(state, values, 64, 36, e);
+  }
+  ST.starfieldplusEngine.render = render;
+  assert.deepEqual([...drawn, SEEING.layer], ['natural', 'off', 'off'], 'the pictures are drawn in the look they name, and none is left on');
+}
 const place = (camera, x, y, z) => {
   const [dx, dy, dz] = [x - camera.x, y - camera.y, z - camera.z];
   const depth = dx * camera.fx + dy * camera.fy + dz * camera.fz;
@@ -552,11 +565,13 @@ for (const kind of ['spiral', 'giant']) {
   const lightOf = (p) => (p === 0 ? 0 : Math.max(0, lum(p) - lum(kit.ground)));
   const lum = (p) => (p & 255) * 0.3 + ((p >>> 8) & 255) * 0.59 + ((p >>> 16) & 255) * 0.11;
   const N = 9;
+  // (In NATURAL, as OMEGA comes, and in the free colours it came in until 2026-12-22, by the same numbers.)
   for (const [kind, seed, age] of [['dwarf', 77, 0.4], ['dwarf', 5, 0.4], ['dwarf', 91, 0.9], ['spiral', 4711, 0.4], ['spiral', 12, 0.9], ['giant', 815, 0.4], ['giant', 3, 0.9]]) {
-    for (const tilt of [0.6, -0.9]) {
+    for (const [tilt, look] of [[0.6, 'true'], [-0.9, 'true'], [0.6, 'mix'], [-0.9, 'mix']]) {
+      const values = kit.VALUES({ colours: look });
       const world = { ...kit.galaxy(kind, seed, { tilt }).world, age };
-      const { state, e } = kit.stateAt(world, W, H, VALUES, sun(kind), 1);
-      const px = kit.picture(state, VALUES, W, H, e);
+      const { state, e } = kit.stateAt(world, W, H, values, sun(kind), 1);
+      const px = kit.picture(state, values, W, H, e);
       // The brightest patch, N cells a side: the galaxy's, and the sky's.
       let [its, sky] = [0, 0];
       for (let y = 0; y + N <= H; y += 3) {
@@ -568,7 +583,7 @@ for (const kind of ['spiral', 'giant']) {
           else if (away > 36) sky = Math.max(sky, sum);
         }
       }
-      assert.ok(its > 4.5 * sky, `${kind} ${seed} (age ${age}): the brightest thing at its far end (${its.toFixed(0)} against ${sky.toFixed(0)})`);
+      assert.ok(its > 4.5 * sky, `${kind} ${seed} (age ${age}, ${look === 'true' ? 'NATURAL' : 'free colours'}): the brightest thing at its far end (${its.toFixed(0)} against ${sky.toFixed(0)})`);
     }
   }
   // In the sky too: more of it near white at the far end than on the way.
@@ -634,6 +649,8 @@ for (const kind of ['spiral', 'giant']) {
     const [lit] = patches(seen({ ...world, age: 0.4 }, VALUES, 7, 1), kit.ground, brighter);
     // (The brightest thing there, half again the brightest far galaxy: 1.5 since the arms were laid anew, 2026-12-11.)
     assert.ok(its > 1.5 * sky, `${called}: what there is to see at its far end (${its.toFixed(0)} against ${sky.toFixed(0)})`);
+    const [itsFree, skyFree] = patches(seen(world, { ...UNLIT, colours: 'mix' }, 7, 1), kit.ground, brighter);
+    assert.ok(itsFree > 1.5 * skyFree, `${called}, in the free colours: what there is to see at its far end (${itsFree.toFixed(0)} against ${skyFree.toFixed(0)})`);
     assert.ok(its < 0.75 * lit, `${called}: far dimmer than when its suns are lit (${its.toFixed(0)} against ${lit.toFixed(0)})`);
     // Where its stars will be, and nowhere else.
     for (const p of [0.6, 1]) {
