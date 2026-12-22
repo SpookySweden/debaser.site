@@ -56,6 +56,8 @@ export const TICKS = 512;
 /** Seconds a cloud's first picture comes up in, and a newer one takes the last one's place in. */
 const RISE = 1.6;
 const SWAP = 0.7;
+/** ...and how much quicker, at the most, the sky round you comes up over a cloud's own picture from outside. */
+const QUICKER = 5;
 /** How fine a cloud is worked out, by how many cells it is from its middle to its edge (a galaxy may have a hundred: the far ones must cost next to nothing). A big one's first is `FIRST`. */
 const FIRST = 32;
 const SIDES = [{ side: 16, to: 9 }, { side: 32, to: 24 }, { side: 56, to: 64 }, { side: 96, to: Infinity }] as const;
@@ -209,7 +211,7 @@ const newer = (v: View, shot: Shot): void => {
 };
 
 /** One picture's worth of time for what a view shows. */
-function goOn(v: View, now: Now, dt: number, up: boolean): void {
+function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1): void {
   if (v.shown === null) return;
   const { a, b } = v.shown;
   if (b !== null) {
@@ -235,7 +237,7 @@ function goOn(v: View, now: Now, dt: number, up: boolean): void {
     v.waits = null;
     if (waits !== null) newer(v, waits);
   }
-  v.risen = Math.max(0, Math.min(1, v.risen + ((up ? 1 : -1) * dt) / RISE));
+  v.risen = Math.max(0, Math.min(1, v.risen + ((up ? quick : -1) * dt) / RISE));
 }
 
 /** How much of a picture's light (and of what it hides) is left where its cloud, nearer now, gives less than when it was looked at. */
@@ -331,7 +333,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     if (how.now - v.seenAt > FORGET) forget(v);
     views.push(v);
   }
-  goOn(round, now, dt, round.here);
+  // (The picture from outside is one flat sheet, and soon you are past it: the deeper in you are, the quicker the sky round you takes over from it, or what is still left to it is bare.)
+  const into = round.members[round.members.length - 1];
+  goOn(round, now, dt, round.here, into === undefined || into.view.shown === null || into.view.risen <= 0 ? 1 : 1 + QUICKER * Math.max(0, Math.min(1, (1 - into.off) / 0.3)));
   if (!round.here && round.risen <= 0) forget(round);
   views.sort((p, q) => q.members[0].off * q.members[0].stood.size - p.members[0].off * p.members[0].stood.size);
   views.push(round);
