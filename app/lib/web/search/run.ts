@@ -110,7 +110,8 @@ export async function searchEverywhere(
     }
     statuses.push({ platform, problem: outcome.value.note ?? null });
     // A provider answers only for itself (and any platform it names in code, `alsoAnswersFor`): an item claiming
-    // another platform is dropped.
+    // another platform is dropped. LENGTH, DATE and LICENCE drop nothing here: the page holds rows to them
+    // (`matchesFilters`), and live-merge.ts needs every row's date to know where the source has got to.
     const own: WebItem[] = [];
     for (const item of outcome.value.items) {
       if (author !== null && !matchesAuthor(item, [author])) continue;

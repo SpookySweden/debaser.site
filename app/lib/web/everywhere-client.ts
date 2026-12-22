@@ -1,3 +1,4 @@
+import type { Attributes } from './attribute-filters';
 import type { WebStreamItem } from './dedupe';
 import { PLATFORM_HOSTS } from './hosts';
 import { PLATFORM_LABELS, type WebItem, type WebPlatform } from './types';
@@ -50,7 +51,7 @@ export async function searchEverywhere(
   provider?: WebPlatform,
   from: string | null = null,
   type = 'all',
-  extra: { vibe?: boolean; keyword?: number; order?: 'relevance' | 'popular' | 'newest' | 'oldest'; lang?: string; live?: boolean } = {},
+  extra: { vibe?: boolean; keyword?: number; order?: 'relevance' | 'popular' | 'newest' | 'oldest'; lang?: string; live?: boolean } & Attributes = {},
   /** Aborts the request when a newer search replaces this one (use-media-search.ts). */
   signal?: AbortSignal,
 ): Promise<EverywherePage> {
@@ -65,6 +66,11 @@ export async function searchEverywhere(
   // LANGUAGE (M13): the sites that can be asked by language are; the page keeps only that language's rows from all of them.
   if (extra.lang !== undefined) params.set('lang', extra.lang);
   if (extra.keyword !== undefined && Number.isInteger(extra.keyword) && extra.keyword > 0) params.set('keyword', String(extra.keyword));
+  // LENGTH, DATE, LICENCE (attribute-filters.ts): the route asks the sources that can; the caller holds the rows to them (`matchesFilters`).
+  for (const key of ['dur', 'since', 'until', 'lic'] as const) {
+    const value = extra[key];
+    if (value !== undefined) params.set(key, value);
+  }
   if (from !== null) params.set('from', from);
   if (type !== 'all') params.set('type', type);
   if (cursor !== null) params.set('cursor', cursor);
