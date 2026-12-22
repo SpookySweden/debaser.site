@@ -412,13 +412,16 @@ const PARTS = {
     for (let n = 0; n < 8 && at.row !== row; n += 1) at = await press(page, 'ArrowDown');
     for (let n = 0; n < 60 && !(await seeAll()); n += 1) await press(page, 'ArrowRight', 20);
     check(await seeAll(), `RIGHT past the last card of ${row} is its SEE ALL`);
+    // What that row's SEE ALL types into the search (`type:video`, `is:live`), and so what the address must say.
+    const typed = await page.evaluate(() => document.activeElement?.getAttribute('data-shelf-see-all') ?? '');
+    const wanted = typed === 'is:live' ? 'live=1' : typed.replace(':', '=');
     await page.keyboard.press('Enter');
     const there = await until(page, () => document.querySelector('[data-shelves]') === null && document.activeElement?.matches('.media-grid > li') === true);
     await page.waitForTimeout(600);
     at = await now(page);
     check(there && at.on && at.row === 'grid' && at.whole, `OK searches, and the focus is on the first result (${say(at)})`);
     const address = page.url();
-    check(/type=video/.test(address), `the address is the search's (${new URL(address).search})`);
+    check(wanted !== '' && new URL(address).search.slice(1).split('&').includes(wanted), `the address is the search's: ${wanted} (${new URL(address).search})`);
     at = await press(page, 'ArrowDown');
     check(!at.nowhere && at.whole, `the arrows go on there (${say(at)})`);
     await page.goBack({ waitUntil: 'commit' });
@@ -478,12 +481,17 @@ const PARTS = {
     await enter();
     await press(page, 'ArrowDown');
     const card = say(await press(page, 'ArrowRight'));
+    // A browser grants fullscreen to a click, not to a script: the box asks for it when it is clicked, and leaves the focus alone.
     const cover = async () => {
-      await page.evaluate(async () => {
+      await page.evaluate(() => {
         const box = document.body.appendChild(document.createElement('div'));
         box.id = 'drive-cover';
-        await box.requestFullscreen();
+        box.style.cssText = 'position:fixed;left:0;top:0;width:40px;height:40px;z-index:2147483647;background:#000';
+        box.addEventListener('pointerdown', (event) => event.stopPropagation());
+        box.addEventListener('mousedown', (event) => { event.preventDefault(); event.stopPropagation(); });
+        box.addEventListener('click', (event) => { event.stopPropagation(); void box.requestFullscreen().catch(() => {}); });
       });
+      await page.mouse.click(20, 20);
       return until(page, () => document.fullscreenElement?.id === 'drive-cover');
     };
     const uncovered = () => until(page, () => document.fullscreenElement === null);
