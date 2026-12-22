@@ -133,7 +133,6 @@ On SERVER, `git branch --no-merged main` lists them. Pushing them to origin woul
 **Explained by no doc:**
 - `SEAMS.blur` (row 8).
 - `WELLS.on` (`cyclical/darkmatter.ts:282`): black holes' old rings. Its comment explains it (Luke's "Follow the model", 2026-12-12).
-- `GRAIN.on` (`darkmatter.ts:933`): the other look for the dark matter. The comment says decision D11 kept the swirls.
 - `unlitOff` (`starfieldplus/sim.ts:3206`): turns the unlit look off; only `Temp/check-omega-unlit-gas.cjs` sets it, a tool for the check.
 - `cyclical/sandbox-tools.ts` (on the waiting list "for push 5"): push 5 shipped without it, and STARFIELDPLUS's POWERS
   (`starfieldplus/def.ts`, PRESS) do STAR, PLANET, HOLE, WELL, NOVA and MOVE. OVERTAKEN: its waiting reason is out of date.
@@ -142,7 +141,7 @@ On SERVER, `git branch --no-merged main` lists them. Pushing them to origin woul
 `great-stages.ts` (waits for the drawing of galaxy meetings), `gasdraw.ts` (measured, left out on purpose, STATE:477),
 `gpu-gravity.ts`, `octree.ts`, `bake-client.ts` (STATE:481), `visitor-mode.ts` (`lane/visitor-mode` now).
 
-**Off and explained:** `TERRAIN.on` (STARFIELDPLUS stays as it is), `FATE.splitOn` (withdrawn), `ARCADE_KEY_SHOWN` (Luke, 2026-11-14:
+**Off and explained:** `GRAIN.on` (STATE:337, D11's swirls stay), `TERRAIN.on` (STARFIELDPLUS stays as it is), `FATE.splitOn` (withdrawn), `ARCADE_KEY_SHOWN` (Luke, 2026-11-14:
 "remove the arcade button but dont delete the code"), `fold.ts` and `tide.ts` (dark until his look).
 
 **Uncalled exports:** a rough word search finds 308 in `app/` that no other app file names and their own file doesn't use. I looked into
