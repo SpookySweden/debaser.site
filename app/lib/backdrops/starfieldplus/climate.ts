@@ -520,7 +520,10 @@ function workToward(run: Run, tick: number, offset: number): boolean {
   const at = Math.floor(tick / RUN.mark) * RUN.mark;
   let block = run.blocks.find((each) => each.at === at);
   if (block === undefined) {
-    block = { at, steps: [run.marks.get(at) as Climate] };
+    // (An EDIT took its past: `runOf` begins it again when time is there.)
+    const mark = run.marks.get(at);
+    if (mark === undefined) return false;
+    block = { at, steps: [mark] };
     run.blocks.push(block);
     if (run.blocks.length > 2) run.blocks.shift();
   }
@@ -598,7 +601,7 @@ export function stepSharedWeather(weather: Weather, systems: readonly StarSystem
       if (there) {
         const kept = weather.grids.get(key);
         weather.grids.set(key, mixed(gridAt(run, due) as Climate, gridAt(next, due) as Climate, u * u * (3 - 2 * u), kept !== undefined && MIXED.has(kept) ? kept : mixing()));
-      }
+      } else if (weather.grids.get(key) === run.head) weather.grids.delete(key); // (Come in the middle of a mix: not one run alone, and then the other over it.)
     } else {
       if (there) weather.grids.set(key, gridAt(run, due) as Climate);
       if (!back && due > (n + 1) * RUN.serves - RUN.warm) later.push([runOf(runs, c, n + 1, due, offset), due, offset]);

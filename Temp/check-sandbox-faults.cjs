@@ -176,7 +176,8 @@ function check() {
     const spot = (orbit) => ({ ...U.placeOnOrbit(orbit, ST.simTime(galaxy), { x: 0, y: 0, z: 0 }) });
     const climate = () => [...galaxy.weather.grids].map(([key, grid]) => `${key}:${grid.tick}:${grid.heat.reduce((sum, v, n) => sum + v * (n + 1), 0)}`).join(' ');
     // (Its grids are first worked up to the clock, a few steps a frame.)
-    const clear = () => galaxy.weather.grids.size > 0 && [...galaxy.weather.grids].every(([key, grid]) => CL.ready(grid, galaxy.clock - galaxy.heldClock, key % 16));
+    const airy = system.planets.filter((_, q) => CL.conditionsOf(galaxy.systems, k, q) !== null).length;
+    const clear = () => galaxy.weather.grids.size === airy && [...galaxy.weather.grids].every(([key, grid]) => CL.ready(grid, galaxy.clock - galaxy.heldClock, key % 16) && grid.tick <= CL.tickAt(galaxy.clock - galaxy.heldClock, CL.offsetOf(key % 16)));
     for (let n = 0; n < 100 && !clear(); n += 1) frames(state, 20);
     ok(clear(), 'its climate up to the clock');
     const look = () => ({ time: ST.simTime(galaxy), spin: galaxy.clock - galaxy.heldClock, planet: spot(system.planets[p]), moon: spot(system.planets[p].moons[0]), thrown: [thrown.x, thrown.y, thrown.z, thrown.vx, thrown.vy, thrown.vz], climate: climate(), own: galaxy.t + galaxy.heldT, frames: galaxy.clock });
@@ -186,6 +187,8 @@ function check() {
     for (const [word, make] of steps) {
       setClock(state, make());
       frames(state, 20);
+      // (Each clock here begins at the shared moment again, and the worlds go there with it: their climate caught up first.)
+      for (let n = 0; n < 100 && !clear(); n += 1) frames(state, 20);
       const a = look();
       frames(state, 1);
       const b = look();
@@ -193,12 +196,15 @@ function check() {
       pause(state);
       const s0 = B.simNow(clockOf(state), real);
       const kept = state.liveS;
-      frames(state, 600);
+      // (The weather's last step of all its worlds may be worked out over two frames.)
+      frames(state, 2);
+      const stood = climate();
+      frames(state, 598);
       const c = look();
       ok(c.time === b.time && apart(c.planet, b.planet) === 0 && apart(c.moon, b.moon) === 0, `${word}: paused 10 s, the planet and its moon stand (${(c.time - b.time).toFixed(3)} s of the sky's time went by)`);
       ok(Math.abs(c.spin - b.spin) < 1e-9, `${word}: paused, the spin stands (${(c.spin - b.spin).toExponential(1)} s)`);
       assert.deepEqual(c.thrown, b.thrown, `${word}: paused, a thrown body stands, its speed kept`);
-      ok(c.climate === b.climate, `${word}: paused, the climate stands`);
+      ok(c.climate === stood, `${word}: paused, the climate stands`);
       ok(B.simNow(clockOf(state), real) === s0, `${word}: and the clock itself`);
       ok(state.liveS === kept, `${word}: and [ < ] keeps what there was to go back to`);
       ok(Math.abs((c.own - b.own) / (b.own - a.own) - 600) < 0.01 && Math.abs(c.frames - b.frames - 10) < 1e-6, `${word}: your own flight and the twinkle go on as they went (${((c.own - b.own) / (b.own - a.own)).toFixed(2)} frames' worth in 600)`);
@@ -206,7 +212,8 @@ function check() {
       pause(state);
       frames(state, 1);
       const d = look();
-      ok(Math.abs((d.time - c.time) / (b.time - a.time) - 1) < 1e-6, `${word}: pressed again, on from there at the speed it had (a frame of ${(d.time - c.time).toExponential(3)} against ${(b.time - a.time).toExponential(3)})`);
+      // (Its worlds follow the real clock, whose own steps here are 15 millionths of a frame: ONE WORLD CLOCK.)
+      ok(Math.abs((d.time - c.time) / (b.time - a.time) - 1) < 1e-4, `${word}: pressed again, on from there at the speed it had (a frame of ${(d.time - c.time).toExponential(3)} against ${(b.time - a.time).toExponential(3)})`);
       ok(Math.abs((d.spin - c.spin) / (b.spin - a.spin) - 1) < 1e-4, `${word}: the spin too`);
       ok(thrownBy(c, d) > 0 && thrownBy(c, d) < 2 * thrownBy(a, b) + 1e-12, `${word}: the thrown body goes on with no jump`);
     }

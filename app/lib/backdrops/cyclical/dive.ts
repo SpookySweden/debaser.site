@@ -471,6 +471,9 @@ function followLine(state: OmegaState, galaxy: StarState, values: Values): void 
   shiftWorlds(galaxy, orbit, follow(line.day - at.day, days, STEPPED.elapsed, free));
   // (Set right by more than a step: a flight ahead worked out from before is of another hour.)
   if (free && Math.abs(orbit) > ASLEEP_S && state.foresee !== undefined) dropForesight(state.foresee);
+  // (Moved by hand, not by the time that went by: a crash is as long ago as it was.)
+  const byHand = orbit - orbits * STEPPED.elapsed;
+  if (free && Math.abs(byHand) > 1) for (const record of CRASHES_OF.get(galaxy)?.records ?? []) record.t += byHand;
 }
 /** The values with TIME at the pace's (one object for each values and TIME, so what is kept by them stays kept). */
 const PACED = new WeakMap<Values, { time: number; values: Values }>();
@@ -750,6 +753,8 @@ function live(galaxy: StarState, seed: number): StarState {
 export function dive(state: OmegaState, dot: number, values: Values, env: EngineEnv): void {
   const cosmos = state.cosmos;
   letWebGo(cosmos);
+  // (Motion off: no steps run between the still pictures, so the world time is asked now.)
+  if (env.still === true) worldStep(state, values);
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
   rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));
   markVisited(seed);
@@ -787,6 +792,8 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   // own (its `stillSteps`).
   if (env.still === true) {
     cosmos.root.cam = { ...cosmos.root.camTo };
+    // (Begun as much earlier as these steps take it on.)
+    shiftWorlds(galaxy, -starfieldplusEngine.stillSteps / 60, -starfieldplusEngine.stillSteps / 60);
     for (let n = 0; n < starfieldplusEngine.stillSteps; n += 1) {
       fromDot(cosmos, galaxy, dot, laid, env, true);
       starfieldplusEngine.step(galaxy, laid, env);
