@@ -27,6 +27,8 @@ const PLANTS = [
   ['held, and judged', NEAR, 'if (n.place === null || held) return;', 'if (n.place === null) return;'],
   ['let go, and judged at once', NEAR, 'if (held || now - n.last > JUMP_MS)', 'if (now - n.last > JUMP_MS)'],
   ['held, and the ground steps', NEAR, 'n.held ? n.ground : ground', 'ground'],
+  ['the chart keeps the dots', 'cyclical/survey.ts', 'web.filter((each) => each.id !== AUTO_DOTS)', 'web'],
+  ['held, the night sky of the place before', NEAR, 'n.place === null || held) n.night', 'n.place === null) n.night'],
   ['paused is not held', 'cyclical/sandbox.ts', 'clock.own && (clock.paused || (clock.pace > 0', 'clock.own && ((clock.pace > 0'],
   ['REAL TIME is not held', 'cyclical/sandbox.ts', '(clock.pace > 0 && clock.pace <= REAL_PACE)', 'false'],
   ['every slow pace is held', 'cyclical/sandbox.ts', 'clock.pace <= REAL_PACE)', 'clock.pace < HOUR_S)'],

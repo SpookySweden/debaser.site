@@ -76,8 +76,8 @@ export function shedNear(n: NearWatch, ground: number): { level: number; night: 
 /**
  * One frame that took `ms`, at `now`. `at`: where the viewer is; null: on the way somewhere (nothing is judged); `'web'`: out of every
  * galaxy (nothing is shed from here, and each place keeps what it learnt). `dots`: whether the page may make them bigger. `held`: SANDBOX's
- * time stands still, or as good as (paused, REAL TIME): the picture is one to look at, so nothing is judged, nothing steps and nothing fades,
- * and the place is come to afresh once it goes on.
+ * time stands still, or as good as (paused, REAL TIME): the picture is one to look at, so nothing is judged, nothing steps and nothing fades;
+ * a place gone to meanwhile is as it was left, and is come to afresh once time goes on.
  */
 export function watchNear(n: NearWatch, at: NearPlace | 'web' | null, ms: number, now: number, dots = true, held = false): void {
   // (A tab hidden, a sleep: the place is come to afresh.)
@@ -95,7 +95,8 @@ export function watchNear(n: NearWatch, at: NearPlace | 'web' | null, ms: number
   else if (n.place !== null && n.next !== place) [n.next, n.since] = [place, now];
   else if (n.place === null || now - n.since >= NEAR.holds) {
     // (The first place after the web has no picture before it to go over from: its night sky is there at once as it was left.)
-    if (n.place === null) n.night = STEPS[rungOf(n.at[place])].night;
+    // (And with time held nothing fades, so it is there at once too.)
+    if (n.place === null || held) n.night = STEPS[rungOf(n.at[place])].night;
     // Between a sun, its worlds and their ground the dots stay as they are until there is room, rather than changing at every stop.
     if (place === 'galaxy') n.dot = false;
     reset(n.carry);

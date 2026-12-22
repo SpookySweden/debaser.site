@@ -76,6 +76,7 @@ const steps = (went) => went.map(([, s]) => s);
   assert.equal(A.shedNear(w.n, 1).ground, 1, 'the ground had given one step');
   assert.deepEqual([stay(w, 'star', 300, 3, true), w.n.dot, A.stepOf(w.n)], [[], true, LAST], 'held and quick: nothing comes back either');
   assert.deepEqual([A.shedNear(w.n, 2).ground, A.shedNear(w.n, 0).ground], [1, 1], 'held: the ground keeps the step it had');
+  { const v = world(); stay(v, 'star', 40, 25); stay(v, 'world', 3, 25, true); assert.deepEqual([v.n.place, A.stepOf(v.n), v.n.night, v.n.dot], ['world', 0, 1, true], 'held, and gone to a world: its own night sky, whole'); }
   assert.ok(stay(w, 'star', 60, 3)[0][0] >= A.NEAR.quiet / 1000, 'the time it was held is no quiet time');
 }
 { // 3
@@ -166,6 +167,10 @@ const said = (p) => O.omegaEngine.meters(p.st, p.v, p.env).some((r) => r.id === 
   assert.deepEqual([...drawnAt], A.STEPS.map((s) => s.level).filter((l, n, all) => all.indexOf(l) === n), 'the sky itself is told each step');
   assert.equal(p.st.galaxy.gov.night, A.STEPS[LAST].night, 'and the night sky');
   assert.equal(said(p), true, 'and the page the dots');
+  // WHOLE (W) from here: on the chart the dots are the web's own, and back at the star its own again.
+  { const V = L.of('cyclical/survey.ts').surveyEngine; const asks = () => V.meters(p.st, p.v, p.env).some((r) => r.id === A.AUTO_DOTS); const go = (n) => { for (let k = 0; k < n; k += 1) { V.step(p.st, p.v, p.env); V.render(p.st, p.v, p.px, palette, p.env); } };
+    assert.equal(asks(), true); V.action(p.st, 'survey', p.v, p.env); go(1); assert.equal(asks(), true, 'on the way out: as it was'); go(400); assert.equal(asks(), false, 'the whole universe in its own dots');
+    V.action(p.st, 'survey', p.v, p.env); go(2); assert.equal(asks(), false, 'on the way back: no change of dots yet'); go(400); assert.equal(p.st.rung, 'galaxy'); assert.equal(asks(), true, 'back at the star: its own'); }
   // The ground's own step (D17) comes after all of these, and only then.
   assert.deepEqual([A.shedNear(O.NEAR_WATCH, 2).ground, A.shedNear(A.newNear(), 2).ground], [2, 0], 'the ground gives way last');
   // The dots bigger: what is followed stays where it is on the screen.
