@@ -53,6 +53,7 @@ const SHELF = [
       '../audio/barrs': { barredSrcs: () => new Set(['/rust.mp3']) },
       '../audio/repository': { getMusicRepository: () => ({ listLikes: async () => ({ items: [{ trackId: 't1' }] }), listTracks: async () => SHELF }) },
       '../history/plays': { readPlays: async () => [] },
+      '../history/visits/suggest': { readBrought: async () => ({ lines: [], failed: false }) },
       '../recommender/history': { readBrowserSuggests: async () => false },
       '../seeing/account': { accountHistory: async () => null, ON_THE_ACCOUNT: false },
       '../seeing/history': { rowsFrom: () => [] },

@@ -3,32 +3,18 @@
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
 import { stopAutoplay } from './up-next-auto';
 import { gatherUpNext, type GatherInput } from './up-next-gather';
+import { endingStore } from './up-next-kept';
 import { endedEntry, type Candidate } from './up-next-pick';
 import type { WatchQueueEntry, WatchRoomRead } from './types';
 
 /**
  * UP NEXT's cards for this browser (SPEC-up-next.md step 3). They are worked out when the queue ends, once, and kept
- * for that ending: nothing reshuffles them, and a room window opened again shows the same three. In a live room every
- * browser works out its own; why a card is there never leaves it. Nothing here is stored or sent.
+ * for that ending: nothing reshuffles them, and a room window opened again shows the same three, unless what may be
+ * learned from changes (`up-next-kept.ts`). In a live room every browser works out its own; why a card is there never
+ * leaves it. Nothing here is stored or sent.
  */
 
-/** `cards` null while they are being looked for. */
-type Kept = { cards: Candidate[] | null; closed: boolean };
-
-const kept = new Map<string, Kept>();
-const listeners = new Set<() => void>();
-
-function keep(key: string, value: Kept): void {
-  kept.set(key, value);
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+const kept = endingStore();
 
 /** A moment between two rows can read as an ending: the looking starts only once it has stayed one this long. */
 const SETTLE_MS = 700;
@@ -49,23 +35,24 @@ export function useUpNext(input: Omit<GatherInput, 'ended' | 'read'> & { read: W
   const ended = !allowed ? null : ran === undefined ? endedEntry(read) : ran;
   const key = ended === null ? null : `${read.room.id}:${ended.id}:${ended.playIndex ?? ''}:${userId ?? ''}`;
   const found = useSyncExternalStore(
-    subscribe,
-    () => (key === null ? null : (kept.get(key) ?? null)),
+    kept.subscribe,
+    () => (key === null ? null : kept.get(key)),
     () => null,
   );
+  /** To be looked for: not yet, or again because what may be learned from changed. */
+  const wanted = found === null || (!found.closed && found.look === 0);
 
   const look = useEffectEvent((of: string) => {
-    if (ended === null || kept.has(of)) return;
-    keep(of, { cards: null, closed: false });
-    const done = (cards: Candidate[]) => keep(of, { cards, closed: kept.get(of)?.closed ?? false });
+    const done = ended === null ? null : kept.start(of);
+    if (ended === null || done === null) return;
     void gatherUpNext({ read, ended, userId, itemsById: input.itemsById, shelf: input.shelf }).then(done, () => done([]));
   });
 
   useEffect(() => {
-    if (key === null || !ready) return;
+    if (key === null || !ready || !wanted) return;
     const timer = window.setTimeout(() => look(key), SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [key, ready]);
+  }, [key, ready, wanted]);
 
   if (key === null || ended === null) return null;
   const closed = found?.closed ?? false;
@@ -74,7 +61,7 @@ export function useUpNext(input: Omit<GatherInput, 'ended' | 'read'> & { read: W
     cards: closed ? [] : (found?.cards ?? []),
     close: () => {
       stopAutoplay(key);
-      keep(key, { cards: found?.cards ?? null, closed: true });
+      kept.close(key);
     },
     ending: key,
     endedId: ended.id,
