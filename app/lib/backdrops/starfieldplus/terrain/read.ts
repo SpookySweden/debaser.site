@@ -10,10 +10,10 @@
  *   - clouds are a layer over the drawn ground, with a side to the sun and a side from it, and one soft kind of shadow.
  */
 import { mix, shade, type Palette } from '../../engine';
-import { BIOME, BIOMES, isSea } from './biome';
+import { BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
 import { GLOWS, TONES } from './palette';
-import type { World } from './planet';
+import { sample, type World } from './planet';
 
 const GREEN = [BIOME.GRASS, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND];
 const DRY = [BIOME.SAND, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.TUNDRA, BIOME.DUNES, BIOME.SALT];
@@ -22,6 +22,30 @@ const COLD = [BIOME.ICE, BIOME.SNOW];
 /** The kinds with things standing or lying on them, drawn as clumps a tone darker, fixed to the ground: how much of it they cover (of 255). */
 export const PATTERN_OF = new Uint8Array(256);
 for (const [b, share] of [[BIOME.FOREST, 92], [BIOME.JUNGLE, 128], [BIOME.BOREAL, 64], [BIOME.WETLAND, 40], [BIOME.SAVANNA, 26], [BIOME.TUNDRA, 34]] as const) PATTERN_OF[b] = PATTERN_OF[b + BIOMES] = share;
+
+const counts = new WeakMap<World, Uint32Array>();
+/** How many points the kinds are counted at, spread evenly over the world. */
+const COUNTED = 500;
+/**
+ * How much of each kind of ground a world has, by points of its own (worked out once, about a millisecond). Never off its baked tiles: what they
+ * hold depends on whether its rivers were in yet, so the same world could come out in other colours.
+ */
+export function kindsOn(w: World): Uint32Array {
+  let count = counts.get(w);
+  if (count === undefined) {
+    count = new Uint32Array(BIOMES);
+    for (let n = 0; n < COUNTED; n += 1) {
+      const y = 1 - (2 * (n + 0.5)) / COUNTED;
+      const out = Math.sqrt(1 - y * y);
+      const x = Math.cos(n * 2.399963) * out;
+      const z = Math.sin(n * 2.399963) * out;
+      const h = sample(w, x, y, z, 0.02, true);
+      count[biomeAt(w, x, y, z, h, slopeOfOut() * (w.eight ? 3 : 1))] += 1;
+    }
+    counts.set(w, count);
+  }
+  return count;
+}
 
 /** The commonest of a family on this world (by the counts), or -1 where it has none of it. */
 function commonest(family: readonly number[], count: ArrayLike<number>): number {
@@ -32,7 +56,7 @@ function commonest(family: readonly number[], count: ArrayLike<number>): number 
 
 /**
  * The palette (palette.ts `huedPaletteOf`'s two halves) with each family in one ink, its commonest kind's, and the steps between the tones made
- * stronger. `count`: how many samples of each kind the world's coarsest tiles have. On a graded world (hue.ts) the coloured half is one ink for
+ * stronger. `count`: how much there is of each kind (`kindsOn`). On a graded world (hue.ts) the coloured half is one ink for
  * all its low ground, and rock and snow stay natural, so the two halves together are still four. An EYE world keeps its rings' own colours.
  */
 export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<number>, palette: Palette, white: number): Uint32Array {

@@ -5,11 +5,11 @@
 //   STEADY  the ground stays put: of its cells, those that change colour from one picture to the next though the same ground is under them, dragged slowly
 //           low over the land and coming down from orbit, on a temperate, an ice and an airless world (limits by each number below; main at 416c272: 2 to 6% and 15 to 40%)
 //   MOVES   setting off and stopping draw nothing anew: no picture as a move begins changes more than 10% of the ground (the wider samples of a fast move alone: 24%)
-//   FLOW    between two of the climate's steps the clouds go evenly: seen from close, no picture's clouds go more than three times as far as the middle one's
+//   FLOW    between two of the climate's steps the clouds go evenly: seen from close, no picture's clouds go more than a tenth farther than the middle one's
 //   INKS    at most four land colours (all ice one of them) and two of water in view (a colour that covers 3% of the land or the water; its tones are one colour)
 //   STEPS   a face to the sun, level ground and a face from it are clearly apart: each land colour's shaded tone at most 0.72 of the level one's lightness,
 //           its lit one at least 1.14 of it
-//   CLOUD   a cloud has a lit side, a body and a shaded side (each at least 8% of it), and lets more ground through from low down than from orbit
+//   CLOUD   a cloud has a lit side, a body and a shaded side (side by side in it, clearly apart), and lets more ground through from low down than from orbit
 //   SHADOW  a cloud's shadow falls on the sea as on the land, and is still there close in (1.05)
 //   KEEPS   one colour all the way down: the ground's mean colour just over and just under where the close look comes in (0.045 radii) is the same (5 of 255)
 //   GROUND  no world moved: the same seed's heights, coasts and big rivers with the switch off and on
@@ -73,6 +73,8 @@ if (process.argv.includes('--plants')) {
       const b = measure(L, { kind, nth, path: 'down', away: 1.006, frames: 90 });
       claim('STEADY', a.change <= drag && b.change <= down, `${kind}: dragged low ${a.change}% of the ground changes a picture (${drag} at most), coming down (twice as fast as the films) ${b.change}% (${down})`);
     }
+    const e = measure(L, { kind: 'ice', nth: 1, path: 'drag', away: 1.3, frames: 8, skip: 40, pace: 2, clouds: false });
+    claim('STEADY', e.change <= 3, `the edges between kinds, dragged from higher up over the ice world with no clouds: ${e.change}% (3 at most; read off the picture's samples 3.9)`);
   }
   if (wants('MOVES')) {
     const m = measure(L, { kind: 'temperate', path: 'down', away: 1.006, frames: 180, upto: 10 });
@@ -82,7 +84,7 @@ if (process.argv.includes('--plants')) {
     // How far the clouds go, by how much the cloud over the samples changes.
     let was = null;
     const went = [];
-    fly(L, { kind: 'temperate', path: 'drag', pace: 0, away: 1.05, frames: 40, W: 240, H: 135 }, (f) => {
+    fly(L, { kind: 'temperate', path: 'still', away: 1.3, frames: 32, W: 240, H: 135 }, (f) => {
       const n = f.probe.PROBE_AT.GW * Math.floor(135 / f.probe.PROBE_AT.SN);
       const now = f.probe.sCloud.slice(0, n);
       f.ts.rest = undefined;
@@ -92,7 +94,7 @@ if (process.argv.includes('--plants')) {
     const steps = went.slice(8);
     const mid = [...steps].sort((a, b) => a - b)[steps.length >> 1];
     const most = Math.max(...steps);
-    claim('FLOW', most <= mid * 3, `the clouds' longest step is ${(most / mid).toFixed(1)} times the middle one`);
+    claim('FLOW', most <= mid * 1.1, `the clouds' longest step is ${(most / mid).toFixed(2)} times the middle one`);
   }
   const palettes = [];
   if (wants('INKS') || wants('STEPS')) {
@@ -145,7 +147,8 @@ if (process.argv.includes('--plants')) {
     const through = [];
     const shade = { land: 0, sea: 0 };
     const near = { land: 0, sea: 0 };
-    const kinds = new Map();
+    let inside = 0;
+    let sides = 0;
     for (const { away, a, b } of views) {
       let gone = 0;
       let over = 0;
@@ -159,32 +162,34 @@ if (process.argv.includes('--plants')) {
         if (cloud[s] > 0.05) {
           over += 1;
           gone += far(a.px[i], b[i]);
-          if (away === 2.2) kinds.set(a.px[i], (kinds.get(a.px[i]) ?? 0) + 1);
+          // (A cell and the next one a sample on, both well inside: is it another side of the cloud?)
+          if (away === 2.2 && cloud[s + 1] > 0.05 && x + at.SN < 480 && biome[s + 1] !== 255) {
+            inside += 1;
+            if (Math.abs(lum(a.px[i]) - lum(a.px[i + at.SN])) > 12) sides += 1;
+          }
         } else if (cloud[s] < -0.02 && d < -4) (away === 1.05 ? near : shade)[biome[s] % 27 <= 3 ? 'sea' : 'land'] += 1;
       }
       through.push(gone / Math.max(1, over));
     }
     if (wants('CLOUD')) {
-      // (The haze moves each colour a little: told apart by lightness, the lit side, the body, the far side.)
-      const light = [...kinds].map(([c, n]) => [lum(c), n]);
-      const total = light.reduce((t, [, n]) => t + n, 0);
-      const top = Math.max(...light.map(([v]) => v));
-      const share = [light.filter(([v]) => v > top - 14), light.filter(([v]) => v <= top - 14 && v > top - 48), light.filter(([v]) => v <= top - 48)].map((l) => l.reduce((t, [, n]) => t + n, 0) / total);
-      claim('CLOUD', share.every((v) => v >= 0.08) && through[2] < through[0] * 0.85, `lit side, body and far side are ${share.map((v) => `${Math.round(v * 100)}%`).join(', ')} of the clouds from orbit; low down they change the ground under them ${(through[2] / through[0]).toFixed(2)} as much`);
+      const share = sides / Math.max(1, inside);
+      claim('CLOUD', share >= 0.25 && through[2] < through[0] * 0.85, `${(100 * share).toFixed(1)}% of the steps inside a cloud go from one side of it to another; low down clouds change the ground under them ${(through[2] / through[0]).toFixed(2)} as much as from orbit`);
     }
     if (wants('SHADOW')) claim('SHADOW', shade.land > 60 && shade.sea > 60 && near.land > 60 && near.sea > 60, `samples in a cloud's shadow: from afar ${shade.land} of land and ${shade.sea} of sea, close in ${near.land} and ${near.sea}`);
   }
   if (wants('KEEPS')) {
-    const mean = (away, nth) => {
+    const mean = (away, nth, step = 0) => {
       const t = [0, 0, 0];
       let n = 0;
-      fly(L, { kind: 'ice', nth, path: 'still', away, frames: 1, clouds: false }, (f) => {
+      fly(L, { kind: nth === 0 ? 'temperate' : 'ice', nth, step, path: 'still', away, frames: 1, clouds: false }, (f) => {
         const k = keep(f);
         for (let i = 0; i < f.px.length; i += 1) if (!Number.isNaN(k.P[i * 3])) { n += 1; t[0] += f.px[i] & 255; t[1] += (f.px[i] >>> 8) & 255; t[2] += (f.px[i] >>> 16) & 255; }
       });
       return t.map((v) => v / n);
     };
     const off = [0, 1].map((nth) => { const [a, b] = [mean(1.0462, nth), mean(1.0438, nth)]; return Math.max(...a.map((v, k) => Math.abs(v - b[k]))); });
+    const step = [0, 1].map((nth) => { const [a, b, c] = [0, 1, 2].map((n) => mean(1.01, nth, n)); return Math.max(...a.map((v, k) => Math.max(Math.abs(v - b[k]), Math.abs(v - c[k])))); });
+    claim('KEEPS', Math.max(...step) <= 12, `stepped down for a slow machine, the ground's mean colour at 1.01 moves by ${step.map((v) => v.toFixed(1)).join(' and ')} of 255 (12 at most)`);
     claim('KEEPS', Math.max(...off) <= 5, `the ground's mean colour moves by ${off.map((v) => v.toFixed(1)).join(' and ')} of 255 where the close look comes in, on two worlds`);
   }
   if (wants('GROUND')) {

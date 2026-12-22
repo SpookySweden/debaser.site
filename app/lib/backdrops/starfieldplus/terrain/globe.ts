@@ -36,7 +36,7 @@ import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { R8 } from './finish';
-import { CLOUD_EDGE, CLOUD_FORM, PATTERN_OF, SHADOW, SHADOW_EDGE, fourInks } from './read';
+import { CLOUD_EDGE, CLOUD_FORM, PATTERN_OF, SHADOW, SHADOW_EDGE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
 import { turnBody } from '../turns';
@@ -272,6 +272,10 @@ function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: num
   if (body === undefined || body.kind === 'gas' || body.kind === 'anomaly') return null;
   const world = yield* worldSteps(body, sys.suns[0]);
   yield* meansSteps(world);
+  if (world.read) {
+    kindsOn(world);
+    yield;
+  }
   const tiles = yield* tilesSteps(world);
   (ts.made ??= new Map()).set(world.key, tiles);
   yield;
@@ -281,8 +285,8 @@ function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: num
 export type Weather = { cloud: Float32Array; storm: Float32Array; rows: number; cols: number; sunAt: number };
 
 /**
- * TERRAIN READABLE: the climate steps ten times a second, its sun's place with it (climate.ts CLIMATE_DT), and the clouds jumped at each: several cells
- * low down. Between two steps the clouds go evenly from the one to the next, a tenth of a second behind it.
+ * TERRAIN READABLE: the climate steps ten times a second (climate.ts CLIMATE_DT), and over their even drift the clouds gave a small jolt at each. Between two
+ * steps they go evenly from the one to the next, a tenth of a second behind it.
  */
 type Flow = { from: Weather; to: Weather; at: number; shown: Weather };
 const FLOW = 0.1;
@@ -441,9 +445,7 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   const tiles = seen?.tiles ?? ts.made?.get(w.key) ?? makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true);
   const read = w.read;
   if (read) {
-    const count = new Uint32Array(BIOMES);
-    for (const root of tiles.roots) for (const b of root.biome) count[b] += 1;
-    pal = fourInks(w, pal, hueOf(w), count, v.palette, v.palette.white ?? pixel(255, 255, 255));
+    pal = fourInks(w, pal, hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255));
   }
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES * 2);
@@ -641,6 +643,8 @@ const EVERY_OTHER = 24000;
 /** T7 SPEED: on a screen of so many cells, the samples so far apart while the view moves fast (rest.ts). */
 const BIG_SCREEN = 120000;
 const STRIDE_FAST = 4;
+/** TERRAIN READABLE: a tile level is read until its samples stand this many cells apart (its own detail in by half as many again). */
+const READ_APART = 2.2;
 // The tiles' constants as plain module constants (an import is read as a property each time in the cell loops).
 const TL = TILE;
 const ML = MOST_LEVEL;
@@ -1779,7 +1783,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       // the two (their geometric mean), so coasts along the limb stay sharp.
       const fp = dist / (focal * Math.sqrt(facing > 0.12 ? facing : 0.12));
       // The level is the whole number of halvings up to 2^level >= lx: its bit count, no logarithm.
-      const lx = 2 / STEPS / (Math.sqrt(1 + a * a + b * b) * (read ? STRIDE : SN) * fp);
+      const lx = 2 / STEPS / (Math.sqrt(1 + a * a + b * b) * (read ? READ_APART : SN) * fp);
       // (TERRAIN READABLE: down to it instead. A tile's samples closer together than the picture's own were met now here, now there as the view
       // moved: the ground shimmered. Its own detail fades in over the octave from its parent's, `own`, so no ring of a finer level is seen.)
       const want = read ? (lx <= 1 ? 0 : lx >= 1 << ML ? ML : 31 - Math.clz32(lx)) : lx <= 1 ? 0 : lx >= 1 << ML ? ML : 32 - Math.clz32(Math.ceil(lx) - 1);
