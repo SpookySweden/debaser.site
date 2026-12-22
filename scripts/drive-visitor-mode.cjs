@@ -404,6 +404,21 @@ async function theOffer(browser) {
   check((await line(page).count()) === 0, 'for good');
   await context.close();
 
+  // With the window filled, the head's first row is empty: the line must still sit under the tabs.
+  ({ context, page } = await open(browser, { fifth: true }));
+  await context.addInitScript(() => window.localStorage.setItem('debaser.shell.fill.v1', 'on'));
+  await go(page);
+  await page.locator('[data-offer="yes"]').waitFor({ timeout: 30000 }).catch(() => undefined);
+  const where = await page.evaluate(() => {
+    const tabs = document.querySelector('nav[aria-label="Modules"]').getBoundingClientRect();
+    const key = document.querySelector('[data-offer="yes"]')?.getBoundingClientRect();
+    const no = document.querySelector('[data-offer="not-now"]');
+    return { filled: document.documentElement.getAttribute('data-site-fill'), tabs: Math.round(tabs.bottom), line: key ? Math.round(key.top) : null, ink: no ? getComputedStyle(no).color : null, words: no ? getComputedStyle(no.parentElement).color : null };
+  });
+  check(where.filled !== null && where.line !== null && where.line >= where.tabs - 1, 'filled window: the line sits under the tabs, not on them', JSON.stringify(where));
+  check(where.ink !== null && where.ink === where.words, "NOT NOW is in the line's own ink", JSON.stringify(where));
+  await context.close();
+
   ({ context, page } = await open(browser, { who: account(NEW) }));
   await go(page);
   check((await line(page).count()) === 0, "a new account is not asked before its first post");

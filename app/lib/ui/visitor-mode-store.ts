@@ -168,6 +168,8 @@ export function endOffer(): void {
 export function showOffer(): void {
   if (standing) return;
   try {
+    // Another tab of this browser may have put it up first.
+    if (window.localStorage.getItem(MODE_OFFER_KEY) !== null) return;
     window.localStorage.setItem(MODE_OFFER_KEY, 'had');
   } catch {
     return;

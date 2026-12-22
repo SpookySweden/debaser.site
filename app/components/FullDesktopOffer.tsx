@@ -34,7 +34,8 @@ function Offer() {
 
   if (view === null || !view.standing) return null;
   return (
-    <div className="relative z-float h-0" data-full-desktop-offer>
+    // Row 3 of the window's head: filled, row 1 stands empty and the line would drop onto the tabs.
+    <div className="relative z-float row-start-3 h-0" data-full-desktop-offer>
       <div role="group" aria-label="READY FOR THE FULL DESKTOP?" className="absolute inset-x-0 top-0 flex flex-wrap items-center justify-center gap-2 border-b-line border-ink bg-sun px-2 py-1 text-label font-bold text-ink-plate">
         <span>READY FOR THE FULL DESKTOP?</span>
         <button
@@ -49,7 +50,7 @@ function Offer() {
         >
           [ YES, SHOW ME EVERYTHING ]
         </button>
-        <button type="button" onClick={endOffer} className={PLATE} data-offer="not-now" {...explain('Closes this line and keeps the simple desktop.', 'It is not asked again. FULL DESKTOP stays at the end of the dock.')}>
+        <button type="button" onClick={endOffer} className={`${PLATE} [--key-ink:var(--color-ink-plate)] [--key-hover-ink:var(--color-sun)]`} data-offer="not-now" {...explain('Closes this line and keeps the simple desktop.', 'It is not asked again. FULL DESKTOP stays at the end of the dock.')}>
           [ NOT NOW ]
         </button>
       </div>
