@@ -51,16 +51,19 @@ export const SINK_DOWN = 0.85;
 /** In a system born with other suns it keeps this many times as far out as the farthest of them ever goes. */
 export const PAST_OTHERS = 1.6;
 /**
+ * The list's safe pair is worked out from how far the innermost world is on the whole; one on a stretched orbit comes much
+ * nearer. So one sinks only where every world's NEAREST stands this many partings out or more (else it stays where it is held).
+ */
+export const PAIR_NEAREST = 2;
+/**
  * A small, dim sun: 0.1 to 0.4 of the first sun's kind of mass, so 0.59 to 0.72 across (`sunRadiusOf`), and never more than
  * WANDER_OF_HOST of its host. The smallest, coolest stars are by far the commonest, so they are what would wander by; and a
  * small one stays the second sun: the first is still the one that lights the day.
  */
 export const WANDER_MASS: readonly [number, number] = [0.1, 0.4];
 export const WANDER_OF_HOST = 0.8;
-/** Its heat: red (the coolest of the suns' six colours), or, beside a sun that is red itself, orange: two suns are never one colour. */
+/** Its heat: red, the coolest of the suns' six colours, and never hotter than its host: so it gives at most two thirds of its host's light, whatever the host. */
 export const WANDER_RED: readonly [number, number] = [0.02, 0.15];
-export const WANDER_ORANGE: readonly [number, number] = [0.25, 0.32];
-const HOST_RED = 1 / 6;
 
 /** What a wanderer is and the way it goes, worked out once from its event and its system as made. */
 export type Wander = {
@@ -70,7 +73,7 @@ export type Wander = {
   heat: number;
   /** Its nearest (PASS) or its orbit (CAUGHT), units. */
   near: number;
-  /** The outermost and the innermost world's orbits. */
+  /** The outermost world's orbit, and the nearest any world comes to its sun. */
   outer: number;
   inner: number;
   /** Its end, after what its system allows. */
@@ -116,15 +119,15 @@ export function wanderOf(e: FatedEvent, system: StarSystem, others: readonly Com
   for (let i = 0; i < e.id.length; i += 1) h = Math.imul(h ^ e.id.charCodeAt(i), 16777619);
   const random = seeded(h >>> 0);
   const mass = between(random, WANDER_MASS);
-  const heat = between(random, system.heat < HOST_RED ? WANDER_ORANGE : WANDER_RED);
+  const heat = Math.min(between(random, WANDER_RED), system.heat);
   const radius = Math.min(0.55 + 0.42 * mass, WANDER_OF_HOST * system.radius);
   const outer = system.planets.reduce((far, p) => Math.max(far, p.a), 0);
-  const inner = system.planets.reduce((least, p) => Math.min(least, p.a), Infinity);
+  const inner = system.planets.reduce((least, p) => Math.min(least, p.a * (1 - p.e)), Infinity);
   // Its dealt width; and clear outside any other sun the system was born with (their orbits are not to cross).
   const apart = others.reduce((far, c) => Math.max(far, c.orbit.a * (1 + c.orbit.e)), 0);
   const near = Math.max((e.wide ?? 0) * outer, PAST_OTHERS * apart);
-  // (With another sun already close in there is no room for a third: it stays wide.)
-  const end = e.kind === 'pass' ? 'leaves' : e.end === 'sinks' && others.length > 0 ? 'stays' : (e.end ?? 'leaves');
+  // (With another sun already there, or a world that comes in near the pair, there is no room for a close one: it stays wide.)
+  const end = e.kind === 'pass' ? 'leaves' : e.end === 'sinks' && (others.length > 0 || inner < PAIR_NEAREST * (e.pair ?? 0)) ? 'stays' : (e.end ?? 'leaves');
   const first = system.planets[0];
   const up = first === undefined ? { x: 0, y: 1, z: 0 } : unitOf(cross({ x: first.px, y: first.py, z: first.pz }, { x: first.qx, y: first.qy, z: first.qz }), { x: 0, y: 1, z: 0 });
   const from: Vec = { x: e.from[0], y: e.from[1], z: e.from[2] };

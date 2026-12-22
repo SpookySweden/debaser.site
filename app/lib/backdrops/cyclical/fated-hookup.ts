@@ -273,15 +273,25 @@ const RAIL_LIGHT = 0.8;
  * and how strong it is beside it. Its cross is CROSS_LONG times what a sun of its light has in its own system.
  */
 const HALO_WIDE = 0.45;
-const HALO_CELLS: readonly [number, number] = [12, 48];
+const HALO_CELLS: readonly [number, number] = [18, 48];
 const HALO_LIGHT = 0.5;
 const CROSS_LONG = 1.5;
 const seenAt = { sx: 0, sy: 0, depth: 0 };
 
-/** Whether a body the last picture drew nearer than `depth` covers cell (`x`, `y`). */
+/** The bodies the last picture drew nearer than `depth` that reach within `far` cells of (`x`, `y`): few, so a glow asks only them. */
+const nearer: number[] = [];
+function findNearer(x: number, y: number, far: number, depth: number): void {
+  const s = scratch;
+  nearer.length = 0;
+  for (let n = 0; n < drawnLast.is; n += 1) if (s.depth[n] < depth * (1 - 1e-6) && Math.abs(x - s.sx[n]) <= far + s.rad[n] + 1 && Math.abs(y - s.sy[n]) <= far + s.rad[n] + 1) nearer.push(n);
+}
+/** Whether one of them, nearer than `depth`, covers cell (`x`, `y`). */
 function covered(x: number, y: number, depth: number): boolean {
   const s = scratch;
-  for (let n = 0; n < drawnLast.is; n += 1) if (s.depth[n] < depth * (1 - 1e-6) && Math.hypot(x + 0.5 - s.sx[n], y + 0.5 - s.sy[n]) <= Math.max(0.71, s.rad[n])) return true;
+  for (const n of nearer) {
+    const [dx, dy, r] = [x + 0.5 - s.sx[n], y + 0.5 - s.sy[n], Math.max(0.71, s.rad[n])];
+    if (s.depth[n] < depth * (1 - 1e-6) && dx * dx + dy * dy <= r * r) return true;
+  }
   return false;
 }
 
@@ -323,12 +333,14 @@ function drawSuns(galaxy: StarState, live: FatedLive, pixels: Uint32Array, palet
     if (alone) project(galaxy.camera, sun.x, sun.y, sun.z, w, h, seenAt);
     if (n < drawnLast.is || (alone && seenAt.depth >= NEAR_PLANE)) {
       const [x, y, r, depth, ink] = alone
-        ? [Math.floor(seenAt.sx), Math.floor(seenAt.sy), 0, seenAt.depth, dye(palette, one.w.heat < 1 / 6 ? 'salmon' : 'tangerine')]
+        ? [Math.floor(seenAt.sx), Math.floor(seenAt.sy), 0, seenAt.depth, dye(palette, 'salmon')]
         : [Math.floor(s.sx[n]), Math.floor(s.sy[n]), s.rad[n], s.depth[n], s.colour[n]];
-      const hidden = ground !== null || covered(x, y, depth) || (sun !== null && hiddenByFollowed(galaxy.camera, sun.x, sun.y, sun.z));
+      findNearer(x, y, HALO_CELLS[1], depth);
+      // (From the ground of a world, whose land the picture lays over what is behind it: seen where its own cell still is, a star and no glow.)
+      const hidden = ground !== null ? x < 0 || x >= w || y < 0 || y >= h || pixels[y * w + x] !== ink : covered(x, y, depth) || (sun !== null && hiddenByFollowed(galaxy.camera, sun.x, sun.y, sun.z));
       if (!hidden) {
         if ((light < 1 || alone) && r < 0.9 && x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = mix(behind(pixels, w, h, x, y), ink, light);
-        const shown = light * ownCrossWeight(r) * Math.min(1, glow * 1.8);
+        const shown = ground !== null ? 0 : light * ownCrossWeight(r) * Math.min(1, glow * 1.8);
         if (shown > 0) {
           const over = (px: number, py: number, part: number): void => {
             if (px < 0 || px >= w || py < 0 || py >= h || covered(px, py, depth)) return;
@@ -357,6 +369,7 @@ function drawSuns(galaxy: StarState, live: FatedLive, pixels: Uint32Array, palet
       }
     }
     if (rail <= 0 || orbits <= 0 || ground !== null || n >= drawnLast.is && galaxy.visit?.system !== k) continue;
+    findNearer(w / 2, h / 2, w, Infinity);
     const ink = dye(palette, 'white');
     const system = one.system;
     const off = galaxy.sb.off;
