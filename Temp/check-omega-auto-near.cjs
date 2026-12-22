@@ -189,8 +189,13 @@ const said = (p) => O.omegaEngine.meters(p.st, p.v, p.env).some((r) => r.id === 
 { // 7b
   const p = sky('auto'); p.cost(30); for (let n = 0; n < 700; n += 1) p.frame();
   assert.ok(p.st.galaxy.gov.level > 0 && p.st.galaxy.gov.night < 1, "AUTO's steps are on");
+  // (The page's dots: what it asks each time, `CanvasBackdrop.tsx` cellNow, of the readings it last had and of the settings. Its readings come twice a second, so both must say 4.)
+  const asks = () => O.omegaEngine.meters(p.st, p.v, p.env); const old = asks();
+  assert.equal(A.autoDots(old, p.v), 1, 'AUTO has the dots at 5');
   Object.assign(p.v, { detail: 'high' }); p.frame();
   assert.deepEqual([p.st.galaxy.gov.level, p.st.galaxy.gov.ground, p.st.galaxy.gov.night ?? 1], [0, 0, 1], 'HIGH picked: what AUTO let go is back');
+  assert.deepEqual([A.autoDots(old, p.v), said(p), A.autoDots(asks(), { ...p.v, detail: 'auto' })], [0, false, 0], 'and the dots are 4 again at once, before the readings say so and after; AUTO picked again starts at 4');
+  p.frame(); Object.assign(p.v, { detail: 'auto' }); p.frame(); assert.deepEqual([said(p), O.NEAR_WATCH.dot, A.stepOf(O.NEAR_WATCH)], [false, false, 0], 'nothing AUTO had learnt is left');
   process.env.NIGHT_SKY_TREE = TREE;
   const N = require('./NIGHT-SKY/pictures.cjs'); const g = N.into(); N.ground(g, N.near(g.sky, 0.45), 0.5);
   const M = (f) => N.L.of(f); const CARE = M('starfieldplus/grand.ts').CARE, globe = M('starfieldplus/terrain/globe.ts');
