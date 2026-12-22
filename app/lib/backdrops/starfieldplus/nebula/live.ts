@@ -11,7 +11,8 @@
  * HOW IT CHANGES WHILE YOU WATCH. The cycle is cut into `TICKS`, each about as far as a cloud's front is thick, so two pictures next to each
  * other differ by no more than its own edge. The page has the picture of the tick it is at and of the next, and as the time between them
  * goes by, more of its dots are the second's: each changes once a tick, at its own moment. Which dots, and when, comes from the
- * universe's clock alone: the same for everyone. A machine too slow for every tick takes longer steps, and is right again at the end of each.
+ * universe's clock alone: the same for everyone. A machine too slow for every tick goes by twos, fours or eights, and has everyone's picture
+ * again at the end of each.
  *
  * WHERE THERE IS NO HELPER (or it has failed) `drawNebulae` says no, and the galaxy's own old clouds are drawn. A HIDDEN TAB draws
  * nothing, so asks nothing; after a minute the helper ends and gives its memory back. MOTION OFF: the picture stands still, and one four
@@ -437,9 +438,9 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const rough = v.shown === null ? all || c.cells > 20 : v.drift > OUT.rough || v.out > OUT.rough || (!all && round);
   let { tick } = now;
   if (like !== null) {
-    // (A slow machine: as many ticks on as it takes to be made in time.)
-    const ahead = Math.max(1, Math.min(8, Math.ceil(Math.abs(now.pace) * v.took * (1 + REST))));
-    const first = now.pace < 0 ? Math.ceil(tick) - ahead : Math.floor(tick) + ahead;
+    // (A slow machine: as many ticks on as it takes to be made in time: 2, 4 or 8, and to one that number goes into, so it meets the quicker ones there.)
+    const ahead = 2 ** Math.max(0, Math.min(3, Math.ceil(Math.log2(Math.max(1e-3, Math.abs(now.pace) * v.took * (1 + REST))))));
+    const first = now.pace < 0 ? (Math.ceil(tick / ahead) - 1) * ahead : (Math.floor(tick / ahead) + 1) * ahead;
     tick = now.still ? like.tick + (now.pace < 0 ? -4 : 4) : first === like.tick ? first + Math.sign(now.pace || 1) : first;
   }
   const dots = like?.dots ?? dotsFor(v, all, now, rough);

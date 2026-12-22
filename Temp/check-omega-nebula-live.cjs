@@ -11,7 +11,7 @@ const LIVE = 'app/lib/backdrops/starfieldplus/nebula/live.ts';
 const PLANTS = {
   jump: [LIVE, 'const SWAP = 0.7;', 'const SWAP = 0.0001;'],
   wait: [LIVE, "    if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;", "    if (v !== round && v.shown === null) return false;\n    if (v.shown === null || v.risen <= 0) continue;"],
-  own: [LIVE, 'const first = now.pace < 0 ? Math.ceil(tick) - ahead : Math.floor(tick) + ahead;', 'const first = tick + ahead;'],
+  own: [LIVE, '(Math.floor(tick / ahead) + 1) * ahead;', 'tick + ahead;'],
   still: [LIVE, 'if (want >= 1) newer(v, b);', 'pair.part = want;'],
   frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'shiftP += (dx * t.rx + dy * t.ry + dz * t.rz) / t.plane;', ''],
 };
@@ -85,9 +85,10 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const a = run(60, 0.05, 20), b = run(25, 0.4, 20);
   ok(a.changed > 0.1 && a.most < 0.05, `a third of its life in 20 s: ${(a.changed * 100).toFixed(0)}% of the cells are others by the end, never more than ${(a.most * 100).toFixed(1)}% in a picture`);
   ok(b.most < 0.12, `on a machine with 25 pictures a second and a helper that takes 0.4 s: never more than ${(b.most * 100).toFixed(1)}%`);
-  // (As fast as it goes at CYCLE 10, stopped between two ticks.)
-  const [c, d] = [run(60, 0.05, 12, 10.4 / 512), run(25, 0.4, 12, 10.4 / 512)];
-  let n = 0; for (let k = 0; k < c.p.px.length; k += 1) n += Number(c.p.px[k] !== d.p.px[k]); ok(n === 0 && c.changed > 0.01, `at CYCLE 10's pace the two show the same picture at the same moment: ${n} cells differ`);
+  // (As fast as it goes at CYCLE 10; the slow one goes by twos: stopped at a tick they share, 216, and between two.)
+  const apartAt = (tick) => { const [c, d] = [run(60, 0.05, 13, tick / 512 - 0.4), run(25, 0.4, 13, tick / 512 - 0.4)]; let n = 0; for (let k = 0; k < c.p.px.length; k += 1) n += Number(c.p.px[k] !== d.p.px[k]); return [n, c.changed]; };
+  const [shared, between] = [apartAt(216), apartAt(214.5)];
+  ok(shared[0] === 0 && shared[1] > 0.01 && between[0] < 0.1 * W * H, `at CYCLE 10's pace a quick machine and a slow one show the same picture: ${shared[0]} cells differ at a tick they share, ${((100 * between[0]) / (W * H)).toFixed(1)}% between two`);
 }
 { // Motion off.
   const p = on(); p.how.still = true; p.settle(); let [n, frames] = [0, 0]; for (let k = 1; k <= 180; k += 1) { p.f = 0.4 + (k * 3) / 180 / p.Y.TICKS; if (p.draw() > 0) n += 1; frames += 1; p.serve(); } ok(n === 0, `motion off: three steps of its life go by and ${n} of ${frames} pictures differ from the last`);
