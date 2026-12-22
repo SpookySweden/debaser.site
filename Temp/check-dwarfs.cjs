@@ -267,11 +267,12 @@ function run(lib) {
         m.of += l.of;
         m.far = Math.max(m.far, l.far);
         // One going out in the sky is dimmer than `rest` by then, so its cap can't show there: held on the ink itself, a bright one run down in fine steps.
-        const dwarfs = D.dwarfsOf(other.state.cycle);
-        const dot = dwarfs.is.indexOf(1);
+        // (The first version, a plant of mutate-dwarfs.cjs, has no `dwarfsOf`: red there by the pace alone.)
+        const dwarfs = D.dwarfsOf?.(other.state.cycle);
+        const dot = dwarfs?.is.indexOf(1);
         let step = 0;
         let was = null;
-        for (let p = 0.32; p > 0.18; p -= 0.0005) {
+        for (let p = 0.32; dwarfs !== undefined && p > 0.18; p -= 0.0005) {
           const now = luma(D.dwarfInk((255 << 24) | (200 << 16) | (235 << 8) | 255, dwarfs, dot, p, 0.5, 0, late, true));
           if (was !== null) step = Math.max(step, Math.abs(now - was));
           was = now;
