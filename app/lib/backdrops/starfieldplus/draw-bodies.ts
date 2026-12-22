@@ -1,7 +1,7 @@
 /* OMEGA's picture, 7, EVERY BODY, the farthest first: suns, worlds with their weather, rings, air and ground, the heart. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { type Palette, dye, mix, pixel } from '../engine';
 import { BURN, CLOSE, bandedDisc, cloudDisc, sunClose } from './closeup';
-import { equatorOf } from './turns';
+import { equatorOf, turnBody } from './turns';
 import { type Cover, sunBurn, sunEdge } from './suns';
 import { type Climate, LAT, LON, WEATHER, conditionsOf, ready, ruleGrid } from './climate';
 import { AIR, AIR_RUNGS, airSky, dayOf, descentOf } from './air';
@@ -11,7 +11,7 @@ import { CARE, grand, grandRadius } from './grand';
 import { SKY, skyHear, skyLights } from './sky';
 import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, ringNear } from './giants';
-import { TERRAIN, terrainDraw, terrainWorld } from './terrain';
+import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
 import { GAS_HEART } from './portrait';
 import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
 import { type Camera, NEAR_PLANE, type StarSystem, project } from './universe';
@@ -42,6 +42,16 @@ function weatherOf(state: StarState, system: number, planet: number): Climate | 
   if (conditions === null) return null;
   ruled.grid = ruleGrid(conditions, worldClock(state), ruled.grid);
   return ruled.grid;
+}
+/**
+ * EYE WORLDS (`terrain/eye.ts`): the same weather gathered over its living ring, for all that is drawn or heard of it outside
+ * `terrainDraw` (which does so itself): so the clouds of its plain disc are the ones its ground has.
+ */
+function skyWeather(state: StarState, system: number, planet: number): Climate | null {
+  const climate = weatherOf(state, system, planet);
+  if (climate === null || !isEyeBody(turnBody(state.systems, system, planet))) return climate;
+  const { cloud, storm } = eyeSky({ cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt });
+  return { ...climate, cloud, storm };
 }
 /** The planet followed hides the cells well inside its edge, once it is this many cells across its radius. */
 const COVER_FROM = 24;
@@ -352,7 +362,7 @@ export function drawBodies(f: AddBodies) {
           if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white);
         }
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
-        const weather = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
+        const weather = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], (s.which[n] - 1) % 16) : null;
         if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame);
         if (groundPart > 0) drawDeck(groundPart);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], twoAt(n));
@@ -381,7 +391,7 @@ export function drawBodies(f: AddBodies) {
         // trails, over the sky bands. The storms and the wind are its own climate's.
         if (SKY.on) {
           const planet = (s.which[n] - 1) % 16;
-          const climate = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], planet) : null;
+          const climate = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], planet) : null;
           const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: climate };
           skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.clock, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.features.skySound ? state.heard : undefined);
           if (state.features.skySound) takeHeard(state);
@@ -396,7 +406,7 @@ export function drawBodies(f: AddBodies) {
     if (terraHere && state.features.skySound && AIR.on && SKY.on && s.air[n] > 0) {
       const d = descentOf(terrainAway(state) ?? followedAway);
       const planet = (s.which[n] - 1) % 16;
-      const climate = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], planet) : null;
+      const climate = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], planet) : null;
       const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: climate };
       skyHear(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.clock, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.heard);
       takeHeard(state);

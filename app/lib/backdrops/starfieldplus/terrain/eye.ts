@@ -28,6 +28,9 @@ export const HELD = new WeakSet<object>();
 /** Whether a world has its eye open: an EYE world still keeping one face to its sun. */
 export const isEyed = (w: Pick<World, 'kind' | 'locked'>): boolean => w.kind === 'eye' && w.locked === true;
 
+/** ...the same of a body, before any world is made of it (`planet.ts` `kindOf`). */
+export const isEyeBody = (body: { kind: string; air: number; locked?: boolean } | undefined): boolean => body !== undefined && body.kind === 'rocky' && body.air > 0 && body.locked === true;
+
 /** The middle's thresholds, degrees: sand from `sand`, burnt rock from `burnt`; and `pan`, the height under which the deeps of its dried seas lie white (`burntPan` under the burnt rock's heat: only the very deepest). */
 export const EYE = { sand: 31, burnt: 48, pan: 0.0075, burntPan: 0.0055 };
 

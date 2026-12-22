@@ -11,7 +11,7 @@
  */
 export { RELIEF, OUT, fibonacci, footprintOf, kindOf, lightOf, makeWorld, radiiOf, sample, type World, type WorldKind } from './planet';
 export { BIOME, BIOMES, BIOME_NAMES, CLIMATE, LAPSE, MEAN_LAT, MEAN_LON, biomeAt, climateAt, isSea, lightsCanBe, meansOf, slopeOfOut, BIOME_FOOTPRINT, type Biome, type Means } from './biome';
-export { EYE, eyeHeat, eyeMu, eyeSky, eyeWet, isEyed } from './eye';
+export { EYE, eyeHeat, eyeMu, eyeSky, eyeWet, isEyeBody, isEyed } from './eye';
 export { GLOWS, LAND_COLOURS, TONES, huedPaletteOf, paletteOf, type Inks } from './palette';
 export { GRAD, hash32, makeNoise, snoise, stream, type Noise } from './noise';
 export { DRAA_F, DRAA_TALL, DUNE, DUNE_CLEAR, DUNE_F, DUNE_STOSS, DUNE_TALL, dunesAt, sandOf } from './dunes';
