@@ -22,7 +22,7 @@ const APP = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus
 const PLANTS = {
   'cell-left-to-the-disc': ['return beacon <= 0 ? night :', 'return beacon <= 2 ? night :', /^3\./],
   'moon-under-the-gas': ['Math.min(1, shown * 1.5) * Math.min(1, fade));', '0);', /^3\./],
-  'rail-over-the-moon': ['      if (moonHold && glintOver[g] >= 0 && heldCells[i] === heldNo) continue;', '', /^3\./],
+  'rail-over-the-moon': ['      if (moonHold.is && glintOver[g] >= 0 && heldCells.is[i] === heldNo.is) continue;', '', /^3\./],
   'wake-ahead': ['wakeOf(behindOf(onRing.m, dotE, onRing.e)', 'wakeOf(1 - behindOf(onRing.m, dotE, onRing.e)', /^4\./],
   'wake-for-a-great-disc': ['base, onRing.light, onRing.disc);', 'base, onRing.light, 0);', /^4\./],
   'no-wake': ['base, onRing.light, onRing.disc);', 'base, 0, onRing.disc);', /^4\./],
@@ -83,18 +83,12 @@ const HOOKS = [
   ['            farCell(farCells, pixels, w, h, mhx, mhy, moonCell);', (a) => `            (globalThis as any).__MOONS.push({ x: mhx, y: mhy, ink: planetColour(moon.tone * 0.3 + 0.55, k), shown, fade, system: k, cell: moonCell });\n${a}`],
   ['      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c]', (a) => `      if (cells > 0) (globalThis as any).__GLARES.push({ k, x: gx, y: gy, at: Array.from({ length: cells }, (_, c) => [gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c]]), away: gd / reach });\n${a}`],
 ];
+const put = require('./omega-sim.cjs').planter(APP, [...(plant ? [[plant[0], () => plant[1]]] : []), ...HOOKS].map(([from, to]) => [from, to(from), from.includes('GLARE_CELLS') ? 2 : 1]));
 const cache = new Map();
 const load = (file) => {
   if (cache.has(file)) return cache.get(file).exports;
-  let t = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-  if (path.basename(file) === 'sim.ts' && path.dirname(file) === APP) {
-    for (const [from, to] of [...(plant ? [[plant[0], () => plant[1]]] : []), ...HOOKS]) {
-      // (The glares are drawn in two places since RT1: a far sun's, and the cross of the sun you are in. Both are read, and both are planted.)
-      const places = from.includes('GLARE_CELLS') ? 2 : 1;
-      assert.equal(t.split(from).length - 1, places, `${places} place(s) for: ${from.slice(0, 70)}`);
-      t = t.split(from).join(to(from));
-    }
-  }
+  // (The glares are drawn in two places since RT1: a far sun's, and the cross of the sun you are in. Both are read, and both are planted.)
+  const t = put(file, fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
   const js = ts.transpileModule(t, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
   const mod = { exports: {} };
   cache.set(file, mod);

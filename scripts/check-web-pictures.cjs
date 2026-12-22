@@ -14,6 +14,10 @@
  * - what was found is still there after a restart; a missing drive or `off.txt` leaves MEDIA as it was
  * - the review's four: a card that asks again while its batch runs is not fetched twice (nor given up on), a site that says 429 is left
  *   alone for the day, a slow batch hands the rest back and tries two pictures a video, the day's cap counts every ask
+ * - the second review's four: a site resting or not answering is no verdict on the item (no look spent), an API host that says 429
+ *   rests for the day, the day's caps hold through a rebuild, and the PeerTube cap holds inside a batch
+ * - the third review's five: an error that never changes spends a look, a picture host's 503 and a host that did not answer are no
+ *   verdict however long the outage, a day's rest and the day's asks are kept through a rebuild and pruned by writing anew
  * - part 3, by an item's own id and nothing else: a PeerTube catalogue video (Sepia in batches of 20, its own copy first, then the
  *   video's own server's, one instance paced), a TVmaze show, a Wikidata film (TMDB poster, the site's own token, never echoed), a book
  *   (a cover any edition holds, its ISBN's, an archive scan, Gutenberg's); a hostile or missing answer leaves the symbol
@@ -89,6 +93,7 @@ async function main() {
   const WAVE = await sharp({ create: { width: 900, height: 201, channels: 3, background: '#000' } }).composite([{ input: Buffer.from('<svg width="900" height="201"><rect x="0" y="99" width="900" height="2" fill="#3f6"/></svg>') }]).png().toBuffer();
 
   const uu = (n) => `${n.toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`;
+  let pt14Down = true;
   const visits = [];
   const html = (text, status = 200) => ({ status, type: 'text/html; charset=utf-8', body: text });
   const jpeg = { status: 200, type: 'image/jpeg', body: PHOTO };
@@ -134,6 +139,12 @@ async function main() {
     'static.tvmaze.com/uploads/images/original_untouched/1/1.jpg': { status: 200, type: 'image/jpeg', body: POSTER },
     'image.tmdb.org/t/p/w500/abcdefgh1234.jpg': { status: 200, type: 'image/jpeg', body: POSTER },
     'covers.openlibrary.org/b/id/12345-L.jpg': { status: 200, type: 'image/jpeg', body: POSTER },
+    'pt14.example.net/lazy-static/thumbnails/00000258-0000-4000-8000-000000000000.jpg': { status: 200, type: 'image/jpeg', body: FILLERS[0] },
+    'pt14.example.net/lazy-static/thumbnails/00000259-0000-4000-8000-000000000000.jpg': { status: 200, type: 'image/jpeg', body: FILLERS[1] },
+    'pt15.example.net/lazy-static/thumbnails/000002bc-0000-4000-8000-000000000000.jpg': { status: 503, type: 'text/html', body: 'back soon' },
+    'pt15.example.net/lazy-static/thumbnails/000002bd-0000-4000-8000-000000000000.jpg': { status: 503, type: 'text/html', body: 'back soon' },
+    'covers.openlibrary.org/b/id/777-L.jpg': { status: 429, type: 'text/html', body: 'slow down' },
+    'covers.openlibrary.org/b/id/888-L.jpg': { status: 429, type: 'text/html', body: 'slow down' },
     'covers.openlibrary.org/b/id/99-L.jpg': { status: 200, type: 'image/gif', body: ICON },
     'covers.openlibrary.org/b/isbn/9780000000002-L.jpg?default=false': { status: 200, type: 'image/jpeg', body: OTHER },
     'covers.openlibrary.org/b/isbn/0123456789-L.jpg?default=false': { status: 200, type: 'image/jpeg', body: STILL },
@@ -165,6 +176,7 @@ async function main() {
       // Two names that lead inside the house, as a hostile story's would.
       resolve: async (name) => (name === 'house.example.com' ? ['192.168.1.10'] : ['93.184.216.34']),
       connect: async (url, address, init) => {
+        if (url.hostname === 'pt14.example.net' && pt14Down) throw new Error('nobody home');
         visits.push({ at: clock, host: url.hostname, what: `${url.hostname}${url.pathname}`, address });
         if (url.hostname === 'pt13.example.net') clock += 15_000;
         return fetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, { redirect: 'manual', headers: { ...init.headers, 'X-Host': url.hostname }, signal: init.signal });
@@ -195,11 +207,14 @@ async function main() {
       ...Array.from({ length: 20 }, (_, i) => [100 + i, doc(100 + i, 'pt1.example.net', { thumbnailPath: thumbAt(100 + i) })]),
       ...Array.from({ length: 19 }, (_, i) => [300 + i, doc(300 + i, 'pt11.example.net', { thumbnailPath: thumbAt(300 + i) })]),
       ...Array.from({ length: 5 }, (_, i) => [400 + i, doc(400 + i, 'pt12.example.net', { thumbnailPath: thumbAt(400 + i) })]),
+      ...[600, 601].map((n) => [n, doc(n, 'pt14.example.net', { thumbnailPath: thumbAt(n) })]),
+      ...[700, 701].map((n) => [n, doc(n, 'pt15.example.net', { thumbnailPath: thumbAt(n) })]),
       ...Array.from({ length: 20 }, (_, i) => [500 + i, doc(500 + i, 'pt13.example.net', { thumbnailUrl: proxy('slow'), thumbnailPath: thumbAt(500 + i), previewPath: `/lazy-static/previews/${uu(500 + i)}.jpg` })]),
     ]);
     const calls = [];
     let gate = null;
     let held = 0;
+    let tvmazeDown = true;
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     const sources = async (address, init) => {
       const url = new URL(address);
@@ -215,14 +230,16 @@ async function main() {
         const id = Number(url.pathname.split('/').at(-1));
         if (id === 1) return json({ id, name: 'A', image: { medium: 'https://static.tvmaze.com/uploads/images/medium_portrait/1/1.jpg', original: 'https://static.tvmaze.com/uploads/images/original_untouched/1/1.jpg' } });
         if (id === 2) return json({ id, name: 'B', image: null });
-        if (id >= 10 && id < 20) return json({ id, name: 'N', image: { original: 'https://static.tvmaze.com/uploads/images/original_untouched/1/1.jpg' } });
+        if (id >= 20 && id < 30 && tvmazeDown) return json({ status: 429 }, 429);
+        if (id >= 10 && id < 30) return json({ id, name: 'N', image: { original: 'https://static.tvmaze.com/uploads/images/original_untouched/1/1.jpg' } });
         if (id === 3) return json({ id, name: 'C', image: { original: 'https://evil.example.org/uploads/images/original_untouched/3/3.jpg' } });
         return json({ status: 404 }, 404);
       }
       if (url.hostname === 'api.themoviedb.org') return url.pathname === '/3/find/Q1' ? json({ movie_results: [{ id: 5, poster_path: '/abcdefgh1234.jpg', vote_average: 8.1, popularity: 99 }], tv_results: [] }) : json({ movie_results: [], tv_results: [] });
       if (url.hostname === 'openlibrary.org') {
         const work = url.pathname.split('/')[2];
-        const edition = { OL1W: { covers: [-1, 12345], ocaid: 'a-scan' }, OL2W: { isbn_13: ['9780000000002'] }, OL3W: { title: 'only gutenberg' }, OL4W: { title: 'nothing' }, OL5W: { covers: [99], isbn_10: ['0123456789'] } }[work];
+        const edition = { OL1W: { covers: [-1, 12345], ocaid: 'a-scan' }, OL2W: { isbn_13: ['9780000000002'] }, OL3W: { title: 'only gutenberg' }, OL4W: { title: 'nothing' }, OL5W: { covers: [99], isbn_10: ['0123456789'] }, OL7W: { covers: [777] }, OL8W: { covers: [888] } }[work];
+        if (work === 'OL9W') return json({}, 410);
         return edition ? json({ entries: [edition] }) : json({}, 404);
       }
       return new Response('none', { status: 404 });
@@ -370,6 +387,84 @@ async function main() {
     await capped.asked([10, 11, 12, 13, 14].map((n) => `tvmaze:${n}`));
     await capped.idle();
     ok(calls.slice(c4).filter((call) => call.address.startsWith('https://api.tvmaze.com/')).length === 2, "the day's cap counts the ask and the picture of each: four asks allow two shows");
+
+    // The second review's four.
+    const restarted2 = make({ dir: join(dir, 'capped'), caps: { tvmaze: 4 } });
+    const c5 = calls.length;
+    await restarted2.asked([12, 13, 14].map((n) => `tvmaze:${n}`));
+    await restarted2.idle();
+    ok(calls.slice(c5).filter((call) => call.address.startsWith('https://api.tvmaze.com/')).length === 0, "the day's cap holds through a rebuild: what was asked before it is still counted");
+
+    const tubeCapped = make({ dir: join(dir, 'tubecap'), caps: { peertube: 3 } });
+    const v6 = visits.length;
+    await tubeCapped.asked(Array.from({ length: 6 }, (_, i) => uuidOf(100 + i)));
+    await tubeCapped.idle();
+    ok(visits.slice(v6).filter((visit) => visit.host === 'pt1.example.net').length === 2, 'the PeerTube cap holds inside a batch: one ask of Sepia and two pictures make three');
+
+    const c6 = calls.length;
+    const lineOf = (from) => calls.slice(from).filter((call) => call.address.startsWith('https://api.tvmaze.com/')).length;
+    await helper.asked([20, 21, 22, 23, 24].map((n) => `tvmaze:${n}`));
+    await helper.idle();
+    ok(lineOf(c6) === 1, `an API host that says 429 is asked once and left alone for the day (${lineOf(c6)} asks)`);
+    tvmazeDown = false;
+    clock += 25 * 3_600_000;
+    await helper.asked([20, 21, 22, 23, 24].map((n) => `tvmaze:${n}`));
+    await helper.idle();
+    const fiveShows = await helper.asked([20, 21, 22, 23, 24].map((n) => `tvmaze:${n}`));
+    ok(Object.keys(fiveShows).length === 5, 'and the shows it held back are found the day after, none given up on');
+
+    const v7 = visits.length;
+    await helper.asked(['books:OL7W', 'books:OL8W']);
+    await helper.idle();
+    ok(visits.slice(v7).filter((visit) => visit.host === 'covers.openlibrary.org').length === 1, 'a cover site that says 429 is asked once and left alone for the day');
+    WEB['covers.openlibrary.org/b/id/777-L.jpg'] = { status: 200, type: 'image/jpeg', body: POSTER };
+    WEB['covers.openlibrary.org/b/id/888-L.jpg'] = { status: 200, type: 'image/jpeg', body: OTHER };
+    clock += 25 * 3_600_000;
+    await helper.asked(['books:OL7W', 'books:OL8W']);
+    await helper.idle();
+    const twoBooks = await helper.asked(['books:OL7W', 'books:OL8W']);
+    ok(Object.keys(twoBooks).length === 2, "a site that was resting is no verdict on the book: both covers are found the day after, no look was spent");
+
+    // The third review's five.
+    const outage = [600, 601, 700, 701].map(uuidOf);
+    for (let round = 0; round < 5; round += 1) {
+      clock += 61 * 60_000;
+      await helper.asked(outage);
+      await helper.idle();
+    }
+    ok(Object.keys(await helper.asked(outage)).length === 0, 'while a host does not answer, or says 503, nothing is found');
+    pt14Down = false;
+    for (const n of [0x2bc, 0x2bd]) WEB[`pt15.example.net/lazy-static/thumbnails/${uu(n)}.jpg`] = { status: 200, type: 'image/jpeg', body: FILLERS[n - 0x2bc + 2] };
+    clock += 61 * 60_000;
+    await helper.asked(outage);
+    await helper.idle();
+    ok(Object.keys(await helper.asked(outage)).length === 4, 'a host that did not answer, or answered 503, is no verdict on the video: after five hours of it all four are found');
+
+    const c7 = calls.length;
+    for (let day = 0; day < 3; day += 1) {
+      clock += 25 * 3_600_000;
+      await helper.asked(['books:OL9W']);
+      await helper.idle();
+    }
+    ok(calls.slice(c7).filter((call) => call.address.includes('OL9W')).length === 1, 'an error that will never change (410) spends a look: the editions are asked once, not every hour for ever');
+
+    tvmazeDown = true;
+    const restA = make({ dir: join(dir, 'rests') });
+    await restA.asked(['tvmaze:25']);
+    await restA.idle();
+    const restB = make({ dir: join(dir, 'rests') });
+    const c8 = calls.length;
+    await restB.asked(['tvmaze:26']);
+    await restB.idle();
+    ok(calls.slice(c8).filter((call) => call.address.startsWith('https://api.tvmaze.com/')).length === 0, "a host that said 429 is still resting after a rebuild");
+    tvmazeDown = false;
+
+    const { mkdirSync, existsSync } = require('node:fs');
+    const pruneDir = join(dir, 'prune');
+    mkdirSync(pruneDir, { recursive: true });
+    writeFileSync(join(pruneDir, 'asks.ndjson'), `tvmaze ${clock - 3 * 86_400_000}\ntvmaze ${clock - 1000}\n`);
+    await make({ dir: pruneDir }).open();
+    ok(readFileSync(join(pruneDir, 'asks.ndjson'), 'utf8') === `tvmaze ${clock - 1000}\n` && !existsSync(join(pruneDir, 'asks.ndjson.new')), "the day's asks are pruned by writing a new file and putting it in place");
 
     const shows = ['tvmaze:1', 'tvmaze:2', 'tvmaze:3', 'tvmaze:4'];
     const showsBefore = visits.length;

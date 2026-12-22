@@ -73,7 +73,7 @@ const ok = (cond, what) => {
   const worlds = [];
   for (let k = 0; k < 400; k += 1) {
     const u = (salt) => LW.seeded(k * 7 + 3, salt);
-    const litAt = u(10) < 0.1 ? null : 50e6 + u(11) * 3e9;
+    const litAt = u(10) < 0.1 ? null : 100e6 + u(11) * 3e9;
     worlds.push({
       key: k,
       facts: {

@@ -42,6 +42,14 @@ try {
   assert.deepEqual(picked('Temp/check-reader.cjs'), ['check-reader.cjs'], 'a changed check picks itself');
   assert.deepEqual(picked('SPEC-anything.md', 'HANDOFF.md'), [], 'a note changes no check');
 
+  // SPLIT OMEGA: a check that knows OMEGA's galaxy by its one old name is picked by any piece cut from it, and by no other file beside it.
+  const sky = { name: 'check-sky.cjs', path: 'Temp/check-sky.cjs' };
+  write(sky.path, "compile('app/lib/backdrops/starfieldplus/sim.ts');\n");
+  write('app/lib/backdrops/starfieldplus/draw-x.ts', "/* THE X. (Cut from `sim.ts`, 2026-12-22.) */\nexport const x = 1;\n");
+  write('app/lib/backdrops/starfieldplus/other.ts', 'export const other = 1;\n');
+  const sees = (file) => pickChecks([file], [sky], root).picked.has('check-sky.cjs');
+  assert.deepEqual([sees('app/lib/backdrops/starfieldplus/draw-x.ts'), sees('app/lib/backdrops/starfieldplus/other.ts')], [true, false], "a piece of OMEGA's galaxy counts as sim.ts");
+
   // A check that reads a component by its name and not its whole path (R1204-15): check-window-layout builds
   // `app/components/${file}.tsx` from a list of names, check-media-feed-rank joins 'app', 'components', 'WebStream.tsx'.
   write('app/components/MusicWindow.tsx', 'export default () => 4;\n');
