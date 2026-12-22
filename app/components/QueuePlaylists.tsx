@@ -33,7 +33,8 @@ import { NOTE, explain } from '../lib/ui/explain';
  * queues. A playlist holds songs, videos and the site's own files in order, each kept whole as a link, never a copy.
  *
  * - `[ ▶ PLAY ]` makes the playlist your queue and starts its first thing (a second press when something is already
- *   waiting, because it replaces it). Not offered inside a live room, where the queue is not only yours.
+ *   waiting, because it replaces it). Not offered inside a live room, where the queue is not only yours. Your own private
+ *   room open is not one: PLAY is there, its first thing starts in the room, and the words say YOUR ROOM'S QUEUE.
  * - `[ + QUEUE ]` adds it to the end of the queue you are on: your own, or the live room's by the crown rule.
  * - A name opens the list: every item, each with `[ × ]` to take it out. It asks first (Luke, 2026-11-29).
  *
@@ -74,7 +75,16 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
   const byId = useMemo(() => new Map(shelf.map((track) => [track.id, track])), [shelf]);
   const fileTitles = useMemo(() => new Map(catalogue.items.map((item) => [item.id, item.title])), [catalogue.items]);
   const trackById = (id: string) => byId.get(id) ?? webTrackNow(id) ?? undefined;
-  const inLiveRoom = player.room !== null;
+  /**
+   * Your own private room open (its window binds it to the bar, and you host it): the queue is still only yours, so the shelf
+   * is as it is with the room shut, PLAY too, and its words name your room. A live room keeps the live room's words: somebody
+   * else's, or yours once it is live (GO LIVE) or somebody else holds a crown in it.
+   */
+  const bound = player.room;
+  const inOwnRoom =
+    bound !== null && bound.hosting && bound.roomId === own.roomId && ownRead !== undefined && ownRead !== null && !ownRead.room.isPublic && ownRead.crowns.every((crown) => crown.userId === own.hostId);
+  const inLiveRoom = bound !== null && !inOwnRoom;
+  const yourQueue = inOwnRoom ? "YOUR ROOM'S QUEUE" : 'YOUR QUEUE';
   const waitingAtHome = ownRead === undefined || ownRead === null ? 0 : upcoming(ownRead.queue).length;
 
   const theirs = lists !== undefined;
@@ -142,15 +152,30 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
       }
       if (replace) {
         const held = session.replaceWaiting(plays);
+        const isNow = `${list.name} IS ${yourQueue} NOW: ${held} ${held === 1 ? 'THING' : 'THINGS'}.`;
+        if (held > 0 && inOwnRoom) {
+          // Your room's window moves it on (the bar's NEXT is its skip), with a write of its own naming the first thing. Sent
+          // only once the room's own writes have landed: sooner, it named a row the store did not hold yet, which then came in
+          // as still waiting (the mock and Supabase alike). The room plays the song itself: the bar's own song is left alone.
+          const first = upcoming(session.read()?.queue ?? [])[0]?.id ?? null;
+          if (!(await session.saved())) {
+            say(`${isNow} YOUR ROOM COULD NOT BE SAVED YET, SO NOTHING HAS STARTED.${liveOnlyWords}`);
+            return;
+          }
+          // A room on its black screen starts what comes in by itself: not moved on past it.
+          if (session.read()?.room.currentEntryId !== first) player.next();
+          say(`${isNow}${liveOnlyWords}`);
+          return;
+        }
         if (held > 0) player.next();
         // NEXT on a quiet bar only puts the song on it: this key says its first thing starts. A video starts on the screen.
         const now = session.read();
         if (now !== null && isSongLink(currentEntry(now)?.link)) player.steer(true);
-        say(`${list.name} IS YOUR QUEUE NOW: ${held} ${held === 1 ? 'THING' : 'THINGS'}.${liveOnlyWords}`);
+        say(`${isNow}${liveOnlyWords}`);
         return;
       }
       const added = session.enqueueThings(plays);
-      say(`${added} ADDED TO YOUR QUEUE.${added < plays.length ? ' THE REST WERE ALREADY WAITING, OR THE QUEUE IS FULL.' : ''}${liveOnlyWords}`);
+      say(`${added} ADDED TO ${yourQueue}.${added < plays.length ? ' THE REST WERE ALREADY WAITING, OR THE QUEUE IS FULL.' : ''}${liveOnlyWords}`);
     } catch (failure) {
       say(failure instanceof Error ? failure.message : 'THE PLAYLIST COULD NOT BE QUEUED.');
     } finally {
@@ -232,10 +257,20 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
                     disabled={busy || list.items.length === 0}
                     onClick={() => (waitingAtHome > 0 && !replaces ? setArmed(list.id) : void queue(list, true))}
                     onBlur={() => setArmed((was) => (was === list.id ? null : was))}
-                    title="Your queue becomes this playlist, and its first thing starts"
-                    aria-label={replaces ? `Replace your queue with ${list.name}` : `Play ${list.name}`}
+                    title={inOwnRoom ? "Your room's queue becomes this playlist, and its first thing starts" : 'Your queue becomes this playlist, and its first thing starts'}
+                    aria-label={replaces ? `Replace ${inOwnRoom ? "your room's" : 'your'} queue with ${list.name}` : `Play ${list.name}`}
                     data-playlist-play
-                    {...explain(replaces ? 'Replaces your queue with this playlist now, and its first thing starts.' : 'Your queue becomes this playlist, and its first thing starts.', 'If things are already waiting in your queue, it asks first; clicking elsewhere cancels.', NOTE.asks)}
+                    {...explain(
+                      inOwnRoom
+                        ? replaces
+                          ? "Replaces your room's queue with this playlist now, and its first thing starts in your room."
+                          : "Your room's queue becomes this playlist, and its first thing starts in your room."
+                        : replaces
+                          ? 'Replaces your queue with this playlist now, and its first thing starts.'
+                          : 'Your queue becomes this playlist, and its first thing starts.',
+                      'If things are already waiting in your queue, it asks first; clicking elsewhere cancels.',
+                      NOTE.asks,
+                    )}
                   >
                     {replaces ? '[ REPLACE YOUR QUEUE? ]' : '[ ▶ PLAY ]'}
                   </button>
@@ -246,10 +281,10 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
                   className={PLATE}
                   disabled={busy || list.items.length === 0}
                   onClick={() => void queue(list, false)}
-                  title={inLiveRoom ? "Add it to the end of the live room's queue" : 'Add it to the end of your queue'}
+                  title={inLiveRoom ? "Add it to the end of the live room's queue" : inOwnRoom ? "Add it to the end of your room's queue" : 'Add it to the end of your queue'}
                   aria-label={`Add ${list.name} to the queue`}
                   data-playlist-queue
-                  {...explain(inLiveRoom ? 'Adds the whole playlist to the end of the live room\'s queue.' : 'Adds the whole playlist to the end of your queue.', 'What is already queued stays ahead of it.')}
+                  {...explain(inLiveRoom ? 'Adds the whole playlist to the end of the live room\'s queue.' : inOwnRoom ? "Adds the whole playlist to the end of your room's queue." : 'Adds the whole playlist to the end of your queue.', 'What is already queued stays ahead of it.')}
                 >
                   [ + QUEUE ]
                 </button>

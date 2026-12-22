@@ -12,6 +12,10 @@ const FILE = 'app/lib/watch/youtube-player.ts';
 const source = fs.readFileSync(path.join(ROOT, FILE), 'utf8').replace(/\r\n/g, '\n');
 const GUARD = 'if (this.ready) this.player?.setPlaybackRate(rate);';
 const TOLD = 'if (this.rate !== 1) this.player.setPlaybackRate(this.rate);';
+/** The lines that keep a place until the video plays (2026-12-19). */
+const AT_READY = 'if (this.pendingSeek !== null && this.landsAt(this.pendingSeek) !== this.pendingSeek) this.currentTime = this.pendingSeek;';
+const ASKED = 'if (this.shown || this.wanted) this.sendPlace();';
+const PLAYS = 'this.sendPlace();\n      this.player?.playVideo();';
 const PLANTS = [
   ['as it was: the speed asked of a player that is not ready', GUARD, 'this.player?.setPlaybackRate(rate);'],
   ['an early speed is forgotten', TOLD, ''],
@@ -21,6 +25,22 @@ const PLANTS = [
   ['the volume asked too early', 'if (this.ready) this.player?.setVolume(', 'this.player?.setVolume('],
   ['a time that is not there is passed on', 'return Number.isFinite(seconds) ? seconds : 0;', 'return seconds;'],
   ['the pause asked too early', 'if (this.ready) this.player?.pauseVideo();', 'this.player?.pauseVideo();'],
+  ['as it was: a kept place is told to YouTube as it becomes ready, which starts the video', AT_READY, 'this.sendPlace();'],
+  ['a jump before it has played goes straight to YouTube, which starts the video', ASKED, 'this.sendPlace();'],
+  ['a jump while it is on its way to playing is kept back', ASKED, 'if (this.shown) this.sendPlace();'],
+  ['play forgets the place', PLAYS, 'this.player?.playVideo();'],
+  ['it plays first and is put at its place after', PLAYS, 'this.player?.playVideo();\n      this.sendPlace();'],
+  ["a press on YouTube's own key forgets the place", "// Started by a press on YouTube's own play key: from the place it waited at.\n      this.sendPlace();", ''],
+  ['the old time is said while a jump is on its way', 'if (jump !== null && Date.now() < jump.until &&', 'if (jump !== null && jump.until < 0 &&'],
+  ['a jump YouTube never took is believed for ever', 'if (jump !== null && Date.now() < jump.until &&', 'if (jump !== null &&'],
+  ['a jump that has landed is still on its way', 'this.jump = null;\n    return seconds;', 'return seconds;'],
+  ['the room is not told of a jump before it has played', 'if (!this.ready || this.player === null) return;\n    if (this.shown', 'if (!this.ready || this.player === null || !(this.shown || this.wanted)) return;\n    if (this.shown'],
+  ['an ended video is taken for a paused one', 'this.shown = false;', ''],
+  ['ended, and put elsewhere, it still says it has ended', 'this.state === STATE.ended && this.pendingSeek === null;', 'this.state === STATE.ended;'],
+  ['a place past the end is kept', 'return seconds > this.duration && !this.isLive ? 0 : seconds;', 'return seconds;'],
+  ['a jump to its very end is taken for its start', 'return seconds > this.duration', 'return seconds >= this.duration'],
+  ['the room is not told that a place past the end became the start', AT_READY, 'if (this.pendingSeek !== null) this.pendingSeek = this.landsAt(this.pendingSeek);'],
+  ["a live broadcast's edge is taken for its end", ' && !this.isLive ? 0 : seconds;', ' ? 0 : seconds;'],
 ];
 
 const TMP = path.join(ROOT, 'Temp', 'youtube-early-plant');

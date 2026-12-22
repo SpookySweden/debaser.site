@@ -25,6 +25,8 @@
 //            ground at step 0 / 1 / 2, noise of 1.2 ms), 120 s at 60 a second: a machine that fits 22 ms never steps; every machine ends within 4 ms of what the
 //            ground fully stepped down (round eight off's own cost) costs (Luke's limit), the step changes at most 3 times (no flapping); and after a heavy
 //            stretch the ground comes back all the way
+//   SHARE    slow because of something else, the ground is a small part of the picture and does not step: held at 25 ms near with the ground's own draw at 5 ms (20%)
+//            it stays at 0 for 10 s, at 12 ms (48%) it goes 1 at 0.6 s (the share is 0.4; coordinator-1218, 2026-12-19: tonight's builds on SERVER, not the ground, made it slow)
 //   WIRED    sim.ts passes the governor's step into the terrain's view and the terrain's `near` back into the governor (a text pin: sim.ts needs the whole
 //            page to run; the behaviour is the claims above)
 // The files that are not this lane's, skydial.ts and sim.ts, are read here from copies with the lines of this change put in, until those lines are in
@@ -65,12 +67,14 @@ const PLANTS = [
   { n: 4, red: 'NEAR', file: 'globe.ts', what: 'the terrain never says it is near', from: 'nearBand = eight && h0 < CRISP_FROM_EIGHT;', to: 'nearBand = false;' },
   { n: 5, red: 'OFF', file: 'globe.ts', what: 'the step is read with R8.step off', from: 'const step = eight && R8.step ?', to: 'const step = eight ?' },
   { n: 6, red: 'SHIPPED', file: 'finish.ts', what: 'the switch ships off', from: 'step: true }', to: 'step: false }' },
-  { n: 7, red: 'GOVERN', file: 'skydial.ts', what: 'the ground steps down at 17 ms (the PC at 1080p takes 16 to 19)', from: 'if (g.took > GROUND_GOVERN.slow) {', to: 'if (g.took > 17) {' },
+  { n: 7, red: 'GOVERN', file: 'skydial.ts', what: 'the ground steps down at 17 ms (the PC at 1080p takes 16 to 19)', from: 'if (g.took > GROUND_GOVERN.slow && groundIsIt) {', to: 'if (g.took > 17 && groundIsIt) {' },
   { n: 8, red: 'MACHINE', file: 'skydial.ts', what: 'the ground climbs back at 21 ms (flaps)', from: '} else if (g.took < GROUND_GOVERN.quick) {', to: '} else if (g.took < 21) {' },
   { n: 9, red: 'GOVERN', file: 'skydial.ts', what: 'the ground moves even when the camera is not near', from: 'if (near) {', to: 'if (true) {' },
   { n: 10, red: 'GOVERN', file: 'skydial.ts', what: 'the ground can go past step 2', from: 'g.ground < GROUND_GOVERN.most', to: 'g.ground < 9' },
   { n: 11, red: 'WIRED', file: 'sim.ts', what: 'the page does not pass the step in', from: 'crispStep: state.gov.ground,', to: '' },
-  { n: 12, red: 'WIRED', file: 'sim.ts', what: 'the page does not tell the governor the terrain is near', from: '1 / 60, groundNear);', to: '1 / 60);' },
+  { n: 12, red: 'WIRED', file: 'sim.ts', what: 'the page does not tell the governor the terrain is near', from: '1 / 60, groundNear, groundMs);', to: '1 / 60);' },
+  { n: 15, red: 'SHARE', file: 'skydial.ts', what: 'the ground steps down however little of the picture it is', from: 'const groundIsIt = groundMs < 0 || g.groundTook >= GROUND_GOVERN.share * g.took;', to: 'const groundIsIt = true;' },
+  { n: 16, red: 'WIRED', file: 'sim.ts', what: 'the page does not tell the governor how long the ground alone took', from: '1 / 60, groundNear, groundMs);', to: '1 / 60, groundNear);' },
   { n: 14, red: 'INKS', file: 'globe.ts', what: 'a stepped ground takes the hue rule\'s hued inks (snow goes lime, shore green)', from: 'plainInk = nearBand && step >= 1 && crisp === 0;', to: 'plainInk = false;' },
   { n: 13, red: 'GOVERN', file: 'skydial.ts', what: 'the ground never climbs back', from: 'if (g.groundQuickFor >= GOVERN.backAfter && g.ground > 0) {', to: 'if (false) {' },
 ];
@@ -235,8 +239,8 @@ for (const [spot, away] of [['range', 1.008], ['range', 1.01], ['valley', 1.004]
 
 // ------------------------------------------------------------------------------------------------- GOVERN, MACHINE
 const SD = D.load(path.join(SF, 'skydial.ts'));
-const hold = (g, ms, seconds, near) => {
-  for (let k = 0; k < Math.round(seconds * 60); k += 1) SD.stepGovernor(g, ms, 1 / 60, near);
+const hold = (g, ms, seconds, near, groundMs) => {
+  for (let k = 0; k < Math.round(seconds * 60); k += 1) SD.stepGovernor(g, ms, 1 / 60, near, groundMs);
 };
 {
   const g = SD.newGovernor();
@@ -259,6 +263,12 @@ const hold = (g, ms, seconds, near) => {
   const k = SD.newGovernor();
   hold(k, 18, 20, true);
   claim('GOVERN', mid === 2 && k.ground === 0, `18 ms near for 20 s: from 2 it stays ${mid}, from 0 it stays ${k.ground}`);
+  // SHARE: slow because of something else (a build beside it, the sky), the ground is a small part of the picture and gains nothing from a plainer look.
+  const o5 = SD.newGovernor();
+  hold(o5, 25, 10, true, 5);
+  const o12 = SD.newGovernor();
+  hold(o12, 25, 0.6, true, 12);
+  claim('SHARE', o5.ground === 0 && o12.ground === 1, `25 ms near, the ground's own draw 5 ms (20%): step ${o5.ground} after 10 s; 12 ms (48%): step ${o12.ground} after 0.6 s`);
   const b = SD.newGovernor();
   b.ground = 2;
   hold(b, 12, 3, true);
@@ -280,7 +290,7 @@ const hold = (g, ms, seconds, near) => {
     const tail = [];
     for (let f = 0; f < 120 * 60; f += 1) {
       const ms = s * (REST + COST[g.ground]) + noise();
-      SD.stepGovernor(g, ms, 1 / 60, true);
+      SD.stepGovernor(g, ms, 1 / 60, true, s * COST[g.ground]);
       if (g.ground !== last) {
         changes += 1;
         last = g.ground;
@@ -300,7 +310,7 @@ const hold = (g, ms, seconds, near) => {
     let peak = 0;
     for (let f = 0; f < 100 * 60; f += 1) {
       const s = f < 40 * 60 ? 2 : 0.9;
-      SD.stepGovernor(g, s * (REST + COST[g.ground]) + noise(), 1 / 60, true);
+      SD.stepGovernor(g, s * (REST + COST[g.ground]) + noise(), 1 / 60, true, s * COST[g.ground]);
       peak = Math.max(peak, g.ground);
     }
     claim('MACHINE', peak === 2 && g.ground === 0, `2x as slow for 40 s then 0.9x for 60 s: the ground went down to step ${peak} and is back at ${g.ground}`);
@@ -311,7 +321,7 @@ const hold = (g, ms, seconds, near) => {
 {
   const sim = textOf('sim.ts');
   const text = read['sim.ts'] === 'the real file' ? sim : fs.readFileSync(copyOf['sim.ts'], 'utf8');
-  claim('WIRED', text.includes('crispStep: state.gov.ground,') && text.includes('if (groundDrawn.near) groundNear = true;') && text.includes('1 / 60, groundNear);'), 'sim.ts passes state.gov.ground in, and groundNear back into stepGovernor');
+  claim('WIRED', text.includes('crispStep: state.gov.ground,') && text.includes('if (groundDrawn.near) groundNear = true;') && text.includes('1 / 60, groundNear, groundMs);') && text.includes('groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);'), 'sim.ts passes state.gov.ground in, and groundNear and the ground draw\'s own milliseconds back into stepGovernor');
 }
 if (failed > 0) {
   console.log(`${failed} claim(s) failed`);

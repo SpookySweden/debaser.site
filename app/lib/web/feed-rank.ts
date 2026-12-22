@@ -57,18 +57,33 @@ export type RankInput<T extends WebItem> = {
   now: number;
   /** Stop after this many blocks (default: until the candidates run out). */
   maxBlocks?: number;
+  /** The 12 places' roles (default BLOCK_ROLES): the feed's assumption, from rolesFor. */
+  roles?: readonly Role[];
 };
 
 /** `block`: which screen of 12 the row is on (0 first). Every screen is a whole 12 except where the candidates ran out. */
 export type RankedRow<T> = { item: T; lane: FeedLane; why: string; block: number; kind?: ReadingKind; people?: readonly Person[] };
 
 export const BLOCK_SIZE = 12;
-type Role = 'familiar' | 'new' | 'reading' | 'live';
+export type Role = 'familiar' | 'new' | 'reading' | 'live';
 /**
  * The roles of a block's 12 places: 3 new (places 3, 7, 12), 2 reading (4 and 10, never side by side) and 1 LIVE (5,
  * SPEC-live-streams.md: "lives mixed in"); with no live that fits, place 5 is like what you play.
  */
 export const BLOCK_ROLES: readonly Role[] = ['familiar', 'familiar', 'new', 'reading', 'live', 'familiar', 'new', 'familiar', 'familiar', 'reading', 'familiar', 'new'];
+
+/**
+ * The feed's assumption (SPEC-media-redesign.md, phase 4: a switch of what the feed assumes about the reader today): how many of a screen's 12
+ * places go to what is like what they play and how many to something new. BALANCED is the roles above; the reading places (4 and 10) and the
+ * LIVE place (5) are the same in all three.
+ */
+export const ASSUMPTIONS = ['balanced', 'familiar', 'new'] as const;
+export type Assumption = (typeof ASSUMPTIONS)[number];
+const FAMILIAR_ROLES: readonly Role[] = ['familiar', 'familiar', 'familiar', 'reading', 'live', 'familiar', 'familiar', 'familiar', 'familiar', 'reading', 'familiar', 'new'];
+const NEW_ROLES: readonly Role[] = ['new', 'familiar', 'new', 'reading', 'live', 'new', 'new', 'familiar', 'new', 'reading', 'familiar', 'new'];
+export function rolesFor(assumption: Assumption): readonly Role[] {
+  return assumption === 'familiar' ? FAMILIAR_ROLES : assumption === 'new' ? NEW_ROLES : BLOCK_ROLES;
+}
 
 const DAY_MS = 86_400_000;
 /** At least this much fit to count as "like what you play". */
@@ -383,7 +398,7 @@ export function rankFeed<T extends WebItem>(input: RankInput<T>): RankedRow<T>[]
       }
       return null;
     };
-    for (const role of BLOCK_ROLES) {
+    for (const role of input.roles ?? BLOCK_ROLES) {
       if (role === 'reading') {
         if (nextReading !== null && input.reading !== null && block >= input.reading.fromBlock && readingPlaced < 2) {
           const row = nextReading(usable);

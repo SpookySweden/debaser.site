@@ -28,6 +28,7 @@ const { chromium } = require('playwright-core');
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { findChrome } = require('./browser.cjs');
+const { standInForYouTube } = require('./youtube-stand-in.cjs');
 
 const args = process.argv.slice(2);
 const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http://localhost:3317';
@@ -411,46 +412,6 @@ async function jellyfinStep(browser, errors, bridge) {
    same account are watching media in a room, make sure the pause play and volume controls are all synced") ---------------------- */
 
 /**
- * YouTube's IFrame Player API, stood in for: a player that keeps its own clock, takes play, pause, jumps and the volume as YouTube's
- * does and says its state the same way. Each one made is kept on `window.__yt` so the drive can read it and press inside it.
- */
-const FAKE_YT = `(() => {
-  window.__yt = [];
-  const STATE = { unstarted: -1, ended: 0, playing: 1, paused: 2, buffering: 3, cued: 5 };
-  window.YT = {
-    PlayerState: STATE,
-    Player: function (element, options) {
-      const player = this;
-      let base = 0, since = null, volume = 100, muted = false, gone = false;
-      const now = () => (since === null ? base : base + (Date.now() - since) / 1000);
-      const say = (data) => setTimeout(() => !gone && options.events.onStateChange({ data }), 30);
-      Object.assign(player, {
-        videoId: options.videoId,
-        playVideo() { if (since === null) { since = Date.now(); say(STATE.playing); } },
-        pauseVideo() { if (since !== null) { base = now(); since = null; say(STATE.paused); } },
-        seekTo(seconds) { base = seconds; if (since !== null) since = Date.now(); },
-        getCurrentTime: now,
-        getDuration: () => 600,
-        setVolume(next) { volume = next; },
-        mute() { muted = true; },
-        unMute() { muted = false; },
-        setPlaybackRate() {},
-        getVideoData: () => ({ isLive: false }),
-        destroy() { gone = true; since = null; },
-        state: () => ({ time: now(), paused: since === null, volume, muted, gone }),
-      });
-      const frame = document.createElement('iframe');
-      frame.setAttribute('data-fake-youtube', options.videoId);
-      element.replaceWith(frame);
-      window.__yt.push(player);
-      setTimeout(() => !gone && options.events.onReady(), 50);
-    },
-  };
-  const ready = window.onYouTubeIframeAPIReady;
-  if (typeof ready === 'function') ready();
-})()`;
-
-/**
  * LUKE'S SERVER, stood in for: a page at the server's address that speaks the bridge's remote (app/lib/watch/jellyfin-player.ts)
  * over a plain player of the drive's own tone, so the room drives it as it drives Jellyfin.
  */
@@ -537,9 +498,7 @@ async function playersStep(browser, errors) {
   await context.addInitScript(SEED);
   await context.route(/supabase\.(co|in)|api\.debaser\.site/, (route) => route.abort());
   await serveMedia(context);
-  await context.route(/^https:\/\/www\.youtube\.com\/iframe_api/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_YT }));
-  await context.route(/^https:\/\/www\.youtube\.com\/oembed/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"title":"A YOUTUBE VIDEO","width":640,"height":360}' }));
-  await context.route(/^https:\/\/(i\.ytimg\.com|www\.youtube-nocookie\.com)\//, (route) => route.fulfill({ status: 404, body: '' }));
+  await standInForYouTube(context);
   await context.route(/^https:\/\/media\.debaser\.site\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: SERVER_PAGE }));
   try {
     const a = await context.newPage();
@@ -605,7 +564,7 @@ async function playersStep(browser, errors) {
     await waitFor('B\'s YouTube plays', () => youtube(b), (held) => !held.gone && !held.paused && held.time > 1, 20000);
     assert.equal((await youtube(b)).volume, 70, 'B\'s YouTube took the room\'s volume');
     // A press inside YouTube's own player on B (its play key does this to its player).
-    await b.evaluate(() => window.__yt[window.__yt.length - 1].pauseVideo());
+    await b.evaluate(() => window.__yt[window.__yt.length - 1].press.pause());
     await waitFor('A\'s YouTube pauses with B', () => youtube(a), (held) => held.paused, 8000);
     pass('a pause inside YouTube\'s own player on B paused YouTube on A');
     await pressRoomKey(a, 'Play');

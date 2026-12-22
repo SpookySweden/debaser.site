@@ -180,8 +180,10 @@ const google = (over = {}) => {
   const page = /from '\.\.\/lib\/web\/use-media-search'/.test(pageText) ? `${pageText}\n${fs.readFileSync('app/lib/web/use-media-search.ts', 'utf8')}` : pageText;
   // Updated on purpose 2026-11-14 (Luke: "the youtube homepage as header options"): YOUR YOUTUBE is a top-row key opening a
   // view of its own, which holds LINK, REFRESH, UNLINK and MORE; the key shows only with the switch on.
-  assert.match(page, /\{YOUTUBE_LINK_ON \? \(\n?\s*<button type="button" onClick=\{toggleHome\}/, 'the key shows only with the switch on');
-  assert.match(page, /\{home \? youtubeHome\(\) :/, '... and opens the YOUR YOUTUBE view');
+  // Updated on purpose 2026-12-19 (WATCH LATER shares toggleHome, SPEC-bring-your-history.md step 2): the page's own view is
+  // 'youtube' or 'later' now, so the key names YOUR YOUTUBE's view, and after WATCH LATER's branch any other view is YOUR YOUTUBE.
+  assert.match(page, /\{YOUTUBE_LINK_ON \? \(\n?\s*<button type="button" onClick=\{\(\) => toggleHome\('youtube'\)\}/, 'the key shows only with the switch on');
+  assert.match(page, /\{home === 'later' \? \([\s\S]{0,600}?\) : home \? youtubeHome\(\) :/, '... and opens the YOUR YOUTUBE view');
   // Updated on purpose 2026-11-15 (Luke: the IMPORT YOUTUBE HISTORY key beside LINK YOUTUBE): the view is its own component
   // now (WebYouTubeHome.tsx, drawn and held by Temp/check-youtube-home-render.cjs), handed whether anyone is signed in.
   assert.match(page, /<WebYouTubeHome\s+youtube=\{youtube\}\s+signedIn=\{user !== null\}/, '... which asks a visitor to log in first');

@@ -38,12 +38,28 @@ async function roomToAddTo(userId: string | null): Promise<{ roomId: string; inQ
   return { roomId: focus.roomId, inQueue: rights.addsTo === 'queue', position: nextQueuePosition(fresh.queue) };
 }
 
+export const OWN_ROOM_LIVE = 'YOUR ROOM IS LIVE, SO ITS QUEUE IS SHARED. NOTHING WAS ADDED: PRESS ADD TO ROOM TO PUT IT THERE.';
+
+/** Asked fresh at the press. A room that cannot be read is treated as shared: nothing is added on a guess. */
+async function refuseIfOwnRoomIsShared(): Promise<void> {
+  const { roomId } = ownRoomState();
+  if (roomId === null) return;
+  const read = await getWatchRepository()
+    .readRoom(roomId)
+    .catch(() => undefined);
+  if (read === undefined) throw new Error('YOUR ROOM COULD NOT BE CHECKED, SO NOTHING WAS ADDED. TRY AGAIN.');
+  if (read !== null && read.room.isPublic) throw new Error(OWN_ROOM_LIVE);
+}
+
 /**
  * Adds a thing to the end of the queue. `userId` is the signed-in account, or null for a visitor. Throws an Error whose
  * message is fit to show (a full queue, a kind that only plays in a live room).
  */
-export async function addToMyQueue(thing: QueueThing, userId: string | null): Promise<QueuedAs> {
-  const room = await roomToAddTo(userId).catch(() => null);
+export async function addToMyQueue(thing: QueueThing, userId: string | null, options?: { ownOnly?: boolean }): Promise<QueuedAs> {
+  // `ownOnly` (the PERSONAL SCREEN): what is on the personal bar reaches a room by ADD TO ROOM and no other key, so it goes to
+  // your own queue whatever room you are in, and not even there while your own room is open to others.
+  if (options?.ownOnly === true) await refuseIfOwnRoomIsShared();
+  const room = options?.ownOnly === true ? null : await roomToAddTo(userId).catch(() => null);
   if (room !== null && userId !== null) {
     const what = thing.link !== undefined ? { link: thing.link, ...(thing.webRef === undefined ? {} : { webRef: thing.webRef }) } : { mediaItemId: thing.mediaItemId };
     const entry = await getWatchRepository().addToQueue({ roomId: room.roomId, addedBy: userId, position: room.position, inQueue: room.inQueue, ...what });

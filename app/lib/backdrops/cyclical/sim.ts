@@ -21,6 +21,7 @@ import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
+import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
@@ -1318,6 +1319,7 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
   const since = env.still === true ? -1 : sincePulse(real);
   wave.run = waveRun(since);
   wave.strength = waveStrength(since);
+  setSparkle(state, env, real);
   const k = panesShown(state);
   if (k === 1) {
     renderPane(state, pixels, palette, env, pulse, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state)), true);
@@ -1770,6 +1772,7 @@ function heatAt(heat: Float32Array, x: number, y: number): number {
 export function renderNeighbours(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cam: Cam, skip: number): void {
   if (scaleAt(state.rails.f) < 1) return;
   colours(state, palette, env.ground ?? 0, cam.z);
+  setSparkle(state, env, CYCLICAL_CLOCK.now());
   drawMatter(state, pixels, env.w, env.h, viewAt(env.w, env.h, cam, spreadOf(state)), null, skip, cam.z);
 }
 
@@ -1794,6 +1797,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   crowd.n = 0;
   crowd.moving = pannedFast(pixels, false, s, ox, oy, 1);
   const edge = free ? 0 : -1;
+  const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
   for (let i = 0; i < cycle.matter.n; i += 1) {
     if (rails.matterIn[i] === 1 || i === skip) continue;
     let fx = rails.matterX[i] * s - ox;
@@ -1807,7 +1811,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
       y = fy | 0;
       if (x < 0 || x >= w || y < 0 || y >= h) continue;
     } else if ((fx > w + biggest && fx - ws < -biggest) || (fy > h + biggest && fy - hs < -biggest)) continue;
-    const colour = inkOf(state, i, heat);
+    const colour = inkOf(state, i, heat, 0, dwarfs);
     if (smudge === 0) pixels[y * w + x] = colour;
     else {
       const trait = traits.length > i ? traits[i] : TRAIT_PLAIN;
@@ -1825,15 +1829,26 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
 }
 
 /** A galaxy's ink: its colour by what it has left, its light by how hard it burns now (and how hard you stirred it). `older`
- * (UV1a): that many age steps on (`STAMP_LOOK.age` of the colour's steps each), as a stamp's core and swell are read. */
-function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older = 0): number {
+ * (UV1a): that many age steps on (`STAMP_LOOK.age` of the colour's steps each), as a stamp's core and swell are read. `dwarfs` (UV1b):
+ * the web's own drawing, where a dwarf sparkles or sits dim (dwarfs.ts); without them (a stamp, the sky inside a galaxy) the ink is steady. */
+function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older = 0, dwarfs: Dwarfs | null = null): number {
   const { rails } = state;
-  let burn = rails.friction[i];
-  if (heat !== null) burn += heatAt(heat, rails.matterX[i], rails.matterY[i]) * POKE.burn;
+  const stirred = heat === null ? 0 : heatAt(heat, rails.matterX[i], rails.matterY[i]);
+  const burn = rails.friction[i] + stirred * POKE.burn;
   const k = Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1));
   const m = Math.round(Math.min(1, Math.sqrt(burn * BURN_FULL)) * (BRIGHT_STEPS - 1));
   const aged = older === 0 ? k : Math.min(POTENTIAL_STEPS - 1, Math.max(0, k - older * STAMP_LOOK.age));
-  return state.matterLut[aged * BRIGHT_STEPS + m];
+  const lit = state.matterLut[aged * BRIGHT_STEPS + m];
+  if (dwarfs === null || dwarfs.is[i] === 0) return lit;
+  return dwarfInk(lit, dwarfs, i, rails.potential[i], Math.min(1, Math.sqrt(rails.friction[i] * BURN_FULL)), stirred, SPARKLE.moment, SPARKLE.calm);
+}
+/** UV1b: the frame's moment, and whether the sparkle is held still. */
+const SPARKLE = { moment: 0, calm: true };
+/** Held still under reduced motion and whenever time is not at its own pace (sped up, WATCH THE CYCLE, the glide back to NOW): a spell lasts seconds, so faster it is noise. */
+function setSparkle(state: CyclicalState, env: EngineEnv, real: number): void {
+  const { clock } = state.root.sandbox;
+  SPARKLE.moment = momentOf(state);
+  SPARKLE.calm = env.still === true || speedNow(clock, real) > 1 || gliding(clock, real);
 }
 
 /**
@@ -1944,6 +1959,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
   crowd.stood = -1;
   crowd.left = state.standIn?.left;
   placeDots(placed, state.cycle, state.rails, view, MARGIN);
+  const dwarfs = DWARFS.on ? dwarfsOf(state.cycle) : null;
   for (let n = 0; n < placed.n; n += 1) {
     const i = placed.dot[n];
     const zoom = placed.zoom[n];
@@ -1956,7 +1972,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
       continue;
     }
     const light = placed.light[n];
-    const ink = inkOf(state, i, heat);
+    const ink = inkOf(state, i, heat, 0, dwarfs);
     // (No brighter than its own colour goes: past that it would turn white.)
     const colour = light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
     if (zoom < ZOOM.smudgeFrom) {

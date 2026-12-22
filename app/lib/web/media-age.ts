@@ -5,6 +5,8 @@
 export function ageWords(publishedAt: string, now: number = Date.now()): string | null {
   const then = Date.parse(publishedAt);
   if (Number.isNaN(then)) return null;
+  // A date still to come (a scheduled stream, a premiere) has no age; a minute or so ahead is only a clock a little fast, and reads as now.
+  if (then - now > 60_000) return null;
   const minutes = Math.max(0, Math.floor((now - then) / 60000));
   if (minutes < 60) return `${Math.max(1, minutes)} min`;
   const hours = Math.floor(minutes / 60);

@@ -201,7 +201,9 @@ function loadSync() {
   // Retired switches: still carried (an account's saved value loads and saves untouched), read by nothing.
   // HIDE MADE went with R1130-62 (MADE rows are the ACTIVITY tab's).
   const retired = ['hideMade'];
-  assert.deepEqual([...Object.keys(owners), ...retired].sort(), Object.keys(SYNCED_KEYS).sort(), 'every synced setting has an owner here, or is retired');
+  // Saved and followed already, but nothing presses it yet (SPEC-visitor-operator.md, push 1 of 3; push 2 gives it its owner).
+  const waiting = ['mode'];
+  assert.deepEqual([...Object.keys(owners), ...retired, ...waiting].sort(), Object.keys(SYNCED_KEYS).sort(), 'every synced setting has an owner here, or is retired');
   for (const name of retired) {
     assert.ok(!fs.readFileSync(path.join(ROOT, 'app/components/ForumBoard.tsx'), 'utf8').includes(SYNCED_KEYS[name]), `${name}: retired, nothing reads it`);
   }

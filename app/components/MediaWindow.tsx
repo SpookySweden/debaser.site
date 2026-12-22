@@ -427,7 +427,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           aria-controls={MEDIA_WINDOW_YOURS_ID}
           className={yoursOpen ? PLATE_MAIN : PLATE}
           data-media-window-yours-key
-          {...explain('Yours: your queue, playlists, kept pages, history and your YouTube, each one press away.', 'The feed waits underneath as it was. Key: Esc shuts it.')}
+          {...explain('Yours: your queue, Watch Later, playlists, kept pages, history and your YouTube, each one press away.', 'The feed waits underneath as it was. Key: Esc shuts it.')}
         >
           YOURS
         </button>

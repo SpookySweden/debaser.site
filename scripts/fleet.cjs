@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+/*
+ * THE FLEET: sends test steps to GitHub's own computers (public repo: free, 20 at once, 4 processors and 16 GB each), so
+ * they never wait for SERVER or the gaming PC, and no game pauses them. One call, one answer: it waits by itself and prints
+ * only what matters, so the session that asked spends nothing while it waits.
+ *
+ *   node scripts/fleet.cjs <GROUP> -- "npm run typecheck" "npm run lint"            one job each, side by side
+ *   node scripts/fleet.cjs <GROUP> --checks all [--shards 12]                       every check, spread over 12 computers
+ *   node scripts/fleet.cjs <GROUP> --checks changed [--shards 4]                    the ones your change can affect
+ *   node scripts/fleet.cjs <GROUP> --checks check-a.cjs,check-b.cjs [--shards 4]    these checks
+ *   Both together in one call: --checks changed --shards 6 -- "npm run typecheck" "npm run lint" "npm run build"
+ *   Browser drives: --os windows -- "node Temp/run-mock-drive.cjs scripts/drive-x.cjs"  (Chrome is there; no graphics card)
+ *   options: --os windows | linux (linux)   --minutes 25   --also Temp/x.cjs,app/new.ts   --keep Temp/shots
+ *
+ * What goes: HEAD plus the changes to files git already tracks. A new file goes only when --also names it, because THE REPO
+ * AND ITS LOGS ARE PUBLIC. Never a key: .env* is refused, and so is a change that looks like one.
+ * What must stay at home: the database, the live site, .env, Luke's own programs, and a verdict on speed.
+ * Exit: 0 all passed, 1 something failed, 2 refused or not run.
+ */
+const { execFileSync, spawnSync } = require('node:child_process');
+const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { join, resolve, relative } = require('node:path');
+
+const args = process.argv.slice(2);
+const dash = args.indexOf('--');
+const flags = dash === -1 ? args : args.slice(0, dash);
+const commands = dash === -1 ? [] : args.slice(dash + 1);
+const opt = (name, fallback) => { const at = flags.indexOf(name); return at === -1 ? fallback : flags[at + 1]; };
+const group = String(flags[0] || '').replace(/[^\w-]/g, '');
+const refuse = (why) => { console.error(`fleet: NOT RUN: ${why}`); process.exit(2); };
+if (!group || group.startsWith('-')) refuse('say who is asking: node scripts/fleet.cjs <GROUP> -- "npm run typecheck"');
+
+const git = (list, extra = {}) => execFileSync('git', list, { encoding: 'utf8', maxBuffer: 1 << 28, ...extra }).trim();
+const ROOT = git(['rev-parse', '--show-toplevel']);
+process.chdir(ROOT);
+const REPO = git(['remote', 'get-url', 'origin']).replace(/^.*github\.com[:/]/, '').replace(/\.git$/, '');
+const os = opt('--os', 'linux') === 'windows' ? 'windows-latest' : 'ubuntu-latest';
+const minutes = Math.min(120, Number(opt('--minutes', 25)) || 25);
+const keep = opt('--keep', '');
+const also = String(opt('--also', '')).split(',').map((s) => s.trim()).filter(Boolean);
+
+/** Checks that were asked for but stay at home (scripts/fleet-home.json says why): named at the end, never counted as passed. */
+let atHome = [];
+
+/** The checks, spread so that each computer gets about the same seconds (times from earlier runs where we have them). */
+function shards(want, count) {
+  const all = [...new Set(git(['ls-files', 'Temp', 'scripts']).split('\n').map((p) => p.split('/')).filter((p) => p.length === 2 && /^check-.*\.cjs$/.test(p[1])).map((p) => p[1]))];
+  let asked = all;
+  if (want === 'changed') {
+    // The runner's own pick, asked here (it reads git and runs nothing), so that it can be spread out.
+    const said = spawnSync(process.execPath, ['scripts/run-checks.cjs', '--changed', '--jobs', '3', '--plan'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
+    const from = said.indexOf('alone, after the rest:');
+    asked = from === -1 ? [] : [...new Set(said.slice(from).match(/check-[\w-]+\.cjs/g) || [])];
+    console.log(`fleet: ${(said.match(/^.*checks can be affected\./m) || ['the runner named no checks'])[0]}`);
+  } else if (want !== 'all') asked = want.split(',').map((s) => s.trim()).filter(Boolean);
+  const home = JSON.parse(readFileSync(join(__dirname, 'fleet-home.json'), 'utf8'));
+  atHome = asked.filter((name) => home[name]);
+  const names = asked.filter((name) => !home[name]);
+  let times = {};
+  try { times = JSON.parse(readFileSync(join(__dirname, 'fleet-times.json'), 'utf8')); } catch { /* none yet: all weigh the same */ }
+  const bins = Array.from({ length: Math.min(count, names.length) }, () => ({ s: 0, names: [] }));
+  for (const name of names.sort((a, b) => (times[b] ?? 5) - (times[a] ?? 5))) {
+    const bin = bins.reduce((a, b) => (b.s < a.s ? b : a));
+    bin.s += times[name] ?? 5;
+    bin.names.push(name);
+  }
+  return bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, command: `npm run -s checks -- --jobs 3 --names ${bin.names.join(',')}` }));
+}
+
+const jobs = commands.map((command) => ({ name: command.slice(0, 90), command }));
+const wantChecks = opt('--checks', null);
+if (wantChecks) jobs.push(...shards(wantChecks, Math.max(1, Math.min(18, Number(opt('--shards', wantChecks === 'all' ? 12 : 4))))));
+const sayHome = () => { if (atHome.length) console.log(`fleet: NOT JUDGED HERE, run at home through heavy-step (${atHome.length}): ${atHome.join(',')}`); };
+if (jobs.length === 0 && wantChecks) { sayHome(); console.log('fleet: no check to send'); process.exit(0); }
+if (jobs.length === 0) refuse('no command after -- and no --checks');
+if (jobs.length > 60) refuse(`${jobs.length} jobs in one call: 60 at most`);
+const plan = jobs.map((job, i) => ({ id: `job-${i}`, os, minutes, keep, ...job }));
+
+// The commit that goes: HEAD, tracked changes, and the files --also names. Your own index and branch are not touched.
+const index = join(git(['rev-parse', '--absolute-git-dir']), `fleet-index-${process.pid}`);
+const env = { ...process.env, GIT_INDEX_FILE: index };
+const branch = `fleet/${group}-${Date.now().toString(36)}`;
+let sha;
+try {
+  git(['read-tree', 'HEAD'], { env });
+  git(['add', '-u'], { env });
+  for (const file of also) {
+    const rel = relative(ROOT, resolve(ROOT, file)).replace(/\\/g, '/');
+    if (rel.startsWith('..') || /(^|\/)\.env/.test(rel)) refuse(`${file} may not go to a public place`);
+    git(['add', '-f', '--', rel], { env });
+  }
+  const added = git(['diff', '--cached', '--unified=0', 'HEAD'], { env });
+  if (/^\+.*(sk-ant-|sk-or-v1-|-----BEGIN [A-Z ]*PRIVATE KEY|eyJhbGciOi[\w-]{20,}|SERVICE_ROLE_KEY\s*=\s*\S{20,}|POSTGRES_PASSWORD\s*=\s*\S{6,})/m.test(added)) refuse('a change looks like it holds a key');
+  if (git(['diff', '--cached', '--name-only', 'HEAD'], { env }).split('\n').some((p) => /(^|\/)\.env/.test(p))) refuse('a .env file changed: it stays at home');
+  const blob = git(['hash-object', '-w', '--stdin'], { env, input: JSON.stringify(plan) });
+  git(['update-index', '--add', '--cacheinfo', `100644,${blob},.github/fleet.json`], { env });
+  sha = git(['commit-tree', git(['write-tree'], { env }), '-p', 'HEAD', '-m', `fleet run for ${group} (throwaway)`]);
+} finally {
+  rmSync(index, { force: true });
+}
+const pushed = spawnSync('git', ['push', '-q', 'origin', `${sha}:refs/heads/${branch}`], { encoding: 'utf8' });
+if (pushed.status !== 0) refuse(`the push was refused: ${pushed.stderr.trim().slice(0, 400)}`);
+
+const api = (path, more = []) => { const r = spawnSync('gh', ['api', ...more, `repos/${REPO}/${path}`], { encoding: 'utf8', maxBuffer: 1 << 28 }); return r.status === 0 ? r.stdout : null; };
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const began = Date.now();
+console.log(`fleet: ${plan.length} job(s) on ${os} for ${group} (${git(['rev-parse', '--short', 'HEAD'])} + changes)`);
+let run = null;
+let list = [];
+const deadline = began + (minutes + 45) * 60000;
+while (Date.now() < deadline) {
+  sleep(run ? 12000 : 5000);
+  if (!run) {
+    const found = api(`actions/runs?branch=${encodeURIComponent(branch)}&per_page=1`);
+    run = found ? JSON.parse(found).workflow_runs?.[0] ?? null : null;
+    if (!run && Date.now() - began > 180000) break;
+    continue;
+  }
+  const now = api(`actions/runs/${run.id}/jobs?per_page=100`);
+  if (!now) continue;
+  list = JSON.parse(now).jobs;
+  if (list.length >= plan.length + 1 && list.every((job) => job.status === 'completed')) break;
+  if (list.some((job) => job.name === 'plan' && job.conclusion && job.conclusion !== 'success')) break;
+}
+spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${branch}`], { encoding: 'utf8' });
+if (!run) refuse('GitHub never started the run (see the Actions page)');
+
+const out = join(ROOT, 'Temp', 'fleet', branch.slice(6));
+mkdirSync(out, { recursive: true });
+const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000);
+const real = list.filter((job) => job.name !== 'plan');
+let bad = plan.length - real.length;
+for (const job of real) {
+  const text = (api(`actions/jobs/${job.id}/logs`, ['--allow-escape-sequences']) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '');
+  const file = join(out, `${job.name.replace(/[^\w-]+/g, '-').slice(0, 60)}.log`);
+  writeFileSync(file, text);
+  const ok = job.conclusion === 'success';
+  if (!ok) bad += 1;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${job.name} (${secs(job)} s${ok ? '' : `, ${job.conclusion}`})${ok ? '' : `  log: ${relative(ROOT, file).replace(/\\/g, '/')}`}`);
+  if (!ok) {
+    const at = text.lastIndexOf('##[error]Process completed');
+    const lines = text.slice(0, at === -1 ? undefined : at).trimEnd().split('\n');
+    const red = lines.filter((line) => /^(FAIL|RED|not ok|\s+FAIL)|error TS|✖ \d+ problem|checks passed|did not pass|failed:/i.test(line));
+    for (const line of (red.length ? red.slice(-25) : lines.slice(-15))) console.log(`     ${line.slice(0, 220)}`);
+  }
+}
+if (existsSync(out)) writeFileSync(join(out, 'run.json'), JSON.stringify({ url: run.html_url, sha, jobs: real.map((job) => ({ name: job.name, conclusion: job.conclusion, seconds: secs(job) })) }, null, 1));
+sayHome();
+console.log(`fleet: ${real.length - bad >= 0 ? plan.length - bad : 0} of ${plan.length} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
+process.exit(bad === 0 ? 0 : 1);
