@@ -22,6 +22,7 @@ const PLANTS = [
   ['the plumes left standing when their hole has drawn off', 'draw-behind.ts', ' * holeLight(jetsOf, grandRadius(jetsOf.r) * heartShare, gcam), away: holeAway(jetsOf, gcam) }', ' }', 5],
   ['the web\'s own galaxies left at their size', 'draw-behind.ts', 'farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));', 'farSky.list = web;', 2],
   ['the painted galaxies of a saved scene left at their size', 'draw-behind.ts', 'if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(),', 'if (along > 0 && web !== null) farSky.list = farDrawn(web,', 7],
+  ['a painted galaxy in the ink of the web\'s drawn before it', 'draw-behind.ts', ', ink: list[n].ink }', ' }', 7],
   ['plumes at their full length by a hole drawn far off', 'draw-behind.ts', ', away: holeAway(jetsOf, gcam) }', ' }', 8],
 ];
 if (process.argv.includes('--plants')) {
@@ -217,6 +218,13 @@ STATES.push(['in a galaxy put back from a saved scene', () => {
   const p = enter(26);
   atWorld(p);
   const kept = JSON.parse(JSON.stringify(D.sceneOut(p.st)));
+  // (What the last picture handed the galaxy's drawing: the web's own have the web's inks, the painted ones none.)
+  const F = L.of('starfieldplus/galaxy.ts');
+  const { drawGalaxy } = F;
+  let handed = [];
+  F.drawGalaxy = (...a) => { handed = (F.farSky.list ?? []).map((g) => g.ink); return drawGalaxy(...a); };
+  p.draw();
+  assert.ok(handed.length > 9 && handed.every((ink) => ink !== undefined), `the web's own first, each in its ink (${handed.length})`);
   p.st.sky = null; // (As a page newly opened has it.)
   D.sceneIn(p.st, kept, p.v, p.env);
   p.sky = p.st.galaxy;
@@ -224,6 +232,8 @@ STATES.push(['in a galaxy put back from a saved scene', () => {
   assert.ok(p.st.galaxy.visit?.planet >= 0, 'it is back at its world');
   assert.equal(D.skyShown(p.st), null, 'with no list of the web\'s galaxies');
   look(p, 'put back');
+  F.drawGalaxy = drawGalaxy;
+  assert.ok(handed.length === 9 && handed.every((ink) => ink === undefined), `a painted one wears no ink of the web's, drawn before it (${handed.filter((ink) => ink !== undefined).length} of ${handed.length} do)`);
   on(p, 76.2, 6);
   look(p, 'put back, after the turn');
 }], ['by a star near enough to see the hole: its plumes are drawn off as it is', () => {

@@ -340,6 +340,9 @@ function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Arr
     const [c, s] = [Math.cos(far.lean), Math.sin(far.lean)];
     const tint = far.ink !== undefined ? far.ink : colours.sky ? dye(palette, far.tone < 0.5 ? 'vellum' : far.tone < 0.8 ? 'light-blue' : 'salmon') : colours.set(far.tone);
     const core = overPage(black, dye(palette, 'white'), 0.75 * light);
+    // (A painted one, seen from outside a galaxy (`light` 0.4 at the far end): its haze goes down to the light the web's own are laid at there, `WEBSKY.light`
+    // 0.6. NATURAL's inks are paler than the free ones, and beside a small galaxy it read as the brighter of the two. In a galaxy, and in STARFIELDPLUS, `light` is 1.)
+    const pale = far.ink === undefined ? (1 + 2 * light) / 3 : 1;
     const x0 = Math.max(0, Math.floor(cx - long)), x1 = Math.min(w - 1, Math.ceil(cx + long));
     const y0 = Math.max(0, Math.floor(cy - long)), y1 = Math.min(h - 1, Math.ceil(cy + long));
     for (let y = y0; y <= y1; y += 1) {
@@ -355,7 +358,7 @@ function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Arr
           continue;
         }
         const k = (1 - Math.sqrt(q)) ** 1.5;
-        if (k * 1.3 * light > BAYER[(x & 3) + ((y & 3) << 2)]) pixels[i] = overPage(black, tint, 0.25 + 0.45 * k);
+        if (k * 1.3 * light > BAYER[(x & 3) + ((y & 3) << 2)]) pixels[i] = overPage(black, tint, (0.25 + 0.45 * k) * pale);
       }
     }
     // However small, the cell its middle falls in is core.

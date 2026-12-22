@@ -15,6 +15,8 @@ export const DWARFS = {
   spentBelow: 0.25,
   /** How much potential it takes to go out: its light over this much above `spentBelow`, its dimming over this much below. */
   goesOut: 0.05,
+  /** And how much it must have burnt since its first suns for its light to be whole: one that lights in a lit spell swells up too, and never blinks on. */
+  comesOn: 0.02,
   /** A lit spell is one slot long (ms); the slot's own luck says whether it is lit. */
   slotMs: 4000,
   /** How long the light takes to come up or go down at a slot's edge (ms): a slow swell, so the field never flickers. */
@@ -97,6 +99,6 @@ export function dwarfInk(ink: number, of: Dwarfs, dot: number, potential: number
   const base = bright > most ? shade(ink, most / bright) : ink;
   if (potential <= spentBelow) return shade(base, 1 - (1 - DWARFS.spentDim) * clamp((spentBelow - potential) / goesOut));
   if (calm) return base;
-  const light = litAt(of.seed[dot], of.phase[dot], burn, moment) * clamp((potential - spentBelow) / goesOut);
+  const light = litAt(of.seed[dot], of.phase[dot], burn, moment) * clamp((potential - spentBelow) / goesOut) * smooth((1 - potential) / DWARFS.comesOn);
   return light <= 0 ? base : mix(base, DWARFS.blueWhite, light * DWARFS.toward);
 }

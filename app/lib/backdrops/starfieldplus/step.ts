@@ -10,6 +10,7 @@ import { rollCamera, rollOf } from './portrait';
 import { stepMoments } from './moments';
 import { type Vec, placeOnOrbit } from './universe';
 import { DWARF, GONE, stepSandbox } from './powers';
+import { stepStorms } from './storms';
 import { endFlight, flyBack, leaveVisit } from './flights';
 import { outerStep } from './framing';
 import { holdStep } from './hands';
@@ -86,8 +87,14 @@ function easeNow(state: StarState): number {
  */
 export function stepStars(state: StarState, values: Values, env: EngineEnv): void {
   driveSeen(state);
+  // OMEGA, the same screen in dots of another size (AUTO's last step, or DOT SIZE turned): what is followed keeps its place on it. It is kept
+  // in cells, and eased, so the view swung round by 14 degrees and came slowly back.
+  const by = env.w / Math.max(1, state.w);
+  if (state.features.omega === true && by !== 1 && Math.abs(env.h / Math.max(1, state.h) / by - 1) < 0.02) for (const key of ['x', 'y', 'r'] as const) state.aim[key] *= by;
   state.w = env.w;
   state.h = env.h;
+  // (Motion off: one picture, so the ground it stands on is made for it, not over the frames after.)
+  if (state.features.terrain) state.terrain.whole = env.still === true;
   const real = (1 / 60) * num(values, 'time');
   // Near a planet's ground in OMEGA time runs slow (the orbits, the planets' turning and weather, what was thrown).
   const slow = state.features.omega ? easeNow(state) : 1;
@@ -103,10 +110,14 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   // Unset, it keeps up with `t` (unread), so a rate set later goes on from where the orbits are, not from 0.
   state.simT = rate === undefined ? state.t : state.simT + simStep;
   const sandboxStep = rate === undefined ? dt : Math.max(-SANDBOX_MOST_STEP, Math.min(SANDBOX_MOST_STEP, simStep));
+  // (The air keeps the sim's rate too, the ground's slowing left out: paused, a flash stands as it is.)
+  if (rate !== undefined) state.heldAir += asked - (state.airRate === undefined ? sandboxStep / slow : ((values.backwards === true ? -1 : 1) * state.airRate) / 60);
   state.clock += 1 / 60;
-  state.heldClock += (1 - slow) / 60;
+  // (OMEGA's turning and weather keep TIME's pace, and go back with BACKWARDS, R1205-19; STARFIELDPLUS's never did.)
+  state.heldClock += state.features.omega ? 1 / 60 - sandboxStep : (1 - slow) / 60;
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
   if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, worldClock(state), state.features.omega ? STEPS_A_FRAME_OMEGA : undefined);
+  if (state.features.omega) stepStorms(state.storms, state.weather, state.visit, worldClock(state), state.systems);
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   syncRuler(state);
   state.lastCamera.x = state.camera.x;
@@ -139,6 +150,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     // DRIFT: up to 30 units a second along the loop; a warp jump is ten times that at its height.
     const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper)) * (1 + DRIFT_SWELL * state.swell);
     state.velocity = speed;
+    if (env.still === true && state.features.omega) state.back = 0;
     state.along += (speed * real) / (LOOP * state.span);
     state.gaze += (num(values, 'spin') / 100) * 0.25 * real;
     placeCamera(state);
