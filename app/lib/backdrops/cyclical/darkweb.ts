@@ -218,10 +218,10 @@ function* makeLayer({ next: out, alone, dots, re, im }: Kept, notch: number): Ge
   // (One layer is gone from to the next, and in fast time the next is some way ahead: so a little wider than the clay itself.)
   if (SIGNS.clay && notch >= CLAY.from * NOTCHES - 2 && notch <= CLAY.gone * NOTCHES + LEADS + 1) {
     yield* shapeLayer(out);
+    yield;
   }
   // (Nothing of the turned light is drawn: `tx`, `ty` would be two transforms for nobody.)
   if (!SIGNS.bent) return;
-  yield;
   // How light is turned: the slope of the pull's own depth, whose curve is twice the thickness (the thin lens of the textbooks).
   fft2(re, im, GW, GH);
   yield;
