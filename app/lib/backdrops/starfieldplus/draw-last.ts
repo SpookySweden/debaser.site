@@ -3,7 +3,7 @@ import { dye, mix } from '../engine';
 import { bloomDraw, bloomKeep, bloomKeepNone } from './bloom';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
-import { drawGlow, skyHour } from './nightsky';
+import { drawGlow, glowInk, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen } from './zoomfx';
 import { stepGovernor } from './skydial';
@@ -66,7 +66,7 @@ export function drawLast(f: DrawBodies): void {
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
   if (farNow.along > 0) {
     const hour = skyHour(farSky.hour);
-    drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * farNow.along);
+    drawGlow(pixels, w, h, farGround, glowInk(hour, dye(palette, 'tangerine'), dye(palette, 'deep-red'), dye(palette, 'light-red')), hour.glow * farNow.along);
   }
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
