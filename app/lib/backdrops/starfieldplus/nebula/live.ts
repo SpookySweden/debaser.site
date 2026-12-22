@@ -66,7 +66,7 @@ const OUT = { fine: 1.4, round: 4, rough: 9 };
 /** Asked and not answered, at the most, of what can't wait: one being looked at, one to go on with. */
 const ASKED = 2;
 /** What can wait (a finer one, the next tick) waits so many times as long as the last look took: a small machine draws its own pictures more slowly while its helper is at work, so the helper rests more than it works. */
-const REST = 1.6;
+const REST = 3;
 /** A need from here on can't wait. */
 const AT_ONCE = 40;
 /** While the sky moves by less than so many cells a picture, its rows are gone over in so many turns. */

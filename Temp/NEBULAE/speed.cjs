@@ -24,7 +24,7 @@ if (one === null) {
     const med = (v) => [...v].sort((a, b) => a - b)[v.length >> 1] ?? NaN;
     const col = (k) => ['old', 'new', 'again'].map((q) => med(got[q].map((g) => g[k])).toFixed(1)).join(' | ');
     console.log(`| ${place} | ${col('mid')} | ${col('slow')} | ${col('worst')} | ${['old', 'new', 'again'].map((q) => med(got[q].map((g) => g.over))).join(' ')} of ${got.old[0]?.n} |`);
-    console.log(`  (rounds, middle: old ${got.old.map((g) => g.mid.toFixed(2)).join(' ')} | new ${got.new.map((g) => g.mid.toFixed(2)).join(' ')} | control ${got.again.map((g) => g.mid.toFixed(2)).join(' ')}; new: ours alone ${got.new.map((g) => g.ours).join(' ')}; while the helper works (pictures, middle) ${got.new.map((g) => g.whileItWorks.join(' of ')).join(', ')}; rests ${got.new.map((g) => g.whileItRests.join(' of ')).join(', ')}; ${JSON.stringify(got.new[0]?.seen)})`);
+    console.log(`  (rounds, middle: old ${got.old.map((g) => g.mid.toFixed(2)).join(' ')} | new ${got.new.map((g) => g.mid.toFixed(2)).join(' ')} | control ${got.again.map((g) => g.mid.toFixed(2)).join(' ')}; new: ours alone ${got.new.map((g) => g.ours).join(' ')}, at the worst ${got.new.map((g) => g.oursWorst).join(' ')}; while the helper works (pictures, middle) ${got.new.map((g) => g.whileItWorks.join(' of ')).join(', ')}; rests ${got.new.map((g) => g.whileItRests.join(' of ')).join(', ')}; ${JSON.stringify(got.new[0]?.seen)})`);
   }
 } else (async () => {
   const { home, clouds, lookAt, thread, ROOT } = require('./fly.cjs');
@@ -67,6 +67,6 @@ if (one === null) {
   const s = [...took].sort((a, b) => a - b);
   const middle = (v) => Number(([...v].sort((a, b) => a - b)[v.length >> 1] ?? 0).toFixed(2));
   if (process.argv.includes('--say')) console.log(told.slice(-14).map(([a, b]) => `${a}: ${b.toFixed(0)} ms`).join('\n'));
-  console.log(JSON.stringify({ ours: middle(ours), whileItWorks: [busy.length, middle(busy)], whileItRests: [idle.length, middle(idle)], mid: s[s.length >> 1], slow: s[Math.floor(s.length * 0.95)], worst: s[s.length - 1], over: s.filter((q) => q > 16.7).length, n: s.length, seen: Y.NEBULAE_SEEN }));
+  console.log(JSON.stringify({ ours: middle(ours), oursWorst: Number(Math.max(...ours).toFixed(2)), whileItWorks: [busy.length, middle(busy)], whileItRests: [idle.length, middle(idle)], mid: s[s.length >> 1], slow: s[Math.floor(s.length * 0.95)], worst: s[s.length - 1], over: s.filter((q) => q > 16.7).length, n: s.length, seen: Y.NEBULAE_SEEN }));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
