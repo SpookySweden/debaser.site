@@ -11,6 +11,7 @@ import { skySoundMeters, spaceSoundMeters } from './draw-dust';
 import { drawGas } from './draw-gas';
 import { listHoles } from './draw-holes';
 import { drawBracket, drawLast } from './draw-last';
+import { drawSparkle } from './draw-sparkle';
 import { openFrame, openSystems } from './draw-open';
 import { drawSystems } from './draw-systems';
 import { pressSky } from './hands-picks';
@@ -76,6 +77,8 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   const holed = { ...behind, ...listHoles(behind) };
   const ready = { ...holed, ...openSystems(holed) };
   const gassed = { ...ready, ...drawGas(ready) };
+  // (Light, and marked as such: none of it in WEIGHT.)
+  if (SEEING.layer !== 'weight') drawSparkle(gassed);
   const listed = { ...gassed, ...drawSystems(gassed) };
   const all = { ...listed, ...addBodies(listed) };
   // FOUR WAYS OF SEEING: WEIGHT has no light in it: a chart of what weighs, from the places just listed.

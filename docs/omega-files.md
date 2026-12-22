@@ -19,6 +19,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `on-page.ts` | nothing: the page behind the sky, and the one rule that no light is drawn darker than it (`overPage`, `laidOn`; `PAGE` is told by `draw-open.ts`) | |
 | `nightsky.ts` | how dark the empty sky is by the universe's hour, the field of faint stars, the small far galaxies | galaxies reddening, then turning blue (R1222-08); DARK WEB's bending |
 | `draw-gas.ts` | clouds, wisps, novas in the gas, the heart's veils, an unlit galaxy's gas | the burst and the blow-out of a collision (GL9) |
+| `draw-sparkle.ts` | THE SPARKLE: soft blue points where suns are being made, rare white pricks (which, where and when: `cyclical/sparkle.ts`, from THE BOOK, `cyclical/book.ts`; joined to a galaxy by `cyclical/sparkle-hookup.ts`; off: `SPARKLE.on`) | the crowds in glowing clouds are here too, so SUNS LIVE AND DIE need not draw them |
 | `draw-systems.ts` | the suns: far cell, spark, glare, halo, the streaks of a jump | the CHOSEN sun and its rivals (RT4); the galaxy's LINES (`lanes.ts`) after its loop |
 | `draw-worlds.ts` | nothing itself: one open system's worlds, listed | the ring at a system's edge (RT5) |
 | `draw-orbits.ts` | the dotted orbits and the moons' rails | the CHOSEN world's orbit, its rivals' at 0.6 (RT4) |
@@ -60,7 +61,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `passage.ts` | one layer passing into the next, dot by dot, in 0.7 s |
 | `switch.ts` | what each layer is called, its line, its tip, which comes next: the corner's words, the V key and SEEN IN in the settings read it |
 | `weigh.ts` | WEIGHT inside a galaxy: its halo and disc, a sun and its worlds, as a chart of steps with dotted edges |
-| `weigh-web.ts` | WEIGHT on the web: the map of its hidden sheet, laid 2 ms a picture and kept (`../cyclical/darksheet.ts` works out how thick the sheet is) |
+| `weigh-web.ts` | WEIGHT on the web: the map of its hidden sheet, laid 2 ms a picture and kept (`../cyclical/darksheet.ts` works out how strongly each place shows: `LEADS`), with the solid dark matter's shape in it in the dark ages (`BODY`; `../cyclical/darkweb.ts`) |
 | `seen-in.ts` | which one is on: the reader's own choice, in this browser only, never one of OMEGA's settings (`store.ts` lays it over them) |
 
 A file that makes a thing never asks which layer is on: it fills the description in. The layer is set for one picture of OMEGA's (`cyclical/dive.ts`) and off again after it. What is kept between pictures and holds a colour must know the layer it was made in: `around.ts`, `cyclical/sim.ts`, `darkmatter.ts` (its inks, and the far light kept at rest), `darkweb.ts`, `nebulae.ts`, `draw-gas.ts`.
