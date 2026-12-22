@@ -16,7 +16,7 @@ const { spawn } = require('node:child_process');
 const { load } = require('./red-glow/kit.cjs');
 const DIVE = 'cyclical/dive.ts';
 const PLANTS = {
-  'the web not stepped after the turn': [DIVE, '  if (whole) cyclicalEngine.step(cosmos, values, {', '  if (whole && cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset).n === cosmos.n) cyclicalEngine.step(cosmos, values, {'],
+  'the web not stepped after the turn': [DIVE, '  if (whole && !gone) cyclicalEngine.step(cosmos, values, {', '  if (whole && cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset).n === cosmos.n) cyclicalEngine.step(cosmos, values, {'],
   'the camera left where it was': [DIVE, '    overHole(state, life, gone);\n', ''],
   'over the hole at minute 52 too': [DIVE, "const h = why !== 'hole' || life === null ? -1 :", "const h = why === 'turned' || life === null ? -1 :"],
   'a stand left from POINT B': [DIVE, '    state.stand = null;\n    state.dark', "    state.stand = gone === 'end' && galaxy !== null && state.phase ? { galaxy, dot: state.dot, seed: state.seed, place: state.phase.place, age: state.phase.age, own: values, laid: values, steps: 9, ready: 10 } : null;\n    state.dark"],
@@ -30,11 +30,12 @@ const PLANTS = {
   'out at a stroke, no dark': ['cyclical/way-out.ts', 'fade: 120,', 'fade: 1,'],
   'no dark held': ['cyclical/way-out.ts', 'hold: 120,', 'hold: 0,'],
   'the old galaxy fades out in the new cycle': [DIVE, "state.dark = why === 'end' || why === 'turned' ? 1 :", 'state.dark ='],
-  'its suns go out at a stroke as it is taken': [DIVE, '  if (goneNow(state, values) !== null) return;\n', ''],
+  'its suns go out at a stroke as it is taken': [DIVE, '  if (gone) return;\n', ''],
+  'what falls in with it goes at a stroke': [DIVE, 'if (whole && !gone) cyclicalEngine', 'if (whole) cyclicalEngine'],
   'a saved scene opens in a galaxy that is gone': [DIVE, 'const gone = dot >= 0 || saved.place !== null ? whyGone(', 'const gone = false ? whyGone('],
   'the hole says nothing': ['cyclical/way-out.ts', "return kind === undefined ? ''", "return true ? ''"],
   'motion off nobody is put out': [DIVE, "if (env.still === true && state.rung === 'galaxy' && goneNow(state, values) !== null) {", "if (false) {"],
-  'a door into HOME once it is gone': [DIVE, '  if (goneAt(lifeOf(cosmos, dot), { n: cosmos.n, f: cosmos.rails.f })) return;\n', ''],
+  'a way into a galaxy that is gone': [DIVE, '  if (goneAt(lifeOf(cosmos, dot), cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset))) return;\n', ''],
   'a knob moved lays the end over the picture': [DIVE, 'if (!state.dark && (phase.own', 'if ((phase.own'],
   'the new web seen off to one side': [DIVE, 'root.camTo = h < 0 ? openCam(spreadAt(rails.f)) :', 'root.camTo = h < 0 ? { ...root.camTo, z: 1 } :'],
 };
@@ -159,8 +160,9 @@ const whole = (state) => { const c = state.cosmos.root.cam; const z = 1 / at('cy
   D.dive(state, dot, values, env);
   for (let k = 0; k < 300 && state.rung !== 'galaxy'; k += 1) step(state);
   step(state, 100);
-  now = moment(N, taken) - 50;
-  step(state, 1);
+  // (Two seconds of it: the web round it is brought to now once a second.)
+  now = moment(N, taken) - 2050;
+  step(state, 122);
   const was = draw(state);
   step(state, 40);
   ok(state.rung === 'galaxy' && state.dark > 0.2, 'going dark');
@@ -176,6 +178,15 @@ const whole = (state) => { const c = state.cosmos.root.cam; const z = 1 / at('cy
   is = Math.abs(is / was - 1) < 0.15 && own === values ? draw(state) : -is;
   state.dark = dark;
   ok(Math.abs(is / was - 1) < 0.15, `under the dark it is as it was (${was.toFixed(0)}, then ${is.toFixed(0)})`);
+}
+/* One a hole has taken is not gone into. */
+{
+  now = moment(N, taken + 0.01);
+  const state = E.init(env, values);
+  step(state);
+  D.dive(state, dot, values, env);
+  step(state, 30);
+  ok(state.rung === 'cosmos' && !state.dark, 'no way into a galaxy that is gone, not in and out again');
 }
 /* 2 and 3. POINT B, and the turn, come upon at a stroke. */
 for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the next cycle', N + 1, 0.066], ['in the next cycle at half past', N + 1, 0.5]]) {
@@ -315,16 +326,5 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
     D.climb(state, values, env);
     ok(state.dot === own && !state.dark, 'and is left at its own');
   }
-  // Once it is gone, no door of it opens.
-  if (late !== undefined) {
-    now = moment(N, cycle.swallow[own] + 0.002);
-    const state = E.init(env, values);
-    step(state);
-    ok(state.cosmos.rails.matterIn[late] !== 1, 'another of its dots is still on the web');
-    D.dive(state, late, values, env);
-    step(state, 200);
-    ok(state.rung === 'cosmos' && !state.dark, 'and leads nowhere, not into HOME and out again');
-  }
-  ok(soon !== undefined || late !== undefined, 'HOME has another door');
 }
 console.log(`OUT BEFORE THE END: ${claims} claims`);

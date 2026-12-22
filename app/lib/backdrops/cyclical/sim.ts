@@ -3,6 +3,7 @@ import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
+import { ROLL_PACE } from '../starfieldplus/zoomfx';
 import { nearWords, placeWords } from './readout';
 import { PULL_FROM, surroundingsOf } from './surroundings';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
@@ -19,7 +20,7 @@ import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
-import { advance, CYCLICAL_SEED, H, hash, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
@@ -1518,7 +1519,7 @@ export function traitsOf(cycle: Cycle): Uint16Array {
       continue;
     }
     const kind = places.kind[patch];
-    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, i) & 7) << 8);
+    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, patch) & 7) << 8);
   }
   TRAITS.set(cycle, out);
   return out;
@@ -2386,7 +2387,9 @@ function easeCam(root: Root): void {
     root.cam = { ...t };
     return;
   }
-  const z = Math.exp(lz + (lt - lz) * ease);
+  // (In OMEGA, `ease` set, no faster than a galaxy at its far end: the hand-over keeps its pace.)
+  const most = root.ease === undefined ? Infinity : ROLL_PACE;
+  const z = Math.exp(lz + Math.max(-most, Math.min(most, (lt - lz) * ease)));
   // Zoomed about a place, that place stays on its cell all the way there, not only at the end.
   const k = Math.abs(lt - lz) < 1e-3 ? ease : (t.z * (z - c.z)) / (z * (t.z - c.z));
   root.cam = { x: fold(c.x + dx * k, W), y: fold(c.y + dy * k, H), z, lift: c.lift };
@@ -2589,7 +2592,8 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
     if (root.sandbox.on) for (const point of env.trail ?? []) stir(root, v, point.x, point.y, real);
     stir(root, v, p.x, p.y, real);
   }
-  easeCam(root);
+  if (env.still === true) [root.cam, root.lag] = [{ ...root.camTo }, 0]; // (Motion off: no gliding there.)
+  else easeCam(root);
   if (root.pokes.length > 0 || root.heated) heatUp(root, real);
 }
 
@@ -2896,7 +2900,7 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const second = secondLine(skeletonFor(KIND_IDS[places.kind[patch]], seed, home), state.rails.potential[dot], visitedSeeds().has(seed));
   // GL2b: its meeting and its taking (HOME's taking alone: its meeting is by decree, GALAXY-LIFE 13.1).
   const own = lifeDotOf(state, dot);
-  const great = greatLine(state, patchIndexOf(q.qx[own], q.qy[own]), home);
+  const great = greatLine(state, lifePatchOf(patchIndexOf(q.qx[own], q.qy[own])), home);
   return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot)}\n${second}${near === null ? '' : `\n${near}`}${great === null ? '' : `\n${great}`}`;
 }
 

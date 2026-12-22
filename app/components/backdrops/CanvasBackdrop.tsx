@@ -13,7 +13,7 @@ import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
 import { makeRoller } from '../../lib/backdrops/wheel';
-import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
+import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, setPictureAt, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { notePageError } from '../../lib/ops/page-errors';
 import { subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
@@ -29,7 +29,7 @@ import { backdropState, subscribeToBackdrop, type BackdropState } from '../../li
  *
  * Drawn in the browser only, fixed under everything like the aquarium (`.aquarium` in globals.css lays the black down before
  * the first paint), and only while its background is the chosen one. Under `prefers-reduced-motion` it shows one settled frame
- * and runs no loop. In a hidden tab, and while the site window fills the screen, the loop rests.
+ * and runs no loop (OMEGA can still be travelled: the wheel, a click and the keys each bring one settled frame of where they lead). In a hidden tab, and while the site window fills the screen, the loop rests.
  *
  * It draws from `drawnValues`: the reader's settings with the site theme laid over them while the background's `[ THEME ]` is on
  * (`../../lib/backdrops/theme.ts`), which also repaints the dyes in the theme's colours and tints the empty ground toward its desk.
@@ -191,6 +191,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let pixels = new Uint32Array(0);
     /** Held down on the bare background: what pouring and stirring ask for. */
     let held = false;
+    // OMEGA with motion off is travelled by still pictures, one after another, with no flight between (SMOOTH ROLLS, 2026-12-22).
+    const stills = still && engine.id === 'cyclical';
     // STARFIELD's PRESS A STAR measures in screen pixels: it is given the grid as it is built, not a swaying GRID's value of
     // the moment. And told when it is on a stage, where two quick presses already mean "leave fullscreen".
     const sized = () => (engine.id === 'starfield' && (stage || values.cell !== cell) ? { ...values, cell, stage } : values);
@@ -266,7 +268,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       }
       element.width = w;
       element.height = h;
-      if (state === null || still || engine.keeps !== true) state = engine.init(env, values);
+      if (state === null || (still && !stills) || engine.keeps !== true) state = engine.init(env, values);
       image = (context as CanvasRenderingContext2D).createImageData(w, h);
       pixels = new Uint32Array(image.data.buffer);
     };
@@ -278,6 +280,34 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       // The empty background in the theme's ground rather than the black behind.
       if (ground !== 0) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = ground;
       context.putImageData(image, 0, 0);
+    };
+    /** Told to the page after a picture drawn here: the EDIT card and the scene, when there is something new. */
+    const report = () => {
+      if (state === null) return;
+      const card = engine.card?.(state, sized(), env);
+      if (card !== undefined) setBackdropCard(card);
+      const scene = engine.scene?.(state);
+      if (scene !== undefined) tellBackdropScene(scene);
+    };
+    /** The world let settle out of sight, and one picture of it; OMEGA's own words are of that picture's moment. */
+    const settle = () => {
+      if (stills) env.solids = readSolids(cell, env.w, env.h, stage);
+      for (let n = 0; n < engine.stillSteps && state !== null; n += 1) engine.step(state, values, env);
+      paint();
+      // The page is told its readings, and its moment for the words. (Not by a stage's copy: the page has its own.)
+      if (!stills || state === null || stage) return;
+      report();
+      setBackdropMeters(engine.meters?.(state, values, env) ?? []);
+      setPictureAt(Date.now());
+    };
+    /** One still picture for all that is asked before the next one is drawn (a flick of the wheel is many rolls). */
+    let asked = 0;
+    const repeats = new Map<string, string>();
+    const settleSoon = () => {
+      if (asked === 0) asked = requestAnimationFrame(() => {
+        asked = 0;
+        settle();
+      });
     };
     build();
 
@@ -320,7 +350,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (state === null) return;
       const was = still && (action === 'survey' || BLOCK_FADES.has(action)) && context !== null ? pictureOf(element) : null;
       engine.action?.(state, action, values, env);
-      if (still) paint();
+      // (The home and SANDBOX's clock are told again on a timer: a new picture only when they say something new.)
+      const again = /^(home-pick|sandbox) /.test(action) && repeats.get(action.split(' ')[0]) === action;
+      if (stills) repeats.set(action.split(' ')[0], action);
+      if (still && !stills) paint();
+      else if (stills && !again) settleSoon();
       if (was !== null) fadeOut(was, element);
     };
     const stopActions = onBackdropAction(engine.id, act);
@@ -341,6 +375,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       const overMark = onMark(event.target);
       if ((!overMark && !onBare(event.target)) || event.deltaY === 0) return;
       const notches = engine.id === 'cyclical' ? roller(event.deltaY, event.deltaMode, event.timeStamp) : Math.sign(event.deltaY);
+      if (stills) env.pointer = { x: event.clientX / cell, y: event.clientY / cell, down: false };
       for (let n = Math.abs(notches); n > 0; n -= 1) act(notches < 0 ? 'wheel-in' : 'wheel-out');
       unlabel();
     };
@@ -375,13 +410,35 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
 
     if (still) {
-      // WHOLE's key works with motion off too (the camera's others would need motion).
-      window.addEventListener('keydown', wholeKey);
-      // Motion off: the world is let settle out of sight, and one frame of it is shown.
-      const settle = () => {
-        for (let n = 0; n < engine.stillSteps && state !== null; n += 1) engine.step(state, values, env);
-        paint();
+      // Motion off: one settled frame. In OMEGA the wheel, a click and the keys bring the next; elsewhere they would need motion.
+      const pressStill = (event: PointerEvent) => {
+        if (event.button !== 0 || !onBare(event.target) || state === null) return;
+        env.pointer = { x: event.clientX / cell, y: event.clientY / cell, down: true };
+        press(event);
+        engine.step(state, values, env);
       };
+      const releaseStill = (event: PointerEvent) => {
+        if (!held || state === null) return;
+        release();
+        // Moved first, still held (a drag), then let go: at once, for how long a press lasted tells a click from a hold.
+        const at = { x: event.clientX / cell, y: event.clientY / cell };
+        env.pointer = { ...at, down: true };
+        engine.step(state, values, env);
+        env.pointer = { ...at, down: false };
+        engine.step(state, values, env);
+        settleSoon();
+      };
+      const cancelStill = () => {
+        release();
+        if (env.pointer !== null) env.pointer.down = false;
+      };
+      if (stills) {
+        window.addEventListener('wheel', wheelOver, { passive: true });
+        window.addEventListener('keydown', keyDown);
+        document.addEventListener('pointerdown', pressStill);
+        window.addEventListener('pointerup', releaseStill);
+        window.addEventListener('pointercancel', cancelStill);
+      }
       settle();
       // A changed knob, or a new window size, makes a new still frame - a moment after the last change, so a slider being dragged
       // or a window being resized is settled once, not at every pixel.
@@ -417,8 +474,19 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         stopTheme();
         stopHidden();
         window.removeEventListener('resize', again);
-        window.removeEventListener('keydown', wholeKey);
+        window.removeEventListener('wheel', wheelOver);
+        window.removeEventListener('keydown', keyDown);
+        document.removeEventListener('pointerdown', pressStill);
+        window.removeEventListener('pointerup', releaseStill);
+        window.removeEventListener('pointercancel', cancelStill);
+        document.removeEventListener('selectstart', noSelect);
         stopActions();
+        if (!stills) return;
+        cancelAnimationFrame(asked);
+        if (stage) return;
+        setPictureAt(null);
+        setBackdropMeters([]);
+        setBackdropCard(null);
       };
     }
 
@@ -559,17 +627,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         env.trail = undefined;
       }
       paint();
-      if (state !== null && engine.card !== undefined) {
-        const card = engine.card(state, sized(), env);
-        if (card !== undefined) setBackdropCard(card);
-      }
+      report();
       if (state !== null && engine.marks !== undefined) {
         const marks = engine.marks(state, sized(), env);
         if (marks !== undefined) setBackdropMarks(marks, cell);
-      }
-      if (state !== null && engine.scene !== undefined) {
-        const scene = engine.scene(state);
-        if (scene !== undefined) tellBackdropScene(scene);
       }
       stepped += steps;
       if (time - reported >= 500 && state !== null) {

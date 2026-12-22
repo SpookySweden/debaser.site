@@ -28,13 +28,14 @@ const PLANTS = {
   'HOME has no stream': ['cyclical/sim.ts', 'pixel(255, 250, 235));', 'pixel(255, 250, 235), (i) => i === homeDotOf(cycle));'],
   'the blue waits for a hover': ['cyclical/sim.ts', '  setBlue(state.cycle);\n  greatAhead(state.cycle);', '  setBlue(state.cycle);'],
   'with motion off the blue is never worked out': ['cyclical/sim.ts', '  setBlue(state.cycle);\n  greatAhead(state.cycle);', '  setBlue(state.cycle);\n  if (env.still !== true) greatAhead(state.cycle);'],
-  'HOME as old as the dot you came in by': ['cyclical/sim.ts', '=== HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== HOME_SEED ? dot : dot;'],
-  'the hover goes by the dot pointed at': ['cyclical/sim.ts', 'fateAt(cycle, lifeDotOf(state, dot), newFate())', 'fateAt(cycle, dot, newFate())'],
+  // (Since ONE LIFE all of HOME's patches live one life in `rails.ts`, whichever dot is asked: broken there.)
+  'HOME as old as the dot you came in by': [['cyclical/sim.ts', '=== HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== HOME_SEED ? dot : dot;'], ['cyclical/rails.ts', 'for (const i of HOME_LIFE) for', 'for (const i of [] as number[]) for']],
+  'the hover goes by the dot pointed at': [['cyclical/sim.ts', 'fateAt(cycle, lifeDotOf(state, dot), newFate())', 'fateAt(cycle, dot, newFate())'], ['cyclical/rails.ts', 'for (const i of HOME_LIFE) for', 'for (const i of [] as number[]) for']],
   'only a last meeting has its burst': ['cyclical/last-blue.ts', '  found.sort(', '  for (let k = found.length - 1, seen = new Set<number>(); k >= 0; k -= 1) if (seen.has(found[k].dot)) found.splice(k, 1); else seen.add(found[k].dot);\n  found.sort('],
   'every universe flashes with the first': ['cyclical/sim.ts', 'if (SPARKLE.of !== state.cycle) setBlue(state.cycle);', ''],
   'the far stars never reach the red glow': ['cyclical/structure.ts', 'age / RED_AGE', 'age'],
   'a held galaxy outlives its cycle': ['cyclical/dive.ts', 'if (state.stand && !dotHeld(', 'if (state.stand && false && !dotHeld('],
-  'the blue asks nothing of the gas': ['cyclical/last-blue.ts', 'Math.sqrt(Math.max(gasOf(pair[0], m.start), gasOf(pair[1], m.start)) / LAST_BLUE.full)', '1'],
+  'the blue asks nothing of the gas': ['cyclical/last-blue.ts', 'Math.sqrt(Math.max(gasOf(m.i, m.start), gasOf(m.j, m.start)) / LAST_BLUE.full)', '1'],
   'every hole grows at every step': ['starfieldplus/new-stars.ts', '(giant || a <= 0 || a >= 1 ? a :', '(true ? a :'],
 };
 const names = Object.keys(PLANTS);
@@ -173,7 +174,8 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
         if (cosmos.rails.matterIn[own] === 1 && cosmos.rails.matterIn[i] !== 1) gone += 1;
       }
     }
-    ok(doors.length > 1 && gone > 0 && apart === 0, `the web's ${doors.length} dots of HOME hold one HOME, of one age and one end (${apart} differ; ${gone} looked at once its own was taken)`);
+    // (`gone`: its own taken and another not. None: one life, one end.)
+    ok(doors.length > 1 && gone === 0 && apart === 0, `the web's ${doors.length} dots of HOME hold one HOME, of one age and one end (${apart} differ; ${gone} still there once its own was taken)`);
     ok(said === 0, `and the pointer says the same of each (${said} do not)`);
   }
   // HOME's stream: the last minute and a half before its hole has it. (Drawn in the older look, where galaxies are taken in streams.)

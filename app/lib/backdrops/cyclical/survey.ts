@@ -332,7 +332,8 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     settleAt(survey, cosmos);
     return;
   }
-  survey.at += 1;
+  // (Motion off: no way there, only the place.)
+  survey.at = env.still === true ? survey.steps : survey.at + 1;
   if (survey.at >= survey.steps) {
     if (survey.mode === 'out') {
       settle(survey, cosmos);

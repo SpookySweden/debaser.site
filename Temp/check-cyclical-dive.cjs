@@ -1099,7 +1099,7 @@ const rolledOut = (state, values, env, most = 80) => {
     ok(homes > 0 && ['UNLIT', 'YOUNG', 'BURNING', 'FADING', 'RED GLOW'].every((word) => words.has(word)) && !words.has('SPENT'), `and every stage was seen, and HOME (${[...words].join(', ')}; ${homes})`);
   }
   ok(found.size >= 5, `dots of ${found.size} stages through the cycle (${[...found.keys()].join(', ')})`);
-  const lay = (stage, age) => P.phaseLayer({ stage, age, home: false, pointB: false }, v);
+  const lay = (stage, age) => P.phaseLayer({ stage, age: O.steppedAge(age), home: false, pointB: false }, v);
   const looks = new Map();
   for (const [stage, { dot, f }] of found) {
     at(f);

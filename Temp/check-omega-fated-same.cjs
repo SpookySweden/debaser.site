@@ -18,7 +18,7 @@
  * THE WAY IN (RED-GLOW-2, 2026-12-22): the web has several dots that hold HOME, each with a life of its own, and the list was dealt by the
  * one you came in at. While the first was still there everyone came in by it, so it looked the same; once its hole had taken it, late
  * comers came in by the next and were dealt another list (cycle 173: a fall for one, a ring for the other). It is dealt by HOME's own dot
- * now, whichever way you come in (and once that dot is gone there is no way in), and what of it happens is what falls in that dot's lit life: there is one
+ * now, whichever way you come in and even when that dot is gone, and what of it happens is what falls in that dot's lit life: there is one
  * HOME, and it goes like any other galaxy (Luke, the same day): nothing before its suns, nothing once a hole has it.
  *
  * DETAIL (coordinator-1211, 2026-12-12, "(a)"): the same DETAIL always gives the same list; another DETAIL is another
@@ -42,7 +42,8 @@ const PLANTS = {
   'old-fate-left-on': ['fated-hookup.js', 'if (was !== undefined && was !== live)', 'if (false)'],
   'list-from-math-random': ['fated.js', 'const random = (0, universe_1.seeded)((base ^', 'const random = Math.random || (0, universe_1.seeded)((base ^'],
   // Dealt by the dot you came in at, as it was.
-  'dealt-by-the-way-in': ['sim.js', '=== galaxies_1.HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== galaxies_1.HOME_SEED ? dot : dot;'],
+  // (Since ONE LIFE all of HOME's patches live one life in `rails.ts`, whichever dot is asked: broken in both.)
+  'dealt-by-the-way-in': ['sim.js', '=== galaxies_1.HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== galaxies_1.HOME_SEED ? dot : dot;', 'rails.js', 'for (const i of HOME_LIFE)', 'for (const i of [])'],
   // Played outside HOME's lit life.
   'played-when-taken': ['fated-live.js', '.filter((e) => e.at >= live.lives[0] && e.at < live.lives[1])', ''],
   // One stream for the whole list again: an event dealt differently inside a fading stretch reshuffles every one after it.
@@ -75,11 +76,13 @@ if (one < 0) {
     { cwd: ROOT, stdio: 'inherit' },
   );
   if (plant !== undefined) {
-    const [file, from, to] = PLANTS[plant];
-    const at = path.join(OUT, 'backdrops', 'cyclical', file);
-    const text = fs.readFileSync(at, 'utf8');
-    assert.ok(text.includes(from), `plant text found: ${plant}`);
-    fs.writeFileSync(at, text.replace(from, to));
+    for (let k = 0; k < PLANTS[plant].length; k += 3) {
+      const [file, from, to] = PLANTS[plant].slice(k, k + 3);
+      const at = path.join(OUT, 'backdrops', 'cyclical', file);
+      const text = fs.readFileSync(at, 'utf8');
+      assert.ok(text.includes(from), `plant text found: ${plant}`);
+      fs.writeFileSync(at, text.replace(from, to));
+    }
   }
 }
 
@@ -111,8 +114,6 @@ function homeList(n, share, detail, later = null, door = 0) {
   const dot = doors[door];
   D.dive(state, dot, v, env);
   for (let k = 0; k < 900 && state.rung !== 'galaxy'; k += 1) D.omegaEngine.step(state, v, env);
-  // (OUT BEFORE THE END, 2026-12-22: once its own dot is taken there is no HOME to go into, by any of its dots.)
-  if (state.rung !== 'galaxy' && state.cosmos.rails.matterIn[S.homeDotOf(state.cosmos.cycle)] === 1) return { shut: true, doors: doors.length };
   D.omegaEngine.step(state, v, env);
   const live = H.FATED_OF.get(state.galaxy);
   if (live === undefined) return null;
@@ -192,25 +193,22 @@ for (let n = FIRST; n < FIRST + 4; n += 1) {
   ok(low !== null && lowAgain !== null && lowAgain.words === low.words, `cycle ${n}: at DETAIL LOW, built again after a LOW HOME played on, the same ${low && low.count} events (${parted(low && low.words, lowAgain && lowAgain.words)})`);
   if (low !== null) details.push([n, first, low]);
   const late = homeList(n, 0.6, 'high');
-  ok(late !== null, `cycle ${n}: at 60% one of its dots is still there`);
-  if (!late.shut) ok(late.words === first.words, `cycle ${n}: HOME entered later in the cycle (60%), the same ${first.count} events (${parted(first.words, late && late.words)})`);
+  // (Null: a hole has had every one of its dots by then, and there is no way in.)
+  if (late !== null) ok(late.words === first.words, `cycle ${n}: HOME entered later in the cycle (60%), the same ${first.count} events (${parted(first.words, late && late.words)})`);
   // Every other way in, early and late, HOME's own dot taken or not.
   for (const share of [0.3, 0.6, 0.72]) {
     const first0 = share === 0.3 ? first : share === 0.6 ? late : homeList(n, share, 'high');
     if (first0 === null) continue; // (every way in taken by then)
-    for (let door = share === 0.72 || first0.shut ? 0 : 1; door < first0.doors; door += 1) {
+    for (let door = share === 0.72 ? 0 : 1; door < first0.doors; door += 1) {
       const by = homeList(n, share, 'high', null, door);
-      if (first0.shut || by.shut) {
-        ok(first0.shut && by.shut, `cycle ${n}: HOME's own dot gone at ${share}, its dot number ${door} leads nowhere either`);
-        whenGone += 1;
-        continue;
-      }
       ok(by.words === first.words, `cycle ${n}: HOME entered by its dot ${by.dot} at ${share}${by.gone ? ', its own dot gone' : ''}, the same ${first.count} events (${parted(first.words, by.words)})`);
       ok(by.one, `cycle ${n}: and it lives HOME's one life there (dot ${by.dot} at ${share})`);
       ways += 1;
+      if (by.gone) whenGone += 1;
       playedOut += by.outside;
     }
-    if (!first0.shut) playedOut += first0.outside;
+    playedOut += first0.outside;
+    if (share === 0.6 && first0.gone) whenGone += 1; // (`late` itself, claimed above)
   }
   const fresh = spawnSync(process.execPath, [__filename, '--one', String(n), '0.3', 'high'], { env: { ...process.env, FATED_SAME_PLANT: '' }, encoding: 'utf8' });
   ok(fresh.status === 0 && JSON.parse(fresh.stdout) === first.words, `cycle ${n}: in a fresh process, the same ${first.count} events`);
@@ -270,7 +268,7 @@ console.log(`DETAIL HIGH against LOW: ${differ} event lines differ across ${deta
   console.log(`HOME's fading stretch moved: ${odd} event lines differ over ${lists} lists (${ins} inside the stretches, ${aft} on a body those touched, ${bad} not explained)`);
 }
 ok(checked >= 3, `HOME checked in ${checked} of 4 cycles (free to enter at 30%)`);
-ok(ways > 5 && whenGone > 0, `HOME entered ${ways} other ways, and ${whenGone} not, its own dot taken`);
+ok(ways > 5 && whenGone === 0, `HOME entered ${ways} other ways, none of them after its own dot was taken (${whenGone}): all its dots go together`);
 ok(playedOut === 0, `and nothing is played outside HOME's lit life (${playedOut})`);
 ok(played > 0, `a played-on HOME did write fate into the shared planets (${played} planets), so the builds after it were tested against that`);
 console.log(`FATED same list: ${claims} claims held`);

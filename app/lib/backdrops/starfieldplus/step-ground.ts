@@ -3,7 +3,7 @@ import type { EngineEnv } from '../engine';
 import type { Values } from '../knobs';
 import { planetFrame, turnBody } from './turns';
 import {
-  CAMERA_FROM, type CameraBasis, awayOf, cameraBasis, cameraDrag, cameraLetGo, cameraStep, cameraTurn, terrainWorld, timeEase, worldBasis,
+  CAMERA_FROM, type CameraBasis, awayOf, cameraBasis, cameraDrag, cameraLetGo, cameraSettle, cameraStep, cameraTurn, terrainWorld, timeEase, worldBasis,
 } from './terrain';
 import { type Vec, placeOnOrbit } from './universe';
 import { DAY_ASIDE, sunward } from './flights';
@@ -208,7 +208,8 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
   // The bare patch glides after the windows as it does for the orbit (the view's look aside goes with it).
   const spotNow = bareSpot(state.w, state.h, env.solids);
   const bare = state.aim;
-  if (Number.isNaN(bare.x)) [bare.x, bare.y, bare.r] = [spotNow.x, spotNow.y, spotNow.r];
+  const still = env.still === true;
+  if (Number.isNaN(bare.x) || still) [bare.x, bare.y, bare.r] = [spotNow.x, spotNow.y, spotNow.r];
   else {
     bare.x += (spotNow.x - bare.x) * 0.06;
     bare.y += (spotNow.y - bare.y) * 0.06;
@@ -229,7 +230,9 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
     terrain.turning = false;
   }
   keepOver(state, visit, terrain, values);
-  cameraStep(c, dt, fovHalf);
+  // (Motion off: where it was going, at once, so one ESC is back in orbit.)
+  if (still) cameraSettle(c, fovHalf);
+  else cameraStep(c, dt, fovHalf);
   const target = visitTarget(state, visit, visitAt);
   const radius = radiusOf(state, visit, values);
   if (awayOf(c) > CAMERA_FROM - 1e-3) {
