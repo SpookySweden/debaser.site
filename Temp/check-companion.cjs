@@ -571,7 +571,7 @@ ok('the one-line hook-ups: the reader, the arcade, the board and the stream room
   assert.match(reader, /view\.addEventListener\('relocate', \(event\) => \{\s*pokeCompanion\('flick'\);/, 'a page turned');
   assert.match(reader, /action: 'finished' \}\);\s*pokeCompanion\('cheer'\);/, 'a book finished');
   assert.match(read('app/components/GameMatch.tsx'), /useCompanionMatch\(game === 'tic-tac-toe' \? tttWinner\(board\) : duelWinner\(duel\), game === 'tic-tac-toe' \? myMark : mySide\);/, 'a match, and how it ended');
-  assert.equal((read('app/components/ForumProvider.tsx').match(/\}\)\.then\(cheerCompanion\);/g) ?? []).length, 2, 'a thread filed and a reply filed');
+  assert.equal((read('app/components/ForumProvider.tsx').match(/\}\)\.then\(cheerCompanion\)(?:\.then\(notePosted\))?;/g) ?? []).length, 2, 'a thread filed and a reply filed');
   assert.match(read('app/components/WatchRoom.tsx'), /useCompanionScene\('watch', room\.isPlaying\);/, "the room's video playing");
   const hooks = read('app/lib/companion/use-companion-scene.ts');
   assert.match(hooks, /if \(winner !== null && last\.current === null\) pokeCompanion\(winner === mine \? 'cheer' : 'slump'\);/, 'once, when the game ends');

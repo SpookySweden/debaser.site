@@ -242,16 +242,25 @@ async function dismissAsks(page) {
   }
 }
 
-async function openFiles(page, kind) {
+async function openFiles(page, kind, row = null) {
   await page.goto(`${BASE}/files${kind === '' ? '' : `?kind=${kind}`}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('[data-bar-queue], [data-stream-bar], [data-bars-foot]', { timeout: 120000 });
   await dismissAsks(page);
   await sleep(1500);
-  for (let n = 0; n < 4; n += 1) {
+  // With the row wanted named, the shelf is opened until THE ROW is there (a loaded host draws the catalogue late: a shelf key that is not drawn yet is
+  // waited for, where the old loop gave up at once and the row never came: the "song row never appeared" runs of 2026-12-21/22). Fixed times only for the first look.
+  const until = Date.now() + 90000;
+  for (let n = 0; n < (row === null ? 4 : 120) && Date.now() < until; n += 1) {
+    if (row !== null && n % 10 === 0) console.log('  .. openFiles', kind, 'look', n, page.url().slice(-40));
+    if (row !== null && (await page.locator(row).count()) > 0) break;
     const shelf = page.locator('main button', { hasText: '[+]' }).first();
-    if ((await shelf.count()) === 0) break;
+    if ((await shelf.count()) === 0) {
+      if (row === null) break;
+      await sleep(500);
+      continue;
+    }
     await shelf.click().catch(() => undefined);
-    await sleep(400);
+    await sleep(row === null ? 400 : 600);
   }
 }
 
@@ -260,7 +269,7 @@ async function playSong(page) {
   const key = page.locator('li.rule-pixel:has-text("Driven Sound A") [data-bar-send]').first();
   // The shelf sometimes is not drawn on the first load of a cold dev server: look again, up to three times.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    await openFiles(page, 'audio');
+    await openFiles(page, 'audio', 'li.rule-pixel:has-text("Driven Sound A") [data-bar-send]');
     if (await key.waitFor({ state: 'attached', timeout: 120000 }).then(() => true, () => false)) break;
     if (attempt === 3) throw new Error('the song row never appeared');
   }
@@ -322,10 +331,13 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   if (THEME !== null) await context.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
 
+  // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+  if (args.includes('--omega')) await context.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
+
   console.log('P1. a video carried onto the personal bar');
   await playSong(page);
   check((await foot(page))?.bars === 'personal', 'your song on the personal bar');
-  await openFiles(page, 'video');
+  await openFiles(page, 'video', 'li.rule-pixel:has-text("A Driven Video")');
   const row = page.locator('li.rule-pixel:has-text("A Driven Video")').first();
   await row.waitFor({ state: 'attached', timeout: 120000 });
   const at = await row.evaluate((n) => { const b = n.getBoundingClientRect(); return { x: b.left + 120, y: b.top + b.height / 2 }; });
@@ -505,10 +517,13 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   await ctx5.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
   await ctx5.route(VIDEO + '*', (route) => route.continue());
   if (THEME !== null) await ctx5.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+  // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+  if (args.includes('--omega')) await ctx5.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
   const page5 = await ctx5.newPage();
   page5.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   // The video went to the room above, so a fresh one: the row's TO BAR key, PLAY NOW.
-  await openFiles(page5, 'video');
+  await openFiles(page5, 'video', 'li.rule-pixel:has-text("A Driven Video")');
   const k5 = page5.locator('li.rule-pixel:has-text("Second Driven Video") [data-bar-send]').first();
   // The shelf may be shut (the page5 is new, the room bar is up): press its [+] until the row's key is drawn.
   for (let n = 0; n < 6 && (await k5.count()) === 0; n += 1) {
@@ -560,18 +575,25 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
     await ctx6.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
     await ctx6.route(VIDEO + '*', (route) => route.continue());
     if (THEME !== null) await ctx6.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+    // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+    if (args.includes('--omega')) await ctx6.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
     const p6 = await ctx6.newPage();
     const p6Errors = [];
     p6.on('pageerror', (error) => p6Errors.push(error.message.split('\n')[0] + ' @ ' + String(error.stack ?? '').split('\n').slice(1, 4).join(' | ')));
-    await openFiles(p6, 'video');
+    console.log('  .. P6 opening FILES');
+    await openFiles(p6, 'video', 'li.rule-pixel:has-text("A Driven Video")');
+    console.log('  .. P6 opening the room');
     await openRoom(p6);
+    console.log('  .. P6 the room is open');
     const roomSrc = await p6.$eval('[data-dock-window="stream"] video[data-watch-video]', (v) => v.currentSrc || v.src);
-    await openFiles(p6, 'video');
+    await openFiles(p6, 'video', 'li.rule-pixel:has-text("A Driven Video")');
     const sendKey = p6.locator('li.rule-pixel:has-text("Second Driven Video") [data-bar-send]').first();
     for (let n = 0; n < 6 && (await sendKey.count()) === 0; n += 1) {
       await p6.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('[+]') && b.getAttribute('aria-expanded') !== 'true')?.click());
       await sleep(1500);
     }
+    console.log('  .. P6 looking for the second video row');
     const there = await sendKey.waitFor({ state: 'attached', timeout: 60000 }).then(() => true, () => false);
     check(there, 'the video row has its TO BAR key with the room open');
     if (there) {
@@ -587,6 +609,7 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
         p6Skipped = true;
       }
       if (!p6Skipped) {
+      console.log('  .. P6 carrying the card');
       await p6.mouse.move(rowBox.x, rowBox.y);
       await p6.mouse.down();
       for (let k = 1; k <= 8; k += 1) await p6.mouse.move(rowBox.x + (300 - rowBox.x) * (k / 8), rowBox.y + (vh - 40 - rowBox.y) * (k / 8));

@@ -33,8 +33,9 @@ const DEFAULTS: Values = {
   // SKY SOUND (R1205-18; Luke, 2026-12-05: "Build it, off by default (Recommended)"): silent unless turned up.
   skysound: 0,
   spacesound: 0,
-  // COLOURS MIX (Luke, 2026-12-11: "also yes make colours mix the default"): the suns and planets as SKY, the rest as RAINBOW.
-  colours: 'mix',
+  // COLOURS TRUE (Luke, 2026-12-22, "should OMEGA open in NATURAL": "Yes, natural first (Recommended)"; it came MIX from 2026-12-11 until
+  // then): seen as a camera would (`../seeing/`). Any other COLOURS is the free colours there always were.
+  colours: 'true',
 };
 
 const OWN: BackdropDef = {
