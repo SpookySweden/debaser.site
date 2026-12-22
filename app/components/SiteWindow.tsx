@@ -7,6 +7,7 @@ import SiteFullscreenKey from './SiteFullscreenKey';
 import ProfileControl from './ProfileControl';
 import PhoneViewKey from './phone/PhoneViewKey';
 import SiteNav from './SiteNav';
+import FullDesktopOffer from './FullDesktopOffer';
 import { WindowKeys } from './WindowKey';
 import type { NavKey } from './SiteNav';
 import { WINDOW_TITLE_BAR } from '../lib/ui/controls';
@@ -125,6 +126,8 @@ export default function SiteWindow({ title, active, tip, fill = false, wide = fa
 
           {/* The page tabs: the header, and the first thing under the title bar. */}
           <SiteNav active={active} />
+          {/* VISITOR's one-time offer of the full desktop, one line under the bar (SPEC-visitor-operator.md). Draws nothing otherwise. */}
+          <FullDesktopOffer />
         </div>
 
         {/* No strip along the foot (Luke, 2026-11-14: "remove the 'start' button and the extra section it occupies"): the page runs to

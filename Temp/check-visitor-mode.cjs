@@ -2,7 +2,7 @@
  * VISITOR / OPERATOR modes (SPEC-visitor-operator.md; Luke, 2026-12-05): the rule of who sees which, the four places, the
  * offer's trigger, the synced `mode` setting on the mock store, and (push 2) this browser's store and the script in <head>,
  * which must answer alike. The screen itself is driven: scripts/drive-visitor-mode.cjs.
- *   npx tsc app/lib/ui/visitor-mode.ts app/lib/ui/visitor-mode-store.ts app/lib/settings/account-settings.ts app/lib/settings/settings-rules.ts app/lib/settings/settings-bus.ts app/lib/forum/read-state.ts app/lib/ui/first-visit-tour.ts app/components/VisitorModeKeeper.tsx --jsx react-jsx --rootDir app --outDir Temp/out-visitor-mode --module commonjs --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck --esModuleInterop --moduleResolution node
+ *   npx tsc app/lib/ui/visitor-mode.ts app/lib/ui/visitor-mode-store.ts app/lib/settings/account-settings.ts app/lib/settings/settings-rules.ts app/lib/settings/settings-bus.ts app/lib/forum/read-state.ts app/lib/ui/first-visit-tour.ts app/components/VisitorModeKeeper.tsx app/components/FullDesktopOffer.tsx --jsx react-jsx --rootDir app --outDir Temp/out-visitor-mode --module commonjs --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck --esModuleInterop --moduleResolution node
  *   node Temp/check-visitor-mode.cjs
  */
 const assert = require('node:assert/strict');
@@ -211,6 +211,54 @@ const mode = ({ storage = true, chosen = null, createdAt = null, keys = [] } = {
   const { renderToStaticMarkup } = require('react-dom/server');
   const VisitorModeKeeper = require('./out-visitor-mode/components/VisitorModeKeeper.js').default;
   assert.equal(renderToStaticMarkup(React.createElement(VisitorModeKeeper)), '');
+
+  /* The way back, signed out ----------------------------------------------------------------------------------------- */
+  const came = fakeStorage();
+  global.window = { localStorage: came, navigator: { webdriver: false } };
+  assert.equal(store.startedNewcomer(), false, 'a browser with no record was no newcomer');
+  came.setItem(store.MODE_START_KEY, 'operator');
+  assert.equal(store.startedNewcomer(), false, "a regular's browser is never offered it");
+  came.setItem(store.MODE_START_KEY, 'visitor');
+  assert.equal(store.startedNewcomer(), true);
+
+  /* The one-time offer, in this browser ------------------------------------------------------------------------------ */
+  // The press held in memory above (storage refused) is let go by one that can be stored.
+  global.window = { localStorage: fakeStorage(), navigator: { webdriver: false } };
+  store.chooseMode('operator');
+  const kept = fakeStorage();
+  global.window = { localStorage: kept, navigator: { webdriver: false }, addEventListener: () => {}, removeEventListener: () => {} };
+  const view = () => JSON.parse(store.offerSnapshot());
+  const owedNow = (signedIn) => {
+    const now = view();
+    return rule.offerOwed({ mode: store.currentMode(), chosen: now.chosen, ended: now.ended, signedIn, posted: now.posted, visitDays: now.visitDays });
+  };
+  kept.setItem(store.MODE_START_KEY, 'operator');
+  store.noteVisit('2027-03-01');
+  assert.equal(view().visitDays, 0, "a regular's days are not counted");
+  assert.equal(store.notePosted('post'), 'post', 'a post passes through');
+  assert.equal(view().posted, false, "and a regular's is not noted");
+  kept.setItem(store.MODE_START_KEY, 'visitor');
+  for (const day of ['2027-03-01', '2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04']) store.noteVisit(day);
+  assert.equal(view().visitDays, 4, 'a day is counted once');
+  assert.equal(owedNow(false), false, 'not on the fourth day');
+  store.noteVisit('2027-03-05');
+  assert.equal(owedNow(false), true, 'on the fifth');
+  store.showOffer();
+  assert.equal(view().standing, true, 'it stands');
+  assert.equal(owedNow(false), false, 'and is marked had the moment it is shown: once');
+  store.endOffer();
+  assert.equal(view().standing, false, 'NOT NOW or the clock takes it down');
+  assert.equal(owedNow(false), false, 'for good');
+  kept.removeItem(store.MODE_OFFER_KEY);
+  kept.removeItem(store.MODE_DAYS_KEY);
+  assert.equal(owedNow(true), false);
+  store.notePosted(null);
+  assert.equal(owedNow(true), true, "a newcomer account's first post");
+  assert.equal(owedNow(false), false, 'not signed out');
+  store.chooseMode('visitor');
+  assert.equal(owedNow(true), false, 'somebody who chose a mode is not asked');
+  const FullDesktopOffer = require('./out-visitor-mode/components/FullDesktopOffer.js').default;
+  assert.equal(renderToStaticMarkup(React.createElement(FullDesktopOffer)), '', 'the server draws nothing of it');
 
   console.log('check-visitor-mode: passed');
 })().catch((error) => {

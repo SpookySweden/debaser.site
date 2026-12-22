@@ -208,8 +208,10 @@ const look = (changes: Values): Values => parseValues(BASE, { ...STARFIELD_PLUS_
  * never have it.
  */
 export function withMix(def: BackdropDef): BackdropDef {
+  // TRUE (FOUR WAYS OF SEEING, Luke, 2026-12-22: "Yes, natural first (Recommended)"): what a camera would take, `../seeing/`. OMEGA comes in it.
+  const natural = { value: 'true', label: 'TRUE', tip: 'WHAT A CAMERA TAKES IN A LONG EXPOSURE: RED IS HYDROGEN, BLACK IS DUST, SUNS BY THEIR HEAT' };
   const mix = { value: 'mix', label: 'MIX', tip: 'SUNS AND PLANETS AS SKY HAS THEM; EVERYTHING ELSE IN EVERY COLOUR' };
-  return { ...def, knobs: def.knobs.map((knob) => (knob.kind === 'choice' && knob.key === 'colours' ? { ...knob, options: [...knob.options, mix] } : knob)) };
+  return { ...def, knobs: def.knobs.map((knob) => (knob.kind === 'choice' && knob.key === 'colours' ? { ...knob, options: [natural, ...knob.options, mix] } : knob)) };
 }
 
 export const STARFIELD_PLUS_DEF: BackdropDef = {
