@@ -392,7 +392,16 @@ ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of 
   const body = PW.addFree(galaxy.sb, PW.PLANET, met, { x: 0, y: 0, z: 0 }, 1e-9, 0.1, 0.4, 0);
   ok(typeof galaxy.sb.onCrash === 'function', '7. (the galaxy writes its crashes down)');
   galaxy.sb.onCrash({ t: ST.simTime(galaxy), ...met, a: { kind: PW.PLANET, m: 1e-3, body: null, system: K0, planet: last }, b: { kind: PW.PLANET, m: 1e-9, body, system: -1, planet: -1 }, fast: true, outcome: 'shattered', lumps: [] });
-  const marks = engine.marks(state, v, env)?.marks ?? [];
+  // (A mark comes up over a moment of the real clock: a second of it.)
+  const perf = S.CYCLICAL_CLOCK.perf;
+  let ms = perf();
+  let marks = [];
+  S.CYCLICAL_CLOCK.perf = () => ms;
+  for (let n = 0; n < 20; n += 1) {
+    ms += 50;
+    marks = engine.marks(state, v, live)?.marks ?? marks;
+  }
+  S.CYCLICAL_CLOCK.perf = perf;
   const world = ST.planetPlace(galaxy, K0, last, { x: 0, y: 0, z: 0 });
   const drawn = U.project(galaxy.camera, world.x, world.y, world.z, galaxy.w, galaxy.h, { sx: 0, sy: 0, depth: 0 });
   const compact = U.project(galaxy.camera, met.x, met.y, met.z, galaxy.w, galaxy.h, { sx: 0, sy: 0, depth: 0 });

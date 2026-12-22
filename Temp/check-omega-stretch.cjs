@@ -94,7 +94,7 @@ if (PLANT) {
   else if (PLANT === 'follow') swapIn('cyclical/fated-hookup.ts', '  setGalaxyCamera(galaxy, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });', '  Object.assign(galaxy.camera, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });');
   else if (PLANT === 'roll') swap(' : outOf(state, visit, visit.shown, zoomMost(state, visit, values));', ' : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));');
   else if (PLANT === 'helper') swap('  if (gearG === 1) return out;\n  shiftInFrame(', '  if (gearG !== 0) return out;\n  shiftInFrame(');
-  else if (PLANT === 'rail') swapIn('cyclical/fated-hookup.ts', '    project(galaxy.camera, at.x, at.y, at.z, w, h, where);', '    project(galaxy.camera, p.x, p.y, p.z, w, h, where);');
+  else if (PLANT === 'rail') swapIn('cyclical/fated-hookup.ts', 'heldRail(live, fatedSky(galaxy), 96, true)', 'heldRail(live, fatedSky(galaxy), 96)');
   else if (PLANT === 'rush') swap(' && !state.rushing ? k : -1;', ' ? k : -1;');
   else if (PLANT === 'band') swap('    const t = (1 - u * u * (3 - 2 * u)) * (1 - v * v * (3 - 2 * v));', '    const t = (u <= 0 ? 1 : 0) * (1 - v * v * (3 - 2 * v));');
   else if (PLANT === 'loose') swap('    const u = (Math.max(looseOver[n], LOOSE_IN)', '    if (n !== rulerSun) continue;\n    const u = (Math.max(looseOver[n], LOOSE_IN)');
@@ -592,7 +592,8 @@ const nearestSystem = (state) => {
   ruled.systems.forEach((_, n) => { if (j < 0 && n !== k && ruled.lastX[n] >= 2 && ruled.lastX[n] < W - 2 && ruled.lastY[n] >= 2 && ruled.lastY[n] < H - 2) j = n; });
   const railRail = FL.heldRail;
   const [jx, jy, jz] = sunPlace(ruled, j);
-  FL.heldRail = () => [{ x: jx, y: jy, z: jz }];
+  // (2026-12-22: the rail frames its own points when asked for them as drawn, a moon's by its world: the stand-in does as it does.)
+  FL.heldRail = (_live, sky, _count, drawn) => { const p = { x: jx, y: jy, z: jz }; if (drawn === true) sky.frame(p, j); return [p]; };
   FH.FATED_OF.set(ruled, { hold: { key: 'x', event: { system: j }, size: 1 } });
   const railPixels = new Uint32Array(W * H);
   FH.drawFated(ruled, railPixels, palette, W, H);

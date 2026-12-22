@@ -165,9 +165,10 @@ claim('HAND: a sun, a world and a hole made by a press at a system\'s own view a
     frame(state);
     const by = cellOf(state, worldOf(state, 2).drawn);
     const values = { ...V, press: 'planet' };
-    let hand = { x: by.sx - 12, y: by.sy + 3, down: true };
+    let hand = { x: by.sx - 12, y: by.sy + 2.5, down: true };
     ST.pressSky(state, hand.x, hand.y, values, envAt(null));
     const b = state.sb.grab.body;
+    state.sb.grab.depth = by.depth; // (as far off as the world, so it does pass by it)
     for (let n = 0; n < 12; n += 1) {
       frame(state, (hand = { x: hand.x + 2, y: hand.y, down: true }), values);
       assert.ok(Math.hypot(b.sx - hand.x, b.sy - hand.y) < 1.5, `carried past a world at ${by.sx.toFixed(0)}, ${by.sy.toFixed(0)}: the hand at ${hand.x.toFixed(1)}, ${hand.y.toFixed(1)}, drawn at ${b.sx?.toFixed(1)}, ${b.sy?.toFixed(1)}`);
