@@ -212,7 +212,7 @@ function check(PART) {
     ok(Math.abs(hours(a).air - hours(b).air) < 1e-3, `${words}: the clouds drift and the lightning strikes at one hour (${hours(a).air.toFixed(3)}, ${hours(b).air.toFixed(3)})`);
     return d;
   };
-  const setClock = (p, clock) => (p.state.cosmos.root.sandbox.clock = clock);
+  const setClock = (p, clock) => { const { root } = p.state.cosmos; root.sandbox = { ...root.sandbox, clock }; }; // (An object of its own: the calm one is every page's.)
 
   if (PART === 'same') {
     real = at(1700);
@@ -653,8 +653,6 @@ function check(PART) {
     // One loaded on the shared clock, before the sky's first step: at its own time all the same, until [ NOW ].
     const f = { state: engine.init(env, plain), values: plain };
     f.step = () => engine.step(f.state, f.values, env);
-    // (One universe behind every sky here, its clock too.)
-    setClock(f, B.SHARED);
     O.sceneIn(f.state, scene, plain, env);
     pass([f], 30);
     ok(Math.abs(hours(f).orbit - h0.orbit - 30) < 0.05 && Math.abs(hours(f).day - h0.day - 30) < 0.05, `loaded first of all, on the shared clock, it keeps its own time (${(hours(f).orbit - h0.orbit).toFixed(2)} s on)`);
