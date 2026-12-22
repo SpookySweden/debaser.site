@@ -1,6 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { decodePoolFile, POOL_BUCKET } from '../pool-files';
 import { poolStore, type PoolFileStore } from '../pool-store';
+import { picturesDir } from './store';
 
 /**
  * WHICH IDS THE PICTURE HELPER MAY LOOK FOR (Luke, 2026-12-22: "Only ids we sent", then "Also trust the catalogue"). The page names an
@@ -11,7 +14,9 @@ import { poolStore, type PoolFileStore } from '../pool-store';
  *   - the catalogue: the PeerTube, TVmaze and Wikidata items in the pool's own compressed files, which the server reads itself in the
  *     background (two files at a time, once after a start, then only the files that are new, every half hour), and the saved stream's ids.
  *
- * While the catalogue is still being read, or cannot be (no access to its files), its ids get nothing: the guard closes, never opens.
+ * What the catalogue gave is kept on disk beside the pictures (`catalogue.ndjson`: the files read and the ids in them, written anew and put in
+ * place), because the site is rebuilt about every half hour: a start allows the catalogue at once and reads only the files it has not seen.
+ * While the catalogue is still being read for the first time, or cannot be (no access to its files), its ids get nothing: the guard closes, never opens.
  * Pure but for the reader it is handed. SERVER ONLY.
  */
 
@@ -37,7 +42,15 @@ export type CatalogueReader = {
   saved(): Promise<string[]>;
 };
 
-export type GuardDeps = { reader: CatalogueReader | null; now?: () => number; warn?: (message: string) => void };
+export type GuardDeps = {
+  reader: CatalogueReader | null;
+  /** The folder the catalogue's ids are kept in (the pictures' own). Not given: kept in memory only. */
+  dir?: string;
+  now?: () => number;
+  warn?: (message: string) => void;
+};
+
+const KEPT_FILE = 'catalogue.ndjson';
 
 export function createGuard(deps: GuardDeps) {
   const now = deps.now ?? Date.now;
@@ -51,7 +64,31 @@ export function createGuard(deps: GuardDeps) {
   let failedAt = 0;
   let warned = false;
 
+  /** What an earlier start read: its files and their ids. A missing or half-written file is simply less to start from. */
+  const restored: Promise<void> =
+    deps.dir === undefined
+      ? Promise.resolve()
+      : readFile(path.join(/* turbopackIgnore: true */ deps.dir, KEPT_FILE), 'utf8').then(
+          (text) => {
+            for (const line of text.split('\n')) {
+              if (line.startsWith('s ')) read.add(line.slice(2));
+              else if (line.startsWith('i ')) catalogue.add(line.slice(2));
+            }
+          },
+          () => undefined,
+        );
+
+  /** The files read and the ids in them, written anew and put in place, as the notes are. */
+  async function keep(): Promise<void> {
+    if (deps.dir === undefined) return;
+    const file = path.join(/* turbopackIgnore: true */ deps.dir, KEPT_FILE);
+    await mkdir(deps.dir, { recursive: true });
+    await writeFile(`${file}.new`, [...read].map((each) => `s ${each}\n`).join('') + [...catalogue].map((each) => `i ${each}\n`).join(''));
+    await rename(`${file}.new`, file);
+  }
+
   async function load(reader: CatalogueReader): Promise<void> {
+    await restored;
     const todo = (await reader.shards()).filter((path) => !read.has(path));
     for (let at = 0; at < todo.length; at += FILES_AT_ONCE) {
       await Promise.all(
@@ -65,6 +102,7 @@ export function createGuard(deps: GuardDeps) {
       // Let the server's other work through between files.
       await new Promise<void>((done) => setImmediate(done));
     }
+    if (todo.length > 0) await keep().catch(() => undefined);
     saved = new Set(await reader.saved());
     loadedAt = now();
     warned = false;
@@ -159,4 +197,4 @@ export function supabaseReader(env: Record<string, string | undefined> = process
 
 /** Held on the process, so the search route that sends ids and the picture route that is asked for them share one. */
 const holder = globalThis as typeof globalThis & { debaserPictureGuard?: PictureGuard };
-export const pictureGuard = (): PictureGuard => (holder.debaserPictureGuard ??= createGuard({ reader: supabaseReader() }));
+export const pictureGuard = (): PictureGuard => (holder.debaserPictureGuard ??= createGuard({ reader: supabaseReader(), dir: picturesDir() }));

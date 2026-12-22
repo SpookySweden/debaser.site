@@ -22,7 +22,8 @@
  *   verdict on the story, however many hours it lasts
  * - Luke's guard, "only ids we sent" and "also trust the catalogue": an id nobody here handed out (made up) asks nobody and spends nothing;
  *   an id a search sent, one in the pool's files (read in the background, new files picked up later) or a saved row's is looked for; a
- *   pool that cannot be read closes only its own ids, once, in the log
+ *   pool that cannot be read closes only its own ids, once, in the log; what was read is kept on disk, so a start (the site is rebuilt
+ *   about every half hour) allows the catalogue at once and reads only the files it has not seen
  * - part 3, by an item's own id and nothing else: a PeerTube catalogue video (Sepia in batches of 20, its own copy first, then the
  *   video's own server's, one instance paced), a TVmaze show, a Wikidata film (TMDB poster, the site's own token, never echoed), a book
  *   (a cover any edition holds, its ISBN's, an archive scan, Gutenberg's); a hostile or missing answer leaves the symbol
@@ -516,15 +517,20 @@ async function main() {
     let saved = [`peertube:${uu(903)}`];
     let down = false;
     const warnings = [];
+    const fileReads = [];
     const reader = {
       shards: async () => {
         if (down) throw new Error('POOL_FILES');
         return [...shards.keys()];
       },
-      file: async (path) => shards.get(path) ?? null,
+      file: async (path) => {
+        fileReads.push(path);
+        return shards.get(path) ?? null;
+      },
       saved: async () => saved,
     };
-    const guard = createGuard({ reader, now: () => clock, warn: (message) => warnings.push(message) });
+    const guardDir = join(dir, 'guarddir');
+    const guard = createGuard({ reader, dir: guardDir, now: () => clock, warn: (message) => warnings.push(message) });
     const guarded = make({ dir: join(dir, 'guarded'), guard });
     const madeUp = [uuidOf(901), 'tvmaze:901', 'wikidata:Q901', 'books:OL901W', 'openverse:c0000000-0000-4000-8000-000000000000'];
     const c9 = calls.length;
@@ -572,6 +578,22 @@ async function main() {
     deadGuard.sent(['books:OL10W']);
     await deadGuard.idle();
     ok(!deadGuard.allows(uuidOf(900)) && deadGuard.allows('books:OL10W') && createGuard({ reader: null }).allows('tvmaze:1') === false, 'with no catalogue to read, its ids get nothing and the ring still works');
+
+    // A start of the site: what the last one read is there at once, and only new files are read.
+    down = false;
+    shards.set('c.bin', pool([['tvmaze', '902']]));
+    fileReads.length = 0;
+    const afterStart = createGuard({ reader, dir: guardDir, now: () => clock, warn: (message) => warnings.push(message) });
+    await new Promise((done) => setTimeout(done, 100));
+    ok(afterStart.allows(uuidOf(900)) && afterStart.allows(uuidOf(902)) && afterStart.allows('tvmaze:900'), 'after a start the catalogue read before is allowed at once, from the disk');
+    await afterStart.idle();
+    ok(fileReads.length === 1 && fileReads[0] === 'c.bin' && afterStart.allows('tvmaze:902'), `and only the file it had not seen is read (${fileReads.join(', ')})`);
+    ok(!existsSync(join(guardDir, 'catalogue.ndjson.new')) && readFileSync(join(guardDir, 'catalogue.ndjson'), 'utf8').includes('tvmaze:902'), 'and the set kept on disk is written anew and put in place');
+    down = true;
+    const brokenStart = createGuard({ reader, dir: guardDir, now: () => clock, warn: (message) => warnings.push(message) });
+    await brokenStart.idle();
+    ok(brokenStart.allows(uuidOf(900)) && !brokenStart.allows(uuidOf(950)), 'a start that cannot reach the pool still allows what was kept, and nothing else of the catalogue');
+    down = false;
 
     const shows = ['tvmaze:1', 'tvmaze:2', 'tvmaze:3', 'tvmaze:4'];
     const showsBefore = visits.length;
