@@ -1,0 +1,63 @@
+{
+  "sampleMs": 3600000,
+  "smoothing": 0.04,
+  "food": {"stockDays":1.5,"growsBackShare":0.8},
+  "infrastructure": [{"id":"stash","label":"YOUR STASH","share":0.1,"people":0},{"id":"home","label":"YOUR HOME","share":0,"people":1}],
+  "social": {
+    "min": 0.8,
+    "max": 1.25,
+    "neutral": 0.5,
+    "fadeMs": 86400000,
+    "friendFrom": 3,
+    "enemyFrom": -4,
+    "poorestShare": 0.25,
+    "factors": [
+      {"id":"sharing","label":"FOOD SHARED","weight":1},
+      {"id":"friends","label":"FRIENDS, NOT ENEMIES","weight":1},
+      {"id":"families","label":"FAMILIES","weight":1},
+      {"id":"trust","label":"TRUSTED BY YOURS","weight":0.5},
+      {"id":"poorest","label":"POOREST FED","weight":1}
+    ]
+  },
+  "support": {
+    "friendsFull": 2,
+    "enemyCost": 0.1,
+    "yours": 1,
+    "factors": [
+      {"id":"fed","label":"FED","weight":2},
+      {"id":"food","label":"FOOD ON IT","weight":1},
+      {"id":"friends","label":"FRIENDS","weight":1},
+      {"id":"partner","label":"PARTNER","weight":1},
+      {"id":"family","label":"FAMILY","weight":1},
+      {"id":"shared","label":"OTHERS SHARE WITH IT","weight":1},
+      {"id":"trusted","label":"TRUSTED BY YOURS","weight":0.5}
+    ],
+    "words": [{"below":0.25,"word":"HARDLY"},{"below":0.45,"word":"POORLY"},{"below":0.7,"word":"WELL"},{"word":"VERY WELL"}]
+  },
+  "effects": {
+    "births": {"fullUntil":0.85,"noneFrom":1,"lookedAfter":0.45,"foodToSpare":0.75},
+    "arrivals": {"stopFrom":0.85,"foodToSpare":1},
+    "leave": {"from":1,"share":0.1,"most":2,"below":0.4,"roomBelow":0.8,"unvisitedMost":8,"starvingBelow":0.3,"contested":true,"partnerGoes":true},
+    "die": {"from":1.5,"below":0.2,"chance":0.3}
+  },
+  "levels": [
+    {"below":0.6,"word":"ROOMY"},
+    {"below":0.9,"word":"COMFORTABLE"},
+    {"below":1,"word":"NEARLY FULL"},
+    {"below":1.5,"word":"CROWDED"},
+    {"word":"OVERCROWDED"}
+  ],
+  "noRoom": "NO FOOD GROWS HERE",
+  "text": {
+    "died": "{name} died: too crowded, nobody looked after them",
+    "leftFor": "{name} left for the {stage}: too crowded here",
+    "wanderedOff": "{name} wandered off: too crowded here",
+    "leftNoFood": "{name} left for the {stage}: no food grows here",
+    "wanderedOffNoFood": "{name} wandered off: no food grows here",
+    "leftHungry": "{name} left for the {stage} to find food",
+    "wanderedOffHungry": "{name} wandered off to find food",
+    "reached": "{name} moved to {place}",
+    "reachedHungry": "{name} reached {place}, to find food"
+  },
+  "lines": {"leaving":["There isn't enough to go round here.","Too many mouths here. I'm off.","Nobody here looks out for me. I'll try elsewhere."]}
+}

@@ -317,20 +317,21 @@ const pullers: Puller[] = [];
 /**
  * One step of the sandbox: `dt` of the universe's time (negative when it runs backwards), `count` the systems shown, `shown`
  * the planets each keeps, `pull` how strongly what you add pulls. A universe nobody has touched costs nothing; the one held
- * is moved by the hand, not by gravity.
+ * is moved by the hand, not by gravity. `fire` is the step the sparks and flashes go by, where it is not `dt` (SANDBOX's REAL
+ * TIME: bodies creep, fire burns at its own pace).
  */
-export function stepSandbox(sb: Sandbox, systems: readonly StarSystem[], count: number, shown: number, t: number, dt: number, pull: number, random: () => number): void {
+export function stepSandbox(sb: Sandbox, systems: readonly StarSystem[], count: number, shown: number, t: number, dt: number, pull: number, random: () => number, fire: number = dt): void {
   if (!sb.touched) return;
   const strength = pullOf(pull);
   // Sparks and flashes age on the clock, whichever way time runs.
-  const real = Math.abs(dt);
+  const real = Math.abs(fire);
   const s = sb.sparks;
   for (let n = 0; n < MOST_SPARKS; n += 1) {
     const i = n * 8;
     if (s[i + 6] <= 0) continue;
-    s[i] += s[i + 3] * dt;
-    s[i + 1] += s[i + 4] * dt;
-    s[i + 2] += s[i + 5] * dt;
+    s[i] += s[i + 3] * fire;
+    s[i + 1] += s[i + 4] * fire;
+    s[i + 2] += s[i + 5] * fire;
     s[i + 6] -= real;
   }
   for (const f of sb.flashes) f.age += real;

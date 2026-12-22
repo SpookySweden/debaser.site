@@ -1,0 +1,98 @@
+{
+  "storageKey": "pixel-monitor-game.inventory",
+  "bag": {"slack":2,"push":0.25,"crushAt":0.6,"settleSteps":40},
+  "text": {
+    "title": "BAG",
+    "hint": "{count} THINGS IN THE BAG",
+    "pocket": "DRAG THINGS ABOUT. PIXELS GO IN THE POCKET.",
+    "got": "GOT {item}",
+    "full": "BAG IS FULL",
+    "eat": "EAT",
+    "drink": "DRINK",
+    "wear": "WEAR",
+    "hold": "HOLD",
+    "drop": "DROP",
+    "dropped": "DROPPED {item}",
+    "fellOut": "{item} FELL OUT OF THE BAG",
+    "forge": "FORGE"
+  },
+  "things": {
+    "carry": 6,
+    "hand": {"x":10,"y":12},
+    "inHand": ["#94b0c2"],
+    "drink": {"below":0.6,"withinMs":600000,"note":"{name} DRANK A {item}: ITS HEART WENT A LITTLE GOLD"}
+  },
+  "finds": {
+    "checkMs": 3600000,
+    "most": 4,
+    "pickUpRadius": 4,
+    "homeRadius": 32,
+    "youKeep": 5,
+    "list": [
+      {"item":"coin","perDay":0.25,"where":"homes","radius":32},
+      {"item":"coin","perDay":0.1,"where":"anywhere"},
+      {"item":"potion","perDay":0.06,"where":"anywhere"}
+    ]
+  },
+  "items": [
+    {
+      "id": "apple",
+      "name": "Apple",
+      "sprite": "item_apple",
+      "ground": "ground_apple",
+      "description": "Crunchy and red. Picked from an apple tree.",
+      "food": true,
+      "heal": 4,
+      "inHand": ["#b13e53"]
+    },
+    {
+      "id": "berries",
+      "name": "Berries",
+      "sprite": "item_berries",
+      "ground": "ground_berries",
+      "description": "Small, red and sweet. Picked from a berry bush.",
+      "food": true,
+      "heal": 2,
+      "inHand": ["#b13e53"]
+    },
+    {
+      "id": "fish",
+      "name": "Fish",
+      "sprite": "item_fish",
+      "ground": "ground_fish",
+      "description": "Caught in the lake. Still a bit wiggly.",
+      "food": true,
+      "heal": 3,
+      "inHand": ["#94b0c2","#94b0c2"]
+    },
+    {"id":"armour","name":"Armour","sprite":"item_armour","description":"Forged to fit."},
+    {"id":"key","name":"Brass Key","sprite":"item_key","description":"Opens something. Nobody knows what yet.","inHand":["#ffcd75"],"gift":false},
+    {
+      "id": "scp_005",
+      "name": "a key",
+      "sprite": "item_scp_005",
+      "ground": "ground_scp_005",
+      "description": "An ornate key that opens any lock. HOLD it to unlock what holds your game.",
+      "inHand": ["#94b0c2","#73eff7"],
+      "gift": false
+    },
+    {
+      "id": "potion",
+      "name": "Potion",
+      "sprite": "item_potion",
+      "ground": "ground_potion",
+      "description": "Glows a little. DRINK it: {gold} heart pixels turn gold. Hunger can't take gold.",
+      "drink": true,
+      "gold": 3,
+      "inHand": ["#73eff7","#3b5dc9"]
+    },
+    {
+      "id": "coin",
+      "name": "Coin",
+      "sprite": "item_coin",
+      "ground": "ground_coin",
+      "description": "An old coin with a C on it. A gift people like: HOLD it, then click someone.",
+      "inHand": ["#ffcd75"]
+    }
+  ]
+}

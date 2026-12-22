@@ -71,7 +71,7 @@ export const MEANDER_OCTAVES = 11;
 export const MEANDER_FINE = 4;
 export const MEANDER_FRAY = 0.18;
 
-const KINDS_WITH_RIVERS = ['temperate', 'ocean', 'ice', 'desert'];
+const KINDS_WITH_RIVERS = ['temperate', 'ocean', 'ice', 'desert', 'eye'];
 
 export type RiverNet = {
   world: World;
@@ -140,6 +140,8 @@ export const WET_MEAN = 0.35;
 export const WET_MOST = 2;
 /** An ice world keeps at least this scale: its rivers are frozen but still there to report. */
 export const WET_ICE = 2;
+/** ...and an EYE world's: nearly all its rain falls in the one ring, so its land's mean says little of its rivers. */
+export const WET_EYE = 1.6;
 
 /** The cell (face, i, j) -> index. */
 const cellOf = (n: number, face: number, i: number, j: number): number => (face * n + j) * n + i;
@@ -299,7 +301,7 @@ export function bakeRiversSome(net: RiverNet, ms: number): boolean {
       if ((net.cursor & 127) === 0 && now() >= stop) return false;
     }
     const mean = net.land > 0 ? net.wetSum / net.land : 0;
-    const scale = Math.min(WET_MOST, Math.max(w.kind === 'ice' ? WET_ICE : 0, (mean / WET_MEAN) * (mean / WET_MEAN)));
+    const scale = Math.min(WET_MOST, Math.max(w.kind === 'ice' ? WET_ICE : w.kind === 'eye' ? WET_EYE : 0, (mean / WET_MEAN) * (mean / WET_MEAN)));
     for (let c = 0; c < cells; c += 1) net.rain[c] *= scale;
     seed(net);
     net.phase = 1;
