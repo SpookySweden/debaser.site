@@ -10,15 +10,15 @@ import type { Cycle } from './rails';
  * never changes what it is given. `rails.ts` names no stages of its own (it speaks of "ignites", "burns", "swallowed"), so these
  * follow its words.
  *
- * The stages (named shares of the burn time `tau`, from the moment of ignition):
+ * The stages (by age, which goes with the time since ignition in burn times, `tau`):
  *   unlit      before it ignites, or never lit                    age 0
- *   young      the first YOUNG_TO of tau                          age 0 .. YOUNG_TO
- *   burning    up to BURNING_TO of tau                            age YOUNG_TO .. BURNING_TO
- *   fading     up to FADING_TO (one whole tau) of tau             age BURNING_TO .. 1
- *   spent      from one tau on: what is left is a dwarf's glow    age 1
+ *   young      thick with gas and blue suns                       age 0 .. YOUNG_TO
+ *   burning    the gas going, gold                                age YOUNG_TO .. BURNING_TO
+ *   fading     the gas gone, reddening                            age BURNING_TO .. 1
+ *   spent      the RED GLOW, from about 4.3 tau on, to the end    age 1
  *   swallowed  from `swallow` on: the black hole has it           age as it was at that moment
- * `age` is the share of the burn time gone, `since / tau` clamped to 0..1: STARFIELD's `ageStars` takes it as is (R3:
- * 0 = young, 1 = spent). A stage boundary belongs to the LATER stage (`since / tau >= YOUNG_TO` is burning). Swallowing
+ * `age` is how far its light has gone from whole to the red glow (`ageOf`, below), 0..1: STARFIELD's `ageStars` takes it (R3:
+ * 0 = young, 1 = the red glow). A stage boundary belongs to the LATER stage (an age of YOUNG_TO is burning). Swallowing
  * wins over every other stage from `f >= swallow`, even for a dot that never lit (then age 0).
  *
  * Odd input has a stated answer, never NaN: a NaN `f` is read as 0 (the cycle's start); a NaN `ignite`
@@ -31,7 +31,7 @@ export type Stage = 'unlit' | 'young' | 'burning' | 'fading' | 'spent' | 'swallo
 /** The stages in the order a dot lives them: a dot only ever moves forward through this list. */
 export const STAGES: readonly Stage[] = ['unlit', 'young', 'burning', 'fading', 'spent', 'swallowed'];
 
-/** Where each stage ends, as a share of `tau` since ignition (age units): young, burning and fading; spent is the rest. */
+/** The age at which each stage ends: young, burning and fading; spent is the rest. */
 export const YOUNG_TO = 0.25;
 export const BURNING_TO = 0.6;
 export const FADING_TO = 1;
@@ -98,7 +98,7 @@ export const YEARS_PER_CYCLE = 100e9;
 const YEARS_MOST = 99.9e9;
 
 /** The longest `words` is. */
-export const WORDS_MOST = 32;
+export const WORDS_MOST = 33;
 
 /** A dot's fate: the same three columns `rails.ts` keeps per matter dot. */
 export type Fate = { ignite: number; tau: number; swallow: number };
@@ -182,7 +182,7 @@ function placeOf(out: Place, ignite0: number, tau0: number, swallow0: number, f:
 /** `2.1 BILLION YEARS`, `340.0 MILLION YEARS`, `12,000 YEARS`: the site's own style (as `sunsOf`). */
 export function yearsOf(years: number): string {
   const y = years !== years || years < 0 ? 0 : Math.min(YEARS_MOST, years);
-  if (y >= 1e9) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
+  if (y >= 999.95e6) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
   if (y >= 1e6) return `${(y / 1e6).toFixed(1)} MILLION YEARS`;
   return `${(Math.round(y / 1000) * 1000).toLocaleString('en-US')} YEARS`;
 }

@@ -21,7 +21,7 @@
  *   7. a galaxy of its own per dot (push 2b): named by where the dot started (the same galaxy at every DETAIL, so on every
  *      machine; a pinned seed), new each cycle, two dots of two patches two galaxies; the dot the universe's middle starts in
  *      holds the HOME galaxy, STARFIELDPLUS's own universe; a galaxy dived into again comes from the keep, not made again;
- *   8. push 3: the dot's own stage decides the galaxy's knobs and age; the readout names the scale; home is neutral;
+ *   8. push 3: the dot's own stage decides the galaxy's knobs and age; the readout names the scale; HOME goes like any other (Luke, 2026-12-22);
  *   9. the web is never laid over the inside of a galaxy, whatever its dot's stage (push 3b's stage veil did that: Luke,
  *      2026-12-11, "the universe overlay glitches and appears at times it should not");
  *  10. D9 (a), the prefetch: the pointer resting on a dot at the deepest zoom makes its galaxy ahead (once), the dive then
@@ -1062,11 +1062,11 @@ const rolledOut = (state, values, env, most = 80) => {
     }
   }
   // The label under the pointer and the corner's say one word for a galaxy's stage (STARFIELD flew into a BURNING one that was
-  // YOUNG inside, and galaxies not lit yet were called SPENT): every galaxy on the web, through the cycle; and HOME, which is
-  // always alive, has no stage on either.
+  // YOUNG inside, and galaxies not lit yet were called SPENT): every galaxy on the web, through the cycle, HOME too (it had
+  // no stage on either until 2026-12-22: "It goes like any other"). The last lit one is said RED GLOW: none goes out by itself.
   {
     const { STAGES } = require(path.join(OUT, 'cyclical/fate.js'));
-    const pointed = (i) => S.galaxyLine(cosmos, i).split(' · ').find((word) => STAGES.includes(word.toLowerCase()) || /LIT|SPENT|BURNING/.test(word)) ?? null;
+    const pointed = (i) => S.galaxyLine(cosmos, i).split(' · ').find((word) => STAGES.includes(word.toLowerCase()) || /LIT|SPENT|BURNING|RED GLOW/.test(word)) ?? null;
     const words = new Set();
     const wrong = [];
     let homes = 0;
@@ -1075,16 +1075,16 @@ const rolledOut = (state, values, env, most = 80) => {
       S.cyclicalEngine.step(cosmos, v, env);
       for (let i = 0; i < matter.n; i += 1) {
         if (cosmos.rails.matterIn[i] === 1) continue;
-        const stage = own(i) ? STAGES.indexOf(O.dotPlace(cosmos, i, v).stage) : -1;
-        if (stage < 0) homes += 1;
-        const corner = stage < 0 ? null : RD.galaxyLines([{ id: 'galaxy-stage', value: stage }]).galaxy.split(' · ')[1];
+        const stage = STAGES.indexOf(O.dotPlace(cosmos, i, v).stage);
+        if (!own(i)) homes += 1;
+        const corner = RD.galaxyLines([{ id: 'galaxy-stage', value: stage }]).galaxy.split(' · ')[1];
         const pointer = pointed(i);
         words.add(pointer);
         if (pointer !== corner) wrong.push(`dot ${i} at ${f}: the pointer says ${pointer}, the corner ${corner}`);
       }
     }
     ok(wrong.length === 0, `the pointer's word for a galaxy is the corner's, all through the cycle (${wrong.length} wrong${wrong.length > 0 ? `: ${wrong[0]}` : ''})`);
-    ok(homes > 0 && ['UNLIT', 'YOUNG', 'BURNING', 'FADING', 'SPENT'].every((word) => words.has(word)), `and every stage was seen, and HOME (${[...words].join(', ')}; ${homes})`);
+    ok(homes > 0 && ['UNLIT', 'YOUNG', 'BURNING', 'FADING', 'RED GLOW'].every((word) => words.has(word)) && !words.has('SPENT'), `and every stage was seen, and HOME (${[...words].join(', ')}; ${homes})`);
   }
   ok(found.size >= 5, `dots of ${found.size} stages through the cycle (${[...found.keys()].join(', ')})`);
   const lay = (stage, age) => P.phaseLayer({ stage, age, home: false, pointB: false }, v);
@@ -1158,13 +1158,18 @@ const rolledOut = (state, values, env, most = 80) => {
       return n;
     };
     const holeSize = () => g.holes.reduce((sum, hole) => sum + hole.r, 0);
-    // The clock on the screen is a day a second: hours of looking make it no older, whatever the cosmos does out there.
+    // A galaxy has one age, the universe's own moment, inside as on the web (THE LONG RED GLOW, 2026-12-22: "the inside of galaxies need to
+    // age and experience"; until then its age inside went at the planets' clock, a day a second, and stood still).
+    const { RED_AGE } = require(path.join(OUT, 'cyclical/phase-layer.js'));
     const young = { stage: state.phase.place.stage, age: g.age };
-    for (const hours of [0.1, 0.2]) {
+    for (const hours of [0.03, 0.06]) {
       at(from + hours);
       for (let n = 0; n < O.PHASE_EVERY; n += 1) engine.step(state, v, env);
+      const web = O.dotPlace(cosmos, dot, v);
+      ok(state.phase.place.stage === web.stage && state.phase.place.age === web.age, `${hours} of the cycle on, still inside, it is as old as its dot on the web (${web.stage} ${web.age.toFixed(2)}; ${state.phase.place.stage} ${state.phase.place.age.toFixed(2)})`);
+      if (web.stage !== 'swallowed') ok(Math.abs(g.age - web.age * RED_AGE) <= O.AGE_STEP + 1e-9, `and its suns with it (${g.age.toFixed(3)})`);
     }
-    ok(state.phase.place.stage === young.stage && g.age === young.age, `watched for a fifth of the cycle, its suns are as old as they were (${young.stage}, ${g.age})`);
+    ok(g.age > young.age + 0.1, `it grew older while somebody stayed in it (${young.age.toFixed(2)} to ${g.age.toFixed(2)})`);
     // And the label's three bars are the cosmos's, which runs on.
     const bar = (id) => engine.meters(state, v, env).find((r) => r.id === id);
     const was = { entropy: bar('entropy')?.value };
@@ -1172,22 +1177,16 @@ const rolledOut = (state, values, env, most = 80) => {
     at(from + 0.3);
     for (let n = 0; n < O.PHASE_EVERY; n += 1) engine.step(state, v, env);
     ok(bar('entropy').value !== was.entropy, `and goes on (${was.entropy} to ${bar('entropy').value})`);
-    // Near a planet's ground, where its time runs slow, it ages as slowly.
-    const aged = (slow, until) => {
-      Object.defineProperty(g, 'ease', { configurable: true, enumerable: true, get: () => slow, set() {} });
-      const was = state.phase.life.f;
-      at(from + until);
-      for (let n = 0; n < O.PHASE_EVERY; n += 1) engine.step(state, v, env);
-      return state.phase.life.f - was;
-    };
-    const [whole, quarter] = [aged(1, 0.35), aged(0.25, 0.4)];
+    // Near a planet's ground, where the planets' time runs slow, the galaxy's age does not: it is the universe's.
+    Object.defineProperty(g, 'ease', { configurable: true, enumerable: true, get: () => 0.25, set() {} });
+    at(from + 0.1);
+    for (let n = 0; n < O.PHASE_EVERY; n += 1) engine.step(state, v, env);
     Object.defineProperty(g, 'ease', { configurable: true, enumerable: true, writable: true, value: 1 });
-    ok(whole > 0 && Math.abs(quarter / whole - 0.25) < 0.01, `near a planet's ground its suns age as slowly (${quarter / whole})`);
-    // Unless you send time on yourself (SANDBOX): as far as you send it, and then the clock shown is the cosmos's.
+    ok(state.phase.place.age === O.dotPlace(cosmos, dot, v).age, 'near a planet\'s ground its suns are as old as its dot on the web all the same');
+    // Sent on by yourself (SANDBOX), it goes as far as you send it, and then the clock shown is the cosmos's.
     ok(engine.meters(state, v, env).some((r) => r.id === 'galaxy-rate'), "the clock shown is the galaxy's own");
     at(from);
     cosmos.root.sandbox.clock = { ...cosmos.root.sandbox.clock, own: true, anchorReal: S.CYCLICAL_CLOCK.now(), anchorSim: S.CYCLICAL_CLOCK.now(), speed: 60, paused: false, watch: null, glide: null };
-    state.phase.life.sim = state.phase.life.real = S.CYCLICAL_CLOCK.now();
     ok(!engine.meters(state, v, env).some((r) => r.id === 'galaxy-rate'), "sped up in SANDBOX: the clock shown is the cosmos's");
     const life = [];
     for (let f = from; f <= 0.86; f += 0.02) {
@@ -1284,7 +1283,7 @@ const rolledOut = (state, values, env, most = 80) => {
     const ours = readings().filter((r) => ['scale', 'galaxy-stage', 'galaxy-age', 'galaxy-years', 'galaxy-rate'].includes(r.id));
     ok(ours.length === 5 && ours.every((r) => r.quiet === true), "OMEGA's own readings are quiet: never drawn among the settings window's meters");
     const words = RD.galaxyLines(readings());
-    ok(words.scale === 'PLANET' && words.galaxy.startsWith(`THIS GALAXY · ${state.phase.place.stage.toUpperCase()}`), `the readout: "${words.scale}", "${words.galaxy}"`);
+    ok(words.scale === 'PLANET' && words.galaxy.startsWith(`THIS GALAXY · ${require(path.join(OUT, 'cyclical/fate.js')).stageWord(state.phase.place.stage)}`), `the readout: "${words.scale}", "${words.galaxy}"`);
     ok(words.rate === 86400 && RD.galaxyLines(engine.meters(state, omegaValues({ time: 2, backwards: true }), env)).rate === -172800, 'and its time line: a day a second at TIME 1x, two back at 2x BACKWARDS');
     state.galaxy.ease = 0.25;
     ok(RD.galaxyLines(readings()).rate === 21600, 'near the ground it says how slow time runs there');
@@ -1296,7 +1295,7 @@ const rolledOut = (state, values, env, most = 80) => {
     const back = RD.galaxyLines(engine.meters(state, v, env));
     ok(back.scale === 'COSMOS' && back.galaxy === null && back.rate === null, 'and the readout says COSMOS, its own time line');
   }
-  // Home is always alive: neutral in every stage.
+  // HOME goes like any other (Luke, 2026-12-22; neutral in every stage until then).
   {
     // The latest moment whose HOME patch still has a dot of the web (late on, all of its dots can be swallowed).
     let home = -1;
@@ -1316,8 +1315,10 @@ const rolledOut = (state, values, env, most = 80) => {
     settled(state, v, env);
     const got = O.galaxyValues(state, v);
     ok(home >= 0 && state.seed === G.HOME_SEED, `a dot of the HOME galaxy (dot ${home}, seed ${state.seed})`);
-    ok(got.holes === v.holes && got.systems === v.systems && got.glow === v.glow && state.galaxy.age === undefined, `the HOME galaxy: the reader's own look and no age, whatever its dot's stage (${state.phase.place.stage}; holes ${got.holes}/${v.holes}, age ${state.galaxy.age})`);
-    ok(!engine.meters(state, v, env).some((r) => r.id === 'galaxy-stage'), 'and the readout names no stage for it');
+    const dotsOwn = O.dotPlace(state.cosmos, home, v);
+    const want = lay(dotsOwn.stage, dotsOwn.age);
+    ok(got.holes === want.values.holes && got.glow === want.values.glow && got.starless === want.values.starless && state.galaxy.age === want.age, `the HOME galaxy: its dot's own stage, as any other's (${dotsOwn.stage} ${dotsOwn.age.toFixed(2)}; holes ${got.holes}/${want.values.holes}, age ${state.galaxy.age})`);
+    ok(RD.galaxyLines(engine.meters(state, v, env)).galaxy.startsWith('THIS GALAXY · '), 'and the readout says so');
     engine.render(state, v, new Uint32Array(env.w * env.h), palette, env);
     rolledOut(state, v, env);
   }
