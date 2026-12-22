@@ -16,7 +16,8 @@ import { mix, pixel, type Box } from '../engine';
 import { CELLS, LAT, LON, ready, type Climate, type Weather } from './climate';
 import { hash } from './sky';
 import type { CameraBasis, TerrainCamera } from './terrain/camera';
-import { planetFrame, type Facing } from './turns';
+import { eyeSky, isEyeBody } from './terrain/eye';
+import { planetFrame, turnBody, type Facing } from './turns';
 import { placeOnOrbit, type StarSystem, type Vec } from './universe';
 
 /** The gate: off, no storm is watched, ringed or named. */
@@ -178,7 +179,7 @@ function nameFor(storms: Storms, tick: number, k: number): string {
 }
 
 /** One look at the weather: each storm watched moved to where its cells are, those gone let go, new ones noticed. */
-function watch(storms: Storms, grid: Climate): void {
+function watch(storms: Storms, grid: Pick<Climate, 'tick' | 'storm'>): void {
   const steps = Number.isNaN(storms.tick) ? 1 : Math.min(GRACE, Math.abs(grid.tick - storms.tick));
   soften(grid.storm);
   for (const s of storms.list) {
@@ -227,7 +228,7 @@ function watch(storms: Storms, grid: Climate): void {
 type Follows = { system: number; planet: number; arrive: number };
 
 /** A step (a sixtieth of a second): the followed planet's storms watched, their rings coming in or going. */
-export function stepStorms(storms: Storms, weather: Weather, visit: Follows | null, clock: number): void {
+export function stepStorms(storms: Storms, weather: Weather, visit: Follows | null, clock: number, systems: readonly StarSystem[]): void {
   const key = STORMS.on && visit !== null && visit.planet >= 0 ? visit.system * 16 + visit.planet : -1;
   if (key !== storms.key) Object.assign(storms, makeStorms(), { key, told: storms.told, cell: storms.cell });
   storms.drawn = false;
@@ -241,7 +242,9 @@ export function stepStorms(storms: Storms, weather: Weather, visit: Follows | nu
   // (Its air taken away in EDIT, or the weather off: every storm with it.)
   if (grid === undefined) for (const s of storms.list) s.over = true;
   if (!ready(grid, clock, visit.planet) || grid.tick === storms.tick) return;
-  watch(storms, grid);
+  // (EYE WORLDS: its storms are where they are drawn, gathered over its living ring: `terrain/eye.ts`.)
+  const eyed = isEyeBody(turnBody(systems, visit.system, visit.planet));
+  watch(storms, eyed ? { tick: grid.tick, storm: eyeSky({ cloud: grid.cloud, storm: grid.storm, rows: LAT, cols: LON, sunAt: grid.sunAt }).storm } : grid);
   storms.tick = grid.tick;
 }
 

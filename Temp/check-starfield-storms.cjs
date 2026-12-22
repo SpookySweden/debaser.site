@@ -302,6 +302,31 @@ for (const [word, features, k, p] of [['OMEGA, a gas world', OMEGA, 3, 2], ['OME
 }
 
 {
+  // ------------------------------------------------------------------ an EYE world: its storms are over its living ring, where they are drawn
+  const EY = require(path.join(OUT, 'starfieldplus/terrain/eye.js'));
+  const s = ST.newStars(W, H, { features: OMEGA });
+  let [worlds, met, off] = [0, 0, 0];
+  for (let k = 0; k < s.systems.length && worlds < 6; k += 1) for (let p = 0; p < s.systems[k].planets.length; p += 1) {
+    const c = CL.conditionsOf(s.systems, k, p);
+    if (c === null || !EY.isEyeBody(TU.turnBody(s.systems, k, p))) continue;
+    worlds += 1;
+    const offset = CL.offsetOf(p);
+    const g = CL.startClimate(c, 1000, offset);
+    while (g.tick < 1000) CL.stepClimate(g, c, offset);
+    const kept = SM.makeStorms();
+    for (let n = 0; n < 300; n += 1) {
+      CL.stepClimate(g, c, offset);
+      SM.stepStorms(kept, { system: k, grids: new Map([[k * 16 + p, g]]), past: new Map() }, { system: k, planet: p, arrive: 1 }, g.tick * CL.CLIMATE_DT - offset + 0.01, s.systems);
+      if (n % 10 === 0) for (const one of kept.list) if (!one.over && one.seen >= 25) {
+        met += 1;
+        if (EY.eyeRing(one.x * Math.cos(g.sunAt) + one.z * Math.sin(g.sunAt)) < 0.2) off += 1;
+      }
+    }
+  }
+  ok(worlds > 0 && met > 0 && off === 0, `an EYE world's storms are over its ring, not under its sun or on its ice (${worlds} worlds, ${met} looks, ${off} off it)`);
+}
+
+{
   // ------------------------------------------------------------------ why there is a storm: heat, then wind, then wet air pushed up
   // On three worlds: the winds stilled, there is no storm at the next step (and it is back as the heat pulls them again); the heat
   // made even all over, so nothing pulls the wind, it dies down over some seconds, not at once; in air with no water, none.

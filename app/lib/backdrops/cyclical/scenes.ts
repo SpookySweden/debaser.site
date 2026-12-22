@@ -24,7 +24,8 @@ export type Scene = {
   name: string;
   savedAt: number;
   knobs: Record<string, unknown>;
-  clock: { t: number; rate: number };
+  /** `t`: the moment; `rate`: the speed against LIVE (0 paused); `pace`: world seconds a real second, on a pace clock only. */
+  clock: { t: number; rate: number; pace?: number };
   bodies: SavedBody[];
   galaxy: number | null;
   /** The rest of what the sky holds (`scene-live.ts`'s `SceneSky`, which checks it): plain data, kept as it is; null for none. */
@@ -136,7 +137,8 @@ export function cleanScene(s: unknown): Scene | null {
     if (s.galaxy !== null && !isNum(s.galaxy)) return null;
     const sky = s.sky === undefined ? null : copyValue(s.sky, 0);
     if (sky === undefined) return null;
-    return { v: 1, name, savedAt: s.savedAt, knobs, clock: { t: s.clock.t, rate: s.clock.rate }, bodies, galaxy: s.galaxy, sky };
+    const pace = isNum(s.clock.pace) && s.clock.pace > 0 ? { pace: s.clock.pace } : {};
+    return { v: 1, name, savedAt: s.savedAt, knobs, clock: { t: s.clock.t, rate: s.clock.rate, ...pace }, bodies, galaxy: s.galaxy, sky };
   } catch {
     return null;
   }

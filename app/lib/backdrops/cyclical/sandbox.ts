@@ -48,16 +48,23 @@ export type SimClock = {
 
 export const SHARED: SimClock = { own: false, anchorReal: 0, anchorSim: 0, speed: 1, paused: false, watch: null, glide: null, pace: 0, world: 0, length: 0 };
 
-/** World seconds in an hour, a day, a week. */
+/** A second of world time a real second: the slowest rung, and its words. */
+export const REAL_PACE = 1;
+export const REAL_WORDS = 'REAL TIME';
+/** World seconds in a minute, an hour, a day, a week. */
+export const MINUTE_S = 60;
 export const HOUR_S = 3_600;
 export const DAY_S = 86_400;
 export const WEEK_S = 7 * DAY_S;
 /**
- * Card 1: the selector's rungs below LIVE, in world time a real second (world seconds), with their words. SANDBOX opens at the
- * first (`START_PACE`). Faster than these the rungs are LIVE's own multiples (`SPEEDS`), with LIVE between, where the shared
+ * Card 1: the selector's rungs below LIVE, in world time a real second (world seconds), with their words. SANDBOX opens at
+ * 1 HOUR/S (`START_PACE`); below it, a minute a second and real time (Luke, 2026-12-22: "it should slow down to near real time
+ * if so chosen"). Faster than these the rungs are LIVE's own multiples (`SPEEDS`), with LIVE between, where the shared
  * pace is now (`livePace`).
  */
 export const PACES: readonly { pace: number; word: string }[] = [
+  { pace: REAL_PACE, word: REAL_WORDS },
+  { pace: MINUTE_S, word: '1 MINUTE/S' },
   { pace: HOUR_S, word: '1 HOUR/S' },
   { pace: DAY_S, word: '1 DAY/S' },
   { pace: WEEK_S, word: '1 WEEK/S' },
@@ -68,6 +75,18 @@ export const PACES: readonly { pace: number; word: string }[] = [
   { pace: 1e6 * YEAR_S, word: '1 MYR/S' },
 ];
 export const START_PACE = HOUR_S;
+/** The rungs up to 1 HOUR/S are paces even where LIVE is slower than they are. */
+const heldRung = (pace: number): boolean => pace <= HOUR_S && PACES.some((each) => each.pace === pace);
+/**
+ * Whether the slider's `pace` is a pace of its own (`setPace`) rather than a multiple of LIVE (`setSpeed`), where LIVE goes at
+ * `live`: everything below LIVE, and REAL TIME, 1 MINUTE/S and 1 HOUR/S always. LIVE is slower than those for the first seconds
+ * of a cycle, and one asked for then must stay what it says instead of racing off with LIVE.
+ */
+export const ownPace = (pace: number, live: number): boolean => pace < live * 0.999 || heldRung(pace);
+/** The slider's rungs where LIVE goes at `live`, slowest first: the paces of their own, and LIVE's multiples. */
+export function rungsAt(live: number): number[] {
+  return [...new Set([...PACES.map((each) => each.pace).filter((each) => ownPace(each, live)), ...SPEEDS.map((each) => live * each)])].sort((a, b) => a - b);
+}
 /** Past this many world seconds since its anchor a pace clock starts again from the moment it shows (the fine part then matters to nobody). */
 const REBASE_S = 1_000 * YEAR_S;
 
@@ -163,6 +182,35 @@ function paceMoment(clock: SimClock, real: number): number {
   return from;
 }
 
+/**
+ * A pace clock slower than 1 HOUR/S: its pace as a share of the sky's motion at TIME 1, which stands for 1 HOUR/S (0 paused);
+ * undefined for every other clock. Below that share only what goes by world time slows (orbits, spin, climate, thrown
+ * bodies: `dive.ts`); what has its own pace (twinkle, fire, rain, wind, the drift) keeps it.
+ */
+export function slowShare(clock: SimClock): number | undefined {
+  if (!clock.own || !(clock.pace > 0) || clock.pace >= HOUR_S) return undefined;
+  return clock.paused ? 0 : clock.pace / HOUR_S;
+}
+
+/**
+ * A slow pace's share near a planet's ground, where the sky slows time to `ease` of itself: slowed with it, but never under real
+ * time (standing there at REAL TIME, a second is a second). Paused (0) stays paused.
+ */
+export function easedShare(share: number, ease: number): number {
+  return Math.max(share * ease, Math.min(share, REAL_PACE / HOUR_S));
+}
+
+/**
+ * World seconds until (past: since, negative) the moment `left` seconds of the SHARED clock on from share `share` of a cycle of
+ * `minutes`: how long a slow pace's own world has to wait for it. Where no years pass between the two, the cycle runs at x1,
+ * so `left` itself.
+ */
+export function worldUntil(share: number, left: number, minutes: number): number {
+  const at = Math.max(0, Math.min(1, share + (left * 1000) / cycleMs(minutes)));
+  const world = (yearsAt(at) - yearsAt(share)) * YEAR_S;
+  return world === 0 ? left : world;
+}
+
 /** The speed the clock runs at now (0 paused); x1 once WATCH THE CYCLE is over. A pace clock: its pace over LIVE's here. */
 export function speedNow(clock: SimClock, real: number): number {
   if (!clock.own) return 1;
@@ -213,8 +261,11 @@ function anchored(clock: SimClock, real: number, change: Partial<SimClock>): Sim
  * (`setSpeed`) leaves the pace.
  */
 export function setPace(clock: SimClock, real: number, pace: number, minutes: number): SimClock {
-  return anchored(clock, real, { pace: Math.max(PACES[0].pace, Math.min(PACES[PACES.length - 1].pace, pace)), length: cycleMs(minutes) });
+  return anchored(clock, real, { pace: heldPace(pace), length: cycleMs(minutes) });
 }
+
+/** A pace held between the slowest rung and the fastest. */
+const heldPace = (pace: number): number => Math.max(PACES[0].pace, Math.min(PACES[PACES.length - 1].pace, pace));
 
 /**
  * Card 1's ONE way in (the coordinator, 2026-12-12: SANDBOX, and HOME ARRIVAL's START, open through this): your own clock at
@@ -224,8 +275,12 @@ export function openSlow(clock: SimClock, real: number, minutes: number): SimClo
   return { own: true, anchorReal: real, anchorSim: simNow(clock, real), speed: 1, paused: false, watch: null, glide: null, pace: START_PACE, world: 0, length: cycleMs(minutes) };
 }
 
-/** Push 7: a saved scene's clock, held at moment `sim` at its saved speed (0 paused; a speed the ladder hasn't got: x1). */
-export function loadedClock(real: number, sim: number, speed: number): SimClock {
+/**
+ * Push 7: a saved scene's clock, held at moment `sim` at its saved speed (0 paused; a speed the ladder hasn't got: x1). A scene
+ * saved on a pace clock kept its `pace` too, and comes back at it (in a cycle of `minutes`).
+ */
+export function loadedClock(real: number, sim: number, speed: number, pace = 0, minutes: number = CYCLE_MINUTES.default): SimClock {
+  if (pace > 0) return { own: true, anchorReal: real, anchorSim: sim, speed: 1, paused: speed === 0, watch: null, glide: null, pace: heldPace(pace), world: 0, length: cycleMs(minutes) };
   const known = SPEEDS.find((each) => each === speed);
   return { own: true, anchorReal: real, anchorSim: sim, speed: known ?? 1, paused: speed === 0, watch: null, glide: null, pace: 0, world: 0, length: 0 };
 }
@@ -306,9 +361,16 @@ export function speedWord(speed: number): string {
   return word;
 }
 
-/** Card 1: world time a real second in words (`1 HOUR/S`, `3.2 DAYS/S`, `0.4 YEAR/S`, `2.5 MYR/S`). */
+/** Card 1: world time a real second in words (`REAL TIME`, `1 MINUTE/S`, `3.2 DAYS/S`, `2.5 MYR/S`). */
 export function paceWords(pace: number): string {
   if (!(pace > 0)) return 'STILL';
+  // Under a minute a second (a hair short of it still reads as the minute): real time, give or take what RUNNING measures, or
+  // the seconds themselves.
+  if (pace < MINUTE_S * 0.99) {
+    if (Math.abs(pace - REAL_PACE) < 0.05) return REAL_WORDS;
+    const n = pace.toFixed(pace < 10 ? 1 : 0).replace(/\.0$/, '');
+    return `${n} ${n === '1' ? 'SECOND/S' : 'SECONDS/S'}`;
+  }
   const units: readonly [number, string, string][] = [
     [1e12 * YEAR_S, 'TYR/S', 'TYR/S'],
     [1e9 * YEAR_S, 'BYR/S', 'BYR/S'],
@@ -317,7 +379,7 @@ export function paceWords(pace: number): string {
     [WEEK_S, 'WEEK/S', 'WEEKS/S'],
     [DAY_S, 'DAY/S', 'DAYS/S'],
     [HOUR_S, 'HOUR/S', 'HOURS/S'],
-    [60, 'MINUTE/S', 'MINUTES/S'],
+    [MINUTE_S, 'MINUTE/S', 'MINUTES/S'],
   ];
   const [size, one, many] = units.find(([each]) => pace >= each * 0.9995) ?? units[units.length - 1];
   const n = pace / size;

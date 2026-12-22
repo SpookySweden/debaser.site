@@ -26,6 +26,7 @@ const PLANTS = [
   ['no name written above the screen', G + 'storms.js', 'room.y0 < 0', 'false'],
   ['a storm that needs no wind (climate.ts)', G + 'climate.js', 'lift * STORMY - STORM_FROM', '0.5 * STORMY - STORM_FROM'],
   ['a storm that needs no wet air (climate.ts)', G + 'climate.js', '(full - 0.45) / 0.3', '1'],
+  ["an EYE world's storms where they are drawn", G + 'storms.js', 'watch(storms, eyed ?', 'watch(storms, false ?'],
   ['no name over a window', G + 'storms.js', 'const rooms = [...view.solids]', 'const rooms = []'],
   ["no name over another storm's", G + 'storms.js', 'rooms.push(room)', 'void room'],
   ['the ring made of light dots', G + 'storms.js', /pixels\[i\] = \(0, engine_1\.mix\)\(pixels\[i\], white, 0\.9 \* s\.light\);/, ''],

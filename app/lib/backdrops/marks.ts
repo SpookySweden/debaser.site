@@ -25,7 +25,7 @@ export type MarkOut = {
   /** A crash foreseen from a partial flight: its time and place are about, not exact. */
   about?: boolean;
   /** FATED CRASHES (F2): the universe's own crash, on the cycle's clock (real seconds until it; past, negative), what it is, and how this reader stopped it (0 stopped, 1 spared, -1 not). */
-  fated?: { what: string; left: number; stopped: number };
+  fated?: { what: string; left: number; stopped: number; world?: number };
   /** X4: the system the crash was in, and how many records that system holds in all (shown or not), for the far view's `×7`. */
   sys?: number;
   all?: number;
@@ -43,7 +43,9 @@ export function yearsWords(years: number): string {
 }
 
 /** A web mark's words, `since` real seconds after it came: `IN 1:07 (310 MILLION YEARS)`, then whose hole and what it takes. */
-export function webWords(w: NonNullable<MarkOut['web']>, since: number): string[] {
+export function webWords(w: NonNullable<MarkOut['web']>, since: number, world = false): string[] {
+  // (A slow pace: the shared clock's countdown is not this reader's, so the world's own years alone.)
+  if (world) return [w.left > 0 ? `IN ${yearsWords(w.years)}` : `${yearsWords(w.years)} AGO`, `${w.knot} ${w.left > 0 ? 'TAKES' : 'TOOK'} A ${w.kind}`, 'CLICK TO DIVE THERE'];
   const left = w.left - since;
   const s = Math.max(0, Math.floor(Math.abs(left)));
   const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -98,7 +100,9 @@ export function fatedWords(f: NonNullable<MarkOut['fated']>, since: number): str
   const left = f.left - since;
   const s = Math.max(0, Math.floor(Math.abs(left)));
   const clock = s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  const when = left > 0 ? `IN ${clock} (${s} DAYS)` : `${clock} AGO (${s} DAYS)`;
+  // (A slow pace: the world time until it, which is what this reader would wait.)
+  const slow = f.world === undefined ? null : f.world > 0 ? `IN ${spanWords(f.world)}` : `${spanWords(f.world)} AGO`;
+  const when = slow ?? (left > 0 ? `IN ${clock} (${s} DAYS)` : `${clock} AGO (${s} DAYS)`);
   const how = f.stopped === 0 ? ['YOU STOPPED IT'] : f.stopped === 1 ? ['SPARED, IT WAS ALREADY YOURS'] : [];
   return [`FATED · ${when}`, f.what, ...how];
 }
@@ -107,6 +111,8 @@ export type Marks = {
   mode: 'smart' | 'all' | 'off';
   /** Galaxy seconds a real second. */
   rate: number;
+  /** SANDBOX slower than 1 HOUR/S: the words give world time (a galaxy second is a world hour), not the wait on the shared clock. */
+  world?: boolean;
   marks: MarkOut[];
   /** STORMS YOU CAN FOLLOW (R1205-20): the followed planet's storms, by name (`StormTags.tsx`); none: not said. */
   storms?: StormTag[];
@@ -124,9 +130,9 @@ const isMode = (v: unknown): v is Marks['mode'] => v === 'smart' || v === 'all' 
 
 /** What the sky sent, kept (null, or anything that is not marks, clears them). */
 export function setBackdropMarks(next: unknown, cell: number): void {
-  const raw = next as { mode?: unknown; rate?: unknown; marks?: unknown; storms?: unknown } | null;
+  const raw = next as { mode?: unknown; rate?: unknown; world?: unknown; marks?: unknown; storms?: unknown } | null;
   const ok = raw !== null && typeof raw === 'object' && isMode(raw.mode) && typeof raw.rate === 'number' && Array.isArray(raw.marks);
-  const marks: Marks | null = ok ? { mode: raw.mode as Marks['mode'], rate: raw.rate as number, marks: raw.marks as MarkOut[], storms: Array.isArray(raw.storms) ? (raw.storms as StormTag[]) : undefined, cell, at: performance.now() } : null;
+  const marks: Marks | null = ok ? { mode: raw.mode as Marks['mode'], rate: raw.rate as number, world: raw.world === true, marks: raw.marks as MarkOut[], storms: Array.isArray(raw.storms) ? (raw.storms as StormTag[]) : undefined, cell, at: performance.now() } : null;
   if (marks === null && current === null) return;
   current = marks;
   for (const listener of listeners) listener();
@@ -145,6 +151,7 @@ export function spanWords(seconds: number): string {
   if (s < 5400) return `${Math.floor(s / 60)} MIN ${String(Math.floor(s % 60)).padStart(2, '0')} S`;
   if (s < 172_800) return `${Math.floor(s / 3600)} H ${Math.floor((s % 3600) / 60)} MIN`;
   if (s < 86_400 * 90) return `${Math.floor(s / 86_400)} D ${Math.floor((s % 86_400) / 3600)} H`;
+  if (s >= 1_000 * YEAR_S) return yearsWords(s / YEAR_S);
   return `${(s / YEAR_S).toFixed(s < YEAR_S * 10 ? 2 : 0)} YEARS`;
 }
 

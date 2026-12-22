@@ -108,7 +108,8 @@ export function newAimPath(): AimPath {
 export function aimStep(galaxy: StarState, values: Values): number {
   if (values.backwards === true) return 0;
   const rate = galaxy.simRate;
-  const step = rate === undefined ? (1 / 60) * (values.time as number) : Math.min(3 / 60, Math.max(0, rate) / 60);
+  // (Below TIME 1's share, REAL TIME's and paused's, the line is still the path, only taken slower: the knob's own substep.)
+  const step = rate === undefined || rate < 1 ? (1 / 60) * (values.time as number) : Math.min(3 / 60, rate / 60);
   return step > 0 && Number.isFinite(step) ? step / 2 : 0;
 }
 
