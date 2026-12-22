@@ -86,7 +86,7 @@ const PLANTS = [
 ];
 
 const only = process.argv[2];
-const JOBS = Number(process.env.JOBS ?? 4);
+const JOBS = Math.max(1, Number(process.env.JOBS) || 4);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'portrait-plant-'));
 const run = (env) => new Promise((done) => {
   const child = spawn(process.execPath, [CHECK], { env: { ...process.env, ...env } });
@@ -150,7 +150,11 @@ async function all() {
   };
   await Promise.all(Array.from({ length: JOBS }, work));
 }
-all().finally(() => {
+all().catch((e) => {
+  console.error(e);
+  bad += 1;
+}).finally(() => {
+  if (only && total === 0) bad += 1; // (No plant by that name: nothing was shown.)
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(bad === 0 ? `mutate-portrait: unplanted green, all ${total} plants turned the check red` : `mutate-portrait: ${bad} problem(s)`);
   process.exit(bad === 0 ? 0 : 1);

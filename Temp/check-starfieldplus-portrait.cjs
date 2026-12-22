@@ -322,15 +322,21 @@ for (const kind of ['spiral', 'giant']) {
   const pixels = kit.picture(state, VALUES, W, H, e);
   const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
   near(state.heartKnot, Math.max(3, (0.12 * world.portrait.radius * camera.focal) / Math.hypot(camera.x, camera.y, camera.z)), 1e-6, `${kind}: its glow, at least 0.12 of the galaxy's radius`);
-  const light = (x, y) => (pixels[y * W + x] & 255) + ((pixels[y * W + x] >>> 8) & 255) + ((pixels[y * W + x] >>> 16) & 255);
-  let best = { sum: -1 };
-  for (let y = 2; y < H - 2; y += 1) for (let x = 2; x < W - 2; x += 1) {
-    let sum = 0;
-    for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) sum += light(x + dx, y + dy);
-    if (sum > best.sum) best = { sum, x, y };
-  }
+  const lightOn = (px) => (x, y) => (px[y * W + x] & 255) + ((px[y * W + x] >>> 8) & 255) + ((px[y * W + x] >>> 16) & 255);
+  const light = lightOn(pixels);
   const mid = place(camera, 0, 0, 0);
-  assert.ok(Math.hypot(best.x + 0.5 - mid.x, best.y + 0.5 - mid.y) <= 3, `${kind}: the brightest patch is its heart (${best.x}, ${best.y})`);
+  // (In NATURAL, and in the free colours.)
+  const free = kit.VALUES({ colours: 'mix' });
+  const other = kit.stateAt(world, W, H, free, sun(kind), 0.7);
+  for (const [look, of] of [['NATURAL', light], ['free colours', lightOn(kit.picture(other.state, free, W, H, other.e))]]) {
+    let best = { sum: -1 };
+    for (let y = 2; y < H - 2; y += 1) for (let x = 2; x < W - 2; x += 1) {
+      let sum = 0;
+      for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) sum += of(x + dx, y + dy);
+      if (sum > best.sum) best = { sum, x, y };
+    }
+    assert.ok(Math.hypot(best.x + 0.5 - mid.x, best.y + 0.5 - mid.y) <= 3, `${kind}, ${look}: the brightest patch is its heart (${best.x}, ${best.y})`);
+  }
   assert.ok([-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => light(Math.floor(mid.x) + dx, Math.floor(mid.y) + dy) === 0)), `${kind}: one dark cell in it`);
   // It comes up with the wave: from nothing, never by a jump.
   let was = 0;
