@@ -93,10 +93,20 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
   }
   if (found === null) { wrong.push(`${name}: no star to mark was found`); await context.close(); return; }
   const from = await seen();
-  // (Where it is now: the view turns slowly by itself.)
-  const [k, x, y] = from.suns.find(([one]) => one === found[0]) ?? found;
-  const hand = [(x + 0.5) * from.cell, (y + 0.5) * from.cell];
-  await page.mouse.move(...hand);
+  // (The view turns slowly by itself, so the star is followed as a hand follows it: read twice, and pressed where it will be. The steadiest of those aside.)
+  const at0 = Date.now();
+  await sleep(500);
+  const later = await seen();
+  const gone = Date.now() - at0;
+  const steady = later.suns.flatMap(([one, sx, sy]) => {
+    const was = from.suns.find(([other]) => other === one);
+    if (was === undefined || one === from.visit || sx * from.cell < 100 || sx * from.cell > WIDE * 0.62 || sy * from.cell < 100 || sy * from.cell > TALL - 190 || Math.hypot(sx * from.cell - WIDE / 2, sy * from.cell - TALL / 2) < 180) return [];
+    return [{ k: one, x: sx, y: sy, vx: (sx - was[1]) / gone, vy: (sy - was[2]) / gone, others: Math.min(...later.suns.filter(([o]) => o !== one).map(([, ox, oy]) => Math.hypot(ox - sx, oy - sy)), 1e9) }];
+  }).filter((one) => one.others > 14).sort((a, b) => Math.hypot(a.vx, a.vy) - Math.hypot(b.vx, b.vy));
+  if (steady.length === 0) { wrong.push(`${name}: no star stood still enough to click`); await context.close(); return; }
+  const { k, x, y, vx, vy } = steady[0];
+  const ahead = Date.now() - at0 - gone + 80;
+  await page.mouse.move((x + vx * ahead + 0.5) * from.cell, (y + vy * ahead + 0.5) * from.cell);
   await page.mouse.down();
   await sleep(60);
   await page.mouse.up();

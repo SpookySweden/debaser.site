@@ -765,7 +765,11 @@ function tellDrive(state: Omega & object): void {
   const suns: number[][] = [];
   for (let n = 0; n < drawnLast.is; n += 1) if (scratch.kind[n] === 0 && scratch.system[n] >= 0) suns.push([scratch.system[n], scratch.sx[n], scratch.sy[n]]);
   for (let n = 0; n < farPick.n; n += 1) suns.push([farPick.k[n], farPick.sx[n], farPick.sy[n]]);
-  Object.assign(told, { mark: markNow(state), visit: state.galaxy?.visit?.system ?? -1, suns });
+  const { galaxy } = state;
+  if (galaxy === null) return;
+  // (One behind a hole's disc is not there to point at, nor one a nearer one stands over.)
+  const clicked = suns.filter(([k, x, y]) => { const hit = bodyUnder(galaxy, x, y); return hit !== null && hit[0] === k && hit[1] < 0; });
+  Object.assign(told, { mark: markNow(state), visit: galaxy.visit?.system ?? -1, suns: clicked });
 }
 
 /** The mark, over the finished sky: the star's light, its corners, its name and how far; or the way to it, when it is not in view. `cell`: GRID, screen pixels a cell. */
