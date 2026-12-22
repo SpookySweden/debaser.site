@@ -80,6 +80,14 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
   }
 }
 
+/**
+ * AUTO's step (`cyclical/auto-near.ts`), the faint field's: the first `keep` of a list dealt in no order, so what goes is
+ * thinned evenly all over and the loop is that much shorter. The last few of those kept are part faded, so a list growing or shrinking
+ * comes and goes softly. All kept: 1. (The far galaxies are never thinned: few as they are, three in four of them gone saved 0.1 to 0.2 ms.)
+ */
+const keptOf = (n: number, keep = 1): number => Math.ceil(n * Math.max(0, Math.min(1, keep)));
+const edgeOf = (k: number, kept: number, n: number): number => (kept >= n ? 1 : Math.min(1, (kept - k) / (0.04 * n)));
+
 /* ------------------------------------------------------------------ the faint field */
 
 /** The very many stars too faint to know one by one: single cells, thick where the galaxy is, hardly any out of it. */
@@ -107,14 +115,15 @@ function fieldOf(seed: number): FieldStars {
 }
 /** `sky`: a number that changes whenever `through` would answer differently (while you stand still it does not, and each star keeps its answer).
  * `through`: how much of the galaxy lies that way (0 to 1); `inkOf`: a star's ink by its own number. On empty cells only. */
-export function drawField(pixels: Uint32Array, w: number, h: number, camera: Camera, look: { seed: number; share: number; sky: number; through: (x: number, y: number, z: number) => number; inkOf: (heat: number) => number; black: number }): void {
+export function drawField(pixels: Uint32Array, w: number, h: number, camera: Camera, look: { seed: number; share: number; keep?: number; sky: number; through: (x: number, y: number, z: number) => number; inkOf: (heat: number) => number; black: number }): void {
   if (look.share <= 0) return;
   const stars = fieldOf(look.seed);
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   const { way, rank, behind, asked } = stars;
   // (Nothing nearer the edge of sight than the screen's corner: most are turned away with one sum.)
   const corner = focal / Math.sqrt(focal * focal + (w * w + h * h) / 4) - 1e-3;
-  for (let k = 0; k < FIELD.count; k += 1) {
+  const kept = keptOf(FIELD.count, look.keep);
+  for (let k = 0; k < kept; k += 1) {
     const x = way[k * 3];
     const y = way[k * 3 + 1];
     const z = way[k * 3 + 2];
@@ -128,7 +137,7 @@ export function drawField(pixels: Uint32Array, w: number, h: number, camera: Cam
       behind[k] = look.through(x, y, z);
       asked[k] = look.sky;
     }
-    const lit = smooth(0, 0.1, (0.05 + 0.95 * behind[k]) * look.share - rank[k]);
+    const lit = smooth(0, 0.1, (0.05 + 0.95 * behind[k]) * look.share - rank[k]) * edgeOf(k, kept, FIELD.count);
     if (lit > 0) pixels[sy * w + sx] = overPage(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
   }
 }
