@@ -212,7 +212,10 @@ part('galaxy', () => {
   // From inside a galaxy, close to one of its suns.
   const run = sky(0.5);
   const { state, env } = run;
-  O.dive(state, S.homeDotOf(state.cosmos.cycle), values, env);
+  // (Any galaxy: the first there is that isn't HOME.)
+  const { cosmos } = state;
+  const home = S.homeDotOf(cosmos.cycle);
+  O.dive(state, Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => i !== home && cosmos.rails.matterIn[i] !== 1), values, env);
   for (let k = 0; k < 60 && state.rung !== 'galaxy'; k += 1) run.step();
   for (let k = 0; k < 14; k += 1) {
     run.act('zoom-in');

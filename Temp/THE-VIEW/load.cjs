@@ -20,10 +20,9 @@ function resolveTs(from, spec) {
 let edit = null;
 /** Files taken from another lane's branch for a clip, by where they would stand. */
 const borrowed = new Map();
+/** (Before `engine()`: what it then loads there is this.) */
 function borrow(name, text) {
-  const file = path.join(REPO, 'app', 'lib', 'backdrops', name);
-  borrowed.set(file, text);
-  return loadTs(file);
+  borrowed.set(path.join(REPO, 'app', 'lib', 'backdrops', name), text);
 }
 function loadTs(file) {
   if (cache.has(file)) return cache.get(file).exports;
