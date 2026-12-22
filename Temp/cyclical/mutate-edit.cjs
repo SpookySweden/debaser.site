@@ -158,7 +158,6 @@ const PLANTS = [
   { file: 'live', name: 'B6: a loose sun left under a cell', from: '  if (!changed && !lost && (world || away <= want)) return;\n', to: '  if (want > 0) return;\n' },
   { file: 'model', name: 'B6: ice reads rock round a hotter sun', from: 'lookType(one) !== undefined)) b.type = made;', to: 'lookType(one) !== undefined)) void made;' },
   { file: 'model', name: 'B6: a collapse one way only', from: '  if (fell !== undefined && ', to: '  if (fell !== undefined && number < 0 && ' },
-  { file: 'live', name: 'B6: a dark sun reopened as a small rock', from: '  const dark = darkSuns.has(f);', to: '  const dark = false;' },
   { file: 'card', name: 'B6: the held row drawn with its keys on', from: '  const locked = row.locked !== undefined;', to: '  const locked = false;' },
   { file: 'card', name: 'B6: no line saying what moves together', from: "card.link !== undefined && (", to: "card.link === '' && (" },
 ];

@@ -270,20 +270,14 @@ function at(open: EditLive, id: string): EditLive {
   return open;
 }
 
-/** BODY EDITOR B6: suns gone dark (planets to the sky, weighed as suns), so that one pressed again on its own card reads as it did. */
-const darkSuns = new WeakSet<Free>();
-const markDark = (f: Free, b: EditBody): void => void (f.kind === PLANET && plainScale(b) ? darkSuns.add(f) : darkSuns.delete(f));
-
 /** A body POWERS added, on its own card. */
 function lone(f: Free): EditLive {
-  const dark = darkSuns.has(f);
-  const type = f.kind === HOLE ? 'hole' : f.kind === SUN || dark ? 'star' : 'rock';
+  const type = f.kind === HOLE ? 'hole' : f.kind === SUN ? 'star' : 'rock';
   // The card's mass from the free body's pull (the inverse of `planetPull` for a planet).
-  const m = cardMassOf(f, false, dark);
+  const m = cardMassOf(f);
   const empty: EditState = { system: -1, name: 'ADDED', time: 0, bodies: [], rails: [], added: 0 };
   const added = addToState(empty, { type, x: 0, y: 0, z: 0, vx: f.vx, vy: f.vy, vz: f.vz, m, r: f.r, heat: f.heat });
   const id = added.id;
-  if (dark) added.state = { ...added.state, bodies: added.state.bodies.map((b) => ({ ...b, type: 'gas' })) };
   // FATED CRASHES (fix (a), 2026-12-12): a FATED comet taken by hand is named COMET on its card, not ADDED PLANET 1.
   const state = FATED_COMETS.has(f) ? { ...added.state, name: 'COMET', bodies: added.state.bodies.map((b) => (b.id === id ? { ...b, name: 'COMET' } : b)) } : added.state;
   return {
@@ -578,7 +572,6 @@ function put(live: EditLive, galaxy: StarState, b: EditBody, at: Vec, v: Vec): v
   if (p !== null && live.k >= 0) f.of = live.k * 16 + Number(p[1]);
   // BODY EDITOR B6: which body of its system it is, so that its system goes on being drawn as itself (`loose.ts`). A dead sun's draws none of its worlds: as before.
   if (live.k >= 0 && live.sun?.how !== DWARF) f.part = partOf(live.k, b.id);
-  markDark(f, b);
   live.bound.set(b.id, f);
 }
 
@@ -720,8 +713,7 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
     f.m = pullOfBody(b);
     f.r = b.r;
     f.heat = b.heat;
-    markDark(f, b);
-    if (!MOVES.has(key) || b.id !== live.id) continue;
+      if (!MOVES.has(key) || b.id !== live.id) continue;
     if (live.k < 0) {
       f.vx = b.vx;
       f.vy = b.vy;

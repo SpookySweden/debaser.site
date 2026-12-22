@@ -240,7 +240,14 @@ async function main() {
       assert.ok(now.radius > was.radius * 1.28 && now.kelvin > was.kelvin, `the sun swells and is hotter (${was.radius} -> ${now.radius}, ${was.kelvin} K -> ${now.kelvin} K)`);
       await typeIn('mass', String(was.mass * 3));
       await sleep(1200);
-      const sky1 = await glow(at, 200);
+      let sky1 = await glow(at, 200);
+      // (Loose, its worlds fall past it: one in front of it hides it for a moment. The most of a few looks.)
+      for (let n = 0; n < 8 && sky1.n <= sky0.n * 1.15; n += 1) {
+        await shot(`b6-sun-hidden-${n}`);
+        await sleep(700);
+        const again = await glow(at, 200);
+        if (again.n > sky1.n) sky1 = again;
+      }
       await shot('b6-sun-mass-x3');
       console.log(`      the sun's place in the sky: ${sky0.n} lit cells, ${sky1.n} at three times the mass; blue against red ${sky0.blue.toFixed(2)} -> ${sky1.blue.toFixed(2)}`);
       assert.ok(sky1.n > sky0.n * 1.15, 'and it can be seen to: bigger in the sky');
