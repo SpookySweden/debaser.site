@@ -61,7 +61,7 @@ function treeOf(name) {
   const { execFileSync } = require('node:child_process');
   const to = fs.mkdtempSync(path.join(os.tmpdir(), 'gas-ride-old-'));
   process.on('exit', () => fs.rmSync(to, { recursive: true, force: true }));
-  for (const file of execFileSync('git', ['ls-tree', '-r', '--name-only', name, '--', 'app/lib/backdrops', 'app/lib/life'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((one) => /\.(ts|json)$/.test(one))) {
+  for (const file of execFileSync('git', ['ls-tree', '-r', '--name-only', name, '--', 'app/lib'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((one) => /\.ts$/.test(one) || (/\.json$/.test(one) && one.includes('/life/')))) {
     fs.mkdirSync(path.dirname(path.join(to, file)), { recursive: true });
     fs.writeFileSync(path.join(to, file), execFileSync('git', ['show', `${name}:${file}`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 }));
   }
