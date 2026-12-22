@@ -20,7 +20,8 @@ import type { Points } from '../starfieldplus/draw-sparkle';
 import { EDGE, RULE, STEPS, eatenOf, type Book } from './book';
 
 export const SPARKLE = {
-  on: true,
+  /** Off until Luke has seen it: true is all it takes. */
+  on: false as boolean,
   /** Among how many of the galaxy's faint suns the points are picked (any first part of them is an even sample). */
   among: 6000,
   /** The most blue points at once, and how many there are for each sun of the list born a step (a listed sun stands for `standsFor`). */
@@ -143,12 +144,12 @@ export function* sparkling({ seed, cycle, book, suns, faint, at }: SparkleInput)
   const born = new Float64Array(STEPS + 1);
   const blue = new Float64Array(STEPS + 1);
   const late = new Float64Array(STEPS + 1);
-  const keep = 1 - 1 / SPARKLE.lasts;
+  const left = 1 - 1 / SPARKLE.lasts;
   const [soonest, latest] = SPARKLE.waits;
   const span = Math.log(latest / soonest);
   for (let s = 0; s < Math.min(STEPS, book.until); s += 1) {
-    born[s] = (s > 0 ? born[s - 1] * keep : 0) + births[s] / SPARKLE.lasts;
-    blue[s] = (s > 0 ? blue[s - 1] * keep : 0) + inGas[s] / SPARKLE.lasts;
+    born[s] = (s > 0 ? born[s - 1] * left : 0) + births[s] / SPARKLE.lasts;
+    blue[s] = (s > 0 ? blue[s - 1] * left : 0) + inGas[s] / SPARKLE.lasts;
     for (let b = Math.max(0, s - Math.ceil(latest * STEPS)); b <= s; b += 1) {
       if (births[b] === 0) continue;
       const from = Math.max(soonest * STEPS, s - b);
@@ -284,11 +285,8 @@ function seatOf(s: Sparkle, long: number, deal: number, seat: number, stepMs: nu
 
 /** Kept while they are near the moment asked for: worked out once each, and the same whenever they are asked. */
 const KEEP = 400;
-function kept<T>(map: Map<number, T>, key: number, make: () => T): T {
-  const known = map.get(key);
-  if (known !== undefined) return known;
+function keep<T>(map: Map<number, T>, key: number, made: T): T {
   if (map.size >= KEEP) map.clear();
-  const made = make();
   map.set(key, made);
   return made;
 }
@@ -319,7 +317,9 @@ function pricksOf(s: Sparkle, ms: number, stepMs: number, deal: number, share: n
   const first = Math.max(0, Math.floor((ms - (SPARKLE.prick + SPARKLE.early) * long) / (SPARKLE.seat * long)));
   const last = Math.floor((ms + SPARKLE.before * long) / (SPARKLE.seat * long));
   for (let seat = first; seat <= last; seat += 1) {
-    const p = kept(s.seats, seat * 64 + deal, () => seatOf(s, long, deal, seat, stepMs));
+    const key = seat * 64 + deal;
+    const known = s.seats.get(key);
+    const p = known === undefined ? keep(s.seats, key, seatOf(s, long, deal, seat, stepMs)) : known;
     if (p === null) continue;
     const on = ms - p.from;
     if (p.blue) put(out, p.x, p.y, p.z, share * (on < 0 ? smooth(1 + on / (SPARKLE.before * long)) : 1 - smooth(on / p.stays)), 0);
@@ -365,7 +365,9 @@ export function sparkleAt(s: Sparkle, f: number, minutes: number, pace: number, 
     const last = Math.floor(ms / (SPARKLE.slot * long));
     const swell = SPARKLE.swell * long;
     for (let slot = Math.max(0, last - Math.ceil(SPARKLE.stays[1] / SPARKLE.slot) - 1); slot <= last; slot += 1) {
-      for (const p of kept(s.slots, slot * 64 + d, () => slotOf(s, long, d, slot, stepMs))) {
+      const key = slot * 64 + d;
+      const all = s.slots.get(key) ?? keep(s.slots, key, slotOf(s, long, d, slot, stepMs));
+      for (const p of all) {
         const on = ms - p.from;
         if (on > 0 && on < p.stays) put(out, p.x, p.y, p.z, share * p.light * smooth(on / swell) * smooth((p.stays - on) / swell), 0);
       }

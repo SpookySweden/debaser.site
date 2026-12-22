@@ -4,7 +4,7 @@ const { load } = require('./kit.cjs'), { galaxy, enter, crop, rgb } = require('.
 const [file, view = 'whole', zoom = '0.7', minutes = '19', pitch = '-0.95', on = '30'] = process.argv.slice(2);
 (async () => {
   const root = process.env.TREE || undefined;
-  const trees = [load(root, 'off', ['cyclical/sparkle.ts', 'on: true', 'on: false']), load(root)];
+  const trees = [load(root, 'off'), load(root)];
   const of = galaxy(trees[1], Number(process.env.NTH || 0));
   console.log(JSON.stringify(of));
   const rows = minutes.split(',').map(Number), [w, h] = process.env.HIS ? [480, 270] : view === 'whole' ? [600, 600] : [240, 270], [pw, ph, px, gap] = [240, 270, 4, 2];

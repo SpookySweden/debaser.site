@@ -37,6 +37,8 @@ function load(root = ROOT, name = 'now', plant = null) {
   go(path.join(base, 'starfieldplus', 'def.ts'));
   if (!planted) throw new Error(`nothing loads ${plant[0]}`);
   const at = (f) => require(path.join(OUT, `${f}.js`));
+  // (Its switch is off till Luke has said yes: here it is on, but in a tree loaded as `off` or `today`.)
+  if (fs.existsSync(path.join(OUT, 'cyclical', 'sparkle.js'))) at('cyclical/sparkle').SPARKLE.on = name !== 'off' && name !== 'today';
   const S = at('cyclical/sim');
   const E = at('engine');
   S.AUTO.on = false;

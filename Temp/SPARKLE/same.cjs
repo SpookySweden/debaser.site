@@ -16,7 +16,7 @@ for (const file of execFileSync('git', ['ls-tree', '-r', '--name-only', old, '--
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.writeFileSync(to, execFileSync('git', ['show', `${old}:${file}`], { cwd: ROOT, maxBuffer: 1 << 26 }));
 }
-const trees = [load(tmp, 'before'), load(undefined, 'off', ['cyclical/sparkle.ts', 'on: true', 'on: false']), load(undefined, 'on')];
+const trees = [load(tmp, 'before'), load(undefined, 'off'), load(undefined, 'on')];
 // (Near a hole it draws less on a slow machine, by the clock: held still, so that only the code can differ.)
 for (const K of trees) K.at('starfieldplus/grand').CARE.now = () => 0;
 let bad = 0;

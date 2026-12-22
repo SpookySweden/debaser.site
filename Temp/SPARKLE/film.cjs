@@ -18,7 +18,6 @@ const PLAN = [
 ];
 const [folder, planFile] = process.argv.slice(2);
 const plan = planFile && planFile !== '-' ? JSON.parse(fs.readFileSync(planFile, 'utf8')) : PLAN;
-const OFF = ['cyclical/sparkle.ts', 'on: true', 'on: false'];
 
 /** When (minutes of the hour) the first lone prick comes after `at`. */
 function lateOne(K, v, at) {
@@ -33,7 +32,7 @@ function lateOne(K, v, at) {
 
 async function part(n, which) {
   const p = plan[n];
-  const K = load(process.env.TREE || undefined, which, which === 'today' ? OFF : null);
+  const K = load(process.env.TREE || undefined, which);
   const [w, h] = p.view === 'whole' ? [600, 600] : [PW, PH];
   const of = galaxy(K, p.nth ?? 0);
   let at = p.at;

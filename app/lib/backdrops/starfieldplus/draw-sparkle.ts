@@ -69,10 +69,12 @@ export function drawSparkle(f: DrawGas): void {
   const room = Math.min(1, long / ROOMY);
   const rims = 1 - settled(p);
   for (let i = 0; i < points.n; i += 1) {
-    const [x, y, z] = [points.x[i], points.y[i], points.z[i]];
+    const x = points.x[i];
+    const y = points.y[i];
+    const z = points.z[i];
     project(camera, x, y, z, w, h, where);
     if (where.depth < NEAR_PLANE) continue;
-    const away = Math.hypot(x - camera.x, y - camera.y, z - camera.z);
+    const away = Math.sqrt((x - camera.x) ** 2 + (y - camera.y) ** 2 + (z - camera.z) ** 2);
     if (away <= near) continue;
     const bends = grand.on && wave < 1 && bendPoint(camera, x, y, z, w, h);
     const sx = Math.floor(bends ? bent.x : where.sx);

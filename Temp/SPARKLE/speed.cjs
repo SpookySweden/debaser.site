@@ -19,9 +19,10 @@ for (const [name, view, zoom, pitch] of [['the whole galaxy', 'whole', 0.72, -0.
   const v = enter(K, { dot, at: 20.5, w: 480, h: 270, view, zoom, pitch, fps: 60 });
   const [on, off, own] = [[], [], []];
   let points = 0;
-  for (let k = 0; k < 900; k += 1) {
+  for (let k = 0; k < 1500; k += 1) {
     inside = 0;
-    const hide = k % 2 === 1;
+    // (By a deal and not in turns: the sky has work of its own every other picture, which would be counted for one of them.)
+    const hide = (Math.imul(k + 1, 0x9e3779b1) >>> 31) === 1;
     Sp.SPARKLE.on = !hide;
     const t = performance.now();
     v.frame();
