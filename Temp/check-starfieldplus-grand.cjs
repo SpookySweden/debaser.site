@@ -60,7 +60,8 @@ const picture = (state, values = V, round = true) => {
 };
 const heartOf = (state) => state.holes.find((hole) => hole.giant === true);
 const away = (state) => {
-  const [c, g] = [state.camera, heartOf(state)];
+  // (TRUE BODIES, 2026-12-22: by the galaxy's own camera. In a visit the camera is in its sun's ruler, now 52 times as far out as before, and the heart's place is the galaxy's.)
+  const [c, g] = [ST.galaxyCameraOf(state), heartOf(state)];
   return Math.hypot(c.x - g.x, c.y - g.y, c.z - g.z);
 };
 const light = (p) => (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255);

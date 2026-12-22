@@ -19,7 +19,9 @@ const S = require(path.join(OUT, 'starfieldplus/suns.js'));
 const B = require(path.join(OUT, 'starfieldplus/bloom.js'));
 // G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more) (the gear on as shipped): a roll out is a quarter farther, so the true gulf (STARS times as far) is this many more to fly out.
 const SR = require(path.join(OUT, 'starfieldplus/stretch.js'));
-const GULF_NOTCHES = SR.RATIOS.STARS > 1 ? Math.ceil(Math.log(SR.RATIOS.STARS) / Math.log(1.25)) : 0;
+// (TRUE BODIES, 2026-12-19: the frame's spread is STARS x SUN, as `starsOf` has it, so the gulf to fly out is that many times as far: the pin follows the rulers, not one number.)
+const GEAR = SR.RATIOS.STARS * SR.RATIOS.SUN;
+const GULF_NOTCHES = GEAR > 1 ? Math.ceil(Math.log(GEAR) / Math.log(1.25)) : 0;
 
 let count = 0;
 const bad = [];

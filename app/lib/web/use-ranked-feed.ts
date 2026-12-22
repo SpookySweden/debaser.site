@@ -303,5 +303,6 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
     setFeedBlocks((blocks) => blocks + FEED_MORE_BLOCKS);
     if (next !== undefined) focus(next.item.id);
   };
-  return { mixed, feedRows, folded, fromBrowsing, moreFeed };
+  /** `ready`: everything the first screen waits for has answered, so an empty list is an answer and not a wait. */
+  return { mixed, feedRows, folded, fromBrowsing, moreFeed, ready: mixGate };
 }

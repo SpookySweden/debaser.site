@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { noteSettingChanged, subscribeToAccountSettings } from '../settings/settings-bus';
 
 /**
@@ -10,12 +10,14 @@ import { noteSettingChanged, subscribeToAccountSettings } from '../settings/sett
  * too"; it was LIST). A reader's own choice still wins, signed in from their account (settings-bus.ts). No database here.
  */
 
-export type MediaView = 'list' | 'grid' | 'large' | 'editorial' | 'dense';
+export type MediaView = 'list' | 'grid' | 'shelves' | 'large' | 'editorial' | 'dense';
 
 /** The choices, in order. `preview` is a tiny picture made of text characters (never drawn art), read as decoration. */
 export const MEDIA_VIEWS: readonly { value: MediaView; label: string; line: string; preview: readonly string[] }[] = [
   { value: 'list', label: 'LIST', line: 'A PICTURE, THE TITLE AND THE DETAILS', preview: ['▣ ═════', '▣ ═════'] },
   { value: 'grid', label: 'GRID', line: 'BIG PICTURES IN ROWS, LIKE YOUTUBE', preview: ['▣ ▣ ▣ ▣', '═ ═ ═ ═'] },
+  // SHELVES (MEDIA redesign piece 5, Luke 2026-12-16: "a more netflix style theme for the media view"): the feed as one big pick, then named rows.
+  { value: 'shelves', label: 'SHELVES', line: 'ONE BIG PICK ON TOP, THEN ROWS THAT SCROLL SIDEWAYS', preview: ['██ ════', '▣ ▣ ▣ ▣ ▸'] },
   { value: 'large', label: 'LARGE', line: 'ONE BIG CARD AT A TIME, EASY TO READ', preview: ['█▣ ════', '██ ════'] },
   { value: 'editorial', label: 'EDITORIAL', line: 'ONE FEATURED RESULT BIG, THE NEXT ONES BESIDE IT', preview: ['██ ▪ ──', '██ ▪ ──'] },
   { value: 'dense', label: 'CATALOGUE', line: 'ONE CATALOGUE LINE EACH: TITLE, SOURCE, KIND, DATE, TAGS', preview: ['─ ─ ─ ─ ─', '─ ─ ─ ─ ─'] },
@@ -63,13 +65,21 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/**
+ * A part of the page drawn in a view of its own whatever was chosen: SHELVES draws its big pick as a LARGE card and its rows'
+ * cards as GRID cards, so they are the very same cards with the same keys (WebShelves.tsx).
+ */
+export const MediaViewIn = createContext<MediaView | null>(null);
+
 /** The view this browser chose; GRID, the default, on the server's draw and until the browser has been read. */
 export function useMediaView(): MediaView {
-  return useSyncExternalStore(
+  const inside = useContext(MediaViewIn);
+  const chosen = useSyncExternalStore(
     subscribe,
     () => (memo ??= read()),
     () => DEFAULT_VIEW,
   );
+  return inside ?? chosen;
 }
 
 export function viewLabel(view: MediaView): string {
@@ -78,18 +88,20 @@ export function viewLabel(view: MediaView): string {
 
 /**
  * The list's own layout: GRID lays its rows out in columns, four across on a computer, fewer only where a card would be
- * too narrow for its keys (`.media-grid` in app/globals.css; MEDIACARD, 2026-11-17); the rest stack.
+ * too narrow for its keys (`.media-grid` in app/globals.css; MEDIACARD, 2026-11-17); the rest stack. SHELVES shapes only the
+ * default feed into rows; any other list under it (a search, the picks, YOUR YOUTUBE) is a GRID.
  */
 export function viewListClass(view: MediaView): string {
-  return view === 'grid' ? 'media-grid' : view === 'editorial' ? 'media-editorial' : '';
+  return view === 'grid' || view === 'shelves' ? 'media-grid' : view === 'editorial' ? 'media-editorial' : '';
 }
 
 /**
  * How a row draws itself in a view (MEDIA redesign phase 1): EDITORIAL's rows are LIST rows (the featured one is made big by
- * `.media-editorial` in app/globals.css), and DENSE's are small lines (`compact`) drawn by their own body. The rest are themselves.
+ * `.media-editorial` in app/globals.css), and DENSE's are small lines (`compact`) drawn by their own body. SHELVES' cards are
+ * GRID cards. The rest are themselves.
  */
 export function layoutView(view: MediaView): 'list' | 'grid' | 'large' | 'compact' {
-  return view === 'editorial' ? 'list' : view === 'dense' ? 'compact' : view;
+  return view === 'editorial' ? 'list' : view === 'dense' ? 'compact' : view === 'shelves' ? 'grid' : view;
 }
 
 /**

@@ -4,6 +4,8 @@ import { useEffect, type RefObject } from 'react';
 import { moveByPlace } from '../../lib/web/grid-arrows';
 
 const LISTS = '.media-grid:not([data-media-loading-cards])';
+/** A SHELVES row (WebShelves.tsx). */
+const SHELF = '[data-shelf-row]';
 const KEYS = 'a[href], button, input, select, textarea, iframe, [tabindex]';
 const MOVES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 /** The line a screen reader hears on a card (WebStream draws it). */
@@ -95,6 +97,23 @@ export function useGridArrows(root: RefObject<HTMLElement | null>, on: boolean):
       sweep();
     };
 
+    /**
+     * SHELVES (WebShelves.tsx): each row is one strip of cards, so UP and DOWN go to the row above or below, to its card standing
+     * nearest under this one (the strips scroll on their own, so that is the card in the same place on the screen). The last row stays put.
+     */
+    const acrossShelves = (list: Element, card: HTMLElement, key: string): HTMLElement | undefined => {
+      const strips = [...box.querySelectorAll(`${LISTS}${SHELF}`)];
+      const next = strips[strips.indexOf(list) + (key === 'ArrowDown' ? 1 : -1)];
+      if (next === undefined) return undefined;
+      const here = card.getBoundingClientRect();
+      const middle = here.left + here.width / 2;
+      const away = (one: HTMLElement) => {
+        const spot = one.getBoundingClientRect();
+        return Math.abs(spot.left + spot.width / 2 - middle);
+      };
+      return cardsOf(next).reduce<HTMLElement | undefined>((best, one) => (best === undefined || away(one) < away(best) ? one : best), undefined);
+    };
+
     const seen = (node: HTMLElement) => node.getClientRects().length > 0 && !(node as HTMLButtonElement).disabled;
     const keysIn = (place: Element | null) => (place === null ? [] : [...place.querySelectorAll<HTMLElement>(KEYS)].filter((key) => own.has(key) && seen(key)));
 
@@ -110,7 +129,7 @@ export function useGridArrows(root: RefObject<HTMLElement | null>, on: boolean):
         // On the card itself (or its title, which takes the focus after LOAD MORE).
         if (MOVES.has(event.key)) {
           const all = cardsOf(list);
-          const to = all[moveByPlace(all.map((one) => one.getBoundingClientRect()), all.indexOf(card), event.key)];
+          const to = (event.key === 'ArrowUp' || event.key === 'ArrowDown') && list.matches(SHELF) ? acrossShelves(list, card, event.key) : all[moveByPlace(all.map((one) => one.getBoundingClientRect()), all.indexOf(card), event.key)];
           event.preventDefault();
           to?.focus();
         } else if (event.key === 'Enter') {
