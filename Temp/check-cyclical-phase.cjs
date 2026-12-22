@@ -1,15 +1,17 @@
 /**
  * CYCLICAL OMEGA's phase layer (app/lib/backdrops/cyclical/phase-layer.ts, SPEC-starfield-3.md "The phase layer"), held:
- *   1. home is neutral in every stage and at POINT B (deep-equal to own, age undefined, stepped true); homeFollows flips that;
+ *   1. HOME follows like any galaxy with homeFollows, which is how OMEGA asks (Luke, 2026-12-22: "It goes like any other"); without it
+ *      it is neutral in every stage and at POINT B (deep-equal to own, age undefined, stepped true);
  *   2. unlit is the DARK end (systems its own for C8's blueprint, glow 0, holes min, age undefined); young is the brightest, BRIGHTER than the reader's
  *      own (push 3b: a newborn's systems and glow at their tops, holes fewer), back to the reader's own where the lift runs out
  *      (LIFT_TO); from young on, monotone: holes up, systems, glow, far stars, band and nebulae down, through young -> burning
- *      -> fading -> spent; spent is ash (below the reader's own, holes above it); fading, spent and swallowed in SKY colours;
+ *      -> fading -> spent; spent is THE LONG RED GLOW (Luke, 2026-12-22; ash until then): a little below the reader's own and never
+ *      under half of it, holes a little above; fading, spent and swallowed in SKY colours;
  *      swallowed is the hole-dominated end (holes at max, systems at min, glow at min);
  *   3. own is never written (frozen) and each value out is inside its knob's range and step (ranges read from def.ts, the
  *      sky's three included);
  *   4. POINT B: stepped false for every non-home galaxy (true otherwise);
- *   5. age is passed through clamped 0..1 (what ageStars expects; swallowed = 1; NaN = undefined);
+ *   5. age is clamped 0..1 and given on as RED_AGE of itself (the hottest suns of the red glow stay orange; swallowed = 1; NaN = undefined);
  *   6. weights agree with AGE_DWARFS / AGE_HOLES (constants read from starfieldplus/sim.ts) and with ageStars's real count;
  *   7. junk (unknown stage, NaN age, null at, bad n) gives the stated neutral answer and never throws.
  * The module is transpiled in memory. PHASE_SRC names another source to test (the mutate script's plants).
@@ -115,10 +117,13 @@ for (const own0 of OWNS) {
     assert.ok(num(rows[i], 'holes') >= num(rows[i - 1], 'holes'), `holes non-decreasing ${ALL[i - 1]} -> ${ALL[i]} (${JSON.stringify(own0)})`);
     for (const k of DIMS) assert.ok(num(rows[i], k) <= num(rows[i - 1], k), `${k} non-increasing ${ALL[i - 1]} -> ${ALL[i]}`);
   }
-  // spent is ash: fewer, dimmer suns than the reader's own, more holes; fading on in SKY colours (R3's cooled suns by heat)
+  // spent is the red glow: somewhat fewer and dimmer suns than the reader's own, never a graveyard; more holes; fading on in SKY colours (R3's cooled suns by heat)
   const spent = rows[4];
   const own = (k) => (typeof own0[k] === 'number' ? Math.min(R[k].max, Math.max(R[k].min, own0[k])) : P[k === 'holes' || k === 'systems' || k === 'glow' ? 'RANGES' : 'LOOK_RANGES'][k].dflt);
-  for (const k of ['systems', 'glow']) if (own(k) > R[k].min) assert.ok(spent[k] < own(k), `spent: ${k} below the reader's own (ash)`);
+  for (const k of ['systems', 'glow', 'galaxy']) if (own(k) > R[k].min) {
+    assert.ok(spent[k] < own(k), `spent: ${k} below the reader's own`);
+    assert.ok(spent[k] - R[k].min >= 0.5 * (own(k) - R[k].min), `spent: ${k} ${spent[k]} is at least half the reader's own ${own(k)}: most of its suns still shine`);
+  }
   if (own('holes') < R.holes.max) assert.ok(spent.holes > own('holes'), "spent: holes above the reader's own");
   for (const [i, stage] of ALL.entries()) assert.equal(rows[i].colours === 'sky', ['fading', 'spent', 'swallowed'].includes(stage) || own0.colours === 'sky', `colours SKY exactly from fading on (${stage})`);
   const end = rows[rows.length - 1];
@@ -171,7 +176,9 @@ for (const stage of ALL) {
 }
 
 // 5. age
-for (const [age, want] of [[0, 0], [0.5, 0.5], [1, 1], [1.7, 1], [-3, 0], [Infinity, undefined], [-Infinity, undefined], [NaN, undefined]]) {
+const RED = P.RED_AGE;
+assert.ok(RED > 0.7 && RED < 1, `the red glow's suns are aged ${RED}, short of all the way`);
+for (const [age, want] of [[0, 0], [0.5, 0.5 * RED], [1, RED], [1.7, RED], [-3, 0], [Infinity, undefined], [-Infinity, undefined], [NaN, undefined]]) {
   for (const stage of ['young', 'burning', 'fading', 'spent']) {
     assert.equal(P.phaseLayer({ stage, age, home: false, pointB: false }, {}).age, want, `age ${age} at ${stage}`);
   }
@@ -186,8 +193,9 @@ assert.equal(P.AGE_HOLES, AGE_HOLES, 'AGE_HOLES copied right');
 for (const n of [0, 1, 20, 100, 320, 1000]) {
   assert.deepEqual(P.weights('unlit', 0.7, n), { hot: n, dwarf: 0, holeGrowth: 1 }, `unlit weights: no age, n hot (n=${n})`);
   for (const stage of ['young', 'burning', 'fading', 'spent']) {
-    for (const age of [0, 0.1, 0.4, 0.75, 1]) {
-      const w = P.weights(stage, age, n);
+    for (const given of [0, 0.1, 0.4, 0.75, 1]) {
+      const w = P.weights(stage, given, n);
+      const age = given * RED;
       assert.equal(w.hot + w.dwarf, n, `hot + dwarf = n (n=${n}, ${stage}, ${age})`);
       assert.ok(Math.abs(w.dwarf - n * age * AGE_DWARFS) <= 0.5 + 1e-9, `dwarf = n*age*AGE_DWARFS within rounding (n=${n} age=${age}: ${w.dwarf})`);
       assert.ok(Math.abs(w.holeGrowth - (1 + AGE_HOLES * age)) < 1e-12, 'holeGrowth = 1 + AGE_HOLES*age');
@@ -225,7 +233,7 @@ for (const age of [NaN, undefined, null, 'x', {}]) {
   assert.doesNotThrow(() => P.weights('burning', age, 100));
   assert.deepEqual(P.weights('burning', age, 100), { hot: 100, dwarf: 0, holeGrowth: 1 }, 'junk age weights: no age');
 }
-for (const n of [NaN, -5, Infinity, 'x', undefined]) assert.deepEqual(P.weights('fading', 0.8, n), { hot: 0, dwarf: 0, holeGrowth: 1 + AGE_HOLES * 0.8 }, `bad n ${String(n)}`);
+for (const n of [NaN, -5, Infinity, 'x', undefined]) assert.deepEqual(P.weights('fading', 0.8, n), { hot: 0, dwarf: 0, holeGrowth: 1 + AGE_HOLES * (0.8 * RED) }, `bad n ${String(n)}`);
 for (const badAt of [null, undefined, 5, 'x', {}]) {
   assert.doesNotThrow(() => P.phaseLayer(badAt, JUNK_OWN));
   assert.deepEqual(P.phaseLayer(badAt, JUNK_OWN), { values: JUNK_OWN, age: undefined, stepped: true }, 'a bad `at` is neutral');

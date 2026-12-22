@@ -153,8 +153,15 @@ export function placeCamera(state: StarState): void {
  * OMEGA tunes them.
  */
 export const AGE_COOL = 0.75;
-export const AGE_DWARFS = 0.5;
+export const AGE_DWARFS = 0.15;
 export const AGE_HOLES = 1.5;
+/**
+ * THE LONG RED GLOW: a galaxy ages while you are in it, and a hole that changes size has its streams worked out again (a quarter of a
+ * millisecond each, 30 holes at once a dropped picture). So the heart grows with every step of age and each of the others through this
+ * many sizes, at ages of its own: a few at a time, the same for everyone.
+ */
+const HOLE_SIZES = 25;
+const holeAge = (a: number, k: number, giant: boolean): number => (giant || a <= 0 || a >= 1 ? a : Math.max(0, (Math.floor(a * HOLE_SIZES + ageDraw(k)) - ageDraw(k)) / HOLE_SIZES));
 
 /** A sun's own fixed draw for ageing, 0..1: the same every time for the same system, so an older age only adds dwarfs. */
 export const ageDraw = (k: number): number => {
@@ -185,8 +192,11 @@ export function ageStars(state: StarState, age: number | undefined): void {
       state.agedDwarf[k] = 0;
     }
   }
-  const grow = 1 + AGE_HOLES * (a ?? 0);
-  state.holes = grow === 1 ? state.holesBorn : state.holesBorn.map((hole) => ({ ...hole, r: hole.r * grow }));
+  const was = state.holes;
+  state.holes = (a ?? 0) === 0 ? state.holesBorn : state.holesBorn.map((hole, k) => {
+    const r = hole.r * (1 + AGE_HOLES * holeAge(a as number, k, hole.giant === true));
+    return was[k]?.r === r ? was[k] : { ...hole, r };
+  });
 }
 
 /** Where this state's atlas is kept now (R1): THE universe's shared store, its own, or none. */
