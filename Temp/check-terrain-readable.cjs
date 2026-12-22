@@ -33,7 +33,7 @@ const PLANTS = [
   { n: 5, red: 'INKS', what: 'every kind its own colour', at: [[G, 'fourInks(w, huedPaletteOf(w, v.palette, inks, near), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255))', 'huedPaletteOf(w, v.palette, inks, near)']] },
   { n: 6, red: 'STEPS', what: 'the tones left as close as they were', at: [['read.ts', 'out[k + 2] = shade(base, 0.86);', 'out[k + 2] = base;']] },
   { n: 7, red: 'CLOUD', what: "a cloud is drawn in another colour", at: [[G, 'if (mu > CLOUD_LIT) return cloudLit;', 'if (mu > CLOUD_LIT) return cloudShade;']] },
-  { n: 8, red: 'SHADOW', what: 'no shadow of a cloud', at: [[G, 'shade > SHADOW_FROM && mu > 0) dim(', 'shade > 9) dim(']] },
+  { n: 8, red: 'SHADOW', what: 'no shadow of a cloud', at: [[G, 'cover <= 0 && shade > SHADOW_FROM && mu > 0', 'shade > 9']] },
   { n: 9, red: 'KEEPS', what: "the close ground drops its world's own colour", at: [[G, 'if (read && sHued[s] > 0.5) sUnder[s] = biomeUnder(sUnder[s]);', '']] },
   { n: 11, red: 'SNOW', what: 'snow lightened toward white like any other ground', at: [['read.ts', 'if (COLD_ALL.has(kind)) continue;', '']] },
   { n: 12, red: 'DUSK', what: 'no warm band', at: [[G, 'blend(c, dusk, 0.32 * (1 - Math.abs(mu) / DUSK_HALF) * duskK);', 'c;']] },

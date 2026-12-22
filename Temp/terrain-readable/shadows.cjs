@@ -4,7 +4,7 @@
 //   node Temp/terrain-readable/shadows.cjs
 const { load, fly, BEFORE } = require('./lib.cjs');
 const { keep, whereIn, far } = require('./flicker.cjs');
-const OFF = { old: [['globe.ts', 'sTv[s] -= 1.4;', 'sTv[s] -= 0;']], now: [['globe.ts', 'shade > SHADOW_FROM && mu > 0) dim(', 'shade > 9) dim(']] };
+const OFF = { old: [['globe.ts', 'sTv[s] -= 1.4;', 'sTv[s] -= 0;']], now: [['globe.ts', 'cover <= 0 && shade > SHADOW_FROM && mu > 0', 'shade > 9']] };
 const side = process.argv[2];
 if (side === undefined) {
   const { spawnSync } = require('node:child_process');
