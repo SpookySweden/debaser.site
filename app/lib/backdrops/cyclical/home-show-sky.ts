@@ -54,35 +54,77 @@ function workedOut(sky: object, ask: ShowAsk): Kept | null {
 /**
  * The lights. LIFE: a sun whose world stirs has a faint blue glow (the sea's, §2's STIRRING), a green one the hue the guide's
  * breath has, and a ring of dots, so it reads by more than its colour. ENTROPY: a wide soft haze, no dots. `size` in the
- * galaxy's own units (its suns lie some 50 apart), so the lights shrink with the galaxy and never run together when all of it
- * is a small disc; kept between `least` and `most` cells. `light`: the most mixed in, at the middle.
+ * galaxy's own units (its suns lie some 50 apart), so the lights shrink with the galaxy; kept between `least` and `most`
+ * cells. `light`: the most mixed in, at the middle.
  */
 export const LIGHTS: Readonly<Record<'stirring' | 'green' | 'entropy', { dye: (typeof DYES)[number]; size: number; least: number; most: number; light: number }>> = {
-  stirring: { dye: 'light-blue', size: 10, least: 1.5, most: 5, light: 0.6 },
-  green: { dye: 'emerald', size: 12, least: 1.5, most: 6, light: 0.75 },
+  stirring: { dye: 'light-blue', size: 10, least: 2, most: 5, light: 0.6 },
+  green: { dye: 'emerald', size: 12, least: 2, most: 6, light: 0.75 },
   entropy: { dye: 'daffodil', size: 26, least: 2.5, most: 14, light: 0.55 },
 };
 /** A green sun's dots, at its light's edge: how many, and the least reach (cells) at which there is room for them. */
 export const GREEN_DOTS = { dots: 8, from: 3.5 } as const;
 
+/**
+ * How much of a light a cell's own brightness keeps off, so it lies mostly on the sky between the suns and never outshines
+ * them: a white sun takes a quarter of it, empty sky all of it.
+ */
+export const SPARE = 0.75;
+
+/** A light on one cell. An empty cell starts from the theme's ground: the ground is painted in after, so a light mixed from black would be a dark spot. */
+function shine(pixels: Uint32Array, i: number, ground: number, ink: number, part: number): void {
+  const was = pixels[i];
+  const bright = Math.max(was & 255, (was >>> 8) & 255, (was >>> 16) & 255) / 255;
+  pixels[i] = mix(was === 0 ? ground : was, ink, part * (1 - SPARE * bright));
+}
+
+/**
+ * The glows of one picture before they are put on it: each cell keeps only the strongest, so suns close together never build
+ * up into a solid patch. Emptied as it is put on.
+ */
+const GLOW = { strength: new Float32Array(0), ink: new Uint32Array(0), cells: new Int32Array(0), count: 0 };
+
+function glowRoom(cells: number): void {
+  if (GLOW.strength.length >= cells) return;
+  GLOW.strength = new Float32Array(cells);
+  GLOW.ink = new Uint32Array(cells);
+  GLOW.cells = new Int32Array(cells);
+  GLOW.count = 0;
+}
+
 /** A soft round light at a place, strongest in the middle and nothing at its edge. */
-export function drawGlow(pixels: Uint32Array, w: number, h: number, sx: number, sy: number, reach: number, ink: number, light: number): void {
+function addGlow(w: number, h: number, sx: number, sy: number, reach: number, ink: number, light: number): void {
   const [cx, cy] = [Math.round(sx), Math.round(sy)];
   const r = Math.ceil(reach);
   for (let y = Math.max(0, cy - r); y <= Math.min(h - 1, cy + r); y += 1) {
     for (let x = Math.max(0, cx - r); x <= Math.min(w - 1, cx + r); x += 1) {
       const u = 1 - ((x - cx) * (x - cx) + (y - cy) * (y - cy)) / (reach * reach);
-      if (u > 0) pixels[y * w + x] = mix(pixels[y * w + x], ink, light * u * u);
+      const a = u > 0 ? light * u * u : 0;
+      const i = y * w + x;
+      if (a > GLOW.strength[i]) {
+        if (GLOW.strength[i] === 0) GLOW.cells[GLOW.count++] = i;
+        GLOW.strength[i] = a;
+        GLOW.ink[i] = ink;
+      }
     }
   }
 }
 
+function putGlows(pixels: Uint32Array, ground: number): void {
+  for (let n = 0; n < GLOW.count; n += 1) {
+    const i = GLOW.cells[n];
+    shine(pixels, i, ground, GLOW.ink[i], GLOW.strength[i]);
+    GLOW.strength[i] = 0;
+  }
+  GLOW.count = 0;
+}
+
 /** A ring of dots round a place. */
-function drawDots(pixels: Uint32Array, w: number, h: number, sx: number, sy: number, r: number, dots: number, ink: number, light: number): void {
+function drawDots(pixels: Uint32Array, w: number, h: number, ground: number, sx: number, sy: number, r: number, dots: number, ink: number, light: number): void {
   for (let n = 0; n < dots; n += 1) {
     const a = (2 * Math.PI * n) / dots;
     const [x, y] = [Math.round(sx + r * Math.cos(a)), Math.round(sy + r * Math.sin(a))];
-    if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = mix(pixels[y * w + x], ink, light);
+    if (x >= 0 && x < w && y >= 0 && y < h) shine(pixels, y * w + x, ground, ink, light);
   }
 }
 
@@ -94,7 +136,7 @@ const WHERE: Projected = { sx: 0, sy: 0, depth: 0 };
  * from SYSTEM scale in, the worlds of the sun visited, each by a ring of dots just outside it (`planetAt`: where one is drawn),
  * its light brighter the more there is.
  */
-export function drawHomeShow(sky: object, ask: ShowAsk, scale: number, planetAt: (system: number, planet: number) => { sx: number; sy: number; r: number } | null, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
+export function drawHomeShow(sky: object, ask: ShowAsk, scale: number, planetAt: (system: number, planet: number) => { sx: number; sy: number; r: number } | null, pixels: Uint32Array, palette: Palette, w: number, h: number, ground: number): void {
   const kept = workedOut(sky, ask);
   if (kept === null) return;
   const life = kept.show === 'life';
@@ -111,12 +153,14 @@ export function drawHomeShow(sky: object, ask: ShowAsk, scale: number, planetAt:
       if (at === null) continue;
       const { dye: name } = now === null ? LIGHTS.entropy : now.green > 0 ? LIGHTS.green : LIGHTS.stirring;
       const r = at.r + BREATH_RING.out;
-      drawDots(pixels, w, h, at.sx, at.sy, r, Math.max(8, Math.round((2 * Math.PI * r) / BREATH_RING.every)), dye(palette, name), 0.3 + 0.6 * light);
+      drawDots(pixels, w, h, ground, at.sx, at.sy, r, Math.max(8, Math.round((2 * Math.PI * r) / BREATH_RING.every)), dye(palette, name), 0.3 + 0.6 * light);
     }
     return;
   }
   const camera = galaxyCameraOf(galaxy, CAMERA);
   const { off } = galaxy.sb;
+  const ringed: { sx: number; sy: number; reach: number; part: number }[] = [];
+  glowRoom(w * h);
   for (const sun of kept.suns) {
     const light = life ? sun.glow : sun.room;
     if (light <= 0) continue;
@@ -127,9 +171,12 @@ export function drawHomeShow(sky: object, ask: ShowAsk, scale: number, planetAt:
     const kind = !life ? LIGHTS.entropy : sun.green > 0 ? LIGHTS.green : LIGHTS.stirring;
     const reach = Math.min(kind.most, Math.max(kind.least, (kind.size * camera.focal) / WHERE.depth));
     if (WHERE.sx < -reach || WHERE.sx > w + reach || WHERE.sy < -reach || WHERE.sy > h + reach) continue;
-    drawGlow(pixels, w, h, WHERE.sx, WHERE.sy, reach, dye(palette, kind.dye), kind.light * light);
-    if (kind === LIGHTS.green && reach >= GREEN_DOTS.from) drawDots(pixels, w, h, WHERE.sx, WHERE.sy, reach, GREEN_DOTS.dots, dye(palette, kind.dye), sun.green);
+    addGlow(w, h, WHERE.sx, WHERE.sy, reach, dye(palette, kind.dye), kind.light * light);
+    if (kind === LIGHTS.green && reach >= GREEN_DOTS.from) ringed.push({ sx: WHERE.sx, sy: WHERE.sy, reach, part: sun.green });
   }
+  putGlows(pixels, ground);
+  // The rings go on after every glow, so none is lost under a neighbour's.
+  for (const { sx, sy, reach, part } of ringed) drawDots(pixels, w, h, ground, sx, sy, reach, GREEN_DOTS.dots, dye(palette, LIGHTS.green.dye), part);
 }
 
 /** The counts for the panel, as quiet readings; none while neither is shown. */

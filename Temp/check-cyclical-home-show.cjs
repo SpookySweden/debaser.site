@@ -33,7 +33,10 @@ const PLANTS = [
   ["the lights put by the followed sun's ruler, not the galaxy's", 'home-show-sky.ts', ['const camera = galaxyCameraOf(galaxy, CAMERA);', 'const camera = galaxy.camera;']],
   ['stirring drawn as green', 'home-show-sky.ts', ['!life ? LIGHTS.entropy : sun.green > 0 ? LIGHTS.green : LIGHTS.stirring;', '!life ? LIGHTS.entropy : LIGHTS.green;']],
   ['lights that do not shrink with the galaxy', 'home-show-sky.ts', ['Math.min(kind.most, Math.max(kind.least, (kind.size * camera.focal) / WHERE.depth))', 'kind.most']],
-  ['the glow with no edge', 'home-show-sky.ts', ['if (u > 0) pixels[y * w + x] = mix(pixels[y * w + x], ink, light * u * u);', 'pixels[y * w + x] = mix(pixels[y * w + x], ink, light);']],
+  ['the glow with no edge', 'home-show-sky.ts', ['const a = u > 0 ? light * u * u : 0;', 'const a = light;']],
+  ['glows that pile up where suns crowd', 'home-show-sky.ts', ['if (a > GLOW.strength[i]) {\n        if (GLOW.strength[i] === 0) GLOW.cells[GLOW.count++] = i;\n        GLOW.strength[i] = a;', 'if (a > 0) {\n        if (GLOW.strength[i] === 0) GLOW.cells[GLOW.count++] = i;\n        GLOW.strength[i] += a;']],
+  ["a light that outshines the suns", 'home-show-sky.ts', ['part * (1 - SPARE * bright)', 'part']],
+  ['a light on empty sky mixed from black', 'home-show-sky.ts', ['was === 0 ? ground : was', 'was']],
   ['OFF that stays on', 'home-show-sky.ts', ['  else kept.show = show;\n', "  else if (show !== 'off') kept.show = show;\n"]],
   ['the moment kept from the first picture', 'home-show-sky.ts', ['kept.years !== ask.years || ', 'Number.isNaN(kept.years) || ']],
   ["the page's word taken as a touch", 'dive.ts', ['  if (takeShow(state, action)) return;\n', '  if (takeShow(state, action)) {\n    if (state.drift !== undefined) state.drift.alone = 0;\n    return;\n  }\n']],
@@ -265,6 +268,24 @@ function check() {
       const unlit = on.filter((p) => !lit.some((i) => Math.hypot((i % W) - p.x, Math.floor(i / W) - p.y) <= 2)).length;
       ok(on.length > (big ? 20 : 5) && unlit <= on.length * (big ? 0.02 : 0.2), `4: ${show.toUpperCase()} lights every one on the screen (${on.length - unlit} of ${on.length})`);
     }
+    // ENTROPY's glow (no dots) is never more than its own strength, less over a bright cell: a crowd does not pile up and a sun keeps its colour.
+    {
+      scrub(1e9);
+      const lit = draw('entropy');
+      const over = differ(off, lit).filter((i) => {
+        const bright = Math.max(off[i] & 255, (off[i] >>> 8) & 255, (off[i] >>> 16) & 255) / 255;
+        return partOf(lit[i], palette[SK.LIGHTS.entropy.dye], off[i]) > SK.LIGHTS.entropy.light * (1 - 0.75 * bright) + 0.02;
+      }).length;
+      ok(over === 0, `4: no cell has more of the light than it may (${over} cells over)`);
+      // Over empty sky it starts from the theme's ground, which is painted in after: never a dark spot.
+      const ground = E.pixel(70, 70, 70);
+      env.ground = ground;
+      const [bare, shone] = [draw('off'), draw('entropy')];
+      env.ground = 0;
+      const empty = differ(bare, shone).filter((i) => bare[i] === 0);
+      const dark = empty.filter((i) => partOf(shone[i], palette[SK.LIGHTS.entropy.dye], ground) < -0.02 || aside(shone[i], palette[SK.LIGHTS.entropy.dye], ground) > 3).length;
+      ok(empty.length > (big ? 100 : 5) && dark === 0, `4: on empty sky the light starts from the ground (${dark} of ${empty.length} cells do not)`);
+    }
     // The picture has that sun there: what is under a light is named by the sky's own hover.
     const some = SH.showAt(worlds, all, -1, 1e9).suns.filter((sun) => sun.glow > 0).map((sun) => [sun.system, placeOf(sun.system)]).filter(([, p]) => p !== null && p.x >= 0 && p.x < W && p.y >= 0 && p.y < H);
     const named = some.filter(([k, p]) => (SF.bodyUnder(g, p.x, p.y) ?? [-1])[0] === k).length;
@@ -319,14 +340,24 @@ function check() {
 
   /** Whether `now` is `was` with some of `ink` mixed in (the whole way, or part of it), and more than a rounding. */
   function near(now, inkOf, was) {
+    return partOf(now, inkOf, was) > 0.1 && aside(now, inkOf, was) <= 3;
+  }
+
+  /** How far `now` is along the way from `was` to `ink`, 0 to 1. */
+  function partOf(now, inkOf, was) {
     const part = (p, k) => (p >>> (8 * k)) & 255;
-    let [along, whole, aside] = [0, 0, 0];
+    let [along, whole] = [0, 0];
     for (let k = 0; k < 3; k += 1) {
       along += (part(now, k) - part(was, k)) * (part(inkOf, k) - part(was, k));
       whole += (part(inkOf, k) - part(was, k)) ** 2;
     }
-    const u = along / Math.max(1, whole);
-    for (let k = 0; k < 3; k += 1) aside = Math.max(aside, Math.abs(part(now, k) - part(was, k) - u * (part(inkOf, k) - part(was, k))));
-    return u > 0.1 && aside <= 3;
+    return along / Math.max(1, whole);
+  }
+
+  /** How far `now` lies off that way, in the furthest channel. */
+  function aside(now, inkOf, was) {
+    const part = (p, k) => (p >>> (8 * k)) & 255;
+    const u = partOf(now, inkOf, was);
+    return Math.max(...[0, 1, 2].map((k) => Math.abs(part(now, k) - part(was, k) - u * (part(inkOf, k) - part(was, k)))));
   }
 }
