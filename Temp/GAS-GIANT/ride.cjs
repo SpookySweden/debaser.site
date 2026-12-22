@@ -4,7 +4,7 @@
  *   node Temp/GAS-GIANT/ride.cjs time <old tree> [pictures]  old, new, old again, a picture of each in turns (ms)
  *   node Temp/GAS-GIANT/ride.cjs same <old tree>             every cell of old and new, riding, rolling out and by night
  *   node Temp/GAS-GIANT/ride.cjs painters <old tree> [how many]   the two painters (bands, clouds) asked for planets of every kind, cell for cell
- * A tree is a folder that holds `app/lib` (`git archive <sha> app/lib | tar -x -C <folder>`); this one when left out. One process, no browser. Speed: never on SERVER.
+ * A tree is a commit (its `app/lib` is taken out of git), or a folder that holds `app/lib`; this one when left out. One process, no browser. Speed: never on SERVER.
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -54,7 +54,20 @@ function ride(K) {
 module.exports = { sky, ride, ENV, ROOT };
 if (require.main !== module) return;
 
-const [mode, tree, count] = process.argv.slice(2);
+const [mode, treeArg, count] = process.argv.slice(2);
+/** The folder of a tree: a commit's `app/lib`, file by file through git (a worker's queue sends a step only where it knows every program it starts). */
+function treeOf(name) {
+  if (name === undefined || fs.existsSync(path.join(path.resolve(name), 'app', 'lib'))) return name;
+  const { execFileSync } = require('node:child_process');
+  const to = fs.mkdtempSync(path.join(os.tmpdir(), 'gas-ride-old-'));
+  process.on('exit', () => fs.rmSync(to, { recursive: true, force: true }));
+  for (const file of execFileSync('git', ['ls-tree', '-r', '--name-only', name, '--', 'app/lib/backdrops', 'app/lib/life'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((one) => /\.(ts|json)$/.test(one))) {
+    fs.mkdirSync(path.dirname(path.join(to, file)), { recursive: true });
+    fs.writeFileSync(path.join(to, file), execFileSync('git', ['show', `${name}:${file}`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 }));
+  }
+  return to;
+}
+const tree = treeOf(treeArg);
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 if (mode === 'profile') {
   const K = sky(path.resolve(tree ?? ROOT));
