@@ -30,19 +30,28 @@ Nothing is rolled but the name. The planet's weather is a 16 x 32 grid stepped t
 ## The wiring
 | File (`app/lib/backdrops/starfieldplus/`) | What stands there |
 |---|---|
-| `state.ts` | `StarState.storms`; `airClock` (lightning, thunder, and the air's meteors and trails: OMEGA's go with TIME and BACKWARDS); `skyNow` (what a ride reads) |
-| `new-stars.ts` | `storms: makeStorms()` |
-| `step.ts` `stepStars` | `heldClock` at TIME's pace, or SANDBOX's slow one (so `cyclical/dive.ts` `paceGalaxy` no longer holds it itself); `stepStorms` right after `stepWeather` |
+| `state.ts` | `StarState.storms`; `airClock` (lightning, thunder, meteors, trails, the clouds' own drift, a gas world's storms from low down: OMEGA's go with TIME and BACKWARDS, and are held with SANDBOX's clock by `heldAir`); `skyNow` (what a ride reads) |
+| `new-stars.ts` | `storms: makeStorms()`, `heldAir` |
+| `step.ts` `stepStars` | `heldClock` at TIME's pace, or SANDBOX's slow one (so `cyclical/dive.ts` `paceGalaxy` no longer holds it itself); `heldAir` beside it; `stepStorms` right after `stepWeather` |
 | `keys.ts` `actOn` | `stormAct`, before TERRAIN's keys, or ESC climbs as well |
 | `step-visit.ts` `visitStep` | `rideOrbit`, after the idle turn, before `visit.arrive` |
 | `step-ground.ts` `terrainStep` | `rideGround`, before `keepOver` and `cameraStep` |
 | `hands-picks.ts` `clickSky` | `stormUnder`, right after the pick: a click in a ring rides it |
 | `draw-open.ts` | `solids` handed on (where the windows are) |
-| `draw-bodies.ts` | `stormRings` right after the planet is drawn; `stormAir` and `airClock` at `skyLights` and `skyHear` |
+| `draw-bodies.ts` | `stormRings` right after the planet is drawn; `stormAir` and `airClock` at `skyLights` and `skyHear`; `airClock` for `low` (`giants.ts`) and for `terrainDraw` |
+| `terrain/globe.ts` | the clouds' `drift` by `airClock` |
 
 - `cyclical/dive.ts`: `OmegaState.stormsNamed`; `marks:` goes through `stormMarks(...)`; in `press:`, `toStorm` (a plain press on a
-  ring is not for the EDIT card). `marks.ts`: `Marks.storms`. `settings-sheet.ts`: FOLLOW's help. `Backdrops.tsx`: `<StormTags />`.
+  ring is not for the EDIT card). `marks.ts`: `Marks.storms`. `settings-sheet.ts`: FOLLOW's help. `Backdrops.tsx`: `<StormTags />`,
+  before `<CyclicalReadout />`: at the same height, a name goes under the corner's words, SANDBOX's strip and the EDIT card.
 - `CanvasBackdrop.tsx`: the wheel over a name goes through the sky's own roller. `globals.css`: `.storm-tag`.
+
+## Time stopped, and slow
+SANDBOX's PAUSE, at every speed of your own clock, stops a storm: where it is, its cloud, its lightning (a flash caught half way
+stands), a gas world's ovals and belts. REAL TIME and 1 MINUTE/S slow all of that. Before 2026-12-22 the weather stood and the
+lightning, the clouds' drift and the ovals went on. Still going when paused, as everywhere in the sky: your own flight (a ride
+finishes coming down, a view beside a world turns), the stars' twinkle, water's ripples, the northern lights, and a ring or a name
+that was just coming in or going, for a second or two.
 
 ## Words
 Names are 20 px on the ruler's dark strip, `ESC OR DRAG TO LEAVE` 16 px under the ridden one's. `storms.ts` keeps their room
@@ -51,7 +60,7 @@ other. No name lies over a window or another name, or is cut by the screen's edg
 
 ## ESC
 `StormTags.tsx` hears the key on `window`, on its way down, before any docked window (`DockWindow.tsx` listens on `document`). While
-the sky says a ride has the view (`StormTag.held`) it sends `storm:` (let go, nothing else) and stops the key there. It gives way to
+the sky says a ride has the view (`StormTag.held`) it sends `storm:` (let go, nothing else) and stops the key there. In SANDBOX too: the first ESC lets go, the next leaves SANDBOX. It gives way to
 what `DockWindow.tsx` gives way to (a dialogue, an open list, a field with words in it). That list is a copy (`OVER_ALL`,
 `OWN_ESCAPE`), because `DockWindow.tsx` is not this lane's file: a new thing that takes ESC first goes in both.
 
@@ -72,13 +81,19 @@ what `DockWindow.tsx` gives way to (a dialogue, an open list, a field with words
   **BACKWARDS is dearer** (weather gone by is worked out again): a step 0.35 to 0.44 ms more on average, and one step in twenty
   0.7 more. Only while BACKWARDS is on; doing less a frame made the weather stand still for over a second, so it stays.
 
+## The one view to time
+Galaxy 1, sun 0, planet 1 (the gas world), STORM VOREL ridden, TIME 1 forward, 600 x 323: `time.cjs <main> <this branch> <main again>
+400 gas`, its `riding` line. It draws the most the storms add (the air's sky, rings, names). Not judged here: this machine is no
+measure of his laptop.
+
 ## Known limits
+- At the pole of a gas world low down, the clouds draw as spokes round one point: the weather's grid meets itself there, as on `main`.
 - Near a rocky world's ground a press takes hold of the land (TERRAIN) and is never a click: a ring there can't be clicked, its
   name can, and a press still opens EDIT as it always did. With an EDIT card open the first ESC shuts the card, the next leaves.
 - Over a gas world at TIME 3 BACKWARDS, a storm near a pole can slip out of reach for a few seconds (the low view may not look
   that far round, `PITCH_MOST_CLOSE`): the ride climbs, waits for the planet to bring it round, and comes down again.
 - BACKWARDS pressed within the first seconds at a planet: the weather may hold still for a moment while its earlier states are worked out.
 - The room kept for names is in plain screen pixels: with the site's `--scale-type` other than 1 (it is 1 in every theme) they would need it too.
-- The readout in the corner is not a window to the sky, so a name can come to lie by or over it.
+- The corner's words, SANDBOX's strip and the EDIT card are not windows to the sky, so a name can come to lie partly under one.
 - With reduced motion the sky is one still picture: no storm is watched, ringed or named.
 - check-starfieldplus-descent.cjs is red on plain `main` too ("the groundwork's print is pinned"): not this lane's.

@@ -464,6 +464,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   twinkle, fire, rain, wind and the drift keep their pace, and a planet's ground slows no further than real time
   (`paceGalaxy` in `dive.ts`, `slowShare` in `sandbox.ts`). Checks `check-cyclical-pace`, dive; drive
   `scripts/drive-omega-realtime.cjs`.
+  STORMS (2026-12-22, branch `claude/storms-land`, `docs/lanes/storms.md`): on a planet followed inside a galaxy its storms are
+  ringed and named; a click on a name (or FOLLOW) rides one down into its air, one ESC or a drag lets go. Weather and lightning
+  go at TIME's pace, back with BACKWARDS, and stand with SANDBOX's PAUSE.
   SANDBOX FAULTS (2026-12-22, branch `claude/sandbox-faults`): PAUSE holds a galaxy's bodies still at every speed of your own
   clock (`heldShare` in `sandbox.ts`; your own flight and the twinkle go on); the EDIT card's RESET brings a white dwarf back a
   dwarf, no heavier than it was; a crash's countdown gives the time on your own clock at every speed, and stands when paused.
