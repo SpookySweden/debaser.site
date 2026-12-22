@@ -8,6 +8,7 @@ import { DAY_MS, type DayClock } from './DayClock';
 import type { FoodGrowth } from './FoodGrowth';
 import type { Spot, SurvivalData } from './Needs';
 import type { Population } from './Population';
+import { can } from './ages';
 import type { SocialEvent } from './Social';
 import type { Place, Settlements } from './Settlements';
 import { worldRandom } from './worldRandom';
@@ -596,7 +597,7 @@ export class Crowding {
     if (level > e.leave.from) {
       const people = this.lastCount.people;
       const n = Math.min(e.leave.most, Math.ceil((Math.min(level, 10) - e.leave.from) * people * e.leave.share));
-      for (const r of ranked.filter((r) => !dying.some((d) => d.npc === r.npc) && r.support.total < e.leave.below).slice(0, n)) this.leave(r.npc, 'crowded');
+      for (const r of ranked.filter((r) => !dying.some((d) => d.npc === r.npc) && r.support.total < e.leave.below && can(r.npc, 'leave')).slice(0, n)) this.leave(r.npc, 'crowded');
     }
     return dying.map((r) => r.npc);
   }
@@ -612,15 +613,15 @@ export class Crowding {
     const most = this.data.effects.leave.most;
     const ranked = this.atRisk.filter((r) => !this.leavers.has(r.npc) && !this.population?.cared(r.npc));
     // (Leaving is the last resort: not while it has something it could still try here: hard times, HardTimes.ts.)
-    for (const r of ranked.filter((r) => this.starving(r.npc) && !this.hooks.hope(r.npc)).slice(0, most)) this.leave(r.npc, 'starving');
+    for (const r of ranked.filter((r) => can(r.npc, 'leave') && this.starving(r.npc) && !this.hooks.hope(r.npc)).slice(0, most)) this.leave(r.npc, 'starving');
     // A young child starving with nothing in reach: a parent here takes it away to find food (the whole young family
-    // goes: see leave). With no parent who can go (yours, or on a quest), it goes on its own.
+    // goes: see leave). With no parent who can go (yours, or on a quest), it goes on its own if it's old enough to.
     const starvingYoung = this.place.people.filter((n) => !n.yours && !n.quest && !n.sent && !n.journey && !this.leavers.has(n) && this.population?.cared(n) && this.starving(n));
     for (const child of starvingYoung.slice(0, most)) {
       if (this.leavers.has(child) || child.journey) continue; // (going already, with a parent who set off just now)
       const parent = this.population!.parentsHere(child).find((p) => !p.yours && !p.quest && !p.journey && !this.leavers.has(p));
       if (parent) this.leave(parent, { for: child.data.name });
-      else this.leave(child, 'starving');
+      else if (can(child, 'leave')) this.leave(child, 'starving');
     }
   }
 

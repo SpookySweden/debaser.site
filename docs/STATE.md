@@ -72,6 +72,10 @@ working sessions' status notes.
   `remote-lane.off` beside heavy-step.cjs (`docs/sessions.md`). No sessions run there. Old session notes from it:
   `I:\work-data\claude-notes\` (history only).
 - Lane files live today (2026-12-19; sums so you can tell a changed file; each has a .before-tooling1218[-n] copy beside it): SERVER's heavy-step.cjs sha1 d78de71b (a League match and Crimson Desert are the only games that hold SERVER; --force-server ignored while the PC is on, except for verify:clean and a speed step; a waiting speed step holds the second lane at most 10 min; a PC run counts as measured), remote-lane.cjs sha1 e1423832 (node scripts/run-checks.cjs --only/--names is judged as npm run checks), the PC's G:\debaser-worker\worker-slots.cjs md5 60e98560 (the same two games only; the alone-mark holds the PC at most 10 min, one mark at a time) and free-models\guard-service.cjs md5 3cc70a51 (the same two games only). The rule is Luke's (12-18, D20 12-19): only a League match, not the client, and Crimson Desert, whatever launcher; any other Steam game does not pause anything. Checks that time themselves run alone at the end of a run (scripts/run-checks.cjs TIMING).
+- **No speed test runs on SERVER (2026-12-22, Luke: "we should keep them off the server entirely").** Old against new goes
+  to the rented Google computer first (`heavy-step <GROUP> --old-new`), then the PC, then the laptop; "is it fast enough"
+  goes to the laptop, then the PC. The Google computer is paid by his free trial (£229, ends 2027-03-23), wakes when
+  wanted and switches itself off; off switch `google.off` beside heavy-step.cjs (`docs/sessions.md`, "Speed tests").
 - Idle processors (2026-11-30, R1130-36; Luke: "cpu utilization is low, look into a way to fix this and implement it on
   every device"): the PC takes up to 3 jobs at once (memory permitting, never in a League match), every movable step
   asks again until a worker can take it, speed-measuring steps get it alone, and when only memory stops a waiting job the
@@ -488,6 +492,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   farther it is (20 times at 240 units, 1,000 at most), so close up you stand under dark space with a faint field of stars and small far galaxies; a system near a giant hole still
   sees it (distance alone decides); rolling out gives the first picture back. The empty sky's darkness follows the universe's hour. `starfieldplus/faraway.ts` (`AWAY.on` is the one
   switch), `starfieldplus/nightsky.ts`. STARFIELDPLUS untouched. Check: `check-omega-nightsky` (13 claims, 16 plants). Clouds close up are the NEBULAE lane's.
+  NEAR SKY (Luke, 2026-12-22, at a planet: "this close to a planet that the outer universe shouldnt be so visible or look so close?"): close to a star or a world another galaxy is a
+  faint smudge of 7 cells at the most with no arms, at every hour and in every state; none is left once a universe has drawn in, nor for who stays in an old galaxy when the next begins
+  (its hour is past its cycle's end); a giant hole's plumes draw off with it. `SMALL` in `nightsky.ts`, `away` in `jets.ts`. Check: `check-omega-near-sky` (9 states, 6 plants); a real
+  page through the turn: `Temp/NIGHT-SKY/turn-drive.cjs`.
   The heart draws it in (2026-12-18): near wisps within three gulfs of a galaxy's giant heart stream round it and fall in (`heartveil.ts`), gas round suns that have died
   (`deadshells.ts`), far stars shimmer through the gas on their ray (`twinkle.ts`). SPACE SOUND (Luke, 2026-12-13, "Separate knob, off"): a LOOK knob, 0 as it comes;
   a low wash in gas clouds and a faint hiss in the gaps (`placesound.ts`, `spacesound.ts`, `SkySound.tsx`); planet wind is separate, space is silent unless it is on.
