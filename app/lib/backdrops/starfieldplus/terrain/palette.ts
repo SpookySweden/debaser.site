@@ -13,7 +13,7 @@ import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
 import { BIOME, BIOMES } from './biome';
 import type { HueWorld, World } from './planet';
-import { contrastInk, hueOf, TO_SEA } from './hue';
+import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
 
 /** Q2's answer, Luke's (see the header). */
 export const LAND_COLOURS: { mode: 'natural' | 'world' | 'wild' } = { mode: 'natural' };
@@ -220,14 +220,18 @@ export function keepLight(hued: number, natural: number): number {
  * keeps a hued world's shape. A graded world's hued half is drawn in an ink at least FROM_SEA degrees from its sea's hue,
  * from a soft tint to its loudest dye by the world's seed (Luke: "Varies by world").
  */
+/** An EYE world's hot middle keeps at least this far (degrees of hue) from its green ring: reds, pinks and oranges, never lime or olive, which read as more ring. */
+export const FROM_RING = 90;
+
 export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks): Uint32Array {
   const H = hueOf(w);
   // (paletteOf reads only a world's seed.)
   const a = paletteOf(w as World, palette, inks, LAND_COLOURS.mode);
   let inksH = inks;
-  const dyes = () => Object.values(palette).filter((c): c is number => typeof c === 'number');
+  const hot = (c: number): boolean => H.field !== 'eye' || huesApart(c, a[BIOME.FOREST * TONES + 2]) >= FROM_RING;
+  const dyes = () => Object.values(palette).filter((c): c is number => typeof c === 'number' && hot(c));
   if (H.look === 'graded') {
-    inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.sun, inks.world], dyes(), H.loud) };
+    inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.sun, inks.world].filter(hot), dyes(), H.loud) };
   } else if (H.look === 'fully' && w.hasSea) {
     // A fully hued world with seas keeps its land 60° or more from the sea's hue too (coordinator-1211, 12-13: a blue world
     // with blue seas read the same as a natural one): its own ink if that is far enough, else the sun's, else the nearest dye.

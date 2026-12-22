@@ -17,7 +17,9 @@
 //   CLOUDS  the clouds stand over the ring, and it is nearly clear under the sun
 //   JUMP    in the sky itself (sim.ts, app/lib/backdrops/starfieldplus/draw-bodies.ts), one world from one place, drawn as the plain disc and as
 //           the ground that takes over from it: both have their cloud over the ring, about as much of it, and none over the middle, so none jumps on the way down
-//   GREEN   the hue rule never tints the ring
+//   REACH   a visitor gets to one: at its system, looking at its sun, a click on it takes the view to it, and so does rolling in over it
+//           (hands-picks.ts; FOLLOW skips it: keys.ts)
+//   GREEN   the hue rule never tints the ring, and the hot middle's own colour is never near the ring's green (app/lib/backdrops/starfieldplus/terrain/palette.ts)
 //   EDIT    set turning by hand its eye closes (belts and poles on the same land); RESET gives the very same world back;
 //           one first made while an edit has it turning (a page loaded with the edit) is an EYE world too, and RESET opens its eye
 //   WORDS   the hover line and the body card (app/lib/backdrops/cyclical/edit-model.ts) call it an EYE WORLD, and no other world; the card
@@ -45,6 +47,8 @@ const PLANTS = [
   { n: 11, red: 'EDIT', file: 'turns.ts', from: 'if (body.locked === true) HELD.add(body);', to: '' },
   { n: 12, red: 'WORDS', file: 'edit-model.ts', from: "eyeOpen(state, b) ? 'EYE WORLD' : TYPE_WORDS[b.type]", to: 'TYPE_WORDS[b.type]' },
   { n: 13, red: 'JUMP', file: 'draw-bodies.ts', from: 'if (climate === null || !isEyeBody(turnBody(state.systems, system, planet))) return climate;', to: 'if (climate === null || !isEyeBody(undefined)) return climate;' },
+  { n: 15, red: 'GREEN', file: 'terrain/palette.ts', from: "H.field !== 'eye' || huesApart", to: 'true || huesApart' },
+  { n: 14, red: 'REACH', file: 'hands-picks.ts', from: 'const best = pickedInVisit(state, visit, x, y);', to: 'const best = -2;' },
   { n: 10, red: 'WORDS', file: 'home-arrival.ts', from: "...(p.kind === 'eye' ? { eye: true as const } : {})", to: '' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
@@ -77,7 +81,7 @@ if (process.argv.includes('--plants')) {
 
 let failed = 0;
 /** A plant's run asks only the claim it must turn red. */
-const ask = (...names) => process.env.EYE_PLANT === undefined || names.includes(PLANTS.find((p) => p.n === Number(process.env.EYE_PLANT)).red);
+const ask = (...names) => (process.env.EYE_ONLY ? names.includes(process.env.EYE_ONLY) : process.env.EYE_PLANT === undefined || names.includes(PLANTS.find((p) => p.n === Number(process.env.EYE_PLANT)).red));
 const claim = (name, ok, text) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(7)} ${text}`);
   if (!ok) failed += 1;
@@ -321,6 +325,13 @@ if (ask('JUMP')) {
     ST.goTo(s, k, V, 0);
     for (let n = 0; n < 900 && s.visit.arrive < 1; n += 1) engine.step(s, V, env, 1 / 60);
     for (let n = 0; n < 240; n += 1) engine.step(s, V, env, 1 / 60);
+    engine.render(s, V, px, palette, env);
+    // (Near enough to see its rings.)
+    for (let n = 0; n < 40 && !(s.pickR[0] >= 60); n += 1) {
+      engine.action(s, 'wheel-in', V, { ...env, pointer: { x: s.pickX[0], y: s.pickY[0], down: false } });
+      for (let q = 0; q < 12; q += 1) engine.step(s, V, env, 1 / 60);
+      engine.render(s, V, px, palette, env);
+    }
     const shot = (terrain, weather) => {
       s.features.terrain = terrain;
       C.WEATHER.on = weather;
@@ -364,7 +375,7 @@ if (ask('JUMP')) {
       const [m, g] = [n.middle[0] / n.middle[1], n.ring[0] / n.ring[1]];
       good = good && n.middle[1] > 500 && n.ring[1] > 500 && restless === 0 && m < 0.03 && g > 0.15;
       rings.push(g);
-      said.push(`s${k}p0 ${name} ${(m * 100).toFixed(1)}/${Math.round(g * 100)}${restless ? ` (${restless} cells not still)` : ''}`);
+      said.push(`s${k}p0 ${name} ${(m * 100).toFixed(1)}/${Math.round(g * 100)}${restless ? ` (${restless} cells not still)` : ''}${n.middle[1] > 500 && n.ring[1] > 500 ? '' : ` (too little of it seen: ${n.middle[1]} cells of the middle, ${n.ring[1]} of the ring)`}`);
     }
     // (Within a quarter of the ring: the two draw their clouds each in their own way, on every world.)
     good = good && Math.abs(rings[0] - rings[1]) < 0.25;
@@ -372,12 +383,61 @@ if (ask('JUMP')) {
   claim('JUMP', good, `cloud over the middle/ring, %: ${said.join(', ')}`);
 }
 
+/* ------------------------------------------------------------------ REACH */
+if (ask('REACH')) {
+  const ST = load(at('sim.ts'));
+  const DF = load(at('def.ts'));
+  const E = load(path.join(SF, '..', 'engine.ts'));
+  const K = load(path.join(SF, '..', 'knobs.ts'));
+  const [W, H] = [456, 256];
+  const px = new Uint32Array(W * H);
+  const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+  const V = K.parseValues(DF.STARFIELD_PLUS_DEF, { ...DF.STARFIELD_PLUS_OLD_DEFAULTS, dust: 0, moments: 0, music: 0, nebulae: 0, galaxy: 0, glow: 0, stars: 20, systems: 320 });
+  const engine = ST.starfieldplusEngine;
+  const handAt = (x, y) => ({ w: W, h: H, pointer: x === null ? null : { x, y, down: false }, solids: [], random: () => 0.5 });
+  const said = [];
+  let least = 1;
+  for (const { b } of eyes) {
+    const n = { click: 0, roll: 0, seen: 0, times: 0 };
+    for (let turn = 0; turn < 6; turn += 1) for (const how of ['click', 'roll']) {
+      const s = ST.newStars(W, H, { atlas: null });
+      ST.goTo(s, b.system, V, -1);
+      for (let k = 0; k < 900 && s.visit.arrive < 1; k += 1) engine.step(s, V, handAt(null), 1 / 60);
+      // (Six moments through its year: in front of its sun, beside it, behind it.)
+      for (let k = 0; k < 40 + turn * 110; k += 1) engine.step(s, V, handAt(null), 1 / 60);
+      engine.render(s, V, px, palette, handAt(null));
+      const [x, y] = [s.pickX[b.planet], s.pickY[b.planet]];
+      if (how === 'click') n.times += 1;
+      if (!Number.isFinite(x) || x < 0 || y < 0 || x >= W || y >= H) continue;
+      if (how === 'click') { n.seen += 1; engine.press(s, x, y, V, handAt(x, y)); for (const down of [true, false]) engine.step(s, V, { ...handAt(x, y), pointer: { x, y, down } }, 1 / 60); } else engine.action(s, 'wheel-in', V, handAt(x, y));
+      if (s.visit !== null && s.visit.system === b.system && s.visit.planet === b.planet) n[how] += 1;
+    }
+    least = Math.min(least, n.click / n.times);
+    said.push(`${b.id} ${n.click}/${n.roll} of ${n.times}${n.seen < n.times ? ` (${n.seen} in view)` : ''}`);
+  }
+  claim('REACH', least >= 0.5, `a click on it / rolling in over it took the view there, at so many of the moments tried: ${said.join(', ')}`);
+}
+
 /* ------------------------------------------------------------------ GREEN, EDIT, WORDS */
 {
   const most = Math.max(...eyes.map(({ w }) => HU.shareAt(HU.hueOf(w), 0.2, 0.45)));
   const graded = eyes.filter(({ w }) => HU.hueOf(w).look === 'graded').length;
   const middle = Math.min(...eyes.filter(({ w }) => HU.hueOf(w).look === 'graded').map(({ w }) => HU.shareAt(HU.hueOf(w), 0.2, 0.9)));
-  claim('GREEN', most === 0 && graded > 0 && middle === 1, `none of the ring takes the world's own colour, the middle of ${graded} all of it`);
+  // With the site's own dyes, whatever ink and sun the sky gives it: the sand's colour against the forest's.
+  const PA = load(at('terrain/palette.ts'));
+  const E = load(path.join(SF, '..', 'engine.ts'));
+  const themes = load(path.join(SF, '..', '..', 'ui', 'themes.ts'));
+  const palette = {};
+  for (const [name, hex] of Object.entries(themes.DYES)) if (E.DYES.includes(name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
+  let near = 360;
+  let tried = 0;
+  for (const { w } of eyes) for (const world of ['mint', 'light-blue', 'salmon', 'tangerine', 'ash', 'orchid', 'daffodil', 'coral', 'lime', 'emerald']) for (const sun of ['salmon', 'tangerine', 'daffodil', 'vellum', 'white', 'light-blue']) {
+    if (HU.hueOf(w).look !== 'graded') continue;
+    const p = PA.huedPaletteOf(w, palette, { world: palette[world], sun: palette[sun] });
+    near = Math.min(near, HU.huesApart(p[(B.DUNES + T.BIOMES) * T.TONES + 2], p[B.FOREST * T.TONES + 2]));
+    tried += 1;
+  }
+  claim('GREEN', most === 0 && graded > 0 && middle === 1 && tried > 100 && near >= 75, `none of the ring takes the world's own colour, the middle of ${graded} all of it; the hot sand ${Math.round(near)} degrees of hue from the ring's green at the nearest, over ${tried} inks and suns`);
 }
 {
   const { b } = eyes[1];
