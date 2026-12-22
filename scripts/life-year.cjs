@@ -4,7 +4,7 @@
  *   node scripts/life-year.cjs 42 --out A-YEAR.md  writes it to a file instead
  *   node scripts/life-year.cjs 42 --days 30        only its first 30 days
  * The same number gives the same year, always. A year takes two to four minutes. Nothing here is on any page: it compiles
- * the pure village into a folder of its own, runs it, and removes the folder.
+ * the pure village (app/lib/life/tell.ts) into a folder of its own, runs it, and removes the folder.
  */
 const fs = require('node:fs');
 const os = require('node:os');

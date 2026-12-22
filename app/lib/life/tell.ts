@@ -239,7 +239,7 @@ export class Teller {
       const need = /DESPERATE (\d+)%/.exec(goal?.reason ?? '')?.[1];
       const asleep = / IS ASLEEP/.test(goal?.reason ?? '');
       const why = `${need ? ` ${x} was ${need}% desperate` : ''}${guilt ? `, felt a guilt of ${guilt} out of 1 about it` : ''}${need ? `, and went ahead.` : ''}`;
-      this.add('theft', x, y, `${this.aged(a)} stole ${item} from ${y}${asleep ? ` while ${y} slept` : ''}.${why} ${seen ? `Seen by ${list(seen.split(/, | AND /).map(nice))}.` : 'Nobody saw.'}`);
+      this.add('theft', x, y, `${this.aged(a)} stole ${item === 'apple' ? 'an apple' : item} from ${y}${asleep ? ` while ${y} slept` : ''}.${why} ${seen ? `Seen by ${list(seen.split(/, | AND /).map(nice))}.` : 'Nobody saw.'}`);
     }
   }
 
@@ -322,7 +322,7 @@ export class Teller {
       lines.push(`**${this.date(m.day)}, ${m.time}.** ${m.text}`, '');
     }
     lines.push(...this.ordinary(), '', '## Where the year left them', '');
-    if (village.everyone.some((n) => this.age(n) < 13)) lines.push('Children grow up faster here than the calendar, by the rule the minds came with.', '');
+    if (this.counts.born) lines.push('Children grow up faster here than the calendar, by the rule the minds came with.', '');
     for (const npc of village.everyone) lines.push(this.ending(npc));
     const c = (k: string) => this.counts[k] ?? 0;
     lines.push('', '## The year in numbers', '', `- Bushes and trees picked: ${c('picked')}.`);

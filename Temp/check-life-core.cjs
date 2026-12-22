@@ -1,6 +1,6 @@
 /**
  * THE LIFTED MINDS (app/lib/life: `core/`, `village.ts`, `tell.ts`; LIFE-LAYER.md card 5). The claims:
- *   1. nine of the game's own ten check scripts pass on the lifted code (`app/lib/life/checks/`; the tenth tests the game's
+ *   1. nine of the game's own ten check scripts pass on the lifted code (`scripts/life-checks/`; the tenth tests the game's
  *      figure drawing, which stayed there);
  *   2. the steady sums (powers, logs, waves) agree with the built-in ones to 12 digits, and no rule uses the built-in ones;
  *   3. pure: no clock, no Math.random, no page, no network, no time zone anywhere in the code;
@@ -15,7 +15,7 @@
  *   8. the game's borrowed cast is not in the folder.
  * `--plants` breaks the compiled code one way at a time and proves each break is caught.
  *
- *   npx tsc app/lib/life/tell.ts app/lib/life/checks/life.ts app/lib/life/checks/minds.ts app/lib/life/checks/ink.ts app/lib/life/checks/generation.ts app/lib/life/checks/tiers.ts app/lib/life/checks/legends.ts app/lib/life/checks/viewer.ts app/lib/life/checks/dreams.ts app/lib/life/checks/tutorial.ts --outDir Temp/life-core-out --rootDir app/lib/life --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule --strict --types node
+ *   npx tsc app/lib/life/tell.ts app/lib/life/core/sim/DreamReader.ts app/lib/life/core/sim/dreamMath.ts app/lib/life/core/sim/inkMath.ts app/lib/life/core/sim/legends.ts app/lib/life/core/sim/tierMath.ts app/lib/life/core/sim/Tutorial.ts app/lib/life/core/viewer/compare.ts --outDir Temp/life-core-out --rootDir app/lib/life --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule --strict --types node
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -78,11 +78,11 @@ function check() {
 const OUT = path.resolve(process.env.LIFE_CORE_OUT || BUILT);
 const files = (dir, ext) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name), ext) : e.name.endsWith(ext) ? [path.join(dir, e.name)] : []));
 const bare = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
-const compiled = files(OUT, '.js').filter((f) => !f.startsWith(path.join(OUT, 'checks')));
+const compiled = files(OUT, '.js');
 
 // 1. The game's own checks.
 for (const name of GAME_CHECKS) {
-  const run = spawnSync(process.execPath, [path.join(OUT, 'checks', `${name}.js`)], { cwd: ROOT, encoding: 'utf8' });
+  const run = spawnSync(process.execPath, [path.join(ROOT, 'scripts/life-checks', `${name}.cjs`)], { cwd: ROOT, env: { ...process.env, LIFE_CORE_OUT: OUT }, encoding: 'utf8' });
   assert.equal(run.status, 0, `the game's check "${name}" fails: ${(run.stdout + run.stderr).slice(-400)}`);
 }
 console.log(`the game's checks: ${GAME_CHECKS.length} pass`);
@@ -208,13 +208,12 @@ console.log('they live: all eat, none dies in ten days, and a hungry neighbour i
   for (const k of ['theft', 'gone', 'born', 'refused']) assert.ok(kinds.has(k), `the days told hold a ${k} (${[...kinds].join(', ')})`);
   const text = teller.text();
   const [, who, date] = /## One ordinary day: (.+), (\d+) March/.exec(text);
-  const errands = [...text.slice(text.indexOf('## One ordinary day')).matchAll(/^- \*\*(\d\d:\d\d)\*\* (Went to eat|Went to bed|Went to find (\w+)|\S+)(?:: (\d+)%)?/gm)];
+  const { errand } = require(path.join(OUT, 'tell.js'));
+  const errands = [...text.slice(text.indexOf('## One ordinary day')).matchAll(/^- \*\*(\d\d:\d\d)\*\* (.+)$/gm)];
   assert.ok(errands.length > 2, 'the ordinary day has its errands');
-  for (const [, time, did, friend, pct] of errands) {
+  for (const [, time, line] of errands) {
     const goals = all.filter((e) => e.type === 'goal-added' && e.day === Number(date) && e.time === time && name.get(e.actor) === who);
-    const goal = did === 'Went to eat' ? 'eat' : did === 'Went to bed' ? 'sleep' : friend ? 'friend' : null;
-    assert.ok(goals.some((e) => (!goal || e.goal === goal) && (!pct || e.reason.includes(`${pct}%`))), `${who} at ${time}: ${did}; the mind said ${goals.map((e) => e.reason).join(' / ')}`);
-    assert.ok(goal || goals.length > 0);
+    assert.ok(goals.some((e) => errand(e) === line), `${who} at ${time}: "${line}"; the mind said: ${goals.map((e) => `${e.goal}, ${e.reason}`).join(' / ')}`);
   }
   // The worst grievance comes first.
   const now = village.clock.elapsed;
@@ -228,7 +227,7 @@ console.log('they live: all eat, none dies in ten days, and a hungry neighbour i
 // 7. Nothing on a page.
 {
   const outside = ['app', 'public', 'scripts'].flatMap((d) => [...files(path.join(ROOT, d), '.ts'), ...files(path.join(ROOT, d), '.tsx'), ...files(path.join(ROOT, d), '.js')]).filter((f) => !f.startsWith(path.join(ROOT, 'app', 'lib', 'life')));
-  const asks = outside.filter((f) => /['"`][^'"`\n]*\blife\/(village|tell|core|data|checks)\b/.test(fs.readFileSync(f, 'utf8')));
+  const asks = outside.filter((f) => /['"`][^'"`\n]*\blife\/(village|tell|core|data)\b/.test(fs.readFileSync(f, 'utf8')));
   assert.deepEqual(asks.map((f) => path.relative(ROOT, f)), [], 'no page or module outside the folder asks for the minds');
   console.log(`${outside.length} files outside app/lib/life, none imports the minds`);
 }
@@ -236,7 +235,7 @@ console.log('they live: all eat, none dies in ten days, and a hungry neighbour i
 // 8. The cast that stayed behind.
 {
   const names = /sonic|hedgehog|devito|family guy|slender|\bmalo\b|scp-?\d|ben drowned|mega blob/i;
-  for (const f of [...files(path.join(ROOT, 'app/lib/life'), '.ts'), ...files(path.join(ROOT, 'app/lib/life'), '.json'), ...compiled]) assert.ok(!names.test(fs.readFileSync(f, 'utf8')), `a borrowed character in ${path.basename(f)}`);
+  for (const f of [...files(path.join(ROOT, 'app/lib/life'), '.ts'), ...files(path.join(ROOT, 'app/lib/life'), '.json'), ...files(path.join(ROOT, 'scripts/life-checks'), '.cjs'), ...compiled]) assert.ok(!names.test(fs.readFileSync(f, 'utf8')), `a borrowed character in ${path.basename(f)}`);
   assert.equal(new Set(NAMES).size, NAMES.length);
 }
 console.log('check-life-core: all good');

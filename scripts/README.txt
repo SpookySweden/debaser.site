@@ -572,3 +572,4 @@ life-year.cjs
   One seeded village's year in words, from the minds in app/lib/life (LIFE-LAYER.md card 5): who lived there and why they
   did what they did. `node scripts/life-year.cjs 88` prints village 88's year; `--out file.md` writes it, `--days 30` is
   only its first 30 days. The same number is the same year. Two to four minutes. On no page of the site.
+  `scripts/life-checks/` holds nine of the paused game's own checks; Temp/check-life-core.cjs runs them.

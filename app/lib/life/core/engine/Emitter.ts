@@ -5,8 +5,7 @@
 // listener. The listener table is a private field, so the live-state capture (src/dev/LiveState.ts), which walks every
 // own field of a system, never sees it: listeners are code, not world state, and a loaded world has its own.
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Listener = (...args: any[]) => void;
+type Listener = (...args: never[]) => void;
 
 interface Entry {
   fn: Listener;
@@ -55,7 +54,7 @@ export class Emitter {
     const now = list.slice();
     for (const e of now) {
       if (e.once) this.off(event, e.fn, e.context);
-      e.fn.apply(e.context, args);
+      e.fn.apply(e.context, args as never[]);
     }
     return true;
   }

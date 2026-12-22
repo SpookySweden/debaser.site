@@ -8,9 +8,9 @@ export interface Lesson {
   when: unknown; // the fact that shows it: a fact type, "type:kind" (an intent's kind), a glob with *, a /regex/, or an object of fields
   only?: Record<string, unknown>; // ...and only when the fact's details have these values (an intent accepted or refused)
   onlyStarts?: Record<string, string>; // ...and only when these details start with these words (a refusal's reason)
-  paid?: 'first' | 'repeat'; // ...and only when the fact paid the user Ink (first: any; repeat: less than a first time)
+  paid?: 'first' | 'repeat'; // ...and only when the fact paid the user Ink (first: whatever it paid; repeat: less than a first time)
   skipIfDone?: unknown; // never shown to a user who has already sent a fact like this (it knows already)
-  clearsOn?: unknown; // the user's own fact that clears it from the screen (default: any wish of its but a camera watch)
+  clearsOn?: unknown; // the user's own fact that clears it from the screen (by default, whichever wish of its but a camera watch)
   title: string; // a few words, for the line at the bottom of the world window
   text: string; // the lesson, in plain words ({name} = the character it's about)
 }
