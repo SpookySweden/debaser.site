@@ -743,6 +743,24 @@ async function dragEdge(page, name, edge, dx) {
     await one.click('[data-bar-slot="personal"] [data-bar-key="play"]');
     await sleep(700);
     check((await video())?.paused === false, 'and plays it again', JSON.stringify(await video()));
+    // THE FOOT HIDES (main 553efd15; Luke: "Bar goes too"): with the foot hidden the personal video's small picture goes with its bar (the video layer follows the
+    // picture's box by place, not by sight, so it stood alone over the empty bottom edge); risen, or floating, it shows.
+    await one.click('[data-bar-slot="personal"] [data-bar-float-key]');
+    await sleep(900);
+    const layerNow = () => one.evaluate(() => { const l = document.querySelector('[data-floating-player]'); return l === null ? null : { visibility: getComputedStyle(l).visibility, tucked: l.getAttribute('data-floating-tucked') }; });
+    check((await layerNow())?.visibility === 'visible', 'docked, the foot standing: the small picture shows', JSON.stringify(await layerNow()));
+    await one.evaluate(() => document.documentElement.setAttribute('data-foot-hide', 'on'));
+    await sleep(700);
+    const gone = await layerNow();
+    check(gone !== null && gone.visibility === 'hidden', 'the foot hides: the small picture goes with the bar, it is not left alone on the bottom edge', JSON.stringify(gone));
+    await one.evaluate(() => document.documentElement.setAttribute('data-foot-up', 'on'));
+    await sleep(700);
+    check((await layerNow())?.visibility === 'visible', 'the foot risen: the small picture is back with the bar', JSON.stringify(await layerNow()));
+    await one.evaluate(() => document.documentElement.removeAttribute('data-foot-up'));
+    await one.evaluate(() => document.querySelector('[data-bar-slot="personal"] [data-bar-float-key]').click());
+    await sleep(900);
+    check((await slotInfo(one, 'personal'))?.floating === true && (await layerNow())?.visibility === 'visible', 'a bar floated out of the hidden foot stays, and so does its picture', JSON.stringify(await layerNow()));
+    await one.evaluate(() => document.documentElement.removeAttribute('data-foot-hide'));
     await shot(one, 'float-8-video-floating.png');
     await one.close();
     await vctx.close();

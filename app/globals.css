@@ -4476,7 +4476,7 @@ html[data-theme='signal'] .title-line {
 }
 /* A docked bar leaves the width of its edge strips free at each side, so no key stands under one (a press on the outer pixels of a key would be the edge's). */
 .bars-slot:not([data-bar-floating]) .bar-half {
-  padding-inline: 10px;
+  padding-inline: calc(var(--spacing) * 2.5);
 }
 .bars-resize-docked.bars-resize-left {
   left: 0;

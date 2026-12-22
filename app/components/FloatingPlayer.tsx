@@ -46,6 +46,7 @@ import { StageBackdrop } from './backdrops/Backdrops';
 import FloatingStageBar from './FloatingStageBar';
 import StageKey from './StageKey';
 import { explain } from '../lib/ui/explain';
+import { FOOT_PARTS } from '../lib/ui/foot-hide';
 
 /**
  * The site's one video (SPEC-floating-player.md, `app/lib/ui/floating-player.ts`), drawn once in `layout.tsx`, so it
@@ -142,7 +143,11 @@ export default function FloatingPlayer() {
       // marks its picture as out), the video floats; folded by `[ _ ]`, it plays on out of sight with the window, and
       // the room's key above the player brings both back (Luke, 2026-11-16: "not PIP").
       const folded = box !== undefined && box.isConnected ? box.closest('[data-minimized="true"]') : null;
-      const tucked = folded !== null && box?.closest('[data-room-picture-out]') == null && !asked;
+      // A box in the foot while THE FOOT HIDES: the bar is unseen (opacity), and the picture goes with it instead of standing alone on the bottom edge; risen, or in a
+      // bar plucked out to float (it stays on screen), it shows. (foot-hide.ts)
+      const html = document.documentElement;
+      const inHiddenFoot = box !== undefined && box.isConnected && html.hasAttribute('data-foot-hide') && !html.hasAttribute('data-foot-up') && box.closest(FOOT_PARTS) !== null && box.closest('[data-bar-floating]') === null;
+      const tucked = inHiddenFoot || (folded !== null && box?.closest('[data-room-picture-out]') == null && !asked);
       element.style.visibility = tucked ? 'hidden' : '';
       element.dataset.floatingTucked = tucked ? 'true' : 'false';
       if (tucked) {
