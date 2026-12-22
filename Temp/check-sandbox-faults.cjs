@@ -492,8 +492,8 @@ function check() {
       const still = own();
       ok(still !== undefined && M.crashWhen(still, rate, 500) === `CRASH IN ${still.about ? 'ABOUT ' : ''}${M.spanWords(-still.world)}`, `${word}: paused, its words stand still`);
       const said = -still.world;
-      if (word === '1 DAY/S') {
-        // Longer than the foresight's memory (4,096 steps): the copy waits at its lead, and the mark never drops out.
+      if (word === 'LIVE x10') {
+        // (In the last round: after so long a pause the look-ahead starts again once, and the next crash's mark comes 3 frames later than the 30 above.) Longer than the foresight's memory (4,096 steps): the copy waits at its lead, and the mark never drops out.
         let gone = 0;
         for (let i = 0; i < 4300; i += 1) {
           frames(state, 1);
