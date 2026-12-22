@@ -19,7 +19,7 @@
 import { HOT } from '../starfieldplus/nebula/makers';
 import type { NebulaKind } from '../starfieldplus/nebula/volume';
 import { gatherings, shapeAt, uphill, type Gas } from './gas-there';
-import { BORN_IN, BRIGHT, type Lives } from './sun-lives';
+import { BORN_IN, BRIGHT, EATEN, type Lives } from './sun-lives';
 
 /** The way something goes round a sun: how far off, and its plane (two unit ways at right angles). */
 type Rail = { readonly a: number; readonly px: number; readonly py: number; readonly pz: number; readonly qx: number; readonly qy: number; readonly qz: number };
@@ -59,7 +59,7 @@ export type Nebula = {
 };
 
 /** How long each kind stands, in shares of the cycle: the stretch of time (above). A star-birth or reflection cloud's is a middling one's. */
-export const STANDS = { eaten: 0.11, planetary: 0.05, remnant: 0.035 };
+export const STANDS = { eaten: EATEN.lasts, planetary: 0.05, remnant: 0.035 };
 /** The mass from which a sun ends in a blast (this galaxy's suns go from 0.6 to 3.2: its heaviest tenth stand for the real ones over 8). */
 export const HEAVY = 2.75;
 /** The least gas that makes a cloud thick enough to be dark. */
@@ -111,7 +111,7 @@ function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: Lives): 
         const middle = uphill(gas, s.x, s.z, life.born, size * 0.4);
         const thick = Math.min(1, gas.cold(middle.x, 0, middle.z, life.born));
         // (A sun that dies first leaves off: nothing lights its cloud any more.) How long it takes to eat: all the gas there is, by the light there is to eat it.
-        const lasts = STANDS.eaten * hold(((thick / 0.4) * (size / 130) ** 3 * 0.6) / lightOf(s.heat), 0.4, 1.8);
+        const lasts = STANDS.eaten * hold(((thick / 0.4) * (size / 130) ** 3 * 0.6) / lightOf(s.heat), 0.4, EATEN.most);
         made.push({ kind, seed: own(k, n), sun: k, x: middle.x, y: s.y * 0.7, z: middle.z, size, along: shape.along, long: shape.long / shape.wide, thick, ...plain, from: life.born, to: Math.min(life.born + lasts, life.dies), lasts });
       }
       if (!Number.isFinite(life.dies)) return;

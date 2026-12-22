@@ -31,6 +31,8 @@ export type LivedSun = { readonly x: number; readonly y: number; readonly z: num
 /** The least gas a hot sun, and a bright one that is not hot, must stand in to have been born of it lately; and how hot a bright one is. */
 export const BORN_IN = { hot: 0.08, bright: 0.2 };
 export const BRIGHT = 0.4;
+/** How long a middling star-birth cloud takes to be eaten, as it is shown (a share of the cycle), and how much longer the slowest takes. */
+export const EATEN = { lasts: 0.11, most: 1.8 };
 /** The share of its suns that die over a galaxy's whole life (`new-stars.ts` AGE_DWARFS). */
 const DIE = 0.5;
 
@@ -53,20 +55,26 @@ export const madeBy = (() => {
 /**
  * The stand-in: for a galaxy whose first suns light at `from` and whose making lasts `lasts` (shares of the cycle). Its hot suns
  * and its bright ones are born in order of the gas they stand in, the thickest first; the rest with the galaxy. Each dies when
- * `ageStars` puts it out; one that dies early was born early.
+ * `ageStars` puts it out; one that dies early was born early. But a hot sun born in thick gas is shown for at least as long as its cloud
+ * takes to be eaten: one stretch of time for the pair (decided 2026-12-22; see the top).
  */
 export function standInLives(suns: readonly LivedSun[], field: Field, from: number, lasts: number): Lives {
   const gas = suns.map((s) => field.at(s.x, s.y, s.z).gas);
   const share = new Float64Array(suns.length);
+  const slowed = new Uint8Array(suns.length);
   for (const hot of [true, false]) {
     const these = suns.map((_, k) => k).filter((k) => (hot ? suns[k].heat >= HOT && gas[k] >= BORN_IN.hot : suns[k].heat >= BRIGHT && suns[k].heat < HOT && gas[k] >= BORN_IN.bright));
-    these.sort((a, b) => gas[b] - gas[a] || a - b).forEach((k, n) => (share[k] = madeBy((n + 0.5) / these.length)));
+    these.sort((a, b) => gas[b] - gas[a] || a - b).forEach((k, n) => {
+      share[k] = madeBy((n + 0.5) / these.length);
+      if (hot) slowed[k] = 1;
+    });
   }
   const all = suns.map((_, k): readonly SunLife[] => {
     const draw = ageDraw(k) / DIE;
     const dies = draw < 1 ? from + draw * lasts : Infinity;
     const born = from + share[k] * lasts;
-    return [{ born: Math.min(born, from + 0.3 * (dies - from)), dies }];
+    const lit = Math.min(born, from + 0.3 * (dies - from));
+    return [{ born: lit, dies: slowed[k] === 1 ? Math.max(dies, lit + EATEN.lasts * EATEN.most) : dies }];
   });
   return { from, to: from + lasts, of: (k) => all[k] };
 }

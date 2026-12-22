@@ -170,7 +170,8 @@ export function sample(field: Float32Array, n: number, x: number, y: number, z: 
 
 /* ------------------------------------------------------------------ out from a sun */
 
-let rays = new Float32Array(0);
+/** (One store for the front's lines and one for the light's: a cloud may be made a piece at a time while another is lit.) */
+const stores = [new Float32Array(0), new Float32Array(0)];
 /**
  * What lies between a sun and every place: `field` (its `n` samples a side, and `floor` more everywhere) added up along straight lines out
  * from it, times the square of how far out (`spread`) or not. Every place on one line shares that line's sum, so it is worked out once for
@@ -183,7 +184,9 @@ function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floo
   // (Past the ball the gas is in there is only the floor: added straight on.)
   const far = Math.hypot(from.x, from.y, from.z) + 1;
   const deep = Math.ceil(far / step) + 1;
-  if (rays.length < 6 * wide * wide * deep) rays = new Float32Array(6 * wide * wide * deep);
+  const mine = spread ? 0 : 1;
+  if (stores[mine].length < 6 * wide * wide * deep) stores[mine] = new Float32Array(6 * wide * wide * deep);
+  const rays = stores[mine];
   for (let face = 0, at = 0; face < 6; face += 1) {
     const axis = face >> 1;
     const way = (face & 1) === 0 ? 1 : -1;

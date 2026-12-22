@@ -1,6 +1,6 @@
 /*
  * NEBULAE (starfieldplus/nebula, cyclical/nebula-deal): lit only by suns that are there, cut by the suns that made them, there when the galaxy says.
- *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early|lives|gas|rolled]    each plant must turn it red
+ *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early|lives|gas|rolled|short]    each plant must turn it red
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
@@ -12,6 +12,7 @@ const PLANTS = {
   lives: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'from: life.born, to: Math.min(life.born + lasts, life.dies), lasts', 'from: lives.from + 0.1, to: lives.from + 0.1 + lasts, lasts'],
   gas: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'gas.cold(m.x, 0, m.z, f) * Math.min(1, dusty * 4) < GATHERED', 'dusty <= 0'],
   rolled: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'x: g.x, y: 0,', 'x: g.x + (own(n, 9) % 90), y: 0,'],
+  short: ['app/lib/backdrops/cyclical/sun-lives.ts', 'slowed[k] === 1 ? Math.max(dies, lit + EATEN.lasts * EATEN.most) : dies', 'dies'],
   early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < m.from || f >= m.to) continue;', 'if (f >= m.to) continue;'],
 };
 if (plant !== null) {
@@ -69,6 +70,10 @@ const home = S.homeBuilt(P.HOME_HEART), field = home.portrait.field, SL = L.of('
 ok([1, 5, 10, 14.9].every((h) => at(h).length === 0), 'before the first suns: no nebula at all');
 ok(at(24).length > 10 && at(51).length === 0, `${at(24).length} at minute 24, ${at(51).length} at minute 51, when all is still`);
 ok(home.systems.every((_, k) => lives.of(k).every((l) => l.born >= lives.from && l.dies > l.born)), 'every life has its birth before its death');
+{ // Every star-birth cloud HOME ever has, watched to its end: its sun is there till the last of it.
+  const last = new Map(); for (let h = 15; h < 60; h += 0.05) for (const n of at(h)) if (n.kind === 'birth') last.set(n.seed, n.age);
+  const ends = [...last.values()], cut = ends.filter((a) => a < 0.95);
+  ok(ends.length > 10 && cut.length === 0, `${ends.length} star-birth clouds watched to their end: ${cut.length} lose their sun before it (${cut.slice(0, 4).map((a) => a.toFixed(2)).join(', ')})`); }
 { // Lives of another's making: one hot sun in gas lives twice, all the rest are never born and never die.
   const k = at(24).find((n) => n.kind === 'birth').sun, never = [], own = { from: 0.25, to: 0.67, of: (q) => (q === k ? [{ born: 0.3, dies: 0.45 }, { born: 0.55, dies: Infinity }] : never) };
   const said = (h) => at(h, own).filter((n) => n.kind !== 'dark').map((n) => (n.sun === k ? n.kind : 'ANOTHER SUN')).join(' ') || 'none', dying = home.systems[k].mass >= N.HEAVY ? 'remnant' : 'planetary';

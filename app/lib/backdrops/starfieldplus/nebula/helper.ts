@@ -1,0 +1,204 @@
+/**
+ * NEBULAE, THE HELPER THREAD (the shape of `../terrain/bake-thread.ts`): clouds are made, lit and looked at on a thread of their own, and
+ * the page is handed finished pictures (`./kept.ts`). A cloud is a pure function of what is asked, so every machine makes the same one.
+ *
+ *   - `make`: a cloud's block, a piece at a time between other work, so a long one keeps no picture waiting;
+ *   - `look`: a picture of a cloud whose block is there (or a small one, made on the spot), at an age, from a place: done at once.
+ *
+ * The helper keeps the blocks, the last used last, up to `KEEP` bytes; one asked for again after that is made again. Messages and
+ * handed-over buffers only (no shared memory). The line that starts the thread is in `boot.ts`, which Node never loads.
+ */
+import type { Making } from './makers';
+import { makeNebula } from './makers';
+import { grainTable } from './march';
+import { finish, lightVolume, type Volume } from './volume';
+import { paint, type Frame, type Inks, type Tile } from './kept';
+
+/** One cloud's block, by name and by how fine it is. */
+export type Block = { readonly name: string; readonly side: number; readonly making: Making };
+export type ToHelper =
+  | { type: 'make'; id: number; block: Block }
+  | { type: 'look'; id: number; block: Block; age: number; on: boolean[]; x: number; y: number; z: number; frames: Frame[]; inks: Inks };
+export type FromHelper = { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | { type: 'failed' };
+
+/** The most bytes of blocks kept. */
+const KEEP = 48e6;
+/** How long a piece of making goes on before the messages are looked at again (ms). */
+const PIECE = 12;
+
+type Kept = { block: Volume; bytes: number; lit: string };
+
+/**
+ * The helper's hand: `take` a message, `more` (is there making left?) and `on` with it for a while. `say` posts an answer.
+ */
+export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => void, now: () => number): { take(msg: ToHelper): void; more(): boolean; goOn(): void } {
+  const kept = new Map<string, Kept>();
+  const nameOf = (b: Block): string => `${b.name}/${b.side}`;
+  const line: { id: number; block: Block; work: Generator<void, Volume, void> | null }[] = [];
+  const put = (name: string, block: Volume): Kept => {
+    const made = { block, bytes: block.gas.byteLength + block.front.byteLength + block.straight.byteLength + block.lit.byteLength + block.bare.byteLength, lit: '' };
+    kept.set(name, made);
+    let all = 0;
+    for (const k of kept.values()) all += k.bytes;
+    for (const [old, k] of kept) {
+      if (all <= KEEP || old === name) break;
+      kept.delete(old);
+      all -= k.bytes;
+    }
+    return made;
+  };
+  const making = (b: Block): Generator<void, Volume, void> => makeNebula({ ...b.making, side: b.side });
+  return {
+    more: () => line.length > 0,
+    goOn() {
+      const job = line[0];
+      if (job === undefined) return;
+      const until = now() + PIECE;
+      if (!kept.has(nameOf(job.block))) {
+        job.work ??= making(job.block);
+        for (;;) {
+          const step = job.work.next();
+          if (step.done === true) {
+            put(nameOf(job.block), step.value);
+            break;
+          }
+          if (now() >= until) return;
+        }
+      }
+      line.shift();
+      say({ type: 'made', id: job.id }, []);
+    },
+    take(msg) {
+      if (msg.type === 'make') {
+        line.push({ id: msg.id, block: msg.block, work: null });
+        return;
+      }
+      grainTable();
+      const name = nameOf(msg.block);
+      const mine = kept.get(name) ?? put(name, finish(making(msg.block)));
+      // (Asked for: to the end of the line of those that may go.)
+      kept.delete(name);
+      kept.set(name, mine);
+      const lit = `${msg.age}/${msg.on.map(Number).join('')}`;
+      if (mine.lit !== lit) {
+        finish(lightVolume(mine.block, msg.age, (k) => msg.on[k]));
+        mine.lit = lit;
+      }
+      const tiles = msg.frames.map((f) => finish(paint(mine.block, msg.on, msg.x, msg.y, msg.z, f, msg.inks)));
+      say({ type: 'seen', id: msg.id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer]));
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ the page's side */
+
+/** The page's end: what it asks and hears. `null` from `start`: this machine has no helpers. */
+export type Helper = {
+  /** Whether it can be asked at all (false for good once it has failed: today's clouds are drawn instead). */
+  alive(): boolean;
+  /** Looks asked and not answered yet; makings the same. */
+  looks(): number;
+  makes(): number;
+  look(ask: Omit<Extract<ToHelper, { type: 'look' }>, 'type' | 'id'>, then: (tiles: Tile[]) => void): void;
+  make(block: Block, then: () => void): void;
+  /** Ends it now; it starts again by itself when next asked. */
+  end(): void;
+};
+
+/** A helper nobody has asked anything for this long is ended (its memory goes back): the galaxy was left, or its tab is hidden. */
+const IDLE_MS = 60_000;
+/** One that has had something out this long without a word is given up. */
+const SILENT_MS = 20_000;
+
+export function createHelper(start: () => Worker, options: { now?: () => number; idleMs?: number; silentMs?: number } = {}): Helper {
+  const now = options.now ?? (() => performance.now());
+  const idleMs = options.idleMs ?? IDLE_MS;
+  const silentMs = options.silentMs ?? SILENT_MS;
+  let worker: Worker | null = null;
+  let failed = false;
+  let next = 0;
+  let heard = 0;
+  /** (Judged from the last time the page itself was awake: a long sleep of the tab is no silence.) */
+  let asked = 0;
+  const looks = new Map<number, (tiles: Tile[]) => void>();
+  const makes = new Map<number, () => void>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  function end(): void {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    if (worker !== null) {
+      worker.onmessage = null;
+      // (Only taken, never acted on: an error it raised before this must not climb to the page, which would start the sky again.)
+      worker.onerror = (e: ErrorEvent) => e.preventDefault?.();
+      worker.onmessageerror = null;
+      worker.terminate();
+    }
+    worker = null;
+    looks.clear();
+    makes.clear();
+  }
+  function fail(): void {
+    end();
+    failed = true;
+  }
+  function send(msg: ToHelper): boolean {
+    if (failed) return false;
+    try {
+      if (worker === null) {
+        worker = start();
+        worker.onmessage = (e: MessageEvent<FromHelper>) => {
+          heard = now();
+          const said = e.data;
+          if (said.type === 'failed') fail();
+          else if (said.type === 'made') {
+            const then = makes.get(said.id);
+            makes.delete(said.id);
+            then?.();
+          } else {
+            const then = looks.get(said.id);
+            looks.delete(said.id);
+            then?.(said.tiles);
+          }
+        };
+        worker.onerror = (e: ErrorEvent) => {
+          e.preventDefault?.();
+          fail();
+        };
+        worker.onmessageerror = () => fail();
+        heard = now();
+      }
+      worker.postMessage(msg);
+    } catch {
+      fail();
+      return false;
+    }
+    if (looks.size + makes.size === 0) heard = now();
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(end, idleMs);
+    (timer as { unref?: () => void }).unref?.();
+    return true;
+  }
+  return {
+    alive() {
+      const at = now();
+      if (at - asked > 1000) heard = Math.max(heard, at);
+      asked = at;
+      if (!failed && looks.size + makes.size > 0 && at - heard > silentMs) fail();
+      return !failed;
+    },
+    looks: () => looks.size,
+    makes: () => makes.size,
+    look(ask, then) {
+      const id = (next += 1);
+      if (send({ type: 'look', id, ...ask })) looks.set(id, then);
+    },
+    make(block, then) {
+      const id = (next += 1);
+      if (send({ type: 'make', id, block })) makes.set(id, then);
+    },
+    end,
+  };
+}
+
+/** Where the thread is started from (`boot.ts` fills it in, and only a browser loads that). */
+export const nebulaThread: { start: (() => Worker) | null } = { start: null };
