@@ -182,7 +182,7 @@ function pick() {
   await page.evaluate(() => { document.querySelector('[data-sandbox-key="key"]').click(); document.querySelector('[data-sandbox-key="scenes"]').click(); });
   await page.fill('[data-scene-name]', 'MY HOME');
   await page.click('[data-sandbox-key="scene-save"]');
-  await until('[data-scene-word]', 'SAVED', 8000);
+  if (!(await until('[data-scene-word]', '^SAVED', 30000))) throw new Error(`the scene was not saved: ${await text('[data-scene-word]')}`);
   const changed = await page.evaluate(() => new Promise((done) => {
     const request = indexedDB.open('debaser-cyclical-scenes', 1);
     request.onsuccess = () => {
