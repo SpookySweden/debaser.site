@@ -56,7 +56,10 @@ const ONE = {
 // What a list of saved settings written before ONE LOOK was stored lean against: OMEGA as it came on 2026-12-11 (commit db017243), CLASSIC.
 const OLD_CLASSIC = { ...ONE, theme: true, detail: 'auto', cell: 3, colours: 'rainbow' };
 // What a list written from ONE LOOK until D5 was stored lean against: the one default as it was, DETAIL HIGH.
-const ONE_LOOK = { ...ONE, detail: 'high' };
+// (COLOURS came MIX until NATURAL, 2026-12-22.)
+const ONE_LOOK = { ...ONE, colours: 'mix', detail: 'high' };
+const D5 = { ...ONE, colours: 'mix' };
+assert.deepEqual(looks.OMEGA_D5_BASE, D5, 'what a list written from D5 until NATURAL was stored against is frozen: the one default in COLOURS MIX');
 assert.deepEqual(looks.OMEGA_DEFAULT, ONE, 'the one default is frozen: every value as OMEGA came on 2026-12-12 (UNSEEN\'s)');
 assert.deepEqual(looks.OMEGA_ONE_LOOK_BASE, ONE_LOOK, 'what the lists of ONE LOOK\'s days were stored against is frozen: the one default with DETAIL HIGH');
 assert.deepEqual(looks.OMEGA_OLD_SAVED_BASE, OLD_CLASSIC, 'what the old saved lists were stored against is frozen: CLASSIC as it was');
