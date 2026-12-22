@@ -28,7 +28,7 @@ const PLANT = process.env.GLARE_PLANT || '';
 const BASE = []; // (unused now: the hook is in sim.ts itself)
 const HOOK = [
   // (2026-12-19: STARFIELD's RT2 imports more of beacons.ts (arcLight, behindOf, wakeOf, WAKE_PEAK) and its code stays when the glare hook is taken out, so both sides keep them.)
-  ['import { arcLight, beaconLight, behindOf, lightOfSun, moonHaloWeight, wakeOf, worldTiers, BEACONS, DISC_FULL, WAKE_PEAK } from \'./beacons\';', 'import { arcLight, beaconLight, behindOf, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, ownCrossFor, ownCrossWeight, sunTiers, wakeOf, worldTiers, BEACONS, DISC_FULL, WAKE_PEAK } from \'./beacons\';'],
+  // (The import line is left alone when the hook is taken out: a name imported and not used changes nothing.)
   [
     'const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;',
     'const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && spread ? sunTiers(stageR, k, gearG).spark : sparkWeight(stageR, k)) : 0;',
@@ -112,6 +112,7 @@ if (process.env.GLARE_CHILD !== '1') {
 
 // ---- The child. ----
 const ts = require('typescript');
+const { isPiece, pieceWith } = require('./omega-sim.cjs');
 const makeLoader = (mode) => {
   const hooked = mode === 'hooked';
   const cache = new Map();
@@ -122,18 +123,16 @@ const makeLoader = (mode) => {
     const here = path.dirname(file) === APP;
     // sim.ts as it stands holds the hook (TRUE BODIES pushed it with this check). The baseline world is sim.ts with the hook taken
     // back out (each `to` put back as its `from`), so the two skies differ by the hook alone.
-    if (here && base === 'sim.ts' && !hooked) {
-      for (const [from, to] of HOOK) {
-        assert.equal(source.split(to).length, 2, `the hook is in sim.ts exactly once: ${to.slice(0, 60)}`);
-        source = source.replace(to, from);
-      }
+    // (sim.ts or the piece cut from it that holds the line: Temp/omega-sim.cjs, which also says when a line is not there exactly once.)
+    if (here && isPiece(file) && !hooked) {
+      for (const [from, to] of HOOK) if (pieceWith(APP, to) === file) source = source.replace(to, () => from);
     }
     const plant = PLANTS[PLANT];
     if (plant !== undefined && here) {
       if (plant[0] === base) {
         assert.equal(source.split(plant[1]).length, 2, `the plant ${PLANT} finds its place`);
         source = source.replace(plant[1], plant[2]);
-      } else if (plant[0] === 'HOOK' && base === 'sim.ts' && hooked) {
+      } else if (plant[0] === 'HOOK' && isPiece(file) && hooked && pieceWith(APP, plant[1]) === file) {
         assert.equal(source.split(plant[1]).length, 2, `the plant ${PLANT} finds its place in the hook`);
         source = source.replace(plant[1], plant[2]);
       }
