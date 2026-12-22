@@ -61,7 +61,7 @@ if (process.argv.includes('--plants')) {
       assert.equal(text.split(from).length, 2, `the plant "${name}" finds its line once in ${file}`);
       fs.writeFileSync(at, text.replace(from, () => to));
       const run = spawnSync(process.execPath, [__filename], { encoding: 'utf8', env: { ...process.env, NIGHT_SKY_ROOT: tmp } });
-      const said = (run.stderr.match(/AssertionError[^\n]*: ([^\n]*)/) ?? [])[1];
+      const said = (run.stderr.match(/(?:Assertion|Type)Error[^\n]*?: ([^\n]*)/) ?? [])[1]; // (a crash of the drawing is red too)
       const caught = run.status !== 0 && said !== undefined;
       if (!caught) bad += 1;
       console.log(`${caught ? 'caught' : 'MISSED'} ${n} ${name}${caught ? `: ${said.slice(0, 150)}` : ` (${run.status}) ${run.stderr.slice(0, 300)}`}`);
