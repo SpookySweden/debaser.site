@@ -1,16 +1,24 @@
 /**
- * FOUR WAYS OF SEEING, where OMEGA's drawing asks (`layers.ts` does the looking, `matter.ts` says what is there). A PROTOTYPE for
- * Luke's pictures (2026-12-22): today's clouds know no dust and no hardness of light, so `cloudSeen` reads them out of the numbers
- * the gas is drawn from now. NEBULAE's clouds will say them outright, and this file loses that part.
+ * FOUR WAYS OF SEEING, where OMEGA's drawing asks (`layers.ts` does the looking, `matter.ts` says what is there; Luke, 2026-12-22, of the
+ * sixteen pictures: "Yes, natural first (Recommended)", "Yes, WEIGHT (Recommended)"). Today's clouds know no dust and no hardness of light,
+ * so `cloudSeen` reads them out of the numbers the gas is drawn from now. NEBULAE's clouds say them outright, and then that part goes.
  */
-import { pixel, type Palette } from '../engine';
+import { mix, pixel, type Palette } from '../engine';
+import type { Values } from '../knobs';
 import { along, eyeOf, newSeen, SEEING, see, sunPlace, sunShare, type LayerId, type Seen } from './layers';
 import { nothing, strips } from './matter';
 
 export { SEEING };
 
-/** The layer the picture is seen through; null: none, today's picture (WEIGHT draws a map of its own: `weigh.ts`). */
+/** The layers that can be switched on so far (WEIGHT, a map of its own, comes last). */
+const READY: readonly unknown[] = ['natural', 'gases', 'heat'];
+/** The layer the picture is seen through; null: none, the picture as it always was. */
 export const looking = (): LayerId | null => (SEEING.layer === 'off' ? null : SEEING.layer);
+/** Sets it for the picture about to be drawn, from OMEGA's settings (`layer`; a value that is no layer, or no settings: none). */
+export function seeThrough(values: Values | null): void {
+  const wanted = values?.layer;
+  SEEING.layer = READY.includes(wanted) ? (wanted as LayerId) : 'off';
+}
 
 /** A sun's surface, kelvin, from its heat (`cyclical/variety.ts`'s `kelvinOf`). */
 const kelvinOf = (heat: number): number => 3200 * 4.4 ** Math.max(0, Math.min(1, heat));
@@ -67,6 +75,14 @@ export function galaxyInk(layer: LayerId, palette: Palette, left: number, burns:
   const stuff = Object.assign(nothing(), { shine: 0.35 + 0.4 * burns, kelvin, glow: 0.95 * born, hard: 0.3 + 0.55 * left, dust: 2.4 * born, lit: 200 + 30000 * born, by: kelvin });
   const seen = see(stuff, eyeOf(layer, palette), newSeen());
   return inked([seen.r, seen.g, seen.b], 1);
+}
+
+/** The thin near gas you fly through: what its cloud is made of, seen thin. */
+export function wispSeen(layer: LayerId, palette: Palette, kind: 'lit' | 'blue', sun: number): number {
+  const eye = eyeOf(layer, palette);
+  if (layer === 'heat') return mix(inked(eye.hydrogen, 0.8), inked(eye.scale[2], 0.8), kind === 'lit' ? 0.5 : 0.2);
+  if (kind === 'lit') return inked(eye.hydrogen, 0.85);
+  return layer === 'natural' ? (sun === 0 ? inked(eye.suns[4], 0.8) : mix(sun, inked(eye.suns[4], 1), 0.5)) : inked(eye.suns[0], 0.4);
 }
 
 /** What today's gas says of itself at a sample (`starfieldplus/nebulae.ts` layCloud). `near`: how near its hot sun, 1 beside it; `hot`: that sun's heat; `inside`: how far you are in it; `far`: how far outside the galaxy. */

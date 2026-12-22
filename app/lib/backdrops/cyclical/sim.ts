@@ -24,7 +24,6 @@ import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
-import { weighWeb } from '../seeing/weigh';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
@@ -2055,12 +2054,6 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     return;
   }
 
-  // FOUR WAYS OF SEEING: WEIGHT draws the hidden layer itself, as a map, and no light.
-  if (SEEING.layer === 'weight') {
-    weighWeb(pixels, w, h, low, cycle, rails, palette, state.ground, cycle.holes.flatMap((_, k) => (rails.holeMass[k] > 0 ? copiesOf(rails.holeX[k] * s - ox, ws, w, 40, free).flatMap((x) => copiesOf(rails.holeY[k] * s - oy, hs, h, 40, free).map((y) => ({ x, y, r: discOf(rails.holeMass[k], s / low.k, h) }))) : [])));
-    state.gooStale = true;
-    return;
-  }
   if (DARK.look === 'goo') countGoo(state, w, h, low);
   if (DARK.look !== 'goo') {
     Object.assign(state, { countKey: '', countW: w, countH: h });

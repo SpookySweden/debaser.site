@@ -18,7 +18,7 @@ import { seeded, type Camera } from './universe';
 import { lobesOf, WISPS as NEAR, type Wisps } from './wisps';
 import { GASLIGHT as GL, lightAt, newNovaAt, newSunLight, newSunSet, novaAt, pickSuns, type Novas } from './gaslight';
 import { flowAt, newFlow, wakeClearAt, type Wake } from './gasflow';
-import { cloudSeen, looking, newbornInk } from '../seeing/looking';
+import { cloudSeen, looking, newbornInk, wispSeen } from '../seeing/looking';
 
 type DyeName = (typeof DYES)[number];
 
@@ -379,7 +379,7 @@ function alike(camera: Camera, w: number, h: number, clouds: readonly Cloud[], l
   const k = last;
   const sky = look.sky === undefined || look.sky === null ? 0 : 1;
   const sun = look.sun === undefined || look.sun === null ? 0 : look.sun.colour;
-  return k.colours === look.colours && k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1 && Math.abs(k.held - held) < 0.02 && !shellIn(look.novas, clouds);
+  return k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1 && Math.abs(k.held - held) < 0.02 && !shellIn(look.novas, clouds);
 }
 
 /** Whether a nova's shell (LIVING SKY part 6) is passing through any of the clouds: then the gas is worked afresh each picture till it has gone. */
@@ -739,6 +739,7 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     }
   }
   blit(pixels, w, h, look.ground, moved === 'moved');
+  gasNow = true;
   for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain) * p.show);
 }
 
@@ -1045,6 +1046,15 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
         // FOUR WAYS OF SEEING: what is here, said once (`../seeing/matter.ts`), and what the layer makes of it.
         const seen = cloudSeen(layer, look.palette, cloud.kind, { dense: Math.min(1.2, dense * gain), lump, wisp, facing, edge, near: 1 / (1 + off2 * perHot), hot: within < 0 || look.suns === undefined ? 0.95 : look.suns[within].heat, inside, far }, light);
         const keep = (seen.passR + seen.passG + seen.passB) / 3;
+        if (!dark && look.novas !== undefined && look.novas !== null && look.novas.list.length > 0) {
+          // (A nova's shell brightens the gas as it passes, and its light stays on it a while, whatever it is seen through.)
+          novaAt(look.novas, camera.x + deep * dx, camera.y + deep * dy, camera.z + deep * dz, novaHere);
+          const lift = novaHere.boost;
+          const white = Math.max(seen.r, seen.g, seen.b);
+          seen.r = (seen.r + (white - seen.r) * novaHere.white) * lift;
+          seen.g = (seen.g + (white - seen.g) * novaHere.white) * lift;
+          seen.b = (seen.b + (white - seen.b) * novaHere.white) * lift;
+        }
         red[at] = red[at] * seen.passR + seen.r;
         green[at] = green[at] * seen.passG + seen.g;
         blue[at] = blue[at] * seen.passB + seen.b;
@@ -1368,13 +1378,18 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, moved:
 /** A lit cloud's newborn stars: single cells, hot and pale, close together at its heart. */
 /** FOUR WAYS OF SEEING: how much of a sun's light, `away` off and seen at this cell, comes through the gas in front of it (1: none is, or no layer is on). */
 export function veilAt(sx: number, sy: number, away: number): number {
-  if (looking() === null) return 1;
+  if (looking() === null || !gasNow) return 1;
   const n = Math.round(sy / GRID) * fineGas.gw + Math.round(sx / GRID);
-  if (!(n >= 0 && n < fineGas.blot.length) || last.clouds === null) return 1;
+  if (!(n >= 0 && n < hides.length)) return 1;
   // (Gas about as far off as the sun is half in front of it.)
   const front = smooth(0.75, 1.15, away * nearness[n]);
-  return 1 - fineGas.blot[n] * front;
+  return 1 - (hides[n] / 255) * front;
 }
+/** Whether this picture has gas laid that a sun may be behind (`drawClouds` says so; `noGas` before it, for a picture with none). */
+let gasNow = false;
+export const noGas = (): void => {
+  gasNow = false;
+};
 
 function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, p: Placed, look: CloudLook, held: number): void {
   if (held < 0.05) return;
@@ -1453,7 +1468,9 @@ export function wispInk(clouds: readonly Cloud[], x: number, y: number, z: numbe
     const away = Math.hypot(x - cloud.x, y - cloud.y, z - cloud.z) / cloud.r;
     if (away < nearest) [best, nearest] = [cloud, away];
   }
+  const layer = looking();
   if (best !== null) {
+    if (layer !== null) return wispSeen(layer, look.palette, best.kind === 'blue' ? 'blue' : 'lit', 0);
     if (look.colours === 'rainbow') return mix(wheel(best.hues[0]), dye(look.palette, best.inks[0]), 0.5);
     if (look.colours === 'warm') return dye(look.palette, 'tangerine');
     if (look.colours === 'white') return dye(look.palette, 'ash');
@@ -1470,8 +1487,9 @@ export function wispInk(clouds: readonly Cloud[], x: number, y: number, z: numbe
       const d2 = dx * dx + (sun.y - y) * (sun.y - y) + dz * dz;
       if (d2 < near2 && look.sunColour(n) !== 0) [k, near2] = [n, d2];
     }
-    if (k >= 0) return look.sunColour(k);
+    if (k >= 0) return layer !== null ? wispSeen(layer, look.palette, 'blue', look.sunColour(k)) : look.sunColour(k);
   }
+  if (layer !== null) return wispSeen(layer, look.palette, 'lit', 0);
   return look.colours === 'white' ? dye(look.palette, 'ash') : look.colours === 'warm' ? dye(look.palette, 'coral') : dye(look.palette, 'orchid');
 }
 

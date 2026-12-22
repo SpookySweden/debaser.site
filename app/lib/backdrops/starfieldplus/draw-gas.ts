@@ -3,7 +3,7 @@ import { pixel } from '../engine';
 import { BLOOM, bloomStart } from './bloom';
 import { ARRIVE_AT, GRAND_PLANE, bendPoint, grand, grandRadius, skyX, skyY, skyZ, spot as bent } from './grand';
 import type { Portrait } from './portrait';
-import { cloudLightAt, cloudsAt, drawClouds, drawWisps, wispInk } from './nebulae';
+import { cloudLightAt, cloudsAt, drawClouds, drawWisps, noGas, wispInk } from './nebulae';
 import { WISPS, type Wisps, makeWisps, nearGas, stepWisps } from './wisps';
 import { UNLIT, type UnlitGas, gulfOf as unlitGulf, heatOf, newUnlitGas, ringOf, rippleOf as wellRipple, speedAt, stepUnlit } from './unlitgas';
 import { HEARTGAS } from './heartgas';
@@ -211,6 +211,7 @@ export function drawGas(f: OpenSystems) {
   // LIVING SKY part 2: which it has, and how thick, come from the place (`cloudsAt`: the gas its galaxy has left), not a knob.
   // LIVING SKY part 9: the SKY dial says how many of them, and what the governor has shed (the flow, then a third of their samples).
   const shed = shedOf(state.gov.level);
+  noGas();
   // ROUND EIGHT's ground step (skydial.ts GROUND_GOVERN): whether the terrain's camera was in the wide band this picture.
   const groundNear = false;
   const groundMs = -1;

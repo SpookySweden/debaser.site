@@ -45,6 +45,18 @@ on its first line, and hands on what later stages need in its last line (`return
 | `keys.ts` | the action buttons and keys | |
 | `hear.ts` | what SKY SOUND and SPACE SOUND read | |
 
+## What it is seen through
+
+`app/lib/backdrops/seeing/` (FOUR WAYS OF SEEING, 2026-12-22): one description of what is there, and layers that look at it.
+
+| File | What it does |
+|---|---|
+| `matter.ts` | what a thing says about itself (its light and heat, the light on it, its dust, its glowing gas, its weight): never a colour |
+| `layers.ts` | NATURAL, GASES, HEAT and WEIGHT looking at that; their dyes; `tone` |
+| `looking.ts` | where the drawing asks: a sun's ink, a grain's, a cloud's, a galaxy's on the web; `seeThrough` sets the layer for one picture |
+
+A file that makes a thing never asks which layer is on: it fills the description in. The layer is set for one picture of OMEGA's (`cyclical/dive.ts`) and off again after it.
+
 ## Rules that keep it working
 
 - **No rings.** A file never imports one that (by any road) imports it. `sim.ts` is imported by none of them.
