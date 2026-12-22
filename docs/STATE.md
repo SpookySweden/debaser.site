@@ -475,6 +475,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   sliders: clouds where the gas is, thinner as a galaxy ages, near wisps you fly through, novas light the gas, a wake in it. No NEBULAE setting.
   One SKY dial (SPARSE to RICH) thins or thickens clouds, wisps, suns and far stars; no FAR STARS or STAR SYSTEMS setting (saved values kept, unused).
   Clouds and wisps fade in and out, none pop (live 04b2243, 2026-12-13; `scripts/drive-omega-sky.cjs` flies and counts it).
+  THE NIGHT SKY (Luke, 2026-12-22: "Yes, put it live (Recommended)"): as you roll in on a star or a world everything far is drawn farther off the same way, the more the
+  farther it is (20 times at 240 units, 1,000 at most), so close up you stand under dark space with a faint field of stars and small far galaxies; a system near a giant hole still
+  sees it (distance alone decides); rolling out gives the first picture back. The empty sky's darkness follows the universe's hour. `starfieldplus/faraway.ts` (`AWAY.on` is the one
+  switch), `starfieldplus/nightsky.ts`. STARFIELDPLUS untouched. Check: `check-omega-nightsky` (13 claims, 16 plants). Clouds close up are the NEBULAE lane's.
   The heart draws it in (2026-12-18): near wisps within three gulfs of a galaxy's giant heart stream round it and fall in (`heartveil.ts`), gas round suns that have died
   (`deadshells.ts`), far stars shimmer through the gas on their ray (`twinkle.ts`). SPACE SOUND (Luke, 2026-12-13, "Separate knob, off"): a LOOK knob, 0 as it comes;
   a low wash in gas clouds and a faint hiss in the gaps (`placesound.ts`, `spacesound.ts`, `SkySound.tsx`); planet wind is separate, space is silent unless it is on.

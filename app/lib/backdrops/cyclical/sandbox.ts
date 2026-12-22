@@ -107,7 +107,7 @@ export function worldSince(clock: SimClock, real: number): number {
   return clock.world + (clock.paused ? 0 : ((real - clock.anchorReal) / 1000) * clock.pace);
 }
 
-/** The shared pace at sim moment `sim`: world seconds a real second at LIVE (C1's slow clock; 0 through POINT B's stillness and until THE MAP, where the years start). */
+/** The shared pace at sim moment `sim`: world seconds a real second at LIVE (C1's slow clock; 0 through POINT B's stillness, and before `AGE_FROM` were the years to start later than the cycle). */
 export function livePace(sim: number, minutes: number): number {
   const length = cycleMs(minutes);
   const t = (sim - CYCLE_EPOCH) / length;
@@ -116,8 +116,8 @@ export function livePace(sim: number, minutes: number): number {
 
 /**
  * The moment a pace clock shows: its anchor's age plus the world time since, back through C1's slow clock to a share of the
- * cycle. The universe has no years to count from POINT B to the turn, nor from there to THE MAP (`AGE_FROM`), so a clock there
- * runs on at x1, and the next cycle's world time counts from THE MAP.
+ * cycle. The universe has no years to count from POINT B to the turn (nor on to `AGE_FROM`, were that later than the turn), so a
+ * clock there runs on at x1, and the next cycle's world time counts from where its years start.
  */
 function paceMoment(clock: SimClock, real: number): number {
   // Paused, the clock stands where it was when it stopped (its count then is `world`).
@@ -157,6 +157,8 @@ function paceMoment(clock: SimClock, real: number): number {
     start = end;
     from = end;
     f = 0;
+    // The next cycle's world time: what has run since its start.
+    world = ((at - fromReal) / 1000) * clock.pace;
   }
   return from;
 }
@@ -292,7 +294,7 @@ const fold = (v: number, span: number): number => v - span * Math.floor(v / span
  * true pace of the moment shown. Until 2026-12-22 it was the whole cycle's average.
  */
 export function cosmosRate(clock: SimClock, real: number, minutes: number): number {
-  // Where no years pass (POINT B, and until THE MAP), none do at any pace.
+  // Where no years pass (POINT B), none do at any pace.
   return livePace(simNow(clock, real), minutes) === 0 ? 0 : askedPace(clock, real, minutes);
 }
 

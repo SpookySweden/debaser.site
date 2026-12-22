@@ -946,9 +946,8 @@ async function browserDrive(base) {
       }
       const cycles = [...new Set(seen.map((s) => s.n))];
       assert.ok(cycles.length === 2 && cycles[1] === cycles[0] + 1, `the cycle counts on by one at the turn (${cycles.join(' then ')})`);
-      // (THE MAP: the time comes back a little into it, so either.)
-      const stillWords = ['POINT B', 'THAT IS THIS AND THIS IS THAT', 'ONE HORIZON', 'THE VAULTS OPEN', 'THE GOO'];
-      for (const s of seen) if (s.word !== 'THE MAP') assert.equal(s.time === 'TIME —', stillWords.includes(s.word), `the clock ${stillWords.includes(s.word) ? 'stops' : 'runs'} in ${s.word} (${s.time})`);
+      const stillWords = ['POINT B', 'THAT IS THIS AND THIS IS THAT', 'ONE HORIZON'];
+      for (const s of seen) assert.equal(s.time === 'TIME —', stillWords.includes(s.word), `the clock ${stillWords.includes(s.word) ? 'stops' : 'runs'} in ${s.word} (${s.time})`);
       // The strips come from the sky's meters (twice a second); a reading or two into POINT B may still carry the last of EVENT HORIZON.
       const atB = seen.filter((s) => s.word === 'POINT B').slice(3);
       assert.ok(atB.length >= 3, `POINT B read long enough to judge its strips (${atB.length} readings)`);
