@@ -7,7 +7,7 @@ import { GROUND } from './ground';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
-import { springStep } from './zoomfx';
+import { ROLL_PACE, springStep } from './zoomfx';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { DAY_ASIDE, keepDay } from './flights';
 import { SKYLINE, SKY_FROM, ZOOM_SYSTEM, bareSpot, grandly, outerStep, radiusOf, visitDistance } from './framing';
@@ -48,7 +48,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion). In OMEGA (M1,
   // SCALE-STRETCH section 7): one easing of the zoom's logarithm with no overshoot, as the cosmos's own web follows its wheel,
   // and never more than MOST_ZOOM a frame however hard the wheel is flung (the rest follows on).
-  if (state.features.omega) easeZoom(visit, env.still === true);
+  if (state.features.omega) easeZoom(visit, env.still === true, state.portrait === null || visit.planet >= 0 ? 0 : settled(state.outer.p));
   else springStep(visit, env.still === true);
   const target = visitTarget(state, visit, visitAt);
   camera.focal = Math.max(state.w, state.h) * 0.55;
@@ -185,7 +185,8 @@ function mostTurn(camera: Camera, lastFx: number, lastFy: number, lastFz: number
 const ROAD_EASE = 1 - Math.sqrt(0.7);
 /** M1: the most the zoom drawn moves in a frame (C's 1.2x: what is followed grows or shrinks no faster on the screen). */
 const MOST_ZOOM = Math.log(1.2);
-function easeZoom(visit: Visit, still: boolean): void {
+/** `out`: how far the view has settled to the galaxy's far end, 0 to 1: the pace goes to the web's with it (`ROLL_PACE`). */
+function easeZoom(visit: Visit, still: boolean, out: number): void {
   visit.swing = 0;
   if (still || !(visit.shown > 0)) {
     visit.shown = visit.zoom;
@@ -195,7 +196,8 @@ function easeZoom(visit: Visit, still: boolean): void {
   const now = Math.log(visit.shown);
   const was = now - goal;
   const next = Math.abs(was) > 1e-4 ? goal + was * (1 - ROAD_EASE) : goal;
-  visit.shown = Math.exp(now + Math.max(-MOST_ZOOM, Math.min(MOST_ZOOM, next - now)));
+  const most = MOST_ZOOM + (ROLL_PACE - MOST_ZOOM) * out;
+  visit.shown = Math.exp(now + Math.max(-most, Math.min(most, next - now)));
 }
 
 /** OMEGA's road: how much of `Visit.off` is kept: all of it out in the pull-back, none once the system fits the bare patch. */
