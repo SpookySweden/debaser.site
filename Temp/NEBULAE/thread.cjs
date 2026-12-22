@@ -16,7 +16,7 @@ if (isMainThread) {
     },
   };
 } else {
-  const L = require('../SPLIT-OMEGA/same-sky.cjs').loader(workerData.root);
+  const L = require('./loader.cjs').loader(workerData.root);
   // (What it holds, said now and then: `mem=1` in fly.cjs.)
   if (workerData.mem) setInterval(() => { const m = process.memoryUsage(); console.log(`helper holds ${(m.arrayBuffers / 1e6).toFixed(0)} MB of blocks and tables`); }, 6000);
   const helper = L.of('starfieldplus/nebula/helper.ts').makeHelper((m, t) => parentPort.postMessage(m, t), now);

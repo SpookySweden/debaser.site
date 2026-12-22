@@ -28,7 +28,7 @@ if (one === null) {
   }
 } else (async () => {
   const { home, clouds, lookAt, thread, ROOT } = require('./fly.cjs');
-  const { loader } = require('../SPLIT-OMEGA/same-sky.cjs');
+  const { loader } = require('./loader.cjs');
   const [place, on] = one.split(':');
   const L = loader(ROOT), Y = L.of('starfieldplus/nebula/live.ts');
   // (How much of a picture is ours, and how the pictures go while the helper works and while it rests.)

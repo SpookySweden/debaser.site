@@ -1,6 +1,6 @@
 /* What the helper pays for one line of sight, making and lighting. node Temp/NEBULAE/lines.cjs [prof] */
 const path = require('node:path');
-const { loader } = require('../SPLIT-OMEGA/same-sky.cjs');
+const { loader } = require('./loader.cjs');
 const L = loader(path.join(__dirname, '..', '..')), V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts'), K = L.of('starfieldplus/nebula/kept.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
 const palette = Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))])), inks = { eye: Y.eyeOf('natural', palette), ground: 0, expose: 1 };
 const ms = (f) => { const t = process.hrtime.bigint(); f(); return Number(process.hrtime.bigint() - t) / 1e6; };
