@@ -1,0 +1,41 @@
+/*
+ * AUTO EVERYWHERE in a real browser: the page, its thread, its canvas. A screen so big (3840 x 2160) that this machine is slow, OMEGA, rolled in to a star.
+ *   node Temp/run-mock-drive.cjs Temp/AUTO-EVERYWHERE/drive.cjs [--detail high] [--cell 5] [--wide 1280] [--stay 45]
+ * Prints, once a second, where it is, the frame's time, whether bigger dots are asked for, and the canvas's own dot; then out to the web again.
+ */
+const { chromium } = require('playwright-core');
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
+const own = { ...(arg('detail') ? { detail: arg('detail') } : {}), ...(arg('cell') ? { cell: Number(arg('cell')) } : {}) };
+const wide = Number(arg('wide', 3840)); const tall = Math.round((wide * 9) / 16); const stay = Number(arg('stay', 45));
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+(async () => {
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', headless: true, args: ['--no-sandbox'] });
+  const context = await browser.newContext({ viewport: { width: wide, height: tall } });
+  await context.addInitScript((knobs) => {
+    localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+    if (Object.keys(knobs).length) localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify(knobs));
+    window.__m = {}; window.__inits = 0;
+    const Real = window.Worker;
+    window.Worker = class extends Real { constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.meters) window.__m = Object.fromEntries(e.data.meters.map((r) => [r.id, r.value])); }); const post = this.postMessage; this.postMessage = (m, ...r) => { if (m?.type === 'init') window.__inits += 1; return post.call(this, m, ...r); }; } };
+  }, own);
+  const page = await context.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${arg('base')}/forum`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
+  await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
+  await page.mouse.move(wide / 2, tall / 2); await sleep(3000);
+  const read = () => page.evaluate(() => ({ cell: Number(document.querySelector('.backdrop-canvas').dataset.cell), asks: window.__m['auto-dot'] ?? 0, ms: +(window.__m['frame-ms'] ?? 0).toFixed(1), scale: window.__m.scale, detail: window.__m.detail, inits: window.__inits, all: JSON.stringify(window.__m), knob: localStorage.getItem('debaser.site.backdrop.cyclical.v1') }));
+  const SCALE = ['web', 'galaxy', 'system', 'planet'];
+  const from = Date.now(); const seen = []; let last = '';
+  const say = async () => { const r = await read(); r.t = Math.round((Date.now() - from) / 1000); seen.push(r); const key = `${r.scale}${r.asks}${r.cell}${r.detail}`; if (key !== last || r.t % 10 === 0) console.log(`${r.t} s ${SCALE[r.scale]} frame ${r.ms} ms, web's detail ${r.detail}, asks ${r.asks}, dots ${r.cell}, grids made ${r.inits}`); last = key; return r; };
+  await say();
+  for (let n = 0; n < 160 && (await read()).scale !== 2; n += 1) { if (n % 2) await page.keyboard.press('+'); else await page.mouse.wheel(0, -100); await sleep(350); if (n % 4 === 0) await say(); }
+  for (let n = 0; n < stay; n += 1) { await sleep(1000); await say(); }
+  const at = await say();
+  await page.screenshot({ path: `${__dirname}/drive-${wide}-${arg('detail', 'auto')}-${arg('cell', 4)}.png` });
+  await page.keyboard.press('Escape'); await sleep(500);
+  for (let n = 0; n < 60 && (await read()).scale !== 0; n += 1) { await page.keyboard.press('Escape'); await sleep(700); if (n % 3 === 0) await say(); }
+  await sleep(1500); const out = await say();
+  console.log(JSON.stringify({ at, out, errors: errors.slice(0, 3) }));
+  await browser.close();
+})().catch((e) => { console.error(e); process.exit(1); });

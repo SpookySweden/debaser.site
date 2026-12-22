@@ -89,6 +89,8 @@ const steps = (went) => went.map(([, s]) => s);
   assert.equal(w.n.dot, false, 'a world stayed at has its own dots back');
   stay(w, 'star', 3, 13);
   assert.equal(w.n.dot, true);
+  // Brought to a star that needs them, they stay for good (seen in the browser: off after half a minute, and on again seven seconds later).
+  { const v = world(); stay(v, 'galaxy', 40, 25); let turns = 0; let dot = v.n.dot; assert.equal(dot, true); stay(v, 'star', 600, () => { if (v.n.dot !== dot) { turns += 1; dot = v.n.dot; } return v.n.dot ? 13 : 17; }); assert.equal(turns, 0, 'dots brought to a star that needs them do not flicker'); }
   stay(w, 'galaxy', 3, 5);
   assert.deepEqual([A.stepOf(w.n), w.n.dot], [0, false], 'the galaxy whole');
   stay(w, 'star', 3, 13);

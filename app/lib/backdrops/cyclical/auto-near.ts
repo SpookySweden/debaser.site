@@ -43,12 +43,15 @@ export type NearWatch = {
   last: number;
   /** The night sky's share, on its way to its step's. */
   night: number;
-  /** The dots one size bigger. */
+  /** The dots one size bigger. Brought from the place before (this one's own steps do not ask for them), they are taken off when `carry` says there is room. */
   dot: boolean;
+  carry: Governor;
 };
 
+const ladder = (calm: readonly number[]): Governor => newGovernor({ rungs: calm.length + 1, budgetMs: NEAR.over, window: NEAR.window, least: NEAR.least, quietMs: NEAR.quiet, backoff: NEAR.backoff, calm });
 export const newNear = (): NearWatch => ({
-  at: Object.fromEntries(PLACES.map((place) => [place, newGovernor({ rungs: STEPS.length, budgetMs: NEAR.over, window: NEAR.window, least: NEAR.least, quietMs: NEAR.quiet, backoff: NEAR.backoff, calm: NEAR.calm })])) as Record<NearPlace, Governor>,
+  at: Object.fromEntries(PLACES.map((place) => [place, ladder(NEAR.calm)])) as Record<NearPlace, Governor>,
+  carry: ladder(NEAR.calm.slice(-1)),
   place: null, next: null, since: 0, here: 0, last: -1, night: 1, dot: false,
 });
 
@@ -81,15 +84,19 @@ export function watchNear(n: NearWatch, at: NearPlace | 'web' | null, ms: number
   else if (n.place === null || now - n.since >= NEAR.holds) {
     // (The first place after the web has no picture before it to go over from: its night sky is there at once as it was left.)
     if (n.place === null) n.night = STEPS[rungOf(n.at[place])].night;
-    // Between a sun, its worlds and their ground the dots stay as they are for a while, rather than changing at every stop.
+    // Between a sun, its worlds and their ground the dots stay as they are until there is room, rather than changing at every stop.
     if (place === 'galaxy') n.dot = false;
+    reset(n.carry);
+    n.carry.rung = 1;
     [n.place, n.next, n.here] = [place, null, now];
   }
   if (n.place === null) return;
   const g = n.at[n.place];
-  if (place === n.place && now - n.here >= NEAR.settles) feed(g, ms, now);
+  const judged = place === n.place && now - n.here >= NEAR.settles;
+  const was = rungOf(g);
+  if (judged) feed(g, ms, now);
   if (rungOf(g) === DOT) n.dot = true;
-  else if (n.dot && now - n.here >= NEAR.quiet) n.dot = false;
+  else if (n.dot && (was === DOT || (judged && feed(n.carry, ms, now) === 0))) n.dot = false;
   const to = STEPS[rungOf(g)].night;
   n.night += Math.sign(to - n.night) * Math.min(Math.abs(to - n.night), dt / NEAR.fades);
 }
