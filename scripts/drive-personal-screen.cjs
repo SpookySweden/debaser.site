@@ -249,7 +249,9 @@ async function openFiles(page, kind, row = null) {
   await sleep(1500);
   // With the row wanted named, the shelf is opened until THE ROW is there (a loaded host draws the catalogue late: a shelf key that is not drawn yet is
   // waited for, where the old loop gave up at once and the row never came: the "song row never appeared" runs of 2026-12-21/22). Fixed times only for the first look.
-  for (let n = 0; n < (row === null ? 4 : 120); n += 1) {
+  const until = Date.now() + 90000;
+  for (let n = 0; n < (row === null ? 4 : 120) && Date.now() < until; n += 1) {
+    if (row !== null && n % 10 === 0) console.log('  .. openFiles', kind, 'look', n, page.url().slice(-40));
     if (row !== null && (await page.locator(row).count()) > 0) break;
     const shelf = page.locator('main button', { hasText: '[+]' }).first();
     if ((await shelf.count()) === 0) {
