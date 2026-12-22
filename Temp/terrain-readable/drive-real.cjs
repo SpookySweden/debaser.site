@@ -59,11 +59,13 @@ const { findChrome } = require(path.resolve('scripts/browser.cjs'));
     fs.rmSync(dir, { recursive: true, force: true });
   };
   const began = Date.now();
-  await knob('nearest', 4000);
   for (let n = 0; n < 400 && kinds.size > 0 && Date.now() - began < Number(opt('minutes', 14)) * 60000; n += 1) {
-    await knob('follow', 2200);
+    const want = [...kinds][n % kinds.size];
+    for (const w of page.workers()) await w.evaluate((k) => { globalThis.__want = k; }, want).catch(() => {});
+    await knob('next', 9000);
     let now = await seen();
-    if (n % 7 === 6) await knob('next', 4500);
+    console.log('want', want, 'got', JSON.stringify({ kind: now?.kind, can: now?.can, planet: now?.planet, away: now?.away }));
+    if (n < 2) await page.screenshot({ path: path.join(OUT, `at-${n}.png`) });
     if (now === null || !now.can || !kinds.has(now.kind)) continue;
     const kind = now.kind;
     for (let k = 0; k < 40 && !((now.day ?? 1) > 0.6); k += 1) { await sky('ArrowLeft'); await sleep(250); now = await seen(); }

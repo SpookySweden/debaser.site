@@ -302,9 +302,11 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       const gj = t.j * STEPS + sj;
       // (Round eight: a biome's edge a narrow seam, but the full dither again between one green and another.)
       const dither = BAYER4[(gi & 3) + ((gj & 3) << 2)];
-      const jitter = w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
+      // (TERRAIN READABLE: no dither at all. Tied to the ground as it was, it drew each edge as a net of single dots that came and went as the picture's
+      // own cells passed over them; globe.ts `kindIn` runs the edge smoothly between the samples instead.)
+      const jitter = w.read ? 0.5 : w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
       let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter);
-      if (w.eight) {
+      if (w.eight && !w.read) {
         const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
         if (GREEN.has(biome) && GREEN.has(full)) biome = full;
       }
@@ -410,7 +412,7 @@ function streams(t: Tile, net: RiverNet): void {
     const b = t.b0 + (sj / STEPS) * t.side;
     streamAt(MOVES[o], MOVES[o + 1], MOVES[o + 2], footprintAt(t.level, a, b), MOVES[o + 3], SO);
     if (SO.river <= 0 && SO.carve <= 0) continue;
-    const jitter = BAYER4[((t.i * STEPS + si) & 3) + (((t.j * STEPS + sj) & 3) << 2)];
+    const jitter = net.world.read ? 0.5 : BAYER4[((t.i * STEPS + si) & 3) + (((t.j * STEPS + sj) & 3) << 2)];
     const biome = t.biome[k];
     if (isSea(biome)) continue;
     // (The deeper of the two valleys, not both.)

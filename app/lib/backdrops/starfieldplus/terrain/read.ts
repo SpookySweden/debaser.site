@@ -1,0 +1,88 @@
+/**
+ * TERRAIN READABLE (Luke, 2026-12-22: "its really buggy and messy looking especially in motion, and with the shadows and clouds, the terrain
+ * itself is also not readable yet"; "i like the geometry"): the same ground, read at a glance and staying put as the view moves. SHAPE FIRST:
+ * the shape is clean and still, its skin never hides it. In order of loudness: water against land, a lit slope against a shaded one, height,
+ * the kind of ground, the weather. This file holds the colours' and patterns' side of it; globe.ts draws with it (`read` there):
+ *   - nothing on the ground is dithered against the screen: a tone is a flat step, a kind's edge is worked out for every cell from the tile's own
+ *     samples, so both sit on the ground;
+ *   - a world shows at most four land colours and two of water (`fourInks`): its kinds share the colour of their family (green, dry, rock, cold)
+ *     and are told apart by the pattern lying on them (`PATTERN_OF`);
+ *   - clouds are a layer over the drawn ground, with a side to the sun and a side from it, and one soft kind of shadow.
+ */
+import { mix, shade, type Palette } from '../../engine';
+import { BIOME, BIOMES, isSea } from './biome';
+import type { Hue } from './hue';
+import { GLOWS, TONES } from './palette';
+import type { World } from './planet';
+
+const GREEN = [BIOME.GRASS, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND];
+const DRY = [BIOME.SAND, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.TUNDRA, BIOME.DUNES, BIOME.SALT];
+const COLD = [BIOME.ICE, BIOME.SNOW];
+
+/** The kinds with things standing or lying on them, drawn as clumps a tone darker, fixed to the ground: how much of it they cover (of 255). */
+export const PATTERN_OF = new Uint8Array(256);
+for (const [b, share] of [[BIOME.FOREST, 92], [BIOME.JUNGLE, 128], [BIOME.BOREAL, 64], [BIOME.WETLAND, 40], [BIOME.SAVANNA, 26], [BIOME.TUNDRA, 34]] as const) PATTERN_OF[b] = PATTERN_OF[b + BIOMES] = share;
+
+/** The commonest of a family on this world (by the counts), or -1 where it has none of it. */
+function commonest(family: readonly number[], count: ArrayLike<number>): number {
+  let best = -1;
+  for (const b of family) if (count[b] > 0 && (best < 0 || count[b] > count[best])) best = b;
+  return best;
+}
+
+/**
+ * The palette (palette.ts `huedPaletteOf`'s two halves) with each family in one ink, its commonest kind's, and the steps between the tones made
+ * stronger. `count`: how many samples of each kind the world's coarsest tiles have. On a graded world (hue.ts) the coloured half is one ink for
+ * all its low ground, and rock and snow stay natural, so the two halves together are still four. An EYE world keeps its rings' own colours.
+ */
+export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<number>, palette: Palette, white: number): Uint32Array {
+  const out = Uint32Array.from(pal);
+  if (w.kind !== 'eye') {
+    const green = commonest(GREEN, count);
+    const dry = commonest(DRY, count);
+    const cold = commonest(COLD, count);
+    const low = green >= 0 && (dry < 0 || count[green] >= count[dry]) ? green : dry;
+    const take = (to: number, from: number): void => {
+      for (let n = 0; n < TONES; n += 1) out[to * TONES + n] = pal[from * TONES + n];
+    };
+    for (const [family, own] of [[GREEN, green], [DRY, dry], [COLD, cold]] as const) {
+      if (own < 0) continue;
+      for (const b of family) {
+        take(b, own);
+        take(b + BIOMES, hue.look === 'graded' ? (family === COLD ? own : low + BIOMES) : own + BIOMES);
+      }
+    }
+    if (hue.look === 'graded') take(BIOME.ROCK + BIOMES, BIOME.ROCK);
+    // Two of water: the open sea one ink, the shallows (and rivers and lakes) the other.
+    for (const half of [0, BIOMES]) take(BIOME.DEEP + half, BIOME.SEA);
+    // (And its ice, on land or water, one white: a frozen sea is only a water of its own on a world frozen over.)
+    if (w.kind !== 'ice') for (const half of [0, BIOMES]) take(BIOME.SEA_ICE + half, cold >= 0 ? cold : BIOME.ICE);
+  }
+  const blue = palette['royal-blue'] ?? out[BIOME.SEA * TONES + 2];
+  for (let b = 0; b < BIOMES * 2; b += 1) {
+    const kind = b % BIOMES;
+    if (GLOWS.has(kind)) continue;
+    const k = b * TONES;
+    if (kind === BIOME.SEA_ICE && (w.kind === 'ice' || w.kind === 'eye')) {
+      // (Frozen water is still water: bluer than any ice that lies on land.)
+      for (let n = 0; n < TONES; n += 1) out[k + n] = mix(out[k + n], shade(blue, 0.5 + 0.25 * n), 0.34);
+      continue;
+    }
+    if (isSea(kind) && kind !== BIOME.SEA_ICE) continue;
+    // The tones in strong steps: a shaded face, the ground lying level, a face to the sun.
+    const base = out[k + 2];
+    out[k + 1] = mix(out[k + 1], shade(base, 0.54), 0.7);
+    out[k + 2] = shade(base, 0.86);
+    out[k + 3] = mix(out[k + 3], white, 0.12);
+    out[k + 4] = mix(out[k + 4], white, 0.34);
+  }
+  return out;
+}
+
+/** How a cloud is lit: how much thicker the cloud is toward its sun (cover, as globe.ts `cloudAt` has it) where its shaded side begins, and how much thinner where its lit side does. */
+export const CLOUD_FORM = 0.035;
+/** A cloud's thin edge (cover under this) lets the ground through. */
+export const CLOUD_EDGE = 0.045;
+/** The shadow under a cloud: how much of the light it takes, and the share of that near its edge. */
+export const SHADOW = 0.36;
+export const SHADOW_EDGE = 0.05;

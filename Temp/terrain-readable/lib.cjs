@@ -53,7 +53,7 @@ function load({ rev, plants = [] } = {}) {
     T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
-    dyes: get(path.join(SF, 'draw-marks.ts')),
+    G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, dyes: get(path.join(SF, 'draw-marks.ts')),
   };
   fs.rmSync(dir, { recursive: true, force: true });
   L.TL.bakeHand.start = null;
@@ -121,7 +121,7 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1 }, each) {
+function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity }, each) {
   const { w, system, planet, body } = worldOf(L, kind, nth);
   const palette = paletteOf(L, white);
   const place = placeOf(L, w);
@@ -165,6 +165,7 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
   }
   clock = 1030; // (However many pictures the baking took: the same weather every time.)
   for (let n = 0; n < frames + skip; n += 1) {
+    if (n - skip >= upto) break;
     clock += (1 / 60) * speed;
     if (way === 'down') {
       const f = Math.min(1, n / (frames + skip - 1));
