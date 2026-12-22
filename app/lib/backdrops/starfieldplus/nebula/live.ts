@@ -119,7 +119,7 @@ type View = {
   of: Shot | null;
   seenAt: number;
 };
-type Held = { sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; was: From; swing: number; /** Flying from star to star, by the last picture; and the clouds a sun may be behind, as they lie on the screen now. */ flies: boolean; dusty: Dusty[] };
+type Held = { sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; was: From; swing: number; /** Flying from star to star, by the last picture; and the clouds a sun may be behind, as they lie on the screen now. */ flies: boolean; /** How many of its four bands still have the big dots of a flight. */ fines: number; dusty: Dusty[] };
 /** A picture that may hide a sun: from where it is seen, how far off its cloud is and how big (the galaxy's units), and the circle on the screen it is in (`r2` its square; endless: all round). `part`: less than 1 while the sky round you takes the same cloud over, so it dims nothing twice. */
 type Dusty = { v: View; part: number; from: From; off: number; size: number; sx: number; sy: number; r2: number };
 
@@ -274,7 +274,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (On its way: nothing yet, and never the old clouds for a moment.)
   if (thread === null) return true;
   if (held === null || held.sky !== sky) {
-    held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0, sheet: new Int32Array(0), wide: 0, row: 0, was: { ...camera }, swing: 0, flies: false, dusty: [] };
+    held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0, sheet: new Int32Array(0), wide: 0, row: 0, was: { ...camera }, swing: 0, flies: false, fines: 0, dusty: [] };
     restTill = 0;
     thread.hush(false);
   }
@@ -351,8 +351,13 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     held.flies = !held.flies;
     thread.hush(held.flies);
   }
-  const [first, every] = flies ? [0, 2] : whole ? [0, 1] : [held.row, turns];
-  for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
+  // (After flying its big dots are made fine again by bands of four rows, in four pictures, or two while it moves: any four rows of either are as bright as all of it. Every
+  // second row would be the dither's darker half, or its brighter, beside what is left of the big ones: a blink.)
+  const left = held.fines;
+  const bands = flies || whole ? 0 : Math.min(left, turns === 2 ? 2 : 1);
+  held.fines = flies ? 4 : whole ? 0 : left - bands;
+  const rows = flies ? [[0, 2]] : whole ? [[0, 1]] : bands > 0 ? Array.from({ length: bands * 4 }, (_, n) => [(left - 1 - (n >> 2)) * 4 + (n & 3), 16]) : [[held.row, turns]];
+  for (const [first, every] of rows) for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
   for (const v of views) {
     for (const p of [v.shown, v.old]) for (const s of [p?.a, p?.b]) for (const t of s?.tiles ?? []) bytes += t.under.byteLength * 2;
     if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;
@@ -362,8 +367,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const most = least + (end - least) * v.risen;
     const between = v.old === null ? most : least + (most - least) * v.swapped;
     const how = (p: Pair): Laid => ({ light: thinned(p.a, clouds), hides: thinned(p.a, clouds, hidesAt), ground: now.ground, big: flies ? 1 : 0 });
-    cells += layPair(sheet, w, h, from, v.shown, least, between, first, every, how(v.shown));
-    if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, most, first, every, how(v.old));
+    for (const [first, every] of rows) {
+      cells += layPair(sheet, w, h, from, v.shown, least, between, first, every, how(v.shown));
+      if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, most, first, every, how(v.old));
+    }
   }
   if (flies) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
   if (drawn > 0) putSheet(pixels, sheet);

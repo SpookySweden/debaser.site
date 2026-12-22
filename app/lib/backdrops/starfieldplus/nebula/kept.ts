@@ -13,6 +13,7 @@
  */
 import { mix } from '../../engine';
 import { newSeen, see, type Eye } from '../../seeing/layers';
+import { onPage } from '../on-page';
 import { seeded } from '../universe';
 import { look, newTold } from './march';
 import type { Volume } from './volume';
@@ -126,8 +127,9 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
       const tone = Math.min(TONES, most * TONES);
       const whole0 = Math.floor(tone);
       const hue = (0xff000000 | (Math.round((blue / whole) * 255) << 16) | (Math.round((green / whole) * 255) << 8) | Math.round((red / whole) * 255)) >>> 0;
-      const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES) & 0xffffff;
-      under[at] = (whole0 === 0 ? 0 : mix(ground, hue, whole0 / TONES) & 0xffffff) | (Math.round((tone - whole0) * 255) << 24);
+      // (Light adds: no less than the page in any of its three colours, `../on-page.ts`.)
+      const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground) & 0xffffff;
+      under[at] = (whole0 === 0 ? 0 : onPage(mix(ground, hue, whole0 / TONES), ground) & 0xffffff) | (Math.round((tone - whole0) * 255) << 24);
       over[at] = second | (hides << 24);
     }
     if ((j & 3) === 3) yield;

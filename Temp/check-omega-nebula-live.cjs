@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -16,6 +16,7 @@ const PLANTS = {
   twice: [LIVE, 'const part = (end - least) / 256;', 'const part = 1;'],
   double: [LIVE, 'const [least, end] = v === round ? [0, 256] : leftBy(round, v.members[0].stood.name);', 'const [least, end] = [0, 256];'],
   blink: [LIVE, 'v.moved = v.of === v.shown.a ? Math.abs(out - v.out) : v.moved;', 'v.moved = Math.abs(out - v.out);'],
+  slows: [LIVE, 'bands > 0 ? Array', 'false ? Array'],
   busy: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'hushed = msg.on;', ''],
   lost: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'if (looks.size + makes.size + deals.size === 0) end();\n    else rest();', 'end();'],
   holes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const keeps = 256 - (second >>> 24);', 'const keeps = veil === 0 ? 256 : 0;'],
@@ -125,6 +126,13 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 { // Come into a bright cloud from its skin: while one picture of it gives way to the other it is never brighter than before or after.
   const p = on(); p.camera = { ...p.camera, y: 0, z: -205 }; p.settle(); const light = () => p.px.reduce((n, c) => n + (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), 0);
   const before = light(); p.camera = { ...p.camera, z: -190 }; let most = 0; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); most = Math.max(most, light()); } const after = light(); ok(p.Y.NEBULAE_SEEN.within === 1 && most < Math.max(before, after) * 1.12, `as a cloud becomes the sky round you it is at the most ${((100 * most) / Math.max(before, after)).toFixed(0)}% as bright as before or after`);
+}
+{ // In it, a quick turn that slows: its big dots give way to fine ones, and no one picture is darker or brighter than those before and after it.
+  const p = on(); p.camera = { ...p.camera, x: 20, y: 0, z: -40 }; p.settle(); const light = () => p.px.reduce((n, c) => n + (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), 0);
+  const look = (yaw, pitch) => { const [s, c, u, d] = [Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch)]; p.camera = { ...p.camera, fx: s * d, fy: u, fz: c * d, rx: c, ry: 0, rz: -s, ux: -s * u, uy: d, uz: -c * u }; };
+  let [pitch, most, slowed, was, lights] = [0, 0, 0, 0, [light(), light()]];
+  for (let k = 0; k < 480; k += 1) { const by = 2.4 * Math.cos(k / 14); slowed += Number(was > 1.4 && Math.abs(by) <= 1.4); was = Math.abs(by); pitch += by / p.camera.focal; look(0.4, pitch); p.draw(); if (k % 9 === 0) p.serve(1); lights = [...lights.slice(-2), light()]; if (k > 1) most = Math.max(most, Math.abs(lights[1] - (lights[0] + lights[2]) / 2) / lights[1]); }
+  ok(p.Y.NEBULAE_SEEN.within === 1 && slowed >= 10 && most < 0.03, `inside, a quick turn slows ${slowed} times: no picture is out by more than ${(most * 100).toFixed(1)}% of its light from the two beside it`);
 }
 { // The making rests while it is told to, and goes on after.
   const p = on(), said = [], h = p.HP.makeHelper((m) => said.push(m.type), () => 0); h.take({ type: 'make', id: 1, block: { name: 'q', side: 16, making: p.stood[0].making } }); h.take({ type: 'hush', on: true }); const idle = !h.more(); for (let k = 0; k < 50; k += 1) h.goOn(); const none = said.length; h.take({ type: 'hush', on: false }); for (let k = 0; k < 400 && h.more(); k += 1) h.goOn();

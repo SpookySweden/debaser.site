@@ -1,6 +1,6 @@
 /*
  * NEBULAE (starfieldplus/nebula, cyclical/nebula-deal): lit only by suns that are there, cut by the suns that made them, there when the galaxy says.
- *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early|lives|gas|rolled|short|flood|smother|near]    each plant must turn it red
+ *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early|lives|gas|rolled|short|flood|smother|near|page]    each plant must turn it red
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
@@ -16,6 +16,7 @@ const PLANTS = {
   flood: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'VEILED.light + (1 - VEILED.light) * drawnOff(off)', '1'],
   smother: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'VEILED.hides + (1 - VEILED.hides) * drawnOff(off)', '1'],
   near: ['app/lib/backdrops/starfieldplus/nebula/march.ts', 'counts = (s * s) / (s * s + NEAR * NEAR);', 'counts = 1;'],
+  page: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground)', 'const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES)'],
   early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < m.from || f >= m.to) continue;', 'if (f >= m.to) continue;'],
 };
 if (plant !== null) {
@@ -123,5 +124,12 @@ ok(home.systems.every((_, k) => lives.of(k).every((l) => l.born >= lives.from &&
 ok(JSON.stringify(at(24)) === JSON.stringify(at(24)), 'the same for everyone at the same moment');
 ok(at(24).filter((n) => n.kind === 'birth').every((n) => home.systems[n.sun].heat >= M.HOT), 'every star-birth cloud has a sun hot enough');
 ok(!/palette|\bdye\b|pixel\(|LayerId|SEEING/.test(['volume', 'makers', 'march'].map((f) => fs.readFileSync(path.join(ROOT, `app/lib/backdrops/starfieldplus/nebula/${f}.ts`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('')), 'what makes a nebula and what is told of it choose no colour and ask for no layer');
+{ // The page's own colour, on every theme and in every layer: a cloud's light adds to it (`on-page.ts`).
+  const T = L.of('theme.ts'), KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts'), dye = require('./NEBULAE/png.cjs').dyes(), parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+  const themes = [...fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/theme.ts'), 'utf8').matchAll(/^\s+'?([a-z-]+)'?: \{ inks/gm)].map((m) => m[1]), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...dye(n).map((q) => Math.round(q * 255)))]));
+  const v = V.finish(M.makeNebula({ kind: 'birth', seed: 3, along: 0.5, long: 1.5, thick: 0.5, lamps: [lamp(0.1, 0.25, 0, 0.95)], side: 32 })); V.finish(V.lightVolume(v, 0.4));
+  let [under, inks] = [0, 0];
+  for (const name of themes) for (const layer of ['natural', 'gases', 'heat']) { const ground = T.themeGround(name, true), page = parts(ground), it = KP.paint([{ v, on: [true], x: 0, y: 0, z: -2.5 }], KP.outside(0, 0, -2.5, 40), { eye: LY.eyeOf(layer, palette), ground, expose: 1 }); let r; do r = it.next(); while (!r.done); for (const l of [r.value.under, r.value.over]) for (const q of l) if ((q & 0xffffff) !== 0) { inks += 1; under = Math.max(under, ...parts(q & 0xffffff).map((c, n) => page[n] - c)); } }
+  ok(themes.length > 15 && inks > 10000 && under <= 0, `no ink of a cloud is under the page in any colour (by ${under} at the most), on ${themes.length} themes, in NATURAL, GASES and HEAT`); }
 console.log(bad === 0 ? 'nebulae: all held' : `nebulae: ${bad} FAILED`);
 process.exit(bad === 0 ? 0 : 1);
