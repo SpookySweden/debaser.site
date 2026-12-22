@@ -28,12 +28,12 @@ for (const [name, view, zoom, at] of [['whole, young', 'whole', 0.57, 20], ['clo
 }
 const plain = trees.map((K) => {
   const St = K.at('starfieldplus/sim');
-  const { STARFIELDPLUS_DEF } = K.at('starfieldplus/def');
+  const { STARFIELD_PLUS_DEF } = K.at('starfieldplus/def');
   let seed = 7;
   const env = { w: 240, h: 160, pointer: null, solids: [], random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296), ground: K.ground, still: false };
-  const state = St.starfieldplusEngine.init(env, STARFIELDPLUS_DEF.defaults);
+  const state = St.starfieldplusEngine.init(env, STARFIELD_PLUS_DEF.defaults);
   const p = new Uint32Array(240 * 160);
-  for (let k = 0; k < 120; k += 1) { St.starfieldplusEngine.step(state, STARFIELDPLUS_DEF.defaults, env); if (k > 100) { p.fill(0); St.starfieldplusEngine.render(state, STARFIELDPLUS_DEF.defaults, p, K.palette, env); } }
+  for (let k = 0; k < 120; k += 1) { St.starfieldplusEngine.step(state, STARFIELD_PLUS_DEF.defaults, env); if (k > 100) { p.fill(0); St.starfieldplusEngine.render(state, STARFIELD_PLUS_DEF.defaults, p, K.palette, env); } }
   return p;
 });
 const n = differs(plain[0], plain[2]);
