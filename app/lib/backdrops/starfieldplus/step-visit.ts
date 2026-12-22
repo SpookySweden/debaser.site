@@ -10,11 +10,12 @@ import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
 import { springStep } from './zoomfx';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { DAY_ASIDE, keepDay } from './flights';
-import { SKYLINE, SKY_FROM, ZOOM_SYSTEM, bareSpot, grandly, outerStep, radiusOf, visitDistance } from './framing';
-import { type Pose, type StarState, type Visit, num, simTime } from './state';
+import { SKYLINE, SKY_FROM, ZOOM_SYSTEM, bareSpot, grandly, outerStep, radiusOf, skylineZoom, visitDistance } from './framing';
+import { type Pose, type StarState, type Visit, num, simTime, skyNow } from './state';
 import {
   TERRAIN_FLOOR, angleOf, newBasis, placeFromTerrain, planetTurn, slowing, sunOver, terrainCanFollow, terrainStep, toPlanet,
 } from './step-ground';
+import { rideOrbit } from './storms';
 import {
   NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, orbitAt, projectNear,
   rulerAt, stretched, turnToward, visitAt, visitTarget,
@@ -41,6 +42,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
     visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck);
   }
+  // STORMS: the one ridden turns the view over it and brings it down; a drag ends the ride.
+  if (state.features.omega && state.storms.ride !== null && visit.planet >= 0) rideOrbit(state.storms, skyNow(state), visit, skylineZoom(state, visit, values), PITCH_MOST_ORBIT, dx !== 0 || dy !== 0);
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
   visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
   // OMEGA's road, in a galaxy drawn from outside: no view turns by itself, and what is followed may be kept off the middle.

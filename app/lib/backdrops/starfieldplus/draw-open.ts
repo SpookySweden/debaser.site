@@ -106,6 +106,8 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const still = env?.still === true;
   // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
   const farGround = env?.ground ?? black;
+  // Where the windows are: no storm's name is written over one.
+  const solids = env?.solids ?? [];
   farCells.count = 0;
   // C8, INSIDE AN UNLIT GALAXY (COSMOLOGY.md; OMEGA only): `starless` draws no sun, planet, ring or moon, but a small dim clump of
   // gas where each sun will be (the blueprint); `heart` (0 to 1) is the share of its full radius the giant hole is drawn and bends
@@ -120,7 +122,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   return {
     state, values, pixels, palette, w, h, realCamera, gcam, gearG, camera, black, picked, chosen, fromSet, cool, sunColour, planetColour,
     planetInk, white, size, readable, orbitsShown, glow, twinkle, focal, rush, far, staged, portrait, wave, reach, least, gas, farSys, still,
-    farGround, starless, heartShare, clumpInk, streak, trail,
+    farGround, solids, starless, heartShare, clumpInk, streak, trail,
   };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */

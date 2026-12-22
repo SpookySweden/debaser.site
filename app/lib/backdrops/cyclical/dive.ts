@@ -11,6 +11,7 @@ import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
+import { stormMarks, stormRingAt } from '../starfieldplus/storms';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
@@ -172,6 +173,8 @@ export type OmegaState = {
   crashes?: Mode;
   marksAt?: number;
   marksSent?: string;
+  /** STORMS (`stormMarks`): whether storm names were last sent to the page, so a dropped galaxy can say they are gone. */
+  stormsNamed?: { named: boolean };
   /** CRASH MARKS (X2): the scratch flight ahead that finds the crashes to come, and when (galaxy seconds from now) the held body's line ends in a sun. */
   foresee?: Foresight & { look?: Look };
   aimIn?: number;
@@ -2116,7 +2119,9 @@ export const omegaEngine: Engine<OmegaState> = {
       // FATED (F4): a press on a sinking moon or world holds it, and goes no further.
       if (fatedPressAt(state.galaxy, x, y)) return;
       // Push 5 (D6): a press on a body opens its EDIT card; the press still does what it did (POWERS takes hold, a click follows).
-      state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
+      // (Not a plain press on a storm's ring: that is a click to ride it, `storms.ts`.)
+      const toStorm = move !== true && (values.press ?? 'look') === 'look' && !state.galaxy.visit?.terrain && stormRingAt(state.galaxy.storms, x, y);
+      if (!toStorm) state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
       letHeldGo(state);
       // FATED (Luke, 2026-12-12): a plain press on the flying comet takes it as SHIFT would, and the camera stays on it ("Stay
       // on the comet": a flight to a mark ends there); any other press ends that.
@@ -2141,7 +2146,8 @@ export const omegaEngine: Engine<OmegaState> = {
     return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), rulerReading(state, values), ...paceReadings()];
   },
   card: cardOmega,
-  marks: marksOmega,
+  // (And the storms' names, on a planet followed: `../starfieldplus/storms.ts`. A new galaxy, or off its rung: said once, none.)
+  marks: (state, values, env) => stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy', (state.stormsNamed ??= { named: false }), cyclicalEngine.cell(values)),
   scene: (state) => {
     if (state.sceneDue !== true) return undefined;
     state.sceneDue = false;

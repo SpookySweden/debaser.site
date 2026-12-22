@@ -7,6 +7,7 @@ import { newMoments } from './moments';
 import { newEye } from './zoomfx';
 import { FARSKY, makeSky } from './starsky';
 import { newGovernor } from './skydial';
+import { makeStorms } from './storms';
 import { type Hole, MOST_SYSTEMS, type StarSystem, aimCamera, makeHoles, makeUniverse, newCamera, seeded } from './universe';
 import { DWARF, WHOLE, newSandbox } from './powers';
 import { DUST_BOX, MOST_DUST, MOST_PICKED, MOST_STARS, type StarState, type StarWorld } from './state';
@@ -96,6 +97,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     heldT: 0,
     heldClock: 0,
     weather: makeWeather(),
+    storms: makeStorms(),
     wheelOut: -1,
     moments: newMoments(),
     atlas: new Uint8Array(MOST_SYSTEMS),

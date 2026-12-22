@@ -1,0 +1,269 @@
+/**
+ * STORMS YOU CAN FOLLOW, the ride inside CYCLICAL OMEGA from end to end (R1205-20; Luke, 2026-12-05: "Storms you can follow"), on
+ * the engine the page and its thread run (`omegaEngine`), in places chosen by `Temp/weather/place.cjs`: a gas world and a rocky
+ * one whose storm lasts. (Finding, naming and the ride itself: check-starfield-storms.cjs, on the galaxy's own engine. The key's
+ * way through the page, past the windows: Temp/weather/drive-storms.cjs, in a real browser.)
+ *
+ * Held, on both worlds:
+ *   1. ESC (and BACK OUT) lets go of a ride and does nothing else: the planet stays followed, the view where it was, OMEGA in its
+ *      galaxy; the next one climbs. The page's own word for it (`storm:` with no name) does the same, and nothing with no ride;
+ *   2. the page is told the ride has the view (`held`) for as long as it has, its name written or not (zoomed far out);
+ *   3. TIME stopped: the ride holds still. TIME 3, forward and BACKWARDS: it falls behind only for a moment, and catches up;
+ *      A height chosen with the wheel is yours: when it has to climb to keep up, it comes back down to that;
+ *   4. BACKWARDS through the storm's birth: the ride lets go, the planet stays, no picture breaks; forward again, the storm comes
+ *      again with the same name;
+ *   5. zoomed out during a ride: it holds all the way, and ends when the view steps out from the planet to its sun;
+ *   6. EDIT under a ride: another SIZE, the ride goes on; its AIR taken, it lets go and stays on the planet. The planet destroyed
+ *      (made a black hole, its sun gone nova): the ride ends, no name is left, nothing breaks;
+ *   7. a press on a storm's ring rides it and opens no EDIT card; a press on the planet beside every ring opens it as ever;
+ *   8. no name lies over a window, by any part of it, the ridden one's too; and none is left on a nearer world that has come
+ *      over its storm's ring (a brush of a few pictures does not flicker it), and it is back when the ring is.
+ *
+ *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/cyclical-storms-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *
+ * Alone (the red-first proof): `node Temp/check-cyclical-storms.cjs [out]`, `out` a compiled copy's folder.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { loadOf, sky, stormyPlace } = require('./weather/place.cjs');
+
+const given = path.resolve(process.argv[2] ?? path.join(__dirname, 'cyclical-storms-out'));
+const OUT = fs.existsSync(path.join(given, 'backdrops')) ? path.join(given, 'backdrops') : given;
+const E = require(path.join(OUT, 'engine.js'));
+const EDIT = require(path.join(OUT, 'cyclical/edit-words.js'));
+const { engine, values, env } = sky(OUT);
+const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+const pixels = new Uint32Array(env.w * env.h);
+
+let passed = 0;
+const faults = [];
+const ok = (condition, message) => {
+  if (condition) passed += 1;
+  else faults.push(message);
+};
+
+const run = (s, steps, v = values, each = () => {}) => {
+  for (let n = 0; n < steps; n += 1) {
+    engine.step(s, v, env);
+    each(n);
+  }
+};
+/** A picture drawn, and the storms the page is then sent (none sent: none). */
+const show = (s, v = values, e = env) => {
+  engine.render(s, v, pixels, palette, e);
+  return engine.marks(s, v, e)?.storms ?? [];
+};
+const at = (place) => {
+  const s = engine.init(env, values);
+  engine.action(s, loadOf(place.scene), values, env);
+  run(s, 600);
+  show(s);
+  return s;
+};
+const riding = (place, settle = 900) => {
+  const s = at(place);
+  engine.action(s, `storm:${place.name}`, values, env);
+  run(s, settle);
+  return s;
+};
+const rideOf = (s) => s.galaxy?.storms.ride ?? null;
+/** How high the view stands: the orbit's zoom, or over TERRAIN's ground. */
+const height = (s) => (s.galaxy.visit === null ? Infinity : s.galaxy.visit.terrain ? Math.exp(s.galaxy.visit.terrain.c.lhAim) : s.galaxy.visit.zoom);
+const sound = (s) => s.galaxy !== null && [s.galaxy.camera.x, s.galaxy.camera.y, s.galaxy.camera.z, s.galaxy.camera.yaw, s.galaxy.camera.pitch].every(Number.isFinite);
+
+for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
+  const place = stormyPlace(OUT, rocky);
+  const on = (s) => s.rung === 'galaxy' && s.galaxy?.visit?.system === place.system && s.galaxy.visit.planet === place.planet;
+
+  // ------------------------------------------------------------------ 1, 2. ESC, one press
+  for (const [key, name] of [['wide', 'ESC'], ['storm:', "the page's own word"]]) {
+    const s = riding(place);
+    const told = show(s).filter((tag) => tag.held);
+    ok(rideOf(s) !== null && told.length === 1 && told[0].name === place.name, `${word}: ridden, and the page told the view is the ride's (${told.map((tag) => tag.name)})`);
+    const was = height(s);
+    engine.action(s, key, values, env);
+    ok(rideOf(s) === null, `${word}: ${name} lets go at the first press`);
+    ok(!show(s).some((tag) => tag.held), `${word}: and the page is told so with the next picture`);
+    run(s, 240);
+    ok(on(s) && Math.abs(Math.log(height(s) / was)) < 0.02, `${word}: ${name} does only that: the planet still followed, the view where it was (${was.toFixed(4)} to ${height(s).toFixed(4)})`);
+    engine.action(s, key, values, env);
+    run(s, 240);
+    if (key === 'wide') ok(height(s) > was * 1.3 || s.galaxy.visit === null, `${word}: the next ESC climbs, as ever (${was.toFixed(4)} to ${s.galaxy.visit === null ? 'out' : height(s).toFixed(4)})`);
+    else ok(on(s) && Math.abs(Math.log(height(s) / was)) < 0.02, `${word}: with no ride, ${name} does nothing`);
+  }
+
+  // ------------------------------------------------------------------ 3. TIME stopped, and TIME at its fastest
+  {
+    const s = riding(place);
+    let least = 1;
+    run(s, 600, { ...values, time: 0 }, () => (least = Math.min(least, rideOf(s)?.over ?? 0)));
+    ok(least > 0.8, `${word}: TIME stopped, the ride holds (${least.toFixed(2)} over it at the least)`);
+  }
+  for (const [said, changes] of [['TIME 3', { time: 3 }], ['TIME 3 BACKWARDS', { time: 3, backwards: true }]]) {
+    const s = riding(place);
+    let [steps, lost, longest, now] = [0, 0, 0, 0];
+    run(s, 1500, { ...values, ...changes }, () => {
+      const ride = rideOf(s);
+      if (ride === null) return;
+      steps += 1;
+      now = ride.over < 0.3 ? now + 1 : 0;
+      if (now > 0) lost += 1;
+      longest = Math.max(longest, now);
+    });
+    ok(steps > 600 && lost < steps * 0.3 && longest < 420 && sound(s) && on(s), `${word}: ${said}, the ride keeps up with its storm (lost for ${lost} of ${steps} steps, ${longest} on end)`);
+  }
+
+  {
+    // The wheel rolled up a little: that height is kept. Then the view thrown off the storm (as one that outran it is): it climbs, and comes back.
+    const s = riding(place);
+    engine.action(s, 'wheel-out', values, env);
+    run(s, 300);
+    const chosen = height(s);
+    const { ride } = s.galaxy.storms;
+    const spot = { ...ride.storm };
+    let most = chosen;
+    // (Its storm carried off a quarter of the way round, then back where it was.)
+    run(s, 240, { ...values, time: 0 }, () => {
+      Object.assign(ride.storm, { x: -spot.z, y: spot.y, z: spot.x });
+      most = Math.max(most, height(s));
+    });
+    Object.assign(ride.storm, { x: spot.x, y: spot.y, z: spot.z });
+    run(s, 1200, { ...values, time: 0 }, () => (most = Math.max(most, height(s))));
+    ok(rideOf(s) === ride && most > chosen * 1.1 && Math.abs(Math.log(height(s) / chosen)) < 0.03, `${word}: losing its storm it climbs, and comes back down to the height the wheel chose (${chosen.toFixed(4)}, up to ${most.toFixed(4)}, then ${height(s).toFixed(4)})`);
+  }
+
+  // ------------------------------------------------------------------ 4. BACKWARDS through its birth
+  // (On the rocky world: a gas world's storms outlast any watch.)
+  if (rocky) {
+    // The first storm noticed after the start, ridden once it is named, then gone back over to before it was.
+    const s = at(place);
+    const old = new Set(s.galaxy.storms.list);
+    const fast = { ...values, time: 3 };
+    let young = null;
+    for (let n = 0; n < 6000 && young === null; n += 1) {
+      run(s, 1, fast);
+      young = s.galaxy.storms.list.find((one) => !old.has(one) && !one.over && one.light >= 1) ?? null;
+    }
+    engine.action(s, `storm:${young?.name}`, values, env);
+    run(s, 120);
+    ok(young !== null && rideOf(s)?.storm === young, `${word}: a storm born while it is watched is ridden (${young?.name})`);
+    let ended = -1;
+    let broke = false;
+    run(s, 3600, { ...fast, backwards: true }, (n) => {
+      if (ended < 0 && rideOf(s) === null) ended = n;
+      broke ||= !sound(s);
+      if (n % 60 === 0) show(s, fast);
+    });
+    ok(ended > 0 && on(s) && !broke, `${word}: BACKWARDS through its birth: the ride lets go, the planet stays, nothing breaks (after ${ended} steps)`);
+    ok(!s.galaxy.storms.list.some((one) => one.name === young?.name) && !show(s).some((tag) => tag.held), `${word}: and before its birth it is not there`);
+    let again = -1;
+    run(s, 4500, fast, (n) => {
+      if (again < 0 && s.galaxy.storms.list.some((one) => one.name === young?.name && one.light > 0)) again = n;
+    });
+    ok(again > 0 && sound(s), `${word}: forward again it is born again, with its own name (after ${again} steps)`);
+  }
+
+  // ------------------------------------------------------------------ 5. zoomed out during a ride
+  {
+    const s = riding(place);
+    let [held, far, stepped] = [true, 0, -1];
+    for (let n = 0; n < 60 && stepped < 0; n += 1) {
+      engine.action(s, 'wheel-out', values, env);
+      run(s, 45);
+      const tags = show(s);
+      if (!on(s)) stepped = n;
+      else {
+        far = Math.max(far, s.galaxy.visit.zoom);
+        if (rideOf(s) === null || tags.filter((tag) => tag.held).length !== 1) held = false;
+      }
+    }
+    ok(held && far > 2, `${word}: zoomed out, the ride holds all the way, and the page is told so with its name written or not (to zoom ${far.toFixed(1)})`);
+    ok(stepped > 0 && rideOf(s) === null && show(s).length === 0 && sound(s), `${word}: stepped out to the sun, the ride is over and no name is left`);
+  }
+
+  // ------------------------------------------------------------------ 6. EDIT under it, and the planet destroyed
+  {
+    const card = (s) => {
+      // (The card opened as a press opens it, then its row set.)
+      engine.press(s, s.galaxy.pickX[place.planet], s.galaxy.pickY[place.planet], values, env);
+      return s.edit?.id;
+    };
+    for (const [said, key, value, stays] of [['another SIZE', 'size', 1.4, true], ['its AIR taken', 'air', 0, false], ['made a black hole', 'type', 'hole', false]]) {
+      const s = riding(place);
+      const id = card(s);
+      ok(id === `s${place.system}p${place.planet}`, `${word}: the planet's EDIT card opens under a ride (${id})`);
+      engine.action(s, EDIT.editAction(id, key, value), values, env);
+      run(s, 300);
+      const tags = show(s);
+      if (stays) ok(rideOf(s) !== null && on(s) && sound(s), `${word}: ${said}: the ride goes on (${rideOf(s)?.storm.name})`);
+      else ok(rideOf(s) === null && tags.length === 0 && sound(s), `${word}: ${said}: the ride is over, no name is left, nothing breaks (${tags.map((tag) => tag.name)})`);
+      if (key === 'air') ok(on(s), `${word}: ${said}: the planet is still followed`);
+      engine.action(s, EDIT.EDIT_RESET, values, env);
+      run(s, 5);
+    }
+    const s = riding(place);
+    engine.action(s, 'nova', values, env);
+    run(s, 300);
+    ok(rideOf(s) === null && show(s).length === 0 && sound(s), `${word}: its sun gone nova: the ride is over, no name is left, nothing breaks`);
+  }
+
+  // ------------------------------------------------------------------ 7. a ring pressed, and EDIT
+  if (!rocky) {
+    const s = at(place);
+    const ring = s.galaxy.storms.rings[0];
+    s.edit = null;
+    engine.press(s, ring.x, ring.y, values, env);
+    engine.step(s, values, env);
+    ok(rideOf(s)?.storm === ring.storm && (s.edit ?? null) === null, `${word}: a press on a storm's ring rides it, and opens no EDIT card (${rideOf(s)?.storm.name}, ${s.edit?.id ?? 'no card'})`);
+    const t = at(place);
+    const [cx, cy, r] = [t.galaxy.pickX[place.planet], t.galaxy.pickY[place.planet], t.galaxy.pickR[place.planet]];
+    let bare = null;
+    for (let n = 0; n < 400 && bare === null; n += 1) {
+      const [x, y] = [cx + r * 0.9 * Math.sqrt(n / 400) * Math.cos(n * 2.4), cy + r * 0.9 * Math.sqrt(n / 400) * Math.sin(n * 2.4)];
+      if (t.galaxy.storms.rings.every((one) => Math.hypot(one.x - x, one.y - y) > one.r + 4)) bare = [x, y];
+    }
+    engine.press(t, ...bare, values, env);
+    engine.step(t, values, env);
+    ok(t.edit?.id === `s${place.system}p${place.planet}` && rideOf(t) === null, `${word}: beside the rings a press opens the planet's EDIT card, as ever (${t.edit?.id})`);
+  }
+
+  // ------------------------------------------------------------------ 8. names under a nearer world, and windows
+  {
+    // (On from the start, where the gas world does have a neighbour passing before it.)
+    const s = at(place);
+    run(s, 240);
+    for (let n = 0; n < 10; n += 1) show(s);
+    const name = show(s)[0]?.name;
+    /** The picture drawn, then something drawn over all of it, as a nearer world is; and what the page is sent. */
+    const hidden = () => {
+      engine.render(s, values, pixels, palette, env);
+      pixels.fill(1);
+      return (engine.marks(s, values, env)?.storms ?? []).some((tag) => tag.name === name);
+    };
+    const seen = Array.from({ length: 12 }, hidden);
+    ok(name !== undefined && seen[0] && seen[4] && !seen[11], `${word}: a nearer world over a storm's ring takes its name too, not at a mere brush (${seen.map(Number).join('')})`);
+    ok(show(s).some((tag) => tag.name === name), `${word}: and the name is back with the ring`);
+  }
+  {
+    // A window whose foot is just over a name's: only the top of the name would lie on it. Then all but a corner of the sky covered.
+    const cell = engine.cell(values);
+    const over = (tag, box) => {
+      const wide = (`STORM ${tag.name}${tag.over ? ' IS OVER' : ''}`.length * 8 + 8) / cell;
+      const left = tag.riding ? tag.x - wide / 2 : tag.x;
+      return tag.light > 0 && left < box.x1 && left + wide > box.x0 && tag.y - 26 / cell < box.y1 && tag.y > box.y0;
+    };
+    for (const s of [at(place), riding(place)]) {
+      const tag = show(s).find((one) => one.light > 0);
+      const window = { x0: tag.x - 40, y0: 0, x1: tag.x + 60, y1: tag.y - 3 };
+      const [near, all] = [window, { x0: 0, y0: 0, x1: env.w, y1: env.h }].map((box) => show(s, values, { ...env, solids: [box] }).filter((one) => over(one, box)));
+      ok(near.length === 0 && all.length === 0, `${word}: ${rideOf(s) === null ? 'a name' : "the ridden one's name"} is not written over a window (${near.map((one) => one.name)}; ${all.map((one) => one.name)})`);
+      ok(rideOf(s) === null || show(s, values, { ...env, solids: [{ x0: 0, y0: 0, x1: env.w, y1: env.h }] }).some((one) => one.held), `${word}: and with no room for it the page still knows of the ride`);
+    }
+  }
+}
+
+if (faults.length > 0) {
+  console.error(`${faults.length} of ${passed + faults.length} failed:\n- ${faults.join('\n- ')}`);
+  process.exit(1);
+}
+console.log(`ok: ${passed} assertions (a storm's ride in OMEGA: ESC, TIME, BACKWARDS, zooming out, EDIT, rings and names)`);

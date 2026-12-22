@@ -317,6 +317,27 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   color: var(--color-ink-bar);
 }
 
+/* STORMS YOU CAN FOLLOW (StormTags.tsx, R1205-20): a storm's name at the top right of its dotted ring, over the sky; the name of
+   the one being ridden stands over the middle of the view. Only the name itself takes the pointer. */
+.storm-tag {
+  position: absolute;
+  padding: var(--spacing);
+  translate: 0 -100%;
+  white-space: pre;
+  cursor: pointer;
+  pointer-events: auto;
+  color: var(--color-ink-bar);
+  text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
+}
+
+.storm-tag[data-storm-riding] {
+  translate: -50% -100%;
+}
+
+.storm-tag:hover {
+  text-decoration: underline;
+}
+
 /* SANDBOX (SandboxStrip.tsx, SPEC-starfield-3 push 1): every window tucked away, as the gate does (LoadingGate.tsx), with HIDE
    WINDOW's mark on as well; the background, its readout, its label and strip and the cursor stay. The dock goes too (the
    coordinator, R1206-08: its row peeked out under the strip; ESC and [ LEAVE ] leave). Hidden, not removed: the floating video
