@@ -35,6 +35,8 @@ const S = require(path.join(OUT, 'cyclical/sim.js'));
 // its far light too (claim 9: still as the spread steps but for its own sub-cell drift); this check's still-camera far light
 // at zoom 24 (10% a frame) is at today's distances, so the spread is off here.
 require(path.join(OUT, 'cyclical/cosmology.js')).SPREAD.on = false;
+// Nor is the web as clay in the dark ages this check's (Luke, 2026-12-22: it is grey and solid, and he chose it): check-omega-clay holds it.
+require(path.join(OUT, 'cyclical/darkweb.js')).SIGNS.clay = false;
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 const R = require(path.join(OUT, 'cyclical/rails.js'));
 const { LIFT } = require(path.join(OUT, 'cyclical/lift.js'));
