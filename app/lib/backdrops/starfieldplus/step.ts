@@ -104,8 +104,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   // Unset, it keeps up with `t` (unread), so a rate set later goes on from where the orbits are, not from 0.
   state.simT = rate === undefined ? state.t : state.simT + simStep;
   const sandboxStep = rate === undefined ? dt : Math.max(-SANDBOX_MOST_STEP, Math.min(SANDBOX_MOST_STEP, simStep));
-  // (The air keeps the sim's rate too, the ground's slowing taken out: paused, a flash stands as it is.)
-  if (rate !== undefined) state.heldAir += asked - sandboxStep / slow;
+  // (The air keeps the sim's rate too, the ground's slowing left out: paused, a flash stands as it is.)
+  if (rate !== undefined) state.heldAir += asked - (state.airRate === undefined ? sandboxStep / slow : ((values.backwards === true ? -1 : 1) * state.airRate) / 60);
   state.clock += 1 / 60;
   // (OMEGA's turning and weather keep TIME's pace, and go back with BACKWARDS, R1205-19; STARFIELDPLUS's never did.)
   state.heldClock += state.features.omega ? 1 / 60 - sandboxStep : (1 - slow) / 60;

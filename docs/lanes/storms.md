@@ -30,9 +30,9 @@ Nothing is rolled but the name. The planet's weather is a 16 x 32 grid stepped t
 ## The wiring
 | File (`app/lib/backdrops/starfieldplus/`) | What stands there |
 |---|---|
-| `state.ts` | `StarState.storms`; `airClock` (lightning, thunder, meteors, trails, the clouds' own drift, a gas world's storms from low down: OMEGA's go with TIME and BACKWARDS, and are held with SANDBOX's clock by `heldAir`); `skyNow` (what a ride reads) |
+| `state.ts` | `StarState.storms`; `airClock` (lightning, thunder, meteors, trails, the clouds' own drift, a gas world's storms from low down: OMEGA's go with TIME and BACKWARDS, and are held with SANDBOX's clock by `heldAir`, at `airRate`: as slow by the ground as from orbit); `skyNow` (what a ride reads) |
 | `new-stars.ts` | `storms: makeStorms()`, `heldAir` |
-| `step.ts` `stepStars` | `heldClock` at TIME's pace, or SANDBOX's slow one (so `cyclical/dive.ts` `paceGalaxy` no longer holds it itself); `heldAir` beside it; `stepStorms` right after `stepWeather` |
+| `step.ts` `stepStars` | `heldClock` at TIME's pace, or SANDBOX's slow one (so `cyclical/dive.ts` `paceGalaxy` no longer holds it itself, and sets `airRate`); `heldAir` beside it; `stepStorms` right after `stepWeather` |
 | `keys.ts` `actOn` | `stormAct`, before TERRAIN's keys, or ESC climbs as well |
 | `step-visit.ts` `visitStep` | `rideOrbit`, after the idle turn, before `visit.arrive` |
 | `step-ground.ts` `terrainStep` | `rideGround`, before `keepOver` and `cameraStep` |

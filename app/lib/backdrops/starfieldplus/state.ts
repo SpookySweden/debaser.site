@@ -191,6 +191,8 @@ export type StarState = {
   heldClock: number;
   /** OMEGA: what a slow or paused clock of your own (`simRate`) has held back of the air's clock (`airClock`); 0 while there is none. */
   heldAir: number;
+  /** OMEGA: the share of its pace the air goes at while a clock of your own holds the sky (0 paused; `cyclical/dive.ts` paceGalaxy), the ground's slowing left out; unset: `simRate`'s. */
+  airRate?: number;
   /** CLIMATE AND WEATHER (DESCENT push 5, `./climate.ts`): the visited system's climate grids. */
   weather: Weather;
   /** STORMS YOU CAN FOLLOW (R1205-20, `./storms.ts`): the followed planet's, in OMEGA only (none are watched in STARFIELDPLUS). */

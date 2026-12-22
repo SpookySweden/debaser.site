@@ -121,7 +121,9 @@ async function inSandbox(sky, place, { page, tags, land, click, ridden }) {
         if (x1 - x0 < 1 || y1 - y0 < 1) continue;
         const was = tag.style.pointerEvents;
         tag.style.pointerEvents = 'auto';
+        box.style.pointerEvents = 'auto';
         const top = document.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2);
+        box.style.pointerEvents = '';
         tag.style.pointerEvents = was;
         if (tag.contains(top)) over.push(`${tag.dataset.stormTag} over ${[...box.attributes].map((one) => one.name).filter((one) => one.startsWith('data-'))[0]}`);
       }
@@ -205,11 +207,17 @@ async function inSandbox(sky, place, { page, tags, land, click, ridden }) {
     const tag = document.querySelector('[data-storm-tag]');
     if (tag === null) return 'no name';
     return ['[data-sandbox-strip]', '[data-cyclical-readout]'].map((each) => {
-      const b = document.querySelector(each).getBoundingClientRect();
+      const box = document.querySelector(each);
+      // (The corner's words let the pointer through, and what does is not found by asking what is uppermost.)
+      box.style.pointerEvents = 'auto';
+      const b = box.getBoundingClientRect();
       Object.assign(tag.style, { left: `${b.left + 20}px`, top: `${b.top + b.height / 2 + 20}px` });
       const a = tag.getBoundingClientRect();
       const [x, y] = [(Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2, (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2];
-      return document.elementsFromPoint(x, y).findIndex((one) => tag.contains(one)) > 0 ? 'under' : 'ON TOP';
+      const all = document.elementsFromPoint(x, y);
+      box.style.pointerEvents = '';
+      const [name, words] = [all.findIndex((one) => tag.contains(one)), all.findIndex((one) => box.contains(one))];
+      return name > words && words >= 0 ? 'under' : 'ON TOP';
     }).join(' ');
   });
   say(under === 'under under', `${sky}: a name that comes to the strip or the corner's words goes under them (${under})`);

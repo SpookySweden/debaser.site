@@ -38,6 +38,7 @@ const EDIT = require(path.join(OUT, 'cyclical/edit-words.js'));
 const { engine, values, env } = sky(OUT);
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const B = require(path.join(OUT, 'cyclical/sandbox.js'));
+const ST = require(path.join(OUT, 'starfieldplus/state.js'));
 const { CYCLICAL_CLOCK } = require(path.join(OUT, 'cyclical/sim.js'));
 const pixels = new Uint32Array(env.w * env.h);
 
@@ -329,6 +330,7 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
       ['at REAL TIME', () => pace(1), 'slow'],
       ['running again', () => pace(B.HOUR_S), 'runs'],
     ];
+    const airOf = (one) => ST.airClock(one.galaxy);
     let s = null;
     for (const [said, clock, wants] of clocks) {
       // (A rocky world's storm is a short one: each pause begins with it fresh. Going on again is after the slow one.)
@@ -338,11 +340,16 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
       go(s, wants === 'runs' ? 60 : 900);
       show(s, bare);
       const was = Uint32Array.from(pixels);
+      const air = airOf(s);
       go(s, 240);
       show(s, bare);
       const changed = was.reduce((sum, each, n) => sum + (each === pixels[n] ? 0 : 1), 0) / was.length;
       const right = wants === 'runs' ? changed > 0.05 : wants === 'slow' ? changed < 0.02 : changed < 0.0005;
       ok(right && rideOf(s) !== null, `${word}: riding, ${said}: the picture ${wants === 'stands' ? 'stands still' : wants === 'slow' ? 'goes slowly' : 'goes on'} (${(changed * 100).toFixed(3)}% of it changed in 4 seconds; ${rideOf(s) === null ? 'the ride over' : 'ridden'})`);
+      // (4 seconds of the air's own clock: as many hours' worth as the clock asked for says, down here too, where the ground slows time.)
+      const went = (airOf(s) - air) / 4;
+      const due = wants === 'runs' ? 1 : wants === 'slow' ? 1 / 3600 : 0;
+      ok(Math.abs(went - due) < 1e-6, `${word}: riding, ${said}: the air's lightning goes at ${due.toFixed(5)} of its pace (${went.toFixed(5)}, time slowed to ${s.galaxy.ease.toFixed(4)} by the ground)`);
       s.cosmos.root.sandbox.clock = B.SHARED;
     }
     // From beside it, where the view turns by itself: the storms stay where they are on the weather, and none is named or gone.

@@ -416,6 +416,8 @@ function paceTime(clock: SimClock): number | undefined {
  */
 function paceGalaxy(galaxy: StarState, clock: SimClock, values: Values): void {
   const held = heldShare(clock);
+  // (The air's: as slow by the ground as from orbit, where the sim's rate stops at real time.)
+  galaxy.airRate = held;
   if (held !== undefined) {
     // (The step eases the sim rate by the ground's `ease` itself, and turns the planets and their weather by what is left: `step.ts`'s `heldClock`.)
     const eased = easedShare(held, galaxy.ease);
