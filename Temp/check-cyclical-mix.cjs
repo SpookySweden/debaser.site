@@ -142,8 +142,9 @@ console.log(`In a vault: ${vault.wild} of ${vault.told} RAINBOW (one in ${(vault
   const gap = (dot) => Math.min(...sealed.map((a) => Math.hypot(short(rails.matterX[dot] - a.x, R.W), short(rails.matterY[dot] - a.y, R.H))));
   const inside = [];
   const outside = [];
+  // (ONE LIFE, 2026-12-22: a galaxy is a vault's by where it first lit and stays so, whoever comes when; so the ones lighting about now, by where they are now.)
   for (let dot = 0; dot < cycle.matter.n; dot += 1) {
-    if (rails.matterIn[dot] === 1) continue;
+    if (rails.matterIn[dot] === 1 || Math.abs(cycle.ignite[dot] - rails.t) > 0.006) continue;
     const g = gap(dot);
     if (g < reach * 0.8) inside.push(dot);
     else if (g > reach * 3) outside.push(dot);

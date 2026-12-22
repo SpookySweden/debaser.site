@@ -1510,7 +1510,7 @@ export function traitsOf(cycle: Cycle): Uint16Array {
       continue;
     }
     const kind = places.kind[patch];
-    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, i) & 7) << 8);
+    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, patch) & 7) << 8);
   }
   TRAITS.set(cycle, out);
   return out;

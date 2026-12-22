@@ -639,14 +639,12 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   }
   const spacing = Math.sqrt((W * H) / Math.max(1, holeCount));
 
-  /** The hole that pulls hardest on a point at the end (`picked`), and how far away it is (`pickedDistance`). */
+  /** The hole that pulls hardest on a point at the end (`picked`). */
   let picked = 0;
-  let pickedDistance = 0;
   const pick = (px: number, py: number): void => {
     const x = wrapX(px);
     const y = wrapY(py);
     let bestPull = -1;
-    let bestD2 = 0;
     picked = 0;
     for (let h = 0; h < holeCount; h += 1) {
       let dx = endX[h] - x;
@@ -658,10 +656,8 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
       if (pull > bestPull) {
         bestPull = pull;
         picked = h;
-        bestD2 = d2;
       }
     }
-    pickedDistance = Math.sqrt(bestD2);
   };
   /** How far a point is from hole `h` at the end. */
   const distanceTo = (h: number, px: number, py: number): number => {
@@ -678,35 +674,22 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     return start + (LAST_SWALLOW - start) * s;
   };
 
-  const fates = seeded(hash(CYCLICAL_SEED, 5, u, n));
+  // A dot lives the life of the galaxy it holds, its patch's: one life for one galaxy at every DETAIL, on the web, in the words and inside.
+  PUSHES.set(ripples, push);
+  const lives = patchRailsOf({ u, n, ripples, constants, holes, hx, hy });
   const ignite = new Float32Array(matter.n);
   const tau = new Float32Array(matter.n);
   const owner = new Int16Array(matter.n);
   const swallow = new Float32Array(matter.n);
-  const endGrowth = growthAt(STILL_FROM - LAG);
   for (let i = 0; i < matter.n; i += 1) {
-    const r = fates();
-    const second = timeOfGrowth(matter.d2[i]) + LAG;
-    const first = timeOfGrowth(matter.d1[i]) + LAG;
-    if (second <= STILL_FROM) {
-      // In a thread or knot: ignites first and burns fast and bright.
-      ignite[i] = Math.max(IGNITE.from, second + 0.01) + IGNITE.knot * r;
-      tau[i] = (0.035 + 0.025 * fates()) / constants.burn;
-    } else if (first <= STILL_FROM) {
-      // On a sheet: a little later, slower.
-      ignite[i] = Math.max(IGNITE.from, first + 0.02) + IGNITE.sheet * r;
-      tau[i] = (0.07 + 0.05 * fates()) / constants.burn;
-    } else {
-      // In a void: late and slow, and some never ignite at all.
-      ignite[i] = r < 0.3 ? Infinity : IGNITE.void + IGNITE.voidSpread * fates();
-      tau[i] = (0.12 + 0.08 * fates()) / constants.burn;
-    }
-    webAt(matter, i, endGrowth);
-    pick(atX, atY);
-    owner[i] = picked;
-    swallow[i] = when(picked, pickedDistance, 0, fates());
+    const patch = patchAt(matter.qx[i], matter.qy[i]);
+    ignite[i] = lives.ignite[patch];
+    tau[i] = lives.tau[patch];
+    owner[i] = lives.owner[patch];
+    swallow[i] = lives.swallow[patch];
   }
 
+  const fates = seeded(hash(CYCLICAL_SEED, 5, u, n));
   const gooOwner = new Int16Array(gooAtPointB === 'swallowed' ? goo.n : 0);
   const gooSwallow = new Float32Array(gooAtPointB === 'swallowed' ? goo.n : 0);
   if (gooAtPointB === 'swallowed') {
@@ -1048,14 +1031,24 @@ export function rippleAt(cycle: Cycle, x: number, y: number): number {
 /**
  * GALAXY-LIFE GL1 (WHERE YOU ARE): every galaxy's patch (OMEGA's HIGH patches, `places.ts`) on rails of its own, laid at
  * the patch's middle with the ripples' own push, so where a galaxy stands through the hour, and when its hole takes it, is
- * the same at every DETAIL. A dot is not: LOW's dots are fewer and jittered. Its hole is picked as a dot's is (`makeCycle`),
- * and it is taken at a dot's time with the middle of the seeded spread. Made once a cycle, on the first question.
+ * the same at every DETAIL. A dot is not: LOW's dots are fewer and jittered. The life here (when it lights, how long it burns, its
+ * hole and when that takes it) is the galaxy's one life, and every dot in the patch lives it (`makeCycle`). Made once, with the cycle.
  */
-export type PatchRails = Species & { owner: Int16Array; swallow: Float32Array; unit: number; ignite: Float32Array };
+export type PatchRails = Species & { owner: Int16Array; swallow: Float32Array; unit: number; ignite: Float32Array; tau: Float32Array };
+/** What a galaxy's life is worked out from: nothing here goes by DETAIL. */
+type Ripples = Pick<Cycle & HolePlaces, 'u' | 'n' | 'ripples' | 'constants' | 'holes' | 'hx' | 'hy'>;
+
+/** The index (row * columns + column) of the patch a starting place falls in. */
+export function patchAt(qx: number, qy: number): number {
+  const [cols, rows] = LATTICES.high.matter;
+  const c = Math.floor(((((qx / W) % 1) + 1) % 1) * cols);
+  const r = Math.floor(((((qy / H) % 1) + 1) % 1) * rows);
+  return Math.min(rows - 1, r) * cols + Math.min(cols - 1, c);
+}
 
 const PATCH_RAILS = new WeakMap<Float64Array, PatchRails>();
 
-function pushOf(cycle: Cycle): ReturnType<typeof makePush> {
+function pushOf(cycle: Pick<Cycle, 'ripples'>): ReturnType<typeof makePush> {
   let push = PUSHES.get(cycle.ripples);
   if (!push) {
     push = makePush(cycle.ripples);
@@ -1064,7 +1057,16 @@ function pushOf(cycle: Cycle): ReturnType<typeof makePush> {
   return push;
 }
 
-export function patchRailsOf(cycle: Cycle & HolePlaces): PatchRails {
+/** Where what started at (`x`, `y`) stands on the web at universe time `t`: the same at every DETAIL (a dot there is not). */
+export function webPlaceAt(cycle: Pick<Cycle, 'ripples' | 'constants'>, x: number, y: number, t: number): { x: number; y: number } {
+  const one = (): Float32Array => new Float32Array(1);
+  const s: Species = { n: 1, cols: 1, rows: 1, qx: one(), qy: one(), px: one(), py: one(), d1: one(), d2: one(), ex: one(), ey: one(), slide: one() };
+  railInto(s, 0, x, y, pushOf(cycle), AMP.base * cycle.constants.gravity);
+  webAt(s, 0, growthAt(t));
+  return { x: wrapX(atX), y: wrapY(atY) };
+}
+
+export function patchRailsOf(cycle: Ripples): PatchRails {
   const kept = PATCH_RAILS.get(cycle.ripples);
   if (kept) return kept;
   const push = pushOf(cycle);
@@ -1089,11 +1091,13 @@ export function patchRailsOf(cycle: Cycle & HolePlaces): PatchRails {
     swallow: new Float32Array(n).fill(Infinity),
     unit: (2 * holes.length) / n,
     ignite: new Float32Array(n),
+    tau: new Float32Array(n),
   };
   for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) railInto(s, r * cols + c, ((c + 0.5) / cols) * W, ((r + 0.5) / rows) * H, push, amp);
-  // GL2a: when each patch's galaxy lights, by the dots' own rule (a knot or thread first, a sheet later, a void late or never),
-  // on a stream of its own by patch, so the same at every DETAIL.
+  // GL2a: when each patch's galaxy lights and how long it burns: a knot or thread first, fast and bright; a sheet a little later,
+  // slower; a void late and slow, and some never. On streams of their own by patch, so the same at every DETAIL.
   const lights = seeded(hash(CYCLICAL_SEED, 13, cycle.u, cycle.n));
+  const fates = seeded(hash(CYCLICAL_SEED, 14, cycle.u, cycle.n));
   for (let i = 0; i < n; i += 1) {
     const r = lights();
     const second = timeOfGrowth(s.d2[i]) + LAG;
@@ -1101,6 +1105,8 @@ export function patchRailsOf(cycle: Cycle & HolePlaces): PatchRails {
     s.ignite[i] = second <= STILL_FROM ? Math.max(IGNITE.from, second + 0.01) + IGNITE.knot * r
       : first <= STILL_FROM ? Math.max(IGNITE.from, first + 0.02) + IGNITE.sheet * r
       : r < 0.3 ? Infinity : IGNITE.void + IGNITE.voidSpread * lights();
+    const long = fates();
+    s.tau[i] = (second <= STILL_FROM ? 0.035 + 0.025 * long : first <= STILL_FROM ? 0.07 + 0.05 * long : 0.12 + 0.08 * long) / cycle.constants.burn;
   }
   if (holes.length === 0) {
     PATCH_RAILS.set(cycle.ripples, s);
@@ -1127,7 +1133,8 @@ export function patchRailsOf(cycle: Cycle & HolePlaces): PatchRails {
       }
     }
     const start = Math.max(0, holes[best].fall + FALL);
-    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(bestD2) / spacing), 0.6) * 0.875);
+    // (Near ones first, the last just before POINT B, as `when` has the goo.)
+    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(bestD2) / spacing), 0.6) * (0.75 + 0.25 * fates()));
     s.owner[i] = best;
     s.swallow[i] = start + (LAST_SWALLOW - start) * share;
   }

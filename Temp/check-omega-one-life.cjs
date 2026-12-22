@@ -1,0 +1,185 @@
+/**
+ * ONE LIFE (Luke, 2026-12-22: "the inside of galaxies need to age and experience"): a galaxy has one life, whoever looks, on OMEGA's own code:
+ *   1. ONE GALAXY, ONE LIFE: at LOW, MEDIUM and HIGH every galaxy of the web lights, burns and is taken at the same moment by the same hole,
+ *      and is made the same (kind, heart, tilt, size, the colours of its suns); before, 48 of 100 were at another stage at minute 20;
+ *   2. TWO VISITORS: somebody who came at minute 20 and stayed and somebody who comes at minute 40, at any DETAIL, have the same suns, dead
+ *      ones, holes, light and gas round them at minute 40, and the same crashes to come; and it did age while the first one stayed;
+ *   3. THINGS HAPPEN ALL ITS LIFE: its crashes go on past its first burn time, until its hole takes it;
+ *   4. THE LAST BLUE ONES burn as bright at every DETAIL.
+ * STARFIELDPLUS knows none of this: `Temp/SPLIT-OMEGA/same-sky.cjs` holds it cell for cell.
+ *   node Temp/check-omega-one-life.cjs [--plants]
+ */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { load } = require('./red-glow/kit.cjs');
+
+const PLANTS = {
+  "a dot's life is its own again": ['cyclical/rails.ts', '    const patch = patchAt(matter.qx[i], matter.qy[i]);\n    ignite[i]', '    const patch = i;\n    ignite[i]'],
+  'only the burn time is its own': ['cyclical/rails.ts', '    tau[i] = lives.tau[patch];', '    tau[i] = lives.tau[i];'],
+  'its size goes by the dot': ['cyclical/sim.ts', 'hash(CYCLICAL_SEED, 33, patch)', 'hash(CYCLICAL_SEED, 33, i)'],
+  "a seat's heart is counted in dots": ['cyclical/places.ts', 'taken * WITH_GOO * lives.unit', 'cycle.takes[hole].length * cycle.unit'],
+  "the visitor's own clock": ['cyclical/dive.ts', '  const f = shareNow(cosmos, values);\n  stageIntoBuf(phase.place, life.fate, f);', '  const f = ((phase as unknown as { came?: number }).came ??= shareNow(cosmos, values));\n  stageIntoBuf(phase.place, life.fate, f);'],
+  'steps counted from when you came': ['cyclical/dive.ts', '  if (phase.age !== age || phase.place.stage !== before) {', '  if (phase.age === undefined || age === undefined || Math.abs(age - phase.age) >= 0.02 || phase.place.stage !== before) {'],
+  'vaults read as you arrive': ['cyclical/dive.ts', '  return matterInVault(cosmos.cycle, patchIndexOf(', '  return cosmos.rails.f < 0.5 && matterInVault(cosmos.cycle, patchIndexOf('],
+  'crashes for its first burn time only': ['cyclical/fated.ts', 'const end = Math.min(1, Number.isNaN(', 'const end = Math.min(1, ignite + fate.tau, Number.isNaN('],
+  'a burst is as bright as the dots there are': ['cyclical/last-blue.ts', 'Math.max(gasOf(m.i, m.start), gasOf(m.j, m.start))', 'Math.max(pair[0] === undefined ? 0 : gasOf(m.i, m.start), pair[1] === undefined ? 0 : gasOf(m.j, m.start))'],
+};
+const names = Object.keys(PLANTS);
+const planted = process.env.ONE_LIFE_PLANT;
+if (process.argv.includes('--plants')) {
+  let caught = 0;
+  for (const name of names) {
+    const run = spawnSync(process.execPath, [__filename], { env: { ...process.env, ONE_LIFE_PLANT: name }, encoding: 'utf8' });
+    const said = `${run.stdout}${run.stderr}`.split('\n').find((l) => l.includes('AssertionError')) ?? '';
+    if (run.status !== 0 && said !== '') { caught += 1; console.log(`caught: ${name} (${said.slice(0, 220)})`); } else console.log(`NOT CAUGHT: ${name} (exit ${run.status}) ${run.stderr.slice(0, 300)}`);
+  }
+  console.log(`one life: ${caught} of ${names.length} plants caught`);
+  process.exit(caught === names.length ? 0 : 1);
+}
+
+const K = load(undefined, planted === undefined ? 'one-life' : `one-life-${names.indexOf(planted)}`, planted === undefined ? null : PLANTS[planted]);
+const at = (f) => require(path.join(K.OUT, `${f}.js`));
+const { S, C, D, R, F, G, P, ground } = K;
+const GAL = at('cyclical/galaxies');
+const BLUE = at('cyclical/last-blue');
+const MIX = at('starfieldplus/mix');
+const FATED = at('cyclical/fated-hookup');
+const { DWARF } = at('starfieldplus/powers');
+const { OMEGA_DEFAULT } = at('cyclical/looks');
+const LENGTH = 3_600_000;
+const values = { ...OMEGA_DEFAULT, minutes: 60, cell: 4, pointer: 'ignore', twinkle: 0, moments: 0, crowd: 0 };
+const env = { w: 240, h: 136, pointer: null, solids: [], random: () => 0.5, ground, still: false };
+const DETAILS = ['high', 'medium', 'low'];
+let now = 0;
+S.CYCLICAL_CLOCK.now = () => now;
+const moment = (n, f) => C.CYCLE_EPOCH + (n + f) * LENGTH;
+let claims = 0;
+const ok = (yes, what) => { assert.ok(yes, what); claims += 1; };
+const patchOf = (cycle, i) => P.patchIndexOf(cycle.matter.qx[i], cycle.matter.qy[i]);
+
+/* 1. One galaxy, one life, at every DETAIL. */
+const N = 420;
+const cycles = Object.fromEntries(DETAILS.map((detail) => [detail, R.makeCycle(0, N, { detail })]));
+const high = cycles.high;
+for (const detail of ['medium', 'low']) {
+  const cycle = cycles[detail];
+  const { matter } = cycle;
+  let [other, made, looked, first, unlike] = [0, 0, 0, '', ''];
+  const stages = { 20: 0, 28: 0, 36: 0 };
+  for (let i = 0; i < matter.n; i += 1) {
+    const p = patchOf(cycle, i); // (HIGH has one dot a patch, its own number: check-cyclical-dive)
+    const seed = GAL.galaxySeed(0, N, matter, i);
+    if (seed === GAL.HOME_SEED) continue;
+    looked += 1;
+    for (const m of [20, 28, 36]) if (F.stageOf(F.fateOf(F.fateAt(cycle, i, F.newFate())), m / 60).stage !== F.stageOf(F.fateOf(F.fateAt(high, p, F.newFate())), m / 60).stage) stages[m] += 1;
+    if (['ignite', 'tau', 'swallow', 'owner'].some((key) => cycle[key][i] !== high[key][p])) { other += 1; first ||= `dot ${i}`; }
+    const [a, b] = [GAL.specOfDot(cycle, matter, i, seed), GAL.specOfDot(high, high.matter, p, seed)];
+    if (JSON.stringify(a) !== JSON.stringify(b)) { made += 1; unlike ||= `${JSON.stringify(a)} / ${JSON.stringify(b)}`; }
+  }
+  ok(looked > 4000 && other === 0, `${detail.toUpperCase()} and HIGH: ${looked} galaxies, ${other} with another life (at another stage at minute 20: ${stages[20]}, 28: ${stages[28]}, 36: ${stages[36]}${first === '' ? '' : `; ${first}`})`);
+  ok(made === 0, `and ${made} made otherwise${unlike === '' ? '' : ` (${unlike})`}`);
+}
+{
+  const lives = R.patchRailsOf(high);
+  ok(lives.swallow.every((x, p) => x === high.swallow[p] && lives.ignite[p] === high.ignite[p]), "the pointer's words (its meeting, its taking) go by the same life as the picture");
+  // (Taken in no neat ring: two as far from their hole go at moments of their own.)
+  const shares = [];
+  for (let p = 0; p < lives.n; p += 1) if (lives.owner[p] === lives.owner[p + 1] && p + 1 < lives.n) shares.push(Math.abs(lives.swallow[p] - lives.swallow[p + 1]));
+  shares.sort((a, b) => a - b);
+  ok(shares[shares.length >> 1] > 0.01, `neighbours are taken ${(shares[shares.length >> 1] * 60).toFixed(1)} minutes apart, one with another`);
+}
+
+/* 2. Two visitors, whenever they come, at any DETAIL. */
+/** What somebody has round them in the galaxy they are in: its suns, dead ones, colours, holes, light, gas and crashes. */
+function round(state) {
+  const g = state.galaxy;
+  const laid = D.galaxyValues(state, state.asked);
+  const { own, ...lay } = laid;
+  return {
+    stage: state.phase.place.stage,
+    age: g.age,
+    suns: g.systems.map((s) => `${s.name} ${s.x} ${s.y} ${s.z} ${s.mass} ${s.heat}`).join('\n'),
+    dead: Array.from(g.sb.how.subarray(0, g.systems.length)).join(''),
+    rainbow: g.systems.map((s) => (MIX.wildAt(g, s) ? 1 : 0)).join(''),
+    holes: g.holes.map((o) => `${o.x} ${o.y} ${o.z} ${o.r}`).join('\n'),
+    laid: JSON.stringify(Object.fromEntries(Object.entries(lay).filter(([key]) => key !== 'detail').sort())),
+    crashes: FATED.FATED_OF.get(g).all.map((e) => `${e.id} ${e.kind} ${e.at} ${e.system}:${e.planet}:${e.moon}`).join('\n'),
+  };
+}
+/** Somebody who comes to patch `p` at minute `from` at `detail`, and is looked at at minute `to`, there all the while. */
+function visitor(p, detail, from, to) {
+  const asked = { ...values, detail };
+  now = moment(N, from / 60);
+  const state = D.omegaEngine.init(env, asked);
+  state.asked = asked;
+  const go = (k) => { for (let j = 0; j < k; j += 1) D.omegaEngine.step(state, asked, env); };
+  go(1);
+  const { matter } = state.cosmos.cycle;
+  let dot = -1;
+  for (let i = 0; i < matter.n && dot < 0; i += 1) if (patchOf(state.cosmos.cycle, i) === p) dot = i;
+  assert.ok(dot >= 0, `patch ${p} is on the web at ${detail}`);
+  D.dive(state, dot, asked, env);
+  for (let k = 0; k < 400 && state.rung !== 'galaxy'; k += 1) go(1);
+  go(2 * D.PHASE_EVERY);
+  const came = round(state);
+  // (The minutes between, a look every fifth of one.)
+  for (let m = from; m < to; m += 0.2) { now = moment(N, Math.min(m, to) / 60); go(D.AGE_EVERY); }
+  now = moment(N, to / 60);
+  go(2 * D.PHASE_EVERY);
+  return { came, seen: round(state) };
+}
+{
+  // Galaxies every DETAIL has: a spiral, a seat (its heart is its hole's), a small one, and one lit in a vault; alight at 20, there at 40.
+  const has = (cycle) => { const out = new Set(); for (let i = 0; i < cycle.matter.n; i += 1) out.add(patchOf(cycle, i)); return out; };
+  const [low, medium] = [has(cycles.low), has(cycles.medium)];
+  const places = P.placesOf(high);
+  const { matterInVault } = at('cyclical/darkmatter');
+  const pick = (fits, until = 41) => { for (let p = 0; p < places.kind.length; p += 1) if (low.has(p) && medium.has(p) && places.home[p] === 0 && high.ignite[p] < 19.5 / 60 && high.swallow[p] > until / 60 && fits(p)) return p; return -1; };
+  const picked = {
+    'a spiral': pick((p) => places.kind[p] === 1 && places.seat[p] < 0 && !matterInVault(high, p)),
+    'a giant': pick((p) => places.kind[p] === 2 && !matterInVault(high, p)),
+    'one lit in a vault': pick((p) => places.kind[p] > 0 && matterInVault(high, p)),
+  };
+  for (const [who, p] of Object.entries(picked)) {
+    ok(p >= 0, `${who} to visit (patch ${p})`);
+    const stayed = visitor(p, 'high', 20, 40);
+    ok(stayed.seen.age > stayed.came.age + 0.1 && stayed.seen.dead !== stayed.came.dead && stayed.seen.laid !== stayed.came.laid, `${who}: it aged round the one who stayed, ${stayed.came.age.toFixed(2)} to ${stayed.seen.age.toFixed(2)}, ${stayed.came.dead.split(String(DWARF)).length - 1} dead suns to ${stayed.seen.dead.split(String(DWARF)).length - 1}`);
+    ok(stayed.seen.suns === stayed.came.suns && stayed.seen.rainbow === stayed.came.rainbow, `${who}: its suns kept their places and their own colours`);
+    const others = { 'came at 40, HIGH': visitor(p, 'high', 40, 40), 'came at 40, LOW': visitor(p, 'low', 40, 40), 'came at 31.3 and stayed, MEDIUM': visitor(p, 'medium', 31.3, 40), 'came at 20 and stayed, LOW': visitor(p, 'low', 20, 40) };
+    for (const [when, other] of Object.entries(others)) {
+      for (const key of Object.keys(stayed.seen)) ok(other.seen[key] === stayed.seen[key], `${who} at minute 40: "${key}" the same for the one who came at 20 at HIGH and the one who ${when} (${String(stayed.seen[key]).slice(0, 60)} / ${String(other.seen[key]).slice(0, 60)})`);
+    }
+    if (who === 'one lit in a vault') ok(stayed.seen.rainbow.split('1').length - 1 > stayed.seen.rainbow.length * 0.12, `${who}: about one system in four is RAINBOW (${stayed.seen.rainbow.split('1').length - 1} of ${stayed.seen.rainbow.length})`);
+  }
+}
+
+/* 3. Things happen all its life. */
+{
+  const { fatedOf } = at('cyclical/fated');
+  let [all, late, outside, galaxies] = [0, 0, 0, 0];
+  for (let p = 0; p < high.matter.n && galaxies < 12; p += 1) {
+    if (P.placesOf(high).kind[p] !== 1 || P.placesOf(high).home[p] === 1 || !(high.swallow[p] > high.ignite[p] + 0.3)) continue;
+    galaxies += 1;
+    const seed = GAL.galaxySeed(0, N, high.matter, p);
+    GAL.rememberGalaxy(seed, GAL.specOfDot(high, high.matter, p, seed));
+    const fate = { ignite: high.ignite[p], tau: high.tau[p], swallow: high.swallow[p] };
+    for (const e of fatedOf(seed, N, 'spiral', GAL.enterGalaxy(seed).systems, fate)) {
+      all += 1;
+      if (e.at > fate.ignite + fate.tau) late += 1;
+      if (e.at < fate.ignite || e.at >= fate.swallow) outside += 1;
+    }
+  }
+  ok(galaxies === 12 && late > all * 0.5 && outside === 0, `crashes go on all a galaxy's life: ${all} in ${galaxies} spirals, ${late} of them after its first burn time, ${outside} before its first light or once it is taken`);
+}
+
+/* 4. The last blue ones, as bright at every DETAIL. */
+{
+  const meetings = G.meetingsOf(high);
+  const most = (cycle) => { const list = BLUE.makeLastBlue(cycle, meetings); const out = new Map(); for (let i = 0; i < cycle.matter.n; i += 1) out.set(patchOf(cycle, i), Array.from(list.bright.subarray(list.from[i], list.from[i + 1])).join()); return out; };
+  const [a, b] = [most(high), most(cycles.low)];
+  let [lit, other] = [0, 0];
+  for (const [p, said] of b) { if (said !== '') lit += 1; if (said !== a.get(p)) other += 1; }
+  ok(lit > 100 && other === 0, `two that meet light up as bright at LOW as at HIGH (${lit} galaxies, ${other} otherwise)`);
+}
+console.log(`check-omega-one-life: OK (${claims} claims)`);

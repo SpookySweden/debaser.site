@@ -107,8 +107,12 @@ export const DIVE = { unseen: 3, reach: 40 };
 export const PHASE_EVERY = 60;
 /** THE LONG RED GLOW: and how often its age alone, four times as often, so it grows old in small steps and never at a stroke. */
 export const AGE_EVERY = 15;
-/** How far the age must move before R3 ages the galaxy again (each call walks the suns). */
+/**
+ * The steps a galaxy's age is taken in (each walks the suns). Whole steps from its first light, not from when you came: whoever is in
+ * it at a moment has the same suns, there since minute 20 or just arrived.
+ */
 export const AGE_STEP = 0.004;
+export const steppedAge = (age: number): number => Math.floor(age / AGE_STEP + 1e-9) * AGE_STEP;
 
 /** Sim seconds a real second inside a galaxy at TIME 1x: STARFIELDPLUS's orbits read as a day a second (TERRAIN's own reading, `terrain/time.ts`: "with the orbit at one day a second"). A choice, stated, as CYCLE_YEARS is the cosmos's. */
 export const GALAXY_DAY_S = 86_400;
@@ -365,12 +369,15 @@ function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
 const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()) });
 
 /**
- * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether dot `dot`'s galaxy lies inside one of
- * dark matter's sealed vaults now. Its systems are then RAINBOW one in four, not one in 50 (`../starfieldplus/mix.ts`). Only
+ * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether dot `dot`'s galaxy lit inside one of
+ * dark matter's sealed vaults. Its systems are then RAINBOW one in four, not one in 50 (`../starfieldplus/mix.ts`). Only
  * yes or no: where the vaults are stays dark matter's own (`matterInVault`; sealed, nothing pressed knows of them).
  */
 export function dotInVault(cosmos: CyclicalState, dot: number): boolean {
-  return matterInVault(cosmos.cycle, cosmos.rails, dot);
+  if (dot < 0) return false;
+  const { matter } = cosmos.cycle;
+  const own = lifeDotOf(cosmos, dot);
+  return matterInVault(cosmos.cycle, patchIndexOf(matter.qx[own], matter.qy[own]));
 }
 
 /** The galaxy's time rate: sim seconds a real second, negative running BACKWARDS (TIME's speed on GALAXY_DAY_S; slower by its `ease` near a planet's ground). */
@@ -380,9 +387,10 @@ function galaxyRate(values: Values): number {
 
 /** The phase layer for this place and galaxy, over the reader's own `values`. */
 function layFor(place: Place, seed: number, values: Values): { laid: Values; age: number | undefined } {
-  const out = phaseLayer({ stage: place.stage, age: place.age, home: seed === HOME_SEED, pointB: false, heart: HEART_OF.get(place) }, values, { homeFollows: true });
+  const lived = steppedAge(place.age);
+  const out = phaseLayer({ stage: place.stage, age: lived, home: seed === HOME_SEED, pointB: false, heart: HEART_OF.get(place) }, values, { homeFollows: true });
   // LIVING SKY part 2: how much of its gas the galaxy has left by now (HOME too: Luke, 2026-12-22, "the inside of galaxies need to age and experience"), for its clouds.
-  Object.assign(out.values, gasValues(place.stage, place.age));
+  Object.assign(out.values, gasValues(place.stage, lived));
   return { laid: out.values as Values, age: out.age };
 }
 
@@ -515,11 +523,8 @@ export function skyValues(galaxy: StarState | null, seed: number, laid: Values):
   return values;
 }
 
-/** Whether a galaxy's age has gone far enough from `was` to age its suns again. */
-const agedOn = (was: number | undefined, age: number | undefined): boolean => (age === undefined || was === undefined ? age !== was : Math.abs(age - was) >= AGE_STEP);
-
 /**
- * The dot's stage read again; the galaxy aged again (R3) when its age has moved far enough or its stage changed. A galaxy has one
+ * The dot's stage read again; the galaxy aged again (R3) when its age has moved a step or its stage changed. A galaxy has one
  * age, the universe's own moment, inside as on the web (Luke, 2026-12-22: "the inside of galaxies need to age and experience"):
  * stay in one and it goes from blue to gold to red round you, and when its hole takes it, it is taken. Its planets keep their days.
  * (Until then it stood still at the age you came in at.)
@@ -546,7 +551,7 @@ function rephase(state: OmegaState, values: Values, env: EngineEnv, whole: boole
     phase.own = values;
     phase.time = time;
   }
-  if (agedOn(phase.age, age) || phase.place.stage !== before) {
+  if (phase.age !== age || phase.place.stage !== before) {
     phase.age = age;
     ageStars(galaxy, age);
   }
@@ -835,7 +840,7 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   if (stand.steps % PHASE_EVERY === 0) {
     const place = dotPlace(cosmos, dot, values);
     const { laid, age } = layFor(place, stand.seed, values);
-    if (agedOn(stand.age, age)) {
+    if (stand.age !== age) {
       ageStars(stand.galaxy, age);
       stand.age = age;
     }

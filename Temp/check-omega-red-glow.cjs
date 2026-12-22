@@ -33,7 +33,7 @@ const PLANTS = {
   'every universe flashes with the first': ['cyclical/sim.ts', 'if (SPARKLE.of !== state.cycle) setBlue(state.cycle);', ''],
   'the far stars never reach the red glow': ['cyclical/structure.ts', 'age / RED_AGE', 'age'],
   'a held galaxy outlives its cycle': ['cyclical/dive.ts', 'if (state.stand && !dotHeld(', 'if (state.stand && false && !dotHeld('],
-  'the blue asks nothing of the gas': ['cyclical/last-blue.ts', 'Math.sqrt(Math.max(gasOf(pair[0], m.start), gasOf(pair[1], m.start)) / LAST_BLUE.full)', '1'],
+  'the blue asks nothing of the gas': ['cyclical/last-blue.ts', 'Math.sqrt(Math.max(gasOf(m.i, m.start), gasOf(m.j, m.start)) / LAST_BLUE.full)', '1'],
   'every hole grows at every step': ['starfieldplus/new-stars.ts', '(giant || a <= 0 || a >= 1 ? a :', '(true ? a :'],
 };
 const names = Object.keys(PLANTS);

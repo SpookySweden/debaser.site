@@ -1,4 +1,4 @@
-import { CYCLICAL_SEED, H, LATTICES, W, foldsAt, hash, type Cycle } from './rails';
+import { CYCLICAL_SEED, H, LATTICES, W, foldsAt, hash, patchAt, patchRailsOf, type Cycle, type HolePlaces } from './rails';
 
 /**
  * CYCLICAL OMEGA's PLACES (DESIGN OMEGA-STRUCTURE, part 4; PORTABLE: pure, seeded, no clock, no browser, the same on every
@@ -52,10 +52,8 @@ export type Places = {
 
 /** The HIGH patch (column, row) a starting place falls in. */
 export function highPatchOf(qx: number, qy: number): [number, number] {
-  const [cols, rows] = PATCHES_HIGH;
-  const c = Math.floor(((((qx / W) % 1) + 1) % 1) * cols);
-  const r = Math.floor(((((qy / H) % 1) + 1) % 1) * rows);
-  return [Math.min(cols - 1, c), Math.min(rows - 1, r)];
+  const patch = patchAt(qx, qy);
+  return [patch % PATCHES_HIGH[0], Math.floor(patch / PATCHES_HIGH[0])];
 }
 
 /** The patch's middle, as a starting place. */
@@ -129,10 +127,7 @@ export function placesOf(cycle: Cycle): Places {
 }
 
 /** The index of the patch a starting place falls in. */
-export function patchIndexOf(qx: number, qy: number): number {
-  const [c, r] = highPatchOf(qx, qy);
-  return r * PATCHES_HIGH[0] + c;
-}
+export const patchIndexOf = patchAt;
 
 /** What a starting place holds: its patch, place, kind, and the cosmos hole it is the seat of (-1: none). */
 export function placeAt(places: Places, qx: number, qy: number): { index: number; place: PlaceId; kind: KindId; seat: number; home: boolean } {
@@ -224,9 +219,13 @@ export function seatHeart(mass: number): Heart {
   return { r: SEAT.least + (SEAT.most - SEAT.least) * Math.max(0, Math.min(1, t)), suns };
 }
 
-/** A seat's cosmos hole's mass at the end of its cycle (what it holds then), in cosmos units. */
-export function seatMass(cycle: Cycle, hole: number): number {
-  return cycle.holes[hole].mass0 + cycle.takes[hole].length * cycle.unit;
+/** For each galaxy a hole takes, the goo it takes with it (the web's 85 / 15). */
+const WITH_GOO = 1 + (LATTICES.high.goo[0] * LATTICES.high.goo[1]) / (LATTICES.high.matter[0] * LATTICES.high.matter[1]);
+/** A seat's cosmos hole's mass at the end of its cycle (what it holds then), in cosmos units: counted in galaxies, not in dots, so its heart is one size at every DETAIL. */
+export function seatMass(cycle: Cycle & HolePlaces, hole: number): number {
+  const lives = patchRailsOf(cycle);
+  const taken = lives.owner.reduce((n, owner) => (owner === hole ? n + 1 : n), 0);
+  return cycle.holes[hole].mass0 + taken * WITH_GOO * lives.unit;
 }
 
 /** A mass in suns, in words, as the hover reads it: `4.0 MILLION SUNS`, `1.2 BILLION SUNS`, `440,000 SUNS`. */
