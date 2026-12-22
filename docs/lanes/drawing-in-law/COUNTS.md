@@ -42,6 +42,11 @@ So the reach rule and the edge each take today's stroke away (today's rails: 7.3
 - **Nothing may be read as the file loads.** The first film showed almost nothing being taken: the law read the map's size while the rails that import it were
   still half made, and every date came out empty. Mended in the law, and the check holds it (claim 10).
 
+## Proved, and not
+
+`npm run verify` passes on this code; `check-omega-drawing-in.cjs` passes with 13 breaks caught (about 10 seconds); a fresh reviewer read it and its one must-fix is mended.
+No file of the site imports the law, so no picture can have changed: `same-sky.cjs` (STARFIELDPLUS) was not run for that reason. Speed was not measured.
+
 ## Cycles 420 to 439
 
 | Cycle | Holes | Taken at the turn (today) | Half inside | First hole joins | 97 in 100 inside | Last | Most in a minute | in half a minute | By the edge | Heaviest at the turn is the heaviest at the end |
