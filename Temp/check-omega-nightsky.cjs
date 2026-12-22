@@ -30,6 +30,7 @@ const PLANTS = [
   ['the law reaching out into the galaxy', 'faraway.ts', '  from: 30,', '  from: 60,'],
   ['the law in one step, not wound', 'faraway.ts', '  return 1 - gearAlong(n - AWAY.whole, rolls);', '  return n < 17 ? 1 : 0;'],
   ['the hole left at its size', 'draw-behind.ts', 'mainSize = (grandRadius(grandHole.r) * heartShare) / holeAway(grandHole, gcam);', 'mainSize = grandRadius(grandHole.r) * heartShare;'],
+  ['an old hole as large as it has grown', 'faraway.ts', ' * grown ** farNow.along', ''],
   ['the hole listed though it is out of sight', 'draw-holes.ts', 'if (holeLight(hole, grandRadius(hole.r) * heartShare, camera) <= 0) continue;', ''],
   ["the hole's middle in the page's colour", 'draw-behind.ts', 'colour, white, black: f.black, light:', 'colour, white, black, light:'],
   ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = along;'],
@@ -149,6 +150,26 @@ claim("the hole from a spiral's stars: seen from the near ones, smaller from eac
   assert.ok(middle < 0.1, `from an ordinary star it is far under a cell (${middle.toFixed(3)})`);
   assert.ok(byOff.filter(([d]) => cells(d) < 0.5).length > byOff.length * 0.75, 'under half a cell from at least three stars in four');
   for (let n = 1; n < byOff.length; n += 1) assert.ok(cells(byOff[n][0]) <= cells(byOff[n - 1][0]), 'never bigger from a star farther off');
+});
+claim("the hole is no larger in an old galaxy's night than in a young one's, and as big as it has grown out in the galaxy", () => {
+  const SKY = X.SIM(L);
+  stand(p, byOff[0][1], 0.05);
+  still(p, 0.05);
+  // How wide its dark is, in degrees of the sky.
+  const wide = (q) => { const c = SKY.galaxyCameraOf(g); return (G.grandRadius(q.r) / B.holeAway(q, c) / Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z)) * (180 / Math.PI) * 2; };
+  const young = { ...hole, born: undefined };
+  const old = { ...young, r: hole.r * 2.5, born: hole.r };
+  assert.ok(Math.abs(wide(old) / wide(young) - 1) < 0.01, `grown to 2.5 times it is no larger in the night sky (${wide(old).toFixed(2)} against ${wide(young).toFixed(2)} degrees)`);
+  assert.ok(wide(young) > 0.2 && wide(young) < 4, `a small thing in the sky (${wide(young).toFixed(2)} degrees)`);
+  const along = A.farNow.along;
+  A.farNow.along = 0;
+  assert.equal(B.holeAway(old, SKY.galaxyCameraOf(g)), 1, 'out in the galaxy it is drawn as big as it has grown');
+  A.farNow.along = along;
+  // (And the sky that ages a hole says what it was born with.)
+  const NS = L.of('starfieldplus/new-stars.ts');
+  const sky = { ...g, sb: { ...g.sb, how: g.sb.how.slice() }, agedDwarf: g.agedDwarf.slice(), holesBorn: [young], holes: [young] };
+  NS.ageStars(sky, 1);
+  assert.ok(sky.holes[0].r > hole.r * 2 && sky.holes[0].born === hole.r, `it has grown (${sky.holes[0].r.toFixed(1)}) and knows its first size (${sky.holes[0].born})`);
 });
 claim('at an ordinary star no hole is drawn or found; at the nearest it is', () => {
   stand(p, byOff[byOff.length >> 1][1], 0.05);

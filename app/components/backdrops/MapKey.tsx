@@ -1,7 +1,9 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
 import { keyRows, type KeyRow } from '../../lib/backdrops/cyclical/map-key';
 import { RAMP } from '../../lib/backdrops/cyclical/sim';
+import { seenInNow, subscribeToSeenIn } from '../../lib/backdrops/seeing/seen-in';
 
 /**
  * A KEY TO THE MARKS (GALAXY MEANING, Luke 12-12): a row of SANDBOX's strip, opened by its `[ KEY ]` key. What the universe
@@ -45,9 +47,10 @@ function Sample({ row }: { row: KeyRow }) {
 }
 
 export default function MapKey() {
+  const seenIn = useSyncExternalStore(subscribeToSeenIn, seenInNow, () => 'natural');
   return (
     <div className="sandbox-scenes" data-sandbox-key-card="" role="group" aria-label="KEY TO THE MARKS">
-      {keyRows(RAMP).map((group) => (
+      {keyRows(RAMP, seenIn === 'natural').map((group) => (
         <div key={group.title} className="sandbox-row">
           <span className="text-ink-bar">{group.title}</span>
           {group.rows.map((row) => (
