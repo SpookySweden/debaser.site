@@ -223,11 +223,7 @@ export function keepLight(hued: number, natural: number): number {
 /** An EYE world's hot middle keeps at least this far (degrees of hue) from its green ring: reds, pinks and oranges, never lime or olive, which read as more ring. */
 export const FROM_RING = 90;
 
-export function huedPaletteOf(w: World | HueWorld, given: Palette, inks: Inks): Uint32Array {
-  // (The page hands no `white` over: the build shortens `#ffffff` to `#fff`, which engine.ts's pixelFromHex does not read, and `dyeOf` takes a
-  // missing dye for black, so sunlit land goes dark. An EYE world gets its white here; every other world stays as it is on the site until
-  // the reader itself is mended, found 2026-12-22.)
-  const palette = w.kind === 'eye' && given.white === undefined ? { ...given, white: pixel(255, 255, 255) } : given;
+export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks): Uint32Array {
   const H = hueOf(w);
   // (paletteOf reads only a world's seed.)
   const a = paletteOf(w as World, palette, inks, LAND_COLOURS.mode);
