@@ -159,7 +159,7 @@ async function open(browser, n, minute) {
       const onScreen = (state) => { const list = []; for (let i = 0; i < cycle.matter.n; i += 1) { if (state.rails.matterIn[i] === 1 || !(B.blueAt(own, i, state.rails.f) > 0.8)) continue; const p = S.dotAt(state, i, env); if (p.x > 3 && p.x < env.w - 3 && p.y > 3 && p.y < env.h - 3) list.push(i); } return list; };
       const was = clockBy;
       const counts = [];
-      for (let minute = 34; minute < 42; minute += 0.2) { clockBy = C.CYCLE_EPOCH + (n + minute / 60) * CYCLE_MS - Date.now(); S.cyclicalEngine.step(probe, VALUES, env); counts.push({ minute, many: onScreen(probe).length }); }
+      for (let minute = 24; minute < 42; minute += 0.2) { clockBy = C.CYCLE_EPOCH + (n + minute / 60) * CYCLE_MS - Date.now(); S.cyclicalEngine.step(probe, VALUES, env); counts.push({ minute, many: onScreen(probe).length }); }
       clockBy = was;
       const moments = [];
       for (const c of counts.sort((a, b) => b.many - a.many)) if (moments.length < 3 && moments.every((m) => Math.abs(m - c.minute) > 0.7)) moments.push(c.minute);
