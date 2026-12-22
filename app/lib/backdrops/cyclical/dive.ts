@@ -577,7 +577,7 @@ export function scaleOf(state: OmegaState): number {
   const visit = galaxy.visit;
   if (visit === null) return 1;
   if (visit.arrive < 1 && state.arrived !== visit.system) return 1;
-  if (visit.planet >= 0) return visit.arrive < 1 ? 2 : 3;
+  if (visit.planet >= 0) return 3;
   return Math.max(visit.zoom, visit.shown) < SYSTEM_TO ? 2 : 1;
 }
 
