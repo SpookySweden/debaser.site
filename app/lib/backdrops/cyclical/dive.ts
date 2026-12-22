@@ -875,6 +875,7 @@ const heartOf = (values: Record<string, unknown>): number => (typeof values.hear
  * depends on the bare patch of desk, `aim`, which it works out only when it is first stepped). `going`: rolled on into it.
  */
 function fromDot(cosmos: CyclicalState, galaxy: StarState, dot: number, values: Values, env: EngineEnv, going: boolean): void {
+  if (galaxy.visit === null) backOnRoad(cosmos, galaxy, dot, values);
   const visit = galaxy.visit;
   if (visit === null) return;
   holdFar(galaxy, values);
@@ -885,6 +886,25 @@ function fromDot(cosmos: CyclicalState, galaxy: StarState, dot: number, values: 
   if (Number.isNaN(galaxy.aim.x)) return;
   const at = dotAt(cosmos, dot, env);
   visit.off = { x: at.x - galaxy.aim.x, y: at.y - galaxy.aim.y };
+}
+
+/**
+ * A galaxy in open flight (no star followed) followed by its middle again, as a dive finds it, so it is laid on its dot like any other: left as it
+ * was, it showed where its own camera had been left (144 cells off and 1.95 times as big in one picture: seed 39 of check-omega-rolls, 2026-12-22).
+ * Nothing is marked found.
+ */
+function backOnRoad(cosmos: CyclicalState, galaxy: StarState, dot: number, values: Values): void {
+  const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
+  const asked = typeof values.systems === 'number' ? values.systems : galaxy.systems.length;
+  const own = sunOf(cosmos.cycle.matter, dot, seed, Math.max(1, Math.min(galaxy.systems.length, Math.round(asked))));
+  const k = galaxy.sb.how[own] === GONE ? galaxy.systems.findIndex((_, n) => galaxy.sb.how[n] !== GONE) : own;
+  if (k < 0) return;
+  const found = galaxy.atlas[k];
+  galaxy.atlas[k] = 1;
+  goTo(galaxy, k, values);
+  galaxy.atlas[k] = found;
+  if (galaxy.visit !== null) galaxy.visit.arrive = 1;
+  fromWeb(galaxy);
 }
 
 /** The galaxy held as far out as the PULL-BACK goes round its sun (the disc of the whole cloud), already there. */
@@ -919,6 +939,8 @@ export function climb(state: OmegaState, values: Values, env: EngineEnv): void {
       root.camTo = camForDot(cosmos, state.dot, Math.max(1, ZOOM.most / Math.max(1, far)), at.x, at.y, env);
       const phase = state.phase ?? null;
       if (phase !== null && env.still !== true && toMiddle(galaxy, gv)) {
+        // (A press begun in it is over: let go on the web, it was a click in the galaxy, and dropped or changed the star it follows.)
+        galaxy.pending = null;
         state.stand = { galaxy, dot: state.dot, seed: state.seed, place: phase.place, age: phase.age, own: values, laid: gv, steps: DIVE.unseen + 1, ready: STAND.ease };
         fromDot(cosmos, galaxy, state.dot, gv, env, false);
       }

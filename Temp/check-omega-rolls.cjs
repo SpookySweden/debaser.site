@@ -20,7 +20,9 @@
  *  11. motion off, down on a world's ground: each roll, turn and drag is there in its one picture, that picture's ground is whole
  *      (drawn again it is the same, made in slices as a browser makes it or not), and one ESC is back in orbit;
  *  12. motion off, one flick from far out goes into the galaxy the same rolls one at a time go into;
- *  13. a roll out undoes a roll in, past a heart too.
+ *  13. a roll out undoes a roll in, past a heart too;
+ *  14. a galaxy left in open flight and come back to is where the web drew it, and a click begun in a galaxy ends with it: let go on the web
+ *      it does nothing (MARK AND GO, 2026-12-22: seed 39, 144 cells and 1.95 times in one picture).
  *
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/knobs.ts app/lib/backdrops/wheel.ts app/lib/backdrops/engine.ts --outDir Temp/omega-rolls-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
@@ -49,8 +51,7 @@ S.AUTO.on = false;
 
 const SEEDS = Number(process.env.OMEGA_ROLLS_SEEDS || 9);
 const FROM = Number(process.env.OMEGA_ROLLS_FROM || 0);
-// KNOWN, not in the nine seeds of a plain run: seed 39 (OMEGA_ROLLS_FROM=38 OMEGA_ROLLS_SEEDS=1) leaps going in, x1.95 and 144 cells in one picture. fromDot (dive.ts) returns at once
-// when no star is picked, so a galaxy left in open flight and come back to is not laid on its dot. Old, and MARK AND GO has it to mend (2026-12-22); no limit is widened for it.
+// (Seed 39, OMEGA_ROLLS_FROM=38 OMEGA_ROLLS_SEEDS=1, leapt going in, x1.95 and 144 cells in one picture, till 2026-12-22: rule 14 holds it now in a plain run.)
 const ACTS = 90;
 const engine = O.omegaEngine;
 const drawn = { web: 0, galaxy: 0 };
@@ -585,6 +586,43 @@ for (let k = 0; k < 24; k += 1) {
   if (all.state.rung !== one.state.rung || all.state.dot !== one.state.dot) bad('12. motion off, one flick went into another galaxy than its rolls do', `at ${px}, ${py}, ${n} rolls: ${all.state.rung} ${all.state.dot}, not ${one.state.dot}`);
 }
 
+/* ---- 14: a galaxy come back to, its star let go of while it was on the web */
+for (const dot of others(0.3, ['spiral', 'giant', 'dwarf'], 4)) for (const how of ['a press held on the way out', 'open flight']) {
+  const go = journey(0.3);
+  const { env, state } = go;
+  if (!enter(go, dot, 5)) continue;
+  for (let n = 0; n < 40; n += 1) go.step();
+  go.point(60, 40); // (Nothing under it but sky.)
+  if (how === 'a press held on the way out') {
+    env.pointer.down = true;
+    engine.press(state, 60, 40, go.v, env, false);
+  }
+  const galaxy = state.galaxy;
+  for (let n = 0; n < 60 && state.rung === 'galaxy'; n += 1) {
+    if (n % 3 === 0) go.act('wheel-out');
+    go.step();
+  }
+  if (state.rung !== 'cosmos' || state.stand?.galaxy !== galaxy) continue;
+  go.step();
+  if (how !== 'open flight' && galaxy.visit === null) bad('14. a click begun in a galaxy went on after it was left', `galaxy ${dot}`);
+  env.pointer.down = false;
+  if (how === 'open flight') require(path.join(OUT, 'starfieldplus/flights.js')).leaveVisit(galaxy);
+  for (let n = 0; n < 6; n += 1) go.step();
+  let was = null;
+  for (let n = 0; n < 300 && state.rung !== 'galaxy'; n += 1) {
+    const p = S.dotAt(state.cosmos, dot, env);
+    go.point(p.x, p.y);
+    if (n % 5 === 0) go.act('wheel-in');
+    was = { d: go.depth(), at: p };
+    go.step();
+  }
+  if (state.rung !== 'galaxy' || state.galaxy !== galaxy) continue;
+  told.back = (told.back ?? 0) + 1;
+  const at = R.middleCell(galaxy);
+  const [leap, by] = [Math.hypot(at.x - was.at.x, at.y - was.at.y), go.depth() / was.d];
+  if (leap > 2.7 || Math.abs(Math.log(by)) > 0.45) bad('14. a galaxy come back to was not where the web drew it', `galaxy ${dot}, ${how}: ${leap.toFixed(0)} cells off, ${by.toFixed(2)} times as near`);
+}
+
 {
   // 7. The wheel (app/lib/backdrops/wheel.ts).
   const { makeRoller } = require(path.join(OUT, 'wheel.js'));
@@ -605,11 +643,11 @@ for (let k = 0; k < 24; k += 1) {
   for (const line of wrong) problems.set(`7. the wheel: ${line}`, { n: 1, first: '' });
 }
 
-console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${stands} with a galaxy from its own sky, ${rests} rests), out from ${[...outOf].join(', ')}; ${told.past} times past a heart to a star beyond it, ${told.flung} flung out, ${told.stills} still pictures, ${told.grounds} grounds stood on, ${told.flicks} flicks, ${told.mirrored} rolls undone (${told.beyond} with the heart nearer)`);
+console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${stands} with a galaxy from its own sky, ${rests} rests), out from ${[...outOf].join(', ')}; ${told.past} times past a heart to a star beyond it, ${told.flung} flung out, ${told.stills} still pictures, ${told.grounds} grounds stood on, ${told.flicks} flicks, ${told.mirrored} rolls undone (${told.beyond} with the heart nearer), ${told.back ?? 0} galaxies come back to`);
 for (const [what, { n, first }] of [...problems].sort()) console.error(`FAIL ${what}: ${n} frames. The first: ${first}`);
-if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || stands < 10 || rests < 3 || told.past < 5 || told.flung < 6 || told.stills < 100 || told.grounds < 2 || told.flicks < 8 || told.mirrored < 20 || told.beyond < 3) {
+if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || stands < 10 || rests < 3 || told.past < 5 || told.flung < 6 || told.stills < 100 || told.grounds < 2 || told.flicks < 8 || told.mirrored < 20 || told.beyond < 3 || !(told.back >= 4)) {
   console.error('too little of it was tried to say anything');
   process.exit(1);
 }
-console.log(problems.size === 0 ? '13/13 checks passed' : `${problems.size} kinds of frame broken`);
+console.log(problems.size === 0 ? '14/14 checks passed' : `${problems.size} kinds of frame broken`);
 process.exit(problems.size === 0 ? 0 : 1);
