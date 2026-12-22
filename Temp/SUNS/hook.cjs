@@ -13,6 +13,8 @@ const HOOK = [
   ['starfieldplus/new-stars.ts',
     "import { DWARF, WHOLE, newSandbox } from './powers';", "import { DWARF, WHOLE, newSandbox } from './powers';\nimport { SUNS_LIVE } from './sun-now';",
     'const count = Math.min(state.systems.length, MOST_SYSTEMS);\n  for (let k = 0; k < count; k += 1) {\n    const dwarf', 'const count = SUNS_LIVE.on && state.features.omega === true ? 0 : Math.min(state.systems.length, MOST_SYSTEMS);\n  for (let k = 0; k < count; k += 1) {\n    const dwarf'],
+  // 2b. Who is at a sun when the book blows it up stays there, and sees it (one destroyed by a hand lets go, as it always did).
+  ['starfieldplus/step.ts', 'if (state.visit !== null && sb.how[state.visit.system] === GONE) leaveVisit(state);', 'if (state.visit !== null && sb.how[state.visit.system] === GONE && state.agedDwarf[state.visit.system] !== 1) leaveVisit(state);'],
   // 3. How many suns there are is the book's: the phase layer leaves SYSTEMS alone.
   ['cyclical/phase-layer.ts', '    values[key] = laid(key, o + (up - o) * lift + (ash - o) * fall);', '    values[key] = key === KEY_SYSTEMS ? o : laid(key, o + (up - o) * lift + (ash - o) * fall);'],
   // 4. The suns themselves: a dark clump till they are born; their heat and size as they are now; an ember that keeps its worlds; none where one blew up.

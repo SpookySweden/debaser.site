@@ -40,7 +40,8 @@ function planOf(book, stars) {
   const hour = { title: 'A PIECE OF A GALAXY, AN HOUR', sun: stars.patch, secs: 17, pitch: -0.95, minutes: [[0, m(book.from) - 0.1], [11, 31], [17, Math.min(46, m(book.until) - 1)]], near: [[0, 'units 1000']], wide: true };
   return [
     { title: `BORN WITH ${mass(a)} SUNS`, sun: a, secs: 15, minutes: [[0, ab - 0.12], [1.5, ab + 0.1], [4, ad - 1.0], [8.5, ad - 0.04], [10.3, ad + 0.3], [12.4, ad + 0.75], [15, ad + 1.35]], near: [[0, 0.62], [10, 0.62], [12.4, 'units 74'], [15, 'units 84']] },
-    { title: `BORN WITH ${mass(b)} SUNS`, sun: b, secs: 10, minutes: [[0, bb - 0.12], [1.5, bb + 0.1], [3.5, bd - 1.0], [7.2, bd - 0.05], [8.5, bd + 0.08], [10, bd + 0.3]], near: [[0, 0.62], [10, 0.62]] },
+    { title: `BORN WITH ${mass(b)} SUNS`, sun: b, secs: 11, crowd: 0, // (Both sides without the system's belt of dust: what lies inside the swollen sun is not swept up yet, and shows black on it.)
+      minutes: [[0, bb - 0.12], [1.5, bb + 0.1], [3.5, bd - 1.0], [7.2, bd - 0.05], [7.9, bd], [9.1, bd + 0.09], [11, bd + 0.3]], near: [[0, 0.62], [11, 0.62]] },
     hour,
     // (Other ways to stand, for the looks alone.)
     ...(LOOKS ? [{ ...hour, near: [[0, 'units 500']] }, { ...hour, near: [[0, 'units 1200']] }] : []),
@@ -53,7 +54,7 @@ function scene(K, of, p, w, h) {
   const { OMEGA_DEFAULT } = K.at('cyclical/looks');
   const St = K.at('starfieldplus/sim');
   const W = K.at('starfieldplus/whereabouts');
-  const values = { ...OMEGA_DEFAULT, minutes: CYCLE, detail: 'high', cell: PX, pointer: 'ignore', moments: 0, spin: 0, drift: 0, flybys: 0 };
+  const values = { ...OMEGA_DEFAULT, minutes: CYCLE, detail: 'high', cell: PX, pointer: 'ignore', moments: 0, spin: 0, drift: 0, flybys: 0, ...(p.crowd === undefined ? {} : { crowd: p.crowd }) };
   const moment = (minute) => C.CYCLE_EPOCH + (N + minute / 60) * CYCLE * 60_000;
   let now = moment(p.minutes[0][1]);
   let seed = 7;
