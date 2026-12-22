@@ -144,6 +144,14 @@ assert.ok(shown(C.CYCLE_EPOCH + 24 * 60 * 60_000 + Math.round(0.33 * 120 * 60_00
     const then = C.CYCLE_EPOCH + f * 60 * 60_000;
     assert.ok(Math.abs(S.cosmosRate(S.SHARED, then, 60) - (K.rateAt(f) * YEAR) / 3600) <= 1e-6 * K.rateAt(f) * YEAR, `at ${f} a second is worth what the slow clock runs`);
   }
+  // Where the universe has no years to run (POINT B), none pass at any pace; and once WATCH THE CYCLE is over the clock is at x1.
+  const inB = C.CYCLE_EPOCH + 0.88 * 60 * 60_000;
+  assert.equal(S.cosmosRate(S.setPace(S.openSlow(S.SHARED, inB, 60), inB, 1e6 * YEAR, 60), inB + 5_000, 60), 0, 'a clock of your own at 1 MYR/S through POINT B: nothing passes');
+  const watch = S.watchCycle(S.SHARED, real, 60);
+  const over = real + 70_000;
+  const then = S.simNow(watch, over);
+  assert.ok(!S.watching(watch, over), 'WATCH THE CYCLE is over');
+  assert.ok(Math.abs(S.cosmosRate(watch, over, 60) / S.livePace(then, 60) - 1) < 1e-9, `and a second is worth x1 there (${S.cosmosRate(watch, over, 60) / S.livePace(then, 60)} times)`);
   assert.match(/\.time-scale \{[^}]*\}/.exec(css)?.[0] ?? '', /opacity: 0\.6;/, 'the scale is dimmed (the bar ink at 0.6 on the black field)');
 }
 world.values = { readout: 'on' };

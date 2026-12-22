@@ -289,10 +289,11 @@ const fold = (v: number, span: number): number => v - span * Math.floor(v / span
 
 /**
  * The cosmos's rate at real time `real`, in sim seconds a real second, for the time-scale line (`../shared/time-scale.ts`): the
- * true pace of the moment shown, the strip's own (`askedPace`). Until 2026-12-22 it was the whole cycle's average.
+ * true pace of the moment shown. Until 2026-12-22 it was the whole cycle's average.
  */
 export function cosmosRate(clock: SimClock, real: number, minutes: number): number {
-  return askedPace(clock, real, minutes);
+  // Where no years pass (POINT B, and until THE MAP), none do at any pace.
+  return livePace(simNow(clock, real), minutes) === 0 ? 0 : askedPace(clock, real, minutes);
 }
 
 /** The words of a speed on the ladder (or of one between, by the nearest below). */
@@ -329,7 +330,8 @@ export function paceWords(pace: number): string {
 export function askedPace(clock: SimClock, real: number, minutes: number): number {
   if (clock.own && clock.paused) return 0;
   if (clock.own && clock.pace > 0) return clock.pace;
-  return livePace(simNow(clock, real), minutes) * (clock.own ? clock.speed : 1);
+  // (`speedNow`: x1 once WATCH THE CYCLE is over.)
+  return livePace(simNow(clock, real), minutes) * speedNow(clock, real);
 }
 
 /** A span of world time in words, to a tenth (`40 MINUTES`, `3.2 DAYS`, `1.4 BILLION YEARS`). */
