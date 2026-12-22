@@ -220,6 +220,8 @@ if (!fs.existsSync(path.join(TODAY, 'cyclical', 'darkmatter.js'))) {
   fs.rmSync(lib, { recursive: true, force: true });
   fs.cpSync(path.join(__dirname, '..', 'app', 'lib'), lib, { recursive: true });
   fs.copyFileSync(path.join(__dirname, 'fixtures', 'darkmatter-today-8300559c.ts'), path.join(lib, 'backdrops', 'cyclical', 'darkmatter.ts'));
+  // (A name `sim.ts` asks this file for since 2026-12-22, for the far galaxies bent round the web: there are none before the first suns.)
+  fs.appendFileSync(path.join(lib, 'backdrops', 'cyclical', 'darkmatter.ts'), '\nexport const behindLight = (): number => 0;\n');
   const r = spawnSync(process.execPath, [TSC, path.join(lib, 'backdrops/cyclical/sim.ts'), path.join(lib, 'backdrops/cyclical/def.ts'), '--outDir', TODAY, '--rootDir', lib, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'], { encoding: 'utf8' });
   fs.rmSync(lib, { recursive: true, force: true });
   assert.ok(fs.existsSync(path.join(TODAY, 'backdrops', 'cyclical', 'darkmatter.js')), `today's compile made nothing: ${(r.stdout || '') + (r.stderr || '')}`.slice(0, 600));
