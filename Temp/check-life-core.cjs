@@ -54,6 +54,7 @@ const PLANTS = {
   'grown-founders': ['data/population.json', '"children": [0, 14]', '"children": [18, 30]'],
   'same-name': ['core/sim/Population.js', '!this.counts.has(n) && ', ''],
   'baby-thinks': ['core/sim/ages.js', 'choose: 5', 'choose: 0'],
+  'toddler-strays': ['core/world/Npc.js', 'const BESIDE = 16;', 'const BESIDE = 400;'],
   'baby-left-behind': ['core/sim/Raising.js', 'child.place(by.x, by.y);', ';'],
   'baby-forages': ['village.js', 'n.fedByHand = (0, ages_1.isSmall)(npc);', ''],
   'child-resents': ['core/world/Npc.js', '(0, ages_1.holds)(this, value,', '(0, ages_1.holds)(this, Math.abs(value),'],
@@ -73,7 +74,8 @@ const PLANTS = {
   'always-the-worst': ['core/sim/reasons.js', 'petty >= ', 'petty >= 9 + '],
   'always-the-smallest': ['core/sim/reasons.js', 'petty >= ', 'petty >= -9 + '],
   'one-reason-told': ['tell.js', ' What weighed most was that ${weighed}.', ''],
-  'gossip-tells-the-worst': ['core/sim/Social.js', '(worth < 0 && ', '(false && '],
+  'gossip-tells-the-worst': ['core/sim/Social.js', 'worth < 0 && about', 'false && about'],
+  'dropped-at-five': ['core/sim/Raising.js', "can)(child, 'fend')", "can)(child, 'choose')"],
   'band-with-the-dead': ['village.js', 'this.hardTimes.forget(npc);', ''],
   'made-up-moment': ['tell.js', "this.plates.push({ day, to, by: who, fed: false });", "this.plates.push({ day, to, by: who, fed: false }); this.add('refused', to, who, 'made up');"],
   'made-up-day': ['tell.js', 'goal: e.goal, reason: e.reason', "goal: 'repay', reason: 'NOBODY GAVE ME BERRIES'"],
@@ -300,7 +302,7 @@ const couple = (village) => {
     baby.pouch.add('berries');
     village.step(10);
     assert.deepEqual([baby.x, baby.y], [a.x, a.y], 'a baby is wherever its carer is');
-    if (!toddler.asleep && !a.asleep) assert.ok(Math.hypot(toddler.x - toddler.carer.x, toddler.y - toddler.carer.y) < 800, 'a small child is near whoever raises it');
+    if (!toddler.asleep && !a.asleep) assert.ok(Math.hypot(toddler.x - toddler.carer.x, toddler.y - toddler.carer.y) <= 64, 'a small child is near whoever raises it');
     asleep += toddler.asleep ? 1 : 0;
     for (const c of [baby, toddler]) {
       assert.ok(village.everyone.includes(c), `${c.data.name} is kept alive by whoever has it`);
@@ -328,11 +330,19 @@ const couple = (village) => {
   let fed = false;
   for (let i = 0; i < 60 && !fed; i += 1) {
     a.life.change(a.life.max);
+    if (!a.pouch.hasFood) a.pouch.add('berries');
     baby.life.change(Math.round(baby.life.max * 0.4) - baby.life.value);
     village.step(10);
     fed = events.slice(all.length).map((e) => JSON.parse(e)).some((e) => e.type === 'goal-added' && e.goal === 'feed' && e.actor === a.id && ids.includes(e.target));
   }
   assert.ok(fed, 'its carer sets out to feed it when it is hungry');
+  // Whoever raised it still feeds it when it's seven, kin or not.
+  const kin = toddler.parents;
+  toddler.parents = [];
+  aged(village, toddler, 7);
+  village.step(1);
+  assert.ok(village.population.youngOf(toddler.carer ?? a).includes(toddler), 'nobody drops a child at five');
+  toddler.parents = kin;
   // Older ones, bit by bit.
   const { can } = require(path.join(OUT, 'core/sim/ages.js'));
   const steps = { 0: '', 3: 'walk talk', 8: 'walk talk choose resent steal forage', 14: 'walk talk choose resent steal forage band leave', 20: 'walk talk choose resent steal forage band leave love' };
@@ -482,6 +492,13 @@ const couple = (village) => {
     assert.match(e?.detail.story ?? '', story, 'what goes round is the reason they give');
     assert.ok(ear.impressionOf(thief) < 0, 'and it is believed');
   }
+  // One whose reason can't be told (they never got on) keeps the theft to itself.
+  proud.memories.forget(thief);
+  proud.memories.add(thief, 'chats', -1, village.clock.elapsed);
+  proud.memories.add(thief, 'stoleFromMe', -6, village.clock.elapsed);
+  ear.memories.forget(thief);
+  assert.equal(village.social.grudge(proud, thief).said, 'chats');
+  assert.equal(village.social.gossip(proud, ear), false, 'gossip never gives away a reason nobody was given');
   console.log('reasons: the proud give the smallest, the loyal the worst; the year prints both, and gossip carries the one given');
 }
 
@@ -520,6 +537,18 @@ console.log('they live: all eat, none dies in ten days, and a hungry neighbour i
   const [first, second, third] = village.everyone.filter((n) => n.years >= 18);
   // (Two who may have a child: grown, no kin, neither with one lately.)
   for (const n of [second, third]) Object.assign(n, { parents: [], lastBirth: null, birth: village.clock.now - 30 * YEAR });
+  // (A theft, with nothing left to pick: one starving who doesn't hold with sharing, one with food beside them.)
+  const bearing = village.foodSpots.filter((s) => village.hasFood(s));
+  for (const s of bearing) village.setFood(s, false);
+  second.values = { LIFE: 0, SHARING: -80, LOYALTY: -80, STRENGTH: 0 };
+  for (let i = 0; i < 1440 && !teller.moments.some((m) => m.kind === 'theft'); i += 1) {
+    for (const n of village.everyone) if (n !== second) n.life.change(n.life.max - n.life.value);
+    second.life.change(Math.round(second.life.max * 0.2) - second.life.value);
+    while (second.pouch.takeFood());
+    third.pouch.add('berries');
+    village.step(1);
+  }
+  for (const s of bearing) village.setFood(s, true);
   first.band = second.band = first.id;
   village.population.starved(first);
   assert.equal(second.band, null, 'nobody stays in a band with the dead');

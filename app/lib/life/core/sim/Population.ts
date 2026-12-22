@@ -432,7 +432,7 @@ export class Population {
     const grown = people.filter((n) => this.mayLove(n, n));
     // (its own partner, or, with none here, anybody: whoever may have a child now, by the same rules as ever)
     const withWhom = (n: Npc) => (n.partner && people.includes(n.partner) ? [n.partner] : grown.filter((o) => !o.partner || !people.includes(o.partner))).find((o) => o !== n && this.mayBear(n, o));
-    const a = grown.find((n) => n.partner && withWhom(n)) ?? grown.find(withWhom);
+    const a = grown.find((n) => n.partner && this.mayCarry(n) && withWhom(n)) ?? grown.find((n) => this.mayCarry(n) && withWhom(n));
     const b = a && withWhom(a);
     if (!a || !b) return false;
     const ev = this.causes?.event('couple', a.id, 'HAVE A CHILD', { target: b.id, detail: { catchUp: true } }) ?? null;
@@ -448,6 +448,7 @@ export class Population {
   // Null = they may not have one now (mayBear).
   devChild(a: Npc, b: Npc): Npc | null {
     if (!this.mayBear(a, b)) return null;
+    if (!this.mayCarry(a)) [a, b] = [b, a]; // (it's born to the one who could have carried it)
     const ev = this.causes?.event('couple', a.id, 'HAVE A CHILD', { target: b.id, detail: { dev: true } }) ?? null;
     const child = this.place(a, this.childData(a, b, a, b), this.give([[a, 1 / 3], [b, 1 / 3]]), [a.data.name, b.data.name], ev, [a.id, b.id]);
     if (!child) return null;

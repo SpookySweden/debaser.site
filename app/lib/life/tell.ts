@@ -118,7 +118,7 @@ export class Teller {
   private readonly goals = new Map<string, MindEvent>(); // each one's latest goal of each kind: `id kind`
   private readonly errands = new Map<string, Errand[]>();
   private readonly events = new Map<number, { day: number; type: string }>();
-  private asking: { by: string; of: string; day: number; time: string } | null = null; // the last time somebody asked for their dead too
+  private asking: { by: string; of: string; day: number; time: string; said: Moment } | null = null; // the last time somebody asked for their dead too
   private readonly told = new Set<string>();
   private readonly deaths = new Map<string, number>(); // who went on which day
   private readonly widowed = new Map<Npc, Npc>(); // whose partner went, and who that was
@@ -202,7 +202,7 @@ export class Teller {
     const d = npc.dead.find((o) => o.id === id);
     if (!d) return '';
     const [x, y] = [nice(npc.data.name), nice(d.name)];
-    const what = { partner: `${y} had been ${x}'s partner`, child: `${y} had been ${x}'s child`, parent: `${y} had raised ${x}`, friend: '' }[d.tie];
+    const what = { partner: `${y} had been ${x}'s partner`, child: `${y} had been ${x}'s child`, parent: `${y} had been ${x}'s parent`, friend: '' }[d.tie];
     const why = d.why.filter((r) => r.kind !== 'parent' && r.kind !== 'child').map((r) => this.memory(r.kind, x, y, 1, r.count)).filter(Boolean).slice(0, 2);
     const loyal = this.village.social.valuesOf(npc).LOYALTY;
     return ` ${list(folded([what, ...why].filter(Boolean)))}. ${x} ${this.holds('LOYALTY', loyal)} (${signed(loyal)}).`;
@@ -240,7 +240,8 @@ export class Teller {
       if (this.told.has(key)) return;
       this.told.add(key);
       this.add('dead', who, dead, `${this.aged(npc)} asked ${this.aged(other)} for food, and asked for ${dead} too. ${dead} had been dead ${this.daysDead(e)}.`);
-      this.asking = { by: e.actor, of: e.target ?? '', day, time };
+      const said = this.moments.filter((m) => m.kind === 'dead').pop()!;
+      this.asking = { by: e.actor, of: e.target ?? '', day, time, said };
     } else if (e.type === 'let-go' && npc) {
       const visits = Number(e.detail?.visits ?? 0);
       const dead = this.names.get(e.target ?? '') ?? '';
@@ -261,7 +262,7 @@ export class Teller {
       // (Said already how it was asked: the answer goes with it.)
       const q = this.asking;
       if (q?.by === e.target && q?.of === e.actor && q?.day === day && q?.time === time) {
-        this.moments[this.moments.length - 1].text += ` ${who} said no.`;
+        q.said.text += ` ${who} said no.`;
         this.counts.refused = (this.counts.refused ?? 0) + 1;
         this.asking = null;
         return;
@@ -284,7 +285,7 @@ export class Teller {
       const [a, b] = npc.parents.map(nice);
       const from = e.causedBy === null ? undefined : this.events.get(e.causedBy);
       const cares = npc.parents.map((p) => this.byName.get(p)).filter((p): p is Npc => !!p && this.village.everyone.includes(p));
-      this.add('born', who, a, `${who} was born to ${a} and ${b}${from?.type === 'expecting' ? `, expected since ${this.date(from.day)}` : ''}. The village is ${number(this.village.everyone.length)} now.${npc.parents.filter((p) => !cares.some((n) => n.data.name === p)).map((p) => ` ${nice(p)} hadn't lived to see it.`).join('')}${cares.length === 2 ? ` ${a}'s heart was ${this.heart(cares[0])} full that day and ${b}'s ${this.heart(cares[1])}.` : ''}`);
+      this.add('born', who, a, `${who} was born to ${a} and ${b}${from?.type === 'expecting' ? `, expected since ${this.date(from.day)}` : ''}. The village is ${number(this.village.everyone.length)} now.${npc.parents.filter((p) => !cares.some((n) => n.data.name === p)).map((p) => ` ${nice(p)} was gone by then.`).join('')}${cares.length === 2 ? ` ${a}'s heart was ${this.heart(cares[0])} full that day and ${b}'s ${this.heart(cares[1])}.` : ''}`);
     } else if (e.type === 'arrived' && npc) this.add('arrived', who, '', `A stranger came in off the open ground: ${who}, aged ${this.age(npc)}. There was food enough for one more.`);
     else if (e.type === 'band' && npc && other) this.add('band', who, to, `${who} and ${to} agreed to share whatever they found. ${who}'s heart was ${this.heart(npc)} full, ${to}'s ${this.heart(other)}.`);
     else if (e.type === 'moved' && this.village.sites.length > 2) this.add('moved', who, '', `${who} went to live at ${this.village.sites.filter((s) => s.id === e.detail?.to).map((s) => nice(s.name))[0] ?? 'another village'}.`);
@@ -364,7 +365,7 @@ export class Teller {
       const asleep = / IS ASLEEP/.test(goal?.reason ?? '');
       const why = `${need ? ` ${x} was ${need}% desperate` : ''}${guilt ? `, felt a guilt of ${guilt} out of 1 about it` : ''}${need ? `, and went ahead.` : ''}`;
       this.beforeHate(y, x);
-      this.add('theft', x, y, `${this.aged(a)} stole ${item === 'apple' ? 'an apple' : item} from ${this.aged(b)}${b.carer === a || b.parents.includes(a.data.name) ? ', their own child' : ''}${asleep ? `, while ${y} slept` : ''}.${why} ${seen ? `Seen by ${list(seen.split(/, | AND /).map(nice))}.` : 'Nobody saw.'}`, b.carer === a || b.parents.includes(a.data.name));
+      this.add('theft', x, y, `${this.aged(a)} stole ${item === 'apple' ? 'an apple' : item} from ${this.aged(b)}${b.parents.includes(a.data.name) ? ', their own child' : b.carer === a ? `, whom ${x} was raising` : ''}${asleep ? `, while ${y} slept` : ''}.${why} ${seen ? `Seen by ${list(seen.split(/, | AND /).map(nice))}.` : 'Nobody saw.'}`, b.carer === a || b.parents.includes(a.data.name));
     }
   }
 

@@ -21,6 +21,7 @@ const FROM = {
   band: 12,
   care: 12, // picks up a child nobody carries
   leave: 12, // sets off to live elsewhere
+  fend: 13, // is nobody's to feed any more
   love: 18, // and have a child
 } as const;
 export type Ability = keyof typeof FROM;

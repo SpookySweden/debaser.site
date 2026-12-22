@@ -3,7 +3,7 @@ import { Life } from '../life/Life';
 import { LifeConfig } from '../life/lifeMath';
 import type { Pouch } from '../sim/Pouch';
 import { Memories, MindsData, YOU } from '../sim/Memories';
-import { holds } from '../sim/ages';
+import { holds, isSmall } from '../sim/ages';
 import type { Dead } from '../sim/Mourning';
 import type { Values } from '../sim/Values';
 import type { SkillRecord } from '../sim/Skills';
@@ -107,7 +107,8 @@ export class Npc implements Drawn {
   // Its age in whole years, as of this minute (kept by Population from `birth`; null = a grown-up of unknown age): what it
   // can do goes by it (src/sim/ages.ts).
   years: number | null = null;
-  // Under five: who raises it (Raising.ts), which is who carries it while it's a baby. null = nobody has it.
+  // Under 13: who raises it (Raising.ts), who carries it while it's a baby and has it beside them until it's five. null =
+  // nobody has it.
   carer: Npc | null = null;
   dead: Dead[] = []; // the dead it is still bound to (Mourning.ts)
   lastBirth: number | null = null; // when it last had a child (on the world's calendar), whoever carried it
@@ -328,12 +329,12 @@ export class Npc implements Drawn {
 
   // How far it wanders either way: a small child stays beside whoever raises it.
   private get wanders(): number {
-    return this.carer ? BESIDE : this.data.wander;
+    return this.carer && isSmall(this) ? BESIDE : this.data.wander;
   }
 
   // How far up and down it wanders: over the field's depth if it lives on the field, else around its home.
   private wanderDepth(): { top: number; bottom: number } {
-    if (this.carer) return { top: this.carer.y - BESIDE, bottom: this.carer.y + BESIDE };
+    if (this.carer && isSmall(this)) return { top: this.carer.y - BESIDE, bottom: this.carer.y + BESIDE };
     const { top, bottom } = this.world.walkArea;
     const y = this.data.y;
     return y >= top && y <= bottom ? { top, bottom } : { top: y - this.data.wander, bottom: y + this.data.wander };
@@ -342,7 +343,7 @@ export class Npc implements Drawn {
   // The x it wanders about: its home's, or the one it loves' while they live nearby (one who has gone to live far away
   // isn't wandered after).
   private get wandersFrom(): number {
-    if (this.carer) return this.carer.x;
+    if (this.carer && isSmall(this)) return this.carer.x;
     return this.partner && Math.abs(this.partner.x - this.data.x) <= PARTNER_NEAR ? this.partner.x : this.data.x;
   }
 

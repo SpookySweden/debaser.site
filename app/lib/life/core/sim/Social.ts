@@ -442,8 +442,11 @@ export class Social extends Emitter {
     const found = teller.memories.tellable(now, now - g.recentMs, g.minTell, (about) => about === listener || (about !== YOU && !here.includes(about)));
     if (!found) return false;
     const { about, worth } = found;
-    // (Against somebody, what's passed on is the reason it gives, told with all the weight of the one it feels: reasons.ts.)
-    const m = (worth < 0 && given(teller.memories.grievances(about, now, now - g.recentMs), (x) => x.worth, this.petty(teller))?.said.memory) || found.memory;
+    // (Against somebody, what's passed on is the reason it gives, told with all the weight of what it feels: reasons.ts. When
+    // that's nothing one can tell, like never having got on, it keeps the rest to itself.)
+    const why = worth < 0 && about !== YOU ? this.grudge(teller, about)?.said : null;
+    const m = why ? teller.memories.grievances(about, now, now - g.recentMs).filter((x) => x.kind === why).sort((a, b) => b.at - a.at)[0] : found.memory;
+    if (!m) return false;
     const k = this.minds.kinds[m.kind];
     const story = m.from && m.story ? m.story : fillLabel(k.told ?? k.label, m, teller.data.name);
     if (listener.memories.heard(about, teller.data.name, story)) return false; // nothing new to them

@@ -31,7 +31,11 @@ export class Raising {
   ) {
     // (Heard before anybody forgets the one who has gone: what they thought of them counts.)
     main.worldEvents.on('npc-removed', (gone: Npc, left: boolean) => {
-      for (const child of this.small) if (child.carer === gone) this.findCarer(child, gone, left);
+      for (const child of main.everyone) {
+        if (child.carer !== gone) continue;
+        child.carer = null;
+        if (isSmall(child)) this.findCarer(child, gone, left);
+      }
     });
   }
 
@@ -40,17 +44,13 @@ export class Raising {
     for (const tell of this.untold.splice(0)) tell(death);
   }
 
-  private get small(): Npc[] {
-    return this.main.everyone.filter(isSmall);
-  }
-
   // Call every step, once everybody has walked.
   update(): void {
     const ask = this.clock.elapsed >= this.nextAsk;
     if (ask) this.nextAsk = this.clock.elapsed + HOUR_MS;
     for (const child of this.main.everyone) {
       if (!isSmall(child)) {
-        child.carer = null; // old enough to go its own way
+        if (can(child, 'fend')) child.carer = null; // (till then whoever raised it still feeds it: Population.youngOf)
         continue;
       }
       if (!child.carer && ask) this.findCarer(child, null, false);
