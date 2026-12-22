@@ -10,6 +10,7 @@ Nothing is rolled but the name. The planet's weather is a 16 x 32 grid stepped t
   that is storm. Still the winds, or dry the air, and there is none at the next step (check-starfield-storms holds both).
 - **Where:** on cooler worlds on the sunny side, over ground up to twice as warm as the planet's middling; round a hot sun on the
   night side, where the winds from the day side meet (39 worlds measured).
+- **EYE worlds** (one face to their sun): over the living ring at the twilight, where their storm cloud is drawn.
 - **Moves:** it keeps its place under the sun (about 0.02 radians a second against it) while the ground turns beneath (0.14), so
   over the land it goes at the planet's day. It is not blown along by the wind.
 - **Grows and shrinks:** its ring follows how much ground its strong cells cover, and its lightning its strength.
@@ -31,7 +32,7 @@ Nothing is rolled but the name. The planet's weather is a 16 x 32 grid stepped t
 |---|---|
 | `state.ts` | `StarState.storms`; `airClock` (lightning, thunder, and the air's meteors and trails: OMEGA's go with TIME and BACKWARDS); `skyNow` (what a ride reads) |
 | `new-stars.ts` | `storms: makeStorms()` |
-| `step.ts` `stepStars` | `heldClock` at TIME's pace; `stepStorms` right after `stepWeather` |
+| `step.ts` `stepStars` | `heldClock` at TIME's pace, or SANDBOX's slow one (so `cyclical/dive.ts` `paceGalaxy` no longer holds it itself); `stepStorms` right after `stepWeather` |
 | `keys.ts` `actOn` | `stormAct`, before TERRAIN's keys, or ESC climbs as well |
 | `step-visit.ts` `visitStep` | `rideOrbit`, after the idle turn, before `visit.arrive` |
 | `step-ground.ts` `terrainStep` | `rideGround`, before `keepOver` and `cameraStep` |
@@ -61,7 +62,15 @@ what `DockWindow.tsx` gives way to (a dialogue, an open list, a field with words
   `Temp/weather/place.cjs` with the sky's own code, so it is the same storm every run. Pictures: `docs/lanes/storms/`.
 - `node Temp/weather/time.cjs <old> <new> <old again>`: the cost, in turns. On the cloud machine (4 cores, not Luke's laptop), a
   picture at his 600 x 323, new less old, with old less old beside it (ms):
-  TIMING
+  | | new - old | old - old |
+  |---|---|---|
+  | gas world, followed, up to 3 names | -0.05 | 0.14 |
+  | gas world, riding | 0.27 | 0.08 |
+  | rocky world, followed | 0.02 | 0.09 |
+  | rocky world, riding | 0.25 | 0.14 |
+
+  **BACKWARDS is dearer** (weather gone by is worked out again): a step 0.35 to 0.44 ms more on average, and one step in twenty
+  0.7 more. Only while BACKWARDS is on; doing less a frame made the weather stand still for over a second, so it stays.
 
 ## Known limits
 - Near a rocky world's ground a press takes hold of the land (TERRAIN) and is never a click: a ring there can't be clicked, its
