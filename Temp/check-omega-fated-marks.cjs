@@ -123,7 +123,10 @@ const next = events0.filter((e) => e.at > S);
   const past = marks.filter((m) => m.left <= 0);
   const red = marks.filter((m) => m.left > 0);
   const behind = g.live.events.filter((e) => e.at <= S);
-  ok(behind.length > 8 && ids(past) === behind.slice(-8).map((e) => e.id).sort().join(','), `purple: exactly the latest 8 of the ${behind.length} behind the clock, though nothing is in sight`);
+  // (SECOND SUNS: one that is still there keeps its mark, however many have come since.)
+  const still = past.filter((m) => m.there).map((m) => m.event);
+  const want = [...new Set([...behind.slice(-8), ...still])].map((e) => e.id).sort().join(',');
+  ok(behind.length > 8 && still.length <= 3 && ids(past) === want, `purple: exactly the latest 8 of the ${behind.length} behind the clock${still.length > 0 ? ' and the second suns still there' : ''}, though nothing is in sight`);
   const within = g.live.events.filter((e) => e.at > S && e.at - S <= 10 / MINUTES);
   ok(ids(red) === within.map((e) => e.id).sort().join(','), `red: exactly the ${within.length} within 10 minutes of the clock`);
   ok(red.every((m) => m.left > 0 && m.left <= 600), 'none farther ahead');
@@ -140,6 +143,11 @@ const next = events0.filter((e) => e.at > S);
     if (moon !== undefined) {
       const m = U.placeOnOrbit(moon, g.t, { x: 0, y: 0, z: 0 });
       [at.x, at.y, at.z] = [at.x + m.x, at.y + m.y, at.z + m.z];
+    }
+    // (SECOND SUNS: one that is there has its mark on it: where its system's last sun is.)
+    if (m.there) {
+      const sun = U.placeOnOrbit(g.systems[e.system].companions.at(-1).orbit, g.t, { x: 0, y: 0, z: 0 });
+      [at.x, at.y, at.z] = [c.x + sun.x, c.y + sun.y, c.z + sun.z];
     }
     const camera = { ...U.newCamera(), x: at.x, y: at.y + 2, z: at.z - 40 };
     U.aimCamera(camera);
