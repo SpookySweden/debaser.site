@@ -13,11 +13,12 @@ import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
-import { heartBornOf, seedStage, seedSuns, shownSuns, spreadAt } from './cosmology';
+import { actAt, heartBornOf, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
-import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
+import { distanceShare } from './width-words';
+import { advance, CYCLICAL_SEED, H, hash, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
@@ -2264,8 +2265,11 @@ function whereReadings(state: CyclicalState): Reading[] {
   const rails = state.rails;
   const places = placesOf(state.cycle);
   const patch = patchIndexOf(cam.x, cam.y);
+  // The screen's shape is the last one counted for (2 to 1 until a picture has been made).
+  const aspect = state.countW > 0 && state.countH > 0 ? state.countW / state.countH : W / H;
   const out: Reading[] = [
-    { id: 'view-ly', label: 'VIEW', value: UNIVERSE_LY / cam.z, most: UNIVERSE_LY, quiet: true },
+    // (The web fills the screen, so on one narrower than it its sides are cut off: they are not in view.)
+    { id: 'view-ly', label: 'VIEW', value: (UNIVERSE_LY * Math.min(1, aspect / (W / H))) / cam.z, most: UNIVERSE_LY, quiet: true },
     { id: 'place', label: 'PLACE', value: places.place[patch], most: 2, quiet: true },
   ];
   if (places.place[patch] === 2) out.push({ id: 'knot', label: 'KNOT', value: knotNumber(state.cycle, patch), most: Math.max(1, state.cycle.holes.length), quiet: true });
@@ -2273,8 +2277,6 @@ function whereReadings(state: CyclicalState): Reading[] {
   const home = homeDotOf(state.cycle);
   const dx = nearOn(rails.matterX[home] - cam.x, W);
   const dy = nearOn(rails.matterY[home] - cam.y, H);
-  // The screen's shape is the last one counted for (2 to 1 until a picture has been made).
-  const aspect = state.countW > 0 && state.countH > 0 ? state.countW / state.countH : W / H;
   const base = Math.max(aspect / W, 1 / H);
   const k = spreadOf(state);
   const halfW = aspect / (2 * base * cam.z * k);
@@ -2826,10 +2828,10 @@ export function sunsOf(mass: number): string {
 /**
  * The hover label's words for what is under a cell (SPEC-starfield-3, "the hover label"), or null where there is nothing to
  * name: a black hole (`BLACK HOLE · 3.1 MILLION SUNS · SWALLOWING`; yours: `BLACK HOLE · YOURS · ...`), else a knot of the web
- * (`KNOT 41 · FRICTION · 12 SUNS BURNING`). A knot is the matter one primordial hole will swallow, gathered round it (B5), so it
- * is numbered by that hole. While the universe is drawn small (the zoom at the turn, the spreading after it), the phase alone.
+ * (`KNOT 41 · FRICTION · 12 GALAXIES ALIGHT`). A knot is the matter one primordial hole will swallow, gathered round it (B5), so it
+ * is numbered by that hole. While the universe is drawn small (the zoom at the turn, the spreading after it), the act alone.
  */
-export const KNOT = { reach: 5, dense: 2, least: 3, burning: 0.1, near: 0.01 };
+export const KNOT = { reach: 5, dense: 2, least: 3, near: 0.01 };
 
 const PLACE_WORDS: Record<(typeof PLACE_IDS)[number], string> = { void: 'IN A VOID', thread: 'ON A THREAD', knot: 'IN A KNOT' };
 
@@ -2884,7 +2886,7 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   // GALAXY-LIFE GL1: the place with its crowd now (`IN A KNOT OF 31`), and a third line for the nearest galaxy and the pull.
   const here = surroundingsOf(cycle, state.rails.f, patch);
   const place = placeWords(here.gone ? 3 : PLACE_IDS.indexOf(here.place), here.count) ?? PLACE_WORDS[PLACE_IDS[places.place[patch]]];
-  const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * UNIVERSE_LY : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
+  const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * UNIVERSE_LY * distanceShare(state.rails.f) : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
   const stage = ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, lifeDotOf(state, dot), newFate()), state.rails.f).stage)}`;
   // MAP INTUITIVE N1: HOME's hover says so first.
@@ -2989,25 +2991,30 @@ export function heartSeedOf(state: CyclicalState, dot: number): { id: number; bo
 }
 
 function heartLine(state: CyclicalState, dot: number): string {
-  const heart = heartSunsOf(state, dot);
+  const now = heartNow(state, dot);
+  if (now.stage === 'none') return now.dwarf ? 'NO HEART' : 'NO HEART YET';
+  return now.stage === 'rush' ? `HEAVY SEED ${heartWords(now.suns)}` : now.suns > 0 ? `HEART ${heartWords(now.suns)}` : 'NO HEART';
+}
+
+/** What a galaxy's heart holds at this moment, for the hover above and for the corner inside it (`dive.ts`): one figure in both. */
+export function heartNow(state: CyclicalState, dot: number): { stage: SeedStage; suns: number; dwarf: boolean } {
   const own = heartSeedOf(state, dot);
-  if (own === null) return 'NO HEART';
+  if (own === null) return { stage: 'none', suns: 0, dwarf: true };
   const { id, born } = own;
   const cycle = state.cycle;
   const f = state.rails.f;
   const stage = seedStage(f, born, id, cycle.n);
-  if (stage === 'none') return 'NO HEART YET';
-  const suns = shownSuns(f, born, id, cycle.n, heart);
-  if (stage === 'rush') return `HEAVY SEED ${heartWords(seedSuns(id, cycle.n))}`;
-  return suns > 0 ? `HEART ${heartWords(suns)}` : 'NO HEART';
+  if (stage === 'none') return { stage, suns: 0, dwarf: false };
+  return { stage, suns: stage === 'rush' ? seedSuns(id, cycle.n) : shownSuns(f, born, id, cycle.n, heartSunsOf(state, dot)), dwarf: false };
 }
 
 export function probeCyclical(state: CyclicalState, x: number, y: number, env: EngineEnv): string | null {
   if (panesShown(state) !== 1) return null;
   const rails = state.rails;
   const cycle = state.cycle;
-  const phase = phaseAt(rails.f);
-  if (scaleAt(rails.f) < 1) return phase.word;
+  // The act by the corner's own name for it (`cosmology.ts`), never another.
+  const act = actAt(rails.f).name;
+  if (scaleAt(rails.f) < 1) return act;
   const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
   const at = cellToUniverse(view, x, y);
   const real = CYCLICAL_CLOCK.now();
@@ -3087,11 +3094,17 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   let owner = -1;
   let most = 0;
   for (const [h, count] of owners) if (count > most) [owner, most] = [h, count];
+  // (Each dot is a galaxy, alight from its first light until its hole takes it: none goes dark by itself. Knots light one after
+  // another, so one still dark after the first suns has not gone out.)
   let burning = 0;
-  for (let i = 0; i < cycle.matter.n; i += 1) if (cycle.owner[i] === owner && rails.matterIn[i] !== 1 && rails.friction[i] >= KNOT.burning) burning += 1;
-  const early = phase.id === 'open' || phase.id === 'pbh' || phase.id === 'dark' || rails.t < IGNITE.from;
-  const suns = burning > 0 ? `${burning} ${burning === 1 ? 'SUN' : 'SUNS'} BURNING` : early ? 'NO SUNS YET' : 'ALL SUNS SPENT';
-  return `KNOT ${owner + 1} · ${phase.word} · ${suns}`;
+  let lit = false;
+  for (let i = 0; i < cycle.matter.n; i += 1) {
+    if (cycle.owner[i] !== owner || !(cycle.ignite[i] <= rails.t)) continue;
+    lit = true;
+    if (rails.matterIn[i] !== 1) burning += 1;
+  }
+  const alight = burning > 0 ? `${burning} ${burning === 1 ? 'GALAXY' : 'GALAXIES'} ALIGHT` : lit ? 'NO GALAXIES ALIGHT ANY MORE' : 'NO GALAXIES ALIGHT YET';
+  return `KNOT ${owner + 1} · ${act} · ${alight}`;
 }
 
 /**
@@ -3191,6 +3204,9 @@ export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.c
 
 /** Dot `i`'s ink on the web now (DIVE part 4: its colour in the sky inside a galaxy). */
 export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null);
+/** The layer (FOUR WAYS OF SEEING) those inks are for; and the inks made for this picture's, where no web is drawn that would (inside a galaxy). */
+export const webSeenIn = (state: CyclicalState): string => state.seenIn ?? 'off';
+export const webColours = (state: CyclicalState, palette: Palette, ground: number): void => colours(state, palette, ground, state.root.cam.z);
 
 /** Dot `i`'s oval as the web draws it at `zoom` (`shapeAt`): its long half in cells, its short half against that, its tilt. */
 export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half: number; flat: number; lean: number } => {
