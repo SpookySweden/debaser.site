@@ -422,6 +422,7 @@ const couple = (village) => {
   village.population.starved(a);
   assert.equal(baby.carer, b, 'its other parent has it');
   assert.match(told(), /was left to raise \S+ \((not yet one|aged 2)\) alone\.$/);
+  village.removeNpc(toddler, false, 'other');
   for (const n of village.everyone) if (n !== b && n.years >= 5) {
     n.parents = [];
     n.life.change(n.life.max);
