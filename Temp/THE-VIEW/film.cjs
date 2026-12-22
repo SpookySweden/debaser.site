@@ -395,6 +395,26 @@ function swells(t, size) {
   Object.assign(swell, { t, size });
   return swell.at;
 }
+/** The same, close up: fixed to the sky, so that it turns with it. `camera`: the way it looks, from the galaxy's own. */
+const skySwell = new Float32Array(((CW >> 1) + 1) * ((CH >> 1) + 1));
+function skySwells(t, size, camera) {
+  const wide = (CW >> 1) + 1;
+  const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
+  for (let y = 0; y <= CH >> 1; y += 1)
+    for (let x = 0; x < wide; x += 1) {
+      const [a, b] = [(x * 2 + 1 - CW / 2) / focal, (CH / 2 - y * 2 - 1) / focal];
+      // (A place on a ball round you, as many cells across as the picture's own: what is noise there stays there.)
+      const r = focal / size / Math.sqrt(1 + a * a + b * b);
+      const [px, py, pz] = [(fx + a * rx + b * ux) * r, (fy + a * ry + b * uy) * r, (fz + a * rz + b * uz) * r];
+      const push = 26 * (noise(px / 31 + 5, py / 31 + t * 0.2, pz / 31) - 0.5);
+      const [qx, qy, qz] = [px + push, py - push, pz + push * 0.6];
+      const big = noise(qx / 24, qy / 24, qz / 24 + t * 0.28);
+      const mid = noise((qx * 0.8 + qy * 0.6) / 11 + t * 0.32, (qy * 0.8 - qx * 0.6) / 11, qz / 11 + 9);
+      const small = noise((qx * 0.6 - qz * 0.8) / 5, qy / 5 + t * 0.5, (qz * 0.6 + qx * 0.8) / 5 + 20);
+      skySwell[y * wide + x] = Math.max(-1, Math.min(1, (0.5 * big + 0.32 * mid + 0.18 * small - 0.5) * 3.6));
+    }
+  return skySwell;
+}
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 /** One cell of it: `ink` at `glow`, hotter or cooler by `v`, `shade` of its light held back by what is gathering in front. */
 function hot(ink, glow, v, shade, x, y) {
@@ -404,8 +424,8 @@ function hot(ink, glow, v, shade, x, y) {
 }
 const HOT = mix(dye('vellum'), dye('daffodil'), 0.3);
 const COOL = mix(mix(dye('tangerine'), dye('daffodil'), 0.1), dye('deep-red'), 0.35);
-/** How much of its swell the glow has: calmer as it clears, none a little after. */
-const lively = (f) => 0.35 + 0.65 * (1 - ease((f - 0.06) / 0.02)) - 0.35 * ease((f - CLEARS) / 0.02);
+/** How much of its swell the glow has: calmer as it clears, none within about five seconds of the hour after. */
+const lively = (f) => (0.35 + 0.65 * (1 - ease((f - 0.06) / 0.02))) * (1 - ease((f - CLEARS) / 0.0015));
 
 const brightOf = (p) => Math.max(p & 255, (p >>> 8) & 255, (p >>> 16) & 255);
 const brighter = (a, b) => (0xff000000 | Math.max(a & 0xff0000, b & 0xff0000) | Math.max(a & 0xff00, b & 0xff00) | Math.max(a & 0xff, b & 0xff)) >>> 0;
@@ -514,18 +534,24 @@ function closeUp() {
   delete g.visit.aside;
   run.step(3, 0);
   let now = { f: 0, t: 0 };
+  const held = new Uint32Array(CW * CH);
   globalThis.SEETHE = (pixels, w, h, ground, ink, glow, through) => {
-    const live = swells(now.t, 1.7);
+    const live = skySwells(now.t, 1.7, g.camera);
+    // (NIGHT SKY's rule: one dark cell alone is a faint star's, and the glow shines through it; a hole's own black stays.)
+    const dark = (x, y) => {
+      const c = x < 0 || y < 0 || x >= w || y >= h ? 0 : held[y * w + x];
+      return c !== 0 && brighter(c, ground) === ground ? 1 : 0;
+    };
+    held.set(pixels);
     const wide = (CW >> 1) + 1;
     const calm = lively(now.f);
     for (let y = 0; y < h; y += 1)
       for (let x = 0; x < w; x += 1) {
         const i = y * w + x;
         const was = pixels[i];
-        if (was !== 0 && !through) continue;
+        if (was !== 0 && (!through || (dark(x, y) === 1 && dark(x - 1, y) + dark(x + 1, y) + dark(x, y - 1) + dark(x, y + 1) >= 2))) continue;
         const light = hot(ink, glow, live[(y >> 1) * wide + (x >> 1)] * calm, 0, x, y);
-        // (A hole's own black stays black.)
-        pixels[i] = was === 0 ? light : brightOf(was) < 8 ? was : brighter(was, light);
+        pixels[i] = was === 0 ? light : brighter(was, light);
       }
   };
   return (f, t) => {
