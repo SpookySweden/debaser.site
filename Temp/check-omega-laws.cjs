@@ -10,7 +10,7 @@
  *   jump    NO JUMP: in and out by the wheel, how much farther a thing goes in one picture than in those beside it, in cells
  *   dark    NEVER DARKER: cells under half the page's light that no hole and no body is in
  *
- *   node Temp/check-omega-laws.cjs                         everything, in four browsers (three minutes on four processors)
+ *   node Temp/check-omega-laws.cjs                         everything, in four browsers (four minutes on four processors)
  *   ... --shard 1/3                                        a third of it (GitHub's computers: scripts/fleet.cjs)
  *   ... --only moment | --only 0.88 | --only taken/ground  the cells whose name has it (several: a comma between); a lane's own: --lane inside-at-the-end
  *   ... --list   --table (writes docs/lanes/laws-check/TABLE.md)   --plants (each law broken on purpose, and seen red)   --jobs 2   --pictures <folder>
@@ -24,7 +24,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { open, serve, sleep } = require('./look-at-it/omega.cjs');
-const { more, install } = require('./omega-laws/thread.cjs');
+const { more, install, lost: uncaught } = require('./omega-laws/thread.cjs');
 const KNOWN = require('./omega-laws/known.cjs');
 
 const ROOT = path.join(__dirname, '..');
@@ -39,19 +39,19 @@ const PAGE = 0xff041430;
 
 /** The laws' limits. Each is where a person stops noticing, or the lane's own limit where a lane has set one. */
 const LAWS = {
-  near: { word: 'TOO NEAR', unit: 'cells', most: 8, why: 'the design' },
-  before: { word: 'BEFORE ITS TIME', unit: 'cells or things', most: 0, why: 'none is none' },
-  moment: { word: 'ONE MOMENT', unit: 'disagreements', most: 0, why: 'one screen, one moment' },
-  still: { word: 'STILL MEANS STILL', unit: '% of the cells', most: 0.5, why: 'half a cell in a hundred: a far sun going out' },
-  steady: { word: 'STEADY', unit: '% of the ground', most: 5, why: "the meter's own zero is 1.3" },
-  jump: { word: 'NO JUMP', unit: 'cells', most: 10, why: 'ordinary rolling measures 0 to 6; a whole roll in one picture is 60' },
-  dark: { word: 'NEVER DARKER', unit: 'cells', most: 100, why: 'one in 1,300' },
+  near: { word: 'TOO NEAR', what: "the longest far galaxy at a star or nearer, in cells (a cell is 4 of Luke's pixels); beside it, how many are over four", unit: 'cells', most: 8, why: 'the design' },
+  before: { word: 'BEFORE ITS TIME', what: "cells of lit suns in a galaxy with none lit yet; far galaxies in a sky when the map has none lit; suns, worlds and galaxies there when every galaxy is gone", unit: 'cells or things', most: 0, why: 'none is none' },
+  moment: { word: 'ONE MOMENT', what: "how many things disagree: the corner's cycle, act and age, the hour the sky is handed, the galaxy's stage and age, and whether the map still has it", unit: 'disagreements', most: 0, why: 'one screen, one moment' },
+  still: { word: 'STILL MEANS STILL', what: "SANDBOX at 1 HOUR/S, PAUSED, hands off, TWINKLE, DUST, MOMENTS and DRIFT at 0: the share of the cells that differ a second later", unit: '% of the cells', most: 0.5, why: 'half a cell in a hundred: a far sun going out' },
+  steady: { word: 'STEADY', what: "the ground dragged slowly: the share of its cells that change colour though the same ground is under them (TERRAIN READABLE's meter)", unit: '% of the ground', most: 5, why: "the meter's own zero is 1.3" },
+  jump: { word: 'NO JUMP', what: "rolling in and out by the wheel: how much farther a thing goes in one picture than in any of the seven before and after", unit: 'cells', most: 10, why: 'ordinary rolling measures 0 to 9, a cut 20 and more' },
+  dark: { word: 'NEVER DARKER', what: "cells under half the light of the default theme's page, in no hole and no body (not asked down on a world: its night is dark by right)", unit: 'cells', most: 100, why: 'one in 1,300' },
 };
 const MOMENTS = [['0.002', 0.002], ['0.05', 0.05], ['0.15', 0.15], ['0.3', 0.3], ['0.45', 0.45], ['0.72', 0.72], ['0.88', 0.88], ['0.99', 0.99], ['next', 1.0205]];
 const STAGES = ['unlit', 'young', 'burning', 'fading', 'taken'];
 const INSIDE = ['end', 'gulf', 'star', 'world', 'air', 'ground'];
-/** Which kind of galaxy a trip goes into, so that both a spiral (with its hole) and a dwarf (with none in front of its sky) are stood in. */
-const KIND = { unlit: 'spiral', young: 'dwarf', burning: 'spiral', fading: 'dwarf', taken: 'spiral' };
+/** Which kind of galaxy a trip goes into: those with a hole at their heart, and dwarfs, with nothing in front of their sky (where the far galaxies were seen big). */
+const KIND = { unlit: 'spiral', young: 'spiral', burning: 'dwarf', fading: 'giant', taken: 'spiral' };
 /** Suns are lit from 0.25 of the hour and every galaxy is gone by 0.85: a stage that no galaxy is at then has no cells. */
 const some = (f, stage) => (f < 0.25 ? stage === 'unlit' : f > 0.85 ? stage === 'taken' : !(f < 0.4 && stage === 'taken'));
 /** A trip: one stay in one place of the universe, and the cells it answers. */
@@ -114,6 +114,7 @@ async function begin(plant) {
   await sky.ask(() => void (globalThis.__held = Date.now()));
   const lost = await sky.ask(install, { epoch: EPOCH, length: LENGTH });
   if (lost.length > 0) throw new Error(`the sky's code has moved: thread.cjs finds no ${lost.join(', ')}`);
+  if (uncaught().length > 0) throw new Error(`the sky's code has moved: thread.cjs finds no ${uncaught().join(', ')}`);
   if (globalThis.__lawsMissed !== undefined) throw new Error(`the sky's code has moved: thread.cjs has no place for ${globalThis.__lawsMissed.join(' and ')}`);
   sky.L = new Proxy({}, { get: (_, name) => (...a) => sky.ask(([k, b]) => globalThis.__laws[k](...b), [name, a]) });
   return sky;
@@ -122,23 +123,28 @@ async function begin(plant) {
 /** The corner's words once the page has caught up with the thread's own moment. */
 async function wordsAt(sky, n, f) {
   await sky.page.evaluate((t) => void (globalThis.__held = t), EPOCH + (n + f) * LENGTH);
-  const [scale, stage] = await sky.ask(() => [globalThis.__laws.scale(), globalThis.__look.state.phase?.place.stage ?? null]);
+  const [scale, stage, years] = await sky.ask(() => [globalThis.__laws.scale(), globalThis.__look.state.phase?.place.stage ?? null, globalThis.__look.state.phase?.place.years ?? 0]);
   let words = null;
   // (The corner is written again once a second: asked until it says this cycle and this scale, or for three.)
   for (let k = 0; k < 20; k += 1) {
     await sleep(150);
     words = await sky.words();
+    const own = yearsOf(words.galaxy);
+    if (own !== null && Math.abs(own - years) > 0.03 * Math.max(years, 1e8)) continue;
     if (words.title?.includes(`CYCLE ${n} `) && words.title.includes(`· ${actAt(f)}`) && words.title.endsWith(scale) && (stage === null ? words.galaxy === null : words.galaxy?.includes(WORD[stage]))) break;
   }
   return words;
 }
 
-async function trip(sky, one, wanted, say) {
+/**
+ * One stay, always whole, whatever cells were asked for: what a picture shows goes a little by how you came there, so a cell alone must
+ * be come to by the same road as in the full run.
+ */
+async function trip(sky, one, say) {
   const { L } = sky;
   const n = CYCLE + Math.floor(one.f);
   const f = +(one.f % 1).toFixed(6);
-  const wants = (place, law) => wanted.has(nameOf(one, place, law));
-  const any = (place) => lawsOf(one, place).some((law) => wants(place, law));
+  const wants = (place, law) => lawsOf(one, place).includes(law);
   /** The moment of the cell, a little before it reached, so what follows the clock has followed. */
   const now = async (steps = 90) => {
     await L.clock(n, f - (steps * 1000) / 60 / LENGTH);
@@ -146,7 +152,6 @@ async function trip(sky, one, wanted, say) {
     await L.clock(n, f);
   };
   const measure = async (place, galaxy) => {
-    if (!any(place)) return;
     const tell = (law, value, note) => wants(place, law) && say({ name: nameOf(one, place, law), value, note });
     await L.run(3);
     await L.clock(n, f);
@@ -173,7 +178,10 @@ async function trip(sky, one, wanted, say) {
       if (inside && galaxy.truth === 'unlit') add(seen.stars + seen.suns, 'cells of lit suns in a galaxy with none');
       if (inside && galaxy.map === 0) add(seen.far, 'far galaxies, and the map has none lit');
       if (f > 0.85) add(map.left, 'galaxies still on the map');
-      if (inside && galaxy.map === 0 && galaxy.truth === 'swallowed') add(seen.suns + seen.worlds, 'suns and worlds of a universe that is over');
+      if (inside && galaxy.map === 0 && galaxy.truth === 'swallowed') {
+        add(seen.suns + seen.worlds, 'suns and worlds of a universe that is over');
+        add(seen.body, 'cells of a galaxy that is gone');
+      }
       tell('before', count, bad.join(', '));
     }
     if (wants(place, 'steady')) {
@@ -198,7 +206,7 @@ async function trip(sky, one, wanted, say) {
   if (one.stage === null) {
     await now(30);
     await measure('web');
-    if (any('deep')) {
+    {
       await sky.ask(() => {
         for (let k = 0; k < 10; k += 1) {
           globalThis.__laws.act('wheel-in');
@@ -216,7 +224,7 @@ async function trip(sky, one, wanted, say) {
   const enter = taken ? { n: CYCLE, f: f > 0.85 || one.f > 1 ? 0.72 : f - 0.12 } : { n, f };
   const stage = { taken: 'swallowed' }[one.stage] ?? one.stage;
   const at = taken && (f > 0.85 || one.f > 1) ? { n: CYCLE, f: 0.86 } : { n, f };
-  const galaxy = await L.find({ ...at, stage, kind: KIND[one.stage], alive: enter.f });
+  const galaxy = await L.find({ ...at, stage, kind: KIND[one.stage], alive: enter.f, until: taken ? 0 : f + 0.06 });
   if (galaxy === null) throw new Error(`${one.moment}/${one.stage}: no such galaxy in reach`);
   // (How many galaxies are lit on the map at the cell's own moment, and what it says of this one.)
   galaxy.truth = stage;
@@ -232,17 +240,22 @@ async function trip(sky, one, wanted, say) {
     await L.clock(enter.n, enter.f);
     await L.step(20);
     if ((await L.scale()) !== 'COSMOS') return;
+    await L.home();
+    await L.centre(galaxy.i);
     const told = await L.into(galaxy.i);
     if (told.rung !== 'galaxy') throw new Error(`${one.moment}/${one.stage}: never got into galaxy ${galaxy.i}`);
   };
+  const off = await L.centre(galaxy.i);
+  if (off > 60) throw new Error(`${one.moment}/${one.stage}: galaxy ${galaxy.i} is ${off.toFixed(0)} cells from the middle`);
   const into = await L.into(galaxy.i);
   if (into.rung !== 'galaxy') throw new Error(`${one.moment}/${one.stage}: never got into galaxy ${galaxy.i}`);
-  if (any('in')) {
+  if (wants('in', 'jump')) {
     const on = await L.rollIn();
     jump('in', { hand: into.hand, in: on.in.cells > into.in.cells ? on.in : into.in });
   }
   // The world: one with ground, of a kind with air where there is one.
-  const world = INSIDE.slice(2).some(any) || any('out') ? await L.world(['temperate', 'ice', 'desert', 'volcanic', 'airless']) : null;
+  const world = await L.world(['temperate', 'ice', 'desert', 'volcanic', 'airless']);
+  if (world === null) throw new Error(`${one.moment}/${one.stage}: no world with ground`);
   const stand = {
     end: () => L.stand(1),
     gulf: () => L.stand(0.2),
@@ -252,23 +265,24 @@ async function trip(sky, one, wanted, say) {
     ground: () => L.down(1.012),
   };
   for (const place of INSIDE) {
-    // (The ground is come down to from its world, through its air.)
-    const later = INSIDE.slice(INSIDE.indexOf(place)).some(any);
-    if (!later && !(any('out') && place !== 'end' && place !== 'gulf')) continue;
-    if (!any(place) && (place === 'end' || place === 'gulf' || place === 'star')) continue;
     const scale = await L.scale();
     if (scale === 'COSMOS') {
       await back();
+      // (The ground is come down to from its world.)
       if (place === 'air' || place === 'ground') await stand.world();
     } else if (taken) await back();
-    if (world === null && place !== 'end' && place !== 'gulf') throw new Error(`${one.moment}/${one.stage}: no world with ground`);
     const got = await stand[place]();
+    // (Its ground is baked by threads of their own: a second for them to hand it in.)
+    if (place === 'air' || place === 'ground') for (let k = 0; k < 6; k += 1) {
+      await sleep(150);
+      await L.run(3);
+    }
     if ((place === 'air' || place === 'ground') && !(got < 1.06)) throw new Error(`${one.moment}/${one.stage}: ${got} radii off, not down in its ${place}`);
     // (Stayed in it: two seconds of the sky's own steps past the moment, for whatever takes you out.)
     await now(taken ? 240 : 90);
     await measure(place, galaxy);
   }
-  if (any('out')) {
+  {
     const scale = await L.scale();
     if (scale === 'COSMOS') {
       // Already out by itself: from where its hole is; nothing left to roll out of.
@@ -283,27 +297,22 @@ async function trip(sky, one, wanted, say) {
 
 /* ------------------------------------------------------------------ all of them */
 
-/** The trips in one browser, one after another. `say`: a cell's number. */
-async function runTrips(list, wanted, say, plant) {
-  let sky = await begin(plant);
+/** One trip in a browser of its own, so nothing seen before it can change it. `say`: a cell's number. */
+async function runTrip(t, say, plant) {
+  const from = Date.now();
+  const one = TRIPS[t];
+  const name = `${one.moment}/${one.stage ?? 'web'}`;
+  const sky = await begin(plant);
   try {
-    for (const t of list) {
-      const from = Date.now();
-      const one = TRIPS[t];
-      try {
-        await trip(sky, one, wanted, say);
-      } catch (error) {
-        say({ failed: `${one.moment}/${one.stage ?? 'web'}: ${error.message.split('\n')[0]}` });
-        await sky.close();
-        sky = await begin(plant);
-      }
-      if (sky.errors.length > 0) say({ failed: `${one.moment}/${one.stage ?? 'web'}: the page said ${sky.errors.splice(0).join(' | ').slice(0, 300)}` });
-      say({ trip: `${one.moment}/${one.stage ?? 'web'}`, galaxy: one.found ?? null });
-      say({ done: `${one.moment}/${one.stage ?? 'web'}`, s: Math.round((Date.now() - from) / 1000) });
-    }
+    await trip(sky, one, say);
+  } catch (error) {
+    say({ failed: `${name}: ${error.message.split('\n')[0]}` });
   } finally {
+    if (sky.errors.length > 0) say({ failed: `${name}: the page said ${sky.errors.join(' | ').slice(0, 300)}` });
     await sky.close();
   }
+  say({ trip: name, galaxy: one.found ?? null });
+  say({ done: name, s: Math.round((Date.now() - from) / 1000) });
 }
 
 /** The cells asked for. */
@@ -323,7 +332,7 @@ function wantedOf(only) {
 async function measureAll(list, jobs, plant) {
   const trips = [...new Set(list.map((c) => c.trip))];
   // (The longest first, so the last browser is not left with one.)
-  trips.sort((a, b) => list.filter((c) => c.trip === b).length - list.filter((c) => c.trip === a).length);
+  trips.sort((a, b) => TRIPS[b].cells.length - TRIPS[a].cells.length);
   const server = await serve(process.env.LOOK_BASE);
   const cells = new Map();
   const failed = [];
@@ -332,19 +341,18 @@ async function measureAll(list, jobs, plant) {
     if (told.failed !== undefined) failed.push(told.failed);
     else if (told.trip !== undefined) galaxies.set(told.trip, told.galaxy);
     else if (told.done !== undefined) process.stderr.write(`  ${told.done} (${told.s} s)\n`);
-    else cells.set(told.name, told);
+    else if (wanted.has(told.name)) cells.set(told.name, told);
   };
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'laws-')), 'wanted.json');
-  fs.writeFileSync(file, JSON.stringify(list.map((c) => c.name)));
+  const wanted = new Set(list.map((c) => c.name));
   try {
     await Promise.all(
       Array.from({ length: Math.min(jobs, trips.length) }, async (_, k) => {
         await sleep(k * 1500);
         while (trips.length > 0) {
-          const mine = trips.splice(0, Math.max(1, Math.min(3, Math.floor(trips.length / jobs))));
+const mine = trips.shift();
           await new Promise((done) => {
             const pass = arg('--pictures') === undefined ? [] : ['--pictures', arg('--pictures')];
-            const child = spawn(process.execPath, [__filename, '--worker', mine.join(','), '--wanted', file, ...(plant === undefined ? [] : ['--plant', String(plant)]), ...pass], { env: { ...process.env, LOOK_BASE: server.base }, stdio: ['ignore', 'pipe', 'inherit'] });
+            const child = spawn(process.execPath, [__filename, '--worker', String(mine), ...(plant === undefined ? [] : ['--plant', String(plant)]), ...pass], { env: { ...process.env, LOOK_BASE: server.base }, stdio: ['ignore', 'pipe', 'inherit'] });
             let said = '';
             child.stdout.on('data', (d) => {
               said += d;
@@ -353,7 +361,7 @@ async function measureAll(list, jobs, plant) {
               for (const line of lines) if (line.startsWith('{')) hear(JSON.parse(line));
             });
             child.on('close', (code) => {
-              if (code !== 0) failed.push(`the browser for ${mine.map((t) => `${TRIPS[t].moment}/${TRIPS[t].stage ?? 'web'}`).join(', ')} stopped (${code})`);
+              if (code !== 0) failed.push(`the browser for ${TRIPS[mine].moment}/${TRIPS[mine].stage ?? 'web'} stopped (${code})`);
               done();
             });
           });
@@ -362,7 +370,6 @@ async function measureAll(list, jobs, plant) {
     );
   } finally {
     server.stop();
-    fs.rmSync(path.dirname(file), { recursive: true, force: true });
   }
   for (const c of list) if (!cells.has(c.name)) failed.push(`${c.name}: never measured`);
   return { cells, failed, galaxies };
@@ -374,9 +381,8 @@ module.exports = { CELLS, LAWS, TRIPS, knownOf, measureAll, red };
 if (require.main === module)
   (async () => {
     if (arg('--worker') !== undefined) {
-      const wanted = new Set(JSON.parse(fs.readFileSync(arg('--wanted'), 'utf8')));
       const plant = arg('--plant') === undefined ? undefined : require('./omega-laws/plants.cjs').PLANTS[Number(arg('--plant'))].put;
-      await runTrips(arg('--worker').split(',').map(Number), wanted, (told) => process.stdout.write(`${JSON.stringify(told)}\n`), plant);
+      await runTrip(Number(arg('--worker')), (told) => process.stdout.write(`${JSON.stringify(told)}\n`), plant);
       process.exit(0);
     }
     if (process.argv.includes('--plants')) process.exit(await require('./omega-laws/plants.cjs').run(arg('--plants')));

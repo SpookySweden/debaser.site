@@ -8,32 +8,45 @@
  */
 
 /** Each piece whose own cells are caught: its name in the code, and which argument is the picture. */
-const PIECES = [['drawSmall', 0, 'far'], ['drawFarGalaxies', 3, 'far'], ['drawMoments', 4, 'star'], ['drawJets', 0, 'star'], ['drawField', 0, 'star'], ['drawGrand', 0, 'dark'], ['holeDisc', 0, 'dark'], ['drawHole', 1, 'dark']];
+const PIECES = [['drawSmall', 0, 'far'], ['drawFarGalaxies', 3, 'far'], ['drawMoments', 4, 'star'], ['drawJets', 0, 'star'], ['drawField', 0, 'star'], ['drawBody', 0, 'body'], ['drawGrand', 0, 'dark'], ['holeDisc', 0, 'dark'], ['drawHole', 1, 'dark']];
+
+/** The catches put in place so far, in every script the page was given: the check stops if one is missing. */
+const FOUND = new Set();
+const WANTED = [...PIECES.map(([name]) => name), 'stepOmega', 'drawSystems', 'renderCyclical', 'terrainDraw', 'farSky'];
+const lost = () => WANTED.filter((name) => !FOUND.has(name));
 
 function more(source) {
   let out = source;
   const named = (name) => out.match(new RegExp(`\\(0, ([\\w$]+\\["${name}"\\])\\)`))?.[1] ?? 'undefined';
   /** A thing of another file, as this file's code says it. */
   const whole = (name) => out.match(new RegExp(`[\\w$]+\\["${name}"\\]`))?.[0] ?? name;
+  const has = (name) => {
+    if (!new RegExp(`(\\n|\\*\\/ )function ${name}\\(`).test(out)) return false;
+    FOUND.add(name);
+    return true;
+  };
   const missed = [];
   const put = (find, to) => {
     const next = out.replace(find, to);
     if (next === out) missed.push(String(find));
     out = next;
   };
-  if (/\nfunction stepOmega\(state, values, env\) \{/.test(out)) {
+  if (has('stepOmega')) {
     const fns = ['webZoom', 'middleCell', 'zoomMost', 'stageIntoBuf', 'fateAt', 'newFate', 'newPlace', 'dotAt', 'galaxySeed', 'specOfDot', 'goTo'].map((n) => `${n}: ${named(n)}`).join(', ');
-    put(/\nfunction stepOmega\(state, values, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.fn ??= { step: stepOmega, render: renderOmega, act: actOmega, valuesOf: galaxyValues, share: shareNow, place: dotPlace, depth: depthOf, scale: scaleOf, held: dotHeld, press: (...a) => omegaEngine.press(...a), ${fns}, farSky: ${named('farSky') === 'undefined' ? out.match(/([\w$]+\["farSky"\])/)?.[1] ?? 'undefined' : named('farSky')} }; if (__l.held && !__l.mine) return; }`);
-    put(/\nfunction renderOmega\(state, values, pixels, palette, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.palette = palette; if (__l.held && !__l.mine) return; }`);
-    put(/(farSky"\]\.hour = shareNow\(state\.cosmos, values\);)/, (m) => `${m} if (globalThis.__laws !== undefined) globalThis.__laws.skyHour = shareNow(state.cosmos, values);`);
+    put(/(?:\n|\*\/ )function stepOmega\(state, values, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.fn ??= { step: stepOmega, render: renderOmega, act: actOmega, valuesOf: galaxyValues, share: shareNow, place: dotPlace, depth: depthOf, scale: scaleOf, held: dotHeld, press: (...a) => omegaEngine.press(...a), ${fns}, farSky: ${named('farSky') === 'undefined' ? out.match(/([\w$]+\["farSky"\])/)?.[1] ?? 'undefined' : named('farSky')} }; if (__l.held && !__l.mine) return; }`);
+    put(/(?:\n|\*\/ )function renderOmega\(state, values, pixels, palette, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.palette = palette; if (__l.held && !__l.mine) return; }`);
+    // (What the sky is really handed, whatever the code hands it.)
+    put(/([\w$]+\["farSky"\]\.hour) = (?!undefined)[^;\n]+;/, (m, at) => (FOUND.add('farSky'), `${m} if (globalThis.__laws !== undefined) globalThis.__laws.skyHour = ${at};`));
   }
   // A piece that draws: the picture before it and after it, so its cells are known (and nothing else's).
   for (const [name, at, kind] of PIECES) {
-    const find = new RegExp(`\\nfunction ${name}\\(`);
+    // (The build leaves a function on the line its comment ends on.)
+    const find = new RegExp(`(\\n|\\*\\/ )function ${name}\\(`);
     if (!find.test(out)) continue;
-    put(find, () => `\nfunction ${name}(...a) { const l = globalThis.__laws; if (l === undefined || l.watch !== true || !(a[${at}] instanceof Uint32Array)) return __laws_${name}(...a); const was = a[${at}].slice(); const said = __laws_${name}(...a); l.caught(${JSON.stringify(name)}, ${JSON.stringify(kind)}, was, a[${at}]); return said; }\nfunction __laws_${name}(`);
+    FOUND.add(name);
+    put(find, (_, before) => `${before}function ${name}(...a) { const l = globalThis.__laws; if (l === undefined || l.watch !== true || !(a[${at}] instanceof Uint32Array)) return __laws_${name}(...a); const was = a[${at}].slice(); const said = __laws_${name}(...a); l.caught(${JSON.stringify(name)}, ${JSON.stringify(kind)}, was, a[${at}]); return said; }\nfunction __laws_${name}(`);
   }
-  if (/\nfunction drawSystems\(f\) \{/.test(out)) {
+  if (has('drawSystems')) {
     // Where every sun is on the screen, and every body the picture has (kind 0 a sun, 1 a planet, 2 a moon, 3 a hole, 4 the heart).
     put(/\n(\s*)const gd = depth \/ gearG;/, (m) => `${m} globalThis.__laws?.suns?.push(k, ${whole('where')}.sx, ${whole('where')}.sy, depth);`);
     put(/\n(\s*)for \(const n of order\)\s?\{/, (m) => `${m} if (globalThis.__laws?.watch === true) globalThis.__laws.bodies.push([s.kind[n], s.sx[n], s.sy[n], s.rad[n], terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting ? 1 : 0]);`);
@@ -42,8 +55,8 @@ function more(source) {
     put(/\n(\s*)pixels\[Math\.floor\(sy\) \* w \+ Math\.floor\(sx\)\] = (?=[^\n]*\(0\.15 \+ 0\.4)/, (m) => `\n if (globalThis.__laws?.watch === true) globalThis.__laws.stars.push(Math.floor(sy) * w + Math.floor(sx));${m}`);
   }
   // The web's own holes when the universe is still or drawing in (`cyclical/sim.ts` drawSmall draws them itself).
-  if (/\nfunction renderCyclical\(/.test(out)) put(/\n(\s*)const xa = Math\.max\(0, Math\.floor\(cx - reach\)\);/, (m) => `\n if (globalThis.__laws?.watch === true) globalThis.__laws.holes.push([cx, cy, r]);${m}`);
-  if (/\nfunction terrainDraw\(/.test(out)) {
+if (has('renderCyclical')) put(/\n(\s*)const xa = Math\.max\(0, Math\.floor\(cx - reach\)\);/, (m) => `\n { const l = globalThis.__laws; if (l?.env !== undefined) { if (l.holesOf !== l.nth) [l.holesOf, l.holes] = [l.nth, []]; l.holes.push([cx, cy, r]); } }${m}`);
+  if (has('terrainDraw')) {
     // The ground under each sample of the picture (TERRAIN READABLE's meter, `flicker.cjs` on claude/terrain-readable).
     put(/\n(\s*)let drawn = 0;\n\s*const perSN = 1 \/ SN;/, (m) => ` if (globalThis.__laws?.watch === true && !warming) globalThis.__laws.ground = { sHit, sQx, sQy, sQz, sH, sBiome, CE, M, w: width, at: { GW, SN, k: camK, lift: rayLift, cx, cy, r } };${m}`);
   }
@@ -104,6 +117,7 @@ function install({ epoch, length }) {
   L.act = (name) => mine(() => fn.act(st(), name, L.v, env));
   L.draw = (values = L.v) =>
     mine(() => {
+      L.nth = (L.nth ?? 0) + 1;
       [L.bodies, L.stars, L.ground] = [[], [], null];
       if (L.keep !== true) L.pieces = [];
       const { pixels } = K;
@@ -185,7 +199,7 @@ function install({ epoch, length }) {
     return { count, stages };
   };
   /** A galaxy to go into: of `stage` at the clock's moment, of `kind`, alive at share `alive` too and near the middle of the web. HOME never. */
-  L.find = ({ n, f, stage, kind, alive }) => {
+  L.find = ({ n, f, stage, kind, alive, until = 0 }) => {
     const { stages } = L.census(n, f);
     const { cosmos } = st();
     const { matter, swallow, ignite } = cosmos.cycle;
@@ -193,22 +207,32 @@ function install({ epoch, length }) {
     L.step(2);
     const list = [];
     for (let i = 0; i < matter.n; i += 1) {
-      if (stages[i] !== stage || cosmos.rails.matterIn[i] === 1 || swallow[i] < alive + 0.004) continue;
-      const p = fn.dotAt(cosmos, i, env);
-      const off = Math.hypot(p.x - env.w / 2, p.y - env.h / 2);
-      if (off > env.h * 0.42) continue;
+      if (stages[i] !== stage || cosmos.rails.matterIn[i] === 1 || swallow[i] < Math.max(alive + 0.06, until)) continue;
       const own = fn.galaxySeed(cosmos.u, cosmos.n, matter, i);
       if (own === 1998) continue;
-      list.push({ i, off, own, ignite: ignite[i], swallow: swallow[i] });
+      const p = fn.dotAt(cosmos, i, env);
+      list.push({ i, off: Math.hypot(p.x - env.w / 2, p.y - env.h / 2), own, ignite: ignite[i], swallow: swallow[i] });
     }
     list.sort((a, b) => a.off - b.off);
     let first = null;
-    for (const g of list) {
+    for (const g of list.slice(0, 3000)) {
       g.kind = fn.specOfDot(cosmos.cycle, matter, g.i, g.own).kind;
       first ??= g;
       if (g.kind === kind) return g;
     }
     return first;
+  };
+  /** The web slid until galaxy `dot` is in the middle of the screen, as a drag slides it. */
+  L.centre = (dot) => {
+    const { cosmos } = st();
+    for (let k = 0; k < 4; k += 1) {
+      const [x, y] = [cosmos.rails.matterX[dot], cosmos.rails.matterY[dot]];
+      Object.assign(cosmos.root.cam, { x, y });
+      Object.assign(cosmos.root.camTo, { x, y });
+      L.step(2);
+    }
+    const p = fn.dotAt(cosmos, dot, env);
+    return Math.hypot(p.x - env.w / 2, p.y - env.h / 2);
   };
   /** Out on the web, whole, whatever was open. */
   L.home = () => {
@@ -262,7 +286,7 @@ function install({ epoch, length }) {
    */
   const NEAR = 7;
   const MOST = env.w;
-  const jumps = () => {
+  const jumps = (way) => {
     const none = { cells: 0, at: null };
     const worst = { in: { ...none }, hand: { ...none } };
     const on = ([x, y]) => x >= 0 && y >= 0 && x < env.w && y < env.h;
@@ -277,7 +301,7 @@ function install({ epoch, length }) {
       const slid = a.mid === null || b.mid === null || a.system !== b.system ? 0 : Math.hypot(b.mid.x - a.mid.x, b.mid.y - a.mid.y);
       return slid + Math.abs(b.depth / a.depth - 1) * (env.h / 2);
     };
-    const told = (n, cells) => ({ cells: +cells.toFixed(1), at: `${trail[n - 1].scale} to ${trail[n].scale}${trail[n].system !== trail[n - 1].system ? ', another star picked' : ''}, picture ${n} of ${trail.length}`, zoomed: +(trail[n].depth / trail[n - 1].depth).toFixed(3) });
+    const told = (n, cells, what = '') => ({ cells: +cells.toFixed(1), at: `${what}${trail[n - 1].scale} to ${trail[n].scale}${trail[n].system !== trail[n - 1].system ? ', another star picked' : ''}, picture ${n} of ${trail.length}`, zoomed: +(trail[n].depth / trail[n - 1].depth).toFixed(3) });
     for (let n = 2; n < trail.length - 1; n += 1) {
       const [a, b] = [trail[n - 1], trail[n]];
       if (a.inside !== b.inside) {
@@ -287,6 +311,11 @@ function install({ epoch, length }) {
         const by = flow(n) - beside;
         if (by > worst.hand.cells) worst.hand = told(n, by);
         continue;
+      }
+      // The view thrown back the way it came, while the wheel only goes one way (in past a galaxy's heart: through its hole and out again).
+      if (b.inside && way !== 0 && !a.ground && !b.ground) {
+        const against = (way > 0 ? a.depth / b.depth : b.depth / a.depth) - 1;
+        if (against * (env.h / 2) > worst.in.cells) worst.in = told(n, against * (env.h / 2), 'thrown back against the wheel, ');
       }
       // (Down on a world its ground is the picture: STEADY's.)
       if (a.ground || b.ground) continue;
@@ -318,17 +347,18 @@ function install({ epoch, length }) {
     }
     return worst;
   };
-  const journey = (act) => {
+  /** `way`: the wheel's, 1 in and -1 out. */
+  const journey = (way, act) => {
     trail.length = 0;
     act();
-    return { ...jumps(), pictures: trail.length };
+    return { ...jumps(way), pictures: trail.length };
   };
 
   /** A roll every four pictures: 15 a second, a hand in a hurry. */
   const GAP = 4;
   /** In to galaxy `dot` with the wheel, the pointer on it. */
   L.into = (dot) => {
-    const told = journey(() => {
+    const told = journey(1, () => {
       for (let n = 0; n < 2400 && st().rung !== 'galaxy'; n += 1) {
         if (st().rung === 'cosmos') {
           const p = fn.dotAt(st().cosmos, dot, env);
@@ -344,7 +374,7 @@ function install({ epoch, length }) {
   };
   /** Rolled on in, the pointer in the middle, until a system fills the view. */
   L.rollIn = () => {
-    const told = journey(() => {
+    const told = journey(1, () => {
       for (let n = 0; n < 1500 && L.scale() !== 'SYSTEM'; n += 1) {
         if (n % GAP === 0) L.act('wheel-in');
         frame();
@@ -355,7 +385,7 @@ function install({ epoch, length }) {
   };
   /** From where you are, the wheel out and out, to the web. */
   L.rollOut = () => {
-    const told = journey(() => {
+    const told = journey(-1, () => {
       for (let n = 0; n < 3000 && st().rung !== 'cosmos'; n += 1) {
         if (n % 6 === 0) L.act('wheel-out'); // (Ten a second: a quicker flick stops at the world by design.)
         frame();
@@ -425,14 +455,14 @@ function install({ epoch, length }) {
     const stars = new Set(L.stars);
     for (const p of L.pieces) if (p.kind === 'star') for (const i of p.cells) stars.add(i);
     const on = L.bodies.filter(([, x, y, r]) => x >= -r && y >= -r && x < env.w + r && y < env.h + r);
-    return { farMost: longs.length === 0 ? 0 : Math.max(...longs), farOver4: longs.filter((n) => n > 4).length, far: longs.length, stars: stars.size, pieces: Object.fromEntries(L.pieces.map((p) => [p.name, p.longs?.length ?? p.cells.length])), suns: on.filter((b) => b[0] === 0).length, worlds: on.filter((b) => b[0] === 1 || b[0] === 2).length, holes: on.filter((b) => b[0] >= 3).length, inside: s.rung === 'galaxy' };
+    return { farMost: longs.length === 0 ? 0 : Math.max(...longs), farOver4: longs.filter((n) => n > 4).length, far: longs.length, stars: stars.size, pieces: Object.fromEntries(L.pieces.map((p) => [p.name, p.longs?.length ?? p.cells.length])), suns: on.filter((b) => b[0] === 0).length, worlds: on.filter((b) => b[0] === 1 || b[0] === 2).length, holes: on.filter((b) => b[0] >= 3).length, body: L.pieces.filter((p) => p.kind === 'body').reduce((sum, p) => sum + p.cells.length, 0), inside: s.rung === 'galaxy' };
   };
   /** NEVER DARKER, on a page Luke's themes really have: cells under half the page's light in every colour that no hole, body or ground is in. */
   L.dark = (page) => {
     const ground = env.ground;
     env.ground = page;
     // (At POINT B the web is drawn once and kept: its holes are caught as the page changes under them.)
-    [L.watch, L.keep, L.pieces, L.holes] = [true, true, [], []];
+    [L.watch, L.keep, L.pieces] = [true, true, []];
     L.run(3);
     [L.watch, L.keep] = [false, false];
     env.ground = ground;
@@ -448,6 +478,7 @@ function install({ epoch, length }) {
     }
     for (const p of L.pieces) if (p.kind === 'dark') for (const i of p.cells) off[i] = 1;
     const s = st();
+    // (Of the last picture the web really made: at POINT B it makes one and keeps it.)
     if (s.rung !== 'galaxy') for (const [x, y, r] of L.holes) disc(x, y, r + 1);
     if (whole && L.ground !== null) for (const i of groundCells()) off[i] = 1;
     const own = parts(page);
@@ -614,4 +645,4 @@ function install({ epoch, length }) {
   return Object.entries(fn).filter(([, f]) => f === undefined).map(([k]) => k);
 }
 
-module.exports = { more, install };
+module.exports = { more, install, lost };
