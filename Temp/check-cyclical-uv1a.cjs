@@ -44,7 +44,20 @@ fs.mkdirSync(TMP, { recursive: true });
 const baseLib = path.join(TMP, 'base-lib');
 fs.cpSync(path.join(ROOT, 'app', 'lib'), baseLib, { recursive: true });
 for (const f of ['sim.ts', 'stamps.ts']) {
-  const text = execFileSync('git', ['show', `${BASE_COMMIT}:app/lib/backdrops/cyclical/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+  let text = execFileSync('git', ['show', `${BASE_COMMIT}:app/lib/backdrops/cyclical/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+  if (f === 'sim.ts') {
+    // THE LONG RED GLOW (3c3b1af8, 2026-12-22) came after BASE too, and is one line of the galaxies' colour table: an old galaxy stays brighter. BASE is given that
+    // line as today's file has it, so what differs from BASE is still the stamps alone, cell for cell. (Its ages are fate.ts's and rails.ts's, today's in both.)
+    const today = fs.readFileSync(path.join(LIB, 'backdrops', 'cyclical', 'sim.ts'), 'utf8');
+    const red = /const RED_LIGHT = ([\d.]+);/.exec(today)?.[1];
+    const [old, glow] = ['shade(base, DIM + (GLOW * m) / (BRIGHT_STEPS - 1))', 'shade(base, Math.max(DIM + RED_LIGHT * (1 - p), DIM + (GLOW * m) / (BRIGHT_STEPS - 1)))'];
+    assert.ok(red !== undefined && today.includes(glow) && text.split(old).length === 2, "the red glow's line is where it was, today and in BASE");
+    text = text.replace(old, () => glow.replace('RED_LIGHT', red));
+    // (dive.ts asks sim.ts whose life a dot lives since then, HOME's several dots one: today's own function, which draws nothing.)
+    const life = /export function lifeDotOf\([\s\S]*?\n\}\n/.exec(today)?.[0];
+    assert.ok(life !== undefined && !text.includes('lifeDotOf'), 'lifeDotOf is where it was');
+    text += `\n${life}`;
+  }
   fs.writeFileSync(path.join(baseLib, 'backdrops', 'cyclical', f), text);
 }
 const baseOut = path.join(TMP, 'base-out');
