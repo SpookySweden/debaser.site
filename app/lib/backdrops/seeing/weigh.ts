@@ -1,6 +1,7 @@
 import { pixel, type Palette } from '../engine';
 import type { AddBodies } from '../starfieldplus/draw-added';
 import { drawnBy, drawnLast, scratch } from '../starfieldplus/draw-lists';
+import { farNow } from '../starfieldplus/faraway';
 import type { Portrait } from '../starfieldplus/portrait';
 import { along, eyeOf } from './layers';
 
@@ -69,6 +70,8 @@ function tonesOf(palette: Palette, ground: number): void {
   Object.assign(lines, { palette, ground });
 }
 
+/** And where the galaxy's own pull is, close to a star: even, a step or two up from nothing. */
+const EVEN = 0.07;
 /** Where on the scale the pull at a world's own ground is (a sun's face: 1). */
 const WORLD = 0.5;
 /** A body's pull is worth a dent of its own out to where it is this share of its sun's. */
@@ -99,6 +102,7 @@ export function weighGalaxy(f: AddBodies): void {
   const { x, y, z, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = gcam;
   const [px, py, pz] = [x / radius, y / radius, z / radius];
   const core2 = HALO.core * HALO.core;
+  const local = 0.92 * farNow.along;
   const over = Math.exp(-Math.abs(py) / HALO.thick);
   const sunX = sun < 0 ? 0 : s.sx[sun];
   const sunY = sun < 0 ? 0 : s.sy[sun];
@@ -124,6 +128,8 @@ export function weighGalaxy(f: AddBodies): void {
           sum += HALO.disc * (t > 0 ? discAt(disc, (px + dx * t) * radius, (pz + dz * t) * radius) * thick * (2 - over) : discAt(disc, (px + dx * thick) * radius, (pz + dz * thick) * radius) * thick * over) * 6;
         }
         v = (Math.log2(Math.max(1e-6, sum)) + 2.4) / 9;
+        // (Close to a star the galaxy pulls alike all round: its slope goes, and what is near has the map.)
+        v += (EVEN - v) * local;
       }
       if (close > 0) {
         const d2 = (i * COARSE - sunX) ** 2 + (j * COARSE - sunY) ** 2;

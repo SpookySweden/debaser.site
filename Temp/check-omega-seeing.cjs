@@ -16,6 +16,7 @@
  *      reader's own on anybody's page: no worn look, PARTY or saved setting moves it, and no copy of the settings holds it.
  *  11. ONE PASSES INTO THE NEXT: the old picture goes dot by dot, never back, and is gone in 0.7 s; at once with motion off.
  *  12. WORLDS close up: their land by its warmth in HEAT.
+ *  13. WEIGHT, the web: the map is laid a slice a picture, slides with a hand at once, and thicker is never darker.
  * The old picture itself is held against main by `Temp/SPLIT-OMEGA/same-sky.cjs`; here switched off is held against never switched on.
  * Run: node Temp/check-omega-seeing.cjs (the clean run, then each plant: it must turn its own claim red).
  */
@@ -178,6 +179,40 @@ function claimsOf(L) {
   Y.SEEING.layer = 'natural';
   claim(12, 'in NATURAL a world\'s land is its own', G.landPalette(palette) === palette);
   Y.SEEING.layer = 'off';
+  // 13
+  {
+    const Q = L.of('seeing/weigh-web.ts');
+    const RR = L.of('cyclical/rails.ts');
+    const cycle = RR.makeCycle(RR.CYCLICAL_SEED, 3, { detail: 'low' });
+    const rails = RR.advance(cycle, RR.newState(cycle), 0.4);
+    const [ww, wh] = [240, 130];
+    const view = { s: 2 * Math.max(ww / RR.W, wh / RR.H), cx: RR.W / 2, cy: RR.H / 2 };
+    const px = new Uint32Array(ww * wh);
+    let ticks = 0;
+    Q.SLICE.now = () => (ticks += 1);
+    const lookAt = (v = view) => { px.fill(0); Q.weighWeb(px, ww, wh, v, 2, cycle, rails, palette, 0, 1, () => {}); return px.join(); };
+    const first = lookAt();
+    let laid = 1;
+    let now = first;
+    let changed = 1;
+    while (laid < 90) { const next = lookAt(); laid += 1; if (next !== now) changed = laid; now = next; }
+    let some = 0;
+    for (const c of px) if (c !== 0) some += 1;
+    claim(13, `the map is laid a slice a picture and then stands still (its last change at picture ${changed} of ${laid}, ${((100 * some) / px.length).toFixed(0)}% of the cells)`, changed >= 8 && changed < 80 && first !== now && some > px.length * 0.05);
+    Q.SLICE.now = () => 0;
+    const slid = { ...view, cx: view.cx + 20 / view.s };
+    px.fill(0);
+    Q.SLICE.now = () => (ticks += 100);
+    lookAt(slid);
+    const moved = Uint32Array.from(px);
+    lookAt(view);
+    let same = 0;
+    let of = 0;
+    for (let y = 0; y < wh; y += 1) for (let x = 0; x < ww - 20; x += 1) { if (px[y * ww + x + 20] === 0 && moved[y * ww + x] === 0) continue; of += 1; if ((px[y * ww + x + 20] === 0) === (moved[y * ww + x] === 0)) same += 1; }
+    claim(13, `a hand that slides the web slides the map at once (${(same / of).toFixed(2)} of it where it should be)`, same / of > 0.85);
+    const inks = Q.weightInks(palette, 0);
+    claim(13, 'thicker is never darker', inks.every((c, n) => n === 0 || lum(c) >= lum(inks[n - 1]) - 1));
+  }
   return out;
 }
 
@@ -226,9 +261,9 @@ function pictured(L, scene) {
     claim(7, 'no value that is no layer changes a cell', plain.equals(draw('rust')) && plain.equals(draw('off')));
     claim(7, 'NATURAL in colours of the reader\'s own is their colours, cell for cell', plain.equals((p.v.layer = 'natural', draw())));
     delete p.v.layer;
-    const each = ['natural', 'gases', 'heat'].map((layer) => { const px = draw(layer); return { px, stood: where() }; });
+    const each = ['natural', 'gases', 'heat', 'weight'].map((layer) => { const px = draw(layer); return { px, stood: where() }; });
     const apart = (a, b) => { const x = new Uint32Array(a.buffer, a.byteOffset, a.length / 4); const y = new Uint32Array(b.buffer, b.byteOffset, b.length / 4); let n = 0; let lit = 0; for (let i = 0; i < x.length; i += 1) { if (((x[i] | y[i]) & 0xffffff) !== 0) lit += 1; if (x[i] !== y[i]) n += 1; } return n / Math.max(1, lit); };
-    claim(7, `the three differ from the old picture and from each other (${apart(each[0].px, each[1].px).toFixed(2)}, ${apart(each[1].px, each[2].px).toFixed(2)} of the lit cells)`, each.every((e) => apart(e.px, plain) > 0.2) && apart(each[0].px, each[1].px) > 0.2 && apart(each[1].px, each[2].px) > 0.2);
+    claim(7, `the four differ from the old picture and from each other (${apart(each[0].px, each[1].px).toFixed(2)}, ${apart(each[1].px, each[2].px).toFixed(2)} of the lit cells)`, each.every((e) => apart(e.px, plain) > 0.2) && apart(each[0].px, each[1].px) > 0.2 && apart(each[1].px, each[2].px) > 0.2 && apart(each[2].px, each[3].px) > 0.2);
     claim(7, 'a layer moves no camera and no body', each.every((e) => e.stood === stood));
     claim(7, 'after OMEGA\'s picture no layer is left on', Y.SEEING.layer === 'off');
     draw();
@@ -261,6 +296,8 @@ const PLANTS = [
   { name: 'NATURAL whatever the COLOURS', part: 10, file: 'seeing/looking.ts', from: "values?.colours === 'true' ? 'natural' : 'off'", to: "'natural'" },
   { name: 'the old picture kept too long', part: 11, file: 'seeing/passage.ts', from: 'if (turn > along)', to: 'if (turn > Math.min(along, 0.5))' },
   { name: 'a worn look brings its owner\'s layer', part: 10, file: 'backdrops/store.ts', from: '  if (values[WAY_KEY] === way) return values;', to: '  if (values[WAY_KEY] !== undefined) return values;' },
+  { name: 'the map laid in one go', part: 13, file: 'seeing/weigh-web.ts', from: '} while (SLICE.now() - from < SLICE.ms);', to: '} while (true);' },
+  { name: 'the map left behind by a hand', part: 13, file: 'seeing/weigh-web.ts', from: '((view.cx - shown.cx) * shown.s) / shown.of + gw / 2', to: 'gw / 2' },
   { name: 'snow hot', part: 12, file: 'seeing/looking.ts', from: 'white: 0.16, vellum', to: 'white: 0.9, vellum' },
   { name: 'the layer left on', part: 7, file: 'cyclical/dive.ts', from: 'seeThrough(null);', to: '', scene: 'galaxy' },
   { name: 'the hole keeps the layer\'s colours', part: 9, file: 'starfieldplus/around.ts', from: ' || sourcesIn !== SEEING.layer', to: '' },
