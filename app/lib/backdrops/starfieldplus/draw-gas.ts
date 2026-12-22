@@ -16,7 +16,7 @@ import { farCell } from './stages';
 import { SEEING, looking } from '../seeing/looking';
 import { type Camera, MOST_SYSTEMS, NEAR_PLANE, type Projected, project } from './universe';
 import { DWARF, GONE } from './powers';
-import { awayBy, farNow } from './faraway';
+import { farNow, holeOff } from './faraway';
 import { BLOOM_DOTS, farCells } from './draw-lists';
 import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
@@ -213,8 +213,8 @@ const copyOf = (pixels: Uint32Array): Uint32Array => {
   return kept;
 };
 /** NIGHT SKY (`./faraway.ts`): the camera as far from a hole as the hole is drawn, for what is drawn round it. */
-const awayFrom = (hole: { x: number; y: number; z: number }, camera: Camera): Camera => {
-  const by = awayBy(farNow.along, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
+const awayFrom = (hole: { x: number; y: number; z: number; r?: number; born?: number }, camera: Camera): Camera => {
+  const by = holeOff(hole, camera);
   return by === 1 ? camera : { ...camera, x: hole.x + (camera.x - hole.x) * by, y: hole.y + (camera.y - hole.y) * by, z: hole.z + (camera.z - hole.z) * by };
 };
 
