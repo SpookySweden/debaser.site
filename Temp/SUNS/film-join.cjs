@@ -23,7 +23,9 @@ const [folder] = process.argv.slice(2);
   const moments = [starts[0] + 3, starts[0] + 8.3, starts[0] + 12.8, starts[1] + 3, starts[1] + 7.32, starts[2] + 2, starts[2] + 12];
   const stills = moments.map((t, i) => { const f = path.join(folder, `still-${i}.png`); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(t), '-i', path.join(folder, 'suns.mp4'), '-frames:v', '1', f]); return f; });
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...stills.flatMap((f) => ['-i', f]), '-filter_complex', `vstack=inputs=${stills.length}`, path.join(folder, 'sheet.png')], { stdio: 'inherit' });
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(folder, 'suns.mp4'), '-vf', 'fps=1.5,scale=480:-1:flags=area,tile=6x10', '-frames:v', '1', path.join(folder, 'strip.png')], { stdio: 'inherit' });
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(folder, 'suns.mp4'), '-vf', 'fps=1.5,scale=480:-1:flags=area,tile=6x11', '-frames:v', '1', path.join(folder, 'strip.png')], { stdio: 'inherit' });
   for (const f of fs.readdirSync(folder)) if (f.endsWith('.raw')) fs.rmSync(path.join(folder, f));
   console.log(`suns.mp4: ${(fs.statSync(path.join(folder, 'suns.mp4')).size / 1e6).toFixed(1)} MB, ${parts.reduce((a, p) => a + p.secs, 0)} seconds`);
 }
+// The swelling of each sun, two pictures a second: does it come up over seconds?
+for (const [name, at] of [['swell-one', 3.8], ['swell-two', 18.4]]) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(at), '-i', path.join(folder, 'suns.mp4'), '-vf', 'crop=958:1000:962:80,fps=2,scale=320:-1:flags=area,tile=6x2', '-frames:v', '1', path.join(folder, `${name}.png`)], { stdio: 'inherit' });
