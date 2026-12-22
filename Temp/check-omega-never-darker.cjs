@@ -130,7 +130,10 @@ claim('pictures: inside a galaxy sent on ten minutes, far out and by its hole, a
 });
 claim('over a bright cloud (NEBULAE) nothing smaller than a cell is a dark speck: every star, grain and faint sun of a galaxy leaves it as bright as it was', () => {
   const Y = L.of('starfieldplus/nebula/live.ts');
-  const [drawn, was] = [Y.drawNebulae, Y.NEBULAE.on];
+  // (The shells of dead suns are dust, and dark in front of a light: left out.)
+  const N = L.of('starfieldplus/nebulae.ts');
+  const [drawn, was, shells] = [Y.drawNebulae, Y.NEBULAE.on, N.drawClouds];
+  N.drawClouds = () => undefined;
   const cloud = E.pixel(230, 60, 110);
   const p = P.into({ kind: 'spiral', hour: 24 });
   P.stand(p, P.near(p.sky, 0.5), { zoom: 0.05 });
@@ -150,6 +153,7 @@ claim('over a bright cloud (NEBULAE) nothing smaller than a cell is a dark speck
     }
   } finally {
     Y.drawNebulae = drawn;
+    N.drawClouds = shells;
     Y.NEBULAE.on = was;
   }
   assert.ok(dots > 40, `${dots} suns smaller than a cell were drawn over it`);

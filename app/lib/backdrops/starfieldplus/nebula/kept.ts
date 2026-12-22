@@ -296,7 +296,8 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
     const kx = tw / t.wide;
     const ky = th / t.high;
     // (Coarser than the cells: each cell reads a little aside of its place, so its dots run into each other.)
-    const blur = Math.round((Math.min(1, Math.max(0, (c.focal * shareP) / kx - 1.02) * 1.6) * FINE) / 256);
+    // (The nearer you have come since it was looked at, the wider its dots are: by `shareP`, which shrinks.)
+    const blur = Math.round((Math.min(1, Math.max(0, c.focal / (kx * shareP) - 1.02) * 1.6) * FINE) / 256);
     const { under, over } = t;
     const plain = blur === 0;
     // (Its dots are wider than a cell: two cells side by side share one look.)

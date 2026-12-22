@@ -29,7 +29,7 @@ if (argv[0] === '--here') {
   const run = argv.slice(argv.indexOf('--') + 1);
   const id = `nebulae-${Date.now().toString(36)}`, dir = `${HOME}\\neb\\${id}`, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'neb-'));
   const tar = path.join(tmp, 'new.tar');
-  execFileSync('C:\\Windows\\System32\\tar.exe', ['-cf', tar, 'app/lib', 'Temp/NEBULAE', 'Temp/SPLIT-OMEGA', 'Temp/omega-sim.cjs'], { cwd: root });
+  execFileSync('C:\\Windows\\System32\\tar.exe', ['-cf', tar, 'app/lib', 'Temp/NEBULAE', 'Temp/SPLIT-OMEGA', 'Temp/NIGHT-SKY', 'Temp/omega-sim.cjs', 'Temp/check-omega-nebulae.cjs', 'Temp/check-omega-nebula-live.cjs', 'Temp/check-omega-never-darker.cjs'], { cwd: root });
   if (old) execFileSync('git', ['-C', root, 'archive', '-o', path.join(tmp, 'old.tar'), old, 'app/lib']);
   const ssh = (cmd) => spawnSync('ssh', ['-o', 'BatchMode=yes', host, cmd], { encoding: 'utf8', windowsHide: true, timeout: 90000 });
   if (ssh(`mkdir "${dir}\\old"`).status !== 0) { console.log(`NOT MEASURED: ${host} does not answer`); process.exit(3); }

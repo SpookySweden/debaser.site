@@ -5,7 +5,7 @@ import type { TwoLight } from './closeup';
 import type { Cloud } from './nebulae';
 import { beaconLight, worldTiers } from './beacons';
 import { DIM_COST } from '../cyclical/two-suns';
-import { overPage } from './page';
+import { laidOn, overPage } from './page';
 
 /* ================================================================== drawing */
 
@@ -171,6 +171,6 @@ export function dottedRing(pixels: Uint32Array, w: number, h: number, cx: number
     const a = (d / dots) * Math.PI * 2;
     const x = Math.floor(cx + Math.cos(a) * r);
     const y = Math.floor(cy + Math.sin(a) * r);
-    if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = colour;
+    if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = laidOn(pixels[y * w + x], colour);
   }
 }
