@@ -27,6 +27,8 @@
  * - the guard's coverage (review of piece 3): the saved stream is read whole, page by page; TAG STATION's never-saved results are read; a
  *   pooled sound (Openverse audio) is kept; one bad pool file costs only itself; what was read is written as it goes, ids first; the
  *   reader's own queries are held against a pretend Supabase; both of the search route's sent() calls are there
+ * - the ring is kept on disk too (the site restarts about every half hour): a start allows the ids a search sent before it, five thousand at
+ *   most, and a forged or half-written file lets in nothing that is not an id the helper looks for
  * - part 3, by an item's own id and nothing else: a PeerTube catalogue video (Sepia in batches of 20, its own copy first, then the
  *   video's own server's, one instance paced), a TVmaze show, a Wikidata film (TMDB poster, the site's own token, never echoed), a book
  *   (a cover any edition holds, its ISBN's, an archive scan, Gutenberg's); a hostile or missing answer leaves the symbol
@@ -624,7 +626,14 @@ async function main() {
 
     // The reader's own queries, held against a pretend Supabase: the saved stream whole, in pages, and the never-saved results.
     const savedIds = Array.from({ length: 1005 }, (_, i) => `peertube:${uu(5000 + i)}`);
-    const seenIds = [`peertube:${uu(6000)}`, `tvmaze:6000`];
+    // TAG STATION's never-saved results: the live host answers at most a thousand rows, and the station asks only for rows with words in them.
+    const seenRows = [
+      ...Array.from({ length: 1100 }, (_, i) => ({ id: `peertube:${uu(8000 + i)}`, words: [] })),
+      ...Array.from({ length: 400 }, (_, i) => ({ id: `peertube:${uu(9500 + i)}`, words: ['x'] })),
+      { id: `peertube:${uu(6000)}`, words: ['x'] },
+      { id: 'tvmaze:6000', words: ['x'] },
+    ];
+    const seenIds = seenRows.filter((row) => row.words.length > 0).map((row) => row.id);
     const asked = [];
     const keys = new Set();
     const fakeSupabase = async (input, init) => {
@@ -633,11 +642,11 @@ async function main() {
       asked.push(url.pathname + url.search);
       const rows = (list, field) => {
         const offset = Number(url.searchParams.get('offset') ?? 0);
-        const limit = Number(url.searchParams.get('limit') ?? 1000);
+        const limit = Math.min(1000, Number(url.searchParams.get('limit') ?? 1000));
         return Response.json(list.slice(offset, offset + limit).map((value) => ({ [field]: value })));
       };
       if (url.pathname.endsWith('/web_items')) return rows(savedIds, 'id');
-      if (url.pathname.endsWith('/web_seen_items')) return rows(seenIds, 'id');
+      if (url.pathname.endsWith('/web_seen_items')) return rows(seenRows.filter((row) => url.searchParams.get('words') !== 'neq.{}' || row.words.length > 0).map((row) => row.id), 'id');
       if (url.pathname.endsWith('/web_pool_shards')) return rows(['a.bin', 'b.bin'], 'path');
       if (url.pathname.includes('/storage/v1/object/web-pool/a.bin')) return new Response(pool([['peertube', uu(7000)]]), { headers: { 'Content-Type': 'application/octet-stream' } });
       return new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } });
@@ -650,7 +659,7 @@ async function main() {
 
     // Both of the search route's answers tell the guard what they sent.
     const routeText = readFileSync(join(__dirname, '..', 'app', 'api', 'web', 'search', 'route.ts'), 'utf8');
-    ok((routeText.match(/pictureGuard\(\)\.sent\(/g) ?? []).length === 2 && /pictureGuard\(\)\.sent\(\[item\.id\]\)/.test(routeText) && /pictureGuard\(\)\.sent\(items\.map/.test(routeText), "a search's answer, and a pasted link's, both tell the guard which ids they sent");
+    ok((routeText.match(/pictureGuard\(\)\.sent\(/g) ?? []).length === 2 && /pictureGuard\(\)\.sent\(\[item\.id\]\)/.test(routeText) && /pictureGuard\(\)\.sent\(items\.map/.test(routeText), "a search's answer, and a pasted link's, both tell the guard which ids they sent (a repeat search the browser keeps for five minutes sends nothing, so it is the ring on disk that holds those ids over a restart)");
 
     // A start of the site: what the last one read is there at once, and only new files are read.
     down = false;
@@ -667,6 +676,23 @@ async function main() {
     await brokenStart.idle();
     ok(brokenStart.allows(uuidOf(900)) && !brokenStart.allows(uuidOf(950)), 'a start that cannot reach the pool still allows what was kept, and nothing else of the catalogue');
     down = false;
+
+    // The ring survives a start.
+    const ringDir = join(dir, 'ring');
+    const ringed = createGuard({ reader: null, dir: ringDir, now: () => clock });
+    ringed.sent(['books:OL42W', 'tvmaze:42', 'youtube:abcdefghijk']);
+    await ringed.flush();
+    ok(!existsSync(join(ringDir, 'ring.ndjson.new')) && readFileSync(join(ringDir, 'ring.ndjson'), 'utf8') === 'r books:OL42W\nr tvmaze:42\n', 'the ids a search sent are written beside the pictures (only ones the helper looks for), anew and put in place');
+    const restartedRing = createGuard({ reader: null, dir: ringDir, now: () => clock });
+    await new Promise((done) => setTimeout(done, 100));
+    ok(restartedRing.allows('books:OL42W') && restartedRing.allows('tvmaze:42') && !restartedRing.allows('books:OL43W'), 'after a start the ids a search sent before it are allowed at once');
+    writeFileSync(join(ringDir, 'ring.ndjson'), Array.from({ length: 6000 }, (_, i) => `r tvmaze:${80000 + i}\n`).join('') + 'r https://evil.example/a.jpg\nr ../x\ngarbage\nr tvmaze:9' );
+    const longRing = createGuard({ reader: null, dir: ringDir, now: () => clock });
+    await new Promise((done) => setTimeout(done, 100));
+    ok(!longRing.allows('tvmaze:80000') && longRing.allows('tvmaze:85999') && longRing.allows('tvmaze:80999') === false && !longRing.allows('https://evil.example/a.jpg') && !longRing.allows('../x'), 'the file is bounded to the last five thousand, and what is not an id the helper looks for is let in by nothing');
+    longRing.sent(['books:OL44W']);
+    await longRing.flush();
+    ok(readFileSync(join(ringDir, 'ring.ndjson'), 'utf8').split('\n').filter(Boolean).length === 5000 && readFileSync(join(ringDir, 'ring.ndjson'), 'utf8').endsWith('r books:OL44W\n'), 'and what is written is bounded too, the newest last');
 
     const shows = ['tvmaze:1', 'tvmaze:2', 'tvmaze:3', 'tvmaze:4'];
     const showsBefore = visits.length;

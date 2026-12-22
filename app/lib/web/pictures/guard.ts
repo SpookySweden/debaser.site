@@ -9,8 +9,8 @@ import { picturesDir } from './store';
  * WHICH IDS THE PICTURE HELPER MAY LOOK FOR (Luke, 2026-12-22: "Only ids we sent", then "Also trust the catalogue"). The page names an
  * item by its id and nothing else, and an id nobody here ever handed out gets no ask of anyone and no share of a day's allowance:
  *
- *   - the ring: the last few thousand ids this server itself sent in a search, kept in memory (a minute of nothing after a restart is
- *     accepted);
+ *   - the ring: the last few thousand ids this server itself sent in a search, kept in memory and written beside the pictures
+ *     (`ring.ndjson`), because the site restarts about every half hour;
  *   - the catalogue: the PeerTube, TVmaze and Wikidata items, and Openverse's sounds, in the pool's own compressed files, which the server
  *     reads itself in the background (two files at a time, once, then only the files that are new, every half hour);
  *   - the saved stream's ids, all of them (paged), and the never-saved results TAG STATION shows (`web_seen_items`, the newest).
@@ -37,8 +37,8 @@ const RETRY_MS = 5 * 60_000;
 const FILES_AT_ONCE = 2;
 /** What has been read is written down after this many files, so a rebuild in the middle of the first long read keeps its progress. */
 const KEEP_EVERY = 20;
-/** How many never-saved results to take: the newest, as TAG STATION shows. */
-const SEEN_MOST = 2000;
+/** How many pages of never-saved results to take: the newest two thousand with words, more than TAG STATION shows of them. */
+const SEEN_PAGES = 2;
 const PAGE = 1000;
 const PAGES_MOST = 20;
 const SAVED_PAGES_MOST = 50;
@@ -61,6 +61,9 @@ export type GuardDeps = {
 };
 
 const KEPT_FILE = 'catalogue.ndjson';
+const RING_FILE = 'ring.ndjson';
+/** The ring is written this long after the last change, not at every search. */
+const RING_WRITE_MS = 5_000;
 
 export function createGuard(deps: GuardDeps) {
   const now = deps.now ?? Date.now;
@@ -87,6 +90,55 @@ export function createGuard(deps: GuardDeps) {
           },
           () => undefined,
         );
+
+  /** The ids a search sent before the last start, the newest last. Whatever is not an id the helper looks for is let in by nothing. */
+  const ringRestored: Promise<void> =
+    deps.dir === undefined
+      ? Promise.resolve()
+      : readFile(path.join(/* turbopackIgnore: true */ deps.dir, RING_FILE), 'utf8').then(
+          (text) => {
+            const sentSince = [...ring.keys()];
+            ring.clear();
+            for (const line of text.split('\n')) {
+              const id = line.startsWith('r ') ? line.slice(2) : '';
+              if (ASKABLE.test(id)) {
+                ring.delete(id);
+                ring.set(id, true);
+              }
+            }
+            // What was sent since this start is newer than all of that.
+            for (const id of sentSince) {
+              ring.delete(id);
+              ring.set(id, true);
+            }
+            while (ring.size > RING_MOST) ring.delete(ring.keys().next().value as string);
+          },
+          () => undefined,
+        );
+
+  let ringDirty = false;
+  let ringWriting: Promise<void> | null = null;
+  let ringTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** The ring, written anew and put in place. One write at a time. */
+  async function writeRing(): Promise<void> {
+    if (deps.dir === undefined) return;
+    while (ringWriting !== null) await ringWriting;
+    if (!ringDirty) return;
+    ringDirty = false;
+    const dir = deps.dir;
+    ringWriting = (async () => {
+      const file = path.join(/* turbopackIgnore: true */ dir, RING_FILE);
+      await mkdir(dir, { recursive: true });
+      await writeFile(`${file}.new`, [...ring.keys()].map((id) => `r ${id}\n`).join(''));
+      await rename(`${file}.new`, file);
+    })()
+      .catch(() => undefined)
+      .finally(() => {
+        ringWriting = null;
+      });
+    await ringWriting;
+  }
 
   /** The files read and the ids in them, written anew and put in place, as the notes are. */
   async function keep(): Promise<void> {
@@ -165,12 +217,29 @@ export function createGuard(deps: GuardDeps) {
   return {
     /** These ids were just sent to somebody: the page may ask for pictures for them. */
     sent(ids: Iterable<string>): void {
+      let any = false;
       for (const id of ids) {
         if (!ASKABLE.test(id)) continue;
         ring.delete(id);
         ring.set(id, true);
         if (ring.size > RING_MOST) ring.delete(ring.keys().next().value as string);
+        any = true;
       }
+      if (!any || deps.dir === undefined) return;
+      ringDirty = true;
+      // Written a few seconds after the last search, never in the way of one.
+      if (ringTimer === null) {
+        ringTimer = setTimeout(() => {
+          ringTimer = null;
+          void ringRestored.then(writeRing);
+        }, RING_WRITE_MS);
+        ringTimer.unref();
+      }
+    },
+    /** For a check, and for a stop: write the ring now. */
+    async flush(): Promise<void> {
+      await ringRestored;
+      await writeRing();
     },
     allows(id: string): boolean {
       if (ring.has(id)) return true;
@@ -232,10 +301,19 @@ export function supabaseReader(env: Record<string, string | undefined> = process
         ids.push(...(data ?? []).map((row) => String((row as { id: unknown }).id)));
         if ((data ?? []).length < PAGE) break;
       }
-      // What TAG STATION shows of the results nobody saved: the newest, as it asks for them.
-      const seen = await client.from('web_seen_items').select('id').order('published_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).limit(SEEN_MOST);
-      if (seen.error) throw new Error('SEEN_ROWS');
-      ids.push(...(seen.data ?? []).map((row) => String((row as { id: unknown }).id)));
+      // What TAG STATION shows of the results nobody saved: the newest with words, in its own order, page by page (the host answers a thousand rows at most).
+      for (let page = 0; page < SEEN_PAGES; page += 1) {
+        const seen = await client
+          .from('web_seen_items')
+          .select('id')
+          .neq('words', '{}')
+          .order('published_at', { ascending: false, nullsFirst: false })
+          .order('id', { ascending: false })
+          .range(page * PAGE, (page + 1) * PAGE - 1);
+        if (seen.error) throw new Error('SEEN_ROWS');
+        ids.push(...(seen.data ?? []).map((row) => String((row as { id: unknown }).id)));
+        if ((seen.data ?? []).length < PAGE) break;
+      }
       return ids;
     },
   };
