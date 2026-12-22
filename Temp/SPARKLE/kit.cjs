@@ -9,7 +9,7 @@ const ts = require('typescript');
 const ROOT = path.join(__dirname, '..', '..');
 const found = (p) => [`${p}.ts`, path.join(p, 'index.ts'), p].find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
 
-function load(root = ROOT, name = 'now', plant = null) {
+function load(root = ROOT, name = 'now', plant = null, lay = []) {
   let planted = plant === null;
   const OUT = fs.mkdtempSync(path.join(os.tmpdir(), `sparkle-${name}-`));
   process.on('exit', () => fs.rmSync(OUT, { recursive: true, force: true }));
@@ -26,6 +26,11 @@ function load(root = ROOT, name = 'now', plant = null) {
       }
       planted = true;
     }
+    // (`lay`: a list of such edits, each to its own file, laid over a copy: a hook-up tried before it is made.)
+    for (const [where, ...edits] of lay) if (file.replace(/\\/g, '/').endsWith(`backdrops/${where}`)) for (let k = 0; k < edits.length; k += 2) {
+      if (text.split(edits[k]).length !== 2) throw new Error(`${where}: this line is there ${text.split(edits[k]).length - 1} times, not once: ${edits[k].slice(0, 120)}`);
+      text = text.replace(edits[k], () => edits[k + 1]);
+    }
     const js = ts.transpileModule(text, { compilerOptions: { module: 'commonjs', target: 'es2020', esModuleInterop: true } }).outputText;
     const to = path.join(OUT, path.relative(base, file)).replace(/\.ts$/, '.js');
     fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -33,12 +38,12 @@ function load(root = ROOT, name = 'now', plant = null) {
     for (const m of js.matchAll(/require\("(\.[^"]+)"\)/g)) go(found(path.resolve(path.dirname(file), m[1])));
   };
   for (const f of ['sim', 'dive', 'cycle', 'rails', 'fate', 'places', 'looks', 'galaxies', 'structure', 'field', 'layout']) go(path.join(base, 'cyclical', `${f}.ts`));
-  for (const f of ['book', 'sparkle']) if (fs.existsSync(path.join(base, 'cyclical', `${f}.ts`))) go(path.join(base, 'cyclical', `${f}.ts`));
+  for (const f of ['book', 'book-held', 'sparkle', 'suns-hookup']) if (fs.existsSync(path.join(base, 'cyclical', `${f}.ts`))) go(path.join(base, 'cyclical', `${f}.ts`));
   go(path.join(base, 'starfieldplus', 'def.ts'));
   if (!planted) throw new Error(`nothing loads ${plant[0]}`);
   const at = (f) => require(path.join(OUT, `${f}.js`));
-  // (Its switch is off till Luke has said yes: here it is on, but in a tree loaded as `off` or `today`.)
-  if (fs.existsSync(path.join(OUT, 'cyclical', 'sparkle.js'))) at('cyclical/sparkle').SPARKLE.on = name !== 'off' && name !== 'today';
+  // (Its switch is off till Luke has said yes: here it is on, but in a tree loaded as `off`, `today` or `before`.)
+  if (fs.existsSync(path.join(OUT, 'cyclical', 'sparkle.js'))) at('cyclical/sparkle').SPARKLE.on = !['off', 'today', 'before'].includes(name);
   const S = at('cyclical/sim');
   const E = at('engine');
   S.AUTO.on = false;

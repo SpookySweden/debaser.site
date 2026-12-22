@@ -4,6 +4,9 @@ The law (`app/lib/backdrops/cyclical/drawing-in.ts`) after FEEDBACK.md's three c
 patches (18,050 a universe) by `node Temp/check-omega-drawing-in.cjs --table` (`--table 0` for the second twenty). Times are of an hour's cycle. Taken, inside:
 at or past its date. `FALL.power` is 1.5, the edge's far end `FAR` is 0.612, `REACH_OUT.share` is 0.5.
 
+Since ONE LIFE (later the same day) each galaxy has a share of its own, its distance's times a seeded 0.75 to 1, where all had the middle, 0.875. Taken at the turn:
+15.3 for 14.9 (cycles 420 to 439) and 16.3 for 15.9 (0 to 19); half inside at 42:33 and 42:28, 4 seconds sooner; the first hole joins as before. The tables below are from before it.
+
 ## What the three changes did (cycles 420 to 439, the mean of the 20)
 
 | | Before (923a5732) | Now | FEEDBACK.md expected | Met? |

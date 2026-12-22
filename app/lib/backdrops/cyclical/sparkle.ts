@@ -17,7 +17,7 @@
  * backwards undoes them, and with time stopped they hold still. PURE: no clock, no random, no DOM.
  */
 import type { Points } from '../starfieldplus/draw-sparkle';
-import { EDGE, RULE, STEPS, eatenOf, type Book } from './book';
+import { EDGE, GREAT_CROWD, RULE, STEPS, eatenOf, type Book } from './book';
 
 export const SPARKLE = {
   /** Off until Luke has seen it: true is all it takes. */
@@ -48,7 +48,7 @@ export const SPARKLE = {
   late: 1.1 / 1000,
   waits: [0.0004, 0.4] as const,
   /** A crowd lights its cloud in gas this thick (thousandths): so many points, from and to, so far from the sun (from and to, the galaxy's units), coming and going over so many steps. */
-  thick: 500,
+  thick: GREAT_CROWD,
   crowd: [3, 8] as const,
   reach: [28, 85] as const,
   edge: 5,

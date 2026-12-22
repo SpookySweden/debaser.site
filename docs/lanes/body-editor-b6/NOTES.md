@@ -48,6 +48,7 @@ made a hole, gone dark or fallen into something leaves its worlds as plain balls
 ## Consequences to know
 - SIZE with DENSITY held changes the mass by the cube. HOLD MASS for a change of looks only.
 - A sun at x2 loosens 304 of 319 one-sun systems, and worlds then fall in. As before.
+- With its whole system in view a sun is a dot with a cross at any mass (true sizes): there MASS shows as the colour of its glow and its worlds falling in. Roll in to see it swell. Session 1 flew the camera in when a sun came loose; now the view stays where you had it.
 - A loose sun goes on swallowing what falls in, so its MASS can creep up after AS MADE; it is then marked, truthfully.
 - In the RAINBOW and NIGROSINE colour sets a sun's colour is dealt by its heat, so it changes hue as its MASS is dragged, off its rails as on them. In TRUE COLOUR it goes red to blue.
 - [ + ] pressed many times very fast can lose a press or two: each press adds a tenth to the last number the sky sent back.
@@ -65,12 +66,12 @@ Mending them turned up three more, mended the same way: RESET after a sun had be
 opened afresh showed the last one's loose system.
 
 ## Proof
-The code is `ddb69e76`; the commit after it changes only these notes. The whole proof ran on `33f84572`; after it came two small changes (a path nothing reached taken out of `edit-live.ts`; the
-drive and one claim), and the checks they touch and the Windows drive ran again on `ddb69e76`.
+The whole proof ran on `33f84572`. After it: a path nothing reached taken out of `edit-live.ts`, one claim made stronger, the drive's rolling in, and `main` merged once more (two files clashed, in their import lines only).
+On the merged code these ran again: `check-cyclical-edit`, `-dive`, `-moon-weight`, `-true-colour`, `-live-step`, `-scenes`, `check-terrain-eye`, `check-omega-fated`, `-fated-live`, `-rolls`, the build and its trace, typecheck, tokens, and the drive.
 - `check-cyclical-edit.cjs`: all held; new sections 13a2 and 14a to 14g. Plants (`Temp/cyclical/mutate-edit.cjs`): 116, all red. (On `33f84572` two stayed green. One showed a weak claim, now stronger and red;
   the other broke the path taken out, and went with it.)
-- `drive-cyclical-edit.cjs`: OK on GitHub's Windows, and here. Once here, with the machine full, the sun at three times its mass read smaller than before; it has not come again in four runs. My guess is a
-  falling world in front of it. The step now looks a few times and keeps a picture (`b6-sun-hidden-*`).
+- `drive-cyclical-edit.cjs`: OK on GitHub's Windows, and here, quiet and with every processor busy. It had failed now and then on "bigger in the sky": it stopped rolling in while the sun was still a dot, its orbits counting as light.
+  It now rolls in until the sun's disc fills the middle.
 - `checks:changed`: 198 of 202 passed. Red: `check-floating-player.cjs` and `check-starfieldplus-descent.cjs` (red on `main` here too) and `check-cyclical-dive.cjs` for its frame times only: all 567 of its other claims hold, and
   `main` misses frame times here too. `check-build-trace.cjs` had no fresh build there; run on one, it passed.
 - `same-sky.cjs` against `main`: 25 of 27 scenes the same, STARFIELDPLUS's among them. `edit` differs by the card's words. `ground` differs only in what the pointer names (the hidden sun): every picture in it is cell for cell the
