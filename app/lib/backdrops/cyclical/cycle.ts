@@ -18,7 +18,7 @@ export type PhaseId = 'open' | 'pbh' | 'dark' | 'friction' | 'horizon' | 'pointb
 export type Phase = { id: PhaseId; word: string; from: number; to: number };
 
 /**
- * The seven phases, as shares of one cycle (SPEC "What Luke sees, phase by phase"). `word` is what the corner readout says.
+ * The seven phases, as shares of one cycle (SPEC "What Luke sees, phase by phase"). `word` is on no screen: what is shown is `cosmology.ts`'s acts (one set of names).
  * OPEN MOMENT: his B7 ("the open moment"). THE GOO: his word (2026-12-22; the id stays `pbh`). DARK MATTER, FRICTION, EVENT
  * HORIZON, POINT B: his glossary. THAT IS THIS AND THIS IS THAT: his phrase (B4), shown while the zoom carries one cycle into the next.
  */
