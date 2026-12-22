@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* LOOK AT IT, picture by picture (SMOOTH ROLLS, 2026-12-22): rolls in past a galaxy's heart to a star and back out to the web, and
- * says for every picture where the view is and what it follows. `--cycle 2552 --at 0.30 --dot 7301 --out x.json [--film x.mp4]`. */
+ * says for every picture where the view is and what it follows. `--cycle 2552 --at 0.30 --dot 7301 --out x.json [--film x.mp4] [--only in] [--fling]`. */
 const fs = require('node:fs');
 const { open, film, sleep } = require('./omega.cjs');
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
@@ -48,11 +48,21 @@ async function main() {
     say('IN ', result.in ?? []);
     if (only === 'in') return;
     result.out = await trace(async () => {
-      for (let n = 0; n < 90 && (await sky.see()).rung !== 'cosmos'; n += 1) await sky.roll(-1, gap);
-      await sky.roll(-20, 70);
+      // (`--fling`: a free-spinning wheel, 12 rolls at once; else a roll each `gap`.)
+      if (process.argv.includes('--fling')) {
+        for (let n = 0; n < 6; n += 1) {
+          for (let k = 0; k < 12; k += 1) await sky.act('wheel-out');
+          await sleep(300);
+        }
+      } else {
+        for (let n = 0; n < 90 && (await sky.see()).rung !== 'cosmos'; n += 1) await sky.roll(-1, gap);
+        await sky.roll(-20, 70);
+      }
       await sleep(1000);
     });
     say('OUT', result.out);
+    const over = result.out.findIndex((f) => f.rung === 'cosmos');
+    console.log(`the hand-over: ${result.out.slice(Math.max(0, over - 4), over + 8).map((f, n) => `${n === 4 ? '| ' : ''}${f.zoomed}`).join(' ')}`);
   };
   if (process.argv.includes('--film')) {
     const told = await film(sky, arg('--film'), both, { width: 1280, crf: 27 });
