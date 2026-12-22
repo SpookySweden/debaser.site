@@ -24,7 +24,7 @@ const GROUND = rgb(mod.exports.DYES[process.env.GROUND_DYE ?? 'signalGround']);
 const LAW = fs.existsSync(path.join(process.env.NIGHT_SKY_TREE ?? ROOT, 'app/lib/backdrops/starfieldplus/faraway.ts')) ? L.of('starfieldplus/faraway.ts').AWAY : { on: false };
 
 /** OMEGA in a galaxy: HOME, or the first of a kind, at an hour of the cycle (0 to 60). */
-function into({ hour = 24, kind = 'home', nth = 0, lives } = {}) {
+function into({ hour = 24, kind = 'spiral', nth = 0, lives } = {}) {
   const C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts'), G = L.of('cyclical/galaxies.ts'), F = L.of('cyclical/fate.ts');
   const { CYCLICAL_DEF } = L.of('cyclical/def.ts');
   S.AUTO.on = false;

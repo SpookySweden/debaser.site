@@ -2,6 +2,7 @@ import { dye, mix, pixel, type Palette } from '../engine';
 import { arc, drawnOut, grand, imageOf, skyX, skyY, skyZ, spot, twinOf } from './grand';
 import { seeded, type Camera } from './universe';
 import { overPage } from './on-page';
+import type { NightGalaxy } from '../cyclical/nightmap';
 
 /**
  * THE GALAXY (STARFIELDPLUS-2 step 1, SPEC-backgrounds.md "STARFIELDPLUS"; Luke, 2026-11-30: "lets make it the best it can
@@ -139,7 +140,7 @@ export function farGalaxies(): Far[] {
 }
 
 /** OMEGA (DIVE part 4): the web's own galaxies in place of the nine painted ones, when set (`cyclical/websky.ts`). */
-export const farSky: { list: Far[] | null; /** The universe's hour (a share of its cycle), for how dark its sky is (`nightsky.ts`). */ hour?: number } = { list: null };
+export const farSky: { list: Far[] | null; /** The universe's hour (a share of its cycle), for how dark its sky is (`nightsky.ts`). */ hour?: number; /** What the map says at that hour (`cyclical/nightmap.ts`): its galaxies alight round this one, and how many of all there are, 0 to 1. */ near?: readonly NightGalaxy[]; share?: number } = { list: null };
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
