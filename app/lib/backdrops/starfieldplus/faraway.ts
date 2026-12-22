@@ -1,11 +1,13 @@
 /**
  * NIGHT SKY, THE LAW (Luke, 2026-12-22: "the stretching that occurs as we zoom in, needs to also stretch away everything that is
- * far"): how much farther off than the galaxy's own numbers say every far thing is drawn, by how near you are to a star. 1 out in
- * the galaxy, `MOST` from a little before a system fills the view and all the way down to a world's ground.
+ * far"): how much farther off than the galaxy's own numbers say every far thing is drawn, by two things: how near you are to a star
+ * (not at all out in the galaxy; whole from a little before a system fills the view, down to a world's ground), and how far off
+ * the thing is. Space opens the more the farther it reaches: what is near draws off a little, what is far a great deal.
  *
  * A thing drawn `away` times farther in the same direction keeps its place in the sky and is `away` times smaller: so the great
- * hole, the other galaxies and the clouds draw off and shrink, and what is a point stays a point where it was. One rule, one
- * number a picture, for everything far.
+ * hole, the other galaxies and the clouds draw off and shrink, and what is a point stays a point where it was. One rule for
+ * everything far. So from most stars the galaxy's hole is too far to be seen, and from the few near it, it hangs in the sky,
+ * the larger the nearer (Luke, 2026-12-22: "for systems that are close enough to the black hole for it to be relavant it would apply that you can see it").
  *
  * PURE: no clock, no state, no memory: only where the camera is. Rolling out gives every picture back.
  */
@@ -14,7 +16,10 @@ import { gearAlong } from './stretch';
 /** One switch for the whole of it (as `SPREAD.on`): off, every picture is as it was, cell for cell. */
 export const AWAY = {
   on: true,
-  /** How many times farther everything far is, close to a star. */
+  /** Close to a star: a thing `at` units off (the nearest a star ever is to its galaxy's heart) is drawn `near` times as far, one twice as far off 2 ^ `grows` times that, and so on to `most`. */
+  at: 240,
+  near: 20,
+  grows: 2,
   most: 1000,
   /** It begins so many rolls out from a system's own arrival, and is whole so many rolls out (before you arrive, so inside a system nothing stretches). */
   from: 30,
@@ -40,8 +45,8 @@ export function awayAlong(far: number, arrival: number, heart: number): number {
   return 1 - gearAlong(n - AWAY.whole, rolls);
 }
 
-/** That many times farther: the same share every roll. */
-export const awayBy = (along: number): number => (along <= 0 ? 1 : AWAY.most ** along);
+/** How many times farther a thing `off` units away is drawn (Infinity: outside the galaxy): the same share more every roll in. */
+export const awayBy = (along: number, off: number): number => (along <= 0 ? 1 : Math.max(1, Math.min(AWAY.most, AWAY.near * (off / AWAY.at) ** AWAY.grows)) ** along);
 
-/** What this picture is drawn with: how far along (0 to 1), and how many times farther. Set once a picture, before anything far is drawn. */
-export const farNow = { along: 0, by: 1 };
+/** What this picture is drawn with: how far along (0 to 1). Set once a picture, before anything far is drawn. */
+export const farNow = { along: 0 };

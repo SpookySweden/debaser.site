@@ -19,7 +19,7 @@ import { lobesOf, WISPS as NEAR, type Wisps } from './wisps';
 import { GASLIGHT as GL, lightAt, newNovaAt, newSunLight, newSunSet, novaAt, pickSuns, type Novas } from './gaslight';
 import { flowAt, newFlow, wakeClearAt, type Wake } from './gasflow';
 
-import { farNow } from './faraway';
+import { awayBy, farNow } from './faraway';
 
 type DyeName = (typeof DYES)[number];
 
@@ -629,14 +629,20 @@ export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number, f
  * the root here rather than the whole way: the great ones are left as small soft patches. The same list while nothing has moved.
  */
 const CLOUD_OFF = 0.42;
-const offNow = { from: null as readonly Cloud[] | null, by: 1, x: 0, y: 0, z: 0, list: [] as readonly Cloud[] };
+const offNow = { from: null as readonly Cloud[] | null, along: 0, x: 0, y: 0, z: 0, list: [] as readonly Cloud[] };
 function drawnOff(clouds: readonly Cloud[], camera: Camera): readonly Cloud[] {
-  if (farNow.by === 1) return clouds;
-  const by = farNow.by ** CLOUD_OFF;
+  const { along } = farNow;
+  if (along <= 0) return clouds;
   // (From where the camera was when they were last moved, till it has gone far enough to tell: they are kept while it stands.)
-  if (offNow.from === clouds && offNow.by === by && Math.hypot(camera.x - offNow.x, camera.y - offNow.y, camera.z - offNow.z) < 2) return offNow.list;
+  if (offNow.from === clouds && offNow.along === along && Math.hypot(camera.x - offNow.x, camera.y - offNow.y, camera.z - offNow.z) < 2) return offNow.list;
   const { x, y, z } = camera;
-  Object.assign(offNow, { from: clouds, by, x, y, z, list: clouds.filter((c) => (c.kind === 'dark' ? farNow.along < 1 / 3 : farNow.along < 1) || (c.kind !== 'dark' && Math.hypot(c.x - x, c.y - y, c.z - z) >= c.r)).map((c) => ({ ...c, strength: (c.strength ?? 1) * (c.kind === 'dark' ? Math.max(0, 1 - 3 * farNow.along) : Math.hypot(c.x - x, c.y - y, c.z - z) < c.r ? 1 - farNow.along : 1), x: x + (c.x - x) * by, y: y + (c.y - y) * by, z: z + (c.z - z) * by })) });
+  const moved = (c: Cloud): Cloud => {
+    const off = Math.hypot(c.x - x, c.y - y, c.z - z);
+    const by = awayBy(along, off) ** CLOUD_OFF;
+    const left = c.kind === 'dark' ? Math.max(0, 1 - 3 * along) : off < c.r ? 1 - along : 1;
+    return { ...c, strength: (c.strength ?? 1) * left, x: x + (c.x - x) * by, y: y + (c.y - y) * by, z: z + (c.z - z) * by };
+  };
+  Object.assign(offNow, { from: clouds, along, x, y, z, list: clouds.filter((c) => (c.kind === 'dark' ? farNow.along < 1 / 3 : farNow.along < 1) || (c.kind !== 'dark' && Math.hypot(c.x - x, c.y - y, c.z - z) >= c.r)).map(moved) });
   return offNow.list;
 }
 

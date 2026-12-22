@@ -188,11 +188,14 @@ function farAlong(state: StarState, camera: Camera): number {
   return along;
 }
 
-/** How much of a hole drawn away is still drawn: all of it while its dark is over 2 cells in radius, none under a half (and all of it, always, out in the galaxy). */
-export function holeLight(hole: Hole, dark: number, camera: Camera, by: number): number {
+/** How many times farther off than it is a hole is drawn (`./faraway.ts`). */
+export const holeAway = (hole: Hole, camera: Camera): number => awayBy(farNow.along, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
+/** How much of a hole drawn away is still drawn (`own`: its dark radius as it is): all of it while that is a cell on the screen, none under a quarter (its bright disc is five times as wide); all of it, always, out in the galaxy. */
+export function holeLight(hole: Hole, own: number, camera: Camera): number {
+  const by = holeAway(hole, camera);
   if (by === 1) return 1;
-  const cells = (dark * camera.focal) / Math.max(1e-6, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
-  const shown = Math.max(0, Math.min(1, (cells - 0.5) / 1.5));
+  const cells = ((own / by) * camera.focal) / Math.max(1e-6, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
+  const shown = Math.max(0, Math.min(1, (cells - 0.25) / 0.75));
   return 1 - (1 - shown) * Math.min(1, by - 1);
 }
 
@@ -244,8 +247,7 @@ export function drawBehind(f: OpenFrame) {
   const galaxy = num(values, 'galaxy') / 100;
   // NIGHT SKY: how far off everything far is drawn (1 out in the galaxy: as it always was).
   farNow.along = farAlong(state, gcam);
-  farNow.by = awayBy(farNow.along);
-  const { along, by } = farNow;
+  const { along } = farNow;
   // (A faint dot goes toward the empty sky's own colour there, never darker than it: on a dark violet page black specks showed.)
   const black = along > 0 ? mix(f.black, farGround, along) : f.black;
   // GRAND (`./grand.ts`): OMEGA's giant hole bends the whole sky, each thing as it is drawn.
@@ -260,7 +262,7 @@ export function drawBehind(f: OpenFrame) {
     if (heartShare > 0) for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
     if (grandHole !== null) {
       mainHole = grandHole;
-      mainSize = (grandRadius(grandHole.r) * heartShare) / by;
+      mainSize = (grandRadius(grandHole.r) * heartShare) / holeAway(grandHole, gcam);
       setGrand(camera, grandHole.x, grandHole.y, grandHole.z, mainSize, w, h);
       Object.assign(giantSeen, { hx: grand.hx, hy: grand.hy, front: grand.front, edge: grand.edge, distance: grand.distance, ahead: grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz, reach: grandReach(camera.focal) });
     }
@@ -270,6 +272,7 @@ export function drawBehind(f: OpenFrame) {
       if (hole.giant === true) continue;
       if (plain >= Math.round((MOST_HOLES * num(values, 'holes')) / 100)) break;
       plain += 1;
+      const by = holeAway(hole, gcam);
       const rad = ((hole.r / by) * (0.5 + 0.5 * num(values, 'size')) * camera.focal) / Math.max(1e-6, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
       if (rad > biggest) [biggest, mainHole, mainSize] = [rad, hole, (hole.r / by) * (0.5 + 0.5 * num(values, 'size'))];
     }
@@ -285,8 +288,8 @@ export function drawBehind(f: OpenFrame) {
   // (G1: a hole is the galaxy's: from the galaxy camera, also when drawn in among the systems.)
   const drawWhole = (hole: Hole, own: number, colour: number, whole: number): void => {
     // (NIGHT SKY: drawn away it is that much smaller, and gone from the picture before it is a speck.)
-    const dark = own / by;
-    const part = whole * holeLight(hole, dark, gcam, by);
+    const dark = own / holeAway(hole, gcam);
+    const part = whole * holeLight(hole, own, gcam);
     if (part <= 0) return;
     if (hole !== mainHole) setGrand(gcam, hole.x, hole.y, hole.z, dark, w, h);
     const look = { camera: gcam, clock: still ? 0 : state.clock, colour, white, black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
@@ -304,7 +307,7 @@ export function drawBehind(f: OpenFrame) {
     }
   };
   const web = farSky.list;
-  if (web !== null && by > 1) farSky.list = farDrawn(web, by);
+  if (web !== null && along > 0) farSky.list = farDrawn(web, awayBy(along, Infinity));
   drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : 0, 1 - FAR_DIM * wave);
   farSky.list = web;
   // NIGHT SKY: the far galaxies, small and soft, where the galaxy's own suns do not stand in front (`./nightsky.ts`).
