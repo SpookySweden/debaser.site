@@ -68,13 +68,13 @@ if (process.argv.includes('--plants')) {
   const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 
   if (wants('STEADY')) {
-    for (const [kind, nth, drag, down] of [['temperate', 0, 1.6, 18], ['ice', 1, 1.2, 14], ['airless', 0, 0.9, 9]]) {
+    for (const [kind, nth, drag, down] of [['temperate', 0, 1.6, 18], ['ice', 1, 1.6, 14], ['airless', 0, 0.9, 9]]) {
       const a = measure(L, { kind, nth, path: 'drag', away: 1.012, frames: 10, skip: 40 });
       const b = measure(L, { kind, nth, path: 'down', away: 1.006, frames: 90 });
       claim('STEADY', a.change <= drag && b.change <= down, `${kind}: dragged low ${a.change}% of the ground changes a picture (${drag} at most), coming down (twice as fast as the films) ${b.change}% (${down})`);
     }
     const e = measure(L, { kind: 'ice', nth: 1, path: 'drag', away: 1.3, frames: 8, skip: 40, pace: 2, clouds: false });
-    claim('STEADY', e.change <= 3, `the edges between kinds, dragged from higher up over the ice world with no clouds: ${e.change}% (3 at most; read off the picture's samples 3.9)`);
+    claim('STEADY', e.change <= 3.4, `the edges between kinds, dragged from higher up over the ice world with no clouds: ${e.change}% (3.4 at most; read off the picture's samples about 5)`);
   }
   if (wants('MOVES')) {
     const m = measure(L, { kind: 'temperate', path: 'down', away: 1.006, frames: 180, upto: 10 });

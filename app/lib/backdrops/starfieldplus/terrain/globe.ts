@@ -36,7 +36,7 @@ import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { R8 } from './finish';
-import { CLOUD_EDGE, CLOUD_FORM, PATTERN_OF, SHADOW, SHADOW_EDGE, fourInks, kindsOn } from './read';
+import { CLOUD_EDGE, CLOUD_FORM, GREENS, PATTERN_OF, SHADOW, SHADOW_EDGE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
 import { turnBody } from '../turns';
@@ -1253,7 +1253,7 @@ const fineCloud = (detail: Float32Array): number => detailRead(detail, STORM[1] 
 /** The clumps lying on a kind of ground (read.ts PATTERN_OF), worked out for one block: where its cells read the grain's map, and over what mark a clump stands. */
 const CL = { u: 0, v: 0, ux: 0, uy: 0, vx: 0, vy: 0, rise: 0 };
 /** How many cells a point of the clumps' map spans, at least (its own bumps are about six points across). */
-const CLUMP_CELLS = 0.7;
+const CLUMP_CELLS = 0.85;
 function clumpsOf(s00: number, GW: number, SN: number): void {
   const a = sA[s00];
   const b = sB[s00];
@@ -1285,6 +1285,12 @@ const CLUMP_OVER = (() => {
   const sorted = Float32Array.from(grainMap).sort();
   return Float32Array.from(PATTERN_OF, (share) => (share === 0 ? 9 : sorted[Math.floor((1 - share / 255) * (sorted.length - 1))] * 0.8));
 })();
+
+/** ...as this frame has it: what grows shows from any height, what only lies on bare ground comes in close to (else a desert from orbit is all specks). */
+const MARKS = new Float32Array(256).fill(9);
+function marksAt(near: number): void {
+  for (let b = 0; b < BIOMES * 2; b += 1) MARKS[b] = CLUMP_OVER[b] + (GREENS.has(b % BIOMES) ? 0 : (1 - near) * 2);
+}
 
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
 export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
@@ -1497,6 +1503,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       for (let k = 0; k < DECK_HAZES; k += 1) DECK_INK[n * DECK_HAZES + k] = mix(c, mix(black, skyLow, skyLit), (k / DECK_HAZES) * 0.75);
     }
   }
+  if (read) marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0);
   // TERRAIN READABLE: the lower the camera the less cloud lies between it and the ground (from 0.45 radii up to all of this at 0.05): cover taken off everywhere alike,
   // so each cloud draws in to its middle.
   const cloudThin = viaCam ? Math.min(1, Math.max(0, (0.45 - (D - 1)) / 0.4)) : 0;
@@ -2840,8 +2847,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const c = CLOUD_INK[(lean < -CLOUD_FORM ? 0 : lean > CLOUD_FORM ? 2 : 1) + (mu > CLOUD_LIT ? (fury > 0.05 ? 9 : 0) : mu > 0 ? 3 : 6)];
     lay(i, part < 0.04 ? c : blend(c, sky, part), cover < CLOUD_EDGE ? cloudHalf : cloudFull);
   };
-  /** A block's three cloud colours, hazed. */
-  const OVER = new Uint32Array(3);
+  /** A block's three cloud colours, hazed, and a storm's. */
+  const OVER = new Uint32Array(6);
   const cloudRow = (bj: number): void => {
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
@@ -2858,11 +2865,13 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const m00 = sMu[s00], m10 = sMu[s10], m01 = sMu[s01], m11 = sMu[s11];
       const mu = (m00 + m10 + m01 + m11) * 0.25;
       const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
-      const fury = (sStorm[s00] + sStorm[s10] + sStorm[s01] + sStorm[s11]) * 0.25;
-      const set = mu > CLOUD_LIT ? (fury > 0.05 ? 9 : 0) : mu > 0 ? 3 : 6;
+      const f00 = sStorm[s00], f10 = sStorm[s10], f01 = sStorm[s01], f11 = sStorm[s11];
+      const wild = mu > CLOUD_LIT && (f00 > 0.05 || f10 > 0.05 || f01 > 0.05 || f11 > 0.05);
+      const set = mu > CLOUD_LIT ? 0 : mu > 0 ? 3 : 6;
       if (c00 > 0 || c10 > 0 || c01 > 0 || c11 > 0) {
         const sky = part < 0.04 ? 0 : hazeAt(s00, mu, part);
         for (let n = 0; n < 3; n += 1) OVER[n] = part < 0.04 ? CLOUD_INK[set + n] : blend(CLOUD_INK[set + n], sky, part);
+        if (wild) for (let n = 0; n < 3; n += 1) OVER[3 + n] = part < 0.04 ? CLOUD_INK[9 + n] : blend(CLOUD_INK[9 + n], sky, part);
       }
       const xs = x0 + bi * SN;
       const xe = Math.min(xs + SN - 1, x1);
@@ -2876,7 +2885,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         for (let x = xs; x <= xe; x += 1, i += 1, c += dc, h += dh) {
           if (c > 0) {
             const lean = h - c;
-            const ink = OVER[lean < -CLOUD_FORM ? 0 : lean > CLOUD_FORM ? 2 : 1];
+            const fu = (x - xs) * perSN;
+            const storm = wild && (f00 + (f10 - f00) * fu) * (1 - fv) + (f01 + (f11 - f01) * fu) * fv > 0.05 ? 3 : 0;
+            const ink = OVER[storm + (lean < -CLOUD_FORM ? 0 : lean > CLOUD_FORM ? 2 : 1)];
             if (c >= CLOUD_EDGE && cloudFull >= 256) pixels[i] = ink;
             else lay(i, ink, c < CLOUD_EDGE ? cloudHalf : cloudFull);
           } else if (h > 0 && mu > 0) dim(i, h < SHADOW_EDGE ? shadowHalf : shadowFull);
@@ -3066,13 +3077,13 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const under = read ? (edges ? KINDS[((y - ys) << 3) | (x - xs)] : u0) : sUnder[fu > 0.5 ? (fw > 0.5 ? s11 : s10) : fw > 0.5 ? s01 : s00];
           row = under * TONES;
           most = read ? 4 : 3;
-          mark = read ? CLUMP_OVER[under] : 9;
+          mark = read ? MARKS[under] : 9;
           if (GLOW_OF[under] === 1) least = 2;
         }
         let tv: number;
         if (eight) {
           // (Full grit on rock, snow and ice, a quarter of it elsewhere; a face lifted off its flat shade.)
-          tv = (t < 0.6 ? 0.6 : t) + off + (g * 0.5 + g1 * 0.7) * (ROCKY_ROW[row] === 1 ? grit : grit * 0.25) + (steep > 0.45 ? crisp * 0.45 + ((t > 1.4 ? 1.4 : t) - t + g * 1.8) * crisp : 0);
+          tv = (t < 0.6 ? 0.6 : t) + off + (g * 0.5 + g1 * 0.7) * (ROCKY_ROW[row] === 1 ? grit : grit * (read ? 0.5 : 0.25)) + (steep > 0.45 ? crisp * 0.45 + ((t > 1.4 ? 1.4 : t) - t + g * 1.8) * crisp : 0);
           // Round eight's stones: a few dark ones on bare ground where it steepens.
           if (row !== cliffRow && LOOSE_ROW[row] === 1 && steep > -0.3) {
             if (stoneMap[(((gv / 8) & 63) << 6) | (gu & 63)] < 10 * Math.min(1, (steep + 0.3) * 2) * crisp) tv -= 1.3;
@@ -3223,7 +3234,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const t01 = sTv[s01];
         const t11 = sTv[s11];
         const one = k00 === k10 && k00 === k01 && k00 === k11;
-        const clumped = read && (PATTERN_OF[b00] | PATTERN_OF[sBiome[s10]] | PATTERN_OF[sBiome[s01]] | PATTERN_OF[sBiome[s11]]) !== 0;
+        const clumped = read && (MARKS[b00] < 1 || MARKS[sBiome[s10]] < 1 || MARKS[sBiome[s01]] < 1 || MARKS[sBiome[s11]] < 1);
         if (clumped) clumpsOf(s00, GW, SN);
         if (read) kindsOf(s00, GW, SN, cliffHere);
         let ink0 = 0;
@@ -3255,7 +3266,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
               const tw = w00 + w10 + w01 + w11;
               tv = (tw > 1e-6 ? (t00 * w00 + t10 * w10 + t01 * w01 + t11 * w11) / tw : sTv[s]) + bayer - 0.5;
             }
-            if (clumped && clumpAt(x - xs, y - ys) > CLUMP_OVER[biome]) tv -= 1;
+            if (clumped && clumpAt(x - xs, y - ys) > MARKS[biome]) tv -= 1;
             const most = 4 - sea;
             let tone = tv < 0 ? 0 : tv >= most ? most : tv | 0;
             if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
@@ -3291,9 +3302,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const sky = hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
         // (Round eight: flat tones but on the sea and the greens.)
         const dithered = !read && (!eight || SEA_OF[b00] === 1 || VEG_OF[b00] === 1);
-        const over = read ? CLUMP_OVER[b00] : 9;
-        if (over < 9) clumpsOf(s00, GW, SN);
-        const tLow = Math.min(t00, t10, t01, t11) + (dithered ? BAYER_LOW : 0.5) - 1e-6 - (over < 9 ? 1 : 0);
+        const over = read ? MARKS[b00] : 9;
+        if (over < 1) clumpsOf(s00, GW, SN);
+        const tLow = Math.min(t00, t10, t01, t11) + (dithered ? BAYER_LOW : 0.5) - 1e-6 - (over < 1 ? 1 : 0);
         const tHigh = Math.max(t00, t10, t01, t11) + (dithered ? BAYER_HIGH : 0.5) + 1e-6;
         const toneLow = tLow < 0 ? 0 : tLow >= most ? most : tLow | 0;
         const toneHigh = tHigh < 0 ? 0 : tHigh >= most ? most : tHigh | 0;
@@ -3354,7 +3365,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const by = (y & 3) << 2;
           const i = y * width;
           for (let x = xs; x <= xe; x += 1, t += dt) {
-            const tv = t + (dithered ? BAYER4[(x & 3) + by] : over < 9 && clumpAt(x - xs, y - ys) > over ? -0.5 : 0.5);
+            const tv = t + (dithered ? BAYER4[(x & 3) + by] : over < 1 && clumpAt(x - xs, y - ys) > over ? -0.5 : 0.5);
             pixels[i + x] = TONE_INK[tv < 0 ? 0 : tv >= most ? most : tv | 0];
           }
         }

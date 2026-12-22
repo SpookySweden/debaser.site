@@ -15,13 +15,15 @@ import type { Hue } from './hue';
 import { GLOWS, TONES } from './palette';
 import { sample, type World } from './planet';
 
+/** What grows. */
 const GREEN = [BIOME.GRASS, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND];
 const DRY = [BIOME.SAND, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.TUNDRA, BIOME.DUNES, BIOME.SALT];
 const COLD = [BIOME.ICE, BIOME.SNOW];
+export const GREENS: ReadonlySet<number> = new Set([...GREEN, BIOME.SAVANNA]);
 
 /** The kinds with things standing or lying on them, drawn as clumps a tone darker, fixed to the ground: how much of it they cover (of 255). */
 export const PATTERN_OF = new Uint8Array(256);
-for (const [b, share] of [[BIOME.FOREST, 92], [BIOME.JUNGLE, 128], [BIOME.BOREAL, 64], [BIOME.WETLAND, 40], [BIOME.SAVANNA, 26], [BIOME.TUNDRA, 34]] as const) PATTERN_OF[b] = PATTERN_OF[b + BIOMES] = share;
+for (const [b, share] of [[BIOME.FOREST, 92], [BIOME.JUNGLE, 128], [BIOME.BOREAL, 64], [BIOME.WETLAND, 40], [BIOME.SAVANNA, 30], [BIOME.TUNDRA, 40], [BIOME.GRASS, 14], [BIOME.COLD_DESERT, 28], [BIOME.HOT_DESERT, 22], [BIOME.BASALT, 34], [BIOME.ASH, 24], [BIOME.METAL, 16], [BIOME.ICE, 18], [BIOME.SNOW, 10]] as const) PATTERN_OF[b] = PATTERN_OF[b + BIOMES] = share;
 
 const counts = new WeakMap<World, Uint32Array>();
 /** How many points the kinds are counted at, spread evenly over the world. */
