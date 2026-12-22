@@ -186,7 +186,13 @@ export class Village implements Stage {
       items: this.items,
       values: (npc) => this.social.valuesOf(npc),
       hungry: (npc) => this.needs.get(npc)?.hungry ?? false,
-      wildInReach: (npc) => !!this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: survival.hunger.npcSearchRadius }, (s) => !this.takenFirst(npc, s)),
+      wild: (npc) => this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: survival.hunger.npcSearchRadius }, (s) => !this.takenFirst(npc, s)),
+      pick: (npc, spot) => {
+        if (!this.harvest(spot)) return 0;
+        this.skills.did(npc, 'FORAGING', spot.texture);
+        const from = survival.food.sources[spot.texture];
+        return from.amount * (this.items.get(from.item)?.heal ?? 0);
+      },
       eatsADay: (npc) => (npc.life.max * survival.hunger.drain * DAY_STEPS * STEP_MS) / survival.hunger.drainEveryMs,
       burn: (npc, hours) => this.needs.get(npc)?.burn((hours * 3_600_000 * survival.hunger.drain) / survival.hunger.drainEveryMs),
       soil: (x, y) => this.growth.soil({ texture: 'field', x, y }),
@@ -389,7 +395,7 @@ export class Village implements Stage {
       countedIn: (npc) => this.mourning.countedIn(npc).map((d) => d.name),
       stash: (npc) => {
         const s = this.farming.storeToRob(npc, hard.choices.steal.radius);
-        return s && { x: s.x, y: s.y, food: s.grain + s.seed, of: this.farming.keeperAt(s) };
+        return s && { x: s.x, y: s.y, food: this.farming.holds(s), of: this.farming.keeperAt(s) };
       },
       stashReach: hard.choices.steal.radius,
       mayUseStash: () => false,

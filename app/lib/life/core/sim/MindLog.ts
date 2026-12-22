@@ -49,6 +49,7 @@ export type WorldEventType =
   | 'sowed' // a strip was sown (Farming.ts; details.seed, soil, hope, dread)
   | 'harvest' // the last of a store's crop is in (details.strips, sown, got, seed, mouths, days, worst, lost)
   | 'gleaned' // somebody began a store from the seed of wild grass
+  | 'laid-by' // ...or from fruit it dried
   | 'ate-seed' // ...ate the seed kept back for next year
   | 'store-empty' // ...took the last of it
   | 'shared-store' // ...let somebody live by their store too (target; the reason weighed most)

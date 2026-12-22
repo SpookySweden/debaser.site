@@ -30,6 +30,7 @@
   },
   "store": {
     "item": "bread",
+    "driedItem": "fruit",
     "sack": 60,
     "spoilsPerDay": 0.0006,
     "dampSpoils": 5,
@@ -37,6 +38,7 @@
     "seedMost": [0.25,0.25]
   },
   "wild": {"feature":"grass","perTuft":2,"perHour":3,"months":[8,9]},
+  "drying": {"keeps":0.75,"hours":0.5,"spoilsPerDay":0.0015},
   "mind": {
     "farmed": 0.5,
     "craft": [40,400],

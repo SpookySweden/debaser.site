@@ -74,6 +74,15 @@
       "heal": 3,
       "inHand": ["#ffcd75"]
     },
+    {
+      "id": "fruit",
+      "name": "Fruit",
+      "sprite": "item_fruit",
+      "description": "Berries or apple, dried. From somebody's store.",
+      "food": true,
+      "heal": 3,
+      "inHand": ["#b13e53"]
+    },
     {"id":"armour","name":"Armour","sprite":"item_armour","description":"Forged to fit."},
     {"id":"key","name":"Brass Key","sprite":"item_key","description":"Opens something. Nobody knows what yet.","inHand":["#ffcd75"],"gift":false},
     {
