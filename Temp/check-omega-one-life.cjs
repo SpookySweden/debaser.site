@@ -23,7 +23,7 @@ const PLANTS = {
   "a seat's heart is counted in dots": ['cyclical/places.ts', 'taken * WITH_GOO * lives.unit', 'cycle.takes[hole].length * cycle.unit'],
   "the visitor's own clock": ['cyclical/dive.ts', '  const f = shareNow(cosmos, values);\n  stageIntoBuf(phase.place, life.fate, f);', '  const f = ((phase as unknown as { came?: number }).came ??= shareNow(cosmos, values));\n  stageIntoBuf(phase.place, life.fate, f);'],
   'steps counted from when you came': ['cyclical/dive.ts', '  if (phase.age !== age || phase.place.stage !== before) {', '  if (phase.age === undefined || age === undefined || Math.abs(age - phase.age) >= 0.02 || phase.place.stage !== before) {'],
-  'vaults read as you arrive': ['cyclical/dive.ts', '  return matterInVault(cosmos.cycle, patchIndexOf(', '  return cosmos.rails.f < 0.5 && matterInVault(cosmos.cycle, patchIndexOf('],
+  'vaults read as you arrive': ['cyclical/dive.ts', '  return matterInVault(cosmos.cycle, lifePatchOf(', '  return cosmos.rails.f < 0.5 && matterInVault(cosmos.cycle, lifePatchOf('],
   'crashes for its first burn time only': ['cyclical/fated.ts', 'const end = Math.min(1, Number.isNaN(', 'const end = Math.min(1, ignite + fate.tau, Number.isNaN('],
   'a sun dead of age: you stopped its crash': ['cyclical/fated-hookup.ts', 'aged: (k) => galaxy.agedDwarf[k] === 1,', ''],
   'a burst is as bright as the dots there are': ['cyclical/last-blue.ts', 'Math.max(gasOf(m.i, m.start), gasOf(m.j, m.start))', 'Math.max(pair[0] === undefined ? 0 : gasOf(m.i, m.start), pair[1] === undefined ? 0 : gasOf(m.j, m.start))'],

@@ -166,8 +166,12 @@ function failures(D) {
     for (let i = 0; i < rails.n; i += 37) {
       const h = rails.owner[i];
       const d = gap(end.x[i], end.y[i], end.holeX[h], end.holeY[h]);
-      const s = 0.1 + 0.9 * Math.min(1, d / reach) ** 0.6 * 0.875;
+      // (ONE LIFE, 2026-12-22: each galaxy has a share of its own, its distance's times a seeded 0.75 to 1; until then all had the middle, 0.875. Read off the
+      // rails, and held to that. HOME's patches live the life of one of them, so their share is not their own distance's.)
       const start = cycle.holes[h].fall + R.FALL;
+      const s = (rails.swallow[i] - start) / (R.LAST_SWALLOW - start);
+      const far = 0.9 * Math.min(1, d / reach) ** 0.6;
+      claim(2, R.lifePatchOf(i) !== i || (s >= 0.1 + 0.75 * far - 1e-5 && s <= 0.1 + far + 1e-5), `cycle ${n}, patch ${i}: ${s} of the way, for a distance that gives ${0.1 + 0.75 * far} to ${0.1 + far}`);
       // By how much falling time each law's date is off: the date is the first of the two.
       const got = drawn.date[i];
       const edge = gap(end.x[i], end.y[i], end.holeX[heavy], end.holeY[heavy]) / 0.6123724;
