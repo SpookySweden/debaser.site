@@ -18,7 +18,7 @@ const PLANTS = {
   busy: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'hushed = msg.on;', ''],
   lost: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'if (looks.size + makes.size + deals.size === 0) end();\n    else rest();', 'end();'],
   holes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const keeps = 256 - (second >>> 24);', 'const keeps = veil === 0 ? 256 : 0;'],
-  stale: [LIVE, 'return c === undefined ? 1 : Math.min(1, lightAt(c.off) / lightAt(shot.off));', 'return 1;'],
+  stale: [LIVE, 'return c === undefined ? 1 : Math.min(1, by(c.off) / by(shot.off));', 'return 1;'],
   undimmed: [LIVE, '  for (const d of held.dusty) {', '  for (const d of [] as Dusty[]) {'],
   frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'shiftP += (dx * t.rx + dy * t.ry + dz * t.rz) / t.plane;', ''],
 };
@@ -106,9 +106,9 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   p.settle(); p.stood = []; let most = 0; for (let k = 0; k < 200; k += 1) most = Math.max(most, p.draw()); ok(p.lit() === 0 && most < 0.06, `a cloud that is gone goes softly: never more than ${(most * 100).toFixed(1)}% in a picture`); }
 { // From outside to within.
   const p = on(); p.settle(); let [most, least] = [0, 1]; for (let k = 0; k < 480; k += 1) { p.camera = { ...p.camera, z: -260 + k * 0.5 }; most = Math.max(most, p.draw()); least = Math.min(least, p.lit()); if (k % 6 === 0) p.serve(1); } p.settle(); ok(least > 0.1 && p.lit() > 0.3, `flown into in 8 s: there all the way (never under ${(least * 100).toFixed(0)}% of the cells)`); }
-{ // Flown into faster than the helper can look: what was seen from outside thins as you come in, before anything new has come.
-  const p = on(); p.camera = { ...p.camera, z: -400 }; p.settle(); const light = () => p.px.reduce((n, c) => n + Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255), 0);
-  const before = light(); p.camera = { ...p.camera, z: -150 }; p.draw(); const was = p.Y.NEBULAE_SEEN.looks, bare = p.px.length - p.px.reduce((n, c) => n + Number(c !== 0), 0); ok(before > 0 && p.Y.NEBULAE_SEEN.looks === was && bare > 0.4 * p.px.length, `at its skin with only the picture from far off: ${((100 * bare) / p.px.length).toFixed(0)}% of the cells are left to the sky`);
+{ // Flown into faster than the helper can look: what was seen from outside dims as you come in, whole, before anything new has come.
+  const p = on(); p.camera = { ...p.camera, z: -400 }; p.settle(); const ground = p.how.ground & 255, lit = () => { let [n, sum] = [0, 0]; for (const c of p.px) if (c !== 0) { n += 1; sum += Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255); } return [n / p.px.length, sum / Math.max(1, n)]; };
+  const [, before] = lit(); p.camera = { ...p.camera, z: -150 }; const looks = p.Y.NEBULAE_SEEN.looks; p.draw(); const [cells, after] = lit(); ok(p.Y.NEBULAE_SEEN.looks === looks && after < before * 0.6 && after > ground && cells > 0.5, `at its skin with only the picture from far off: ${((100 * after) / before).toFixed(0)}% as bright a cell as it was, and whole (${(100 * cells).toFixed(0)}% of the cells)`);
 }
 { // The machine sleeps with a look out, and its timer wakes before the answer.
   const p = on(); let ran = null; const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms) => { ran = f; return real(() => {}, 0); }; let got = 0;

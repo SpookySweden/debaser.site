@@ -257,15 +257,25 @@ export function hiddenAt(w: number, h: number, c: From, tiles: readonly Tile[], 
   return (t.over[Math.max(0, Math.min(t.h - 1, j)) * t.w + Math.max(0, Math.min(t.w - 1, i))] >>> 24) / 255;
 }
 
+/** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
+export type Laid = { readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1 };
+const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is. */
 const VEIL = 0x01000000;
 /**
  * Lays a kept picture, looked at from (ex, ey, ez), on a SHEET (a cell's ink, and `VEIL`), over what is on it, for the cells whose own
  * `WHICH` is from `least` up to `most` (0 to 256): so several pictures share the cells between them, and one can come in as another goes,
- * a few cells at a time. Only every `every`th row from `first` on. Says how many cells it looked up.
+ * a few cells at a time. Only every `every`th row from `first` on; `how`: dimmer than it was looked at, or in bigger dots. Says how many cells it looked up.
  */
-export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1): number {
+export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS): number {
   if (most <= least) return 0;
+  const { ground, big } = how;
+  const light = Math.round(how.light * 256);
+  const dust = Math.round(how.hides * 256);
+  const dims = light < 256 || dust < 256;
+  const [groundRB, groundG] = [(ground & 0xff00ff) * (256 - light), (ground & 0xff00) * (256 - light)];
+  // (Toward the page's own ground, as every tone of it is; nothing stays nothing.)
+  const dimmed = (ink: number): number => (ink === 0 ? 0 : ((((ink & 0xff00ff) * light + groundRB) >>> 8) & 0xff00ff) | ((((ink & 0xff00) * light + groundG) >>> 8) & 0xff00));
   const all = least <= 0 && most >= 256;
   let looked = 0;
   for (const t of tiles) {
@@ -325,9 +335,9 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
       if (i > end) continue;
       looked += end - i + 1;
       const row = j * w;
-      const tones = (j & 3) << 2;
-      const veils = ((j + 2) & 3) << 2;
-      const noise = (j & (SPREAD - 1)) * SPREAD;
+      const tones = ((j >> big) & 3) << 2;
+      const veils = (((j >> big) + 2) & 3) << 2;
+      const noise = ((j >> big) & (SPREAD - 1)) * SPREAD;
       let a = i + 0.5 - w / 2;
       let s = 1 / (S0 + S1 * a);
       let x = ((X0 + X1 * a) * s) | 0;
@@ -352,21 +362,25 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
           if (tx >>> 0 >= tw) tx = tx < 0 ? 0 : tw - 1;
           if (ty >>> 0 >= th) ty = ty < 0 ? 0 : th - 1;
           const o = ty * tw + tx;
-          const second = over[o];
+          let second = over[o];
           if (second === 0) continue;
-          const lower = under[o];
+          let lower = under[o];
+          if (dims) {
+            second = dimmed(second & 0xffffff) | ((((second >>> 24) * dust) >> 8) << 24);
+            lower = dimmed(lower & 0xffffff) | (lower & 0xff000000);
+          }
           const last = i + many < stop ? i + many : stop;
           for (let k = i; k < last; k += 1) {
             if (!all) {
-              const mine = WHICH[noise + (k & (SPREAD - 1))];
+              const mine = WHICH[noise + ((k >> big) & (SPREAD - 1))];
               if (mine < least || mine >= most) continue;
             }
             // (The same way from here: each is all ones or nothing, and no cell's own dither is asked a question.)
-            const upper = (BAYER[(k & 3) + tones] - (lower >>> 24)) >> 31;
+            const upper = (BAYER[((k >> big) & 3) + tones] - (lower >>> 24)) >> 31;
             const ink = ((second & upper) | (lower & ~upper)) & 0xffffff;
             const at = row + k;
             const was = sheet[at];
-            const veil = (BAYER[((k + 1) & 3) + veils] - (second >>> 24)) >> 31;
+            const veil = (BAYER[(((k >> big) + 1) & 3) + veils] - (second >>> 24)) >> 31;
             if ((was & 0xffffff) === 0) {
               sheet[at] = ink | (was & VEIL) | (VEIL & veil);
               continue;

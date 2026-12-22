@@ -7,7 +7,7 @@
  * now as you move. Till it comes the last one stays, turned and stretched to where the cloud is.
  *
  * AS YOU FLY IN it thins (`kept.ts` `VEILED`, by where you are and nothing else). A picture made farther off is too bright here: till one from here comes,
- * fewer of its dots are shown, by as much, so nothing jumps.
+ * it is laid as much dimmer, so nothing jumps.
  *
  * THOSE YOU ARE IN AND AMONG are looked at together, all round you, as one sky: so it costs one look up a cell however many they are.
  *
@@ -24,7 +24,7 @@
 import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
 import { createHelper, nebulaThread, type Block, type Helper } from './helper';
-import { BALL, hiddenAt, lay, lightAt, outside, putSheet, TILE_REACH, turnInto, within, type From, type Frame, type Tile } from './kept';
+import { BALL, hiddenAt, hidesAt, lay, lightAt, outside, putSheet, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 
 /** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. */
@@ -236,10 +236,10 @@ function goOn(v: View, now: Now, dt: number, up: boolean): void {
   v.risen = Math.max(0, Math.min(1, v.risen + ((up ? 1 : -1) * dt) / RISE));
 }
 
-/** How many of a picture's dots are shown: fewer where its cloud, nearer now, gives less light than it gave when it was looked at. */
-function thinned(shot: Shot, clouds: ReadonlyMap<string, Cloud>): number {
+/** How much of a picture's light (and of what it hides) is left where its cloud, nearer now, gives less than when it was looked at. */
+function thinned(shot: Shot, clouds: ReadonlyMap<string, Cloud>, by = lightAt): number {
   const c = clouds.get(shot.near);
-  return c === undefined ? 1 : Math.min(1, lightAt(c.off) / lightAt(shot.off));
+  return c === undefined ? 1 : Math.min(1, by(c.off) / by(shot.off));
 }
 
 /**
@@ -359,8 +359,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const [least, end] = v === round ? [0, 256] : leftBy(round, v.members[0].stood.name);
     const most = least + (end - least) * v.risen;
     const between = v.old === null ? most : least + (most - least) * v.swapped;
-    cells += layPair(sheet, w, h, from, v.shown, least, least + (between - least) * thinned(v.shown.a, clouds), first, every);
-    if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, between + (most - between) * thinned(v.old.a, clouds), first, every);
+    const how = (p: Pair): Laid => ({ light: thinned(p.a, clouds), hides: thinned(p.a, clouds, hidesAt), ground: now.ground, big: flies ? 1 : 0 });
+    cells += layPair(sheet, w, h, from, v.shown, least, between, first, every, how(v.shown));
+    if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, most, first, every, how(v.old));
   }
   if (flies) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
   if (drawn > 0) putSheet(pixels, sheet);
@@ -397,7 +398,7 @@ function dustyNow(views: readonly View[], round: View, camera: Camera, w: number
   }
   return list;
 }
-const hidesThere = (d: Dusty, { a }: Pair, w: number, h: number, sx: number, sy: number): number => (a.tiles.length === 0 || held === null ? 0 : hiddenAt(w, h, d.from, a.tiles, a.x, a.y, a.z, sx, sy) * thinned(a, held.clouds));
+const hidesThere = (d: Dusty, { a }: Pair, w: number, h: number, sx: number, sy: number): number => (a.tiles.length === 0 || held === null ? 0 : hiddenAt(w, h, d.from, a.tiles, a.x, a.y, a.z, sx, sy) * thinned(a, held.clouds, hidesAt));
 /**
  * How much of a sun's light comes through the clouds drawn last (1: all of it), `off` away in the galaxy's units and seen at (sx, sy): what the
  * dust before it hides. Gas about as far off as the sun is half in front of it.
@@ -427,16 +428,16 @@ function tell(clouds: readonly Cloud[], tick: number): void {
   seen.nebulae = { ...NEBULAE_SEEN, tick, most: { name: stood.name, age: stood.ageAt(tick / TICKS), off: most.off, cells: most.cells, side: most.side, dots: shot?.dots ?? 0, behind: shot === undefined ? null : tick - shot.tick, took: (held.round.members.includes(most) ? held.round : view).took, right: Math.atan2(-(e.x * e.rx + e.y * e.ry + e.z * e.rz), -(e.x * e.fx + e.y * e.fy + e.z * e.fz)), up: Math.asin(Math.max(-1, Math.min(1, -e.y / Math.max(1e-6, most.off)))) - Math.asin(e.fy) } };
 }
 
-function layPair(sheet: Int32Array, w: number, h: number, from: From, p: Pair, least: number, most: number, row: number, every: number): number {
+function layPair(sheet: Int32Array, w: number, h: number, from: From, p: Pair, least: number, most: number, row: number, every: number, how: Laid): number {
   const { a, b } = p;
   if (b !== null && b.frames === a.frames) {
     a.tiles.forEach((t, n) => turnInto(t, b.tiles[n], Math.floor(p.turned * t.over.length), Math.floor(p.part * t.over.length)));
     p.turned = p.part;
-    return lay(sheet, w, h, from, a.tiles, a.x, a.y, a.z, least, most, row, every);
+    return lay(sheet, w, h, from, a.tiles, a.x, a.y, a.z, least, most, row, every, how);
   }
   const at = b === null ? least : least + (most - least) * p.part;
-  const first = lay(sheet, w, h, from, a.tiles, a.x, a.y, a.z, at, most, row, every);
-  return b === null ? first : first + lay(sheet, w, h, from, b.tiles, b.x, b.y, b.z, least, at, row, every);
+  const first = lay(sheet, w, h, from, a.tiles, a.x, a.y, a.z, at, most, row, every, how);
+  return b === null ? first : first + lay(sheet, w, h, from, b.tiles, b.x, b.y, b.z, least, at, row, every, how);
 }
 
 /** Asks for what is wanted most: a cloud with no picture before all, then one out of place, then the next tick, then a finer one; the larger first. */
