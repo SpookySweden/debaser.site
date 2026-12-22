@@ -7,29 +7,17 @@
  *   cannot read it at all
  * - nobody can write a row for someone else, and a row cannot hold more than 200 channels or 60 words
  * - the 12-month clean-up refuses anyone without the ingest lock
- * - and, read from the files: the shape Luke OK'd and nothing more, and the hourly fetch runs the clean-up
+ * (The shape Luke OK'd and the hourly fetch are read from the files, with no database, by check-watch-summary-code.cjs.)
  *
  * It leaves nothing: A's row is made and deleted inside the run (a row left by a run that died is deleted by the
  * next run's first step, as A, which can only ever touch A's own row).
  */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const { loadEnv, testAccountClient } = require('../scripts/browser.cjs');
 
 const CHANNEL = { name: 'Check channel', strength: 3, last: '2026-10' };
 
 (async () => {
-  // 1. From the files: the shape Luke OK'd, and nothing more.
-  const migration = fs.readFileSync('supabase/migrations/20261114223035_watch_summary.sql', 'utf8');
-  const columns = /create table if not exists public\.user_watch_summary \(([\s\S]*?)\n\);/.exec(migration)[1];
-  assert.deepEqual([...columns.matchAll(/^  ([a-z_]+) [a-z]/gm)].map((match) => match[1]).filter((name) => name !== 'constraint'), ['person', 'channels', 'words', 'imported_at'], 'the person, channel names with a strength and a month, words, and when: no videos, titles or addresses');
-  assert.doesNotMatch(columns, /title|url|video|token/i);
-  assert.match(migration, /references auth\.users \(id\) on delete cascade/, 'deleted with the account');
-  assert.match(migration, /revoke all on public\.user_watch_summary from public, anon, authenticated;/, 'visitors have no grant');
-  assert.match(migration, /interval '12 months'/, 'the clean-up is 12 months');
-  assert.match(fs.readFileSync('app/api/web/ingest/route.ts', 'utf8'), /rpc\('web_forget_old_watch_summary', \{ p_secret: lock \}\)/, 'the hourly fetch runs the clean-up with its lock');
-
-  // 2. Live.
   loadEnv();
   const a = await testAccountClient('A');
   const b = await testAccountClient('B');

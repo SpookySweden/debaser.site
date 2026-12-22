@@ -7,31 +7,17 @@
  *   cannot read it at all
  * - nobody can write a row for someone else, and a row cannot hold more than 50 channels or 30 topics
  * - the 30-day clean-up refuses anyone without the ingest lock
- * - and, read from the files: no counts or token in the table or the browser's copy, UNLINK deletes the row
+ * (The table's shape and UNLINK are read from the files, with no database, by check-youtube-taste-code.cjs.)
  *
  * It leaves nothing: A's row is made and deleted inside the run (a row left by a run that died is deleted by the
  * next run's first step, as A, which can only ever touch A's own row).
  */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const { loadEnv, testAccountClient } = require('../scripts/browser.cjs');
 
 const CHANNEL = { id: `UC${'c'.repeat(22)}`, name: 'Check channel' };
 
 (async () => {
-  // 1. From the files: the shape Luke OK'd, and nothing more.
-  const migration = fs.readFileSync('supabase/migrations/20261113173009_youtube_taste.sql', 'utf8');
-  const columns = /create table if not exists public\.user_youtube_taste \(([\s\S]*?)\n\);/.exec(migration)[1];
-  assert.doesNotMatch(columns, /count|views|likes|token/i, 'no counts and no token in the table');
-  assert.match(migration, /references auth\.users \(id\) on delete cascade/, 'deleted with the account');
-  assert.match(migration, /revoke all on public\.user_youtube_taste from public, anon, authenticated;/, 'visitors have no grant');
-  assert.match(migration, /interval '30 days'/, 'the clean-up is 30 days');
-  const browser = fs.readFileSync('app/lib/web/youtube-taste.ts', 'utf8');
-  assert.doesNotMatch(browser, /provider_token|access_token/, 'the account copy never carries a token');
-  assert.match(fs.readFileSync('app/lib/web/youtube-link.ts', 'utf8'), /void forgetAccountTaste\(\);/, 'UNLINK deletes the row');
-  assert.match(fs.readFileSync('app/api/web/ingest/route.ts', 'utf8'), /rpc\('web_forget_old_youtube_taste', \{ p_secret: lock \}\)/, 'the hourly fetch runs the clean-up with its lock');
-
-  // 2. Live.
   loadEnv();
   const a = await testAccountClient('A');
   const b = await testAccountClient('B');

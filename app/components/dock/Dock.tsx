@@ -16,6 +16,7 @@ import { GLOBE_SRC, SHELF_MARK, TV_SRC } from '../../lib/ui/corner-shelf';
 import { DOCK_SHORT_SCREEN, dockShown, type DockDef, type DockKey } from '../../lib/ui/dock';
 import { dockRoomServerState, dockRoomState, setDockPlayerAnchor, subscribeToDockRoom } from '../../lib/ui/dock-live';
 import { explain } from '../../lib/ui/explain';
+import { footHides, footHidesOnServer, setFootHides, subscribeToFootHide } from '../../lib/ui/foot-hide';
 import { modulesState, modulesWindowOpen, serverModules, serverModulesWindowOpen, subscribeToModules, subscribeToModulesWindow, toggleModulesWindow } from '../../lib/ui/modules-slot';
 import { setSiteHidden, siteHidden, siteHiddenOnServer, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { useEdgeReserve } from '../../lib/ui/use-edge-reserve';
@@ -85,6 +86,7 @@ export default function Dock() {
   const watch = useSyncExternalStore(subscribeToWatchWindow, watchWindowState, watchWindowServerState);
   const ownRoomId = useSyncExternalStore(subscribeToOwnRoom, ownRoomIdNow, noRoomId);
   const room = useSyncExternalStore(subscribeToDockRoom, dockRoomState, dockRoomServerState);
+  const footHiding = useSyncExternalStore(subscribeToFootHide, footHides, footHidesOnServer);
   const player = usePlayerDock();
   const { playing } = useMusicPlayer();
   const open = {
@@ -200,7 +202,7 @@ export default function Dock() {
     <div
       ref={dock}
       className="dock fixed z-float -translate-x-1/2"
-      style={{ bottom: player.folded ? '0.5rem' : 'calc(var(--music-top, 0px) + 0.5rem)', left: '50%' }}
+      style={{ bottom: player.folded ? '0.5rem' : 'calc(var(--held-music-top, var(--music-top, 0px)) + 0.5rem)', left: '50%' }}
       // `data-corner-shelf`: the shelf's old hook, kept for the drives that look for where the keys above the player stand.
       data-dock
       data-dock-settled={settled ? '' : undefined}
@@ -261,6 +263,23 @@ export default function Dock() {
           }
           return <Tile key={def.key} def={def} on={on} onPress={press[def.key]} name={def.label} mark={drawnOrPixel(def.key)} />;
         })}
+        {/* THE FOOT HIDES (Luke, 2026-12-22; `foot-hide.ts`): the arrow says which way a press sends the dock and the player bar.
+            A text arrow like the top bar's, not a tile: it is the dock's own switch, not a thing it opens. */}
+        <button
+          type="button"
+          onClick={() => setFootHides(!footHiding, true)}
+          aria-pressed={footHiding}
+          aria-label={footHiding ? 'DOCK AND PLAYER BAR: STAY ON THE BOTTOM EDGE' : 'DOCK AND PLAYER BAR: HIDE UNTIL THE POINTER RESTS ON THE BOTTOM EDGE'}
+          title={footHiding ? 'STAY: KEEP THE DOCK AND THE PLAYER BAR HERE' : 'HIDE: THE DOCK AND THE PLAYER BAR GO UNTIL YOU REST THE POINTER ON THE BOTTOM EDGE'}
+          className="dock-hide key text-label"
+          data-dock-hide={footHiding ? 'hides' : 'stays'}
+          {...explain(
+            footHiding ? 'Keeps the dock and the player bar standing on the bottom edge again.' : 'Puts the dock and the player bar away. Rest the pointer on the very bottom edge of the screen for a moment and they come back up.',
+            'The same switch as DOCK AND PLAYER BAR in PREFERENCES. Hidden, they take no room from the windows, and nothing rises while a video is fullscreen. Kept in this browser.',
+          )}
+        >
+          {footHiding ? '▲' : '▼'}
+        </button>
       </nav>
     </div>
   );

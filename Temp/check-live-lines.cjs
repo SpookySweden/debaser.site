@@ -26,10 +26,14 @@ const plant = plantAsked(PLANTS);
 
 const LAG = 15;
 const later = globalThis.setTimeout;
-// Who is about gathers its changes for three seconds before it reads: cut short here, so nothing is waited for.
-globalThis.setTimeout = (run, ms, ...more) => later(run, ms === 3000 ? LAG : ms, ...more);
+// Who is about gathers its changes for three seconds before it reads, and the messages wait GROUPS_PROBE_AFTER_MS for a read
+// of the conversations before they open their line (nothing reads any here): cut short, so nothing is waited for.
+const cutShort = new Set([3000]);
+globalThis.setTimeout = (run, ms, ...more) => later(run, cutShort.has(ms) ? LAG : ms, ...more);
+// Real seconds, not naps counted: a nap of 5 ms takes 5 on Linux and up to 16 on Windows, so 600 of them outlasted the
+// messages' four seconds on SERVER and not on GitHub's computers (2026-12-22).
 const until = async (right, what) => {
-  for (let waited = 0; waited < 3000; waited += 5) {
+  for (const end = Date.now() + 5000; Date.now() < end; ) {
     if (right()) return;
     await new Promise((done) => later(done, 5));
   }
@@ -92,6 +96,9 @@ if (plant?.late) {
 }
 
 const load = siteCode({ plant: plant?.file ? plant : null, standIns: { 'lib/supabase/client': { getSupabaseBrowserClient: () => db } } });
+const { GROUPS_PROBE_AFTER_MS } = load('lib/comms/supabase-comms-repository');
+assert.ok(GROUPS_PROBE_AFTER_MS > 0, 'the messages say how long they wait before they open their line');
+cutShort.add(GROUPS_PROBE_AFTER_MS);
 const profiles = () => load('lib/profile/supabase-profile-repository').getSupabaseProfileRepository();
 const LINES = {
   'game invitations': { table: 'game_invites', open: (heard) => load('lib/games/supabase-games-repository').getSupabaseGamesRepository().subscribe('me', heard) },

@@ -361,7 +361,9 @@ const step = async (name, fn) => {
     assert.match(privacy, /This summary holds no videos, titles or times/, 'the summary import\'s promise now names itself');
     assert.match(privacy, /Other pages are never used\./);
     assert.match(privacy, /They stay in your browser for a week, under your account, and are never sent to or stored by the site[^']*\(This is only that key\./, 'READ WATCH LATER says what its promise covers');
-    assert.match(privacy, /not used to suggest anything yet/);
+    assert.doesNotMatch(privacy, /not used to suggest anything yet/, 'the suggestions do learn from them now');
+    assert.match(privacy, /While LEARN FROM BROUGHT-IN HISTORY is on/);
+    assert.doesNotMatch(read('app/components/HistoryBrought.tsx'), /nothing you brought in steers anything/);
     assert.match(privacy, /its address and the time you added it/, 'the exact time is kept, and /privacy says so');
     assert.doesNotMatch(privacy, /the day you added it/);
     assert.match(read('app/components/HistoryWindow.tsx'), /erases your whole log, every line you brought in and your Watch Later lines/, "[ ERASE ]'s words cover what it erases");

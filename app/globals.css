@@ -2703,6 +2703,67 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
   outline-offset: var(--spacing);
 }
 
+/* SHELVES (WebShelves.tsx; MEDIA redesign piece 5): each row is a GRID list laid along one strip that scrolls sideways inside
+   itself, so the page never does. The cards are GRID's own, on the strip's seven lines (subgrid), so the keys stand at one height
+   along a row. A card is a little under a GRID column wide, so the edge of the next one shows there is more. The padding is
+   room for the focus ring, which a scrolling strip would otherwise cut. */
+[data-media-density] .media-grid.media-shelf,
+[data-media-density] .media-shelves-loading > .media-grid,
+.media-grid.media-shelf,
+.media-shelves-loading > .media-grid {
+  grid-template-columns: none;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: min(80%, max(var(--media-card-min, calc(var(--spacing) * 52)), calc((100% - var(--media-card-gap, calc(var(--spacing) * 3)) * var(--media-card-across, 4)) / (var(--media-card-across, 4) + 0.35))));
+  column-gap: var(--media-card-gap, calc(var(--spacing) * 3));
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 2);
+}
+
+.media-shelf > li {
+  scroll-snap-align: start;
+}
+
+/* A row that is not a card (a film's or a media server's title, a list row with its poster beside its words) is two cards wide in a
+   strip, so its words don't run down a narrow column. Named as exactly as GRID's whole-width rule below, which would otherwise win. */
+.media-grid.media-shelf > li:not(.media-card):not(:has(> ul > .media-card)) {
+  grid-column: span 2;
+  grid-row: span 7;
+}
+
+/* The big pick: a LARGE card with a wider picture, its words beside it. */
+.media-billboard [data-card-thumb] {
+  width: min(50%, calc(var(--spacing) * 180));
+}
+
+/* The pick's words stay short beside its picture, so NEXT PICK hardly moves the rows below. */
+.media-billboard [data-card-title] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.media-billboard .line-clamp-6 {
+  -webkit-line-clamp: 3;
+}
+
+@media (max-width: 639px) {
+  .media-billboard [data-card-thumb] {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-grid.media-shelf {
+    scroll-snap-type: none;
+  }
+}
+
 /* Any other row in a GRID list (a film with no player here, NoPlayerRow) takes a whole line of its own, so the cards after it
    still start their lines together. */
 .media-grid > li:not(.media-card):not(:has(> ul > .media-card)) {
@@ -4097,6 +4158,42 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
   100% {
     --dock-fold: 0;
   }
+}
+
+/* THE FOOT HIDES (Luke, 2026-12-22: "make the whole module bar come up like that setting in windows that makes the window bar
+   only appear if yo hover at the bottom"; app/lib/ui/foot-hide.ts, dock/FootHideEdge.tsx). While the reader has HIDES on
+   (`data-foot-hide` on <html>) the dock and the player bar are unseen and take no press, in their own places, until the foot is
+   risen (`data-foot-up`); then they show at once (no easing: design.md, Feel) over whatever is there. Unseen by opacity, not
+   `visibility`, so Tab still reaches their keys, which brings them up. Meanwhile the reserves say 0 (use-edge-reserve.ts). */
+html[data-foot-hide]:not([data-foot-up]) :is([data-dock], [data-foot-strip], [data-bars-foot] > .bars-slot:not([data-bar-floating])) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A bar plucked out to float mid-screen is a child of the foot but not on the edge: it stays (hidden per slot, since a
+   parent's opacity can't be undone by a child). */
+
+/* Risen, the bar stands over the windows that now reach the bottom edge (it stood under their feet before). */
+html[data-foot-hide][data-foot-up] :is([data-bars-foot], [data-foot-strip]) {
+  z-index: var(--z-index-float);
+}
+
+/* On a short screen the hiding dock rises whole, not to its lip. */
+html[data-foot-hide] .dock {
+  --dock-fold: 0;
+  animation: none;
+}
+
+/* The edge that feels the pointer: out of the way once the foot is up, so the bar's own last pixels take their presses. */
+html[data-foot-up] .foot-edge {
+  pointer-events: none;
+}
+
+/* The dock's own arrow (STAY / HIDE), at the end of the plate, level with the tiles' middles. */
+.dock-hide {
+  align-self: center;
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
+  cursor: pointer;
 }
 
 /* THE MEDIA WINDOW's cards (R1205-10 stage 1, SPEC-media-window.md; MediaGridCard.tsx). Rested on for 0.6 s, the whole card
