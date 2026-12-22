@@ -1,0 +1,342 @@
+// SHATTERED WORLDS (terrain/shattered.ts; Luke, 2026-12-12: "SHATTERED (Recommended)"): a very young, warm world whose plates are great
+// tilted slabs with glowing seams where they part. Files it reads and plants on (named in full so checks:changed picks it up):
+// app/lib/backdrops/starfieldplus/terrain/shattered.ts, planet.ts, biome.ts, finish.ts, tiles.ts, globe.ts, rivers.ts, hue.ts, palette.ts,
+// app/lib/backdrops/starfieldplus/true-colour.ts, app/lib/backdrops/cyclical/edit-model.ts, home-arrival.ts.
+//   AIMED   every plant's target text is still in its file, once
+//   WHICH   the rule, worked out here afresh, names 21 worlds, the same ones everywhere it is asked; made twice, the same world
+//   OTHERS  no world of another kind changed by a cell: their facts, ground, climate, tiles and frames are main's (terrain-eye-others.json)
+//   TILT    each plate leans: over its own ground the land climbs from one side to the other; and some plates are far bigger than others
+//   ROUGH   flat ground is scarcer than on temperate worlds
+//   SEAMS   every world has lava, only where the nearest two plates part, and within the seam's width of that edge
+//   NIGHT   its seams glow from orbit on the side turned from its sun, in lava's own colours
+//   DRY     no water stands on a seam; no river or lake on the world at all; its sea is level and lies lower than its land
+//   WHOLE   the slope said is the height's own, over the torn edges, the lean, the seams' lava and the broken country
+//   SAME    a place is the same ground seen from orbit and from close to
+//   AFAR    its colour from afar is near what its lit side shows once the ground takes over
+//   WORDS   the card calls these 21 SHATTERED WORLD and no other; with its air gone or moved far out it no longer does; RESET brings it back
+// Run: npm run checks -- --names check-terrain-shattered.cjs   (or: node Temp/check-terrain-shattered.cjs; --plants runs every plant)
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+const SF = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus');
+const CARD = path.join(SF, '..', 'cyclical', 'edit-model.ts');
+const at = (f) => (f === 'edit-model.ts' ? CARD : path.join(SF, f));
+const PLANTS = [
+  { n: 1, red: 'WHICH', file: 'terrain/shattered.ts', from: 'if (age >= SHATTER.age || light < SHATTER.light) return false;', to: 'if (age >= SHATTER.age) return false;' },
+  { n: 2, red: 'WHICH', file: 'true-colour.ts', from: 'age: 0.5 }));', to: 'age: 0.6 }));' },
+  { n: 3, red: 'OTHERS', file: 'terrain/planet.ts', from: "  const torn = w.kind === 'shattered';\n  if (torn) {\n    for", to: "  const torn = w.kind === 'shattered' || w.kind === 'temperate';\n  if (torn) {\n    for" },
+  { n: 4, red: 'TILT', file: 'terrain/shattered.ts', from: 'const k = (LEAN_LEAST + LEAN_MORE * roll(n, 5))', to: 'const k = 0 * (LEAN_LEAST + LEAN_MORE * roll(n, 5))' },
+  { n: 5, red: 'TILT', file: 'terrain/shattered.ts', from: 'const SIZES = 0.18;', to: 'const SIZES = 0;' },
+  { n: 6, red: 'ROUGH', file: 'terrain/shattered.ts', from: 'export const YOUNG_BEND = 1.2;', to: 'export const YOUNG_BEND = 2.6;' },
+  { n: 7, red: 'SEAMS', file: 'terrain/biome.ts', from: 'seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter)', to: 'seamAt(w, x, y, z, OUT[4], true, jitter)' },
+  { n: 8, red: 'NIGHT', file: 'terrain/palette.ts', from: "if (w.kind === 'shattered') for (let k = BIOME.LAVA", to: 'if (false) for (let k = BIOME.LAVA' },
+  { n: 9, red: 'DRY', file: 'terrain/planet.ts', from: 'if (torn) lin = fillSeam(lin);', to: 'if (torn) fillSeam(lin);' },
+  { n: 10, red: 'DRY', file: 'terrain/rivers.ts', from: "'desert', 'eye']", to: "'desert', 'eye', 'shattered']" },
+  { n: 11, red: 'WHOLE', file: 'terrain/planet.ts', from: 'if (torn) tearSlope(w, a, n, DE, near * 3);', to: '' },
+  { n: 12, red: 'WHOLE', file: 'terrain/planet.ts', from: 'cx = cx * FILLED[0] + FILLED[1] * RIFT[1];', to: 'cx = cx * FILLED[0];' },
+  { n: 13, red: 'WHOLE', file: 'terrain/planet.ts', from: 'gx += dr * ROUGH[1];', to: '' },
+  { n: 14, red: 'SAME', file: 'terrain/finish.ts', from: '    OUT[4] = edge;\n', to: '    OUT[4] = edge * (footprint < 0.001 ? 3 : 1);\n' },
+  { n: 15, red: 'AFAR', file: 'true-colour.ts', from: '[BIOME.HOT_DESERT, 0.6], [BIOME.ROCK, 0.4]', to: '[BIOME.DEEP, 1]' },
+  { n: 16, red: 'WORDS', file: 'edit-model.ts', from: "crustOpen(state, b) ? 'SHATTERED WORLD' : ", to: '' },
+  { n: 17, red: 'WORDS', file: 'edit-model.ts', from: "kind: 'rocky', air: b.air, starDistance: b.orbit.a }", to: "kind: 'rocky', air: b.air || 0.008, starDistance: b.orbit.a }" },
+];
+const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
+
+if (process.argv.includes('--plants')) {
+  const list = [...PLANTS];
+  let bad = 0;
+  const one = async () => {
+    for (let p = list.shift(); p !== undefined; p = list.shift()) {
+      const out = await new Promise((done) => {
+        let text = '';
+        const c = spawn(process.execPath, [__filename], { env: { ...process.env, SHATTER_PLANT: String(p.n) } });
+        c.stdout.on('data', (d) => (text += d));
+        c.stderr.on('data', (d) => (text += d));
+        c.on('close', () => done(text));
+      });
+      const red = out.split('\n').filter((l) => l.startsWith('FAIL')).map((l) => l.split(/\s+/)[1]);
+      const ok = red.includes(p.red);
+      if (!ok) bad += 1;
+      console.log(`PLANT ${p.n} (${p.red}): ${ok ? 'red as wanted' : 'NOT RED'} [${red.join(' ')}]${ok ? '' : `\n${out.slice(-600)}`}`);
+    }
+  };
+  Promise.all([one(), one(), one(), one()]).then(() => {
+    console.log(bad === 0 ? 'every plant turned its claim red' : `${bad} plant(s) not red`);
+    process.exit(bad === 0 ? 0 : 1);
+  });
+  return;
+}
+
+let failed = 0;
+const plant = PLANTS.find((p) => p.n === Number(process.env.SHATTER_PLANT ?? 0));
+/** A plant's run asks only the claim it must turn red. */
+const ask = (name) => plant === undefined || plant.red === name;
+const claim = (name, ok, text) => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(7)} ${text}`);
+  if (!ok) failed += 1;
+};
+{
+  const lost = PLANTS.filter((p) => read(p.file).split(p.from).length !== 2).map((p) => p.n);
+  claim('AIMED', lost.length === 0, `each of ${PLANTS.length} plants finds its place once${lost.length ? ` (lost: ${lost})` : ''}`);
+}
+const { makeLoader } = require('./terrain-bake2/loader.cjs');
+const overrides = {};
+if (plant !== undefined) {
+  const f = path.join(os.tmpdir(), `shatter-plant-${process.pid}.ts`);
+  fs.writeFileSync(f, read(plant.file).replace(plant.from, () => plant.to));
+  process.on('exit', () => fs.rmSync(f, { force: true }));
+  overrides[at(plant.file)] = f;
+}
+const load = makeLoader(overrides);
+const T = load(at('terrain/index.ts'));
+const TL = load(at('terrain/tiles.ts'));
+const P = load(at('terrain/planet.ts'));
+const HU = load(at('terrain/hue.ts'));
+const PA = load(at('terrain/palette.ts'));
+const TC = load(at('true-colour.ts'));
+const U = load(at('universe.ts'));
+const L = load(at('layers.ts'));
+TL.bakeHand.start = null;
+const B = T.BIOME;
+const systems = U.makeUniverse();
+const list = L.bodiesOf(systems);
+const COUNT = 6000;
+const PTS = T.fibonacci(COUNT);
+const placeAt = (n) => [PTS[n * 3], PTS[n * 3 + 1], PTS[n * 3 + 2]];
+/** The ground at a place as the tiles have it (round eight reads a biome's slope three times as steep). */
+const ground = (w, p, fp = 0.004) => {
+  T.sample(w, ...p, T.BIOME_FOOTPRINT, true);
+  const s = T.slopeOfOut() * 3;
+  const h = T.sample(w, ...p, fp, true);
+  const [edge, meets] = [P.OUT[4], P.OUT[5]];
+  return { biome: T.biomeAt(w, ...p, h, s, 0.5), h, s, edge, meets };
+};
+
+/* ------------------------------------------------------------------ WHICH */
+const mine = [];
+const temperate = [];
+{
+  let wrong = 0;
+  let elsewhere = 0;
+  const ts = T.makeTerrainState();
+  for (const e of list) for (const b of e.bodies) {
+    const kind = P.worldBasics(b, e.suns[0]).kind;
+    // (The rule in this file's own words: the age of its system, its light, and what its roll would else have made it.)
+    const light = P.lightOf(e.suns[0].heat, b.starDistance);
+    const age = HU.hueAge({ key: `${U.UNIVERSE_SEED}:${b.id}`, age: 0.5 });
+    const free = b.kind === 'rocky' && b.air > 0 && b.locked !== true;
+    const older = free ? P.worldBasics(b, e.suns[0], U.UNIVERSE_SEED, 0.4).kind : null;
+    const should = free && age < 0.1 && light >= 0.8 && (older === 'temperate' || older === 'desert');
+    if ((kind === 'shattered') !== should) wrong += 1;
+    if (b.moon === -1 && TC.worldKindOf(ts, systems, b.system, b.planet) !== kind) elsewhere += 1;
+    if (kind === 'shattered') mine.push({ b, sun: e.suns[0], w: T.makeWorld(b, e.suns[0]) });
+    if (kind === 'temperate' && b.moon === -1 && temperate.length < 21) temperate.push(T.makeWorld(b, e.suns[0]));
+  }
+  let twice = 0;
+  if (ask('WHICH')) for (const { b, sun, w } of mine) {
+    const again = T.makeWorld(b, sun);
+    if (again.kind !== P.worldBasics(b, sun).kind) elsewhere += 1;
+    for (let n = 0; n < COUNT; n += 97) if (JSON.stringify(ground(w, placeAt(n))) !== JSON.stringify(ground(again, placeAt(n)))) twice += 1;
+  }
+  claim('WHICH', wrong === 0 && elsewhere === 0 && twice === 0 && mine.length === 21, `${mine.length} SHATTERED worlds (${mine.map((m) => m.b.id).join(' ')}), ${wrong} wrongly named, ${elsewhere} named otherwise by the colour from afar, ${twice} places differ on a second making`);
+}
+
+/* ------------------------------------------------------------------ OTHERS */
+if (ask('OTHERS')) {
+  const pinned = JSON.parse(fs.readFileSync(path.join(__dirname, 'terrain-eye-others.json'), 'utf8'));
+  const now = require('./eye-digest.cjs').digest(undefined, 3, load);
+  const off = Object.keys({ ...pinned.worlds, ...now.worlds }).filter((k) => pinned.worlds[k] !== now.worlds[k]);
+  claim('OTHERS', off.length === 0 && now.facts === pinned.facts && now.counted === pinned.counted, `${now.counted} other bodies' facts and ${Object.keys(now.worlds).length} worlds' ground, tiles and frames as main has them${off.length ? ` but for ${off.join(', ')}` : ''}`);
+}
+
+/* ------------------------------------------------------------------ TILT */
+if (ask('TILT')) {
+  let plates = 0;
+  let leaning = 0;
+  let least = Infinity;
+  for (const { w } of mine) {
+    // Which plate each place is on: the lift and lean are the plate's, so places are sorted by the nearest TORN middle (shattered.ts `tear`).
+    const S = load(at('terrain/shattered.ts'));
+    const dot = new Float64Array(w.plateCount);
+    const on = Array.from({ length: w.plateCount }, () => []);
+    for (let n = 0; n < COUNT; n += 2) {
+      const p = placeAt(n);
+      for (let k = 0; k < w.plateCount; k += 1) dot[k] = p[0] * w.plates[k * 3] + p[1] * w.plates[k * 3 + 1] + p[2] * w.plates[k * 3 + 2];
+      S.tear(w, dot, p[0], p[1], p[2], 0.05, 0.1, false);
+      let best = 0;
+      for (let k = 1; k < w.plateCount; k += 1) if (dot[k] > dot[best]) best = k;
+      on[best].push(p);
+    }
+    const big = on.map((l) => l.length).sort((x, y) => y - x);
+    least = Math.min(least, big[0] / Math.max(1, big[Math.floor(big.length * 0.8)]));
+    for (const l of on) {
+      if (l.length < 60) continue;
+      plates += 1;
+      // The plane that fits its ground best (least squares over x, y, z): how much higher its high side is than its low one.
+      const m = [0, 1, 2].map((c) => l.reduce((s, p) => s + p[c], 0) / l.length);
+      const hs = l.map((p) => T.sample(w, ...p, 0.05, false));
+      const mh = hs.reduce((s, h) => s + h, 0) / hs.length;
+      const g = [0, 0, 0];
+      for (let it = 0; it < 400; it += 1) {
+        const d = [0, 0, 0];
+        l.forEach((p, n) => { const e = hs[n] - mh - g[0] * (p[0] - m[0]) - g[1] * (p[1] - m[1]) - g[2] * (p[2] - m[2]); for (let c = 0; c < 3; c += 1) d[c] += e * (p[c] - m[c]); });
+        const reach = l.reduce((s, p) => s + (p[0] - m[0]) ** 2 + (p[1] - m[1]) ** 2 + (p[2] - m[2]) ** 2, 0);
+        for (let c = 0; c < 3; c += 1) g[c] += (1.5 * d[c]) / reach;
+      }
+      const lean = l.map((p) => g[0] * p[0] + g[1] * p[1] + g[2] * p[2]);
+      if (Math.max(...lean) - Math.min(...lean) > 0.35) leaning += 1;
+    }
+  }
+  claim('TILT', leaning / plates > 0.85 && least > 2.2, `${leaning} of ${plates} plates climb by over a third of the tallest peak from one side to the other; the biggest plate of a world is ${least.toFixed(1)} times its fifth smallest or more`);
+}
+
+/* ------------------------------------------------------------------ ROUGH, SEAMS, DRY, SAME */
+const slopes = (w) => { const s = []; for (let n = 0; n < COUNT; n += 3) { const g = ground(w, placeAt(n)); if (g.h > 0) s.push(g.s / 3); } return s; };
+if (ask('ROUGH')) {
+  const all = temperate.flatMap(slopes).sort((a, b) => a - b);
+  const flat = all[Math.floor(all.length / 2)];
+  const share = (w) => { const s = slopes(w); return s.filter((v) => v < flat).length / s.length; };
+  const mean = mine.reduce((s, m) => s + share(m.w), 0) / mine.length;
+  const most = Math.max(...mine.map((m) => share(m.w)));
+  claim('ROUGH', mean < 0.4 && most < 0.5, `ground as flat as the flatter half of the temperate worlds': ${Math.round(mean * 100)}% of the land here, ${Math.round(most * 100)}% at most`);
+}
+if (ask('SEAMS')) {
+  let astray = 0;
+  let least = Infinity;
+  let met = 0;
+  for (const { w } of mine) {
+    let lava = 0;
+    for (let n = 0; n < COUNT; n += 1) {
+      const g = ground(w, placeAt(n));
+      if (g.meets > 0 && g.edge < 0.0045) met += 1;
+      if (g.biome !== B.LAVA) continue;
+      lava += 1;
+      if (g.meets > 0 || g.edge > 0.0045 * 1.5) astray += 1;
+    }
+    least = Math.min(least, lava);
+  }
+  claim('SEAMS', astray === 0 && least >= 30 && met > 100, `lava at ${least} of ${COUNT} places or more on every world, ${astray} of it away from a parting edge (${met} places on edges that meet, none glowing)`);
+}
+if (ask('DRY')) {
+  let wet = 0;
+  let water = 0;
+  let sea = 0;
+  let above = 0;
+  for (const { w } of mine) {
+    for (let n = 0; n < COUNT; n += 1) { const g = ground(w, placeAt(n)); if (T.isSea(g.biome)) { sea += 1; if (g.h >= 0) above += 1; if (g.meets < 0 && g.edge < 0.003) wet += 1; } }
+  }
+  for (const { w } of mine.slice(0, 4)) {
+    const wt = T.makeWorldTiles(w, true);
+    for (let n = 0; n < 60 && !wt.rivers.baked; n += 1) T.bakeRiversSome(wt.rivers, Infinity);
+    for (const [face, a, b] of [[0, 0.1, 0.1], [1, -0.4, 0.3], [2, 0.5, -0.2], [3, 0, 0], [4, 0.3, 0.6], [5, -0.6, -0.1]]) {
+      let t = null;
+      for (let n = 0; n < 20; n += 1) { t = T.finest(wt, face, a, b, 3, 1); if (t.level >= 3) break; T.bakeSome(wt, 0, 1e9, () => 0, 1); }
+    }
+    const P3 = new Float64Array(3);
+    const walk = (t) => {
+      for (let k = 0; k < t.biome.length; k += 1) if (T.isSea(t.biome[k])) { const n = T.TILE - 1; T.facePoint(t.face, t.a0 + ((k % T.TILE) / n) * t.side, t.b0 + (Math.floor(k / T.TILE) / n) * t.side, P3); if (t.height[k] > 0.0001) water += 1; }
+      for (const c of t.children) if (c !== null) walk(c);
+    };
+    for (const r of wt.roots) walk(r);
+  }
+  claim('DRY', wet === 0 && water === 0 && above === 0 && sea > 1000, `${wet} places of water on a seam, ${water} of river or lake above the sea on four worlds' tiles, ${above} of the ${sea} places of sea over its level`);
+}
+if (ask('SAME')) {
+  let least = 1;
+  let glow = [0, 0];
+  for (const { w } of mine) {
+    let [same, all] = [0, 0];
+    for (let n = 0; n < COUNT; n += 7) {
+      const [far, close] = [ground(w, placeAt(n)), ground(w, placeAt(n), 0.00005)];
+      all += 1;
+      if (far.biome === close.biome) same += 1;
+      if (far.biome === B.LAVA || close.biome === B.LAVA) { glow[1] += 1; if (far.biome === close.biome) glow[0] += 1; }
+    }
+    least = Math.min(least, same / all);
+  }
+  claim('SAME', least > 0.88 && glow[0] / glow[1] > 0.55, `the same ground from orbit and from close to at ${Math.round(least * 100)}% of places or more; of the glowing ones, whose banks are ragged, ${Math.round((glow[0] / glow[1]) * 100)}%`);
+}
+
+/* ------------------------------------------------------------------ WHOLE */
+if (ask('WHOLE')) {
+  const off = { edge: [0, 0], seam: [0, 0], broken: [0, 0], inside: [0, 0] };
+  for (const { w: made } of mine.slice(0, 6)) {
+    // (Its planes, its hills' erosion and its ranges' weights off: their slopes are held still on every world, planet.ts, and would hide what is asked here.)
+    const w = { ...made, eight: false, erosion: 0, rangeAmp: Number(process.env.SHATTER_RANGES ?? 0) * made.rangeAmp };
+    for (let n = 0; n < COUNT; n += 1) {
+      const p = placeAt(n);
+      const fp = 0.004;
+      T.sample(w, ...p, fp, true);
+      const [edge, meets] = [P.OUT[4], P.OUT[5]];
+      const where = edge < 0.0025 ? 'edge' : meets < 0 && edge < 0.012 ? 'seam' : edge < 0.08 ? 'broken' : 'inside';
+      if (where !== 'edge' && where !== 'seam' && n % 6 !== 0) continue;
+      const said = [P.OUT[1], P.OUT[2], P.OUT[3]];
+      const u = [p[1] - p[2], p[2] - p[0], p[0] - p[1]];
+      const l0 = Math.hypot(...u);
+      if (l0 < 0.2) continue;
+      const slope = (said[0] * u[0] + said[1] * u[1] + said[2] * u[2]) / l0;
+      const go = (s) => { const q = p.map((v, i) => v + (u[i] / l0) * s); const l = Math.hypot(...q); return T.sample(w, q[0] / l, q[1] / l, q[2] / l, fp, false); };
+      const real = (go(2e-6) - go(-2e-6)) / 4e-6;
+      const size = Math.hypot(...said);
+      off[where][1] += 1;
+      if (Math.abs(real - slope) > 0.01 + 0.03 * size) off[where][0] += 1;
+    }
+  }
+  const worst = Math.max(...Object.values(off).map(([a, all]) => a / all));
+  claim('WHOLE', worst < 0.02 && Object.values(off).every(([, all]) => all > 60), `slopes not the height's own: ${Object.entries(off).map(([k, [a, all]]) => `${a} of ${all} ${k}`).join(', ')}`);
+}
+
+/* ------------------------------------------------------------------ NIGHT, AFAR */
+const E = load(path.join(SF, '..', 'engine.ts'));
+const themes = load(path.join(SF, '..', '..', 'ui', 'themes.ts'));
+const palette = {};
+// (The engine's own dyes, all a visitor's page hands the sky.)
+for (const [name, hex] of Object.entries(themes.DYES)) { const key = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`); if (E.DYES.includes(key)) palette[key] = E.pixelFromHex(hex); }
+const DYE = ['mint', 'light-blue', 'salmon', 'tangerine', 'ash', 'orchid', 'daffodil', 'coral'];
+const HEAT = ['salmon', 'tangerine', 'daffodil', 'vellum', 'white', 'light-blue'];
+const inkOf = ({ b, sun }) => ({ world: palette[DYE[Math.floor(systems[b.system].planets[b.planet].tone * 8) % 8]], sun: palette[HEAT[Math.min(5, Math.floor(sun.heat * 6))]] });
+const disc = (m, night) => {
+  const px = new Uint32Array(200 * 200);
+  const ts = Object.assign(T.makeTerrainState(), { riversOff: true });
+  const ink = inkOf(m);
+  for (let n = 0; n < 60; n += 1) { px.fill(0); if (T.terrainDraw(ts, m.w, px, 200, 200, { cx: 100, cy: 100, r: 92, away: 6, lx: 0, ly: 0, lz: night ? 1 : -1, spin: 0.9, tilt: 0.2, colour: ink.world, sun: ink.sun, airHeight: 0.02, palette, clock: 50, manmade: false, weather: null, bakeMs: 1e6 }).wanted === 0) break; }
+  return px;
+};
+const warm = (c) => (c & 255) > 150 && (c & 255) > ((c >>> 16) & 255) * 1.8 && (c & 255) > ((c >>> 8) & 255) * 1.2;
+if (ask('NIGHT')) {
+  let least = Infinity;
+  for (const m of mine) { let n = 0; for (const c of disc(m, true)) if (warm(c)) n += 1; least = Math.min(least, n); }
+  claim('NIGHT', least >= 60, `${least} cells or more glow lava's own orange on the dark side of every one, from orbit`);
+}
+if (ask('AFAR')) {
+  const far = [];
+  for (const m of mine) {
+    const ink = inkOf(m);
+    const dot = TC.faceInk('shattered', palette, ink.world, ink.sun, P.hueWorldOf(m.b, m.sun));
+    // The mean of its land by day.
+    const sum = [0, 0, 0];
+    const pal = PA.huedPaletteOf(m.w, palette, ink);
+    for (let n = 0; n < COUNT; n += 9) { const p = placeAt(n); const g = ground(m.w, p); if (g.h < 0) continue; const k = HU.shareAt(HU.hueOf(m.w), g.h, 0.5); for (const [half, part] of [[0, 1 - k], [T.BIOMES, k]]) { const c = pal[(g.biome + half) * T.TONES + 2]; sum[0] += (c & 255) * part; sum[1] += ((c >>> 8) & 255) * part; sum[2] += ((c >>> 16) & 255) * part; } }
+    const top = Math.max(...sum);
+    far.push(HU.huesApart(dot, E.pixel(...sum.map((v) => Math.round((v / top) * 255)))));
+  }
+  far.sort((a, b) => a - b);
+  claim('AFAR', far[Math.floor(far.length / 2)] < 25 && far[far.length - 1] < 60, `its dot is ${Math.round(far[Math.floor(far.length / 2)])} degrees of hue from its land by day at the middle world, ${Math.round(far[far.length - 1])} at the furthest`);
+}
+
+/* ------------------------------------------------------------------ WORDS */
+if (ask('WORDS')) {
+  const CD = load(CARD);
+  const said = [];
+  for (let k = 0; k < systems.length; k += 1) { const s = CD.makeEditState(systems, list, k, 0); for (const b of s.bodies) if (/SHATTERED WORLD/.test(CD.cardOf(s, b.id).line)) said.push(b.id); }
+  const { b } = mine[0];
+  const s = CD.makeEditState(systems, list, b.system, 0);
+  const airless = CD.applyEdit(s, b.id, 'air', 0);
+  const far = { ...s, bodies: s.bodies.map((one) => (one.id === b.id ? { ...one, orbit: { ...one.orbit, a: one.orbit.a * 3 } } : one)) };
+  const line = (x) => CD.cardOf(x, b.id).line;
+  const ok = said.sort().join() === mine.map((m) => m.b.id).sort().join() && !/SHATTERED/.test(line(airless)) && !/SHATTERED/.test(line(far)) && /^SHATTERED WORLD/.test(line(CD.reset(airless)));
+  claim('WORDS', ok, `the card says "${line(s)}" on ${said.length} worlds, those very ones; "${line(airless)}" with its air gone, "${line(far)}" three times further out; RESET: "${line(CD.reset(airless))}"`);
+}
+console.log(failed === 0 ? 'check-terrain-shattered: all claims held' : `check-terrain-shattered: ${failed} claim(s) failed`);
+process.exit(failed === 0 ? 0 : 1);

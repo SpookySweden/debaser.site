@@ -19,7 +19,7 @@ import { GRAD, hash32, snoise } from './noise';
 import type { World, WorldKind } from './planet';
 
 /** The first tenth of a life (hueAge's scale), and the least light (1 a middling planet's). */
-export const SHATTER = { age: 0.1, light: 0.8, seam: 0.006, burnt: 0.015 };
+export const SHATTER = { age: 0.1, light: 0.8, seam: 0.0045, burnt: 0.0125 };
 
 /** Whether a world that would otherwise be a `settled` one has a crust that never set. */
 export const isShattered = (age: number, light: number, settled: () => WorldKind): boolean => {
@@ -74,7 +74,7 @@ function slabsOf(w: World): Float64Array {
   kept.set(w.plates, s);
   return s;
 }
-const SIZES = 0.13;
+const SIZES = 0.18;
 /** How far a plate leans, in raw heights per radian (a plate is about 0.8 across). */
 const LEAN_LEAST = 1;
 const LEAN_MORE = 1.2;
@@ -87,7 +87,7 @@ export function calm(w: World): void {
   // (A seam is a trench: narrow, its walls the broken edges of the plates, its floor the lava.)
   w.rangeWidth *= 0.3;
   w.riftDepth *= 4;
-  w.hillAmp *= 1.15;
+  w.hillAmp *= 1.5;
   for (let n = 0; n < w.plateCount; n += 1) w.lift[n] *= 0.4;
 }
 
@@ -150,11 +150,18 @@ export function tearSlope(w: World, a: number, n: number, de: Float64Array, at: 
 /** How wide (in closeness) the cliff at a plate's edge is, and the broken slope beside it. */
 const CLIFF = 0.0018;
 const SLOPE = 0.04;
+/** How many times rougher the hills are at a plate's edge, and how far in (in closeness) the broken country reaches. */
+const ROUGHER = 2.8;
+const BROKEN = 0.085;
+/** ...as the last `tilt` left it: 0 the times, 1-3 its slope. */
+export const ROUGH = new Float64Array(4);
+/** The land's bend toward the sea (planet.ts's LAND_BEND: 1.7 presses old lowlands flat): a young world's slabs run down to the water. */
+export const YOUNG_BEND = 1.2;
 /** What the last `tilt` found: 0 the height, 1-3 its slope. */
 export const TILT = new Float64Array(4);
 
 /** The plates' lean at the unit point u (the warped point, `ql` from the middle), blended over the `near` plates by their edge distances. */
-export function tilt(w: World, ux: number, uy: number, uz: number, ql: number, near: number, which: Int32Array, edge: Float64Array, de: Float64Array, slope: boolean): void {
+export function tilt(w: World, nearest: number, ux: number, uy: number, uz: number, ql: number, near: number, which: Int32Array, edge: Float64Array, de: Float64Array, slope: boolean): void {
   const s = slabsOf(w);
   let weights = 0;
   let sum = 0;
@@ -167,8 +174,17 @@ export function tilt(w: World, ux: number, uy: number, uz: number, ql: number, n
   }
   const height = sum / weights;
   TILT[0] = height;
+  let whole = 1;
+  for (let i = 0; i < near; i += 1) if (edge[i] > 0) whole *= smooth(0, BROKEN, edge[i]);
+    else if (which[i] !== nearest) whole = 0;
+  ROUGH[0] = 1 + ROUGHER * (1 - whole);
   if (!slope) return;
   TILT[1] = TILT[2] = TILT[3] = 0;
+  ROUGH[1] = ROUGH[2] = ROUGH[3] = 0;
+  if (whole > 0) for (let i = 0; i < near; i += 1) {
+    const d = edge[i] > 0 ? (-ROUGHER * whole * smoothSlope(0, BROKEN, edge[i])) / smooth(0, BROKEN, edge[i]) : 0;
+    for (let c = 0; c < 3; c += 1) ROUGH[1 + c] += d * de[i * 3 + c];
+  }
   for (let i = 0; i < near; i += 1) {
     const k = which[i] * EACH;
     const wt = 1 - 0.5 * smooth(0, CLIFF, edge[i]) - 0.5 * smooth(0, SLOPE, edge[i]);
@@ -222,3 +238,11 @@ export function seamAt(w: World, x: number, y: number, z: number, edge: number, 
   if (across < 1 && raft < 1.25 - 1.1 * across * across) return 2;
   return edge < SHATTER.burnt * (1 + 0.6 * n + 0.3 * (jitter - 0.5)) ? 1 : 0;
 }
+
+/** Whether a place is so high up its plate's lean that nothing has settled on it: bare rock along the raised edges, its line broken by the ground's own noise. */
+export function isBare(w: World, x: number, y: number, z: number, h: number, jitter: number): boolean {
+  if (h < BARE_FROM - 0.2) return false;
+  const n = 0.6 * snoise(w.hillNoise, x * 9 - 4.4, y * 9 + 2.6, z * 9 + 7.1) + 0.4 * snoise(w.contNoise, x * 41 + 1.3, y * 41 - 6.8, z * 41 + 3.5);
+  return h > BARE_FROM + 0.16 * n + 0.08 * (jitter - 0.5);
+}
+const BARE_FROM = 0.42;

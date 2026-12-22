@@ -26,7 +26,7 @@ import { UNIVERSE_SEED } from '../universe';
 import { R8, REUSE, finishOver, scaleEight } from './finish';
 import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { hueAge } from './hue';
-import { FILLED, RIFT, TILT, calm, fillSeam, isShattered, seenEdge, tear, tearSlope, tilt } from './shattered';
+import { FILLED, RIFT, ROUGH, TILT, YOUNG_BEND, calm, fillSeam, isShattered, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
@@ -409,8 +409,9 @@ function sampleRaw(w: World, x: number, y: number, z: number, footprint: number,
   if (torn) lin = fillSeam(lin);
   // Land is bent toward the sea (most land is lowland, peaks stay tall): height = lin^LAND_BEND, and its slope with it.
   const bent = lin >= 0 && w.hasSea;
-  const h = bent ? Math.pow(lin, LAND_BEND) : lin;
-  const bend = bent && lin > 1e-9 ? LAND_BEND * Math.pow(lin, LAND_BEND - 1) : 1;
+  const by = torn ? YOUNG_BEND : LAND_BEND;
+  const h = bent ? Math.pow(lin, by) : lin;
+  const bend = bent && lin > 1e-9 ? by * Math.pow(lin, by - 1) : 1;
   OUT[0] = h;
   if (withSlope) {
     // Along the sphere only: the part of the gradient pointing out of the ground is taken away.
@@ -616,7 +617,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
     }
   }
   if (torn) {
-    tilt(w, ux, uy, uz, ql, near, NEAR, EDGE, DE, slope);
+    tilt(w, a, ux, uy, uz, ql, near, NEAR, EDGE, DE, slope);
     height += TILT[0];
     if (slope) {
       gx += TILT[1];
@@ -739,7 +740,9 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   // the continents, like marble. The warp shapes the coasts and ranges only.
   const landAt = 0.5 + 2.5 * (height - w.seaPre);
   const land = Math.min(1, Math.max(0, landAt));
-  const kh = w.hillAmp * (0.25 + 0.75 * land);
+  // (SHATTERED WORLDS: the ground more broken the nearer a plate's edge.)
+  const rough = torn ? ROUGH[0] : 1;
+  const kh = w.hillAmp * (0.25 + 0.75 * land) * rough;
   // The land mask's own slope (it follows the height so far), applied once the hills' sum is known.
   const mx = gx;
   const my = gy;
@@ -774,10 +777,16 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   }
   height += kh * sum;
   if (slope && landAt > 0 && landAt < 1) {
-    const dm = w.hillAmp * 0.75 * 2.5 * sum;
+    const dm = w.hillAmp * 0.75 * 2.5 * sum * rough;
     gx += dm * mx;
     gy += dm * my;
     gz += dm * mz;
+  }
+  if (torn && slope) {
+    const dr = w.hillAmp * (0.25 + 0.75 * land) * sum;
+    gx += dr * ROUGH[1];
+    gy += dr * ROUGH[2];
+    gz += dr * ROUGH[3];
   }
 
   // CRATERS (at the point itself, not the warped one).

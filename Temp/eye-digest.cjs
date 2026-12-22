@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { makeLoader, ROOT } = require('./terrain-bake2/loader.cjs');
+const NEWER = new Set(['shattered']);
 /** Every world's first facts; then, for `per` worlds of each kind: 700 places' height, slope, heat, wet and biome, and four baked tiles. */
 function digest(root = ROOT, per = 3, load = makeLoader()) {
   const SF = path.join(root, 'app', 'lib', 'backdrops', 'starfieldplus');
@@ -17,6 +18,7 @@ function digest(root = ROOT, per = 3, load = makeLoader()) {
   // (The engine's own dyes, all a visitor's page hands the sky, CanvasBackdrop.tsx: a theme's new dye must not move a world here.)
   for (const [name, hex] of Object.entries(themes.DYES)) if (E.DYES.includes(name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
   TL.bakeHand.start = null;
+  const NOW = makeLoader()(path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus', 'terrain', 'planet.ts'));
   const out = {};
   const facts = crypto.createHash('sha1');
   const left = {};
@@ -25,6 +27,8 @@ function digest(root = ROOT, per = 3, load = makeLoader()) {
   for (const e of B.makeBodies(U.makeUniverse())) for (const b of e.bodies) {
     // (A locked world with air and ground is the one kind that changes.)
     if (b.locked === true && b.kind === 'rocky' && b.air > 0) continue;
+    // (Nor the kinds made after it, by this copy's own rule, whichever copy is read: SHATTERED WORLDS, terrain/shattered.ts.)
+    if (NEWER.has(NOW.worldBasics(b, e.suns[0]).kind)) continue;
     counted += 1;
     const q = P.worldBasics(b, e.suns[0]);
     facts.update(`${b.id} ${q.kind} ${q.seed} ${r(q.light)} ${r(q.water)} ${r(q.thick)};`);

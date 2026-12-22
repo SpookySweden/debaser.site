@@ -1,6 +1,8 @@
 import type { Body, Sun, SystemBodies } from '../starfieldplus/bodies';
 import { lookMass, lookType } from '../starfieldplus/edits';
 import { G, HOLE, PLANET, SUN } from '../starfieldplus/powers';
+import { HELD } from '../starfieldplus/terrain/eye';
+import { worldBasics } from '../starfieldplus/terrain/planet';
 import { KEPLER, placeOnOrbit, type Orbit, type StarSystem, type Vec } from '../starfieldplus/universe';
 import { addBody, newWorld, substep, type World } from './nbody';
 
@@ -118,6 +120,8 @@ export type EditBody = {
   rings: boolean;
   /** Rocky, and one face still always to its sun: with air, an EYE world (`terrain/eye.ts`). Gone for good once SPIN or AXIS is touched, till `[ RESET ]`. */
   eye?: true;
+  /** The universe made it with one face to its sun: its ground is an EYE world's however it turns, never a SHATTERED one's. */
+  faced?: true;
   /** Its rail (`universe.ts`), or null when loose or going round nothing. */
   orbit: Orbit | null;
   /** The mass its rail was made for (its parent's); a rail no longer fits once the parent's mass changes. */
@@ -233,6 +237,7 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
       air: b.air,
       rings: b.rings,
       ...(b.kind === 'rocky' && b.locked === true ? { eye: true as const } : {}),
+      ...(b.locked === true || HELD.has(b) ? { faced: true as const } : {}),
       orbit,
       held: b.moon < 0 ? sys.mass : worldMass(data.bodies.find((one) => one.planet === b.planet && one.moon < 0) ?? b),
     });
@@ -835,6 +840,13 @@ const TYPE_WORDS: Record<BodyType, string> = { star: 'STAR', dwarf: 'WHITE DWARF
 /** Whether a body reads as an EYE world: on its rails, with air, and never set turning (its eye is closed then, whatever its numbers are put back to). */
 const eyeOpen = (b: EditBody): boolean => b.eye === true && !b.loose && b.air > 0 && (b.type === 'rock' || b.type === 'ice');
 
+/** Whether a planet's numbers, as they stand on the card, make a SHATTERED world's ground (`terrain/shattered.ts`): its air, its type, its distance out and its sun's heat. */
+const crustOpen = (state: EditState, b: EditBody): boolean => {
+  if (b.role !== 'planet' || b.faced === true || b.loose || b.orbit === null || (b.type !== 'rock' && b.type !== 'ice')) return false;
+  const sun = state.bodies.find((one) => one.role === 'sun');
+  return sun !== undefined && worldBasics({ id: b.id, kind: 'rocky', air: b.air, starDistance: b.orbit.a }, sun).kind === 'shattered';
+};
+
 /**
  * The card for body `id`: its name, one line saying what it is, and its rows. A body that had a card and is no longer there
  * (swallowed, merged) reads GONE, so the card does not just vanish (BODY EDITOR B5). Null when there is no such body.
@@ -850,7 +862,7 @@ export function cardOf(state: EditState, id: string): Card | null {
     if (names === undefined) carded.set(state.book, (names = new Map()));
     names.set(id, b.name);
   }
-  const parts = [isSun(b) ? `${TYPE_WORDS[b.type]} ${classOfKelvin(kelvinOf(b.heat))}` : eyeOpen(b) ? 'EYE WORLD' : TYPE_WORDS[b.type]];
+  const parts = [isSun(b) ? `${TYPE_WORDS[b.type]} ${classOfKelvin(kelvinOf(b.heat))}` : eyeOpen(b) ? 'EYE WORLD' : crustOpen(state, b) ? 'SHATTERED WORLD' : TYPE_WORDS[b.type]];
   if (b.role === 'moon') parts.push('MOON');
   const moons = state.bodies.filter((m) => m.parent === b.id).length;
   if (b.role === 'planet') parts.push(`${moons} ${moons === 1 ? 'MOON' : 'MOONS'}`);
