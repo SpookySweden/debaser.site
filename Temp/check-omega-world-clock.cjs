@@ -29,7 +29,9 @@ const PLANTS = {
   'orbits-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day] = [time, time]', '[line.orbit, line.day] = [line.orbit, time]'],
   'weather-begun-at-arrival': ['same', 'starfieldplus/climate.js', '(run = newRun(c, n, offset))', '(run = Object.assign(newRun(c, Math.floor(tick / 20) / 50, offset), { n }))'],
   'no-mix-of-runs': ['same', 'starfieldplus/climate.js', 'if (u > 0) {', 'if (false) {'],
-  'mix-comes-in-late': ['same', 'starfieldplus/climate.js', 'else if (weather.grids.get(key) === run.head)', 'else if (false)'],
+  'clouds-blink-off': ['same', 'starfieldplus/climate.js', 'if (there) {', 'if (!there) weather.grids.delete(key); else {'],
+  'mix-shown-before-both': ['same', 'starfieldplus/climate.js', 'there = work(next, due, offset) && there;', 'if (there && !work(next, due, offset)) { there = false; weather.grids.set(key, gridAt(run, due)); }'],
+  'glide-leaves-the-crashes': ['held', 'cyclical/dive.js', ' || line.off !== null', ''],
   'arrival-in-one-frame': ['same', 'starfieldplus/step.js', 'climate_1.STEPS_A_FRAME_OMEGA, back', '5000, back'],
   'sleeper-left-behind': ['same', 'cyclical/dive.js', "const free = STEPPED.moved === 'set' ||", 'const free ='],
   'day-without-its-sign': ['back', 'starfieldplus/step.js', '((back ? -1 : 1) * slow * (state.dayRate', '(slow * (state.dayRate'],
@@ -254,14 +256,21 @@ function check(PART) {
     const [stayed, come] = [CL.makeWeather(), CL.makeWeather()];
     const k = change.at;
     for (let tick = 17_800; tick < 17_970; tick += 1) CL.stepSharedWeather(stayed, systems, k, -1, tick * 0.1 + 0.05, Infinity, false);
-    // (Its clouds up to 1,705 s first, then the clock dragged on: one run is still at hand, the next is not.)
-    for (let n = 0; n < 900; n += 1) CL.stepSharedWeather(come, systems, k, -1, 1705, 8, false);
     let shown = 0;
     for (let n = 0; n < 900; n += 1) {
       CL.stepSharedWeather(come, systems, k, -1, 1796.95, 8, false);
       for (const [key, grid] of come.grids) if (CL.ready(grid, 1796.95, key % 16)) { shown += 1; ok(grid.cloud.every((v, i) => v === stayed.grids.get(key).cloud[i]), 'come in the middle of a mix, the clouds are at once the ones everybody has'); }
     }
     ok(shown > 0, 'and they come');
+    // Come a few seconds before a mix: clouds once shown stay.
+    const early = CL.makeWeather();
+    const up = new Set();
+    for (let n = 0; n < 1500; n += 1) {
+      const time = 1785 + n / 60;
+      CL.stepSharedWeather(early, systems, k, -1, time, 8, false);
+      for (const [key, grid] of early.grids) if (CL.ready(grid, time, key % 16)) up.add(key);
+      ok([...up].every((key) => CL.ready(early.grids.get(key), time, key % 16)), `come just before a mix, clouds once shown stay (${time.toFixed(1)} s)`);
+    }
     console.log(`  same: two pages, and one that slept, see the same worlds in five galaxies (places within ${worst.toExponential(1)} of an orbit, clouds to the bit)`);
   }
 
@@ -331,9 +340,13 @@ function check(PART) {
     setClock(p, B.scrubTo(p.state.cosmos.root.sandbox.clock, real, B.momentAt(p.state.cosmos.root.sandbox.clock, real, MINUTES, 0.4)));
     pass([p], 0.1);
     ok(Math.abs(hours(p).day - 1440) < 0.01, `the strip dragged to 0.4 of the cycle: the worlds are at that moment (${hours(p).day.toFixed(2)} s)`);
-    // [ NOW ]: over with the glide.
+    // [ NOW ]: over with the glide, and a crash is as long ago as it was.
+    const record = { t: hours(p).orbit - 10 };
+    O.CRASHES_OF.get(p.state.galaxy).records.push(record);
     setClock(p, B.backToNow(p.state.cosmos.root.sandbox.clock, real, MINUTES));
     pass([p], 2.5);
+    ok(Math.abs(hours(p).orbit - record.t - 12.5) < 0.3, `a crash 10 s before [ NOW ] is 12.5 s ago after 2.5 s (${(hours(p).orbit - record.t).toFixed(2)})`);
+    O.CRASHES_OF.get(p.state.galaxy).records.length = 0;
     ok(Math.abs(hours(p).day - (real - at(0)) / 1000) < 0.05, 'and [ NOW ] brings them back to the shared moment with its glide');
     // Motion off: a page that has stood still for ten minutes goes in at the moment it is now.
     const q = { state: engine.init({ ...env, still: true }, plain), values: plain };

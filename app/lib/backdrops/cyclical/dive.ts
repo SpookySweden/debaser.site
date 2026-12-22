@@ -475,8 +475,8 @@ function followLine(state: OmegaState, galaxy: StarState, values: Values): void 
   // (Set right by more than a step: a flight ahead worked out from before is of another hour.)
   if (free && Math.abs(orbit) > ASLEEP_S && state.foresee !== undefined) dropForesight(state.foresee);
   // (Moved by hand, not by the time that went by: a crash is as long ago as it was.)
-  const byHand = orbit - orbits * STEPPED.elapsed;
-  if (free && Math.abs(byHand) > 1) for (const record of CRASHES_OF.get(galaxy)?.records ?? []) record.t += byHand;
+  const byHand = orbit + orbits / 60 - orbits * STEPPED.elapsed;
+  if (free && (Math.abs(byHand) > 1 || line.off !== null)) for (const record of CRASHES_OF.get(galaxy)?.records ?? []) record.t += byHand;
 }
 /** The values with TIME at the pace's (one object for each values and TIME, so what is kept by them stays kept). */
 const PACED = new WeakMap<Values, { time: number; values: Values }>();

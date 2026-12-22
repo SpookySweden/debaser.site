@@ -601,7 +601,7 @@ export function stepSharedWeather(weather: Weather, systems: readonly StarSystem
       if (there) {
         const kept = weather.grids.get(key);
         weather.grids.set(key, mixed(gridAt(run, due) as Climate, gridAt(next, due) as Climate, u * u * (3 - 2 * u), kept !== undefined && MIXED.has(kept) ? kept : mixing()));
-      } else if (weather.grids.get(key) === run.head) weather.grids.delete(key); // (Come in the middle of a mix: not one run alone, and then the other over it.)
+      } // (Not there yet: clouds already shown go on as they are, one run's alone; come in the middle of a mix, there are none until both are.)
     } else {
       if (there) weather.grids.set(key, gridAt(run, due) as Climate);
       if (!back && due > (n + 1) * RUN.serves - RUN.warm) later.push([runOf(runs, c, n + 1, due, offset), due, offset]);

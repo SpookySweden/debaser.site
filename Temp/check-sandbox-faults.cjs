@@ -177,7 +177,7 @@ function check() {
     const climate = () => [...galaxy.weather.grids].map(([key, grid]) => `${key}:${grid.tick}:${grid.heat.reduce((sum, v, n) => sum + v * (n + 1), 0)}`).join(' ');
     // (Its grids are first worked up to the clock, a few steps a frame.)
     const airy = system.planets.filter((_, q) => CL.conditionsOf(galaxy.systems, k, q) !== null).length;
-    const clear = () => galaxy.weather.grids.size === airy && [...galaxy.weather.grids].every(([key, grid]) => CL.ready(grid, galaxy.clock - galaxy.heldClock, key % 16) && grid.tick <= CL.tickAt(galaxy.clock - galaxy.heldClock, CL.offsetOf(key % 16)));
+    const clear = () => galaxy.weather.grids.size === airy && [...galaxy.weather.grids].every(([key, grid]) => CL.ready(grid, galaxy.clock - galaxy.heldClock, key % 16) && grid.tick <= CL.tickAt(galaxy.clock - galaxy.heldClock, CL.offsetOf(key % 16)) && (grid.tick % 1000 < 900 || grid !== galaxy.weather.runs.get(key).find((run) => run.n === Math.floor(grid.tick / 1000)).head));
     for (let n = 0; n < 100 && !clear(); n += 1) frames(state, 20);
     ok(clear(), 'its climate up to the clock');
     const look = () => ({ time: ST.simTime(galaxy), spin: galaxy.clock - galaxy.heldClock, planet: spot(system.planets[p]), moon: spot(system.planets[p].moons[0]), thrown: [thrown.x, thrown.y, thrown.z, thrown.vx, thrown.vy, thrown.vz], climate: climate(), own: galaxy.t + galaxy.heldT, frames: galaxy.clock });
