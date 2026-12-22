@@ -92,6 +92,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   if (state.features.omega === true && by !== 1 && Math.abs(env.h / Math.max(1, state.h) / by - 1) < 0.02) for (const key of ['x', 'y', 'r'] as const) state.aim[key] *= by;
   state.w = env.w;
   state.h = env.h;
+  // (Motion off: one picture, so the ground it stands on is made for it, not over the frames after.)
+  if (state.features.terrain) state.terrain.whole = env.still === true;
   const real = (1 / 60) * num(values, 'time');
   // Near a planet's ground in OMEGA time runs slow (the orbits, the planets' turning and weather, what was thrown).
   const slow = state.features.omega ? easeNow(state) : 1;
@@ -143,6 +145,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     // DRIFT: up to 30 units a second along the loop; a warp jump is ten times that at its height.
     const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper)) * (1 + DRIFT_SWELL * state.swell);
     state.velocity = speed;
+    if (env.still === true && state.features.omega) state.back = 0;
     state.along += (speed * real) / (LOOP * state.span);
     state.gaze += (num(values, 'spin') / 100) * 0.25 * real;
     placeCamera(state);

@@ -225,7 +225,8 @@ if (on('7')) {
   const { galaxy, enter } = require('./SPARKLE/sky.cjs');
   const [w, h] = [200, 160];
   const see = (Kit, dot) => { const v = enter(Kit, { dot, at: 20.5, w, h, zoom: 0.5, warm: 6 }); let p; for (let k = 0; k < 4; k += 1) p = v.frame(); return { p: Uint32Array.from(p), v }; };
-  const { dot } = galaxy(K);
+  // (The third there is: with enough bright suns in the picture to compare, 82. The first has 31 since ONE LIFE: Temp/red-glow/sparkle-suns.cjs.)
+  const { dot } = galaxy(K, 2);
   const lights = see(K, dot);
   const lit = K.at('starfieldplus/draw-sparkle').sparkleSeen.points;
   Sp.SPARKLE.on = false;
