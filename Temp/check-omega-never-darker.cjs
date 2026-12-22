@@ -16,7 +16,8 @@ const { spawnSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..');
 const DIR = path.join('app', 'lib', 'backdrops', 'starfieldplus');
 const PLANTS = [
-  ['a fading star dimmed to black', 'draw-behind.ts', 'laidOn(under, overPage(black, base, Math.min(0.95,', 'laidOn(under, mix(black, base, Math.min(0.95,'],
+  // (`laidOn` raises an empty cell by itself since the review, so the fault is put back whole: a star laid as it comes, dimmed to black.)
+  ['a fading star dimmed to black', 'draw-behind.ts', 'laidOn(under, overPage(black, base, Math.min(0.95, 0.14 + STAR_MORE * along * ((tone * 29) % 1) + 0.6 * bright ** 2.2) * flicker))', '(mix(black, base, Math.min(0.95, 0.14 + STAR_MORE * along * ((tone * 29) % 1) + 0.6 * bright ** 2.2) * flicker))'],
   ['the page never told', 'draw-open.ts', 'PAGE.ink = PAGE.on ? farGround : 0;', 'PAGE.ink = 0;'],
   ['a trail dimmed to black', 'draw-glow.ts', '    if (now === 0) {\n      if (r <= gr', '    if (false) {\n      if (r <= gr'],
   ['a faint streak over a bright cell darkens it', 'on-page.ts', 'under === 0 ? onPage(c) : brighter(under, c)', 'c'],
