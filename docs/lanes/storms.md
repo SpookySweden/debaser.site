@@ -47,6 +47,8 @@ what `DockWindow.tsx` gives way to (a dialogue, an open list, a field with words
   is chosen by `Temp/weather/place.cjs` with the sky's own code, so it is the same storm every run.
 
 ## Known limits
+- Near a rocky world's ground a press takes hold of the land (TERRAIN) and is never a click: a ring there can't be clicked, its
+  name can, and a press still opens EDIT as it always did.
 - Over a gas world at TIME 3 BACKWARDS, a storm near a pole can slip out of reach for a few seconds (the low view may not look
   that far round, `PITCH_MOST_CLOSE`): the ride climbs, waits for the planet to bring it round, and comes down again.
 

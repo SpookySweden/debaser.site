@@ -9,7 +9,7 @@ import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 /** What is over everything, or folds on ESC wherever the keyboard is, and so has ESC before a ride has (as `../DockWindow.tsx`'s windows give way to it). */
 const OVER_ALL = '[role="dialog"][aria-modal="true"], [data-tour-card], [data-escape-first], [data-seeing-lens-list], [data-seeing-keyrow][data-open]';
 /** What the keyboard is in that has a use of its own for ESC: an open list, menu or picker, or a box that says so. */
-const OWN_ESCAPE = '[role="listbox"], [role="menu"], [role="dialog"], [aria-haspopup][aria-expanded="true"], [role="combobox"][aria-expanded="true"], [data-keeps-escape], textarea, select, [contenteditable="true"]';
+const OWN_ESCAPE = '[role="listbox"], [role="menu"], [role="dialog"], [aria-haspopup="menu"][aria-expanded="true"], [aria-haspopup="listbox"][aria-expanded="true"], [aria-haspopup="true"][aria-expanded="true"], [role="combobox"][aria-expanded="true"], [data-keeps-escape], textarea, select, [contenteditable="true"]';
 
 /** Whether an ESC is somebody else's before it is a ride's: a dialogue showing, a list open, a field with words in it, or no sky to be seen. */
 function othersEscape(event: KeyboardEvent): boolean {

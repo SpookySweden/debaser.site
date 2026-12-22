@@ -82,7 +82,7 @@ type Storm = {
   /** How much of its ring and its name shows, 0 to 1. */
   light: number;
 };
-type Ride = { storm: Storm; /** How firmly it holds, 0 to 1. */ grip: number; /** Its height is the ride's (a roll of the wheel makes it yours). */ down: boolean; /** How nearly over it, 0 to 1. */ over: number };
+type Ride = { storm: Storm; /** How firmly it holds, 0 to 1. */ grip: number; /** Its height is the ride's (a roll of the wheel makes it yours). */ down: boolean; /** The height you chose, while it climbs to keep up: it comes back down to that (the orbit's zoom, or over TERRAIN's ground). */ low: { ground: boolean; at: number } | null; /** How nearly over it, 0 to 1. */ over: number };
 /**
  * A storm's name as the page writes it: where (in cells), how much of it shows, whether the view is riding it (or was, till it
  * was over) and whether it is over. `held`: the ride has the view now, so ESC is the ride's.
@@ -310,6 +310,9 @@ const overIt = (off: number): number => Math.max(0, 1 - off / 0.5);
  */
 const sinks = (over: number): number => (over >= KEEPS ? (KEEPS - over) / (1 - KEEPS) : (0.5 * (KEEPS - over)) / KEEPS);
 
+/** How low the ride comes now: `least` while its height is its own, the height you chose while it is coming back to that; null: it stays as it is. */
+const lowest = (ride: Ride, ground: boolean, least: number): number | null => (ride.down ? least : ride.low?.ground === ground ? ride.low.at : null);
+
 /**
  * The orbit's camera riding (a step of the visit): its heading and pitch turned to stand over the storm, its zoom brought down
  * into the air. `skyline`: the zoom that puts it at SKYLINE. `taken`: a hand is turning the view, which ends the ride.
@@ -334,11 +337,14 @@ export function rideOrbit(storms: Storms, sky: Sky, visit: { yaw: number; pitch:
   ride.over = overIt(off);
   const by = (DOWN / 60) * ride.grip * sinks(ride.over);
   if (by > 0) {
-    if (visit.zoom < skyline) visit.zoom = Math.min(skyline, visit.zoom * Math.exp(by));
-  } else if (ride.down) {
-    // (Down to SKYLINE its nearness to the middle goes slower and slower, so its height over the ground comes down evenly.)
-    visit.zoom *= Math.exp(Math.min(0, Math.max(Math.log((skyline * LOW_AIR) / visit.zoom), by * (near >= 1 ? high / (1 + high) : 1))));
+    if (visit.zoom >= skyline) return;
+    if (!ride.down && ride.low === null) ride.low = { ground: false, at: visit.zoom };
+    visit.zoom = Math.min(skyline, visit.zoom * Math.exp(by));
+    return;
   }
+  const to = lowest(ride, false, skyline * LOW_AIR);
+  // (Down to SKYLINE its nearness to the middle goes slower and slower, so its height over the ground comes down evenly.)
+  if (to !== null) visit.zoom *= Math.exp(Math.min(0, Math.max(Math.log(to / visit.zoom), by * (near >= 1 ? high / (1 + high) : 1))));
 }
 
 /** Turns a vector about a unit axis. */
@@ -367,8 +373,13 @@ export function rideGround(storms: Storms, sky: Sky, c: TerrainCamera, taken: bo
   c.idle = 0;
   ride.over = overIt(off);
   const by = (DOWN / 60) * ride.grip * sinks(ride.over);
-  if (by > 0) c.lhAim += Math.max(0, Math.min(Math.log(CLIMBS_TO) - c.lhAim, by));
-  else if (ride.down) c.lhAim += Math.min(0, Math.max(Math.log(LOW_GROUND) - c.lhAim, by));
+  if (by > 0) {
+    if (!ride.down && ride.low === null) ride.low = { ground: true, at: Math.exp(c.lhAim) };
+    c.lhAim += Math.max(0, Math.min(Math.log(CLIMBS_TO) - c.lhAim, by));
+    return true;
+  }
+  const to = lowest(ride, true, LOW_GROUND);
+  if (to !== null) c.lhAim += Math.min(0, Math.max(Math.log(to) - c.lhAim, by));
   return true;
 }
 
@@ -377,7 +388,7 @@ function rideTo(storms: Storms, storm: Storm): boolean {
   if (storms.ride?.storm === storm) storms.ride.down = true;
   else {
     letGo(storms);
-    storms.ride = { storm, grip: 0, down: true, over: 0 };
+    storms.ride = { storm, grip: 0, down: true, low: null, over: 0 };
     storm.ridden = true;
   }
   return true;
@@ -405,7 +416,7 @@ export function stormAct(storms: Storms, action: string, visit: Follows | null):
     return true;
   }
   if (action === 'follow' && storms.ride === null && named.length > 0) return rideTo(storms, named.reduce((best, s) => (s.top > best.top ? s : best)));
-  if (HEIGHTS.has(action) && storms.ride !== null) storms.ride.down = false;
+  if (HEIGHTS.has(action) && storms.ride !== null) Object.assign(storms.ride, { down: false, low: null });
   if (LETS.has(action)) letGo(storms);
   return false;
 }

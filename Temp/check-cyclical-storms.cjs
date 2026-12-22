@@ -9,6 +9,7 @@
  *      galaxy; the next one climbs. The page's own word for it (`storm:` with no name) does the same, and nothing with no ride;
  *   2. the page is told the ride has the view (`held`) for as long as it has, its name written or not (zoomed far out);
  *   3. TIME stopped: the ride holds still. TIME 3, forward and BACKWARDS: it falls behind only for a moment, and catches up;
+ *      A height chosen with the wheel is yours: when it has to climb to keep up, it comes back down to that;
  *   4. BACKWARDS through the storm's birth: the ride lets go, the planet stays, no picture breaks; forward again, the storm comes
  *      again with the same name;
  *   5. zoomed out during a ride: it holds all the way, and ends when the view steps out from the planet to its sun;
@@ -110,6 +111,25 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
       longest = Math.max(longest, now);
     });
     ok(steps > 600 && lost < steps * 0.3 && longest < 420 && sound(s) && on(s), `${word}: ${said}, the ride keeps up with its storm (lost for ${lost} of ${steps} steps, ${longest} on end)`);
+  }
+
+  {
+    // The wheel rolled up a little: that height is kept. Then the view thrown off the storm (as one that outran it is): it climbs, and comes back.
+    const s = riding(place);
+    engine.action(s, 'wheel-out', values, env);
+    run(s, 300);
+    const chosen = height(s);
+    const { ride } = s.galaxy.storms;
+    const spot = { ...ride.storm };
+    let most = chosen;
+    // (Its storm carried off a quarter of the way round, then back where it was.)
+    run(s, 240, { ...values, time: 0 }, () => {
+      Object.assign(ride.storm, { x: -spot.z, y: spot.y, z: spot.x });
+      most = Math.max(most, height(s));
+    });
+    Object.assign(ride.storm, { x: spot.x, y: spot.y, z: spot.z });
+    run(s, 1200, { ...values, time: 0 }, () => (most = Math.max(most, height(s))));
+    ok(rideOf(s) === ride && most > chosen * 1.1 && Math.abs(Math.log(height(s) / chosen)) < 0.03, `${word}: losing its storm it climbs, and comes back down to the height the wheel chose (${chosen.toFixed(4)}, up to ${most.toFixed(4)}, then ${height(s).toFixed(4)})`);
   }
 
   // ------------------------------------------------------------------ 4. BACKWARDS through its birth
