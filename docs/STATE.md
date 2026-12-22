@@ -202,17 +202,17 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   numbers); 19 claims. The frame's spread is STARS x SUN (`starsOf`, SUN TRUE BODIES' own switch, 1). Turn-on cost (SERVER,
   --alone): gear on is cheaper, map 11.9 -> 6.2 ms, region 7.7 -> 3.5, visit 7.4 -> 4.7. CYCLICAL's road.ts/dive.ts/fated-live wiring is
   built (2026-12-18, gear off unchanged: `Temp/check-cyclical-g1-hooks.cjs` 36 claims, 22 plants; `Temp/check-cyclical-g1-fated.cjs`
-  15 claims, 9 plants). Left: the turn-on (the glow look is Luke's D15), then G2 (TRUE BODIES).
-  TRUE BODIES (2026-12-19): `starfieldplus/spheres.ts` (sphere blend, angle helpers) and L1's GLARE (`beacons.ts` `glareFor`, drawn in `sim.ts` behind the
-  gear; reads `system.radius / state.span`, live 31c2da35). G2 THE TRUE SUN is wired DARK (live 5d302b4a ... 0f49b909): `stretch.ts` `trueSun(on)` is its own
-  switch (`RATIOS.SUN` 1 as shipped, never called: the live picture is as it was, gear on or off); `stretched` gives the ramp the sun's drawn radius and the
-  system's own ruler (`Ratios.FRAME`); the extent, the camera's framing and the dotted orbits follow SUN; `widenFree` lays a loose world on the sun where it
-  touches (STARFIELD's `freeInFrame` calls it); `sizeOf`: while trueSun is on OMEGA draws bodies at TRUE size whatever the SIZE knob says, and the knob is not
-  offered in OMEGA (`cyclical/def.ts` `withoutSize`, CYCLICAL's d2cb2c7a). G3 THE TRUE MOONS is wired DARK the same way: `trueMoons(on)` (`RATIOS.MOONS` 1), a
-  giant's 6 and the rest's 18 (`Hang.moons`, `moonsOf`), the moons' rails, halo and a planet visit's framing follow it (the arrival framing is the world's
-  alone: roll out to see the moons); `moonsDrawn()` is a read-out for checks. Left: STARFIELD's G1 turn-on, then Luke's D18 (the six-place strip,
-  `Temp/true-bodies/strip.cjs`; cost check `speed.cjs`), then `trueSun(true)` and `trueMoons(true)`. Proof: `Temp/check-omega-true-bodies.cjs` (11 plants),
-  `-glare` (8), `-true-sun` (9), `-true-moons` (5): dark = origin/main cell for cell.
+  15 claims, 9 plants). On since 2026-12-18.
+  TRUE BODIES (on, 2026-12-22; SCALE-STRETCH 17 and 24): OMEGA's worlds stand at their true distances from their sun (orbits x52 against the bodies, moons x18, a
+  giant's x6) and every body is drawn at its true size; Luke: "it scales to true distance", "no it grows as you zoom", "Over 18 notches". `stretch.ts`: `RATIOS.SUN` and
+  `MOONS` are always the true ones (camera, divisor, sizes); what grows is each system's gear (`gearOf`, `state.gear`; 1 from 18 notches out, full at the system's own view),
+  which only the ramps read. Switches: `trueSun(on)`, `trueMoons(on)`. Plain STARFIELDPLUS never reads either. SIZE has no row in OMEGA's window (`withoutSize`). So that a
+  one-cell world is found: orbits over the gas, a brighter near arc, a wake in the world's ink (`beacons.ts`, `readableIn`).
+  The physics keeps the old compact numbers, so whatever meets a body from outside the drawing asks where it is DRAWN: `inFrameDrawn` (a point of a system), `planetPlace`,
+  `moonDrawn`, `seenPlace` (a loose body or a bare point), and backwards `fromDrawn` (the hand). A new thing that projects, aims at or picks a body uses one of these. The RULER
+  counts a system's unit as 0.25/52 AU. Known: two loose worlds that meet touch in the numbers, not on the screen (up to 52 times their gap apart); a comet that strikes a MOON
+  is drawn by its world. Open: Luke's D22 (sizes). Proof: `Temp/check-omega-gear.cjs` (10 plants), `-drawn-places` (5), `-true-bodies` (11), `-true-sun`, `-true-moons`,
+  `-readable-sky`, `-stretch-law`; pictures: `Temp/true-bodies/planets-live.cjs`.
   TWO SUNS (STARFIELD, live 223798c2, 2026-12-18; OMEGA, dealt galaxies only, HOME has none): a pair's other suns drawn as their own
   discs in their own heat, its worlds lit by both (each sun cut for being dimmer), far off a pair is two cells. Not lit by the second sun
   yet: clouds, the ground view, terrain; a wide companion's own planets not drawn; planets keep the first sun's frame (no barycentre).
