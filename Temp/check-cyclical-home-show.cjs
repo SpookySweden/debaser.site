@@ -212,7 +212,7 @@ function check() {
     const thin = CO.fOfYears(100e6) - CO.fOfYears(50e6);
     ok(wide > 0.1 && thin < wide / 5, `3: the ignition can be dragged through (${(wide * 100).toFixed(0)}% of this scale, ${(thin * 100).toFixed(2)}% of the TIMELINE)`);
     ok(SH.lifeMoment(CO.fOfYears(82e6), true) === 'PREVIEW · 82.0 MILLION YEARS IN · THE IGNITION' && SH.lifeMoment(CO.fOfYears(1e10), false) === 'NOW · 10.0 BILLION YEARS IN · COSMIC DAWN', '3: the moment in words');
-    ok(/^NOW · NO SCALE · /.test(SH.lifeMoment(0, false)) && !/YEARS/.test(SH.lifeMoment(0, false)), `3: with no scale to give, no age is made up (${SH.lifeMoment(0, false)})`);
+    ok(/^NOW · NO SCALE · /.test(SH.lifeMoment(0.99, false)) && /^NOW · AGE — · /.test(SH.lifeMoment(0.95, false)), `3: where the panel gives no age, none is made up (${SH.lifeMoment(0.95, false)} / ${SH.lifeMoment(0.99, false)})`);
     const parts = SH.lifeParts({ green: 12, stirring: 1, worlds: 690, room: 0, suns: 0 });
     ok(parts.green === '12 WORLDS GREEN' && parts.stirring === '1 STIRRING' && parts.rest === 'OF 690', '3: LIFE\'s count in words');
     ok(SH.lifeParts({ green: 0, stirring: 0, worlds: 690, room: 0, suns: 0 }).rest === 'NOTHING LIVES YET', '3: and when nothing lives');
