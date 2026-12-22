@@ -106,6 +106,8 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
     // Not under 640 wide (the strip is not shown there: the phone's layout comes in its own pass), nor with motion off (the sky
     // is one still frame, so the time would change nothing on the screen).
     if (window.matchMedia('(max-width: 639px), (prefers-reduced-motion: reduce)').matches) return;
+    // The block has the foot of the screen, and the windows put away (`OmegaBlock.tsx`): not both at once.
+    if (document.documentElement.hasAttribute('data-block')) return;
     hiddenBefore.current = siteHidden();
     document.documentElement.setAttribute('data-sandbox', 'on');
     setSiteHidden(true);

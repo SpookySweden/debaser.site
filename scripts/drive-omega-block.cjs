@@ -2,7 +2,8 @@
 /**
  * CYCLICAL OMEGA's block in a real browser, on the page as a reader opens it: /forum?block=1 brings up the whole universe with the
  * large words under it, T held turns the cut, M lets more in, B goes home, 1 and 2 change their words, a key on the strip works by
- * mouse, W and ESC still do theirs, [ LEAVE ] puts everything back. And with motion off a press is one step. Without the ending of
+ * mouse, W and ESC still do theirs, [ LEAVE ] puts everything back. With the music window open under it, ESC never closes that window:
+ * turned, it goes home; on the map, it leaves the whole universe. And with motion off a press is one step. Without the ending of
  * the address there is nothing of it. `Temp/check-omega-block.cjs` holds what the block does; this holds that the page does it.
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-block.cjs
@@ -154,6 +155,42 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   await sleep(900);
   await shot(calm.page, '5-calm');
   say(/YOUR MAP/.test(ready) && /TURNED 15/.test(one), `with motion off one press is one step: ${ready}, then ${one}`);
+  await calm.context.close();
+
+  // A window open under the block, out of sight: no ESC is ever its own.
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const how = reducedMotion === 'reduce' ? 'motion off' : 'motion on';
+    const under = await open(browser, '/forum?music=1&block=1', { reducedMotion });
+    const music = under.page.locator('[data-dock-window="music"]');
+    await under.page.waitForSelector('[data-block-words]', { timeout: 60000 });
+    await music.waitFor({ state: 'attached', timeout: 30000 });
+    await until(under.page, /YOUR MAP NOT TURNED/);
+    say((await music.count()) === 1 && !(await music.isVisible()), `${how}: the music window is open under it, unseen`);
+    await under.page.evaluate(() => document.activeElement?.blur?.());
+    await under.page.keyboard.down('t');
+    await sleep(1200);
+    await under.page.keyboard.up('t');
+    await until(under.page, /TURNED \d/, 5000);
+    await under.page.keyboard.press('Escape');
+    const back = await until(under.page, /YOUR MAP NOT TURNED/, 8000);
+    say(/YOUR MAP/.test(back) && (await music.count()) === 1, `${how}: turned, ESC goes home and the window stays: ${back}, ${await music.count()} open`);
+    await under.page.keyboard.press('Escape');
+    const gone = await until(under.page, /PRESS W/, 8000);
+    say(/PRESS W/.test(gone) && (await music.count()) === 1, `${how}: on the map, ESC leaves the whole universe and the window stays: ${gone}, ${await music.count()} open`);
+    await under.page.keyboard.press('Escape');
+    await sleep(600);
+    say((await music.count()) === 1, `${how}: once more, and it still stays`);
+    if ((await under.page.locator('[data-block-key="leave"]').count()) === 1) await under.page.locator('[data-block-key="leave"]').click();
+    await sleep(800);
+    say((await music.count()) === 1 && (await music.isVisible()), `${how}: after LEAVE it is there as it was`);
+    if ((await music.count()) === 1) {
+      await under.page.keyboard.press('Escape');
+      await sleep(800);
+      say((await music.count()) === 0, `${how}: and in sight again, ESC closes it as ever`);
+    }
+    say(under.errors.length === 0, `${how}: no page errors${under.errors.length > 0 ? `: ${under.errors[0]}` : ''}`);
+    await under.context.close();
+  }
   await browser.close();
   console.log(bad === 0 ? '\ndrive-omega-block: ok' : `\ndrive-omega-block: ${bad} BAD`);
   process.exit(bad === 0 ? 0 : 1);
