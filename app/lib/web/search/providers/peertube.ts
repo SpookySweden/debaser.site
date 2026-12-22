@@ -45,6 +45,7 @@ function sepiaPicture(value: unknown): string | undefined {
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const THUMB_PATH = /^\/(lazy-static|static)\/thumbnails\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp))$/;
+const PREVIEW_PATH = /^\/lazy-static\/previews\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp))$/;
 const PUBLIC = 1;
 const MAX_DURATION_SECONDS = 7 * 24 * 60 * 60;
 
@@ -162,6 +163,31 @@ export function toWebItem(doc: unknown, allowed: ReadonlySet<string>, fetchedAt:
     publishedAt,
     fetchedAt,
   };
+}
+
+/** Sepia's answer for several videos at once (the picture helper's catalogue rows: up to 20 in one ask). */
+export function sepiaBatchUrl(uuids: readonly string[]): string {
+  const some = uuids.filter((uuid) => UUID.test(uuid)).slice(0, PT_SEARCH_COUNT);
+  return buildUrl(SEPIA, ['api', 'v1', 'search', 'videos'], [...some.map((uuid) => ['uuids', uuid] as const), ['count', String(Math.max(1, some.length))], ['nsfw', 'false']]);
+}
+
+/**
+ * The pictures one Sepia result offers for its video, best first, for the picture helper: Sepia's own copy, then the video's own
+ * server's thumbnail and its larger preview. Held to the same checks as `toWebItem` (one indexed instance named alike by the account,
+ * the channel and the page; public, safe for work, finished) and every address rebuilt from the host and the exact file shape. Null
+ * when the video isn't one this site may show. Nothing here is a count.
+ */
+export function pictureCandidates(doc: unknown, allowed: ReadonlySet<string>): { uuid: string; addresses: string[] } | null {
+  const video = record(doc);
+  if (!video) return null;
+  const uuid = str(video.uuid);
+  if (!uuid || !UUID.test(uuid) || idOf(video.privacy) !== PUBLIC || video.nsfw !== false || video.isLive === true) return null;
+  const host = str(record(video.account)?.host);
+  if (!host || !allowed.has(host) || str(record(video.channel)?.host) !== host || hostIn(video.url) !== host) return null;
+  const thumb = str(video.thumbnailPath)?.match(THUMB_PATH);
+  const preview = str(video.previewPath)?.match(PREVIEW_PATH);
+  const addresses = [sepiaPicture(video.thumbnailUrl), thumb ? buildUrl(host, [thumb[1], 'thumbnails', thumb[2]]) : undefined, preview ? buildUrl(host, ['lazy-static', 'previews', preview[1]]) : undefined, sepiaPicture(video.previewUrl)];
+  return { uuid, addresses: [...new Set(addresses.filter((address): address is string => address !== undefined))] };
 }
 
 /** The items and the next start out of a Sepia answer; a thrown error when the shape is wrong. */
