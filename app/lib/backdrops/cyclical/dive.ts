@@ -1109,8 +1109,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const galaxy = state.galaxy;
   if (state.rung === 'cosmos' || galaxy === null) {
     renderWeb(state, values, pixels, palette, env);
-    // MAP INTUITIVE N1: HOME's rings (or its edge line) and the rings of galaxies gone into (`map-marks.ts`).
-    drawMapMarks(state.cosmos, pixels, palette, env);
+    // MAP INTUITIVE N1: HOME's rings (or its edge line; HOME off, the way to the light) and the ticks of galaxies gone into (`map-marks.ts`).
+    drawMapMarks(state.cosmos, pixels, palette, env, omegaEngine.cell(values));
     // MAP INTUITIVE N2: the bracket round the galaxy a click would go to (or is going to).
     if (state.rung === 'cosmos') drawGoBracket(state.cosmos, pixels, palette, env);
     drawHint(state, pixels, palette, env);

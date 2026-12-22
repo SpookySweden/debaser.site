@@ -1,0 +1,273 @@
+/*
+ * THE WAY TO THE LIGHT (docs/lanes/home-off/FEEDBACK.md, 2026-12-22; app/lib/backdrops/cyclical/light-way.ts): HOME switched off,
+ * somebody rolled in on an empty part of OMEGA's web had a black screen and nothing to say where to go.
+ *   1. rolled in with the wheel on a void at five moments, and slid on at the web's deepest zoom, a dotted line stands; it points within
+ *      5 degrees of the nearest lit galaxy, worked out here from the web's own columns, and at it, not away;
+ *   2. its words are beside it: the kind of that galaxy and how far it is; big enough to read; whole; clear of the line, of the screen's
+ *      middle, of the pointer and its hover label, and of the bars;
+ *   3. it goes when something lit is on the screen: on the whole web, and on that galaxy once you get there;
+ *   4. before any galaxy is lit it points at the nearest thread instead, and says so; at the hour's end, with nothing left, it is gone;
+ *   5. with HOME switched on there is none (HOME's own line has the edge).
+ * Pictures are read, not the code's own answers: every cell the marks change, by colour.
+ * Seen red: `--plants` turns, drops or misplaces it, one plant at a time, and each must fail. (The first red was the code before it was
+ * written.)
+ * Run: node Temp/check-omega-light-way.cjs
+ */
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+delete process.env.NEXT_PUBLIC_OMEGA_HOME;
+const { loadTs } = require('./cyclical/ts-load.cjs');
+const LIB = path.join(__dirname, '..', 'app', 'lib', 'backdrops');
+const WAY = path.join(LIB, 'cyclical', 'light-way.ts');
+const PLANTS = {
+  'any galaxy, lit or not': ['const lit = cycle.ignite[i] <= f;', 'const lit = true;'],
+  'the farthest': ['d < bestD', 'bestD === Infinity || d > bestD'],
+  'the short way round forgotten': ['const dx = nearOn(matterX[i] - cam.x, W);', 'const dx = matterX[i] - cam.x;'],
+  'ones the view has gone by': ['zoom <= 0 || zoom > GONE_BY', 'false'],
+  'pointing away': ['x: w / 2 + ux * t, y: h / 2 + uy * t', 'x: w / 2 - ux * t, y: h / 2 - uy * t'],
+  'never going': ['if (lit) return null;', ''],
+  'words on the pointer': ['if (at !== null) taken.push(', 'if (false) taken.push('],
+  'words small': ['WORDS.tall / (LETTER.h * cell)', '1 / (LETTER.h * cell)'],
+};
+const plantAt = process.argv.indexOf('--plant');
+if (process.argv.includes('--plants')) {
+  const { spawn } = require('node:child_process');
+  let missed = 0;
+  const names = Object.keys(PLANTS);
+  const run = (name) =>
+    new Promise((done) => {
+      const child = spawn(process.execPath, [__filename, '--plant', name], { stdio: ['ignore', 'pipe', 'pipe'] });
+      let said = '';
+      child.stdout.on('data', (d) => (said += d));
+      child.stderr.on('data', (d) => (said += d));
+      child.on('close', (code) => {
+        const caught = code === 1 && /^RED/m.test(said);
+        if (!caught) missed += 1;
+        console.log(`${caught ? 'caught' : 'MISSED'}: ${name}${caught ? ` (${said.match(/^RED[^\n]*/m)[0].slice(0, 170)})` : `\n${said.slice(-600)}`}`);
+        done();
+      });
+    });
+  (async () => {
+    const lanes = Math.max(1, Math.min(3, os.cpus().length - 1));
+    await Promise.all(Array.from({ length: lanes }, async () => { while (names.length > 0) await run(names.shift()); }));
+    process.exit(missed === 0 ? 0 : 1);
+  })();
+  return;
+}
+if (plantAt > 0) {
+  // The planted text in place of the file's own, read by the loader.
+  const [from, to] = PLANTS[process.argv[plantAt + 1]];
+  const real = fs.readFileSync;
+  const text = real(WAY, 'utf8');
+  if (!text.includes(from)) throw new Error(`no such text to plant: ${from}`);
+  fs.readFileSync = (file, ...rest) => (path.resolve(String(file)) === WAY ? text.replace(from, to) : real(file, ...rest));
+}
+const mod = (name) => loadTs(path.join(LIB, ...`${name}.ts`.split('/')));
+const [D, S, C, F, P, L, MM, MW, CO, WW] = ['dive', 'sim', 'cycle', 'fate', 'places', 'lift', 'map-marks', 'map-words', 'cosmology', 'width-words'].map((n) => mod(`cyclical/${n}`));
+const { CYCLICAL_DEF } = mod('cyclical/def');
+const K = mod('knobs');
+const E = mod('engine');
+
+let red = 0;
+let green = 0;
+const claim = (n, right, what) => {
+  if (right) green += 1;
+  else red += 1;
+  if (!right || process.argv.includes('--say')) console.log(`${right ? 'ok ' : 'RED'} ${n}: ${what}`);
+};
+const CELL = 4;
+const VALUES = K.parseValues(CYCLICAL_DEF, { detail: 'low', twinkle: 0, crowd: 0, cell: CELL });
+const [w, h] = [480, 270];
+// (The bars along the top and the foot, as the page sends them.)
+const BARS = [{ x0: 0, y0: 0, x1: w, y1: 10 }, { x0: 0, y0: h - 14, x1: w, y1: h }];
+const newEnv = (over = {}) => ({ w, h, pointer: null, solids: BARS, random: () => 0.5, ground: 0, ...over });
+const PALETTE = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+S.AUTO.on = false;
+let now = 0;
+S.CYCLICAL_CLOCK.now = () => now;
+const engine = D.omegaEngine;
+const CYCLE = 424;
+function open(minute) {
+  now = C.CYCLE_EPOCH + CYCLE * 3_600_000 + minute * 60_000;
+  const state = engine.init(newEnv(), VALUES);
+  engine.step(state, VALUES, newEnv());
+  return state;
+}
+const round = (v, span) => v - span * Math.round(v / span);
+const [W, H] = [1, 0.5];
+/** Every galaxy still on the web, lit or not, by the stage its hover says. */
+const lives = (cosmos) =>
+  Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i)
+    .filter((i) => cosmos.rails.matterIn[i] !== 1)
+    .map((i) => ({ i, lit: !['unlit', 'swallowed'].includes(F.stageOf(F.fateOf(F.fateAt(cosmos.cycle, i, F.newFate())), cosmos.rails.f).stage) }));
+/** Whether the view, as high as it is, still has this galaxy to show (not gone by, nor half faded as it goes). */
+function shows(cosmos, i) {
+  const { cam } = cosmos.root;
+  const zoom = L.zoomOf(L.heightOf(cam.z, cam.lift ?? 0), L.liftsOf(cosmos.cycle).lift[i]);
+  return zoom > 0 && zoom <= (L.LIFT.fade + L.LIFT.gone) / 2;
+}
+/** The emptiest place of the web for these galaxies. */
+function voidOf(cosmos, list) {
+  let best = { d: 0, x: 0, y: 0 };
+  for (let y = 0; y < H; y += 0.01) {
+    for (let x = 0; x < W; x += 0.01) {
+      let d = Infinity;
+      for (const { i } of list) {
+        d = Math.min(d, Math.hypot(round(cosmos.rails.matterX[i] - x, W), round(cosmos.rails.matterY[i] - y, H)));
+        if (d < best.d) break;
+      }
+      if (d > best.d) best = { d, x, y };
+    }
+  }
+  return best;
+}
+/** Rolled in with the wheel over the place, as far as the web goes. */
+function rollIn(state, place) {
+  const { cosmos } = state;
+  const s = (cam) => Math.max(w / W, h / H) * cam.z * CO.spreadAt(cosmos.rails.f);
+  let env = newEnv();
+  for (let k = 0; k < 60 && cosmos.root.cam.z < S.ZOOM.most * 0.99; k += 1) {
+    const { cam } = cosmos.root;
+    const at = { x: w / 2 + round(place.x - cam.x, W) * s(cam), y: h / 2 + round(place.y - cam.y, H) * s(cam) };
+    env = newEnv({ pointer: { x: Math.min(w - 1, Math.max(0, at.x)), y: Math.min(h - 1, Math.max(0, at.y)), down: false } });
+    engine.action(state, 'wheel-in', VALUES, env);
+    for (let n = 0; n < 12; n += 1) engine.step(state, VALUES, env);
+  }
+  if (state.rung !== 'cosmos') throw new Error('the roll went into a galaxy: no void');
+  return env;
+}
+/** What the marks put on the picture: the line's cells and the words', by their colours. */
+function marks(state, env) {
+  const px = new Uint32Array(w * h);
+  engine.render(state, VALUES, px, PALETTE, env);
+  MM.MAP_MARKS.on = false;
+  const bare = new Uint32Array(w * h);
+  engine.render(state, VALUES, bare, PALETTE, env);
+  MM.MAP_MARKS.on = true;
+  const ground = state.cosmos.ground === 0 ? E.pixel(0, 0, 0) : state.cosmos.ground;
+  const ink = E.dye(PALETTE, 'moon-ink');
+  const [lineInk, wordInk] = [E.mix(ground, ink, MM.MARK_INK.edge), E.mix(ground, ink, MM.MARK_INK.home)];
+  const line = [];
+  const words = new Set();
+  let all = 0;
+  for (let c = 0; c < px.length; c += 1) {
+    if (px[c] === bare[c]) continue;
+    all += 1;
+    if (px[c] === lineInk) line.push({ x: (c % w) + 0.5, y: Math.floor(c / w) + 0.5 });
+    else if (px[c] === wordInk) words.add(c);
+  }
+  return { line, words, all };
+}
+const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * 180) / Math.PI;
+/** The words read back off the picture: `text` found, drawn some whole number of times its size; its box in cells. */
+function findWords(words, text) {
+  const base = [...MW.wordCells(text, 0, 0, 400, 5)].map((c) => ({ x: c % 400, y: Math.floor(c / 400) }));
+  for (let size = 4; size >= 1; size -= 1) {
+    for (const c of words) {
+      const [x0, y0] = [(c % w) - base[0].x * size, Math.floor(c / w) - base[0].y * size];
+      if (base.every((b) => { for (let k = 0; k < size * size; k += 1) if (!words.has((y0 + b.y * size + Math.floor(k / size)) * w + x0 + b.x * size + (k % size))) return false; return true; })) return { size, x0, y0, x1: x0 + MW.wordWidth(text) * size, y1: y0 + 5 * size };
+    }
+  }
+  return null;
+}
+const lyOf = (cosmos, i) => Math.hypot(round(cosmos.rails.matterX[i] - cosmos.root.cam.x, W), round(cosmos.rails.matterY[i] - cosmos.root.cam.y, H)) * S.UNIVERSE_LY * CO.spreadAt(cosmos.rails.f) * WW.trueShare(cosmos.rails.f);
+const lyText = (ly) => (ly >= 1e9 ? `${ly / 1e9 < 9.95 ? (ly / 1e9).toFixed(1) : Math.round(ly / 1e9)} BILLION LY` : `${ly / 1e6 < 9.95 ? (ly / 1e6).toFixed(1) : Math.round(ly / 1e6)} MILLION LY`);
+const hits = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/** Claims 1 and 2 of one view: the line toward `target`, and its words. */
+function holds(what, state, env, target, said) {
+  const { cosmos } = state;
+  const { line, words } = marks(state, env);
+  const to = { x: round(cosmos.rails.matterX[target] - cosmos.root.cam.x, W), y: round(cosmos.rails.matterY[target] - cosmos.root.cam.y, H) };
+  const want = Math.atan2(to.y, to.x);
+  if (line.length < 12) {
+    claim(1, false, `${what}: a line stands (${line.length} cells of one)`);
+    return;
+  }
+  // The line's own way: its two ends (the ones farthest apart), the outer one last.
+  const out = (p) => Math.hypot(p.x - w / 2, p.y - h / 2);
+  let ends = [line[0], line[0], 0];
+  for (const a of line) for (const b of line) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d > ends[2]) ends = out(a) < out(b) ? [a, b, d] : [b, a, d]; }
+  const mid = { x: line.reduce((t, p) => t + p.x, 0) / line.length, y: line.reduce((t, p) => t + p.y, 0) / line.length };
+  const off = Math.max(degrees(Math.atan2(ends[1].y - ends[0].y, ends[1].x - ends[0].x), want), degrees(Math.atan2(mid.y - h / 2, mid.x - w / 2), want));
+  claim(1, off <= 5, `${what}: a line of ${line.length} cells, ${off.toFixed(1)} degrees off the nearest (${said[0]}, ${said[1]})`);
+  const boxes = said.map((text) => findWords(words, text));
+  claim(2, boxes.every((b) => b !== null && b.size * 5 * CELL >= 24), `${what}: it says ${said.join(' / ')}, letters ${boxes.map((b) => (b === null ? 'not found' : `${b.size * 5 * CELL} px tall`)).join(', ')}`);
+  if (boxes.includes(null)) return;
+  const box = { x0: Math.min(...boxes.map((b) => b.x0)), y0: Math.min(...boxes.map((b) => b.y0)), x1: Math.max(...boxes.map((b) => b.x1)), y1: Math.max(...boxes.map((b) => b.y1)) };
+  const beside = Math.min(...line.map((p) => Math.hypot(Math.max(box.x0 - p.x, 0, p.x - box.x1), Math.max(box.y0 - p.y, 0, p.y - box.y1))));
+  claim(2, beside >= 1 && beside <= 12, `${what}: the words are beside the line, ${beside.toFixed(1)} cells from it`);
+  const middle = { x0: w / 2 - h / 8, y0: h / 2 - h / 8, x1: w / 2 + h / 8, y1: h / 2 + h / 8 };
+  const p = env.pointer;
+  claim(2, !hits(box, middle) && BARS.every((b) => !hits(box, b)) && box.x0 >= 0 && box.x1 <= w, `${what}: they are off the screen's middle and the bars`);
+  if (p !== null) claim(2, !hits(box, { x0: p.x - 8, y0: p.y - 8, x1: p.x + 60, y1: p.y + 12 }), `${what}: they are off the pointer and what it says`);
+}
+const nearestOf = (cosmos, list) => list.filter(({ i }) => shows(cosmos, i)).map(({ i }) => ({ i, d: Math.hypot(round(cosmos.rails.matterX[i] - cosmos.root.cam.x, W), round(cosmos.rails.matterY[i] - cosmos.root.cam.y, H)) })).sort((a, b) => a.d - b.d)[0]?.i ?? -1;
+const kindOf = (cosmos, i) => P.KIND_IDS[P.placesOf(cosmos.cycle).kind[P.patchIndexOf(cosmos.cycle.matter.qx[i], cosmos.cycle.matter.qy[i])]].toUpperCase();
+const inView = (cosmos, i) => { const p = S.dotAt(cosmos, i, newEnv()); return p.x >= 0 && p.x < w && p.y >= 0 && p.y < h; };
+const saidOf = (cosmos, i) => [`${kindOf(cosmos, i)} GALAXY`, lyText(lyOf(cosmos, i))];
+
+for (const minute of [15.5, 18, 30, 40, 50]) {
+  const state = open(minute);
+  const { cosmos } = state;
+  const all = lives(cosmos);
+  const lit = all.filter((g) => g.lit);
+  claim(3, marks(state, newEnv()).all === 0, `minute ${minute}: the whole web, with ${lit.length} lit: no line`);
+  const place = voidOf(cosmos, lit);
+  const env = rollIn(state, place);
+  if (lit.some(({ i }) => shows(cosmos, i) && inView(cosmos, i))) throw new Error(`minute ${minute}: something lit is in view: no void`);
+  const target = nearestOf(cosmos, lit);
+  holds(`minute ${minute}, rolled in on a void (zoom ${cosmos.root.cam.z.toFixed(0)})`, state, env, target, saidOf(cosmos, target));
+  // The pointer laid on the line and where its words were: they give way.
+  const first = marks(state, env);
+  if (first.words.size > 0) {
+    const [some] = first.words;
+    const over = newEnv({ pointer: { x: some % w, y: Math.floor(some / w), down: false } });
+    holds(`minute ${minute}, the pointer on its words`, state, over, target, saidOf(cosmos, target));
+  }
+  // Slid about in it, eight ways round: the line follows.
+  const at = { ...cosmos.root.cam };
+  for (let k = 0; k < 8; k += 1) {
+    const cam = { ...at, x: (at.x + Math.cos((k * Math.PI) / 4) * place.d * 0.5 + 1) % 1, y: (at.y + Math.sin((k * Math.PI) / 4) * place.d * 0.5 + 0.5) % 0.5 };
+    cosmos.root.cam = { ...cam };
+    cosmos.root.camTo = { ...cam };
+    if (lit.some(({ i }) => shows(cosmos, i) && inView(cosmos, i))) continue;
+    const to = nearestOf(cosmos, lit);
+    holds(`minute ${minute}, slid ${k * 45} degrees`, state, newEnv(), to, saidOf(cosmos, to));
+  }
+  // There: the line has gone.
+  S.centreOnDot(cosmos, target, S.ZOOM.most);
+  claim(3, marks(state, newEnv()).line.length === 0, `minute ${minute}: arrived at the galaxy it pointed to, the line is gone`);
+}
+// 4. Before any is lit.
+for (const minute of [8, 14]) {
+  const state = open(minute);
+  const { cosmos } = state;
+  const all = lives(cosmos);
+  if (all.some((g) => g.lit)) throw new Error(`minute ${minute}: something is lit`);
+  const threads = all.filter(({ i }) => P.placesOf(cosmos.cycle).place[P.patchIndexOf(cosmos.cycle.matter.qx[i], cosmos.cycle.matter.qy[i])] === 1);
+  claim(3, marks(state, newEnv()).all === 0, `minute ${minute}: the whole web, before any is lit: no line`);
+  const env = rollIn(state, voidOf(cosmos, threads));
+  const target = nearestOf(cosmos, threads);
+  if (inView(cosmos, target)) throw new Error(`minute ${minute}: a thread is in view: no void`);
+  holds(`minute ${minute}, before any is lit`, state, env, target, ['NEAREST THREAD', lyText(lyOf(cosmos, target))]);
+}
+{
+  const state = open(53.5);
+  state.cosmos.root.cam = state.cosmos.root.camTo = { x: 0.3, y: 0.3, z: 40 };
+  claim(4, lives(state.cosmos).length === 0 && marks(state, newEnv()).all === 0, 'POINT B: every galaxy is taken, and nothing is pointed at');
+}
+// 5. HOME on: asked of the same code in a run of its own.
+if (plantAt < 0 && red === 0) {
+  const ask = `process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; const { loadTs } = require(${JSON.stringify(path.join(__dirname, 'cyclical', 'ts-load.cjs'))}); const m = (n) => loadTs(${JSON.stringify(LIB)} + '/' + n + '.ts'); const [D, S, C, MM] = ['dive', 'sim', 'cycle', 'map-marks'].map((n) => m('cyclical/' + n)); const E = m('engine'); const V = m('knobs').parseValues(m('cyclical/def').CYCLICAL_DEF, { detail: 'low', twinkle: 0, crowd: 0 }); S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 424 * 3600000 + 18 * 60000; const env = { w: 480, h: 270, pointer: null, solids: [], random: () => 0.5, ground: 0 }; const st = D.omegaEngine.init(env, V); D.omegaEngine.step(st, V, env); st.cosmos.root.cam = { x: 0.25, y: 0.43, z: 48 }; const P = Object.fromEntries(E.DYES.map((n, i) => [n, E.pixel(i * 7, 99, 200)])); const px = new Uint32Array(480 * 270); D.omegaEngine.render(st, V, px, P, env); const g = E.pixel(0, 0, 0); console.log(px.filter((v) => v === E.mix(g, E.dye(P, 'moon-ink'), MM.MARK_INK.home)).length, px.filter((v) => v === E.mix(g, E.dye(P, 'moon-ink'), MM.MARK_INK.edge)).length);`;
+  const said = spawnSync(process.execPath, ['-e', ask], { encoding: 'utf8' });
+  const [words, line] = said.stdout.trim().split(' ').map(Number);
+  claim(5, said.status === 0 && words === 0 && line >= 12, `HOME on: its own line at the edge (${line} cells) and none of these words (${words}) ${said.stderr.slice(-300)}`);
+}
+if (red > 0) {
+  console.log(`light-way: ${red} RED of ${red + green}`);
+  process.exit(1);
+}
+console.log(`light-way checks passed: ${green} claims`);
