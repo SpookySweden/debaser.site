@@ -20,7 +20,7 @@ const [folder] = process.argv.slice(2);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', graph, '-map', '[out]', '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.1', '-preset', 'slow', '-crf', '20', '-maxrate', '4500k', '-bufsize', '9000k', '-movflags', '+faststart', path.join(folder, 'suns.mp4')], { stdio: 'inherit' });
   // The sheet: six moments, one under the other.
   const starts = [0, parts[0].secs, parts[0].secs + parts[1].secs];
-  const moments = [starts[0] + 3, starts[0] + 8.3, starts[0] + 14, starts[1] + 3, starts[1] + 7.32, starts[2] + 2, starts[2] + 12];
+  const moments = [starts[0] + 3, starts[0] + 8.3, starts[0] + 12.8, starts[1] + 3, starts[1] + 7.32, starts[2] + 2, starts[2] + 12];
   const stills = moments.map((t, i) => { const f = path.join(folder, `still-${i}.png`); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(t), '-i', path.join(folder, 'suns.mp4'), '-frames:v', '1', f]); return f; });
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...stills.flatMap((f) => ['-i', f]), '-filter_complex', `vstack=inputs=${stills.length}`, path.join(folder, 'sheet.png')], { stdio: 'inherit' });
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(folder, 'suns.mp4'), '-vf', 'fps=1.5,scale=480:-1:flags=area,tile=6x10', '-frames:v', '1', path.join(folder, 'strip.png')], { stdio: 'inherit' });
