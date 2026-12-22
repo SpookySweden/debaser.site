@@ -27,7 +27,7 @@ const GAME_CHECKS = ['life', 'minds', 'ink', 'generation', 'tiers', 'legends', '
 
 /** name: [compiled file, from, to] */
 const PLANTS = {
-  'game-check': ['core/sim/brainMath.js', /return /, 'return 7 + '],
+  'game-check': ['core/sim/tierMath.js', 'return k / (', 'return k * ('],
   'steady-sine': ['core/sim/steady.js', '(2 * i * (2 * i + 1))', '(2 * i * (2 * i + 2))'],
   'built-in-power': ['core/sim/Crowding.js', '(0, steady_1.pow)(', 'Math.pow('],
   'clock-read': ['village.js', 'this.worldTime += ', 'Date.now(); this.worldTime += '],
