@@ -1,6 +1,7 @@
 # TERRAIN READABLE: what is wrong with today's ground, measured
 
-Today = `main` at 416c272. Films of it: `today-ice.mp4`, `today-temperate.mp4` (down from orbit, a slow drag low, a drag higher up, standing still).
+Today = `main` at 416c272. A film of it in a real browser, 1920 x 1080, DOT SIZE 4: `real-browser-before.mp4` (ice, temperate, desert, airless; each down from orbit, a slow drag
+low, standing still). What was done about each fault, and what is left: `RESULT.md`.
 
 ## How it was measured
 `Temp/terrain-readable/` draws a world with the site's own ground code and its own weather, 480 x 270 squares (1920 x 1080, DOT SIZE 4), one picture
@@ -10,21 +11,22 @@ pattern painted on the ground in squares 4 / 8 / 16 cells wide scores 5.5 / 2.8 
 (A first table was thrown away: the site draws small hidden pictures to warm its code up, and the meter was reading those.)
 
 ## How much of the ground changes colour from one picture to the next
-| | slow drag, low (1.012) | slow drag, higher (1.05) | coming down from orbit | the worst single picture | standing still |
+| today | slow drag, low (1.012) | slow drag, higher (1.05) | coming down from orbit | the worst single picture | standing still |
 |---|---|---|---|---|---|
-| ice | 5.9% | 1.9% | 26.0% | 56% | 0.5% |
-| temperate | 2.1% | 0.4% | 39.4% | 64% | 0.7% |
-| desert | 2.2% | 3.0% | 30.3% | 50% | 0.4% |
+| ice | 5.9% | 2.8% | 30.3% | 52% | 0.04% |
+| temperate | 2.1% | 1.2% | 39.8% | 71% | 0.6% |
+| desert | 2.2% | 3.9% | 35.1% | 61% | 0.7% |
 | airless | 1.4% | 1.3% | 14.8% | 36% | 0% |
 
-Coming down is by far the worst: a quarter to two fifths of the ground is another colour every sixtieth of a second.
+Coming down (three seconds from orbit to the ground) is by far the worst: up to two fifths of the ground is another colour every sixtieth of a second.
+(Measured again with the same weather in every run: the first table in this file's history had fewer clouds. At DOT SIZE 5 the numbers are much the same.)
 
 ## What makes it (coming down; what is left with that layer switched off)
 | | all of it | no screen dither | no sample grid | neither | no cloud shadows | no clouds | no biome dither | no haze | no grain | no tiles arriving |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ice | 26.0 | 15.2 | 17.8 | **5.6** | 24.7 | 26.2 | 25.8 | 26.5 | 25.9 | 26.6 |
-| temperate | 39.4 | 16.2 | 30.8 | **6.9** | 38.6 | 38.5 | 39.2 | 39.4 | 39.2 | 39.6 |
-| desert | 30.3 | 19.3 | 20.3 | **7.2** | 29.5 | 28.0 | 30.1 | 30.2 | 29.9 | 30.6 |
+| ice | 30.3 | 18.3 | 19.2 | **6.4** | 28.9 | 26.2 | 30.1 | 30.7 | 30.2 | 31.1 |
+| temperate | 39.8 | 18.1 | 30.3 | **6.3** | 39.0 | 38.5 | 39.4 | 39.8 | 39.6 | 40.1 |
+| desert | 35.1 | 20.1 | 24.7 | **7.6** | 33.6 | 28.0 | 34.9 | 35.1 | 34.8 | 35.3 |
 | airless | 14.8 | 13.7 | 7.8 | **7.0** | 14.8 | 14.8 | 14.8 | 14.8 | 14.6 | 16.0 |
 
 ## The faults, the biggest first
@@ -40,10 +42,21 @@ Coming down is by far the worst: a quarter to two fifths of the ground is anothe
 5. **A finer level of detail comes in as a ring** (`want` in `sampleRow` rounds to a whole level): the ground changes colour along a line that sweeps
    over the land as you come down. Part of what is left once 1 and 2 are gone. (Tiles ARRIVING make none of it: without their
    dissolve it is a little worse.)
-6. **Cloud shadows** (the pass after the samples): read off the nearest sample, so they move in steps of three squares; none at all on
-   the sea; and where the step to the sun is longer than 8 samples the shadow is left out, so coming down it goes while its cloud is still there.
-   They are also the same thing as a slope's shade (1.4 tones darker), so neither can be told from the other.
-7. **Clouds are one flat colour** with a wide band of dots round them, as bright as snow. Standing still they are all the flicker there is.
+6. **The clouds' shadows go as you come down** (Luke, 2026-12-22: "its just the shadow they cast can seem to be buggy"). The share of a temperate world's
+   ground by day that is in a cloud's shadow, today:
+
+   | height | 2.2 | 1.3 | 1.1 | 1.05 | 1.035 |
+   |---|---|---|---|---|---|
+   | land | 20.5% | 23.9% | 10.8% | 1.9% | 0.3% |
+   | sea | 1.3% | 0.8% | 0.1% | 0% | 0% |
+
+   The clouds are still there at every one of these heights. The cause (the pass after the samples in `terrainDraw`): a shadow was looked up on the SCREEN, a step toward the sun, and
+   left out where that step is longer than 8 samples, which nearer the ground it always is. It never fell on the sea at all, so it was cut off at every coast. It moved in
+   steps of three squares, and it was drawn as a slope's shade is, so the two could not be told apart. It does fall the right way from the sun.
+7. **The view starts and stops with a jolt**: samples three squares apart at rest, four while moving fast (`STRIDE_FAST`), so a quarter of the ground (24%) is drawn anew in one
+   picture at the start and the end of every quick move.
+8. **A world's own colour goes out all at once** as the close look comes in (0.045 radii up): the hue rule's half of the colours was left out there.
+9. **The weather steps ten times a second** and the clouds give a small jolt at each (a fifth farther than their even drift).
 
 ## What makes it hard to read (still)
 - **Near-black patches in full sun: a known fault, as thought.** The site never gets its white (`#fff` isn't read; lane `missing-white`), so sunlit tones are
@@ -55,7 +68,7 @@ Coming down is by far the worst: a quarter to two fifths of the ground is anothe
 ## The ICE world that is green and brown
 The two disagree. The ground's own ICE worlds (sunlight under 0.33, `planet.ts` `kindOf`) are ice, frozen sea and cold desert, nothing green: checked on three.
 The card's word comes from elsewhere: colder than 150 kelvin (`edit-model.ts`, `ICE_BELOW`), with no air counted. A world between the two lines, as
-his is, says ICE on its card and has an ordinary mild ground. One of the two rules should follow the other; that is the card's file, not this lane's.
+his must be, says ICE on its card and has an ordinary mild ground. One of the two rules should follow the other; that is the card's file, not this lane's.
 
 ## Seen on the way, left alone
 Low down the ray caster (`raycast.ts`) sets tall ground down a few squares to the side of where it truly stands, up to 18 at the lower corners. It is steady, so it
