@@ -15,6 +15,9 @@ import {
   subscribeToModulesWindow,
   toggleModulesWindow,
 } from '../lib/ui/modules-slot';
+import { VISITOR_PLACES, visitorShowsModule } from '../lib/ui/visitor-mode';
+import { currentMode, serverMode, subscribeToMode } from '../lib/ui/visitor-mode-store';
+import { useVisitorPlaces } from './use-visitor-places';
 import { subscribeToTheme, themeState, THEMES } from '../lib/ui/theme-slot';
 import {
   ICON_ACCOUNT,
@@ -320,7 +323,10 @@ export default function SiteNav({ active }: { active?: NavKey }) {
   const bar = moduleBarColour(themeId, constitution);
   // Selected: the word's colour and its stroke, worked out for every theme's bar so the word reads on both (`pageWordRules`). With no
   // colour picked (or no page of the bar's) there are no rules and the stylesheet's own pair stands.
-  const current = MODULES.find((module) => module.key === active && module.href !== null && moduleIsOn(module, choices));
+  // VISITOR (SPEC-visitor-operator.md): the four places in place of the modules.
+  const mode = useSyncExternalStore(subscribeToMode, currentMode, serverMode);
+  const visitor = useVisitorPlaces();
+  const current = MODULES.find((module) => module.key === active && module.href !== null && (mode === 'visitor' ? visitorShowsModule(module.key) : moduleIsOn(module, choices)));
   const wordRules = current === undefined ? '' : pageWordRules(current.key, moduleColour(current, choices) ?? '');
 
   return (
@@ -333,7 +339,23 @@ export default function SiteNav({ active }: { active?: NavKey }) {
     >
       {wordRules === '' ? null : <style dangerouslySetInnerHTML={{ __html: wordRules }} />}
       <SiteArrows />
-      {MODULES.filter((module) => moduleIsOn(module, choices)).map((module) => {
+      {mode === 'visitor' ? VISITOR_PLACES.map((place) => {
+        const module = MODULES.find((def) => def.key === place.module);
+        const isActive = module === undefined ? visitor.isOn(place) : module.key === active;
+        const ink = module === undefined ? 'var(--color-ink)' : moduleHoverInk(module, choices, bar);
+        const look = !isActive ? { style: { '--module-ink': ink } as CSSProperties } : wordRules === '' || module === undefined ? { style: { '--module-ink': 'var(--color-ink)' } as CSSProperties } : { 'data-module': module.key };
+        const common = { className: `${wordClass(isActive)} module-key`, 'aria-current': isActive ? ('page' as const) : undefined, 'data-visitor-key': place.id, ...look };
+        // YOU does two things when signed in (the profile, and ACCOUNT over it), so it is a button; the rest are links.
+        return place.href === null ? (
+          <button key={place.id} type="button" onClick={() => visitor.press(place)} {...common} className={`${common.className} cursor-pointer`}>
+            {place.label}
+          </button>
+        ) : (
+          <Link key={place.id} href={place.href} {...common}>
+            {place.label}
+          </Link>
+        );
+      }) : MODULES.filter((module) => moduleIsOn(module, choices)).map((module) => {
         // Every key's hover is its word turning a colour (`moduleHoverInk`): its own, or the fallback for a module with none. No solid block.
         const hover = { style: { '--module-ink': moduleHoverInk(module, choices, bar) } as CSSProperties };
         if (module.href === null) {

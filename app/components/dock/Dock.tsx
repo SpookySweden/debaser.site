@@ -20,6 +20,8 @@ import { footHides, footHidesOnServer, setFootHides, subscribeToFootHide } from 
 import { modulesState, modulesWindowOpen, serverModules, serverModulesWindowOpen, subscribeToModules, subscribeToModulesWindow, toggleModulesWindow } from '../../lib/ui/modules-slot';
 import { setSiteHidden, siteHidden, siteHiddenOnServer, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { useEdgeReserve } from '../../lib/ui/use-edge-reserve';
+import { VISITOR_PLACES, type VisitorPlaceId } from '../../lib/ui/visitor-mode';
+import { chooseMode, currentMode, serverMode, subscribeToMode } from '../../lib/ui/visitor-mode-store';
 import { ownRoomState, subscribeToOwnRoom } from '../../lib/watch/own-room-client';
 import { collapseWatch, expandWatch, openWatch, subscribeToWatchWindow, watchWindowServerState, watchWindowState } from '../../lib/watch/watch-window';
 import { DOCK_GRID, DOCK_MARKS, dockMarkFile } from '../../lib/ui/art/pixel-marks';
@@ -28,6 +30,7 @@ import PixelMark from '../PixelMark';
 import { setBarOpen, usePlayerDock } from '../MusicPlayer';
 import { useMusicPlayer } from '../MusicPlayerProvider';
 import { SIDE_MUSIC } from '../SiteNav';
+import { useVisitorPlaces } from '../use-visitor-places';
 
 /**
  * THE DOCK (SPEC-dock.md; Luke, 2026-12-02: "the buttons along the bottom for room and window and player , rework the ui like
@@ -88,6 +91,8 @@ export default function Dock() {
   const room = useSyncExternalStore(subscribeToDockRoom, dockRoomState, dockRoomServerState);
   const footHiding = useSyncExternalStore(subscribeToFootHide, footHides, footHidesOnServer);
   const player = usePlayerDock();
+  const mode = useSyncExternalStore(subscribeToMode, currentMode, serverMode);
+  const visitor = useVisitorPlaces();
   const { playing } = useMusicPlayer();
   const open = {
     arcade: useOpen(subscribeToArcadeWindow, arcadeOpen),
@@ -131,7 +136,7 @@ export default function Dock() {
   useLayoutEffect(() => {
     setDockPlayerAnchor(showsPlayer ? playerTile.current : dock.current);
     return () => setDockPlayerAnchor(null);
-  }, [showsPlayer]);
+  }, [showsPlayer, mode]);
 
   /** A window opened by an address spends it when the key shuts it (as the side panel's keys do), or it opens straight back. */
   const pressShelf = useCallback(
@@ -211,7 +216,32 @@ export default function Dock() {
     >
       {/* `data-surface`: a CONSTITUTION's material reaches the plate as it reaches a window (app/theme/constitution.css). */}
       <nav aria-label="DOCK" data-surface="window" className="dock-plate frame bg-sun-pale">
-        {shown.map((def) => {
+        {/* VISITOR (SPEC-visitor-operator.md): the four places in plain words and the way to everything, in place of the row. */}
+        {mode === 'visitor' ? (
+          <>
+            {VISITOR_PLACES.map((place) => (
+              <Tile
+                key={place.id}
+                def={{ key: `visitor-${place.id}`, label: place.label, what: VISITOR_WHAT[place.id] }}
+                on={!hidden && (visitor.isOn(place) || (place.id === 'you' && open.account))}
+                onPress={() => visitor.press(place)}
+                name={place.label}
+                mark={pixel(VISITOR_MARKS[place.id])}
+                hint="Three more places and the rest of the site are one press away: FULL DESKTOP."
+              />
+            ))}
+            <button
+              type="button"
+              onClick={() => chooseMode('operator')}
+              className="dock-full key text-label"
+              data-visitor-full
+              {...explain('Brings the whole desktop: every page on the bar, the side panel and the full row of buttons here.', 'PREFERENCES has a MODE row to come back to this simple one.')}
+            >
+              [ FULL DESKTOP ]
+            </button>
+          </>
+        ) : (
+          shown.map((def) => {
           const on = lit(def.key);
           if (def.key === 'room') {
             const folded = watch.collapsed ? room.folded : null;
@@ -262,9 +292,12 @@ export default function Dock() {
             );
           }
           return <Tile key={def.key} def={def} on={on} onPress={press[def.key]} name={def.label} mark={drawnOrPixel(def.key)} />;
-        })}
+          })
+        )}
         {/* THE FOOT HIDES (Luke, 2026-12-22; `foot-hide.ts`): the arrow says which way a press sends the dock and the player bar.
             A text arrow like the top bar's, not a tile: it is the dock's own switch, not a thing it opens. */}
+        {/* In VISITOR it stands only while the foot hides, so the way to undo that is never lost. */}
+        {mode === 'visitor' && !footHiding ? null : (
         <button
           type="button"
           onClick={() => setFootHides(!footHiding, true)}
@@ -280,10 +313,21 @@ export default function Dock() {
         >
           {footHiding ? '▲' : '▼'}
         </button>
+        )}
       </nav>
     </div>
   );
 }
+
+/** VISITOR's four tiles wear marks the dock already has; COMIC borrows MODULES' four panes, which read as a comic page. */
+const VISITOR_MARKS: Record<VisitorPlaceId, DockKey> = { comic: 'modules', board: 'forum', rooms: 'room', you: 'account' };
+
+const VISITOR_WHAT: Record<VisitorPlaceId, string> = {
+  comic: 'Goes to COMIC, where you read the Debaser comic page by page.',
+  board: 'Goes to the BOARD: posts, pictures and replies.',
+  rooms: 'Goes to ROOMS: what people are watching and listening to together, open now.',
+  you: 'Your page and your account when you are signed in; the way to log in when you are not.',
+};
 
 function Tile({
   def,
@@ -295,8 +339,9 @@ function Tile({
   hook = {},
   tileRef,
   wiggle = false,
+  hint = 'The buttons on this dock are chosen in MODULES, under DOCK.',
 }: {
-  def: DockDef;
+  def: { key: string; label: string; what: string };
   on: boolean;
   onPress: () => void;
   /** Its accessible name: the full word first, then what a press does where that says more. */
@@ -308,6 +353,8 @@ function Tile({
   hook?: Record<string, string>;
   tileRef?: Ref<HTMLButtonElement>;
   wiggle?: boolean;
+  /** The second line EXPLAIN gives while the button's window is shut. */
+  hint?: string;
 }) {
   return (
     <span className="dock-slot" data-dock-slot={def.key} {...hook}>
@@ -320,7 +367,7 @@ function Tile({
         title={name}
         data-dock-key={def.key}
         className={`dock-tile frame${wiggle ? ' animate-wiggle hover:animate-none' : ''}`}
-        {...explain(def.what, on ? 'Its window is open now: pressing it again folds it away.' : 'The buttons on this dock are chosen in MODULES, under DOCK.')}
+        {...explain(def.what, on ? 'Its window is open now: pressing it again folds it away.' : hint)}
       >
         <span aria-hidden="true" className="dock-mark">
           {mark}
