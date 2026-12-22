@@ -193,6 +193,8 @@ function claimsOf(L) {
   const eyeWorld = { kind: 'eye', key: 'g:s1:p0', seed: 7, age: 0.6, thick: 0.6, water: 0.5, sunHeat: 0.05, locked: true, hasSea: true, light: 1 };
   const grey = X.huedPaletteOf(eyeWorld, G.landPalette(palette), { world: G.worldInk('gases', palette, 0.3), sun: G.landSun(palette, G.sunInk('gases', palette, 0.4)) });
   claim(12, 'GASES: no ground of an EYE world is gold', [...grey].every((c) => (c & 255) - ((c >>> 16) & 255) < 24));
+  const cold = ['natural', 'gases', 'heat'].map((layer) => { Y.SEEING.layer = layer; return G.coldGas(palette, palette['light-blue']); });
+  claim(12, 'gas before the first suns: its own in NATURAL, all but gone in GASES, deep red in HEAT', cold[0] === palette['light-blue'] && lum(cold[1]) < 0.35 * lum(cold[0]) && (cold[2] & 255) > 3 * ((cold[2] >>> 16) & 255));
   Y.SEEING.layer = 'natural';
   claim(12, 'in NATURAL a world\'s land is its own', G.landPalette(palette) === palette && G.groundInks(palette) === undefined && G.landSun(palette, 5) === 5 && G.worldWhite(palette, 5) === 5);
   Y.SEEING.layer = 'off';
@@ -523,6 +525,7 @@ const PLANTS = [
   { name: 'the map\'s sides left thin', part: 14, file: 'cyclical/darksheet.ts', from: 'if (x > -1 && y > -1 && x < w && y < h) atSide(', to: 'if (x > w) atSide(' },
   { name: 'the map laid in one go', part: 14, file: 'seeing/weigh-web.ts', from: '} while (SLICE.now() - from < SLICE.ms);', to: '} while (true);' },
   { name: 'the map left behind by a hand', part: 14, file: 'seeing/weigh-web.ts', from: '(near(view.cx - shown.cx, W) * shown.s) / shown.of + gw / 2', to: 'gw / 2' },
+  { name: 'cold gas blue in every layer', part: 12, file: 'seeing/looking.ts', from: "SEEING.layer === 'heat' ? inked(eyeOf('heat', palette).scale[0], 0.7) : own", to: 'own' },
   { name: 'snow hot', part: 12, file: 'seeing/looking.ts', from: 'white: 0.16, vellum', to: 'white: 0.9, vellum' },
   { name: 'burnt rock cold', part: 12, file: 'seeing/looking.ts', from: 'BASALT: 0.94', to: 'BASALT: 0.2' },
   { name: 'slopes the wrong way up', part: 12, file: 'seeing/looking.ts', from: 'const SLOPES = [0.6, 0.74, 0.87, 0.95, 1];', to: 'const SLOPES = [1, 0.95, 0.87, 0.74, 0.6];' },
