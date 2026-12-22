@@ -20,6 +20,7 @@ import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STIL
 import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
+import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
 import { behindLight, DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
 import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
@@ -246,6 +247,8 @@ const BRIGHT_STEPS = 8;
 /** How dim a dot that is not burning is, and how much brighter one burning hardest is. */
 const DIM = 0.5;
 const GLOW = 0.7;
+/** THE LONG RED GLOW: how much brighter than DIM an old galaxy stays with hardly any burning (its many small red stars): the more, the less it has left. */
+const RED_LIGHT = 0.5;
 /**
  * A dot's burn (`friction`, its rate against the reference: about 0.3 to 0.5 for most at the peak, near 1 just after it
  * lights, under 0.1 for the embers late in FRICTION) to its brightness: full at 0.6, on a square root so the embers still
@@ -700,7 +703,7 @@ function colours(state: CyclicalState, palette: Palette, ground: number, zoom = 
     const a = stops[j];
     const b = stops[j + 1];
     const base = mix(b.c, a.c, (p - b.p) / (a.p - b.p));
-    for (let m = 0; m < BRIGHT_STEPS; m += 1) state.matterLut[k * BRIGHT_STEPS + m] = layer === null || layer === 'natural' ? shade(base, DIM + (GLOW * m) / (BRIGHT_STEPS - 1)) : galaxyInk(layer, palette, p, m / (BRIGHT_STEPS - 1));
+    for (let m = 0; m < BRIGHT_STEPS; m += 1) state.matterLut[k * BRIGHT_STEPS + m] = layer === null || layer === 'natural' ? shade(base, Math.max(DIM + RED_LIGHT * (1 - p), DIM + (GLOW * m) / (BRIGHT_STEPS - 1))) : galaxyInk(layer, palette, p, m / (BRIGHT_STEPS - 1));
   }
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
   const ink = dye(palette, 'moon-ink');
@@ -1334,6 +1337,7 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
   wave.strength = waveStrength(since);
   setSparkle(state, env, real);
   const k = panesShown(state);
+  for (let i = 1; i < k; i += 1) greatAhead(state.panes[i - 1].cycle);
   if (k === 1) {
     renderPane(state, pixels, palette, env, pulse, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state)), true);
     watchFrame(state, values);
@@ -1851,16 +1855,26 @@ function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older
   const k = Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1));
   const m = Math.round(Math.min(1, Math.sqrt(burn * BURN_FULL)) * (BRIGHT_STEPS - 1));
   const aged = older === 0 ? k : Math.min(POTENTIAL_STEPS - 1, Math.max(0, k - older * STAMP_LOOK.age));
-  const lit = state.matterLut[aged * BRIGHT_STEPS + m];
+  let lit = state.matterLut[aged * BRIGHT_STEPS + m];
+  // (Each universe's own bursts: with PARALLEL on, several are drawn in one picture.)
+  if (SPARKLE.of !== state.cycle) setBlue(state.cycle);
+  const blue = SPARKLE.blue === null ? 0 : blueAt(SPARKLE.blue, i, rails.f);
+  if (blue > 0) lit = mix(lit, state.matterLut[state.matterLut.length - 1], blue);
   if (dwarfs === null || dwarfs.is[i] === 0) return lit;
   return dwarfInk(lit, dwarfs, i, rails.potential[i], Math.min(1, Math.sqrt(rails.friction[i] * BURN_FULL)), stirred, SPARKLE.moment, SPARKLE.calm);
 }
-/** UV1b: the frame's moment, and whether the sparkle is held still. */
-const SPARKLE = { moment: 0, calm: true };
+/** UV1b: the frame's moment, and whether the sparkle is held still; and the last blue ones of the cycle being drawn (`of`), or null. */
+const SPARKLE: { moment: number; calm: boolean; of: Cycle | null; blue: LastBlue | null } = { moment: 0, calm: true, of: null, blue: null };
+function setBlue(cycle: Cycle): void {
+  SPARKLE.of = cycle;
+  SPARKLE.blue = lastBlueOf(cycle);
+}
 /** Held still under reduced motion and whenever time is not at its own pace (sped up, WATCH THE CYCLE, the glide back to NOW): a spell lasts seconds, so faster it is noise. */
 function setSparkle(state: CyclicalState, env: EngineEnv, real: number): void {
   const { clock } = state.root.sandbox;
   SPARKLE.moment = momentOf(state);
+  setBlue(state.cycle);
+  greatAhead(state.cycle);
   SPARKLE.calm = env.still === true || speedNow(clock, real) > 1 || gliding(clock, real);
 }
 
@@ -2149,8 +2163,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       }
     }
   }
-  // GL10: a galaxy in its last three minutes is a dotted stream of its own colour winding into its hole (stream-look.ts), under the holes' light.
-  if (DARK.look === 'goo') drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235), (i) => HOME.on && i === homeDotOf(cycle));
+  // GL10: a galaxy in its last three minutes, HOME too, is a dotted stream of its own colour winding into its hole (stream-look.ts), under the holes' light.
+  if (DARK.look === 'goo') drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235));
   // Never from POINT B on: the universe holds truly still there (B3, B7).
   const lit = rails.f < STILL_FROM ? pulse * PULSE : 0;
   const bright = dye(palette, PULSE_DYE);
@@ -2819,6 +2833,14 @@ export const KNOT = { reach: 5, dense: 2, least: 3, burning: 0.1, near: 0.01 };
 
 const PLACE_WORDS: Record<(typeof PLACE_IDS)[number], string> = { void: 'IN A VOID', thread: 'ON A THREAD', knot: 'IN A KNOT' };
 
+/**
+ * The dot whose life dot `dot`'s galaxy lives: its own, but HOME's. Several dots of the web lead into HOME, each with rails of its own; there is
+ * one HOME, so its age, its end and its heart are its own dot's (`homeDotOf`), whichever you came in by.
+ */
+export function lifeDotOf(state: CyclicalState, dot: number): number {
+  return galaxySeed(state.u, state.n, state.cycle.matter, dot) === HOME_SEED ? homeDotOf(state.cycle) : dot;
+}
+
 /** What a galaxy's heart is, in suns, or 0 for none: home's, a seat's (its cosmos hole's own figure), a spiral's or giant's by its seed. */
 export function heartSunsOf(state: CyclicalState, dot: number): number {
   const cycle = state.cycle;
@@ -2835,7 +2857,7 @@ export function heartSunsOf(state: CyclicalState, dot: number): number {
 
 /**
  * The hover label of a galaxy: \`GALAXY · SPIRAL · ON A THREAD · BURNING · HEART 4.0 MILLION SUNS\` (a dwarf: \`NO HEART\`). Its
- * stage is the one the corner's label says inside it (`fate.ts`); HOME is always alive and has none, as there.
+ * stage is the one the corner's label says inside it (`fate.ts`), HOME's too (Luke, 2026-12-22: "It goes like any other").
  */
 export function galaxyLine(state: CyclicalState, dot: number): string {
   const cycle = state.cycle;
@@ -2848,14 +2870,15 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const place = placeWords(here.gone ? 3 : PLACE_IDS.indexOf(here.place), here.count) ?? PLACE_WORDS[PLACE_IDS[places.place[patch]]];
   const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * UNIVERSE_LY : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
-  const stage = home ? '' : ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, dot, newFate()), state.rails.f).stage)}`;
+  const stage = ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, lifeDotOf(state, dot), newFate()), state.rails.f).stage)}`;
   // MAP INTUITIVE N1: HOME's hover says so first.
   // The second line (GALAXY MEANING M8, `words.ts`): what it has left, its anchors, how much is uncharted, whether you went there.
   const seed = galaxySeed(state.u, state.n, q, dot);
   const second = secondLine(skeletonFor(KIND_IDS[places.kind[patch]], seed, home), state.rails.potential[dot], visitedSeeds().has(seed));
-  // GL2b: its meeting and its taking (not HOME's: its meeting is by decree, GALAXY-LIFE 13.1, and HOME is never taken).
-  const great = home ? null : greatLine(state, patch);
-  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot, home)}\n${second}${near === null ? '' : `\n${near}`}${great === null ? '' : `\n${great}`}`;
+  // GL2b: its meeting and its taking (HOME's taking alone: its meeting is by decree, GALAXY-LIFE 13.1).
+  const own = lifeDotOf(state, dot);
+  const great = greatLine(state, patchIndexOf(q.qx[own], q.qy[own]), home);
+  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot)}\n${second}${near === null ? '' : `\n${near}`}${great === null ? '' : `\n${great}`}`;
 }
 
 /**
@@ -2863,24 +2886,41 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
  * In a page or the backdrop's worker (`backdrop.worker.ts` answers the hover there) it is made a slice at a time, in idle time where
  * the browser offers it and on a timer where it does not (a worker), never inside a frame (one cycle is about a second of work); in
  * node (a check), with neither, it is made at once. The hover asks again until it is there.
+ * THE LAST BLUE ONES need it too, hover or no hover: `greatAhead` makes it from the first picture of the web on, in smaller bites.
  */
 const GREAT_LISTS = new WeakMap<Float64Array, { all: readonly Meeting[]; kept: ReadonlySet<Meeting> }>();
 let greatBuilding: (Cycle & HolePlaces) | null = null;
+/** How long a bite of it takes in a worker (ms), 50 ms apart: made ahead of any question, and once the hover waits for it. */
+const GREAT_BITE = { ahead: 3, asked: 8 };
+let greatBite = GREAT_BITE.asked;
+/** No page and no worker: a check, in node. */
+const inNode = (): boolean => {
+  const scope = globalThis as { window?: unknown; WorkerGlobalScope?: unknown; importScripts?: unknown };
+  return scope.window === undefined && scope.WorkerGlobalScope === undefined && typeof scope.importScripts !== 'function';
+};
+/** The list begun before anybody asks (never in node, where it would be made at once; never while another cycle's is being made). */
+function greatAhead(cycle: Cycle & HolePlaces): void {
+  if (greatBuilding !== null || GREAT_LISTS.has(cycle.ripples) || inNode()) return;
+  greatListOf(cycle);
+  greatBite = GREAT_BITE.ahead;
+}
 function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept: ReadonlySet<Meeting> } | null {
   const have = GREAT_LISTS.get(cycle.ripples);
   if (have) return have;
   const made = (all: readonly Meeting[]): { all: readonly Meeting[]; kept: ReadonlySet<Meeting> } => {
     const list = { all, kept: new Set(keptOf(all)) };
     GREAT_LISTS.set(cycle.ripples, list);
+    makeLastBlue(cycle, all);
     return list;
   };
-  const scope = globalThis as { window?: unknown; WorkerGlobalScope?: unknown; importScripts?: unknown; requestIdleCallback?: (go: (d: { timeRemaining(): number }) => void) => number };
-  if (scope.window === undefined && scope.WorkerGlobalScope === undefined && typeof scope.importScripts !== 'function') return made(meetingsOf(cycle));
+  if (inNode()) return made(meetingsOf(cycle));
+  const scope = globalThis as { requestIdleCallback?: (go: (d: { timeRemaining(): number }) => void) => number };
+  greatBite = GREAT_BITE.asked;
   if (greatBuilding !== cycle) {
     greatBuilding = cycle;
     const later = (go: (left: number) => void): void => {
       if (typeof scope.requestIdleCallback === 'function') scope.requestIdleCallback((d) => go(d.timeRemaining()));
-      else setTimeout(() => go(8), 50);
+      else setTimeout(() => go(greatBite), 50);
     };
     const go = (left: number): void => {
       if (greatBuilding !== cycle) return;
@@ -2897,12 +2937,12 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
 }
 
 /** GL2b's hover line for a galaxy: its meeting and its taking (`MEETS A SPIRAL AT MINUTE 41 · A GREAT COLLISION · TAKEN BY ...`), or null. */
-function greatLine(state: CyclicalState, patch: number): string | null {
+function greatLine(state: CyclicalState, patch: number, home: boolean): string | null {
   const cycle = state.cycle;
   const list = greatListOf(cycle);
   if (list === null) return null;
   const places = placesOf(cycle);
-  const words = meetingWords(list.all, list.kept, patch, state.rails.f, state.minutes, (p) => KIND_IDS[places.kind[p]], patchRailsOf(cycle).swallow[patch], `KNOT ${knotNumber(cycle, patch)}'S HOLE`);
+  const words = meetingWords(home ? [] : list.all, list.kept, patch, state.rails.f, state.minutes, (p) => KIND_IDS[places.kind[p]], patchRailsOf(cycle).swallow[patch], `KNOT ${knotNumber(cycle, patch)}'S HOLE`);
   return words === '' ? null : words;
 }
 
@@ -2918,7 +2958,7 @@ export function swallowWords(state: CyclicalState, dot: number): { knot: string;
 /**
  * C6 (COSMOLOGY.md, the seeds on the rails): a galaxy's heart in words at this moment of the cycle: `NO HEART YET` before its
  * well locks, `HEAVY SEED 12,000 SUNS` through the rush, then its heart growing from that seed to its figure by f 0.30. A seat's
- * goes by its cosmos hole; any other heart by a seeded lock of its own in the same window. HOME's is always whole; a dwarf has none.
+ * goes by its cosmos hole; any other heart, HOME's too, by a seeded lock of its own in the same window; a dwarf has none.
  * `heartSeedOf`: whose seed a galaxy's heart is and when it is complete (null for a dwarf); C8's phase layer reads it too.
  */
 export function heartSeedOf(state: CyclicalState, dot: number): { id: number; born: number } | null {
@@ -2932,9 +2972,8 @@ export function heartSeedOf(state: CyclicalState, dot: number): { id: number; bo
   return { id, born: seat >= 0 ? cycle.holes[seat].born : heartBornOf(id, cycle.n) };
 }
 
-function heartLine(state: CyclicalState, dot: number, home: boolean): string {
+function heartLine(state: CyclicalState, dot: number): string {
   const heart = heartSunsOf(state, dot);
-  if (home) return `HEART ${heartWords(heart)}`;
   const own = heartSeedOf(state, dot);
   if (own === null) return 'NO HEART';
   const { id, born } = own;

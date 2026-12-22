@@ -12,18 +12,17 @@ changing anything: `NEXT_PUBLIC_OMEGA_HOME=on` before the dev server, a check or
 | `map-marks.ts` `drawMapMarks` | its two rings, its word, the line at the screen's edge toward it (a visited galaxy's ticks go on) |
 | `sim.ts` `whereReadings` | the readings behind `HOME IN VIEW` and `HOME 12 BILLION LY` |
 | `sim.ts` `openCam` | OMEGA opens, and ESC goes back to, the view resting on HOME; off, the whole web |
-| `sim.ts` the streams | HOME's dot is never drawn torn |
 | `map-key.ts` | the KEY's HOME line |
 | `readout.ts` `wayIn` | off only: the corner's line on how to go into a galaxy |
 | `dive.ts` `sceneIn`, `SceneShelf.tsx` | off only: a scene saved inside HOME opens on the whole web, and says so |
 | `CyclicalReadout.tsx` | the HOME panel (`HomeArrival.tsx`): TIMELINE, ENTROPY, LIFE, LINES, PICK ONE |
 
 ## What sleeps because no galaxy has HOME's seed (nothing to switch)
-- `dive.ts`: always alive (`layFor`, and `phase-layer.ts`), no STAGE in the corner, its gas kept, its five odd suns always out
-  (`HOME_FIVE`), the home's name over its planet, the breathing worlds and orbit dots, the slow drift, the hover's line about a world,
+- `dive.ts`: its one age, its own dot's (`lifeDotOf`, `sim.ts`; until RED GLOW, the same day, it was always alive), its five odd suns
+  always out (`HOME_FIVE`), the home's name over its planet, the breathing worlds and orbit dots, the slow drift, the hover's line about a world,
   LIFE's and ENTROPY's lights (`home-show*.ts`), HOME's readings.
-- `sim.ts` `galaxyLine`, `heartSunsOf`, `traitsOf`: `HOME` first in the hover, its 4-million-sun heart whole from the start, no meeting
-  and no taking (its decreed collision was only ever a comment: never built).
+- `sim.ts` `galaxyLine`, `heartSunsOf`, `traitsOf`: `HOME` first in the hover, its 4-million-sun heart (its decreed collision was only
+  ever a comment: never built).
 - `fated.ts` / `fated-hookup.ts`: its own list of crashes ("every kind").
 - `structure.ts`: its 320 systems, STARFIELDPLUS's own. **It is still made ahead** (`workAhead`): `dive.ts`'s `warming` practises its
   first pictures on it, out of sight, so the first galaxy opens smoothly.
@@ -38,8 +37,8 @@ Nothing was ever in the database. HOME's finds stay under the atlas key `home`.
    (`home-show.ts`), and the ages the HOME checks and drives ask at.
 2. **The drift** turns to another system under the new dates, the other way round, and the sun it circles slides 3.8 cells of the
    screen in 34 seconds (0.6 before). `check-omega-drift` allows 4, where it was 2. Tighten the drift, or say it is fine.
-3. **"It goes like any other"** (Luke, the same day, in RED GLOW): that branch takes away "always alive". A HOME that is born and taken
-   shines for only a third of the hour, which is why it was switched off: settle that first.
+3. **It is born and taken like any other galaxy now** (RED GLOW; Luke, the same day: "It goes like any other"), so it shines for only
+   about a third of the hour. That is why it was switched off: settle what a home is while it is dark.
 4. **Opening.** With HOME on OMEGA rests on HOME at zoom 1, which shows only a third of the web by minute 36. With HOME off it opens
    on the whole web, and left alone it then shows less of it as the web spreads (Luke's "you see it spread"); ESC shows it all again.
    Decide whether that stays.

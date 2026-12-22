@@ -105,7 +105,8 @@ const inside = open(424, 20);
   for (let k = 0; k < 40; k += 1) D.omegaEngine.step(inside, VALUES, ENV);
   if (inside.rung !== 'galaxy') throw new Error(`the dive did not arrive (${inside.rung})`);
   const meters = D.omegaEngine.meters(inside, VALUES, ENV);
-  claim(6, meters.some((m) => m.id === 'galaxy-stage') && RO.galaxyLines(meters).galaxy !== null, `its own stage of life: ${RO.galaxyLines(meters).galaxy}`);
+// (HOME has a stage of its own too since RED GLOW, 2026-12-22, so this stands outside the plant.)
+  if (!meters.some((m) => m.id === 'galaxy-stage') || RO.galaxyLines(meters).galaxy === null) throw new Error('6: the galaxy that stands there says its stage of life');
   claim(6, !HA.inHome(meters) && !meters.some((m) => m.id.startsWith('home')), 'no reading of HOME\'s inside it');
 }
 

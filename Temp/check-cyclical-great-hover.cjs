@@ -6,8 +6,10 @@
  *   2. THE WORDS (`meetingWords`): the next meeting (MEETS), the one under way (MEETING ... SINCE), the last (MET); great or a
  *      quiet join by the kept set; the taking said until it happens; nothing for a galaxy with neither;
  *   3. THE HOVER (omega engine at minute 18 of cycle 24): a galaxy with a great meeting ahead says it, word for word as
- *      `meetingWords` says it from `keptOf(meetingsOf)`, and so does one with a quiet join; HOME's says neither (by decree);
- *   4. IN A PAGE: nothing is made inside a frame (no idle work asked for by steps alone); the first hover asks for idle time and
+ *      `meetingWords` says it from `keptOf(meetingsOf)`, and so does one with a quiet join; HOME's says its taking and no
+ *      meeting (that is by decree; it goes like any other since 2026-12-22);
+ *   4. IN A PAGE: nothing is made inside a frame: the first picture of the web asks for idle time, once, so that the last blue ones shine
+ *      with nobody pointing (THE LONG RED GLOW, 2026-12-22; only a hover asked until then); a hover meanwhile asks no second time and
  *      says no meeting yet; once the idle slices have run, the same hover says it;
  *   5. IN THE WORKER (backdrop.worker.ts answers the hover; no window, no idle callback): made over several timed slices, not at once.
  * Run: node Temp/check-cyclical-great-hover.cjs  (compiles itself)
@@ -116,11 +118,11 @@ const patchOf = (cosmos, d) => P.patchIndexOf(cosmos.cycle.matter.qx[d], cosmos.
     assert.ok(lastLine(line).startsWith('MEETS A ') && lastLine(line).includes(` · ${word} · TAKEN BY KNOT `), `and says ${word} (${lastLine(line)})`);
   }
   const homeLine = S.galaxyLine(cosmos, home);
-  assert.ok(homeLine.startsWith('HOME · ') && !/MEET|MET A |TAKEN BY/.test(homeLine), `HOME's hover says no meeting from the list and no taking (${homeLine.replace(/\n/g, ' / ')})`);
-  console.log(`3. the hover: "${lastLine(S.galaxyLine(cosmos, great))}"; "${lastLine(S.galaxyLine(cosmos, quiet))}"; HOME's none`);
+  assert.ok(!homeLine.startsWith('HOME · ') || (!/MEET|MET A /.test(homeLine) && /TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+$/.test(homeLine)), `HOME's hover says its taking and no meeting from the list (${homeLine.replace(/\n/g, ' / ')})`);
+  console.log(`3. the hover: "${lastLine(S.galaxyLine(cosmos, great))}"; "${lastLine(S.galaxyLine(cosmos, quiet))}"; "${lastLine(homeLine)}"`);
 }
 
-// 4. In a page: idle time only, asked for by the hover, never by a frame.
+// 4. In a page: idle time only, asked for once by the web's first picture, never made in it.
 {
   const asked = [];
   globalThis.window = {};
@@ -136,7 +138,7 @@ const patchOf = (cosmos, d) => P.patchIndexOf(cosmos.cycle.matter.qx[d], cosmos.
       O.omegaEngine.render(state, values, pixels, palette, env);
     }
     assert.ok(pixels.some((p) => p !== 0), 'the frames were drawn');
-    assert.equal(asked.length, 0, 'frames alone, stepped and drawn, ask for no idle work (nothing of the list is made inside a frame)');
+    assert.equal(asked.length, 1, 'three pictures of the web ask for idle time once, and nothing of the list is made inside them');
     let d = -1;
     const f = cosmos.rails.f;
     const all = G.meetingsOf(R.makeCycle(0, cosmos.cycle.n, { detail: 'high' }));
@@ -146,7 +148,7 @@ const patchOf = (cosmos, d) => P.patchIndexOf(cosmos.cycle.matter.qx[d], cosmos.
     }
     assert.ok(d >= 0, 'a galaxy with a meeting ahead in cycle 61');
     const before = S.galaxyLine(cosmos, d);
-    assert.ok(!/MEET|TAKEN BY/.test(lastLine(before)) && asked.length === 1, `the first hover says no meeting yet and asks for idle time once (${asked.length})`);
+    assert.ok(!/MEET|TAKEN BY/.test(lastLine(before)) && asked.length === 1, `a hover before it is made says no meeting yet and asks no second time (${asked.length})`);
     S.galaxyLine(cosmos, d);
     assert.equal(asked.length, 1, 'asked again before it is made: no second request');
     let slices = 0;
@@ -157,7 +159,7 @@ const patchOf = (cosmos, d) => P.patchIndexOf(cosmos.cycle.matter.qx[d], cosmos.
     }
     const after = S.galaxyLine(cosmos, d);
     assert.ok(/^(MEETS|MEETING|MET) A /.test(lastLine(after)), `once the ${slices} idle slices have run, the same hover says its meeting (${lastLine(after)})`);
-    console.log(`4. in a page: no idle work from frames; the first hover asks once; ${slices} idle slices; then "${lastLine(after)}"`);
+    console.log(`4. in a page: the first picture asks once; ${slices} idle slices; then "${lastLine(after)}"`);
   } finally {
     delete globalThis.window;
     delete globalThis.requestIdleCallback;
