@@ -297,7 +297,7 @@ const sameWeather = (a: Weather, b: Weather): boolean => {
   for (let n = 0; n < a.cloud.length; n += 1) if (a.cloud[n] !== b.cloud[n] || a.storm[n] !== b.storm[n]) return false;
   return true;
 };
-const copyOf = (g: Weather): Weather => ({ ...g, cloud: Float32Array.from(g.cloud), storm: Float32Array.from(g.storm) });
+const copyOf = (g: Weather): Weather => ({ ...g, cloud: g.cloud.slice(), storm: g.storm.slice() });
 function flowOf(seen: { flow?: Flow }, g: Weather, clock: number): Weather {
   const f = seen.flow;
   // (First seen, or not looked at for a while: as it is.)
@@ -692,6 +692,8 @@ const DAY_FROM = 0.06;
 const DAY_TO = -0.02;
 /** Above this every cell is in full day: no night dither, no warm band. */
 const DAY_LEAST = Math.max(NIGHT_FROM, DUSK_HALF);
+/** TERRAIN READABLE: the light along that line goes in steps this fine (a sixtieth of the way from day to night each). */
+const DUSK_STEPS = 1000;
 
 // Per-sample scratch, grown as needed (module level holds only scratch: one galaxy state per thread, SPEC-3).
 let cap = 0;
@@ -1081,6 +1083,7 @@ for (let b = 0; b < BIOMES; b += 1) {
 const GLINT_MOST = 0.72;
 const GLINT_THIN = 185;
 const GLINT_LEAST = 0.025;
+const GLINT_NONE = Math.log((GLINT_LEAST * 0.5) / GLINT_MOST) - 0.01;
 /** Of the lit, the brightest (this share of the share: many in the middle, next to none at the edge), and how many more are a sheen. */
 const GLINT_BRIGHT = 0.8;
 const GLINT_SHEEN = 2;
@@ -1199,6 +1202,8 @@ function kindAt(s00: number, GW: number, fu: number, fv: number, cliff: number):
 }
 /** `kindAt` for every cell of a block at once, into KINDS (eight a row): its cells are walked across the tile (or tiles) they lie in, and the four samples of it round a cell read again only when the next cell has others. */
 const KINDS = new Uint8Array(64);
+/** Per kind of land, the same in its world's own hue; water as it is. */
+const TINTED = Uint8Array.from({ length: 256 }, (_, b) => (b < BIOMES && !isSea(b) ? b + BIOMES : b));
 /**
  * A tile's kinds of ground between its samples (`kindIn` at each place), worked out once and kept with it, KINDS_FINE a step each way: it lies on the ground, so it is as
  * steady as asking anew for every cell of every picture, which was the dearest thing in a picture from high up. Read where a place of it is at most about a cell and a half long.
@@ -1236,6 +1241,7 @@ function kindsOf(s00: number, GW: number, SN: number, cliff: number): void {
   const W = TL;
   const SEA = SEA_OF;
   const OUT = KINDS;
+  const tinted = TINTED;
   const LAND = BIOMES;
   const first = sTile[s00];
   const q = sTile[s10];
@@ -1257,7 +1263,9 @@ function kindsOf(s00: number, GW: number, SN: number, cliff: number): void {
   // (Its cells lie between its samples: all of them in the first one's tile where that holds the four.)
   const many = (first !== q && !holds(first, a10, b10)) || (first !== p && !holds(first, a01, b01)) || (first !== o && !holds(first, a11, b11));
   const e00 = sSteep[s00], e10 = sSteep[s10], e01 = sSteep[s01], e11 = sSteep[s11];
-  const hued = h00 > 0 || h10 > 0 || h01 > 0 || h11 > 0;
+  // (All of it in the world's own hue, or none, or an edge of that too in it.)
+  const own = h00 > 0.5 && h10 > 0.5 && h01 > 0.5 && h11 > 0.5;
+  const hued = !own && (h00 > 0.5 || h10 > 0.5 || h01 > 0.5 || h11 > 0.5);
   const ax = (a10 - a00) * per;
   const bx = (b10 - b00) * per;
   const ay = (a01 - a00) * per;
@@ -1291,7 +1299,7 @@ function kindsOf(s00: number, GW: number, SN: number, cliff: number): void {
         const u = (a - a0) * per4;
         const v = (b - b0) * per4;
         const kind = F[(v >= n ? n - 1 : v | 0) * n + (u >= n ? n - 1 : u | 0)];
-        OUT[(y << 3) | x] = hued && SEA[kind] === 0 && (h00 * (1 - x * per) + h10 * x * per) * (1 - fv) + (h01 * (1 - x * per) + h11 * x * per) * fv > 0.5 ? kind + LAND : kind;
+        OUT[(y << 3) | x] = own ? tinted[kind] : hued && SEA[kind] === 0 && (h00 * (1 - x * per) + h10 * x * per) * (1 - fv) + (h01 * (1 - x * per) + h11 * x * per) * fv > 0.5 ? kind + LAND : kind;
       }
     }
     return;
@@ -1360,7 +1368,8 @@ function kindsOf(s00: number, GW: number, SN: number, cliff: number): void {
           if ((1 - f + m10 * f) * (1 - g) + (m01 * (1 - f) + m11 * f) * g < 0.5) kind = kz;
         } else kind = kindIn(t, k, (1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g);
       }
-      if (hued && SEA[kind] === 0) {
+      if (own) kind = tinted[kind];
+      else if (hued && SEA[kind] === 0) {
         const fu = x * per;
         if ((h00 * (1 - fu) + h10 * fu) * (1 - fv) + (h01 * (1 - fu) + h11 * fu) * fv > 0.5) kind += LAND;
       }
@@ -1472,20 +1481,20 @@ function clumpsOf(s00: number, GW: number, SN: number): boolean {
   CL.vy *= g;
   return true;
 }
-/** The clumps' map: the grain's, four places to each of its points and worked out between them once for all, so a cell reads one number of it (of 127). It lies on the ground as the grain does. */
+/** The clumps' map: the grain's, two places to each of its points and worked out between them once for all, so a cell reads one number of it (of 127). It lies on the ground as the grain does. */
 const CLUMP_MAP = (() => {
-  const out = new Int8Array(256 * 256);
-  for (let v = 0; v < 256; v += 1) for (let u = 0; u < 256; u += 1) out[(v << 8) | u] = Math.round(Math.max(-1, Math.min(1, grainAt((u + 0.5) / 4, (v + 0.5) / 4))) * 127);
+  const out = new Int8Array(128 * 128);
+  for (let v = 0; v < 128; v += 1) for (let u = 0; u < 128; u += 1) out[(v << 7) | u] = Math.round(Math.max(-1, Math.min(1, grainAt((u + 0.5) / 2, (v + 0.5) / 2))) * 127);
   return out;
 })();
 /** The grain under a cell of that block (-1 to 1; x, y cells from its corner). */
 const clumpAt = (x: number, y: number): number => {
-  const u = (CL.u + CL.ux * x + CL.uy * y) * 4;
-  const v = (CL.v + CL.vx * x + CL.vy * y) * 4;
+  const u = (CL.u + CL.ux * x + CL.uy * y) * 2;
+  const v = (CL.v + CL.vx * x + CL.vy * y) * 2;
   const rise = CL.rise;
-  if (rise <= 0) return CLUMP_MAP[((v & 255) << 8) | (u & 255)] / 127;
-  const fine = CLUMP_MAP[(((v * 2) & 255) << 8) | ((u * 2) & 255)] / 127;
-  return rise >= 1 ? fine : (CLUMP_MAP[((v & 255) << 8) | (u & 255)] / 127) * (1 - rise) + fine * rise;
+  if (rise <= 0) return CLUMP_MAP[((v & 127) << 7) | (u & 127)] / 127;
+  const fine = CLUMP_MAP[(((v * 2) & 127) << 7) | ((u * 2) & 127)] / 127;
+  return rise >= 1 ? fine : (CLUMP_MAP[((v & 127) << 7) | (u & 127)] / 127) * (1 - rise) + fine * rise;
 };
 /** A kind's mark: the share of the map's points over it is PATTERN_OF's. */
 const CLUMP_OVER = (() => {
@@ -1498,17 +1507,29 @@ const MARKS = new Float32Array(256).fill(9);
 function marksAt(near: number): void {
   for (let b = 0; b < BIOMES * 2; b += 1) MARKS[b] = CLUMP_OVER[b] + (GREENS.has(b % BIOMES) ? 0 : (1 - near) * 2);
 }
-/** Per kind of ground, the first kind drawn just as it is by day (the same inks, the same clumps): between two of those there is no edge to work out (deep sea and sea, ice and snow from afar). */
+/**
+ * Per kind of ground, the first kind drawn as it is, by day (the same inks, the same clumps) and in the dark (no more than NIGHT_NEAR of 255 apart, which nobody can see):
+ * between two of those there is no edge to work out. Deep sea and sea, ice and snow from afar, most of the land by night.
+ */
 const LIKE = new Uint8Array(256);
-function likesOf(pal: Uint32Array): void {
+const LIKE_DARK = new Uint8Array(256);
+const NIGHT_NEAR = 6;
+const nearInk = (a: number, b: number): boolean => Math.abs((a & 255) - (b & 255)) <= NIGHT_NEAR && Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)) <= NIGHT_NEAR && Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255)) <= NIGHT_NEAR;
+function likesOf(pal: Uint32Array, nightPal: Uint32Array, starPal: Uint32Array, starlit: boolean, lights: boolean): void {
   for (let b = 0; b < BIOMES * 2; b += 1) {
-    let as = b;
-    for (let a = 0; a < b && as === b; a += 1) {
-      let same = SEA_OF[a] === SEA_OF[b] && GLOW_OF[a] === GLOW_OF[b] && (MARKS[a] === MARKS[b] || (MARKS[a] >= 1 && MARKS[b] >= 1));
+    LIKE[b] = LIKE_DARK[b] = b;
+    for (let a = 0; a < b && LIKE[b] === b; a += 1) {
+      if (LIKE[a] !== a || SEA_OF[a] !== SEA_OF[b] || GLOW_OF[a] !== GLOW_OF[b] || (MARKS[a] !== MARKS[b] && (MARKS[a] < 1 || MARKS[b] < 1))) continue;
+      let same = true;
       for (let n = 0; same && n < TONES; n += 1) same = pal[a * TONES + n] === pal[b * TONES + n];
-      if (same) as = a;
+      if (same) LIKE[b] = a;
     }
-    LIKE[b] = as;
+    for (let a = 0; a < b && LIKE_DARK[b] === b; a += 1) {
+      if (LIKE_DARK[a] !== a || (starlit && SEA_OF[a] !== SEA_OF[b]) || (lights && LIGHTS_OF[a] !== LIGHTS_OF[b]) || !nearInk(nightPal[a], nightPal[b])) continue;
+      let same = true;
+      for (let n = 0; starlit && same && n < STARS; n += 1) same = nearInk(starPal[a * STARS + n], starPal[b * STARS + n]);
+      if (same) LIKE_DARK[b] = a;
+    }
   }
 }
 
@@ -1728,7 +1749,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   }
   if (read) {
     marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0);
-    likesOf(pal);
+    likesOf(pal, nightPal, starPal, starIn > 0, now.manmade);
   }
   // (TERRAIN READABLE: on a big screen its samples stand as far apart at rest as moving, wider than they did, so at rest the clouds overhead are asked at each of them, and
   // those over the ground from higher up at any time: they look as they did.)
@@ -2080,7 +2101,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const gy = Ly - dy;
           const gz = Lz - dz;
           const gn = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
-          gl = GLINT_MOST * Math.exp((((hx * gx + hy * gy + hz * gz) / gn) - 1) * GLINT_THIN);
+          // (Under GLINT_NONE it is less than half the least that shows: most of a sea, spared the exponential.)
+          const thin = ((hx * gx + hy * gy + hz * gz) / gn - 1) * GLINT_THIN;
+          if (thin > GLINT_NONE) gl = GLINT_MOST * Math.exp(thin);
           if (gl < GLINT_LEAST * 0.5) gl = 0;
         }
       } else {
@@ -2653,12 +2676,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     if (hgt < air.height && !whole) rim(pixels, i, air, mu, hgt, bayer, black);
     if (edgeOn && out < EDGE && (whole || pixels[i] === 0)) edgeInk(pixels, i, air, mu, out, bayer, black, white);
   };
-  /** THE RIM: the air seen edge-on against space, on the sunny side, on empty cells only (stars show through). */
-  const rimCell = (x: number, y: number, ux: number, vy: number, q: number): void => {
+  /** THE RIM: the air seen edge-on against space, on the sunny side, on empty cells only (stars show through). `rayed`: its ray is in RAY already. */
+  const rimCell = (x: number, y: number, ux: number, vy: number, q: number, rayed: boolean): void => {
     const i = y * width + x;
     if (skyIn > 0) {
       // T4 SKY: the ray's sky, against the rim's glow where the ray passes through the shell: the brighter is drawn.
-      camRay(ux, vy, camK);
+      if (!rayed) camRay(ux, vy, camK);
       const bayer = screenBayer(x, y);
       const a = (RAY[0] * upX + RAY[1] * upY + RAY[2] * upZ - dip) / (1 - dip);
       const sd = RAY[0] * Lx + RAY[1] * Ly + RAY[2] * Lz;
@@ -2676,7 +2699,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const bayer = screenBayer(x, y);
     if (viaCam) {
       // Through a camera: the air the ray passes through at its lowest (from inside the air, all the sky above).
-      camRay(ux, vy, camK);
+      if (!rayed) camRay(ux, vy, camK);
       const hgt = RAY[7];
       edge(i, hgt, RAY[6] > 0 ? (hgt / RAY[6]) * focal : EDGE, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, bayer);
     } else if (persp) {
@@ -2853,7 +2876,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const full = fu > bayer ? (fv > 1 - bayer ? s11 : s10) : fv > 1 - bayer ? s01 : s00;
       if (VEG_OF[sBiome[full]] === 1) k = full;
     }
-    const biome = read && !(sBiome[s00] === sBiome[s10] && sBiome[s00] === sBiome[s01] && sBiome[s00] === sBiome[s11]) ? kindAt(s00, GW, fu, fv, cliffHere) : sBiome[k];
+    const alike = mu > DAY_LEAST ? LIKE : LIKE_DARK;
+    const like = alike[sBiome[s00]];
+    const biome = read && !(sBiome[s00] === sBiome[s10] && sBiome[s00] === sBiome[s01] && sBiome[s00] === sBiome[s11]) && !((mu > DAY_LEAST || mu < NIGHT_TO) && like === alike[sBiome[s10]] && like === alike[sBiome[s01]] && like === alike[sBiome[s11]]) ? kindAt(s00, GW, fu, fv, cliffHere) : sBiome[k];
     const sea = SEA_OF[biome];
     // Night across the line into it: dithered from the first of the dark (NIGHT_FROM) to all of it (NIGHT_TO).
     if (read ? mu <= NIGHT_TO : bayer > (mu - NIGHT_TO) / NIGHT_SPAN) {
@@ -2958,6 +2983,11 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const dusky = thick > 0 && muLow < DUSK_HALF && muHigh > -DUSK_HALF;
     const stormy = st00 > 0.05 || st10 > 0.05 || st01 > 0.05 || st11 > 0.05;
     let lfp = -1;
+    let duskFrom = -1;
+    let duskStep = 0;
+    let duskKind = 0;
+    let duskTone = 0;
+    let duskInk = 0;
     let ink0 = 0;
     let out0 = 0;
     let ink1 = 0;
@@ -3053,22 +3083,35 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             const tone = tv < 0 ? 0 : tv >= 3 ? 3 : tv | 0;
             c = pal[biome * TONES + tone];
           } else {
-            if (clumped && clumpAt(x - xs, y - ys) > MARKS[biome]) tv = Math.max(least, tv - 1);
+            if (clumped && MARKS[biome] < 1 && clumpAt(x - xs, y - ys) > MARKS[biome]) tv = Math.max(least, tv - 1);
             let tone = tv < 0 ? 0 : tv >= 4 ? 4 : tv | 0;
             if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
             c = pal[biome * TONES + tone];
           }
-          if (read && mu < NIGHT_FROM) {
-            c = nightOn(c, biome, tvL + (tvR - tvL) * fu, mu);
+          if (read && mu < DAY_LEAST) {
+            // (Speed: the light goes in steps too small to see, so a cell by its neighbour is most often the same colour: worked out once.)
+            const step = (mu * DUSK_STEPS) | 0;
+            const star = starIn > 0 ? tvL + (tvR - tvL) * fu : 0;
+            const from = c;
+            const tone = star | 0;
+            if (from === duskFrom && step === duskStep && biome === duskKind && tone === duskTone) c = duskInk;
+            else {
+              if (mu < NIGHT_FROM) c = nightOn(c, biome, star, mu);
+              if (dusky && mu > -DUSK_HALF && mu < DUSK_HALF) c = duskOn(c, mu);
+              duskFrom = from;
+              duskStep = step;
+              duskKind = biome;
+              duskTone = tone;
+              duskInk = c;
+            }
             if (manmade && mu < 0) {
               if (lfp < 0) lfp = lightFp(s00, GW);
               c = lightsOn(c, biome, s00, fu, fv, lfp);
             }
           }
         }
-        if (dusky && mu > -DUSK_HALF && mu < DUSK_HALF) {
-          if (read) c = duskOn(c, mu);
-          else if (bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
+        if (!read && dusky && mu > -DUSK_HALF && mu < DUSK_HALF) {
+          if (bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
         }
         if (hazed) {
           if (c === ink0) c = out0;
@@ -3487,7 +3530,7 @@ g = sl;
             const ux = (x + 0.5 - cx) / r;
             // (Under a steep ridge's line with no sample of it: the sky behind, never a bare cell.)
             if (!(rayOn ? !off && rayGround(bi, (x - xs) / SN, y - y0) : camRay(ux, vy, camK))) {
-              rimCell(x, y, ux, vy, 0);
+              rimCell(x, y, ux, vy, 0, !rayOn);
               if (deckIn > 0) deckCell(x, y, s00, (x - xs) / SN, fv);
             }
             else if (!off) {
@@ -3507,7 +3550,7 @@ g = sl;
             const ux = (x + 0.5 - cx) / r;
             const q = ux * ux + vy * vy;
             if (q >= reach2) continue;
-            if (q >= 1) rimCell(x, y, ux, vy, q);
+            if (q >= 1) rimCell(x, y, ux, vy, q, false);
             else if (!off) {
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
@@ -3542,8 +3585,10 @@ g = sl;
       // No cover at any corner is no cloud anywhere between (a cell shows cloud only past its dither, above 0).
       const clear = weather === null || (c00 <= 0 && sCloud[s10] <= 0 && sCloud[s01] <= 0 && sCloud[s11] <= 0);
       const day = m00 > DAY_LEAST && m10 > DAY_LEAST && m01 > DAY_LEAST && m11 > DAY_LEAST;
-      const like = LIKE[b00];
-      const oneBiome = read && day ? like === LIKE[sBiome[s10]] && like === LIKE[sBiome[s01]] && like === LIKE[sBiome[s11]] : b00 === sBiome[s10] && b00 === sBiome[s01] && b00 === sBiome[s11];
+      const dark = m00 < NIGHT_TO && m10 < NIGHT_TO && m01 < NIGHT_TO && m11 < NIGHT_TO && m00 < -DUSK_HALF && m10 < -DUSK_HALF && m01 < -DUSK_HALF && m11 < -DUSK_HALF;
+      const alike = day ? LIKE : LIKE_DARK;
+      const like = alike[b00];
+      const oneBiome = read && (day || dark) ? like === alike[sBiome[s10]] && like === alike[sBiome[s01]] && like === alike[sBiome[s11]] : b00 === sBiome[s10] && b00 === sBiome[s01] && b00 === sBiome[s11];
       const plain = clear && oneBiome;
       // T7 SPEED: cloud over one biome by day: lit cloud (or storm) where its cover passes the dither, a clear block's ground
       // elsewhere.
@@ -3602,7 +3647,7 @@ g = sl;
               const tw = w00 + w10 + w01 + w11;
               tv = (tw > 1e-6 ? (t00 * w00 + t10 * w10 + t01 * w01 + t11 * w11) / tw : sTv[s]) + bayer - 0.5;
             }
-            if (clumped && clumpAt(x - xs, y - ys) > MARKS[biome]) tv = Math.max(least, tv - 1);
+            if (clumped && MARKS[biome] < 1 && clumpAt(x - xs, y - ys) > MARKS[biome]) tv = Math.max(least, tv - 1);
             const most = 4 - sea;
             let tone = tv < 0 ? 0 : tv >= most ? most : tv | 0;
             if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
@@ -3705,7 +3750,7 @@ g = sl;
             pixels[i + x] = TONE_INK[tv < least ? least : tv >= most ? most : tv | 0];
           }
         }
-      } else if (plain && m00 < NIGHT_TO && m10 < NIGHT_TO && m01 < NIGHT_TO && m11 < NIGHT_TO && m00 < -DUSK_HALF && m10 < -DUSK_HALF && m01 < -DUSK_HALF && m11 < -DUSK_HALF && !(v.manmade && SEA_OF[b00] === 0 && LIGHTS_OF[b00] === 1)) {
+      } else if (plain && dark && !(v.manmade && SEA_OF[b00] === 0 && LIGHTS_OF[b00] === 1)) {
         // A plain night block with no lights to show: its biome's night colour.
         const c = nightPal[b00];
         if (starIn > 0) {
@@ -3962,13 +4007,15 @@ const mirror = (v: number): number => {
 function detailRead(detail: Float32Array, u: number, v: number): number {
   u -= 0.5;
   v -= 0.5;
-  u -= Math.floor(u / DETAIL_W) * DETAIL_W;
+  if (u < 0) u -= Math.floor(u / DETAIL_W) * DETAIL_W;
   v = v < 0 ? 0 : v > DETAIL_H - 1 ? DETAIL_H - 1 : v;
-  const i0 = u | 0;
+  // (Exact, and no division: the map is a whole halving wide.)
+  const down = Math.floor(u);
+  const i0 = down & (DETAIL_W - 1);
   const j0 = v | 0;
-  const i1 = i0 + 1 < DETAIL_W ? i0 + 1 : 0;
+  const i1 = (i0 + 1) & (DETAIL_W - 1);
   const j1 = j0 + 1 < DETAIL_H ? j0 + 1 : j0;
-  const fu = u - i0;
+  const fu = u - down;
   const fv = v - j0;
   return (detail[j0 * DETAIL_W + i0] * (1 - fu) + detail[j0 * DETAIL_W + i1] * fu) * (1 - fv) + (detail[j1 * DETAIL_W + i0] * (1 - fu) + detail[j1 * DETAIL_W + i1] * fu) * fv;
 }

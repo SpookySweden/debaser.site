@@ -121,7 +121,7 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null }, each) {
+function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false }, each) {
   const { w, system, planet, body } = worldOf(L, kind, nth);
   const palette = paletteOf(L, white);
   const place = over ?? placeOf(L, w);
@@ -134,6 +134,8 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
   // The sun to the left and a little behind, `sunHigh` its sine over the place: slopes read by it.
   const flat = Math.sqrt(1 - sunHigh * sunHigh);
   const sun = fine(place.g.map((v, i) => v * sunHigh + (-right[i] * 0.8 - place.t[i] * 0.6) * flat));
+  // (`noon`: the sun goes along with the view, so a long flight never comes into night; for timing.)
+  const keepSun = () => { const c = L.T.cameraBasis(cam, basis); const g = fine([c.px, c.py, c.pz]); const e = fine(cross([0, 1, 0], g)); const n = cross(g, e); for (let i = 0; i < 3; i += 1) sun[i] = g[i] * sunHigh + (e[i] * 0.8 + n[i] * 0.6) * flat; };
   const ts = Object.assign(L.T.makeTerrainState(), { riversAtOnce: true });
   let clock = 1000;
   const weather = L.C.makeWeather();
@@ -173,6 +175,7 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
     } else if (way === 'drag') L.T.cameraPan(cam, 0, 0.0022 * pace);
     L.T.cameraStep(cam, 1 / 60, fov);
     cam.idle = -1e9;
+    if (noon) keepSun();
     if (n < skip) { if (n % 10 !== 0 && n < skip - 30) continue; }
     if (n >= skip && (n - skip) % every !== 0) continue;
     px.fill(0);

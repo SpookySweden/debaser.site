@@ -2,7 +2,8 @@
 // version lives in a thread of its own (in one, each spoils the other's compiled code) and they take turns, ten pictures each and never two at once, so whatever else the
 // machine is doing falls on both alike. The tiles' baking is left out: on the site the helpers do it. Only the DIFFERENCE means anything here: Luke's laptop is timed on the laptop.
 //   node Temp/terrain-readable/cost.cjs [low|high|all|kind:nth:height,...] [side,side,...]        with nothing else running
-//     sides: off (the switch off: the ground as it was), on (as the files are), was (this lane at its first READY, 14559f84); or a plant of SIDES below
+//     (The sun goes along with the view; NIGHT=1: it stays, and the flight goes on into the night.)
+//     sides: off (the switch off: the ground as it was), on (as the files are), main (the ground as this lane found it), was (this lane at its first READY, 14559f84); or a plant of SIDES below
 const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
 const HIGH = [['temperate', 0, 1.3], ['temperate', 0, 1.5], ['temperate', 0, 2.2], ['ice', 1, 1.5], ['desert', 0, 1.5]];
 const LOW = [['temperate', 0, 1.012], ['ice', 1, 1.005], ['temperate', 0, 1.03], ['desert', 0, 1.01]];
@@ -21,7 +22,7 @@ const SIDES = {
 };
 if (isMainThread) {
   const which = process.argv[2] ?? 'all';
-  const sides = (process.argv[3] ?? 'off,was,on').split(',');
+  const sides = (process.argv[3] ?? 'main,was,on').split(',');
   const views = which.includes(':') ? which.split(',').map((v) => v.split(':')).map(([kind, nth, away]) => [kind, Number(nth), Number(away)]) : which === 'low' ? LOW : which === 'high' ? HIGH : [...LOW, ...HIGH];
   const turn = new Int32Array(new SharedArrayBuffer(8));
   const got = sides.map(() => null);
@@ -37,12 +38,13 @@ if (isMainThread) {
       const { view, dot } = got[0][k];
       console.log(`${view[0]} ${view[2]}`.padEnd(18), ` ${dot} `, got.map((g) => `${say(at(g[k].all, 0.5))} /${say(at(g[k].all, 0.95))} `.padEnd(14)).join(' '));
     });
+    process.exit(0);
   }).on('error', (e) => { console.error(e); process.exit(1); }));
 } else {
   const { side, n, of, turn, views } = workerData;
-  const { load, fly } = require('./lib.cjs');
+  const { load, fly, BEFORE } = require('./lib.cjs');
   const BAKE = 'const baked = warming ? 0 : bakeSome(';
-  const L = load({ rev: side === 'was' ? '14559f84' : undefined, plants: [...(SIDES[side] ?? []), [G, BAKE, 'const bakeFrom = performance.now();\n  const baked = warming ? 0 : bakeSome('], [G, 'const rest = restStep(ts, seen,', 'BAKED.ms = performance.now() - bakeFrom;\n  const rest = restStep(ts, seen,'], [G, 'const FLAT: readonly number[]', 'export const BAKED = { ms: 0 };\nconst FLAT: readonly number[]']] });
+  const L = load({ rev: side === 'was' ? '14559f84' : side === 'main' ? BEFORE : undefined, plants: [...(SIDES[side] ?? []), [G, BAKE, 'const bakeFrom = performance.now();\n  const baked = warming ? 0 : bakeSome('], [G, 'const rest = restStep(ts, seen,', 'BAKED.ms = performance.now() - bakeFrom;\n  const rest = restStep(ts, seen,'], [G, 'let warming = false;', 'export const BAKED = { ms: 0 };\nlet warming = false;']] });
   if (side === 'off') L.FIN.READ.on = false;
   const draw = L.T.terrainDraw;
   let all = [];
@@ -61,12 +63,12 @@ if (isMainThread) {
   for (const view of views) for (const dot of (process.env.DOT ?? '5,4').split(',')) {
     all = [];
     const [W, H] = SIZES[dot];
-    fly({ ...L, T }, { kind: view[0], nth: view[1], away: view[2], path: 'drag', frames: FRAMES, skip: 0, pace: 2, W, H }, () => {});
+    fly({ ...L, T }, { kind: view[0], nth: view[1], away: view[2], path: 'drag', frames: FRAMES, skip: 0, pace: 2, W, H, noon: process.env.NIGHT === undefined }, () => {});
     // (As many pictures from each, whatever its baking took: a go is always whole.)
     while (count % 10 !== 0) { count += 1; if (count % 10 === 0) { Atomics.add(turn, 0, 1); Atomics.notify(turn, 0); } }
     out.push({ view, dot, all: all.slice(-LAST) });
   }
   // (Done: its goes are passed on until the others are done too.)
   parentPort.postMessage(out);
-  for (;;) { let t; while ((t = Atomics.load(turn, 0)) % of !== n) Atomics.wait(turn, 0, t); Atomics.add(turn, 0, 1); Atomics.notify(turn, 0); if (Atomics.add(turn, 1, 1) > 4000) break; }
+  for (;;) { let t; while ((t = Atomics.load(turn, 0)) % of !== n) Atomics.wait(turn, 0, t); Atomics.add(turn, 0, 1); Atomics.notify(turn, 0); }
 }
