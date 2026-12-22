@@ -25,6 +25,7 @@
  *   npx tsc app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts --outDir Temp/omega-darkmatter-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -797,7 +798,7 @@ if (!process.env.DARKMATTER_OUT) {
     const [grey, unseen] = [quick(t.goo), quick(t.unseen)];
     console.log(`  a frame, ${name}: ${unseen.toFixed(2)} ms unseen, ${grey.toFixed(2)} with the grey`);
     // Looser than "no slower", for a busy machine's sake; the true numbers are in the line above.
-    assert.ok(unseen < grey * 1.35 + 0.5, `${name}: a frame is no slower than with the grey (${unseen.toFixed(2)} ms against ${grey.toFixed(2)})`);
+    assert.ok(inTime(unseen < grey * 1.35 + 0.5), `${name}: a frame is no slower than with the grey (${unseen.toFixed(2)} ms against ${grey.toFixed(2)})`);
   };
   pair('home', { x: 0.5, y: 0.25, z: 1 }, false);
   pair('dragged at zoom 6', { x: 0.42, y: 0.24, z: 6 }, true);

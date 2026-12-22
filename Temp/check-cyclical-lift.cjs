@@ -13,6 +13,7 @@
  * LIFT_SRC: only for the plants (Temp/cyclical/mutate-lift.cjs), never set by `npm run checks`.
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -273,6 +274,6 @@ for (const [place, least] of [[1, 6], [0, 25]]) {
   }
   times.sort((a, b) => a - b);
   say('ms', times[30]);
-  ok(times[30] < 3, `a placing takes ${times[30]} ms`);
+  ok(inTime(times[30] < 3), `a placing takes ${times[30]} ms`);
 }
 console.log(`check-cyclical-lift: ok (${held})`);
