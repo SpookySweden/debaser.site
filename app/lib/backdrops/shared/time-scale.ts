@@ -49,11 +49,11 @@ function amount(n: number): string {
 
 /**
  * What one real second is worth at `perSecond` sim seconds a real second: `1 S = 1 DAY`, `1 S = 28 MILLION YEARS`;
- * `TIME STOPPED` at 0; `BACKWARDS · ` before it when time runs back.
+ * `TIME STOPPED` at 0; `BACKWARDS · ` before it when time runs back (or `backWord`).
  */
-export function scaleWords(perSecond: number): string {
+export function scaleWords(perSecond: number, backWord = 'BACKWARDS'): string {
   if (!Number.isFinite(perSecond) || perSecond === 0) return 'TIME STOPPED';
-  const back = perSecond < 0 ? 'BACKWARDS · ' : '';
+  const back = perSecond < 0 ? `${backWord} · ` : '';
   const s = Math.abs(perSecond);
   // A second a second (SANDBOX's slowest rung) says so.
   if (Math.abs(s - 1) < 0.005) return `${back}REAL TIME`;

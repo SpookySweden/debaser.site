@@ -78,6 +78,7 @@ export function readoutAt(
   // Stayed inside a galaxy over the turn, the sky's three numbers are the last universe's still (`dive.ts` `rephase`): not given as this one's.
   const of = meters?.find((m) => m.id === 'cycle')?.value;
   const other = of !== undefined && of !== n;
+  const back = (meters?.find((m) => m.id === 'galaxy-rate')?.value ?? 0) < 0;
   const strips = STRIPS.map(({ id, label, short }) => {
     const meter = meters?.find((m) => m.id === id);
     const value = meter === undefined ? null : meter.value;
@@ -88,7 +89,7 @@ export function readoutAt(
     clock,
     age,
     strips,
-    status: `${clock} · ${age} · ${noScale ? `${NO_SCALE} · ` : ''}${strips.map((s) => `${s.short} ${s.bar}`).join(' ')}`,
+    status: `${clock} · ${age} · ${noScale ? `${NO_SCALE} · ` : ''}${strips.map((s) => `${s.short} ${s.bar}${back && s.id === 'friction' ? ` ${THEN}` : ''}`).join(' ')}`,
     panes:
       panes > 1
         ? Array.from({ length: panes }, (_, i) => {
@@ -140,6 +141,10 @@ export function galaxyLines(meters: readonly { id: string; value: number }[], mo
   };
 }
 
+/** ONE WORLD CLOCK: what the corner says while a galaxy's worlds run back (the settings' switch keeps its name, TIME BACKWARDS), and what F says then: it is that moment's. */
+export const REPLAY = 'REPLAY';
+export const THEN = 'THEN';
+
 /**
  * The time scale's line: what a second is worth, and of what. On the web the universe's own pace alone (`1 S = 28 MILLION YEARS`).
  * Inside a galaxy there are two, each named: `ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS` (`worlds`: the galaxy's
@@ -151,7 +156,7 @@ export function paceLine(f: number, inside: boolean, worlds: number | null, univ
   const said = f >= STILL_FROM ? `${all} · NO YEARS LEFT TO COUNT` : all;
   if (!inside) return said;
   if (worlds === null) return `THE UNIVERSE ${said}`;
-  const own = scaleWords(worlds);
+  const own = scaleWords(worlds, REPLAY);
   return own === said ? `ITS WORLDS AND THE UNIVERSE ${own}` : `ITS WORLDS ${own} · THE UNIVERSE ${said}`;
 }
 
