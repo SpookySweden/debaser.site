@@ -101,12 +101,12 @@ assert.doesNotMatch(mount, /'use client'/, 'the mount is drawn on the server, so
 assert.match(mount, /<Dock \/>\s*<script dangerouslySetInnerHTML=\{\{ __html: DOCK_RESERVE_SCRIPT \}\} \/>/, 'the script straight after the dock');
 const fakeDock = { getBoundingClientRect: () => ({ top: 581, height: 80 }) };
 const fakeBar = { getBoundingClientRect: () => ({ top: 674, height: 94 }) };
-const runScript = (short) => {
+const runScript = (short, hides = false) => {
   const reserved = new Map();
   const asked = [];
   const source = mount.match(/DOCK_RESERVE_SCRIPT = `([^`]+)`/)[1].replace('${DOCK_SHORT_SCREEN}', dock.DOCK_SHORT_SCREEN);
   new Function('document', 'window', source)(
-    { documentElement: { style: { setProperty: (name, value) => void reserved.set(name, value) } }, querySelector: (selector) => (selector === '[data-dock]' ? fakeDock : fakeBar) },
+    { documentElement: { hasAttribute: (name) => hides && name === 'data-foot-hide', style: { setProperty: (name, value) => void reserved.set(name, value) } }, querySelector: (selector) => (selector === '[data-dock]' ? fakeDock : fakeBar) },
     { innerHeight: 768, matchMedia: (query) => (asked.push(query), { matches: short }) },
   );
   return { reserved, asked };
@@ -118,13 +118,18 @@ const shortRun = runScript(true);
 assert.deepEqual(shortRun.asked, ['(max-height: 800px)'], 'it asks whether the screen is short');
 assert.equal(shortRun.reserved.get('--music-top'), '94px', 'a short screen still gets the bar\'s reach');
 assert.equal(shortRun.reserved.has('--stream-box'), false, 'but no room kept for the tucked dock');
+// THE FOOT HIDES (Luke, 2026-12-22; app/lib/ui/foot-hide.ts): hiding, both reserves are 0 from the first paint.
+const hiding = runScript(false, true);
+assert.equal(hiding.reserved.get('--music-top'), '0px', 'the foot hiding: no room kept for the bar');
+assert.equal(hiding.reserved.get('--stream-box'), '0px', 'nor for the dock');
+assert.match(layout, /footHideBootScript\(\)/, 'its mark is on <html> before the first paint');
 assert.doesNotMatch(layout, /CornerShelf/, 'the corner shelf is gone');
 assert.equal(fs.existsSync(path.join(ROOT, 'app/components/CornerShelf.tsx')), false, 'and its file');
 const component = read('app/components/dock/Dock.tsx');
 // Updated on purpose 2026-12-04 (Luke: "Tuck away (A)"): on a tall screen; a short one tucks the dock away (8b).
 assert.match(component, /useEdgeReserve\(dock, '--stream-box', !short\)/, 'the page window\'s foot keeps clear of it');
 assert.match(component, /useEdgeReserve\(dock, '--music-top', player\.folded\)/, 'folded, it says how far up the player\'s place reaches');
-assert.match(component, /bottom: player\.folded \? '0\.5rem' : 'calc\(var\(--music-top, 0px\) \+ 0\.5rem\)', left: '50%'/, 'centred: on the edge, or just above the bar');
+assert.match(component, /bottom: player\.folded \? '0\.5rem' : 'calc\(var\(--held-music-top, var\(--music-top, 0px\)\) \+ 0\.5rem\)', left: '50%'/, 'centred: on the edge, or just above the bar');
 for (const hook of ['data-room-shelf-key', 'data-own-room-door', 'data-restore-window', 'data-corner-shelf']) {
   assert.ok(component.includes(hook), `the old ${hook} hook rides on the dock, so the drives still find it`);
 }
