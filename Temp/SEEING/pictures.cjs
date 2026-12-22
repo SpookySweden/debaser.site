@@ -169,6 +169,8 @@ function shot(p, layer, frames = 16) {
   else Object.assign(p.v, { colours: 'true', layer });
   // (Changed in place: what was laid from it before is let go, as a new setting on the site lets it go.)
   if (p.st.phase) p.st.phase.own = null;
+  // (The clock of the universe stands here: no layer is half way into the next.)
+  p.st.passage = undefined;
   for (let k = 0; k < frames; k += 1) { p.skip(1); p.draw(); }
   const t = process.hrtime.bigint();
   for (let k = 0; k < 5; k += 1) p.draw();

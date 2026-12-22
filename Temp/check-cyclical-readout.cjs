@@ -43,6 +43,15 @@ const C = require(path.join(OUT, 'lib/backdrops/cyclical/cycle.js'));
 const CyclicalReadout = require(path.join(OUT, 'components/backdrops/CyclicalReadout.js')).default;
 
 /** Renders it as a browser has it once the clock is set: `now` already NOW, each store read through its own value. */
+/** The corner without its key (FOUR WAYS OF SEEING), whose own words and place are kept in `SEEN`: the lines are held to the letter below. */
+const SEEN = { words: null, key: '', hidden: false };
+const withoutKey = (html) => {
+  const key = /<\/div>(<button type="button" class="seen-in"[^>]*>)([^<]*)<\/button>/.exec(html);
+  if (key === null) return html;
+  const opens = '<div aria-hidden="true"><div data-cyclical-title';
+  Object.assign(SEEN, { words: key[2], key: key[1], hidden: html.includes(opens) });
+  return html.replace(key[0], '').replace(opens, '<div data-cyclical-title');
+};
 function shown(NOW) {
   const realState = React.useState;
   const realStore = React.useSyncExternalStore;
@@ -50,7 +59,7 @@ function shown(NOW) {
   React.useState = (initial) => (initial === null ? [NOW, () => {}] : initial === undefined && world.said !== undefined ? [world.said, () => {}] : realState(initial));
   React.useSyncExternalStore = (subscribe, getSnapshot) => getSnapshot();
   try {
-    return renderToStaticMarkup(React.createElement(CyclicalReadout));
+    return withoutKey(renderToStaticMarkup(React.createElement(CyclicalReadout)));
   } finally {
     React.useState = realState;
     React.useSyncExternalStore = realStore;
@@ -74,14 +83,18 @@ assert.equal(shown(NOW), '', 'READOUT OFF: nothing');
 world.values = { readout: 'on', minutes: 60 };
 world.meters = [{ id: 'entropy', value: 37, history: [] }, { id: 'potential', value: 100, history: [] }, { id: 'friction', value: 4, history: [] }];
 const html = shown(NOW);
+// FOUR WAYS OF SEEING (2026-12-22): the lines are hidden from screen readers, and under them stands the one key, which is not: what you look through.
+assert.equal(SEEN.words, 'SEEN IN NATURAL. RED IS HYDROGEN', 'the last line says what you look through, as OMEGA comes');
+assert.match(SEEN.key, /^<button type="button" class="seen-in" data-seen-in="natural"/, 'and is a key');
+assert.equal(SEEN.hidden, true, 'the other lines, and not it, are hidden from screen readers');
 const lines = O.readoutAt(NOW, 60, world.meters);
 assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · COSMIC DAWN$/, `the moment is COSMIC DAWN, his act (${lines.title})`);
 // Push 4b (Luke: "3b", a small corner label above the windows): one box, two lines, on the label's layer and the player's
 // screen field, hidden under 640 wide.
 // The collapse-lag card (2026-12-13): it carries the moment it shows (`data-cyclical-moment`), which the cosmology drive sets
 // against the frame's own moment.
-const LABEL = `<div class="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" aria-hidden="true" data-cyclical-readout="" data-cyclical-moment="${NOW}" data-sandbox-keep="">`;
-assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the windows, the screen field, its type, hidden under 640 wide and from screen readers (${html.slice(0, 160)})`);
+const LABEL = `<div class="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" data-cyclical-readout="" data-cyclical-moment="${NOW}" data-sandbox-keep="">`;
+assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the windows, the screen field, its type, hidden under 640 wide (${html.slice(0, 160)})`);
 // SPEC-starfield-3 push 1: under them, small and dim, the time scale. A cycle stands for 100 billion years: at x1 on a 60-minute
 // CYCLE one real second is 100e9 / 3600 = 27.8 million years.
 const SCALE = (words) => `<div class="time-scale" data-time-scale="">${words}</div>`;
