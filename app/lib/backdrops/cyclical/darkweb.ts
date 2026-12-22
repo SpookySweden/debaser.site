@@ -32,13 +32,16 @@ const PLACES = 16;
 const SIZE = GW * GH;
 /** `thick`: against even (0: as thick as it would be spread flat). `tx`, `ty`: how far light is turned aside, in the universe's units. */
 export type Layer = { notch: number; thick: Float32Array; tx: Float32Array; ty: Float32Array };
-/** `next`: the one being made, `ready` when it is whole. `alone`: the cycle's dark matter by itself, `dots` where it is at a layer's moment. */
-type Kept = { now: Layer; was: Layer | null; next: Layer; ready: boolean; making: Generator<void, void> | null; at: number; alone: Cycle & HolePlaces; dots: RailState; re: Float64Array; im: Float64Array };
+/**
+ * `first`: until it has two. `next`: the one being made (since the clock was at `began`), `ready` when it is whole. `lead`: how many notches ahead it is made for: one, or, where the
+ * clock runs so fast that several go by meanwhile, as many as the last two took (`took`). `alone`: the cycle's dark matter by itself, `dots` where it is at a layer's moment.
+ */
+type Kept = { now: Layer; was: Layer | null; next: Layer; ready: boolean; making: Generator<void, void> | null; first: boolean; began: number; took: number; lead: number; at: number; alone: Cycle & HolePlaces; dots: RailState; re: Float64Array; im: Float64Array };
 const KEPT = new WeakMap<object, Kept>();
 const newLayer = (): Layer => ({ notch: -1, thick: new Float32Array(SIZE), tx: new Float32Array(SIZE), ty: new Float32Array(SIZE) });
 function newKept(cycle: Cycle & HolePlaces): Kept {
   const alone = { ...cycle, matter: { ...cycle.matter, n: 0 } };
-  return { now: newLayer(), was: null, next: newLayer(), ready: false, making: null, at: NaN, alone, dots: newState(alone), re: new Float64Array(SIZE), im: new Float64Array(SIZE) };
+  return { now: newLayer(), was: null, next: newLayer(), ready: false, making: null, first: true, began: 0, took: 1, lead: 1, at: NaN, alone, dots: newState(alone), re: new Float64Array(SIZE), im: new Float64Array(SIZE) };
 }
 
 /** A field between its squares (`gx`, `gy` in squares). */
@@ -120,10 +123,13 @@ function* makeLayer({ next: out, alone, dots, re, im }: Kept, notch: number): Ge
   }
 }
 
+/** The most notches ahead a layer is made for. */
+const LEADS = 16;
 /**
  * The layer at this moment, and how far it has gone over from the one before (`over`, 0 to 1): the one made for the notch behind
- * and the one for the notch ahead, by how far between them the clock is, while the next is made a slice a picture. `soon`: nobody
- * needs it this instant, so a first one is made a slice a picture too, and there is none (null) until it is whole.
+ * and the one for the notch ahead, by how far between them the clock is, while the next is made a slice a picture. Only the
+ * very first two are made at once; after a jump along the cycle the old one stays until one of its own is whole. `soon`: nobody
+ * needs it this instant, so the first are made a slice a picture too, and until it has one of this moment there is none (null).
  */
 export function layerOf(cycle: Cycle & HolePlaces, rails: RailState): { now: Layer; was: Layer | null; over: number };
 export function layerOf(cycle: Cycle & HolePlaces, rails: RailState, soon: boolean): { now: Layer; was: Layer | null; over: number } | null;
@@ -132,27 +138,25 @@ export function layerOf(cycle: Cycle & HolePlaces, rails: RailState, soon = fals
   if (kept === undefined) KEPT.set(cycle, (kept = newKept(cycle)));
   const g = Math.min(rails.f, STILL_FROM) * NOTCHES;
   const behind = Math.floor(g);
-  // None yet, or a jump along the cycle: the nearest notch's own, at once.
-  if (kept.now.notch < 0 || behind < (kept.was ?? kept.now).notch - 1 || behind > kept.now.notch + 8) {
-    if (kept.making === null || Math.abs(kept.next.notch - g) > 2) {
-      kept.making = makeLayer(kept, Math.round(g));
-      kept.ready = false;
-    }
-    do if (kept.making.next().done === true) kept.making = null;
-    while (!soon && kept.making !== null);
-    if (kept.making !== null) return kept.now.notch < 0 ? null : { now: kept.now, was: null, over: 1 };
-    const had = kept.now;
-    Object.assign(kept, { now: kept.next, was: null, next: had, at: rails.f });
-  }
-  if (kept.at !== rails.f) {
+  const lost = (): boolean => kept.now.notch < 0 || behind < (kept.was ?? kept.now).notch - 1 || behind > kept.now.notch + 8;
+  // (One moment drawn twice is the same picture twice; but paused or not, what has no layer of its own yet gets one.)
+  if (kept.at !== rails.f || kept.first || lost()) {
     kept.at = rails.f;
-    if (kept.making !== null && kept.making.next().done === true) {
-      kept.making = null;
-      kept.ready = true;
-    }
-    if (kept.ready && behind >= kept.now.notch) Object.assign(kept, { was: kept.now, now: kept.next, next: kept.was ?? newLayer(), ready: false });
-    if (kept.making === null && !kept.ready) kept.making = makeLayer(kept, Math.max(kept.now.notch, behind) + 1);
+    do {
+      if (kept.making === null && !kept.ready) {
+        kept.making = makeLayer(kept, lost() ? behind : Math.max(kept.now.notch, behind) + kept.lead);
+        kept.began = g;
+      }
+      if (kept.making !== null && kept.making.next().done === true) {
+        const took = Math.max(1, Math.min(LEADS, Math.ceil(g - kept.began)));
+        Object.assign(kept, { making: null, ready: true, lead: Math.min(took, kept.took), took });
+      }
+      if (kept.ready && lost()) Object.assign(kept, { now: kept.next, was: null, next: kept.now, ready: false });
+      else if (kept.ready && behind >= kept.now.notch) Object.assign(kept, { was: kept.now, now: kept.next, next: kept.was ?? newLayer(), ready: false });
+      if (kept.was !== null) kept.first = false;
+    } while (kept.first && !soon);
   }
+  if (soon && (kept.first || lost())) return null;
   const { now, was } = kept;
   return { now, was, over: was === null ? 1 : Math.max(0, Math.min(1, (g - was.notch) / (now.notch - was.notch))) };
 }

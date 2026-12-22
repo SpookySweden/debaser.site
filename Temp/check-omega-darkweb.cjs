@@ -15,7 +15,8 @@
  *   6. two people at one moment see the same, whenever each came and however fast their pictures come;
  *   7. standing still it is still: hardly a cell changes a picture;
  *   8. gone where a galaxy's own sky takes over, and at DETAIL LOW; rolling back out they come up a little a picture;
- *   9. the one switch (`SIGNS.bent`) turns all of it off.
+ *   9. scrubbed along the cycle, or in very fast time, no picture stops to make a whole layer, and once let go it has the right one;
+ *   10. the one switch (`SIGNS.bent`) turns all of it off.
  * Its cost isn't held here (a shared computer is no witness): `Temp/dark-web/turns.cjs`, on the laptop.
  * Its plants: `node Temp/dark-web/plants.cjs`.
  *
@@ -83,7 +84,7 @@ function sky(f, cam, detail = 'high') {
 const differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1; return n; };
 const say = (words) => { if (!process.env.DARKWEB_OUT) console.log(`  ${words}`); };
 
-// 1 and 9. Today's picture, every cell of it.
+// 1 and 10. Today's picture, every cell of it.
 for (const [name, f, cam, goes] of [
   ['the widest view', 0.45, wide(0.45), () => ({})],
   ['the widest view, old', 0.6, wide(0.6), () => ({})],
@@ -193,6 +194,12 @@ for (const f of [0.002, 0.02, 0.06, 0.15, 0.235, 0.73, 0.79, 0.88, 0.95, 0.99]) 
   for (let g = 0.4185; g < 0.425; g += 0.00005) late.to(g).draw();
   const at = 0.42512;
   const [a, b] = [long, late].map((s) => { s.to(at).draw(); return L.layerOf(s.state.cycle, s.state.rails); });
+  {
+    // One who opens the page this instant, half way between two notches, too.
+    const fresh = sky(at, wide(0.4)).draw();
+    const c = L.layerOf(fresh.state.cycle, fresh.state.rails);
+    assert.deepEqual([c.was?.notch, c.now.notch, c.over, differ(c.now.tx, a.now.tx), differ(c.was.ty, a.was.ty)], [a.was.notch, a.now.notch, a.over, 0, 0], 'and one who comes this instant');
+  }
   assert.notEqual(long.state.cycle, late.state.cycle, 'two readers, each with a universe of their own');
   assert.ok(a.was !== null && b.was !== null && a.now.notch === b.now.notch && a.was.notch === b.was.notch, `the same two layers (${a.was?.notch} to ${a.now.notch}, ${b.was?.notch} to ${b.now.notch})`);
   assert.equal(a.now.notch, Math.floor(at * 400) + 1, 'the one ahead');
@@ -244,5 +251,32 @@ for (const f of [0.002, 0.02, 0.06, 0.15, 0.235, 0.73, 0.79, 0.88, 0.95, 0.99]) 
   say(`rolled out from inside a galaxy: ${full} cells at the end, at most ${most} more in one picture`);
   assert.ok(full > 2000, `rolled out, they are back (${full})`);
   assert.ok(most < full * 0.25, `and come up a little a picture (at most ${most} of ${full} at once)`);
+}
+
+// 9. Scrubbed and hurried. (Making a layer is two transforms: never both in one picture, but for the very first.)
+{
+  const F = load('cyclical/fft.js');
+  const { fft2 } = F;
+  let turns = 0;
+  F.fft2 = (...a) => { turns += 1; return fft2(...a); };
+  const s = sky(0.6, { x: 0.5, y: 0.25, z: 1 });
+  turns = 0; // (The universe's own ripples are made with them too.)
+  s.draw();
+  assert.equal(turns, 4, 'the first two layers are made at once');
+  let most = 0;
+  const run = (step, n) => { for (let i = 0; i < n; i += 1) { turns = 0; step(i); s.draw(); most = Math.max(most, turns); } };
+  run((i) => s.to(0.6 - i / 400), 120); // the strip dragged back a notch a picture
+  run(() => s.move(17 * 100), 60); // SANDBOX at x100
+  run(() => s.move(17 * 1000), 10); // and x1000
+  assert.ok(most <= 1, `never a whole layer in one picture (${most} of its two transforms)`);
+  s.to(0.4512);
+  run(() => s.move(1), 60);
+  F.fft2 = fft2;
+  const has = L.layerOf(s.state.cycle, s.state.rails);
+  assert.deepEqual([has.was?.notch, has.now.notch], [180, 181], 'let go, it soon has the layers of that moment');
+  // In time ten times as fast, once it has seen how fast, the layers are made far enough ahead to give way smoothly, not step.
+  let steps = 0;
+  for (let i = 0; i < 260; i += 1) { s.move(170).draw(); const at = L.layerOf(s.state.cycle, s.state.rails); if (i > 140 && at.over === 1) steps += 1; }
+  assert.ok(steps < 12, `at x10 one layer gives way to the next (${steps} of 119 pictures stood on one)`);
 }
 console.log('check-omega-darkweb: ok');
