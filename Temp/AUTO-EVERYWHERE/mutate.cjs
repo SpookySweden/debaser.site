@@ -19,7 +19,7 @@ const PLANTS = [
   ['a DETAIL picked is overruled', DIVE, "!AUTO.on || values.detail !== 'auto') resetNear", '!AUTO.on) resetNear'],
   ['the sky is not told', DIVE, 'if (AUTO.on) Object.assign(galaxy.gov, shedNear(NEAR_WATCH));', ''],
   ['a quick machine loses something', NEAR, '{ level: 0, night: 1 }', '{ level: 0, night: 0.5 }'],
-  ['STARFIELDPLUS unwatched', 'starfieldplus/draw-last.ts', 'if (!still && state.features.omega !== true)', 'if (!still && state.features.omega === true)'],
+  ['STARFIELDPLUS unwatched', 'starfieldplus/draw-last.ts', 'if (!still && state.features.omega !== true)', 'if (!still && state.features.omega === null)'],
 ];
 const only = process.argv[2];
 const run = ([name, file, ...swaps]) => new Promise((done) => {
