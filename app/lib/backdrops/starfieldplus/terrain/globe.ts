@@ -2198,7 +2198,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           const gn = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
           // (Under GLINT_NONE it is less than half the least that shows: most of a sea, spared the exponential.)
           const thin = (hx * gx + hy * gy + hz * gz) / gn;
-          if (thin > GLINT_NONE) gl = GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN);
+          if (thin > GLINT_NONE) gl = GLINT_MOST * Math.exp((((hx * gx + hy * gy + hz * gz) / gn) - 1) * GLINT_THIN);
           if (gl < GLINT_LEAST * 0.5) gl = 0;
         }
       } else {
