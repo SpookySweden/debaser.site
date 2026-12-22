@@ -1631,7 +1631,9 @@ function scaleReading(state: OmegaState): Reading {
  * words (`fate.ts` wordsOf, `time-scale.ts` scaleWords).
  */
 function galaxyReadings(state: OmegaState, values: Values): Reading[] {
-  const out: Reading[] = [scaleReading(state), { id: ON_WORLD_READING, label: 'DOWN', value: onWorld(state) ? 1 : 0, most: 1, quiet: true }];
+  const out: Reading[] = [scaleReading(state)];
+  // (Only when there is something to say: in any other way of seeing the readings are what they were.)
+  if (values.layer === 'weight' && onWorld(state)) out.push({ id: ON_WORLD_READING, label: 'DOWN', value: 1, most: 1, quiet: true });
   const phase = state.phase;
   // Which cycle the sky is at now, against the one this galaxy is of: stayed in past the turn, it is the last universe's still.
   const { n, f } = cycleAt(momentOf(state.cosmos), minutesOf(values), state.cosmos.offset);
