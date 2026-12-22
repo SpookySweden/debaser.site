@@ -79,7 +79,7 @@ const MARMALADE = {
 const EDITORIAL = {
   editorialPaper: '#f4eee1', editorialSheet: '#faf6ec', editorialShade: '#e8dfca', editorialRow: '#ede5d3',
   editorialDesk: '#e2d8c2', editorialDeskDot: '#d9cdb3', editorialInk: '#1b1410', editorialQuiet: '#57463a',
-  editorialRed: '#951b14', editorialCoral: '#e57660', editorialBuff: '#ead59f', editorialStraw: '#f3e4ba'
+  editorialRed: '#951b14', editorialCoral: '#d8654f', editorialBuff: '#ead59f', editorialStraw: '#f3e4ba'
 };
 const MARMALADE_THEME = (id) => /^(marmalade|overdrive|tigerbread)-/.test(id) || id === 'clementine' || id === 'signal';
 assert.deepEqual(

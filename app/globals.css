@@ -4285,11 +4285,12 @@ html[data-theme='editorial'] [data-media-density] {
   counter-reset: media-entry;
 }
 
-html[data-theme='editorial'] [data-media-density] li[data-view] {
+/* Only a result that shows its number is counted, so none is ever skipped: a card's words line, or CATALOGUE's one line. */
+html[data-theme='editorial'] [data-media-density] li[data-view]:has([data-card-words], [data-dense-line]) {
   counter-increment: media-entry;
 }
 
-html[data-theme='editorial'] [data-media-density] li[data-view] [data-card-words]::before {
+html[data-theme='editorial'] [data-media-density] li[data-view] :is([data-card-words], [data-dense-line])::before {
   content: 'No. ' counter(media-entry);
   flex-shrink: 0;
   margin-right: --spacing(1.5);
@@ -4302,7 +4303,8 @@ html[data-theme='editorial'] .media-card-key {
   opacity: 1;
 }
 
-/* The volume sliders name Royal Blue in their own style; in print the one accent is the red. */
-html[data-theme='editorial'] input[type='range'] {
+/* The volume sliders name Royal Blue in their own style; in print the one accent is the red. Only those: the others stand on
+   black strips and keep their own pale colour. */
+html[data-theme='editorial'] input[type='range'][style*='accent-color'] {
   accent-color: var(--color-accent) !important;
 }

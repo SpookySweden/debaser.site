@@ -157,7 +157,7 @@ export const DYES = {
   editorialInk: '#1b1410',
   editorialQuiet: '#57463a',
   editorialRed: '#951b14',
-  editorialCoral: '#e57660',
+  editorialCoral: '#d8654f',
   editorialBuff: '#ead59f',
   editorialStraw: '#f3e4ba',
 } as const;
