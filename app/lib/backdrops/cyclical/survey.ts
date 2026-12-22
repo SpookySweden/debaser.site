@@ -1,5 +1,6 @@
 import { dye, mix, pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
+import { seeThrough } from '../seeing/looking';
 import { photographer } from '../starfieldplus/photo';
 import { goOf } from './click-go';
 import { spreadAt } from './cosmology';
@@ -370,17 +371,30 @@ function drawShot(shot: Uint32Array, survey: Survey, pixels: Uint32Array, env: E
 
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const survey = SURVEYS.get(state);
-  if (survey === undefined) return omegaEngine.render(state, values, pixels, palette, env);
-  if (survey.mode === 'on') return drawChart(state, survey, values, pixels, palette, env);
+  if (survey === undefined || ownWeb(state, survey)) return omegaEngine.render(state, values, pixels, palette, env);
+  if (survey.mode === 'out' && survey.shot === null) shoot(state, survey, values, palette, env);
+  // FOUR WAYS OF SEEING: the chart is seen as the web is (`dive.ts` does the same round its own picture).
+  seeThrough(values);
+  try {
+    if (survey.mode === 'on') drawChart(state, survey, values, pixels, palette, env);
+    else drawWay(state, survey, values, pixels, palette, env);
+  } finally {
+    seeThrough(null);
+  }
+}
+
+/** What is on the screen as it is left, once. */
+function shoot(state: OmegaState, survey: Survey, values: Values, palette: Palette, env: EngineEnv): void {
+  survey.shot = new Uint32Array(env.w * env.h);
+  state.cosmos.root = survey.left;
+  omegaEngine.render(state, values, survey.shot, palette, env);
+  state.cosmos.root = survey.own;
+}
+
+/** A picture of the way out, back or there. */
+function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { cosmos } = state;
   const { w, h } = env;
-  if (survey.mode === 'out' && survey.shot === null) {
-    // What is on the screen as it is left, once.
-    survey.shot = new Uint32Array(w * h);
-    cosmos.root = survey.left;
-    omegaEngine.render(state, values, survey.shot, palette, env);
-    cosmos.root = survey.own;
-  }
   const { size, cam } = wayAt(survey, cosmos, env);
   if (size <= 1) {
     if (chart.length !== w * h) chart = new Uint32Array(w * h);
@@ -393,7 +407,6 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     }
     return;
   }
-  if (ownWeb(state, survey)) return omegaEngine.render(state, values, pixels, palette, env);
   cyclicalEngine.render(cosmos, values, pixels, palette, env);
   drawMapMarks(cosmos, pixels, palette, env);
   // (On the way back to the web the web itself comes up; into a galaxy, which stood still, its own picture.)

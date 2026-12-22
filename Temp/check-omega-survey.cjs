@@ -7,7 +7,7 @@
  *  4. the chart does not move while you look, as the universe spreads and draws in;
  *  5. rolling out past the furthest zoom comes here; a roll in leaves it for that place; ESC goes back;
  *  6. reduced motion: one press, one still picture; the page has the key and the engine.
- *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge
+ *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -21,6 +21,7 @@ const PLANTS = {
   touch: [/const own: Root = \{ \.\.\.newRoot\(\)/, 'const own: Root = Object.assign(left, newRoot()) && { ...newRoot()'],
   spread: [/const z = 1 \/ spreadNow\(cosmos\);/, 'const z = 1;'],
   round: [/const from = fold\(y - y0, bh\) \* bw;/, 'const from = Math.min(bh - 1, Math.max(0, y - y0)) * bw;'],
+  seen: [/  seeThrough\(values\);\n  try/, '  try'],
   edge: [/x: HOME_CAM\.x \+ 1e-9/, 'x: HOME_CAM.x'],
 };
 /** `--only galaxy`: one part of it (each stands by itself). */
@@ -287,6 +288,17 @@ part('rolls', () => {
 });
 
 /* ---------------------------------------------------------------- 6. reduced motion, and the page */
+part('seen', () => {
+  // FOUR WAYS OF SEEING: the chart in HEAT is another picture than plain, and nothing is left seen through it after.
+  const { SEEING } = e.lib('seeing/layers.ts');
+  const run = sky(0.5);
+  run.survey();
+  const plain = run.draw();
+  const heat = new Uint32Array(plain.length);
+  V.surveyEngine.render(run.state, { ...values, layer: 'heat' }, heat, palette, run.env);
+  ok(same(plain, heat) > plain.length / 50, `the chart is seen through the layer chosen (${same(plain, heat)} cells differ)`);
+  ok(SEEING.layer === 'off', 'and the next picture through none');
+});
 part('calm', () => {
   const run = sky(0.5, 240, 129, true);
   const before = run.draw();

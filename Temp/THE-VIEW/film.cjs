@@ -297,10 +297,10 @@ function openingInside() {
 }
 
 /* ---------------------------------------------------------------- the soup */
-/** The clip's moments: 2:24 to 5:42 of an hour's cycle. */
-const soupAt = (t) => 0.04 + (t / 16) * 0.055;
+/** The clip's moments: 2:42 to 5:42 of an hour's cycle. */
+const soupAt = (t) => 0.045 + (t / 16) * 0.05;
 /** Where the soup's glow comes up, is whole, and clears (4:48). */
-const SOUP = { from: 0.042, whole: 0.055, clears: 0.08, gone: 0.0835 };
+const SOUP = { from: 0.05, whole: 0.059, clears: 0.08, gone: 0.083 };
 const soupToday = () => openingSky();
 function soup() {
   // (The colours give way to it: gone by about its own beginning, where today they last until 4:48.)
@@ -332,7 +332,7 @@ function soup() {
     return mix(STOPS[k][1], STOPS[k + 1][1], clamp((u - STOPS[k][0]) / (STOPS[k + 1][0] - STOPS[k][0])));
   };
   return (f, t) => {
-    Object.assign(D.OPENING, { full: 0.038, gone: 0.056 });
+    Object.assign(D.OPENING, { full: 0.044, gone: 0.06 });
     const there = inside(f, t);
     Object.assign(D.OPENING, { full: had.full, gone: had.gone });
     const come = ease((f - SOUP.from) / (SOUP.whole - SOUP.from));
