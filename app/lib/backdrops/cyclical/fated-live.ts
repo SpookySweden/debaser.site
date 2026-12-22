@@ -30,7 +30,9 @@ import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLiv
  * (`inFrameDrawn`: with the gear on, its system STARS times as far, its worlds at their true distances); `moon` a moon of world `p`'s, from its
  * world's place (both as they are): a moon goes out from its world by the moons' ruler, not the sun's; `geared` says the gear is on.
  */
-export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number; frame?: (p: Vec, k: number) => void; moon?: (world: Vec, moon: Vec, k: number, p: number) => void; geared?: () => boolean };
+export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number; frame?: (p: Vec, k: number) => void; moon?: (world: Vec, moon: Vec, k: number, p: number) => void; geared?: () => boolean; /** Whether system `k`'s sun went out with the galaxy's age (nobody's hand). */ aged?: (k: number) => boolean };
+/** Nobody has touched system `k`: its sun as it was, or gone out of old age (who came later finds it out too, and has stopped nothing). */
+const untouched = (sky: FatedSky, k: number): boolean => sky.sb.how[k] === WHOLE || sky.aged?.(k) === true;
 
 /** A comet is a body for this long before its moment (real seconds). */
 export const COMET_S = 40;
@@ -162,7 +164,7 @@ export function fatedStep(live: FatedLive, sky: FatedSky, s: number, minutes: nu
   // The lasting ones: whose they are when their sinking begins, and their moment met.
   for (const e of live.events) {
     if (e.kind === 'comet' || e.kind === 'spike') continue;
-    const whole = sb.how[e.system] === WHOLE;
+    const whole = untouched(sky, e.system);
     const from = e.at - sinkShare(e, minutes);
     if (s >= from && !live.yours.has(e.id)) live.yours.set(e.id, Number.isNaN(last) || last < from ? !whole : false);
     if (s < e.at || live.met.has(e.id)) continue;
@@ -552,7 +554,7 @@ function touched(sky: FatedSky, g: Guided): boolean {
   if (sb.grab !== null && (sb.grab.body === b || (sb.grab.what === 'system' && sb.grab.index === g.event.system))) return true;
   if (sb.well !== null && Math.hypot(sb.well.x - b.x, sb.well.y - b.y, sb.well.z - b.z) < WELL_REACH) return true;
   const k = g.event.system;
-  if (sb.how[k] !== WHOLE || Math.hypot(sb.off[k * 3] - g.off[0], sb.off[k * 3 + 1] - g.off[1], sb.off[k * 3 + 2] - g.off[2]) > MOVED) return true;
+  if (!untouched(sky, k) || Math.hypot(sb.off[k * 3] - g.off[0], sb.off[k * 3 + 1] - g.off[1], sb.off[k * 3 + 2] - g.off[2]) > MOVED) return true;
   return Math.hypot(b.vx - g.v[0], b.vy - g.v[1], b.vz - g.v[2]) > PUSHED;
 }
 

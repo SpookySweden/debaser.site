@@ -138,16 +138,19 @@ console.log(`In a vault: ${vault.wild} of ${vault.told} RAINBOW (one in ${(vault
   assert.ok(rails.f >= D.OPENING.gone, `the old holes have dissolved at this moment (${rails.f})`);
   const reach = D.vaultRing(1) / Math.max(640 / R.W, 360 / R.H);
   const short = (d, span) => d - span * Math.round(d / span);
-  const sealed = D.vaultsOf(cycle).filter((v) => !(v.wakes >= 0 && rails.holeMass[v.wakes] > 0)).map((v) => D.vaultAt(v, cycle, rails));
-  const gap = (dot) => Math.min(...sealed.map((a) => Math.hypot(short(rails.matterX[dot] - a.x, R.W), short(rails.matterY[dot] - a.y, R.H))));
   const inside = [];
   const outside = [];
-  // (ONE LIFE, 2026-12-22: a galaxy is a vault's by where it first lit and stays so, whoever comes when; so the ones lighting about now, by where they are now.)
-  for (let dot = 0; dot < cycle.matter.n; dot += 1) {
-    if (rails.matterIn[dot] === 1 || Math.abs(cycle.ignite[dot] - rails.t) > 0.006) continue;
-    const g = gap(dot);
-    if (g < reach * 0.8) inside.push(dot);
-    else if (g > reach * 3) outside.push(dot);
+  // (ONE LIFE, 2026-12-22: a galaxy is a vault's by where it first lit and stays so, whoever comes when; so each by where it is at the moment it lights.)
+  let sealed = [];
+  for (let f = 0.252; f < 0.45; f += 0.004) {
+    const then = R.stateAt(cycle, f);
+    sealed = D.vaultsOf(cycle).filter((v) => !(v.wakes >= 0 && then.holeMass[v.wakes] > 0)).map((v) => D.vaultAt(v, cycle, then));
+    for (let dot = 0; dot < cycle.matter.n; dot += 1) {
+      if (rails.matterIn[dot] === 1 || Math.abs(cycle.ignite[dot] - then.t) > 0.002) continue;
+      const g = Math.min(...sealed.map((a) => Math.hypot(short(then.matterX[dot] - a.x, R.W), short(then.matterY[dot] - a.y, R.H))));
+      if (g < reach * 0.6) inside.push(dot);
+      else if (g > reach * 3) outside.push(dot);
+    }
   }
   assert.ok(sealed.length > 5 && inside.length >= 4, `galaxies lie inside the sealed vaults (${inside.length} in ${sealed.length} vaults)`);
   for (const dot of inside) assert.ok(O.dotInVault(omega.cosmos, dot), `dot ${dot}, inside a vault's ring, is in a vault`);

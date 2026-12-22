@@ -5,6 +5,7 @@
  *   2. TWO VISITORS: somebody who came at minute 20 and stayed and somebody who comes at minute 40, at any DETAIL, have the same suns, dead
  *      ones, holes, light and gas round them at minute 40, and the same crashes to come; and it did age while the first one stayed;
  *   3. THINGS HAPPEN ALL ITS LIFE: its crashes go on past its first burn time, until its hole takes it;
+ *      and one due at a sun that has died of age meanwhile is not put down as stopped by whoever was there;
  *   4. THE LAST BLUE ONES burn as bright at every DETAIL.
  * STARFIELDPLUS knows none of this: `Temp/SPLIT-OMEGA/same-sky.cjs` holds it cell for cell.
  *   node Temp/check-omega-one-life.cjs [--plants]
@@ -23,6 +24,7 @@ const PLANTS = {
   'steps counted from when you came': ['cyclical/dive.ts', '  if (phase.age !== age || phase.place.stage !== before) {', '  if (phase.age === undefined || age === undefined || Math.abs(age - phase.age) >= 0.02 || phase.place.stage !== before) {'],
   'vaults read as you arrive': ['cyclical/dive.ts', '  return matterInVault(cosmos.cycle, patchIndexOf(', '  return cosmos.rails.f < 0.5 && matterInVault(cosmos.cycle, patchIndexOf('],
   'crashes for its first burn time only': ['cyclical/fated.ts', 'const end = Math.min(1, Number.isNaN(', 'const end = Math.min(1, ignite + fate.tau, Number.isNaN('],
+  'a sun dead of age: you stopped its crash': ['cyclical/fated-hookup.ts', 'aged: (k) => galaxy.agedDwarf[k] === 1,', ''],
   'a burst is as bright as the dots there are': ['cyclical/last-blue.ts', 'Math.max(gasOf(m.i, m.start), gasOf(m.j, m.start))', 'Math.max(pair[0] === undefined ? 0 : gasOf(m.i, m.start), pair[1] === undefined ? 0 : gasOf(m.j, m.start))'],
 };
 const names = Object.keys(PLANTS);
@@ -104,6 +106,7 @@ function round(state) {
     rainbow: g.systems.map((s) => (MIX.wildAt(g, s) ? 1 : 0)).join(''),
     holes: g.holes.map((o) => `${o.x} ${o.y} ${o.z} ${o.r}`).join('\n'),
     laid: JSON.stringify(Object.fromEntries(Object.entries(lay).filter(([key]) => key !== 'detail').sort())),
+    stopped: [...FATED.FATED_OF.get(g).stopped.keys()].join(),
     crashes: FATED.FATED_OF.get(g).all.map((e) => `${e.id} ${e.kind} ${e.at} ${e.system}:${e.planet}:${e.moon}`).join('\n'),
   };
 }
@@ -146,6 +149,12 @@ function visitor(p, detail, from, to) {
     const stayed = visitor(p, 'high', 20, 40);
     ok(stayed.seen.age > stayed.came.age + 0.1 && stayed.seen.dead !== stayed.came.dead && stayed.seen.laid !== stayed.came.laid, `${who}: it aged round the one who stayed, ${stayed.came.age.toFixed(2)} to ${stayed.seen.age.toFixed(2)}, ${stayed.came.dead.split(String(DWARF)).length - 1} dead suns to ${stayed.seen.dead.split(String(DWARF)).length - 1}`);
     ok(stayed.seen.suns === stayed.came.suns && stayed.seen.rainbow === stayed.came.rainbow, `${who}: its suns kept their places and their own colours`);
+    // (In the middle of its life too, where its age moves with every look.)
+    const midway = visitor(p, 'high', 20, 24.3);
+    for (const [when, other] of Object.entries({ 'came at 24.3, LOW': visitor(p, 'low', 24.3, 24.3), 'came at 22.1 and stayed, MEDIUM': visitor(p, 'medium', 22.1, 24.3) })) {
+      for (const key of Object.keys(midway.seen)) ok(other.seen[key] === midway.seen[key], `${who} at minute 24.3 (age ${midway.seen.age}): "${key}" the same for the one who came at 20 at HIGH and the one who ${when} (${String(midway.seen[key]).slice(0, 60)} / ${String(other.seen[key]).slice(0, 60)})`);
+    }
+    ok(midway.seen.age < stayed.seen.age, `${who}: at 24.3 it had still to age (${midway.seen.age.toFixed(3)})`);
     const others = { 'came at 40, HIGH': visitor(p, 'high', 40, 40), 'came at 40, LOW': visitor(p, 'low', 40, 40), 'came at 31.3 and stayed, MEDIUM': visitor(p, 'medium', 31.3, 40), 'came at 20 and stayed, LOW': visitor(p, 'low', 20, 40) };
     for (const [when, other] of Object.entries(others)) {
       for (const key of Object.keys(stayed.seen)) ok(other.seen[key] === stayed.seen[key], `${who} at minute 40: "${key}" the same for the one who came at 20 at HIGH and the one who ${when} (${String(stayed.seen[key]).slice(0, 60)} / ${String(other.seen[key]).slice(0, 60)})`);
@@ -171,6 +180,29 @@ function visitor(p, detail, from, to) {
     }
   }
   ok(galaxies === 12 && late > all * 0.5 && outside === 0, `crashes go on all a galaxy's life: ${all} in ${galaxies} spirals, ${late} of them after its first burn time, ${outside} before its first light or once it is taken`);
+}
+
+/* 3b. A sun dies of age while somebody is there, and a ring or a fall comes due in its system: nobody stopped it. */
+{
+  const { fatedOf } = at('cyclical/fated');
+  const { ageDraw, AGE_DWARFS } = at('starfieldplus/new-stars');
+  const { RED_AGE } = at('cyclical/phase-layer');
+  const ageAt = (fate, f) => { const { stage, age } = F.stageOf(fate, f); return stage === 'swallowed' ? 1 : age * RED_AGE; };
+  let found = null;
+  for (let p = 0, tried = 0; p < high.matter.n && found === null && tried < 60; p += 1) {
+    if (P.placesOf(high).kind[p] !== 1 || P.placesOf(high).home[p] === 1 || !(high.swallow[p] > high.ignite[p] + 0.3)) continue;
+    tried += 1;
+    const seed = GAL.galaxySeed(0, N, high.matter, p);
+    GAL.rememberGalaxy(seed, GAL.specOfDot(high, high.matter, p, seed));
+    const fate = { ignite: high.ignite[p], tau: high.tau[p], swallow: high.swallow[p] };
+    const e = fatedOf(seed, N, 'spiral', GAL.enterGalaxy(seed).systems, fate).find((x) => (x.kind === 'ring' || x.kind === 'fall') && x.at > fate.ignite + 0.06 && x.at < fate.swallow - 0.02 && ageDraw(x.system) < ageAt(fate, x.at) * AGE_DWARFS * 0.95 && ageDraw(x.system) > ageAt(fate, fate.ignite + 0.01) * AGE_DWARFS);
+    if (e !== undefined) found = { p, e, fate };
+  }
+  ok(found !== null, 'a ring or a fall due at a sun that dies of age before it');
+  const { p, e, fate } = found;
+  const stayed = visitor(p, 'high', (fate.ignite + 0.01) * 60, (e.at + 0.01) * 60);
+  ok(stayed.came.dead[e.system] !== String(DWARF) && stayed.seen.dead[e.system] === String(DWARF), `its sun went out while they were there (system ${e.system}, a ${e.kind} at minute ${(e.at * 60).toFixed(1)})`);
+  ok(stayed.seen.stopped === '', `and nothing is put down as stopped by them (${stayed.seen.stopped})`);
 }
 
 /* 4. The last blue ones, as bright at every DETAIL. */

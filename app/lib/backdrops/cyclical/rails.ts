@@ -86,7 +86,7 @@ export const BUMP = { height: 2.4, width: 0.018 };
 /** How much small-scale ripple a wide PBH SPREAD adds. */
 const SPREAD_NOISE = 0.45;
 /** Matter follows the goo this far behind (a share of the cycle). */
-const LAG = 0.015;
+export const LAG = 0.015;
 /** How long a dot takes to fall into its black hole (a share of the cycle). */
 export const FALL = 0.012;
 /** Everything that is swallowed is inside by here, just before POINT B. */

@@ -36,6 +36,7 @@ export function fatedSky(galaxy: StarState): FatedSky {
       // (SECTION 24: through the gear too, where the picture draws the world: `inFrameDrawn`.)
       frame: (p, k) => { inFrameDrawn(galaxy, p.x, p.y, p.z, k, p); },
       moon: (world, moon, k, p) => { moonDrawn(galaxy, world, moon, k, p, moon); },
+      aged: (k) => galaxy.agedDwarf[k] === 1,
       geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,
     };
     SKIES.set(galaxy, sky);

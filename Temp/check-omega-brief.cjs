@@ -240,7 +240,7 @@ ok(lumpsChecked > 0, `6: every spike's moons: ten or more for the aimed one, onl
     const fate = { ignite: random() * 1.2 - 0.3, tau: 0.05 + random() * 1.5, swallow: random() < 0.4 ? random() * 1.2 : Infinity };
     const list = brief(F.fatedOf(6000 + g, 3, 'spiral', systemsOf(g, 'spiral'), fate));
     const from = Math.max(0, fate.ignite);
-    const to = Math.min(1, fate.ignite + fate.tau, fate.swallow);
+    const to = Math.min(1, fate.swallow);
     for (const e of list) assert.ok(e.at >= from && e.at <= to, `4: a ${e.kind} at ${e.at.toFixed(3)} inside the lit life ${from.toFixed(3)} .. ${to.toFixed(3)}`);
     seen += list.length;
   }

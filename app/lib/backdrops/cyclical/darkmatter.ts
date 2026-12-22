@@ -1,6 +1,6 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
-import { advance, H, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
+import { advance, H, LAG, newState, oldHolesOf, patchRailsOf, W, webPlaceAt, type Cycle, type HolePlaces, type RailState } from './rails';
 import { SEEING } from '../seeing/layers';
 
 /**
@@ -304,7 +304,7 @@ export function matterInVault(cycle: Cycle & HolePlaces, patch: number): boolean
   const lit = lives.ignite[patch];
   if (DARK.look !== 'unseen' || !(lit < Infinity)) return false;
   const reach = vaultRing(1) / Math.max(VAULT_SCREEN.w / W, VAULT_SCREEN.h / H);
-  const { x, y } = webPlaceAt(cycle, lives.qx[patch], lives.qy[patch], lit);
+  const { x, y } = webPlaceAt(cycle, lives.qx[patch], lives.qy[patch], lit - LAG);
   for (const v of vaultsOf(cycle)) {
     if (v.wakes >= 0 && cycle.holes[v.wakes].born <= lit) continue;
     const at = webPlaceAt(cycle, v.qx, v.qy, lit);
