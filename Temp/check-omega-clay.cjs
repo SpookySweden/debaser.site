@@ -237,7 +237,14 @@ if (wants(6)) {
 
 // 7. Where it isn't.
 if (wants(7)) {
-  sky(0.15, { x: 0.42, y: 0.24, z: 40 }).draw();
+  // Over its thickest knot, so that there would be some if it went on.
+  const s = sky(0.15, wide(0.15)).draw();
+  const { tall, top } = L.layerOf(s.state.cycle, s.state.rails).now;
+  const knot = tall.indexOf(top);
+  const over = { x: ((knot % R.GW) + 0.5) / R.GW, y: ((Math.floor(knot / R.GW) + 0.5) / R.GH) * R.H };
+  s.look({ ...over, z: 10 }).draw();
+  assert.ok(drew.lit > w * h * 0.1, `there is a knot there (${drew.lit} cells)`);
+  sky(0.15, { ...over, z: 40 }).draw();
   assert.equal(drew.lit, 0, 'none deep in, where a galaxy has a sky of its own');
   sky(0.15, wide(0.15)).draw(false);
   assert.equal(drew.lit, 0, 'none with its switch off');
@@ -256,6 +263,7 @@ if (wants(8)) {
   const { fft2 } = F;
   let turns = 0;
   F.fft2 = (...a) => { turns += 1; return fft2(...a); };
+  SIGNS.bent = true; // (Only with it on are they made; the clay's shape is made in the same slices.)
   const s = sky(0.6, { x: 0.5, y: 0.25, z: 1 });
   // (It has been in the clay's minutes, so that its layers are its own from then on, and out again.)
   s.to(0.15).draw().to(0.6).draw();
@@ -264,6 +272,8 @@ if (wants(8)) {
   const lits = [];
   for (let i = 0; i < 140; i += 1) { turns = 0; s.move(17).draw(); most = Math.max(most, turns); lits.push(drew.lit); }
   F.fft2 = fft2;
+  assert.ok(most > 0, 'they were counted');
+  SIGNS.bent = false;
   assert.ok(most <= 1, `never a whole layer in one picture (${most} of its two transforms)`);
   const full = lits[lits.length - 1];
   assert.ok(full > 5000, `after a jump it comes (${full} cells)`);
