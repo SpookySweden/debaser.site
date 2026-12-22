@@ -6,6 +6,7 @@
  *   3. a SITE card is as tall and as wide as a MEDIA card; www and SITE stand where the picture would; markup shows as words; no queue key
  *   4. no page found is fetched until one is opened; OPEN IN BROWSER goes to BROWSER in the same tab with that address
  *   5. the address says web=1, coming back asks nothing again, the chip and RESET FILTERS switch it off, and off it asks nothing
+ *   7. an address that was refused stays refused: the box cleared, MEDIA left and come back to, its words never go out
  *   6. a filter no web page can answer asks nothing and says so; every view, both themes and 390 wide hold together
  */
 const { mkdirSync } = require('node:fs');
@@ -26,8 +27,9 @@ const say = (where) => (ok, what) => {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${where}: ${what}`);
 };
 
+// The second one's address is longer than the 300 characters the history keeps.
 const SITES = Array.from({ length: 14 }, (_, n) => ({
-  address: n === 0 ? 'https://synth.museum/moog?a=1' : `https://site${n}.org/page`,
+  address: n === 0 ? 'https://synth.museum/moog?a=1' : n === 1 ? `https://site1.org/page?${'long'.repeat(100)}` : `https://site${n}.org/page`,
   site: n === 0 ? 'synth.museum' : `site${n}.org`,
   title: n === 0 ? 'The Moog <img src=x onerror="window.stolen=1">, a history' : n === 1 ? 'A very long title about modular synthesisers and the people who built them in their garages, with much more to say than two lines hold' : `Synth page ${n}`,
   says: n === 2 ? '' : 'What the page says about itself, in a sentence or two, as the web search gave it.',
@@ -172,6 +174,16 @@ const PARTS = {
     await lane(page, 'found');
     const gone = await page.waitForFunction(() => !document.querySelector('[data-web-lane="found"]').textContent.includes('synth.museum'), null, { timeout: 8000 }).then(() => true, () => false);
     check(gone, 'NOT FOR ME is remembered: the page stays away after a reload');
+    // The same for an address longer than the history keeps (it is first now).
+    await page.locator('[data-web-lane] [data-card-dots]').first().click();
+    await page.locator('[data-web-lane] [data-row-more] [data-feedback-key] button').first().click();
+    await page.locator('[data-feedback-menu] >> text=NOT FOR ME').click();
+    await page.waitForFunction(() => !document.querySelector('[data-web-lane]').textContent.includes('site1.org'));
+    await page.waitForTimeout(300);
+    await page.reload();
+    await lane(page, 'found');
+    const longGone = await page.waitForFunction(() => { const row = document.querySelector('[data-web-lane="found"]').textContent; return row.includes('site2.org') && !row.includes('site1.org'); }, null, { timeout: 8000 }).then(() => true, () => false);
+    check(longGone, 'NOT FOR ME is remembered for an address over 300 characters too');
     log.web.length = 1;
     await page.locator('[data-chip="web"]').click();
     await page.waitForSelector('[data-web-lane]', { state: 'detached' });
@@ -200,6 +212,12 @@ const PARTS = {
     await page.waitForFunction(() => document.querySelector('[data-web-line]')?.textContent.includes('WHAT KIND'));
     await page.waitForTimeout(400);
     check(log.web.length === asked && (await page.locator('[data-web-line]').innerText()).includes('WHAT KIND'), 'a filter no web page can answer: not asked, and it says so');
+    await page.fill('#web-search', 'moog dur:short');
+    await page.keyboard.press('Enter');
+    const byLength = await page.waitForFunction(() => document.querySelector('[data-web-line]')?.textContent.includes('LENGTH'), null, { timeout: 8000 }).then(() => true, () => false);
+    await page.waitForTimeout(400);
+    check(byLength && log.web.length === asked, `under a LENGTH filter the web is not asked, and it says so (${log.web.length - asked})`);
+    log.web.length = asked;
     await page.locator('[data-chips-clear]').click();
     await page.waitForSelector('[data-web-line]', { state: 'detached' });
     await page.waitForTimeout(400);
@@ -209,6 +227,45 @@ const PARTS = {
     await page.locator('[data-reset-filters]').click();
     await page.waitForSelector('[data-web-lane]', { state: 'detached' });
     check((await page.locator('[data-web-key]').getAttribute('aria-pressed')) === 'false', 'RESET FILTERS takes it off too');
+    await context.close();
+  },
+  async back(browser) {
+    const check = say('coming back');
+    const { context, page, log } = await open(browser);
+    const go = async (path) => {
+      await page.evaluate((href) => document.querySelector(`a[href="${href}"]`).click(), path);
+      await page.waitForURL((url) => url.pathname === path, { timeout: 90_000 });
+    };
+    await page.goto(`${BASE}/media?web=1`);
+    await page.waitForSelector('[data-web-line]');
+    for (const typed of ['site.net/reset?token=abc', 'reset?token=abc123']) {
+      await page.fill('#web-search', typed);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.querySelector('[data-web-line]')?.textContent.includes('NOT AN ADDRESS'), null, { timeout: 15_000 }).catch(() => {});
+      await settled(page);
+      await page.waitForTimeout(400);
+      check(log.web.length === 0, `${typed}: searched, the web is not asked (${log.web.map((each) => each.body)})`);
+      await page.fill('#web-search', '');
+      await go('/forum');
+      await page.waitForTimeout(400);
+      await go('/media');
+      await page.waitForSelector('[data-web-key][aria-pressed="true"]');
+      await page.waitForTimeout(1200);
+      const box = await page.inputValue('#web-search');
+      const kept = (await mediaTops(page)).length > 0;
+      check(box === '' && kept, `${typed}: come back to, the box is empty and the search is still on the screen`);
+      check(log.web.length === 0, `${typed}: cleared, left and come back to, still not asked (${log.web.map((each) => each.body)})`);
+      await page.locator('[data-web-key]').click();
+      await page.locator('[data-web-key]').click();
+      await page.waitForTimeout(600);
+      check(log.web.length === 0, `${typed}: WEB pressed off and on, still not asked (${log.web.length})`);
+      log.web.length = 0;
+    }
+    // The other way round: words searched still go out once the box has been cleared.
+    await page.fill('#web-search', 'who made the moog?');
+    await page.keyboard.press('Enter');
+    await lane(page, 'found');
+    check(log.web.length === 1 && log.web[0].body === '{"q":"who made the moog"}', `a question is asked (${log.web[0]?.body})`);
     await context.close();
   },
   async outcomes(browser) {
