@@ -15,7 +15,7 @@ let inside = 0;
 const draw = Dr.drawSparkle;
 Dr.drawSparkle = (f) => { const t = performance.now(); draw(f); inside += performance.now() - t; };
 console.log(`${os.hostname()}, ${os.cpus()[0].model.trim()}, node ${process.version}`);
-for (const [name, view, zoom, pitch] of [['the whole galaxy', 'whole', 480, -0.95], ['half of it', 'whole', 200, -0.95], ['among its suns', 'within', 12, -0.5]]) {
+for (const [name, view, zoom, pitch] of [['the whole galaxy', 'whole', 0.72, -0.95], ['half of it', 'whole', 0.55, -0.95], ['among its suns', 'within', 0.2, -0.5]]) {
   const v = enter(K, { dot, at: 18.6, w: 480, h: 270, view, zoom, pitch, fps: 60 });
   const [on, off, own] = [[], [], []];
   let points = 0;
@@ -34,7 +34,7 @@ for (const [name, view, zoom, pitch] of [['the whole galaxy', 'whole', 480, -0.9
 }
 // Making it, once a galaxy (spread over steps, so no picture waits).
 Sp.SPARKLE.on = true;
-const { g, state } = enter(K, { dot, at: 18.6, w: 60, h: 40, zoom: 480 });
+const { g, state } = enter(K, { dot, at: 18.6, w: 60, h: 40, zoom: 0.5 });
 const { making } = K.at('cyclical/sparkle-hookup');
 const { fateOf } = K.at('cyclical/fate');
 const [made, longest] = [[], []];

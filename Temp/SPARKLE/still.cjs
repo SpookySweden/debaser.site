@@ -1,7 +1,7 @@
 /* node Temp/SPARKLE/still.cjs <file.png> <view> <zoom> <minutes,>: a look: without the sparkle and with it, side by side, a row a minute. */
 const sharp = require('sharp');
 const { load } = require('./kit.cjs'), { galaxy, enter, crop, rgb } = require('./sky.cjs');
-const [file, view = 'whole', zoom = '400', minutes = '19', pitch = '-0.95', on = '30'] = process.argv.slice(2);
+const [file, view = 'whole', zoom = '0.7', minutes = '19', pitch = '-0.95', on = '30'] = process.argv.slice(2);
 (async () => {
   const root = process.env.TREE || undefined;
   const trees = [load(root, 'off', ['cyclical/sparkle.ts', 'on: true', 'on: false']), load(root)];

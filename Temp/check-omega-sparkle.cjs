@@ -209,7 +209,7 @@ if (on('6')) {
 if (on('7')) {
   const { galaxy, enter } = require('./SPARKLE/sky.cjs');
   const [w, h] = [200, 160];
-  const see = (Kit, dot) => { const v = enter(Kit, { dot, at: 19, w, h, zoom: 420, warm: 6 }); let p; for (let k = 0; k < 4; k += 1) p = v.frame(); return { p: Uint32Array.from(p), v }; };
+  const see = (Kit, dot) => { const v = enter(Kit, { dot, at: 19, w, h, zoom: 0.7, warm: 6 }); let p; for (let k = 0; k < 4; k += 1) p = v.frame(); return { p: Uint32Array.from(p), v }; };
   const { dot } = galaxy(K);
   const lights = see(K, dot);
   const lit = K.at('starfieldplus/draw-sparkle').sparkleSeen.points;

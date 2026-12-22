@@ -7,7 +7,7 @@ function galaxy(K, nth = 0) {
   const dot = fit[Math.min(fit.length - 1, nth)];
   return { dot, fit: fit.length, ignite: cycle.ignite[dot] * 60, tau: cycle.tau[dot] * 60, swallow: cycle.swallow[dot] * 60 };
 }
-/** `view`: 'whole' (from above, all of it) or 'within'. `at`: the minute (of 60) the first picture is of. `w`, `h`: cells. `cycle`: how long the cycle is, in minutes. */
+/** `view`: 'whole' (from above, all of it) or 'within'. `at`: the minute (of 60) the first picture is of. `w`, `h`: cells. `zoom`: how far out the camera stands, 0 (by the sun followed) to 1 (the web's edge). `cycle`: how long the cycle is, in minutes. */
 function enter(K, { dot, at, w, h, view = 'whole', zoom, pitch = -0.95, cycle = 10, set = {}, warm = 30, fps = 30 }) {
   const { S, C, D, palette, ground } = K;
   const { OMEGA_DEFAULT } = K.at('cyclical/looks');
@@ -32,12 +32,17 @@ function enter(K, { dot, at, w, h, view = 'whole', zoom, pitch = -0.95, cycle = 
   // (The same sun followed at every age, so the pictures lie on each other.)
   St.goTo(g, mid, D.galaxyValues(state, values));
   go(view === 'within' ? 1200 : 700);
+  const { starsOf } = K.at('starfieldplus/whereabouts');
   const hold = () => {
     const s = g.systems[g.visit.system];
-    Object.assign(g.visit, { zoom, yaw: Math.atan2(-s.x, -s.z), pitch });
+    const stars = starsOf(g);
+    const near = St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, D.galaxyValues(state, values)) / stars / St.ZOOM_SYSTEM) ** zoom * stars;
+    Object.assign(g.visit, { zoom: near, shown: near, yaw: Math.atan2(-s.x, -s.z), pitch });
   };
+  for (let k = 0; k < 40; k += 1) { hold(); go(2); }
   hold();
-  go(400);
+  go(120);
+  if (g.visit.arrive < 1 || Math.abs(g.outer.p - zoom) > 0.02) throw new Error(`the camera is not there yet: arrived ${g.visit.arrive}, ${g.outer.p} of the way out, not ${zoom}`);
   const draw = () => { pixels.fill(0); D.omegaEngine.render(state, values, pixels, palette, env); };
   for (let k = 0; k < warm; k += 1) { hold(); go(1); draw(); }
   now = begin;
