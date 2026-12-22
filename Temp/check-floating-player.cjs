@@ -344,7 +344,10 @@ ok(/words: 'WATCH IN ROOM'/.test(roomKey) && /'ADD TO ROOM'/.test(roomKey), 'one
 // Updated on purpose 2026-11-16 (ROOMFIX item 8): the floating player lost its room key (GO LIVE); the rows keep theirs.
 for (const path of ['app/components/WebSiteFiles.tsx', 'app/components/MediaCatalogue.tsx']) ok(/<WatchInRoomKey\b/.test(read(path)), `${path}: has the key`);
 ok(!/<WatchInRoomKey\b/.test(read('app/components/FloatingPlayer.tsx')), 'the floating picture has no room key: GO LIVE came off it');
-ok(/useQueueHalf\(\{ bar: barItem, room: roomSource,/.test(read('app/components/media-card/use-media-row.tsx')) && /useRoomKey\(\{ source: room,/.test(read('app/components/QueueHalf.tsx')), 'app/components/WebStream.tsx: has the key, as the second half of PLAY');
+// Updated on purpose 2026-12-22: PERSONAL SCREEN (86896327) gave the key `ownOnly` (your own queue, no room), off unless asked;
+// the row does not ask. The row itself has been in media-card/use-media-row.tsx since 46d229f9.
+const queueHalfKey = read('app/components/QueueHalf.tsx');
+ok(/useQueueHalf\(\{ bar: barItem, room: roomSource, playId, title: item\.title, onPress: opened \}\)/.test(read('app/components/media-card/use-media-row.tsx')) && /ownOnly = false,/.test(queueHalfKey) && /useRoomKey\(\{ source: ownOnly \? undefined : room,/.test(queueHalfKey), 'app/components/media-card/use-media-row.tsx: has the key, as the second half of PLAY');
 // Updated on purpose 2026-11-08: since 644b121 (Luke, 2026-11-07: "pick a server... watch in the room") a media server's title plays in
 // a room, so its row has the key, with what its pickers chose (server-picks.ts `roomAddFor`). This line had failed since then.
 ok(/<WatchInRoomKey\b/.test(read('app/components/WebMediaRow.tsx')) && /roomAddFor\(server, media, item\.title, pick\)/.test(read('app/components/WebMediaRow.tsx')), 'a media server\'s title has the key, for the pick on the chosen server');
@@ -366,7 +369,8 @@ same(store.floatingClock(), null, 'a player that has said nothing has no clock: 
 let ticks = 0;
 const stopTicks = store.subscribeToFloatingClock(() => (ticks += 1));
 store.noteClock(playC, { seconds: 1, duration: 60, paused: false, volume: 0.8, muted: false });
-same(store.floatingClock(), { play: playC, seconds: 1, duration: 60, paused: false, volume: 0.8, muted: false }, 'what the player said');
+// Updated on purpose 2026-12-22: PERSONAL SCREEN's speed key (2026-12-21) gave the clock a `rate`; a player that hasn't said one reads null.
+same(store.floatingClock(), { play: playC, seconds: 1, duration: 60, paused: false, volume: 0.8, muted: false, rate: null }, 'what the player said');
 same(ticks, 1, 'and whoever draws keys for it is told');
 store.noteClock(playC, { seconds: 1.1 });
 same(ticks, 1, 'a tenth of a second is not news: four a second at most');

@@ -6,7 +6,7 @@
  *      change only at f 0.08, 0.58, just past 0.62, 0.85, 0.92 (swept over 0..1 in steps of 0.0005, every change listed);
  *   4. no NaN or Infinity anywhere in 0..1 (ends, and odd inputs NaN, +-Infinity, out of range, are harmless), in the line too;
  *   5. width monotone up to f 0.6 and down after it (in LY, over the sweep);
- *   6. the line carries the word and the number, never "NaN"/"undefined"; the input is not touched; no clock and no random.
+ *   6. the line carries the word and the number where there is a size to give (`measuresAt`: from f 0.02 to 0.92) and is `WIDTH —` elsewhere, never "NaN"/"undefined"; the input is not touched; no clock and no random.
  * WIDTHWORDS_SRC names another source to test (Temp/cyclical/mutate-width-words.cjs's plants).
  * Modules are transpiled in memory. Run: node Temp/check-cyclical-width-words.cjs
  */
@@ -66,7 +66,7 @@ for (let k = 0; k <= N; k += 1) {
   const word = W.widthWord(f);
   assert.ok(typeof word === 'string' && word.length > 0, `a word at f ${f}`);
   const line = W.widthLine(f);
-  assert.ok(typeof line === 'string' && !/NaN|undefined|Infinity/.test(line) && line.includes(word), `line at f ${f}: ${line}`);
+  assert.ok(typeof line === 'string' && !/NaN|undefined|Infinity/.test(line) && (f >= 0.02 - 1e-9 && f < 0.92 - 1e-9 ? line.includes(word) : line === 'WIDTH —'), `line at f ${f}: ${line}`);
   if (word !== prevWord) changes.push([f, word]);
   prevWord = word;
   // 5. monotone: up to 0.6, down after (never the wrong way, to rounding).
