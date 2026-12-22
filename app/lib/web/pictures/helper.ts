@@ -4,10 +4,14 @@ import { wayOut } from '../../seeing/server/way-out';
 import { wordsOf } from '../../seeing/server/words';
 import type { BriefRow } from '../brief/feeds';
 import { isReadingRow, readingRowAddresses } from '../brief/addresses';
-import { AnySiteRefusal, safeFetchAnySite, safeFetchJson, type AnySiteWay, type FetchLike } from '../safe-fetch';
+import { AnySiteRefusal, SafeFetchError, buildUrl, safeFetchAnySite, safeFetchJson, type AnySiteWay, type FetchLike } from '../safe-fetch';
+import { peertubeHosts } from '../search/peertube-index';
+import { PT_SEARCH_COUNT, PT_SEARCH_HOSTS, pictureCandidates, sepiaBatchUrl } from '../search/providers/peertube';
+import { TMDB_API_HOST, withTmdbToken } from '../tmdb';
 import { ownPictureAddress } from './address';
 import { keepable, PICTURE_TYPES } from './judge';
 import { readShare, soundPicture, youtubeStill } from './share';
+import { BOOK_ID, bookCovers, FILM_ID, filmPicture, SHOW_ID, showPicture, TUBE_ID } from './sources';
 import { openStore, picturesDir, type Method, type Note, type PictureStore } from './store';
 
 /**
@@ -38,14 +42,18 @@ const NONE_AGAIN = [6 * HOUR];
 const DOWN_AGAIN = [10 * MINUTE, HOUR, 6 * HOUR, DAY];
 /** The site said no: it is left alone for a day, three times, then for good. */
 const REFUSED_AGAIN = [DAY, DAY];
-/** Openverse gives everyone here 200 asks a day between them (adapters/openverse.ts). */
-const SOUNDS_A_DAY = 40;
+/** How many asks a day each method may make: Openverse gives everyone here 200 a day between them (adapters/openverse.ts); the rest are for good manners. */
+const A_DAY: Partial<Record<Method, number>> = { freesound: 40, peertube: 600, tvmaze: 300, tmdb: 300, book: 300 };
+/** A show or a film with no picture at its source seldom gains one; a video Sepia doesn't hold may be indexed later. */
+const SOURCE_NONE_AGAIN = [7 * DAY];
+const VIDEO_UNKNOWN_AGAIN = [DAY];
+const SEPIA_HOST = PT_SEARCH_HOSTS[0];
 const WAITING_MOST = 1_000;
 
 const SOUND = /^openverse:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 type Want = { id: string; method: Method; address: string };
-export type HelperDeps = { way: AnySiteWay | null; dir: string; now?: () => number; sleep?: (ms: number) => Promise<void>; fetch?: FetchLike };
+export type HelperDeps = { way: AnySiteWay | null; dir: string; now?: () => number; sleep?: (ms: number) => Promise<void>; fetch?: FetchLike; tmdbToken?: string | null };
 
 type Outcome = { key: string } | { again: readonly number[] };
 
@@ -117,19 +125,126 @@ export function createHelper(deps: HelperDeps) {
     return key === null ? { again: DOWN_AGAIN } : { key };
   }
 
-  async function look(want: Want, into: PictureStore): Promise<void> {
-    const tries = into.notes.get(want.id)?.tries ?? 0;
-    let outcome: Outcome;
+  /** A picture from an address, after the pause its site is owed (a catalogue of one instance's videos is not a burst on it). */
+  async function paced(address: string): Promise<string | null> {
+    const host = hostOf(address);
+    const wait = (ready.get(host) ?? 0) - now();
+    if (wait > 0) await sleep(wait);
     try {
-      outcome = want.method === 'freesound' ? await sound(want.address) : await sharePage(want.address);
-    } catch (error) {
-      // A refusal of ours with no answer behind it (a private address, not a page, a known bad site) will be the same tomorrow.
-      const down = !(error instanceof AnySiteRefusal) || /TOO LONG|DID NOT ANSWER|STOPPED|WHERE IT IS/.test(error.message);
-      outcome = { again: down ? DOWN_AGAIN : [] };
+      return await picture(address);
+    } finally {
+      ready.set(host, now() + BETWEEN_VISITS_MS);
     }
+  }
+
+  /** The first of these addresses that gives a good picture. A bad one (private, SVG, blank...) is passed over, never fatal. */
+  async function firstOf(addresses: readonly string[]): Promise<string | null> {
+    for (const address of addresses) {
+      const key = await paced(address).catch(() => null);
+      if (key !== null) return key;
+    }
+    return null;
+  }
+
+  async function show(id: string): Promise<Outcome> {
+    const number = SHOW_ID.exec(id)?.[1];
+    if (number === undefined) return { again: [] };
+    const body = await safeFetchJson(buildUrl('api.tvmaze.com', ['shows', number]), { allowedHosts: ['api.tvmaze.com'], fetchImpl: deps.fetch, timeoutMs: 2 * TIMEOUT_MS }).catch((error) => {
+      if (error instanceof SafeFetchError && error.status === 404) return null;
+      throw error;
+    });
+    const address = showPicture(body);
+    if (address === null) return { again: body === null ? [] : SOURCE_NONE_AGAIN };
+    const key = await firstOf([address]);
+    return key === null ? { again: DOWN_AGAIN } : { key };
+  }
+
+  async function film(id: string): Promise<Outcome> {
+    const qid = FILM_ID.exec(id)?.[1];
+    const token = deps.tmdbToken === undefined ? process.env.TMDB_READ_TOKEN : deps.tmdbToken;
+    if (qid === undefined || !token) return { again: DOWN_AGAIN };
+    const body = await safeFetchJson(buildUrl(TMDB_API_HOST, ['3', 'find', qid], [['external_source', 'wikidata_id']]), { allowedHosts: [TMDB_API_HOST], fetchImpl: withTmdbToken(token, deps.fetch), timeoutMs: 2 * TIMEOUT_MS, maxBytes: 512 * 1024 });
+    const address = filmPicture(body);
+    if (address === null) return { again: SOURCE_NONE_AGAIN };
+    const key = await firstOf([address]);
+    return key === null ? { again: DOWN_AGAIN } : { key };
+  }
+
+  async function book(id: string): Promise<Outcome> {
+    const parts = BOOK_ID.exec(id);
+    if (parts === null) return { again: [] };
+    const body = await safeFetchJson(buildUrl('openlibrary.org', ['works', parts[1], 'editions.json'], [['limit', '50']]), { allowedHosts: ['openlibrary.org'], fetchImpl: deps.fetch, timeoutMs: 2 * TIMEOUT_MS }).catch((error) => {
+      if (error instanceof SafeFetchError && error.status === 404) return null;
+      throw error;
+    });
+    const covers = bookCovers(body, parts[2] ?? null);
+    if (covers.length === 0) return { again: body === null ? [] : SOURCE_NONE_AGAIN };
+    const key = await firstOf(covers);
+    return key === null ? { again: SOURCE_NONE_AGAIN } : { key };
+  }
+
+  async function settle(want: Want, outcome: Outcome, into: PictureStore): Promise<void> {
+    const tries = into.notes.get(want.id)?.tries ?? 0;
     const about = { id: want.id, method: want.method, at: now() };
     if ('key' in outcome) await into.write({ ...about, key: outcome.key });
     else await into.write({ ...about, tries: tries + 1, next: tries < outcome.again.length ? now() + outcome.again[tries] : null });
+  }
+
+  /** What went wrong, as the times to wait. A refusal of ours with no answer behind it (a private address, not a page, a known bad site) will be the same tomorrow. */
+  function failed(error: unknown): Outcome {
+    if (error instanceof SafeFetchError && !(error instanceof AnySiteRefusal) && error.status !== undefined && [401, 402, 403, 429, 451].includes(error.status)) return { again: REFUSED_AGAIN };
+    const down = !(error instanceof AnySiteRefusal) || /TOO LONG|DID NOT ANSWER|STOPPED|WHERE IT IS/.test(error.message);
+    return { again: down ? DOWN_AGAIN : [] };
+  }
+
+  async function look(want: Want, into: PictureStore): Promise<void> {
+    let outcome: Outcome;
+    try {
+      outcome =
+        want.method === 'freesound' ? await sound(want.address)
+        : want.method === 'tvmaze' ? await show(want.id)
+        : want.method === 'tmdb' ? await film(want.id)
+        : want.method === 'book' ? await book(want.id)
+        : await sharePage(want.address);
+    } catch (error) {
+      outcome = failed(error);
+    }
+    await settle(want, outcome, into);
+  }
+
+  /** Up to twenty catalogue videos in one ask of Sepia: its own copy of each picture, then the video's own server's. */
+  async function lookTubes(group: Want[], into: PictureStore): Promise<void> {
+    const uuids = group.map((want) => TUBE_ID.exec(want.id)?.[1] ?? '');
+    let answers = new Map<string, string[]>();
+    try {
+      const [body, allowed] = await Promise.all([
+        safeFetchJson(sepiaBatchUrl(uuids), { allowedHosts: PT_SEARCH_HOSTS, fetchImpl: deps.fetch, timeoutMs: 2 * TIMEOUT_MS }),
+        peertubeHosts(deps.fetch, now()),
+      ]);
+      const data = (body as { data?: unknown } | null)?.data;
+      if (!Array.isArray(data)) throw new SafeFetchError('unexpected response shape');
+      answers = new Map(
+        data.flatMap((doc) => {
+          const found = pictureCandidates(doc, allowed);
+          return found === null ? [] : [[found.uuid, found.addresses] as const];
+        }),
+      );
+    } catch (error) {
+      for (const want of group) await settle(want, failed(error), into);
+      return;
+    }
+    for (const [at, want] of group.entries()) {
+      const addresses = answers.get(uuids[at]);
+      try {
+        if (addresses === undefined) await settle(want, { again: VIDEO_UNKNOWN_AGAIN }, into);
+        else {
+          const key = await firstOf(addresses);
+          await settle(want, key === null ? { again: addresses.length === 0 ? SOURCE_NONE_AGAIN : DOWN_AGAIN } : { key }, into);
+        }
+      } catch (error) {
+        await settle(want, failed(error), into);
+      }
+    }
   }
 
   /** One at a time, whichever comes first whose site has had its pause. */
@@ -153,8 +268,16 @@ export function createHelper(deps: HelperDeps) {
       waiting.delete(want.id);
       if (off.has(want.method)) continue;
       const heard = now() - DAY;
-      if (want.method === 'freesound' && [...into.notes.values()].filter((note) => note.method === 'freesound' && note.at > heard).length >= SOUNDS_A_DAY) continue;
-      await look(want, into);
+      const cap = A_DAY[want.method];
+      const used = cap === undefined ? 0 : [...into.notes.values()].filter((note) => note.method === want.method && note.at > heard).length;
+      if (cap !== undefined && used >= cap) continue;
+      if (want.method === 'peertube') {
+        // Catalogue videos go to Sepia together, and the day's cap counts every one of them.
+        const group = [want];
+        for (const each of [...waiting.values()]) if (group.length < PT_SEARCH_COUNT && each.method === 'peertube' && used + group.length < (cap ?? Infinity)) group.push(each);
+        for (const each of group) waiting.delete(each.id);
+        await lookTubes(group, into);
+      } else await look(want, into);
       ready.set(hostOf(want.address), now() + BETWEEN_VISITS_MS);
     }
     // A site visited just now keeps its pause for the next line; the rest are forgotten.
@@ -218,6 +341,11 @@ export function createHelper(deps: HelperDeps) {
         const openverse = SOUND.exec(id)?.[1];
         if (story !== undefined) queue({ id, method: 'share-page', address: story }, true);
         else if (openverse !== undefined) queue({ id, method: 'freesound', address: `https://api.openverse.org/v1/audio/${openverse}/` }, true);
+        // Things named by an id their own source knows: nothing is ever searched by title, and the page never sends an address.
+        else if (TUBE_ID.test(id)) queue({ id, method: 'peertube', address: `https://${SEPIA_HOST}/` }, true);
+        else if (SHOW_ID.test(id)) queue({ id, method: 'tvmaze', address: 'https://api.tvmaze.com/' }, true);
+        else if (FILM_ID.test(id) && (deps.tmdbToken === undefined ? process.env.TMDB_READ_TOKEN : deps.tmdbToken)) queue({ id, method: 'tmdb', address: `https://${TMDB_API_HOST}/` }, true);
+        else if (BOOK_ID.test(id)) queue({ id, method: 'book', address: 'https://openlibrary.org/' }, true);
       }
       start();
       return pictures;

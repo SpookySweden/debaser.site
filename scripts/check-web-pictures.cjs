@@ -12,6 +12,9 @@
  * - only a story the feed just named is ever opened; a paper, an unknown id or an address sent as an id never is
  * - two visits to one site are two seconds apart; a refusal rests the story a day; a page with none is looked at once more, 6 hours on
  * - what was found is still there after a restart; a missing drive or `off.txt` leaves MEDIA as it was
+ * - part 3, by an item's own id and nothing else: a PeerTube catalogue video (Sepia in batches of 20, its own copy first, then the
+ *   video's own server's, one instance paced), a TVmaze show, a Wikidata film (TMDB poster, the site's own token, never echoed), a book
+ *   (a cover any edition holds, its ISBN's, an archive scan, Gutenberg's); a hostile or missing answer leaves the symbol
  * `--plant <name>` breaks one rule on purpose, and the check must fail (see PLANTS).
  */
 const { createServer } = require('node:http');
@@ -29,7 +32,11 @@ const PLANTS = {
   stranger: ['web/pictures/helper.js', 'const story = stories.get(id);', 'const story = stories.get(id) ?? (/^https:/.test(id) ? id : undefined);'],
   pause: ['web/pictures/helper.js', 'const BETWEEN_VISITS_MS = 2_000', 'const BETWEEN_VISITS_MS = 0'],
   label: ['web/pictures/helper.js', 'store.uses(key) >= 3', 'false'],
-  private: ['web/safe-fetch.js', /if \(!addresses\.every\(/, 'if (false && !addresses.every('],
+  batch: ['web/pictures/helper.js', 'group.length < peertube_1.PT_SEARCH_COUNT', 'group.length < 1'],
+  unlisted: ['web/search/providers/peertube.js', '!allowed.has(host) || str(record(video.channel)?.host) !== host', 'false || str(record(video.channel)?.host) !== host'],
+  looseid: ['web/pictures/sources.js', 'Q[1-9][0-9]{0,11})$/', 'Q[1-9][0-9]{0,11})/'],
+  order: ['web/pictures/helper.js', 'for (const address of addresses) {', 'for (const address of [...addresses].reverse()) {'],
+    private: ['web/safe-fetch.js', /if \(!addresses\.every\(/, 'if (false && !addresses.every('],
 };
 if (plant !== null) {
   const [file, from, to] = PLANTS[plant];
@@ -74,9 +81,12 @@ async function main() {
   const STILL = await noise(480, 360, 11);
   const LOGO = await noise(400, 400, 5);
   const ICON = await noise(64, 64, 3);
+  const POSTER = await noise(500, 750, 13);
+  const FILLERS = await Promise.all(Array.from({ length: 20 }, (_, i) => noise(320, 180, 40 + i)));
   const BLACK = await sharp({ create: { width: 800, height: 450, channels: 3, background: '#020202' } }).png().toBuffer();
   const WAVE = await sharp({ create: { width: 900, height: 201, channels: 3, background: '#000' } }).composite([{ input: Buffer.from('<svg width="900" height="201"><rect x="0" y="99" width="900" height="2" fill="#3f6"/></svg>') }]).png().toBuffer();
 
+  const uu = (n) => `${n.toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`;
   const visits = [];
   const html = (text, status = 200) => ({ status, type: 'text/html; charset=utf-8', body: text });
   const jpeg = { status: 200, type: 'image/jpeg', body: PHOTO };
@@ -109,6 +119,24 @@ async function main() {
     'logo.example.com/3': html(head('/logo.jpg')),
     'logo.example.com/logo.jpg': { status: 200, type: 'image/jpeg', body: LOGO },
     'cdn.freesound.org/displays/401/401275_5121236_wave_L.png': { status: 200, type: 'image/png', body: WAVE },
+    'sepiasearch.org/images-proxy/AAAAAAAAAAAAAAAA/BBBBBBBB/oneCCCCCCCC': jpeg,
+    'sepiasearch.org/images-proxy/AAAAAAAAAAAAAAAA/BBBBBBBB/darkCCCCCCCC': { status: 200, type: 'image/png', body: BLACK },
+    'pt2.example.net/lazy-static/thumbnails/00000002-0000-4000-8000-000000000000.jpg': { status: 200, type: 'image/jpeg', body: OTHER },
+    'pt3.example.net/lazy-static/thumbnails/00000003-0000-4000-8000-000000000000.jpg': { status: 200, type: 'image/jpeg', body: STILL },
+    'pt4.example.net/lazy-static/thumbnails/00000004-0000-4000-8000-000000000000.jpg': { status: 200, type: 'image/png', body: BLACK },
+    'pt5.example.net/lazy-static/thumbnails/00000005-0000-4000-8000-000000000000.jpg': { status: 302, type: 'text/html', body: '', location: 'https://house.example.com/inside.jpg' },
+    'evil.example.org/lazy-static/thumbnails/00000006-0000-4000-8000-000000000000.jpg': jpeg,
+    'pt8.example.net/lazy-static/thumbnails/00000008-0000-4000-8000-000000000000.jpg': jpeg,
+    'pt9.example.net/lazy-static/thumbnails/00000009-0000-4000-8000-000000000000.jpg': jpeg,
+    'pt10.example.net/lazy-static/previews/0000000a-0000-4000-8000-000000000000.jpg': { status: 200, type: 'image/jpeg', body: LOGO },
+    'static.tvmaze.com/uploads/images/original_untouched/1/1.jpg': { status: 200, type: 'image/jpeg', body: POSTER },
+    'image.tmdb.org/t/p/w500/abcdefgh1234.jpg': { status: 200, type: 'image/jpeg', body: POSTER },
+    'covers.openlibrary.org/b/id/12345-L.jpg': { status: 200, type: 'image/jpeg', body: POSTER },
+    'covers.openlibrary.org/b/id/99-L.jpg': { status: 200, type: 'image/gif', body: ICON },
+    'covers.openlibrary.org/b/isbn/9780000000002-L.jpg?default=false': { status: 200, type: 'image/jpeg', body: OTHER },
+    'covers.openlibrary.org/b/isbn/0123456789-L.jpg?default=false': { status: 200, type: 'image/jpeg', body: STILL },
+    'www.gutenberg.org/cache/epub/77/pg77.cover.medium.jpg': { status: 200, type: 'image/jpeg', body: OTHER },
+    ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`pt1.example.net/lazy-static/thumbnails/${uu(100 + i)}.jpg`, { status: 200, type: 'image/jpeg', body: FILLERS[i] }])),
   };
   const server = createServer((request, response) => {
     const answer = WEB[`${request.headers['x-host']}${request.url}`];
@@ -144,7 +172,47 @@ async function main() {
       const file = id.startsWith('0') ? 'https://cdn.freesound.org/previews/401/401275_5121236-hq.mp3' : 'https://example.com/song.mp3';
       return new Response(JSON.stringify({ id, mature: false, thumbnail: null, url: file }), { headers: { 'Content-Type': 'application/json' } });
     };
-    const make = (more = {}) => createHelper({ way, dir, now: () => clock, sleep: async (ms) => void (clock += ms), fetch: openverse, ...more });
+    // Part 3's pretend sources: Sepia and the instances index, TVmaze, TMDB, Open Library.
+    const INSTANCES = Array.from({ length: 60 }, (_, n) => `pt${n + 1}.example.net`);
+    const proxy = (name) => `https://sepiasearch.org/images-proxy/AAAAAAAAAAAAAAAA/BBBBBBBB/${name}CCCCCCCC`;
+    const doc = (n, host, more = {}) => ({ uuid: uu(n), privacy: { id: 1 }, nsfw: false, isLive: false, account: { host }, channel: { host }, url: `https://${host}/videos/watch/${uu(n)}`, ...more });
+    const thumbAt = (n) => `/lazy-static/thumbnails/${uu(n)}.jpg`;
+    const SEPIA = new Map([
+      [1, doc(1, 'pt1.example.net', { thumbnailUrl: proxy('one') })],
+      [2, doc(2, 'pt2.example.net', { thumbnailPath: thumbAt(2) })],
+      [3, doc(3, 'pt3.example.net', { thumbnailUrl: proxy('gone'), thumbnailPath: thumbAt(3) })],
+      [4, doc(4, 'pt4.example.net', { thumbnailUrl: proxy('dark'), thumbnailPath: thumbAt(4) })],
+      [5, doc(5, 'pt5.example.net', { thumbnailPath: thumbAt(5) })],
+      [6, doc(6, 'evil.example.org', { thumbnailPath: thumbAt(6) })],
+      [8, doc(8, 'pt8.example.net', { channel: { host: 'pt9.example.net' }, thumbnailPath: thumbAt(8) })],
+      [9, doc(9, 'pt9.example.net', { nsfw: true, thumbnailPath: thumbAt(9) })],
+      [10, doc(10, 'pt10.example.net', { previewPath: `/lazy-static/previews/${uu(10)}.jpg` })],
+      ...Array.from({ length: 20 }, (_, i) => [100 + i, doc(100 + i, 'pt1.example.net', { thumbnailPath: thumbAt(100 + i) })]),
+    ]);
+    const calls = [];
+    const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    const sources = async (address, init) => {
+      const url = new URL(address);
+      calls.push({ address, headers: init?.headers ?? {} });
+      if (url.hostname === 'api.openverse.org') return openverse(address);
+      if (url.hostname === 'instances.joinpeertube.org') return json({ total: INSTANCES.length, data: INSTANCES.map((host) => ({ host })) });
+      if (url.hostname === 'sepiasearch.org') return json({ total: 0, data: url.searchParams.getAll('uuids').flatMap((uuid) => SEPIA.get(parseInt(uuid, 16)) ?? []) });
+      if (url.hostname === 'api.tvmaze.com') {
+        const id = Number(url.pathname.split('/').at(-1));
+        if (id === 1) return json({ id, name: 'A', image: { medium: 'https://static.tvmaze.com/uploads/images/medium_portrait/1/1.jpg', original: 'https://static.tvmaze.com/uploads/images/original_untouched/1/1.jpg' } });
+        if (id === 2) return json({ id, name: 'B', image: null });
+        if (id === 3) return json({ id, name: 'C', image: { original: 'https://evil.example.org/uploads/images/original_untouched/3/3.jpg' } });
+        return json({ status: 404 }, 404);
+      }
+      if (url.hostname === 'api.themoviedb.org') return url.pathname === '/3/find/Q1' ? json({ movie_results: [{ id: 5, poster_path: '/abcdefgh1234.jpg', vote_average: 8.1, popularity: 99 }], tv_results: [] }) : json({ movie_results: [], tv_results: [] });
+      if (url.hostname === 'openlibrary.org') {
+        const work = url.pathname.split('/')[2];
+        const edition = { OL1W: { covers: [-1, 12345], ocaid: 'a-scan' }, OL2W: { isbn_13: ['9780000000002'] }, OL3W: { title: 'only gutenberg' }, OL4W: { title: 'nothing' }, OL5W: { covers: [99], isbn_10: ['0123456789'] } }[work];
+        return edition ? json({ entries: [edition] }) : json({}, 404);
+      }
+      return new Response('none', { status: 404 });
+    };
+    const make = (more = {}) => createHelper({ way, dir, now: () => clock, sleep: async (ms) => void (clock += ms), fetch: sources, tmdbToken: 'secret-token-123', ...more });
     const count = (what) => visits.filter((visit) => visit.what === what).length;
 
     const ROWS = [
@@ -217,6 +285,78 @@ async function main() {
     await helper.asked(Array.from({ length: 80 }, (_, n) => sound(n + 10)));
     await helper.idle();
     ok(sounds.length === 40, `Openverse is asked at most 40 times a day (${sounds.length})`);
+
+    // Part 3: things named by an id their own source knows.
+    const uuidOf = (n) => `peertube:${uu(n)}`;
+    const tubes = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(uuidOf), ...Array.from({ length: 20 }, (_, i) => uuidOf(100 + i))];
+    const callsBefore = calls.length;
+    const visitsBefore = visits.length;
+    await helper.asked(tubes);
+    await helper.idle();
+    const tubePictures = await helper.asked(tubes);
+    const sepiaAsks = calls.slice(callsBefore).filter((call) => call.address.startsWith('https://sepiasearch.org/api/'));
+    ok(sepiaAsks.length === 2 && sepiaAsks.every((call) => new URL(call.address).searchParams.getAll('uuids').length <= 20), `thirty catalogue videos go to Sepia in two asks of twenty at most (${sepiaAsks.length})`);
+    const own = /^\/api\/web\/picture\/(?:site-)?[0-9a-f]{32}$/;
+    for (const [n, what] of [[1, "Sepia's own copy"], [2, "the video's own server's thumbnail"], [3, "the video's own server's thumbnail when Sepia's copy is gone"], [10, "the video's own server's preview"]]) ok(own.test(tubePictures[uuidOf(n)] ?? ''), `a catalogue video shows ${what}`);
+    ok(own.test(tubePictures[uuidOf(100)] ?? '') && own.test(tubePictures[uuidOf(119)] ?? ''), 'every video of a long list is found');
+    for (const [n, what] of [[4, 'a black picture'], [5, 'a thumbnail that redirects inside the house'], [6, 'a video on an instance the index does not list'], [7, 'a video Sepia does not hold'], [8, 'a video whose channel names another instance'], [9, 'an adult video']]) ok(tubePictures[uuidOf(n)] === undefined, `${what} leaves the symbol`);
+    ok(!visits.slice(visitsBefore).some((visit) => visit.host === 'evil.example.org' || visit.address === '192.168.1.10'), 'no unlisted instance and nothing inside the house is gone to');
+    const atOne = visits.slice(visitsBefore).filter((visit) => visit.host === 'pt1.example.net');
+    ok(atOne.length === 20 && atOne.slice(1).every((visit, i) => visit.at - atOne[i].at >= 2000), `one instance's twenty pictures come two seconds apart (${atOne.length})`);
+    const order = visits.slice(visitsBefore).map((visit) => visit.what).filter((what) => /goneCCCCCCCC$|pt3.*thumbnails/.test(what));
+    ok(order.length === 2 && /goneCC/.test(order[0]), "Sepia's copy is tried before the video's own server");
+    const tubeCalls = calls.length;
+    await helper.asked(tubes);
+    await helper.idle();
+    ok(calls.length === tubeCalls, 'what was found, and what had no picture, is not asked again at once');
+
+    const shows = ['tvmaze:1', 'tvmaze:2', 'tvmaze:3', 'tvmaze:4'];
+    const showsBefore = visits.length;
+    await helper.asked(shows);
+    await helper.idle();
+    const showPictures = await helper.asked(shows);
+    ok(own.test(showPictures['tvmaze:1'] ?? '') && showPictures['tvmaze:2'] === undefined && showPictures['tvmaze:3'] === undefined && showPictures['tvmaze:4'] === undefined, "a show shows TVmaze's picture; one with none, one on another host, and one TVmaze does not know keep the symbol");
+    ok(!visits.slice(showsBefore).some((visit) => visit.host === 'evil.example.org'), 'a picture address on another host than TVmaze\'s is never gone to');
+    const posterAbout = await sharp(await helper.copy(showPictures['tvmaze:1'].split('/').at(-1).replace(/^site-/, ''))).metadata();
+    ok(posterAbout.width === 480 && posterAbout.height === 720, "a show's tall poster is kept whole, not cut to the card's shape");
+    const tvmazeCalls = calls.filter((call) => call.address.startsWith('https://api.tvmaze.com/')).length;
+    await helper.asked(shows);
+    await helper.idle();
+    ok(calls.filter((call) => call.address.startsWith('https://api.tvmaze.com/')).length === tvmazeCalls, 'a show TVmaze does not know, or that has no picture, is not asked again at once');
+
+    const filmCalls = calls.length;
+    const films = await helper.asked(['wikidata:Q1', 'wikidata:Q2', 'wikidata:q3', 'wikidata:Q1/../Q2']);
+    await helper.idle();
+    const filmPictures = await helper.asked(['wikidata:Q1', 'wikidata:Q2']);
+    const tmdb = calls.slice(filmCalls).filter((call) => call.address.startsWith('https://api.themoviedb.org/'));
+    ok(own.test(filmPictures['wikidata:Q1'] ?? '') && filmPictures['wikidata:Q2'] === undefined && Object.keys(films).length === 0, "a film shows its TMDB poster by its Wikidata number; one TMDB lacks, and a badly formed id, keep the symbol");
+    ok(tmdb.length === 2 && tmdb.every((call) => call.headers.Authorization === 'Bearer secret-token-123') && !calls.some((call) => !call.address.startsWith('https://api.themoviedb.org/') && JSON.stringify(call.headers).includes('secret-token')), "the site's TMDB token goes to TMDB alone, as a header");
+    ok(!JSON.stringify(filmPictures).includes('8.1') && !JSON.stringify(filmPictures).includes('99'), 'no rating or count of the film is ever in the answer');
+    const noToken = make({ tmdbToken: null });
+    const tokenCalls = calls.length;
+    await noToken.asked(['wikidata:Q1']);
+    await noToken.idle();
+    ok(calls.length === tokenCalls, 'with no TMDB token no film is asked about');
+
+    const books = ['books:OL1W', 'books:OL2W', 'books:OL3W-pg77', 'books:OL4W', 'books:OL5W', 'books:OL6W'];
+    await helper.asked(books);
+    await helper.idle();
+    const bookPictures = await helper.asked(books);
+    for (const [id, what] of [['books:OL1W', 'a cover another edition holds'], ['books:OL2W', "an edition's ISBN's cover"], ['books:OL3W-pg77', "Project Gutenberg's cover"], ['books:OL5W', "an ISBN's cover when the cover number's picture is an icon"]]) ok(own.test(bookPictures[id] ?? ''), `a book shows ${what}`);
+    ok(bookPictures['books:OL4W'] === undefined && bookPictures['books:OL6W'] === undefined, 'a book with no cover anywhere, and one Open Library does not know, keep the symbol');
+    ok(!visits.some((visit) => visit.host === 'archive.org'), 'a cover that is found first stops the search');
+
+    const stray = calls.length;
+    const forged = await helper.asked(['peertube:../../etc', 'peertube:' + uu(1) + '/x', 'tvmaze:1/../2', 'tvmaze:01', 'books:OL1W/..', 'books:https://evil.example.org/a.jpg', 'https://sepiasearch.org/images-proxy/AAAAAAAAAAAAAAAA/BBBBBBBB/oneCCCCCCCC', 'wikidata:Q1;drop']);
+    await helper.idle();
+    ok(Object.keys(forged).length === 0 && calls.length === stray, 'an id that is not exactly an id, or is an address, asks nothing of anyone');
+
+    writeFileSync(join(dir, 'off.txt'), 'peertube\ntvmaze\ntmdb\nbook\n');
+    const offCalls = calls.length;
+    await helper.asked([uuidOf(100 + 50), 'tvmaze:9', 'wikidata:Q9', 'books:OL9W']);
+    await helper.idle();
+    rmSync(join(dir, 'off.txt'));
+    ok(calls.length === offCalls, 'off.txt switches each new method off by name');
 
     // A second line, begun the moment the first ends, still keeps the pause.
     helper.feed([story('soon1', 'soon.example.com', '/1')]);

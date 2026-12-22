@@ -37,7 +37,7 @@ import ForYouCommunity from './ForYouCommunity';
 import { YouTubeLane } from './ForYouYouTube';
 import BrowsedLane from './BrowsedLane';
 import { Lane, MOST, PickFoot } from './ForYouParts';
-import { STATION_KEY, STATION_KEY_ON, Thumb } from './TagStationParts';
+import { ItemThumb, STATION_KEY, STATION_KEY_ON, Thumb } from './TagStationParts';
 import { explain } from '../lib/ui/explain';
 
 /**
@@ -328,7 +328,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
               const words = item.words.map((word) => word.word);
               return (
                 <li key={pick.key} className="rule-pixel flex items-start gap-2 py-2">
-                  <Thumb src={thumb} kind={mediaMarkKind(item as WebItem)} />
+                  <ItemThumb item={item} src={thumb} />
                   <div className="min-w-0 flex-1">
                     <button type="button" onClick={() => onPick(item.id)} aria-label={`Go to ${item.title}`} className={`${STATION_KEY} block w-full break-words text-left`} {...explain('Goes to this on the map.', 'A pick for you, from what you open, play and read.')}>
                       {item.title}
