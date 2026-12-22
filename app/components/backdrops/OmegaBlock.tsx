@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Po
 import { blockHere, endBlockHere } from '../../lib/backdrops/cyclical/block';
 import { BLOCK, blockAsked, blockLines, type BlockSays } from '../../lib/backdrops/cyclical/block-words';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
+import { setProbe } from '../../lib/backdrops/probe';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import { siteHidden } from '../../lib/ui/site-hidden';
@@ -14,6 +15,10 @@ import { siteHidden } from '../../lib/ui/site-hidden';
  * tab only, nothing is remembered), the whole universe comes up, and a strip along the foot says how far the cut is turned and how
  * much is let in, in large letters, with a key for each thing. The strip says how much of the foot it takes (`--block-bar`), so the
  * chart stands clear of it.
+ *
+ * ESC while it is on is the sky's alone: heard here before any window can, since the windows are out of sight and one of them would
+ * shut unseen. The sky knows what it means (`block.ts`): turned, or with more let in, back to the map; on the map, or in a galaxy,
+ * what it always means.
  */
 
 const STILL = '(prefers-reduced-motion: reduce)';
@@ -36,7 +41,9 @@ const HELD: Readonly<Record<string, readonly [string, string, string]>> = {
 const PRESSED: Readonly<Record<string, string>> = { b: BLOCK.map, '1': BLOCK.still, '2': BLOCK.rings };
 
 const noAsk = () => () => undefined;
-const asked = () => blockAsked(window.location.search);
+/** Once asked for it stays, whatever a window does to the address. */
+let wantedOnce = false;
+const asked = () => (wantedOnce ||= blockAsked(window.location.search));
 
 export default function OmegaBlock() {
   const wanted = useSyncExternalStore(noAsk, asked, () => false);
@@ -86,6 +93,7 @@ function Strip({ onLeave }: { onLeave: () => void }) {
   // The windows aside, and the strip as the page's foot.
   useEffect(() => {
     const root = document.documentElement;
+    root.setAttribute('data-block', 'on');
     root.setAttribute('data-sandbox', 'on');
     root.setAttribute('data-site-hidden', 'on');
     const measure = () => {
@@ -99,6 +107,7 @@ function Strip({ onLeave }: { onLeave: () => void }) {
     return () => {
       watch.disconnect();
       window.removeEventListener('resize', measure);
+      root.removeAttribute('data-block');
       root.removeAttribute('data-sandbox');
       if (!siteHidden()) root.removeAttribute('data-site-hidden');
       root.style.removeProperty('--block-bar');
@@ -116,6 +125,18 @@ function Strip({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     const ours = (event: KeyboardEvent) => event.target === document.body || (event.target instanceof Element && strip.current?.contains(event.target) === true);
     const down = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        // (In a field of the sky's own cards it is the field's; the windows leave a key that is used alone.)
+        if (!ours(event)) return;
+        event.stopImmediatePropagation();
+        if (event.repeat || event.isComposing) return;
+        stop();
+        send('wide');
+        setProbe(null);
+        if (isStill()) setHere(blockHere());
+        return;
+      }
       if (!ours(event) || event.ctrlKey || event.metaKey || event.altKey) return;
       const by = event.key.toLowerCase();
       const on = event.target instanceof HTMLElement ? event.target.dataset : {};
@@ -123,8 +144,7 @@ function Strip({ onLeave }: { onLeave: () => void }) {
       const key = pressed ? (on.held as string) : by;
       const held = HELD[key];
       const calm = isStill();
-      // (With motion off the sky hears no ESC: it is heard here.)
-      const once = calm && by === 'escape' ? BLOCK.map : PRESSED[key];
+      const once = PRESSED[key];
       if (held === undefined && once === undefined) return;
       event.preventDefault();
       event.stopImmediatePropagation();

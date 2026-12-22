@@ -12,8 +12,10 @@
  *     what stays still is the screen's middle or the universe's;
  *  5. more: all twelve cuts are as much as the whole block holds, at any angle, evenly from row to row (no seam); never near white;
  *  6. when: it turns from 4:48 to 51:00 of an hour's cycle, and comes home by itself after;
+ *     esc: turned, ESC is B; on the map it is the sky's own, and brings you out of a galaxy, with motion on and off;
+ *     helper: waited for while it can't be started yet, ended when it fails, and when another sky takes over;
  *  7. calm: with motion off, a press is one step;  8. page: the switch, the keys, the words.
- *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, seam, face, edge, greedy, home, leak
+ *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, seam, face, edge, greedy, home, leak, esc
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -22,7 +24,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', leak: 'off' };
+const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -33,6 +35,7 @@ const PLANTS = {
   edge: ['block.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
   greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
   home: ['block.ts', 'if (to >= 1) land(b);', 'if (to >= 1) Object.assign(b, { way: null, angle: 1 });'],
+  esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
   leak: ['block.ts', 'if (b === undefined) return OURS.has(name) ?', "if (b === undefined) return OURS.has(name) || name === 'wheel-in' ?"],
 };
 const opt = (name) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : null);
@@ -415,6 +418,82 @@ part('when', () => {
   run.step(20, 0);
   const differ = off(plain.draw(), run.draw());
   ok(differ === 0, `the crunch is the picture it always was (${differ} cells differ)`);
+});
+
+/* ---------------------------------------------------------------- ESC, as the sky hears it */
+part('esc', () => {
+  for (const still of [false, true]) {
+    const how = still ? 'motion off' : 'motion on';
+    const run = sky(e, { still });
+    run.step(2);
+    run.act(BLOCK.on);
+    run.act(BLOCK.look);
+    run.step(still ? 0 : 100);
+    const b = B.blockOf(run.state);
+    run.act(BLOCK.turn);
+    run.step(still ? 0 : 90, 0);
+    run.act(BLOCK.turnStop);
+    const turned = b.angle;
+    run.act('wide');
+    run.step(still ? 0 : 240, 0);
+    ok(turned > 5 && b.angle === 0 && b.off === 0 && V.surveying(run.state), `${how}: turned ${turned.toFixed(0)} degrees, ESC goes back to the map, and the whole universe stays`);
+    run.act('wide');
+    run.step(still ? 0 : 120, 0);
+    ok(!V.surveying(run.state), `${how}: on the map, ESC leaves the whole universe, as it always has`);
+    // From a star in a galaxy it steps out in stages: as many presses with the block on as without it.
+    const plain = sky(e, { still, engine: V.surveyEngine });
+    plain.step(2);
+    const presses = [run, plain].map((one) => {
+      e.O.dive(one.state, one.state.cosmos.cycle.matter.n >> 1, one.values, one.env);
+      for (let k = 0; k < 400 && one.state.rung !== 'galaxy'; k += 1) one.step(1);
+      if (one.state.rung !== 'galaxy') return -1;
+      let count = 0;
+      while (one.state.rung !== 'cosmos' && count < 9) {
+        one.act('wide');
+        one.step(300);
+        count += 1;
+      }
+      return count;
+    });
+    ok(presses[0] > 0 && presses[0] < 9 && presses[0] === presses[1], `${how}: in a galaxy, ESC brings you out as without the block (${presses[0]} presses, and ${presses[1]})`);
+  }
+});
+
+/* ---------------------------------------------------------------- the helper thread's life */
+part('helper', () => {
+  const run = sky(e);
+  e.T.registerBlockThread(null);
+  run.step(1);
+  run.act(BLOCK.on);
+  run.step(30);
+  const waiting = run.says().made;
+  e.T.registerBlockThread(e.made.starter);
+  run.step(5);
+  ok(waiting === 'making' && run.says().made === 'yes', `asked before it can be started, it waits and tries again (${waiting}, then ${run.says().made})`);
+  run.act(BLOCK.off);
+  e.T.registerBlockThread(null);
+  const never = sky(e);
+  never.step(1);
+  never.act(BLOCK.on);
+  never.step(1300);
+  ok(never.says().made === 'failed', `where it can never be started, it says so in the end (${never.says().made})`);
+  e.T.registerBlockThread(e.made.starter);
+  const sick = sky(e);
+  sick.step(1);
+  e.made.broken = true;
+  const before = e.made.ended;
+  sick.act(BLOCK.on);
+  sick.step(3);
+  e.made.broken = false;
+  ok(sick.says().made === 'failed' && e.made.ended === before + 1, `one that fails is ended at once (${e.made.ended - before})`);
+  const first = turned();
+  const count = e.made.ended;
+  const second = turned();
+  ok(e.made.ended === count + 1 && B.blockOf(second.state).places !== null, `a sky made anew ends the helper of the one before it (${e.made.ended - count})`);
+  first.at(0.5);
+  first.step(3);
+  const { places } = B.blockOf(first.state);
+  ok(places !== null && Math.abs(places.f - first.state.cosmos.rails.f) < 0.003, 'and that one, if it runs on, starts one of its own again');
 });
 
 /* ---------------------------------------------------------------- 7. motion off */

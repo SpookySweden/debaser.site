@@ -39,9 +39,11 @@ let start: (() => Worker) | null = null;
 export function registerBlockThread(make: () => Worker): void {
   start = make;
 }
+/** Whether there is a way to start one yet (`block-boot.ts` may still be loading). */
+export const blockStarter = (): boolean => start !== null;
 
 /** The asking side: one question out at a time. */
-export type BlockHelper = { ask: (asked: Omit<ToBlockThread, 'id'>) => void; busy: () => boolean; end: () => void };
+export type BlockHelper = { ask: (asked: Omit<ToBlockThread, 'id'>) => void; busy: () => boolean; end: () => void; ended: () => boolean };
 
 /** A helper started; null where there can be none. `heard`: its answers. */
 export function startBlockHelper(heard: (reply: FromBlockThread) => void): BlockHelper | null {
@@ -54,6 +56,7 @@ export function startBlockHelper(heard: (reply: FromBlockThread) => void): Block
   }
   let id = 0;
   let out = false;
+  let over = false;
   worker.onmessage = (event: MessageEvent<FromBlockThread>) => {
     if (event.data.id !== id) return;
     out = false;
@@ -72,7 +75,9 @@ export function startBlockHelper(heard: (reply: FromBlockThread) => void): Block
       worker.postMessage({ ...asked, id } satisfies ToBlockThread);
     },
     busy: () => out,
+    ended: () => over,
     end: () => {
+      over = true;
       worker.onmessage = null;
       worker.onerror = (event: ErrorEvent) => event.preventDefault?.();
       worker.terminate();

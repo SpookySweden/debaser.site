@@ -16,15 +16,19 @@ function block(planted = null) {
   const { BLOCK, blockLines } = e.lib('cyclical/block-words.ts');
   const handle = T.makeBlockHelper();
   // (`quiet`: asked, it says nothing, so that a frame timed is the frame alone.)
-  const made = { ms: [], placed: [], asked: 0, quiet: false };
-  T.registerBlockThread(() => {
+  // (`broken`: it answers that it failed. `ended`: how many were stopped. `starter`: what the page registers.)
+  const made = { ms: [], placed: [], asked: 0, quiet: false, broken: false, ended: 0 };
+  made.starter = () => {
     const worker = {
       onmessage: null,
       onerror: null,
-      terminate: () => undefined,
+      terminate: () => {
+        made.ended += 1;
+      },
       postMessage: (asked) => {
         made.asked += 1;
         if (made.quiet) return;
+        if (made.broken) return void worker.onmessage({ data: { type: 'failed', id: asked.id, message: 'broken on purpose' } });
         const { reply } = handle(asked);
         if (reply.type === 'places') {
           made.ms.push(reply.madeMs);
@@ -34,7 +38,8 @@ function block(planted = null) {
       },
     };
     return worker;
-  });
+  };
+  T.registerBlockThread(made.starter);
   return { ...e, T, B, L, F, R, BLOCK, blockLines, made };
 }
 

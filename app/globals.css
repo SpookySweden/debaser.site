@@ -389,6 +389,11 @@ html[data-sandbox] .cyclical-readout-label {
   gap: 0 calc(var(--spacing) * 4);
 }
 
+/* SANDBOX does not open while the block is on: HOME's panel does not offer it. */
+html[data-block] [data-home-start] {
+  visibility: hidden;
+}
+
 /* The strip along the bottom, where the dock's row was: TIME and TOOLS on one line (wrapping when narrow), the seven phases under. */
 .sandbox-strip {
   position: fixed;

@@ -2,7 +2,7 @@ import { dye, mix, pixel, type Engine, type EngineEnv, type Palette } from '../e
 import type { Values } from '../knobs';
 import { D } from './block-fields';
 import { EDGE, HALF_CUT, SOFT, standOf } from './block-life';
-import { startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
+import { blockStarter, startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
 import { BLOCK, CUTS, type BlockSays } from './block-words';
 import { spreadAt } from './cosmology';
 import { ease, RESCALE_FROM, SPREAD_TO, STILL_FROM } from './cycle';
@@ -28,9 +28,10 @@ import { charted, fitBox, SURVEY, SURVEY_ACTION, surveyEngine, surveying } from 
 /**
  * `turn`: degrees a second. `grow`: how fast more is let in (a second, on the logarithm). `soft`: the share of the way to its speed
  * each step. `leave`: steps from the map's own picture to the points. `back`: degrees a second on the way home.
- * `every`: how often places are asked for (ms), turned and on the map. `again`: at rest, one picture in so many is drawn afresh.
+ * `every`: how often places are asked for (ms), turned and on the map. `wait`: how long a helper is waited for before it is given up
+ * (ms). `again`: at rest, one picture in so many is drawn afresh.
  */
-export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, mapEvery: 8000, still: 15, again: 15 };
+export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, mapEvery: 8000, wait: 15_000, still: 15, again: 15 };
 /** How bright a square is: `first`, how many galaxies in it make it half as bright as it gets on one cut; `more`, how much that rises with each galaxy a square holds on the average; `top`, the brightest, toward the ink. */
 export const POINTS = { first: 0.35, more: 1.6, top: 0.92 };
 /** What motion off steps the thickness through. */
@@ -67,6 +68,8 @@ export type Block = {
   glide: { vx: number; vy: number } | null;
   helper: BlockHelper | null;
   failed: boolean;
+  /** Since when a helper has been waited for. */
+  since: number;
   places: Places | null;
   askedAt: number;
   /** The points as last drawn, what they were drawn for, and how many pictures ago. */
@@ -102,8 +105,16 @@ const onMap = (b: Block): boolean => b.angle === 0 && b.cuts <= 1 && Math.abs(b.
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: 0, turn: 0, more: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, places: null, askedAt: -Infinity, shot: new Uint32Array(0), shotFor: '', shotAge: 0, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, shot: new Uint32Array(0), shotFor: '', shotAge: 0, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
+
+/** A sky's helper ended, and its block let go. */
+function endHelper(b: Block): void {
+  if (b.helper === null) return;
+  b.helper.end();
+  helping.delete(b.helper);
+  b.helper = null;
+}
 
 /** The answer for these galaxies, or null while there is none. */
 function placesOf(b: Block, cosmos: CyclicalState): Places | null {
@@ -114,10 +125,21 @@ function placesOf(b: Block, cosmos: CyclicalState): Places | null {
 /** Asks the helper where everything is now, if it is free and it is time. */
 function ask(b: Block, cosmos: CyclicalState, force = false): void {
   if (b.failed) return;
+  // (Ended for a sky that came after: started again, now that this one runs.)
+  if (b.helper?.ended() === true) b.helper = null;
+  if (b.helper === null && !blockStarter()) {
+    const real = CYCLICAL_CLOCK.now();
+    b.since = Math.min(b.since, real);
+    b.failed = real - b.since > TURN.wait;
+    return;
+  }
   if (b.helper === null) {
     b.helper = startBlockHelper((reply) => {
-      if (reply.type === 'failed') b.failed = true;
-      else b.places = reply;
+      if (reply.type !== 'failed') b.places = reply;
+      else {
+        b.failed = true;
+        endHelper(b);
+      }
     });
     if (b.helper !== null) helping.add(b.helper);
   }
@@ -539,8 +561,8 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   let b = BLOCKS.get(state);
   if (name === BLOCK.on) {
     if (b === undefined) {
-      // (A still sky is made anew when its window changes size: the one before it is gone.)
-      if (env.still === true) endBlockHere();
+      // (A sky made anew on this thread: the one before it is gone, or resting.)
+      endBlockHere();
       b = newBlock();
       BLOCKS.set(state, b);
       if (!surveying(state)) surveyEngine.action?.(state, SURVEY_ACTION, values, env);
@@ -550,10 +572,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   }
   if (b === undefined) return OURS.has(name) ? undefined : surveyEngine.action?.(state, name, values, env);
   if (name === BLOCK.off) {
-    if (b.helper !== null) {
-      b.helper.end();
-      helping.delete(b.helper);
-    }
+    endHelper(b);
     BLOCKS.delete(state);
     said = null;
     if (surveying(state)) surveyEngine.action?.(state, SURVEY_ACTION, values, env);
