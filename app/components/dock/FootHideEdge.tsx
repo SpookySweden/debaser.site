@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { fullscreenBox } from '../../lib/ui/whole-site-fullscreen';
 import { FOOT_DROP_MS, FOOT_PARTS, FOOT_RISE_MS, footHides, footHidesOnServer, footUp, footUpOnServer, setFootUp, subscribeToFootHide } from '../../lib/ui/foot-hide';
 
 /**
@@ -12,9 +13,14 @@ import { FOOT_DROP_MS, FOOT_PARTS, FOOT_RISE_MS, footHides, footHidesOnServer, f
  * The strip is an element, not a listener on the page, because another site's player in a frame (Jellyfin, Vimeo) keeps the
  * pointer's moves to itself: the strip lies over the frame's last few pixels and still feels them.
  *
- * Nothing rises while anything is fullscreen (Luke: "make sure it doesnt clash while fullscreening a video"): a fullscreen
- * picture has its own bar along its foot, and the edge belongs to it.
+ * Nothing rises while a picture is fullscreen (Luke: "make sure it doesnt clash while fullscreening a video"): a fullscreen
+ * picture has its own bar along its foot, and the edge belongs to it. The WHOLE SITE fullscreen is not that (`pictureFull`):
+ * the installed app puts the site fullscreen on the first press (`installed-fullscreen.ts`), and there the foot must still
+ * rise (Luke, 2026-12-22, in the installed app: "the module bar doesnt seem to come back when hovering at the bottom").
  */
+/** Whether something other than the whole site is fullscreen: a room's picture, a player, the remote screen. The one question all three places ask. */
+const pictureFull = (): boolean => fullscreenBox() !== null;
+
 export default function FootHideEdge() {
   const hides = useSyncExternalStore(subscribeToFootHide, footHides, footHidesOnServer);
   const up = useSyncExternalStore(subscribeToFootHide, footUp, footUpOnServer);
@@ -64,7 +70,7 @@ export default function FootHideEdge() {
     };
     const gone = () => drop();
     const fullscreen = () => {
-      if (document.fullscreenElement !== null) setFootUp(false);
+      if (pictureFull()) setFootUp(false);
     };
     // Risen by the keyboard or a touch, with no pointer over it: the clock starts now. A pointer resting where it rose
     // (on the edge, on the dock's arrow) sends no more moves, and keeps it.
@@ -87,7 +93,7 @@ export default function FootHideEdge() {
   useEffect(() => {
     if (!hides) return;
     const focused = (event: FocusEvent) => {
-      if (document.fullscreenElement !== null) return;
+      if (pictureFull()) return;
       if (event.target instanceof Element && event.target.closest(FOOT_PARTS) !== null && event.target.matches(':focus-visible')) {
         byKeyboard.current = true;
         setFootUp(true);
@@ -119,7 +125,7 @@ function FootEdge() {
     if (edge === null) return;
     let timer = 0;
     const rise = () => {
-      if (document.fullscreenElement === null) setFootUp(true);
+      if (!pictureFull()) setFootUp(true);
     };
     const rest = (event: PointerEvent) => {
       window.clearTimeout(timer);
@@ -139,5 +145,5 @@ function FootEdge() {
       edge.removeEventListener('dragenter', rise);
     };
   }, []);
-  return <div aria-hidden="true" className="foot-edge fixed inset-x-0 bottom-0 z-popout h-1" data-foot-edge />;
+  return <div aria-hidden="true" className="foot-edge fixed inset-x-0 bottom-0 z-popout h-1.5" data-foot-edge />;
 }

@@ -10,16 +10,17 @@ import { SHOWCASE_LABELS, type ShowcaseAnswer, type ShowcasePick, type ShowcaseP
 import { useShowcase } from '../lib/profile/use-showcase';
 import { PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
+import { DEFAULT_DENSITY } from '../lib/web/media-density';
+import { viewListClass } from '../lib/web/media-view';
 import type { WebItem } from '../lib/web/types';
 import ForumGalleryTile from './ForumGalleryTile';
 import { useForum } from './ForumProvider';
 import MediaThumbnail from './MediaThumbnail';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import SongCoverCard from './SongCoverCard';
-import { WebRow } from './WebStream';
+import { WebRow } from './media-card/MediaCard';
 
 const NO_HOSTS = {};
-const NOTHING = () => undefined;
 
 /**
  * A profile's SHOWCASE (SPEC-profile-pages.md, push 5b): up to four things public on the site, each drawn as the card
@@ -76,7 +77,7 @@ function GoneCard({ kind }: { kind: string }) {
   );
 }
 
-/** A book as the MEDIA page draws it, read from the book's own details (as its page reads them). */
+/** A book as MEDIA's own card, the uniform one whatever view the reader keeps for MEDIA, read from the book's own details (as its page reads them). */
 function BookCard({ bookRef }: { bookRef: string }) {
   const [item, setItem] = useState<WebItem | null | undefined>(undefined);
   useEffect(() => {
@@ -102,9 +103,11 @@ function BookCard({ bookRef }: { bookRef: string }) {
     );
   }
   return (
-    <ul>
-      <WebRow item={{ ...item, alsoOn: [] }} extraHosts={NO_HOSTS} found={false} onCreator={NOTHING} />
-    </ul>
+    <div data-media-density={DEFAULT_DENSITY}>
+      <ul className={viewListClass('grid')}>
+        <WebRow item={{ ...item, alsoOn: [] }} extraHosts={NO_HOSTS} found={false} view="grid" menuBelow />
+      </ul>
+    </div>
   );
 }
 
