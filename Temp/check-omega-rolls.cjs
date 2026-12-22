@@ -110,10 +110,10 @@ for (let seed = 1 + FROM; seed <= SEEDS + FROM; seed += 1) {
         // frame before, through and after it (seed 10, 2026-12-22: 5.2, 6.1, 6.4, 7.5, a red at the 6 this allowed). So it may
         // stay where it was or go on as it went, within the two cells of rule 3 (136 hand-overs over 24 seeds: 1.2 at most).
         // (Slowing as it hands over it lands between the two, so it is measured to the way between them: over 48 seeds, 542 hand-overs on main, 2.6 cells
-        // off that way at the most, HOME switched off 2.2; as it was measured, main broke it 5 times in 48 and only the first nine seeds never did.)
+        // off that way at the most, HOME switched off 2.2; as it was measured, main broke it 5 times in 48 and only the first nine seeds never did. Back to 2 with SMOOTH ROLLS 2, which mends this hand-over.)
         const along = was.move === null ? 0 : Math.max(0, Math.min(1, ((at.x - was.at.x) * was.move.x + (at.y - was.at.y) * was.move.y) / Math.max(1e-9, was.move.x ** 2 + was.move.y ** 2)));
         const jump = gap === 0 || was.move === null ? gap : Math.hypot(at.x - was.at.x - along * was.move.x, at.y - was.at.y - along * was.move.y);
-        if (jump > 3) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
+        if (jump > 2.7) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
         if (inside) ins += 1;
         else outs += 1;
       }
