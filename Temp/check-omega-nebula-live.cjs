@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -15,6 +15,7 @@ const PLANTS = {
   still: [LIVE, 'if (want >= 1) newer(v, b);', 'pair.part = want;'],
   twice: [LIVE, 'const part = (end - least) / 256;', 'const part = 1;'],
   double: [LIVE, 'const [least, end] = v === round ? [0, 256] : leftBy(round, v.members[0].stood.name);', 'const [least, end] = [0, 256];'],
+  blink: [LIVE, 'v.moved = v.of === v.shown.a ? Math.abs(out - v.out) : v.moved;', 'v.moved = Math.abs(out - v.out);'],
   busy: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'hushed = msg.on;', ''],
   lost: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'if (looks.size + makes.size + deals.size === 0) end();\n    else rest();', 'end();'],
   holes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const keeps = 256 - (second >>> 24);', 'const keeps = veil === 0 ? 256 : 0;'],

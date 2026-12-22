@@ -114,8 +114,9 @@ type View = {
   /** How far out of place its picture is (cells), and how fast that grows (cells a second). */
   out: number;
   drift: number;
-  /** ...and by how much since the last picture. */
+  /** ...and by how much since the last picture, and of which that was measured (another's place is no movement). */
   moved: number;
+  of: Shot | null;
   seenAt: number;
 };
 type Held = { sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; was: From; swing: number; /** Flying from star to star, by the last picture; and the clouds a sun may be behind, as they lie on the screen now. */ flies: boolean; dusty: Dusty[] };
@@ -167,7 +168,7 @@ export function endNebulae(): void {
   restTill = 0;
 }
 
-const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, swapped: 1, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, moved: 0, seenAt: now });
+const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, swapped: 1, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, moved: 0, of: null, seenAt: now });
 function newCloud(stood: Stood, now: number): Cloud {
   const c: Cloud = { stood, side: 0, e: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 1 }, off: 0, cells: 0, ahead: false, view: newView(now) };
   c.view.members.push(c);
@@ -225,7 +226,8 @@ function goOn(v: View, now: Now, dt: number, up: boolean): void {
   }
   const out = outOf(v.shown.a, v, now.camera);
   if (dt > 0) v.drift += (Math.max(0, (out - v.out) / dt) - v.drift) * Math.min(1, dt * 3);
-  v.moved = Math.abs(out - v.out);
+  v.moved = v.of === v.shown.a ? Math.abs(out - v.out) : v.moved;
+  v.of = v.shown.a;
   v.out = out;
   if (v.old !== null && (v.swapped = Math.min(1, v.swapped + (dt / SWAP) * (1 + Math.min(4, v.drift / OUT.rough)))) >= 1) {
     v.old = null;

@@ -18,7 +18,7 @@ import { type Camera, NEAR_PLANE, type StarSystem, project } from './universe';
 import { DWARF } from './powers';
 import { type AddBodies, listDots } from './draw-added';
 import {
-  LOOSE_FROM, LOOSE_OVER, backAt, backCol, bandGlow, companionsOf, dotAt, dotCol, dotDepth, dotOrder, drawnBy, drawnLast, giveBack, glintAt,
+  LOOSE_FROM, LOOSE_OVER, backAt, backCol, bandGlow, companionsOf, dotAt, dotCol, dotDepth, dotOrder, dotSky, drawnBy, drawnLast, giveBack, glintAt,
   glintCol, glintDepth, glintInk, glintOrder, glintOver, heartInk, hider, keepCells, laterAt, laterCol, laterDepth, laterOrder, lensDepth,
   lensDisc, lensOrder, lensRing, lensX, lensY, scratch, twoAt, where,
 } from './draw-lists';
@@ -204,13 +204,14 @@ export function drawBodies(f: AddBodies) {
       pixels[i] = glintOver[g] < 0 || pixels[i] === 0 ? glintCol[g] : mix(pixels[i], glintInk[g] || white, glintOver[g]);
     }
   };
-  // The handed dots (C6), as far as this depth: each is a light over what is behind it, as a satellite is, and darkens nothing (`on-page.ts`).
+  // The handed dots (C6), as far as this depth: each covers a body behind it, as a satellite does; over the open sky and its clouds it is a light, and darkens nothing (`on-page.ts`).
   let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black, rf, gearG) : 0;
+  for (let d = 0; d < handed; d += 1) dotSky[d] = pixels[dotAt[d]];
   const handedTo = (depth: number) => {
     for (; handed > 0; handed -= 1) {
       const d = dotOrder[handed - 1];
       if (dotDepth[d] < depth) break;
-      pixels[dotAt[d]] = laidOn(pixels[dotAt[d]], dotCol[d]);
+      pixels[dotAt[d]] = pixels[dotAt[d]] === dotSky[d] ? laidOn(dotSky[d], dotCol[d]) : dotCol[d];
     }
   };
   const bendAt = (k: number) => {
