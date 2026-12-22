@@ -10,10 +10,14 @@
 /** Each piece whose own cells are caught: its name in the code, and which argument is the picture. */
 const PIECES = [['drawSmall', 0, 'far'], ['drawFarGalaxies', 3, 'far'], ['drawMoments', 4, 'star'], ['drawJets', 0, 'star'], ['drawField', 0, 'star'], ['drawBody', 0, 'body'], ['drawGrand', 0, 'dark'], ['holeDisc', 0, 'dark'], ['drawHole', 1, 'dark']];
 
-/** The catches put in place so far, in every script the page was given: the check stops if one is missing. */
+/** Which laws each catch is the eye of ('*': all of them: the hands). One that is missing blinds its own laws, which say so; the others go on. */
+const FAR = ['near', 'many', 'before'];
+const EYES = { drawSmall: FAR, drawFarGalaxies: FAR, drawMoments: ['before'], drawJets: ['before'], drawField: ['before'], drawBody: ['before'], drawGrand: ['dark'], holeDisc: ['dark'], drawHole: ['dark'], stepOmega: ['*'], renderOmega: ['*'], drawSystems: ['before', 'jump', 'dark'], renderCyclical: ['dark'], terrainDraw: ['steady', 'dark'] };
+/** The catches put in place so far, in every script the page was given, and the lines that weren't where they were. */
 const FOUND = new Set();
-const WANTED = [...PIECES.map(([name]) => name), 'stepOmega', 'drawSystems', 'renderCyclical', 'terrainDraw', 'farSky', 'every small far galaxy', "every one of the web's"];
-const lost = () => WANTED.filter((name) => !FOUND.has(name));
+const MISSED = new Map();
+/** What is blind: { what, laws } for each catch that found no place. */
+const lost = () => [...Object.keys(EYES).filter((name) => !FOUND.has(name)).map((name) => ({ what: name, laws: EYES[name] })), ...[...MISSED].map(([what, laws]) => ({ what, laws }))];
 
 function more(source) {
   let out = source;
@@ -21,59 +25,44 @@ function more(source) {
   /** A thing of another file, as this file's code says it. */
   const whole = (name) => out.match(new RegExp(`[\\w$]+\\["${name}"\\]`))?.[0] ?? name;
   const has = (name) => {
-    if (!new RegExp(`(\\n|\\*\\/ )function ${name}\\(`).test(out)) return false;
+    // (Two are called `drawSmall`: the web's own, drawn small, is told from the far galaxies by its first word.)
+    if (!new RegExp(`(\\n|\\*\\/ )function ${name}\\(${name === 'drawSmall' ? '(?!state)' : ''}`).test(out)) return false;
     FOUND.add(name);
     return true;
   };
-  const missed = [];
-  const put = (find, to) => {
+  const put = (laws, what, find, to) => {
     const next = out.replace(find, to);
-    if (next === out) missed.push(String(find));
+    if (next === out) MISSED.set(what, laws);
     out = next;
   };
   if (has('stepOmega')) {
-    const fns = ['webZoom', 'middleCell', 'zoomMost', 'stageIntoBuf', 'fateAt', 'newFate', 'newPlace', 'dotAt', 'galaxySeed', 'specOfDot', 'goTo'].map((n) => `${n}: ${named(n)}`).join(', ');
-    put(/(?:\n|\*\/ )function stepOmega\(state, values, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.fn ??= { step: stepOmega, render: renderOmega, act: actOmega, valuesOf: galaxyValues, share: shareNow, place: dotPlace, depth: depthOf, scale: scaleOf, held: dotHeld, press: (...a) => omegaEngine.press(...a), ${fns}, farSky: ${named('farSky') === 'undefined' ? out.match(/([\w$]+\["farSky"\])/)?.[1] ?? 'undefined' : named('farSky')} }; if (__l.held && !__l.mine) return; }`);
-    put(/(?:\n|\*\/ )function renderOmega\(state, values, pixels, palette, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.palette = palette; if (__l.held && !__l.mine) return; }`);
+    const fns = ['middleCell', 'zoomMost', 'dotAt', 'galaxySeed', 'specOfDot', 'goTo'].map((n) => `${n}: ${named(n)}`).join(', ');
+    put(['*'], 'stepOmega', /(?:\n|\*\/ )function stepOmega\(state, values, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.fn ??= { step: stepOmega, render: renderOmega, act: actOmega, valuesOf: galaxyValues, share: shareNow, place: dotPlace, depth: depthOf, scale: scaleOf, held: dotHeld, press: (...a) => omegaEngine.press(...a), ${fns} }; if (__l.held && !__l.mine) return; }`);
+    if (has('renderOmega')) put(['*'], 'renderOmega', /(?:\n|\*\/ )function renderOmega\(state, values, pixels, palette, env\) \{/, (m) => `${m}\n const __l = globalThis.__laws; if (__l !== undefined) { __l.palette = palette; if (__l.held && !__l.mine) return; }`);
     // (What the sky is really handed, whatever the code hands it.)
-    put(/([\w$]+\["farSky"\]\.hour) = (?!undefined)[^;\n]+;/, (m, at) => (FOUND.add('farSky'), `${m} if (globalThis.__laws !== undefined) globalThis.__laws.skyHour = ${at};`));
-  }
-  // The far galaxies all round, not only where you look: each by the very lines that draw it, asked of the whole list first.
-  if (has('drawSmall') && /look\.share <= 0\) return 0;/.test(out)) {
-    const body = out.slice(out.search(/(\n|\*\/ )function drawSmall\(pixels/));
-    const own = (name) => body.match(new RegExp(`\\n\\s*(const ${name} = [^;\\n]*;)`))?.[1];
-    if (['clear', 'lit', 'long'].some((name) => own(name) === undefined)) missed.push('the far galaxies of the whole sky (drawSmall)');
-    else put(/if \(look\.share <= 0\) return 0;/, (m) => (FOUND.add('every small far galaxy'), `${m} if (globalThis.__laws?.watch === true) { const { focal } = camera; for (const g of smallOf(look.seed)) { ${own('clear')} ${own('lit')} if (lit <= 0) continue; ${own('long').replace('const', 'let')} globalThis.__laws.sphere.push(2 * long); } }`));
-  }
-  if (has('drawFarGalaxies')) {
-    const [all, list] = out.match(/for \(const far of ([^{\n]*[\w$\])])\)\s?\{/) ?? [];
-    const least = Number(out.match(/if \(long < ([\d.]+) \|\| cx < -long/)?.[1] ?? 0.5);
-    if (list === undefined) missed.push('the far galaxies of the whole sky (drawFarGalaxies)');
-    else put(all, (m) => (FOUND.add("every one of the web's"), `if (globalThis.__laws?.watch === true) for (const far of ${list}) if (far.size * focal >= ${least}) globalThis.__laws.sphere.push(2 * far.size * focal);\n    ${m}`));
+    put(['moment'], 'the hour the sky is handed', /([\w$]+\["farSky"\]\.hour) = (?!undefined)[^;\n]+;/, (m, at) => `${m} if (globalThis.__laws !== undefined) globalThis.__laws.skyHour = ${at};`);
   }
   // A piece that draws: the picture before it and after it, so its cells are known (and nothing else's).
   for (const [name, at, kind] of PIECES) {
     // (The build leaves a function on the line its comment ends on.)
-    const find = new RegExp(`(\\n|\\*\\/ )function ${name}\\(`);
-    if (!find.test(out)) continue;
-    FOUND.add(name);
-    put(find, (_, before) => `${before}function ${name}(...a) { const l = globalThis.__laws; if (l === undefined || l.watch !== true || !(a[${at}] instanceof Uint32Array)) return __laws_${name}(...a); const was = a[${at}].slice(); const said = __laws_${name}(...a); l.caught(${JSON.stringify(name)}, ${JSON.stringify(kind)}, was, a[${at}]); return said; }\nfunction __laws_${name}(`);
+    const find = new RegExp(`(\\n|\\*\\/ )function ${name}\\(${name === 'drawSmall' ? '(?!state)' : ''}`);
+    if (!has(name)) continue;
+    put(EYES[name], name, find, (_, before) => `${before}function ${name}(...a) { const l = globalThis.__laws; if (l === undefined || l.watch !== true || !(a[${at}] instanceof Uint32Array)) return __laws_${name}(...a); const was = a[${at}].slice(); const said = __laws_${name}(...a); l.caught(${JSON.stringify(name)}, ${JSON.stringify(kind)}, was, a[${at}]);${kind === 'far' ? ` if (l.round === true) l.allRound(${JSON.stringify(name)}, __laws_${name}, a);` : ''} return said; }\nfunction __laws_${name}(`);
   }
   if (has('drawSystems')) {
     // Where every sun is on the screen, and every body the picture has (kind 0 a sun, 1 a planet, 2 a moon, 3 a hole, 4 the heart).
-    put(/\n(\s*)const gd = depth \/ gearG;/, (m) => `${m} globalThis.__laws?.suns?.push(k, ${whole('where')}.sx, ${whole('where')}.sy, depth);`);
-    put(/\n(\s*)for \(const n of order\)\s?\{/, (m) => `${m} if (globalThis.__laws?.watch === true) globalThis.__laws.bodies.push([s.kind[n], s.sx[n], s.sy[n], s.rad[n], terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting ? 1 : 0]);`);
+    put(['jump'], 'where every sun is (drawSystems)', /\n(\s*)const gd = depth \/ gearG;/, (m) => `${m} globalThis.__laws?.suns?.push(k, ${whole('where')}.sx, ${whole('where')}.sy, depth);`);
+    put(['before', 'dark'], 'the bodies of the picture (drawSystems)', /\n(\s*)for \(const n of order\)\s?\{/, (m) => `${m} if (globalThis.__laws?.watch === true) globalThis.__laws.bodies.push([s.kind[n], s.sx[n], s.sy[n], s.rad[n], terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting ? 1 : 0]);`);
     // The far suns of a galaxy's sky, one by one: lit ones in a galaxy with none lit yet are before their time.
-    put(/\n(\s*)pixels\[i\] = (?=[^\n]*Math\.min\(0\.95, 0\.14)/, (m) => `\n if (globalThis.__laws?.watch === true) globalThis.__laws.stars.push(i);${m}`);
-    put(/\n(\s*)pixels\[Math\.floor\(sy\) \* w \+ Math\.floor\(sx\)\] = (?=[^\n]*\(0\.15 \+ 0\.4)/, (m) => `\n if (globalThis.__laws?.watch === true) globalThis.__laws.stars.push(Math.floor(sy) * w + Math.floor(sx));${m}`);
+    put(['before'], 'the far suns (drawSystems)', /\n(\s*)pixels\[i\] = (?=[^\n]*Math\.min\(0\.95, 0\.14)/, (m) => `\n if (globalThis.__laws?.watch === true) globalThis.__laws.stars.push(i);${m}`);
+    put(['before'], 'the faint far suns (drawSystems)', /\n(\s*)pixels\[Math\.floor\(sy\) \* w \+ Math\.floor\(sx\)\] = (?=[^\n]*\(0\.15 \+ 0\.4)/, (m) => `\n if (globalThis.__laws?.watch === true) globalThis.__laws.stars.push(Math.floor(sy) * w + Math.floor(sx));${m}`);
   }
   // The web's own holes when the universe is still or drawing in (`cyclical/sim.ts` drawSmall draws them itself).
-if (has('renderCyclical')) put(/\n(\s*)const xa = Math\.max\(0, Math\.floor\(cx - reach\)\);/, (m) => `\n { const l = globalThis.__laws; if (l?.env !== undefined) { if (l.holesOf !== l.nth) [l.holesOf, l.holes] = [l.nth, []]; l.holes.push([cx, cy, r]); } }${m}`);
+  if (has('renderCyclical')) put(['dark'], "the web's own holes (renderCyclical)", /\n(\s*)const xa = Math\.max\(0, Math\.floor\(cx - reach\)\);/, (m) => `\n { const l = globalThis.__laws; if (l?.env !== undefined) { if (l.holesOf !== l.nth) [l.holesOf, l.holes] = [l.nth, []]; l.holes.push([cx, cy, r]); } }${m}`);
   if (has('terrainDraw')) {
     // The ground under each sample of the picture (TERRAIN READABLE's meter, `flicker.cjs` on claude/terrain-readable).
-    put(/\n(\s*)let drawn = 0;\n\s*const perSN = 1 \/ SN;/, (m) => ` if (globalThis.__laws?.watch === true && !warming) globalThis.__laws.ground = { sHit, sQx, sQy, sQz, sH, sBiome, CE, M, w: width, at: { GW, SN, k: camK, lift: rayLift, cx, cy, r } };${m}`);
+    put(['steady', 'dark'], 'the ground (terrainDraw)', /\n(\s*)let drawn = 0;\n\s*const perSN = 1 \/ SN;/, (m) => ` if (globalThis.__laws?.watch === true && !warming) globalThis.__laws.ground = { sHit, sQx, sQy, sQz, sH, sBiome, CE, M, w: width, at: { GW, SN, k: camK, lift: rayLift, cx, cy, r } };${m}`);
   }
-  if (missed.length > 0) globalThis.__lawsMissed = [...(globalThis.__lawsMissed ?? []), ...missed];
   return out;
 }
 
@@ -182,6 +171,75 @@ function install({ epoch, length }) {
       const cells = [];
       for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i] && (kind !== 'dark' || (px[i] & 0xffffff) === 0)) cells.push(i);
       L.pieces.push({ name, kind, cells });
+    }
+  };
+
+  /**
+   * The far galaxies all round, not only where you look, each as long as it is DRAWN: the piece itself (whatever its lines say) draws again on an
+   * empty picture that only listens, turned to sixty sides of the sky in turn, and each galaxy counts on the side it is nearest the middle of.
+   * One ends where the piece asks what stands before the next (`look.before`), or where a cell is written that doesn't touch it.
+   */
+  const WAYS = 60;
+  const sides = Array.from({ length: WAYS }, (_, k) => {
+    const y = 1 - (2 * k + 1) / WAYS;
+    const turn = k * Math.PI * (3 - Math.sqrt(5));
+    const r = Math.sqrt(1 - y * y);
+    const f = [r * Math.cos(turn), y, r * Math.sin(turn)];
+    // (Right and up, square to it: none of them looks straight up.)
+    const right = [f[2] / r, 0, -f[0] / r];
+    return { f, right, up: [f[1] * right[2] - f[2] * right[1], f[2] * right[0] - f[0] * right[2], f[0] * right[1] - f[1] * right[0]] };
+  });
+  const drawnRound = (draw, a) => {
+    const [px, cam, look] = [a.findIndex((x) => x instanceof Uint32Array && x.length === env.w * env.h), a.findIndex((x) => typeof x?.focal === 'number' && typeof x.fx === 'number'), a.findIndex((x) => typeof x?.before === 'function')];
+    const [w, h] = [a.indexOf(env.w), a.indexOf(env.h)];
+    if ([px, cam, w, h].includes(-1)) throw new Error('its picture, its camera or its size is no longer handed to it');
+    const { focal } = a[cam];
+    // (As far as the sky is from the nearest side's middle at the most, 0.36, and a galaxy's length more.)
+    const size = 2 * Math.ceil(focal * Math.tan(0.36) + 40);
+    const longs = [];
+    sides.forEach(({ f, right, up }, k) => {
+      let one = null;
+      const end = () => {
+        if (one === null) return;
+        const [x, y] = [((one.x0 + one.x1 + 1) / 2 - size / 2) / focal, (size / 2 - (one.y0 + one.y1 + 1) / 2) / focal];
+        const way = [0, 1, 2].map((c) => f[c] + right[c] * x + up[c] * y);
+        const near = (s) => s.f[0] * way[0] + s.f[1] * way[1] + s.f[2] * way[2];
+        const own = near(sides[k]);
+        if (sides.every((s) => near(s) <= own)) longs.push(Math.max(one.x1 - one.x0, one.y1 - one.y0) + 1);
+        one = null;
+      };
+      const heard = (i) => {
+        const [x, y] = [i % size, Math.floor(i / size)];
+        if (one !== null && (x < one.x0 - 2 || x > one.x1 + 2 || y < one.y0 - 2 || y > one.y1 + 2)) end();
+        if (one === null) one = { x0: x, x1: x, y0: y, y1: y };
+        else Object.assign(one, { x0: Math.min(one.x0, x), x1: Math.max(one.x1, x), y0: Math.min(one.y0, y), y1: Math.max(one.y1, y) });
+      };
+      const listens = new Proxy(new Uint32Array(0), {
+        get: (_, key) => {
+          if (key === 'length') return size * size;
+          if (typeof key === 'string' && key >= '0' && key <= '9~') return 0;
+          throw new Error(`it draws by ${String(key)}, which nobody hears`);
+        },
+        set: (_, key, value) => (Number.isInteger(+key) && value !== 0 && heard(+key), true),
+        getPrototypeOf: () => Uint32Array.prototype,
+      });
+      const b = [...a];
+      b[px] = listens;
+      [b[w], b[h]] = [size, size];
+      b[cam] = { ...a[cam], fx: f[0], fy: f[1], fz: f[2], rx: right[0], ry: right[1], rz: right[2], ux: up[0], uy: up[1], uz: up[2] };
+      if (look >= 0) b[look] = { ...a[look], before: (...way) => (end(), a[look].before(...way)) };
+      draw(...b);
+      end();
+    });
+    return longs;
+  };
+  L.allRound = (name, draw, a) => {
+    try {
+      const longs = drawnRound(draw, a);
+      if (longs.length === 0 && L.pieces.some((p) => p.name === name && p.longs?.length > 0)) throw new Error('it drew some on the screen, and none was heard');
+      L.sphere.push(...longs);
+    } catch (error) {
+      L.deaf = `${name}: ${error.message}`;
     }
   };
 
@@ -489,17 +547,23 @@ function install({ epoch, length }) {
   /* ---------------- the eyes */
 
   const parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
-  /** TOO NEAR and BEFORE ITS TIME: the far galaxies this picture drew, the suns, the bodies. */
-  L.look = (values = L.v) => {
-    L.watch = true;
+  /** BEFORE ITS TIME: the far galaxies this picture drew, the suns, the bodies; and `round`, TOO NEAR and TOO MANY: every far galaxy all round. */
+  L.look = (values = L.v, round = false) => {
+    L.deaf = null;
+    [L.watch, L.round] = [true, round];
     L.draw(values);
-    L.watch = false;
+    [L.watch, L.round] = [false, false];
     const s = st();
     const longs = L.pieces.filter((p) => p.kind === 'far').flatMap((p) => p.longs);
     const stars = new Set(L.stars);
     for (const p of L.pieces) if (p.kind === 'star') for (const i of p.cells) stars.add(i);
     const on = L.bodies.filter(([, x, y, r]) => x >= -r && y >= -r && x < env.w + r && y < env.h + r);
-    return { farMost: Math.max(0, ...longs, ...(s.rung === 'galaxy' ? L.sphere : [])), sphere: L.sphere.filter((n) => n > 1).length, meeting: L.meeting(), farOver4: longs.filter((n) => n > 4).length, far: longs.length, stars: stars.size, pieces: Object.fromEntries(L.pieces.map((p) => [p.name, p.longs?.length ?? p.cells.length])), suns: on.filter((b) => b[0] === 0).length, worlds: on.filter((b) => b[0] === 1 || b[0] === 2).length, holes: on.filter((b) => b[0] >= 3).length, body: L.pieces.filter((p) => p.kind === 'body').reduce((sum, p) => sum + p.cells.length, 0), inside: s.rung === 'galaxy' };
+    return { deaf: L.deaf, farMost: Math.max(0, ...L.sphere), sphere: L.sphere.filter((n) => n > 1).length, meeting: L.meeting(), farOver4: L.sphere.filter((n) => n > 4).length, far: longs.length, stars: stars.size, pieces: Object.fromEntries(L.pieces.map((p) => [p.name, p.longs?.length ?? p.cells.length])), suns: on.filter((b) => b[0] === 0).length, worlds: on.filter((b) => b[0] === 1 || b[0] === 2).length, holes: on.filter((b) => b[0] >= 3).length, body: L.pieces.filter((p) => p.kind === 'body').reduce((sum, p) => sum + p.cells.length, 0), inside: s.rung === 'galaxy' };
+  };
+  /** What a measure that broke off may have left on. */
+  L.tidy = () => {
+    [L.watch, L.round, L.keep, L.suns] = [false, false, false, null];
+    L.act(`sandbox ${JSON.stringify({ on: false, clock: { own: false, anchorReal: now(), anchorSim: now(), speed: 1, paused: false, watch: null, glide: null, pace: 0, world: 0, length }, tool: 'look' })}`);
   };
   /** Whether another galaxy is meeting yours at this moment. */
   L.meeting = () => {
