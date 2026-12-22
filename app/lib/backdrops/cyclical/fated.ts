@@ -78,11 +78,11 @@ export const SINK_MINUTES: Readonly<Record<'ring' | 'fall', number>> = { ring: 5
 export const MOON_FLOOR = 1.6;
 
 /**
- * V4a: each kind off until it is played: PASS and CAUGHT by V4b (CYCLICAL), SPIKE by V4c (CROWD ONE; on: `spike-play.ts`). The slots are always
+ * V4a: each kind has its own switch, on once it is played: PASS and CAUGHT by V4b (`wander-play.ts`), SPIKE by V4c (`spike-play.ts`). The slots are always
  * worked out for all three, and a kind that is off gives its slots back to the old kinds, so turning one on never moves
  * another's slots (V4b and V4c land in either order). All off, every list is the one it always was, to the bit.
  */
-export const BRIEF: Record<BriefKind, boolean> = { pass: false, caught: false, spike: true };
+export const BRIEF: Record<BriefKind, boolean> = { pass: true, caught: false, spike: true };
 /** How many a cycle (section 22.3): wanderers (of which `caught` are held; a dwarf's one is caught 1 cycle in 2) and spikes. */
 export const BRIEF_PER_CYCLE: Readonly<Record<KindId | 'home', { wanderers: number; caught: number; spikes: number }>> = {
   dwarf: { wanderers: 1, caught: 0.5, spikes: 1 },
