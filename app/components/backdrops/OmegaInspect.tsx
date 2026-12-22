@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, 
 import { backdropCard, subscribeToBackdropCard } from '../../lib/backdrops/card';
 import type { Card } from '../../lib/backdrops/cyclical/edit-model';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, editAction } from '../../lib/backdrops/cyclical/edit-words';
-import { CALM, sandboxNow, setSandbox, subscribeToSandbox, togglePause } from '../../lib/backdrops/cyclical/sandbox';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 import InspectCard from './InspectCard';
 
@@ -59,12 +58,12 @@ function inside(at: { x: number; y: number }, holder: HTMLElement): { x: number;
  * set live. It sits at the right edge, over the sky and under the menus (`z-sky-label`, as the corner label), absolutely
  * placed so it moves nothing; its height stops short of SANDBOX's strip (globals.css), its rows scrolling in it. Its title
  * line drags it elsewhere, never past an edge (two presses dock it again). Every key goes back to the sky as a one-press
- * action word (`edit-words.ts`); the numbers it shows are the sky's own, sent after the steps that changed them. PAUSE is
- * SANDBOX's own, so it is drawn only in SANDBOX.
+ * action word (`edit-words.ts`); the numbers it shows are the sky's own, sent after the steps that changed them. There is
+ * no PAUSE here: SANDBOX's pause does not stop a galaxy's bodies (`dive.ts`'s `paceTime`), so it would be a key with
+ * nothing behind it.
  */
 export default function OmegaInspect() {
   const sent = useSyncExternalStore(subscribeToBackdropCard, backdropCard, () => null);
-  const sandbox = useSyncExternalStore(subscribeToSandbox, sandboxNow, () => CALM);
   const [at, setAt] = useState(left);
   const holder = useRef<HTMLDivElement>(null);
   const shown = isSent(sent);
@@ -142,8 +141,6 @@ export default function OmegaInspect() {
         onReset={() => fireBackdropAction('cyclical', EDIT_RESET)}
         onFollow={follow ? () => fireBackdropAction('cyclical', EDIT_FOLLOW) : undefined}
         onClose={() => fireBackdropAction('cyclical', EDIT_CLOSE)}
-        onPause={sandbox.on ? () => setSandbox({ ...sandboxNow(), clock: togglePause(sandboxNow().clock, Date.now()) }) : undefined}
-        paused={sandbox.clock.own && sandbox.clock.paused}
         onGrab={grab}
         onDock={() => place(null)}
       />

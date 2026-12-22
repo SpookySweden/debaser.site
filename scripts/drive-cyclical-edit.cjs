@@ -11,8 +11,7 @@
  *      five seconds after its mass edit (BODY EDITOR B2: the edit keeps it on a re-fitted rail, the visit following it);
  *   BODY EDITOR B5, on the sun's card: `*2` typed on MASS doubles it; ESC shuts the number box and leaves the card; an empty
  *      box changes nothing; a silly number is held with a word why; the unit key changes the number only; SIZE held, a mass
- *      edit leaves the size; [ AS MADE ] puts it back and the mark goes; [ PAUSE ] stops SANDBOX's time and a number typed
- *      then still shows; the card dragged past two corners stays in the window and two presses dock it; in a narrow window it
+ *      edit leaves the size; [ AS MADE ] puts it back and the mark goes; the card dragged past two corners stays in the window and two presses dock it; in a narrow window it
  *      fits; a sun made a HOLE and RESET. On the planet's card: every tab, one line a row, DISTANCE typed, ESC closes it;
  *   3. [ SCENES ]: a name and [ SAVE ], the scene listed; ESC shuts the row before it leaves SANDBOX; after the page is loaded
  *      afresh the scene is still there and [ LOAD ] puts the galaxy back (the label's title is inside a galaxy again);
@@ -235,17 +234,6 @@ async function main() {
       assert.equal(await rowText('mass'), m0, 'round to SUNS again, the same number');
       console.log('  ok  the unit key changes the number and not the body');
 
-      const stripPause = page.locator('[data-sandbox-key="pause"]');
-      await page.locator('[data-inspect-pause]').click();
-      await until(async () => (await stripPause.getAttribute('aria-pressed')) === 'true', "[ PAUSE ] is SANDBOX's own pause");
-      await typeIn('mass', '*3');
-      await until(async () => near(num(await rowText('mass')), 3 * num(m0)), 'a number typed while paused shows');
-      await asMade('mass');
-      await until(async () => (await rowText('mass')) === m0, 'put back while paused');
-      await page.locator('[data-inspect-pause]').click();
-      await until(async () => (await stripPause.getAttribute('aria-pressed')) === 'false', '[ PLAY ] runs it on');
-      console.log('  ok  PAUSE holds SANDBOX still, numbers still set, PLAY runs on');
-
       const title = page.locator('[data-inspect-title]');
       const drag = async (x, y) => {
         const at = await title.boundingBox();
@@ -299,6 +287,19 @@ async function main() {
       await until(async () => near(num(await rowText('distance')), num(d0)), 'and back');
       await page.locator('[data-inspect-tab="body"]').click();
       console.log(`  ok  a world's tabs, one line a row; DISTANCE typed and put back`);
+      // (Measured, not asserted: whether SANDBOX's pause stops the bodies in a galaxy. It decides whether the card may ever
+      // have a PAUSE key.)
+      const sharp = require('sharp');
+      const sky = async () => (await sharp(await page.screenshot({ clip: { x: 0, y: 140, width: 660, height: 440 } })).raw().toBuffer({ resolveWithObject: true }));
+      await page.locator('[data-sandbox-key="pause"]').click();
+      await sleep(1500);
+      const before = await sky();
+      await sleep(4000);
+      const after = await sky();
+      let moved = 0;
+      for (let i = 0; i < before.data.length; i += before.info.channels) if (Math.abs(before.data[i] - after.data[i]) + Math.abs(before.data[i + 1] - after.data[i + 1]) > 60) moved += 1;
+      console.log(`      PAUSED, four seconds apart: ${moved} pixels of the sky changed`);
+      await page.locator('[data-sandbox-key="pause"]').click();
     };
     /** Presses round the middle of the screen, nearest first, until a card that `wanted` takes is open. */
     const press = async (wanted, reach) => {

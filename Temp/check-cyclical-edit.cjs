@@ -1095,8 +1095,6 @@ const sameNumbers = (a, b, what) => {
   assert.equal((html.match(/data-inspect-as-made=""/g) || []).length, 2, '12. AS MADE on MASS and SIZE');
   assert.equal((html.match(/data-inspect-mark=""/g) || []).length, 2, '12. MASS and SIZE marked (DENSITY held: not)');
   assert.ok(!/\[ (UNDO|PAUSE|PLAY|COPY|PASTE|NOVA|REMOVE) \]/.test(html), '12. no key with nothing behind it');
-  const paused = renderToStaticMarkup(React.createElement(InspectCard, { card: E.cardOf(read(7), PL), onEdit: noop, onReset: noop, onPause: noop, paused: true }));
-  assert.ok(paused.includes('>[ PLAY ]<'), '12. PAUSE, pressed, reads PLAY');
   console.log('12. BODY EDITOR B5: *2 doubles MASS, sums, units and silly numbers; a unit changes the number only; SIZE held: MASS x2 is DENSITY x2; marks and AS MADE on every kind of row; a sun one page, a world three; GONE');
 }
 

@@ -26,9 +26,6 @@ export type InspectCardProps = {
   onFollow?: () => void;
   /** Shown when given: put the card away. */
   onClose?: () => void;
-  /** Shown when given (SANDBOX): stop time, or run it on. */
-  onPause?: () => void;
-  paused?: boolean;
   /** The title line taken hold of (to drag the card), and pressed twice (to put it back). */
   onGrab?: (event: ReactPointerEvent<HTMLElement>) => void;
   onDock?: () => void;
@@ -131,7 +128,7 @@ function RowControl({ row, reads, onEdit }: { row: Row; reads: string; onEdit: I
   );
 }
 
-export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, onPause, paused = false, onGrab, onDock, initialTab }: InspectCardProps) {
+export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, onGrab, onDock, initialTab }: InspectCardProps) {
   const [tab, setTab] = useState<Group>(initialTab ?? memory.tab);
   // Bumped by a unit picked (the picks themselves are the page's memory).
   const [, setPicks] = useState(0);
@@ -199,11 +196,6 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
         {onFollow !== undefined && card.gone !== true && (
           <button type="button" className={PLATE} onClick={onFollow} {...explain('THE CAMERA FOLLOWS THIS BODY', 'IT KEEPS IT IN THE MIDDLE AS IT MOVES')}>
             [ FOLLOW ]
-          </button>
-        )}
-        {onPause !== undefined && (
-          <button type="button" className={paused ? PLATE_PRESSED : PLATE} onClick={onPause} data-inspect-pause="" {...explain(paused ? 'RUNS TIME ON AGAIN' : 'STOPS TIME WHERE IT IS', 'SET SEVERAL THINGS IN A STILL SKY, THEN LET IT RUN')}>
-            [ {paused ? 'PLAY' : 'PAUSE'} ]
           </button>
         )}
         {card.lone !== true && (

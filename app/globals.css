@@ -503,13 +503,8 @@ html[data-sandbox] .cyclical-readout-label {
   margin-inline: var(--border-width-line);
 }
 
-.inspect-row .key,
-.inspect-card [data-inspect-pause] {
+.inspect-row .key {
   white-space: nowrap;
-}
-
-.inspect-card [data-inspect-pause] {
-  min-width: 10ch;
 }
 
 .inspect-number {
