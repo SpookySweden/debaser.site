@@ -57,8 +57,8 @@ const MEMORY: Record<string, (a: string, b: string, way: 1 | -1) => string> = {
   wokeMe: (a, b) => `${b} had woken ${a} up`,
   parent: (a, b) => `${b} is ${a}'s parent`,
   child: (a, b) => `${b} is ${a}'s child`,
-  heardBad: (a, b) => `the talk ${a} had heard against ${b}`,
-  heardGood: (a, b) => `the good ${a} had heard of ${b}`,
+  heardBad: (a, b) => `${a} had heard bad things of ${b}`,
+  heardGood: (a, b) => `${a} had heard good things of ${b}`,
   deepTalk: (a, b) => `${a} and ${b} had talked deeply`,
   lied: (a, b) => `${b} had lied to ${a}`,
   liedAboutMe: (a, b) => `${b} had told lies about ${a}`,
@@ -239,7 +239,7 @@ export class Teller {
       const key = `${e.actor} ${dead} counted`;
       if (this.told.has(key)) return;
       this.told.add(key);
-      this.add('dead', who, dead, `${who} asked ${to} for food, and asked for ${dead} too. ${dead} had been dead ${this.daysDead(e)}.`);
+      this.add('dead', who, dead, `${this.aged(npc)} asked ${this.aged(other)} for food, and asked for ${dead} too. ${dead} had been dead ${this.daysDead(e)}.`);
       this.asking = { by: e.actor, of: e.target ?? '', day, time };
     } else if (e.type === 'let-go' && npc) {
       const visits = Number(e.detail?.visits ?? 0);
@@ -296,8 +296,8 @@ export class Teller {
     const goal = this.village.brain.goals(npc)[0];
     if (goal?.kind === 'share' && goal.target === other.id) {
       const sharing = this.village.social.valuesOf(npc).SHARING;
-      this.add('share', who, to, `${who} saw that ${this.aged(other)} was going hungry (a heart ${this.heart(other)} full, and nothing to eat) and took them ${item}, unasked. ${who} ${this.holds('SHARING', sharing)} (${signed(sharing)}), and thought ${this.opinion(npc, other)} of ${to}.`);
-    } else if (goal?.kind === 'repay' && goal.target === other.id) this.add('repay', who, to, `${who} brought ${to} ${item} to pay back a kindness: ${to} had fed ${who} before.`);
+      this.add('share', who, to, `${this.aged(npc)} saw that ${this.aged(other)} was going hungry (a heart ${this.heart(other)} full, and nothing to eat) and took them ${item}, unasked. ${who} ${this.holds('SHARING', sharing)} (${signed(sharing)}), and thought ${this.opinion(npc, other)} of ${to}.`);
+    } else if (goal?.kind === 'repay' && goal.target === other.id) this.add('repay', who, to, `${this.aged(npc)} brought ${this.aged(other)} ${item} to pay back a kindness: ${to} had fed ${who} before.`);
   }
 
   private opinion(a: Npc, b: Npc): string {
@@ -397,7 +397,7 @@ export class Teller {
   }
 
   private holds(v: (typeof VALUE_NAMES)[number], n: number): string {
-    return valueWord((mindsData as unknown as { values: ValuesData }).values, v, n).toLowerCase().replace(/\bits own\b/, 'their own');
+    return valueWord((mindsData as unknown as { values: ValuesData }).values, v, n).toLowerCase().replace(/\bits own\b/, 'their own').replace(/\bitself\b/, 'themselves');
   }
 
   private person({ npc, age, values, love }: (typeof this.start)[number]): string {
