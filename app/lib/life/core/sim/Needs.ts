@@ -162,6 +162,11 @@ export class Needs {
     if (pixels > 0) this.owed -= pixels;
   }
 
+  // Hard work makes hungry: `share` of a full heart, on top of what goes anyway.
+  burn(share: number): void {
+    if (share > 0) this.owed += share * this.eater.life.max;
+  }
+
   // Busy getting itself food, on its own (not because it was told to): orders wait until it's done.
   get gettingFoodForItself(): boolean {
     return this.busy && !this.ordered;
