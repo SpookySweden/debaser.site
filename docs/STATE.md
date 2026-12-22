@@ -383,6 +383,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   minutes; the hover label after half a second still (`Engine.probe`, a worker question); AUTO steps DETAIL down (since
   2b it climbs back); a dimmed time-scale line in the corner label (`1 S = 28 MILLION YEARS`; PORTABLE `shared/time-scale.ts`).
   `Temp/check-cyclical-sandbox.cjs` (red under 25 plants); drive step 9; SPEC-3 ends with the OMEGA parity list.
+  HOME IS SWITCHED OFF since 2026-12-22 (Luke: "Home galaxy for now will be switched off. Will be implemented better later"):
+  `cyclical/home-switch.ts`. Every line here on HOME (its rings, panel, exceptions) is as it is with the switch on. Off, the galaxy
+  there is ordinary, OMEGA opens on the whole web and ESC goes back to it, and the corner says how to go into a galaxy. Checks
+  `check-omega-home-off`, `check-omega-click-in`; the way back: `docs/lanes/home-off/BACK.md`.
   Push 2a (2026-12-07; Luke 23:20Z: OMEGA IS STARFIELDPLUS-2, STARFIELDPLUS frozen at tag `starfieldplus-1`): at the deepest
   zoom, rolling once more over a dot goes into the HOME galaxy (since 2026-12-11 with no fade: THE ROAD, below), which IS
   STARFIELDPLUS (`cyclical/dive.ts` `omegaEngine` wraps the cosmos and one `starfieldplusEngine` state, imported): FIND,

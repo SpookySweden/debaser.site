@@ -122,6 +122,13 @@ const inside = open(424, 20);
   claim(7, back.rung === 'cosmos' && back.galaxy === null && whole(back.cosmos.root.cam, back), `a scene saved inside HOME opens on the whole web (${back.rung}, zoom ${back.cosmos.root.cam.z.toFixed(3)})`);
   // (True with the switch on too, so it stands outside the plant.)
   const other = go(77);
+  for (const minute of [10, 30, 45]) {
+    const kept = open(424, minute);
+    const again = open(424, minute);
+    again.cosmos.root.cam = again.cosmos.root.camTo = { x: 1, y: 1, z: 9 };
+    D.sceneIn(again, D.sceneOut(kept), VALUES, ENV);
+    claim(7, whole(again.cosmos.root.cam, again), `minute ${minute}: a scene saved on the whole web comes back on it (zoom ${again.cosmos.root.cam.z.toFixed(3)})`);
+  }
   if (other.rung !== 'galaxy' || other.seed !== 77) throw new Error('7: a scene saved in an ordinary galaxy still opens in it');
 }
 

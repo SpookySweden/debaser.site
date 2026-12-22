@@ -2,7 +2,7 @@
  * TWO CLICKS GO IN (`click-go.ts`; the corner's own words with HOME switched off: "CLICK A GALAXY TO FLY TO IT · CLICK IT AGAIN TO GO
  * IN"): from the whole web, one click on a galaxy flies to it, and one more where it then is, the middle of the sky, goes into that
  * very galaxy. Asked of ten galaxies, nearer and farther than the rest, at two moments of the hour.
- * Seen red on the code of 2026-12-22 (a8f0f2a): none of 24 got in. `--root <a copy of the repo>` asks another copy.
+ * Seen red on the code of 2026-12-22 (a8f0f2a), where none of these got in: the zoom was not read from the clicked galaxy's own height. `--root <a copy of the repo>` asks another copy.
  * Run: node Temp/check-omega-click-in.cjs
  */
 const path = require('node:path');
@@ -20,7 +20,8 @@ S.CYCLICAL_CLOCK.now = () => t;
 S.CYCLICAL_CLOCK.perf = () => t;
 
 const bad = [];
-for (let run = 0; run < 10; run += 1) {
+const RUNS = 10;
+for (let run = 0; run < RUNS; run += 1) {
   t = C.CYCLE_EPOCH + 425 * 3_600_000 + (run % 2 === 0 ? 20 : 40) * 60_000;
   const state = D.omegaEngine.init(env, VALUES);
   const step = (count, pointer) => {

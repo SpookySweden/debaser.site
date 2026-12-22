@@ -166,10 +166,11 @@ function pick() {
       await page.focus('[data-sandbox-pace]');
       await page.keyboard.press('ArrowLeft');
     }
-    await until('[data-sandbox-running]', `RUNNING ${word}`, 8000);
-    await until('[data-time-scale]', ['1 S = 1 HOUR', '1 S = 1 MIN', 'REAL TIME'][k], 8000);
+    // (RUNNING is measured and eased: it settles on the pace, and wavers by a tenth on a busy machine.)
+    const settled = await until('[data-sandbox-running]', `RUNNING ${word}`, 20000);
+    const scaled = await until('[data-time-scale]', ['1 S = 1 HOUR', '1 S = 1 MIN', 'REAL TIME'][k], 8000);
     const [asked, running] = [await text('[data-sandbox-speed]'), await text('[data-sandbox-running]')];
-    say(asked === word && running.includes(word), `SANDBOX in it at ${word}: ASKED ${asked}, ${running}, ${await text('[data-time-scale]')}`);
+    say(asked === word && settled && scaled, `SANDBOX in it at ${word}: ASKED ${asked}, ${running}, ${await text('[data-time-scale]')}`);
   }
   await page.evaluate(() => document.querySelector('[data-sandbox-key="key"]').click());
   await sleep(400);
@@ -202,6 +203,14 @@ function pick() {
   say((await scale()) === 'COSMOS' && /WHOLE WEB/.test(await text('[data-scene-word]')), `an old scene of HOME opens on the whole web: ${await text('[data-scene-word]')}`);
   say(/ROLL THE WHEEL/.test((await text('[data-cyclical-way]')) ?? ''), `in SANDBOX the way in is by the wheel: ${await text('[data-cyclical-way]')}`);
   await shot('an-old-scene-of-home');
+  // And by the wheel, as it says: rolled in over a galaxy.
+  await page.mouse.move(to.x, to.y);
+  for (let k = 0; k < 60 && (await scale()) === 'COSMOS'; k += 1) {
+    await page.mouse.wheel(0, -100);
+    await sleep(150);
+  }
+  say(await until('[data-cyclical-title]', ' · (GALAXY|SYSTEM)$', 6000), `rolled into a galaxy by the wheel: ${await corner()}`);
+  await shot('rolled-into-one');
   await page.evaluate(() => document.querySelector('[data-sandbox-key="leave"]').click());
 
   // 5. The home kept from before is still there, and nobody has touched it.

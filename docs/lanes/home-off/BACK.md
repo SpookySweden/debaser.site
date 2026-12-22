@@ -40,8 +40,9 @@ Nothing was ever in the database. HOME's finds stay under the atlas key `home`.
    screen in 34 seconds (0.6 before). `check-omega-drift` allows 4, where it was 2. Tighten the drift, or say it is fine.
 3. **"It goes like any other"** (Luke, the same day, in RED GLOW): that branch takes away "always alive". A HOME that is born and taken
    shines for only a third of the hour, which is why it was switched off: settle that first.
-4. **Opening.** With HOME on OMEGA rests on HOME at zoom 1, which shows only a third of the web by minute 36. Decide whether opening on
-   the whole web stays.
+4. **Opening.** With HOME on OMEGA rests on HOME at zoom 1, which shows only a third of the web by minute 36. With HOME off it opens
+   on the whole web, and left alone it then shows less of it as the web spreads (Luke's "you see it spread"); ESC shows it all again.
+   Decide whether that stays.
 5. `wayIn` goes quiet with HOME on. It helps a newcomer either way: consider keeping it.
 
 ## The checks
