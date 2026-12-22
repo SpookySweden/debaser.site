@@ -289,7 +289,7 @@ export type Weather = { cloud: Float32Array; storm: Float32Array; rows: number; 
  * clouds gave a small jolt at each. Between two steps they go evenly from the one to the next, one step behind it. `last`: the clock at the frame before;
  * `long`: how long the step before took, which is how long this one is given.
  */
-type Flow = { from: Weather; to: Weather; at: number; last: number; long: number; shown: Weather };
+type Flow = { from: Weather; to: Weather; at: number; last: number; long: number; shown: Weather; /** The step `shown` is wholly at. */ whole?: Weather };
 const FLOW = 0.1;
 const FLOW_MOST = 2;
 const sameWeather = (a: Weather, b: Weather): boolean => {
@@ -300,8 +300,8 @@ const sameWeather = (a: Weather, b: Weather): boolean => {
 const copyOf = (g: Weather): Weather => ({ ...g, cloud: g.cloud.slice(), storm: g.storm.slice() });
 function flowOf(seen: { flow?: Flow }, g: Weather, clock: number): Weather {
   const f = seen.flow;
-  // (First seen, or not looked at for a while: as it is.)
-  if (f === undefined || clock < f.last || clock - f.last > 1 || f.to.cloud.length !== g.cloud.length) {
+  // (First seen, or not looked at for a while: as it is. And while the clock stands: weather changed then, by an edit, would never come in.)
+  if (f === undefined || clock < f.last || clock - f.last > 1 || (clock === f.last && !sameWeather(f.to, g)) || f.to.cloud.length !== g.cloud.length) {
     const first = copyOf(g);
     seen.flow = { from: first, to: first, at: clock, last: clock, long: FLOW, shown: copyOf(g) };
     return first;
@@ -316,6 +316,8 @@ function flowOf(seen: { flow?: Flow }, g: Weather, clock: number): Weather {
   f.last = clock;
   const t = Math.min(1, (clock - f.at) / f.long);
   const { from, to, shown } = f;
+  if (t === 1 && f.whole === to) return shown;
+  f.whole = t === 1 ? to : undefined;
   for (let n = 0; n < shown.cloud.length; n += 1) {
     shown.cloud[n] = from.cloud[n] + (to.cloud[n] - from.cloud[n]) * t;
     shown.storm[n] = from.storm[n] + (to.storm[n] - from.storm[n]) * t;
@@ -446,7 +448,7 @@ function detailRows(w: World, out: Float32Array, from: number, to: number): void
 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}`;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
   // (Seen through HEAT, `v.inks` is the whole ground's colours, near and far.)
@@ -1233,7 +1235,7 @@ function fineOf(t: Tile): Uint8Array {
   t.kinds = out;
   return out;
 }
-function kindsOf(s00: number, GW: number, SN: number, cliff: number): void {
+function kindsOf(s00: number, GW: number, SN: number, steepest: number): void {
   const s10 = s00 + 1;
   const s01 = s00 + GW;
   const s11 = s01 + 1;
@@ -1265,6 +1267,8 @@ function kindsOf(s00: number, GW: number, SN: number, cliff: number): void {
   const many = (first !== q && !holds(first, a10, b10)) || (first !== p && !holds(first, a01, b01)) || (first !== o && !holds(first, a11, b11));
   const e00 = sSteep[s00], e10 = sSteep[s10], e01 = sSteep[s01], e11 = sSteep[s11];
   // (All of it in the world's own hue, or none, or an edge of that too in it.)
+  // (Rock on a steep face: nothing between the four is steeper than the steepest of them.)
+  const cliff = steepest >= 0 && (e00 > 0.45 || e10 > 0.45 || e01 > 0.45 || e11 > 0.45) ? steepest : -1;
   const own = h00 > 0.5 && h10 > 0.5 && h01 > 0.5 && h11 > 0.5;
   const hued = !own && (h00 > 0.5 || h10 > 0.5 || h01 > 0.5 || h11 > 0.5);
   const ax = (a10 - a00) * per;
@@ -1411,6 +1415,11 @@ function grainOf(u: number, v: number, g0: number, rise: number): number {
   const at = (k: number): number => grainAt(u * k + GRAIN_LIFT * 0.5, v * k + GRAIN_LIFT * 0.5) * 0.6 + grainAt(u * k * 0.25 + GRAIN_LIFT * 0.125, v * k * 0.25 + GRAIN_LIFT * 0.125) * 0.5;
   return rise <= 0 ? at(g0 * 0.5) : rise >= 1 ? at(g0) : at(g0 * 0.5) * (1 - rise) + at(g0) * rise;
 }
+/** Whether there is any cloud at all (more than `cloudAt` makes none of). */
+function anyCloud(g: Weather): boolean {
+  for (let n = 0; n < g.cloud.length; n += 1) if (g.cloud[n] > 0.02) return true;
+  return false;
+}
 /** How far along the ground a cloud's shadow falls from it (radii, by a sun on the horizon). */
 const SHADOW_STEP = 0.035;
 /** The sun's height (sine) from which level ground gets no lighter. */
@@ -1421,7 +1430,7 @@ const TELL_SNOW = 1.2;
 /** The sun's height (sine) under which a cloud's shadow fades out. */
 const SHADOW_LOW = 0.05;
 /** ...and under which none is worked out at all (lower than the line into night, whose cells take theirs from samples up to two apart). */
-const SHADOW_NONE = -0.2;
+const SHADOW_NONE = -0.07;
 /** The cloud (cloudAt's cover, without its finest rags: a shadow is soft) between the ground point q and its sun (P, the sun's height there `mu`). */
 function sunward(g: Weather, detail: Float32Array, qx: number, qy: number, qz: number, px: number, py: number, pz: number, mu: number, sunLon: number, drift: number): number {
   // (Well into the night none falls: none is looked for.)
@@ -1480,6 +1489,7 @@ function clumpsOf(s00: number, GW: number, SN: number): boolean {
   CL.uy *= g;
   CL.vx *= g;
   CL.vy *= g;
+  clumpBlock(SN);
   return true;
 }
 /** The clumps' map: the grain's, four places to each of its points and worked out between them once for all, so a cell reads one number of it (of 127). It lies on the ground as the grain does.
@@ -1490,18 +1500,50 @@ const CLUMP_MAP = (() => {
   for (let v = 0; v < 256; v += 1) for (let u = 0; u < 256; u += 1) out[(v << 8) | u] = Math.round(Math.max(-1, Math.min(1, grainAt((u + 0.5) / 4, (v + 0.5) / 4))) * 127);
   return out;
 })();
-/** The grain under a cell of that block (-1 to 1; x, y cells from its corner). */
-const clumpAt = (x: number, y: number): number => {
-  let u = CL.u + CL.ux * x + CL.uy * y;
-  let v = CL.v + CL.vx * x + CL.vy * y;
-  const rise = CL.rise;
-  if (CL.near) return rise <= 0 ? grainAt(u, v) : rise >= 1 ? grainAt(u * 2, v * 2) : grainAt(u, v) * (1 - rise) + grainAt(u * 2, v * 2) * rise;
-  u *= 4;
-  v *= 4;
-  if (rise <= 0) return CLUMP_MAP[((v & 255) << 8) | (u & 255)] / 127;
-  const fine = CLUMP_MAP[(((v * 2) & 255) << 8) | ((u * 2) & 255)] / 127;
-  return rise >= 1 ? fine : (CLUMP_MAP[((v & 255) << 8) | (u & 255)] / 127) * (1 - rise) + fine * rise;
-};
+/** The grain under each cell of that block (-1 to 1; eight a row), worked out all at once: for every cell `clumpsOf` says there may be a clump. */
+const CLUMPS = new Float32Array(64);
+function clumpBlock(SN: number): void {
+  const out = CLUMPS;
+  const { ux, uy, vx, vy, rise, near } = CL;
+  // (Which of the two scales are wanted, the coarse first.)
+  const one = rise < 1 ? 1 : 0;
+  const two = rise > 0 ? 1 : 0;
+  if (!near) {
+    const map = CLUMP_MAP;
+    const k = 1 / 127;
+    for (let y = 0; y < SN; y += 1) {
+      let u = (CL.u + uy * y) * 4;
+      let v = (CL.v + vy * y) * 4;
+      for (let x = 0; x < SN; x += 1, u += ux * 4, v += vx * 4) {
+        out[(y << 3) | x] = (one === 0 ? 0 : map[((v & 255) << 8) | (u & 255)] * k * (1 - rise)) + (two === 0 ? 0 : map[(((v * 2) & 255) << 8) | ((u * 2) & 255)] * k * rise);
+      }
+    }
+    return;
+  }
+  const map = grainMap;
+  for (let pass = one === 1 ? 0 : 1; pass <= two; pass += 1) {
+    const scale = 1 + pass;
+    const share = pass === 0 ? 1 - rise : rise;
+    for (let y = 0; y < SN; y += 1) {
+      let u = (CL.u + uy * y) * scale;
+      let v = (CL.v + vy * y) * scale;
+      for (let x = 0; x < SN; x += 1, u += ux * scale, v += vx * scale) {
+        // (`grainAt`, on places above nought.)
+        const i = u | 0;
+        const j = v | 0;
+        const fu = u - i;
+        const x0 = i & 63;
+        const x1 = (i + 1) & 63;
+        const y0 = (j & 63) << 6;
+        const y1 = (y0 + 64) & 4095;
+        const top = map[y0 | x0] + (map[y0 | x1] - map[y0 | x0]) * fu;
+        const low = map[y1 | x0] + (map[y1 | x1] - map[y1 | x0]) * fu;
+        const at = (y << 3) | x;
+        out[at] = (pass === 1 && one === 1 ? out[at] : 0) + (top + (low - top) * (v - j)) * share;
+      }
+    }
+  }
+}
 /** A kind's mark: the share of the map's points over it is PATTERN_OF's. */
 const CLUMP_OVER = (() => {
   const sorted = Float32Array.from(grainMap).sort();
@@ -1733,9 +1775,11 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const rimCan = RIM_MOST * (1 - skyS) > 0.5 * skyS * 0.2 * 0.55;
   // (T7 LOOK: coming down under them, the clouds thin off the ground and are gone once it all stands up: they are painted on
   // it, so on a mountain's face they were flat patches. Clouds overhead are the CLOUDS step's.)
-  const weather = closeIn >= 1 ? null : v.weather;
+  // (TERRAIN READABLE: and where the whole of its weather has no cloud, none is looked for.)
+  const cloudy = v.weather !== null && (!read || anyCloud(v.weather));
+  const weather = closeIn >= 1 || !cloudy ? null : v.weather;
   // (TERRAIN READABLE: their shadows stay on the ground all the way down: the clouds are overhead then, not gone.)
-  const cast = read ? v.weather : null;
+  const cast = read && cloudy ? v.weather : null;
   const drift = v.clock * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
@@ -3124,7 +3168,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             const tone = tv < 0 ? 0 : tv >= 3 ? 3 : tv | 0;
             c = pal[biome * TONES + tone];
           } else {
-            if (clumped && MARKS[biome] < 1 && clumpAt(x - xs, y - ys) > MARKS[biome]) tv = Math.max(least, tv - 1);
+            if (clumped && MARKS[biome] < 1 && CLUMPS[((y - ys) << 3) | (x - xs)] > MARKS[biome]) tv = Math.max(least, tv - 1);
             let tone = tv < 0 ? 0 : tv >= 4 ? 4 : tv | 0;
             if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
             c = pal[biome * TONES + tone];
@@ -3218,6 +3262,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       if (!clouded && h00 <= SHADOW_FROM && h10 <= SHADOW_FROM && h01 <= SHADOW_FROM && h11 <= SHADOW_FROM) continue;
       if (!(viaCam ? sHit[s10] + sHit[s00] + sHit[s11] + sHit[s01] === 4 : qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1)) continue;
       const m00 = sMu[s00], m10 = sMu[s10], m01 = sMu[s01], m11 = sMu[s11];
+      // (By night no shadow falls.)
+      if (!clouded && m00 <= 0 && m10 <= 0 && m01 <= 0 && m11 <= 0) continue;
       const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
       const sky = part < 0.04 || !clouded ? 0 : hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
       const b00 = sBiome[s00];
@@ -3271,6 +3317,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             }
           }
         }
+        continue;
+      }
+      if (c00 > SOLID && c10 > SOLID && c01 > SOLID && c11 > SOLID && m00 < CLOUD_DARK && m10 < CLOUD_DARK && m01 < CLOUD_DARK && m11 < CLOUD_DARK && !wild) {
+        // (All cloud, all night: one colour.)
+        const ink = part < 0.04 ? cloudNight : veil(cloudNight, sky, part);
+        for (let y = ys; y <= ye; y += 1) for (let i = y * width + xs; i <= y * width + xe; i += 1) pixels[i] = ink;
         continue;
       }
       for (let y = ys; y <= ye; y += 1) {
@@ -3688,7 +3740,7 @@ g = sl;
               const tw = w00 + w10 + w01 + w11;
               tv = (tw > 1e-6 ? (t00 * w00 + t10 * w10 + t01 * w01 + t11 * w11) / tw : sTv[s]) + bayer - 0.5;
             }
-            if (clumped && MARKS[biome] < 1 && clumpAt(x - xs, y - ys) > MARKS[biome]) tv = Math.max(least, tv - 1);
+            if (clumped && MARKS[biome] < 1 && CLUMPS[((y - ys) << 3) | (x - xs)] > MARKS[biome]) tv = Math.max(least, tv - 1);
             const most = 4 - sea;
             let tone = tv < 0 ? 0 : tv >= most ? most : tv | 0;
             if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
@@ -3787,7 +3839,7 @@ g = sl;
           const by = (y & 3) << 2;
           const i = y * width;
           for (let x = xs; x <= xe; x += 1, t += dt) {
-            const tv = t + (dithered ? BAYER4[(x & 3) + by] : over < 1 && clumpAt(x - xs, y - ys) > over ? -0.5 : 0.5);
+            const tv = t + (dithered ? BAYER4[(x & 3) + by] : over < 1 && CLUMPS[((y - ys) << 3) | (x - xs)] > over ? -0.5 : 0.5);
             pixels[i + x] = TONE_INK[tv < least ? least : tv >= most ? most : tv | 0];
           }
         }
