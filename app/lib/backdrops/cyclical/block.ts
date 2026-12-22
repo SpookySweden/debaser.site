@@ -32,7 +32,7 @@ import { charted, fitBox, SURVEY, SURVEY_ACTION, surveyEngine, surveying } from 
  */
 export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, mapEvery: 8000, still: 15 };
 /** How bright a square is: `first`, how many galaxies in it make it half as bright as it gets on one cut; `more`, how much that rises with each galaxy a square holds on the average; `top`, the brightest, toward the ink. */
-export const POINTS = { first: 0.55, more: 1.6, top: 0.8 };
+export const POINTS = { first: 0.35, more: 1.6, top: 0.92 };
 /** What motion off steps the thickness through. */
 const STILL_CUTS = [1, 2, 3, 4, 6, 8, CUTS];
 /** The shares of the block's galaxies each DETAIL shows. */
@@ -284,8 +284,8 @@ function standsOf(cosmos: CyclicalState): Stand {
   return made;
 }
 
-/** How thick a cut of so many is, from its middle to its face; from three quarters of the depth on it grows faster, so that all of the block is in at any angle. */
-export const halfOf = (cuts: number): number => HALF_CUT * cuts * (1 + 0.5 * ease((cuts / CUTS - 0.75) / 0.25));
+/** How thick so many cuts are, from their middle to their face: twelve are as deep as the block. */
+export const halfOf = (cuts: number): number => HALF_CUT * cuts;
 
 /** Everything that says which galaxies are on a cut and where, for one picture. */
 type Cut = { c: number; s: number; y: number; z: number; thicker: number; cells: number; ox: number; oy: number; ws: number; hs: number; bw: number; bh: number; y0: number; h: number };
@@ -295,12 +295,12 @@ const lightAt = (off: number, full: number, reach: number): number => (off <= fu
 /** How many galaxies the last picture put on the chart, and their light together (the checks). */
 export const PUT = { is: 0, light: 0 };
 
-/** Galaxies counted into the grid's squares, each once on the chart (by whichever of its copies round the block lies nearest the cut), and wherever the cut goes on past it. */
+/** Galaxies counted into the grid's squares: every copy round the block that the cut meets, on the chart and wherever it goes on past it. */
 function gather(cut: Cut, count: number, xs: Float32Array, ys: Float32Array, zs: Float32Array, reaches: Float32Array, own: { full: Float32Array; gone: Uint8Array; part: Float32Array } | null): void {
   const { c, s, y: my, z: mz, thicker, cells, ox, oy, ws, hs, bw, bh, y0, h } = cut;
   const [halfH, halfD] = [H / 2, D / 2];
-  const reach = Math.max(y0, h - y0 - bh) > 0;
-  const seen = (h / 2 + Math.abs(y0 + bh / 2 - h / 2)) / cells;
+  // How far the screen's rows go from the chart's middle.
+  const seen = Math.max(halfH, (h / 2 + Math.abs(y0 + bh / 2 - h / 2)) / cells);
   // (Where the cut's own middle is on the chart, whole cells and all as WHOLE lays them.)
   const middle = fold(my * cells - oy - bh / 2 + hs / 2, hs) - hs / 2 + bh / 2;
   for (let i = 0; i < count; i += 1) {
@@ -312,53 +312,31 @@ function gather(cut: Cut, count: number, xs: Float32Array, ys: Float32Array, zs:
     let dz = (own === null ? zs[i] : zs[i] * own.part[i]) - mz;
     if (dz >= halfD) dz -= D;
     else if (dz < -halfD) dz += D;
-    const ey = dy >= 0 ? dy - H : dy + H;
-    const ez = dz >= 0 ? dz - D : dz + D;
-    let bestV = 0;
-    let best = Infinity;
     for (let k = 0; k < 4; k += 1) {
-      const py = k & 1 ? ey : dy;
-      const pz = k & 2 ? ez : dz;
+      const py = k & 1 ? (dy >= 0 ? dy - H : dy + H) : dy;
+      const pz = k & 2 ? (dz >= 0 ? dz - D : dz + D) : dz;
       const w = pz * c - py * s;
       const off = w < 0 ? -w : w;
       if (off >= out) continue;
       const v = py * c + pz * s;
-      if (v >= -halfH && v < halfH) {
-        if (off < best) {
-          best = off;
-          bestV = v;
-        }
-      } else if (reach && v > -seen && v < seen) {
-        const row = Math.floor(middle + v * cells);
-        // (On the chart's own rows only what is counted once.)
-        if (row >= 0 && row < bh) continue;
-        lay(cut, xs[i], row, lightAt(off, (own === null ? reaches[i] * (1 - EDGE) : own.full[i]) + thicker, out));
-      }
+      if (v < -seen || v > seen) continue;
+      const on = v >= -halfH && v < halfH;
+      let fy = middle + v * cells;
+      if (on) fy = fy < 0 ? fy + hs : fy >= hs ? fy - hs : fy;
+      const row = Math.floor(fy);
+      // (The chart's rows hold the chart's own; the rows past it, the cut going on.)
+      if (on !== (row >= 0 && row < bh) || row + y0 < 0 || row + y0 >= h) continue;
+      let fx = xs[i] * cells - ox;
+      if (fx < 0) fx += ws;
+      const col = Math.floor(fx);
+      if (col >= bw) continue;
+      const light = lightAt(off, (own === null ? reaches[i] * (1 - EDGE) : own.full[i]) + thicker, out);
+      grid[(row + y0) * bw + col] += light;
+      if (!on) continue;
+      PUT.is += 1;
+      PUT.light += light;
     }
-    if (best === Infinity) continue;
-    let fy = middle + bestV * cells;
-    if (fy < 0) fy += hs;
-    else if (fy >= hs) fy -= hs;
-    const row = Math.floor(fy);
-    if (row >= bh) continue;
-    let fx = xs[i] * cells - ox;
-    if (fx < 0) fx += ws;
-    const col = Math.floor(fx);
-    if (col >= bw) continue;
-    const light = lightAt(best, (own === null ? reaches[i] * (1 - EDGE) : own.full[i]) + thicker, out);
-    grid[(row + y0) * bw + col] += light;
-    PUT.is += 1;
-    PUT.light += light;
   }
-}
-/** One galaxy past the chart's top or foot. */
-function lay(cut: Cut, x: number, row: number, light: number): void {
-  const { cells, ox, ws, bw, y0, h } = cut;
-  if (row + y0 < 0 || row + y0 >= h) return;
-  let fx = x * cells - ox;
-  if (fx < 0) fx += ws;
-  const col = Math.floor(fx);
-  if (col < bw) grid[(row + y0) * bw + col] += light;
 }
 
 const TONES = 48;
@@ -443,8 +421,8 @@ function drawHoles(state: OmegaState, b: Block, places: Places | null, cut: Cut,
     }
     const on = off <= half;
     if (!on && (!b.rings || off > half + reach)) return;
-    const r = Math.max(1.5, discOf(mass, cells / k));
-    const strong = clear * (on ? 0.75 : 0.45 * (1 - (off - half) / reach) + 0.12);
+    const r = Math.max(2.5, discOf(mass, cells / k));
+    const strong = clear * (on ? 0.95 : 0.5 * (1 - (off - half) / reach) + 0.2);
     const cy = y0 + middle + v * cells;
     const cx = x0 + fold(x * cells - ox, cut.ws);
     const outer = r + 2.2;

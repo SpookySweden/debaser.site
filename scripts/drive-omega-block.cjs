@@ -104,7 +104,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   await page.keyboard.up('m');
   await sleep(900);
   const more = await words(page);
-  say(/CUTS OF 12|ALL OF IT/.test(more), `M held lets more in: ${more}`);
+  say(/CUTS OF 12|ALL 12/.test(more), `M held lets more in: ${more}`);
   await shot(page, '3-more');
   await page.keyboard.press('1');
   await page.keyboard.press('2');

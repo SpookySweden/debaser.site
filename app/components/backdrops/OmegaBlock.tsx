@@ -163,7 +163,7 @@ function Strip({ onLeave }: { onLeave: () => void }) {
         <button type="button" className={KEY} data-held="t" data-other="" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="turn-back" data-explain="TURNS THE CUT THE OTHER WAY WHILE YOU HOLD IT. SHIFT AND THE T KEY TOGETHER DO IT TOO">
           [ BACK ]
         </button>
-        <button type="button" className={KEY} data-held="m" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="more" data-explain="LETS MORE OF THE UNIVERSE IN WHILE YOU HOLD IT, UNTIL ALL OF IT IS THERE. THE M KEY DOES IT TOO">
+        <button type="button" className={KEY} data-held="m" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="more" data-explain="LETS MORE OF THE UNIVERSE IN WHILE YOU HOLD IT, UNTIL IT IS AS DEEP AS THE WHOLE. THE M KEY DOES IT TOO">
           [ M LET MORE IN ]
         </button>
         <button type="button" className={KEY} data-held="m" data-other="" onPointerDown={press} onPointerUp={stop} onPointerCancel={stop} data-block-key="less" data-explain="LETS LESS IN AGAIN WHILE YOU HOLD IT, DOWN TO ONE THIN CUT. SHIFT AND THE M KEY TOGETHER DO IT TOO">

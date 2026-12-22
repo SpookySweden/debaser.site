@@ -10,10 +10,10 @@
  *     living galaxies, each at full light, and no stranger, at four moments; half a degree on, the picture is all but the same;
  *  4. turn: a quarter turn takes about five seconds, it rests where it is let go, and B brings the map back dot for dot;
  *     what stays still is the screen's middle or the universe's;
- *  5. more: all of it let in, at any angle, is every galaxy once; the picture never goes near white;
+ *  5. more: all twelve cuts are as much as the whole block holds, at any angle, evenly from row to row (no seam); never near white;
  *  6. when: it turns from 4:48 to 51:00 of an hour's cycle, and comes home by itself after;
  *  7. calm: with motion off, a press is one step;  8. page: the switch, the keys, the words.
- *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, twice, face, edge, greedy, home, leak
+ *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, face, edge, greedy, home, leak
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -22,12 +22,12 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', twice: 'more', home: 'turn', leak: 'off' };
+const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', home: 'turn', leak: 'off' };
 const PLANTS = {
-  // The first cut's curve across it not asked for; its slope not; a galaxy counted at every copy; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home not reached the long way round; a roll in lost with the switch off.
+  // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home not reached the long way round; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
   slope: ['block-fields.ts', 'const Br = -br / s2;', 'const Br = 0 * s2;'],
-  twice: ['block.ts', 'if (off < best) {', 'grid[0] += 1; PUT.is += k === 0 ? 0 : 1; if (off < best) {'],
+  copies: ['block.ts', 'for (let k = 0; k < 4; k += 1) {', 'for (let k = 0; k < 1; k += 1) {'],
   face: ['block-life.ts', 'if (Math.abs(pz) < reach[i]) continue;', 'if (Math.abs(pz) < HALF_CUT) continue;'],
   edge: ['block.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
   greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
@@ -217,7 +217,7 @@ part('first', () => {
     const discs = new Set();
     const holes = Array.from(rails.holeX, (hx, k) => [hx, rails.holeY[k], rails.holeMass[k]]).filter(([, , mass]) => mass > 0);
     for (const [hx, hy, mass] of holes) {
-      const r = Math.max(1.5, S.discOf(mass, view.s / e.spreadAt(rails.f))) + 3;
+      const r = Math.max(2.5, S.discOf(mass, view.s / e.spreadAt(rails.f))) + 3;
       const cx = ((((hx * view.s - view.ox) % view.ws) + view.ws) % view.ws) + x0;
       const cy = ((((hy * view.s - view.oy) % view.hs) + view.hs) % view.hs) + y0;
       for (let yy = Math.floor(cy - r); yy <= cy + r; yy += 1) for (let xx = Math.floor(cx - r); xx <= cx + r; xx += 1) discs.add(yy * run.env.w + (((xx - x0 + bw) % bw) + x0));
@@ -351,14 +351,20 @@ part('turn', () => {
 /* ---------------------------------------------------------------- 5. letting more in */
 part('more', () => {
   const run = turned();
-  for (const angle of [0, 37, 90, 211]) {
+  for (const angle of [0, 37, 45, 90, 211]) {
     Object.assign(run.b, { angle, cuts: 12, off: 1 });
     const shown = run.draw();
     let all = run.b.places.places.count;
     const { matterIn } = run.state.cosmos.rails;
     for (let i = 0; i < matterIn.length; i += 1) if (matterIn[i] !== 1) all += 1;
-    // (What stands on the chart's last row, where it is a part of a cell short, is not drawn.)
-    ok(B.PUT.is <= all && B.PUT.is > all * 0.99, `all let in, turned ${angle}: every galaxy, once (${B.PUT.is} of ${all})`);
+    ok(Math.abs(B.PUT.light / all - 1) < 0.04, `twelve cuts, turned ${angle}: as much light as all the block's galaxies (${B.PUT.light.toFixed(0)} of ${all})`);
+    // A seam: a row where the light steps. (Eight rows on each side of it, against the usual step.)
+    const { y0, bh } = V.fitBox(run.env.w, run.env.h);
+    const rows = Array.from({ length: bh }, (_, y) => shown.subarray((y0 + y) * run.env.w, (y0 + y + 1) * run.env.w).reduce((sum, p) => sum + ((p >>> 8) & 255), 0));
+    const mid = rows.reduce((x, y) => x + y, 0) / bh;
+    let step = 0;
+    for (let y = 2; y < bh - 2; y += 1) step = Math.max(step, Math.abs(rows[y] + rows[y + 1] - rows[y - 1] - rows[y - 2]) / (2 * mid));
+    ok(step < 0.2, `and no seam across it (the largest step from row to row ${(100 * step).toFixed(0)}% of the usual row)`);
     const most = shown.reduce((top, p) => Math.max(top, Math.min(p & 255, (p >>> 8) & 255, (p >>> 16) & 255)), 0);
     const mean = shown.reduce((sum, p) => sum + ((p >>> 8) & 255), 0) / shown.length;
     ok(most < 215 && mean < 120, `and it is not white (the brightest cell ${most}, the mean ${mean.toFixed(0)} of 255)`);
@@ -366,7 +372,7 @@ part('more', () => {
   Object.assign(run.b, { angle: 0, cuts: 1, off: 0 });
   run.act(BLOCK.more);
   run.step(420, 0);
-  ok(run.b.cuts === 12 && blockLines(run.says())[1] === 'ALL OF IT LET IN', `held, it lets in all there is (${blockLines(run.says()).join(' / ')})`);
+  ok(run.b.cuts === 12 && blockLines(run.says())[1] === 'ALL 12 CUTS LET IN', `held, it lets in all there is (${blockLines(run.says()).join(' / ')})`);
   run.act(BLOCK.less);
   run.step(420, 0);
   run.act(BLOCK.moreStop);

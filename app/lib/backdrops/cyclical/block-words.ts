@@ -55,5 +55,5 @@ export function blockLines(says: BlockSays | null): [string, string] {
   if (says.made === 'making') return ['MAKING THE UNIVERSE', 'A FEW SECONDS'];
   if (says.view === 'map') return ['YOUR MAP', 'NOT TURNED'];
   const turned = says.angle === 0 ? 'NOT TURNED' : `TURNED ${Math.abs(says.angle)}°${says.angle < 0 ? ' BACK' : ''}`;
-  return [turned, says.cuts >= CUTS - 0.05 ? 'ALL OF IT LET IN' : says.cuts < 1.05 ? `1 CUT OF ${CUTS} LET IN` : `${says.cuts.toFixed(1)} CUTS OF ${CUTS} LET IN`];
+  return [turned, says.cuts >= CUTS ? `ALL ${CUTS} CUTS LET IN` : says.cuts <= 1 ? `1 CUT OF ${CUTS} LET IN` : `${says.cuts} CUTS OF ${CUTS} LET IN`];
 }
