@@ -44,7 +44,7 @@ export function widthWord(f: number): WidthWord {
 /**
  * The universe's width in light-years at share `f` (never NaN: a share that is not a number reads as 0). Through the flight out
  * it races from one light-year, by equal ratios, to where `widthAt` has it as the flight ends: the figure only (`widthAt` itself,
- * which the mergers read, is as it was).
+ * which the mergers read, is as it was). The light-year is only there to make the race readable: no claim.
  */
 export function widthLy(f: number): number {
   const g = clamp01(f);

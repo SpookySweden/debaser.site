@@ -69,7 +69,7 @@ export function actAt(f: number): Act {
   return at;
 }
 
-/** The slow clock's anchors: share of the cycle, age in years. Straight to the second (equal ratios can't start from 0): one second, about a second into the flight out; then by equal ratios between each two, a year as the flight ends. The opening's colour is all but gone by 1,000 years (4:30 of an hour's cycle); the rest of the 380,000 pass in the 18 seconds after. */
+/** The slow clock's anchors: share of the cycle, age in years. Straight to the second (equal ratios can't start from 0): one second, about a second into the flight out; then by equal ratios between each two, a year as the flight ends (the second and the year are only there to make the race readable: no claim). The opening's colour is all but gone by 1,000 years (4:30 of an hour's cycle); the rest of the 380,000 pass in the 18 seconds after. */
 export const AGES: readonly (readonly [number, number])[] = [
   [0, 0],
   [0.0003, 1 / YEAR_S],
