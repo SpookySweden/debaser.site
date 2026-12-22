@@ -21,6 +21,7 @@ import {
 } from '../lib/ui/first-visit-tour';
 import { useAuth } from './AuthProvider';
 import { explain } from '../lib/ui/explain';
+import { currentMode } from '../lib/ui/visitor-mode-store';
 
 type Box = { top: number; left: number; width: number; height: number };
 
@@ -77,7 +78,7 @@ export default function FirstVisitTour() {
     const timer = window.setInterval(() => {
       tries += 1;
       // The board first, then until the list stops growing (the music bar, the shelf and LOG IN can come a moment later).
-      const steps = find(TOUR_STEPS[0].target) === null ? [] : stepsFor(signedIn, (target) => find(target) !== null);
+      const steps = find(TOUR_STEPS[0].target) === null ? [] : stepsFor(signedIn, (target) => find(target) !== null, currentMode() === 'visitor');
       if (steps.length > 0 && (steps.length === lastCount || tries >= READY_TRIES)) {
         window.clearInterval(timer);
         setReady({ steps, run: Date.now() });

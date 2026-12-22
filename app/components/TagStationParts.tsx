@@ -1,6 +1,6 @@
 'use client';
 
-import type { MediaMarkKind } from './MediaKindMark';
+import { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
 import { WebRow } from './media-card/MediaCard';
 import MediaThumb from './media-card/MediaThumb';
 import Link from 'next/link';
@@ -13,6 +13,8 @@ import { sourceLabel } from '../lib/tag-station/query';
 import { DEFAULT_DENSITY } from '../lib/web/media-density';
 import { viewListClass } from '../lib/web/media-view';
 import { rowAddresses, type ExtraHosts } from '../lib/web/row-addresses';
+import type { WebItem } from '../lib/web/types';
+import { useCardPicture } from '../lib/web/use-card-picture';
 import SeeKey from './SeeKey';
 import { explain, explainFrom, NOTE, type Explanation } from '../lib/ui/explain';
 
@@ -104,13 +106,19 @@ export function WordChip({
 
 
 /** A hotlinked picture from the platform, in a fixed box so nothing moves when it arrives or fails. */
-export function Thumb({ src, kind, wide }: { src: string | null; kind: MediaMarkKind; wide?: boolean }) {
+export function Thumb({ src, kind, wide, onFailed }: { src: string | null; kind: MediaMarkKind; wide?: boolean; onFailed?: () => void }) {
   const box = wide ? 'h-36 w-48' : 'h-12 w-16';
   return (
     <span className={`block shrink-0 overflow-hidden border border-ink-plate bg-paper ${box}`}>
-      <MediaThumb src={src} kind={kind} size={wide ? 'card' : 'small'} />
+      <MediaThumb src={src} kind={kind} size={wide ? 'card' : 'small'} onFailed={onFailed} />
     </span>
   );
+}
+
+/** A catalogue item's picture: the address its row came with, else the copy SERVER finds by the item's own id (use-card-picture.ts). */
+export function ItemThumb({ item, src, wide }: { item: StationItem; src: string | null; wide?: boolean }) {
+  const { src: shown, failed } = useCardPicture(item as WebItem, src);
+  return <Thumb src={shown} kind={mediaMarkKind(item)} wide={wide} onFailed={failed} />;
 }
 
 const findInMedia = (item: Pick<StationItem, 'title'>) => ({

@@ -1,6 +1,5 @@
 'use client';
 
-import { mediaMarkKind } from './MediaKindMark';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { edgePicks, findTag, loosenings, neighbourhood, relatedTags, sameMix, sourceLabel, suggest, tagPassesFacet, tagPassesNiche, wordItemsLine, type StationIndex } from '../lib/tag-station/query';
@@ -27,7 +26,7 @@ import { linkMapWords, LinkInput, useLinkAnswer } from './TagStationLink';
 import KeptPagesLane from './KeptPagesLane';
 import TagStationList from './TagStationList';
 import TagStationMap from './TagStationMap';
-import { FindInMedia, ItemCards, STATION_KEY, STATION_KEY_ON, TEXT_SIZES, TextSizeKeys, Thumb, TitleLine, useTextSize, WordChip, WordFacets } from './TagStationParts';
+import { FindInMedia, ItemCards, ItemThumb, STATION_KEY, STATION_KEY_ON, TEXT_SIZES, TextSizeKeys, TitleLine, useTextSize, WordChip, WordFacets } from './TagStationParts';
 import TagStationSearch from './TagStationSearch';
 import { noteHistory } from '../lib/recommender/history';
 import { desktopAddressFor } from '../lib/phone/destinations';
@@ -193,7 +192,7 @@ function ItemInput({ item, extraHosts, onPick, onAdd }: { item: StationItem; ext
   const { thumb, licence } = rowAddresses(item as WebItem, extraHosts);
   return (
     <div className="flex flex-col gap-2">
-      <Thumb src={thumb} kind={mediaMarkKind(item as WebItem)} wide />
+      <ItemThumb item={item} src={thumb} wide />
       <p className="break-words text-title font-bold text-ink">{item.title}</p>
       <p className="break-words text-label text-ink">
         {sourceLabel(item.platform)} · {item.kind.toUpperCase()}

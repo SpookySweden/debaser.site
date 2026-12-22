@@ -56,8 +56,11 @@ const subscribe = (tell: () => void) => {
   return () => void listeners.delete(tell);
 };
 
-/** The items SERVER looks for: stories, and Openverse's sounds (their wave). Papers have none to find yet. */
-const canLook = (item: WebItem): boolean => (isReadingKind(item.platform) ? item.platform !== 'paper' : item.platform === 'openverse' && item.kind === 'audio');
+/** The platforms SERVER finds a picture for by the item's own id (pictures/sources.ts): a PeerTube video, a TVmaze show, a Wikidata film, a book. */
+const BY_ID: ReadonlySet<string> = new Set(['peertube', 'tvmaze', 'wikidata', 'books']);
+
+/** The items SERVER looks for: stories, Openverse's sounds (their wave), and what has an id of its own at its source. Papers have none to find yet. */
+const canLook = (item: WebItem): boolean => (isReadingKind(item.platform) ? item.platform !== 'paper' : BY_ID.has(item.platform) || (item.platform === 'openverse' && item.kind === 'audio'));
 
 export function useCardPicture(item: WebItem, own: string | null): { src: string | null; failed: () => void } {
   const [broken, setBroken] = useState<string | null>(null);
