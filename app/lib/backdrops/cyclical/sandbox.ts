@@ -443,7 +443,7 @@ export type Tool = 'look' | 'friction' | 'hole';
 export const TOOLS: readonly { id: Tool; word: string; tip: string }[] = [
   { id: 'look', word: 'LOOK', tip: 'DRAG TO MOVE ACROSS THE UNIVERSE, THE WHEEL ZOOMS WHERE THE POINTER IS' },
   { id: 'friction', word: 'FRICTION', tip: 'DRAG TO MAKE THE MATTER UNDER THE POINTER BURN. IT FADES BACK INTO THE TIMELINE' },
-  { id: 'hole', word: 'HOLE', tip: 'A PRESS DROPS A SMALL BLACK HOLE THAT GROWS LIKE THE OTHERS, THEN FADES BACK' },
+  { id: 'hole', word: 'HOLE', tip: 'A PRESS DROPS A BLACK HOLE THAT GROWS LIKE THE OTHERS, THEN FADES BACK' },
 ];
 
 /** SANDBOX as the page holds it: on or not, its clock, its tool. */
