@@ -53,6 +53,8 @@ export const SYNCED_KEYS = {
   backdropTheme: 'debaser.backdrop.apply-theme.v1',
   // VISITOR / OPERATOR, only once somebody chose one (SPEC-visitor-operator.md, Luke 2026-12-05; `../ui/visitor-mode.ts`).
   mode: 'debaser.site.mode.v1',
+  // VISITOR's one-time offer of the full desktop, once it has been shown: kept so it is once on every computer.
+  modeOffer: 'debaser.site.mode-offer.v1',
 } as const;
 
 export type SyncedName = keyof typeof SYNCED_KEYS;

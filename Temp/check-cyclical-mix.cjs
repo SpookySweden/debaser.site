@@ -35,7 +35,7 @@ const all = Object.fromEntries(Object.entries(DYES).map(([name, hex]) => [kebab(
 const palette = Object.fromEntries(E.DYES.map((name) => [name, all[name]]));
 const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5, ground: 0, still: true };
 
-assert.equal(K.parseValues(CYCLICAL_DEF, {}).colours, 'mix', 'OMEGA starts on MIX');
+assert.equal(K.parseValues(CYCLICAL_DEF, {}).colours, 'true', 'OMEGA starts on TRUE (NATURAL, 2026-12-22; it was MIX)');
 
 /* ------------------------------------------------------------------ the sky */
 const BARE = { stars: 0, galaxy: 0, nebulae: 0, moments: 0, dust: 0, holes: 0, flybys: 0, drift: 0, spin: 0, twinkle: 0, afterglow: 0, dustlight: 0, crowd: 0, orbits: 0, time: 0, size: 5 };
