@@ -326,6 +326,7 @@ export default function ForumThreadCard({ thread, isOpen, onToggle, tagFilter = 
                      are on and dates itself by the newest of them. */
                   <ThreadSubjectRow
                     subject={layout.subject}
+                    cardShown={isOpen && thing !== null}
                     nameColour={layout.author.nameColour}
                     country={layout.author.country}
                     stamp={

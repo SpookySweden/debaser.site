@@ -11,12 +11,15 @@ import { getRecommendationsRepository } from '../lib/recommendations/repository'
 import type { RecommendationItem } from '../lib/recommendations/types';
 import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
+import { ITEM_GONE_NOTE } from '../lib/web/bridges';
 import { rowAddresses } from '../lib/web/row-addresses';
-import type { WebItem } from '../lib/web/types';
+import { PLATFORM_LABELS, type WebItem } from '../lib/web/types';
+import { useWebItem } from '../lib/web/use-web-item';
 import { useAuth } from './AuthProvider';
 import PostText from './PostText';
 import MediaThumb, { MediaFrame } from './media-card/MediaThumb';
-import type { MediaMarkKind } from './MediaKindMark';
+import { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
+import { OutboundKeys } from './ThreadSubjectRow';
 
 /* --- reading, once a visit ------------------------------------------------------------------------ */
 
@@ -124,6 +127,7 @@ export default function ThreadThing({ thread }: { thread: Pick<ForumThread, 'anc
   if (thing === null) return null;
   if (thing.kind === 'recommendation') return <RecommendationThing thing={thing} />;
   if (thing.kind === 'doc') return <DocThing thing={thing} />;
+  if (thing.kind === 'media') return <MediaThing thing={thing} />;
   return <BookThing thing={thing} />;
 }
 
@@ -242,6 +246,47 @@ function DocThing({ thing }: { thing: Extract<Thing, { kind: 'doc' }> }) {
           <Link href={doc.href} prefetch={false} className={PLATE} data-thing-key {...explain(doc.lore ? 'Opens this lore page.' : 'Opens this document.', 'The post holds the comments on it.')}>
             [ OPEN ]
           </Link>
+        )
+      }
+    />
+  );
+}
+
+/* --- a MEDIA item --------------------------------------------------------------------------------- */
+
+const KIND_SAID: Record<WebItem['kind'], string> = { audio: 'AUDIO', video: 'VIDEO', image: 'IMAGE', text: 'TEXT', other: 'OTHER' };
+
+function MediaThing({ thing }: { thing: Extract<Thing, { kind: 'media' }> }) {
+  // The read the strip above already made. It doesn't tell a failure from a wait, so a failure reads as slow.
+  const item = useWebItem(thing.id);
+  const addresses = item ? rowAddresses(item) : null;
+  return (
+    <Card
+      thing={thing}
+      state={item === undefined ? 'reading' : item === null ? 'gone' : 'here'}
+      mark={item ? mediaMarkKind(item) : 'other'}
+      picture={addresses?.thumb}
+      title={thing.title}
+      lines={
+        item === undefined ? (
+          <ReadingLine />
+        ) : item === null ? (
+          ITEM_GONE_NOTE
+        ) : (
+          <>
+            <p>{PLATFORM_LABELS[item.platform]} · {KIND_SAID[item.kind]}</p>
+            {item.creator ? <p className="truncate">{item.creator}</p> : null}
+          </>
+        )
+      }
+      keys={
+        item === null ? undefined : (
+          <>
+            <Link href={thing.href} prefetch={false} className={PLATE} data-thing-key {...explain('Finds this item on the MEDIA page.', 'The post holds the comments on it.')}>
+              [ OPEN ]
+            </Link>
+            {addresses?.link ? <OutboundKeys href={addresses.link} title={thing.title} platform={PLATFORM_LABELS[item!.platform]} /> : null}
+          </>
         )
       }
     />

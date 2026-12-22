@@ -1,6 +1,8 @@
 import { WORK_REF } from '../books/copies';
 import { QUOTE_MAX, isCfi, isReadable, readHref } from '../books/types';
+import { hrefOf } from '../letters/things';
 import { recommendationHref } from '../recommendations/address';
+import { webAnchorItemId } from '../web/bridges';
 import type { ForumThread } from './types';
 
 /**
@@ -13,10 +15,11 @@ import type { ForumThread } from './types';
 export type ThreadThing =
   | { kind: 'book'; ref: string; title: string; href: string; readable: boolean }
   | { kind: 'recommendation'; id: string; href: string }
-  | { kind: 'doc'; id: string };
+  | { kind: 'doc'; id: string }
+  | { kind: 'media'; id: string; title: string; href: string };
 
 /** The kind in one word: the closed row's chip and the card's first line. */
-export const THING_WORDS: Record<ThreadThing['kind'], string> = { book: 'BOOK', recommendation: 'RECOMMENDED', doc: 'DOC' };
+export const THING_WORDS: Record<ThreadThing['kind'], string> = { book: 'BOOK', recommendation: 'RECOMMENDED', doc: 'DOC', media: 'MEDIA' };
 
 /** A book the reader doesn't open but which has a page on MEDIA: an audiobook, or one edition of a book. */
 const PAGE_ONLY_BOOK = /^(audiobooks:[1-9][0-9]{0,8}|edition:OL[1-9][0-9]{0,11}M)$/;
@@ -50,6 +53,11 @@ export function threadThing(thread: Pick<ForumThread, 'anchor'>): ThreadThing | 
   if (kind === 'board') return bookOf(id, label) ?? recommendationOf(id);
   // A lore page is a document too; which of the two it is, only the document says.
   if (kind === 'doc' && id !== '') return { kind: 'doc', id };
+  if (kind === 'web') {
+    const item = webAnchorItemId(thread.anchor);
+    // Its page on MEDIA, as a letter's card finds it: a book's own page, or MEDIA searched for its title.
+    return item === null ? null : { kind: 'media', id: item, title: label, href: hrefOf({ kind: 'web', ref: item, title: label }) };
+  }
   return null;
 }
 
