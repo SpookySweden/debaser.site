@@ -21,8 +21,11 @@ import { advance, GH, GW, H, newState, W, type Cycle, type HolePlaces, type Rail
  * Pure but for the buffer given and what is kept for a cycle; seeded, by the cycle's own moment: the same for everyone.
  */
 
-/** What of the layer shows. `bent`: the far galaxies bent round it; false is the picture as it was before 2026-12-22, the way back. */
-export const SIGNS = { bent: true };
+/**
+ * What of the layer shows. `bent`: the far galaxies bent round it. OFF since the evening of 2026-12-22 (Luke, on seeing it live: "the dark matter bending light
+ * on the map is too messy visually"): on the map what is dark is empty. Kept for being inside the universe, where far light does lie behind everything.
+ */
+export const SIGNS = { bent: false };
 /** `strength`: how hard the layer bends. `halo`: how round and wide the pull of each bit of it is, in squares (each is a small round halo, so a knot bends light round one centre). `even`: the longest waves left out (the whole sky leaning one way is nothing you could see). */
 export const LAYER = { strength: 0.95, halo: 0.8, even: 2.4 };
 /** How many layers a cycle: each made from the dots as they are at its own moment, and gone from one to the next by the clock alone. */

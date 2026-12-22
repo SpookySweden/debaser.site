@@ -93,6 +93,20 @@ function readSolids(cell: number, w: number, h: number, stage: boolean): Box[] {
 
 const sameBoxes = (a: readonly Box[], b: readonly Box[]) => a.length === b.length && a.every((box, n) => box.x0 === b[n].x0 && box.y0 === b[n].y0 && box.x1 === b[n].x1 && box.y1 === b[n].y1);
 
+/** The picture on a canvas, on a canvas of its own laid over it. */
+function pictureOf(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const copy = canvas.cloneNode() as HTMLCanvasElement;
+  copy.getContext('2d')?.drawImage(canvas, 0, 0);
+  return copy;
+}
+/** One still picture giving way to the next, with motion off: nothing moves, the old one fades. */
+function fadeOut(copy: HTMLCanvasElement, canvas: HTMLCanvasElement): void {
+  copy.dataset.fading = '';
+  canvas.after(copy);
+  const done = () => copy.remove();
+  copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease-in-out' }).finished.then(done, done);
+}
+
 /**
  * Canvases handed to a thread, with it. A canvas can be handed over once only, so the thread is kept with its canvas and
  * stopped a moment after the effect is cleaned up, unless the effect starts again on the same canvas first.
@@ -302,8 +316,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         return;
       }
       if (state === null) return;
+      const was = still && action === 'survey' && context !== null ? pictureOf(element) : null;
       engine.action?.(state, action, values, env);
       if (still) paint();
+      if (was !== null) fadeOut(was, element);
     };
     const stopActions = onBackdropAction(engine.id, act);
     // STARFIELDPLUS's FIND: the wheel over the bare desk zooms onto what the pointer is over (R1130-41), and with nothing
@@ -326,8 +342,25 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       for (let n = Math.abs(notches); n > 0; n -= 1) act(notches < 0 ? 'wheel-in' : 'wheel-out');
       unlabel();
     };
-    const KEYS: Readonly<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', Escape: 'wide' };
+    const KEYS: Readonly<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', Escape: 'wide', ...(engine.id === 'cyclical' ? { w: 'survey', W: 'survey' } : {}) };
+    /**
+     * WHOLE's key: a letter, so only with nothing focused or on one of OMEGA's own keys (its button keeps the focus once pressed), and
+     * only if nobody else on the page wanted it (the beat box plays on W, ANIMATE picks a tool), asked once everybody has heard it.
+     */
+    const wholeKey = (event: KeyboardEvent) => {
+      if (KEYS[event.key] !== 'survey') return false;
+      const own = event.target === document.body || (event.target instanceof HTMLButtonElement && event.target.closest('[data-sandbox-strip], [data-omega-settings]') !== null);
+      if (own && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        setTimeout(() => {
+          if (event.defaultPrevented) return;
+          act('survey');
+          unlabel();
+        }, 0);
+      }
+      return true;
+    };
     const keyDown = (event: KeyboardEvent) => {
+      if (wholeKey(event)) return;
       // An ESC a window already took is not the sky's: since R1130-46 an ESC with a window in front shuts that window
       // (`../DockWindow.tsx` hears it first and marks it), and one ESC does one thing (coordinator's ruling, 2026-12-01).
       if (event.key === 'Escape' && event.defaultPrevented) return;
@@ -340,6 +373,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
 
     if (still) {
+      // WHOLE's key works with motion off too (the camera's others would need motion).
+      window.addEventListener('keydown', wholeKey);
       // Motion off: the world is let settle out of sight, and one frame of it is shown.
       const settle = () => {
         for (let n = 0; n < engine.stillSteps && state !== null; n += 1) engine.step(state, values, env);
@@ -380,6 +415,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         stopTheme();
         stopHidden();
         window.removeEventListener('resize', again);
+        window.removeEventListener('keydown', wholeKey);
         stopActions();
       };
     }
