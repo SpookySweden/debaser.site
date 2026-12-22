@@ -64,6 +64,8 @@ const ease = (k: number): number => k * k * (3 - 2 * k);
 
 /** V4b: a second sun's key (`fw:<its event's id>`), and who knows where it is (`fated-hookup.ts` says): it is one of its system's suns, not a loose body. */
 export const WANDER_KEY = 'fw:';
+/** Its flight's own IN_VIEW: the two suns may lie one above the other, and a picture is a good deal wider than it is high. */
+export const WANDER_VIEW = 0.3;
 export const WANDER_AT: { of: ((sb: Sandbox, id: string) => Vec | null) | null } = { of: null };
 
 /** Where a body is, by its key (`f12` a free body, `s3` a system's sun); null when it is gone or the heart. */
@@ -153,7 +155,7 @@ export function stepGo(go: Go, sb: Sandbox, systems: readonly StarSystem[], came
     gap = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   }
   // Far enough that both are inside IN_VIEW of the picture, never nearer than a few units.
-  const far = Math.max(5, (1.15 * gap * camera.focal) / (IN_VIEW * w));
+  const far = Math.max(5, (1.15 * gap * camera.focal) / ((go.who[0].startsWith(WANDER_KEY) ? WANDER_VIEW : IN_VIEW) * w));
   go.dist = far;
   const p = ease(Math.min(1, go.age / FLY_S));
   const goal = { x: tx + go.dir.x * far, y: ty + go.dir.y * far, z: tz + go.dir.z * far };

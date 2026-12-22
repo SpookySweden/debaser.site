@@ -1,10 +1,11 @@
-import { dye, mix, type EngineEnv, type Palette } from '../engine';
+import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { galaxyCameraOf, goTo, inFrameDrawn, moonDrawn, setGalaxyCamera, simTime, type StarState } from '../starfieldplus/sim';
 import { DWARF, GONE, type Free } from '../starfieldplus/powers';
 import { ARM_MOST, GLARE_CELLS, glareCross, glareOf, ownCrossWeight } from '../starfieldplus/beacons';
 import { drawnBy, drawnLast, hiddenByFollowed, pairPick, scratch } from '../starfieldplus/draw-lists';
 import { BAYER } from '../starfieldplus/draw-marks';
+import { onPage } from '../starfieldplus/on-page';
 import { gearOfSystem, sunIn } from '../starfieldplus/whereabouts';
 import { RATIOS } from '../starfieldplus/stretch';
 import { aimCamera, NEAR_PLANE, project } from '../starfieldplus/universe';
@@ -28,9 +29,9 @@ import { wanderPlace } from './wander-play';
 
 export const FATED_OF = new WeakMap<StarState, FatedLive>();
 const SKIES = new WeakMap<StarState, FatedSky>();
-/** V4b: the galaxy a sandbox is of (a mark's flight asks where a second sun is by its sandbox), and the ORBITS and GLOW knobs its picture is drawn with. */
+/** V4b: the galaxy a sandbox is of (a mark's flight asks where a second sun is by its sandbox), the ORBITS and GLOW knobs its picture is drawn with, and the ground the page shows where it draws nothing. */
 const GALAXY_OF = new WeakMap<object, StarState>();
-const KNOBS = new WeakMap<StarState, { orbits: number; glow: number }>();
+const KNOBS = new WeakMap<StarState, { orbits: number; glow: number; ground: number }>();
 WANDER_AT.of = (sb, id) => {
   const galaxy = GALAXY_OF.get(sb);
   const live = galaxy === undefined ? undefined : FATED_OF.get(galaxy);
@@ -85,7 +86,7 @@ export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fat
     WRITTEN.set(galaxy.systems, live);
   }
   GALAXY_OF.set(galaxy.sb, galaxy);
-  KNOBS.set(galaxy, { orbits: Number(values.orbits) / 100, glow: Number(values.glow) / 100 });
+  KNOBS.set(galaxy, { orbits: Number(values.orbits) / 100, glow: Number(values.glow) / 100, ground: env.ground ?? pixel(0, 0, 0) });
   const near = CROWD_OF.get(galaxy)?.near;
   // `going`: the key of the mark X3's flight is on. A FATED mark's flight shows its system, though CROWD looks before the
   // flight puts the camera there: that system is near (Luke's (b), 2026-12-12).
@@ -295,12 +296,12 @@ function covered(x: number, y: number, depth: number): boolean {
   return false;
 }
 
-/** The darkest of the four cells round (`x`, `y`): what is behind a star that is one cell. */
-function behind(pixels: Uint32Array, w: number, h: number, x: number, y: number): number {
+/** The darkest of the four cells round (`x`, `y`), an empty one as the ground: what is behind a star that is one cell. */
+function behind(pixels: Uint32Array, w: number, h: number, x: number, y: number, empty: number): number {
   let [best, least] = [pixels[y * w + x], Infinity];
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy >= h) continue;
-    const c = pixels[(y + dy) * w + x + dx];
+    const c = pixels[(y + dy) * w + x + dx] || empty;
     const light = (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
     if (light < least) [best, least] = [c, light];
   }
@@ -315,7 +316,8 @@ function behind(pixels: Uint32Array, w: number, h: number, x: number, y: number)
  */
 function drawSuns(galaxy: StarState, live: FatedLive, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
   if (drawnBy.is !== galaxy) return;
-  const { orbits, glow } = KNOBS.get(galaxy) ?? { orbits: 1, glow: 1 };
+  // (`empty`: a cell nothing is drawn in is 0, and the page's own ground shows there: light is laid over that, never over black.)
+  const { orbits, glow, ground: empty } = KNOBS.get(galaxy) ?? { orbits: 1, glow: 1, ground: pixel(0, 0, 0) };
   const sky = fatedSky(galaxy);
   const s = scratch;
   const ground = galaxy.visit?.terrain ?? null;
@@ -339,12 +341,15 @@ function drawSuns(galaxy: StarState, live: FatedLive, pixels: Uint32Array, palet
       // (From the ground of a world, whose land the picture lays over what is behind it: seen where its own cell still is, a star and no glow.)
       const hidden = ground !== null ? x < 0 || x >= w || y < 0 || y >= h || pixels[y * w + x] !== ink : covered(x, y, depth) || (sun !== null && hiddenByFollowed(galaxy.camera, sun.x, sun.y, sun.z));
       if (!hidden) {
-        if ((light < 1 || alone) && r < 0.9 && x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = mix(behind(pixels, w, h, x, y), ink, light);
+        if ((light < 1 || alone) && r < 0.9 && x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = onPage(mix(behind(pixels, w, h, x, y, empty), ink, light), empty);
         const shown = ground !== null ? 0 : light * ownCrossWeight(r) * Math.min(1, glow * 1.8);
         if (shown > 0) {
           const over = (px: number, py: number, part: number): void => {
             if (px < 0 || px >= w || py < 0 || py >= h || covered(px, py, depth)) return;
-            pixels[py * w + px] = mix(pixels[py * w + px], ink, part);
+            if (part <= 0) return;
+            // (NEVER DARKER: over a brighter star it takes nothing from it.)
+            const under = pixels[py * w + px] || empty;
+            pixels[py * w + px] = onPage(mix(under, ink, part), under);
           };
           const wide = gearOfSystem(galaxy, k, sunIn(galaxy)) * one.w.outer * HALO_WIDE * galaxy.camera.focal;
           const halo = Math.min(HALO_CELLS[1], Math.max(HALO_CELLS[0], wide / depth));
@@ -364,7 +369,7 @@ function drawSuns(galaxy: StarState, live: FatedLive, pixels: Uint32Array, palet
       for (let i = pairPick.n - 1; i >= 0; i -= 1) {
         if (pairPick.k[i] !== k) continue;
         const [x, y] = [Math.floor(pairPick.sx[i]), Math.floor(pairPick.sy[i])];
-        if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = mix(behind(pixels, w, h, x, y), pixels[y * w + x], light);
+        if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = onPage(mix(behind(pixels, w, h, x, y, empty), pixels[y * w + x], light), empty);
         break;
       }
     }
@@ -380,7 +385,7 @@ function drawSuns(galaxy: StarState, live: FatedLive, pixels: Uint32Array, palet
       project(galaxy.camera, p.x, p.y, p.z, w, h, seenAt);
       const [x, y] = [Math.floor(seenAt.sx), Math.floor(seenAt.sy)];
       if (seenAt.depth < NEAR_PLANE || x < 0 || x >= w || y < 0 || y >= h || covered(x, y, seenAt.depth)) continue;
-      pixels[y * w + x] = mix(pixels[y * w + x], ink, RAIL_LIGHT * rail * Math.min(1, orbits));
+      pixels[y * w + x] = onPage(mix(pixels[y * w + x] || empty, ink, RAIL_LIGHT * rail * Math.min(1, orbits)), empty);
     }
   }
 }

@@ -59,8 +59,10 @@ const PLANTS = {
   'brighter-than-its-host': [WANDER, 'Math.min(between(random, WANDER_RED), system.heat)', '0.6'],
   'widens-the-visit': [LIVE, 'one.system.companions = one.suns = [', 'one.system.reach = one.w.near;\n    one.system.companions = one.suns = ['],
   'mark-on-the-first-sun': [LIVE, 'if (sun !== null) [target.x, target.y, target.z] = [sun.x, sun.y, sun.z];', ''],
+  'off-the-top-of-the-picture': [GO, 'export const WANDER_VIEW = 0.3;', 'export const WANDER_VIEW = 0.6;'],
   'flight-loses-it': [GO, "if (key.startsWith(WANDER_KEY)) return WANDER_AT.of?.(sb, key.slice(WANDER_KEY.length)) ?? null;", ''],
-  'cell-switches-on': [HOOK, 'mix(behind(pixels, w, h, x, y), ink, light);', 'ink;'],
+  'dark-patch-on-a-tinted-desk': [HOOK, 'const under = pixels[py * w + px] || empty;', 'const under = pixels[py * w + px] || pixel(0, 0, 0);'],
+  'cell-switches-on': [HOOK, 'onPage(mix(behind(pixels, w, h, x, y, empty), ink, light), empty);', 'ink;'],
 };
 const plant = process.env.SUNS_PLANT;
 
@@ -526,18 +528,28 @@ function hold(a, from, out, steps, kept) {
   const where = L.wandererAt(r.live, r.sky, LEAVES.e.id);
   GOES.WANDER_AT.of = (sb, id) => (sb === r.sb ? L.wandererAt(r.live, r.sky, id) : null);
   assert.equal(json(GOES.bodyAt(r.sb, r.systems, GOES.WANDER_KEY + LEAVES.e.id)), json(where), '10: the flight finds it by its key');
-  // The flight: both suns in the view, all the way.
-  const camera = { ...r.camera, x: s.x + 40, y: s.y + 9, z: s.z - 55 };
-  const go = GOES.startGo({ key: 'fated:x', soon: true, who: [GOES.WANDER_KEY + LEAVES.e.id, `s${LEAVES.e.system}`], x: 0, y: 0, z: 0, t: 1e9 }, camera, 1, 1);
-  for (let t = 390, j = 0; j < 900; j += 1) {
-    r.at((t += DT));
-    GOES.stepGo(go, r.sb, r.systems, camera, 0, DT, 1, 320);
-    if (j < 300) continue;
-    U.aimCamera(camera);
-    for (const v of [L.wandererAt(r.live, r.sky, LEAVES.e.id), s]) {
-      const cell = { sx: 0, sy: 0, depth: 0 };
-      U.project(camera, v.x, v.y, v.z, 320, 180, cell);
-      assert.ok(cell.depth > 0 && cell.sx > 0 && cell.sx < 320, `10: both suns in the picture while it is followed (${cell.sx.toFixed(0)})`);
+  // The flight: both suns in the view, all the way; and for the one that stands most above its sun, seen from where the two lie one over the other.
+  const up = (a) => { const now = W.wanderAt(a.w, 390); return Math.abs(now.y) / Math.hypot(now.x, now.y, now.z); };
+  const STEEP = all.filter((a) => a.e.kind === 'caught' && a.w.end === 'leaves').sort((a, b) => up(b) - up(a))[0];
+  assert.ok(up(STEEP) > 0.8, `10: one that stands well above its sun (${up(STEEP).toFixed(2)})`);
+  for (const a of [LEAVES, STEEP]) {
+    const f = reader(a.g, a.e);
+    f.at(390);
+    const [q, sun] = [f.place(), f.systems[a.e.system]];
+    const flat = Math.hypot(q.x, q.z) || 1;
+    const camera = { ...f.camera, x: sun.x + q.x / 2 + (q.x / flat) * 60, y: sun.y + q.y / 2, z: sun.z + q.z / 2 + (q.z / flat) * 60 };
+    GOES.WANDER_AT.of = (sb, id) => (sb === f.sb ? L.wandererAt(f.live, f.sky, id, true) : null);
+    const go = GOES.startGo({ key: 'fated:x', soon: true, who: [GOES.WANDER_KEY + a.e.id, `s${a.e.system}`], x: sun.x + q.x / 2, y: sun.y + q.y / 2, z: sun.z + q.z / 2, t: 1e9 }, camera, 1, 1);
+    for (let t = 390, j = 0; j < 900; j += 1) {
+      f.at((t += DT));
+      GOES.stepGo(go, f.sb, f.systems, camera, 0, DT, 1, 320);
+      if (j < 300) continue;
+      U.aimCamera(camera);
+      for (const v of [L.wandererAt(f.live, f.sky, a.e.id), sun]) {
+        const cell = { sx: 0, sy: 0, depth: 0 };
+        U.project(camera, v.x, v.y, v.z, 320, 180, cell);
+        assert.ok(cell.depth > 0 && cell.sx > 0 && cell.sx < 320 && cell.sy > 18 && cell.sy < 162, `10: both suns in the picture while it is followed (${cell.sx.toFixed(0)}, ${cell.sy.toFixed(0)})`);
+      }
     }
   }
   r.at(lastOf(LEAVES.w) + 5);
@@ -625,6 +637,23 @@ function hold(a, from, out, steps, kept) {
   const full = seen.filter(([, l]) => l > 0.98).map(([, , c]) => c);
   const mean = (list) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
   assert.ok(early.length > 0 && full.length > 0 && mean(early) < 0.45 * mean(full), `11: a cell that switches on: ${mean(early).toFixed(0)} in its first seconds, ${mean(full).toFixed(0)} when it is whole`);
+  // On a theme's tinted desk an empty cell shows the desk: its glow is laid over that, and leaves no dark patch.
+  {
+    const tinted = E.pixel(48, 20, 6);
+    env.ground = tinted;
+    stepAt(state, 75.1);
+    D.omegaEngine.render(state, v, pixels, palette, env);
+    const sun = L.fatedSeen(live, H.fatedSky(state.galaxy), state.galaxy.camera, 320, 180).suns[0];
+    let [dark, lit] = [0, 0];
+    for (let y = Math.floor(sun.at.y) - 20; y <= sun.at.y + 20; y += 1) for (let x = Math.floor(sun.at.x) - 20; x <= sun.at.x + 20; x += 1) {
+      if (x < 0 || y < 0 || x >= 320 || y >= 180) continue;
+      const c = pixels[y * 320 + x];
+      if (c !== 0 && light(c) < 0.9 * light(tinted)) dark += 1;
+      if (light(c) > 1.3 * light(tinted)) lit += 1;
+    }
+    assert.ok(lit > 40 && dark < 4, `11: a dark patch round it on a tinted desk (${dark} cells darker than the desk, ${lit} lit)`);
+    env.ground = 0;
+  }
   // Its mark as the page has it: kept, red, whatever has come since, and named for the flight.
   const markOf = () => H.fatedCandidates(state.galaxy, 0, 1, 1e9).find((c) => c.key === `fated:${e.id}`);
   let mark = markOf();

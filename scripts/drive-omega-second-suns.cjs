@@ -82,10 +82,16 @@ const momentOf = (e) => C.CYCLE_EPOCH + (n + e.at) * CYCLE_MS;
 /** An event of `kind` in an ordinary galaxy that can be gone into just before it, at a living sun. */
 function choose(kind) {
   const ms = C.CYCLE_EPOCH + (n + 0.45) * CYCLE_MS;
-  const { matter } = into(ms, -1);
-  for (let dot = 0; dot < Math.min(matter.n, 400); dot += 1) {
+  const { matter, state } = into(ms, -1);
+  // (Only what a reader can point at: on the page's first view of the web, clear of its edges and of the bars.)
+  const page = { w: WIDE / 4, h: TALL / 4 };
+  const shown = Array.from({ length: matter.n }, (_, dot) => dot).filter((dot) => {
+    const p = S.dotAt(state.cosmos, dot, page);
+    return p.x > page.w * 0.15 && p.x < page.w * 0.85 && p.y > page.h * 0.2 && p.y < page.h * 0.75;
+  });
+  for (const dot of shown.slice(0, 200)) {
     const g = into(ms, dot);
-    const e = g?.live.events.find((x) => x.kind === kind && g.galaxy.sb.how[x.system] === 0 && (x.at + (x.minutes ?? 0) / 60) < Math.min(0.97, g.live.lives[1]) && (kind === 'pass' || x.minutes > 9));
+    const e = g?.live.events.find((x) => x.kind === kind && x.at > g.live.lives[0] + 0.04 && g.galaxy.sb.how[x.system] === 0 && (x.at + (x.minutes ?? 0) / 60) < Math.min(0.97, g.live.lives[1]) && (kind === 'pass' || x.minutes > 9));
     if (e === undefined || into(momentOf(e) - 70_000, dot) === null) continue;
     const system = g.galaxy.systems[e.system];
     return { dot, e, target: F.targetWords(e, g.galaxy.systems), w: W.wanderOf(e, system, system.companions) };
