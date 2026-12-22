@@ -496,6 +496,15 @@ part('calm', () => {
   ok(same(before, chart) > 0, 'the still picture is the chart');
   run.act('survey');
   ok(!V.surveying(run.state) && same(run.draw(), before) === 0, 'and back is the picture it was');
+  // Rolled in from the chart: there in the page's one still picture (`stillSteps`), never one of the way.
+  run.act('survey');
+  run.draw();
+  const { z: chartZ } = run.state.cosmos.root.cam;
+  Object.assign(run.env, { pointer: { x: 120, y: 60, down: false } });
+  run.act('wheel-in');
+  for (let n = 0; n < V.surveyEngine.stillSteps; n += 1) V.surveyEngine.step(run.state, values, run.env);
+  const { z: thereZ } = run.state.cosmos.root.cam;
+  ok(thereZ > chartZ * 1.2, `rolled in from the chart: a roll nearer at once, not part way (${chartZ.toFixed(3)} to ${thereZ.toFixed(3)})`);
 });
 const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
 // (By way of the block's engine, `check-omega-block.cjs`: with its switch off, WHOLE's own.)
