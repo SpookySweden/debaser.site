@@ -2,7 +2,7 @@
 import { type Palette, dye, mix, pixel, wheel } from '../engine';
 import type { Values } from '../knobs';
 import { GAS_TONES, bodyCount, closeShare, drawBody, farHue, grainHue, grainWhite } from './body';
-import { drawGalaxy } from './galaxy';
+import { type Far, drawGalaxy, farSky } from './galaxy';
 import { drawJets } from './jets';
 import {
   CARE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf,
@@ -10,7 +10,7 @@ import {
 import { FAR_DIM, GAS_DYE, GAS_GATHER, GRAIN_AGE, gasOnly, grainCount, litShare, settled } from './portrait';
 import { drawMoments } from './moments';
 import { drawAround, setSources } from './around';
-import { FARSKY, type Sky, lightOf, stepSky, throughOf, tintOf } from './starsky';
+import { FARSKY, type Sky, depthAt, lightOf, stepSky, throughOf, tintOf } from './starsky';
 import { twinkleOf as gasTwinkleOf } from './twinkle';
 import { coreOf, easeDial, shedOf, starDepth } from './skydial';
 import { type Camera, type Hole, MOST_HOLES, NEAR_PLANE, project, seeded } from './universe';
@@ -18,9 +18,11 @@ import { DWARF, GONE } from './powers';
 import { LOOSE_FROM, NO_SUNS, bodySuns, giantSeen, grainInks, heartInk, laterAt, where } from './draw-lists';
 import { BAYER, type DyeName, GLINT, STAR_HEAT, STAR_HEAT_OF, SUN_HEAT, heatDyes, shareOf } from './draw-marks';
 import type { OpenFrame } from './draw-open';
+import { AWAY, awayAlong, awayBy, farNow } from './faraway';
+import { type NebulaPlace, drawNebula, drawSmall } from './nightsky';
 import { grandly } from './framing';
 import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState, num, wrap } from './state';
-import { followedRadii } from './whereabouts';
+import { followedRadii, starsOf, sunIn } from './whereabouts';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -168,15 +170,84 @@ function bentTwin(state: StarState, n: number, pixels: Uint32Array, chosen: stri
   arc(pixels, w, h, sx, sy, bent.spread, mix(black, base, drawnOut(light * (0.2 + 0.5 * ((tone * 13) % 1) ** 2.2), bent.spread)), black);
 }
 
+/** NIGHT SKY (`./faraway.ts`): how far along everything far has drawn away in this picture: by the star the camera is nearest to, for its size. OMEGA's, never in RUSH. */
+function farAlong(state: StarState, camera: Camera): number {
+  const g = starsOf(state);
+  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) return 0;
+  const heart = state.holes.find((hole) => hole.giant === true);
+  const toHeart = heart === undefined ? Infinity : Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z);
+  const room = Math.min(state.w, state.h) / 2;
+  const { off, how } = state.sb;
+  let along = 0;
+  for (let k = 0; k < state.systems.length && along < 1; k += 1) {
+    if (how[k] === GONE) continue;
+    const s = state.systems[k];
+    const arrival = ((s.reach * sunIn(state) * 1.1 + s.radius * 2) * camera.focal) / room / g;
+    along = Math.max(along, awayAlong(Math.hypot(s.x + off[k * 3] - camera.x, s.y + off[k * 3 + 1] - camera.y, s.z + off[k * 3 + 2] - camera.z), arrival, toHeart));
+  }
+  return along;
+}
+
+/** How much of a hole drawn away is still drawn: all of it while its dark is over 2 cells in radius, none under a half (and all of it, always, out in the galaxy). */
+export function holeLight(hole: Hole, dark: number, camera: Camera, by: number): number {
+  if (by === 1) return 1;
+  const cells = (dark * camera.focal) / Math.max(1e-6, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
+  const shown = Math.max(0, Math.min(1, (cells - 0.5) / 1.5));
+  return 1 - (1 - shown) * Math.min(1, by - 1);
+}
+
+/** How much of the galaxy's own body goes as it draws away: of its suns, of their light, of its haze (it is left as the faint river a night sky has). */
+const NIGHT_BODY = { count: 0.45, light: 0.4, haze: 1 };
+
+/** The great nebula the camera's star lies in, if it does (within `IN_NEBULA` of a cloud's size of its middle): which kind its sky is, and its inks, by the cloud. */
+const IN_NEBULA = 0.42;
+function nebulaHere(state: StarState, camera: Camera, gas: number, palette: Palette): NebulaPlace | null {
+  let best: { key: number; kind: 'lit' | 'blue' | 'dark'; share: number } | null = null;
+  const clouds = state.portrait?.clouds ?? [];
+  for (let n = 0; n < clouds.length; n += 1) {
+    const c = clouds[n];
+    if (c.kind !== 'dark' && gas < (c.rank ?? 0)) continue;
+    const share = Math.hypot(c.x - camera.x, c.y - camera.y, c.z - camera.z) / c.r;
+    if (share < IN_NEBULA && (best === null || share < best.share)) best = { key: Math.floor(c.at.x * 1e6) ^ Math.floor(c.at.y * 1e9), kind: c.kind, share };
+  }
+  if (best === null) return null;
+  const inks = (names: readonly DyeName[]) => names.map((name) => dye(palette, name)) as unknown as NebulaPlace['inks'];
+  if (best.kind === 'blue') return { key: best.key, kind: 'veil', inks: inks(['royal-blue', 'brilliant-pink', 'white', 'light-blue', 'royal-blue']) };
+  if (best.kind === 'dark') return { key: best.key, kind: 'globes', inks: inks(['nigrosine', 'coral', 'vellum', 'salmon', 'orchid']) };
+  return { key: best.key, kind: 'cliff', inks: inks(['rose', 'tangerine', 'vellum', 'light-blue', 'royal-blue']) };
+}
+
+/** By night a far star is paler than its colour, and that much brighter: a hard point, where a galaxy is soft. */
+const STAR_PALE = 0.5;
+const STAR_MORE = 0.2;
+/** How many of the small far galaxies there are in the clearest sky, how soon the galaxy's own suns hide them, and their inks (pale, warm and cool). */
+const SMALL_SHARE = 0.7;
+const SMALL_HID = 2.6;
+const FAR_DYES: readonly DyeName[] = ['vellum', 'salmon', 'light-blue', 'candy', 'coral', 'white', 'light-blue', 'vellum'];
+
+/** The web's galaxies as they are drawn, drawn away (kept: nothing is made a picture). */
+const drawnFar: Far[] = [];
+function farDrawn(list: readonly Far[], by: number): Far[] {
+  drawnFar.length = list.length;
+  for (let n = 0; n < list.length; n += 1) drawnFar[n] = Object.assign(drawnFar[n] ?? {}, list[n], { size: list[n].size / by });
+  return drawnFar;
+}
+
 /** What lies behind every system. */
 export function drawBehind(f: OpenFrame) {
   const {
-    state, values, pixels, palette, w, h, realCamera, gcam, camera, black, picked, chosen, fromSet, sunColour, white, size, twinkle, focal,
+    state, values, pixels, palette, w, h, realCamera, gcam, camera, picked, chosen, fromSet, sunColour, white, size, twinkle, focal,
     rush, portrait, wave, still, farGround, starless, heartShare,
   } = f;
   // THE GALAXY behind everything (`./galaxy.ts`): its band, its glow, the far galaxies. GALAXY 0 draws none of it and leaves
   // the far stars as they were.
   const galaxy = num(values, 'galaxy') / 100;
+  // NIGHT SKY: how far off everything far is drawn (1 out in the galaxy: as it always was).
+  farNow.along = farAlong(state, gcam);
+  farNow.by = awayBy(farNow.along);
+  const { along, by } = farNow;
+  // (A faint dot goes toward the empty sky's own colour there, never darker than it: on a dark violet page black specks showed.)
+  const black = along > 0 ? mix(f.black, farGround, along) : f.black;
   // GRAND (`./grand.ts`): OMEGA's giant hole bends the whole sky, each thing as it is drawn.
   grand.on = false;
   grand.drawn = false;
@@ -189,7 +260,7 @@ export function drawBehind(f: OpenFrame) {
     if (heartShare > 0) for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
     if (grandHole !== null) {
       mainHole = grandHole;
-      mainSize = grandRadius(grandHole.r) * heartShare;
+      mainSize = (grandRadius(grandHole.r) * heartShare) / by;
       setGrand(camera, grandHole.x, grandHole.y, grandHole.z, mainSize, w, h);
       Object.assign(giantSeen, { hx: grand.hx, hy: grand.hy, front: grand.front, edge: grand.edge, distance: grand.distance, ahead: grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz, reach: grandReach(camera.focal) });
     }
@@ -199,8 +270,8 @@ export function drawBehind(f: OpenFrame) {
       if (hole.giant === true) continue;
       if (plain >= Math.round((MOST_HOLES * num(values, 'holes')) / 100)) break;
       plain += 1;
-      const rad = (hole.r * (0.5 + 0.5 * num(values, 'size')) * camera.focal) / Math.max(1e-6, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
-      if (rad > biggest) [biggest, mainHole, mainSize] = [rad, hole, hole.r * (0.5 + 0.5 * num(values, 'size'))];
+      const rad = ((hole.r / by) * (0.5 + 0.5 * num(values, 'size')) * camera.focal) / Math.max(1e-6, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
+      if (rad > biggest) [biggest, mainHole, mainSize] = [rad, hole, (hole.r / by) * (0.5 + 0.5 * num(values, 'size'))];
     }
     if (mainHole !== null) {
       if (mainHole !== grandHole) setGrand(camera, mainHole.x, mainHole.y, mainHole.z, mainSize, w, h);
@@ -212,7 +283,11 @@ export function drawBehind(f: OpenFrame) {
   const holed = { is: false };
   /** A hole drawn GRAND, with all it has round it, behind it and in front. */
   // (G1: a hole is the galaxy's: from the galaxy camera, also when drawn in among the systems.)
-  const drawWhole = (hole: Hole, dark: number, colour: number, part: number): void => {
+  const drawWhole = (hole: Hole, own: number, colour: number, whole: number): void => {
+    // (NIGHT SKY: drawn away it is that much smaller, and gone from the picture before it is a speck.)
+    const dark = own / by;
+    const part = whole * holeLight(hole, dark, gcam, by);
+    if (part <= 0) return;
     if (hole !== mainHole) setGrand(gcam, hole.x, hole.y, hole.z, dark, w, h);
     const look = { camera: gcam, clock: still ? 0 : state.clock, colour, white, black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
     holed.is = true;
@@ -228,7 +303,12 @@ export function drawBehind(f: OpenFrame) {
       grand.on = on;
     }
   };
+  const web = farSky.list;
+  if (web !== null && by > 1) farSky.list = farDrawn(web, by);
   drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : 0, 1 - FAR_DIM * wave);
+  farSky.list = web;
+  // NIGHT SKY: the far galaxies, small and soft, where the galaxy's own suns do not stand in front (`./nightsky.ts`).
+  if (along > 0 && state.sky !== null) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: FAR_DYES.map((name) => dye(palette, name)), black });
   if (portrait !== null && !rush) {
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
@@ -241,10 +321,11 @@ export function drawBehind(f: OpenFrame) {
     const close = closeShare(followedRadii(state, size, realCamera));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     drawBody(pixels, w, h, camera, portrait, {
-      count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * close),
-      stands: 1 / close,
+      count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * close * (1 - NIGHT_BODY.count * along)),
+      stands: 1 / (close * (1 - NIGHT_BODY.count * along)),
+      haze: 1 - NIGHT_BODY.haze * along,
       sun: state.outer.sun,
-      light: gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0),
+      light: (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
       bend: 1 - wave,
       outside: wave,
@@ -268,7 +349,7 @@ export function drawBehind(f: OpenFrame) {
   // The SKY dial (SPARSE 0 to RICH 100, 50 as designed; OMEGA's knob, so STARFIELDPLUS alone has none: 50) scales the depth, eased over half a second; the governor's last step puts the stars over rank 0.7 out.
   const dialWanted = typeof values.sky === 'number' ? values.sky : 50;
   state.dial = still || state.dial < 0 ? dialWanted : easeDial(state.dial, dialWanted, 1 / 60);
-  if (sky !== null && portrait !== null && skyField !== undefined) stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial), ceil: shedOf(state.gov.level).starRank, outside: wave, snap: still });
+  if (sky !== null && portrait !== null && skyField !== undefined) stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial), ceil: shedOf(state.gov.level).starRank, outside: wave, night: along, snap: still });
   const skyOn = sky !== null && skyField !== undefined;
   // LIVING SKY: a far star seen through lit gas twinkles more (`./twinkle.ts`), by the TWINKLE dial; held still, not at all.
   const gasTwinkle = skyOn && !still ? twinkle * shareOf(values, 'gasShare') : 0;
@@ -297,11 +378,11 @@ export function drawBehind(f: OpenFrame) {
       const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit * (gasTwinkle > 0 ? gasTwinkleOf(throughOf(sky as Sky, n) * gasTwinkle, n, state.t + state.heldT) : 1);
       const bright = (tone * 13) % 1;
       const heat = STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)];
-      const base = chosen === 'sky' ? heatDyes[skyOn ? Math.max(0, Math.min(STAR_HEAT.length - 1, Math.round(heat + tintOf(sky, n) * (STAR_HEAT.length - 1)))) : heat] : fromSet(tone);
+      const base = chosen === 'sky' ? heatDyes[skyOn ? Math.max(0, Math.min(STAR_HEAT.length - 1, Math.round(heat + tintOf(sky, n) * (STAR_HEAT.length - 1)))) : heat] : along > 0 ? mix(fromSet(tone), white, STAR_PALE * along) : fromSet(tone);
       const px = Math.floor(sx);
       const py = Math.floor(sy);
       const i = py * w + px;
-      pixels[i] = mix(black, base, (0.14 + 0.6 * bright ** 2.2) * flicker);
+      pixels[i] = mix(black, base, Math.min(0.95, 0.14 + STAR_MORE * along + 0.6 * bright ** 2.2) * flicker);
       if (spread > ARC_FROM) {
         arc(pixels, w, h, sx, sy, spread, mix(black, base, drawnOut(0.2 + 0.6 * bright ** 2.2, spread) * flicker), black);
         continue;
@@ -339,6 +420,10 @@ export function drawBehind(f: OpenFrame) {
 
   if (portrait?.clouds === undefined || rush) drawNebulae(state, values, pixels, palette, rush);
 
+  // NIGHT SKY: the great nebula this star lies in, if it does, in place of the clouds seen from the galaxy.
+  const nebula = along > 0.4 ? nebulaHere(state, gcam, shareOf(values, 'gasShare'), palette) : null;
+  if (nebula !== null) drawNebula(pixels, w, h, gcam, nebula, (along - 0.4) / 0.6, black);
+
   // MOMENTS (`./moments.ts`): over the clouds, under the systems. MOMENTS 0 has none.
   if (num(values, 'moments') > 0) {
     const sky = chosen === 'sky';
@@ -353,7 +438,7 @@ export function drawBehind(f: OpenFrame) {
       white,
     });
   }
-  return { galaxy, grandHole, from, holed, drawWhole };
+  return { black, galaxy, grandHole, from, holed, drawWhole };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
 export type DrawBehind = OpenFrame & ReturnType<typeof drawBehind>;

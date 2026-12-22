@@ -18,6 +18,7 @@ import {
   BLOOM_DOTS, CLUMP_X, CLUMP_Y, TWO_AT, at, came, cameFrom, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
 } from './draw-lists';
 import { drawWorlds } from './draw-worlds';
+import { farNow } from './faraway';
 import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, simTime, sunOn, sunTop, wrap } from './state';
 import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
@@ -136,7 +137,9 @@ export function drawSystems(f: DrawGas) {
     // (SECTION 24: and a system drawn wider glows wider: its glow is the whole system's, as wide as its orbits are drawn now, its gear; 1 as it was with the true width off.)
     const bloomGear = sunIn(state) === 1 ? 1 : gearOfSystem(state, k, sunIn(state));
     const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6) * bloomGear, gearG);
-    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6) * bloomGear * glowBy, system.radius * glowBy, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
+    // (NIGHT SKY: another sun's glow draws off with everything far, till it is a star with a small halo; the sun you are at keeps most of its own.)
+    const [offBy, dimBy] = k === visiting ? [1, 1 - 0.45 * farNow.along] : [1 / (1 + 11 * farNow.along), 1 - 0.92 * farNow.along];
+    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6) * bloomGear * glowBy * offBy, system.radius * glowBy * offBy, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k), Math.min(1, glow * 1.8) * dimBy * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
     // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.

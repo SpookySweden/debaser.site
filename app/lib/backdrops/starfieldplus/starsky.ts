@@ -47,6 +47,8 @@ export const FARSKY = {
   /** Heat: the young share of the line (0.35 or more is all young) moves a star `tint` of the heat list (old: toward gold; young: toward blue-white). */
   young: 0.35,
   tint: 1,
+  /** NIGHT SKY: close to a star the eye makes out this many more, whichever way it looks (a share of them all, in a spiral of `reference` size; fewer in a small galaxy). */
+  nightMore: 0.5,
   /** Lit gas in front of a star (the line's gas, over the galaxy's radius): this much or more is all of it (`twinkle.ts`'s gas light 1). A spiral's arm sky runs from about a fifth of it to nearly all; a giant has next to none. */
   gasFull: 0.08,
 } as const;
@@ -90,6 +92,7 @@ export type Sky = {
   /** The rank ceiling the lights were last worked with (the governor's). */
   ceil: number;
   fade: number;
+  night: number;
   lit: number;
   /** True while any light or tint is still on its way to its aim. */
   moving: boolean;
@@ -183,6 +186,7 @@ export function makeSky(seed: number, dirs: ArrayLike<number>, count: number): S
     share: -1,
     ceil: -1,
     fade: -1,
+    night: 0,
     lit: 0,
     moving: false,
     makes: 0,
@@ -234,6 +238,8 @@ export type SkyStep = {
   ceil?: number;
   /** The pull-back (the sim's `wave`, 0 inside, 1 outside): the light falls to nothing from `outFrom` to `outTo`. */
   outside: number;
+  /** NIGHT SKY (`faraway.ts`): how far everything far has drawn away, 0 to 1 (none given: 0). */
+  night?: number;
   /** True for the first picture, a jump or a still frame: everything is made and shown at once. */
   snap?: boolean;
 };
@@ -246,6 +252,8 @@ export type SkyStep = {
 export function stepSky(sky: Sky, input: SkyStep): boolean {
   const { x, y, z, radius, field, share, outside } = input;
   const ceil = input.ceil ?? 1;
+  const night = input.night ?? 0;
+  const more = night * FARSKY.nightMore * Math.min(1, (radius / FARSKY.reference) ** FARSKY.small);
   const snap = sky.anchor === null || input.snap === true;
   let made = false;
   const changed = sky.field !== field;
@@ -286,7 +294,8 @@ export function stepSky(sky: Sky, input: SkyStep): boolean {
     }
   }
   const fade = 1 - smooth(FARSKY.outFrom, FARSKY.outTo, outside);
-  if (!made && !easing && !sky.moving && share === sky.share && ceil === sky.ceil && fade === sky.fade) return false;
+  if (!made && !easing && !sky.moving && share === sky.share && ceil === sky.ceil && fade === sky.fade && night === sky.night) return false;
+  sky.night = night;
   sky.share = share;
   sky.ceil = ceil;
   sky.fade = fade;
@@ -304,7 +313,7 @@ export function stepSky(sky: Sky, input: SkyStep): boolean {
       gas += w * sky.shownGas[c];
     }
     sky.through[n] = gas;
-    const aim = sky.rank[n] > ceil ? 0 : fade * smooth(0, 1, (depth * FARSKY.gain * share - sky.rank[n]) / FARSKY.soft);
+    const aim = sky.rank[n] > ceil ? 0 : fade * smooth(0, 1, ((depth * FARSKY.gain + more) * share - sky.rank[n]) / FARSKY.soft);
     const tint = FARSKY.tint * (0.5 - clamp01(young / FARSKY.young));
     if (snap) {
       sky.light[n] = aim;
@@ -328,6 +337,18 @@ export function stepSky(sky: Sky, input: SkyStep): boolean {
   sky.lit = lit;
   sky.moving = moving;
   return true;
+}
+
+/** NIGHT SKY: how much of the galaxy lies that way (a way, one long), 0 to 1, as shown now. */
+export function depthAt(sky: Sky, x: number, y: number, z: number): number {
+  const { face, u, v } = faceOf(x, y, z);
+  const gu = Math.max(0, Math.min(SIDE - 1.001, ((u + 1) / 2) * SIDE - 0.5));
+  const gv = Math.max(0, Math.min(SIDE - 1.001, ((v + 1) / 2) * SIDE - 0.5));
+  const [iu, iv] = [Math.floor(gu), Math.floor(gv)];
+  const [fu, fv] = [gu - iu, gv - iv];
+  const at = face * SIDE * SIDE + iv * SIDE + iu;
+  const t = sky.shownDepth;
+  return (t[at] * (1 - fu) + t[at + 1] * fu) * (1 - fv) + (t[at + SIDE] * (1 - fu) + t[at + SIDE + 1] * fu) * fv;
 }
 
 /** A star's light, 0 (out) to 1. */

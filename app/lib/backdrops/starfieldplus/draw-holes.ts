@@ -3,10 +3,11 @@ import { bodyColours } from './body';
 import { glowColours } from './galaxy';
 import { LENS, lensReach, rimReach } from './lensing';
 import { HEART_LEAST, HEART_MOST, HEART_REACH } from './heart';
-import { grand } from './grand';
+import { grand, grandRadius } from './grand';
 import { MOST_HOLES, NEAR_PLANE, project } from './universe';
 import { HOLE } from './powers';
-import type { DrawBehind } from './draw-behind';
+import { type DrawBehind, holeLight } from './draw-behind';
+import { farNow } from './faraway';
 import {
   LENS_SCREENS, LOOSE_FROM, MOST_HEARTS, MOST_LENSES, at, backAt, backCol, bandGlow, giantSeen, glintAt, glintCol, glintDepth, glintInk,
   glintOver, heartAt, heartBack, heartInk, heartSD, heartSR, heartSX, heartSY, holeOf, holeSD, holeSR, holeSX, holeSY, laterAt, laterCol,
@@ -84,6 +85,8 @@ export function listHoles(f: DrawBehind) {
     if (hole === grandHole) {
       // In sight at all: its middle or its disc (near by, that is everywhere you look).
       const g = giantSeen;
+      // (NIGHT SKY: drawn away to nothing, it is not there to be found, drawn or bent round.)
+      if (holeLight(hole, (grandRadius(hole.r) * heartShare) / farNow.by, camera, farNow.by) <= 0) continue;
       grandLens = g.reach;
       if (grandLens < Infinity && (!g.front || g.hx < -grandLens || g.hx > w + grandLens || g.hy < -grandLens || g.hy > h + grandLens)) continue;
       grand.drawn = true;
@@ -156,7 +159,7 @@ export function listHoles(f: DrawBehind) {
       if (hole.giant === true) continue;
       if (plain >= holesShown) break;
       plain += 1;
-      bend(hole.x, hole.y, hole.z, hole.r, true, loose ? k : -1);
+      bend(hole.x, hole.y, hole.z, hole.r / farNow.by, true, loose ? k : -1);
     }
     for (const b of state.sb.free) {
       if (b.kind !== HOLE) continue;
