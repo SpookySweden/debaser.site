@@ -13,7 +13,7 @@
  *  5. more: all twelve cuts are as much as the whole block holds, at any angle, evenly from row to row (no seam); never near white;
  *  6. when: it turns from 4:48 to 51:00 of an hour's cycle, and comes home by itself after;
  *  7. calm: with motion off, a press is one step;  8. page: the switch, the keys, the words.
- *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, face, edge, greedy, home, leak
+ *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, seam, face, edge, greedy, home, leak
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -22,11 +22,12 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', home: 'turn', leak: 'off' };
+const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', leak: 'off' };
 const PLANTS = {
-  // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home not reached the long way round; a roll in lost with the switch off.
+  // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home not reached the long way round; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
   slope: ['block-fields.ts', 'const Br = -br / s2;', 'const Br = 0 * s2;'],
+  seam: ['block.ts', 'grid[(row + y0) * bw + col] += light;', 'grid[(row + y0) * bw + col] += row > bh / 3 ? light : light * 0.5;'],
   copies: ['block.ts', 'for (let k = 0; k < 4; k += 1) {', 'for (let k = 0; k < 1; k += 1) {'],
   face: ['block-life.ts', 'if (Math.abs(pz) < reach[i]) continue;', 'if (Math.abs(pz) < HALF_CUT) continue;'],
   edge: ['block.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
