@@ -3,14 +3,14 @@
 import type { ReactNode } from 'react';
 import { kindWordFor } from '../../lib/web/card-words';
 import { type CardKind } from './card-parts';
-import { CardMore, CardThumb, CardTitle, CardWords, type RowModel } from './card-sections';
+import { CardMore, CardNote, CardThumb, CardTitle, CardWords, type RowModel } from './card-sections';
 
 /**
  * One body per kind of card (MEDIA redesign phase 1): what stands in the shared frame (MediaCardFrame) for a preview, a recording,
  * a publication, a document or a picture. Each is the same keys and folds as ever; what differs is the picture's proportions
  * (thumbBox), which facts follow KIND, and whether the opening words show. Only fields a WebItem really carries: no made-up metadata.
  */
-type BodyProps = { m: RowModel; onCreator: (name: string) => void };
+type BodyProps = { m: RowModel; onCreator?: (name: string) => void };
 
 /** Where a card's kind is said in words: only where the picture does not tell it (an article, a paper, a book). */
 const kindWordOf = (kind: CardKind, m: RowModel): string | null => kindWordFor(kind, m.item);
@@ -23,6 +23,7 @@ function shell({ m, onCreator, kind, snippet = false }: BodyProps & { kind: Card
       <>
         <CardTitle m={m} snippet={snippet} />
         <CardWords m={m} onCreator={onCreator} kindWord={kindWordOf(kind, m)} />
+        <CardNote m={m} />
         <CardMore m={m} />
       </>
     ),
