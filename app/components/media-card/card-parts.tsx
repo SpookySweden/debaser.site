@@ -113,8 +113,10 @@ export type CardHost = {
   menu: ReactNode;
   /** One quiet line under the words: why it is here. */
   note?: string;
-  /** The note is a why-line (`data-why`) kept two lines tall and cut with "…", so every card of a lane is one height. */
+  /** The note is a why-line (`data-why`) kept three lines tall and cut with "…", so every card of a lane is one height. */
   noteIsWhy?: boolean;
+  /** No age on the words line, so the channel and the source have its room (FOR YOU's rows never said one). */
+  noAge?: boolean;
   /** Said on the foot of the picture, over it, so nothing moves when it comes: what came of a press, or why this can't be sent (`standing`). */
   said?: { words: string; fault: boolean; standing?: boolean; data?: DataNames } | null;
   /** The place's own picture and words, for a thing that is no MEDIA item (a page's find): shown as given, nothing looked up. */

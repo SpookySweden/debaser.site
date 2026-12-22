@@ -248,6 +248,11 @@ const PARTS = {
       assert.match(await cardIn(page, 'live').locator('[data-card-words]').innerText(), /● LIVE/);
       assert.match(await cardIn(page, 'books').locator('[data-card-words]').innerText(), /BOOK[^]*A Mock Author/);
     });
+    await step('lanes: a channel of ordinary length, its source and the reason are read whole', async () => {
+      const cut = await page.$$eval('[data-for-you-lane="for-you-media"] li, [data-for-you-lane="for-you-youtube"] li', (rows) => rows.filter((row) => /^(Roots Archive|Night Bus Films)/.test(row.querySelector('[data-card-creator]')?.textContent ?? '')).flatMap((row) => [...row.querySelectorAll('[data-card-creator], [data-card-source], p[data-why]')]).filter((part) => part.scrollWidth > part.clientWidth + 1 || part.scrollHeight > part.clientHeight + 1).map((part) => part.textContent));
+      assert.deepEqual(cut, []);
+      assert.ok(await page.$$eval('[data-for-you-lane="for-you-youtube"] [data-card-source]', (all) => all.length > 0 && all.every((one) => one.textContent === 'YOUTUBE' && one.scrollWidth <= one.clientWidth + 1)));
+    });
     await step('lanes: no name is given to two things on the page', async () => {
       const twice = await page.evaluate(() => { const ids = [...document.querySelectorAll('[id^="web-row-"]')].map((node) => node.id); return ids.filter((id, at) => ids.indexOf(id) !== at); });
       assert.deepEqual(twice, []);
@@ -332,12 +337,22 @@ const PARTS = {
         assert.equal(await cardIn(page, name).count(), 1);
       });
     }
-    await step('feedback: MORE LIKE THIS is kept', async () => {
+    await step('feedback: MORE LIKE THIS is kept, and is taken back by a second press, the dots shut in between', async () => {
       const card = cardIn(page, 'books', 1);
       const title = await card.locator('[data-card-title]').innerText();
       await openList(card);
       await list.getByRole('menuitemcheckbox', { name: 'MORE LIKE THIS' }).click();
-      await page.waitForFunction((words) => JSON.parse(localStorage.getItem('debaser.history.mock.v1')).some((row) => row.action === 'more' && row.title === words), title, { timeout: 10_000 });
+      const kept = (is) => page.waitForFunction(([words, want]) => JSON.parse(localStorage.getItem('debaser.history.mock.v1')).some((row) => row.action === 'more' && row.title === words) === want, [title, is], { timeout: 10_000 });
+      await kept(true);
+      // The dots shut and opened again: the press still shows, and pressing it again takes it back.
+      await page.keyboard.press('Escape');
+      await card.locator('[data-card-dots]').click();
+      assert.equal(await card.locator('[data-row-more]').count(), 0);
+      await openList(card);
+      const more = list.getByRole('menuitemcheckbox', { name: 'MORE LIKE THIS' });
+      assert.equal(await more.getAttribute('aria-checked'), 'true');
+      await more.click();
+      await kept(false);
     });
     await context.close();
   },
@@ -594,6 +609,13 @@ const PARTS = {
       await first.locator('[data-bar-send]').click();
       await prompt.waitFor();
       assert.match(await prompt.innerText(), /The first find/);
+      await page.keyboard.press('Escape');
+    });
+    await step('drag: an answer that comes while the dots are open is still seen', async () => {
+      assert.equal(await first.locator('[data-row-more]').count(), 1);
+      // The picture's foot, where the answer stands: what is drawn on top there. (It lets presses through, so for this look it takes them.)
+      const top = await first.locator('[data-tray-said]').evaluate((node) => { node.style.pointerEvents = 'auto'; const r = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); });
+      assert.equal(top, true);
     });
     await context.close();
   },

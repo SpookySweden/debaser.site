@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { LanePick } from '../lib/recommender/engine';
-import FeedbackKey, { type FeedbackItem } from './FeedbackKey';
+import FeedbackKey, { NOTHING_HELD, type FeedbackItem } from './FeedbackKey';
 import { STATION_KEY } from './TagStationParts';
 import { WebRow } from './media-card/MediaCard';
 import type { CardHost } from './media-card/card-parts';
@@ -68,7 +68,7 @@ export function PickFoot({ why, onHide, item }: { why: string; onHide: () => voi
 }
 
 /** What a place gives a pick's card: what it is, its keys, why it is here, and the feedback key's item. */
-type PickCardProps = Pick<CardHost, 'main' | 'said' | 'own' | 'bar' | 'data'> & {
+type PickCardProps = Pick<CardHost, 'main' | 'said' | 'own' | 'data'> & {
   item: WebStreamItem;
   extraHosts: ExtraHosts;
   second?: CardHost['second'];
@@ -85,6 +85,8 @@ type PickCardProps = Pick<CardHost, 'main' | 'said' | 'own' | 'bar' | 'data'> & 
  * row's foot. Its keys are 44 px here, as every key on this page is.
  */
 export function PickCard({ item, extraHosts, second = null, why, about, onHide, lane, ...host }: PickCardProps) {
+  // The key is off the page while the dots are shut: what was pressed on it is kept here, so it can still be taken back.
+  const held = useState(NOTHING_HELD);
   return (
     <WebRow
       // Without a YouTube video's bare id the card asks nobody whether it is a Short: these are the reader's own picks, and a row asked nothing.
@@ -98,8 +100,11 @@ export function PickCard({ item, extraHosts, second = null, why, about, onHide, 
         look: STATION_KEY,
         note: why,
         noteIsWhy: true,
+        noAge: true,
         place: lane,
-        menu: <FeedbackKey item={about} why={why} onNotForMe={onHide} inCard className="[&_button]:min-h-tap [&_button]:min-w-tap" />,
+        // Never dragged to the bars, as a pick's row never was.
+        bar: null,
+        menu: <FeedbackKey item={about} why={why} onNotForMe={onHide} inCard held={held} className="[&_button]:min-h-tap [&_button]:min-w-tap" />,
       }}
     />
   );

@@ -37,6 +37,9 @@ export type RowModel = ReturnType<typeof useMediaRow> & { feedLane?: FeedLane; h
 /** The key on the picture's top right corner: + QUEUE, or a host's second key. */
 const CORNER = 'absolute right-1 top-1 cursor-pointer bg-paper px-1.5 py-0.5 text-label font-strong leading-none text-ink hover:bg-accent-ink hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring disabled:cursor-not-allowed';
 
+/** What a host's key that is pressed (not followed) does under a press, and while it is off. */
+const CORNER_PRESS = 'active:translate-y-press active:bg-bubble active:text-ink-plate disabled:text-ink-quiet disabled:hover:bg-paper';
+
 /** The picture box: the picture over its placeholder frame, the press-to-play cover, the + that queues it while the card is under the pointer, and the length. */
 export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
   // A fixed box, so a slow or missing picture never moves the row. DETAILS lives behind the card's three dots now (Luke, 2026-12-17: no `i` on the picture).
@@ -87,11 +90,11 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
             host.second === null ? null : (
               <>
                 {host.first === undefined ? null : (
-                  <HostPress to={host.first} aria-label={host.first.label} className={`${CORNER.replace('right-1', 'left-1')} inline-flex min-h-tap min-w-tap items-center`} data-card-corner="first" {...host.first.data}>
+                  <HostPress to={host.first} aria-label={host.first.label} className={`${CORNER.replace('right-1', 'left-1')} inline-flex min-h-tap min-w-tap items-center ${CORNER_PRESS}`} data-card-corner="first" {...host.first.data}>
                     {host.first.words}
                   </HostPress>
                 )}
-                <HostPress to={host.second} aria-label={host.second.label} className={`${CORNER} inline-flex min-h-tap items-center`} data-card-corner="true" {...host.second.data}>
+                <HostPress to={host.second} aria-label={host.second.label} className={`${CORNER} inline-flex min-h-tap items-center${host.second.press === undefined ? '' : ` ${CORNER_PRESS}`}`} data-card-corner="true" {...host.second.data}>
                   {host.second.words}
                 </HostPress>
               </>
@@ -114,12 +117,17 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
               {queueHalf.words === '+ QUEUE' ? '+' : queueHalf.words}
             </button>
           ) : null}
-          {/* A host's answer, over the foot of the picture and above the length: the card keeps its height, and a press goes through it. */}
-          {host?.said ? (
-            <span role={host.said.standing ? undefined : 'status'} className={`pointer-events-none absolute left-0 max-w-full px-1 text-label font-bold wrap-anywhere ${length === null ? 'bottom-0' : 'bottom-6'} ${host.said.fault ? 'bg-bubble-pale text-ink-bar' : 'bg-paper text-ink'}`} data-card-said {...host.said.data}>
-              {host.said.words}
+          {/* A host's answer, over the foot of the picture, above the length and over the dots' keys when they are open: the card keeps its height, and a press goes through it. */}
+          {host?.said === undefined ? null : (
+            // The box is there before its words are, so a screen reader hears them come.
+            <span role={host.said?.standing ? undefined : 'status'} className={`pointer-events-none absolute left-0 z-1 max-w-full ${length === null ? 'bottom-0' : 'bottom-6'}`}>
+              {host.said === null ? null : (
+                <span className={`block px-1 text-label font-bold wrap-anywhere ${host.said.fault ? 'bg-bubble-pale text-ink-bar' : 'bg-paper text-ink'}`} data-card-said {...host.said.data}>
+                  {host.said.words}
+                </span>
+              )}
             </span>
-          ) : null}
+          )}
         </span>
   );
 }
@@ -215,11 +223,11 @@ export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator?:
       ),
     );
   }
-  if (from !== null) parts.push(<span key="from" className="min-w-0 max-w-[45%] truncate" data-card-source>{from}</span>);
+  if (from !== null) parts.push(<span key="from" title={host?.noAge ? from : undefined} className={`${host?.noAge ? 'shrink-0' : 'min-w-0'} max-w-[45%] truncate`} data-card-source>{from}</span>);
   if (item.live) {
     parts.push(<span key="when" className="shrink-0 bg-acid px-1 font-bold text-ink-plate" data-live-mark>● LIVE</span>);
     if (item.signInToWatch === true && view !== 'grid') parts.push(<span key="signin" className="shrink-0 whitespace-nowrap border border-ink-plate px-1 font-bold text-ink" data-sign-in-mark>18+ · SIGN IN</span>);
-  } else if (age !== null) {
+  } else if (age !== null && !host?.noAge) {
     parts.push(<time key="when" dateTime={item.publishedAt} title={date} suppressHydrationWarning className={`shrink-0 whitespace-nowrap ${DATE_INK}`}>{age}</time>);
   }
   return (
@@ -236,7 +244,7 @@ export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator?:
 export function CardNote({ m }: { m: RowModel }) {
   if (m.host?.note === undefined) return null;
   // In a box of its own: a why-line straight after the words would take on the folded cards' rules (`p:has(+ [data-why])`, app/globals.css).
-  if (m.host.noteIsWhy) return <div className={m.slot.facts}><p title={m.host.note} className="line-clamp-2 h-[2lh] text-label text-ink-quiet wrap-anywhere" data-why data-card-note>{m.host.note}</p></div>;
+  if (m.host.noteIsWhy) return <div className={m.slot.facts}><p title={m.host.note} className="line-clamp-3 h-[3lh] text-label text-ink-quiet wrap-anywhere" data-why data-card-note>{m.host.note}</p></div>;
   return <p className={`text-label text-ink-quiet wrap-anywhere ${m.slot.facts}`} data-card-note>{m.host.note}</p>;
 }
 

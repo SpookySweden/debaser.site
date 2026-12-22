@@ -56,9 +56,7 @@ export default function BrowsedLane() {
                       data: { 'data-browsed-room': place },
                     }
               }
-              said={answer === undefined || answer === 'sending' ? null : { ...answer, data: { 'data-browsed-said': place } }}
-              // Never dragged, as its row never was: the card's own drag would tell a bar it can't be played.
-              bar={null}
+              said={answer === undefined ? null : answer === 'sending' ? { words: 'SENDING...', fault: false } : { ...answer, data: { 'data-browsed-said': place } }}
               data={{ card: { 'data-browsed-card': card.kind } }}
               why={pick.why}
               // A site is not a channel: no maker, so no SHOW LESS FROM THIS CHANNEL (it would quieten all of YouTube).
