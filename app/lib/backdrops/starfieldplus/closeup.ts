@@ -289,8 +289,8 @@ const CAP_BINS = 512;
 const capSin = new Float32Array(CAP_BINS + 1);
 const capCos = new Float32Array(CAP_BINS + 1);
 let capMade = -1;
-/** The most either table changes from one step to the next: how far a cell's place can jump for it (`RUN`). */
-let capStep = 0;
+/** The most the two tables change from one step to the next, at any step up to this one (they are steepest at the edge): how far a cell's place can jump for it (`RUN`). */
+const capStep = new Float32Array(CAP_BINS + 1);
 function makeCap(cap: number): void {
   if (cap === capMade) return;
   capMade = cap;
@@ -301,8 +301,7 @@ function makeCap(cap: number): void {
     capSin[b] = Math.sin(a) / d;
     capCos[b] = Math.cos(a);
   }
-  capStep = 0;
-  for (let b = 1; b <= CAP_BINS; b += 1) capStep = Math.max(capStep, Math.abs(capSin[b] - capSin[b - 1]) + Math.abs(capCos[b] - capCos[b - 1]));
+  for (let b = 1; b <= CAP_BINS; b += 1) capStep[b] = Math.max(capStep[b - 1], Math.abs(capSin[b] - capSin[b - 1]) + Math.abs(capCos[b] - capCos[b - 1]));
 }
 
 /**
@@ -360,8 +359,6 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   // Nearer the middle than this, a cell is on the disc and out of the haze.
   const whole = Math.min(1 - 1e-6, inside);
   const nightFrom = -0.12 - thick * 1.2;
-  // (Room to spare for the light table's steps, twice over.)
-  const jump = (capped ? 2 * capStep : 0) + 1e-4;
   let runEven = 0;
   let runOdd = 0;
   const endOf = (end: End, nx: number, ny: number): void => {
@@ -379,7 +376,8 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   };
   /** What a whole run between two ends is: 1 night, 2 a belt's tone (`runEven`, `runOdd` by the dither), 0 it may change on the way. */
   const runOf = (a: End, b: End): number => {
-    // (What lies between two ends stays between them, or strays by a small part of what they differ.)
+    // (What lies between two ends stays between them, or strays by a small part of what they differ, and by the light table's steps there, twice over.)
+    const jump = (capped ? 2 * capStep[Math.min(CAP_BINS, ((Math.max(a.d2, b.d2) * CAP_BINS) | 0) + 1)] : 0) + 1e-4;
     const light = jump + 0.3 * Math.abs(a.light - b.light);
     if (two === undefined && a.light < nightFrom - light && b.light < nightFrom - light) return 1;
     // (A second sun can only add to the day.)
