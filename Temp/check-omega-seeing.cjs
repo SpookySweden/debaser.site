@@ -20,7 +20,8 @@
  *  13. SWITCHED IS THE SAME AS COME IN: on the web, near enough to see the far light, a layer switched to is cell for cell the one there from the start
  *      (nothing kept from the layer before shows); the far galaxies bent round the web have each layer's colours, in the same places.
  *  14. WEIGHT, the web: the map is laid a slice a picture, slides with a hand at once, and thicker is never darker; no light from the far galaxies is in it. On a world's
- *      ground the horizon stays where it is, and its wind is heard. The opening and the end are on the map's own scale; your own hole is on it.
+ *      ground the horizon stays where it is, and its wind is heard. The opening and the end are on the map's own scale; your own hole is on it, and one
+ *      just born is no bigger than it has grown.
  * The old picture itself is held against main by `Temp/SPLIT-OMEGA/same-sky.cjs`; here switched off is held against never switched on.
  * Run: node Temp/check-omega-seeing.cjs (the clean run, then each plant: it must turn its own claim red).
  */
@@ -412,6 +413,31 @@ function pictured(L, scene) {
       const other = weight.reduce((n, one, i) => n + (tones.has(one) || (one === natural[i] && HOME_MARK(i)) ? 0 : 1), 0);
       claim(14, `${what} (${at} of the cycle): there, and in WEIGHT's own inks alone (${lit} cells, ${other} of others)`, lit > 20 && other === 0 && natural.some((one) => !tones.has(one)));
     }
+    // A hole just born is as small on the map as in every other way of seeing (`grownOf`): the biggest of them, looked at close to.
+    {
+      const S = L.of('cyclical/sim.ts');
+      const { cycle, rails } = omega(L, { at: 0.4 }, { into: false }).state.cosmos;
+      const k = rails.holeMass.reduce((best, mass, n) => (mass > rails.holeMass[best] ? n : best), 0);
+      const p = omega(L, { colours: 'true', at: cycle.holes[k].born + 0.02 }, { into: false });
+      p.run(4, 99);
+      const c = p.state.cosmos;
+      const { w, h } = p.env;
+      // (The holes lie lowest of all, so they are seen from a little farther off than the galaxies.)
+      const { refocus, LIFT } = L.of('cyclical/lift.ts');
+      const whole = () => S.discOf(c.rails.holeMass[k], S.viewAt(w, h, { ...c.root.cam, z: refocus(c.root.cam.z, c.root.cam.lift ?? 0, LIFT.floor) }).s, h);
+      Object.assign(c.root.cam, { x: c.rails.holeX[k], y: c.rails.holeY[k] });
+      for (c.root.cam.z = 1; whole() < 16 && c.root.cam.z < 60; c.root.cam.z *= 1.1);
+      const r = whole() * S.grownOf(c.cycle, c.rails.f, k);
+      p.state.passage = undefined;
+      for (let n = 0; n < 60; n += 1) O.omegaEngine.render(p.state, { ...p.v, layer: 'weight' }, p.pixels, palette, p.env);
+      const top = L.of('seeing/weigh-web.ts').weightInks(palette, E.pixel(0, 0, 0)).at(-1);
+      const row = (h >> 1) * w;
+      let [left, right] = [w >> 1, w >> 1];
+      while (left > 0 && p.pixels[row + left - 1] === top) left -= 1;
+      while (right < w - 1 && p.pixels[row + right + 1] === top) right += 1;
+      const across = p.pixels[row + (w >> 1)] === top ? right - left + 1 : 0;
+      claim(14, `a hole just born is on the map no bigger than it has grown (${across} cells across, of ${(2 * r).toFixed(1)} now and ${(2 * whole()).toFixed(0)} grown)`, across > 0 && Math.abs(across - 2 * r) <= 2 && whole() > 3 * r);
+    }
     return out;
   }
   if (scene === 'eye') {
@@ -599,6 +625,7 @@ const PLANTS = [
   { name: 'one slice of the map with motion off', part: 14, file: 'seeing/weigh-web.ts', from: 'while (still && ', to: 'while (still && w < 0 && ' },
   { name: 'your own hole left off the map', part: 14, file: 'cyclical/sim.ts', from: "poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0", to: '0', scene: 'far' },
   { name: 'the end lit', part: 14, file: 'cyclical/sim.ts', from: '    if (weighs) weighLight(', to: '    if (weighs && w < 0) weighLight(', scene: 'ends' },
+  { name: 'a hole full grown as it is born', part: 14, file: 'cyclical/sim.ts', from: 'const r = holeDisc(cycle, rails, k, s / low.k, h);\n      if (!(r > 0))', to: 'const r = discOf(rails.holeMass[k], s / low.k, h);\n      if (!(r > 0))', scene: 'ends' },
   { name: 'the opening lit', part: 14, file: 'cyclical/sim.ts', from: "  if (SEEING.layer === 'weight') weighLight(", to: "  if (SEEING.layer === 'weight' && w < 0) weighLight(", scene: 'ends' },
   { name: 'nothing past the view\'s own sheet', part: 14, file: 'seeing/weigh-web.ts', from: '      const { base } = kept;', to: '      const base = null as Laid | null;' },
   { name: 'far suns not marked', part: 14, file: 'seeing/weigh.ts', from: 'n < farPick.n; n += 1) put', to: 'n < 0; n += 1) put', scene: 'galaxy' },
