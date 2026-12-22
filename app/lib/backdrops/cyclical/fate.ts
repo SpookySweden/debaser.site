@@ -36,6 +36,37 @@ export const YOUNG_TO = 0.25;
 export const BURNING_TO = 0.6;
 export const FADING_TO = 1;
 
+/**
+ * THE LONG RED GLOW (Luke, 2026-12-22: "A long red glow"): what a galaxy has left, by how many of its burn times `tau` have gone.
+ * Until then it was one fall, `exp(-x)`: most were ash before the universe turned. A galaxy is three kinds of star: big `blue` ones,
+ * gone in one burn time; ones like the sun (`gold`); and the many small `red` ones, which outlast the cycle. So no galaxy goes
+ * dark by itself: a hole takes it first. One curve, read by the web's colour, the meters and the life inside (`ageOf`), so a
+ * galaxy has one age at every zoom.
+ */
+export const GLOW = { blue: 0.5, gold: 0.24, red: 0.26, goldLong: 2.5, redLong: 20, redAt: 0.3 };
+/** The curve and its fall, worked out once: `GLOW_STEPS` a burn time, to `GLOW_MOST` of them (as far as a cycle goes for all but a few). */
+const GLOW_STEPS = 32;
+const GLOW_MOST = 32;
+const LEFT = new Float64Array(GLOW_STEPS * GLOW_MOST + 2);
+const BURN = new Float64Array(GLOW_STEPS * GLOW_MOST + 2);
+for (let k = 0; k < LEFT.length; k += 1) {
+  const x = k / GLOW_STEPS;
+  const [blue, gold, red] = [GLOW.blue * Math.exp(-x), GLOW.gold * Math.exp(-x / GLOW.goldLong), GLOW.red * Math.exp(-x / GLOW.redLong)];
+  LEFT[k] = blue + gold + red;
+  BURN[k] = blue + gold / GLOW.goldLong + red / GLOW.redLong;
+}
+function onCurve(curve: Float64Array, x: number): number {
+  if (!(x > 0)) return curve[0];
+  const at = x >= GLOW_MOST ? GLOW_STEPS * GLOW_MOST : x * GLOW_STEPS;
+  const k = at | 0;
+  return curve[k] + (curve[k + 1] - curve[k]) * (at - k);
+}
+/** What is left (1 at first light) after `x` burn times, and how fast it burns then (a burn time's share). */
+export const leftAt = (x: number): number => onCurve(LEFT, x);
+export const burnAt = (x: number): number => onCurve(BURN, x);
+/** The age (0 young, 1 the red glow) after `x` burn times: how far it has gone from whole to `GLOW.redAt`. */
+export const ageOf = (x: number): number => Math.min(1, Math.max(0, (1 - leftAt(x)) / (1 - GLOW.redAt)));
+
 /** The burn time read for a `tau` that is NaN or not above 0 (a share of the cycle): out in an instant. */
 export const TAU_LEAST = 1e-6;
 
@@ -117,7 +148,7 @@ function placeOf(out: Place, ignite0: number, tau0: number, swallow0: number, f:
   const gone = lit ? end - ignite : 0;
   const since = gone >= 0 ? gone : 0; // Infinity minus Infinity (both ends unbounded) is no time at all
   const share = since / tau;
-  const age = lit ? (share < 1 ? share : 1) : 0; // Infinity / Infinity (an unending burn at the far end) reads as 1
+  const age = lit ? (share === share ? ageOf(share) : 1) : 0; // Infinity / Infinity (an unending burn at the far end) reads as 1
   out.age = age;
   out.years = since * YEARS_PER_CYCLE;
   if (taken) out.stage = 'swallowed';
@@ -139,7 +170,7 @@ export function yearsOf(years: number): string {
 
 /** The word for a stage, everywhere it is said: the label under the pointer (`sim.ts`) and the corner's (`wordsOf`). */
 export function stageWord(stage: Stage): string {
-  return stage.toUpperCase();
+  return stage === 'spent' ? 'RED GLOW' : stage.toUpperCase();
 }
 
 /** The readout's label for a place: the stage word first, then how far in (`BURNING · 2.1 BILLION YEARS IN`). */

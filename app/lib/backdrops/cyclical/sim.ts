@@ -238,6 +238,8 @@ const BRIGHT_STEPS = 8;
 /** How dim a dot that is not burning is, and how much brighter one burning hardest is. */
 const DIM = 0.5;
 const GLOW = 0.7;
+/** THE LONG RED GLOW: how much brighter than DIM an old galaxy stays with hardly any burning (its many small red stars): the more, the less it has left. */
+const RED_LIGHT = 0.5;
 /**
  * A dot's burn (`friction`, its rate against the reference: about 0.3 to 0.5 for most at the peak, near 1 just after it
  * lights, under 0.1 for the embers late in FRICTION) to its brightness: full at 0.6, on a square root so the embers still
@@ -687,7 +689,7 @@ function colours(state: CyclicalState, palette: Palette, ground: number, zoom = 
     const a = stops[j];
     const b = stops[j + 1];
     const base = mix(b.c, a.c, (p - b.p) / (a.p - b.p));
-    for (let m = 0; m < BRIGHT_STEPS; m += 1) state.matterLut[k * BRIGHT_STEPS + m] = shade(base, DIM + (GLOW * m) / (BRIGHT_STEPS - 1));
+    for (let m = 0; m < BRIGHT_STEPS; m += 1) state.matterLut[k * BRIGHT_STEPS + m] = shade(base, Math.max(DIM + RED_LIGHT * (1 - p), DIM + (GLOW * m) / (BRIGHT_STEPS - 1)));
   }
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
   const ink = dye(palette, 'moon-ink');
