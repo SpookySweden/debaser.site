@@ -122,7 +122,7 @@ export default function CyclicalReadout() {
   if (!shown || now === null) return extras;
   const asked = Number(values.parallel);
   const panes = sandbox.on ? 1 : asked === 2 || asked === 3 || asked === 4 ? asked : 1;
-  const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step');
+  const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step', sandbox.clock.own && real - now > 5000);
   // Push 3: the scale in view after the phase; inside a galaxy its own stage, and its own time rate on the scale's line.
   const moment = cycleAt(now, minutes);
   const { f } = moment;

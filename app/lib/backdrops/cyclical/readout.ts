@@ -61,6 +61,7 @@ function clockOf(ms: number): string {
 /**
  * The readout at this real time for a cycle of `minutes`, from the meters the sky last published (`null` before any). The
  * cycle and its phase come from the real clock, as the sky's own do, so the words never wait on the thread. `panes` and
+ * `then`: the moment shown is not now, but one gone by on a clock of your own (SANDBOX's strip dragged back): F is marked as that moment's.
  * `inStep`: PARALLEL and SPREAD, placing each pane where the sky does (pane i is i/panes of a cycle ahead, unless in step).
  */
 export function readoutAt(
@@ -69,6 +70,7 @@ export function readoutAt(
   meters: readonly { id: string; value: number }[] | null,
   panes = 1,
   inStep = false,
+  then = false,
 ): ReadoutLines {
   const { n, f } = cycleAt(nowMs, minutes);
   const length = Math.max(CYCLE_MINUTES.least, Math.min(CYCLE_MINUTES.most, minutes)) * 60_000;
@@ -79,7 +81,8 @@ export function readoutAt(
   // Stayed inside a galaxy over the turn, the sky's three numbers are the last universe's still (`dive.ts` `rephase`): not given as this one's.
   const of = meters?.find((m) => m.id === 'cycle')?.value;
   const other = of !== undefined && of !== n;
-  const back = (meters?.find((m) => m.id === 'galaxy-rate')?.value ?? 0) < 0;
+  // (Its worlds running back, or the moment shown one gone by on a clock of your own: `then`.)
+  const back = then || (meters?.find((m) => m.id === 'galaxy-rate')?.value ?? 0) < 0;
   const strips = STRIPS.map(({ id, label, short }) => {
     const meter = meters?.find((m) => m.id === id);
     const value = meter === undefined ? null : meter.value;
