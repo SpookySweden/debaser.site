@@ -29,7 +29,7 @@ export const canRetry = (problem: SiteProblem): boolean => problem !== 'day' && 
 /** The route's answer, read back through one door: anything unexpected is a failed search, and an address BROWSER would not open is left out. */
 export function readSites(answer: unknown): SitesAnswer {
   const { problem, source, sites } = (typeof answer === 'object' && answer !== null ? answer : {}) as Record<string, unknown>;
-  if (typeof problem === 'string') return { problem: Object.hasOwn(PROBLEM_WORDS, problem) ? (problem as SiteProblem) : 'failed' };
+  if (typeof problem === 'string') return { problem: Object.prototype.hasOwnProperty.call(PROBLEM_WORDS, problem) ? (problem as SiteProblem) : 'failed' };
   if (typeof source !== 'string' || !Array.isArray(sites)) return { problem: 'failed' };
   const good = sites.filter((each): each is SiteResult => {
     const { address, site, title, says } = (typeof each === 'object' && each !== null ? each : {}) as Record<string, unknown>;
