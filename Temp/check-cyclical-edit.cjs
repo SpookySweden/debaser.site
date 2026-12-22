@@ -33,6 +33,8 @@
  *      (In the sky: check-cyclical-dive section 13d.)
  *  13. BODY EDITOR B6: MASS, SIZE and DENSITY linked, one held; a sun follows its MASS by the universe's rule; GRAVITY and
  *      ESCAPE; a gas world lit at 0.08 suns, a star dark under it, a black hole at the top of DENSITY; the card; in the sky.
+ *  14. BODY EDITOR B6, the feedback: a system off its rails drawn as itself (a world keeps its ground, air, moons and visit; a sun
+ *      its place in the middle), one count of moons on the card and the label, and the card's line says what the ground is.
  *   Also held (3f-3j, 4b, 4c): an edit with a word the row hasn't, or a number that isn't one, changes nothing; density
  *   follows mass and size; a sun made a dwarf keeps 0.6 of its mass and 0.3 of its size; many small steps are one big step;
  *   no input state is ever changed (frozen ones go in); RESET takes away an added body and brings back a removed moon;
@@ -1613,10 +1615,10 @@ const sameNumbers = (a, b, what) => {
         ST.renderStars(sky, v, px, palette, env);
         const f = heavy.bound.get(`s${k}`);
         assert.ok(Math.hypot(f.sx - env.w / 2, f.sy - env.h / 2) < 2, `13g. ${n} steps on, the sun is in the middle (${f.sx.toFixed(1)}, ${f.sy.toFixed(1)})`);
-        assert.ok(f.sr > 3, `13g. and can be seen (${f.sr.toFixed(2)} cells)`);
+        assert.ok(sky.visit !== null && sky.visit.system === k && heavy.hold == null, '13g. still visited, its own camera on it');
         sizes.push(f.sr);
       }
-      EL.editLive(heavy, sky, 'mass', sky.systems[k].mass * 6);
+      EL.editLive(heavy, sky, 'mass', sky.systems[k].mass * 2);
       EL.holdCamera(heavy, sky);
       ST.renderStars(sky, v, px, palette, env);
       assert.ok(heavy.bound.get(`s${k}`).sr > sizes[sizes.length - 1] * 1.2, '13g. heavier still, it swells where it stands');
@@ -1687,6 +1689,225 @@ const sameNumbers = (a, b, what) => {
     EL.resetLive(sun, sky);
     void L;
     console.log(`13g. in the sky: ${id} lit is a sun of 0.081 with one flash, twelve times over the line still one; the card keeps it; a starved sun pulls as it weighs; a sun's MASS swells and heats it on its rails; RESET`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 14. BODY EDITOR B6, feedback A, B and C and the KINDS (docs/lanes/body-editor-b6/FEEDBACK.md): off its rails a system is drawn as
+// itself (`starfieldplus/loose.ts`): a world keeps its ground, air and the moons it can hold and is visited on; a sun stays in the
+// middle; the card and the label count the same moons; and the card's line says what the ground is.
+{
+  const at = (name) => require(path.join(OUT, 'lib/backdrops', name));
+  const [EL, O, GX, P, ST, LY, K, EN, DEF] = ['cyclical/edit-live.js', 'cyclical/dive.js', 'cyclical/galaxies.js', 'starfieldplus/powers.js', 'starfieldplus/sim.js', 'starfieldplus/layers.js', 'knobs.js', 'engine.js', 'cyclical/def.js'].map(at);
+  const [LO, ED, DL, TG, TP, RW, SL, W] = ['starfieldplus/loose.js', 'starfieldplus/edits.js', 'starfieldplus/draw-lists.js', 'starfieldplus/terrain/globe.js', 'starfieldplus/terrain/planet.js', 'cyclical/sandbox-rewind.js', 'cyclical/scene-live.js', 'starfieldplus/whereabouts.js'].map(at);
+  const env = { w: 120, h: 80, pointer: null, solids: [], random: () => 0.5, ground: 0, still: true };
+  const v = K.parseValues(DEF.CYCLICAL_DEF, { time: 1 });
+  const px = new Uint32Array(env.w * env.h);
+  const palette = Object.fromEntries(EN.DYES.map((name, i) => [name, (0xff000000 | (0x405060 + i * 0x0b0d11)) >>> 0]));
+  const sky = O.galaxyOf(GX.HOME_SEED, env);
+  const bodies = LY.bodiesOf(sky.systems);
+  const step = (n, each = () => {}) => { for (let i = 0; i < n; i += 1) { ST.stepStars(sky, v, env); each(); } };
+  const picture = () => ST.renderStars(sky, v, px, palette, env);
+  /** Flown to world `p` (-1: the sun) of system `k`, and there, its system's width settled. */
+  const goThere = (k, p) => {
+    ST.goTo(sky, k, v, p);
+    for (let n = 0; n < 3000 && (n < 60 || sky.visit.arrive < 1 || sky.visit.behind === true); n += 1) {
+      step(1);
+      if (n % 12 === 0) picture();
+    }
+    step(20);
+    picture();
+    picture();
+  };
+  const openOn = (k, id) => ({ k, id, es: E.makeEditState(sky.systems, bodies, k, ST.simTime(sky)), taken: false, bound: new Map(), was: null, version: 1, sent: 0, since: 0, hold: null });
+  const cardOn = (live) => { live.version += 1; return EL.cardLive(live, sky).card; };
+  const rowOn = (live, key) => cardOn(live).rows.find((r) => r.key === key).value;
+  /** How the picture drew world `p` of system `k` (as itself: its own number, its ground's, its air), or undefined. */
+  const drawnAs = (k, p) => {
+    const s = DL.scratch;
+    for (let n = 0; n < DL.drawnLast.is; n += 1) if (s.kind[n] === 1 && s.which[n] === k * 16 + p + 1 && s.system[n] === k) return { x: s.sx[n], y: s.sy[n], r: s.rad[n], air: s.air[n], bands: s.bands[n] };
+    return undefined;
+  };
+  const inMiddle = (what, k, p, before) => {
+    picture();
+    const now = drawnAs(k, p);
+    assert.ok(now !== undefined, `14a. ${what}: drawn as itself, not as a thrown ball`);
+    assert.ok(Math.hypot(now.x - before.x, now.y - before.y) < 1.5, `14a. ${what}: where it stood (${now.x.toFixed(1)}, ${now.y.toFixed(1)} against ${before.x.toFixed(1)}, ${before.y.toFixed(1)})`);
+    assert.deepEqual([now.air, now.bands], [before.air, before.bands], `14a. ${what}: its air, and ground, not bands`);
+    assert.equal(O.scaleOf({ rung: 'galaxy', galaxy: sky }), 3, `14a. ${what}: the corner says PLANET`);
+    return now;
+  };
+  const alone = (k) => bodies[k].suns.length === 1;
+  const numbersOf = (k) => JSON.stringify([sky.systems[k], bodies[k], [...sky.sb.off.slice(k * 3, k * 3 + 3)]]);
+
+  // a. A rocky world with air and a moon it can't hold at 2.6 times its mass: that takes the system off its rails.
+  let [k, p] = [-1, -1];
+  for (let j = 0; j < sky.systems.length && k < 0; j += 1) sky.systems[j].planets.forEach((one, i) => { const b = bodies[j].bodies.find((o) => o.id === `s${j}p${i}`); if (k < 0 && alone(j) && one.moons.length > 0 && b.kind === 'rocky' && b.air > 0 && one.radius > 0.28) [k, p] = [j, i]; });
+  {
+    const id = `s${k}p${p}`;
+    const made = numbersOf(k);
+    goThere(k, p);
+    const before = drawnAs(k, p);
+    const live = openOn(k, id);
+    const ring = RW.newRewind(0.001, 10);
+    RW.rewindTick(ring, sky.sb, 1);
+    for (let n = 0; n < 10; n += 1) {
+      O.standFast(sky, v, () => EL.editLive(live, sky, 'mass', rowOn(live, 'mass') * 1.1));
+      step(1, () => EL.holdCamera(live, sky));
+    }
+    assert.ok(live.taken && sky.sb.how[k] === P.GONE, `14a. ${id}: MASS x2.6 takes its system off its rails`);
+    const heavy = inMiddle(`${id} ten presses heavier`, k, p, before);
+    assert.ok(heavy.r > before.r * 1.25, `14a. and it swells on the screen (${before.r.toFixed(1)} to ${heavy.r.toFixed(1)} cells)`);
+    assert.ok(TG.terrainWorld(sky.terrain, sky.systems, k, p) !== null, '14a. with its ground');
+    for (let n = 0; n < 6; n += 1) {
+      step(100, () => EL.holdCamera(live, sky));
+      inMiddle(`${id}, ${(n + 1) * 100} steps on`, k, p, before);
+      assert.equal(LO.moonsRound(sky, k, p), cardOn(live).rows.find((r) => r.key === 'moons').value, '14c. the label counts the moons the card does');
+    }
+    // Its look edited off its rails is drawn; SIZE past the banded worlds' line leaves its ground.
+    EL.editLive(live, sky, 'air', 5);
+    O.standFast(sky, v, () => EL.editLive(live, sky, 'radius', 7));
+    step(2);
+    picture();
+    assert.ok(Math.abs(drawnAs(k, p).air - 0.05) < 1e-9, '14a. AIR 5% set off its rails is drawn');
+    assert.equal(drawnAs(k, p).bands, 0, '14a. a rocky world of 7 EARTHS keeps its ground, no gas giant\'s bands');
+    // The card shut and the world pressed again: its own card, not ADDED PLANET 1.
+    const now = drawnAs(k, p);
+    const again = EL.openEdit(sky, now.x, now.y, null);
+    assert.ok(again === live && again.id === id, '14a. its card shut and opened again is the same card');
+    // A rewind from before: the system as it was, its own numbers back.
+    const kept = numbersOf(k);
+    RW.rewindBack(ring, sky.sb, 0);
+    step(1);
+    ED.resetLook(sky.systems, k); // (What was set while it was on its rails still.)
+    assert.equal(sky.sb.loose?.has(k) ?? false, false, '14a. a rewind: on its rails again');
+    assert.equal(numbersOf(k), made, '14a. and every number of it as made');
+    assert.notEqual(kept, made, '14a. (which were others)');
+    EL.resetLive(live, sky);
+  }
+
+  // b. RESET: every number to the last bit, and still at the world. And a saved scene, loaded, draws it as itself.
+  {
+    const id = `s${k}p${p}`;
+    const made = numbersOf(k);
+    goThere(k, p);
+    const before = drawnAs(k, p);
+    const live = openOn(k, id);
+    EL.editLive(live, sky, 'mass', rowOn(live, 'mass') * 2.6);
+    step(60, () => EL.holdCamera(live, sky));
+    const saved = JSON.parse(JSON.stringify({ galaxy: SL.galaxyOut(sky, -1, null, null), bodies: SL.bodiesOut(sky.sb).bodies }));
+    const other = O.galaxyOf(GX.HOME_SEED + 1, env);
+    void other;
+    const place = { ...W.planetPlace(sky, k, p, { x: 0, y: 0, z: 0 }) };
+    EL.resetLive(live, sky);
+    assert.equal(numbersOf(k), made, '14b. RESET: every number of the system as made, to the last bit');
+    assert.deepEqual([sky.visit?.system, sky.visit?.planet, live.hold], [k, p, null], '14b. and still at the world, not flown to its sun');
+    step(1);
+    inMiddle(`${id} after RESET`, k, p, before);
+    SL.putBack(sky, saved.galaxy, saved.bodies);
+    LO.settleLoose(sky);
+    assert.ok(sky.sb.loose?.has(k), '14b. a scene saved and loaded: its system drawn as itself');
+    const back = W.planetPlace(sky, k, p, { x: 0, y: 0, z: 0 });
+    assert.ok(Math.hypot(back.x - place.x, back.y - place.y, back.z - place.z) < 1e-6 * Math.hypot(place.x, place.y, place.z), '14b. the world where it was');
+    P.clearSandbox(sky.sb);
+    LO.settleLoose(sky);
+    ED.resetLook(sky.systems, k);
+    assert.equal(numbersOf(k), made, '14b. CLEAR: as made');
+  }
+
+  // c. One count of moons, over every world of every system; and a ringed giant keeps those it can hold, off its rails too.
+  {
+    let worlds = 0;
+    for (let j = 0; j < sky.systems.length; j += 1) {
+      const s = E.makeEditState(sky.systems, bodies, j, 0);
+      for (const b of s.bodies) {
+        if (b.role !== 'planet') continue;
+        assert.equal(LO.moonsRound(sky, j, Number(/p(\d+)$/.exec(b.id)[1])), row(s, b.id, 'moons').value, `14c. ${b.id}: the label counts as many moons as the card`);
+        worlds += 1;
+      }
+    }
+    const [gk, gp] = [0, 3];
+    goThere(gk, gp);
+    const live = openOn(gk, `s${gk}p${gp}`);
+    const moons = rowOn(live, 'moons');
+    EL.editLive(live, sky, 'mass', rowOn(live, 'mass') * 2.6);
+    step(240, () => EL.holdCamera(live, sky));
+    picture();
+    const left = rowOn(live, 'moons');
+    assert.ok(moons === 9 && left > 0 && left < 9, `14c. the ringed giant x2.6: ${moons} moons, ${left} of them held`);
+    assert.equal(LO.moonsRound(sky, gk, gp), left, '14c. and the label says as many');
+    const giant = sky.systems[gk].planets[gp];
+    const rings = giant.moons.filter((m) => m.lost !== true).length + LY.dataMoonsOf(sky.systems, gk, gp).length;
+    assert.equal(rings, left, '14c. with as many rails drawn round it');
+    EL.resetLive(live, sky);
+    console.log(`14c. one count of moons on ${worlds} worlds, and on the ringed giant off its rails (${moons} to ${left})`);
+  }
+
+  // d. A sun ten presses heavier: in the middle, visited, its worlds round it; and a world it swallows sends the visit to it.
+  {
+    goThere(k, -1);
+    const live = openOn(k, `s${k}`);
+    for (let n = 0; n < 10; n += 1) {
+      EL.editLive(live, sky, 'mass', rowOn(live, 'mass') * 1.1);
+      step(1, () => EL.holdCamera(live, sky));
+    }
+    assert.ok(live.taken, '14d. a sun x2.6 lets its system loose');
+    for (let n = 0; n < 5; n += 1) {
+      step(60, () => EL.holdCamera(live, sky));
+      picture();
+      const f = live.bound.get(`s${k}`);
+      assert.ok(Math.hypot(f.sx - env.w / 2, f.sy - env.h / 2) < 1.5, `14d. the sun stays in the middle (${f.sx.toFixed(1)}, ${f.sy.toFixed(1)})`);
+      assert.equal(O.scaleOf({ rung: 'galaxy', galaxy: sky }), 2, '14d. and the corner says SYSTEM');
+      assert.ok(Math.abs(sky.systems[k].radius - f.r) < 1e-9 && sky.systems[k].heat === f.heat, '14d. drawn as big and as hot as it is now');
+    }
+    ST.goTo(sky, k, v, p);
+    step(5);
+    const [world, sun] = [live.bound.get(`s${k}p${p}`), live.bound.get(`s${k}`)];
+    if (world !== undefined && world.alive) {
+      Object.assign(world, { x: sun.x + sun.r * 0.5, y: sun.y, z: sun.z, vx: sun.vx, vy: sun.vy, vz: sun.vz });
+      step(5, () => EL.holdCamera(live, sky));
+    }
+    assert.deepEqual([sky.visit?.system, sky.visit?.planet], [k, -1], '14d. a world swallowed while you are at it: you are at its sun');
+    EL.resetLive(live, sky);
+    console.log(`14a-d. s${k}p${p} ten presses heavier keeps its ground, its air and its place in the middle for 600 steps, swelling; look edits, SIZE 7, its card shut and opened, a rewind, RESET, CLEAR and a saved scene; its sun x2.6 stays in the middle`);
+  }
+
+  // e. What the pointer is on covers what is behind it: a sun behind a world's face is not pointed at through it.
+  {
+    goThere(k, p);
+    const s = DL.scratch;
+    const world = drawnAs(k, p);
+    const n = DL.drawnLast.is;
+    [s.kind[n], s.sx[n], s.sy[n], s.rad[n], s.depth[n], s.which[n], s.system[n]] = [0, world.x + world.r * 0.5, world.y, 0.4, 1e6, k + 1, k + 1];
+    DL.drawnLast.is = n + 1;
+    assert.deepEqual([...ST.bodyUnder(sky, world.x + world.r * 0.5, world.y)], [k, p], '14e. pointing at the face of a world with a sun behind it: the world');
+    DL.drawnLast.is = n;
+  }
+
+  // f. KINDS: over all the site's systems the card's line, and its TYPE, name the ground the world has.
+  {
+    const WORD = { temperate: 'TEMPERATE WORLD', ocean: 'OCEAN WORLD', desert: 'DESERT WORLD', ice: 'ICE WORLD', volcanic: 'VOLCANIC WORLD', metal: 'METAL WORLD', airless: 'AIRLESS WORLD', eye: 'EYE WORLD', gas: 'GAS GIANT', anomaly: 'ANOMALY' };
+    const TYPE = { ice: 'ice', metal: 'metal', gas: 'gas', anomaly: 'anomaly' };
+    const seen = new Set();
+    let worlds = 0;
+    for (let j = 0; j < systems.length; j += 1) {
+      const s = E.makeEditState(systems, all, j, 0);
+      for (const b of all[j].bodies) {
+        if (b.moon >= 0) continue;
+        const ground = TP.makeWorld(b, all[j].suns[0], undefined, undefined).kind;
+        assert.equal(E.cardOf(s, b.id).line.split(' · ')[0], WORD[ground], `14f. ${b.id}: its ground is ${ground}`);
+        assert.equal(body(s, b.id).type, TYPE[ground] ?? 'rock', `14f. ${b.id}: and its TYPE no other's (${ground})`);
+        seen.add(ground);
+        worlds += 1;
+      }
+    }
+    assert.equal(seen.size, 10, `14f. every kind of ground met (${[...seen].join(', ')})`);
+    // An edit that makes another ground says so: air taken off, a sun gone hot, a world moved out.
+    const s0 = E.makeEditState(U.makeUniverse(), B.makeBodies(U.makeUniverse()), 7, 0);
+    const mild = s0.bodies.find((b) => b.role === 'planet' && b.type === 'rock' && b.air > 0) ?? s0.bodies.find((b) => b.role === 'planet' && b.type === 'metal');
+    const airless = E.applyEdit(s0, mild.id, 'air', 0);
+    if (mild.type === 'rock') assert.ok(E.cardOf(airless, mild.id).line.startsWith('AIRLESS WORLD'), '14f. its air taken: AIRLESS');
+    console.log(`14f. the card names the ground of all ${worlds} worlds of ${systems.length} systems, ten kinds`);
   }
 }
 

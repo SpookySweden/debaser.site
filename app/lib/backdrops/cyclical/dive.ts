@@ -1787,7 +1787,7 @@ const EDIT_VIEW = { near: 0.5, far: 3 };
  * world made bigger was backed away from by as much and looked the same ("its mass doesnt seem to even really change"). Now it
  * swells on the screen; the view eases back only when it is over twice as big as a visit shows it, or in when under a third.
  */
-function standFast(galaxy: StarState, values: Values, edit: () => void): void {
+export function standFast(galaxy: StarState, values: Values, edit: () => void): void {
   const room = (visit: Visit): number => visitDistance(galaxy, visit, values, Number.isNaN(galaxy.aim.r) ? Math.min(galaxy.w, galaxy.h) / 2 : galaxy.aim.r, 1);
   const visit = galaxy.visit;
   const before = visit !== null && visit.planet >= 0 && (visit.terrain ?? null) === null ? room(visit) : 0;

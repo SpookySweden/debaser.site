@@ -2,6 +2,7 @@ import type { Body, Sun, SystemBodies } from '../starfieldplus/bodies';
 import { lookMass, lookType } from '../starfieldplus/edits';
 import { G, HOLE, PLANET, SUN } from '../starfieldplus/powers';
 import { KEPLER, placeOnOrbit, type Orbit, type StarSystem, type Vec } from '../starfieldplus/universe';
+import { worldBasics, type WorldKind } from '../starfieldplus/terrain/planet';
 import { addBody, newWorld, substep, type World } from './nbody';
 
 /**
@@ -118,6 +119,8 @@ export type EditBody = {
   rings: boolean;
   /** Rocky, and one face still always to its sun: with air, an EYE world (`terrain/eye.ts`). Gone for good once SPIN or AXIS is touched, till `[ RESET ]`. */
   eye?: true;
+  /** A planet: what its ground is made from beside its kind and air (`terrain/planet.ts`), as the sky has it: how far out it is, its first sun's heat, one face kept to it. */
+  soil?: { starDistance: number; heat: number; locked: boolean };
   /** Its rail (`universe.ts`), or null when loose or going round nothing. */
   orbit: Orbit | null;
   /** The mass its rail was made for (its parent's); a rail no longer fits once the parent's mass changes. */
@@ -239,15 +242,21 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
       air: b.air,
       rings: b.rings,
       ...(b.kind === 'rocky' && b.locked === true ? { eye: true as const } : {}),
+      ...(b.moon < 0 ? { soil: { starDistance: b.starDistance, heat: data.suns[0]?.heat ?? sys.heat, locked: b.locked === true } } : {}),
       orbit,
       held: b.moon < 0 ? sys.mass : worldMass(data.bodies.find((one) => one.planet === b.planet && one.moon < 0) ?? b),
     });
   }
-  // Rock or ice by how warm it is at its orbit's distance from its suns (`bodies.ts` calls every moon a moon; a cold rocky body
-  // is ice), so the type is the same whatever the moment.
+  // Rock or ice, the same whatever the moment. A planet by its ground (BODY EDITOR B6 KINDS: `groundOf`), which goes by the light
+  // that reaches it; the card went by cold alone, so 196 of 1,125 said ICE over seas, green land, sand or bare rock, and 28 ROCKY over ice. A moon, which has no
+  // ground to land on, by how warm it is at its orbit's distance from its suns.
   const suns = rails.filter((b) => b.role === 'sun');
   for (const b of rails) {
     if (b.type !== 'rock' || data.bodies.some((one) => one.id === b.id && lookType(one) !== undefined)) continue;
+    if (b.role === 'planet') {
+      if (groundOf(b) === 'ice') b.type = 'ice';
+      continue;
+    }
     const out = (b.role === 'moon' ? rails.find((p) => p.id === b.parent)?.orbit?.a : b.orbit?.a) ?? 0;
     if (warmthAt(suns, out) < ICE_BELOW) b.type = 'ice';
   }
@@ -1076,10 +1085,31 @@ function canPutBack(state: EditState, b: EditBody, made: EditBody, row: Row): bo
   return true;
 }
 
+/** A planet's TYPE as its ground's maker has it (`bodies.ts`: ice is rock there). */
+const GROUND_FROM: Partial<Record<BodyType, 'rocky' | 'gas' | 'metal' | 'anomaly'>> = { rock: 'rocky', ice: 'rocky', gas: 'gas', metal: 'metal', anomaly: 'anomaly' };
+/**
+ * BODY EDITOR B6 KINDS: what planet `b`'s ground is, by the very rule its ground is made with (`terrain/planet.ts`'s `kindOf`: its
+ * kind, its air, the light that reaches it, and a roll of its own); undefined for a sun, a moon or a body added.
+ */
+export function groundOf(b: EditBody): WorldKind | undefined {
+  const kind = GROUND_FROM[b.type];
+  if (b.soil === undefined || kind === undefined) return undefined;
+  const { starDistance, heat, locked } = b.soil;
+  return worldBasics({ id: b.id, kind, air: b.air, starDistance, locked }, { heat }).kind;
+}
+/** The card's words for a ground. */
+const GROUND_WORDS: Partial<Record<WorldKind, string>> = { temperate: 'TEMPERATE WORLD', ocean: 'OCEAN WORLD', desert: 'DESERT WORLD', ice: 'ICE WORLD', volcanic: 'VOLCANIC WORLD', metal: 'METAL WORLD', airless: 'AIRLESS WORLD', eye: 'EYE WORLD' };
+
 const TYPE_WORDS: Record<BodyType, string> = { star: 'STAR', dwarf: 'WHITE DWARF', hole: 'BLACK HOLE', rock: 'ROCKY', ice: 'ICE', gas: 'GAS GIANT', metal: 'METAL WORLD', anomaly: 'ANOMALY' };
 
-/** Whether a body reads as an EYE world: on its rails, with air, and never set turning (its eye is closed then, whatever its numbers are put back to). */
-const eyeOpen = (b: EditBody): boolean => b.eye === true && !b.loose && b.air > 0 && (b.type === 'rock' || b.type === 'ice');
+/** What a body is, in the card's line: a sun and its class, a planet's ground, or what it is made of. */
+function whatItIs(b: EditBody): string {
+  if (isSun(b)) return `${TYPE_WORDS[b.type]} ${classOfKelvin(kelvinOf(b.heat))}`;
+  const ground = groundOf(b);
+  // (An EYE world set turning: its eye is closed for good, whatever its numbers are put back to.)
+  if (ground === 'eye' && b.eye !== true) return TYPE_WORDS[b.type];
+  return (ground === undefined ? undefined : GROUND_WORDS[ground]) ?? TYPE_WORDS[b.type];
+}
 
 /**
  * The card for body `id`: its name, one line saying what it is, and its rows. A body that had a card and is no longer there
@@ -1096,7 +1126,7 @@ export function cardOf(state: EditState, id: string): Card | null {
     if (names === undefined) carded.set(state.book, (names = new Map()));
     names.set(id, b.name);
   }
-  const parts = [isSun(b) ? `${TYPE_WORDS[b.type]} ${classOfKelvin(kelvinOf(b.heat))}` : eyeOpen(b) ? 'EYE WORLD' : TYPE_WORDS[b.type]];
+  const parts = [whatItIs(b)];
   if (b.role === 'moon') parts.push('MOON');
   const moons = state.bodies.filter((m) => m.parent === b.id).length;
   if (b.role === 'planet') parts.push(`${moons} ${moons === 1 ? 'MOON' : 'MOONS'}`);
@@ -1177,6 +1207,21 @@ export function letLoose(state: EditState, id: string): EditState {
  * row the body doesn't have: the state comes back as it was.
  */
 export function applyEdit(state: EditState, id: string, key: RowKey, value: number | string | boolean): EditState {
+  return soiled(edit(state, id, key, value));
+}
+
+/** ...with what each planet's ground is made from as the edit left it: on its rails, how far out it now goes and its sun's heat now; off them its ground stays. */
+function soiled(state: EditState): EditState {
+  const sun = state.bodies.find((b) => b.role === 'sun');
+  if (sun === undefined || !state.bodies.some((b) => soilOf(b, sun) !== b.soil)) return state;
+  return { ...state, bodies: state.bodies.map((b) => (soilOf(b, sun) === b.soil ? b : { ...b, soil: soilOf(b, sun) })) };
+}
+function soilOf(b: EditBody, sun: EditBody): EditBody['soil'] {
+  if (b.soil === undefined || b.loose || b.orbit === null || sun.loose || (b.soil.starDistance === b.orbit.a && b.soil.heat === sun.heat)) return b.soil;
+  return { ...b.soil, starDistance: b.orbit.a, heat: sun.heat };
+}
+
+function edit(state: EditState, id: string, key: RowKey, value: number | string | boolean): EditState {
   if (key === 'hold') {
     // BODY EDITOR B5: nothing about a body changes, only what its next edit leaves alone (a new state, so it is shown).
     if ((value !== 'mass' && value !== 'radius' && value !== 'density') || state.book === undefined || heldOf(state, id) === value || !rowsOf(state, id).some((r) => r.held !== undefined)) return state;

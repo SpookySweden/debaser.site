@@ -55,6 +55,8 @@ export type EditLive = {
   hold?: Hold | null;
   /** BODY EDITOR B6: the visit the camera was taken from (the world it was on has lit or fallen in, or its sun is no sun): gone on with once it is itself again, and by `[ RESET ]`. */
   visit?: Visit | null;
+  /** ...and the visit as it was at the last step: one the sky has just ended because its system's sun is gone. */
+  seen?: Visit | null;
   /** How its sun was when the system was taken, for `[ RESET ]`: WHOLE or a DWARF (`aged`: by its galaxy's age), and what it had grown by swallowing. */
   sun?: { how: number; aged: boolean; grown: number };
 };
@@ -351,7 +353,7 @@ function take(live: EditLive, galaxy: StarState): void {
  * or sun drawn as itself (`loose.ts`): nothing to do. Else (the world has lit or fallen in, the sun is a hole or dark, or nothing was
  * visited) the camera is held against the body, as F1 has it; and once it is itself again its visit goes on where it was left.
  */
-function keepView(live: EditLive, galaxy: StarState, changed: boolean): void {
+function keepView(live: EditLive, galaxy: StarState, changed: boolean, visit: Visit | null = galaxy.visit): void {
   const { k } = live;
   settleLoose(galaxy);
   if (live.visit && galaxy.visit === null && canVisit(galaxy.sb, k, live.visit.planet)) {
@@ -360,14 +362,15 @@ function keepView(live: EditLive, galaxy: StarState, changed: boolean): void {
     galaxy.back = 0;
     return;
   }
-  const visit = galaxy.visit;
   if (!live.hold) {
     if (visit !== null && visit.system === k && canVisit(galaxy.sb, k, visit.planet)) return;
     // G1: the camera held on the system in its ruler (the hold goes on in the system's own numbers, as the visit was).
     attendTo(galaxy, k);
     // BODY EDITOR F1: on the planet the visit was on (it was drawn up close), else on the sun.
     const on = visit !== null && visit.system === k && live.bound.has(`s${k}p${visit.planet}`) ? `s${k}p${visit.planet}` : `s${k}`;
-    live.hold = holdOn(galaxy, on, live.bound.get(on));
+    const f = live.bound.get(on);
+    live.hold = holdOn(galaxy, on, alive(galaxy.sb, f) ? f : undefined);
+    galaxy.back = 0;
     if (visit !== null && visit.system === k && visit.heart === undefined && visit.spot === undefined) {
       // (Not down by the ground there: gone on with, it is from its orbit.)
       live.visit = { ...visit, terrain: null, arrive: 1 };
@@ -432,6 +435,10 @@ export function heldBody(live: EditLive, galaxy: StarState): Free | null {
  * not jump.
  */
 export function holdCamera(live: EditLive, galaxy: StarState): void {
+  const { seen } = live;
+  live.seen = galaxy.visit !== null && galaxy.visit.system === live.k ? galaxy.visit : null;
+  // BODY EDITOR B6: what was visited can't be any more, by no hand of the reader's (its sun fell into it, or into a hole): held on, before the sky's flight off has begun.
+  if (seen && galaxy.visit === null && !live.hold && live.taken && !canVisit(galaxy.sb, live.k, seen.planet)) keepView(live, galaxy, true, seen);
   const hold = live.hold;
   if (hold === null || hold === undefined || !live.taken || live.k < 0) {
     // (No hold: the system's ruler let go, if it was this one's.)
