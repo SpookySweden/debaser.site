@@ -16,6 +16,7 @@ const G = require(OUT + '/cyclical/galaxies.js'), E = require(OUT + '/engine.js'
 const SH = require(OUT + '/cyclical/home-show.js');
 const { CYCLICAL_DEF } = require(OUT + '/cyclical/def.js');
 const { OMEGA_DEFAULT } = require(OUT + '/cyclical/looks.js');
+const SF = require(OUT + '/starfieldplus/sim.js'), U = require(OUT + '/starfieldplus/universe.js');
 const sharp = require('sharp');
 S.AUTO.on = false;
 const [W, H] = [600, 323];
@@ -71,9 +72,22 @@ if (require.main === module) (async () => {
     e.action(s, SH.showAction(show), v, env);
     for (const years of at) { scrub(CO.fOfYears(years)); raw(); console.log(show, years / 1e6, 'Myr', counts()); await save(`${show}-${years / 1e6}`); }
   }
-  // Into a system: the worlds ringed.
-  for (let k = 0; k < 40 && O.scaleOf(s) < 2; k += 1) { e.action(s, 'wheel-in', v, env); for (let j = 0; j < 12; j += 1) raw(); }
+  // A sun followed (its worlds drawn at their true distances): at GALAXY scale, then from SYSTEM in, where the worlds are ringed.
+  const three = async (view) => {
+    scrub(CO.fOfYears(1e9));
+    for (let j = 0; j < 30; j += 1) raw();
+    for (const show of ['off', 'life', 'entropy']) { e.action(s, SH.showAction(show), v, env); e.render(s, v, px, palette, env); await save(`${view}-${show}`); }
+    const k = g.visit?.system ?? -1;
+    const c = SF.galaxyCameraOf(g);
+    const at = k < 0 ? null : U.project(c, g.systems[k].x + g.sb.off[k * 3], g.systems[k].y + g.sb.off[k * 3 + 1], g.systems[k].z + g.sb.off[k * 3 + 2], W, H, { sx: 0, sy: 0, depth: 0 });
+    console.log(view, 'scale', O.scaleOf(s), 'sun', k, at === null ? 'none' : `at ${at.sx.toFixed(0)},${at.sy.toFixed(0)} of ${W}x${H}`, counts());
+  };
+  e.action(s, SH.showAction('off'), v, env);
+  e.action(s, 'next', v, env);
+  for (let j = 0; j < 1500 && (g.visit === null || g.visit.heart !== undefined || g.visit.spot !== undefined || g.visit.arrive < 1); j += 1) raw();
+  for (let k = 0; k < 40 && O.scaleOf(s) !== 1; k += 1) { e.action(s, 'wheel-out', v, env); for (let j = 0; j < 20; j += 1) raw(); }
+  await three('followed');
+  for (let k = 0; k < 120 && O.scaleOf(s) < 2; k += 1) { e.action(s, 'wheel-in', v, env); for (let j = 0; j < 12; j += 1) raw(); }
   for (let j = 0; j < 120; j += 1) raw();
-  scrub(CO.fOfYears(1e9));
-  for (const show of ['off', 'life', 'entropy']) { e.action(s, SH.showAction(show), v, env); raw(); console.log('system', show, O.scaleOf(s), counts()); await save(`system-${show}`); }
+  await three('system');
 })();
