@@ -106,9 +106,9 @@ function Card({ thing, state, word, mark, picture, title, lines, keys }: CardPro
     <section aria-label="What this post is about" aria-busy={state === 'reading' ? true : undefined} data-thread-thing={thing.kind} data-thing-state={state} className="@container mt-2">
       <div className="flex h-40 gap-3 overflow-hidden">
         <span className="block h-40 w-24 shrink-0 border border-ink bg-paper @md:w-40">
-          {state === 'reading' ? <span className="media-thumb"><MediaFrame kind={mark} state="loading" /></span> : <MediaThumb src={picture} kind={mark} fit="auto" />}
+          {state === 'reading' ? <span className="media-thumb"><MediaFrame kind={mark} state="loading" /></span> : <MediaThumb src={picture} kind={mark} fit="contain" />}
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1 text-label text-ink">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 text-label text-ink" data-thing-words>
           <p className="shrink-0 text-ink-quiet" data-thing-word>{word ?? THING_WORDS[thing.kind]}</p>
           <div className="min-h-0 flex-1 overflow-hidden">
             {title === undefined ? null : <p className="line-clamp-2 text-title leading-tight font-strong wrap-anywhere text-ink" data-thing-title>{title}</p>}
