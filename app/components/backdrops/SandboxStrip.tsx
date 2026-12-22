@@ -13,10 +13,12 @@ import {
   livePace,
   momentAt,
   openSlow,
+  ownPace,
   PACES,
   paceWords,
   REWIND_ACTION,
   REWIND_S,
+  rungsAt,
   sandboxAction,
   sandboxNow,
   scrubTo,
@@ -327,7 +329,7 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
   const sim = simNow(clock, real);
   // LIVE's pace here; where there are no years (POINT B's stillness, and until THE MAP), the long aeon's (so the multiples above it still mean something).
   const live = livePace(sim, minutes) || (YEARS_PER_CYCLE * YEAR_S) / (cycleMs(minutes) / 1000);
-  const rungs = [...PACES.filter((each) => each.pace < live * 0.999).map((each) => each.pace), ...SPEEDS.map((each) => live * each)];
+  const rungs = rungsAt(live);
   const lo = Math.log10(PACES[0].pace);
   const hi = Math.log10(live * SPEEDS[SPEEDS.length - 1]);
   const paused = clock.own && clock.paused;
@@ -343,13 +345,13 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
   const short = !paused && running < asked * SHORT;
   const frame = of('frame-ms');
 
-  /** The slider moved to `v` (a power of ten): the nearest rung if close, LIVE's multiples above LIVE, else that pace. */
+  /** The slider moved to `v` (a power of ten): the nearest rung if close, then that pace, or above LIVE its nearest multiple. */
   const choose = (v: number) => {
     let pace = 10 ** v;
     const near = rungs.reduce((best, each) => (Math.abs(Math.log10(each) - v) < Math.abs(Math.log10(best) - v) ? each : best), rungs[0]);
     if (Math.abs(Math.log10(near) - v) < SNAP) pace = near;
     const now = sandboxNow();
-    if (pace >= live * 0.999) {
+    if (!ownPace(pace, live)) {
       const times = SPEEDS.reduce<number>((best, each) => (Math.abs(Math.log10(each) - Math.log10(pace / live)) < Math.abs(Math.log10(best) - Math.log10(pace / live)) ? each : best), SPEEDS[0]);
       change({ clock: setSpeed(now.clock, Date.now(), times) });
     } else change({ clock: setPace(now.clock, Date.now(), pace, minutes) });

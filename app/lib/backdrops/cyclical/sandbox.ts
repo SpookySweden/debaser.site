@@ -75,6 +75,18 @@ export const PACES: readonly { pace: number; word: string }[] = [
   { pace: 1e6 * YEAR_S, word: '1 MYR/S' },
 ];
 export const START_PACE = HOUR_S;
+/** The rungs up to 1 HOUR/S are paces even where LIVE is slower than they are. */
+const heldRung = (pace: number): boolean => pace <= HOUR_S && PACES.some((each) => each.pace === pace);
+/**
+ * Whether the slider's `pace` is a pace of its own (`setPace`) rather than a multiple of LIVE (`setSpeed`), where LIVE goes at
+ * `live`: everything below LIVE, and REAL TIME, 1 MINUTE/S and 1 HOUR/S always. LIVE is slower than those for the first seconds
+ * of a cycle, and one asked for then must stay what it says instead of racing off with LIVE.
+ */
+export const ownPace = (pace: number, live: number): boolean => pace < live * 0.999 || heldRung(pace);
+/** The slider's rungs where LIVE goes at `live`, slowest first: the paces of their own, and LIVE's multiples. */
+export function rungsAt(live: number): number[] {
+  return [...new Set([...PACES.map((each) => each.pace).filter((each) => ownPace(each, live)), ...SPEEDS.map((each) => live * each)])].sort((a, b) => a - b);
+}
 /** Past this many world seconds since its anchor a pace clock starts again from the moment it shows (the fine part then matters to nobody). */
 const REBASE_S = 1_000 * YEAR_S;
 

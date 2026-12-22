@@ -228,4 +228,12 @@ const ok = (cond, what) => {
   const read = B.readSandboxAction(B.sandboxAction({ on: true, clock: at(B.REAL_PACE), tool: 'look' }));
   ok(read.clock.pace === B.REAL_PACE, 'and the sky reads the slow pace back');
 }
+// 7. LIVE slower than the slow rungs (a cycle's first seconds): they stay paces of their own.
+{
+  const slow = B.rungsAt(0.9);
+  ok([B.REAL_PACE, B.MINUTE_S, B.HOUR_S].every((pace) => slow.includes(pace) && B.ownPace(pace, 0.9)), 'with LIVE at 0.9 seconds a second, REAL TIME, 1 MINUTE/S and 1 HOUR/S are still paces of your own');
+  ok(slow.every((rung, n) => n === 0 || rung > slow[n - 1]) && slow.includes(0.9) && !B.ownPace(0.9, 0.9) && !B.ownPace(9, 0.9) && !B.ownPace(B.DAY_S, 0.9), 'in order, with LIVE and its multiples among them');
+  const fast = B.rungsAt(1e14);
+  ok(B.PACES.every((each) => fast.includes(each.pace)) && fast.length === B.PACES.length + B.SPEEDS.length && !B.ownPace(1e14, 1e14), 'and with LIVE far above, the rungs as they were: every pace, then LIVE and its multiples');
+}
 console.log('check-cyclical-pace: all held');
