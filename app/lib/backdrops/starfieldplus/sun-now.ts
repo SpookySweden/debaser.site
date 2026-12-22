@@ -29,6 +29,8 @@ export type SunNow = {
   reached: number;
   /** How far its colour has gone from the dealt one to the reddest, 0 to 1. */
   red: number;
+  /** One of the great ones (`book.ts` HEAVY): swollen, it is redder than the rest. */
+  great: boolean;
   /** How long it has shone, 0 to 1: what its galaxy's age was to every sun alike till now (`new-stars.ts` AGE_COOL). */
   old: number;
   /** How much of its light it shows: up as it is born; an ember's, less as it cools. */
@@ -66,7 +68,7 @@ export const SUN_NOW = {
 const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 const smooth = (t: number): number => clamp(t) * clamp(t) * (3 - 2 * clamp(t));
 
-export const newSunNow = (): SunNow => ({ state: 'unborn', age: 0, size: 1, reached: 1, red: 0, old: 0, light: 0, shell: -1, flash: 0 });
+export const newSunNow = (): SunNow => ({ state: 'unborn', age: 0, size: 1, reached: 1, red: 0, great: false, old: 0, light: 0, shell: -1, flash: 0 });
 function set(out: SunNow, state: SunState, age: number, size: number, red: number, light: number, shell: number, flash: number, reached = size): SunNow {
   out.state = state;
   out.age = age;
@@ -89,6 +91,7 @@ export const giantOf = (life: number): number => Math.min(SUN_NOW.giant, SUN_NOW
 /** Sun `k` of `book` at the moment `f` (a share of the cycle), into `out`. A place the book doesn't know is not born. */
 export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow()): SunNow {
   stateOf(book, k, f, out);
+  out.great = book.mass[k] >= HEAVY * 1000;
   if (out.state !== 'unborn') out.old = smooth((f - book.born[k] / STEPS) / SUN_NOW.ages);
   return out;
 }
