@@ -4,12 +4,12 @@
  *
  * - THE FAR GALAXIES (`drawSmall`): small soft tilted smudges, never a hard point, so they are not taken for stars; only where
  *   the galaxy's own suns and dust do not stand in front of them, so there are few along its disc and many over it, at its rim, in a small galaxy.
- * - HOW DARK IT IS (`skyHour`), by the universe's own hour: bright all over until the sky clears, then orange, deep red and out, black through the long middle, a faint ember
+ * - HOW DARK IT IS (`skyHour`), by the universe's own hour: bright fog all over, white to gold to orange, until the sky clears, then deep red and out, black through the long middle, a faint ember
  *   warmth everywhere as the universe draws in, and black again once it stands still.
  *
  * Seeded and pure: no clock of its own (the hour is handed to it). The site's own dots and dyes; nothing is loaded, traced or copied.
  */
-import { mix } from '../engine';
+import { type Palette, dye, mix } from '../engine';
 import { WIDTH, widthAt, yearsAt } from '../cyclical/cosmology';
 import { seeded, type Camera } from './universe';
 
@@ -25,7 +25,7 @@ export type SkyHour = {
   /** How much light the empty sky has of its own, 0 (black) to 1, and which of the two it is: the first glow, or the last warmth. */
   glow: number;
   first: boolean;
-  /** Of the first glow: how far it has cooled, 0 (orange, as the sky clears) to 1 (deep red, the last of it). */
+  /** Of the first glow: how far it has cooled: -1 white, -0.5 gold, 0 orange, as the sky clears, 1 the last of it, deep red. */
   cooled: number;
   /** Of the far galaxies: how many there are, and how much bigger they look (the universe drawing in brings them nearer). */
   galaxies: number;
@@ -34,21 +34,23 @@ export type SkyHour = {
   young: number;
 };
 /** The first glow, by the universe's AGE (never its width, which is not to scale so early): as hot as this when the sky clears, cooler as it ages, and nothing is left to see
- * at `out` (about 2.8 million years; both in kelvin). */
-export const FIRST_GLOW = { cleared: 380_000, hot: 3000, out: 800 };
+ * at `out` (about 2.8 million years; both in kelvin). Until it clears it is fog: white up to `white` years, then gold and orange, evenly by how many times older it is.
+ * The wide view draws the same sky with `skyHour` and `glowInk`. */
+export const FIRST_GLOW = { white: 1_000, cleared: 380_000, hot: 3000, out: 800 };
 /** Shares of a cycle: the first suns; every galaxy lit. The numbers of how dark it is are all here. */
-export const HOURS = { suns: 0.25, lit: 0.38, cooling: 0.78, still: 0.85, warm: 0.2, first: 0.5 };
+export const HOURS = { suns: 0.25, lit: 0.38, cooling: 0.78, still: 0.85, warm: 0.2, first: 0.5, fog: 0.8 };
 /** The sky at this share of a cycle (none given: the long middle). */
 export function skyHour(hour: number | undefined): SkyHour {
   if (hour === undefined) return { glow: 0, first: false, cooled: 0, galaxies: 1, grow: 1, young: 0 };
   const at = Math.min(hour, HOURS.still);
-  const kelvin = FIRST_GLOW.hot * Math.min(1, (FIRST_GLOW.cleared / Math.max(1, yearsAt(at))) ** (2 / 3));
-  const cooled = Math.min(1, (FIRST_GLOW.hot - kelvin) / (FIRST_GLOW.hot - FIRST_GLOW.out));
+  const years = Math.max(FIRST_GLOW.white, yearsAt(at));
+  const kelvin = FIRST_GLOW.hot * (FIRST_GLOW.cleared / years) ** (2 / 3);
+  const cooled = years < FIRST_GLOW.cleared ? Math.log(years / FIRST_GLOW.white) / Math.log(FIRST_GLOW.cleared / FIRST_GLOW.white) - 1 : Math.min(1, (FIRST_GLOW.hot - kelvin) / (FIRST_GLOW.hot - FIRST_GLOW.out));
   const first = cooled < 1;
   // (How far it has drawn in from its widest, 0 to 1, whole when it stands still.)
   const drawnIn = at < WIDTH.turn ? 0 : Math.max(0, Math.min(1, (WIDTH.widest / Math.max(1, widthAt(at - 1e-9)) - 1) / (WIDTH.widest - 1)));
   return {
-    glow: first ? HOURS.first * (1 - cooled) : HOURS.warm * drawnIn * (1 - smooth(HOURS.cooling, HOURS.still, at)),
+    glow: first ? cooled < 0 ? HOURS.first + (HOURS.first - HOURS.fog) * cooled : HOURS.first * (1 - cooled) : HOURS.warm * drawnIn * (1 - smooth(HOURS.cooling, HOURS.still, at)),
     first,
     cooled: first ? cooled : 0,
     galaxies: smooth(HOURS.suns, HOURS.lit, at) * (1 - 0.7 * smooth(0.5, 1, drawnIn)),
@@ -57,8 +59,15 @@ export function skyHour(hour: number | undefined): SkyHour {
   };
 }
 
-/** Its ink: the first glow goes from orange to deep red as it cools (red well before it is out), the last warmth is `warm`. */
-export const glowInk = (hour: SkyHour, orange: number, red: number, warm: number): number => (hour.first ? mix(orange, red, Math.min(1, hour.cooled * 1.6)) : warm);
+/** Its ink, from the site's own dyes: the first glow goes white, gold, orange, deep red as it cools (red well before it is out); the last warmth is a light red. */
+export function glowInk(hour: SkyHour, palette: Palette): number {
+  if (!hour.first) return dye(palette, 'light-red');
+  const orange = dye(palette, 'tangerine');
+  if (hour.cooled >= 0) return mix(orange, dye(palette, 'deep-red'), Math.min(1, hour.cooled * 1.6));
+  const white = dye(palette, 'vellum');
+  const gold = mix(mix(white, dye(palette, 'daffodil'), 0.5), orange, 0.25);
+  return hour.cooled < -0.5 ? mix(white, gold, (hour.cooled + 1) * 2) : mix(gold, orange, (hour.cooled + 0.5) * 2);
+}
 
 /** The brighter of two inks in each of red, green and blue. */
 const brighter = (a: number, b: number): number => (0xff000000 | Math.max(a & 0xff0000, b & 0xff0000) | Math.max(a & 0xff00, b & 0xff00) | Math.max(a & 0xff, b & 0xff)) >>> 0;

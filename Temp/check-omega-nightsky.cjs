@@ -7,7 +7,7 @@
  *   2. the hole goes by its distance: smaller from every star farther off, seen from the near ones, out of sight from most;
  *   3. out in the galaxy nothing changes, cell for cell; rolled in and out again, every cell is back;
  *   4. at an ordinary star no hole is drawn; at the nearest it is; flying to it the law lets go;
- *   5. the hour: bright until the sky clears, then orange, deep red and out by about 3 million years, by its age; black through the dark ages and the long middle, warm only while the universe draws in, black when it stands still;
+ *   5. the hour: bright fog, white to gold to orange, until the sky clears, then deep red and out by about 3 million years, by its age; black through the dark ages and the long middle, warm only while the universe draws in, black when it stands still;
  *      no star before the first suns;
  *   6. a small galaxy is soft: no cell of it as bright as a star's;
  *   7. nothing pops: a cloud's edge crossed, another star clicked, the galaxies coming of age;
@@ -35,8 +35,9 @@ const PLANTS = [
   ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = along;'],
   ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 1 - along : 1;', 'const unlit = 1;'],
   ['the sky warm all through the middle', 'nightsky.ts', 'const drawnIn = at < WIDTH.turn ? 0 :', 'const drawnIn = at < WIDTH.turn ? 0.5 :'],
-  ['the first glow out as the sky clears', 'nightsky.ts', 'HOURS.first * (1 - cooled)', 'HOURS.first * (cooled > 0 ? 0 : 1)'],
-  ['the first glow staying orange to the end', 'nightsky.ts', 'mix(orange, red, Math.min(1, hour.cooled * 1.6))', 'orange'],
+  ['the first glow out as the sky clears', 'nightsky.ts', ': HOURS.first * (1 - cooled)', ': HOURS.first * (cooled > 0 ? 0 : 1)'],
+  ['the first glow staying orange to the end', 'nightsky.ts', "mix(orange, dye(palette, 'deep-red'), Math.min(1, hour.cooled * 1.6))", 'orange'],
+  ['the fog orange from the first, not white', 'nightsky.ts', 'if (hour.cooled >= 0) return mix(', 'if (hour.cooled >= -1) return mix('],
   ['faint grains as dark specks on the first glow', 'nightsky.ts', 'was === 0 ? light : brighter(was, light)', 'was === 0 ? light : was'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.72,', '  light: 1.6,'],
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {', 'if (g === 1) return 1;\n  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {'],
@@ -259,13 +260,14 @@ claim("the sky by the universe's hour", () => {
   assert.ok(at(1).glow > 0.3 && at(1).first, 'a glow all over at the first');
   // (By the universe's age: whole till it clears at 380,000 years, half gone within 900,000, out by about 3 million; and it only ever falls and cools.)
   const when = (years) => N.skyHour(C.fOfYears(years));
-  assert.ok(when(300_000).glow === at(1).glow && when(300_000).cooled === 0, 'whole, and orange, until the sky clears');
+  assert.ok(at(1).cooled === -1 && at(1).glow > 0.6 && when(370_000).glow > 0.49 && when(370_000).cooled > -0.02 && when(370_000).cooled < 0, 'bright from the first until the sky clears');
   assert.ok(when(500_000).glow > 0.3 && when(900_000).glow > 0.1 && when(900_000).cooled > 0.5, 'a glow that lasts past the clearing, cooling');
   assert.ok(when(2_000_000).glow > 0.01 && when(2_000_000).cooled > 0.85, 'the last of it is faint and red');
-  const [orange, red, warm] = [E.pixel(255, 150, 100), E.pixel(140, 0, 40), E.pixel(1, 2, 3)];
-  assert.equal(N.glowInk(when(300_000), orange, red, warm), orange, 'orange as it clears');
-  assert.equal(N.glowInk(when(1_200_000), orange, red, warm), red, 'deep red well before it is out');
-  assert.equal(N.glowInk(at(44), orange, red, warm), warm, 'the last warmth has its own ink');
+  const ink = (hour) => N.glowInk(hour, PALETTE);
+  assert.equal(ink(at(1)), E.dye(PALETTE, 'vellum'), 'white at the first');
+  assert.equal(ink(when(380_000)), E.dye(PALETTE, 'tangerine'), 'orange as it clears');
+  assert.equal(ink(when(1_200_000)), E.dye(PALETTE, 'deep-red'), 'deep red well before it is out');
+  assert.equal(ink(at(44)), E.dye(PALETTE, 'light-red'), 'the last warmth has its own ink');
   assert.equal(when(3_000_000).glow, 0, 'gone by 3 million years');
   for (const m of [9.5, 10, 14, 20, 28, 35]) assert.equal(at(m).glow, 0, `black at minute ${m}`);
   assert.ok(at(44).glow > 0.03 && at(44).glow < 0.25 && !at(44).first, 'a faint warmth while everything draws in');
@@ -273,22 +275,9 @@ claim("the sky by the universe's hour", () => {
   assert.equal(at(12).galaxies, 0, 'no galaxies before the first suns');
   assert.ok(at(28).galaxies > 0.9 && at(50).galaxies < at(28).galaxies && at(48).grow > at(30).grow, 'fewer at the end, and bigger as they come nearer');
   let was = at(0);
-  for (let m = 0; m < 60; m += 0.1) { const now = at(m); assert.ok(Math.abs(now.glow - was.glow) < 0.025 && Math.abs(now.galaxies - was.galaxies) < 0.03 && Math.abs(now.grow - was.grow) < 0.05, `nothing jumps (minute ${m.toFixed(1)})`); was = now; }
+  for (let m = 0; m < 60; m += 0.1) { const now = at(m); assert.ok(Math.abs(now.glow - was.glow) < (m < 4.95 ? 0.08 : 0.025) && Math.abs(now.galaxies - was.galaxies) < 0.03 && Math.abs(now.grow - was.grow) < 0.05, `nothing jumps (minute ${m.toFixed(1)})`); was = now; }
   assert.equal(N.skyHour(Infinity).glow, 0, 'a cycle that has rolled on is still and black');
   assert.deepEqual(N.skyHour(undefined), { glow: 0, first: false, cooled: 0, galaxies: 1, grow: 1, young: 0 }, 'no hour told: the long middle');
-});
-claim('the first glow shines through what is faint: no dark speck on it, and a black disc stays black', () => {
-  const [ground, ink] = [E.pixel(3, 7, 5), E.pixel(255, 150, 100)];
-  const [grain, star] = [E.pixel(20, 40, 38), E.pixel(255, 255, 255)];
-  const px = new Uint32Array(64);
-  px[9] = grain; px[10] = star; px[11] = ground; px[12] = E.pixel(0, 0, 0);
-  N.drawGlow(px, 8, 8, ground, ink, 0.5, true);
-  const parts = (c) => [c & 255, (c >> 8) & 255, (c >> 16) & 255];
-  parts(px[9]).forEach((v, n) => assert.ok(v >= parts(px[0])[n] - 6, `a faint grain is no darker than the sky beside it (${parts(px[9])} against ${parts(px[0])})`));
-  assert.deepEqual([px[10], px[11], px[12]], [star, ground, E.pixel(0, 0, 0)], 'a star keeps its light, a black disc its black');
-  const late = Uint32Array.of(grain, 0);
-  N.drawGlow(late, 2, 1, ground, ink, 0.1);
-  assert.equal(late[0], grain, 'the last warmth lies behind things, as it did');
 });
 claim('the first glow shines through what is faint: no dark speck on it, and a black disc stays black', () => {
   const [ground, ink] = [E.pixel(3, 7, 5), E.pixel(255, 150, 100)];

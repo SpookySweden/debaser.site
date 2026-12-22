@@ -66,7 +66,7 @@ export function drawLast(f: DrawBodies): void {
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
   if (farNow.along > 0) {
     const hour = skyHour(farSky.hour);
-    drawGlow(pixels, w, h, farGround, glowInk(hour, dye(palette, 'tangerine'), dye(palette, 'deep-red'), dye(palette, 'light-red')), hour.glow * farNow.along, hour.first);
+    drawGlow(pixels, w, h, farGround, glowInk(hour, palette), hour.glow * farNow.along, hour.first);
   }
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
