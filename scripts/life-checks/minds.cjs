@@ -232,10 +232,11 @@ const DAY = 86400000;
     expect(m.deeds(margo, 0) === -2 && m.opinion(margo) === 3, 'deeds leave out running totals like chats');
     expect(m.has(orla, ['refusedMe']) && !m.has(orla, ['fedMe']), 'has: its own memories of a kind');
 }
-// Children growing up faster (population.json age.childSpeed; ageMath.ts).
+// Children growing up faster (ageMath.ts), by the game's own curve; here they grow a day a day (population.json age.childSpeed).
 {
     const pop = read('population');
-    const speed = pop.age.childSpeed;
+    expect(JSON.stringify(pop.age.childSpeed) === '[[0,1]]', 'here a child grows a day a day');
+    const speed = [[0, 4], [11, 2.64], [18, 1]];
     const YEAR = 365 * DAY;
     const grownAt = (0, ageMath_1.calendarFor)(18, speed, YEAR) / YEAR;
     expect(Math.abs(grownAt - 5.4) < 0.05, `grown up after about 5.4 years of the calendar (${grownAt.toFixed(2)})`);
