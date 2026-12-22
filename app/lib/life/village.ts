@@ -82,6 +82,9 @@ const HEART = 26; // pixels the game draws a grown person with, which is the siz
  */
 export const VILLAGE = { tiles: 30, most: 200, least: 120, foodPerFounder: 16, founders: 12, family: 5 } as const;
 
+/** ...and that walk in pixels. */
+const VILLAGE_WALK = VILLAGE.tiles * (generation as unknown as SiteGeneration).tile;
+
 export type VillageOptions = { settlements?: number };
 
 export class Village implements Stage {
@@ -187,7 +190,7 @@ export class Village implements Stage {
       items: this.items,
       values: (npc) => this.social.valuesOf(npc),
       hungry: (npc) => this.needs.get(npc)?.hungry ?? false,
-      wild: (npc) => this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: VILLAGE.tiles * plan.tile }, (s) => !this.takenFirst(npc, s)),
+      wild: (npc) => this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: VILLAGE_WALK }, (s) => !this.takenFirst(npc, s)),
       pick: (npc, spot) => {
         if (!this.harvest(spot)) return 0;
         this.skills.did(npc, 'FORAGING', spot.texture);
@@ -601,7 +604,8 @@ export class Village implements Stage {
       },
       eatBelow,
       walkTo: (x, y) => npc.walkTo(x, y),
-      findFood: () => near(npcSearchRadius)() ?? this.farming.spares(npc),
+      // (Whoever is starving goes as far for a bite as others do to dry some: all over the village's own ground, day or night.)
+      findFood: () => near(npcSearchRadius)() ?? this.farming.spares(npc) ?? (this.needs.get(npc)?.starving ? near(VILLAGE_WALK)() : null),
       findFar: near(hard.choices.search.radius),
       explore: () => null,
       standSpot: (spot) => ({ x: spot.x + (npc.x < spot.x ? -reach : reach), y: spot.y }),
