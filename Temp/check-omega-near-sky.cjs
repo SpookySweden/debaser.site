@@ -96,6 +96,15 @@ watch(N, 'drawSmall', 0, 'a small far galaxy');
 watch(G, 'drawGalaxy', G.drawGalaxy.toString().slice(0, 400).split(',').findIndex((s) => /pixels/.test(s)), "one of the web's galaxies");
 watch(S, 'renderNeighbours', 1, 'a galaxy round this one');
 watch(J, 'drawJets', 0, 'plumes');
+// (Those of the web, or the painted ones where it has no list: every one of them, whichever way you look, by the size it is told to be drawn at.)
+const galaxies = G.drawGalaxy;
+G.drawGalaxy = (camera, ...rest) => {
+  for (const one of G.farSky.list ?? G.farGalaxies()) {
+    const across = Math.round(2 * one.size * camera.focal);
+    if (across > put.far) [put.far, put.what] = [across, "one of the web's galaxies, or a painted one,"];
+  }
+  galaxies(camera, ...rest);
+};
 let looked = 0;
 /** One picture looked at: nothing far is large in it. */
 function look(p, where) {
