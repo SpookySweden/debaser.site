@@ -177,6 +177,22 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-shadow: none;
 }
 
+/* FOUR WAYS OF SEEING (2026-12-22): the corner's last line, what you look through, is a key: it alone in the box takes a press, and is
+   underlined under the pointer or the keyboard. Larger than the words over it, in the ink of a key on black, with room to press. */
+.seen-in {
+  display: block;
+  min-height: calc(var(--spacing) * 7);
+  font-size: var(--text-title);
+  color: var(--color-sun);
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: left;
+}
+.seen-in:hover,
+.seen-in:focus-visible {
+  text-decoration: underline;
+}
+
 /* SPEC-starfield-3 push 1, the time scale (Luke: "a scale on the screen that is subtle still"): a third line under the label,
    the bar's ink dimmed on the black field (still well over 4.5:1). */
 .time-scale {
@@ -338,6 +354,44 @@ html[data-sandbox] [data-dock] * {
 html[data-sandbox] .cyclical-readout-label {
   top: calc(var(--spacing) * 3);
   bottom: auto;
+}
+
+/* The block's strip (OmegaBlock.tsx): right across the foot, its large words over a row of keys. The first words hold their room, so the
+   second ones stay where they are as the number changes. */
+.omega-block {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing);
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  color: var(--color-ink-bar);
+  user-select: none;
+}
+
+.omega-block-words {
+  display: flex;
+  gap: calc(var(--spacing) * 8);
+  white-space: nowrap;
+}
+
+.omega-block-turned {
+  min-width: 11ch;
+}
+
+.omega-block-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 calc(var(--spacing) * 4);
+}
+
+/* SANDBOX does not open while the block is on: HOME's panel does not offer it. */
+html[data-block] [data-home-start] {
+  visibility: hidden;
 }
 
 /* The strip along the bottom, where the dock's row was: TIME and TOOLS on one line (wrapping when narrow), the seven phases under. */
