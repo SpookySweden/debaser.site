@@ -17,19 +17,28 @@ import type { World } from './planet';
 
 /** How many benches, how tall one is (the least, and how much more by the world's seed). */
 export const BENCHES = 6;
-const TALL = 0.07;
-const TALL_MORE = 0.05;
+const TALL = 0.022;
+const TALL_MORE = 0.02;
+/** A bench stands this many times as tall as the ground it was cut in rose. */
+const STANDS = 3.4;
 /** What a bench's tread keeps of its ground's own rise, and the share of its ground that is the step up to the next. */
-const TREAD = 0.22;
-const RISER = 0.16;
+const TREAD = 0.2;
+const RISER = 0.05;
+const RISER_SEEN = 10;
+const RISER_MOST = 0.9;
 /** The pans lie this far under the lowest shore at most. */
 const PAN_DEEP = 0.02;
 /** How much of a younger world's hills are left, and how far up the old basins' sides the seas stood at their last (heights). */
-export const SMOOTHED = 0.35;
-const LAST_SEA = 0;
+export const SMOOTHED = 0.07;
+const LAST_SEA = 0.07;
+/** The bare face of a step up shows between these (in the height of its tread). */
+const STEP_FROM = 2.5;
+const STEP_TO = 15;
+/** The uplands are bare rust from this height. */
+const UPLAND = 1.35;
 /** Where the benches are worn away: waves of the noise, and the least left of them. */
 const WORN_F = 9;
-const WORN_LEAST = 0.3;
+const WORN_LEAST = 0.8;
 /** How soon over the last bench the land is as it was. */
 const OVER = 0.05;
 
@@ -56,7 +65,7 @@ export function shoresOf(w: World): Float64Array {
 
 const STEP = new Float64Array(2);
 /** The benches alone: STEP[0] the height, STEP[1] its slope by the height before it. */
-export function benchAt(shores: Float64Array, lin: number): void {
+export function benchAt(shores: Float64Array, lin: number, fp = 0): void {
   if (lin <= 0) {
     // The pan: nearly level, its last hollows a little lower.
     const k = 1 - (TREAD * lin) / PAN_DEEP;
@@ -67,30 +76,32 @@ export function benchAt(shores: Float64Array, lin: number): void {
   const top = shores[BENCHES];
   if (lin >= top) {
     const e = Math.exp(-(lin - top) / OVER);
-    STEP[0] = lin - (1 - TREAD) * OVER * (1 - e);
+    STEP[0] = lin + (STANDS - 1) * top - (1 - TREAD) * OVER * (1 - e);
     STEP[1] = 1 - (1 - TREAD) * e;
     return;
   }
   let n = 0;
   while (lin >= shores[n + 1]) n += 1;
   const tall = shores[n + 1] - shores[n];
+  // (A step no narrower than the footprint can show: a sample that fell on a sheer one was a black blot from orbit.)
+  const from = 1 - Math.min(RISER_MOST, RISER + (RISER_SEEN * fp) / tall);
   const t = (lin - shores[n]) / tall;
-  STEP[0] = shores[n] + tall * (TREAD * t + (1 - TREAD) * smooth(1 - RISER, 1, t));
-  STEP[1] = TREAD + (1 - TREAD) * smoothSlope(1 - RISER, 1, t);
+  STEP[0] = STANDS * shores[n] + tall * (TREAD * t + (STANDS - TREAD) * smooth(from, 1, t));
+  STEP[1] = TREAD + (STANDS - TREAD) * smoothSlope(from, 1, t);
 }
 export const BENCH = STEP;
 
 /** The height `lin` (0 the pans' edge) of a SALT world at a point of the unit sphere: its pans and benches cut in it. */
-export function saltAt(w: World, lin: number, x: number, y: number, z: number, slope: boolean): number {
+export function saltAt(w: World, lin: number, x: number, y: number, z: number, fp: number, slope: boolean): number {
   lin -= LAST_SEA;
-  benchAt(shoresOf(w), lin);
+  benchAt(shoresOf(w), lin, fp);
   // (The pans are never worn away: only the land over them.)
   const n = snoise(w.warpNoise, x * WORN_F - 14.2, y * WORN_F + 3.8, z * WORN_F + 27.5, slope);
-  const rise = smooth(0, 0.05, lin);
+  const rise = smooth(0, 0.02, lin);
   const worn = (1 - WORN_LEAST) * smooth(0.1, 0.6, n);
   const k = 1 - worn * rise;
   const off = STEP[0] - lin;
-  SHAPE[0] = 1 + k * (STEP[1] - 1) - worn * smoothSlope(0, 0.05, lin) * off;
+  SHAPE[0] = 1 + k * (STEP[1] - 1) - worn * smoothSlope(0, 0.02, lin) * off;
   const g = slope ? -(1 - WORN_LEAST) * smoothSlope(0.1, 0.6, n) * rise * off * WORN_F : 0;
   SHAPE[1] = g * GRAD[0];
   SHAPE[2] = g * GRAD[1];
@@ -101,20 +112,23 @@ export function saltAt(w: World, lin: number, x: number, y: number, z: number, s
 /** What the land is made of at height `h` and slope (radii per radian), `j` the dither (-0.5 to 0.5): pan, benches with their lines of salt, and the bare uplands. */
 export function saltGround(w: World, x: number, y: number, z: number, h: number, slope: number, j: number): keyof typeof BIOME {
   if (h < 0.002 * j) {
-    // (Never one bare white: stained and dusty in long patches, the deeper the whiter.)
-    const stain = snoise(w.hillNoise, x * 7 + 1.1, y * 7 + 6.6, z * 7 - 2.4) + 0.5 * snoise(w.hillNoise, x * 31 - 4.8, y * 31 + 0.7, z * 31 + 8.2) + 0.3 * snoise(w.ridgeNoise, x * 170, y * 170 + 3.1, z * 170);
-    return stain - 0.4 * j > 0.62 ? 'COLD_DESERT' : 'SALT';
+    // (Never one bare white: long dusty stains, and the thin wandering lines its last brine dried along.)
+    const stain = snoise(w.hillNoise, x * 7 + 1.1, y * 7 + 6.6, z * 7 - 2.4) + 0.4 * snoise(w.hillNoise, x * 31 - 4.8, y * 31 + 0.7, z * 31 + 8.2) + 0.3 * snoise(w.ridgeNoise, x * 170, y * 170 + 3.1, z * 170);
+    if (stain - 0.4 * j > 0.6) return 'HOT_DESERT';
+    const brine =
+      0.5 * snoise(w.warpNoise, x * 24 + 7.7, y * 24 - 1.9, z * 24 + 4.4) + 0.55 * snoise(w.ridgeNoise, x * 95 - 3.3, y * 95 + 6.1, z * 95) + 0.5 * snoise(w.ridgeNoise, x * 420 + 5.5, y * 420, z * 420 - 7.1) + 0.3 * snoise(w.hillNoise, x * 1900, y * 1900 + 2.2, z * 1900);
+    return brine + 0.3 * j > 0.4 ? 'HOT_DESERT' : 'SALT';
   }
   const shores = shoresOf(w);
-  if (h < shores[BENCHES]) {
+  const up = h / STANDS;
+  if (up < shores[BENCHES]) {
     let n = 0;
-    while (h >= shores[n + 1]) n += 1;
-    const t = (h - shores[n]) / (shores[n + 1] - shores[n]);
-    const back = TREAD * (1 - RISER);
-    // The step up, then the line of salt at its foot (the higher the older, and the thinner).
-    if (t > back + 0.1) return 'COLD_DESERT';
-    if (t > back * (0.7 + 0.04 * n + 0.2 * j)) return 'SALT';
+    while (up >= shores[n + 1]) n += 1;
+    // The line of salt along the back of a tread, at the foot of the step up to the next (the higher the older, and the thinner).
+    const t = ((up - shores[n]) / (shores[n + 1] - shores[n])) * (STANDS / TREAD);
+    if (t < 1 && t > 0.62 + 0.05 * n + 0.2 * j) return 'SALT';
+    if (t > STEP_FROM && t < STEP_TO) return 'COLD_DESERT';
     return n % 2 === 0 ? 'DUNES' : 'HOT_DESERT';
   }
-  return slope > 0.5 + 0.2 * j ? 'ROCK' : 'RUST';
+  return slope > 0.5 + 0.2 * j ? 'ROCK' : h > UPLAND + 0.2 * j ? 'RUST' : 'HOT_DESERT';
 }

@@ -408,7 +408,7 @@ function sampleRaw(w: World, x: number, y: number, z: number, footprint: number,
   if (eye) lin = dryMiddle(lin, eyeMu(x));
   const drowned = w.kind === 'drowned';
   const shaped = drowned || w.kind === 'salt';
-  if (shaped) lin = drowned ? drownedAt(w, lin, x, y, z, footprint, withSlope) : saltAt(w, lin, x, y, z, withSlope);
+  if (shaped) lin = drowned ? drownedAt(w, lin, x, y, z, footprint, withSlope) : saltAt(w, lin, x, y, z, footprint, withSlope);
   // Land is bent toward the sea (most land is lowland, peaks stay tall): height = lin^LAND_BEND, and its slope with it.
   const bent = lin >= 0 && w.hasSea;
   const h = bent ? Math.pow(lin, LAND_BEND) : lin;

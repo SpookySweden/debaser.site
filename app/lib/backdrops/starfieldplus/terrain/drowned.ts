@@ -79,7 +79,7 @@ const CREST_MOVES = 0.17;
 const RING_WIDE = 0.24;
 /** A stack is about as tall as it is wide till it is this tall (before LAND_BEND); its crags take up to this share of it. */
 const TALLEST = 1.65;
-const CRAGS = 0.7;
+const CRAGS = 1.1;
 
 const FB = new Float64Array(4);
 /** Octaves of noise from frequency `f`, those the footprint can show (`ridged`: creased, 0 to about 1), with its slope, into FB. */
@@ -124,7 +124,7 @@ function greatOf(w: World): Float64Array {
       const q = Math.sqrt(1 - y * y);
       const a = n * 2.399963229728653 + 0.12 * (at(2) - 0.5) / Math.max(0.1, q) + w.seed;
       const [x, z] = [q * Math.cos(a), q * Math.sin(a)];
-      if (at(3) > 0.3 + 0.65 * smooth(FLOCK_FROM, FLOCK_FULL, flockNoise(w, x, y, z, false))) continue;
+      if (at(3) > 0.5 + 0.45 * smooth(FLOCK_FROM, FLOCK_FULL, flockNoise(w, x, y, z, false))) continue;
       const u = at(4);
       const ring = at(5) < GREAT_RINGS;
       list.push(x, y, z, ring ? GREAT_LEAST + GREAT_MORE * u * u : -0.6 * GREAT_LEAST, at(6));
@@ -189,10 +189,10 @@ function island(w: World, x: number, y: number, z: number, fp: number, slope: bo
     const p = 1 - 0.86 * smooth(0.3, 0.72, q) - 0.14 * smooth(0.5, 1, q);
     const dp = -0.86 * smoothSlope(0.3, 0.72, q) - 0.14 * smoothSlope(0.5, 1, q);
     octaves(w.hillNoise, x, y, z, 1.7 / r, 10, 0.52, fp, true, slope);
-    const worn = 1.12 - CRAGS * FB[0];
+    const worn = 1.1 / (1 + CRAGS * FB[0]);
     to = SHOAL + p * (tall * worn - SHOAL);
     dq = dp * (tall * worn - SHOAL);
-    dn = -p * tall * CRAGS;
+    dn = (-p * tall * CRAGS * worn * worn) / 1.1;
   }
   const k1 = seen * (1 - smooth(SHOAL_FROM, SHOAL_TO, q));
   const h = AT[0];
