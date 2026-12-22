@@ -57,6 +57,16 @@ export function thicknessOf(w: number, h: number, view: LayerView, cycle: Cycle,
   while (making.next().done !== true);
   return MAIN.sheet;
 }
+/** One sample's share of the four cells about it, where some of them are off the grid. */
+function atSide(sheet: Float32Array, w: number, h: number, x: number, y: number, each: number, whole: boolean): void {
+  const [ix, iy] = [Math.floor(x), Math.floor(y)];
+  for (let j = 0; j < 2; j += 1) for (let i = 0; i < 2; i += 1) {
+    let [u, v] = [ix + i, iy + j];
+    if (whole) [u, v] = [(u + w) % w, (v + h) % h];
+    else if (u < 0 || v < 0 || u >= w || v >= h) continue;
+    sheet[v * w + u] += each * (i === 1 ? x - ix : 1 - x + ix) * (j === 1 ? y - iy : 1 - y + iy);
+  }
+}
 /** What a sheet is laid in. */
 export type Sheet = { sheet: Float32Array; about: Float32Array; work: Float32Array };
 export const newSheet = (): Sheet => ({ sheet: new Float32Array(0), about: new Float32Array(0), work: new Float32Array(0) });
@@ -119,7 +129,11 @@ export function* layingSheet(into: Sheet, w: number, h: number, sx: number, sy: 
             x -= w * Math.floor(x / w);
             y -= h * Math.floor(y / h);
           }
-          if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) continue;
+          if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) {
+            // (At its sides: what falls half off goes round, or is lost; the rest counts, or the outermost row would be a dim line.)
+            if (x > -1 && y > -1 && x < w && y < h) atSide(sheet, w, h, x, y, each, whole);
+            continue;
+          }
           const ix = x | 0;
           const iy = y | 0;
           const fx = x - ix;

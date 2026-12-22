@@ -21,7 +21,7 @@ const TONES = 24;
 const THINS = { from: 12, to: 36 };
 
 type Laid = { sheet: Sheet; w: number; h: number; s: number; cx: number; cy: number; f: number; /** Cells of the screen a cell of it is. */ of: number };
-type Kept = { shown: Laid | null; next: Laid; making: Generator<void, void> | null; /** The whole universe's sheet, coarse, going round: shown wherever the view's own has not come to yet (rolling out, or back after a while). */ base: Laid | null; nextBase: Laid; ofBase: boolean };
+type Kept = { shown: Laid | null; next: Laid; making: Generator<void, void> | null; /** The whole universe's sheet, coarse, going round: shown wherever the view's own has not come to yet (rolling out, or back after a while). */ base: Laid | null; nextBase: Laid; ofBase: boolean; /** The last one laid was the whole universe's: the view's own is next, however fast time goes. */ baseLast: boolean };
 const KEPT = new WeakMap<object, Kept>();
 const newLaid = (): Laid => ({ sheet: newSheet(), w: 0, h: 0, s: 0, cx: 0, cy: 0, f: -1, of: 1 });
 
@@ -45,12 +45,12 @@ const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const round = (v: number, span: number): number => { const at = v - span * Math.floor(v / span); return at < span ? at : 0; };
 /** The shortest way round a thing that goes round (the universe does, both ways). */
 const near = (d: number, span: number): number => d - span * Math.round(d / span);
-/** One more slice of it, begun when the view or the web has moved on. */
-function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState): void {
+/** One more slice of it, begun when the view or the web has moved on. True: nothing is left to lay. */
+function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState): boolean {
   const { shown } = kept;
   if (kept.making === null) {
     // (Something to show at once comes first, then the whole universe's, then the view's own, finer.)
-    if (shown !== null && (kept.base === null || Math.abs(kept.base.f - rails.f) > BASE.f)) {
+    if (shown !== null && !kept.baseLast && (kept.base === null || Math.abs(kept.base.f - rails.f) > BASE.f)) {
       const [gw, gh] = [BASE.across, Math.round((BASE.across * H) / W)];
       Object.assign(kept.nextBase, { w: gw, h: gh, s: gw / W, cx: 0, cy: 0, f: rails.f, of: 1 });
       kept.making = layingSheet(kept.nextBase.sheet, gw, gh, gw / W, gh / H, 0, 0, cycle, rails, true);
@@ -59,7 +59,7 @@ function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, ra
   }
   if (kept.making === null) {
     const same = shown !== null && shown.of === 1 && shown.w === w && shown.h === h && Math.abs(shown.s / view.s - 1) < 1e-3 && Math.hypot(near(shown.cx - view.cx, W), near(shown.cy - view.cy, H)) * view.s < STALE.cells && Math.abs(shown.f - rails.f) < STALE.f;
-    if (same) return;
+    if (same) return true;
     // (The first is coarse, to have something to show at once.)
     const of = shown === null || shown.w !== w || shown.h !== h ? 3 : 1;
     const [gw, gh, s] = [Math.ceil(w / of), Math.ceil(h / of), view.s / of];
@@ -72,17 +72,20 @@ function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, ra
       kept.making = null;
       if (kept.ofBase) {
         kept.ofBase = false;
+        kept.baseLast = true;
         const old = kept.base;
         kept.base = kept.nextBase;
         kept.nextBase = old ?? newLaid();
-        return;
+        return false;
       }
+      kept.baseLast = false;
       const was = kept.shown;
       kept.shown = kept.next;
       kept.next = was ?? newLaid();
-      return;
+      return false;
     }
   } while (SLICE.now() - from < SLICE.ms);
+  return false;
 }
 
 /** What weighs on the map besides the sheet: a galaxy (`r` cells across its half) or a hole. */
@@ -95,13 +98,13 @@ export type Mass = { x: number; y: number; r: number; hole: boolean };
 export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerView, z: number, cycle: Cycle, rails: RailState, palette: Palette, groundGiven: number, share: number, still: boolean, each: (put: (x: number, y: number, r: number, hole: boolean) => void) => void): void {
   const ground = groundGiven === 0 ? pixel(0, 0, 0) : groundGiven;
   let kept = KEPT.get(cycle);
-  if (kept === undefined) KEPT.set(cycle, (kept = { shown: null, next: newLaid(), making: null, base: null, nextBase: newLaid(), ofBase: false }));
+  if (kept === undefined) KEPT.set(cycle, (kept = { shown: null, next: newLaid(), making: null, base: null, nextBase: newLaid(), ofBase: false, baseLast: false }));
   const tones = weightInks(palette, ground);
   const there = share * (z <= THINS.from ? 1 : Math.max(0, 1 - Math.log(z / THINS.from) / Math.log(THINS.to / THINS.from)));
   if (there > 0.01) {
-    lay(kept, w, h, view, cycle, rails);
-    // (Motion off: one still picture, so it is laid whole for it, the coarse one and then the fine.)
-    while (still && (kept.making !== null || kept.shown?.of !== 1)) lay(kept, w, h, view, cycle, rails);
+    let done = lay(kept, w, h, view, cycle, rails);
+    // (Motion off: one still picture, so it is laid whole for it, till nothing is left to lay.)
+    while (still && !done) done = lay(kept, w, h, view, cycle, rails);
     const { shown } = kept;
     if (shown !== null) {
       const { sheet } = shown.sheet;

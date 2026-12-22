@@ -80,6 +80,8 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   const all = { ...listed, ...addBodies(listed) };
   // FOUR WAYS OF SEEING: WEIGHT has no light in it: a chart of what weighs, from the places just listed.
   if (SEEING.layer === 'weight') {
+    // (As the bodies are drawn: the picture's own camera, not the galaxy's, for whatever asks the state for it.)
+    state.camera = all.realCamera;
     weighGalaxy(all);
     // (Marks, not light: the bracket round the sun you follow, and the rings of a hand that pulls.)
     const { w, h } = state;

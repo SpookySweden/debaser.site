@@ -250,6 +250,17 @@ function claimsOf(L) {
     let sides = 0;
     for (let y = 0; y < wh; y += 1) for (let x = 0; x < ww; x += 1) if ((x < 30 || x >= ww - 30) && px[y * ww + x] !== 0) sides += 1;
     claim(14, `rolled out, the map fills the screen at once (${sides} cells at its sides)`, sides > 0.05 * 60 * wh);
+    // Time run fast (the cycle a three-hundredth on each picture): the map goes on with it, never stuck behind the whole universe's.
+    const swift = RR.newState(cycle);
+    const looks = [];
+    for (let k = 0; k <= 160; k += 1) { RR.advance(cycle, swift, 0.3 + k * 0.003); px.fill(0); Q.weighWeb(px, ww, wh, view, 2, cycle, swift, palette, 0, 1, false, () => {}); if (k % 40 === 0) looks.push(px.join()); }
+    claim(14, `in fast time the map keeps up (${new Set(looks).size} of ${looks.length} pictures different)`, new Set(looks).size === looks.length);
+    // And its sides are as thick as the rest: no dim line where it goes round.
+    const all = L.of('cyclical/darksheet.ts').newSheet();
+    for (const _ of L.of('cyclical/darksheet.ts').layingSheet(all, 210, 105, 210 / RR.W, 105 / RR.H, 0, 0, cycle, rails, true)); // eslint-disable-line no-unused-vars
+    const column = (x) => { let sum = 0; for (let y = 0; y < 105; y += 1) sum += Math.max(0, all.sheet[y * 210 + x]); return sum; };
+    const middle = [...Array(210).keys()].reduce((sum, x) => sum + column(x), 0) / 210;
+    claim(14, `the map's last column is as thick as the rest (${column(209).toFixed(1)}, on average ${middle.toFixed(1)})`, column(209) > middle * 0.4);
     // Motion off, there is one picture: the map is whole in it.
     Q.SLICE.now = () => (ticks += 100);
     const only = RR.makeCycle(RR.CYCLICAL_SEED, 3, { detail: 'low' });
@@ -458,6 +469,17 @@ function pictured(L, scene) {
       const cells = px.reduce((n, c) => n + (c === ink ? 1 : 0), 0);
       claim(14, `WEIGHT has a mark where a far sun can be clicked (${marked} of ${suns.length}, ${cells} cells of that ink)`, suns.length > 20 && marked > suns.length * 0.7 && cells <= suns.length);
     }
+    // The rings of a hand that pulls (POWERS) are where NATURAL has them.
+    {
+      const g = p.sky();
+      const SIMS = L.of('starfieldplus/sim.ts');
+      SIMS.goTo(g, 1, p.gv(), -1);
+      p.skip(700);
+      const { x, y, z } = g.systems[g.visit.system];
+      const cellsOf = (layer) => { g.sb.well = null; g.sb.touched = true; for (let k = 0; k < 10; k += 1) draw(layer); const bare = Uint32Array.from(p.pixels); g.sb.well = { x, y, z }; draw(layer); g.sb.well = null; const at = []; for (let i = 0; i < bare.length; i += 1) if (bare[i] !== p.pixels[i]) at.push(i); return at; };
+      const [seen, weighed] = ['natural', 'weight'].map(cellsOf);
+      claim(14, `the pulling hand's rings are in WEIGHT where NATURAL has them (${weighed.length} cells, all of them among NATURAL's ${seen.length})`, seen.length > 0 && weighed.length > 0 && weighed.every((i) => seen.includes(i)));
+    }
     // At the galaxy's great hole, whose light and streams keep colours of their own.
     p.act(O.TO_HEART ?? 'toheart');
     const g = p.sky();
@@ -496,6 +518,9 @@ const PLANTS = [
   { name: 'no wind in WEIGHT', part: 14, file: 'starfieldplus/sim.ts', from: ' hearAir(all, n);', to: ' void n;', scene: 'eye' },
   { name: 'nothing past the view\'s own sheet', part: 14, file: 'seeing/weigh-web.ts', from: '      const { base } = kept;', to: '      const base = null as Laid | null;' },
   { name: 'far suns not marked', part: 14, file: 'seeing/weigh.ts', from: 'n < farPick.n; n += 1) put', to: 'n < 0; n += 1) put', scene: 'galaxy' },
+  { name: 'the whole universe\'s map again and again in fast time', part: 14, file: 'seeing/weigh-web.ts', from: '!kept.baseLast && ', to: '' },
+  { name: 'marks through the galaxy\'s camera', part: 14, file: 'starfieldplus/sim.ts', from: '    state.camera = all.realCamera;', to: '', scene: 'galaxy' },
+  { name: 'the map\'s sides left thin', part: 14, file: 'cyclical/darksheet.ts', from: 'if (x > -1 && y > -1 && x < w && y < h) atSide(', to: 'if (x > w) atSide(' },
   { name: 'the map laid in one go', part: 14, file: 'seeing/weigh-web.ts', from: '} while (SLICE.now() - from < SLICE.ms);', to: '} while (true);' },
   { name: 'the map left behind by a hand', part: 14, file: 'seeing/weigh-web.ts', from: '(near(view.cx - shown.cx, W) * shown.s) / shown.of + gw / 2', to: 'gw / 2' },
   { name: 'snow hot', part: 12, file: 'seeing/looking.ts', from: 'white: 0.16, vellum', to: 'white: 0.9, vellum' },
