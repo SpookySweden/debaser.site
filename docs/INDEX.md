@@ -141,7 +141,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-tag-station.md` | TAG STATION (Luke, 2026-11-05) | 3277 |
 | `SPEC-themes-marmalade.md` | the orange and green themes (MARMALADE, OVERDRIVE, TIGERBREAD, CLEMENTINE) | 4920 |
 | `SPEC-windows.md` | Snapping, resizable windows (desktop) | 1654 |
-| `docs/design.md` | DEBASER_OS design guide | 7229 |
+| `docs/design.md` | DEBASER_OS design guide | 7478 |
 
 ## GAMES
 
@@ -161,11 +161,11 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8997 |
-| `docs/STATE.md` | State of the site (the one current picture) | 60209 |
+| `docs/STATE.md` | State of the site (the one current picture) | 60668 |
 | `docs/commands.md` | Commands | 5835 |
 | `docs/decisions.md` | Luke's standing decisions | 9772 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 19534 |
+| `docs/sessions.md` | How sessions are run | 19673 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
