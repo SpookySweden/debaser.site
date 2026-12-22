@@ -127,7 +127,7 @@ const LAYERS = {
 const FINE = [[D, 'const SN = warming ? STRIDE :', 'const SN = !warming ? 1 :']];
 LAYERS['sample grid'] = { plants: FINE };
 LAYERS['dither and sample grid'] = { plants: [...DITHERS, ...FINE] };
-const PATHS = [{ path: 'drag', away: 1.012, frames: 16, skip: 40 }, { path: 'drag', away: 1.05, frames: 16, skip: 40 }, { path: 'down', away: 1.006, frames: 180 }, { path: 'still', away: 1.05, frames: 16, skip: 40 }];
+const PATHS = [{ path: 'drag', away: 1.012, frames: 16, skip: 40 }, { path: 'drag', away: 1.05, frames: 16, skip: 40 }, { path: 'drag', away: 1.5, frames: 16, skip: 40, pace: 2 }, { path: 'drag', away: 2.2, frames: 16, skip: 40, pace: 2 }, { path: 'down', away: 1.006, frames: 180 }, { path: 'still', away: 1.05, frames: 16, skip: 40 }];
 const WORLDS = [['ice', 1], ['temperate', 0], ['desert', 0], ['airless', 0]];
 
 function child(task) {
