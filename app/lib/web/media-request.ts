@@ -12,7 +12,7 @@ import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './paging';
 import { askBrief } from './use-brief';
 import { readingPage } from './brief/reading-search';
 import { loadLiveNow, searchEverywhere, type LinkOutcome, type ProviderLine } from './everywhere-client';
-import { looksLikeLink } from './link-shape';
+import { holdsAddress, looksLikeLink } from './link-shape';
 import type { ListOrder } from './live-merge';
 import { getWebRepository } from './repository';
 import { searchText } from './search';
@@ -27,8 +27,12 @@ export type Filters = Pick<WebSearch, 'source' | 'type' | 'authors' | 'vibe' | '
  * What the list shows: the stream (no words; filtered when filters are set), one search (the saved stream and
  * every live source the filters allow, together; its words may be none when it names a creator), or one pasted link.
  */
-/** `picked`: a search the page chose because the stream had nothing to show (recommend.ts). The box stays empty. */
-export type Shown = { kind: 'stream'; filters: Filters } | { kind: 'search'; query: string; filters: Filters; picked?: boolean } | { kind: 'link'; link: string };
+/**
+ * `picked`: a search the page chose because the stream had nothing to show (recommend.ts). The box stays empty.
+ * `address`: the box held an address (link-shape.ts `holdsAddress`). `query` is only its words, where an address can't be told from any
+ * others, so it is said here and goes wherever the search does: WEB never sends those words out.
+ */
+export type Shown = { kind: 'stream'; filters: Filters } | { kind: 'search'; query: string; filters: Filters; picked?: boolean; address?: true } | { kind: 'link'; link: string };
 
 /** Who a search is still waiting on: the saved stream, or a live source. */
 export type Source = 'stream' | WebPlatform;
@@ -52,7 +56,7 @@ export function requestFor(box: string): Shown {
   const query = searchText(parsed.text);
   // A creator alone is a search too: every source is asked for their items.
   if (query === null && authorsOf(filters).length === 0) return { kind: 'stream', filters };
-  return { kind: 'search', query: query ?? '', filters };
+  return { kind: 'search', query: query ?? '', filters, ...(holdsAddress(parsed.text) ? { address: true as const } : {}) };
 }
 
 /** A search in the page's words: `"TRAINS"`, `FROM PRELINGER: "TRAINS"`, `FROM A OR B`. */
