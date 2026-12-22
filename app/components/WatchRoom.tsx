@@ -3247,7 +3247,7 @@ function ChatPanel({
 
   return (
     <div className={ROOM_SIDE_BODY}>
-      <ol ref={listRef} onScroll={noteFoot} onLoadCapture={keepFoot} className="max-h-72 min-h-24 overflow-y-auto text-prose text-ink sm:max-h-none sm:min-h-0 sm:flex-1" aria-label="Chat" aria-live="polite">
+      <ol ref={listRef} data-chat-in-sight={inSight ? 'yes' : 'no'} onScroll={noteFoot} onLoadCapture={keepFoot} className="max-h-72 min-h-24 overflow-y-auto text-prose text-ink sm:max-h-none sm:min-h-0 sm:flex-1" aria-label="Chat" aria-live="polite">
         {count === 0 ? <li className="text-label text-ink-quiet">NOTHING SAID YET.</li> : null}
         {lines.map((line) =>
           line.message !== null ? (

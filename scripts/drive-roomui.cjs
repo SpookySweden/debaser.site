@@ -1213,11 +1213,13 @@ async function queueLink(page, url) {
       });
       await claim('the page in the background (a tab behind another): lines that come are not read; folding the chat then counts them', async () => {
         await hidePage(true);
+        await page.waitForFunction((room) => document.querySelector(`${room} [data-chat-in-sight]`)?.getAttribute('data-chat-in-sight') === 'no', ROOM, { timeout: 5000 });
         await say(['HIDDEN ONE', 'HIDDEN TWO']);
         await inList('HIDDEN TWO');
         await sleep(1000);
         const held = await marks();
-        assert.ok(held.seen !== null && held.seen < held.newest, `seen ${held.seen} is behind the newest line ${held.newest}`);
+        const sight = await page.evaluate(() => [document.visibilityState, document.querySelector('[data-chat-in-sight]')?.getAttribute('data-chat-in-sight')]);
+        assert.ok(held.seen !== null && held.seen < held.newest, `seen ${held.seen} is behind the newest line ${held.newest} (page ${sight[0]}, chat in sight: ${sight[1]})`);
         await foldChat(true);
         assert.equal(await chatWords(), '[ CHAT 2 ]', 'the two lines nobody saw are counted');
         await hidePage(false);
@@ -1230,10 +1232,12 @@ async function queueLink(page, url) {
       await claim('the room window folded away ([ _ ]) with the chat open: lines are not read until the window is shown again', async () => {
         await page.locator(`${ROOM} [data-window-key="fold"]`).click({ timeout: 5000 });
         await page.waitForSelector(`${ROOM}[data-minimized="true"]`, { state: 'attached', timeout: 5000 });
+        await page.waitForFunction((room) => document.querySelector(`${room} [data-chat-in-sight]`)?.getAttribute('data-chat-in-sight') === 'no', ROOM, { timeout: 5000 });
         await say(['WINDOW ONE']);
         await sleep(1200);
         const held = await marks();
-        assert.ok(held.seen !== null && held.seen < held.newest, `seen ${held.seen} is behind the newest line ${held.newest}`);
+        const sight = await page.evaluate(() => [document.visibilityState, document.querySelector('[data-chat-in-sight]')?.getAttribute('data-chat-in-sight')]);
+        assert.ok(held.seen !== null && held.seen < held.newest, `seen ${held.seen} is behind the newest line ${held.newest} (page ${sight[0]}, chat in sight: ${sight[1]})`);
         await page.locator('[data-room-shelf-key] button').click();
         await page.waitForFunction((room) => document.querySelector(room).getAttribute('data-minimized') === null, ROOM, { timeout: 5000 });
         await caughtUp();
