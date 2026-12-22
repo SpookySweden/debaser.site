@@ -207,6 +207,7 @@ const readCards = (page, list) =>
     dots: row.querySelector('[data-card-dots]') !== null,
     title: row.querySelector('[data-card-title]')?.textContent ?? '',
     why: row.querySelector('p[data-why]')?.textContent.trim() ?? '',
+    whyTall: Math.round(row.querySelector('p[data-why]')?.getBoundingClientRect().height ?? 0),
     whyShown: (row.querySelector('p[data-why]')?.getBoundingClientRect().height ?? 0) > 10,
     height: Math.round(row.getBoundingClientRect().height),
     left: Math.round(row.getBoundingClientRect().left),
@@ -238,6 +239,8 @@ const PARTS = {
         assert.ok(more.length > 4 && more.length <= 8, `${more.length}`);
         assert.ok(more.every((one) => one.card));
         assert.ok(Math.max(...more.map((one) => one.height)) - Math.min(...more.map((one) => one.height)) <= 1, JSON.stringify(more.map((one) => one.height)));
+        // A short reason keeps the room of a long one, so this holds whatever the reasons are.
+        assert.equal(new Set(more.map((one) => one.whyTall)).size, 1, JSON.stringify(more.map((one) => one.whyTall)));
       });
     }
     await step('lanes: SONGS is still a list of rows', async () => {
