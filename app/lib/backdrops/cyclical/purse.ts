@@ -78,7 +78,8 @@ export function purseOf(book: Book, fate: Fate, kind: Kind): PurseOf {
     return low;
   };
   const part = made > 0 ? (turned(book.until / STEPS) * (1 - PURSE.heart)) / made : 0;
-  const at = (f: number, out: Purse = newPurse()): Purse => {
+  const at = (when: number, out: Purse = newPurse()): Purse => {
+    const f = clamp(when); // (An odd moment is the start, as in `fate.ts`.)
     const drawn = turned(f);
     // (No more has lit than is drawn together, though the first suns come all at once.)
     const lit = Math.min(drawn * (1 - PURSE.heart), litBy(f * STEPS) * part);
@@ -105,7 +106,8 @@ export function purseOf(book: Book, fate: Fate, kind: Kind): PurseOf {
   return {
     at,
     seen: (f) => { at(f, p); return p.gas + p.ash; },
-    dusty: (f) => {
+    dusty: (when) => {
+      const f = clamp(when);
       at(f, p);
       if (!(p.ash > 0)) return 0;
       let dust = 0;
@@ -144,7 +146,7 @@ function bubblesOf(book: Book, suns: readonly BookSun[]): Bubble[] {
     if (line.what === 'BLAST') out.push({ x: s.x, z: s.z, wide: SPENT.blast, deep: SPENT.deep, from: line.at, opens: SPENT.bursts });
     if (line.what !== 'BORN') continue;
     const crowd = line.crowd ?? 0;
-    const deep = SPENT.deep * smooth((crowd - RULE.thick) / RULE.thick + 0.5);
+    const deep = SPENT.deep * smooth((crowd - RULE.thick) / (RULE.thick / 4));
     if (crowd >= RULE.thick) out.push({ x: s.x, z: s.z, wide: SPENT.small + (SPENT.more * crowd) / 1000, deep, from: line.at, opens: RULE.delay });
   }
   return out;
@@ -219,6 +221,11 @@ export function spentOf(book: Book, suns: readonly BookSun[], purse: PurseOf, yo
     const known = kept.get(s);
     if (known !== undefined) return known;
     const share = purse.seen(s / STEPS);
+    // (Taken by a hole: as hard as in the step before, so that it doesn't run dry on the way there. That it is gone, `at` says.)
+    if (share <= 0 && s > 0) {
+      kept.set(s, hardAt(s - 1));
+      return hardAt(s - 1);
+    }
     let hard = 0;
     if (share < 1 && whole > 0) {
       const by = places.map((p) => usedOf(p.x, p.z, s));
@@ -240,7 +247,7 @@ export function spentOf(book: Book, suns: readonly BookSun[], purse: PurseOf, yo
     const s = clamp(f) * STEPS;
     const step = Math.min(STEPS - 1, Math.floor(s));
     const hard = hardAt(step) + (hardAt(step + 1) - hardAt(step)) * (s - step);
-    const left = Math.exp(-hard * usedOf(x, z, s)) * blownOf(x, z, s);
+    const left = purse.seen(s / STEPS) > 0 ? Math.exp(-hard * usedOf(x, z, s)) * blownOf(x, z, s) : 0;
     out.gas = left;
     out.dust = left * purse.dusty(f);
     return out;

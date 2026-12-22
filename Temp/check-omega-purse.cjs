@@ -2,7 +2,7 @@
  * GAS IS SPENT (app/lib/backdrops/cyclical/purse.ts), held on ten real galaxies of cycle 420 (five spirals, two giants, three dwarfs: `Temp/GAS/kit.cjs`):
  *   1. a galaxy's purse is the whole, no more and no less, at every step of the cycle, and nothing in it is ever under nought;
  *   2. it keeps to the red glow's curve: no more has lit than was drawn together, what the meters say is left to burn is there to burn, and what has burnt
- *      out is never more than they say has burnt; and the web's own ENTROPY and POTENTIAL are the whole at every minute;
+ *      out is never more than they say has burnt; and the web's own POTENTIAL of a galaxy with the same fate is there in its purse;
  *   3. every death gives back: its part of SUNS goes into an ember, ash and what is thrown clear, all of it; with no deaths there is no ash and no dust anywhere;
  *   4. dust comes with the first deaths, and over a minute, not at once;
  *   5. the map holds the gas the purse says, bubbles and all; and where the most suns were made the least is left;
@@ -28,7 +28,10 @@ const PLANTS = {
   'bubbles-that-eat': [6, PURSE, 'deep * (1 - q2) * Math.exp(-q2)', 'deep * Math.exp(-q2 / 3)'],
   'no-bubbles': [6, PURSE, 'for (const b of bubblesNear(x, z)) {', 'for (const b of bubblesNear(x, z).slice(0, 0)) {'],
   'never-filled': [6, PURSE, 'if (age <= 0 || age >= b.opens + SPENT.fills) continue;', 'if (age <= 0) continue;', ' * (1 - smooth((age - b.opens) / SPENT.fills))', ''],
+  'by-a-hair': [6, PURSE, 'smooth((crowd - RULE.thick) / (RULE.thick / 4))', 'smooth((crowd - RULE.thick) / RULE.thick + 0.5)'],
   'open-at-once': [7, PURSE, 'const open = Math.sqrt(Math.min(1, age / b.opens));', 'const open = 1;'],
+  'dry-before-it-is-taken': [5, PURSE, 'if (share <= 0 && s > 0) {', 'if (share < 0) {'],
+  'odd-moments': [8, PURSE, 'const f = clamp(when); // (An odd', 'const f = when; // (An odd'],
   'taken-and-still-there': [8, PURSE, 'if (f >= fate.swallow) {', 'if (f > fate.swallow + 0.01) {'],
   'lit-that-never-lights': [8, PURSE, 'fate.ignite) / tau) : 0);', 'fate.ignite) / tau) : 1);'],
 };
@@ -62,7 +65,7 @@ claim('a purse is the whole at every step, and nothing in it is under nought', (
     for (const k of KEYS) assert.ok(p[k] >= -1e-12, `1: ${name(g)}, minute ${(s / 20).toFixed(2)}: ${k} is ${p[k]}`);
   }
 });
-claim('it keeps to the red glow\'s curve, and ENTROPY and POTENTIAL are the whole', () => {
+claim('it keeps to the red glow\'s curve, and what the web says a galaxy has left is in its purse', () => {
   for (const g of galaxies) for (let s = Math.ceil(g.fate.ignite * STEPS); s < Math.min(1, g.fate.swallow) * STEPS; s += 1) {
     const f = s / STEPS;
     const x = (Math.min(f, K.at('cyclical/cycle').STILL_FROM) - g.fate.ignite) / g.fate.tau;
@@ -72,9 +75,16 @@ claim('it keeps to the red glow\'s curve, and ENTROPY and POTENTIAL are the whol
     assert.ok(p.gas + p.suns >= left - 0.005, `2: ${name(g)}, minute ${(s / 20).toFixed(2)}: ${(left * 100).toFixed(1)}% is left to burn, and only ${((p.gas + p.suns) * 100).toFixed(1)}% is there to burn it`);
     assert.ok(p.embers + p.ash + p.lost <= 1 - left + 0.005, `2: ${name(g)}, minute ${(s / 20).toFixed(2)}: ${((p.embers + p.ash + p.lost) * 100).toFixed(1)}% is burnt out, of ${((1 - left) * 100).toFixed(1)}% burnt`);
   }
-  for (let m = 0; m <= 60; m += 1) {
-    const st = R.stateAt(K.cycle, m / 60);
-    assert.ok(Math.abs(st.entropy + st.potentialLeft - 1) < 1e-9, `2: minute ${m}: ENTROPY ${st.entropy} and POTENTIAL ${st.potentialLeft} are not the whole`);
+  // (Four of the web's own dots, each as a galaxy of its fate: what the rails, whence ENTROPY and POTENTIAL, say it has left.)
+  const dots = [...K.cycle.ignite.keys()].filter((i) => K.cycle.ignite[i] < 0.4 && K.cycle.swallow[i] > K.cycle.ignite[i] + 0.2).filter((i, n, all) => n % Math.ceil(all.length / 4) === 0);
+  assert.ok(dots.length >= 3, '2: dots to ask');
+  for (const i of dots) {
+    const g = K.galaxyOf(PATCHES[0], { fate: { ignite: K.cycle.ignite[i], tau: K.cycle.tau[i], swallow: K.cycle.swallow[i] } });
+    for (let m = Math.ceil(g.fate.ignite * 60); m < Math.min(60, g.fate.swallow * 60 - 3); m += 1) {
+      const says = R.stateAt(K.cycle, m / 60).potential[i];
+      const p = g.purse.at(m / 60);
+      assert.ok(p.gas + p.suns >= says - 0.01 && p.embers + p.ash + p.lost <= 1 - says + 0.01, `2: dot ${i}, minute ${m}: the web says ${(says * 100).toFixed(1)}% is left, its purse has ${((p.gas + p.suns) * 100).toFixed(1)}% that can burn and ${((p.embers + p.ash + p.lost) * 100).toFixed(1)}% burnt out`);
+    }
   }
 });
 claim('every death gives back all of its part; with no deaths, no ash and no dust anywhere', () => {
@@ -114,6 +124,16 @@ claim('dust comes with the first deaths, over a minute', () => {
 });
 claim('a crowd blows a hole, its rim is thicker than it was, and it fills again', () => {
   // (In a galaxy they stand too thick to judge one: here twelve suns far apart, in gas alike everywhere, as thick as `gas`; the bubbles' part alone.)
+  {
+    const deep = (gas) => {
+      const suns = [{ x: 0, y: 0, z: 0, mass: 0.7, heat: 0.4 }];
+      const fate = { ignite: 0.3, tau: 0.05, swallow: Infinity };
+      const book = B.bookOf({ seed: 5, suns, gas: () => gas, from: fate.ignite, tau: fate.tau, until: 0.85, lives: 'true' });
+      const spent = G.spentOf(book, suns, G.purseOf(book, fate, 'spiral'), { radius: 3200, at: (x, y, z, o = {}) => Object.assign(o, { stars: 0, gas, dust: 0, young: 0, arm: 0 }) });
+      return 1 - spent.blown(0, 0, (book.lines[0].at + B.RULE.delay) / STEPS);
+    };
+    for (let c = 110; c < 160; c += 1) assert.ok(deep((c + 1) / 1000) - deep(c / 1000) < 0.08, `6: a crowd of ${c} makes a hole ${deep(c / 1000).toFixed(2)} deep, one of ${c + 1} one ${deep((c + 1) / 1000).toFixed(2)} deep`);
+  }
   for (const gas of [0.15, 0.3, 0.6]) {
     const suns = Array.from({ length: 12 }, (_, k) => ({ x: ((k % 4) - 1.5) * 1500, y: 0, z: (Math.floor(k / 4) - 1) * 1500, mass: 0.7 + k * 0.01, heat: 0.4 }));
     const young = { radius: 3200, at: (x, y, z, o = {}) => Object.assign(o, { stars: 0, gas: Math.hypot(x, z) < 3600 ? gas : 0, dust: 0, young: 0, arm: 0 }) };
@@ -155,6 +175,12 @@ claim('the map holds what the purse says, and the least is left where the most s
       const said = g.purse.seen(f);
       assert.ok(Math.abs(now - said) < 0.035, `5: ${name(g)}, ${m} minutes on: the map holds ${(now * 100).toFixed(1)}% of its gas, the purse says ${(said * 100).toFixed(1)}%`);
     }
+    // (And to the very moment a hole takes it: the last step is asked near its end.)
+    if (g.fate.swallow < 1) for (const before of [0.9, 0.3, 0.02]) {
+      const f = g.fate.swallow - before / STEPS;
+      const now = all.reduce((n, p) => n + g.spent.cold(p.x, 0, p.z, f), 0) / whole;
+      assert.ok(Math.abs(now - g.purse.seen(f)) < 0.035 && now > 0.5 * g.purse.seen(f), `5: ${name(g)}, ${before} of a step before it is taken: the map holds ${(now * 100).toFixed(1)}% of its gas, the purse says ${(g.purse.seen(f) * 100).toFixed(1)}%`);
+    }
     const f = g.fate.ignite + 5 / 60;
     const crowded = all.map((p) => ({ ...p, n: g.suns.filter((s, k) => g.book.born[k] >= 0 && g.book.born[k] < f * STEPS && Math.hypot(s.x - p.x, s.z - p.z) < G.SPENT.reach).length, left: g.spent.at(p.x, p.z, f).gas })).sort((a, b) => a.n - b.n);
     const of = (list) => list.reduce((n, p) => n + p.left, 0) / list.length;
@@ -190,6 +216,8 @@ claim('the same backwards; all gas before its first light; none to see once it i
       assert.ok(g.purse.seen(g.fate.swallow) === 0 && g.spent.cold(x, 0, z, g.fate.swallow) < 1e-9 && Math.abs(p.heart + p.lost - 1) < 1e-12, `8: ${name(g)}: once taken there is gas to see (${g.purse.seen(g.fate.swallow)})`);
     }
   }
+  // Odd moments: the start, and the end.
+  for (const g of galaxies) for (const [odd, as] of [[NaN, 0], [-1, 0], [Infinity, 1], [2, 1]]) assert.deepEqual([g.purse.at(odd), g.purse.dusty(odd), g.spent.at(100, 700, odd)], [g.purse.at(as), g.purse.dusty(as), g.spent.at(100, 700, as)], `8: ${name(g)}: the moment ${odd} is read as ${as}`);
   const dark = K.galaxyOf(PATCHES[1], { fate: { ignite: Infinity, swallow: Infinity } });
   for (const f of [0, 0.3, 0.84]) assert.ok(dark.purse.seen(f) === 1 && dark.purse.dusty(f) === 0 && dark.spent.at(100, 700, f).gas === 1, `8: one that never lights stays gas (minute ${f * 60})`);
 });
