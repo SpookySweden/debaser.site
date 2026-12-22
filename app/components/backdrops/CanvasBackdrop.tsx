@@ -439,7 +439,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     let hand: PointerNow | null = null;
     /**
      * The hover label: any move clears it and drops the question out; once the hand has rested half a second on the bare
-     * background (not held), the background is asked once what is under it.
+     * background (not held), the background is asked what is under it, and again each second while it rests there.
      */
     const probeAt = (at: PointerNow | null, time: number) => {
       const now = rest.see(at === null || held ? null : at, time);
@@ -449,7 +449,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         rest.later();
         return;
       }
-      if (!onBare(document.elementFromPoint(at.x, at.y))) return;
+      // (A window come over the pointer while it rested: the label goes.)
+      if (!onBare(document.elementFromPoint(at.x, at.y))) return setProbe(null);
       if (thread !== null) {
         probeOut = true;
         tell({ type: 'probe', x: at.x / cell, y: at.y / cell, id: rest.asking });

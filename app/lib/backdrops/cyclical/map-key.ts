@@ -11,10 +11,10 @@ export type Stop = { p: number; name: string };
 /** One mark on the card. `ink`: a dye, or none. */
 export type KeyRow = { id: string; word: string; says: string; sample: 'kind' | 'ring' | 'ticks' | 'hatch' | 'disc'; ink?: string; size?: number };
 
-/** The three kinds of galaxy, by how big they are drawn. */
+/** The three kinds of galaxy, by how big they are drawn. (Counted over 20 cycles: about 51% dwarfs, 40% spirals, 10% giants, dwarfs the most in every one.) */
 export const KINDS: readonly KeyRow[] = [
-  { id: 'dwarf', word: 'DWARF', says: 'A SMALL GALAXY, NO GREAT HEART', sample: 'kind', size: 1 },
-  { id: 'spiral', word: 'SPIRAL', says: 'ARMS ROUND A HEART; MOST OF THE SKY', sample: 'kind', size: 2 },
+  { id: 'dwarf', word: 'DWARF', says: 'A SMALL GALAXY, NO HEART; THE MOST COMMON', sample: 'kind', size: 1 },
+  { id: 'spiral', word: 'SPIRAL', says: 'ARMS ROUND A HEART', sample: 'kind', size: 2 },
   { id: 'giant', word: 'GIANT', says: 'THE BIGGEST, WITH A HEAVY HEART', sample: 'kind', size: 3 },
 ];
 

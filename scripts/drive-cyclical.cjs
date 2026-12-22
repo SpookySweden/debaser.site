@@ -347,7 +347,7 @@ async function browserDrive(base) {
           return el === null || el === undefined ? null : { at: Number(mark?.getAttribute('data-ruler-at')), band: el.getAttribute('data-ruler-band'), right: box.right, width: window.innerWidth, names: el.querySelectorAll('.cyclical-ruler-name').length };
         });
       const rulers = [];
-      const STAGE_LINE = /^THIS GALAXY · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED)( · [0-9.,]+ (BILLION |MILLION )?YEARS IN)?$/;
+      const STAGE_LINE = /^THIS GALAXY · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED)( · [0-9.,]+ (BILLION |MILLION )?YEARS IN(, AS YOU FOUND IT)?)?$/;
       const galaxyLines = [];
       // The pictures (--shots): every window put away by the site's own rule for SANDBOX (html[data-sandbox]: the windows, the
       // dock's row and the corner label), so the sky fills the frame; then back as it was. A visit glides to the middle of the
