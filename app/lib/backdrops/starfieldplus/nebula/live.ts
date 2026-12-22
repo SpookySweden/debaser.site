@@ -23,7 +23,7 @@ import { createHelper, nebulaThread, type Block, type Helper } from './helper';
 import { BALL, lay, outside, putSheet, TILE_REACH, turnInto, within, type From, type Frame, type Tile } from './kept';
 import type { Making } from './makers';
 
-/** THE SWITCH: star-birth, dark and blue clouds in place of the galaxy's old coloured gas. */
+/** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. */
 export const NEBULAE = { on: true };
 
 /** A cloud that stands somewhere: what it is made of, where, how big, and how old. */

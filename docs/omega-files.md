@@ -31,7 +31,7 @@ on its first line, and hands on what later stages need in its last line (`return
 
 ## The clouds (NEBULAE, 2026-12-22)
 
-A galaxy's star-birth, dark and blue clouds are made and looked at on a helper thread; the page only looks up kept pictures. One switch: `NEBULAE.on`
+A galaxy's star-birth and dark clouds are made and looked at on a helper thread; the page only looks up kept pictures. One switch: `NEBULAE.on`
 in `nebula/live.ts` (off, or with no helper thread: the old clouds of `nebulae.ts`, which still draws the dead suns' shells and the near wisps).
 
 | File | What it does |

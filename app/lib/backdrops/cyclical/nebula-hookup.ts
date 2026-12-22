@@ -1,5 +1,5 @@
 /**
- * NEBULAE, joined to a galaxy: which star-birth, dark and blue clouds stand in it now (`nebula-deal.ts`), as `starfieldplus/nebula/live.ts` draws
+ * NEBULAE, joined to a galaxy: which star-birth and dark clouds stand in it now (`nebula-deal.ts`), as `starfieldplus/nebula/live.ts` draws
  * them. The helper thread works out once which it will ever have; from then on only which stand, and how old each is, is read from the
  * universe's clock: the same for everyone. (Dying suns' shells and blasts are not here yet: no sun goes out on the screen.)
  */
@@ -14,8 +14,8 @@ import { standInLives } from './sun-lives';
 
 /** HOME's own life in the cycle, as every other galaxy has its (`fate.ts`): it ages like the rest. */
 const HOME_LIFE = { from: 0.25, lasts: 0.42 };
-/** The kinds that are on. */
-const ON: readonly string[] = ['birth', 'dark', 'reflection'];
+/** The kinds that are on. (`reflection`, the blue ones, works too, and waits: the sun that makes one always stands in it, and from there it is an even grey haze.) */
+const ON: readonly string[] = ['birth', 'dark'];
 /** How far on in the cycle before it is asked again which clouds stand (a cloud's age goes on every picture). */
 const ASK_AGAIN = 0.0004;
 
@@ -28,10 +28,12 @@ type Joined = { fate: string; f: number };
 const JOINED = new WeakMap<StarState, Joined>();
 
 /**
- * Hands `sky` its clouds, at `f` of the cycle. `life`: when the galaxy's first suns light and how long it makes suns (shares of the
+ * Hands `sky` its clouds, at `hour` (a share) of the cycle. `life`: when the galaxy's first suns light and how long it makes suns (shares of the
  * cycle; null: HOME's, or one with no life of its own yet).
  */
-export function joinNebulae(sky: StarState, f: number, home: boolean, life: { ignite: number; tau: number } | null): void {
+export function joinNebulae(sky: StarState, hour: number, home: boolean, life: { ignite: number; tau: number } | null): void {
+  // (Past the end of its cycle a galaxy's hour is given as endless.)
+  const f = Math.max(0, Math.min(1, hour));
   const { from, lasts } = home || life === null ? HOME_LIFE : { from: life.ignite, lasts: life.tau };
   const fate = `${from}/${lasts}`;
   const known = JOINED.get(sky);
