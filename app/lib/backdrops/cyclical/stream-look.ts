@@ -220,6 +220,7 @@ export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: Un
     if (!(left > 0) || left > LEAD * (STAGE_S.lean / STAGE_S.lead)) continue;
     const k = cycle.owner[i];
     if (!(rails.holeMass[k] > 0)) continue;
+    if (cycle.edged[i] === 1) continue; // FILM ONLY: what the edge takes leaves no stream.
     if (skip !== undefined && skip(i)) continue;
     if (!showsHole(k) && !showsGalaxy(i)) continue;
     (list ??= []).push({ i, k, left });

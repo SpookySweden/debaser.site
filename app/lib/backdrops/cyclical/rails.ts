@@ -2,6 +2,7 @@ import { seeded } from '../starfieldplus/universe';
 import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
+import { apart, byClock, drawnIn, edgeDate, heaviestOf, reachOf } from './drawing-in';
 
 /**
  * CYCLICAL OMEGA's universe "on rails" (SPEC-starfield-2.md, push 1; Luke, 2026-12-05: "treating it as a continuous but
@@ -245,6 +246,9 @@ export type Cycle = {
   /** The same for the goo, used only when the goo is swallowed. */
   gooOwner: Int16Array;
   gooSwallow: Float32Array;
+  /** FILM ONLY: 1 where the edge took it, not its hole: it just goes, with no fall and no stream. */
+  edged: Uint8Array;
+  gooEdged: Uint8Array;
   /** Each hole's swallowing times, sorted, and the mass each dot adds. */
   takes: Float32Array[];
   unit: number;
@@ -675,14 +679,20 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const when = (owner: number, distance: number, from: number, r: number): number => {
     const start = Math.max(from, holes[owner].fall + FALL);
     const s = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), 0.6) * (0.75 + 0.25 * r));
-    return start + (LAST_SWALLOW - start) * s;
+    return distance >= reach ? Infinity : byClock(start, s);
   };
+  // FILM ONLY (claude/drawing-in-film, never shipped): THE DRAWING IN's dates, wired in the crudest way.
+  const reach = reachOf(holeCount);
+  PUSHES.set(ripples, push);
+  const heaviest = heaviestOf({ u, n, ripples, holes, constants, hx, hy } as Cycle & HolePlaces);
+  const edgeAtPlace = (px: number, py: number): number => (heaviest < 0 ? Infinity : edgeDate(apart(wrapX(px), wrapY(py), endX[heaviest], endY[heaviest])));
 
   const fates = seeded(hash(CYCLICAL_SEED, 5, u, n));
   const ignite = new Float32Array(matter.n);
   const tau = new Float32Array(matter.n);
   const owner = new Int16Array(matter.n);
   const swallow = new Float32Array(matter.n);
+  const edged = new Uint8Array(matter.n);
   const endGrowth = growthAt(STILL_FROM - LAG);
   for (let i = 0; i < matter.n; i += 1) {
     const r = fates();
@@ -704,11 +714,15 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     webAt(matter, i, endGrowth);
     pick(atX, atY);
     owner[i] = picked;
-    swallow[i] = when(picked, pickedDistance, 0, fates());
+    const edge = edgeAtPlace(atX, atY);
+    const own = when(picked, pickedDistance, 0, fates());
+    swallow[i] = Math.min(own, edge);
+    edged[i] = edge < own ? 1 : 0;
   }
 
   const gooOwner = new Int16Array(gooAtPointB === 'swallowed' ? goo.n : 0);
   const gooSwallow = new Float32Array(gooAtPointB === 'swallowed' ? goo.n : 0);
+  const gooEdged = new Uint8Array(gooSwallow.length);
   if (gooAtPointB === 'swallowed') {
     // The goo's hole is read from a coarse map of which hole pulls hardest at each cell's middle (the goo is drawn as
     // density, so a dot right on a border going to the other hole shows nothing), then its distance is measured exactly.
@@ -727,7 +741,10 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
       const r = Math.min(OWN_H - 1, Math.floor((wrapY(atY) / H) * OWN_H));
       const h = map[r * OWN_W + c];
       gooOwner[i] = h;
-      gooSwallow[i] = when(h, distanceTo(h, atX, atY), 0.6, fates());
+      const edge = edgeAtPlace(atX, atY);
+      const own = when(h, distanceTo(h, atX, atY), 0.6, fates());
+      gooSwallow[i] = Math.min(own, edge);
+      gooEdged[i] = edge < own ? 1 : 0;
     }
   }
 
@@ -761,6 +778,8 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     swallow,
     gooOwner,
     gooSwallow,
+    edged,
+    gooEdged,
     takes,
     unit: (2 * holes.length) / matter.n,
     frictionMost: 1,
@@ -918,7 +937,7 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
         inside = 1;
         x = state.holeX[h];
         y = state.holeY[h];
-      } else if (left < FALL) {
+      } else if (left < FALL && cycle.gooEdged[i] === 0) {
         fallInto(x, y, state.holeX[h], state.holeY[h], left);
         x = atX;
         y = atY;
@@ -962,7 +981,7 @@ function place(cycle: Cycle & HolePlaces, state: RailState, t: number, part = 0,
     state.potential[i] = p;
     state.friction[i] = rate;
     state.matterIn[i] = 0;
-    if (left < FALL) {
+    if (left < FALL && cycle.edged[i] === 0) {
       fallInto(x, y, state.holeX[h], state.holeY[h], left);
       x = atX;
       y = atY;
@@ -1132,7 +1151,10 @@ export function patchRailsOf(cycle: Cycle & HolePlaces): PatchRails {
     s.swallow[i] = start + (LAST_SWALLOW - start) * share;
   }
   PATCH_RAILS.set(cycle.ripples, s);
-  return s;
+  // FILM ONLY: the law reads the rails' own dates (kept a line above), then its own take their place.
+  const drawn = { ...s, swallow: drawnIn(cycle).date };
+  PATCH_RAILS.set(cycle.ripples, drawn);
+  return drawn;
 }
 
 /** Every patch at a moment: where it stands, whether its hole has it, and where each hole is and how heavy (from patches only). */
