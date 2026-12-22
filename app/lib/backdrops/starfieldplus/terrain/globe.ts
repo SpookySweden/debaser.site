@@ -31,7 +31,7 @@ import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
 import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
-import { GLOWS, TONES, huedPaletteOf } from './palette';
+import { GLOWS, SOFT_AT, TONES, huedPaletteOf, softNear } from './palette';
 import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
 import { STANDS } from './shattered';
@@ -49,6 +49,8 @@ type Seen = {
   tiles: WorldTiles;
   /** Its palette and air, and what they were made from (remade when the theme or its colours change). */
   pal: Uint32Array;
+  /** SOFT SNOW (palette.ts): the tones at SOFT_AT from orbit, from near the ground, and how much of the near ones `pal` has now. */
+  soft: { far: Uint32Array; near: Uint32Array; at: number };
   nightPal: Uint32Array;
   /** T7 LOOK: the ground by starlight, STARS tones a biome (the first the plain night ground). */
   starPal: Uint32Array;
@@ -392,7 +394,10 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
-  const pal = huedPaletteOf(w, v.palette, { world: v.colour, sun: v.sun });
+  const inks = { world: v.colour, sun: v.sun };
+  const pal = huedPaletteOf(w, v.palette, inks);
+  const palNear = huedPaletteOf(w, v.palette, inks, true);
+  const soft = { far: Uint32Array.from(SOFT_AT, (k) => pal[k]), near: Uint32Array.from(SOFT_AT, (k) => palNear[k]), at: 0 };
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES * 2);
   for (let b = 0; b < BIOMES * 2; b += 1) nightPal[b] = GLOWS.has(b % BIOMES) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
@@ -413,16 +418,26 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   if (seen === undefined) {
     const ready = ts.made?.get(w.key);
     ts.made?.delete(w.key);
-    seen = { tiles: ready ?? makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, nightPal, starPal, air, made, detail: new Float32Array(DETAIL_W * DETAIL_H).fill(0.5), detailed: 0 };
+    seen = { tiles: ready ?? makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, soft, nightPal, starPal, air, made, detail: new Float32Array(DETAIL_W * DETAIL_H).fill(0.5), detailed: 0 };
     ts.seen.set(w.key, seen);
   } else {
     seen.pal = pal;
+    seen.soft = soft;
     seen.nightPal = nightPal;
     seen.starPal = starPal;
     seen.air = air;
     seen.made = made;
   }
   return seen;
+}
+
+/** SOFT SNOW: the snow's tones for a camera `high` radii over the ground, written into the world's palette. */
+function softenSnow(seen: Seen, high: number): void {
+  const { pal, soft } = seen;
+  const at = softNear(high);
+  if (at === soft.at) return;
+  soft.at = at;
+  for (let n = 0; n < SOFT_AT.length; n += 1) pal[SOFT_AT[n]] = at <= 0 ? soft.far[n] : at >= 1 ? soft.near[n] : mix(soft.far[n], soft.near[n], at);
 }
 
 /** The facing frame -> the planet's frame (row-major 3 x 3), for this frame. */
@@ -1087,6 +1102,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // tied to the ground, M to the planet's turn.
   const cam = v.camera;
   const viaCam = cam !== undefined;
+  softenSnow(seen, (cam === undefined ? v.away : Math.hypot(cam.px, cam.py, cam.pz)) - 1);
   if (cam !== undefined) {
     toFacing(cam.px, cam.py, cam.pz, CE, 0);
     toFacing(cam.rx, cam.ry, cam.rz, CE, 3);
