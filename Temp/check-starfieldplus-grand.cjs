@@ -13,6 +13,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const ON_SERVER = require('node:os').hostname().toUpperCase() === 'SERVER'; // no speed verdict on SERVER (Luke, 2026-12-22)
 
 const given = path.resolve(process.argv[2] ?? path.join(__dirname, 'starfieldplus-grand-out'));
 const OUT = fs.existsSync(path.join(given, 'backdrops', 'starfieldplus', 'sim.js')) ? path.join(given, 'backdrops') : given;
@@ -858,7 +859,7 @@ const ahead = (far) => {
   }
   console.log(`  a frame, rolling in: ${times.map((t) => t.toFixed(1)).join(' / ')} ms`);
   G.CARE.on = false;
-  ok(process.env.GRAND_TIMING === '0' || Math.max(...times) < 17, `SPEED: a frame under 17 ms all the way in (${times.map((t) => t.toFixed(1))})`);
+  ok(ON_SERVER || process.env.GRAND_TIMING === '0' || Math.max(...times) < 17, `SPEED${ON_SERVER ? ' NOT HELD (never measured on SERVER)' : ''}: a frame under 17 ms all the way in (${times.map((t) => t.toFixed(1))})`);
 }
 
 /* ---- 8. THE WHEEL AT THE HEART (Luke, 2026-12-11, of a seat's giant: "when zooming near black holes, in a single zoom it

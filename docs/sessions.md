@@ -232,8 +232,8 @@ typecheck, lint, tokens and a full build, 19 of 19 jobs green in 508 s; three br
   the `--shards`. A name in both lists, or a name that has left the repo, stops the call. A check that asks the database
   keeps only those claims: what it reads from files or a mock store goes in a second file (`check-<name>-code.cjs`) that
   counts its claims with `Temp/claims.cjs` and fails at none.
-- **What stays home, through heavy-step:** the database, the live site, `.env`, SERVER's own programs, speed verdicts, the
-  graphics card. Nothing else waits in the home queue.
+- **What stays home, through heavy-step:** the database, the live site, `.env`, SERVER's own programs, speed tests (never
+  on SERVER: below), the graphics card. Nothing else waits in the home queue.
 - 20 jobs is the account's limit: a lane asks for 6 shards, not 15, and only the train runs everything.
 
 **What waiting costs (measured on the week of 2026-12-18, main account).** Waiting itself is free. Coming back is not:
@@ -263,6 +263,53 @@ each brief says: push your branch within 20 minutes and after every step, prove 
 (`npm ci`, then the checks by name), never push `main`. The coordinator looks at the branch once, at 30 minutes: nothing
 there means it is stopped and given to someone else.
 
+## Speed tests: never on SERVER (Luke, 2026-12-22: "tbh im pretty sure the laptop can also do speedtests, we should keep them off the server entirely")
+There are two kinds of speed question, and each has its machines:
+
+| The question | Ask it | Where it runs |
+|---|---|---|
+| **Old against new** ("did my change make it slower?") | `heavy-step <GROUP> --old-new -- <command>` | the Google computer, then the gaming PC, then the laptop |
+| **Fast enough?** ("is it under N ms?", "which DOT SIZE?") | `node scripts/omega-fast-enough.cjs <sha>`, or `--alone` | the laptop first, then the gaming PC; never the Google computer |
+
+- A speed step (`--alone`, `--old-new`, or a name heavy-step's words match: fps, frame, speed, warm, fast, timing...) goes to
+  a worker or waits for one. It never falls back to SERVER: `--server`, `--force-server`, `--live` and a speed `--claim`
+  are refused. Words matched but nothing is timed: `--not-speed`.
+- **Both versions on one machine, always.** Never compare figures from two machines (GitHub's computers differ 1.75 times).
+  Run the control (old against old) beside a verdict.
+- A speed step must serve what it times itself: a drive that reads SERVER's dev server does not go to the Google computer.
+- **OMEGA:** `node scripts/omega-old-new.cjs <old sha> [--control]` under `--old-new` (the web, a galaxy, a star, a world,
+  the ground, the court round a giant hole, the fall into a galaxy; DETAIL HIGH). `omega-fast-enough.cjs` is the laptop's
+  table (DOT SIZE 4, 5, 6 at DETAIL AUTO; `--browser` in headless Edge; `--control`); call it directly, it takes the
+  laptop's slot itself. The two home-only speed checks (check-cyclical-dive, check-starfieldplus-grand) hold no
+  frame time on SERVER. **Not yet:** other checks with a limit in ms (check-cyclical, check-omega-foresee and the rest of
+  `TIMING` in `scripts/run-checks.cjs`) still judge it wherever `npm run checks` runs them, SERVER included.
+- **The laptop is Luke's own** (the floor for OMEGA): one job at a time, only while plugged in and at 20% battery or more,
+  nothing left behind, no setting changed.
+- **GitHub's computers** are good enough for an old-against-new run in turns on one job when the difference you expect is
+  over about 5% (two lanes' controls, 2026-12-22); a fixed limit in ms can't be judged there.
+
+## The Google computer (GOOGLE-WORKER, 2026-12-22; Luke: "we have this now, use it")
+One rented Linux computer in London (8 threads, 31 GB, no graphics card), paid by his free trial: **£229, ends 23 March
+2027**. Nothing is charged unless he presses Upgrade; when the credit or the 90 days end it stops, and 30 days later its
+disk is deleted: keep nothing there.
+- **Wake and sleep:** the queue wakes it when a step wants it (`google-door.cjs wake` in the lane folder); it switches
+  itself off after 15 minutes with no connection from SERVER; Google stops it after 12 hours. Running costs about £0.33 an hour, its disk £0.14 a day:
+  about 6.8 running hours a day to the end date, unused hours carried over (the door refuses past that).
+  `node "<lane>\google-door.cjs" status` says where it stands. A guard the queue runs (at most every 10 minutes) stops a
+  running one when the budget is spent, the trial has ended, `google.off` is there, or it has run 8 hours on end.
+- **Changing the queue:** the older lane tests time things on SERVER's turn: run them with
+  `HEAVY_STEP_TEST_ALONE_ON_SERVER=1` (honoured only in a copy of the lane), and `lane-tests\speed\test-speed.cjs`.
+- **It takes:** tsc, lint, tokens, verify, the checks that need no database or key, mock browser drives (software
+  drawing) and old-against-new speed tests, one at a time. Never the database, the live site, `.env*`, a key, the graphics
+  card, a GitHub runner or anything of Luke's outside the public repository.
+- **The door:** SSH alias `google` (key `~/.ssh/debaser_google`), open to SERVER's home address only; the door script moves it
+  when the address changes. SERVER signs in to Google with a certificate (`~/.ssh/debaser_google_wif*`, no uploaded key:
+  his organisation forbids one) as `debaser-server`, which can only see, start and stop that machine, read its start-up log
+  and move that one firewall rule.
+- **Never:** Upgrade, a new or bigger machine, a raised limit, anything public, without the coordinator's asking Luke.
+- **Off:** at once, a file `google.off` beside heavy-step. At Google: the two lines in
+  `I:\DEBASER\sessions\handovers\google-worker-1222\OFF-AND-UNDO.txt` (it also undoes everything).
+
 ## The heavy-step turn (ONE AT A TIME ON SERVER, 2026-11-27)
 **In one line** (moved from `.claude/rules/core.md`, "How to work", 2026-12-18; the rule to use the turn stays there):
 SERVER runs two at once while it has 6 GB of memory free, else one, plus light steps beside them; the PC takes its full
@@ -279,7 +326,7 @@ explains each line).** On 2026-12-05, 71% of job time was waiting, and most of i
 6. A step under a minute with no browser, build or dev server: `--light`.
 7. One drive shape: `node Temp/run-mock-drive.cjs scripts/drive-<x>.cjs`, pictures under `Temp/` (copy them out after).
 8. Claim only when drives must share one server, 10 minutes at most.
-9. A timing script: `--alone`, in git, with a time limit of its own. It never holds a machine for more than 15 minutes
+9. A timing script never runs on SERVER ("Speed tests" above): `--old-new` or `--alone`, in git, with a time limit of its own. It never holds a machine for more than 15 minutes
    (on 2026-12-05 one held SERVER alone for 5 hours and seven steps waited 100 to 150 minutes behind it).
 10. Ask for the push word BEFORE verify:clean; then fetch, rebase, verify:clean, push with no pause. The STATE line
     rides in the next push, never alone (33 of 89 commits that day were STATE lines pushed alone, each moving `main`
