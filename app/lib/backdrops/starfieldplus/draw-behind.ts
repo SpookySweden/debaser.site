@@ -12,7 +12,7 @@ import { drawMoments } from './moments';
 import { drawAround, setSources } from './around';
 import { FARSKY, type Sky, depthAt, lightOf, stepSky, throughOf, tintOf } from './starsky';
 import { twinkleOf as gasTwinkleOf } from './twinkle';
-import { grainInk, hotInk, looking, starInks } from '../seeing/looking';
+import { grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
 import { coreOf, easeDial, shedOf, starDepth } from './skydial';
 import { type Camera, type Hole, MOST_HOLES, NEAR_PLANE, project, seeded } from './universe';
 import { DWARF, GONE } from './powers';
@@ -328,7 +328,7 @@ export function drawBehind(f: OpenFrame) {
     const band = (heat: number, tone: number) => (picked === 'mix' ? fromSet(tone) : sunColour(heat, tone));
     if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
     // (A galaxy's body is its band, not its suns: in MIX, every colour, as V4's grains had it.)
-    else if (looking() !== null) for (let n = 0; n < 256; n += 1) grainInks[n] = grainInk(looking()!, palette, n / 256, wave);
+    else if (looking() !== null) grainInksInto(looking()!, palette, wave, grainInks);
     else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(mix(band(n / 256, grainHue(n / 256)), white, grainWhite(n / 256)), band(n / 256, farHue(n / 256)), wave);
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || (k >= suns && state.sb.pins[k] !== 1) || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
     const close = closeShare(followedRadii(state, size, realCamera));
@@ -428,6 +428,8 @@ export function drawBehind(f: OpenFrame) {
   // NIGHT SKY: and the very many faint ones behind them, thick along the river.
   if (along > 0 && skyOn && !starless) {
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
+    const seen = looking();
+    if (seen !== null) starInks(seen, palette, heatDyes);
     drawField(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * Math.min(1, (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial)), keep: state.gov.night, sky: skyAsked.times, through: (x, y, z) => depthAt(sky as Sky, x, y, z), inkOf: (heat) => heatDyes[STAR_HEAT_OF[Math.floor(heat * STAR_HEAT_OF.length)]], black });
   }
   for (let n = 0; galaxy <= 0 && n < starCount; n += 1) {
