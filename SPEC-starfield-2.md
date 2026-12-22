@@ -27,7 +27,7 @@ cycle. A switch splits the desktop into sibling universes side by side. A small 
 **Up to today it follows the real universe as measured; after today it follows Luke's theory.** The early cycle (the
 web of filaments, voids and clusters growing from faint ripples, matter at about 15% of all matter, star-forming peaking
 early and then dying down) is how cosmology says our universe got here. The late cycle (black holes that never evaporate,
-entropy driven to zero, stillness, the rescale) is Cyclical Omega, shown as Luke holds it and never corrected, even where
+entropy driven to its fullest, stillness, the rescale) is Cyclical Omega, shown as Luke holds it and never corrected, even where
 physics disagrees (`03` challenge 1). Debaser is fiction and stays apart: nothing from the comic appears in it.
 
 ## What Luke sees, phase by phase (one cycle; times at the default hour)
@@ -36,10 +36,10 @@ The readout's phase words come from Luke's own files: his glossary (`05`) and hi
 | Phase (readout word) | Share of the cycle | Default time | What is on screen | His claim |
 |---|---|---|---|---|
 | **OPEN MOMENT** | 0-2% | 0:00-1:10 | The end of the last zoom: an even, scale-free field; the old black holes' pattern is faintly there as ripples | B7 "the open moment" |
-| **PRIMORDIAL BLACK HOLES** | 2-8% | 1:10-5:00 | The field re-seals: about 85% becomes a fine dust of faint dark dots (the goo, Planck-mass black holes), about 15% stays outside as brighter dots at full colour; the whole thing spreads outward from the middle of the view | B7, Q1 |
+| **THE GOO** (PRIMORDIAL BLACK HOLES until 2026-12-22) | 2-8% | 1:10-5:00 | About 85% is a fine dust of faint dark dots (the goo, which is the dark matter), about 15% stays outside as brighter dots at full colour; the whole thing spreads outward from the middle of the view | B7, Q1 |
 | **DARK MATTER** | 8-25% | 5:00-15:00 | The dust draws itself into the web: thin threads, flat sheets, empty voids, dense knots where threads meet. The bright matter follows a little behind (the goo "stages relativity" and "instructs" it). Nothing burns yet | B7, real cosmology |
 | **FRICTION** | 25-60% | 15:00-36:00 | Matter in the knots ignites. Brightness is how hard it burns now; colour is how much it has left (fresh white-blue, then gold, then red, then ash grey). Burning peaks about a third of the way through and then dies down, as the real universe's star-forming did. Black holes appear in the densest knots and start to grow | A2, A3 |
-| **EVENT HORIZON** | 60-85% | 36:00-51:00 | Little burns. The black holes swallow ash and matter and never give anything back; they grow, never shrink, and the dots behind the biggest are bent into rings. The ENTROPY strip falls: what a hole holds is sealed off from the universe | B7 |
+| **EVENT HORIZON** | 60-85% | 36:00-51:00 | Little burns. The black holes swallow ash and matter and never give anything back; they grow, never shrink, and the dots behind the biggest are bent into rings. The ENTROPY strip goes on climbing: what a hole holds is hidden from the universe | B7 |
 | **POINT B** | 85-92% | 51:00-55:12 | Total stillness. Every dot stops where it is; nothing flickers; the readout's clock stops. Only the black holes and the dark remain, perfectly still | B2, B3, B4 |
 | **THAT IS THIS AND THIS IS THAT** | 92-100% | 55:12-60:00 | The zoom: the whole picture shrinks away without a cut, the black holes become the size of dust, and that dust is the next cycle's OPEN MOMENT. The cycle number goes up by one | B4, B7 (rescaling) |
 
@@ -56,8 +56,8 @@ The B9 flicker (below) runs in every phase except POINT B, which stays truly sti
 3. **The black holes' mass spread** (`02` section 5, `03` challenge 9: the mass range is what decides whether primordial
    black holes can be the dark matter): a knob, PBH SPREAD. Narrow: a smooth, even web. Wide: a clumpier web that forms
    earlier and makes more big holes. This is the real effect a spread of primordial black hole masses has on structure.
-4. **Fixed by the theory, not varied:** the 85 / 15 split (B7, his Q1), no evaporation ever (B7), entropy to zero at
-   Point B (B3, his recorded "a singular form of zero entropy").
+4. **Fixed by the theory, not varied:** the 85 / 15 split (B7, his Q1), no evaporation ever (B7), entropy full at
+   Point B and empty as the next cycle opens (Luke, 2026-12-22; until then this line said zero at Point B).
 
 ## A continuous timeline from a seed
 - The universe comes from one seed, the same on every visit and every machine (as STARFIELDPLUS's does). Every dot's
@@ -79,7 +79,7 @@ The B9 flicker (below) runs in every phase except POINT B, which stays truly sti
   the theme's ink (a tile line, not a drawing). Each pane is a sibling timeline from a related seed (the parent seed and
   its number), with its own inherited constants (variation 2).
 - SPREAD: siblings sit at evenly spread points of the cycle by default (one in the web, one burning, one still...), so
-  none is "first" (B8: "not concurrent but parallel"); IN STEP puts them all at the same moment to compare them.
+  none is "first" ("parallel and concurrent", 2026-12-22); IN STEP puts them all at the same moment to compare them.
 - The dot budget is shared across panes by area, so 4 panes cost what 1 does.
 
 ## The phase readout (his "CYCLICAL OMEGA + phase readout")
@@ -87,8 +87,10 @@ The B9 flicker (below) runs in every phase except POINT B, which stays truly sti
   `CYCLICAL OMEGA · CYCLE 7 · FRICTION`, and under it three short strips, ENTROPY, POTENTIAL, FRICTION, as text-cell
   bars. With PARALLEL on, each pane has its own one-line readout (`CYCLE 7 · FRICTION`) and the title shows once.
 - At POINT B the clock reads `TIME —` and the strips stop.
-- ENTROPY counts only what is outside the black holes (B7: a hole's contents are "not actually accessable to the greater
-  universe"), so it rises through FRICTION and falls to zero at POINT B, as his theory says.
+- ENTROPY is how much is hidden: what has burned, and everything a black hole has taken. It is what POTENTIAL is not, so
+  the two always add up to 100%. It climbs from FRICTION on, never falls, is full from POINT B through the zoom, and is
+  empty as the next cycle opens (Luke, 2026-12-22).
+  Until then it counted only what was outside the holes and read 0 at POINT B; the build notes below still say so.
 - A READOUT knob turns it off. No emblem, mark or glyph is drawn for Point B, Omega or anything else: if Luke ever wants
   one, it is a slot (`app/lib/ui/art/`, `cyclical-omega-mark`) waiting for his drawing.
 
@@ -152,7 +154,7 @@ part of his theory he holds as a possibility.
    the next cycle grown from this one's holes, sibling seeds and inherited constants.
    **Proof:** a new `Temp/check-cyclical.cjs`, shown red first: the same seed gives the same universe at any moment; a
    moment drawn straight from the time equals the one reached step by step; the phases come in order; the goo stays at
-   85% (plus or minus 1); no black hole ever shrinks; nothing swallowed comes back; ENTROPY reaches 0 at POINT B; cycle
+   85% (plus or minus 1); no black hole ever shrinks; nothing swallowed comes back; ENTROPY is full at POINT B (0 until 2026-12-22); cycle
    n+1's ripples line up with cycle n's holes (a correlation over a set floor) and a fresh seed's don't; siblings differ
    but share their parent. The new field made in under 150 ms in Node on SERVER.
 2. **The picture, on its thread** (reachable only by the drive). Registry entry, the worker thread, goo as density,
@@ -317,7 +319,7 @@ sesison run on the gaming pc").
   quarters of the way at its middle, next to the disc, fading outward). Light only. A pane from POINT B to the turn does
   not pulse. PARALLEL's tip: "ONE REALM: NOW AND THEN EVERY BLACK HOLE, IN EVERY PANE, BRIGHTENS AT ONCE. A POSSIBILITY
   IN THE THEORY, NOT A CLAIM". Holes take mass from the rails only from about 0.22 of the cycle (push 1), so a pane in
-  OPEN, PRIMORDIAL BLACK HOLES or DARK MATTER has no holes to pulse, and the flicker shows from FRICTION to EVENT HORIZON.
+  OPEN, THE GOO or DARK MATTER has no holes to pulse, and the flicker shows from FRICTION to EVENT HORIZON.
   Never two pulses within 40 seconds, by construction: each 80-second slot starts its pulse 20 to 60 seconds in. **Under
   reduced motion there is no pulse** (coordinator-1206's pick of the two offered): the page shows one still frame and
   redraws it only when a knob, the window or the theme changes, so a pulse caught in it would stay lit. The rings stay at

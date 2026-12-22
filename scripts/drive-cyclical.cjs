@@ -17,7 +17,7 @@
  *   5. 390 wide: no sideways scroll;
  *   6. (push 3) a whole cycle on a fast clock, the drive's own (`Date.now` 40 times quicker on the page and the sky's thread,
  *      about a minute and a half): the corner readout names every phase in order in his words, the cycle counts on by one
- *      at the turn, the clock reads `TIME —` from POINT B to the turn, the strips hold still at POINT B with ENTROPY empty,
+ *      at the turn, the clock reads `TIME —` from POINT B to the turn, the strips hold still at POINT B with ENTROPY full,
  *      and the frames hold 30 a second through the zoom. The readout it reads is app/components/backdrops/CyclicalReadout.tsx
  *      (rendered alone, with no browser, by Temp/check-cyclical-readout.cjs).
  *   7. (push 4) PARALLEL 4: the four panes' picture, the frames, and a line at each pane after the first;
@@ -857,7 +857,7 @@ async function browserDrive(base) {
       // drive's own, nothing on the site; the frames are paced by `performance.now`, which keeps its speed), from late in
       // EVENT HORIZON through POINT B, the zoom and the turn, round to EVENT HORIZON again. The corner readout is read
       // every quarter second: every phase passes in order in his words, the cycle counts on by one at the turn, the clock
-      // reads `TIME —` from POINT B to the turn and runs otherwise, the strips hold still at POINT B with ENTROPY empty,
+      // reads `TIME —` from POINT B to the turn and runs otherwise, the strips hold still at POINT B with ENTROPY full,
       // and the frames hold 30 a second through the zoom.
       const FAST = 40;
       const length = 60 * 60_000;
@@ -923,7 +923,7 @@ async function browserDrive(base) {
         await sleep(250);
       }
       // COSMOLOGY.md C2: the title names his acts. At this speed the readout's own tick (a second) is 40 seconds of the cycle, so
-      // an act shorter than two of them (THE BIG BOUNCE, INFANT UNIVERSE) may pass between two readings: it may be skipped, never
+      // an act shorter than two of them (THE VAULTS OPEN, THE GOO) may pass between two readings: it may be skipped, never
       // put out of order.
       const K = require(path.join(OUT, 'cyclical', 'cosmology.js'));
       const words = K.ACT_SPANS.map((a) => a.name);
@@ -940,13 +940,13 @@ async function browserDrive(base) {
       }
       const cycles = [...new Set(seen.map((s) => s.n))];
       assert.ok(cycles.length === 2 && cycles[1] === cycles[0] + 1, `the cycle counts on by one at the turn (${cycles.join(' then ')})`);
-      const stillWords = ['POINT B', 'THAT IS THIS AND THIS IS THAT', 'THE PINCH'];
+      const stillWords = ['POINT B', 'THAT IS THIS AND THIS IS THAT', 'ONE HORIZON'];
       for (const s of seen) assert.equal(s.time === 'TIME —', stillWords.includes(s.word), `the clock ${stillWords.includes(s.word) ? 'stops' : 'runs'} in ${s.word} (${s.time})`);
       // The strips come from the sky's meters (twice a second); a reading or two into POINT B may still carry the last of EVENT HORIZON.
       const atB = seen.filter((s) => s.word === 'POINT B').slice(3);
       assert.ok(atB.length >= 3, `POINT B read long enough to judge its strips (${atB.length} readings)`);
       assert.ok(atB.every((s) => s.strips === atB[0].strips), `at POINT B the strips hold still (${atB[0].strips})`);
-      assert.ok(/^E ·{5} /.test(atB[0].strips), `at POINT B ENTROPY is empty (${atB[0].strips})`);
+      assert.ok(/^E ■{5} P ·{5} /.test(atB[0].strips), `at POINT B ENTROPY is full and POTENTIAL empty (${atB[0].strips})`);
       pass(`a whole cycle at ${FAST}x: every act in his words, in order; CYCLE ${cycles[0]} to ${cycles[1]}; TIME — from POINT B to the turn; the strips still at POINT B`);
       console.log(`      the zoom: ${zoomCost.fps.toFixed(1)} frames a second; main thread busy ${zoomCost.busy.toFixed(0)} ms a second`);
       assert.ok(zoomCost.fps >= 30, `at least 30 frames a second through the zoom (${zoomCost.fps.toFixed(1)})`);
