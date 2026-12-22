@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, STILL_FROM } from './cycle';
 import { fft2 } from './fft';
-import { advance, GH, GW, H, newState, W, type Cycle, type HolePlaces, type RailState } from './rails';
+import { advance, dustShown, GH, GW, H, newState, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
  * THE DARK LAYER (Luke, 2026-12-22: "render an unseen visual layer that is akin to the dark matter web ... and then show its
@@ -70,7 +70,8 @@ function* makeLayer({ next: out, alone, dots, re, im }: Kept, notch: number): Ge
     advance(alone, dots, Math.min(notch / NOTCHES, STILL_FROM), { part, parts: PLACES });
     for (let i = part; i < n; i += PLACES) {
       if (dots.gooIn[i] === 1) continue;
-      left += 1;
+      const there = dustShown(alone, i, dots.t); // FILM ONLY
+      left += there;
       // Shared between the four squares about it, so that nothing jumps as a dot crosses a line.
       const px = dots.gooX[i] * (GW / W) - 0.5 + GW;
       const py = dots.gooY[i] * (GH / H) - 0.5 + GH;
@@ -82,10 +83,10 @@ function* makeLayer({ next: out, alone, dots, re, im }: Kept, notch: number): Ge
       const x1 = (ix + 1) & (GW - 1);
       const y0 = (iy & (GH - 1)) * GW;
       const y1 = ((iy + 1) & (GH - 1)) * GW;
-      thick[y0 + x0] += (1 - ax) * (1 - ay);
-      thick[y0 + x1] += ax * (1 - ay);
-      thick[y1 + x0] += (1 - ax) * ay;
-      thick[y1 + x1] += ax * ay;
+      thick[y0 + x0] += there * (1 - ax) * (1 - ay);
+      thick[y0 + x1] += there * ax * (1 - ay);
+      thick[y1 + x0] += there * (1 - ax) * ay;
+      thick[y1 + x1] += there * ax * ay;
     }
     yield;
   }

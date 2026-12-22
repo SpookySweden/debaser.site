@@ -16,7 +16,7 @@ import { heartBornOf, seedStage, seedSuns, shownSuns, spreadAt } from './cosmolo
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
-import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { advance, CYCLICAL_SEED, dustShown, galaxyShown, H, hash, IGNITE, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
@@ -654,6 +654,7 @@ function countGoo(state: CyclicalState, w: number, h: number, view: View): boole
  * Every `parts`-th goo dot from `part` moved: those that changed cell move their count. Through a moved camera the universe
  * wraps (a dot just off one edge is on the other); at the home camera a dot off the screen stays off it, as before.
  */
+const COUNTED = new WeakMap<Int32Array, Float32Array>();
 function countSlice(state: CyclicalState, view: View, w: number, h: number, part: number, parts: number): void {
   const { s, ox, oy, ws, hs, g, cw } = view;
   const edge = view.free ? 0 : -1;
@@ -661,6 +662,9 @@ function countSlice(state: CyclicalState, view: View, w: number, h: number, part
   const density = state.density;
   const cell = state.gooCell;
   const n = state.cycle.goo.n;
+  // FILM ONLY: what each dot was counted as, so that the same is taken off again.
+  let counted = COUNTED.get(cell);
+  if (counted === undefined) COUNTED.set(cell, (counted = new Float32Array(n)));
   for (let i = part; i < n; i += parts) {
     let now = -1;
     if (rails.gooIn[i] !== 1) {
@@ -673,9 +677,11 @@ function countSlice(state: CyclicalState, view: View, w: number, h: number, part
       if (x >= 0 && x < w && y >= 0 && y < h) now = g === 1 ? y * w + x : ((y / g) | 0) * cw + ((x / g) | 0);
     }
     const was = cell[i];
-    if (now === was) continue;
-    if (was >= 0) density[was] -= 1;
-    if (now >= 0) density[now] += 1;
+    const there = dustShown(state.cycle, i, rails.t);
+    if (now === was && there === counted[i]) continue;
+    if (was >= 0) density[was] -= counted[i];
+    if (now >= 0) density[now] += there;
+    counted[i] = there;
     cell[i] = now;
   }
 }
@@ -1843,6 +1849,12 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
  * (UV1a): that many age steps on (`STAMP_LOOK.age` of the colour's steps each), as a stamp's core and swell are read. `dwarfs` (UV1b):
  * the web's own drawing, where a dwarf sparkles or sits dim (dwarfs.ts); without them (a stamp, the sky inside a galaxy) the ink is steady. */
 function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older = 0, dwarfs: Dwarfs | null = null): number {
+  // FILM ONLY: a galaxy the edge will take goes out over `FADE.lead`.
+  const there = galaxyShown(state.cycle, i, state.rails.t);
+  const ink = wholeInkOf(state, i, heat, older, dwarfs);
+  return there >= 1 ? ink : mix(state.ground === 0 ? pixel(0, 0, 0) : state.ground, ink, there);
+}
+function wholeInkOf(state: CyclicalState, i: number, heat: Float32Array | null, older: number, dwarfs: Dwarfs | null): number {
   const { rails } = state;
   const stirred = heat === null ? 0 : heatAt(heat, rails.matterX[i], rails.matterY[i]);
   const burn = rails.friction[i] + stirred * POKE.burn;

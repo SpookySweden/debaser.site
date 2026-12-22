@@ -2,7 +2,7 @@ import { seeded } from '../starfieldplus/universe';
 import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
-import { apart, byClock, drawnIn, edgeDate, heaviestOf, reachOf } from './drawing-in';
+import { byClock, drawnIn, edgeDateAt, reachOf, shownAt } from './drawing-in';
 
 /**
  * CYCLICAL OMEGA's universe "on rails" (SPEC-starfield-2.md, push 1; Luke, 2026-12-05: "treating it as a continuous but
@@ -249,6 +249,8 @@ export type Cycle = {
   /** FILM ONLY: 1 where the edge took it, not its hole: it just goes, with no fall and no stream. */
   edged: Uint8Array;
   gooEdged: Uint8Array;
+  /** FILM ONLY: when each hole joins the heaviest; it isn't drawn from then on. */
+  joins: Float32Array;
   /** Each hole's swallowing times, sorted, and the mass each dot adds. */
   takes: Float32Array[];
   unit: number;
@@ -679,13 +681,14 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const when = (owner: number, distance: number, from: number, r: number): number => {
     const start = Math.max(from, holes[owner].fall + FALL);
     const s = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), 0.6) * (0.75 + 0.25 * r));
-    return distance >= reach ? Infinity : byClock(start, s);
+    const own = distance >= reach ? Infinity : byClock(start, s);
+    return own > joins[owner] ? Infinity : own;
   };
   // FILM ONLY (claude/drawing-in-film, never shipped): THE DRAWING IN's dates, wired in the crudest way.
   const reach = reachOf(holeCount);
   PUSHES.set(ripples, push);
-  const heaviest = heaviestOf({ u, n, ripples, holes, constants, hx, hy } as Cycle & HolePlaces);
-  const edgeAtPlace = (px: number, py: number): number => (heaviest < 0 ? Infinity : edgeDate(apart(wrapX(px), wrapY(py), endX[heaviest], endY[heaviest])));
+  const { coast, joins } = drawnIn({ u, n, ripples, holes, constants, hx, hy } as Cycle & HolePlaces);
+  const edgeAtPlace = (px: number, py: number): number => edgeDateAt(coast, wrapX(px), wrapY(py));
 
   const fates = seeded(hash(CYCLICAL_SEED, 5, u, n));
   const ignite = new Float32Array(matter.n);
@@ -780,6 +783,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
     gooSwallow,
     edged,
     gooEdged,
+    joins,
     takes,
     unit: (2 * holes.length) / matter.n,
     frictionMost: 1,
@@ -870,6 +874,11 @@ export function newState(cycle: Cycle): RailState {
     movedParts: 0,
   };
 }
+
+/** FILM ONLY: how long before the edge is at a thing it begins to go (`shownAt`), and how much of galaxy or dust dot `i` is still there. */
+export const FADE = { lead: 0.03 };
+export const galaxyShown = (cycle: Cycle, i: number, t: number): number => (cycle.edged[i] === 1 ? shownAt(cycle.swallow[i], FADE.lead, t) : 1);
+export const dustShown = (cycle: Cycle, i: number, t: number): number => (cycle.gooEdged[i] === 1 ? shownAt(cycle.gooSwallow[i], FADE.lead, t) : 1);
 
 /** How many of a sorted list are at or before `t`. */
 function countUpTo(list: Float32Array, t: number): number {
@@ -1011,7 +1020,7 @@ export function stateAt(cycle: Cycle & HolePlaces, f: number, state: RailState =
   for (let h = 0; h < cycle.holes.length; h += 1) {
     const counted = countUpTo(cycle.takes[h], t);
     state.holeCounted[h] = counted;
-    state.holeMass[h] = t < cycle.holes[h].born ? 0 : cycle.holes[h].mass0 + counted * cycle.unit;
+    state.holeMass[h] = t < cycle.holes[h].born || t >= cycle.joins[h] ? 0 : cycle.holes[h].mass0 + counted * cycle.unit;
   }
   state.f = f;
   state.t = t;
@@ -1052,7 +1061,7 @@ export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, 
     let counted = state.holeCounted[h];
     while (counted < list.length && list[counted] <= t) counted += 1;
     state.holeCounted[h] = counted;
-    state.holeMass[h] = t < cycle.holes[h].born ? 0 : cycle.holes[h].mass0 + counted * cycle.unit;
+    state.holeMass[h] = t < cycle.holes[h].born || t >= cycle.joins[h] ? 0 : cycle.holes[h].mass0 + counted * cycle.unit;
   }
   state.f = f;
   state.t = t;
