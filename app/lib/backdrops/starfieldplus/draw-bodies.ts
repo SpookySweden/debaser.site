@@ -341,7 +341,7 @@ export function drawBodies(f: AddBodies) {
           spin: spun,
           tilt: s.tilt[n],
           frame,
-          colour: planetColour(system.planets[(s.which[n] - 1) % 16].tone, s.system[n]),
+          colour: planetColour(system.planets[(s.which[n] - 1) % 16].tone, s.system[n], system.planets[(s.which[n] - 1) % 16].a),
           ...(terraHere && terrainNow !== null ? nightLightOf(state, system, landPalette(palette), terrainNow.face) : {}),
           sun: landSun(palette, state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, s.system[n])),
           airHeight: s.air[n],
