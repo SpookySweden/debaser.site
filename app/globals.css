@@ -4196,6 +4196,31 @@ html[data-foot-up] .foot-edge {
   cursor: pointer;
 }
 
+/* VISITOR (SPEC-visitor-operator.md; Luke, 2026-12-05: "Same desktop, pared down"). The server draws the full desktop for
+   everyone; a newcomer's browser says so on <html> before the first paint (app/lib/ui/visitor-mode-store.ts), and these take
+   away what VISITOR does not show. Hidden, never removed: every address still opens. A regular has no mark and none of this.
+   The top bar keeps VISITOR's own keys, SEARCH and REPORTS; the panel keeps who you are and the bell. */
+html[data-site-mode='visitor'] nav[aria-label='Modules'] > .module-key:not([data-visitor-key], [data-search-key], [data-reports-key]),
+html[data-site-mode='visitor'] [data-side-panel] [data-tour='shelf'],
+/* The directory: the one block after the shelf that is not COMMS' own section. */
+html[data-site-mode='visitor'] [data-side-panel] [data-tour='shelf'] ~ div,
+/* COMMS' key and its list; the bell beside it stays. */
+html[data-site-mode='visitor'] [data-side-panel] [aria-controls='sidebar-comms-list'],
+html[data-site-mode='visitor'] [data-side-panel] #sidebar-comms-list,
+/* ...and signed out, where there is no bell either, the empty line it would leave. */
+html[data-site-mode='visitor'] [data-side-panel] section:has([aria-controls='sidebar-comms-list']):not(:has(button:not([aria-controls]), a)),
+/* The player bar, until something has played or a room is open (VisitorModeKeeper). */
+html[data-site-mode='visitor']:not([data-visitor-bar]) [data-tour='music'] {
+  display: none;
+}
+
+/* [ FULL DESKTOP ], at the end of VISITOR's dock, level with the tiles' middles. */
+.dock-full {
+  align-self: center;
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
+  cursor: pointer;
+}
+
 /* THE MEDIA WINDOW's cards (R1205-10 stage 1, SPEC-media-window.md; MediaGridCard.tsx). Rested on for 0.6 s, the whole card
    grows over its neighbours, YouTube-style, in two whole steps, never eased (Luke, 2026-12-05: "Whole card, YouTube-style",
    docs/decisions.md); an edge card grows inwards so the window's edge never cuts it, a first-row card downwards. Its slot keeps
