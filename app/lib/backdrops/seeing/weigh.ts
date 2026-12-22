@@ -54,6 +54,8 @@ function discAt(disc: Disc, x: number, z: number): number {
 let rough = new Float32Array(0);
 let was = new Float32Array(0);
 let steps = new Uint8Array(0);
+/** Which cells the ground of the world you are down at is in. */
+let ground = new Uint8Array(0);
 const lines: { palette: Palette | null; ground: number; fill: Uint32Array; line: Uint32Array } = { palette: null, ground: -1, fill: new Uint32Array(STEPS + 1), line: new Uint32Array(STEPS + 1) };
 /** Each step's tone and its line's, over this ground. */
 function tonesOf(palette: Palette, ground: number): void {
@@ -79,7 +81,7 @@ const DENT = 0.04;
 
 /** What stands on the picture weighed, in place of its light: the places are the ones just listed (`draw-added.ts`). */
 export function weighGalaxy(f: AddBodies): void {
-  const { state, pixels, w, h, gcam, palette, farGround, portrait, drawn, visiting, systemsInView, bodiesInView } = f;
+  const { state, pixels, w, h, gcam, palette, farGround, portrait, drawn, visiting, followedPlanet, terrainNow, focal: lens, systemsInView, bodiesInView } = f;
   // (The hover, the clicks and the meters read what was listed, whatever it is seen through.)
   drawnBy.is = state;
   drawnLast.is = drawn;
@@ -183,11 +185,34 @@ export function weighGalaxy(f: AddBodies): void {
       steps[q * w + p] = v <= 0 ? 0 : v >= 1 ? STEPS : 1 + ((v * STEPS) | 0);
     }
   }
+  // Down at a world its own camera draws it (`starfieldplus/terrain/camera.ts`: a horizon, not a ball straight ahead), so its ground is found through that
+  // one and stays where every other layer has it. Each line of sight is on the ground, or goes by at its nearest: the rings are by that.
+  const down = terrainNow === null ? null : terrainNow.basis;
+  const under = (n: number): boolean => down !== null && s.kind[n] === 1 && s.system[n] === visiting && (s.which[n] - 1) % 16 === followedPlanet;
+  if (down !== null) {
+    if (ground.length !== w * h) ground = new Uint8Array(w * h);
+    const off2 = down.px * down.px + down.py * down.py + down.pz * down.pz;
+    for (let q = 0, i = 0; q < h; q += 1) {
+      const b = (q + 0.5 - h / 2) / lens;
+      for (let p = 0; p < w; p += 1, i += 1) {
+        const a = (p + 0.5 - w / 2) / lens;
+        const dx = down.fx + a * down.rx + b * down.dx;
+        const dy = down.fy + a * down.ry + b * down.dy;
+        const dz = down.fz + a * down.rz + b * down.dz;
+        const ahead = down.px * dx + down.py * dy + down.pz * dz;
+        const past = ahead >= 0 ? off2 : off2 - (ahead * ahead) / (dx * dx + dy * dy + dz * dz);
+        ground[i] = ahead < 0 && past < 1 ? 1 : 0;
+        if (ground[i] === 1 || past > 49) continue;
+        const k = 1 + ((Math.max(0, WORLD - Math.log2(Math.max(1, past)) / 9) * STEPS) | 0);
+        if (k > steps[i]) steps[i] = k;
+      }
+    }
+  }
   // The world you are at has rings of its own, out to where its pull is lost in what is about it. (At its ground it pulls about a thirtieth as hard as
   // a sun does at its face, as the Earth does: so its scale begins lower.)
   for (let n = 0; n < drawn; n += 1) {
     const r = s.rad[n];
-    if (s.kind[n] !== 1 || s.system[n] !== visiting || r < 4 || r > h) continue;
+    if (s.kind[n] !== 1 || s.system[n] !== visiting || r < 4 || r > h || under(n)) continue;
     const reach = r * 7;
     const [ya, yb, xa, xb] = [Math.max(0, Math.floor(s.sy[n] - reach)), Math.min(h - 1, Math.ceil(s.sy[n] + reach)), Math.max(0, Math.floor(s.sx[n] - reach)), Math.min(w - 1, Math.ceil(s.sx[n] + reach))];
     const per = 1 / (r * r);
@@ -200,7 +225,7 @@ export function weighGalaxy(f: AddBodies): void {
   }
   // Its worlds' own dents, each only where it is felt.
   if (close > 0.5) for (let n = 0; n < drawn; n += 1) {
-    if (!(s.kind[n] === 1 || s.kind[n] === 2) || s.system[n] !== visiting || s.rad[n] > h / 3) continue;
+    if (!(s.kind[n] === 1 || s.kind[n] === 2) || s.system[n] !== visiting || s.rad[n] > h / 3 || under(n)) continue;
     const heavy = Math.min(0.2, 0.6 * (s.rad[n] / sunR) ** 3);
     const away2 = (s.sx[n] - sunX) ** 2 + (s.sy[n] - sunY) ** 2;
     const felt = Math.min(60, Math.sqrt((heavy / DENT) * away2));
@@ -248,6 +273,15 @@ export function weighGalaxy(f: AddBodies): void {
   for (let n = 0; n < drawn; n += 1) order[n] = n;
   order.sort((a, b) => s.depth[b] - s.depth[a]);
   for (const n of order) {
+    if (under(n)) {
+      const [land, edge] = [inkOf(0.66, 0.24), line[Math.round(STEPS * 0.6)]];
+      for (let q = 0, i = 0; q < h; q += 1) for (let p = 0; p < w; p += 1, i += 1) {
+        if (ground[i] === 0) continue;
+        const rim = ((p + q) & 1) === 0 && ((q > 0 && ground[i - w] === 0) || (p > 0 && ground[i - 1] === 0) || (p + 1 < w && ground[i + 1] === 0) || (q + 1 < h && ground[i + w] === 0));
+        pixels[i] = rim ? edge : land;
+      }
+      continue;
+    }
     const r = Math.max(0.6, s.rad[n]);
     const heavy = s.kind[n] === 0 || s.kind[n] >= 3;
     const wide = Math.min(1, r / (h / 2));

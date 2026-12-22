@@ -19,7 +19,8 @@
  *      world is gold (that is hydrogen's); snow and cloud are theirs too where the page hands over no white, as the built page doesn't.
  *  13. SWITCHED IS THE SAME AS COME IN: on the web, near enough to see the far light, a layer switched to is cell for cell the one there from the start
  *      (nothing kept from the layer before shows); the far galaxies bent round the web have each layer's colours, in the same places.
- *  14. WEIGHT, the web: the map is laid a slice a picture, slides with a hand at once, and thicker is never darker.
+ *  14. WEIGHT, the web: the map is laid a slice a picture, slides with a hand at once, and thicker is never darker; no light from the far galaxies is in it. On a world's
+ *      ground the horizon stays where it is.
  * The old picture itself is held against main by `Temp/SPLIT-OMEGA/same-sky.cjs`; here switched off is held against never switched on.
  * Run: node Temp/check-omega-seeing.cjs (the clean run, then each plant: it must turn its own claim red).
  */
@@ -301,6 +302,13 @@ function pictured(L, scene) {
     // (The site's own colours: under its sun it is pale orange, 586 of 765; its ground mixed from the dyes, as it first was, 259.)
     const light = h.map((c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)).sort((a, b) => a - b)[h.length >> 1];
     claim(12, `and in HEAT its middle glows by its warmth (${light} of 765)`, light > 420);
+    // Down on its ground: the horizon is where it is, whatever it is seen through.
+    for (let n = 0; n < 60 && !((L.of('starfieldplus/sim.ts').terrainAway(g) ?? 9) < 1.045); n += 1) { p.act('zoom-in'); p.skip(6); }
+    p.skip(40);
+    const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+    const horizon = (layer) => { draw(layer); const { w, h } = p.env; return [0.2, 0.5, 0.8].map((a) => { const row = (y) => { let sum = 0; for (let x = Math.floor(w * a); x < w * a + 8; x += 1) sum += lum(p.pixels[y * w + x]); return sum; }; let [at, most] = [0, -1]; for (let y = 3; y < h - 3; y += 1) { const step = Math.abs(row(y + 2) + row(y + 1) - row(y - 1) - row(y - 2)); if (step > most) [at, most] = [y, step]; } return at; }); };
+    const [warm, heavy] = ['heat', 'weight'].map(horizon);
+    claim(14, `on its ground WEIGHT has the horizon where HEAT has it (rows ${warm.join(', ')} and ${heavy.join(', ')} of ${p.env.h})`, warm[1] > 5 && warm.every((y, n) => Math.abs(y - heavy[n]) <= 3));
     return out;
   }
   if (scene === 'web') {
@@ -381,6 +389,7 @@ const PLANTS = [
   { name: 'the old picture kept too long', part: 11, file: 'seeing/passage.ts', from: 'if (turn > along)', to: 'if (turn > Math.min(along, 0.5))' },
   { name: 'a worn look brings its owner\'s layer', part: 10, file: 'backdrops/store.ts', from: '  if (values[WAY_KEY] === way) return values;', to: '  if (values[WAY_KEY] !== undefined) return values;' },
   { name: 'far light laid over the map', part: 14, file: 'cyclical/sim.ts', from: '    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed));\n', to: '    weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed));\n    drawBent(pixels, w, h, { ...low, tick: state.tick }, cycle, rails, palette, state.ground, 1);\n', scene: 'far' },
+  { name: 'the ground a ball straight ahead', part: 14, file: 'seeing/weigh.ts', from: 'const down = terrainNow === null ? null : terrainNow.basis;', to: 'const down = terrainNow === null || drawn >= 0 ? null : terrainNow.basis;', scene: 'eye' },
   { name: 'the map laid in one go', part: 14, file: 'seeing/weigh-web.ts', from: '} while (SLICE.now() - from < SLICE.ms);', to: '} while (true);' },
   { name: 'the map left behind by a hand', part: 14, file: 'seeing/weigh-web.ts', from: '((view.cx - shown.cx) * shown.s) / shown.of + gw / 2', to: 'gw / 2' },
   { name: 'snow hot', part: 12, file: 'seeing/looking.ts', from: 'white: 0.16, vellum', to: 'white: 0.9, vellum' },
