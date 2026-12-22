@@ -431,9 +431,9 @@ export default function WebStream() {
   /** A box searched. Anything that runs a search leaves RECOMMENDED or DISCOVER, or its results would sit behind the list. */
   const restart = useCallback(
     (box: string) => {
-      setPicked(null);
       setSearchedBox(box);
       setWebTurn((turn) => turn + 1);
+      setPicked(null);
       restartSearch(box);
     },
     [restartSearch],
