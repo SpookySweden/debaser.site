@@ -123,3 +123,20 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
   }
   return out;
 }
+
+/** A sky in each of the FOUR WAYS OF SEEING it has been looked at in: the same galaxies in the same places, each in that layer's ink. */
+const SEEN_IN = new WeakMap<SkyGalaxy[], Map<string, SkyGalaxy[]>>();
+/** `sky` in `layer`: itself where it was made in it, else made once (`inks`: the web's inks for that layer) and kept, so coming back is the same sky. */
+export function skyIn(sky: SkyGalaxy[], layer: string, inks?: () => (dot: number) => number): SkyGalaxy[] {
+  let all = SEEN_IN.get(sky);
+  if (all === undefined) SEEN_IN.set(sky, (all = new Map(inks === undefined ? [[layer, sky]] : [])));
+  let seen = all.get(layer);
+  if (seen === undefined) {
+    if (inks === undefined) return sky;
+    const inkOf = inks();
+    const black = pixel(0, 0, 0);
+    all.set(layer, (seen = sky.map((g) => ({ ...g, ink: mix(black, inkOf(g.dot), WEBSKY.light) }))));
+    SEEN_IN.set(seen, all);
+  }
+  return seen;
+}

@@ -129,7 +129,7 @@ export function drawHeart(pixels: Uint32Array, w: number, h: number, look: Heart
   if (r < 1.2) {
     // One bright cell, and the arms of its light.
     const [x, y] = [Math.floor(cx), Math.floor(cy)];
-    const arm = mix(black, hot, 0.8);
+    const arm = overPage(black, hot, 0.8);
     put(x - 1, y, arm);
     put(x + 1, y, arm);
     put(x, y - 1, arm);
@@ -141,7 +141,7 @@ export function drawHeart(pixels: Uint32Array, w: number, h: number, look: Heart
       const hottest = mix(gold, white, 0.8 * whole);
       for (let oy = -2; oy <= 2; oy += 1) for (let ox = -2; ox <= 2; ox += 1) {
         const far = Math.hypot(ox, oy);
-        if (far <= solid) put(x + ox, y + oy, mix(black, hottest, 0.82 + 0.18 * whole));
+        if (far <= solid) put(x + ox, y + oy, overPage(black, hottest, 0.82 + 0.18 * whole));
       }
     }
     put(x, y, knot >= KNOT_DARK ? black : mix(hot, white, 0.6 + 0.4 * clamp01(look.light)));
@@ -179,7 +179,9 @@ export function drawHeart(pixels: Uint32Array, w: number, h: number, look: Heart
         const come = 0.5 + 0.5 * toward;
         const clump = 0.7 + 0.2 * Math.sin((d / dots) * Math.PI * 10 + k * 4.1) + 0.1 * speck(d * 3 + k);
         const shine = (0.3 + 0.7 * come * (0.35 + 0.65 * come)) * clump * shown;
-        put(Math.floor(cx + (px * c + qx * s) * stray), Math.floor(cy + (py * c + qy * s) * stray), ringShades[Math.round(shine * SHADES)]);
+        // (One with no light yet is no dot.)
+        const shade = Math.round(shine * SHADES);
+        if (shade > 0) put(Math.floor(cx + (px * c + qx * s) * stray), Math.floor(cy + (py * c + qy * s) * stray), ringShades[shade]);
       }
     }
   };

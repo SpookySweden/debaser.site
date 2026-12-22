@@ -56,6 +56,10 @@ for (const row of all) if (row.ink !== undefined) assert.ok(DYES.includes(row.in
 const strip = read('app', 'components', 'backdrops', 'SandboxStrip.tsx');
 assert.ok(/\[ KEY \]/.test(strip) && strip.includes('{key && <MapKey />}'), 'the strip has a KEY key that opens the card');
 const card = read('app', 'components', 'backdrops', 'MapKey.tsx');
-assert.ok(card.includes('keyRows(RAMP)') && card.includes("import { RAMP } from '../../lib/backdrops/cyclical/sim'"), "the card is drawn from the map's own RAMP");
+// (The colours are NATURAL's: seen in GASES or HEAT the sky has others, and the card says whose these are.)
+const titled = (natural) => K.keyRows(RAMP, natural).find((g) => g.title.startsWith('COLOUR')).title;
+assert.ok(!/NATURAL/.test(titled(true)) && /SEEN IN NATURAL/.test(titled(false)), `seen another way, the card says the colours are NATURAL's (${titled(false)})`);
+assert.ok(/keyRows\(RAMP, seenIn === 'natural'\)/.test(card) && card.includes('useSyncExternalStore(subscribeToSeenIn, seenInNow'), 'the card hears which way of seeing is on');
+assert.ok(card.includes('keyRows(RAMP, ') && card.includes("import { RAMP } from '../../lib/backdrops/cyclical/sim'"), "the card is drawn from the map's own RAMP");
 
 console.log(`check-omega-key: OK (${all.length} rows, ${colours.length} colours from the map's ramp)`);
