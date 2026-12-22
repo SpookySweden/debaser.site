@@ -12,7 +12,7 @@ import { VALUE_NAMES, valueWord, type ValuesData } from './core/sim/Values';
 import type { Npc } from './core/world/Npc';
 import { DAY_STEPS, Village } from './village';
 
-type Kind = 'love' | 'hate' | 'theft' | 'share' | 'repay' | 'refused' | 'born' | 'gone' | 'arrived' | 'band' | 'insult' | 'moved' | 'taken-in' | 'expecting' | 'dead' | 'suitor' | 'sowed' | 'harvest' | 'seed' | 'store' | 'empty' | 'kept';
+type Kind = 'love' | 'hate' | 'theft' | 'share' | 'repay' | 'refused' | 'born' | 'gone' | 'arrived' | 'band' | 'insult' | 'moved' | 'taken-in' | 'expecting' | 'dead' | 'suitor' | 'sowed' | 'harvest' | 'seed' | 'store' | 'empty' | 'kept' | 'rations' | 'more' | 'winter';
 type Moment = { day: number; time: string; kind: Kind; who: string; to: string; text: string; odd?: boolean }; // odd = told before others of its kind
 type Errand = { day: number; time: string; goal: string; reason: string };
 
@@ -32,6 +32,9 @@ const MATTERS: Record<Kind, { weight: number; most: number }> = {
   seed: { weight: 8, most: 2 },
   kept: { weight: 7, most: 1 },
   empty: { weight: 7, most: 2 },
+  rations: { weight: 8, most: 2 },
+  more: { weight: 8, most: 2 },
+  winter: { weight: 6, most: 2 },
   moved: { weight: 9, most: 3 },
   theft: { weight: 8, most: 4 },
   hate: { weight: 7, most: 4 },
@@ -74,6 +77,7 @@ const MEMORY: Record<string, (a: string, b: string, way: 1 | -1) => string> = {
   insulted: (a, b) => `${b} had insulted ${a}`,
   tookMeIn: (a, b) => `${b} had let ${a} live by their store`,
   turnedAway: (a, b) => `${b} had not let ${a} live by their store`,
+  ateMore: (a, b) => `${b} had eaten more of what they both lived by than was said`,
   tradedWithMe: (a, b) => `${b} had traded ${a} food`,
   'act:give_food': (a, b) => `${a} had seen ${b} share food`,
   'act:refuse_food': (a, b) => `${a} had seen ${b} turn the hungry away`,
@@ -343,6 +347,11 @@ export class Teller {
       this.add('harvest', who, '', `${list(by) || who} had the harvest in, from ${number(n('strips'))} strip${n('strips') === 1 ? '' : 's'}: ${n('got')} measures for ${n('sown')} sown, ${back.toFixed(1)} for one.${lost}${n('damp') >= 50 ? ' It came in wet.' : ''} They kept ${n('seed')} back for seed.${n('mouths') ? ` What was left would feed the ${number(n('mouths'))} who eat from that store for ${n('days') === 1 ? 'a day' : `${n('days') ? number(n('days')) : 'no'} days`}.` : ''}`);
     } else if (e.type === 'ate-seed') this.add('seed', who, to, `${this.aged(npc)} ${other ? `took from the seed kept back for next year, for ${this.aged(other)}` : 'ate from the seed kept back for next year'}. There were ${n('left')} measures of it left, and ${other ? to : who}'s own heart was ${this.heart(other ?? npc)} full.`);
     else if (e.type === 'store-empty') this.add('empty', who, '', `${this.aged(npc)} took the last there was in their store.${n('mouths') ? ` ${number(n('mouths')).replace(/^./, (c) => c.toUpperCase())} had been living by it.` : ''}`);
+    else if (e.type === 'rationed') this.add('rations', who, '', `${this.aged(npc)} said that the store would not last. It held enough for ${n('days') === 1 ? 'a day' : `${number(n('days'))} days`}, and ${who} reckoned on ${number(n('ahead'))} more before the bushes fed them again. The grown-ups agreed to eat only when their hearts were under ${n('said')}% full.`);
+    else if (e.type === 'took-more') {
+      const saw = String(e.detail?.saw ?? '').split(', ').filter(Boolean).map(nice);
+      this.add('more', who, to, `${this.aged(npc)} ate from the store with a heart ${n('heart')}% full. It had been said that they would wait until ${n('said')}%. ${saw.length ? `Seen by ${list(saw)}.` : 'Nobody saw.'}`, saw.length > 0);
+    } else if (e.type === 'winter') this.add('winter', who, '', `${this.aged(npc)} had reckoned with ${number(n('knew'))} days a year when the bushes don't feed them. It had been ${number(n('was'))}. From now on ${who} would reckon with ${number(n('now'))}.`);
     else if (e.type === 'gleaned') this.add('kept', who, '', `${this.aged(npc)} went out for the seed of wild grass, and began a store with it.`);
     else if (e.type === 'laid-by') this.add('kept', who, '', `${this.aged(npc)} began a store of dried fruit, dreading the lean months (${n('dread')}%).`);
     else if (e.type === 'inherited') {

@@ -180,7 +180,7 @@ export class Village implements Stage {
       ask: () => {},
     };
     this.skills = new Skills(skills);
-    this.growth = new FoodGrowth(survival.growth, this.clock, this, () => 1, () => 1);
+    this.growth = new FoodGrowth(survival.growth, this.clock, this, (s) => this.farming.overBush(s).grows, (s) => this.farming.overBush(s, true).grows, (s) => this.farming.overBush(s).loses);
     // (Before the minds that forget: who was whose decides who has a store when its keeper dies.)
     this.farming = new Farming(farmingData as unknown as FarmingData, this.clock, this, {
       items: this.items,
@@ -190,11 +190,16 @@ export class Village implements Stage {
       pick: (npc, spot) => {
         if (!this.harvest(spot)) return 0;
         this.skills.did(npc, 'FORAGING', spot.texture);
-        const from = survival.food.sources[spot.texture];
-        return from.amount * (this.items.get(from.item)?.heal ?? 0);
+        return this.farming.hooks.worth(spot);
       },
       eatsADay: (npc) => (npc.life.max * survival.hunger.drain * DAY_STEPS * STEP_MS) / survival.hunger.drainEveryMs,
       burn: (npc, hours) => this.needs.get(npc)?.burn((hours * 3_600_000 * survival.hunger.drain) / survival.hunger.drainEveryMs),
+      worth: (spot) => {
+        const from = survival.food.sources[spot.texture];
+        return from.amount * (this.items.get(from.item)?.heal ?? 0);
+      },
+      firm: (npc) => this.social.firmness(npc),
+      saw: (npc) => this.social.watchers(hard.choices.steal.act, npc, [npc]),
       soil: (x, y) => this.growth.soil({ texture: 'field', x, y }),
       remember: (npc, about, kind, ev) => this.social.ofStores(npc, about, kind, ev),
       month: () => new Date(this.clock.now).getUTCMonth() + 1,
@@ -204,6 +209,7 @@ export class Village implements Stage {
       },
     });
     this.fields(plan, seed);
+    this.farming.shareOut(this.foodSpots);
     this.population = new Population(people, this.clock, this, this.chat);
     this.population.spareNames = NAMES;
     // (Strangers who come later take the names nobody here was given.)
@@ -597,6 +603,7 @@ export class Village implements Stage {
       ate: () => this.social.witnessEating(npc),
       stash: () => this.farming.larder(npc),
       fromStash: () => this.farming.draw(npc),
+      burns: () => this.farming.burns(npc),
       get asleep() {
         return npc.asleep;
       },

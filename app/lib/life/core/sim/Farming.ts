@@ -8,7 +8,7 @@ import type { Causes } from './Causes';
 import type { DayClock } from './DayClock';
 import { hashText, Rng } from './Rng';
 import type { Spot } from './Needs';
-import type { Climate, Sky, SkyData } from './Sky';
+import { MOST_WATER, type Climate, type Sky, type SkyData } from './Sky';
 import { hypot, pow } from './steady';
 import type { Values } from './Values';
 
@@ -64,6 +64,22 @@ export interface FarmingData {
     talk: number;
     watching: number;
     watchRadius: number;
+    winter: [number, number]; // the days a year the bushes don't feed people, as it was wherever they come from
+    reckonsOnDay: number; // of the year: the height of summer, when what the last winter was is known
+    wholeYear: number; // days one must have been here to know a year
+  };
+  body: {
+    spares: number; // the share a body burns less as its heart empties
+    shivers: number; // ...and more, for each degree of frost
+  };
+  // Eating less (see lineOf).
+  ration: {
+    least: number; // the heart nobody goes below beside food
+    faith: number; // how much less one with no faith in the ground holds out
+    child: number; // how much more with a child at the table
+    liking: number; // how much more, or less, by who else is
+    margin: number; // over what was said by this much is more than was said
+    keeps: number; // how far somebody of no great loyalty keeps to what was said
   };
   work: { label: string; weight: number; spellMs: number; burns: number; child: number; weedFrom: number; far: [number, number][] };
   join: {
@@ -79,6 +95,9 @@ export interface LandMind {
   dread: number; // 0-1
   bush: { spot: Spot; hours: number } | null; // the one it's stripping, and the hours at it
   asked: Map<number, number>; // the stores it asked to share, and when (world time)
+  winter: number; // the days a year the bushes don't feed those who live by them, as far as it knows
+  lean: number; // ...so far, since the height of last summer
+  days: number; // the days it has been counting
 }
 
 export type Hurt = 'dry' | 'wet' | 'weeds' | 'frost' | 'standing';
@@ -123,6 +142,12 @@ export interface Store {
   keepers: Npc[];
   harvests: Harvest[];
   now: Harvest | null; // the one coming in
+  // In the lean months (see reckon): how full a heart may be and still be fed from it, as those who keep it agreed (null = nobody said
+  // anything), and as each of them holds to it; who took more than that this winter.
+  said: number | null;
+  lines: Map<Npc, number>;
+  took: Set<Npc>;
+  spoke: boolean; // it was told already this winter
 }
 
 type Task = 'breaking' | 'digging' | 'sowing' | 'weeding' | 'reaping' | 'gleaning' | 'drying';
@@ -142,10 +167,16 @@ export interface FarmingHooks {
   eatsADay(npc: Npc): number; // heart pixels
   burn(npc: Npc, hours: number): void; // work makes hungry
   soil(x: number, y: number): number;
+  worth(spot: Spot): number; // heart pixels of food there when it bears
+  firm(npc: Npc): number; // how set in its ways it is now, 0-1 (talkMath.firmness)
+  saw(npc: Npc): Npc[]; // who sees what it does now
   remember(npc: Npc, about: Npc, kind: string, ev: number | null): void;
   month(): number; // 1-12
   dayOfYear(): number; // 0-364
 }
+
+/** What the weather does to wild bushes: how much of their usual pace they grow at, and the share of what hangs on them that a day takes. */
+export type Bush = { grows: number; loses: number };
 
 /** The ground of one settlement: its strips, its wild grass, its weather. */
 export interface Land {
@@ -156,9 +187,17 @@ export interface Land {
   tufts: { x: number; y: number; left: number }[];
   sky: Sky;
   water: number; // in the ground
+  warm: number; // today
+  bush: Bush; // what today does to it
+  spots: Spot[]; // the wild food round it
+  picked: number; // heart pixels taken off them since yesterday morning
+  lean: boolean; // what hung on them and what was picked would not have fed those who live here
+  thin: number; // 0-1: how many of the last days were lean, the last week counting most
 }
 
 const HOUR_MS = 3_600_000;
+const MORNING = 7; // o'clock: when they look at what there is
+const A_WEEK = 7; // days: one good morning doesn't end the lean months, nor one bad one begin them
 const REACH = 14; // px: near enough to work it, or to put a hand in the store
 const NONE = (): Record<Hurt, number> => ({ dry: 0, wet: 0, weeds: 0, frost: 0, standing: 0 });
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
@@ -170,9 +209,11 @@ export class Farming implements LandBrain {
   readonly lands: Land[] = [];
   /** Every measure of grain there ever was: where it came from, and where it went. */
   readonly book = { brought: 0, reaped: 0, gleaned: 0, dried: 0, eaten: 0, sown: 0, spoilt: 0, robbed: 0 };
-  readonly stats = { strips: 0, crops: 0, lostCrops: 0, joined: 0, turnedAway: 0, seedEaten: 0, inherited: 0 };
+  readonly stats = { strips: 0, crops: 0, lostCrops: 0, joined: 0, turnedAway: 0, seedEaten: 0, inherited: 0, rationed: 0, tookMore: 0 };
   private nextId = 1;
   private day: number;
+  private mornings: number;
+  private readonly groundOf = new Map<Spot, Land>();
   private lastWork = new Map<Npc, number>();
   private ripens = new Map<string, boolean>();
   private pending: (() => void)[] = []; // told once the going that caused it is on record
@@ -181,9 +222,14 @@ export class Farming implements LandBrain {
     readonly data: FarmingData,
     private clock: DayClock,
     private main: Stage,
-    private hooks: FarmingHooks,
+    readonly hooks: FarmingHooks,
   ) {
     this.day = clock.day;
+    this.mornings = clock.day - 1;
+    main.worldEvents.on('food-picked', (s: Spot) => {
+      const l = this.groundOf.get(s);
+      if (l) l.picked += this.hooks.worth(s);
+    });
     // (Heard before anybody forgets the one who has gone: who was whose decides who has the store now.)
     main.worldEvents.on('npc-removed', (gone: Npc, left: boolean, cause = 'other') => this.lost(gone, left, cause));
   }
@@ -191,11 +237,22 @@ export class Farming implements LandBrain {
   // ---------- the ground ----------
 
   addLand(place: string, at: { x: number; y: number }, strips: { x: number; y: number }[], tufts: { x: number; y: number }[], sky: Sky): void {
+    const warm = sky.warmth(this.day, this.hooks.dayOfYear());
     this.lands.push({
-      place, ...at, sky, water: 1,
+      place, ...at, sky, water: 1, warm, bush: this.overBushes(warm, 1), spots: [], picked: 0, lean: false, thin: 0,
       strips: strips.map((s) => ({ id: this.nextId++, ...s, soil: this.hooks.soil(s.x, s.y), rested: 1, state: 'rough', broken: false, by: null, done: 0, seed: 0, grown: 0, plants: 1, weeds: 1, reaped: 0, got: 0, gone: 0, lost: NONE() })),
       tufts: tufts.map((t) => ({ ...t, left: this.data.wild.perTuft })),
     });
+  }
+
+  /** Whose bushes are whose: each to the land it's nearest to. Call once the lands are all there. */
+  shareOut(spots: readonly Spot[]): void {
+    for (const s of spots) {
+      const l = this.lands.reduce<Land | null>((a, b) => (!a || hypot(b.x - s.x, b.y - s.y) < hypot(a.x - s.x, a.y - s.y) ? b : a), null);
+      if (!l) continue;
+      l.spots.push(s);
+      this.groundOf.set(s, l);
+    }
   }
 
   landOf(at: { x: number; y: number }): Land | null {
@@ -217,7 +274,7 @@ export class Farming implements LandBrain {
     const between = ([a, b]: [number, number]) => a + (b - a) * rng.next();
     const grown = can(npc, 'fend');
     const farmed = grown && rng.next() < m.farmed;
-    return (npc.land = { craft: farmed ? between(m.craft) : 0, hope: farmed ? between(m.hope) : 1, dread: grown ? rng.next() : 0, bush: null, asked: new Map() });
+    return (npc.land = { craft: farmed ? between(m.craft) : 0, hope: farmed ? between(m.hope) : 1, dread: grown ? rng.next() : 0, winter: grown ? between(m.winter) : 0, lean: 0, days: 0, bush: null, asked: new Map() });
   }
 
   knows(npc: Npc): boolean {
@@ -261,7 +318,7 @@ export class Farming implements LandBrain {
   }
 
   private start(npc: Npc, keepers: Npc[]): Store {
-    const s: Store = { id: this.nextId++, x: npc.data.x, y: npc.data.y, grain: 0, seed: 0, dried: 0, damp: 0, keepers: [...keepers], harvests: [], now: null };
+    const s: Store = { id: this.nextId++, x: npc.data.x, y: npc.data.y, grain: 0, seed: 0, dried: 0, damp: 0, keepers: [...keepers], harvests: [], now: null, said: null, lines: new Map(), took: new Set(), spoke: false };
     this.stores.push(s);
     return s;
   }
@@ -308,13 +365,19 @@ export class Farming implements LandBrain {
   /** Where it would go for food out of a store now, for itself (or for a `child`, by how empty the child's heart is). */
   larder(npc: Npc, child?: Npc): Store | null {
     const s = this.stocked(npc, child);
-    return s && this.leaves(npc, s) ? null : s;
+    return s && (this.leaves(npc, s) || (!child && this.holdsBack(npc, s))) ? null : s;
   }
 
   /** The wild food it goes to, further off than usual, sooner than open a store it could eat from (null = it isn't sparing one). */
   spares(npc: Npc): Spot | null {
     const s = this.stocked(npc);
-    return s && this.leaves(npc, s) ? this.hooks.wild(npc) : null;
+    return s && (this.leaves(npc, s) || this.holdsBack(npc, s)) ? this.hooks.wild(npc) : null;
+  }
+
+  // On short rations: its heart is as full as it lets the store keep it.
+  private holdsBack(npc: Npc, s: Store): boolean {
+    const line = s.lines.get(npc);
+    return line !== undefined && line < 1 && heartOf(npc) >= line;
   }
 
   // It leaves the store be while any bush within a walk bears, unless there's more in it than it dreads needing. (A child goes
@@ -344,7 +407,8 @@ export class Farming implements LandBrain {
     const one = this.out(npc, s, child);
     if (!one) return null;
     this.book.eaten++;
-    this.fill(npc, s, child);
+    if (!child) this.tookMore(npc, s);
+    this.fill(npc, s, child, heartOf(npc) + (one.heal ?? 0) / Math.max(1, npc.life.max));
     return one;
   }
 
@@ -356,8 +420,12 @@ export class Farming implements LandBrain {
     return !!npc.pouch?.hasFood;
   }
 
-  private fill(npc: Npc, s: Store, child?: Npc): void {
+  // (`heart` = how full its own is by now: on short rations it takes no more for the way than would fill it that far.)
+  private fill(npc: Npc, s: Store, child?: Npc, heart = 0): void {
+    const line = child ? 1 : (s.lines.get(npc) ?? 1);
     while (npc.pouch && !npc.pouch.full) {
+      const held = npc.pouch.items.reduce((a, i) => a + (i.heal ?? 0), 0) / Math.max(1, npc.life.max);
+      if (line < 1 && heart + held >= line) return;
       const item = this.out(npc, s, child);
       if (!item) return;
       npc.pouch.add(item.id);
@@ -379,6 +447,18 @@ export class Farming implements LandBrain {
     } else return null;
     if (this.holds(s) < 1) this.causes?.event('store-empty', npc.id, 'THE STORE IS EMPTY', { detail: { mouths: this.atTable(s).length } });
     return item;
+  }
+
+  // It has just eaten with a heart fuller than was said. Whoever is by sees it, and holds it against them if they live by that store too.
+  private tookMore(npc: Npc, s: Store): void {
+    if (s.said === null || !s.lines.has(npc) || heartOf(npc) < s.said + this.data.ration.margin) return;
+    const by = this.hooks.saw(npc).filter((n) => n !== npc && this.livesBy(n, s));
+    const first = !s.took.has(npc);
+    s.took.add(npc);
+    if (!first && !by.length) return;
+    if (first) this.stats.tookMore++;
+    const ev = first ? (this.causes?.event('took-more', npc.id, by.length ? 'SEEN' : 'NOBODY SAW', { target: by[0]?.id, detail: { store: s.id, heart: Math.round(heartOf(npc) * 100), said: Math.round(s.said * 100), saw: by.map((n) => n.data.name).join(', ') } }) ?? null) : null;
+    for (const n of by) this.hooks.remember(n, npc, 'ateMore', ev);
   }
 
   private readonly ateSeed = new Set<Store>(); // (told once a harvest)
@@ -469,6 +549,10 @@ export class Farming implements LandBrain {
 
   private lost(gone: Npc, left: boolean, cause: string): void {
     this.lastWork.delete(gone);
+    for (const s of this.stores) {
+      s.lines.delete(gone);
+      s.took.delete(gone);
+    }
     if (!left && cause === 'starved') for (const n of this.main.everyone) if (n !== gone && can(n, 'witness') && n.settlement === gone.settlement) this.fear(n, this.data.mind.dreadPerDeath);
     for (const s of this.stores) {
       if (!s.keepers.includes(gone)) continue;
@@ -543,6 +627,118 @@ export class Farming implements LandBrain {
       this.day++;
       this.daily();
     }
+    if (this.mornings < this.day && this.clock.hour >= MORNING) {
+      this.mornings = this.day;
+      this.morning();
+    }
+  }
+
+  // ---------- the mornings: what there is, and how long it must last ----------
+
+  private morning(): void {
+    const { mind: m } = this.data;
+    const height = this.hooks.dayOfYear() === m.reckonsOnDay;
+    for (const l of this.lands) {
+      const here = this.main.everyone.filter((n) => !n.journey && this.livesOn(n, l));
+      const hangs = l.spots.reduce((a, s) => a + (this.main.hasFood(s) ? this.hooks.worth(s) : 0), 0);
+      l.lean = hangs + l.picked < here.reduce((a, n) => a + this.hooks.eatsADay(n), 0);
+      l.picked = 0;
+      l.thin += ((l.lean ? 1 : 0) - l.thin) / A_WEEK;
+      for (const n of here) {
+        if (!can(n, 'witness')) continue;
+        const mine = this.mind(n);
+        mine.days++;
+        if (l.lean) mine.lean++;
+        if (height) this.winterWas(n, mine);
+      }
+      for (const s of this.stores) if (this.landOf(s) === l) this.reckon(s, l, height);
+    }
+  }
+
+  private livesOn(npc: Npc, l: Land): boolean {
+    return this.landOf(npc.data) === l;
+  }
+
+  // At the height of summer it knows what the last winter was. Seen whole, it counts for as much as all it knew before; seen in part,
+  // only if that part was longer already than any it knew.
+  private winterWas(npc: Npc, mine: LandMind): void {
+    const { seen, wholeYear } = this.data.mind;
+    const [knew, was] = [mine.winter, mine.lean];
+    if (mine.days >= wholeYear || (knew > 0 && was > knew)) {
+      mine.winter += (was - knew) * seen;
+      this.causes?.event('winter', npc.id, was > knew ? 'LONGER THAN IT RECKONED' : 'SHORTER THAN IT RECKONED', { detail: { knew: Math.round(knew), was, now: Math.round(mine.winter) } });
+    }
+    [mine.lean, mine.days] = [0, 0];
+  }
+
+  /** The lean days it thinks are still to come this winter. (Once a winter has gone on longer than any it knew, it expects as much again as that.) */
+  ahead(npc: Npc): number {
+    const m = this.mind(npc);
+    return Math.abs(m.winter - m.lean);
+  }
+
+  // The lean months, and a store that somebody thinks won't last them: each grown-up at the table reckons for themselves how far to go
+  // hungry, those who keep it agree on the middle of it, and each holds to that as far as they can.
+  private reckon(s: Store, l: Land, height: boolean): void {
+    s.lines.clear();
+    s.said = null;
+    if (height) {
+      s.took.clear();
+      s.spoke = false;
+    }
+    if (l.thin < 0.5 || this.daysLeft(s) < 1) return;
+    const table = this.atTable(s);
+    const eaters = table.filter((n) => can(n, 'fend'));
+    const own = new Map(eaters.map((n) => [n, this.lineOf(n, s, table)]));
+    const says = eaters.filter((n) => s.keepers.includes(n));
+    if (!says.length) return;
+    const said = says.reduce((a, n) => a + own.get(n)!, 0) / says.length;
+    if (said > 0.99) return;
+    s.said = said;
+    for (const n of eaters) {
+      const mine = own.get(n)!;
+      const means = mine + (said - mine) * this.keepsTo(n, table);
+      // (Meaning to is one thing. The young, the hungry and the low in spirits give in sooner.)
+      s.lines.set(n, means + (1 - means) * (1 - this.hooks.firm(n)));
+    }
+    if (s.spoke) return;
+    s.spoke = true;
+    this.stats.rationed++;
+    const first = says.reduce((a, b) => (own.get(b)! < own.get(a)! ? b : a));
+    this.causes?.event('rationed', first.id, 'IT WOULD NOT LAST THE WINTER', { detail: { store: s.id, days: Math.round(this.daysLeft(s)), ahead: Math.round(this.ahead(first)), said: Math.round(said * 100), mouths: table.length } });
+  }
+
+  // How full a heart it would stop at (1 = it eats as ever). As empty as makes the store last, by what a body can spare, but only so far
+  // as it's ready to go hungry for it: by its dread, its faith that there will be another harvest, and who else is at the table.
+  private lineOf(npc: Npc, s: Store, table: Npc[]): number {
+    const { least, faith, child, liking } = this.data.ration;
+    const lasts = this.daysLeft(s) / Math.max(1, this.ahead(npc));
+    if (lasts >= 1) return 1;
+    const need = Math.max(least, 1 - (1 - lasts) / this.data.body.spares);
+    const ready = this.mind(npc).dread - faith * (1 - this.trust(npc)) + (table.some((n) => !can(n, 'fend')) ? child : 0) + liking * this.fond(npc, table);
+    return 1 - clamp01(ready) * (1 - need);
+  }
+
+  // What it thinks of the others at the table, -1 to 1.
+  private fond(npc: Npc, table: Npc[]): number {
+    const others = table.filter((n) => n !== npc);
+    return others.length ? others.reduce((a, n) => a + npc.impressionOf(n), 0) / others.length / 10 : 0;
+  }
+
+  // How far it holds to what was said and not to what it would do itself, 0-1: by its loyalty, and what it thinks of the others.
+  private keepsTo(npc: Npc, table: Npc[]): number {
+    return clamp01(this.data.ration.keeps + this.hooks.values(npc).LOYALTY / 200 + this.fond(npc, table) / 2);
+  }
+
+  /**
+   * What its body burns, against a full one's (1): less the emptier its heart, as a starved body does, but in frost it shivers, and
+   * the thin shiver most.
+   */
+  burns(npc: Npc): number {
+    const empty = 1 - clamp01(heartOf(npc));
+    const l = this.landOf(npc);
+    const frost = l ? Math.max(0, this.data.hurts.frost.below - l.warm) : 0;
+    return 1 - this.data.body.spares * empty + this.data.body.shivers * frost * empty;
   }
 
   private daily(): void {
@@ -600,11 +796,38 @@ export class Farming implements LandBrain {
     return Math.max(0, Math.min(warmth, this.data.strip.growsUpTo) - this.data.strip.growsFrom);
   }
 
-  // A day's weather over the strips.
+  // What a day's weather takes from what stands out in it, a share for each way: the field's crop and what hangs on the bushes alike.
+  private takes(warm: number, water: number): Pick<Record<Hurt, number>, 'dry' | 'wet' | 'frost'> {
+    const { dry, wet, frost } = this.data.hurts;
+    return {
+      frost: warm < frost.below ? frost.perDay : 0,
+      dry: water < dry.below ? (dry.perDay * (dry.below - water)) / dry.below : 0,
+      wet: water > wet.above ? wet.perDay : 0,
+    };
+  }
+
+  // A bush in frozen ground makes nothing; in dry ground less the drier it is, in drowned ground less the more it stands in water.
+  private overBushes(warm: number, water: number): Bush {
+    const { dry, wet, frost } = this.data.hurts;
+    const t = this.takes(warm, water);
+    const grows = warm < frost.below ? 0 : water < dry.below ? water / dry.below : water > wet.above ? Math.max(0, (MOST_WATER - water) / (MOST_WATER - wet.above)) : 1;
+    return { grows, loses: Math.min(1, t.dry + t.wet + t.frost) };
+  }
+
+  /** The weather over a bush, today, or as it usually is at this time of year (a bush far from any land: none). */
+  overBush(spot: Spot, usual = false): Bush {
+    const l = this.groundOf.get(spot);
+    if (!l) return { grows: 1, loses: 0 };
+    return usual ? { grows: l.sky.usual(this.hooks.dayOfYear()) < this.data.hurts.frost.below ? 0 : 1, loses: 0 } : l.bush;
+  }
+
+  // A day's weather over the bushes and the strips.
   private weather(l: Land, doy: number): void {
     const { strip, hurts: h } = this.data;
-    const warm = l.sky.warmth(this.day, doy);
+    const warm = (l.warm = l.sky.warmth(this.day, doy));
     l.water = l.sky.soaked(l.water, this.day, doy);
+    l.bush = this.overBushes(warm, l.water);
+    const taken = this.takes(warm, l.water);
     const grow = this.growsAt(warm);
     for (const p of l.strips) {
       if (p.state === 'rough') continue;
@@ -616,10 +839,10 @@ export class Farming implements LandBrain {
         p.plants -= gone;
         p.lost[why] += gone;
       };
-      if (warm < h.frost.below) hit('frost', h.frost.perDay);
+      hit('frost', taken.frost);
       if (p.state === 'sown') {
-        if (l.water < h.dry.below) hit('dry', (h.dry.perDay * (h.dry.below - l.water)) / h.dry.below);
-        if (l.water > h.wet.above) hit('wet', h.wet.perDay);
+        hit('dry', taken.dry);
+        hit('wet', taken.wet);
         if (grow > 0) hit('weeds', h.weeds.perDay * p.weeds);
         p.grown += grow;
         if (p.grown >= strip.ripeAfter) p.state = 'ripe';
@@ -823,11 +1046,11 @@ export class Farming implements LandBrain {
 
   // ---------- the work ----------
 
-  /** How much of an hour's work it gets done in an hour: by its craft, its age and how weak it is. */
+  /** How much of an hour's work it gets done in an hour: by its craft, its age and how weak it is (a body that burns less does less). */
   pace(npc: Npc): number {
     const skill = 0.6 + 0.4 * Math.min(1, this.mind(npc).craft / this.data.mind.masterAt);
-    const heart = npc.life.value / Math.max(1, npc.life.max);
-    return skill * (can(npc, 'band') ? 1 : this.data.work.child) * Math.min(1, heart * 2);
+    const heart = heartOf(npc);
+    return skill * (can(npc, 'band') ? 1 : this.data.work.child) * Math.min(1, heart * 2) * (1 - this.data.body.spares * (1 - heart));
   }
 
   private work(npc: Npc, f: FieldWork, hours: number): void {
@@ -1025,4 +1248,5 @@ export class Farming implements LandBrain {
   }
 }
 
+const heartOf = (npc: Npc): number => npc.life.value / Math.max(1, npc.life.max);
 const pct = (n: number) => `${Math.round(n * 100)}%`;

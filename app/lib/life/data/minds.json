@@ -186,6 +186,7 @@
     "liedAboutMe": {"label":"TOLD LIES ABOUT ME","told":"TOLD LIES ABOUT {teller}","lastsMs":864000000,"stack":3},
     "toldOnMe": {"label":"TOLD ON ME","lastsMs":259200000,"stack":3},
     "tookMeIn": {"label":"LET ME LIVE BY THEIR STORE","told":"SHARED A STORE WITH {teller}","lastsMs":7776000000,"stack":1},
-    "turnedAway": {"label":"WOULDN'T SHARE THEIR STORE","told":"TURNED {teller} AWAY FROM THEIR STORE","lastsMs":864000000,"stack":2}
+    "turnedAway": {"label":"WOULDN'T SHARE THEIR STORE","told":"TURNED {teller} AWAY FROM THEIR STORE","lastsMs":864000000,"stack":2},
+    "ateMore": {"label":"ATE MORE THAN WAS SAID","told":"ATE MORE THAN THEIR SHARE OF WHAT {teller} LIVES BY","lastsMs":864000000,"stack":3}
   }
 }
