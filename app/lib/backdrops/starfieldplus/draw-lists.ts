@@ -33,7 +33,7 @@ type Axes = { rx: number; ry: number; rz: number; ux: number; uy: number; uz: nu
  * TWO SUNS: the light of a world of a pair (`at`: its place from the first sun, as its first light is worked out): the brightest
  * of the other suns there, its direction in `fr` (the frame the first light is in), and each sun's cut for being dimmer than the
  * brightest there (`two-suns.ts` `litValue`; a triple's dimmest other sun lights nothing).
- * One that comes and goes (`Companion.shows`) opens its lit side from a point as its disc swells, and closes it so: at 0 its cut leaves nothing lit (SHUT).
+ * The side of one that comes and goes (`Companion.shows`) brightens from nothing as its disc swells, and fades so.
  */
 export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec, time: number, n: number, fr: Axes): void {
   const l1 = lightOfSun(system.radius, kelvinOf(system.heat)) / Math.max(at.x * at.x + at.y * at.y + at.z * at.z, 1e-9);
@@ -56,14 +56,11 @@ export function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec
   s.l2y[n] = -(bx * fr.ux + by * fr.uy + bz * fr.uz);
   s.l2z[n] = bx * fr.fx + by * fr.fy + bz * fr.fz;
   s.cut1[n] = (1 - l1 / most) * DIM_COST;
-  const cut = (1 - best / most) * DIM_COST;
-  s.cut2[n] = shows < 1 ? cut + (SHUT - cut) * (1 - shows) : cut;
+  s.cut2[n] = (1 - best / most) * DIM_COST;
   s.lit1[n] = litShare(l1 / most);
   s.lit2[n] = litShare(best / most) * shows;
   s.heat2[n] = heat;
 }
-/** A cut that leaves nothing lit: a face straight on to its sun (1) comes to the end of the dither into night (-0.12). */
-const SHUT = 1.12;
 
 /** Which sky was drawn last into `scratch`, and how many bodies it listed (a click looks there for what is under it). */
 export const drawnBy: { is: StarState | null } = { is: null };

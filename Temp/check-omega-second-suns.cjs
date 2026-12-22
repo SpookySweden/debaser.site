@@ -23,7 +23,7 @@
  *  14. a PASS let go of while time runs back goes on its way and fades, and does not vanish;
  *  15. drawn wherever it is in view: its first sun behind you, off the screen, burnt out (at its own size) or gone; and the sun a system was born with is
  *      never the one that is dimmed;
- *  16. a gas giant lit by both: the second side opens from a point as the sun swells, never in one step, in that sun's own colour, on the bands, on the clouds
+ *  16. a gas giant lit by both: the second side brightens from nothing as the sun swells, never in one step, over its whole half, in that sun's own colour, on the bands, on the clouds
  *      over them and low down among them; one sun, and every one of it is as it was.
  * Plants (SUNS_PLANT=name, or --plants): each must fail.
  * Run through `npm run checks -- --names check-omega-second-suns.cjs`.
@@ -71,18 +71,18 @@ const PLANTS = {
   'dark-patch-on-a-tinted-desk': [HOOK, 'const under = pixels[py * w + px] || empty;', 'const under = pixels[py * w + px] || pixel(0, 0, 0);'],
   'old-age-pushes-it-off': [LIVE, 'one.whole && !untouched(sky, e.system)', 'one.whole && sky.sb.how[e.system] !== WHOLE'],
   'cannot-be-held-at-an-old-sun': [LIVE, 'one.kept.light < SEEN_FROM || !untouched(sky, k)', 'one.kept.light < SEEN_FROM || sky.sb.how[k] !== WHOLE'],
+  'old-age-not-told': [HOOK, 'aged: (k) => galaxy.agedDwarf[k] === 1,', ''],
   'held-at-a-blown-sun': [LIVE, 'one.kept.light < SEEN_FROM || !untouched(sky, k)', 'one.kept.light < SEEN_FROM'],
   'vanishes-as-time-runs-back': [LIVE, 'const dt = Math.abs(s - last) * Math.max(1, minutes) * 60;', 'const dt = (s - last) * Math.max(1, minutes) * 60;\n    if (dt < 0 && one.loose !== null) one.loose.age = Infinity;'],
-  'mark-gone-altogether': [LIVE, 'if (one.now !== null && !chosen.includes(one.w.event)) chosen.push(one.w.event);', 'if (one.now !== null && !chosen.includes(one.w.event)) chosen.push(one.w.event);\n  if ([...live.wanderers.values()].every((one) => one.now === null)) chosen.length = 0;'],
+  'mark-gone-altogether': [LIVE, 'if (one.now !== null && !chosen.includes(one.w.event)) chosen.push(one.w.event);', 'if (one.now !== null && !chosen.includes(one.w.event)) chosen.push(one.w.event);\n  for (const one of live.wanderers.values()) if (one.now === null && chosen.includes(one.w.event)) chosen.splice(chosen.indexOf(one.w.event), 1);'],
   'gone-with-its-host-off-the-screen': [SYSTEMS_TS, 'depth > NEAR_PLANE && comer === 0 &&', 'depth > NEAR_PLANE &&'],
   'gone-with-its-host-behind': [SYSTEMS_TS, '-Math.max(system.reach, comer) * sunIn(state)', '-system.reach * sunIn(state)'],
   'gone-at-a-dead-sun': [SYSTEMS_TS, 'how === DWARF ? comersOf(system) : pair;', 'how === DWARF ? null : pair;'],
   'gone-with-a-lost-sun': [HOOK, 'const alone = galaxy.sb.how[k] === GONE && sun !== null;', 'const alone = false;'],
   'the-born-one-dimmed': [HOOK, ' || pairPick.c[i] !== one.suns.length - 1) continue;', ') continue;'],
-  'lit-side-in-one-step': [LISTS, 'shows < 1 ? cut + (SHUT - cut) * (1 - shows) : cut;', 'cut;'],
   'close-side-in-one-step': [LISTS, 's.lit2[n] = litShare(best / most) * shows;', 's.lit2[n] = 0.4;'],
   'lit-in-the-first-suns-colour': [CLOSE, 'mix(night, mix(tone, two.ink, TWO_TINT), two.lit2)', 'mix(night, tone, two.lit2)'],
-  'side-by-its-first-sun-only': [BODIES, 's.cap[n], frame, second);', 's.cap[n], frame, undefined);'],
+  'side-by-its-first-sun-only': [BODIES, 'const second = twoAt(n, (heat) =>', 'const second = undefined && twoAt(n, (heat) =>'],
   'clouds-dark-on-its-side': [CLOSE, 'if (two !== undefined && (day === 0 || two.lit2 > two.lit1)) {', 'if (false) {'],
   'dark-low-down': [GIANTS, 'const other = two !== undefined && ', 'const other = false && '],
   'cell-switches-on': [HOOK, 'onPage(mix(behind(pixels, w, h, x, y, empty), ink, light), empty);', 'ink;'],
@@ -632,6 +632,7 @@ function hold(a, from, out, steps, kept) {
   }
   r.at(lastOf(LEAVES.w) + 5);
   const [gone] = L.fatedMarks(r.live, r.sky, r.live.s, MIN, true);
+  assert.ok(gone !== undefined, '10: gone, it still has a mark');
   assert.ok(gone.now === undefined && gone.x === s.x && L.wandererAt(r.live, r.sky, LEAVES.e.id) === null, '10: gone, its mark is on its system');
   assert.ok(W.wanderWords(STAYS.w, 60 * 30).endsWith('IT STAYED') && /PASSING NOW · GONE IN 2/.test(W.wanderWords(PASS.w, 70)) && W.wanderWords(PASS.w, -5) === '', '10: a PASS\'s and a stayer\'s words');
   ok(true, `10: "${words}"; its mark is on it, and the flight from the mark keeps it and its first sun in the picture`);
@@ -771,7 +772,9 @@ function hold(a, from, out, steps, kept) {
     // (`to` null: at the second sun where it is drawn from there: how wide a system is drawn goes by how near you are, so it is aimed at again.)
     const from = (pos, to) => {
       const c = g.camera;
-      for (let j = 0; j < 4; j += 1) {
+      const given = pos;
+      for (let j = 0; j < 12; j += 1) {
+        if (typeof given === 'function') pos = given(sunAt(), hostAt());
         const at2 = to ?? sunAt();
         const d = { x: at2.x - pos.x, y: at2.y - pos.y, z: at2.z - pos.z };
         Object.assign(c, { x: pos.x, y: pos.y, z: pos.z, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y / Math.hypot(d.x, d.y, d.z)) });
@@ -792,12 +795,18 @@ function hold(a, from, out, steps, kept) {
     const back = V3(W0, H0, 1.4);
     const plain = from(back, null);
     assert.ok(plain.host.depth > 0 && plain.cell > 300 && plain.glow > 60, `15: seen past its first sun: its cell ${plain.cell}, ${plain.glow} lit round it`);
-    const behind = from(V3(W0, H0, 0.5), null);
-    assert.ok(behind.host.depth < 0 && behind.cell > 300 && behind.glow > 60, `15: its first sun behind you: its cell ${behind.cell}, ${behind.glow} lit round it`);
+    // (Nearer than that the system is drawn at its true width: farther behind you than its own worlds reach.)
+    const reach = g.systems[e.system].reach * loadTs(at('starfieldplus/stretch.ts')).RATIOS.SUN;
+    const behind = from((sun, host) => V3(sun, host, 0.4), null);
+    assert.ok(behind.host.depth < -reach * 1.05, `15: its first sun farther behind than its worlds reach (${behind.host.depth.toFixed(0)}, ${reach.toFixed(0)})`);
+    assert.ok( behind.cell > 300 && behind.glow > 60, `15: its first sun behind you: its cell ${behind.cell}, ${behind.glow} lit round it`);
     // In front of you still, but off the picture, past where its own worlds reach: from beside the line between them.
-    const across = { x: (W0.z - H0.z) / span, y: 0, z: -(W0.x - H0.x) / span };
-    const beside = from({ x: H0.x + across.x * span * 0.7 - (W0.x - H0.x) * 0.1, y: H0.y - (W0.y - H0.y) * 0.1, z: H0.z + across.z * span * 0.7 - (W0.z - H0.z) * 0.1 }, null);
-    assert.ok(beside.host.depth > 1 && (beside.host.sx < -20 || beside.host.sx > 340), `15: its first sun ahead but off the picture (${beside.host.sx.toFixed(0)}, ${beside.host.depth.toFixed(0)} ahead)`);
+    const beside = from((sun, host) => {
+      const [x, z] = [sun.x - host.x, sun.z - host.z];
+      return { x: host.x + x * 0.15 + z * 0.55, y: host.y - 0.1 * (sun.y - host.y), z: host.z + z * 0.15 - x * 0.55 };
+    }, null);
+    const past = (reach * g.camera.focal) / beside.host.depth;
+    assert.ok(beside.host.depth > 1 && (beside.host.sx < -past || beside.host.sx > 320 + past), `15: its first sun ahead but off the picture, and its worlds with it (${beside.host.sx.toFixed(0)}, ${beside.host.depth.toFixed(0)} ahead, they reach ${past.toFixed(0)})`);
     assert.ok(beside.cell > 300 && beside.glow > 60, `15: its first sun off the side of the picture: its cell ${beside.cell}, ${beside.glow} lit round it`);
     // Its first sun burnt out; and taken away.
     const how = g.sb.how[e.system];
@@ -828,6 +837,11 @@ function hold(a, from, out, steps, kept) {
     ok(true, `15: drawn wherever it is in view: its first sun behind you (${behind.cell}), off the picture (${beside.cell}), burnt out (${dead.cell}, its own size) or gone (${lost.cell}); a born one is never dimmed for it`);
   }
 
+  {
+    const [how, sky] = [state.galaxy.sb.how, H.fatedSky(state.galaxy)];
+    const dead = state.galaxy.systems.map((_, k) => k).filter((k) => how[k] === P.DWARF);
+    assert.ok(dead.length > 0 && dead.every((k) => sky.aged?.(k) === true) && state.galaxy.systems.every((_, k) => how[k] !== P.WHOLE || sky.aged?.(k) !== true), `13: in the galaxy itself, every sun gone out of old age is known as one (${dead.length} of them)`);
+  }
   // A gas giant there, followed, looked at from the second sun's side: that side is lit in the picture itself, and dark with none there.
   {
     // (Dot 55 of the same cycle: a caught sun at 0.477 at a system whose first sun still burns, its outermost world a gas giant.)

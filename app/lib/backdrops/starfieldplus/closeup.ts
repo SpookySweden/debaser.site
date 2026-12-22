@@ -21,9 +21,9 @@ export const BURN = { on: true, cover: true };
  * TWO SUNS (OMEGA, SCALE STRETCH V2, `cyclical/two-suns.ts`): a second sun's light on a world, in the same frame as `lx, ly, lz`,
  * and how much each sun's lit side is cut back for being dimmer than the brightest there (`DIM_COST` times one less its share
  * of the brightest's light): the lit number is the most of the two. Absent for a world of one sun: lit exactly as before.
- * A world CLOSE UP (these discs, `giants.ts`) goes by `lit1` and `lit2` instead: each sun lights its whole half, as bright as its light there is to
+ * A world drawn as a disc (these, `litDisc`, `giants.ts`) goes by `lit1` and `lit2` instead: each sun lights its whole half, as bright as its light there is to
  * the brightest's (`litShare`), and the other sun's half takes TWO_TINT of that sun's own colour, `ink`. (The cut makes a dim sun's side a small cap
- * facing it straight on: with that sun in the picture beside the world, the side toward it stayed black.)
+ * facing it straight on: with that sun in the picture beside the world, the side toward it stayed black. Only a world of one cell goes by it now.)
  */
 export type TwoLight = { x: number; y: number; z: number; cut1: number; cut2: number; lit1: number; lit2: number; ink: number };
 /** How bright a side is that a sun of `rel` times the brightest one's light there shines on: an eye tells light by its ratio, so a 30th of it is still 0.43. */
@@ -438,7 +438,7 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
 }
 
 /** Whether a cell facing a sun by `facing` is lit, dithered over the line into night. */
-const onDay = (facing: number, bayer: number): boolean => facing > 0.12 || (facing > -0.12 && bayer < 0.5);
+export const onDay = (facing: number, bayer: number): boolean => facing > 0.12 || (facing > -0.12 && bayer < 0.5);
 
 /** asin from -1 to 1 by table (the clouds ask it for every cell of a planet filling the screen). */
 const ASIN_STEPS = 2048;
