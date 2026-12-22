@@ -10,11 +10,10 @@
  *   write a reader makes from /media (recommend, save an opened item, note seen items), and the account-only routes
  *   (your YouTube, DISCOVER's link reader, a stream room's picture search).
  * Reads only. The refused writes send values that would be harmless even if one were wrongly let through.
- * Prints counts and refused/allowed, never a row's contents.
+ * Prints counts and refused/allowed, never a row's contents. That the feed's SQL names people only for signed-in
+ * accounts is read from the migration by check-media-visitors-code.cjs.
  */
 const { createClient } = require('@supabase/supabase-js');
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
 const { loadEnv } = require('../scripts/browser.cjs');
 
 loadEnv();
@@ -63,9 +62,6 @@ async function main() {
   const feed = await visitor.rpc('web_recommendations_feed', { p_limit: 50 });
   report(feed.error === null, 'RECOMMENDED readable', feed.error === null ? `${feed.data.length} row(s)` : feed.error.code);
   report(feed.error === null && feed.data.every((row) => row.person === null && row.display_name === null), 'no person or name in any RECOMMENDED row', feed.error === null && feed.data.length === 0 ? 'no rows today, so only the rule below proves it' : '');
-  const sql = readFileSync(join(__dirname, '..', 'supabase', 'migrations', '20261109003047_media_open_to_visitors.sql'), 'utf8');
-  report(/named boolean := auth\.uid\(\) is not null and not coalesce\(public\.is_guest\(\), false\);/.test(sql) && /select case when named then r\.person end, case when named then p\.display_name end,/.test(sql), 'the feed names people only for signed-in accounts (the migration)');
-
   const search = await fetch(`${SITE}/api/web/search?q=night&provider=nowhere`);
   report(search.status === 400, 'the deployed search answers a visitor (400: no such source, nothing fetched)', `status ${search.status}`);
   const map = await fetch(`${SITE}/api/tag-station/graph`);

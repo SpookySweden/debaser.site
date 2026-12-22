@@ -77,7 +77,7 @@ export default function PhoneShell({ children }: { children: React.ReactNode }) 
   const top = useRef<HTMLElement>(null);
   const foot = useRef<HTMLElement>(null);
   useEdgeReserve(top, '--top-bar', true);
-  useEdgeReserve(foot, '--bottom-bar', true);
+  useEdgeReserve(foot, '--bottom-bar', true, true);
   // The asleep page's worker (R1205-27): DEBASER_OS IS ASLEEP the next time SERVER is off; never in the Android app.
   useEffect(registerAsleepWorker, []);
 
