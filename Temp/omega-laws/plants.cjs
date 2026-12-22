@@ -12,11 +12,11 @@ const PLANTS = [
   { law: 'before', what: 'a galaxy still there when every one is gone', on: '0.88/web/web/before', put: swap(/const LAST_SWALLOW = [\d.]+;/, 'const LAST_SWALLOW = 0.95;') },
   { law: 'before', what: 'far galaxies in the sky before any is lit', on: '0.05/unlit/star/before', says: /far galaxies, and the map has none lit/, put: swap(/galaxies: smooth\(HOURS\.suns, HOURS\.lit, at\)/, 'galaxies: 1') },
   { law: 'moment', what: 'the sky handed an hour of its own', on: '0.45/burning/star/moment', put: swap(/(\["farSky"\]\.hour) = shareNow\(state\.cosmos, values\);/, '$1 = shareNow(state.cosmos, values) + 0.1;') },
-  { law: 'moment', what: 'the suns of a galaxy that never ages', on: '0.45/burning/star/moment', put: swap(/\n(\s*)ageStars\(galaxy, age\);\n(\s*)\}\n\}/, '\n$1if (age < 0) ageStars(galaxy, age);\n$2}\n}') },
+  { law: 'moment', what: 'the suns of a galaxy that never ages', on: '0.45/taken/star/moment', says: /its suns are drawn at age/, put: swap(/(phase\.age = age;\s*)\(0, [\w$]+\["ageStars"\]\)\(galaxy, age\);/, '$1') },
   { law: 'still', what: 'the web goes on when paused', on: '0.45/web/web/still', put: swap('const at = clock.paused ? clock.anchorReal : real;', 'if (clock.paused) return clock.anchorSim + (real - clock.anchorReal) * 3;\n    const at = real;') },
-  { law: 'jump', what: 'the camera left at another depth as a galaxy is left for the web', on: '0.3/fading/out/jump', put: swap('root.cam = camForDot(cosmos, state.dot, z,', 'root.cam = camForDot(cosmos, state.dot, z * 0.5,') },
-  { law: 'dark', what: 'the far suns mixed toward black', on: '0.45/burning/star/dark', put: swap(/\(black, base, \(0\.15 \+ 0\.4 \* \(tone \* 13 % 1\)\) \* flicker\)/, '(black, base, 0.01)') },
-  { law: 'replay', what: 'the strip dragged back into the cycle before', on: 'replay/web/back/replay', says: /^[1-9]\d* show the cycle before/, put: swap('const at = act.from + (act.to - act.from) * (across - Math.floor(across));', 'const at = act.from + (act.to - act.from) * (across - Math.floor(across)) - (across === 0 ? 0.05 : 0);') },
+  { law: 'jump', what: 'the camera left at another depth as a galaxy is left for the web', on: '0.3/fading/out/jump', put: swap(/(root\.cam = \(0, [\w$]+\["camForDot"\]\)\(cosmos, state\.dot, z)(?=,)/, '$1 * 0.5') },
+  { law: 'dark', what: 'the far suns mixed toward black', on: '0.45/burning/gulf/dark', put: swap(/(\(0\.15 \+ 0\.4 \* \(tone \* 13 % 1\)\)) \* flicker/, '$1 * 0.01') },
+  { law: 'replay', what: 'the strip dragged back into the cycle before', on: 'replay/web/back/replay', says: /^[1-9]\d* show the cycle before/, put: swap('Math.min(1 - 1e-9, Math.max(0, f))', '(f < 0.001 ? -0.05 : f)') },
 ];
 
 async function run(which) {

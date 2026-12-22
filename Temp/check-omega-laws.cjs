@@ -52,7 +52,7 @@ const LAWS = {
   jump: { word: 'NO JUMP', what: "rolling in and out by the wheel: how much farther a thing goes in one picture than in any of the seven before and after", unit: 'cells', most: 10, why: 'ordinary rolling measures 0 to 9, a cut 20 and more' },
   end: { word: 'THE END', what: "stayed on in a galaxy from 0.80 of the hour and touching nothing: from 0.85, the most cells its own engine draws; at 0.93 and at 0.002 of the next cycle, the web camera's zoom, less 1", unit: 'over', most: 0, why: 'the end is seen whole, from outside' },
   replay: { word: 'REPLAY', what: "SANDBOX's strip dragged back from 0.30 of the hour past its own left end: pictures of the cycle before, and moments whose F bar isn't marked as that moment's", unit: 'moments', most: 0, why: 'time run back never leaves this universe' },
-  dark: { word: 'NEVER DARKER', what: "cells under half the light of the default theme's page, in no hole and no body (not asked down on a world, whose night is dark by right, nor from 0.978 of the hour, when all is one horizon)", unit: 'cells', most: 100, why: 'one in 1,300' },
+  dark: { word: 'NEVER DARKER', what: "cells under half the light of the default theme's page, in no hole and no body (not asked down on a world, whose night is dark by right, nor from 0.978 of the hour, when all is one horizon)", unit: 'cells', most: 3, why: "what is left with claude/never-darker-1222 in" },
 };
 const MOMENTS = [['0.002', 0.002], ['0.05', 0.05], ['0.15', 0.15], ['0.3', 0.3], ['0.45', 0.45], ['0.72', 0.72], ['0.88', 0.88], ['0.99', 0.99], ['next', 1.0205]];
 const STAGES = ['unlit', 'young', 'burning', 'fading', 'taken'];
