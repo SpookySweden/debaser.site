@@ -39,7 +39,7 @@ const PLANTS = [
   { n: 1, red: 'STEADY', what: 'the ground picks by a dither tied to the screen', at: [[G, 'const DITH = read ? FLAT : BAYER4;', 'const DITH = BAYER4;'], [G, 'const dithered = !read && (', 'const dithered = (']] },
   { n: 2, red: 'STEADY', what: "a kind's edge waits for the picture's samples", at: [[G, 'const biome = read ? KINDS[((y - ys) << 3) | (x - xs)] : sBiome[s];', 'const biome = sBiome[s];'], [G, 'const under = edges ? KINDS[inRow | (x - xs)] : u0;', 'const under = sUnder[(x - xs) * perSN > 0.5 ? (fv > 0.5 ? s11 : s10) : fv > 0.5 ? s01 : s00];']] },
   { n: 3, red: 'MOVES', what: 'the samples farther apart while the view moves', at: [[G, 'disc > BIG_SCREEN && (read || (ts.rest?.fast ?? 0) > 0)', 'disc > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0']] },
-  { n: 4, red: 'FLOW', what: 'the weather jumps ten times a second', at: [[G, 'const flowing = read && now.weather !== null ?', 'const flowing = false && now.weather !== null ?']] },
+  { n: 4, red: 'FLOW', what: 'the weather jumps ten times a second', at: [[G, 'const flowing = read && now.weather !== null &&', 'const flowing = false && now.weather !== null &&']] },
   { n: 5, red: 'INKS', what: 'every kind its own colour', at: [[G, 'fourInks(w, huedPaletteOf(w, v.palette, inks, near), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255))', 'huedPaletteOf(w, v.palette, inks, near)']] },
   { n: 6, red: 'STEPS', what: 'the tones left as close as they were', at: [['read.ts', 'out[k + 2] = shade(base, 0.86);', 'out[k + 2] = base;']] },
   { n: 7, red: 'CLOUD', what: "a cloud is drawn in another colour", at: [[G, 'if (mu > CLOUD_LIT) return cloudLit;', 'if (mu > CLOUD_LIT) return cloudShade;']] },

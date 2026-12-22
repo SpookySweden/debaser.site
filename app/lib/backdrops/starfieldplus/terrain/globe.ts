@@ -81,6 +81,8 @@ export type TerrainState = {
    * browser, where a sky is being watched; the checks and the print script get theirs at once.
    */
   sliced?: boolean;
+  /** Motion off: every picture stands alone, so a world is made, and its tiles and rivers baked, before it is shown (`terrainDraw`). */
+  whole?: boolean;
   /** ...the one being made, and those made whose tiles no frame has drawn yet. */
   making?: { key: string; steps: Generator<undefined, World | null>; at: number };
   made?: Map<string, WorldTiles>;
@@ -123,7 +125,7 @@ export function terrainWorld(ts: TerrainState, systems: readonly StarSystem[], s
     if (relooked(ts, key, known, systems, system, planet)) return terrainWorld(ts, systems, system, planet, moon);
     return known === null ? null : turned(ts, key, known, systems, system, planet);
   }
-  if ((ts.sliced ?? IN_BROWSER) && ts.riversAtOnce !== true && ts.riversOff !== true) return madeSome(ts, key, systems, system, planet, moon);
+  if ((ts.sliced ?? IN_BROWSER) && ts.whole !== true && ts.riversAtOnce !== true && ts.riversOff !== true) return madeSome(ts, key, systems, system, planet, moon);
   // (The sky's own body list, the one EDIT writes on the rails: `layers.ts`, `edits.ts`.)
   if (ts.bodies === null) ts.bodies = bodiesOf(systems);
   const sys = ts.bodies[system];
@@ -1582,9 +1584,25 @@ function likesOf(pal: Uint32Array, nightPal: Uint32Array, starPal: Uint32Array, 
     }
   }
 }
+/** The most times a picture that stands alone is drawn to have its ground whole (a finer tile is asked for only once its parent is there: 14 levels at the most). */
+const WHOLE_MOST = 24;
 
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
 export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
+  if (ts.whole !== true || warming) return drawOnce(ts, w, pixels, width, height, now);
+  const behind = pixels.slice();
+  for (let n = 1; ; n += 1) {
+    // (Not a frame of a view at rest or of a fast move, `restStep`: sampled whole and fine.)
+    ts.rest = undefined;
+    const stats = drawOnce(ts, w, pixels, width, height, { ...now, bakeMs: Infinity });
+    const seen = ts.seen.get(w.key) as Seen;
+    const { wanted, stale, rivers } = seen.tiles;
+    if (n >= WHOLE_MOST || (wanted.length === 0 && stale.length === 0 && (rivers.baked || ts.riversOff === true) && seen.detailed >= DETAIL_H)) return stats;
+    pixels.set(behind);
+  }
+}
+
+function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
   const frame = ts.frame;
   const seen = seenOf(ts, w, now);
@@ -1602,9 +1620,11 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   }
   // (TURNS T5: a re-made climate takes its slice of the baking first.)
   const turning = warming ? 0 : turnSome(ts, now.bakeMs ?? BAKE_MS, now.now ?? now0);
-  const baked = warming ? 0 : bakeSome(wt, now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
+  // (Whole at once: by this thread, no helper's answer coming later, and none of it dissolving in.)
+  if (ts.whole === true) wt.hand = null;
+  const baked = warming ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
-  const flowing = read && now.weather !== null ? { ...now, weather: flowOf(seen, now.weather, now.clock) } : now;
+  const flowing = read && now.weather !== null && ts.whole !== true ? { ...now, weather: flowOf(seen, now.weather, now.clock) } : now;
   const rest = restStep(ts, seen, flowing, width, height, whose === ts);
   const asked = rest === null ? flowing : rest.view;
   // (EYE WORLDS: the clouds stand over the living ring; clear over the scorched middle, thin over the ice.)
