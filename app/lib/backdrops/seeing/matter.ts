@@ -30,6 +30,12 @@ export type Stuff = {
 export const nothing = (): Stuff => ({ shine: 0, kelvin: 0, lit: 0, by: 0, dust: 0, glow: 0, hard: 0, weight: 0, hot: 0 });
 
 /**
+ * The empty sky's own light, alike everywhere and from nothing in particular (NIGHT SKY fills it by the universe's hour): how much, and
+ * how warm. One for the whole sky, laid down behind everything. How warm it is decides which layers see it at all (`warmEnough`).
+ */
+export type SkyLight = { shine: number; kelvin: number };
+
+/**
  * How well a sun of this heat (kelvin) strips gas: none below about 9,000, whole at OMEGA's hottest (14,080). Real suns need about
  * 25,000 to light a great nebula; OMEGA's range is squeezed (3,200 to 14,080), so its hottest tenth or so stand for those.
  */

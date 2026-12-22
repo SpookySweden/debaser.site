@@ -12,7 +12,7 @@
  * colours and the words under it ("RED IS HYDROGEN") stay true. PURE but for one thing, `SEEING.layer`, set once a picture.
  */
 import { pixel, type Palette } from '../engine';
-import { dustKelvin, through, type Stuff } from './matter';
+import { dustKelvin, nothing, through, type SkyLight, type Stuff } from './matter';
 
 export type LayerId = 'natural' | 'gases' | 'heat' | 'weight';
 export const LAYERS: readonly LayerId[] = ['natural', 'gases', 'heat', 'weight'];
@@ -71,6 +71,17 @@ export function along(inks: readonly Ink[], at: number): readonly [number, numbe
 /** Where a sun of this heat is along `suns` (0: 3,200 kelvin, 1: 14,080). */
 export const sunPlace = (kelvin: number): number => Math.log(Math.max(1, kelvin) / 3200) / Math.log(4.4);
 
+/**
+ * Whether light this warm (kelvin) reaches a layer, 0 to 1: a camera sees nothing under about 900 and all of it from 2,600; infrared (to 10
+ * microns) nothing under about 120 and all of it from 500. So what cools, or is stretched, leaves NATURAL first and HEAT long after.
+ */
+export function warmEnough(layer: LayerId, kelvin: number): number {
+  if (layer === 'weight') return 0;
+  const [none, whole] = layer === 'heat' ? [120, 500] : [900, 2600];
+  const t = Math.min(1, Math.max(0, Math.log(Math.max(1, kelvin) / none) / Math.log(whole / none)));
+  return t * t * (3 - 2 * t);
+}
+
 /** How much of a sun's light each layer gathers: GASES' filters let through about a twentieth; HEAT finds cool suns the brighter for their heat. */
 export function sunShare(layer: LayerId, kelvin: number): number {
   if (layer === 'natural') return 1;
@@ -109,7 +120,7 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
   out.passR = through(dust, loss[0]);
   out.passG = through(dust, loss[1]);
   out.passB = through(dust, loss[2]);
-  if (stuff.shine > 0) add(along(eye.suns, sunPlace(stuff.kelvin)), stuff.shine * sunShare(layer, stuff.kelvin));
+  if (stuff.shine > 0) add(along(eye.suns, sunPlace(stuff.kelvin)), stuff.shine * sunShare(layer, stuff.kelvin) * warmEnough(layer, stuff.kelvin));
   if (glow > 0) {
     if (layer === 'natural') {
       // (Its deep red alone where it is thin; the paler lines beside it lift the thick of it toward coral.)
@@ -138,6 +149,14 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
   out.g = g;
   out.b = b;
   return out;
+}
+
+const skyStuff = nothing();
+/** What this layer sees of the empty sky itself, into `out`: laid down first, behind everything. WEIGHT sees none: an even sheet leaves no mark. */
+export function seeSky(sky: SkyLight, eye: Eye, out: Seen): Seen {
+  skyStuff.shine = sky.shine;
+  skyStuff.kelvin = sky.kelvin;
+  return see(skyStuff, eye, out);
 }
 
 /** The light of a whole line of sight to a cell: a gentle shoulder, so bright things keep their colour and never clip flat. */
