@@ -37,9 +37,11 @@ const PLANTS = [
   ['the sky warm all through the middle', 'nightsky.ts', 'const drawnIn = at < WIDTH.turn ? 0 :', 'const drawnIn = at < WIDTH.turn ? 0.5 :'],
   ['the first glow out as the sky clears', 'nightsky.ts', ': HOURS.first * (1 - cooled)', ': HOURS.first * (cooled > 0 ? 0 : 1)'],
   ['the first glow staying orange to the end', 'nightsky.ts', "mix(orange, dye(palette, 'deep-red'), Math.min(1, hour.cooled * 1.6))", 'orange'],
+  ['a flat soup', 'nightsky.ts', 'const stir = look.hour.cooled < 0 ? 1 :', 'const stir = look.hour.cooled < 0 ? 0 :'],
+  ['a glaring soup', 'nightsky.ts', 'fog: 0.6 }', 'fog: 0.95 }'],
   ['the fog orange from the first, not white', 'nightsky.ts', 'if (hour.cooled >= 0) return mix(', 'if (hour.cooled >= -1) return mix('],
-  ['the darkest grains still specks', 'nightsky.ts', '+ black(x, y + 1) >= 2', '+ black(x, y + 1) >= 0'],
-  ['a black disc lit through', 'nightsky.ts', '(black(x, y) === 1 &&', '(black(x, y) === 2 &&'],
+  ['the darkest grains still specks', 'nightsky.ts', 'y + 1, ground) >= 2', 'y + 1, ground) >= 0'],
+  ['a black disc lit through', 'nightsky.ts', 'blackAt(pixels, w, h, x, y, ground) === 1 &&', 'blackAt(pixels, w, h, x, y, ground) === 2 &&'],
   ['faint grains as dark specks on the first glow', 'nightsky.ts', 'was === 0 ? light : brighter(was, light)', 'was === 0 ? light : was'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.72,', '  light: 1.6,'],
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {', 'if (g === 1) return 1;\n  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {'],
@@ -262,11 +264,10 @@ claim("the sky by the universe's hour", () => {
   assert.ok(at(1).glow > 0.3 && at(1).first, 'a glow all over at the first');
   // (By the universe's age: whole till it clears at 380,000 years, half gone within 900,000, out by about 3 million; and it only ever falls and cools.)
   const when = (years) => N.skyHour(C.fOfYears(years));
-  assert.ok(at(1).cooled === -1 && at(1).glow > 0.6 && when(370_000).glow > 0.49 && when(370_000).cooled > -0.02 && when(370_000).cooled < 0, 'bright from the first until the sky clears');
+  assert.ok(at(1).cooled === -1 && at(1).glow > 0.55 && when(370_000).glow > 0.49 && when(370_000).cooled > -0.02 && when(370_000).cooled < 0, 'bright from the first until the sky clears');
   assert.ok(when(500_000).glow > 0.3 && when(900_000).glow > 0.1 && when(900_000).cooled > 0.5, 'a glow that lasts past the clearing, cooling');
   assert.ok(when(2_000_000).glow > 0.01 && when(2_000_000).cooled > 0.85, 'the last of it is faint and red');
   const ink = (hour) => N.glowInk(hour, PALETTE);
-  assert.equal(ink(at(1)), E.dye(PALETTE, 'vellum'), 'white at the first');
   assert.equal(ink(when(380_000)), E.dye(PALETTE, 'tangerine'), 'orange as it clears');
   assert.equal(ink(when(1_200_000)), E.dye(PALETTE, 'deep-red'), 'deep red well before it is out');
   assert.equal(ink(at(44)), E.dye(PALETTE, 'light-red'), 'the last warmth has its own ink');
@@ -280,6 +281,33 @@ claim("the sky by the universe's hour", () => {
   for (let m = 0; m < 60; m += 0.1) { const now = at(m); assert.ok(Math.abs(now.glow - was.glow) < (m < 4.95 ? 0.12 : 0.035) && Math.abs(now.galaxies - was.galaxies) < 0.03 && Math.abs(now.grow - was.grow) < 0.05, `nothing jumps (minute ${m.toFixed(1)})`); was = now; }
   assert.equal(N.skyHour(Infinity).glow, 0, 'a cycle that has rolled on is still and black');
   assert.deepEqual(N.skyHour(undefined), { glow: 0, first: false, cooled: 0, galaxies: 1, grow: 1, young: 0 }, 'no hour told: the long middle');
+});
+claim('before the sky clears it is a soup: warm, moving slowly, never bright white and never flat; then even', () => {
+  // (The site's own dyes for these, as warm and how bright are said of them.)
+  const own = { ...PALETTE, vellum: E.pixel(250, 248, 242), daffodil: E.pixel(255, 240, 0), tangerine: E.pixel(255, 147, 104), 'deep-red': E.pixel(140, 0, 39) };
+  const [w, h] = [600, 322];
+  const ground = E.pixel(3, 7, 5);
+  const camera = { x: 0, y: 0, z: 0, focal: 330, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
+  const soup = (hour, clock) => { const px = new Uint32Array(w * h); N.drawSoup(px, w, h, ground, camera, { hour, palette: own, clock, light: 1 }); return px; };
+  const parts = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+  const light = (c) => { const [r, g, b] = parts(c); return (0.3 * r + 0.59 * g + 0.11 * b) / 255; };
+  const spread = (px) => { let [least, most] = [1, 0]; for (let i = 0; i < px.length; i += 7) { const l = light(px[i]); least = Math.min(least, l); most = Math.max(most, l); } return [least, most]; };
+  for (const minute of [1, 4, 4.6, 4.75]) {
+    const px = soup(N.skyHour(minute / 60), 10);
+    const [least, most] = spread(px);
+    assert.ok(most <= 0.62, `never brighter than about 0.6 (minute ${minute}: ${most.toFixed(2)})`);
+    assert.ok(most - least > 0.15, `never flat (minute ${minute}: ${least.toFixed(2)} to ${most.toFixed(2)})`);
+    for (let i = 0; i < px.length; i += 97) { const [r, , b] = parts(px[i]); assert.ok(r > b + 12, `warm, never white (minute ${minute}: ${parts(px[i])})`); }
+  }
+  let [quick, far] = [0, 0];
+  for (let n = 0; n < 400; n += 1) {
+    const [x, y, z, t] = [Math.sin(n), Math.cos(n * 1.7), Math.sin(n * 2.3), n];
+    quick = Math.max(quick, Math.abs(N.seethe(x, y, z, t + 1 / 60) - N.seethe(x, y, z, t)));
+    far = Math.max(far, Math.abs(N.seethe(x, y, z, t + 8) - N.seethe(x, y, z, t)));
+  }
+  assert.ok(quick < 0.01 && far > 0.2, `slow, but it does move (${quick.toFixed(4)} a picture, ${far.toFixed(2)} in eight seconds)`);
+  const [least, most] = spread(soup(N.skyHour(C.fOfYears(460_000)), 10));
+  assert.ok(most - least < 0.03, `soon after it clears it is even (${least.toFixed(2)} to ${most.toFixed(2)})`);
 });
 claim('the first glow shines through what is faint: no dark speck on it, and a black disc stays black', () => {
   const [ground, ink] = [E.pixel(3, 7, 5), E.pixel(255, 150, 100)];
