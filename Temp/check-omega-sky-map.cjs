@@ -113,7 +113,7 @@ claim('each one with a shape is one of the map\'s, where the map has it and alig
       const lit = new Set(p.st.sky.filter((g) => cycle.ignite[g.dot] < m / 60 && m / 60 < cycle.swallow[g.dot]).map((g) => `${g.x.toFixed(6)},${g.y.toFixed(6)}`));
       const map = p.st.sky.filter((g) => lit.has(`${g.x.toFixed(6)},${g.y.toFixed(6)}`)).map(place).filter((c) => c !== null);
       for (const one of last.patches) {
-        if (one.long <= 3) continue;
+        if (one.long < 3) continue; // (a painted one is two cells at the most)
         shapes += 1;
         assert.ok(map.some(([x, y]) => Math.hypot(x - one.x, y - one.y) <= 4), `minute ${m}: one ${one.long} cells long at ${one.x.toFixed(0)}, ${one.y.toFixed(0)} is no galaxy of the map alight now`);
       }
