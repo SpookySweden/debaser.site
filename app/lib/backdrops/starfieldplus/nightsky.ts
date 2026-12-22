@@ -38,7 +38,7 @@ export type SkyHour = {
  * The wide view draws the same sky with `skyHour` and `glowInk`. */
 export const FIRST_GLOW = { white: 1_000, cleared: 380_000, hot: 3000, out: 800 };
 /** Shares of a cycle: the first suns; every galaxy lit. The numbers of how dark it is are all here. */
-export const HOURS = { suns: 0.25, lit: 0.38, cooling: 0.78, still: 0.85, warm: 0.2, first: 0.5, fog: 0.8 };
+export const HOURS = { suns: 0.25, lit: 0.38, cooling: 0.78, still: 0.85, warm: 0.2, first: 0.74, fog: 0.95 };
 /** The sky at this share of a cycle (none given: the long middle). */
 export function skyHour(hour: number | undefined): SkyHour {
   if (hour === undefined) return { glow: 0, first: false, cooled: 0, galaxies: 1, grow: 1, young: 0 };
