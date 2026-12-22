@@ -478,6 +478,31 @@ const reset = () => {
     assert.equal(feed.built(), 2);
   });
 
+  await check("UP NEXT's cards: kept as found, until what may be learned from changes; a closed set stays closed", () => {
+    let change = null;
+    const { endingStore } = load('app/lib/watch/up-next-kept.ts', { '../history/visits/suggest': { subscribeBroughtChanges: (listener) => ((change = listener), () => undefined) } }, new Map());
+    const kept = endingStore();
+    kept.subscribe(() => undefined)();
+    const cards = [{ ref: 'a' }];
+    kept.start('open')(cards);
+    kept.start('shut')(cards);
+    kept.close('shut');
+    const late = kept.start('looking');
+    assert.equal(kept.start('open'), null, 'a set once found is not looked for again');
+    assert.equal(kept.get('open').cards, cards);
+    change();
+    assert.deepEqual(kept.get('open'), { cards: null, closed: false, look: 0 }, 'nothing worked out with the old learning stays');
+    assert.equal(kept.get('shut').closed, true);
+    assert.equal(kept.start('shut'), null, 'a closed set does not come back');
+    const again = kept.start('looking');
+    late(cards);
+    assert.equal(kept.get('looking').cards, null, 'a looking the change overtook answers nobody');
+    const fresh = [{ ref: 'b' }];
+    again(fresh);
+    assert.equal(kept.get('looking').cards, fresh);
+    assert.notEqual(kept.start('open'), null, 'and the open one is looked for again');
+  });
+
   /* --- the table: a made-up person, before (key off) and after (key on) --- */
   reset();
   const at = site();
