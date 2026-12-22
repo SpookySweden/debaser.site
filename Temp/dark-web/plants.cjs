@@ -19,7 +19,8 @@ const PLANTS = [
   ['twitching at rest', 'cyclical/darkweb.js', 'const sky = skyOf();', 'const sky = skyOf(); if (rowTo - rowFrom < h) view = { ...view, cx: view.cx + (view.tick % 2) / 300 };', null],
   ['there at any depth', 'cyclical/sim.js', '(0, darkmatter_1.behindLight)(cycle)', '1', 'none at zoom 47'],
   ['one step drawn twice goes on', 'cyclical/darkweb.js', 'const again = view.tick === seen.tick;', 'const again = false;', 'one step drawn twice'],
-  ['coming up in bands', 'cyclical/darkweb.js', 'Math.abs(seen.light - shown) < 0.05', 'true', 'in one light at a time'],
+  ['a layer moved on by the second drawing', 'cyclical/darkweb.js', 'const { layer } = seen;', 'const layer = again ? layerOf(cycle, rails, aim < WAITS.under) : seen.layer;', 'one step drawn twice'],
+  ['coming up in bands', 'cyclical/darkweb.js', 'seen.risen >= 1 && Math.abs(seen.light - shown) < 0.05', 'true', 'in one light at a time'],
   ['back all at once', 'cyclical/darkweb.js', 'rises: 0.06', 'rises: 1', 'come up a little'],
 ];
 let bad = 0;

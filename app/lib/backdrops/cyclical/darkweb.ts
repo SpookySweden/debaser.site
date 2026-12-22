@@ -34,7 +34,7 @@ const SIZE = GW * GH;
 export type Layer = { notch: number; thick: Float32Array; tx: Float32Array; ty: Float32Array };
 /**
  * `first`: until it has two. `next`: the one being made (since the clock was at `began`), `ready` when it is whole. `lead`: how many notches ahead it is made for: one, or, where the
- * clock runs so fast that several go by meanwhile, as many as the last two took (`took`). `alone`: the cycle's dark matter by itself, `dots` where it is at a layer's moment.
+ * clock runs so fast that several go by meanwhile, as many as the last two took (`took`; faster still, a jump each time, it is made for the moment it is begun). `alone`: the cycle's dark matter by itself, `dots` where it is at a layer's moment.
  */
 type Kept = { now: Layer; was: Layer | null; next: Layer; ready: boolean; making: Generator<void, void> | null; first: boolean; began: number; took: number; lead: number; at: number; alone: Cycle & HolePlaces; dots: RailState; re: Float64Array; im: Float64Array };
 const KEPT = new WeakMap<object, Kept>();
@@ -274,8 +274,8 @@ let rowY = new Float32Array(GW + 6);
 const turnX = [new Float32Array(0), new Float32Array(0)];
 const turnY = [new Float32Array(0), new Float32Array(0)];
 
-/** The far sky kept between pictures while the view rests: what each cell sees, the lit ones listed band by band (`cells`, `many` in each), and what it was last worked out for. `risen`: how far it has come up since the layer was ready (0 to 1), `tick`: the picture it last came up in. */
-type Seen = { w: number; h: number; s: number; cx: number; cy: number; light: number; palette: Palette | null; ground: number; band: number; ink: Uint32Array; cells: Int32Array; many: Int32Array; risen: number; tick: number };
+/** The far sky kept between pictures while the view rests: what each cell sees, the lit ones listed band by band (`cells`, `many` in each), and what it was last worked out for. `risen`: how far it has come up since the layer was ready (0 to 1), `tick`: the step it was last drawn in, and with which `layer`. */
+type Seen = { w: number; h: number; s: number; cx: number; cy: number; light: number; palette: Palette | null; ground: number; band: number; ink: Uint32Array; cells: Int32Array; many: Int32Array; risen: number; tick: number; layer: ReturnType<typeof layerOf> | null };
 const SEEN = new WeakMap<object, Seen>();
 /** Into how many bands the far sky is cut: at rest one is looked at afresh each picture. */
 const BANDS = 10;
@@ -293,19 +293,21 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
   if (!SIGNS.bent || rails.f < LIT.from - 0.01 || rails.f > LIT.until + LIT.out) return 0;
   const ground = groundGiven === 0 ? BLACK : groundGiven;
   let seen = SEEN.get(cycle);
-  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, light: 0, palette: null, ground: -1, band: 0, ink: new Uint32Array(0), cells: new Int32Array(0), many: new Int32Array(BANDS), risen: 1, tick: NaN }));
+  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, light: 0, palette: null, ground: -1, band: 0, ink: new Uint32Array(0), cells: new Int32Array(0), many: new Int32Array(BANDS), risen: 1, tick: NaN, layer: null }));
   const aim = light * farLit(rails.f);
   if (aim <= LEAST && rails.f >= LIT.from) return 0;
-  const layer = layerOf(cycle, rails, aim < WAITS.under);
-  if (layer === null) seen.risen = 0;
-  if (layer === null || aim <= LEAST) return 0;
-  // (One step drawn twice is the same picture twice.)
+  // (One step drawn twice is the same picture twice: the same layer, no further up and no band on.)
   const again = view.tick === seen.tick;
-  if (!again) Object.assign(seen, { tick: view.tick, risen: Math.min(1, seen.risen + WAITS.rises) });
+  if (!again) {
+    const layer = layerOf(cycle, rails, aim < WAITS.under);
+    Object.assign(seen, { tick: view.tick, layer, risen: layer === null ? 0 : Math.min(1, seen.risen + WAITS.rises) });
+  }
+  const { layer } = seen;
+  if (layer === null || aim <= LEAST) return 0;
   const shown = aim * seen.risen;
   if (shown <= LEAST) return 0;
   // (As space spreads the view steps a fraction of a cell at a time: that is still at rest. While its light comes up it isn't, or it would come up in bands.)
-  const rest = Math.abs(seen.light - shown) < 0.05 && Math.abs(seen.s / view.s - 1) < 0.004 && Math.hypot(seen.cx - view.cx, seen.cy - view.cy) * view.s < 0.5;
+  const rest = seen.risen >= 1 && Math.abs(seen.light - shown) < 0.05 && Math.abs(seen.s / view.s - 1) < 0.004 && Math.hypot(seen.cx - view.cx, seen.cy - view.cy) * view.s < 0.5;
   const fits = rest && seen.w === w && seen.h === h && seen.palette === palette && seen.ground === ground;
   if (!rest) {
     // Moving: straight into the picture, only where it is dark.
