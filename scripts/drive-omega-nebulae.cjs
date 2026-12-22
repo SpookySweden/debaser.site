@@ -73,15 +73,15 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
   const rollIn = async () => { still(); const p = S.dotAt(cosmos, dot, env); await page.mouse.move(p.x * CELL, p.y * CELL); const was = await page.evaluate(() => window.__drawn); await page.waitForFunction((k) => window.__drawn >= k + 3, was, { polling: 30, timeout: 20000 }); await page.mouse.wheel(0, -100); S.cyclicalEngine.action(cosmos, 'wheel-in', VALUES, { ...env, pointer: { ...p, down: false } }); await sleep(60); };
   while (cosmos.root.camTo.z < S.ZOOM.most * 0.999) await rollIn();
   const before = page.workers().length;
-  for (let k = 0; k < 4 && (await words()).endsWith('COSMOS'); k += 1) { await rollIn(); await sleep(2200); }
+  for (let k = 0; k < 4 && (await words()).endsWith('COSMOS'); k += 1) { await rollIn(); for (let n = 0; n < 44 && (await words()).endsWith('COSMOS'); n += 1) await sleep(50); }
   const t0 = Date.now();
   say(!(await words()).endsWith('COSMOS'), `into a spiral: ${await words()}`);
   await page.evaluate(() => { window.__gap = 0; });
   let v = null;
-  for (let k = 0; k < 120 && !(v?.bytes > 0); k += 1) { v = await seen(); await sleep(100); }
-  say(v?.bytes > 0, `the clouds come: ${v?.clouds} of them, the first there within ${((Date.now() - t0) / 1000 + 2.2).toFixed(1)} s of the galaxy`);
+  for (let k = 0; k < 120 && !(v?.bytes > 0); k += 1) { v = await seen(); await sleep(30); }
+  say(v?.bytes > 0, `the clouds come: ${v?.clouds} of them, the first there within ${((Date.now() - t0) / 1000).toFixed(1)} s of the galaxy`);
   for (let k = 0; k < 200 && v?.waited > 0; k += 1) { v = await seen(); await sleep(100); }
-  say(v?.waited === 0, `every one on the screen has its picture ${((Date.now() - t0) / 1000 + 2.2).toFixed(1)} s after`);
+  say(v?.waited === 0, `every one on the screen has its picture ${((Date.now() - t0) / 1000).toFixed(1)} s after`);
   say(page.workers().length > before, `a thread of their own: ${before} before, ${page.workers().length} now`);
   await shot('1-galaxy');
   const press = async (name) => { const W = '[data-dock-window="aquarium"]'; if ((await page.locator(W).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click()); await page.locator(`${W} [data-backdrop-knob="${name}"]`).waitFor({ state: 'attached', timeout: 30000 }); await page.evaluate((s) => document.querySelector(s).click(), `${W} [data-backdrop-knob="${name}"]`); await page.keyboard.press('Escape'); };
