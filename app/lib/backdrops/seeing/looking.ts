@@ -89,7 +89,8 @@ export function cloudSeen(layer: LayerId, palette: Palette, kind: 'lit' | 'blue'
       lit: 12 + 9000 * near * near * near * side * (1 + 2 * edge),
       // (Lit from outside in: the light is spent on the skin, so the thick of it glows the less.)
       glow: dense * strip * (0.3 + 0.7 * near + 0.7 * wisp) * side * (1 + 0.9 * edge) * Math.exp(-1.6 * thick) * (1 + 0.9 * far),
-      hard: Math.max(0, Math.min(1, 0.08 + 1.05 * near + 0.25 * edge - 0.55 * thick - 0.15 * (lump - 0.5))) * (1 - 0.45 * far),
+      // (A star-birth cloud's heart is about 0.75, as Orion's is; 1 is a dying sun's ember or a fast shock.)
+      hard: Math.max(0, Math.min(0.75, 0.08 + 1.05 * near + 0.25 * edge - 0.55 * thick - 0.15 * (lump - 0.5))) * (1 - 0.45 * far),
     });
   }
   see(stuff, eyeOf(layer, palette), out);

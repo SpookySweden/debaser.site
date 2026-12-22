@@ -123,10 +123,12 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
   if (stuff.shine > 0) add(along(eye.suns, sunPlace(stuff.kelvin)), stuff.shine * sunShare(layer, stuff.kelvin) * warmEnough(layer, stuff.kelvin));
   if (glow > 0) {
     if (layer === 'natural') {
-      // (Its deep red alone where it is thin; the paler lines beside it lift the thick of it toward coral.)
-      add(eye.hydrogen, glow * 0.78 * (1 - 0.35 * hard * hard));
-      add(eye.suns[0], glow * 0.2);
-      add(eye.oxygen, glow * 0.5 * hard * hard);
+      // Hydrogen's deep red, lifted toward coral by the paler lines beside it. Where the light is hardest oxygen's green outshines it: 1.3
+      // times in Orion, near 5 in a planetary nebula's middle (measured: `DESIGN.md` 2 and 3; the figures here are NEBULAE's).
+      const red = 1 - 0.8 * hard * hard;
+      add(eye.hydrogen, glow * 0.78 * red);
+      add(eye.suns[0], glow * 0.2 * red);
+      add(eye.oxygen, glow * 1.1 * hard * hard);
     } else if (layer === 'gases') {
       const skin = Math.max(0, 1 - hard / 0.45);
       add(eye.sulphur, glow * skin);
@@ -135,9 +137,9 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
     } else add(eye.hydrogen, glow * 0.34 * (0.4 + hard));
   }
   if (lit > 0 && dust > 0) {
-    // Starlight on dust. Its brightness on a stretched scale: a real range of a hundred thousand has to fit in one picture.
+    // Starlight on dust. Its brightness on a stretched scale: a real range of a hundred thousand has to fit in one picture (squared, or a wall in shadow would be half as bright as one in full light).
     const falls = Math.min(1, Math.log10(1 + lit) / 4);
-    if (layer === 'natural') add(along(eye.suns, sunPlace(stuff.by * 1.5)), 0.5 * falls * (1 - out.passB) * through(dust, 0.3));
+    if (layer === 'natural') add(along(eye.suns, sunPlace(stuff.by * 1.5)), 0.6 * falls * falls * (1 - out.passB) * through(dust, 0.3));
     else if (layer === 'heat') {
       // Its own glow: cool dust deep red, warm dust pale; none to speak of below about 25 kelvin.
       const warm = dustKelvin(lit);
