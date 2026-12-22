@@ -142,7 +142,10 @@ export function OutboundKeys({ href, title, platform }: { href: string; title: s
       >
         [ OPEN ↗ ]
       </a>
-      <SeeKey href={href} />
+      {/* On a narrow card there is no room for it: a second row of keys would move the first when the item arrives. */}
+      <span className="contents @max-md:hidden">
+        <SeeKey href={href} />
+      </span>
     </>
   );
 }

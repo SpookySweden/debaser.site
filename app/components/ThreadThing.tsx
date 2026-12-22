@@ -69,16 +69,20 @@ function useKept<T>(name: string, id: string, ask: (id: string, viewer: string |
 /** How long an answer may take before the card says it is slow. */
 const SLOW_MS = 8000;
 
-function ReadingLine() {
+function useSlow(): boolean {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
     return () => window.clearTimeout(timer);
   }, []);
-  return <>{slow ? 'SLOW TO ANSWER. STILL ASKING.' : 'READING...'}</>;
+  return slow;
 }
 
-const FAILED = 'COULD NOT BE READ JUST NOW.';
+function ReadingLine() {
+  return <>{useSlow() ? 'SLOW TO ANSWER. STILL ASKING.' : 'READING...'}</>;
+}
+
+const FAILED = <span className="bg-bubble-pale px-1 text-ink-bar">COULD NOT BE READ JUST NOW.</span>;
 /** One answer for deleted, hidden and private: which of them it is isn't this reader's to know. */
 const NOT_YOURS = 'GONE, OR NOT OPEN TO YOU.';
 
@@ -108,7 +112,7 @@ function Card({ thing, state, word, mark, picture, title, lines, keys }: CardPro
         <span className="block h-40 w-24 shrink-0 border border-ink bg-paper @md:w-40">
           {state === 'reading' ? <span className="media-thumb"><MediaFrame kind={mark} state="loading" /></span> : <MediaThumb src={picture} kind={mark} fit="contain" />}
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1 text-label text-ink" data-thing-words>
+        <div className="flex min-w-0 flex-1 flex-col gap-1 pb-1 text-label text-ink" data-thing-words>
           <p className="shrink-0 text-ink-quiet" data-thing-word>{word ?? THING_WORDS[thing.kind]}</p>
           <div className="min-h-0 flex-1 overflow-hidden">
             {title === undefined ? null : <p className="line-clamp-2 text-title leading-tight font-strong wrap-anywhere text-ink" data-thing-title>{title}</p>}
@@ -152,7 +156,7 @@ function BookThing({ thing }: { thing: Extract<Thing, { kind: 'book' }> }) {
       mark="book"
       picture={item === null ? null : rowAddresses(item).thumb}
       title={item?.title ?? thing.title}
-      lines={read.state === 'reading' ? <ReadingLine /> : read.state === 'failed' ? FAILED : item === null ? 'NOT IN THE CATALOGUE.' : (item.creator ?? '')}
+      lines={read.state === 'reading' ? <ReadingLine /> : read.state === 'failed' ? FAILED : item === null ? (bookIsListed(thing.ref) ? 'NOT IN THE CATALOGUE.' : '') : (item.creator ?? '')}
       keys={
         <Link
           href={thing.href}
@@ -240,7 +244,7 @@ function DocThing({ thing }: { thing: Extract<Thing, { kind: 'doc' }> }) {
       word={doc?.lore ? 'LORE' : undefined}
       mark="text"
       title={doc?.title}
-      lines={read.state === 'reading' ? <ReadingLine /> : doc === null ? (read.state === 'failed' ? FAILED : NOT_YOURS) : <span className="line-clamp-3 text-prose">{doc.lines}</span>}
+      lines={read.state === 'reading' ? <ReadingLine /> : doc === null ? (read.state === 'failed' ? FAILED : NOT_YOURS) : <span className="line-clamp-2 text-prose">{doc.lines}</span>}
       keys={
         doc === null ? undefined : (
           <Link href={doc.href} prefetch={false} className={PLATE} data-thing-key {...explain(doc.lore ? 'Opens this lore page.' : 'Opens this document.', 'The post holds the comments on it.')}>
@@ -257,19 +261,21 @@ function DocThing({ thing }: { thing: Extract<Thing, { kind: 'doc' }> }) {
 const KIND_SAID: Record<WebItem['kind'], string> = { audio: 'AUDIO', video: 'VIDEO', image: 'IMAGE', text: 'TEXT', other: 'OTHER' };
 
 function MediaThing({ thing }: { thing: Extract<Thing, { kind: 'media' }> }) {
-  // The read the strip above already made. It doesn't tell a failure from a wait, so a failure reads as slow.
+  // The read the strip above already made. It doesn't tell a failure from a wait, so a long wait is called a failure; an
+  // answer that still comes takes its place.
+  const slow = useSlow();
   const item = useWebItem(thing.id);
   const addresses = item ? rowAddresses(item) : null;
   return (
     <Card
       thing={thing}
-      state={item === undefined ? 'reading' : item === null ? 'gone' : 'here'}
+      state={item === undefined ? (slow ? 'failed' : 'reading') : item === null ? 'gone' : 'here'}
       mark={item ? mediaMarkKind(item) : 'other'}
       picture={addresses?.thumb}
       title={thing.title}
       lines={
         item === undefined ? (
-          <ReadingLine />
+          slow ? FAILED : 'READING...'
         ) : item === null ? (
           ITEM_GONE_NOTE
         ) : (
@@ -302,7 +308,7 @@ export function HighlightQuote({ highlight }: { highlight: HighlightReply }) {
       <blockquote className="mt-1 border-l-line border-accent-ink pl-2 whitespace-pre-line text-prose leading-normal wrap-anywhere text-ink">{highlight.quote}</blockquote>
       {highlight.comment === '' ? null : <PostText body={highlight.comment} className="mt-1 whitespace-pre-line text-prose leading-normal wrap-anywhere text-ink" />}
       {highlight.href === null ? null : (
-        <p className="mt-1">
+        <p className="mt-1 flex">
           <Link href={highlight.href} prefetch={false} className={PLATE} data-highlight-key {...explain('Opens the book where these words were highlighted.', 'The words set apart are the book\'s; what is under them is the reader\'s own.')}>
             [ READ IT THERE ]
           </Link>

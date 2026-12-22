@@ -1579,6 +1579,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   stealing, CRLF mid-text) are on `main` since 9c31d21f.
 
 ## Waiting on Luke
+- BOARD CARDS (branch `claude/board-cards`, 2026-12-22, not on `main`): an open post about a book, a recommendation, a document or
+  a MEDIA item shows it on a card, and a highlight is a quote. Luke decides from the pictures in `docs/lanes/board-cards/`.
 - CARDBOT's log setup (2026-12-06): with Hearthstone closed, double-click `C:\DEBASER-SETUP\RUN-ME-hearthstone-logs.cmd`
   (one administrator OK) on the computer you play on. It turns on the game's match log and puts it in
   `C:\Users\lukek\Hearthstone-Logs`, the folder to pick in CONNECT LOGS FOLDER when LIVE arrives (push 2).
