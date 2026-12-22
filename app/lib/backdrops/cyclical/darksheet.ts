@@ -19,7 +19,14 @@ const fold = (v: number, span: number): number => v - span * Math.floor(v / span
  * is where the sheet has folded on itself: threads that fork and thin to hairs, and hairs across the voids, none of them drawn by hand.
  * The colour is how thick it is and nothing else. `fine`: samples a cell of a patch's side. `thin`, `full`: the thicknesses the scale runs between (doublings against even). `crisp`: how far a hair is picked out from what lies about it. `faint`: a patch thinner than this is left out, and one a little over it is on its way.
  */
-export const MAP = { fine: 1.15, thin: -1, full: 6, crisp: 0.9, faint: 0.13 };
+export const MAP = { fine: 1.15, thin: -1, full: 6, crisp: 0.9, faint: 0.3 };
+/**
+ * HOW STRONGLY EACH PLACE SHOWS (the coordinator for Luke, 2026-12-22, of the map as it first was, every thread of nearly one strength: "let the strength follow
+ * the weight more steeply, so that light threads sink into the dark and heavy ones and the knots stand out"). A thread is as strong as all that weighs about it,
+ * within `about` of it each way (a share of the universe across): from nothing where that is `least` to all of its own where it is `most` (doublings against even), and then `gain` times
+ * its thickness to the power `steep`. So a hair alone in a void sinks, however thin it is folded, and one that runs into a knot comes up. Nothing is moved or added.
+ */
+export const LEADS = { about: 0.0046, least: -1.4, most: 3, steep: 1.15, gain: 1.25 };
 /** `a` run together over a square of `of` cells each way, into `out`. */
 function* boxed(a: Float32Array, out: Float32Array, tmp: Float32Array, w: number, h: number, of: number): Generator<void, void> {
   const n = of * 2 + 1;
@@ -49,7 +56,7 @@ function* boxed(a: Float32Array, out: Float32Array, tmp: Float32Array, w: number
   }
 }
 /**
- * How thick the web is at every cell of a view, 0 to 1 along the map's scale (under 0: too thin to show): the thing itself, with no
+ * How strongly the web shows at every cell of a view, 0 to 1 along the map's scale (`LEADS`): the thing itself, with no
  * colour. Whatever shows the web in its own way (another view of the same sky) starts from this. The buffer is lent until the next call.
  */
 export function thicknessOf(w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState): Float32Array {
@@ -148,12 +155,27 @@ export function* layingSheet(into: Sheet, w: number, h: number, sx: number, sy: 
       }
     }
   }
-  // In doublings; and the same run together over a few cells, to pick each hair out from.
+  // What weighs about each place; and all in doublings, each hair picked out from what lies about it.
   yield;
-  for (let i = 0; i < sheet.length; i += 1) sheet[i] = sheet[i] <= 0.02 ? -5.6 : Math.log2(sheet[i]);
-  yield;
-  yield* boxed(sheet, about, work, w, h, 4);
+  yield* boxed(sheet, about, work, w, h, Math.max(1, Math.min((Math.min(w, h) >> 1) - 1, Math.round(LEADS.about * sx))));
   yield;
   const span = MAP.full - MAP.thin;
-  for (let i = 0; i < sheet.length; i += 1) sheet[i] = (sheet[i] + MAP.crisp * (sheet[i] - about[i]) - MAP.thin) / span;
+  const rises = 1 / (LEADS.most - LEADS.least);
+  // (Under this much about it nothing shows, whatever its own: most of the sky, so no more is worked out there.)
+  const none = 2 ** LEADS.least;
+  for (let y = 0; y < h; y += 1) {
+    if (y % 64 === 63) yield;
+    for (let i = y * w, end = i + w; i < end; i += 1) {
+      const all = about[i];
+      const own = sheet[i];
+      sheet[i] = 0;
+      if (all <= none || own <= 0.02) continue;
+      const weighs = Math.log2(all);
+      const thick = Math.log2(own);
+      const t = (thick + MAP.crisp * Math.max(0, thick - weighs) - MAP.thin) / span;
+      if (t <= 0) continue;
+      const up = Math.min(1, (weighs - LEADS.least) * rises);
+      sheet[i] = LEADS.gain * t ** LEADS.steep * up * up * (3 - 2 * up);
+    }
+  }
 }

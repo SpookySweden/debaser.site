@@ -61,6 +61,20 @@ function loader(plant) {
   return { of: (rel) => load(path.join(LIB, 'backdrops', ...rel.split('/'))), lib: (rel) => load(path.join(LIB, ...rel.split('/'))), tick: (ms) => (t += ms), planted: () => planted };
 }
 
+/** The whole universe's map, and how much of the web truly lies in each cell of it: its patches' own weights at their middles, added up here and not asked of the map. */
+function heaviest(L, cycle, rails) {
+  const R = L.of('cyclical/rails.ts');
+  const D = L.of('cyclical/darksheet.ts');
+  const [w, h] = [420, 210];
+  const all = D.newSheet();
+  for (const _ of D.layingSheet(all, w, h, w / R.W, h / R.H, 0, 0, cycle, rails, true)); // eslint-disable-line no-unused-vars
+  const { cols, rows } = cycle.goo;
+  const weight = new Float32Array(w * h);
+  const round = (v, span) => v - span * Math.floor(v / span);
+  for (let i = 0; i < cols * rows; i += 1) if (!(rails.gooIn[i] > 0)) weight[Math.floor(round(rails.gooY[i], R.H) * h / R.H) * w + Math.floor(round(rails.gooX[i], R.W) * w / R.W)] += 1;
+  return { sheet: all.sheet, w, h, weight };
+}
+
 /** Every claim, as [number, words, holds]. */
 function claimsOf(L) {
   const out = [];
@@ -217,7 +231,7 @@ function claimsOf(L) {
     while (laid < 90) { const next = lookAt(); laid += 1; if (next !== now) changed = laid; now = next; }
     let some = 0;
     for (const c of px) if (c !== 0) some += 1;
-    claim(14, `the map is laid a slice a picture and then stands still (its last change at picture ${changed} of ${laid}, ${((100 * some) / px.length).toFixed(0)}% of the cells)`, changed >= 8 && changed < 80 && first !== now && some > px.length * 0.05);
+    claim(14, `the map is laid a slice a picture and then stands still (its last change at picture ${changed} of ${laid}, ${((100 * some) / px.length).toFixed(0)}% of the cells)`, changed >= 8 && changed < 80 && first !== now && some > px.length * 0.02);
     Q.SLICE.now = () => 0;
     const slid = { ...view, cx: view.cx + 20 / view.s };
     px.fill(0);
@@ -257,12 +271,32 @@ function claimsOf(L) {
     const looks = [];
     for (let k = 0; k <= 160; k += 1) { RR.advance(cycle, swift, 0.3 + k * 0.003); px.fill(0); Q.weighWeb(px, ww, wh, view, 2, cycle, swift, palette, 0, 1, false, () => {}); if (k % 40 === 0) looks.push(px.join()); }
     claim(14, `in fast time the map keeps up (${new Set(looks).size} of ${looks.length} pictures different)`, new Set(looks).size === looks.length);
-    // And its sides are as thick as the rest: no dim line where it goes round.
+    // And its sides are as thick as the rest: no dim line where it goes round. (Laid as it lies, every thread by its own thickness: with the light ones sunk most columns are all but empty.)
+    const leads = L.of('cyclical/darksheet.ts').LEADS;
+    const own = { ...leads };
+    Object.assign(leads, { least: -30, most: -29, steep: 1, gain: 1 });
     const all = L.of('cyclical/darksheet.ts').newSheet();
     for (const _ of L.of('cyclical/darksheet.ts').layingSheet(all, 210, 105, 210 / RR.W, 105 / RR.H, 0, 0, cycle, rails, true)); // eslint-disable-line no-unused-vars
+    Object.assign(leads, own);
     const column = (x) => { let sum = 0; for (let y = 0; y < 105; y += 1) sum += Math.max(0, all.sheet[y * 210 + x]); return sum; };
-    const middle = [...Array(210).keys()].reduce((sum, x) => sum + column(x), 0) / 210;
-    claim(14, `the map's last column is as thick as the rest (${column(209).toFixed(1)}, on average ${middle.toFixed(1)})`, column(209) > middle * 0.4);
+    const beside = (column(208) + column(0)) / 2;
+    claim(14, `the map's last column is as thick as those beside it (${column(209).toFixed(1)}, they on average ${beside.toFixed(1)})`, beside > 0 && column(209) > beside * 0.7);
+    // Where the weight is leads the eye: the light of the map lies in its heaviest places (squares of 7 cells), and a thread alone in the dark sinks.
+    {
+      const { sheet, w: sw, h: sh, weight } = heaviest(L, cycle, rails);
+      const squares = [];
+      for (let y = 0; y + 7 <= sh; y += 7) for (let x = 0; x + 7 <= sw; x += 7) { let [shown, weighs] = [0, 0]; for (let j = 0; j < 7; j += 1) for (let i = 0; i < 7; i += 1) { shown += Math.min(1, sheet[(y + j) * sw + x + i]); weighs += weight[(y + j) * sw + x + i]; } squares.push([weighs, shown]); }
+      squares.sort((a, b) => b[0] - a[0]);
+      const of = (from, to) => squares.slice(Math.floor(from * squares.length), Math.floor(to * squares.length)).reduce((sum, one) => sum + one[1], 0);
+      const whole = of(0, 1);
+      claim(14, `where the weight is leads the eye: the heaviest twentieth of the map has ${(100 * of(0, 0.05) / whole).toFixed(0)}% of its strength, the lighter half ${(100 * of(0.5, 1) / whole).toFixed(1)}%`, of(0, 0.05) > 0.4 * whole && of(0.5, 1) < 0.02 * whole);
+    }
+    // A galaxy too small to be round is one cell of its own small weight: on the empty dark it shows, and a cell of the map it never makes less.
+    {
+      const speck = (under) => { px.fill(under); Q.SLICE.now = () => (ticks += 100); Q.weighWeb(px, ww, wh, view, 90, cycle, rails, palette, 0, 1, false, (put) => put(50, 50, 0, false)); return px[50 * ww + 50]; };
+      const top = Q.weightInks(palette, 0).at(-1);
+      claim(14, 'a small galaxy is lighter than the web\'s knots, and never darkens one', lum(speck(0)) > 0 && lum(speck(0)) < 0.6 * lum(top) && speck(top) === top);
+    }
     // Motion off, there is one picture: the map is whole in it.
     Q.SLICE.now = () => (ticks += 100);
     const only = RR.makeCycle(RR.CYCLICAL_SEED, 3, { detail: 'low' });
@@ -523,6 +557,9 @@ const PLANTS = [
   { name: 'the whole universe\'s map again and again in fast time', part: 14, file: 'seeing/weigh-web.ts', from: '!kept.baseLast && ', to: '' },
   { name: 'marks through the galaxy\'s camera', part: 14, file: 'starfieldplus/sim.ts', from: '    state.camera = all.realCamera;', to: '', scene: 'galaxy' },
   { name: 'the map\'s sides left thin', part: 14, file: 'cyclical/darksheet.ts', from: 'if (x > -1 && y > -1 && x < w && y < h) atSide(', to: 'if (x > w) atSide(' },
+  { name: 'every thread as strong as a knot', part: 14, file: 'cyclical/darksheet.ts', from: 'const up = Math.min(1, (weighs - LEADS.least) * rises);', to: 'const up = 1;' },
+  { name: 'every galaxy the top of the scale', part: 14, file: 'seeing/weigh-web.ts', from: 'const SPECK = Math.round(TONES * 0.36);', to: 'const SPECK = TONES - 1;' },
+  { name: 'a galaxy over a knot darkens it', part: 14, file: 'seeing/weigh-web.ts', from: 'if (weighsLess(tones, pixels[at], SPECK)) pixels', to: 'pixels' },
   { name: 'the map laid in one go', part: 14, file: 'seeing/weigh-web.ts', from: '} while (SLICE.now() - from < SLICE.ms);', to: '} while (true);' },
   { name: 'the map left behind by a hand', part: 14, file: 'seeing/weigh-web.ts', from: '(near(view.cx - shown.cx, W) * shown.s) / shown.of + gw / 2', to: 'gw / 2' },
   { name: 'cold gas blue in every layer', part: 12, file: 'seeing/looking.ts', from: "SEEING.layer === 'heat' ? inked(eyeOf('heat', palette).scale[0], 0.7) : own", to: 'own' },
@@ -545,6 +582,9 @@ const PLANTS = [
 ];
 
 // A picture is played in a process of its own, all of them side by side: --picture <scene> [plant's name] says its claims as JSON.
+// (`--only pure,far`: those scenes' claims and plants alone, while working on them; `pure`: the ones that draw no OMEGA picture. The whole of it is the proof.)
+const ONLY = process.argv[2] === '--only' ? process.argv[3].split(',') : null;
+const wanted = (scene) => ONLY === null || ONLY.includes(scene ?? 'pure');
 if (process.argv[2] === '--picture') {
   const plant = PLANTS.find((one) => one.name === process.argv[4]);
   const L = loader(plant);
@@ -559,16 +599,17 @@ const played = (scene, name) => new Promise((done) => {
 });
 (async () => {
   let bad = 0;
-  const pure = claimsOf(loader());
+  const pure = wanted() ? claimsOf(loader()) : [];
   const scenes = {};
-  [scenes.galaxy, scenes.web, scenes.far, scenes.eye, scenes.ends] = await Promise.all(['galaxy', 'web', 'far', 'eye', 'ends'].map((scene) => played(scene)));
+  [scenes.galaxy, scenes.web, scenes.far, scenes.eye, scenes.ends] = await Promise.all(['galaxy', 'web', 'far', 'eye', 'ends'].map((scene) => (wanted(scene) ? played(scene) : [])));
   const clean = [...pure, ...(scenes.galaxy ?? [[7, 'the galaxy was never drawn', false]]), ...(scenes.web ?? [[8, 'the web was never drawn', false]]), ...(scenes.far ?? [[13, 'the web close to was never drawn', false]]), ...(scenes.eye ?? [[12, 'the EYE world was never drawn', false]]), ...(scenes.ends ?? [[14, 'the ends of a cycle were never drawn', false]])];
   for (const [part, words, holds] of clean) {
     if (!holds) bad += 1;
     console.log(`${holds ? 'ok  ' : 'RED '} ${part}. ${words}`);
   }
-  const tried = await Promise.all(PLANTS.map(async (plant) => (plant.scene === undefined ? claimsOf(loader(plant)) : await played(plant.scene, plant.name))));
-  PLANTS.forEach((plant, i) => {
+  const plants = PLANTS.filter((plant) => wanted(plant.scene));
+  const tried = await Promise.all(plants.map(async (plant) => (plant.scene === undefined ? claimsOf(loader(plant)) : await played(plant.scene, plant.name))));
+  plants.forEach((plant, i) => {
     // (Only a claim that held in the clean run counts: one that is red anyway catches nothing.)
     const was = plant.scene === undefined ? pure : (scenes[plant.scene] ?? []);
     if (tried[i] === null) console.log(`plant "${plant.name}": its picture was never drawn (the machine too full?)`);
@@ -577,6 +618,6 @@ const played = (scene, name) => new Promise((done) => {
     if (!caught) bad += 1;
     console.log(`${caught ? 'ok  ' : 'RED '} plant "${plant.name}": ${caught ? `caught by ${plant.part}` : `not caught (red: ${red.join(', ') || 'none'})`}`);
   });
-  console.log(bad === 0 ? `omega-seeing: ${clean.length} claims and ${PLANTS.length} plants ran` : `omega-seeing: ${bad} RED`);
+  console.log(bad === 0 ? `omega-seeing: ${clean.length} claims and ${plants.length} plants ran${ONLY === null ? '' : ` (only ${ONLY.join(', ')})`}` : `omega-seeing: ${bad} RED`);
   process.exit(bad === 0 ? 0 : 1);
 })();

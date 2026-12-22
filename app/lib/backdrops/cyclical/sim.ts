@@ -2061,6 +2061,13 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     } else for (let i = 0; i < cycle.matter.n; i += 1) {
       if (rails.matterIn[i] === 1) continue;
       const r = view.z >= ZOOM.smudgeFrom ? smudgeRadius(view.z, traits[i]) : 0;
+      // (A cell each, and all of them there: its one place, and no list made for each of eighteen thousand.)
+      if (r === 0 && view.free) {
+        const x = fold(rails.matterX[i] * view.s - view.ox, view.ws);
+        const y = fold(rails.matterY[i] * view.s - view.oy, view.hs);
+        if (x < w && y < h) put(x, y, 0, false);
+        continue;
+      }
       for (const x of copiesOf(rails.matterX[i] * view.s - view.ox, view.ws, w, r * 2, view.free)) for (const y of copiesOf(rails.matterY[i] * view.s - view.oy, view.hs, h, r * 2, view.free)) put(x, y, r, false);
     }
     for (let k = 0; k < cycle.holes.length; k += 1) {

@@ -20,10 +20,19 @@ const TONES = 24;
 /** Coming in, the map thins out as a galaxy's own weight takes over (`weigh.ts`), as the web's own light does. */
 const THINS = { from: 12, to: 36 };
 
-type Laid = { sheet: Sheet; w: number; h: number; s: number; cx: number; cy: number; f: number; /** Cells of the screen a cell of it is. */ of: number };
+type Laid = { sheet: Sheet; /** The sheet in sixteenths of a tone, for the dither. */ at: Uint16Array; w: number; h: number; s: number; cx: number; cy: number; f: number; /** Cells of the screen a cell of it is. */ of: number };
 type Kept = { shown: Laid | null; next: Laid; making: Generator<void, void> | null; /** The whole universe's sheet, coarse, going round: shown wherever the view's own has not come to yet (rolling out, or back after a while). */ base: Laid | null; nextBase: Laid; ofBase: boolean; /** The last one laid was the whole universe's: the view's own is next, however fast time goes. */ baseLast: boolean };
 const KEPT = new WeakMap<object, Kept>();
-const newLaid = (): Laid => ({ sheet: newSheet(), w: 0, h: 0, s: 0, cx: 0, cy: 0, f: -1, of: 1 });
+/** The sheet laid, and then in sixteenths of a tone: made once, not at every look. */
+function* laying(laid: Laid, w: number, h: number, sx: number, sy: number, left: number, top: number, cycle: Cycle, rails: RailState, whole: boolean): Generator<void, void> {
+  yield* layingSheet(laid.sheet, w, h, sx, sy, left, top, cycle, rails, whole);
+  yield;
+  const { sheet } = laid.sheet;
+  if (laid.at.length !== sheet.length) laid.at = new Uint16Array(sheet.length);
+  const { at } = laid;
+  for (let i = 0; i < sheet.length; i += 1) at[i] = Math.min(4095, sheet[i] * TONES * 16);
+}
+const newLaid = (): Laid => ({ sheet: newSheet(), at: new Uint16Array(0), w: 0, h: 0, s: 0, cx: 0, cy: 0, f: -1, of: 1 });
 
 let inks: { palette: Palette | null; ground: number; of: Uint32Array } = { palette: null, ground: -1, of: new Uint32Array(0) };
 /** Thin to thick, from the ground up: violet, rose, gold, pale. */
@@ -39,6 +48,8 @@ export function weightInks(palette: Palette, ground: number): Uint32Array {
   return of;
 }
 
+let columns = new Int32Array(0);
+let baseColumns = new Int32Array(0);
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 /** A place on a thing that goes round, from its start. */
@@ -53,7 +64,7 @@ function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, ra
     if (shown !== null && !kept.baseLast && (kept.base === null || Math.abs(kept.base.f - rails.f) > BASE.f)) {
       const [gw, gh] = [BASE.across, Math.round((BASE.across * H) / W)];
       Object.assign(kept.nextBase, { w: gw, h: gh, s: gw / W, cx: 0, cy: 0, f: rails.f, of: 1 });
-      kept.making = layingSheet(kept.nextBase.sheet, gw, gh, gw / W, gh / H, 0, 0, cycle, rails, true);
+      kept.making = laying(kept.nextBase, gw, gh, gw / W, gh / H, 0, 0, cycle, rails, true);
       kept.ofBase = true;
     }
   }
@@ -64,7 +75,7 @@ function lay(kept: Kept, w: number, h: number, view: LayerView, cycle: Cycle, ra
     const of = shown === null || shown.w !== w || shown.h !== h ? 3 : 1;
     const [gw, gh, s] = [Math.ceil(w / of), Math.ceil(h / of), view.s / of];
     Object.assign(kept.next, { w, h, s: view.s, cx: view.cx, cy: view.cy, f: rails.f, of });
-    kept.making = layingSheet(kept.next.sheet, gw, gh, s, s, view.cx * s - gw / 2, view.cy * s - gh / 2, cycle, rails, false);
+    kept.making = laying(kept.next, gw, gh, s, s, view.cx * s - gw / 2, view.cy * s - gh / 2, cycle, rails, false);
   }
   const from = SLICE.now();
   do {
@@ -107,7 +118,7 @@ export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerV
     while (still && !done) done = lay(kept, w, h, view, cycle, rails);
     const { shown } = kept;
     if (shown !== null) {
-      const { sheet } = shown.sheet;
+      const { at } = shown;
       const gw = Math.ceil(shown.w / shown.of);
       const gh = Math.ceil(shown.h / shown.of);
       // Where a cell of the screen lies on the sheet, now.
@@ -115,40 +126,53 @@ export function weighWeb(pixels: Uint32Array, w: number, h: number, view: LayerV
       const x0 = (near(view.cx - shown.cx, W) * shown.s) / shown.of + gw / 2 + (0.5 - w / 2) * step;
       const y0 = (near(view.cy - shown.cy, H) * shown.s) / shown.of + gh / 2 + (0.5 - h / 2) * step;
       const [dx, dy] = [Math.round(view.cx * view.s) & 3, Math.round(view.cy * view.s) & 3];
-      const most = TONES - 1;
-      const gain = there * TONES;
+      const gain = Math.round(there * 256);
       const { base } = kept;
       const [baseX, baseY] = base === null ? [0, 0] : [base.w / W, base.h / H];
+      // Each column's place on the sheet (-1: past its sides) and on the whole universe's, once.
+      if (columns.length !== w) [columns, baseColumns] = [new Int32Array(w), new Int32Array(w)];
+      let past = false;
+      for (let x = 0; x < w; x += 1) {
+        const u = Math.floor(x0 + x * step);
+        columns[x] = u >= 0 && u < gw ? u : -1;
+        if (columns[x] < 0) past = true;
+        if (base !== null) baseColumns[x] = Math.floor(round(view.cx + (x + 0.5 - w / 2) / view.s, W) * baseX);
+      }
       for (let y = 0; y < h; y += 1) {
         const v = Math.floor(y0 + y * step);
         const off = v < 0 || v >= gh;
         if (off && base === null) continue;
         const from = v * gw;
-        const down = base === null ? 0 : Math.floor(round(view.cy + (y + 0.5 - h / 2) / view.s, H) * baseY) * base.w;
+        const down = base === null || !(off || past) ? 0 : Math.floor(round(view.cy + (y + 0.5 - h / 2) / view.s, H) * baseY) * base.w;
         const row = y * w;
         const dither = ((y + dy) & 3) << 2;
         for (let x = 0; x < w; x += 1) {
-          const u = Math.floor(x0 + x * step);
+          const u = columns[x];
           let thick = 0;
-          if (!off && u >= 0 && u < gw) thick = sheet[from + u];
-          else if (base !== null) thick = base.sheet.sheet[down + Math.floor(round(view.cx + (x + 0.5 - w / 2) / view.s, W) * baseX)];
-          else continue;
-          const n = (thick * gain + (BAYER4[dither | ((x + dx) & 3)] + 0.5) / 16 - 0.5) | 0;
-          if (n > 0) pixels[row + x] = tones[n > most ? most : n];
+          if (!off && u >= 0) thick = at[from + u];
+          else if (base !== null) thick = base.at[down + baseColumns[x]];
+          // (Under half a tone no dither brings it up: most of the sky.)
+          if (thick < 9) continue;
+          const n = (((thick * gain) >> 8) + BAYER4[dither | ((x + dx) & 3)] - 8) >> 4;
+          if (n > 0) pixels[row + x] = tones[n >= TONES ? TONES - 1 : n];
         }
       }
     }
   }
   each((x, y, r, hole) => putMass(pixels, w, h, tones, x, y, r, hole));
 }
-/** One round weight at (`x`, `y`), `r` cells across its half. */
+/** A galaxy too small to be round is one cell, this far up the scale: it weighs little beside the web it lies in. As it grows round its middle comes up to the top. */
+const SPECK = Math.round(TONES * 0.36);
+/** One round weight at (`x`, `y`), `r` cells across its half. It never makes a cell of the map less than it was. */
 function putMass(pixels: Uint32Array, w: number, h: number, tones: Uint32Array, x: number, y: number, r: number, hole: boolean): void {
   const top = tones[TONES - 1];
   if (r < 1 && !hole) {
+    if (!(x >= 0 && x < w && y >= 0 && y < h)) return;
     const at = Math.floor(y) * w + Math.floor(x);
-    if (x >= 0 && x < w && y >= 0 && y < h) pixels[at] = top;
+    if (weighsLess(tones, pixels[at], SPECK)) pixels[at] = tones[SPECK];
     return;
   }
+  const peak = Math.min(1.1, SPECK / TONES + (r - 1) * 0.3);
   // A galaxy is a round weight, thickest at its middle; a hole is all of its own at once.
   const reach = hole ? Math.max(0.8, r) : r * 1.6;
   const [ya, yb, xa, xb] = [Math.max(0, Math.floor(y - reach)), Math.min(h - 1, Math.ceil(y + reach)), Math.max(0, Math.floor(x - reach)), Math.min(w - 1, Math.ceil(x + reach))];
@@ -161,12 +185,14 @@ function putMass(pixels: Uint32Array, w: number, h: number, tones: Uint32Array, 
         pixels[at] = top;
         continue;
       }
-      const n = Math.floor((1 - Math.sqrt(d2)) * 1.1 * TONES + (BAYER4[((q & 3) << 2) | (p & 3)] + 0.5) / 16 - 0.5);
-      if (n > 0) pixels[at] = tones[Math.min(TONES - 1, n)];
+      const n = Math.floor((1 - Math.sqrt(d2)) * peak * TONES + (BAYER4[((q & 3) << 2) | (p & 3)] + 0.5) / 16 - 0.5);
+      if (n > 0 && weighsLess(tones, pixels[at], Math.min(TONES - 1, n))) pixels[at] = tones[Math.min(TONES - 1, n)];
     }
   }
 }
 
+/** Whether a cell of the map is under this tone. (Its tones go up in light, so their light tells.) */
+const weighsLess = (tones: Uint32Array, had: number, n: number): boolean => (had & 0xffffff) === 0 || lumaOf(had) < lumaOf(tones[n]);
 const lumaOf = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 /**
  * What the map has no sum for, the opening's light and the last pinch, on the map's own scale: as thick as it was bright (all there was is what is there), and
