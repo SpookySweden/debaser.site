@@ -180,6 +180,9 @@ for (const [from, kind] of [[0.22, 'giant'], [0.27, 'spiral'], [0.36, 'spiral'],
   assert.equal(near.exec(galaxyScale)[0], near.exec(hover.join('\n'))[0], `${kind} at ${from}: one distance to the nearest galaxy`);
   const box = first.meters.find((r) => r.id === 'near-galaxy-ly').value;
   assert.equal(near.exec(galaxyScale)[0], `NEAREST GALAXY ${R.lyWords((box * W.widthLy(from)) / S.UNIVERSE_LY)}`, 'measured with the universe as it is now, not at its widest');
+  // 5. Paused, the sandbox sends no pace of either: the corner says so once, as the strip says PAUSED; at LIVE never.
+  assert.equal(R.paceLine(from, true, 0, 0), 'ITS WORLDS AND THE UNIVERSE TIME STOPPED', 'paused inside a galaxy: the corner says time is stopped');
+  assert.equal(R.paceLine(from, false, null, 0), 'TIME STOPPED', 'paused on the web: the corner says time is stopped');
   // 2. Stayed in, the shared clock running on through this cycle and the next.
   for (const n of [N0, N0 + 1])
     for (const f of MOMENTS) {
