@@ -91,8 +91,12 @@ export default function OmegaInspect() {
     };
     const grown = new ResizeObserver(pull);
     grown.observe(card);
+    // SANDBOX's strip growing (the saved scenes) moves neither: its room is written on <html> (`--sandbox-room`).
+    const room = new MutationObserver(pull);
+    room.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     window.addEventListener('resize', pull);
     return () => {
+      room.disconnect();
       grown.disconnect();
       window.removeEventListener('resize', pull);
     };

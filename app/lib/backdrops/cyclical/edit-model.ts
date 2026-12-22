@@ -1147,8 +1147,7 @@ function putBack(state: EditState, id: string, row: Row): EditState {
       const parent = state.bodies.find((b) => b.id === here.parent);
       const o = made.orbit;
       if (parent === undefined || o === null) return state;
-      const orbit = { ...o, n: differs(parent.m, made.held) ? Math.sqrt((G * parent.m) / o.a ** 3) : o.n };
-      const next = patch(state, { orbit, held: parent.m });
+      const next = patch(state, madeRail(state, made, parent));
       return { ...next, bodies: placeAll(next.bodies as EditBody[], state.time) };
     }
     default:
@@ -1167,9 +1166,21 @@ function onMadeRail(state: EditState, id: string, made: EditBody): EditState {
   if (differs(b.orbit.a, o.a) || Math.abs(b.orbit.e - o.e) > 1e-6 || differs(1, dot(orbitFacing(b.orbit), orbitFacing(o)))) return state;
   const bodies = copyBodies(state);
   const mine = bodies.find((one) => one.id === id) as EditBody;
-  mine.orbit = { ...o };
-  mine.held = made.held;
+  const parent = bodies.find((one) => one.id === mine.parent);
+  if (parent === undefined) return state;
+  Object.assign(mine, madeRail(state, made, parent));
   return { ...state, bodies: placeAll(bodies, state.time) };
+}
+
+/**
+ * The made rail of `made`, round `parent` as it weighs now: its own year while the parent weighs what it did (the sky's own
+ * growing or shrinking aside), else the year that weight gives, so a body never goes round a heavier sun at the old speed.
+ */
+function madeRail(state: EditState, made: EditBody, parent: EditBody): { orbit: Orbit; held: number } {
+  const o = made.orbit as Orbit;
+  const was = madeOf(state, parent);
+  const same = was !== undefined && !differs(parent.m, was.m);
+  return same ? { orbit: { ...o }, held: made.held } : { orbit: { ...o, n: Math.sqrt((G * parent.m) / o.a ** 3) }, held: parent.m };
 }
 
 /** `v` turned by `angle` round the unit `axis` (Rodrigues). */

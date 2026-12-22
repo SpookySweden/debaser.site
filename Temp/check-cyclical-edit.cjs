@@ -1067,6 +1067,16 @@ const sameNumbers = (a, b, what) => {
     assert.deepEqual(marked(E.applyEdit(moved, PL, key, E.AS_MADE)), [], `12. aged sun: ${key} put back, nothing marked`);
   }
 
+  // Orbit rows put back under a sun made twice as heavy go round at that sun's speed, not the old one.
+  const doubled = E.applyEdit(read(7), 's7', 'mass', row(s, 's7', 'mass').value * 2);
+  const sunM = doubled.bodies.find((b) => b.id === 's7').m;
+  let put = doubled;
+  for (const key of ['distance', 'stretch', 'tilt', 'speed']) if (row(put, PL, key).asMade) put = E.applyEdit(put, PL, key, E.AS_MADE);
+  const planetNow = put.bodies.find((b) => b.id === PL);
+  if (!planetNow.loose) close(planetNow.orbit.n, Math.sqrt((G * sunM) / planetNow.orbit.a ** 3), 1e-9, '12. its rail\'s year is the heavier sun\'s');
+  const twice = E.applyEdit(E.applyEdit(doubled, PL, 'distance', E.AS_MADE), PL, 'stretch', E.AS_MADE).bodies.find((b) => b.id === PL);
+  if (!twice.loose) close(twice.orbit.n, Math.sqrt((G * sunM) / twice.orbit.a ** 3), 1e-9, '12. DISTANCE then STRETCH put back: the heavier sun\'s year');
+
   // RINGS off and AIR 0 keep their rows (they can be put back).
   const ringed = E.makeEditState(systems, all, 0, T);
   const bare = E.applyEdit(E.applyEdit(ringed, 's0p3', 'rings', false), 's0p3', 'air', 0);
