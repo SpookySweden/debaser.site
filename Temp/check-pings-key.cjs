@@ -111,5 +111,6 @@ test('the pair is one the ping package signs and locks a ping with', async () =>
     console.log(`\n${failures} failed`);
     process.exit(1);
   }
-  console.log('\ncheck-pings-key: all passed');
+  if (tests.length === 0) process.exit(1);
+  console.log(`\ncheck-pings-key: all ${tests.length} passed`);
 })();

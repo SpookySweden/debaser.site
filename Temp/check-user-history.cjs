@@ -8,7 +8,7 @@
  * - PAUSE: the database refuses new rows while paused, and takes them again once resumed
  * - ERASE: the owner's delete empties their history
  * - the 90-day clean-up refuses anyone without the ingest lock
- * - from the files: the table holds no counts or token, and the hourly fetch runs the clean-up
+ * (What the table holds and the hourly fetch are read from the files, with no database, by check-user-history-code.cjs.)
  * - widened on purpose 2026-11-14 (Luke's OK "A: Yes, add them", 20261114223034_history_presses.sql): a row may say
  *   skipped, more or less; a press replaces anything and only a press replaces a press; SHOW LESS is a maker row and
  *   nothing else is; the database and the browser (types.ts `actionAfter`) agree on which note wins
@@ -17,19 +17,10 @@
  * It leaves nothing: A's rows and settings row are made and removed inside the run (A can only ever touch A's own).
  */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const { loadEnv, testAccountClient } = require('../scripts/browser.cjs');
 const { actionAfter } = require('./user-history-out/recommender/types.js');
 
 (async () => {
-  const migration = fs.readFileSync('supabase/migrations/20261113210656_user_history.sql', 'utf8');
-  const columns = /create table if not exists public\.user_history \(([\s\S]*?)\n\);/.exec(migration)[1];
-  assert.doesNotMatch(columns, /count|views|likes|token|message/i, 'no counts, token or message text in the table');
-  assert.match(migration, /references auth\.users \(id\) on delete cascade/, 'deleted with the account');
-  assert.match(migration, /offset 3000/, 'the 3,000-row cap');
-  assert.match(migration, /interval '90 days'/, 'the 90-day clean-up');
-  assert.match(fs.readFileSync('app/api/web/ingest/route.ts', 'utf8'), /rpc\('web_forget_old_history', \{ p_secret: lock \}\)/, 'the hourly fetch runs it with its lock');
-
   loadEnv();
   const a = await testAccountClient('A');
   const b = await testAccountClient('B');
