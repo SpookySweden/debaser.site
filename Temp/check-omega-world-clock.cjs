@@ -48,8 +48,9 @@ const PLANTS = {
   'edit-then-back-throws': ['edit', 'starfieldplus/climate.js', 'if (mark === undefined)\n            return false;', 'require("node:assert").ok(mark !== undefined, "no mark");'],
   'crash-aged-by-the-drag': ['edit', 'cyclical/dive.js', 'record.t += byHand', 'record.t += 0'],
   'still-page-left-behind': ['held', 'cyclical/dive.js', 'if (env.still === true)\n        worldStep(state, values);', ''],
+  'sinking-moon-says-nothing': ['edit', 'cyclical/fated-live.js', 'moon.made = live.rail.get(moon) ?? moon.a;\n                moon.a = moon.made * size;', 'moon.a = (live.rail.get(moon) ?? moon.a) * size;'],
   'spin-thrown-aside': ['edit', 'starfieldplus/turns.js', 'exports.TURNING.day !== 0', 'false'],
-  'sinking-moon-whirled': ['edit', 'starfieldplus/whereabouts.js', 'Math.cbrt((universe_1.KEPLER * universe_1.KEPLER * planet.radius * 4) / (moon.n * moon.n))', 'moon.a'],
+  'sinking-moon-whirled': ['edit', 'starfieldplus/whereabouts.js', '(moon.made ?? moon.a)', 'moon.a'],
   'scene-loses-its-time': ['edit', 'cyclical/dive.js', 'Object.assign(state.line, hoursOf(galaxy),', 'Object.assign(state.line,'],
 };
 
@@ -496,14 +497,31 @@ function check(PART) {
     O.CRASHES_OF.get(galaxy).records.length = 0;
     setClock(p, B.SHARED);
     pass([p], 1);
-    // A moon whose rail shrinks by a thousandth: its angle at an hour in stays.
-    const planet = { radius: 0.5 };
-    const moon = { ...U.orbitOf(1.6, 0, { x: 0, y: 1, z: 0 }, planet.radius * 4, seeded(3)), radius: 0.05, tone: 0 };
-    const angle = () => moon.n * 3000 * WH.slowed(moon, planet, 0.8);
-    const a0 = angle();
-    ok(Math.abs(WH.slowed(moon, planet, 0.8) - 1.5 ** -1.5) < 1e-12, 'a moon on the rail it was made for goes at the pace it always has');
-    moon.a *= 0.999;
-    ok(Math.abs(angle() - a0) < 1e-6, 'a sinking moon goes on at its pace, not whirled round');
+    // Moons sinking into their worlds' rings, as fate shrinks their rails: each frame's turn is its own pace's, never a whirl.
+    let [sunk, worst] = [0, 0];
+    for (const one of dots(p, 25)) {
+      real = at(1200);
+      const q = page();
+      go(q, one);
+      pass([q], 0.1);
+      const e = F.FATED_OF.get(q.state.galaxy)?.events.find((x) => x.kind === 'ring' && x.moon >= 0 && x.at * 3600 > 1500 && x.at * 3600 < 3300);
+      if (e === undefined) continue;
+      real = at(e.at * 3600 - 20);
+      const moon = q.state.galaxy.systems[e.system].planets[e.planet].moons[e.moon];
+      const wide = moon.a;
+      const angle = () => moon.n * hours(q).orbit * WH.slowed(moon, 0.8);
+      const pace = moon.n * (1 + 0.8 / wide) ** -1.5;
+      pass([q], 1);
+      let was = angle();
+      const from = moon.a;
+      pass([q], 5, () => { const now = angle(); worst = Math.max(worst, Math.abs(now - was) * 60 / pace); was = now; });
+      ok(moon.a < from && from < wide, 'its rail shrinks');
+      sunk += 1;
+      if (sunk === 2) break;
+    }
+    ok(sunk > 0 && worst < 1.1, `a sinking moon goes round at its own pace (${worst.toFixed(2)} times at most, ${sunk} moons)`);
+    real = at(1600);
+    pass([p], 1);
     // A saved scene.
     setClock(p, B.openSlow(B.SHARED, real, MINUTES));
     pass([p], 5);

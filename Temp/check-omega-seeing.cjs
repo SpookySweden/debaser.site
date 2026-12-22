@@ -251,6 +251,8 @@ function pictured(L, scene) {
     }
     if (at === null) return [[12, 'an EYE world to look at', false]];
     const g = p.sky();
+    // (ONE WORLD CLOCK: a galaxy begins at the shared hour; what this looks at was chosen at hour nought, so it is put there.)
+    { const from = p.state.line.orbit; g.t -= from; g.simT -= from; g.heldT += from; g.heldClock += from; }
     L.of('starfieldplus/sim.ts').goTo(g, at[0], p.gv(), at[1]);
     p.skip(700);
     const O = L.of('cyclical/dive.ts');
