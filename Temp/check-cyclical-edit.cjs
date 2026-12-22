@@ -1557,6 +1557,19 @@ const sameNumbers = (a, b, what) => {
     assert.equal(sun.bound.get(`s${k}`).kind, P.SUN, '13g. AS MADE: it burns');
     EL.resetLive(sun, sky);
     assert.deepEqual(madeBits(sun.es, `s${k}`), madeBits(E.makeEditState(sky.systems, bodies, k, 0), `s${k}`), '13g. RESET');
+    // A sun edited hot and big: its ice worlds stay ice on their cards.
+    {
+      let j = 0;
+      const iceOf = (s) => s.bodies.find((b) => b.type === 'ice' && b.role === 'planet');
+      while (bodies[j].suns.length > 1 || iceOf(E.makeEditState(sky.systems, bodies, j, 0)) === undefined) j += 1;
+      const ice = iceOf(E.makeEditState(sky.systems, bodies, j, 0)).id;
+      const hot = openOn(j, `s${j}`);
+      EL.editLive(hot, sky, 'hold', 'mass');
+      EL.editLive(hot, sky, 'kelvin', 14080);
+      EL.editLive(hot, sky, 'radius', 8);
+      assert.equal(body(E.makeEditState(sky.systems, bodies, j, 0), ice).type, 'ice', `13g. ${ice}: ice round a hotter, bigger sun reads ICE still`);
+      EL.resetLive(hot, sky);
+    }
     // On the rails: MASS on a sun swells and heats the sky's own sun, the system still whole; RESET to the last bit.
     const [r, heat, mass] = [sky.systems[k].radius, sky.systems[k].heat, sky.systems[k].mass];
     EL.editLive(sun, sky, 'mass', mass * 1.2);

@@ -256,6 +256,11 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
   // now, so SIZE x2 doubled its MASS at the next reading.
   const weighed = new Set(data.bodies.filter((b) => lookMass(b) !== undefined).map((b) => b.id));
   for (const b of rails) if (b.role !== 'sun' && !weighed.has(b.id)) b.m = book.made.find((one) => one.id === b.id)?.m ?? b.m;
+  // BODY EDITOR B6: rock or ice as it was made: a sun's heat goes with its MASS now, and a hotter sun made its ice worlds read ROCK.
+  for (const b of rails) {
+    const made = book.made.find((one) => one.id === b.id)?.type;
+    if ((b.type === 'rock' || b.type === 'ice') && (made === 'rock' || made === 'ice') && !data.bodies.some((one) => one.id === b.id && lookType(one) !== undefined)) b.type = made;
+  }
   for (const b of rails) if (b.role === 'moon') b.held = rails.find((p) => p.id === b.parent)?.m ?? b.held;
   const frozen = Object.freeze(rails.map((b) => Object.freeze({ ...b })));
   return { system: k, name: data.name, time, rails: frozen, added: 0, bodies: placeAll(frozen.map((b) => ({ ...b })), time), book, ...(grow ? { grow } : {}) };
