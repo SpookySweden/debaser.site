@@ -197,7 +197,8 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   while (now.line > 0 && pressed < 400) {
     last = [];
     const [ux, uy] = [Math.cos(now.bearing), Math.sin(now.bearing)];
-    const [across, down] = [Math.round(Math.abs(ux) * 6), Math.round(Math.abs(uy) * 6)];
+    // (A press down is a tenth of the height, less than a tenth of the width: so many more of them, to go straight.)
+    const [across, down] = [Math.round(Math.abs(ux) * 6), Math.round((Math.abs(uy) * 6 * WIDE) / TALL)];
     for (let k = 0; k < Math.max(across, down); k += 1) {
       if (k < across) await press(ux > 0 ? 'ArrowRight' : 'ArrowLeft');
       if (k < down) await press(uy > 0 ? 'ArrowDown' : 'ArrowUp');
@@ -214,7 +215,8 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   const there = await look('a-lit-galaxy-in-view.png');
   say(there.line === 0 && there.words === 0, `followed for ${pressed} presses of the arrow keys, the line is gone (${there.line}, ${there.words})`);
   const [went, way] = [Math.hypot(gone.x, gone.y) * view, Math.atan2(gone.y, gone.x)];
-  say(Math.abs(went - said) <= view && degrees(way, lost.bearing) <= 10, `it was ${went.toFixed(1)} BILLION LY off, ${degrees(way, lost.bearing).toFixed(1)} degrees from the way it first pointed (it said ${said}; a screen is ${view} across)`);
+  // (One lying deeper than the view is seen from farther off, so it comes on the screen sooner: a thread most of all.)
+  say(went <= said + view && went >= said / 2 && degrees(way, lost.bearing) <= 10, `it was ${went.toFixed(1)} BILLION LY off, ${degrees(way, lost.bearing).toFixed(1)} degrees from the way it first pointed (it said ${said}; a screen is ${view} across)`);
   say(errors.length === 0, `no errors on the page ${errors.slice(0, 2).join(' / ')}`);
   await browser.close();
   console.log(bad === 0 ? 'drive-omega-light-way: all passed' : `drive-omega-light-way: ${bad} BAD`);
