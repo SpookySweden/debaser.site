@@ -22,7 +22,7 @@ import { BALL, lay, outside, TILE_REACH, turnInto, within, type From, type Frame
 import type { Making } from './makers';
 
 /** THE SWITCH: star-birth, dark and blue clouds in place of the galaxy's old coloured gas. Off for visitors till SEEING's and NIGHT SKY's pushes are in. */
-export const NEBULAE = { on: false };
+export const NEBULAE = { on: true };
 
 /** A cloud that stands somewhere: what it is made of, where, how big, and how old (as the front goes: the share of its gas gone). */
 export type Stood = {
@@ -55,9 +55,9 @@ const SPECK = 1.6;
 /** From within (this many of its sizes from its middle) it is seen all round. */
 const ROUND = 1.32;
 /** The most dots across a tile. */
-const MOST = { outside: 340, within: 190 };
+const MOST = { outside: 320, within: 150 };
 /** How far out of place (cells) a picture may be before one from here is asked for; and so far that a rough one now is better than a fine one later. */
-const OUT = { fine: 1.4, rough: 9 };
+const OUT = { fine: 1.4, round: 4, rough: 9 };
 /** Asked and not answered, at the most: one being looked at, one to go on with. */
 const ASKED = 2;
 /** Seconds a cloud out of sight keeps its picture. */
@@ -270,7 +270,7 @@ function tell(order: readonly Cloud[]): void {
   if (seen === undefined) return;
   const most = order.reduce<Cloud | null>((best, c) => (c.stood.making.kind !== 'dark' && c.here && (best === null || c.cells > best.cells) ? c : best), null);
   const e = most?.e;
-  seen.nebulae = { ...NEBULAE_SEEN, most: most === null || e === undefined ? null : { name: most.stood.name, age: most.stood.age, off: most.off, cells: most.cells, side: most.shown?.a.side ?? 0, dots: most.shown?.a.dots ?? 0, right: Math.atan2(-(e.x * e.rx + e.y * e.ry + e.z * e.rz), -(e.x * e.fx + e.y * e.fy + e.z * e.fz)), up: Math.asin(Math.max(-1, Math.min(1, -e.y / Math.max(1e-6, most.off)))) - Math.asin(e.fy) } };
+  seen.nebulae = { ...NEBULAE_SEEN, most: most === null || e === undefined ? null : { name: most.stood.name, age: most.stood.age, off: most.off, cells: most.cells, side: most.shown?.a.side ?? 0, dots: most.shown?.a.dots ?? 0, out: most.out, drift: most.drift, took, right: Math.atan2(-(e.x * e.rx + e.y * e.ry + e.z * e.rz), -(e.x * e.fx + e.y * e.fy + e.z * e.fz)), up: Math.asin(Math.max(-1, Math.min(1, -e.y / Math.max(1e-6, most.off)))) - Math.asin(e.fy) } };
 }
 
 function layPair(pixels: Uint32Array, w: number, h: number, c: Cloud, p: Pair, least: number, most: number): number {
@@ -317,17 +317,18 @@ const onOf = (c: Cloud): string => c.stood.on.map(Number).join('');
 const NEXT = 1;
 function needOf(c: Cloud, how: Looking, cone: number): [number, number] {
   const p = c.shown;
-  if (p === null) return [c.ahead ? 1000 : 1, 0];
+  if (p === null) return [c.ahead ? 1e5 : 1, 0];
   if (!c.ahead) return [0, 0];
   const { a } = p;
   if (a.inks !== how.inks || a.on !== onOf(c) || a.made !== c.stood.made || c.out > OUT.rough) return [60, 0];
   // (From within: a part you have turned to that was only roughly looked at.)
   if (a.round !== c.off < ROUND || (a.round && a.tiles.some((t) => t.w < a.dots * 0.6 && facing(t, c, cone)))) return [40, 0];
+  // (Between one age and the next, so the two of a pair are always seen from one place and are looked up as one.)
+  if (c.out > (a.round ? OUT.round : OUT.fine) && p.b === null && c.swapped >= 1) return [30, 0];
   // The next age, before it is wanted: so far ahead as a look takes to come.
   const step = c.stood.age * AGES;
   if (p.b === null && (c.pace < 0 ? a.age > 0 : a.age < AGES) && (Math.abs(step - a.age) > 0.35 || Math.abs(c.pace) > 0.02) && c.swapped >= 1) return [20, NEXT];
   if (c.side > a.side || (c.drift < 2 && a.dots < dotsFor(c, how, false) * 0.8)) return [10, 0];
-  if (c.out > OUT.fine && c.swapped >= 1) return [6, 0];
   return [0, 0];
 }
 /** Whether any of a tile round you is on the screen. */
@@ -347,8 +348,8 @@ function dotsFor(c: Cloud, how: Looking, rough: boolean): number {
   return Math.max(6, Math.round(rough ? Math.min(90, all * 0.5) : Math.min(MOST.outside, all)));
 }
 function lookAt(c: Cloud, thread: Helper, how: Looking, cone: number, why: number): boolean {
-  // (The next age is looked at from where this one was, in the very same frames, while that is still near enough.)
-  const like = why === NEXT && c.shown !== null && c.shown.a.dots >= 0.8 * dotsFor(c, how, false) && c.out < OUT.fine * 2.5 ? c.shown.a : null;
+  // (The next age is looked at from where this one was, in the very same frames.)
+  const like = why === NEXT && c.shown !== null && c.shown.a.dots >= 0.8 * dotsFor(c, how, false) ? c.shown.a : null;
   const { x, y, z } = like ?? c.e;
   // A rough one where it must come at once: the first, and as you fly by.
   const rough = c.shown === null ? c.cells > 20 : c.drift > OUT.rough || c.out > OUT.rough;

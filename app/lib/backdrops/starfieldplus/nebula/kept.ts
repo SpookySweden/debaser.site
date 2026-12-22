@@ -13,6 +13,7 @@
  */
 import { mix } from '../../engine';
 import { newSeen, see, type Eye } from '../../seeing/layers';
+import { seeded } from '../universe';
 import { look, newTold } from './march';
 import type { Volume } from './volume';
 
@@ -134,13 +135,29 @@ export const TILE_REACH = 0.62;
 const BAYER = Uint8Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => Math.round((n + 0.5) * 16));
 /** Which of several pictures a cell shows, and how far aside it reads one coarser than the cells: noise with no pattern to it, 64 cells by 64. */
 const SPREAD = 64;
-const scatter = <T extends Uint8Array | Int8Array>(into: T, di: number, dj: number, less: number): T => {
-  for (let n = 0; n < into.length; n += 1) into[n] = Math.floor(256 * ((52.9829189 * ((0.06711056 * ((n % SPREAD) + di) + 0.00583715 * (Math.floor(n / SPREAD) + dj)) % 1)) % 1)) - less;
+const scatter = <T extends Uint8Array | Int8Array>(into: T, seed: number, less: number): T => {
+  // Random numbers, each made to stand off from those beside it (what they have in common with them is taken out, three times over), then put in order: so every value is as common as any other, and none clump.
+  const random = seeded(seed);
+  let v = Float64Array.from({ length: into.length }, random);
+  const last = SPREAD - 1;
+  const order = Uint16Array.from(into, (_, n) => n);
+  for (let turn = 0; turn < 3; turn += 1) {
+    const was = v;
+    v = was.map((own, n) => {
+      const [i, j] = [n & last, n >> 6];
+      let round = 0;
+      for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 2; x += 1) round += was[(((j + y) & last) << 6) + ((i + x) & last)] * Math.exp(-(x * x + y * y) / 2.4);
+      return own - round / 7.2;
+    });
+    order.sort((a, b) => v[a] - v[b]);
+    order.forEach((n, at) => (v[n] = at / into.length));
+  }
+  for (let n = 0; n < into.length; n += 1) into[n] = Math.floor(v[n] * 256) - less;
   return into;
 };
-const WHICH = scatter(new Uint8Array(SPREAD * SPREAD), 0, 0, 0);
-const ASIDE_X = scatter(new Int8Array(SPREAD * SPREAD), 11.3, 47.1, 128);
-const ASIDE_Y = scatter(new Int8Array(SPREAD * SPREAD), 83.7, 19.9, 128);
+const WHICH = scatter(new Uint8Array(SPREAD * SPREAD), 11, 0);
+const ASIDE_X = scatter(new Int8Array(SPREAD * SPREAD), 47, 128);
+const ASIDE_Y = scatter(new Int8Array(SPREAD * SPREAD), 83, 128);
 /** Cells between two places worked out exactly along a row (between them, evenly: less than a tenth of a dot out). Places are whole numbers, `FINE` to a dot. */
 const RUN = 16;
 const FINE = 65536;

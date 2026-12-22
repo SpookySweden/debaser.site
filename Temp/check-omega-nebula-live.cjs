@@ -66,7 +66,7 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   p.serve(1); const most = Math.max(...Array.from({ length: 120 }, () => p.draw())); ok(p.lit() > 0.1 && most < 0.06, `then it comes up: ${(p.lit() * 100).toFixed(0)}% of the cells, never more than ${(most * 100).toFixed(1)}% new in a picture`);
   const later = p.settle(); ok(later < 0.06, `and sharpens, never more than ${(later * 100).toFixed(1)}% in a picture`);
   // Against every cell looked at afresh, from the same place.
-  const [V, M, D] = ['volume', 'makers', 'place'].map((f) => p.L.of(`starfieldplus/nebula/${f}.ts`));
+  const V = p.L.of('starfieldplus/nebula/volume.ts'), M = p.L.of('starfieldplus/nebula/makers.ts'), D = p.L.of('starfieldplus/nebula/place.ts');
   const { stood: [s] } = p, v = V.finish(M.makeNebula({ ...s.making, side: 96 })); V.finish(V.lightVolume(v, s.age));
   const fresh = () => { const q = new Uint32Array(W * H); D.drawStanding(q, W, H, p.camera, [{ volume: v, x: 0, y: 0, z: 0, size: s.size, on: s.on }], p.how); return q; };
   /** How far apart two pictures are, by patches of five cells. */

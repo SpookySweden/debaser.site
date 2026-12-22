@@ -131,6 +131,33 @@ function burningOf(v: Volume, on: readonly boolean[]): Burning[] {
   return burning;
 }
 
+/** How much torn gas is near its suns, place by place, `SUNNY` samples a side: what strips it (two numbers a sample: how much, and how hard), worked out once for a cloud and the suns that burn in it. */
+const SUNNY = 56;
+const sunny = new WeakMap<Volume, { on: string; field: Float32Array }>();
+function sunnyOf(v: Volume, on: readonly boolean[]): Float32Array {
+  const word = on.join();
+  const known = sunny.get(v);
+  if (known !== undefined && known.on === word) return known.field;
+  const field = known?.field ?? new Float32Array(SUNNY ** 3 * 2);
+  const suns = burningOf(v, on);
+  for (let k = 0, at = 0; k < SUNNY; k += 1) for (let j = 0; j < SUNNY; j += 1) for (let i = 0; i < SUNNY; i += 1, at += 2) {
+    const [x, y, z] = [((i + 0.5) / SUNNY) * 2 - 1, ((j + 0.5) / SUNNY) * 2 - 1, ((k + 0.5) / SUNNY) * 2 - 1];
+    let [near, hard] = [0, 0];
+    for (const m of suns) {
+      const r2 = (x - m.x) ** 2 + (y - m.y) ** 2 + (z - m.z) ** 2;
+      near += m.much / (r2 + 0.05);
+      hard += m.hard * Math.exp(-r2 / 0.16);
+    }
+    field[at] = near;
+    field[at + 1] = hard;
+  }
+  sunny.set(v, { on: word, field });
+  return field;
+}
+/** Two curves asked for at every step, kept in tables: how fast the stream off the skin thins, and how lumps stand out. */
+const THINS = Float32Array.from({ length: 1025 }, (_, n) => Math.exp(-n / 128));
+const STANDS = Float32Array.from({ length: 1025 }, (_, n) => ((n / 1024) * 1.5) ** 1.35);
+
 /**
  * Looks from (ox, oy, oz) along the unit way (dx, dy, dz), all in the block's own places; `on`: which of its lamps burn; `aside`:
  * 0 to 1, how far into its first step this line begins (each cell its own, so no steps show).
@@ -147,11 +174,12 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const to = -b + half;
   if (to <= from) return out;
   const { n, gas, front, lit, m: side, age, dust, kind, bare, cubes } = v;
-  const suns = burningOf(v, on);
-  const ds = 2 / LOOK.steps;
+  const suns = sunnyOf(v, on);
+  const short = 2 / LOOK.steps;
+  let ds = short;
   // (Little cubes across the block, a step.)
   const wide = n / CUBE / 2;
-  const strides = (CUBE * 2) / n / ds;
+  const strides = (CUBE * 2) / n / short;
   const blast = kind === 'remnant';
   const ember = kind === 'planetary';
   const inside = c < 0;
@@ -187,6 +215,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       const [cx, cy, cz] = [((x + 1) * wide) | 0, ((y + 1) * wide) | 0, ((z + 1) * wide) | 0];
       if (cx >= 0 && cy >= 0 && cz >= 0 && cx < cubes && cy < cubes && cz < cubes) {
         const off = bare[(cz * cubes + cy) * cubes + cx];
+        ds = short;
         if (off > 1) s += ds * Math.floor((off - 1) * strides);
       }
       continue;
@@ -198,6 +227,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       // (Its finest layer only where the front is near: elsewhere what that layer is on the whole will do.)
       const three = broadAt(x, y, z);
       const by = f + GRAIN * (three / WEIGHS[4] - 0.48) - age;
+      // (Far from the front, where little changes from place to place, it goes twice as fast.)
+      ds = by > 0.2 || by < -0.24 ? short * 2 : short;
       fine = (three + (by < 0.06 && by > -0.09 ? layerAt(KEPT, x, y, z) : LESS ** KEPT * 0.7)) / WEIGHS[4] - 0.55;
     }
     if (blast) {
@@ -219,21 +250,15 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     // (The air right round you is clear: what you see is what stands off.)
     const thick = Math.max(0, g * (1 + 1.9 * fine)) * (inside ? smooth(0.03, 0.16, s) : 1);
     if (cold < 1) {
-      let [near, hard] = [0, 0];
-      for (let k = 0; k < suns.length; k += 1) {
-        const m = suns[k];
-        const r2 = (x - m.x) ** 2 + (y - m.y) ** 2 + (z - m.z) ** 2;
-        near += m.much / (r2 + 0.05);
-        // (Past half the block that is a hundredth, and past all of it nothing.)
-        if (r2 < 1) hard += m.hard * Math.exp(-r2 / 0.16);
-      }
+      const near = light2(suns, SUNNY, x, y, z);
+      const hard = second;
       if (near > 0 && ember) {
         // (Its fast thin wind has swept the middle clear: what glows is the shell between, oxygen inside, sulphur at the rim.)
         const way = f / age;
         glows(LOOK.shell * smooth(0.3, 0.62, way) * (1 - cold) * Math.min(1, near * 4) * Math.min(2.2, 0.25 + near * 0.16) * Math.sqrt(g) * (0.35 + 1.3 * (fine + 0.5)) * ds, 1 - 0.62 * smooth(0.58, 0.88, way) - 0.3 * smooth(0.9, 1, way));
       } else if (near > 0) {
-        const stream = Math.exp(-(age - f) / 0.06);
-        const lumps = Math.min(1.5, thick) ** 1.35;
+        const stream = f >= age ? 1 : THINS[Math.min(1024, ((age - f) * (128 / 0.06)) | 0)];
+        const lumps = STANDS[Math.min(1024, (thick * (1024 / 1.5)) | 0)];
         glows(LOOK.glow * (1 - cold) * Math.min(1.5, near * 0.33) * (0.06 + 0.94 * stream) * lumps * ds, 0.4 + 0.35 * Math.min(1, hard * 1.2) * (1 - 0.7 * stream) - 0.15 * stream);
       }
     }
@@ -256,10 +281,10 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       const shine = light2(lit, side, x, y, z);
       sDust += stops;
       sLit += stops * shine * LOOK.light;
-      sBy += stops * shine * LOOK.light * shineBy;
+      sBy += stops * second * LOOK.light;
       deep += stops;
       if (sDust > CLOSE) close();
-      if (deep > 7) break;
+      if (deep > 6) break;
     }
   }
   close();
@@ -288,8 +313,8 @@ function skinAt(v: Volume, on: readonly boolean[], x: number, y: number, z: numb
   return sum * edge * smooth(0.45, 0.95, sample(straight, n, x, y, z)) * smooth(0, 0.35, g);
 }
 
-let shineBy = 0;
-/** The starlight at a place (against one half a block from a sun of full power), and from how hot a sun (`shineBy`). `volume.ts` keeps it as light and light times heat. */
+let second = 0;
+/** The first of the two numbers a field has at a place, and the other in `second`: starlight (against one half a block from a sun of full power) and the same times its suns' heat; or `sunnyOf`'s. */
 function light2(field: Float32Array, n: number, x: number, y: number, z: number): number {
   const gx = Math.max(0, Math.min(n - 1.001, (x + 1) * 0.5 * n - 0.5));
   const gy = Math.max(0, Math.min(n - 1.001, (y + 1) * 0.5 * n - 0.5));
@@ -313,7 +338,7 @@ function light2(field: Float32Array, n: number, x: number, y: number, z: number)
     const e = a + (b - a) * fy;
     const s = e + (c + (d - c) * fy - e) * fz;
     if (q === 0) first = s;
-    else shineBy = first > 1e-9 ? s / first : 0;
+    else second = s;
   }
   return first;
 }
