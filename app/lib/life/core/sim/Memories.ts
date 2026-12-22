@@ -114,6 +114,7 @@ export class Memories {
   private opinions = new Map<About, number>();
   private othersNow: Map<Npc, number> | null = null; // others(), until what it thinks of someone changes
   private lastUpdate: number | null = null;
+  may: ((kind: string, value: number) => boolean) | null = null; // can it hold this yet (ages.ts)? null = anything
   private data: MindsData;
   private range: { min: number; max: number };
 
@@ -150,7 +151,7 @@ export class Memories {
       console.warn(`minds.json has no memory kind "${kind}"`);
       return;
     }
-    if (!value) return;
+    if (!value || this.may?.(kind, value) === false) return;
     if (names.ev !== undefined && k.running) names = { ...names, ev: undefined }; // (running totals aren't logged)
     const list = this.lists.get(about) ?? [];
     if (k.running) {
@@ -268,6 +269,15 @@ export class Memories {
       }
     }
     return best;
+  }
+
+  // What it holds against someone that it could pass on (as `tellable`).
+  grievances(about: About, now: number, since: number): Memory[] {
+    return (this.lists.get(about) ?? []).filter((m) => {
+      const k = this.data.kinds[m.kind];
+      if (!k || k.running || m.at < since || !(k.told || m.from || m.kind.startsWith('act:'))) return false;
+      return m.value * this.fade(k, now - m.at) < 0;
+    });
   }
 
   // What it thinks of them for what they've done: the sum of its memories of them that aren't running totals (like
