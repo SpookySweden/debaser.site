@@ -11,7 +11,7 @@ import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
-import { cycleAt, scaleAt } from './cycle';
+import { cycleAt, scaleAt, STILL_FROM } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOf, specOfDot, sunOf, workAhead } from './galaxies';
@@ -42,7 +42,7 @@ import { OMEGA_ATLAS } from './omega-atlas';
 import { drawGoBracket, drawMapMarks, forgetVisited, markVisited, setHomeName } from './map-marks';
 import { goIn, goingIn, wheelMeansGo } from './click-go';
 import { phaseLayer } from './phase-layer';
-import { heartShareAt, spreadAt } from './cosmology';
+import { heartShareAt, spreadAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
 import { cycleMs, easedShare, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, slowShare, speedNow, worldSince, worldUntil, type SimClock } from './sandbox';
@@ -119,9 +119,9 @@ export const LIFE_PACE_YEARS = 13.8e9;
 /**
  * The galaxy's phase: the dot's stage, its age for R3, and the knob values laid for it (made again when the values change).
  * `life`: the dot's fate as the dive found it, the share of the cycle the galaxy is at, and the cosmos's and the real moment
- * that share was last brought on (`rephase`); null for a galaxy whose dot is gone.
+ * that share was last brought on (`rephase`), and the cycle it is of (`n`); null for a galaxy whose dot is gone.
  */
-export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number; time?: number; life: { fate: FateBuf; f: number; sim: number; real: number } | null };
+export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number; time?: number; life: { fate: FateBuf; f: number; sim: number; real: number; n: number } | null };
 
 export type Rung = 'cosmos' | 'in' | 'galaxy';
 
@@ -367,7 +367,7 @@ function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
 
 /** Dot `dot`'s life as the galaxy takes it up at a dive (`rephase` moves it on). */
 function lifeOf(cosmos: CyclicalState, dot: number, values: Values): GalaxyPhase['life'] {
-  return { fate: fateAt(cosmos.cycle, dot, newFate()), f: shareNow(cosmos, values), sim: momentOf(cosmos), real: CYCLICAL_CLOCK.now() };
+  return { fate: fateAt(cosmos.cycle, dot, newFate()), f: shareNow(cosmos, values), sim: momentOf(cosmos), real: CYCLICAL_CLOCK.now(), n: cosmos.n };
 }
 
 /**
@@ -1595,10 +1595,18 @@ function scaleReading(state: OmegaState): Reading {
 function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   const out: Reading[] = [scaleReading(state)];
   const phase = state.phase;
+  // Which cycle the sky is at now, against the one this galaxy is of: stayed in past the turn, it is the last universe's still.
+  const { n, f } = cycleAt(momentOf(state.cosmos), minutesOf(values), state.cosmos.offset);
+  const life = phase?.life;
   if (phase !== null && phase !== undefined && state.seed !== HOME_SEED) {
     out.push({ id: 'galaxy-stage', label: 'STAGE', value: STAGES.indexOf(phase.place.stage), most: STAGES.length - 1, quiet: true });
     out.push({ id: 'galaxy-age', label: 'AGE', value: phase.place.age, most: 1, quiet: true });
-    out.push({ id: 'galaxy-years', label: 'YEARS', value: phase.place.years, most: Math.max(1, phase.place.years), quiet: true });
+    // (No years pass in the stillness: past its start they are held, as the universe's age is.)
+    const years = phase.place.stage === 'swallowed' ? phase.place.years : Math.max(0, phase.place.years - Math.max(0, (life?.f ?? 0) - STILL_FROM) * YEARS_PER_CYCLE);
+    out.push({ id: 'galaxy-years', label: 'YEARS', value: years, most: Math.max(1, years), quiet: true });
+    // The cycle it is of (-1: a saved scene's that this one has not got), and how many years the universe has gone on without it.
+    out.push({ id: 'galaxy-cycle', label: 'ITS CYCLE', value: life?.n ?? -1, most: Math.max(1, n), quiet: true });
+    if (life?.n === n) out.push({ id: 'galaxy-behind', label: 'BEHIND', value: Math.max(0, yearsAt(f) - yearsAt(life.f)), most: YEARS_PER_CYCLE, quiet: true });
   }
   // Push 4: LIVE, how many bodies the live gravity is moving (what POWERS added, and their debris).
   const galaxy = state.galaxy;
@@ -1615,8 +1623,9 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
     if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
   }
-  // GALAXY-LIFE GL1: where this galaxy stands on the web now (`surroundings.ts`, by its patch: the same at every DETAIL).
-  if (state.dot >= 0) {
+  // GALAXY-LIFE GL1: where this galaxy stands on the web now (`surroundings.ts`, by its patch: the same at every DETAIL). None once
+  // the cycle has turned: the web out there is another one, and it is not on it.
+  if (state.dot >= 0 && (life === null || life === undefined || (life.n === n && state.cosmos.n === n))) {
     const cosmos = state.cosmos;
     const q = cosmos.cycle.matter;
     out.push(...surroundingsReadings(surroundingsOf(cosmos.cycle, shareNow(cosmos, values), patchIndexOf(q.qx[state.dot], q.qy[state.dot])), UNIVERSE_LY));

@@ -1,7 +1,8 @@
-import { actAt, ageAt, measuresAt, NO_MEASURE, NO_SCALE, unmeasured } from './cosmology';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt } from './cycle';
-import { STAGES, wordsOf } from './fate';
-import { trueShare, widthLine } from './width-words';
+import { actAt, ageAt, measuresAt, NO_MEASURE, NO_SCALE, unmeasured, yearsAt, type Moment } from './cosmology';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, STILL_FROM } from './cycle';
+import { STAGES, stageWord, wordsOf } from './fate';
+import { distanceShare, trueShare, viewWidthLine, widthLine } from './width-words';
+import { scaleWords } from '../shared/time-scale';
 import { galaxyWords, systemWords } from './chart-lines';
 
 /**
@@ -101,8 +102,13 @@ export const SCALES = ['COSMOS', 'GALAXY', 'SYSTEM', 'PLANET'] as const;
  * What OMEGA's quiet readings (dive.ts, push 3) add to the readout: the scale in view, named after the phase in the title; inside
  * a galaxy that is not home, the dot's own stage in words (`THIS GALAXY · BURNING · 2.1 BILLION YEARS IN`: why it looks as it
  * does, which is not the shared phase); and the galaxy's time rate for the time scale's line (null: the cosmos's).
+ *
+ * A galaxy is never older than its universe on the screen (`moment`: the corner's own). Stay inside one while the cycle turns and it
+ * is the last universe's still, so it says which it is from and gives no years: `THIS GALAXY · FROM CYCLE 411 · FADING`. Its suns do
+ * not age as you watch (`dive.ts` `rephase`), so once the universe has gone on a billion years without it, it says AS YOU FOUND IT.
  */
-export function galaxyLines(meters: readonly { id: string; value: number }[]): { scale: string | null; galaxy: string | null; rate: number | null; live: string | null } {
+export const FOUND_YEARS = 1e9;
+export function galaxyLines(meters: readonly { id: string; value: number }[], moment?: Moment): { scale: string | null; galaxy: string | null; rate: number | null; live: string | null } {
   const of = (id: string) => meters.find((meter) => meter.id === id)?.value;
   const scale = of('scale');
   const stage = of('galaxy-stage');
@@ -113,13 +119,38 @@ export function galaxyLines(meters: readonly { id: string; value: number }[]): {
   const grains = Math.round(of('galaxy-grains') ?? 0);
   const bodies = Math.round(live ?? 0);
   const counts = [bodies > 0 ? `${bodies} ${bodies === 1 ? 'BODY' : 'BODIES'}` : '', grains > 0 ? `${grains.toLocaleString('en-US')} ${grains === 1 ? 'GRAIN' : 'GRAINS'}` : ''].filter((words) => words !== '');
+  const galaxyAge = (): string => {
+    if (named === undefined) return '';
+    const years = of('galaxy-years') ?? 0;
+    const words = wordsOf({ stage: named, age: of('galaxy-age') ?? 0, years });
+    if (moment === undefined) return words;
+    const cycle = of('galaxy-cycle') ?? moment.n;
+    if (cycle !== moment.n) return `${cycle < 0 ? 'FROM A SAVED SCENE' : `FROM CYCLE ${cycle}`} · ${stageWord(named)}`;
+    if (years > yearsAt(moment.f)) return stageWord(named);
+    return (of('galaxy-behind') ?? 0) >= FOUND_YEARS && words !== stageWord(named) ? `${words}, AS YOU FOUND IT` : words;
+  };
   return {
     scale: scale === undefined ? null : (SCALES[scale] ?? null),
-    galaxy: named === undefined ? null : `THIS GALAXY · ${wordsOf({ stage: named, age: of('galaxy-age') ?? 0, years: of('galaxy-years') ?? 0 })}`,
+    galaxy: named === undefined ? null : `THIS GALAXY · ${galaxyAge()}`,
     rate: rate === undefined ? null : rate,
     // Push 4: `[ LIVE ]` with the count, once POWERS has added something for the live gravity to move.
     live: counts.length === 0 ? null : `[ LIVE ] ${counts.join(' · ')}`,
   };
+}
+
+/**
+ * The time scale's line: what a second is worth, and of what. On the web the universe's own pace alone (`1 S = 28 MILLION YEARS`).
+ * Inside a galaxy there are two, each named: `ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS` (`worlds`: the galaxy's
+ * own rate, null when it is not sent). Where the age stops, once: the minutes left have no years in them.
+ */
+export function paceLine(f: number, inside: boolean, worlds: number | null, universe: number): string {
+  if (!measuresAt(f).rate) return `1 S = ${NO_MEASURE}`;
+  const all = scaleWords(universe);
+  const said = f >= STILL_FROM ? `${all} · NO YEARS LEFT TO COUNT` : all;
+  if (!inside) return said;
+  if (worlds === null) return `THE UNIVERSE ${said}`;
+  const own = scaleWords(worlds);
+  return own === said ? `ITS WORLDS AND THE UNIVERSE ${own}` : `ITS WORLDS ${own} · THE UNIVERSE ${said}`;
 }
 
 /**
@@ -128,7 +159,7 @@ export function galaxyLines(meters: readonly { id: string; value: number }[]): {
  * readings (the cosmos's sim and each galaxy's dive wrapper) fills these ids, and a line missing a reading it needs is not
  * drawn (`null`), never guessed:
  *   scale        0 to 3, COSMOS GALAXY SYSTEM PLANET (`SCALES`)
- *   view-ly      COSMOS: the width of the view, in light-years
+ *   view-ly      COSMOS: the width of the view, in light-years (said with the universe's width: `widthReadout`)
  *   place        COSMOS: the place of the view's middle, 0 VOID, 1 THREAD, 2 KNOT; `knot` its number (the hover label's)
  *   home-ly      COSMOS: how far home is, in light-years; `home-in-view` above 0 while it is in the view
  *   kind         inside a galaxy: 0 DWARF, 1 SPIRAL, 2 GIANT
@@ -212,11 +243,12 @@ export function nearWords(nearLy: number | null, pull: number | null, from: numb
   return parts.length === 0 ? null : parts.join(' · ');
 }
 
-/** The whole place line from readings by id (the corner label inside a galaxy), or null when the place has not come. */
-export function placeLine(of: (id: string) => number | null): string | null {
+/** The whole place line from readings by id (the corner label inside a galaxy), or null when the place has not come. `share`: how far apart galaxies are at the moment (`distanceShare`). */
+export function placeLine(of: (id: string) => number | null, share = 1): string | null {
   const place = placeWords(of('here-place'), of('here-count'));
   if (place === null) return null;
-  const near = nearWords(of('near-galaxy-ly'), of('pull'), of('pull-from'));
+  const apart = of('near-galaxy-ly');
+  const near = nearWords(apart === null ? null : apart * share, of('pull'), of('pull-from'));
   return near === null ? place : `${place} · ${near}`;
 }
 
@@ -274,23 +306,25 @@ export function rulerMark(meters: readonly { id: string; value: number }[]): { a
 }
 
 /**
- * GL6 (GALAXY-LIFE 6.2, OUT AND BACK): the universe's true width at this real time, `WIDTH 61 BILLION LIGHT-YEARS · SPREADING OUT`,
- * at the cosmos scale only (the scale reading 0; inside a galaxy the readout speaks of the galaxy), or null. Its moment is the
+ * GL6 (GALAXY-LIFE 6.2, OUT AND BACK): the universe's true width at this real time and how much of it is in view, one line,
+ * `IN VIEW 31 OF 61 BILLION LIGHT-YEARS · SPREADING OUT` (`WIDTH 2.0 BILLION LIGHT-YEARS · THE SPREAD` while the sky sends no view), at the cosmos scale only (the scale reading 0; inside a galaxy the readout speaks of the galaxy), or null. Its moment is the
  * readout's own (`readoutAt`'s cycle), so it turns with the title's act.
  */
 export function widthReadout(nowMs: number, minutes: number, meters: readonly { id: string; value: number }[]): string | null {
   const scale = meters.find((meter) => meter.id === 'scale')?.value;
   if (scale !== 0) return null;
-  return widthLine(cycleAt(nowMs, minutes).f);
+  const { f } = cycleAt(nowMs, minutes);
+  const view = meters.find((meter) => meter.id === 'view-ly')?.value;
+  return view !== undefined && view > 0 ? viewWidthLine(f, view) : widthLine(f);
 }
 
 /** The line for the scale in view, or null when a reading it needs has not come. At share `f` of the cycle its cosmos distances are measured as WIDTH is (`trueShare`), and read `—` while there is nothing to measure against. */
 export function whereLine(meters: readonly { id: string; value: number; label?: string }[], f?: number): string | null {
-  const line = whereNow(meters, f === undefined ? 1 : trueShare(f));
+  const line = whereNow(meters, f === undefined ? 1 : trueShare(f), f === undefined ? 1 : distanceShare(f));
   return line === null || f === undefined || measuresAt(f).size ? line : unmeasured(line);
 }
 
-function whereNow(meters: readonly { id: string; value: number; label?: string }[], share: number): string | null {
+function whereNow(meters: readonly { id: string; value: number; label?: string }[], share: number, apart: number): string | null {
   const of = (id: string): number | null => {
     const value = meters.find((meter) => meter.id === id)?.value;
     return value === undefined || !Number.isFinite(value) ? null : value;
@@ -306,7 +340,8 @@ function whereNow(meters: readonly { id: string; value: number; label?: string }
   if (scale === 0) {
     const view = of('view-ly');
     if (view === null || !(view > 0)) return null;
-    const parts = [`VIEW ${lyWords(view * share)} ACROSS`];
+    // (How wide the view is stands with the universe's width, in one line: `widthReadout`.)
+    const parts: string[] = [];
     const placeOf = of('place');
     const place = placeOf === null ? null : (PLACES[placeOf] ?? null);
     if (place !== null) {
@@ -316,7 +351,7 @@ function whereNow(meters: readonly { id: string; value: number; label?: string }
     const home = of('home-ly');
     if ((of('home-in-view') ?? 0) > 0) parts.push('HOME IN VIEW');
     else if (home !== null) parts.push(`HOME ${lyWords(home * share)}`);
-    return parts.join(' · ');
+    return parts.length === 0 ? null : parts.join(' · ');
   }
   if (scale === 1) {
     const across = of('galaxy-ly');
@@ -324,7 +359,7 @@ function whereNow(meters: readonly { id: string; value: number; label?: string }
     if (kind === null || across === null || heart === null) return null;
     const line = `${kind} · ${lyWords(across)} ACROSS · ${heart > 0 ? `HEART ${sunsWords(heart)}` : 'NO HEART'}`;
     // GL1: where the galaxy is, after what it is.
-    const place = placeLine(of);
+    const place = placeLine(of, apart);
     const placed = place === null ? line : `${line} · ${place}`;
     // M8a: `171 CHARTED SUNS OF 200 BILLION · 7 ANCHORS`.
     const suns = of('chart-suns');

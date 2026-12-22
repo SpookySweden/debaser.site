@@ -61,6 +61,12 @@ export function trueShare(f: number): number {
   return widthLy(g) / (POINT_B_LY * WIDTH.widest * spreadAt(g));
 }
 
+/**
+ * What a distance between galaxies is multiplied by to be measured at the moment, as WIDTH is: it comes on the box at the universe's
+ * widest (`near-galaxy-ly`, the hover's), and everything in the box is as much nearer as the box is smaller.
+ */
+export const distanceShare = (f: number): number => widthLy(f) / (POINT_B_LY * WIDTH.widest);
+
 /** `61 BILLION`, `4.0 MILLION`, `26,000`: whole from 10 up, one decimal under; two figures under a million (as `readout.ts`'s `lyWords`). */
 export function widthFigure(ly: number): string {
   const one = (n: number): string => (n >= 9.95 ? String(Math.round(n)) : n.toFixed(1));
@@ -70,11 +76,26 @@ export function widthFigure(ly: number): string {
   return (Math.round(ly / step) * step).toLocaleString('en-US');
 }
 
-/** The corner line: `WIDTH 61 BILLION LIGHT-YEARS · SPREADING OUT`; `WIDTH —` where there is nothing to measure against (`measuresAt`). */
+/** The corner line with no view to say (`viewWidthLine`): `WIDTH 61 BILLION LIGHT-YEARS · SPREADING OUT`; `WIDTH —` where there is nothing to measure against (`measuresAt`). */
 export function widthLine(f: number): string {
   if (!measuresAt(clamp01(f)).size) return `WIDTH ${NO_MEASURE}`;
   const figure = widthFigure(widthLy(f));
   return `WIDTH ${figure} LIGHT-YEAR${figure === '1' ? '' : 'S'} · ${widthWord(f)}`;
+}
+
+/**
+ * The corner's one line for how much of the universe is in view (`viewLy`: the `view-ly` reading), so no two widths stand on the
+ * screen unexplained: `IN VIEW 31 OF 93 BILLION LIGHT-YEARS · AT ITS WIDEST`, `IN VIEW 640 MILLION OF 93 BILLION LIGHT-YEARS · ...`,
+ * and `ALL 31 BILLION LIGHT-YEARS IN VIEW · POINT B`. Never more in view than there is.
+ */
+export function viewWidthLine(f: number, viewLy: number): string {
+  if (!measuresAt(clamp01(f)).size) return widthLine(f);
+  const all = widthFigure(widthLy(f));
+  const view = widthFigure(Math.min(widthLy(f), viewLy * trueShare(f)));
+  const units = `LIGHT-YEAR${all === '1' ? '' : 'S'}`;
+  if (view === all) return `ALL ${all} ${units} IN VIEW · ${widthWord(f)}`;
+  const [figure, unit] = view.split(' ');
+  return `IN VIEW ${unit === all.split(' ')[1] ? figure : view} OF ${all} ${units} · ${widthWord(f)}`;
 }
 
 export { WIDTH };
