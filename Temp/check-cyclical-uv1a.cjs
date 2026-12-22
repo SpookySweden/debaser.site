@@ -48,7 +48,7 @@ for (const f of ['sim.ts', 'stamps.ts']) {
   if (f === 'sim.ts') {
     // THE LONG RED GLOW (3c3b1af8, 2026-12-22) came after BASE too, and is one line of the galaxies' colour table: an old galaxy stays brighter. BASE is given that
     // line as today's file has it, so what differs from BASE is still the stamps alone, cell for cell. (Its ages are fate.ts's and rails.ts's, today's in both.)
-    const today = fs.readFileSync(path.join(LIB, 'backdrops', 'cyclical', 'sim.ts'), 'utf8');
+    const today = fs.readFileSync(path.join(LIB, 'backdrops', 'cyclical', 'sim.ts'), 'utf8').replace(/\r\n/g, '\n');
     const red = /const RED_LIGHT = ([\d.]+);/.exec(today)?.[1];
     const [old, glow] = ['shade(base, DIM + (GLOW * m) / (BRIGHT_STEPS - 1))', 'shade(base, Math.max(DIM + RED_LIGHT * (1 - p), DIM + (GLOW * m) / (BRIGHT_STEPS - 1)))'];
     assert.ok(red !== undefined && today.includes(glow) && text.split(old).length === 2, "the red glow's line is where it was, today and in BASE");

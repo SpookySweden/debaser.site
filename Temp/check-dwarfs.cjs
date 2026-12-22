@@ -254,6 +254,30 @@ function run(lib) {
       one.tell(sandbox);
       // (The glide is 2 seconds: from a third of a second in to its end.)
       const m = strip(one, t0 + 330, claim === 'glide' ? 40 : 10, 33);
+      if (claim === 'x100') {
+        // And where dwarfs go out, late in the hour since the long red glow (none does at 0.45): their light must go down without a step.
+        const late = sky.at(0.66);
+        const other = sky.start(late);
+        other.tell({ on: true, clock: B.setSpeed(B.setSpeed(B.SHARED, late, 1), late, 100), tool: 'look' });
+        const before = Float32Array.from(other.state.rails.potential);
+        const l = strip(other, late + 330, 30, 33);
+        const out = other.state.rails.potential.reduce((n, p, i) => n + (before[i] > D.DWARFS.spentBelow && p <= D.DWARFS.spentBelow ? 1 : 0), 0);
+        must(claim, out > 20, `dwarfs go out while it is watched (${out})`);
+        m.n += l.n;
+        m.of += l.of;
+        m.far = Math.max(m.far, l.far);
+        // One going out in the sky is dimmer than `rest` by then, so its cap can't show there: held on the ink itself, a bright one run down in fine steps.
+        const dwarfs = D.dwarfsOf(other.state.cycle);
+        const dot = dwarfs.is.indexOf(1);
+        let step = 0;
+        let was = null;
+        for (let p = 0.32; p > 0.18; p -= 0.0005) {
+          const now = luma(D.dwarfInk((255 << 24) | (200 << 16) | (235 << 8) | 255, dwarfs, dot, p, 0.5, 0, late, true));
+          if (was !== null) step = Math.max(step, Math.abs(now - was));
+          was = now;
+        }
+        must(claim, step <= 3, `a bright dwarf goes out without a step (${step.toFixed(1)} of 255 at once)`);
+      }
       must(claim, m.of > 2000 && m.n === 0, `${claim}: no dwarf's light moves between two frames (${m.n} of ${m.of} did, by up to ${m.far.toFixed(0)})`);
       if (claim === 'glide') must(claim, B.gliding(one.state.root.sandbox.clock, t0 + 330 + 40 * 33), 'the glide is still on at the last frame looked at');
     }
