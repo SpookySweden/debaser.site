@@ -18,6 +18,7 @@ import { seeded, type Camera } from './universe';
 import { lobesOf, WISPS as NEAR, type Wisps } from './wisps';
 import { GASLIGHT as GL, lightAt, newNovaAt, newSunLight, newSunSet, novaAt, pickSuns, type Novas } from './gaslight';
 import { flowAt, newFlow, wakeClearAt, type Wake } from './gasflow';
+import { cloudSeen, looking, newbornInk } from '../seeing/looking';
 
 type DyeName = (typeof DYES)[number];
 
@@ -378,7 +379,7 @@ function alike(camera: Camera, w: number, h: number, clouds: readonly Cloud[], l
   const k = last;
   const sky = look.sky === undefined || look.sky === null ? 0 : 1;
   const sun = look.sun === undefined || look.sun === null ? 0 : look.sun.colour;
-  return k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1 && Math.abs(k.held - held) < 0.02 && !shellIn(look.novas, clouds);
+  return k.colours === look.colours && k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1 && Math.abs(k.held - held) < 0.02 && !shellIn(look.novas, clouds);
 }
 
 /** Whether a nova's shell (LIVING SKY part 6) is passing through any of the clouds: then the gas is worked afresh each picture till it has gone. */
@@ -511,7 +512,7 @@ function goOn(room: number): boolean {
   laid = laying;
   lastSpent = making.spent + looked;
   if (making.broad) layBroad();
-  if (look.sun !== undefined && look.sun !== null) layBloom(w, h, camera, look.sun);
+  if (look.sun !== undefined && look.sun !== null && looking() === null) layBloom(w, h, camera, look.sun);
   // From outside they sink to a stain in the arms, whose stars always show over them; and from within one the stars show through.
   starsShow = making.shows;
   stain = far;
@@ -818,6 +819,7 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
   const wall = 1 + 0.5 * about + 1.2 * (1 - smooth(0.1, 0.45, p.away / cloud.r));
   const thin = 1 - (1 - WITHIN) * inside;
   const dark = cloud.kind === 'dark';
+  const layer = looking();
   // Half its light lost across the galaxy; from outside, counted from the galaxy's near edge.
   const outside = Math.max(0, Math.hypot(camera.x, camera.y, camera.z) - look.radius);
   const light = held * Math.max(0.25, 1 - (0.6 * Math.max(0, p.away - cloud.r - outside)) / (1.2 * look.radius)) * (1 - 0.2 * inside);
@@ -1039,6 +1041,18 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       above[i] = up + (dense - up) * 0.45;
       if (dense <= 0.01) continue;
       const at = j * gw + i;
+      if (layer !== null) {
+        // FOUR WAYS OF SEEING: what is here, said once (`../seeing/matter.ts`), and what the layer makes of it.
+        const seen = cloudSeen(layer, look.palette, cloud.kind, { dense: Math.min(1.2, dense * gain), lump, wisp, facing, edge, near: 1 / (1 + off2 * perHot), hot: within < 0 || look.suns === undefined ? 0.95 : look.suns[within].heat, inside, far }, light);
+        const keep = (seen.passR + seen.passG + seen.passB) / 3;
+        red[at] = red[at] * seen.passR + seen.r;
+        green[at] = green[at] * seen.passG + seen.g;
+        blue[at] = blue[at] * seen.passB + seen.b;
+        pass[at] *= keep;
+        nears[at] = nears[at] * keep + (1 - keep) / deep;
+        blot[at] = 1 - (1 - blot[at]) * keep;
+        continue;
+      }
       if (dark) {
         const shade = smooth(0.12, 0.42, dense) * Math.min(1, gain) * held * (1 - far);
         // The faintest rust where the galaxy's middle lights it, so it has a shape even on an empty sky.
@@ -1352,6 +1366,16 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, moved:
 }
 
 /** A lit cloud's newborn stars: single cells, hot and pale, close together at its heart. */
+/** FOUR WAYS OF SEEING: how much of a sun's light, `away` off and seen at this cell, comes through the gas in front of it (1: none is, or no layer is on). */
+export function veilAt(sx: number, sy: number, away: number): number {
+  if (looking() === null) return 1;
+  const n = Math.round(sy / GRID) * fineGas.gw + Math.round(sx / GRID);
+  if (!(n >= 0 && n < fineGas.blot.length) || last.clouds === null) return 1;
+  // (Gas about as far off as the sun is half in front of it.)
+  const front = smooth(0.75, 1.15, away * nearness[n]);
+  return 1 - fineGas.blot[n] * front;
+}
+
 function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, p: Placed, look: CloudLook, held: number): void {
   if (held < 0.05) return;
   const { cloud } = p;
@@ -1368,6 +1392,12 @@ function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, 
     if (x < 1 || x >= w - 1 || y < 1 || y >= h - 1) continue;
     const tone = cloud.stars[n + 3];
     const flicker = 0.85 + 0.15 * Math.sin(look.clock * (0.8 + tone * 2) + tone * 40);
+    const layer = looking();
+    if (layer !== null) {
+      const shine = (0.35 + 0.65 * tone) * flicker * light * veilAt(x, y, Math.hypot(right, up, ahead));
+      if (shine > 0.25) pixels[y * w + x] = mix(pixels[y * w + x] === 0 ? look.ground : pixels[y * w + x], newbornInk(layer, look.palette, tone), shine);
+      continue;
+    }
     pixels[y * w + x] = mix(look.ground, mix(ink, white, 0.35 + 0.65 * tone), (0.5 + 0.5 * tone) * flicker * light);
   }
 }

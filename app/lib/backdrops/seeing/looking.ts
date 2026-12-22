@@ -1,0 +1,100 @@
+/**
+ * FOUR WAYS OF SEEING, where OMEGA's drawing asks (`layers.ts` does the looking, `matter.ts` says what is there). A PROTOTYPE for
+ * Luke's pictures (2026-12-22): today's clouds know no dust and no hardness of light, so `cloudSeen` reads them out of the numbers
+ * the gas is drawn from now. NEBULAE's clouds will say them outright, and this file loses that part.
+ */
+import { pixel, type Palette } from '../engine';
+import { along, eyeOf, newSeen, SEEING, see, sunPlace, sunShare, type LayerId, type Seen } from './layers';
+import { nothing, strips } from './matter';
+
+export { SEEING };
+
+/** The layer the picture is seen through; null: none, today's picture (WEIGHT draws a map of its own: `weigh.ts`). */
+export const looking = (): LayerId | null => (SEEING.layer === 'off' ? null : SEEING.layer);
+
+/** A sun's surface, kelvin, from its heat (`cyclical/variety.ts`'s `kelvinOf`). */
+const kelvinOf = (heat: number): number => 3200 * 4.4 ** Math.max(0, Math.min(1, heat));
+const inked = (ink: readonly number[], much: number): number => pixel(Math.round(255 * Math.min(1, ink[0] * much)), Math.round(255 * Math.min(1, ink[1] * much)), Math.round(255 * Math.min(1, ink[2] * much)));
+
+/** A sun near enough to be a body. GASES' hydrogen filter is what solar telescopes look through: its glowing skin, gold here, is what there is to see. */
+export function sunInk(layer: LayerId, palette: Palette, heat: number): number {
+  const eye = eyeOf(layer, palette);
+  if (layer === 'gases') return inked(eye.hydrogen, 0.8);
+  return inked(along(eye.suns, sunPlace(kelvinOf(heat))), Math.min(1, sunShare(layer, kelvinOf(heat))));
+}
+/** Far stars: six kinds, the hottest first (`draw-marks.ts` STAR_HEAT). */
+export function starInks(layer: LayerId, palette: Palette, out: Uint32Array): void {
+  const eye = eyeOf(layer, palette);
+  for (let n = 0; n < out.length; n += 1) {
+    const kelvin = kelvinOf(1 - n / (out.length - 1));
+    out[n] = inked(along(eye.suns, sunPlace(kelvin)), Math.min(1, sunShare(layer, kelvin)));
+  }
+}
+/** The galaxy's own far suns (its body): the old ones cool and gold, the young ones hot and blue, and round the young ones the red of the gas they light. */
+export function grainInk(layer: LayerId, palette: Palette, heat: number, outside: number): number {
+  const eye = eyeOf(layer, palette);
+  const kelvin = kelvinOf(0.12 + heat * 0.95);
+  const young = strips(kelvin);
+  const stuff = Object.assign(nothing(), { shine: 1 - 0.4 * young * outside, kelvin, glow: 0.55 * young * outside, hard: 0.45, dust: 1.2 * young * outside, lit: 3000 * young * outside, by: kelvin });
+  const seen = see(stuff, eye, newSeen());
+  return inked([seen.r, seen.g, seen.b], 1);
+}
+/** A world by its sun's light, thrown back: GASES sees a pale scrap of it; HEAT sees its own warmth (`tone`: which world, till its real warmth is handed in). */
+export function worldInk(layer: LayerId, palette: Palette, tone: number): number {
+  const eye = eyeOf(layer, palette);
+  if (layer === 'heat') return inked(along(eye.scale, 0.25 + 0.6 * ((tone * 7.7) % 1)), 0.95);
+  return inked(eye.suns[0], 0.42);
+}
+/** A star newly born in a cloud (`tone`: its own number): young, so hot. HEAT finds them best: wrapped in warm dust, they are the brightest things in the wall. */
+export function newbornInk(layer: LayerId, palette: Palette, tone: number): number {
+  const eye = eyeOf(layer, palette);
+  if (layer === 'heat') return inked(along(eye.scale, 0.7 + 0.3 * tone), 1);
+  return inked(along(eye.suns, 0.55 + 0.45 * tone), layer === 'gases' ? 0.5 : 1);
+}
+/** What a sun's own glow is made of: its light, and in HEAT the fine warm dust that lies about it, red. */
+export function bloomInk(palette: Palette, sun: number): number {
+  return SEEING.layer === 'heat' ? inked(along(eyeOf('heat', palette).scale, 0.3), 0.8) : sun;
+}
+/** The hot gas going round a hole, and its jets: white-hot reddened by its own dust in NATURAL; in GASES next to nothing (it gives every colour alike and no one gas's own); in HEAT pale. */
+export function hotInk(layer: LayerId, palette: Palette): number {
+  if (layer === 'gases') return inked(eyeOf(layer, palette).suns[0], 0.34);
+  return palette[layer === 'heat' ? 'vellum' : 'tangerine'] ?? 0xffffffff;
+}
+/** A galaxy on the web: how much of its life is left (1 fresh, 0 ash) and how hard it burns now, each 0 to 1. Fresh: blue suns, gas to light. Old: red suns, no gas. */
+export function galaxyInk(layer: LayerId, palette: Palette, left: number, burns: number): number {
+  const kelvin = 3300 * 3.6 ** left;
+  const born = Math.min(1, burns * 1.3) * Math.min(1, left * 1.6);
+  const stuff = Object.assign(nothing(), { shine: 0.35 + 0.4 * burns, kelvin, glow: 0.95 * born, hard: 0.3 + 0.55 * left, dust: 2.4 * born, lit: 200 + 30000 * born, by: kelvin });
+  const seen = see(stuff, eyeOf(layer, palette), newSeen());
+  return inked([seen.r, seen.g, seen.b], 1);
+}
+
+/** What today's gas says of itself at a sample (`starfieldplus/nebulae.ts` layCloud). `near`: how near its hot sun, 1 beside it; `hot`: that sun's heat; `inside`: how far you are in it; `far`: how far outside the galaxy. */
+type Gas = { dense: number; lump: number; wisp: number; facing: number; edge: number; near: number; hot: number; inside: number; far: number };
+const stuff = nothing();
+const out = newSeen();
+export function cloudSeen(layer: LayerId, palette: Palette, kind: 'lit' | 'blue' | 'dark', gas: Gas, light: number): Seen {
+  const { dense, lump, wisp, facing, edge, near, hot, inside, far } = gas;
+  const kelvin = kelvinOf(hot);
+  const side = 1 + Math.max(-0.7, Math.min(1.1, facing * 1.2));
+  Object.assign(stuff, { shine: 0, kelvin: 0, by: kelvin, glow: 0, hard: 0 });
+  // Thin gas glows or scatters; the thick of its lumps is dust that nothing gets through.
+  const thick = Math.max(0, dense - 0.42);
+  if (kind === 'dark') Object.assign(stuff, { dust: 9 * dense * dense * (1 - 0.8 * far), lit: 2 + 12 * Math.max(0, facing), by: 4500 });
+  else if (kind === 'blue') Object.assign(stuff, { dust: 1.3 * dense * (1 + 0.8 * far), lit: 60 + 3000 * near * side, by: Math.max(9000, kelvin) });
+  else {
+    const strip = Math.max(0.35, strips(kelvin));
+    Object.assign(stuff, {
+      dust: (0.5 * dense + 16 * thick * thick * (0.3 + 1.2 * lump)) * (1 - 0.55 * inside) * (1 - 0.6 * far),
+      lit: 12 + 9000 * near * near * near * side * (1 + 2 * edge),
+      // (Lit from outside in: the light is spent on the skin, so the thick of it glows the less.)
+      glow: dense * strip * (0.3 + 0.7 * near + 0.7 * wisp) * side * (1 + 0.9 * edge) * Math.exp(-1.6 * thick) * (1 + 0.9 * far),
+      hard: Math.max(0, Math.min(1, 0.08 + 1.05 * near + 0.25 * edge - 0.55 * thick - 0.15 * (lump - 0.5))) * (1 - 0.45 * far),
+    });
+  }
+  see(stuff, eyeOf(layer, palette), out);
+  out.r *= light;
+  out.g *= light;
+  out.b *= light;
+  return out;
+}

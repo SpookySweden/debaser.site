@@ -12,6 +12,7 @@ import { drawMoments } from './moments';
 import { drawAround, setSources } from './around';
 import { FARSKY, type Sky, lightOf, stepSky, throughOf, tintOf } from './starsky';
 import { twinkleOf as gasTwinkleOf } from './twinkle';
+import { grainInk, hotInk, looking, starInks } from '../seeing/looking';
 import { coreOf, easeDial, shedOf, starDepth } from './skydial';
 import { type Camera, type Hole, MOST_HOLES, NEAR_PLANE, project, seeded } from './universe';
 import { DWARF, GONE } from './powers';
@@ -236,6 +237,7 @@ export function drawBehind(f: OpenFrame) {
     const band = (heat: number, tone: number) => (picked === 'mix' ? fromSet(tone) : sunColour(heat, tone));
     if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
     // (A galaxy's body is its band, not its suns: in MIX, every colour, as V4's grains had it.)
+    else if (looking() !== null) for (let n = 0; n < 256; n += 1) grainInks[n] = grainInk(looking()!, palette, n / 256, wave);
     else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(mix(band(n / 256, grainHue(n / 256)), white, grainWhite(n / 256)), band(n / 256, farHue(n / 256)), wave);
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || (k >= suns && state.sb.pins[k] !== 1) || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
     const close = closeShare(followedRadii(state, size, realCamera));
@@ -258,7 +260,7 @@ export function drawBehind(f: OpenFrame) {
       care: still ? 1 : state.care.share,
     });
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
-    if (jetsOf !== undefined) drawJets(pixels, w, h, camera, { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : state.clock, ground: farGround, white, gold: chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: 1 - 0.55 * settled(state.outer.p) });
+    if (jetsOf !== undefined) drawJets(pixels, w, h, camera, { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : state.clock, ground: farGround, white, gold: looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: 1 - 0.55 * settled(state.outer.p) });
   }
 
   // The far stars: directions only, so they turn with the camera and never come nearer.
@@ -277,6 +279,8 @@ export function drawBehind(f: OpenFrame) {
   if (galaxy > 0) {
     // With the galaxy: each star its heat's colour (COLOURS SKY), most faint and a few bright, the brightest with a small glint.
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
+    const seen = looking();
+    if (seen !== null) starInks(seen, palette, heatDyes);
     for (let n = 0; n < starCount; n += 1) {
       const lit = skyOn ? lightOf(sky, n) : 1;
       if (lit <= 0) continue;

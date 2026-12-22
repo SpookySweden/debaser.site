@@ -23,6 +23,8 @@ import { DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatte
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
+import { SEEING, galaxyInk, looking } from '../seeing/looking';
+import { weighWeb } from '../seeing/weigh';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
@@ -672,9 +674,13 @@ function countSlice(state: CyclicalState, view: View, w: number, h: number, part
   }
 }
 
+/** The layer the colours below were last made for. */
+let seenIn: string = 'off';
 function colours(state: CyclicalState, palette: Palette, ground: number, zoom = 1): void {
   const haze = hazeAt(zoom);
-  if (state.palette === palette && state.ground === ground && state.haze === haze) return;
+  const layer = looking();
+  if (state.palette === palette && state.ground === ground && state.haze === haze && seenIn === SEEING.layer) return;
+  seenIn = SEEING.layer;
   state.haze = haze;
   state.palette = palette;
   state.ground = ground;
@@ -687,7 +693,7 @@ function colours(state: CyclicalState, palette: Palette, ground: number, zoom = 
     const a = stops[j];
     const b = stops[j + 1];
     const base = mix(b.c, a.c, (p - b.p) / (a.p - b.p));
-    for (let m = 0; m < BRIGHT_STEPS; m += 1) state.matterLut[k * BRIGHT_STEPS + m] = shade(base, DIM + (GLOW * m) / (BRIGHT_STEPS - 1));
+    for (let m = 0; m < BRIGHT_STEPS; m += 1) state.matterLut[k * BRIGHT_STEPS + m] = layer === null || layer === 'natural' ? shade(base, DIM + (GLOW * m) / (BRIGHT_STEPS - 1)) : galaxyInk(layer, palette, p, m / (BRIGHT_STEPS - 1));
   }
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
   const ink = dye(palette, 'moon-ink');
@@ -2049,6 +2055,12 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     return;
   }
 
+  // FOUR WAYS OF SEEING: WEIGHT draws the hidden layer itself, as a map, and no light.
+  if (SEEING.layer === 'weight') {
+    weighWeb(pixels, w, h, low, cycle, rails, palette, state.ground, cycle.holes.flatMap((_, k) => (rails.holeMass[k] > 0 ? copiesOf(rails.holeX[k] * s - ox, ws, w, 40, free).flatMap((x) => copiesOf(rails.holeY[k] * s - oy, hs, h, 40, free).map((y) => ({ x, y, r: discOf(rails.holeMass[k], s / low.k, h) }))) : [])));
+    state.gooStale = true;
+    return;
+  }
   if (DARK.look === 'goo') countGoo(state, w, h, low);
   if (DARK.look !== 'goo') {
     Object.assign(state, { countKey: '', countW: w, countH: h });

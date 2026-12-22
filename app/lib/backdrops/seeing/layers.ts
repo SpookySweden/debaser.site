@@ -28,7 +28,12 @@ type Ink = readonly [number, number, number];
 /** A layer's inks, taken from a palette once. `suns`: from the coolest to the hottest (3,200 to 14,080 kelvin, by equal steps of the logarithm). */
 export type Eye = { layer: LayerId; hydrogen: Ink; oxygen: Ink; sulphur: Ink; suns: readonly Ink[]; scale: readonly Ink[] };
 
+/** A dye, or two mixed half and half (`daffodil+tangerine`: gold). */
 const inkOf = (palette: Palette, name: string): Ink => {
+  if (name.includes('+')) {
+    const [a, b] = name.split('+').map((one) => inkOf(palette, one));
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  }
   const c = palette[name] ?? 0xffffffff;
   return [(c & 255) / 255, ((c >>> 8) & 255) / 255, ((c >>> 16) & 255) / 255];
 };
@@ -36,10 +41,10 @@ const inksOf = (palette: Palette, names: readonly string[]): Ink[] => names.map(
 
 /** Each layer's dyes. HEAT's `scale` is dust from cool to hot; WEIGHT's is thin to thick. */
 export const LAYER_DYES = {
-  natural: { hydrogen: 'rose', oxygen: 'mint', sulphur: 'deep-red', suns: ['tangerine', 'tangerine', 'daffodil', 'vellum', 'white', 'light-blue'], scale: ['black'] },
-  gases: { hydrogen: 'daffodil', oxygen: 'mint', sulphur: 'rose', suns: ['moon-ink'], scale: ['black'] },
-  heat: { hydrogen: 'light-blue', oxygen: 'light-blue', sulphur: 'coral', suns: ['coral', 'vellum', 'moon-ink', 'light-blue', 'light-blue', 'light-blue'], scale: ['deep-red', 'light-red', 'tangerine', 'vellum'] },
-  weight: { hydrogen: 'black', oxygen: 'black', sulphur: 'black', suns: ['black'], scale: ['royal-blue', 'orchid', 'light-red', 'daffodil', 'vellum'] },
+  natural: { hydrogen: 'rose', oxygen: 'mint', sulphur: 'deep-red', suns: ['tangerine', 'tangerine', 'sepia-paper', 'white', 'light-blue', 'light-blue'], scale: ['black'] },
+  gases: { hydrogen: 'daffodil+tangerine', oxygen: 'mint+light-blue', sulphur: 'rose', suns: ['moon-ink'], scale: ['black'] },
+  heat: { hydrogen: 'light-blue', oxygen: 'light-blue', sulphur: 'coral', suns: ['coral', 'vellum', 'moon-ink', 'light-blue', 'light-blue', 'light-blue'], scale: ['deep-red', 'deep-red', 'light-red', 'tangerine', 'tangerine', 'vellum'] },
+  weight: { hydrogen: 'black', oxygen: 'black', sulphur: 'black', suns: ['black'], scale: ['royal-blue', 'orchid', 'light-red', 'tangerine', 'vellum'] },
 } as const;
 
 const eyes = new WeakMap<Palette, Partial<Record<LayerId, Eye>>>();
@@ -78,7 +83,7 @@ export function sunShare(layer: LayerId, kelvin: number): number {
 const LOSS: Readonly<Record<LayerId, readonly [number, number, number]>> = {
   natural: [0.78, 1, 1.32],
   gases: [0.78, 0.8, 1.1],
-  heat: [0.07, 0.05, 0.12],
+  heat: [0.078, 0.041, 0.078],
   weight: [0, 0, 0],
 };
 
@@ -107,24 +112,26 @@ export function see(stuff: Stuff, eye: Eye, out: Seen): Seen {
   if (stuff.shine > 0) add(along(eye.suns, sunPlace(stuff.kelvin)), stuff.shine * sunShare(layer, stuff.kelvin));
   if (glow > 0) {
     if (layer === 'natural') {
-      add(eye.hydrogen, glow * (1 - 0.45 * hard * hard));
-      add(eye.oxygen, glow * 0.75 * hard * hard);
+      // (Its deep red alone where it is thin; the paler lines beside it lift the thick of it toward coral.)
+      add(eye.hydrogen, glow * 0.78 * (1 - 0.35 * hard * hard));
+      add(eye.suns[0], glow * 0.2);
+      add(eye.oxygen, glow * 0.5 * hard * hard);
     } else if (layer === 'gases') {
       const skin = Math.max(0, 1 - hard / 0.45);
       add(eye.sulphur, glow * skin);
-      add(eye.hydrogen, glow * Math.max(0, 1 - Math.abs(hard - 0.4) / 0.45));
+      add(eye.hydrogen, glow * Math.max(0, 1 - Math.abs(hard - 0.4) / (hard > 0.4 ? 0.28 : 0.4)));
       add(eye.oxygen, glow * Math.min(1, Math.max(0, (hard - 0.4) / 0.4)));
-    } else add(eye.hydrogen, glow * 0.3);
+    } else add(eye.hydrogen, glow * 0.34 * (0.4 + hard));
   }
   if (lit > 0 && dust > 0) {
     // Starlight on dust. Its brightness on a stretched scale: a real range of a hundred thousand has to fit in one picture.
     const falls = Math.min(1, Math.log10(1 + lit) / 4);
-    if (layer === 'natural') add(along(eye.suns, sunPlace(stuff.by * 1.5)), 0.55 * falls * (1 - out.passB) * through(dust, 0.12));
+    if (layer === 'natural') add(along(eye.suns, sunPlace(stuff.by * 1.5)), 0.5 * falls * (1 - out.passB) * through(dust, 0.3));
     else if (layer === 'heat') {
       // Its own glow: cool dust deep red, warm dust pale; none to speak of below about 25 kelvin.
       const warm = dustKelvin(lit);
-      const k = Math.min(1, Math.max(0, (warm - 22) / 95));
-      if (k > 0) add(along(eye.scale, k), (0.35 + 0.65 * k) * (1 - through(dust, 0.6)));
+      const k = Math.min(1, Math.max(0, (warm - 20) / 85));
+      if (k > 0) add(along(eye.scale, k), (0.3 + 0.75 * k) * (1 - through(dust, 0.45)));
     }
   }
   out.r = r;
