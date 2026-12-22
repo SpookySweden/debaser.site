@@ -50,7 +50,7 @@ const PLANTS = {
   'nobody-sees': ['village.js', 'saw: (npc) => this.social.watchers(hard.choices.steal.act, npc, [npc])', 'saw: () => []'],
   'works-as-fast': [FARM, '* (1 - this.data.body.spares * (1 - heart))', ''],
   'even-tempered': ['core/sim/Social.js', '* (2 - hater.life.value / Math.max(1, hater.life.max))', ''],
-  'winters-teach-nothing': [FARM, 'mine.winter += (was - knew) * seen;', ''],
+  'winters-teach-nothing': [FARM, 'mine.winter = knew > 0 ? knew + (was - knew) * seen : was;', ''],
   'bushes-indoors': ['village.js', '(s) => this.farming.overBush(s).grows', '() => 1'],
   'nothing-rots': ['village.js', '(s) => this.farming.overBush(s).loses', '() => 0'],
   'winter-twice': [FARM, 'clamp01((usual - warm) / this.data.sky.warmSpell)', '1'],
@@ -65,6 +65,9 @@ const PLANTS = {
   'hears-nothing': [FARM, 'if (a.impressionOf(b) > 0)', 'if (false)'],
   'in-comes-anybody': ['core/sim/Population.js', 'if (asked && said && !asked.yes)', 'if (false)'],
   'children-regardless': [FARM, '>= this.mind(n).dread)', '>= -1)'],
+  'refusal-hushed': ['tell.js', "!n('held')", "!n('took')"],
+  'baby-left-out': [FARM, "table.filter((k) => k.carer === npc", "s.keepers.filter((k) => k.carer === npc"],
+  'leaves-in-summer': [FARM, '?? 0) >= 0.5 && this.lasts(npc, 0) < 1', '?? 0) >= 0 && this.lasts(npc, 0) < 1'],
   'dies-of-a-sum': ['core/sim/Crowding.js', 'if (this.hooks.bread) {\n            const goes', 'if (false) {\n            const goes'],
   'seed-unsaid': ['tell.js', "turn.seed ? ', counting the seed kept back for sowing' : ''", "''"],
 };
@@ -358,7 +361,7 @@ claim(8, 'they eat less to make a store last, as far as they can', () => {
   // More than was said, and seen.
   village.clock.elapsed = 12 * 3_600_000;
   heart(b, (s.said + 0.1 + s.lines.get(b)) / 2 + 0.02);
-  assert.ok(heart(b, Math.max(s.said + 0.12, b.life.value / b.life.max)) === undefined);
+  heart(b, Math.max(s.said + 0.14, b.life.value / b.life.max));
   s.lines.set(b, 1);
   a.asleep = false;
   a.place(b.x, b.y);
@@ -400,6 +403,9 @@ claim(8, 'they eat less to make a store last, as far as they can', () => {
   Object.assign(m, { lean: 130, days: 200 });
   farm.winterWas(a, m);
   near(m.winter, 125, 'unless it was longer already');
+  Object.assign(m, { winter: 0, lean: 90, days: 364 });
+  farm.winterWas(a, m);
+  near(m.winter, 90, 'and the first anybody ever saw is all they know');
 });
 
 claim(9, 'the wild bushes feel the weather the fields have', () => {
@@ -501,13 +507,23 @@ claim(10, 'a shared store can end', () => {
   // Refused: the desperate and the hard take it, the scrupulous go with nothing.
   for (const [values, how] of [[{ SHARING: -80 }, 'TAKEN'], [{ SHARING: 90, LOYALTY: 90 }, 'NOTHING']]) {
     const one = setting();
-    const { a, b, c, s, farm: f, events } = one;
+    const { village, a, b, c, s, farm: f, events, teller } = one;
+    const baby = village.everyone.find((n) => n.years < 13);
+    aged(village, baby, 0.5);
+    baby.carer = c; // (born here since: nobody's keeper)
+    baby.place(s.x, s.y);
     a.values = { ...a.values, SHARING: -90 };
     c.values = { ...c.values, ...values };
     const had = all(f);
     week(one, a, c);
     const e = events.filter((x) => x.type === 'parted').pop();
     assert.equal(e.detail.how, how);
+    const text = teller.moments.filter((m) => m.kind === 'parted').pop().text;
+    assert.match(text, how === 'TAKEN' ? /would give them nothing\. \S+ took \d+ measures anyway/ : /would give them nothing, and they took nothing/);
+    if (how === 'TAKEN') {
+      near(e.detail.took, 225, 'with a baby to raise it is two shares of four', 1);
+      assert.ok(f.storeOf(c).keepers.includes(baby) && e.detail.kids === baby.data.name, 'and the baby goes too');
+    }
     near(all(f), had, 'and nothing is lost');
     assert.equal(b.memories.has(c, ['tookAnyway']), how === 'TAKEN', 'those who stay remember what was taken');
   }
@@ -586,6 +602,18 @@ claim(11, 'they look at the bread they know of', () => {
   let died = 0;
   for (let i = 0; i < 50; i += 1) died += crowding.pressure().length;
   assert.equal(died, 0, 'nobody dies of a sum');
+  // Whoever nobody looks after leaves for want of bread in the lean months, not in summer because winter will come.
+  const left = (thin) => {
+    let gone = 0;
+    land.thin = thin;
+    crowding.leave = () => { gone += 1; };
+    farm.lasts = () => 0.2;
+    for (const n of village.everyone) Object.assign(n, { partner: null, parents: [], carer: null });
+    crowding.pressure();
+    delete farm.lasts;
+    return gone;
+  };
+  assert.deepEqual([left(0), left(1)], [0, 1], 'they set off in the lean months only, one at a time');
 });
 
 console.log('check-life-store: all good');

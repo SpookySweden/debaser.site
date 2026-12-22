@@ -82,7 +82,7 @@ export interface CrowdingHooks {
   kept?(place: { x: number; y: number }): number; // heart pixels a day the stores here can give until the next harvest (Farming.ts)
   // The bread people know of (Farming.ts). With it nobody asks the sum over the ground any more whether there's enough: a stranger is let in,
   // a child had and the village left by what each of them knows of its stores.
-  bread?: { lasts(npc: Npc): number; wouldRaise(a: Npc, b: Npc, extra: number): boolean };
+  bread?: { short(npc: Npc): boolean; wouldRaise(a: Npc, b: Npc, extra: number): boolean };
   // Has it still some hope here, starving (hard times: it's trying something, or has something worth trying:
   // HardTimes.hope)? Then it doesn't set off to find food yet. (Nobody watching: hard times aren't tried, so no.)
   hope(npc: Npc): boolean;
@@ -605,9 +605,9 @@ export class Crowding {
     const level = this.level;
     const ranked = this.atRisk.filter((r) => !this.leavers.has(r.npc) && !this.population?.cared(r.npc));
     // (Where there are stores to look at, nobody dies of a sum: the hungry starve or go. And whoever nobody looks after sets off once
-    // they don't think the bread will last, one at a time.)
+    // the lean months are on and they don't think the bread will last them, one at a time.)
     if (this.hooks.bread) {
-      const goes = ranked.find((r) => r.support.total < e.leave.below && can(r.npc, 'leave') && this.hooks.bread!.lasts(r.npc) < 1);
+      const goes = ranked.find((r) => r.support.total < e.leave.below && can(r.npc, 'leave') && this.hooks.bread!.short(r.npc));
       if (goes) this.leave(goes.npc, 'crowded');
       return [];
     }

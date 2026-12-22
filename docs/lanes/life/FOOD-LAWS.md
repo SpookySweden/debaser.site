@@ -79,7 +79,8 @@ that were already there (guilt, who is watching, how desperate).
 - **What is done.** How far each holds to it goes by loyalty and fondness, and then by how firm they are: the young, the hungry and the unhappy
   give in sooner. Whoever eats well over what was said, and is seen, is remembered for it by those who live by that store.
 - **What it costs.** They work slower, are cold in frost, and quarrel sooner (up to twice as readily with an empty heart). Under half a
-  heart the older rules take over too: they beg, band together and steal.
+  heart the older rules take over too: they beg, band together and steal,
+  even with their own rationed store beside them.
 - They may be wrong, both ways. Once a winter has gone on longer than any they knew, they expect as much again as it has overrun.
 
 ## The bushes and the weather (LIFE FOUR)
@@ -106,7 +107,8 @@ Nobody asks to come back to somebody they can't stand, and a housemate's hatred 
 who has a child, or who dies: nobody dies of crowding any more, so whoever would have, now lives or starves. It's still used where
 somebody looks at the ground and not at bread: a stranger who comes to an empty village, where in a village to build a house, moving house in hard
 times, and which other village to walk to. And two gates stay: nobody moves in and no child is conceived while somebody there is starving
-with nothing in reach, because that can be seen; and only people who are looked after have children.
+with nothing in reach, because that can be seen; and only people who are looked after have children. Where there are several
+villages, somebody nobody looks after sets off for another once the lean months are on and they don't think the bread will last them.
 
 ## Corrected on the way
 The first drafts were wrong as laws, and were mended before the count: the ground never drained; children decided who shares a store

@@ -372,7 +372,7 @@ export class Teller {
       const kids = String(e.detail?.kids ?? '').split(', ').filter(Boolean).map(nice);
       const head = nice(String(e.detail?.head ?? ''));
       const how = String(e.detail?.how);
-      const away = !n('took') ? 'There was nothing to share out.' : how === 'NOTHING' ? `${head} would give them nothing, and they took nothing.` : how === 'TAKEN' ? `${head} would give them nothing. ${who} took ${n('took')} measures anyway.` : `They were given their share: ${n('took')} measures.`;
+      const away = !n('held') ? 'There was nothing to share out.' : how === 'NOTHING' ? `${head} would give them nothing, and they took nothing.` : how === 'TAKEN' ? `${head} would give them nothing. ${who} took ${n('took')} measures anyway.` : `They were given their share: ${n('took')} measures.`;
       this.add('parted', who, to, `${out ? `${who} was put out of the store they shared with ${to}` : `${who} would not live by the same store as ${to} any longer, and left it`}${kids.length ? `, and ${list(kids)} went too` : ''}.${out ? this.grudge(other, npc) : this.grudge(npc, other)} ${away}`, how === 'TAKEN');
     } else if (e.type === 'took-more') {
       const saw = String(e.detail?.saw ?? '').split(', ').filter(Boolean).map(nice);

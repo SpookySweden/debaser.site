@@ -245,7 +245,7 @@ export class Village implements Stage {
       stashFor: (npc) => !!this.farming.larder(npc) || !!this.farming.spares(npc),
       mayUseStash: (npc) => !!npc && !!this.farming.storeOf(npc),
       kept: (at) => this.farming.kept(at),
-      bread: { lasts: (npc) => this.farming.lasts(npc, 0), wouldRaise: (a, b, extra) => this.farming.wouldRaise(a, b, extra) },
+      bread: { short: (npc) => this.farming.short(npc), wouldRaise: (a, b, extra) => this.farming.wouldRaise(a, b, extra) },
       hope: (npc) => this.hardTimes.hope(npc),
       takenFirst: (npc, spot) => this.takenFirst(npc, spot),
       walkOn: (npc, _side, note, hungry) => this.walkOff(npc, note, hungry),

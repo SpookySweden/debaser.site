@@ -408,7 +408,8 @@ export class Farming implements LandBrain {
   private stocked(npc: Npc, child?: Npc): Store | null {
     let best: Store | null = null;
     for (const s of this.stores) {
-      if (!this.mayEat(npc, s) || !this.near(npc, s)) continue;
+      // (For a child that belongs there whoever raises it may take some, though they don't eat there themselves.)
+      if (!(this.mayEat(npc, s) || (child && this.mayEat(child, s))) || !this.near(npc, s)) continue;
       if (s.dried < 1 && s.grain < 1 && !(s.seed >= 1 && this.touchesSeed(npc, child))) continue;
       if (!best || this.far(npc, s) < this.far(npc, best)) best = s;
     }
@@ -690,7 +691,7 @@ export class Farming implements LandBrain {
     const { seen, wholeYear } = this.data.mind;
     const [knew, was] = [mine.winter, mine.lean];
     if (mine.days >= wholeYear || (knew > 0 && was > knew)) {
-      mine.winter += (was - knew) * seen;
+      mine.winter = knew > 0 ? knew + (was - knew) * seen : was; // (the first one it ever saw is all it knows)
       this.causes?.event('winter', npc.id, was > knew ? 'LONGER THAN IT RECKONED' : 'SHORTER THAN IT RECKONED', { detail: { knew: Math.round(knew), was, now: Math.round(mine.winter) } });
     }
     [mine.lean, mine.days, mine.fruits, mine.fruit] = [0, 0, mine.fruit, 0];
@@ -749,6 +750,11 @@ export class Farming implements LandBrain {
     return has / (days * meals);
   }
 
+  /** The lean months are on, and it doesn't think the bread will last them. */
+  short(npc: Npc): boolean {
+    return (this.landOf(npc.data)?.thin ?? 0) >= 0.5 && this.lasts(npc, 0) < 1;
+  }
+
   /** A stranger at `at`: whoever is nearest and awake is asked, and decides as they would for a store of their own. Null = nobody to ask. */
   admits(at: { x: number; y: number }): Verdict | null {
     const l = this.landOf(at);
@@ -799,9 +805,11 @@ export class Farming implements LandBrain {
   // `npc` goes, with the children it's raising, and what is their share of what's there: given, or taken anyway, or not at all.
   private part(npc: Npc, from: Npc, s: Store, putOut: boolean): void {
     const j = this.data.join;
-    const kids = s.keepers.filter((k) => k.carer === npc && !can(k, 'fend'));
-    const goers = [npc, ...kids];
     const table = this.atTable(s);
+    const held = this.holds(s);
+    // (Its children too, whether they came with it or were born here since.)
+    const kids = table.filter((k) => k.carer === npc && !can(k, 'fend'));
+    const goers = [npc, ...kids];
     const share = goers.length / Math.max(goers.length, table.length);
     // (Whoever has kept it longest of those who stay speaks for it.)
     const head = s.keepers.find((k) => !goers.includes(k) && can(k, 'leave') && !k.journey) ?? from;
@@ -813,7 +821,7 @@ export class Farming implements LandBrain {
     s.out.add(npc);
     for (const n of goers) s.lines.delete(n);
     let food = 0;
-    if (takes && this.holds(s) >= 1) {
+    if (takes && held >= 1) {
       const own = this.start(npc, goers);
       own.damp = s.damp;
       for (const k of ['grain', 'seed', 'dried'] as const) {
@@ -824,8 +832,8 @@ export class Farming implements LandBrain {
       }
     }
     this.stats[putOut ? 'putOut' : 'walkedOut']++;
-    if (takes && !gives) this.stats.tookAnyway++;
-    const ev = this.causes?.event('parted', npc.id, putOut ? 'PUT OUT' : 'LEFT', { target: from.id, detail: { store: s.id, took: Math.round(food), how: gives ? 'GIVEN' : takes ? 'TAKEN' : 'NOTHING', head: head.data.name, kids: takes ? kids.map((k) => k.data.name).join(', ') : '' } }) ?? null;
+    if (takes && !gives && food >= 1) this.stats.tookAnyway++;
+    const ev = this.causes?.event('parted', npc.id, putOut ? 'PUT OUT' : 'LEFT', { target: from.id, detail: { store: s.id, held, took: Math.round(food), how: gives ? 'GIVEN' : takes ? 'TAKEN' : 'NOTHING', head: head.data.name, kids: takes ? kids.map((k) => k.data.name).join(', ') : '' } }) ?? null;
     if (putOut) this.hooks.remember(npc, from, 'putMeOut', ev);
     if (takes && !gives && food >= 1) for (const k of s.keepers) if (can(k, 'resent')) this.hooks.remember(k, npc, 'tookAnyway', ev);
   }
