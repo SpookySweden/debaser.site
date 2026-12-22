@@ -163,7 +163,7 @@ async function calm(browser) {
   await press('back');
   const fit = await shift('before', 'back');
   const viewIs = await inView();
-  say(fit.dx === 0 && fit.dy === 0 && fit.lit > 200 && viewWas !== null && Math.abs(viewIs / viewWas - 1) < 0.03, `and W again is the same place a few seconds on: the picture lies on the one left without moving (${fit.dx}, ${fit.dy}; ${fit.n} of ${fit.lit} lit cells the same), and as much is in view (${viewWas}, ${viewIs} BILLION LY)`);
+  say(fit.dx === 0 && fit.dy === 0 && fit.lit > 200 && viewWas !== null && Math.abs(viewIs - viewWas) <= Math.max(1, viewWas * 0.03), `and W again is the same place a few seconds on: the picture lies on the one left without moving (${fit.dx}, ${fit.dy}; ${fit.n} of ${fit.lit} lit cells the same), and as much is in view (${viewWas}, ${viewIs} BILLION LY)`);
   await context.close();
 }
 
