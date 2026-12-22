@@ -94,3 +94,7 @@ first to give up (`const cast` in `globe.ts`: about 8% of a low picture).
 ## Not proved
 - Speed on Luke's laptop.
 - EYE worlds were looked at in stills only, never in motion. Moons weren't looked at at all. Night on the ground was looked at in a few stills.
+
+## The proof
+GitHub's computers, on 47f1557 with `main` merged: every check the change can reach (135 of 676), typecheck, lint and build, all green. After it only this file changed. The films were made
+just before that merge; it changed nothing of the ground but that HEAT hands over its own colours (looked at in two stills: right).
