@@ -2,15 +2,16 @@
 import { dye, mix, pixel } from '../engine';
 import { hotInk, looking } from '../seeing/looking';
 import { type Camera, NEAR_PLANE, type Vec, project } from './universe';
-import { MOST_SPARKS, PLANET, SUN } from './powers';
+import { drawnByItsSystem, looseBody } from './loose';
+import { type Free, MOST_SPARKS, PLANET, SUN } from './powers';
 import {
   DOT_TONES, MOST_DOTS, at, depthBehind, dotAt, dotCol, dotCount, dotDepth, dotKey, dotOrder, dotSeen, dotSpare, dotTones, heartBack, heartSD,
-  heartSR, heartSX, heartSY, hiddenByFollowed, holeOf, holeSD, holeSR, holeSX, holeSY, layerWhere, scratch, where,
+  heartSR, heartSX, heartSY, hiddenByFollowed, holeOf, holeSD, holeSR, holeSX, holeSY, layerWhere, moonPick, scratch, where,
 } from './draw-lists';
 import { dottedRing } from './draw-marks';
 import type { DrawSystems } from './draw-systems';
 import { MOST_DRAWN, type StarDots, type StarState } from './state';
-import { IN_FRAME, LOOSE_OUT, freeInFrame, gearOfSystem, inFrameDrawn, rulerAt, seenAt, seenPlace, sunIn } from './whereabouts';
+import { IN_FRAME, LOOSE_OUT, freeInFrame, gearOfSystem, inFrameDrawn, moonDrawn, rulerAt, seenAt, seenPlace, sunIn } from './whereabouts';
 import { overPage } from './on-page';
 
 /**
@@ -153,6 +154,20 @@ export function drawWell(state: StarState, pixels: Uint32Array, white: number): 
   }
 }
 
+/** Where the picture has put body `part` of a system it drew itself, among the first `drawn` of the list, on `b` (nowhere: not on the screen). */
+function whereDrawn(b: Free, part: { k: number; p: number; m: number }, drawn: number): void {
+  const s = scratch;
+  if (part.m >= 0) {
+    for (let n = 0; n < moonPick.n; n += 1) {
+      const i = n * 6;
+      if (moonPick.at[i] === part.k && moonPick.at[i + 1] === part.p && moonPick.at[i + 2] === part.m) [b.sx, b.sy, b.sr] = [moonPick.at[i + 3], moonPick.at[i + 4], 1];
+    }
+    return;
+  }
+  const [kind, which] = part.p < 0 ? [0, part.k] : [1, part.k * 16 + part.p + 1];
+  for (let n = 0; n < drawn; n += 1) if (s.kind[n] === kind && s.which[n] === which && s.system[n] === part.k) [b.sx, b.sy, b.sr] = [s.sx[n], s.sy[n], s.rad[n]];
+}
+
 /** What was added, and the holes, put in the list of bodies. */
 export function addBodies(f: DrawSystems) {
   const {
@@ -170,8 +185,17 @@ export function addBodies(f: DrawSystems) {
   for (const b of sb.free) {
     b.sx = Number.NaN;
     if (drawn >= MOST_DRAWN) continue;
-    seenAt(state, b.x, b.y, b.z, at);
-    if (rf !== null) freeInFrame(state, b, at, rf, gearG, rulerSun);
+    // BODY EDITOR B6: a body of a system off its rails that its own system has drawn already (`loose.ts`): only where that is, for the hand.
+    if (b.part !== undefined && drawnByItsSystem(sb, b)) {
+      whereDrawn(b, b.part, f.drawn);
+      continue;
+    }
+    const world = b.part !== undefined && b.part.p >= 0 && b.part.m >= 0 ? looseBody(sb, b.part.k, b.part.p) : undefined;
+    if (world !== undefined && b.part !== undefined && world.kind === PLANET) moonDrawn(state, world, b, b.part.k, b.part.p, at);
+    else {
+      seenAt(state, b.x, b.y, b.z, at);
+      if (rf !== null) freeInFrame(state, b, at, rf, gearG, rulerSun);
+    }
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE || (rf === null ? where.depth : where.depth / gearG) > far) continue;
     const rad = (b.r * size * focal) / where.depth;

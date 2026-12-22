@@ -144,6 +144,8 @@ const first = engine.card(state, values, env);
 // the sky's mass read back, so a moon read as a planet matched itself on QUO-55 and the plant moon-read-as-planet was missed).
 const onRails = new Map(state.edit.es.bodies.filter((b) => b.role === 'moon').map((b) => [b.id, b.m]));
 const massRow = first.card.rows.find((r) => r.key === 'mass');
+// (BODY EDITOR B6: DENSITY held, so the sun is as big as the one this system was proved with; left alone it follows the universe's rule.)
+engine.action(state, EW.editAction(`s${k}`, 'hold', 'density'), values, env);
 engine.action(state, EW.editAction(`s${k}`, 'mass', massRow.value * 1.5), values, env);
 // (BODY EDITOR B2: a sun's MASS re-fits its planets' rails, the system kept on them; made a dwarf and a star again, the same
 // moment, it lets them go, as heavy as the MASS edit made it.)
@@ -202,6 +204,7 @@ for (const factor of [1.001, 1.5]) {
   engine.render(s2, values, px, palette, env);
   engine.press(s2, sunAt.x, sunAt.y, values, env, false);
   const row = engine.card(s2, values, env).card.rows.find((r) => r.key === 'mass');
+  engine.action(s2, EW.editAction(`s${k}`, 'hold', 'density'), values, env);
   engine.action(s2, EW.editAction(`s${k}`, 'mass', row.value * factor), values, env);
   // (BODY EDITOR B2, as in section 1: a MASS edit keeps the system on its rails; a dwarf and a star again lets it go.)
   engine.action(s2, EW.editAction(`s${k}`, 'type', 'dwarf'), values, env);
