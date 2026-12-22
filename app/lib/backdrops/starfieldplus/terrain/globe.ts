@@ -1459,6 +1459,8 @@ function angleOf(y: number, x: number): number {
 /** `cloudAt`, its place found by `angleOf`. */
 const cloudNear = (g: Weather, detail: Float32Array, x: number, y: number, z: number, sunLon: number, drift: number, whole: boolean): number =>
   cloudOver(g, detail, angleOf(y, Math.sqrt(x * x + z * z)), angleOf(z, x), sunLon, drift, whole);
+/** The grain at the last block's right-hand corners, and where that was (crispBlock): the next one's left-hand ones. */
+const KEPT = new Float64Array(8);
 /** The clumps lying on a kind of ground (read.ts PATTERN_OF), worked out for one block: where its cells read the grain's map, and over what mark a clump stands. */
 const CL = { u: 0, v: 0, ux: 0, uy: 0, vx: 0, vy: 0, rise: 0, near: false };
 /** How many cells a point of the clumps' map spans, at least (its own bumps are about six points across). */
@@ -1468,29 +1470,8 @@ function joins(s00: number, GW: number): boolean {
   const face = sTile[s00]?.face;
   return face === sTile[s00 + 1]?.face && face === sTile[s00 + GW]?.face && face === sTile[s00 + GW + 1]?.face;
 }
-/** The most of the grain in the so many points right and down of each (and one over, for what lies between points). */
-const mostOf = (reach: number): Float32Array => {
-  const n = GRAIN_W - 1;
-  const across = new Float32Array(GRAIN_W * GRAIN_W);
-  const out = new Float32Array(GRAIN_W * GRAIN_W);
-  for (let y = 0; y < GRAIN_W; y += 1) for (let x = 0; x < GRAIN_W; x += 1) {
-    let most = -1;
-    for (let k = 0; k <= reach + 1; k += 1) most = Math.max(most, grainMap[y * GRAIN_W + ((x + k) & n)]);
-    across[y * GRAIN_W + x] = most;
-  }
-  for (let y = 0; y < GRAIN_W; y += 1) for (let x = 0; x < GRAIN_W; x += 1) {
-    let most = -1;
-    for (let k = 0; k <= reach + 1; k += 1) most = Math.max(most, across[((y + k) & n) * GRAIN_W + x]);
-    out[y * GRAIN_W + x] = most;
-  }
-  return out;
-};
-/** A block reaches over a handful of points at one scale and twice as many at the next. */
-const REACH = 8;
-const MOST = mostOf(REACH);
-const MOST_TWO = mostOf(REACH * 2);
-/** False where there are none to lay (`mark`: the lowest its kinds of ground have): nothing in it is over the mark, or the block lies over an edge between two of the cube's faces, whose maps do not join. */
-function clumpsOf(s00: number, GW: number, SN: number, mark: number): boolean {
+/** False where there are none to lay: the block lies over an edge between two of the cube's faces, whose maps do not join. */
+function clumpsOf(s00: number, GW: number, SN: number): boolean {
   if (!joins(s00, GW)) return false;
   const a = sA[s00];
   const b = sB[s00];
@@ -1510,15 +1491,6 @@ function clumpsOf(s00: number, GW: number, SN: number, mark: number): boolean {
   CL.uy *= g;
   CL.vx *= g;
   CL.vy *= g;
-  // (Speed: most blocks of ground with few clumps have none, and the most of the grain round about says so.)
-  const n = SN - 1;
-  const left = CL.u + (Math.min(0, CL.ux) + Math.min(0, CL.uy)) * n;
-  const top = CL.v + (Math.min(0, CL.vx) + Math.min(0, CL.vy)) * n;
-  if ((Math.abs(CL.ux) + Math.abs(CL.uy)) * n <= REACH && (Math.abs(CL.vx) + Math.abs(CL.vy)) * n <= REACH) {
-    const most = MOST[((top & 63) << 6) | (left & 63)];
-    const two = MOST_TWO[(((top * 2) & 63) << 6) | ((left * 2) & 63)];
-    if (most * (1 - CL.rise) + two * CL.rise + 0.005 < mark) return false;
-  }
   clumpBlock(SN);
   return true;
 }
@@ -3084,7 +3056,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const oneKind = k00 === k10 && k00 === k01 && k00 === k11;
     const edges = read && !(b00 === b10 && b00 === b01 && b00 === b11);
     if (edges) kindsOf(s00, GW, SN, cliffHere);
-    const clumped = read && Math.max(mu00, mu10, mu01, mu11) > NIGHT_TO && (MARKS[b00] < 1 || MARKS[b10] < 1 || MARKS[b01] < 1 || MARKS[b11] < 1) && clumpsOf(s00, GW, SN, edges ? -1 : MARKS[b00]);
+    const clumped = read && Math.max(mu00, mu10, mu01, mu11) > NIGHT_TO && (MARKS[b00] < 1 || MARKS[b10] < 1 || MARKS[b01] < 1 || MARKS[b11] < 1) && clumpsOf(s00, GW, SN);
     const perSN = 1 / SN;
     // (By a high sun never darker than the shaded tone, as at the samples: all the ways a block is drawn.)
     const least = Math.min(mu00, mu10, mu01, mu11) > LEVEL_SUN ? 1 : -9;
@@ -3389,10 +3361,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // Speed E3 (exact): the slow grain's two reads at a block's right-hand corners are the next block's left-hand ones (same corner, same scale g0):
   // kept here, with the corner's place, and used again when the next block starts there. (Only the blend by `rise` is its own.)
   let kG0 = 0;
-  let kS0 = -1;
-  let kL0 = 0;
-  let kL1 = 0;
-  let kL2 = 0;
+  KEPT[0] = -1;
   let kU0 = 0;
   let kV0 = 0;
   let kU1 = 0;
@@ -3451,22 +3420,25 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     let sl10 = 0;
     let sl01 = 0;
     let sl11 = 0;
-    if (!joined) kG0 = kS0 = -1;
-    else if (read) {
+    if (!joined) {
+      kG0 = -1;
+      KEPT[0] = -1;
+    } else if (read) {
       // (TERRAIN READABLE: all of its grain read at the block's corners and shared out over its cells, as the slow scales are: its bumps are many cells across.)
-      const same = kS0 === g0 && kL2 === rise && u00 === kU0 && v00 === kV0 && sGu[s01] === kU1 && sGv[s01] === kV1;
-      sl00 = same ? kL0 : grainOf(u00, v00, g0, rise);
-      sl01 = same ? kL1 : grainOf(sGu[s01], sGv[s01], g0, rise);
+      // (Kept in an array: a number kept in a closure is a new one on the heap each time, some hundreds of thousand bytes a picture.)
+      const same = KEPT[0] === g0 && KEPT[1] === rise && u00 === KEPT[2] && v00 === KEPT[3] && sGu[s01] === KEPT[4] && sGv[s01] === KEPT[5];
+      sl00 = same ? KEPT[6] : grainOf(u00, v00, g0, rise);
+      sl01 = same ? KEPT[7] : grainOf(sGu[s01], sGv[s01], g0, rise);
       sl10 = grainOf(sGu[s10], sGv[s10], g0, rise);
       sl11 = grainOf(sGu[s11], sGv[s11], g0, rise);
-      kS0 = g0;
-      kL2 = rise;
-      kU0 = sGu[s10];
-      kV0 = sGv[s10];
-      kU1 = sGu[s11];
-      kV1 = sGv[s11];
-      kL0 = sl10;
-      kL1 = sl11;
+      KEPT[0] = g0;
+      KEPT[1] = rise;
+      KEPT[2] = sGu[s10];
+      KEPT[3] = sGv[s10];
+      KEPT[4] = sGu[s11];
+      KEPT[5] = sGv[s11];
+      KEPT[6] = sl10;
+      KEPT[7] = sl11;
     } else if (eight) {
       const lift = GRAIN_LIFT * 0.125;
       const lift4 = GRAIN_LIFT * 0.25;
@@ -3496,7 +3468,6 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const a11 = grainAt(u11 * g0 * 0.125 + lift, v11 * g0 * 0.125 + lift);
       const b11 = grainAt(u11 * g0 * 0.25 + lift4, v11 * g0 * 0.25 + lift4);
       kG0 = g0;
-      kS0 = -1;
       kU0 = u10;
       kV0 = v10;
       kU1 = u11;
@@ -3805,7 +3776,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const t01 = sTv[s01];
         const t11 = sTv[s11];
         const one = k00 === k10 && k00 === k01 && k00 === k11;
-        const clumped = read && (MARKS[b00] < 1 || MARKS[sBiome[s10]] < 1 || MARKS[sBiome[s01]] < 1 || MARKS[sBiome[s11]] < 1) && clumpsOf(s00, GW, SN, -1);
+        const clumped = read && (MARKS[b00] < 1 || MARKS[sBiome[s10]] < 1 || MARKS[sBiome[s01]] < 1 || MARKS[sBiome[s11]] < 1) && clumpsOf(s00, GW, SN);
         if (read) kindsOf(s00, GW, SN, cliffHere);
         const least = m00 > LEVEL_SUN && m10 > LEVEL_SUN && m01 > LEVEL_SUN && m11 > LEVEL_SUN ? 1 : -9;
         let ink0 = 0;
@@ -3874,7 +3845,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const sky = hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
         // (Round eight: flat tones but on the sea and the greens.)
         const dithered = !read && (!eight || SEA_OF[b00] === 1 || VEG_OF[b00] === 1);
-        const over = read && MARKS[b00] < 1 && clumpsOf(s00, GW, SN, MARKS[b00]) ? MARKS[b00] : 9;
+        const over = read && MARKS[b00] < 1 && clumpsOf(s00, GW, SN) ? MARKS[b00] : 9;
         const least = over < 1 && m00 > LEVEL_SUN && m10 > LEVEL_SUN && m01 > LEVEL_SUN && m11 > LEVEL_SUN ? 1 : 0;
         const tLow = Math.min(t00, t10, t01, t11) + (dithered ? BAYER_LOW : 0.5) - 1e-6 - (over < 1 ? 1 : 0);
         const tHigh = Math.max(t00, t10, t01, t11) + (dithered ? BAYER_HIGH : 0.5) + 1e-6;
