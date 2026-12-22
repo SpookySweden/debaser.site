@@ -111,7 +111,9 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   if (state.features.omega) {
     // ONE WORLD CLOCK: the days and the weather go the way time goes.
     state.heldClock += 1 / 60 - stop(((back ? -1 : 1) * slow * (state.dayRate ?? 1)) / 60, state.clock - 1 / 60 - state.heldClock);
-    [TURNING.day, TURNING.orbit] = [worldClock(state), simTime(state)];
+    // (One at a time: the build takes an object written to only by `[a, b] =` for one that never changes, and the bundle breaks.)
+    TURNING.day = worldClock(state);
+    TURNING.orbit = simTime(state);
   }
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
   if (WEATHER.on) {
