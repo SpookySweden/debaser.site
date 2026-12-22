@@ -9,7 +9,7 @@ import path from 'node:path';
  * notes are only ever what could be found again (THUMBNAILS plan 5.5). SERVER ONLY.
  */
 
-export type Method = 'share-page' | 'freesound';
+export type Method = 'share-page' | 'freesound' | 'peertube' | 'tvmaze' | 'tmdb' | 'book';
 export type Note = {
   id: string;
   method: Method;
