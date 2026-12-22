@@ -146,6 +146,20 @@ export const DYES = {
   signalGround: '#030705',
   signalInk: '#b8ffd0',
   signalLine: '#2a8f4c',
+  // EDITORIAL / INDEX (Luke, 2026-12-16; SPEC-media-redesign.md phase 5): a printed index. Warm off-white paper and a paler sheet,
+  // near-black ink, one deep red, and a few quiet tints of the paper for rows, keys and the desk. Worn only by EDITORIAL.
+  editorialPaper: '#f4eee1',
+  editorialSheet: '#faf6ec',
+  editorialShade: '#e8dfca',
+  editorialRow: '#ede5d3',
+  editorialDesk: '#e2d8c2',
+  editorialDeskDot: '#d9cdb3',
+  editorialInk: '#1b1410',
+  editorialQuiet: '#57463a',
+  editorialRed: '#951b14',
+  editorialCoral: '#e57660',
+  editorialBuff: '#ead59f',
+  editorialStraw: '#f3e4ba',
 } as const;
 
 export type ThemeId =
@@ -168,7 +182,8 @@ export type ThemeId =
   | 'tigerbread-toasted'
   | 'tigerbread-charred'
   | 'clementine'
-  | 'signal';
+  | 'signal'
+  | 'editorial';
 
 /**
  * Every token a theme has to define. The nine dyes, plus the furniture surfaces and the desktop.
@@ -1424,6 +1439,53 @@ export const SIGNAL_THEME: Theme = {
 };
 
 /**
+ * EDITORIAL / INDEX: a printed catalogue. Warm off-white paper, near-black ink, one deep red for every key, link and title, and
+ * thin rules (`globals.css`); no scanlines, no glow. The plates are pale straw with near-black words, so the red stays the one accent.
+ */
+export const EDITORIAL_THEME: Theme = {
+  id: 'editorial',
+  label: 'EDITORIAL',
+  note: 'INK AND DEEP RED ON PAPER.',
+  scheme: 'light',
+  tokens: {
+    ink: DYES.editorialInk,
+    'ink-plate': DYES.editorialInk,
+    'ink-bar': DYES.white,
+    'accent-ink': DYES.editorialRed,
+    'ink-quiet': DYES.editorialQuiet,
+    paper: DYES.editorialPaper,
+    chrome: DYES.editorialInk,
+    'chrome-dark': DYES.editorialShade,
+    hardware: DYES.editorialInk,
+    ena: DYES.editorialRed,
+    'ena-deep': DYES.editorialInk,
+    sun: DYES.editorialBuff,
+    pointed: DYES.editorialRow,
+    'pointed-quiet': DYES.editorialShade,
+    'sun-pale': DYES.editorialSheet,
+    ice: DYES.editorialSheet,
+    'ice-pale': DYES.editorialShade,
+    bubble: DYES.editorialCoral,
+    'bubble-pale': DYES.editorialRed,
+    'focus-ring': DYES.editorialRed,
+    'focus-ring-accent': DYES.editorialRed,
+    barred: DYES.editorialRed,
+    'queue-played-ink': DYES.deepRed,
+    'queue-now-ink': DYES.deepGreen,
+    'queue-next-ink': DYES.royalBlue,
+    'cover-card': DYES.ash,
+    'cover-card-title': DYES.flavine,
+    'cover-card-ink': DYES.candy,
+    ...READER_TOKENS,
+    acid: DYES.editorialStraw,
+    'acid-pale': DYES.editorialSheet,
+    desktop: DYES.editorialDesk,
+    'desktop-dither': DYES.editorialDeskDot,
+    accent: DYES.editorialRed,
+  },
+};
+
+/**
  * The theme a visitor who never chose one gets: TIGERBREAD CRUMB since 2026-12-01 (R1201-34; Luke, of his own settings: "identify
  * these preferances and default them for all users", then "The look only" and "Everyone once"). It was the dark one (NIGROSINE)
  * from 2026-10-22 (SPEC-readability.md).
@@ -1456,6 +1518,7 @@ export const THEMES: readonly Theme[] = [
   OVERDRIVE_GLITCH_THEME,
   CLEMENTINE_THEME,
   SIGNAL_THEME,
+  EDITORIAL_THEME,
 ];
 
 export function themeById(id: string): Theme {

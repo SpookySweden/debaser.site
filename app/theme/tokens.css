@@ -135,6 +135,18 @@
   --dye-signal-ground: #030705;
   --dye-signal-ink: #b8ffd0;
   --dye-signal-line: #2a8f4c;
+  --dye-editorial-paper: #f4eee1;
+  --dye-editorial-sheet: #faf6ec;
+  --dye-editorial-shade: #e8dfca;
+  --dye-editorial-row: #ede5d3;
+  --dye-editorial-desk: #e2d8c2;
+  --dye-editorial-desk-dot: #d9cdb3;
+  --dye-editorial-ink: #1b1410;
+  --dye-editorial-quiet: #57463a;
+  --dye-editorial-red: #951b14;
+  --dye-editorial-coral: #e57660;
+  --dye-editorial-buff: #ead59f;
+  --dye-editorial-straw: #f3e4ba;
 }
 
 /* The colours by job, as the fallback theme (tigerbread-crumb) sets them. The theme switcher writes the

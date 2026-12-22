@@ -94,6 +94,8 @@ html[data-constitution='glass'][data-theme='tigerbread-toasted'] { --con-glass-f
 html[data-constitution='glass'][data-theme='tigerbread-charred'] { --con-glass-fill: 87%; }
 html[data-constitution='glass'][data-theme='clementine'] { --con-glass-fill: 81%; }
 html[data-constitution='glass'][data-theme='signal'] { --con-glass-fill: 75%; }
+/* EDITORIAL is print: its glass has square corners and throws no soft shadow. */
+html[data-constitution='glass'][data-theme='editorial'] { --con-glass-fill: 77%; --con-glass-halo: var(--color-sun-pale); --con-glass-radius: 0px; --con-glass-radius-small: 0px; --con-glass-shadow: 0 0 0 transparent; }
 
 /* The keyboard's ring keeps its strength (R1201-13). Clear glass would leave the ring against whatever moves behind it
    (NIGROSINE's at 1.5:1 over white at 70%, against 4.9:1 on ORIGINAL), so on glass the focused thing wears a halo: a band
