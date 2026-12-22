@@ -281,7 +281,7 @@ There are two kinds of speed question, and each has its machines:
   the ground, the court round a giant hole, the fall into a galaxy; DETAIL HIGH). `omega-fast-enough.cjs` is the laptop's
   table (DOT SIZE 4, 5, 6 at DETAIL AUTO; `--browser` in headless Edge; `--control`); call it directly, it takes the
   laptop's slot itself. No check holds a speed limit on SERVER: check-cyclical-dive and check-starfieldplus-grand by
-  their own switches, the other 37 through `Temp/speed.cjs` (`inTime(...)` round the limit; `CHECK_SPEED=off` leaves it out
+  their own switches, the other 41 through `Temp/speed.cjs` (`inTime(...)` round the limit; `CHECK_SPEED=off` leaves it out
   anywhere). A new speed claim goes through it too. A clock that proves what the code does (it gives up after 5 s) stays held.
 - **The laptop is Luke's own** (the floor for OMEGA): one job at a time, only while plugged in and at 20% battery or more,
   nothing left behind, no setting changed.

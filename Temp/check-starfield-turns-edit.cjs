@@ -7,7 +7,6 @@
 // but the tiles not baked again), fresh (RESET makes a new world instead of the one it was), belts (the weather keeps the
 // turning it was first met with), rest (a view at rest keeps its set while AXIS moves).
 const fs = require('node:fs');
-const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 const Module = require('node:module');
 const assert = require('node:assert');
@@ -226,7 +225,7 @@ const stepCount = stepTimes.length;
 const stepMid = [...stepTimes].sort((a, b) => a - b)[stepCount >> 1] ?? Infinity;
 const sliceTop = slices[slices.length >> 1] ?? Infinity;
 ok(stepCount >= 10 && frames >= 3, `the climate is made in small steps (${stepCount}, over ${climateFrames} frames; the tiles baked again over ${frames})`);
-ok(inTime(stepMid < G.BAKE_MS / 2), `each step well inside the baker's slice: no heights measured again (middle step ${stepMid.toFixed(2)} ms, the slice ${G.BAKE_MS} ms)`);
+ok(stepMid < G.BAKE_MS / 2, `each step well inside the baker's slice: no heights measured again (middle step ${stepMid.toFixed(2)} ms, the slice ${G.BAKE_MS} ms)`);
 const after = G.terrainWorld(st, systems, k, p);
 const leaned = iceOf(st.seen.get(after.key).tiles);
 ok(after !== first.w && after.axis === lean && after.spin === was.spin * 2, `then the ground is the world with its new turning (axis ${(after.axis * DEG).toFixed(1)} deg)`);

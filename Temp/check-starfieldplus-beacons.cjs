@@ -308,7 +308,7 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
       if (i < 0) continue;
       moons += 1;
       places.add(i);
-      if (L(full[i]) < 2 * L(bare[i])) unlit += 1;
+      if (L(full[i]) === 0 || L(full[i]) < 2 * L(bare[i])) unlit += 1;
     }
     const lit = changed(bare, full);
     const strays = lit.filter((i) => !places.has(i)).length;

@@ -234,7 +234,7 @@ ok(readout.nearWords(4.1e6, 0.1, 4) === 'NEAREST GALAXY 4.1 MILLION LY' && reado
   const again = Number(process.hrtime.bigint() - t) / 1e6 / 1000;
   ok(inTime(firstStep < 40), `8: a new step ${firstStep.toFixed(1)} ms`);
   ok(inTime(each < 5), `8: a new galaxy at a step ${each.toFixed(2)} ms`);
-  ok(inTime(again < 0.01), `8: the same again ${(again * 1000).toFixed(1)} µs`);
+  ok(again < 0.01, `8: the same again ${(again * 1000).toFixed(1)} µs`);
 }
 
 console.log(`check-omega-where: ok (${held} held)`);

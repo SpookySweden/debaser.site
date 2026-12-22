@@ -18,8 +18,8 @@
  *
  * It says nothing about speed, and no longer asks the machine's: OMEGA sheds detail and cuts work short by how many
  * milliseconds it took (`CARE`, the ground's governor, the foresight's budget), so the same seed rolled another road on a
- * slower or busier computer. `performance.now` is the check's own here: a fixed step on at every reading, a quick machine's on
- * the odd seeds (nothing cut short) and a slow one's on the even (every budget spent at once). The same run everywhere.
+ * slower or busier computer. `performance.now` is the check's own here: a fixed step on at every reading, a quick machine's
+ * (nothing cut short), and on every third seed a slow one's (every budget spent at once). The same run everywhere.
  */
 const path = require('node:path');
 
@@ -37,7 +37,7 @@ const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const { CYCLICAL_DEF } = require(path.join(OUT, 'cyclical/def.js'));
 S.AUTO.on = false;
 
-const SEEDS = Number(process.env.OMEGA_ROLLS_SEEDS || 6);
+const SEEDS = Number(process.env.OMEGA_ROLLS_SEEDS || 9);
 const ACTS = 90;
 const engine = O.omegaEngine;
 const drawn = { web: 0, galaxy: 0 };
@@ -75,7 +75,7 @@ const outOf = new Set();
 
 for (let seed = 1; seed <= SEEDS; seed += 1) {
   const rand = rng(seed * 7919);
-  reading = seed % 2 === 1 ? READING.quick : READING.slow;
+  reading = seed % 3 === 0 ? READING.slow : READING.quick;
   let t = C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((0.15 + 0.6 * rand()) * 3_600_000);
   S.CYCLICAL_CLOCK.now = () => t;
   const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0 });

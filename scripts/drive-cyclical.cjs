@@ -379,7 +379,50 @@ async function browserDrive(base) {
         return true;
       };
       // FIND (NEAREST), then FOLLOW. The nearest sun can be a dead one, whose worlds FOLLOW passes over, by the hour: then NEXT, the
-      // tour, which goes to suns with worlds, and FOLLOW there.
+      // tour, which goes to suns with worlds, and FOLLOW there. The page has no word for a dead sun, so that FOLLOW passes over
+      // nothing else is held here first, on the engine: found by NEAREST or flown to, a living sun with a world clear of it has one
+      // followed, the same sun dead has none.
+      {
+        // (A folder of its own: these reach out of `backdrops`, which would move where everything else is compiled to.)
+        const SKY = path.join(ROOT, 'Temp', 'cyclical-follow-out');
+        execFileSync(process.execPath, [TSC, 'app/lib/backdrops/starfieldplus/sim.ts', 'app/lib/backdrops/starfieldplus/def.ts', '--outDir', SKY, '--rootDir', 'app/lib', '--strict', '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'], { cwd: ROOT, stdio: 'inherit' });
+        const ST = require(path.join(SKY, 'backdrops', 'starfieldplus', 'sim.js'));
+        const { STARFIELD_PLUS_DEF } = require(path.join(SKY, 'backdrops', 'starfieldplus', 'def.js'));
+        const { parseValues } = require(path.join(SKY, 'backdrops', 'knobs.js'));
+        const { WHOLE, DWARF } = require(path.join(SKY, 'backdrops', 'starfieldplus', 'powers.js'));
+        const v = parseValues(STARFIELD_PLUS_DEF, {});
+        const stars = ST.newStars(342, 192, { atlas: null });
+        ST.starfieldplusEngine.step(stars, v, { w: 342, h: 192, pointer: null, solids: [], random: () => 0.5 }, 1 / 60);
+        const follows = (how) => {
+          const k = stars.visit.system;
+          stars.sb.how[k] = how;
+          ST.actOn(stars, 'follow', v);
+          const planet = stars.visit.planet;
+          stars.sb.how[k] = WHOLE;
+          ST.goTo(stars, k, v);
+          return planet >= 0;
+        };
+        const clear = (k) => stars.systems[k].planets.slice(0, v.planets).some((p) => p.a * (1 - p.e) > stars.systems[k].radius * 3 * 1.6);
+        const wrong = [];
+        let held = 0;
+        const hold = (what) => {
+          const k = stars.visit.system;
+          if (!clear(k)) return;
+          held += 1;
+          if (!follows(WHOLE)) wrong.push(`${what} ${stars.systems[k].name}: alive, none followed`);
+          if (follows(DWARF)) wrong.push(`${what} ${stars.systems[k].name}: dead, one followed`);
+        };
+        for (let n = 0; n < 12; n += 1) {
+          ST.actOn(stars, 'nearest', v);
+          hold('NEAREST');
+        }
+        for (let k = 0; k < v.systems; k += 1) {
+          ST.goTo(stars, k, v);
+          hold('AT');
+        }
+        assert.ok(held >= 50 && wrong.length === 0, `FOLLOW passes over no living sun's worlds (${held} suns; ${wrong.slice(0, 3).join('; ')})`);
+        console.log(`      FOLLOW on the engine: a world followed at each of ${held} living suns, none at the same suns dead`);
+      }
       const findAndFollow = async () => {
         await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
         await sleep(10_000);
