@@ -14,7 +14,7 @@ const BEFORE = '416c2726'.slice(0, 7);
 const text = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 /** What the bench needs told about a frame's samples: added to globe.ts in memory only. */
-const PROBE = '\nexport const probe = () => ({ sHit, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
+const PROBE = '\nexport const probe = () => ({ sHit, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, sSteep, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
 const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 
 /**
@@ -121,8 +121,11 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false }, each) {
-  const { w, system, planet, body } = worldOf(L, kind, nth);
+function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null }, each) {
+  const { w: made, system, planet, body } = worldOf(L, kind, nth);
+  // (`turn`: the world as an EDIT of its SPIN or AXIS leaves it, from this picture on: [picture, { spin, axis }].)
+  let w = made;
+  let shown = -1;
   const palette = paletteOf(L, white);
   const place = over ?? placeOf(L, w);
   const focal = Math.max(W, H) * 0.55;
@@ -144,13 +147,15 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
   const pick = (list, at) => palette[list[Math.min(list.length - 1, Math.floor(at * list.length))]] ?? 0xffffffff;
   const tone = L.systems[system].planets[planet].tone;
   const heat = L.systems[system].heat;
-  const sky = clouds && w.thick > 0;
+  const cloudy = clouds && w.thick > 0;
   const view = () => {
     let grid = null;
-    if (sky) {
+    if (cloudy) {
       L.C.stepWeather(weather, L.systems, system, planet, clock, 4000);
       grid = weather.grids.get(system * 16 + planet) ?? null;
     }
+    // (`sky`: the weather as the check wants it at this picture.)
+    if (sky !== null && grid !== null) grid = sky(grid, shown);
     L.T.cameraBasis(cam, basis);
     return {
       cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: pick(L.dyes.SUN_HEAT, heat),
@@ -179,6 +184,8 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
     if (n < skip) { if (n % 10 !== 0 && n < skip - 30) continue; }
     if (n >= skip && (n - skip) % every !== 0) continue;
     px.fill(0);
+    shown = n - skip;
+    if (turn !== null && shown === turn[0]) w = { ...made, ...turn[1] };
     const stats = L.T.terrainDraw(ts, w, px, W, H, view());
     if (n >= skip) each({ n: n - skip, px, W, H, stats, w, ts, probe: L.G.probe(), clock });
   }

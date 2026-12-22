@@ -18,7 +18,6 @@ const SIDES = {
   nocast: [[G, 'const cast = read ? v.weather : null;', 'const cast: Weather | null = null as Weather | null;']],
   coarse: [[G, ' && !(read && D - 1 > 0.7)', '']],
   noedge: [[G, 'if (read) kindsOf(s00, GW, SN, cliffHere);', 'if (read) KINDS.fill(b00);']],
-  nohalf: [[G, 'const cloudHalf = read && ', 'const cloudHalf = read && 1 + 1 === 3 && ']],
   none: [],
 };
 if (isMainThread) {

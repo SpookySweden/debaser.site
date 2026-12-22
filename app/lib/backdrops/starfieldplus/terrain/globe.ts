@@ -1809,8 +1809,6 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const deckWhole = read && width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) === 0;
   // (...and over the ground at every other one while the view moves fast, as they were; TERRAIN READABLE: but from orbit, where every other one is too far apart to hold them still.)
   const cloudCoarse = (viaCam && D - 1 < (read && width * height > BIG_SCREEN ? 0.045 : CLOUD_COARSE)) || (width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0 && !(read && D - 1 > 0.7));
-  // (TERRAIN READABLE: from orbit, moving fast, half of them: each one's four neighbours, as on a chessboard. That holds them still, where every other one each way did not.)
-  const cloudHalf = read && !cloudCoarse && viaCam && width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0;
 
   // Through a camera the planet may fill any part of the screen: the whole screen is looked at.
   const x0 = viaCam ? 0 : Math.max(0, Math.floor(cx - r * reach));
@@ -1961,10 +1959,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // compiled whole; as loops inside this long function the engine kept entering and leaving half-compiled code.
   // (The frame's numbers are read once a row, into locals of the same names: a number out of a closure is unwrapped at
   // every use.)
-  const sampleNumbers = { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, cloudHalf, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn };
+  const sampleNumbers = { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn };
   loosen('sample', sampleNumbers);
   const sampleRow = (gj: number): void => {
-    const { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, cloudHalf, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn } = sampleNumbers;
+    const { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn } = sampleNumbers;
     const y = y0 + gj * SN;
     const vy = (y + 0.5 - cy) / r;
     let last: Tile | null = null;
@@ -2305,7 +2303,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       }
       let cover = -1;
       let fury = 0;
-      if (weather !== null && (cloudHalf ? ((gi + gj) & 1) === 0 : !cloudCoarse || ((gi | gj) & 1) === 0)) {
+      if (weather !== null && (!cloudCoarse || ((gi | gj) & 1) === 0)) {
         cover = (read ? cloudNear(weather, detail, qx, qy, qz, sunLon, drift, true) : cloudAt(weather, detail, qx, qy, qz, sunLon, drift)) - closeIn * 0.8;
         fury = STORM[0];
       }
@@ -2397,22 +2395,6 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       }
     };
     for (let gj = 0; gj < GH; gj += 1) betweenRow(gj);
-  }
-  if (cloudHalf && weather !== null && ends) {
-    const halfRow = (gj: number): void => {
-      for (let gi = (gj + 1) & 1; gi < GW; gi += 2) {
-        const s = gj * GW + gi;
-        if (sBiome[s] === OFF) continue;
-        if (gi === 0 || gj === 0 || gi + 1 >= GW || gj + 1 >= GH || sBiome[s - 1] === OFF || sBiome[s + 1] === OFF || sBiome[s - GW] === OFF || sBiome[s + GW] === OFF) {
-          sCloud[s] = cloudNear(weather, detail, sQx[s], sQy[s], sQz[s], sunLon, drift, true) - closeIn * 0.8;
-          sStorm[s] = STORM[0];
-          continue;
-        }
-        sCloud[s] = (sCloud[s - 1] + sCloud[s + 1] + sCloud[s - GW] + sCloud[s + GW]) * 0.25;
-        sStorm[s] = (sStorm[s - 1] + sStorm[s + 1] + sStorm[s - GW] + sStorm[s + GW]) * 0.25;
-      }
-    };
-    for (let gj = 0; gj < GH; gj += 1) halfRow(gj);
   }
   // Cloud shadows: the land under a cloud a little toward the sun (read from the samples, a step along the ground toward
   // it as the screen shows that step), by day.

@@ -15,6 +15,11 @@
 //   NOON    with the sun nearly overhead (0.95) the hills are still there: most of the land but its snow in the middle tone, its steep faces in the shaded one (4% of it from higher up), none under that
 //   LOW     a cloud's shadow stays on the ground under the cloud deck (1.012), where there was none at all
 //   BANDS   the bands of a steep face come in evenly: where one scale of them ends the one twice as fine begins, at 500 places
+//           and as the ground is drawn: a steep sample gone over to the next scale changes no more than the rest
+//   SPIN    SPIN or AXIS edited, a world's inks are chosen anew: those of a world made so
+//   NIGHT   no shadow of a cloud with the sun under the horizon
+//   STANDS  weather changed while the clock stands comes in at once
+//   SPARED  what the ground leaves out or looks up for speed can't be seen: 3% of the cells at most are clearly another colour than worked out the long way, none left bare
 //   DUSK    the warm band along the line into night is on the ground: with the sun on the horizon it changes a good many cells
 //   SEAM    no stripe where two of the ground map's six faces meet, close up: the cells along the edge as light as those beside it (6 of 255)
 //   KEEPS   one colour all the way down: the ground's mean colour just over and just under where the close look comes in (0.045 radii) is the same (5 of 255)
@@ -28,9 +33,10 @@ const { load, fly, TERRAIN, text } = require('./terrain-readable/lib.cjs');
 const { measure, keep, far } = require('./terrain-readable/flicker.cjs');
 
 const G = 'globe.ts';
+const SPARED_MOST = 0.03;
 const PLANTS = [
   { n: 1, red: 'STEADY', what: 'the ground picks by a dither tied to the screen', at: [[G, 'const DITH = read ? FLAT : BAYER4;', 'const DITH = BAYER4;'], [G, 'const dithered = !read && (', 'const dithered = (']] },
-  { n: 2, red: 'STEADY', what: "a kind's edge waits for the picture's samples", at: [[G, 'const biome = read ? KINDS[((y - ys) << 3) | (x - xs)] : sBiome[s];', 'const biome = sBiome[s];'], [G, 'read ? (edges ? KINDS[((y - ys) << 3) | (x - xs)] : u0)', 'read ? sUnder[fu > 0.5 ? (fw > 0.5 ? s11 : s10) : fw > 0.5 ? s01 : s00]']] },
+  { n: 2, red: 'STEADY', what: "a kind's edge waits for the picture's samples", at: [[G, 'const biome = read ? KINDS[((y - ys) << 3) | (x - xs)] : sBiome[s];', 'const biome = sBiome[s];'], [G, 'const under = edges ? KINDS[inRow | (x - xs)] : u0;', 'const under = sUnder[(x - xs) * perSN > 0.5 ? (fv > 0.5 ? s11 : s10) : fv > 0.5 ? s01 : s00];']] },
   { n: 3, red: 'MOVES', what: 'the samples farther apart while the view moves', at: [[G, 'disc > BIG_SCREEN && (read || (ts.rest?.fast ?? 0) > 0)', 'disc > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0']] },
   { n: 4, red: 'FLOW', what: 'the weather jumps ten times a second', at: [[G, 'const flowing = read && now.weather !== null ?', 'const flowing = false && now.weather !== null ?']] },
   { n: 5, red: 'INKS', what: 'every kind its own colour', at: [[G, 'fourInks(w, huedPaletteOf(w, v.palette, inks, near), hueOf(w), kindsOn(w), v.palette, v.palette.white ?? pixel(255, 255, 255))', 'huedPaletteOf(w, v.palette, inks, near)']] },
@@ -43,9 +49,21 @@ const PLANTS = [
   { n: 13, red: 'SEAM', what: 'the grain laid across the edge of a face', at: [[G, 'const joined = !read || joins(s00, GW);', 'const joined = true;']] },
   { n: 14, red: 'NOON', what: 'the tone goes by the height of the sun', at: [[G, 'read && mu > LEVEL_SUN ?', 'read && mu > 9 ?']] },
   { n: 15, red: 'NOON', what: 'near-black faces by day', at: [[G, 'if (tv < least) tv = least;', '']] },
-  { n: 16, red: 'LOW', what: 'no shadow under the deck', at: [[G, 'const cast = read ? v.weather : null;', 'const cast = read ? weather : null;']] },
-  { n: 17, red: 'BANDS', what: 'the bands double in one step', at: [[G, 'cliffStrata(u, v, steep) * (1 - part) + cliffStrata(u * 2, v * 2, steep) * part', 'cliffStrata(u, v, steep)'], [G, '(read ? strataBetween(u0, v0, steep, gf)', '(read ? cliffStrata(u0, v0, steep)']] },
+  { n: 16, red: 'LOW', what: 'no shadow under the deck', at: [[G, 'const cast = read && cloudy ? v.weather : null;', 'const cast = read && cloudy ? weather : null;']] },
+  { n: 17, red: 'BANDS', what: 'the bands double in one step', at: [[G, 'cliffStrata(u, v, steep) * (1 - part) + cliffStrata(u * 2, v * 2, steep) * part', 'cliffStrata(u, v, steep)']] },
+  { n: 18, red: 'BANDS', what: 'the ground is drawn with the bands that double, whatever strataBetween does', at: [[G, '(read ? strataBetween(u0, v0, steep, gf)', '(read ? cliffStrata(u0, v0, steep)']] },
+  { n: 19, red: 'SPIN', what: 'the inks stay when SPIN or AXIS is edited', at: [[G, ':${w.locked}:${w.spin}:${w.axis}`;', ':${w.locked}`;']] },
+  { n: 20, red: 'NIGHT', what: 'shadows with the sun under the horizon', at: [[G, 'if (mu < SHADOW_NONE) return -1;', ''], [G, 'if (!clouded && m00 <= 0 && m10 <= 0 && m01 <= 0 && m11 <= 0) continue;', ''], [G, 'shade > SHADOW_FROM && mu > 0)', 'shade > SHADOW_FROM)'], [G, 'mu < SHADOW_LOW ? 256 -', 'mu < -9 ? 256 -']] },
+  { n: 21, red: 'STANDS', what: 'weather changed while the clock stands never comes in', at: [[G, ' || (clock === f.last && !sameWeather(f.to, g))', '']] },
+  { n: 22, red: 'SPARED', what: 'ground left out that no cloud covers', at: [[G, 'BAYER[(x & 3) + by] + 1e-6) over |= bit;', 'BAYER[(x & 3) + by] - 0.3) over |= bit;']] },
+  { n: 23, red: 'SPARED', what: 'kinds taken for alike that are not', at: [[G, 'if (same) LIKE[b] = a;', 'LIKE[b] = a;']] },
   { n: 10, red: 'GROUND', what: 'the switch moves the hills', at: [['planet.ts', 'if (world.eight) scaleEight(world);', 'if (world.eight && !world.read) scaleEight(world);']] },
+];
+/** Everything the ground leaves out or looks up for speed, done the long way: what SPARED holds the picture to. */
+const LONG = [
+  [G, 'const FINE_LEAST = 0.25;', 'const FINE_LEAST = 99;'], [G, 'const FINE_LEAST_HIGH = 0.16;', 'const FINE_LEAST_HIGH = 99;'], [G, 'if (same) LIKE[b] = a;', ''], [G, 'if (same) LIKE_DARK[b] = a;', ''],
+  [G, 'if (hidden && SN <= 4 && (', 'if (hidden && SN <= 0 && ('], [G, 'const CLUMP_NEAR = 0.11;', 'const CLUMP_NEAR = 99;'], [G, 'const DUSK_STEPS = 1000;', 'const DUSK_STEPS = 1e9;'],
+  [G, 'const cloudNear = (g: Weather, detail: Float32Array, x: number, y: number, z: number, sunLon: number, drift: number, whole: boolean): number =>\n  cloudOver(g, detail, angleOf(y, Math.sqrt(x * x + z * z)), angleOf(z, x),', 'const cloudNear = (g: Weather, detail: Float32Array, x: number, y: number, z: number, sunLon: number, drift: number, whole: boolean): number =>\n  cloudOver(g, detail, Math.asin(y), Math.atan2(z, x),'],
 ];
 const PLANT = Number(process.env.READABLE_PLANT ?? 0);
 
@@ -75,11 +93,31 @@ if (process.argv.includes('--plants')) {
   let failed = 0;
   const claim = (name, ok, said) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(7)} ${said}`); if (!ok) failed += 1; };
   const wants = (name) => only === undefined || only === name;
-  for (const p of PLANTS) for (const [file, from] of p.at) if (!text(path.join(TERRAIN, file)).includes(from)) claim('AIMED', false, `plant ${p.n}: its text is gone from ${file}: ${from.slice(0, 60)}`);
+  for (const p of [...PLANTS, { n: 'LONG', at: LONG }]) for (const [file, from] of p.at) if (!text(path.join(TERRAIN, file)).includes(from)) claim('AIMED', false, `plant ${p.n}: its text is gone from ${file}: ${from.slice(0, 60)}`);
   if (failed === 0) claim('AIMED', true, `${PLANTS.length} plants, each text in its file`);
   const L = load({ plants: PLANTS.find((p) => p.n === PLANT)?.at ?? [] });
   const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 
+  /** The steepest places of a world, each seen from a little way off (lib.cjs `over`). */
+  const steepPlaces = (one, kind, most) => {
+    const { w } = require('./terrain-readable/lib.cjs').worldOf(one, kind, 0);
+    const pts = one.T.fibonacci(4000);
+    const found = [];
+    for (let n = 0; n < 4000; n += 1) {
+      const p = [pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2]];
+      if (Math.abs(p[1]) > 0.8) continue;
+      const l = Math.hypot(p[0], p[2]);
+      const e = [p[2] / l, 0, -p[0] / l];
+      const at = (d) => { const q = p.map((v, i) => v + e[i] * d); const m = Math.hypot(...q); return one.T.sample(w, ...q.map((v) => v / m), 0.0005, false); };
+      const rise = at(0.002) - at(-0.002);
+      // (Facing it: from its lower side.)
+      const t = e.map((v) => (rise > 0 ? v : -v));
+      const g = p.map((v, i) => v - t[i] * 0.01);
+      const m = Math.hypot(...g);
+      found.push({ rise: Math.abs(rise), g: g.map((v) => v / m), t });
+    }
+    return found.sort((a, b) => b.rise - a.rise).slice(0, most);
+  };
   if (wants('STEADY')) {
     for (const [kind, nth, drag, down] of [['temperate', 0, 1.6, 25], ['ice', 1, 1.6, 18], ['airless', 0, 1, 11]]) {
       const a = measure(L, { kind, nth, path: 'drag', away: 1.012, frames: 10, skip: 40 });
@@ -247,6 +285,79 @@ if (process.argv.includes('--plants')) {
     let worst = 0;
     for (let n = 0; n < 500; n += 1) worst = Math.max(worst, Math.abs(L.G.strataBetween(n * 0.37, n * 1.13, 1.6, 0.999999) - L.G.strataBetween(n * 0.74, n * 2.26, 1.6, 0)));
     claim('BANDS', worst < 0.001, `from one scale of a face's bands to the next the shade moves by ${worst.toFixed(4)} at most`);
+  }
+  if (wants('BANDS')) {
+    // (As it is drawn: the same view twice, its bands a hair finer the second time and nothing else changed. A steep sample whose bands have gone over to the next scale between the two changes no more than the rest.)
+    const [coarse, fine] = [0.98, 1.02].map((by) => load({ plants: [...(PLANTS.find((p) => p.n === PLANT)?.at ?? []), [G, 'const GRAIN_PER = 1 / ROCK_CELLS / 2;', `const GRAIN_PER = ${by} / ROCK_CELLS / 2;`], [G, 'const g0 = 1 << lg;\n          const gf', 'const g0 = 1 << lg;\n          SCALES[s] = g0;\n          const gf'], [G, 'let warming = false;', 'export const SCALES = new Float64Array(20000);\nlet warming = false;']] }));
+    const over = [0, 0];
+    const rest = [0, 0];
+    // (Bands are on the steepest faces only: the view is put in front of the steepest places of two worlds that have many.)
+    for (const kind of ['airless', 'metal']) for (const front of steepPlaces(L, kind, 4)) {
+      const [a, b] = [coarse, fine].map((one) => { let got = null; fly(one, { kind, nth: 0, away: 1.006, path: 'still', frames: 1, clouds: false, sunHigh: 0.3, over: front }, (f) => { got = { tv: f.probe.sTv.slice(), biome: f.probe.sBiome.slice(), g: one.G.SCALES.slice(), n: f.probe.PROBE_AT.GW * Math.floor(f.H / f.probe.PROBE_AT.SN), steep: f.probe.sSteep.slice() }; }); return got; });
+      for (let s = 0; s < a.n; s += 1) {
+        // (Steep enough for bands, 1.2, which take up to a half off it.)
+        if (a.biome[s] === 255 || b.biome[s] === 255 || a.steep[s] < 1 || b.steep[s] < 1) continue;
+        const into = a.g[s] === b.g[s] ? rest : over;
+        into[0] += Math.abs(a.tv[s] - b.tv[s]);
+        into[1] += 1;
+      }
+    }
+    const [o, r] = [over[0] / over[1], rest[0] / rest[1]];
+    claim('BANDS', over[1] >= 20 && o <= r + 0.02, `drawn: ${over[1]} samples of steep ground gone over to the next scale changed by ${o.toFixed(3)} of a tone, the other ${rest[1]} by ${r.toFixed(3)}`);
+  }
+  if (wants('SPIN')) {
+    // (A turning edited: its kinds of ground move, so the inks are chosen anew, as for a world made that way.)
+    const said = [];
+    let ok = true;
+    let told = 0;
+    for (const [kind, nth] of [['temperate', 0], ['temperate', 1], ['temperate', 2], ['ocean', 0], ['ice', 1], ['desert', 0]]) for (const to of [{ axis: 1.4 }, { axis: 0, spin: 9 }]) {
+      const pal = (turn) => { const got = []; fly(L, { kind, nth, away: 2.2, path: 'still', frames: 2, clouds: false, W: 96, H: 54, turn }, (f) => got.push(Uint32Array.from([...f.ts.seen.values()][0].pal).join())); return got; };
+      const edited = pal([1, to]);
+      const fresh = pal([0, to]);
+      if (edited[0] !== fresh[1]) told += 1;
+      if (edited[1] !== fresh[1]) { ok = false; said.push(`${kind}:${nth} ${JSON.stringify(to)}`); }
+    }
+    claim('SPIN', ok && told > 0, ok ? `after an edit of SPIN or AXIS every world has the inks of one made so (${told} of 12 edits change them)` : `the old inks stay: ${said.join(', ')}`);
+  }
+  if (wants('NIGHT')) {
+    let off = 0;
+    let all = 0;
+    for (const away of [1.3, 1.05, 1.012]) {
+      const { a, b } = pair({ kind: 'temperate', nth: 0, away, sunHigh: away > 1.2 ? -0.75 : -0.4 });
+      const { at, cloud, mu } = a.p;
+      for (let i = 0; i < b.length; i += 1) {
+        const [x, y] = [i % 480, (i / 480) | 0];
+        const s = ((y / at.SN) | 0) * at.GW + ((x / at.SN) | 0);
+        const q = [s, s + 1, s + at.GW, s + at.GW + 1];
+        if (Number.isNaN(a.k.P[i * 3]) || q.some((k) => mu[k] >= 0 || (away > 1.02 && cloud[k] > 0))) continue;
+        all += 1;
+        if (a.px[i] !== b[i]) off += 1;
+      }
+    }
+    claim('NIGHT', off === 0 && all > 20000, `with the sun under the horizon ${off} of ${all} cells of clear ground are changed by the clouds`);
+  }
+  if (wants('STANDS')) {
+    const seen = [];
+    const full = (g, n) => (n < 1 ? { ...g, cloud: g.cloud.map(() => 0.1) } : { ...g, cloud: g.cloud.map(() => 0.9) });
+    fly(L, { kind: 'temperate', path: 'still', away: 1.3, frames: 2, speed: 0, W: 240, H: 135, sky: full }, (f) => { let n = 0; for (let i = 0; i < 2000; i += 1) if (f.probe.sCloud[i] > 0) n += 1; seen.push(n); });
+    claim('STANDS', seen[1] > seen[0] + 200, `the clock standing, weather changed from little cloud to much is drawn at once: ${seen[0]} samples of cloud, then ${seen[1]}`);
+  }
+  if (wants('SPARED')) {
+    // (What is left out or looked up for speed: the picture against the same one worked out the long way.)
+    const long = load({ plants: LONG });
+    const said = [];
+    let ok = true;
+    for (const [kind, nth, away, sunHigh] of [['temperate', 0, 2.2, 0.62], ['temperate', 0, 1.5, 0.05], ['ocean', 0, 1.5, 0.62], ['ice', 1, 1.5, 0.62], ['temperate', 0, 1.04, 0.62], ['ice', 1, 1.02, 0.62], ['temperate', 0, 1.012, 0.62]]) {
+      const [a, b] = [L, long].map((one) => { let got = null; fly(one, { kind, nth, away, sunHigh, path: 'drag', frames: 1, skip: 30, pace: 2 }, (f) => { got = f.px.slice(); }); return got; });
+      let off = 0;
+      let on = 0;
+      let bare = 0;
+      for (let i = 0; i < a.length; i += 1) { if (b[i] !== 0) { on += 1; if (a[i] === 0) bare += 1; } if (far(a[i], b[i]) > 8) off += 1; }
+      const share = off / on;
+      if (!(share <= SPARED_MOST && bare === 0)) ok = false;
+      said.push(`${kind} ${away} ${(100 * share).toFixed(1)}%${bare > 0 ? ` (${bare} BARE)` : ''}`);
+    }
+    claim('SPARED', ok, `cells clearly another colour than worked out the long way (${100 * SPARED_MOST}% at most): ${said.join(', ')}`);
   }
   if (wants('DUSK')) {
     const without = load({ plants: PLANTS.find((p) => p.n === 12).at });
