@@ -68,10 +68,11 @@ export function actAt(f: number): Act {
   return at;
 }
 
-/** The slow clock's anchors: share of the cycle, age in years. None before the first; straight from it to the second (equal ratios can't start from 0), then by equal ratios between each two. */
+/** The slow clock's anchors: share of the cycle, age in years. None before the first; straight from it to the second (equal ratios can't start from 0), then by equal ratios between each two. The opening's colour is all but gone by 1,000 years (4:30 of an hour's cycle); the rest of the 380,000 pass in the 18 seconds after. */
 export const AGES: readonly (readonly [number, number])[] = [
   [0.02, 0],
   [0.025, 1],
+  [0.075, 1_000],
   [0.08, 380_000],
   [0.2, 10e6],
   [0.25, 100e6],
