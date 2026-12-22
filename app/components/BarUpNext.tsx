@@ -161,10 +161,11 @@ function Above({ read, ran }: { read: WatchRoomRead; ran: string }) {
   }
 
   return (
-    // Just above the player in whichever shape it is (`--music-top`), over open windows; it never reaches the bar's keys.
+    // Just above the player in whichever shape it is (`--music-top`; its held height while the foot hides, foot-hide.ts), over
+    // open windows; it never reaches the bar's keys.
     <div
-      className={`pointer-events-none fixed z-popout flex justify-center ${beside !== null ? '' : `bottom-(--music-top) p-2 ${half === null ? 'inset-x-0' : half === 0 ? 'left-0 w-1/2' : 'right-0 w-1/2'}`}`}
-      style={beside === null ? undefined : { left: beside.left, width: beside.width, top: beside.top, bottom: beside.bottom }}
+      className={`pointer-events-none fixed z-popout flex justify-center ${beside !== null ? '' : `bottom-(--up-next-foot) p-2 ${half === null ? 'inset-x-0' : half === 0 ? 'left-0 w-1/2' : 'right-0 w-1/2'}`}`}
+      style={beside === null ? ({ '--up-next-foot': 'var(--held-music-top, var(--music-top, 0px))' } as React.CSSProperties) : { left: beside.left, width: beside.width, top: beside.top, bottom: beside.bottom }}
       data-bar-up-next
     >
       <div className={`pointer-events-auto overflow-y-auto frame bg-hardware p-3 ${beside === null ? 'max-h-[calc(100dvh-var(--music-top,0px)-1rem)] w-[min(36rem,100%)]' : 'w-full'}`} style={beside === null ? undefined : { maxHeight: beside.maxHeight }} data-companion-avoid>

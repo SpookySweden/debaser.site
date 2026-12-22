@@ -215,6 +215,10 @@ function blocks(pixels, w = W, h = H) {
   const STRETCH = kit.of('starfieldplus', 'stretch.ts');
   const gear = STRETCH.RATIOS.STARS;
   STRETCH.gearStars(false);
+  // (TRUE BODIES, 2026-12-22: and the true width, a ruler of its own: with it alone on the suns sharing the cloud are 52 times as far, as with the gear.)
+  const wide = STRETCH.RATIOS.SUN !== 1;
+  STRETCH.trueSun(false);
+  STRETCH.trueMoons(false);
   const VALUES = kit.VALUES({ orbits: 0 });
   // (The sky as it is just before the gas is laid on it, and just after: the suns and their glow come later.)
   const drawClouds = N.drawClouds;
@@ -273,6 +277,8 @@ function blocks(pixels, w = W, h = H) {
   if (process.env.DEBUG) console.log({ glows, glowing });
   assert.ok(glows > 1000 && share(glowing, glows) > 0.9, `the suns in it glow on it: ${glowing} cells of ${glows}`);
   STRETCH.RATIOS.STARS = gear;
+  STRETCH.trueSun(wide);
+  STRETCH.trueMoons(wide);
   assert.ok(tried >= 4, `systems inside clouds were found: ${tried}`);
   assert.ok(mostLit > 0.3, `and they are no wisp: ${(mostLit * 100).toFixed(0)}%`);
   // By itself: it is thinner from its middle than from just outside it, and thinner still before the planets of the sun you are at.

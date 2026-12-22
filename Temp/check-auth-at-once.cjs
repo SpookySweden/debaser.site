@@ -6,7 +6,8 @@
  * browser's storage only, and every sign-in request is answered here, so nothing reaches Supabase.
  *
  *   node Temp/check-auth-at-once.cjs                 the local build (`npm run build` first); starts its
- *                                                    own `next start` on :3212 if none is up
+ *                                                    own `next start` on :3212 if none is up. On GitHub's computers
+ *                                                    (FLEET=1) it builds first when there is no build
  *   node Temp/check-auth-at-once.cjs --url <origin>  any deployed copy, e.g. the live site
  *   ... --cpu-slow <n>                               Chrome runs the page n times slower (a machine under load)
  *
@@ -16,7 +17,7 @@
  * it timed out at 4000 ms in a full run on 360abbbe and passed alone).
  */
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { existsSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
@@ -126,9 +127,16 @@ async function neverSignedOut(page, ms) {
 
 (async () => {
   let server = null;
+  const next = path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
+
+  // A check job on GitHub starts from a clean copy with no build. At home the build is the caller's, as before.
+  if (urlAt === -1 && process.env.FLEET === '1' && !existsSync(path.join(ROOT, '.next', 'BUILD_ID'))) {
+    const built = spawnSync(process.execPath, [next, 'build'], { cwd: ROOT, stdio: 'inherit' });
+    assert.equal(built.status, 0, 'the site built');
+  }
 
   if (urlAt === -1 && !(await up())) {
-    server = spawn(process.execPath, [path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-p', String(PORT)], {
+    server = spawn(process.execPath, [next, 'start', '-p', String(PORT)], {
       cwd: ROOT,
       stdio: 'ignore',
     });
