@@ -7,7 +7,7 @@
  *     samples, so both sit on the ground;
  *   - a world shows at most four land colours and two of water (`fourInks`): its kinds share the colour of their family (green, dry, rock, cold)
  *     and are told apart by the pattern lying on them (`PATTERN_OF`);
- *   - clouds are a layer over the drawn ground, with a side to the sun and a side from it, and one soft kind of shadow.
+ *   - the clouds look as they did (Luke: "the clouds actually look okay"); their shadow is one steady kind of its own.
  */
 import { mix, shade, type Palette } from '../../engine';
 import { BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
@@ -19,6 +19,7 @@ import { sample, type World } from './planet';
 const GREEN = [BIOME.GRASS, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND];
 const DRY = [BIOME.SAND, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.TUNDRA, BIOME.DUNES, BIOME.SALT];
 const COLD = [BIOME.ICE, BIOME.SNOW];
+const COLD_ALL: ReadonlySet<number> = new Set([...COLD, BIOME.SEA_ICE]);
 export const GREENS: ReadonlySet<number> = new Set([...GREEN, BIOME.SAVANNA]);
 
 /** The kinds with things standing or lying on them, drawn as clumps a tone darker, fixed to the ground: how much of it they cover (of 255). */
@@ -98,17 +99,16 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     // The tones in strong steps: a shaded face, the ground lying level, a face to the sun.
     const base = out[k + 2];
     out[k + 1] = mix(out[k + 1], shade(base, 0.54), 0.7);
-    out[k + 2] = shade(base, 0.86);
+    out[k + 2] = shade(base, COLD_ALL.has(kind) ? 0.89 : 0.86);
+    // (Snow and ice are held under white, for his eyes: palette.ts SOFT. Their lit tones stay where that puts them.)
+    if (COLD_ALL.has(kind)) continue;
     out[k + 3] = mix(out[k + 3], white, 0.12);
     out[k + 4] = mix(out[k + 4], white, 0.34);
   }
   return out;
 }
 
-/** How a cloud is lit: how much thicker the cloud is toward its sun (cover, as globe.ts `cloudAt` has it) where its shaded side begins, and how much thinner where its lit side does. */
-export const CLOUD_FORM = 0.035;
-/** A cloud's thin edge (cover under this) lets the ground through. */
-export const CLOUD_EDGE = 0.045;
-/** The shadow under a cloud: how much of the light it takes, and the share of that near its edge. */
+/** The shadow under a cloud: how much of the light it takes (half of that at its rim), and the cloud toward the sun (cover, as globe.ts `cloudAt` has it) it begins at and is whole from. */
 export const SHADOW = 0.36;
-export const SHADOW_EDGE = 0.05;
+export const SHADOW_FROM = 0.02;
+export const SHADOW_WHOLE = 0.09;
