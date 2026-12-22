@@ -207,7 +207,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
           </button>
         )}
         {card.lone !== true && (
-          <button type="button" className={PLATE} onClick={onReset} {...explain('PUTS EVERY BODY BACK ON ITS RAILS', 'EVERY EDIT IN THIS SYSTEM IS UNDONE, ADDED BODIES GO')}>
+          <button type="button" className={PLATE} onClick={() => { setWord(null); onReset(); }} {...explain('PUTS EVERY BODY BACK ON ITS RAILS', 'EVERY EDIT IN THIS SYSTEM IS UNDONE, ADDED BODIES GO')}>
             [ RESET ]
           </button>
         )}
@@ -330,6 +330,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                     aria-label={`${row.label} AS MADE`}
                     onClick={(event) => {
                       event.currentTarget.closest('[data-inspect-row]')?.querySelector<HTMLElement>('input[type="range"], [aria-pressed="true"], button[data-inspect-number]')?.focus();
+                      setWord(null);
                       onEdit(row.key, AS_MADE);
                     }}
                     {...explain(`PUTS ${row.label} BACK AS THE UNIVERSE MADE IT`, row.key === 'speed' || row.key === 'heading' || row.key === 'climb' ? 'ITS WHOLE ORBIT GOES BACK AS MADE' : row.tip)}
