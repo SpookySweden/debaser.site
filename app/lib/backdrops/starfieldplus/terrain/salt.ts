@@ -31,7 +31,7 @@ const WANDER_OCTAVES = 11;
 /** The great shores round a pan: how many, how far apart (radians), and how high one stands over the last. */
 export const SHORES = 2;
 export const APART = 0.15;
-export const TALL = 0.26;
+export const TALL = 0.2;
 /** What a tread keeps of its step's rise (its lesser shores climb it), and the share of the way that is the step up. */
 const TREAD = 0.35;
 export const RISER = 0.015;
@@ -192,5 +192,5 @@ export function saltAt(w: World, lin: number, x: number, y: number, z: number, f
 /** What the land is made of where `saltAt` last was (call it straight after): the pan, the sand of the treads, and the rock of the steps and the uplands. */
 export function saltGround(): keyof typeof BIOME {
   if (OUTWARD[0] < 0) return 'SALT';
-  return ON_STEP[0] === 1 || OUTWARD[0] >= SHORES * APART ? 'ROCK' : 'DUNES';
+  return ON_STEP[0] === 1 || OUTWARD[0] >= SHORES * APART ? 'RUST' : 'DUNES';
 }

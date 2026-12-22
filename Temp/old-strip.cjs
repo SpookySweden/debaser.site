@@ -57,16 +57,17 @@ function views(k, p, only) {
     const outWay = (q) => { outAt(q); const g = [SA.OUTWARD[1], SA.OUTWARD[2], SA.OUTWARD[3]]; const o = g.reduce((v, c, i) => v + c * q[i], 0); return unit(g.map((c, i) => c - o * q[i])); };
     const clear = (want) => (q) => { const o = outAt(q); if (Math.abs(o - want) > 0.02) return -99; const u = outWay(q); let v = 0; for (const t of [-0.5, -0.3, -0.15, 0.1, 0.2, 0.3, 0.4]) v -= Math.abs(outAt(unit(q.map((c, i) => c + t * u[i]))) - Math.max(-0.3, o + t)); return v; };
     const dry = kind !== 'drowned' && process.env.OLD_SALT === '1';
-    const coast = dry ? best(clear(0.12)) : best(coastal(kind === 'drowned' ? 0.05 : 0.03));
-    const stand = kind === 'drowned' ? best((q) => { const h = heightAt(q); return h > 0.5 && h < 1.1 && h >= Math.max(...round(q, 0.004).map(heightAt)) ? 1 - 0.05 * round(q, 0.02).filter((o) => heightAt(o) > 0).length : -1; }) : dry ? best(clear(0.04)) : best(coastal(0.012));
+    const coast = dry ? best(clear(0.06)) : best(coastal(kind === 'drowned' ? 0.05 : 0.03));
+    const stand = kind === 'drowned' ? best((q) => { const h = heightAt(q); return h > 0.5 && h < 1.1 && h >= Math.max(...round(q, 0.004).map(heightAt)) ? 1 - 0.05 * round(q, 0.02).filter((o) => heightAt(o) > 0).length : -1; }) : dry ? best(clear(0.02)) : best(coastal(0.012));
     // Looking from the water (or the pan) at the land.
     const toLand = (q) => { const l = round(q, 0.02); const h = l.map(heightAt); const o = l[h.indexOf(Math.max(...h))]; return unit(o.map((c, i) => c - q[i])); };
     const sunAt = (q, head, up, side) => { const r = cross(head, q); return unit(q.map((c, i) => Math.sin(up) * c + Math.cos(up) * (Math.cos(side) * head[i] + Math.sin(side) * r[i]))); };
     // (From the air out over the pan and its shores; lower, down the steps to the pan. Along the shores a little, so the steps run away from the eye and are seen side by side.)
     const aslant = (q, to) => { const u = outWay(q); const r = cross(u, q); return unit(u.map((c, i) => to * c + 0.7 * r[i])); };
     const [c, g] = dry ? [aslant(coast, -1), aslant(stand, -1)] : [toLand(coast), kind === 'drowned' ? unit(cross(stand, [0.3, 1, 0.1])) : toLand(stand)];
-    const m = dry ? aslant(coast, 1) : c;
-    out.push(D.draw(s, { at: coast, heading: m, away: 1.12, sun: sunAt(coast, m, 0.8, 2.2) }, W, H));
+    const high = dry ? best(clear(0.12)) : coast;
+    const m = dry ? aslant(high, 1) : c;
+    out.push(D.draw(s, { at: high, heading: m, away: 1.12, sun: sunAt(high, m, 0.8, 2.2) }, W, H));
     out.push(D.draw(s, { at: coast, heading: c, away: 1.02, sun: sunAt(coast, c, 0.7, 2.2) }, W, H));
     out.push(D.draw(s, { at: stand, heading: g, away: NEAR, sun: sunAt(stand, g, 0.6, 2.2) }, W, H));
     out.push(D.draw(s, { at: stand, heading: g, away: NEAR, sun: sunAt(stand, g, 0.07, 0.5) }, W, H));

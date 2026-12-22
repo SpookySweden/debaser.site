@@ -296,13 +296,14 @@ if (ask('STEPS')) {
               let [lo, hi] = [t - fp / 2, t];
               for (let i = 0; i < 24; i += 1) { const mid = (lo + hi) / 2; if (groundAt(w, go(m, u, mid), fp)[2] < SA.APART * (1 - 0.2 * SA.RISER)) lo = mid; else hi = mid; }
               asked += 1;
-              if (groundAt(w, go(m, u, lo), fp)[0] !== B.ROCK) holes += 1;
+              // (At its crest and nearly a sample down from it: a line thinner than a sample is drawn as dots.)
+              if (groundAt(w, go(m, u, lo), fp)[0] !== B.RUST || groundAt(w, go(m, u, lo - 0.9 * fp), fp)[0] !== B.RUST) holes += 1;
             }
             if (out >= last || (found && fp > 0.01)) break;
             if (fp > 0.01 || out <= 0) { was = null; continue; }
             if (was !== null) rises.push(Math.abs(h - was));
             was = h;
-            if (out < last * 0.93) { wide += 1; if (biome === B.ROCK) fat += 1; }
+            if (out < last * 0.93) { wide += 1; if (biome === B.RUST) fat += 1; }
           }
         }
       }
@@ -313,20 +314,20 @@ if (ask('STEPS')) {
     for (let n = 0; n < rises.length * 0.3; n += 1) sum += rises[n];
     level = Math.min(level, sum / all);
   }
-  claim('STEPS', level > 0.7 && asked > 3000 && holes / asked < 0.02 && fat / wide > 0.05 && fat / wide < 0.4, `${pct(level)} or more of the climb is on the steepest three tenths of the way; the first shore's line is there at ${asked - holes} of ${asked} places round the pans, from orbit and low down; rock on ${pct(fat / wide)} of the treads' way`);
+  claim('STEPS', level > 0.7 && asked > 3000 && holes / asked < 0.02 && fat / wide > 0.05 && fat / wide < 0.4, `${pct(level)} or more of the climb is on the steepest three tenths of the way; the first shore's line is there, a sample wide, at ${asked - holes} of ${asked} places round the pans, from orbit and low down; rock on ${pct(fat / wide)} of the treads' way`);
 }
 
 /* ------------------------------------------------------------------ THREE */
 if (ask('THREE')) {
   // Every place, from orbit and close to, is the pan, the sand or the rock; and none of the three turns to another colour in the light, under any world's or sun's.
   const { palette } = require('./old-draw.cjs');
-  const OK = new Set([B.SALT, B.DUNES, B.ROCK]);
+  const OK = new Set([B.SALT, B.DUNES, B.RUST]);
   let [other, turned, specks, land] = [0, 0, 0, 0];
   for (const { b, sun, w } of got.salt) {
     for (let n = 0; n < N; n += 7) for (const fp of [0.012, 0.0005]) if (!OK.has(groundAt(w, placeAt(n), fp)[0])) other += 1;
     for (const own of ['mint', 'orchid', 'daffodil', 'coral']) for (const star of ['salmon', 'tangerine', 'vellum', 'light-blue']) for (const near of [false, true]) {
       const pal = PA.huedPaletteOf(P.hueWorldOf(b, sun), palette, { world: palette[own], sun: palette[star] }, near);
-      for (const g of [B.DUNES, B.ROCK]) for (let n = 2; n < T.TONES; n += 1) {
+      for (const g of [B.DUNES, B.RUST]) for (let n = 2; n < T.TONES; n += 1) {
         const c = pal[g * T.TONES + n];
         if (pal[(g + T.BIOMES) * T.TONES + n] !== c || (HU.huesApart(c, pal[g * T.TONES + 2]) > 12 && Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) - Math.min(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > 12)) turned += 1;
       }
@@ -335,12 +336,12 @@ if (ask('THREE')) {
     for (let n = 0; n < N; n += 5) {
       const p = placeAt(n);
       const [biome, , out] = groundAt(w, p, 0.012);
-      if (biome !== B.ROCK || out > SA.SHORES * SA.APART) continue;
+      if (biome !== B.RUST || out > SA.SHORES * SA.APART) continue;
       land += 1;
       const e = unit(cross([0.3, 1, 0.2], p));
       const f = cross(p, e);
       let by = 0;
-      for (let k = 0; k < 8; k += 1) if (groundAt(w, go(p, e.map((v, i) => v * Math.cos(k * 0.7854) + f[i] * Math.sin(k * 0.7854)), 0.018), 0.012)[0] === B.ROCK) by += 1;
+      for (let k = 0; k < 8; k += 1) if (groundAt(w, go(p, e.map((v, i) => v * Math.cos(k * 0.7854) + f[i] * Math.sin(k * 0.7854)), 0.018), 0.012)[0] === B.RUST) by += 1;
       if (by < 2) specks += 1;
     }
   }
@@ -472,10 +473,10 @@ if (ask('FAR')) {
     const apart = ink === palette[own] ? 0 : HU.huesApart(ink, main);
     if (k === 'salt') {
       salt = Math.max(salt, apart);
-      for (const half of [0, T.BIOMES]) for (const on of [B.SALT, B.SAND]) for (let n = 0; n < T.TONES; n += 1) if (pal[(on + half) * T.TONES + n] !== natural[on * T.TONES + n]) tinted += 1;
+      for (const half of [0, T.BIOMES]) for (const on of [B.SALT, B.DUNES, B.RUST]) for (let n = 0; n < T.TONES; n += 1) if (pal[(on + half) * T.TONES + n] !== natural[on * T.TONES + n]) tinted += 1;
     } else sea = Math.max(sea, apart);
   }
-  claim('FAR', sea < 25 && salt < 25 && tinted === 0, `from afar at most ${Math.round(sea)} degrees of hue from the sea, ${Math.round(salt)} from the salt; ${tinted} tones of salt or its dust in a world's own colour`);
+  claim('FAR', sea < 25 && salt < 25 && tinted === 0, `from afar at most ${Math.round(sea)} degrees of hue from the sea, ${Math.round(salt)} from the salt; ${tinted} tones of salt, sand or rock in a world's own colour`);
 }
 
 /* ------------------------------------------------------------------ WORDS */

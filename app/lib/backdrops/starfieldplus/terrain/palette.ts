@@ -178,7 +178,8 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
   // The night colour: the deep blue of the sky's own night, a little of the world in it.
   const night = mix(mix(dyeOf(palette, 'nigrosine'), dyeOf(palette, 'royal-blue'), 0.3), inks.world, 0.12);
   for (let b = 0; b < BIOMES; b += 1) {
-    const [first, second, part, third, part3] = NATURAL[b];
+    // (A SALT world's one rock, RUST there, is bare rock's grey brown: drawn as ROCK itself its thin lines broke up into loose stones close up.)
+    const [first, second, part, third, part3] = NATURAL[w.kind === 'salt' && b === BIOME.RUST ? BIOME.ROCK : b];
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
     if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
@@ -289,7 +290,6 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   const b = paletteOf(w as World, palette, inksH, 'world', near);
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // Land: its own hue at the natural tone's lightness.
-  // (A SALT world's salt is white under any colour, and the dust on it, SAND, is dust: in a green world's own colour it read as grass.)
   for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);
