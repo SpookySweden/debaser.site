@@ -70,8 +70,8 @@ const ASKED = 2;
 const REST = 3;
 /** A need from here on can't wait. */
 const AT_ONCE = 40;
-/** While the sky moves by less than so many cells a picture, its rows are gone over in so many turns; past `flies`, half of them are. */
-const ROWS = { moved: 0.5, turns: 3, flies: 3 };
+/** While the sky moves by less than so many cells a picture its rows are gone over in three turns, up to `more` in two, then all at once; past `flies`, half of them are. */
+const ROWS = { moved: 0.5, more: 1.4, flies: 3 };
 /** Seconds a cloud out of sight keeps its picture. */
 const FORGET = 20;
 
@@ -260,7 +260,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     held.tick = tick;
   }
   const { focal } = camera;
-  const now: Now = { ...how, camera, tick, pace: held.pace, cone: Math.atan(Math.hypot(w, h) / 2 / focal), wide: Math.atan(w / 2 / focal), high: Math.atan(h / 2 / focal), turning: held.swing > ROWS.moved * 2 };
+  const now: Now = { ...how, camera, tick, pace: held.pace, cone: Math.atan(Math.hypot(w, h) / 2 / focal), wide: Math.atan(w / 2 / focal), high: Math.atan(h / 2 / focal), turning: held.swing > ROWS.moved * 0.4 };
   for (const c of clouds.values()) c.view.here = false;
   for (const stood of standing.clouds) {
     let c = clouds.get(stood.name);
@@ -305,17 +305,18 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   views.sort((p, q) => q.members[0].off * q.members[0].stood.size - p.members[0].off * p.members[0].stood.size);
   views.push(round);
   let [drawn, cells, bytes] = [0, 0, 0];
-  // While what is seen hardly moves, a third of the rows are gone over a picture; when it moves, all of them.
+  // While what is seen hardly moves, a third of the rows are gone over a picture; when it moves a little, half; when more, all of them.
   const { was } = held;
   const swing = Math.max(Math.hypot(camera.fx - was.fx, camera.fy - was.fy, camera.fz - was.fz), Math.hypot(camera.rx - was.rx, camera.ry - was.ry, camera.rz - was.rz)) * focal;
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : v.moved), 0);
-  const whole = held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.moved || dt >= 0.1;
+  const whole = held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.more || dt >= 0.1;
+  const turns = swing + slide > ROWS.moved ? 2 : 3;
   if (held.sheet.length !== w * h) held.sheet = new Int32Array(w * h);
-  Object.assign(held, { wide: w, swing, was: { ...camera }, row: (held.row + 1) % ROWS.turns });
+  Object.assign(held, { wide: w, swing, was: { ...camera }, row: (held.row + 1) % turns });
   const { sheet } = held;
   // (And when it flies by, every other one, and the one under it is its double.)
   const flies = whole && swing + slide > ROWS.flies && swing + slide < h;
-  const [first, every] = flies ? [0, 2] : whole ? [0, 1] : [held.row, ROWS.turns];
+  const [first, every] = flies ? [0, 2] : whole ? [0, 1] : [held.row, turns];
   for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
   for (const v of views) {
     for (const p of [v.shown, v.old]) for (const s of [p?.a, p?.b]) for (const t of s?.tiles ?? []) bytes += t.under.byteLength * 2;
