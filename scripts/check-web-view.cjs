@@ -30,8 +30,9 @@ const check = (name, fn) => {
 };
 
 // Updated on purpose 2026-12-16 (MEDIA redesign piece 1, Luke's answer): COMPACT went into DENSE, five views now.
-check('the five views, GRID the default', () => {
-  assert.deepEqual(view.MEDIA_VIEWS.map((choice) => choice.value), ['list', 'grid', 'large', 'editorial', 'dense']);
+// Updated on purpose 2026-12-19 (MEDIA redesign piece 5): SHELVES joins beside GRID, six views (scripts/check-media-shelves.cjs).
+check('the six views, GRID the default', () => {
+  assert.deepEqual(view.MEDIA_VIEWS.map((choice) => choice.value), ['list', 'grid', 'shelves', 'large', 'editorial', 'dense']);
   assert.equal(view.DEFAULT_VIEW, 'grid');
 });
 check('view= is read for every view', () => {

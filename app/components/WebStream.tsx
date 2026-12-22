@@ -83,6 +83,7 @@ import type { HistoryRow } from '../lib/recommender/types';
 import { useCatalogue } from '../lib/media/catalogue';
 import { siteFileMatches } from '../lib/web/site-server';
 import WebPickedList from './WebPickedList';
+import WebShelves from './WebShelves';
 import WebMediaRow, { isKinoRow, isMediaRow, KinoRow } from './WebMediaRow';
 import WebCatalogueFinds, { CatalogueLine, useCatalogueFinds } from './WebCatalogueFinds';
 import DidYouMean from './DidYouMean';
@@ -437,7 +438,8 @@ export default function WebStream() {
     if (narrow) setPressedNarrow(true);
     setMediaDensity(stop);
   };
-  useGridArrows(root, chosenView === 'grid');
+  // SHELVES' rows are GRID lists too: each row one Tab stop, the arrows along it and between rows.
+  useGridArrows(root, chosenView === 'grid' || chosenView === 'shelves');
   /** Puts M14's scroll place back again (set by the restore below), for an ORIGIN list that was held back while the browsing read answered. */
   const restorePlace = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -912,6 +914,17 @@ export default function WebStream() {
     ) : (
       <WebRow key={item.id} item={item} extraHosts={extraHosts} found={liveIds.has(item.id)} onCreator={searchCreator} feedLane={lane} feedWhy={feed} />
     );
+  /** One entry of the default feed: a ranked row, or one of BROWSER's cards laid among them. */
+  const drawEntry = (entry: NonNullable<typeof foldedShown>[number]) =>
+    entry.kind === 'feed' ? (
+      renderRow(entry.row.item, entry.row.lane, { why: entry.row.why, people: entry.row.people ?? [], block: entry.row.block })
+    ) : entry.kind === 'browsed' ? (
+      <FoldedCard key={`browsed:${entry.card.key}`} card={browsedFold(entry.card, entry.block, fromBrowsing)} />
+    ) : (
+      <FoldedCard key={`kept:${entry.card.id}`} card={keptFold(entry.card, entry.block, (href) => router.push(href))} />
+    );
+  /** SHELVES lays out only the default feed; a search, the picks or YOUR YOUTUBE under it are a GRID (media-view.ts). */
+  const shelvesOn = view === 'shelves';
 
   /** DID YOU MEAN pressed: the suggested words in the box, the filters kept, and the search runs. */
   const takeSuggestion = (words: string) => {
@@ -1021,7 +1034,7 @@ export default function WebStream() {
           <button type="button" onClick={() => toggleFold('media-view')} aria-expanded={folds.has('media-view')} aria-controls="media-view-panel" className={FOLD_KEY} data-view-toggle {...explain(folds.has('media-view') ? 'Folds the view choices away.' : 'Folds open the ways to lay out the results.', 'The word after VIEW is the one in use. It changes only how rows look, not what is found. Saved to your account.')}>
             {`[ VIEW: ${viewLabel(view)} ]`}
           </button>
-          {view === 'grid' && oneKind ? (
+          {(view === 'grid' || view === 'shelves') && oneKind ? (
             <button type="button" onClick={() => setUniformFor(shapesOn ? kindKey : null)} aria-pressed={!shapesOn} className={FOLD_KEY} data-shapes-key {...explain(shapesOn ? 'Puts every card in the same frame again, so they line up.' : 'Gives each card the shape of what it is: a book tall, a recording square.', 'Only while one kind is searched. The mixed results are always the uniform grid.')}>
               {shapesOn ? '[ UNIFORM GRID ]' : '[ SHAPE BY KIND ]'}
             </button>
@@ -1376,20 +1389,13 @@ export default function WebStream() {
         </div>
       ) : null}
 
-      {browsing && list.shown.length > 0 && (mixed === null || mixed.length > 0) ? <p className="text-label font-bold text-ink-quiet">PICKED FOR YOU</p> : null}
-      {list.shown.length === 0 ? null : (
+      {browsing && list.shown.length > 0 && (mixed === null || mixed.length > 0) && !shelvesOn ? <p className="text-label font-bold text-ink-quiet">PICKED FOR YOU</p> : null}
+      {list.shown.length === 0 ? null : shelvesOn && foldedShown !== null ? (
+        // SHELVES (media-view.ts): the same feed, as one big pick and named rows (WebShelves.tsx). Any other list stays a GRID.
+        <WebShelves entries={foldedShown} draw={drawEntry} signedIn={signedIn} onSeeAll={applyBox} />
+      ) : (
         <ul className={viewListClass(view)} aria-label={picksOrdered ? 'Items picked for you' : shown.kind === 'stream' ? 'Items, newest first' : `Results, ${list.order.kind === 'turns' ? 'each site in turn' : list.order.dir === 'asc' ? 'oldest first' : 'newest first'}`}>
-          {foldedShown !== null
-            ? foldedShown.map((entry) =>
-                entry.kind === 'feed' ? (
-                  renderRow(entry.row.item, entry.row.lane, { why: entry.row.why, people: entry.row.people ?? [], block: entry.row.block })
-                ) : entry.kind === 'browsed' ? (
-                  <FoldedCard key={`browsed:${entry.card.key}`} card={browsedFold(entry.card, entry.block, fromBrowsing)} />
-                ) : (
-                  <FoldedCard key={`kept:${entry.card.id}`} card={keptFold(entry.card, entry.block, (href) => router.push(href))} />
-                ),
-              )
-            : drawn.map((item) => renderRow(item))}
+          {foldedShown !== null ? foldedShown.map(drawEntry) : drawn.map((item) => renderRow(item))}
         </ul>
       )}
 
