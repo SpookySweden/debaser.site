@@ -30,14 +30,12 @@ export default function SiteCard({ site, view: shown, why, onOpen, onHide }: { s
     if (open && dots.current?.matches(':focus-visible')) area.current?.querySelector<HTMLElement>('button')?.focus();
   }, [open]);
 
-  const openKey = (place: string) =>
-    site === null ? (
-      <span className={`${PLATE} invisible`}>[ OPEN IN BROWSER ]</span>
-    ) : (
-      <button type="button" onClick={() => onOpen(site)} aria-label={`Open in BROWSER: ${site.title}`} className={`${PLATE} whitespace-nowrap`} data-site-open={place} {...explain('Opens this page in BROWSER, inside the site.', 'Only a page you open is fetched. Nothing opens in a new tab.')}>
-        [ OPEN IN BROWSER ]
-      </button>
-    );
+  // The same key while the card is empty (the whole card is out of sight then), so it holds the key's own height.
+  const openKey = (place: string) => (
+    <button type="button" disabled={site === null} onClick={() => site !== null && onOpen(site)} aria-label={`Open in BROWSER: ${site?.title ?? ''}`} className={`${PLATE} whitespace-nowrap`} data-site-open={place} {...explain('Opens this page in BROWSER, inside the site.', 'Only a page you open is fetched. Nothing opens in a new tab.')}>
+      [ OPEN IN BROWSER ]
+    </button>
+  );
 
   return (
     <li

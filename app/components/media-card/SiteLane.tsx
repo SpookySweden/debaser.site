@@ -65,14 +65,17 @@ export default function SiteLane({ words, line, answer, slow, onRetry, view }: {
   };
   return (
     <section aria-label="Web pages" className="mb-2" data-web-lane={answer === null ? 'asking' : (problem ?? (sites.length === 0 ? 'none' : 'found'))}>
-      <div className="flex min-h-7 flex-wrap items-center gap-x-2">
+      <div className="flex items-center gap-x-2">
         <h2 className="text-label font-bold text-ink">WEB PAGES</h2>
         {answer !== null && 'source' in answer && sites.length > 0 ? <span className="text-label text-ink-quiet" data-web-source>{`FOUND BY ${answer.source}`}</span> : null}
         {sites.length > oneRow ? (
           <button type="button" onClick={() => setAllFor(all ? null : words)} aria-expanded={all} className={FILTER_KEY} data-web-all {...explain(all ? 'Shows one row of web pages again.' : 'Shows every web page this search found.', 'Nothing more is asked of the web for them.')}>
             {all ? '[ SHOW ONE ROW ]' : `[ SHOW ALL ${sites.length} ]`}
           </button>
-        ) : null}
+        ) : (
+          // The key's room, so the line is as tall before it comes.
+          <span aria-hidden="true" className={`${FILTER_KEY} invisible w-0 overflow-hidden px-0`}>[</span>
+        )}
       </div>
       <div className="relative">
         {/* EDITORIAL makes a list's first card its big one; a web page never is, so its rows are plain here. */}
