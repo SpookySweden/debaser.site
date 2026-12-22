@@ -12,6 +12,7 @@
  *   4. they bend round the layer and nothing else: turned most where the web is thick, away from it as a lens turns it, and
  *      with no layer not at all;
  *   5. dragged, the picture is the one you get standing still there;
+ *      and one step drawn twice is the same picture twice;
  *   6. two people at one moment see the same, whenever each came and however fast their pictures come;
  *   7. standing still it is still: hardly a cell changes a picture;
  *   8. gone where a galaxy's own sky takes over, and at DETAIL LOW; rolling back out they come up a little a picture;
@@ -66,6 +67,8 @@ function sky(f, cam, detail = 'high') {
   const pixels = new Uint32Array(w * h);
   const s = {
     state,
+    values,
+    env,
     pixels,
     look(c) { Object.assign(state.root.cam, c); Object.assign(state.root.camTo, c); return s; },
     move(ms) { now += ms; return s; },
@@ -187,6 +190,18 @@ for (const f of [0.002, 0.02, 0.06, 0.15, 0.235, 0.73, 0.79, 0.88, 0.95, 0.99]) 
   assert.ok(differ(moving, first) < lit * 0.01 && differ(first, kept) < lit * 0.01, `dragged, the first still one and kept, one picture (${differ(moving, first)} and ${differ(first, kept)} cells of ${lit} differ)`);
 }
 
+// 5b. One step drawn twice is the same picture twice, standing still and on the move.
+{
+  const s = sky(0.45, wide(0.45)).draw();
+  for (let i = 0; i < 24; i += 1) {
+    if (i > 12) s.look({ x: 0.5 + i / 200 });
+    s.move(17).draw();
+    const once = s.pixels.slice();
+    S.cyclicalEngine.render(s.state, s.values, s.pixels.fill(0), palette, s.env);
+    assert.equal(differ(once, s.pixels), 0, `one step drawn twice is one picture (picture ${i})`);
+  }
+}
+
 // 6. Two people at one moment.
 {
   const [long, late] = [sky(0.4, wide(0.4)), sky(0.4185, wide(0.4))];
@@ -251,6 +266,22 @@ for (const f of [0.002, 0.02, 0.06, 0.15, 0.235, 0.73, 0.79, 0.88, 0.95, 0.99]) 
   say(`rolled out from inside a galaxy: ${full} cells at the end, at most ${most} more in one picture`);
   assert.ok(full > 2000, `rolled out, they are back (${full})`);
   assert.ok(most < full * 0.25, `and come up a little a picture (at most ${most} of ${full} at once)`);
+  // Rolled out fast and left there, their light comes up evenly and not in bands: every picture of it in one light's inks.
+  const fast = sky(0.45, near).draw();
+  const came = [];
+  let inks = 0;
+  for (let i = 0; i < 40; i += 1) {
+    fast.look({ ...near, z: Math.max(4, 47 / 1.3 ** i) }).move(17).draw();
+    const used = new Set();
+    for (let k = 0; k < w * h; k += 1) if (drew.after[k] !== drew.before[k]) used.add(drew.after[k]);
+    let light = 0;
+    for (let k = 0; k < w * h; k += 1) if (drew.after[k] !== drew.before[k]) light += luma(drew.after[k]) - luma(ground);
+    if (i > 10) came.push(light);
+    inks = Math.max(inks, used.size);
+  }
+  const coming = came.filter((n) => n > 0 && n < came[came.length - 1] * 0.95).length;
+  assert.ok(coming > 3, `they were seen coming up while the view stood (${coming} pictures)`);
+  assert.ok(inks <= 48, `in one light at a time (${inks} inks in one picture; one light has 48)`);
 }
 
 // 9. Scrubbed and hurried. (Making a layer is two transforms: never both in one picture, but for the very first.)

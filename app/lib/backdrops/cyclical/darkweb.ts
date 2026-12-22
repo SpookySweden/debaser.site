@@ -275,7 +275,7 @@ const turnX = [new Float32Array(0), new Float32Array(0)];
 const turnY = [new Float32Array(0), new Float32Array(0)];
 
 /** The far sky kept between pictures while the view rests: what each cell sees, the lit ones listed band by band (`cells`, `many` in each), and what it was last worked out for. `risen`: how far it has come up since the layer was ready (0 to 1), `tick`: the picture it last came up in. */
-type Seen = { w: number; h: number; s: number; cx: number; cy: number; palette: Palette | null; ground: number; band: number; ink: Uint32Array; cells: Int32Array; many: Int32Array; risen: number; tick: number };
+type Seen = { w: number; h: number; s: number; cx: number; cy: number; light: number; palette: Palette | null; ground: number; band: number; ink: Uint32Array; cells: Int32Array; many: Int32Array; risen: number; tick: number };
 const SEEN = new WeakMap<object, Seen>();
 /** Into how many bands the far sky is cut: at rest one is looked at afresh each picture. */
 const BANDS = 10;
@@ -293,21 +293,23 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
   if (!SIGNS.bent || rails.f < LIT.from - 0.01 || rails.f > LIT.until + LIT.out) return 0;
   const ground = groundGiven === 0 ? BLACK : groundGiven;
   let seen = SEEN.get(cycle);
-  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, palette: null, ground: -1, band: 0, ink: new Uint32Array(0), cells: new Int32Array(0), many: new Int32Array(BANDS), risen: 1, tick: NaN }));
+  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, light: 0, palette: null, ground: -1, band: 0, ink: new Uint32Array(0), cells: new Int32Array(0), many: new Int32Array(BANDS), risen: 1, tick: NaN }));
   const aim = light * farLit(rails.f);
   if (aim <= LEAST && rails.f >= LIT.from) return 0;
   const layer = layerOf(cycle, rails, aim < WAITS.under);
   if (layer === null) seen.risen = 0;
   if (layer === null || aim <= LEAST) return 0;
-  if (view.tick !== seen.tick) Object.assign(seen, { tick: view.tick, risen: Math.min(1, seen.risen + WAITS.rises) });
+  // (One step drawn twice is the same picture twice.)
+  const again = view.tick === seen.tick;
+  if (!again) Object.assign(seen, { tick: view.tick, risen: Math.min(1, seen.risen + WAITS.rises) });
   const shown = aim * seen.risen;
   if (shown <= LEAST) return 0;
-  // (As space spreads the view steps a fraction of a cell at a time: that is still at rest.)
-  const rest = Math.abs(seen.s / view.s - 1) < 0.004 && Math.hypot(seen.cx - view.cx, seen.cy - view.cy) * view.s < 0.5;
+  // (As space spreads the view steps a fraction of a cell at a time: that is still at rest. While its light comes up it isn't, or it would come up in bands.)
+  const rest = Math.abs(seen.light - shown) < 0.05 && Math.abs(seen.s / view.s - 1) < 0.004 && Math.hypot(seen.cx - view.cx, seen.cy - view.cy) * view.s < 0.5;
   const fits = rest && seen.w === w && seen.h === h && seen.palette === palette && seen.ground === ground;
   if (!rest) {
     // Moving: straight into the picture, only where it is dark.
-    Object.assign(seen, { w: 0, s: view.s, cx: view.cx, cy: view.cy });
+    Object.assign(seen, { w: 0, s: view.s, cx: view.cx, cy: view.cy, light: shown });
     return lookBent(pixels, w, h, view, layer, palette, ground, shown);
   }
   if (seen.ink.length !== w * h) Object.assign(seen, { ink: new Uint32Array(w * h), cells: new Int32Array(w * h) });
@@ -315,15 +317,15 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
   const strips = Math.ceil(h / STEP);
   const startOf = (band: number): number => Math.min(h, Math.floor((band * strips) / BANDS) * STEP);
   const only = seen.band;
-  for (let band = fits ? only : 0; band < (fits ? only + 1 : BANDS); band += 1) {
+  for (let band = fits ? only : 0; band < (fits ? only + (again ? 0 : 1) : BANDS); band += 1) {
     const [from, to] = [startOf(band), startOf(band + 1)];
     ink.fill(0, from * w, to * w);
     many[band] = 0;
     if (from === to || lookBent(ink, w, h, view, layer, palette, ground, shown, 1, from, to) === 0) continue;
     for (let i = from * w; i < to * w; i += 1) if (ink[i] !== 0) cells[from * w + many[band]++] = i;
   }
-  seen.band = fits ? (only + 1) % BANDS : 0;
-  if (seen.band === 0) Object.assign(seen, { w, h, s: view.s, cx: view.cx, cy: view.cy, palette, ground });
+  if (!fits || !again) seen.band = fits ? (only + 1) % BANDS : 0;
+  if (seen.band === 0 && !(fits && again)) Object.assign(seen, { w, h, s: view.s, cx: view.cx, cy: view.cy, light: shown, palette, ground });
   let lit = 0;
   for (let band = 0; band < BANDS; band += 1) {
     const from = startOf(band) * w;
