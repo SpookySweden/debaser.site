@@ -486,9 +486,16 @@ S.AUTO.on = false;
   // THE LONG RED GLOW re-pinned friction and horizon (RED-GLOW-2, 2026-12-22; Luke, "Yes, build it"): the galaxies redden and glow on where they
   // went grey, and HOME has its stream like any other; the dwarfs-off picture is the red glow's own now, so its two moved with it. Open, pbh, dark
   // (nothing lit yet) and pointb (nothing left) are untouched. Looked at both moments, before and after (Temp/red-glow/web.cjs).
-  const UNDWARFED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '8b0c7c78', horizon: '56eecdc4', pointb: 'f7ebe199' };
+  // ONE LIFE re-pinned friction, horizon and pointb (K1, 2026-12-22): every galaxy lights and is taken by its patch's life, the same at every
+  // DETAIL, so some are at another moment of it, and the holes at POINT B hold a few more or fewer. Open, pbh and dark (nothing lit yet) are
+  // untouched. Looked at the web at minutes 18, 26, 34 and 44, before beside after (Temp/red-glow/web.cjs): the same look, the same meters.
+  // (Friction once more, the same day: HOME's several dots live one life.)
+  const UNDWARFED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '28353fba', horizon: '127d005a', pointb: '5da6a899' };
+  const plainNow = Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(undwarfed[id].pixels)]));
+  if (JSON.stringify(plainNow) !== JSON.stringify(UNDWARFED)) console.log('dwarfs off, now:', JSON.stringify(plainNow), 'with them:', JSON.stringify(Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(shots[id].pixels)]))));
   for (const id of Object.keys(UNDWARFED)) assert.equal(fnv(undwarfed[id].pixels), UNDWARFED[id], `${id}: with the dwarfs off the picture is the red glow's own, no dwarf in it`);
-  const PINNED = { ...UNDWARFED, friction: '4bbe9970', horizon: 'cd9e4f5d' };
+  // (Friction again, the same day: a dwarf that has just lit swells up, where it was there at a stroke. With the dwarfs off it is unmoved.)
+  const PINNED = { ...UNDWARFED, friction: '460b31e', horizon: '3f53b340' };
   const drawnNow = Object.fromEntries(Object.keys(PINNED).map((id) => [id, fnv(shots[id].pixels)]));
   if (JSON.stringify(drawnNow) !== JSON.stringify(PINNED)) console.log('pinned now:', JSON.stringify(drawnNow));
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);

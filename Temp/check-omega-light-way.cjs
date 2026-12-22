@@ -324,11 +324,19 @@ if (holed < 3) throw new Error(`2: only ${holed} views had a black hole in them:
   claim(2, over.length === 0, `at every size the words are big, and off the middle, the pointer and the holes (${over.slice(0, 2).join('; ')})`);
   // An open window over the lit galaxy: it is not seen, so the line stands, and no words are behind the window.
   const state = open(18);
-  const lit = lives(state.cosmos).filter((g) => g.lit)[0].i;
-  const cam = S.camForDot(state.cosmos, lit, 48, w / 2, h / 2, newEnv());
-  state.cosmos.root.cam = { ...cam };
-  if (LW.lightWay(state.cosmos, newEnv(), CELL) !== null) throw new Error('2: that galaxy is not in view');
   const box = { x0: 130, y0: 30, x1: 350, y1: 230 };
+  // (The first that stands alone: with another lit one beside the window there would be nothing to point to.)
+  const all = lives(state.cosmos).filter((g) => g.lit);
+  const alone = all.find(({ i }) => {
+    state.cosmos.root.cam = { ...S.camForDot(state.cosmos, i, 48, w / 2, h / 2, newEnv()) };
+    return all.every((g) => {
+      if (g.i === i || !shows(state.cosmos, g.i)) return true;
+      const at = S.dotAt(state.cosmos, g.i, newEnv());
+      return at === null || at.x < 0 || at.x >= w || at.y < 0 || at.y >= h || (at.x >= box.x0 && at.x < box.x1 && at.y >= box.y0 && at.y < box.y1);
+    });
+  });
+  if (alone === undefined) throw new Error('2: no lit galaxy stands alone');
+  if (LW.lightWay(state.cosmos, newEnv(), CELL) !== null) throw new Error('2: that galaxy is not in view');
   const way = LW.lightWay(state.cosmos, newEnv({ solids: [...BARS, box] }), CELL);
   claim(3, way !== null && way.words.every((t) => !hits(box, { x0: t.x, y0: t.y, x1: t.x + MW.wordWidth(t.text) * way.size, y1: t.y + 5 * way.size })), 'a lit galaxy under an open window: the line stands, and no words are behind the window');
 }

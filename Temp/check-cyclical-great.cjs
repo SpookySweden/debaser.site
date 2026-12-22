@@ -49,10 +49,12 @@ const cosmo = load(path.join(REAL_DIR, 'cosmology.ts'), REAL_DIR);
 const sur = load(path.join(REAL_DIR, 'surroundings.ts'), REAL_DIR);
 
 // count2.cjs's countCycle (see --reference), reach 1, HIGH: [cycle, A, B, C, flyby, unfit, major, knot, thread, void].
+// (ONE LIFE, 2026-12-22: a galaxy is taken at a moment of its own, as its dot always was, no longer all those as far from a hole at once; so
+// fewer pairs fall in side by side, and some meetings no longer fit. `--reference` run on these: the second count says the same.)
 const GOLDEN = {
-  7: { A: 729, B: 26, C: 1426, flyby: 53648, unfit: 302338, major: 2110, knot: 513, thread: 1229, void: 439 },
-  54: { A: 911, B: 41, C: 1317, flyby: 57455, unfit: 396196, major: 2174, knot: 577, thread: 1236, void: 456 },
-  101: { A: 504, B: 26, C: 1459, flyby: 52586, unfit: 102861, major: 1922, knot: 411, thread: 1214, void: 364 },
+  7: { A: 597, B: 26, C: 1391, flyby: 53550, unfit: 36333, major: 1950, knot: 468, thread: 1146, void: 400 },
+  54: { A: 766, B: 40, C: 1270, flyby: 57353, unfit: 39051, major: 1988, knot: 537, thread: 1147, void: 392 },
+  101: { A: 424, B: 27, C: 1433, flyby: 52448, unfit: 30985, major: 1822, knot: 392, thread: 1148, void: 344 },
 };
 
 const tuple = (found) => {
