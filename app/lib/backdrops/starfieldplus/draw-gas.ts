@@ -211,6 +211,8 @@ const copyOf = (pixels: Uint32Array): Uint32Array => {
   return kept;
 };
 /** NIGHT SKY (`./faraway.ts`): the camera as far from a hole as the hole is drawn, for what is drawn round it. */
+/** ...and how many times farther off a cloud of NEBULAE's is drawn: by the root `nebulae.ts` CLOUD_OFF takes for the old ones. */
+const cloudOff = (off: number): number => awayBy(farNow.along, off) ** 0.42;
 const awayFrom = (hole: { x: number; y: number; z: number }, camera: Camera): Camera => {
   const by = awayBy(farNow.along, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
   return by === 1 ? camera : { ...camera, x: hole.x + (camera.x - hole.x) * by, y: hole.y + (camera.y - hole.y) * by, z: hole.z + (camera.z - hole.z) * by };
@@ -233,7 +235,7 @@ export function drawGas(f: OpenSystems) {
   glowOver.is = olden.length > 0 && !rush;
   // NEBULAE (`./nebula/live.ts`; switched off for now): clouds made and lit by the suns that are there, in place of the old coloured ones.
   const layer = SEEING.layer === 'off' ? 'natural' : SEEING.layer;
-  const made = NEBULAE.on && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still });
+  const made = NEBULAE.on && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, away: farNow.along > 0 ? cloudOff : undefined });
   const shown = made ? NO_CLOUDS : olden;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || !sunOn(state, k, count) || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
