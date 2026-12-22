@@ -1,5 +1,6 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, scaleAt, SPREAD_TO, STILL_FROM } from './cycle';
+import { drawBent, drawWeb, farLit, webShown } from './darkweb';
 import { advance, H, newState, oldHolesOf, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
@@ -28,12 +29,12 @@ import { advance, H, newState, oldHolesOf, W, type Cycle, type HolePlaces, type 
  * same for everyone and a page opened part way through the opening joins it there.
  */
 
-/** 'goo': the grey, as it was before, the way back (`sim.ts` still has its drawing). */
-export const DARK: { look: 'unseen' | 'goo' } = { look: 'unseen' };
+/** 'layer': the dark layer (`darkweb.ts`, 2026-12-22). The ways back: 'unseen', the light gathered along the threads as it was before it; 'goo': the grey before that (`sim.ts` still has its drawing). */
+export const DARK: { look: 'layer' | 'unseen' | 'goo' } = { look: 'layer' };
 
 /** The size the universe is shown at: as the cycle has it (`cycle.ts`), but that unseen the new one opens at its full size. */
 export function shownScale(f: number): number {
-  return DARK.look === 'unseen' && f < SPREAD_TO ? 1 : scaleAt(f);
+  return DARK.look !== 'goo' && f < SPREAD_TO ? 1 : scaleAt(f);
 }
 
 /** Specks on a screen of `area` cells, light against a young galaxy's, shift (cells a slope) and its most, the longest arc, sparks, the share of the voids' specks shown. */
@@ -292,7 +293,7 @@ const VAULT_SCREEN = { w: 640, h: 360 };
  * drawn there; the place is still the old hole's.)
  */
 export function matterInVault(cycle: Cycle, rails: RailState, dot: number): boolean {
-  if (DARK.look !== 'unseen' || rails.f < OPENING.gone || dot < 0 || dot >= cycle.matter.n) return false;
+  if (DARK.look === 'goo' || rails.f < OPENING.gone || dot < 0 || dot >= cycle.matter.n) return false;
   const reach = vaultRing(1) / Math.max(VAULT_SCREEN.w / W, VAULT_SCREEN.h / H);
   const [x, y] = [rails.matterX[dot], rails.matterY[dot]];
   for (const v of vaultsOf(cycle)) {
@@ -428,7 +429,12 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
     if (x > -80 && x < w + 80 && y > -80 && y < h + 80) seen.push({ x, y, e, v, line: view.z >= GLIMPSE.from ? linedUp(offLine(v, x, y, w, h)) : 0 });
   }
   DREW.vaults = seen.length;
-  if (light > LEAST) {
+  if (DARK.look === 'layer') {
+    const shown = webShown(rails.f);
+    const bent = light * farLit(rails.f);
+    if (bent > LEAST) DREW.specks = drawBent(pixels, w, h, view, cycle, rails, palette, ground, bent);
+    if (shown > 0) drawWeb(pixels, w, h, view, cycle, rails, palette, ground, shown);
+  } else if (light > LEAST) {
     drawFar(own.far, pixels, w, h, view, field, rails.f, inks, light);
     drawThreads(own.threads, pixels, w, h, view, field, rails.f, inks, light);
   }
