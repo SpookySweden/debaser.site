@@ -193,6 +193,7 @@ import SongCoverCard from './SongCoverCard';
 import SpeechAudioKey from './SpeechAudioKey';
 import { noteHistory } from '../lib/recommender/history';
 import { notePlayEnded } from '../lib/history/plays';
+import { noteLinkFinished } from '../lib/watch-later/finished';
 import { useCompanionScene } from '../lib/companion/use-companion-scene';
 import { explain, NOTE } from '../lib/ui/explain';
 
@@ -906,6 +907,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const fileEnded = useEffectEvent(() => {
     // HISTORY: this row was played to its end (UP NEXT and the feed learn from that).
     if (entry !== undefined) notePlayEnded(entry.id);
+    // WATCH LATER: a saved video played to its end moves to DONE (nothing happens for one that is not on the list).
+    if (entry?.link) noteLinkFinished(entry.link.url);
     moveOn(false);
   });
 

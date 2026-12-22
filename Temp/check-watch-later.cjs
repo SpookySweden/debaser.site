@@ -309,6 +309,102 @@ const kept = (item) => {
     }
   });
 
+  const DAY = 86_400_000;
+  await step('DONE (2026-12-22): nine tenths or the end moves a line to DONE, kept 30 days; the first date stays; a save puts it back on the list', () => {
+    assert.equal(later.isWatched(89, 100), false);
+    assert.equal(later.isWatched(90, 100), true, 'nine tenths');
+    assert.equal(later.isWatched(100, 100), true);
+    assert.equal(later.isWatched(5, Number.NaN), false, 'a player that never says how long it is cannot say it finished');
+    assert.equal(later.isWatched(5, 0), false);
+    const address = YT('dQw4w9WgXcQ');
+    const rows = later.savedInto([], kept(video()), []).rows;
+    assert.equal(later.thingsOf(rows, NOW)[0].doneAt, null, 'a new line is still to watch');
+    const done = later.doneIn(rows, address, NOW);
+    const things = later.thingsOf(done, NOW);
+    assert.deepEqual([later.toWatch(things).length, later.watched(things).length], [0, 1], 'moved to DONE');
+    assert.equal(later.thingsOf(later.doneIn(done, address, NOW + 5), NOW)[0].doneAt, NOW, 'the first time it was watched is the date');
+    assert.equal(later.thingsOf(later.notDoneIn(done, address), NOW)[0].doneAt, null, 'NOT DONE puts it back');
+    assert.equal(later.thingsOf(done, NOW + 29 * DAY).length, 1, 'kept for 30 days');
+    assert.equal(later.thingsOf(done, NOW + 30 * DAY + 1000).length, 0, 'and gone after');
+    assert.equal(later.DONE_KEPT_DAYS, 30);
+    assert.match(read('supabase/migrations/20261217161318_history_import.sql'), /done_at < now\(\) - interval '30 days'/, "the database's nightly job takes a DONE line out after the same 30 days");
+    const again = later.savedInto(done, kept(video()), []);
+    assert.equal(later.thingsOf(again.rows, NOW)[0].doneAt, null, 'saving it again brings it back to watch');
+    assert.deepEqual(later.thingsOf(later.doneIn(later.takenFrom(rows, address), address, NOW), NOW), [], 'a line taken out is never DONE');
+    const old = later.watched([{ ...kept(video()), doneAt: 5 }, { ...kept(video({ id: 'youtube:bbbbbbbbbbb', externalId: 'bbbbbbbbbbb', url: 'https://youtu.be/bbbbbbbbbbb' })), doneAt: 9 }]);
+    assert.deepEqual(old.map((thing) => thing.doneAt), [9, 5], 'the one finished last is first');
+  });
+
+  await step('DONE on the mock and on the account: only the first finish writes, only to the person\'s own line, never a delete; the list reads done_at', async () => {
+    const box = new Map();
+    global.window = { localStorage: { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => void box.set(k, String(v)), removeItem: (k) => void box.delete(k) } };
+    const mock = load('mock', null).later;
+    const thing = kept(video());
+    await mock.save('me', thing);
+    await mock.done('me', thing.address, NOW);
+    assert.equal((await mock.list('me'))[0].doneAt, NOW);
+    await mock.done('me', thing.address, NOW + 99);
+    assert.equal((await mock.list('me'))[0].doneAt, NOW, 'the first date stays');
+    await mock.notDone('me', thing.address);
+    assert.equal((await mock.list('me'))[0].doneAt, null);
+    delete global.window;
+
+    const asked = [];
+    let table = [];
+    const client = {
+      auth: { getSession: async () => ({ data: { session: { user: { id: 'me' } } } }) },
+      from(name) {
+        const ask = { name, filters: [] };
+        asked.push(ask);
+        const query = {
+          select: (columns) => ((ask.verb ??= 'select'), (ask.columns = columns), query),
+          update: (row) => ((ask.verb = 'update'), (ask.row = row), query),
+          eq: (column, value) => (ask.filters.push([column, value]), query),
+          is: (column, value) => (ask.filters.push([column, value]), query),
+          order: () => query,
+          range: (from, to) => ((ask.range = [from, to]), query),
+          then: (done, fail) => Promise.resolve({ data: ask.range ? table.slice(ask.range[0], ask.range[1] + 1) : [], error: null }).then(done, fail),
+        };
+        return query;
+      },
+    };
+    const account = load('supabase', client).later;
+    await account.done('me', thing.address, NOW);
+    await account.notDone('me', thing.address);
+    assert.deepEqual(asked.map((ask) => [ask.name, ask.verb, Object.keys(ask.row)]), [['watch_later', 'update', ['done_at']], ['watch_later', 'update', ['done_at']]], 'one update each, and nothing but done_at');
+    assert.equal(asked[0].row.done_at, new Date(NOW).toISOString());
+    assert.equal(asked[1].row.done_at, null);
+    assert.deepEqual(asked[0].filters, [['person', 'me'], ['address', thing.address], ['removed_at', null], ['done_at', null]], 'only the own line, only a line on the list, only the first finish');
+    assert.deepEqual(asked[1].filters, [['person', 'me'], ['address', thing.address], ['removed_at', null]]);
+    const columns = read('supabase/migrations/20261217161318_history_import.sql').match(/create table if not exists public\.watch_later \(([\s\S]*?)primary key/)[1];
+    assert.match(columns, /^\s*done_at timestamptz/m, 'done_at is a column of watch_later');
+    assert.match(read('supabase/migrations/20261217161318_history_import.sql'), /create policy "own watch later" on public\.watch_later for all to authenticated\s+using \(person = auth\.uid\(\)\) with check \(person = auth\.uid\(\)\)/, 'the owner may update every column, done_at too: no database change is needed');
+    table = [{ address: thing.address, source: 'youtube', kind: 'video', title: 'T', maker: '', picture: null, length_seconds: null, added_at: new Date(NOW).toISOString(), done_at: new Date(NOW + 1000).toISOString(), gone_at: null }];
+    asked.length = 0;
+    const listed = await account.list('me');
+    assert.equal(listed[0].doneAt, NOW + 1000);
+    assert.match(asked[0].columns, /done_at/);
+  });
+
+  await step('PLAY ALL and QUEUE ALL: the list in its order, the watched left out, what a room cannot play counted', () => {
+    const play = require(path.join(out, 'watch-later/play-all.js'));
+    const a = kept(video());
+    const b = { ...kept(video({ id: 'youtube:bbbbbbbbbbb', externalId: 'bbbbbbbbbbb', url: 'https://youtu.be/bbbbbbbbbbb', title: 'B' })), addedAt: NOW - 10 };
+    const c = { ...kept(video({ id: 'youtube:ccccccccccc', externalId: 'ccccccccccc', url: 'https://youtu.be/ccccccccccc', title: 'C' })), addedAt: NOW - 20, doneAt: NOW };
+    const page = { ...a, address: 'https://example.com/article', source: 'blog', kind: 'article', addedAt: NOW - 30 };
+    const gone = { ...a, address: YT('ggggggggggg'), gone: true, addedAt: NOW - 40 };
+    const got = play.playables([a, b, c, page, gone], () => null);
+    assert.deepEqual(got.playable.map((one) => one.title), ['A Video', 'B'].map((name) => name), 'newest first; the DONE one is not played again');
+    assert.equal(got.left, 2, 'a page and a gone video are counted, not queued');
+    assert.equal(play.playables([a, b], () => 'LIVE ROOM ONLY').playable.length, 0, 'a link its own room cannot play is left out');
+    assert.match(play.allSaid('queued', 2, 2, null), /^2 VIDEOS ADDED TO YOUR QUEUE · 2 NOT PLAYABLE/);
+    assert.equal(play.allSaid('queued', 0, 0, 'YOUR ROOM IS LIVE'), 'YOUR ROOM IS LIVE');
+    const actions = read('app/lib/watch-later/play-all-actions.ts');
+    assert.match(actions, /await refuseIfOwnRoomIsShared\(\);[\s\S]*addToMyQueue\(\{ title, link \}, userId, \{ ownOnly: true, checked: true \}\)/, 'QUEUE ALL: your own queue only, asked once whether your room is open to others');
+    assert.match(actions, /playAll[\s\S]*await refuseIfOwnRoomIsShared\(\);[\s\S]*playInMainRoom/, 'PLAY ALL: refused while your room is open to others');
+    assert.doesNotMatch(actions, /addToQueue|readRoom|ownOnly: false/, 'it never adds to a shared room by any other call');
+  });
+
   await step('the wiring: the key on every MEDIA card, the list on MEDIA and in its window, /privacy says what is true', () => {
     for (const file of ['app/components/media-card/card-sections.tsx', 'app/components/media-card/DenseLine.tsx', 'app/components/MediaGridCard.tsx']) assert.match(read(file), /<WatchLaterKey item=\{item\} link=\{link\} picture=\{/, file);
     const page = read('app/components/WebStream.tsx');

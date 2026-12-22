@@ -21,7 +21,7 @@ import { SendToBarKey } from '../BarDrop';
 import { TwitchSignInNote } from '../TwitchSignInNote';
 import WebDownloadKey from '../WebDownloadKey';
 import { WebDiscussKey } from '../WebBridgeKeys';
-import WatchLaterKey, { OnWatchLater, TakeOutKey } from '../WatchLaterKey';
+import WatchLaterKey, { CardTakeOutKey, OnWatchLater } from '../WatchLaterKey';
 import { LetterPlaylistKey } from '../WebRowKeys';
 import { cardNames } from '../../lib/web/card-words';
 import { startingEmbed } from '../../lib/web/row-addresses';
@@ -73,7 +73,7 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
               18+ · SIGN IN
             </span>
           ) : null}
-          {takeOut !== null ? <TakeOutKey title={item.title} onPress={() => takeOut(item)} className="absolute left-1 top-1" /> : null}
+          {takeOut !== null ? <CardTakeOutKey item={item} className="absolute left-1 top-1" /> : null}
           {/* + QUEUE on the picture's top right while the pointer or the keyboard is on the card (Luke, 2026-12-17: "i actually do want the
               ability to queue when hovering on the video"). One press queues and says so; it never plays. Where there is no pointer to
               hover with, the dots hold it. Always there in the page, so nothing moves when it shows (`[data-queue-hover]` in globals.css). */}

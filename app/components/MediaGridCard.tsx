@@ -38,7 +38,7 @@ import MediaThumb from './media-card/MediaThumb';
 import { useBarDrag } from './BarDrop';
 import { useQueueHalf } from './QueueHalf';
 import { useBarPlay } from './useBarPlay';
-import WatchLaterKey, { OnWatchLater, TakeOutKey } from './WatchLaterKey';
+import WatchLaterKey, { CardTakeOutKey, OnWatchLater } from './WatchLaterKey';
 import { canWatch } from './WebBridgeKeys';
 import WebDownloadKey from './WebDownloadKey';
 
@@ -316,7 +316,7 @@ export default function MediaGridCard({
           {preview !== null && preview.kind !== 'none' ? <HoverPreview preview={preview} platform={item.platform} title={item.title} /> : null}
           <button type="button" tabIndex={-1} aria-hidden="true" onClick={press} className="absolute inset-0 block h-full w-full cursor-pointer" data-media-card-press {...explain(pressWhat)} />
           <span className="pointer-events-none absolute left-1 right-1 top-1 flex flex-wrap gap-1">
-            {takeOut !== null ? <TakeOutKey title={item.title} onPress={() => takeOut(item)} className="pointer-events-auto" /> : null}
+            {takeOut !== null ? <CardTakeOutKey item={item} className="pointer-events-auto" /> : null}
             {queueHalf !== null && !readable ? (
               <button
                 type="button"
