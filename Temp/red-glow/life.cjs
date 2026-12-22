@@ -13,6 +13,7 @@ const { S, C, D, R, P, palette, ground } = K;
 const { OMEGA_DEFAULT } = require(path.join(K.OUT, 'cyclical', 'looks.js'));
 const values = { ...OMEGA_DEFAULT, minutes: 10, detail: 'high', cell: 4, pointer: 'ignore', twinkle: 0, moments: 0 };
 // 'whole' alone (`in` with ONLY=whole) is drawn on a taller canvas and cut to his 323 rows round the galaxy: the camera holds a sun, not the heart.
+if (process.env.LAYER) values.layer = process.env.LAYER;
 const only = process.env.ONLY || '';
 const SHOWN = 323;
 const WIDE = 600;

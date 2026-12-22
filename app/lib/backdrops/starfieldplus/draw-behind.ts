@@ -246,8 +246,9 @@ const skyAsked = { of: null as Sky | null, times: 0 };
  * suns, so as it ages each place is left with its cooler ones: `cool`, how much cooler its light is at age 1; `fade`, how much of it
  * the hottest place has lost. `heat`: in COLOURS MIX its body goes from every colour to its suns' own between these two ages (the
  * second is where the phase layer turns to SKY, `phase-layer.ts` 0.6 of `RED_AGE`), so it never changes colour at a stroke while you are in it.
+ * `seen`: in a way of seeing (`grainInk`, which goes by true heat) an old place's light is that of small red suns, under 4,000 kelvin.
  */
-const ARMS = { cool: 0.5, fade: 0.55, heat: [0.21, 0.51] } as const;
+const ARMS = { cool: 0.5, fade: 0.55, heat: [0.21, 0.51], seen: 0.1 } as const;
 /** What lies behind every system. */
 export function drawBehind(f: OpenFrame) {
   const {
@@ -340,7 +341,7 @@ export function drawBehind(f: OpenFrame) {
     else for (let n = 0; n < 256; n += 1) {
       const heat = n / 256;
       const seen = looking();
-      const ink = seen !== null ? grainInk(seen, palette, old === 0 ? heat : heat * cool * (1 - ARMS.cool * old), wave) : mix(mix(band(heat, grainHue(heat)), white, grainWhite(heat) * (1 - old)), band(heat, farHue(heat)), wave);
+      const ink = seen !== null ? grainInk(seen, palette, heat * cool * (1 - old) - ARMS.seen * old, wave) : mix(mix(band(heat, grainHue(heat)), white, grainWhite(heat) * (1 - old)), band(heat, farHue(heat)), wave);
       grainInks[n] = old === 0 ? ink : mix(ink, farGround, ARMS.fade * old * heat);
     }
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || (k >= suns && state.sb.pins[k] !== 1) || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);

@@ -15,6 +15,7 @@ const N = Number(cycleN);
 let seed = 7;
 const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 const env = { w, h, pointer: null, solids: [], random, ground, still: false };
+if (process.env.LAYER) values.layer = process.env.LAYER;
 let now = C.CYCLE_EPOCH + (N + Number(from) / 60) * 600_000;
 S.CYCLICAL_CLOCK.now = () => now;
 const minute = () => (((now - C.CYCLE_EPOCH) / 600_000) - N) * 60;

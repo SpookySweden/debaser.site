@@ -11,6 +11,7 @@ const K = load(which === 'old' ? path.join(__dirname, 'old') : ROOT, which);
 const { S, C, palette, ground } = K;
 const { OMEGA_DEFAULT } = (() => { const m = path.join(K.OUT, 'cyclical', 'looks.js'); try { return require(m); } catch { return { OMEGA_DEFAULT: {} }; } })();
 const values = { ...OMEGA_DEFAULT, minutes: 10, detail: 'high', cell: 4, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'ignore' };
+if (process.env.LAYER) values.layer = process.env.LAYER;
 const [w, h] = [600, 323];
 const N = Number(cycleN);
 let seed = 7;
