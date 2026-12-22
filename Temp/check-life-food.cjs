@@ -32,7 +32,7 @@ const { spawn } = require('node:child_process');
 const BUILT = path.join(__dirname, 'life-food-out');
 const FARM = 'core/sim/Farming.js';
 /** Village 6's first 115 days (two harvests), event by event. */
-const PINNED = 'unpinned';
+const PINNED = 'bc1239e9f65ce579';
 
 /** name: [compiled file, from, to] */
 const PLANTS = {
@@ -56,15 +56,18 @@ const PLANTS = {
   'harvest-teaches-nothing': [FARM, 'mine.hope += (gave - mine.hope) * (table', 'mine.hope += 0 * (gave - mine.hope) * (table'],
   'talk-is-nothing': [FARM, '* this.data.mind.talk *', '* 0 *'],
   'eats-the-seed-first': [FARM, 'return heart < 0.5 - 0.4 * this.trust(npc);', 'return true;'],
-  'children-empty-it': [FARM, "[npc, ...best.keepers.filter((k) => (0, ages_1.can)(k, 'care'))]", '[npc]'],
-  'spared-by-nobody': [FARM, '> this.daysLeft(best) && this.hooks.wild(npc)', '> this.daysLeft(best) && false'],
+  'children-empty-it': [FARM, "[npc, ...s.keepers.filter((k) => (0, ages_1.can)(k, 'care'))]", '[npc]'],
+  'spared-by-nobody': [FARM, '> this.daysLeft(s) && !!this.hooks.wild(npc)', '> this.daysLeft(s) && false'],
   'dries-for-free': [FARM, '(worth * this.data.drying.keeps)', '(worth * 2)'],
   'no-dread-no-fear': [FARM, 'if (m.dread > 0 &&', 'if ('],
+  'too-lazy-to-walk': ['village.js', '?? this.farming.spares(npc)', '?? null'],
   'never-touches-seed': [FARM, 'return heart < 0.5 - 0.4 * this.trust(npc);', 'return false;'],
   'locked-store': ['village.js', 'stash: () => this.farming.larder(npc)', 'stash: () => null'],
   'nobody-robs': [FARM, 'if (s.grain + s.seed < 1 || this.mayEat(npc, s) ||', 'if (true ||'],
   'lets-anybody-in': [FARM, 'const way = much >= j.yesFrom ? 1 : -1;', 'const way = 1;'],
   'lets-nobody-in': [FARM, 'const way = much >= j.yesFrom ? 1 : -1;', 'const way = -1;'],
+  'robs-crumbs': [FARM, 'return Math.floor(s.dried) + Math.floor(s.grain) + Math.floor(s.seed);', 'return s.dried + s.grain + s.seed;'],
+  'next-week-again': [FARM, ': Infinity;\n        for', ': 40;\n        for'],
   'no-heirs': [FARM, 's.keepers = heirs.filter(', 's.keepers = [].filter('],
   'store-feeds-nobody': ['core/sim/Crowding.js', 'const fed = (kept + growsBack', 'const fed = (growsBack'],
   'made-up-harvest': ['tell.js', "${n('got')} measures for", "${n('got') + 1} measures for"],
@@ -207,6 +210,15 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
   assert.ok(at(8, 100) && !at(8, 240) && !at(8, 20), 'in a cool land April is for sowing, not the end of August nor January');
   assert.ok(!days.slice(0, 365).some((d) => at(-4, d)), 'and where the summer is too short nobody who knows would sow');
   assert.ok(at(28, 20) && at(28, 200), 'in a hot one any month will do');
+  // How far off the next grain is, as they reckon it: what stands, else what could be sown next.
+  const { village: v9, farm: f9, land: l9 } = live(9);
+  const store = f9.stores[0];
+  const reckon = (doy) => { f9.hooks.dayOfYear = () => doy; return f9.toHarvest(store); };
+  assert.ok(reckon(90) > 90 && reckon(90) < 200, `in spring, the summer (${reckon(90)})`);
+  assert.ok(reckon(220) > 280, `once it's in, next year's (${reckon(220)})`);
+  Object.assign(l9.strips[0], { state: 'sown', by: store, grown: DATA.strip.ripeAfter - 40 });
+  assert.ok(reckon(190) < 8, 'and what stands nearly ripe, days');
+  assert.ok(v9);
   console.log('weather: the seed decides it, in any order; those who know the place know when to sow');
 }
 
@@ -340,6 +352,7 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
   Object.assign(farm.mind(child), { dread: 0 });
   farm.mind(a).dread = 0.9;
   assert.ok(!farm.larder(a, 0.6) && !farm.larder(child, 0.6), 'with bushes bearing, one who dreads the winter leaves it be, and so do the children');
+  assert.ok(village.needs.get(a).eater.findFood() === village.foodSpots[0], 'it walks further instead');
   farm.mind(a).dread = 0;
   assert.ok(farm.larder(a, 0.6) && farm.larder(child, 0.6), 'one who dreads nothing eats');
   farm.hooks.wild = wild;
@@ -396,6 +409,10 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
     village.step(1);
   }
   assert.ok(robbed() && farm.book.robbed > 0, 'the desperate rob it');
+  // Crumbs tempt nobody.
+  Object.assign(s, { grain: 0.9, seed: 0.9, dried: 0.9 });
+  assert.ok(farm.storeToRob(outsider, 320) === null, 'nobody robs a store of crumbs');
+  s.grain = 100;
   // It passes to whoever was closest to the last who kept it; with nobody, it's whoever finds it.
   const heir = village.everyone.find((n) => n !== a && n !== outsider && n.years >= 18);
   s.keepers = [a]; // (whoever was let in meanwhile)
@@ -519,7 +536,7 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
     two.village.step(940);
     if (d % 5) continue;
     const { book, stores } = one.farm;
-    const there = stores.reduce((a, s) => a + one.farm.holds(s), 0);
+    const there = stores.reduce((a, s) => a + s.dried + s.grain + s.seed, 0);
     near(book.brought + book.reaped + book.gleaned + book.dried - book.eaten - book.sown - book.spoilt - book.robbed, there, `on day ${d + 1}, every measure is accounted for`, 1e-6);
   }
   assert.ok(one.farm.book.sown > 0 && one.farm.book.reaped > 0 && one.farm.book.eaten > 0, 'it sowed, reaped and ate');

@@ -135,7 +135,7 @@ export interface FarmingHooks {
   items: Map<string, ItemDef>;
   values(npc: Npc): Values;
   hungry(npc: Npc): boolean;
-  wild(npc: Npc): Spot | null; // the nearest wild food in reach of its home that it could get to first
+  wild(npc: Npc): Spot | null; // the nearest wild food within a walk of its home that it could get to first
   pick(npc: Npc, spot: Spot): number; // it picks it: heart pixels (0 = somebody was there first)
   eatsADay(npc: Npc): number; // heart pixels
   burn(npc: Npc, hours: number): void; // work makes hungry
@@ -283,9 +283,9 @@ export class Farming implements LandBrain {
     return best;
   }
 
-  /** Everything in it, in measures: fruit, grain and seed. */
+  /** What could be taken out of it, in whole measures: fruit, grain and seed. (Crumbs feed nobody and tempt nobody.) */
   holds(s: Store): number {
-    return s.dried + s.grain + s.seed;
+    return Math.floor(s.dried) + Math.floor(s.grain) + Math.floor(s.seed);
   }
 
   private far(npc: Npc, at: { x: number; y: number }): number {
@@ -304,17 +304,33 @@ export class Farming implements LandBrain {
 
   /** Where it would go for food out of a store now, for itself (or for a child: `heart` is the child's). */
   larder(npc: Npc, heart?: number): Store | null {
+    const s = this.stocked(npc, heart);
+    return s && this.leaves(npc, s) ? null : s;
+  }
+
+  /** The wild food it goes to, further off than usual, sooner than open a store it could eat from (null = it isn't sparing one). */
+  spares(npc: Npc): Spot | null {
+    const s = this.stocked(npc);
+    return s && this.leaves(npc, s) ? this.hooks.wild(npc) : null;
+  }
+
+  // It leaves the store be while any bush within a walk bears, unless there's more in it than it dreads needing. (A child goes
+  // by the grown-ups who keep it: it has no winters of its own to dread.)
+  private leaves(npc: Npc, s: Store): boolean {
+    if (!s.keepers.length) return false;
+    const says = can(npc, 'care') ? [npc] : [npc, ...s.keepers.filter((k) => can(k, 'care'))];
+    return Math.max(...says.map((n) => this.dreads(n))) > this.daysLeft(s) && !!this.hooks.wild(npc);
+  }
+
+  // The nearest store with something in it that it may eat, and would (the seed: touchesSeed).
+  private stocked(npc: Npc, heart?: number): Store | null {
     let best: Store | null = null;
     for (const s of this.stores) {
       if (!this.mayEat(npc, s) || !this.near(npc, s)) continue;
       if (s.dried < 1 && s.grain < 1 && !(s.seed >= 1 && this.touchesSeed(npc, heart))) continue;
       if (!best || this.far(npc, s) < this.far(npc, best)) best = s;
     }
-    if (!best || !best.keepers.length) return best;
-    // It leaves the store be while bushes bear, unless there's more than it dreads needing.
-    // (A child goes by the grown-ups who keep it: it has no winters of its own to dread.)
-    const says = can(npc, 'care') ? [npc] : [npc, ...best.keepers.filter((k) => can(k, 'care'))];
-    return Math.max(...says.map((n) => this.dreads(n))) > this.daysLeft(best) && this.hooks.wild(npc) ? null : best;
+    return best;
   }
 
   /** It takes one out to eat, and what its hands hold for the way. Null = none. */
@@ -400,18 +416,18 @@ export class Farming implements LandBrain {
     return eat > 0 ? (s.grain + s.dried) / eat : Infinity;
   }
 
-  /** Days until the next grain could be in: what stands in the ground by its warmth still to come, else the coming summer's. */
+  /** Days until the next grain could be in, by the weather there usually is: what stands in the ground, else what could be sown next. */
   toHarvest(s: Store): number {
     const land = this.landOf(s);
     if (!land) return 365;
     const standing = land.strips.filter((p) => p.by === s && (p.state === 'sown' || p.state === 'ripe'));
     const from = this.hooks.dayOfYear();
-    if (!standing.length) return ((243 - from + 365) % 365) + 1; // (the end of August)
-    const need = this.data.strip.ripeAfter - Math.max(...standing.map((p) => p.grown));
-    let sum = 0;
+    const ripe = this.data.strip.ripeAfter;
+    let need = standing.length ? ripe - Math.max(...standing.map((p) => p.grown)) : Infinity;
     for (let d = 0; d < 365; d++) {
-      if (sum >= need) return d + 1;
-      sum += this.growsAt(land.sky.usual((from + d) % 365));
+      if (need === Infinity && this.wouldRipen(land, (from + d) % 365)) need = ripe;
+      if (need <= 0) return d + 1;
+      need -= this.growsAt(land.sky.usual((from + d) % 365));
     }
     return 365;
   }
@@ -527,7 +543,7 @@ export class Farming implements LandBrain {
     }
     // An empty store nobody keeps is no store.
     for (const s of this.stores.filter((s) => !s.keepers.length && this.holds(s) < 1)) {
-      this.book.spoilt += this.holds(s);
+      this.book.spoilt += s.dried + s.grain + s.seed; // (the crumbs)
       this.stores.splice(this.stores.indexOf(s), 1);
       this.abandon(s);
     }

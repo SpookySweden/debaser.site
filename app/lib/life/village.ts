@@ -186,7 +186,7 @@ export class Village implements Stage {
       items: this.items,
       values: (npc) => this.social.valuesOf(npc),
       hungry: (npc) => this.needs.get(npc)?.hungry ?? false,
-      wild: (npc) => this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: survival.hunger.npcSearchRadius }, (s) => !this.takenFirst(npc, s)),
+      wild: (npc) => this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: VILLAGE.tiles * plan.tile }, (s) => !this.takenFirst(npc, s)),
       pick: (npc, spot) => {
         if (!this.harvest(spot)) return 0;
         this.skills.did(npc, 'FORAGING', spot.texture);
@@ -228,7 +228,7 @@ export class Village implements Stage {
       trust: () => 'neutral',
       playerName: '',
       roomIn: () => false,
-      stashFor: (npc) => !!this.farming.larder(npc),
+      stashFor: (npc) => !!this.farming.larder(npc) || !!this.farming.spares(npc),
       mayUseStash: (npc) => !!npc && !!this.farming.storeOf(npc),
       kept: (at) => this.farming.kept(at),
       hope: (npc) => this.hardTimes.hope(npc),
@@ -585,7 +585,7 @@ export class Village implements Stage {
       },
       eatBelow,
       walkTo: (x, y) => npc.walkTo(x, y),
-      findFood: near(npcSearchRadius),
+      findFood: () => near(npcSearchRadius)() ?? this.farming.spares(npc),
       findFar: near(hard.choices.search.radius),
       explore: () => null,
       standSpot: (spot) => ({ x: spot.x + (npc.x < spot.x ? -reach : reach), y: spot.y }),
