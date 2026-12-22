@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":25,"keep":"","name":"checks 1 of 1","command":"npm run -s checks -- --jobs 3 --names check-omega-rolls.cjs,check-structure.cjs"}]
