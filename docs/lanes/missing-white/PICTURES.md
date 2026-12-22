@@ -61,3 +61,7 @@ was and stays clearly darker. From orbit it has 0.82 or more. It eases from one 
 - Not touched, for the coordinator to know: SALT flats close up are as light as snow was (about 0.9).
 - The two heaviest views to time: a clear day over snow at 1.02 radii (the cell-by-cell ground at its widest), and the way down from 1.8 to 1.05 radii over a
   temperate world, where the snow's colours are worked out anew each frame (eighteen colours, nothing per cell).
+
+Proof of soft snow: on GitHub types, lint, tokens, build and 136 checks green (run 51130515439); check-starfieldplus-omega and check-cyclical-true-colour green on this
+machine, on `main` and here (both are on the stay-home list as red on `main`). Reviewed by two helpers: 0 must-fix left. NOT proved: speed (check-cyclical-dive,
+check-omega-rolls, check-starfieldplus-grand stay home), the live site, phones.
