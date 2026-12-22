@@ -1,4 +1,4 @@
-import { dye, mix, pixel, type Engine, type EngineEnv, type Palette } from '../engine';
+import { dye, mix, pixel, type Box, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { seeThrough } from '../seeing/looking';
 import { photographer } from '../starfieldplus/photo';
@@ -22,6 +22,7 @@ import { camForDot, cyclicalEngine, dotZoom, follow, HOME_CAM, newRoot, panesSho
  * - FITTED: the web's own furthest zoom FILLS the screen, so what doesn't fit is off its edges (a fourteenth of the width on a
  *   1.86 to 1 screen). Here the universe is drawn into the biggest box of its own shape (`fitBox`), every bit of it, and the
  *   strips left over show the map going round (it is periodic) in a dimmer light, a dotted line at the edge.
+ *   The page's own bars along the top and foot cover the sky, so the chart keeps clear of them.
  * - BACK: the web is looked at through a camera of its own (`Root`), and a galaxy you were in is left as it stands, so going
  *   back is putting back what was never touched: the same place, the same zoom, the same thing picked.
  * - IT STAYS: the chart never moves by itself, however the universe spreads. A drag or an arrow slides it. ESC goes back as S
@@ -66,19 +67,31 @@ export const surveying = (state: OmegaState): boolean => {
   return mode === 'on' || mode === 'out';
 };
 
-/** The biggest box of the universe's own shape on a grid `w` by `h`, in its middle. */
-export function fitBox(w: number, h: number): { x0: number; y0: number; bw: number; bh: number } {
+/** The biggest box of the universe's own shape on a grid `w` by `h`, in the middle of what the bars right across it (`solids`) leave of its height. */
+export function fitBox(w: number, height: number, solids: readonly Box[] = []): { x0: number; y0: number; bw: number; bh: number } {
+  let [top, foot] = [0, height];
+  for (const each of solids) {
+    if (each.x0 > 0 || each.x1 < w) continue;
+    if (each.y0 <= 0 && each.y1 < height / 4) top = Math.max(top, each.y1);
+    else if (each.y1 >= height && each.y0 > (height * 3) / 4) foot = Math.min(foot, each.y0);
+  }
+  const h = foot - top;
   const tall = w / W <= h / H;
   const bw = tall ? w : Math.max(1, Math.min(w, Math.round((h * W) / H)));
   const bh = tall ? Math.max(1, Math.min(h, Math.round((w * H) / W))) : h;
-  return { x0: Math.floor((w - bw) / 2), y0: Math.floor((h - bh) / 2), bw, bh };
+  return { x0: Math.floor((w - bw) / 2), y0: top + Math.floor((h - bh) / 2), bw, bh };
 }
 
+const boxOf = (env: EngineEnv): ReturnType<typeof fitBox> => fitBox(env.w, env.h, env.solids);
+
 /** How much smaller the fitted universe is than one that fills the screen. */
-const fitShare = (w: number, h: number): number => Math.min(w / W, h / H) / Math.max(w / W, h / H);
+function fitShare(env: EngineEnv): number {
+  const { bw, bh } = boxOf(env);
+  return Math.min(1, Math.max(bw / W, bh / H) / Math.max(env.w / W, env.h / H));
+}
 
 /** While the universe shrinks (`shownScale` under 1, tiled): the zoom that keeps it fitted until it has shrunk that far by itself, then 1, as ever. */
-export const shrinkZoom = (w: number, h: number, scale: number): number => Math.min(1, fitShare(w, h) / scale);
+export const shrinkZoom = (share: number, scale: number): number => Math.min(1, share / scale);
 
 /** How strongly the chart's edge shows (its strips dimmed, its line): not in the flight out of the open moment, nor in the crunch. */
 export function edgeAt(f: number, share: number): number {
@@ -96,7 +109,7 @@ const MIDDLE: Cam = { ...HOME_CAM, x: HOME_CAM.x + 1e-9 };
 
 /** The same moment through the box: its size, and the pointer in its cells (past its edges is the map going round). */
 function boxEnv(env: EngineEnv): EngineEnv {
-  const { x0, y0, bw, bh } = fitBox(env.w, env.h);
+  const { x0, y0, bw, bh } = boxOf(env);
   const moved = <P extends { x: number; y: number }>(p: P): P => ({ ...p, x: p.x - x0, y: p.y - y0 });
   return { ...env, w: bw, h: bh, pointer: env.pointer === null ? null : moved(env.pointer), trail: env.trail?.map(moved), solids: [] };
 }
@@ -118,7 +131,7 @@ function nearEnd(state: OmegaState, left: Root, picked: Followed | null, env: En
 
 /** The steps the way takes: longer the farther in it starts. */
 function stepsFor(state: OmegaState, from: Cam, env: EngineEnv): number {
-  const doublings = Math.log2(Math.max(1, from.z * spreadNow(state.cosmos)) / fitShare(env.w, env.h));
+  const doublings = Math.log2(Math.max(1, from.z * spreadNow(state.cosmos)) / fitShare(env));
   return Math.round(Math.min(SURVEY.most, SURVEY.least + SURVEY.each * doublings));
 }
 
@@ -203,7 +216,7 @@ function goThere(state: OmegaState, survey: Survey, values: Values, env: EngineE
     carry(survey.left, own);
     cosmos.root = own;
   }
-  const { x0, y0 } = fitBox(env.w, env.h);
+  const { x0, y0 } = boxOf(env);
   const go = goOf(own);
   go.px += x0;
   go.py += y0;
@@ -219,7 +232,7 @@ function goThere(state: OmegaState, survey: Survey, values: Values, env: EngineE
 /** How large the universe is drawn on the way, against one that fills the screen, and the camera for it. */
 function wayAt(survey: Survey, cosmos: CyclicalState, env: EngineEnv): { size: number; cam: Cam } {
   const k = spreadNow(cosmos);
-  const share = fitShare(env.w, env.h);
+  const share = fitShare(env);
   const e = ease(survey.at / survey.steps);
   const out = survey.mode === 'back' ? 1 - e : e;
   const near = Math.max(1, survey.from.z * k);
@@ -294,15 +307,17 @@ let chart: Uint32Array = new Uint32Array(0);
 function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { cosmos } = state;
   const { w, h } = env;
-  const { x0, y0, bw, bh } = fitBox(w, h);
+  const { x0, y0, bw, bh } = boxOf(env);
   const f = cosmos.rails.f;
   const scale = shownScale(f);
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
-  const edge = edgeAt(f, fitShare(w, h));
+  const edge = edgeAt(f, fitShare(env));
   if (scale < 1) {
-    // The crunch: as it always was, on the whole screen.
+    // The crunch: as it always was, on the whole screen (coming to its middle from the chart's as it begins).
     const { cam } = survey.own;
-    survey.own.cam = { ...cam, z: shrinkZoom(w, h, scale) };
+    const z = shrinkZoom(fitShare(env), scale);
+    const off = (y0 + bh / 2 - h / 2) * edge;
+    survey.own.cam = { ...cam, y: fold(cam.y - off / (Math.max(w / W, h / H) * scale * z), H), z };
     cyclicalEngine.render(cosmos, values, pixels, palette, env);
     survey.own.cam = cam;
   } else {
@@ -400,9 +415,14 @@ function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint
     if (chart.length !== w * h) chart = new Uint32Array(w * h);
     drawChart(state, survey, values, chart, palette, env);
     // The last of the way, from filling the screen to fitting it.
-    const by = fitShare(w, h) / size;
+    const share = fitShare(env);
+    const by = share / size;
+    const { y0, bh } = boxOf(env);
+    const middle = y0 + bh / 2;
+    // (Its middle goes from the screen's to the chart's.)
+    const from = share >= 1 ? middle : h / 2 + (middle - h / 2) * Math.min(1, Math.log(size) / Math.log(share));
     for (let y = 0; y < h; y += 1) {
-      const row = Math.min(h - 1, Math.max(0, Math.floor(h / 2 + (y + 0.5 - h / 2) * by))) * w;
+      const row = Math.min(h - 1, Math.max(0, Math.floor(middle + (y + 0.5 - from) * by))) * w;
       for (let x = 0; x < w; x += 1) pixels[y * w + x] = chart[row + Math.min(w - 1, Math.max(0, Math.floor(w / 2 + (x + 0.5 - w / 2) * by)))];
     }
     return;
@@ -471,7 +491,7 @@ export const surveyEngine: Engine<OmegaState> = {
     const survey = SURVEYS.get(state);
     if (survey === undefined) omegaEngine.press?.(state, x, y, values, env, move);
     else if (survey.mode === 'on') {
-      const { x0, y0 } = fitBox(env.w, env.h);
+      const { x0, y0 } = boxOf(env);
       cyclicalEngine.press?.(state.cosmos, x - x0, y - y0, values, boxEnv(env), move);
     }
   },
@@ -479,7 +499,7 @@ export const surveyEngine: Engine<OmegaState> = {
     const survey = SURVEYS.get(state);
     if (survey === undefined) return omegaEngine.probe?.(state, x, y, values, env) ?? null;
     if (survey.mode !== 'on') return null;
-    const { x0, y0 } = fitBox(env.w, env.h);
+    const { x0, y0 } = boxOf(env);
     return cyclicalEngine.probe?.(state.cosmos, x - x0, y - y0, values, boxEnv(env)) ?? null;
   },
   meters: (state, values, env) => {
@@ -492,7 +512,7 @@ export const surveyEngine: Engine<OmegaState> = {
     if (survey === undefined) return omegaEngine.marks?.(state, values, env);
     // (None while the picture is on its way.)
     if (survey.mode !== 'on') return { mode: state.crashes ?? 'smart', now: 0, rate: 1, marks: [] };
-    const { x0, y0 } = fitBox(env.w, env.h);
+    const { x0, y0 } = boxOf(env);
     const out = onWeb(state, () => omegaEngine.marks?.(state, values, boxEnv(env))) as { marks: { x: number; y: number }[] } | undefined;
     return out === undefined ? undefined : { ...out, marks: out.marks.map((mark) => ({ ...mark, x: mark.x + x0, y: mark.y + y0 })) };
   },

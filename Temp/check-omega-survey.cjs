@@ -7,7 +7,7 @@
  *  4. the chart does not move while you look, as the universe spreads and draws in;
  *  5. rolling out past the furthest zoom comes here; a roll in leaves it for that place; ESC goes back;
  *  6. reduced motion: one press, one still picture; the page has the key and the engine.
- *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen
+ *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen, bars, jump
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -17,7 +17,9 @@ const { REPO, engine, random } = require('./THE-VIEW/load.cjs');
 
 const PLANTS = {
   // The box filled, not fitted; the root you were on looked through; the zoom not following the spread; the strips not the map going round; what crosses the edge cut off there.
-  fill: [/Math\.min\(w \/ W, h \/ H\) \/ Math\.max/, 'Math.max(w / W, h / H) / Math.max', /const tall = w \/ W <= h \/ H;/, 'const tall = w / W > h / H;'],
+  jump: [/y: fold\(cam\.y - off/, 'y: fold(cam.y + 0 * off'],
+  bars: [/else if \(each\.y1 >= height/, 'else if (each.y1 > height'],
+  fill: [/const tall = w \/ W <= h \/ H;/, 'const tall = w / W > h / H;'],
   touch: [/const own: Root = \{ \.\.\.newRoot\(\)/, 'const own: Root = Object.assign(left, newRoot()) && { ...newRoot()'],
   spread: [/const z = 1 \/ spreadNow\(cosmos\);/, 'const z = 1;'],
   round: [/const from = fold\(y - y0, bh\) \* bw;/, 'const from = Math.min(bh - 1, Math.max(0, y - y0)) * bw;'],
@@ -110,6 +112,39 @@ for (const [w, h] of [[600, 323], [480, 270], [860, 360], [320, 320], [98, 211],
 }
 });
 
+part('bars', () => {
+  // The page's bars: 1920 by 1080 and Luke's 2400 by 1290, in cells of 4, a bar along the foot (and a floating dock, not right across).
+  for (const [w, h, bar] of [[480, 270, 23], [600, 323, 23], [320, 320, 30]]) {
+    const solids = [{ x0: 0, y0: h - bar, x1: w, y1: h }, { x0: 180, y0: h - bar - 20, x1: 300, y1: h - bar }];
+    const { y0, bw, bh } = V.fitBox(w, h, solids);
+    ok(y0 >= 0 && y0 + bh <= h - bar, `${w} by ${h}: the whole chart is above the bar (rows ${y0} to ${y0 + bh} of ${h - bar})`);
+    ok(bw === w || bh === h - bar, 'as big as that leaves room for');
+  }
+  const run = sky(0.5, 240, 135);
+  run.env.solids = [{ x0: 0, y0: 123, x1: 240, y1: 135 }];
+  run.survey();
+  const { y0, bw, bh } = V.fitBox(240, 135, run.env.solids);
+  const a = run.draw();
+  let wrong = 0;
+  for (let y = 0; y + bh < 135; y += 1) for (let x = (240 - bw) >> 1; x < ((240 - bw) >> 1) + bw; x += 1) if (y !== y0 - 1 && y + bh !== y0 + bh && (a[y * 240 + x] === 0) !== (a[(y + bh) * 240 + x] === 0)) wrong += 1;
+  ok(wrong === 0, `drawn there (${wrong} cells are not)`);
+  // The crunch takes over from the chart with no jump: the last picture before it and the first of it.
+  clock.now = e.moment(N, 0.9199);
+  run.step(2);
+  const last = run.draw();
+  clock.now = e.moment(N, 0.9201);
+  run.step(2);
+  const first = run.draw();
+  // (Which way up or down the one fits the other best, of all to 12 rows: the holes are all there is by now.)
+  const fits = Array.from({ length: 25 }, (_, k) => {
+    let n = 0;
+    for (let y = 16; y < 105; y += 1) for (let x = 0; x < 240; x += 1) if (last[y * 240 + x] !== 0 && first[(y + k - 12) * 240 + x] !== 0) n += 1;
+    return n;
+  });
+  const by = fits.indexOf(Math.max(...fits)) - 12;
+  ok(Math.abs(by) <= 1, `the crunch begins where the chart was (${by} rows off)`);
+});
+
 /* ---------------------------------------------------------------- 2. every act: the chart is the whole web, and goes round */
 const ACTS = [0.002, 0.012, 0.03, 0.07, 0.15, 0.3, 0.6, 0.75, 0.88];
 part('acts', () => {
@@ -153,12 +188,12 @@ for (const [w, h] of [[240, 129], [240, 135], [98, 211]]) {
   const share = Math.min(w / W, h / H) / Math.max(w / W, h / H);
   for (let f = 0.92; f < 0.9999; f += 0.0007) {
     const scale = C.scaleAt(f);
-    const size = scale * V.shrinkZoom(w, h, scale);
+    const size = scale * V.shrinkZoom(share, scale);
     assert.ok(size <= share + 1e-9 || share === 1, `f ${f.toFixed(4)}, ${w} by ${h}: the whole of it is on the screen`);
   }
   claims += 1;
-  ok(Math.abs(V.shrinkZoom(w, h, 1) - share) < 1e-9, `${w} by ${h}: the crunch begins where the chart was`);
-  ok(V.shrinkZoom(w, h, share * 0.99) === 1 && V.edgeAt(0.99, share) === 0, `${w} by ${h}: and goes on as it always did`);
+  ok(Math.abs(V.shrinkZoom(share, 1) - share) < 1e-9, `${w} by ${h}: the crunch begins where the chart was`);
+  ok(V.shrinkZoom(share, share * 0.99) === 1 && V.edgeAt(0.99, share) === 0, `${w} by ${h}: and goes on as it always did`);
 }
 });
 part('crunch', () => {

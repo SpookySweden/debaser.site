@@ -86,6 +86,22 @@ function alike(a, b) {
   return seen === 0 ? 0 : same / seen;
 }
 
+/** Whether `b` is `a` where it is, rather than moved a little: the best fit of all shifts to 6 cells is none. */
+function unmoved(a, b) {
+  const fit = (dx, dy) => {
+    let same = 0;
+    for (let y = 20; y < a.h - 40; y += 1)
+      for (let x = 20; x < a.w - 20; x += 1) {
+        const p = a.out[y * a.w + x];
+        if (Math.max(p >> 16, (p >> 8) & 255, p & 255) >= 60 && b.out[(y + dy) * a.w + x + dx] === p) same += 1;
+      }
+    return same;
+  };
+  const here = fit(0, 0);
+  for (let dy = -6; dy <= 6; dy += 1) for (let dx = -6; dx <= 6; dx += 1) if ((dx !== 0 || dy !== 0) && fit(dx, dy) >= here) return false;
+  return here > 0;
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run', '--hide-scrollbars'] });
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL } });
@@ -123,29 +139,33 @@ function alike(a, b) {
   await page.mouse.move(700, 800);
   await sleep(1800);
   const there = await cells(page, '1-there');
+  // The control: as long as SURVEY's way there and back will take, with no SURVEY (galaxies move on their threads meanwhile).
+  await sleep(11000);
   const drift = await cells(page, '1b-there');
   const own = alike(there, drift);
-  say(edges(there).length === 0, 'zoomed in: no edge on the screen');
+  say(edges(drift).length === 0, 'zoomed in: no edge on the screen');
 
   await page.keyboard.press('s');
   await sleep(2600);
   const chart = await cells(page, '2-survey');
   const rows = edges(chart);
-  const strip = (chart.h - Math.round(chart.w / 2)) / 2;
-  say(rows.length === 2 && Math.abs(rows[0] - strip) <= 2 && Math.abs(chart.h - 1 - rows[1] - strip) <= 2, `S: the whole of it, its edge at rows ${rows.join(' and ')} of ${chart.h}`);
+  const bar = await page.evaluate(() => parseFloat(document.documentElement.style.getPropertyValue('--bottom-bar')) || 0);
+  const foot = Math.floor((TALL - bar) / CELL);
+  // (The edge's two lines stand just outside it; with no room for one above, there is only the one below.)
+  say(rows.length >= 1 && rows[rows.length - 1] <= foot && (rows.length === 1 || Math.abs(rows[1] - rows[0] - 1 - Math.min(chart.w / 2, foot)) <= 1), `S: the whole of it above the bar, its edge at rows ${rows.join(' and ')}, the bar from ${foot}`);
   await page.waitForSelector('[data-cyclical-survey]', { timeout: 3000 }).catch(() => {});
   say((await page.locator('[data-cyclical-survey]').count()) === 1, 'the corner says so, and how to get back');
   await page.screenshot({ path: path.join(OUT, 'survey-2-whole-page.png') });
   await sleep(4000);
   const later = await cells(page, '2b-survey');
-  const still = alike(chart, later);
-  say(still > 0.7, `it holds still (${(still * 100).toFixed(0)}% cell for cell four seconds on)`);
+  const again = edges(later);
+  say(unmoved(chart, later) && again.join() === rows.join(), `it holds still (${(alike(chart, later) * 100).toFixed(0)}% cell for cell four seconds on, best fit unmoved)`);
 
   await page.keyboard.press('s');
   await sleep(2600);
   const back = await cells(page, '3-back');
-  const same = alike(there, back);
-  say(edges(back).length === 0 && same > Math.min(0.6, own * 0.75), `S again: the same place (${(same * 100).toFixed(0)}% cell for cell; two pictures a moment apart ${(own * 100).toFixed(0)}%)`);
+  const same = alike(drift, back);
+  say(edges(back).length === 0 && unmoved(drift, back) && same > own * 0.7, `S again: the same place (${(same * 100).toFixed(0)}% cell for cell, best fit unmoved; as long a wait with no SURVEY ${(own * 100).toFixed(0)}%)`);
   await sleep(800);
   say((await page.locator('[data-cyclical-survey]').count()) === 0, 'and the corner no longer says it');
 
@@ -160,7 +180,7 @@ function alike(a, b) {
     await sleep(120);
   }
   await sleep(1500);
-  say(edges(await cells(page, '5-rolled')).length === 2, 'rolling all the way out gets there');
+  say(edges(await cells(page, '5-rolled')).length >= 1, 'rolling all the way out gets there');
   await page.mouse.wheel(0, -120);
   await sleep(1500);
   say(edges(await cells(page, '6-in')).length === 0, 'a roll in leaves it');

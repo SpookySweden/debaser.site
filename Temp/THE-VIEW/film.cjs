@@ -9,7 +9,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { engine, png, random } = require('./load.cjs');
+const { borrow, engine, png, random } = require('./load.cjs');
 
 const opt = (name) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : null);
 const scene = process.argv[2];
@@ -35,9 +35,9 @@ const clamp = (v) => Math.min(1, Math.max(0, v));
 const ease = (u) => C.ease(clamp(u));
 
 /** A sky at share `f` of a cycle, stepped and drawn by hand. */
-function sky(f, w = CW, h = CH) {
+function sky(f, w = CW, h = CH, solids = []) {
   clock.now = e.moment(N, f);
-  const env = { w, h, pointer: null, solids: [], random: random(7), ground: GROUND };
+  const env = { w, h, pointer: null, solids, random: random(7), ground: GROUND };
   const state = V.surveyEngine.init(env, values);
   const pixels = new Uint32Array(w * h);
   return {
@@ -84,13 +84,21 @@ function put(frame, w, pixels, pw, ph, x, y, by) {
   }
 }
 
+/** The page's own bar along the foot, as much of the sky as it covers on his screen (90 of 1290): a plain field, not its picture. */
+const BAR = 23;
+const SOLID = [{ x0: 0, y0: CH - BAR, x1: CW, y1: CH }];
+function bar(pixels) {
+  for (let i = (CH - BAR) * CW; i < pixels.length; i += 1) pixels[i] = dye('sepia-paper');
+  return pixels;
+}
+
 /* ---------------------------------------------------------------- the four */
 const SCENES = {
   /** One picture at his size: in a galaxy, the whole universe, and back. */
   survey: () => {
     const [w, h] = [CW * 2, CH * 2];
     const frame = new Uint32Array(w * h);
-    const run = sky(0.52);
+    const run = sky(0.52, CW, CH, SOLID);
     const { state, env } = run;
     O.dive(state, S.homeDotOf(state.cosmos.cycle), values, env);
     run.step(20);
@@ -114,7 +122,7 @@ const SCENES = {
           done += 1;
         }
         run.step(60 / FPS);
-        put(frame, w, run.draw(), CW, CH, 0, 0, 2);
+        put(frame, w, bar(run.draw()), CW, CH, 0, 0, 2);
         const line = t < 2.5 ? 'INSIDE A GALAXY' : t < 9.5 ? (t < 3.6 ? 'S PRESSED' : 'THE WHOLE UNIVERSE') : t < 10.6 ? 'S AGAIN' : 'THE SAME PLACE';
         words(frame, w, h, line, 24, 24, 6);
         return frame;
@@ -131,29 +139,33 @@ const SCENES = {
     root.cam = { ...S.HOME_CAM, z };
     root.camTo = { ...root.cam };
     now.step(30);
-    const today = now.draw().slice();
-    const run = sky(0.6);
+    const today = bar(now.draw().slice());
+    const run = sky(0.6, CW, CH, SOLID);
     run.act('survey');
     for (let k = 0; k < 100; k += 1) {
       run.step();
       if (k < 2) run.draw();
     }
+    const above = bar(run.draw().slice());
+    run.env.solids = [];
+    for (let k = 0; k < 3; k += 1) run.step();
     const [round, bare] = ['round', 'bare'].map((is) => {
       V.STRIPS_SHOW.is = is;
       return run.draw().slice();
     });
     V.STRIPS_SHOW.is = 'round';
     const shows = [
-      [today, 'TODAY: THE ENDS ARE CUT OFF'],
-      [round, 'A: IT GOES ON ROUND, DIMMER'],
-      [bare, 'B: DARK STRIPS'],
+      [today, 'TODAY  THE ENDS ARE OFF THE SCREEN'],
+      [above, 'SURVEY  ALL OF IT  ABOVE THE BAR'],
+      [round, 'BAR HIDDEN  A  IT GOES ON ROUND'],
+      [bare, 'BAR HIDDEN  B  DARK STRIPS'],
     ];
     return {
       w,
       h,
-      seconds: 12,
+      seconds: 16,
       frame: (t) => {
-        const [pixels, line] = shows[Math.min(2, Math.floor(t / 4))];
+        const [pixels, line] = shows[Math.min(3, Math.floor(t / 4))];
         put(frame, w, pixels, CW, CH, 0, 0, 2);
         words(frame, w, h, line, 24, 60, 6);
         return frame;
@@ -161,7 +173,7 @@ const SCENES = {
     };
   },
   opening: () => beside(openingToday(), openingInside(), 'TODAY', 'FROM INSIDE', openingAt, 16),
-  soup: () => beside(soupToday(), soup(), 'TODAY', 'THE SOUP', soupAt, 16),
+  soup: () => beside(soupToday(), soup(), 'TODAY', 'THE SOUP', soupAt, 18),
 };
 
 /** Two pictures of the same moments, side by side at two dots a cell, a bar of words over them. */
@@ -297,17 +309,25 @@ function openingInside() {
 }
 
 /* ---------------------------------------------------------------- the soup */
-/** The clip's moments: 2:42 to 5:42 of an hour's cycle. */
-const soupAt = (t) => 0.045 + (t / 16) * 0.05;
-/** Where the soup's glow comes up, is whole, and clears (4:48). */
+/** The clip's moments: 2:42 to 5:06 of an hour's cycle in twelve seconds, then on to 9:36, quicker. */
+const soupAt = (t) => (t < 12 ? 0.045 + (t / 12) * 0.04 : 0.085 + ((t - 12) / 6) * 0.075);
+/** Where the white comes up, where it is all of it (1,000 years, were the clock given room for it: today that is 4:30), and where it clears (380,000 years, 4:48). */
 const SOUP = { from: 0.05, whole: 0.059, clears: 0.08, gone: 0.083 };
 const soupToday = () => openingSky();
 function soup() {
-  // (The colours give way to it: gone by about its own beginning, where today they last until 4:48.)
+  // The colours by age, and how much light, are NIGHT SKY's (its first glow, seen from close up): one sky, near and wide.
+  const G = borrow('starfieldplus/nightsky-first-glow.ts', fs.readFileSync(path.join(__dirname, 'nightsky-first-glow.txt'), 'utf8'));
+  // (Brighter than its own 0.8 and 0.5: over a whole screen those made its gold khaki and its orange brown. Asked of NIGHT SKY.)
+  Object.assign(G.HOURS, { fog: 0.95, first: 0.74 });
+  const { fOfYears } = e.lib('cyclical/cosmology.ts');
+  const hourAt = (f) => {
+    const u = clamp((f - SOUP.whole) / (SOUP.clears - SOUP.whole));
+    return G.skyHour(f >= SOUP.clears ? f : fOfYears(1000 * 380 ** u));
+  };
+  // (The opening's own colours give way to it: gone by about its beginning, where today they last until 4:48.)
   const had = { ...D.OPENING };
   const inside = openingSky();
-  const run = { cycle: sky(0.0001).state.cosmos.cycle };
-  const pour = D.pourOf(run.cycle, 60_000);
+  const pour = D.pourOf(sky(0.0001).state.cosmos.cycle, 60_000);
   const out = new Uint32Array(CW * CH);
   const base = CH / H;
   // The threads under the glow, softened, where the web will be.
@@ -322,45 +342,37 @@ function soup() {
       under[y * CW + x] = sum / 25;
     }
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  // White, to yellow, to orange as it clears: the site's own dyes.
-  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'theme', 'tokens.css'), 'utf8');
-  const any = (name) => E.pixelFromHex(new RegExp('--dye-' + name + ':\\s*(#[0-9a-fA-F]{6})').exec(css)[1]);
-  const STOPS = [[0, any('white')], [0.25, any('vellum')], [0.5, mix(any('vellum'), any('daffodil'), 0.55)], [0.75, mix(any('daffodil'), any('apricot'), 0.75)], [1, mix(any('apricot'), any('burnt-orange'), 0.3)]];
-  const heat = (u) => {
-    let k = 0;
-    while (k < STOPS.length - 2 && u > STOPS[k + 1][0]) k += 1;
-    return mix(STOPS[k][1], STOPS[k + 1][1], clamp((u - STOPS[k][0]) / (STOPS[k + 1][0] - STOPS[k][0])));
-  };
   return (f, t) => {
     Object.assign(D.OPENING, { full: 0.044, gone: 0.06 });
     const there = inside(f, t);
     Object.assign(D.OPENING, { full: had.full, gone: had.gone });
     const come = ease((f - SOUP.from) / (SOUP.whole - SOUP.from));
-    const clear = ease((f - SOUP.clears) / (SOUP.gone - SOUP.clears));
     if (come <= 0) return there;
-    // What was gathering under it is there the moment it clears, and gives way to the web as it is drawn today.
-    const stays = 1 - ease((f - SOUP.gone) / 0.02);
-    if (f > SOUP.clears && stays > 0)
+    const hour = hourAt(f);
+    const ink = G.glowInk(hour, palette);
+    if (f > SOUP.clears) {
+      // Clear: what was gathering under it is there at once, and gives way to the web as it is drawn today; the glow goes on behind it all, redder and fainter.
+      const stays = 1 - ease((f - SOUP.gone) / 0.03);
       for (let i = 0; i < there.length; i += 1) {
         const lit = clamp((under[i] - 0.3) * 1.5) * stays;
         if (0.75 * lit > luckAt(i + 7) + 0.03) there[i] = mix(GROUND, dye('light-blue'), 0.2 + 0.35 * lit);
+        else if (there[i] === GROUND) there[i] = 0;
       }
+      G.drawGlow(there, CW, CH, GROUND, ink, hour.glow, true);
+      for (let i = 0; i < there.length; i += 1) if (there[i] === 0) there[i] = GROUND;
+    }
+    const clear = ease((f - SOUP.clears) / (SOUP.gone - SOUP.clears));
     if (clear >= 1) return there;
     const u = clamp((f - SOUP.from) / (SOUP.clears - SOUP.from));
-    // It cools as it goes, and gives a little less light.
-    const light = 0.95 - 0.12 * u;
-    const threads = 0.04 + 0.46 * ease(u);
+    const threads = 0.03 + 0.34 * ease(u);
     for (let y = 0; y < CH; y += 1)
       for (let x = 0; x < CW; x += 1) {
         const i = y * CW + x;
         const own = luckAt(i);
         const dither = (BAYER[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
         // Seething, softly: long slow swells, never a blotch.
-        const swell = 0.02 * Math.sin(x * 0.05 + t * 1.7) * Math.sin(y * 0.06 - t * 1.3) + 0.012 * Math.sin((x + y) * 0.021 - t);
-        // Eight tones of the one glow, cut by the dither.
-        const tone = Math.floor((light + swell - threads * 0.42 * under[i]) * 14 + dither) / 14;
-        const glow = mix(pixel(0, 0, 0), heat(u), tone);
-        // (Coming up as light over the last of the colours; clearing the threads first.)
+        const swell = 0.016 * Math.sin(x * 0.05 + t * 1.7) * Math.sin(y * 0.06 - t * 1.3) + 0.01 * Math.sin((x + y) * 0.021 - t);
+        const glow = mix(GROUND, ink, Math.floor((hour.glow + swell - threads * 0.42 * under[i]) / 0.03 + dither) * 0.03);
         // (The knots go white-hot first, and it runs out from them.)
         const up = come * 1.02 > 0.7 * (1 - Math.min(1, under[i] * 1.6)) + 0.3 * own;
         out[i] = up && clamp(1.35 - clear * 2.35 - (under[i] - 0.4) * clear) > own ? glow : there[i];

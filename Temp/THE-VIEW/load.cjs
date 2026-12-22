@@ -18,9 +18,16 @@ function resolveTs(from, spec) {
 }
 /** `edit`: a planted fault, `(file, source) => source` (a check proving itself). */
 let edit = null;
+/** Files taken from another lane's branch for a clip, by where they would stand. */
+const borrowed = new Map();
+function borrow(name, text) {
+  const file = path.join(REPO, 'app', 'lib', 'backdrops', name);
+  borrowed.set(file, text);
+  return loadTs(file);
+}
 function loadTs(file) {
   if (cache.has(file)) return cache.get(file).exports;
-  let source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  let source = (borrowed.get(file) ?? fs.readFileSync(file, 'utf8')).replace(/\r\n/g, '\n');
   if (edit !== null) source = edit(file, source);
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const mod = { exports: {} };
@@ -101,4 +108,4 @@ function png(file, pixels, w, h, by = 1, ground = 0) {
   fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]));
 }
 
-module.exports = { REPO, engine, lib, png, random };
+module.exports = { REPO, borrow, engine, lib, png, random };
