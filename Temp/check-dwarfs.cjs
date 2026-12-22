@@ -17,6 +17,7 @@
  *   others   every cell that changes is a dwarf's: giants, spirals, holes and the dark matter are as they were;
  *   cost     a frame with them costs under twice one without (both printed).
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const assert = require('node:assert/strict');
 const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');

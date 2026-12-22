@@ -65,6 +65,7 @@ export function drawLast(f: DrawBodies): void {
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, farNow.along);
   }
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
+  // (Close to a star only, never over the whole galaxy: there the black round it stays black. Luke: "the space itself needs to be blacker".)
   if (farNow.along > 0) {
     const hour = skyHour(farSky.hour);
     drawGlow(pixels, w, h, farGround, dye(palette, hour.first ? 'tangerine' : 'light-red'), hour.glow * farNow.along * skyShare(), hour.first);
