@@ -199,19 +199,21 @@ export function driftTurn(yaw: number, want: number, self: number, u: number): n
  * in living biomes"): seas and shelves count, so an ocean world is the most; a desert, an ice world or a volcanic one barely.
  * A lean, never a rule.
  */
-export const LIVING: Readonly<Record<string, number>> = { temperate: 0.7, ocean: 0.9, ice: 0.15, desert: 0.1, volcanic: 0.05 };
+export const LIVING: Readonly<Record<string, number>> = { temperate: 0.7, ocean: 0.9, ice: 0.15, desert: 0.1, volcanic: 0.05, eye: 0.3 };
 
 /** A planet's first facts (`worldBasics`, STARFIELDPLUS's own), as the guide reads them. */
 export type PlanetBasics = { seed: number; light: number; kind: string; water: number; thick: number };
+/** ...and as the hover line says them: whether it is an EYE world (terrain/eye.ts). */
+export type HoverFacts = WorldFacts & { eye?: true };
 
 /**
  * A planet of HOME as the life layer reads it (`WorldFacts`), before card 6 gives the real one: its sun lit with the first
  * suns (seeded between Luke's 10 and 50 Myr: `LIFE_YEARS.protoFrom` to `igniteFrom`), never swallowed yet, its sea as the
  * world has it, and thick air for any air at all (STARFIELDPLUS gives every world with air the same 0.47 of the fullest).
  */
-export function homeWorldFacts(p: PlanetBasics): WorldFacts {
+export function homeWorldFacts(p: PlanetBasics): HoverFacts {
   const lit = LIFE_YEARS.protoFrom + seededShare(p.seed) * (LIFE_YEARS.igniteFrom - LIFE_YEARS.protoFrom);
-  return { seed: p.seed, litAt: lit, outAt: null, water: p.water, living: LIVING[p.kind] ?? 0, thick: p.thick > 0 };
+  return { seed: p.seed, litAt: lit, outAt: null, water: p.water, living: LIVING[p.kind] ?? 0, thick: p.thick > 0, ...(p.kind === 'eye' ? { eye: true as const } : {}) };
 }
 
 /** A share in [0, 1) from a seed (integer mixing only, alike in every engine). */
@@ -228,8 +230,8 @@ function seededShare(seed: number): number {
 export const warmLight = (light: number): boolean => light >= 0.35;
 
 /** The one line about a world, at the bottom while the pointer is near it: `A WARM ONE. WATER UNDER ITS CLOUD. IT WILL GREEN BY 160.0 MILLION YEARS.` */
-export function worldLine(w: WorldFacts, warm: boolean): string {
-  const parts = [warm ? 'A WARM ONE.' : 'A COLD ONE.'];
+export function worldLine(w: HoverFacts, warm: boolean): string {
+  const parts = [w.eye === true ? 'AN EYE WORLD: ONE FACE TO ITS SUN FOR EVER, GREEN WHERE DAY MEETS NIGHT.' : warm ? 'A WARM ONE.' : 'A COLD ONE.'];
   if (w.water > 0) parts.push(w.thick ? 'WATER UNDER ITS CLOUD.' : 'WATER, AND THIN AIR.');
   else parts.push(w.thick ? 'DRY, UNDER CLOUD.' : 'DRY AND BARE.');
   const at = greenAt(w);

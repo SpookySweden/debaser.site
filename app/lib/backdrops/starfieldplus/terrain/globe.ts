@@ -33,6 +33,7 @@ import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, TONES, huedPaletteOf } from './palette';
 import { hueOf, shareAt } from './hue';
+import { eyeSky, isEyed } from './eye';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { R8 } from './finish';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
@@ -176,7 +177,8 @@ function turned(ts: TerrainState, key: string, w: World, systems: readonly StarS
   const body = turnBody(systems, system, planet);
   if (body === undefined) return w;
   const waiting = ts.turning?.get(key);
-  if (body.spin === w.spin && body.axis === w.axis) {
+  // (EYE WORLDS: set turning at the very rate of its year, its eye is still no longer held to its sun.)
+  if (body.spin === w.spin && body.axis === w.axis && (w.kind !== 'eye' || (body.locked === true) === isEyed(w))) {
     // (A drag that came back where it started.)
     if (waiting !== undefined) ts.turning?.delete(key);
     return w;
@@ -188,7 +190,7 @@ function turned(ts: TerrainState, key: string, w: World, systems: readonly StarS
   }
   if (at - waiting.at < RETURN_REST || ts.retune !== undefined) return w;
   ts.turning?.delete(key);
-  ts.retune = { key, steps: retuned(ts, key, w, body.spin, body.axis) };
+  ts.retune = { key, steps: retuned(ts, key, w, body.spin, body.axis, body.locked === true) };
   return w;
 }
 
@@ -197,10 +199,13 @@ function turned(ts: TerrainState, key: string, w: World, systems: readonly StarS
  * baked so far baked again in bakeSome's slices (keeping when it was born: the ice and green move, the ground stays).
  * Back to the turning it was made with (RESET), it is that very world again, its means kept: back to the bit.
  */
-function* retuned(ts: TerrainState, key: string, w: World, spin: number, axis: number): Generator<undefined, void> {
+function* retuned(ts: TerrainState, key: string, w: World, spin: number, axis: number, locked: boolean): Generator<undefined, void> {
   const first = (ts.firstWorlds ??= new Map()).get(key) ?? w;
   ts.firstWorlds.set(key, first);
-  const next = first.spin === spin && first.axis === axis ? first : { ...first, spin, axis };
+  // (EYE WORLDS: one set turning by hand has no eye: belts and poles, on the same land, till RESET.)
+  const eye = first.kind === 'eye';
+  const same = first.spin === spin && first.axis === axis && (!eye || locked === isEyed(first));
+  const next = same ? first : eye ? { ...first, spin, axis, locked } : { ...first, spin, axis };
   // (The same ground: its first climate's heights, so no slice measures them again.)
   yield* meansSteps(next, next === first ? undefined : meansOf(first).height);
   ts.worlds.set(key, next);
@@ -1222,13 +1227,15 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const rimCan = RIM_MOST * (1 - skyS) > 0.5 * skyS * 0.2 * 0.55;
   // (T7 LOOK: coming down under them, the clouds thin off the ground and are gone once it all stands up: they are painted on
   // it, so on a mountain's face they were flat patches. Clouds overhead are the CLOUDS step's.)
-  const weather = closeIn >= 1 ? null : v.weather;
+  // (EYE WORLDS: the clouds stand over the living ring; clear over the scorched middle, thin over the ice.)
+  const allSky = v.weather !== null && isEyed(w) ? eyeSky(v.weather) : v.weather;
+  const weather = closeIn >= 1 ? null : allSky;
   const drift = v.clock * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
-  const over = viaCam && v.weather !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;
+  const over = viaCam && allSky !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;
   const deckIn = over <= 0 ? 0 : over >= 1 ? 1 : over * over * (3 - 2 * over);
-  const deck = deckIn > 0 ? v.weather : null;
+  const deck = deckIn > 0 ? allSky : null;
   if (deck !== null) {
     const dayK = muCam <= -0.05 ? 0 : muCam >= 0.12 ? 1 : (muCam + 0.05) / 0.17;
     const duskness = Math.max(0, 1 - Math.abs(muCam) / 0.2);
