@@ -430,10 +430,124 @@ html[data-sandbox] .cyclical-readout-label {
   background: var(--dye-amber);
 }
 
-/* CYCLICAL OMEGA's EDIT card: from under the dock's row to just above SANDBOX's strip (`--sandbox-room`, SandboxStrip.tsx). */
+/* BODY EDITOR (B5): CYCLICAL OMEGA's EDIT card, begin. The holder runs from where the card stands (under the dock's row, or
+   where it was dragged: `--inspect-top`) to just above SANDBOX's strip (`--sandbox-room`, SandboxStrip.tsx). A row is one
+   line: name, control, number, unit, HOLD, AS MADE, each in its own column, so a key that comes or goes moves nothing. A card
+   too narrow for that puts the control on a line of its own. */
 .omega-inspect {
-  max-height: calc(100vh - var(--spacing) * 14 - var(--sandbox-room, calc(var(--spacing) * 12)));
+  max-height: calc(100vh - var(--inspect-top, calc(var(--spacing) * 12)) - var(--spacing) * 2 - var(--sandbox-room, calc(var(--spacing) * 12)));
 }
+
+.omega-inspect .inspect-card {
+  width: min(calc(var(--spacing) * 160), max(calc(var(--spacing) * 88), 48vw));
+  max-width: calc(100vw - var(--spacing) * 4);
+}
+
+.inspect-card {
+  container: inspect / inline-size;
+}
+
+.inspect-grab {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.inspect-row {
+  display: grid;
+  grid-template-columns: 11ch minmax(0, 1fr) 8ch 10ch 9ch 12ch;
+  align-items: center;
+  column-gap: var(--spacing);
+  min-height: calc(var(--spacing) * 7);
+}
+
+.inspect-row > * {
+  grid-row: 1;
+  min-width: 0;
+}
+
+.inspect-name {
+  grid-column: 1;
+  display: flex;
+  white-space: nowrap;
+}
+
+.inspect-mark {
+  width: 1ch;
+  flex: none;
+}
+
+.inspect-control {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing);
+}
+
+.inspect-choices {
+  grid-column: 2 / 6;
+  flex-wrap: wrap;
+}
+
+.inspect-choices .key {
+  padding-inline: 0;
+}
+
+.inspect-number {
+  grid-column: 3;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.inspect-unit {
+  grid-column: 4;
+  white-space: nowrap;
+}
+
+.inspect-hold {
+  grid-column: 5;
+}
+
+.inspect-made {
+  grid-column: 6;
+}
+
+/* A number or a unit that can be pressed: a dotted line under it. */
+.inspect-value {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.inspect-box {
+  width: 100%;
+  text-align: right;
+}
+
+.inspect-word {
+  display: flex;
+  min-height: calc(var(--spacing) * 5);
+}
+
+@container inspect (max-width: 36rem) {
+  .inspect-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .inspect-control {
+    order: 9;
+    flex-basis: 100%;
+  }
+
+  .inspect-number {
+    margin-left: auto;
+  }
+
+  .inspect-box {
+    width: 9ch;
+  }
+}
+/* BODY EDITOR: end. */
 
 /* The saved scenes' rows, in the strip: they scroll within a third of the screen when there are many. */
 .sandbox-scenes {

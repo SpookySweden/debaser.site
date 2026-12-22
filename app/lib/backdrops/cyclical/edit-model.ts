@@ -240,9 +240,14 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
     const out = (b.role === 'moon' ? rails.find((p) => p.id === b.parent)?.orbit?.a : b.orbit?.a) ?? 0;
     if (warmthAt(suns, out) < ICE_BELOW) b.type = 'ice';
   }
-  const frozen = Object.freeze(rails.map((b) => Object.freeze({ ...b })));
   // (The book's suns are the made ones, without what a swallowing sun has grown since.)
-  const book = bookOf(systems, k, () => frozen.map((b) => (b.role === 'sun' ? { ...b, m: b.m / (grow?.m ?? 1), r: b.r / (grow?.r ?? 1) } : b)));
+  const book = bookOf(systems, k, () => rails.map((b) => (b.role === 'sun' ? { ...b, m: b.m / (grow?.m ?? 1), r: b.r / (grow?.r ?? 1) } : b)));
+  // BODY EDITOR B5: a world weighs what the universe made it, or what an edit set: its mass was read from its size as it is
+  // now, so SIZE x2 doubled its MASS at the next reading.
+  const weighed = new Set(data.bodies.filter((b) => lookMass(b) !== undefined).map((b) => b.id));
+  for (const b of rails) if (b.role !== 'sun' && !weighed.has(b.id)) b.m = book.made.find((one) => one.id === b.id)?.m ?? b.m;
+  for (const b of rails) if (b.role === 'moon') b.held = rails.find((p) => p.id === b.parent)?.m ?? b.held;
+  const frozen = Object.freeze(rails.map((b) => Object.freeze({ ...b })));
   return { system: k, name: data.name, time, rails: frozen, added: 0, bodies: placeAll(frozen.map((b) => ({ ...b })), time), book };
 }
 
