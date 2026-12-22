@@ -484,7 +484,7 @@ const MUTANTS = [
   { name: 'redirects looked up again', file: S, find: '(0, public_address_1.ipv4Number)(verdict.host) === null ? await', put: 'hop > 0 ? [GOOD_] : (0, public_address_1.ipv4Number)(verdict.host) === null ? await', caught: 'a redirect to a name at the house' },
   { name: 'redirects end', file: S, find: 'hop <= options.maxRedirects; hop += 1) {\n        const verdict', put: 'hop <= 50; hop += 1) {\n        const verdict', caught: 'a redirect that never ends' },
   { name: 'malware', file: S, find: "addresses.includes('0.0.0.0')", put: 'false', caught: 'known malware and phishing' },
-  { name: 'size as it comes', file: S, find: "if (total > maxBytes) {\n            await reader.cancel().catch(() => undefined);\n            throw new AnySiteRefusal('TOO LARGE');", put: "if (false) {\n            throw new AnySiteRefusal('TOO LARGE');", caught: 'a compression bomb' },
+  { name: 'size as it comes', file: S, find: "if (total > maxBytes) {\n            await reader.cancel().catch(() => undefined);", put: "if (false) {\n            await reader.cancel().catch(() => undefined);", caught: 'a compression bomb' },
   { name: 'size as declared', file: S, find: "throw new AnySiteRefusal('TOO LARGE');\n    }\n    if (!response.body)", put: '}\n    if (!response.body)', caught: 'a body that says it is too large' },
   { name: 'time', file: S, find: 'const limit = AbortSignal.timeout(options.timeoutMs);', put: 'const limit = AbortSignal.timeout(options.timeoutMs * 20);', caught: 'a source that never answers' },
   { name: 'kinds', file: S, find: '!options.types.test(type)', put: 'false', caught: 'kinds that are not shown' },

@@ -3956,6 +3956,42 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
   }
 }
 
+/* THE FOOT HIDES (Luke, 2026-12-22: "make the whole module bar come up like that setting in windows that makes the window bar
+   only appear if yo hover at the bottom"; app/lib/ui/foot-hide.ts, dock/FootHideEdge.tsx). While the reader has HIDES on
+   (`data-foot-hide` on <html>) the dock and the player bar are unseen and take no press, in their own places, until the foot is
+   risen (`data-foot-up`); then they show at once (no easing: design.md, Feel) over whatever is there. Unseen by opacity, not
+   `visibility`, so Tab still reaches their keys, which brings them up. Meanwhile the reserves say 0 (use-edge-reserve.ts). */
+html[data-foot-hide]:not([data-foot-up]) :is([data-dock], [data-foot-strip], [data-bars-foot] > .bars-slot:not([data-bar-floating])) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A bar plucked out to float mid-screen is a child of the foot but not on the edge: it stays (hidden per slot, since a
+   parent's opacity can't be undone by a child). */
+
+/* Risen, the bar stands over the windows that now reach the bottom edge (it stood under their feet before). */
+html[data-foot-hide][data-foot-up] :is([data-bars-foot], [data-foot-strip]) {
+  z-index: var(--z-index-float);
+}
+
+/* On a short screen the hiding dock rises whole, not to its lip. */
+html[data-foot-hide] .dock {
+  --dock-fold: 0;
+  animation: none;
+}
+
+/* The edge that feels the pointer: out of the way once the foot is up, so the bar's own last pixels take their presses. */
+html[data-foot-up] .foot-edge {
+  pointer-events: none;
+}
+
+/* The dock's own arrow (STAY / HIDE), at the end of the plate, level with the tiles' middles. */
+.dock-hide {
+  align-self: center;
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
+  cursor: pointer;
+}
+
 /* THE MEDIA WINDOW's cards (R1205-10 stage 1, SPEC-media-window.md; MediaGridCard.tsx). Rested on for 0.6 s, the whole card
    grows over its neighbours, YouTube-style, in two whole steps, never eased (Luke, 2026-12-05: "Whole card, YouTube-style",
    docs/decisions.md); an edge card grows inwards so the window's edge never cuts it, a first-row card downwards. Its slot keeps
