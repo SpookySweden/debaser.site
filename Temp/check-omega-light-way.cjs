@@ -28,10 +28,11 @@ const PLANTS = {
   'ones the view has gone by': ['zoom <= 0 || zoom > GONE_BY', 'false'],
   'pointing away': ['x: w / 2 + ux * t, y: h / 2 + uy * t', 'x: w / 2 - ux * t, y: h / 2 - uy * t'],
   'never going': ['if (lit) return null;', ''],
-  'words on the pointer': ['if (at !== null) taken.push(', 'if (false) taken.push('],
+  'words on the pointer': ['...(at === null ? [] :', '...(true ? [] :'],
   'words on a black hole': ['const holes = holesShown(state, env);', 'const holes = [];'],
   'under the corner\'s label': ['label: 190', 'label: 60'],
   'gone while it is hidden': ['&& !within(label, x, y)', ''],
+  'little windows forgotten': ['const ROOMS = [{ middle: 0.15, ring: 3, says: 320 }, ', 'const ROOMS = [{ middle: 0.15, ring: 3, says: 320 }]; void [{ middle: 0, ring: 0, says: 0 }, '],
   'words small': ['WORDS.tall / (LETTER.h * cell)', '1 / (LETTER.h * cell)'],
 };
 const plantAt = process.argv.indexOf('--plant');
@@ -205,7 +206,9 @@ function holds(what, state, env, target, said) {
   const box = { x0: Math.min(...boxes.map((b) => b.x0)), y0: Math.min(...boxes.map((b) => b.y0)), x1: Math.max(...boxes.map((b) => b.x1)), y1: Math.max(...boxes.map((b) => b.y1)) };
   const beside = Math.min(...line.map((p) => Math.hypot(Math.max(box.x0 - p.x, 0, p.x - box.x1), Math.max(box.y0 - p.y, 0, p.y - box.y1))));
   claim(2, beside >= 1 && beside <= 12, `${what}: the words are beside the line, ${beside.toFixed(1)} cells from it`);
-  const middle = { x0: w / 2 - h / 8, y0: h / 2 - h / 8, x1: w / 2 + h / 8, y1: h / 2 + h / 8 };
+  // (Closer in among black holes, but never on it.)
+  const m = S.holesShown(cosmos, env).length > 0 ? h / 20 : h / 8;
+  const middle = { x0: w / 2 - m, y0: h / 2 - m, x1: w / 2 + m, y1: h / 2 + m };
   const p = env.pointer;
   claim(2, !hits(box, middle) && BARS.every((b) => !hits(box, b)) && box.x0 >= 0 && box.x1 <= w - 160 / CELL && !hits(box, { x0: 0, y0: h - 14 - 128 / CELL, x1: 500 / CELL, y1: h }), `${what}: they are off the screen's middle, the bars, the ruler and the corner's label`);
   // (A black hole's disc is black through and through, `HOLE` in sim.ts; a lone black cell is a jet's or a mark's edge. An empty cell is 0.)
@@ -289,6 +292,46 @@ for (const minute of [8, 14]) {
   claim(4, lives(state.cosmos).length === 0 && marks(state, newEnv()).all === 0, 'POINT B: every galaxy is taken, and nothing is pointed at');
 }
 if (holed < 3) throw new Error(`2: only ${holed} views had a black hole in them: nothing was held`);
+// 2 again, at the sizes people have: over the web at three zooms and four moments, wherever the line stands it is named, and nothing is under
+// the words (the code's own answer here, held above to the picture).
+{
+  const LW = mod('cyclical/light-way');
+  const [stood, bare, over] = [{}, {}, []];
+  for (const minute of [14, 18, 30, 45]) {
+    const state = open(minute);
+    const { cosmos } = state;
+    for (const [pw, ph] of [[1024, 768], [1280, 720], [1440, 900], [1920, 1080]]) {
+      const [cw, ch] = [pw / CELL, ph / CELL];
+      const size = `${pw}x${ph}`;
+      const bars = [{ x0: 0, y0: ch - 14, x1: cw, y1: ch }];
+      for (const z of [8, 24, 48]) {
+        for (let k = 0; k < 40; k += 1) {
+          const cam = { x: (k * 0.61803) % 1, y: ((k * 0.41421) % 1) * 0.5, z };
+          cosmos.root.cam = { ...cam };
+          const pointer = k % 2 === 0 ? null : { x: ((k * 0.7549) % 1) * cw, y: ((k * 0.5698) % 1) * (ch - 14), down: false };
+          const way = LW.lightWay(cosmos, newEnv({ w: cw, h: ch, solids: bars, pointer }), CELL);
+          if (way === null) continue;
+          stood[size] = (stood[size] ?? 0) + 1;
+          if (way.words.length === 0) { if (process.env.WAY_SAY) console.log(size, minute, z, way.ux.toFixed(2), way.uy.toFixed(2), pointer && `${pointer.x | 0},${pointer.y | 0}`); bare[size] = (bare[size] ?? 0) + 1; continue; }
+          const box = { x0: way.words[0].x, y0: way.words[0].y, x1: Math.max(...way.words.map((t) => t.x + MW.wordWidth(t.text) * way.size)), y1: way.words[way.words.length - 1].y + 5 * way.size };
+          const holes = S.holesShown(cosmos, newEnv({ w: cw, h: ch })).map((d) => ({ x0: d.x - d.r, y0: d.y - d.r, x1: d.x + d.r, y1: d.y + d.r }));
+          if (hits(box, { x0: cw / 2 - 2, y0: ch / 2 - 2, x1: cw / 2 + 2, y1: ch / 2 + 2 }) || holes.some((d) => hits(box, d)) || (pointer !== null && hits(box, { x0: pointer.x - 8, y0: pointer.y - 8, x1: pointer.x + 8, y1: pointer.y + 8 })) || way.size * 5 * CELL < 24) over.push(`${size} ${minute} ${JSON.stringify(cam)}`);
+        }
+      }
+    }
+  }
+  for (const size of Object.keys(stood)) claim(2, stood[size] > 40 && (bare[size] ?? 0) <= stood[size] * 0.05, `${size}: the line is named, ${stood[size] - (bare[size] ?? 0)} times of the ${stood[size]} it stands`);
+  claim(2, over.length === 0, `at every size the words are big, and off the middle, the pointer and the holes (${over.slice(0, 2).join('; ')})`);
+  // An open window over the lit galaxy: it is not seen, so the line stands, and no words are behind the window.
+  const state = open(18);
+  const lit = lives(state.cosmos).filter((g) => g.lit)[0].i;
+  const cam = S.camForDot(state.cosmos, lit, 48, w / 2, h / 2, newEnv());
+  state.cosmos.root.cam = { ...cam };
+  if (LW.lightWay(state.cosmos, newEnv(), CELL) !== null) throw new Error('2: that galaxy is not in view');
+  const box = { x0: 130, y0: 30, x1: 350, y1: 230 };
+  const way = LW.lightWay(state.cosmos, newEnv({ solids: [...BARS, box] }), CELL);
+  claim(3, way !== null && way.words.every((t) => !hits(box, { x0: t.x, y0: t.y, x1: t.x + MW.wordWidth(t.text) * way.size, y1: t.y + 5 * way.size })), 'a lit galaxy under an open window: the line stands, and no words are behind the window');
+}
 // 5. HOME on: asked of the same code in a run of its own.
 if (plantAt < 0 && red === 0) {
   const ask = `process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; const { loadTs } = require(${JSON.stringify(path.join(__dirname, 'cyclical', 'ts-load.cjs'))}); const m = (n) => loadTs(${JSON.stringify(LIB)} + '/' + n + '.ts'); const [D, S, C, MM] = ['dive', 'sim', 'cycle', 'map-marks'].map((n) => m('cyclical/' + n)); const E = m('engine'); const V = m('knobs').parseValues(m('cyclical/def').CYCLICAL_DEF, { detail: 'low', twinkle: 0, crowd: 0 }); S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 424 * 3600000 + 18 * 60000; const env = { w: 480, h: 270, pointer: null, solids: [], random: () => 0.5, ground: 0 }; const st = D.omegaEngine.init(env, V); D.omegaEngine.step(st, V, env); st.cosmos.root.cam = { x: 0.25, y: 0.43, z: 48 }; const P = Object.fromEntries(E.DYES.map((n, i) => [n, E.pixel(i * 7, 99, 200)])); const px = new Uint32Array(480 * 270); D.omegaEngine.render(st, V, px, P, env); const g = E.pixel(0, 0, 0); console.log(px.filter((v) => v === E.mix(g, E.dye(P, 'moon-ink'), MM.MARK_INK.home)).length, px.filter((v) => v === E.mix(g, E.dye(P, 'moon-ink'), MM.MARK_INK.edge)).length);`;

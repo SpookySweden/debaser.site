@@ -15,22 +15,27 @@ import { trueShare } from './width-words';
  * galaxy instead, with what it is and how far beside it; before any is lit, to the nearest thread. It stands while nothing lit is on
  * the screen, and goes when something is. A dotted line and type, in the theme's moon-ink: no drawing (art.md).
  *
- * Luke has poor eyesight: the letters are never under `WORDS.tall`, and they keep off the screen's middle, the pointer and what
+ * Luke has poor eyesight: the letters are never under `WORDS.tall` (but in a window too narrow for them), and they keep off the screen's middle, the pointer and what
  * the hover says beside it, the black holes, the bars, the ruler, and the corner's label.
  */
 
 /** Screen pixels. `tall`: the least a letter is; `gap`: between the line, the words and each other. */
 export const WORDS = { tall: 24, gap: 12 };
 /**
- * Screen pixels kept clear along the sides, past the bars: `side` everywhere, `ruler` on the right (the page's ruler), `label` where the corner's label is (under the web; over
- * it in SANDBOX, `wide` across, with `strip` for its strip under it). They are the page's, laid over the sky: the engine is not told of them.
+ * Screen pixels kept clear along the sides, past the bars: `side` everywhere, `ruler` on the right (the page's ruler), `label` where the
+ * corner's label is, `wide` across (at the foot, the `dock` right of it; along the top in SANDBOX, with `strip` for its strip at the foot). They are the page's, laid over the sky: the engine is not told of them.
  */
-export const CLEAR = { side: 16, ruler: 172, label: 190, wide: 540, strip: 190 };
-/** Kept clear round the pointer, its hover label to its right, and half the square kept clear in the screen's middle, as a share of its height. */
-const HAND = { left: 48, up: 48, right: 320, down: 64 };
-const MIDDLE = 0.15;
-/** Kept clear round a black hole for its ring and light: so many of its discs across (never more than `most` of the screen's height past its edge), or in a crowd of them `least`. */
-const HOLE = { ring: 3, least: 1.4, most: 0.12 };
+export const CLEAR = { side: 16, ruler: 172, label: 190, wide: 540, dock: 92, strip: 190 };
+/**
+ * What the words keep off, the most room first and less where a small window or a crowded sky leaves no such place (always the thing
+ * itself). `middle`: half the square in the screen's middle, as a share of its height; `ring`: so many of a black hole's discs across,
+ * for its ring and light (never more than HOLE_MOST of the height past its edge); `says`: screen pixels to the pointer's right, where
+ * its hover label is.
+ */
+const ROOMS = [{ middle: 0.15, ring: 3, says: 320 }, { middle: 0.08, ring: 1.4, says: 320 }, { middle: 0.05, ring: 1.2, says: 48 }];
+const HOLE_MOST = 0.12;
+/** Screen pixels round the pointer. */
+const HAND = { left: 48, up: 48, down: 64 };
 /** A galaxy the view has gone by, or more than half faded as it does (`lift.ts` `pickDot`): it is not there to be seen, so neither counted nor pointed at. */
 const GONE_BY = (LIFT.fade + LIFT.gone) / 2;
 
@@ -45,7 +50,7 @@ const within = (r: Rect, x: number, y: number): boolean => x >= r.x0 && x < r.x1
 
 /**
  * The galaxy to point at (its dot, how far off on the web), or null while a lit one is on the screen (in `open`, the sky clear of the bars and
- * SANDBOX's strip, and not under the corner's `label`), or none is left. Before any is lit, a thread's: dim things, so it is pointed at until it is well in (in `room`).
+ * SANDBOX's strip, and not under the corner's `label` or a window), or none is left. Before any is lit, a thread's: dim things, so it is pointed at until it is well in (in `room`).
  */
 export function wayTo(state: CyclicalState, env: EngineEnv, open: Rect, room: Rect, label: Rect): { dot: number; lit: boolean; dx: number; dy: number } | null {
   const { cycle, rails } = state;
@@ -70,7 +75,7 @@ export function wayTo(state: CyclicalState, env: EngineEnv, open: Rect, room: Re
     const dy = nearOn(matterY[i] - cam.y, H);
     const x = env.w / 2 + dx * s * zoom;
     const y = env.h / 2 + dy * s * zoom;
-    if (lit && within(open, x, y) && !within(label, x, y)) return null;
+    if (lit && within(open, x, y) && !within(label, x, y) && !env.solids.some((box) => within(box, x, y))) return null;
     if (!lit && within(room, x, y)) threadSeen = true;
     const d = dx * dx + dy * dy;
     if (d < bestD) [best, bestD] = [i, d];
@@ -92,7 +97,10 @@ function between(env: EngineEnv): Rect {
 }
 
 /** Where the words may stand by the line, best first: which side, and how far along it from its middle, as a share of it. */
-const PLACES = [0, 0.5, -0.5].flatMap((on) => [[1, on], [-1, on]]);
+const PLACES = [0, 0.5, -0.5, 1, -1].flatMap((on) => [[1, on], [-1, on]]);
+
+/** Which of them they stood at last. */
+const STOOD = new WeakMap<CyclicalState, (typeof PLACES)[number]>();
 
 /** The line and its words now, or null. `cell`: how many screen pixels a cell is. */
 export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): LightWay | null {
@@ -124,46 +132,73 @@ export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): Li
   const wide = (size: number): number => Math.max(...says.map(wordWidth)) * size;
   // (On a screen too narrow for them so big, as big as they go.)
   let size = Math.ceil(WORDS.tall / (LETTER.h * cell));
-  while (size > 1 && wide(size) > w * 0.45) size -= 1;
+  while (size > 1 && wide(size) > w * 0.6) size -= 1;
   const tw = wide(size);
   const th = says.length * LETTER.h * size + (says.length - 1) * gap;
 
-  const taken: Rect[] = [{ x0: w / 2 - h * MIDDLE, y0: h / 2 - h * MIDDLE, x1: w / 2 + h * MIDDLE, y1: h / 2 + h * MIDDLE }];
   const at = env.pointer;
-  if (at !== null) taken.push({ x0: at.x - cells(HAND.left), y0: at.y - cells(HAND.up), x1: at.x + cells(HAND.right), y1: at.y + cells(HAND.down) });
   const holes = holesShown(state, env);
-  const round = (share: number): Rect[] =>
-    holes.map(({ x, y, r }) => {
-      const out = Math.min(r * share, r + h * HOLE.most);
+  const windows = env.solids.filter((box) => box.x0 > 0 || box.x1 < w);
+  const keepOff = ({ middle, ring, says: right }: (typeof ROOMS)[number]): Rect[] => [
+    { x0: w / 2 - h * middle, y0: h / 2 - h * middle, x1: w / 2 + h * middle, y1: h / 2 + h * middle },
+    label,
+    ...windows,
+    ...(at === null ? [] : [{ x0: at.x - cells(HAND.left), y0: at.y - cells(HAND.up), x1: at.x + cells(right), y1: at.y + cells(HAND.down) }]),
+    ...holes.map(({ x, y, r }) => {
+      const out = Math.min(r * ring, r + h * HOLE_MOST);
       return { x0: x - out, y0: y - out, x1: x + out, y1: y + out };
-    });
+    }),
+  ];
 
   // Along the line from the middle to where it meets the room's edge: there, or as little nearer as leaves the words a place beside it.
   const reach = (step: number, mid: number, low: number, high: number): number => (step === 0 ? Infinity : ((step > 0 ? high : low) - mid) / step);
-  const edge = Math.min(reach(ux, w / 2, room.x0, room.x1), reach(uy, h / 2, room.y0, room.y1));
-  for (const share of holes.length > 0 ? [HOLE.ring, HOLE.least] : [1]) {
-    const off = [...taken, ...round(share)];
-    for (let t = edge; t >= Math.min(edge, EDGE.long * 1.5); t -= 4) {
+  const edgeTo = (foot: number): number => Math.min(reach(ux, w / 2, room.x0, room.x1), reach(uy, h / 2, room.y0, foot));
+  // (Right of the corner's label the sky goes on down to the dock.)
+  const foot = sandbox ? room.y1 : open.y1 - Math.min(third, cells(CLEAR.dock));
+  const low = edgeTo(foot);
+  const edge = clearOfLine(label, { x: w / 2 + ux * low, y: h / 2 + uy * low, ux, uy }, gap) ? low : edgeTo(room.y1);
+  // (Where they stood last is tried first, so that they don't hop from side to side as the view drifts.)
+  const last = STOOD.get(state);
+  const places = last === undefined ? PLACES : [last, ...PLACES.filter((place) => place !== last)];
+  const most = (tw + th) / 2 + 2 * gap;
+  for (const taken of ROOMS.map(keepOff)) {
+    for (let t = edge; t >= Math.min(edge, EDGE.long * 1.5); t -= 6) {
       const end = { x: w / 2 + ux * t, y: h / 2 + uy * t };
       const mid = { x: end.x - (ux * EDGE.long) / 2, y: end.y - (uy * EDGE.long) / 2 };
-      // (Beside its middle, or slid half its length toward either end.)
-      for (const [side, on] of PLACES) {
-        // (Off to one side of the line, as near as leaves the gap, slid along inside the room.)
-        const most = (tw + th) / 2 + 2 * gap;
-        for (let by = 0; by <= most; by += 2) {
+      // (Beside its middle, or slid as much as its length toward either end.)
+      for (const place of places) {
+        const [side, on] = place;
+        // (Off to one side of the line, as near as leaves the gap or a little farther, slid along inside the room.)
+        for (let by = 0, clear = 0; by <= most && clear < 3; by += 3) {
           const x = Math.round(Math.max(room.x0, Math.min(room.x1 - tw, mid.x + ux * on * EDGE.long - uy * side * by - tw / 2)));
-          const y = Math.round(Math.max(room.y0, Math.min(room.y1 - th, mid.y + uy * on * EDGE.long + ux * side * by - th / 2)));
+          const y = Math.round(Math.max(room.y0, Math.min(foot - th, mid.y + uy * on * EDGE.long + ux * side * by - th / 2)));
           const box = { x0: x, y0: y, x1: x + tw, y1: y + th };
-          const way = { dot: to.dot, ...end, ux, uy, size, words: says.map((text, n) => ({ text, x, y: y + n * (LETTER.h * size + gap) })) };
-          if (!clearOfLine(box, way, gap)) continue;
-          if (!off.some((r) => meet(box, r))) return way;
-          break;
+          if (!clearOfLine(box, { ...end, ux, uy }, gap)) continue;
+          clear += 1;
+          if (taken.some((r) => meet(box, r))) continue;
+          STOOD.set(state, place);
+          return { dot: to.dot, ...end, ux, uy, size, words: says.map((text, n) => ({ text, x, y: y + n * (LETTER.h * size + gap) })) };
         }
       }
     }
   }
-  // (No such place: the line alone, never words over what is there.)
-  return { dot: to.dot, x: w / 2 + ux * edge, y: h / 2 + uy * edge, ux, uy, size, words: [] };
+  // No place right beside it (a small window, a corner): the free one nearest the line's middle.
+  const end = { x: w / 2 + ux * edge, y: h / 2 + uy * edge };
+  const taken = keepOff(ROOMS[ROOMS.length - 1]);
+  let best: { x: number; y: number; d: number } | null = null;
+  for (let y = Math.ceil(room.y0); y <= foot - th; y += 4) {
+    for (let x = room.x0; x <= room.x1 - tw; x += 4) {
+      const box = { x0: x, y0: y, x1: x + tw, y1: y + th };
+      const d = Math.hypot(x + tw / 2 - end.x + (ux * EDGE.long) / 2, y + th / 2 - end.y + (uy * EDGE.long) / 2);
+      if ((best === null || d < best.d) && clearOfLine(box, { ...end, ux, uy }, gap) && !taken.some((r) => meet(box, r))) best = { x, y, d };
+    }
+  }
+  if (best !== null) {
+    const { x, y } = best;
+    return { dot: to.dot, ...end, ux, uy, size, words: says.map((text, n) => ({ text, x, y: y + n * (LETTER.h * size + gap) })) };
+  }
+  // (None at all: the line alone, never words over what is there.)
+  return { dot: to.dot, ...end, ux, uy, size, words: [] };
 }
 
 /** Whether every dot of the line is `gap` cells or more from the words' box. */
