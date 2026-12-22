@@ -2098,7 +2098,8 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     }
     for (let k = 0; k < cycle.holes.length; k += 1) {
       if (!(rails.holeMass[k] > 0)) continue;
-      const r = discOf(rails.holeMass[k], s / low.k, h);
+      const r = holeDisc(cycle, rails, k, s / low.k, h);
+      if (!(r > 0)) continue; // (Just born, it comes from nothing here as everywhere.)
       for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) put(x, y, r, true);
     }
     // Your own, as they grow and go (POINTER's BLACK HOLE).
@@ -2135,7 +2136,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       weighSmall(pixels, w, h, ss, cam.x, cam.y, palette, state.ground, (put) => {
         const traits = traitsOf(cycle);
         for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] !== 1) put(rails.matterX[i], rails.matterY[i], smudgeRadius(cam.z * sigma, traits[i]) * (cam.z * sigma >= ZOOM.smudgeFrom ? 1 : 0), false);
-        for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) put(rails.holeX[k], rails.holeY[k], discOf(rails.holeMass[k], ss, h), true);
+        for (let k = 0; k < cycle.holes.length; k += 1) {
+          const r = rails.holeMass[k] > 0 ? holeDisc(cycle, rails, k, ss, h) : 0;
+          if (r > 0) put(rails.holeX[k], rails.holeY[k], r, true);
+        }
       });
     } else drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
     const next = state.next;
