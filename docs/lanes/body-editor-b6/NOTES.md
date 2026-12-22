@@ -65,9 +65,15 @@ Mending them turned up three more, mended the same way: RESET after a sun had be
 opened afresh showed the last one's loose system.
 
 ## Proof
-- `check-cyclical-edit.cjs`: all held, sections 13a2, 14a to 14g new. PLANTS
-- DRIVE
-- `same-sky.cjs` against `main`: 25 of 27 scenes the same, STARFIELDPLUS's among them. `edit` differs by the card's words. `ground` differs only in what the pointer names (the hidden sun):
-  with that one mend taken out it is the same, and every picture is cell for cell the same with it.
-- Build, typecheck, lint, tokens: passed. CHECKS
-- **Not proved:** speed; how it looks to Luke; anything on the live site; FATED crashes in a system off its rails (they leave such a system alone, read in the code).
+The code is `ddb69e76`; the commit after it changes only these notes. The whole proof ran on `33f84572`; after it came two small changes (a path nothing reached taken out of `edit-live.ts`; the
+drive and one claim), and the checks they touch and the Windows drive ran again on `ddb69e76`.
+- `check-cyclical-edit.cjs`: all held; new sections 13a2 and 14a to 14g. Plants (`Temp/cyclical/mutate-edit.cjs`): 116, all red. (On `33f84572` two stayed green. One showed a weak claim, now stronger and red;
+  the other broke the path taken out, and went with it.)
+- `drive-cyclical-edit.cjs`: OK on GitHub's Windows, and here. Once here, with the machine full, the sun at three times its mass read smaller than before; it has not come again in four runs. My guess is a
+  falling world in front of it. The step now looks a few times and keeps a picture (`b6-sun-hidden-*`).
+- `checks:changed`: 198 of 202 passed. Red: `check-floating-player.cjs` and `check-starfieldplus-descent.cjs` (red on `main` here too) and `check-cyclical-dive.cjs` for its frame times only: all 567 of its other claims hold, and
+  `main` misses frame times here too. `check-build-trace.cjs` had no fresh build there; run on one, it passed.
+- `same-sky.cjs` against `main`: 25 of 27 scenes the same, STARFIELDPLUS's among them. `edit` differs by the card's words. `ground` differs only in what the pointer names (the hidden sun): every picture in it is cell for cell the
+  same, and with that one mend taken out so are the words.
+- Build, typecheck, lint, tokens: passed.
+- **Not proved:** speed; how it looks to Luke; anything on the live site. FATED crashes leave a system off its rails alone (read in the code, not run). Going down to the ground of a loose world was not flown.
