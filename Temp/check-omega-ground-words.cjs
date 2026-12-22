@@ -25,7 +25,7 @@ const READOUT = path.join(LIB, 'cyclical', 'readout.ts');
 const DIVE = path.join(LIB, 'cyclical', 'dive.ts');
 /** Each: the claim that must go red, the file, the text and what is put in its place. */
 const PLANTS = {
-  'north turned round': ['THERE', WORDS, 'across, (-y * z) / across], e: [', '-across, (-y * z) / across], e: ['],
+  'north turned round': ['THERE', WORDS, '% 8) + 8) % 8 };', '% 8) + 12) % 8 };'],
   'east and west changed over': ['THERE', WORDS, 'bearing: Math.atan2(east, north)', 'bearing: Math.atan2(-east, north)'],
   'measured straight through the world': ['THERE', WORDS, 'far: Math.atan2(Math.hypot(north, east), up)', 'far: Math.hypot(up - 1, north, east)'],
   'every world the size of the Earth': ['THERE', WORDS, 'w.radius * UNITS.earthsPerRadius * 6371', '6371'],
@@ -35,12 +35,12 @@ const PLANTS = {
   'every rise a range': ['PLACE', WORDS, 'mountains: 0.12', 'mountains: 0.03'],
   'a crater read off the wrong lattice': ['PLACE', WORDS, 'layer += 1, s *= 1.9', 'layer += 1, s *= 1.8'],
   'the sea floor named as land': ['LAND', WORDS, 'FP, false) >= 0 ? LAND', 'FP, false) >= -0.2 ? LAND'],
-  'the first land met, not the nearest': ['LAND', WORDS, 'if (best === null || b < best.far)', 'if (best === null || b > best.far)'],
+  'the rings too far apart': ['LAND', WORDS, 'by: 1.15', 'by: 3'],
   'the far ring taken for the shore': ['LAND', WORDS, 'k < 3 && a < b', 'false'],
   'a line that flickers': ['STEADY', WORDS, 'HOLD = 3500', 'HOLD = 0'],
   'a line that never changes': ['STEADY', WORDS, 'HOLD = 3500', 'HOLD = 1e12'],
   'the road there remembered': ['READERS', WORDS, '(settled && moved > 0) || ', ''],
-  'said from high up': ['NONE', WORDS, 'from: RAYCAST_FROM, till', 'from: 1, till'],
+  'said from high up': ['NONE', WORDS, 'from: RAYCAST_FROM, till: RAYCAST_FROM * 1.15', 'from: 1, till: 1.2'],
   'left behind on the way out': ['NONE', DIVE, 'if (known !== undefined) GROUND_OF.delete(galaxy);', ''],
   'the straight look, the ground lying flat': ['MIDDLE', WORDS, 'STANDS = 5', 'STANDS = 0'],
   'KM with nothing to measure by': ['WORDS', READOUT, "measured ? `${kmSaid(km).toLocaleString('en-US')} KM`", "true ? `${kmSaid(km).toLocaleString('en-US')} KM`"],
@@ -147,6 +147,8 @@ const walk = (p, degrees, far) => {
   const way = north.map((n, i) => n * c + east[i] * s);
   return p.map((x, i) => x * Math.cos(far) + way[i] * Math.sin(far));
 };
+/** The rises the table in the lane's folder gives (WORDS.md), not the file's own. */
+const RISE = { hills: 0.03, mountains: 0.12 };
 const LEVEL = 7;
 /** The drawn tile holding a place (7 levels down: a sample every 0.001 radians), its parents baked as the terrain bakes them, and where in it. */
 function tileAt(one, p) {
@@ -225,9 +227,9 @@ function isTrue(one, p, word) {
   if (word === 'CRATER') return bowlAt(w, p) >= 11;
   if (near.share('SEA', 'DEEP') > 0.5 || (w.hasSea && h < 0)) return false;
   const rise = riseAt(w, p);
-  if (word === 'MOUNTAINS') return rise >= G.RISE.mountains * 0.85;
-  if (word === 'HILLS') return rise >= G.RISE.hills * 0.85 && rise <= G.RISE.mountains * 1.6;
-  if (rise > G.RISE.hills * 1.8) return false;
+  if (word === 'MOUNTAINS') return rise >= RISE.mountains * 0.85;
+  if (word === 'HILLS') return rise >= RISE.hills * 0.85 && rise <= RISE.mountains * 1.6;
+  if (rise > RISE.hills * 1.8) return false;
   if (word === 'BEACH') return near.share('SAND') > 0.3 && [...Array(24).keys()].some((k) => heightAt(w, walk(p, k * 15, 0.0031)) < 0);
   // (A valley's banks are drawn green in dry country: `tiles.ts`.)
   if (word === 'DESERT') return near.share('DUNES', 'HOT_DESERT', 'SALT', 'COLD_DESERT', 'GRASS', ...(w.kind === 'eye' ? ['BASALT'] : [])) > 0.5;
@@ -308,6 +310,10 @@ if (doing('PLACE', 'THERE', 'LAND')) {
         seaLines += 1;
         const [x, y, z] = (() => { const g = G.newGroundWords(); G.groundStep(g, one.w, one.net, p, 0, G.never); return [g.found.x, g.found.y, g.found.z]; })();
         claim('LAND', heightAt(one.w, [x, y, z]) >= 0, `${where} | the land named is at height ${heightAt(one.w, [x, y, z]).toFixed(3)}`);
+        // Its near edge, not somewhere on it: a twentieth of the way short of it is sea still.
+        const line = G.wayFrom(p, [x, y, z]);
+        // (But at the least distance there is a word for: that shore is beside you.)
+        if (line.far > 0.0018) claim('LAND', heightAt(one.w, G.goFrom(p, line.bearing, line.far * 0.95)) < 0, `${where} | land already ${(line.far * 0.95 * kmARadian).toFixed(0)} KM out that way`);
         // None much nearer, by the eight ways: a strip of it as wide as the words ask (0.002) every ring closer than three quarters of the way.
         let sooner = null;
         for (let way = 0; way < 360 && sooner === null; way += 45) for (const off of [-12, -4, 4, 12]) {
@@ -320,6 +326,19 @@ if (doing('PLACE', 'THERE', 'LAND')) {
     }
   }
   console.log(`   ${PLACES * worlds.length} places on ${worlds.length} worlds: ${Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}; ${seaLines} over a sea with land named; ${nothing} with nothing to go to`);
+  if (doing('PLACE')) {
+    // The craters, few and far between: looked for on the three airless worlds, each held to the bowl the heights make.
+    let bowls = 0;
+    const many = T.fibonacci(420);
+    for (const each of worlds.filter((one) => one.kind === 'airless')) for (let n = 0; n < 420; n += 1) {
+      const p = [many[n * 3], many[n * 3 + 1], many[n * 3 + 2]];
+      if (R.GROUND[G.kindAt(make(each).w, null, p)] !== 'CRATER') continue;
+      bowls += 1;
+      claim('PLACE', bowlAt(make(each).w, p) >= 11, `${each.body.id} ${p.map((v) => v.toFixed(3)).join(' ')}: A CRATER FLOOR, with walls ${bowlAt(make(each).w, p)} ways of 16`);
+    }
+    console.log(`   ${bowls} crater floors in 1,260 places on the airless worlds`);
+    claim('PLACE', bowls >= 40, `crater floors are found (${bowls})`);
+  }
   claim('PLACE', Object.keys(tally).length >= 9 || !doing('PLACE'), `at least nine of the words met (${Object.keys(tally).length})`);
   claim('LAND', seaLines >= 25 || !doing('LAND'), `at least 25 seas with land named (${seaLines})`);
 }
@@ -470,27 +489,37 @@ if (doing('NONE', 'MIDDLE', 'COST')) {
   const line = R.whereLine(read());
   claim('NONE', read().some((m) => m.id === 'ground') && !/FROM ITS SUN/.test(line) && / · .* KM /.test(line), `at 0.01 up the line is the ground's: "${line}"`);
   const { c } = galaxy.visit.terrain;
-  // MIDDLE: the raycast's own hit in the middle of the frame, in the planet's frame.
-  const last = T.rayLast();
-  if (last !== null) {
-    let worst = 0;
+  // MIDDLE: the raycast's own hit in the middle of the frame, over high ground (which stands up) at four heights: how far ahead of the place under the camera, the
+  // same whichever frame it is told in.
+  if (doing('MIDDLE')) {
+    const world = T.terrainWorld(galaxy.terrain, galaxy.systems, galaxy.visit.system, galaxy.visit.planet);
+    const spots = T.fibonacci(4000);
     let n = 0;
-    const { grid, us, vs } = last;
-    const col = us.reduce((best, u, i) => (Math.abs(u) < Math.abs(us[best]) ? i : best), 0);
-    const row = vs.reduce((best, v, i) => (Math.abs(v) < Math.abs(vs[best]) ? i : best), 0);
-    const i = row * us.length + col;
-    const basis = T.cameraBasis(c, {});
-    const [cam, hit] = [last.cam, [grid.gx?.[i], grid.gy?.[i], grid.gz?.[i]]];
-    claim('MIDDLE', hit.every(Number.isFinite), `the raycast has a hit in the middle (${Object.keys(grid).join(' ')})`);
-    // How far off along the ground from the point under the camera: the same whichever frame it is told in.
-    const under = norm([cam[0], cam[1], cam[2]]);
-    const drawnFar = Math.acos(Math.min(1, hit.reduce((a, v, k) => a + (v / Math.hypot(...hit)) * under[k], 0)));
-    const middle = G.middleOf(T.terrainWorld(galaxy.terrain, galaxy.systems, galaxy.visit.system, galaxy.visit.planet), c);
-    const readFar = Math.acos(Math.min(1, middle.reduce((a, v, k) => a + v * norm([basis.px, basis.py, basis.pz])[k], 0)));
-    worst = Math.abs(readFar / drawnFar - 1);
-    n += 1;
-    claim('MIDDLE', n > 0 && worst < 0.12, `the place read lies ${readFar.toFixed(4)} radians ahead, the one drawn in the middle ${drawnFar.toFixed(4)}`);
-  } else claim('MIDDLE', false, 'no raycast this low');
+    for (const high of [0.004, 0.007, 0.012, 0.018]) {
+      let p;
+      do {
+        n += 37;
+        p = [spots[n * 3], spots[n * 3 + 1], spots[n * 3 + 2]];
+      } while (!(heightAt(world, p) > 0.15 && heightAt(world, walk(p, 0, 0.015)) > 0.15 && heightAt(world, walk(p, 0, 0.03)) > 0.1));
+      const there = T.makeCamera(...p, ...walk(p, 0, 0.01).map((v, i) => v - p[i]), 1 + high, 0.003);
+      for (const part of ['g', 't', 'gAim', 'tAim']) c[part].set(there[part]);
+      c.lh = c.lhAim = there.lh;
+      // (Till its tiles are baked.)
+      for (let k = 0; k < 160; k += 1) picture();
+      const last = T.rayLast();
+      if (last === null) {
+        claim('MIDDLE', false, `no raycast at ${high}`);
+        continue;
+      }
+      const nearest = (list) => list.reduce((best, v, i) => (Math.abs(v) < Math.abs(list[best]) ? i : best), 0);
+      const i = nearest(last.vs) * last.us.length + nearest(last.us);
+      const hit = [last.grid.gx[i], last.grid.gy[i], last.grid.gz[i]];
+      const under = norm([last.cam[0], last.cam[1], last.cam[2]]);
+      const ahead = (a, b) => Math.acos(Math.min(1, a.reduce((sum, v, k) => sum + v * b[k], 0)));
+      const [drawn, told] = [ahead(norm(hit), under), ahead(G.middleOf(world, c), [...c.g])];
+      claim('MIDDLE', last.grid.hit[i] === 1 && Math.abs(told / drawn - 1) < 0.15, `at ${high} up: the place read lies ${told.toFixed(4)} radians ahead, the one drawn in the middle ${drawn.toFixed(4)}`);
+    }
+  }
   if (doing('COST')) {
     // What a picture's share takes, over the same way down again: the words' own part, by the sky's own clock.
     const spent = [];
