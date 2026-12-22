@@ -26,7 +26,7 @@ function starsOf(K, g, book) {
   return { middling: middling?.k ?? -1, great: great?.k ?? -1, kelvinOf: V.kelvinOf };
 }
 /** A path through [second, value] points, straight between them. */
-const along = (points, t) => { let i = 1; while (i < points.length - 1 && points[i][0] < t) i += 1; const [[a, va], [b, vb]] = [points[i - 1], points[i]]; return va + (vb - va) * Math.max(0, Math.min(1, (t - a) / Math.max(1e-9, b - a))); };
+const along = (points, t) => { if (points.length === 1) return points[0][1]; let i = 1; while (i < points.length - 1 && points[i][0] < t) i += 1; const [[a, va], [b, vb]] = [points[i - 1], points[i]]; return va + (vb - va) * Math.max(0, Math.min(1, (t - a) / Math.max(1e-9, b - a))); };
 
 /** The three parts, by the book: which sun, and at which second of the film which minute of the hour it is, and how far off the camera stands (log of the visit's zoom; `p`: seen whole). */
 function planOf(book, stars) {

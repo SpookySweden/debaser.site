@@ -38,9 +38,9 @@ const PLANTS = {
   'all-shown-long': [5, ['whole(mass * 1000) >= HEAVY * 1000 ? Math.max(', 'mass >= 0 ? Math.max(']],
   'crowd-by-heat': [8, ['{ crowd: gas[best] }', '{ crowd: whole(suns[best].heat * 1000) }']],
   'fed-whatever-it-weighs': [9, ['emberOf(first) + second - emberOf(second) >= LATE.most', 'true']],
-  'late-before-its-shell': [9, ['Math.max(life[k], lifeOf(second, lives)) + Math.max(1, whole(waits * STEPS))', 'Math.max(1, whole(waits * STEPS))']],
+  'late-before-its-shell': [2, ['Math.max(life[k], lifeOf(second, lives)) + Math.max(1, whole(waits * STEPS))', 'Math.max(1, whole(waits * STEPS))']],
   'widest-first': [9, ['Math.max(0, Math.min(1, near))', '(1 - Math.max(0, Math.min(1, near)))']],
-  'late-by-itself': [9, ['shell[k], { late: true }', 'birth[k], { late: true }']],
+  'late-by-itself': [2, ['shell[k], { late: true }', 'birth[k], { late: true }']],
   'nothing-pushes': [6, ['pushed[next[i]] += Math.floor((how * left[i]) / reach2);', '']],
   'death-hidden': [7, ['book.dies[k] < STEPS ? book.dies[k] / STEPS : Infinity', 'book.dies[k] < STEPS / 2 ? book.dies[k] / STEPS : Infinity']],
 };
