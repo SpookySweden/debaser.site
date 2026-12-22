@@ -29,6 +29,8 @@ const PLANTS = {
   'pointing away': ['x: w / 2 + ux * t, y: h / 2 + uy * t', 'x: w / 2 - ux * t, y: h / 2 - uy * t'],
   'never going': ['if (lit) return null;', ''],
   'words on the pointer': ['if (at !== null) taken.push(', 'if (false) taken.push('],
+  'words on a black hole': ['const holes = holesShown(state, env);', 'const holes = [];'],
+  'under the corner\'s label': ['label: 190', 'label: 60'],
   'words small': ['WORDS.tall / (LETTER.h * cell)', '1 / (LETTER.h * cell)'],
 };
 const plantAt = process.argv.indexOf('--plant');
@@ -72,6 +74,8 @@ const E = mod('engine');
 
 let red = 0;
 let green = 0;
+/** The views with a black hole in them. */
+let holed = 0;
 const claim = (n, right, what) => {
   if (right) green += 1;
   else red += 1;
@@ -158,7 +162,7 @@ function marks(state, env) {
     if (px[c] === lineInk) line.push({ x: (c % w) + 0.5, y: Math.floor(c / w) + 0.5 });
     else if (px[c] === wordInk) words.add(c);
   }
-  return { line, words, all };
+  return { line, words, all, bare };
 }
 const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * 180) / Math.PI;
 /** The words read back off the picture: `text` found, drawn some whole number of times its size; its box in cells. */
@@ -179,7 +183,7 @@ const hits = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 /** Claims 1 and 2 of one view: the line toward `target`, and its words. */
 function holds(what, state, env, target, said) {
   const { cosmos } = state;
-  const { line, words } = marks(state, env);
+  const { line, words, bare } = marks(state, env);
   const to = { x: round(cosmos.rails.matterX[target] - cosmos.root.cam.x, W), y: round(cosmos.rails.matterY[target] - cosmos.root.cam.y, H) };
   const want = Math.atan2(to.y, to.x);
   if (line.length < 12) {
@@ -194,6 +198,7 @@ function holds(what, state, env, target, said) {
   const off = Math.max(degrees(Math.atan2(ends[1].y - ends[0].y, ends[1].x - ends[0].x), want), degrees(Math.atan2(mid.y - h / 2, mid.x - w / 2), want));
   claim(1, off <= 5, `${what}: a line of ${line.length} cells, ${off.toFixed(1)} degrees off the nearest (${said[0]}, ${said[1]})`);
   const boxes = said.map((text) => findWords(words, text));
+  if (process.env.WAY_SAY && boxes.includes(null)) console.log(JSON.stringify({ env, holes: S.holesShown(cosmos, env), to }));
   claim(2, boxes.every((b) => b !== null && b.size * 5 * CELL >= 24), `${what}: it says ${said.join(' / ')}, letters ${boxes.map((b) => (b === null ? 'not found' : `${b.size * 5 * CELL} px tall`)).join(', ')}`);
   if (boxes.includes(null)) return;
   const box = { x0: Math.min(...boxes.map((b) => b.x0)), y0: Math.min(...boxes.map((b) => b.y0)), x1: Math.max(...boxes.map((b) => b.x1)), y1: Math.max(...boxes.map((b) => b.y1)) };
@@ -201,7 +206,14 @@ function holds(what, state, env, target, said) {
   claim(2, beside >= 1 && beside <= 12, `${what}: the words are beside the line, ${beside.toFixed(1)} cells from it`);
   const middle = { x0: w / 2 - h / 8, y0: h / 2 - h / 8, x1: w / 2 + h / 8, y1: h / 2 + h / 8 };
   const p = env.pointer;
-  claim(2, !hits(box, middle) && BARS.every((b) => !hits(box, b)) && box.x0 >= 0 && box.x1 <= w, `${what}: they are off the screen's middle and the bars`);
+  claim(2, !hits(box, middle) && BARS.every((b) => !hits(box, b)) && box.x0 >= 0 && box.x1 <= w - 160 / CELL && !hits(box, { x0: 0, y0: h - 14 - 128 / CELL, x1: 500 / CELL, y1: h }), `${what}: they are off the screen's middle, the bars, the ruler and the corner's label`);
+  // (A black hole's disc is black through and through, `HOLE` in sim.ts; a lone black cell is a jet's or a mark's edge. An empty cell is 0.)
+  const BLACK = E.pixel(0, 0, 0);
+  const disc = (c) => [-w - 1, -w, -w + 1, -1, 0, 1, w - 1, w, w + 1].every((n) => bare[c + n] === BLACK);
+  let on = 0;
+  for (let y = Math.max(0, box.y0 - 2); y < box.y1 + 2; y += 1) for (let x = Math.max(0, box.x0 - 2); x < box.x1 + 2; x += 1) if (disc(y * w + x)) on += 1;
+  if (bare.some((_, c) => disc(c))) holed += 1;
+  claim(2, on === 0, `${what}: they are off every black hole (${on} cells of one under them)`);
   if (p !== null) claim(2, !hits(box, { x0: p.x - 8, y0: p.y - 8, x1: p.x + 60, y1: p.y + 12 }), `${what}: they are off the pointer and what it says`);
 }
 const nearestOf = (cosmos, list) => list.filter(({ i }) => shows(cosmos, i)).map(({ i }) => ({ i, d: Math.hypot(round(cosmos.rails.matterX[i] - cosmos.root.cam.x, W), round(cosmos.rails.matterY[i] - cosmos.root.cam.y, H)) })).sort((a, b) => a.d - b.d)[0]?.i ?? -1;
@@ -209,7 +221,7 @@ const kindOf = (cosmos, i) => P.KIND_IDS[P.placesOf(cosmos.cycle).kind[P.patchIn
 const inView = (cosmos, i) => { const p = S.dotAt(cosmos, i, newEnv()); return p.x >= 0 && p.x < w && p.y >= 0 && p.y < h; };
 const saidOf = (cosmos, i) => [`${kindOf(cosmos, i)} GALAXY`, lyText(lyOf(cosmos, i))];
 
-for (const minute of [15.5, 18, 30, 40, 50]) {
+for (const minute of [15.5, 18, 30, 40, 45.25, 50]) {
   const state = open(minute);
   const { cosmos } = state;
   const all = lives(cosmos);
@@ -259,6 +271,7 @@ for (const minute of [8, 14]) {
   state.cosmos.root.cam = state.cosmos.root.camTo = { x: 0.3, y: 0.3, z: 40 };
   claim(4, lives(state.cosmos).length === 0 && marks(state, newEnv()).all === 0, 'POINT B: every galaxy is taken, and nothing is pointed at');
 }
+if (holed < 3) throw new Error(`2: only ${holed} views had a black hole in them: nothing was held`);
 // 5. HOME on: asked of the same code in a run of its own.
 if (plantAt < 0 && red === 0) {
   const ask = `process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; const { loadTs } = require(${JSON.stringify(path.join(__dirname, 'cyclical', 'ts-load.cjs'))}); const m = (n) => loadTs(${JSON.stringify(LIB)} + '/' + n + '.ts'); const [D, S, C, MM] = ['dive', 'sim', 'cycle', 'map-marks'].map((n) => m('cyclical/' + n)); const E = m('engine'); const V = m('knobs').parseValues(m('cyclical/def').CYCLICAL_DEF, { detail: 'low', twinkle: 0, crowd: 0 }); S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 424 * 3600000 + 18 * 60000; const env = { w: 480, h: 270, pointer: null, solids: [], random: () => 0.5, ground: 0 }; const st = D.omegaEngine.init(env, V); D.omegaEngine.step(st, V, env); st.cosmos.root.cam = { x: 0.25, y: 0.43, z: 48 }; const P = Object.fromEntries(E.DYES.map((n, i) => [n, E.pixel(i * 7, 99, 200)])); const px = new Uint32Array(480 * 270); D.omegaEngine.render(st, V, px, P, env); const g = E.pixel(0, 0, 0); console.log(px.filter((v) => v === E.mix(g, E.dye(P, 'moon-ink'), MM.MARK_INK.home)).length, px.filter((v) => v === E.mix(g, E.dye(P, 'moon-ink'), MM.MARK_INK.edge)).length);`;

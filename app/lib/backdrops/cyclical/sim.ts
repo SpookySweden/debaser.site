@@ -2841,6 +2841,22 @@ export function lifeDotOf(state: CyclicalState, dot: number): number {
   return galaxySeed(state.u, state.n, state.cycle.matter, dot) === HOME_SEED ? homeDotOf(state.cycle) : dot;
 }
 
+/** Every black hole of the web as drawn now: its middle and its disc's radius, in cells (`light-way.ts` keeps its words off them). */
+export function holesShown(state: CyclicalState, env: EngineEnv): { x: number; y: number; r: number }[] {
+  const { rails, cycle } = state;
+  const low = lowView(env.w, env.h, viewAt(env.w, env.h, state.root.cam, spreadOf(state)));
+  const at = cellToUniverse(low, env.w / 2, env.h / 2);
+  const out: { x: number; y: number; r: number }[] = [];
+  for (let k = 0; k < cycle.holes.length; k += 1) {
+    if (!(rails.holeMass[k] > 0)) continue;
+    const r = Math.max(discOf(rails.holeMass[k], low.s / low.k, env.h), 1);
+    const x = env.w / 2 + nearOn(rails.holeX[k] - at.x, W) * low.s;
+    const y = env.h / 2 + nearOn(rails.holeY[k] - at.y, H) * low.s;
+    if (x > -3 * r && x < env.w + 3 * r && y > -3 * r && y < env.h + 3 * r) out.push({ x, y, r });
+  }
+  return out;
+}
+
 /** What a galaxy's heart is, in suns, or 0 for none: home's, a seat's (its cosmos hole's own figure), a spiral's or giant's by its seed. */
 export function heartSunsOf(state: CyclicalState, dot: number): number {
   const cycle = state.cycle;
