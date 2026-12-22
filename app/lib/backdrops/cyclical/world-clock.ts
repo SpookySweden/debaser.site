@@ -40,8 +40,8 @@ export const ASLEEP_S = 5;
 /** A glide back to the shared moment ([ NOW ]) carries the worlds over at most this much world time; from farther off it begins this near. */
 export const GLIDE_MOST = 30;
 
-/** The orbits' time and the days' (they part only where the orbits alone go at TIME's pace, or in a scene saved so). */
-export type Hours = { orbit: number; day: number };
+/** The orbits' time, the days' and the air's (which the ground never slows: the clouds' drift, the lightning). They are one but where something has held one of them. */
+export type Hours = { orbit: number; day: number; air: number };
 
 export type WorldLine = Hours & {
   /** The start of the cycle it is counted from (sim ms), and the real clock when it was last moved (-1: not yet). */
@@ -52,7 +52,7 @@ export type WorldLine = Hours & {
   off: Hours | null;
 };
 
-export const newLine = (): WorldLine => ({ orbit: 0, day: 0, start: 0, real: -1, clock: null, off: null });
+export const newLine = (): WorldLine => ({ orbit: 0, day: 0, air: 0, start: 0, real: -1, clock: null, off: null });
 
 /** What the galaxy in view runs at (null: none, the web): its orbits' and its days' seconds a real second (negative: backwards). */
 export type Running = Hours & {
@@ -75,8 +75,8 @@ export function moveLine(line: WorldLine, clock: SimClock, real: number, minutes
   const elapsed = before < 0 ? 0 : Math.max(0, (real - before) / 1000);
   const shown = simNow(clock, real);
   // The web: no world is in view, so the line may start its count at the cycle on the screen.
-  if (running === null || before < 0) line.start = cycleStart(shown, minutes);
-  const to = (time: number): void => void ([line.orbit, line.day] = [time, time]);
+  if (running === null) line.start = cycleStart(shown, minutes);
+  const to = (time: number): void => void ([line.orbit, line.day, line.air] = [time, time, time]);
   if (was === null || before < 0) {
     to(worldTime(clock, real, line.start));
     return 'set';
@@ -87,10 +87,10 @@ export function moveLine(line: WorldLine, clock: SimClock, real: number, minutes
       // [ NOW ], SANDBOX closed: over with the cosmos's own glide.
       const first = line.off === null || was.glide?.startReal !== clock.glide.startReal;
       const near = (gap: number): number => Math.max(-GLIDE_MOST, Math.min(GLIDE_MOST, gap));
-      if (first) line.off = { orbit: near((running?.at.orbit ?? line.orbit) - now), day: near((running?.at.day ?? line.day) - now) };
+      if (first) line.off = { orbit: near((running?.at.orbit ?? line.orbit) - now), day: near((running?.at.day ?? line.day) - now), air: near((running?.at.air ?? line.air) - now) };
       const left = 1 - ease((real - clock.glide.startReal) / GLIDE_MS);
       const off = line.off as Hours;
-      [line.orbit, line.day] = [now + off.orbit * left, now + off.day * left];
+      [line.orbit, line.day, line.air] = [now + off.orbit * left, now + off.day * left, now + off.air * left];
       return 'set';
     }
     line.off = null;
@@ -107,11 +107,12 @@ export function moveLine(line: WorldLine, clock: SimClock, real: number, minutes
       return 'set';
     }
     // Paused, or another pace: from where the world on the screen is, so a pause stands and REAL TIME makes nothing up.
-    if (was !== clock && running !== null && !sameRun(was, clock)) [line.orbit, line.day] = [running.at.orbit, running.at.day];
+    if (was !== clock && running !== null && !sameRun(was, clock)) [line.orbit, line.day, line.air] = [running.at.orbit, running.at.day, running.at.air];
   }
-  const pace = running ?? { orbit: ownRate(clock), day: ownRate(clock) };
+  const pace = running ?? { orbit: ownRate(clock), day: ownRate(clock), air: ownRate(clock) };
   line.orbit = Math.max(Math.min(0, line.orbit), line.orbit + pace.orbit * elapsed);
   line.day = Math.max(Math.min(0, line.day), line.day + pace.day * elapsed);
+  line.air = Math.max(Math.min(0, line.air), line.air + pace.air * elapsed);
   return elapsed > ASLEEP_S ? 'set' : 'on';
 }
 

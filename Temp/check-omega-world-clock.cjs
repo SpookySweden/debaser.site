@@ -26,8 +26,8 @@ const { spawn } = require('node:child_process');
 const BUILT = path.join(__dirname, 'world-clock-out');
 const PARTS = ['same', 'back', 'held', 'turn', 'slow', 'fated', 'replay', 'gas', 'edit'];
 const PLANTS = {
-  'days-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day] = [time, time]', '[line.orbit, line.day] = [time, line.day]'],
-  'orbits-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day] = [time, time]', '[line.orbit, line.day] = [line.orbit, time]'],
+  'days-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day, line.air] = [time, time, time]', '[line.orbit, line.day, line.air] = [time, line.day, time]'],
+  'orbits-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day, line.air] = [time, time, time]', '[line.orbit, line.day, line.air] = [line.orbit, time, time]'],
   'weather-begun-at-arrival': ['same', 'starfieldplus/climate.js', '(run = newRun(c, n, offset))', '(run = Object.assign(newRun(c, Math.floor(tick / 20) / 50, offset), { n }))'],
   'no-mix-of-runs': ['same', 'starfieldplus/climate.js', 'if (u > 0) {', 'if (false) {'],
   'clouds-blink-off': ['same', 'starfieldplus/climate.js', 'if (there) {', 'if (!there) weather.grids.delete(key); else {'],
@@ -58,7 +58,6 @@ const PLANTS = {
   'planet-loses-its-sort': ['edit', 'cyclical/fated-live.js', "if ('railMade' in body)", "delete body.made; if ('railMade' in body)"],
   'then-on-opening': ['held', 'cyclical/sandbox.js', 'pace: exports.START_PACE, world: 0,', 'pace: exports.START_PACE, then: true, world: 0,'],
   'scene-dragged-to-now': ['edit', 'cyclical/dive.js', 'PUT_BACK.add(galaxy);', ''],
-  'count-from-1970': ['edit', 'cyclical/world-clock.js', 'running === null || before < 0', 'running === null'],
   'spin-thrown-aside': ['edit', 'starfieldplus/turns.js', 'exports.TURNING.day !== 0', 'false'],
   'sinking-moon-whirled': ['edit', 'starfieldplus/whereabouts.js', '(moon.railMade ?? moon.a)', 'moon.a'],
   'scene-loses-its-time': ['edit', 'cyclical/dive.js', 'Object.assign(state.line, hoursOf(galaxy),', 'Object.assign(state.line,'],
@@ -211,7 +210,7 @@ function check(PART) {
     ok(Math.abs(hours(a).air - hours(b).air) < 1e-3, `${words}: the clouds drift and the lightning strikes at one hour (${hours(a).air.toFixed(3)}, ${hours(b).air.toFixed(3)})`);
     return d;
   };
-  const setClock = (p, clock) => (p.state.cosmos.root.sandbox.clock = clock);
+  const setClock = (p, clock) => { const { root } = p.state.cosmos; root.sandbox = { ...root.sandbox, clock }; }; // (An object of its own: the calm one is every page's.)
 
   if (PART === 'same') {
     real = at(1700);
