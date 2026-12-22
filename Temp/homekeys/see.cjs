@@ -1,5 +1,5 @@
 // HOME's LIFE and ENTROPY keys drawn at Luke's setup (600 x 323 cells, CYCLE 10, DETAIL HIGH, the real dyes), in process: into
-// HOME by the wheel, then a picture of each moment, and what the keys add to a frame. Pictures: Temp/browse/homekeys-*.png.
+// HOME by the wheel, then a picture of each moment, and what the keys add to a frame. Pictures: beside its compiled code, out/homekeys-*.png.
 //   node Temp/homekeys/see.cjs [--no-build]
 const fs = require('node:fs'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -58,8 +58,8 @@ console.log('rung', s.rung, 'HOME', s.seed === G.HOME_SEED, 'scale', O.scaleOf(s
 const save = async (name) => {
   const buf = Buffer.alloc(W * H * 3);
   for (let i = 0; i < px.length; i += 1) { buf[i * 3] = px[i] & 255; buf[i * 3 + 1] = (px[i] >>> 8) & 255; buf[i * 3 + 2] = (px[i] >>> 16) & 255; }
-  fs.mkdirSync(path.join(ROOT, 'Temp', 'browse'), { recursive: true });
-  await sharp(buf, { raw: { width: W, height: H, channels: 3 } }).resize(W * 3, H * 3, { kernel: 'nearest' }).png().toFile(path.join(ROOT, 'Temp', 'browse', `homekeys-${name}.png`));
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  await sharp(buf, { raw: { width: W, height: H, channels: 3 } }).resize(W * 3, H * 3, { kernel: 'nearest' }).png().toFile(path.join(OUT_DIR, `homekeys-${name}.png`));
 };
 // The clock put at a share of this cycle, as the dragged scale puts it.
 const scrub = (f) => { const c = s.cosmos.root.sandbox.clock; s.cosmos.root.sandbox.clock = B.setPace(B.scrubTo(c, t, B.momentAt(c, t, 10, f)), t, B.HOUR_S, 10); };
