@@ -400,12 +400,11 @@ async function theOffer(browser) {
   await page.getByRole('button', { name: '+ NEW POST' }).first().click();
   const words = page.getByPlaceholder('Write the post...');
   await words.waitFor({ timeout: 30000 });
-  const form = page.locator('form', { has: words });
-  if ((await form.locator('input[type="text"], input:not([type])').count()) > 0) await form.locator('input[type="text"], input:not([type])').first().fill('HELLO');
+  await page.getByLabel('TITLE:').fill('HELLO');
   await words.fill('my first post');
   await page.getByRole('button', { name: '[ FILE POST ]' }).click();
   await page.locator('[data-offer="yes"]').waitFor({ timeout: 30000 }).catch(() => undefined);
-  check((await line(page).count()) === 1, 'its first post brings the offer');
+  check((await line(page).count()) === 1, 'its first post brings the offer', (await page.locator('text=/^(ERROR|OK):/').allInnerTexts()).join(' '));
   await page.screenshot({ path: join(OUT, 'offer-after-first-post.png') });
   await context.close();
 
