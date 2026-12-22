@@ -24,13 +24,14 @@
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
 import { R8, REUSE, finishOver, scaleEight } from './finish';
+import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
 export const RELIEF = 0.0012;
 
 /** What kind of world it is: picks its water, its craters and (biome.ts) its biome table. */
-export type WorldKind = 'temperate' | 'ocean' | 'desert' | 'ice' | 'volcanic' | 'metal' | 'airless' | 'gas' | 'anomaly';
+export type WorldKind = 'temperate' | 'ocean' | 'desert' | 'ice' | 'volcanic' | 'metal' | 'airless' | 'gas' | 'anomaly' | 'eye';
 
 export type World = {
   /** `${galaxy seed}:${body id}`: the key its tiles are kept under (a dive into another galaxy never shares them). */
@@ -97,12 +98,14 @@ export function lightOf(sunHeat: number, starDistance: number): number {
 /** Air this thick (a share of the radius) counts as thick as any (climate.ts's `AIR_FULL`). */
 const AIR_FULL = 0.017;
 
-/** Which kind of world a body makes, from its kind, air and sunlight, and a roll of its own seed. */
-export function kindOf(body: Pick<Body, 'kind' | 'air'>, light: number, roll: number): WorldKind {
+/** Which kind of world a body makes, from its kind, air and sunlight, whether it keeps one face to its sun, and a roll of its own seed. */
+export function kindOf(body: Pick<Body, 'kind' | 'air' | 'locked'>, light: number, roll: number): WorldKind {
   if (body.kind === 'gas') return 'gas';
   if (body.kind === 'anomaly') return 'anomaly';
   if (body.kind === 'metal') return 'metal';
   if (body.kind === 'moon' || body.air <= 0) return 'airless';
+  // (EYE WORLDS, eye.ts: one face always to its sun, and air to hold a sky.)
+  if (body.locked === true || HELD.has(body)) return 'eye';
   if (light > 1.9) return roll < 0.55 ? 'volcanic' : 'desert';
   if (light > 1.35) return roll < 0.6 ? 'desert' : 'temperate';
   if (light < 0.33) return 'ice';
@@ -116,6 +119,7 @@ const WATER: Record<WorldKind, readonly [number, number]> = {
   desert: [0.04, 0.12],
   ice: [0.35, 0.3],
   volcanic: [0.06, 0.1],
+  eye: [0.2, 0.14],
   metal: [0, 0],
   airless: [0, 0],
   gas: [0, 0],
@@ -156,7 +160,7 @@ export function makeWorld(
  * kind, sea and air, drawn exactly as `worldSteps` draws them first (`check-cyclical-home-arrival` holds them to `makeWorld`).
  */
 export function worldBasics(
-  body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance'>,
+  body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance' | 'locked'>,
   sun: Pick<Sun, 'heat'>,
   galaxySeed = UNIVERSE_SEED,
 ): Pick<World, 'seed' | 'light' | 'kind' | 'water' | 'thick'> {
@@ -391,6 +395,9 @@ function sampleRaw(w: World, x: number, y: number, z: number, footprint: number,
     }
     lin += q * q * sum;
   }
+  // EYE WORLDS (eye.ts): the seas under the sun have dried to pans, so the shore draws back from the middle.
+  const eye = w.kind === 'eye';
+  if (eye) lin = dryMiddle(lin, eyeMu(x));
   // Land is bent toward the sea (most land is lowland, peaks stay tall): height = lin^LAND_BEND, and its slope with it.
   const bent = lin >= 0 && w.hasSea;
   const h = bent ? Math.pow(lin, LAND_BEND) : lin;
@@ -398,6 +405,12 @@ function sampleRaw(w: World, x: number, y: number, z: number, footprint: number,
   OUT[0] = h;
   if (withSlope) {
     // Along the sphere only: the part of the gradient pointing out of the ground is taken away.
+    if (eye) {
+      for (let n = 0; n < 3; n += 1) S[n] *= DRY[0];
+      cx = cx * DRY[0] - DRY[1];
+      cy *= DRY[0];
+      cz *= DRY[0];
+    }
     const gx = (S[0] * scale + cx) * bend;
     const gy = (S[1] * scale + cy) * bend;
     const gz = (S[2] * scale + cz) * bend;

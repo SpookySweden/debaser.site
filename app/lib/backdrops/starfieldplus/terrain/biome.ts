@@ -15,9 +15,12 @@
  * airless). A JITTER (0 to 1, the ground-tied dither's value at that cell) shifts the thresholds a little, so biome edges
  * are dithered, never hard lines.
  *
+ * An EYE world (eye.ts) has neither belts nor latitudes: its heat and wetness go by how high its sun stands, for ever.
+ *
  * climate.ts stays the weather's brain (clouds and storms over time); these are the year's means the land is shaped by.
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
+import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { snoise } from './noise';
 
@@ -102,6 +105,8 @@ const KIND_HEAT: Partial<Record<World['kind'], readonly [number, number]>> = {
   desert: [22, 40],
   ice: [-40, -14],
   volcanic: [30, 80],
+  // (Only once EDIT has set it turning: its eye closes, and it has belts and poles as any world.)
+  eye: [10, 22],
 };
 
 const mean = new WeakMap<World, Means>();
@@ -154,7 +159,8 @@ function* bakeSteps(w: World, heights?: Float32Array): Generator<undefined, Mean
   const physics = GLOBAL_AT_1 + PER_DOUBLING * Math.log2(w.light) + 10 * (air - 0.5);
   // Each kind keeps to its name (a temperate world is temperate); a spent world (CYCLICAL's age) freezes.
   const [least, most] = KIND_HEAT[w.kind] ?? [-80, 80];
-  const global = Math.min(most, Math.max(least, physics)) - (w.age > 0.85 ? (w.age - 0.85) * 200 : 0);
+  const eyed = isEyed(w);
+  const global = (eyed ? twilightOf(w) : Math.min(most, Math.max(least, physics))) - (w.age > 0.85 ? (w.age - 0.85) * 200 : 0);
   const spread = POLE_SPREAD * (1 + 0.3 * (1 - air));
   // Wind belts per hemisphere: three at a middling spin, more the faster it turns.
   const belts = Math.max(1, Math.min(6, Math.round(3 * Math.sqrt(Math.max(0.01, w.spin) / 0.08))));
@@ -175,9 +181,11 @@ function* bakeSteps(w: World, heights?: Float32Array): Generator<undefined, Mean
       const h = heights !== undefined ? heights[k] : sample(w, c * Math.cos(lon), s, c * Math.sin(lon), MEANS_FOOTPRINT, false);
       height[k] = h;
       sea[k] = w.hasSea && h < 0 ? 1 : 0;
-      heat[k] = t;
+      heat[k] = eyed ? eyeHeat(global, eyeMu(c * Math.cos(lon))) : t;
+      if (eyed) wet[k] = sea[k] ? 1 : eyeWet(eyeMu(c * Math.cos(lon)));
     }
   }
+  if (eyed) return { heat, wet, wind, height, global, spread };
 
   // Water carried by the wind along each row, twice round (the first lap only fills the air).
   const EVAPORATE = 0.22;
@@ -275,11 +283,13 @@ export function climateAt(w: World, x: number, y: number, z: number, h: number):
   const mid = snoise(w.hillNoise, x * 4.5 + 1.9, y * 4.5 - 6.2, z * 4.5 + 3.3);
   // And a fine one, so the ice's edge is ragged, not a smooth line (the coordinator's look note 3, T2).
   const fine = snoise(w.ridgeNoise, x * 15 - 3.3, y * 15 + 9.9, z * 15 - 1.4);
-  let t = heatAt(w, m.global, m.spread, y) + 3 * n + 7 * slow + 4 * mid + 2.5 * fine;
+  const eyed = isEyed(w);
+  let t = (eyed ? eyeHeat(m.global, eyeMu(x)) : heatAt(w, m.global, m.spread, y)) + 3 * n + 7 * slow + 4 * mid + 2.5 * fine;
   // The sea holds the year's heat: its cold is milder (so the ice edge sits farther out, and wanders).
   if (w.hasSea && h < 0) t = t * 0.75 + m.global * 0.25;
   CLIMATE[0] = t - LAPSE * Math.max(0, h);
-  CLIMATE[1] = Math.min(1, Math.max(0, readMeans(m.wet, x, y, z) + 0.08 * n));
+  // (An EYE world's wetness is worked out here, not read off the grid: its rings are rings, and its land wet and dry in patches.)
+  CLIMATE[1] = Math.min(1, Math.max(0, eyed ? eyeWet(eyeMu(x)) * (1 + 0.45 * mid) + 0.05 * n : readMeans(m.wet, x, y, z) + 0.08 * n));
 }
 
 /**
@@ -333,6 +343,15 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     if (h < 0.03 + 0.03 * j && !w.hasSea) return BIOME.LAVA;
     if (steep) return BIOME.ROCK;
     return wet + 0.3 * j > 0.3 ? BIOME.ASH : BIOME.BASALT;
+  }
+
+  // EYE WORLDS: the scorched middle. Dark burnt rock right under the sun, white pans where its seas were, sand round it.
+  if (t > EYE.sand && isEyed(w)) {
+    if (steep) return BIOME.ROCK;
+    const burnt = t > EYE.burnt + 5 * j;
+    if (h < (burnt ? EYE.burntPan : EYE.pan) * (1 + 0.12 * j)) return BIOME.SALT;
+    if (burnt) return BIOME.BASALT;
+    return h < 0.3 + 0.1 * j ? BIOME.DUNES : BIOME.HOT_DESERT;
   }
 
   // Snow and bare rock by height, temperature and slope.

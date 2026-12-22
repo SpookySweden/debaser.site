@@ -15,6 +15,7 @@ import { PLATFORM_LABELS, type WebItem } from '../../../lib/web/types';
 import { dropShorts } from '../../../lib/web/search/shorts-check';
 import { anchorsWildcard, ASKED_ONLY_WHEN_CHOSEN, boxFromAddress, parseWebSearch } from '../../../lib/web/web-filters';
 import { noteSeenLater } from '../../../lib/web/seen-items';
+import { pictureGuard } from '../../../lib/web/pictures/guard';
 import { wildcardSearch } from '../../../lib/web/wildcard-search';
 
 /**
@@ -127,7 +128,10 @@ export async function GET(request: Request): Promise<Response> {
           timer = setTimeout(() => reject(new Error('slow')), LINK_TIMEOUT_MS);
         }),
       ]);
-      if (item !== null) noteSeenLater(request, [item]);
+      if (item !== null) {
+        noteSeenLater(request, [item]);
+        pictureGuard().sent([item.id]);
+      }
       return item === null
         ? json({ items: [], statuses: [], nextCursor: null, link: 'not-found' }, 200)
         : json({ items: [item], statuses: [], nextCursor: null, link: 'found' }, 200, true);
@@ -168,5 +172,7 @@ export async function GET(request: Request): Promise<Response> {
   const items = keepProviderOrder ? [...result.items, ...titles] : [...result.items, ...titles].sort(compareItems);
   // Names only, once the answer has gone: what appeared gets Claude's words in the next batch (SPEC-tag-station.md).
   noteSeenLater(request, items);
+  // The ids sent out here are the ones the picture helper may look for (pictures/guard.ts).
+  pictureGuard().sent(items.map((item) => item.id));
   return json({ items, statuses, nextCursor: result.nextCursor }, 200, complete);
 }
