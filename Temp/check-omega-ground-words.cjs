@@ -32,6 +32,7 @@ const PLANTS = {
   'every world the size of the Earth': ['THERE', WORDS, 'w.radius * UNITS.earthsPerRadius * 6371', '6371'],
   "the word from the picture's colour": ['PLACE', WORDS, 'if (COLD.has(biome)) return ICE;', 'if (COLD.has(biome) || biome === BIOME.SALT || biome === BIOME.DUNES || biome === BIOME.COLD_DESERT) return ICE;'],
   'the sea bed taken for ground': ['PLACE', WORDS, 'if (isSea(biome)) return biome === BIOME.SEA_ICE ? ICE : SEA;', ''],
+  'the small rivers passed over': ['THERE', WORDS, 'RIVER_FLOW = 1', 'RIVER_FLOW = 6'],
   'lakes forgotten': ['PLACE', WORDS, 'if (!near) return false;', 'return false;'],
   'every rise a range': ['PLACE', WORDS, 'mountains: 0.12', 'mountains: 0.03'],
   'a crater read off the wrong lattice': ['PLACE', WORDS, 'layer += 1, s *= 1.9', 'layer += 1, s *= 1.8'],
@@ -353,6 +354,37 @@ if (doing('PLACE', 'THERE', 'LAND')) {
   claim('PLACE', Object.keys(tally).length >= 9 || !doing('PLACE'), `at least nine of the words met (${Object.keys(tally).length})`);
   claim('THERE', back >= 10, `ways told on worlds that turn backwards (${back})`);
   claim('LAND', seaLines >= 25 || !doing('LAND'), `at least 25 seas with land named (${seaLines})`);
+}
+
+/* ---- ...and water drawn plainly nearer than the thing named is not passed over: on five temperate worlds, level land, in the eight ways */
+if (doing('THERE')) {
+  let asked = 0;
+  const passed = [];
+  for (const each of worlds.filter((one) => one.kind === 'temperate')) {
+    const one = make(each);
+    const watery = (q) => /^(SHELF|SEA|DEEP)$/.test((() => { const { tile, u, v } = tileAt(one, q); return NAME[tile.biome[Math.round(v) * T.TILE + Math.round(u)]]; })());
+    const many = T.fibonacci(700);
+    for (let n = 0, here = 0; n < 700 && here < 24; n += 1) {
+      const p = [many[n * 3], many[n * 3 + 1], many[n * 3 + 2]];
+      const h = heightAt(one.w, p);
+      if (h < 0 || h > 0.08) continue;
+      const g = G.newGroundWords();
+      G.groundStep(g, one.w, one.net, p, 0, G.never);
+      if (!g.found || !['PLAIN', 'FOREST', 'DESERT'].includes(R.GROUND[g.said.word])) continue;
+      here += 1;
+      asked += 1;
+      const { far } = G.wayFrom(p, [g.found.x, g.found.y, g.found.z]);
+      let nearer = null;
+      for (let d = 0.002; d < Math.min(0.03, far * 0.7) && nearer === null; d *= 1.12) for (let a = 0; a < 48 && nearer === null; a += 1) {
+        if (a % 6 > 1 && a % 6 < 5) continue;
+        const q = walk(p, a * 7.5, d);
+        if (watery(q) && [...Array(8).keys()].filter((k) => watery(walk(q, k * 45, 0.0015))).length >= 7) nearer = `${each.body.id}: ${lineOf(g.said)}, and water at ${(d / far).toFixed(2)} of the way`;
+      }
+      if (nearer !== null) passed.push(nearer);
+    }
+  }
+  claim('THERE', asked >= 100 && passed.length <= asked * 0.03, `water drawn nearer passed over at ${passed.length} of ${asked} places: ${passed.slice(0, 3).join('; ')}`);
+  console.log(`   water drawn nearer than the thing named passed over at ${passed.length} of ${asked} places`);
 }
 
 /* ---- READERS: by two roads to one place, a picture at a time */

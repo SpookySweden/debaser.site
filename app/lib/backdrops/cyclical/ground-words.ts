@@ -1,6 +1,6 @@
 import { UNITS } from './edit-model';
 import { GROUND, kmSaid, type Ground } from './readout';
-import { BIOME, FA, OUT, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
+import { BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
 import { BRUSH_ROCK } from '../starfieldplus/terrain/finish';
 import { DISP, meander } from '../starfieldplus/terrain/rivers';
 
@@ -30,8 +30,8 @@ const BESIDE = 0.0015;
 export const RISE = { hills: 0.03, mountains: 0.12 };
 /** A slope under this has no hill in it (a point's slope times the ground judged is its rise): it is not looked at more closely. */
 const LEVEL = (RISE.hills * RELIEF) / (ROUND * 2) / 2;
-/** A river worth a word: this much flow (cells of full rain): its real width shows from the air (`rivers.ts` RIVER_SHOW). */
-const RIVER_FLOW = 6;
+/** A river worth a word: this much flow (cells of full rain), which this low is drawn as plainly as the great ones (`rivers.ts` LINE_SHOW); the threads under it are not. */
+const RIVER_FLOW = 1;
 /** The least crater worth a word (its middle to its rim), and how much of that is floor. */
 const CRATER = { least: 0.006, floor: 0.7 };
 
@@ -192,7 +192,7 @@ export function kindAt(w: World, net: RiverNet | null, p: Point): number {
 export function wordAt(w: World, net: RiverNet | null, p: Point): { word: number; afloat: boolean } {
   const kind = kindAt(w, net, p);
   read(w, p);
-  const { h, biome } = HERE;
+  const { biome } = HERE;
   const afloat = isSea(biome);
   if (afloat || kind === LAKE || kind === LAVA || kind === BOWL || !wet(net)) return { word: kind, afloat };
   if (riverHere(w, net, p, FP, biome)) return { word: RIVER, afloat };

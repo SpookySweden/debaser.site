@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * WHERE AM I, LOW OVER A WORLD (app/lib/backdrops/cyclical/ground-words.ts), as somebody coming down to one meets it, in a real browser on mock data:
- * into a galaxy with two clicks, on to a sun with planets, to a world with a sea, down with the wheel, and over its ground with the arrow keys until the
+ * into a galaxy with two clicks, on to a sun with planets, to a world with a sea, down with the wheel, and over its ground with the arrow keys, going where the line says, until the
  * corner has said an open sea, a plain and a coast, each photographed. Held on the way: no line from high up; low down one line, in place of how far the
  * sun is (never an eighth); it stands three seconds at least; the corner no taller than it was from orbit, and no wider than the room `light-way.ts` keeps for it; nothing thrown.
  * `--wide 1280` (then 720 high; else 1920 by 1080); `--shots <folder>`; `--sea`, `--plain`, `--coast`: only these. `--sharp 2`: for pictures somebody will look at.
@@ -24,7 +24,7 @@ const WIDE = Number(arg('--wide', '1920'));
 const TALL = WIDE === 1280 ? 720 : 1080;
 const SHOTS = path.resolve(arg('--shots', path.join(__dirname, '..', 'Temp', 'browse', 'ground-words')));
 fs.mkdirSync(SHOTS, { recursive: true });
-const ENDS = setTimeout(() => { console.log('  BAD out of time'); process.exit(3); }, 9 * 60_000);
+const ENDS = setTimeout(() => { console.log('  BAD out of time'); process.exit(3); }, 14 * 60_000);
 ENDS.unref();
 const mod = (name) => loadTs(path.join(__dirname, '..', 'app', 'lib', 'backdrops', ...`${name}.ts`.split('/')));
 const [D, S, C, P, G] = ['dive', 'sim', 'cycle', 'places', 'galaxies'].map((n) => mod(`cyclical/${n}`));
@@ -62,6 +62,7 @@ function spiral() {
   }
   return best;
 }
+const WAYS = ['NORTH', 'NORTH-EAST', 'EAST', 'SOUTH-EAST', 'SOUTH', 'SOUTH-WEST', 'WEST', 'NORTH-WEST'];
 const WANTED = {
   sea: (line) => /^OVER OPEN SEA · LAND/.test(line),
   plain: (line) => /^A PLAIN · /.test(line),
@@ -141,7 +142,7 @@ const left = new Set(wanted.length > 0 ? wanted : Object.keys(WANTED));
   await sleep(1500);
 
   let met = 0;
-  for (let system = 0; system < 8 && left.size > 0; system += 1) {
+  for (let system = 0; system < 40 && left.size > 0; system += 1) {
     await key(system === 0 ? 'big' : 'next');
     await sleep(6000);
     for (let planet = 0; planet < 5 && left.size > 0; planet += 1) {
@@ -150,7 +151,7 @@ const left = new Set(wanted.length > 0 ? wanted : Object.keys(WANTED));
       await sleep(1200);
       const on = await corner();
       if ((await scale()) !== 'PLANET') break;
-      if (!['temperate', 'ocean', 'desert'].includes(on.kind)) continue;
+      if (!['temperate', 'ocean', 'desert', 'eye'].includes(on.kind)) continue;
       met += 1;
       const high = on.where;
       say(/FROM ITS SUN/.test(high) && !/ KM /.test(high), `a ${on.kind} world from orbit: "${high}"`);
@@ -161,14 +162,16 @@ const left = new Set(wanted.length > 0 ? wanted : Object.keys(WANTED));
       say(low.wide <= Math.max(CLEAR.wide, on.wide) && low.tall <= on.tall, `the corner is ${low.wide} by ${low.tall} with ${low.lines} lines; from orbit it was ${on.wide} by ${on.tall} with ${on.lines}`);
       // Over the ground, a press at a time, till each has been under it by day.
       const from = Date.now();
-      let heading = 0;
-      let day = 1;
-      while (left.size > 0 && Date.now() - from < 150_000) {
+      const going = { thing: '', km: 0, worse: 0, turned: 0 };
+      while (left.size > 0 && Date.now() - from < 90_000) {
         const now = await corner();
+        // (Gone into the night: the next world.)
+        if ((now.day ?? 1) < 0.1) break;
         if (process.argv.includes('--trace')) console.log(`      ${((Date.now() - from) / 1000).toFixed(0)}s ${now.away?.toFixed(4)} day ${now.day?.toFixed(2)} steps ${now.steps}: ${now.where}`);
         const hit = [...left].find((name) => WANTED[name](now.where));
         if (hit !== undefined && (now.day ?? 1) > 0.25) {
           // (At rest: the line is of this very place.)
+          await page.mouse.move(WIDE / 2, 40);
           await sleep(4300);
           const still = await corner();
           if (WANTED[hit](still.where)) {
@@ -182,20 +185,27 @@ const left = new Set(wanted.length > 0 ? wanted : Object.keys(WANTED));
             }
           }
         }
-        // (Kept to the day: when the light goes, a little to the side and back the other way.)
-        if ((now.day ?? 1) < 0.4 && (now.day ?? 1) < day) {
-          heading = 2 - heading;
-          for (let k = 0; k < 4; k += 1) {
-            await page.keyboard.press('ArrowRight');
-            await sleep(110);
-          }
+        // On by the words themselves: where the line sends you (to the land from the sea, and on from there), by the arrow nearest that way. (Round the other way when
+        // it only gets farther off: a world that turns backwards has its north at the other pole. The camera is told in the ground's own axes.)
+        const to = / · (.+) ([\d,]+) KM ([A-Z-]+)$/.exec(now.where);
+        let press = 'ArrowUp';
+        if (to !== null && now.camera) {
+          const km = Number(to[2].replace(/,/g, ''));
+          if (to[1] === going.thing && km > going.km) going.worse += 1;
+          if (going.worse >= 3) Object.assign(going, { turned: going.turned + 180, worse: 0 });
+          Object.assign(going, { thing: to[1], km });
+          const [g, t] = [now.camera.g, now.camera.t];
+          // How far round from north by east the camera is heading: north is y along the ground, east is y x g.
+          const heading = (Math.atan2(t[0] * g[2] - t[2] * g[0], t[1]) * 180) / Math.PI;
+          const way = WAYS.indexOf(to[3]) * 45 + going.turned;
+          press = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'][((Math.round((way - heading) / 90) % 4) + 4) % 4];
         }
-        day = now.day ?? 1;
         for (let k = 0; k < 3; k += 1) {
-          await page.keyboard.press(heading === 0 ? 'ArrowUp' : 'ArrowDown');
-          await sleep(110);
+          await page.keyboard.press(press);
+          await sleep(90);
         }
-        await sleep(700);
+        await page.mouse.move(WIDE / 2, TALL / 2);
+        await sleep(500);
       }
       await until(async () => { await roll(6, false); return ((await corner()).away ?? 9) > 1.2; }, 30000);
       say(!/ KM /.test((await corner()).where), `back up: "${(await corner()).where}"`);

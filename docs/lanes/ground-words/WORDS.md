@@ -16,7 +16,7 @@ place of `0.88 AU FROM ITS SUN · 90,000 LY FROM THE HEART`, which comes back as
 | `OVER LAVA` | the ground there is lava |
 | `OVER A LAKE` / `BY A LAKE` | on a lake; or within 0.0015 of the world's radius of one (16 to 43 km, by the size of the world) |
 | `A CRATER FLOOR` | inside a crater at least 0.006 of the radius from middle to rim, in the inner 7 tenths of it, its rim still standing most of the way round |
-| `BY A RIVER` | on a river, or about as near as BY A LAKE. Only rivers wide enough to be seen from the air; never a stream, never a frozen one |
+| `BY A RIVER` | on a river, or about as near as BY A LAKE. The rivers you can plainly see drawn; never the finest threads of water, never a frozen one |
 | `MOUNTAINS` | the ground within 0.003 of the radius (33 to 86 km) rises and falls by 0.12 or more of the world's tallest peaks |
 | `HILLS` | the same, by 0.03 or more. Wooded, sandy or icy hills are HILLS |
 | `A BEACH` | level sand with the sea beside it |
