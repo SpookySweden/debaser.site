@@ -26,6 +26,7 @@ const BOOK_TS = path.join(OUT, 'cyclical/book.ts');
 const PLANTS = {
   'no-door': [1, ['(Number.isFinite(v) ? Math.round(v + EDGE) : 0)', 'v'], ['new Int32Array(n);', 'new Float64Array(n);'], ['Math.floor((how * left[i]) / reach2)', '(how * left[i]) / reach2'], ['Math.floor((pushed[k] * (RULE.fade - 1)) / RULE.fade)', '(pushed[k] * (RULE.fade - 1)) / RULE.fade'], ['Math.floor((RULE.light * gas[k]) / 1000)', '(RULE.light * gas[k]) / 1000']],
   'edge-on-the-half': [1, ['EDGE = 0.00123457', 'EDGE = 0']],
+  'steps-off-the-door': [1, ['lit * STEPS - EDGE', 'lit * STEPS']],
   'power-past-the-door': [1, ['dx * dx + dy * dy + dz * dz', 'dx ** 2 + dy ** 2 + dz ** 2']],
   'cause-after-effect': [2, ['pushed[best] > RULE.cause ? pusher[best] : -1', 'pushed[best] > RULE.cause ? lines.length + 1 : -1']],
   'budget-ignored': [3, ['count < made[s - first]', 'count < Math.min(n, made[s - first] + 3)']],
@@ -149,20 +150,24 @@ ok(galaxies.map((g) => g.kind[0]).join('') === 'sssssggddd', `0: the ten galaxie
   }
   // Every sum the book asks of the machine that two browsers may answer differently, and all it is given, off by 1 in 10^13.
   const random = seeded(1222);
-  let asked = 0;
-  const off = (v) => {
+  let asked = 0; // the machine's own sums only, so this fails if the nudged Math no longer reaches the book
+  const off = (v) => v * (1 + (random() - 0.5) * 2e-13);
+  const sum = (v) => {
     asked += 1;
-    return v * (1 + (random() - 0.5) * 2e-13);
+    return off(v);
   };
-  const maths = Object.create(Math, { exp: { value: (v) => off(Math.exp(v)) }, pow: { value: (a, b) => off(Math.pow(a, b)) } });
+  const maths = Object.create(Math, { exp: { value: (v) => sum(Math.exp(v)) }, pow: { value: (a, b) => sum(Math.pow(a, b)) } });
   for (let turn = 0; turn < 12; turn += 1) {
     const nudged = loader(maths)(BOOK_TS);
     cases.forEach((c, i) => {
       const suns = c.input.suns.map((s) => ({ x: off(s.x), y: off(s.y), z: off(s.z), mass: off(s.mass), heat: off(s.heat), was: s }));
-      const book = nudged.bookOf({ ...c.input, suns, gas: (s) => off(c.input.gas(s.was)), tau: off(c.input.tau) });
+      const book = nudged.bookOf({ ...c.input, suns, gas: (s) => off(c.input.gas(s.was)), tau: off(c.input.tau), from: off(c.input.from), until: off(c.input.until) });
       ok(told(book) === kept[i], `1: ${c.patch} ${c.lives}: the same with every sum off by 1 in 10^13 (turn ${turn})`);
     });
   }
+  // A galaxy that lights and ends exactly on a step.
+  const stepped = { ...cases[0].input, from: 220 / B.STEPS, until: 500 / B.STEPS };
+  for (let turn = 0; turn < 12; turn += 1) ok(told(B.bookOf({ ...stepped, from: off(stepped.from), until: off(stepped.until) })) === told(B.bookOf(stepped)), `1: the same where it lights and ends on a step (turn ${turn})`);
   // Heights that stand exactly on a half, as some suns' do (236.5): off by the same hair, still the same book.
   const half = { ...cases[0].input, suns: cases[0].input.suns.map((s) => ({ ...s, y: Math.floor(s.y) + 0.5 })), gas: (s) => cases[0].input.gas(cases[0].input.suns[s.k ?? 0]) };
   half.suns.forEach((s, k) => (s.k = k));
@@ -200,7 +205,7 @@ for (const { patch, lives, input, book } of cases) {
 // ---- 3. the budget ----
 for (const { patch, lives, input, book } of cases) {
   const n = input.suns.length;
-  const [from, until] = [Math.ceil(input.from * B.STEPS), Math.floor(input.until * B.STEPS)];
+  const [from, until] = [Math.ceil(input.from * B.STEPS - B.EDGE), Math.floor(input.until * B.STEPS + B.EDGE)];
   ok(book.from === from && book.until === until && until > from, `3: ${patch} ${lives}: the book's steps are the galaxy's`);
   const per = Array.from({ length: until - from }, (_, i) => BigInt(Math.round(B.EDGE + 1e6 * Math.exp(-((from + i) / B.STEPS - input.from) / (1.5 * input.tau)))));
   const all = per.reduce((t, v) => t + v, 0n);
@@ -226,7 +231,7 @@ for (const { patch, lives, input, book } of cases) {
       ok(ends.length === (book.dies[k] < book.until ? 1 : 0), `4: ${patch} ${lives}: sun ${k} ends once, if in the book's time`);
       ok(shone >= B.lifeOf(mass, lives) && shone >= 1, `4: ${patch} ${lives}: sun ${k} (${mass.toFixed(1)}) has the life its mass gives`);
       if (ends.length === 0) return;
-      ok(ends[0].what === (mass >= 8 ? 'BLAST' : 'SHELL') && ends[0].at === book.dies[k], `4: ${patch} ${lives}: sun ${k}, born with ${mass.toFixed(1)}, ends as its mass says (${ends[0].what})`);
+      ok(ends[0].what === (Math.round(mass * 1000 + B.EDGE) >= 8000 ? 'BLAST' : 'SHELL') && ends[0].at === book.dies[k], `4: ${patch} ${lives}: sun ${k}, born with ${mass.toFixed(1)}, ends as its mass says (${ends[0].what})`);
       ok(mass > 0.45, `4: ${patch} ${lives}: sun ${k}, born with ${mass.toFixed(2)}, is small and still alight`);
     });
   }
@@ -282,7 +287,7 @@ for (const { patch, kind, lives, book } of cases) {
   const { input } = galaxies[0];
   for (const odd of [{ from: Infinity }, { from: NaN }, { until: input.from }, { until: NaN }, { from: 0.9, until: 0.5 }]) {
     const book = B.bookOf({ ...input, ...odd });
-    ok(book.lines.length === 0 && B.livesOf(book).of(0).length === 0, `7: a galaxy that never lights has an empty book (${JSON.stringify(odd)})`);
+    ok(book.lines.length === 0 && !Number.isNaN(book.from) && book.until >= book.from && B.livesOf(book).of(0).length === 0, `7: a galaxy that never lights has an empty book (${JSON.stringify(odd)})`);
   }
   ok(B.bookOf({ ...input, suns: [] }).lines.length === 0, '7: a galaxy with no suns has an empty book');
   ok(count(B.bookOf({ ...input, until: Infinity }), 'BORN') === input.suns.length, '7: a book with no end stops with the cycle');

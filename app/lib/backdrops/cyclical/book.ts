@@ -9,7 +9,7 @@
  *
  * How a sun ends follows from the one number it is born with (`birthMass`, the Sun = 1):
  *   under about 0.5   small and red, still alight when the cycle ends
- *   0.5 to 8          swells red, breathes off a SHELL, leaves a white dwarf (one that has the time: under about 1 it outlives most galaxies)
+ *   0.5 to 8          swells red, breathes off a SHELL, leaves a white dwarf (only if its life is over before the galaxy's: `lifeOf`)
  *   over 8            a BLAST, about 7 in 1,000 born (https://arxiv.org/abs/1010.2452), soon after its birth
  * Light setting off the next group: Elmegreen & Lada 1977 (https://ui.adsabs.harvard.edu/abs/1977ApJ...214..725E/abstract).
  * Suns setting off suns: Gerola & Seiden 1978 (https://ui.adsabs.harvard.edu/abs/1978ApJ...223..129G/abstract).
@@ -169,11 +169,12 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
   }
   // The story's steps, inside the cycle; none for a galaxy that never lights. `made[i]`: how many suns it has made by step `first + i`,
   // as fast as it has gas to make them of (a tenth at once, the rest as the gas runs out; stars go as gas to the 1.5: one over tau / 1.5).
-  const first = Math.ceil(Math.max(0, from) * STEPS);
-  const last = Math.max(first, Math.floor(Math.min(1, until) * STEPS)) || 0;
+  const lit = Number.isNaN(from) ? Infinity : Math.max(0, from);
+  const first = Math.ceil(lit * STEPS - EDGE);
+  const last = Math.max(first, Math.floor(Math.min(1, until) * STEPS + EDGE)) || first;
   const made: number[] = [];
   let all = 0;
-  for (let s = first; s < last; s += 1) made.push((all += whole(1e6 * Math.exp(-(s / STEPS - Math.max(0, from)) / Math.max(1e-6, tau) / 1.5))));
+  for (let s = first; s < last; s += 1) made.push((all += whole(1e6 * Math.exp(-(s / STEPS - lit) / Math.max(1e-6, tau) / 1.5))));
   for (let i = 0; i < made.length; i += 1) made[i] = all > 0 ? Math.floor((n * (RULE.first * all + (1000 - RULE.first) * made[i])) / (1000 * all)) : n;
 
   // ---- from here on, whole numbers only ----
