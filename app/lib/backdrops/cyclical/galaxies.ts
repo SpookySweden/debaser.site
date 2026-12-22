@@ -3,6 +3,7 @@ import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type Species } from './rails';
 import { sizeStepOf, traitsOf } from './sim';
+import { HOME } from './home-switch';
 import { buildSteps, finishBuild, homeAhead, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
 
 /**
@@ -40,9 +41,11 @@ const HOME_LOW: readonly [number, number] = [Math.floor(LATTICES.low.matter[0] /
 
 /**
  * Whether a patch is HOME: its middle lies in LOW's middle patch (where home has always been found, so home is home at every
- * DETAIL; `places.ts` reads the same rule). A few HIGH patches are, and all hold the one HOME galaxy.
+ * DETAIL; `places.ts` reads the same rule). A few HIGH patches are, and all hold the one HOME galaxy. None is while HOME is
+ * switched off (`home-switch.ts`): then nothing in OMEGA has HOME's seed.
  */
 export function isHomePatch(c: number, r: number): boolean {
+  if (!HOME.on) return false;
   const at = patchMiddle(c, r);
   const [cols, rows] = LATTICES.low.matter;
   return Math.min(cols - 1, Math.floor((at.x / W) * cols)) === HOME_LOW[0] && Math.min(rows - 1, Math.floor((at.y / H) * rows)) === HOME_LOW[1];
@@ -160,7 +163,7 @@ export function makeAhead(seed: number): boolean {
 }
 
 /**
- * The galaxy asked for ahead, then HOME, made for up to `ms` (a piece is never cut short, so a little over). Returns whether
+ * The galaxy asked for ahead, then HOME (while HOME is switched off, only the model `dive.ts`'s `warming` practises on), made for up to `ms` (a piece is never cut short, so a little over). Returns whether
  * there was nothing left to make (so a frame that made the last of it does nothing more).
  */
 export function workAhead(ms: number, now: () => number): boolean {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { lineAt, lineStands, measuresAt, NO_MEASURE, unmeasured, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
+import { HOME } from '../../lib/backdrops/cyclical/home-switch';
 import { galaxyLines, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
@@ -87,7 +88,7 @@ export default function CyclicalReadout() {
   const extras = (
     <>
       <Contained name="OMEGA's SANDBOX strip"><SandboxStrip minutes={minutes} /></Contained>
-      <Contained name="OMEGA's HOME panel"><HomeArrival minutes={minutes} /></Contained>
+      {HOME.on && <Contained name="OMEGA's HOME panel"><HomeArrival minutes={minutes} /></Contained>}
       <Contained name="OMEGA's hover label"><CyclicalLabel /></Contained>
       <Contained name="OMEGA's crash marks"><CyclicalMarks /></Contained>
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>

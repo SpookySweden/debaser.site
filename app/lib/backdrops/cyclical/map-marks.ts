@@ -1,6 +1,7 @@
 import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
 import type { AtlasStore } from '../starfieldplus/atlas';
 import { galaxySeed, HOME_SEED } from './galaxies';
+import { HOME } from './home-switch';
 import { OMEGA_VISITS } from './omega-atlas';
 import { dotAt, dotZoom, goDotAt, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
 import { clickedTo } from './click-go';
@@ -174,6 +175,7 @@ export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette:
     if (p.x < -r || p.y < -r || p.x > w + r || p.y > h + r) continue;
     corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, TICK.arm, visitedInk, ground);
   }
+  if (!HOME.on) return;
   const home = homeDotOf(state.cycle);
   const edge = homeEdge(state, env);
   if (edge === null) {

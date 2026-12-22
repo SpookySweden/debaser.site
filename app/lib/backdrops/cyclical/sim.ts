@@ -7,6 +7,7 @@ import { nearWords, placeWords } from './readout';
 import { PULL_FROM, surroundingsOf } from './surroundings';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
 import { galaxySeed, HOME_SEED, isHomePatch, patchOf, patchSeed } from './galaxies';
+import { HOME } from './home-switch';
 import { secondLine, skeletonFor } from './words';
 import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
@@ -2143,7 +2144,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     }
   }
   // GL10: a galaxy in its last three minutes is a dotted stream of its own colour winding into its hole (stream-look.ts), under the holes' light.
-  if (DARK.look === 'goo') drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235), (i) => i === homeDotOf(cycle));
+  if (DARK.look === 'goo') drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235), (i) => HOME.on && i === homeDotOf(cycle));
   // Never from POINT B on: the universe holds truly still there (B3, B7).
   const lit = rails.f < STILL_FROM ? pulse * PULSE : 0;
   const bright = dye(palette, PULSE_DYE);
@@ -2233,7 +2234,7 @@ function knotNumber(cycle: Cycle, patch: number): number {
 /**
  * The readings quiet readout reads from the cosmos (OMEGA-STRUCTURE part 5's `whereLine`; not meters of the window's): `view-ly`
  * the width of the view in light-years; `place` what the view's middle is in (0 VOID, 1 THREAD, 2 KNOT), `knot` its number
- * (knots only); `home-ly` how far home is, `home-in-view` above 0 while home is on the screen. Only for the one universe on the
+ * (knots only); and with HOME switched on `home-ly` how far home is, `home-in-view` above 0 while home is on the screen. Only for the one universe on the
  * screen at its full size, as the camera is.
  */
 function whereReadings(state: CyclicalState): Reading[] {
@@ -2248,6 +2249,7 @@ function whereReadings(state: CyclicalState): Reading[] {
     { id: 'place', label: 'PLACE', value: places.place[patch], most: 2, quiet: true },
   ];
   if (places.place[patch] === 2) out.push({ id: 'knot', label: 'KNOT', value: knotNumber(state.cycle, patch), most: Math.max(1, state.cycle.holes.length), quiet: true });
+  if (!HOME.on) return out;
   const home = homeDotOf(state.cycle);
   const dx = nearOn(rails.matterX[home] - cam.x, W);
   const dy = nearOn(rails.matterY[home] - cam.y, H);
