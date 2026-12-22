@@ -241,16 +241,23 @@ async function dismissAsks(page) {
   }
 }
 
-async function openFiles(page, kind) {
+async function openFiles(page, kind, row = null) {
   await page.goto(`${BASE}/files${kind === '' ? '' : `?kind=${kind}`}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('[data-bar-queue], [data-stream-bar], [data-bars-foot]', { timeout: 120000 });
   await dismissAsks(page);
   await sleep(1500);
-  for (let n = 0; n < 4; n += 1) {
+  // With the row wanted named, the shelf is opened until THE ROW is there (a loaded host draws the catalogue late: a shelf key that is not drawn yet is
+  // waited for, where the old loop gave up at once and the row never came: the "song row never appeared" runs of 2026-12-21/22). Fixed times only for the first look.
+  for (let n = 0; n < (row === null ? 4 : 120); n += 1) {
+    if (row !== null && (await page.locator(row).count()) > 0) break;
     const shelf = page.locator('main button', { hasText: '[+]' }).first();
-    if ((await shelf.count()) === 0) break;
+    if ((await shelf.count()) === 0) {
+      if (row === null) break;
+      await sleep(500);
+      continue;
+    }
     await shelf.click().catch(() => undefined);
-    await sleep(400);
+    await sleep(row === null ? 400 : 600);
   }
 }
 
@@ -259,7 +266,7 @@ async function playSong(page) {
   const key = page.locator('li.rule-pixel:has-text("Driven Sound A") [data-bar-send]').first();
   // The shelf sometimes is not drawn on the first load of a cold dev server: look again, up to three times.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    await openFiles(page, 'audio');
+    await openFiles(page, 'audio', 'li.rule-pixel:has-text("Driven Sound A") [data-bar-send]');
     if (await key.waitFor({ state: 'attached', timeout: 120000 }).then(() => true, () => false)) break;
     if (attempt === 3) throw new Error('the song row never appeared');
   }
@@ -285,7 +292,8 @@ async function openRoom(page) {
         if (document.querySelector('button[aria-label=\'Play "A Driven Video" here\']') !== null) return true;
         // The front page again (the first click can land before the page is awake): open the videos category.
         const cat = [...document.querySelectorAll('a, button')].find((n) => /VIDEOS \(1\)/.test(n.textContent));
-        if (cat !== undefined) { cat.click(); return false; }
+        // Once in ten seconds: pressed every poll, a slow host re-opened the category before its rows were drawn, and they never came (l2-bars-6).
+        if (cat !== undefined) { if (Date.now() - (window.__catAt ?? 0) > 10000) { window.__catAt = Date.now(); cat.click(); } return false; }
         const shut = [...document.querySelectorAll('button[aria-expanded="false"]')];
         (shut.find((n) => n.textContent.includes('A Driven Video')) ?? shut.find((n) => n.textContent.includes('[+]')))?.click();
         return false;
@@ -349,6 +357,9 @@ async function dragEdge(page, name, edge, dx) {
   const page = await context.newPage();
   page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
   if (THEME !== null) await context.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+  // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+  if (args.includes('--omega')) await context.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
 
   const GAPS = args.includes('--gaps');
   if (!GAPS) {
@@ -492,7 +503,10 @@ async function dragEdge(page, name, edge, dx) {
   await sleep(600);
   if ((await slotInfo(page, 'personal'))?.floating) await page.click('[data-bar-slot="personal"] [data-bar-float-key]');
   await sleep(400);
-  await page.focus('[data-bar-slot="personal"] [data-bar-grip]');
+  // The words are for the keyboard (l2-bars-6): the keyboard comes to the name from the FLOAT key beside it, as a person's Shift+Tab does.
+  await page.focus('[data-bar-slot="personal"] [data-bar-float-key]');
+  await page.keyboard.press('Shift+Tab');
+  await sleep(300);
   const hintDocked = await page.evaluate(() => document.querySelector('[data-bar-key-hint]')?.textContent ?? '');
   check(/ENTER LIFTS THE BAR/.test(hintDocked), 'with the name strip focused the words for the keys are on screen', hintDocked);
   await shot(page, 'float-8-key-words-docked.png');
@@ -555,6 +569,9 @@ async function dragEdge(page, name, edge, dx) {
   await fctx.addInitScript(seed, items);
   await fctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
   if (THEME !== null) await fctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+  // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+  if (args.includes('--omega')) await fctx.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
   {
   const page = await fctx.newPage();
   page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
@@ -647,6 +664,9 @@ async function dragEdge(page, name, edge, dx) {
     await lctx.addInitScript(seed, items);
     await lctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
     if (THEME !== null) await lctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+    // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+    if (args.includes('--omega')) await lctx.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
     const lone = await lctx.newPage();
     lone.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
     await lone.setViewportSize({ width: 1440, height: 900 });
@@ -679,6 +699,9 @@ async function dragEdge(page, name, edge, dx) {
     await vctx.addInitScript(seed, items);
     await vctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
     if (THEME !== null) await vctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+    // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+    if (args.includes('--omega')) await vctx.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
     const one = await vctx.newPage();
     one.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
     await playSong(one);
@@ -688,7 +711,7 @@ async function dragEdge(page, name, edge, dx) {
     await sleep(1500);
     await dismissAsks(one);
     const send = one.locator('li.rule-pixel:has-text("A Driven Video") [data-bar-send]').first();
-    for (let n = 0; n < 6 && (await send.count()) === 0; n += 1) {
+    for (let n = 0; n < 60 && (await send.count()) === 0; n += 1) {
       await one.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('[+]') && b.getAttribute('aria-expanded') !== 'true')?.click());
       await sleep(1500);
     }
@@ -732,6 +755,9 @@ async function dragEdge(page, name, edge, dx) {
     await uctx.addInitScript(seed, [...items, mk('drive-sound-b', 'audio', 'audio/mpeg', `${SOUND}?b`, 'Driven Sound B'), mk('drive-sound-c', 'audio', 'audio/mpeg', `${SOUND}?c`, 'Driven Sound C')]);
     await uctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(20) }));
     if (THEME !== null) await uctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+    // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+    if (args.includes('--omega')) await uctx.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
     // UP NEXT picks from the music shelf, so the shelf has songs of its own to offer.
     await uctx.addInitScript((sound) => {
       const song = (id, title, src) => ({ id, title, credit: 'THE BAND', kind: 'UPLOADED TO THE SHELF', src, length: '0:20', tags: [], folderPath: null, shelf: 'bucket' });
@@ -773,6 +799,11 @@ async function dragEdge(page, name, edge, dx) {
       await sleep(900);
       w = await where();
       check(beside(w) && w.cards.top >= w.bar.bottom - 1, 'with the bar at the top they stand below it', JSON.stringify(w));
+      // The bar grows by itself (here: 60 px more under its keys): the cards below it are measured again and stand against its new edge.
+      const grew = await up.evaluate(() => { const b = document.querySelector('[data-bar-slot="personal"] [data-bar-body]'); b.style.paddingBottom = '60px'; return b.getBoundingClientRect().height; });
+      await sleep(900);
+      w = await where();
+      check(w.bar !== null && Math.abs(w.bar.height - grew) < 2 && w.bar.height > 100 && beside(w) && w.cards.top >= w.bar.bottom - 1, 'the bar grows taller: the cards below it move down with it, never over it', JSON.stringify({ grew, w }));
     }
     await up.close();
     await uctx.close();
