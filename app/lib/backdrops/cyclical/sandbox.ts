@@ -193,6 +193,12 @@ export function slowShare(clock: SimClock): number | undefined {
 }
 
 /**
+ * What a galaxy's world time is held to (`dive.ts`'s `paceGalaxy`): 0 while your own clock is paused, whatever its speed (a pace
+ * or a multiple of LIVE), else a slow pace's share; undefined where nothing holds it. A clock that isn't your own never pauses.
+ */
+export const heldShare = (clock: SimClock): number | undefined => (clock.own && clock.paused ? 0 : slowShare(clock));
+
+/**
  * A slow pace's share near a planet's ground, where the sky slows time to `ease` of itself: slowed with it, but never under real
  * time (standing there at REAL TIME, a second is a second). Paused (0) stays paused.
  */
@@ -201,8 +207,17 @@ export function easedShare(share: number, ease: number): number {
 }
 
 /**
+ * World seconds your own clock runs a real second (paused: as it will go again): its pace, or its multiple of LIVE's here. Where
+ * no years pass the cycle runs at x1, so seconds count for themselves there.
+ */
+export function worldPace(clock: SimClock, real: number, minutes: number): number {
+  if (clock.pace > 0) return clock.pace;
+  return (clock.paused ? clock.speed : speedNow(clock, real)) * (livePace(simNow(clock, real), minutes) || 1);
+}
+
+/**
  * World seconds until (past: since, negative) the moment `left` seconds of the SHARED clock on from share `share` of a cycle of
- * `minutes`: how long a slow pace's own world has to wait for it. Where no years pass between the two, the cycle runs at x1,
+ * `minutes`: how long it is on a clock of your own, at any speed. Where no years pass between the two, the cycle runs at x1,
  * so `left` itself.
  */
 export function worldUntil(share: number, left: number, minutes: number): number {

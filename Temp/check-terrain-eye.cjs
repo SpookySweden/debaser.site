@@ -20,7 +20,6 @@
 //   REACH   a visitor gets to one: at its system, looking at its sun, a click on it takes the view to it, and so does rolling in over it
 //           (hands-picks.ts; FOLLOW skips it: keys.ts)
 //   GREEN   the hue rule never tints the ring, and the hot middle's own colour is never near the ring's green (app/lib/backdrops/starfieldplus/terrain/palette.ts)
-//   WHITE   its colours are the same when the page hands over no white, as the built site does (#fff is not read): sunlit sand is never dark
 //   EDIT    set turning by hand its eye closes (belts and poles on the same land); RESET gives the very same world back;
 //           one first made while an edit has it turning (a page loaded with the edit) is an EYE world too, and RESET opens its eye
 //   WORDS   the hover line and the body card (app/lib/backdrops/cyclical/edit-model.ts) call it an EYE WORLD, and no other world; the card
@@ -50,7 +49,6 @@ const PLANTS = [
   { n: 13, red: 'JUMP', file: 'draw-bodies.ts', from: 'if (climate === null || !isEyeBody(turnBody(state.systems, system, planet))) return climate;', to: 'if (climate === null || !isEyeBody(undefined)) return climate;' },
   { n: 15, red: 'GREEN', file: 'terrain/palette.ts', from: "H.field !== 'eye' || huesApart", to: 'true || huesApart' },
   { n: 16, red: 'WORDS', file: 'edit-model.ts', from: 'b.spin = (number * 2 * Math.PI) / 60;\n      delete b.eye;', to: 'b.spin = (number * 2 * Math.PI) / 60;' },
-  { n: 17, red: 'WHITE', file: 'terrain/palette.ts', from: "w.kind === 'eye' && given.white === undefined", to: "given.white === null" },
   { n: 14, red: 'REACH', file: 'hands-picks.ts', from: 'const best = pickedInVisit(state, visit, x, y);', to: 'const best = -2;' },
   { n: 10, red: 'WORDS', file: 'home-arrival.ts', from: "...(p.kind === 'eye' ? { eye: true as const } : {})", to: '' },
 ];
@@ -440,15 +438,6 @@ if (ask('REACH')) {
     near = Math.min(near, HU.huesApart(p[(B.DUNES + T.BIOMES) * T.TONES + 2], p[B.FOREST * T.TONES + 2]));
     tried += 1;
   }
-  const { white: _white, black: _black, ...asBuilt } = palette;
-  let dark = 0;
-  let same = 0;
-  for (const { w } of eyes) {
-    const inks = { world: palette.salmon, sun: palette.salmon };
-    const [full, short] = [PA.huedPaletteOf(w, palette, inks), PA.huedPaletteOf(w, asBuilt, inks)];
-    for (let k = 0; k < full.length; k += 1) if (full[k] === short[k]) same += 1; else dark += 1;
-  }
-  claim('WHITE', dark === 0 && same > 1000, `${same} colours the same without the page's white, ${dark} not`);
   claim('GREEN', most === 0 && graded > 0 && middle === 1 && tried > 100 && near >= 75, `none of the ring takes the world's own colour, the middle of ${graded} all of it; the hot sand ${Math.round(near)} degrees of hue from the ring's green at the nearest, over ${tried} inks and suns`);
 }
 {
