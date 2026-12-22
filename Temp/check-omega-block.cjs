@@ -24,7 +24,7 @@ const { REPO, block, sky } = require('./BLOCK/run.cjs');
 /** The part of the check that catches each. */
 const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', twice: 'more', home: 'turn', leak: 'off' };
 const PLANTS = {
-  // The first cut's curve across it not asked for; its slope not; a galaxy counted at every copy; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home not reached; WHOLE's keys taken with the switch off.
+  // The first cut's curve across it not asked for; its slope not; a galaxy counted at every copy; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home not reached the long way round; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
   slope: ['block-fields.ts', 'const Br = -br / s2;', 'const Br = 0 * s2;'],
   twice: ['block.ts', 'if (off < best) {', 'grid[0] += 1; PUT.is += k === 0 ? 0 : 1; if (off < best) {'],
@@ -32,7 +32,7 @@ const PLANTS = {
   edge: ['block.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
   greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
   home: ['block.ts', 'if (to >= 1) land(b);', 'if (to >= 1) b.way = null;'],
-  leak: ['block.ts', 'if (b === undefined) return surveyEngine.step(state, values, env);', 'if (b === undefined) return surveyEngine.step(state, values, { ...env, w: env.w - 1 });'],
+  leak: ['block.ts', 'if (b === undefined) return OURS.has(name) ?', "if (b === undefined) return OURS.has(name) || name === 'wheel-in' ?"],
 };
 const opt = (name) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : null);
 if (process.argv.includes('--plants')) {
@@ -301,6 +301,11 @@ part('turn', () => {
   ok(run.b.angle === 0 && run.b.off === 0 && root.cam.x === cam.x && root.cam.y === cam.y, 'B turns it home, to the same place');
   ok(off(before, run.draw()) === 0, 'and the map is the map again, dot for dot');
   ok(run.says().view === 'map', 'and says so');
+  // From past half a turn, on round.
+  Object.assign(run.b, { angle: 200, off: 1 });
+  run.act(BLOCK.map);
+  run.step(400, 0);
+  ok(run.b.angle === 0 && run.b.off === 0 && off(before, run.draw()) === 0, `turned past half way, it goes home on round (${run.b.angle} degrees)`);
   // Dragged off the middle and turned: the screen's middle stays, or the universe's.
   for (const still of ['screen', 'universe']) {
     const at = turned();
