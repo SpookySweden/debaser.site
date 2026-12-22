@@ -363,7 +363,7 @@ async function theOffer(browser) {
 
   ({ context, page } = await open(browser, { fifth: true }));
   await go(page);
-  await line(page).waitFor({ timeout: 30000 }).catch(() => undefined);
+  await page.locator('[data-offer="yes"]').waitFor({ timeout: 30000 }).catch(() => undefined);
   check((await line(page).count()) === 1 && (await line(page).innerText()).includes('READY FOR THE FULL DESKTOP?'), 'the fifth day: one line under the bar');
   const held = await top(page);
   await page.screenshot({ path: join(OUT, 'offer.png') });
@@ -385,7 +385,7 @@ async function theOffer(browser) {
 
   ({ context, page } = await open(browser, { fifth: true }));
   await go(page);
-  await line(page).waitFor({ timeout: 30000 }).catch(() => undefined);
+  await page.locator('[data-offer="yes"]').waitFor({ timeout: 30000 }).catch(() => undefined);
   await sleep(21000);
   check((await line(page).count()) === 0, 'left alone, it ends by itself after 20 seconds');
   await page.reload();
@@ -404,7 +404,7 @@ async function theOffer(browser) {
   if ((await form.locator('input[type="text"], input:not([type])').count()) > 0) await form.locator('input[type="text"], input:not([type])').first().fill('HELLO');
   await words.fill('my first post');
   await page.getByRole('button', { name: '[ FILE POST ]' }).click();
-  await line(page).waitFor({ timeout: 30000 }).catch(() => undefined);
+  await page.locator('[data-offer="yes"]').waitFor({ timeout: 30000 }).catch(() => undefined);
   check((await line(page).count()) === 1, 'its first post brings the offer');
   await page.screenshot({ path: join(OUT, 'offer-after-first-post.png') });
   await context.close();
