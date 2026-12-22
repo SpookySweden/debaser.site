@@ -1,0 +1,47 @@
+# The missing white: before and after
+
+Taken 2026-12-22 in a real browser (Chromium, the site's dev server on mock data, 1366 x 768, no windows). In each pair the same
+frozen moment is drawn twice, about 3 seconds apart: left with the colours the site has today, right with white and black
+let in. Drawn a third time as today, it came back the same as the first (at most 0.02% of the picture differed: the clock's words).
+
+1. `1-snowy-world-from-orbit.jpg`: a world by day from space. Its snow is grey today; with the mend it is white.
+2. `2-warm-world-from-orbit.jpg`: a warm green world by day. Its sunlit land is speckled dark today; with the mend it is
+   smoother and paler. This is the one to judge: brighter, but a little less strong in colour.
+3. `3-snow-on-the-ground.jpg`: down on the snow of the first world. Dark grey today, like tarmac; white with the mend.
+4. `4-sand-oil-in-desert-colours.jpg`: another background, SAND, with the site theme switched off and COLOURS on DESERT (MONO
+   does the same). Its OIL is pale today and dark with the mend. This is the missing BLACK, which arrives with the white.
+
+Where: an ordinary galaxy (not HOME), half way through the cycle, 8.9 billion years in.
+
+# What else the black changes
+- SAND's OIL in DESERT and MONO, as in picture 4, only with the site theme switched off.
+- HOME's name plate (off for now): the backing behind the planet's name is mixed toward white today, and toward black with the mend,
+  as it was designed. Read from the code, not photographed.
+- Nothing seen in OMEGA's web, a galaxy from outside, or the same galaxy with the NATURAL, GASES or HEAT layer asked for: drawn both ways, the pictures
+  differ no more than the same picture drawn twice. (The layers barely showed at that view, so for them this rests on the code.)
+- Measured over the 690 rocky, metal and airless worlds of the plain universe: the brightest tone of their grassland goes from about 75 to about 166
+  (of 255), and no world's own colour turns into another.
+
+# The two FOLLOW films (nothing on the site is changed by them)
+The real sky in a real browser at the speed OMEGA opens at, in an ordinary galaxy, on an EYE world that goes round its sun in about 8 seconds. Each is 13
+seconds, cut to begin as the flight there ends (the whole flight takes about 8 seconds). Both already have the white in.
+- `5-follow-a-keeps-up.mp4`: (a) the view goes round with the world. The eye stays in sight and the stars turn behind.
+- `6-follow-b-falls-behind.mp4`: (b) the view turns as fast as it may today and falls behind: about half the time you look at the
+  dark side, then the eye comes round again.
+The pick here is (a).
+
+# How a visitor comes across an EYE world in an ordinary galaxy
+Counted in 40 living galaxies at one moment, round suns that are still whole: 43 EYE worlds among about 7,200 planets. 26 of the 40 galaxies had at least
+one (most one or two, the best six), 14 had none. Each is the planet nearest its sun.
+- Nothing points to them. You have to be at their sun, then click the innermost planet or roll in over it. Holding the pointer or opening its card says EYE WORLD.
+- FOLLOW skips about three in four of them. A correction to the brief: 11 of the 43 lie far enough out that FOLLOW already goes there today.
+
+# Proof, and what is not proved
+- `Temp/check-dyes-read.cjs` (new): red without the mend, green with it, also on a real build's stylesheet. A real browser on the built site hands the sky all 26
+  colours, white and black among them, where it had 24.
+- On GitHub, all green: types, lint, tokens, build, the 142 checks the change can touch (less those kept at home), and check-terrain-eye with every planted fault.
+  No pinned picture moved; `Temp/terrain-eye-others.json` did not move. check-cyclical-true-colour, run here: green on `main` and on this branch.
+- A fresh review: 0 must-fix.
+- NOT proved: speed. check-cyclical-dive is over its limit on this machine for `main` too (95th 12.25 ms against 12; this branch 14.98 in one run each), so it needs
+  a run alone at home. Not looked at: the live site, HOME's name plate, phones.
+- Left over: the throwaway branch `fleet/WHITE-mxyy2ncx`. GitHub refused to delete it from here (403).
