@@ -32,7 +32,7 @@ const { spawn } = require('node:child_process');
 const BUILT = path.join(__dirname, 'life-food-out');
 const FARM = 'core/sim/Farming.js';
 /** Village 6's first 115 days (two harvests), event by event. */
-const PINNED = 'bc1239e9f65ce579';
+const PINNED = '78b179817d7caa32';
 
 /** name: [compiled file, from, to] */
 const PLANTS = {
@@ -49,7 +49,7 @@ const PLANTS = {
   'grain-from-nowhere': [FARM, 's.grain += got;', 's.grain += got * 1.01;'],
   'never-spoils': [FARM, 's.grain *= 1 - rate;', ''],
   'damp-keeps-well': [FARM, '* s.damp)', '* 0)'],
-  'sows-with-no-seed': [FARM, 'if (ready && s.seed >= 1 &&', 'if (ready &&'],
+  'sows-with-no-seed': [FARM, 'if (ready && s.seed >= this.data.strip.seedLeast &&', 'if (ready &&'],
   'sows-unknowing': [FARM, 'if (knows && trust > 0) {', 'if (true) {'],
   'dread-is-nothing': [FARM, 'this.data.mind.leanDays * this.mind(npc).dread', 'this.data.mind.leanDays * 0.5'],
   'learns-nothing': [FARM, 'this.mind(o).craft += hours * m.watching;', ''],
@@ -63,11 +63,15 @@ const PLANTS = {
   'too-lazy-to-walk': ['village.js', '?? this.farming.spares(npc)', '?? null'],
   'never-touches-seed': [FARM, 'return heart < 0.5 - 0.4 * this.trust(npc);', 'return false;'],
   'locked-store': ['village.js', 'stash: () => this.farming.larder(npc)', 'stash: () => null'],
-  'nobody-robs': [FARM, 'if (s.grain + s.seed < 1 || this.mayEat(npc, s) ||', 'if (true ||'],
+  'nobody-robs': [FARM, 'if (this.holds(s) < 1 || this.mayEat(npc, s) ||', 'if (true ||'],
   'lets-anybody-in': [FARM, 'const way = much >= j.yesFrom ? 1 : -1;', 'const way = 1;'],
   'lets-nobody-in': [FARM, 'const way = much >= j.yesFrom ? 1 : -1;', 'const way = -1;'],
   'robs-crumbs': [FARM, 'return Math.floor(s.dried) + Math.floor(s.grain) + Math.floor(s.seed);', 'return s.dried + s.grain + s.seed;'],
   'next-week-again': [FARM, ': Infinity;\n        for', ': 40;\n        for'],
+  'begins-each-bush-again': [FARM, 'if (m.bush?.spot !== f.spot)', 'if (m.bush?.f !== f) m.bush = { spot: f.spot, hours: 0, f };\n        if (false)'],
+  'rich-for-a-week': [FARM, 'this.toHarvest(s, true)', 'this.toHarvest(s)'],
+  'a-kind-no': [FARM, 'parts.filter(([, n]) => n * way > 0)', 'parts'],
+  'fed-itself-they-say': [FARM, 'target: child?.id', 'target: undefined'],
   'no-heirs': [FARM, 's.keepers = heirs.filter(', 's.keepers = [].filter('],
   'store-feeds-nobody': ['core/sim/Crowding.js', 'const fed = (kept + growsBack', 'const fed = (growsBack'],
   'made-up-harvest': ['tell.js', "${n('got')} measures for", "${n('got') + 1} measures for"],
@@ -281,6 +285,21 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
   near(farm.book.dried - book.dried, 1);
   farm.dry(a, { task: 'drying', strip: null, spot: bush, at: bush }, 5);
   near(s.dried, 1, 'a bare bush gives nothing');
+  // ...and through its own mind, which weighs everything afresh every five minutes: the hours at a bush still count.
+  const all = village.foodSpots.filter((f) => f !== bush);
+  for (const f of all) village.setFood(f, true);
+  let next = 0;
+  farm.hooks.wild = () => all[next];
+  a.place(all[0].x, all[0].y);
+  const from = farm.book.dried;
+  for (let i = 0; i <= 125; i += 1) {
+    if (!village.hasFood(all[next])) { next += 1; a.place(all[next].x, all[next].y); }
+    heart(a, 1);
+    const o = i % 5 ? null : farm.workFor(a);
+    if (o) a.pendingWork = o;
+    farm.run(a, { kind: 'field' }, a.pendingWork, village.clock.elapsed + i * 60_000);
+  }
+  assert.ok(farm.book.dried - from >= 2, `two hours, for one new to it, strip two bushes at least (${farm.book.dried - from})`);
   farm.mind(a).dread = 0;
   assert.ok(farm.workFor(a) === null, 'one who dreads nothing lays nothing by');
   farm.hooks.wild = real;
@@ -323,7 +342,7 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
 
 // 6 and 7. Living by a store. (Whole stores and people are compared with ===: printed, they are the whole village.)
 {
-  const { village, farm, events } = live(5);
+  const { village, farm, events, teller } = live(5);
   village.step(600);
   bare(village);
   const [a, b, c, d] = grown(village);
@@ -332,15 +351,16 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
     Object.assign(n, { band: null });
   }
   const s = farm.storeOf(a);
+  const at = (n, share) => { heart(n, share); return farm.larder(n); };
   // The seed corn.
-  Object.assign(s, { grain: 0, seed: 50 });
+  Object.assign(s, { grain: 0, seed: 50, dried: 0 });
   a.place(s.x, s.y);
   farm.mind(a).hope = 6;
-  assert.ok(farm.larder(a, 0.3) === null, 'one who trusts the ground goes hungry beside the seed');
-  assert.ok(farm.larder(a, 0.05), 'but not to the death');
+  assert.ok(at(a, 0.3) === null, 'one who trusts the ground goes hungry beside the seed');
+  assert.ok(at(a, 0.05), 'but not to the death');
   farm.mind(a).hope = 1;
-  assert.ok(farm.larder(a, 0.3), 'one who has no faith in it eats it sooner');
-  assert.ok(farm.larder(a, 0.8) === null, 'though not for greed');
+  assert.ok(at(a, 0.3), 'one who has no faith in it eats it sooner');
+  assert.ok(at(a, 0.8) === null, 'though not for greed');
   // It's spared while bushes bear, by who dreads the winter; a child goes by the grown-ups who keep it.
   const wild = farm.hooks.wild;
   farm.hooks.wild = () => village.foodSpots[0];
@@ -351,13 +371,23 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
   child.place(s.x, s.y);
   Object.assign(farm.mind(child), { dread: 0 });
   farm.mind(a).dread = 0.9;
-  assert.ok(!farm.larder(a, 0.6) && !farm.larder(child, 0.6), 'with bushes bearing, one who dreads the winter leaves it be, and so do the children');
+  assert.ok(!at(a, 0.6) && !at(child, 0.6), 'with bushes bearing, one who dreads the winter leaves it be, and so do the children');
   assert.ok(village.needs.get(a).eater.findFood() === village.foodSpots[0], 'it walks further instead');
   farm.mind(a).dread = 0;
-  assert.ok(farm.larder(a, 0.6) && farm.larder(child, 0.6), 'one who dreads nothing eats');
+  assert.ok(at(a, 0.6) && at(child, 0.6), 'one who dreads nothing eats');
   farm.hooks.wild = wild;
+  // The seed taken for a child is told as the child's.
+  Object.assign(s, { grain: 0, dried: 0, seed: 40 });
+  farm.ateSeed.clear();
+  while (a.pouch.takeFood());
+  a.place(s.x, s.y);
+  heart(a, 1);
+  heart(child, 0.05);
+  assert.ok(farm.takeSome(a, child));
+  assert.match(teller.moments.filter((m) => m.kind === 'seed').pop().text, /took from the seed kept back for next year, for /);
+  while (a.pouch.takeFood());
   // Nothing grows; the store feeds its own, who walk to it.
-  Object.assign(s, { grain: 200, seed: 0 });
+  Object.assign(s, { grain: 200, seed: 0, dried: 0 });
   heart(a, 0.4);
   const from = events.length;
   for (let i = 0; i < 90 && a.life.value < a.life.max * 0.6; i += 1) village.step(1);
@@ -365,10 +395,17 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
   // It counts in how many the place can feed.
   const crowding = village.settlements.crowdingOf(a);
   const fed = () => crowding.measure(false).fed;
-  s.grain = 0;
+  Object.assign(s, { grain: 0, dried: 0 });
   const without = fed();
   s.grain = 2000;
   assert.ok(fed() > without * 1.05 + 0.1, 'what is in store counts in how many the place can feed');
+  // ...by the days it must last, whether or not the next crop is ripe already.
+  const here = { x: s.x, y: s.y };
+  const steady = farm.kept(here);
+  const strip = farm.lands[0].strips[0];
+  Object.assign(strip, { state: 'ripe', by: s });
+  near(farm.kept(here), steady, 'a ripe strip makes nobody rich overnight');
+  Object.assign(strip, { state: 'rough', by: null });
   // Asked to share it: who is asked decides, and the same people decide the same.
   const outsider = village.everyone.find((n) => n.years >= 18 && !farm.mayEat(n, s));
   assert.ok(outsider, 'there is somebody who may not eat from it');
@@ -382,6 +419,12 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
   a.values = { ...calm, SHARING: -90 };
   const mean = farm.lets(a, outsider, s);
   assert.ok(!mean.yes && mean.why === 'KEEPS WHAT IS THEIRS', JSON.stringify(mean));
+  a.values = { ...calm, SHARING: 10, LIFE: 10 };
+  farm.mind(a).dread = 0;
+  s.grain = 1e6;
+  farm.mind(outsider).craft = 0;
+  const cool = farm.lets(a, outsider, s);
+  assert.ok(!cool.yes && cool.why === 'HARDLY KNEW THEM', `a no never gives a reason for yes (${JSON.stringify(cool)})`);
   s.grain = 3;
   a.values = { ...calm, SHARING: 60 };
   assert.ok(!farm.lets(a, outsider, s).yes, 'nor when it would not last');

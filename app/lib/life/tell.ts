@@ -113,6 +113,7 @@ const LETTING: Record<string, (a: string, b: string) => string> = {
   'A LIFE IS A LIFE': (a) => `${a} holds that no life should be let go`,
   'ONE LIFE LESS IS NOTHING': (a) => `one life less was nothing to ${a}`,
   'THEY KNOW THE LAND': (a, b) => `${b} knows how to work the land`,
+  'HARDLY KNEW THEM': (a, b) => `${a} had no reason to do it for ${b}`,
   'IT WOULD NOT LAST': () => 'it would not have lasted until the next harvest',
   'DREADS THE LEAN MONTHS': (a) => `${a} dreaded the lean months`,
 };
@@ -336,10 +337,10 @@ export class Teller {
     } else if (e.type === 'harvest') {
       const by = keepers(n('store'));
       const back = n('sown') ? n('got') / n('sown') : 0;
-      const lost = n('lost') >= n('got') * 0.15 ? ` ${HURTS[String(e.detail?.worst)].replace(/^./, (c) => c.toUpperCase())} had taken ${n('lost')} more.` : '';
-      this.add('harvest', who, '', `${list(by) || who} had the harvest in, from ${number(n('strips'))} strip${n('strips') === 1 ? '' : 's'}: ${n('got')} measures for ${n('sown')} sown, ${back.toFixed(1)} for one.${lost}${n('damp') >= 50 ? ' It came in wet.' : ''} They kept ${n('seed')} back for seed. What was left would feed the ${number(n('mouths'))} who eat from that store for ${n('days') === 1 ? 'a day' : `${number(n('days'))} days`}.`);
-    } else if (e.type === 'ate-seed') this.add('seed', who, '', `${this.aged(npc)} ate from the seed kept back for next year. There were ${n('left')} measures of it left, and ${who}'s own heart was ${this.heart(npc)} full.`);
-    else if (e.type === 'store-empty') this.add('empty', who, '', `${this.aged(npc)} took the last there was in their store. ${number(n('mouths')).replace(/^./, (c) => c.toUpperCase())} had been living by it.`);
+      const lost = n('lost') > 0 && n('lost') >= n('got') * 0.15 ? ` ${HURTS[String(e.detail?.worst)].replace(/^./, (c) => c.toUpperCase())} had taken ${n('lost')} more.` : '';
+      this.add('harvest', who, '', `${list(by) || who} had the harvest in, from ${number(n('strips'))} strip${n('strips') === 1 ? '' : 's'}: ${n('got')} measures for ${n('sown')} sown, ${back.toFixed(1)} for one.${lost}${n('damp') >= 50 ? ' It came in wet.' : ''} They kept ${n('seed')} back for seed.${n('mouths') ? ` What was left would feed the ${number(n('mouths'))} who eat from that store for ${n('days') === 1 ? 'a day' : `${n('days') ? number(n('days')) : 'no'} days`}.` : ''}`);
+    } else if (e.type === 'ate-seed') this.add('seed', who, to, `${this.aged(npc)} ${other ? `took from the seed kept back for next year, for ${this.aged(other)}` : 'ate from the seed kept back for next year'}. There were ${n('left')} measures of it left, and ${other ? to : who}'s own heart was ${this.heart(other ?? npc)} full.`);
+    else if (e.type === 'store-empty') this.add('empty', who, '', `${this.aged(npc)} took the last there was in their store.${n('mouths') ? ` ${number(n('mouths')).replace(/^./, (c) => c.toUpperCase())} had been living by it.` : ''}`);
     else if (e.type === 'gleaned') this.add('kept', who, '', `${this.aged(npc)} went out for the seed of wild grass, and began a store with it.`);
     else if (e.type === 'laid-by') this.add('kept', who, '', `${this.aged(npc)} began a store of dried fruit, dreading the lean months (${n('dread')}%).`);
     else if (e.type === 'inherited') {

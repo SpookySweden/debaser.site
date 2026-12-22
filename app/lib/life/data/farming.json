@@ -5,6 +5,7 @@
     "hours": {"breaking":18,"digging":12,"sowing":1,"reaping":13},
     "weedingPerHour": 0.25,
     "seed": 30,
+    "seedLeast": 15,
     "returns": 6,
     "ripeAfter": 1000,
     "growsFrom": 5,
