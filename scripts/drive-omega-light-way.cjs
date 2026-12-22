@@ -29,6 +29,8 @@ setTimeout(() => process.exit(3), 6 * 60_000).unref();
 const mod = (name) => loadTs(path.join(__dirname, '..', 'app', 'lib', 'backdrops', ...`${name}.ts`.split('/')));
 const [D, S, C, P, MM, MW] = ['dive', 'sim', 'cycle', 'places', 'map-marks', 'map-words'].map((n) => mod(`cyclical/${n}`));
 const { CYCLICAL_DEF } = mod('cyclical/def');
+const { CLEAR } = mod('cyclical/light-way');
+const LONGEST = mod('cyclical/cosmology').ACTS.map((act) => act.line).sort((a, b) => b.length - a.length)[0];
 const [WIDE, TALL, SHARP] = [1920, 1080, 2];
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const shiftClock = (by) => {
@@ -182,7 +184,7 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   say(lost.line > 0 && lost.long < 200, `rolled in on a void, ${spot.d.toFixed(3)} of the web from anything ${spot.lit > 0 ? 'lit' : 'on a thread'}: the line stands (${lost.line} cells, ${lost.long?.toFixed(0)} px long)`);
   const said = farOf(lost.cells);
   say(lost.words > 200 && said !== null, `words beside it (${lost.words} cells), and they say ${said} BILLION LY`);
-  const view = Number(/VIEW (\d+) MILLION/.exec(await page.evaluate(() => document.querySelector('[data-cyclical-where]').innerText))[1]) / 1000;
+  const view = Number(/IN VIEW (\d+) MILLION/.exec(await page.evaluate(() => document.querySelector('[data-cyclical-width]').innerText))[1]) / 1000;
   const hid = await under(lost.all ?? []);
   say(hid.length === 0, `nothing of the page's lies over them (${hid.join(', ') || 'none'})`);
   say(/COSMOS/.test(await page.evaluate(() => document.querySelector('[data-cyclical-title]').innerText)), 'still on the web');
@@ -215,6 +217,24 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   say(there.line === 0 && there.words === 0, `followed for ${pressed} presses of the arrow keys, the line is gone (${there.line}, ${there.words})`);
   const [went, way] = [Math.hypot(gone.x, gone.y) * view, Math.atan2(gone.y, gone.x)];
   say(Math.abs(went - said) <= view && degrees(way, lost.bearing) <= 10, `it was ${went.toFixed(1)} BILLION LY off, ${degrees(way, lost.bearing).toFixed(1)} degrees from the way it first pointed (it said ${said}; a screen is ${view} across)`);
+  // The room it keeps clear for the corner's label (`CLEAR`, light-way.ts), against the label at its biggest: a small window, seen in GASES, an act's line up.
+  await page.evaluate(() => window.localStorage.setItem('debaser.omega.seen-in.v1', 'gases'));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.reload({ waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => /SEEN IN GASES/.test(document.querySelector('[data-seen-in]')?.innerText ?? '') && document.querySelector('[data-cyclical-way]') !== null, null, { timeout: 60000 });
+  const corner = await page.evaluate((line) => {
+    const label = document.querySelector('[data-cyclical-readout]');
+    if (label.querySelector('[data-cyclical-line]') === null) {
+      const up = document.createElement('div');
+      up.className = 'cyclical-line';
+      up.textContent = line;
+      label.insertBefore(up, label.querySelector('[data-cyclical-clock]'));
+    }
+    const { right, top } = label.getBoundingClientRect();
+    const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bottom-bar')) || 0;
+    return { right, tall: window.innerHeight - bar - top, lines: label.innerText.split('\n').length };
+  }, LONGEST);
+  say(corner.right <= CLEAR.wide && corner.tall <= CLEAR.label, `the corner at its biggest (${corner.lines} lines) is ${corner.right.toFixed(0)} px across and stands ${corner.tall.toFixed(0)} px over the bar: inside the room kept for it (${CLEAR.wide} by ${CLEAR.label})`);
   say(errors.length === 0, `no errors on the page ${errors.slice(0, 2).join(' / ')}`);
   await browser.close();
   console.log(bad === 0 ? 'drive-omega-light-way: all passed' : `drive-omega-light-way: ${bad} BAD`);
