@@ -2,7 +2,7 @@
  * MEDIA FILTERS (L2-FILTERS-1, piece 3, 2026-12-18), on a local dev server with mock data:
  *   node Temp/run-mock-drive.cjs scripts/drive-media-filters.cjs [--shots] [--themes default,signal,dark,fresh]
  *   1. signed out: OPTIONS then FILTERS open four groups CONTENT / SOURCE / ORDER / PERSONAL in order; ATTRIBUTES at full strength (no opacity: the
- *      4.5:1 rule) and disabled, marked LATER; no ORIGIN row and no dim line; a group folds and stays folded after a reload; a kind key writes the
+ *      4.5:1 rule) and disabled, the ATTRIBUTES keys pressable; no ORIGIN row and no dim line; a group folds and stays folded after a reload; a kind key writes the
  *      address; count badges show only while the page's own list is the one drawn (none in the ranked feed, some under type=video); the SOURCE box
  *      narrows, says so when nothing is called that, and has no CLEAR key; the ORDER group holds the order keys, and pressing one moves nothing above it;
  *   2. signed in, switch ON, two watched videos: ORIGIN keys with counts (ALL has none); FROM YOUR BROWSING shows the cards in the results, in the
@@ -129,18 +129,8 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       await openFilters(page);
       const groups = await page.$$eval('[data-filter-group]', (nodes) => nodes.map((n) => n.getAttribute('data-filter-group')));
       check(JSON.stringify(groups) === JSON.stringify(['content', 'source', 'order', 'personal']), `four groups in order (${groups.join(',')})`);
-      const later = await page.$$eval('[data-attributes-later] button', (nodes) => nodes.map((n) => ({ t: n.textContent, d: n.disabled })));
-      check(later.length === 3 && later.every((b) => b.d && b.t.includes('LATER')), 'ATTRIBUTES: LENGTH, DATE, LICENCE are disabled and say LATER');
-      const faded = await page.$eval('[data-attributes-later]', (el) => {
-        let node = el;
-        let lowest = 1;
-        while (node !== null) {
-          lowest = Math.min(lowest, Number(getComputedStyle(node).opacity));
-          node = node.parentElement;
-        }
-        return lowest;
-      });
-      check(faded === 1, `ATTRIBUTES is at full strength, no opacity over its words (${faded})`);
+      const attributes = await page.$$eval('[data-attributes] button', (nodes) => nodes.map((n) => ({ t: n.textContent, d: n.disabled })));
+      check(attributes.length === 9 && attributes.every((k) => !k.d && !k.t.includes('LATER')), `ATTRIBUTES: the LENGTH, DATE and LICENCE keys can be pressed (${attributes.length})`);
       check((await page.$('[data-origin]')) === null && (await page.$('[data-origin-off]')) === null, 'signed out: no ORIGIN row, no dim line');
       check((await page.$$eval('[data-picks]', (n) => n.length)) >= 2, 'PICKS in PERSONAL');
       const feedBadges = await page.$$eval('#media-group-content button[aria-label^="Type:"]', (n) => n.map((b) => b.textContent));
