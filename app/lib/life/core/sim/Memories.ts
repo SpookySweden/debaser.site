@@ -271,6 +271,16 @@ export class Memories {
     return best;
   }
 
+  // What it holds against someone that it could pass on (as `tellable`), each at its worth now.
+  grievances(about: About, now: number, since: number): { memory: Memory; worth: number }[] {
+    return (this.lists.get(about) ?? []).flatMap((m) => {
+      const k = this.data.kinds[m.kind];
+      if (!k || k.running || m.at < since || !(k.told || m.from || m.kind.startsWith('act:'))) return [];
+      const worth = m.value * this.fade(k, now - m.at);
+      return worth < 0 ? [{ memory: m, worth }] : [];
+    });
+  }
+
   // What it thinks of them for what they've done: the sum of its memories of them that aren't running totals (like
   // chats), as Info adds them up (infamy: what the people here say about you).
   deeds(about: About, now: number): number {

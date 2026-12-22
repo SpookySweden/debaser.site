@@ -34,10 +34,12 @@ import { HardTimes, type HardTimesData } from './core/sim/HardTimes';
 import { Influence, type InfluenceData } from './core/sim/Influence';
 import { YOU, type MindsData } from './core/sim/Memories';
 import type { EventDetail } from './core/sim/MindLog';
+import { Mourning } from './core/sim/Mourning';
 import { Needs, checkSurvival, type Spot, type SurvivalData } from './core/sim/Needs';
 import { Population, type PopulationData } from './core/sim/Population';
 import { Pouch } from './core/sim/Pouch';
 import { Raising } from './core/sim/Raising';
+import { pettiness } from './core/sim/reasons';
 import { hashText } from './core/sim/Rng';
 import { Settlements, type Place } from './core/sim/Settlements';
 import { Skills, type SkillsData } from './core/sim/Skills';
@@ -101,6 +103,7 @@ export class Village implements Stage {
   readonly hardTimes: HardTimes;
   readonly upbringing: Upbringing;
   readonly raising: Raising;
+  readonly mourning: Mourning;
   readonly sleep: Sleep;
   readonly causes: Causes;
   readonly skills: Skills;
@@ -180,6 +183,7 @@ export class Village implements Stage {
     this.currentStage.npcs.push(...NAMES.filter((n) => !used.has(n)).map(kind));
     // (Before the minds that forget: whoever is asked to take a child in still knows the one who died.)
     this.raising = new Raising(this.clock, this, (npc) => this.social.valuesOf(npc));
+    this.mourning = new Mourning(this.clock, this, (npc) => this.social.valuesOf(npc));
     this.social = new Social(social, minds, this.clock, this, this.chat, (npc) => !!this.needs.get(npc)?.busy || npc.asleep);
     this.settlements = new Settlements(plan.settlements, survival, this.items, this.clock, this, false, {
       fighting: () => false,
@@ -251,6 +255,9 @@ export class Village implements Stage {
       small: (npc) => this.population.youngOf(npc).filter(isSmall),
       foodFor: (npc) => this.nearestFood(npc, { x: npc.x, y: npc.y, radius: hard.choices.search.radius }, (s) => !this.takenFirst(npc, s)),
       gather: (npc, spot) => this.needs.get(npc)?.gather(spot) ?? false,
+      toVisit: (npc) => this.mourning.toVisit(npc),
+      shares: (npc, dead) => this.mourning.shares(npc, dead),
+      visit: (npc, id) => this.mourning.visit(npc, id),
       spareFood: (npc) => !!npc.pouch?.hasFood && !(this.needs.get(npc)?.hungry ?? false),
       give: (npc, to, repaid) => {
         const item = npc.pouch?.takeFood();
@@ -274,10 +281,16 @@ export class Village implements Stage {
     });
     this.population.causes = this.causes;
     this.raising.causes = this.causes;
+    this.mourning.causes = this.causes;
+    this.social.mourning = this.mourning;
     for (const place of this.settlements.places) place.crowding.causes = this.causes;
     this.settlements.causes = this.causes;
     this.social.causes = this.causes;
-    this.worldEvents.on('npc-removed', (npc: Npc, _left: boolean, cause: GoneCause = 'other') => this.causes.gone(npc, cause));
+    this.worldEvents.on('npc-removed', (npc: Npc, _left: boolean, cause: GoneCause = 'other') => {
+      const death = this.causes.gone(npc, cause);
+      this.raising.told(death);
+      this.mourning.told(death);
+    });
     // (Whose deeds a memory traces back to: with no users in the world, nobody's.)
     this.social.influence = new Influence(influenceData as unknown as InfluenceData, {
       owner: () => null,
@@ -296,6 +309,7 @@ export class Village implements Stage {
       const tag = value && this.upbringing.tagged(npc, value) ? minds.growing.effects.firm : 0;
       return Math.min(1, Math.max(minds.firmness.min, base - this.upbringing.shock(npc) + tag));
     };
+    this.social.petty = (npc) => pettiness(this.social.valuesOf(npc), this.social.firmness(npc), this.brain.mood(npc));
     this.population.arrived = (npc) => this.social.newcomer(npc);
     this.upbringing = new Upbringing(minds.growing, this.clock, this, this.chat, {
       values: (npc) => this.social.valuesOf(npc),
@@ -342,6 +356,7 @@ export class Village implements Stage {
       },
       family: (a, b) => a.parents.includes(b.data.name) || b.parents.includes(a.data.name) || a.parents.some((p) => b.parents.includes(p)) || a.partner === b,
       young: (npc) => this.population.youngOf(npc),
+      countedIn: (npc) => this.mourning.countedIn(npc).map((d) => d.name),
       stash: () => null,
       stashReach: 0,
       mayUseStash: () => false,
@@ -404,6 +419,7 @@ export class Village implements Stage {
     this.growth.update();
     this.population.update();
     this.upbringing.update();
+    this.mourning.update();
     this.social.update();
     this.settlements.travelOn(STEP_MS);
   }

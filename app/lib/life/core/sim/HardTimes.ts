@@ -68,6 +68,7 @@ export interface HardTimesHooks {
   giftLikes(id: string): number;
   family(a: Npc, b: Npc): boolean;
   young(npc: Npc): Npc[];
+  countedIn(npc: Npc): string[]; // the dead it still counts as its own (Mourning.ts), by name
   // Your stash and your main character.
   stash(): { x: number; y: number; food: number } | null;
   stashReach: number;
@@ -331,14 +332,16 @@ export class HardTimes {
     // NEGOTIATE: asks someone with food (or your character), its band behind it.
     {
       const a = c.plead.agree;
+      // (Its dead stand behind it too, as it sees it; the one it asks sees who's there.)
+      const dead = h.countedIn(npc);
       let best: Option | null = null;
       for (const o of withFood) {
         const d = dist(o);
         if (d > c.plead.radius || lately(o.id, c.plead.againAfterMs)) continue;
         const paid = o.memories.has(npc, ['repaidMe']) ? a.paidBack : 0;
-        const chance = clamp01(a.base + a.perImpression * o.impressionOf(npc) + a.perMember * (band.length - 1) + paid);
+        const chance = clamp01(a.base + a.perImpression * o.impressionOf(npc) + a.perMember * (Math.max(0, band.length - 1) + dead.length) + paid);
         const s = hardScore(c.plead.weight, [des, chance, 1 - d / c.plead.radius / 2], 0, des);
-        if (!best || s > best.score) best = { kind: 'plead', score: s, target: o, why: `${hard}, ${o.data.name} MIGHT SHARE (${pct(chance)})` };
+        if (!best || s > best.score) best = { kind: 'plead', score: s, target: o, why: `${hard}, ${o.data.name} MIGHT SHARE (${pct(chance)})${dead.length ? `, COUNTING ${names(dead)}` : ''}` };
       }
       const you = c.plead.askYou ? h.you() : null;
       if (you && you.hasFood && !you.asleep && dist(you) <= c.plead.radius && !lately(YOU, c.plead.againAfterMs)) {

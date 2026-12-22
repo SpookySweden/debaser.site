@@ -4,6 +4,7 @@ import { LifeConfig } from '../life/lifeMath';
 import type { Pouch } from '../sim/Pouch';
 import { Memories, MindsData, YOU } from '../sim/Memories';
 import { holds } from '../sim/ages';
+import type { Dead } from '../sim/Mourning';
 import type { Values } from '../sim/Values';
 import type { SkillRecord } from '../sim/Skills';
 import type { InfluenceWipe } from '../sim/Influence';
@@ -108,6 +109,7 @@ export class Npc implements Drawn {
   years: number | null = null;
   // Under five: who raises it (Raising.ts), which is who carries it while it's a baby. null = nobody has it.
   carer: Npc | null = null;
+  dead: Dead[] = []; // the dead it is still bound to (Mourning.ts)
   lastBirth: number | null = null; // when it last had a child (on the world's calendar), whoever carried it
   parents: string[] = [];
   children = 0;

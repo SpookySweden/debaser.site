@@ -10,6 +10,7 @@ import type { ValueName, Values } from './Values';
 import type { Spot } from './Needs';
 import type { DreamIdea } from '../shapes';
 import { can, isBaby } from './ages';
+import type { Dead } from './Mourning';
 
 // Shape of /public/data/brain.json.
 export interface BrainData {
@@ -32,6 +33,7 @@ export interface BrainData {
     repay: ActionData & { withinMs: number; radius: number; near: number; giveUpMs: number };
     share: ActionData & { below: number; radius: number; near: number; giveUpMs: number; hateAt: number };
     feed: ActionData & { below: number; near: number; giveUpMs: number };
+    mourn: ActionData & { near: number; stayMs: number; giveUpMs: number };
     child: ActionData & { near: number; far: number; stayMs: number; giveUpMs: number };
     away: ActionData & { radius: number; hateAt: number };
     routine: ActionData;
@@ -50,7 +52,7 @@ interface ActionData {
 
 // Goals the game gives a character (brain.json duties), and what it may choose for itself (actions).
 export type DutyKind = 'fight' | 'flee' | 'hunted' | 'talk' | 'order' | 'quest' | 'hunt' | 'leave' | 'stash' | 'sent';
-export type ActionKind = 'eat' | 'sleep' | 'armour' | 'friend' | 'repay' | 'share' | 'feed' | 'child' | 'away' | 'routine' | 'socialise' | 'wander' | 'dream' | HardKind;
+export type ActionKind = 'eat' | 'sleep' | 'armour' | 'friend' | 'repay' | 'share' | 'feed' | 'mourn' | 'child' | 'away' | 'routine' | 'socialise' | 'wander' | 'dream' | HardKind;
 // In hard times (HardTimes.ts, hardtimes.json): search further, move house, trade, negotiate, steal, band together.
 export type HardKind = 'search' | 'move' | 'trade' | 'plead' | 'steal' | 'band';
 export type GoalKind = DutyKind | ActionKind;
@@ -102,6 +104,7 @@ export interface Option {
   spot?: Spot;
   place?: { x: number; y: number };
   thing?: string;
+  dead?: Dead; // (VISIT THE DEAD) who it's going to
   stash?: boolean;
   idea?: DreamIdea; // (a user's dream: Dreams.ts)
 }
@@ -165,6 +168,9 @@ export interface BrainHooks {
   small(npc: Npc): Npc[]; // the ones too small to fetch their own food that are its to feed (ages.ts, Raising.ts)
   foodFor(npc: Npc): Spot | null; // the nearest food it could fetch for one of them
   gather(npc: Npc, spot: Spot): boolean; // fetches it, into its pouch
+  toVisit(npc: Npc): Dead | null; // the dead one it would go to now (Mourning.ts)
+  shares(npc: Npc, dead: Dead): boolean; // would it leave them some food (its own hunger against its hold on them)
+  visit(npc: Npc, id: string): void; // it's where they lived
   spareFood(npc: Npc): boolean;
   give(npc: Npc, to: Npc, repaid: boolean): boolean; // gives one food from its pouch (Social.gave)
   lookedAfter(who: Who): number; // 0-1 (crowding.json support; yours: 1)
@@ -176,7 +182,7 @@ export interface BrainHooks {
 }
 
 const HOUR_MS = 3_600_000;
-const RUN_BY_BRAIN: ActionKind[] = ['friend', 'repay', 'share', 'feed', 'child', 'away', 'dream'];
+const RUN_BY_BRAIN: ActionKind[] = ['friend', 'repay', 'share', 'feed', 'mourn', 'child', 'away', 'dream'];
 
 // The characters' brain, The Sims' way (EMERGENT_DESIGN.md's Minds; the numbers in brain.json): each character has a
 // goal queue, most important first: the duties the game gives it (a fight, your order, the baby quest, leaving...)
@@ -259,7 +265,7 @@ export class Brain {
     if (!this.busy(npc)) return null;
     const kind = this.minds.get(npc)!.goals[0].kind;
     if (this.isHard(kind)) return this.hard!.activity(kind);
-    return kind === 'friend' ? 'visit' : kind === 'repay' || kind === 'share' || kind === 'feed' ? 'give' : kind === 'child' ? 'family' : kind === 'dream' ? 'dream' : 'avoid';
+    return kind === 'friend' ? 'visit' : kind === 'repay' || kind === 'share' || kind === 'feed' ? 'give' : kind === 'child' || kind === 'mourn' ? 'family' : kind === 'dream' ? 'dream' : 'avoid';
   }
 
   // Its goal queue, most important first.
@@ -548,6 +554,9 @@ export class Brain {
         }
         if (best) out.push(best);
       }
+      // VISIT THE DEAD: somebody it's still bound to, where they lived.
+      const dead = off('mourn') ? null : h.toVisit(npc);
+      if (dead) out.push({ kind: 'mourn', score: score(a.mourn.weight, [dead.hold]), dead, place: { x: dead.x, y: dead.y }, why: `STILL WITH ${dead.name}, WHO IS DEAD` });
       // LOOK AFTER MY CHILD: the young child of its that's furthest off.
       if (!off('child')) {
         let best: Option | null = null;
@@ -633,6 +642,9 @@ export class Brain {
         if (!h.spareFood(who as Npc)) return { reason: 'NO FOOD TO SPARE', failed: true };
         if (target.pouch?.hasFood) return { reason: 'THEY HAVE FOOD NOW' };
         return since > a.share.giveUpMs ? { reason: "COULDN'T REACH THEM", failed: true } : null;
+      case 'mourn':
+        if (m.reached !== null && now - m.reached >= a.mourn.stayMs) return { reason: 'STAYED A WHILE' };
+        return m.reached === null && since > a.mourn.giveUpMs ? { reason: "COULDN'T GET THERE", failed: true } : null;
       case 'feed': {
         if (!target) return { reason: 'GONE', failed: true };
         if (m.reached !== null) return { reason: 'FED' };
@@ -668,6 +680,21 @@ export class Brain {
     const target = g.target ? this.hooks.others().find((o) => o.id === g.target) : undefined;
     if (g.kind === 'dream') {
       if (this.dreams?.run(npc, m.pending)) m.reached ??= now;
+      return;
+    }
+    if (g.kind === 'mourn') {
+      const o = m.pending;
+      if (!o?.dead || !o.place || m.reached !== null) return;
+      // (It brings them something: what it has, or what it can find first.)
+      if (!npc.pouch?.hasFood && this.hooks.shares(npc, o.dead)) {
+        const spot = this.hooks.foodFor(npc);
+        if (spot && this.hooks.gather(npc, spot)) return;
+      }
+      if (hypot(o.place.x - npc.x, o.place.y - npc.y) <= a.mourn.near) {
+        if (npc.walking) npc.stop();
+        m.reached = now;
+        this.hooks.visit(npc, o.dead.id);
+      } else if (!npc.walking) npc.walkTo(o.place.x, o.place.y);
       return;
     }
     if (!target) return;

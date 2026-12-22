@@ -22,6 +22,7 @@ export type Willing = { npc: Npc; much: number; why: string };
 export class Raising {
   causes: Causes | null = null;
   private nextAsk = 0;
+  private untold: ((death: number | null) => void)[] = []; // what was decided as somebody went, until their going is on record
 
   constructor(
     private clock: DayClock,
@@ -32,6 +33,11 @@ export class Raising {
     main.worldEvents.on('npc-removed', (gone: Npc, left: boolean) => {
       for (const child of this.small) if (child.carer === gone) this.findCarer(child, gone, left);
     });
+  }
+
+  // The going is on record (`death` = its event): what became of the children comes after it, caused by it.
+  told(death: number | null): void {
+    for (const tell of this.untold.splice(0)) tell(death);
   }
 
   private get small(): Npc[] {
@@ -90,11 +96,17 @@ export class Raising {
     if (best && best.much >= WILLING) {
       child.carer = best.npc;
       if (isBaby(child)) child.place(best.npc.x, best.npc.y);
-      this.causes?.event('took-in', best.npc.id, best.why, { target: child.id, detail: { from: gone?.data.name ?? '', left } });
+      this.record(gone, (causedBy) => this.causes?.event('took-in', best.npc.id, best.why, { target: child.id, causedBy, detail: { from: gone?.data.name ?? '', left } }));
       return;
     }
     child.carer = null;
     // (Said once, when it's left: not again every hour nobody comes.)
-    if (gone) this.causes?.event('left-alone', child.id, 'NOBODY TOOK IT', { detail: { from: gone.data.name, left, why: asked.slice(0, 3).map((w) => `${w.npc.data.name}: ${w.why}`).join('; ') } });
+    const why = asked.slice(0, 3).map((w) => `${w.npc.data.name}: ${w.why}`).join('; ');
+    if (gone) this.record(gone, (causedBy) => this.causes?.event('left-alone', child.id, 'NOBODY TOOK IT', { causedBy, detail: { from: gone.data.name, left, why } }));
+  }
+
+  private record(gone: Npc | null, tell: (causedBy: number | null) => void): void {
+    if (gone) this.untold.push(tell);
+    else tell(null);
   }
 }

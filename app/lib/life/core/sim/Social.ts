@@ -15,6 +15,8 @@ import { beliefChance, findClaim, findName, findPhrase, persuaded, retold, type 
 import { childValues, judged, startValues, type Act, type ActsData, type ValueName, type Values } from './Values';
 import { pick } from './maths';
 import { can, holds, isSmall } from './ages';
+import type { Mourning } from './Mourning';
+import { given } from './reasons';
 
 // Shape of /public/data/social.json.
 export interface SocialData {
@@ -28,6 +30,7 @@ export interface SocialData {
   max: number;
   loveAt: number;
   hateAt: number;
+  turnedDown?: number; // what being turned down for a dead partner's sake is worth to a suitor (-2 if left out)
   overHateAt: number; // a change of heart is noted again only once it has got over it (its opinion back up to this)
   avoidRadius: number;
   fleeDistance: number;
@@ -129,6 +132,8 @@ export class Social extends Emitter {
   // and how set in its ways each one is (talkMath.firmness: by its age, heart and mood).
   random: () => number = worldRandom;
   firmness: (npc: Npc, value?: ValueName) => number = () => 0.6; // (value: one it has a tag on is held firmer)
+  petty: (npc: Npc) => number = () => 0; // how far from the truth of a grudge it keeps now (reasons.ts pettiness)
+  mourning: Mourning | null = null; // the dead the living are still bound to
   // Growing up (Upbringing.ts; set by the HUD): learning from what it sees and what's done to it, and how much more
   // strongly its tags make it judge an act.
   upbringing: { learn(npc: Npc, act: Act, sign: 1 | -1): void; likes(opinion: number): boolean; judgeBy(npc: Npc, act: Act): number } | null = null;
@@ -361,13 +366,35 @@ export class Social extends Emitter {
       this.say(a, d.lines.hate, b.data.name);
       this.record('hate', a, b);
     }
-    if (!a.partner && !b.partner && now >= d.loveAt && b.impressionOf(a) >= d.loveAt && (this.mayLove?.(a, b) ?? true)) {
+    if (!a.partner && !b.partner && now >= d.loveAt && b.impressionOf(a) >= d.loveAt && (this.mayLove?.(a, b) ?? true) && !this.turnedDown(a, b)) {
       a.partner = b;
       b.partner = a;
       this.say(a, d.lines.love, b.data.name);
       this.record('love', a, b);
       if (d.text.love) this.chat.note(d.text.love.replace('{a}', a.data.name).replace('{b}', b.data.name), [a.data.name, b.data.name]);
     }
+  }
+
+  // Would one of these two, about to fall in love, not have it for a dead partner's sake? The one turned down remembers it.
+  private turnedDown(a: Npc, b: Npc): boolean {
+    const m = this.mourning;
+    if (!m) return false;
+    const faith = [a, b].map((n) => m.keepsFaithWith(n));
+    if (!faith[0] && !faith[1]) return false;
+    if (faith[0] && faith[1]) return true; // (both still with their dead: neither asks)
+    const [npc, suitor, dead] = faith[0] ? [a, b, faith[0]] : [b, a, faith[1]!];
+    if (suitor.memories.has(npc, ['turnedDown'])) return true; // (not asked again so soon)
+    m.stats.turnedDown++;
+    const ev = this.causes?.event('turned-down', npc.id, `STILL WITH ${dead.name}`, { target: suitor.id, detail: { dead: dead.name, days: m.daysDead(dead) } }) ?? null;
+    this.remember(suitor, npc, 'turnedDown', this.data.turnedDown ?? -2, {}, ev);
+    return true;
+  }
+
+  // What `npc` has against `other`: the reason it gives, and the one that weighs most (kinds of memory; reasons.ts).
+  // Null = nothing.
+  grudge(npc: Npc, other: Npc): { said: string; weighed: string } | null {
+    const g = given(npc.memories.reasons(other, this.clock.elapsed), (r) => r.n, this.petty(npc));
+    return g && { said: g.said.kind, weighed: g.weighed.kind };
   }
 
   // ---------- talking: insults, deep talks, gossip, persuasion (MINDS.md 4.4, minds.json talk) ----------
@@ -414,7 +441,9 @@ export class Social extends Emitter {
     const here = this.main.others;
     const found = teller.memories.tellable(now, now - g.recentMs, g.minTell, (about) => about === listener || (about !== YOU && !here.includes(about)));
     if (!found) return false;
-    const { about, memory: m, worth } = found;
+    const { about, worth } = found;
+    // (Against somebody, what's passed on is the reason it gives, told with all the weight of the one it feels: reasons.ts.)
+    const m = (worth < 0 && given(teller.memories.grievances(about, now, now - g.recentMs), (x) => x.worth, this.petty(teller))?.said.memory) || found.memory;
     const k = this.minds.kinds[m.kind];
     const story = m.from && m.story ? m.story : fillLabel(k.told ?? k.label, m, teller.data.name);
     if (listener.memories.heard(about, teller.data.name, story)) return false; // nothing new to them
@@ -504,6 +533,8 @@ export class Social extends Emitter {
   // it got some.
   askFor(asker: Npc, giver: Npc, usual: number): boolean {
     this.say(asker, this.data.lines.ask, giver.data.name);
+    // (One still bound to its dead asks for them too.)
+    for (const d of this.mourning?.countedIn(asker) ?? []) this.causes?.event('counted-in', asker.id, `ASKED FOR ${d.name} TOO`, { target: giver.id, detail: { dead: d.name, days: this.mourning!.daysDead(d) } });
     // A user's creator character puts it to its user (step 27: Control.ts), unless it's set to decide by itself: then
     // it has decided already (true = it gives some).
     const asked = giver.owner ? this.question?.(giver, asker) : undefined;
@@ -1014,6 +1045,8 @@ export class Social extends Emitter {
     if (!noted) this.hating.set(npc, (noted = new Set()));
     noted.add(about);
     this.talked.hates++;
+    const why = this.grudge(npc, about);
+    if (why) this.causes?.event('hates', npc.id, 'CAME TO HATE THEM', { target: about.id, causedBy: ev ?? null, detail: why });
     if (this.data.text.hate) this.chat.note(this.data.text.hate.replace('{a}', npc.data.name).replace('{b}', about.data.name), [npc.data.name, about.data.name], false);
     return true;
   }
