@@ -80,11 +80,12 @@ function choose() {
     const { visit, systems } = one.galaxy;
     if (visit === null || visit.planet < 0) continue;
     const air = CL.conditionsOf(systems, visit.system, visit.planet);
-    if (air === null || air.gas || air.thick < 0.5) continue;
+    if (air === null || air.gas || air.thick < 0.4) continue;
     clockBy = from;
     return { dot: i, name: systems[visit.system].name, planet: visit.planet };
   }
-  throw new Error('no such galaxy in the middle of the screen');
+  clockBy = from;
+  return null;
 }
 
 function overhear() {
@@ -170,10 +171,14 @@ async function differ(a, b) {
 }
 
 (async () => {
-  // 40% into the next cycle.
-  const moment = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1.4) * 3_600_000;
-  clockBy = moment - Date.now();
-  const chosen = choose();
+  // About 40% into the next cycle: the first moment with such a galaxy in the middle of the screen.
+  let [moment, chosen] = [0, null];
+  for (let k = 0; chosen === null && k < 12; k += 1) {
+    moment = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1.36 + k * 0.01) * 3_600_000;
+    clockBy = moment - Date.now();
+    chosen = choose();
+  }
+  if (chosen === null) throw new Error('no such galaxy in the middle of the screen');
   console.log(`the moment: ${new Date(moment).toISOString()}; the galaxy of dot ${chosen.dot}, ${chosen.name}, world ${chosen.planet + 1}`);
   const browser = await chromium.launch({ executablePath: process.env.CHROME ?? findChrome(), headless: true, args: ['--no-first-run', '--hide-scrollbars', '--no-sandbox'] });
   try {
@@ -242,7 +247,7 @@ async function differ(a, b) {
   } finally {
     await browser.close();
   }
-})().finally(() => {
+})().catch((error) => say(false, `stopped: ${error && error.stack ? error.stack : error}`)).finally(() => {
   console.log(bad === 0 ? '\ndrive-omega-world-clock: ok' : `\ndrive-omega-world-clock: ${bad} BAD`);
   process.exit(bad === 0 ? 0 : 1);
 });
