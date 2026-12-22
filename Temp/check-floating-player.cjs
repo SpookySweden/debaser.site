@@ -369,7 +369,8 @@ same(store.floatingClock(), null, 'a player that has said nothing has no clock: 
 let ticks = 0;
 const stopTicks = store.subscribeToFloatingClock(() => (ticks += 1));
 store.noteClock(playC, { seconds: 1, duration: 60, paused: false, volume: 0.8, muted: false });
-same(store.floatingClock(), { play: playC, seconds: 1, duration: 60, paused: false, volume: 0.8, muted: false }, 'what the player said');
+// Updated on purpose 2026-12-22: PERSONAL SCREEN's speed key (2026-12-21) gave the clock a `rate`; a player that hasn't said one reads null.
+same(store.floatingClock(), { play: playC, seconds: 1, duration: 60, paused: false, volume: 0.8, muted: false, rate: null }, 'what the player said');
 same(ticks, 1, 'and whoever draws keys for it is told');
 store.noteClock(playC, { seconds: 1.1 });
 same(ticks, 1, 'a tenth of a second is not news: four a second at most');
