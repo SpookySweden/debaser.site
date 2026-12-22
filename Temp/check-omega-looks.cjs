@@ -170,7 +170,7 @@ for (const key of gone) assert.ok(!html.includes(`data-backdrop-knob="${key}"`),
 const conditional = new Map();
 for (const column of sheet.OMEGA_COLUMNS)
   for (const section of column.sections)
-    for (const group of section.groups) for (const row of group.rows) if (row.type !== 'actions' && row.when) conditional.set(row.key, row.when);
+    for (const group of section.groups) for (const row of group.rows) if (row.type !== 'actions' && row.type !== 'ways' && row.when) conditional.set(row.key, row.when);
 const oneChange = def.knobs.flatMap((k) => (k.kind === 'choice' ? k.options.map((o) => ({ ...def.defaults, [k.key]: o.value })) : k.kind === 'switch' ? [{ ...def.defaults, [k.key]: !def.defaults[k.key] }] : []));
 for (const [key, when] of conditional) {
   assert.ok(when(def.defaults) || oneChange.some((v) => when(v)), `"${key}" is drawn in some mode: its rule is not never true`);

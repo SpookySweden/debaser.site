@@ -5,6 +5,7 @@ import { planetFrame, rollOf as poleRoll } from './turns';
 import { skyAir } from './edits';
 import { BEACONS, DISC_FULL } from './beacons';
 import type { Companion } from '../cyclical/variety';
+import { nightShare } from '../seeing/looking';
 import { type Camera, NEAR_PLANE, type StarSystem, placeOnOrbit, project } from './universe';
 import { GIANT_MOONS_ROLLS, MOONS_ROLLS, gearOf } from './stretch';
 import { GIANT_RADIUS, moonsOf } from './spheres';
@@ -16,6 +17,7 @@ import { LIMB_FROM } from './framing';
 import { MOST_DRAWN, MOST_PICKED, PLANET_SPIN, type StarState, type TerrainView, simTime, worldClock } from './state';
 import { drawnAt } from './step-visit';
 import { LOG_ROLL, NEAR_LEAST, NO_MOON, face, facingFrame, moonsIn, moonsOut, projectNear, stretched } from './whereabouts';
+import { overPage } from './on-page';
 
 /** One open system's worlds. */
 export function drawWorlds({
@@ -31,7 +33,7 @@ export function drawWorlds({
   gearG: number;
   camera: Camera;
   black: number;
-  planetColour: (tone: number, k?: number) => number;
+  planetColour: (tone: number, k?: number, a?: number) => number;
   planetInk: (k: number, p: number) => number;
   white: number;
   size: number;
@@ -125,8 +127,8 @@ export function drawWorlds({
     // B9: so does another planet whose middle is behind it.
     s.depth[drawn] = followed ? where.depth : depthBehind(camera, px, py, pz, where.depth);
     s.rad[drawn] = rad;
-    s.colour[drawn] = fade < 1 ? mix(black, col, fade) : col;
-    s.night[drawn] = mix(black, hue, 0.22 * fade);
+    s.colour[drawn] = fade < 1 ? overPage(black, col, fade) : col;
+    s.night[drawn] = mix(black, hue, nightShare(0.22) * fade);
     // SCALE STRETCH L1, the BEACON (OMEGA): a world too small to draw is one cell in its own ink, never its dim night side and
     // never under BEACON_FLOOR, so it never vanishes when small; it hands over to its disc as it grows (`beacons.ts`).
     if (BEACONS.on && state.features.omega && rad < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], rad, k * 16 + p + 1);

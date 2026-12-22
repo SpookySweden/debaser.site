@@ -15,6 +15,7 @@
  */
 import { mix } from '../engine';
 import type { Camera } from './universe';
+import { laidOn, overPage } from './on-page';
 
 /** For the checks, as `BURN` and `MOONS` are: off, a heart is drawn and bends the sky as it did (`heart.ts`, `bendRim`). */
 export const GRAND = { on: true };
@@ -461,7 +462,7 @@ export const drawnOut = (light: number, spread: number): number => Math.min(0.95
 export function arc(pixels: Uint32Array, w: number, h: number, sx: number, sy: number, spread: number, colour: number, black: number): void {
   const x = Math.floor(sx);
   const y = Math.floor(sy);
-  if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = colour;
+  if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = laidOn(pixels[y * w + x], colour);
   if (!(spread > 1.7) || !grand.front) return;
   const ox = sx - grand.hx;
   const oy = sy - grand.hy;
@@ -479,7 +480,7 @@ export function arc(pixels: Uint32Array, w: number, h: number, sx: number, sy: n
       const py = Math.floor(grand.hy + ay);
       if (px < 0 || px >= w || py < 0 || py >= h) break;
       const k = n / (half + 1);
-      pixels[py * w + px] = mix(black, colour, 1 - 0.85 * k * k);
+      pixels[py * w + px] = laidOn(pixels[py * w + px], overPage(black, colour, 1 - 0.85 * k * k));
     }
   }
 }

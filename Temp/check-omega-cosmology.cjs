@@ -12,7 +12,7 @@
  *   5. the acts cover the cycle in order, each saying the line Luke approved (2026-12-22), no line over 64 characters;
  *   6. C2, the naming line: an act's line is said once as it begins while the page watches (`lineAt`), never on a reload, a
  *      scrub or a step back, and across the turn the bounce's; the readout's title names the act (not the old phase word) and
- *      its clock line carries the age; SANDBOX's strip is the ten acts end to end;
+ *      its clock line carries the age; SANDBOX's strip is the acts end to end;
  *   7. NO SCALE: which measurements there are at each moment (`measuresAt`), swept over the cycle: all gone together at f 0.92
  *      (the time at POINT B), all back as the next cycle opens; NO SCALE from f 0.978 to the turn; the first year by the clock.
  *
@@ -92,12 +92,13 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     ['dark-ages', 0.08, "THE DARK AGES: GAS FALLS INTO THE GOO'S OLD GROOVES"],
     ['phase-lock', 0.2, 'THE SEED: THE WEB GROWS ALONG THE OLD ONE'],
     ['dawn', 0.25, 'COSMIC DAWN: THE FIRST SUNS LIGHT. FRICTION BEGINS'],
+    ['friction', 0.26, 'FRICTION: POTENTIAL BURNS AWAY AS LIGHT'],
     ['event-horizon', 0.6, 'EVENT HORIZON: THE HOLES WRITE IT ALL DOWN'],
     ['point-b', 0.85, 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS'],
     ['shrink', 0.92, 'THAT IS THIS AND THIS IS THAT: EVERYTHING DRAWS INTO ONE'],
     ['pinch', 0.978, 'ONE HORIZON: NOTHING LEFT UNACCOUNTED FOR. RELATIVITY CEASES'],
   ];
-  assert.deepEqual(K.ACTS.map((a) => [a.id, a.from, a.line]), want, 'the ten acts, their ids and starts as they were, in the lines Luke approved');
+  assert.deepEqual(K.ACTS.map((a) => [a.id, a.from, a.line]), want, 'the ten acts, their ids and starts as they were, in the lines Luke approved, and FRICTION, his to choose');
   for (const act of K.ACTS) assert.equal(act.name, act.line.split(':')[0], `${act.id}'s name is its line up to the colon`);
   assert.equal(K.ACTS[0].from, 0, 'the acts start at the bounce');
   for (let k = 1; k < K.ACTS.length; k += 1) assert.ok(K.ACTS[k].from > K.ACTS[k - 1].from && K.ACTS[k].from < 1, `in order (${K.ACTS[k].id})`);
@@ -106,7 +107,7 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
   assert.equal(K.actAt(0.05).id, 'dispersal');
   assert.equal(K.actAt(0.999).id, 'pinch');
   assert.equal(new Set(K.ACTS.map((a) => a.id)).size, K.ACTS.length, 'no act twice');
-  for (const id of ['bounce', 'infant', 'dispersal', 'dark-ages', 'phase-lock', 'dawn', 'event-horizon', 'point-b', 'shrink', 'pinch']) assert.ok(K.ACTS.some((a) => a.id === id), `${id} is there`);
+  for (const id of ['bounce', 'infant', 'dispersal', 'dark-ages', 'phase-lock', 'dawn', 'friction', 'event-horizon', 'point-b', 'shrink', 'pinch']) assert.ok(K.ACTS.some((a) => a.id === id), `${id} is there`);
 }
 
 // 6. C2, the naming line.
@@ -123,7 +124,7 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     if (line !== null) said.push([s, line]);
     was = now;
   }
-  const want = ['shrink', 'pinch', 'bounce', 'infant', 'dispersal', 'dark-ages', 'phase-lock', 'dawn'].map((id) => K.ACTS.find((a) => a.id === id));
+  const want = ['shrink', 'pinch', 'bounce', 'infant', 'dispersal', 'dark-ages', 'phase-lock', 'dawn', 'friction'].map((id) => K.ACTS.find((a) => a.id === id));
   assert.deepEqual(said.map(([, line]) => line), want.map((a) => a.line), `watched through the turn, each act's line once, in order (${said.map(([s]) => s).join(', ')})`);
   for (const [k, [s]] of said.entries()) {
     const from = (want[k].from * 3600) % 3600;
@@ -189,4 +190,4 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
   assert.deepEqual([0.9, 0.93, 0.98, 0, 0.0041].map(status), ['TIME — · AGE 60.1 BILLION YEARS', 'TIME — · AGE —', 'TIME — · AGE — · NO SCALE', 'TIME 00:00 · AGE 0 SECONDS', 'TIME 00:14 · AGE 1 YEAR'], 'the clock line through the end and the start');
 }
 
-console.log('check-omega-cosmology: OK (NO SCALE: every measurement gone from f 0.92, all back as the next cycle opens; C2: each act\'s line once as it begins, none on a reload, a scrub or a step back, the bounce across the turn; the act in the title, the age on the clock line; the strip the ten acts end to end; the age never falls, meets every anchor, continuous, still from POINT B; its inverse; from dawn fate.ts\'s years to the year; the rate its slope; the acts in order, his names, every line short)');
+console.log('check-omega-cosmology: OK (NO SCALE: every measurement gone from f 0.92, all back as the next cycle opens; C2: each act\'s line once as it begins, none on a reload, a scrub or a step back, the bounce across the turn; the act in the title, the age on the clock line; the strip the acts end to end; the age never falls, meets every anchor, continuous, still from POINT B; its inverse; from dawn fate.ts\'s years to the year; the rate its slope; the acts in order, his names, every line short)');

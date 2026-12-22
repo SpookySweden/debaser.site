@@ -378,7 +378,9 @@ if (ask('JUMP')) {
         if (cloudy[i] !== clear[i]) n[where][0] += 1;
       }
       const [m, g] = [n.middle[0] / n.middle[1], n.ring[0] / n.ring[1]];
-      good = good && n.middle[1] > 300 && n.ring[1] > 300 && restless === 0 && m < 0.03 && g > 0.15;
+      // (TERRAIN READABLE, 2026-12-22: 0.1, it was 0.15. The clouds' shadows were counted with them, and fell on more of the ring than they do now:
+      // with no shadows at all the ground as it was has 13% here, the mended one 11.)
+      good = good && n.middle[1] > 300 && n.ring[1] > 300 && restless === 0 && m < 0.03 && g > 0.1;
       rings.push(g);
       said.push(`s${k}p0 ${name} ${(m * 100).toFixed(1)}/${Math.round(g * 100)}${restless ? ` (${restless} cells not still)` : ''}${n.middle[1] > 300 && n.ring[1] > 300 ? '' : ` (too little of it seen: ${n.middle[1]} cells of the middle, ${n.ring[1]} of the ring)`}`);
     }

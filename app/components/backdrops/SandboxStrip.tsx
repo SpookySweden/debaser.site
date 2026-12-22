@@ -51,7 +51,7 @@ import MapKey from './MapKey';
 /**
  * CYCLICAL OMEGA's SANDBOX (SPEC-starfield-3.md, push 1; Luke, 2026-12-06: "scale it up to be like universe sandbox 2"). The
  * settings window's [ SANDBOX ] key tucks every window away (HIDE WINDOW's mark, and `html[data-sandbox]` for the rest) and
- * puts this strip along the bottom, over the dock's row: the time is yours (`[ || ]`, the speed ladder, the ten acts to drag
+ * puts this strip along the bottom, over the dock's row: the time is yours (`[ || ]`, the speed ladder, the acts to drag
  * along, `[ NOW ]`, WATCH THE CYCLE), so is what a press does (the tools), and `[ SCENES ]` opens what you saved
  * (`SceneShelf.tsx`). ESC shuts the scenes, then puts the tool back to LOOK, then leaves; the
  * dock's OS button (which brings the windows back) leaves too. Leaving glides the universe back to the shared moment
@@ -106,6 +106,8 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
     // Not under 640 wide (the strip is not shown there: the phone's layout comes in its own pass), nor with motion off (the sky
     // is one still frame, so the time would change nothing on the screen).
     if (window.matchMedia('(max-width: 639px), (prefers-reduced-motion: reduce)').matches) return;
+    // The block has the foot of the screen, and the windows put away (`OmegaBlock.tsx`): not both at once.
+    if (document.documentElement.hasAttribute('data-block')) return;
     hiddenBefore.current = siteHidden();
     document.documentElement.setAttribute('data-sandbox', 'on');
     setSiteHidden(true);
@@ -260,7 +262,7 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
           className={round ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK}
           onClick={() => change({ clock: watchCycle(sandboxNow().clock, Date.now(), minutes) })}
           data-sandbox-key="watch"
-          data-explain="PLAYS THE WHOLE CYCLE IN ABOUT A MINUTE FROM THE OPEN MOMENT TO THE TURN; ANY PRESS, WHEEL OR KEY STOPS IT WHERE IT IS"
+          data-explain="PLAYS THE WHOLE CYCLE IN ABOUT A MINUTE FROM THE VAULTS OPENING TO THE TURN; ANY PRESS, WHEEL OR KEY STOPS IT WHERE IT IS"
         >
           [ WATCH THE CYCLE ]
         </button>
@@ -307,7 +309,7 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
           if (event.currentTarget.hasPointerCapture(event.pointerId)) scrub(event);
         }}
       >
-        {/* COSMOLOGY.md C2: cut by his acts (ten), each the same width whatever its length, as the phases were. */}
+        {/* COSMOLOGY.md C2: cut by his acts, each the same width whatever its length, as the phases were. */}
         {ACT_SPANS.map((act) => {
           const here = f >= act.from && f < act.to;
           return (

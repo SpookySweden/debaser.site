@@ -1,0 +1,532 @@
+/*
+ * CYCLICAL OMEGA's block (`cyclical/block.ts`, off unless the address ends in ?block=1), in plain node:
+ *  1. exact: at depth 0 the block IS the map. Its ripples, made on the map's own grid, put every one of the map's galaxies in the
+ *     same place at seven moments of the cycle, fold it at the same times (so it lights by the same rule), and leave it to the
+ *     same black hole; nothing moves off the cut;
+ *  2. off: with the switch off every picture is WHOLE's engine's own, dot for dot, and its keys do nothing;
+ *  3. first: on the first cut the picture is WHOLE's own, dot for dot; as points, every galaxy is in the cell the map has it in,
+ *     and no other galaxy is there;
+ *     law: one law for every cut (a galaxy shows while the cut is within its own reach): at nought degrees it gives the map's
+ *     living galaxies, each at full light, and no stranger, at four moments; half a degree on, the picture is all but the same;
+ *  4. turn: a quarter turn takes about five seconds, it rests where it is let go, and B brings the map back dot for dot;
+ *     what stays still is the screen's middle or the universe's;
+ *  5. more: all twelve cuts are as much as the whole block holds, at any angle, evenly from row to row (no seam); never near white;
+ *  6. when: it turns from 4:48 to 51:00 of an hour's cycle, and comes home by itself after;
+ *     esc: turned, ESC is B; on the map it is the sky's own, and brings you out of a galaxy, with motion on and off;
+ *     helper: waited for while it can't be started yet, ended when it fails, and when another sky takes over;
+ *  7. calm: with motion off, a press is one step;  8. page: the switch, the keys, the words.
+ *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, seam, face, edge, greedy, home, leak, esc
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { REPO, block, sky } = require('./BLOCK/run.cjs');
+
+/** The part of the check that catches each. */
+const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', leak: 'off', esc: 'esc' };
+const PLANTS = {
+  // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
+  third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
+  slope: ['block-fields.ts', 'const Br = -br / s2;', 'const Br = 0 * s2;'],
+  seam: ['block.ts', 'grid[(row + y0) * bw + col] += light;', 'grid[(row + y0) * bw + col] += row > bh / 3 ? light : light * 0.5;'],
+  copies: ['block.ts', 'if ((k & 1 && !down) || (k & 2 && !deeper)) continue;', 'if (k > 0) continue;'],
+  face: ['block-life.ts', 'if (Math.abs(pz) < reach[i]) continue;', 'if (Math.abs(pz) < HALF_CUT) continue;'],
+  edge: ['block.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
+  greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
+  home: ['block.ts', 'if (to >= 1) land(b);', 'if (to >= 1) Object.assign(b, { way: null, angle: 1 });'],
+  esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
+  leak: ['block.ts', 'if (b === undefined) return OURS.has(name) ?', "if (b === undefined) return OURS.has(name) || name === 'wheel-in' ?"],
+};
+const opt = (name) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : null);
+if (process.argv.includes('--plants')) {
+  // Every fault in turn, each in a run of its own.
+  const { spawnSync } = require('node:child_process');
+  let missed = 0;
+  for (const [name, by] of Object.entries(CAUGHT_BY)) {
+    const run = spawnSync(process.execPath, [__filename, '--only', by, '--plant', name], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    if (run.status !== 0) missed += 1;
+    console.log(`${run.status === 0 ? 'caught    ' : 'NOT CAUGHT'} ${name}\n${run.stdout.split('\n').filter((line) => /^ {2}RED/.test(line)).slice(0, 3).join('\n')}${run.stderr.split('\n').filter((line) => /Error/.test(line)).slice(0, 2).join('\n')}`);
+  }
+  process.exit(missed === 0 ? 0 : 1);
+}
+const [only, plant] = [opt('only'), opt('plant')];
+const e = block(
+  plant === null
+    ? null
+    : (file, source) => {
+        const [name, from, to] = PLANTS[plant];
+        if (path.basename(file) !== name) return source;
+        assert.equal(source.split(from).length, 2, `the plant "${plant}" still has its line`);
+        return source.replace(from, () => to);
+      },
+);
+const { B, F, L, R, C, S, V, BLOCK, blockLines } = e;
+const { W, H } = R;
+let claims = 0;
+const wrong = [];
+const ok = (told, words) => {
+  claims += 1;
+  console.log(`  ${told ? 'ok  ' : 'RED '} ${words}`);
+  if (!told) wrong.push(words);
+};
+const part = (name, run) => {
+  if (only !== null && !only.split(',').includes(name)) return;
+  const from = Date.now();
+  run();
+  console.log(`  (${name}: ${((Date.now() - from) / 1000).toFixed(1)} s)`);
+};
+const off = (a, b) => {
+  let n = 0;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1;
+  return n;
+};
+const near = (d, span) => d - span * Math.round(d / span);
+
+/* ---------------------------------------------------------------- 1. the block at depth 0 is the map */
+part('exact', () => {
+  const { seeded } = e.lib('starfieldplus/universe.ts');
+  const cycle = R.makeCycle(0, 424);
+  const fields = F.makeFields(cycle, { half: false, exact: true });
+  const m = cycle.matter;
+  const rails = F.newRails3(m.n, true);
+  // (Where each starts, as `makeSpecies` works it out before it is kept in 32 bits.)
+  const random = seeded(R.hash(R.CYCLICAL_SEED, 9, 0, 424));
+  for (let i = 0; i < m.n; i += 1) {
+    const c = i % m.cols;
+    const r = (i - c) / m.cols;
+    const x = ((c + 0.5 + 0.9 * (random() - 0.5)) / m.cols) * W;
+    const y = ((r + 0.5 + 0.9 * (random() - 0.5)) / m.rows) * H;
+    assert.ok(Math.fround(x) === m.qx[i] && Math.fround(y) === m.qy[i], 'the same start');
+    F.railAt(fields, rails, i, x, y, 0);
+  }
+  /** The map's own rule (`rails.ts` webAt). */
+  const onMap = (i, g, m = cycle.matter) => {
+    const first = Math.min(g, m.d1[i]);
+    const along = Math.max(0, Math.min(g, m.d2[i]) - m.d1[i]) * m.slide[i];
+    return [m.qx[i] + first * m.px[i] + along * m.ex[i], m.qy[i] + first * m.py[i] + along * m.ey[i]];
+  };
+  const lights = (d) => d <= C.growthAt(C.STILL_FROM - R.LAG);
+  let [folds, rule] = [0, 0];
+  for (let i = 0; i < m.n; i += 1) {
+    const [a, b] = F.foldsOf(rails, i);
+    if (lights(a) !== lights(m.d1[i]) || lights(b) !== lights(m.d2[i])) rule += 1;
+    for (const [p, q] of [[a, m.d1[i]], [b, m.d2[i]]]) if (q < 5 && Math.abs(p - q) > 1e-5 * q) folds += 1;
+  }
+  let [far, deep, cells, all] = [0, 0, 0, 0];
+  for (const f of [0.1, 0.2, 0.3, 0.45, 0.6, 0.75, 0.85]) {
+    const g = C.growthAt(f - R.LAG);
+    for (let i = 0; i < m.n; i += 1) {
+      const [x, y] = onMap(i, g);
+      F.webAt3(rails, i, g);
+      far = Math.max(far, Math.hypot(F.P3[0] - x, F.P3[1] - y));
+      deep = Math.max(deep, Math.abs(F.P3[2]));
+      all += 1;
+      if (Math.floor(F.P3[0] * 1920) === Math.floor(x * 1920) && Math.floor(F.P3[1] * 1920) === Math.floor(y * 1920)) cells += 1;
+    }
+  }
+  ok(far * 1920 < 0.001, `${m.n} galaxies at 7 moments: the farthest from its place on the map is ${(far * 1920).toExponential(1)} of a pixel of a 1920 screen (the same pixel ${cells} of ${all})`);
+  ok(deep * 1920 < 0.001, `none leaves the cut (${(deep * 1920).toExponential(1)} of a pixel at most)`);
+  ok(rule === 0, `each lights by the same rule (${rule} by another)`);
+  ok(folds === 0, `and folds at the same time (${folds} at another)`);
+  // Which hole takes each, with every hole of the block pulling.
+  const life = L.makeLife(cycle);
+  const g = C.growthAt(C.STILL_FROM - R.LAG);
+  for (const detail of ['high', 'medium', 'low']) {
+    const shown = detail === 'high' ? cycle : R.makeCycle(0, 424, { detail });
+    let taken = 0;
+    for (let i = 0; i < shown.matter.n; i += 1) {
+      const [x, y] = onMap(i, g, shown.matter);
+      let [best, most] = [-1, -1];
+      life.holes.forEach((hole, k) => {
+        const pull = hole.pull / (near(hole.x + hole.px - x, W) ** 2 + near(hole.y + hole.py - y, H) ** 2 + near(hole.z + hole.pz, F.D) ** 2 + 1e-5);
+        if (pull > most) [best, most] = [k, pull];
+      });
+      if (best !== shown.owner[i]) taken += 1;
+    }
+    ok(taken === 0, `at ${detail.toUpperCase()} each goes to the same black hole, with ${life.holes.length} pulling and not ${cycle.holes.length} (${taken} to another; ${life.held} held back)`);
+  }
+  const by = (list) => [0.28, 0.4, 0.5, 0.65, 0.8].map((q) => { let n = 0; for (let i = 0; i < life.count; i += 1) if (list[i] <= q) n += 1; return `${q}: ${((100 * n) / life.count).toFixed(0)}%`; }).join('  ');
+  console.log(`       (${life.count} galaxies off the first cut, ${life.leftOut} left out; lit by ${by(life.ignite)}; taken by ${by(life.swallow)})`);
+  let strangers = 0;
+  for (const f of [0.09, 0.3, 0.45, 0.6, 0.7, 0.8]) {
+    const { count, z, reach } = L.placesAt(life, f);
+    for (let i = 0; i < count; i += 1) if (Math.abs(z[i]) < reach[i]) strangers += 1;
+  }
+  ok(strangers === 0, `no other galaxy is ever within its reach of the first cut (${strangers} at six moments)`);
+});
+
+/* ---------------------------------------------------------------- 2. the switch off */
+part('off', () => {
+  for (const [f, w, h] of [[0.03, 240, 135], [0.3, 240, 129], [0.45, 384, 216], [0.95, 240, 135]]) {
+    const pictures = [V.surveyEngine, B.blockEngine].map((engine) => {
+      const run = sky(e, { f, w, h, engine });
+      run.step(3);
+      const out = [run.draw()];
+      if (engine === B.blockEngine) Object.values(BLOCK).filter((name) => name !== BLOCK.on).forEach((name) => run.act(name));
+      run.act('survey');
+      run.step(4);
+      out.push(run.draw());
+      run.step(90);
+      out.push(run.draw());
+      run.act('wheel-in');
+      run.step(20);
+      out.push(run.draw());
+      return out;
+    });
+    const differ = pictures[0].map((one, k) => off(one, pictures[1][k]));
+    ok(differ.every((n) => n === 0) && pictures[0].every((one) => one.some((p) => p !== 0)), `f ${f}: the web, the way to WHOLE, WHOLE and a roll in are the same dot for dot (${differ.join(', ')} cells differ)`);
+  }
+});
+
+/** A sky with the block on, at rest on the whole universe. */
+function turned(options = {}) {
+  const run = sky(e, options);
+  run.step(2);
+  run.act(BLOCK.on);
+  run.step(100);
+  run.b = B.blockOf(run.state);
+  return run;
+}
+
+/* ---------------------------------------------------------------- 3. the first cut */
+part('first', () => {
+  const run = turned();
+  const plain = sky(e, { engine: V.surveyEngine });
+  plain.step(2);
+  plain.act('survey');
+  plain.step(100);
+  ok(off(run.draw(), plain.draw()) === 0, 'on the first cut the picture is WHOLE\'s own, dot for dot');
+  const { rails, cycle, root } = run.state.cosmos;
+  for (const [x, y] of [[root.cam.x, root.cam.y], [0.137, 0.402]]) {
+    root.cam = { ...root.cam, x, y };
+    run.step(1);
+    Object.assign(run.b, { off: 1, rings: false });
+    const shown = run.draw();
+    const { x0, y0, bw, bh } = V.fitBox(run.env.w, run.env.h);
+    const view = S.viewAt(bw, bh, root.cam, e.spreadAt(rails.f));
+    const there = new Set();
+    let galaxies = 0;
+    for (let i = 0; i < cycle.matter.n; i += 1) {
+      if (rails.matterIn[i] === 1) continue;
+      let fx = rails.matterX[i] * view.s - view.ox;
+      let fy = rails.matterY[i] * view.s - view.oy;
+      if (fx < 0) fx += view.ws;
+      if (fy < 0) fy += view.hs;
+      if (fx >= bw || fy >= bh) continue;
+      galaxies += 1;
+      there.add((Math.floor(fy) + y0) * run.env.w + Math.floor(fx) + x0);
+    }
+    // (A hole's disc hides what is behind it: those cells are not asked.)
+    const discs = new Set();
+    const holes = Array.from(rails.holeX, (hx, k) => [hx, rails.holeY[k], rails.holeMass[k]]).filter(([, , mass]) => mass > 0);
+    for (const [hx, hy, mass] of holes) {
+      const r = Math.max(2.5, S.discOf(mass, view.s / e.spreadAt(rails.f))) + 3;
+      const cx = ((((hx * view.s - view.ox) % view.ws) + view.ws) % view.ws) + x0;
+      const cy = ((((hy * view.s - view.oy) % view.hs) + view.hs) % view.hs) + y0;
+      for (let yy = Math.floor(cy - r); yy <= cy + r; yy += 1) for (let xx = Math.floor(cx - r); xx <= cx + r; xx += 1) discs.add(yy * run.env.w + (((xx - x0 + bw) % bw) + x0));
+    }
+    let [missing, extra] = [0, 0];
+    for (let yy = y0; yy < y0 + bh; yy += 1) {
+      for (let xx = x0; xx < x0 + bw; xx += 1) {
+        const i = yy * run.env.w + xx;
+        if (discs.has(i)) continue;
+        if (there.has(i) && shown[i] === 0) missing += 1;
+        if (!there.has(i) && shown[i] !== 0) extra += 1;
+      }
+    }
+    ok(missing === 0 && extra === 0 && B.PUT.is === galaxies, `as points, the chart's middle at ${x.toFixed(3)}, ${y.toFixed(3)}: ${galaxies} galaxies in their own cells and no other (${missing} missing, ${extra} too many, ${B.PUT.is} drawn)`);
+    run.b.off = 0;
+  }
+});
+
+/** How alike two pictures are, 1 the same: their light in squares of 6 by 6 cells, compared (as a correlation). */
+function likeness(a, b, w, h) {
+  const boxes = (p) => {
+    const out = [];
+    for (let y = 0; y + 6 <= h; y += 6) for (let x = 0; x + 6 <= w; x += 6) {
+      let sum = 0;
+      for (let dy = 0; dy < 6; dy += 1) for (let dx = 0; dx < 6; dx += 1) sum += (p[(y + dy) * w + x + dx] >>> 8) & 255;
+      out.push(sum);
+    }
+    return out;
+  };
+  const [p, q] = [boxes(a), boxes(b)];
+  const [mp, mq] = [p, q].map((l) => l.reduce((x, y) => x + y, 0) / l.length);
+  let [pq, pp, qq] = [0, 0, 0];
+  p.forEach((v, i) => {
+    pq += (v - mp) * (q[i] - mq);
+    pp += (v - mp) ** 2;
+    qq += (q[i] - mq) ** 2;
+  });
+  return pq / Math.sqrt(pp * qq);
+}
+
+part('law', () => {
+  for (const f of [0.3, 0.45, 0.6, 0.8]) {
+    const run = turned({ f });
+    run.b.rings = false;
+    const { matterIn } = run.state.cosmos.rails;
+    const living = matterIn.reduce((n, gone) => n + (gone === 1 ? 0 : 1), 0);
+    const at = (angle) => {
+      Object.assign(run.b, { angle, cuts: 1, off: 1 });
+      return [run.draw(), B.PUT.is, B.PUT.light];
+    };
+    const [nought, shown, light] = at(0);
+    // (On a grid this shape the whole chart is on the screen to within a cell's width of its edge.)
+    ok(shown <= living && shown >= living * 0.99 && light === shown, `f ${f}: at nought degrees, ${shown} of the map's ${living} living galaxies, their light together ${light.toFixed(1)}`);
+    const strangers = [...run.b.places.places.z].filter((z, i) => Math.abs(z) < run.b.places.places.reach[i]).length;
+    ok(strangers === 0, `f ${f}: and no stranger (${strangers})`);
+    const [half, there] = at(0.5);
+    const like = likeness(nought, half, run.env.w, run.env.h);
+    ok(like > 0.98, `f ${f}: half a degree on, the picture is ${like.toFixed(3)} like it (${there} galaxies)`);
+  }
+});
+
+/* ---------------------------------------------------------------- 4. turning */
+part('turn', () => {
+  const run = turned();
+  const before = run.draw();
+  const cam = { ...run.state.cosmos.root.cam };
+  run.act(BLOCK.turn);
+  run.step(300, 0);
+  ok(run.b.angle > 80 && run.b.angle < 92, `held for five seconds it turns a quarter (${run.b.angle.toFixed(1)} degrees)`);
+  run.act(BLOCK.turnStop);
+  run.step(60, 0);
+  const rest = run.b.angle;
+  const cut = run.draw();
+  run.step(120, 0);
+  run.b.shotFor = '';
+  ok(run.b.angle === rest && off(cut, run.draw()) === 0, `let go, it rests (${rest.toFixed(1)} degrees, and nothing moves)`);
+  ok(off(before, cut) > 5000, 'the cut is another picture');
+  ok(blockLines(run.says())[0] === `TURNED ${Math.round(rest)}°`, `it says so: ${blockLines(run.says()).join(' / ')}`);
+  run.act(BLOCK.map);
+  run.step(330, 0);
+  const root = run.state.cosmos.root;
+  ok(run.b.angle === 0 && run.b.off === 0 && root.cam.x === cam.x && root.cam.y === cam.y, 'B turns it home, to the same place');
+  ok(off(before, run.draw()) === 0, 'and the map is the map again, dot for dot');
+  ok(run.says().view === 'map', 'and says so');
+  // From past half a turn, on round.
+  Object.assign(run.b, { angle: 200, off: 1 });
+  run.act(BLOCK.map);
+  run.step(400, 0);
+  ok(run.b.angle === 0 && run.b.off === 0 && off(before, run.draw()) === 0, `turned past half way, it goes home on round (${run.b.angle} degrees)`);
+  // Dragged off the middle and turned: the screen's middle stays, or the universe's.
+  for (const still of ['screen', 'universe']) {
+    const at = turned();
+    at.b.still = still;
+    const own = at.state.cosmos.root;
+    own.cam = { ...own.cam, y: 0.33 };
+    own.camTo = { ...own.cam };
+    at.step(1, 0);
+    at.act(BLOCK.turn);
+    at.step(160, 0);
+    const a = (at.b.angle * Math.PI) / 180;
+    const { y, z } = at.b.middle;
+    const v = (py, pz) => near(py - y, H) * Math.cos(a) + near(pz - z, F.D) * Math.sin(a);
+    if (still === 'screen') ok(Math.abs(y - 0.33) < 1e-9 && z === 0, 'dragged and turned, the place in the middle of the screen stays there');
+    else ok(Math.abs(v(H / 2, 0) + 0.08) < 1e-6 && Math.abs(z) > 0.02, `or the middle of the universe stays where it was on the screen (${v(H / 2, 0).toFixed(4)})`);
+  }
+  // Dragged while turned: it slides along the cut, and stays on it.
+  run.act(BLOCK.turn);
+  run.step(120, 0);
+  run.act(BLOCK.turnStop);
+  run.step(60, 0);
+  const a = (run.b.angle * Math.PI) / 180;
+  const from = { ...run.b.middle };
+  run.env.pointer = { x: 200, y: 100, down: true };
+  run.step(2, 0);
+  run.env.pointer = { x: 200, y: 80, down: true };
+  run.step(1, 0);
+  run.env.pointer = null;
+  run.step(1, 0);
+  const [dy, dz] = [near(run.b.middle.y - from.y, H), near(run.b.middle.z - from.z, F.D)];
+  ok(Math.hypot(dy, dz) > 0.02 && Math.abs(dz * Math.cos(a) - dy * Math.sin(a)) < 1e-9, 'dragged while turned, it slides along its own cut');
+  // W and back: where the cut was is remembered.
+  run.step(60, 0);
+  const was = run.b.angle;
+  run.act('survey');
+  run.step(100, 0);
+  ok(!V.surveying(run.state) && B.blockOf(run.state).off === 0, 'W leaves the whole universe from a turned cut');
+  run.act('survey');
+  run.step(420, 0);
+  ok(Math.abs(run.b.angle - was) < 1e-9, `and W again brings the cut back as it was (${run.b.angle.toFixed(1)} degrees)`);
+  // At rest a picture stands for a few frames; then it is drawn again, and shows what has moved.
+  const stood = run.draw();
+  e.clock.now += 20_000;
+  run.step(1, 0);
+  run.b.places = { ...run.b.places };
+  const kept = Array.from({ length: 16 }, () => off(stood, run.draw()));
+  ok(kept.some((n) => n > 0), `at rest it is drawn again, and shows what has moved, within ${kept.findIndex((n) => n > 0) + 1} pictures`);
+});
+
+/* ---------------------------------------------------------------- 5. letting more in */
+part('more', () => {
+  const run = turned();
+  for (const angle of [0, 37, 45, 90, 211]) {
+    Object.assign(run.b, { angle, cuts: 12, off: 1 });
+    const shown = run.draw();
+    let all = run.b.places.places.count;
+    const { matterIn } = run.state.cosmos.rails;
+    for (let i = 0; i < matterIn.length; i += 1) if (matterIn[i] !== 1) all += 1;
+    ok(Math.abs(B.PUT.light / all - 1) < 0.04, `twelve cuts, turned ${angle}: as much light as all the block's galaxies (${B.PUT.light.toFixed(0)} of ${all})`);
+    // A seam: a row where the light steps. (Eight rows on each side of it, against the usual step.)
+    const { y0, bh } = V.fitBox(run.env.w, run.env.h);
+    const rows = Array.from({ length: bh }, (_, y) => shown.subarray((y0 + y) * run.env.w, (y0 + y + 1) * run.env.w).reduce((sum, p) => sum + ((p >>> 8) & 255), 0));
+    const mid = rows.reduce((x, y) => x + y, 0) / bh;
+    let step = 0;
+    for (let y = 2; y < bh - 2; y += 1) step = Math.max(step, Math.abs(rows[y] + rows[y + 1] - rows[y - 1] - rows[y - 2]) / (2 * mid));
+    ok(step < 0.2, `and no seam across it (the largest step from row to row ${(100 * step).toFixed(0)}% of the usual row)`);
+    const most = shown.reduce((top, p) => Math.max(top, Math.min(p & 255, (p >>> 8) & 255, (p >>> 16) & 255)), 0);
+    const mean = shown.reduce((sum, p) => sum + ((p >>> 8) & 255), 0) / shown.length;
+    ok(most < 215 && mean < 120, `and it is not white (the brightest cell ${most}, the mean ${mean.toFixed(0)} of 255)`);
+  }
+  const said = [1, 1.4, 1.6, 4.8, 11.8, 12].map((cuts) => blockLines({ ...run.says(), view: 'cut', cuts })[1].replace(' LET IN', ''));
+  ok(said.join() === '1 CUT OF 12,1 CUT OF 12,2 CUTS OF 12,5 CUTS OF 12,11 CUTS OF 12,ALL 12 CUTS', `the words count whole cuts (${said.join(', ')})`);
+  Object.assign(run.b, { angle: 0, cuts: 1, off: 0 });
+  run.act(BLOCK.more);
+  run.step(420, 0);
+  ok(run.b.cuts === 12 && blockLines(run.says())[1] === 'ALL 12 CUTS LET IN', `held, it lets in all there is (${blockLines(run.says()).join(' / ')})`);
+  run.act(BLOCK.less);
+  run.step(420, 0);
+  run.act(BLOCK.moreStop);
+  run.step(60, 0);
+  ok(run.b.cuts === 1 && run.b.off === 0, 'and out again, to the map');
+});
+
+/* ---------------------------------------------------------------- 6. when it turns */
+part('when', () => {
+  ok(!B.turnable(0.0799) && B.turnable(0.08) && B.turnable(0.8499) && !B.turnable(0.85), 'from 4:48 to 51:00 of an hour');
+  const run = turned({ f: 0.845 });
+  run.act(BLOCK.turn);
+  run.step(200, 0);
+  run.act(BLOCK.turnStop);
+  run.at(0.851);
+  run.step(330, 0);
+  ok(run.b.angle === 0 && run.b.off === 0 && run.says().can === false, `at POINT B it comes home by itself (${blockLines(run.says()).join(' / ')})`);
+  run.act(BLOCK.turn);
+  run.step(60, 0);
+  ok(run.b.angle === 0, 'and does not turn');
+  run.act(BLOCK.turnStop);
+  const plain = sky(e, { f: 0.845, engine: V.surveyEngine });
+  plain.step(2);
+  plain.act('survey');
+  plain.step(100);
+  plain.at(0.95);
+  plain.step(20, 0);
+  run.at(0.95);
+  run.step(20, 0);
+  const differ = off(plain.draw(), run.draw());
+  ok(differ === 0, `the crunch is the picture it always was (${differ} cells differ)`);
+});
+
+/* ---------------------------------------------------------------- ESC, as the sky hears it */
+part('esc', () => {
+  for (const still of [false, true]) {
+    const how = still ? 'motion off' : 'motion on';
+    const run = sky(e, { still });
+    run.step(2);
+    run.act(BLOCK.on);
+    run.act(BLOCK.look);
+    run.step(still ? 0 : 100);
+    const b = B.blockOf(run.state);
+    run.act(BLOCK.turn);
+    run.step(still ? 0 : 90, 0);
+    run.act(BLOCK.turnStop);
+    const turned = b.angle;
+    run.act('wide');
+    run.step(still ? 0 : 240, 0);
+    ok(turned > 5 && b.angle === 0 && b.off === 0 && V.surveying(run.state), `${how}: turned ${turned.toFixed(0)} degrees, ESC goes back to the map, and the whole universe stays`);
+    run.act('wide');
+    run.step(still ? 0 : 120, 0);
+    ok(!V.surveying(run.state), `${how}: on the map, ESC leaves the whole universe, as it always has`);
+    // From a star in a galaxy it steps out in stages: as many presses with the block on as without it.
+    const plain = sky(e, { still, engine: V.surveyEngine });
+    plain.step(2);
+    const presses = [run, plain].map((one) => {
+      e.O.dive(one.state, one.state.cosmos.cycle.matter.n >> 1, one.values, one.env);
+      for (let k = 0; k < 400 && one.state.rung !== 'galaxy'; k += 1) one.step(1);
+      if (one.state.rung !== 'galaxy') return -1;
+      let count = 0;
+      while (one.state.rung !== 'cosmos' && count < 9) {
+        one.act('wide');
+        one.step(300);
+        count += 1;
+      }
+      return count;
+    });
+    ok(presses[0] > 0 && presses[0] < 9 && presses[0] === presses[1], `${how}: in a galaxy, ESC brings you out as without the block (${presses[0]} presses, and ${presses[1]})`);
+  }
+});
+
+/* ---------------------------------------------------------------- the helper thread's life */
+part('helper', () => {
+  const run = sky(e);
+  e.T.registerBlockThread(null);
+  run.step(1);
+  run.act(BLOCK.on);
+  run.step(30);
+  const waiting = run.says().made;
+  e.T.registerBlockThread(e.made.starter);
+  run.step(5);
+  ok(waiting === 'making' && run.says().made === 'yes', `asked before it can be started, it waits and tries again (${waiting}, then ${run.says().made})`);
+  run.act(BLOCK.off);
+  e.T.registerBlockThread(null);
+  const never = sky(e);
+  never.step(1);
+  never.act(BLOCK.on);
+  never.step(1300);
+  ok(never.says().made === 'failed', `where it can never be started, it says so in the end (${never.says().made})`);
+  e.T.registerBlockThread(e.made.starter);
+  const sick = sky(e);
+  sick.step(1);
+  e.made.broken = true;
+  const before = e.made.ended;
+  sick.act(BLOCK.on);
+  sick.step(3);
+  e.made.broken = false;
+  ok(sick.says().made === 'failed' && e.made.ended === before + 1, `one that fails is ended at once (${e.made.ended - before})`);
+  const first = turned();
+  const count = e.made.ended;
+  const second = turned();
+  ok(e.made.ended === count + 1 && B.blockOf(second.state).places !== null, `a sky made anew ends the helper of the one before it (${e.made.ended - count})`);
+  first.at(0.5);
+  first.step(3);
+  const { places } = B.blockOf(first.state);
+  ok(places !== null && Math.abs(places.f - first.state.cosmos.rails.f) < 0.003, 'and that one, if it runs on, starts one of its own again');
+});
+
+/* ---------------------------------------------------------------- 7. motion off */
+part('calm', () => {
+  const run = sky(e, { still: true });
+  run.step(1);
+  run.act(BLOCK.on);
+  run.act(BLOCK.look);
+  ok(B.blockHere()?.made === 'yes' && B.blockHere().view === 'map', 'the block is made and says so');
+  run.act(BLOCK.turn);
+  run.act(BLOCK.turn);
+  ok(run.state && B.blockOf(run.state).angle === 30 && B.blockHere().angle === 30 && B.blockHere().view === 'cut', 'a press is one step of fifteen degrees');
+  run.act(BLOCK.more);
+  ok(B.blockHere().cuts === 2 && run.draw().some((p) => p !== 0), 'and one of the thickness');
+  run.act(BLOCK.map);
+  ok(B.blockHere().view === 'map' && B.blockOf(run.state).off === 0, 'and home at once');
+});
+
+/* ---------------------------------------------------------------- 8. the page */
+part('page', () => {
+  const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
+  const words = e.lib('cyclical/block-words.ts');
+  ok(words.blockAsked('?block=1') && words.blockAsked('?a=2&block=1') && !words.blockAsked('') && !words.blockAsked('?block=0') && !words.blockAsked('?block'), 'on only when the address ends in block=1');
+  ok(/if \(!wanted \|\| left \|\| id === null\) return null;/.test(read('app/components/backdrops/OmegaBlock.tsx')), 'the strip is nothing at all without it');
+  ok(/import\('\.\/cyclical\/block-boot'\)/.test(read('app/lib/backdrops/backdrop.worker.ts')) && /cyclical\/block-boot/.test(read('app/BackdropThreads.tsx')), 'both threads know where the helper is');
+  const code = ['block.ts', 'block-life.ts', 'block-fields.ts', 'block-thread.ts', 'block-words.ts'].map((name) => read(`app/lib/backdrops/cyclical/${name}`)).join('\n');
+  ok(!/Math\.random|Date\.now/.test(code), 'nothing in it is by chance or by its own clock');
+});
+
+console.log(`${claims} claims, ${wrong.length} red`);
+if (plant !== null) {
+  // (A plant is caught by a claim that ran and went red, never by a crash.)
+  console.log(wrong.length > 0 ? `CAUGHT: ${plant}` : `NOT CAUGHT: ${plant}`);
+  process.exit(wrong.length > 0 ? 0 : 1);
+}
+if (claims === 0 || wrong.length > 0) process.exit(1);

@@ -48,6 +48,7 @@ clouds' own dots, which are left as they are (with the clouds drawn clean too, t
 Two reviews by a helper that had not seen the reasoning: three must-fix in the first (haze over clouds on coloured worlds, the warm band at dusk lost, patterns broken along the map's
 edges), all mended; none in the second, nor in a third, of the mends made for the addendum (its two points on the look and the checks were taken). Older checks: `check-terrain-eye` OTHERS and `check-terrain-r8-step` hold the ground from before this lane, so they make their worlds with the
 switch off; `check-terrain-snow` now waits until its last tiles are snow too.
+`check-terrain-eye` JUMP asks for 10% of cloud over an EYE world's ring from the ground, not 15: it had counted the shadows as cloud (with none, the old ground has 13%, the mended one 11).
 
 ## ADDENDUM.md, point by point
 1. Two drawings in one view: mended. One rule for the colours, and a cloud no longer decides how the ground under it is drawn.

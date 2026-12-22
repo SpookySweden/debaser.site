@@ -14,7 +14,6 @@
  "check-media-visitors.cjs": "the live database and site",
  "check-moderation.cjs": "the real database's own rules",
  "check-modules.cjs": "a server of ours or the live site",
- "check-omega-rolls.cjs": "speed: judge it at home, alone",
  "check-own-device-line.cjs": "the real database's own rules",
  "check-privacy-defaults.cjs": "the real database's own rules",
  "check-private-streams.cjs": "the real database's own rules",

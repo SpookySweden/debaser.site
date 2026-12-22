@@ -2,7 +2,7 @@
 // drive can reach into the sky's thread; what is drawn is not touched): a folder with SKY_COPY in it, `node Temp/missing-white/snow-look.cjs`.
 //   snow-look.cjs           the snow of one world from orbit, part of the way down and near the ground: each frozen moment drawn with the snow at its
 //                           full white and then softened (pictures in Temp/snow-look/, and how light the snow is in each)
-//   snow-look.cjs follow    12 seconds of FOLLOW going to an EYE world, the frames in Temp/snow-look/ (one a sixtieth's step, never dropped)
+//   snow-look.cjs follow    12 seconds of FOLLOW going to an EYE world, the frames in Temp/snow-look/follow/frames (stepped one by one, never dropped)
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -25,7 +25,7 @@ if (!process.argv.includes('--base')) {
   ]);
   patch(path.join(SF, 'terrain/globe.ts'), [['  const made = `', '  const made = `${(globalThis as Record<string, unknown>).__hard === true ? "__look" : ""}']]);
   patch(path.join(SF, 'terrain/palette.ts'), [['    if (soft !== undefined) for', '    if (soft !== undefined && (globalThis as Record<string, unknown>).__hard !== true) for /* __look */']]);
-  patch(path.join(ROOT, 'app/lib/backdrops/backdrop.worker.ts'), [['for (let n = 0; n < message.steps; n += 1) {', '(globalThis as Record<string, unknown>).__omega = state; const hold = (globalThis as Record<string, unknown>).__steps as number | undefined; /* __look */\n      for (let n = 0; n < (hold ?? message.steps); n += 1) {']]);
+  patch(path.join(ROOT, 'app/lib/backdrops/backdrop.worker.ts'), [['for (let n = 0; n < message.steps; n += 1) {', '(globalThis as Record<string, unknown>).__omega = state; const held = globalThis as unknown as { __steps?: number; __once?: number }; const hold = held.__once ?? held.__steps; if (held.__once !== undefined) { held.__once = undefined; held.__steps = 0; } /* __look */\n      for (let n = 0; n < (hold ?? message.steps); n += 1) {']]);
   if (process.argv.includes('--patch')) process.exit(0);
   const r = spawnSync(process.execPath, ['Temp/run-mock-drive.cjs', 'Temp/missing-white/snow-look.cjs', ...process.argv.slice(2)], { cwd: ROOT, stdio: 'inherit' });
   process.exit(r.status ?? 1);
@@ -33,7 +33,7 @@ if (!process.argv.includes('--base')) {
 
 const BASE = process.argv[process.argv.indexOf('--base') + 1];
 const FILM = process.argv.includes('follow');
-const WAY = ['own', 'ice'].find((k) => process.argv.includes(k)) ?? 'natural';
+const WAY = ['own', 'ice', 'follow'].find((k) => process.argv.includes(k)) ?? 'natural';
 const OUT = path.join(ROOT, 'Temp', 'snow-look', WAY);
 fs.mkdirSync(path.join(OUT), { recursive: true });
 const { chromium } = require('playwright');
@@ -94,7 +94,7 @@ const shiftClock = (at) => {
     document.head.appendChild(style);
   });
 
-  if (FILM) await film({ page, ask, sky, shot, sleep });
+  if (FILM) await film({ page, ask, sleep, OUT });
   else {
     // (`own`: a world whose land is its own colour, hue.ts; else one in its natural colours.)
     await ask((way) => { globalThis.__natural = way !== 'own'; globalThis.__kind = way === 'ice' ? 'ice' : undefined; }, WAY);
@@ -219,4 +219,47 @@ const shiftClock = (at) => {
   console.log('page errors:', errors.length, errors.slice(0, 3));
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
-async function film() { throw new Error('see piece 2'); }
+/** FOLLOW pressed at the sun of an EYE world: the last of the flight and one round and more, two steps to a frame (30 a second). */
+async function film({ page, ask, sleep, OUT }) {
+  const at = await ask(() => {
+    const { state, values, T, F, L } = globalThis.__look;
+    const all = L.bodiesOf(state.systems);
+    const near = [];
+    for (let n = 0; n < 400; n += 1) {
+      const k = F.nearestTo(state, values, state.camera.x, state.camera.y, state.camera.z, near, (j) => state.sb.how[j] === 0 && state.systems[j].planets.length > 0);
+      if (k < 0) break;
+      near.push(k);
+      const eye = all[k].bodies.find((b) => b.moon === -1 && T.isEyeBody(b));
+      if (eye === undefined || !F.swallowed(state, k, eye.planet, values, 1.6, F.FOLLOW_SKIM_SIZE)) continue;
+      F.goTo(state, k, values, -1);
+      globalThis.__steps = 4;
+      return { system: k, planet: eye.planet, round: (Math.PI * 2) / Math.abs(state.systems[k].planets[eye.planet].n), rate: state.simRate };
+    }
+    return null;
+  });
+  console.log('EYE world', JSON.stringify(at));
+  for (let n = 0; n < 60 && !(await ask(() => globalThis.__look.state.visit.arrive >= 1)); n += 1) await sleep(300);
+  await sleep(1500);
+  await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+  await page.locator('[data-dock-window="aquarium"] [data-backdrop-knob="follow"]').waitFor({ state: 'attached', timeout: 30000 });
+  await page.evaluate(() => document.querySelector('[data-dock-window="aquarium"] [data-backdrop-knob="follow"]').click());
+  await page.keyboard.press('Escape');
+  for (let n = 0; n < 40 && (await ask(() => globalThis.__look.state.visit.planet)) < 0; n += 1) await sleep(50);
+  const now = () => ask(() => { const v = globalThis.__look.state.visit; return { system: v.system, planet: v.planet, arrive: v.arrive, seconds: v.seconds, eye: v.eye }; });
+  console.log('FOLLOW went to', JSON.stringify(await now()));
+  await ask(() => { globalThis.__steps = 0; });
+  const one = async (steps) => {
+    await ask((n) => { globalThis.__once = n; }, steps);
+    for (let n = 0; n < 200 && (await ask(() => globalThis.__once !== undefined)); n += 1) await sleep(4);
+    await sleep(20);
+  };
+  for (let v = await now(); (1 - v.arrive) * v.seconds > 2.5; v = await now()) await one(4);
+  const frames = path.join(OUT, 'frames');
+  fs.rmSync(frames, { recursive: true, force: true });
+  fs.mkdirSync(frames, { recursive: true });
+  for (let n = 0; n < 360; n += 1) {
+    await one(2);
+    await page.screenshot({ path: path.join(frames, `${String(n).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 92 });
+  }
+  console.log('at the end', JSON.stringify(await now()));
+}
