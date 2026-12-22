@@ -51,9 +51,9 @@ const sur = load(path.join(REAL_DIR, 'surroundings.ts'), REAL_DIR);
 // (ONE LIFE, 2026-12-22: a galaxy is taken at a moment of its own, as its dot always was, no longer all those as far from a hole at once; so
 // fewer pairs fall in side by side, and some meetings no longer fit. `--reference` run on these: the second count says the same.)
 const GOLDEN = {
-  7: { A: 597, B: 26, C: 1391, flyby: 53551, unfit: 36328, major: 1950, knot: 468, thread: 1146, void: 400 },
-  54: { A: 766, B: 40, C: 1270, flyby: 57355, unfit: 39045, major: 1988, knot: 537, thread: 1147, void: 392 },
-  101: { A: 424, B: 27, C: 1433, flyby: 52448, unfit: 30980, major: 1822, knot: 392, thread: 1148, void: 344 },
+  7: { A: 597, B: 26, C: 1391, flyby: 53550, unfit: 36333, major: 1950, knot: 468, thread: 1146, void: 400 },
+  54: { A: 766, B: 40, C: 1270, flyby: 57353, unfit: 39051, major: 1988, knot: 537, thread: 1147, void: 392 },
+  101: { A: 424, B: 27, C: 1433, flyby: 52448, unfit: 30985, major: 1822, knot: 392, thread: 1148, void: 344 },
 };
 
 const tuple = (found) => {
