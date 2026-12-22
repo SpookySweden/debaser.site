@@ -405,14 +405,15 @@ function sampleRaw(w: World, x: number, y: number, z: number, footprint: number,
   OUT[0] = h;
   if (withSlope) {
     // Along the sphere only: the part of the gradient pointing out of the ground is taken away.
-    let gx = (S[0] * scale + cx) * bend;
-    let gy = (S[1] * scale + cy) * bend;
-    let gz = (S[2] * scale + cz) * bend;
     if (eye) {
-      gx = gx * DRY[0] - DRY[1] * bend;
-      gy *= DRY[0];
-      gz *= DRY[0];
+      for (let n = 0; n < 3; n += 1) S[n] *= DRY[0];
+      cx = cx * DRY[0] - DRY[1];
+      cy *= DRY[0];
+      cz *= DRY[0];
     }
+    const gx = (S[0] * scale + cx) * bend;
+    const gy = (S[1] * scale + cy) * bend;
+    const gz = (S[2] * scale + cz) * bend;
     const out = gx * x + gy * y + gz * z;
     OUT[1] = gx - out * x;
     OUT[2] = gy - out * y;

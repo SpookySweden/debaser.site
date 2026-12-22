@@ -34,7 +34,7 @@ const PLANTS = [
   { n: 3, red: 'SUN', file: 'turns.ts', from: 'if (body.locked !== true) return body.spin * clock;', to: 'return body.spin * clock;' },
   { n: 4, red: 'RINGS', file: 'terrain/eye.ts', from: 'export const eyeMu = (x: number): number => -x;', to: 'export const eyeMu = (x: number): number => x;' },
   { n: 5, red: 'RIVERS', file: 'terrain/tiles.ts', from: "if (RO.lake > 0.5 && w.kind === 'eye' && SCORCHED.has(t.biome[k])) {", to: 'if (false) {' },
-  { n: 6, red: 'WHOLE', file: 'terrain/planet.ts', from: 'gx = gx * DRY[0] - DRY[1] * bend;', to: 'gx = gx * DRY[0];' },
+  { n: 6, red: 'WHOLE', file: 'terrain/planet.ts', from: 'cx = cx * DRY[0] - DRY[1];', to: 'cx = cx * DRY[0];' },
   { n: 7, red: 'CLOUDS', file: 'terrain/globe.ts', from: 'asked.weather !== null && isEyed(w) ? { ...asked, weather: eyeSky(asked.weather) } : asked', to: 'asked' },
   { n: 8, red: 'GREEN', file: 'terrain/hue.ts', from: "field = w.kind === 'eye' ? 'eye' : 'angle';", to: "field = 'angle';" },
   { n: 9, red: 'EDIT', file: 'terrain/globe.ts', from: "locked !== isEyed(made) ? { ...made, locked } : made", to: 'false ? { ...made, locked } : made' },
