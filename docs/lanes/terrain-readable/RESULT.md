@@ -1,3 +1,61 @@
+# TERRAIN READABLE, SECOND SESSION: what it costs (after FEEDBACK.md)
+
+The look is the one Luke has films of. Those films stand; none was made again.
+
+## What it costs now
+On the cloud machine, never the laptop. Old, first READY (14559f84) and now took turns of ten pictures in one run (`Temp/terrain-readable/cost.cjs`); the middle picture / the slowest one in
+twenty, milliseconds, the middle of three runs. The ground alone, moving, by day. One run differs from the next by up to 1 ms either way, so read the tenths loosely.
+
+| view | DOT SIZE 5: old -> first READY -> now | DOT SIZE 4: old -> first READY -> now |
+|---|---|---|
+| temperate, many clouds, 1.012 | 8.0 / 10.7 -> 9.2 / 11.5 -> 9.4 / 11.3 | 9.2 / 11.6 -> 10.8 / 13.3 -> 9.7 / 12.0 |
+| ice, 1.005 | 8.0 / 10.3 -> 7.4 / 11.6 -> 8.4 / 11.0 | 8.6 / 10.7 -> 8.7 / 13.8 -> 7.8 / 11.9 |
+| temperate, 1.5 | 5.6 / 7.8 -> 7.9 / 11.2 -> 6.0 / 9.0 | 5.5 / 7.5 -> 9.5 / 12.1 -> 7.0 / 9.3 |
+| temperate, 2.2 | 4.4 / 6.1 -> 5.8 / 8.2 -> 5.1 / 6.8 | 4.4 / 5.6 -> 7.7 / 9.3 -> 6.0 / 7.7 |
+
+- **From high up** the extra at DOT SIZE 5 is 0.4 to 0.7 ms: under the 1 ms asked for. At DOT SIZE 4 it was 3.3 to 4 and is 1.5 in this table; over the five runs taken (two more, later) the
+  middle extra is 1.0 at 1.5 radii and 1.2 at 2.2. **So at DOT SIZE 4 the aim is just missed here.**
+- **Low down** the aim of 0.5 is met at DOT SIZE 4 (temperate +0.5, ice no dearer) and for ice at DOT SIZE 5 (+0.4). Temperate at DOT SIZE 5 shows +1.4 and no gain on the first READY: **not met there.**
+
+## Where the time went, and what was done
+- The edge between two kinds of ground, worked out for every square, was the dearest thing from high up. It is now worked out once for each piece of ground and kept with it, and not at all between two
+  kinds drawn the same (deep sea and sea, ice and snow from afar, most land by night).
+- No ground is drawn for a square a cloud is about to cover. No shadows by night, nor under a sky with no cloud. Rock is looked for only where a face is steep.
+- Clumps are looked up in a small map from high up, worked out exactly close in (where the map flickered more). The close ground's own drawing is leaner.
+- Two savings the old ground gets too (the same picture to the bit): empty space round a world is passed over, and the air's edge is no longer worked out twice.
+
+**Given up:** nothing seen side by side, still or picture by picture. Up to 1% of the squares, nearly all on an edge, are another colour than worked out the long way (SPARED).
+**Not given up:** the clouds' shadows at every height, the clumps from orbit, and every cloud asked for from orbit. Two suggestions were tried and left out: fading the clumps with height gave no gain that
+could be told from the noise and changes the look; asking for fewer clouds from orbit made the clouds jump as a move begins (from 3.8% of the ground to 8.6 or 12.6). They are the first two to go if
+the laptop says it is still too slow.
+
+## The flicker again (share of the ground that changes from one picture to the next): first READY -> now
+| | slow drag, 1.012 | 1.05 | 1.5 | 2.2 | coming down | standing still |
+|---|---|---|---|---|---|---|
+| ice | 1.14 -> 1.14 | 1.82 -> 1.87 | 15.6 -> 15.7 | 4.50 -> 4.71 | 12.0 -> 12.1 | 0.16 -> 0.16 |
+| temperate | 1.37 -> 1.38 | 0.96 -> 0.97 | 23.2 -> 23.3 | 2.74 -> 2.73 | 19.0 -> 19.1 | 0.95 -> 0.95 |
+| desert | 1.02 -> 1.03 | 2.77 -> 2.78 | 10.8 -> 10.9 | 3.93 -> 3.86 | 14.3 -> 14.4 | 1.09 -> 1.08 |
+| airless | 0.83 -> 0.83 | 0.59 -> 0.60 | 7.6 -> 7.7 | 1.25 -> 1.29 | 7.7 -> 7.7 | 0 -> 0 |
+
+The columns 1.5 and 2.2 are new: the old ground has 36, 48, 40 and 18% at 1.5, and 6.6, 5.0, 4.9 and 3.0% at 2.2. At 1.5, moved this fast, a fifth of a cloudy world still changes: it was so in the films.
+
+## The rest of FEEDBACK.md
+- **Point 2, clouds on the world's own time: NOT IN.** STORMS (`claude/storms-land`) was not on `main` at the last merge, so `draw-bodies.ts` was left alone. Clouds still drift while time is stopped.
+- The review's points 1 to 9: 3, 4, 5, 6, 7, 8 and 9 done; 1 and 2 tried and left out (above). The inks follow SPIN and AXIS (claim SPIN); BANDS now looks at the drawn ground too; no shadow with the sun under
+  the horizon (NIGHT); weather changed while the clock stands comes in at once (STANDS).
+- Not done, of its smaller ones: the clouds overhead at rest, and the detail of a piece of ground's parent by night.
+- `main`'s "picture that stands alone" (motion off) came in: such a picture takes its weather as it is, not blended with the picture before.
+
+## The proof
+A review by a helper that had not seen the reasoning: two must-fix, both along the line into night (a colour kept by the wrong tone; life's lights over the warm band and not under it), both mended and claimed
+(LINE). It did not force storms, HEAT's inks, gas or EYE worlds, and it has not looked again since the mend.
+`Temp/check-terrain-readable.cjs` has 25 planted faults now: the 17 and eight new, each seen red.
+The whole proof is running on the commit this line is in.
+
+**Still to do:** the coordinator's timing on Luke's laptop.
+
+---
+
 # TERRAIN READABLE: what was done, and what is left
 
 The switch is `READ.on` in `terrain/finish.ts` (off: the ground as it was, to the bit; a world keeps the switch it was made with). Merged in: `main`, and SOFT SNOW READY

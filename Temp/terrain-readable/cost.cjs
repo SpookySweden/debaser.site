@@ -13,9 +13,9 @@ const LAST = Number(process.env.LAST ?? 240);
 const G = 'globe.ts';
 /** The parts one at a time, to see what each costs (they change the picture; for timing only). */
 const SIDES = {
-  noclumps: [[G, 'function clumpsOf(s00: number, GW: number, SN: number): boolean {', 'function clumpsOf(s00: number, GW: number, SN: number): boolean {\n  if (1 + 1 === 2) return false;']],
+  noclumps: [[G, 'function clumpsOf(s00: number, GW: number, SN: number): boolean {', 'function clumpsOf(s00: number, GW: number, SN: number): boolean {\n  if (SN > 0) return false;']],
   noparent: [[G, 'if (own < 1) {', 'if (own < -1) {']],
-  nocast: [[G, 'const cast = read ? v.weather : null;', 'const cast: Weather | null = null as Weather | null;']],
+  nocast: [[G, 'const cast = read && cloudy ? v.weather : null;', 'const cast: Weather | null = null as Weather | null;']],
   coarse: [[G, ' && !(read && D - 1 > 0.7)', '']],
   noedge: [[G, 'if (read) kindsOf(s00, GW, SN, cliffHere);', 'if (read) KINDS.fill(b00);']],
   none: [],
