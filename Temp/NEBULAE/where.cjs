@@ -15,7 +15,7 @@ if (opt.on === undefined) {
   const [w, h] = (opt.size ?? '384x216').split('x').map(Number);
   const L = require('./loader.cjs').loader(ROOT), Y = L.of('starfieldplus/nebula/live.ts'), K = L.of('starfieldplus/nebula/kept.ts');
   let out = 0;
-  L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => { const t = thread.start(ROOT), post = t.postMessage; t.postMessage = (m, x) => { out += 1; post(m, x); }; const it = { ...t }; Object.defineProperty(it, 'onmessage', { set: (f) => { t.onmessage = f === null ? null : (e) => { out -= 1; f(e); }; } }); return it; };
+  L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => { const t = thread.start(ROOT), post = t.postMessage; t.postMessage = (m, x) => { if (m.type !== 'hush') out += 1; post(m, x); }; const it = { ...t }; Object.defineProperty(it, 'onmessage', { set: (f) => { t.onmessage = f === null ? null : (e) => { out -= 1; f(e); }; } }); return it; };
   Y.NEBULAE.on = opt.on === '1';
   const now = {}, all = {};
   const time = (mod, name, as = name) => { const was = mod[name]; if (typeof was !== 'function') return; mod[name] = (...a) => { const t = thread.now(), r = was(...a); now[as] = (now[as] ?? 0) + thread.now() - t; return r; }; };

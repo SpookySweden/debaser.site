@@ -35,6 +35,9 @@ on its first line, and hands on what later stages need in its last line (`return
 A galaxy's star-birth and dark clouds are made and looked at on a helper thread; the page only looks up kept pictures. One switch: `NEBULAE.on`
 in `nebula/live.ts` (off, or with no helper thread: the old clouds of `nebulae.ts`, which still draws the dead suns' shells and the near wisps).
 
+How bright a cloud is goes by where you are: bright from outside, a thin veil once you stand in it (`VEILED` in `kept.ts`: the most it may add and hide; `NEAR` in
+`march.ts`: gas close to the eye counts for little). What lights a cloud is only in `volume.ts` and `march.ts`, so that can change without touching this.
+
 | File | What it does |
 |---|---|
 | `starfieldplus/nebula/live.ts` | the page's side: which picture is shown of each cloud, how one takes another's place, what the helper is asked for |

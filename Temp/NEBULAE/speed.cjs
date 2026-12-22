@@ -34,7 +34,7 @@ if (one === null) {
   // (How much of a picture is ours, and how the pictures go while the helper works and while it rests.)
   let out = 0, own = 0;
   const busy = [], idle = [], ours = [], asks = new Map(), told = [];
-  L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => { const w = thread.start(ROOT), post = w.postMessage; w.postMessage = (m) => { out += 1; asks.set(m.id, [m.type === 'look' ? `look of ${m.parts.length} (${m.parts.map((p) => p.block.side)}), ${m.frames.reduce((n, q) => n + q.w * q.h, 0)} lines` : m.type, thread.now()]); post(m); }; const it = { ...w }; Object.defineProperty(it, 'onmessage', { set: (h) => { w.onmessage = h === null ? null : (e) => { out -= 1; const a = asks.get(e.data.id); if (a) told.push([a[0], thread.now() - a[1]]); h(e); }; } }); return it; };
+  L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => { const w = thread.start(ROOT), post = w.postMessage; w.postMessage = (m) => { if (m.type === 'hush') return post(m); out += 1; asks.set(m.id, [m.type === 'look' ? `look of ${m.parts.length} (${m.parts.map((p) => p.block.side)}), ${m.frames.reduce((n, q) => n + q.w * q.h, 0)} lines` : m.type, thread.now()]); post(m); }; const it = { ...w }; Object.defineProperty(it, 'onmessage', { set: (h) => { w.onmessage = h === null ? null : (e) => { out -= 1; const a = asks.get(e.data.id); if (a) told.push([a[0], thread.now() - a[1]]); h(e); }; } }); return it; };
   const drawn = Y.drawNebulae;
   Y.drawNebulae = (...a) => { const t = thread.now(), r = drawn(...a); own = thread.now() - t; return r; };
   Y.NEBULAE.on = on === '1';
