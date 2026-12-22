@@ -4,7 +4,7 @@
  *   1. the clock is the sum of width ^ -1.5 (summed again here, another way), and its inverse undoes it;
  *   2. every galaxy's date is the law's: its own share of the way on that clock, or the edge's, whichever is first; past a hole's
  *      reach only the edge's; the same at LOW and at HIGH;
- *   3. taken at the turn: 14.9 in 100 over the 20 together to within 0.1, 10 to 20 in each (today's rails: 43);
+ *   3. taken at the turn: 15.3 in 100 over the 20 together to within 0.1, 10 to 20 in each (today's rails: 43);
  *   4. half are inside between 42:15 and 43:00 over the 20 together, 41:30 to 44:00 in each;
  *   5. it speeds up: every two minutes from 38:00 to 46:00 take more than the two before, over the 20 together;
  *   6. no stroke: no minute takes more than 16 in 100 of a universe's galaxies and no half minute more than 8;
@@ -33,6 +33,7 @@ const DIR = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'cyclical');
 const LAW = path.join(DIR, 'drawing-in.ts');
 /** Each: the claims that must fail (all of them), then the edits. */
 const PLANTS = {
+  'every galaxy the middle share': [[2, 3], ['(rails.swallow[i] - start) / (LAST_SWALLOW - start)', '0.1 + 0.9 * Math.min(1, apart(end.x[i], end.y[i], end.holeX[h], end.holeY[h]) / reach) ** 0.6 * 0.875']],
   'the width held still': [[1, 5], ['* widthAt(CLOCK_FROM + (k + 0.5) * step) **', '* 1 **']],
   'power 0': [[1, 3, 5], ['FALL = { power: 1.5 }', 'FALL = { power: 0 }']],
   'no reach rule': [[2], ['< reach) {', '< Infinity) {']],
@@ -247,7 +248,9 @@ function failures(D) {
   claim(2, high.heaviest === rows[0].drawn.heaviest && high.date.every((d, i) => d === rows[0].drawn.date[i]), 'HIGH and LOW differ');
 
   const turn = rows.map((r) => r.turn);
-  claim(3, (FIRST !== 420 || Math.abs(mean(turn) - 0.149) <= 0.001) && mean(turn) >= 0.11 && mean(turn) <= 0.2 && Math.min(...turn) >= 0.1 && Math.max(...turn) <= 0.2, `taken at the turn: ${pct(mean(turn))}, ${span(turn, pct)}`);
+  // (14.9 until ONE LIFE, 2026-12-22, which gave each galaxy a share of its own for the middle one; the same for the second twenty: 15.9, now 16.3. With every
+  // galaxy given the middle share again it is 14.9 again, so that is the whole of it: the plant 'every galaxy the middle share'.)
+  claim(3, (FIRST !== 420 || Math.abs(mean(turn) - 0.153) <= 0.001) && mean(turn) >= 0.11 && mean(turn) <= 0.2 && Math.min(...turn) >= 0.1 && Math.max(...turn) <= 0.2, `taken at the turn: ${pct(mean(turn))}, ${span(turn, pct)}`);
   const half = rows.map((r) => r.moments.half);
   const join = mean(rows.map((r) => r.moments.firstJoin));
   claim(9, join >= at(37) && join <= at(38.5), `the first hole joins at ${words(join)} over the ${COUNT} together`);

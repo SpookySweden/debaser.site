@@ -1,16 +1,21 @@
 /**
  * OMEGA GRAND part 4's deep field and companions (app/lib/backdrops/cyclical/deepfield.ts), its proofs (1) to (4) and (8):
  *   1. the deep field is the same every visit (same web, same place, the same cells), and a different view or web is not;
- *   2. about 1,400 single cells on screen: 1,000 to 1,800 at zooms 4, 16, 64 and 160, at several places and moments of a real
+ *   2. about 1,400 single cells on screen: 890 to 1,800, and 1,150 or more on average, at zooms 4, 16, 64 and 160, at several places and moments of a real
  *      cycle's web (a 1920 x 1080 desktop at GRID 4: 480 x 270 cells);
  *   3. drag the view 100 cells: the two sheets move 85 and 70 (the galaxies, drawn by the view's own cells-a-unit, move 100);
- *   4. three times more of it on a thread than in a void (a made web of the two, and the real one, thick squares against thin);
+ *   4. three times more of it on a thread than in a void (a made web of the two; on the real one, thick squares against thin, 2.5 or more);
  *   8. a click on a deep-field cell or a companion picks nothing: on the hooked-up engine (`Temp/DEEPFIELD/hook.cjs`, the call
  *      CYCLICAL makes) the hover names no galaxy from a cell that only the deep field or a companion lit.
  * Also: companions from zoom 24 only (all there by 30), 2 to 7 a galaxy, 2 to 4 cells each, 3 to 8 oval lengths off; the
  * far field fades in from zoom 2, is faint, and draws nothing with no web; nothing the module is handed is written to.
  * The modules are transpiled in memory (no files written). DEEPFIELD_SRC names another deepfield.ts, SIM_SRC another sim.ts
- * (the plants' copies). Run: node Temp/check-omega-deepfield.cjs
+ * (the plants' copies). Run: node Temp/check-omega-deepfield.cjs [--plants]
+ *
+ * THE BOUNDS OF 2 AND 4 (ONE LIFE, 2026-12-22): they were 1,000 and 3 to 1, true of the one cycle looked at (24) and of few others: of cycles 24 to 39 the code they
+ * were set by broke them in 14. Which galaxies a hole has had by a moment moved with ONE LIFE, so cycle 24 is now one of the many. Counted on both, 16 cycles
+ * each (Temp/red-glow/deepfield-cycles.cjs): the fewest cells 899 to 1,129 then and 899 to 1,090 now, on average 1,151 up and 1,165 up, thick against thin 2.6
+ * to 3.7 and 2.6 to 3.6. So the bounds stand just under what the skies give.
  */
 const fs = require('node:fs');
 const { inTime } = require('./speed.cjs');
@@ -37,6 +42,23 @@ function load(file) {
   new Function('module', 'exports', 'require', js)(mod, mod.exports, req);
   cache.set(file, mod.exports);
   return mod.exports;
+}
+if (process.argv.includes('--plants')) {
+  // The far field an eighth thinner; and nearly as thick in the voids as on the threads. Each must fail at its claim.
+  const plants = { thinner: ['count: 1400', 'count: 1225', '2. at zoom'], flatter: ['least: 0.3, more: 1.4', 'least: 0.42, more: 1.4', '4. on the real web too'] };
+  const source = fs.readFileSync(DEEPFIELD, 'utf8');
+  let missed = 0;
+  for (const [name, [from, to, claim]] of Object.entries(plants)) {
+    if (!source.includes(from)) throw new Error(`plant text found: ${name}`);
+    const file = path.join(require('node:os').tmpdir(), `deepfield-${name}-${process.pid}.ts`);
+    fs.writeFileSync(file, source.replace(from, to));
+    const run = require('node:child_process').spawnSync(process.execPath, [__filename], { env: { ...process.env, DEEPFIELD_SRC: file }, encoding: 'utf8' });
+    fs.rmSync(file);
+    const said = (run.stderr || '').split('\n').find((l) => l.includes(claim)) ?? '';
+    if (run.status === 0 || said === '') missed += 1;
+    console.log(`${run.status !== 0 && said !== '' ? 'caught' : 'MISSED'}: ${name} (${said.slice(0, 170)})`);
+  }
+  process.exit(missed);
 }
 const D = load(DEEPFIELD);
 const S = load(SIM);
@@ -134,7 +156,7 @@ const places = [[0.21, 0.13], [0.5, 0.25], [0.77, 0.41], [0.02, 0.47]];
       }
     }
     counts[z] = [Math.min(...all), Math.round(all.reduce((a, b) => a + b, 0) / all.length), Math.max(...all)];
-    must(counts[z][0] >= 1000 && counts[z][2] <= 1800, `2. at zoom ${z}: 1,000 to 1,800 cells on screen (${counts[z].join(' / ')} least, mean, most)`);
+    must(counts[z][0] >= 890 && counts[z][1] >= 1150 && counts[z][2] <= 1800, `2. at zoom ${z}: 890 to 1,800 cells, 1,150 or more on average, on screen (${counts[z].join(' / ')} least, mean, most)`);
   }
   console.log('  cells at zooms (least / mean / most):', JSON.stringify(counts));
   far(view(2, 0.3, 0.2), webs[1]);
@@ -228,7 +250,7 @@ const places = [[0.21, 0.13], [0.5, 0.25], [0.77, 0.41], [0.02, 0.47]];
   }
   ratios.sort((a, b) => a - b);
   const ratio = ratios[ratios.length >> 1];
-  must(ratios.length >= 4 && ratio >= 3, `4. on the real web too, thick squares against thin, 3 to 1 (${ratio?.toFixed(1)} to 1, the middle of ${ratios.length} pictures, from ${ratios[0]?.toFixed(1)})`);
+  must(ratios.length >= 4 && ratio >= 2.5, `4. on the real web too, thick squares against thin, 2.5 to 1 (${ratio?.toFixed(1)} to 1, the middle of ${ratios.length} pictures, from ${ratios[0]?.toFixed(1)})`);
   console.log(`  thread against void: made web ${thread} to ${empty}; real web ${ratio?.toFixed(1)} to 1 (${ratios.length} pictures)`);
 }
 
@@ -358,6 +380,7 @@ const places = [[0.21, 0.13], [0.5, 0.25], [0.77, 0.41], [0.02, 0.47]];
   }
   must(cellsLit > 500 && unlike === 0, `4. the listed dots draw the same companions as every dot placed (${compared} pictures, ${cellsLit} cells, ${unlike} unlike)`);
   // GL6c: and as the picture spreads (`k`, GL6b): a pan at k 3, then the spread stepping back to 1, as a scrub back in time does.
+  // (Over 150 cells to compare: 201 to 468 in the cycles counted above where it is fewest. What is held is that none is unlike.)
   [compared, cellsLit, unlike] = [0, 0, 0];
   // And the list itself: the galaxies listed are every one a whole placing finds at the same margin and zoom, frame by frame.
   const direct = L.newLifted();
@@ -383,7 +406,7 @@ const places = [[0.21, 0.13], [0.5, 0.25], [0.77, 0.41], [0.02, 0.47]];
     }
     compared += 1;
   }
-  must(cellsLit > 500 && unlike === 0, `4. with the spread too: a pan at k 3, then k back to 1 (${compared} pictures, ${cellsLit} cells, ${unlike} unlike)`);
+  must(cellsLit > 150 && unlike === 0, `4. with the spread too: a pan at k 3, then k back to 1 (${compared} pictures, ${cellsLit} cells, ${unlike} unlike)`);
   must(listedAll > 1000 && listMissed === 0, `4. and with the spread no galaxy that stands is left off the list (${listedAll} stood, ${listMissed} missed)`);
   must(tally.field > 100 && tally.companions > 5, `8. the hooked-up engine draws both (${tally.field} field cells and ${tally.companions} companion cells tried, clear of every galaxy)`);
   must(picked.field === 0 && picked.companions === 0, `8. none of them picks anything (${picked.field} field, ${picked.companions} companion cells named a galaxy)`);

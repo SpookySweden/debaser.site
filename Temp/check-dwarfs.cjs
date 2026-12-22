@@ -42,7 +42,7 @@ function loadLib(instead = {}) {
     return mod.exports;
   };
   const of = (name) => load(path.join(BD, name));
-  return { S: of('cyclical/sim.ts'), D: of('cyclical/dwarfs.ts'), P: of('cyclical/places.ts'), C: of('cyclical/cycle.ts'), B: of('cyclical/sandbox.ts'), DEF: of('cyclical/def.ts'), DM: of('cyclical/darkmatter.ts'), E: of('engine.ts'), K: of('knobs.ts') };
+  return { S: of('cyclical/sim.ts'), D: of('cyclical/dwarfs.ts'), P: of('cyclical/places.ts'), C: of('cyclical/cycle.ts'), B: of('cyclical/sandbox.ts'), DEF: of('cyclical/def.ts'), DM: of('cyclical/darkmatter.ts'), E: of('engine.ts'), K: of('knobs.ts'), F: of('cyclical/fate.ts') };
 }
 
 const W = 600;
@@ -238,6 +238,27 @@ function run(lib) {
     const m = strip(s, t0 + 60_000, 50, 100);
     facts.push(`at its own pace ${((100 * m.n) / m.of).toFixed(0)}% are swelling at any moment, none by more than ${m.far.toFixed(1)} of 255 in a tenth of a second`);
     must('swell', m.n > 0 && m.far < 18, `it swells, never blinks (${m.n} of ${m.of} looks moved, the furthest by ${m.far.toFixed(1)})`);
+    // One that has just lit swells up as well (until 2026-12-22 it was there at a stroke, by 107 to 123 of 255, about twice a minute: seldom inside those five
+    // seconds). Held on the ink itself, over 400 dwarfs' first 20 seconds, at the quickest burn there is and the quickest CYCLE he uses.
+    const { F } = lib;
+    const dwarfs = D.dwarfsOf?.(s.state.cycle);
+    let [jump, up] = [0, 0];
+    for (let dot = 0, n = 0; dwarfs !== undefined && n < 400; dot += 1) {
+      if (dwarfs.is[dot] !== 1) continue;
+      n += 1;
+      let was = null;
+      let most = 0;
+      for (let k = 0; k <= 200; k += 1) {
+        const x = (k * 0.1) / (0.056 * 600);
+        const burn = Math.min(1, Math.sqrt((F.burnAt(x) * 0.05) / 0.056 / 0.6));
+        const now = luma(D.dwarfInk((255 << 24) | (120 << 16) | (90 << 8) | 60, dwarfs, dot, F.leftAt(x), burn, 0, t0 + n * 7000 + k * 100, false));
+        if (was !== null) jump = Math.max(jump, Math.abs(now - was));
+        most = Math.max(most, now);
+        was = now;
+      }
+      if (most > 150) up += 1;
+    }
+    must('swell', dwarfs === undefined || (up > 50 && jump < 18), `one that has just lit swells up too (${up} of 400 lit in their first 20 seconds, the furthest by ${jump.toFixed(1)} in a tenth of a second)`);
   }
 
   // Time not at its own pace: the light stands still between frames.
