@@ -21,7 +21,7 @@ at or past its date. `FALL.power` is 1.5, the edge's far end `FAR` is 0.612, `RE
 |---|---|---|
 | No hole joins within 0.005 of the turn (18 seconds: 36:18) | The soonest is 36:38 | In all 20. **In the second twenty, cycle 9 misses: a hole ends 0.006 from the heaviest one and joins at 36:10.** On a plain circle it would join at 36:19, a second inside the claim: the cap halves the way, and half of almost nothing is less |
 | No galaxy is taken by a hole after that hole joined | None | In all 40 |
-| At 42:00, 43:00 and 44:00 the rim, read in 72 directions, differs by at least a quarter of its mean | 0.39, 0.34 and 0.28 over the 20 together; 0.21 to 0.45 in each. It evens out as it grows: the reach stays the same size | Together, yes. **5 of the 60 readings are under a quarter:** 422 at 44:00 (0.24), 427 at 42:00 (0.24), 433 at 43:00 (0.22), 434 at 44:00 (0.21), 435 at 44:00 (0.22) |
+| At 42:00, 43:00 and 44:00 the rim, read in 72 directions, differs by at least a quarter of its mean | 0.39, 0.34 and 0.28 over the 20 together; 0.21 to 0.45 in each. It evens out as it grows: the reach stays the same size | Together, yes. **6 of the 60 readings are under a quarter:** 422 at 44:00 (0.24), 427 at 42:00 (0.24), 430 at 44:00 (just under: 0.2495), 433 at 43:00 (0.22), 434 at 44:00 (0.21), 435 at 44:00 (0.22) |
 | Everything is inside by `LAST_SWALLOW` (50:42) | The last goes between 48:49 and 50:05 | In all 40 |
 
 "The rim" is the first place outside, going out from the heaviest hole. "Differs" is the farthest less the nearest, over the mean.
@@ -31,7 +31,7 @@ at or past its date. `FALL.power` is 1.5, the edge's far end `FAR` is 0.612, `RE
 | The brief | What the law gives (cycles 420 to 439) | Met? |
 |---|---|---|
 | Taken at the turn: 11 to 20 in 100 | 14.9 on average, 10.8 to 19.3 (today's rails: 43.4) | On average (accepted in FEEDBACK.md). Cycle 422 is just under |
-| Half inside between 42:00 and 43:30 | 42:37 on average | On average. 420, 423, 428 and 430 are where it is soonest; three are before 42:00: 428 (41:42), 423 (41:53), 430 (41:58) |
+| Half inside between 42:00 and 43:30 | 42:37 on average | On average. Three are before 42:00: 428 (41:42), 423 (41:53), 430 (41:58) |
 | Every two minutes from 38 to 46 take more than the two before | 10.1, 13.2, 16.3, 19.6 in 100 on average (7.0 in the two before) | On average. In 7 of the 20 one step takes a little less than the one before (it was 5) |
 | No minute takes more than 15 in 100 | 8.3 to 15.2, wherever the minute begins | In 18 of 20: 422 has a minute of 15.1, 427 one of 15.2 |
 | The heaviest hole at the turn is the heaviest at the end | 19 of 20, and 18 of the second twenty: 37 of 40 | No longer claimed. The edge starts from the heaviest at the END |
@@ -61,7 +61,8 @@ and 38:30, the rim at least a quarter) and each universe to wider ones (10 to 20
 
 ## Proved, and not
 
-PROOF_LINE
+`npm run verify` passes on this branch's last commit; `check-omega-drawing-in.cjs` passes with 20 breaks caught (under 20 seconds: the breaks run in three side by side); a fresh
+reviewer read the law, recounted these tables and found no fault in either the law or the check.
 No file of the site imports the law, so no picture can have changed: `same-sky.cjs` (STARFIELDPLUS) was not run for that reason. Speed was not measured.
 
 ## Cycles 420 to 439
