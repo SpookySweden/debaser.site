@@ -30,7 +30,7 @@ const PLANTS = [
   ['stream-never-falls-back', [['    const s2 = clamp01((f - 1) / Math.max(1e-9, rem.fEnd - 1));', '    const s2 = 0;', 1]]],
   ['light-not-eased-to-one', [['  if (!stream) LIGHT = light0 + (1 - light0) * Math.pow(ease(s), FOLD.lightLate);', '  if (!stream) LIGHT = light0;', 1]]],
   ['shells-do-not-breathe', [['    const k = 1 + FOLD.shell.breath * bump;', '    const k = 1;', 1]]],
-  ['shells-cut-off-at-their-rim', [['    fade: 2,\n  },\n  swarm', '    fade: 1,\n  },\n  swarm', 1]]],
+  ['shells-cut-off-at-their-rim', [['cut across the sky). */\n    fade: 2,', 'cut across the sky). */\n    fade: 1,', 1]]],
   ['swarm-with-a-hard-rim', [['    fade: 2,\n  },\n  stream', '    fade: 1,\n  },\n  stream', 1]]],
   ['tail-lit-before-it-is-home', [['ease(clamp01((f - rem.fold) / Math.max(1e-9, rem.fEnd - rem.fold)))', 'ease(clamp01((f - rem.fold) / Math.max(1e-9, rem.meet - rem.fold)))', 1]]],
   ['kept-disc-not-thickened', [['    out[1] = Math.abs(dy) < 1e-6 ? (u01(seed, 0x6b, rank, disc) * 2 - 1) * FOLD.flat * R : FOLD.deep * dy;', '    out[1] = dy;', 1]]],
