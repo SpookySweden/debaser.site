@@ -4366,6 +4366,13 @@ html[data-theme='editorial'] :is(.title-line, .title-bar, .title-bar-inactive, .
   display: none;
 }
 
+/* SHELVES' own headings (the big pick's line and each row's name) are set as the window titles are. */
+html[data-theme='editorial'] [data-shelves] h2 {
+  font-family: var(--font-media-text);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
 html[data-theme='editorial'] .rule-pixel::after {
   background-image: none;
   background-color: color-mix(in srgb, var(--color-ink) 30%, transparent);
