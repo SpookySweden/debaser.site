@@ -70,7 +70,7 @@ const PLANTS = [
   ['grains', 'they stop short', ['const way = t ** 0.55;', 'const way = 0.8 * t ** 0.55;']],
   ['grains', 'a dwarf is round', ['const RAGGED = 0.45;', 'const RAGGED = 0;']],
   ['grains', 'those between lie on two lines', ['between ? random() * Math.PI * 2 :', 'between ? arm * Math.PI + Math.log(r / (400 * g)) / TAN + Math.PI / 2 + (random() - 0.5) * 0.9 :']],
-  ['sim', 'the cross of the sun left stands over its galaxy', ['const shown = 1 - sunTiers(stageR, k, gearG).spark;', 'const shown = 1;']],
+  ['sim', 'the cross of the sun left stands over its galaxy', ['GLARE_CELLS, fallOf(stageR, k, gearG), shown);', 'GLARE_CELLS);']],
   ['sim', 'the bracket stays', ['pulledBack(state.visit, true) * (1 - wave);', 'pulledBack(state.visit, true);']],
   ['sim', 'the bracket goes at once', ['pulledBack(state.visit, true) * (1 - wave);', 'pulledBack(state.visit, true) * (wave > 0 ? 0 : 1);']],
   ['portrait', 'the band there too long', ['const BAND_TO = 0.5;', 'const BAND_TO = 0.6;']],
