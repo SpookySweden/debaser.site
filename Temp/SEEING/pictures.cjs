@@ -1,7 +1,7 @@
 /*
  * FOUR WAYS OF SEEING, its pictures, from the real code: one place in one or more layers, at Luke's own size: 600 x 322 cells of 4
  * (2400 x 1290 at 0.8), CYCLICAL OMEGA, CYCLE 10, DETAIL HIGH, the site's own dyes.
- *   node Temp/SEEING/pictures.cjs <out folder> <web|galaxy|nebula|star> [layer,layer...]    each picture kept as cells and as a PNG
+ *   node Temp/SEEING/pictures.cjs <out folder> <web|galaxy|nebula|star|system|orbit|ground|eye|eyeground|giant|dwarf|young|old|heart> [layer,layer...]    each picture kept as cells and as a PNG
  * (The way into a galaxy and the PNG writer are NIGHT SKY's, `Temp/NIGHT-SKY/pictures.cjs`.)
  */
 const fs = require('node:fs');
@@ -124,6 +124,22 @@ const SCENES = {
   },
 };
 
+/** An EYE world (`starfieldplus/terrain/eye.ts`: one face always to its sun): from orbit, from the side its sun is on, or (`down`) on its ground. */
+const eyeWorld = (radii, down = false) => () => {
+  const p = into({ kind: 'spiral', nth: Number(process.env.NTH ?? 0) });
+  const g = p.sky;
+  const T = L.of('starfieldplus/terrain/index.ts'), TU = L.of('starfieldplus/turns.ts'), f = L.of('starfieldplus/framing.ts');
+  const eyed = (s, k) => s.planets.findIndex((_, n) => T.isEyeBody(TU.turnBody(g.systems, k, n)));
+  const k = best(g, (s, n) => (eyed(s, n) < 0 ? -Infinity : s.planets[eyed(s, n)].radius));
+  SIM(L).goTo(g, k, p.gv(), eyed(g.systems[k], k));
+  p.skip(700);
+  g.visit.zoom = g.visit.shown = f.skylineZoom(g, g.visit, p.gv()) * (radii / f.SKYLINE);
+  g.visit.yaw += Number(process.env.TURN ?? 0);
+  p.skip(3);
+  if (down) { for (let n = 0; n < 60 && !(SIM(L).terrainAway(g) !== null && SIM(L).terrainAway(g) < 1.045); n += 1) { p.act('zoom-in'); p.skip(6); } p.skip(40); }
+  return p;
+};
+
 /** A place by what a system is like, `zoom` of its arrival (or `radii` from its world), looking off to the side of the heart. */
 const near = (kind, share, zoom, world, hour) => () => {
   const p = into({ kind, hour });
@@ -143,6 +159,8 @@ Object.assign(SCENES, {
   system: near('home', 0.45, 1),
   orbit: near('home', 0.45, 1, 6),
   ground: near('home', 0.45, 1, 3),
+  eye: eyeWorld(4),
+  eyeground: eyeWorld(3, true),
   giant: near('giant', 0.4, 0.05),
   dwarf: near('dwarf', 0.6, 0.05),
   young: near('spiral', 0.45, 0.05, undefined, 16),

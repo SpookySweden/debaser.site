@@ -15,7 +15,10 @@
  *  10. THE SWITCH goes through every layer and home again; OMEGA comes in NATURAL; COLOURS of the reader's own go before NATURAL alone. It is the
  *      reader's own on anybody's page: no worn look, PARTY or saved setting moves it, and no copy of the settings holds it.
  *  11. ONE PASSES INTO THE NEXT: the old picture goes dot by dot, never back, and is gone in 0.7 s; at once with motion off.
- *  12. WORLDS close up: their land by its warmth in HEAT.
+ *  12. WORLDS close up: their land by its warmth in HEAT, a lit slope never darker than one in shadow, an EYE world hottest under its sun; in GASES no
+ *      world is gold (that is hydrogen's); snow and cloud are theirs too where the page hands over no white, as the built page doesn't.
+ *  13. SWITCHED IS THE SAME AS COME IN: on the web, near enough to see the far light, a layer switched to is cell for cell the one there from the start
+ *      (nothing kept from the layer before shows); the far galaxies bent round the web have each layer's colours, in the same places.
  * The old picture itself is held against main by `Temp/SPLIT-OMEGA/same-sky.cjs`; here switched off is held against never switched on.
  * Run: node Temp/check-omega-seeing.cjs (the clean run, then each plant: it must turn its own claim red).
  */
@@ -175,8 +178,21 @@ function claimsOf(L) {
   const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
   claim(12, 'in HEAT sand is brighter than sea, sea than snow, lava than all', lum(land['sepia-paper']) > lum(land['royal-blue']) && lum(land['royal-blue']) > lum(land.white) && lum(land.rose) > lum(land['sepia-paper']));
   claim(12, 'a world near its sun is brighter in HEAT than one far out', lum(G.worldWarm(palette, 700)) > 1.5 * lum(G.worldWarm(palette, 80)));
+  const B = L.of('starfieldplus/terrain/biome.ts').BIOME;
+  const X = L.of('starfieldplus/terrain/palette.ts');
+  const ground = G.groundInks(palette);
+  const day = (b, n = 3) => lum(ground[b * X.TONES + n]);
+  claim(12, 'HEAT: burnt rock under an EYE world\'s sun is brighter than its sand, sand than its green ring, that than the sea, the sea than ice', [B.BASALT, B.DUNES, B.GRASS, B.SEA, B.ICE].every((b, i, all) => i === 0 || day(b) < day(all[i - 1])));
+  claim(12, 'HEAT: on no kind of ground is a lit slope darker than one in shadow', Object.values(B).every((b) => [1, 2, 3, 4].every((n) => day(b, n) >= day(b, n - 1))));
+  const { white: _, ...bare } = palette;
+  const whites = ['gases', 'heat'].map((layer) => { Y.SEEING.layer = layer; return [G.landPalette(palette).white, G.landPalette(bare).white, G.worldWhite(bare, 0xffffffff)]; });
+  claim(12, 'where the page hands over no white, snow and cloud are the layer\'s all the same', whites.every(([a, b, c]) => a === b && b === c && a !== 0xffffffff));
+  Y.SEEING.layer = 'gases';
+  const eyeWorld = { kind: 'eye', key: 'g:s1:p0', seed: 7, age: 0.6, thick: 0.6, water: 0.5, sunHeat: 0.05, locked: true, hasSea: true, light: 1 };
+  const grey = X.huedPaletteOf(eyeWorld, G.landPalette(palette), { world: G.worldInk('gases', palette, 0.3), sun: G.landSun(palette, G.sunInk('gases', palette, 0.4)) });
+  claim(12, 'GASES: no ground of an EYE world is gold', [...grey].every((c) => (c & 255) - ((c >>> 16) & 255) < 24));
   Y.SEEING.layer = 'natural';
-  claim(12, 'in NATURAL a world\'s land is its own', G.landPalette(palette) === palette);
+  claim(12, 'in NATURAL a world\'s land is its own', G.landPalette(palette) === palette && G.groundInks(palette) === undefined && G.landSun(palette, 5) === 5 && G.worldWhite(palette, 5) === 5);
   Y.SEEING.layer = 'off';
   return out;
 }
@@ -189,6 +205,66 @@ function pictured(L, scene) {
   const Y = L.of('seeing/layers.ts');
   const { DYES } = L.lib('ui/themes.ts');
   const palette = Object.fromEntries(E.DYES.map((name) => [name, E.pixelFromHex(DYES[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] ?? '') ?? 0]));
+  const gold = (c) => (c & 255) - ((c >>> 16) & 255) > 40;
+  if (scene === 'far') {
+    const O = L.of('cyclical/dive.ts');
+    const S = L.of('cyclical/sim.ts');
+    const p = omega(L, { colours: 'true', detail: 'high' }, { into: false });
+    const c = p.state.cosmos;
+    let dot = 0;
+    while (c.rails.matterIn[dot] === 1) dot += 1;
+    S.centreOnDot(c, dot, 4);
+    p.run(20, 5);
+    const draw = (layer, times = 24) => { p.state.passage = undefined; for (let k = 0; k < times; k += 1) O.omegaEngine.render(p.state, { ...p.v, layer }, p.pixels, palette, p.env); return Uint32Array.from(p.pixels); };
+    // (Each kind of thing kept is let go by a jump to another size and back, so a layer can be come to with nothing kept from the one before.)
+    const w = p.env.w;
+    const B = L.of('cyclical/darkweb.ts');
+    const alone = (layer) => { B.SIGNS.bent = false; const none = draw(layer); B.SIGNS.bent = true; const all = draw(layer); const at = []; for (let i = 0; i < all.length; i += 1) if (all[i] !== none[i]) at.push(i); return { at, all }; };
+    const [n, g, h] = ['natural', 'gases', 'heat'].map(alone);
+    claim(13, `the far galaxies are there (${n.at.length} cells) and in the same places in each layer`, n.at.length > 200 && n.at.join() === g.at.join() && n.at.join() === h.at.join());
+    const colour = (one) => one.at.reduce((sum, i) => sum + Math.abs((one.all[i] & 255) - ((one.all[i] >>> 16) & 255)), 0) / one.at.length;
+    const bright = (one) => one.at.reduce((sum, i) => sum + (one.all[i] & 255) + ((one.all[i] >>> 8) & 255) + ((one.all[i] >>> 16) & 255), 0) / one.at.length;
+    claim(13, `GASES: grey and fainter; HEAT: redder and brighter (colour ${colour(n).toFixed(0)}, ${colour(g).toFixed(0)}, ${colour(h).toFixed(0)}; light ${bright(n).toFixed(0)}, ${bright(g).toFixed(0)}, ${bright(h).toFixed(0)})`, colour(g) < 0.6 * colour(n) && bright(g) < 0.75 * bright(n) && colour(h) > 1.2 * colour(n) && bright(h) > 1.1 * bright(n));
+    // One step, so nothing but the layer differs: switched to from another, against come to after everything kept was let go.
+    const fresh = (layer) => { const { w: ww, h: hh } = p.env; const was = p.pixels; const other = new Uint32Array((ww - 8) * hh); for (let k = 0; k < 3; k += 1) O.omegaEngine.render(p.state, { ...p.v, layer }, other, palette, { ...p.env, w: ww - 8 }); p.pixels = was; return draw(layer); };
+    for (const [from, to] of [['natural', 'gases'], ['gases', 'heat'], ['heat', 'natural']]) {
+      const own = fresh(to);
+      fresh(from);
+      const switched = draw(to);
+      let off = 0;
+      for (let i = 0; i < own.length; i += 1) if (own[i] !== switched[i]) off += 1;
+      claim(13, `${from} to ${to}: as if it had been ${to} all along (${off} cells off, of ${w} across)`, off === 0);
+    }
+    return out;
+  }
+  if (scene === 'eye') {
+    const T = L.of('starfieldplus/terrain/index.ts');
+    const TU = L.of('starfieldplus/turns.ts');
+    const G = L.of('seeing/looking.ts');
+    let [p, at] = [null, null];
+    for (let nth = 0; nth < 8 && at === null; nth += 1) {
+      p = omega(L, { colours: 'true' }, { nth });
+      const { systems, sb } = p.sky();
+      for (let k = 0; k < systems.length && at === null; k += 1) for (let n = 0; n < systems[k].planets.length && at === null; n += 1) if (sb.how[k] === 0 && T.isEyeBody(TU.turnBody(systems, k, n))) at = [k, n];
+    }
+    if (at === null) return [[12, 'an EYE world to look at', false]];
+    const g = p.sky();
+    L.of('starfieldplus/sim.ts').goTo(g, at[0], p.gv(), at[1]);
+    p.skip(700);
+    const O = L.of('cyclical/dive.ts');
+    const f = L.of('starfieldplus/framing.ts');
+    // (Round to the side its sun lights.)
+    g.visit.yaw += Math.PI;
+    g.visit.zoom = g.visit.shown = f.skylineZoom(g, g.visit, p.gv()) * (4 / f.SKYLINE);
+    p.skip(3);
+    const draw = (layer) => { p.state.passage = undefined; for (let k = 0; k < 12; k += 1) O.omegaEngine.render(p.state, { ...p.v, layer }, p.pixels, palette, p.env); const px = p.pixels; const { w, h } = p.env; const got = []; for (let y = Math.floor(h * 0.4); y < h * 0.6; y += 1) for (let x = Math.floor(w / 2 - h * 0.1); x < w / 2 + h * 0.1; x += 1) got.push(px[y * w + x]); return got; };
+    const [n, s, h] = ['natural', 'gases', 'heat'].map(draw);
+    claim(12, 'an EYE world from orbit, the real picture: its middle in colour in NATURAL, and never gold in GASES', n.some((c) => Math.abs((c & 255) - ((c >>> 16) & 255)) > 40) && !s.some(gold));
+    // (The site's own colours: under its sun it is pale orange, 586 of 765; its ground mixed from the dyes, as it first was, 259.)
+    const light = h.map((c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)).sort((a, b) => a - b)[h.length >> 1];
+    claim(12, `and in HEAT its middle glows by its warmth (${light} of 765)`, light > 420);
+    return out;
+  }
   if (scene === 'web') {
     const O = L.of('cyclical/dive.ts');
     const p = omega(L, { parallel: '2', colours: 'mix' }, { into: false });
@@ -262,6 +338,15 @@ const PLANTS = [
   { name: 'the old picture kept too long', part: 11, file: 'seeing/passage.ts', from: 'if (turn > along)', to: 'if (turn > Math.min(along, 0.5))' },
   { name: 'a worn look brings its owner\'s layer', part: 10, file: 'backdrops/store.ts', from: '  if (values[WAY_KEY] === way) return values;', to: '  if (values[WAY_KEY] !== undefined) return values;' },
   { name: 'snow hot', part: 12, file: 'seeing/looking.ts', from: 'white: 0.16, vellum', to: 'white: 0.9, vellum' },
+  { name: 'burnt rock cold', part: 12, file: 'seeing/looking.ts', from: 'BASALT: 0.94', to: 'BASALT: 0.2' },
+  { name: 'slopes the wrong way up', part: 12, file: 'seeing/looking.ts', from: 'const SLOPES = [0.6, 0.74, 0.87, 0.95, 1];', to: 'const SLOPES = [1, 0.95, 0.87, 0.74, 0.6];' },
+  { name: 'no white of its own', part: 12, file: 'seeing/looking.ts', from: '{ white: 0xffffffff, ...palette }', to: 'palette' },
+  { name: 'GASES\' gold sun on the land', part: 12, file: 'seeing/looking.ts', from: "(SEEING.layer === 'gases' ? inked(eyeOf('gases', palette).suns[0], 0.6) : sun)", to: 'sun' },
+  { name: 'the gold sun handed to the ground', part: 12, file: 'starfieldplus/draw-bodies.ts', from: 'sun: landSun(palette, ', to: 'sun: ((_: Palette, c: number) => c)(palette, ', scene: 'eye' },
+  { name: 'HEAT\'s ground mixed from dyes', part: 12, file: 'starfieldplus/draw-bodies.ts', from: '          inks: groundInks(palette),\n', to: '', scene: 'eye' },
+  { name: 'the far light keeps the layer before', part: 13, file: 'cyclical/darkmatter.ts', from: 'let key = `${SEEING.layer} ', to: 'let key = `', scene: 'far' },
+  { name: 'the bent galaxies keep the layer before', part: 13, file: 'cyclical/darkweb.ts', from: ' && seen.way === SEEING.layer;', to: ';', scene: 'far' },
+  { name: 'the bent galaxies NATURAL in every layer', part: 13, file: 'cyclical/darkweb.ts', from: '  const way = SEEING.layer;', to: "  const way: string = 'natural';", scene: 'far' },
   { name: 'the layer left on', part: 7, file: 'cyclical/dive.ts', from: 'seeThrough(null);', to: '', scene: 'galaxy' },
   { name: 'the hole keeps the layer\'s colours', part: 9, file: 'starfieldplus/around.ts', from: ' || sourcesIn !== SEEING.layer', to: '' },
   { name: 'one memory for every pane', part: 8, file: 'cyclical/sim.ts', from: "(state.seenIn ?? 'off') === SEEING.layer", to: "((globalThis.__one ??= 'off') === SEEING.layer || ((globalThis.__one = SEEING.layer), false))", scene: 'web' },
@@ -284,8 +369,8 @@ const played = (scene, name) => new Promise((done) => {
   let bad = 0;
   const pure = claimsOf(loader());
   const scenes = {};
-  [scenes.galaxy, scenes.web] = await Promise.all([played('galaxy'), played('web')]);
-  const clean = [...pure, ...(scenes.galaxy ?? [[7, 'the galaxy was never drawn', false]]), ...(scenes.web ?? [[8, 'the web was never drawn', false]])];
+  [scenes.galaxy, scenes.web, scenes.far, scenes.eye] = await Promise.all(['galaxy', 'web', 'far', 'eye'].map((scene) => played(scene)));
+  const clean = [...pure, ...(scenes.galaxy ?? [[7, 'the galaxy was never drawn', false]]), ...(scenes.web ?? [[8, 'the web was never drawn', false]]), ...(scenes.far ?? [[13, 'the web close to was never drawn', false]]), ...(scenes.eye ?? [[12, 'the EYE world was never drawn', false]])];
   for (const [part, words, holds] of clean) {
     if (!holds) bad += 1;
     console.log(`${holds ? 'ok  ' : 'RED '} ${part}. ${words}`);
