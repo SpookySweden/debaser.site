@@ -81,18 +81,26 @@ const EDITORIAL = {
   editorialDesk: '#e2d8c2', editorialDeskDot: '#d9cdb3', editorialInk: '#1b1410', editorialQuiet: '#57463a',
   editorialRed: '#951b14', editorialCoral: '#d8654f', editorialBuff: '#ead59f', editorialStraw: '#f3e4ba'
 };
+// (2026-12-22) OBSERVATORY's night room (SPEC-media-redesign.md phase 5, Luke 2026-12-16): worn only by OBSERVATORY, which also borrows
+// two colours named above: Gold and Moon Ink.
+const OBSERVATORY = {
+  observatoryDesk: '#04070f', observatoryPaper: '#0b1224', observatoryPanel: '#111a33', observatoryPointed: '#1c2a55',
+  observatoryBar: '#2e3f73', observatoryLine: '#6379bd', observatoryQuiet: '#9ab8ff'
+};
+const OBSERVATORY_BORROWS = [MARMALADE.gold, READER_PAPERS.moonInk];
 const MARMALADE_THEME = (id) => /^(marmalade|overdrive|tigerbread)-/.test(id) || id === 'clementine' || id === 'signal';
 assert.deepEqual(
   [...Object.values(DYES)].sort(),
-  [...NINE, ...Object.values(SHERBET), ...Object.values(QUEUE_SHADES), ...Object.values(READER_PAPERS), ...Object.values(MARMALADE), ...Object.values(EDITORIAL), ASH].sort(),
+  [...NINE, ...Object.values(SHERBET), ...Object.values(QUEUE_SHADES), ...Object.values(READER_PAPERS), ...Object.values(MARMALADE), ...Object.values(EDITORIAL), ...Object.values(OBSERVATORY), ASH].sort(),
   'every dye in themes.ts is one of these, and each is here',
 );
 assert.equal(new Set(Object.values(DYES)).size, Object.keys(DYES).length, 'and no colour is named twice');
-for (const [name, hex] of Object.entries({ ...SHERBET, ...QUEUE_SHADES, ...READER_PAPERS, ...MARMALADE, ...EDITORIAL, ash: ASH })) assert.equal(DYES[name], hex, `${name} is ${hex}`);
+for (const [name, hex] of Object.entries({ ...SHERBET, ...QUEUE_SHADES, ...READER_PAPERS, ...MARMALADE, ...EDITORIAL, ...OBSERVATORY, ash: ASH })) assert.equal(DYES[name], hex, `${name} is ${hex}`);
 
 /** Whether this token, in this theme, may wear this colour: where each colour beyond the nine is allowed to go. */
 const wornAllowed = (themeId, token, hex) => {
   if (NINE.includes(hex)) return true;
+  if (themeId === 'observatory' && [...Object.values(OBSERVATORY), ...OBSERVATORY_BORROWS].includes(hex)) return true;
   if (hex === ASH) return token === 'cover-card';
   if (Object.values(READER_PAPERS).includes(hex)) return token.startsWith('reader-');
   // The reader's highlight colours (2026-11-11) borrow the queue's light blue and light red as tints.
@@ -457,6 +465,17 @@ assert.equal(
   `${roseInk.length} class literal(s) print Rose words - make them a Rose chip (bg-bubble-pale ... text-ink-bar):\n  ${[...new Set(roseInk)].join('\n  ')}`,
 );
 console.log('  no class literal prints Rose words; faults are Rose chips with the bar ink');
+
+/* The asleep page's keys (2026-12-22): it is written by hand, outside the stylesheet, and its focus ring wore `ena`, 1.84:1 in
+   OBSERVATORY. It wears the site's own ring, and that ring is seen on the page's ground in every theme. */
+assert.match(
+  fs.readFileSync(path.join('app', 'asleep', 'route.ts'), 'utf8'),
+  /button:focus-visible\{outline:3px solid var\(--color-focus-ring\);outline-offset:2px\}/,
+  "the asleep page's keys are ringed in the site's own focus colour",
+);
+const faintRings = THEMES.map((theme) => [theme.id, contrastRatio(theme.tokens['focus-ring'], theme.tokens.paper)]).filter(([, ratio]) => ratio < 3);
+assert.deepEqual(faintRings.map(([id, ratio]) => `${id} ${ratio.toFixed(2)}:1`), [], 'the focus ring reaches 3:1 on the field in every theme');
+console.log(`  the asleep page's focus ring is the site's own, 3:1 or better on the field in all ${THEMES.length}`);
 
 /* The summary sits at the end of the file, and it sits *there* because it did not once: printed between
    two sections, it was reported by `run-checks.cjs` (which shows the first line of stdout) as a pass
