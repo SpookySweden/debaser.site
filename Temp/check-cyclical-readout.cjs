@@ -116,7 +116,8 @@ assert.ok(shown(C.CYCLE_EPOCH + 24 * 60 * 60_000 + Math.round(0.33 * 120 * 60_00
   const words = [
     [DAY, '1 S = 1 DAY'],
     [3 * DAY, '1 S = 3 DAYS'],
-    [1, '1 S = 1 S'],
+    [1, 'REAL TIME'],
+    [-1, 'BACKWARDS · REAL TIME'],
     [0.5, '1 S = 0.5 S'],
     [90, '1 S = 1.5 MIN'],
     [7_200, '1 S = 2 HOURS'],
@@ -331,7 +332,7 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     assert.ok(html.includes(where + tag), `at ${share}: "${words}", straight under the where line (${html.slice(html.indexOf('data-cyclical-where'), html.indexOf('data-cyclical-where') + 160)})`);
   }
   // NO SCALE: the corner through the end and the start. Every measurement gone from THAT IS THIS (f 0.92), NO SCALE from ONE
-  // HORIZON to THE MAP, then the sizes, the age and the time back one at a time; what is not a measurement stays.
+  // HORIZON to the turn, then all of them back together; what is not a measurement stays.
   world.meters = [...strips, ...m({ scale: 0, 'view-ly': 93e9, place: 2, knot: 41, 'home-ly': 12e9, 'ruler-ly': 5 }).map((x) => ({ ...x, history: [] }))];
   const rows = (share) => {
     const html = shown(at(share));
@@ -343,11 +344,14 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   const NONE = 'VIEW — ACROSS · IN KNOT 41 · HOME —';
   assert.deepEqual(rows(0.9), ['TIME — · AGE 60.1 BILLION YEARS', view('31 BILLION', '4.0 BILLION'), 'WIDTH 31 BILLION LIGHT-YEARS · POINT B', 'TIME STOPPED', true], 'POINT B: only the time has stopped');
   assert.deepEqual(rows(0.93), ['TIME — · AGE —', NONE, 'WIDTH —', '1 S = —', false], 'THAT IS THIS: no measurement anywhere');
-  for (const share of [0.98, 0.999, 0.001, 0.019]) assert.deepEqual(rows(share), ['TIME — · AGE — · NO SCALE', NONE, 'WIDTH —', '1 S = —', false], `NO SCALE at ${share}`);
-  assert.deepEqual(rows(0.021), ['TIME — · AGE —', view('3.1 BILLION', '401 MILLION'), 'WIDTH 3.1 BILLION LIGHT-YEARS · THE SPREAD', '1 S = —', true], 'THE MAP: first the sizes');
-  assert.deepEqual(rows(0.023), ['TIME — · AGE 0 YEARS', view('3.4 BILLION', '436 MILLION'), 'WIDTH 3.4 BILLION LIGHT-YEARS · THE SPREAD', '1 S = —', true], 'then the age, from 0');
-  assert.deepEqual([rows(0.026)[0], rows(0.026)[3]], ['TIME 01:33 · AGE 1 YEAR', '1 S = 30 DAYS'], 'then the time, and what a second is worth there');
-  assert.equal(rows(0.33)[3], '1 S = 28 MILLION YEARS', 'and from dawn on');
+  for (const share of [0.98, 0.999]) assert.deepEqual(rows(share), ['TIME — · AGE — · NO SCALE', NONE, 'WIDTH —', '1 S = —', false], `NO SCALE at ${share}`);
+  // The next cycle opens with every measurement back, racing with the flight out: VIEW is what WIDTH says at each second of it.
+  const race = Array.from({ length: 16 }, (_, s) => rows(1 + s / 3600));
+  assert.deepEqual(race[0].slice(0, 3), ['TIME 00:00 · AGE 0 SECONDS', view('1', '0'), 'WIDTH 1 LIGHT-YEAR · THE SPREAD'], 'the turn: from nothing');
+  for (const row of race) assert.equal(/VIEW (.*?) LY/.exec(row[1])[1], /WIDTH (.*?) LIGHT/.exec(row[2])[1], `VIEW and WIDTH agree (${row[1]}; ${row[2]})`);
+  assert.equal(new Set(race.slice(0, 15).map((row) => row[2])).size, 15, `WIDTH says another figure every second of the flight (${race.map((row) => row[2]).join(' | ')})`);
+  assert.deepEqual([race[15][0], race[15][2]], ['TIME 00:15 · AGE 1 YEAR', 'WIDTH 2.0 BILLION LIGHT-YEARS · THE SPREAD'], 'and the flight over, the first year is out');
+  assert.equal(rows(0.33)[3], '1 S = 28 MILLION YEARS', 'what a second is worth, from dawn on');
   world.meters = [...strips, ...m({ scale: 1, 'galaxy-ly': 9e4 }).map((x) => ({ ...x, history: [] }))];
   assert.ok(!shown(at(0.25)).includes('data-cyclical-width'), 'inside a galaxy: no width line');
   world.meters = strips;

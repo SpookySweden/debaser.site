@@ -11,6 +11,7 @@
  */
 import type { Body } from './bodies';
 import { bodiesOf } from './layers';
+import { HELD } from './terrain/eye';
 import { placeOnOrbit, type Planet, type StarSystem } from './universe';
 
 /** What kind of turning a world has (`oddTurn`'s rows; `plain` is today's for 7 in 10). */
@@ -90,6 +91,8 @@ export function setTurning(systems: readonly StarSystem[], k: number, p: number,
   const body = turnBody(systems, k, p);
   if (body === undefined) return;
   if (!made.has(body)) made.set(body, { spin: body.spin, axis: body.axis, locked: body.locked });
+  // (An EYE world set turning is still one: terrain/eye.ts.)
+  if (body.locked === true) HELD.add(body);
   body.spin = spin;
   body.axis = axis;
   body.locked = false;

@@ -213,7 +213,10 @@ const NO_RAW = new Float32Array(0);
 const GREEN = new Set<number>([BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
 const BARE = new Set<number>([BIOME.ROCK]);
 const BARE_COLD = new Set<number>([BIOME.SNOW, BIOME.ICE]);
-const noWater = (w: World, biome: number): boolean => BARE.has(biome) || (w.kind !== 'ice' && BARE_COLD.has(biome));
+/** EYE WORLDS (eye.ts): the scorched middle's ground, whose lakes are dry white pans; no river reaches its burnt rock or its pans. */
+const SCORCHED = new Set<number>([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.BASALT, BIOME.SALT]);
+const BURNT = new Set<number>([BIOME.BASALT, BIOME.SALT]);
+const noWater = (w: World, biome: number): boolean => (w.kind === 'eye' && BURNT.has(biome)) || BARE.has(biome) || (w.kind !== 'ice' && BARE_COLD.has(biome));
 /** The ground-tied dither (4 x 4 Bayer) by a sample's place on its level, 0 to 1: the biome edges' jitter. */
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
@@ -340,7 +343,9 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         // (A frozen stream on a face too steep to hold it lies under the snow: T7, it drew as white flecks on the rock.)
         const sunk = water > jitter && RO.lake <= 0.5 && FROZEN.has(t.biome[k]) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
         // (Round eight: no river or stream drawn on bare rock, nor on snow and ice but on an ice world; lakes stay.)
-        if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && noWater(w, t.biome[k]))) {
+        if (RO.lake > 0.5 && w.kind === 'eye' && SCORCHED.has(t.biome[k])) {
+          if (ground < RO.level) t.biome[k] = BIOME.SALT;
+        } else if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && noWater(w, t.biome[k]))) {
           t.biome[k] = FROZEN.has(t.biome[k]) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
           if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;
           t.slope[k * 3] = 0;

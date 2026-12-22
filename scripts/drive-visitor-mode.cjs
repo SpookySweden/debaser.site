@@ -38,12 +38,17 @@ const account = (createdAt) => ({ id: createdAt === OLD ? 'vm-old' : 'vm-new', n
  * Runs before every page. A newcomer's browser must hold nothing of the site's before its first page draws, so the only keys
  * written for one are test switches (`*.drive`), and "already seeded" is remembered in sessionStorage.
  */
-function seed({ who, been, tour }) {
+function seed({ who, been, tour, fifth }) {
   window.localStorage.setItem('debaser.mode.drive', '1');
   if (tour) window.localStorage.setItem('debaser.tour.drive', '1');
   if (window.sessionStorage.getItem('vm-seeded') !== null) return;
   window.sessionStorage.setItem('vm-seeded', '1');
   if (been) window.localStorage.setItem('debaser.tour.v2', 'done');
+  // A newcomer's browser on its fifth day: four days already counted, today makes five.
+  if (fifth) {
+    window.localStorage.setItem('debaser.site.mode-start.v1', 'visitor');
+    window.localStorage.setItem('debaser.site.visit-days.v1', JSON.stringify(['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']));
+  }
   if (who === null) return;
   const user = { id: who.id, email: `${who.id}@debaser.site`, displayName: who.name, createdAt: who.createdAt, salt: '', secretHash: '', hidden: true };
   window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: who.id, bannedIds: [] }));
@@ -51,12 +56,12 @@ function seed({ who, been, tour }) {
   window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [who.id]: profile } }));
 }
 
-async function open(browser, { who = null, been = false, tour = false, width = 1440, height = 900, noScripts = false, blocked = false } = {}) {
+async function open(browser, { who = null, been = false, tour = false, fifth = false, width = 1440, height = 900, noScripts = false, blocked = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height } });
   await context.route(/supabase\.(co|in)\/|api\.debaser\.site|\/\/debaser\.site|vercel\.app/, (route) => route.abort());
   // Only the script written into the page runs: what is on screen then is the first paint.
   if (noScripts) await context.route(/\/_next\/.*\.js(\?.*)?$/, (route) => route.abort());
-  await context.addInitScript(seed, { who, been, tour });
+  await context.addInitScript(seed, { who, been, tour, fifth });
   if (blocked) {
     await context.addInitScript(() => {
       Storage.prototype.getItem = Storage.prototype.setItem = () => {
@@ -309,6 +314,16 @@ async function theFoot(browser) {
   await page.mouse.move(700, 899);
   await sleep(1500);
   check((await seen(page)).opacity === 1, 'the bottom edge brings it up');
+  // The whole site fullscreen, as Luke's installed app has it: a newcomer's hidden dock must still rise.
+  await page.mouse.move(700, 200);
+  await sleep(1500);
+  const full = await page.evaluate(() => document.documentElement.requestFullscreen().then(() => true, () => false));
+  await sleep(800);
+  await page.mouse.move(700, (await page.evaluate(() => window.innerHeight)) - 1);
+  await sleep(1500);
+  check(full && (await seen(page)).opacity === 1, 'and with the whole site fullscreen too', JSON.stringify({ full, ...(await seen(page)) }));
+  await page.evaluate(() => document.exitFullscreen()).catch(() => undefined);
+  await sleep(800);
   await page.screenshot({ path: join(OUT, 'newcomer-foot-risen.png') });
   await page.locator('[data-dock-hide]').click();
   await page.mouse.move(700, 200);
@@ -345,6 +360,140 @@ async function theFoot(browser) {
   await context.close();
 }
 
+/** The one-time offer: the fifth day, or a newcomer's first post; either press or 20 seconds ends it for good. */
+async function theOffer(browser) {
+  console.log('The one-time offer');
+  const line = (page) => page.locator('[data-full-desktop-offer]');
+  const top = (page) => page.evaluate(() => Math.round(document.querySelector('[data-scroll-pane="page"]').getBoundingClientRect().top));
+
+  let { context, page } = await open(browser);
+  await go(page);
+  check((await line(page).count()) === 0, 'not on a first visit');
+  await context.close();
+
+  ({ context, page } = await open(browser, { fifth: true }));
+  await go(page);
+  await page.locator('[data-offer="yes"]').waitFor({ timeout: 30000 }).catch(() => undefined);
+  check((await line(page).count()) === 1 && (await line(page).innerText()).includes('READY FOR THE FULL DESKTOP?'), 'the fifth day: one line under the bar');
+  const held = await top(page);
+  await page.screenshot({ path: join(OUT, 'offer.png') });
+  await page.locator('[data-offer="not-now"]').click();
+  await sleep(500);
+  check((await line(page).count()) === 0 && (await top(page)) === held, 'NOT NOW takes it away, and the page never moved', String(await top(page)));
+  await page.reload();
+  await go(page);
+  await sleep(3000);
+  check((await line(page).count()) === 0 && isSimple(await screen(page)), 'and it never comes back');
+  await context.close();
+
+  ({ context, page } = await open(browser, { fifth: true }));
+  await go(page);
+  await page.locator('[data-offer="yes"]').click({ timeout: 30000 });
+  await sleep(1500);
+  check(isFull(await screen(page)) && (await line(page).count()) === 0, 'YES, SHOW ME EVERYTHING brings the full desktop');
+  await context.close();
+
+  ({ context, page } = await open(browser, { fifth: true }));
+  await go(page);
+  await page.locator('[data-offer="yes"]').waitFor({ timeout: 30000 }).catch(() => undefined);
+  await sleep(21000);
+  check((await line(page).count()) === 0, 'left alone, it ends by itself after 20 seconds');
+  await page.reload();
+  await go(page);
+  await sleep(3000);
+  check((await line(page).count()) === 0, 'for good');
+  await context.close();
+
+  // With the window filled, the head's first row is empty: the line must still sit under the tabs.
+  ({ context, page } = await open(browser, { fifth: true }));
+  await context.addInitScript(() => window.localStorage.setItem('debaser.shell.fill.v1', 'on'));
+  await go(page);
+  await page.locator('[data-offer="yes"]').waitFor({ timeout: 30000 }).catch(() => undefined);
+  const where = await page.evaluate(() => {
+    const tabs = document.querySelector('nav[aria-label="Modules"]').getBoundingClientRect();
+    const key = document.querySelector('[data-offer="yes"]')?.getBoundingClientRect();
+    const no = document.querySelector('[data-offer="not-now"]');
+    return { filled: document.documentElement.getAttribute('data-site-fill'), tabs: Math.round(tabs.bottom), line: key ? Math.round(key.top) : null, ink: no ? getComputedStyle(no).color : null, words: no ? getComputedStyle(no.parentElement).color : null };
+  });
+  check(where.filled !== null && where.line !== null && where.line >= where.tabs - 1, 'filled window: the line sits under the tabs, not on them', JSON.stringify(where));
+  check(where.ink !== null && where.ink === where.words, "NOT NOW is in the line's own ink", JSON.stringify(where));
+  await context.close();
+
+  ({ context, page } = await open(browser, { who: account(NEW) }));
+  await go(page);
+  check((await line(page).count()) === 0, "a new account is not asked before its first post");
+  await page.getByRole('button', { name: '+ NEW POST' }).first().click();
+  const words = page.getByPlaceholder('Write the post...');
+  await words.waitFor({ timeout: 30000 });
+  await page.getByLabel('TITLE:').fill('HELLO');
+  await words.fill('my first post');
+  await page.getByRole('button', { name: '[ FILE POST ]' }).click();
+  await page.locator('[data-offer="yes"]').waitFor({ timeout: 30000 }).catch(() => undefined);
+  check((await line(page).count()) === 1, 'its first post brings the offer', (await page.locator('text=/^(ERROR|OK):/').allInnerTexts()).join(' '));
+  await page.screenshot({ path: join(OUT, 'offer-after-first-post.png') });
+  await context.close();
+
+  ({ context, page } = await open(browser, { been: true }));
+  await context.addInitScript(() => window.localStorage.setItem('debaser.site.visit-days.v1', JSON.stringify(['a', 'b', 'c', 'd', 'e'])));
+  await go(page);
+  await sleep(3000);
+  check((await line(page).count()) === 0, 'a regular is never asked');
+  await context.close();
+}
+
+/** The way back for somebody not signed in: PREFERENCES needs an account, so the full dock carries [ SIMPLE DESKTOP ]. */
+async function theWayBack(browser) {
+  console.log('The way back, signed out');
+  const key = (page) => page.locator('[data-visitor-simple]');
+  const hides = (page) => page.evaluate(() => ({ hides: document.documentElement.hasAttribute('data-foot-hide'), opacity: Number(getComputedStyle(document.querySelector('[data-dock]')).opacity) }));
+  let { context, page } = await open(browser);
+  await go(page);
+  check((await key(page).count()) === 0, 'no SIMPLE DESKTOP on the simple dock');
+  await page.locator('[data-visitor-full]').click();
+  await sleep(1500);
+  await page.reload();
+  await go(page);
+  check(isFull(await screen(page)) && (await key(page).count()) === 1, 'FULL DESKTOP, a reload: SIMPLE DESKTOP at the end of the full dock');
+  await page.screenshot({ path: join(OUT, 'simple-desktop-key.png') });
+  await key(page).click();
+  await sleep(1500);
+  check(isSimple(await screen(page)), 'it brings the simple desktop back');
+  await page.reload();
+  await go(page);
+  check(isSimple(await screen(page)), 'and that survives a reload');
+
+  // With the dock hidden: risen at the bottom edge, the key is there and works.
+  await page.locator('[data-visitor-full]').click();
+  await sleep(1500);
+  await page.locator('[data-dock-hide]').click();
+  await page.mouse.move(700, 200);
+  await sleep(1800);
+  check((await hides(page)).opacity === 0, 'the full dock hidden');
+  await page.mouse.move(700, 899);
+  await sleep(1500);
+  await key(page).click();
+  await sleep(1500);
+  const now = await screen(page);
+  const dock = await hides(page);
+  check(now.mark === 'visitor' && dock.hides, 'risen, SIMPLE DESKTOP works, and their hiding stays as they chose', JSON.stringify({ mark: now.mark, ...dock }));
+  await page.mouse.move(700, 899);
+  await sleep(1500);
+  check((await hides(page)).opacity === 1 && (await page.locator('[data-visitor-full]').count()) === 1, 'the simple dock rises with FULL DESKTOP on it');
+  await context.close();
+
+  ({ context, page } = await open(browser, { been: true }));
+  await go(page);
+  check((await key(page).count()) === 0, 'a regular never sees it');
+  await context.close();
+
+  ({ context, page } = await open(browser, { who: account(NEW) }));
+  await go(page);
+  await page.locator('[data-visitor-full]').click();
+  await sleep(2000);
+  check((await key(page).count()) === 0, 'signed in there is none: PREFERENCES does it');
+  await context.close();
+}
+
 async function tourAndNarrow(browser) {
   console.log('The tour, and a narrow window');
   let { context, page } = await open(browser, { tour: true });
@@ -372,7 +521,7 @@ async function tourAndNarrow(browser) {
   try {
     if (CAPTURE) await capture(browser, CAPTURE);
     else {
-      for (const part of [newcomer, firstPaint, regulars, newAccount, roomAndTabs, theFoot, tourAndNarrow]) {
+      for (const part of [newcomer, firstPaint, regulars, newAccount, roomAndTabs, theFoot, theOffer, theWayBack, tourAndNarrow]) {
         try {
           await part(browser);
         } catch (error) {

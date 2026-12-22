@@ -138,7 +138,9 @@ const LENGTH = 60 * 60_000;
 const REAL = C.CYCLE_EPOCH + 24 * LENGTH + Math.round(0.3 * LENGTH);
 S.CYCLICAL_CLOCK.now = () => REAL;
 // (CROWD's dots are its own check's: check-cyclical-crowd-hookup.cjs. Here the galaxies are as they are without them.)
-const omegaValues = (changes = {}) => K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0, ...changes });
+// (COLOURS in MIX, the free colours both have: OMEGA comes in TRUE, seen through a layer (`seeing/`), which the plain engine
+// these pictures are held to has none of. The layers are held by check-omega-seeing.cjs.)
+const omegaValues = (changes = {}) => K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0, colours: 'mix', ...changes });
 
 // What the far stages switch off for STARFIELDPLUS's older pinned pictures, as Temp/check-starfieldplus.cjs holds them (that
 // check's own way, put back at once; the wrapper itself never touches them: 4).
@@ -186,8 +188,8 @@ function inGalaxy(env, values) {
   for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell' && key !== 'nebulae' && key !== 'colours') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
   // (NEBULAE is OMEGA's own, 60 where STARFIELDPLUS's is 0: OMEGA GRAND part 3, Luke 2026-12-11 "the nebulae needs to feel fuller" (def.ts).)
   ok(v.nebulae === 60 && sfp.nebulae === 0, "NEBULAE comes at OMEGA's own 60, STARFIELDPLUS's at 0");
-  // (COLOURS: OMEGA comes in its own MIX, Luke, 2026-12-11: "also yes make colours mix the default"; STARFIELDPLUS as it came.)
-  ok(v.colours === 'mix' && sfp.colours === 'rainbow', `OMEGA comes in MIX, STARFIELDPLUS in RAINBOW (${v.colours}, ${sfp.colours})`);
+  // (COLOURS: OMEGA comes in TRUE, seen as a camera would, Luke, 2026-12-22: "Yes, natural first (Recommended)"; STARFIELDPLUS as it came.)
+  ok(v.colours === 'true' && sfp.colours === 'rainbow', `OMEGA comes in TRUE, STARFIELDPLUS in RAINBOW (${v.colours}, ${sfp.colours})`);
   // Updated on purpose 2026-12-11 (OMEGA SETTINGS; Luke: DOT SIZE comes at 4 for someone with nothing saved): GRID 4, as it came was 3.
   ok(v.cell === 4 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they do (GRID 4)");
   ok(CYCLICAL_DEF.looks[0].id === 'cycle', 'the CYCLE look first');
@@ -761,6 +763,10 @@ const rolledOut = (state, values, env, most = 80) => {
   // (The galaxies round it, seen from just outside, are section 3's: left out of these pictures.)
   const { from } = O.AROUND;
   O.AROUND.from = 2;
+  // (NIGHT SKY: OMEGA tells its galaxy the universe's hour as it draws it, for how dark the sky is: the plain one is told the same.)
+  const { farSky } = require(path.join(OUT, 'starfieldplus/galaxy.js'));
+  let hour;
+  Object.defineProperty(farSky, 'hour', { configurable: true, enumerable: true, get: () => hour, set: (now) => { if (now !== undefined) hour = now; } });
   const through = play(
     (e) => engine.step(state, v, e),
     (px, e) => engine.render(state, v, px, palette, e),
@@ -783,6 +789,8 @@ const rolledOut = (state, values, env, most = 80) => {
     (e) => SFP.meters(plain, lv, e),
     () => plain,
   );
+  ok(hour > 0 && hour < 1, `the galaxy was told the hour (${hour})`);
+  Object.defineProperty(farSky, 'hour', { value: undefined, configurable: true, enumerable: true, writable: true });
   O.AROUND.from = from;
   ok(state.rung === 'galaxy', 'still inside after the script (ESC at a visit, not past the open sky)');
   assert.deepEqual(through, own, 'every picture, reading and hover answer through OMEGA is a plain STARFIELDPLUS\'s own');
@@ -1243,6 +1251,56 @@ const rolledOut = (state, values, env, most = 80) => {
       ok(Math.abs(day / (O.TIME_MOST * SB.HOUR_S) - 1) < 0.02, `asked 1 DAY/S, RUNNING is ${SB.paceWords(day)}: TIME's top step caps it, and the bar says so`);
       const half = running(SB.HOUR_S, 30);
       ok(Math.abs(half / (SB.HOUR_S / 2) - 1) < 0.02, `at half the frames a second RUNNING is ${SB.paceWords(half)}: measured, not copied from ASKED`);
+      // REAL TIME and 1 MINUTE/S: the orbits go at the pace, the spin with them; twinkle and the drift keep their own.
+      {
+        const galaxy = state.galaxy;
+        running(SB.HOUR_S, 60);
+        const span = () => ({ orbit: ST.simTime(galaxy), spin: galaxy.clock - galaxy.heldClock, own: galaxy.t + galaxy.heldT, frames: galaxy.clock });
+        const over = (pace) => {
+          cosmos.root.sandbox.clock = SB.setPace(SB.openSlow(SB.SHARED, real, 60), real, pace, 60);
+          const a = span();
+          for (let n = 0; n < 600; n += 1) {
+            real += 1000 / 60;
+            engine.step(state, v, env);
+          }
+          const b = span();
+          return { orbit: b.orbit - a.orbit, spin: b.spin - a.spin, own: b.own - a.own, frames: b.frames - a.frames };
+        };
+        const hourly = over(SB.HOUR_S);
+        const slow = over(SB.REAL_PACE);
+        const minute = over(SB.MINUTE_S);
+        ok(hourly.orbit > 1 && Math.abs(slow.orbit / (hourly.orbit / 3600) - 1) < 0.02, `at REAL TIME the orbits go a 3600th as far as at 1 HOUR/S (${slow.orbit.toExponential(3)} s of the sky's time in 10 s, against ${hourly.orbit.toFixed(2)})`);
+        ok(Math.abs(minute.orbit / (hourly.orbit / 60) - 1) < 0.02, 'at 1 MINUTE/S a 60th');
+        ok(Math.abs(slow.spin / (hourly.spin / 3600) - 1) < 0.02, `planets spin at the pace too (${slow.spin.toExponential(3)} against ${hourly.spin.toFixed(2)})`);
+        ok(Math.abs(slow.own / hourly.own - 1) < 0.02 && Math.abs(slow.frames / hourly.frames - 1) < 1e-9, 'twinkle, gas and the drift, fire and rain keep their own pace');
+        const real1 = running(SB.REAL_PACE, 60);
+        ok(SB.paceWords(real1) === 'REAL TIME', `RUNNING says ${SB.paceWords(real1)} (${real1.toFixed(3)} world s a second)`);
+        ok(Math.abs(reading('galaxy-rate').value - SB.REAL_PACE) < 1e-9, "and so does the readout's galaxy clock");
+        // Near a planet's ground (`ease` small) REAL TIME is still a second a second.
+        const eased = galaxy.ease;
+        galaxy.ease = 1 / 12;
+        ok(SB.easedShare(SB.REAL_PACE / SB.HOUR_S, galaxy.ease) / galaxy.ease === 12 / 3600 && Math.abs(reading('galaxy-rate').value - SB.REAL_PACE) < 1e-9, 'on the ground the galaxy clock still says a second a second');
+        galaxy.ease = eased;
+        cosmos.root.sandbox.clock = SB.togglePause(cosmos.root.sandbox.clock, real);
+        const stood = ST.simTime(galaxy);
+        for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
+        ok(ST.simTime(galaxy) === stood, 'paused at REAL TIME the orbits stand');
+        const at = ST.simTime(galaxy);
+        cosmos.root.sandbox.clock = SB.setPace(SB.openSlow(SB.SHARED, real, 60), real, SB.HOUR_S, 60);
+        engine.step(state, v, env);
+        ok(ST.simTime(galaxy) - at > 0 && ST.simTime(galaxy) - at < 0.05, `back at 1 HOUR/S they go on from where they are, no jump (${(ST.simTime(galaxy) - at).toFixed(4)} s in a frame)`);
+      }
+      // A scene keeps where the orbits are, not the drift's time, which runs far ahead of them after a slow pace.
+      {
+        const L = require(path.join(OUT, 'cyclical/scene-live.js'));
+        const g = state.galaxy;
+        const saved = L.galaxyOut(g, state.dot, null, null);
+        ok(g.simRate !== undefined && Math.abs(g.t - g.simT) > 1 && saved.t === ST.simTime(g), `a scene saved after REAL TIME keeps the orbits' time (${saved.t.toFixed(2)}, the drift at ${g.t.toFixed(2)})`);
+        const fresh = ST.newStars(w, h, { atlas: OA.OMEGA_ATLAS.of('home') });
+        fresh.simRate = 1 / 3600;
+        L.putBack(fresh, saved, []);
+        ok(ST.simTime(fresh) === saved.t, 'and puts them back there');
+      }
       const frame = reading('frame-ms');
       ok(frame !== undefined && frame.value > 0 && frame.quiet === true, `and FRAME, what a frame takes, for the bar (${frame?.value.toFixed(2)} ms)`);
       cosmos.root.sandbox.clock = keep;

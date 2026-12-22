@@ -34,6 +34,8 @@ const FACES: Partial<Record<WorldKind, readonly Face[]>> = {
   ice: [[[BIOME.SEA_ICE, 0.7], [BIOME.ICE, 0.3]]],
   volcanic: [[[BIOME.BASALT, 1]]],
   metal: [[[BIOME.METAL, 0.6], [BIOME.MIRROR, 0.4]]],
+  // (EYE WORLDS: the scorched middle is what its lit side shows most of.)
+  eye: [[[BIOME.DUNES, 1]]],
   airless: [[[BIOME.REGOLITH, 1]]],
 };
 /** The land a world with seas shows beside them when the hue rule colours it. */

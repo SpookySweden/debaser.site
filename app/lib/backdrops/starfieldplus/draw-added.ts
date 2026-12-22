@@ -1,5 +1,6 @@
 /* OMEGA's picture, 6: what was added to the sky (loose bodies, holes, the crowd's dots), and its sparks and flashes. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix, pixel } from '../engine';
+import { hotInk, looking } from '../seeing/looking';
 import { type Camera, NEAR_PLANE, type Vec, project } from './universe';
 import { MOST_SPARKS, PLANET, SUN } from './powers';
 import {
@@ -157,7 +158,7 @@ export function addBodies(f: DrawSystems) {
   // with that system's sun; the rest points of the galaxy. (Gear off: the galaxy's camera, which is the camera.)
   IN_FRAME.on = false;
   camera = rf === null ? gcam : realCamera;
-  const holeColour = chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08);
+  const holeColour = looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08);
   for (const b of sb.free) {
     b.sx = Number.NaN;
     if (drawn >= MOST_DRAWN) continue;

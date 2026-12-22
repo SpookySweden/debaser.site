@@ -9,6 +9,8 @@ import { stageSize } from './zoomfx';
 import { ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, WHOLE_FROM, armReach, farCell, farFade, haloWeight, signatureOf, sparkWeight, twinkleOf } from './stages';
 import { BEACONS, GLARE_CELLS, fallOf, glareFor, lightOfSun, ownCrossFor, ownCrossWeight, sunTiers } from './beacons';
 import { kelvinOf } from '../cyclical/variety';
+import { veilAt } from './nebulae';
+import { bloomInk, looking } from '../seeing/looking';
 import { MOST_SYSTEMS, NEAR_PLANE, placeOnOrbit, project } from './universe';
 import { RATIOS, SUN_ROLLS, gearOf } from './stretch';
 import { DWARF, GONE, WHOLE, sunRadiusOf } from './powers';
@@ -18,6 +20,7 @@ import {
   BLOOM_DOTS, CLUMP_X, CLUMP_Y, TWO_AT, at, came, cameFrom, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
 } from './draw-lists';
 import { drawWorlds } from './draw-worlds';
+import { farNow, ownSun } from './faraway';
 import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, simTime, sunOn, sunTop, wrap } from './state';
 import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
@@ -71,10 +74,13 @@ function rushRepeats(state: StarState, pixels: Uint32Array, count: number, far: 
   }
 }
 
+/** NIGHT SKY: how wide the glow of the sun you are at is, against how far off it is. */
+const SUN_ABOUT = 0.05;
+
 /** Every system in view. */
 export function drawSystems(f: DrawGas) {
   const {
-    state, values, pixels, w, h, realCamera, gcam, gearG, black, sunColour, planetColour, planetInk, white, size, readable, orbitsShown, glow,
+    state, values, pixels, palette, w, h, realCamera, gcam, gearG, black, sunColour, planetColour, planetInk, white, size, readable, orbitsShown, glow,
     twinkle, focal, rush, far, staged, wave, reach, least, gas, farSys, still, farGround, starless, clumpInk, streak, trail, count, most,
     moons, visiting, followedPlanet, terrainNow, airy, bracket, stageDt, stageWatching, halfDiagonal, gearRoom, gearFrameMoons, sb, quiet,
     blooming,
@@ -136,7 +142,19 @@ export function drawSystems(f: DrawGas) {
     // (SECTION 24: and a system drawn wider glows wider: its glow is the whole system's, as wide as its orbits are drawn now, its gear; 1 as it was with the true width off.)
     const bloomGear = sunIn(state) === 1 ? 1 : gearOfSystem(state, k, sunIn(state));
     const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6) * bloomGear, gearG);
-    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6) * bloomGear * glowBy, system.radius * glowBy, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
+    // FOUR WAYS OF SEEING: the dust in front of a sun hides it, in the layers dust stops.
+    const veil = k === visiting || looking() === null ? 1 : veilAt(where.sx, where.sy, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z));
+    // (NIGHT SKY: another sun's glow draws off with everything far, till it is a star with a small halo; the sun you are at keeps most of its own.)
+    // (Your own is kept close about it, a small share of how far off it is, so the sky past it is black.)
+    // (Which is your own goes by nearness, never by which is followed: a click on another star changes no glow.)
+    const own = farNow.along > 0 ? ownSun(k) : 0;
+    const about = Math.hypot(bx - camera.x, by - camera.y, bz - camera.z) * SUN_ABOUT;
+    const wide = Math.max(system.reach, 6) * bloomGear * glowBy;
+    const off = 1 / (1 + 11 * farNow.along);
+    const offBy = off + ((wide > about ? (about / wide) ** farNow.along : 1) - off) * own;
+    const discBy = off + (1 - off) * own;
+    const dimBy = 1 - (0.92 - 0.72 * own) * farNow.along;
+    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, wide * offBy, system.radius * glowBy * discBy, how === DWARF ? white : bloomInk(palette, sunColour(system.heat, (system.heat * 7.3) % 1, k)), veil * Math.min(1, glow * 1.8) * dimBy * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
     // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.
@@ -172,7 +190,7 @@ export function drawSystems(f: DrawGas) {
     // A sun that went nova is a small white dead one, with nothing left going round it.
     const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k);
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
-    const lit = (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * (1 - wave) * quiet[k]);
+    const lit = veil * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * (1 - wave) * quiet[k]);
     const fade = lit * Math.max(least, near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (gd - far * 0.5) / (far * 0.5))) : farFade(gd / reach));
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
     const loud = quiet === null ? 1 : 1 - (1 - wave) * quiet[k];

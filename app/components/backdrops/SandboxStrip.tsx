@@ -13,10 +13,12 @@ import {
   livePace,
   momentAt,
   openSlow,
+  ownPace,
   PACES,
   paceWords,
   REWIND_ACTION,
   REWIND_S,
+  rungsAt,
   sandboxAction,
   sandboxNow,
   scrubTo,
@@ -192,6 +194,16 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
 /** Changed: the store and nothing else (the sky hears it from the store). */
 const change = (next: Partial<Sandbox>) => setSandbox({ ...sandboxNow(), ...next });
 
+/** The slider's `pace` taken, where LIVE goes at `live`: a pace of its own, or LIVE's nearest multiple. */
+function take(pace: number, live: number, minutes: number): void {
+  const now = sandboxNow();
+  if (ownPace(pace, live)) change({ clock: setPace(now.clock, Date.now(), pace, minutes) });
+  else {
+    const off = (times: number) => Math.abs(Math.log10(times) - Math.log10(pace / live));
+    change({ clock: setSpeed(now.clock, Date.now(), SPEEDS.reduce<number>((best, each) => (off(each) < off(best) ? each : best), SPEEDS[0])) });
+  }
+}
+
 function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: Sandbox; real: number; minutes: number; shelf: boolean; onShelf: (open: boolean) => void; onLeave: () => void }) {
   const [key, setKey] = useState(false);
   const clock = sandbox.clock;
@@ -316,7 +328,7 @@ const BUDGET_MS = 8;
 
 /**
  * Card 1, THE SPEED SELECTOR (LIFE-LAYER.md §14.1, Luke's Q12: "the time you want to go at vs the simulation time the computer
- * is being able to do"), one slim run of the strip: ASKED, a slider in powers of ten of world time a real second from 1 HOUR/S
+ * is being able to do"), one slim run of the strip: ASKED, a slider in powers of ten of world time a real second from REAL TIME
  * through the rungs to LIVE (its tick, where the shared pace is now, moving as the acts change) and on to x1M of it; RUNNING,
  * the world time actually advanced a second (measured in the sky, amber when short of ASKED); FRAME, a frame's ms against the
  * budget; and how far from LIVE you are, before [ NOW ]. Words and plain lines only.
@@ -325,9 +337,9 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
   const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
   const clock = sandbox.clock;
   const sim = simNow(clock, real);
-  // LIVE's pace here; where there are no years (POINT B's stillness, and until THE MAP), the long aeon's (so the multiples above it still mean something).
+  // LIVE's pace here; where there are no years (POINT B's stillness), the long aeon's (so the multiples above it still mean something).
   const live = livePace(sim, minutes) || (YEARS_PER_CYCLE * YEAR_S) / (cycleMs(minutes) / 1000);
-  const rungs = [...PACES.filter((each) => each.pace < live * 0.999).map((each) => each.pace), ...SPEEDS.map((each) => live * each)];
+  const rungs = rungsAt(live);
   const lo = Math.log10(PACES[0].pace);
   const hi = Math.log10(live * SPEEDS[SPEEDS.length - 1]);
   const paused = clock.own && clock.paused;
@@ -343,16 +355,10 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
   const short = !paused && running < asked * SHORT;
   const frame = of('frame-ms');
 
-  /** The slider moved to `v` (a power of ten): the nearest rung if close, LIVE's multiples above LIVE, else that pace. */
+  /** The slider moved to `v` (a power of ten): the nearest rung if close, then that pace, or above LIVE its nearest multiple. */
   const choose = (v: number) => {
-    let pace = 10 ** v;
     const near = rungs.reduce((best, each) => (Math.abs(Math.log10(each) - v) < Math.abs(Math.log10(best) - v) ? each : best), rungs[0]);
-    if (Math.abs(Math.log10(near) - v) < SNAP) pace = near;
-    const now = sandboxNow();
-    if (pace >= live * 0.999) {
-      const times = SPEEDS.reduce<number>((best, each) => (Math.abs(Math.log10(each) - Math.log10(pace / live)) < Math.abs(Math.log10(best) - Math.log10(pace / live)) ? each : best), SPEEDS[0]);
-      change({ clock: setSpeed(now.clock, Date.now(), times) });
-    } else change({ clock: setPace(now.clock, Date.now(), pace, minutes) });
+    take(Math.abs(Math.log10(near) - v) < SNAP ? near : 10 ** v, live, minutes);
   };
   /** The arrow keys go rung to rung. */
   const step = (by: number) => {
@@ -382,9 +388,9 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
           aria-valuetext={word}
           data-sandbox-pace=""
           data-live-at={Math.log10(live)}
-          data-explain="HOW FAST YOUR OWN COPY OF TIME RUNS: FROM AN HOUR A SECOND, THROUGH DAYS AND YEARS, TO LIVE (THE TICK, WHERE EVERYONE ELSE IS) AND UP TO A MILLION TIMES LIVE. THE ARROW KEYS GO RUNG TO RUNG"
+          data-explain="HOW FAST YOUR OWN COPY OF TIME RUNS: FROM REAL TIME, THROUGH MINUTES, HOURS, DAYS AND YEARS, TO LIVE (THE TICK, WHERE EVERYONE ELSE IS) AND UP TO A MILLION TIMES LIVE. THE ARROW KEYS GO RUNG TO RUNG"
         />
-        <span className="sandbox-live-tick" style={{ left: share(Math.log10(live)) }} data-sandbox-live-tick="" />
+        <span className="sandbox-live-tick" style={{ left: share(Math.max(lo, Math.log10(live))) }} data-sandbox-live-tick="" />
       </span>
       <span className="sandbox-word sandbox-asked text-ink-bar" data-sandbox-speed="">
         {word}
