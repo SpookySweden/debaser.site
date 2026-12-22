@@ -3,8 +3,8 @@
  * COSMOLOGY.md; Luke, 2026-12-12: the first giants form by DIRECT collapse with no star phase, "fully formed giants almost
  * immediately"). Pure: nothing drawn.
  *
- * Held here, over 40 cycles of two universes and three PRIMORDIAL HOLES settings:
- *   1. every carried hole is complete (`born`) between 15 and 50 million years, before any sun can light (`IGNITE.from`);
+ * Held here, over 40 cycles of two universes and three OLD VAULTS settings:
+ *   1. every carried hole is complete (`born`) between 17.8 and 100 million years, before any sun can light (`IGNITE.from`);
  *   2. its well locks 3 to 5 million years before that, never under 10 million years;
  *   3. its heavy seed is 10,000 to 1,000,000 suns;
  *   4. the suns it is said to hold: none before its lock, never falling after, its seed at `born`, the rails' own figure from
@@ -44,7 +44,7 @@ for (const u of [0, 3]) {
         if (hole.inherited) {
           // 1.
           const years = K.yearsAt(born);
-          hold(years >= 15 * MY - 1e4 && years <= 50 * MY + 1, `1. a carried hole complete at ${(years / MY).toFixed(2)} million years (15 to 50): cycle ${n}, hole ${id}`);
+          hold(years >= 17.8 * MY && years <= 100 * MY + 1, `1. a carried hole complete at ${(years / MY).toFixed(2)} million years (17.8 to 100): cycle ${n}, hole ${id}`);
           hold(years < IGNITE_YEARS + 1, `1. a carried hole complete at ${(years / MY).toFixed(2)} million years, after the first sun can light (${(IGNITE_YEARS / MY).toFixed(1)})`);
           // 5. (the same draw: where it falls from, as before C6)
           hold(Math.abs((hole.fall - 0.22) / 0.06 - (born - 0.2126) / 0.0374) < 1e-9, `5. a carried hole's fall is not its old born from the same draw: born ${born}, fall ${hole.fall}`);
@@ -89,7 +89,7 @@ for (const u of [0, 3]) {
       for (let s = 0; s < 20; s += 1) {
         const born = K.heartBornOf(s * 7919 + n, n);
         const years = K.yearsAt(born);
-        hold(years >= 15 * MY - 1e4 && years <= 50 * MY + 1, `6. a galaxy's own heart complete at ${(years / MY).toFixed(2)} million years (15 to 50)`);
+        hold(years >= 17.8 * MY && years <= 100 * MY + 1, `6. a galaxy's own heart complete at ${(years / MY).toFixed(2)} million years (17.8 to 100)`);
       }
     }
   }
