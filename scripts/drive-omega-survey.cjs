@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+/**
+ * CYCLICAL OMEGA's SURVEY in a real browser: S shows the whole universe fitted to the screen (its edge dotted top and bottom),
+ * S or ESC goes back to the same place, the corner says so, rolling out past the furthest zoom gets there. SANDBOX's strip
+ * has the key too (not driven here). `Temp/check-omega-survey.cjs` holds what it does; this holds that the page does it.
+ *
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-survey.cjs
+ *
+ * Read off the screen, everything but the sky see-through. Nothing reaches the live database.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright-core');
+const { findChrome } = require('./browser.cjs');
+const { readPng } = require('./png-read.cjs');
+
+const at = process.argv.indexOf('--base');
+const BASE = at >= 0 ? process.argv[at + 1] : null;
+if (BASE === null) {
+  console.error('drive-omega-survey: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-survey.cjs`');
+  process.exit(2);
+}
+setTimeout(() => {
+  console.error('drive-omega-survey: stopped at its 6-minute limit');
+  process.exit(3);
+}, 6 * 60_000).unref();
+
+const OUT = path.join(__dirname, '..', 'Temp', 'shots');
+fs.mkdirSync(OUT, { recursive: true });
+const CELL = 4;
+const [WIDE, TALL] = [1920, 1080];
+// The next cycle, 50% of the way through: the web formed and spread wide.
+const EPOCH = Date.UTC(2026, 11, 5);
+const HOUR = 3_600_000;
+const clockBy = EPOCH + (Math.floor((Date.now() - EPOCH) / HOUR) + 1.5) * HOUR - Date.now();
+const shiftClock = (by) => {
+  const real = Date.now.bind(Date);
+  Date.now = () => real() + by;
+};
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+let bad = 0;
+const say = (right, text) => {
+  if (!right) bad += 1;
+  console.log(`  ${right ? 'ok  ' : 'BAD '} ${text}`);
+};
+
+async function cells(page, name) {
+  const file = path.join(OUT, `survey-${name}.png`);
+  await page.evaluate(() => document.documentElement.setAttribute('data-only-sky', ''));
+  await page.screenshot({ path: file });
+  await page.evaluate(() => document.documentElement.removeAttribute('data-only-sky'));
+  const shot = readPng(file);
+  if (shot.error) throw new Error(shot.error);
+  const w = Math.floor(shot.width / CELL);
+  const h = Math.floor(shot.height / CELL);
+  const out = new Uint32Array(w * h);
+  for (let y = 0; y < h; y += 1)
+    for (let x = 0; x < w; x += 1) {
+      const k = ((y * CELL + 1) * shot.width + x * CELL + 1) * shot.channels;
+      out[y * w + x] = (shot.pixels[k] << 16) | (shot.pixels[k + 1] << 8) | shot.pixels[k + 2];
+    }
+  return { w, h, out };
+}
+
+/** Where the universe's dotted edge lies: rows whose every other cell is one same colour. */
+function edges(a) {
+  const rows = [];
+  for (let y = 0; y < a.h; y += 1) {
+    const ink = a.out[y * a.w];
+    let same = 0;
+    for (let x = 0; x < a.w; x += 2) if (a.out[y * a.w + x] === ink) same += 1;
+    const light = Math.max(ink >> 16, (ink >> 8) & 255, ink & 255);
+    if (light > 80 && same > a.w * 0.49) rows.push(y);
+  }
+  return rows;
+}
+/** How much of what is lit in either is the same cell for cell, 0 to 1. */
+function alike(a, b) {
+  let same = 0;
+  let seen = 0;
+  for (let i = 0; i < a.out.length; i += 1) {
+    if (a.out[i] === b.out[i] && Math.max(a.out[i] >> 16, (a.out[i] >> 8) & 255, a.out[i] & 255) < 60) continue;
+    seen += 1;
+    if (a.out[i] === b.out[i]) same += 1;
+  }
+  return seen === 0 ? 0 : same / seen;
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run', '--hide-scrollbars'] });
+  const context = await browser.newContext({ viewport: { width: WIDE, height: TALL } });
+  await context.addInitScript(() => {
+    localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+    localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high', pointer: 'ignore', cell: 4 }));
+  });
+  await context.addInitScript(shiftClock, clockBy);
+  await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+  const page = await context.newPage();
+  const errors = [];
+  page.on('worker', (worker) => worker.evaluate(shiftClock, clockBy).catch(() => {}));
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
+  await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-site-hidden', 'on');
+    for (let el = document.querySelector('.backdrop-canvas'); el !== null; el = el.parentElement) el.setAttribute('data-peek-keep', '');
+    const style = document.createElement('style');
+    style.textContent = 'html[data-only-sky] body *:not([data-peek-keep]) { opacity: 0 !important; transition: none !important; animation: none !important; }';
+    document.head.appendChild(style);
+  });
+  const mid = { x: WIDE / 2, y: TALL / 2 };
+  await page.mouse.move(mid.x, mid.y);
+  await sleep(5000);
+
+  // Zoomed in on the web, somewhere off the middle.
+  await page.mouse.move(1250, 420);
+  for (let k = 0; k < 8; k += 1) {
+    await page.mouse.wheel(0, -120);
+    await sleep(120);
+  }
+  // (The pointer away, so that nothing is followed or named under it.)
+  await page.mouse.move(700, 800);
+  await sleep(1800);
+  const there = await cells(page, '1-there');
+  const drift = await cells(page, '1b-there');
+  const own = alike(there, drift);
+  say(edges(there).length === 0, 'zoomed in: no edge on the screen');
+
+  await page.keyboard.press('s');
+  await sleep(2600);
+  const chart = await cells(page, '2-survey');
+  const rows = edges(chart);
+  const strip = (chart.h - Math.round(chart.w / 2)) / 2;
+  say(rows.length === 2 && Math.abs(rows[0] - strip) <= 2 && Math.abs(chart.h - 1 - rows[1] - strip) <= 2, `S: the whole of it, its edge at rows ${rows.join(' and ')} of ${chart.h}`);
+  await page.waitForSelector('[data-cyclical-survey]', { timeout: 3000 }).catch(() => {});
+  say((await page.locator('[data-cyclical-survey]').count()) === 1, 'the corner says so, and how to get back');
+  await page.screenshot({ path: path.join(OUT, 'survey-2-whole-page.png') });
+  await sleep(4000);
+  const later = await cells(page, '2b-survey');
+  const still = alike(chart, later);
+  say(still > 0.7, `it holds still (${(still * 100).toFixed(0)}% cell for cell four seconds on)`);
+
+  await page.keyboard.press('s');
+  await sleep(2600);
+  const back = await cells(page, '3-back');
+  const same = alike(there, back);
+  say(edges(back).length === 0 && same > Math.min(0.6, own * 0.75), `S again: the same place (${(same * 100).toFixed(0)}% cell for cell; two pictures a moment apart ${(own * 100).toFixed(0)}%)`);
+  await sleep(800);
+  say((await page.locator('[data-cyclical-survey]').count()) === 0, 'and the corner no longer says it');
+
+  await page.keyboard.press('s');
+  await sleep(2600);
+  await page.keyboard.press('Escape');
+  await sleep(2600);
+  say(edges(await cells(page, '4-esc')).length === 0, 'ESC goes back too');
+
+  for (let k = 0; k < 24; k += 1) {
+    await page.mouse.wheel(0, 120);
+    await sleep(120);
+  }
+  await sleep(1500);
+  say(edges(await cells(page, '5-rolled')).length === 2, 'rolling all the way out gets there');
+  await page.mouse.wheel(0, -120);
+  await sleep(1500);
+  say(edges(await cells(page, '6-in')).length === 0, 'a roll in leaves it');
+  say(errors.length === 0, `no page errors${errors.length > 0 ? `: ${errors[0]}` : ''}`);
+  await browser.close();
+  console.log(bad === 0 ? '\ndrive-omega-survey: ok' : `\ndrive-omega-survey: ${bad} BAD`);
+  process.exit(bad === 0 ? 0 : 1);
+})().catch((error) => {
+  console.error(`drive-omega-survey: FAILED: ${error && error.stack ? error.stack : error}`);
+  process.exit(1);
+});
