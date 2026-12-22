@@ -5,6 +5,7 @@ import { quietSuns } from './body';
 import { TERRAIN } from './terrain';
 import { gasOnly, knotOf, reachRatio, systemLeast, waveOf } from './portrait';
 import { trueInk } from './true-colour';
+import { SEEING, looking, sunInk, worldInk } from '../seeing/looking';
 import { coreOf } from './skydial';
 import { STAGES, STAGE_FAR } from './stages';
 import { wildAt } from './mix';
@@ -43,7 +44,9 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   // MIX (Luke, 2026-12-11: "also yes make colours mix the default", OMEGA's): the suns and planets (and a sun's own light: its
   // glow, its flashes, the dust it lights) as SKY has them; everything else (the galaxy's band and grains, nebulae, far stars,
   // moments, sparks, the hole's light) as RAINBOW.
-  const picked = values.colours as string;
+  // FOUR WAYS OF SEEING: a layer has its own inks, whatever COLOURS says.
+  const layer = looking();
+  const picked = layer === null ? (values.colours as string) : 'sky';
   const chosen = picked === 'mix' ? 'rainbow' : picked;
   const bodies = picked === 'mix' ? 'sky' : picked;
   const set = chosen === 'rainbow' || chosen === 'sky' ? null : (SETS[chosen] ?? SETS.white).map((name) => dye(palette, name));
@@ -53,14 +56,14 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   // MIX's RAINBOW SYSTEMS (`./mix.ts`): one system in 50 keeps rainbow suns and planets. A sun or planet is asked with its
   // system's number `k`; without one it is SKY's.
   const skyFor = (k: number | undefined) => bodies === 'sky' && !(picked === 'mix' && k !== undefined && k >= 0 && k < state.systems.length && wildAt(state, state.systems[k]));
-  const sunColour = (heat: number, tone: number, k?: number) => (skyFor(k) ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
-  const planetColour = (tone: number, k?: number) => (skyFor(k) ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
+  const sunColour = (heat: number, tone: number, k?: number) => (layer !== null ? sunInk(layer, palette, heat * cool) : skyFor(k) ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
+  const planetColour = (tone: number, k?: number) => (layer !== null && layer !== 'natural' ? worldInk(layer, palette, tone) : skyFor(k) ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
   // TRUE COLOUR (`./true-colour.ts`): a planet whose land TERRAIN draws close up is its land's hue from afar too.
   const landed = chosen !== 'white' && (state.features.terrain || TERRAIN.on);
   const planetInk = (k: number, p: number): number => {
     const planet = state.systems[k].planets[p];
     const own = planetColour(planet.tone, k);
-    if (!landed || planet.radius > 0.36) return own;
+    if (!landed || planet.radius > 0.36 || SEEING.layer === 'gases' || SEEING.layer === 'heat') return own;
     const heat = state.systems[k].heat;
     return trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k));
   };
@@ -76,7 +79,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   }
   STRETCH_HUNG.planet = null;
   const orbitsShown = num(values, 'orbits') / 100;
-  const glow = (num(values, 'glow') / 100) * (1 + GLOW_SWELL * state.swell);
+  const glow = (num(values, 'glow') / 100) * (1 + GLOW_SWELL * state.swell) * (layer === 'gases' ? 0.25 : 1);
   const twinkle = num(values, 'twinkle') / 100;
   const warp = warpOf(state.hyper);
   const focal = camera.focal;

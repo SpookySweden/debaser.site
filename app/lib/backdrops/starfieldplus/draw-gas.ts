@@ -1,20 +1,22 @@
 /* OMEGA's picture, 4: the great clouds, the near wisps, the novas in them, the heart's veils, an unlit galaxy's gas. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
-import { pixel } from '../engine';
+import { mix, pixel } from '../engine';
 import { BLOOM, bloomStart } from './bloom';
 import { ARRIVE_AT, GRAND_PLANE, bendPoint, grand, grandRadius, skyX, skyY, skyZ, spot as bent } from './grand';
 import type { Portrait } from './portrait';
-import { cloudLightAt, cloudsAt, drawClouds, drawWisps, wispInk } from './nebulae';
+import { cloudLightAt, cloudsAt, drawClouds, drawWisps, noGas, wispInk } from './nebulae';
 import { WISPS, type Wisps, makeWisps, nearGas, stepWisps } from './wisps';
 import { UNLIT, type UnlitGas, gulfOf as unlitGulf, heatOf, newUnlitGas, ringOf, rippleOf as wellRipple, speedAt, stepUnlit } from './unlitgas';
 import { HEARTGAS } from './heartgas';
 import { newDeadSuns, withShells } from './deadshells';
 import { type Hush as VeilHush, drawVeils, newVeils, stepVeils } from './heartveil';
-import { GASLIGHT, type Shell, newNovas, shellsOf, startNova, stepNovas } from './gaslight';
+import { GASLIGHT, type Nova, type Shell, newNovas, shellsOf, startNova, stepNovas } from './gaslight';
 import { newWake, stepWake } from './gasflow';
 import { cloudsFactor, shedOf, wispPlaces } from './skydial';
 import { farCell } from './stages';
+import { SEEING, looking } from '../seeing/looking';
 import { type Camera, MOST_SYSTEMS, NEAR_PLANE, type Projected, project } from './universe';
 import { DWARF, GONE } from './powers';
+import { awayBy, farNow } from './faraway';
 import { BLOOM_DOTS, farCells } from './draw-lists';
 import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
@@ -190,6 +192,9 @@ function wispsFor(portrait: Portrait, seed: number, sky: StarState): Wisps {
  * with its sky, so one blown in another sky is never started in this one).
  */
 const novasHeld = { portrait: null as Portrait | null, sky: null as StarState | null, novas: newNovas(), at: 0, flow: { wake: newWake(), moving: false }, blown: [] as { x: number; y: number; z: number; k: number; sky: StarState }[] };
+/** Which sun each nova was, and the layer (FOUR WAYS OF SEEING) their colours were made in: another layer, and they are made again. */
+const novaOf = new WeakMap<Nova, number>();
+let novasIn: string = 'off';
 /** The shells the wisps are handed each picture (kept, so none is made a picture). */
 const wispShells: Shell[] = [];
 /** (Read by `Temp/check-omega-gaslight-real.cjs`.) */
@@ -199,6 +204,19 @@ export function novaInGas(state: StarState, k: number): void {
   const s = state.systems[k];
   novasHeld.blown.push({ x: s.x + state.sb.off[k * 3], y: s.y + state.sb.off[k * 3 + 1], z: s.z + state.sb.off[k * 3 + 2], k, sky: state });
 }
+
+/** A picture kept for a moment (one buffer, used again). */
+let kept = new Uint32Array(0);
+const copyOf = (pixels: Uint32Array): Uint32Array => {
+  if (kept.length !== pixels.length) kept = new Uint32Array(pixels.length);
+  kept.set(pixels);
+  return kept;
+};
+/** NIGHT SKY (`./faraway.ts`): the camera as far from a hole as the hole is drawn, for what is drawn round it. */
+const awayFrom = (hole: { x: number; y: number; z: number }, camera: Camera): Camera => {
+  const by = awayBy(farNow.along, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
+  return by === 1 ? camera : { ...camera, x: hole.x + (camera.x - hole.x) * by, y: hole.y + (camera.y - hole.y) * by, z: hole.z + (camera.z - hole.z) * by };
+};
 
 /** The galaxy's gas, over its grains and under its systems. */
 export function drawGas(f: OpenSystems) {
@@ -210,6 +228,7 @@ export function drawGas(f: OpenSystems) {
   // LIVING SKY part 2: which it has, and how thick, come from the place (`cloudsAt`: the gas its galaxy has left), not a knob.
   // LIVING SKY part 9: the SKY dial says how many of them, and what the governor has shed (the flow, then a third of their samples).
   const shed = shedOf(state.gov.level);
+  noGas();
   // ROUND EIGHT's ground step (skydial.ts GROUND_GOVERN): whether the terrain's camera was in the wide band this picture.
   const groundNear = false;
   const groundMs = -1;
@@ -226,11 +245,22 @@ export function drawGas(f: OpenSystems) {
     stepWake(novasHeld.flow.wake, camera.x, camera.y, camera.z, gasDt, !still);
     novasHeld.flow.moving = !still;
     novasHeld.at = state.t + state.heldT;
-    for (const b of novasHeld.blown) if (b.sky === state) startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
+    for (const b of novasHeld.blown) if (b.sky === state) {
+      startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
+      const born = [...novasHeld.novas.list, ...novasHeld.novas.waiting].find((nova) => nova.x === b.x && nova.y === b.y && nova.z === b.z);
+      if (born !== undefined) novaOf.set(born, b.k);
+    }
+    if (novasIn !== SEEING.layer) {
+      novasIn = SEEING.layer;
+      for (const nova of [...novasHeld.novas.list, ...novasHeld.novas.waiting]) {
+        const k = novaOf.get(nova);
+        if (k !== undefined) nova.colour = sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1);
+      }
+    }
     novasHeld.blown.length = 0;
     // LIVING SKY: and the shells round the suns that have died of the galaxy's age (`./deadshells.ts`).
     const gassed = state.features.omega === true && !starless ? withShells(deadSuns, shown, { systems: state.systems, count: MOST_SYSTEMS, drawOf: ageDraw, dwarfs: AGE_DWARFS, age: state.age, radius: portrait.radius, seed: portrait.field?.seed ?? 0 }) : shown;
-    drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples });
+    drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: looking() === null ? chosen : SEEING.layer, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples });
     // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
     // great clouds, under the systems. Where the field's gas is, plus half a great cloud's light; none from outside the galaxy.
     if (portrait.field !== undefined) {
@@ -264,7 +294,11 @@ export function drawGas(f: OpenSystems) {
   // C8 part 2: the gas falling toward an unlit galaxy's heart (`unlitgas.ts`), over the far stars and under the bodies.
   if (starless && !rush && !unlitOff.on) {
     const unlitHole = state.holes.find((hole) => hole.giant === true);
-    if (unlitHole !== undefined) drawUnlitGas(state, pixels, w, h, camera, unlitHole, heartShare, state.t + state.heldT, still);
+    // (NIGHT SKY: it draws away with its hole, and is out by half way in: its lines are cells wide however far off, and closed up into a blot.)
+    const left = Math.max(0, 1 - 2 * farNow.along);
+    const under = left > 0 && left < 1 ? copyOf(pixels) : null;
+    if (unlitHole !== undefined && left > 0) drawUnlitGas(state, pixels, w, h, awayFrom(unlitHole, camera), unlitHole, heartShare, state.t + state.heldT, still);
+    if (under !== null) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] !== under[i]) pixels[i] = mix(under[i] === 0 ? farGround : under[i], pixels[i], left);
   }
   const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;
   if (blooming) bloomStart(w, h);

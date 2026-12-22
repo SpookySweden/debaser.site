@@ -5,6 +5,7 @@ import { ODD_SYSTEMS } from '../starfieldplus/bodies'; // SKY
 import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
 import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
+import { seeThrough } from '../seeing/looking';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
@@ -1109,10 +1110,12 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     crowdDots(crowd, galaxy, gv);
   }
   farSky.list = skyShown(state);
+  farSky.hour = shareNow(state.cosmos, values);
   try {
     starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
   } finally {
     farSky.list = null;
+    farSky.hour = undefined;
   }
   drawAround(state, values, pixels, palette, env);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
@@ -2096,7 +2099,13 @@ export const omegaEngine: Engine<OmegaState> = {
   init: (env, values) => ({ cosmos: cyclicalEngine.init(env, values), galaxy: null, rung: 'cosmos', fade: 0, dot: -1, seed: -1, odd: false, under: null }),
   step: stepOmega,
   render: (state, values, pixels, palette, env) => {
-    renderOmega(state, values, pixels, palette, env);
+    // FOUR WAYS OF SEEING: the layer this picture is seen through (none unless the values name one), and none again after it, so that no other background is.
+    seeThrough(values);
+    try {
+      renderOmega(state, values, pixels, palette, env);
+    } finally {
+      seeThrough(null);
+    }
     frameDone(state);
   },
   action: actOmega,
