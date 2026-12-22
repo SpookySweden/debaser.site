@@ -289,15 +289,21 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     /** The world let settle out of sight, and one picture of it; OMEGA's own words are of that picture's moment. */
     const settle = () => {
+      if (stills) env.solids = readSolids(cell, env.w, env.h, stage);
       for (let n = 0; n < engine.stillSteps && state !== null; n += 1) engine.step(state, values, env);
       paint();
-      if (!stills || state === null) return;
+      if (stills) told();
+    };
+    /** The page told of a still picture as it is drawn: its readings, and its moment for the words. (Not by a stage's copy: the page has its own.) */
+    const told = () => {
+      if (state === null || stage) return;
       report();
       setBackdropMeters(engine.meters?.(state, values, env) ?? []);
       setPictureAt(Date.now());
     };
     /** One still picture for all that is asked before the next one is drawn (a flick of the wheel is many rolls). */
     let asked = 0;
+    const repeats = new Map<string, string>();
     const settleSoon = () => {
       if (asked === 0) asked = requestAnimationFrame(() => {
         asked = 0;
@@ -345,9 +351,14 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (state === null) return;
       const was = still && action === 'survey' && context !== null ? pictureOf(element) : null;
       engine.action?.(state, action, values, env);
-      // (The home and SANDBOX's clock are told on a timer: nobody asked for a new picture.)
-      if (stills && action !== 'survey' && !/^(home-pick|sandbox) /.test(action)) settleSoon();
-      else if (still) paint();
+      // (The home and SANDBOX's clock are told again on a timer: a new picture only when they say something new.)
+      const again = /^(home-pick|sandbox) /.test(action) && repeats.get(action.split(' ')[0]) === action;
+      if (stills) repeats.set(action.split(' ')[0], action);
+      if (stills && action !== 'survey' && !again) settleSoon();
+      else if (still) {
+        paint();
+        if (stills && action === 'survey') told();
+      }
       if (was !== null) fadeOut(was, element);
     };
     const stopActions = onBackdropAction(engine.id, act);
@@ -421,12 +432,16 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         engine.step(state, values, env);
         settleSoon();
       };
+      const cancelStill = () => {
+        release();
+        if (env.pointer !== null) env.pointer.down = false;
+      };
       if (stills) {
         window.addEventListener('wheel', wheelOver, { passive: true });
         window.addEventListener('keydown', keyDown);
         document.addEventListener('pointerdown', pressStill);
         window.addEventListener('pointerup', releaseStill);
-        window.addEventListener('pointercancel', release);
+        window.addEventListener('pointercancel', cancelStill);
       }
       settle();
       // A changed knob, or a new window size, makes a new still frame - a moment after the last change, so a slider being dragged
@@ -460,11 +475,12 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         window.removeEventListener('keydown', keyDown);
         document.removeEventListener('pointerdown', pressStill);
         window.removeEventListener('pointerup', releaseStill);
-        window.removeEventListener('pointercancel', release);
+        window.removeEventListener('pointercancel', cancelStill);
         document.removeEventListener('selectstart', noSelect);
         stopActions();
         if (!stills) return;
         cancelAnimationFrame(asked);
+        if (stage) return;
         setPictureAt(null);
         setBackdropMeters([]);
         setBackdropCard(null);

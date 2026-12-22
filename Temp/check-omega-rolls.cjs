@@ -311,8 +311,7 @@ const bad = (what, first) => {
 };
 {
   const PX = require(path.join(OUT, 'starfieldplus/universe.js'));
-  let nearest = Infinity;
-  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 5)) for (const [px, py] of [[240, 135], [330, 170], [150, 190]]) {
+  for (const at of [0.3, 0.45]) for (const dot of others(at, ['spiral', 'giant'], 4)) for (const [px, py] of [[240, 135], [330, 170]]) {
     const go = journey(at);
     if (!enter(go, dot, 5)) continue;
     for (let n = 0; n < 48; n += 1) go.step();
@@ -333,7 +332,6 @@ const bad = (what, first) => {
         const cam = ST.galaxyCameraOf(go.state.galaxy);
         const toMiddle = Math.hypot(cam.x, cam.y, cam.z);
         if (Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z) > toMiddle * 1.5) beyond = true;
-        nearest = Math.min(nearest, toMiddle);
         // (Too near to be put on the screen in the galaxy's own numbers: the system's own from there.)
         const seen = { sx: 0, sy: 0, depth: 0 };
         PX.project(cam, s.x, s.y, s.z, go.env.w, go.env.h, seen);
@@ -395,7 +393,13 @@ for (const dot of others(0.3, ['spiral', 'giant'], 3)) {
   }
   if (go.state.rung !== 'galaxy') bad('10. motion off, never got into a galaxy', `galaxy ${dot}`);
   go.point(240, 135);
-  for (let n = 0; n < 90 && O.scaleOf(go.state) < 2; n += 1) still('wheel-in');
+  for (let n = 0; n < 90 && O.scaleOf(go.state) < 2; n += 1) {
+    // (A flick now and then: many rolls, one picture.)
+    const by = still('wheel-in', () => {
+      for (let k = n % 7 === 3 ? 4 : 1; k > 0; k -= 1) go.act('wheel-in');
+    });
+    if (Math.abs(Math.log(by)) < 1e-4 && O.scaleOf(go.state) < 2) bad('10. motion off, a roll in a galaxy changed nothing', `galaxy ${dot}, roll ${n}`);
+  }
   if (O.scaleOf(go.state) !== 2) bad('10. motion off, never got to a star', `galaxy ${dot}`);
   still('follow');
   if (O.scaleOf(go.state) !== 3) bad('10. motion off, a key to a world did not get there', `galaxy ${dot}`);

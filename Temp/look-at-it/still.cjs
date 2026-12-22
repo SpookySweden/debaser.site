@@ -124,6 +124,12 @@ async function main() {
     say('rolled in', last);
     if (!/SYSTEM$/.test(last.title)) wrong.push(`never rolled in to a star: ${last.title}`);
     await alone('at a star');
+    // WHOLE (W): its chart, its own words, and back.
+    const whole = await ask('W, the whole universe', () => page.keyboard.press('w'), 5);
+    if (!/THE WHOLE UNIVERSE/.test(whole.words)) wrong.push('W: the words do not say so');
+    await sleep(400);
+    const back = await ask('W again, back', () => page.keyboard.press('w'), 5);
+    if (/THE WHOLE UNIVERSE/.test(back.words)) wrong.push('W again: the words still say the whole universe');
     for (let n = 1; n <= 140 && !/COSMOS$/.test(last.title); n += 1) {
       await roll(1)();
       await sleep(110);
