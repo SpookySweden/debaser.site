@@ -6,7 +6,7 @@ import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { galaxyLines, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
-import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
+import { backdropMeters, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
 import { backdropValues, backdropWindowState, subscribeToBackdropScenes, subscribeToBackdropWindow } from '../../lib/backdrops/store';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import Contained from '../Contained';
@@ -65,7 +65,8 @@ export default function CyclicalReadout() {
       return;
     }
     const tick = () => {
-      const at = Date.now();
+      // (Motion off: the moment of the still picture on the screen, and again as the next one is drawn.)
+      const at = pictureAt() ?? Date.now();
       const sim = simNow(sandboxNow().clock, at);
       setReal(at);
       setNow(sim);
@@ -77,7 +78,9 @@ export default function CyclicalReadout() {
     };
     tick();
     const timer = window.setInterval(tick, fast ? 200 : 1000);
+    const stopPicture = subscribeToPictureAt(tick);
     return () => {
+      stopPicture();
       window.clearInterval(timer);
       seen.current = null;
       setSaid(undefined);

@@ -23,7 +23,7 @@ import {
 import { HOME_STORE } from '../../lib/backdrops/cyclical/home-store';
 import { LAYOUT_VERSION } from '../../lib/backdrops/cyclical/layout';
 import { backToNow, CALM, momentAt, sandboxNow, scrubTo, setSandbox, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
-import { backdropMeters, fireBackdropAction, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
+import { backdropMeters, fireBackdropAction, pictureAt, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import { siteHidden, siteHiddenOnServer, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
@@ -105,7 +105,7 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
   // The moment shown, five times a second while inside HOME.
   useEffect(() => {
     if (!here) return;
-    const tick = () => setReal(Date.now());
+    const tick = () => setReal(pictureAt() ?? Date.now());
     tick();
     const timer = window.setInterval(tick, 200);
     return () => window.clearInterval(timer);

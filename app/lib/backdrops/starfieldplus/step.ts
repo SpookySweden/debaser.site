@@ -139,6 +139,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     // DRIFT: up to 30 units a second along the loop; a warp jump is ten times that at its height.
     const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper)) * (1 + DRIFT_SWELL * state.swell);
     state.velocity = speed;
+    if (env.still === true && state.features.omega) state.back = 0;
     state.along += (speed * real) / (LOOP * state.span);
     state.gaze += (num(values, 'spin') / 100) * 0.25 * real;
     placeCamera(state);

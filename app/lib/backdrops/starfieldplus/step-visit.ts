@@ -42,7 +42,10 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck);
   }
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
-  visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
+  // (Motion off, OMEGA: there is no trip, each still picture is of the place gone to.)
+  const there = env.still === true && state.features.omega;
+  visit.arrive = there ? 1 : Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
+  if (there) state.outer.slip = 0;
   // OMEGA's road, in a galaxy drawn from outside: no view turns by itself, and what is followed may be kept off the middle.
   const road = state.turn !== undefined && state.portrait !== null;
   // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion). In OMEGA (M1,
@@ -54,7 +57,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   camera.focal = Math.max(state.w, state.h) * 0.55;
   const spotNow = bareSpot(state.w, state.h, env.solids);
   const bare = state.aim;
-  if (Number.isNaN(bare.x) || visit.arrive < 1) [bare.x, bare.y, bare.r] = [spotNow.x, spotNow.y, spotNow.r];
+  if (Number.isNaN(bare.x) || visit.arrive < 1 || there) [bare.x, bare.y, bare.r] = [spotNow.x, spotNow.y, spotNow.r];
   else {
     bare.x += (spotNow.x - bare.x) * 0.06;
     bare.y += (spotNow.y - bare.y) * 0.06;

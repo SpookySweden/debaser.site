@@ -347,6 +347,19 @@ export function setActionActive(id: string, action: string, on: boolean): void {
   activeSlot.set(on ? [...held, key] : held.filter((each) => each !== key));
 }
 
+/* ------------------------------------------------------------------ the still picture's moment */
+
+const pictureSlot = createWindowSlot<number | null>(null);
+/**
+ * When the still picture on the screen was drawn (OMEGA with motion off), by the page's clock; null while the sky moves. The
+ * words that say the universe's moment say that one, so they never run on over a picture that doesn't change.
+ */
+export const pictureAt = pictureSlot.state;
+export const subscribeToPictureAt = pictureSlot.subscribe;
+export function setPictureAt(at: number | null): void {
+  if (pictureSlot.state() !== at) pictureSlot.set(at);
+}
+
 /* ------------------------------------------------------------------ meters */
 
 export type { Reading } from './engine';

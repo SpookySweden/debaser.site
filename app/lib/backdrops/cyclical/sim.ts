@@ -2566,7 +2566,8 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
     if (root.sandbox.on) for (const point of env.trail ?? []) stir(root, v, point.x, point.y, real);
     stir(root, v, p.x, p.y, real);
   }
-  easeCam(root);
+  if (env.still === true) [root.cam, root.lag] = [{ ...root.camTo }, 0]; // (Motion off: no gliding there.)
+  else easeCam(root);
   if (root.pokes.length > 0 || root.heated) heatUp(root, real);
 }
 
