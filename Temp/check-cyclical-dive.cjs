@@ -2027,7 +2027,7 @@ const rolledOut = (state, values, env, most = 80) => {
   const sunMoved = Math.hypot(sun.x - sunFrom.x, sun.y - sunFrom.y, sun.z - sunFrom.z);
   engine.render(state, v, px, palette, env);
   engine.render(state, v, px, palette, env);
-  ok(pf.alive && Math.hypot(pf.sx - galaxy.aim.x, pf.sy - galaxy.aim.y) < 2, `F1: 600 steps on, ${pid} is still drawn where the visit looks (${pf.sx?.toFixed(1)}, ${pf.sy?.toFixed(1)}; the sun moved ${sunMoved.toFixed(3)})`);
+  ok(pf.alive && Math.hypot(pf.sx - galaxy.aim.x, pf.sy - galaxy.aim.y) < 2, `F1: 600 steps on, ${pid} is still drawn where the visit looks (${pf.sx?.toFixed(1)}, ${pf.sy?.toFixed(1)}, looking at ${galaxy.aim.x.toFixed(1)}, ${galaxy.aim.y.toFixed(1)}, ${JSON.stringify({ ...galaxy.visit, from: 0, trail: 0 })}; the sun moved ${sunMoved.toFixed(3)})`);
   // F1: the visited planet merged into its sun (put at the sun's edge, moving with it): the visit goes on at the sun, flown to.
   pf.x = sun.x + (sun.r + pf.r) * 0.8;
   pf.y = sun.y;
@@ -2433,7 +2433,7 @@ const rolledOut = (state, values, env, most = 80) => {
   engine.render(lost, v, px1, palette, env);
   ok(lost.rung === 'galaxy' && lost.dot === -1 && lost.phase.place.stage === 'unlit', 'a galaxy whose dot is not in this cycle keeps the stage it was saved in');
 
-  // An edited system: the camera stays on its sun, until a touch.
+  // An edited system: visited on off its rails (BODY EDITOR B6, feedback A), and loaded so.
   const ed = into(dot);
   ST.goTo(ed.galaxy, k, O.galaxyValues(ed, v));
   for (let n = 0; n < 900 && (n < 400 || ed.galaxy.visit.arrive < 1); n += 1) engine.step(ed, v, env);
@@ -2447,23 +2447,34 @@ const rolledOut = (state, values, env, most = 80) => {
   // (A sun made a dwarf takes the system off its rails; BODY EDITOR B2 keeps a MASS edit on them, and scenes keep rail edits
   // only with B10.)
   engine.action(ed, EW.editAction(`s${k}`, 'type', 'dwarf'), v, env);
-  // (BODY EDITOR B6: stood back with FOLLOW. The close view an edit takes is held in the system's own ruler, and a loaded scene is
-  // not put back into one (`sceneIn`): docs/lanes/body-editor-b6/NOTES.md.)
-  engine.action(ed, EW.EDIT_FOLLOW, v, env);
   run(ed, 60);
+  ok(ed.edit.taken && ed.galaxy.visit?.system === k && ed.edit.hold == null, 'an edited system is visited on off its rails');
   const edPart = saved(ed);
   const cam = (state) => [state.galaxy.camera.x, state.galaxy.camera.y, state.galaxy.camera.z, state.galaxy.camera.yaw, state.galaxy.camera.pitch];
-  const near = (p, q) => p.every((n, i) => Math.abs(n - q[i]) < 1e-6);
+  const off = (state) => Math.hypot(...[0, 1, 2].map((i) => cam(state)[i] - cam(ed)[i])) / Math.hypot(cam(ed)[0] - ed.galaxy.systems[k].x, cam(ed)[1] - ed.galaxy.systems[k].y, cam(ed)[2] - ed.galaxy.systems[k].z);
   const ed2 = fresh();
   load(ed2, edPart);
-  ok(ed2.galaxy.sb.how[k] === PW.GONE && near(cam(ed2), cam(ed)), 'an edited system loads off its rails, seen from where it was');
   run(ed, 30);
   run(ed2, 30);
-  ok(near(cam(ed2), cam(ed)), 'the camera stays with it, as its card kept it');
-  const again = saved(ed2);
-  ok(JSON.stringify(again.sky.galaxy.hold) === JSON.stringify(edPart.sky.galaxy.hold), 'saved again: the same view');
-  engine.action(ed2, 'turn-left', v, env);
-  ok(ed2.held === null && ed2.galaxy.back > 0, 'a touch lets the camera go: it glides back');
+  ok(ed2.galaxy.sb.how[k] === PW.GONE && ed2.galaxy.sb.loose?.has(k) === true, 'an edited system loads off its rails, drawn as itself');
+  ok(viewOf(ed2) === viewOf(ed) && off(ed2) < 1e-3, `at the same visit, seen from where it was (${off(ed2).toExponential(1)} of the way off)`);
+  const edSys = JSON.stringify(ed.galaxy.systems[k].planets.map((p) => p.loose));
+  ok(edSys.length > 40 && JSON.stringify(ed2.galaxy.systems[k].planets.map((p) => p.loose)) === edSys, 'every world of it where it was, bit for bit');
+
+  // One seen by a held camera (its sun made a hole: nothing to visit): held as its card held it, until a touch.
+  engine.action(ed, EW.editAction(`s${k}`, 'type', 'hole'), v, env);
+  engine.action(ed, EW.EDIT_FOLLOW, v, env);
+  run(ed, 60);
+  ok(ed.galaxy.visit === null && ed.edit.hold?.id === `s${k}`, 'its sun made a hole, the camera is held on that');
+  const holePart = saved(ed);
+  const near = (p, q) => p.every((n, i) => Math.abs(n - q[i]) < 1e-6);
+  const ed3 = fresh();
+  load(ed3, holePart);
+  ok(ed3.galaxy.sb.how[k] === PW.GONE && near(cam(ed3), cam(ed)), 'loaded: seen from where it was');
+  const again = saved(ed3);
+  ok(JSON.stringify(again.sky.galaxy.hold) === JSON.stringify(holePart.sky.galaxy.hold), 'saved again: the same view');
+  engine.action(ed3, 'turn-left', v, env);
+  ok(ed3.held === null && ed3.galaxy.back > 0, 'a touch lets the camera go: it glides back');
 
   // The web alone; HOME; junk.
   const web = fresh();

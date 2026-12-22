@@ -251,7 +251,9 @@ async function main() {
       await shot('b6-sun-mass-6');
       console.log(`      at 6 SUNS: ${sky2.n} lit cells, blue against red ${sky2.blue.toFixed(2)}`);
       await asMade('mass');
-      await until(async () => (await marks()) === 0, '[ AS MADE ] on MASS puts SIZE and SURFACE back with it');
+      // (To a hundredth: let loose it goes on swallowing what falls in, so it may weigh a grain more by the time it is read.)
+      const home = async () => (await Promise.all(['mass', 'radius', 'kelvin'].map(async (key) => Math.abs(num(await rowText(key)) - was[key]) <= 0.01 * was[key]))).every(Boolean);
+      await until(home, `[ AS MADE ] on MASS puts SIZE and SURFACE back with it (${JSON.stringify(was)})`);
       console.log(`  ok  MASS dragged on a sun: ${was.mass} -> ${now.mass} SUNS, SIZE ${was.radius} -> ${now.radius}, ${was.kelvin} -> ${now.kelvin} K; [ AS MADE ] puts all three back`);
     };
 

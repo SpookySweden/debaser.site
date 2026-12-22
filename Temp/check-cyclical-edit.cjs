@@ -1786,6 +1786,22 @@ const sameNumbers = (a, b, what) => {
     EL.resetLive(live, sky);
   }
 
+  // a2. A world sent off for good: followed out past its system's reach, drawn as itself in the middle all the way.
+  {
+    goThere(k, p);
+    const before = drawnAs(k, p);
+    const live = openOn(k, `s${k}p${p}`);
+    EL.editLive(live, sky, 'speed', rowOn(live, 'speed') * 2.5);
+    assert.ok(live.taken, '14a2. two and a half times its speed: off its rails');
+    for (let n = 0; n < 9; n += 1) {
+      step(100, () => EL.holdCamera(live, sky));
+      picture();
+      inMiddle(`flung off, ${(n + 1) * 100} steps out`, k, p, before);
+    }
+    assert.ok(LO.farthest(sky.sb, k, 0) > sky.systems[k].reach * 1.5, '14a2. well past where its system ended');
+    EL.resetLive(live, sky);
+  }
+
   // b. RESET: every number to the last bit, and still at the world. And a saved scene, loaded, draws it as itself.
   {
     const id = `s${k}p${p}`;
@@ -1909,12 +1925,29 @@ const sameNumbers = (a, b, what) => {
     EL.resetLive(sun, sky);
 
     goThere(k, p);
-    EL.editLive(live, sky, 'mass', rowOn(live, 'mass') * 2.6);
+    const before14 = rowOn(live, 'mass');
+    EL.editLive(live, sky, 'mass', before14 * 2.6);
     EL.editLive(live, sky, 'moons', rowOn(live, 'moons') + 2);
     step(5, () => EL.holdCamera(live, sky));
     const [mass, moons] = [rowOn(live, 'mass'), rowOn(live, 'moons')];
     const saved = JSON.parse(JSON.stringify({ galaxy: SL.galaxyOut(sky, -1, null, null), bodies: SL.bodiesOut(sky.sb).bodies }));
     EL.resetLive(live, sky);
+    {
+      // (On a sky made afresh, whose system nobody has read before: its made numbers are the universe's, not the loaded bodies'.)
+      const fresh = ST.newStars(env.w, env.h, { systems: JSON.parse(JSON.stringify(sky.systems)), holes: sky.holesBorn, span: sky.span, features: sky.features, atlas: null });
+      SL.putBack(fresh, saved.galaxy, saved.bodies);
+      ST.stepStars(fresh, v, env);
+      const f = fresh.sb.free.find((one) => one.part?.k === k && one.part.p === p && one.part.m < 0);
+      Object.assign(f, { sx: 60, sy: 40, sr: 3 });
+      const card = EL.openEdit(fresh, 60, 40, null);
+      const read = EL.cardLive(card, fresh).card.rows.find((r) => r.key === 'mass');
+      close(read.value, mass, 1e-9, '14g. on a sky made afresh: its MASS as saved');
+      assert.ok(read.changed, '14g. and marked: not what it was made');
+      assert.equal(card.es.book.made.find((b) => b.id === id).orbit.a, sky.systems[k].planets[p].a, '14g. the made orbit is the universe\'s, not the one it is on now');
+      EL.editLive(card, fresh, 'mass', E.AS_MADE);
+      card.version += 1;
+      close(EL.cardLive(card, fresh).card.rows.find((r) => r.key === 'mass').value, before14, 1e-9, '14g. AS MADE: the universe\'s');
+    }
     SL.putBack(sky, saved.galaxy, saved.bodies);
     step(1);
     picture();
@@ -1962,11 +1995,14 @@ const sameNumbers = (a, b, what) => {
     }
     assert.equal(seen.size, 10, `14f. every kind of ground met (${[...seen].join(', ')})`);
     // An edit that makes another ground says so: air taken off, a sun gone hot, a world moved out.
-    const s0 = E.makeEditState(U.makeUniverse(), B.makeBodies(U.makeUniverse()), 7, 0);
-    const mild = s0.bodies.find((b) => b.role === 'planet' && b.type === 'rock' && b.air > 0) ?? s0.bodies.find((b) => b.role === 'planet' && b.type === 'metal');
+    const airy = (one) => one.bodies.find((b) => b.role === 'planet' && b.type === 'rock' && b.air > 0);
+    let j = 0;
+    while (airy(E.makeEditState(systems, all, j, 0)) === undefined) j += 1;
+    const s0 = E.makeEditState(U.makeUniverse(), B.makeBodies(U.makeUniverse()), j, 0);
+    const mild = airy(s0);
     const airless = E.applyEdit(s0, mild.id, 'air', 0);
-    if (mild.type === 'rock') assert.match(E.cardOf(E.applyEdit(s0, mild.id, 'type', 'ice'), mild.id).line, / · MADE OF ICE · /, '14f. ICE pressed on a world whose ground is not: the ground, and what it is made of');
-    if (mild.type === 'rock') assert.ok(E.cardOf(airless, mild.id).line.startsWith('AIRLESS WORLD'), '14f. its air taken: AIRLESS');
+    assert.match(E.cardOf(E.applyEdit(s0, mild.id, 'type', 'ice'), mild.id).line, / · MADE OF ICE · /, '14f. ICE pressed on a world whose ground is not: the ground, and what it is made of');
+    assert.ok(E.cardOf(airless, mild.id).line.startsWith('AIRLESS WORLD'), '14f. its air taken: AIRLESS');
     console.log(`14f. the card names the ground of all ${worlds} worlds of ${systems.length} systems, ten kinds`);
   }
 }

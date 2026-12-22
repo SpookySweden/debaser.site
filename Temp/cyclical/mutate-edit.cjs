@@ -129,6 +129,7 @@ const PLANTS = [
   { file: 'live', name: 'A: RESET flies off from the world', from: '  dropLoose(galaxy, live.k, true);\n', to: '  dropLoose(galaxy, live.k, true);\n  galaxy.visit = null;\n' },
   { file: 'scene', name: 'A: a saved scene forgets which body is which', from: '...(f.part === undefined ? {} : {', to: '...(f.part !== undefined ? {} : {' },
   { file: 'systems', name: 'A: a world gone far out is not drawn', from: 'farthest(sb, k, system.reach) / system.reach', to: '1' },
+  { file: 'systems', name: 'A: a world gone far out drifts off the middle', from: '(system.reach * out * sunTrue * focal))', to: '(system.reach * sunTrue * focal))' },
   { file: 'live', name: 'REVIEW: a rewind leaves the open card dead', from: 'function refresh(live: EditLive, galaxy: StarState): void {\n  backOnRails(live, galaxy);\n', to: 'function refresh(live: EditLive, galaxy: StarState): void {\n' },
   { file: 'loose', name: 'REVIEW: a rewind leaves the TYPE and AIR set off the rails', from: '  was.looks();\n', to: '' },
   { file: 'live', name: 'REVIEW: a card shut takes the camera back when opened', from: '    live.hold = live.visit = live.seen = null;\n    if', to: '    if' },

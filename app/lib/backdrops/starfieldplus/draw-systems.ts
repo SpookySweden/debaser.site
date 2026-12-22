@@ -160,19 +160,19 @@ export function drawSystems(f: DrawGas) {
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
     // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.
+    // (BODY EDITOR B6: off its rails a world may be farther out than the system reached (`loose.ts`): drawn, and at its full width, out to there, so the camera with it does not lose it.)
+    const out = farthest(sb, k, system.reach) / system.reach;
     const sunTrue = sunIn(state);
     let gearHere = sunTrue;
     if (sunTrue !== 1) {
       // (By the sun's true DISTANCE, not its depth, so it does not change as the camera turns, and a system behind the camera has its own.)
       const away = Math.max(1e-6, Math.hypot(bx - camera.x, by - camera.y, bz - camera.z));
-      gearHere = gearOf(Math.log((away * arrivalHalf(system, sunTrue, state.drawnSize, gearRoom)) / (system.reach * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);
+      gearHere = gearOf(Math.log((away * arrivalHalf(out === 1 ? system : { ...system, reach: system.reach * out }, sunTrue, state.drawnSize, gearRoom)) / (system.reach * out * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);
       state.gear[k] = gearHere;
     }
     // (Which look it gets goes by its DRAWN size: its true width on the screen as wide as its gear lets the orbits be.)
     const drawnReach = reachOnScreen * (gearHere / sunTrue);
     // Behind the camera and not reaching round it, or too far: not drawn.
-    // (BODY EDITOR B6: off its rails a world may be farther out than the system reached: `loose.ts`.)
-    const out = farthest(sb, k, system.reach) / system.reach;
     if (depth < -system.reach * out * sunIn(state) || gd > farSys) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;

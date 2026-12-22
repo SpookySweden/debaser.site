@@ -1,57 +1,59 @@
-# BODY EDITOR B6: notes and report (cloud lane, 2026-12-22)
+# BODY EDITOR B6: notes and report (cloud lane, sessions 1 and 2, 2026-12-22)
 
-Both steps are built. `claude/body-editor-b6`, from `main` at 040d468.
+Both steps, the FEEDBACK's must-fix, A, B, C and the KINDS are built. `claude/sandbox-faults` was on `main` before A was begun.
 
 ## What a person sees
-- **A sun's MASS up:** it swells and burns hotter, live while dragged; SIZE, DENSITY, SURFACE and CLASS say FOLLOWS MASS. HOLD on
-  SIZE changes the mass alone. If the change lets the system loose, the camera stays on the sun, close enough to see it.
-- **A world's MASS up:** it swells, DENSITY held. A gas world at 26,636 EARTHS (0.08 suns) becomes a small red star with one flash;
-  under it again it goes dark. Rock, ice, metal and ANOMALY only get heavier, till they are dense enough to fall in.
-- **The held row** is dim, reads [ HELD ], its keys are off; a line under the rows says which two move together.
-- GRAVITY and ESCAPE on every body but a black hole.
+- **A world's MASS up:** it swells where it stands, DENSITY held. However far it is taken it keeps its ground, air, clouds, rings and the
+  moons it can hold (the rest fall in); the corner still says PLANET, and RESET leaves you at the same world. Before: a smooth ball,
+  the word GALAXY, and RESET flew off to its sun.
+- **A sun's MASS up:** it swells and burns hotter, live while dragged; SIZE, DENSITY, SURFACE and CLASS say FOLLOWS MASS. It stays in the middle,
+  its system round it, the corner says SYSTEM. A world it swallows while you are at it: you are flown to the sun.
+- **AS MADE** gives back the made numbers from any order of steps, in a press or two. What only followed a row comes home with it.
+- **The card's line says what the ground is:** OCEAN, TEMPERATE, DESERT, ICE, VOLCANIC, METAL, AIRLESS or EYE WORLD.
+- **One count of moons** on the card and on the label under the pointer.
+- The held row is dim, reads [ HELD ], its keys are off; a line under the rows says which two move together. GRAVITY and ESCAPE on every
+  body but a black hole. A gas world at 26,636 EARTHS (0.08 suns) becomes a small red star with one flash; under it, dark again.
 
-## Choices, where the brief left room or two lines rubbed
-- **A sun nobody has touched shows no HELD row.** By the universe's rule its density must change with its mass, so DENSITY
-  can't truthfully be held. Set SIZE or SURFACE, or press a HOLD, and from then on exactly one is held. Every other body: always one.
-- The rule covers the suns the universe makes (0.6 to 3.2); under and over, a sun keeps its density (the cube root).
-- **Top of DENSITY: 1,000 G/CM3.** The densest white dwarf the card can make of a made sun is 36.5. A collapse is undone by dragging MASS
-  back down, by AS MADE, by RESET or by TYPE.
-- Units go by what a body was made as: a lit world still reads in EARTHS, a dark sun in SUNS, so a drag means one thing on
-  both sides of a line. The page also keeps a slider's ends still while it is dragged.
-- A world's MASS row now ends at 332,946 EARTHS (one Sun) and SIZE at 60, but never past where the third number can follow.
-- TYPE has STAR for a world and GAS for a sun. A world made a HOLE by hand keeps its real mass: it used to jump to several SUNS, so it
-  now pulls far less. A white dwarf by hand still sheds 40% of its star's mass, and gives it back, as before.
-- An ice world stays ICE when its sun is edited (rock or ice was decided again from the sun's warmth at every reading).
+## Pictures (this folder)
+`A-world-before.png` / `A-world-after.png`, `B-sun-before.png` / `B-sun-after.png`, `C-moons-before.png` / `C-moons-after.png`: the same universe, `main` against this
+branch, after ten presses of [ + ] on MASS (C: before any). From session 1: `1-sun-as-made.png`, `2-sun-mass-x3.png`, `3-gas-just-before.png`, `4-star-just-after.png`.
+
+## How A and B work (`app/lib/backdrops/starfieldplus/loose.ts`)
+An edit no rail fits still sets the system loose under real gravity. Each loose body now carries which body it is (`Free.part`), and after every step
+the system's own numbers are written from them, so the code that draws, lights and visits a system on its rails goes on doing so. It holds while the sun burns: a sun
+made a hole, gone dark or fallen into something leaves its worlds as plain balls, as before, with the camera held on what you edited.
+
+## The FEEDBACK, answered
+- **Must-fix.** The fault was wider than the one route: whenever the held row was itself off its made number, two rows pushed each other away for ever, on suns, worlds and
+  moons alike. Now what is home stays home. 70,000 random routes and the named ones (HOLD, SURFACE) all end as made, to the last bit.
+- **1.** A gas world lit by its SIZE no longer says FOLLOWS MASS. **2.** Rock, ice and metal made a STAR by hand are themselves again when their MASS changes, never a gas giant.
+- **3.** SIZE dragged while MASS is held changes DENSITY, so it is read as DENSITY changed: TYPE by hand gives way then too.
+- **4.** Over the top of DENSITY and back in one drag: meant. A hole has no DENSITY row. The card now says LESS MASS, OR [ AS MADE ] ON TYPE, BRINGS IT BACK.
+- **The drive's red (0.601 became 1.26, not 1.20):** the mass itself moved. The number typed was right; twice as heavy, that sun swallowed a world and loose grains before it was
+  read. The step types x1.2 and reads to a hundredth.
+- **KINDS, where the two rules differed:** the ground goes by the light that reaches a world, its air and a roll of its own; the card went by cold alone. Of 1,125 worlds 196 said ICE over
+  sea, green land, sand or bare rock, and 28 said ROCKY over ice. The card now asks the ground's own rule. No ground changed. Those worlds' MASS reads differently,
+  since it goes by what they are made of. A moon has no ground to land on and is ICE by cold, as before.
+  ICE or ROCK pressed by hand changes the stuff and not the ground: the line then reads, say, OCEAN WORLD · MADE OF ICE.
+
+## Choices
+- **A sun nobody has touched shows no HELD row.** By the universe's rule its density must change with its mass. Set SIZE or SURFACE, or press a HOLD, and exactly one is held.
+- **Top of DENSITY: 1,000 G/CM3.** The densest white dwarf the card can make of a made sun is 36.5.
+- **The camera stands still while a world is edited** (it backed off by as much as the world grew, so it looked the same). It eases back when the world is over twice as big as a visit shows it, in when under a third.
+- A rocky world grown past 4.5 EARTHS keeps its ground: it was drawn as a banded gas giant.
+- What the pointer is on covers what is behind it (OMEGA only): a sun behind a world's face was named, and its card opened, through it.
+- Units go by what a body was made as. An ice world stays ICE when its sun is edited.
+- The drive now always flies to one universe (`--cycle 426`): "the next hour's" put it in a galaxy with no lit sun.
 
 ## Consequences to know
-- SIZE with DENSITY held changes the mass by the cube: SIZE x2 is MASS x8, and moons fall in. HOLD MASS for a change of looks only.
-- A sun x1.3 loosens 6 of 319 one-sun systems, x1.5 66, x2 304, x3 all: worlds keep their place and speed, so they fall in. As before B6.
-- A gas world is drawn nine times as wide as the star it lights as (worlds and suns are drawn on two scales).
-- Moons of a world that lights are held by 0.08 suns and may leave.
-
-## Faults found outside these files (not touched)
-1. `starfieldplus/whereabouts.ts` `freeInFrame`: a loose SUN's own drift is drawn about 11,000 times too far, its worlds' 52 times, so in
-   the picture it slides away from them. The camera now follows the sun as drawn; [ FOLLOW ] shows the whole system as before.
-2. `dive.ts` `sceneIn`: a loaded scene of a loosened system is not put back in that system's ruler, so a close view is not kept.
-3. For `claude/sandbox-faults`: `resetLive` on a lone added body leaves its HOLD pressed (clear `live.es.book`'s sets there).
-   What a sun swallowed stays through RESET until that lane lands.
+- SIZE with DENSITY held changes the mass by the cube. HOLD MASS for a change of looks only.
+- A sun at x2 loosens 304 of 319 one-sun systems, and worlds then fall in. As before.
+- A loose sun goes on swallowing what falls in, so its MASS can creep up after AS MADE; it is then marked, truthfully.
+- [ + ] pressed many times very fast can lose a press or two: each press adds a tenth to the last number the sky sent back.
 
 ## Files outside the brief's list
-`Temp/cyclical/mutate-edit.cjs` (the plants, now side by side). In `Temp/check-cyclical-dive.cjs` and `Temp/check-cyclical-moon-weight.cjs`,
-steps that read a SIZE edit as a look, or a sun's old size, first say which row is held; the camera's place is read as drawn; two steps press FOLLOW first.
+`starfieldplus/`: `loose.ts` (new), `edits.ts`, `step.ts`, `draw-added.ts`, `draw-systems.ts`, `draw-worlds.ts`, `draw-moons.ts`, `framing.ts`, `whereabouts.ts`, `powers.ts`, `universe.ts`, `turns.ts`, `layers.ts`, `hands-picks.ts`, `step-ground.ts`; one line
+each in `draw-open`, `draw-behind`, `draw-gas`, `draw-dust`, `flights`, `step-fly`. `cyclical/`: `dive.ts`, `road.ts`, `scenes.ts`, `scene-live.ts`. `Temp/check-cyclical-dive.cjs` section 13 restated.
 
 ## Time this
-A sun's MASS dragged up and down with its system in sight, DOT SIZE 4. Not judged here.
-
-## Proof
-- `check-cyclical-edit.cjs`, new section 13 (a to g): held. 78 planted faults, all red (`Temp/cyclical/mutate-edit.cjs`).
-- GitHub's computers: 123 of the 128 checks this change can affect, typecheck, lint, tokens, build: all passed.
-- The other five, run here: `check-cyclical-dive.cjs` with speed left out (551 held), true-colour and omega-rolls passed;
-  `check-build-trace.cjs` could not be judged (it wants a fresh build); `check-floating-player.cjs` fails, and fails the same on `main`'s files.
-- `same-sky.cjs` against 040d468: 23 of 24 scenes cell for cell, STARFIELDPLUS's among them; only `edit` differs, by the card's new words
-  in the first picture. (That ran before the last change, ice staying ice, which only the card reads.)
-- `drive-cyclical-edit.cjs`: OK here and on GitHub's Windows, at its default moment (0.4). At `--at 0.52` it stops part way: how lit the
-  sun's place is varies with the sky it lands on. B5's own drive also stopped at some hours, for want of a world.
-- `ui-ux-auditor`: one must-fix and four should-fix, all fixed. Fresh-eyes review: two must-fix, fixed; three should-fix, two fixed, one handed to
-  `claude/sandbox-faults` (above). Neither was run again on the fixes.
-- **Not proved:** speed; how it looks to Luke; anything on the live site.
+A sun's MASS dragged up and down with its system in sight, DOT SIZE 4. And a world's, at the world. Not judged here.
