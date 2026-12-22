@@ -81,7 +81,7 @@ const ok = (cond, what) => {
   ok(JSON.stringify(words) === JSON.stringify(['1 HOUR/S', '1 DAY/S', '1 WEEK/S', '1 YEAR/S', '10 YEARS/S', '100 YEARS/S', '1,000 YEARS/S', '1 MYR/S']), `the rungs below LIVE: ${words.join(', ')}`);
   ok(B.PACES.every((rung, n) => n === 0 || rung.pace > B.PACES[n - 1].pace) && B.PACES.every((rung) => B.paceWords(rung.pace) === rung.word), 'in order, each saying its own words');
   ok(B.paceWords(2.5 * B.DAY_S) === '2.5 DAYS/S' && B.paceWords(40 * YEAR_S) === '40 YEARS/S', 'and the paces between say theirs');
-  const early = B.livePace(momentOf(0.01), MINUTES);
+  const early = B.livePace(momentOf(0.03), MINUTES);
   const dawn = B.livePace(momentOf(0.5), MINUTES);
   ok(early > 0 && dawn > early * 1000, `LIVE's pace moves with the acts (${B.paceWords(early)} early, ${B.paceWords(dawn)} after dawn)`);
   ok(B.livePace(momentOf(0.9), MINUTES) === 0, "and through POINT B's stillness it is still");
@@ -104,7 +104,9 @@ const ok = (cond, what) => {
     const aged = yearsOf(last) - yearsOf(B.simNow(clock, real));
     // Where the moment's step can hold the minute's world time, the age moved by it to a part in 1e6.
     const holds = ran / K.rateAt(f) * LENGTH > 1e3 * last * Number.EPSILON;
-    ok(back === 0 && (!holds || Math.abs(aged / ran - 1) < 1e-6), `at ${B.paceWords(pace)} from ${f}: never back, ${holds ? `aged ${aged.toPrecision(7)} years for ${ran.toPrecision(7)} run` : 'the minute below the moment\'s step (the fine part carries it)'}`);
+    // (Or to the moment's own step at each end, where that is the coarser.)
+    const grain = (2 * last * Number.EPSILON) / ((ran / K.rateAt(f)) * LENGTH);
+    ok(back === 0 && (!holds || Math.abs(aged / ran - 1) < Math.max(1e-6, grain)), `at ${B.paceWords(pace)} from ${f}: never back, ${holds ? `aged ${aged.toPrecision(7)} years for ${ran.toPrecision(7)} run` : 'the minute below the moment\'s step (the fine part carries it)'}`);
   }
   // Through POINT B: at 1 MYR/S from just before it, the stillness runs at x1 to the cycle's end, then the next cycle's start.
   // (10 s before it at that pace: a tenth of a thousandth of the cycle.)
@@ -123,6 +125,39 @@ const ok = (cond, what) => {
   const into = fOf(last);
   const crossed = fOf(B.simNow(fast, real)) < C.STILL_FROM && fOf(B.simNow(fast, real + 20_000)) >= C.STILL_FROM;
   ok(crossed && back === 0 && still > 0 && last > end && into > 0 && into < C.STILL_FROM, `through POINT B at x1 (${still} s of stillness), then on from the next cycle's start (f ${into.toFixed(4)} after 15 minutes)`);
+}
+
+// 4b. From the cycle's first moment the years run: a pace clock there ages as far as it ran, and in the stillness of POINT B it is
+// paused, run on and given another pace with no jump.
+{
+  for (const pace of [B.HOUR_S, 1e6 * YEAR_S]) {
+    const real = momentOf(0);
+    const clock = B.setPace(B.openSlow(B.SHARED, real, MINUTES), real, pace, MINUTES);
+    const aged = K.yearsAt(fOf(B.simNow(clock, real + 60_000)));
+    const ran = (60 * pace) / YEAR_S;
+    ok(Math.abs(aged / ran - 1) < 1e-4, `at ${B.paceWords(pace)} from the start, a minute on the universe is as old as the minute ran (${aged.toPrecision(5)} of ${ran.toPrecision(5)} years)`);
+    // Across the turn: the next cycle's years count from its own start, not from where the clock was opened.
+    const late = momentOf(0.9);
+    const over = B.setPace(B.openSlow(B.SHARED, late, MINUTES), late, pace, MINUTES);
+    const since = B.simNow(over, late + 0.1 * LENGTH + 2_000);
+    const young = K.yearsAt(fOf(since));
+    const two = (2 * pace) / YEAR_S;
+    ok(since > momentOf(1) && Math.abs(young / two - 1) < 1e-3, `at ${B.paceWords(pace)} opened in POINT B, two seconds past the turn the universe is two seconds' run old (${young.toPrecision(4)} of ${two.toPrecision(4)} years)`);
+    const from = momentOf(0.9);
+    const open = B.setPace(B.openSlow(B.SHARED, from, MINUTES), from, pace, MINUTES);
+    const was = B.simNow(open, from + 20_000);
+    const held = B.togglePause(open, from + 20_000);
+    const on = B.togglePause(held, from + 50_000);
+    const other = B.setPace(on, from + 60_000, B.DAY_S, MINUTES);
+    const moved = [B.simNow(held, from + 40_000) - was, B.simNow(on, from + 60_000) - was - 10_000, B.simNow(other, from + 60_000) - was - 10_000, B.simNow(other, from + 65_000) - was - 15_000];
+    ok(moved.every((ms) => Math.abs(ms) < 0.01), `at 0.9, ${B.paceWords(pace)}: paused, run on and given another pace with no jump (${moved.map((ms) => ms.toFixed(3)).join(', ')} ms)`);
+  }
+  // How far from LIVE: no years where there are none.
+  const own = B.openSlow(B.SHARED, momentOf(0.5), MINUTES);
+  const said = (shown, live) => B.behindWords(B.scrubTo(own, momentOf(live), momentOf(shown)), momentOf(live), MINUTES);
+  ok(said(0.99, 0.5) === 'NO SCALE' && /YEARS BEHIND$/.test(said(0.01, 0.5)), `NO SCALE from ONE HORIZON to the turn, years after it (${said(0.99, 0.5)}, ${said(0.01, 0.5)})`);
+  ok(said(0.93, 0.5) === '— AHEAD' && said(0.5, 0.95) === '— BEHIND', `no years apart where either has none (${said(0.93, 0.5)}, ${said(0.5, 0.95)})`);
+  ok(/YEARS BEHIND$/.test(said(0.4, 0.5)), `years elsewhere (${said(0.4, 0.5)})`);
 }
 
 // 5. The other keys.

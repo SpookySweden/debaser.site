@@ -1110,10 +1110,12 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     crowdDots(crowd, galaxy, gv);
   }
   farSky.list = skyShown(state);
+  farSky.hour = shareNow(state.cosmos, values);
   try {
     starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
   } finally {
     farSky.list = null;
+    farSky.hour = undefined;
   }
   drawAround(state, values, pixels, palette, env);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);

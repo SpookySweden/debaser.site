@@ -3,16 +3,18 @@
  * COSMOLOGY.md; Luke, 2026-12-12: "Slow opening", "Your diagram's"). Pure: nothing drawn.
  *
  * Held here:
- *   1. the age never falls, meets every anchor (1,000 years at f 0.02, 380,000 at 0.08, 10 million at 0.20, 100 million at
+ *   1. the age never falls, meets every anchor (0 at f 0, where it starts with the flight out, a second at 0.0003, 1 year at 0.004, 1,000 at 0.075, 380,000 at 0.08, 10 million at 0.20, 100 million at
  *      0.25), is continuous at every join, and stands still from POINT B;
  *   2. `fOfYears` undoes `yearsAt` to 1e-9 over 10,000 points;
  *   3. from dawn on it is OMEGA's own clock: for 2,000 ignitions (all at or after `IGNITE.from`) the years between two moments
  *      are `fate.ts`'s, to the year; the slow clock ends exactly where the first sun can light;
- *   4. `rateAt` is the slope (14 years a second at the bounce of an hour's cycle);
+ *   4. `rateAt` is the slope (0 from POINT B);
  *   5. the acts cover the cycle in order, each saying the line Luke approved (2026-12-22), no line over 64 characters;
  *   6. C2, the naming line: an act's line is said once as it begins while the page watches (`lineAt`), never on a reload, a
  *      scrub or a step back, and across the turn the bounce's; the readout's title names the act (not the old phase word) and
- *      its clock line carries the age; SANDBOX's strip is the ten acts end to end.
+ *      its clock line carries the age; SANDBOX's strip is the ten acts end to end;
+ *   7. NO SCALE: which measurements there are at each moment (`measuresAt`), swept over the cycle: all gone together at f 0.92
+ *      (the time at POINT B), all back as the next cycle opens; NO SCALE from f 0.978 to the turn; the first year by the clock.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/cosmology.ts app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/readout.ts --outDir Temp/omega-cosmology-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
@@ -35,9 +37,9 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     assert.ok(y >= was, `the age never falls (at ${f}: ${y} after ${was})`);
     was = y;
   }
-  for (const [f, years] of [[0, 0], [0.02, 1_000], [0.08, 380_000], [0.2, 10e6], [0.25, 100e6]]) {
+  for (const [f, years] of [[0, 0], [0.0003, 1 / 31_557_600], [0.004, 1], [0.075, 1_000], [0.08, 380_000], [0.2, 10e6], [0.25, 100e6]]) {
     assert.ok(Math.abs(K.yearsAt(f) - years) <= years * 1e-9 + 1e-9, `at f ${f} the universe is ${years} years old (${K.yearsAt(f)})`);
-    if (f > 0) assert.ok(Math.abs(K.yearsAt(f - 1e-9) - K.yearsAt(f + 1e-9)) < years * 1e-5, `and it is continuous there (${K.yearsAt(f - 1e-9)} against ${K.yearsAt(f + 1e-9)})`);
+    if (f > 0) assert.ok(Math.abs(K.yearsAt(f - 1e-9) - K.yearsAt(f + 1e-9)) < years * 1e-5 + 1e-6, `and it is continuous there (${K.yearsAt(f - 1e-9)} against ${K.yearsAt(f + 1e-9)})`);
   }
   assert.equal(K.yearsAt(0.9), K.yearsAt(STILL_FROM), 'from POINT B the clock stands still');
   assert.ok(Math.abs(K.yearsAt(STILL_FROM) - 60.1e9) < 1e6, `POINT B is 60 billion years in (${K.yearsAt(STILL_FROM)})`);
@@ -47,10 +49,11 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
 {
   let worst = 0;
   for (let k = 0; k < 10_000; k += 1) {
-    const f = (k / 10_000) * STILL_FROM;
+    const f = K.AGE_FROM + (k / 10_000) * (STILL_FROM - K.AGE_FROM);
     worst = Math.max(worst, Math.abs(K.fOfYears(K.yearsAt(f)) - f));
   }
   assert.ok(worst < 1e-9, `fOfYears(yearsAt(f)) is f (worst ${worst})`);
+  assert.equal(K.fOfYears(0), 0, 'the age starts with the cycle');
 }
 
 // 3. From dawn on, OMEGA's own clock: the years a sun has burned are fate.ts's.
@@ -72,11 +75,10 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     const f = (k / 2000) * STILL_FROM;
     const d = 1e-7;
     const slope = (K.yearsAt(f + d) - K.yearsAt(f - d)) / (2 * d);
-    if ([0.02, 0.08, 0.2, 0.25].some((j) => Math.abs(j - f) < 2 * d)) continue;
+    if ([0.0003, 0.004, 0.075, 0.08, 0.2, 0.25].some((j) => Math.abs(j - f) < 2 * d)) continue;
     assert.ok(Math.abs(K.rateAt(f) - slope) <= slope * 1e-4 + 1e-6, `the rate at ${f} is the slope (${K.rateAt(f)} against ${slope})`);
   }
-  const atBounce = K.rateAt(0) / 3600;
-  assert.ok(atBounce > 13 && atBounce < 15, `at the bounce of an hour's cycle, ${atBounce.toFixed(1)} years a second`);
+  assert.ok(Math.abs(K.rateAt(0) * 31_557_600 * 0.0003 - 1) < 1e-9, `at the start, a second over the first stretch (${K.rateAt(0)} years a cycle)`);
   assert.equal(K.rateAt(0.3), YEARS_PER_CYCLE, 'after dawn, a cycle a cycle');
   assert.equal(K.rateAt(0.9), 0, 'from POINT B, none');
 }
@@ -86,7 +88,7 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
   const want = [
     ['bounce', 0, 'THE VAULTS OPEN: WHAT WAS HIDDEN CAN BE READ'],
     ['infant', 0.004, 'THE GOO: WHAT WERE HOLES ARE THREADS NOW'],
-    ['dispersal', 0.02, 'THE MAP: THE GOO IS THE DARK MATTER. RELATIVITY RETURNS'],
+    ['dispersal', 0.02, 'THE MAP: THE GOO IS THE DARK MATTER'],
     ['dark-ages', 0.08, "THE DARK AGES: GAS FALLS INTO THE GOO'S OLD GROOVES"],
     ['phase-lock', 0.2, 'THE SEED: THE WEB GROWS ALONG THE OLD ONE'],
     ['dawn', 0.25, 'COSMIC DAWN: THE FIRST SUNS LIGHT. FRICTION BEGINS'],
@@ -134,6 +136,9 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
   assert.equal(K.lineAt({ n: 7, f: 0.2499 }, { n: 7, f: 0.2499 + K.LINES.jump }), null, `a step of ${K.LINES.jump} of a cycle is a scrub`);
   assert.equal(K.lineAt({ n: 7, f: 0.9995 }, { n: 8, f: 0.0005 }), K.ACTS[0].line, 'across the turn: the bounce');
   assert.equal(K.lineAt({ n: 7, f: 0.9995 }, { n: 9, f: 0.0005 }), null, 'a whole cycle skipped: a scrub');
+  const standing = { line: K.actAt(0.03).line, at: 1000 };
+  assert.ok(K.lineStands(standing, 12_999, 0.03) && !K.lineStands(standing, 13_000, 0.03), 'a line stands its 12 seconds');
+  assert.ok(!K.lineStands(standing, 2_000, 0.12) && !K.lineStands(standing, 2_000, 0.01), 'and never under another act\'s title (a scrub)');
   assert.deepEqual([K.LINES.shown, K.LINES.fade], [12_000, 500], 'shown 12 seconds, half a second in and out');
   // The words: the act in the title, the age on the clock line.
   const at = (f) => O.readoutAt(CYCLE_EPOCH + 30 * 3_600_000 + Math.round(f * 3_600_000), 60, null);
@@ -141,10 +146,10 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     const mid = act.from + 0.0005;
     assert.ok(at(mid).title.endsWith(` · ${act.name}`), `the title names ${act.id} (${at(mid).title})`);
   }
-  assert.equal(at(0.9).age, at(0.86).age, 'the age held from POINT B');
+  assert.equal(at(0.9).age, at(0.86).age, 'the age held through POINT B');
   assert.ok(at(0.5).status.includes(` · ${at(0.5).age} · `), 'the age on the clock line');
-  assert.deepEqual([at(0.03).age, at(0.3333).age, at(0.5123).age], ['AGE 2,690 YEARS', 'AGE 8.4 BILLION YEARS', 'AGE 26.3 BILLION YEARS'], 'the age in words, three figures');
-  assert.equal(K.ageWords(0), '0 YEARS');
+  assert.deepEqual([at(0.03).age, at(0.3333).age, at(0.5123).age], ['AGE 12 YEARS', 'AGE 8.4 BILLION YEARS', 'AGE 26.3 BILLION YEARS'], 'the age in words, three figures');
+  assert.equal(K.ageWords(0), '0 SECONDS');
   assert.equal(K.ageWords(1), '1 YEAR');
   assert.equal(K.ageWords(999_700), '1.0 MILLION YEARS', 'no "1,000,000 YEARS"');
   assert.equal(K.ageWords(999_700_000), '1.0 BILLION YEARS', 'no "1000.0 MILLION YEARS"');
@@ -155,4 +160,33 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
   for (let k = 1; k < K.ACT_SPANS.length; k += 1) assert.equal(K.ACT_SPANS[k].from, K.ACT_SPANS[k - 1].to, `no gap before ${K.ACT_SPANS[k].id}`);
 }
 
-console.log('check-omega-cosmology: OK (C2: each act\'s line once as it begins, none on a reload, a scrub or a step back, the bounce across the turn; the act in the title, the age on the clock line; the strip the ten acts end to end; the age never falls, meets every anchor, continuous, still from POINT B; its inverse; from dawn fate.ts\'s years to the year; the rate its slope, 14 years a second at the bounce; the acts in order, his names, every line short)');
+// 7. NO SCALE.
+{
+  const STEP = 1e-5;
+  const seen = { size: [], age: [], rate: [], time: [], noScale: [] };
+  let last = K.measuresAt(0);
+  assert.deepEqual(last, { size: true, age: true, rate: true, time: true, noScale: false }, 'a cycle opens with everything to measure by');
+  for (let k = 1; k < 100_000; k += 1) {
+    const now = K.measuresAt(k * STEP);
+    for (const key of Object.keys(seen)) if (now[key] !== last[key]) seen[key].push([Math.round(k * STEP * 1e4) / 1e4, now[key]]);
+    last = now;
+  }
+  assert.deepEqual(seen, { size: [[0.92, false]], age: [[0.92, false]], rate: [[0.92, false]], time: [[0.85, false]], noScale: [[0.978, true]] }, 'each measurement goes once, and NO SCALE stands to the turn');
+  // The first year races by, by the clock: every second of the flight out (14.4 s of an hour) says another figure.
+  const first = Array.from({ length: 15 }, (_, s) => K.ageAt(s / 3600));
+  assert.deepEqual([first[0], first[1], first[14]], ['0 SECONDS', '0 SECONDS', '217 DAYS'], `the first year, second by second: ${first.join(', ')}`);
+  assert.equal(new Set(first.slice(1)).size, 14, `no two alike (${first.join(', ')})`);
+  for (const unit of ['SECOND', 'MINUTE', 'HOUR', 'DAY']) assert.ok(first.some((words) => new RegExp(`^\\d+ ${unit}S?$`).test(words)), `it passes through ${unit}S (${first.join(', ')})`);
+  assert.deepEqual([1, 60, 3_600, 86_400].map((s) => K.ageWords((s * 1.001) / 31_557_600)), ['1 SECOND', '1 MINUTE', '1 HOUR', '1 DAY'], 'one of each');
+  assert.deepEqual([0.0041, 0.9, 0.93, 0.99].map(K.ageAt), ['1 YEAR', '60.1 BILLION YEARS', '—', '—'], 'then years; none from THAT IS THIS');
+  assert.equal(K.unmeasured('VIEW 93 BILLION LY ACROSS · IN KNOT 41 · HOME 4.0 MILLION LY'), 'VIEW — ACROSS · IN KNOT 41 · HOME —', 'distances go, a knot keeps its number');
+  assert.equal(K.unmeasured('SPIRAL · 26,000 LY ACROSS · HEART 4.0 MILLION SUNS · IN A KNOT OF 31'), 'SPIRAL · — ACROSS · HEART 4.0 MILLION SUNS · IN A KNOT OF 31', 'counts and masses stay');
+  assert.equal(K.unmeasured('THIS GALAXY · SPENT · 2.1 BILLION YEARS IN'), 'THIS GALAXY · SPENT · — IN', 'and years go');
+  assert.equal(K.unmeasured('0.45 AU FROM ITS SUN · 6,900 LY FROM THE HEART'), '— FROM ITS SUN · — FROM THE HEART');
+  const { CYCLE_EPOCH } = require(path.join(OUT, 'cyclical/cycle.js'));
+  const O = require(path.join(OUT, 'cyclical/readout.js'));
+  const status = (f) => O.readoutAt(CYCLE_EPOCH + 30 * 3_600_000 + Math.round(f * 3_600_000), 60, null).status.replace(/ · E .*/, '');
+  assert.deepEqual([0.9, 0.93, 0.98, 0, 0.0041].map(status), ['TIME — · AGE 60.1 BILLION YEARS', 'TIME — · AGE —', 'TIME — · AGE — · NO SCALE', 'TIME 00:00 · AGE 0 SECONDS', 'TIME 00:14 · AGE 1 YEAR'], 'the clock line through the end and the start');
+}
+
+console.log('check-omega-cosmology: OK (NO SCALE: every measurement gone from f 0.92, all back as the next cycle opens; C2: each act\'s line once as it begins, none on a reload, a scrub or a step back, the bounce across the turn; the act in the title, the age on the clock line; the strip the ten acts end to end; the age never falls, meets every anchor, continuous, still from POINT B; its inverse; from dawn fate.ts\'s years to the year; the rate its slope; the acts in order, his names, every line short)');

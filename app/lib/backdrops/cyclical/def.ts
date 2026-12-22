@@ -87,7 +87,7 @@ const OWN: BackdropDef = {
       kind: 'choice',
       key: 'pbh',
       tab: 'cycle',
-      label: 'PBH SPREAD',
+      label: 'OLD VAULTS',
       tip: "HOW MUCH THE LAST UNIVERSE'S VAULTS DIFFER IN SIZE",
       options: [
         { value: 'narrow', label: 'NARROW', tip: 'FEWER BLACK HOLES, A LATER, SMOOTHER WEB' },

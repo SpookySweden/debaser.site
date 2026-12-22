@@ -760,6 +760,10 @@ const rolledOut = (state, values, env, most = 80) => {
   // (The galaxies round it, seen from just outside, are section 3's: left out of these pictures.)
   const { from } = O.AROUND;
   O.AROUND.from = 2;
+  // (NIGHT SKY: OMEGA tells its galaxy the universe's hour as it draws it, for how dark the sky is: the plain one is told the same.)
+  const { farSky } = require(path.join(OUT, 'starfieldplus/galaxy.js'));
+  let hour;
+  Object.defineProperty(farSky, 'hour', { configurable: true, enumerable: true, get: () => hour, set: (now) => { if (now !== undefined) hour = now; } });
   const through = play(
     (e) => engine.step(state, v, e),
     (px, e) => engine.render(state, v, px, palette, e),
@@ -782,6 +786,8 @@ const rolledOut = (state, values, env, most = 80) => {
     (e) => SFP.meters(plain, lv, e),
     () => plain,
   );
+  ok(hour > 0 && hour < 1, `the galaxy was told the hour (${hour})`);
+  Object.defineProperty(farSky, 'hour', { value: undefined, configurable: true, enumerable: true, writable: true });
   O.AROUND.from = from;
   ok(state.rung === 'galaxy', 'still inside after the script (ESC at a visit, not past the open sky)');
   assert.deepEqual(through, own, 'every picture, reading and hover answer through OMEGA is a plain STARFIELDPLUS\'s own');
