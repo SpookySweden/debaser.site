@@ -28,6 +28,8 @@ type ModerationContextValue = {
   role: ModerationRole;
   /** Whether `role` is this reader's own answer yet (`roleKnown`); always true for nobody signed in. The desktop does not read it. */
   roleKnown: boolean;
+  /** Whether `blocked` is this reader's list as really read: false until it lands, and if the read failed; true for nobody signed in. */
+  blocksRead: boolean;
   standing: Standing;
   blocked: ReadonlySet<string>;
   version: number;
@@ -52,6 +54,7 @@ type ModerationContextValue = {
 const NOBODY: ModerationContextValue = {
   role: NO_ROLE,
   roleKnown: true,
+  blocksRead: true,
   standing: GOOD_STANDING,
   blocked: new Set(),
   version: 0,
@@ -95,7 +98,7 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
   const me = user?.id ?? null;
   // What was read, and for whom: a different reader (or nobody) reads as no role, good standing, nobody blocked, until their own
   // answer lands.
-  const [read, setRead] = useState<{ me: string; role: ModerationRole; standing: Standing; blocked: ReadonlySet<string>; toolsShown: boolean } | null>(null);
+  const [read, setRead] = useState<{ me: string; role: ModerationRole; standing: Standing; blocked: ReadonlySet<string>; blocksRead: boolean; toolsShown: boolean } | null>(null);
   const current = read !== null && read.me === me ? read : null;
   const role = current?.role ?? NO_ROLE;
   const standing = current?.standing ?? GOOD_STANDING;
@@ -128,10 +131,10 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
     void Promise.all([
       store.myRole(me).catch(() => NO_ROLE),
       store.myStanding(me).catch(() => GOOD_STANDING),
-      store.listBlocks(me).catch(() => [] as string[]),
+      store.listBlocks(me).catch(() => null),
     ]).then(([nextRole, nextStanding, nextBlocks]) => {
       if (cancelled) return;
-      setRead({ me, role: nextRole, standing: nextStanding, blocked: new Set(nextBlocks), toolsShown: readToolsShown(me) });
+      setRead({ me, role: nextRole, standing: nextStanding, blocked: new Set(nextBlocks ?? []), blocksRead: nextBlocks !== null, toolsShown: readToolsShown(me) });
       setMarks(store.hiddenMarks());
     });
     return () => {
@@ -189,6 +192,7 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
     return {
       role,
       roleKnown: roleKnown(me, read),
+      blocksRead: me === null || current?.blocksRead === true,
       toolsOn,
       setToolsShown,
       standing,
@@ -206,7 +210,7 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
         return role.moderator || (me !== null && authorId === me);
       },
     };
-  }, [role, read, standing, blocked, version, block, unblock, refresh, marks, me, toolsOn, setToolsShown]);
+  }, [role, read, current, standing, blocked, version, block, unblock, refresh, marks, me, toolsOn, setToolsShown]);
 
   return <ModerationContext.Provider value={value}>{children}</ModerationContext.Provider>;
 }

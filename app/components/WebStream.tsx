@@ -27,6 +27,7 @@ import { densityDrawn, densityFrom, NARROW_PX, type MediaDensity } from '../lib/
 import { densityNow, setMediaDensity, themeOpeningDensity, useMediaDensity } from '../lib/web/media-density-store';
 import { openQueues } from '../lib/audio/queue-window';
 import WebDensityKey from './WebDensityKey';
+import WebTvMode, { WebTvHints } from './web-tv/WebTvMode';
 import SplitKey from './SplitKey';
 import { splitYear } from '../lib/web/search-intent';
 import {
@@ -1091,6 +1092,7 @@ export default function WebStream() {
             [ READ YOUR OWN BOOK ]
           </button>
           <WebDensityKey drawn={density} stepped={stepped} onPick={pickDensity} />
+          <WebTvMode />
           <button type="button" onClick={() => toggleFold('media-options')} aria-expanded={folds.has('media-options')} aria-controls="media-options-panel" className={`${FOLD_KEY} ${nothingOn && !folds.has('media-options') ? 'outline outline-2 outline-offset-2 outline-ink' : ''}`} data-options-key {...explain(folds.has('media-options') ? 'Folds the options away.' : 'Opens FILTERS, VIEW and ORDER.', 'Everything that narrows, lays out or orders the page, kept out of the way until you want it.')}>
             {`[ ${folds.has('media-options') ? '−' : '+'} OPTIONS ]`}
           </button>
@@ -1524,6 +1526,7 @@ export default function WebStream() {
           ))
         : null}
       </>}
+      <WebTvHints />
     </section>
     </DensityDrawn.Provider>
     </KindShapes.Provider>

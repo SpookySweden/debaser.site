@@ -110,6 +110,13 @@ async function addresses() {
   same(
     await config.redirects(),
     [
+      // Updated on purpose 2026-12-22: HTTPS ONLY (ebf4d39b, R1219-01) put its rule first: plain http on the live host moves to https.
+      {
+        source: '/:path((?!api(?:/|$)|_next(?:/|$)).*)',
+        has: [{ type: 'host', value: 'debaser\\.site' }, { type: 'header', key: 'cf-visitor', value: '\\{"scheme":"http"\\}' }],
+        destination: 'https://debaser.site/:path',
+        permanent: false,
+      },
       // Updated on purpose 2026-11-18: the site lives at debaser.site on Luke's PC and the Vercel address forwards there,
       // temporarily so going back stays possible (SPEC-self-hosting.md, Stage 5).
       { source: '/:path*', has: [{ type: 'host', value: 'debaser-site.vercel.app' }], destination: 'https://debaser.site/:path*', permanent: false },
