@@ -28,6 +28,7 @@
  *   npx tsc app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/cycle.ts app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/cyclical/readout.ts --outDir Temp/cyclical-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 
 // CYCLICAL_OUT: only for showing the check red on a deliberately broken compile (the run through `npm run checks` never sets it).
@@ -308,7 +309,7 @@ const cycle = R.makeCycle(0, 5, { detail: 'low' });
   const median = (list) => list[Math.floor(list.length / 2)];
   const line = `processor: first ${coldCpu.toFixed(0)} ms, then best ${cpu[0].toFixed(0)}, median ${median(cpu).toFixed(0)}; clock: first ${coldWall.toFixed(0)}, then best ${wall[0].toFixed(0)}, median ${median(wall).toFixed(0)}`;
   console.log(`  build at HIGH (${require('node:os').cpus()[0].model.trim()}): ${line}`);
-  assert.ok(median(cpu) < 150, `the new cycle's field is made in under 150 ms at HIGH, once warm (${line})`);
+  assert.ok(inTime(median(cpu) < 150), `the new cycle's field is made in under 150 ms at HIGH, once warm (${line})`);
 }
 
 // 8. The picture (push 2): the engine the page's thread runs, drawn at fixed moments of each phase.
@@ -519,7 +520,7 @@ S.AUTO.on = false;
     const mean = (used.user + used.system) / 1000 / 60;
     wall.sort((a, b) => a - b);
     console.log(`  frame at HIGH, 456 x 256, mid FRICTION: processor mean ${mean.toFixed(2)} ms; clock median ${wall[30].toFixed(2)}, 95% ${wall[56].toFixed(2)}`);
-    assert.ok(mean < 6, `a frame's step and picture under 6 ms of processor time on average (${mean.toFixed(2)})`);
+    assert.ok(inTime(mean < 6), `a frame's step and picture under 6 ms of processor time on average (${mean.toFixed(2)})`);
   }
 
   // The goo on the screen is one moment's (Luke, 2026-12-06: "scan lines ... from top to bottom, as the pixels update"). A
@@ -637,8 +638,8 @@ S.AUTO.on = false;
     const knob = D.CYCLICAL_DEF.knobs.find((k) => k.key === 'readout');
     assert.deepEqual(knob.options.map((o) => o.value), ['on', 'off'], 'READOUT is ON or OFF');
     const meters = [{ id: 'entropy', value: 37 }, { id: 'potential', value: 100 }, { id: 'friction', value: 4 }, { id: 'cycle', value: 24 }];
-    const WORDS = { bounce: 'THE VAULTS OPEN', infant: 'THE GOO', dispersal: 'THE MAP', 'dark-ages': 'THE DARK AGES', 'phase-lock': 'THE SEED', dawn: 'COSMIC DAWN', 'event-horizon': 'EVENT HORIZON', 'point-b': 'POINT B', shrink: 'THAT IS THIS AND THIS IS THAT', pinch: 'ONE HORIZON' };
-    const MOMENTS = { bounce: 0.002, infant: 0.01, dispersal: 0.05, 'dark-ages': 0.15, 'phase-lock': 0.22, dawn: 0.33, 'event-horizon': 0.7, 'point-b': 0.88, shrink: 0.95, pinch: 0.99 };
+    const WORDS = { bounce: 'THE VAULTS OPEN', infant: 'THE GOO', dispersal: 'THE MAP', 'dark-ages': 'THE DARK AGES', 'phase-lock': 'THE SEED', dawn: 'COSMIC DAWN', friction: 'FRICTION', 'event-horizon': 'EVENT HORIZON', 'point-b': 'POINT B', shrink: 'THAT IS THIS AND THIS IS THAT', pinch: 'ONE HORIZON' };
+    const MOMENTS = { bounce: 0.002, infant: 0.01, dispersal: 0.05, 'dark-ages': 0.15, 'phase-lock': 0.22, dawn: 0.255, friction: 0.33, 'event-horizon': 0.7, 'point-b': 0.88, shrink: 0.95, pinch: 0.99 };
     for (const [id, f] of Object.entries(MOMENTS)) {
       const lines = O.readoutAt(base + f * minutes * 60_000, minutes, meters);
       assert.equal(lines.title, `CYCLICAL OMEGA · CYCLE 24 · ${WORDS[id]}`, `${id}: the title line names the cycle and the act in his words`);

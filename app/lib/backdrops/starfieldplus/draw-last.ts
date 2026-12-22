@@ -56,7 +56,7 @@ export function drawLast(f: DrawBodies): void {
   // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
   // it adjusts only while zoomed onto a system.
   // (OMEGA's is smooth and quick; STARFIELDPLUS, frozen, keeps its steps.)
-  if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, farNow.along);
+  if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, 1);
   else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
   keepGlow(state, values, pixels, airy, farGround);
   showFar(farCells, pixels);

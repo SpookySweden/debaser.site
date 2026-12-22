@@ -11,6 +11,7 @@ import {
 } from './draw-lists';
 import { type StarState, simTime } from './state';
 import { NEAR_LEAST, NO_MOON, orbitDot, stretched, sunIn } from './whereabouts';
+import { laidOn, overPage } from './on-page';
 
 /** The nearest and farthest of them, and how much of the near arc's difference the ring's tilt earns (none face-on, all from a quarter). */
 const ringSpan = { near: 0, far: 0, tilt: 0 };
@@ -58,7 +59,7 @@ function ringDot(pixels: Uint32Array, i: number, ink: number, lit: number, black
   // (Never on a hole's dark.)
   if (ringUnder[i] === black) return;
   ringLit[i] = lit;
-  pixels[i] = mix(ringUnder[i] === 0 ? black : ringUnder[i], ink, lit);
+  pixels[i] = (ringUnder[i] === 0 ? overPage(black, ink, lit) : laidOn(ringUnder[i], mix(ringUnder[i], ink, lit)));
 }
 
 /**
@@ -72,7 +73,7 @@ export function layerRing(pixels: Uint32Array, camera: Camera, w: number, h: num
   const onScreen = (rail.a * scale * focal) / depth;
   const shown = Math.min(1, Math.max(0, (onScreen - 3) / ORBIT_FADE));
   if (shown <= 0.02 || light <= 0) return;
-  const col = mix(black, colour, light * shown);
+  const col = overPage(black, colour, light * shown);
   const dots = Math.max(10, Math.min(140, Math.round((onScreen * 6.3) / 4)));
   if (readable) {
     for (let d = 0; d < dots; d += 1) {
@@ -93,7 +94,7 @@ export function layerRing(pixels: Uint32Array, camera: Camera, w: number, h: num
       if (ringDepth[d] < depth && !hiddenByFollowed(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale)) {
         // The near half goes over its world and under every moon nearer than it, so no dot lies on a moon's one cell; its wake in the moon's ink, not white.
         glintAt.push(oy * w + ox);
-        glintCol.push(mix(black, ink, lit));
+        glintCol.push(overPage(black, ink, lit));
         glintDepth.push(depth * (1 - 1e-9));
         glintOver.push(lit);
         glintInk[glintAt.length - 1] = wakeShare > 0 ? mix(pixel(255, 255, 255), onRing.ink, wakeShare) : 0;
@@ -161,7 +162,7 @@ export function drawOrbit({
   const shownFor = (staged ? orbitFade(orbitOnScreen, near, fade) : 1) * airy;
   if (orbitsShown > 0 && orbitOnScreen > 3 && shownFor > 0.02) {
     const dots = Math.max(10, Math.min(140, Math.round((orbitOnScreen * 6.3) / 4)));
-    const orbitCol = mix(black, sunCol, (0.12 + orbitsShown * 0.32) * shownFor);
+    const orbitCol = overPage(black, sunCol, (0.12 + orbitsShown * 0.32) * shownFor);
     if (readable) {
       placeOnOrbit(planet, simTime(state), at);
       const body = stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);
@@ -186,7 +187,7 @@ export function drawOrbit({
         const ink = wakeShare > 0 ? mix(sunCol, onRing.ink, wakeShare) : sunCol;
         if (lensX.length > 0 && beforeALens(ringX[d], ringY[d], ringDepth[d])) {
           laterAt.push(oy * w + ox);
-          laterCol.push(mix(black, ink, lit));
+          laterCol.push(overPage(black, ink, lit));
           laterDepth.push(ringDepth[d]);
         } else ringDot(pixels, oy * w + ox, ink, lit, black);
       }

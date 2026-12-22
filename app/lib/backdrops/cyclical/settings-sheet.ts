@@ -61,7 +61,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
           {
             label: 'ITS LIFE',
             rows: [
-              { type: 'range', key: 'minutes', label: 'ONE LIFETIME', help: 'How long one whole cycle takes, from the open moment to the zoom into the next. The same for everyone.' },
+              { type: 'range', key: 'minutes', label: 'ONE LIFETIME', help: 'How long one whole cycle takes, from the vaults opening to the zoom into the next. The same for everyone.' },
               { type: 'choice', key: 'pbh', label: 'OLD VAULTS', names: { narrow: 'FEW', middle: 'MIDDLE', wide: 'MANY' }, help: "What the last universe's holes leave behind. More: more pulsing as the vaults open, more wells, clumpier web." },
               { type: 'choice', key: 'parallel', label: 'UNIVERSES', names: { off: '1' }, help: 'Sibling universes side by side, each from a related seed. A possibility in the theory, not a claim.' },
               { type: 'choice', key: 'spread', label: 'THEIR TIMES', names: { spread: 'APART', step: 'IN STEP' }, when: several, help: 'Where in their lives the universes are: evenly apart so none is first, or all at the same moment.' },
@@ -92,7 +92,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
               { type: 'switch', key: 'manmade', label: 'MAN-MADE', help: 'What life has built: satellites and stations round worlds with air, and crossing lights down in it.' },
               // (Beside COLOURS, which is for its first way; and here its larger keys have room: the first column is full to the foot.)
               { type: 'ways', label: 'SEEN IN', help: 'How the sky is gathered, never what is there: a camera, a filter a gas, heat, or its mass. V switches it.' },
-              { type: 'choice', key: 'colours', label: 'COLOURS', help: 'For SEEN IN: NATURAL. TRUE is what a camera takes: red is hydrogen. The others are free colours.' },
+              { type: 'choice', key: 'colours', label: 'COLOURS', help: "For SEEN IN: NATURAL. TRUE is what a camera takes. The others are free, till a galaxy's age sets them." },
             ],
           },
           {

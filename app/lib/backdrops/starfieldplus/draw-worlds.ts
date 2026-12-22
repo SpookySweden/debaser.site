@@ -17,6 +17,7 @@ import { LIMB_FROM } from './framing';
 import { MOST_DRAWN, MOST_PICKED, PLANET_SPIN, type StarState, type TerrainView, simTime, worldClock } from './state';
 import { drawnAt } from './step-visit';
 import { LOG_ROLL, NEAR_LEAST, NO_MOON, face, facingFrame, moonsIn, moonsOut, projectNear, stretched } from './whereabouts';
+import { overPage } from './on-page';
 
 /** One open system's worlds. */
 export function drawWorlds({
@@ -126,7 +127,7 @@ export function drawWorlds({
     // B9: so does another planet whose middle is behind it.
     s.depth[drawn] = followed ? where.depth : depthBehind(camera, px, py, pz, where.depth);
     s.rad[drawn] = rad;
-    s.colour[drawn] = fade < 1 ? mix(black, col, fade) : col;
+    s.colour[drawn] = fade < 1 ? overPage(black, col, fade) : col;
     s.night[drawn] = mix(black, hue, nightShare(0.22) * fade);
     // SCALE STRETCH L1, the BEACON (OMEGA): a world too small to draw is one cell in its own ink, never its dim night side and
     // never under BEACON_FLOOR, so it never vanishes when small; it hands over to its disc as it grows (`beacons.ts`).

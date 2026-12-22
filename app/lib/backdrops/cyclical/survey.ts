@@ -229,7 +229,7 @@ function putBack(state: OmegaState, survey: Survey): void {
   survey.left.aim = null;
   if (state.rung !== 'galaxy') return;
   state.dot = -1;
-  if (state.phase) state.phase.life = null;
+  if (state.phase) Object.assign(state.phase, { of: state.phase.life?.n ?? state.phase.of, life: null });
 }
 
 /** Off to a place on the chart: the web from here on, through the chart's own camera. */
