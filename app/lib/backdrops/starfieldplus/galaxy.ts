@@ -1,6 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { arc, drawnOut, grand, imageOf, skyX, skyY, skyZ, spot, twinOf } from './grand';
 import { seeded, type Camera } from './universe';
+import { overPage } from './on-page';
 
 /**
  * THE GALAXY (STARFIELDPLUS-2 step 1, SPEC-backgrounds.md "STARFIELDPLUS"; Luke, 2026-11-30: "lets make it the best it can
@@ -179,8 +180,8 @@ export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32A
   const cool = colours.sky ? dye(palette, 'light-blue') : colours.set(0.65);
   for (let s = 0; s < SHADES; s += 1) {
     const k = 0.06 + ((s + 0.5) / SHADES) * 0.22 * (0.5 + 0.5 * amount);
-    warmShades[s] = mix(black, warm, k);
-    coolShades[s] = mix(black, cool, k);
+    warmShades[s] = overPage(black, warm, k);
+    coolShades[s] = overPage(black, cool, k);
   }
 
   // The glow, every other cell. A cell's direction is F*focal + R*dx - U*dy (dx, dy from the middle of the screen); its height
@@ -299,7 +300,7 @@ function drawBandStars(stars: Band, first: number, last: number, camera: Camera,
       const twin = twinOf(x, y, z);
       if (twin > 0.1) {
         const d = spot.x * camera.fx + spot.y * camera.fy + spot.z * camera.fz;
-        if (d > 0.05) arc(pixels, w, h, w / 2 + ((spot.x * camera.rx + spot.y * camera.ry + spot.z * camera.rz) / d) * focal, h / 2 - ((spot.x * camera.ux + spot.y * camera.uy + spot.z * camera.uz) / d) * focal, spot.spread, mix(black, stars.tone[n] > 0.72 ? warm : cool, drawnOut(stars.bright[n] * twin, spot.spread)), black);
+        if (d > 0.05) arc(pixels, w, h, w / 2 + ((spot.x * camera.rx + spot.y * camera.ry + spot.z * camera.rz) / d) * focal, h / 2 - ((spot.x * camera.ux + spot.y * camera.uy + spot.z * camera.uz) / d) * focal, spot.spread, overPage(black, stars.tone[n] > 0.72 ? warm : cool, drawnOut(stars.bright[n] * twin, spot.spread)), black);
       }
       imageOf(x, y, z);
       x = spot.x;
@@ -314,8 +315,8 @@ function drawBandStars(stars: Band, first: number, last: number, camera: Camera,
     if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
     const tone = stars.tone[n];
     const base = colours.sky ? (tone > 0.72 ? warm : tone > 0.45 ? white : cool) : colours.set(tone);
-    if (spread > 1.4) arc(pixels, w, h, sx, sy, spread, mix(black, base, drawnOut(stars.bright[n], spread)), black);
-    else pixels[Math.floor(sy) * w + Math.floor(sx)] = mix(black, base, stars.bright[n]);
+    if (spread > 1.4) arc(pixels, w, h, sx, sy, spread, overPage(black, base, drawnOut(stars.bright[n], spread)), black);
+    else pixels[Math.floor(sy) * w + Math.floor(sx)] = overPage(black, base, stars.bright[n]);
   }
 }
 
@@ -337,7 +338,7 @@ function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Arr
     const short = Math.max(1, long * far.flat);
     const [c, s] = [Math.cos(far.lean), Math.sin(far.lean)];
     const tint = far.ink !== undefined ? far.ink : colours.sky ? dye(palette, far.tone < 0.5 ? 'vellum' : far.tone < 0.8 ? 'light-blue' : 'salmon') : colours.set(far.tone);
-    const core = mix(black, dye(palette, 'white'), 0.75 * light);
+    const core = overPage(black, dye(palette, 'white'), 0.75 * light);
     const x0 = Math.max(0, Math.floor(cx - long)), x1 = Math.min(w - 1, Math.ceil(cx + long));
     const y0 = Math.max(0, Math.floor(cy - long)), y1 = Math.min(h - 1, Math.ceil(cy + long));
     for (let y = y0; y <= y1; y += 1) {
@@ -353,7 +354,7 @@ function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Arr
           continue;
         }
         const k = (1 - Math.sqrt(q)) ** 1.5;
-        if (k * 1.3 * light > BAYER[(x & 3) + ((y & 3) << 2)]) pixels[i] = mix(black, tint, 0.25 + 0.45 * k);
+        if (k * 1.3 * light > BAYER[(x & 3) + ((y & 3) << 2)]) pixels[i] = overPage(black, tint, 0.25 + 0.45 * k);
       }
     }
     // However small, the cell its middle falls in is core.

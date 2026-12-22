@@ -1,6 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, STILL_FROM } from './cycle';
 import { fft2 } from './fft';
+import { SEEING } from '../seeing/layers';
 import { advance, GH, GW, H, newState, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
@@ -313,6 +314,12 @@ const ONE = 65536;
 const TONES = 6;
 /** The far galaxies' dyes, the farthest (the small ones) first: reddened by distance, then paler, the few near ones cream or young blue. */
 const DYES: readonly Parameters<typeof dye>[1][] = ['coral', 'salmon', 'sepia-paper', 'tangerine', 'moon-ink', 'vellum', 'vellum', 'light-blue'];
+/**
+ * FOUR WAYS OF SEEING. HEAT: they come forward, the farther the redder (the light of the far ones is stretched the most). GASES: next to nothing, since all the
+ * colours of so many suns together are in no one gas's line, and grey. (The same skies in the same places: only the inks are others.)
+ */
+const HEAT_DYES: readonly Parameters<typeof dye>[1][] = ['deep-red', 'light-red', 'light-red', 'tangerine', 'coral', 'tangerine', 'vellum', 'moon-ink'];
+const SEEN_AS = { gases: 0.45, heat: 1.4 };
 
 export function dealt(a: number, b: number, c: number): number {
   let v = Math.imul(a ^ 0x2f8a5c31, 0x9e3779b1) ^ Math.imul(b + 0x3c6ef372, 0x85ebca6b) ^ Math.imul(c + 0x1b873593, 0xc2b2ae35);
@@ -368,18 +375,19 @@ function skyOf(): Uint16Array {
 
 const luma = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 const BLACK = pixel(0, 0, 0);
-let inks: { palette: Palette | null; ground: number; light: number; far: Int32Array } = { palette: null, ground: -1, light: -1, far: new Int32Array(0) };
+let inks: { palette: Palette | null; ground: number; light: number; way: string; far: Int32Array } = { palette: null, ground: -1, light: -1, way: 'off', far: new Int32Array(0) };
 function inksOf(palette: Palette, ground: number, light: number): Int32Array {
-  if (inks.palette === palette && inks.ground === ground && inks.light === light) return inks.far;
+  const way = SEEING.layer;
+  if (inks.palette === palette && inks.ground === ground && inks.light === light && inks.way === way) return inks.far;
   const far = new Int32Array(1 + DYES.length * TONES);
   // Measured against a young galaxy not yet burning, the faintest fresh dot of the web; only the hearts of the few big ones pass it.
-  const cap = Math.max(12, luma(mix(BLACK, dye(palette, 'light-blue'), 0.62)) - luma(ground)) * FAR.light * light;
+  const cap = Math.max(12, luma(mix(BLACK, dye(palette, 'light-blue'), 0.62)) - luma(ground)) * FAR.light * light * (way === 'gases' ? SEEN_AS.gases : way === 'heat' ? SEEN_AS.heat : 1);
   for (let k = 0; k < DYES.length; k += 1) {
-    const c = dye(palette, DYES[k]);
+    const c = dye(palette, way === 'gases' ? 'moon-ink' : way === 'heat' ? HEAT_DYES[k] : DYES[k]);
     const room = luma(c) - luma(ground);
     for (let t = 0; t < TONES; t += 1) far[1 + k * TONES + t] = mix(ground, c, room <= 0 ? 0.35 : Math.min(0.85, (cap * (0.14 + 0.86 * (t / (TONES - 1)) ** 1.5)) / room));
   }
-  inks = { palette, ground, light, far };
+  inks = { palette, ground, light, way, far };
   return far;
 }
 
@@ -407,8 +415,8 @@ let rowY = new Float32Array(GW + 6);
 const turnX = [new Float32Array(0), new Float32Array(0)];
 const turnY = [new Float32Array(0), new Float32Array(0)];
 
-/** The far sky kept between pictures while the view rests: what each cell sees, the lit ones listed band by band (`cells`, `many` in each), and what it was last worked out for. `risen`: how far it has come up since the layer was ready (0 to 1), `tick`: the step it was last drawn in, and with which `layer`. */
-type Seen = { w: number; h: number; s: number; cx: number; cy: number; light: number; palette: Palette | null; ground: number; band: number; ink: Uint32Array; cells: Int32Array; many: Int32Array; risen: number; tick: number; layer: ReturnType<typeof layerOf> | null };
+/** The far sky kept between pictures while the view rests: what each cell sees, the lit ones listed band by band (`cells`, `many` in each), and what it was last worked out for. `risen`: how far it has come up since the layer was ready (0 to 1), `tick`: the step it was last drawn in, and with which `layer`; `way`: seen in which of the FOUR WAYS OF SEEING. */
+type Seen = { w: number; h: number; s: number; cx: number; cy: number; light: number; palette: Palette | null; ground: number; way: string; band: number; ink: Uint32Array; cells: Int32Array; many: Int32Array; risen: number; tick: number; layer: ReturnType<typeof layerOf> | null };
 const SEEN = new WeakMap<object, Seen>();
 /** Into how many bands the far sky is cut: at rest one is looked at afresh each picture. */
 const BANDS = 10;
@@ -426,7 +434,7 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
   if (!SIGNS.bent || rails.f < LIT.from - 0.01 || rails.f > LIT.until + LIT.out) return 0;
   const ground = groundGiven === 0 ? BLACK : groundGiven;
   let seen = SEEN.get(cycle);
-  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, light: 0, palette: null, ground: -1, band: 0, ink: new Uint32Array(0), cells: new Int32Array(0), many: new Int32Array(BANDS), risen: 1, tick: NaN, layer: null }));
+  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, light: 0, palette: null, ground: -1, way: 'off', band: 0, ink: new Uint32Array(0), cells: new Int32Array(0), many: new Int32Array(BANDS), risen: 1, tick: NaN, layer: null }));
   const aim = light * farLit(rails.f);
   if (aim <= LEAST && rails.f >= LIT.from) return 0;
   // (One step drawn twice is the same picture twice: the same layer, no further up and no band on.)
@@ -441,7 +449,7 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
   if (shown <= LEAST) return 0;
   // (As space spreads the view steps a fraction of a cell at a time: that is still at rest. While its light comes up it isn't, or it would come up in bands.)
   const rest = seen.risen >= 1 && Math.abs(seen.light - shown) < 0.05 && Math.abs(seen.s / view.s - 1) < 0.004 && Math.hypot(seen.cx - view.cx, seen.cy - view.cy) * view.s < 0.5;
-  const fits = rest && seen.w === w && seen.h === h && seen.palette === palette && seen.ground === ground;
+  const fits = rest && seen.w === w && seen.h === h && seen.palette === palette && seen.ground === ground && seen.way === SEEING.layer;
   if (!rest) {
     // Moving: straight into the picture, only where it is dark.
     Object.assign(seen, { w: 0, s: view.s, cx: view.cx, cy: view.cy, light: shown });
@@ -460,7 +468,7 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
     for (let i = from * w; i < to * w; i += 1) if (ink[i] !== 0) cells[from * w + many[band]++] = i;
   }
   if (!fits || !again) seen.band = fits ? (only + 1) % BANDS : 0;
-  if (seen.band === 0 && !(fits && again)) Object.assign(seen, { w, h, s: view.s, cx: view.cx, cy: view.cy, light: shown, palette, ground });
+  if (seen.band === 0 && !(fits && again)) Object.assign(seen, { w, h, s: view.s, cx: view.cx, cy: view.cy, light: shown, palette, ground, way: SEEING.layer });
   let lit = 0;
   for (let band = 0; band < BANDS; band += 1) {
     const from = startOf(band) * w;

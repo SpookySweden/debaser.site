@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { lineAt, lineStands, measuresAt, NO_MEASURE, unmeasured, type Moment } from '../../lib/backdrops/cyclical/cosmology';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
+import { lineAt, lineStands, measuresAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
-import { galaxyLines, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
+import { galaxyLines, paceLine, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
-import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
+import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
 import { backdropValues, backdropWindowState, subscribeToBackdropScenes, subscribeToBackdropWindow } from '../../lib/backdrops/store';
+import { nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/seeing/switch';
+import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
+import { explain } from '../../lib/ui/explain';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import Contained from '../Contained';
 import CyclicalLabel from './CyclicalLabel';
@@ -39,6 +42,14 @@ import HomeArrival from './HomeArrival';
  * age, and as an act begins while the page watches, its line shows under the title for 12 seconds (`LINES`), once; a page
  * opened part way through an act, a scrub along SANDBOX's strip or READOUT off says nothing (`lineAt`).
  */
+/** On to the next way of seeing (`../../lib/backdrops/seeing/`): the corner's words and the V key. The reader's own, on anybody's page. */
+const seeNext = (): void => seeIn(nextWay({ layer: seenInNow() }).id);
+/** A press on the corner's words. One made with the pointer gives the page its keys back (the arrows, + and -, ESC fly the sky from the bare page). */
+const pressNext = (event: MouseEvent<HTMLButtonElement>): void => {
+  seeNext();
+  if (event.detail > 0) event.currentTarget.blur();
+};
+
 export default function CyclicalReadout() {
   // Read as a plain name: this file is typechecked before 'cyclical' joins the list of backgrounds (the hookup is its own commit).
   const id: string = useSyncExternalStore(subscribeToBackdrop, backdropState, backdropState).id;
@@ -83,6 +94,20 @@ export default function CyclicalReadout() {
       setSaid(undefined);
     };
   }, [shown, fast, minutes]);
+  // V, as the sky's other keys: on the bare page (or with the corner's own key, or the settings' SEEN IN, just pressed), with nothing held. Whoever else hears the key hears it
+  // first (ANIMATE's V hides a drawing's layer), and one that took it keeps it.
+  useEffect(() => {
+    if (!ours) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'v' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target !== document.body && !(event.target instanceof Element && event.target.matches('[data-seen-in], [data-omega-way]'))) return;
+      window.setTimeout(() => {
+        if (!event.defaultPrevented) seeNext();
+      }, 0);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [ours]);
   if (!ours) return null;
   const extras = (
     <>
@@ -98,23 +123,26 @@ export default function CyclicalReadout() {
   const panes = sandbox.on ? 1 : asked === 2 || asked === 3 || asked === 4 ? asked : 1;
   const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step');
   // Push 3: the scale in view after the phase; inside a galaxy its own stage, and its own time rate on the scale's line.
-  const inside = galaxyLines(meters);
+  const moment = cycleAt(now, minutes);
+  const { f } = moment;
+  const inside = galaxyLines(meters, moment);
   // NO SCALE: which measurements there are to give at this moment (the same rule as SANDBOX's strip and HOME's panel).
-  const { f } = cycleAt(now, minutes);
   const measured = measuresAt(f);
   // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come).
   const where = whereLine(meters, f);
-  // GL6: at the cosmos scale, the universe's true width and whether it is spreading out or drawing in.
+  // GL6: at the cosmos scale, how much of the universe's true width is in view, and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
   const mark = measured.size ? rulerMark(meters) : null;
-  const rate = inside.rate ?? easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity));
+  // Inside a galaxy its worlds' pace and the universe's, each named.
+  const pace = paceLine(f, inside.scale !== null && inside.scale !== 'COSMOS', inside.rate, easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity)));
   // WHOLE (`survey.ts`): the words say so, and how to get back.
   const survey = meters.some((meter) => meter.id === 'survey' && meter.value === 1);
   return (
     <>
       {extras}
-      <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} aria-hidden="true" data-cyclical-readout="" data-cyclical-moment={now} data-sandbox-keep="">
+      <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} data-cyclical-readout="" data-cyclical-moment={now} data-sandbox-keep="">
+        <div aria-hidden="true">
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         {survey ? <div className="font-strong" data-cyclical-survey="">THE WHOLE UNIVERSE. W TAKES YOU BACK</div> : null}
         {said === undefined ? null : (
@@ -123,13 +151,18 @@ export default function CyclicalReadout() {
           </div>
         )}
         <div data-cyclical-clock="">{lines.status}</div>
-        {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{measured.age ? inside.galaxy : unmeasured(inside.galaxy)}</div>}
+        {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
         {where === null ? null : <div data-cyclical-where="">{where}</div>}
         {width === null ? null : <div data-cyclical-width="">{width}</div>}
         {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
         <div className="time-scale" data-time-scale="">
-          {measured.rate ? scaleWords(rate) : `1 S = ${NO_MEASURE}`}
+          {pace}
         </div>
+        </div>
+        {/* The one control in the corner (Luke, 2026-12-22: "switchable layers"): the words say what you look through, a press looks through the next. */}
+        <button type="button" className="seen-in" onClick={pressNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
+          {seenIn(values)}
+        </button>
       </div>
       {mark === null ? null : (
         <div className="cyclical-ruler z-backdrop max-sm:hidden" aria-hidden="true" data-cyclical-ruler="" data-ruler-band={mark.band}>
