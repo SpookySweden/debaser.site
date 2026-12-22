@@ -237,7 +237,9 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   // (Without the suns' glow, which lies over the same sky: bloom.ts.)
   const { BLOOM } = kit.of('starfieldplus', 'bloom.ts');
   BLOOM.on = false;
-  const [inside, going, outside] = [band(0.1), band(0.4), band(0.5)];
+  // (0.48, not 0.5, 2026-12-22: the last far galaxy leaves this picture between 0.50 and 0.51, 3 cells of it at 0.50 on main, and the true width puts the same p a hair farther out;
+  // at 0.48 there were 51 on main.)
+  const [inside, going, outside] = [band(0.1), band(0.4), band(0.48)];
   assert.ok([inside, going, outside].every((cells) => cells > 0 && cells < 400), `no band, and the far galaxies (${inside}, ${going}, ${outside} cells)`);
   BLOOM.on = true;
 }
@@ -390,6 +392,9 @@ for (const kind of ['spiral', 'giant']) {
   // (Read either side of the wave's start, 0.2, and no farther: since LIVING SKY the near wisps and clouds drift in front of
   // the middle, so the reading moves by 0.02 to 0.04 over any camera step of 0.006, wave or none; 0.199 and 0.205 read that
   // drift, not the gold. A gold that comes at once still jumps here, at the first cell of the wave.)
+  // (TRUE BODIES, 2026-12-22: first a few readings where it stands: the camera was put here from the system's own view, 40 notches away, and with the true width the suns' glow takes
+  // four pictures to settle after that (0.611, then 0.693 and steady); settled, the wave's start moves it by 0.003.)
+  for (let n = 0; n < 6; n += 1) round(0.1999);
   const [inside, just] = [round(0.1999), round(0.2001)];
   GRAND.on = true;
   assert.ok(Math.abs(just - inside) < 0.02, `its gold comes up with the wave (${inside.toFixed(3)}, then ${just.toFixed(3)})`);
@@ -504,23 +509,34 @@ for (const kind of ['spiral', 'giant']) {
 
 /* ---- 10. the dotted bracket round the sun followed goes as the grains come */
 {
-  const bracketAt = (world, p) => {
-    const { state, e } = kit.stateAt(world, W, H, VALUES, 40, p);
-    const px = kit.picture(state, VALUES, W, H, e);
+  // (2026-12-22: with no clouds, wisps, grains or far galaxies before it: at the true width the view stands a hair elsewhere, and there a bright cloud lay over all twelve dots.)
+  const clear = { ...VALUES, stars: 0, galaxy: 0, glow: 0 };
+  const bracketAt = (laid, p) => {
+    const world = laid.portrait === undefined ? laid : { ...without(laid), portrait: { ...without(laid).portrait, clouds: [], field: undefined } };
+    const { state, e } = kit.stateAt(world, W, H, clear, 40, p);
+    const px = kit.picture(state, clear, W, H, e);
     const s = world.systems[40];
     const at = place(ST.galaxyCameraOf(state), s.x, s.y, s.z);
     // (Where the render puts it: the sun followed is G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves)'s ruler, as it is in the frame's numbers, so by the camera the frame draws
     // from; the galaxy camera can put it 179.99999999999997 down against 180, a rounding tie a row away.)
     const drawn = place(state.camera, s.x, s.y, s.z);
     const [dx, dy] = [drawn.x, drawn.y];
-    const [x, y] = [Math.round(dx - 0.5), Math.round(dy - 0.5)];
-    // Its ink is a grey: how bright the darkest of its twelve dots is, if every one is that grey or lighter.
-    let least = 255;
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const [a, b] of [[4, 4], [2, 4], [4, 2]]) {
-      const c = px[(y + sy * b) * W + x + sx * a];
-      least = Math.min(least, c & 255, (c >>> 8) & 255, (c >>> 16) & 255);
+    // Its ink is a grey.
+    // (2026-12-22: the sun is held on the middle, a tie between two cells, and which it takes goes by the last digit of the ruler's numbers: of the cells the tie allows, the
+    // bracket is at the one whose twelve dots are all one ink, and that ink is the answer; at none, it is not there.)
+    const tie = (v) => [...new Set([Math.round(v - 0.5 - 1e-6), Math.round(v - 0.5 + 1e-6)])];
+    let best = 0;
+    for (const cy of tie(dy)) for (const cx of tie(dx)) {
+      const inks = new Map();
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const [a, b] of [[4, 4], [2, 4], [4, 2]]) {
+        const c = px[(cy + sy * b) * W + cx + sx * a];
+        inks.set(c, (inks.get(c) ?? 0) + 1);
+      }
+      const [ink, most] = [...inks].sort((q, r) => r[1] - q[1])[0];
+      if (process.env.DEBUG) console.log(p, cx, cy, [...inks].map(([c, n]) => `${n}x${c & 255},${(c >>> 8) & 255},${(c >>> 16) & 255}`).join(' '));
+      if (most === 12) best = Math.max(best, Math.min(ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255));
     }
-    return least;
+    return best;
   };
   for (const kind of ['spiral', 'giant', 'dwarf']) {
     const [inside, half, gone] = [bracketAt(GALAXIES[kind], 0.15), bracketAt(GALAXIES[kind], 0.375), bracketAt(GALAXIES[kind], 0.6)];

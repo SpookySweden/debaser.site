@@ -1,7 +1,7 @@
 import { dye, mix, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { ownStep, PLANET, pullOf, type Free, type Sandbox, type Stepper } from '../starfieldplus/powers';
-import { THROW, type StarState } from '../starfieldplus/sim';
+import { seenPlace, handShare, THROW, type StarState } from '../starfieldplus/sim';
 import { NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
 import { aimAhead, newAim, type Aim } from './aim-ahead';
 import { heartsOf } from './hearts';
@@ -139,9 +139,10 @@ export function stepAimPath(ap: AimPath, galaxy: StarState, values: Values): voi
   if (h <= 0) return none(ap);
   const body = grab.body;
   const v = ap.v;
-  v[0] = grab.vx * THROW;
-  v[1] = grab.vy * THROW;
-  v[2] = grab.vz * THROW;
+  const thrown = THROW * handShare(galaxy, body);
+  v[0] = grab.vx * thrown;
+  v[1] = grab.vy * thrown;
+  v[2] = grab.vz * thrown;
   if (body.kind === PLANET && grab.orbit && Math.hypot(v[0], v[1], v[2]) < 3) return none(ap);
   const count = Math.min(galaxy.systems.length, Math.round(values.systems as number));
   const strength = pullOf(values.pull as number);
@@ -201,6 +202,7 @@ export function stepAimPath(ap: AimPath, galaxy: StarState, values: Values): voi
 }
 
 const where: Projected = { sx: 0, sy: 0, depth: 0 };
+const lineAt = { x: 0, y: 0, z: 0 };
 
 /** The line as dots at least two cells apart, fading along; where it ends in a sun, four dots round the end. */
 export function drawAimPath(ap: AimPath, galaxy: StarState, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
@@ -216,7 +218,9 @@ export function drawAimPath(ap: AimPath, galaxy: StarState, pixels: Uint32Array,
   let endX = Number.NaN;
   let endY = Number.NaN;
   for (let p = 0; p < ap.points; p += 1) {
-    project(camera, path[p * 3] + ox, path[p * 3 + 1] + oy, path[p * 3 + 2] + oz, w, h, where);
+    [lineAt.x, lineAt.y, lineAt.z] = [path[p * 3] + ox, path[p * 3 + 1] + oy, path[p * 3 + 2] + oz];
+    seenPlace(galaxy, lineAt, lineAt); // (TRUE BODIES: among the worlds as they are drawn)
+    project(camera, lineAt.x, lineAt.y, lineAt.z, w, h, where);
     if (where.depth < NEAR_PLANE) continue;
     const x = Math.floor(where.sx);
     const y = Math.floor(where.sy);

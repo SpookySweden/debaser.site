@@ -166,7 +166,14 @@ function inGalaxy(env, values) {
   // (LIVING SKY: a knob the place now sets leaves OMEGA's window as its part lands; NEBULAE with part 2.)
   const { BY_PLACE } = require(path.join(OUT, 'cyclical/def.js'));
   ok(BY_PLACE.includes('nebulae') && !ours.includes('nebulae'), "NEBULAE is not in OMEGA's window: the place says (LIVING SKY part 2)");
-  for (const key of keys(STARFIELD_PLUS_DEF)) if (!BY_PLACE.includes(key)) ok(ours.includes(key), `STARFIELDPLUS's ${key} is in OMEGA's window`);
+  // (TRUE BODIES, 2026-12-19: with the orbits drawn wider (RATIOS.SUN not 1) OMEGA draws bodies at their true size, so SIZE would do nothing: "SIZE has gone from OMEGA: bodies are
+  // drawn at their true size, so it would do nothing". It is in OMEGA's window exactly while SUN is 1, and plain STARFIELDPLUS keeps it either way.)
+  const { RATIOS } = require(path.join(OUT, 'starfieldplus/stretch.js'));
+  for (const key of keys(STARFIELD_PLUS_DEF)) {
+    if (key === 'size') ok(ours.includes('size') === (RATIOS.SUN === 1), `STARFIELDPLUS's size is in OMEGA's window exactly while SUN is 1 (SUN ${RATIOS.SUN}, in the window: ${ours.includes('size')})`);
+    else if (!BY_PLACE.includes(key)) ok(ours.includes(key), `STARFIELDPLUS's ${key} is in OMEGA's window`);
+  }
+  ok(keys(STARFIELD_PLUS_DEF).includes('size'), 'plain STARFIELDPLUS keeps SIZE whatever OMEGA draws');
   ok(ours.filter((k) => k === 'cell').length === 1, 'one GRID');
   ok(CYCLICAL_DEF.knobs.find((k) => k.key === 'cell').max === 6, "and it is CYCLICAL's (2 to 6 px)");
   ok(CYCLICAL_DEF.tabs[0].id === 'cycle' && new Set(CYCLICAL_DEF.tabs.map((t) => t.id)).size === CYCLICAL_DEF.tabs.length, 'CYCLE first, no tab twice');
@@ -206,7 +213,7 @@ function inGalaxy(env, values) {
     const env = { w: W, h: H, pointer: null, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
     // (STARFIELDPLUS's NEBULAE laid straight on: OMEGA's window has no NEBULAE since LIVING SKY part 2, so a reader's is never
     // read in and OMEGA's own 60 would stand; this galaxy has no portrait, so its old nine draw by that number.)
-    const v = { ...omegaValues({ ...SD, dustlight: 0, ...changes }), nebulae: SD.nebulae };
+    const v = { ...omegaValues({ ...SD, dustlight: 0, ...changes }), nebulae: SD.nebulae, size: SD.size }; // (TRUE BODIES: SIZE has left OMEGA's window while the true sun is on, so STARFIELDPLUS's own value is laid on, as NEBULAE's)
     const state = inGalaxy(env, v);
     for (let n = 0; n < frames; n += 1) engine.step(state, v, env);
     const px = new Uint32Array(W * H);
@@ -218,12 +225,19 @@ function inGalaxy(env, values) {
   // off: one camera, gearG 1, dot for dot"; geared, each system is drawn STARS times as far apart, so the picture is meant to change.)
   const GEAR = require(path.join(OUT, 'starfieldplus/stretch.js'));
   const geared = GEAR.RATIOS.STARS !== 1;
+  // (TRUE BODIES, 2026-12-19: and with the true sun and moons off, which OMEGA draws on: the same old picture, dot for dot, is what these pin.)
+  const widened = GEAR.RATIOS.SUN !== 1;
+  const moonsOut = GEAR.RATIOS.MOONS !== 1;
   const gearOff = (draw) => {
     GEAR.gearStars(false);
+    GEAR.trueSun(false);
+    GEAR.trueMoons(false);
     try {
       return draw();
     } finally {
       GEAR.gearStars(geared);
+      GEAR.trueSun(widened);
+      GEAR.trueMoons(moonsOut);
     }
   };
   ok(gearOff(() => stagesOff(() => print({ holes: 0, flybys: 100 }, 900))) === '6354b1c3fba9d89a', "STARFIELDPLUS's pinned DRIFT, dot for dot through OMEGA");
@@ -1237,7 +1251,7 @@ const rolledOut = (state, values, env, most = 80) => {
     const readings = () => engine.meters(state, v, env);
     const scale = () => readings().find((r) => r.id === 'scale').value;
     const z0 = state.galaxy.visit.zoom;
-    ok(scale() === 1, 'pulled back round its sun: the readout says GALAXY');
+    ok(scale() === 1, `pulled back round its sun: the readout says GALAXY (scale ${scale()}, zoom ${z0}, shown ${state.galaxy.visit.shown}, arrive ${state.galaxy.visit.arrive}, planet ${state.galaxy.visit.planet}, zoomMost ${ST.zoomMost(state.galaxy, state.galaxy.visit, v)}, SUN ${require(path.join(OUT, 'starfieldplus/stretch.js')).RATIOS.SUN}, portrait ${state.galaxy.portrait !== null})`);
     state.galaxy.visit.zoom = 1;
     ok(scale() === 1, 'rolling in to its system, not there yet: GALAXY still');
     state.galaxy.visit.shown = 1;
@@ -1817,14 +1831,17 @@ const rolledOut = (state, values, env, most = 80) => {
   engine.action(state, EW.EDIT_FOLLOW, v, env);
   {
     const cam = galaxy.camera;
-    const to = { x: pf.x - cam.x, y: pf.y - cam.y, z: pf.z - cam.z };
+    // (TRUE BODIES, 2026-12-19: the camera is held on where the world is DRAWN, which the widened orbits move from where it is: `freePlace`.)
+    const shown = ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
+    const to = { x: shown.x - cam.x, y: shown.y - cam.y, z: shown.z - cam.z };
     const d = Math.hypot(to.x, to.y, to.z);
     const ahead = (Math.sin(cam.yaw) * Math.cos(cam.pitch) * to.x + Math.sin(cam.pitch) * to.y + Math.cos(cam.yaw) * Math.cos(cam.pitch) * to.z) / d;
     // As far off as a visit to the planet stands (sim.ts visitDistance: 3.5 of its radii and a little, to fit the screen).
     const away = ((pf.r * 3.5 + 0.3) * cam.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
     ok(live.hold.id === pid && ahead > 1 - 1e-9 && Math.abs(d - away) < 1e-9 * away, `F1: FOLLOW holds the camera on ${pid}, ${d.toFixed(2)} off (a visit's stand), looking straight at it`);
     for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
-    const off = Math.hypot(cam.x - pf.x - live.hold.dx, cam.y - pf.y - live.hold.dy, cam.z - pf.z - live.hold.dz);
+    const kept = ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
+    const off = Math.hypot(cam.x - kept.x - live.hold.dx, cam.y - kept.y - live.hold.dy, cam.z - kept.z - live.hold.dz);
     ok(pf.alive && off < 1e-9, 'F1: and keeps it there as it moves (60 steps)');
     // (The camera put back on the sun's hold, where the rest of this section expects it.)
     live.hold = sunHold;
@@ -1943,10 +1960,12 @@ const rolledOut = (state, values, env, most = 80) => {
   ok(Math.abs(sun.m - madeSun.mass * 1.5) < 1e-9 * madeSun.mass, 'F4: and its sun goes into the sky as heavy as it was drawn');
   const pf = live.bound.get(pid);
   const cam = galaxy.camera;
-  const rel = { x: cam.x - pf.x, y: cam.y - pf.y, z: cam.z - pf.z, yaw: cam.yaw, pitch: cam.pitch };
+  const shownAt = () => ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
+  const rel = { x: cam.x - shownAt().x, y: cam.y - shownAt().y, z: cam.z - shownAt().z, yaw: cam.yaw, pitch: cam.pitch };
   const sunFrom = { x: sun.x, y: sun.y, z: sun.z };
   for (let n = 0; n < 600; n += 1) engine.step(state, v, env);
-  const off = Math.hypot(cam.x - pf.x - rel.x, cam.y - pf.y - rel.y, cam.z - pf.z - rel.z);
+  const nowShown = shownAt();
+  const off = Math.hypot(cam.x - nowShown.x - rel.x, cam.y - nowShown.y - rel.y, cam.z - nowShown.z - rel.z);
   const sunMoved = Math.hypot(sun.x - sunFrom.x, sun.y - sunFrom.y, sun.z - sunFrom.z);
   engine.render(state, v, px, palette, env);
   ok(pf.alive && off < 1e-9 && cam.yaw === rel.yaw && cam.pitch === rel.pitch, `F1: 600 steps on, ${pid}'s place against the camera is the same to a hair (off ${off.toExponential(1)}; the sun moved ${sunMoved.toFixed(3)}; held on ${live.hold?.id})`);
@@ -1959,7 +1978,8 @@ const rolledOut = (state, values, env, most = 80) => {
   pf.vx = sun.vx;
   pf.vy = sun.vy;
   pf.vz = sun.vz;
-  const camWas = { x: pf.x + live.hold.dx, y: pf.y + live.hold.dy, z: pf.z + live.hold.dz };
+  const lastShown = ST.freePlace(galaxy, pf, { x: 0, y: 0, z: 0 });
+  const camWas = { x: lastShown.x + live.hold.dx, y: lastShown.y + live.hold.dy, z: lastShown.z + live.hold.dz };
   for (let n = 0; n < 10 && pf.alive; n += 1) engine.step(state, v, env);
   const jump = Math.hypot(cam.x - camWas.x, cam.y - camWas.y, cam.z - camWas.z);
   const far = Math.hypot(cam.x - sun.x, cam.y - sun.y, cam.z - sun.z);
@@ -2520,13 +2540,22 @@ const rolledOut = (state, values, env, most = 80) => {
     const sun = sys[keptVisit.system];
     const wantUnits = (spiral.galaxy.w * Math.hypot(cam.x - sun.x, cam.y - sun.y, cam.z - sun.z)) / cam.focal;
     const scale = O.scaleOf(spiral);
-    ok(Math.abs(ruler - (scale >= 2 ? (wantUnits * 0.25) / 63_241 : wantUnits * 23)) <= 1e-9 * ruler && ruler > 0 && ruler < st.acrossLy * 2, `M2: the ruler's reading, the view's width at the visited sun (${ruler.toPrecision(3)} LY across at scale ${scale})`);
+    // (TRUE BODIES, 2026-12-22: in a system's ruler its orbits are drawn SUN times as wide as their numbers, so a unit is that many times fewer AU.)
+    const wide = require(path.join(OUT, 'starfieldplus/stretch.js')).RATIOS.SUN;
+    ok(Math.abs(ruler - (scale >= 2 ? (wantUnits * 0.25) / wide / 63_241 : wantUnits * 23)) <= 1e-9 * ruler && ruler > 0 && ruler < st.acrossLy * 2, `M2: the ruler's reading, the view's width at the visited sun (${ruler.toPrecision(3)} LY across at scale ${scale})`);
   }
   spiral.galaxy.visit.planet = 0;
   const au = meterOf(spiral, 'sun-au');
   { const vis = spiral.galaxy.visit; const pl = spiral.galaxy.systems[vis.system].planets[vis.planet]; ok(vis.planet >= 0 && Math.abs(au - pl.a * 0.25) < 1e-9, `at a planet: ${au} AU from its sun (its orbit times 0.25)`); }
   ok(/AU/.test(RO.whereLine(engine.meters(spiral, v, env)) ?? ''), 'the label says it in AU');
   ok(meterOf(spiral, 'ruler-ly') < 0.01, `M2: at a planet the ruler reads in AU, a system's width (${meterOf(spiral, 'ruler-ly')} LY)`);
+  {
+    // (2026-12-22: and agrees with the orbits on the screen: at a system's own view it is about as wide as the system's own reach, twice over, never SUN times it.)
+    const at = spiral.galaxy.systems[spiral.galaxy.visit.system];
+    const acrossAu = meterOf(spiral, 'ruler-ly') * 63_241;
+    const reachAu = at.reach * 0.25;
+    ok(acrossAu > reachAu && acrossAu < reachAu * 12, `M2: the ruler agrees with the orbits it is laid over (the view ${acrossAu.toFixed(1)} AU across, the system reaching ${reachAu.toFixed(1)} AU each way)`);
+  }
 
   // A dwarf: no heart, so TO THE HEART does nothing; heart-suns 0.
   const dwarf = intoKind('dwarf');

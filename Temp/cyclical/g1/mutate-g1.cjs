@@ -24,13 +24,15 @@ const PLANTS = {
   'a key keeps the ruler': [D, '    goLetGo(state.galaxy);\n    if (state.galaxy !== null) glideBack(state.galaxy);', '    if (state.galaxy !== null) glideBack(state.galaxy);'],
 };
 const FH = 'backdrops/cyclical/fated-hookup.ts';
-PLANTS['fated given no frame'] = [FH, '      frame: (p, k) => { inFrameOf(galaxy, p.x, p.y, p.z, k, p); },\n', ''];
-PLANTS['fated framed as the galaxy'] = [FH, 'frame: (p, k) => { inFrameOf(galaxy, p.x, p.y, p.z, k, p); }', 'frame: (p) => { inFrameOf(galaxy, p.x, p.y, p.z, -1, p); }'];
+PLANTS['fated given no frame'] = [FH, '      frame: (p, k) => { inFrameDrawn(galaxy, p.x, p.y, p.z, k, p); },\n', ''];
+PLANTS['fated framed as the galaxy'] = [FH, 'frame: (p, k) => { inFrameDrawn(galaxy, p.x, p.y, p.z, k, p); }', 'frame: (p) => { inFrameDrawn(galaxy, p.x, p.y, p.z, -1, p); }'];
 PLANTS['fated never geared'] = [FH, "geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,", 'geared: () => false,'];
 PLANTS['fated always geared'] = [FH, "geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,", 'geared: () => true,'];
 PLANTS['a flight takes the held attend'] = [D, '  if (k < 0 || galaxy.ruler.attend >= 0) return;', '  if (k < 0) return;'];
 PLANTS['a crash of suns clears the attend'] = [D, '  if (k < 0 || galaxy.ruler.attend >= 0) return;', '  if (k < 0) { attendTo(galaxy, -1); return; }\n  if (galaxy.ruler.attend >= 0) return;'];
 PLANTS['a flight lets go an attend it never took'] = [D, '  if (k < 0 || galaxy.ruler.attend >= 0) return;\n  GO_RULER.set(galaxy, k);', '  GO_RULER.set(galaxy, k);\n  if (k < 0 || galaxy.ruler.attend >= 0) return;'];
+PLANTS['a crash mark at the compact place'] = [D, '    else seenPlace(galaxy, { x: m.x, y: m.y, z: m.z }, markAt);', '    else [markAt.x, markAt.y, markAt.z] = [m.x, m.y, m.z];'];
+PLANTS['the ruler of a system by the compact orbits'] = [D, '(units * RULER_AU_PER_UNIT) / wide / AU_PER_LY', '(units * RULER_AU_PER_UNIT) / AU_PER_LY'];
 const only = process.argv[2];
 let bad = 0;
 const lib = path.join(ROOT, 'Temp', 'g1-hooks-plant-lib');
