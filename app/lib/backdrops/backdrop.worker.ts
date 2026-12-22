@@ -112,7 +112,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (engine === null || canvas === null || context === null) throw new Error(`no background "${message.engine}" here`);
       const kept = state !== null && engine === was && engine.keeps === true;
       // The same world on a new grid: sizing the canvas empties it, so the last picture is put back, stretched, until the next step's.
-      const last = kept ? new OffscreenCanvas(canvas.width, canvas.height) : null;
+      const last = kept && typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(canvas.width, canvas.height) : null;
       last?.getContext('2d')?.drawImage(canvas, 0, 0);
       canvas.width = message.w;
       canvas.height = message.h;
