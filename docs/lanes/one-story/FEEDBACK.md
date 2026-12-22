@@ -1,0 +1,8 @@
+# FEEDBACK and more to do (coordinator, 2026-12-22 17:55Z)
+1. LUKE HAS SAID YES TO ALL OF IT, names too (asked "The wording fixes: yes, all of them, or not yet?", he answered yes). So FRICTION, GALAXIES ALIGHT and IN VIEW 31 OF 93 BILLION LIGHT-YEARS ship with the plain mends. Anything beyond the brief's table still comes as a proposal.
+2. From the lane that looked at the live page (`docs/lanes/look-at-it/FAULTS.md` on the branch `claude/look-at-it`, with pictures):
+   - Number 9 and J1: after the cycle turns, somebody still inside a galaxy reads `AGE 6 DAYS` over `FADING · 8.4 BILLION YEARS IN`, and from minute 55 `— IN` and `— FROM ITS SUN`. The galaxy's line is made in `cyclical/fate.ts` about line 149 (`readout.ts` describes it at 102): those are its own years, from the cycle it was born in. Say so on screen (a galaxy kept from the last cycle is named as that), and never a bare dash.
+   - Number 13: in a galaxy not yet lit the corner says `UNLIT` over `NEAREST SUN 3,300 LY · 3 SUNS WITHIN 3,300 LY`. No suns are counted before they light.
+   - Number 8: paused, the corner still says `1 S = 1 DAY` while the strip says PAUSED. (`claude/sandbox-faults` mends the pause itself and is landing: merge `main`, then see that the corner agrees.)
+   - Number 18: in an old galaxy the colour choices SKY, WHITE, DYES and WARM all give the same yellow galaxy, so WHITE isn't white. Words only here: if the choice can't apply, the settings window says so beside it.
+   - Number 10, the label's half: `1 MOON` on a world whose card says `9 MOONS`. The count itself is `claude/body-editor-b6`'s to mend; make the label read the same count once it has.
