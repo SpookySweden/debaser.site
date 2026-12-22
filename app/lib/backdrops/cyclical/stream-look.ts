@@ -235,7 +235,7 @@ export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: Un
     const mate = pair !== undefined ? pair(i) : -1;
     const colours: [number] | [number, number] = mate >= 0 && mate !== i ? [colourOf(i), colourOf(mate)] : [colourOf(i)];
     if (mate >= 0) used.add(mate);
-    const r = frame.discOf(rails.holeMass[k], s, h);
+    const r = frame.discOf(rails.holeMass[k], s, h) * (frame.grown?.(k) ?? 1);
     const id = cycle.holes[k].id * 131 + i;
     const wind = (hash(0x3b91, cycle.holes[k].id) & 1) === 0 ? 1 : -1;
     // The hole at each copy that shows, the galaxy at the copy of its own nearest it (a universe's wrap is `ws` by `hs` cells).

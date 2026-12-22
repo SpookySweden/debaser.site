@@ -13,7 +13,7 @@ import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
-import { actAt, heartBornOf, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
+import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
@@ -231,6 +231,8 @@ const GLOW_LEAST = 2.5;
 const RING_WIDTH = GLOW_SPAN * BIGGEST_DISC;
 const RIM_WARM = 4;
 const RIM_DYE = 'tangerine';
+/** ...which comes little by little over this much more of its size, as a hole grows, feeds or is rolled in on. */
+const RIM_COMES = 0.3;
 const ringOf = (r: number): number => Math.max(GLOW_LEAST, Math.min(r * GLOW_SPAN, RING_WIDTH * lensUnit));
 
 /** Matter's colour by what it has left (A2, "wood more than ash"): fresh, then gold, red, and ash. From the site's dyes. */
@@ -751,6 +753,16 @@ export function discOf(mass: number, s: number, h = 0): number {
   if (raw <= top) return raw;
   return top + (DISC.most - DISC.from) * h * (1 - Math.exp(-(raw - top) / (DISC.soft * h)));
 }
+
+/**
+ * NOTHING POPS: a hole on the web comes from nothing when it is born, over the first of these shares of the cycle, and grows to its full disc by the
+ * law its words and its galaxy's heart go by (`heartShareAt`: a seed, then grown some minutes later). Everything of a hole's goes by this disc:
+ * its light, its bend, its pull, and what is pointed at. (A galaxy needs none of it: its light climbs by its own burning.)
+ */
+const HOLE_COMES = 0.012;
+const comeOf = (cycle: Pick<Cycle, 'holes'>, f: number, k: number): number => smooth(Math.max(0, Math.min(1, (f - cycle.holes[k].born) / HOLE_COMES)));
+export const grownOf = (cycle: Pick<Cycle, 'holes' | 'n'>, f: number, k: number): number => heartShareAt(f, cycle.holes[k].born, cycle.holes[k].id, cycle.n) * comeOf(cycle, f, k);
+const holeDisc = (cycle: Cycle, rails: RailState, k: number, s: number, h = 0): number => discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k);
 
 /**
  * The goo's rows `y0` to `y1` (not included) into `layer`, from the counts `density`: smoothed a little (1-2-1 each way),
@@ -1277,7 +1289,7 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
   if (small.outside > 0 || matterOut) {
     for (let j = 0; j < Math.min(state.lenses, born.length); j += 1) {
       const k = born[j];
-      const ring = discOf(rails.holeMass[k], ss) * RING;
+      const ring = holeDisc(cycle, rails, k, ss) * RING;
       if (!(ring >= 1)) continue;
       const x0 = fold((rails.holeX[k] - cam.x) * ss + w / 2, pw);
       const y0 = fold((rails.holeY[k] - cam.y) * ss + h / 2, ph);
@@ -1287,8 +1299,8 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
     }
   }
   for (const k of born) {
-    const r = discOf(rails.holeMass[k], ss);
-    const glow = Math.max(1, GLOW_LEAST * sigma, r * GLOW_SPAN);
+    const r = holeDisc(cycle, rails, k, ss);
+    const glow = Math.max(1, GLOW_LEAST * sigma, r * GLOW_SPAN) * comeOf(cycle, rails.f, k);
     const reach = r + glow;
     const r2 = r * r;
     const reach2 = reach * reach;
@@ -1403,11 +1415,13 @@ function copiesOf(c: number, span: number, size: number, reach: number, free: bo
  * fading out over a few cells and dithered like the goo, so it reads as light, not a drawn line; it only lights empty sky.
  * `lit`: the realm's pulse, lightening the ring toward `bright`, most next to the disc (light only).
  */
-function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number, rippling = false): void {
+function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number, rippling = false, come = 1): void {
   if (rippling && wave.strength > 0) drawWave(pixels, w, h, cx, cy, r, bright, floor);
   const tones = GOO_TONES.length;
-  const span = ringOf(r);
+  // (`come`: a hole just born has its ring of light little by little, as its disc.)
+  const span = ringOf(r) * come;
   const warm = r > BIGGEST_DISC * lensUnit && state.palette !== null ? dye(state.palette, RIM_DYE) : 0;
+  const warmth = 0.6 * smooth(Math.min(1, Math.max(0, r / (BIGGEST_DISC * lensUnit) - 1) / RIM_COMES));
   const out = r + span;
   const x0 = Math.max(0, Math.floor(cx - out));
   const x1 = Math.min(w - 1, Math.ceil(cx + out));
@@ -1431,7 +1445,7 @@ function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: numbe
         if (warm !== 0) {
           // A great disc's rim: a thin warm dithered ring at its edge, four cells deep.
           const near = 1 - (Math.sqrt(d2) - r) / RIM_WARM;
-          if (near > 0 && near * near * 1.2 > BAYER[((y & 3) << 2) + (x & 3)]) pixels[y * w + x] = mix(pixels[y * w + x] === 0 ? floor : pixels[y * w + x], warm, 0.6 * near);
+          if (near > 0 && near * near * 1.2 > BAYER[((y & 3) << 2) + (x & 3)]) pixels[y * w + x] = mix(pixels[y * w + x] === 0 ? floor : pixels[y * w + x], warm, warmth * near);
         }
       }
     }
@@ -2105,7 +2119,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (DARK.look === 'goo') pixels.set(state.gooLayer);
   // UV3b: the web's threads bend toward a hole that is taking something (web-bend.ts), on the goo alone, before anything else is laid.
   // (GL6b: a hole keeps its size while space spreads, its disc from the size zoom; the frame's callers hand it `s`.)
-  const unvFrame: UniverseFrame = { cycle, rails, s, ox, oy, ws, hs, free, discOf: (mass, at, hh) => discOf(mass, at / low.k, hh), copiesOf };
+  const unvFrame: UniverseFrame = { cycle, rails, s, ox, oy, ws, hs, free, discOf: (mass, at, hh) => discOf(mass, at / low.k, hh), grown: (k) => grownOf(cycle, rails.f, k), copiesOf };
   if (DARK.look === 'goo') bendWebToHoles(pixels, w, h, unvFrame);
 
   // OMEGA GRAND part 4: the far galaxies behind the web and each galaxy's companions (`deepfield.ts`), under the galaxies.
@@ -2143,7 +2157,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     const look = holeLookOf(cycle, k, rails.t, rails.f);
     if (look.state === 0) continue;
     looks.set(k, look);
-    if (fed < FED_LENSES && !lensed.includes(k) && discOf(rails.holeMass[k], s / low.k, h) <= BIGGEST_DISC * lensUnit) {
+    if (fed < FED_LENSES && !lensed.includes(k) && holeDisc(cycle, rails, k, s / low.k, h) <= BIGGEST_DISC * lensUnit) {
       lensed.push(k);
       fed += 1;
     }
@@ -2152,7 +2166,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // at most RIM.budget screens of cells a frame; the rest as they always were.
   let rimLeft = RIM.budget * w * h;
   for (const k of lensed) {
-    const r = discOf(rails.holeMass[k], s / low.k, h);
+    const r = holeDisc(cycle, rails, k, s / low.k, h);
     const great = r > BIGGEST_DISC * lensUnit;
     if (great && (RIM.bend === null || rimLeft <= 0)) continue;
     const ring = r * RING;
@@ -2171,9 +2185,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const bright = dye(palette, PULSE_DYE);
   const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
   for (const k of born) {
-    const r = discOf(rails.holeMass[k], s / low.k, h);
+    const r = holeDisc(cycle, rails, k, s / low.k, h);
+    const come = comeOf(cycle, rails.f, k);
     const reach = r + ringOf(r);
-    for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
+    for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM, come);
     const look = looks.get(k);
     // UV3b: the bubbles a blazing hole has blown, fading over a few minutes once it is quiet (a faded one in the goo's own tone).
     const bubble = bubbleOf(cycle, k, rails.t, rails.f);
@@ -2694,7 +2709,7 @@ function holeAt(state: CyclicalState, env: EngineEnv, px: number, py: number): b
   const at = cellToUniverse(low, px, py);
   for (let k = 0; k < state.cycle.holes.length; k += 1) {
     if (!(rails.holeMass[k] > 0)) continue;
-    if (Math.hypot(nearOn(rails.holeX[k] - at.x, W), nearOn(rails.holeY[k] - at.y, H)) * low.s <= discOf(rails.holeMass[k], low.s / low.k, env.h)) return true;
+    if (Math.hypot(nearOn(rails.holeX[k] - at.x, W), nearOn(rails.holeY[k] - at.y, H)) * low.s <= holeDisc(state.cycle, rails, k, low.s / low.k, env.h)) return true;
   }
   return false;
 }
@@ -2851,7 +2866,7 @@ export function holesShown(state: CyclicalState, env: EngineEnv): { x: number; y
   const out: { x: number; y: number; r: number }[] = [];
   for (let k = 0; k < cycle.holes.length; k += 1) {
     if (!(rails.holeMass[k] > 0)) continue;
-    const r = Math.max(discOf(rails.holeMass[k], low.s / low.k, env.h), 1);
+    const r = Math.max(holeDisc(cycle, rails, k, low.s / low.k, env.h), 1);
     const x = env.w / 2 + nearOn(rails.holeX[k] - at.x, W) * low.s;
     const y = env.h / 2 + nearOn(rails.holeY[k] - at.y, H) * low.s;
     if (x > -3 * r && x < env.w + 3 * r && y > -3 * r && y < env.h + 3 * r) out.push({ x, y, r });
@@ -3034,7 +3049,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   for (let k = 0; k < cycle.holes.length; k += 1) {
     if (!(rails.holeMass[k] > 0)) continue;
     const d = cells(rails.holeX[k], rails.holeY[k]);
-    if (d <= Math.max(discOf(rails.holeMass[k], low.s / low.k, env.h), 1) + 1.5 && d < bestD) {
+    if (d <= Math.max(holeDisc(cycle, rails, k, low.s / low.k, env.h), 1) + 1.5 && d < bestD) {
       best = k;
       bestD = d;
     }
