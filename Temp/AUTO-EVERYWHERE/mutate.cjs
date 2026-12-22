@@ -7,7 +7,7 @@ const PLANTS = [
   ['never steps down', NEAR, 'over: 14,', 'over: 1400,'],
   ['never comes back', NEAR, 'calm: [0.88, 0.88, 0.68]', 'calm: [0, 0, 0]'],
   ['one slow frame counts', GOV, 'return a[m >> 1];', 'return a[m - 1];'],
-  ['a pause is not a coming afresh', NEAR, 'if (now - n.last > JUMP_MS) n.here = now;', ''],
+  ['a pause is not a coming afresh', NEAR, 'if (held || now - n.last > JUMP_MS)', 'if (held)'],
   ['no settling', NEAR, 'settles: 2_000', 'settles: 0'],
   ['a flight judged', NEAR, "at ?? (n.place === null ? 'galaxy' : null)", "at ?? n.place ?? 'galaxy'"],
   ['to and fro', NEAR, 'calm: [0.88, 0.88, 0.68]', 'calm: [1, 1, 1]'],
