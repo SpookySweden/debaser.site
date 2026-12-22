@@ -23,7 +23,7 @@ In a saved scene in OMEGA itself, a spiral against the worst painted one: 5.26 b
 own have there. It holds in every COLOURS and way of seeing. No galaxy was made brighter. STARFIELDPLUS by itself is untouched.
 
 **The check:** no number loosened. The kit now switches the look on as OMEGA does, and a claim says so; claims 1, 2 and 3 are held in NATURAL and in the free colours.
-A far galaxy twice as bright beside it, and the haze at full ink, both turn it red. Its planted bugs had gone stale (23 found no line or bit nothing, most since
+A far galaxy twice as bright beside it, and the haze at full ink, both turn it red. Its planted bugs had gone stale (22 found no line or bit nothing, many since
 `sim.ts` was split): re-aimed at today's code. Two were taken out because what they broke is gone: "no embers" and "the band there too long".
 
 **For the night sky's lane, not touched here:** `draw-behind.ts` `farDrawn` keeps its objects from picture to picture, so close to a star a painted galaxy could wear
