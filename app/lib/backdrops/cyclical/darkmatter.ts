@@ -433,7 +433,8 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
   if (DARK.look === 'layer') {
     const bent = light * farLit(rails.f);
     if (bent > LEAST) DREW.specks = drawBent(pixels, w, h, view, cycle, rails, palette, ground, bent);
-    drawWeb(pixels, w, h, view, cycle, rails, palette, ground, thinned(near, THINS), clock, still);
+    // (While the opening's colours thin the web comes in only where they have gone: that picture stays as it is, Luke, 2026-12-22.)
+    drawWeb(pixels, w, h, view, cycle, rails, palette, ground, thinned(near, THINS) * come, clock, still, rails.f < OPENING.gone);
   } else if (light > LEAST) {
     drawFar(own.far, pixels, w, h, view, field, rails.f, inks, light);
     drawThreads(own.threads, pixels, w, h, view, field, rails.f, inks, light);

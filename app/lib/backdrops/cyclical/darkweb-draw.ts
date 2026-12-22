@@ -33,9 +33,14 @@ export function solidAt(f: number): number {
   return 0;
 }
 
+/** How it is drawn while things shine: the map, or the strands of the second round. */
+export const WEB: { look: 'map' | 'strands' } = { look: 'map' };
+
 const BLACK = pixel(0, 0, 0);
 const luma = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+/** Where the dots of the dither start, so that they slide with the web under a hand and do not boil on it. */
+const pinned = (view: LayerView): [number, number] => [Math.round(view.cx * view.s) & 3, Math.round(view.cy * view.s) & 3];
 const [TOX, TOY] = [GW / W, GH / H];
 const fold = (v: number, span: number): number => v - span * Math.floor(v / span);
 
@@ -52,10 +57,11 @@ function bodyInks(palette: Palette, ground: number): Uint32Array {
   return Uint32Array.of(mix(ground, BLACK, 0.8), mix(ground, BLACK, 0.25), mix(ground, ash, 0.14), mix(ground, ash, 0.27), mix(ground, ash, 0.42), mix(ground, ash, 0.6), mix(ground, mix(ash, pale, 0.45), 0.72), mix(ground, pale, 0.78));
 }
 
-function drawBody(pixels: Uint32Array, w: number, h: number, view: LayerView, layer: { now: Layer; was: Layer | null; over: number }, palette: Palette, ground: number, solid: number): void {
+function drawBody(pixels: Uint32Array, w: number, h: number, view: LayerView, layer: { now: Layer; was: Layer | null; over: number }, palette: Palette, ground: number, solid: number, only: boolean): void {
   const { now, was, over } = layer;
   const least = now.top + 0.02 + (BODY.least - now.top - 0.02) * Math.sqrt(solid);
   const tones = bodyInks(palette, ground);
+  const [dx0, dy0] = pinned(view);
   if (deep.length !== w * h) deep = new Float32Array(w * h);
   else deep.fill(0);
   const fromX = (view.cx + (0.5 - w / 2) / view.s) * TOX - 0.5;
@@ -93,14 +99,14 @@ function drawBody(pixels: Uint32Array, w: number, h: number, view: LayerView, la
       const i = y * w + x;
       curve(g - ix - 1, c);
       const up = rows[ix] * c[0] + rows[ix + 1] * c[1] + rows[ix + 2] * c[2] + rows[ix + 3] * c[3] - least;
-      const dither = (BAYER4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
+      const dither = (BAYER4[(((y + dy0) & 3) << 2) | ((x + dx0) & 3)] + 0.5) / 16;
       const bare = pixels[i] === 0 || pixels[i] === ground;
       if (up <= 0 || up < crumbles * dither) {
         if (bare && x >= cast && y >= cast && deep[i - cast * w - cast] > 0.12 + 0.3 * dither) pixels[i] = tones[deep[i - cast * w - cast] > 0.5 ? 0 : 1];
         continue;
       }
       deep[i] = up;
-      if (!bare && luma(pixels[i]) > coat) continue;
+      if (!bare && (only || luma(pixels[i]) > coat)) continue;
       const slope = rows[ix] * c[4] + rows[ix + 1] * c[5] + rows[ix + 2] * c[6] + rows[ix + 3] * c[7];
       const fall = falls[ix] * c[0] + falls[ix + 1] * c[1] + falls[ix + 2] * c[2] + falls[ix + 3] * c[3];
       // Its height is the root of how far it is over the least, so its sides stand straight up at its edge and it is round, like a drop.
@@ -240,6 +246,127 @@ function drawWoven(pixels: Uint32Array, w: number, h: number, view: LayerView, l
   }
 }
 
+/* ---------------------------------------------------------------- the map */
+
+/**
+ * THE MAP (Luke's own reference for "more artistically", 2026-12-22): the web as the sheet it really is. Its dots set out on an even
+ * lattice, so the square between four neighbours is a patch of one sheet; as the web gathers, each patch is stretched thin across
+ * a void or folded down to a line. Each is laid down whole, with the same weight however it is stretched, so what is thick
+ * is where the sheet has folded on itself: threads that fork and thin to hairs, and hairs across the voids, none of them drawn by hand.
+ * The colour is how thick it is and nothing else. `fine`: samples a cell of a patch's side. `thin`, `full`: the thicknesses the scale runs between (doublings against even). `calm`: how much of its colour it keeps. `crisp`: how far a hair is picked out from what lies about it.
+ */
+export const MAP = { fine: 1.15, thin: -1, full: 5.6, calm: 0.68, crisp: 0.9 };
+const MAP_TONES = 24;
+let sheet = new Float32Array(0);
+let about = new Float32Array(0);
+let work = new Float32Array(0);
+/** `a` run together over a square of `of` cells each way, into `out`. */
+function boxed(a: Float32Array, out: Float32Array, tmp: Float32Array, w: number, h: number, of: number): void {
+  const n = of * 2 + 1;
+  for (let y = 0; y < h; y += 1) {
+    const r = y * w;
+    let sum = a[r] * (of + 1);
+    for (let x = 1; x <= of; x += 1) sum += a[r + x];
+    for (let x = 0; x < w; x += 1) {
+      tmp[r + x] = sum / n;
+      sum += a[r + Math.min(w - 1, x + of + 1)] - a[r + Math.max(0, x - of)];
+    }
+  }
+  for (let x = 0; x < w; x += 1) {
+    let sum = tmp[x] * (of + 1);
+    for (let y = 1; y <= of; y += 1) sum += tmp[y * w + x];
+    for (let y = 0; y < h; y += 1) {
+      out[y * w + x] = sum / n;
+      sum += tmp[Math.min(h - 1, y + of + 1) * w + x] - tmp[Math.max(0, y - of) * w + x];
+    }
+  }
+}
+let mapInks: { palette: Palette | null; ground: number; inks: Uint32Array } = { palette: null, ground: -1, inks: new Uint32Array(0) };
+function mapInksOf(palette: Palette, ground: number): Uint32Array {
+  if (mapInks.palette === palette && mapInks.ground === ground) return mapInks.inks;
+  const violet = mix(dye(palette, 'royal-blue'), dye(palette, 'orchid'), 0.55);
+  const stops: [number, number, number][] = [[0, violet, 0], [0.3, violet, 0.3], [0.52, dye(palette, 'orchid'), 0.5], [0.72, dye(palette, 'salmon'), 0.66], [0.88, dye(palette, 'tangerine'), 0.8], [1, mix(dye(palette, 'tangerine'), dye(palette, 'daffodil'), 0.55), 0.95]];
+  const inks = Uint32Array.from({ length: MAP_TONES }, (_, t) => {
+    const u = t / (MAP_TONES - 1);
+    let k = 0;
+    while (k < stops.length - 2 && u > stops[k + 1][0]) k += 1;
+    const [a, b] = [stops[k], stops[k + 1]];
+    const v = (u - a[0]) / (b[0] - a[0]);
+    return mix(ground, mix(a[1], b[1], v), (a[2] + (b[2] - a[2]) * v) * MAP.calm);
+  });
+  mapInks = { palette, ground, inks };
+  return inks;
+}
+function drawMap(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState, palette: Palette, ground: number, share: number): void {
+  const { cols, rows } = cycle.goo;
+  const { gooX, gooY, gooIn } = rails;
+  if (sheet.length !== w * h) sheet = new Float32Array(w * h);
+  else sheet.fill(0);
+  const { s } = view;
+  const [ws, hs] = [W * s, H * s];
+  const [left, top] = [view.cx * s - w / 2, view.cy * s - h / 2];
+  const { qx, qy } = cycle.goo;
+  const near = (d: number, span: number): number => d - span * Math.round(d / span);
+  for (let r = 0; r < rows; r += 1) {
+    const under = ((r + 1) % rows) * cols;
+    for (let c = 0; c < cols; c += 1) {
+      const a = r * cols + c;
+      const b = r * cols + ((c + 1) % cols);
+      const d = under + c;
+      const e = under + ((c + 1) % cols);
+      if (gooIn[a] + gooIn[b] + gooIn[d] + gooIn[e] > 0) continue;
+      const ax = fold(gooX[a] * s - left + ws / 2 - w / 2, ws) - ws / 2 + w / 2;
+      const ay = fold(gooY[a] * s - top + hs / 2 - h / 2, hs) - hs / 2 + h / 2;
+      const [bx, by] = [near(gooX[b] - gooX[a], W) * s, near(gooY[b] - gooY[a], H) * s];
+      const [dx, dy] = [near(gooX[d] - gooX[a], W) * s, near(gooY[d] - gooY[a], H) * s];
+      const [ex, ey] = [near(gooX[e] - gooX[a], W) * s, near(gooY[e] - gooY[a], H) * s];
+      if (ax + Math.max(0, bx, dx, ex) < 0 || ax + Math.min(0, bx, dx, ex) >= w || ay + Math.max(0, by, dy, ey) < 0 || ay + Math.min(0, by, dy, ey) >= h) continue;
+      const across = Math.max(Math.abs(bx) + Math.abs(by), Math.abs(ex - dx) + Math.abs(ey - dy));
+      const down = Math.max(Math.abs(dx) + Math.abs(dy), Math.abs(ex - bx) + Math.abs(ey - by));
+      // Its weight: what it covered when the sheet was flat, so that an even sheet is 1 a cell.
+      const weight = 0.5 * Math.abs(near(qx[e] - qx[a], W) * near(qy[d] - qy[b], H) - near(qx[d] - qx[b], W) * near(qy[e] - qy[a], H)) * s * s;
+      const nu = Math.min(48, Math.max(1, Math.ceil(across * MAP.fine)));
+      const nv = Math.min(48, Math.max(1, Math.ceil(down * MAP.fine)));
+      const each = weight / (nu * nv);
+      for (let j = 0; j < nv; j += 1) {
+        const v = (j + 0.5) / nv;
+        for (let i = 0; i < nu; i += 1) {
+          const u = (i + 0.5) / nu;
+          const uv = u * v;
+          const x = ax + bx * (u - uv) + dx * (v - uv) + ex * uv - 0.5;
+          const y = ay + by * (u - uv) + dy * (v - uv) + ey * uv - 0.5;
+          const ix = Math.floor(x);
+          const iy = Math.floor(y);
+          if (ix < 0 || iy < 0 || ix >= w || iy >= h) continue;
+          const [fx, fy] = [x - ix, y - iy];
+          const at = iy * w + ix;
+          sheet[at] += each * (1 - fx) * (1 - fy);
+          // (At the last column and row the rest stays where it is.)
+          const [right, below] = [ix < w - 1 ? 1 : 0, iy < h - 1 ? w : 0];
+          sheet[at + right] += each * fx * (1 - fy);
+          sheet[at + below] += each * (1 - fx) * fy;
+          sheet[at + below + right] += each * fx * fy;
+        }
+      }
+    }
+  }
+  const inks = mapInksOf(palette, ground);
+  const [dx0, dy0] = pinned(view);
+  // In doublings; and the same run together over a few cells, to pick each hair out from.
+  if (about.length !== w * h) [about, work] = [new Float32Array(w * h), new Float32Array(w * h)];
+  for (let i = 0; i < sheet.length; i += 1) sheet[i] = sheet[i] <= 0.02 ? -5.6 : Math.log2(sheet[i]);
+  boxed(sheet, about, work, w, h, 4);
+  const span = MAP.full - MAP.thin;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1, i += 1) {
+      if (pixels[i] !== 0 && pixels[i] !== ground) continue;
+      const t = ((sheet[i] + MAP.crisp * (sheet[i] - about[i]) - MAP.thin) / span) * share;
+      const n = Math.floor(t * MAP_TONES + (BAYER4[(((y + dy0) & 3) << 2) | ((x + dx0) & 3)] + 0.5) / 16 - 0.5);
+      if (n > 0) pixels[i] = inks[n >= MAP_TONES ? MAP_TONES - 1 : n];
+    }
+  }
+}
+
 /* ---------------------------------------------------------------- gas falling onto it */
 
 /** How many grains on a screen of 640 by 360, how long one takes (ms), how many points its road has, a step apart (squares), and how long its tail is. */
@@ -319,14 +446,15 @@ function drawFalls(pixels: Uint32Array, w: number, h: number, view: LayerView, l
 /** How much gas is falling onto the web: from when the old light has gone until the first suns have lit. */
 export const fallsAt = (f: number): number => ease((f - 0.07) / 0.02) * (1 - ease((f - 0.25) / 0.05));
 
-/** The web, behind all that is lit. `there`: how much of it this zoom shows (0 to 1). `clock`: ms, for the strands' gaps and the gas (it stands while SANDBOX is paused). `still`: reduced motion. */
-export function drawWeb(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState, palette: Palette, ground: number, there: number, clock: number, still: boolean): void {
+/** The web, behind all that is lit. `there`: how much of it this zoom shows (0 to 1). `clock`: ms, for the strands' gaps and the gas (it stands while SANDBOX is paused). `still`: reduced motion. `bare`: only where nothing at all is lit (the opening's own picture is never touched). */
+export function drawWeb(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle, rails: RailState, palette: Palette, ground: number, there: number, clock: number, still: boolean, bare = false): void {
   if (there <= 0) return;
   const layer = layerOf(cycle, rails);
   const solid = solidAt(rails.f) * there;
-  if (solid > 0) drawBody(pixels, w, h, view, layer, palette, ground, solid);
+  if (solid > 0) drawBody(pixels, w, h, view, layer, palette, ground, solid, bare);
+  if (WEB.look === 'map') drawMap(pixels, w, h, view, cycle, rails, palette, ground, there * (1 - 0.45 * solid));
   // The strands never go: among the clay a few are left, the thin links between its pieces.
-  drawWoven(pixels, w, h, view, layer, cycle, rails, palette, ground, there * (1 - 0.6 * solid), still ? 0 : clock);
+  else drawWoven(pixels, w, h, view, layer, cycle, rails, palette, ground, there * (1 - 0.6 * solid), still ? 0 : clock);
   const falls = fallsAt(rails.f) * there;
-  if (falls > 0 && !still) drawFalls(pixels, w, h, view, layer.now, cycle, palette, ground, clock, falls);
+  if (falls > 0 && !still && !bare) drawFalls(pixels, w, h, view, layer.now, cycle, palette, ground, clock, falls);
 }
