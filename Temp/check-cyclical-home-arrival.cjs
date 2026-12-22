@@ -3,6 +3,7 @@
 // list is the same every time), the name's rule and its label's place and backing, and the store round-tripping with a
 // re-dealt sky offering the pick back and keeping the name. Plants: Temp/cyclical/mutate-home-arrival.cjs, which runs this
 // with `--src <a planted copy of home-arrival.ts>`.
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -95,7 +96,8 @@ const ok = (cond, what) => {
   const greensSomewhen = (w) => {
     const at = LW.greenAt(w);
     if (at === null) return false;
-    for (let y = at; y < at + 3 * LW.OLD_ENOUGH.rise; y += LW.OLD_ENOUGH.rise / 4) if (HA.greenAtAge(w, y)) return true;
+    // (Finely: a sun can be swallowed a few million years after its world greens.)
+    for (let y = at; y < at + 3 * LW.OLD_ENOUGH.rise; y += LW.OLD_ENOUGH.rise / 200) if (HA.greenAtAge(w, y)) return true;
     return false;
   };
   const list = HA.breathList(worlds);

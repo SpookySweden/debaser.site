@@ -1,9 +1,11 @@
 import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
 import type { AtlasStore } from '../starfieldplus/atlas';
 import { galaxySeed, HOME_SEED } from './galaxies';
+import { HOME } from './home-switch';
 import { OMEGA_VISITS } from './omega-atlas';
 import { dotAt, dotZoom, goDotAt, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
 import { clickedTo } from './click-go';
+import { drawLightWay } from './light-way';
 import { shownScale as scaleAt } from './darkmatter';
 import { LETTER, wordCells, wordWidth } from './map-words';
 
@@ -13,6 +15,7 @@ import { LETTER, wordCells, wordWidth } from './map-words';
  * - HOME (the dot that started nearest the universe's middle, the one the corner's `HOME ... LY` measures to) wears two
  *   dotted rings at every zoom, round the oval the web draws it with;
  * - HOME off the screen: a short dotted line at the screen's edge points to it (its distance is the corner's words);
+ * - HOME switched off (`home-switch.ts`): that line points to the nearest lit galaxy instead, while none is on the screen (`light-way.ts`);
  * - HOME's word beside its rings (the coordinator, 2026-12-12, from Luke on the live map: "why is it kinda showing me here like
  *   ive got two home galaxies"), in cells (`map-words.ts`);
  * - a galaxy you have been inside wears four short faint dotted corner ticks round its oval (a bracket, not a ring: the
@@ -158,8 +161,8 @@ export function homeEdge(state: CyclicalState, env: EngineEnv): { x: number; y: 
   return { x: cx + ux * t, y: cy + uy * t, ux, uy };
 }
 
-/** The rings and the edge line over the web as drawn: one universe on the screen at full size only, as the corner's HOME is. */
-export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+/** The rings and the edge line over the web as drawn: one universe on the screen at full size only, as the corner's HOME is. `cell`: GRID, how many screen pixels a cell is. */
+export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell = 4): void {
   if (!MAP_MARKS.on || panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return;
   loadVisits();
   const { w, h } = env;
@@ -174,6 +177,7 @@ export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette:
     if (p.x < -r || p.y < -r || p.x > w + r || p.y > h + r) continue;
     corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, TICK.arm, visitedInk, ground);
   }
+  if (!HOME.on) return drawLightWay(state, pixels, palette, env, cell, ground);
   const home = homeDotOf(state.cycle);
   const edge = homeEdge(state, env);
   if (edge === null) {
@@ -244,7 +248,7 @@ function corners(pixels: Uint32Array, w: number, h: number, cx: number, cy: numb
 }
 
 /** `cells` set to `ink`, with the cells beside them (not one of them) set to `ground` where either is bright. */
-function edged(pixels: Uint32Array, w: number, h: number, cells: Set<number>, ink: number, ground: number): void {
+export function edged(pixels: Uint32Array, w: number, h: number, cells: Set<number>, ink: number, ground: number): void {
   for (const c of cells) {
     const x = c % w;
     const y = (c - x) / w;
