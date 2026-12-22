@@ -20,10 +20,10 @@ export const BENCHES = 6;
 const TALL = 0.022;
 const TALL_MORE = 0.02;
 /** A bench stands this many times as tall as the ground it was cut in rose. */
-const STANDS = 3.4;
+const STANDS = 3;
 /** What a bench's tread keeps of its ground's own rise, and the share of its ground that is the step up to the next. */
 const TREAD = 0.2;
-const RISER = 0.05;
+const RISER = 0.3;
 const RISER_SEEN = 10;
 const RISER_MOST = 0.9;
 /** The pans lie this far under the lowest shore at most. */
