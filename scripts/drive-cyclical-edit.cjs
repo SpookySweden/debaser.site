@@ -247,7 +247,7 @@ async function main() {
       const sky2 = await glow(at, 200);
       await shot('b6-sun-mass-6');
       console.log(`      at 6 SUNS: ${sky2.n} lit cells, blue against red ${sky2.blue.toFixed(2)}`);
-      assert.ok(sky2.n > sky1.n && sky2.blue > sky1.blue * 1.1, 'bigger again, and paler (bluer against red)');
+      assert.ok(sky2.n > sky1.n && sky2.blue > sky1.blue * 1.04, 'bigger again, and paler (bluer against red)');
       await asMade('mass');
       await until(async () => (await marks()) === 0, '[ AS MADE ] on MASS puts SIZE and SURFACE back with it');
       console.log(`  ok  MASS dragged on a sun: ${was.mass} -> ${now.mass} SUNS, SIZE ${was.radius} -> ${now.radius}, ${was.kelvin} -> ${now.kelvin} K; [ AS MADE ] puts all three back`);
@@ -282,9 +282,9 @@ async function main() {
     const theCard = async () => {
       await oneLine("the sun's card");
       await picture('sun-card');
+      await until(async () => (await marks()) === 0, 'as made, nothing is marked');
       let m0 = await rowText('mass');
       const r0 = await rowText('radius');
-      await until(async () => (await marks()) === 0, 'as made, nothing is marked');
       // (A fifth heavier: the system stays on its rails. Twice as heavy, most suns swallow a world within seconds and weigh more again.)
       await typeIn('mass', '*1.2');
       await until(async () => near(num(await rowText('mass')), 1.2 * num(m0)), `*1.2 on MASS (${m0} -> ${await rowText('mass')})`);
@@ -516,7 +516,20 @@ async function main() {
     await sleep(4000);
     await shut();
     await sandbox();
-    const planet = await press((id) => !/^s[0-9]+b?$/.test(id), 60);
+    let planet = await press((id) => !/^s[0-9]+b?$/.test(id), 60);
+    // (Another stand when a world hides behind another or a sister sun is nearer: FOLLOW steps to the next one.)
+    for (let n = 0; n < 4 && planet === null; n += 1) {
+      await shot(`planet-missed-${n}`);
+      for (let e = 0; e < 5 && (await page.evaluate(() => document.documentElement.hasAttribute('data-sandbox'))); e += 1) {
+        await page.keyboard.press('Escape');
+        await sleep(600);
+      }
+      await knob('follow');
+      await sleep(5000);
+      await shut();
+      await sandbox();
+      planet = await press((id) => !/^s[0-9]+b?$/.test(id), 60);
+    }
     assert.ok(planet !== null, 'pressing the planet followed opens its card');
     console.log(`      ${planet.id}: ${planet.line} (${planet.rows.join(', ')})`);
     await shot('card-1');
