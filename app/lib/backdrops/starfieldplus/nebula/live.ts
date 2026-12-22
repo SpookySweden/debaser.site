@@ -56,8 +56,9 @@ export const TICKS = 512;
 /** Seconds a cloud's first picture comes up in, and a newer one takes the last one's place in. */
 const RISE = 1.6;
 const SWAP = 0.7;
-/** How fine a cloud is worked out, by how many cells it is from its middle to its edge. */
-const SIDES = [{ side: 32, to: 24 }, { side: 56, to: 64 }, { side: 96, to: Infinity }] as const;
+/** How fine a cloud is worked out, by how many cells it is from its middle to its edge (a galaxy may have a hundred: the far ones must cost next to nothing). A big one's first is `FIRST`. */
+const FIRST = 32;
+const SIDES = [{ side: 16, to: 9 }, { side: 32, to: 24 }, { side: 56, to: 64 }, { side: 96, to: Infinity }] as const;
 /** Smaller than this (cells) it is not drawn at all. */
 const SPECK = 1.6;
 /** From within (this many of its sizes from its middle) it is seen all round; and it is let go again so much farther out. */
@@ -447,10 +448,12 @@ function ask(clouds: readonly Cloud[], round: View, thread: Helper, now: Now): v
     lookAt(best, best === round, thread, now, why);
   }
 }
-const sideFor = (cells: number): number => (SIDES.find((s) => cells <= s.to) ?? SIDES[2]).side;
+const sideFor = (cells: number): number => (SIDES.find((s) => cells <= s.to) ?? SIDES[SIDES.length - 1]).side;
+/** The block a look may use now: the finest made, or a first one made on the spot; never finer than it is worth. */
+const sideNow = (c: Cloud): number => Math.min(Math.max(c.side, FIRST), sideFor(c.cells));
 const blockOf = (c: Cloud, side: number): Block => ({ name: `${c.stood.name} ${c.stood.made}`, side, making: c.stood.making });
 const wordOf = (v: View, now: Now): string => `${now.inks}|${v.members.map(({ stood }) => `${stood.name} ${stood.made} ${stood.on.map(Number).join('')}`).join('|')}`;
-const fineOf = (v: View): number => v.members.reduce((sum, c) => sum + Math.min(Math.max(c.side, SIDES[0].side), sideFor(c.cells)), 0);
+const fineOf = (v: View): number => v.members.reduce((sum, c) => sum + sideNow(c), 0);
 
 /** NEXT: the next tick's picture. Others: one of now. */
 const NEXT = 1;
@@ -515,7 +518,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const nearest = v.members[v.members.length - 1];
   const shot: Shot = { tiles: [], frames, x, y, z, tick, fine: fineOf(v), dots, word: wordOf(v, now), names: v.members.map((m) => m.stood.name), round, near: nearest.stood.name, off: like?.off ?? nearest.off };
   const parts = v.members.map((m) => {
-    const side = Math.min(Math.max(m.side, SIDES[0].side), sideFor(m.cells));
+    const side = sideNow(m);
     m.side = Math.max(m.side, side);
     // (Where the camera is in its block; from the place the last was looked at from, for the next tick.)
     const [dx, dy, dz] = round ? [(x - camera.x) / m.stood.size, (y - camera.y) / m.stood.size, (z - camera.z) / m.stood.size] : [x - m.e.x, y - m.e.y, z - m.e.z];

@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -15,6 +15,7 @@ const PLANTS = {
   still: [LIVE, 'if (want >= 1) newer(v, b);', 'pair.part = want;'],
   twice: [LIVE, '? 1 - round.risen : 1;', '? 1 : 1;'],
   lost: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'if (looks.size + makes.size + deals.size === 0) end();\n    else rest();', 'end();'],
+  holes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const keeps = 256 - (second >>> 24);', 'const keeps = veil === 0 ? 256 : 0;'],
   stale: [LIVE, 'return c === undefined ? 1 : Math.min(1, lightAt(c.off) / lightAt(shot.off));', 'return 1;'],
   undimmed: [LIVE, '  for (const d of held.dusty) {', '  for (const d of [] as Dusty[]) {'],
   frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'shiftP += (dx * t.rx + dy * t.ry + dz * t.rz) / t.plane;', ''],
@@ -126,6 +127,11 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const own = frames.map((f, k) => ({ ...f, over: new Int32Array(3600).fill(k + 1), under: new Int32Array(3600).fill(k + 1) })), cam = { ...c, x: 0, y: 0, z: 0 }; T.lay(sheet, W, H, cam, own, 0, 0, 0, 0, 256);
   for (let y = 3; y < H; y += 7) for (let x = 3; x < W; x += 7) { const k = (sheet[y * W + x] & 0xffffff) - 1; if (k < 0) continue; n += 1; asked += Number(Math.abs(T.hiddenAt(W, H, cam, frames, 0, 0, 0, x + 0.5, y + 0.5) * 255 - (k * 4 + 7)) < 0.01); drawn2 += 1; }
   ok(n > 100 && asked / drawn2 > 0.97, `from within, what is asked for a sun is the tile it is seen through: ${asked} of ${drawn2} places`);
+}
+{ // Thin dust before a bright cloud: it dims it, and leaves no black specks in it.
+  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), cam = { ...p.camera, x: 0, y: 0, z: -3 }, f = T.outside(0, 0, -3, 40), put = (under, over) => ({ ...f, under: new Int32Array(1600).fill(under), over: new Int32Array(1600).fill(over) }), sheet = new Int32Array(W * H);
+  const light = (hides) => { sheet.fill(0); T.lay(sheet, W, H, cam, [put(0x6040c0, 0x6040c0)], 0, 0, -3, 0, 256); T.lay(sheet, W, H, cam, [put(0, hides << 24)], 0, 0, -3, 0, 256); const lit = Array.from(sheet, (c) => c & 255).filter((_, n) => Math.abs((n % W) - W / 2) < 18 && Math.abs(Math.floor(n / W) - H / 2) < 18); return [Math.min(...lit), Math.max(...lit)]; };
+  const [[a, b], [c, d]] = [light(26), light(200)]; ok(a === b && c === d && a > 160 && a < 192 && c < 60 && c > 20, `dust that hides a tenth leaves a bright cloud behind it at ${a} to ${b} of 192 everywhere, dust that hides most at ${c} to ${d}`);
 }
 { // The helper's deal is the page's own.
   const p = on(), { L } = p, S = L.of('cyclical/structure.ts'), P = L.of('cyclical/places.ts'), SL = L.of('cyclical/sun-lives.ts'), GT = L.of('cyclical/gas-there.ts'), N = L.of('cyclical/nebula-deal.ts');

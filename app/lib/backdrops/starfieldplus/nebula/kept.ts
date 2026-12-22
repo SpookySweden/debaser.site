@@ -367,8 +367,16 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
             const at = row + k;
             const was = sheet[at];
             const veil = (BAYER[((k + 1) & 3) + veils] - (second >>> 24)) >> 31;
-            const more = ((was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) - (ink & 255) - ((ink >>> 8) & 255) - (ink >>> 16)) >> 31;
-            sheet[at] = ((ink | VEIL) & veil) | (((((ink | (was & VEIL)) & more) | (was & ~more))) & ~veil);
+            if ((was & 0xffffff) === 0) {
+              sheet[at] = ink | (was & VEIL) | (VEIL & veil);
+              continue;
+            }
+            // (Another cloud behind this one: its dust dims that one's light, evenly and not in dots, or it would be full of black specks; and its own light is added.)
+            const keeps = 256 - (second >>> 24);
+            const red = (((was & 255) * keeps) >> 8) + (ink & 255);
+            const green = ((((was >>> 8) & 255) * keeps) >> 8) + ((ink >>> 8) & 255);
+            const blue = ((((was >>> 16) & 255) * keeps) >> 8) + (ink >>> 16);
+            sheet[at] = (red > 255 ? 255 : red) | ((green > 255 ? 255 : green) << 8) | ((blue > 255 ? 255 : blue) << 16) | (was & VEIL) | (VEIL & veil);
           }
         }
       }

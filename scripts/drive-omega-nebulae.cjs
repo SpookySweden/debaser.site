@@ -68,11 +68,12 @@ function chooseMoment() { const n0 = Number(arg('--cycle', C.cycleAt(Date.now(),
   if ((await page.evaluate(() => document.documentElement.getAttribute('data-site-hidden'))) !== 'on') await page.locator('[data-hide-window-key]').first().click({ timeout: 15000 });
   await page.mouse.move(WIDE / 2, TALL / 2);
   await sleep(3000);
+  // (Counted before the galaxy is rolled into: its clouds are begun as soon as it is drawn on the web.)
+  const before = page.workers().length;
   const still = () => { S.cyclicalEngine.step(cosmos, VALUES, env); cosmos.root.cam = { ...cosmos.root.camTo }; };
   still();
   const rollIn = async () => { still(); const p = S.dotAt(cosmos, dot, env); await page.mouse.move(p.x * CELL, p.y * CELL); const was = await page.evaluate(() => window.__drawn); await page.waitForFunction((k) => window.__drawn >= k + 3, was, { polling: 30, timeout: 20000 }); await page.mouse.wheel(0, -100); S.cyclicalEngine.action(cosmos, 'wheel-in', VALUES, { ...env, pointer: { ...p, down: false } }); await sleep(60); };
   while (cosmos.root.camTo.z < S.ZOOM.most * 0.999) await rollIn();
-  const before = page.workers().length;
   for (let k = 0; k < 4 && (await words()).endsWith('COSMOS'); k += 1) { await rollIn(); for (let n = 0; n < 44 && (await words()).endsWith('COSMOS'); n += 1) await sleep(50); }
   const t0 = Date.now();
   say(!(await words()).endsWith('COSMOS'), `into a spiral: ${await words()}`);
