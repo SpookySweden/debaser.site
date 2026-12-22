@@ -88,7 +88,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
               { type: 'range', key: 'orbits', label: 'ORBIT LINES', help: 'How clearly each planet’s path is dotted in. 0 hides them.' },
               { type: 'switch', key: 'moons', label: 'MOONS', help: 'Moons round the bigger planets.' },
               { type: 'switch', key: 'manmade', label: 'MAN-MADE', help: 'What life has built: satellites and stations round worlds with air, and crossing lights down in it.' },
-              { type: 'choice', key: 'colours', label: 'COLOURS', help: 'What colour the suns and planets are. While THEME is on the theme chooses this for you.' },
+              { type: 'choice', key: 'colours', label: 'COLOURS', help: 'TRUE is what a camera would take: red is hydrogen, black is dust. The others are free colours.' },
             ],
           },
           {

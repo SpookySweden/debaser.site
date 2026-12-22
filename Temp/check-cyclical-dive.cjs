@@ -186,7 +186,7 @@ function inGalaxy(env, values) {
   // (NEBULAE is OMEGA's own, 60 where STARFIELDPLUS's is 0: OMEGA GRAND part 3, Luke 2026-12-11 "the nebulae needs to feel fuller" (def.ts).)
   ok(v.nebulae === 60 && sfp.nebulae === 0, "NEBULAE comes at OMEGA's own 60, STARFIELDPLUS's at 0");
   // (COLOURS: OMEGA comes in its own MIX, Luke, 2026-12-11: "also yes make colours mix the default"; STARFIELDPLUS as it came.)
-  ok(v.colours === 'mix' && sfp.colours === 'rainbow', `OMEGA comes in MIX, STARFIELDPLUS in RAINBOW (${v.colours}, ${sfp.colours})`);
+  ok(v.colours === 'true' && sfp.colours === 'rainbow', `OMEGA comes in TRUE, STARFIELDPLUS in RAINBOW (${v.colours}, ${sfp.colours})`);
   // Updated on purpose 2026-12-11 (OMEGA SETTINGS; Luke: DOT SIZE comes at 4 for someone with nothing saved): GRID 4, as it came was 3.
   ok(v.cell === 4 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they do (GRID 4)");
   ok(CYCLICAL_DEF.looks[0].id === 'cycle', 'the CYCLE look first');

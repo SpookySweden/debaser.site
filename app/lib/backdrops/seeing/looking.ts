@@ -14,10 +14,13 @@ export { SEEING };
 const READY: readonly unknown[] = ['natural', 'gases', 'heat'];
 /** The layer the picture is seen through; null: none, the picture as it always was. */
 export const looking = (): LayerId | null => (SEEING.layer === 'off' ? null : SEEING.layer);
-/** Sets it for the picture about to be drawn, from OMEGA's settings (`layer`; a value that is no layer, or no settings: none). */
+/**
+ * Sets it for the picture about to be drawn, from OMEGA's settings: COLOURS TRUE is NATURAL, any other COLOURS the free colours it always
+ * had (no layer); a `layer` by name goes before both. No settings: none.
+ */
 export function seeThrough(values: Values | null): void {
-  const wanted = values?.layer;
-  SEEING.layer = READY.includes(wanted) ? (wanted as LayerId) : 'off';
+  const wanted = READY.includes(values?.layer) ? values?.layer : values?.colours === 'true' ? 'natural' : 'off';
+  SEEING.layer = wanted as LayerId | 'off';
 }
 
 /** A sun's surface, kelvin, from its heat (`cyclical/variety.ts`'s `kelvinOf`). */
