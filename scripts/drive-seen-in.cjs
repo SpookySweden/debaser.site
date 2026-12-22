@@ -92,19 +92,23 @@ const STORED = 'debaser.site.backdrop.cyclical.v1';
   await sleep(1500);
   say((await way(page)) === 'heat', `V: ${await words(page)}`);
   pictures.push(await shot('heat'));
-  say(new Set(pictures.map((p) => p.toString('base64'))).size === 3, 'three different pictures');
+  await page.keyboard.press('v');
+  await sleep(1500);
+  say((await way(page)) === 'weight', `V: ${await words(page)}`);
+  pictures.push(await shot('weight'));
+  say(new Set(pictures.map((p) => p.toString('base64'))).size === 4, 'four different pictures');
 
   console.log('\nWords typed are words');
   await page.evaluate(() => { const box = document.createElement('input'); box.id = 'typing'; document.body.append(box); box.focus(); });
   await page.keyboard.type('vvv');
   await sleep(300);
-  say((await way(page)) === 'heat' && (await page.evaluate(() => document.getElementById('typing').value)) === 'vvv', 'V in a box of words changes nothing');
+  say((await way(page)) === 'weight' && (await page.evaluate(() => document.getElementById('typing').value)) === 'vvv', 'V in a box of words changes nothing');
   await page.evaluate(() => document.getElementById('typing').remove());
 
   console.log('\nAfter a reload');
   await page.reload({ waitUntil: 'load', timeout: 180000 });
   await page.waitForSelector('[data-seen-in]', { timeout: 90000 });
-  say((await way(page)) === 'heat', `still ${await words(page)}`);
+  say((await way(page)) === 'weight', `still ${await words(page)}`);
   await page.evaluate(() => document.activeElement?.blur?.());
   await page.keyboard.press('v');
   await sleep(500);
