@@ -19,7 +19,7 @@ import { GRAD, hash32, snoise } from './noise';
 import type { World, WorldKind } from './planet';
 
 /** The first tenth of a life (hueAge's scale), and the least light (1 a middling planet's). */
-export const SHATTER = { age: 0.1, light: 0.8, seam: 0.0075, burnt: 0.021 };
+export const SHATTER = { age: 0.1, light: 0.8, seam: 0.006, burnt: 0.015 };
 
 /** Whether a world that would otherwise be a `settled` one has a crust that never set. */
 export const isShattered = (age: number, light: number, settled: () => WorldKind): boolean => {
@@ -76,8 +76,20 @@ function slabsOf(w: World): Float64Array {
 }
 const SIZES = 0.13;
 /** How far a plate leans, in raw heights per radian (a plate is about 0.8 across). */
-const LEAN_LEAST = 0.75;
-const LEAN_MORE = 0.95;
+const LEAN_LEAST = 1;
+const LEAN_MORE = 1.2;
+
+/** The rest of the ground made young: the old continents and ranges low, so the plates' lean is what the land goes by; fewer edges meeting, so the seams are a net; the hills rough. */
+export function calm(w: World): void {
+  w.meeting *= 0.5;
+  w.contAmp *= 0.55;
+  w.rangeAmp *= 0.5;
+  // (A seam is a trench: narrow, its walls the broken edges of the plates, its floor the lava.)
+  w.rangeWidth *= 0.3;
+  w.riftDepth *= 4;
+  w.hillAmp *= 1.15;
+  for (let n = 0; n < w.plateCount; n += 1) w.lift[n] *= 0.4;
+}
 
 /* ------------------------------------------------------------------ torn edges */
 
@@ -136,7 +148,7 @@ export function tearSlope(w: World, a: number, n: number, de: Float64Array, at: 
 /* ------------------------------------------------------------------ tilted plates */
 
 /** How wide (in closeness) the cliff at a plate's edge is, and the broken slope beside it. */
-const CLIFF = 0.0045;
+const CLIFF = 0.0018;
 const SLOPE = 0.04;
 /** What the last `tilt` found: 0 the height, 1-3 its slope. */
 export const TILT = new Float64Array(4);
@@ -172,13 +184,16 @@ export function tilt(w: World, ux: number, uy: number, uz: number, ql: number, n
 
 /* ------------------------------------------------------------------ the seams */
 
+/** A seam is never drawn thinner than a dot: seen with footprint `fp` its edge counts as this near (close to, as it is). */
+export const seenEdge = (edge: number, fp: number): number => edge * Math.min(1, SHATTER.seam / (0.42 * fp));
+
 /** How much of a parting edge's rift is over the last point (0 to 1), and its slope there: planet.ts leaves it, `fillSeam` reads it. */
 export const RIFT = new Float64Array(4);
 /** The lava stands this high over the sea (before the land's bend) in a crack that would else be under it. */
 const LAVA_LEVEL = 0.03;
 /** The share of the rift from which the crack starts to fill, and from which it is full. */
-const FILL_FROM = 0.45;
-const FILL_FULL = 0.8;
+const FILL_FROM = 0.3;
+const FILL_FULL = 0.6;
 /** After `fillSeam`: 0 what the slope of the height before it is multiplied by, 1 what is added for each unit of RIFT's slope. */
 export const FILLED = new Float64Array(2);
 
@@ -202,6 +217,8 @@ export function seamAt(w: World, x: number, y: number, z: number, edge: number, 
   if (!parts || edge > SHATTER.burnt * 1.7) return 0;
   const n = 0.6 * snoise(w.hillNoise, x * 34 + 3.1, y * 34 - 7.7, z * 34 + 1.9) + 0.4 * snoise(w.contNoise, x * 150 - 2.3, y * 150 + 5.9, z * 150 - 8.1);
   const raft = snoise(w.warpNoise, x * 620 + 6.6, y * 620 - 1.2, z * 620 + 4.4) + 0.5 * snoise(w.hillNoise, x * 2300 - 3.7, y * 2300 + 8.2, z * 2300 - 0.6);
-  if (edge < SHATTER.seam * (1 + 0.55 * n) && raft < 0.62) return 2;
+  // (Open lava along the middle, more and more cooled crust toward the banks.)
+  const across = edge / (SHATTER.seam * (1 + 0.35 * n));
+  if (across < 1 && raft < 1.25 - 1.1 * across * across) return 2;
   return edge < SHATTER.burnt * (1 + 0.6 * n + 0.3 * (jitter - 0.5)) ? 1 : 0;
 }

@@ -26,7 +26,7 @@ import { UNIVERSE_SEED } from '../universe';
 import { R8, REUSE, finishOver, scaleEight } from './finish';
 import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { hueAge } from './hue';
-import { FILLED, RIFT, TILT, fillSeam, isShattered, tear, tearSlope, tilt } from './shattered';
+import { FILLED, RIFT, TILT, calm, fillSeam, isShattered, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
@@ -258,7 +258,7 @@ export function* worldSteps(
     rangeAmp: (airless ? 0.35 : 0.75 + random() * 0.45) * (0.8 + 0.4 * young),
     rangeWidth: 0.05 + random() * 0.05,
     ridgeFreq: 4.5 + random() * 2.5,
-    meeting: (0.5 + random() * 0.25) * (kind === 'shattered' ? 0.6 : 1),
+    meeting: 0.5 + random() * 0.25,
     riftDepth: kind === 'volcanic' ? 0.32 : 0.16,
     hillFreq: 7 + random() * 4,
     hillAmp: (0.16 + random() * 0.08) * (airless ? 0.45 : 1),
@@ -271,6 +271,7 @@ export function* worldSteps(
     seaScale: 1,
     eight: R8.on,
   };
+  if (kind === 'shattered') calm(world);
   yield;
   yield* bakeLevels(world);
   if (world.eight) scaleEight(world);
@@ -623,7 +624,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
       gz += TILT[3];
     }
   }
-  OUT[4] = edge;
+  OUT[4] = torn ? seenEdge(edge, fp) : edge;
   OUT[5] = meetingOf(w, a, b) ? 1 : -1;
   OUT[6] = w.lift[a];
 

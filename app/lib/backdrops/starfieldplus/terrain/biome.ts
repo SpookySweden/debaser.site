@@ -108,7 +108,7 @@ const KIND_HEAT: Partial<Record<World['kind'], readonly [number, number]>> = {
   volcanic: [30, 80],
   // (Only once EDIT has set it turning: its eye closes, and it has belts and poles as any world.)
   eye: [10, 22],
-  shattered: [12, 27],
+  shattered: [27, 36],
 };
 
 const mean = new WeakMap<World, Means>();
