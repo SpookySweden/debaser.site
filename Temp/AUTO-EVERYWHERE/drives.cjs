@@ -1,7 +1,3 @@
-/* The three browser runs, one after another on one server: AUTO; DETAIL HIGH picked; DOT SIZE 5 picked. node Temp/run-mock-drive.cjs Temp/AUTO-EVERYWHERE/drives.cjs */
-const { spawn, spawnSync } = require('node:child_process');
-const base = process.argv[process.argv.indexOf('--base') + 1];
-// (A machine kept busy: that is what makes it slow.)
-const busy = Array.from({ length: 6 }, () => spawn(process.execPath, ['-e', 'for (;;);']));
-for (const more of [['--stay', '80'], ['--detail', 'high', '--stay', '25'], ['--cell', '5', '--stay', '25']]) { console.log('==', more.join(' ')); spawnSync(process.execPath, [`${__dirname}/drive.cjs`, '--base', base, ...more], { stdio: 'inherit' }); }
-busy.forEach((b) => b.kill());
+/* Three browsers at once (that alone makes a machine slow): AUTO, DETAIL HIGH picked, DOT SIZE 5 picked. node Temp/run-mock-drive.cjs Temp/AUTO-EVERYWHERE/two.cjs */
+const { spawn } = require('node:child_process'); const b = process.argv[process.argv.indexOf('--base') + 1]; const stay = process.argv.includes('--stay') ? process.argv[process.argv.indexOf('--stay') + 1] : '40';
+(async () => { const out = await Promise.all([[], ['--detail', 'high'], ['--cell', '5']].map((more) => new Promise((ok) => { let s = `== ${more.join(' ') || 'AUTO'}\n`; const c = spawn(process.execPath, [`${__dirname}/drive.cjs`, '--base', b, '--stay', stay, ...more]); c.stdout.on('data', (d) => (s += d)); c.stderr.on('data', (d) => (s += d)); c.on('close', () => ok(s)); }))); console.log(out.join('\n')); })();
