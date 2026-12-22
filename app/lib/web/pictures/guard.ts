@@ -11,8 +11,11 @@ import { picturesDir } from './store';
  *
  *   - the ring: the last few thousand ids this server itself sent in a search, kept in memory (a minute of nothing after a restart is
  *     accepted);
- *   - the catalogue: the PeerTube, TVmaze and Wikidata items in the pool's own compressed files, which the server reads itself in the
- *     background (two files at a time, once after a start, then only the files that are new, every half hour), and the saved stream's ids.
+ *   - the catalogue: the PeerTube, TVmaze and Wikidata items, and Openverse's sounds, in the pool's own compressed files, which the server
+ *     reads itself in the background (two files at a time, once, then only the files that are new, every half hour);
+ *   - the saved stream's ids, all of them (paged), and the never-saved results TAG STATION shows (`web_seen_items`, the newest).
+ *   What the browser reads of its own (the signed-in reader's watch later, history, queue, kept and playlist lists) the server cannot see: such an
+ *   item is looked for only if one of the sets above holds it, and otherwise keeps the picture it was stored with.
  *
  * What the catalogue gave is kept on disk beside the pictures (`catalogue.ndjson`: the files read and the ids in them, written anew and put in
  * place), because the site is rebuilt about every half hour: a start allows the catalogue at once and reads only the files it has not seen.
@@ -22,6 +25,8 @@ import { picturesDir } from './store';
 
 /** The platforms whose pictures the helper finds by id, and so the only catalogue ids worth keeping. */
 const KEPT = new Set(['peertube', 'tvmaze', 'wikidata']);
+/** A pooled item whose id the helper looks for: those platforms, and Openverse's sounds (their wave), not its images. */
+const kept = (row: { platform: string; kind: string }): boolean => KEPT.has(row.platform) || (row.platform === 'openverse' && row.kind === 'audio');
 /** The ids the helper can be asked about: a search sends many others (YouTube's, Archive's) that it never looks for. */
 const ASKABLE = /^(?:peertube|tvmaze|wikidata|books|openverse):[A-Za-z0-9_.-]{1,80}$/;
 
@@ -30,8 +35,13 @@ const REFRESH_MS = 30 * 60_000;
 /** After a failed read, the next try waits this long. */
 const RETRY_MS = 5 * 60_000;
 const FILES_AT_ONCE = 2;
+/** What has been read is written down after this many files, so a rebuild in the middle of the first long read keeps its progress. */
+const KEEP_EVERY = 20;
+/** How many never-saved results to take: the newest, as TAG STATION shows. */
+const SEEN_MOST = 2000;
 const PAGE = 1000;
 const PAGES_MOST = 20;
+const SAVED_PAGES_MOST = 50;
 
 export type CatalogueReader = {
   /** The names of the pool's files. */
@@ -83,27 +93,53 @@ export function createGuard(deps: GuardDeps) {
     if (deps.dir === undefined) return;
     const file = path.join(/* turbopackIgnore: true */ deps.dir, KEPT_FILE);
     await mkdir(deps.dir, { recursive: true });
-    await writeFile(`${file}.new`, [...read].map((each) => `s ${each}\n`).join('') + [...catalogue].map((each) => `i ${each}\n`).join(''));
+    // The ids first: a file cut short can then only make a file be read again, never mark one read with its ids missing.
+    await writeFile(`${file}.new`, [...catalogue].map((each) => `i ${each}\n`).join('') + [...read].map((each) => `s ${each}\n`).join(''));
     await rename(`${file}.new`, file);
   }
 
   async function load(reader: CatalogueReader): Promise<void> {
     await restored;
-    const todo = (await reader.shards()).filter((path) => !read.has(path));
+    const trouble: string[] = [];
+    // The saved stream and the never-saved results first: a few thousand ids, and never held up by a bad file.
+    try {
+      saved = new Set(await reader.saved());
+    } catch {
+      trouble.push('the saved rows');
+    }
+    let names: string[] = [];
+    try {
+      names = await reader.shards();
+    } catch {
+      trouble.push('the list of files');
+    }
+    const todo = names.filter((path) => !read.has(path));
+    let sinceKept = 0;
+    let lost = 0;
     for (let at = 0; at < todo.length; at += FILES_AT_ONCE) {
       await Promise.all(
         todo.slice(at, at + FILES_AT_ONCE).map(async (path) => {
-          const file = await reader.file(path);
-          // A file that is gone stays gone; the rest carry on.
-          if (file !== null) for (const row of decodePoolFile(file)) if (KEPT.has(row.platform)) catalogue.add(`${row.platform}:${row.externalId}`);
-          read.add(path);
+          try {
+            const file = await reader.file(path);
+            // A file that is gone stays gone; one that failed is not marked, and is tried again at the next read.
+            if (file !== null) for (const row of decodePoolFile(file)) if (kept(row)) catalogue.add(`${row.platform}:${row.externalId}`);
+            read.add(path);
+            sinceKept += 1;
+          } catch {
+            lost += 1;
+          }
         }),
       );
+      if (sinceKept >= KEEP_EVERY) {
+        sinceKept = 0;
+        await keep().catch(() => undefined);
+      }
       // Let the server's other work through between files.
       await new Promise<void>((done) => setImmediate(done));
     }
-    if (todo.length > 0) await keep().catch(() => undefined);
-    saved = new Set(await reader.saved());
+    if (sinceKept > 0) await keep().catch(() => undefined);
+    if (lost > 0) trouble.push(`${lost} of its files`);
+    if (trouble.length > 0) throw new Error(trouble.join(', '));
     loadedAt = now();
     warned = false;
   }
@@ -152,11 +188,11 @@ export function createGuard(deps: GuardDeps) {
 export type PictureGuard = ReturnType<typeof createGuard>;
 
 /** Reads the pool as the browser's own session does, but as the server: the same storage and table, or the private bucket where it is set up. Null when the server has no address for it. */
-export function supabaseReader(env: Record<string, string | undefined> = process.env): CatalogueReader | null {
+export function supabaseReader(env: Record<string, string | undefined> = process.env, fetchImpl?: typeof fetch): CatalogueReader | null {
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, ...(fetchImpl === undefined ? {} : { global: { fetch: fetchImpl } }) });
   const refuseWrite = async () => {
     throw new Error('POOL_READ_ONLY');
   };
@@ -188,9 +224,19 @@ export function supabaseReader(env: Record<string, string | undefined> = process
     },
     file: (path) => files.get(path),
     async saved() {
-      const { data, error } = await client.from('web_items').select('id').limit(PAGE);
-      if (error) throw new Error('SAVED_ROWS');
-      return (data ?? []).map((row) => String((row as { id: unknown }).id));
+      const ids: string[] = [];
+      // Every saved row, by id so the pages do not overlap: the stream reads all of them.
+      for (let page = 0; page < SAVED_PAGES_MOST; page += 1) {
+        const { data, error } = await client.from('web_items').select('id').order('id').range(page * PAGE, (page + 1) * PAGE - 1);
+        if (error) throw new Error('SAVED_ROWS');
+        ids.push(...(data ?? []).map((row) => String((row as { id: unknown }).id)));
+        if ((data ?? []).length < PAGE) break;
+      }
+      // What TAG STATION shows of the results nobody saved: the newest, as it asks for them.
+      const seen = await client.from('web_seen_items').select('id').order('published_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).limit(SEEN_MOST);
+      if (seen.error) throw new Error('SEEN_ROWS');
+      ids.push(...(seen.data ?? []).map((row) => String((row as { id: unknown }).id)));
+      return ids;
     },
   };
 }

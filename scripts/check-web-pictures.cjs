@@ -24,6 +24,9 @@
  *   an id a search sent, one in the pool's files (read in the background, new files picked up later) or a saved row's is looked for; a
  *   pool that cannot be read closes only its own ids, once, in the log; what was read is kept on disk, so a start (the site is rebuilt
  *   about every half hour) allows the catalogue at once and reads only the files it has not seen
+ * - the guard's coverage (review of piece 3): the saved stream is read whole, page by page; TAG STATION's never-saved results are read; a
+ *   pooled sound (Openverse audio) is kept; one bad pool file costs only itself; what was read is written as it goes, ids first; the
+ *   reader's own queries are held against a pretend Supabase; both of the search route's sent() calls are there
  * - part 3, by an item's own id and nothing else: a PeerTube catalogue video (Sepia in batches of 20, its own copy first, then the
  *   video's own server's, one instance paced), a TVmaze show, a Wikidata film (TMDB poster, the site's own token, never echoed), a book
  *   (a cover any edition holds, its ISBN's, an archive scan, Gutenberg's); a hostile or missing answer leaves the symbol
@@ -67,7 +70,7 @@ if (plant !== null) {
 const sharp = require('sharp');
 const { createHelper } = require(join(OUT, 'web', 'pictures', 'helper.js'));
 const { pictureLabel } = require(join(OUT, 'web', 'pictures', 'address.js'));
-const { createGuard } = require(join(OUT, 'web', 'pictures', 'guard.js'));
+const { createGuard, supabaseReader } = require(join(OUT, 'web', 'pictures', 'guard.js'));
 const { encodePoolFile } = require(join(OUT, 'web', 'pool-files.js'));
 const { readingRowAddresses } = require(join(OUT, 'web', 'brief', 'addresses.js'));
 
@@ -512,8 +515,8 @@ async function main() {
     ok(outIds.every((id) => outFound[id] !== undefined), `a story's picture, a YouTube still and a sound's wave on a site that was down, said 503 or timed out are no verdict: found when it is back (${Object.keys(outFound).length} of 4)`);
 
     // Luke's guard: only ids we sent, and the catalogue's.
-    const pool = (rows) => encodePoolFile(rows.map(([platform, externalId]) => ({ platform, externalId, host: null, kind: 'video', title: 't', creator: null, publishedAt: null, tmdbRef: null, words: [] })));
-    const shards = new Map([['a.bin', pool([['peertube', uu(900)], ['tvmaze', '900'], ['internet_archive', 'some-item']])]]);
+    const pool = (rows) => encodePoolFile(rows.map(([platform, externalId, kind = 'video']) => ({ platform, externalId, host: null, kind, title: 't', creator: null, publishedAt: null, tmdbRef: null, words: [] })));
+    const shards = new Map([['a.bin', pool([['peertube', uu(900)], ['tvmaze', '900'], ['internet_archive', 'some-item'], ['openverse', 'b1000000-0000-4000-8000-000000000000', 'audio'], ['openverse', 'b2000000-0000-4000-8000-000000000000', 'image']])]]);
     let saved = [`peertube:${uu(903)}`];
     let down = false;
     const warnings = [];
@@ -578,6 +581,76 @@ async function main() {
     deadGuard.sent(['books:OL10W']);
     await deadGuard.idle();
     ok(!deadGuard.allows(uuidOf(900)) && deadGuard.allows('books:OL10W') && createGuard({ reader: null }).allows('tvmaze:1') === false, 'with no catalogue to read, its ids get nothing and the ring still works');
+
+    ok(guard.allows('openverse:b1000000-0000-4000-8000-000000000000') && !guard.allows('openverse:b2000000-0000-4000-8000-000000000000'), "a pooled sound (Openverse audio) is allowed, so a DISCOVER sound keeps its wave; a pooled image is not looked for");
+
+    // One bad file costs only itself; saved and never-saved ids come first; what was read is written as it goes, ids before files.
+    const bad = new Map([['good.bin', pool([['peertube', uu(910)]])], ['late.bin', pool([['tvmaze', '910']])]]);
+    const gate2 = { open: null };
+    const hold = new Promise((done) => (gate2.open = done));
+    const many = Array.from({ length: 60 }, (_, i) => `p${String(i).padStart(2, '0')}.bin`);
+    const manyDir = join(dir, 'manyfiles');
+    const manyReader = {
+      shards: async () => many,
+      file: async (path) => {
+        if (path === 'p45.bin') await hold;
+        return pool([['peertube', uu(2000 + many.indexOf(path))]]);
+      },
+      saved: async () => [],
+    };
+    const manyGuard = createGuard({ reader: manyReader, dir: manyDir, now: () => clock, warn: () => undefined });
+    manyGuard.allows('tvmaze:1');
+    for (let waited = 0; !existsSync(join(manyDir, 'catalogue.ndjson')) && waited < 150; waited += 1) await new Promise((done) => setTimeout(done, 20));
+    const midway = existsSync(join(manyDir, 'catalogue.ndjson')) ? readFileSync(join(manyDir, 'catalogue.ndjson'), 'utf8').split('\n').filter(Boolean) : ['(nothing written yet)'];
+    ok(midway.some((line) => line === `s p00.bin`) && !midway.some((line) => line === 's p45.bin'), `what has been read is written as it goes, not only when everything is (${midway.filter((line) => line.startsWith('s ')).length} files so far)`);
+    ok(midway[0].startsWith('i ') && midway.findIndex((line) => line.startsWith('s ')) > midway.findLastIndex((line) => line.startsWith('i ')), 'the ids are written before the files they came from, so a cut file can only make a file be read again');
+    gate2.open();
+    await manyGuard.idle();
+
+    const flaky = {
+      shards: async () => ['good.bin', 'bad.bin', 'late.bin'],
+      file: async (path) => {
+        if (path === 'bad.bin') throw new Error('POOL_FILE');
+        return bad.get(path) ?? null;
+      },
+      saved: async () => ['peertube:' + uu(911)],
+    };
+    const flakyWarnings = [];
+    const flakyDir = join(dir, 'flaky');
+    const flakyGuard = createGuard({ reader: flaky, dir: flakyDir, now: () => clock, warn: (message) => flakyWarnings.push(message) });
+    await flakyGuard.idle();
+    ok(flakyGuard.allows(uuidOf(910)) && flakyGuard.allows('tvmaze:910') && flakyGuard.allows(uuidOf(911)) && flakyWarnings.length === 1, 'one bad file costs only itself: the files after it, and the saved ids, are read, and it is said once');
+    ok(!readFileSync(join(flakyDir, 'catalogue.ndjson'), 'utf8').includes('s bad.bin') && readFileSync(join(flakyDir, 'catalogue.ndjson'), 'utf8').includes('s late.bin'), 'and the file that failed is not marked read, so it is tried again');
+
+    // The reader's own queries, held against a pretend Supabase: the saved stream whole, in pages, and the never-saved results.
+    const savedIds = Array.from({ length: 1005 }, (_, i) => `peertube:${uu(5000 + i)}`);
+    const seenIds = [`peertube:${uu(6000)}`, `tvmaze:6000`];
+    const asked = [];
+    const keys = new Set();
+    const fakeSupabase = async (input, init) => {
+      keys.add(new Headers(init?.headers).get('apikey'));
+      const url = new URL(typeof input === 'string' ? input : input.url);
+      asked.push(url.pathname + url.search);
+      const rows = (list, field) => {
+        const offset = Number(url.searchParams.get('offset') ?? 0);
+        const limit = Number(url.searchParams.get('limit') ?? 1000);
+        return Response.json(list.slice(offset, offset + limit).map((value) => ({ [field]: value })));
+      };
+      if (url.pathname.endsWith('/web_items')) return rows(savedIds, 'id');
+      if (url.pathname.endsWith('/web_seen_items')) return rows(seenIds, 'id');
+      if (url.pathname.endsWith('/web_pool_shards')) return rows(['a.bin', 'b.bin'], 'path');
+      if (url.pathname.includes('/storage/v1/object/web-pool/a.bin')) return new Response(pool([['peertube', uu(7000)]]), { headers: { 'Content-Type': 'application/octet-stream' } });
+      return new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } });
+    };
+    const live = supabaseReader({ NEXT_PUBLIC_SUPABASE_URL: 'http://supabase.test', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-key-test' }, fakeSupabase);
+    const everySaved = await live.saved();
+    ok(savedIds.every((id) => everySaved.includes(id)) && seenIds.every((id) => everySaved.includes(id)), `every saved row is read, not the first thousand, and so are TAG STATION's never-saved results (${everySaved.length} ids)`);
+    ok((await live.shards()).join() === 'a.bin,b.bin' && (await live.file('a.bin')) !== null && (await live.file('gone.bin').catch(() => 'threw')) !== undefined, "the pool's file names and files are read through the pool's own store, with the anon key only");
+    ok([...keys].join() === 'anon-key-test', 'and only the public key goes with it');
+
+    // Both of the search route's answers tell the guard what they sent.
+    const routeText = readFileSync(join(__dirname, '..', 'app', 'api', 'web', 'search', 'route.ts'), 'utf8');
+    ok((routeText.match(/pictureGuard\(\)\.sent\(/g) ?? []).length === 2 && /pictureGuard\(\)\.sent\(\[item\.id\]\)/.test(routeText) && /pictureGuard\(\)\.sent\(items\.map/.test(routeText), "a search's answer, and a pasted link's, both tell the guard which ids they sent");
 
     // A start of the site: what the last one read is there at once, and only new files are read.
     down = false;
