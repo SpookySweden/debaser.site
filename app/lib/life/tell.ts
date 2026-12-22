@@ -98,6 +98,14 @@ const TAKING: Record<string, (a: string, c: string, d: string) => string> = {
 const nice = (name: string): string => name.charAt(0) + name.slice(1).toLowerCase();
 const number = (n: number): string => WORDS[n] ?? String(n);
 const list = (parts: string[]): string => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
+/** `X and Y had got on well`, `X and Y had talked deeply` -> `X and Y had got on well and talked deeply`. */
+const folded = (parts: string[]): string[] =>
+  parts.reduce<string[]>((out, p) => {
+    const both = /^\S+ and \S+ had /.exec(p)?.[0];
+    const i = both ? out.findIndex((o) => o.startsWith(both)) : -1;
+    if (i < 0) return [...out, p];
+    return out.map((o, k) => (k === i ? `${o} and ${p.slice(both!.length)}` : o));
+  }, []);
 const signed = (n: number): string => (n > 0 ? `+${Math.round(n)}` : String(Math.round(n)));
 const times = (n: number): string => (n <= 1 ? '' : n === 2 ? ' (twice)' : ` (${number(n)} times)`);
 
@@ -168,7 +176,7 @@ export class Teller {
       .filter((r) => Math.sign(r.n) === way && MEMORY[r.kind] && !not.includes(r.kind))
       .slice(0, most)
       .map((r) => `${MEMORY[r.kind](x, y, way)}${r.kind === 'chats' ? '' : times(r.count)}`);
-    return list(parts);
+    return list(folded(parts));
   }
 
   // One kind of memory of somebody, in words (the dead's too: by name).
@@ -197,7 +205,7 @@ export class Teller {
     const what = { partner: `${y} had been ${x}'s partner`, child: `${y} had been ${x}'s child`, parent: `${y} had raised ${x}`, friend: '' }[d.tie];
     const why = d.why.filter((r) => r.kind !== 'parent' && r.kind !== 'child').map((r) => this.memory(r.kind, x, y, 1, r.count)).filter(Boolean).slice(0, 2);
     const loyal = this.village.social.valuesOf(npc).LOYALTY;
-    return ` ${list([what, ...why].filter(Boolean))}. ${x} ${this.holds('LOYALTY', loyal)} (${signed(loyal)}).`;
+    return ` ${list(folded([what, ...why].filter(Boolean)))}. ${x} ${this.holds('LOYALTY', loyal)} (${signed(loyal)}).`;
   }
 
   private daysDead(e: MindEvent): string {
@@ -356,7 +364,7 @@ export class Teller {
       const asleep = / IS ASLEEP/.test(goal?.reason ?? '');
       const why = `${need ? ` ${x} was ${need}% desperate` : ''}${guilt ? `, felt a guilt of ${guilt} out of 1 about it` : ''}${need ? `, and went ahead.` : ''}`;
       this.beforeHate(y, x);
-      this.add('theft', x, y, `${this.aged(a)} stole ${item === 'apple' ? 'an apple' : item} from ${this.aged(b)}${b.carer === a || b.parents.includes(a.data.name) ? ', their own child,' : ''}${asleep ? ` while ${y} slept` : ''}.${why} ${seen ? `Seen by ${list(seen.split(/, | AND /).map(nice))}.` : 'Nobody saw.'}`, b.carer === a || b.parents.includes(a.data.name));
+      this.add('theft', x, y, `${this.aged(a)} stole ${item === 'apple' ? 'an apple' : item} from ${this.aged(b)}${b.carer === a || b.parents.includes(a.data.name) ? ', their own child' : ''}${asleep ? `, while ${y} slept` : ''}.${why} ${seen ? `Seen by ${list(seen.split(/, | AND /).map(nice))}.` : 'Nobody saw.'}`, b.carer === a || b.parents.includes(a.data.name));
     }
   }
 
@@ -389,7 +397,7 @@ export class Teller {
   }
 
   private holds(v: (typeof VALUE_NAMES)[number], n: number): string {
-    return valueWord((mindsData as unknown as { values: ValuesData }).values, v, n).toLowerCase();
+    return valueWord((mindsData as unknown as { values: ValuesData }).values, v, n).toLowerCase().replace(/\bits own\b/, 'their own');
   }
 
   private person({ npc, age, values, love }: (typeof this.start)[number]): string {
