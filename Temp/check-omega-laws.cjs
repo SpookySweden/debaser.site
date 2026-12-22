@@ -51,7 +51,7 @@ const LAWS = {
   moment: { word: 'ONE MOMENT', what: "how many things disagree: the corner's cycle, act and age, the hour the sky is handed, the galaxy's stage and age, and whether the map still has it", unit: 'disagreements', most: 0, why: 'one screen, one moment' },
   still: { word: 'STILL MEANS STILL', what: "SANDBOX at 1 HOUR/S, PAUSED, hands off, TWINKLE, DUST, MOMENTS and DRIFT at 0: the share of the cells that differ four seconds later", unit: '% of the cells', most: 0.5, why: 'half a cell in a hundred: a far sun going out' },
   steady: { word: 'STEADY', what: "the ground dragged slowly: the share of its cells that change colour though the same ground is under them (TERRAIN READABLE's meter)", unit: '% of the ground', most: 5, why: "the meter's own zero is 1.3" },
-  jump: { word: 'NO JUMP', what: "rolling in and out by the wheel: how much farther a thing goes in one picture than in any of the seven before and after", unit: 'cells', most: 10, why: 'ordinary rolling measures 0 to 9, a cut 20 and more' },
+  jump: { word: 'NO JUMP', what: "rolling in and out by the wheel: how much farther a thing goes in one picture than in any of the seven before and after", unit: 'cells', most: 15, why: 'the start of a turn away from a world is up to 12 (it has no easing in); what LOOK AT IT saw is 20 and more' },
   end: { word: 'THE END', what: "stayed on in a galaxy from 0.80 of the hour and touching nothing: from 0.85, the most cells its own engine draws; at 0.93 and at 0.002 of the next cycle, the web camera's zoom, less 1", unit: 'over', most: 0, why: 'the end is seen whole, from outside' },
   cut: { word: 'NO CUT', what: 'down to a world\'s ground by the wheel and up again: how much more of the picture changes at once than in any of the seven pictures before and after', unit: '% of the cells', most: 40, why: "the boiling ground (STEADY's) reaches 31 today; the cut LOOK AT IT saw was 45" },
   marked: { word: 'THE BARS OF THEN', what: "the same drag back: moments whose F bar isn't marked as belonging to that moment", unit: 'moments', most: 0, why: 'a bar says which moment it is of' },
@@ -331,6 +331,14 @@ async function trip(sky, one, say) {
       if (out.rung !== 'cosmos') throw new Error('the wheel never led out');
       hear('out', out, galaxy);
       hearCut('out', out, galaxy);
+      if (!taken && nth === 0) {
+        // (And once more from the world's orbit, never having been down: another way off.)
+        await back(galaxy);
+        await L.fly(world.system, world.planet);
+        const off = await L.rollOut();
+        if (off.rung !== 'cosmos') throw new Error('the wheel never led out');
+        hear('out', off, galaxy);
+      }
     }
     if (!taken) say({ name: nameOf(one, 'in', 'jump'), value: worst.in.cells, note: worst.in.note });
     if (!taken) for (const place of ['in', 'out']) say({ name: nameOf(one, place, 'cut'), value: cut[place].cells, note: cut[place].note });
