@@ -24,9 +24,10 @@ import { advance, GH, GW, H, newState, W, type Cycle, type HolePlaces, type Rail
  * What of the layer shows. `bent`: the far galaxies bent round it. OFF since the evening of 2026-12-22 (Luke, on seeing it live: "the dark matter bending light
  * on the map is too messy visually"): on the map what is dark is empty. Kept for being inside the universe, where far light does lie behind everything.
  * (Off, no layer's `tx` and `ty` are made either: whatever comes to read them needs it on.)
- * `clay`: the web as one solid body at the opening's end and in the dark ages (`darkweb-draw.ts`; Luke, 2026-12-22); false is the picture without it, the way back.
+ * `clay`: the web as one solid body in the dark ages (`darkweb-draw.ts`). OFF (Luke, 2026-12-22, on seeing its pictures: "i think the clay should be kept as a visual
+ * layer that is switched off"): with it off nothing of it is drawn or worked out. A layer switches it on for one picture with `showClay`.
  */
-export const SIGNS = { bent: false, clay: true };
+export const SIGNS = { bent: false, clay: false };
 /** `strength`: how hard the layer bends. `halo`: how round and wide the pull of each bit of it is, in squares (each is a small round halo, so a knot bends light round one centre). `even`: the longest waves left out (the whole sky leaning one way is nothing you could see). `along`: how far its thickness is run together along the threads for the clay. */
 export const LAYER = { strength: 0.95, halo: 0.8, even: 2.4, along: 8 };
 /** How many layers a cycle: each made from the dots as they are at its own moment, and gone from one to the next by the clock alone. */

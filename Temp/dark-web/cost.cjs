@@ -1,6 +1,7 @@
 /*
  * What the clay adds to a frame: node Temp/dark-web/cost.cjs <old commit> [w x h ...]. Whole frames of the old engine, the same old one once more (the control) and this folder's,
  * frame about, in a turning order, on one computer. Never on SERVER: through heavy-step with --alone (the laptop, his floor) or --old-new.
+ * As it ships (the clay off); CLAY=on: with it switched on in this folder's.
  * Middling / slow twentieth, ms; in brackets the middling of the difference frame by frame against the old.
  */
 const fs = require('node:fs');
@@ -28,6 +29,7 @@ function make(name, read) {
   })('app/lib/backdrops/cyclical/sim.ts');
   const load = (f) => require(path.join(OUT, name, 'app/lib/backdrops', f));
   const [S, C, E, D, K] = ['cyclical/sim.js', 'cyclical/cycle.js', 'engine.js', 'cyclical/darkmatter.js', 'cyclical/cosmology.js'].map(load);
+  if (process.env.CLAY === 'on' && name === 'new') load('cyclical/darkweb-draw.js').showClay(true);
   S.AUTO.on = false;
   D.OPENING.late = Infinity;
   const palette = {};

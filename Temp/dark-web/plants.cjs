@@ -14,7 +14,7 @@ const PLANTS = [
   ['light turned the wrong way', 'cyclical/darkweb.js', 'tx[i] = re[i];', 'tx[i] = -re[i];', "own thickness"],
   ['the layer a sixteenth of a universe off', 'cyclical/darkweb.js', '- 0.5 + rails_1.GW;', '- 0.5 + rails_1.GW + 16;', 'thick where the dots are'],
   ['dragged, an older picture', 'cyclical/darkweb.js', 'return lookBent(pixels, w, h, view, layer', 'return lookBent(pixels, w, h, { ...view, cx: view.cx - 0.004 }, layer', 'dragged, the first still one'],
-  ["not made at its notch's own moment", 'cyclical/darkweb.js', 'notch / exports.NOTCHES', 'notch / exports.NOTCHES + Math.random() * 1e-4', null], // (since the clay, seen first by the frames of the dark ages)
+  ["not made at its notch's own moment", 'cyclical/darkweb.js', 'notch / exports.NOTCHES', 'notch / exports.NOTCHES + Math.random() * 1e-4', 'comes this instant'],
   ['a whole layer in one picture after a jump', 'cyclical/darkweb.js', 'while (kept.first && !soon)', 'while ((kept.first || lost()) && !soon)', 'never a whole layer'],
   ['twitching at rest', 'cyclical/darkweb.js', 'const sky = skyOf();', 'const sky = skyOf(); if (rowTo - rowFrom < h) view = { ...view, cx: view.cx + (view.tick % 2) / 300 };', null],
   ['there at any depth', 'cyclical/sim.js', '(0, darkmatter_1.behindLight)(cycle)', '1', 'none at zoom 47'],

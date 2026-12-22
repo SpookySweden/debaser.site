@@ -13,7 +13,12 @@ const WEB_IN = ['req', 'uire("./darkweb")'].join('');
 // Its name, the file, what is changed to what, which claim must see it, and its words.
 const PLANTS = [
   ['still there after the first suns', DRAW, 'rails.f >= darkweb_1.CLAY.gone)', 'rails.f >= 0.5)', 1, 'as it is without the clay', [DRAW, 'f >= darkweb_1.CLAY.gone)', 'f >= 0.5)'], [DRAW, '1 - (0, cycle_1.ease)', '1.2 - (0, cycle_1.ease)']],
-  ['begun under the opening', WEB, 'from: 0.08, full: 0.1', 'from: 0.06, full: 0.1', 1, 'it ships on'],
+  ['begun under the opening', WEB, 'from: 0.08, full: 0.1', 'from: 0.06, full: 0.1', 1, 'its minutes are'],
+  ['shipped switched on', WEB, 'clay: false', 'clay: true', 1, 'it ships switched off'],
+  ['drawn though it is off', DRAW, '!darkweb_1.SIGNS.clay ||', '', 10, 'cell for cell', [WEB, 'if (exports.SIGNS.clay && notch', 'if (notch']],
+  ['worked out though it is off', DRAW, 'if (!darkweb_1.SIGNS.clay ||', '(0, darkweb_1.layerOf)(cycle, rails, true); if (!darkweb_1.SIGNS.clay ||', 10, 'nothing of it is worked out'],
+  ['a cell touched though it is off', DRAW, 'if (!darkweb_1.SIGNS.clay ||', 'if (rails.f > 0.4 && rails.f < 0.41) pixels[w * 40 + 40] = 0xff808080; if (!darkweb_1.SIGNS.clay ||', 10, 'cell for cell'],
+  ['a picture stopped when it is switched on', DRAW, '(view.tick ?? 0) > 1', 'false', 10, 'no picture stops to make it'],
   ['a filament cell taken for good', 'cyclical/darkmatter.js', '(0, darkweb_draw_1.drawClay)(', 'if (darkweb_1.SIGNS.clay && rails.f > 0.32) pixels[w * 40 + 40] ^= 1; (0, darkweb_draw_1.drawClay)(', 1, 'without', ['cyclical/darkmatter.js', 'const darkweb_draw_1 =', `const darkweb_1 = ${WEB_IN}; const darkweb_draw_1 =`]],
   ['speckled, as a dither is', DRAW, 'light * shades + 0.5', 'light * shades + 0.5 + (Math.imul(i, 0x9e3779b1) >>> 28 < 3 ? 36 : 0)', 2, 'no dots on it'],
   ['full of holes', DRAW, 'if (up <= 0)', 'if (up <= 0 || ((i * 7919) >>> 3) % 3 !== 0)', 2, 'no speckle'],
@@ -33,7 +38,7 @@ const PLANTS = [
   ['seen in HEAT', DRAW, "layers_1.SEEING.layer === 'heat'", 'false', 7, 'none in HEAT'],
   ['a whole layer in one picture after a jump', WEB, 'while (kept.first && !soon)', 'while ((kept.first || lost()) && !soon)', 8, 'never a whole layer'],
   ['its shape made whole in one picture', WEB, 'yield* shapeLayer(out);', 'for (const _ of shapeLayer(out));', 8, 'no picture stops to make it'],
-  ['a picture stopped by a first jump into it', DRAW, '(!fresh && ', '(false && ', 8, 'no picture stops to make it'],
+  ['a picture stopped by a first jump into it', DRAW, '(view.tick ?? 0) > 1', 'false', 8, 'no picture stops to make it'],
   ['up at once after a jump', DRAW, 'rises: 0.05', 'rises: 1', 8, 'it comes up'],
   ['over the opening\'s colours', DRAW, '(only || ', '(', 9, "opening's colours have gone"],
 ];

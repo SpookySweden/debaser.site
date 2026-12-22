@@ -12,9 +12,20 @@ import { GH, GW, H, W, type Cycle, type HolePlaces, type RailState } from './rai
  * colours go and runs out along the threads; as the first suns light, it draws back along the threads into its knots and is gone, and the filaments
  * (`darkmatter.ts`), drawn after it and only beside it, are what is left. They stay to the end of the hour (his choice).
  *
+ * SWITCHED OFF as it ships (Luke, the same day, on seeing its pictures: "i think the clay should be kept as a visual layer that is switched off"): a layer that
+ * wants it asks for it with `showClay`, a picture at a time.
+ *
  * Nothing of it is kept from one picture to the next but how far it has come up after a jump: at rest and dragged it is the same
  * picture. Its height is worked out at knots a little apart and run straight between them, and cells are looked at only where there is some.
  */
+
+/**
+ * Whether the picture about to be drawn has it, for a layer to say before it, and `false` after it, so that no other picture does (as `seeThrough` sets the way
+ * of seeing, `seeing/looking.ts`). Switched on in the dark ages it is there after a second or so: no picture stops to make its shape.
+ */
+export function showClay(on: boolean): void {
+  SIGNS.clay = on;
+}
 
 /** How much of the web is clay at a moment, 0 to 1. */
 export function solidAt(f: number): number {
@@ -67,15 +78,14 @@ let rows: Float32Array[] = [];
  * in only where they have already gone, so that not one of their cells is touched (`only`). Returns the cells it is seen in.
  */
 export function drawClay(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, there: number, only: boolean, floor: number): number {
-  let risen = RISEN.get(cycle);
-  const fresh = risen === undefined;
-  if (risen === undefined) RISEN.set(cycle, (risen = { tick: NaN, layer: null, now: 1 }));
   // (Its light and its warmth are none: it isn't in GASES or HEAT. A little before it first shows its shape is begun, so that no picture has to wait for it.)
   if (!SIGNS.clay || SEEING.layer === 'gases' || SEEING.layer === 'heat' || rails.f < CLAY.from - 0.01 || rails.f >= CLAY.gone) return 0;
   const aim = solidAt(rails.f) * there;
+  let risen = RISEN.get(cycle);
+  if (risen === undefined) RISEN.set(cycle, (risen = { tick: NaN, layer: null, now: 1 }));
   if (view.tick !== risen.tick) {
-    // (Only a universe's very first picture, a page opened in the dark ages, makes its shape at once: later, a jump into them must not stop the picture.)
-    const layer = layerOf(cycle, rails, aim < WAITS.under || (!fresh && !hasLayers(cycle)));
+    // (Only a sky's very first picture, a page opened in the dark ages, makes its shape at once: later, a jump into them or its switch must not stop the picture.)
+    const layer = layerOf(cycle, rails, aim < WAITS.under || ((view.tick ?? 0) > 1 && !hasLayers(cycle)));
     // (After a jump the layer may still be one with no shape for it, or with that of quite another moment: then none, until its own is made.)
     const has = layer !== null && layer.now.top > 0 && Math.abs(layer.now.notch - rails.f * NOTCHES) < WAITS.near && (layer.was === null || layer.now.notch - layer.was.notch <= PAIR);
     Object.assign(risen, { tick: view.tick, layer: has ? layer : null, now: has ? Math.min(1, risen.now + WAITS.rises) : 0 });

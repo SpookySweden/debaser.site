@@ -3,6 +3,9 @@
  * visually" of finer things laid on the map; and of today's web: "i like dark matters current portrayel"), run with no browser on the
  * engine the page's thread runs.
  *
+ * SWITCHED OFF as it ships (Luke, 2026-12-22, on seeing its pictures: "i think the clay should be kept as a visual layer that is
+ * switched off"): claim 10 holds that, and all the others hold the layer itself, switched on, so that it is whole when it is wanted.
+ *
  * Held here:
  *   1. outside its own minutes (`CLAY`) not a cell of the picture is other than without it: the opening, the filaments, the taking,
  *      the crunch, at rest, dragged and rolled; nor for one who has watched it go;
@@ -14,6 +17,8 @@
  *   7. none deep in, none in GASES or HEAT, none with its switch off (`SIGNS.clay`);
  *   8. after a jump no picture stops to make a whole layer, and the clay comes up;
  *   9. set to begin earlier, under the opening's colours, it leaves every one of their cells alone.
+ *   10. switched off, as it ships, every picture of the hour is the one drawn with no call to it at all, and nothing of it is worked
+ *      out: no layer asked for, none made; and switched on in the middle of the dark ages it stops no picture.
  * Its cost isn't held here: `Temp/dark-web/cost.cjs`, on the laptop. Its plants: `node Temp/dark-web/clay-plants.cjs --make`.
  *
  * Compiled fresh on every run:
@@ -31,7 +36,7 @@ const { spreadAt } = load('cyclical/cosmology.js');
 S.AUTO.on = false;
 D.OPENING.late = Infinity;
 const { CLAY, SIGNS } = L;
-assert.deepEqual([SIGNS.clay, CLAY.from, CLAY.gone], [true, D.OPENING.gone, 0.32], 'it ships on, from the last of the opening (4:48 of an hour) to the first suns (19:12)');
+assert.deepEqual([SIGNS.clay, CLAY.from, CLAY.gone], [false, D.OPENING.gone, 0.32], 'it ships switched off; its minutes are from the last of the opening (4:48 of an hour) to the first suns (19:12)');
 
 const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'theme', 'tokens.css'), 'utf8');
 const palette = {};
@@ -73,7 +78,7 @@ function sky(f, cam) {
     to(g) { now = FROM + g * LENGTH; return s; },
     render() { S.cyclicalEngine.render(state, values, pixels.fill(0), palette, env); return s; },
     draw(clay = true) {
-      SIGNS.clay = clay;
+      if (clay !== null) G.showClay(clay); // (null: as it was left)
       drew.lit = 0;
       drew.clay.fill(0);
       S.CYCLICAL_CLOCK.now = () => now;
@@ -301,6 +306,47 @@ if (wants(8)) {
   let jump = 0;
   for (let i = 1; i < lits.length; i += 1) jump = Math.max(jump, lits[i] - lits[i - 1]);
   assert.ok(full > 5000 && lits[0] === 0 && jump < full * 0.3, `jumped in from outside it comes up (from ${lits[0]} to ${full}, at most ${jump} in a picture)`);
+}
+
+// 10. As it ships: off.
+if (wants(10)) {
+  G.showClay(false);
+  const { layerOf } = L;
+  let asked = 0;
+  L.layerOf = (...a) => { asked += 1; return layerOf(...a); };
+  const cycles = [];
+  /** The same pictures with the call to it, and with none. */
+  const same = (name, f, cam, goes, count, step = 17) => {
+    const [mine, none] = [sky(f, cam), sky(f, cam)];
+    cycles.push(mine.state.cycle);
+    for (let i = 0; i < count; i += 1) {
+      G.drawClay = real;
+      const a = mine.look(goes(i)).move(step).draw(null).pixels;
+      G.drawClay = () => 0;
+      const b = none.look(goes(i)).move(step).draw(null).pixels;
+      assert.equal(differ(a, b), 0, `switched off, ${name} is cell for cell the picture with no clay in the code (picture ${i})`);
+    }
+  };
+  for (let m = 0; m < 60; m += 2.4) same(`minute ${m} of the hour`, m / 60 + 0.0004, wide(m / 60), () => ({}), 2);
+  same('the dark ages, dragged', 0.15, { x: 0.5, y: 0.25, z: 1 }, (i) => ({ x: 0.5 + i / 300 }), 20);
+  same('the dark ages, rolled', 0.2, { x: 0.4, y: 0.2, z: 1 }, (i) => ({ z: 1.065 ** i }), 60);
+  same('the dark ages, run through', 0.075, { x: 0.5, y: 0.25, z: 1 }, () => ({}), 130, 1200);
+  assert.equal(asked, 0, `switched off, nothing of it is worked out (its layer asked for ${asked} times)`);
+  assert.ok(cycles.every((c) => !L.hasLayers(c)), 'and none was made');
+  L.layerOf = layerOf;
+  G.drawClay = wrapped;
+  say(`switched off: ${cycles.length} places in the hour, every picture as with no clay in the code; its layer asked for ${asked} times`);
+  // Switched on in the middle of the dark ages, by the one way in.
+  const s = sky(0.15, { x: 0.5, y: 0.25, z: 1 });
+  for (let i = 0; i < 5; i += 1) s.move(17).draw(null);
+  assert.equal(drew.lit, 0, 'left alone it stays off');
+  G.showClay(true);
+  let waits = 0;
+  while (waits < 200 && s.move(17).draw(null) && drew.lit === 0) waits += 1;
+  assert.ok(waits >= 45 && waits < 120, `switched on, no picture stops to make it (there after ${waits})`);
+  G.showClay(false);
+  s.move(17).draw(null);
+  assert.equal(drew.lit, 0, 'and off again at once');
 }
 
 // 9. Begun earlier, under the opening's colours (`CLAY.from`, for whoever joins the two): not a cell of theirs is touched.
