@@ -3,7 +3,7 @@
  * COSMOLOGY.md; Luke, 2026-12-12: "Slow opening", "Your diagram's"). Pure: nothing drawn.
  *
  * Held here:
- *   1. the age never falls, meets every anchor (0 at f 0.02, where it starts, 1 year at 0.025, 380,000 at 0.08, 10 million at 0.20, 100 million at
+ *   1. the age never falls, meets every anchor (0 at f 0.02, where it starts, 1 year at 0.025, 1,000 at 0.075, 380,000 at 0.08, 10 million at 0.20, 100 million at
  *      0.25), is continuous at every join, and stands still from POINT B;
  *   2. `fOfYears` undoes `yearsAt` to 1e-9 over 10,000 points;
  *   3. from dawn on it is OMEGA's own clock: for 2,000 ignitions (all at or after `IGNITE.from`) the years between two moments
@@ -37,7 +37,7 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     assert.ok(y >= was, `the age never falls (at ${f}: ${y} after ${was})`);
     was = y;
   }
-  for (const [f, years] of [[0, 0], [0.01, 0], [0.02, 0], [0.025, 1], [0.08, 380_000], [0.2, 10e6], [0.25, 100e6]]) {
+  for (const [f, years] of [[0, 0], [0.01, 0], [0.02, 0], [0.025, 1], [0.075, 1_000], [0.08, 380_000], [0.2, 10e6], [0.25, 100e6]]) {
     assert.ok(Math.abs(K.yearsAt(f) - years) <= years * 1e-9 + 1e-9, `at f ${f} the universe is ${years} years old (${K.yearsAt(f)})`);
     if (f > 0) assert.ok(Math.abs(K.yearsAt(f - 1e-9) - K.yearsAt(f + 1e-9)) < years * 1e-5 + 1e-6, `and it is continuous there (${K.yearsAt(f - 1e-9)} against ${K.yearsAt(f + 1e-9)})`);
   }
@@ -75,7 +75,7 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     const f = (k / 2000) * STILL_FROM;
     const d = 1e-7;
     const slope = (K.yearsAt(f + d) - K.yearsAt(f - d)) / (2 * d);
-    if ([0.02, 0.025, 0.08, 0.2, 0.25].some((j) => Math.abs(j - f) < 2 * d)) continue;
+    if ([0.02, 0.025, 0.075, 0.08, 0.2, 0.25].some((j) => Math.abs(j - f) < 2 * d)) continue;
     assert.ok(Math.abs(K.rateAt(f) - slope) <= slope * 1e-4 + 1e-6, `the rate at ${f} is the slope (${K.rateAt(f)} against ${slope})`);
   }
   assert.ok(K.rateAt(0) === 0 && K.rateAt(0.0199) === 0, 'before THE MAP, no years pass');
@@ -149,7 +149,7 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
   }
   assert.equal(at(0.9).age, at(0.86).age, 'the age held through POINT B');
   assert.ok(at(0.5).status.includes(` · ${at(0.5).age} · `), 'the age on the clock line');
-  assert.deepEqual([at(0.03).age, at(0.3333).age, at(0.5123).age], ['AGE 3 YEARS', 'AGE 8.4 BILLION YEARS', 'AGE 26.3 BILLION YEARS'], 'the age in words, three figures');
+  assert.deepEqual([at(0.03).age, at(0.3333).age, at(0.5123).age], ['AGE 1 YEAR', 'AGE 8.4 BILLION YEARS', 'AGE 26.3 BILLION YEARS'], 'the age in words, three figures');
   assert.equal(K.ageWords(0), '0 YEARS');
   assert.equal(K.ageWords(1), '1 YEAR');
   assert.equal(K.ageWords(999_700), '1.0 MILLION YEARS', 'no "1,000,000 YEARS"');
