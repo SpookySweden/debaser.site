@@ -8,7 +8,8 @@ import {
 import { type Vec, placeOnOrbit } from './universe';
 import { DAY_ASIDE, sunward } from './flights';
 import { bareSpot, radiusOf, visitDistance } from './framing';
-import { PLANET_SPIN, type StarState, type TerrainView, type Visit, simTime, worldClock } from './state';
+import { PLANET_SPIN, type StarState, type TerrainView, type Visit, simTime, skyNow, worldClock } from './state';
+import { rideGround } from './storms';
 import { clampPitch, ease, sizeOf, visitAt, visitTarget } from './whereabouts';
 
 /** As low as the camera goes, sunrise to sunrise takes this long (seconds; coordinator-1211: "in about ten minutes ... on every planet"). */
@@ -229,6 +230,8 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
     if (c.held !== null) cameraLetGo(c);
     terrain.turning = false;
   }
+  // STORMS: the one ridden has the view, so no day's place is kept over the ground.
+  if (state.features.omega && state.storms.ride !== null && rideGround(state.storms, skyNow(state), c, c.held !== null || terrain.turning)) terrain.sun = null;
   keepOver(state, visit, terrain, values);
   // (Motion off: where it was going, at once, so one ESC is back in orbit.)
   if (still) cameraSettle(c, fovHalf);
