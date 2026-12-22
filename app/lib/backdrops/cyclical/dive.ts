@@ -53,7 +53,7 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, goneAt, HELD, holdsNow, WAY_OUT, type Life } from './way-out';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { swallowWords, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { HOME_CAM, swallowWords, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -370,14 +370,14 @@ const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ f
 /** OUT BEFORE THE END (`way-out.ts`): whether the galaxy you are in is gone from the map now. (Not one put in by hand, by a check.) */
 const goneNow = (state: OmegaState, values: Values): boolean => state.phase != null && goneAt(state.phase.life, cycleAt(momentOf(state.cosmos), minutesOf(values), state.cosmos.offset));
 
-/** The web's camera over the hole that has that galaxy; the whole web when the cycle has turned (its opening), over that hole's place if it goes on. */
+/** The web's camera over the hole that has that galaxy; the whole web as it opens, once the cycle has turned. */
 function overHole(cosmos: CyclicalState, life: Life | null): void {
   const { root, cycle, rails } = cosmos;
-  const h = life === null ? -1 : cycle.holes.findIndex((hole) => hole.id === life.hole);
-  root.camTo = { ...(h < 0 ? root.camTo : { x: rails.holeX[h], y: rails.holeY[h] }), z: life?.n === cosmos.n ? WAY_OUT.zoom : 1, lift: 0 };
+  const h = life?.n !== cosmos.n ? -1 : cycle.holes.findIndex((hole) => hole.id === life.hole);
+  root.camTo = h < 0 ? { ...HOME_CAM } : { x: rails.holeX[h], y: rails.holeY[h], z: WAY_OUT.zoom, lift: 0 };
   root.cam = { ...root.camTo };
   root.aim = null;
-  root.roamed = true;
+  root.roamed = h >= 0;
   if (life !== null) holdsNow(cycle, life);
 }
 
@@ -500,7 +500,8 @@ export function galaxyValues(state: OmegaState, values: Values): Values {
   const phase = state.phase;
   if (phase === null || phase === undefined) return paced(values, paceTime(state.cosmos.root.sandbox.clock));
   const time = paceTime(state.cosmos.root.sandbox.clock);
-  if (phase.own !== values || phase.time !== time) {
+  // (Going dark, it stays as it was.)
+  if (!state.dark && (phase.own !== values || phase.time !== time)) {
     phase.laid = layFor(phase.place, state.seed, paced(values, time)).laid;
     phase.own = values;
     phase.time = time;
@@ -720,6 +721,9 @@ function live(galaxy: StarState, seed: number): StarState {
 export function dive(state: OmegaState, dot: number, values: Values, env: EngineEnv): void {
   const cosmos = state.cosmos;
   letWebGo(cosmos);
+  // (HOME by another of its dots, once its own is taken: there is nothing to go into.)
+  state.due = null;
+  if (goneAt(lifeOf(cosmos, dot), { n: cosmos.n, f: cosmos.rails.f })) return;
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
   rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));
   markVisited(seed);
@@ -1380,6 +1384,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   const scene = readSceneAction(action);
   if (scene !== null) {
     sceneIn(state, scene, values, env);
+    return;
+  }
+  // (Motion off no step puts you out of a galaxy that is gone: the next key does, `way-out.ts`.)
+  if (env.still === true && state.rung === 'galaxy' && goneNow(state, values)) {
+    climb(state, values, env);
     return;
   }
   // CRASH MARKS (X1): the strip's key: SMART, then ALL, then OFF.

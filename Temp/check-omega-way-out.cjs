@@ -24,7 +24,10 @@ const PLANTS = {
   'its suns go out at a stroke as it is taken': [DIVE, '  if (goneNow(state, values)) return;\n', ''],
   'a saved scene opens in a galaxy that is gone': [DIVE, 'if ((dot >= 0 || saved.place !== null) && goneAt(', 'if (false && goneAt('],
   'the hole says nothing': ['cyclical/way-out.ts', "return kind === undefined ? ''", "return true ? ''"],
-  'motion off waits in the dark': [DIVE, 'return gone && (env.still === true || state.dark >= 1);', 'return gone && state.dark >= 1;'],
+  'motion off nobody is put out': [DIVE, "if (env.still === true && state.rung === 'galaxy' && goneNow(", "if (false && goneNow("],
+  'a door into HOME once it is gone': [DIVE, '  if (goneAt(lifeOf(cosmos, dot), { n: cosmos.n, f: cosmos.rails.f })) return;\n', ''],
+  'a knob moved lays the end over the picture': [DIVE, 'if (!state.dark && (phase.own', 'if ((phase.own'],
+  'the new web seen off to one side': [DIVE, 'h < 0 ? { ...HOME_CAM } :', 'h < 0 ? { ...root.camTo } :'],
 };
 const names = Object.keys(PLANTS);
 const planted = process.env.WAY_OUT_PLANT;
@@ -152,7 +155,14 @@ const overHole = (state, id) => { const at0 = holeOf(state, id); const c = state
   ok(state.rung === 'galaxy' && state.dark > 0.2, 'going dark');
   const { dark } = state;
   state.dark = 0;
-  const is = draw(state);
+  let is = draw(state);
+  // (A knob moved meanwhile.)
+  state.dark = dark;
+  D.galaxyValues(state, { ...values });
+  step(state, 5);
+  state.dark = 0;
+  const own = state.phase.own;
+  is = Math.abs(is / was - 1) < 0.15 && own === values ? draw(state) : -is;
   state.dark = dark;
   ok(Math.abs(is / was - 1) < 0.15, `under the dark it is as it was (${was.toFixed(0)}, then ${is.toFixed(0)})`);
 }
@@ -176,14 +186,16 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
   }
   ok(seen === 0, `${who}: no picture of a galaxy that is gone (${seen})`);
   ok(state.rung === 'cosmos' && draw(state) > 0, `${who}: out on the web`);
-  if (n === N || holeOf(state, idOf(dot)) !== null) ok(overHole(state, idOf(dot)), `${who}: over its hole`);
+  if (n === N) ok(overHole(state, idOf(dot)), `${who}: over its hole`);
+  else ok(state.cosmos.root.cam.z === 1 && state.cosmos.root.cam.x === S.HOME_CAM.x && !state.cosmos.root.roamed, `${who}: with the whole of the new web in view`);
 }
 /* 4. Motion off. */
 {
   const still = { ...env, still: true };
   const state = inside(dot, taken - 0.004, still);
   now = moment(N, taken + 0.001);
-  step(state, 1, still);
+  // (The page takes no steps of its own then: a key is what brings the next picture.)
+  E.action(state, 'left', values, still);
   ok(state.rung === 'cosmos' && !state.dark && draw(state, still) > 0 && overHole(state, idOf(dot)), 'motion off: the next still is the web over its hole');
 }
 /* 6. HOME, by whichever dot. */
@@ -205,6 +217,16 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
     ok(state.rung === 'galaxy' && !state.dark, 'and not with a dot you came in by');
     D.climb(state, values, env);
     ok(state.dot === own && !state.dark, 'and is left at its own');
+  }
+  // Once it is gone, no door of it opens.
+  if (late !== undefined) {
+    now = moment(N, cycle.swallow[own] + 0.002);
+    const state = E.init(env, values);
+    step(state);
+    ok(state.cosmos.rails.matterIn[late] !== 1, 'another of its dots is still on the web');
+    D.dive(state, late, values, env);
+    step(state, 200);
+    ok(state.rung === 'cosmos' && !state.dark, 'and leads nowhere, not into HOME and out again');
   }
   ok(soon !== undefined || late !== undefined, 'HOME has another door');
 }

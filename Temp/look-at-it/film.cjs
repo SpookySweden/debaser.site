@@ -96,13 +96,19 @@ const JOURNEYS = {
           await sleep(Math.min(3000, Math.max(50, (f - hour) * sky.length)));
         }
       };
-      for (const f of [0.7, 0.78, 0.84, 0.9, 0.95]) {
-        if ((await sky.hour()) > f) continue;
-        await wait(f);
-        await stop(`${Math.round(f * 60)} MIN OF THE HOUR`);
-      }
+      const stops = async (list) => {
+        for (const f of list) {
+          if ((await sky.hour()) > f) continue;
+          await wait(f);
+          await stop(`${Math.round(f * 60)} MIN OF THE HOUR`);
+        }
+      };
+      // (`--film-from` earlier than minute 57: the stops after it are in the film.)
+      const all = [0.7, 0.78, 0.84, 0.9, 0.95];
+      await stops(all.filter((f) => f <= from));
       await wait(from);
       await reel('turn', async () => {
+        await stops(all.filter((f) => f > from));
         await wait(0.997);
         await stop('JUST BEFORE THE TURN');
         await sleep(0.006 * sky.length);
