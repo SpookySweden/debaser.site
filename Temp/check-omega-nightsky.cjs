@@ -10,7 +10,8 @@
  *   5. the hour: black through the dark ages and the long middle, warm only while the universe draws in, black when it stands still;
  *      no star before the first suns;
  *   6. a small galaxy is soft: no cell of it as bright as a star's;
- *   7. STARFIELDPLUS never hears of any of it.
+ *   7. nothing pops: a cloud's edge crossed, another star clicked, the galaxies coming of age;
+ *   8. STARFIELDPLUS never hears of any of it.
  * `--plants`: each bug below put into a copy of the code, which must turn this check red.
  * Run: node Temp/check-omega-nightsky.cjs
  */
@@ -30,11 +31,14 @@ const PLANTS = [
   ['the law in one step, not wound', 'faraway.ts', '  return 1 - gearAlong(n - AWAY.whole, rolls);', '  return n < 17 ? 1 : 0;'],
   ['the hole left at its size', 'draw-behind.ts', 'mainSize = (grandRadius(grandHole.r) * heartShare) / holeAway(grandHole, gcam);', 'mainSize = grandRadius(grandHole.r) * heartShare;'],
   ['the hole listed though it is out of sight', 'draw-holes.ts', 'if (holeLight(hole, grandRadius(hole.r) * heartShare, camera) <= 0) continue;', ''],
-  ['a star passed on the way draws the hole off', 'draw-behind.ts', 'along * (1 - Math.min(1, state.visit.arrive)) ** 4', '1'],
+  ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined ? 1 : (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = 1;'],
   ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 1 - along : 1;', 'const unlit = 1;'],
   ['the sky warm all through the middle', 'nightsky.ts', 'const drawnIn = at < WIDTH.turn ? 0 :', 'const drawnIn = at < WIDTH.turn ? 0.5 :'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.72,', '  light: 1.6,'],
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) return 0;', 'if (g === 1) return 1;'],
+  ['a cloud gone the moment you are past its edge', 'nebulae.ts', '(1 - smooth(c.r, c.r * 1.3, off))', '(off < c.r ? 1 : 0)'],
+  ["a click on another star swaps the suns' glows", 'draw-systems.ts', 'const own = farNow.along > 0 ? ownSun(k) : 0;', 'const own = k === visiting ? 1 : 0;'],
+  ['every galaxy recoloured at one moment', 'nightsky.ts', 'look.young > (g.ink * 7.31) % 1', 'look.young > 0.5'],
 ];
 
 if (process.argv.includes('--plants')) {
@@ -182,6 +186,33 @@ claim('rolled in to the star and out again, every cell is back; out in the galax
   assert.ok(differ(at, view(0.05)) > at.length / 4, '(and close to the star it does change the picture)');
   A.AWAY.on = true;
 });
+claim('nothing pops: another star clicked changes no glow; a cloud comes and goes by how far in you are', () => {
+  const k = byOff[byOff.length >> 1][1];
+  stand(p, k, 0.05);
+  still(p, 0.05);
+  const before = still(p, 0.05);
+  const was = g.visit;
+  g.visit = { ...was, system: byOff[(byOff.length >> 1) + 9][1] };
+  const after = draw(p);
+  g.visit = was;
+  const changed = differ(before, after);
+  assert.ok(changed < before.length * 0.02, `the picture before the flight begins is the same but for the marks (${changed} cells of ${before.length})`);
+  const Nb = L.of('starfieldplus/nebulae.ts');
+  const cloud = g.portrait.clouds.find((c) => c.kind !== 'dark');
+  const along = A.farNow.along;
+  for (const a of [0.5, 1]) {
+    A.farNow.along = a;
+    let last = null;
+    for (let off = 0.9; off < 1.5; off += 0.01) {
+      const [one] = Nb.drawnOff([cloud], { x: cloud.x + cloud.r * off, y: cloud.y, z: cloud.z });
+      const now = (one?.strength ?? 0) / (cloud.strength ?? 1);
+      if (last !== null) assert.ok(Math.abs(now - last) < 0.06, `a cloud never comes or goes at a line (${last.toFixed(2)} to ${now.toFixed(2)} at ${off.toFixed(2)} of its size, ${a} along)`);
+      last = now;
+    }
+    assert.ok(last > 0.99, 'outside it, it is whole');
+  }
+  A.farNow.along = along;
+});
 claim('flying to the hole, the law lets go: no star passed on the way draws it off', () => {
   stand(p, byOff[byOff.length >> 1][1], 1);
   X.SIM(L).goToHeart(g, 0, p.gv());
@@ -214,13 +245,18 @@ claim('a small galaxy is soft: several cells, none as bright as a star, never a 
   const px = new Uint32Array(w * h);
   const camera = { x: 0, y: 0, z: 0, focal: 330, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
   const white = E.pixel(255, 255, 255);
-  const drawn = N.drawSmall(px, w, h, camera, { seed: 5, share: 1, grow: 1, before: () => 0, inks: [white], black: E.pixel(0, 0, 0) });
+  const drawn = N.drawSmall(px, w, h, camera, { seed: 5, share: 1, grow: 1, before: () => 0, inks: [white], youngInks: [white], young: 0, black: E.pixel(0, 0, 0) });
   assert.ok(drawn > 60, `an open sky has many (${drawn})`);
   let most = 0;
   for (const c of px) most = Math.max(most, c & 255);
   assert.ok(most > 60 && most < 200, `their brightest cell is well under a star's white (${most} of 255)`);
   px.fill(0);
-  assert.equal(N.drawSmall(px, w, h, camera, { seed: 5, share: 1, grow: 1, before: () => 1, inks: [white], black: E.pixel(0, 0, 0) }), 0, "none through the galaxy's own thick of stars");
+  const blue = E.pixel(0, 0, 255);
+  const half = (young) => { px.fill(0); N.drawSmall(px, w, h, camera, { seed: 5, share: 1, grow: 1, before: () => 0, inks: [white], youngInks: [blue], young, black: E.pixel(0, 0, 0) }); let n = 0; for (const c of px) if ((c & 0xffffff) !== 0 && (c & 255) === 0) n += 1; return n; };
+  const [all, some, fewer, none] = [half(1), half(0.55), half(0.45), half(0)];
+  assert.ok(all > some && some > fewer && fewer > none && none === 0 && some - fewer < all * 0.25, `they come of age one by one (${all}, ${some}, ${fewer}, ${none} blue cells)`);
+  px.fill(0);
+  assert.equal(N.drawSmall(px, w, h, camera, { seed: 5, share: 1, grow: 1, before: () => 1, inks: [white], youngInks: [white], young: 0, black: E.pixel(0, 0, 0) }), 0, "none through the galaxy's own thick of stars");
 });
 
 claim('before its first suns a galaxy has no star in its sky', () => {

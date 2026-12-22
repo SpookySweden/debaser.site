@@ -201,6 +201,13 @@ export function novaInGas(state: StarState, k: number): void {
   novasHeld.blown.push({ x: s.x + state.sb.off[k * 3], y: s.y + state.sb.off[k * 3 + 1], z: s.z + state.sb.off[k * 3 + 2], k, sky: state });
 }
 
+/** A picture kept for a moment (one buffer, used again). */
+let kept = new Uint32Array(0);
+const copyOf = (pixels: Uint32Array): Uint32Array => {
+  if (kept.length !== pixels.length) kept = new Uint32Array(pixels.length);
+  kept.set(pixels);
+  return kept;
+};
 /** NIGHT SKY (`./faraway.ts`): the camera as far from a hole as the hole is drawn, for what is drawn round it. */
 const awayFrom = (hole: { x: number; y: number; z: number }, camera: Camera): Camera => {
   const by = awayBy(farNow.along, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
@@ -273,7 +280,7 @@ export function drawGas(f: OpenSystems) {
     const unlitHole = state.holes.find((hole) => hole.giant === true);
     // (NIGHT SKY: it draws away with its hole, and is out by half way in: its lines are cells wide however far off, and closed up into a blot.)
     const left = Math.max(0, 1 - 2 * farNow.along);
-    const under = left > 0 && left < 1 ? pixels.slice() : null;
+    const under = left > 0 && left < 1 ? copyOf(pixels) : null;
     if (unlitHole !== undefined && left > 0) drawUnlitGas(state, pixels, w, h, awayFrom(unlitHole, camera), unlitHole, heartShare, state.t + state.heldT, still);
     if (under !== null) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] !== under[i]) pixels[i] = mix(under[i] === 0 ? farGround : under[i], pixels[i], left);
   }

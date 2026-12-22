@@ -127,13 +127,19 @@ export function cellDirection(face: number, iu: number, iv: number, out: Float64
 }
 
 /** A direction's face and its (u, v) on it, in -1..1. */
-function faceOf(x: number, y: number, z: number): { face: number; u: number; v: number } {
+function faceOf(x: number, y: number, z: number, out = { face: 0, u: 0, v: 0 }): { face: number; u: number; v: number } {
   const ax = Math.abs(x);
   const ay = Math.abs(y);
   const az = Math.abs(z);
-  if (ax >= ay && ax >= az) return x > 0 ? { face: 0, u: -z / ax, v: y / ax } : { face: 1, u: z / ax, v: y / ax };
-  if (ay >= az) return y > 0 ? { face: 2, u: x / ay, v: -z / ay } : { face: 3, u: x / ay, v: z / ay };
-  return z > 0 ? { face: 4, u: x / az, v: y / az } : { face: 5, u: -x / az, v: y / az };
+  const put = (face: number, u: number, v: number) => {
+    out.face = face;
+    out.u = u;
+    out.v = v;
+    return out;
+  };
+  if (ax >= ay && ax >= az) return x > 0 ? put(0, -z / ax, y / ax) : put(1, z / ax, y / ax);
+  if (ay >= az) return y > 0 ? put(2, x / ay, -z / ay) : put(3, x / ay, z / ay);
+  return z > 0 ? put(4, x / az, y / az) : put(5, -x / az, y / az);
 }
 
 /**
@@ -340,12 +346,15 @@ export function stepSky(sky: Sky, input: SkyStep): boolean {
 }
 
 /** NIGHT SKY: how much of the galaxy lies that way (a way, one long), 0 to 1, as shown now. */
+const AT_FACE = { face: 0, u: 0, v: 0 };
 export function depthAt(sky: Sky, x: number, y: number, z: number): number {
-  const { face, u, v } = faceOf(x, y, z);
+  const { face, u, v } = faceOf(x, y, z, AT_FACE);
   const gu = Math.max(0, Math.min(SIDE - 1.001, ((u + 1) / 2) * SIDE - 0.5));
   const gv = Math.max(0, Math.min(SIDE - 1.001, ((v + 1) / 2) * SIDE - 0.5));
-  const [iu, iv] = [Math.floor(gu), Math.floor(gv)];
-  const [fu, fv] = [gu - iu, gv - iv];
+  const iu = Math.floor(gu);
+  const iv = Math.floor(gv);
+  const fu = gu - iu;
+  const fv = gv - iv;
   const at = face * SIDE * SIDE + iv * SIDE + iu;
   const t = sky.shownDepth;
   return (t[at] * (1 - fu) + t[at + 1] * fu) * (1 - fv) + (t[at + SIDE] * (1 - fu) + t[at + SIDE + 1] * fu) * fv;

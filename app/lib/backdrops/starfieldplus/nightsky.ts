@@ -144,8 +144,10 @@ export type SmallLook = {
   grow: number;
   /** How much of the galaxy stands in front, that way (0 none, 1 all of it). */
   before: (x: number, y: number, z: number) => number;
-  /** Their inks, and the empty sky's. */
+  /** Their inks (and while newly lit, and what share of them still are), and the empty sky's. */
   inks: readonly number[];
+  youngInks: readonly number[];
+  young: number;
   black: number;
 };
 /** Draws them on the empty cells; says how many. */
@@ -166,7 +168,9 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
     const long = Math.max(1.5, g.long * focal * look.grow);
     const short = Math.max(0.75, long * g.flat);
     const [c, s] = [Math.cos(g.lean), Math.sin(g.lean)];
-    const ink = look.inks[Math.floor(g.ink * look.inks.length)];
+    // (Each goes over to its later colour in its own time.)
+    const inks = look.young > (g.ink * 7.31) % 1 ? look.youngInks : look.inks;
+    const ink = inks[Math.floor(g.ink * inks.length)];
     const light = SMALL.light * lit * (0.45 + 0.55 * smooth(1, 4, long));
     const reach = Math.ceil(long);
     // (Big enough, and turned to face us: two arms wound round its middle.)

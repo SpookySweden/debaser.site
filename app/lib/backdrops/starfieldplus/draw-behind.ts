@@ -171,22 +171,30 @@ function bentTwin(state: StarState, n: number, pixels: Uint32Array, chosen: stri
 }
 
 /** NIGHT SKY (`./faraway.ts`): how far along everything far has drawn away in this picture: by the star the camera is nearest to, for its size. OMEGA's, never in RUSH. */
-function farAlong(state: StarState, camera: Camera): number {
+const LET_GO = new WeakMap<StarState, number>();
+function farAlong(state: StarState, camera: Camera, still: boolean): number {
+  farNow.nearest = 0;
   const g = starsOf(state);
   if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) return 0;
   const heart = state.holes.find((hole) => hole.giant === true);
   const toHeart = heart === undefined ? Infinity : Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z);
   const room = Math.min(state.w, state.h) / 2;
-  const { off, how } = state.sb;
+  const { off } = state.sb;
   let along = 0;
-  for (let k = 0; k < state.systems.length && along < 1; k += 1) {
-    if (how[k] === GONE) continue;
+  if (farNow.each.length < state.systems.length) farNow.each = new Float32Array(state.systems.length);
+  // (One destroyed counts still: the sky over the place does not rush back in.)
+  for (let k = 0; k < state.systems.length; k += 1) {
     const s = state.systems[k];
     const arrival = ((s.reach * sunIn(state) * 1.1 + s.radius * 2) * camera.focal) / room / g;
-    along = Math.max(along, awayAlong(Math.hypot(s.x + off[k * 3] - camera.x, s.y + off[k * 3 + 1] - camera.y, s.z + off[k * 3 + 2] - camera.z), arrival, toHeart));
+    along = Math.max(along, farNow.each[k] = awayAlong(Math.hypot(s.x + off[k * 3] - camera.x, s.y + off[k * 3 + 1] - camera.y, s.z + off[k * 3 + 2] - camera.z), arrival, toHeart));
   }
-  // (On a flight to the heart it is let go at once: a star passed on the way never draws off the hole you are going to.)
-  return state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;
+  farNow.nearest = along;
+  // (On a flight to the heart it is let go at once: a star passed on the way never draws off the hole you are going to. Turned
+  // back from it, the sky draws off again over half a second.)
+  const want = state.visit?.heart === undefined ? 1 : (1 - Math.min(1, state.visit.arrive)) ** 4;
+  const held = still ? want : Math.min(want, (LET_GO.get(state) ?? 1) + 1 / 30);
+  LET_GO.set(state, held);
+  return along * held;
 }
 
 /** How many times farther off than it is a hole is drawn (`./faraway.ts`). */
@@ -234,7 +242,7 @@ export function drawBehind(f: OpenFrame) {
   // the far stars as they were.
   const galaxy = num(values, 'galaxy') / 100;
   // NIGHT SKY: how far off everything far is drawn (1 out in the galaxy: as it always was).
-  farNow.along = farAlong(state, gcam);
+  farNow.along = farAlong(state, gcam, still);
   const { along } = farNow;
   // (Before its first suns a galaxy has no stars to show close to: its sky is black, with a little gas.)
   const unlit = starless ? 1 - along : 1;
@@ -302,7 +310,7 @@ export function drawBehind(f: OpenFrame) {
   farSky.list = web;
   const hour = skyHour(farSky.hour);
   // NIGHT SKY: the far galaxies, small and soft, where the galaxy's own suns do not stand in front (`./nightsky.ts`).
-  if (along > 0 && state.sky !== null) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE * hour.galaxies, grow: hour.grow, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: (hour.young > 0.5 ? YOUNG_DYES : FAR_DYES).map((name) => dye(palette, name)), black });
+  if (along > 0 && state.sky !== null) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE * hour.galaxies, grow: hour.grow, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: FAR_DYES.map((name) => dye(palette, name)), youngInks: YOUNG_DYES.map((name) => dye(palette, name)), young: hour.young, black });
   if (portrait !== null && !rush) {
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
@@ -445,7 +453,7 @@ export function drawBehind(f: OpenFrame) {
       white,
     });
   }
-  return { black, galaxy, grandHole, from, holed, drawWhole };
+  return { galaxy, grandHole, from, holed, drawWhole };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
 export type DrawBehind = OpenFrame & ReturnType<typeof drawBehind>;

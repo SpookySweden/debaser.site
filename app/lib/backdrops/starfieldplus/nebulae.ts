@@ -630,7 +630,7 @@ export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number, f
  */
 const CLOUD_OFF = 0.42;
 const offNow = { from: null as readonly Cloud[] | null, along: 0, x: 0, y: 0, z: 0, list: [] as readonly Cloud[] };
-function drawnOff(clouds: readonly Cloud[], camera: Camera): readonly Cloud[] {
+export function drawnOff(clouds: readonly Cloud[], camera: Camera): readonly Cloud[] {
   const { along } = farNow;
   if (along <= 0) return clouds;
   // (From where the camera was when they were last moved, till it has gone far enough to tell: they are kept while it stands.)
@@ -639,10 +639,11 @@ function drawnOff(clouds: readonly Cloud[], camera: Camera): readonly Cloud[] {
   const moved = (c: Cloud): Cloud => {
     const off = Math.hypot(c.x - x, c.y - y, c.z - z);
     const by = awayBy(along, off) ** CLOUD_OFF;
-    const left = c.kind === 'dark' ? Math.max(0, 1 - 3 * along) : off < c.r ? 1 - along : 1;
+    // (The one you are in, or by the edge of: by how far in, so none comes or goes at a line.)
+    const left = c.kind === 'dark' ? Math.max(0, 1 - 3 * along) : 1 - along * (1 - smooth(c.r, c.r * 1.3, off));
     return { ...c, strength: (c.strength ?? 1) * left, x: x + (c.x - x) * by, y: y + (c.y - y) * by, z: z + (c.z - z) * by };
   };
-  Object.assign(offNow, { from: clouds, along, x, y, z, list: clouds.filter((c) => (c.kind === 'dark' ? farNow.along < 1 / 3 : farNow.along < 1) || (c.kind !== 'dark' && Math.hypot(c.x - x, c.y - y, c.z - z) >= c.r)).map(moved) });
+  Object.assign(offNow, { from: clouds, along, x, y, z, list: clouds.map(moved).filter((c) => (c.strength as number) > 0) });
   return offNow.list;
 }
 
