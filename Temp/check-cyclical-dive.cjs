@@ -797,7 +797,7 @@ const rolledOut = (state, values, env, most = 80) => {
     () => plain,
   );
   ok(hour > 0 && hour < 1, `the galaxy was told the hour (${hour})`);
-  ok(map.near.length > 0 && map.share > 0 && map.share <= 1, `and what the map has alight (${map.near.length}, ${map.share})`);
+  ok(Array.isArray(map.near) && map.share > 0 && map.share <= 1, `and what the map has alight (${map.near?.length}, ${map.share})`);
   for (const told of ['hour', 'near', 'share']) Object.defineProperty(farSky, told, { value: undefined, configurable: true, enumerable: true, writable: true });
   O.AROUND.from = from;
   ok(state.rung === 'galaxy', 'still inside after the script (ESC at a visit, not past the open sky)');

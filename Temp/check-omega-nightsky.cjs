@@ -40,6 +40,7 @@ const PLANTS = [
   ['a black disc lit through', 'nightsky.ts', '(black(x, y) === 1 &&', '(black(x, y) === 2 &&'],
   ['faint grains as dark specks on the first glow', 'nightsky.ts', 'was === 0 ? light : brighter(was, light)', 'was === 0 ? light : was'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.5,', '  light: 1.6,'],
+  ['a single one as bright as a star', 'nightsky.ts', '  dot: 0.34,', '  dot: 1.2,'],
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {', 'if (g === 1) return 1;\n  if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) {'],
   ['a cloud gone the moment you are past its edge', 'nebulae.ts', '(1 - smooth(c.r, c.r * 1.3, off))', '(off < c.r ? 1 : 0)'],
   ["a click on another star swaps the suns' glows", 'draw-systems.ts', 'const own = farNow.along > 0 ? ownSun(k) : 0;', 'const own = k === visiting ? 1 : 0;'],
@@ -306,7 +307,7 @@ claim('the first glow shines through what is faint: no dark speck on it, and a b
   N.drawGlow(late, 2, 1, ground, ink, 0.1);
   assert.equal(late[0], grain, 'the last warmth lies behind things, as it did');
 });
-claim('a small galaxy is soft: several cells, none as bright as a star, never a cross', () => {
+claim('a far galaxy is faint: one of the few with a shape is soft and some cells long, every other one cell, and none is as bright as a star', () => {
   const [w, h] = [600, 322];
   const px = new Uint32Array(w * h);
   const camera = { x: 0, y: 0, z: 0, focal: 330, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
@@ -316,6 +317,12 @@ claim('a small galaxy is soft: several cells, none as bright as a star, never a 
   let most = 0;
   for (const c of px) most = Math.max(most, c & 255);
   assert.ok(most > 60 && most < 200, `their brightest cell is well under a star's white (${most} of 255)`);
+  // (And the nearest on the map, the only ones with a shape: one straight ahead, as large as they come.)
+  px.fill(0);
+  assert.equal(N.drawSmall(px, w, h, camera, { seed: 5, share: 0, grow: 1, real: [{ x: 0, y: 0, z: 1, shape: 1, flat: 0.6, lean: 0.4, ink: white, lit: 1 }], shown: 1, before: () => 0, inks: [white], youngInks: [white], young: 0, black: E.pixel(0, 0, 0) }), 1);
+  const of = [...px].filter((c) => c !== 0).map((c) => c & 255);
+  assert.ok(of.length > 4 && of.length < 30, `one with a shape is some cells large (${of.length})`);
+  assert.ok(Math.max(...of) > 60 && Math.max(...of) < 200 && Math.min(...of) < Math.max(...of) * 0.6, `soft, from ${Math.max(...of)} of 255 in its middle to ${Math.min(...of)} at its edge`);
   px.fill(0);
   const blue = E.pixel(0, 0, 255);
   const half = (young) => { px.fill(0); N.drawSmall(px, w, h, camera, { seed: 5, share: 1, grow: 1, before: () => 0, inks: [white], youngInks: [blue], young, black: E.pixel(0, 0, 0) }); let n = 0; for (const c of px) if ((c & 0xffffff) !== 0 && (c & 255) === 0) n += 1; return n; };
