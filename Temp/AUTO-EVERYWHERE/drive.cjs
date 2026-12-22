@@ -18,7 +18,12 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const Real = window.Worker;
     window.Worker = class extends Real { constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.meters) window.__m = Object.fromEntries(e.data.meters.map((r) => [r.id, r.value])); }); const post = this.postMessage; this.postMessage = (m, ...r) => { if (m?.type === 'init') window.__inits += 1; return post.call(this, m, ...r); }; } };
   }, own);
-  const page = await context.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  // The universe a third of the way through its hour, whatever the real one: late on there are few galaxies left to go in to.
+  const { loader } = require('../SPLIT-OMEGA/same-sky.cjs'); const RealNow = Date.now(); const C = loader(`${__dirname}/../..`).of('cyclical/cycle.ts');
+  const by = C.CYCLE_EPOCH + (C.cycleAt(RealNow, 60).n + 1.33) * 3_600_000 - RealNow;
+  const shift = (ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; };
+  await context.addInitScript(shift, by);
+  const page = await context.newPage(); page.on('worker', (w) => w.evaluate(shift, by).catch(() => {})); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`${arg('base')}/forum`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
