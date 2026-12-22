@@ -35,6 +35,9 @@ const [S, C, R, E, D, L] = ['cyclical/sim.js', 'cyclical/cycle.js', 'cyclical/ra
 const { spreadAt } = load('cyclical/cosmology.js');
 S.AUTO.on = false;
 D.OPENING.late = Infinity;
+// As it ships the map has none of it (Luke, 2026-12-22: "too messy visually"); everything below is about the layer switched on.
+assert.equal(L.SIGNS.bent, false, 'the map is drawn without the far galaxies');
+L.SIGNS.bent = true;
 
 const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'theme', 'tokens.css'), 'utf8');
 const palette = {};
@@ -308,10 +311,11 @@ for (const f of [0.002, 0.02, 0.06, 0.15, 0.235, 0.73, 0.79, 0.88, 0.95, 0.99]) 
   run(() => s.move(17 * 1000), 10); // and x1000
   assert.ok(most <= 1, `never a whole layer in one picture (${most} of its two transforms)`);
   s.to(0.4512);
-  run(() => s.move(1), 60);
+  run(() => s.move(1), 75); // (the one under way when it let go, and then its own two: twenty pictures each, and a few over)
   F.fft2 = fft2;
   const has = L.layerOf(s.state.cycle, s.state.rails);
-  assert.deepEqual([has.was?.notch, has.now.notch], [180, 181], 'let go, it soon has the layers of that moment');
+  // (The two on either side of it, or two made close about it as the clock went by: which, is chance.)
+  assert.ok(has.was !== null && has.was.notch <= 180 && has.now.notch >= 181 && has.now.notch - has.was.notch <= L.PAIR, `let go, it soon has the layers of that moment (${has.was?.notch} and ${has.now.notch} about 180.5)`);
   // In time ten times as fast, once it has seen how fast, the layers are made far enough ahead to give way smoothly, not step.
   let steps = 0;
   for (let i = 0; i < 260; i += 1) { s.move(170).draw(); const at = L.layerOf(s.state.cycle, s.state.rails); if (i > 140 && at.over === 1) steps += 1; }

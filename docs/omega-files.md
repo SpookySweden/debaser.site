@@ -16,6 +16,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-behind.ts` | the galaxy's own body, its jets, the far stars, the old nebulae, the moments | a galaxy torn by a collision (GL5, GL8), the visitor growing in the sky (GL9) |
 | `draw-holes.ts` | nothing: which black holes bend the sky | |
 | `faraway.ts` | nothing: NIGHT SKY's law, how much farther off every far thing is drawn as you come to a star (`AWAY.on`: its one switch) | |
+| `on-page.ts` | nothing: the page behind the sky, and the one rule that no light is drawn darker than it (`overPage`, `laidOn`; `PAGE` is told by `draw-open.ts`) | |
 | `nightsky.ts` | how dark the empty sky is by the universe's hour, the field of faint stars, the small far galaxies | galaxies reddening, then turning blue (R1222-08); DARK WEB's bending |
 | `draw-gas.ts` | clouds, wisps, novas in the gas, the heart's veils, an unlit galaxy's gas | the burst and the blow-out of a collision (GL9) |
 | `draw-systems.ts` | the suns: far cell, spark, glare, halo, the streaks of a jump | the CHOSEN sun and its rivals (RT4); the galaxy's LINES (`lanes.ts`) after its loop |
@@ -69,9 +70,12 @@ in `nebula/live.ts` (off, or with no helper thread: the old clouds of `nebulae.t
 |---|---|
 | `matter.ts` | what a thing says about itself (its light and heat, the light on it, its dust, its glowing gas, its weight): never a colour |
 | `layers.ts` | NATURAL, GASES, HEAT and WEIGHT looking at that; their dyes; `tone` |
-| `looking.ts` | where the drawing asks: a sun's ink, a grain's, a cloud's, a galaxy's on the web; `seeThrough` sets the layer for one picture |
+| `looking.ts` | where the drawing asks: a sun's ink, a grain's, a cloud's, a galaxy's on the web; `seeThrough` sets the layer for one picture; HEAT's ground by how warm each kind stands (`groundInks`) |
+| `passage.ts` | one layer passing into the next, dot by dot, in 0.7 s |
+| `switch.ts` | what each layer is called, its line, its tip, which comes next: the corner's words, the V key and SEEN IN in the settings read it |
+| `seen-in.ts` | which one is on: the reader's own choice, in this browser only, never one of OMEGA's settings (`store.ts` lays it over them) |
 
-A file that makes a thing never asks which layer is on: it fills the description in. The layer is set for one picture of OMEGA's (`cyclical/dive.ts`) and off again after it.
+A file that makes a thing never asks which layer is on: it fills the description in. The layer is set for one picture of OMEGA's (`cyclical/dive.ts`) and off again after it. What is kept between pictures and holds a colour must know the layer it was made in: `around.ts`, `cyclical/sim.ts`, `darkmatter.ts` (its inks, and the far light kept at rest), `darkweb.ts`, `nebulae.ts`, `draw-gas.ts`.
 
 ## Rules that keep it working
 

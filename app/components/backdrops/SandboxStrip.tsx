@@ -51,7 +51,7 @@ import MapKey from './MapKey';
 /**
  * CYCLICAL OMEGA's SANDBOX (SPEC-starfield-3.md, push 1; Luke, 2026-12-06: "scale it up to be like universe sandbox 2"). The
  * settings window's [ SANDBOX ] key tucks every window away (HIDE WINDOW's mark, and `html[data-sandbox]` for the rest) and
- * puts this strip along the bottom, over the dock's row: the time is yours (`[ || ]`, the speed ladder, the ten acts to drag
+ * puts this strip along the bottom, over the dock's row: the time is yours (`[ || ]`, the speed ladder, the acts to drag
  * along, `[ NOW ]`, WATCH THE CYCLE), so is what a press does (the tools), and `[ SCENES ]` opens what you saved
  * (`SceneShelf.tsx`). ESC shuts the scenes, then puts the tool back to LOOK, then leaves; the
  * dock's OS button (which brings the windows back) leaves too. Leaving glides the universe back to the shared moment
@@ -260,7 +260,7 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
           className={round ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK}
           onClick={() => change({ clock: watchCycle(sandboxNow().clock, Date.now(), minutes) })}
           data-sandbox-key="watch"
-          data-explain="PLAYS THE WHOLE CYCLE IN ABOUT A MINUTE FROM THE OPEN MOMENT TO THE TURN; ANY PRESS, WHEEL OR KEY STOPS IT WHERE IT IS"
+          data-explain="PLAYS THE WHOLE CYCLE IN ABOUT A MINUTE FROM THE VAULTS OPENING TO THE TURN; ANY PRESS, WHEEL OR KEY STOPS IT WHERE IT IS"
         >
           [ WATCH THE CYCLE ]
         </button>
@@ -286,6 +286,9 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
         <button type="button" className={key ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => setKey(!key)} aria-expanded={key} data-sandbox-key="key" data-explain="A KEY TO THE MAP'S MARKS: THE THREE KINDS, THE COLOURS FROM FRESH TO SPENT, AND THE RINGS">
           [ KEY ]
         </button>
+        <button type="button" className={PLATE_ON_BLACK} onClick={() => fireBackdropAction('cyclical', 'survey')} data-sandbox-key="survey" data-explain="SHOWS THE WHOLE UNIVERSE AT ONCE; AGAIN, AND YOU ARE BACK EXACTLY WHERE YOU WERE. THE W KEY DOES IT TOO">
+          [ WHOLE ]
+        </button>
         <button type="button" className={PLATE_ON_BLACK} onClick={onLeave} data-sandbox-key="leave" data-explain="CLOSES SANDBOX: THE UNIVERSE GLIDES BACK TO THE SHARED MOMENT AND YOUR WINDOWS COME BACK">
           [ LEAVE ]
         </button>
@@ -304,7 +307,7 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
           if (event.currentTarget.hasPointerCapture(event.pointerId)) scrub(event);
         }}
       >
-        {/* COSMOLOGY.md C2: cut by his acts (ten), each the same width whatever its length, as the phases were. */}
+        {/* COSMOLOGY.md C2: cut by his acts, each the same width whatever its length, as the phases were. */}
         {ACT_SPANS.map((act) => {
           const here = f >= act.from && f < act.to;
           return (

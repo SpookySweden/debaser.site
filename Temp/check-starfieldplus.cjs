@@ -61,8 +61,9 @@ const SD = STARFIELD_PLUS_OLD_DEFAULTS;
 // The speed rules (ms a picture) judge the machine as much as the code. SFP_TIMING=0 prints them without judging, only for
 // STARFIELDPLUS's own mutation proofs run beside other sessions' work on SERVER (STARFIELDPLUS-3 step 5); every ordinary run
 // judges them, and nothing shared may set it (the coordinator's rule, 2026-12-01, as R1201-08: proved just below).
-const JUDGE_TIME = process.env.SFP_TIMING !== '0';
-if (!JUDGE_TIME) console.log('  speed rules NOT JUDGED (SFP_TIMING=0)');
+// (Since 2026-12-22 no speed is judged on SERVER, there least of all: `speed.cjs`, for every check alike.)
+const JUDGE_TIME = process.env.SFP_TIMING !== '0' && require('./speed.cjs').SPEED_HELD;
+if (!JUDGE_TIME) console.log(`  speed rules NOT JUDGED (${process.env.SFP_TIMING === '0' ? 'SFP_TIMING=0' : 'speed.cjs says why'})`);
 {
   // No shared script names SFP_TIMING: none of the repo's tracked scripts but this check (run-checks, checks:changed, verify,
   // the night run live in scripts/ and package.json: the proof that holds everywhere), and, where the lane's folder is (on
@@ -2765,7 +2766,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const old = ST.newStars(W, H, { age: 1 });
   const n = old.systems.length;
   const d1 = dwarfs(old);
-  assert.ok(old.age === 1 && d1.length > n * 0.35 && d1.length < n * 0.65, `R3: at age 1 about half the suns are DWARF (${d1.length} of ${n})`);
+  // (About one in seven since THE LONG RED GLOW, 2026-12-22; half until then, and half of them white drowned the red.)
+  assert.ok(old.age === 1 && d1.length > n * 0.08 && d1.length < n * 0.25, `R3: at age 1 about one in seven of the suns is DWARF (${d1.length} of ${n})`);
   assert.ok(old.holes !== home.holes && old.holes.every((hole, i) => Math.abs(hole.r - bornR[i] * (1 + ST.AGE_HOLES)) < 1e-9 && hole.x === home.holes[i].x), 'R3: its holes larger, in the same places');
   assert.deepEqual(home.holes.map((hole) => hole.r), bornR, 'R3: THE holes never change');
 

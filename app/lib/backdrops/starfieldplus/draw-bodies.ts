@@ -1,5 +1,6 @@
 /* OMEGA's picture, 7, EVERY BODY, the farthest first: suns, worlds with their weather, rings, air and ground, the heart. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { type Palette, dye, mix, pixel } from '../engine';
+import { groundInks, landPalette, landSun, worldWhite } from '../seeing/looking';
 import { BURN, CLOSE, bandedDisc, cloudDisc, sunClose } from './closeup';
 import { equatorOf, turnBody } from './turns';
 import { type Cover, sunBurn, sunEdge } from './suns';
@@ -28,6 +29,7 @@ import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
 import { PLANET_SPIN, type StarState, worldClock } from './state';
 import { terrainAway } from './step-ground';
+import { overPage } from './on-page';
 
 /** The rule's grid for a planet drawn close without a climate of its own (one at a time: filled when it is drawn). */
 const ruled: { grid: Climate | undefined } = { grid: undefined };
@@ -108,7 +110,7 @@ function neighbourStar(pixels: Uint32Array, w: number, h: number, x: number, y: 
   };
   const long = 1 + Math.min(3, Math.round(r * 2));
   for (let n = 1; n <= long; n += 1) {
-    const faint = mix(pixel(0, 0, 0), ink, 0.85 * (1 - (n - 1) / long));
+    const faint = overPage(pixel(0, 0, 0), ink, 0.85 * (1 - (n - 1) / long));
     const out = Math.round(r) + n - 1;
     put(cx + out, cy, faint);
     put(cx - out, cy, faint);
@@ -144,7 +146,7 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
   for (let band = close ? 0 : 1; band < (close ? 3 : 2); band += 1) {
     const reach = planet.radius * size * (close ? 1.55 + band * 0.32 : 2.1);
     const dots = Math.max(12, Math.min(close ? 220 : 90, Math.round(s.rad[n] * (close ? 6 + band * 3 : 9))));
-    const colour = mix(pixel(0, 0, 0), s.colour[n], close ? (band === 1 ? 0.75 : 0.45) : 0.55);
+    const colour = overPage(pixel(0, 0, 0), s.colour[n], close ? (band === 1 ? 0.75 : 0.45) : 0.55);
     for (let d = 0; d < dots; d += 1) {
       const turn = (d / dots) * Math.PI * 2;
       const c = Math.cos(turn) * reach;
@@ -165,6 +167,8 @@ export function drawBodies(f: AddBodies) {
     wave, gas, still, heartShare, grandHole, drawWhole, holesShown, drawn, visiting, followedPlanet, terrainNow, ahead, followedAway, sb,
     blooming, rf,
   } = f;
+  // (FOUR WAYS OF SEEING: what is white on a world, its clouds and ice.)
+  const pale = worldWhite(palette, white);
   let { camera, groundNear, groundMs } = f;
   const s = scratch;
   camera = realCamera;
@@ -254,7 +258,7 @@ export function drawBodies(f: AddBodies) {
       if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * 2.5 + 3, part, entry.from === level ? null : () => drawSun(entry.from >= 1), () => drawSun(level >= 1));
       else drawSun(level >= 1);
       // DISCOVERY: a sun you have been to wears a faint dotted ring, so you can see where you have been.
-      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), mix(black, white, 0.32));
+      if (s.system[n] >= 0 && state.atlas[s.system[n]] === 1 && r < 24) dottedRing(pixels, w, h, s.sx[n], s.sy[n], Math.max(4, r * 2.4 + 2), overPage(black, white, 0.32));
       continue;
     }
     if (s.kind[n] === 4) {
@@ -312,7 +316,7 @@ export function drawBodies(f: AddBodies) {
     const own = s.kind[n] === 1 && s.system[n] >= 0;
     const frame = own ? s.frame.subarray(n * 9, n * 9 + 9) : undefined;
     const spun = own ? s.spun[n] : worldClock(state) * PLANET_SPIN;
-    const low = deck === NO_DECK || frame === undefined ? null : { colour: s.colour[n], night: s.night[n], white, which: s.which[n], bands: s.bands[n], lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame, away: followedAway, focal, air: s.air[n], day: dayOf(s.lz[n]), clock: state.clock, pattern: deck };
+    const low = deck === NO_DECK || frame === undefined ? null : { colour: s.colour[n], night: s.night[n], white: pale, which: s.which[n], bands: s.bands[n], lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame, away: followedAway, focal, air: s.air[n], day: dayOf(s.lz[n]), clock: state.clock, pattern: deck };
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
     const drawPlanet = (close: boolean) => {
       const ringDots = ring >= 0 && (low === null || groundPart === 0);
@@ -338,11 +342,12 @@ export function drawBodies(f: AddBodies) {
           spin: spun,
           tilt: s.tilt[n],
           frame,
-          colour: planetColour(system.planets[(s.which[n] - 1) % 16].tone, s.system[n]),
-          ...(terraHere && terrainNow !== null ? nightLightOf(state, system, palette, terrainNow.face) : {}),
-          sun: state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, s.system[n]),
+          colour: planetColour(system.planets[(s.which[n] - 1) % 16].tone, s.system[n], system.planets[(s.which[n] - 1) % 16].a),
+          ...(terraHere && terrainNow !== null ? nightLightOf(state, system, landPalette(palette), terrainNow.face) : {}),
+          sun: landSun(palette, state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, s.system[n])),
           airHeight: s.air[n],
-          palette,
+          palette: landPalette(palette),
+          inks: groundInks(palette),
           clock: state.clock,
           manmade: values.manmade === true,
           weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
@@ -351,19 +356,19 @@ export function drawBodies(f: AddBodies) {
         groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);
       } else if (close && low !== null && groundPart === 1) drawDeck(1);
       else if (close) {
-        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white, s.air[n], s.cap[n], frame, twoAt(n));
+        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, s.air[n], s.cap[n], frame, twoAt(n));
         if (GROUND.on) {
           // NIGHT TEXTURE (R1202-08): its patches or bands, very dim, on its night side, close up only (the planet visited: the
           // open sky as before), and not where the ground covers it all.
           // THE 7a SWEEP, B5: the ground first, so it still finds bandedDisc's night cells (texture first, they were recoloured
           // and the ground drew them as lit day: a flash of day on the night side through every ripple); the texture then
           // takes only the night cells the ground has not reached.
-          if (groundPart > 0 && low === null) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: spun, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white });
-          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white);
+          if (groundPart > 0 && low === null) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: spun, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white: pale });
+          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale);
         }
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
         const weather = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], (s.which[n] - 1) % 16, true) : null;
-        if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame);
+        if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], pale, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame);
         if (groundPart > 0) drawDeck(groundPart);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], twoAt(n));
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
@@ -383,7 +388,7 @@ export function drawBodies(f: AddBodies) {
       if (d > 0) {
         const going = descentOf(1 + (followedAway - 1) / ah);
         const sky = rungOf(state.rungs, -1 - s.which[n], state.clock, still, (was) => AIR_RUNGS.reduce((count, edge, i) => (over(was < 0 ? null : was > i, going, edge) ? i + 1 : count), 0));
-        const drawSky = () => airSky(pixels, w, h, s.sx[n], s.sy[n], r, d, sky.rung, s.colour[n], s.air[n], dayOf(s.lz[n]), black, white);
+        const drawSky = () => airSky(pixels, w, h, s.sx[n], s.sy[n], r, d, sky.rung, s.colour[n], s.air[n], dayOf(s.lz[n]), black, pale);
         const skyPart = rippleOf(sky, state.clock);
         if (skyPart < 1) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r + h * 2, skyPart, null, drawSky);
         else drawSky();

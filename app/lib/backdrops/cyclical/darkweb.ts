@@ -1,6 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { ease, STILL_FROM } from './cycle';
 import { fft2 } from './fft';
+import { SEEING } from '../seeing/layers';
 import { advance, GH, GW, H, newState, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
@@ -20,25 +21,36 @@ import { advance, GH, GW, H, newState, W, type Cycle, type HolePlaces, type Rail
  * Pure but for the buffer given and what is kept for a cycle; seeded, by the cycle's own moment: the same for everyone.
  */
 
-/** What of the layer shows. `bent`: the far galaxies bent round it; false is the picture as it was before 2026-12-22, the way back. */
-export const SIGNS = { bent: true };
-/** `strength`: how hard the layer bends. `halo`: how round and wide the pull of each bit of it is, in squares (each is a small round halo, so a knot bends light round one centre). `even`: the longest waves left out (the whole sky leaning one way is nothing you could see). */
-export const LAYER = { strength: 0.95, halo: 0.8, even: 2.4 };
+/**
+ * What of the layer shows. `bent`: the far galaxies bent round it. OFF since the evening of 2026-12-22 (Luke, on seeing it live: "the dark matter bending light
+ * on the map is too messy visually"): on the map what is dark is empty. Kept for being inside the universe, where far light does lie behind everything.
+ * (Off, no layer's `tx` and `ty` are made either: whatever comes to read them needs it on.)
+ * `clay`: the web as one solid body in the dark ages (`darkweb-draw.ts`). OFF (Luke, 2026-12-22, on seeing its pictures: "i think the clay should be kept as a visual
+ * layer that is switched off"): with it off nothing of it is drawn or worked out. A layer switches it on for one picture with `showClay`.
+ */
+export const SIGNS = { bent: false, clay: false };
+/** `strength`: how hard the layer bends. `halo`: how round and wide the pull of each bit of it is, in squares (each is a small round halo, so a knot bends light round one centre). `even`: the longest waves left out (the whole sky leaning one way is nothing you could see). `along`: how far its thickness is run together along the threads for the clay. */
+export const LAYER = { strength: 0.95, halo: 0.8, even: 2.4, along: 8 };
 /** How many layers a cycle: each made from the dots as they are at its own moment, and gone from one to the next by the clock alone. */
-const NOTCHES = 400;
+export const NOTCHES = 400;
+/** When the web is clay (shares of the cycle): coming up from `from` (4:48 of an hour, as the opening's last colours go) to `full`, holding to `hold` (the first suns, 15:00), gone by `gone` (19:12). Its shape is made only for these. */
+export const CLAY = { from: 0.08, full: 0.1, hold: 0.25, gone: 0.32 };
 /** A layer is made a slice a picture: into how many its dots' places are cut, and how many it takes in all. */
 const PLACES = 16;
 
 const SIZE = GW * GH;
-/** `thick`: against even (0: as thick as it would be spread flat). `tx`, `ty`: how far light is turned aside, in the universe's units. */
-export type Layer = { notch: number; thick: Float32Array; tx: Float32Array; ty: Float32Array };
+/**
+ * `thick`: against even (0: as thick as it would be spread flat). `tx`, `ty`: how far light is turned aside, in the universe's units.
+ * `tall`: its thickness for the clay, a logarithm against what lies widely about it, run together along the threads; `top`: the most of it (0: this layer has none).
+ */
+export type Layer = { notch: number; thick: Float32Array; tx: Float32Array; ty: Float32Array; tall: Float32Array; top: number };
 /**
  * `first`: until it has two. `next`: the one being made (since the clock was at `began`), `ready` when it is whole. `lead`: how many notches ahead it is made for: one, or, where the
  * clock runs so fast that several go by meanwhile, as many as the last two took (`took`; faster still, a jump each time, it is made for the moment it is begun). `alone`: the cycle's dark matter by itself, `dots` where it is at a layer's moment.
  */
 type Kept = { now: Layer; was: Layer | null; next: Layer; ready: boolean; making: Generator<void, void> | null; first: boolean; began: number; took: number; lead: number; at: number; alone: Cycle & HolePlaces; dots: RailState; re: Float64Array; im: Float64Array };
 const KEPT = new WeakMap<object, Kept>();
-const newLayer = (): Layer => ({ notch: -1, thick: new Float32Array(SIZE), tx: new Float32Array(SIZE), ty: new Float32Array(SIZE) });
+const newLayer = (): Layer => ({ notch: -1, thick: new Float32Array(SIZE), tx: new Float32Array(SIZE), ty: new Float32Array(SIZE), tall: new Float32Array(0), top: 0 });
 function newKept(cycle: Cycle & HolePlaces): Kept {
   const alone = { ...cycle, matter: { ...cycle.matter, n: 0 } };
   return { now: newLayer(), was: null, next: newLayer(), ready: false, making: null, first: true, began: 0, took: 1, lead: 1, at: NaN, alone, dots: newState(alone), re: new Float64Array(SIZE), im: new Float64Array(SIZE) };
@@ -54,11 +66,121 @@ export function readAt(a: Float32Array, gx: number, gy: number): number {
   return (a[y0 + x0] * (1 - ax) + a[y0 + x1] * ax) * (1 - ay) + (a[y1 + x0] * (1 - ax) + a[y1 + x1] * ax) * ay;
 }
 
+/** A field softened 1-2-1 each way `passes` times, `far` squares apart (it goes round, both ways). */
+function soften(a: Float32Array, tmp: Float32Array, passes: number, far = 1): void {
+  for (let pass = 0; pass < passes; pass += 1) {
+    for (let y = 0; y < GH; y += 1) {
+      const r = y * GW;
+      for (let x = 0; x < GW; x += 1) tmp[r + x] = (a[r + ((x - far) & (GW - 1))] + 2 * a[r + x] + a[r + ((x + far) & (GW - 1))]) / 4;
+    }
+    for (let y = 0; y < GH; y += 1) {
+      const u = ((y - far) & (GH - 1)) * GW;
+      const r = y * GW;
+      const d = ((y + far) & (GH - 1)) * GW;
+      for (let x = 0; x < GW; x += 1) a[r + x] = (tmp[u + x] + 2 * tmp[r + x] + tmp[d + x]) / 4;
+    }
+  }
+}
+
+/** Under this thickness (a logarithm, against what lies about) a place is a void. */
+const VOID = -0.4;
+/** The clay's shape, from a layer's `thick`: smoothed, and run together along the threads, so that a row of beads is one thread and its end thins to nothing. A slice at a time. */
+function* shapeLayer(out: Layer): Generator<void, void> {
+  if (out.tall.length !== SIZE) out.tall = new Float32Array(SIZE);
+  const { thick, tall } = out;
+  const [rough, wide, tmp, wayX, wayY] = [0, 1, 2, 3, 4].map(() => new Float32Array(SIZE));
+  rough.set(thick);
+  soften(rough, tmp, 4);
+  for (let i = 0; i < SIZE; i += 1) rough[i] = Math.log(1 + Math.max(-0.92, rough[i]));
+  // Against what lies widely about it, in part, so that a thin thread in a void stands out too.
+  wide.set(rough);
+  yield;
+  soften(wide, tmp, 4, 2);
+  yield;
+  soften(wide, tmp, 4, 2);
+  yield;
+  for (let i = 0; i < SIZE; i += 1) rough[i] -= 0.5 * wide[i];
+  // Which way its threads run, by its slopes about each place (as twice the angle, so that both ways along are one).
+  const sum = wide;
+  for (let y = 0; y < GH; y += 1) {
+    const u = ((y - 1) & (GH - 1)) * GW;
+    const r = y * GW;
+    const d = ((y + 1) & (GH - 1)) * GW;
+    for (let x = 0; x < GW; x += 1) {
+      const sx = (rough[r + ((x + 1) & (GW - 1))] - rough[r + ((x - 1) & (GW - 1))]) / 2;
+      const sy = (rough[d + x] - rough[u + x]) / 2;
+      wayX[r + x] = sx * sx - sy * sy;
+      wayY[r + x] = 2 * sx * sy;
+      sum[r + x] = sx * sx + sy * sy;
+    }
+  }
+  for (const a of [wayX, wayY, sum]) {
+    soften(a, tmp, 4);
+    yield;
+  }
+  // (Half the angle, a quarter turn on: along the thread and not across it, as long as it is sure of it.)
+  for (let i = 0; i < SIZE; i += 1) {
+    const [co, si] = [wayX[i] / (sum[i] + 1e-4), wayY[i] / (sum[i] + 1e-4)];
+    const long = Math.sqrt(co * co + si * si);
+    const cosine = long > 1e-6 ? co / long : 1;
+    const sure = Math.min(1, long);
+    wayX[i] = Math.sqrt(Math.max(0, (1 - cosine) / 2)) * (si < 0 ? sure : -sure);
+    wayY[i] = Math.sqrt(Math.max(0, (1 + cosine) / 2)) * sure;
+    sum[i] = sure;
+  }
+  for (let y = 0; y < GH; y += 1) {
+    if (y % 16 === 0) yield;
+    for (let x = 0; x < GW; x += 1) {
+      const i = y * GW + x;
+      // (Out in a void there is no thread to run it along, and never any clay.)
+      if (rough[i] < VOID) {
+        tall[i] = rough[i];
+        continue;
+      }
+      let all = rough[i];
+      let weight = 1;
+      for (let side = -1; side <= 1; side += 2) {
+        // (Its place, kept over 0 so that a whole number is its floor. The way is the nearest square's; the thickness runs between them.)
+        let gx = x + GW;
+        let gy = y + GH;
+        let ux = 0;
+        let uy = 0;
+        for (let q = 1; q <= LAYER.along; q += 1) {
+          const at = (((gy + 0.5) | 0) & (GH - 1)) * GW + (((gx + 0.5) | 0) & (GW - 1));
+          const sure = sum[at];
+          if (sure < 1e-3) break;
+          const turn = (q === 1 ? side : wayX[at] * ux + wayY[at] * uy < 0 ? -1 : 1) / sure;
+          ux = wayX[at] * turn;
+          uy = wayY[at] * turn;
+          gx += ux;
+          gy += uy;
+          const share = (1 - q / (LAYER.along + 1)) * sure;
+          const ix = gx | 0;
+          const iy = gy | 0;
+          const px = gx - ix;
+          const py = gy - iy;
+          const x0 = ix & (GW - 1);
+          const x1 = (ix + 1) & (GW - 1);
+          const y0 = (iy & (GH - 1)) * GW;
+          const y1 = ((iy + 1) & (GH - 1)) * GW;
+          all += ((rough[y0 + x0] * (1 - px) + rough[y0 + x1] * px) * (1 - py) + (rough[y1 + x0] * (1 - px) + rough[y1 + x1] * px) * py) * share;
+          weight += share;
+        }
+      }
+      tall[i] = all / weight;
+    }
+  }
+  yield;
+  soften(tall, tmp, 3);
+  for (let i = 0; i < SIZE; i += 1) if (tall[i] > out.top) out.top = tall[i];
+}
+
 /** One layer, made from where the dark matter's dots are at its own moment (not at the reader's, so it is the same for everyone). */
 function* makeLayer({ next: out, alone, dots, re, im }: Kept, notch: number): Generator<void, void> {
   const { thick, tx, ty } = out;
   const { n } = alone.goo;
   out.notch = notch;
+  out.top = 0;
   thick.fill(0);
   let left = 0;
   for (let part = 0; part < PLACES; part += 1) {
@@ -94,6 +216,13 @@ function* makeLayer({ next: out, alone, dots, re, im }: Kept, notch: number): Ge
     thick[i] = thick[i] / even - 1;
   }
   yield;
+  // (One layer is gone from to the next, and in fast time the next is some way ahead: so a little wider than the clay itself.)
+  if (SIGNS.clay && notch >= CLAY.from * NOTCHES - 2 && notch <= CLAY.gone * NOTCHES + LEADS + 1) {
+    yield* shapeLayer(out);
+    yield;
+  }
+  // (Nothing of the turned light is drawn: `tx`, `ty` would be two transforms for nobody.)
+  if (!SIGNS.bent) return;
   // How light is turned: the slope of the pull's own depth, whose curve is twice the thickness (the thin lens of the textbooks).
   fft2(re, im, GW, GH);
   yield;
@@ -123,8 +252,12 @@ function* makeLayer({ next: out, alone, dots, re, im }: Kept, notch: number): Ge
   }
 }
 
+/** Whether a universe has its layers: until it has, asking for one not `soon` makes them at once, in that picture. */
+export const hasLayers = (cycle: Cycle): boolean => KEPT.get(cycle)?.first === false;
 /** The most notches ahead a layer is made for. */
 const LEADS = 16;
+/** The farthest apart two layers one after the other can be (the clock may be 8 past one before it is no longer of this moment): further, they are of two moments. */
+export const PAIR = LEADS + 8;
 /**
  * The layer at this moment, and how far it has gone over from the one before (`over`, 0 to 1): the one made for the notch behind
  * and the one for the notch ahead, by how far between them the clock is, while the next is made a slice a picture. Only the
@@ -138,7 +271,8 @@ export function layerOf(cycle: Cycle & HolePlaces, rails: RailState, soon = fals
   if (kept === undefined) KEPT.set(cycle, (kept = newKept(cycle)));
   const g = Math.min(rails.f, STILL_FROM) * NOTCHES;
   const behind = Math.floor(g);
-  const lost = (): boolean => kept.now.notch < 0 || behind < (kept.was ?? kept.now).notch - 1 || behind > kept.now.notch + 8;
+  // (Nor are two far apart this moment's, though it lies between them: what is left of very fast time, after a jump back.)
+  const lost = (): boolean => kept.now.notch < 0 || behind < (kept.was ?? kept.now).notch - 1 || behind > kept.now.notch + 8 || (kept.was !== null && kept.now.notch - kept.was.notch > PAIR);
   // (One moment drawn twice is the same picture twice; but paused or not, what has no layer of its own yet gets one.)
   if (kept.at !== rails.f || kept.first || lost()) {
     kept.at = rails.f;
@@ -180,6 +314,12 @@ const ONE = 65536;
 const TONES = 6;
 /** The far galaxies' dyes, the farthest (the small ones) first: reddened by distance, then paler, the few near ones cream or young blue. */
 const DYES: readonly Parameters<typeof dye>[1][] = ['coral', 'salmon', 'sepia-paper', 'tangerine', 'moon-ink', 'vellum', 'vellum', 'light-blue'];
+/**
+ * FOUR WAYS OF SEEING. HEAT: they come forward, the farther the redder (the light of the far ones is stretched the most). GASES: next to nothing, since all the
+ * colours of so many suns together are in no one gas's line, and grey. (The same skies in the same places: only the inks are others.)
+ */
+const HEAT_DYES: readonly Parameters<typeof dye>[1][] = ['deep-red', 'light-red', 'light-red', 'tangerine', 'coral', 'tangerine', 'vellum', 'moon-ink'];
+const SEEN_AS = { gases: 0.45, heat: 1.4 };
 
 export function dealt(a: number, b: number, c: number): number {
   let v = Math.imul(a ^ 0x2f8a5c31, 0x9e3779b1) ^ Math.imul(b + 0x3c6ef372, 0x85ebca6b) ^ Math.imul(c + 0x1b873593, 0xc2b2ae35);
@@ -235,18 +375,19 @@ function skyOf(): Uint16Array {
 
 const luma = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 const BLACK = pixel(0, 0, 0);
-let inks: { palette: Palette | null; ground: number; light: number; far: Int32Array } = { palette: null, ground: -1, light: -1, far: new Int32Array(0) };
+let inks: { palette: Palette | null; ground: number; light: number; way: string; far: Int32Array } = { palette: null, ground: -1, light: -1, way: 'off', far: new Int32Array(0) };
 function inksOf(palette: Palette, ground: number, light: number): Int32Array {
-  if (inks.palette === palette && inks.ground === ground && inks.light === light) return inks.far;
+  const way = SEEING.layer;
+  if (inks.palette === palette && inks.ground === ground && inks.light === light && inks.way === way) return inks.far;
   const far = new Int32Array(1 + DYES.length * TONES);
   // Measured against a young galaxy not yet burning, the faintest fresh dot of the web; only the hearts of the few big ones pass it.
-  const cap = Math.max(12, luma(mix(BLACK, dye(palette, 'light-blue'), 0.62)) - luma(ground)) * FAR.light * light;
+  const cap = Math.max(12, luma(mix(BLACK, dye(palette, 'light-blue'), 0.62)) - luma(ground)) * FAR.light * light * (way === 'gases' ? SEEN_AS.gases : way === 'heat' ? SEEN_AS.heat : 1);
   for (let k = 0; k < DYES.length; k += 1) {
-    const c = dye(palette, DYES[k]);
+    const c = dye(palette, way === 'gases' ? 'moon-ink' : way === 'heat' ? HEAT_DYES[k] : DYES[k]);
     const room = luma(c) - luma(ground);
     for (let t = 0; t < TONES; t += 1) far[1 + k * TONES + t] = mix(ground, c, room <= 0 ? 0.35 : Math.min(0.85, (cap * (0.14 + 0.86 * (t / (TONES - 1)) ** 1.5)) / room));
   }
-  inks = { palette, ground, light, far };
+  inks = { palette, ground, light, way, far };
   return far;
 }
 
@@ -254,7 +395,7 @@ function inksOf(palette: Palette, ground: number, light: number): Int32Array {
 export type LayerView = { readonly s: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number; readonly tick?: number };
 
 /** The four shares of a smooth curve through a row of squares (a cubic B-spline). */
-function curve(t: number, out: Float64Array): void {
+export function curve(t: number, out: Float64Array): void {
   const u = 1 - t;
   out[0] = (u * u * u) / 6;
   out[1] = (3 * t * t * t - 6 * t * t + 4) / 6;
@@ -274,8 +415,8 @@ let rowY = new Float32Array(GW + 6);
 const turnX = [new Float32Array(0), new Float32Array(0)];
 const turnY = [new Float32Array(0), new Float32Array(0)];
 
-/** The far sky kept between pictures while the view rests: what each cell sees, the lit ones listed band by band (`cells`, `many` in each), and what it was last worked out for. `risen`: how far it has come up since the layer was ready (0 to 1), `tick`: the step it was last drawn in, and with which `layer`. */
-type Seen = { w: number; h: number; s: number; cx: number; cy: number; light: number; palette: Palette | null; ground: number; band: number; ink: Uint32Array; cells: Int32Array; many: Int32Array; risen: number; tick: number; layer: ReturnType<typeof layerOf> | null };
+/** The far sky kept between pictures while the view rests: what each cell sees, the lit ones listed band by band (`cells`, `many` in each), and what it was last worked out for. `risen`: how far it has come up since the layer was ready (0 to 1), `tick`: the step it was last drawn in, and with which `layer`; `way`: seen in which of the FOUR WAYS OF SEEING. */
+type Seen = { w: number; h: number; s: number; cx: number; cy: number; light: number; palette: Palette | null; ground: number; way: string; band: number; ink: Uint32Array; cells: Int32Array; many: Int32Array; risen: number; tick: number; layer: ReturnType<typeof layerOf> | null };
 const SEEN = new WeakMap<object, Seen>();
 /** Into how many bands the far sky is cut: at rest one is looked at afresh each picture. */
 const BANDS = 10;
@@ -293,7 +434,7 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
   if (!SIGNS.bent || rails.f < LIT.from - 0.01 || rails.f > LIT.until + LIT.out) return 0;
   const ground = groundGiven === 0 ? BLACK : groundGiven;
   let seen = SEEN.get(cycle);
-  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, light: 0, palette: null, ground: -1, band: 0, ink: new Uint32Array(0), cells: new Int32Array(0), many: new Int32Array(BANDS), risen: 1, tick: NaN, layer: null }));
+  if (seen === undefined) SEEN.set(cycle, (seen = { w: 0, h: 0, s: 0, cx: 0, cy: 0, light: 0, palette: null, ground: -1, way: 'off', band: 0, ink: new Uint32Array(0), cells: new Int32Array(0), many: new Int32Array(BANDS), risen: 1, tick: NaN, layer: null }));
   const aim = light * farLit(rails.f);
   if (aim <= LEAST && rails.f >= LIT.from) return 0;
   // (One step drawn twice is the same picture twice: the same layer, no further up and no band on.)
@@ -308,7 +449,7 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
   if (shown <= LEAST) return 0;
   // (As space spreads the view steps a fraction of a cell at a time: that is still at rest. While its light comes up it isn't, or it would come up in bands.)
   const rest = seen.risen >= 1 && Math.abs(seen.light - shown) < 0.05 && Math.abs(seen.s / view.s - 1) < 0.004 && Math.hypot(seen.cx - view.cx, seen.cy - view.cy) * view.s < 0.5;
-  const fits = rest && seen.w === w && seen.h === h && seen.palette === palette && seen.ground === ground;
+  const fits = rest && seen.w === w && seen.h === h && seen.palette === palette && seen.ground === ground && seen.way === SEEING.layer;
   if (!rest) {
     // Moving: straight into the picture, only where it is dark.
     Object.assign(seen, { w: 0, s: view.s, cx: view.cx, cy: view.cy, light: shown });
@@ -327,7 +468,7 @@ export function drawBent(pixels: Uint32Array, w: number, h: number, view: LayerV
     for (let i = from * w; i < to * w; i += 1) if (ink[i] !== 0) cells[from * w + many[band]++] = i;
   }
   if (!fits || !again) seen.band = fits ? (only + 1) % BANDS : 0;
-  if (seen.band === 0 && !(fits && again)) Object.assign(seen, { w, h, s: view.s, cx: view.cx, cy: view.cy, light: shown, palette, ground });
+  if (seen.band === 0 && !(fits && again)) Object.assign(seen, { w, h, s: view.s, cx: view.cx, cy: view.cy, light: shown, palette, ground, way: SEEING.layer });
   let lit = 0;
   for (let band = 0; band < BANDS; band += 1) {
     const from = startOf(band) * w;
