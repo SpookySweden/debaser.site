@@ -133,6 +133,19 @@ export function landPalette(palette: Palette): Palette {
 }
 /** How much of its day's light a world's night side gives: HEAT's glow by their own warmth. */
 export const nightShare = (dark: number): number => (SEEING.layer === 'heat' ? 0.6 : dark);
+/**
+ * A small far galaxy in the night sky (`own`: its dye in NATURAL, `n`: which of them). GASES: next to nothing, its light is in no one gas's line. HEAT: they
+ * come forward, their light stretched red by the way it has come.
+ */
+export function farInk(palette: Palette, own: number, n: number): number {
+  const layer = looking();
+  if (layer === 'gases') return inked(eyeOf(layer, palette).suns[0], 0.45);
+  if (layer !== 'heat') return own;
+  const { scale } = eyeOf(layer, palette);
+  return inked(along(scale, 0.35 + 0.6 * ((n * 0.37) % 1)), 1);
+}
+/** The empty sky's own light (NIGHT SKY's, by the universe's hour): three narrow filters let little of it by; HEAT sees it best. */
+export const skyShare = (): number => (SEEING.layer === 'gases' ? 0.3 : SEEING.layer === 'heat' ? 1.6 : 1);
 /** A galaxy on the web: how much of its life is left (1 fresh, 0 ash) and how hard it burns now, each 0 to 1. Fresh: blue suns, gas to light. Old: red suns, no gas. */
 export function galaxyInk(layer: LayerId, palette: Palette, left: number, burns: number): number {
   const kelvin = 3300 * 3.6 ** left;

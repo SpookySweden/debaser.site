@@ -12,7 +12,7 @@ import { drawMoments } from './moments';
 import { drawAround, setSources } from './around';
 import { FARSKY, type Sky, depthAt, lightOf, stepSky, throughOf, tintOf } from './starsky';
 import { twinkleOf as gasTwinkleOf } from './twinkle';
-import { grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
+import { farInk, grainInksInto, hotInk, looking, starInks } from '../seeing/looking';
 import { coreOf, easeDial, shedOf, starDepth } from './skydial';
 import { type Camera, type Hole, MOST_HOLES, NEAR_PLANE, project, seeded } from './universe';
 import { DWARF, GONE } from './powers';
@@ -320,7 +320,7 @@ export function drawBehind(f: OpenFrame) {
   farSky.list = web;
   const hour = skyHour(farSky.hour);
   // NIGHT SKY: the far galaxies, small and soft, where the galaxy's own suns do not stand in front (`./nightsky.ts`).
-  if (along > 0 && state.sky !== null) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE * hour.galaxies, grow: hour.grow, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: FAR_DYES.map((name) => dye(palette, name)), youngInks: YOUNG_DYES.map((name) => dye(palette, name)), young: hour.young, black });
+  if (along > 0 && state.sky !== null) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE * hour.galaxies, grow: hour.grow, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: FAR_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), youngInks: YOUNG_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), young: hour.young, black });
   if (portrait !== null && !rush) {
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
