@@ -155,16 +155,21 @@ async function open(browser, n, minute) {
       await sleep(45_000);
       const own = B.makeLastBlue(at.state.cycle, G.meetingsOf(at.state.cycle));
       let [blue, shown] = [0, 0];
-      for (const minute of [35, 36.2, 37.4, 38.4, 39.4]) {
+      // (The three moments of the hour with the most of them on the screen, at their height: half blue over orange is only pale.)
+      const onScreen = (state) => { const list = []; for (let i = 0; i < cycle.matter.n; i += 1) { if (state.rails.matterIn[i] === 1 || !(B.blueAt(own, i, state.rails.f) > 0.8)) continue; const p = S.dotAt(state, i, env); if (p.x > 3 && p.x < env.w - 3 && p.y > 3 && p.y < env.h - 3) list.push(i); } return list; };
+      const was = clockBy;
+      const counts = [];
+      for (let minute = 34; minute < 42; minute += 0.2) { clockBy = C.CYCLE_EPOCH + (n + minute / 60) * CYCLE_MS - Date.now(); S.cyclicalEngine.step(probe, VALUES, env); counts.push({ minute, many: onScreen(probe).length }); }
+      clockBy = was;
+      const moments = [];
+      for (const c of counts.sort((a, b) => b.many - a.many)) if (moments.length < 3 && moments.every((m) => Math.abs(m - c.minute) > 0.7)) moments.push(c.minute);
+      for (const minute of moments.sort((a, b) => a - b)) {
         await at.clockTo(minute);
         await sleep(1500);
-        await at.shot(`web-${minute}`);
+        await at.shot(`web-${minute.toFixed(1)}`);
         at.still();
-        const f = at.state.rails.f;
-        const { data, info } = await sharp(path.join(SHOTS, `web-${minute}.png`)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-        const alight = [];
-        for (let i = 0; i < at.state.cycle.matter.n; i += 1) if (at.state.rails.matterIn[i] !== 1 && B.blueAt(own, i, f) > 0.45) alight.push(i);
-        for (const i of alight) {
+        const { data, info } = await sharp(path.join(SHOTS, `web-${minute.toFixed(1)}.png`)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        for (const i of onScreen(at.state)) {
           const p = S.dotAt(at.state, i, env);
           if (!(p.x > 3 && p.x < env.w - 3 && p.y > 3 && p.y < env.h - 3)) continue;
           shown += 1;
@@ -177,7 +182,7 @@ async function open(browser, n, minute) {
           if (got) blue += 1;
         }
       }
-      say(shown > 0 && blue / shown > 0.7, `the galaxies that have just met shine blue with no hover: ${blue} of the ${shown} alight on the screen at five moments`);
+      say(shown > 0 && blue / shown > 0.7, `the galaxies that have just met shine blue with no hover: ${blue} of the ${shown} alight on the screen at minutes ${moments.map((m) => m.toFixed(1)).join(', ')}`);
       say((await at.drawing()) > 5, `the sky draws on (${await at.drawing()} pictures a second)`);
       say(at.errors.length === 0, `no errors on the page${at.errors.length > 0 ? `: ${at.errors.join(' | ')}` : ''}`);
       await at.context.close();
