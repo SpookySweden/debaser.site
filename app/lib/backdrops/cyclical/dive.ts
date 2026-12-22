@@ -11,7 +11,7 @@ import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
-import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, SWALLOW_AT, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
+import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, type FateBuf, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOf, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
@@ -44,15 +44,14 @@ import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt } from './cosmology';
 import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
-import { cycleMs, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldSince, type SimClock } from './sandbox';
+import { HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldSince, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
-import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, homeDotOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -89,7 +88,7 @@ import { inVault } from '../starfieldplus/mix';
  *   cycle (`fate.ts`, PORTABLE: FATE), not the shared phase, is laid over the galaxy's knobs (`phase-layer.ts`, PORTABLE:
  *   PHASE: an unlit dot's galaxy dark, a young one the reader's own look, then black holes up, suns and glow down to the
  *   swallowed end) and given to STARFIELD's R3 as its age (redder suns, a share of them dwarfs, holes grown). Read again about
- *   once a second as the cycle moves on. The HOME galaxy is always alive (neutral). D7 overrides the layer's `stepped`: inside
+ *   once a second as the cycle moves on, HOME's too (Luke, 2026-12-22: "It goes like any other"). D7 overrides the layer's `stepped`: inside
  *   a galaxy nothing is ever frozen, POINT B included; only the cosmos's web stands still there.
  * - Push 3b (the stages too faint at the landing distance, coordinator-1206): the layer widened (young brighter than the
  *   reader's own, spent ash in SKY colours). Its STAGE VEIL (the web mixed over an unlit or swallowed galaxy) went on
@@ -105,22 +104,19 @@ export const DIVE = { unseen: 3, reach: 40 };
 
 /** How often (steps) the dot's stage is read again while inside its galaxy: about once a second. */
 export const PHASE_EVERY = 60;
+/** THE LONG RED GLOW: and how often its age alone, four times as often, so it grows old in small steps and never at a stroke. */
+export const AGE_EVERY = 15;
 /** How far the age must move before R3 ages the galaxy again (each call walks the suns). */
-export const AGE_STEP = 0.02;
+export const AGE_STEP = 0.004;
 
 /** Sim seconds a real second inside a galaxy at TIME 1x: STARFIELDPLUS's orbits read as a day a second (TERRAIN's own reading, `terrain/time.ts`: "with the orbit at one day a second"). A choice, stated, as CYCLE_YEARS is the cosmos's. */
 export const GALAXY_DAY_S = 86_400;
 
-/** The years a galaxy's life inside takes to go round once at TIME 1x: its pace, kept as it was (13.8 billion) though a cycle now
- * stands for YEARS_PER_CYCLE in the words (coordinator-1211, 2026-12-11: the words agree, the picture's pace unchanged). */
-export const LIFE_PACE_YEARS = 13.8e9;
-
 /**
  * The galaxy's phase: the dot's stage, its age for R3, and the knob values laid for it (made again when the values change).
- * `life`: the dot's fate as the dive found it, the share of the cycle the galaxy is at, and the cosmos's and the real moment
- * that share was last brought on (`rephase`); null for a galaxy whose dot is gone.
+ * `life`: the dot's fate as the dive found it (`rephase` reads it at the universe's moment); null for a galaxy whose dot is gone.
  */
-export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number; time?: number; life: { fate: FateBuf; f: number; sim: number; real: number } | null };
+export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number; time?: number; life: { fate: FateBuf } | null };
 
 export type Rung = 'cosmos' | 'in' | 'galaxy';
 
@@ -351,7 +347,7 @@ const FATE_BUF = newFate();
 export function dotPlace(cosmos: CyclicalState, dot: number, values: Values, out: Place = newPlace()): Place {
   const f = shareNow(cosmos, values);
   HEART_OF.set(out, heartAt(cosmos, dot, f));
-  return stageIntoBuf(out, fateFor(cosmos, dot, FATE_BUF), f);
+  return stageIntoBuf(out, fateAt(cosmos.cycle, dot, FATE_BUF), f);
 }
 
 /**
@@ -364,17 +360,8 @@ function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
   return own === null ? 0 : heartShareAt(f, own.born, own.id, cosmos.cycle.n);
 }
 
-/** Dot `dot`'s fate, HOME's with no swallowing (GALAXY-LIFE 13.1: HOME is never taken): it ages with the rest and glows red to the end. */
-function fateFor(cosmos: CyclicalState, dot: number, out: FateBuf): FateBuf {
-  fateAt(cosmos.cycle, dot, out);
-  if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) out[SWALLOW_AT] = Infinity;
-  return out;
-}
-
-/** Dot `dot`'s life as the galaxy takes it up at a dive (`rephase` moves it on). */
-function lifeOf(cosmos: CyclicalState, dot: number, values: Values): GalaxyPhase['life'] {
-  return { fate: fateFor(cosmos, dot, newFate()), f: shareNow(cosmos, values), sim: momentOf(cosmos), real: CYCLICAL_CLOCK.now() };
-}
+/** Dot `dot`'s life as the galaxy takes it up at a dive (`rephase` reads it on). */
+const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ fate: fateAt(cosmos.cycle, dot, newFate()) });
 
 /**
  * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether dot `dot`'s galaxy lies inside one of
@@ -510,12 +497,16 @@ export function skyValues(galaxy: StarState | null, seed: number, laid: Values):
   return values;
 }
 
+/** Whether a galaxy's age has gone far enough from `was` to age its suns again. */
+const agedOn = (was: number | undefined, age: number | undefined): boolean => (age === undefined || was === undefined ? age !== was : Math.abs(age - was) >= AGE_STEP);
+
 /**
- * The dot's stage read again; the galaxy aged again (R3) when its age has moved far enough or its stage changed. Inside a galaxy
- * its age goes at the clock on the screen (a day a second: nothing you could see), not the cosmos's, so suns do not age as you
- * watch; unless you speed time up in SANDBOX (or drag its strip): then it goes on as far as you sent the cosmos.
+ * The dot's stage read again; the galaxy aged again (R3) when its age has moved far enough or its stage changed. A galaxy has one
+ * age, the universe's own moment, inside as on the web (Luke, 2026-12-22: "the inside of galaxies need to age and experience"):
+ * stay in one and it goes from blue to gold to red round you, and when its hole takes it, it is taken. Its planets keep their days.
+ * (Until then it stood still at the age you came in at.)
  */
-function rephase(state: OmegaState, values: Values, env: EngineEnv): void {
+function rephase(state: OmegaState, values: Values, env: EngineEnv, whole: boolean): void {
   const phase = state.phase;
   const galaxy = state.galaxy;
   const { cosmos } = state;
@@ -523,27 +514,21 @@ function rephase(state: OmegaState, values: Values, env: EngineEnv): void {
   // one takes 80 ms to make, and nothing here shows it).
   const still = { ...env, pointer: null };
   const same = cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset).n === cosmos.n;
-  if (same) cyclicalEngine.step(cosmos, values, still);
+  if (same && whole) cyclicalEngine.step(cosmos, values, still);
   const life = phase?.life;
   if (phase === null || phase === undefined || life === null || life === undefined || galaxy === null || state.dot < 0) return;
   const before = phase.place.stage;
-  const sim = momentOf(cosmos);
-  const real = CYCLICAL_CLOCK.now();
-  const moved = sim - life.sim;
-  const passed = real - life.real;
-  const yours = Math.abs(moved - passed) > Math.max(50, passed * 0.5);
-  life.f += yours ? moved / cycleMs(minutesOf(values)) : (galaxyRate(values) * galaxy.ease * passed) / 1000 / (LIFE_PACE_YEARS * YEAR_S);
-  life.sim = sim;
-  life.real = real;
-  stageIntoBuf(phase.place, life.fate, life.f >= 1 ? Infinity : Math.max(0, life.f));
-  HEART_OF.set(phase.place, heartAt(cosmos, state.dot, shareNow(cosmos, values)));
+  const f = shareNow(cosmos, values);
+  stageIntoBuf(phase.place, life.fate, f);
+  HEART_OF.set(phase.place, heartAt(cosmos, state.dot, f));
   const time = paceTime(cosmos.root.sandbox.clock);
   const { laid, age } = layFor(phase.place, state.seed, paced(values, time));
-  phase.laid = laid;
-  phase.own = values;
-  phase.time = time;
-  const older = age === undefined || phase.age === undefined ? age !== phase.age : Math.abs(age - phase.age) >= AGE_STEP;
-  if (older || phase.place.stage !== before) {
+  if (whole || phase.place.stage !== before) {
+    phase.laid = laid;
+    phase.own = values;
+    phase.time = time;
+  }
+  if (agedOn(phase.age, age) || phase.place.stage !== before) {
     phase.age = age;
     ageStars(galaxy, age);
   }
@@ -701,7 +686,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   const { laid, age } = layFor(place, seed, values);
   if (age !== stand.age) ageStars(galaxy, age);
   Object.assign(stand, { place, age, own: values, laid });
-  state.phase = { place, age, own: values, laid, tick: 0, life: lifeOf(cosmos, dot, values) };
+  state.phase = { place, age, own: values, laid, tick: 0, life: lifeOf(cosmos, dot) };
   // Its sun is found (DISCOVERY) now that it is gone to: what is followed stays as it is.
   const visit = galaxy.visit;
   if (visit !== null) {
@@ -823,6 +808,16 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   }
   if (stand.own !== values) Object.assign(stand, { own: values, laid: layFor(stand.place, stand.seed, values).laid });
   stand.steps += 1;
+  // (THE LONG RED GLOW: held in view on the web, it ages with its dot.)
+  if (stand.steps % PHASE_EVERY === 0) {
+    const place = dotPlace(cosmos, dot, values);
+    const { laid, age } = layFor(place, stand.seed, values);
+    if (agedOn(stand.age, age)) {
+      ageStars(stand.galaxy, age);
+      stand.age = age;
+    }
+    Object.assign(stand, { place, laid });
+  }
   const standLaid = skyValues(stand.galaxy, stand.seed, stand.laid); // SKY
   fromDot(cosmos, stand.galaxy, stand.dot, standLaid, env, false);
   keepHearts(stand.galaxy, heartOf(standLaid));
@@ -1015,10 +1010,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     const phase = state.phase;
     if (phase !== null && phase !== undefined && state.rung === 'galaxy') {
       phase.tick += 1;
-      if (phase.tick >= PHASE_EVERY) {
-        phase.tick = 0;
-        rephase(state, values, env);
-      }
+      if (phase.tick % AGE_EVERY === 0) rephase(state, values, env, phase.tick >= PHASE_EVERY);
+      if (phase.tick >= PHASE_EVERY) phase.tick = 0;
     }
     // (X3: a click on a coming crash eases a fast TIME down to 1 for the last of the way to it.)
     const gv = goValues(state.go, simTime(galaxy), galaxyValues(state, values));
@@ -1033,7 +1026,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       crowdBefore(crowd, galaxy, gv, heartsOf(galaxy));
     }
     // FATED (F1, F3, F4): the galaxy's own crashes, on the cosmos's moment, before its step.
-    if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
+    if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED ? fateOf(fateAt(state.cosmos.cycle, homeDotOf(state.cosmos.cycle), FATE_BUF)) : null, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
     // (Not in the frame a dive makes it in: `renderOmega`.)
     // (Nor is anything in the hand while you go in, nor while a sinking body is held: FATED.)
     // HOME's drift turns the orbit before the step (STARFIELD's OK, 2026-12-13: the road then keeps the sun on its cell).
@@ -1278,7 +1271,7 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   state.galaxy = galaxy;
   state.seed = seed;
   state.dot = dot;
-  state.phase = place === null ? null : { place, age, own: values, laid, tick: 0, life: dot >= 0 ? lifeOf(cosmos, dot, values) : null };
+  state.phase = place === null ? null : { place, age, own: values, laid, tick: 0, life: dot >= 0 ? lifeOf(cosmos, dot) : null };
   state.rung = 'galaxy';
   state.rewind = newRewind();
   state.liveS = 0;
@@ -1582,7 +1575,7 @@ function scaleReading(state: OmegaState): Reading {
 function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   const out: Reading[] = [scaleReading(state)];
   const phase = state.phase;
-  if (phase !== null && phase !== undefined && state.seed !== HOME_SEED) {
+  if (phase !== null && phase !== undefined) {
     out.push({ id: 'galaxy-stage', label: 'STAGE', value: STAGES.indexOf(phase.place.stage), most: STAGES.length - 1, quiet: true });
     out.push({ id: 'galaxy-age', label: 'AGE', value: phase.place.age, most: 1, quiet: true });
     out.push({ id: 'galaxy-years', label: 'YEARS', value: phase.place.years, most: Math.max(1, phase.place.years), quiet: true });

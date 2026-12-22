@@ -1854,6 +1854,7 @@ function setSparkle(state: CyclicalState, env: EngineEnv, real: number): void {
   const { clock } = state.root.sandbox;
   SPARKLE.moment = momentOf(state);
   SPARKLE.blue = lastBlueOf(state.cycle);
+  if (SPARKLE.blue === null && env.still !== true) greatAhead(state.cycle);
   SPARKLE.calm = env.still === true || speedNow(clock, real) > 1 || gliding(clock, real);
 }
 
@@ -2140,8 +2141,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       }
     }
   }
-  // GL10: a galaxy in its last three minutes is a dotted stream of its own colour winding into its hole (stream-look.ts), under the holes' light.
-  if (DARK.look === 'goo') drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235), (i) => i === homeDotOf(cycle));
+  // GL10: a galaxy in its last three minutes, HOME too, is a dotted stream of its own colour winding into its hole (stream-look.ts), under the holes' light.
+  if (DARK.look === 'goo') drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235));
   // Never from POINT B on: the universe holds truly still there (B3, B7).
   const lit = rails.f < STILL_FROM ? pulse * PULSE : 0;
   const bright = dye(palette, PULSE_DYE);
@@ -2823,7 +2824,7 @@ export function heartSunsOf(state: CyclicalState, dot: number): number {
 
 /**
  * The hover label of a galaxy: \`GALAXY · SPIRAL · ON A THREAD · BURNING · HEART 4.0 MILLION SUNS\` (a dwarf: \`NO HEART\`). Its
- * stage is the one the corner's label says inside it (`fate.ts`); HOME is always alive and has none, as there.
+ * stage is the one the corner's label says inside it (`fate.ts`), HOME's too (Luke, 2026-12-22: "It goes like any other").
  */
 export function galaxyLine(state: CyclicalState, dot: number): string {
   const cycle = state.cycle;
@@ -2836,14 +2837,14 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const place = placeWords(here.gone ? 3 : PLACE_IDS.indexOf(here.place), here.count) ?? PLACE_WORDS[PLACE_IDS[places.place[patch]]];
   const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * UNIVERSE_LY : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
-  const stage = home ? '' : ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, dot, newFate()), state.rails.f).stage)}`;
+  const stage = ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, dot, newFate()), state.rails.f).stage)}`;
   // MAP INTUITIVE N1: HOME's hover says so first.
   // The second line (GALAXY MEANING M8, `words.ts`): what it has left, its anchors, how much is uncharted, whether you went there.
   const seed = galaxySeed(state.u, state.n, q, dot);
   const second = secondLine(skeletonFor(KIND_IDS[places.kind[patch]], seed, home), state.rails.potential[dot], visitedSeeds().has(seed));
-  // GL2b: its meeting and its taking (not HOME's: its meeting is by decree, GALAXY-LIFE 13.1, and HOME is never taken).
-  const great = home ? null : greatLine(state, patch);
-  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot, home)}\n${second}${near === null ? '' : `\n${near}`}${great === null ? '' : `\n${great}`}`;
+  // GL2b: its meeting and its taking (HOME's taking alone: its meeting is by decree, GALAXY-LIFE 13.1).
+  const great = greatLine(state, patch, home);
+  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot)}\n${second}${near === null ? '' : `\n${near}`}${great === null ? '' : `\n${great}`}`;
 }
 
 /**
@@ -2851,9 +2852,24 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
  * In a page or the backdrop's worker (`backdrop.worker.ts` answers the hover there) it is made a slice at a time, in idle time where
  * the browser offers it and on a timer where it does not (a worker), never inside a frame (one cycle is about a second of work); in
  * node (a check), with neither, it is made at once. The hover asks again until it is there.
+ * THE LAST BLUE ONES need it too, hover or no hover: `greatAhead` makes it from the first picture of the web on, in smaller bites.
  */
 const GREAT_LISTS = new WeakMap<Float64Array, { all: readonly Meeting[]; kept: ReadonlySet<Meeting> }>();
 let greatBuilding: (Cycle & HolePlaces) | null = null;
+/** How long a bite of it takes in a worker (ms), 50 ms apart: made ahead of any question, and once the hover waits for it. */
+const GREAT_BITE = { ahead: 3, asked: 8 };
+let greatBite = GREAT_BITE.asked;
+/** No page and no worker: a check, in node. */
+const inNode = (): boolean => {
+  const scope = globalThis as { window?: unknown; WorkerGlobalScope?: unknown; importScripts?: unknown };
+  return scope.window === undefined && scope.WorkerGlobalScope === undefined && typeof scope.importScripts !== 'function';
+};
+/** The list begun before anybody asks (never in node, where it would be made at once; never while another cycle's is being made). */
+function greatAhead(cycle: Cycle & HolePlaces): void {
+  if (greatBuilding !== null || GREAT_LISTS.has(cycle.ripples) || inNode()) return;
+  greatListOf(cycle);
+  greatBite = GREAT_BITE.ahead;
+}
 function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept: ReadonlySet<Meeting> } | null {
   const have = GREAT_LISTS.get(cycle.ripples);
   if (have) return have;
@@ -2863,13 +2879,14 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
     makeLastBlue(cycle, all);
     return list;
   };
-  const scope = globalThis as { window?: unknown; WorkerGlobalScope?: unknown; importScripts?: unknown; requestIdleCallback?: (go: (d: { timeRemaining(): number }) => void) => number };
-  if (scope.window === undefined && scope.WorkerGlobalScope === undefined && typeof scope.importScripts !== 'function') return made(meetingsOf(cycle));
+  if (inNode()) return made(meetingsOf(cycle));
+  const scope = globalThis as { requestIdleCallback?: (go: (d: { timeRemaining(): number }) => void) => number };
+  greatBite = GREAT_BITE.asked;
   if (greatBuilding !== cycle) {
     greatBuilding = cycle;
     const later = (go: (left: number) => void): void => {
       if (typeof scope.requestIdleCallback === 'function') scope.requestIdleCallback((d) => go(d.timeRemaining()));
-      else setTimeout(() => go(8), 50);
+      else setTimeout(() => go(greatBite), 50);
     };
     const go = (left: number): void => {
       if (greatBuilding !== cycle) return;
@@ -2886,12 +2903,12 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
 }
 
 /** GL2b's hover line for a galaxy: its meeting and its taking (`MEETS A SPIRAL AT MINUTE 41 · A GREAT COLLISION · TAKEN BY ...`), or null. */
-function greatLine(state: CyclicalState, patch: number): string | null {
+function greatLine(state: CyclicalState, patch: number, home: boolean): string | null {
   const cycle = state.cycle;
   const list = greatListOf(cycle);
   if (list === null) return null;
   const places = placesOf(cycle);
-  const words = meetingWords(list.all, list.kept, patch, state.rails.f, state.minutes, (p) => KIND_IDS[places.kind[p]], patchRailsOf(cycle).swallow[patch], `KNOT ${knotNumber(cycle, patch)}'S HOLE`);
+  const words = meetingWords(home ? [] : list.all, list.kept, patch, state.rails.f, state.minutes, (p) => KIND_IDS[places.kind[p]], patchRailsOf(cycle).swallow[patch], `KNOT ${knotNumber(cycle, patch)}'S HOLE`);
   return words === '' ? null : words;
 }
 
@@ -2907,7 +2924,7 @@ export function swallowWords(state: CyclicalState, dot: number): { knot: string;
 /**
  * C6 (COSMOLOGY.md, the seeds on the rails): a galaxy's heart in words at this moment of the cycle: `NO HEART YET` before its
  * well locks, `HEAVY SEED 12,000 SUNS` through the rush, then its heart growing from that seed to its figure by f 0.30. A seat's
- * goes by its cosmos hole; any other heart by a seeded lock of its own in the same window. HOME's is always whole; a dwarf has none.
+ * goes by its cosmos hole; any other heart, HOME's too, by a seeded lock of its own in the same window; a dwarf has none.
  * `heartSeedOf`: whose seed a galaxy's heart is and when it is complete (null for a dwarf); C8's phase layer reads it too.
  */
 export function heartSeedOf(state: CyclicalState, dot: number): { id: number; born: number } | null {
@@ -2921,9 +2938,8 @@ export function heartSeedOf(state: CyclicalState, dot: number): { id: number; bo
   return { id, born: seat >= 0 ? cycle.holes[seat].born : heartBornOf(id, cycle.n) };
 }
 
-function heartLine(state: CyclicalState, dot: number, home: boolean): string {
+function heartLine(state: CyclicalState, dot: number): string {
   const heart = heartSunsOf(state, dot);
-  if (home) return `HEART ${heartWords(heart)}`;
   const own = heartSeedOf(state, dot);
   if (own === null) return 'NO HEART';
   const { id, born } = own;

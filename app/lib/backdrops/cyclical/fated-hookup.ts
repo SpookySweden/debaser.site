@@ -49,9 +49,11 @@ export const fatedAfter = (galaxy: StarState): void => fatedGuide(FATED_OF.get(g
 
 /**
  * One step of a galaxy's fate: `seed` and `n` its galaxy and cycle, `fate` its dot's (null: a galaxy put in by hand, which has
- * none), `share` the cosmos's moment as a share of its cycle, `home` whether it is HOME.
+ * none), `share` the cosmos's moment as a share of its cycle, `home` HOME's own dot's fate, or null when it is not HOME. The web has
+ * several ways into HOME, each a dot with a life of its own, and one may be taken while another is not: the list is dealt by HOME's own
+ * dot whichever way you came in, so it is the same for everyone and at any moment; what of it happens is what falls in the life of yours.
  */
-export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fate | null, home: boolean, share: number, minutes: number, values: Values, env: EngineEnv, going: string | null = null): void {
+export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fate | null, home: Fate | null, share: number, minutes: number, values: Values, env: EngineEnv, going: string | null = null): void {
   if (fate === null) return;
   let live = FATED_OF.get(galaxy);
   if (live === undefined || live.seed !== seed || live.n !== n) {
@@ -62,9 +64,9 @@ export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fat
     const was = WRITTEN.get(galaxy.systems);
     if (was !== undefined && was !== live) fatedRestore(was);
     const kind = STRUCTURE_OF.get(galaxy)?.kind ?? 'spiral';
-    const events = fatedOf(seed, n, kind, galaxy.systems, fate, home);
+    const events = fatedOf(seed, n, kind, galaxy.systems, home ?? fate, home !== null);
     // (No fate this cycle, or FATED off: no store is opened.)
-    live = newFatedLive(seed, n, events, galaxy.systems, events.length > 0 ? OMEGA_ATLAS.of(`fated-${seed}-${n}`) : null);
+    live = newFatedLive(seed, n, events, galaxy.systems, events.length > 0 ? OMEGA_ATLAS.of(`fated-${seed}-${n}`) : null, [fate.ignite, Number.isNaN(fate.swallow) ? Infinity : fate.swallow]);
     FATED_OF.set(galaxy, live);
     WRITTEN.set(galaxy.systems, live);
   }

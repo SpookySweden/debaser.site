@@ -12,8 +12,8 @@
  *   COLOURS go to SKY so R3's cooled suns and its dwarfs show in their heat. `swallowed` is the hole-dominated end (holes at
  *   their top, systems and glow at their bottom, a few far stars). Every stage is monotone: holes never fall, the rest never rise.
  *
- * The HOME galaxy (seed 1998) is ALWAYS ALIVE: neutral in every stage and at POINT B (values equal the reader's own, age
- * undefined, stepped true). `opts.homeFollows` (default false) is the one switch that lets it follow the cycle.
+ * The HOME galaxy (seed 1998) goes like any other (Luke, 2026-12-22): OMEGA passes `opts.homeFollows`. Without it (the default) HOME is
+ * neutral in every stage and at POINT B (values equal the reader's own, age undefined, stepped true).
  * At POINT B a galaxy that is not home is truly still: `stepped` is false.
  *
  * Pure: no DOM, no engine, no random, no clock. Never writes its inputs. Odd input has a stated answer, never a throw:
@@ -151,7 +151,6 @@ export function phaseLayer(at: PhaseAt, own: Record<string, unknown>, opts?: Pha
   const base = own ?? {};
   const age = ageFor(at.stage, at.age);
   const values: Record<string, unknown> = { ...base };
-  // (HOME comes here only when it follows like any galaxy, `homeFollows`: as it is drawn, it is neutral, so never starless.)
   values[KEY_STARLESS] = at.stage === 'unlit';
   values[KEY_HEART] = typeof at.heart !== 'number' || !Number.isFinite(at.heart) ? 1 : clamp01(at.heart);
   if (at.stage === 'unlit') {
