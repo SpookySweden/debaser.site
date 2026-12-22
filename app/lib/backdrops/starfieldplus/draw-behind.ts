@@ -185,7 +185,8 @@ function farAlong(state: StarState, camera: Camera): number {
     const arrival = ((s.reach * sunIn(state) * 1.1 + s.radius * 2) * camera.focal) / room / g;
     along = Math.max(along, awayAlong(Math.hypot(s.x + off[k * 3] - camera.x, s.y + off[k * 3 + 1] - camera.y, s.z + off[k * 3 + 2] - camera.z), arrival, toHeart));
   }
-  return along;
+  // (On a flight to the heart it is let go at once: a star passed on the way never draws off the hole you are going to.)
+  return state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;
 }
 
 /** How many times farther off than it is a hole is drawn (`./faraway.ts`). */

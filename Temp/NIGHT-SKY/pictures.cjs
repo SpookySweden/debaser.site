@@ -11,7 +11,8 @@ const { loader, SIM, pick, rocky } = require('../SPLIT-OMEGA/same-sky.cjs');
 const ROOT = path.join(__dirname, '..', '..');
 const ts = require('typescript');
 const [W, H] = [600, 322];
-const L = loader(ROOT);
+// (`NIGHT_SKY_TREE`: another tree's app/lib, for the times.)
+const L = loader(process.env.NIGHT_SKY_TREE ?? ROOT);
 const E = L.of('engine.ts');
 const mod = { exports: {} };
 new Function('module', 'exports', 'require', ts.transpileModule(fs.readFileSync(path.join(ROOT, 'app/lib/ui/themes.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(mod, mod.exports, () => ({}));
@@ -20,7 +21,7 @@ const rgb = (h) => E.pixel(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 
 const palette = Object.fromEntries(E.DYES.map((name) => [name, rgb(hex(name))]));
 // (His own theme's, SIGNAL: near black. `GROUND_DYE=nigrosine`: the dark theme's violet.)
 const GROUND = rgb(mod.exports.DYES[process.env.GROUND_DYE ?? 'signalGround']);
-const LAW = L.of('starfieldplus/faraway.ts').AWAY;
+const LAW = fs.existsSync(path.join(process.env.NIGHT_SKY_TREE ?? ROOT, 'app/lib/backdrops/starfieldplus/faraway.ts')) ? L.of('starfieldplus/faraway.ts').AWAY : { on: false };
 
 /** OMEGA in a galaxy: HOME, or the first of a kind, at an hour of the cycle (0 to 60). */
 function into({ hour = 24, kind = 'home', nth = 0, lives } = {}) {
@@ -76,17 +77,18 @@ const near = (g, share) => best(g, (s) => (worldOf(s) < 0 ? -Infinity : -Math.ab
 /** How near a pole it comes down: so near that the galaxy's river lies low over the horizon ahead. */
 const LOW = Number(process.env.LOW ?? 1.32);
 /** Down on world p of system k, on its night side, turned `turn` round. */
-function ground(p, k, turn = 0) {
+function ground(p, k, turn = 0, planet = worldOf(p.sky.systems[k]), day = false) {
   const g = p.sky, U = L.of('starfieldplus/universe.ts'), S = L.of('starfieldplus/state.ts');
-  const planet = worldOf(g.systems[k]);
   stand(p, k, { planet, radii: 3 });
   const o = { x: 0, y: 0, z: 0 };
   U.placeOnOrbit(g.systems[k].planets[planet], S.simTime(g), o);
   // Over one of its poles, so the way ahead on the ground lies along the galaxy's disc, to its heart; the darker pole of the two.
   const s = g.systems[k], hh = heartOf(g), [toHeart] = way(hh.x - s.x, 0, hh.z - s.z), l = Math.hypot(o.x, o.y, o.z);
   const dark = (y, q) => (-o.x * Math.sin(y) * Math.cos(q) - o.y * Math.sin(q) - o.z * Math.cos(y) * Math.cos(q)) / l;
-  const ways = [[toHeart + turn, -LOW], [toHeart + Math.PI + turn, LOW]].sort((m, n) => dark(...n) - dark(...m));
+  const ways = [[toHeart + turn, -LOW], [toHeart + Math.PI + turn, LOW]].sort((m, n) => (dark(...n) - dark(...m)) * (day ? -1 : 1));
   Object.assign(g.visit, { yaw: ways[0][0], pitch: ways[0][1] });
+  // (By day: straight under its sun.)
+  if (day) { const [y, q] = way(o.x, o.y, o.z); Object.assign(g.visit, { yaw: y + 0.4, pitch: q }); ways[0] = [y + 0.4, q]; }
   p.dark = dark(...ways[0]);
   for (let n = 0; n < 60 && !(SIM(L).terrainAway(g) !== null && SIM(L).terrainAway(g) < 1.045); n += 1) { p.act('zoom-in'); p.skip(6); }
   p.skip(40);
@@ -94,7 +96,17 @@ function ground(p, k, turn = 0) {
   p.away = SIM(L).terrainAway(g);
   return p;
 }
+/** A world with air and land, by a star far enough from the hole, thickest air first. */
+function airy(g) {
+  const C = L.of('starfieldplus/climate.ts');
+  let found = null;
+  g.systems.forEach((s, k) => s.planets.forEach((q, n) => { if (q.radius > 0.36 || g.sb.how[k] !== 0 || flat(s) < g.portrait.radius * 0.35) return; const c = C.conditionsOf(g.systems, k, n); if (c !== null && !c.gas && (found === null || c.thick > found.thick)) found = { k, n, thick: c.thick }; }));
+  if (found === null) throw new Error('no world with air');
+  return found;
+}
 const SCENES = {
+  'air-night': () => { const p = into(); const a = airy(p.sky); console.log('air', a.thick.toFixed(2)); return ground(p, a.k, 0, a.n); },
+  'air-day': () => { const p = into(); const a = airy(p.sky); return ground(p, a.k, 0, a.n, true); },
   ground: () => { const p = into(); return ground(p, near(p.sky, 0.45), Number(process.env.TURN ?? 0.5)); },
   star: () => { const p = into(); return stand(p, near(p.sky, 0.45), { zoom: 0.02 }); },
   system: () => { const p = into(); return stand(p, near(p.sky, 0.45), { zoom: 1 }); },
@@ -129,7 +141,7 @@ function shot(p, on, frames = 24) {
   p.ms = Number(process.hrtime.bigint() - t) / 5e6;
   return Uint32Array.from(p.px, (c) => ((c & 0xffffff) === 0 ? GROUND : c));
 }
-module.exports = { SCENES, shot, png, into, stand, near, best, worldOf, flat, L, LAW, W, H };
+module.exports = { ground, airy, SCENES, shot, png, into, stand, near, best, worldOf, flat, L, LAW, W, H };
 if (require.main === module) {
   const [out, name] = process.argv.slice(2);
   if (name === '--list' || SCENES[name] === undefined) { console.log(Object.keys(SCENES).join(' ')); process.exit(0); }
