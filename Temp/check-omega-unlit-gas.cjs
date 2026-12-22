@@ -53,9 +53,9 @@ fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(SRC, 'app', 'lib'), { recursi
   if (PLANT === 'still') swap('g.rho[i] -= v * dt;', 'g.rho[i] -= 0 * v * dt;');
   fs.writeFileSync(f, t);
   // the cost of drawing it, timed round the one call
-  const s2 = path.join(SRC, 'app/lib/backdrops/starfieldplus/sim.ts');
-  let u = fs.readFileSync(s2, 'utf8');
   const call = 'if (unlitHole !== undefined) drawUnlitGas(';
+  const s2 = require('./omega-sim.cjs').pieceWith(path.join(SRC, 'app/lib/backdrops/starfieldplus'), call); // (sim.ts, or the piece cut from it that has the call)
+  let u = fs.readFileSync(s2, 'utf8');
   assert.ok(u.split(call).length === 2, 'the draw call is in sim.ts once');
   u = u.replace(call + 'state, pixels, w, h, camera, unlitHole, heartShare, state.t + state.heldT, still);', 'if (unlitHole !== undefined) { const t0 = performance.now(); drawUnlitGas(state, pixels, w, h, camera, unlitHole, heartShare, state.t + state.heldT, still); (globalThis as any).__unlitMs?.(performance.now() - t0); }');
   fs.writeFileSync(s2, u);
