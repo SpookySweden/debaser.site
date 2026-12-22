@@ -346,6 +346,8 @@ function pictured(L, scene) {
     p.act(O.TO_HEART ?? 'toheart');
     const g = p.sky();
     if (!g.visit?.heart) L.of('starfieldplus/sim.ts').goToHeart(g, 0, p.gv());
+    // (ONE WORLD CLOCK: at hour nought, as this was chosen; at the shared hour one cell of 36,864 comes back 1 of 255 lighter, a rounding.)
+    { const h = p.state.line.orbit; g.t -= h; g.simT -= h; g.heldT += h; g.heldClock += h; g.heldAir += h; }
     p.skip(400);
     // (The old picture itself eases on there for some twenty drawings: till it stands still.)
     for (let k = 0; k < 10; k += 1) draw();

@@ -75,7 +75,7 @@ export function moveLine(line: WorldLine, clock: SimClock, real: number, minutes
   const elapsed = before < 0 ? 0 : Math.max(0, (real - before) / 1000);
   const shown = simNow(clock, real);
   // The web: no world is in view, so the line may start its count at the cycle on the screen.
-  if (running === null) line.start = cycleStart(shown, minutes);
+  if (running === null || before < 0) line.start = cycleStart(shown, minutes);
   const to = (time: number): void => void ([line.orbit, line.day] = [time, time]);
   if (was === null || before < 0) {
     to(worldTime(clock, real, line.start));

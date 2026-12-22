@@ -57,6 +57,8 @@ const PLANTS = {
   'wisps-never-back': ['gas', 'starfieldplus/wisps.js', 'Math.max(-0.5, Math.min(0.5, input.drift))', 'Math.max(0, Math.min(0.5, input.drift))'],
   'planet-loses-its-sort': ['edit', 'cyclical/fated-live.js', "if ('railMade' in body)", "delete body.made; if ('railMade' in body)"],
   'then-on-opening': ['held', 'cyclical/sandbox.js', 'pace: exports.START_PACE, world: 0,', 'pace: exports.START_PACE, then: true, world: 0,'],
+  'scene-dragged-to-now': ['edit', 'cyclical/dive.js', 'PUT_BACK.add(galaxy);', ''],
+  'count-from-1970': ['edit', 'cyclical/world-clock.js', 'running === null || before < 0', 'running === null'],
   'spin-thrown-aside': ['edit', 'starfieldplus/turns.js', 'exports.TURNING.day !== 0', 'false'],
   'sinking-moon-whirled': ['edit', 'starfieldplus/whereabouts.js', '(moon.railMade ?? moon.a)', 'moon.a'],
   'scene-loses-its-time': ['edit', 'cyclical/dive.js', 'Object.assign(state.line, hoursOf(galaxy),', 'Object.assign(state.line,'],
@@ -629,6 +631,15 @@ function check(PART) {
     pass([p], 3);
     const h1 = hours(p);
     ok(Math.abs(h1.orbit - h0.orbit - 3) < 0.05 && Math.abs(h1.day - h0.day - 3) < 0.05, `a saved scene opens at its own time and goes on from there (${(h1.orbit - h0.orbit).toFixed(3)}, ${(h1.day - h0.day).toFixed(3)} s on)`);
+    // One loaded on the shared clock, before the sky's first step: at its own time all the same, until [ NOW ].
+    const f = { state: engine.init(env, plain), values: plain };
+    f.step = () => engine.step(f.state, f.values, env);
+    O.sceneIn(f.state, scene, plain, env);
+    pass([f], 30);
+    ok(Math.abs(hours(f).orbit - h0.orbit - 30) < 0.05 && Math.abs(hours(f).day - h0.day - 30) < 0.05, `loaded first of all, on the shared clock, it keeps its own time (${(hours(f).orbit - h0.orbit).toFixed(2)} s on)`);
+    setClock(f, B.backToNow(B.openSlow(B.SHARED, real, MINUTES), real, MINUTES));
+    pass([f], 3);
+    ok(Math.abs(hours(f).orbit - (real - at(0)) / 1000) < 0.05, 'and [ NOW ] takes it to the shared moment');
     console.log('  edit: an edit throws no world aside, a scene keeps its hour');
   }
   assert.ok(held > 0, `no such part: ${PART}`);

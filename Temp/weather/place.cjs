@@ -12,8 +12,12 @@ const path = require('node:path');
 const LUKES = { detail: 'high', minutes: 60 };
 const ENV = { w: 600, h: 323, pointer: null, solids: [], random: () => 0.5 };
 
+/** (ONE WORLD CLOCK: the worlds follow the real clock, so it ticks here with each step, however fast they are played.) */
+let real = Date.UTC(2026, 11, 22, 8, 20);
 function sky(OUT, changes = {}) {
-  const { omegaEngine: engine } = require(path.join(OUT, 'cyclical/dive.js'));
+  const { omegaEngine } = require(path.join(OUT, 'cyclical/dive.js'));
+  require(path.join(OUT, 'cyclical/sim.js')).CYCLICAL_CLOCK.now = () => real;
+  const engine = { ...omegaEngine, step: (...of) => { real += 1000 / 60; return omegaEngine.step(...of); } };
   const K = require(path.join(OUT, 'knobs.js'));
   const def = require(path.join(OUT, 'cyclical/def.js'));
   const DEF = Object.values(def).find((one) => one?.id === 'cyclical' && one.defaults !== undefined);

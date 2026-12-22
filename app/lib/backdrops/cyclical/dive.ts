@@ -455,7 +455,8 @@ function worldStep(state: OmegaState, values: Values): void {
     const gv = goValues(state.go, simTime(galaxy), galaxyValues(state, values));
     const way = gv.backwards === true ? -1 : 1;
     const held = heldShare(clock);
-    running = { orbit: way * (held ?? (gv.time as number)), day: way * (held ?? Math.min(TIME_MOST, gv.time as number)), plain: way > 0 && gv.time === 1, at: hoursOf(galaxy) };
+    running = { orbit: way * (held ?? (gv.time as number)), day: way * (held ?? Math.min(TIME_MOST, gv.time as number)), plain: way > 0 && gv.time === 1 && !PUT_BACK.has(galaxy), at: hoursOf(galaxy) };
+    if (clock.glide !== null) PUT_BACK.delete(galaxy);
   }
   const now = CYCLICAL_CLOCK.now();
   const before = line.real;
@@ -463,6 +464,8 @@ function worldStep(state: OmegaState, values: Values): void {
   STEPPED.moved = moved;
   STEPPED.elapsed = before < 0 ? 0 : Math.max(0, (now - before) / 1000);
 }
+/** The galaxies of saved scenes: the reader's own copies, at their own time until [ NOW ] or until they are left. */
+const PUT_BACK = new WeakSet<StarState>();
 const STEPPED: { moved: Moved; elapsed: number } = { moved: 'none', elapsed: 0 };
 const hoursOf = (galaxy: StarState): { orbit: number; day: number } => ({ orbit: simTime(galaxy), day: galaxy.clock - galaxy.heldClock });
 /** A galaxy's worlds moved in time by so much, what keeps its own pace (the twinkle, your flight) left as it is. */
@@ -1396,7 +1399,9 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   inVault(galaxy, dotInVault(cosmos, dot));
   const on = putBack(galaxy, saved, part.bodies);
   // ONE WORLD CLOCK: its own time wins, and this reader's goes on from there.
-  if (state.line !== undefined) Object.assign(state.line, hoursOf(galaxy), { clock: cosmos.root.sandbox.clock, real: CYCLICAL_CLOCK.now(), off: null });
+  if (state.line === undefined) worldStep(state, values);
+  Object.assign(state.line as WorldLine, hoursOf(galaxy), { clock: cosmos.root.sandbox.clock, real: CYCLICAL_CLOCK.now(), off: null });
+  PUT_BACK.add(galaxy);
   const visit = saved.visit;
   const to = visit === null ? undefined : galaxy.systems[visit.system];
   if (visit !== null && to !== undefined && visit.planet < to.planets.length) {
