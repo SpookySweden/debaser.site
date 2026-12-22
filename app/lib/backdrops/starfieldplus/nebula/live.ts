@@ -113,7 +113,7 @@ type View = {
   moved: number;
   seenAt: number;
 };
-type Held = { sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; was: From };
+type Held = { sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; was: From; swing: number };
 
 export type Looking = {
   eye: Eye;
@@ -128,7 +128,7 @@ export type Looking = {
   away?: (off: number) => number;
 };
 /** What one picture knows. */
-type Now = Looking & { camera: Camera; /** Half of what the screen takes in, corner to corner, across and up (radians). */ cone: number; wide: number; high: number; tick: number; pace: number };
+type Now = Looking & { camera: Camera; /** Half of what the screen takes in, corner to corner, across and up (radians). */ cone: number; wide: number; high: number; tick: number; pace: number; turning: boolean };
 
 let helper: Helper | null = null;
 let held: Held | null = null;
@@ -245,7 +245,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (On its way: nothing yet, and never the old clouds for a moment.)
   if (thread === null) return true;
   if (held === null || held.sky !== sky) {
-    held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0, sheet: new Int32Array(0), wide: 0, row: 0, was: { ...camera } };
+    held = { sky, clouds: new Map(), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0, sheet: new Int32Array(0), wide: 0, row: 0, was: { ...camera }, swing: 0 };
     restTill = 0;
   }
   const { clouds, round } = held;
@@ -260,7 +260,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     held.tick = tick;
   }
   const { focal } = camera;
-  const now: Now = { ...how, camera, tick, pace: held.pace, cone: Math.atan(Math.hypot(w, h) / 2 / focal), wide: Math.atan(w / 2 / focal), high: Math.atan(h / 2 / focal) };
+  const now: Now = { ...how, camera, tick, pace: held.pace, cone: Math.atan(Math.hypot(w, h) / 2 / focal), wide: Math.atan(w / 2 / focal), high: Math.atan(h / 2 / focal), turning: held.swing > ROWS.moved * 2 };
   for (const c of clouds.values()) c.view.here = false;
   for (const stood of standing.clouds) {
     let c = clouds.get(stood.name);
@@ -311,7 +311,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : v.moved), 0);
   const whole = held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.moved || dt >= 0.1;
   if (held.sheet.length !== w * h) held.sheet = new Int32Array(w * h);
-  Object.assign(held, { wide: w, was: { ...camera }, row: (held.row + 1) % ROWS.turns });
+  Object.assign(held, { wide: w, swing, was: { ...camera }, row: (held.row + 1) % ROWS.turns });
   const { sheet } = held;
   const [first, every] = whole ? [0, 1] : [held.row, ROWS.turns];
   for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
@@ -399,8 +399,8 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   if (!ahead) return [0, 0];
   const { a } = p;
   if (a.word !== wordOf(v, now) || v.out > OUT.rough) return [60, 0];
-  // (From within: a part you have turned to that was only roughly looked at.)
-  if (a.round && a.tiles.some((t) => t.w < a.dots * 0.6 && facing(t, now))) return [40, 0];
+  // (From within: a part you have turned to that was only roughly looked at. While you still turn it can wait: it would be behind you again.)
+  if (a.round && a.tiles.some((t) => t.w < a.dots * 0.6 && facing(t, now))) return [now.turning ? 22 : 40, 0];
   // (You have come to rest, and it is still the rough one made as you flew: a good one now.)
   if (v.swapped >= 1 && v.drift < 2 && a.dots < dotsFor(v, round, now, false) * 0.6) return [45, 0];
   // (Between one tick and the next, so the two of a pair are always seen from one place and are looked up as one.)
