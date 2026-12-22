@@ -142,5 +142,5 @@ if (require.main === module) {
   if (p.away !== undefined) console.log('height, in radii:', p.away, 'heart ahead', p.ahead, 'dark', p.dark);
   const a = shot(p, false), ma = p.ms, b = shot(p, true), F = L.of('starfieldplus/faraway.ts').farNow;
   png(path.join(out, name + '.png'), [a, b], 2);
-  console.log(`${name}: there in ${reached} ms; before ${ma.toFixed(1)} ms a frame, after ${p.ms.toFixed(1)}; along ${F.along.toFixed(3)}, ${F.by.toFixed(0)} times farther; ${a.reduce((n, c, i) => n + Number(c !== b[i]), 0)} of ${W * H} cells changed`);
+  console.log(`${name}: there in ${reached} ms; before ${ma.toFixed(1)} ms a frame, after ${p.ms.toFixed(1)}; along ${F.along.toFixed(3)}; ${a.reduce((n, c, i) => n + Number(c !== b[i]), 0)} of ${W * H} cells changed`);
 }

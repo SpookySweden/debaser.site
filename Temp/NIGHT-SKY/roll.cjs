@@ -7,7 +7,7 @@ const { yaw, pitch } = g.visit; const F = L.of('starfieldplus/faraway.ts').farNo
 P.LAW.on = on; const out = [];
 const most = S.zoomMost(g, g.visit, p.gv());
 const at = (zoom) => { g.visit.zoom = g.visit.shown = zoom; g.visit.yaw = yaw; g.visit.pitch = pitch; p.skip(2); };
-const say = (what) => { out.push(P.shot(p, on, 10)); console.log(out.length, what, 'along', F.along.toFixed(2), 'by', F.by.toFixed(1)); };
+const say = (what) => { out.push(P.shot(p, on, 10)); console.log(out.length, what, 'along', F.along.toFixed(2)); };
 for (const rolls of [34, 27, 22, 17, 12, 5]) { at(Math.min(most, 1.25 ** rolls)); say(rolls + ' rolls out'); }
 const w = P.worldOf(g.systems[k]);
 P.stand(p, k, { planet: w, radii: 60 }); say('a world far off');
