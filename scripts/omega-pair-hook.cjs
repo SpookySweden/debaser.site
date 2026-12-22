@@ -8,7 +8,7 @@ const swap = (text, from, to) => {
 };
 const HOOK = `
 import { aheadOf as pairAhead, drawPair, heartsOf } from './pair-draw';
-import { makePair, type Pair } from './pair-make';
+import { hostOf, makePair, type Pair } from './pair-make';
 export const PAIRS = { on: true, dots: new Set<number>(), pair: null as Pair | null, work: null as Generator<number, Pair, void> | null, f: 0, a: -1, b: -1, short: false, gas: 0.8, age: 0.3, last: null as unknown, strong: false, slices: 0, build: 8 };
 /** (HOOK.md step 4) After the crowd: the pair's halos, the pair, its cores. */
 function drawMeeting(state: CyclicalState, pixels: Uint32Array, view: LiftView, heat: Float32Array | null, floor: number): void {
@@ -17,13 +17,26 @@ function drawMeeting(state: CyclicalState, pixels: Uint32Array, view: LiftView, 
   const traits = traitsOf(state.cycle);
   const c = newCrowd();
   const spots: { x: number; y: number }[] = [];
-  for (const i of [a, b]) for (let n = 0; n < placed.n; n += 1) if (placed.dot[n] === i) {
-    spots.push({ x: placed.x[n], y: placed.y[n] });
-    const ink = inkOf(state, i, heat);
-    crowdAdd(c, placed.x[n], placed.y[n], smudgeRadius(placed.zoom[n], traits[i]), litOf(ink, placed.light[n], floor), traits[i], 0, placed.zoom[n], i, placed.light[n]);
-    break;
+  // (Not from 'placed': that leaves out what is off the screen, and the visitor's rail often is while the visitor itself is here.)
+  for (const i of [a, b]) {
+    // (As placeDots does it; one nearer than the eye, or past where it fades, is held at LIFT.fade.)
+    const seen = zoomOf(view.height, liftsOf(state.cycle).lift[i]);
+    const zoom = seen > 0 ? Math.min(LIFT.fade, seen) : LIFT.fade;
+    const s = baseOf(w, h) * zoom * (view.k ?? 1);
+    const spot = { x: w / 2 + nearOn(state.rails.matterX[i] - view.x, W) * s, y: h / 2 + nearOn(state.rails.matterY[i] - view.y, H) * s };
+    let light = 1;
+    for (let n = 0; n < placed.n; n += 1) if (placed.dot[n] === i) light = placed.light[n];
+    spots.push(spot);
+    crowdAdd(c, spot.x, spot.y, smudgeRadius(zoom, traits[i]), litOf(inkOf(state, i, heat), light, floor), traits[i], 0, zoom, i, light);
   }
-  if (c.n !== 2 || c.zoom[0] < SMUDGE.shapeFrom) return;
+  if (Math.min(c.zoom[0], c.zoom[1]) < SMUDGE.shapeFrom / 2) return;
+  // The visitor comes to the host's own depth as it comes: its zoom goes to the host's by the first pass (and the pair is made at that).
+  const kindOf = (j: number) => ({ kind: KIND_IDS[c.trait[j] & 3], size: sizeOf(c.trait[j]) });
+  const heavy = hostOf(kindOf(0), kindOf(1));
+  const near = PAIRS.pair === null && PAIRS.work === null ? 1 : smooth(f / 0.25);
+  const own = c.zoom[1 - heavy];
+  const sizedAt = (zoom: number): void => { c.zoom[1 - heavy] = zoom; c.r[1 - heavy] = smudgeRadius(zoom, c.trait[1 - heavy]); };
+  sizedAt(own * Math.pow(c.zoom[heavy] / own, near));
   const stamps: Stamp[] = [];
   const inks: Uint32Array[] = [];
   const cells: number[] = [];
@@ -45,6 +58,7 @@ function drawMeeting(state: CyclicalState, pixels: Uint32Array, view: LiftView, 
     PAIRS.slices += 1;
     if (r.done === true) { PAIRS.pair = r.value; PAIRS.work = null; }
   }
+  if (near === 1 && f < 0.25) return drawMeeting(state, pixels, view, heat, floor); // (just asked for: now as it stands)
   const pair = PAIRS.pair;
   const both: [number, number] = [cells[0], cells[1]];
   const at = pair === null ? [spots[0], spots[1]] : heartsOf(pair, f, spots[0], spots[1], cells[pair.swapped ? 1 : 0]);
@@ -65,7 +79,7 @@ function hooked(file, text) {
   if (file !== 'cyclical/sim.ts') return text;
   let s = swap(text, 'function drawDeep(', `${HOOK}\nfunction drawDeep(`);
   // step 3: the two leave the crowd
-  s = swap(s, '    if (i === skip) {\n', '    if (PAIRS.on && PAIRS.dots.has(i) && zoom >= SMUDGE.shapeFrom) continue;\n    if (i === skip) {\n');
+  s = swap(s, '    if (i === skip) {\n', '    if (PAIRS.on && PAIRS.dots.has(i)) continue;\n    if (i === skip) {\n');
   s = swap(s, '  crowdDraw(crowd, pixels, w, h, { state, heat, floor });\n}', '  crowdDraw(crowd, pixels, w, h, { state, heat, floor });\n  if (PAIRS.on && PAIRS.dots.size > 0) drawMeeting(state, pixels, view, heat, floor);\n}');
   return `${s}\nexport { coreAt };\n`;
 }

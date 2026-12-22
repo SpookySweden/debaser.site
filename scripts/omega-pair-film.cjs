@@ -32,7 +32,7 @@ const [W, H] = [480, 270];
 const FPS = 30;
 const SECONDS = 40;
 const fresh = E.mix(K.inkOf(E, S, palette, 1, 1), palette.white, 0.3);
-const stage = (f, m, short) => (f < m.pass1 - 0.04 ? 'APPROACH' : f < m.pass1 + 0.04 ? 'FIRST PASS' : short ? 'ONE GALAXY' : f < m.pass2 - 0.03 ? 'TAILS' : f < m.fold ? 'SECOND PASS' : 'ONE GALAXY');
+const stage = (f, m, short) => (f < m.pass1 - 0.04 ? 'APPROACH' : f < m.pass1 + 0.04 ? 'FIRST PASS' : short ? 'FALLING TOGETHER' : f < m.pass2 - 0.03 ? 'TAILS' : f < m.fold ? 'SECOND PASS' : f < 0.79 ? 'FALLING TOGETHER' : 'ONE GALAXY');
 /** The film's clock: the approach quickly, the rest evenly, the tails' fall home quickly; `t` 0 to 1. */
 const momentOf = (t) => { const s = t * SECONDS; return s < 1 ? 0 : s < 5 ? 0.17 * M.ease((s - 1) / 8) * 2 : s < 35 ? 0.17 + ((s - 5) / 30) * 0.83 : 1 + 0.3 * Math.min(1, (s - 35) / 4); };
 const clock = (f, minutes) => { const s = Math.round(f * minutes * 60); return `MINUTE ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -43,7 +43,7 @@ const TRAIT = { dwarf: 0, spiral: 5, giant: 6 };
 
 /** One picture of a pair standing alone, with the map's own bright cores. */
 function picture(px, w, h, pair, f, ask, stamps, inks, mid, strong) {
-  const rails = [{ x: mid.x - ask.dx / 2, y: mid.y - ask.dy / 2 }, { x: mid.x + ask.dx / 2, y: mid.y + ask.dy / 2 }];
+  const rails = [{ x: mid.x - ask.dx * mid.s, y: mid.y - ask.dy * mid.s }, { x: mid.x + ask.dx * (1 - mid.s), y: mid.y + ask.dy * (1 - mid.s) }];
   const cells = [ask.a.cells, ask.b.cells];
   const at = D.heartsOf(pair, f, rails[0], rails[1], cells[pair.swapped ? 1 : 0]);
   const drawn = D.drawPair(px, w, h, pair, { f, at, cells, stamps, inks, young: [0.55, 0.75], fresh, floor: ground, strong });
@@ -83,7 +83,7 @@ async function near() {
   await film((t) => {
     const f = momentOf(t);
     const px = new Uint32Array(W * H);
-    picture(px, W, H, pair, f, ask, stamps, inks, { x: W / 2, y: H / 2 + 6 }, has('strong'));
+    picture(px, W, H, pair, f, ask, stamps, inks, { x: W / 2, y: H / 2 + 6, s: 0.15 }, has('strong'));
     K.text(px, W, H, f >= 1 ? 'ONE GALAXY' : stage(f, pair.swing.moments, false), 10, 10, WORDS, 3);
     K.text(px, W, H, clock(f, 8), 10, 30, E.mix(ground, WORDS, 0.6), 2);
     return px;
@@ -98,7 +98,7 @@ async function map() {
   const P = L('cyclical/places.ts');
   S.AUTO.on = false;
   const minute = 60_000;
-  const start = C.CYCLE_EPOCH + Number(opt('hour', 411)) * 60 * minute;
+  const start = C.CYCLE_EPOCH + Number(opt('hour', 412)) * 60 * minute;
   let now = start + 15 * minute;
   S.CYCLICAL_CLOCK.now = () => now;
   let tick = 0;
@@ -113,12 +113,15 @@ async function map() {
   const dotOf = new Map();
   for (let i = 0; i < m.n; i += 1) dotOf.set(P.patchIndexOf(m.qx[i], m.qy[i]), i);
   const size = (i) => S.smudgeRadius(20, S.traitsOf(state.cycle)[i]);
-  const list = kept.filter((q) => places.kind[q.i] === 1 && places.kind[q.j] === 1 && q.start < 0.45 && dotOf.has(q.i) && dotOf.has(q.j)).sort((p, q) => size(dotOf.get(q.i)) + size(dotOf.get(q.j)) - size(dotOf.get(p.i)) - size(dotOf.get(p.j)));
+  const asked = opt('patch', '11721');
+  const list = kept.filter((q) => asked === '' || String(q.i) === asked).filter((q) => places.kind[q.i] === 1 && places.kind[q.j] === 1 && q.start < 0.45 && dotOf.has(q.i) && dotOf.has(q.j)).sort((p, q) => size(dotOf.get(q.i)) + size(dotOf.get(q.j)) - size(dotOf.get(p.i)) - size(dotOf.get(p.j)));
   const meet = list[Number(opt('pick', 0))];
   const [a, b] = [dotOf.get(meet.i), dotOf.get(meet.j)];
-  console.log(`map: hour ${opt('hour', 411)}, ${kept.length} kept meetings, ${list.length} of two spirals before minute 27; this one: patches ${meet.i} and ${meet.j}, minute ${(meet.start * 60).toFixed(1)}`);
+  const kindOf = (i) => ({ kind: P.KIND_IDS[S.traitsOf(state.cycle)[i] & 3], size: S.sizeOf(S.traitsOf(state.cycle)[i]) });
+  const host = [a, b][M.hostOf(kindOf(a), kindOf(b))];
+  console.log(`map: hour ${opt('hour', 412)}, ${kept.length} kept meetings, ${list.length} of two spirals before minute 27; this one: patches ${meet.i} and ${meet.j}, minute ${(meet.start * 60).toFixed(1)}`);
   Object.assign(S.PAIRS, { a, b, f: 0, gas: 0.85, age: 0.25, short: meet.len < 0.1, strong: has('strong'), build: 1e9 });
-  const deep = Number(opt('zoom', 24));
+  const deep = Number(opt('zoom', 28));
   let said = 0;
   const px = new Uint32Array(W * H);
   await film((t) => {
@@ -129,11 +132,11 @@ async function map() {
     const z = Math.exp(Math.log(1) + (Math.log(deep) - Math.log(1)) * M.ease((s - 1) / 4));
     engine.step(state, values, env);
     const mid = { x: W / 2, y: H / 2 };
-    const cam = S.camForDot(state, a, Math.max(1, z), mid.x, mid.y, env);
+    const cam = S.camForDot(state, host, Math.max(1, z), mid.x, mid.y, env);
     state.root.cam = { ...cam };
     state.root.camTo = { ...cam };
     S.PAIRS.f = f;
-    S.PAIRS.dots = new Set([a, b]);
+    S.PAIRS.dots = z >= 20 ? new Set([a, b]) : new Set();
     engine.render(state, values, px, palette, env);
     const o = px.slice();
     const name = f >= 1 ? 'ONE GALAXY' : stage(f, { pass1: 0.25, pass2: 0.53125, fold: 0.5625 }, false);
@@ -171,7 +174,7 @@ async function sheet() {
     const inks = p.map((q) => K.twelve(E, S, palette, q, 0.8));
     five.forEach(([f], col) => {
       const px = new Uint32Array(w * h);
-      picture(px, w, h, pair, f, ask, stamps, inks, { x: w / 2, y: h / 2 + 5 }, has('strong'));
+      picture(px, w, h, pair, f, ask, stamps, inks, { x: w / 2, y: h / 2 + 5, s: 0.25 }, has('strong'));
       if (col === 0) K.text(px, w, h, name, 6, 6, WORDS, 2);
       for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) big[(top + row * h + y) * bw + side + col * w + x] = x === 0 || y === 0 ? palette.ash : px[y * w + x];
     });

@@ -30,11 +30,11 @@ export const MAKE = {
   /** The moment the last of the tails is home (the event ends at 1). */
   home: 1.3,
   /** Star-steps, and grain reads, to a slice. */
-  slice: { tide: 40_000, grains: 600 },
+  slice: { tide: 15_000, grains: 400 },
   /** The nearest the hearts come at the first pass, in mean radii: least and most, by seed. */
   gap: [1.25, 1.75] as readonly number[],
   /** How far apart they start (and swing back to), in disc widths: least and most. */
-  apart: [1.6, 4.5] as readonly number[],
+  apart: [1.8, 3] as readonly number[],
   /** How many leans of the pass's plane are dealt, the best of them taken. */
   leans: 4,
 };
@@ -130,10 +130,13 @@ export function axesOf(flat: number, tilt: number, side: number): [V3, V3, V3] {
 /** Which way a stamped galaxy turns, in its own oval: a spiral trails its arms; a round one has no one way, and answers a pass as a disc turning against it does (no thin tails). */
 const turnOf = (stamp: Stamp): 1 | -1 | 0 => (stamp.look === 'spiral' ? (stamp.sense > 0 ? -1 : 1) : 0);
 
+const mass = (b: Pick<Body, 'kind' | 'size'>): number => SURROUND.weights[b.kind] * b.size * b.size;
+/** Which of two is the host, the heavier: 0 or 1 (the first on a tie). */
+export const hostOf = (a: Pick<Body, 'kind' | 'size'>, b: Pick<Body, 'kind' | 'size'>): 0 | 1 => (mass(b) > mass(a) ? 1 : 0);
+
 /** Make a pair: a generator, so no slice is long. It yields the pieces of work done so far. */
 export function* makePair(ask: PairAsk): Generator<number, Pair, void> {
-  const mass = (b: Body): number => SURROUND.weights[b.kind] * b.size * b.size;
-  const swapped = mass(ask.b) > mass(ask.a);
+  const swapped = hostOf(ask.a, ask.b) === 1;
   const bodies: [Body, Body] = swapped ? [ask.b, ask.a] : [ask.a, ask.b];
   const long = Math.hypot(ask.dx, ask.dy) || 1;
   const way = swapped ? -1 / long : 1 / long;
@@ -254,7 +257,7 @@ function* leftOf(pair: Pair): Generator<number, Left, void> {
   const py: number[] = [];
   const pw: number[] = [];
   const p = new Float64Array(4);
-  let [xx, xy, yy, all] = [0, 0, 0, 0];
+  let [xx, xy, yy] = [0, 0, 0];
   for (const d of [0, 1] as const) {
     const s = pair.sides[d];
     const m = toScreen(s, s.body.flat, s.body.tilt);
@@ -273,7 +276,6 @@ function* leftOf(pair: Pair): Generator<number, Left, void> {
       xx += weight * x * x;
       xy += weight * x * y;
       yy += weight * y * y;
-      all += weight;
     }
   }
   const tilt = 0.5 * Math.atan2(2 * xy, xx - yy);
@@ -307,6 +309,7 @@ function* leftOf(pair: Pair): Generator<number, Left, void> {
     const r = Math.round(ringAt(i, j));
     if (r <= half) { rings[r] += counts[j * side + i]; cells[r] += 1; }
   }
+  const host = pair.sides[0].body;
   const dens = new Uint8Array(side * side);
   const shift = new Int8Array(side * side);
   // (Counts are for ovals of long half 1; a map cell is this much of one.)
@@ -319,10 +322,12 @@ function* leftOf(pair: Pair): Generator<number, Left, void> {
     const ring = (q: number): number => rings[q] / Math.max(1, cells[q]);
     const even = ring(lo) + (ring(lo + 1) - ring(lo)) * (r - lo);
     const thick = (0.35 * counts[at] + 0.65 * even) / area;
-    dens[at] = Math.round(255 * (1 - Math.exp(-thick)) * ease((1 - r / half) / 0.6));
+    // (Where it is thin each map cell has a luck of its own, or the dither would lay a square lattice there and the rim be a plate's.)
+    const thin = 1 - Math.exp(-thick);
+    const own = 1 + (1 - ease(thin / 0.5)) * (1.7 * luck(host.seed, 0x93, at) - 0.95);
+    dens[at] = Math.round(255 * clamp01(thin * own) * ease((1 - r / half) / 0.45));
     shift[at] = dens[at] === 0 ? 0 : r < 0.16 * half ? 2 : r < 0.55 * half ? 1 : 0;
   }
-  const host = pair.sides[0].body;
   return { grown, stamp: { look: 'elliptical', seed: hash(host.seed, pair.sides[1].body.seed), n: side, half, flat, tilt, arms: 0, bar: false, sense: 0, dens, shift } };
 }
 

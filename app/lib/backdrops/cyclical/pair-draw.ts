@@ -61,7 +61,6 @@ export type PairNow = {
 };
 export type Drawn = { grains: number; reads: number; lit: number };
 
-const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 const P6 = new Float64Array(6);
 
 /** From the host's heart to the visitor's, in the host's radius, on the screen (x, y) and into it. */
@@ -72,21 +71,19 @@ function apartAt(pair: Pair, f: number): [number, number, number] {
 }
 
 /**
- * Where the two hearts stand at moment `f` if the map's rails have them at `a` and `b` and the host's oval is `cells` long: on the
- * rails at 0, round one another by the pass's own path, one place from the meeting of the hearts on, and on the host's rail at the end.
+ * Where the two hearts stand at moment `f` if the map's rails have them at `a` and `b` and the host's oval is `cells` long: both on
+ * their rails at 0, however far apart; by the first pass on the pass's own path, round a middle that stands where the host's rail
+ * is; and at the host's rail, one place, from the meeting of the hearts on. (So the lighter does the travelling.)
  */
 export function heartsOf(pair: Pair, f: number, a: Place, b: Place, cells: number): [Place, Place] {
   const [h, v] = pair.swapped ? [b, a] : [a, b];
   const way = apartAt(pair, f);
   const first = apartAt(pair, 0);
   const still = 1 - ease(f / pair.swing.moments.pass1);
-  const gx = v.x - h.x;
-  const gy = v.y - h.y;
-  const sx = way[0] * cells + (gx - first[0] * cells) * still;
-  const sy = way[1] * cells + (gy - first[1] * cells) * still;
   const share = 1 - pair.heavy;
-  const home = share * (1 - ease((f - 1) / (MAKE.home - 1)));
-  const host = { x: h.x + gx * home - sx * share, y: h.y + gy * home - sy * share };
+  const sx = way[0] * cells + (v.x - h.x - first[0] * cells) * still;
+  const sy = way[1] * cells + (v.y - h.y - first[1] * cells) * still;
+  const host = { x: h.x + (first[0] * still - way[0]) * cells * share, y: h.y + (first[1] * still - way[1]) * cells * share };
   const other = { x: host.x + sx, y: host.y + sy };
   return pair.swapped ? [other, host] : [host, other];
 }
