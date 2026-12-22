@@ -6,6 +6,8 @@
  *   3. no picture is given an hour past the end; 4. motion off: one still, then the next;
  *   5. a saved scene opens in its galaxy while it is there and over its hole once it is gone, and the web is kept up with inside one of an old cycle;
  *   6. HOME come in at by another of its dots goes by its own dot's life; 7. after it a roll out is a roll and no more.
+ *   8. (coordinator, 2026-12-22) at the cycle's end you look at everything: a stay nobody touches, from minute 48 to minute 3 of the next, is on the whole web by the shrink
+ *      and through the opening; a view that was touched stays; from POINT B no picture of the galaxy is drawn by anything; the light comes back with no flash.
  *   node Temp/check-omega-way-out.cjs [--plants]
  */
 const assert = require('node:assert/strict');
@@ -15,19 +17,24 @@ const { load } = require('./red-glow/kit.cjs');
 const DIVE = 'cyclical/dive.ts';
 const PLANTS = {
   'the web not stepped after the turn': [DIVE, '  if (whole) cyclicalEngine.step(cosmos, values, {', '  if (whole && cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset).n === cosmos.n) cyclicalEngine.step(cosmos, values, {'],
-  'the camera left where it was': [DIVE, '    overHole(cosmos, life);\n    state.dark', '    state.dark'],
+  'the camera left where it was': [DIVE, '    overHole(state, life, gone);\n', ''],
+  'over the hole at minute 52 too': [DIVE, "const h = why !== 'hole' || life === null ? -1 :", "const h = why === 'turned' || life === null ? -1 :"],
+  'a stand left from POINT B': [DIVE, '    state.stand = null;\n    state.dark', "    state.stand = gone === 'end' && galaxy !== null && state.phase ? { galaxy, dot: state.dot, seed: state.seed, place: state.phase.place, age: state.phase.age, own: values, laid: values, steps: 9, ready: 10 } : null;\n    state.dark"],
+  'the view never drawn out': [DIVE, '  drawOut(state);\n', ''],
+  'a touched view drawn out too': [DIVE, 'readSandboxAction(action) === null) state.parked = null;', 'readSandboxAction(action) === null) state.due = null;'],
+  'the light comes back in a flash': ['cyclical/way-out.ts', 'const part = dark * dark * (3 - 2 * dark);', 'const part = 1 - 3 * (1 - dark);'],
   'Infinity handed on': [DIVE, 'n > cosmos.n ? 1 : 0;', 'n > cosmos.n ? Infinity : 0;'],
-  'nobody put out': [DIVE, "(out || pastFarEnd(state, values))", '(pastFarEnd(state, values))'],
+  'nobody put out': [DIVE, "(out !== null || pastFarEnd(state, values))", '(pastFarEnd(state, values))'],
   'out at a stroke, no dark': ['cyclical/way-out.ts', 'fade: 120,', 'fade: 1,'],
   'no dark held': ['cyclical/way-out.ts', 'hold: 120,', 'hold: 0,'],
-  'the old galaxy fades out in the new cycle': [DIVE, 'state.dark = gone && (f >= STILL_FROM || n !== (state.phase?.life?.n ?? n)) ? 1 :', 'state.dark ='],
-  'its suns go out at a stroke as it is taken': [DIVE, '  if (goneNow(state, values)) return;\n', ''],
-  'a saved scene opens in a galaxy that is gone': [DIVE, 'if ((dot >= 0 || saved.place !== null) && goneAt(', 'if (false && goneAt('],
+  'the old galaxy fades out in the new cycle': [DIVE, "state.dark = why === 'end' || why === 'turned' ? 1 :", 'state.dark ='],
+  'its suns go out at a stroke as it is taken': [DIVE, '  if (goneNow(state, values) !== null) return;\n', ''],
+  'a saved scene opens in a galaxy that is gone': [DIVE, 'const gone = dot >= 0 || saved.place !== null ? whyGone(', 'const gone = false ? whyGone('],
   'the hole says nothing': ['cyclical/way-out.ts', "return kind === undefined ? ''", "return true ? ''"],
-  'motion off nobody is put out': [DIVE, "if (env.still === true && state.rung === 'galaxy' && goneNow(", "if (false && goneNow("],
+  'motion off nobody is put out': [DIVE, "if (env.still === true && state.rung === 'galaxy' && goneNow(state, values) !== null) {", "if (false) {"],
   'a door into HOME once it is gone': [DIVE, '  if (goneAt(lifeOf(cosmos, dot), { n: cosmos.n, f: cosmos.rails.f })) return;\n', ''],
   'a knob moved lays the end over the picture': [DIVE, 'if (!state.dark && (phase.own', 'if ((phase.own'],
-  'the new web seen off to one side': [DIVE, 'h < 0 ? { ...HOME_CAM } :', 'h < 0 ? { ...root.camTo } :'],
+  'the new web seen off to one side': [DIVE, 'root.camTo = h < 0 ? { ...HOME_CAM } :', 'root.camTo = h < 0 ? { ...root.camTo, z: 1 } :'],
 };
 const names = Object.keys(PLANTS);
 const planted = process.env.WAY_OUT_PLANT;
@@ -186,8 +193,66 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
   }
   ok(seen === 0, `${who}: no picture of a galaxy that is gone (${seen})`);
   ok(state.rung === 'cosmos' && draw(state) > 0, `${who}: out on the web`);
-  if (n === N) ok(overHole(state, idOf(dot)), `${who}: over its hole`);
-  else ok(state.cosmos.root.cam.z === 1 && state.cosmos.root.cam.x === S.HOME_CAM.x && !state.cosmos.root.roamed, `${who}: with the whole of the new web in view`);
+  ok(state.cosmos.root.cam.z === 1 && state.cosmos.root.cam.x === S.HOME_CAM.x && !state.cosmos.root.roamed, `${who}: with the whole web in view`);
+}
+/* 8. The end is seen whole. */
+{
+  const whole = (state) => { const c = state.cosmos.root.cam; return c.z === 1 && c.x === S.HOME_CAM.x && c.y === S.HOME_CAM.y && state.cosmos.root.roamed === false; };
+  const engine = at('starfieldplus/sim').starfieldplusEngine;
+  const real = engine.render;
+  let drawn = 0;
+  engine.render = (...a) => { drawn += 1; return real(...a); };
+  let late = -1;
+  for (let i = 0; i < cycle.matter.n && late < 0; i += 1) if (places.home[i] === 0 && places.kind[i] === 1 && cycle.ignite[i] < 0.5 && cycle.swallow[i] > 0.82 && cycle.swallow[i] < 0.835) late = i;
+  for (const touched of [false, true]) {
+    const state = inside(late, 0.8);
+    drawn = 0;
+    let [after, worst, last, hands] = [0, 0, null, false];
+    const zooms = {};
+    const share = () => (now - moment(N, 0)) / LENGTH;
+    while (share() < 1.05) {
+      const was = share();
+      // (Two steps' time a step once out: the dark is counted in steps, the rest is not.)
+      if (state.rung === 'cosmos' && !state.dark) now += 1000 / 30;
+      step(state);
+      if (touched && !hands && state.rung === 'cosmos' && !state.dark) { E.action(state, 'wheel-out', values, env); hands = true; }
+      const f = share();
+      const before = drawn;
+      if (Math.floor(f * 400) !== Math.floor(was * 400)) {
+        draw(state);
+        if (f >= 0.85 && drawn > before) after += 1;
+        const said = E.meters(state, values, env);
+        ok(!said.some((m) => m.id === 'galaxy-stage') || (f < 0.85 && state.rung === 'galaxy'), 'the corner has one cycle in it');
+      }
+      if (f >= 0.85 && state.stand) after += 1;
+      for (const m of [0.849, 0.93, 0.99, 1.002]) if (was < m && f >= m) zooms[m] = { ...state.cosmos.root.cam, whole: whole(state) };
+      // (Drawn out by small steps.)
+      const c = state.cosmos.root.cam;
+      if (last !== null && last.z > 1 && state.rung === 'cosmos' && c.z !== last.z && !hands) worst = Math.max(worst, last.z / c.z);
+      last = state.rung === 'cosmos' ? { ...c } : null;
+    }
+    ok(after === 0, `from POINT B on nothing draws a picture of the galaxy (${after})`);
+    if (touched) ok(!zooms[0.93].whole && Math.abs(zooms[0.93].z - zooms[0.849].z) < 1e-6, `a view you have touched is left where it is (${zooms[0.93].z.toFixed(2)})`);
+    else {
+      ok(zooms[0.849].z === 6, 'over its hole until POINT B');
+      ok([0.93, 0.99, 1.002].every((m) => zooms[m].whole), `then the whole web by the shrink, through the end and the opening (${[0.93, 0.99, 1.002].map((m) => zooms[m].z.toFixed(2)).join(', ')})`);
+      ok(worst > 1 && worst < 1.02, `drawn out gently (${worst.toFixed(4)} times a step at most)`);
+    }
+  }
+  // Upon it at minute 51.6: everything at once, and the light back with no flash.
+  const state = inside(late, 0.8);
+  now = moment(N, 0.86);
+  drawn = 0;
+  // (Light over the page's own: an empty cell shows the page.)
+  const of = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
+  const over = () => px.reduce((n, c) => n + (c === 0 ? 0 : Math.max(0, of(c) - of(ground)) / 765), 0);
+  const lights = [];
+  for (let k = 0; k < 330; k += 1) { step(state); draw(state); lights.push(over()); ok(!state.stand, 'nor is it kept to be drawn'); }
+  engine.render = real;
+  ok(whole(state) && drawn === 0, `at minute 51.6 it is everything you look at (${state.cosmos.root.cam.z}, ${drawn})`);
+  const end = lights.at(-1);
+  const rises = lights.map((l, k) => (k === 0 ? 0 : l - lights[k - 1]));
+  ok(end > 0 && Math.max(...lights) < end * 1.1 && Math.max(...rises) < end * 0.08, `and its light comes back with no flash (${end.toFixed(1)}, at most ${Math.max(...lights).toFixed(1)}, ${Math.max(...rises).toFixed(2)} in one picture)`);
 }
 /* 4. Motion off. */
 {

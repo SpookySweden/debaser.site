@@ -1,7 +1,8 @@
 import { pixel, mix } from '../engine';
-import { STILL_FROM } from './cycle';
+import { ease, RESCALE_FROM, STILL_FROM } from './cycle';
 import { SWALLOW_AT, type FateBuf } from './fate';
-import type { Cycle } from './rails';
+import { H, W, type Cycle } from './rails';
+import type { Cam } from './sim';
 
 /**
  * OUT BEFORE THE END (Luke, 2026-12-22, his pick: inside a galaxy as a hole takes it, in, a few seconds of dark, then out above
@@ -9,6 +10,9 @@ import type { Cycle } from './rails';
  * galaxy is taken by then), or when its cycle has turned over (a tab left alone, time jumped in SANDBOX), the picture goes to the
  * page's dark, you are put on the web over the hole that has it, and the light comes back (`dive.ts` runs it). With motion off
  * there is no dark: one still, then the next.
+ * Taken by its hole you look at the hole; at the end of the cycle you look at everything, so the shrink, the fall and the next
+ * opening are seen whole: put out by the hour or the turn you see the whole web, and a view over a hole that nobody has touched
+ * since draws out to it between POINT B and the shrink (`drawnOut`).
  */
 export const WAY_OUT = {
   /** Steps (60 a second) the picture takes to go dark, stays dark, and takes to come back. */
@@ -24,6 +28,26 @@ export type Life = { fate: FateBuf; n: number; hole: number; kind: string };
 
 /** Whether that galaxy is gone at this moment (`cycleAt`'s). One put back from another cycle's save has no life: gone with all the rest from POINT B. */
 export const goneAt = (life: Life | null, now: { n: number; f: number }): boolean => now.f >= STILL_FROM || (life !== null && (now.n !== life.n || now.f >= life.fate[SWALLOW_AT]));
+
+/** Why you are put out: its hole has it, the cycle's end has come, or its cycle is over. */
+export type Why = 'hole' | 'end' | 'turned';
+export function whyGone(life: Life | null, now: { n: number; f: number }): Why | null {
+  if (!goneAt(life, now)) return null;
+  if (life !== null && now.n !== life.n) return 'turned';
+  return now.f >= STILL_FROM ? 'end' : 'hole';
+}
+
+/** The camera at `f` of a view left over a hole at `from`: there until POINT B, then out to `to`, the whole web, by the shrink (`gone`: the cycle is over). */
+export function drawnOut(from: Cam, to: Cam, f: number, gone: boolean): Cam {
+  const u = gone ? 1 : ease((f - STILL_FROM) / (RESCALE_FROM - STILL_FROM));
+  if (u >= 1) return { ...to };
+  const z = from.z * (to.z / from.z) ** u;
+  // (Its place moves with its zoom, so the view opens evenly on every side.)
+  const k = (to.z * (z - from.z)) / (z * (to.z - from.z));
+  const near = (d: number, size: number): number => d - size * Math.round(d / size);
+  const fold = (x: number, size: number): number => ((x % size) + size) % size;
+  return { x: fold(from.x + near(to.x - from.x, W) * k, W), y: fold(from.y + near(to.y - from.y, H) * k, H), z, lift: 0 };
+}
 
 /** The dark a step on: 0 none, 1 all of it, over 1 the hold still to run. */
 export function darken(dark: number, gone: boolean): number {

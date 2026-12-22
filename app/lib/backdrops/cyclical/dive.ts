@@ -50,7 +50,7 @@ import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart 
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
 import { heightOf, liftsOf, refocus } from './lift';
-import { darken, dim, goneAt, HELD, holdsNow, WAY_OUT, type Life } from './way-out';
+import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
 import { HOME_CAM, swallowWords, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
@@ -193,6 +193,8 @@ export type OmegaState = {
   drift?: { alone: number; self: number; px: number; py: number };
   /** OUT BEFORE THE END (`way-out.ts`): how dark the picture is as your galaxy goes, and as you come out above the web. */
   dark?: number;
+  /** Put over the hole that took your galaxy, in this cycle, and the view not touched since: where its camera was put. */
+  parked?: { n: number; cam: CyclicalState['root']['cam'] } | null;
 };
 
 type Held = { on: Free; hold: SavedHold };
@@ -368,27 +370,40 @@ function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
 const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()), n: cosmos.n, hole: cosmos.cycle.holes[cosmos.cycle.owner[lifeDotOf(cosmos, dot)]].id, kind: swallowWords(cosmos, dot).kind });
 
 /** OUT BEFORE THE END (`way-out.ts`): whether the galaxy you are in is gone from the map now. (Not one put in by hand, by a check.) */
-const goneNow = (state: OmegaState, values: Values): boolean => state.phase != null && goneAt(state.phase.life, cycleAt(momentOf(state.cosmos), minutesOf(values), state.cosmos.offset));
+const goneNow = (state: OmegaState, values: Values): Why | null => (state.phase == null ? null : whyGone(state.phase.life, cycleAt(momentOf(state.cosmos), minutesOf(values), state.cosmos.offset)));
 
-/** The web's camera over the hole that has that galaxy; the whole web as it opens, once the cycle has turned. */
-function overHole(cosmos: CyclicalState, life: Life | null): void {
+/** The web's camera over the hole that has that galaxy; over the whole web at the cycle's end and once it has turned. */
+function overHole(state: OmegaState, life: Life | null, why: Why): void {
+  const { cosmos } = state;
   const { root, cycle, rails } = cosmos;
-  const h = life?.n !== cosmos.n ? -1 : cycle.holes.findIndex((hole) => hole.id === life.hole);
+  const h = why !== 'hole' || life === null ? -1 : cycle.holes.findIndex((hole) => hole.id === life.hole);
   root.camTo = h < 0 ? { ...HOME_CAM } : { x: rails.holeX[h], y: rails.holeY[h], z: WAY_OUT.zoom, lift: 0 };
   root.cam = { ...root.camTo };
   root.aim = null;
   root.roamed = h >= 0;
+  state.parked = h < 0 ? null : { n: cosmos.n, cam: { ...root.cam } };
   if (life !== null) holdsNow(cycle, life);
 }
 
-/** A step of the way out: darker while your galaxy is gone and you are in it, lighter once you are not. True: all dark, or no motion to darken with: out. */
-function wayOut(state: OmegaState, values: Values, env: EngineEnv): boolean {
-  const gone = state.rung === 'galaxy' && goneNow(state, values);
-  if (!gone && !state.dark) return false;
+/** A step of the way out: darker while your galaxy is gone and you are in it, lighter once you are not. Why you are out: all dark, or no motion to darken with. */
+function wayOut(state: OmegaState, values: Values, env: EngineEnv): Why | null {
+  const why = state.rung === 'galaxy' ? goneNow(state, values) : null;
+  if (why === null && !state.dark) return null;
   // (Its cycle over, or nothing left on the map: no picture of it any more.)
-  const { n, f } = cycleAt(momentOf(state.cosmos), minutesOf(values), state.cosmos.offset);
-  state.dark = gone && (f >= STILL_FROM || n !== (state.phase?.life?.n ?? n)) ? 1 : darken(state.dark ?? 0, gone);
-  return gone && (env.still === true || state.dark >= 1);
+  state.dark = why === 'end' || why === 'turned' ? 1 : darken(state.dark ?? 0, why !== null);
+  return env.still === true || state.dark >= 1 ? why : null;
+}
+
+/** A view left over a hole, and not touched since, drawn out to the whole web before the shrink. */
+function drawOut(state: OmegaState): void {
+  const parked = state.parked ?? null;
+  const { root, n, rails } = state.cosmos;
+  if (parked === null || state.rung !== 'cosmos' || (n === parked.n && rails.f < STILL_FROM)) return;
+  root.camTo = drawnOut(parked.cam, HOME_CAM, rails.f, n !== parked.n);
+  root.cam = { ...root.camTo };
+  if (root.cam.z > 1) return;
+  state.parked = null;
+  root.roamed = false;
 }
 
 /**
@@ -568,7 +583,7 @@ function rephase(state: OmegaState, values: Values, env: EngineEnv, whole: boole
   const f = shareNow(cosmos, values);
   stageIntoBuf(phase.place, life.fate, f);
   // (Gone: the picture you had goes dark as it was, `wayOut`.)
-  if (goneNow(state, values)) return;
+  if (goneNow(state, values) !== null) return;
   HEART_OF.set(phase.place, heartAt(cosmos, state.dot, f));
   const time = paceTime(cosmos.root.sandbox.clock);
   const { laid, age } = layFor(phase.place, state.seed, paced(values, time));
@@ -924,11 +939,13 @@ export function climb(state: OmegaState, values: Values, env: EngineEnv): void {
   root.camTo = { ...root.camTo, z: Math.min(ZOOM.most, root.camTo.z) };
   root.cam = { ...root.camTo };
   const life = state.phase?.life ?? null;
-  const gone = galaxy !== null && goneNow(state, values);
+  const gone = galaxy === null ? null : goneNow(state, values);
   // (HOME come in at by another of its dots, taken since: out at its own.)
-  if (life !== null && !gone && !dotHeld(state)) state.dot = lifeDotOf(cosmos, state.dot);
-  if (gone) {
-    overHole(cosmos, life);
+  if (life !== null && gone === null && !dotHeld(state)) state.dot = lifeDotOf(cosmos, state.dot);
+  if (gone !== null) {
+    overHole(state, life, gone);
+    // (From POINT B on no picture of it is drawn, on the web either.)
+    state.stand = null;
     state.dark = env.still === true ? 0 : (state.dark ?? 0) >= 1 ? HELD : state.dark;
   } else if (galaxy !== null) {
     const gv = galaxyValues(state, values);
@@ -1125,8 +1142,9 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       foreseeOmega(state, galaxy, gv, crowd);
     }
   }
+  drawOut(state);
   const out = wayOut(state, values, env);
-  if (state.rung === 'galaxy' && (out || pastFarEnd(state, values))) climb(state, values, env);
+  if (state.rung === 'galaxy' && (out !== null || pastFarEnd(state, values))) climb(state, values, env);
   else if (state.rung === 'in') {
     state.fade += 1;
     const stand = state.stand ?? null;
@@ -1319,6 +1337,7 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   state.rung = 'cosmos';
   state.fade = 0;
   state.dark = 0;
+  state.parked = null;
   const seed = part.galaxy;
   const saved = sky.galaxy;
   if (typeof seed !== 'number' || !Number.isSafeInteger(seed) || seed < 0 || saved === null) return;
@@ -1327,7 +1346,8 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   if (dot >= 0) rememberGalaxy(seed, specOfDot(cosmos.cycle, matter, dot, seed));
   const life = dot >= 0 ? lifeOf(cosmos, dot) : null;
   // (OUT BEFORE THE END: one that has gone opens on the web, over its hole; from POINT B there is no galaxy to be in.)
-  if ((dot >= 0 || saved.place !== null) && goneAt(life, { n: cosmos.n, f: cosmos.rails.f })) return life === null ? undefined : overHole(cosmos, life);
+  const gone = dot >= 0 || saved.place !== null ? whyGone(life, { n: cosmos.n, f: cosmos.rails.f }) : null;
+  if (gone !== null) return overHole(state, life, gone);
   const place = dot >= 0 ? dotPlace(cosmos, dot, values) : saved.place;
   const { laid, age } = place === null ? { laid: values, age: undefined } : layFor(place, seed, values);
   const galaxy = galaxyOf(seed, env, age);
@@ -1378,6 +1398,7 @@ function letHeldGo(state: OmegaState): void {
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
   // HOME's drift: a key or the wheel is a touch (the home and SANDBOX's clock, told by the page on a timer, are not).
   if (state.drift !== undefined && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.drift.alone = 0;
+  if (action !== SCENE_SAVE && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.parked = null;
   // Push 7: a scene asked for, or put back.
   if (action === SCENE_SAVE) {
     state.sceneDue = true;
@@ -1389,7 +1410,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     return;
   }
   // (Motion off no step puts you out of a galaxy that is gone: the next key does, `way-out.ts`.)
-  if (env.still === true && state.rung === 'galaxy' && goneNow(state, values)) {
+  if (env.still === true && state.rung === 'galaxy' && goneNow(state, values) !== null) {
     climb(state, values, env);
     return;
   }
@@ -2204,6 +2225,7 @@ export const omegaEngine: Engine<OmegaState> = {
   action: actOmega,
   press: (state, x, y, values, env, move) => {
     state.due = null;
+    state.parked = null;
     if (state.rung === 'cosmos') cyclicalEngine.press?.(state.cosmos, x, y, values, env, move);
     else if (state.rung === 'galaxy' && state.galaxy !== null) {
       // FATED (F4): a press on a sinking moon or world holds it, and goes no further.
