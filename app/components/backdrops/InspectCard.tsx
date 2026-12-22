@@ -229,7 +229,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                 setTab(one.group);
                 setBox(null);
               }}
-              {...explain(`SHOWS ${one.label}`, one.what)}
+              {...explain(`SHOWS THE ${one.label} PAGE`, one.what)}
             >
               [ {one.label}
               {card.rows.some((row) => row.group === one.group && row.changed) ? ' •' : ''} ]
@@ -280,7 +280,7 @@ export default function InspectCard({ card, onEdit, onReset, onFollow, onClose, 
                       className="inspect-box bg-paper text-accent-ink outline-2 outline-offset-1 outline-focus-ring outline-dotted"
                     />
                   ) : row.kind === 'range' || row.kind === 'count' ? (
-                    <button type="button" className="key inspect-value cursor-text text-accent-ink" data-inspect-number="" onClick={() => type(row)} {...explain(`TYPES ${row.label}`, 'A NUMBER, A SUM (*2, /3, +1) OR A UNIT (300 EARTHS)')}>
+                    <button type="button" className="key inspect-value cursor-text text-accent-ink" data-inspect-number="" onClick={() => type(row)} {...explain(`TYPES A NUMBER INTO ${row.label}`, 'A NUMBER, A SUM (*2, /3, +1) OR A UNIT (300 EARTHS)')}>
                       {text}
                     </button>
                   ) : (
