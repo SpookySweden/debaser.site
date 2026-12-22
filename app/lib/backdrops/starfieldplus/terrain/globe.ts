@@ -1468,8 +1468,29 @@ function joins(s00: number, GW: number): boolean {
   const face = sTile[s00]?.face;
   return face === sTile[s00 + 1]?.face && face === sTile[s00 + GW]?.face && face === sTile[s00 + GW + 1]?.face;
 }
-/** False where there are none to lay: the block lies over an edge between two of the cube's faces, whose maps do not join. */
-function clumpsOf(s00: number, GW: number, SN: number): boolean {
+/** The most of the grain in the so many points right and down of each (and one over, for what lies between points). */
+const mostOf = (reach: number): Float32Array => {
+  const n = GRAIN_W - 1;
+  const across = new Float32Array(GRAIN_W * GRAIN_W);
+  const out = new Float32Array(GRAIN_W * GRAIN_W);
+  for (let y = 0; y < GRAIN_W; y += 1) for (let x = 0; x < GRAIN_W; x += 1) {
+    let most = -1;
+    for (let k = 0; k <= reach + 1; k += 1) most = Math.max(most, grainMap[y * GRAIN_W + ((x + k) & n)]);
+    across[y * GRAIN_W + x] = most;
+  }
+  for (let y = 0; y < GRAIN_W; y += 1) for (let x = 0; x < GRAIN_W; x += 1) {
+    let most = -1;
+    for (let k = 0; k <= reach + 1; k += 1) most = Math.max(most, across[((y + k) & n) * GRAIN_W + x]);
+    out[y * GRAIN_W + x] = most;
+  }
+  return out;
+};
+/** A block reaches over a handful of points at one scale and twice as many at the next. */
+const REACH = 8;
+const MOST = mostOf(REACH);
+const MOST_TWO = mostOf(REACH * 2);
+/** False where there are none to lay (`mark`: the lowest its kinds of ground have): nothing in it is over the mark, or the block lies over an edge between two of the cube's faces, whose maps do not join. */
+function clumpsOf(s00: number, GW: number, SN: number, mark: number): boolean {
   if (!joins(s00, GW)) return false;
   const a = sA[s00];
   const b = sB[s00];
@@ -1489,6 +1510,15 @@ function clumpsOf(s00: number, GW: number, SN: number): boolean {
   CL.uy *= g;
   CL.vx *= g;
   CL.vy *= g;
+  // (Speed: most blocks of ground with few clumps have none, and the most of the grain round about says so.)
+  const n = SN - 1;
+  const left = CL.u + (Math.min(0, CL.ux) + Math.min(0, CL.uy)) * n;
+  const top = CL.v + (Math.min(0, CL.vx) + Math.min(0, CL.vy)) * n;
+  if ((Math.abs(CL.ux) + Math.abs(CL.uy)) * n <= REACH && (Math.abs(CL.vx) + Math.abs(CL.vy)) * n <= REACH) {
+    const most = MOST[((top & 63) << 6) | (left & 63)];
+    const two = MOST_TWO[(((top * 2) & 63) << 6) | ((left * 2) & 63)];
+    if (most * (1 - CL.rise) + two * CL.rise + 0.005 < mark) return false;
+  }
   clumpBlock(SN);
   return true;
 }
@@ -3054,7 +3084,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const oneKind = k00 === k10 && k00 === k01 && k00 === k11;
     const edges = read && !(b00 === b10 && b00 === b01 && b00 === b11);
     if (edges) kindsOf(s00, GW, SN, cliffHere);
-    const clumped = read && Math.max(mu00, mu10, mu01, mu11) > NIGHT_TO && (MARKS[b00] < 1 || MARKS[b10] < 1 || MARKS[b01] < 1 || MARKS[b11] < 1) && clumpsOf(s00, GW, SN);
+    const clumped = read && Math.max(mu00, mu10, mu01, mu11) > NIGHT_TO && (MARKS[b00] < 1 || MARKS[b10] < 1 || MARKS[b01] < 1 || MARKS[b11] < 1) && clumpsOf(s00, GW, SN, edges ? -1 : MARKS[b00]);
     const perSN = 1 / SN;
     // (By a high sun never darker than the shaded tone, as at the samples: all the ways a block is drawn.)
     const least = Math.min(mu00, mu10, mu01, mu11) > LEVEL_SUN ? 1 : -9;
@@ -3373,7 +3403,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   let kB1 = 0;
   const crispNumbers = { read, eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4: DITH, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff };
   loosen('crisp', crispNumbers);
-  const crispBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
+  const crispBlock = (xs: number, xe: number, ys: number, ye: number, s00: number, over: number): void => {
     const { read, eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff } = crispNumbers;
     const s10 = s00 + 1;
     const s01 = s00 + GW;
@@ -3386,6 +3416,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     let ink1 = 0;
     let out1 = 0;
     const cliffRow = cliff * TONES;
+    const cliffRocky = ROCKY_ROW[cliffRow] === 1;
     // (TERRAIN READABLE: by day never darker than the shaded tone, as at the samples.)
     const floor = read && sMu[s00] > LEVEL_SUN && sMu[s10] > LEVEL_SUN && sMu[s01] > LEVEL_SUN && sMu[s11] > LEVEL_SUN ? 1 : 0;
     const dith = eight ? 0 : (1 - crisp) * 0.9;
@@ -3479,6 +3510,67 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       sl01 = 0.5 * (a01 * (1 - rise) + b01 * rise);
       sl11 = 0.5 * (a11 * (1 - rise) + b11 * rise);
     }
+    if (read) {
+      // (TERRAIN READABLE, speed: what the loop below gives with no dither and one grain, and what a whole block shares asked once: no cell of it steep, one kind, no stones on it.)
+      if (!joined) sl00 = sl10 = sl01 = sl11 = 0;
+      const lean = 1.3 * crisp;
+      const e00 = k00 - sl00 * lean;
+      const e10 = k10 - sl10 * lean;
+      const e01 = k01 - sl01 * lean;
+      const e11 = k11 - sl11 * lean;
+      // (Both run straight between the corners, so what they come to does too.)
+      const steepest = Math.max(e00, e10, e01, e11);
+      const faces = steepest > 0.45;
+      const stony = steepest > -0.3;
+      const shift = crisp * 0.45;
+      const small = 10 * crisp;
+      const o00 = sGu[s00] * g0 + GRAIN_LIFT;
+      const p00 = v00 * g0 + GRAIN_LIFT;
+      for (let y = ys; y <= ye; y += 1) {
+        const fv = (y - ys) * perSN;
+        let g = sl00 + (sl01 - sl00) * fv;
+        const dg = (sl10 + (sl11 - sl10) * fv - g) * perSN;
+        let t = t00 + (t01 - t00) * fv;
+        const dt = (t10 + (t11 - t10) * fv - t) * perSN;
+        let steep = e00 + (e01 - e00) * fv;
+        const ds = (e10 + (e11 - e10) * fv - steep) * perSN;
+        const inRow = (y - ys) << 3;
+        let i = y * width + xs;
+        for (let x = xs; x <= xe; x += 1, i += 1, t += dt, steep += ds, g += dg) {
+          if (over !== 0 && ((over >> (((y - ys) << 2) | (x - xs))) & 1) === 1) continue;
+          let c: number;
+          if (faces && steep > 0.45) {
+            const tv = (t < 0.6 ? 0.6 : t) + g * 1.2 * (cliffRocky ? grit : grit * 0.5) + shift + ((t > 1.4 ? 1.4 : t) - t + g * 1.8) * crisp;
+            c = pal[cliffRow + (tv < floor ? floor : tv >= 2 ? 2 : tv | 0)];
+          } else {
+            const under = edges ? KINDS[inRow | (x - xs)] : u0;
+            const row = under * TONES;
+            const least = GLOW_OF[under] === 1 ? 2 : floor;
+            let tv = (t < 0.6 ? 0.6 : t) + g * 1.2 * (ROCKY_ROW[row] === 1 ? grit : grit * 0.5);
+            if (stony && steep > -0.3 && LOOSE_ROW[row] === 1 && row !== cliffRow) {
+              const fu = (x - xs) * perSN;
+              const gu = o00 + ((sGu[s10] - u00) * (1 - fv) * fu + (sGu[s01] - u00) * (1 - fu) * fv + (sGu[s11] - u00) * fu * fv) * g0;
+              const gv = p00 + ((sGv[s10] - v00) * (1 - fv) * fu + (sGv[s01] - v00) * (1 - fu) * fv + (sGv[s11] - v00) * fu * fv) * g0;
+              if (stoneMap[(((gv / 8) & 63) << 6) | (gu & 63)] < small * Math.min(1, (steep + 0.3) * 2)) tv -= 1.3;
+            }
+            if (g * 1.6 > MARKS[under]) tv -= 1;
+            c = pal[row + (tv < least ? least : tv >= 4 ? 4 : tv | 0)];
+          }
+          if (hazed) {
+            if (c === ink0) c = out0;
+            else if (c === ink1) c = out1;
+            else {
+              ink1 = ink0;
+              out1 = out0;
+              ink0 = c;
+              out0 = c = veil(c, sky, part);
+            }
+          }
+          pixels[i] = c;
+        }
+      }
+      return;
+    }
     for (let y = ys; y <= ye; y += 1) {
       const fv = (y - ys) * perSN;
       let sl = sl00 + (sl01 - sl00) * fv;
@@ -3496,16 +3588,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const i = y * width;
       for (let x = xs; x <= xe; x += 1, t += dt, st += ds, gu += dgu, gv += dgv, sl += dsl) {
         const at = ((gv & 63) << 6) | (gu & 63);
-        const at2 = read ? 0 : (((gv * 2) & 63) << 6) | ((gu * 2) & 63);
-        const ga = read ? 0 : grainMap[at];
-        let g1 = read ? 0 : ga * (1 - rise) + grainMap[at2] * rise;
+        const at2 = (((gv * 2) & 63) << 6) | ((gu * 2) & 63);
+        const ga = grainMap[at];
+        const g1 = ga * (1 - rise) + grainMap[at2] * rise;
         // (Round eight: two scales of grain folded together, coarser than today's.)
         let g = g1;
-        if (!joined) g = g1 = 0;
-        else if (read) {
-g = sl;
-          g1 = g;
-        } else if (eight) {
+        if (eight) {
           // Speed E2 (exact): grainAt(gu, gv) and grainAt(gu / 2, gv / 2) from one pair of floors: the first read is `ga`, and the half
           // scale's cell is the full scale's halved, its fraction ((fu0 - 2 * half) + fu) / 2, exact in doubles (see the hand-over).
           const fu0 = Math.floor(gu);
@@ -3538,28 +3626,25 @@ g = sl;
         const fu = (x - xs) * perSN + g * 0.25;
         let row: number;
         let most = 4;
-        let least = floor;
-        let mark = 9;
+        let least = 0;
         if (steep > 0.45) {
           row = cliffRow;
           most = 2;
         } else {
           const fw = fv + g * 0.25;
-          const under = read ? (edges ? KINDS[((y - ys) << 3) | (x - xs)] : u0) : sUnder[fu > 0.5 ? (fw > 0.5 ? s11 : s10) : fw > 0.5 ? s01 : s00];
+          const under = sUnder[fu > 0.5 ? (fw > 0.5 ? s11 : s10) : fw > 0.5 ? s01 : s00];
           row = under * TONES;
-          most = read ? 4 : 3;
-          mark = read ? MARKS[under] : 9;
+          most = 3;
           if (GLOW_OF[under] === 1) least = 2;
         }
         let tv: number;
         if (eight) {
           // (Full grit on rock, snow and ice, a quarter of it elsewhere; a face lifted off its flat shade.)
-          tv = (t < 0.6 ? 0.6 : t) + off + (g * 0.5 + g1 * 0.7) * (ROCKY_ROW[row] === 1 ? grit : grit * (read ? 0.5 : 0.25)) + (steep > 0.45 ? crisp * 0.45 + ((t > 1.4 ? 1.4 : t) - t + g * 1.8) * crisp : 0);
+          tv = (t < 0.6 ? 0.6 : t) + off + (g * 0.5 + g1 * 0.7) * (ROCKY_ROW[row] === 1 ? grit : grit * 0.25) + (steep > 0.45 ? crisp * 0.45 + ((t > 1.4 ? 1.4 : t) - t + g * 1.8) * crisp : 0);
           // Round eight's stones: a few dark ones on bare ground where it steepens.
           if (row !== cliffRow && LOOSE_ROW[row] === 1 && steep > -0.3) {
             if (stoneMap[(((gv / 8) & 63) << 6) | (gu & 63)] < 10 * Math.min(1, (steep + 0.3) * 2) * crisp) tv -= 1.3;
           }
-          if (g * 1.6 > mark) tv -= 1;
         } else tv = t + off + g * grit + (steep > 0.45 ? crisp * 0.45 : 0);
         // Loose stones, thickest under the faces.
         const loose = eight ? 0 : (steep > -0.7 ? (steep > 0.4 ? 18 : 3 + (steep + 0.7) * 18) : 3) * crisp;
@@ -3586,10 +3671,10 @@ g = sl;
       }
     }
   };
-  const blockNumbers = { read, hidden: read && weather !== null, cliffHere, eight, GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather: under, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4: DITH, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF: crispOf, CRISP_STEEP, sSteep };
+  const blockNumbers = { read, hidden: read && weather !== null, cliffHere, eight, GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather: under, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4: DITH, BAYER: BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF: crispOf, CRISP_STEEP, sSteep };
   loosen('block', blockNumbers);
   const blockRow = (bj: number): void => {
-    const { read, hidden, cliffHere, eight, GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep } = blockNumbers;
+    const { read, hidden, cliffHere, eight, GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, BAYER, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep } = blockNumbers;
     let cells = 0;
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
@@ -3655,6 +3740,18 @@ g = sl;
       cells += (xe - xs + 1) * (ye - ys + 1);
       // (TERRAIN READABLE: under whole cloud there is no ground to draw.)
       if (hidden && sCloud[s00] > SOLID && sCloud[s10] > SOLID && sCloud[s01] > SOLID && sCloud[s11] > SOLID) continue;
+      // (...and in part of it, the cells that `cloudRow` will surely paint over are left out where a cell is dear: a bit each.)
+      let over = 0;
+      if (hidden && SN <= 4 && (sCloud[s00] > 0 || sCloud[s10] > 0 || sCloud[s01] > 0 || sCloud[s11] > 0)) {
+        for (let y = ys; y <= ye; y += 1) {
+          const fv = (y - ys) * perSN;
+          let c = (sCloud[s00] + (sCloud[s01] - sCloud[s00]) * fv) * 4.5;
+          const dc = ((sCloud[s10] + (sCloud[s11] - sCloud[s10]) * fv) * 4.5 - c) * perSN;
+          const by = (y & 3) << 2;
+          let bit = 1 << ((y - ys) << 2);
+          for (let x = xs; x <= xe; x += 1, c += dc, bit <<= 1) if (c > BAYER[(x & 3) + by] + 1e-6) over |= bit;
+        }
+      }
       const m00 = sMu[s00];
       const m10 = sMu[s10];
       const m01 = sMu[s01];
@@ -3693,7 +3790,7 @@ g = sl;
       if (crisp > 0 && clear && day && sSteep[s00] > -8 && sSteep[s10] > -8 && sSteep[s01] > -8 && sSteep[s11] > -8) {
         const of = CRISP_OF[b00] | CRISP_OF[sBiome[s10]] | CRISP_OF[sBiome[s01]] | CRISP_OF[sBiome[s11]];
         if (of === 1 || (of === 0 && (sSteep[s00] > CRISP_STEEP || sSteep[s11] > CRISP_STEEP))) {
-          crispBlock(xs, xe, ys, ye, s00);
+          crispBlock(xs, xe, ys, ye, s00, over);
           continue;
         }
       }
@@ -3708,7 +3805,7 @@ g = sl;
         const t01 = sTv[s01];
         const t11 = sTv[s11];
         const one = k00 === k10 && k00 === k01 && k00 === k11;
-        const clumped = read && (MARKS[b00] < 1 || MARKS[sBiome[s10]] < 1 || MARKS[sBiome[s01]] < 1 || MARKS[sBiome[s11]] < 1) && clumpsOf(s00, GW, SN);
+        const clumped = read && (MARKS[b00] < 1 || MARKS[sBiome[s10]] < 1 || MARKS[sBiome[s01]] < 1 || MARKS[sBiome[s11]] < 1) && clumpsOf(s00, GW, SN, -1);
         if (read) kindsOf(s00, GW, SN, cliffHere);
         const least = m00 > LEVEL_SUN && m10 > LEVEL_SUN && m01 > LEVEL_SUN && m11 > LEVEL_SUN ? 1 : -9;
         let ink0 = 0;
@@ -3723,6 +3820,7 @@ g = sl;
           const by = (y & 3) << 2;
           const i = y * width;
           for (let x = xs; x <= xe; x += 1) {
+            if (over !== 0 && ((over >> (((y - ys) << 2) | (x - xs))) & 1) === 1) continue;
             const fu = (x - xs) * perSN;
             const bayer = BAYER4[(x & 3) + by];
             const pick = eight ? 0.5 + (bayer - 0.5) * 0.35 : bayer;
@@ -3776,7 +3874,7 @@ g = sl;
         const sky = hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
         // (Round eight: flat tones but on the sea and the greens.)
         const dithered = !read && (!eight || SEA_OF[b00] === 1 || VEG_OF[b00] === 1);
-        const over = read && MARKS[b00] < 1 && clumpsOf(s00, GW, SN) ? MARKS[b00] : 9;
+        const over = read && MARKS[b00] < 1 && clumpsOf(s00, GW, SN, MARKS[b00]) ? MARKS[b00] : 9;
         const least = over < 1 && m00 > LEVEL_SUN && m10 > LEVEL_SUN && m01 > LEVEL_SUN && m11 > LEVEL_SUN ? 1 : 0;
         const tLow = Math.min(t00, t10, t01, t11) + (dithered ? BAYER_LOW : 0.5) - 1e-6 - (over < 1 ? 1 : 0);
         const tHigh = Math.max(t00, t10, t01, t11) + (dithered ? BAYER_HIGH : 0.5) + 1e-6;
