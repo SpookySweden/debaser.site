@@ -37,7 +37,7 @@ const ok = (cond, what) => {
     { id: 'heart-suns', value: 6.6e8 },
     { id: 'heart-grown', value: 0.5 },
   ];
-  for (const f of [0.01, 0.2601, 0.5, 0.7, 0.9]) {
+  for (const f of [0.0501, 0.2601, 0.5, 0.7, 0.9]) {
     const lines = HA.homeLines(readings, f);
     const figures = ['4', '287', PL.heartWords(6.6e8), CO.ageWords(CO.yearsAt(f))].join(' | ');
     const made = lines.flatMap((line) => (line.text.match(/\d[\d,.]*/g) ?? []).filter((n) => !figures.includes(n)).map((n) => `${n} in "${line.text}"`));
@@ -45,6 +45,10 @@ const ok = (cond, what) => {
     ok(lines.some((line) => line.text === `NOW: ${CO.actAt(f).name} · ${CO.ageWords(CO.yearsAt(f))} IN`), `1: the moment's line is its act and age (f ${f})`);
     ok(lines.every((line) => typeof line.from === 'string' && line.from !== ''), `1: each line names its function (f ${f})`);
   }
+  // Where the corner has no measurement to give, nor has the panel.
+  ok(HA.momentWords(0.95) === `${CO.actAt(0.95).name} · AGE —`, `1: no age from THAT IS THIS (${HA.momentWords(0.95)})`);
+  ok(HA.momentWords(0.99) === `${CO.actAt(0.99).name} · NO SCALE` && HA.momentWords(0.01) === `${CO.actAt(0.01).name} · ${CO.ageAt(0.01)} IN`, `1: NO SCALE from ONE HORIZON to the turn, and the age again after it (${HA.momentWords(0.99)}; ${HA.momentWords(0.01)})`);
+  ok(HA.previewLine(0.99, 0.5) === 'PREVIEW · NO SCALE' && HA.previewLine(0.95, 0.5) === 'PREVIEW · AGE —', `1: the preview too (${HA.previewLine(0.99, 0.5)}; ${HA.previewLine(0.95, 0.5)})`);
   const first = HA.homeLines(readings, 0.5)[0].text;
   ok(first === 'HOME · A SPIRAL OF 4 ARMS · 287 SUNS CHARTED', `1: the shape line (${first})`);
   ok(HA.homeLines(readings, 0.5).some((line) => line.text === `ITS HEART: ${PL.heartWords(6.6e8)}, GROWING`), '1: the heart line, growing at half');
