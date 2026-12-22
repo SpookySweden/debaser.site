@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|dropped]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -21,6 +21,7 @@ const PLANTS = {
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
   behind: [LIVE, 'now.now - v.seenAt > FORGET ? 0 : 1', '1'],
   passed: [LIVE, 'const QUICKER = 5;', 'const QUICKER = 0;'],
+  dropped: [LIVE, '  if (!round.here && round.risen <= 0) forget(round);', '  if (round.members.length > 0 && round.members[0].off > 0.9) forget(round);'],
   slows: [LIVE, 'bands > 0 ? Array', 'false ? Array'],
   busy: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'hushed = msg.on;', ''],
   lost: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'if (looks.size + deals.size + (resting ? 0 : makes.size) === 0) end();\n    else rest();', 'end();'],
@@ -118,6 +119,21 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const p = on(); p.camera = { ...p.camera, y: 0 }; p.settle(); p.camera = { ...p.camera, z: 40 }; for (let k = 0; k < 10; k += 1) p.draw(); const bare = p.lit(), shares = [];
   for (let k = 0; k < 200; k += 1) { p.draw(); if (k % 10 === 0) p.serve(1); shares.push(p.lit()); } p.settle(); const whole = p.lit(), from = shares.findIndex((l) => l > bare + 0.02), to = shares.findIndex((l) => l > whole * 0.95);
   ok(p.Y.NEBULAE_SEEN.within === 1 && bare < whole * 0.5 && from >= 0 && to - from <= 24, `past the picture from outside, the sky round you is whole ${to - from} pictures after it begins to come (from ${(bare * 100).toFixed(0)}% of the cells to ${(whole * 100).toFixed(0)}%)`);
+}
+{ // A flight out of a cloud and away, and one in, the helper slow: from one picture to the next its light changes no more than the camera's own move makes it, every line of sight worked out afresh at both places.
+  const V = loader(ROOT), VO = V.of('starfieldplus/nebula/volume.ts'), MA = V.of('starfieldplus/nebula/makers.ts'), PL = V.of('../../../Temp/NEBULAE/place.ts');
+  const excess = (z0, z1) => {
+    const p = on(); p.camera = { ...p.camera, y: 6, z: z0 }; p.settle(); const { stood: [s] } = p, v = VO.finish(MA.makeNebula({ ...s.making, side: 56 })); VO.finish(VO.lightVolume(v, p.f));
+    const patches = (px) => { const q = new Float32Array(20 * 11); for (let y = 0; y < 88; y += 1) for (let x = 0; x < W; x += 1) { const c = px[y * W + x]; q[(y >> 3) * 20 + (x >> 3)] += ((c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) / 64; } return q; }, far = (a, b) => a.reduce((sum, c, n) => sum + Math.abs(c - b[n]), 0) / a.length;
+    let [kept, fresh, most, due, whole] = [null, null, 0, -1, 0];
+    for (let k = 0; k <= 100; k += 1) {
+      const t = Math.min(1, k / 80), e = t * t * (3 - 2 * t); p.camera = { ...p.camera, z: z0 + (z1 - z0) * e }; p.draw(); if (p.line.length > 0 && due < 0) due = k + 9; if (due === k) { p.serve(1); due = -1; }
+      const q = new Uint32Array(W * H); PL.drawStanding(q, W, H, p.camera, [{ volume: v, x: 0, y: 0, z: 0, size: s.size, on: s.on }], p.how);
+      const [a, b] = [patches(p.px), patches(q)]; whole = Math.max(whole, a.reduce((x, y) => x + y, 0) / a.length); if (kept !== null) most = Math.max(most, far(a, kept) - far(b, fresh)); [kept, fresh] = [a, b];
+    }
+    return most / whole;
+  };
+  const [out, into] = [excess(-40, -520), excess(-520, -40)]; ok(out < 0.065 && into < 0.065, `a flight out of a cloud and one into it: a picture changes by at the most ${(out * 100).toFixed(1)}% and ${(into * 100).toFixed(1)}% of the cloud's light more than the camera's own move makes it`);
 }
 { // Flown into faster than the helper can look: what was seen from outside dims as you come in, whole, before anything new has come.
   const p = on(); p.camera = { ...p.camera, z: -400 }; p.settle(); const ground = p.how.ground & 255, lit = () => { let [n, sum] = [0, 0]; for (const c of p.px) if (c !== 0) { n += 1; sum += Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255); } return [n / p.px.length, sum / Math.max(1, n)]; };

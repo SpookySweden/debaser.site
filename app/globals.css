@@ -333,6 +333,37 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   color: var(--color-ink-bar);
 }
 
+/* STORMS YOU CAN FOLLOW (StormTags.tsx, R1205-20): a storm's name at the top right of its dotted ring, large, on
+   the ruler's own dark strip, so it reads over bright cloud; the ridden one's stands over the middle of the view, with how to leave. Only the name itself takes the pointer. */
+.storm-tag {
+  position: absolute;
+  padding: var(--spacing);
+  translate: 0 -100%;
+  white-space: pre;
+  cursor: pointer;
+  pointer-events: auto;
+  background-color: var(--color-hardware);
+  color: var(--color-ink-bar);
+}
+
+/* (The ridden one's lets the pointer through: a drag begun on it is the sky's, and leaves the storm as its words say.) */
+.storm-tag[data-storm-middle] {
+  pointer-events: none;
+  translate: -50% -100%;
+  text-align: center;
+}
+
+.storm-tag:hover {
+  text-decoration: underline;
+}
+
+/* (The page filling the screen covers the sky, `backgroundCovered` in runtime.ts, and the names left standing with it.) */
+@media (min-width: 768px) {
+  html:is([data-site-fill='on'], :has([data-page-fill])):not([data-site-hidden='on'], [data-see-glass], [data-gate='up']) [data-storm-tags] {
+    display: none;
+  }
+}
+
 /* SANDBOX (SandboxStrip.tsx, SPEC-starfield-3 push 1): every window tucked away, as the gate does (LoadingGate.tsx), with HIDE
    WINDOW's mark on as well; the background, its readout, its label and strip and the cursor stay. The dock goes too (the
    coordinator, R1206-08: its row peeked out under the strip; ESC and [ LEAVE ] leave). Hidden, not removed: the floating video

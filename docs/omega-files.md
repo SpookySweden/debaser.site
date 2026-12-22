@@ -65,6 +65,7 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | `hands-picks.ts` | what is under the pointer; clicks and the wheel | CLICK A STAR, MARK AND GO |
 | `hands.ts` | taking hold, throwing, POWERS | |
 | `keys.ts` | the action buttons and keys | |
+| `storms.ts` | the storms you can follow: finding, naming, ringing and riding them (`docs/lanes/storms.md`; its weather is `climate.ts`) | a storm that turns, feeds itself, darkens the sky |
 | `hear.ts` | what SKY SOUND and SPACE SOUND read | |
 
 ## What it is seen through
