@@ -304,8 +304,10 @@ const copyOf = (g: Weather): Weather => ({ ...g, cloud: g.cloud.slice(), storm: 
 function flowOf(seen: { flow?: Flow }, g: Weather, air: number): Weather {
   const f = seen.flow;
   const gone = f === undefined ? 0 : Math.abs(air - f.air);
+  // (Standing, the air's clock still trembles by some 1e-13: it is one sum less another, and both go on.)
+  const stands = gone < 1e-9;
   // (First seen, or not looked at for a while: as it is. And while the clock stands: weather changed then, by an edit, would never come in.)
-  if (f === undefined || gone > 1 || (gone === 0 && !sameWeather(f.to, g)) || f.to.cloud.length !== g.cloud.length) {
+  if (f === undefined || gone > 1 || (stands && !sameWeather(f.to, g)) || f.to.cloud.length !== g.cloud.length) {
     const first = copyOf(g);
     seen.flow = { from: first, to: first, at: 0, last: 0, air, long: FLOW, shown: copyOf(g) };
     return first;

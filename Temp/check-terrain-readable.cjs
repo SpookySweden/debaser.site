@@ -56,10 +56,11 @@ const PLANTS = [
   { n: 18, red: 'BANDS', what: 'the ground is drawn with the bands that double, whatever strataBetween does', at: [[G, '(read ? strataBetween(u0, v0, steep, gf)', '(read ? cliffStrata(u0, v0, steep)']] },
   { n: 19, red: 'SPIN', what: 'the inks stay when SPIN or AXIS is edited', at: [[G, ':${w.locked}:${w.spin}:${w.axis}`;', ':${w.locked}`;']] },
   { n: 20, red: 'NIGHT', what: 'shadows with the sun under the horizon', at: [[G, 'if (mu < SHADOW_NONE) return -1;', ''], [G, 'if (!clouded && m00 <= 0 && m10 <= 0 && m01 <= 0 && m11 <= 0) continue;', ''], [G, 'shade > SHADOW_FROM && mu > 0)', 'shade > SHADOW_FROM)'], [G, 'mu < SHADOW_LOW ? 256 -', 'mu < -9 ? 256 -']] },
-  { n: 21, red: 'STANDS', what: 'weather changed while the clock stands never comes in', at: [[G, ' || (gone === 0 && !sameWeather(f.to, g))', '']] },
+  { n: 21, red: 'STANDS', what: 'weather changed while the clock stands never comes in', at: [[G, ' || (stands && !sameWeather(f.to, g))', '']] },
   { n: 26, red: 'CLOCK', what: "the clouds drift on the screen's clock", at: [[G, 'const drift = (v.airClock ?? v.clock) * 0.004;', 'const drift = v.clock * 0.004;']] },
   { n: 27, red: 'CLOCK', what: "between two steps of the weather they go by the screen's clock", at: [[G, 'flowOf(seen, now.weather, now.airClock ?? now.clock)', 'flowOf(seen, now.weather, now.clock)']] },
   { n: 28, red: 'CLOCK', what: 'time run back is taken for time gone by', at: [[G, 'const gone = f === undefined ? 0 : Math.abs(air - f.air);', 'const gone = f === undefined ? 0 : air < f.air ? 9 : air - f.air;']] },
+  { n: 29, red: 'STANDS', what: "a standing clock's trembling is taken for time", at: [[G, 'const stands = gone < 1e-9;', 'const stands = gone === 0;']] },
   { n: 24, red: 'LINE', what: "the line's colours kept by the wrong tone", at: [[G, 'const tone = (star - 0.05) | 0;', 'const tone = star | 0;']] },
   { n: 25, red: 'LINE', what: "life's lights laid over the warm band", at: [[G, 'if (manmade && mu < 0) {\n              // (Life', 'if (manmade && mu < 0) {\n              if (mu < NIGHT_FROM) c = nightOn(c, biome, star, mu);\n              if (dusky && mu > -DUSK_HALF) c = duskOn(c, mu);\n              if (lfp < 0) lfp = lightFp(s00, GW);\n              c = lightsOn(c, biome, s00, fu, fv, lfp);\n            } else if (manmade && mu < 0) {\n              // (Life']] },
   { n: 22, red: 'SPARED', what: 'ground left out that no cloud covers', at: [[G, 'BAYER[(x & 3) + by] + 1e-6) over |= bit;', 'BAYER[(x & 3) + by] - 0.3) over |= bit;']] },
@@ -368,7 +369,7 @@ if (process.argv.includes('--plants')) {
   if (wants('STANDS')) {
     const seen = [];
     const full = (g, n) => (n < 1 ? { ...g, cloud: g.cloud.map(() => 0.1) } : { ...g, cloud: g.cloud.map(() => 0.9) });
-    fly(L, { kind: 'temperate', path: 'still', away: 1.3, frames: 2, speed: 0, W: 240, H: 135, sky: full }, (f) => { let n = 0; for (let i = 0; i < 2000; i += 1) if (f.probe.sCloud[i] > 0) n += 1; seen.push(n); });
+    fly(L, { kind: 'temperate', path: 'still', away: 1.3, frames: 2, speed: 0, W: 240, H: 135, sky: full, airs: (n) => (n < 1 ? 1030 : 1030 + 2.3e-13) }, (f) => { let n = 0; for (let i = 0; i < 2000; i += 1) if (f.probe.sCloud[i] > 0) n += 1; seen.push(n); });
     claim('STANDS', seen[1] > seen[0] + 200, `the clock standing, weather changed from little cloud to much is drawn at once: ${seen[0]} samples of cloud, then ${seen[1]}`);
   }
   if (wants('LINE')) {
