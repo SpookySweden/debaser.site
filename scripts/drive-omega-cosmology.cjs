@@ -7,9 +7,9 @@
  *
  *   1. THE NAMING LINE (C2): SANDBOX, paused, scrubbed (twice, a scrub names the act in the title and fires nothing) to 55:00,
  *      then x10 from there round to 18:00 of the next cycle (about two and a half minutes). The corner readout is read every
- *      tenth of a second: each act's line comes once, in order (THAT IS THIS AND THIS IS THAT, THE PINCH, THE BIG BOUNCE,
- *      INFANT UNIVERSE, DISPERSAL, THE DARK AGES, PHASE-LOCK, COSMIC DAWN), with the title naming the same act; the cycle
- *      counts on by one at THE BIG BOUNCE; a line with room after it is gone after its 12 seconds. A frame at each line.
+ *      tenth of a second: each act's line comes once, in order (THAT IS THIS AND THIS IS THAT, ONE HORIZON, THE VAULTS
+ *      OPEN, THE GOO, THE MAP, THE DARK AGES, THE SEED, COSMIC DAWN), with the title naming the same act; the cycle
+ *      counts on by one at THE VAULTS OPEN; a line with room after it is gone after its 12 seconds. A frame at each line.
  *   2. THE BOUNCE, KIT AND LIVE (C3's "duller live bounce"): ten moments from 58:41 to 0:13 of the cycle shown, the page played
  *      into each at x1 (two seconds from a hold; just past the turn, from the cycle before's end), and the kit
  *      (Temp/dark-matter/kit.cjs: the engine in Node, the site's dyes on NIGROSINE) at the moment and cycle the frame on the
@@ -111,7 +111,7 @@ const pass = (what) => {
     };
     await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
-    // The dev server's badge sits over the bottom-left of the strip (THE BIG BOUNCE's cell): a scrub's click there hit it and
+    // The dev server's badge sits over the bottom-left of the strip (THE VAULTS OPEN's cell): a scrub's click there hit it and
     // the clock ran on from where it was. Hidden for the drive; the served site has none.
     await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
     await page.waitForSelector('[data-cyclical-readout]', { timeout: 60000 });
@@ -201,11 +201,11 @@ const pass = (what) => {
     console.log(`      the lines, in turn: ${lines.map((l) => `${l.line} [CYCLE ${l.n} · ${l.name}]`).join(' | ')}`);
     assert.deepEqual(lines.map((l) => l.line), want.map((a) => a.line), 'each act\'s line once, in order, from 55:00 round to 18:00');
     for (const l of lines) assert.equal(l.name, want[lines.indexOf(l)].name, `the title names the act its line names (${l.name}: ${l.line})`);
-    assert.ok(lines.slice(0, 2).every((l) => l.n === startN) && lines.slice(2).every((l) => l.n === startN + 1), `the cycle counts on by one at THE BIG BOUNCE (${lines.map((l) => l.n).join(', ')})`);
-    // THAT IS THIS AND THIS IS THAT's line has 21 seconds before THE PINCH's at x10: it goes by itself after its 12.
+    assert.ok(lines.slice(0, 2).every((l) => l.n === startN) && lines.slice(2).every((l) => l.n === startN + 1), `the cycle counts on by one at THE VAULTS OPEN (${lines.map((l) => l.n).join(', ')})`);
+    // THAT IS THIS AND THIS IS THAT's line has 21 seconds before ONE HORIZON's at x10: it goes by itself after its 12.
     const shown = (lines[0].gone ?? Date.now()) - lines[0].at;
     assert.ok(lines[0].gone !== null && Math.abs(lines[0].gone - lines[1].at) > 2000 && shown > 11_000 && shown < 13_500, `a line goes after its 12 seconds (${(shown / 1000).toFixed(1)} s)`);
-    pass(`x10 from 55:00 round to 18:00: the eight lines once each, in order, each with its act in the title; CYCLE ${startN} to ${startN + 1} at THE BIG BOUNCE; a line shown ${(shown / 1000).toFixed(1)} s`);
+    pass(`x10 from 55:00 round to 18:00: the eight lines once each, in order, each with its act in the title; CYCLE ${startN} to ${startN + 1} at THE VAULTS OPEN; a line shown ${(shown / 1000).toFixed(1)} s`);
 
     // 2. The bounce, kit and live, in the cycle the page is in now.
     await press('pause');
