@@ -171,7 +171,7 @@ function bentTwin(state: StarState, n: number, pixels: Uint32Array, chosen: stri
 }
 
 /** NIGHT SKY (`./faraway.ts`): how far along everything far has drawn away in this picture: by the star the camera is nearest to, for its size. OMEGA's, never in RUSH. */
-const LET_GO = new WeakMap<StarState, number>();
+const SHOWN_ALONG = new WeakMap<StarState, number>();
 function farAlong(state: StarState, camera: Camera, still: boolean): number {
   farNow.nearest = 0;
   const g = starsOf(state);
@@ -189,12 +189,14 @@ function farAlong(state: StarState, camera: Camera, still: boolean): number {
     along = Math.max(along, farNow.each[k] = awayAlong(Math.hypot(s.x + off[k * 3] - camera.x, s.y + off[k * 3 + 1] - camera.y, s.z + off[k * 3 + 2] - camera.z), arrival, toHeart));
   }
   farNow.nearest = along;
-  // (On a flight to the heart it is let go at once: a star passed on the way never draws off the hole you are going to. Turned
-  // back from it, the sky draws off again over half a second.)
-  const want = state.visit?.heart === undefined ? 1 : (1 - Math.min(1, state.visit.arrive)) ** 4;
-  const held = still ? want : Math.min(want, (LET_GO.get(state) ?? 1) + 1 / 30);
-  LET_GO.set(state, held);
-  return along * held;
+  // (On a flight to the heart it is let go at once: a star passed on the way never draws off the hole you are going to.)
+  const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;
+  // (A flight leaves a star, and comes to the next, through all of it in a few pictures: then it follows on at `AWAY.pace`. At rest it
+  // is there to the last bit; motion off, at once.)
+  const was = still ? undefined : SHOWN_ALONG.get(state);
+  const now = was === undefined ? want : want > was ? Math.min(want, was + AWAY.pace) : Math.max(want, was - AWAY.pace);
+  SHOWN_ALONG.set(state, now);
+  return now;
 }
 
 /** How many times farther off than it is a hole is drawn (`./faraway.ts`). */
@@ -296,8 +298,9 @@ export function drawBehind(f: OpenFrame) {
     const look = { camera: gcam, clock: still ? 0 : state.clock, colour, white, black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
     holed.is = true;
     const ink = laterAt.length > 0 ? heartInk : undefined;
-    // (C8: an unlit galaxy has no sun yet to light round its heart.)
-    setSources(starless ? NO_SUNS : state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(dark, 1));
+    // (C8: an unlit galaxy has no sun yet to light round its heart. By the hole's own size, not the drawn one: its streams keep
+    // their places as it draws away, and are worked out once.)
+    setSources(starless ? NO_SUNS : state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(own, 1));
     drawAround(pixels, w, h, look, true, ink);
     drawGrand(pixels, w, h, look, ink);
     drawAround(pixels, w, h, look, false, ink);

@@ -31,13 +31,14 @@ const PLANTS = [
   ['the law in one step, not wound', 'faraway.ts', '  return 1 - gearAlong(n - AWAY.whole, rolls);', '  return n < 17 ? 1 : 0;'],
   ['the hole left at its size', 'draw-behind.ts', 'mainSize = (grandRadius(grandHole.r) * heartShare) / holeAway(grandHole, gcam);', 'mainSize = grandRadius(grandHole.r) * heartShare;'],
   ['the hole listed though it is out of sight', 'draw-holes.ts', 'if (holeLight(hole, grandRadius(hole.r) * heartShare, camera) <= 0) continue;', ''],
-  ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined ? 1 : (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = 1;'],
+  ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = along;'],
   ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 1 - along : 1;', 'const unlit = 1;'],
   ['the sky warm all through the middle', 'nightsky.ts', 'const drawnIn = at < WIDTH.turn ? 0 :', 'const drawnIn = at < WIDTH.turn ? 0.5 :'],
   ['a galaxy as bright as a star', 'nightsky.ts', '  light: 0.72,', '  light: 1.6,'],
   ['the law without its switch for STARFIELDPLUS', 'draw-behind.ts', 'if (!AWAY.on || g === 1 || state.rushing || state.portrait === null) return 0;', 'if (g === 1) return 1;'],
   ['a cloud gone the moment you are past its edge', 'nebulae.ts', '(1 - smooth(c.r, c.r * 1.3, off))', '(off < c.r ? 1 : 0)'],
   ["a click on another star swaps the suns' glows", 'draw-systems.ts', 'const own = farNow.along > 0 ? ownSun(k) : 0;', 'const own = k === visiting ? 1 : 0;'],
+  ['the sky bursting back on a flight from star to star', 'faraway.ts', '  pace: 1 / 50,', '  pace: 1,'],
   ['every galaxy recoloured at one moment', 'nightsky.ts', 'look.young > (g.ink * 7.31) % 1', 'look.young > 0.5'],
 ];
 
@@ -158,6 +159,7 @@ claim('at an ordinary star no hole is drawn or found; at the nearest it is', () 
   turn(byOff[0][1]);
   still(p, 0.05);
   assert.equal(G.grand.drawn, true, 'from the nearest star it hangs in the sky');
+  assert.ok(G.grand.edge > 0.003 && G.grand.edge < 0.06, `and as small as its distance makes it (${((G.grand.edge * 360) / Math.PI).toFixed(1)} degrees across)`);
 });
 claim('rolled in to the star and out again, every cell is back; out in the galaxy the law changes no cell', () => {
   const k = byOff[byOff.length >> 1][1];
@@ -212,6 +214,19 @@ claim('nothing pops: another star clicked changes no glow; a cloud comes and goe
     assert.ok(last > 0.99, 'outside it, it is whole');
   }
   A.farNow.along = along;
+});
+claim('a flight from star to star: the sky comes back and draws off again without a jump, and is whole on arrival', () => {
+  stand(p, byOff[byOff.length >> 1][1], 1);
+  still(p, 1);
+  p.env.still = false;
+  for (let n = 0; n < 60; n += 1) { p.skip(1); draw(p); }
+  X.SIM(L).goTo(g, byOff[(byOff.length >> 1) + 20][1], p.gv());
+  let [was, step, least] = [A.farNow.along, 0, 1];
+  for (let n = 0; n < 700; n += 1) { p.skip(1); draw(p); step = Math.max(step, Math.abs(A.farNow.along - was)); was = A.farNow.along; least = Math.min(least, was); }
+  p.env.still = true;
+  assert.ok(least < 0.3, `between them the galaxy is seen again (${least.toFixed(2)})`);
+  assert.ok(step <= 0.0201, `in no picture does it go more than a fiftieth of its way (${step.toFixed(3)})`);
+  assert.equal(was, 1, 'and there it is whole');
 });
 claim('flying to the hole, the law lets go: no star passed on the way draws it off', () => {
   stand(p, byOff[byOff.length >> 1][1], 1);

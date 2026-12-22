@@ -28,6 +28,8 @@ export const AWAY = {
   heart: 0.15,
   /** ...but never over fewer rolls than this. */
   least: 10,
+  /** The most of its way it goes in one picture (nothing then grows or shrinks by more than about a seventh from one to the next). */
+  pace: 1 / 50,
 };
 
 const LOG_ROLL = Math.log(1.25);
