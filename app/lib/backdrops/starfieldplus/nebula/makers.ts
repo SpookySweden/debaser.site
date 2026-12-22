@@ -28,6 +28,8 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
   // The heaps it is made of: a few, strung along it.
   const heaps = Array.from({ length: 3 + Math.floor(random() * 3) }, (_, n) => ({ l: (random() - 0.5) * 1.1 * how.long, s: (random() - 0.5) * 0.7, u: (random() - 0.5) * 0.5, r: (n === 0 ? 0.5 : 0.28 + 0.24 * random()) }));
   return (x, y, z) => {
+    const off = Math.sqrt(x * x + y * y + z * z);
+    if (off >= 0.98) return 0;
     const l = ca * x + sa * z;
     const s = ca * z - sa * x;
     // Pushed about by the great eddies, so its edge is ragged and its threads curl.
@@ -38,8 +40,8 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
       const d2 = ((ql - h.l) / how.long) ** 2 + ((qu - h.u) / how.thick) ** 2 + (qs - h.s) ** 2;
       body += Math.exp(-d2 / (h.r * h.r));
     }
-    const edge = 1 - smooth(0.72, 0.98, Math.sqrt(x * x + y * y + z * z));
-    if (edge <= 0 || body < 0.01) return 0;
+    if (body < 0.01) return 0;
+    const edge = 1 - smooth(0.72, 0.98, off);
     const [px, py, pz] = [ql * 2.6 + wx + ox, qu * 2.6 + wy + oy, qs * 2.6 + wz + oz];
     const lumps = many(px, py, pz, 5, 0.66) - 0.5;
     const thread = 1 - Math.abs(2 * many(px * 1.35 + 9, py * 1.35 + 3, pz * 1.35 + 21, 3) - 1);

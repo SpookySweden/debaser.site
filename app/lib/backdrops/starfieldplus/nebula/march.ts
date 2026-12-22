@@ -51,7 +51,7 @@ const KEPT = 3;
 const GRAIN_SIDE = 128;
 let broad: Uint8Array | null = null;
 /** The sum of the layers' weights up to `layers`. */
-const weighs = (layers: number): number => (1 - LESS ** layers) / (1 - LESS);
+const WEIGHS = Array.from({ length: 7 }, (_, layers) => (1 - LESS ** layers) / (1 - LESS));
 /** Where each layer from `KEPT` on looks in the noise, from a place in the block: a turn and a step (nine numbers and three a layer), and how strong it is. */
 const deeper = (() => {
   // (Of a place x: layer 0 looks at 6x + (3, 7, 1); each next at 2.17 T x + t.)
@@ -70,9 +70,9 @@ const deeper = (() => {
   return made;
 })();
 const layerAt = (n: number, x: number, y: number, z: number): number => {
-  const { m, t } = deeper[n];
+  const { m, t, weight } = deeper[n];
   const v = noise(m[0] * x + m[1] * y + m[2] * z + t[0], m[3] * x + m[4] * y + m[5] * z + t[1], m[6] * x + m[7] * y + m[8] * z + t[2]);
-  return deeper[n].weight * (n === 0 ? v : 1 - Math.abs(2 * v - 1));
+  return weight * (n === 0 ? v : 1 - Math.abs(2 * v - 1));
 };
 /** The table made (a tenth of a second, once: the helper makes it before it is needed). */
 export function grainTable(): Uint8Array {
@@ -81,11 +81,11 @@ export function grainTable(): Uint8Array {
   const made = new Uint8Array(n ** 3);
   for (let k = 0, at = 0; k < n; k += 1) for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1, at += 1) {
     const [x, y, z] = [(i / (n - 1)) * 2 - 1, (j / (n - 1)) * 2 - 1, (k / (n - 1)) * 2 - 1];
-    made[at] = Math.round((255 * (layerAt(0, x, y, z) + layerAt(1, x, y, z) + layerAt(2, x, y, z))) / weighs(KEPT));
+    made[at] = Math.round((255 * (layerAt(0, x, y, z) + layerAt(1, x, y, z) + layerAt(2, x, y, z))) / WEIGHS[KEPT]);
   }
   return (broad = made);
 }
-const GRAIN_BY = weighs(KEPT) / 255;
+const GRAIN_BY = WEIGHS[KEPT] / 255;
 function broadAt(x: number, y: number, z: number): number {
   const t = broad ?? grainTable();
   const n = GRAIN_SIDE;
@@ -93,8 +93,12 @@ function broadAt(x: number, y: number, z: number): number {
   const gx = Math.max(0, Math.min(most, (x + 1) * 0.5 * (n - 1)));
   const gy = Math.max(0, Math.min(most, (y + 1) * 0.5 * (n - 1)));
   const gz = Math.max(0, Math.min(most, (z + 1) * 0.5 * (n - 1)));
-  const [ix, iy, iz] = [gx | 0, gy | 0, gz | 0];
-  const [fx, fy, fz] = [gx - ix, gy - iy, gz - iz];
+  const ix = gx | 0;
+  const iy = gy | 0;
+  const iz = gz | 0;
+  const fx = gx - ix;
+  const fy = gy - iy;
+  const fz = gz - iz;
   const o = (iz * n + iy) * n + ix;
   const p = o + n * n;
   const a = t[o] + (t[o + 1] - t[o]) * fx;
@@ -109,7 +113,7 @@ function grainAt(kind: Volume['kind'], x: number, y: number, z: number, layers: 
   if (kind === 'planetary' || kind === 'remnant') return many(x * 8 + 3, y * 8 + 7, z * 8 + 1, layers) - 0.5;
   let sum = broadAt(x, y, z);
   for (let n = KEPT; n < layers; n += 1) sum += layerAt(n, x, y, z);
-  return sum / weighs(layers) - 0.55;
+  return sum / WEIGHS[layers] - 0.55;
 }
 
 /** What of a volume's suns a look asks at every step, worked out once: where each burning one is, and how much gas it strips. */
@@ -187,8 +191,15 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
       continue;
     }
-    const fine = grainAt(kind, x, y, z, 4);
     let f = sample(front, n, x, y, z);
+    let fine = 0;
+    if (blast || ember) fine = grainAt(kind, x, y, z, 4);
+    else {
+      // (Its finest layer only where the front is near: elsewhere what that layer is on the whole will do.)
+      const three = broadAt(x, y, z);
+      const by = f + GRAIN * (three / WEIGHS[4] - 0.48) - age;
+      fine = (three + (by < 0.06 && by > -0.09 ? layerAt(KEPT, x, y, z) : LESS ** KEPT * 0.7)) / WEIGHS[4] - 0.55;
+    }
     if (blast) {
       f += 0.16 * (many(x * 5 + 31, y * 5 + 2, z * 5 + 13, 3) - 0.5) + 0.05 * fine;
       if (before >= 0) {
@@ -283,10 +294,15 @@ function light2(field: Float32Array, n: number, x: number, y: number, z: number)
   const gx = Math.max(0, Math.min(n - 1.001, (x + 1) * 0.5 * n - 0.5));
   const gy = Math.max(0, Math.min(n - 1.001, (y + 1) * 0.5 * n - 0.5));
   const gz = Math.max(0, Math.min(n - 1.001, (z + 1) * 0.5 * n - 0.5));
-  const [ix, iy, iz] = [gx | 0, gy | 0, gz | 0];
-  const [fx, fy, fz] = [gx - ix, gy - iy, gz - iz];
+  const ix = gx | 0;
+  const iy = gy | 0;
+  const iz = gz | 0;
+  const fx = gx - ix;
+  const fy = gy - iy;
+  const fz = gz - iz;
   const o = ((iz * n + iy) * n + ix) * 2;
-  const [ty, tz] = [n * 2, n * n * 2];
+  const ty = n * 2;
+  const tz = n * n * 2;
   let first = 0;
   for (let q = 0; q < 2; q += 1) {
     const p = o + q;

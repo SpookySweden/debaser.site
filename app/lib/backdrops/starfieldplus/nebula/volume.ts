@@ -60,46 +60,49 @@ function tableOf(): Float32Array {
   table = Float32Array.from({ length: SIDE_OF ** 3 }, () => random());
   return table;
 }
-const ease = (f: number): number => f * f * f * (f * (f * 6 - 15) + 10);
 /** Smooth seeded noise, 0 to 1. */
 export function noise(x: number, y: number, z: number): number {
   const t = table ?? tableOf();
-  const [ix, iy, iz] = [Math.floor(x), Math.floor(y), Math.floor(z)];
-  const [fx, fy, fz] = [ease(x - ix), ease(y - iy), ease(z - iz)];
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const iz = Math.floor(z);
+  let fx = x - ix;
+  let fy = y - iy;
+  let fz = z - iz;
+  fx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+  fy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+  fz = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
   const x0 = ix & 63;
   const x1 = (ix + 1) & 63;
   const y0 = (iy & 63) << 6;
   const y1 = ((iy + 1) & 63) << 6;
   const z0 = (iz & 63) << 12;
   const z1 = ((iz + 1) & 63) << 12;
-  const a = t[x0 + y0 + z0] + (t[x1 + y0 + z0] - t[x0 + y0 + z0]) * fx;
-  const b = t[x0 + y1 + z0] + (t[x1 + y1 + z0] - t[x0 + y1 + z0]) * fx;
-  const c = t[x0 + y0 + z1] + (t[x1 + y0 + z1] - t[x0 + y0 + z1]) * fx;
-  const d = t[x0 + y1 + z1] + (t[x1 + y1 + z1] - t[x0 + y1 + z1]) * fx;
+  const p = t[x0 + y0 + z0];
+  const q = t[x0 + y1 + z0];
+  const r = t[x0 + y0 + z1];
+  const s = t[x0 + y1 + z1];
+  const a = p + (t[x1 + y0 + z0] - p) * fx;
+  const b = q + (t[x1 + y1 + z0] - q) * fx;
+  const c = r + (t[x1 + y0 + z1] - r) * fx;
+  const d = s + (t[x1 + y1 + z1] - s) * fx;
   const e = a + (b - a) * fy;
   return e + (c + (d - c) * fy - e) * fz;
 }
 /** Turned between its layers, so none of the noise's own squares line up. */
 export function many(x: number, y: number, z: number, layers: number, less = 0.52): number {
-  let [sum, weight, all] = [0, 1, 0];
+  let sum = 0;
+  let weight = 1;
+  let all = 0;
   for (let n = 0; n < layers; n += 1) {
     sum += weight * noise(x, y, z);
     all += weight;
     weight *= less;
-    [x, y, z] = [2.03 * (0.36 * x + 0.48 * y - 0.8 * z) + 11.3, 2.03 * (-0.8 * x + 0.6 * y) + 5.1, 2.03 * (0.48 * x + 0.64 * y + 0.6 * z) + 17.7];
-  }
-  return sum / all;
-}
-
-/** The same with its finer layers nearly as strong, and creased: how a front eats into gas (0 to 1). */
-export function crags(x: number, y: number, z: number, layers: number): number {
-  let [sum, weight, all] = [0, 1, 0];
-  for (let n = 0; n < layers; n += 1) {
-    const v = noise(x, y, z);
-    sum += weight * (n === 0 ? v : 1 - Math.abs(2 * v - 1));
-    all += weight;
-    weight *= 0.6;
-    [x, y, z] = [2.17 * (0.36 * x + 0.48 * y - 0.8 * z) + 7.9, 2.17 * (-0.8 * x + 0.6 * y) + 13.3, 2.17 * (0.48 * x + 0.64 * y + 0.6 * z) + 3.1];
+    const px = x;
+    const py = y;
+    x = 2.03 * (0.36 * px + 0.48 * py - 0.8 * z) + 11.3;
+    y = 2.03 * (-0.8 * px + 0.6 * py) + 5.1;
+    z = 2.03 * (0.48 * px + 0.64 * py + 0.6 * z) + 17.7;
   }
   return sum / all;
 }
@@ -267,26 +270,30 @@ export function* makeVolume(kind: NebulaKind, seed: number, gasAt: GasMaker, lam
     yield;
     const direct = front.slice();
     // From the sides: a place is reached from its neighbour a little later, by how much gas is in it (there and back through the block, twice).
-    const near = [1, n, n * n];
+    const far = n * n;
     let power = 0;
     for (const m of makers) power += m.power;
     const [mx, my, mz] = [makers[0].x, makers[0].y, makers[0].z];
+    const slow = step / (SIDE * power);
     for (let turn = 0; turn < 4; turn += 1) {
       const back = (turn & 1) === 1;
       for (let kk = 1; kk < n - 1; kk += 1) {
         const k = back ? n - 1 - kk : kk;
         for (let jj = 1; jj < n - 1; jj += 1) {
           const j = back ? n - 1 - jj : jj;
+          const across = (placeOf(j, n) - my) ** 2 + (placeOf(k, n) - mz) ** 2;
           for (let ii = 1; ii < n - 1; ii += 1) {
             const i = back ? n - 1 - ii : ii;
             const at = (k * n + j) * n + i;
-            const r2 = (placeOf(i, n) - mx) ** 2 + (placeOf(j, n) - my) ** 2 + (placeOf(k, n) - mz) ** 2;
-            const wait = ((gas[at] + 0.004) * r2 * step) / (SIDE * power);
+            const ux = placeOf(i, n) - mx;
+            const wait = (gas[at] + 0.004) * (ux * ux + across) * slow;
             let first = front[at];
-            for (const d of near) {
-              if (front[at - d] + wait < first) first = front[at - d] + wait;
-              if (front[at + d] + wait < first) first = front[at + d] + wait;
-            }
+            if (front[at - 1] + wait < first) first = front[at - 1] + wait;
+            if (front[at + 1] + wait < first) first = front[at + 1] + wait;
+            if (front[at - n] + wait < first) first = front[at - n] + wait;
+            if (front[at + n] + wait < first) first = front[at + n] + wait;
+            if (front[at - far] + wait < first) first = front[at - far] + wait;
+            if (front[at + far] + wait < first) first = front[at + far] + wait;
             front[at] = first;
           }
         }

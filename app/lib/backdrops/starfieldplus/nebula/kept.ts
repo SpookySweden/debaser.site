@@ -1,0 +1,243 @@
+/**
+ * NEBULAE, KEPT PICTURES: what a nebula looks like from one place, worked out once (`./march.ts`, a helper thread) and then only looked up by the
+ * page, cell by cell, as the camera turns and moves on a little. A picture is one or more TILES:
+ *
+ * - from outside, one tile, flat, standing in the nebula's middle and facing the place it was looked at from. Seen from a little aside it is
+ *   still right to a cell or so, and by then the next one is being made (`live.ts`);
+ * - from within, 24 of them, every way round you (the six faces of a cube, each in four), those you are looking at the finest.
+ *
+ * A TILE holds, for each of its dots, two of the site's inks and two shares: which of the two shows by how the cell's own dither falls, and
+ * how much of what is behind it its dust hides. Colour, tone and dust are all settled by then, so the page mixes nothing.
+ *
+ * PURE: no clock, no browser. Both sides use it: `paint` in the helper, `lay` on the page.
+ */
+import { mix } from '../../engine';
+import { newSeen, see, type Eye } from '../../seeing/layers';
+import { look, newTold } from './march';
+import type { Volume } from './volume';
+
+/** Where a tile lies, in the block's own places: the way it faces (`n`), its right and its up; how far off its middle plane is (0: endlessly, a way and not a place), and which part of that plane it covers (`plane` 1 off). */
+export type Frame = {
+  readonly nx: number; readonly ny: number; readonly nz: number;
+  readonly rx: number; readonly ry: number; readonly rz: number;
+  readonly ux: number; readonly uy: number; readonly uz: number;
+  readonly plane: number;
+  readonly left: number; readonly low: number; readonly wide: number; readonly high: number;
+  /** Its dots across and up. */
+  readonly w: number;
+  readonly h: number;
+};
+export type Tile = Frame & {
+  /** The two inks of each dot (their last eight bits: from which share on the second shows; how much is hidden behind it). */
+  readonly under: Uint32Array;
+  readonly over: Uint32Array;
+};
+
+/** How light becomes ink: the layer it is seen through, the page's own ground, and how bright the light is taken. */
+export type Inks = { eye: Eye; ground: number; expose: number };
+
+/** How many tones an ink has; light under `LEAST` is not drawn: the sky between stays black. */
+const TONES = 10;
+const LEAST = 0.035;
+
+const [told, seen] = [newTold(), newSeen()];
+/** One tile painted from (ex, ey, ez) in the block's places; `on`: which of its suns burn. A `yield` every few rows. */
+export function* paint(v: Volume, on: readonly boolean[], ex: number, ey: number, ez: number, f: Frame, inks: Inks): Generator<void, Tile, void> {
+  const { w, h } = f;
+  const under = new Uint32Array(w * h);
+  const over = new Uint32Array(w * h);
+  const { eye, ground, expose } = inks;
+  for (let j = 0, at = 0; j < h; j += 1) {
+    const b = f.low + ((j + 0.5) / h) * f.high;
+    for (let i = 0; i < w; i += 1, at += 1) {
+      const a = f.left + ((i + 0.5) / w) * f.wide;
+      const long = 1 / Math.sqrt(1 + a * a + b * b);
+      look(v, on, ex, ey, ez, (f.nx + f.rx * a + f.ux * b) * long, (f.ny + f.ry * a + f.uy * b) * long, (f.nz + f.rz * a + f.uz * b) * long, (52.9829189 * ((0.06711056 * i + 0.00583715 * j) % 1)) % 1, told);
+      if (told.n === 0) continue;
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      let pass = 1;
+      // (Its slabs from the farthest to the nearest, each as the layer sees it.)
+      for (let q = told.n - 1; q >= 0; q -= 1) {
+        see(told.slab[q], eye, seen);
+        red = red * seen.passR + seen.r;
+        green = green * seen.passG + seen.g;
+        blue = blue * seen.passB + seen.b;
+        pass *= seen.passG;
+      }
+      const whole = Math.max(red, green, blue);
+      // (A gentle shoulder on how bright it is, and none on its colour: as `layers.ts` `tone` has it.)
+      const much = whole * expose;
+      const most = much <= 0.6 ? much : 0.6 + 0.4 * (1 - Math.exp(-(much - 0.6) / 0.6));
+      const hides = Math.round((1 - pass) * 255);
+      if (most < LEAST) {
+        if (pass <= 0.97) over[at] = (hides << 24) >>> 0;
+        continue;
+      }
+      const tone = Math.min(TONES, most * TONES);
+      const whole0 = Math.floor(tone);
+      const hue = (0xff000000 | (Math.round((blue / whole) * 255) << 16) | (Math.round((green / whole) * 255) << 8) | Math.round((red / whole) * 255)) >>> 0;
+      const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES) & 0xffffff;
+      under[at] = ((whole0 === 0 ? 0 : mix(ground, hue, whole0 / TONES) & 0xffffff) | (Math.round((tone - whole0) * 255) << 24)) >>> 0;
+      over[at] = (second | (hides << 24)) >>> 0;
+    }
+    if ((j & 3) === 3) yield;
+  }
+  return { ...f, under, over };
+}
+
+/** The one tile a nebula is seen in from outside, from (ex, ey, ez): as many dots across as `dots`. */
+export function outside(ex: number, ey: number, ez: number, dots: number): Frame {
+  const off = Math.sqrt(ex * ex + ey * ey + ez * ez);
+  const [nx, ny, nz] = [-ex / off, -ey / off, -ez / off];
+  // (Level with the galaxy, as the camera is; straight above it any way will do.)
+  const flat = Math.hypot(nx, nz);
+  const [rx, rz] = flat > 1e-4 ? [nz / flat, -nx / flat] : [1, 0];
+  const [ux, uy, uz] = [ny * rz, nz * rx - nx * rz, -ny * rx];
+  const half = BALL / Math.sqrt(off * off - BALL * BALL);
+  return { nx, ny, nz, rx, ry: 0, rz, ux, uy, uz, plane: off, left: -half, low: -half, wide: 2 * half, high: 2 * half, w: dots, h: dots };
+}
+/** How far from its middle anything of a nebula is (its block goes from -1 to 1). */
+export const BALL = 0.98;
+
+/** The six ways of a cube round you: which way each faces, its right and its up. */
+const WAYS = [
+  [0, 0, 1, 1, 0, 0, 0, 1, 0],
+  [0, 0, -1, -1, 0, 0, 0, 1, 0],
+  [1, 0, 0, 0, 0, -1, 0, 1, 0],
+  [-1, 0, 0, 0, 0, 1, 0, 1, 0],
+  [0, 1, 0, 1, 0, 0, 0, 0, -1],
+  [0, -1, 0, 1, 0, 0, 0, 0, 1],
+] as const;
+/** The 24 tiles it is seen in from within, `dots(way)` across each (the way of its middle, a unit one). */
+export function within(dots: (x: number, y: number, z: number) => number): Frame[] {
+  const out: Frame[] = [];
+  for (const [nx, ny, nz, rx, ry, rz, ux, uy, uz] of WAYS) {
+    for (const low of [-1, 0]) {
+      for (const left of [-1, 0]) {
+        const [a, b] = [left + 0.5, low + 0.5];
+        const long = 1 / Math.sqrt(1.5);
+        const n = dots((nx + rx * a + ux * b) * long, (ny + ry * a + uy * b) * long, (nz + rz * a + uz * b) * long);
+        out.push({ nx, ny, nz, rx, ry, rz, ux, uy, uz, plane: 0, left, low, wide: 1, high: 1, w: n, h: n });
+      }
+    }
+  }
+  return out;
+}
+/** How far from its middle a corner of one of those is, at the most (radians). */
+export const TILE_REACH = 0.62;
+
+/* ------------------------------------------------------------------ the page's side */
+
+/** Where a cell falls between two tones, and whether dust hides what is behind it (0 to 255, four cells by four). */
+const BAYER = Uint8Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => Math.round((n + 0.5) * 16));
+/** Which of several pictures a cell shows, and how far aside it reads one coarser than the cells: noise with no pattern to it, 64 cells by 64. */
+const SPREAD = 64;
+const scatter = (di: number, dj: number): Uint8Array => Uint8Array.from({ length: SPREAD * SPREAD }, (_, n) => Math.floor(256 * ((52.9829189 * ((0.06711056 * ((n % SPREAD) + di) + 0.00583715 * (Math.floor(n / SPREAD) + dj)) % 1)) % 1)));
+const WHICH = scatter(0, 0);
+const ASIDE_X = scatter(11.3, 47.1);
+const ASIDE_Y = scatter(83.7, 19.9);
+/** Cells between two places worked out exactly along a row (between them, evenly: less than a tenth of a dot out). */
+const RUN = 8;
+
+/** The camera as `lay` reads it: where it is in the block's places, how it is turned, how many cells to a tangent of 1. */
+export type From = { x: number; y: number; z: number; fx: number; fy: number; fz: number; rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; focal: number };
+
+/**
+ * Lays a kept picture, looked at from (ex, ey, ez), over what is drawn, for the cells whose own `WHICH` is from `least` up to `most`
+ * (0 to 256): so several pictures share the cells between them, and one can come in as another goes, a few cells at a time. Dust hides
+ * what is behind it, in dots; light shows on the empty sky and over what is fainter than it. Says how many cells it looked up.
+ */
+export function lay(pixels: Uint32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number): number {
+  if (most <= least) return 0;
+  const all = least <= 0 && most >= 256;
+  let looked = 0;
+  for (const t of tiles) {
+    const S1 = c.rx * t.nx + c.ry * t.ny + c.rz * t.nz;
+    const Sf = (c.fx * t.nx + c.fy * t.ny + c.fz * t.nz) * c.focal;
+    const Su = c.ux * t.nx + c.uy * t.ny + c.uz * t.nz;
+    const P1 = c.rx * t.rx + c.ry * t.ry + c.rz * t.rz;
+    const Pf = (c.fx * t.rx + c.fy * t.ry + c.fz * t.rz) * c.focal;
+    const Pu = c.ux * t.rx + c.uy * t.ry + c.uz * t.rz;
+    const Q1 = c.rx * t.ux + c.ry * t.uy + c.rz * t.uz;
+    const Qf = (c.fx * t.ux + c.fy * t.uy + c.fz * t.uz) * c.focal;
+    const Qu = c.ux * t.ux + c.uy * t.uy + c.uz * t.uz;
+    // (Its place along the row, times how far ahead: a straight line in the cell's number, so where the row goes in and out of the tile is one division each.)
+    let [shareP, shiftP, shiftQ] = [1, -t.left, -t.low];
+    if (t.plane > 0) {
+      const [dx, dy, dz] = [c.x - ex, c.y - ey, c.z - ez];
+      shareP = (t.plane - (dx * t.nx + dy * t.ny + dz * t.nz)) / t.plane;
+      if (shareP <= 0.02) continue;
+      shiftP += (dx * t.rx + dy * t.ry + dz * t.rz) / t.plane;
+      shiftQ += (dx * t.ux + dy * t.uy + dz * t.uz) / t.plane;
+    }
+    const kx = t.w / t.wide;
+    const ky = t.h / t.high;
+    // (Coarser than the cells: each cell reads a little aside of its place, so its dots run into each other.)
+    const blur = Math.min(1, Math.max(0, (c.focal * shareP) / kx - 0.6) * 1.4) / 256;
+    const { under, over, w: tw, h: th } = t;
+    const X1 = (P1 * shareP + S1 * shiftP) * kx;
+    const Y1 = (Q1 * shareP + S1 * shiftQ) * ky;
+    for (let j = 0; j < h; j += 1) {
+      const b = h / 2 - j - 0.5;
+      const S0 = Sf + Su * b;
+      const X0 = ((Pf + Pu * b) * shareP + S0 * shiftP) * kx;
+      const Y0 = ((Qf + Qu * b) * shareP + S0 * shiftQ) * ky;
+      let from = 0.5 - w / 2;
+      let to = w / 2 - 0.5;
+      // Where along the row all five of these are above nothing.
+      for (let q = 0; q < 5; q += 1) {
+        const k0 = q === 0 ? S0 - 1e-3 : q === 1 ? X0 : q === 2 ? tw * S0 - X0 : q === 3 ? Y0 : th * S0 - Y0;
+        const k1 = q === 0 ? S1 : q === 1 ? X1 : q === 2 ? tw * S1 - X1 : q === 3 ? Y1 : th * S1 - Y1;
+        if (k1 > 1e-12) from = Math.max(from, -k0 / k1);
+        else if (k1 < -1e-12) to = Math.min(to, -k0 / k1);
+        else if (k0 < 0) to = -Infinity;
+      }
+      let i = Math.ceil(from + w / 2 - 0.5);
+      const end = Math.floor(to + w / 2 - 0.5);
+      if (i > end) continue;
+      looked += end - i + 1;
+      const row = j * w;
+      const tones = (j & 3) << 2;
+      const veils = ((j + 2) & 3) << 2;
+      const noise = (j & (SPREAD - 1)) * SPREAD;
+      let a = i + 0.5 - w / 2;
+      let s = 1 / (S0 + S1 * a);
+      let x = (X0 + X1 * a) * s;
+      let y = (Y0 + Y1 * a) * s;
+      while (i <= end) {
+        const stop = Math.min(end + 1, i + RUN);
+        a = stop + 0.5 - w / 2;
+        s = 1 / (S0 + S1 * a);
+        const n = 1 / (stop - i);
+        const dx = ((X0 + X1 * a) * s - x) * n;
+        const dy = ((Y0 + Y1 * a) * s - y) * n;
+        for (; i < stop; i += 1, x += dx, y += dy) {
+          const z = noise + (i & (SPREAD - 1));
+          if (!all) {
+            const mine = WHICH[z];
+            if (mine < least || mine >= most) continue;
+          }
+          let tx = (x + (ASIDE_X[z] - 128) * blur) | 0;
+          let ty = (y + (ASIDE_Y[z] - 128) * blur) | 0;
+          if (tx < 0) tx = 0;
+          else if (tx >= tw) tx = tw - 1;
+          if (ty < 0) ty = 0;
+          else if (ty >= th) ty = th - 1;
+          const o = ty * tw + tx;
+          const second = over[o];
+          if (second === 0) continue;
+          const first = under[o];
+          const ink = first >>> 24 > BAYER[(i & 3) + tones] ? second & 0xffffff : first & 0xffffff;
+          const at = row + i;
+          const was = pixels[at];
+          const empty = (was & 0xffffff) === 0;
+          if (!empty && second >>> 24 > BAYER[((i + 1) & 3) + veils]) pixels[at] = ink === 0 ? 0 : (ink | 0xff000000) >>> 0;
+          else if (ink !== 0 && (empty || (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (ink & 255) + ((ink >>> 8) & 255) + (ink >>> 16))) pixels[at] = (ink | 0xff000000) >>> 0;
+        }
+      }
+    }
+  }
+  return looked;
+}
