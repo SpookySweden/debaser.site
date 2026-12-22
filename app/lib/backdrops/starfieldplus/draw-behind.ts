@@ -2,7 +2,7 @@
 import { type Palette, dye, mix, pixel, wheel } from '../engine';
 import type { Values } from '../knobs';
 import { GAS_TONES, bodyCount, closeShare, drawBody, farHue, grainHue, grainWhite } from './body';
-import { type Far, drawGalaxy, farSky } from './galaxy';
+import { type Far, drawGalaxy, farGalaxies, farSky } from './galaxy';
 import { drawJets } from './jets';
 import {
   CARE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf,
@@ -315,7 +315,8 @@ export function drawBehind(f: OpenFrame) {
     }
   };
   const web = farSky.list;
-  if (web !== null && along > 0) farSky.list = farDrawn(web, awayBy(along, Infinity));
+  // (A galaxy put back from a saved scene has no list of the web's: the painted ones it falls back to draw off like any.)
+  if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));
   drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : 0, 1 - FAR_DIM * wave);
   farSky.list = web;
   const hour = skyHour(farSky.hour);

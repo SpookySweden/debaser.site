@@ -20,7 +20,9 @@ const PLANTS = [
   ['a far galaxy as large as it was (Luke\'s picture)', 'nightsky.ts', 'Math.min(SMALL.cells, g.long * focal * look.grow)', '(g.long * 3.2 * focal * look.grow)', 0],
   ['the old universe\'s galaxies still there after the turn', 'nightsky.ts', '(1 - smooth(0.5, 1, drawnIn))', '(1 - 0.7 * smooth(0.5, 1, drawnIn))', 1],
   ['the plumes left standing when their hole has drawn off', 'draw-behind.ts', ' * holeLight(jetsOf, grandRadius(jetsOf.r) * heartShare, gcam), away: holeAway(jetsOf, gcam) }', ' }', 5],
-  ['the web\'s own galaxies left at their size', 'draw-behind.ts', 'farSky.list = farDrawn(web, awayBy(along, Infinity));', 'farSky.list = web;', 2],
+  ['the web\'s own galaxies left at their size', 'draw-behind.ts', 'farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));', 'farSky.list = web;', 2],
+  ['the painted galaxies of a saved scene left at their size', 'draw-behind.ts', 'if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(),', 'if (along > 0 && web !== null) farSky.list = farDrawn(web,', 7],
+  ['plumes at their full length by a hole drawn far off', 'draw-behind.ts', ', away: holeAway(jetsOf, gcam) }', ' }', 8],
 ];
 if (process.argv.includes('--plants')) {
   let bad = 0;
@@ -49,11 +51,13 @@ if (process.argv.includes('--plants')) {
 const P = require('./NIGHT-SKY/pictures.cjs');
 const { L, W, H } = P;
 const C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts');
+const SIM = L.of('starfieldplus/sim.ts');
 const N = L.of('starfieldplus/nightsky.ts'), G = L.of('starfieldplus/galaxy.ts'), J = L.of('starfieldplus/jets.ts'), A = L.of('starfieldplus/faraway.ts');
 P.LAW.on = true;
 /** The most cells across a far galaxy may be, close to a star. */
 const MOST = 8;
-const put = { far: 0, what: '', plumes: 0 };
+const put = { far: 0, what: '', plumes: 0, away: 1 };
+let gone = 0;
 /** The longest run across of what a piece put down, one patch at a time. */
 function longest(was, now) {
   const seen = new Uint8Array(now.length);
@@ -83,7 +87,7 @@ const watch = (mod, name, pixelsAt, what) => {
     const was = px.slice();
     const said = real(...a);
     const long = longest(was, px);
-    if (what === 'plumes') put.plumes = px.reduce((n, c, i) => n + (c !== was[i] ? 1 : 0), 0);
+    if (what === 'plumes') [put.plumes, put.away] = [px.reduce((n, c, i) => n + (c !== was[i] ? 1 : 0), 0), a[4].away ?? 1];
     else if (long > put.far) [put.far, put.what] = [long, what];
     return said;
   };
@@ -95,14 +99,18 @@ watch(J, 'drawJets', 0, 'plumes');
 let looked = 0;
 /** One picture looked at: nothing far is large in it. */
 function look(p, where) {
-  Object.assign(put, { far: 0, what: '', plumes: 0 });
+  Object.assign(put, { far: 0, what: '', plumes: 0, away: 1 });
   p.draw();
   looked += 1;
   assert.ok(A.farNow.along > 0.99, `${where}: the sky has drawn away (${A.farNow.along.toFixed(2)})`);
   assert.ok(put.far <= MOST, `${where}: ${put.what} is ${put.far} cells across`);
   const hole = p.st.galaxy.holes.find((q) => q.giant);
   const B = L.of('starfieldplus/draw-behind.ts');
-  if (hole !== undefined && B.holeLight(hole, L.of('starfieldplus/grand.ts').grandRadius(hole.r), p.st.galaxy.realCamera ?? p.st.galaxy.camera) === 0) assert.equal(put.plumes, 0, `${where}: a hole too far to be seen has its plumes still standing (${put.plumes} cells)`);
+  // (By the galaxy's own camera, as the drawing has it; in a galaxy with its heart grown.)
+  if (hole !== undefined && J.hasJets(hole.r) && B.holeLight(hole, L.of('starfieldplus/grand.ts').grandRadius(hole.r), SIM.galaxyCameraOf(p.st.galaxy)) === 0) {
+    gone += 1;
+    assert.equal(put.plumes, 0, `${where}: a hole too far to be seen has its plumes still standing (${put.plumes} cells)`);
+  }
 }
 let at = 0;
 const clock = (m) => { at = m; S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((m / 60) * 600_000); };
@@ -150,9 +158,8 @@ const STATES = [
     for (const m of [taken * 60 - 0.5, taken * 60 + 0.5, taken * 60 + 5]) { on(p, m, 5); look(p, `minute ${m.toFixed(1)}, taken at ${(taken * 60).toFixed(1)}`); }
   }],
   ['in HOME, and in a giant whose hole throws plumes', () => {
-    for (const kind of ['home', 'elliptical', 'giant']) {
-      let p;
-      try { p = enter(26, { kind }); } catch { continue; }
+    for (const kind of ['home', 'giant']) {
+      const p = enter(26, { kind });
       P.stand(p, rim(p), { zoom: 0.05 });
       look(p, kind);
       P.stand(p, P.near(p.sky, 0.5), { zoom: 0.05 });
@@ -163,6 +170,7 @@ const STATES = [
     assert.ok(hole !== undefined && J.hasJets(hole.r), 'and this spiral\'s hole throws plumes, so they are judged');
     atWorld(p);
     look(p, 'a hole with plumes');
+    assert.ok(gone > 0, 'in one picture at the least the hole was out of sight, and its plumes with it');
   }],
   ['with a world\'s card open', () => {
     const p = enter(26);
@@ -178,6 +186,31 @@ const STATES = [
     look(p, 'card open, after the turn');
   }],
 ];
+STATES.push(['in a galaxy put back from a saved scene', () => {
+  const D = L.of('cyclical/dive.ts');
+  const p = enter(26);
+  atWorld(p);
+  const kept = JSON.parse(JSON.stringify(D.sceneOut(p.st)));
+  p.st.sky = null; // (As a page newly opened has it.)
+  D.sceneIn(p.st, kept, p.v, p.env);
+  p.sky = p.st.galaxy;
+  p.skip(60);
+  assert.ok(p.st.galaxy.visit?.planet >= 0, 'it is back at its world');
+  assert.equal(D.skyShown(p.st), null, 'with no list of the web\'s galaxies');
+  look(p, 'put back');
+  on(p, 76.2, 6);
+  look(p, 'put back, after the turn');
+}], ['by a star near enough to see the hole: its plumes are drawn off as it is', () => {
+  const p = enter(24);
+  const { galaxy: g } = p.st;
+  const hole = g.holes.find((q) => q.giant);
+  const [k] = g.systems.map((s, n) => [n, Math.hypot(s.x - hole.x, s.y - hole.y, s.z - hole.z)]).filter(([n]) => g.sb.how[n] === 0).sort((a, b) => a[1] - b[1])[0];
+  P.stand(p, k, { zoom: 0.05, turn: 0, rise: 0 });
+  look(p, 'the nearest star');
+  const away = L.of('starfieldplus/draw-behind.ts').holeAway(hole, SIM.galaxyCameraOf(g));
+  assert.ok(put.plumes > 0 && J.hasJets(hole.r), 'its plumes are seen');
+  assert.ok(away > 5 && Math.abs(put.away / away - 1) < 0.02, `they are drawn exactly as far off as it is (${put.away.toFixed(1)} times, the hole ${away.toFixed(1)})`);
+}]);
 const only = arg('--only');
 let held = 0;
 STATES.forEach(([what, run], n) => {
