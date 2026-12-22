@@ -5,13 +5,12 @@
 import { CARE } from '../starfieldplus/grand';
 import { type Points, sparkleIn } from '../starfieldplus/draw-sparkle';
 import type { StarState } from '../starfieldplus/state';
-import { writing, type Book } from './book';
+import type { Book } from './book';
+import { readingBook } from './book-held';
 import type { Fate } from './fate';
 import type { Field } from './field';
 import { SPARKLE, newPoints, sparkleAt, sparkling, type Sparkle } from './sparkle';
 
-/** The book's story stops here, wherever the galaxy is (a share of the cycle: the last act, when all holds still). */
-const STORY_TO = 0.85;
 /** How long it may work a step (ms), and how long it takes to come up once it is ready (ms). */
 const WORK_MS = 0.6;
 const COMES_UP = 1500;
@@ -34,13 +33,12 @@ type Joined = {
 };
 const JOINED = new WeakMap<StarState, Joined>();
 
-/** The one place that says how many suns are born when, and what pushes what: THE BOOK, from the galaxy's fate. */
+/** How many suns are born when, and what pushes what: THE BOOK (`book-held.ts`). */
 export function* making(sky: StarState, seed: number, cycle: number, fate: Fate): Generator<void, Sparkle, void> {
   const portrait = sky.portrait as NonNullable<StarState['portrait']>;
   const field = portrait.field as unknown as Field;
-  const suns = sky.systems.map(({ x, y, z, mass, heat }) => ({ x, y, z, mass, heat }));
-  const book: Book = yield* writing({ seed, suns, gas: (s) => field.at(s.x, s.y, s.z).gas, from: fate.ignite, tau: fate.tau, until: Math.min(fate.swallow, STORY_TO), lives: 'true' });
-  return yield* sparkling({ seed, cycle, book, suns, faint: portrait.grains, at: (x, y, z) => field.at(x, y, z) });
+  const book: Book = yield* readingBook(sky, seed, fate);
+  return yield* sparkling({ seed, cycle, book, suns: sky.systems, faint: portrait.grains, at: (x, y, z) => field.at(x, y, z) });
 }
 
 /** Once a step, in a galaxy: `f` how far its cycle has gone, `moment` the universe's clock and `real` the wall's (ms). `whole`: motion off, where no step may follow: all at once. */
