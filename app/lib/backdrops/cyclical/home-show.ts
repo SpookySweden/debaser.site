@@ -1,5 +1,5 @@
 import { greenAt, habitability, HABIT, LIFE_YEARS, lifeAt, type LifeNow, type WorldFacts } from '../../life/where';
-import { actAt, ageWords, fOfYears, yearsAt } from './cosmology';
+import { actAt, ageAt, ageWords, fOfYears, measuresAt, NO_MEASURE, NO_SCALE, yearsAt } from './cosmology';
 import { STILL_FROM } from './cycle';
 import type { HomeReading, Mark } from './home-arrival';
 
@@ -115,8 +115,12 @@ export function lifeAgeWord(f: number): string {
   return word;
 }
 
-/** The line under the LIFE scale: `PREVIEW · 82.0 MILLION YEARS IN · THE IGNITION`. */
-export const lifeMoment = (f: number, preview: boolean): string => `${preview ? 'PREVIEW' : 'NOW'} · ${ageWords(yearsAt(f))} IN · ${lifeAgeWord(f)}`;
+/** The line under the LIFE scale: `PREVIEW · 82.0 MILLION YEARS IN · THE IGNITION`; where there is no age to give, the panel's own words for that. */
+export function lifeMoment(f: number, preview: boolean): string {
+  const { age, noScale } = measuresAt(f);
+  const at = noScale ? NO_SCALE : age ? `${ageAt(f)} IN` : `AGE ${NO_MEASURE}`;
+  return `${preview ? 'PREVIEW' : 'NOW'} · ${at} · ${lifeAgeWord(f)}`;
+}
 
 /* ------------------------------------------------------------------ the panel's words */
 

@@ -32,6 +32,7 @@ const PLANTS = [
   ['potential before there is any gas', 'home-show.ts', ['w.litAt === null || years < LIFE_YEARS.protoFrom', 'w.litAt === null']],
   ['potential on worlds the winnowing lets go', 'home-show.ts', ['  if (room < HABIT.line) return 0;\n', '']],
   ["the LIFE scale as wide as the cycle", 'home-show.ts', ['to: 320e6', 'to: 60e9']],
+  ['an age made up where there is no scale', 'home-show.ts', ['const at = noScale ? NO_SCALE : age ?', 'const at = false ? NO_SCALE : true ?']],
   ['an unknown word shown as LIFE', 'home-show.ts', ["which === 'life' || which === 'entropy' ? which : 'off'", "which === 'entropy' ? which : 'life'"]],
   ["the lights put by the followed sun's ruler, not the galaxy's", 'home-show-sky.ts', ['const camera = galaxyCameraOf(galaxy, CAMERA);', 'const camera = galaxy.camera;']],
   ['stirring drawn as green', 'home-show-sky.ts', ['!life ? LIGHTS.entropy : sun.green > 0 ? LIGHTS.green : LIGHTS.stirring;', '!life ? LIGHTS.entropy : LIGHTS.green;']],
@@ -211,6 +212,7 @@ function check() {
     const thin = CO.fOfYears(100e6) - CO.fOfYears(50e6);
     ok(wide > 0.1 && thin < wide / 5, `3: the ignition can be dragged through (${(wide * 100).toFixed(0)}% of this scale, ${(thin * 100).toFixed(2)}% of the TIMELINE)`);
     ok(SH.lifeMoment(CO.fOfYears(82e6), true) === 'PREVIEW · 82.0 MILLION YEARS IN · THE IGNITION' && SH.lifeMoment(CO.fOfYears(1e10), false) === 'NOW · 10.0 BILLION YEARS IN · COSMIC DAWN', '3: the moment in words');
+    ok(/^NOW · NO SCALE · /.test(SH.lifeMoment(0, false)) && !/YEARS/.test(SH.lifeMoment(0, false)), `3: with no scale to give, no age is made up (${SH.lifeMoment(0, false)})`);
     const parts = SH.lifeParts({ green: 12, stirring: 1, worlds: 690, room: 0, suns: 0 });
     ok(parts.green === '12 WORLDS GREEN' && parts.stirring === '1 STIRRING' && parts.rest === 'OF 690', '3: LIFE\'s count in words');
     ok(SH.lifeParts({ green: 0, stirring: 0, worlds: 690, room: 0, suns: 0 }).rest === 'NOTHING LIVES YET', '3: and when nothing lives');
