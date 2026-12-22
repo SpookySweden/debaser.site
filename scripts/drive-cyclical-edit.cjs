@@ -359,7 +359,20 @@ async function main() {
     await shut();
     await sandbox();
     // The flight ends going round a sun, at the middle of the screen: its card first.
-    const sun = await press((id) => /^s[0-9]+b?$/.test(id), 60);
+    // A press on a planet rides with it, and the sun leaves the middle: from another stand then (the next sun, or FOLLOW's
+    // round back to the sun), up to four.
+    let sun = await press((id) => /^s[0-9]+b?$/.test(id), 60);
+    for (let n = 0; n < 4 && sun === null; n += 1) {
+      for (let e = 0; e < 5 && (await page.evaluate(() => document.documentElement.hasAttribute('data-sandbox'))); e += 1) {
+        await page.keyboard.press('Escape');
+        await sleep(600);
+      }
+      await knob(n % 2 === 0 ? 'nearest' : 'follow');
+      await sleep(6000);
+      await shut();
+      await sandbox();
+      sun = await press((id) => /^s[0-9]+b?$/.test(id), 60);
+    }
     if (sun === null) {
       await shot('sun-missed');
       const there = await page.evaluate(() => ({ sandbox: document.documentElement.hasAttribute('data-sandbox'), strip: document.querySelector('[data-sandbox-strip]') !== null, holder: document.querySelector('[data-omega-inspect]')?.outerHTML.slice(0, 300) ?? null, top: document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.outerHTML.slice(0, 200) }));
