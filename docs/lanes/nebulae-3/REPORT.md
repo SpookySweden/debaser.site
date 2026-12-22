@@ -57,13 +57,24 @@ screen) were built, timed, were no quicker, and were taken out again. The claim 
 5. **galaxy**: the whole galaxy, left alone for a minute with clouds behind you (the helper should now rest).
 
 ## Only at home
-- Speed: `check-cyclical-dive`, `check-starfieldplus-grand`, and the frame limit of `check-cyclical` (see below); the laptop timings above (`laptop.cjs` sends from SERVER).
+- Speed: `check-cyclical-dive`, `check-starfieldplus-grand`, and the frame limit in `check-cyclical` (green here in the last run at 6 ms, red once at 6.15 with other work beside it); the laptop timings above (`laptop.cjs` sends from SERVER).
 - `check-build-trace` and `check-floating-player` (a build or a server of the house's).
-- Red on `main` already, not run: `check-cyclical-true-colour`, `check-starfieldplus-omega`. Known red, another lane's: `check-starfieldplus-portrait`.
+- Red on `main` already, not run: `check-cyclical-true-colour`, `check-starfieldplus-omega`. Held by another lane: `check-starfieldplus-portrait` (outside this branch's list, not run).
 - Windows: no Windows browser was driven.
 
 ## Left as it is
-Fly out of a cloud with your back to it and never look round: it stays in the sky round you, a little extra work for the helper; the picture is right (last review, not a must-fix).
+- One for Luke's eye: in `5-in-the-browser.png` (the built site, another galaxy) the cloud's lower lump ends in rather straight edges. That is how the lane makes that cloud, not the join; nothing was changed.
+- Fly out of a cloud with your back to it and never look round: it stays in the sky round you, a little extra work for the helper; the picture is right (last review, not a must-fix).
 
 ## The proof
-Running on 4e5c09c1.
+On the code as it stands at 4e5c09c1 (after it only this report and the browser drive's aim changed), on this Linux machine, Node 24:
+- `run-checks` on every check this branch can reach but those kept at home: **137 of 137**. `verify` (lint, tokens, types, build): passed.
+- The lane's planted faults, one at a time: **32 of 32 red**. `check-omega-never-darker`: 8 of 9 caught; the one missed (0, "a fading star dimmed to black") is missed on plain `main` too, so its plant no longer bites there. Not this lane's.
+- STARFIELDPLUS against `main`: 540 pictures in 6 scenes, the same cell for cell.
+- A real browser (Chromium, Linux, the built site on mock data): into a spiral, its clouds there within 1.5 s from a thread of their own, a great cloud found, no page errors. `drive-omega-nebulae` first
+  went into the wrong galaxy: since SMOOTH ROLLS 2 the web's camera follows the wheel more slowly, and the drive rolled on before it was there. It now goes in by a click, as a visitor does, and says which galaxy it is in.
+- A fresh review by a helper that had not seen the reasoning: 2 must-fix faults, both mended; two more looks at the mends: none left.
+- The film and the pictures were made at fdc4bb64, before the last two joins with `main` (suns' lives, STORMS); the clouds' own code has not changed since.
+
+**A trap:** Node 22 (this machine's own) has a fault in its optimiser: `check-omega-nebula-live` stops with "ragged is not a function" in `cyclical/field.ts`. The same code is right with Node 24,
+with that optimisation off, and in Chromium. Use Node 24, as the fleet does.
