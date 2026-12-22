@@ -228,16 +228,16 @@ const RIVER_KEPT = 0.8;
 const STAR_MORE = 0.3;
 const STAR_ARMS = 7;
 /** How many of the small far galaxies there are in the clearest sky, how soon the galaxy's own suns hide them, and their inks (pale, warm and cool). */
-const SMALL_SHARE = 0.22;
+const SMALL_SHARE = 0.16;
 const SMALL_HID = 2.6;
 const YOUNG_DYES: readonly DyeName[] = ['light-blue', 'white', 'light-blue', 'candy', 'mint'];
 const FAR_DYES: readonly DyeName[] = ['vellum', 'salmon', 'light-blue', 'candy', 'coral', 'white', 'light-blue', 'vellum'];
 
-/** The web's galaxies as they are drawn, drawn away (kept: nothing is made a picture). */
+/** The web's galaxies as they are drawn, drawn away (kept: nothing is made a picture; a painted one has no ink of its own, so the last one's is taken off it). */
 const drawnFar: Far[] = [];
 function farDrawn(list: readonly Far[], by: number): Far[] {
   drawnFar.length = list.length;
-  for (let n = 0; n < list.length; n += 1) drawnFar[n] = Object.assign(drawnFar[n] ?? {}, list[n], { size: list[n].size / by });
+  for (let n = 0; n < list.length; n += 1) drawnFar[n] = Object.assign(drawnFar[n] ?? {}, list[n], { size: list[n].size / by, ink: list[n].ink });
   return drawnFar;
 }
 
@@ -331,7 +331,7 @@ export function drawBehind(f: OpenFrame) {
   farSky.list = web;
   const hour = skyHour(farSky.hour);
   // NIGHT SKY: the far galaxies, small and soft, where the galaxy's own suns do not stand in front (`./nightsky.ts`).
-  if (along > 0 && state.sky !== null) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE * hour.galaxies, grow: hour.grow, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: FAR_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), youngInks: YOUNG_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), young: hour.young, black });
+  if (along > 0 && state.sky !== null) drawSmall(pixels, w, h, gcam, { seed: portrait?.field?.seed ?? 0, share: along * SMALL_SHARE * (farSky.share ?? hour.galaxies), real: farSky.near, shown: along, grow: hour.grow, before: (x, y, z) => SMALL_HID * depthAt(state.sky as Sky, x, y, z), inks: FAR_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), youngInks: YOUNG_DYES.map((name, n) => farInk(palette, dye(palette, name), n)), young: hour.young, black });
   if (portrait !== null && !rush) {
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));

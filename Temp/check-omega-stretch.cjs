@@ -591,7 +591,7 @@ const nearestSystem = (state) => {
   const [jx, jy, jz] = sunPlace(ruled, j);
   // (2026-12-22: the rail frames its own points when asked for them as drawn, a moon's by its world: the stand-in does as it does.)
   FL.heldRail = (_live, sky, _count, drawn) => { const p = { x: jx, y: jy, z: jz }; if (drawn === true) sky.frame(p, j); return [p]; };
-  FH.FATED_OF.set(ruled, { hold: { key: 'x', event: { system: j }, size: 1 } });
+  FH.FATED_OF.set(ruled, { hold: { key: 'x', event: { system: j }, size: 1 }, wanderers: new Map() });
   const railPixels = new Uint32Array(W * H);
   FH.drawFated(ruled, railPixels, palette, W, H);
   FL.heldRail = railRail;

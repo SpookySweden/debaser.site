@@ -184,6 +184,8 @@ for (const stage of ['young', 'burning', 'fading']) {
     const taken = new Map();
     const last = new Map();
     for (const e of list) {
+      // (A second sun strikes nothing: no body is touched twice by one going by.)
+      if (e.kind === 'pass' || e.kind === 'caught') continue;
       const s = sys[e.system];
       ok(s !== undefined, '5: the system is the galaxy\'s');
       const key = e.planet < 0 ? `${e.system}:s` : `${e.system}:${e.planet}`;
