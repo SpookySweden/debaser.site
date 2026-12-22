@@ -1,3 +1,4 @@
+import { HOME } from './home-switch';
 import { actAt, ageAt, measuresAt, NO_MEASURE, NO_SCALE, yearsAt, type Moment } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, STILL_FROM } from './cycle';
 import { STAGES, stageWord, wordsOf } from './fate';
@@ -316,6 +317,19 @@ export function widthReadout(nowMs: number, minutes: number, meters: readonly { 
   const { f } = cycleAt(nowMs, minutes);
   const view = meters.find((meter) => meter.id === 'view-ly')?.value;
   return view !== undefined && view > 0 ? viewWidthLine(f, view) : widthLine(f);
+}
+
+/** The way in, said on the web: by hand (`click-go.ts`: a click flies to a galaxy, a second goes in), and where a click does something else or nothing, by the wheel. */
+export const WAY_IN = { click: 'CLICK A GALAXY TO FLY TO IT · CLICK IT AGAIN TO GO IN', wheel: 'ROLL THE WHEEL OVER A GALAXY TO GO IN' };
+
+/**
+ * With HOME switched off nothing on the web says that a galaxy can be gone into (HOME's rings and its panel did), so the corner says it
+ * in one line, while the web is there to go into (`view-ly` is sent only then); null anywhere else. `byWheel`: in SANDBOX, whose
+ * tools have the press, and with motion off, where nothing glides.
+ */
+export function wayIn(meters: readonly { id: string; value: number }[], byWheel: boolean): string | null {
+  if (HOME.on || meters.find((meter) => meter.id === 'scale')?.value !== 0 || !meters.some((meter) => meter.id === 'view-ly')) return null;
+  return byWheel ? WAY_IN.wheel : WAY_IN.click;
 }
 
 /** The line for the scale in view, or null when a reading it needs has not come. At share `f` of the cycle its cosmos distances are measured as WIDTH is (`trueShare`), and the parts that are distances are left out while there is nothing to measure against. */

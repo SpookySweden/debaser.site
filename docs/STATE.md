@@ -386,6 +386,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   minutes; the hover label after half a second still (`Engine.probe`, a worker question); AUTO steps DETAIL down (since
   2b it climbs back); a dimmed time-scale line in the corner label (`1 S = 28 MILLION YEARS`; PORTABLE `shared/time-scale.ts`).
   `Temp/check-cyclical-sandbox.cjs` (red under 25 plants); drive step 9; SPEC-3 ends with the OMEGA parity list.
+  HOME IS SWITCHED OFF since 2026-12-22 (Luke: "Home galaxy for now will be switched off. Will be implemented better later"):
+  `cyclical/home-switch.ts`. Every line here on HOME (its rings, panel, exceptions) is as it is with the switch on. Off, the galaxy
+  there is ordinary, OMEGA opens on the whole web and ESC goes back to it, and the corner says how to go into a galaxy. Lost in
+  a void, a dotted line at the edge points to the nearest lit galaxy, named, with its distance (`cyclical/light-way.ts`). Checks
+  `check-omega-home-off`, `check-omega-click-in`, `check-omega-light-way`; the way back: `docs/lanes/home-off/BACK.md`.
   Push 2a (2026-12-07; Luke 23:20Z: OMEGA IS STARFIELDPLUS-2, STARFIELDPLUS frozen at tag `starfieldplus-1`): at the deepest
   zoom, rolling once more over a dot goes into the HOME galaxy (since 2026-12-11 with no fade: THE ROAD, below), which IS
   STARFIELDPLUS (`cyclical/dive.ts` `omegaEngine` wraps the cosmos and one `starfieldplusEngine` state, imported): FIND,
@@ -503,6 +508,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   faint smudge of 7 cells at the most with no arms, at every hour and in every state; none is left once a universe has drawn in, nor for who stays in an old galaxy when the next begins
   (its hour is past its cycle's end); a giant hole's plumes draw off with it. `SMALL` in `nightsky.ts`, `away` in `jets.ts`. Check: `check-omega-near-sky` (9 states, 6 plants); a real
   page through the turn: `Temp/NIGHT-SKY/turn-drive.cjs`.
+  THREE MORE FOR THE SKY (2026-12-22): light only adds, so nothing but a hole, a night side or dust in front of light is darker than the theme's page (`starfieldplus/on-page.ts`,
+  `check-omega-never-darker`, every theme); in a night sky an old galaxy's hole is no larger than when it was young (`holeOff`, `faraway.ts`); and that sky follows the map: its far
+  galaxies are the web's own neighbours, in their places and inks, as many as are alight at that hour, with specks painted in behind (`cyclical/nightmap.ts`, `check-omega-sky-map`).
   The heart draws it in (2026-12-18): near wisps within three gulfs of a galaxy's giant heart stream round it and fall in (`heartveil.ts`), gas round suns that have died
   (`deadshells.ts`), far stars shimmer through the gas on their ray (`twinkle.ts`). SPACE SOUND (Luke, 2026-12-13, "Separate knob, off"): a LOOK knob, 0 as it comes;
   a low wash in gas clouds and a faint hiss in the gaps (`placesound.ts`, `spacesound.ts`, `SkySound.tsx`); planet wind is separate, space is silent unless it is on.
@@ -656,6 +664,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   WRECKAGE · 9 MIN LEFT`. spike-play.ts; spikeMoonsNow (fated-hookup) for L1's halo. spikeOf now picks from a seeded order
   (a world taken at one DETAIL moves only that pick). Checks: check-cyclical-spike-play (293 claims, 18 plants), the fated
   ones; drive-omega-spike (one film through a spike). Not yet: V4b's belt stir, G3 places, the mark's 'swallowed' word.
+  V4b SECOND SUNS (branch `claude/second-suns`, 2026-12-22; ships on Luke's yes to the two films in `docs/lanes/second-suns/`): a
+  PASS (3 minutes) or a CAUGHT sun (8 to 20; leaves, stays or sinks) is put on its system as one of its `companions` at its
+  moment and taken off after (`wander-play.ts`, pure; `wanderStep` in fated-live). Always a red dwarf dimmer than its host; it
+  pulls nothing; never inside its dealt width. Its brightening, glow and dotted orbit are laid over the picture by `drawFated`
+  (the drawing itself has no way to dim a second sun). Press and hold one to stop it; its mark stays red and on it while it is
+  there, and the flight from it keeps both suns in view. Check: check-omega-second-suns (30 plants); drive-omega-second-suns.
   GL1 WHERE YOU ARE (CYCLICAL, 88c1fb9 live 2026-12-13): inside a galaxy the corner label says where it stands on the web
   (`IN A KNOT OF 31 · NEAREST GALAXY 395 MILLION LY · PULLED HARD TOWARD A HOLE`; the hover too), read by patch from
   surroundings.ts, the same at every DETAIL; voids crowd first and thin from about minute 33. Check: check-omega-where (28

@@ -74,6 +74,9 @@ export const surveying = (state: OmegaState): boolean => {
   return mode === 'on' || mode === 'out';
 };
 
+/** Whether the chart is what is on the screen, at rest (not on the way out, back or there). */
+export const charted = (state: OmegaState): boolean => SURVEYS.get(state)?.mode === 'on';
+
 /** The biggest box of the universe's own shape on a grid `w` by `h`, in the middle of what the bars right across it (`solids`) leave of its height. */
 export function fitBox(w: number, height: number, solids: readonly Box[] = []): { x0: number; y0: number; bw: number; bh: number } {
   let [top, foot] = [0, height];
@@ -367,7 +370,7 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     if (box.length !== bw * bh) box = new Uint32Array(bw * bh);
     const inside: EngineEnv = { ...boxEnv(env), pointer: survey.mode === 'on' ? boxEnv(env).pointer : null };
     cyclicalEngine.render(cosmos, values, box, palette, inside);
-    drawMapMarks(cosmos, box, palette, inside);
+    drawMapMarks(cosmos, box, palette, inside, omegaEngine.cell(values));
     if (survey.mode === 'on') drawGoBracket(cosmos, box, palette, inside);
     for (let y = 0; y < h; y += 1) {
       const from = fold(y - y0, bh) * bw;
@@ -483,7 +486,7 @@ function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint
     return;
   }
   cyclicalEngine.render(cosmos, values, pixels, palette, env);
-  drawMapMarks(cosmos, pixels, palette, env);
+  drawMapMarks(cosmos, pixels, palette, env, omegaEngine.cell(values));
   // (On the way back to the web the web itself comes up; into a galaxy, which stood still, its own picture.)
   const { shot } = survey;
   if (shot !== null && shot.length === w * h && (survey.mode === 'out' || state.rung === 'galaxy')) drawShot(shot, survey, pixels, env, size, cam, spreadNow(cosmos));

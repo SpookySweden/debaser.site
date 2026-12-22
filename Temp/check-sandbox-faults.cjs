@@ -79,6 +79,8 @@ async function plants() {
 function check() {
   const OUT = path.join(process.env.SANDBOX_FAULTS_OUT || BUILT, 'backdrops');
   const need = (file) => require(path.join(OUT, file));
+  // (A second sun takes a crash's place in the list, and strikes nothing: this wants a moon or a world lost, so none is dealt here.)
+  Object.assign(need('cyclical/fated.js').BRIEF, { pass: false, caught: false });
   const O = need('cyclical/dive.js');
   const S = need('cyclical/sim.js');
   const C = need('cyclical/cycle.js');

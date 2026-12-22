@@ -3,15 +3,15 @@
  * `app/lib/life/where.ts`). Plants first: each plant below is a way the life layer could go wrong, and the claims are the
  * ones that catch them (--plants proves every one is caught). The claims:
  *   1. the sky is room warm (293 K) from 50 to 100 Myr, hotter before, cooler after, and keeps cooling;
- *   2. the ignition: a wet world in a lit system stirs between 50 and 80 Myr, never before 50; a dry world and a world with
+ *   2. the ignition: a wet world in a lit system stirs between 200 and 230 Myr, never before 200; a dry world and a world with
  *      no sun never stir; 200 worlds' starts spread through the window (a wave, not all at once);
- *   3. the winnowing: by 150 Myr every small body is still, even a wet lit one; an unfit planet is still; a habitable planet
+ *   3. the winnowing: by 300 Myr every small body is still, even a wet lit one; an unfit planet is still; a habitable planet
  *      keeps its glow whole;
- *   4. biospheres: a kept world goes GREEN between 100 and 250 Myr after its sun lit, never before; a small body never does;
+ *   4. biospheres: a kept world goes GREEN between 100 and 250 Myr after life could begin (its sun lit, and the ignition), never before; a small body never does;
  *      a world whose sun is swallowed goes BARREN;
  *   5. HOME is GREEN at every age, from 0;
  *   6. the hover words: nothing for a BARREN world, `LIFE: STIRRING` and `LIFE: GREEN`; a well's PROTO-LIFE line from 10 to
- *      50 Myr naming its old hole, and none outside it;
+ *      200 Myr naming its old hole, and none outside it; the primordials fade slowly from 100 to 200 Myr;
  *   7. pure: no clock, no Math.random, no DOM in the compiled module; the same answers twice; frozen inputs are fine.
  *
  * Compiled fresh on every run:
@@ -33,13 +33,17 @@ const PLANTS = {
   // A dry world stirs.
   'dry-stirs': ['if (w.water <= 0 || w.litAt === null)', 'if (w.litAt === null)'],
   // GREEN as soon as the sun lights, not "old enough".
-  'green-too-soon': ['w.litAt + exports.OLD_ENOUGH.least + seeded', 'w.litAt + 0 + seeded'],
+  'green-too-soon': ['+ exports.OLD_ENOUGH.least + seeded', '+ 0 + seeded'],
   // A swallowed sun keeps its worlds alive.
   'swallowed-lives': ['(w.outAt == null || years < w.outAt)', 'true'],
   // The sky never cools.
-  'sky-flat': ['return exports.WARM.room * Math.pow(exports.LIFE_YEARS.igniteTo / t, 2 / 3);', 'return exports.WARM.room;'],
+  'sky-flat': ['return exports.WARM.room * Math.pow(exports.WARM.to / t, 2 / 3);', 'return exports.WARM.room;'],
   // A barren world's hover says so.
   'barren-says': ["now.stage === 'BARREN' ? null :", 'false ? null :'],
+  // The primordials cut off, with nobody there until typical life.
+  'no-fade': ['return rise * left;', 'return years < exports.LIFE_YEARS.protoFadeFrom ? rise : 0;'],
+  // Typical life at the old date.
+  'old-date': ['igniteFrom: 200e6', 'igniteFrom: 50e6'],
   // The clock read.
   'clock': ['const clamp01 =', 'const NOW = Date.now();\nconst clamp01 ='],
 };
@@ -76,8 +80,8 @@ const claim = (text) => {
   console.log(text);
 };
 
-// A wet, temperate, thick-aired planet whose sun lit at 20 Myr.
-const fit = (seed, more = {}) => ({ seed, litAt: 20 * MYR, water: 0.6, living: 0.7, thick: true, ...more });
+// A wet, temperate, thick-aired planet whose sun lit at 100 Myr, with the first suns.
+const fit = (seed, more = {}) => ({ seed, litAt: 100 * MYR, water: 0.6, living: 0.7, thick: true, ...more });
 
 // 1. The sky's warmth.
 {
@@ -94,21 +98,21 @@ const fit = (seed, more = {}) => ({ seed, litAt: 20 * MYR, water: 0.6, living: 0
   const starts = [];
   for (let s = 1; s <= 200; s += 1) {
     const w = fit(s * 7919);
-    assert.equal(L.ignition(w, 49.9 * MYR), 0, 'nothing stirs before 50 Myr');
+    assert.equal(L.ignition(w, 199.9 * MYR), 0, 'nothing stirs before 200 Myr');
     const at = L.igniteAt(w);
-    assert.ok(at >= 50 * MYR && at <= 80 * MYR, `world ${s} stirs at ${at / MYR} Myr, within 50 to 80`);
+    assert.ok(at >= 200 * MYR && at <= 230 * MYR, `world ${s} stirs at ${at / MYR} Myr, within 200 to 230`);
     assert.ok(L.ignition(w, at + L.WAVE.rise) === 1 && L.lifeAt(w, at + L.WAVE.rise).stage === 'STIRRING', 'it stirs fully');
     starts.push(at);
-    assert.equal(L.ignition({ ...w, water: 0 }, 90 * MYR), 0, 'a dry world never stirs');
-    assert.equal(L.ignition({ ...w, litAt: null }, 90 * MYR), 0, 'a world with no sun never stirs');
+    assert.equal(L.ignition({ ...w, water: 0 }, 240 * MYR), 0, 'a dry world never stirs');
+    assert.equal(L.ignition({ ...w, litAt: null }, 240 * MYR), 0, 'a world with no sun never stirs');
   }
   const lo = Math.min(...starts) / MYR;
   const hi = Math.max(...starts) / MYR;
-  assert.ok(lo < 55 && hi > 75, `the starts spread through the window (${lo.toFixed(1)} to ${hi.toFixed(1)} Myr)`);
-  const late = fit(3, { litAt: 90 * MYR });
-  assert.equal(L.ignition(late, 89 * MYR), 0, 'a world whose sun lights late waits for it');
-  assert.ok(L.ignition(late, 95 * MYR) > 0, 'and stirs once it does');
-  claim(`the ignition: 200 wet lit worlds stir from ${lo.toFixed(1)} to ${hi.toFixed(1)} Myr; none before 50; dry and sunless never`);
+  assert.ok(lo < 205 && hi > 225, `the starts spread through the window (${lo.toFixed(1)} to ${hi.toFixed(1)} Myr)`);
+  const late = fit(3, { litAt: 240 * MYR });
+  assert.equal(L.ignition(late, 239 * MYR), 0, 'a world whose sun lights late waits for it');
+  assert.ok(L.ignition(late, 245 * MYR) > 0, 'and stirs once it does');
+  claim(`the ignition: 200 wet lit worlds stir from ${lo.toFixed(1)} to ${hi.toFixed(1)} Myr; none before 200; dry and sunless never`);
 }
 
 // 3. The winnowing.
@@ -117,17 +121,17 @@ const fit = (seed, more = {}) => ({ seed, litAt: 20 * MYR, water: 0.6, living: 0
   let unfit = 0;
   for (let s = 1; s <= 100; s += 1) {
     const moon = fit(s, { small: true }); // habitable facts, but small
-    assert.ok(L.lifeAt(moon, 90 * MYR).glow > 0, 'a small wet body stirs in the ignition');
-    assert.equal(L.lifeAt(moon, 150 * MYR).stage, 'BARREN', `small body ${s} is still by 150 Myr`);
+    assert.ok(L.lifeAt(moon, 240 * MYR).glow > 0, 'a small wet body stirs in the ignition');
+    assert.equal(L.lifeAt(moon, 300 * MYR).stage, 'BARREN', `small body ${s} is still by 300 Myr`);
     small += 1;
     const dry = fit(s, { living: 0.05 });
-    assert.equal(L.lifeAt(dry, 150 * MYR).stage, 'BARREN', `unfit planet ${s} is still by 150 Myr`);
+    assert.equal(L.lifeAt(dry, 300 * MYR).stage, 'BARREN', `unfit planet ${s} is still by 300 Myr`);
     unfit += 1;
-    const keep = fit(s, { litAt: 60 * MYR });
-    assert.equal(L.winnowing(keep, 140 * MYR), 1, 'a habitable planet keeps its glow whole');
-    assert.ok(L.lifeAt(keep, 149 * MYR).glow === 1, 'and is lit through the winnowing');
+    const keep = fit(s, { litAt: 110 * MYR });
+    assert.equal(L.winnowing(keep, 290 * MYR), 1, 'a habitable planet keeps its glow whole');
+    assert.ok(L.lifeAt(keep, 299 * MYR).glow === 1, 'and is lit through the winnowing');
   }
-  claim(`the winnowing: ${small} small bodies and ${unfit} unfit planets still by 150 Myr; habitable planets keep their glow`);
+  claim(`the winnowing: ${small} small bodies and ${unfit} unfit planets still by 300 Myr; habitable planets keep their glow`);
 }
 
 // 4. Biospheres.
@@ -136,7 +140,8 @@ const fit = (seed, more = {}) => ({ seed, litAt: 20 * MYR, water: 0.6, living: 0
   for (let s = 1; s <= 100; s += 1) {
     const w = fit(s);
     const at = L.greenAt(w);
-    assert.ok(at >= w.litAt + 100 * MYR && at <= w.litAt + 250 * MYR, `world ${s} goes green ${(at - w.litAt) / MYR} Myr after its sun`);
+    const from = Math.max(w.litAt, 200 * MYR);
+    assert.ok(at >= from + 100 * MYR && at <= from + 250 * MYR, `world ${s} goes green ${(at - from) / MYR} Myr after life could begin there`);
     assert.notEqual(L.lifeAt(w, at - 1).stage, 'GREEN', 'never before');
     assert.equal(L.lifeAt(w, at + 1 * MYR).stage, 'GREEN', 'GREEN once old enough');
     assert.notEqual(L.lifeAt(fit(s, { small: true }), at + 50 * MYR).stage, 'GREEN', 'a small body never goes green');
@@ -144,7 +149,7 @@ const fit = (seed, more = {}) => ({ seed, litAt: 20 * MYR, water: 0.6, living: 0
     assert.equal(L.lifeAt(out, at + 11 * MYR).stage, 'BARREN', 'a world whose sun is swallowed goes barren');
     greens += 1;
   }
-  claim(`biospheres: ${greens} kept worlds go GREEN 100 to 250 Myr after their sun lit; small bodies never; a swallowed sun ends it`);
+  claim(`biospheres: ${greens} kept worlds go GREEN 100 to 250 Myr after life could begin there; small bodies never; a swallowed sun ends it`);
 }
 
 // 5. HOME.
@@ -157,11 +162,16 @@ const fit = (seed, more = {}) => ({ seed, litAt: 20 * MYR, water: 0.6, living: 0
 // 6. The hover words.
 {
   assert.equal(L.lifeLine({ stage: 'BARREN', glow: 0, green: 0 }), null, 'a barren world says nothing');
-  assert.equal(L.lifeLine(L.lifeAt(fit(5), 90 * MYR)), 'LIFE: STIRRING');
-  assert.equal(L.lifeLine(L.lifeAt(fit(5), 300 * MYR)), 'LIFE: GREEN');
+  assert.equal(L.lifeLine(L.lifeAt(fit(5), 240 * MYR)), 'LIFE: STIRRING');
+  assert.equal(L.lifeLine(L.lifeAt(fit(5), 480 * MYR)), 'LIFE: GREEN');
   assert.equal(L.wellLine(20 * MYR, 'Ixi'), 'PROTO-LIFE · THE CODE ASSEMBLES · OF THE OLD HOLE IXI');
-  for (const t of [5, 50, 60]) assert.equal(L.wellLine(t * MYR, 'Ixi'), null, `no well line at ${t} Myr`);
-  claim(`the hover words: none when barren; "${L.lifeLine(L.lifeAt(fit(5), 90 * MYR))}", "LIFE: GREEN"; the well's line from 10 to 50 Myr`);
+  for (const t of [5, 200, 260]) assert.equal(L.wellLine(t * MYR, 'Ixi'), null, `no well line at ${t} Myr`);
+  claim(`the hover words: none when barren; "${L.lifeLine(L.lifeAt(fit(5), 240 * MYR))}", "LIFE: GREEN"; the well's line from 10 to 200 Myr`);
+  // The primordials: whole until the first suns at 100 Myr, then fading evenly, and gone as typical life begins at 200.
+  for (const t of [30, 60, 100]) assert.equal(L.protoLife(t * MYR), 1, `the primordials are whole at ${t} Myr`);
+  for (const [t, share] of [[125, 0.75], [150, 0.5], [175, 0.25]]) assert.ok(Math.abs(L.protoLife(t * MYR) - share) < 1e-9, `the primordials have faded to ${share} at ${t} Myr`);
+  assert.ok(L.protoLife(199 * MYR) > 0 && L.protoLife(200 * MYR) === 0, 'they are there until typical life begins');
+  claim('the primordials: whole to 100 Myr, half gone at 150, gone at 200, when typical life begins');
 }
 
 // 7. Pure.
@@ -172,8 +182,8 @@ const fit = (seed, more = {}) => ({ seed, litAt: 20 * MYR, water: 0.6, living: 0
     assert.ok(!new RegExp(`\\b${bad.replace('.', '\\.')}\\b`).test(code), `the module reads no ${bad}`);
   }
   const w = Object.freeze(fit(42));
-  const a = JSON.stringify([60, 120, 200, 400].map((t) => L.lifeAt(w, t * MYR)));
-  const b = JSON.stringify([60, 120, 200, 400].map((t) => L.lifeAt(w, t * MYR)));
+  const a = JSON.stringify([60, 120, 210, 260, 480].map((t) => L.lifeAt(w, t * MYR)));
+  const b = JSON.stringify([60, 120, 210, 260, 480].map((t) => L.lifeAt(w, t * MYR)));
   assert.equal(a, b, 'the same answers twice');
   claim('pure: no clock, no Math.random, no DOM; the same answers twice, on frozen inputs');
 }

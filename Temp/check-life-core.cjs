@@ -516,6 +516,7 @@ for (const { village, events } of [one, other]) {
   village.step(240);
   const [giver, hungry] = village.everyone.filter((n) => n.years >= 18);
   giver.values = { ...village.social.valuesOf(giver), SHARING: 90 };
+  village.farming.mind(giver).dread = 0; // (one who dreads the winter lays food by first: check-life-food says so)
   let shared = null;
   for (let i = 0; i < 180 && !shared; i += 1) {
     while (hungry.pouch.takeFood());
@@ -554,18 +555,21 @@ console.log('they live: all eat, none dies in ten days, and a hungry neighbour i
   assert.equal(second.band, null, 'nobody stays in a band with the dead');
   const child = village.population.devChild(second, third);
   assert.ok(child, 'a child is born');
+  const birth = teller.moments.find((m) => m.kind === 'born');
+  const lowered = (n) => n.charAt(0) + n.slice(1).toLowerCase();
+  assert.ok(birth && [second, third].every((p) => birth.text.includes(lowered(p.data.name))), 'a birth names both its parents');
   if (!third.pouch.hasFood) third.pouch.add('berries');
   assert.equal(village.social.askFor(second, third, 0), false, 'somebody asks for food and is told no');
   const all = events.map((e) => JSON.parse(e));
   const low = (n) => n.charAt(0) + n.slice(1).toLowerCase();
   const name = new Map([first, ...village.everyone].map((n) => [n.id, low(n.data.name)]));
-  const EVENT = { share: 'gave-food', repay: 'gave-food', refused: 'refused-food', born: 'born', gone: 'gone', arrived: 'arrived', band: 'band', insult: 'insult', expecting: 'expecting', 'taken-in': 'took-in', suitor: 'turned-down', dead: 'visited-dead' };
-  const ALSO = { 'taken-in': ['left-alone'], dead: ['counted-in', 'let-go'] };
-  const NOTE = { love: /^(.+) and (.+) fell in love$/, hate: /^(.+) NOW HATES (.+)$/, theft: /^(.+) STOLE \w+ FROM (.+?) \(/ };
+  const EVENT = { share: 'gave-food', repay: 'gave-food', refused: 'refused-food', born: 'born', gone: 'gone', arrived: 'arrived', band: 'band', insult: 'insult', expecting: 'expecting', 'taken-in': 'took-in', suitor: 'turned-down', dead: 'visited-dead', sowed: 'sowed', harvest: 'harvest', seed: 'ate-seed', store: 'shared-store', empty: 'store-empty', kept: 'inherited' };
+  const ALSO = { 'taken-in': ['left-alone'], dead: ['counted-in', 'let-go'], store: ['turned-away'], kept: ['gleaned', 'laid-by'] };
+  const NOTE = { love: /^(.+) and (.+) fell in love$/, hate: /^(.+) NOW HATES (.+)$/, theft: /^(.+) STOLE \w+ FROM (.+?)(?:'S STORE)? \(/ };
   const kinds = new Set();
   for (const m of teller.moments) {
     kinds.add(m.kind);
-    const pair = !['born', 'gone', 'arrived', 'taken-in', 'dead'].includes(m.kind);
+    const pair = !['born', 'gone', 'arrived', 'taken-in', 'dead', 'sowed', 'harvest', 'seed', 'empty', 'kept'].includes(m.kind);
     const found = EVENT[m.kind]
       ? all.some((e) => (e.type === EVENT[m.kind] || ALSO[m.kind]?.includes(e.type)) && e.day === m.day && e.time === m.time && name.get(e.actor) === m.who && (!pair || name.get(e.target) === m.to))
       : village.notes.some((n) => {

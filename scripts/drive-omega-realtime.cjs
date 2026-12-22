@@ -7,6 +7,7 @@
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-omega-realtime.cjs
  */
+process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (home-switch.ts): held here as it is with the switch on
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
