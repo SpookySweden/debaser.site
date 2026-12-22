@@ -29,7 +29,8 @@ function stood(it, systems, { age = it.age, off = [], side = Number(opt.side ?? 
 /** The picture with these standing in it. */
 function shot(p, list, { frames = 10, expose = 1 } = {}) {
   LAW.on = true;
-  globalThis.__nebulae = undefined;
+  // (The old clouds are never drawn, not even in the frames before: their afterglow would show.)
+  globalThis.__nebulae = () => {};
   for (let k = 0; k < frames; k += 1) { p.skip(1); p.draw(); }
   let ms = 0;
   globalThis.__nebulae = (px, w, h, camera, ground, away) => { p.gcam = { ...camera }; const t = process.hrtime.bigint(); D.drawStanding(px, w, h, camera, list, { inks, ground, expose, away }); ms = Number(process.hrtime.bigint() - t) / 1e6; };
@@ -44,10 +45,21 @@ function lookAt(p, to, turn = 0, rise = 0) { const g = p.sky, c = g.camera; cons
 module.exports = { P, stood, shot, deal, say, lookAt, opt, L };
 let hour = Number(opt.hour ?? 24);
 const SCENES = {
+  /** Where a dark cloud stands before a lit one, seen from a star: the best few. */
+  fronts: () => {
+    const p = into({ hour: 24 }), g = p.sky, all = deal(p, hour), found = [];
+    all.filter((n) => n.kind === 'dark').forEach((d, nth) => all.filter((n) => n.kind === 'birth').forEach((b) => g.systems.forEach((s, k) => {
+      const [u, v] = [[d.x - s.x, d.y - s.y, d.z - s.z], [b.x - s.x, b.y - s.y, b.z - s.z]], [lu, lv] = [Math.hypot(...u), Math.hypot(...v)];
+      if (lu > lv || lu < d.size * 1.05 || lu > d.size * 3.5) return;
+      const off = Math.acos(Math.min(1, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / lu / lv)), [wd, wb] = [d.size / lu, b.size / lv];
+      found.push([(wd * 0.5 + wb * 0.5 - off) * Math.min(wd, wb), nth, k, off, wd, wb]);
+    })));
+    found.sort((a, b) => b[0] - a[0]).slice(0, 6).forEach((f) => console.log(`dark nth=${f[1]} at=${f[2]} apart ${f[3].toFixed(2)} wide ${f[4].toFixed(2)} before ${f[5].toFixed(2)}`));
+  },
   list: () => { const p = into({ hour }); for (const it of deal(p, hour)) console.log(say(it, p.sky)); },
   /** From a system (`at`), looking at the nth of a kind, or from its own sun. */
   one: () => {
-    const p = into({ hour: 24 }), g = p.sky, all = deal(p, hour), heart = g.holes.find((q) => q.giant);
+    const p = into({ hour: 24 }), g = p.sky, all = deal(p, hour), heart = g.holes.find((q) => q.giant), others = [];
     let it = all.filter((n) => n.kind === (opt.kind ?? 'birth'))[Number(opt.nth ?? 0)];
     // (A dark one: from the star that has it most nearly before the galaxy's bright middle.)
     const before = (s) => { const [a, b] = [[it.x - s.x, it.y - s.y, it.z - s.z], [heart.x - s.x, heart.y - s.y, heart.z - s.z]]; const [la, lb] = [Math.hypot(...a), Math.hypot(...b)]; return la > lb || la < it.size * 0.7 || la > it.size * 4 ? -9 : (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / la / lb; };
@@ -59,9 +71,11 @@ const SCENES = {
     if (opt.out !== undefined) { const v = g.visit; let [a, b] = [0.02, 1e6]; let c = null; globalThis.__nebulae = (_p, _w, _h, camera) => { c = { ...camera }; }; for (let n = 0; n < 22; n += 1) { const m = Math.sqrt(a * b); v.zoom = v.shown = m; lookAt(p, it, Number(opt.turn ?? 0), Number(opt.rise ?? 0)); p.draw(); if (Math.hypot(c.x - it.x, c.y - it.y, c.z - it.z) > Number(opt.out) * it.size) b = m; else a = m; } v.zoom = v.shown = a; }
     if (it.kind === 'planetary' || it.kind === 'remnant') g.sb.how[it.sun] = L.of('starfieldplus/powers.ts').DWARF;
     lookAt(p, it, Number(opt.turn ?? 0), Number(opt.rise ?? 0));
+    if (opt.front === '1') all.filter((n) => n !== it && n.kind === 'birth').forEach((n) => others.push(stood(n, g.systems)));
     const ages = (opt.ages ?? String(it.age)).split(',').map(Number);
     const list = ages.map((age) => stood(it, g.systems, { age, off: opt.off === undefined ? [] : opt.off.split(',').map(Number) }));
-    const px = list.map((s) => shot(p, [s], { expose: Number(opt.expose ?? 1) }));
+    if (opt.both === '1') list.push(stood(it, g.systems, { off: it.suns.map((_, n) => n) }));
+    const px = list.map((s) => shot(p, [s, ...others], { expose: Number(opt.expose ?? 1) }));
     png(path.join(out, (opt.name ?? name) + '.png'), px, px.length, W, H, Number(opt.big ?? 2), p.env.ground);
     console.log(say(it, g), 'from', from, 'off by', Math.hypot(g.systems[from].x - it.x, g.systems[from].y - it.y, g.systems[from].z - it.z).toFixed(0), `drawn in ${p.ms.toFixed(0)} ms, zoom ${g.visit.zoom.toFixed(2)}, camera ${(Math.hypot(p.gcam.x - it.x, p.gcam.y - it.y, p.gcam.z - it.z) / it.size).toFixed(2)} sizes off, along ${L.of('starfieldplus/faraway.ts').farNow.along.toFixed(2)}`);
   },

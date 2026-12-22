@@ -43,7 +43,7 @@ export type Nebula = {
 };
 
 /** How long each kind stands, in shares of the cycle. */
-export const LIFE: Record<NebulaKind, number> = { birth: 0.11, reflection: 0.11, dark: 0.25, planetary: 0.03, remnant: 0.035 };
+export const LIFE: Record<NebulaKind, number> = { birth: 0.11, reflection: 0.11, dark: 0.25, planetary: 0.05, remnant: 0.035 };
 /** The mass from which a sun ends in a blast (this galaxy's suns go from 0.6 to 3.2: its heaviest tenth stand for the real ones over 8). */
 export const HEAVY = 2.75;
 /** The share of its suns that die over a whole life (`new-stars.ts` AGE_DWARFS). */
@@ -84,18 +84,25 @@ export function nebulaeAt(suns: readonly DealSun[], field: Field, seed: number, 
     const inside = suns.map((s, k) => k).filter((k) => k !== sun && Math.hypot(suns[k].x - x, suns[k].y - y, suns[k].z - z) < size * 0.95);
     out.push({ kind, seed: own, sun, x, y, z, size, age, suns: sun < 0 ? inside : [sun, ...inside], along: Math.atan2(z, x) + Math.PI / 2, waist });
   };
+  // Where the gas is thickest suns are made soonest: the hot ones in order of the gas they stand in, spread over the making.
+  const gasOf = suns.map((s) => at(s.x, s.y, s.z).gas);
+  const turnOf = (hot: boolean): Map<number, number> => {
+    const these = suns.map((s, k) => k).filter((k) => (hot ? suns[k].heat >= HOT && gasOf[k] >= LEAST.birth : suns[k].heat >= BRIGHT && suns[k].heat < HOT && gasOf[k] >= LEAST.reflection)).sort((a, b) => gasOf[b] - gasOf[a]);
+    return new Map(these.map((k, n) => [k, (n + 0.5) / these.length]));
+  };
+  const turns = [turnOf(true), turnOf(false)];
   for (let k = 0; k < suns.length; k += 1) {
     const s = suns[k];
     const own = (Math.imul(seed ^ 0x3b9ac9ff, 31) + Math.imul(k + 1, 0x9e3779b1)) >>> 0;
     const random = seeded(own);
-    const [u, turn, off, big, tip, waist] = [random(), random() * Math.PI * 2, random(), random(), random(), random()];
-    const { gas } = at(s.x, s.y, s.z);
+    const [turn, off, big, tip, waist] = [random() * Math.PI * 2, random(), random(), random(), random()];
+    const gas = gasOf[k];
     const kind = s.heat >= HOT ? 'birth' : s.heat >= BRIGHT ? 'reflection' : null;
     if (kind !== null && gas >= LEAST[kind]) {
       // (A sun is hardly ever at its cloud's middle: they are made at the edge the last ones pushed.)
       const size = (kind === 'birth' ? 120 : 62) * (0.75 + 0.35 * big + 0.45 * Math.min(1, gas / 0.6));
       const d = size * (0.16 + 0.24 * off);
-      add(kind, own, k, s.x + Math.cos(turn) * d, s.y + (tip - 0.5) * d, s.z + Math.sin(turn) * d, size, born + MADE(u) * lasts);
+      add(kind, own, k, s.x + Math.cos(turn) * d, s.y + (tip - 0.5) * d, s.z + Math.sin(turn) * d, size, born + MADE(turns[kind === 'birth' ? 0 : 1].get(k) ?? 1) * lasts);
     }
     // Its death, when its own draw says (`ageStars` puts it out at the same moment).
     const dies = ageDraw(k) / DIE;
@@ -107,7 +114,7 @@ export function nebulaeAt(suns: readonly DealSun[], field: Field, seed: number, 
     const [turn, r, y, u, big, keep] = [random() * Math.PI * 2, Math.sqrt(random()) * field.radius * 1.1, (random() - 0.5) * 90, random(), random(), random()];
     const [x, z] = [Math.cos(turn) * r, Math.sin(turn) * r];
     const { dust } = at(x, y, z);
-    const size = 60 + 75 * big;
+    const size = 75 + 85 * big;
     if (dust < LEAST.dark || keep > dust * 2.2 || suns.some((s) => s.heat >= HOT && Math.hypot(s.x - x, s.y - y, s.z - z) < size + 60)) continue;
     add('dark', (Math.imul(seed, 131) + Math.imul(n + 7, 0x85ebca6b)) >>> 0, -1, x, y, z, size, born - LIFE.dark * 0.3 + MADE(u) * lasts);
   }
