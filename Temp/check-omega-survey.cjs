@@ -8,7 +8,7 @@
  *  5. rolling out past the furthest zoom comes here; a roll in leaves it for that place; ESC goes back;
  *  6. rolled in or clicked, it goes to that very place; other galaxies by then (DETAIL, a new cycle) and SANDBOX leave you where you were;
  *  7. reduced motion: one press, one still picture; the page has the key and the engine.
- *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen, bars, jump
+ *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen, bars, jump, sink
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -18,6 +18,7 @@ const { REPO, engine, random } = require('./THE-VIEW/load.cjs');
 
 const PLANTS = {
   // The box filled, not fitted; the root you were on looked through; the zoom not following the spread; the strips not the map going round; what crosses the edge cut off there.
+  sink: [/\* \(scale < 1 \? edgeAt\(cosmos\.rails\.f, share\) : 1\)/, '* 1'],
   jump: [/y: fold\(cam\.y - off/, 'y: fold(cam.y + 0 * off'],
   bars: [/else if \(each\.y1 >= height/, 'else if (each.y1 > height'],
   fill: [/const tall = w \/ W <= h \/ H;/, 'const tall = w / W > h / H;'],
@@ -144,6 +145,18 @@ part('bars', () => {
   });
   const by = fits.indexOf(Math.max(...fits)) - 12;
   ok(Math.abs(by) <= 1, `the crunch begins where the chart was (${by} rows off)`);
+  // In the crunch all of it is on the screen already: W moves nothing.
+  const late = sky(0.96, 240, 135);
+  late.env.solids = run.env.solids;
+  late.step(1, 0);
+  const web = late.draw();
+  late.act('survey');
+  let most = 0;
+  for (let k = 0; k < 8; k += 1) {
+    late.step(1, 0);
+    most = Math.max(most, same(web, late.draw()));
+  }
+  ok(most < web.length / 100, `W in the crunch moves nothing (${most} of ${web.length} cells differ)`);
 });
 
 /* ---------------------------------------------------------------- 2. every act: the chart is the whole web, and goes round */

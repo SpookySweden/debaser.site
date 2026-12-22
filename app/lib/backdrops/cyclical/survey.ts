@@ -464,7 +464,8 @@ function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint
     const { y0, bh } = boxOf(env);
     const { about } = survey;
     // (Its middle goes from the screen's to the chart's; rolled in at a cell, that cell stays where it is.)
-    const middle = about?.y ?? y0 + bh / 2;
+    // (In the crunch the chart is drawn round the screen's own middle: `drawChart`.)
+    const middle = about?.y ?? h / 2 + (y0 + bh / 2 - h / 2) * (scale < 1 ? edgeAt(cosmos.rails.f, share) : 1);
     const from = about?.y ?? h / 2 + (middle - h / 2) * fitted;
     const across = about?.x ?? w / 2;
     for (let y = 0; y < h; y += 1) {

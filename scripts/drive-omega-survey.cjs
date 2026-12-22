@@ -251,8 +251,18 @@ function unmoved(a, b) {
   await sleep(4000);
   await page.evaluate(() => document.activeElement?.blur?.());
   await page.keyboard.press('w');
-  await sleep(2600);
+  await sleep(400);
+  // (The beat box covers the sky, which rests meanwhile and says nothing: put away, it says where it is.)
+  await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
+  await sleep(3500);
   say((await page.locator('[data-cyclical-survey]').count()) === 0, 'on the beat box W is its note, not WHOLE');
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.evaluate(() => document.documentElement.removeAttribute('data-site-hidden'));
+  await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', code: 'F24', bubbles: true, cancelable: true })));
+  await sleep(400);
+  await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
+  await sleep(3500);
+  say((await page.locator('[data-cyclical-survey]').count()) === 1, 'and the same look does see WHOLE when nobody else took the W');
   await calm(browser);
   say(errors.length === 0, `no page errors${errors.length > 0 ? `: ${errors[0]}` : ''}`);
   await browser.close();
