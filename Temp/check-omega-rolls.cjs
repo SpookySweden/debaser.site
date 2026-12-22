@@ -15,8 +15,18 @@
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/knobs.ts app/lib/backdrops/wheel.ts app/lib/backdrops/engine.ts --outDir Temp/omega-rolls-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
  *   OMEGA_ROLLS_SEEDS=12 for a longer run by hand.
+ *
+ * It says nothing about speed, and no longer asks the machine's: OMEGA sheds detail and cuts work short by how many
+ * milliseconds it took (`CARE`, the ground's governor, the foresight's budget), so the same seed rolled another road on a
+ * slower or busier computer. `performance.now` is the check's own here: a fixed step on at every reading, a quick machine's on
+ * the odd seeds (nothing cut short) and a slow one's on the even (every budget spent at once). The same run everywhere.
  */
 const path = require('node:path');
+
+const READING = { quick: 0.01, slow: 12 };
+let reading = READING.quick;
+let read = 0;
+performance.now = () => (read += reading);
 
 const OUT = path.join(process.env.OMEGA_ROLLS_OUT || path.join(__dirname, 'omega-rolls-out'), 'backdrops');
 const O = require(path.join(OUT, 'cyclical/dive.js'));
@@ -65,6 +75,7 @@ const outOf = new Set();
 
 for (let seed = 1; seed <= SEEDS; seed += 1) {
   const rand = rng(seed * 7919);
+  reading = seed % 2 === 1 ? READING.quick : READING.slow;
   let t = C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((0.15 + 0.6 * rand()) * 3_600_000);
   S.CYCLICAL_CLOCK.now = () => t;
   const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0 });
