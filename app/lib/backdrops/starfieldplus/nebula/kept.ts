@@ -301,7 +301,7 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
     const { under, over } = t;
     const plain = blur === 0;
     // (Its dots are wider than a cell: two cells side by side share one look.)
-    const many = blur > 200 ? 2 : 1;
+    const many = blur > 100 ? 2 : 1;
     const X1 = (P1 * shareP + S1 * shiftP) * kx * FINE;
     const Y1 = (Q1 * shareP + S1 * shiftQ) * ky * FINE;
     const [W, H] = [tw * FINE, th * FINE];

@@ -73,8 +73,8 @@ const ASKED = 2;
 const REST = 3;
 /** A need from here on can't wait. */
 const AT_ONCE = 40;
-/** While the sky moves by less than so many cells a picture its rows are gone over in three turns, up to `more` in two, and past that every other row stands for two. */
-const ROWS = { moved: 0.5, more: 1.4 };
+/** While the sky stands still (moves by less than `still` cells a picture) its rows are gone over in four turns; by less than `moved` in three, up to `more` in two, and past that every other row stands for two. */
+const ROWS = { still: 0.05, moved: 0.5, more: 1.4 };
 /** Seconds a cloud out of sight keeps its picture. */
 const FORGET = 20;
 
@@ -317,13 +317,13 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   views.sort((p, q) => q.members[0].off * q.members[0].stood.size - p.members[0].off * p.members[0].stood.size);
   views.push(round);
   let [drawn, cells, bytes] = [0, 0, 0];
-  // While what is seen hardly moves, a third of the rows are gone over a picture; when it moves a little, half; and when it moves on (as a world you follow goes round its sun),
+  // While what is seen stands still, a quarter of the rows are gone over a picture, or a third when it hardly moves; when it moves a little, half; and when it moves on (as a world you follow goes round its sun),
   // every other one, and the one under it is its double.
   const { was } = held;
   const swing = Math.max(Math.hypot(camera.fx - was.fx, camera.fy - was.fy, camera.fz - was.fz), Math.hypot(camera.rx - was.rx, camera.ry - was.ry, camera.rz - was.rz)) * focal;
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : v.moved), 0);
   const whole = held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.more || dt >= 0.1;
-  const turns = swing + slide > ROWS.moved ? 2 : 3;
+  const turns = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : 4;
   if (held.sheet.length !== w * h) held.sheet = new Int32Array(w * h);
   Object.assign(held, { wide: w, swing, was: { ...camera }, row: (held.row + 1) % turns });
   const { sheet } = held;
