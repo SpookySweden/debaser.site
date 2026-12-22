@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesAttributes, type Attributes } from '../lib/web/attribute-filters';
 import { useMemo, useState, type ReactNode } from 'react';
 import { digLine, useDigging, type Digging } from '../lib/tag-station/more';
 import { keepShownFirst, sinkPoor } from '../lib/tag-station/title-quality';
@@ -8,6 +9,7 @@ import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import type { WebItem } from '../lib/web/types';
 import { NoPlayerRow } from './WebPickedList';
+import { AskedAttributes } from './media-card/UnknownMark';
 import { useMediaView, viewListClass } from '../lib/web/media-view';
 
 const STEP = 12;
@@ -16,20 +18,21 @@ const SECTION_ID = 'web-catalogue-finds';
 /** The sources the catalogue holds rows from. A search of any other is about that source alone. */
 const CATALOGUE_SOURCES = new Set(['all', 'internet_archive', 'peertube', 'openverse']);
 
-export type CatalogueFinds = Digging & { rows: StationItem[]; asked: boolean };
+export type CatalogueFinds = Digging & { rows: StationItem[]; asked: boolean; attributes: Attributes };
 
 /**
  * MEDIA search's tagged rows (SPEC-discover.md): the words the search typed, looked up in the pool's files. Their own request, so the outside sites are neither waited on nor slowed. Only with
  * words and no `from:`; TYPE keeps its own kind and one SOURCE keeps its own platform.
  */
-export function useCatalogueFinds(search: { query: string; source: string; type: string; authors: readonly string[] } | null): CatalogueFinds {
+export function useCatalogueFinds(search: { query: string; source: string; type: string; authors: readonly string[]; attributes?: Attributes } | null): CatalogueFinds {
   const text = search !== null && search.authors.length === 0 && CATALOGUE_SOURCES.has(search.source) ? search.query.trim() : '';
   const digging = useDigging(text.length > 0 ? { q: text } : null);
   const { items } = digging.answer;
   const source = search?.source ?? 'all';
   const type = search?.type ?? 'all';
-  const rows = useMemo(() => sinkPoor(items.filter((item) => (type === 'all' || item.kind === type) && (source === 'all' || item.platform === source))), [items, source, type]);
-  return { ...digging, rows, asked: text.length > 0 };
+  const attributes = JSON.stringify(search?.attributes ?? {});
+  const rows = useMemo(() => sinkPoor(items.filter((item) => (type === 'all' || item.kind === type) && (source === 'all' || item.platform === source) && matchesAttributes(item, JSON.parse(attributes) as Attributes))), [items, source, type, attributes]);
+  return { ...digging, rows, asked: text.length > 0, attributes: search?.attributes ?? {} };
 }
 
 /** One fixed line above the results, the same height whatever it says, so the tagged rows arriving never move what the reader is looking at. */
@@ -71,7 +74,7 @@ export default function WebCatalogueFinds({ finds, resultIds, renderRow, listCla
     <section id={SECTION_ID} aria-label="From the tagged catalogue" className="mt-3" data-catalogue-finds={rows.length}>
       <p className="text-label font-bold text-ink-quiet">ALSO TAGGED WITH YOUR WORDS</p>
       <ul className={listClass ?? viewListClass(view)}>
-        {rows.slice(0, shown).map((item) => (item.seenOnly ? <NoPlayerRow key={item.id} item={item} /> : renderRow({ ...item, tags: item.words.map((word) => word.word) })))}
+        {rows.slice(0, shown).map((item) => (item.seenOnly ? <AskedAttributes.Provider key={item.id} value={finds.attributes}><NoPlayerRow item={item} /></AskedAttributes.Provider> : renderRow({ ...item, tags: item.words.map((word) => word.word) })))}
       </ul>
       {rows.length > shown || finds.more ? (
         <div className="mt-1 flex flex-wrap items-center gap-1">

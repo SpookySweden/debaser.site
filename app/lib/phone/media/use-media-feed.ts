@@ -1,5 +1,6 @@
 'use client';
 
+import { hasAttributes, impossibleWords } from '../../web/attribute-filters';
 import { useEffect, useMemo, useState } from 'react';
 import type { WebStreamItem } from '../../web/dedupe';
 import { pickSeed } from '../../web/recommend';
@@ -47,7 +48,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
   const youtube = useYourYouTube();
   const subscribed = youtube.standing;
   // The search and its live merge: the desktop's own hook (use-media-search.ts, R1204-10), its addresses under /m.
-  const { draft, setDraft, shown, list, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, extraHosts, busy, restart, browseWith, loadMore, showMore, hold } = useMediaSearch(params, {
+  const { draft, setDraft, shown, list, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, extraHosts, busy, emptied, restart, browseWith, loadMore, showMore, hold } = useMediaSearch(params, {
     subscribed,
     // The phone's own addresses under /m; the MEDIA window (R1205-10) writes none.
     address: options.address ?? phoneMediaAddress,
@@ -94,7 +95,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
   const { picksOrdered, drawn } = usePicksOrder(shown, list.shown, taste, openedAt, notForMe);
 
   // The default feed, ranked for this reader 12 at a time, with BROWSER's cards among it: the desktop's own hook (R1201-12).
-  const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters);
+  const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters) && !hasAttributes(shown.filters);
   const { mixed, feedRows, folded, fromBrowsing, moreFeed } = useRankedFeed({
     on: mixOn,
     hasRows: list.shown.length > 0,
@@ -114,7 +115,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
   // WebStream.tsx 1229-1246: nothing to show and nothing searched: the page asks for something rather than draw nothing.
   const browsing = shown.kind === 'stream' || (shown.kind === 'search' && shown.picked === true);
   const browsed = shown.kind === 'link' ? null : shown.filters;
-  const nextSeed = browsing && browsed !== null && empty && !busy && !failed && !isReadingSource(browsed.source) ? pickSeed({ kino: browsed.source === 'kino', kind: browsed.type }, taste, tried, openedAt) : null;
+  const nextSeed = browsing && browsed !== null && impossibleWords(browsed) === null && empty && !emptied && !busy && !failed && !isReadingSource(browsed.source) ? pickSeed({ kino: browsed.source === 'kino', kind: browsed.type }, taste, tried, openedAt) : null;
   useEffect(() => {
     if (nextSeed === null || browsed === null) return;
     browseWith(nextSeed, browsed);
@@ -134,7 +135,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
             : entry,
         );
   const moreKey: 'feed' | 'list' | 'retry' | null =
-    mixed !== null && feedRows !== null && mixed.length > feedRows.length ? 'feed' : (mixed === null && Object.keys(cursors).length > 0 && !empty) ? 'list' : failed && empty ? 'retry' : null;
+    mixed !== null && feedRows !== null && mixed.length > feedRows.length ? 'feed' : (mixed === null && Object.keys(cursors).length > 0 && (!empty || emptied)) ? 'list' : failed && empty ? 'retry' : null;
 
   return {
     draft,
@@ -145,6 +146,7 @@ export function useMediaFeed(params: { get(name: string): string | null; getAll?
     entries,
     browsedKeys: fromBrowsing,
     busy,
+    emptied,
     asking,
     problems,
     unsorted: unsortedFor(shown),

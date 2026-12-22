@@ -1,5 +1,6 @@
 'use client';
 
+import { UnknownMark } from './media-card/UnknownMark';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { closeFloatingIfMine, floatingState, playCount, playFloating } from '../lib/ui/floating-player';
 import { PLATE_LARGE } from '../lib/ui/controls';
@@ -205,6 +206,7 @@ export default function WebMediaRow({ item, titleId }: { item: WebStreamItem & {
           </p>
           {item.creator ? <p className="text-label text-ink-quiet wrap-anywhere">{item.creator}</p> : null}
           {facts.length > 0 ? <p className="text-label text-ink-quiet wrap-anywhere">{facts.join(' · ')}</p> : null}
+          <UnknownMark item={item} />
           {part ? <p className="text-label font-bold text-ink wrap-anywhere">{`NOW PICKED: ${part.title}`}</p> : null}
           {description ? <p className="mt-0.5 line-clamp-3 text-prose text-ink wrap-anywhere">{description}</p> : null}
           {details ? (
@@ -383,6 +385,7 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
             <AudioSubsFlags audio={contentLanguage(item)} burnedIn={burnedInSubtitles(item.title)} className="ml-1.5" />
           </p>
           <p className="text-label text-ink-quiet wrap-anywhere">{facts.join(' · ')}</p>
+          <UnknownMark item={item} />
           {item.description ? <p className="mt-0.5 line-clamp-3 text-prose text-ink wrap-anywhere">{item.description}</p> : null}
           {seasons.length > 0 ? (
             <ul aria-label={`Seasons of "${item.title}"`} className="mt-0.5 flex flex-wrap gap-x-2 text-label text-ink">
