@@ -41,8 +41,8 @@ const PLANT_LS = { 'heart-quiet': ['        sb.onCrash?.({ t: Number.NaN, x: b.x
 // "45 held" on the plant for that reason, 2026-12-12), but it does carry the command line.
 const plantArg = process.argv.find((a) => a.startsWith('--plant='));
 const plant = plantArg ? plantArg.slice(8) : process.env.FORESEE_PLANT;
-// FORESEE_NOTIME=1 leaves the timing lines out (for working on a loaded machine); the real run never sets it.
-const NOTIME = process.env.FORESEE_NOTIME === "1";
+// FORESEE_NOTIME=1 leaves the timing lines out (for working on a loaded machine); the real run never sets it. On SERVER they are never held (speed.cjs).
+const NOTIME = process.env.FORESEE_NOTIME === "1" || !require("./speed.cjs").SPEED_HELD;
 
 if (process.argv.includes('--plants')) {
   let bad = 0;

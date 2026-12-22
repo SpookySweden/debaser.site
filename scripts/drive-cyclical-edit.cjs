@@ -181,7 +181,7 @@ async function main() {
     const theCard = async () => {
       await oneLine("the sun's card");
       await picture('sun-card');
-      let m0 = await rowText('mass');
+      const m0 = await rowText('mass');
       const r0 = await rowText('radius');
       assert.equal(await marks(), 0, 'as made, nothing is marked');
       await typeIn('mass', '*2');
@@ -216,14 +216,13 @@ async function main() {
       await typeIn('mass', '1e12');
       await until(async () => (await rowText('mass')) === '1,000', `a silly number is held at the most (${await rowText('mass')})`);
       assert.match(await page.locator('[data-inspect-word]').innerText(), /MOST IS 1,000 SUNS/, 'with a word why');
-      // (A thousand suns swallows its planets, so RESET, not AS MADE, is what brings the system back. What the sun swallowed
-      // while loose it keeps through RESET: the sky's own doing, `edit-live.ts`'s `resetLive`.)
+      // (A thousand suns swallows its planets, so RESET, not AS MADE, is what brings the system back, its sun as it was.)
       await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
       await until(async () => (await marks()) === 0 && !/LOOSE/.test((await card()).line), 'RESET puts the system back on its rails, nothing marked');
       assert.equal((await page.locator('[data-inspect-word]').innerText()).trim(), '', 'and the warning goes');
       await sleep(1500);
-      m0 = await rowText('mass');
-      console.log('  ok  ESC, an empty box and a silly number');
+      assert.deepEqual([await rowText('mass'), await rowText('radius')], [m0, r0], 'after RESET, MASS and SIZE read as they did at the start');
+      console.log('  ok  ESC, an empty box and a silly number; RESET gives MASS and SIZE back');
 
       const unit = page.locator('[data-inspect-row="mass"] [data-inspect-unit]');
       await unit.click();
