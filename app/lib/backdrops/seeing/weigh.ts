@@ -17,7 +17,7 @@ import { along, eyeOf } from './layers';
 const STEPS = 20;
 const COARSE = 6;
 /** The halo's soft middle and what shines beside it (shares of the galaxy's radius, and against the halo's own middle). */
-const HALO = { core: 0.16, weight: 0.5, disc: 1.5, thick: 0.05, reach: 6 };
+const HALO = { core: 0.16, weight: 0.5, disc: 0.9, thick: 0.05, reach: 6 };
 
 type Disc = { size: number; reach: number; of: Float32Array };
 const DISCS = new WeakMap<Portrait, Disc>();
@@ -69,6 +69,8 @@ function tonesOf(palette: Palette, ground: number): void {
   Object.assign(lines, { palette, ground });
 }
 
+/** Where on the scale the pull at a world's own ground is (a sun's face: 1). */
+const WORLD = 0.5;
 /** A body's pull is worth a dent of its own out to where it is this share of its sun's. */
 const DENT = 0.04;
 
@@ -173,6 +175,21 @@ export function weighGalaxy(f: AddBodies): void {
         }
       }
       steps[q * w + p] = v <= 0 ? 0 : v >= 1 ? STEPS : 1 + ((v * STEPS) | 0);
+    }
+  }
+  // The world you are at has rings of its own, out to where its pull is lost in what is about it. (At its ground it pulls about a thirtieth as hard as
+  // a sun does at its face, as the Earth does: so its scale begins lower.)
+  for (let n = 0; n < drawn; n += 1) {
+    const r = s.rad[n];
+    if (s.kind[n] !== 1 || s.system[n] !== visiting || r < 4 || r > h) continue;
+    const reach = r * 7;
+    const [ya, yb, xa, xb] = [Math.max(0, Math.floor(s.sy[n] - reach)), Math.min(h - 1, Math.ceil(s.sy[n] + reach)), Math.max(0, Math.floor(s.sx[n] - reach)), Math.min(w - 1, Math.ceil(s.sx[n] + reach))];
+    const per = 1 / (r * r);
+    for (let q = ya; q <= yb; q += 1) for (let p = xa; p <= xb; p += 1) {
+      const d2 = ((p + 0.5 - s.sx[n]) ** 2 + (q + 0.5 - s.sy[n]) ** 2) * per;
+      if (d2 < 1 || d2 > 49) continue;
+      const k = 1 + ((Math.max(0, WORLD - Math.log2(d2) / 9) * STEPS) | 0);
+      if (k > steps[q * w + p]) steps[q * w + p] = k;
     }
   }
   // Its worlds' own dents, each only where it is felt.
