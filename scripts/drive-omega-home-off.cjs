@@ -131,7 +131,8 @@ function pick() {
   await sleep(3000);
   await shot('the-whole-web');
   const web = await corner();
-  const [view, width] = [/VIEW (\d+) BILLION/, /WIDTH (\d+) BILLION/].map((re) => Number(re.exec(web)?.[1]));
+  const all = /ALL (\d+) BILLION LIGHT-YEARS IN VIEW/.exec(web);
+  const [view, width] = (all === null ? (/IN VIEW (\d+) OF (\d+) BILLION/.exec(web) ?? []).slice(1) : [all[1], all[1]]).map(Number);
   say(Math.abs(view - width) <= 0.05 * width, `it opens on the whole web: VIEW ${view} of WIDTH ${width} BILLION`);
   await noHome('the web');
 

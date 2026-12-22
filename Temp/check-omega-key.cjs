@@ -3,7 +3,7 @@
  * map idea 4). map-key.ts is pure, so it is transpiled in memory. KEY_SRC names another source (the mutate script's plants).
  * Held:
  *   1. the colour rows ARE the map's own ramp (`RAMP` in sim.ts, read from its text): same stops in the same order, same dyes,
- *      FRESH first and SPENT last, the middle ones a percent that falls;
+ *      FRESH first and RED GLOW last (the ash is reached by none), the middle ones a percent that falls;
  *   2. the three kinds and the marks the map draws today (HOME, BEEN THERE, BLACK HOLE) are on the card, each with a word and
  *      what it says; no row for an anchor ring or the uncharted hatch until the map draws them (M9: this check then takes the
  *      rows in);
@@ -31,11 +31,13 @@ const DYES = [...read('app', 'lib', 'backdrops', 'engine.ts').match(/export cons
 const groups = K.keyRows(RAMP);
 const all = groups.flatMap((g) => g.rows);
 // 1.
+// (The stops a galaxy reaches: since THE LONG RED GLOW none is spent; check-omega-one-story counts the least any has left.)
 const colours = groups.find((g) => g.title.startsWith('COLOUR')).rows;
-assert.equal(colours.length, RAMP.length, 'one row for every stop of the ramp');
+const reached = RAMP.filter((stop) => stop.p >= K.LEAST_LEFT);
+assert.ok(reached.length === RAMP.length - 1 && colours.length === reached.length, 'one row for every stop of the ramp but the ash, which no galaxy comes to');
 colours.forEach((row, i) => assert.equal(row.ink, RAMP[i].name, `colour ${i} is the ramp's ${RAMP[i].name}`));
 assert.equal(colours[0].word, 'FRESH');
-assert.equal(colours[colours.length - 1].word, 'SPENT');
+assert.equal(colours[colours.length - 1].word, 'RED GLOW');
 const mids = colours.slice(1, -1).map((row) => Number(row.word.match(/^(\d+)% LEFT$/)?.[1]));
 assert.ok(mids.every((n, i) => Number.isFinite(n) && (i === 0 || n < mids[i - 1])), `the middle rows fall: ${mids.join(', ')}`);
 // 2.

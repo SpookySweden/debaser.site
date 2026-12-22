@@ -182,7 +182,7 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   say(lost.line > 0 && lost.long < 200, `rolled in on a void, ${spot.d.toFixed(3)} of the web from anything ${spot.lit > 0 ? 'lit' : 'on a thread'}: the line stands (${lost.line} cells, ${lost.long?.toFixed(0)} px long)`);
   const said = farOf(lost.cells);
   say(lost.words > 200 && said !== null, `words beside it (${lost.words} cells), and they say ${said} BILLION LY`);
-  const view = Number(/VIEW (\d+) MILLION/.exec(await page.evaluate(() => document.querySelector('[data-cyclical-where]').innerText))[1]) / 1000;
+  const view = Number(/IN VIEW (\d+) MILLION/.exec(await page.evaluate(() => document.querySelector('[data-cyclical-width]').innerText))[1]) / 1000;
   const hid = await under(lost.all ?? []);
   say(hid.length === 0, `nothing of the page's lies over them (${hid.join(', ') || 'none'})`);
   say(/COSMOS/.test(await page.evaluate(() => document.querySelector('[data-cyclical-title]').innerText)), 'still on the web');
