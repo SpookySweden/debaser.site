@@ -144,7 +144,7 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
           const own = sortOf(what.filters).sort === 'best' ? subscribedFirst(ownRows, subscribed.current) : ownRows;
           const servers = items.filter((item) => !ownLane(item));
           const sent = page.items.filter(ownLane);
-          next = arrive(current, own, end, { lane: source, more: page.nextCursor !== null, swapOnly: swapsOnly(source, what), page: sent });
+          next = arrive(current, own, end, { lane: source, more: page.nextCursor !== null, swapOnly: swapsOnly(source, what), page: sent, asked: what.filters });
           if (servers.length > 0) next = arrive(next, servers, end, { lane: 'servers', more: false });
         }
         if (end && readerAsked.current && next.shown.length > current.shown.length) {

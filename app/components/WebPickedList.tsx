@@ -25,6 +25,7 @@ import { FindInMedia } from './TagStationParts';
 import { useMediaView, viewListClass } from '../lib/web/media-view';
 import { attributesOf, type Attributes } from '../lib/web/attribute-filters';
 import { matchesFilters, type WebSearch } from '../lib/web/web-filters';
+import { AskedAttributes, UnknownMark } from './media-card/UnknownMark';
 
 const STEP = 25;
 
@@ -64,6 +65,7 @@ export function NoPlayerRow({ item }: { item: StationItem }) {
         {Number.isFinite(Date.parse(item.publishedAt)) ? ` · ${item.publishedAt.slice(0, 4)}` : ''}
         {item.creator ? ` · ${item.creator}` : ''}
       </p>
+      <UnknownMark item={item} />
       <FindInMedia item={item} />
     </li>
   );
@@ -154,11 +156,13 @@ export default function WebPickedList({ list, sort, filters, renderRow }: { list
       </p>
     );
   }
-  if (rows.length === 0) return <p className="py-2 text-title font-bold text-ink">NOTHING HERE.</p>;
+  // Nothing fits yet but files are left to read: MORE stays.
+  if (rows.length === 0 && !digging.more) return <p className="py-2 text-title font-bold text-ink">NOTHING HERE.</p>;
 
   return (
     <div>
       {list === 'recommended' ? <InfoFold topic="Recommended">{RECOMMEND_NOTE}</InfoFold> : null}
+      {rows.length === 0 ? <p className="py-2 text-title font-bold text-ink">NOTHING HERE YET. PRESS MORE.</p> : null}
       <ul aria-label={list === 'recommended' ? 'Recommended' : 'Discover'} className={viewListClass(view)}>
         {rows.slice(0, shown).map(({ item, people }) => (
           <li key={item.id} className="min-w-0 list-none">
@@ -171,7 +175,7 @@ export default function WebPickedList({ list, sort, filters, renderRow }: { list
                 ))}
               </ul>
             ) : null}
-            {item.seenOnly ? <ul><NoPlayerRow item={item} /></ul> : <ul>{renderRow({ ...item, tags: item.words.map((word) => word.word) })}</ul>}
+            {item.seenOnly ? <AskedAttributes.Provider value={attributesOf(filters ?? {})}><ul><NoPlayerRow item={item} /></ul></AskedAttributes.Provider> : <ul>{renderRow({ ...item, tags: item.words.map((word) => word.word) })}</ul>}
           </li>
         ))}
       </ul>

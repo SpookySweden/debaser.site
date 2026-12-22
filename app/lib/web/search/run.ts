@@ -1,4 +1,3 @@
-import { matchesAttributes } from '../attribute-filters';
 import { compareItems } from '../paging';
 import { compareByDate, takeTurns } from '../web-sort';
 import { matchesAuthor, MAX_QUERY_WORDS } from '../search';
@@ -111,12 +110,11 @@ export async function searchEverywhere(
     }
     statuses.push({ platform, problem: outcome.value.note ?? null });
     // A provider answers only for itself (and any platform it names in code, `alsoAnswersFor`): an item claiming
-    // another platform is dropped.
+    // another platform is dropped. LENGTH, DATE and LICENCE drop nothing here: the page holds rows to them
+    // (`matchesFilters`), and live-merge.ts needs every row's date to know where the source has got to.
     const own: WebItem[] = [];
     for (const item of outcome.value.items) {
       if (author !== null && !matchesAuthor(item, [author])) continue;
-      // Every source behaves the same, whatever it did with the filter: a row that says and does not match goes.
-      if (deps.attributes !== undefined && !matchesAttributes(item, deps.attributes)) continue;
       if ((item.platform === platform || alsoAnswersFor.includes(item.platform)) && !seen.has(item.id)) {
         seen.add(item.id);
         own.push(item);

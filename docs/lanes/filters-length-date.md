@@ -35,7 +35,7 @@
 
 ## Proved
 - `scripts/check-media-attributes.cjs` (the rules, the box, the address, chips, READ AS) and
-  `scripts/check-media-attributes-search.cjs` (the fan-out, what each source is asked, the emptied-but-more rule, a
+  `scripts/check-media-attributes-search.cjs` (the fan-out and the by-date merge, what each source is asked, the emptied-but-more rule, a
   refusing Openverse keeping the others' rows), each red before its code or with the rule switched off.
 - `scripts/drive-media-attributes.cjs`, a real browser on mock data with made-up search rows: emptied pages (words, by
   date, no words, phone, window), DISCOVER, the window's tagged rows, SHELVES with a filter on and off. The new lines
@@ -56,7 +56,8 @@
 ## Left
 - The saved stream is filtered in the page, not in the database, so an old date range is reached by pressing LOAD MORE.
 - With no words, once every saved row is read and none fits, the page still tries words one after another, as before.
-- YouTube is not asked by date or length (its answers are held to them afterwards).
+- YouTube is not asked by date or length (its answers are held to them afterwards). By date, a source still short of the
+  asked dates holds no rows back, so a row it gives later can sit below older ones after LOAD MORE.
 - No keys in the dock's MEDIA window or on the phone (typed words go through the same rule there; no UNKNOWN mark in the window).
 - FROM YOUR BROWSING, KEPT IN BROWSER and live rooms are not filtered. The site's own files are held to DATE only.
 - `check-web-site-server` needs a server of its own and fails on a redirect list in `next.config.ts`, untouched here.

@@ -276,6 +276,7 @@ export default function PhoneMediaCard({
         </button>
       ) : null}
       <p className="phone-media-facts">{facts}</p>
+      <UnknownMark item={item} />
       {why?.why ? <p className="phone-media-why">{why.why}</p> : null}
       <div className="phone-media-keys">
         {main}

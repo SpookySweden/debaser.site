@@ -1,8 +1,9 @@
 /*
  * LENGTH, DATE and LICENCE in the search fan-out, offline (docs/lanes/filters-length-date.md; run by `npm run checks:web`):
- *   npx tsc app/lib/web/search/run.ts app/lib/web/search/providers/internet-archive.ts app/lib/web/search/providers/openverse.ts app/lib/web/search/providers/peertube.ts --outDir Temp/out-media-attributes-search --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
+ *   npx tsc app/lib/web/search/run.ts app/lib/web/search/providers/internet-archive.ts app/lib/web/search/providers/openverse.ts app/lib/web/search/providers/peertube.ts app/lib/web/live-merge.ts --outDir Temp/out-media-attributes-search --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
  *
- * - the merged list is held to the filter whatever a source did with it; a row that does not say is kept
+ * - the server drops no row for a filter; the page does, and a row that does not say is kept
+ * - by date, a source whose whole page the filter empties (still short of the asked dates) holds nothing back
  * - a source is asked for a filter only where asking cannot lose a row that does not say: dates (Internet Archive,
  *   PeerTube), length (PeerTube), licence (Openverse, which always says)
  * - with no filter, every address is as it was
@@ -12,7 +13,8 @@ const { makeAsserts } = require('./web-search-check-kit.cjs');
 
 const OUT = join(__dirname, '..', 'Temp', 'out-media-attributes-search', 'lib', 'web', 'search');
 const { searchEverywhere } = require(join(OUT, 'run.js'));
-const { emptiedByFilters } = require(join(OUT, '..', 'attribute-filters.js'));
+const { emptiedByFilters, matchesAttributes } = require(join(OUT, '..', 'attribute-filters.js'));
+const { arrive, emptyLive, heldBack } = require(join(OUT, '..', 'live-merge.js'));
 const { internetArchiveSearch } = require(join(OUT, 'providers', 'internet-archive.js'));
 const { openverseSearch } = require(join(OUT, 'providers', 'openverse.js'));
 const { peertubeSearch } = require(join(OUT, 'providers', 'peertube.js'));
@@ -38,7 +40,9 @@ async function asked(search, attributes) {
 }
 
 (async () => {
-  const ids = async (attributes) => (await searchEverywhere('rain', null, [provider], attributes ? { attributes } : {})).items.map((row) => row.externalId).sort();
+  // The page's rule over what the server sends (web-filters.ts `matchesFilters`).
+  const found = async (attributes) => (await searchEverywhere('rain', null, [provider], { attributes })).items.filter((row) => matchesAttributes(row, attributes));
+  const ids = async (attributes) => (await found(attributes ?? {})).map((row) => row.externalId).sort();
   same(await ids(), ['late', 'long', 'short', 'unsaid'], 'no filter: every row');
   same(await ids({ dur: 'short' }), ['late', 'short', 'unsaid'], 'length: the long one goes, the unsaid one stays');
   same(await ids({ dur: 'short', until: '2010' }), ['short', 'unsaid'], 'two together');
@@ -46,9 +50,25 @@ async function asked(search, attributes) {
   // ...and the screen knows it has been emptied, not finished: it reads on and offers LOAD MORE (never "nothing matches").
   const old = { until: '1990' };
   const emptied = await searchEverywhere('rain', null, [provider], { attributes: old });
-  ok(emptiedByFilters(old, emptied.items.length, emptied.nextCursor === null ? 0 : 1), 'emptied with more to fetch: said so, not finished');
+  same(emptied.items.length, rows.length, 'the server sends every row, for the dates the merge reads');
+  ok(emptiedByFilters(old, (await found(old)).length, emptied.nextCursor === null ? 0 : 1), 'emptied with more to fetch: said so, not finished');
   ok(!emptiedByFilters({}, 0, 1) && !emptiedByFilters(old, 1, 1) && !emptiedByFilters(old, 0, 0), 'not without a filter, not with a row, not at the end');
   ok(!emptiedByFilters({ since: '2010', until: '2001' }, 0, 1), 'nor for dates that can match nothing');
+
+  // By date, one source at a time as the page asks: YouTube's whole page is after UNTIL and it has more.
+  const source = (platform, stamp) => ({
+    platform, allowedHosts: [], timeoutMs: 500, orders: ['newest', 'oldest'],
+    async search() { return { items: ['1', '2'].map((n) => item(`${platform}${n}`, { id: `${platform}:${n}`, platform, externalId: n, publishedAt: stamp })), next: 2 }; },
+  });
+  for (const [dir, attributes, far, near] of [['desc', { until: '2005' }, '2026', '2004'], ['asc', { since: '2005' }, '1990', '2006']]) {
+    let list = emptyLive({ kind: 'date', dir });
+    for (const each of [source('youtube', `${far}-03-01T00:00:00.000Z`), source('internet_archive', `${near}-03-01T00:00:00.000Z`)]) {
+      const page = await searchEverywhere('rain', null, [each], { attributes, order: dir === 'desc' ? 'newest' : 'oldest' });
+      const kept = page.items.filter((row) => matchesAttributes(row, attributes)).map((row) => ({ ...row, alsoOn: [] }));
+      list = arrive(list, kept, false, { lane: each.platform, more: page.nextCursor !== null, page: page.items, asked: attributes });
+    }
+    same([list.shown.map((row) => row.id).sort(), heldBack(list)], [['internet_archive:1', 'internet_archive:2'], 0], `${dir}: a source short of the dates, its page emptied, does not hold the others back`);
+  }
 
   // A source that refuses is named and never empties the others.
   const refusing = (status) => ({ ...openverseSearch, search: (words, page, deps) => openverseSearch.search(words, page, { ...deps, fetch: async () => new Response('{}', { status }) }) });

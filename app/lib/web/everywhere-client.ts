@@ -66,7 +66,7 @@ export async function searchEverywhere(
   // LANGUAGE (M13): the sites that can be asked by language are; the page keeps only that language's rows from all of them.
   if (extra.lang !== undefined) params.set('lang', extra.lang);
   if (extra.keyword !== undefined && Number.isInteger(extra.keyword) && extra.keyword > 0) params.set('keyword', String(extra.keyword));
-  // LENGTH, DATE, LICENCE (attribute-filters.ts): the route asks the sources that can, and holds every answer to them.
+  // LENGTH, DATE, LICENCE (attribute-filters.ts): the route asks the sources that can; the caller holds the rows to them (`matchesFilters`).
   for (const key of ['dur', 'since', 'until', 'lic'] as const) {
     const value = extra[key];
     if (value !== undefined) params.set(key, value);

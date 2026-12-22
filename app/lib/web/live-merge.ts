@@ -1,3 +1,4 @@
+import { firstDay, lastDay, type Attributes } from './attribute-filters';
 import type { WebStreamItem } from './dedupe';
 import { compareByDate, type SortDir } from './web-sort';
 
@@ -26,12 +27,15 @@ import { compareByDate, type SortDir } from './web-sort';
  *   (`lanesToAsk`: the source holding the others back is asked by itself). A source that has not answered yet holds
  *   nothing back: its first rows slot in as they arrive, as before. When it does answer, rows already shown that its
  *   next page could beat go back to waiting, as long as the reader has not scrolled or pressed anything yet.
+ * - Under SINCE or UNTIL, a source that has not yet got as far as the asked dates (`ahead`: newest first, still after
+ *   UNTIL; oldest first, still before SINCE) holds nothing back either: it may be thousands of pages from a row
+ *   that would show.
  */
 
 export type ListOrder = { kind: 'date'; dir: SortDir } | { kind: 'turns' };
 
 /** One source's place: rows held back, the last row it gave (by date), whether it has more, and its turns so far. */
-export type Lane = { buffer: WebStreamItem[]; frontier: string | null; more: boolean; count: number };
+export type Lane = { buffer: WebStreamItem[]; frontier: string | null; more: boolean; count: number; ahead?: boolean };
 
 export type LiveList = {
   shown: WebStreamItem[];
@@ -60,6 +64,8 @@ export type Arrival = {
   swapOnly?: boolean;
   /** The whole page as the source sent it, before the filters kept some: where the source is, by date. */
   page?: readonly { publishedAt: string }[];
+  /** The dates the search is held to (SINCE, UNTIL). */
+  asked?: Pick<Attributes, 'since' | 'until'>;
 };
 
 /** Where rows shown too early wait again (see `arrive`); a lane of its own with no pages to ask. */
@@ -123,6 +129,14 @@ export function oneRowPerTitle<T extends Pick<WebStreamItem, 'id' | 'media'>>(it
   return rows;
 }
 
+/** The source's last row is not yet inside the asked dates, going the list's way. */
+function isAhead(frontier: string | null, dir: SortDir, asked: Arrival['asked']): boolean {
+  if (frontier === null) return false;
+  const day = frontier.slice(0, 10);
+  if (dir === 'desc') return asked?.until !== undefined && day > lastDay(asked.until);
+  return asked?.since !== undefined && day < firstDay(asked.since);
+}
+
 /** Beyond every date: a source that answered with no rows yet but has more could still beat anything. */
 const UNKNOWN = { desc: '￿', asc: '' } as const;
 
@@ -134,7 +148,7 @@ const UNKNOWN = { desc: '￿', asc: '' } as const;
 function newestFrontier(lanes: Readonly<Record<string, Lane>>, dir: SortDir): string | null {
   let bound: string | null = null;
   for (const lane of Object.values(lanes)) {
-    if (!lane.more) continue;
+    if (!lane.more || lane.ahead) continue;
     if (lane.frontier === null) return UNKNOWN[dir];
     if (bound === null || (dir === 'desc' ? lane.frontier > bound : lane.frontier < bound)) bound = lane.frontier;
   }
@@ -201,7 +215,8 @@ export function arrive(list: LiveList, items: readonly WebStreamItem[], end = fa
         if (frontier === null || (dir === 'desc' ? item.publishedAt < frontier : item.publishedAt > frontier)) frontier = item.publishedAt;
       }
     }
-    lanes = { ...lanes, [from.lane]: { buffer: lane.buffer, frontier, more: from.more, count: lane.count + fresh.length } };
+    const ahead = list.order.kind === 'date' && isAhead(frontier, list.order.dir, from.asked);
+    lanes = { ...lanes, [from.lane]: { buffer: lane.buffer, frontier, more: from.more, count: lane.count + fresh.length, ...(ahead ? { ahead } : {}) } };
   }
 
   // By date, everything is held back in its source's lane first; then whatever no source can still beat comes out.

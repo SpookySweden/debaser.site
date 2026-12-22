@@ -1582,9 +1582,9 @@ function RelatedSection({
           {`LOOKING FOR ${topic.label}...`}
         </p>
       ) : null}
-      {started && !busy && list.shown.length === 0 ? <p className="text-label text-ink-quiet">NOTHING MORE HERE.</p> : null}
+      {started && !busy && list.shown.length === 0 && Object.keys(cursors).length === 0 ? <p className="text-label text-ink-quiet">NOTHING MORE HERE.</p> : null}
       {list.shown.length > 0 ? <ul aria-label={`Related to ${topic.label}`} className={viewListClass(view)}>{list.shown.map(renderRow)}</ul> : null}
-      {started && Object.keys(cursors).length > 0 && list.shown.length > 0 ? (
+      {started && Object.keys(cursors).length > 0 ? (
         <div className="mt-3">
           <button type="button" onClick={() => askAll(cursors)} disabled={busy} className={PLATE_MAIN} {...explain(`Asks for more related to ${topic.label}.`, 'The next page from each platform for this topic.')}>
             {busy ? '[ LOADING... ]' : `[ MORE: ${topic.label} ]`}
