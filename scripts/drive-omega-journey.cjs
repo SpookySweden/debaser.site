@@ -373,9 +373,14 @@ async function journey(browser, what) {
       await through(`on to system ${system + 1}`, 10000, () => key('next'));
       for (let n = 0; n < 5 && left.size > 0; n += 1) {
         await through('on to its next planet', 4200, () => key('follow'));
-        const s = await seen();
+        let s = await seen();
         if (s.planet < 0) break;
-        met.push(s.kind);
+        // (Its ground is made a slice at a time, so its kind is told a little after the arrival; a giant never says one.)
+        for (let n = 0; n < 40 && (s.kind ?? null) === null; n += 1) {
+          await sleep(200);
+          s = await seen();
+        }
+        met.push(s.kind ?? 'none');
         for (const word of left) {
           if (!s.can || !wanted[word].includes(s.kind)) continue;
           left.delete(word);
