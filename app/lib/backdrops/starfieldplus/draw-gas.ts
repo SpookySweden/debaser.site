@@ -15,7 +15,8 @@ import { cloudsFactor, shedOf, wispPlaces } from './skydial';
 import { farCell } from './stages';
 import { SEEING, looking } from '../seeing/looking';
 import { type Camera, MOST_SYSTEMS, NEAR_PLANE, type Projected, project } from './universe';
-import { DWARF, GONE } from './powers';
+import { gone } from './loose';
+import { DWARF } from './powers';
 import { farNow, holeOff } from './faraway';
 import { BLOOM_DOTS, farCells } from './draw-lists';
 import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
@@ -240,7 +241,7 @@ export function drawGas(f: OpenSystems) {
   const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
   glowOver.is = shown.length > 0 && !rush;
   if (portrait?.clouds !== undefined && !rush) {
-    const colourOfSun = (k: number) => (k < 0 || !sunOn(state, k, count) || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
+    const colourOfSun = (k: number) => (k < 0 || !sunOn(state, k, count) || gone(sb, k) || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
     // LIVING SKY part 6: the novas in the gas step once a picture (a new galaxy starts them afresh), and those blown since the
     // last start here, in their sun's colour (motion off: no shell, the afterglow at once).
     if (novasHeld.portrait !== portrait || novasHeld.sky !== state) Object.assign(novasHeld, { portrait, sky: state, novas: newNovas(), at: state.t + state.heldT, flow: { wake: newWake(), moving: false } });

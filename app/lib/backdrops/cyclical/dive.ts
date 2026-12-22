@@ -1,6 +1,7 @@
 import { dye, mix, pixel, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
-import { GONE, MOST_FREE_EVER, WHOLE, type Free } from '../starfieldplus/powers';
+import { canVisit, gone, moonsRound } from '../starfieldplus/loose';
+import { MOST_FREE_EVER, WHOLE, type Free } from '../starfieldplus/powers';
 import { ODD_SYSTEMS } from '../starfieldplus/bodies'; // SKY
 import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
 import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
@@ -11,7 +12,8 @@ import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER }
 import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
-import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
+import { visitDistance } from '../starfieldplus/framing';
+import { aimCamera, NEAR_PLANE, placeOnOrbit, pointOnEllipse, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { stormMarks, stormRingAt } from '../starfieldplus/storms';
 import { cycleAt, scaleAt, STILL_FROM } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
@@ -1107,9 +1109,9 @@ function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
 function pullOut(state: OmegaState, values: Values): boolean {
   const galaxy = state.galaxy;
   if (galaxy === null) return false;
-  const gone = (k: number): boolean => galaxy.systems[k] === undefined || galaxy.sb.how[k] === GONE;
+  const lost = (k: number): boolean => galaxy.systems[k] === undefined || gone(galaxy.sb, k);
   const at = state.at ?? 0;
-  const k = gone(at) ? galaxy.systems.findIndex((_, n) => !gone(n)) : at;
+  const k = lost(at) ? galaxy.systems.findIndex((_, n) => !lost(n)) : at;
   if (k < 0) return false;
   const laid = galaxyValues(state, values);
   goTo(galaxy, k, laid, -1, true);
@@ -1653,7 +1655,7 @@ export function probeGalaxy(galaxy: StarState, x: number, y: number, home = fals
   if (p < 0) return `${system.name} · SUN · ${system.planets.length} ${system.planets.length === 1 ? 'PLANET' : 'PLANETS'}`;
   const planet = system.planets[p];
   if (planet === undefined) return null;
-  const moons = planet.moons.length;
+  const moons = moonsRound(galaxy, k, p); // (The card's own count: BODY EDITOR B6, feedback C.)
   // V4c THE SPIKE: mid-spike, how many of those moons are its lumps and how long they have (`10 MOONS · 7 OF THEM WRECKAGE · 4 MIN LEFT`).
   const spike = fatedSpikeWords(galaxy, k, p);
   const words = `${system.name} ${roman(p + 1)} · PLANET · ${moons} ${moons === 1 ? 'MOON' : 'MOONS'}${spike === '' ? '' : ` · ${spike}`}${planet.ring ? ' · RINGED' : ''}`;
@@ -1920,9 +1922,8 @@ function drawHomeGuide(state: OmegaState, galaxy: StarState, pixels: Uint32Array
   const planet = system?.planets[p];
   if (system === undefined || planet === undefined || planet.gone === true || planet.n === 0) return;
   const cells: { x: number; y: number }[] = [];
-  const turn = (2 * Math.PI) / Math.abs(planet.n);
   for (let n = 0; n < ORBIT_DOTS.points; n += 1) {
-    placeOnOrbit(planet, (turn * n) / ORBIT_DOTS.points, homeAt);
+    pointOnEllipse(planet, (2 * Math.PI * n) / ORBIT_DOTS.points, homeAt);
     inFrameDrawn(galaxy, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, k, homeAt);
     const where = project(galaxy.camera, homeAt.x, homeAt.y, homeAt.z, env.w, env.h, homeWhere);
     if (where.depth >= NEAR_PLANE) cells.push({ x: where.sx, y: where.sy });
@@ -1954,6 +1955,32 @@ function homeReadings(kind: Kind, suns: number, visit: { system: number; planet:
   ];
 }
 
+/** What `standFast` would have the zoom at, held to nothing, beside what it set: an edit put back brings the view back too. */
+const heldZoom = new WeakMap<Visit, { set: number; want: number }>();
+/** How near and far of its arrival an edited world may be left: twice as big on the screen, and a third. */
+const EDIT_VIEW = { near: 0.5, far: 3 };
+/**
+ * BODY EDITOR B6: `edit` done with the camera standing where it stands. A visit stands so many of its world's own sizes off, so a
+ * world made bigger was backed away from by as much and looked the same ("its mass doesnt seem to even really change"). Now it
+ * swells on the screen; the view eases back only when it is over twice as big as a visit shows it, or in when under a third.
+ */
+export function standFast(galaxy: StarState, values: Values, edit: () => void): void {
+  const room = (visit: Visit): number => visitDistance(galaxy, visit, values, Number.isNaN(galaxy.aim.r) ? Math.min(galaxy.w, galaxy.h) / 2 : galaxy.aim.r, 1);
+  const visit = galaxy.visit;
+  const before = visit !== null && visit.planet >= 0 && (visit.terrain ?? null) === null ? room(visit) : 0;
+  edit();
+  if (visit === null || galaxy.visit !== visit || !(before > 0)) return;
+  const by = before / room(visit);
+  if (!(Math.abs(by - 1) > 1e-9)) return;
+  const kept = heldZoom.get(visit);
+  const from = kept !== undefined && kept.set === visit.zoom ? kept.want : visit.zoom;
+  const want = from * by;
+  // (One zoomed nearer or farther than that already is left so.)
+  visit.shown *= by;
+  visit.zoom = Math.min(Math.max(EDIT_VIEW.far, visit.zoom), Math.max(Math.min(EDIT_VIEW.near, visit.zoom), want));
+  heldZoom.set(visit, { set: visit.zoom, want });
+}
+
 /** Push 5: the EDIT card's keys. A row set acts only on the body whose card is open (a word for another is stale). */
 function actEdit(state: OmegaState, action: string, values: Values): void {
   const live = state.edit;
@@ -1968,17 +1995,17 @@ function actEdit(state: OmegaState, action: string, values: Values): void {
   if (action === EDIT_RESET) {
     // A system back on its rails is visited again (taking it off them had left the visit).
     const wasTaken = live.taken && live.k >= 0;
-    resetLive(live, galaxy);
-    if (wasTaken) goTo(galaxy, live.k, galaxyValues(state, values), -1);
+    standFast(galaxy, galaxyValues(state, values), () => resetLive(live, galaxy));
+    if (wasTaken && galaxy.visit?.system !== live.k) goTo(galaxy, live.k, galaxyValues(state, values), -1);
   }
   else if (action === EDIT_FOLLOW) {
     const p = /p(\d+)$/.exec(live.id);
-    if (live.k >= 0 && !live.taken) goTo(galaxy, live.k, galaxyValues(state, values), p === null ? -1 : Number(p[1]));
+    if (live.k >= 0 && (!live.taken || canVisit(galaxy.sb, live.k, p === null ? -1 : Number(p[1])))) goTo(galaxy, live.k, galaxyValues(state, values), p === null ? -1 : Number(p[1]));
     // BODY EDITOR F1: off its rails, the camera moves in on the card's body and is held there.
     else followLive(live, galaxy);
   } else {
     const word = readEditAction(action);
-    if (word !== null && word.id === live.id) editLive(live, galaxy, word.key, word.value);
+    if (word !== null && word.id === live.id) standFast(galaxy, galaxyValues(state, values), () => editLive(live, galaxy, word.key, word.value));
   }
 }
 
