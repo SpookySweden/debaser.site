@@ -27,6 +27,7 @@ export function WebRow({
   feedWhy,
   view,
   host,
+  menuBelow,
 }: {
   item: WebStreamItem;
   extraHosts: ExtraHosts;
@@ -41,8 +42,10 @@ export function WebRow({
   view?: MediaView;
   /** Another place's keys instead of MEDIA's (card-parts.tsx). */
   host?: CardHost;
+  /** The dots' keys open under the card, all of them at once, instead of over its picture: for a place where one card stands on its own. */
+  menuBelow?: boolean;
 }) {
-  const m = { ...useMediaRow(item, extraHosts, found, feedWhy, view), feedLane, host };
+  const m = { ...useMediaRow(item, extraHosts, found, feedWhy, view), feedLane, host, menuBelow };
   // On the reader's own WATCH LATER everything they saved shows, a Short too: hidden there, it would be lost without a word.
   // Another place's list (a host's) has already counted what it shows, so there it draws too.
   const ownList = useContext(OnWatchLater) !== null || host !== undefined;

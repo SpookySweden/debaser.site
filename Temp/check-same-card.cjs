@@ -8,7 +8,7 @@
  * 2. What differs is the keys: the station's title is "Go to ...", its corner FIND IN MEDIA for an item only seen and nothing for a saved
  *    one, and no + QUEUE; MEDIA's title is plain words and its corner + QUEUE.
  * 3. MEDIA's card never carries anything of a host's, in any view.
- * 4. A hostile item draws no markup and no address of its own.
+ * 4. A hostile item draws no markup and no address of its own, on the card or behind its dots.
  * The behaviour (presses, the dots, the keyboard, pictures landing) is scripts/drive-same-card.cjs.
  */
 const assert = require('node:assert/strict');
@@ -34,8 +34,19 @@ const views = require(path.join(OUT, 'lib/web/media-view.js'));
 let kept = 'dense';
 views.useMediaView = () => kept;
 
+// BROWSER on the reader's bar, so SEE is drawn for an address that may be seen.
+const BAR = { on: { browser: true }, colours: {} };
+stub(path.join(OUT, 'lib/ui/modules-slot.js'), { modulesState: () => BAR, serverModules: () => BAR, subscribeToModules: () => () => {} });
+
+// What the station hands MEDIA's card, kept as it passes, so that the same card can be drawn with its dots open (no press can be made here).
+const card = require(path.join(OUT, 'components/media-card/MediaCard.js'));
+const WebRow = card.WebRow;
+let handed = null;
+stub(path.join(OUT, 'components/media-card/MediaCard.js'), { ...card, WebRow: (props) => ((handed = props), el(WebRow, props)) });
+const { CardMore } = require(path.join(OUT, 'components/media-card/card-sections.js'));
+const { useMediaRow } = require(path.join(OUT, 'components/media-card/use-media-row.js'));
+
 const { ItemCards } = require(path.join(OUT, 'components/TagStationParts.js'));
-const { WebRow } = require(path.join(OUT, 'components/media-card/MediaCard.js'));
 const { MOCK_STATION_ROWS } = require(path.join(OUT, 'lib/tag-station/mock-tag-repository.js'));
 const { buildStationGraph } = require(path.join(OUT, 'lib/tag-station/graph.js'));
 
@@ -53,6 +64,13 @@ const part = (html, from, to) => {
   assert.notEqual(start, -1, `${from} is drawn`);
   return html.slice(start, html.indexOf(to, start) + to.length);
 };
+/** The dots' area of the station's card for this item, open. */
+function menu(item) {
+  station(item);
+  const { item: row, extraHosts, host, view } = handed;
+  const Open = () => el(CardMore, { m: { ...useMediaRow(row, extraHosts, false, undefined, view), host, moreOpen: true } });
+  return renderToStaticMarkup(el(Open));
+}
 /** The picture's box and what is in it, without the presses over it. */
 const picture = (html) => part(html, '<span data-card-thumb', '</span></span>').replace(/<(button|a) .*?<\/\1>/g, '');
 
@@ -79,13 +97,19 @@ assert.ok(!station(items[0]).includes('data-card-note'), 'and no empty line wher
 for (const view of ['grid', 'list', 'large', 'editorial', 'dense']) {
   const html = items.map((item) => media(item, view)).join('');
   assert.ok(html.includes(`data-view="${view}"`), `${view} is drawn`);
-  assert.ok(!/data-card-press|data-card-note|data-queue-hover="host"|GO TO|Go to /.test(html), `${view}: nothing of a host's in MEDIA`);
+  assert.ok(!/data-card-press|data-card-note|data-card-corner|GO TO|Go to /.test(html), `${view}: nothing of a host's in MEDIA`);
 }
 assert.ok(items.some((item) => /data-queue-hover="true"/.test(media(item))), 'MEDIA keeps + QUEUE on the picture');
 
-// 4.
+// 4. The dots hold OPEN and SEE for a good address, and neither for a bad one.
+const good = menu(items.find((item) => item.platform === 'youtube' && !item.seenOnly && item.url !== ''));
+assert.ok(good.includes('data-row-more') && good.includes('[ OPEN ↗ ]') && good.includes('data-see-key'), 'a good address has OPEN and SEE behind the dots');
+const bad = menu({ ...items[0], url: 'javascript:alert(1)' });
+assert.ok(bad.includes('data-row-more') && bad.includes('Text size S'), 'the dots are open');
+assert.ok(!bad.includes('[ OPEN ↗ ]') && !bad.includes('data-see-key') && !bad.includes('javascript:'), 'a bad address has neither OPEN nor SEE behind the dots');
+
 const hostile = station({ ...items[0], id: 'peertube:x', platform: 'peertube', title: '<img src=x onerror=alert(1)>', creator: '<script>bad()</script>', url: 'javascript:alert(1)', thumbnailUrl: 'https://evil.example/t.png', embedUrl: 'https://evil.example/f', words: [] }, '<b>note</b>');
 assert.ok(!hostile.includes('<img src=x') && !hostile.includes('<script>') && !hostile.includes('<b>note'), 'text is only ever text');
-assert.ok(!hostile.includes('evil.example') && !hostile.includes('javascript:'), 'a bad address draws nothing');
+assert.ok(!hostile.includes('evil.example') && !hostile.includes('javascript:'), 'a bad address draws nothing on the shut card');
 
 console.log(`check-same-card: all passed (${items.length} items, station beside MEDIA)`);

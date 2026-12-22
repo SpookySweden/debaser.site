@@ -3,19 +3,21 @@
  * "In the ... menu (Recommended)"). Mock data only:
  *
  *   node Temp/run-mock-drive.cjs scripts/drive-same-card.cjs
- *   node scripts/drive-same-card.cjs --base http://localhost:3350 [--only station,keys,shapes,many,narrow,showcase]
+ *   node scripts/drive-same-card.cjs --base http://localhost:3350 [--only station,keys,bar,shapes,many,narrow,showcase]
  *
  *   station   every item is the uniform card, whatever view the reader keeps for MEDIA; nothing of the old row is left
  *   keys      GO TO by title, by picture and by keyboard; FIND IN MEDIA on a seen-only item; the dots hold OPEN, SEE and the
  *             text size; Esc shuts them and gives the focus back; every name a screen reader hears is the one it was
+ *   bar       a card dragged to the player bar, and the B key on it: a sound can be queued or played, the rest say why not
  *   shapes    a long title, no picture, a picture that breaks, one item; cards of a row line up; nothing moves as pictures land
  *   many      hundreds of items, a dozen a press; every one a card
  *   narrow    no sideways scroll at 900 and 390 wide, at the usual and the largest text size
  *   showcase  a book is the uniform card with MEDIA's own keys, whole in its block; the other three tiles are untouched
  *
  * `--pictures <folder>` only takes the pictures (it works on older code too, for a before-and-after).
- * `--media-html <file>` only writes MEDIA's own cards, every view, menus shut and open, as the page holds them: written before and
- * after a change to app/components/media-card/, the two files must be the same.
+ * `--media-html <file>` only writes MEDIA's own cards, every view, menus shut and open, as the page holds them. With
+ * `--against <file>`, written by this same drive on older code, it then compares the two and fails on the first card that differs:
+ * a change to app/components/media-card/ must leave MEDIA's cards as they were.
  */
 const assert = require('node:assert/strict');
 const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
@@ -29,6 +31,7 @@ const BASE = opt('--base', 'http://localhost:3350');
 const ONLY = opt('--only', null)?.split(',') ?? null;
 const PICTURES = opt('--pictures', null);
 const MEDIA_HTML = opt('--media-html', null);
+const AGAINST = opt('--against', null);
 const PIXELS = readFileSync(join(__dirname, '..', 'public', 'app-icon-192.png'));
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -63,7 +66,7 @@ const AWKWARD = [
 ];
 
 /** Runs before the page's own code: signed in, BROWSER on the bar (so SEE is drawn), a profile with a SHOWCASE. */
-function seed({ owner, book, view, theme, size }) {
+function seed({ owner, book, view, theme, size, bookLast }) {
   if (!/^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return;
   if (window.sessionStorage.getItem('same-card-seeded') !== null) return;
   window.sessionStorage.setItem('same-card-seeded', '1');
@@ -82,13 +85,14 @@ function seed({ owner, book, view, theme, size }) {
   put('debaser.audio.mock.v1', { version: 1, tracks: [{ id: 'same-card-song', title: 'A SONG', credit: owner.name, kind: 'upload', src: '/drive-audio/same-card.mp3', length: '0:06', tags: [] }] });
   put('debaser.forum.ugc.v2', { version: 2, threads: [{ id: 'thread-same-card', title: 'A POST', body: 'words on the board.', author: { id: owner.id, displayName: owner.name }, createdAt: at, anchor: { kind: 'board', id: 'board-general', label: 'GENERAL BOARD', href: '/forum' }, tags: [], comments: [], origin: 'user' }], pins: [] });
   const picks = [{ kind: 'book', id: book }, { kind: 'file', id: 'media-same-card' }, { kind: 'song', id: 'same-card-song' }, { kind: 'post', id: 'thread-same-card' }];
+  if (bookLast) picks.push(picks.shift());
   put('debaser.profile.mock.v1', { version: 1, profiles: { [owner.id]: { userId: owner.id, displayName: owner.name, bio: 'x', country: 'SE', visibility: { showTags: true, showProfileComments: true, showAvatarComments: true, showSongComments: true }, tags: [], comments: [], updatedAt: at, privacySeen: true, layout: [{ id: 'name', kind: 'name', x: 0, y: 0, w: 7, h: 4 }, { id: 'showcase', kind: 'showcase', x: 0, y: 5, w: 12, h: 9, picks }] } } });
 }
 
 let outside = 0;
 /** A page signed in on mock data. `items` replaces what the station holds; `picture` answers every outside picture. */
-async function open(browser, { width = 1280, height = 900, view = 'grid', theme = 'dark', size = null, items = null, pictureDelay = 0, bookPicture = true, scale = 1 } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, reducedMotion: 'reduce' });
+async function open(browser, { width = 1280, height = 900, view = 'grid', theme = 'dark', size = null, items = null, pictureDelay = 0, bookPicture = true, scale = 1, touch = false, bookLast = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, reducedMotion: 'reduce', hasTouch: touch, isMobile: touch });
   await context.route((url) => !['localhost', '127.0.0.1'].includes(url.hostname), async (route) => {
     const url = route.request().url();
     if (/supabase|api\.debaser/.test(url)) outside += 1;
@@ -102,7 +106,7 @@ async function open(browser, { width = 1280, height = 900, view = 'grid', theme 
     return route.fulfill({ json: graph });
   });
   await context.route('**/api/web/book/info**', (route) => route.fulfill({ json: { item: { id: BOOK, platform: 'books', externalId: BOOK.slice(6), kind: 'text', url: `https://openlibrary.org/works/${BOOK.slice(6)}`, canonicalUrl: `https://openlibrary.org/works/${BOOK.slice(6)}`, title: 'A MOCK BOOK WITH A TITLE LONG ENOUGH FOR TWO LINES', creator: 'A Mock Author', publishedAt: '1818-01-01T00:00:00.000Z', fetchedAt: '2026-10-31T12:00:00.000Z', thumbnailUrl: bookPicture ? 'https://covers.openlibrary.org/b/id/12345-M.jpg' : undefined } } }));
-  await context.addInitScript(seed, { owner: OWNER, book: BOOK, view, theme, size });
+  await context.addInitScript(seed, { owner: OWNER, book: BOOK, view, theme, size, bookLast });
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
   page.setDefaultNavigationTimeout(180_000);
@@ -132,6 +136,8 @@ async function profile(page, path = `/profile/${OWNER.id}`) {
 }
 /** How far anything can be scrolled sideways: the page, or a pane of the site's window, which scrolls in its own box. */
 const sideways = (page) => page.evaluate(() => Math.max(...[document.documentElement, ...document.querySelectorAll('[data-scroll-pane]')].map((box) => box.scrollWidth - box.clientWidth)));
+/** The keys of an open menu that a press at their corners would not reach: cut off, or under something. */
+const hiddenKeys = (menu) => menu.evaluate((box) => [...box.querySelectorAll('a, button')].filter((key) => key.getClientRects().length > 0).filter((key) => { const r = key.getBoundingClientRect(); return [[r.left + 2, r.top + 2], [r.right - 2, r.bottom - 2]].some(([x, y]) => !key.contains(document.elementFromPoint(x, y))); }).map((key) => key.textContent));
 /** The item cards of the neighbourhood, by the item's title. */
 const cardOf = (page, title) => page.locator(`${NEAR} li.media-card`).filter({ hasText: title }).first();
 
@@ -180,6 +186,27 @@ async function mediaHtml(browser) {
     await context.close();
   }
   writeFileSync(MEDIA_HTML, JSON.stringify(out, null, 1));
+  if (AGAINST !== null) compare(JSON.parse(readFileSync(AGAINST, 'utf8')), out);
+}
+
+function compare(before, after) {
+  let cards = 0;
+  const differ = [];
+  for (const state of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    for (const id of new Set([...Object.keys(before[state] ?? {}), ...Object.keys(after[state] ?? {})])) {
+      cards += 1;
+      const was = before[state]?.[id] ?? '';
+      const is = after[state]?.[id] ?? '';
+      if (was === is) continue;
+      let at = 0;
+      while (was[at] === is[at]) at += 1;
+      differ.push(`${state} ${id}\n  was: ${was.slice(Math.max(0, at - 80), at + 120)}\n  is:  ${is.slice(Math.max(0, at - 80), at + 120)}`);
+    }
+  }
+  const opened = Object.entries(after).filter(([state, rows]) => state.endsWith('open') && Object.values(rows).some((html) => html.includes('data-row-more'))).length;
+  if (cards < 50 || opened < 4) differ.push(`too little was compared: ${cards} cards, menus open in ${opened} views`);
+  console.log(differ.length > 0 ? `FAILED: MEDIA's cards differ (${differ.length} of ${cards})\n${differ.slice(0, 5).join('\n')}` : `ok: MEDIA's cards are the same, letter for letter (${cards} compared, menus shut and open)`);
+  process.exitCode = differ.length > 0 ? 1 : 0;
 }
 
 const PARTS = {
@@ -241,11 +268,13 @@ const PARTS = {
     await station(page);
     const seenCard = cardOf(page, 'ONLY SEEN IN A SEARCH');
     await step('keys: an item only seen has FIND IN MEDIA on its picture, and a saved one has not', async () => {
-      await seenCard.hover();
+      await page.mouse.move(0, 0);
       const find = seenCard.locator('[data-card-thumb] a');
       assert.equal(await find.getAttribute('aria-label'), 'Find "ONLY SEEN IN A SEARCH" in MEDIA');
       assert.equal(await find.getAttribute('href'), '/media?q=ONLY%20SEEN%20IN%20A%20SEARCH');
+      // With the pointer nowhere near: it is the main thing to do with such an item.
       assert.equal(await find.evaluate((node) => getComputedStyle(node).opacity), '1');
+      assert.ok((await find.boundingBox()).height >= 43.5);
       assert.equal(await cardOf(page, 'A PICTURE THAT BREAKS').locator('[data-card-thumb] a').count(), 0);
     });
     const names = (card) => card.locator('[data-row-more] :is(a, button)').evaluateAll((keys) => keys.map((key) => key.getAttribute('aria-label')));
@@ -282,6 +311,96 @@ const PARTS = {
       const small = await page.$$eval(`${NEAR} li.media-card :is([data-card-dots], [data-card-press])`, (keys) => keys.map((key) => key.getBoundingClientRect()).filter((r) => r.height < 43.5 || r.width < 43.5).map((r) => `${Math.round(r.width)}x${Math.round(r.height)}`));
       assert.deepEqual(small, []);
     });
+    await context.close();
+    // Where there is nothing to hover with.
+    const touch = await open(browser, { width: 390, height: 844, touch: true });
+    await station(touch.page);
+    await step('keys: on a touch screen FIND IN MEDIA still stands on the picture, and a tap follows it', async () => {
+      assert.equal(await touch.page.evaluate(() => window.matchMedia('(hover: none)').matches), true);
+      const find = cardOf(touch.page, 'ONLY SEEN IN A SEARCH').locator('[data-card-thumb] a');
+      await find.scrollIntoViewIfNeeded();
+      assert.equal(await find.isVisible(), true);
+      assert.equal(await find.evaluate((node) => getComputedStyle(node).opacity), '1');
+      await find.tap();
+      await touch.page.waitForURL(/\/media\?q=ONLY/, { timeout: 30_000 });
+    });
+    await touch.context.close();
+  },
+
+  /** To the player bar (BarDrop.tsx): by a drag and by the B key, for an item with something to play and for one with nothing. */
+  async bar(browser) {
+    const playable = 'A TAPE THE MUSIC BAR PLAYS';
+    const nothing = 'WORDS ONLY, NOTHING TO PLAY';
+    const film = 'A FILM FOR THE STREAM BAR';
+    const at = (id, more) => video(1, { id: `internet_archive:${id}`, platform: 'internet_archive', externalId: id, url: `https://archive.org/details/${id}`, canonicalUrl: `https://archive.org/details/${id}`, thumbnailUrl: undefined, ...more });
+    const { context, page } = await open(browser, { items: [at('same-card-tape', { kind: 'audio', title: playable }), at('same-card-words', { kind: 'text', title: nothing }), video(5, { title: film })] });
+    let asked = 0;
+    await context.route('**/api/web/audio/internet_archive/same-card-tape', (route) => {
+      asked += 1;
+      return route.fulfill({ status: 404, json: {} });
+    });
+    await station(page);
+    await page.waitForSelector('[data-bar-drop="music"]', { timeout: 60_000 });
+    const prompt = page.locator('[data-bar-prompt]');
+    const read = () => prompt.evaluate((box) => ({ title: box.querySelector('[data-bar-prompt-title]').textContent, keys: [...box.querySelectorAll('[data-bar-prompt-key]')].map((key) => key.getAttribute('data-bar-prompt-key')), cannot: box.querySelector('[data-bar-prompt-cannot]')?.textContent ?? null }));
+    const shut = async () => {
+      if (await prompt.count()) await prompt.locator('[data-bar-prompt-key="cancel"]').click();
+    };
+    // While a card is carried the foot is two halves, the music bar and the stream bar: aimed at once it is carried.
+    const drag = async (title, bar) => {
+      const picture = cardOf(page, title).locator('[data-card-thumb]');
+      await picture.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+      const from = await picture.boundingBox();
+      const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 40, y + 40, { steps: 4 });
+      const to = await page.locator(`[data-bar-drop="${bar}"]`).first().boundingBox();
+      await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+      await page.mouse.up();
+    };
+    const byKey = async (title) => {
+      await cardOf(page, title).locator('[data-card-dots]').focus();
+      await page.keyboard.press('b');
+    };
+    const NAMES = { music: 'MUSIC BAR', stream: 'STREAM BAR' };
+    const asks = async (send, title, bar) => {
+      await shut();
+      const before = page.url();
+      await send(title, bar);
+      await prompt.waitFor({ timeout: 5000 });
+      assert.equal(page.url(), before, 'the station stays where it was');
+      const said = await read();
+      assert.equal(said.title, `${NAMES[bar]}: ${title}`);
+      return said;
+    };
+    // A drag goes to either half; B goes to the bar on the page, here the music bar.
+    for (const [way, send, bars] of [['dragged', drag, ['music', 'stream']], ['by the B key', byKey, ['music']]]) {
+      await step(`bar: a sound, ${way} to the music bar: QUEUE or PLAY NOW, and PLAY NOW asks for its files`, async () => {
+        const said = await asks(send, playable, 'music');
+        assert.deepEqual(said.keys, ['queue', 'play-now', 'cancel']);
+        assert.equal(said.cannot, null);
+        if (way !== 'dragged') return;
+        await prompt.locator('[data-bar-prompt-key="play-now"]').click();
+        for (let i = 0; i < 50 && asked === 0; i += 1) await sleep(200);
+        assert.ok(asked > 0, 'the card\'s own play was called');
+      });
+      if (bars.includes('stream')) {
+        await step(`bar: a video, ${way} to the stream bar: it can be queued or played`, async () => {
+          const said = await asks(send, film, 'stream');
+          assert.ok(said.keys.includes('play-now'), JSON.stringify(said));
+          assert.equal(said.cannot, null);
+        });
+      }
+      for (const [title, what, bar] of [[film, 'a video', 'music'], ...bars.map((bar) => [nothing, 'an item with nothing to play', bar])]) {
+        await step(`bar: ${what}, ${way} to the ${bar} bar: it says so in words, with only OK`, async () => {
+          const said = await asks(send, title, bar);
+          assert.match(said.cannot, bar === 'music' ? /THE MUSIC BAR PLAYS SOUND ONLY/ : /THE STREAM BAR TAKES WHAT YOUR ROOM CAN PLAY/);
+          assert.deepEqual(said.keys, ['cancel']);
+        });
+      }
+      await shut();
+    }
     await context.close();
   },
 
@@ -394,8 +513,8 @@ const PARTS = {
         assert.equal(seen.card, true);
         assert.ok(Math.abs(seen.thumb - 16 / 9) < 0.06, `the picture is ${seen.thumb}`);
         assert.match(seen.words, /A MOCK BOOK/);
-        assert.match(seen.words, /BOOK/);
       });
+      await step(`showcase: the card says its kind, BOOK (${said})`, async () => assert.deepEqual(await page.locator('[data-showcase-slot="book"] [data-card-kind]').allInnerTexts(), ['BOOK']));
       await step(`showcase: the file, the song and the post are not (${said})`, () => {
         assert.deepEqual(seen.kinds, ['book', 'file', 'song', 'post']);
         assert.equal(seen.cards, 1);
@@ -405,13 +524,39 @@ const PARTS = {
       const height = async () => (await book.boundingBox()).height;
       const shut = await height();
       await book.locator('[data-card-dots]').click();
-      await step(`showcase: the dots hold MEDIA's own keys and lie over the picture, moving nothing (${said})`, async () => {
-        const keys = (await book.locator('[data-row-more]').innerText()).replace(/\s+/g, ' ');
-        for (const key of ['READ', 'DETAILS', 'EDITIONS']) assert.ok(keys.includes(`[ ${key} ]`), `${key} in ${keys}`);
+      const others = () => page.$$eval('[data-showcase-slot]:not([data-showcase-slot="book"])', (slots) => slots.map((slot) => { const r = slot.getBoundingClientRect(); return [r.x, r.y, r.width].map(Math.round).join(' '); }));
+      const beside = await others();
+      await step(`showcase: the dots hold MEDIA's own keys, every one in view at once, below the card, moving nothing (${said})`, async () => {
+        const menu = book.locator('[data-row-more]');
+        const keys = (await menu.innerText()).replace(/\s+/g, ' ');
+        for (const key of ['READ', 'WATCH LATER', 'LETTER', 'DOWNLOAD', 'DETAILS', 'EDITIONS']) assert.ok(keys.includes(`${key} ]`), `${key} in ${keys}`);
+        const found = await menu.evaluate((box) => ({ all: [...box.querySelectorAll('a, button')].filter((key) => key.getClientRects().length > 0).length, scrolls: box.scrollHeight - box.clientHeight, below: box.getBoundingClientRect().top - box.closest('li.media-card').getBoundingClientRect().bottom }));
+        assert.deepEqual(await hiddenKeys(menu), []);
+        assert.ok(found.all >= 8, `${found.all} keys`);
+        assert.ok(found.scrolls <= 1, `the menu scrolls ${found.scrolls}`);
+        assert.ok(found.below >= -1, `the menu starts ${found.below} px from the card's foot`);
         assert.equal(await height(), shut);
+        assert.deepEqual(await others(), beside);
+      });
+      await step(`showcase: a second press of the dots shuts them (${said})`, async () => {
+        await book.locator('[data-card-dots]').click();
+        assert.equal(await book.locator('[data-row-more]').count(), 0);
       });
       await context.close();
     }
+    // As the last pick the menu has no room to its right: it stays inside the SHOWCASE all the same.
+    const last = await open(browser, { bookLast: true });
+    await profile(last.page);
+    await step('showcase: with the book as the last tile, every key is still in view and nothing scrolls sideways', async () => {
+      await last.page.locator('[data-showcase]').evaluate((node) => node.scrollIntoView({ block: 'center' }));
+      const book = last.page.locator('[data-showcase-slot="book"]');
+      await book.locator('[data-card-dots]').click();
+      const [menu, wall] = [await book.locator('[data-row-more]').boundingBox(), await last.page.locator('[data-showcase]').boundingBox()];
+      assert.ok(menu.x >= wall.x - 1 && menu.x + menu.width <= wall.x + wall.width + 1, `menu ${Math.round(menu.x)}-${Math.round(menu.x + menu.width)}, showcase ${Math.round(wall.x)}-${Math.round(wall.x + wall.width)}`);
+      assert.deepEqual(await hiddenKeys(book.locator('[data-row-more]')), []);
+      assert.ok((await sideways(last.page)) <= 1);
+    });
+    await last.context.close();
     const phone = await open(browser, { width: 390, height: 844 });
     await profile(phone.page, `/m/profile/${OWNER.id}`);
     await step('showcase: at 390 wide the book is the card and nothing scrolls sideways', async () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useContext, useEffect, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { PLATE, PLATE_LINK } from '../../lib/ui/controls';
 import { explain, explainFrom, NOTE } from '../../lib/ui/explain';
@@ -31,7 +31,7 @@ import { WebDetails } from './WebDetails';
 import type { FeedLane } from '../../lib/web/feed-rank';
 import type { useMediaRow } from './use-media-row';
 
-export type RowModel = ReturnType<typeof useMediaRow> & { feedLane?: FeedLane; host?: CardHost };
+export type RowModel = ReturnType<typeof useMediaRow> & { feedLane?: FeedLane; host?: CardHost; menuBelow?: boolean };
 
 /** The key on the picture's top right corner: + QUEUE, or a host's second key. */
 const CORNER = 'absolute right-1 top-1 cursor-pointer bg-paper px-1.5 py-0.5 text-label font-strong leading-none text-ink hover:bg-accent-ink hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring disabled:cursor-not-allowed';
@@ -83,7 +83,7 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
               hover with, the dots hold it. Always there in the page, so nothing moves when it shows (`[data-queue-hover]` in globals.css). */}
           {host !== undefined ? (
             host.second === null ? null : (
-              <Link href={host.second.href} aria-label={host.second.label} className={CORNER} data-queue-hover="host" {...explainFrom(host.second.explain)}>
+              <Link href={host.second.href} aria-label={host.second.label} className={`${CORNER} inline-flex min-h-tap items-center`} data-card-corner {...explainFrom(host.second.explain)}>
                 {host.second.words}
               </Link>
             )
@@ -221,8 +221,20 @@ const langOf = (item: RowModel['item']): string | undefined => contentLanguage(i
  * card grows and no neighbour is covered; in the other views it opens under the row. Esc shuts it and the focus goes back to the dots.
  */
 export function CardMore({ m }: { m: RowModel }) {
-  const { item, view, full, bookPage, moreOpen, setMoreOpen, moreId, slot, alsoOpen, setAlsoOpen, alsoId, reading, addresses, playlistThing, found, opened, feedWhy, barItem, roomSource, barDrag, readable, outletKey, link, playHalf, queueHalf, floats, playing, playId, setDetailsOpen, infoKey, host } = m;
+  const { item, view, full, bookPage, moreOpen, setMoreOpen, moreId, slot, alsoOpen, setAlsoOpen, alsoId, reading, addresses, playlistThing, found, opened, feedWhy, barItem, roomSource, barDrag, readable, outletKey, link, playHalf, queueHalf, floats, playing, playId, setDetailsOpen, infoKey, host, menuBelow } = m;
+  // Over the picture the keys scroll inside its small box; below the card they are all in view, and lie over what is under it.
+  const below = menuBelow === true && view === 'grid';
   const area = useRef<HTMLDivElement>(null);
+  // Below the card the keys are wider than it, so fewer rows: kept inside the SHOWCASE, whichever tile the card stands in.
+  useLayoutEffect(() => {
+    const box = area.current;
+    const wall = box?.closest('[data-showcase]')?.getBoundingClientRect();
+    if (!below || !moreOpen || !box || wall === undefined) return;
+    box.style.marginLeft = '';
+    box.style.maxWidth = `${Math.min(wall.width, parseFloat(getComputedStyle(box).maxWidth))}px`;
+    const over = box.getBoundingClientRect().right - wall.right;
+    if (over > 0) box.style.marginLeft = `${-over}px`;
+  }, [below, moreOpen]);
   useEffect(() => {
     // Opened by the keyboard, the first key takes the focus; opened by a pointer it stays where it is.
     if (moreOpen && infoKey.current?.matches(':focus-visible')) area.current?.querySelector<HTMLElement>('a[href], button:not([disabled])')?.focus();
@@ -244,7 +256,7 @@ export function CardMore({ m }: { m: RowModel }) {
         event.stopPropagation();
         close();
       }}
-      className={`fold-body mt-1 ${view === 'grid' && host === undefined ? 'grid grid-cols-2 justify-items-start' : 'flex flex-wrap'} content-start items-start gap-1 ${slot.more}`}
+      className={`fold-body mt-1 ${view === 'grid' && host === undefined && !below ? 'grid grid-cols-2 justify-items-start' : 'flex flex-wrap'} content-start items-start gap-1 ${below ? 'absolute left-0 top-full z-menu w-max max-w-xs frame bg-paper p-1' : slot.more}`}
       data-row-more
     >
       {host !== undefined ? (

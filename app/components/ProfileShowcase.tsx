@@ -105,7 +105,7 @@ function BookCard({ bookRef }: { bookRef: string }) {
   return (
     <div data-media-density={DEFAULT_DENSITY}>
       <ul className={viewListClass('grid')}>
-        <WebRow item={{ ...item, alsoOn: [] }} extraHosts={NO_HOSTS} found={false} view="grid" />
+        <WebRow item={{ ...item, alsoOn: [] }} extraHosts={NO_HOSTS} found={false} view="grid" menuBelow />
       </ul>
     </div>
   );
