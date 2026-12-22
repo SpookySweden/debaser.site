@@ -45,7 +45,7 @@ import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt } from './cosmology';
 import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
-import { easedShare, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, slowShare, speedNow, worldSince, worldUntil, type SimClock } from './sandbox';
+import { easedShare, heldShare, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
@@ -391,26 +391,28 @@ function layFor(place: Place, seed: number, values: Values): { laid: Values; age
 /**
  * Card 1, THE SPEED SELECTOR (LIFE-LAYER.md §14.1): on a pace clock the galaxy's bodies go at the asked pace, today's motion
  * at TIME 1 being 1 HOUR/S (until card 2 gives each world its own day and year), up to TIME's top (`TIME_MOST`, the most its
- * step takes): asked for more, RUNNING says how far short it falls. Not paused, not on LIVE's multiples: TIME as it is set.
- * Below 1 HOUR/S TIME stays at 1 and the sky's world time alone slows (`paceGalaxy`).
+ * step takes): asked for more, RUNNING says how far short it falls. On LIVE's multiples: TIME as it is set.
+ * Below 1 HOUR/S TIME stays at 1 and the sky's world time alone slows; paused, TIME stays the pace's (your own flight goes on as
+ * it went) and the world time alone stands (`paceGalaxy`).
  */
 export const TIME_MOST = 3;
 function paceTime(clock: SimClock): number | undefined {
-  if (!clock.own || !(clock.pace > 0) || clock.paused) return undefined;
+  if (!clock.own || !(clock.pace > 0)) return undefined;
   return Math.max(1, Math.min(TIME_MOST, clock.pace / HOUR_S));
 }
 /**
  * REAL TIME and 1 MINUTE/S (Luke, 2026-12-22: "it should slow down to near real time if so chosen"), before each step of the
  * galaxy: only what goes by world time slows. The orbits, moons and thrown bodies run on a sim rate of their own (R7), and the
  * world's clock (planets' spin, their climate) is held back by the rest, as it is near a planet's ground (where a slow pace
- * stops at real time: `easedShare`). Twinkle, fire, rain, wind, the drift and your flight keep their own pace. Paused there, the world time stands. Once a galaxy has a sim rate it
- * keeps one, at TIME's: dropping it would jump the orbits back to the drift's own time.
+ * stops at real time: `easedShare`). Twinkle, fire, rain, wind, the drift and your flight keep their own pace. Paused, at any speed of your own clock, the world time stands
+ * (`heldShare`: 0). Once a galaxy has a sim rate it keeps one, at TIME's: dropping it would jump the orbits back to the drift's
+ * own time.
  */
 function paceGalaxy(galaxy: StarState, clock: SimClock, values: Values): void {
-  const slow = slowShare(clock);
-  if (slow !== undefined) {
+  const held = heldShare(clock);
+  if (held !== undefined) {
     // (The step eases the sim rate by the ground's `ease` itself, and holds the clock by the rest of 1.)
-    const eased = easedShare(slow, galaxy.ease);
+    const eased = easedShare(held, galaxy.ease);
     galaxy.simRate = eased / galaxy.ease;
     galaxy.heldClock += (galaxy.ease - eased) / 60;
   } else if (galaxy.simRate !== undefined) galaxy.simRate = values.time as number;
@@ -1072,8 +1074,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     else if (fatedFollowStep(galaxy)) glideBack(galaxy);
     if (state.held) keepHeld(state, galaxy);
     // Push 4: a snapshot of the sandbox once a second, the untouched galaxy too (so a rewind can take the first body back);
-    // untouched, it is a few small arrays.
-    if (state.rung === 'galaxy' && state.rewind !== null && state.rewind !== undefined) {
+    // untouched, it is a few small arrays. (None while paused: they would be the same one over and over, and push the rest out.)
+    if (state.rung === 'galaxy' && heldShare(state.cosmos.root.sandbox.clock) !== 0 && state.rewind !== null && state.rewind !== undefined) {
       state.liveS = (state.liveS ?? 0) + 1 / 60;
       const record = CRASHES_OF.get(galaxy);
       if (record !== undefined) record.ls = state.liveS;
@@ -1648,10 +1650,10 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   if (light !== undefined) out.push({ id: 'galaxy-grains', label: 'GRAINS', value: light.count, most: Math.max(1, light.room), quiet: true });
   // SANDBOX's time sped up: the cosmos's own rate is the one on the screen, and the one the galaxy ages at (`rephase`).
   const sped = speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 1;
-  const slow = slowShare(state.cosmos.root.sandbox.clock);
+  const held = heldShare(state.cosmos.root.sandbox.clock);
   const time = paceTime(state.cosmos.root.sandbox.clock);
   const ease = galaxy?.ease ?? 1;
-  const paced = slow !== undefined ? easedShare(slow, ease) : time === undefined ? undefined : time * ease;
+  const paced = held !== undefined ? easedShare(held, ease) : time === undefined ? undefined : time * ease;
   if (paced !== undefined) out.push({ id: 'galaxy-rate', label: 'RATE', value: paced * HOUR_S, most: TIME_MOST * HOUR_S, quiet: true });
   else if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values) * (galaxy?.ease ?? 1), most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
@@ -1936,7 +1938,7 @@ function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv)
     }
   }
   goAttend(galaxy, c);
-  state.go = startGo(c, galaxy.camera, rateOf(galaxy, values), values.time as number, seenIn(galaxy));
+  state.go = startGo(c, galaxy.camera, heldShare(state.cosmos.root.sandbox.clock) === 0 ? (values.time as number) : rateOf(galaxy, values), values.time as number, seenIn(galaxy));
   if (key.startsWith('fated:')) state.go.easing = false; // FATED (F2): fate keeps the CYCLE's clock, so TIME is left alone
 }
 
@@ -2014,6 +2016,7 @@ function foreseeOmega(state: OmegaState, galaxy: StarState, gv: Values, crowd: R
   look.camera = galaxy.camera;
   look.log = log;
   look.rushing = galaxy.rushing;
+  look.held = heldShare(state.cosmos.root.sandbox.clock) === 0;
   stepForesight(fore, look);
   const ap = state.aimPath;
   state.aimIn = ap === undefined || ap === null ? undefined : ap.points * AIM_EVERY * aimStep(galaxy, gv);
@@ -2091,13 +2094,18 @@ function marksOmega(state: OmegaState, values: Values, env: EngineEnv): unknown 
     looked: lookedAt(state, galaxy),
     memory: log.memory,
   });
-  // A slow pace: the marks' words give world time, a FATED one's too (its countdown is the shared clock's).
-  const slow = slowShare(state.cosmos.root.sandbox.clock) !== undefined;
+  // On your own clock, at any speed, the marks' words give the time on it (a FATED one's own countdown is the shared clock's).
+  const clock = state.cosmos.root.sandbox.clock;
   const share = shareNow(state.cosmos, values);
   const fatedSaid = (key: string): MarkOut['fated'] => {
     const said = fatedOut(key);
-    return said === undefined || !slow ? said : { ...said, world: worldUntil(share, said.left, minutesOf(values)) };
+    return said === undefined || !clock.own ? said : { ...said, world: worldUntil(share, said.left, minutesOf(values)) };
   };
+  // Any other crash is the galaxy's own, in its seconds. Ahead: what your clock runs while the bodies get there (they go at most
+  // TIME_MOST hours a second, however fast the clock, and slower by `ease` near a planet's ground). Behind: the bodies' own time, an hour a second.
+  const plain = clock.pace > 0 ? Math.max(1, clock.pace / (TIME_MOST * HOUR_S)) * HOUR_S : worldPace(clock, CYCLICAL_CLOCK.now(), minutesOf(values)) / (values.time as number);
+  const time = clock.pace > 0 && clock.pace < HOUR_S ? plain : plain / galaxy.ease;
+  const crashSaid = (soon: boolean, ago: number): number | undefined => (!clock.own || !Number.isFinite(time) || (!soon && !(clock.pace > 0)) ? undefined : ago * (soon ? time : HOUR_S));
   const inSystem = new Map<number, number>();
   for (const c of cands) inSystem.set(c.system, (inSystem.get(c.system) ?? 0) + 1);
   const marks: MarkOut[] = [];
@@ -2107,12 +2115,12 @@ function marksOmega(state: OmegaState, values: Values, env: EngineEnv): unknown 
     else seenPlace(galaxy, { x: m.x, y: m.y, z: m.z }, markAt);
     project(galaxy.camera, markAt.x, markAt.y, markAt.z, galaxy.w, galaxy.h, marked);
     if (marked.depth < NEAR_PLANE || marked.sx < -8 || marked.sx > galaxy.w + 8 || marked.sy < -8 || marked.sy > galaxy.h + 8) continue;
-    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true, fated: fatedSaid(m.key), sys: m.system, all: inSystem.get(m.system) ?? 1 });
+    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, world: crashSaid(m.soon, now - m.t), words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true, fated: fatedSaid(m.key), sys: m.system, all: inSystem.get(m.system) ?? 1 });
   }
   const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
   if (marks.length === 0 && state.marksSent === sent) return undefined;
   state.marksSent = sent;
-  return { mode, now, rate: galaxy.simRate ?? 1, world: slow, marks };
+  return { mode, now, rate: galaxy.simRate ?? 1, marks };
 }
 
 /**
@@ -2120,6 +2128,7 @@ function marksOmega(state: OmegaState, values: Values, env: EngineEnv): unknown 
  * only while there are some (or once, empty, when the last has gone), like the galaxy's.
  */
 function marksWeb(state: OmegaState, mode: Mode, values: Values, env: EngineEnv): unknown {
+  const own = state.cosmos.root.sandbox.clock.own;
   const found = mode === 'off' ? [] : webMarksOf(state.cosmos, env, minutesOf(values));
   const marks: MarkOut[] = found.map((m) => ({
     key: 'w' + m.dot,
@@ -2133,12 +2142,12 @@ function marksWeb(state: OmegaState, mode: Mode, values: Values, env: EngineEnv)
     fast: false,
     outcome: 'swallowed',
     made: 0,
-    web: { left: m.left, years: m.years, knot: m.knot, kind: m.kind },
+    web: { left: m.left, years: m.years, knot: m.knot, kind: m.kind, world: own ? worldUntil(state.cosmos.rails.f, m.left, minutesOf(values)) : undefined },
   }));
   const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
   if (marks.length === 0 && (state.marksSent === undefined || state.marksSent === sent)) return undefined;
   state.marksSent = sent;
-  return { mode, now: 0, rate: 1, world: slowShare(state.cosmos.root.sandbox.clock) !== undefined, marks };
+  return { mode, now: 0, rate: 1, marks };
 }
 
 export const omegaEngine: Engine<OmegaState> = {

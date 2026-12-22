@@ -31,8 +31,8 @@
  *  10. (SPEC-starfield-3 push 2a) THE DIVE: = to the deepest zoom and once more dives into the dot in the middle (a galaxy,
  *      round a sun); FIND, FOLLOW, DESCENT into the air by STARFIELDPLUS's own keys in OMEGA's window; ESC up, out of the
  *      visit, out onto the web; in again (frames through the hand-over) and out with -. Push 3: the corner label's title
- *      names the scale (GALAXY, PLANET, COSMOS) and a galaxy not home its own stage. Runs before step 9; `--dive-only`
- *      stops after it.
+ *      names the scale (GALAXY; SYSTEM until the planet followed is reached, then PLANET; COSMOS) and a galaxy not home its own stage. Runs before step 9; `--dive-only`
+ *      stops after it, `--cycles-on 2` (3...) dives in a later cycle than the next: another hour's web, now.
  * `--clock-only`: steps 6 (a whole cycle on a fast clock) and 5 (390 wide) alone.
  * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
  * STARFIELDPLUS-4 lands at push 3. Without it the drive says so and stops.
@@ -60,7 +60,7 @@ setTimeout(() => {
 const TSC = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 execFileSync(
   process.execPath,
-  [TSC, '--strictNullChecks', 'app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cycle.ts', 'app/lib/backdrops/cyclical/sim.ts', 'app/lib/backdrops/cyclical/def.ts', 'app/lib/backdrops/cyclical/readout.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'],
+  [TSC, '--strictNullChecks', 'app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cycle.ts', 'app/lib/backdrops/cyclical/sim.ts', 'app/lib/backdrops/cyclical/def.ts', 'app/lib/backdrops/cyclical/readout.ts', 'app/lib/backdrops/starfieldplus/flights.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'],
   { cwd: ROOT, stdio: 'inherit' },
 );
 const R = require(path.join(OUT, 'cyclical', 'rails.js'));
@@ -116,6 +116,7 @@ async function browserDrive(base) {
   const { backdropCells } = require('./backdrop-pixels.cjs');
   const { readPng } = require('./png-read.cjs');
   const S = require(path.join(OUT, 'cyclical', 'sim.js'));
+  const F = require(path.join(OUT, 'starfieldplus', 'flights.js'));
   const E = require(path.join(OUT, 'engine.js'));
   const SHOTS = path.join(ROOT, 'Temp', 'browse', 'cyclical');
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -307,7 +308,7 @@ async function browserDrive(base) {
       // visit, ESC out of the galaxy onto the web; in again with = (the hand-over's frames counted) and out with -. What is
       // drawn, dot for dot, and the same dot in and out are Temp/check-cyclical-dive.cjs's; here: the page and its thread do it.
       // On a moment with the web well formed: the next cycle, a little after the middle of DARK MATTER's stretch.
-      const webbed = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1.3) * 60 * 60_000;
+      const webbed = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + Number(arg('--cycles-on', '1')) + 0.3) * 60 * 60_000;
       const { context, page, errors } = await open(browser, { at: webbed });
       const SETTINGS = '[data-dock-window="aquarium"]';
       const sheet = async () => {
@@ -346,6 +347,92 @@ async function browserDrive(base) {
           const box = el?.getBoundingClientRect();
           return el === null || el === undefined ? null : { at: Number(mark?.getAttribute('data-ruler-at')), band: el.getAttribute('data-ruler-band'), right: box.right, width: window.innerWidth, names: el.querySelectorAll('.cyclical-ruler-name').length };
         });
+      // FOLLOW, then the flight to the planet, waited for: the title's word changes as you arrive, not as you set off (`scaleOf`),
+      // and planets stand at their true distances, so 4 seconds in it is often still on the way. Every word the title says from
+      // the press on, and when: SYSTEM until it lands, no sooner than the site's shortest flight; PLANET by its longest and 2
+      // seconds (the thread's first frame of it, and the readings' way to the page).
+      const [SHORTEST, LONGEST] = [F.flightSeconds(0, true), F.flightSeconds(Infinity, true)];
+      const followed = async () => {
+        await page.evaluate(() => {
+          const seen = [];
+          const from = performance.now();
+          const look = () => {
+            const word = document.querySelector('[data-cyclical-title]')?.textContent?.split(' · ').pop() ?? 'no title';
+            if (seen.at(-1)?.word !== word) seen.push({ word, s: (performance.now() - from) / 1000 });
+          };
+          look();
+          const timer = setInterval(look, 50);
+          window.__scales = { seen, stop: () => clearInterval(timer) };
+        });
+        await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
+        await sleep(1000);
+        // (Nothing to follow here: no flight set off, so there is no arrival to wait for.)
+        if (!/, PLANET \d/.test(await page.locator(`${SETTINGS} [data-backdrop-meters]`).innerText())) return false;
+        await page.waitForFunction(() => window.__scales.seen.at(-1).word === 'PLANET', null, { timeout: (LONGEST + 2) * 1000 }).catch(() => {});
+        // (And it stays: no other word after it.)
+        await sleep(1000);
+        const seen = await page.evaluate(() => (window.__scales.stop(), window.__scales.seen));
+        const said = seen.map((one) => `${one.word} at ${one.s.toFixed(1)} s`).join(', ');
+        console.log(`      the title from FOLLOW on: ${said}`);
+        assert.ok(seen.at(-1).word === 'PLANET', `the title says PLANET once the planet is reached, within the longest flight (${LONGEST} s) and 2 s (${said})`);
+        assert.ok(seen.length === 2 && seen[0].word === 'SYSTEM' && seen[1].s >= SHORTEST, `until it is reached the title says SYSTEM, and no flight is shorter than ${SHORTEST} s (${said})`);
+        return true;
+      };
+      // FIND (NEAREST), then FOLLOW. The nearest sun can be a dead one, whose worlds FOLLOW passes over, by the hour: then NEXT, the
+      // tour, which goes to suns with worlds, and FOLLOW there. The page has no word for a dead sun, so that FOLLOW passes over
+      // nothing else is held here first, on the engine: found by NEAREST or flown to, a living sun with a world clear of it has one
+      // followed, the same sun dead has none.
+      {
+        // (A folder of its own: these reach out of `backdrops`, which would move where everything else is compiled to.)
+        const SKY = path.join(ROOT, 'Temp', 'cyclical-follow-out');
+        execFileSync(process.execPath, [TSC, 'app/lib/backdrops/starfieldplus/sim.ts', 'app/lib/backdrops/starfieldplus/def.ts', '--outDir', SKY, '--rootDir', 'app/lib', '--strict', '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'], { cwd: ROOT, stdio: 'inherit' });
+        const ST = require(path.join(SKY, 'backdrops', 'starfieldplus', 'sim.js'));
+        const { STARFIELD_PLUS_DEF } = require(path.join(SKY, 'backdrops', 'starfieldplus', 'def.js'));
+        const { parseValues } = require(path.join(SKY, 'backdrops', 'knobs.js'));
+        const { WHOLE, DWARF } = require(path.join(SKY, 'backdrops', 'starfieldplus', 'powers.js'));
+        const v = parseValues(STARFIELD_PLUS_DEF, {});
+        const stars = ST.newStars(342, 192, { atlas: null });
+        ST.starfieldplusEngine.step(stars, v, { w: 342, h: 192, pointer: null, solids: [], random: () => 0.5 }, 1 / 60);
+        const follows = (how) => {
+          const k = stars.visit.system;
+          stars.sb.how[k] = how;
+          ST.actOn(stars, 'follow', v);
+          const planet = stars.visit.planet;
+          stars.sb.how[k] = WHOLE;
+          ST.goTo(stars, k, v);
+          return planet >= 0;
+        };
+        const clear = (k) => stars.systems[k].planets.slice(0, v.planets).some((p) => p.a * (1 - p.e) > stars.systems[k].radius * 3 * 1.6);
+        const wrong = [];
+        let held = 0;
+        const hold = (what) => {
+          const k = stars.visit.system;
+          if (!clear(k)) return;
+          held += 1;
+          if (!follows(WHOLE)) wrong.push(`${what} ${stars.systems[k].name}: alive, none followed`);
+          if (follows(DWARF)) wrong.push(`${what} ${stars.systems[k].name}: dead, one followed`);
+        };
+        for (let n = 0; n < 12; n += 1) {
+          ST.actOn(stars, 'nearest', v);
+          hold('NEAREST');
+        }
+        for (let k = 0; k < v.systems; k += 1) {
+          ST.goTo(stars, k, v);
+          hold('AT');
+        }
+        assert.ok(held >= 50 && wrong.length === 0, `FOLLOW passes over no living sun's worlds (${held} suns; ${wrong.slice(0, 3).join('; ')})`);
+        console.log(`      FOLLOW on the engine: a world followed at each of ${held} living suns, none at the same suns dead`);
+      }
+      const findAndFollow = async () => {
+        await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
+        await sleep(10_000);
+        let toured = 0;
+        for (; !(await followed()) && toured < 4; toured += 1) {
+          await page.locator(`${SETTINGS} [data-backdrop-knob="next"]`).click();
+          await sleep(10_000);
+        }
+        if (toured > 0) console.log(`      no world to follow at the nearest sun: ${toured} on by NEXT`);
+      };
       const rulers = [];
       const STAGE_LINE = /^THIS GALAXY · (UNLIT|YOUNG|BURNING|FADING|RED GLOW|SWALLOWED)( · [0-9.,]+ (BILLION |MILLION )?YEARS IN)?$/;
       const galaxyLines = [];
@@ -396,10 +483,7 @@ async function browserDrive(base) {
       assert.ok(rulers[0][1].at === 0 && rulers[0][1].band === 'GALAXY' && rulers[1][1].band === 'GALAXY', 'M2: in the cosmos and at the galaxy\'s far end the marker is at GALAXY');
       if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-dive-galaxy.png') });
       await sheet();
-      await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
-      await sleep(10_000);
-      await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
-      await sleep(4000);
+      await findAndFollow();
       await shut();
       at = await meter();
       const planet = (at.match(/AT .*?, PLANET \d+/) ?? [null])[0];
@@ -496,10 +580,7 @@ async function browserDrive(base) {
       if (keepShots) {
         await bare('cyclical-dive-galaxy-2');
         await sheet();
-        await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
-        await sleep(10_000);
-        await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
-        await sleep(4000);
+        await findAndFollow();
         await shut();
         await bare('cyclical-dive-skyline-bare');
         for (let n = 0; n < 24; n += 1) {
