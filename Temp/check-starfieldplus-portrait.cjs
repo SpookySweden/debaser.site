@@ -652,6 +652,9 @@ for (const kind of ['spiral', 'giant']) {
     const [itsFree, skyFree] = patches(seen(world, { ...UNLIT, colours: 'mix' }, 7, 1), kit.ground, brighter);
     assert.ok(itsFree > 1.5 * skyFree, `${called}, in the free colours: what there is to see at its far end (${itsFree.toFixed(0)} against ${skyFree.toFixed(0)})`);
     assert.ok(its < 0.75 * lit, `${called}: far dimmer than when its suns are lit (${its.toFixed(0)} against ${lit.toFixed(0)})`);
+    // (A lit one is brighter in NATURAL than in the free colours, so the free ones are the harder.)
+    const [litFree] = patches(seen({ ...world, age: 0.4 }, kit.VALUES({ colours: 'mix' }), 7, 1), kit.ground, brighter);
+    assert.ok(itsFree < 0.75 * litFree, `${called}, in the free colours: far dimmer than when its suns are lit (${itsFree.toFixed(0)} against ${litFree.toFixed(0)})`);
     // Where its stars will be, and nowhere else.
     for (const p of [0.6, 1]) {
       const gas = grainsAt(world, p, UNLIT, 7);
@@ -669,6 +672,10 @@ for (const kind of ['spiral', 'giant']) {
       for (let dy = -3; dy <= 3; dy += 1) for (let dx = -3; dx <= 3; dx += 1) if (dx !== 0 || dy !== 0) most = Math.max(most, lum(gas.bare[(H / 2 + dy) * W + W / 2 + dx]));
       if (p === 1) assert.ok(most < 125, `${called}: no bright core (${most.toFixed(0)})`);
     }
+    // Seen from inside its few suns are whole: they go down to embers only as the view rises out of it.
+    const few = kit.VALUES({ systems: 20, galaxy: 0, stars: 0 });
+    const [unlit, begun] = [undefined, 0].map((age) => { const at = kit.stateAt({ ...without(world), age }, W, H, few, 7, 0.1); return kit.picture(at.state, few, W, H, at.e); });
+    assert.equal(unlit.reduce((t, v, i) => t + (v !== begun[i] ? 1 : 0), 0), 0, `${called}: from inside its suns are as bright as any galaxy's`);
     // A few embers.
     const quiet = kit.VALUES({ systems: 20, galaxy: 0, stars: 0 });
     const bare = kit.stateAt(without(world), W, H, quiet, 7, 1);
