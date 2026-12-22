@@ -31,7 +31,15 @@
   `scripts/check-media-attributes-search.cjs` (the fan-out and what each source is asked), both red before the code.
 - `scripts/drive-media-attributes.cjs`, a real browser on mock data with made-up search rows: all passed; red with the
   filter and the mark broken. `scripts/drive-media-filters.cjs` (72 lines, its LATER check replaced) passed.
-- Typecheck, lint (no errors), tokens, build. `checks:changed`: see the lane's last message.
+- Typecheck, lint (no errors), tokens, build.
+- `checks:changed`: 188 of 192 passed. The four that fail also fail on a clean copy of `main` on this machine:
+  `check-download-jobs` (expects Windows paths), `check-floating-player`, `check-starfieldplus-descent`,
+  `check-web-site-server`.
+- SHELVES arrived on `main` while this was being built. Someone else's commit on this branch (`3cb3831`) resolved the
+  clash in `WebStream.tsx`; `scripts/drive-media-shelves.cjs` passed afterwards.
+- After the last merge of `main` (`cb175fc`): typecheck, build, the `check-media-` and `check-web-` checks, the new drive
+  and the SHELVES drive. The long `checks:changed` run was not repeated.
+- `check-media-visitors` was not run: it needs the live database keys.
 
 ## Not proved
 - **No live source was asked**: this machine's network refuses them. Three request forms are written from the
@@ -46,4 +54,4 @@
 - YouTube is not asked by date or length (its answers are held to them afterwards).
 - No keys in the dock's MEDIA window or on the phone (typed words go through the same rule there, not tried; no UNKNOWN mark in the window).
 - FROM YOUR BROWSING, KEPT IN BROWSER and live rooms are not filtered. The site's own files are held to DATE only.
-- `check-web-site-server` fails on a redirect list in `next.config.ts`, which this branch does not touch.
+- A full `npm run checks` is flagged as due (none has run on this cloud machine); it was not run.
