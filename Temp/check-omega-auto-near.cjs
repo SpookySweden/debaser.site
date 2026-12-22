@@ -1,0 +1,164 @@
+/**
+ * AUTO EVERYWHERE (app/lib/backdrops/cyclical/auto-near.ts, wired in dive.ts): DETAIL AUTO inside a galaxy, with a clock made up here.
+ *  1. Slow near a star: one step at a time, to the last, then it stays; quick again: it comes back a step at a time, all the way.
+ *  2. One slow frame, a stumble now and then: nothing. A hidden tab, a long pause, the first moments of a place: nothing.
+ *  3. A frame right at the line, or one a step makes just quick enough: no going to and fro.
+ *  4. Each place keeps its own: a slow star costs neither a world, the galaxy nor the web; and back at the star it is as it was.
+ *  5. The bigger dots: only the last step, not taken off and put on between a sun and its worlds, off in the galaxy and on the web; and
+ *     only for DETAIL AUTO with DOT SIZE as it comes.
+ *  6. The night sky's share moves softly, never by a jump, while in a galaxy.
+ *  7. The real sky (dive.ts, its clock ours): slow at a star it steps down and says so, on the web the web's own DETAIL is untouched; the
+ *     same slowness with DETAIL HIGH changes nothing; and a quick machine's pictures are AUTO switched off's, cell for cell.
+ *  8. STARFIELDPLUS keeps its own watch.
+ * Each claim is seen red: node Temp/AUTO-EVERYWHERE/mutate.cjs. Run: npm run checks -- --names check-omega-auto-near.cjs
+ */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { loader, pick } = require('./SPLIT-OMEGA/same-sky.cjs');
+const TREE = process.env.AUTO_NEAR_TREE ?? path.join(__dirname, '..');
+const L = loader(TREE);
+const A = L.of('cyclical/auto-near.ts');
+const FRAME = 1000 / 60;
+const LAST = A.STEPS.length - 1;
+
+/** `seconds` at a place, each frame costing `ms(step)`; the steps it went through, as [second, step]. */
+function stay(w, place, seconds, ms) {
+  const from = w.now; const went = [];
+  while (w.now - from < seconds * 1000) {
+    const cost = typeof ms === 'function' ? ms(A.stepOf(w.n), w.frame) : ms;
+    w.now += Math.max(1, Math.ceil(cost / FRAME)) * FRAME; w.frame += 1;
+    const was = A.stepOf(w.n); const night = w.n.night; const placed = w.n.place;
+    A.watchNear(w.n, place, cost, w.now);
+    if (A.stepOf(w.n) !== was) went.push([(w.now - from) / 1000, A.stepOf(w.n)]);
+    if (placed !== null) w.jump = Math.max(w.jump, Math.abs(w.n.night - night));
+  }
+  return went;
+}
+const world = () => ({ n: A.newNear(), now: 50_000, frame: 0, jump: 0 });
+const steps = (went) => went.map(([, s]) => s);
+
+{ // 1
+  const w = world();
+  const down = stay(w, 'star', 40, 25);
+  assert.deepEqual(steps(down), [1, 2, 3], 'slow near a star: one step at a time, to the last');
+  assert.ok(down[2][0] < 14, `all three within 14 s (${down[2][0].toFixed(1)})`);
+  assert.deepEqual(stay(w, 'star', 300, 13), [], 'and it stays while the frame only just fits');
+  assert.equal(w.n.dot, true);
+  const up = stay(w, 'star', 200, 5);
+  assert.deepEqual(steps(up), [2, 1, 0], 'quick again: back a step at a time');
+  assert.ok(up[0][0] >= A.NEAR.quiet / 1000 - 3, `slower back than down (${up[0][0].toFixed(1)} s)`);
+  assert.equal(w.n.dot, false, 'the dots as they were');
+  assert.equal(w.n.night, 1, 'the whole night sky');
+  assert.ok(w.jump > 0 && w.jump <= 0.1 / A.NEAR.fades + 1e-9, `6: the night sky's share goes softly (${w.jump.toFixed(4)} a frame at the most)`);
+}
+{ // 2
+  const w = world();
+  assert.deepEqual(stay(w, 'star', 60, (s, n) => (n === 600 ? 400 : n % 9 === 0 ? 40 : 8)), [], 'one slow frame, or one in nine, moves nothing');
+  // Never a whole window of slow frames between the pauses: hidden, a sleep.
+  for (let k = 0; k < 6; k += 1) { assert.deepEqual(stay(w, 'star', 1.5, 30), [], 'the first moments back from a hidden tab'); w.now += 30_000; A.watchNear(w.n, 'star', 30_000, w.now); }
+  w.now += 30_000;
+  assert.deepEqual(stay(w, 'star', 3.4, 30), [], 'after a pause the place settles first (its frames then are what waking costs)');
+  const v = world(); stay(v, 'galaxy', 10, 5);
+  assert.deepEqual(stay(v, 'ground', 4, 40), [], 'what coming to the ground costs is not what the ground does');
+  assert.deepEqual(stay(v, 'ground', 30, 9), []);
+  assert.deepEqual(stay(v, null, 20, 40), [], 'a flight is not judged');
+}
+{ // 3
+  for (const [label, cost, most] of [
+    ['at the line', () => 14, 1],
+    ['as his laptop near a star', (s) => [18.5, 16, 15, 11][s], 3],
+    ['the dots bring it well under', (s) => [17, 15.5, 14.5, 10][s], 3],
+    ['a step just enough', (s) => [14.5, 13, 12, 9][s], 1],
+    ['every step far more than enough', (s) => (s === 0 ? 15 : 5), 9],
+    ['wavering', (s, n) => 13.5 + 1.2 * Math.sin(n / 400), 3],
+  ]) {
+    const went = stay(world(), 'star', 900, cost);
+    assert.ok(went.length <= most, `${label}: ${went.length} changes in fifteen minutes (${JSON.stringify(steps(went))})`);
+  }
+}
+{ // 4, 5
+  const w = world();
+  stay(w, 'galaxy', 10, 5); stay(w, 'star', 40, 25);
+  assert.equal(A.stepOf(w.n), LAST);
+  stay(w, 'world', 10, 7);
+  assert.equal(A.stepOf(w.n), 0, 'a world is not charged for the star');
+  assert.equal(w.n.dot, true, 'its dots stay for now');
+  stay(w, null, 3, 7); stay(w, 'star', 3, 13);
+  assert.deepEqual([A.stepOf(w.n), w.n.dot], [LAST, true], 'the star again: as it was left');
+  stay(w, 'world', 40, 7);
+  assert.equal(w.n.dot, false, 'a world stayed at has its own dots back');
+  stay(w, 'star', 3, 13);
+  assert.equal(w.n.dot, true);
+  stay(w, 'galaxy', 3, 5);
+  assert.deepEqual([A.stepOf(w.n), w.n.dot], [0, false], 'the galaxy whole');
+  stay(w, 'star', 3, 13);
+  A.watchNear(w.n, 'web', 5, w.now += 16);
+  assert.deepEqual([A.stepOf(w.n), w.n.dot], [0, false], 'the web whole, at once');
+  // Between two places to and fro: neither is taken up.
+  const v = world(); stay(v, 'star', 5, 5);
+  for (let k = 0; k < 20; k += 1) { stay(v, 'world', 0.3, 5); stay(v, 'star', 0.3, 5); }
+  assert.equal(v.n.place, 'star', 'the edge between two places is not a place');
+  const auto = { detail: 'auto', cell: 4 }; const asks = [{ id: A.AUTO_DOTS }];
+  assert.deepEqual([A.autoDots(asks, auto), A.autoDots([], auto), A.autoDots(asks, { ...auto, cell: 3 }), A.autoDots(asks, { ...auto, cell: 5 }), A.autoDots(asks, { ...auto, detail: 'high' }), A.autoDots(asks, null)], [1, 0, 0, 0, 0, 0], 'a DOT SIZE or a DETAIL picked is kept');
+  assert.equal(L.of('cyclical/def.ts').CYCLICAL_DEF.defaults.cell, A.COMES, 'DOT SIZE as it comes');
+}
+
+/* ---- 7: the real sky, small, its frames as long as we say. */
+const C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts'), P = L.of('starfieldplus/sim.ts'), E = L.of('engine.ts');
+L.of('starfieldplus/grand.ts').CARE.on = false;
+const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+const [W, H] = [160, 90];
+function sky(detail, on = true) {
+  let seed = 7;
+  Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  S.resetAuto(); A.resetNear(O.NEAR_WATCH); S.AUTO.on = on;
+  let clock = 10_000; let cost = 4;
+  S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + 0.4 * 3_600_000;
+  S.CYCLICAL_CLOCK.perf = () => clock;
+  const v = L.of('knobs.ts').parseValues(L.of('cyclical/def.ts').CYCLICAL_DEF, { detail });
+  const env = { w: W, h: H, pointer: null, solids: [], random: Math.random, ground: 0 };
+  const st = O.omegaEngine.init(env, v); const px = new Uint32Array(W * H);
+  const p = { st, px, v, env, cost: (ms) => { cost = ms; },
+    // (The clock goes on between a frame's first step and its picture's end, by reading it as the picture is asked for.)
+    frame: () => { O.omegaEngine.step(st, v, env); clock += cost; O.omegaEngine.render(st, v, px, palette, env); clock += Math.max(0.1, 17 - cost); } };
+  p.frame();
+  const m = st.cosmos.cycle.matter;
+  let dot = -1; for (let i = Math.floor(m.n / 5); i < m.n && dot < 0; i += 1) if (st.cosmos.rails.matterIn[i] !== 1) dot = i;
+  S.centreOnDot(st.cosmos, dot, S.ZOOM.most);
+  O.omegaEngine.action(st, 'wheel-in', v, env);
+  for (let k = 0; k < 300 && st.rung !== 'galaxy'; k += 1) p.frame();
+  assert.equal(st.rung, 'galaxy');
+  P.goTo(st.galaxy, pick(st.galaxy), O.galaxyValues(st, v));
+  for (let k = 0; k < 900 && O.nearPlace(st) !== 'star'; k += 1) p.frame();
+  assert.equal(O.nearPlace(st), 'star', 'at a star');
+  return p;
+}
+const said = (p) => O.omegaEngine.meters(p.st, p.v, p.env).some((r) => r.id === A.AUTO_DOTS);
+{
+  const p = sky('auto'); p.cost(30);
+  const seen = new Set();
+  for (let n = 0; n < 700; n += 1) { p.frame(); seen.add(p.st.galaxy.gov.level); }
+  assert.deepEqual([...seen], A.STEPS.map((s) => s.level).filter((l, n, all) => all.indexOf(l) === n), 'the sky itself is told each step');
+  assert.equal(p.st.galaxy.gov.night, A.STEPS[LAST].night, 'and the night sky');
+  assert.equal(said(p), true, 'and the page the dots');
+  assert.equal(S.AUTO.level, 0, "the web's own DETAIL knows nothing of it");
+}
+{
+  const p = sky('high'); p.cost(30);
+  for (let n = 0; n < 700; n += 1) p.frame();
+  assert.deepEqual([p.st.galaxy.gov.level, p.st.galaxy.gov.night ?? 1, said(p)], [0, 1, false], 'DETAIL HIGH picked: nothing goes');
+}
+{
+  const run = (on) => { const p = sky('auto', on); const out = []; for (let n = 0; n < 400; n += 1) { p.frame(); if (n % 40 === 0) out.push(p.px.slice()); } return out; };
+  const [a, b] = [run(true), run(false)];
+  a.forEach((px, n) => assert.deepEqual(px, b[n], `a quick machine's picture ${n} is AUTO switched off's`));
+  assert.ok(a[0].some((c) => c !== 0) && a[1].some((c, i) => c !== a[0][i]), 'pictures, and moving');
+}
+{ // 8
+  const g = P.newStars(W, H); const v = L.of('knobs.ts').parseValues(L.of('starfieldplus/def.ts').STARFIELD_PLUS_DEF, {});
+  const K = L.of('starfieldplus/skydial.ts'); const env = { w: W, h: H, pointer: null, solids: [], random: Math.random };
+  P.renderStars(g, v, new Uint32Array(W * H), palette, env);
+  assert.ok(g.gov.took > 0, 'STARFIELDPLUS is watched as it was');
+  assert.equal(K.newGovernor().night, undefined);
+}
+console.log('check-omega-auto-near: OK');

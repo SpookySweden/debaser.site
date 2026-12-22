@@ -28,7 +28,7 @@ import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
 import type { MarkOut } from '../marks';
-import { newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
+import { AUTO_DOTS, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
@@ -470,8 +470,8 @@ function frameDone(state: OmegaState, values: Values): void {
 /** RUNNING (world seconds a real second; only on a pace clock) and FRAME (ms) for the selector, quiet (the readout's). */
 function paceReadings(): Reading[] {
   const out: Reading[] = [{ id: 'frame-ms', label: 'FRAME', value: PACE_METER.frameMs, most: 16, quiet: true }];
-  // AUTO's last step near something: the page makes the dots one size bigger (`SkyEase.tsx`).
-  if (NEAR_WATCH.dot) out.push({ id: 'auto-dot', label: 'AUTO DOTS', value: 1, most: 1, quiet: true });
+  // AUTO's last step near something: the page makes the dots one size bigger (`CanvasBackdrop.tsx`).
+  if (NEAR_WATCH.dot) out.push({ id: AUTO_DOTS, label: 'AUTO DOTS', value: 1, most: 1, quiet: true });
   if (PACE_METER.running >= 0) out.push({ id: 'pace-running', label: 'RUNNING', value: PACE_METER.running, most: 1, quiet: true });
   return out;
 }

@@ -6,11 +6,18 @@
  * What goes, in this order at every place, because the thing being looked at (the sun, the world, the ground, the galaxy) is never in it:
  *   1. the thin gas adrift in front, and the fainter half of the night sky (its specks and its smallest far galaxies);
  *   2. half of what was left of that, and the great clouds more coarsely worked out;
- *   3. the dots one size bigger (the page's to do: `SkyEase.tsx`, told by the `auto-dot` reading).
+ *   3. the dots one size bigger (the page's to do: `autoDots`, `CanvasBackdrop.tsx`).
  *
  * Pure: the caller gives the times. Whether it is asked at all (DETAIL AUTO, motion on) is the caller's too (`dive.ts`).
  */
+import type { Values } from '../knobs';
 import { feed, JUMP_MS, newGovernor, reset, rungOf, type Governor } from './governor';
+
+/** The reading that asks the page for the bigger dots, and what the page makes of it: only with DETAIL on AUTO and DOT SIZE as it comes (`COMES`, `def.ts`'s; one picked is kept), so 5 and never over Luke's 6. */
+export const AUTO_DOTS = 'auto-dot';
+export const COMES = 4;
+export const autoDots = (readings: readonly { id: string }[], own: Values | null): number =>
+  own !== null && own.detail === 'auto' && own.cell === COMES && readings.some((each) => each.id === AUTO_DOTS) ? 1 : 0;
 
 export type NearPlace = 'galaxy' | 'heart' | 'star' | 'world' | 'ground';
 const PLACES: readonly NearPlace[] = ['galaxy', 'heart', 'star', 'world', 'ground'];
