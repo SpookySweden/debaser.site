@@ -1242,6 +1242,40 @@ const rolledOut = (state, values, env, most = 80) => {
       ok(Math.abs(day / (O.TIME_MOST * SB.HOUR_S) - 1) < 0.02, `asked 1 DAY/S, RUNNING is ${SB.paceWords(day)}: TIME's top step caps it, and the bar says so`);
       const half = running(SB.HOUR_S, 30);
       ok(Math.abs(half / (SB.HOUR_S / 2) - 1) < 0.02, `at half the frames a second RUNNING is ${SB.paceWords(half)}: measured, not copied from ASKED`);
+      // REAL TIME and 1 MINUTE/S: the orbits go at the pace, the spin with them; twinkle and the drift keep their own.
+      {
+        const galaxy = state.galaxy;
+        running(SB.HOUR_S, 60);
+        const span = () => ({ orbit: ST.simTime(galaxy), spin: galaxy.clock - galaxy.heldClock, own: galaxy.t + galaxy.heldT, frames: galaxy.clock });
+        const over = (pace) => {
+          cosmos.root.sandbox.clock = SB.setPace(SB.openSlow(SB.SHARED, real, 60), real, pace, 60);
+          const a = span();
+          for (let n = 0; n < 600; n += 1) {
+            real += 1000 / 60;
+            engine.step(state, v, env);
+          }
+          const b = span();
+          return { orbit: b.orbit - a.orbit, spin: b.spin - a.spin, own: b.own - a.own, frames: b.frames - a.frames };
+        };
+        const hourly = over(SB.HOUR_S);
+        const slow = over(SB.REAL_PACE);
+        const minute = over(SB.MINUTE_S);
+        ok(hourly.orbit > 1 && Math.abs(slow.orbit / (hourly.orbit / 3600) - 1) < 0.02, `at REAL TIME the orbits go a 3600th as far as at 1 HOUR/S (${slow.orbit.toExponential(3)} s of the sky's time in 10 s, against ${hourly.orbit.toFixed(2)})`);
+        ok(Math.abs(minute.orbit / (hourly.orbit / 60) - 1) < 0.02, 'at 1 MINUTE/S a 60th');
+        ok(Math.abs(slow.spin / (hourly.spin / 3600) - 1) < 0.02, `planets spin at the pace too (${slow.spin.toExponential(3)} against ${hourly.spin.toFixed(2)})`);
+        ok(Math.abs(slow.own / hourly.own - 1) < 0.02 && Math.abs(slow.frames / hourly.frames - 1) < 1e-9, 'twinkle, gas and the drift, fire and rain keep their own pace');
+        const real1 = running(SB.REAL_PACE, 60);
+        ok(SB.paceWords(real1) === 'REAL TIME', `RUNNING says ${SB.paceWords(real1)} (${real1.toFixed(3)} world s a second)`);
+        ok(Math.abs(reading('galaxy-rate').value - SB.REAL_PACE * galaxy.ease) < 1e-9, "and so does the readout's galaxy clock");
+        cosmos.root.sandbox.clock = SB.togglePause(cosmos.root.sandbox.clock, real);
+        const stood = ST.simTime(galaxy);
+        for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
+        ok(ST.simTime(galaxy) === stood, 'paused at REAL TIME the orbits stand');
+        const at = ST.simTime(galaxy);
+        cosmos.root.sandbox.clock = SB.setPace(SB.openSlow(SB.SHARED, real, 60), real, SB.HOUR_S, 60);
+        engine.step(state, v, env);
+        ok(ST.simTime(galaxy) - at > 0 && ST.simTime(galaxy) - at < 0.05, `back at 1 HOUR/S they go on from where they are, no jump (${(ST.simTime(galaxy) - at).toFixed(4)} s in a frame)`);
+      }
       const frame = reading('frame-ms');
       ok(frame !== undefined && frame.value > 0 && frame.quiet === true, `and FRAME, what a frame takes, for the bar (${frame?.value.toFixed(2)} ms)`);
       cosmos.root.sandbox.clock = keep;

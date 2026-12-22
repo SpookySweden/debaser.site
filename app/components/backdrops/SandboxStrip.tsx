@@ -316,7 +316,7 @@ const BUDGET_MS = 8;
 
 /**
  * Card 1, THE SPEED SELECTOR (LIFE-LAYER.md §14.1, Luke's Q12: "the time you want to go at vs the simulation time the computer
- * is being able to do"), one slim run of the strip: ASKED, a slider in powers of ten of world time a real second from 1 HOUR/S
+ * is being able to do"), one slim run of the strip: ASKED, a slider in powers of ten of world time a real second from REAL TIME
  * through the rungs to LIVE (its tick, where the shared pace is now, moving as the acts change) and on to x1M of it; RUNNING,
  * the world time actually advanced a second (measured in the sky, amber when short of ASKED); FRAME, a frame's ms against the
  * budget; and how far from LIVE you are, before [ NOW ]. Words and plain lines only.
@@ -382,7 +382,7 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
           aria-valuetext={word}
           data-sandbox-pace=""
           data-live-at={Math.log10(live)}
-          data-explain="HOW FAST YOUR OWN COPY OF TIME RUNS: FROM AN HOUR A SECOND, THROUGH DAYS AND YEARS, TO LIVE (THE TICK, WHERE EVERYONE ELSE IS) AND UP TO A MILLION TIMES LIVE. THE ARROW KEYS GO RUNG TO RUNG"
+          data-explain="HOW FAST YOUR OWN COPY OF TIME RUNS: FROM REAL TIME, THROUGH MINUTES, HOURS, DAYS AND YEARS, TO LIVE (THE TICK, WHERE EVERYONE ELSE IS) AND UP TO A MILLION TIMES LIVE. THE ARROW KEYS GO RUNG TO RUNG"
         />
         <span className="sandbox-live-tick" style={{ left: share(Math.log10(live)) }} data-sandbox-live-tick="" />
       </span>

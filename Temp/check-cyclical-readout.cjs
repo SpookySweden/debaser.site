@@ -116,7 +116,8 @@ assert.ok(shown(C.CYCLE_EPOCH + 24 * 60 * 60_000 + Math.round(0.33 * 120 * 60_00
   const words = [
     [DAY, '1 S = 1 DAY'],
     [3 * DAY, '1 S = 3 DAYS'],
-    [1, '1 S = 1 S'],
+    [1, 'REAL TIME'],
+    [-1, 'BACKWARDS · REAL TIME'],
     [0.5, '1 S = 0.5 S'],
     [90, '1 S = 1.5 MIN'],
     [7_200, '1 S = 2 HOURS'],
