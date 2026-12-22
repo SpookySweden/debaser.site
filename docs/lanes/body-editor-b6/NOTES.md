@@ -42,3 +42,16 @@ steps that read a SIZE edit as a look, or a sun's old size, first say which row 
 
 ## Time this
 A sun's MASS dragged up and down with its system in sight, DOT SIZE 4. Not judged here.
+
+## Proof
+- `check-cyclical-edit.cjs`, new section 13 (a to g): held. 78 planted faults, all red (`Temp/cyclical/mutate-edit.cjs`).
+- GitHub's computers: 123 of the 128 checks this change can affect, typecheck, lint, tokens, build: all passed.
+- The other five, run here: `check-cyclical-dive.cjs` with speed left out (551 held), true-colour and omega-rolls passed;
+  `check-build-trace.cjs` could not be judged (it wants a fresh build); `check-floating-player.cjs` fails, and fails the same on `main`'s files.
+- `same-sky.cjs` against 040d468: 23 of 24 scenes cell for cell, STARFIELDPLUS's among them; only `edit` differs, by the card's new words
+  in the first picture. (That ran before the last change, ice staying ice, which only the card reads.)
+- `drive-cyclical-edit.cjs`: OK here and on GitHub's Windows, at its default moment (0.4). At `--at 0.52` it stops part way: how lit the
+  sun's place is varies with the sky it lands on. B5's own drive also stopped at some hours, for want of a world.
+- `ui-ux-auditor`: one must-fix and four should-fix, all fixed. Fresh-eyes review: two must-fix, fixed; three should-fix, two fixed, one handed to
+  `claude/sandbox-faults` (above). Neither was run again on the fixes.
+- **Not proved:** speed; how it looks to Luke; anything on the live site.
