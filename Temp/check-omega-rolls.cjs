@@ -490,7 +490,7 @@ for (const dot of others(0.3, ['spiral', 'giant'], 4)) {
     // 13. (Out in the galaxy: in, and out again to just as far from what is followed.)
     still('wheel-in');
     const { galaxy } = go.state;
-    if (R.onRoad(galaxy) === null || n % 3 !== 0) continue;
+    if (R.onRoad(galaxy) === null || n % 2 !== 0) continue;
     const { x, y, z } = ST.galaxyCameraOf(galaxy);
     still('wheel-in');
     if (R.onRoad(galaxy) === null) continue;

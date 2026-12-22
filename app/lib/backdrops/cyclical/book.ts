@@ -11,6 +11,8 @@
  *   under about 0.5   small and red, still alight when the cycle ends
  *   0.5 to 8          swells red, breathes off a SHELL, leaves a white dwarf (only if its life is over before the galaxy's: `lifeOf`)
  *   over 8            a BLAST, about 7 in 1,000 born (https://arxiv.org/abs/1010.2452), soon after its birth
+ * And THE LATE KIND: a sun with a close partner. When the first has died its ember takes what the partner sheds as it swells; if that would
+ * bring it to 1.4 Suns, the pair ends in a BLAST, long after its birth and wherever the gas has gone; if not, never (`LATE`).
  * Light setting off the next group: Elmegreen & Lada 1977 (https://ui.adsabs.harvard.edu/abs/1977ApJ...214..725E/abstract).
  * Suns setting off suns: Gerola & Seiden 1978 (https://ui.adsabs.harvard.edu/abs/1978ApJ...223..129G/abstract).
  *
@@ -36,16 +38,34 @@ export const RULE = { reach: 420, delay: 20, fade: 32, blast: 4000, light: 5000,
 
 /** Born with this much or more (the Sun = 1), it explodes. */
 export const HEAVY = 8;
-/** A hot sun, and the least gas (thousandths) that is a cloud round it: as the nebulae have them (`nebula/makers.ts` HOT, `sun-lives.ts` BORN_IN.hot). */
-export const HOT = 0.7;
-export const CLOUD = 80;
+/**
+ * THE ONE STRETCH: a great sun truly shines for a moment here, and nobody would see it before its blast. So it is shown at least this
+ * long (a share of the cycle, 2.6 minutes of 60: the least a cloud it lights lasts), wherever it stands. How many blow up is the same.
+ */
+export const SHOWN = 0.044;
+/** Gas this thick (thousandths) at a birth makes a crowd with great suns in it, whose light makes the cloud glow; in less, down to `RULE.thick`, a small one that only pushes. */
+export const GREAT_CROWD = 500;
+/**
+ * THE LATE KIND: what an ember weighs (`ember`: so much of its birth mass, and so much more: https://arxiv.org/abs/0706.3894), the most it
+ * can weigh, the least mass that dies at all, and how long the pair waits once both have swollen: from `soonest`, `span` times as long for the
+ * widest, even in steps of ten as life's own waits are (40 million to 40 billion years, one over the age: https://arxiv.org/abs/1111.4492).
+ */
+export const LATE = { ember: [0.109, 0.394], most: 1.4, least: 0.5, soonest: 0.0004, span: 1000 } as const;
+/** What a sun leaves when it dies in a SHELL (the Sun = 1). */
+export const emberOf = (mass: number): number => LATE.ember[0] * mass + LATE.ember[1];
+/** How long a pair waits, from its birth, in shares of the cycle beyond both suns' lives, or null: it never blows. `near`: 0 the closest pairs, 1 the widest. */
+export function lateWait(first: number, second: number, near: number): number | null {
+  if (first >= HEAVY || first < LATE.least || second < LATE.least) return null;
+  return emberOf(first) + second - emberOf(second) >= LATE.most ? LATE.soonest * LATE.span ** Math.max(0, Math.min(1, near)) : null;
+}
 
 export type What = 'BORN' | 'FRONT' | 'BLAST' | 'SHELL';
 /**
  * One line. `at` is the step, `place` the sun's index in the galaxy's list. `because` is the number of an earlier line: a birth's is
- * the FRONT or BLAST that pushed it last, or -1 (it fell together by itself); a FRONT's, a BLAST's or a SHELL's is that sun's birth.
+ * the FRONT or BLAST that pushed it last, or -1 (it fell together by itself); a FRONT's, a BLAST's or a SHELL's is that sun's birth, a late
+ * BLAST's the SHELL its ember is from. `crowd`, a birth's: how great the crowd is it is born with, which is the gas there (thousandths).
  */
-export type Line = { readonly at: number; readonly what: What; readonly place: number; readonly because: number };
+export type Line = { readonly at: number; readonly what: What; readonly place: number; readonly because: number; readonly crowd?: number; readonly late?: true };
 
 export type Book = {
   /** In the order they happen. */
@@ -58,11 +78,15 @@ export type Book = {
   readonly dies: Int32Array;
   readonly mass: Int32Array;
   readonly gas: Int32Array;
+  /** The step its ember would blow up at, fed by its partner (NEVER: it has none near or heavy enough). */
+  readonly late: Int32Array;
 };
 export const NEVER = 2e9;
 
 /** What the book reads of a sun (`StarSystem` has it all): its place, the mass OMEGA dealt it (0.6 to 3.2) and its heat (0 to 1). */
-export type BookSun = { readonly x: number; readonly y: number; readonly z: number; readonly mass: number; readonly heat: number };
+export type BookSun = { readonly x: number; readonly y: number; readonly z: number; readonly mass: number; readonly heat: number; readonly pair?: BookPair };
+/** A close partner: its mass against the sun's own, and how near it goes, 0 the closest there are to 1 the widest (`pairOf`). */
+export type BookPair = { readonly share: number; readonly near: number };
 /**
  * How long suns shine. 'true' is life's own law with 100 billion years to a cycle (`fate.ts` YEARS_PER_CYCLE): a sun like ours has 6
  * minutes of 60. 'root' stretches the short lives by the square root (ours has 24), so that there is time to see them.
@@ -106,6 +130,9 @@ export function lifeOf(mass: number, lives: LivesLaw): number {
   const share = lives === 'true' ? 0.1 * mass ** -2.5 : 0.4 * mass ** -1.25;
   return Math.min(1e6, Math.max(1, whole(share * STEPS)));
 }
+
+/** A great sun's life as it is shown (`SHOWN`); any other's as it is. */
+export const shownOf = (mass: number, lives: LivesLaw): number => (whole(mass * 1000) >= HEAVY * 1000 ? Math.max(lifeOf(mass, lives), whole(SHOWN * STEPS)) : lifeOf(mass, lives));
 
 /** How long a hot sun takes to eat the cloud it was born in, in steps: the more gas and the cooler the sun, the longer (`nebula-deal.ts`). */
 export function eatenOf(gas: number, heat: number): number {
@@ -151,6 +178,7 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
   const gas = new Int32Array(n);
   const mass = new Int32Array(n);
   const life = new Int32Array(n);
+  const wait = new Int32Array(n).fill(NEVER); // from its birth till the pair blows up
   // How ready its gas is to fall together: the more gas the readier, and gas is lumpy.
   const ready = new Float64Array(n);
   for (let k = 0; k < n; k += 1) {
@@ -163,9 +191,12 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
     mass[k] = whole(weight * 1000);
     const lump = RULE.lumpy ** (draw(k, seed) + draw(k, seed + 7) + draw(k, seed + 13) - 1.5);
     ready[k] = whole((gas[k] + 80) * 1000 * lump + draw(k, seed + 29) * 900);
-    // A hot sun in thick gas is shown at least until it has eaten its cloud: the greatest live a fraction of a second here, and
-    // their clouds are lit only while they shine.
-    life[k] = Math.max(lifeOf(weight, lives), s.heat >= HOT && gas[k] >= CLOUD ? eatenOf(gas[k], s.heat) : 1);
+    life[k] = shownOf(weight, lives);
+    if (s.pair !== undefined) {
+      const second = whole(weight * s.pair.share * 1000) / 1000;
+      const waits = lateWait(mass[k] / 1000, second, s.pair.near);
+      if (waits !== null) wait[k] = Math.min(NEVER, Math.max(life[k], lifeOf(second, lives)) + Math.max(1, whole(waits * STEPS)));
+    }
   }
   // The story's steps, inside the cycle; none for a galaxy that never lights. `made[i]`: how many suns it has made by step `first + i`,
   // as fast as it has gas to make them of (a tenth at once, the rest as the gas runs out; stars go as gas to the 1.5: one over tau / 1.5).
@@ -200,10 +231,12 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
   const lines: Line[] = [];
   const born = new Int32Array(n).fill(-1);
   const dies = new Int32Array(n).fill(NEVER);
+  const late = new Int32Array(n).fill(NEVER);
   const birth = new Int32Array(n).fill(-1); // the number of its birth's line
+  const shell = new Int32Array(n).fill(-1); // and of its shell's
   const pushed = new Float64Array(n); // how hard its gas is pushed now (whole)
   const pusher = new Int32Array(n).fill(-1); // the line that pushed it last
-  const write = (at: number, what: What, place: number, because: number): number => lines.push({ at, what, place, because }) - 1;
+  const write = (at: number, what: What, place: number, because: number, more: { crowd?: number; late?: true } = {}): number => lines.push({ at, what, place, because, ...more }) - 1;
   const press = (k: number, how: number, line: number): void => {
     for (let i = starts[k]; i < starts[k + 1]; i += 1) {
       pushed[next[i]] += Math.floor((how * left[i]) / reach2);
@@ -218,9 +251,10 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
       if (born[k] < 0) continue;
       // A sun here stands for the thousands born with it, great ones among them: in thick gas a birth pushes, the harder the more gas.
       if (born[k] + RULE.delay === s && gas[k] >= RULE.thick) press(k, Math.floor((RULE.light * gas[k]) / 1000), write(s, 'FRONT', k, birth[k]));
+      if (late[k] === s) press(k, RULE.blast, write(s, 'BLAST', k, shell[k], { late: true }));
       if (dies[k] !== s) continue;
       if (mass[k] >= HEAVY * 1000) press(k, RULE.blast, write(s, 'BLAST', k, birth[k]));
-      else write(s, 'SHELL', k, birth[k]);
+      else shell[k] = write(s, 'SHELL', k, birth[k]);
     }
     // As many suns as there is gas for by now, wherever the gas is readiest and most pushed (the first of two alike).
     for (; count < made[s - first]; count += 1) {
@@ -236,11 +270,12 @@ export function* writing({ seed, suns, gas: gasAt, from, tau, until, lives = 'ro
       }
       born[best] = s;
       dies[best] = s + life[best];
-      birth[best] = write(s, 'BORN', best, pushed[best] > RULE.cause ? pusher[best] : -1);
+      if (wait[best] < NEVER) late[best] = s + wait[best];
+      birth[best] = write(s, 'BORN', best, pushed[best] > RULE.cause ? pusher[best] : -1, { crowd: gas[best] });
     }
     yield;
   }
-  return { lines, from: first, until: last, born, dies, mass, gas };
+  return { lines, from: first, until: last, born, dies, mass, gas, late };
 }
 
 /** The book as `Lives`: one life a place (none where no sun was born). A death past the book's end but inside the cycle is told all the same. */
@@ -248,4 +283,10 @@ export function livesOf(book: Book): Lives {
   const all = Array.from(book.born, (b, k): readonly SunLife[] => (b < 0 ? [] : [{ born: b / STEPS, dies: book.dies[k] < STEPS ? book.dies[k] / STEPS : Infinity }]));
   const last = book.born.reduce((most, b) => Math.max(most, b), book.from);
   return { from: book.from / STEPS, to: last / STEPS, of: (k) => all[k] ?? [] };
+}
+
+/** A sun's close partner as the book reads it, from the galaxy's deal (`variety.ts`: a close pair goes 1.3 to 2.2 times the two suns' radii apart). */
+export function pairOf(sun: { readonly mass: number; readonly radius: number; readonly companions?: ReadonlyArray<{ readonly role: string; readonly mass: number; readonly radius: number; readonly apart: number }> }): BookPair | undefined {
+  const close = sun.companions?.find((c) => c.role === 'close');
+  return close === undefined ? undefined : { share: close.mass / sun.mass, near: Math.max(0, Math.min(1, (close.apart / (sun.radius + close.radius) - 1.3) / 0.9)) };
 }

@@ -47,6 +47,8 @@ export type UniverseFrame = {
   hs: number;
   free: boolean;
   discOf: (mass: number, s: number, h: number) => number;
+  /** The share of its full disc a hole has now (none given: all of it). */
+  grown?: (k: number) => number;
   copiesOf: (c: number, span: number, size: number, reach: number, free: boolean) => number[];
 };
 
@@ -162,7 +164,7 @@ export function bendWebToHoles(pixels: Uint32Array, w: number, h: number, frame:
     if (!(rails.holeMass[k] > 0)) continue;
     const pull = pullOf(cycle, k, rails.t, rails.f);
     if (!(pull > 0)) continue;
-    const r = frame.discOf(rails.holeMass[k], frame.s, h);
+    const r = frame.discOf(rails.holeMass[k], frame.s, h) * (frame.grown?.(k) ?? 1);
     if (!(r >= LEAST_DISC)) continue;
     (list ??= []).push({ k, pull, r });
   }
