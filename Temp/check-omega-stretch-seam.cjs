@@ -12,7 +12,8 @@
 //      as far from it at STARS 3 as at STARS 1 (x1.00, within 2%): the system at today's size.
 //   2. FOLLOWED: flown to a planet with STARS 3, the camera follows it where it is drawn: it sits on the visit's spot (`aim`),
 //      within 3 cells, as it does at STARS 1.
-//   3. AS SHIPPED: RATIOS is STARS 211 (G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more) on, 2026-12-18), SUN 1, MOONS 1.
+//   3. AS SHIPPED: RATIOS is STARS 211 (G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more) on, 2026-12-18), SUN and MOONS at
+//      their true width, 52 and 18 (section 24, 2026-12-19: what grows as you zoom is each system's gear, held by check-omega-stretch-law).
 // Plants (Temp/stretch-seam-plant.cjs): the frame dropped, G0's shrink in the drawing (claim 1 fails); the camera's target
 // shrunk by G0's law while the drawing is framed (claim 2 fails).
 'use strict';
@@ -47,7 +48,9 @@ const ok = (yes, what) => {
   console.log(`  ${yes ? 'ok  ' : 'FAIL'} ${what}`);
 };
 
-ok(S.RATIOS.STARS === 211 && S.RATIOS.SUN === 1 && S.RATIOS.MOONS === 1, `3. as shipped STARS 211 (G1 on), SUN 1, MOONS 1 (${JSON.stringify(S.RATIOS)})`);
+// (SCALE-STRETCH 17.1: SUN widens a system's orbits and MOONS a world's moons, on since 2026-12-19.)
+// (Moved, section 24: the width on is the true one, 52 and 18, no longer 4; the gear that grows to it as you zoom is the law's to hold.)
+ok(S.RATIOS.STARS === 211 && S.SUN_WIDTH === S.SUN_TRUE && S.SUN_TRUE === 52 && S.MOONS_WIDTH === S.MOONS_TRUE && S.MOONS_TRUE === 18 && S.RATIOS.SUN === S.SUN_WIDTH && S.RATIOS.MOONS === S.MOONS_WIDTH, `3. as shipped STARS 211 (G1 on), SUN and MOONS at their true width on, 52 and 18 (${JSON.stringify(S.RATIOS)})`);
 
 const arrive = (state) => {
   for (let n = 0; n < 1200 && state.visit.arrive < 1; n += 1) engine.step(state, V, env, 1 / 60);

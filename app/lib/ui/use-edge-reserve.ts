@@ -1,6 +1,10 @@
 'use client';
 
-import { useLayoutEffect, type RefObject } from 'react';
+import { useLayoutEffect, useSyncExternalStore, type RefObject } from 'react';
+import { footHides, footHidesOnServer, subscribeToFootHide } from './foot-hide';
+
+/** The reserves of the foot: the ones that say 0 while it hides. */
+const FOOT_NAMES: ReadonlySet<string> = new Set(['--bottom-bar', '--music-top', '--stream-box']);
 
 /**
  * Publishes how much of the screen a fixed strip covers at one edge, as a CSS variable on `<html>`.
@@ -24,17 +28,29 @@ export function useEdgeReserve(
   strip: RefObject<HTMLElement | null>,
   name: '--top-bar' | '--bottom-bar' | '--music-top' | '--stream-box' | '--start-bar',
   drawn: boolean,
+  /** A strip that never hides with the foot (the phone's own bars): it always says what it covers. */
+  stands = false,
 ): void {
+  // THE FOOT HIDES (./foot-hide.ts): while the reader has the dock and the player bar hiding, the foot's strips take no room
+  // from anything, risen or not (they come up over the page), so each says 0. What it really covers goes to a second name
+  // (`--held-music-top`...) for the foot's own parts, which still stand on one another when they rise (the dock on the bar).
+  const hides = useSyncExternalStore(subscribeToFootHide, footHides, footHidesOnServer) && FOOT_NAMES.has(name) && !stands;
+
   useLayoutEffect(() => {
     const element = strip.current;
     if (!drawn || element === null) return;
 
     const root = document.documentElement;
+    const held = `--held${name.slice(1)}`;
     const publish = () => {
       const box = element.getBoundingClientRect();
       // A strip the page has hidden (the START bar on a phone) has no size, and covers nothing.
       const covered = box.height === 0 ? 0 : name === '--top-bar' ? box.bottom : window.innerHeight - box.top;
-      root.style.setProperty(name, `${Math.ceil(Math.max(0, covered))}px`);
+      const size = `${Math.ceil(Math.max(0, covered))}px`;
+      if (hides) {
+        root.style.setProperty(name, '0px');
+        root.style.setProperty(held, size);
+      } else root.style.setProperty(name, size);
     };
 
     publish();
@@ -46,6 +62,7 @@ export function useEdgeReserve(
       observer.disconnect();
       window.removeEventListener('resize', publish);
       root.style.removeProperty(name);
+      root.style.removeProperty(held);
     };
-  }, [strip, name, drawn]);
+  }, [strip, name, drawn, hides]);
 }

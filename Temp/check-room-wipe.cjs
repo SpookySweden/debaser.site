@@ -72,7 +72,8 @@ async function lateAnswer(answer) {
   const ended = session.id();
   let held;
   repository.addOwnEntries = () => new Promise((resolve, reject) => (held = { resolve, reject }));
-  session.enqueue({ url: 'https://x.test/song' }, 'end');
+  // (A link the room's store takes: one it would refuse is turned down before anything is written, since 2026-12-19.)
+  session.enqueue({ url: 'https://x.test/song.mp3', kind: 'audio', title: 'A SONG' }, 'end');
   session.renew(ended);
   const id = session.id();
   const pressed = session.ensureMade();

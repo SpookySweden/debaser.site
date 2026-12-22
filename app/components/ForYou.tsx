@@ -19,6 +19,7 @@ import { loadLiveNow, searchEverywhere } from '../lib/web/everywhere-client';
 import { watchLinkForItem } from '../lib/web/bridges';
 import { liveAsk, playedChannel } from '../lib/web/live-lane';
 import { readPlays } from '../lib/history/plays';
+import { subscribeBroughtChanges } from '../lib/history/visits/suggest';
 import { readLearnedChecked } from '../lib/watch/up-next-learned';
 import { NOTHING_LEARNED, thumbLessons, withLessons, type Lesson } from '../lib/watch/up-next-taste';
 import { readThumbs } from '../lib/watch/up-next-thumbs';
@@ -156,10 +157,15 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
 
   // What plays, BROWSER pages and thumbs teach (SPEC-up-next.md step 7), each lane hearing its own format only.
   const [lessons, setLessons] = useState<readonly Lesson[]>([]);
+  /** Watched elsewhere and brought in (LEARN FROM BROUGHT-IN HISTORY): not offered as new, while the key is on. */
+  const [watched, setWatched] = useState<ReadonlySet<string>>(() => new Set());
   const [lessonsRead, setLessonsRead] = useState(false);
   const [lessonsFailed, setLessonsFailed] = useState(false);
   /** An open room with something on is leading OPEN ROOMS (told by ForYouCommunity, which reads the rooms). */
   const [roomsOn, setRoomsOn] = useState(false);
+  // LEARN FROM BROUGHT-IN HISTORY, PAUSE, a site rule or [ X ]: read again, so nothing switched off stays learned.
+  const [broughtChanges, setBroughtChanges] = useState(0);
+  useEffect(() => subscribeBroughtChanges(() => setBroughtChanges((count) => count + 1)), []);
   useEffect(() => {
     if (userId === null) return;
     let on = true;
@@ -174,6 +180,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
       ]);
       if (!on) return;
       setLessons([...read.learned.lessons, ...thumbLessons(thumbs)]);
+      setWatched(new Set([...read.learned.elsewhere].map((ref) => keyOf('media', ref))));
       setLessonsFailed(read.failed || missed);
       setLessonsRead(true);
       const down = thumbs.filter((thumb) => !thumb.up);
@@ -182,7 +189,7 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
     return () => {
       on = false;
     };
-  }, [userId]);
+  }, [userId, broughtChanges]);
   /** Nothing to go on yet (R1130-58): say so, and lead with what people here are playing (cold-start.ts). */
   const cold = nothingToGoOn({ ready: rows !== null && lessonsRead, failed: historyFailed || lessonsFailed, rows: history, taste, lessons });
   const videoContext = useMemo(() => ({ ...context, taste: withLessons(context.taste, lessons, 'video') }), [context, lessons]);
@@ -204,8 +211,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
     const candidates: Candidate<StationItem>[] = index.graph.items
       .filter((item) => !item.seenOnly && !isShort(item))
       .map((item) => ({ key: keyOf('media', item.id), words: item.words.map((word) => word.word), maker: item.creator, item }));
-    return pickLane(candidates, videoContext);
-  }, [index, videoContext]);
+    return pickLane(candidates.filter((one) => !watched.has(one.key)), videoContext);
+  }, [index, videoContext, watched]);
 
   /*
    * LIVE NOW (SPEC-live-streams.md; Luke, 2026-11-17: "reccomend twitch streams based on user history- linked youtube and tags and
@@ -230,8 +237,8 @@ export default function ForYou({ index, extraHosts, onPick }: { index: StationIn
   }, [historyRead, userId]);
   const livePicks = useMemo(() => {
     const candidates: Candidate<WebItem>[] = (lives ?? []).map((item) => ({ key: keyOf('media', item.id), words: item.tags ?? [], maker: item.creator, item }));
-    return pickLane(candidates, videoContext);
-  }, [lives, videoContext]);
+    return pickLane(candidates.filter((one) => !watched.has(one.key)), videoContext);
+  }, [lives, videoContext, watched]);
 
   /* SONGS: the site's own music; people close to the reader count as an openly shared reason (VANITY's FOR YOU). */
   const songData = useSongs(userId);

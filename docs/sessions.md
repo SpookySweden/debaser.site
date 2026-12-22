@@ -227,6 +227,11 @@ typecheck, lint, tokens and a full build, 19 of 19 jobs green in 508 s; three br
   for its pictures. Chrome is there; there is no graphics card (software drawing), so OMEGA looks go to the gaming PC.
 - It sends HEAD plus changes to tracked files; a new file only when `--also` names it. **The branch and its logs are public**:
   never a key, never Luke's data, never a visitor's. `scripts/fleet-home.json` names the checks that stay home, and why.
+- **A new check goes to GitHub unless it asks the real database or SERVER itself** (2026-12-22). `scripts/fleet-windows.json`
+  names the ones that need Windows (PowerShell 5.1, `taskkill`, Windows paths): they share one Windows computer, one of
+  the `--shards`. A name in both lists, or a name that has left the repo, stops the call. A check that asks the database
+  keeps only those claims: what it reads from files or a mock store goes in a second file (`check-<name>-code.cjs`) that
+  counts its claims with `Temp/claims.cjs` and fails at none.
 - **What stays home, through heavy-step:** the database, the live site, `.env`, SERVER's own programs, speed verdicts, the
   graphics card. Nothing else waits in the home queue.
 - 20 jobs is the account's limit: a lane asks for 6 shards, not 15, and only the train runs everything.

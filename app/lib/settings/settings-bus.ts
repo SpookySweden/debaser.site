@@ -51,6 +51,8 @@ export const SYNCED_KEYS = {
   profileAutoplay: 'debaser.profile.autoplay.v1',
   // APPLY THEME TO BACKDROPS, `off` or on (Luke, 2026-12-12, ONE LOOK; `../backdrops/theme-pref.ts`).
   backdropTheme: 'debaser.backdrop.apply-theme.v1',
+  // VISITOR / OPERATOR, only once somebody chose one (SPEC-visitor-operator.md, Luke 2026-12-05; `../ui/visitor-mode.ts`).
+  mode: 'debaser.site.mode.v1',
 } as const;
 
 export type SyncedName = keyof typeof SYNCED_KEYS;
