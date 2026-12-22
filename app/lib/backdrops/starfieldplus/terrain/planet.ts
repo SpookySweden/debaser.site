@@ -26,7 +26,7 @@ import { UNIVERSE_SEED } from '../universe';
 import { R8, REUSE, finishOver, scaleEight } from './finish';
 import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { hueAge } from './hue';
-import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, fillSeam, isShattered, seenEdge, tear, tearSlope, tilt } from './shattered';
+import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
@@ -626,7 +626,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
       gz += TILT[3];
     }
   }
-  OUT[4] = torn ? seenEdge(w, a, b, edge, fp) : edge;
+  OUT[4] = torn ? seenEdge(w, a, b, slope ? overGround(edge, b, near, NEAR, DE) : edge, fp) : edge;
   OUT[5] = meetingOf(w, a, b) ? 1 : -1;
   OUT[6] = w.lift[a];
 

@@ -1295,7 +1295,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     for (let gj = 0; gj < rayRows; gj += 1) vs[gj] = (y0 + gj * SN + 0.5 - cy) / r;
     const groundOf = (x: number, y: number, z: number, fp: number): number =>
       heightAt(wt, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z, fp, frame, v.clock, false) * rayLift;
-    raycastGrid(CE, camK, us, vs, groundOf, RG, (w.kind === 'shattered' ? RAYCAST_MOST * 3 : RAYCAST_MOST) * rayLift, RAYCAST_STEP / RAYCAST_COLS, false, RAYCAST_WALK);
+    raycastGrid(CE, camK, us, vs, groundOf, RG, (w.kind === 'shattered' ? RAYCAST_MOST * 5 : RAYCAST_MOST) * rayLift, RAYCAST_STEP / RAYCAST_COLS, false, RAYCAST_WALK);
     RAY_CAM.set(CE);
     RAY_LAST.k = camK;
     RAY_LAST.cols = RC;
