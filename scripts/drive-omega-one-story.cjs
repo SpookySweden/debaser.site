@@ -145,6 +145,14 @@ const number = (text) => {
     fits(c, 'inside a galaxy');
     await picture('4-inside-a-galaxy', c, c.w + 16, c.h + 16);
 
+    // Paused, neither pace runs, and the corner says what the strip says (`claude/look-at-it` 8).
+    await page.locator('[data-sandbox-key="pause"]').click();
+    await sleep(2500);
+    c = await corner();
+    say('PAUSED', c);
+    assert.equal(c.pace, 'ITS WORLDS AND THE UNIVERSE TIME STOPPED', 'paused');
+    await page.locator('[data-sandbox-key="pause"]').click();
+
     // The whole cycle from in there, over the turn: no age greater than the universe's.
     await page.locator('[data-sandbox-key="watch"]').click();
     let was = '';

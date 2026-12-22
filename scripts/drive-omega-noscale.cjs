@@ -90,8 +90,8 @@ const MOMENTS = [0.88, 0.94, 0.985, 0.0003, 0.0015, 0.0025, 0.012, 0.0205, 0.075
       if (now.where !== null && !now.where.includes('HOME IN VIEW')) assert.equal(/\d LY|N LY/.test(now.where), m.size, `the distances: ${what}`);
       assert.equal(now.scale !== '1 S = —', m.rate, `what a second is worth: ${what}`);
       assert.equal(now.running !== 'RUNNING —', m.rate, `the strip's RUNNING: ${what}`);
-      // One line for the view and the width: with the whole universe on the screen, ALL of it.
-      if (m.size && now.width !== null && K.spreadAt(f) === 1) assert.match(now.width, /^(ALL .* IN VIEW|WIDTH .*) · /, `the view and the width: ${what}`);
+      // One line for the view and the width: zoomed out on a 16 by 9 screen the sides are cut off, so 8 ninths of it.
+      if (m.size && now.width !== null && K.spreadAt(f) === 1) assert.match(now.width, /^(IN VIEW .* OF|WIDTH) .* · /, `the view and the width: ${what}`);
       // A scrub takes the last act's line down with its title.
       if (now.line !== null) assert.equal(now.line.split(':')[0], act.name, `the line under another act's title: ${now.line} (${what})`);
       if (m.noScale) assert.equal(now.behind, 'NO SCALE', `the strip: ${what}`);

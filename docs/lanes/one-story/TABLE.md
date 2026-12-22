@@ -45,6 +45,6 @@ Pictures: `1-the-long-middle.png`, `2-a-knots-hover.png`, `3-the-key.png`, `4-in
 - **IN A VOID in the corner can stand over a knot.** The corner goes by where the middle of the view was when the web began, the hover by what is there now. Putting that right changes what is counted, not a word.
 - **BEEN THERE** in the key is **VISITED** in the hover.
 - "100 billion years a cycle" is on no screen; only the pace (28 million years a second) implies it.
-- **Paused (FEEDBACK 2, 8).** Settled when it was joined with `claude/sandbox-faults`: with the strip at PAUSED the corner reads `ITS WORLDS AND THE UNIVERSE TIME STOPPED`.
+- **Paused (FEEDBACK 2, 8).** `claude/sandbox-faults` has landed: paused inside a galaxy, the corner reads `ITS WORLDS AND THE UNIVERSE TIME STOPPED` beside the strip's PAUSED (seen in the browser).
 - **1 MOON and 9 MOONS (FEEDBACK 2, 10).** Waits for `claude/body-editor-b6`'s count.
 - An unlit galaxy's hover still calls its dark suns SUN, and the corner at a world of one says how far it is FROM ITS SUN.
