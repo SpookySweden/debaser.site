@@ -15,7 +15,7 @@ const PLANTS = [
   { law: 'moment', what: 'the suns of a galaxy that never ages', on: '0.45/taken/star/moment', says: /its suns are drawn at age/, put: swap(/(phase\.age = age;\s*)\(0, [\w$]+\["ageStars"\]\)\(galaxy, age\);/, '$1') },
   { law: 'still', what: 'the web goes on when paused', on: '0.45/web/web/still', put: swap('const at = clock.paused ? clock.anchorReal : real;', 'if (clock.paused) return clock.anchorSim + (real - clock.anchorReal) * 3;\n    const at = real;') },
   { law: 'jump', what: 'the camera left at another depth as a galaxy is left for the web', on: '0.3/fading/out/jump', put: swap(/(root\.cam = \(0, [\w$]+\["camForDot"\]\)\(cosmos, state\.dot, z)(?=,)/, '$1 * 0.5') },
-  { law: 'dark', what: 'the page never told to the lights that fade', on: '0.72/burning/gulf/dark', put: swap(/(\w+|[\w$]+\["PAGE"\])\.ink = [^;]+;/, '$1.ink = 0;') },
+  { law: 'dark', what: 'the page never told to the lights that fade', on: '0.45/young/gulf/dark', put: swap(/(\w+|[\w$]+\["PAGE"\])\.ink = [^;]+;/, '$1.ink = 0;') },
   { law: 'cut', what: 'now and then a picture of something else on the way down', on: '0.45/burning/in/cut', put: swap(/\n(\s*)roomWatch\(state, galaxy\);/, '\n$1roomWatch(state, galaxy);\n$1if (galaxy.visit?.terrain && (globalThis.__cutAt = (globalThis.__cutAt ?? 0) + 1) % 50 === 0) pixels.fill(0xff808080);') },
   { law: 'many', what: 'forty far galaxies with a shape, not four', on: '0.45/burning/star/many', put: swap(/shapes: 4,/, 'shapes: 40,') },
   { law: 'replay', what: 'the strip dragged back into the cycle before', on: 'replay/web/back/replay', put: swap('Math.min(1 - 1e-9, Math.max(0, f))', '(f < 0.001 ? -0.05 : f)') },
