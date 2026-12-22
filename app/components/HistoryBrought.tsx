@@ -153,7 +153,7 @@ export function BringIn({ canKeep, held, signedOut }: { canKeep: boolean; held: 
               WHAT IS KEPT ON YOUR ACCOUNT: THE ADDRESS, TITLE, CHANNEL AND TIME OF EACH WATCH. NEVER A PRIVATE WINDOW, A SIGN-IN, BANK OR PAYMENT SITE, A HOME-NETWORK ADDRESS, OR THE KEY OR SIGN-IN PART OF AN ADDRESS. ONLY YOU CAN SEE IT.
             </p>
             <div className="flex flex-wrap items-center gap-1" data-history-bring-learn>
-              <button type="button" aria-pressed={learn} onClick={() => void setLearn(!learn).then((done) => done && setLearnNow(!learn))} className={learn ? PLATE_PRESSED : PLATE} {...explain(learn ? 'Stops what you brought in from steering suggestions.' : 'Lets what you brought in steer suggestions again.', 'It is saved for when suggestions learn from it. Today nothing you brought in steers anything.')}>
+              <button type="button" aria-pressed={learn} onClick={() => void setLearn(!learn).then((done) => done && setLearnNow(!learn))} className={learn ? PLATE_PRESSED : PLATE} {...explain(learn ? 'Stops what you brought in from steering suggestions.' : 'Lets what you brought in steer suggestions again.', 'While on, MEDIA’s suggestions, FOR YOU and UP NEXT learn from your newest lines. PAUSE stops it too.')}>
                 {learn ? '[ LEARN FROM BROUGHT-IN HISTORY: ON ]' : '[ LEARN FROM BROUGHT-IN HISTORY: OFF ]'}
               </button>
             </div>

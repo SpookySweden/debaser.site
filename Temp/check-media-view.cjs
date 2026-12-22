@@ -13,7 +13,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const store = fs.readFileSync('app/lib/web/media-view.ts', 'utf8').replace(/\r\n/g, '\n');
-assert.deepEqual([...store.matchAll(/value: '(\w+)', label: '(\w+)'/g)].map((m) => m[2]), ['LIST', 'GRID', 'LARGE', 'EDITORIAL', 'CATALOGUE'], 'the five views, in order (2026-12-16, Luke: COMPACT went into DENSE, which became CATALOGUE 2026-12-17)');
+// Updated on purpose 2026-12-19 (MEDIA redesign piece 5): SHELVES beside GRID.
+assert.deepEqual([...store.matchAll(/value: '(\w+)', label: '(\w+)'/g)].map((m) => m[2]), ['LIST', 'GRID', 'SHELVES', 'LARGE', 'EDITORIAL', 'CATALOGUE'], 'the six views, in order (2026-12-16, Luke: COMPACT went into DENSE, which became CATALOGUE 2026-12-17; SHELVES 2026-12-19)');
 // Updated on purpose 2026-11-20 (MEDIADETAILS, Luke: "make grid view default view in media page too"): GRID, not LIST.
 assert.match(store, /const DEFAULT_VIEW: MediaView = 'grid';/, 'GRID is the default');
 assert.match(store, /: DEFAULT_VIEW;\n  \} catch \{\n    return DEFAULT_VIEW;/, 'GRID when nothing is kept or storage refuses');
@@ -22,7 +23,8 @@ assert.match(store, /\(\) => DEFAULT_VIEW,\n  \);/, "the server's draw is GRID t
 assert.doesNotMatch(store, /supabase|fetch\(/, 'no database or network: this browser only');
 // Updated on purpose 2026-11-17 (list 4, MEDIACARD): the columns follow the room the list has (the side panel takes some), not
 // the screen's width, so a card is never narrower than its PLAY / QUEUE key (156px) and no key breaks inside its brackets.
-assert.match(store, /return view === 'grid' \? 'media-grid' : view === 'editorial' \? 'media-editorial' : '';/, 'GRID lays its cards out with .media-grid');
+// Updated on purpose 2026-12-19 (MEDIA redesign piece 5): a list under SHELVES that is not the feed (a search) is a GRID too.
+assert.match(store, /return view === 'grid' \|\| view === 'shelves' \? 'media-grid' : view === 'editorial' \? 'media-editorial' : '';/, 'GRID lays its cards out with .media-grid');
 const css = fs.readFileSync('app/globals.css', 'utf8').replace(/\r\n/g, '\n');
 assert.match(css, /\.media-grid \{\n  display: grid;\n  column-gap: calc\(var\(--spacing\) \* 3\);\n  grid-template-columns: repeat\(auto-fill, minmax\(max\(calc\(var\(--spacing\) \* 39\), calc\(\(100% - var\(--spacing\) \* 9\) \/ 4\)\), 1fr\)\);/, '... four across at most, each card at least 156px');
 for (const line of store.match(/preview: \[[^\]]*\]/g)) assert.doesNotMatch(line, /<svg|<img|url\(/, 'previews are text characters, never drawn art');

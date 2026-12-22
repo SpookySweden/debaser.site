@@ -50,11 +50,13 @@ function player(L, engine, def, changes, wide) {
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   const pixels = new Uint32Array(w * h);
   const prints = [];
+  const S = SIM(L);
+  globalThis.__debaserDriveSeen = {};
   const p = { v, env, prints, pixels, state: engine.init(env, v), sky: () => p.state.galaxy ?? p.state,
     act: (a) => engine.action(p.state, a, v, env),
     run: (n, every = 5) => { for (let k = 1; k <= n; k += 1) { L.tick(16); engine.step(p.state, v, env); engine.render(p.state, v, pixels, palette, env); if (k % every === 0) p.keep(); } },
     skip: (n) => { for (let k = 0; k < n; k += 1) { L.tick(16); engine.step(p.state, v, env); } },
-    keep: () => { const s = p.sky(); const c = s.camera; const said = JSON.stringify([c && [c.x, c.y, c.z, c.yaw, c.pitch, c.fx, c.fy], s.visit && [s.visit.system, s.visit.planet, s.visit.zoom], s.systemsInView, s.bodiesInView, engine.meters?.(p.state, v, env), engine.probe?.(p.state, w >> 1, h >> 1, v, env), engine.probe?.(p.state, w >> 2, h >> 1, v, env)]);
+    keep: () => { const s = p.sky(); const c = s.camera; const said = JSON.stringify([c && [c.x, c.y, c.z, c.yaw, c.pitch, c.fx, c.fy], s.visit && [s.visit.system, s.visit.planet, s.visit.zoom], s.systemsInView, s.bodiesInView, engine.meters?.(p.state, v, env), engine.probe?.(p.state, w >> 1, h >> 1, v, env), engine.probe?.(p.state, w >> 2, h >> 1, v, env), S.farStarsDrawn().slice(0, 40), S.pairDrawn(), S.moonsDrawn().slice(0, 40), engine.cell(v), engine.rate(v), globalThis.__debaserDriveSeen]);
       let lit = 0; for (const c2 of pixels) if ((c2 & 0xffffff) !== 0) lit += 1;
       prints.push([createHash('sha1').update(new Uint8Array(pixels.buffer)).digest('hex').slice(0, 16), createHash('sha1').update(said).digest('hex').slice(0, 8), lit]); },
     press: (x, y, move) => engine.press(p.state, x, y, v, env, move) };
@@ -128,6 +130,20 @@ const SCENES = {
   old: (L) => { const p = omega(L, { at: 0.72, sky: 20 }); p.run(60, 10); SIM(L).goTo(p.sky(), pick(p.sky()), p.gv()); p.run(330, 30); return p; },
   young: (L) => { const p = omega(L, { at: 0.06 }, { nth: 4 }); p.run(120, 10); return p; },
   still: (L) => { const p = omega(L, {}); p.env.still = true; p.run(20); SIM(L).goTo(p.sky(), pick(p.sky()), p.gv()); p.run(330, 30); return p; },
+  // What none of the others runs: the drag on the open sky, a star clicked and clicked again from far out, a click on nothing there;
+  // the fly-bys of a RUSH; every world followed in turn and left by a steady wheel; a pair of suns; the old clouds bent by a great hole;
+  // a neighbour world seen from the ground; a comet.
+  clicked: (L) => { const p = plus(L, { press: 'look' }); const g = p.sky(); p.run(20, 10); const drag = (x, y) => { p.env.pointer = { x, y, down: true }; p.press(x, y); for (let k = 0; k < 10; k += 1) { p.env.pointer = { x: x + k * 5, y: y + k * 2, down: true }; p.run(1, 2); } p.env.pointer = { x: x + 50, y: y + 20, down: false }; p.run(10, 5); }; drag(60, 40);
+    const click = (x, y) => { p.env.pointer = { x, y, down: true }; p.press(x, y); p.run(1, 9); p.env.pointer = { x, y, down: false }; p.run(6, 3); };
+    const far = SIM(L).farStarsDrawn().find((q) => q[1] > 10 && q[1] < W - 10 && q[2] > 10 && q[2] < H - 10); need(far !== undefined, 'a far star in view'); click(Math.floor(far[1]), Math.floor(far[2])); need(g.visit !== null, 'a clicked star flown to'); const first = g.visit.system; p.run(330, 30);
+    down(p, 24, 'wheel-out'); p.env.pointer = null; for (let k = 0; k < 16; k += 1) { p.act('zoom-out'); p.run(30, 30); } need(g.visit !== null && g.visit.shown > 6, 'the pull-back, at ' + g.visit?.shown);
+    p.back = SIM(L).bodyUnder(g, W >> 1, H >> 1); click(W >> 1, H >> 1); p.run(330, 30); need(g.visit !== null && g.visit.shown < 3, 'back down to a star, ' + first); p.env.pointer = null; for (let k = 0; k < 16; k += 1) { p.act('zoom-out'); p.run(30, 30); } let empty = null; for (let y = 6; y < H && !empty; y += 9) for (let x = 6; x < W && !empty; x += 9) if (SIM(L).bodyUnder(g, x, y) === null) empty = [x, y]; if (empty) click(...empty); p.run(150, 30);
+    p.v.mode = 'rush'; p.run(60, 30); drag(80, 60); return p; },
+  'fly-by': (L) => { const p = plus(L, { mode: 'rush', speed: 60, flybys: 100, steer: false, systems: 320 }); let leaned = 0; for (let n = 0; n < 90; n += 1) { p.run(10, 10); if (p.sky().flyBy >= 0) leaned += 1; } need(leaned > 0, 'a fly-by'); return p; },
+  follow: (L) => { const p = omega(L, {}); const g = p.sky(); SIM(L).goTo(g, pick(g, (s) => s.planets.length > 3), p.gv()); p.skip(330); for (let k = 0; k < 6; k += 1) { p.act('follow'); p.run(120, 40); } SIM(L).goTo(g, g.visit.system, p.gv(), 1); p.skip(330); p.env.pointer = null; for (let k = 0; k < 90; k += 1) { p.act('wheel-out'); p.run(8, 8); } for (let k = 0; k < 6; k += 1) { p.run(30, 30); p.act('wheel-out'); } return p; },
+  pair: (L) => { let p = null; for (let nth = 0; nth < 8; nth += 1) { p = omega(L, {}, { nth }); if (p.sky().systems.slice(0, 200).some((s) => s.companions?.length > 0 && s.planets.length > 0)) break; } const g = p.sky(); const k = pick(g, (s) => s.companions?.length > 0 && s.planets.length > 0); SIM(L).goTo(g, k, p.gv(), 0); p.run(330, 30); down(p, 30, 'zoom-out'); down(p, 40); return p; },
+  clouds: (L) => { const U = L.of('starfieldplus/universe.ts'); const systems = U.makeUniverse(5); const p = plus(L, { nebulae: 100, moments: 100, holes: 100 }); p.state = SIM(L).newStars(W, H, { systems, holes: [{ x: 0, y: 0, z: 0, r: 6, giant: true }], atlas: null, features: { omega: true } }); p.run(200, 20); SIM(L).goToHeart(p.state, 0, p.v); p.run(400, 40); let comets = 0; for (let n = 0; n < 400 && comets < 3; n += 1) { p.skip(20); if (p.state.moments.comets.length > 0) { p.run(20, 10); comets += 1; } } need(comets > 0, 'a comet'); return p; },
+  neighbour: (L) => { const p = omega(L, {}); const g = p.sky(); const k = pick(g, (s) => rocky(s) >= 0 && s.planets.length > 3); SIM(L).goTo(g, k, p.gv(), rocky(g.systems[k])); p.skip(330); down(p, 46); need(SIM(L).terrainAway(g) !== null, 'the ground'); g.simRate = 60; p.run(400, 20); for (let n = 0; n < 8; n += 1) { p.act('left'); p.run(60, 20); } return p; },
   // STARFIELDPLUS itself: the drift, RUSH, a warp jump, each COLOURS, every knob high.
   plus: (L) => { const p = plus(L, {}, true); p.run(60, 6); p.press(40, 40); p.run(130, 10); for (const c of ['mix', 'sky', 'white', 'rainbow']) { p.v.colours = c; p.run(10); } p.act('next'); p.run(320, 20); p.act('follow'); p.run(200, 20); wheel(p, 'wheel-in', 12); return p; },
   rush: (L) => { const p = plus(L, { mode: 'rush', speed: 90, warp: 80, flybys: 100, steer: true }); p.run(300, 10); p.v.reverse = true; p.run(60, 10); return p; },

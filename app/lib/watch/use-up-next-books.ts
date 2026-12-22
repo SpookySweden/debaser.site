@@ -5,6 +5,7 @@ import { searchEverywhere } from '../web/everywhere-client';
 import type { WebItem } from '../web/types';
 import { stopAutoplay } from './up-next-auto';
 import { bookCandidates, bookQueries, workOf, type EndedBook } from './up-next-books';
+import { endingStore } from './up-next-kept';
 import { readLearned } from './up-next-learned';
 import { pickCards, playedKeys, type Candidate } from './up-next-pick';
 import { formatTaste, leanOf, NOTHING_LEARNED } from './up-next-taste';
@@ -13,7 +14,8 @@ import type { UpNextState } from './use-up-next';
 
 /**
  * UP NEXT's three books in the reader (SPEC-up-next.md step 5), the reader's own half of `use-up-next.ts`: worked out
- * once when a book is finished, kept for that ending, never reshuffled. Each reader's are their own, made in their own
+ * once when a book is finished, kept for that ending, never reshuffled unless what may be learned from changes
+ * (`up-next-kept.ts`). Each reader's are their own, made in their own
  * browser from what they read, play and thumbed. A visitor gets three from the finished book alone, with no thumbs.
  * Nothing here is stored or sent beyond the same searches BOOKS makes.
  */
@@ -21,22 +23,7 @@ import type { UpNextState } from './use-up-next';
 /** The finished book, and when the reader was there for it (the moment the last page was reached). */
 export type FinishedBook = EndedBook & { at: number };
 
-type Kept = { cards: Candidate[] | null; closed: boolean };
-
-const kept = new Map<string, Kept>();
-const listeners = new Set<() => void>();
-
-function keep(key: string, value: Kept): void {
-  kept.set(key, value);
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+const kept = endingStore();
 
 const settled = async <Value>(read: () => Promise<Value>, otherwise: Value): Promise<Value> => {
   try {
@@ -91,21 +78,22 @@ async function gatherBooks(ended: EndedBook, userId: string | null): Promise<Can
 export function useUpNextBooks(finished: FinishedBook | null, userId: string | null): UpNextState | null {
   const key = finished === null ? null : `reader:${finished.ref}:${finished.at}:${userId ?? ''}`;
   const found = useSyncExternalStore(
-    subscribe,
-    () => (key === null ? null : (kept.get(key) ?? null)),
+    kept.subscribe,
+    () => (key === null ? null : kept.get(key)),
     () => null,
   );
+  /** To be looked for: not yet, or again because what may be learned from changed. */
+  const wanted = found === null || (!found.closed && found.look === 0);
 
   const look = useEffectEvent((of: string) => {
-    if (finished === null || kept.has(of)) return;
-    keep(of, { cards: null, closed: false });
-    const done = (cards: Candidate[]) => keep(of, { cards, closed: kept.get(of)?.closed ?? false });
+    const done = finished === null ? null : kept.start(of);
+    if (finished === null || done === null) return;
     void gatherBooks(finished, userId).then(done, () => done([]));
   });
 
   useEffect(() => {
-    if (key !== null) look(key);
-  }, [key]);
+    if (key !== null && wanted) look(key);
+  }, [key, wanted]);
 
   if (key === null || finished === null) return null;
   const closed = found?.closed ?? false;
@@ -114,7 +102,7 @@ export function useUpNextBooks(finished: FinishedBook | null, userId: string | n
     cards: closed ? [] : (found?.cards ?? []),
     close: () => {
       stopAutoplay(key);
-      keep(key, { cards: found?.cards ?? null, closed: true });
+      kept.close(key);
     },
     ending: key,
     endedId: finished.ref,
