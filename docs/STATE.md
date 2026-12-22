@@ -462,6 +462,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   twinkle, fire, rain, wind and the drift keep their pace, and a planet's ground slows no further than real time
   (`paceGalaxy` in `dive.ts`, `slowShare` in `sandbox.ts`). Checks `check-cyclical-pace`, dive; drive
   `scripts/drive-omega-realtime.cjs`.
+  SANDBOX FAULTS (2026-12-22, branch `claude/sandbox-faults`): PAUSE holds a galaxy's bodies still at every speed of your own
+  clock (`heldShare` in `sandbox.ts`; your own flight and the twinkle go on); the EDIT card's RESET brings a white dwarf back a
+  dwarf, no heavier than it was; a crash's countdown gives the time on your own clock at every speed, and stands when paused.
+  Check `check-sandbox-faults` (`--plants`), drive `scripts/drive-sandbox-pause.cjs`.
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
   a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
