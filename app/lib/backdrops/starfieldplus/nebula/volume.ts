@@ -75,13 +75,26 @@ export function noise(x: number, y: number, z: number): number {
   return e + (c + (d - c) * fy - e) * fz;
 }
 /** Turned between its layers, so none of the noise's own squares line up. */
-export function many(x: number, y: number, z: number, layers: number): number {
+export function many(x: number, y: number, z: number, layers: number, less = 0.52): number {
   let [sum, weight, all] = [0, 1, 0];
   for (let n = 0; n < layers; n += 1) {
     sum += weight * noise(x, y, z);
     all += weight;
-    weight *= 0.52;
+    weight *= less;
     [x, y, z] = [2.03 * (0.36 * x + 0.48 * y - 0.8 * z) + 11.3, 2.03 * (-0.8 * x + 0.6 * y) + 5.1, 2.03 * (0.48 * x + 0.64 * y + 0.6 * z) + 17.7];
+  }
+  return sum / all;
+}
+
+/** The same with its finer layers nearly as strong, and creased: how a front eats into gas (0 to 1). */
+export function crags(x: number, y: number, z: number, layers: number): number {
+  let [sum, weight, all] = [0, 1, 0];
+  for (let n = 0; n < layers; n += 1) {
+    const v = noise(x, y, z);
+    sum += weight * (n === 0 ? v : 1 - Math.abs(2 * v - 1));
+    all += weight;
+    weight *= 0.6;
+    [x, y, z] = [2.17 * (0.36 * x + 0.48 * y - 0.8 * z) + 7.9, 2.17 * (-0.8 * x + 0.6 * y) + 13.3, 2.17 * (0.48 * x + 0.64 * y + 0.6 * z) + 3.1];
   }
   return sum / all;
 }
@@ -243,7 +256,7 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
             const q = (s + 0.5) / steps;
             deep += (sample(left, n, m.x + dx * q, m.y + dy * q, m.z + dz * q) * r * dust) / steps;
           }
-          const arrives = m.power / (r2 + 0.012);
+          const arrives = m.power / (r2 + 0.06);
           lit[at * 3] += m.red * arrives * Math.exp(-deep * REDDEN[0]);
           lit[at * 3 + 1] += m.green * arrives * Math.exp(-deep * REDDEN[1]);
           lit[at * 3 + 2] += m.blue * arrives * Math.exp(-deep * REDDEN[2]);

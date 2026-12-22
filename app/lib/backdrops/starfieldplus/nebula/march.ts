@@ -10,7 +10,7 @@
  * - a blast's sheet glows of its own heat: oxygen at the front of it, hydrogen behind, brightest where it is seen edge on.
  * Dust with no light on it gives none: it is dark, and hides what is behind it.
  */
-import { coldOf, many, noise, REDDEN, sample, type Volume } from './volume';
+import { coldOf, crags, many, noise, REDDEN, sample, type Volume } from './volume';
 
 /** The inks, 0 to 1 by colour, made from the site's dyes by the caller. */
 export type Inks = { hydrogen: Ink; oxygen: Ink; skin: Ink; dust: Ink };
@@ -24,9 +24,9 @@ export const LOOK = {
   /** Steps through a whole block. */
   steps: 88,
   /** How bright each thing is. */
-  glow: 5,
-  skin: 0.5,
-  dust: 3,
+  glow: 9,
+  skin: 0.85,
+  dust: 3.6,
   sheet: 0.013,
   shell: 3.4,
 };
@@ -62,6 +62,8 @@ export function look(v: Volume, inks: Inks, on: readonly boolean[], ox: number, 
   const ds = 2 / LOOK.steps;
   let [passR, passG, passB] = [1, 1, 1];
   let before = -1;
+  // (The air right round you is clear: what you see is what stands off.)
+  const inside = ox * ox + oy * oy + oz * oz < 0.96;
   const blast = kind === 'remnant';
   const ember = kind === 'planetary';
   for (let s = from + aside * ds; s < to; s += ds) {
@@ -75,7 +77,7 @@ export function look(v: Volume, inks: Inks, on: readonly boolean[], ox: number, 
     }
     let f = sample(front, n, x, y, z);
     // The front's own fine grain: finer than the block is kept.
-    const fine = many(x * 8 + 3, y * 8 + 7, z * 8 + 1, 3) - 0.5;
+    const fine = blast || ember ? many(x * 8 + 3, y * 8 + 7, z * 8 + 1, 3) - 0.5 : crags(x * 6 + 3, y * 6 + 7, z * 6 + 1, 4) - 0.55;
     if (blast) {
       f += 0.16 * (many(x * 5 + 31, y * 5 + 2, z * 5 + 13, 3) - 0.5) + 0.03 * fine;
       if (before >= 0) {
@@ -96,7 +98,7 @@ export function look(v: Volume, inks: Inks, on: readonly boolean[], ox: number, 
     }
     f += GRAIN * fine;
     const cold = coldOf(f, age);
-    const thick = g * (1 + 1.3 * fine);
+    const thick = g * (1 + 1.3 * fine) * (inside ? smooth(0.03, 0.16, s) : 1);
     // The suns' light that gets here.
     const at = v.lit;
     const li = lightAt3(at, n, x, y, z);
@@ -114,12 +116,12 @@ export function look(v: Volume, inks: Inks, on: readonly boolean[], ox: number, 
         hard += m.power * smooth(0.72, 1, m.heat) * Math.exp(-r2 / 0.22);
       }
       const since = age - f;
-      const stream = Math.exp(-since / 0.1);
-      const torn = (1 - cold) * Math.min(1.6, near * 0.35) * (0.05 + 0.95 * stream) * smooth(0, 0.5, g) * (0.55 + 0.9 * (fine + 0.5));
+      const stream = Math.exp(-since / 0.065);
+      const torn = (1 - cold) * Math.min(1.6, near * 0.35) * (0.022 + 0.978 * stream) * smooth(0, 0.5, g) * (0.55 + 0.9 * (fine + 0.5));
       if (ember) {
         // (Its fast thin wind has swept the middle clear: what glows is the shell between, oxygen inside, hydrogen out by the edge.)
         const deep = f / age;
-        const shell = smooth(0.3, 0.62, deep) * (1 - cold) * Math.min(2.2, 0.25 + near * 0.16) * Math.sqrt(g) * (0.35 + 1.3 * (fine + 0.5));
+        const shell = smooth(0.3, 0.62, deep) * (1 - cold) * Math.min(1, near * 4) * Math.min(2.2, 0.25 + near * 0.16) * Math.sqrt(g) * (0.35 + 1.3 * (fine + 0.5));
         const out_ = smooth(0.62, 0.98, deep);
         const e = LOOK.shell * shell;
         red += e * (inks.oxygen[0] + (inks.hydrogen[0] - inks.oxygen[0]) * out_);
@@ -136,7 +138,7 @@ export function look(v: Volume, inks: Inks, on: readonly boolean[], ox: number, 
     // The skin being eaten: the line goes through it at one place between two steps, worked out.
     if (before >= 0 && before > age !== f > age) {
       const back = ds * (1 - (age - before) / (f - before));
-      const skin = LOOK.skin * (ember ? 0.16 : 1) * skinAt(v, on, x - dx * back, y - dy * back, z - dz * back, g);
+      const skin = LOOK.skin * (ember ? 0.16 : 1) * skinAt(v, on, x - dx * back, y - dy * back, z - dz * back, g, dx, dy, dz);
       out.red += passR * skin * inks.skin[0];
       out.green += passG * skin * inks.skin[1];
       out.blue += passB * skin * inks.skin[2];
@@ -164,11 +166,11 @@ export function look(v: Volume, inks: Inks, on: readonly boolean[], ox: number, 
 }
 
 /** How bright the skin is at a place on it: by the light that gets there straight, and how its bumps face the sun it comes from. */
-function skinAt(v: Volume, on: readonly boolean[], x: number, y: number, z: number, g: number): number {
+function skinAt(v: Volume, on: readonly boolean[], x: number, y: number, z: number, g: number, dx: number, dy: number, dz: number): number {
   const { n, front, straight } = v;
-  const grain = (px: number, py: number, pz: number): number => sample(front, n, px, py, pz) + GRAIN * (many(px * 8 + 3, py * 8 + 7, pz * 8 + 1, 5) - 0.5);
+  const grain = (px: number, py: number, pz: number): number => sample(front, n, px, py, pz) + GRAIN * (v.kind === 'planetary' ? many(px * 8 + 3, py * 8 + 7, pz * 8 + 1, 5) - 0.5 : crags(px * 6 + 3, py * 6 + 7, pz * 6 + 1, 6) - 0.55);
   // Which way it faces, by its own bumps: toward where the front came from.
-  const by = 0.012;
+  const by = 0.007;
   const here = grain(x, y, z);
   let [ax, ay, az] = [here - grain(x + by, y, z), here - grain(x, y + by, z), here - grain(x, y, z + by)];
   const long = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
@@ -180,9 +182,11 @@ function skinAt(v: Volume, on: readonly boolean[], x: number, y: number, z: numb
     const [tx, ty, tz] = [m.x - x, m.y - y, m.z - z];
     const r2 = tx * tx + ty * ty + tz * tz;
     const faces = Math.max(0, (ax * tx + ay * ty + az * tz) / Math.sqrt(r2 + 1e-9));
-    sum += (0.04 + 1.3 * faces * faces) * Math.min(1.7, (0.3 * m.power * smooth(0.6, 0.78, m.heat)) / (r2 + 0.05));
+    sum += (0.03 + 1.2 * faces * faces) * Math.min(1.7, (0.3 * m.power * smooth(0.6, 0.78, m.heat)) / (r2 + 0.05));
   }
-  return sum * smooth(0.45, 0.95, sample(straight, n, x, y, z)) * smooth(0, 0.35, g);
+  // (It is thin and clear: seen edge on there is more of it on the line, so ridges burn and broad faces are dim.)
+  const edge = Math.min(4.5, 0.42 / (Math.abs(ax * dx + ay * dy + az * dz) + 0.05));
+  return sum * edge * smooth(0.45, 0.95, sample(straight, n, x, y, z)) * smooth(0, 0.35, g);
 }
 
 const three = new Float32Array(3);

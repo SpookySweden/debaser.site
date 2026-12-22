@@ -15,5 +15,9 @@ let s = fs.readFileSync(gas, 'utf8').replace(/\r\n/g, '\n');
 const line = '    drawClouds(pixels, w, h, camera, gassed,';
 if (s.split(line).length !== 2) throw new Error('draw-gas.ts has moved on');
 s = s.replace(line, "    const made = (globalThis as { __nebulae?: (p: Uint32Array, w: number, h: number, c: Camera, ground: number, away: (off: number) => number) => void }).__nebulae;\n    if (made !== undefined) made(pixels, w, h, camera, farGround, (off) => awayBy(farNow.along, off) ** 0.42);\n    else drawClouds(pixels, w, h, camera, gassed,");
+// (The old near wisps are lit by nothing that is there: left out of the pictures.)
+const wisps = '      drawWisps(pixels, w, h, camera, wisps,';
+if (s.split(wisps).length !== 2) throw new Error('draw-gas.ts wisps have moved on');
+s = s.replace(wisps, '      if (made === undefined) drawWisps(pixels, w, h, camera, wisps,');
 fs.writeFileSync(gas, s);
 console.log('tree at', out, execSync(`git rev-parse --short ${from}`, { cwd: ROOT }).toString().trim());

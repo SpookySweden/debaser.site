@@ -43,16 +43,16 @@ export type Nebula = {
 };
 
 /** How long each kind stands, in shares of the cycle. */
-export const LIFE: Record<NebulaKind, number> = { birth: 0.15, reflection: 0.15, dark: 0.3, planetary: 0.03, remnant: 0.035 };
+export const LIFE: Record<NebulaKind, number> = { birth: 0.11, reflection: 0.11, dark: 0.25, planetary: 0.03, remnant: 0.035 };
 /** The mass from which a sun ends in a blast (this galaxy's suns go from 0.6 to 3.2: its heaviest tenth stand for the real ones over 8). */
 export const HEAVY = 2.75;
 /** The share of its suns that die over a whole life (`new-stars.ts` AGE_DWARFS). */
 const DIE = 0.5;
 /** The least gas a cloud stands in, and how warm a sun must be to be seen in its dust. */
-const LEAST = { birth: 0.08, reflection: 0.2, dark: 0.16 };
+const LEAST = { birth: 0.08, reflection: 0.2, dark: 0.1 };
 const BRIGHT = 0.4;
 /** Places tried for dark ones. */
-const TRIED = 90;
+const TRIED = 420;
 
 /** A galaxy's age (0 to 1) by which so much (0 to 1) of all the suns it will ever make are made: as fast as it has gas to make them of. */
 const MADE = (() => {
@@ -93,13 +93,13 @@ export function nebulaeAt(suns: readonly DealSun[], field: Field, seed: number, 
     const kind = s.heat >= HOT ? 'birth' : s.heat >= BRIGHT ? 'reflection' : null;
     if (kind !== null && gas >= LEAST[kind]) {
       // (A sun is hardly ever at its cloud's middle: they are made at the edge the last ones pushed.)
-      const size = (kind === 'birth' ? 230 : 95) * (0.75 + 0.35 * big + 0.45 * Math.min(1, gas / 0.6));
+      const size = (kind === 'birth' ? 120 : 62) * (0.75 + 0.35 * big + 0.45 * Math.min(1, gas / 0.6));
       const d = size * (0.16 + 0.24 * off);
       add(kind, own, k, s.x + Math.cos(turn) * d, s.y + (tip - 0.5) * d, s.z + Math.sin(turn) * d, size, born + MADE(u) * lasts);
     }
     // Its death, when its own draw says (`ageStars` puts it out at the same moment).
     const dies = ageDraw(k) / DIE;
-    if (dies < 1) add(s.mass >= HEAVY ? 'remnant' : 'planetary', own ^ 0x55555555, k, s.x, s.y, s.z, s.mass >= HEAVY ? 105 + 45 * big : 26 + 22 * big, born + dies * lasts, waist < 0.35 ? waist : waist * 13);
+    if (dies < 1) add(s.mass >= HEAVY ? 'remnant' : 'planetary', own ^ 0x55555555, k, s.x, s.y, s.z, s.mass >= HEAVY ? 62 + 30 * big : 22 + 18 * big, born + dies * lasts, waist < 0.35 ? waist : waist * 13);
   }
   // The dark: where the gas is thick and no hot sun is near.
   const random = seeded((seed ^ 0x243f6a88) >>> 0);
@@ -107,8 +107,8 @@ export function nebulaeAt(suns: readonly DealSun[], field: Field, seed: number, 
     const [turn, r, y, u, big, keep] = [random() * Math.PI * 2, Math.sqrt(random()) * field.radius * 1.1, (random() - 0.5) * 90, random(), random(), random()];
     const [x, z] = [Math.cos(turn) * r, Math.sin(turn) * r];
     const { dust } = at(x, y, z);
-    const size = 110 + 130 * big;
-    if (dust < LEAST.dark || keep > dust * 2.2 || suns.some((s) => s.heat >= HOT && Math.hypot(s.x - x, s.y - y, s.z - z) < size + 90)) continue;
+    const size = 60 + 75 * big;
+    if (dust < LEAST.dark || keep > dust * 2.2 || suns.some((s) => s.heat >= HOT && Math.hypot(s.x - x, s.y - y, s.z - z) < size + 60)) continue;
     add('dark', (Math.imul(seed, 131) + Math.imul(n + 7, 0x85ebca6b)) >>> 0, -1, x, y, z, size, born - LIFE.dark * 0.3 + MADE(u) * lasts);
   }
   return out;

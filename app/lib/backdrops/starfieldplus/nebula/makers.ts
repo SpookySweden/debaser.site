@@ -40,8 +40,8 @@ function coldCloud(seed: number, along: number, how: { long: number; thick: numb
     }
     const edge = 1 - smooth(0.72, 0.98, Math.sqrt(x * x + y * y + z * z));
     if (edge <= 0 || body < 0.01) return 0;
-    const [px, py, pz] = [ql * 2.2 + wx + ox, qu * 2.2 + wy + oy, qs * 2.2 + wz + oz];
-    const lumps = many(px, py, pz, 5) - 0.5;
+    const [px, py, pz] = [ql * 2.6 + wx + ox, qu * 2.6 + wy + oy, qs * 2.6 + wz + oz];
+    const lumps = many(px, py, pz, 5, 0.66) - 0.5;
     const thread = 1 - Math.abs(2 * many(px * 1.35 + 9, py * 1.35 + 3, pz * 1.35 + 21, 3) - 1);
     // (Turbulence leaves gas thick and thin by equal ratios: the logarithm of it is what is evenly spread.)
     return Math.min(1, body) * edge * Math.exp(how.sharp * lumps + how.threads * (thread - 0.8));
@@ -98,6 +98,6 @@ export function makeNebula(m: Making): Generator<void, Volume, void> {
   if (m.kind === 'planetary') return makeVolume(m.kind, m.seed, wind(m.seed, m.waist ?? 0), m.lamps, m.lamps.length > 0 ? [m.lamps[0]] : [own], DUST.planetary, m.side);
   if (m.kind === 'remnant') return makeVolume(m.kind, m.seed, between(m.seed), m.lamps, [own], DUST.remnant, m.side);
   const random = seeded((m.seed ^ 0x510e527f) >>> 0);
-  const shape = { long: 0.95 + 0.5 * random(), thick: 0.55 + 0.4 * random(), threads: 2 + 2.5 * random(), sharp: 11 + 4 * random() };
+  const shape = { long: 0.95 + 0.5 * random(), thick: 0.55 + 0.4 * random(), threads: 2 + 2.5 * random(), sharp: 14 + 5 * random() };
   return makeVolume(m.kind, m.seed, coldCloud(m.seed, m.along, shape), m.lamps, m.lamps.filter((l) => l.heat >= HOT), DUST[m.kind], m.side);
 }
