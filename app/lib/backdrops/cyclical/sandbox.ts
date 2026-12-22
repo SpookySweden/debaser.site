@@ -193,6 +193,12 @@ export function slowShare(clock: SimClock): number | undefined {
 }
 
 /**
+ * What a galaxy's world time is held to (`dive.ts`'s `paceGalaxy`): 0 while your own clock is paused, whatever its speed (a pace
+ * or a multiple of LIVE), else a slow pace's share; undefined where nothing holds it. A clock that isn't your own never pauses.
+ */
+export const heldShare = (clock: SimClock): number | undefined => (clock.own && clock.paused ? 0 : slowShare(clock));
+
+/**
  * A slow pace's share near a planet's ground, where the sky slows time to `ease` of itself: slowed with it, but never under real
  * time (standing there at REAL TIME, a second is a second). Paused (0) stays paused.
  */

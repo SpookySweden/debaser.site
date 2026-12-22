@@ -87,6 +87,8 @@ export type Look = {
   /** The galaxy's crash log (its lumps are known to the copy). */
   log: CrashLog;
   rushing?: boolean;
+  /** SANDBOX paused: the real galaxy's bodies did not move this frame, so the flight keeps its place (and its marks stand). */
+  held?: boolean;
   /** The caller's clock, in ms. */
   clock: () => number;
 };
@@ -390,7 +392,7 @@ export function stepForesight(fs: Foresight, L: Look): void {
     return;
   }
   if (fs.live) {
-    fs.real += 1;
+    if (L.held !== true) fs.real += 1;
     if (fs.real > fs.k || !same(fs, L)) fs.live = false;
   }
   if (!fs.live) begin(fs, L);
