@@ -1,6 +1,6 @@
 'use client';
 
-import type { MediaMarkKind } from './MediaKindMark';
+import { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
 import { WebRow } from './media-card/MediaCard';
 import MediaThumb from './media-card/MediaThumb';
 import Link from 'next/link';
