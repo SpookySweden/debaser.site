@@ -175,7 +175,15 @@ async function rideOne(sky, place, { page, key, tags, errors }) {
     const sent = await page.evaluate(() => window.__sent.join(' '));
     say((await windows()) === open && (await where()) === place0 && sent === 'storm:', `${sky}: and does nothing else (windows "${open}" then "${await windows()}"; ${place0} then ${await where()}; the sky told "${sent}")`);
   }
-  // A drag begun on the ridden name's own words leaves too.
+  // With nothing ridden an ESC is what it was: the window in front takes it, and with none the sky.
+  const open = await windows();
+  await page.evaluate(() => (window.__sent.length = 0));
+  await page.keyboard.press('Escape');
+  await sleep(700);
+  const sent = await page.evaluate(() => window.__sent.join(' '));
+  say(open === '' ? sent === 'wide' : sent === '' && (await windows()) !== open, `${sky}: the next ESC is ${open === '' ? "the sky's" : "the front window's"}, as ever (windows "${open}" then "${await windows()}"; the sky told "${sent}")`);
+
+  // A drag begun on the ridden name's own words leaves too. (Last: a press on the planet opens its EDIT card, as ever.)
   if (say((await land()) && (await click()), `${sky}: ridden again, for a drag`)) {
     await sleep(1500);
     const at = await page.locator('[data-storm-riding]').boundingBox();
@@ -189,14 +197,6 @@ async function rideOne(sky, place, { page, key, tags, errors }) {
     say(await until(() => document.querySelector('[data-storm-riding]') === null, 3000), `${sky}: a drag begun on its name lets go`);
     await page.mouse.move(WIDE / 2, TALL - 40);
   }
-
-  // With nothing ridden an ESC is what it was: the window in front takes it, and with none the sky.
-  const open = await windows();
-  await page.evaluate(() => (window.__sent.length = 0));
-  await page.keyboard.press('Escape');
-  await sleep(700);
-  const sent = await page.evaluate(() => window.__sent.join(' '));
-  say(open === '' ? sent === 'wide' : sent === '' && (await windows()) !== open, `${sky}: the next ESC is ${open === '' ? "the sky's" : "the front window's"}, as ever (windows "${open}" then "${await windows()}"; the sky told "${sent}")`);
   say(errors.length === 0, `${sky}: no page error (${errors.join(' | ')})`);
 }
 
