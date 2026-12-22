@@ -8,7 +8,7 @@ import type { Npc } from '../world/Npc';
 import type { Causes } from './Causes';
 import type { Influence } from './Influence';
 import type { DayClock } from './DayClock';
-import { chemistry as chemistryOf, fillLabel, HEARD_BAD, HEARD_GOOD, MindsData, YOU, type MemoryNames } from './Memories';
+import { chemistry as chemistryOf, fillLabel, HEARD_BAD, HEARD_GOOD, MindsData, YOU, type Memory, type MemoryNames } from './Memories';
 import { tickOf, type MindLog } from './MindLog';
 import { worldRandom } from './worldRandom';
 import { beliefChance, findClaim, findName, findPhrase, persuaded, retold, type Claim, type Phrase } from './talkMath';
@@ -35,6 +35,7 @@ export interface SocialData {
   avoidRadius: number;
   fleeDistance: number;
   sayChance: number;
+  stores: { tookIn: number; turnedAway: number }; // what being let live by a store, or not, is worth
   witness: { radius: number; below: number; change: number };
   trade: { below: number; radius: number; seekRadius: number; cooldownMs: number; base: number; perImpression: number; perSharing?: number; offer?: { from: number; chance: number; radius: number }; thanks: number; given: number; refused: number };
   barter: { radius: number; chance: number; base: number; perImpression: number; agreed: number; refused: number };
@@ -439,14 +440,20 @@ export class Social extends Emitter {
     const g = this.minds.talk.gossip;
     const now = this.clock.elapsed;
     const here = this.main.others;
-    const found = teller.memories.tellable(now, now - g.recentMs, g.minTell, (about) => about === listener || (about !== YOU && !here.includes(about)));
-    if (!found) return false;
-    const { about, worth } = found;
     // (Against somebody, what's passed on is the reason it gives, told with all the weight of what it feels: reasons.ts. When
-    // that's nothing one can tell, like never having got on, it keeps the rest to itself.)
-    const why = worth < 0 && about !== YOU ? this.grudge(teller, about)?.said : null;
-    const m = why ? teller.memories.grievances(about, now, now - g.recentMs).filter((x) => x.kind === why).sort((a, b) => b.at - a.at)[0] : found.memory;
-    if (!m) return false;
+    // that's nothing one can tell, like never having got on, it keeps the rest to itself, and tells of somebody else.)
+    const kept = new Set<Npc | typeof YOU>();
+    let found: ReturnType<typeof teller.memories.tellable>;
+    let m: Memory | undefined;
+    do {
+      found = teller.memories.tellable(now, now - g.recentMs, g.minTell, (about) => about === listener || kept.has(about) || (about !== YOU && !here.includes(about)));
+      if (!found) return false;
+      const { about, worth, memory } = found;
+      const why = worth < 0 && about !== YOU ? this.grudge(teller, about)?.said : null;
+      m = why ? teller.memories.grievances(about, now, now - g.recentMs).filter((x) => x.kind === why).sort((a, b) => b.at - a.at)[0] : memory;
+      if (!m) kept.add(about);
+    } while (!m);
+    const { about, worth } = found;
     const k = this.minds.kinds[m.kind];
     const story = m.from && m.story ? m.story : fillLabel(k.told ?? k.label, m, teller.data.name);
     if (listener.memories.heard(about, teller.data.name, story)) return false; // nothing new to them
@@ -619,6 +626,11 @@ export class Social extends Emitter {
     }
     this.record('steal', thief, victim ?? thief, item.name.toUpperCase());
     return saw;
+  }
+
+  // `about` let `npc` live by its store, or wouldn't (Farming.ts).
+  ofStores(npc: Npc, about: Npc, kind: string, ev: number | null): void {
+    this.remember(npc, about, kind, kind === 'tookMeIn' ? this.data.stores.tookIn : this.data.stores.turnedAway, {}, ev);
   }
 
   // `a` and `b` banded together in hard times: they think better of each other (minds.json bandMate).

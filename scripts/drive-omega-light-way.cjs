@@ -29,6 +29,8 @@ setTimeout(() => process.exit(3), 6 * 60_000).unref();
 const mod = (name) => loadTs(path.join(__dirname, '..', 'app', 'lib', 'backdrops', ...`${name}.ts`.split('/')));
 const [D, S, C, P, MM, MW] = ['dive', 'sim', 'cycle', 'places', 'map-marks', 'map-words'].map((n) => mod(`cyclical/${n}`));
 const { CYCLICAL_DEF } = mod('cyclical/def');
+const { CLEAR } = mod('cyclical/light-way');
+const LONGEST = mod('cyclical/cosmology').ACTS.map((act) => act.line).sort((a, b) => b.length - a.length)[0];
 const [WIDE, TALL, SHARP] = [1920, 1080, 2];
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const shiftClock = (by) => {
@@ -87,24 +89,18 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
     localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high' }));
   });
   await context.addInitScript(shiftClock, by);
-  // (The sky's thread opens OMEGA at its first message, so that waits until its clock is shifted too: as drive-omega-home-off.)
-  await context.addInitScript(() => {
-    const post = Worker.prototype.postMessage;
-    const made = new WeakMap();
-    Worker.prototype.postMessage = function (...args) {
-      if (!made.has(this)) made.set(this, performance.now());
-      const left = made.get(this) + 1500 - performance.now();
-      if (left > 0) setTimeout(() => post.apply(this, args), left);
-      else post.apply(this, args);
-    };
-  });
-  page.on('worker', (worker) => worker.evaluate(shiftClock, by).catch(() => {}));
+  // The sky drawn on the page and not in a thread of its own, so that it and the words go by the one clock set above. (Setting a thread's clock from out here now and then
+  // failed on a slow machine: the sky was at another moment than the words, and no line stood.)
+  await context.addInitScript(() => { delete HTMLCanvasElement.prototype.transferControlToOffscreen; });
+  let threads = 0;
+  page.on('worker', () => { threads += 1; });
   await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
   await page.waitForFunction(() => /COSMOS/.test(document.querySelector('[data-cyclical-title]')?.innerText ?? ''), null, { timeout: 40000 });
   if ((await page.evaluate(() => document.documentElement.getAttribute('data-site-hidden'))) !== 'on') await page.locator('[data-hide-window-key]').first().click({ timeout: 15000 });
   await page.mouse.move(WIDE / 2, 30);
   await sleep(2500);
+  say(threads === 0, `the sky is drawn on the page, by the page's clock (${threads} threads)`);
   const ink = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--dye-moon-ink').trim());
   const hex = (v) => [1, 3, 5].map((n) => parseInt(v.slice(n, n + 2), 16));
 
@@ -217,6 +213,26 @@ const degrees = (a, b) => (Math.abs(((((a - b) % (2 * Math.PI)) + 3 * Math.PI) %
   const [went, way] = [Math.hypot(gone.x, gone.y) * view, Math.atan2(gone.y, gone.x)];
   // (One lying deeper than the view is seen from farther off, so it comes on the screen sooner: a thread most of all.)
   say(went <= said + view && went >= said / 2 && degrees(way, lost.bearing) <= 10, `it was ${went.toFixed(1)} BILLION LY off, ${degrees(way, lost.bearing).toFixed(1)} degrees from the way it first pointed (it said ${said}; a screen is ${view} across)`);
+  // The room it keeps clear for the corner's label (`CLEAR`, light-way.ts), against the label at its biggest: a small window, seen in GASES, an act's line up.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.keyboard.press('v');
+  await sleep(3000);
+  const seen = await page.evaluate(() => document.querySelector('[data-cyclical-readout]').innerText);
+  say(/SEEN IN GASES/.test(seen) && /CLICK A GALAXY/.test(seen), `V looks through GASES: ${seen.replace(/\n/g, ' | ')}`);
+  const corner = await page.evaluate((line) => {
+    const label = document.querySelector('[data-cyclical-readout]');
+    if (label.querySelector('[data-cyclical-line]') === null) {
+      const up = document.createElement('div');
+      up.className = 'cyclical-line';
+      up.textContent = line;
+      const clock = label.querySelector('[data-cyclical-clock]');
+      clock.parentNode.insertBefore(up, clock);
+    }
+    const { right, top } = label.getBoundingClientRect();
+    const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bottom-bar')) || 0;
+    return { right, tall: window.innerHeight - bar - top, lines: label.innerText.split('\n').length };
+  }, LONGEST);
+  say(corner.right <= CLEAR.wide && corner.tall <= CLEAR.label, `the corner at its biggest (${corner.lines} lines) is ${corner.right.toFixed(0)} px across and stands ${corner.tall.toFixed(0)} px over the bar: inside the room kept for it (${CLEAR.wide} by ${CLEAR.label})`);
   say(errors.length === 0, `no errors on the page ${errors.slice(0, 2).join(' / ')}`);
   await browser.close();
   console.log(bad === 0 ? 'drive-omega-light-way: all passed' : `drive-omega-light-way: ${bad} BAD`);

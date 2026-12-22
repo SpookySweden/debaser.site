@@ -131,11 +131,10 @@ function pick() {
   await sleep(3000);
   await shot('the-whole-web');
   const web = await corner();
-  const all = /ALL (\d+) BILLION LIGHT-YEARS IN VIEW/.exec(web);
-  const [view, width] = (all === null ? (/IN VIEW (\d+) OF (\d+) BILLION/.exec(web) ?? []).slice(1) : [all[1], all[1]]).map(Number);
-  // (The universe is twice as wide as it is high, and the web fills the screen: a narrower screen has its ends off the sides, and the corner counts it.)
-  const fits = Math.min(1, WIDE / TALL / 2);
-  say(Math.abs(view - fits * width) <= 0.05 * width, `it opens on the whole web: VIEW ${view} of WIDTH ${width} BILLION`);
+  // (The web is twice as wide as high and fills the screen, so a screen of 16 by 9 has eight ninths of its width in view and all of its height.)
+  const seen = /(?:ALL|IN VIEW ([\d.]+) OF) ([\d.]+) BILLION LIGHT-YEARS/.exec(web);
+  const share = seen === null ? 0 : seen[1] === undefined ? 1 : Number(seen[1]) / Number(seen[2]);
+  say(Math.abs(share - Math.min(1, WIDE / TALL / 2)) <= 0.03, `it opens on the web at its widest: ${(share * 100).toFixed(0)}% of its width in view (${seen?.[0]})`);
   await noHome('the web');
 
   // 2. Into an ordinary galaxy: a click flies to it, a second goes in.

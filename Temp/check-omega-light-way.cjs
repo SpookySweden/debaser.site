@@ -27,10 +27,10 @@ const PLANTS = {
   'the short way round forgotten': ['const dx = nearOn(matterX[i] - cam.x, W);', 'const dx = matterX[i] - cam.x;'],
   'ones the view has gone by': ['zoom <= 0 || zoom > GONE_BY', 'false'],
   'pointing away': ['x: w / 2 + ux * t, y: h / 2 + uy * t', 'x: w / 2 - ux * t, y: h / 2 - uy * t'],
-  'never going': ['if (lit && within(open, x, y)', 'if (false && within(open, x, y)'],
+  'never going': ['&& !env.solids.some((box) => within(box, x, y))) return null;', '&& false) return null;'],
   'words on the pointer': ['...(at === null ? [] :', '...(true ? [] :'],
   'words on a black hole': ['const holes = holesShown(state, env);', 'const holes = [];'],
-  'under the corner\'s label': ['label: 190', 'label: 60'],
+  'under the corner\'s label': ['label: 232', 'label: 60'],
   'gone while it is hidden': ['&& !within(label, x, y)', ''],
   'little windows forgotten': ['if (best !== null) {', 'if (false) {'],
   'words small': ['WORDS.tall / (LETTER.h * cell)', '1 / (LETTER.h * cell)'],
@@ -210,7 +210,7 @@ function holds(what, state, env, target, said) {
   const m = S.holesShown(cosmos, env).length > 0 ? h / 20 : h / 8;
   const middle = { x0: w / 2 - m, y0: h / 2 - m, x1: w / 2 + m, y1: h / 2 + m };
   const p = env.pointer;
-  claim(2, !hits(box, middle) && BARS.every((b) => !hits(box, b)) && box.x0 >= 0 && box.x1 <= w - 160 / CELL && !hits(box, { x0: 0, y0: h - 14 - 128 / CELL, x1: 500 / CELL, y1: h }), `${what}: they are off the screen's middle, the bars, the ruler and the corner's label`);
+  claim(2, !hits(box, middle) && BARS.every((b) => !hits(box, b)) && box.x0 >= 0 && box.x1 <= w - 160 / CELL && !hits(box, { x0: 0, y0: h - 14 - 220 / CELL, x1: 570 / CELL, y1: h }), `${what}: they are off the screen's middle, the bars, the ruler and the corner's label`);
   // (A black hole's disc is black through and through, `HOLE` in sim.ts; a lone black cell is a jet's or a mark's edge. An empty cell is 0.)
   const BLACK = E.pixel(0, 0, 0);
   const disc = (c) => [-w - 1, -w, -w + 1, -1, 0, 1, w - 1, w, w + 1].every((n) => bare[c + n] === BLACK);

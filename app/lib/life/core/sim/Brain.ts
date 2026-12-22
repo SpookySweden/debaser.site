@@ -9,6 +9,7 @@ import { approach, curve, pickBest, score } from './brainMath';
 import type { ValueName, Values } from './Values';
 import type { Spot } from './Needs';
 import type { DreamIdea } from '../shapes';
+import type { FieldWork, Store } from './Farming';
 import { can, isBaby, isSmall } from './ages';
 import type { Dead } from './Mourning';
 
@@ -52,7 +53,9 @@ interface ActionData {
 
 // Goals the game gives a character (brain.json duties), and what it may choose for itself (actions).
 export type DutyKind = 'fight' | 'flee' | 'hunted' | 'talk' | 'order' | 'quest' | 'hunt' | 'leave' | 'stash' | 'sent';
-export type ActionKind = 'eat' | 'sleep' | 'armour' | 'friend' | 'repay' | 'share' | 'feed' | 'mourn' | 'child' | 'away' | 'routine' | 'socialise' | 'wander' | 'dream' | HardKind;
+export type ActionKind = 'eat' | 'sleep' | 'armour' | 'friend' | 'repay' | 'share' | 'feed' | 'mourn' | 'child' | 'away' | 'routine' | 'socialise' | 'wander' | 'dream' | HardKind | LandKind;
+// On the land (Farming.ts, farming.json): work it, ask somebody to share their store.
+export type LandKind = 'field' | 'join';
 // In hard times (HardTimes.ts, hardtimes.json): search further, move house, trade, negotiate, steal, band together.
 export type HardKind = 'search' | 'move' | 'trade' | 'plead' | 'steal' | 'band';
 export type GoalKind = DutyKind | ActionKind;
@@ -107,6 +110,8 @@ export interface Option {
   dead?: Dead; // (VISIT THE DEAD) who it's going to
   stash?: boolean;
   idea?: DreamIdea; // (a user's dream: Dreams.ts)
+  field?: FieldWork; // (WORK THE LAND) what there is to do, and where
+  store?: Store; // (ASK TO SHARE A STORE) which
 }
 
 // The hard-times choices (HardTimes.ts): the brain weighs them up with the rest, and they carry themselves out.
@@ -121,6 +126,9 @@ export interface HardTimesBrain {
   failed(kind: string): void;
   eatFactor(npc: Npc): number; // plain EAT is worth this much of its usual (in hard times: little)
 }
+
+// The land's choices (Farming.ts): weighed up with the rest in the same way, in hard times or not.
+export type LandBrain = Pick<HardTimesBrain, 'kinds' | 'label' | 'options' | 'ended' | 'run' | 'activity'>;
 
 interface Mind {
   goals: Goal[];
@@ -167,6 +175,8 @@ export interface BrainHooks {
   young(npc: Npc): Npc[]; // its young children here (population.json young)
   foodFor(npc: Npc): Spot | null; // the nearest food it could fetch for one of them
   gather(npc: Npc, spot: Spot): boolean; // fetches it, into its pouch
+  larder(npc: Npc, child: Npc): { x: number; y: number } | null; // the store it could take some from for a child (Farming.ts)
+  takeSome(npc: Npc, child: Npc): boolean; // it's there: takes some, into its pouch
   toVisit(npc: Npc): Dead | null; // the dead one it would go to now (Mourning.ts)
   shares(npc: Npc, dead: Dead): boolean; // would it leave them some food (its own hunger against its hold on them)
   visit(npc: Npc, id: string): void; // it's where they lived
@@ -202,6 +212,7 @@ export class Brain {
   private minds = new Map<Who, Mind>();
   readonly stats = { thinks: 0, chosen: 0, done: 0, failed: 0, repaid: 0, shared: 0 };
   hard: HardTimesBrain | null = null; // the hard-times choices (set by the HUD: HardTimes.ts)
+  land: LandBrain | null = null; // the land's choices (Farming.ts)
   dreams: DreamsBrain | null = null; // ideas from users' dreams (set by the HUD: Dreams.ts)
 
   constructor(
@@ -251,19 +262,24 @@ export class Brain {
   }
 
   private isHard(kind: string): boolean {
-    return !!this.hard?.kinds.includes(kind);
+    return !!this.system(kind);
+  }
+
+  // The system that carries this choice out itself (hard times', or the land's).
+  private system(kind: string): LandBrain | null {
+    return [this.hard, this.land].find((s) => s?.kinds.includes(kind)) ?? null;
   }
 
   // An action's label (brain.json actions; hard times: hardtimes.json choices).
   actionLabel(kind: string): string | undefined {
-    return this.data.actions[kind as keyof BrainData['actions']]?.label ?? this.hard?.label(kind);
+    return this.data.actions[kind as keyof BrainData['actions']]?.label ?? this.system(kind)?.label(kind);
   }
 
   // The hover box's word for what the brain has it doing (null = nothing of its own).
   activity(npc: Npc): Activity | null {
     if (!this.busy(npc)) return null;
     const kind = this.minds.get(npc)!.goals[0].kind;
-    if (this.isHard(kind)) return this.hard!.activity(kind);
+    if (this.isHard(kind)) return this.system(kind)!.activity(kind);
     return kind === 'friend' ? 'visit' : kind === 'repay' || kind === 'share' || kind === 'feed' ? 'give' : kind === 'child' || kind === 'mourn' ? 'family' : kind === 'dream' ? 'dream' : 'avoid';
   }
 
@@ -547,9 +563,9 @@ export class Brain {
           const has = c.life.value / Math.max(1, c.life.max);
           if (has >= (isSmall(c) ? a.feed.below : a.feed.older) || c.pouch?.hasFood) continue;
           const spot = npc.pouch?.hasFood ? undefined : h.foodFor(npc);
-          if (spot === null) continue;
+          if (spot === null && !h.larder(npc, c)) continue;
           const s = score(a.feed.weight, [curve(this.data.needs.hunger.curve, has)]);
-          if (!best || s > best.score) best = { kind: 'feed', score: s, target: c, spot, why: `${c.data.name} ${isSmall(c) ? "CAN'T FEED ITSELF" : 'IS STARVING'}, HEART ${pct(has)} FULL` };
+          if (!best || s > best.score) best = { kind: 'feed', score: s, target: c, spot: spot ?? undefined, why: `${c.data.name} ${isSmall(c) ? "CAN'T FEED ITSELF" : 'IS STARVING'}, HEART ${pct(has)} FULL` };
         }
         if (best) out.push(best);
       }
@@ -582,6 +598,8 @@ export class Brain {
       if (enemy) out.push(enemy);
       // In hard times (HardTimes.ts): search further, move house, trade, negotiate, steal, band together.
       if (this.hard) for (const o of this.hard.options(npc, now)) if (!off(o.kind)) out.push(o);
+      // On the land (Farming.ts): sow, weed, reap, or ask to share a store.
+      if (this.land) for (const o of this.land.options(npc, now)) if (!off(o.kind)) out.push(o);
       // Ideas from users' dreams (Dreams.ts).
       if (this.dreams && npc.ideas.length) {
         this.dreams.tip(npc, out, now);
@@ -608,7 +626,7 @@ export class Brain {
     const h = this.hooks;
     const target = g.target ? h.others().find((o) => o.id === g.target) : undefined;
     const since = now - m.started;
-    if (this.isHard(g.kind)) return this.hard!.ended(who as Npc, g, m.pending, since, m.reached);
+    if (this.isHard(g.kind)) return this.system(g.kind)!.ended(who as Npc, g, m.pending, since, m.reached);
     if (g.kind === 'dream') return this.dreams?.ended(who as Npc, g, m.pending, since, m.reached, now) ?? { reason: 'DONE' };
     switch (g.kind as ActionKind) {
       case 'eat':
@@ -648,7 +666,7 @@ export class Brain {
         if (!target) return { reason: 'GONE', failed: true };
         if (m.reached !== null) return { reason: 'FED' };
         if (target.pouch?.hasFood) return { reason: 'THEY HAVE FOOD NOW' };
-        if (!(who as Npc).pouch?.hasFood && !h.eating(who) && since > 0 && !h.foodFor(who as Npc)) return { reason: 'NO FOOD TO BE HAD', failed: true };
+        if (!(who as Npc).pouch?.hasFood && !h.eating(who) && since > 0 && !h.foodFor(who as Npc) && !h.larder(who as Npc, target)) return { reason: 'NO FOOD TO BE HAD', failed: true };
         return since > a.feed.giveUpMs ? { reason: "COULDN'T FIND ANY", failed: true } : null;
       }
       case 'away': {
@@ -671,7 +689,7 @@ export class Brain {
   private run(who: Who, m: Mind, g: Goal, now: number): void {
     const npc = who as Npc;
     if (this.isHard(g.kind)) {
-      if (!npc.asleep && !npc.held && (g.kind === 'search' || !this.hooks.eating(npc)) && this.hard!.run(npc, g, m.pending, now)) m.reached ??= now;
+      if (!npc.asleep && !npc.held && (g.kind === 'search' || !this.hooks.eating(npc)) && this.system(g.kind)!.run(npc, g, m.pending, now)) m.reached ??= now;
       return;
     }
     if (!RUN_BY_BRAIN.includes(g.kind as ActionKind) || this.hooks.eating(npc) || npc.asleep || npc.held) return;
@@ -734,8 +752,14 @@ export class Brain {
         break;
       case 'feed':
         if (!npc.pouch?.hasFood) {
+          // (From the store, or off a bush: whichever is nearer.)
           const spot = this.hooks.foodFor(npc);
-          if (spot) this.hooks.gather(npc, spot);
+          const store = this.hooks.larder(npc, target);
+          const far = (p: { x: number; y: number }) => hypot(p.x - npc.x, p.y - npc.y);
+          if (store && (!spot || far(store) <= far(spot))) {
+            if (far(store) > a.feed.near) npc.walkTo(store.x, store.y);
+            else this.hooks.takeSome(npc, target);
+          } else if (spot) this.hooks.gather(npc, spot);
         } else if (d <= a.feed.near) {
           if (this.hooks.give(npc, target, false)) m.reached = now;
         } else if (!npc.walking) goNear(a.feed.near);

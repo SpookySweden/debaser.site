@@ -25,7 +25,7 @@ export const WORDS = { tall: 24, gap: 12 };
  * Screen pixels kept clear along the sides, past the bars: `side` everywhere, `ruler` on the right (the page's ruler), `label` where the
  * corner's label is, `wide` across (at the foot, the `dock` right of it; along the top in SANDBOX, with `strip` for its strip at the foot). They are the page's, laid over the sky: the engine is not told of them.
  */
-export const CLEAR = { side: 16, ruler: 172, label: 190, wide: 540, dock: 92, strip: 190 };
+export const CLEAR = { side: 16, ruler: 172, label: 232, wide: 580, dock: 92, strip: 190 };
 /**
  * What the words keep off, the most room first and less where a small window or a crowded sky leaves no such place (always the thing
  * itself). `middle`: half the square in the screen's middle, as a share of its height; `ring`: so many of a black hole's discs across,
@@ -60,6 +60,8 @@ export function wayTo(state: CyclicalState, env: EngineEnv, open: Rect, room: Re
   const { lift } = liftsOf(cycle);
   const height = heightOf(cam.z, cam.lift ?? 0);
   const s = Math.max(env.w / W, env.h / H) * spreadAt(f);
+  // (Before the first of them lights, one thread in view settles it: the rest need no looking at.)
+  const dark = f < firstLight(cycle);
   let best = -1;
   let bestD = Infinity;
   let anyLit = false;
@@ -76,7 +78,10 @@ export function wayTo(state: CyclicalState, env: EngineEnv, open: Rect, room: Re
     const x = env.w / 2 + dx * s * zoom;
     const y = env.h / 2 + dy * s * zoom;
     if (lit && within(open, x, y) && !within(label, x, y) && !env.solids.some((box) => within(box, x, y))) return null;
-    if (!lit && within(room, x, y)) threadSeen = true;
+    if (!lit && within(room, x, y)) {
+      if (dark) return null;
+      threadSeen = true;
+    }
     const d = dx * dx + dy * dy;
     if (d < bestD) [best, bestD] = [i, d];
   }
@@ -84,6 +89,18 @@ export function wayTo(state: CyclicalState, env: EngineEnv, open: Rect, room: Re
   return { dot: best, lit: anyLit, dx: nearOn(matterX[best] - cam.x, W), dy: nearOn(matterY[best] - cam.y, H) };
 }
 const THREAD = PLACE_IDS.indexOf('thread');
+
+/** When a universe's first galaxy lights (a share of the cycle), found once. */
+const FIRST = new WeakMap<CyclicalState['cycle'], number>();
+function firstLight(cycle: CyclicalState['cycle']): number {
+  let first = FIRST.get(cycle);
+  if (first === undefined) {
+    first = Infinity;
+    for (let i = 0; i < cycle.matter.n; i += 1) if (cycle.ignite[i] < first) first = cycle.ignite[i];
+    FIRST.set(cycle, first);
+  }
+  return first;
+}
 
 /** The sky between the bars along the top and the foot (the only solid things as wide as the screen). */
 function between(env: EngineEnv): Rect {
