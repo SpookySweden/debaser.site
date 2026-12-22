@@ -25,12 +25,12 @@ export const LOOK = {
   /** Steps through a whole block. */
   steps: 96,
   /** How bright torn gas is, the skin being eaten, a blast's sheet, and a dying sun's shell. */
-  glow: 7,
-  skin: 0.34,
-  sheet: 0.016,
-  shell: 2.6,
+  glow: 4.6,
+  skin: 0.3,
+  sheet: 0.012,
+  shell: 2.4,
   /** Starlight on a place half a block from a sun of full power (`matter.ts`: 1 is an ordinary place in a disc). */
-  light: 1500,
+  light: 600,
 };
 /** How far the front's fine grain (finer than the block is kept) moves it. */
 const GRAIN = 0.17;
@@ -149,7 +149,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
     }
     before = f;
-    const stops = (thick * cold * (ember ? 0.4 : dust) * ds) / 0.921;
+    const stops = (thick * cold * (ember ? 0.05 : dust) * ds) / 0.921;
     if (stops > 0) {
       const shine = light2(lit, n, x, y, z);
       sDust += stops;

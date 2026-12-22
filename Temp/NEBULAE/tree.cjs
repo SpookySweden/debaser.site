@@ -11,13 +11,6 @@ const put = (f) => { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: 
 for (const f of fs.readdirSync(path.join(ROOT, 'app/lib/backdrops/starfieldplus/nebula'))) put('app/lib/backdrops/starfieldplus/nebula/' + f);
 put('app/lib/backdrops/cyclical/nebula-deal.ts');
 for (const f of ['matter.ts', 'layers.ts']) put('app/lib/backdrops/seeing/' + f);
-// (Two figures of NATURAL as NEBULAE has asked SEEING for them: oxygen outshining hydrogen where it is hottest, lit dust steeper.)
-{
-  const file = path.join(out, 'app/lib/backdrops/seeing/layers.ts');
-  let t = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-  for (const [a, b] of [['glow * 0.78 * (1 - 0.35 * hard * hard)', 'glow * 0.78 * (1 - 0.8 * hard * hard)'], ['oxygen: inkOf(palette, d.oxygen)', "oxygen: layer === 'natural' ? (inkOf(palette, 'mint').map((q, n) => (q + inkOf(palette, 'light-blue')[n]) / 2) as unknown as Ink) : inkOf(palette, d.oxygen)"], ['add(eye.suns[0], glow * 0.2);', 'add(eye.suns[0], glow * 0.2 * (1 - 0.8 * hard * hard));'], ['glow * 0.5 * hard * hard', 'glow * 1.05 * hard * hard'], ['Math.min(1, Math.log10(1 + lit) / 4);', 'Math.min(1, Math.log10(1 + lit) / 4) ** (layer === \'natural\' ? 1.5 : 1);']]) { if (t.split(a).length !== 2) throw new Error('layers.ts has moved on: ' + a); t = t.replace(a, () => b); }
-  fs.writeFileSync(file, t);
-}
 const gas = path.join(out, 'app/lib/backdrops/starfieldplus/draw-gas.ts');
 let s = fs.readFileSync(gas, 'utf8').replace(/\r\n/g, '\n');
 const line = '    drawClouds(pixels, w, h, camera, gassed,';

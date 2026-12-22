@@ -87,15 +87,16 @@ export function drawStanding(pixels: Uint32Array, w: number, h: number, camera: 
   for (let j = 0, n = 0; j < h; j += 1) {
     for (let i = 0; i < w; i += 1, n += 1) {
       const pass = light[n * 4 + 3];
-      const r = 1 - Math.exp(-light[n * 4] * how.expose);
-      const g = 1 - Math.exp(-light[n * 4 + 1] * how.expose);
-      const b = 1 - Math.exp(-light[n * 4 + 2] * how.expose);
-      const most = Math.max(r, g, b);
+      const [r, g, b] = [light[n * 4], light[n * 4 + 1], light[n * 4 + 2]];
+      const whole = Math.max(r, g, b);
+      // (A gentle shoulder on how bright it is, and none on its colour: as `layers.ts` `tone` has it.)
+      const much = whole * how.expose;
+      const most = much <= 0.6 ? much : 0.6 + 0.4 * (1 - Math.exp(-(much - 0.6) / 0.6));
       if (most < LEAST && pass > 0.97) continue;
       cells += 1;
       const dot = BAYER[(i & 3) + ((j & 3) << 2)];
       const tone = most < LEAST ? 0 : Math.min(TONES, Math.floor(most * TONES + dot));
-      const ink = tone === 0 ? 0 : mix(ground, (0xff000000 | (Math.round((b / most) * 255) << 16) | (Math.round((g / most) * 255) << 8) | Math.round((r / most) * 255)) >>> 0, tone / TONES);
+      const ink = tone === 0 ? 0 : mix(ground, (0xff000000 | (Math.round((b / whole) * 255) << 16) | (Math.round((g / whole) * 255) << 8) | Math.round((r / whole) * 255)) >>> 0, tone / TONES);
       const was = pixels[n];
       const empty = (was & 0xffffff) === 0;
       // Dust hides what is behind it, in dots; light is seen on the empty sky and over what is fainter than it.

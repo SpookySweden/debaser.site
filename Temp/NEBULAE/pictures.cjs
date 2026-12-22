@@ -75,14 +75,18 @@ const SCENES = {
     // (A dark one: from the star that has it most nearly before the galaxy's bright middle.)
     const before = (s) => { const [a, b] = [[it.x - s.x, it.y - s.y, it.z - s.z], [heart.x - s.x, heart.y - s.y, heart.z - s.z]]; const [la, lb] = [Math.hypot(...a), Math.hypot(...b)]; return la > lb || la < it.size * 0.7 || la > it.size * 4 ? -9 : (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / la / lb; };
     if (opt.at === 'before') { const top = all.filter((n) => n.kind === 'dark' && n.size > 80).map((n) => { it = n; return [Math.max(...g.systems.map(before)), n]; }).sort((a, b) => b[0] - a[0]); console.log('dark ones before the middle:', top.slice(0, 5).map((t) => t[0].toFixed(3)).join(' ')); it = top[Number(opt.nth ?? 0)][1]; }
-    const from = opt.at === 'before' ? g.systems.map((s, k) => [before(s), k]).sort((a, b) => b[0] - a[0])[0][1] : opt.at === undefined ? it.sun : opt.at === 'near' ? g.systems.map((s, k) => [Math.hypot(s.x - it.x, s.y - it.y, s.z - it.z), k]).filter(([, k]) => k !== it.sun).sort((a, b) => a[0] - b[0])[Number(opt.skip ?? 0)][1] : Number(opt.at);
+    // (Or from a star in or by the dark cloud, rolled out away from the galaxy's heart: the cloud then lies before the heart.)
+    let within = -1;
+    if (opt.at === 'through') { const near = all.filter((n) => n.kind === 'dark' && n.size > 85).map((n) => { const k = g.systems.map((s, q) => [Math.hypot(s.x - n.x, s.y - n.y, s.z - n.z) / n.size, q]).sort((a, b) => a[0] - b[0])[0]; return [...k, n]; }).sort((a, b) => a[0] - b[0]); console.log('stars by dark ones:', near.slice(0, 6).map((q) => q[0].toFixed(2)).join(' ')); [, within, it] = near[Number(opt.nth ?? 0)]; }
+    const from = within >= 0 ? within : opt.at === 'before' ? g.systems.map((s, k) => [before(s), k]).sort((a, b) => b[0] - a[0])[0][1] : opt.at === undefined ? it.sun : opt.at === 'near' ? g.systems.map((s, k) => [Math.hypot(s.x - it.x, s.y - it.y, s.z - it.z), k]).filter(([, k]) => k !== it.sun).sort((a, b) => a[0] - b[0])[Number(opt.skip ?? 0)][1] : Number(opt.at);
     stand(p, from, { zoom: Number(opt.zoom ?? 0.05) });
+    const to = within >= 0 ? heart : it;
     // (Rolled out from the star till the camera is `out` of the nebula's sizes from its middle.)
     if (opt.roll !== undefined) { g.visit.zoom = g.visit.shown = Number(opt.roll); }
-    if (opt.out !== undefined) { const v = g.visit; let [a, b] = [0.02, 1e6]; let c = null; globalThis.__nebulae = (_p, _w, _h, camera) => { c = { ...camera }; }; for (let n = 0; n < 22; n += 1) { const m = Math.sqrt(a * b); v.zoom = v.shown = m; lookAt(p, it, Number(opt.turn ?? 0), Number(opt.rise ?? 0)); p.draw(); if (Math.hypot(c.x - it.x, c.y - it.y, c.z - it.z) > Number(opt.out) * it.size) b = m; else a = m; } v.zoom = v.shown = a; }
+    if (opt.out !== undefined) { const v = g.visit; let [a, b] = [0.02, 1e6]; let c = null; globalThis.__nebulae = (_p, _w, _h, camera) => { c = { ...camera }; }; for (let n = 0; n < 22; n += 1) { const m = Math.sqrt(a * b); v.zoom = v.shown = m; lookAt(p, to, Number(opt.turn ?? 0), Number(opt.rise ?? 0)); p.draw(); if (Math.hypot(c.x - it.x, c.y - it.y, c.z - it.z) > Number(opt.out) * it.size) b = m; else a = m; } v.zoom = v.shown = a; }
     if (it.kind === 'planetary' || it.kind === 'remnant') g.sb.how[it.sun] = L.of('starfieldplus/powers.ts').DWARF;
-    lookAt(p, it, Number(opt.turn ?? 0), Number(opt.rise ?? 0));
-    if (opt.front === '1') all.filter((n) => n !== it && n.kind === 'birth').forEach((n) => others.push(stood(n, g.systems)));
+    lookAt(p, to, Number(opt.turn ?? 0), Number(opt.rise ?? 0));
+    if (opt.front === '1') all.filter((n) => n !== it && n.kind === 'birth').forEach((n) => others.push(stood(n, g.systems, { side: 56 })));
     const ages = (opt.ages ?? String(it.age)).split(',').map(Number);
     const list = ages.map((age) => stood(it, g.systems, { age, off: opt.off === undefined ? [] : opt.off.split(',').map(Number) }));
     if (opt.both === '1') list.push(stood(it, g.systems, { off: it.suns.map((_, n) => n) }));

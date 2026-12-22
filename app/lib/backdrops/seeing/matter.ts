@@ -19,7 +19,7 @@ export type Stuff = {
   dust: number;
   /** Gas stripped by hard light (or by a shock) and joining up again: how much it glows (1: a bright nebula's middle). None without something that strips it. */
   glow: number;
-  /** How hard that light is: 0 it barely strips (sulphur, at a cloud's skin), about 0.4 plain hydrogen, 1 it strips oxygen twice (close by the hottest suns, a dying sun's ember, a fast shock). */
+  /** How hard that light is: 0 it barely strips (sulphur, at a cloud's skin), about 0.4 plain hydrogen, 0.75 a star-birth cloud's heart (Orion: oxygen a little over hydrogen), 1 a dying sun's ember or a fast shock (oxygen several times over). */
   hard: number;
   /** Everything that weighs, seen or not, against an even spread (0: as thick as if spread flat; 1: twice that; -1: nothing at all). */
   weight: number;
