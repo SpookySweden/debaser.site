@@ -3961,10 +3961,13 @@ li[data-view] [data-queue-hover][data-queue-state='queued'] {
    (`data-foot-hide` on <html>) the dock and the player bar are unseen and take no press, in their own places, until the foot is
    risen (`data-foot-up`); then they show at once (no easing: design.md, Feel) over whatever is there. Unseen by opacity, not
    `visibility`, so Tab still reaches their keys, which brings them up. Meanwhile the reserves say 0 (use-edge-reserve.ts). */
-html[data-foot-hide]:not([data-foot-up]) :is([data-dock], [data-bars-foot], [data-foot-strip]) {
+html[data-foot-hide]:not([data-foot-up]) :is([data-dock], [data-foot-strip], [data-bars-foot] > .bars-slot:not([data-bar-floating])) {
   opacity: 0;
   pointer-events: none;
 }
+
+/* A bar plucked out to float mid-screen is a child of the foot but not on the edge: it stays (hidden per slot, since a
+   parent's opacity can't be undone by a child). */
 
 /* Risen, the bar stands over the windows that now reach the bottom edge (it stood under their feet before). */
 html[data-foot-hide][data-foot-up] :is([data-bars-foot], [data-foot-strip]) {
