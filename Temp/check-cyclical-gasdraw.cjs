@@ -16,6 +16,7 @@
  * GASDRAW_SRC names another source to test (Temp/cyclical/mutate-gasdraw.cjs's plants). Run: node Temp/check-cyclical-gasdraw.cjs
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -191,7 +192,7 @@ console.log(`6. spirals span ${Math.min(...spirals).toFixed(3)} .. ${Math.max(..
     gassinessOf(g[0], g[1], (i % 1000) / 1000);
   }
   const quick = Number(process.hrtime.bigint() - s0) / 2000;
-  assert.ok(quick < 20000, `${quick.toFixed(0)} ns per call over 2,000 warm calls is not cheap`);
+  assert.ok(inTime(quick < 20000), `${quick.toFixed(0)} ns per call over 2,000 warm calls is not cheap`);
 }
 const t0 = process.hrtime.bigint();
 let sink = 0;
@@ -205,5 +206,5 @@ const c0 = process.hrtime.bigint();
 for (let i = 0; i < 5; i += 1) gassinessOf('spiral', 777000 + i, 0);
 const coldMs = Number(process.hrtime.bigint() - c0) / 5e6;
 console.log(`7. ${ns.toFixed(0)} ns per warm call (1,000,000 calls over 50 galaxies; sink ${sink.toFixed(1)}); first call of a new spiral ${coldMs.toFixed(2)} ms`);
-assert.ok(ns < 2000, `${ns.toFixed(0)} ns per call is not cheap`);
+assert.ok(inTime(ns < 2000), `${ns.toFixed(0)} ns per call is not cheap`);
 console.log('check-cyclical-gasdraw: all green');

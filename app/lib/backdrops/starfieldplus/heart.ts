@@ -11,6 +11,7 @@
  */
 import { mix } from '../engine';
 import type { Camera } from './universe';
+import { overPage } from './on-page';
 
 /** The biggest its disc's radius gets, as a part of the screen's height: a close pass shows rim and rings, not a black screen. */
 export const HEART_MOST = 0.3;
@@ -100,7 +101,7 @@ export function drawHeart(pixels: Uint32Array, w: number, h: number, look: Heart
   const sparse = clamp01((r - 14) / 12);
   const step = sparse >= 1 ? 2 : 1;
   // Four shades and a little, so it is told from whatever else is drawn.
-  for (let k = 0; k <= SHADES; k += 1) glowShades[k] = mix(black, gold, 0.16 + 0.12 * Math.floor((k / SHADES) * 4) + 0.3 * beacon * (k / SHADES));
+  for (let k = 0; k <= SHADES; k += 1) glowShades[k] = overPage(black, gold, 0.16 + 0.12 * Math.floor((k / SHADES) * 4) + 0.3 * beacon * (k / SHADES));
   const y0 = Math.max(0, Math.floor(cy - glowTo));
   const y1 = Math.min(h - 1, Math.ceil(cy + glowTo));
   for (let y = step === 2 ? (y0 + 1) & ~1 : y0; y <= y1; y += step) {
@@ -162,7 +163,7 @@ export function drawHeart(pixels: Uint32Array, w: number, h: number, look: Heart
       const dots = Math.max(14, Math.min(900, Math.round(size * 4)));
       const turn = clock * SPEED * Math.pow(2 / out, 1.5) + k * 1.9;
       const base = mix(colour, white, 0.45 * (1 - k / RINGS.length));
-      for (let n = 0; n <= SHADES; n += 1) ringShades[n] = mix(black, base, n / SHADES);
+      for (let n = 0; n <= SHADES; n += 1) ringShades[n] = overPage(black, base, n / SHADES);
       // Round it a dot at a time, each turned a step on from the last.
       const [stepC, stepS] = [Math.cos((Math.PI * 2) / dots), Math.sin((Math.PI * 2) / dots)];
       let [nextC, nextS] = [Math.cos(turn), Math.sin(turn)];
@@ -204,7 +205,7 @@ export function drawHeart(pixels: Uint32Array, w: number, h: number, look: Heart
         continue;
       }
       const side = (x + 0.5 - cx) * tx + dy * ty;
-      put(x, y, mix(black, rimCol, 0.82 + 0.18 * Math.max(-1, Math.min(1, side / r))));
+      put(x, y, overPage(black, rimCol, 0.82 + 0.18 * Math.max(-1, Math.min(1, side / r))));
     }
   }
   ink?.add(black);

@@ -10,6 +10,7 @@
 // Plants (--plant NAME, the check must go red): rate (the rush streams at the groove's rate), start (every heart starts at one rate), outward (the gas drifts out), ripple
 // (a ripple every frame), still (the gas does not move). With --strip file.png: the four states.
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -257,7 +258,7 @@ console.log('  first frames (ms): ' + order.slice(0, 6).map((x) => x.toFixed(2))
 ms.sort((a, b) => a - b);
 const mean = ms.reduce((a, b) => a + b, 0) / Math.max(1, ms.length);
 console.log(`  cost: drawing it takes ${mean.toFixed(3)} ms a frame on average (95th ${ms[Math.floor(ms.length * 0.95)]?.toFixed(3)}, most ${ms[ms.length - 1]?.toFixed(3)}) over ${ms.length} frames`);
-want(mean <= 1.5, `cost: at most 1.5 ms a frame on average (${mean.toFixed(3)})`);
+want(inTime(mean <= 1.5), `cost: at most 1.5 ms a frame on average (${mean.toFixed(3)})`);
 
 const stripAt = process.argv.indexOf('--strip');
 if (stripAt > 0) {

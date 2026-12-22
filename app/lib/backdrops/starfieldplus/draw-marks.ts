@@ -5,6 +5,7 @@ import type { TwoLight } from './closeup';
 import type { Cloud } from './nebulae';
 import { beaconLight, worldTiers } from './beacons';
 import { DIM_COST } from '../cyclical/two-suns';
+import { overPage } from './on-page';
 
 /* ================================================================== drawing */
 
@@ -82,7 +83,7 @@ export function sunDisc(pixels: Uint32Array, w: number, h: number, cx: number, c
       const d = Math.sqrt(d2);
       if (d >= outer) continue;
       const k = (1 - (d - r) / (outer - r)) ** 2;
-      if (k > BAYER[(x & 3) + ((y & 3) << 2)] * 1.15) pixels[i] = mix(under === 0 ? black : under, colour, 0.18 + k * 0.5);
+      if (k > BAYER[(x & 3) + ((y & 3) << 2)] * 1.15) pixels[i] = overPage(under === 0 ? black : under, colour, 0.18 + k * 0.5);
     }
   }
 }
@@ -142,7 +143,7 @@ export function holeDisc(pixels: Uint32Array, w: number, h: number, cx: number, 
       if (Math.sin(a) < 0 !== far) continue;
       const x = Math.floor(cx + Math.cos(a) * rx);
       const y = Math.floor(cy + Math.sin(a) * ry);
-      if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = mix(black, colour, 0.45 + 0.55 * (0.5 + 0.5 * Math.cos(a)));
+      if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = overPage(black, colour, 0.45 + 0.55 * (0.5 + 0.5 * Math.cos(a)));
     }
   };
   ringDots(true);
