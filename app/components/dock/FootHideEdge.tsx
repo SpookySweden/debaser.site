@@ -20,14 +20,21 @@ export default function FootHideEdge() {
   const up = useSyncExternalStore(subscribeToFootHide, footUp, footUpOnServer);
   /** How far down the screen the pointer last was (-1: not seen yet): a pointer resting still sends nothing more. */
   const pointerY = useRef(-1);
+  /** The foot was last reached by the keyboard (Tab onto one of its keys), with no pointer move off it since. */
+  const byKeyboard = useRef(false);
 
   // Risen: watch for the pointer leaving the foot.
   useEffect(() => {
     if (!hides || !up) return;
     let timer = 0;
     const parts = () => [...document.querySelectorAll<HTMLElement>(FOOT_PARTS)];
-    /** A key of the foot has the keyboard, or a list opened from it is open. */
-    const inUse = () => parts().some((part) => part.querySelector(':focus-visible, [aria-expanded="true"]') !== null);
+    /**
+     * A list opened from the foot is open (a drop-down: `aria-haspopup`; a key that opens a WINDOW, like QUEUE, stays
+     * `aria-expanded` for as long as its window is open and must not hold the foot up), or the keyboard is on one of its keys.
+     * The keyboard counts only until the pointer next moves off the foot: a key pressed by mouse keeps the focus, and the
+     * next key pressed anywhere makes the browser call it keyboard focus (what kept a room's picture keys up for good).
+     */
+    const inUse = () => parts().some((part) => part.querySelector('[aria-haspopup][aria-expanded="true"]') !== null || (byKeyboard.current && part.querySelector(':focus-visible') !== null));
     /** How far down the screen the foot starts, with a little room above it so the pointer can cross the gap to the dock. */
     const top = () => {
       const tops = parts()
@@ -50,7 +57,10 @@ export default function FootHideEdge() {
       if (over || event.clientY >= top()) {
         window.clearTimeout(timer);
         timer = 0;
-      } else if (timer === 0) drop();
+      } else {
+        byKeyboard.current = false;
+        if (timer === 0) drop();
+      }
     };
     const gone = () => drop();
     const fullscreen = () => {
@@ -78,7 +88,10 @@ export default function FootHideEdge() {
     if (!hides) return;
     const focused = (event: FocusEvent) => {
       if (document.fullscreenElement !== null) return;
-      if (event.target instanceof Element && event.target.closest(FOOT_PARTS) !== null && event.target.matches(':focus-visible')) setFootUp(true);
+      if (event.target instanceof Element && event.target.closest(FOOT_PARTS) !== null && event.target.matches(':focus-visible')) {
+        byKeyboard.current = true;
+        setFootUp(true);
+      }
     };
     document.addEventListener('focusin', focused);
     return () => {
