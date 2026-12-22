@@ -6,7 +6,10 @@
  *
  *   node scripts/fleet.cjs <GROUP> -- "npm run typecheck" "npm run lint"            one job each, side by side
  *   node scripts/fleet.cjs <GROUP> --checks all [--shards 12]                       every check, spread over 12 computers
+ *   node scripts/fleet.cjs <GROUP> --checks changed [--shards 4]                    the ones your change can affect
  *   node scripts/fleet.cjs <GROUP> --checks check-a.cjs,check-b.cjs [--shards 4]    these checks
+ *   Both together in one call: --checks changed --shards 6 -- "npm run typecheck" "npm run lint" "npm run build"
+ *   Browser drives: --os windows -- "node Temp/run-mock-drive.cjs scripts/drive-x.cjs"  (Chrome is there; no graphics card)
  *   options: --os windows | linux (linux)   --minutes 25   --also Temp/x.cjs,app/new.ts   --keep Temp/shots
  *
  * What goes: HEAD plus the changes to files git already tracks. A new file goes only when --also names it, because THE REPO
@@ -36,10 +39,23 @@ const minutes = Math.min(120, Number(opt('--minutes', 25)) || 25);
 const keep = opt('--keep', '');
 const also = String(opt('--also', '')).split(',').map((s) => s.trim()).filter(Boolean);
 
+/** Checks that were asked for but stay at home (scripts/fleet-home.json says why): named at the end, never counted as passed. */
+let atHome = [];
+
 /** The checks, spread so that each computer gets about the same seconds (times from earlier runs where we have them). */
 function shards(want, count) {
   const all = [...new Set(git(['ls-files', 'Temp', 'scripts']).split('\n').map((p) => p.split('/')).filter((p) => p.length === 2 && /^check-.*\.cjs$/.test(p[1])).map((p) => p[1]))];
-  const names = want === 'all' ? all : want.split(',').map((s) => s.trim()).filter(Boolean);
+  let asked = all;
+  if (want === 'changed') {
+    // The runner's own pick, asked here (it reads git and runs nothing), so that it can be spread out.
+    const said = spawnSync(process.execPath, ['scripts/run-checks.cjs', '--changed', '--jobs', '3', '--plan'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
+    const from = said.indexOf('alone, after the rest:');
+    asked = from === -1 ? [] : [...new Set(said.slice(from).match(/check-[\w-]+\.cjs/g) || [])];
+    console.log(`fleet: ${(said.match(/^.*checks can be affected\./m) || ['the runner named no checks'])[0]}`);
+  } else if (want !== 'all') asked = want.split(',').map((s) => s.trim()).filter(Boolean);
+  const home = JSON.parse(readFileSync(join(__dirname, 'fleet-home.json'), 'utf8'));
+  atHome = asked.filter((name) => home[name]);
+  const names = asked.filter((name) => !home[name]);
   let times = {};
   try { times = JSON.parse(readFileSync(join(__dirname, 'fleet-times.json'), 'utf8')); } catch { /* none yet: all weigh the same */ }
   const bins = Array.from({ length: Math.min(count, names.length) }, () => ({ s: 0, names: [] }));
@@ -54,6 +70,8 @@ function shards(want, count) {
 const jobs = commands.map((command) => ({ name: command.slice(0, 90), command }));
 const wantChecks = opt('--checks', null);
 if (wantChecks) jobs.push(...shards(wantChecks, Math.max(1, Math.min(18, Number(opt('--shards', wantChecks === 'all' ? 12 : 4))))));
+const sayHome = () => { if (atHome.length) console.log(`fleet: NOT JUDGED HERE, run at home through heavy-step (${atHome.length}): ${atHome.join(',')}`); };
+if (jobs.length === 0 && wantChecks) { sayHome(); console.log('fleet: no check to send'); process.exit(0); }
 if (jobs.length === 0) refuse('no command after -- and no --checks');
 if (jobs.length > 60) refuse(`${jobs.length} jobs in one call: 60 at most`);
 const plan = jobs.map((job, i) => ({ id: `job-${i}`, os, minutes, keep, ...job }));
@@ -83,7 +101,7 @@ try {
 const pushed = spawnSync('git', ['push', '-q', 'origin', `${sha}:refs/heads/${branch}`], { encoding: 'utf8' });
 if (pushed.status !== 0) refuse(`the push was refused: ${pushed.stderr.trim().slice(0, 400)}`);
 
-const api = (path) => { const r = spawnSync('gh', ['api', `repos/${REPO}/${path}`], { encoding: 'utf8', maxBuffer: 1 << 28 }); return r.status === 0 ? r.stdout : null; };
+const api = (path, more = []) => { const r = spawnSync('gh', ['api', ...more, `repos/${REPO}/${path}`], { encoding: 'utf8', maxBuffer: 1 << 28 }); return r.status === 0 ? r.stdout : null; };
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const began = Date.now();
 console.log(`fleet: ${plan.length} job(s) on ${os} for ${group} (${git(['rev-parse', '--short', 'HEAD'])} + changes)`);
@@ -113,7 +131,7 @@ const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.
 const real = list.filter((job) => job.name !== 'plan');
 let bad = plan.length - real.length;
 for (const job of real) {
-  const text = (api(`actions/jobs/${job.id}/logs`) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '');
+  const text = (api(`actions/jobs/${job.id}/logs`, ['--allow-escape-sequences']) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '');
   const file = join(out, `${job.name.replace(/[^\w-]+/g, '-').slice(0, 60)}.log`);
   writeFileSync(file, text);
   const ok = job.conclusion === 'success';
@@ -127,5 +145,6 @@ for (const job of real) {
   }
 }
 if (existsSync(out)) writeFileSync(join(out, 'run.json'), JSON.stringify({ url: run.html_url, sha, jobs: real.map((job) => ({ name: job.name, conclusion: job.conclusion, seconds: secs(job) })) }, null, 1));
+sayHome();
 console.log(`fleet: ${real.length - bad >= 0 ? plan.length - bad : 0} of ${plan.length} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
 process.exit(bad === 0 ? 0 : 1);
