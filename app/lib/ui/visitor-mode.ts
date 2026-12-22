@@ -24,19 +24,12 @@ export function parseMode(raw: unknown): SiteMode | null {
 }
 
 /**
- * Whether a storage key shows this browser has been here: the site's own names, and the sign-in's (`sb-`). A key ending
- * `.drive` is a test's switch, never a person's.
- */
-export function isSiteKey(key: string): boolean {
-  return (key.startsWith('debaser.') || key.startsWith('sb-')) && !key.endsWith('.drive');
-}
-
-/**
- * The signed-out answer on a first arrival, from the keys the browser holds before the site has written any of its own. A
- * returning regular who never signed in has the tour's mark or a setting, so keeps the full desktop.
+ * The signed-out answer on a first arrival, from the keys the browser's storage holds before the site has written any. A
+ * newcomer is an empty one: anything at all means somebody has been here (the site's names begin `debaser.`, `debaser-`,
+ * `sb-` and more, and a doubt goes to OPERATOR). A key ending `.drive` is a test's switch, never a person's.
  */
 export function startFor(keys: readonly string[]): SiteMode {
-  return keys.some(isSiteKey) ? 'operator' : 'visitor';
+  return keys.some((key) => !key.endsWith('.drive')) ? 'operator' : 'visitor';
 }
 
 /** A date that can't be read is an old account: nobody is moved on a guess. */

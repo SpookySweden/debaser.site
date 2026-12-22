@@ -46,7 +46,8 @@ const mode = ({ storage = true, chosen = null, createdAt = null, keys = [] } = {
   assert.equal(mode({ keys: ['debaser.tour.v2'] }), 'operator', 'the tour mark: this browser has been here');
   assert.equal(mode({ keys: ['debaser.site.theme.v3'] }), 'operator', 'a setting of the site: this browser has been here');
   assert.equal(mode({ keys: ['sb-api-auth-token'] }), 'operator', 'a stored sign-in: not a newcomer');
-  assert.equal(mode({ keys: ['somebody-elses.key'] }), 'visitor', "another program's key is not the site's");
+  assert.equal(mode({ keys: ['debaser-companion'] }), 'operator', 'the names with a dash are the site\'s too');
+  assert.equal(mode({ keys: ['tag-station-text-size'] }), 'operator', 'and the ones with neither');
   assert.equal(mode({ keys: ['debaser.tour.drive', 'debaser.gate.drive'] }), 'visitor', "a test's switches are not a visit");
   assert.equal(mode({ storage: false }), 'operator', 'storage refused: what a regular sees');
 
