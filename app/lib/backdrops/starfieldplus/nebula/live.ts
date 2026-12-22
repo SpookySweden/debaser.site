@@ -401,6 +401,8 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   if (a.word !== wordOf(v, now) || v.out > OUT.rough) return [60, 0];
   // (From within: a part you have turned to that was only roughly looked at.)
   if (a.round && a.tiles.some((t) => t.w < a.dots * 0.6 && facing(t, now))) return [40, 0];
+  // (You have come to rest, and it is still the rough one made as you flew: a good one now.)
+  if (v.swapped >= 1 && v.drift < 2 && a.dots < dotsFor(v, round, now, false) * 0.6) return [45, 0];
   // (Between one tick and the next, so the two of a pair are always seen from one place and are looked up as one.)
   if (p.b !== null || v.swapped < 1) return [0, 0];
   if (v.out > (a.round ? OUT.round : OUT.fine)) return [30, 0];
