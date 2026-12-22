@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { SEEING } from '../seeing/layers';
 import { ease } from './cycle';
-import { CLAY, curve, hasLayers, layerOf, NOTCHES, SIGNS, type Layer, type LayerView } from './darkweb';
+import { CLAY, curve, hasLayers, layerOf, NOTCHES, PAIR, SIGNS, type LayerView } from './darkweb';
 import { GH, GW, H, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
@@ -77,8 +77,7 @@ export function drawClay(pixels: Uint32Array, w: number, h: number, view: LayerV
     // (Only a universe's very first picture, a page opened in the dark ages, makes its shape at once: later, a jump into them must not stop the picture.)
     const layer = layerOf(cycle, rails, aim < WAITS.under || (!fresh && !hasLayers(cycle)));
     // (After a jump the layer may still be one with no shape for it, or with that of quite another moment: then none, until its own is made.)
-    const near = (of: Layer): boolean => Math.abs(of.notch - rails.f * NOTCHES) < WAITS.near;
-    const has = layer !== null && layer.now.top > 0 && near(layer.now) && (layer.was === null || near(layer.was));
+    const has = layer !== null && layer.now.top > 0 && Math.abs(layer.now.notch - rails.f * NOTCHES) < WAITS.near && (layer.was === null || layer.now.notch - layer.was.notch <= PAIR);
     Object.assign(risen, { tick: view.tick, layer: has ? layer : null, now: has ? Math.min(1, risen.now + WAITS.rises) : 0 });
   }
   const { layer } = risen;

@@ -254,6 +254,8 @@ function* makeLayer({ next: out, alone, dots, re, im }: Kept, notch: number): Ge
 export const hasLayers = (cycle: Cycle): boolean => KEPT.get(cycle)?.first === false;
 /** The most notches ahead a layer is made for. */
 const LEADS = 16;
+/** The farthest apart two layers one after the other can be (the clock may be 8 past one before it is no longer of this moment): further, they are of two moments. */
+export const PAIR = LEADS + 8;
 /**
  * The layer at this moment, and how far it has gone over from the one before (`over`, 0 to 1): the one made for the notch behind
  * and the one for the notch ahead, by how far between them the clock is, while the next is made a slice a picture. Only the
@@ -268,7 +270,7 @@ export function layerOf(cycle: Cycle & HolePlaces, rails: RailState, soon = fals
   const g = Math.min(rails.f, STILL_FROM) * NOTCHES;
   const behind = Math.floor(g);
   // (Nor are two far apart this moment's, though it lies between them: what is left of very fast time, after a jump back.)
-  const lost = (): boolean => kept.now.notch < 0 || behind < (kept.was ?? kept.now).notch - 1 || behind > kept.now.notch + 8 || (kept.was !== null && kept.now.notch - kept.was.notch > LEADS + 8);
+  const lost = (): boolean => kept.now.notch < 0 || behind < (kept.was ?? kept.now).notch - 1 || behind > kept.now.notch + 8 || (kept.was !== null && kept.now.notch - kept.was.notch > PAIR);
   // (One moment drawn twice is the same picture twice; but paused or not, what has no layer of its own yet gets one.)
   if (kept.at !== rails.f || kept.first || lost()) {
     kept.at = rails.f;
