@@ -39,9 +39,64 @@ export type Inks = { eye: Eye; ground: number; expose: number };
 
 /** How many tones an ink has; light under `LEAST` is not drawn: the sky between stays black. */
 const TONES = 10;
-const LEAST = 0.035;
+export const LEAST = 0.035;
+
+/**
+ * THE MOST A CLOUD MAY DO TO A CELL, by how far you are from its middle (its own sizes): standing in it, `light` of a full ink and `hides` of what
+ * is behind it, a faint veil; more the farther you draw off, and all of it from `to`, where it is a thing before you and not the air about you.
+ */
+export const VEILED = { light: 0.3, hides: 0.5, from: 0.98, to: 2.6 };
+const drawnOff = (off: number): number => {
+  const t = Math.max(0, Math.min(1, (off - VEILED.from) / (VEILED.to - VEILED.from)));
+  return t * t * (3 - 2 * t);
+};
+export const lightAt = (off: number): number => VEILED.light + (1 - VEILED.light) * drawnOff(off);
+export const hidesAt = (off: number): number => VEILED.hides + (1 - VEILED.hides) * drawnOff(off);
 
 const [told, seen] = [newTold(), newSeen()];
+/** What one line of sight comes to: its colour (as light, unmeasured), how bright (0 to 1), and how much of what is behind it is hidden. */
+export type Sight = { r: number; g: number; b: number; most: number; hides: number };
+export const newSight = (): Sight => ({ r: 0, g: 0, b: 0, most: 0, hides: 0 });
+/** Looks along the unit way (dx, dy, dz) through all of `clouds`, the farthest first. */
+export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: number, aside: number, inks: Inks, long: number, out: Sight): Sight {
+  let [red, green, blue, pass, light, held] = [0, 0, 0, 1, 0, 0];
+  for (let k = 0; k < clouds.length; k += 1) {
+    const c = clouds[k];
+    look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told, long);
+    if (told.n === 0) continue;
+    let [r, g, b, pr, pg, pb] = [0, 0, 0, 1, 1, 1];
+    // (Its slabs from the farthest to the nearest, each as the layer sees it.)
+    for (let q = told.n - 1; q >= 0; q -= 1) {
+      see(told.slab[q], inks.eye, seen);
+      r = r * seen.passR + seen.r;
+      g = g * seen.passG + seen.g;
+      b = b * seen.passB + seen.b;
+      pr *= seen.passR;
+      pg *= seen.passG;
+      pb *= seen.passB;
+    }
+    const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
+    const most = hidesAt(off);
+    const through = 1 - most * (1 - pg);
+    red = red * (1 - most * (1 - pr)) + r;
+    green = green * through + g;
+    blue = blue * (1 - most * (1 - pb)) + b;
+    pass *= through;
+    // (Several on one line: each has its say by how much of the light is its own.)
+    const own = Math.max(r, g, b);
+    light = light * through + own;
+    held = held * through + own * lightAt(off);
+  }
+  out.r = red;
+  out.g = green;
+  out.b = blue;
+  // (A gentle shoulder on how bright it is, and none on its colour: as `layers.ts` `tone` has it.)
+  const much = Math.max(red, green, blue) * inks.expose;
+  out.most = light <= 0 ? 0 : (much <= 0.6 ? much : 0.6 + 0.4 * (1 - Math.exp(-(much - 0.6) / 0.6))) * (held / light);
+  out.hides = 1 - pass;
+  return out;
+}
+const sighted = newSight();
 /** One cloud in a look: its block, which of its suns burn, and where it is looked at from, in its own places. */
 export type Seen = { readonly v: Volume; readonly on: readonly boolean[]; readonly x: number; readonly y: number; readonly z: number };
 /** One tile painted, of one cloud or of several, the farthest first. A `yield` every few rows. */
@@ -49,7 +104,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
   const { w, h } = f;
   const under = new Int32Array(w * h);
   const over = new Int32Array(w * h);
-  const { eye, ground, expose } = inks;
+  const { ground } = inks;
   for (let j = 0, at = 0; j < h; j += 1) {
     const b = f.low + ((j + 0.5) / h) * f.high;
     for (let i = 0; i < w; i += 1, at += 1) {
@@ -59,29 +114,11 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
       const dy = (f.ny + f.ry * a + f.uy * b) * unit;
       const dz = (f.nz + f.rz * a + f.uz * b) * unit;
       const aside = (52.9829189 * ((0.06711056 * i + 0.00583715 * j) % 1)) % 1;
-      let red = 0;
-      let green = 0;
-      let blue = 0;
-      let pass = 1;
-      for (let k = 0; k < clouds.length; k += 1) {
-        const c = clouds[k];
-        look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told, long);
-        // (Its slabs from the farthest to the nearest, each as the layer sees it.)
-        for (let q = told.n - 1; q >= 0; q -= 1) {
-          see(told.slab[q], eye, seen);
-          red = red * seen.passR + seen.r;
-          green = green * seen.passG + seen.g;
-          blue = blue * seen.passB + seen.b;
-          pass *= seen.passG;
-        }
-      }
+      const { r: red, g: green, b: blue, most, hides: hidden } = sight(clouds, dx, dy, dz, aside, inks, long, sighted);
       const whole = Math.max(red, green, blue);
-      // (A gentle shoulder on how bright it is, and none on its colour: as `layers.ts` `tone` has it.)
-      const much = whole * expose;
-      const most = much <= 0.6 ? much : 0.6 + 0.4 * (1 - Math.exp(-(much - 0.6) / 0.6));
-      const hides = Math.round((1 - pass) * 255);
+      const hides = Math.round(hidden * 255);
       if (most < LEAST) {
-        if (pass <= 0.97) over[at] = hides << 24;
+        if (hidden >= 0.03) over[at] = hides << 24;
         continue;
       }
       const tone = Math.min(TONES, most * TONES);
@@ -183,6 +220,39 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
     a.under[o] = b.under[o];
     a.over[o] = b.over[o];
   }
+}
+
+/** How much of what is behind it a picture looked at from (ex, ey, ez) hides (0 to 1) at the place (sx, sy) of the screen: one cell's worth, for a sun there. */
+export function hiddenAt(w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, sx: number, sy: number): number {
+  const [a, b] = [sx - w / 2, h / 2 - sy];
+  const x = c.fx * c.focal + c.rx * a + c.ux * b;
+  const y = c.fy * c.focal + c.ry * a + c.uy * b;
+  const z = c.fz * c.focal + c.rz * a + c.uz * b;
+  let t = tiles[0];
+  let share = 1;
+  let [p, q] = [0, 0];
+  if (t.plane === 0) {
+    // (Of the 54 round you, the one it is in: which face, then which of its nine: the order `within` makes them in.)
+    const [ax, ay, az] = [Math.abs(x), Math.abs(y), Math.abs(z)];
+    const face = az >= ax && az >= ay ? (z > 0 ? 0 : 1) : ax >= ay ? (x > 0 ? 2 : 3) : y > 0 ? 4 : 5;
+    t = tiles[face * 9];
+    const ahead = x * t.nx + y * t.ny + z * t.nz;
+    const third = (v: number): number => Math.max(0, Math.min(2, Math.floor(((v / ahead + 1) * 3) / 2)));
+    t = tiles[face * 9 + third(x * t.ux + y * t.uy + z * t.uz) * 3 + third(x * t.rx + y * t.ry + z * t.rz)];
+  } else {
+    const [dx, dy, dz] = [c.x - ex, c.y - ey, c.z - ez];
+    share = (t.plane - (dx * t.nx + dy * t.ny + dz * t.nz)) / t.plane;
+    if (share <= 0.02) return 0;
+    p = (dx * t.rx + dy * t.ry + dz * t.rz) / t.plane;
+    q = (dx * t.ux + dy * t.uy + dz * t.uz) / t.plane;
+  }
+  const ahead = x * t.nx + y * t.ny + z * t.nz;
+  if (ahead <= 0) return 0;
+  const i = Math.floor(((((x * t.rx + y * t.ry + z * t.rz) / ahead) * share + p - t.left) / t.wide) * t.w);
+  const j = Math.floor(((((x * t.ux + y * t.uy + z * t.uz) / ahead) * share + q - t.low) / t.high) * t.h);
+  // (On a tile of those round you a hair past its edge is its edge.)
+  if (t.plane > 0 && (i < 0 || j < 0 || i >= t.w || j >= t.h)) return 0;
+  return (t.over[Math.max(0, Math.min(t.h - 1, j)) * t.w + Math.max(0, Math.min(t.w - 1, i))] >>> 24) / 255;
 }
 
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is. */

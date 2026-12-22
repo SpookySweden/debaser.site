@@ -10,6 +10,7 @@ import { ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, WHOLE_FROM, armReach, farCell, farFad
 import { BEACONS, GLARE_CELLS, fallOf, glareFor, lightOfSun, ownCrossFor, ownCrossWeight, sunTiers } from './beacons';
 import { kelvinOf } from '../cyclical/variety';
 import { veilAt } from './nebulae';
+import { throughNebulae } from './nebula/live';
 import { bloomInk, looking } from '../seeing/looking';
 import { MOST_SYSTEMS, NEAR_PLANE, placeOnOrbit, project } from './universe';
 import { RATIOS, SUN_ROLLS, gearOf } from './stretch';
@@ -84,7 +85,7 @@ export function drawSystems(f: DrawGas) {
     state, values, pixels, palette, w, h, realCamera, gcam, gearG, black, sunColour, planetColour, planetInk, white, size, readable, orbitsShown, glow,
     twinkle, focal, rush, far, staged, wave, reach, least, gas, farSys, still, farGround, starless, clumpInk, streak, trail, count, most,
     moons, visiting, followedPlanet, terrainNow, airy, bracket, stageDt, stageWatching, halfDiagonal, gearRoom, gearFrameMoons, sb, quiet,
-    blooming,
+    blooming, clouded,
   } = f;
   let { camera, drawn, systemsInView, bodiesInView, followedAway, bracketX, bracketY } = f;
   const s = scratch;
@@ -144,7 +145,10 @@ export function drawSystems(f: DrawGas) {
     const bloomGear = sunIn(state) === 1 ? 1 : gearOfSystem(state, k, sunIn(state));
     const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6) * bloomGear, gearG);
     // FOUR WAYS OF SEEING: the dust in front of a sun hides it, in the layers dust stops.
-    const veil = k === visiting || looking() === null ? 1 : veilAt(where.sx, where.sy, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z));
+    // (NEBULAE: with its clouds in place of the old ones, by theirs, in every layer.)
+    const hidden = k !== visiting && depth > NEAR_PLANE && (clouded || looking() !== null);
+    const off3 = hidden ? Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z) : 0;
+    const veil = !hidden ? 1 : clouded ? throughNebulae(state, w, h, where.sx, where.sy, off3) : veilAt(where.sx, where.sy, off3);
     // (NIGHT SKY: another sun's glow draws off with everything far, till it is a star with a small halo; the sun you are at keeps most of its own.)
     // (Your own is kept close about it, a small share of how far off it is, so the sky past it is black.)
     // (Which is your own goes by nearness, never by which is followed: a click on another star changes no glow.)

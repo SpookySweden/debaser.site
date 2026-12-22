@@ -10,6 +10,10 @@
  * - `hard`: which gas shows: oxygen near a very hot sun (round a dying one it outshines hydrogen, in a star-birth cloud hardly ever) or at the front of a blast, hydrogen further off, sulphur at the skin;
  * - `dust`: what is still cold; `lit` and `by`: the starlight that reaches it through the dust before it, and from how hot a sun;
  * - `hot`: inside a young blast.
+ *
+ * NEAR GAS IS THIN (`NEAR`; Luke's rule: what would a person truly see from that spot): a cloud's light and its dust add up along the line of
+ * sight, and what lies close before your eye counts for little. So from outside all of it counts, and in it you see its far walls, faintly,
+ * through next to nothing. One law of how far off each bit of gas is: no switch as you fly in.
  */
 import { kelvinOf } from '../../cyclical/variety';
 import { nothing, strips, type Stuff } from '../../seeing/matter';
@@ -32,6 +36,8 @@ export const LOOK = {
   /** Starlight on a place half a block from a sun of full power (`matter.ts`: 1 is an ordinary place in a disc). */
   light: 600,
 };
+/** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
+export const NEAR = 1;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
 const GRAIN = 0.17;
 /** A slab is closed when this much dust is in it (magnitudes), so what is behind it is dimmed by it. */
@@ -185,7 +191,6 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const strides = (CUBE * 2) / n / short;
   const blast = kind === 'remnant';
   const ember = kind === 'planetary';
-  const inside = c < 0;
   let before = -1;
   let deep = 0;
   // The slab being filled: sums, made into shares as it is closed.
@@ -203,9 +208,11 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     s.hot = sHot;
     [sDust, sGlow, sHard, sLit, sBy, sHot] = [0, 0, 0, 0, 0, 0];
   };
+  /** How much the gas at this step counts for, by how far off it is (`NEAR`). */
+  let counts = 1;
   const glows = (much: number, hard: number): void => {
-    sGlow += much;
-    sHard += much * hard;
+    sGlow += much * counts;
+    sHard += much * counts * hard;
   };
   for (let s = from + aside * ds; s < to; s += ds) {
     const x = ox + dx * s;
@@ -223,6 +230,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
       continue;
     }
+    counts = (s * s) / (s * s + NEAR * NEAR);
     let f = frontHere;
     let fine = 0;
     if (blast || ember) fine = grainAt(kind, x, y, z, 4);
@@ -250,8 +258,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     }
     f += GRAIN * fine;
     const cold = coldOf(f, age);
-    // (The air right round you is clear: what you see is what stands off.)
-    const thick = Math.max(0, g * (1 + 1.9 * fine)) * (inside ? smooth(0.03, 0.16, s) : 1);
+    const thick = Math.max(0, g * (1 + 1.9 * fine));
     if (cold < 1) {
       const near = light2(suns, sunSide, x, y, z);
       const hard = second;
@@ -279,7 +286,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
     }
     before = f;
-    const stops = (thick * cold * (ember ? 0.05 : dust) * ds) / 0.921;
+    const stops = (thick * cold * (ember ? 0.05 : dust) * ds * counts) / 0.921;
     if (stops > 0) {
       const shine = light2(lit, side, x, y, z);
       sDust += stops;

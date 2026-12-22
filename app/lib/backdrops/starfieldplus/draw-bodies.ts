@@ -28,7 +28,7 @@ import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
 import { PLANET_SPIN, type StarState, worldClock } from './state';
 import { terrainAway } from './step-ground';
-import { overPage } from './page';
+import { laidOn, overPage } from './page';
 
 /** The rule's grid for a planet drawn close without a climate of its own (one at a time: filled when it is drawn). */
 const ruled: { grid: Climate | undefined } = { grid: undefined };
@@ -248,7 +248,11 @@ export function drawBodies(f: AddBodies) {
         const burning: { heat: number; radius: number } = s.which[n] < 0 ? (companionsOf(state.systems[(-s.which[n] - 1) >> 2]) ?? [])[(-s.which[n] - 1) & 3] : state.systems[s.which[n]];
         if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], burning.heat * cool, burning.radius, s.which[n] >= 0 && sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
         else if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
-        else if (r < 0.9) dot(pixels, w, h, s.sx[n] - 0.5, s.sy[n] - 0.5, 1, s.colour[n]);
+        else if (r < 0.9) {
+          // (Smaller than a cell it hides nothing: it adds its light to what shines behind it.)
+          const [x, y] = [Math.round(s.sx[n] - 0.5), Math.round(s.sy[n] - 0.5)];
+          dot(pixels, w, h, x, y, 1, x >= 0 && x < w && y >= 0 && y < h ? laidOn(pixels[y * w + x], s.colour[n]) : s.colour[n]);
+        }
         else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
       };
       const part = entry === null ? 1 : rippleOf(entry, state.clock);

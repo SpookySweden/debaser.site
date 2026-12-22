@@ -6,6 +6,9 @@
  * comes up over `RISE` seconds. Finer ones then take its place, a few cells at a time (`SWAP`), and so does one looked at from where you are
  * now as you move. Till it comes the last one stays, turned and stretched to where the cloud is.
  *
+ * AS YOU FLY IN it thins (`kept.ts` `VEILED`, by where you are and nothing else). A picture made farther off is too bright here: till one from here comes,
+ * fewer of its dots are shown, by as much, so nothing jumps.
+ *
  * THOSE YOU ARE IN AND AMONG are looked at together, all round you, as one sky: so it costs one look up a cell however many they are.
  *
  * HOW IT CHANGES WHILE YOU WATCH. The cycle is cut into `TICKS`, each about as far as a cloud's front is thick, so two pictures next to each
@@ -21,7 +24,7 @@
 import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
 import { createHelper, nebulaThread, type Block, type Helper } from './helper';
-import { BALL, lay, outside, putSheet, TILE_REACH, turnInto, within, type From, type Frame, type Tile } from './kept';
+import { BALL, hiddenAt, lay, lightAt, outside, putSheet, TILE_REACH, turnInto, within, type From, type Frame, type Tile } from './kept';
 import type { Making } from './makers';
 
 /** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. */
@@ -76,7 +79,7 @@ const ROWS = { moved: 0.5, more: 1.4 };
 const FORGET = 20;
 
 /** A picture kept: from where, at what tick, how fine, and (`word`) of which clouds with which suns in which inks. */
-type Shot = { tiles: Tile[]; /** The frames it is in (the same as another's: the two are looked up as one). */ frames: readonly Frame[]; x: number; y: number; z: number; tick: number; fine: number; dots: number; word: string; names: readonly string[]; round: boolean };
+type Shot = { tiles: Tile[]; /** The frames it is in (the same as another's: the two are looked up as one). */ frames: readonly Frame[]; x: number; y: number; z: number; tick: number; fine: number; dots: number; word: string; names: readonly string[]; round: boolean; /** The nearest cloud in it, and how far off its middle was (its own sizes). */ near: string; off: number };
 /** What is shown: a picture, the next tick's, and how far from the one to the other. */
 type Pair = { a: Shot; b: Shot | null; part: number; /** How far `a`'s own dots have been turned into `b`'s (the two in the same frames: then only `a` is looked up). */ turned: number };
 type Cloud = {
@@ -229,6 +232,12 @@ function goOn(v: View, now: Now, dt: number, up: boolean): void {
   v.risen = Math.max(0, Math.min(1, v.risen + ((up ? 1 : -1) * dt) / RISE));
 }
 
+/** How many of a picture's dots are shown: fewer where its cloud, nearer now, gives less light than it gave when it was looked at. */
+function thinned(shot: Shot, clouds: ReadonlyMap<string, Cloud>): number {
+  const c = clouds.get(shot.near);
+  return c === undefined ? 1 : Math.min(1, lightAt(c.off) / lightAt(shot.off));
+}
+
 /** Whether a view shows a cloud wholly: it is in its picture, and in the older one still going out. */
 const holds = (v: View, name: string): boolean => v.shown !== null && v.risen >= 1 && v.shown.a.names.includes(name) && (v.old === null || v.old.a.names.includes(name));
 
@@ -325,8 +334,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const from = v === round ? { ...camera, x: 0, y: 0, z: 0 } : v.members[0].e;
     const most = 256 * v.risen;
     const between = v.old === null ? most : most * v.swapped;
-    cells += layPair(sheet, w, h, from, v.shown, 0, between, first, every);
-    if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, most, first, every);
+    cells += layPair(sheet, w, h, from, v.shown, 0, between * thinned(v.shown.a, clouds), first, every);
+    if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, between + (most - between) * thinned(v.old.a, clouds), first, every);
   }
   if (flies) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
   if (drawn > 0) putSheet(pixels, sheet);
@@ -334,6 +343,29 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   Object.assign(NEBULAE_SEEN, { clouds: clouds.size, drawn, cells, bytes, within: round.members.length, waited: [...clouds.values()].filter((c) => c.ahead && c.view.here && c.cells > SPECK && c.view.shown === null && !(round.shown?.a.names.includes(c.stood.name) ?? false)).length });
   tell([...clouds.values()], tick);
   return true;
+}
+
+/**
+ * How much of a sun's light comes through the clouds drawn last (1: all of it), `off` away in the galaxy's units and seen at (sx, sy): what the
+ * dust before it hides. Gas about as far off as the sun is half in front of it.
+ */
+export function throughNebulae(sky: object, w: number, h: number, sx: number, sy: number, off: number): number {
+  if (held === null || held.sky !== sky) return 1;
+  const { clouds, round, was } = held;
+  let left = 1;
+  const by = (v: View, from: From): void => {
+    // (Of several round you, by the nearest.)
+    const stood = v.shown === null || v.risen <= 0 ? undefined : clouds.get(v.shown.a.near)?.stood;
+    if (v.shown === null || stood === undefined) return;
+    const dist = Math.hypot(stood.x - was.x, stood.y - was.y, stood.z - was.z);
+    const front = Math.max(0, Math.min(1, (off - Math.max(0, dist - stood.size * 0.6)) / (1.2 * stood.size)));
+    if (front <= 0) return;
+    const hides = ({ a }: Pair): number => (a.tiles.length === 0 ? 0 : hiddenAt(w, h, from, a.tiles, a.x, a.y, a.z, sx, sy) * thinned(a, clouds));
+    left *= 1 - front * v.risen * (v.old === null ? hides(v.shown) : hides(v.shown) * v.swapped + hides(v.old) * (1 - v.swapped));
+  };
+  for (const c of clouds.values()) if (c.ahead) by(c.view, c.e);
+  by(round, { ...was, x: 0, y: 0, z: 0 });
+  return left;
 }
 
 /** The drive's window (as STARFIELDPLUS's `__debaserDriveSeen`): what the last picture did, and where the largest cloud lies (radians to the right, and up). Nothing without the drive. */
@@ -453,7 +485,8 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   }
   const dots = like?.dots ?? dotsFor(v, all, now, rough);
   const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, now) ? dots : Math.max(6, Math.round(dots * 0.25)))) : [outside(x, y, z, dots)]);
-  const shot: Shot = { tiles: [], frames, x, y, z, tick, fine: fineOf(v), dots, word: wordOf(v, now), names: v.members.map((m) => m.stood.name), round };
+  const nearest = v.members[v.members.length - 1];
+  const shot: Shot = { tiles: [], frames, x, y, z, tick, fine: fineOf(v), dots, word: wordOf(v, now), names: v.members.map((m) => m.stood.name), round, near: nearest.stood.name, off: like?.off ?? nearest.off };
   const parts = v.members.map((m) => {
     const side = Math.min(Math.max(m.side, SIDES[0].side), sideFor(m.cells));
     m.side = Math.max(m.side, side);

@@ -311,7 +311,7 @@ export function drawGas(f: OpenSystems) {
   const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;
   if (blooming) bloomStart(w, h);
   BLOOM_DOTS.length = 0;
-  return { groundNear, groundMs, blooming };
+  return { groundNear, groundMs, blooming, clouded: made };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
 export type DrawGas = OpenSystems & ReturnType<typeof drawGas>;
