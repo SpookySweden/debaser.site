@@ -1,7 +1,7 @@
 /*
  * NEBULAE, what a visitor sees: from outside a cloud, flying into it (stills at so many of its sizes from its middle), inside it, and its galaxy from above; and
  * the flight as a film. The site's own code from the wheel in to the last dot, the helper's answers `lag` seconds late as on a real machine; no browser.
- *   node Temp/NEBULAE/look.cjs <out folder> [tree=<folder with app/lib>] [name=new] [size=480x270] [which=0] [nth=0] [minute=24] [cycle=60] [lag=0.25] [film=1] [list=1] [big=4]
+ *   node Temp/NEBULAE/look.cjs <out folder> [tree=<folder with app/lib>] [name=new] [size=480x270] [which=0] [nth=0 | seed=<a cloud's own number, from scout.cjs>] [from=<a sun>] [minute=24] [cycle=60] [lag=0.25] [film=1] [list=1] [big=4]
  */
 const fs = require('node:fs'), path = require('node:path');
 const { loader } = require('./loader.cjs');
@@ -25,7 +25,8 @@ fs.mkdirSync(out, { recursive: true });
 const p = home(L, { w, h, minute, cycle: Number(opt.cycle ?? 60), which: Number(opt.which ?? 0) }), g = p.sky(), all = clouds(p)(minute / 60).filter((n) => n.kind === (opt.kind ?? 'birth')).sort((a, b) => b.suns.length - a.suns.length);
 const offOf = (s, n) => Math.hypot(s.x - n.x, s.y - n.y, s.z - n.z) / n.size;
 if (opt.list === '1') { all.forEach((n, k) => console.log(k, n.kind, n.seed, 'age', n.age.toFixed(2), 'size', n.size.toFixed(0), 'suns', n.suns.length, 'its sun', offOf(g.systems[n.sun], n).toFixed(2), 'off')); process.exit(0); }
-const it = all[Number(opt.nth ?? 0)];
+const it = opt.seed !== undefined ? all.find((n) => n.seed === Number(opt.seed)) : all[Number(opt.nth ?? 0)];
+if (it === undefined) throw new Error('no such cloud here');
 const film = opt.film === '1' ? fs.openSync(path.join(out, `${name}.rgb`), 'w') : null;
 let frames = 0;
 const frame = (keep = true) => {
