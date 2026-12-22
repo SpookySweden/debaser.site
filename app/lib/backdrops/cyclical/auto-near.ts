@@ -1,0 +1,88 @@
+/**
+ * AUTO EVERYWHERE (Luke, 2026-12-06: "ensure it runs well even on poorer hardware, find ways with lods"): DETAIL AUTO's watch inside
+ * a galaxy. The widest view has its own ladder (`sim.ts` AUTO); this one is the same governor (`governor.ts`), one for each place, so
+ * what a slow star teaches it is not paid for on a world, over the whole galaxy, or on the web.
+ *
+ * What goes, in this order at every place, because the thing being looked at (the sun, the world, the ground, the galaxy) is never in it:
+ *   1. the thin gas adrift in front, and the fainter half of the night sky (its specks and its smallest far galaxies);
+ *   2. half of what was left of that, and the great clouds more coarsely worked out;
+ *   3. the dots one size bigger (the page's to do: `SkyEase.tsx`, told by the `auto-dot` reading).
+ *
+ * Pure: the caller gives the times. Whether it is asked at all (DETAIL AUTO, motion on) is the caller's too (`dive.ts`).
+ */
+import { feed, JUMP_MS, newGovernor, reset, rungOf, type Governor } from './governor';
+
+export type NearPlace = 'galaxy' | 'heart' | 'star' | 'world' | 'ground';
+const PLACES: readonly NearPlace[] = ['galaxy', 'heart', 'star', 'world', 'ground'];
+
+/**
+ * `over`: a middle frame longer than this (ms, of the 16.7 there are; the page needs the rest) is slow. `calm`: the share of it a frame
+ * must be under to climb back to each step: near 1 where a step saves little, lower for the dots, which save a quarter or more, so
+ * a climb is only tried where it should hold. `holds`: a place counts once it has been the place this long; `settles`: and its frames
+ * after this (what is made on arriving is not what staying there costs). `fades`: seconds for the night sky's whole share.
+ */
+export const NEAR = { over: 14, window: 2_500, least: 5, quiet: 30_000, backoff: 4, calm: [0.88, 0.88, 0.68] as readonly number[], holds: 1_000, settles: 2_000, fades: 4 };
+/** Each step: the sky's own level (`skydial.ts` shedOf) and how much of the night sky's faint things is kept. */
+export const STEPS: readonly { level: number; night: number }[] = [{ level: 0, night: 1 }, { level: 2, night: 0.5 }, { level: 4, night: 0.25 }, { level: 4, night: 0.25 }];
+const DOT = STEPS.length - 1;
+
+export type NearWatch = {
+  at: Record<NearPlace, Governor>;
+  place: NearPlace | null;
+  /** The place come to but not yet counted, and since when; and since when the one counted is. */
+  next: NearPlace | null;
+  since: number;
+  here: number;
+  last: number;
+  /** The night sky's share, on its way to its step's. */
+  night: number;
+  /** The dots one size bigger. */
+  dot: boolean;
+};
+
+export const newNear = (): NearWatch => ({
+  at: Object.fromEntries(PLACES.map((place) => [place, newGovernor({ rungs: STEPS.length, budgetMs: NEAR.over, window: NEAR.window, least: NEAR.least, quietMs: NEAR.quiet, backoff: NEAR.backoff, calm: NEAR.calm })])) as Record<NearPlace, Governor>,
+  place: null, next: null, since: 0, here: 0, last: -1, night: 1, dot: false,
+});
+
+export function resetNear(n: NearWatch): void {
+  for (const place of PLACES) reset(n.at[place]);
+  Object.assign(n, { place: null, next: null, last: -1, night: 1, dot: false });
+}
+
+export const stepOf = (n: NearWatch): number => (n.place === null ? 0 : rungOf(n.at[n.place]));
+/** What the galaxy's own picture sheds now (`StarState.gov`). */
+export const shedNear = (n: NearWatch): { level: number; night: number; ground: number } => ({ level: STEPS[stepOf(n)].level, night: n.night, ground: 0 });
+
+/**
+ * One frame that took `ms`, at `now`. `at`: where the viewer is; null: on the way somewhere (nothing is judged); `'web'`: out of every
+ * galaxy (nothing is shed from here, and each place keeps what it learnt).
+ */
+export function watchNear(n: NearWatch, at: NearPlace | 'web' | null, ms: number, now: number): void {
+  // (A tab hidden, a sleep: the place is come to afresh.)
+  if (now - n.last > JUMP_MS) n.here = now;
+  const dt = n.last < 0 ? 0 : Math.max(0, Math.min(0.1, (now - n.last) / 1000));
+  n.last = now;
+  if (at === 'web') {
+    Object.assign(n, { place: null, next: null, dot: false });
+    return;
+  }
+  // (Coming in from the web, on the way to a star or not, it is the galaxy that is in view.)
+  const place = at ?? (n.place === null ? 'galaxy' : null);
+  if (place === null || place === n.place) n.next = null;
+  else if (n.place !== null && n.next !== place) [n.next, n.since] = [place, now];
+  else if (n.place === null || now - n.since >= NEAR.holds) {
+    // (The first place after the web has no picture before it to go over from: its night sky is there at once as it was left.)
+    if (n.place === null) n.night = STEPS[rungOf(n.at[place])].night;
+    // Between a sun, its worlds and their ground the dots stay as they are for a while, rather than changing at every stop.
+    if (place === 'galaxy') n.dot = false;
+    [n.place, n.next, n.here] = [place, null, now];
+  }
+  if (n.place === null) return;
+  const g = n.at[n.place];
+  if (place === n.place && now - n.here >= NEAR.settles) feed(g, ms, now);
+  if (rungOf(g) === DOT) n.dot = true;
+  else if (n.dot && now - n.here >= NEAR.quiet) n.dot = false;
+  const to = STEPS[rungOf(g)].night;
+  n.night += Math.sign(to - n.night) * Math.min(Math.abs(to - n.night), dt / NEAR.fades);
+}

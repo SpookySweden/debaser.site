@@ -2,10 +2,28 @@
 
 import { useEffect } from 'react';
 import { backgroundCovered, subscribeToMeters, backdropMeters } from '../lib/backdrops/runtime';
-import { backdropKnobsWorn, backdropUntouched, easeBackdropValues, savedBackdropValues } from '../lib/backdrops/store';
+import { backdropDef } from '../lib/backdrops/registry';
+import { backdropKnobsWorn, backdropUntouched, backdropValues, easeBackdropValues, savedBackdropValues } from '../lib/backdrops/store';
 import { EASE_DRIVE_KEY, EASE_MARK, EASE_START, easeStep, easedKnobs, type EaseState } from '../lib/ui/sky-ease';
 
 const SKY = 'starfieldplus';
+const OMEGA = 'cyclical';
+/** The biggest dot AUTO makes by itself (Luke, 2026-12-22: "even if it needs to go up to 6px"). */
+const OMEGA_BIGGEST_CELL = 6;
+
+/**
+ * AUTO EVERYWHERE: CYCLICAL OMEGA's last step near a star, a world or the ground (`../lib/backdrops/cyclical/auto-near.ts` decides, and says so
+ * by its `auto-dot` reading) is dots one size bigger, worn as STARFIELDPLUS's are here, and taken off again when it says so. Only with
+ * DETAIL on AUTO and DOT SIZE as it comes: one picked is kept.
+ */
+function omegaDots(): void {
+  if (backdropKnobsWorn() || backdropMeters().length === 0) return;
+  const own = savedBackdropValues(OMEGA);
+  const cell = Number(own.cell);
+  const wants = backdropMeters().some((meter) => meter.id === 'auto-dot') && own.detail === 'auto' && own.cell === backdropDef(OMEGA)?.defaults.cell && cell < OMEGA_BIGGEST_CELL;
+  const worn = backdropValues(OMEGA).cell !== own.cell;
+  if (wants !== worn) easeBackdropValues(OMEGA, wants ? { cell: cell + 1 } : null);
+}
 
 /** A test browser eases only when it asks: other lanes' drives run the sky on a slow software renderer and expect it whole. */
 function automatedWithoutAsking(): boolean {
@@ -37,6 +55,7 @@ export default function SkyEase() {
       if (backgroundCovered()) rested = true;
     }, 500);
     const heard = () => {
+      if (document.documentElement.getAttribute('data-backdrop') === OMEGA) omegaDots();
       if (document.documentElement.getAttribute('data-backdrop') !== SKY) return;
       // A knob of the reader's own (which also ends any easing) or a profile's worn look: theirs, not ours, from then on.
       if (!backdropUntouched(SKY) || backdropKnobsWorn()) return;

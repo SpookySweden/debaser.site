@@ -116,9 +116,12 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       palette = message.palette;
       ground = message.ground;
       env = { w: message.w, h: message.h, pointer: null, solids: message.solids, random: Math.random };
-      if (state === null || engine !== was || engine.keeps !== true) state = engine.init(env, values);
+      const kept = state !== null && engine === was && engine.keeps === true;
+      if (!kept) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
+      // The same world on a new grid is drawn at once: sizing the canvas emptied it, and it would show so until the next step.
+      if (kept) draw();
       return;
     }
     if (engine === null || state === null) {

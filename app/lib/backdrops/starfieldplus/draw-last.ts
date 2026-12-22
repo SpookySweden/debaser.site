@@ -71,5 +71,6 @@ export function drawLast(f: DrawBodies): void {
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
   if (holed.is && !still) careAfter(state.care, CARE.now() - from);
-  if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60, groundNear, groundMs);
+  // (OMEGA's levels are DETAIL AUTO's to set: `cyclical/auto-near.ts`.)
+  if (!still && state.features.omega !== true) stepGovernor(state.gov, CARE.now() - from, 1 / 60, groundNear, groundMs);
 }

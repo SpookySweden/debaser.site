@@ -63,6 +63,13 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
   }
 }
 
+/**
+ * AUTO's step (`cyclical/auto-near.ts`): the first `keep` of a list dealt in no order, so what goes is thinned evenly all over and the
+ * loop is that much shorter. The last few of those kept are part faded, so a list growing or shrinking comes and goes softly. All kept: 1.
+ */
+const keptOf = (n: number, keep = 1): number => Math.ceil(n * Math.max(0, Math.min(1, keep)));
+const edgeOf = (k: number, kept: number, n: number): number => (kept >= n ? 1 : Math.min(1, (kept - k) / (0.04 * n)));
+
 /* ------------------------------------------------------------------ the faint field */
 
 /** The very many stars too faint to know one by one: single cells, thick where the galaxy is, hardly any out of it. */
@@ -90,14 +97,15 @@ function fieldOf(seed: number): FieldStars {
 }
 /** `sky`: a number that changes whenever `through` would answer differently (while you stand still it does not, and each star keeps its answer).
  * `through`: how much of the galaxy lies that way (0 to 1); `inkOf`: a star's ink by its own number. On empty cells only. */
-export function drawField(pixels: Uint32Array, w: number, h: number, camera: Camera, look: { seed: number; share: number; sky: number; through: (x: number, y: number, z: number) => number; inkOf: (heat: number) => number; black: number }): void {
+export function drawField(pixels: Uint32Array, w: number, h: number, camera: Camera, look: { seed: number; share: number; keep?: number; sky: number; through: (x: number, y: number, z: number) => number; inkOf: (heat: number) => number; black: number }): void {
   if (look.share <= 0) return;
   const stars = fieldOf(look.seed);
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   const { way, rank, behind, asked } = stars;
   // (Nothing nearer the edge of sight than the screen's corner: most are turned away with one sum.)
   const corner = focal / Math.sqrt(focal * focal + (w * w + h * h) / 4) - 1e-3;
-  for (let k = 0; k < FIELD.count; k += 1) {
+  const kept = keptOf(FIELD.count, look.keep);
+  for (let k = 0; k < kept; k += 1) {
     const x = way[k * 3];
     const y = way[k * 3 + 1];
     const z = way[k * 3 + 2];
@@ -111,7 +119,7 @@ export function drawField(pixels: Uint32Array, w: number, h: number, camera: Cam
       behind[k] = look.through(x, y, z);
       asked[k] = look.sky;
     }
-    const lit = smooth(0, 0.1, (0.05 + 0.95 * behind[k]) * look.share - rank[k]);
+    const lit = smooth(0, 0.1, (0.05 + 0.95 * behind[k]) * look.share - rank[k]) * edgeOf(k, kept, FIELD.count);
     if (lit > 0) pixels[sy * w + sx] = mix(look.black, look.inkOf(stars.heat[k]), FIELD.light * stars.bright[k] * lit);
   }
 }
@@ -146,6 +154,8 @@ export type SmallLook = {
   seed: number;
   /** How much of them there is, 0 to 1, and how many times their size they are drawn. */
   share: number;
+  /** AUTO's step: how many of them are gone through (`keptOf`). */
+  keep?: number;
   grow: number;
   /** How much of the galaxy stands in front, that way (0 none, 1 all of it). */
   before: (x: number, y: number, z: number) => number;
@@ -160,14 +170,17 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
   if (look.share <= 0) return 0;
   let drawn = 0;
   const { focal } = camera;
-  for (const g of smallOf(look.seed)) {
+  const list = smallOf(look.seed);
+  const kept = keptOf(list.length, look.keep);
+  for (let n = 0; n < kept; n += 1) {
+    const g = list[n];
     const depth = g.x * camera.fx + g.y * camera.fy + g.z * camera.fz;
     if (depth < 0.2) continue;
     const cx = w / 2 + ((g.x * camera.rx + g.y * camera.ry + g.z * camera.rz) / depth) * focal;
     const cy = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * focal;
     if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
     const clear = look.share * (1 - Math.min(1, look.before(g.x, g.y, g.z)));
-    const lit = smooth(0, 0.15, clear - g.rank);
+    const lit = smooth(0, 0.15, clear - g.rank) * edgeOf(n, kept, list.length);
     if (lit <= 0) continue;
     drawn += 1;
     const long = Math.max(1.5, g.long * focal * look.grow);
