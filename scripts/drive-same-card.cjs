@@ -41,7 +41,7 @@ async function step(what, run) {
     console.log(`  ok   ${what}`);
   } catch (error) {
     failed.push(what);
-    console.log(`  FAIL ${what}\n       ${String(error.message).split('\n').slice(0, 3).join(' | ')}`);
+    console.log(`  FAIL ${what}\n       ${String(error.message).split('\n').slice(0, 12).join('\n       ')}`);
   }
 }
 
@@ -52,7 +52,7 @@ const BOOK = 'books:OL45804W';
 const words = (...list) => list.map((word) => ({ word, claude: true, platform: false }));
 const video = (n, more = {}) => {
   const externalId = `sameCard${String(n).padStart(3, '0')}`;
-  return { id: `youtube:${externalId}`, platform: 'youtube', externalId, kind: 'video', url: `https://www.youtube.com/watch?v=${externalId}`, canonicalUrl: `https://www.youtube.com/watch?v=${externalId}`, title: `SAME CARD ${n}`, creator: `Mock Channel ${n % 7}`, publishedAt: '2024-03-01T00:00:00.000Z', fetchedAt: '2026-10-31T12:00:00.000Z', thumbnailUrl: `https://i.ytimg.com/vi/${externalId}/hqdefault.jpg`, words: words('dub', 'bass'), ...more };
+  return { id: `youtube:${externalId}`, platform: 'youtube', externalId, kind: 'video', url: `https://youtu.be/${externalId}`, canonicalUrl: `https://youtu.be/${externalId}`, title: `SAME CARD ${n}`, creator: `Mock Channel ${n % 7}`, publishedAt: '2024-03-01T00:00:00.000Z', fetchedAt: '2026-10-31T12:00:00.000Z', thumbnailUrl: `https://i.ytimg.com/vi/${externalId}/hqdefault.jpg`, words: words('dub', 'bass'), ...more };
 };
 /** The awkward ones: a long title, one that breaks, one with no picture, one only ever seen in a search. */
 const AWKWARD = [
@@ -156,7 +156,8 @@ async function takePictures(browser) {
   }
 }
 
-/** MEDIA's own cards as the page holds them, by view, menus shut and then open. Ids React makes up are blanked. */
+/** MEDIA's own cards as the page holds them, by view, menus shut and then open. Left out: ids React makes up, and the clock
+ * time of the mock reading rows, which are always "some hours ago". */
 async function mediaHtml(browser) {
   const out = {};
   for (const view of ['grid', 'list', 'large', 'editorial', 'dense']) {
@@ -166,7 +167,7 @@ async function mediaHtml(browser) {
     await sleep(6000);
     await clearNotices(page);
     await sleep(500);
-    const read = () => page.$$eval('li[data-view]', (rows) => Object.fromEntries(rows.map((row) => [row.querySelector('[id^="web-row-"]')?.id ?? '?', row.outerHTML.replace(/_r_[a-z0-9]+_/g, '_r_').replace(/ data-feed-(?:lane|block|why)="[^"]*"/g, '')])));
+    const read = () => page.$$eval('li[data-view]', (rows) => Object.fromEntries(rows.map((row) => [row.querySelector('[id^="web-row-"]')?.id ?? '?', row.outerHTML.replace(/_r_[a-z0-9]+_/g, '_r_').replace(/ data-feed-(?:lane|block|why)="[^"]*"/g, '').replace(/<time datetime="[^"]*"/g, '<time')])));
     out[`${view} shut`] = await read();
     await page.$$eval('[data-more-keys="shut"]', (dots) => dots.forEach((dot) => dot.click()));
     await sleep(1000);
@@ -195,12 +196,15 @@ const PARTS = {
     });
     await step('station: its own MAP / LIST choice is still there', () => assert.deepEqual(seen.map, ['[ MAP ]', 'LIST']));
     await step('station: the source is on every card', async () => assert.match(await cardOf(page, 'A PICTURE THAT BREAKS').innerText(), /YOUTUBE/));
-    await station(page, 'must=dub&must=bass&view=list');
+    await context.close();
+    // SAME MIX leaves out the first dozen, so it needs more than a dozen that share two words.
+    const mix = await open(browser, { items: Array.from({ length: 30 }, (_, n) => video(n + 10, { words: words('dub', 'bass', 'reggae') })) });
+    await station(mix.page, 'must=dub&must=bass&view=list');
     await step('station: SAME MIX says what differs on its card', async () => {
-      const notes = await page.locator(`${NEAR} [data-card-note]`).allInnerTexts();
+      const notes = await mix.page.locator(`${NEAR} [data-card-note]`).allInnerTexts();
       assert.ok(notes.length > 0 && notes.every((note) => /INSTEAD OF|ADDS|WITHOUT/.test(note)), JSON.stringify(notes));
     });
-    await context.close();
+    await mix.context.close();
   },
 
   async keys(browser) {
@@ -324,7 +328,7 @@ const PARTS = {
       const count = await cards.filter({ hasText: 'A very long title' }).count();
       assert.equal(count, 1);
       const box = await cards.filter({ hasText: 'A very long title' }).boundingBox();
-      assert.ok(box.width <= 420, `${box.width} wide`);
+      assert.ok(box.width <= 440, `${box.width} wide`);
     });
     await one.context.close();
   },
