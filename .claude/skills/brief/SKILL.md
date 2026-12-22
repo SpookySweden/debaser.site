@@ -34,6 +34,10 @@ STATE: working
 <date>, <where: typed to the coordinator / in a box>: "<exact words>"
 <later words that widened or narrowed it, each dated>
 
+## What he is trying to achieve
+<two or three lines: the goal behind the words, the one rule behind his examples, and how it serves the greater goal in
+`I:\DEBASER\sessions\GOAL.md`; marked as a reading, so the builder can question it>
+
 ## What it means
 <numbered list: what Luke will see when it is done, in plain English>
 
