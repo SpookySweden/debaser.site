@@ -39,7 +39,7 @@ function planOf(book, stars) {
   const mass = (k) => (book.mass[k] / 1000).toFixed(1);
   const hour = { title: 'A PIECE OF A GALAXY, AN HOUR', sun: stars.patch, secs: 17, pitch: -0.95, minutes: [[0, m(book.from) - 0.1], [11, 31], [17, Math.min(46, m(book.until) - 1)]], near: [[0, 'units 1000']], wide: true };
   return [
-    { title: `BORN WITH ${mass(a)} SUNS`, sun: a, secs: 15, minutes: [[0, ab - 0.12], [1.5, ab + 0.1], [4, ad - 1.0], [8.5, ad - 0.04], [10.5, ad + 0.3], [15, ad + 1.9]], near: [[0, 0.62], [10.2, 0.62], [13.2, 'units 105'], [15, 'units 112']] },
+    { title: `BORN WITH ${mass(a)} SUNS`, sun: a, secs: 15, minutes: [[0, ab - 0.12], [1.5, ab + 0.1], [4, ad - 1.0], [8.5, ad - 0.04], [10.3, ad + 0.3], [12.4, ad + 0.75], [15, ad + 1.35]], near: [[0, 0.62], [10, 0.62], [12.4, 'units 74'], [15, 'units 84']] },
     { title: `BORN WITH ${mass(b)} SUNS`, sun: b, secs: 10, minutes: [[0, bb - 0.12], [1.5, bb + 0.1], [3.5, bd - 1.0], [7.2, bd - 0.05], [8.5, bd + 0.08], [10, bd + 0.3]], near: [[0, 0.62], [10, 0.62]] },
     hour,
     // (Other ways to stand, for the looks alone.)
