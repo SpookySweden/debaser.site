@@ -52,7 +52,7 @@ function write({ list, cells, galaxies, LAWS, TRIPS, knownOf, red }) {
     const moment = trip.moment === 'next' ? '0.02 of the NEXT cycle, after staying' : `${trip.moment} of the hour (minute ${(trip.f * 60).toFixed(0)})`;
     const found = galaxies.get(`${trip.moment}/${trip.stage ?? 'web'}`);
     say();
-    say(`### ${moment}, ${trip.stage === null ? 'on the web' : `in ${trip.stage === 'unlit' ? 'an' : 'a'} ${trip.stage} galaxy`}`);
+    say(`### ${moment}, ${trip.stage === null ? 'on the web' : `in ${trip.stage === 'unlit' ? 'an' : 'a'} ${trip.stage} galaxy`}${trip.road === true ? ': the ways in and out' : trip.stay === true ? ', stayed in untouched' : ''}`);
     if (found) say(`A ${found.kind}, dot ${found.dot}: lit at ${found.ignite}, taken at ${found.swallow}.`);
     say();
     const laws = COLUMNS.filter((law) => mine.some((c) => c.law === law));

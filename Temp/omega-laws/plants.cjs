@@ -24,6 +24,9 @@ const PLANTS = [
 async function run(which) {
   const { CELLS, LAWS, measureAll, red } = require('../check-omega-laws.cjs');
   const asked = PLANTS.map((plant, n) => ({ ...plant, n })).filter(({ n }) => !which || which.startsWith('--') || which.split(',').includes(String(n)));
+  // (One mock server for all of them: Next lets only one stand in a folder.)
+  const server = await require('./page.cjs').serve(process.env.LOOK_BASE);
+  process.env.LOOK_BASE = server.base;
   const all = await measureAll(CELLS.filter((c) => asked.some((plant) => plant.on === c.name)), 4);
   let bad = 0;
   const left = [...asked];
@@ -39,6 +42,7 @@ async function run(which) {
     while (left.length > 0) await one(left.shift());
   }));
   console.log(`check-omega-laws --plants: ${bad === 0 ? `all ${asked.length} are caught` : `${bad} missed`}`);
+  server.stop();
   return bad === 0 ? 0 : 1;
 }
 

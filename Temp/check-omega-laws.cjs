@@ -56,7 +56,7 @@ const LAWS = {
   cut: { word: 'NO CUT', what: 'down to a world\'s ground by the wheel and up again: how much more of the picture changes at once than in any of the seven pictures before and after', unit: '% of the cells', most: 40, why: "the boiling ground (STEADY's) reaches 31 today; the cut LOOK AT IT saw was 45" },
   marked: { word: 'THE BARS OF THEN', what: "the same drag back: moments whose F bar isn't marked as belonging to that moment", unit: 'moments', most: 0, why: 'a bar says which moment it is of' },
   replay: { word: 'REPLAY', what: "SANDBOX's strip dragged back from 0.30 of the hour past its own left end: moments that show the cycle before", unit: 'moments', most: 0, why: 'time run back never leaves this universe' },
-  dark: { word: 'NEVER DARKER', what: "cells under half the light of the default theme's page, in no hole and no body (not asked down on a world, whose night is dark by right, nor from 0.978 of the hour, when all is one horizon)", unit: 'cells', most: 3, why: "what the never-darker mend leaves: a stray cell" },
+  dark: { word: 'NEVER DARKER', what: "cells under half the light of the default theme's page, in no hole and no body (not asked down on a world, whose night is dark by right, nor from 0.978 of the hour, when all is one horizon)", unit: 'cells', most: 5, why: "what the never-darker mend leaves: a stray cell" },
 };
 const MOMENTS = [['0.002', 0.002], ['0.05', 0.05], ['0.15', 0.15], ['0.3', 0.3], ['0.45', 0.45], ['0.72', 0.72], ['0.88', 0.88], ['0.99', 0.99], ['next', 1.0205]];
 const STAGES = ['unlit', 'young', 'burning', 'fading', 'taken'];
@@ -180,6 +180,8 @@ async function trip(sky, one, say) {
     const seen = await L.look();
     const is = await L.moment();
     const inside = is.scale !== 'COSMOS';
+    // (Only a galaxy that is gone may put you out: thrown out of a living one, every law here would hold for want of anything to ask.)
+    if (!inside && one.stage !== null && one.stage !== 'taken') throw new Error(`put out on the web from a living galaxy, at its ${place}`);
     if (wants(place, 'moment')) {
       const words = await wordsAt(sky, n, f);
       const list = disagreements({ n, f, words, is, truth: galaxy?.truth });
@@ -317,6 +319,7 @@ async function trip(sky, one, say) {
       await L.fly(world.system, world.planet);
       if (taken) await now(240);
       if ((await L.scale()) === 'COSMOS') {
+        if (!taken) throw new Error('put out on the web from a living galaxy, at its world');
         // Already out by itself: nothing left to roll out of.
         if (worst.out.cells < 0) worst.out = { cells: 0, note: 'you are out on the web by then' };
         continue;

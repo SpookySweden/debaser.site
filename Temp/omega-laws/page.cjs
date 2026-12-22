@@ -24,8 +24,11 @@ function browserHere() {
   } catch {
     // (Not installed: the site's own playwright-core, which brings no browser.)
   }
-  const { findChrome } = require('../../scripts/browser.cjs');
-  return { chromium: require('playwright-core').chromium, chrome: { executablePath: process.env.LOOK_CHROME ?? findChrome() } };
+  // (`findChrome` ends the process where there is none; the check has a word of its own for that.)
+  const { CHROME_CANDIDATES } = require('../../scripts/browser.cjs');
+  const chrome = process.env.LOOK_CHROME ?? CHROME_CANDIDATES.find((file) => fs.existsSync(file));
+  if (chrome === undefined) throw new Error('no Chrome on this machine');
+  return { chromium: require('playwright-core').chromium, chrome: { executablePath: chrome } };
 }
 globalThis.__lawsBrowser = browserHere;
 
