@@ -223,7 +223,6 @@ async function open(browser, n, minute) {
       await at.rollInto(going);
       const came = await at.words();
       say(/THIS GALAXY · (BURNING|FADING|RED GLOW)/.test(came), `rolled into it: ${came}`);
-      await at.page.mouse.move(20, TALL - 20);
       for (let k = 0; k < 6; k += 1) { await at.page.mouse.wheel(0, -100); await sleep(200); }
       await sleep(3000);
       await at.shot('taken-before');
@@ -235,6 +234,8 @@ async function open(browser, n, minute) {
       const drawn = await at.drawing();
       say(drawn > 5, `the sky draws on (${drawn} pictures a second)`);
       let out = '';
+      // (Back over the sky: the corner's words and the bar take the wheel for themselves.)
+      await at.page.mouse.move(WIDE / 2, TALL / 2);
       for (let k = 0; k < 130; k += 1) {
         await at.page.mouse.wheel(0, 100);
         await sleep(k % 12 === 11 ? 650 : 100);

@@ -143,6 +143,8 @@ async function play(L, place, size, screen, frames, shown, detail = 'auto') {
     act('wheel-in');
     for (let k = 0; k < 300 && state.rung !== 'galaxy'; k += 1) skip(1);
     if (state.rung !== 'galaxy') throw new Error('never reached the galaxy');
+    // SAME: the same galaxy at the same age in both trees (young, held there): what the code itself costs, whatever it now chooses to draw.
+    if (process.env.SAME) { Object.assign(state.phase, { life: null, own: null, place: { stage: 'young', age: 0.1, years: 1e9 } }); P.ageStars(state.galaxy, 0.1); }
     const gv = O.galaxyValues(state, v);
     skip(60);
     if (place === 'heart') {
@@ -332,7 +334,7 @@ async function fromServer(sha) {
     for (const [from, name] of [[tar, 'lib.tar'], [oldTar, 'old.tar'], [__filename, 'omega-fast-enough.cjs']]) if (spawnSync('scp', ['-q', from, `${to}/${name}`], { timeout: 180000, windowsHide: true }).status !== 0) throw new Error(`could not send ${name}`);
     console.log(`commit ${full.slice(0, 8)}, sent to the laptop`);
     // typescript comes from a lane copy already installed there.
-    const cmd = `(for /d %d in (${LAPTOP}\\lane\\*) do @if exist %d\\node_modules\\typescript\\package.json set "NODE_PATH=%d\\node_modules") & set "CASES=${process.env.CASES}" & set "ROUNDS=${process.env.ROUNDS || 5}" & cmd /v:on /c node "${dir}\\omega-fast-enough.cjs" --here "${dir}" --sizes ${sizes.join(',')} --places ${places.join(',')} --screen ${screen} --frames ${frames}${inBrowser ? ' --browser' : ''}${control ? ' --control' : ''}`;
+    const cmd = `(for /d %d in (${LAPTOP}\\lane\\*) do @if exist %d\\node_modules\\typescript\\package.json set "NODE_PATH=%d\\node_modules") & set "CASES=${process.env.CASES}" & set "ROUNDS=${process.env.ROUNDS || 5}" & set "SAME=${process.env.SAME || ''}" & cmd /v:on /c node "${dir}\\omega-fast-enough.cjs" --here "${dir}" --sizes ${sizes.join(',')} --places ${places.join(',')} --screen ${screen} --frames ${frames}${inBrowser ? ' --browser' : ''}${control ? ' --control' : ''}`;
     // Its input stays open while this runs: its end is how the laptop knows SERVER has gone.
     return await new Promise((done) => {
       const child = spawn('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true });
