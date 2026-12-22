@@ -33,6 +33,9 @@ function sky(tree) {
   const at = (f) => require(path.join(out, 'lib', 'backdrops', `${f}.js`));
   const def = Object.values(at('cyclical/def')).find((one) => one?.id === 'cyclical' && one.defaults !== undefined);
   const E = at('engine');
+  // (The universe's hour stands still, or two runs are not of one sky: minute 24, or `MINUTE`. Early and late its empty sky has a light of its own.)
+  const C = at('cyclical/cycle');
+  at('cyclical/sim').CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + (420 + Number(process.env.MINUTE ?? 24) / 60) * 3_600_000;
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   return { at, engine: at('cyclical/dive').omegaEngine, values: at('knobs').parseValues(def, { ...def.defaults, detail: 'high', minutes: 60 }), palette, pixels: new Uint32Array(ENV.w * ENV.h) };
 }

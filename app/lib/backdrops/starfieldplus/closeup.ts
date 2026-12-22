@@ -289,6 +289,8 @@ const CAP_BINS = 512;
 const capSin = new Float32Array(CAP_BINS + 1);
 const capCos = new Float32Array(CAP_BINS + 1);
 let capMade = -1;
+/** The most either table changes from one step to the next: how far a cell's place can jump for it (`RUN`). */
+let capStep = 0;
 function makeCap(cap: number): void {
   if (cap === capMade) return;
   capMade = cap;
@@ -299,6 +301,8 @@ function makeCap(cap: number): void {
     capSin[b] = Math.sin(a) / d;
     capCos[b] = Math.cos(a);
   }
+  capStep = 0;
+  for (let b = 1; b <= CAP_BINS; b += 1) capStep = Math.max(capStep, Math.abs(capSin[b] - capSin[b - 1]) + Math.abs(capCos[b] - capCos[b - 1]));
 }
 
 /**
@@ -343,6 +347,8 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   const edgeCos = capped ? Math.cos(cap) : 0;
   // Nearer the middle than this (its square; a hair to spare) no cell is in the haze along the edge, so its root is not asked for.
   const inside = thick > 0 ? Math.max(0, 1 - thick * 0.6) ** 2 - 1e-6 : 2;
+  // (And farther out than this there is no air either.)
+  const beyond = (1 + thick) ** 2 + 1e-6;
   const paceOf = (belt: number): number => spin * BELT_PACE * (hash(which * 31 + belt) * 2 - 1);
   if (frame !== undefined) for (let n = 0; n < belts.length && n <= bands + 1; n += 1) belts[n] = paceOf(n);
   const x0 = Math.max(0, Math.floor(cx - reach));
@@ -354,6 +360,8 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   // Nearer the middle than this, a cell is on the disc and out of the haze.
   const whole = Math.min(1 - 1e-6, inside);
   const nightFrom = -0.12 - thick * 1.2;
+  // (Room to spare for the light table's steps, twice over.)
+  const jump = (capped ? 2 * capStep : 0) + 1e-4;
   let runEven = 0;
   let runOdd = 0;
   const endOf = (end: End, nx: number, ny: number): void => {
@@ -372,19 +380,22 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   /** What a whole run between two ends is: 1 night, 2 a belt's tone (`runEven`, `runOdd` by the dither), 0 it may change on the way. */
   const runOf = (a: End, b: End): number => {
     // (What lies between two ends stays between them, or strays by a small part of what they differ.)
-    const light = 0.004 + 0.3 * Math.abs(a.light - b.light);
+    const light = jump + 0.3 * Math.abs(a.light - b.light);
     if (two === undefined && a.light < nightFrom - light && b.light < nightFrom - light) return 1;
     // (A second sun can only add to the day.)
     const day = 0.12 + (two === undefined ? 0 : two.cut1) + light;
     if (!(a.light > day && b.light > day)) return 0;
-    const stray = 0.004 + 0.3 * Math.abs(a.north - b.north);
+    const stray = jump + 0.3 * Math.abs(a.north - b.north);
     const [low, high] = a.north < b.north ? [a.north - stray, b.north + stray] : [b.north - stray, a.north + stray];
     const along = ALONG[asinAt(-low)];
     if (along !== ALONG[asinAt(-high)]) return 0;
     const belt = Math.floor((1 - high) * 0.5 * bands);
     if (belt !== Math.floor((1 - low) * 0.5 * bands) || belt < 0 || belt >= belts.length || belt > bands + 1) return 0;
     const [ua, ub] = [(a.lon + belts[belt]) * PER_TURN + shift, (b.lon + belts[belt]) * PER_TURN + shift];
-    const aside = 0.05 + 0.3 * Math.abs(ua - ub);
+    // (Round a pole a small step is a long way round; and `atanOf` is a hair out where its halves meet.)
+    const girth = Math.sqrt(Math.max(0, 1 - Math.max(high * high, low * low)));
+    if (girth < 0.1) return 0;
+    const aside = 0.02 + (jump / girth) * PER_TURN + 0.3 * Math.abs(ua - ub);
     const column = Math.floor(Math.min(ua, ub) - aside);
     if (column !== Math.floor(Math.max(ua, ub) + aside)) return 0;
     const wobble = (patches[along + (column & (MAP_W - 1))] - 0.5) * 0.7;
@@ -424,6 +435,7 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
       }
       if (d2 > 1) {
         if (thick === 0) continue;
+        if (d2 > beyond) continue;
         // The rim against space: on the side toward the sun (a little round the edge, as air scatters), fading outward.
         const d = Math.sqrt(d2);
         const out = (d - 1) / thick;
@@ -518,6 +530,9 @@ const EDGE_LOW = 0.12;
 const EDGE_SPAN = 1 / 0.28;
 /** The clouds read their grid once for each BLOCK x BLOCK dots (each dot keeps its own dither). */
 const BLOCK = 2;
+/** The least of the dither's steps among the dots of a block, by where the block lies: with less cloud than that none of its dots has any. */
+const LEAST = (x: number, y: number): number => Math.min(BAYER[(x & 3) + ((y & 3) << 2)], BAYER[((x + 1) & 3) + ((y & 3) << 2)], BAYER[(x & 3) + (((y + 1) & 3) << 2)], BAYER[((x + 1) & 3) + (((y + 1) & 3) << 2)]);
+const LEASTS = Float64Array.from({ length: 16 }, (_, n) => LEAST(n & 3, n >> 2));
 
 /**
  * CLIMATE AND WEATHER (DESCENT push 5, `climate.ts`): a planet's clouds and storms over its disc, as `bandedDisc` drew it (same
@@ -605,7 +620,7 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
       const vrow = ROW_AT[latAt];
       const ragged = cover + (patches[vrow * MAP_W + u] - 0.5) * 0.6 * Math.min(1, cover * 2);
       const solid = (ragged - EDGE_LOW) * EDGE_SPAN;
-      if (solid <= 0) continue;
+      if (solid <= LEASTS[(bx & 3) + ((by & 3) << 2)]) continue;
       const sa = storm[r0 * cols + c0] * (1 - fc) + storm[r0 * cols + c1] * fc;
       const sb = storm[r1 * cols + c0] * (1 - fc) + storm[r1 * cols + c1] * fc;
       const fury = sa * (1 - fr) + sb * fr;
@@ -614,12 +629,12 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
       for (let y = by; y <= yEnd; y += 1) {
         const py = (y + 0.5 - cy) / r;
         for (let x = bx; x <= xEnd; x += 1) {
-          const px = (x + 0.5 - cx) / r;
-          const d2 = px * px + py * py;
-          if (d2 > 1) continue;
           const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
           // Banks, not a haze of dots: solid where it is cloudy, dithered only across the edge from clear to covered.
           if (bayer >= solid) continue;
+          const px = (x + 0.5 - cx) / r;
+          const d2 = px * px + py * py;
+          if (d2 > 1) continue;
           const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
           const brightness = capped ? capSin[bin] * (px * lx + py * ly) - capCos[bin] * lz : px * lx + py * ly - Math.sqrt(1 - d2) * lz;
           const day = brightness > 0.12 ? 2 : brightness > -0.12 ? (bayer < 0.5 ? 1 : 0) : 0;
