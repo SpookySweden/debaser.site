@@ -41,6 +41,7 @@ export {
   cameraGrab,
   cameraLetGo,
   cameraPan,
+  cameraSettle,
   cameraStep,
   cameraTurn,
   cameraWheel,

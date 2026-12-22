@@ -28,6 +28,7 @@ const PLANTS = {
   spentlit: ['a spent dwarf sparkles', () => plant(DWARFS, 'spentBelow: 0.25', 'spentBelow: -1'), ['spent']],
   uncapped: ['a dwarf going out loses its cap (a step up in one frame)', () => plant(DWARFS, 'return shade(base, 1 -', 'return shade(ink, 1 -'), ['x100']],
   blink: ['no swell', () => plant(DWARFS, 'swellMs: 1500', 'swellMs: 1'), ['swell']],
+  lights: ['one that has just lit is there at a stroke', () => plant(DWARFS, ' * smooth((1 - potential) / DWARFS.comesOn)', ''), ['swell']],
   chance: ['lit by chance', () => plant(DWARFS, 'function luckOf(seed: number, slot: number): number {', 'function luckOf(seed: number, slot: number): number {\n  if (slot !== Infinity) return Math.random();'), ['swell', 'same']],
   fast: ['held still only above x100', () => plant(SIM, 'speedNow(clock, real) > 1 ||', 'speedNow(clock, real) > 100 ||'), ['x10', 'x100', 'watch']],
   glide: ['not held still in the glide', () => plant(SIM, ' || gliding(clock, real);\n}', ';\n}'), ['glide']],
