@@ -15,6 +15,8 @@
 //   WHOLE   where the seas dry away the height has no step, and the slope said is the height's own wherever it was before the drying
 //   SAME    a place is the same ring from orbit to the ground
 //   CLOUDS  the clouds stand over the ring, and it is nearly clear under the sun
+//   JUMP    in the sky itself (sim.ts, app/lib/backdrops/starfieldplus/draw-bodies.ts), one world from one place, drawn as the plain disc and as
+//           the ground that takes over from it: both have their cloud over the ring and none over the middle, so none jumps on the way down
 //   GREEN   the hue rule never tints the ring
 //   EDIT    set turning by hand its eye closes (belts and poles on the same land); RESET gives the very same world back;
 //           one first made while an edit has it turning (a page loaded with the edit) is an EYE world too, and RESET opens its eye
@@ -42,6 +44,7 @@ const PLANTS = [
   { n: 9, red: 'EDIT', file: 'terrain/globe.ts', from: "locked !== isEyed(made) ? { ...made, locked } : made", to: 'false ? { ...made, locked } : made' },
   { n: 11, red: 'EDIT', file: 'turns.ts', from: 'if (body.locked === true) HELD.add(body);', to: '' },
   { n: 12, red: 'WORDS', file: 'edit-model.ts', from: "eyeOpen(state, b) ? 'EYE WORLD' : TYPE_WORDS[b.type]", to: 'TYPE_WORDS[b.type]' },
+  { n: 13, red: 'JUMP', file: 'draw-bodies.ts', from: 'if (climate === null || !isEyeBody(turnBody(state.systems, system, planet))) return climate;', to: 'if (climate === null || !isEyeBody(undefined)) return climate;' },
   { n: 10, red: 'WORDS', file: 'home-arrival.ts', from: "...(p.kind === 'eye' ? { eye: true as const } : {})", to: '' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
@@ -294,6 +297,74 @@ if (ask('CLOUDS')) {
   }
   const [m, r] = [n.middle[0] / n.middle[1], n.ring[0] / n.ring[1]];
   claim('CLOUDS', r > 0.25 && m < 0.05, `under one same cloudy climate, cloud over ${Math.round(r * 100)}% of the ring and ${Math.round(m * 100)}% of the middle`);
+}
+
+/* ------------------------------------------------------------------ JUMP */
+if (ask('JUMP')) {
+  const ST = load(at('sim.ts'));
+  const DF = load(at('def.ts'));
+  const E = load(path.join(SF, '..', 'engine.ts'));
+  const K = load(path.join(SF, '..', 'knobs.ts'));
+  const C = load(at('climate.ts'));
+  const [W, H] = [320, 180];
+  const px = new Uint32Array(W * H);
+  const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+  const V = K.parseValues(DF.STARFIELD_PLUS_DEF, { ...DF.STARFIELD_PLUS_OLD_DEFAULTS, dust: 0, moments: 0, music: 0, nebulae: 0, galaxy: 0, glow: 0, stars: 20, systems: 320 });
+  const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
+  const engine = ST.starfieldplusEngine;
+  const said = [];
+  let good = true;
+  for (const k of [43, 224]) {
+    const s = ST.newStars(W, H, { atlas: null });
+    ST.goTo(s, k, V, 0);
+    for (let n = 0; n < 900 && s.visit.arrive < 1; n += 1) engine.step(s, V, env, 1 / 60);
+    for (let n = 0; n < 240; n += 1) engine.step(s, V, env, 1 / 60);
+    const shot = (terrain, weather) => {
+      s.features.terrain = terrain;
+      C.WEATHER.on = weather;
+      // (Every tile this view wants baked first: ground still sharpening between two shots would read as cloud.)
+      for (let n = 0; n < 40; n += 1) {
+        engine.render(s, V, px, palette, env);
+        let wanted = 0;
+        for (const seen of s.terrain.seen.values()) {
+          wanted += seen.tiles.wanted.length + seen.tiles.stale.length + (seen.tiles.rivers.baked ? 0 : 1);
+          T.bakeRiversSome(seen.tiles.rivers, Infinity);
+          TL.bakeSome(seen.tiles, 0, 1e9, () => 0, s.terrain.frame);
+        }
+        if (n > 1 && wanted === 0) break;
+      }
+      C.WEATHER.on = true;
+      return px.slice();
+    };
+    const o = U.placeOnOrbit(s.systems[k].planets[0], ST.simTime(s), { x: 0, y: 0, z: 0 });
+    const c = s.camera;
+    const l = Math.hypot(o.x, o.y, o.z);
+    const S = [-(o.x * c.rx + o.y * c.ry + o.z * c.rz) / l, (o.x * c.ux + o.y * c.uy + o.z * c.uz) / l, -(o.x * c.fx + o.y * c.fy + o.z * c.fz) / l];
+    for (const [name, terrain] of [['disc', false], ['ground', true]]) {
+      const cloudy = shot(terrain, true);
+      const clear = shot(terrain, false);
+      const again = shot(terrain, true);
+      const n = { middle: [0, 0], ring: [0, 0] };
+      let restless = 0;
+      for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+        const nx = (x + 0.5 - s.pickX[0]) / s.pickR[0];
+        const ny = (y + 0.5 - s.pickY[0]) / s.pickR[0];
+        const q = nx * nx + ny * ny;
+        if (q > 0.85) continue;
+        const i = y * W + x;
+        const mu = nx * S[0] + ny * S[1] - Math.sqrt(1 - q) * S[2];
+        if (cloudy[i] !== again[i]) restless += 1;
+        const where = mu > 0.78 ? 'middle' : mu > 0.16 && mu < 0.44 ? 'ring' : null;
+        if (where === null) continue;
+        n[where][1] += 1;
+        if (cloudy[i] !== clear[i]) n[where][0] += 1;
+      }
+      const [m, g] = [n.middle[0] / n.middle[1], n.ring[0] / n.ring[1]];
+      good = good && n.middle[1] > 500 && n.ring[1] > 500 && restless === 0 && m < 0.03 && g > 0.25;
+      said.push(`s${k}p0 ${name} ${(m * 100).toFixed(1)}/${Math.round(g * 100)}${restless ? ` (${restless} cells not still)` : ''}`);
+    }
+  }
+  claim('JUMP', good, `cloud over the middle/ring, %: ${said.join(', ')}`);
 }
 
 /* ------------------------------------------------------------------ GREEN, EDIT, WORDS */
