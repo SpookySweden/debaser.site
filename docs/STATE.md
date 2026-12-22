@@ -1717,3 +1717,5 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
 - The whole suite on SERVER, 2026-11-27 (475d48d): 268/269, only `check-hidden-accounts`. Earlier that day: 261/264, then the two that were the coordinator's own change fixed (check-backdrops,
   check-build-trace); the live-database checks that were red after the move pass since 2026-11-22 (vault locks re-made,
   Edge fallback, check-auth-at-once reads the site's own address).
+- LIFE FOUR (`claude/life-four`, 2026-12-22, not merged): the village's people eat less to make a store last, wild bushes feel the weather, shared stores can end, and
+  strangers and children are let come by the bread people know of. Still on no page. `docs/lanes/life/YEAR-STORE.md`, `FOOD-LAWS.md`; check `Temp/check-life-store.cjs`.
