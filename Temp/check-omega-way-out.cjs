@@ -1,0 +1,210 @@
+/**
+ * OUT BEFORE THE END (Luke, 2026-12-22: "in, a few seconds of dark, then out above the web"), on OMEGA's own code: nobody is inside a
+ * galaxy that the map says is gone, and one picture is one moment.
+ *   1. its hole takes it: the picture goes dark over about two seconds, a few seconds of dark, then the web over that hole, whose hover says what it holds;
+ *   2. it is POINT B, or the cycle has turned (a tab left alone): no picture of the galaxy at all, and the numbers are the web's own;
+ *   3. no picture is given an hour past the end; 4. motion off: one still, then the next;
+ *   5. a saved scene opens in its galaxy while it is there and over its hole once it is gone, and the web is kept up with inside one of an old cycle;
+ *   6. HOME come in at by another of its dots goes by its own dot's life; 7. after it a roll out is a roll and no more.
+ *   node Temp/check-omega-way-out.cjs [--plants]
+ */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { load } = require('./red-glow/kit.cjs');
+const DIVE = 'cyclical/dive.ts';
+const PLANTS = {
+  'the web not stepped after the turn': [DIVE, '  if (whole) cyclicalEngine.step(cosmos, values, {', '  if (whole && cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset).n === cosmos.n) cyclicalEngine.step(cosmos, values, {'],
+  'the camera left where it was': [DIVE, '    overHole(cosmos, life);\n    state.dark', '    state.dark'],
+  'Infinity handed on': [DIVE, 'n > cosmos.n ? 1 : 0;', 'n > cosmos.n ? Infinity : 0;'],
+  'nobody put out': [DIVE, "(out || pastFarEnd(state, values))", '(pastFarEnd(state, values))'],
+  'out at a stroke, no dark': ['cyclical/way-out.ts', 'fade: 120,', 'fade: 1,'],
+  'no dark held': ['cyclical/way-out.ts', 'hold: 120,', 'hold: 0,'],
+  'the old galaxy fades out in the new cycle': [DIVE, 'state.dark = gone && (f >= STILL_FROM || n !== (state.phase?.life?.n ?? n)) ? 1 :', 'state.dark ='],
+  'its suns go out at a stroke as it is taken': [DIVE, '  if (goneNow(state, values)) return;\n', ''],
+  'a saved scene opens in a galaxy that is gone': [DIVE, 'if ((dot >= 0 || saved.place !== null) && goneAt(', 'if (false && goneAt('],
+  'the hole says nothing': ['cyclical/way-out.ts', "return kind === undefined ? ''", "return true ? ''"],
+  'motion off waits in the dark': [DIVE, 'return gone && (env.still === true || state.dark >= 1);', 'return gone && state.dark >= 1;'],
+};
+const names = Object.keys(PLANTS);
+const planted = process.env.WAY_OUT_PLANT;
+if (process.argv.includes('--plants')) {
+  let caught = 0;
+  const todo = [...names];
+  const one = async () => {
+    for (let name = todo.shift(); name !== undefined; name = todo.shift()) {
+      const said = await new Promise((done) => {
+        const run = spawn(process.execPath, [__filename], { env: { ...process.env, WAY_OUT_PLANT: name } });
+        let text = '';
+        for (const s of [run.stdout, run.stderr]) s.on('data', (d) => (text += d));
+        run.on('exit', (code) => done(code === 0 ? null : (text.split('\n').find((l) => l.includes('AssertionError')) ?? `BROKE: ${text.slice(0, 300)}`)));
+      });
+      const ok = said !== null && !said.startsWith('BROKE');
+      if (ok) caught += 1;
+      console.log(`${ok ? 'caught' : 'NOT CAUGHT'}: ${name}${said === null ? '' : ` (${said.slice(0, 200)})`}`);
+    }
+  };
+  Promise.all([one(), one(), one()]).then(() => {
+    console.log(`the way out: ${caught} of ${names.length} plants caught`);
+    process.exit(caught === names.length ? 0 : 1);
+  });
+  return;
+}
+
+const K = load(undefined, planted === undefined ? 'way-out' : `way-out-${names.indexOf(planted)}`, planted === undefined ? null : PLANTS[planted]);
+const at = (f) => require(path.join(K.OUT, `${f}.js`));
+const { S, C, D, R, P, palette, ground } = K;
+const { farSky } = at('starfieldplus/galaxy');
+const GAL = at('cyclical/galaxies');
+const values = { ...at('cyclical/looks').OMEGA_DEFAULT, minutes: 10, detail: 'high', cell: 4, pointer: 'ignore' };
+const LENGTH = 600_000, N = 2520, [w, h] = [240, 136];
+const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground, still: false };
+const px = new Uint32Array(w * h);
+let now = 0;
+S.CYCLICAL_CLOCK.now = () => now;
+const moment = (n, f) => C.CYCLE_EPOCH + (n + f) * LENGTH;
+let claims = 0;
+const ok = (yes, what) => { assert.ok(yes, what); claims += 1; };
+const E = D.omegaEngine;
+const step = (state, k = 1, e = env) => { for (let j = 0; j < k; j += 1) { now += 1000 / 60; E.step(state, values, e); } };
+const draw = (state, e = env) => { px.fill(0); E.render(state, values, px, palette, e); let lit = 0; for (const p of px) if (p !== 0) lit += p & 255 | (p >>> 8) & 255 | (p >>> 16) & 255 ? ((p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255)) / 765 : 0; return lit; };
+const cycle = R.makeCycle(0, N, { detail: 'high' });
+const places = P.placesOf(cycle);
+const holeOf = (state, id) => { const k = state.cosmos.cycle.holes.findIndex((x) => x.id === id); return k < 0 ? null : { k, x: state.cosmos.rails.holeX[k], y: state.cosmos.rails.holeY[k] }; };
+const idOf = (dot) => cycle.holes[cycle.owner[dot]].id;
+// (Within three cells: the hole moves on a little while it is dark.)
+/** Into a galaxy at `f`, and to one of its worlds. */
+const inside = (dot, f, e = env) => {
+  now = moment(N, f);
+  const state = E.init(e, values);
+  E.step(state, values, e);
+  D.dive(state, dot, values, e);
+  for (let k = 0; k < 300 && state.rung !== 'galaxy'; k += 1) step(state, 1, e);
+  assert.equal(state.rung, 'galaxy', 'got in');
+  const g = state.galaxy;
+  const k = g.systems.findIndex((s) => s.planets.length > 0);
+  at('starfieldplus/sim').goTo(g, k, D.galaxyValues(state, values), 0);
+  g.visit.arrive = 1;
+  step(state, 20, e);
+  return state;
+};
+const spirals = [];
+for (let i = 0; i < cycle.matter.n && spirals.length < 2; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] < 0.35 && cycle.swallow[i] > 0.6 && cycle.swallow[i] < 0.8) spirals.push(i);
+const dot = spirals[0];
+const taken = cycle.swallow[dot];
+const overHole = (state, id) => { const at0 = holeOf(state, id); const c = state.cosmos.root.cam; return at0 !== null && Math.hypot(c.x - at0.x, c.y - at0.y) * w * c.z < 3; };
+
+/* 1. Its hole takes it. */
+{
+  const state = inside(dot, taken - 0.004);
+  now = moment(N, taken) - 100;
+  step(state);
+  const saved = JSON.parse(JSON.stringify(D.sceneOut(state)));
+  const before = draw(state);
+  ok(before > 20 && !state.dark, `a world to look at just before (${before.toFixed(0)})`);
+  const lights = [];
+  let out = -1;
+  for (let k = 0; k < 480; k += 1) {
+    step(state);
+    lights.push(draw(state));
+    if (state.rung === 'cosmos' && out < 0) out = k;
+    ok(state.rung === 'cosmos' || lights[k] > 0 || lights[k - 1] < 2, 'the galaxy is seen until it is dark');
+  }
+  ok(out > 100 && out < 150, `out ${(out / 60).toFixed(1)} s after its hole has it: about two seconds`);
+  const falls = lights.slice(0, out).map((l, k) => (k === 0 ? before : lights[k - 1]) - l);
+  ok(Math.max(...falls) < before * 0.12, `it goes dark by degrees (at most ${(100 * Math.max(...falls) / before).toFixed(0)}% of its light in one picture)`);
+  const dark = lights.filter((l) => l === 0).length / 60;
+  ok(dark > 1.4 && dark < 4, `a few seconds of the page's own dark (${dark.toFixed(1)} s)`);
+  ok(lights.at(-1) > 5, `then the web (${lights.at(-1).toFixed(0)})`);
+  ok(overHole(state, idOf(dot)), 'over the hole that has it');
+  const said = S.probeCyclical(state.cosmos, w / 2, h / 2, env);
+  ok(/^BLACK HOLE · .* · HOLDS YOUR SPIRAL$/.test(said ?? ''), `whose hover says what it holds (${said})`);
+  // 7. A roll out is a roll.
+  const was = { ...state.cosmos.root.cam };
+  E.action(state, 'wheel-out', values, env);
+  step(state, 90);
+  const is = state.cosmos.root.cam;
+  ok(was.z / is.z < 1.26 && was.z / is.z > 1.2 && Math.hypot(is.x - was.x, is.y - was.y) < 0.02, `a roll out after it is one roll (${(was.z / is.z).toFixed(2)} times)`);
+  // 5. The scene saved in it.
+  const put = (f, n = N) => { now = moment(n, f); const s = E.init(env, values); D.sceneIn(s, saved, values, env); return s; };
+  ok(put(taken - 0.05).rung === 'galaxy', 'a scene saved in it opens in it while it is there');
+  const late = put(taken + 0.02);
+  ok(late.rung === 'cosmos' && overHole(late, idOf(dot)), 'and over its hole once it is gone');
+  ok(put(0.9).rung === 'cosmos' && put(0.9, N + 1).rung === 'cosmos', 'and on the web from POINT B, of this cycle or another');
+  const old = put(0.5, N + 1);
+  ok(old.rung === 'galaxy', 'in another cycle it opens as it was saved');
+  now = moment(N + 2, 0.4);
+  step(old, 61);
+  ok(old.rung === 'galaxy' && old.cosmos.n === N + 2 && Math.abs(old.cosmos.rails.f - 0.4) < 0.01, `with the web brought to now round it (${old.cosmos.n - N}, ${old.cosmos.rails.f.toFixed(2)})`);
+}
+/* The picture you had goes dark as it was: from outside it, its suns are all there still. */
+{
+  now = moment(N, taken - 0.01);
+  const state = E.init(env, values);
+  step(state);
+  D.dive(state, dot, values, env);
+  for (let k = 0; k < 300 && state.rung !== 'galaxy'; k += 1) step(state);
+  now = moment(N, taken) - 50;
+  step(state, 1);
+  const was = draw(state);
+  step(state, 40);
+  ok(state.rung === 'galaxy' && state.dark > 0.2, 'going dark');
+  const { dark } = state;
+  state.dark = 0;
+  const is = draw(state);
+  state.dark = dark;
+  ok(Math.abs(is / was - 1) < 0.15, `under the dark it is as it was (${was.toFixed(0)}, then ${is.toFixed(0)})`);
+}
+/* 2 and 3. POINT B, and the turn, come upon at a stroke. */
+for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the next cycle', N + 1, 0.066], ['in the next cycle at half past', N + 1, 0.5]]) {
+  const state = inside(dot, 0.5);
+  now = moment(n, f);
+  let hour = null;
+  const real = Object.getOwnPropertyDescriptor(farSky, 'hour');
+  Object.defineProperty(farSky, 'hour', { configurable: true, get: () => real?.value, set: (v) => { if (v !== undefined) hour = v; } });
+  draw(state);
+  Object.defineProperty(farSky, 'hour', real ?? { value: undefined, writable: true, configurable: true });
+  ok(Number.isFinite(hour) && hour >= 0 && hour <= 1, `${who}: the hour a picture is given is one (${hour})`);
+  let seen = 0;
+  for (let k = 0; k < 300; k += 1) {
+    step(state);
+    const lit = draw(state);
+    if (state.rung !== 'cosmos' && lit > 0) seen += 1;
+    const said = E.meters(state, values, env);
+    if (k > 2) ok(!said.some((m) => m.id === 'galaxy-stage') && state.cosmos.n === n, `${who}: the numbers are the web's alone, of now`);
+  }
+  ok(seen === 0, `${who}: no picture of a galaxy that is gone (${seen})`);
+  ok(state.rung === 'cosmos' && draw(state) > 0, `${who}: out on the web`);
+  if (n === N || holeOf(state, idOf(dot)) !== null) ok(overHole(state, idOf(dot)), `${who}: over its hole`);
+}
+/* 4. Motion off. */
+{
+  const still = { ...env, still: true };
+  const state = inside(dot, taken - 0.004, still);
+  now = moment(N, taken + 0.001);
+  step(state, 1, still);
+  ok(state.rung === 'cosmos' && !state.dark && draw(state, still) > 0 && overHole(state, idOf(dot)), 'motion off: the next still is the web over its hole');
+}
+/* 6. HOME, by whichever dot. */
+{
+  const own = S.homeDotOf(cycle);
+  const doors = [];
+  for (let i = 0; i < cycle.matter.n; i += 1) if (i !== own && GAL.galaxySeed(0, N, cycle.matter, i) === GAL.HOME_SEED) doors.push(i);
+  const [soon, late] = [doors.find((i) => cycle.swallow[i] < cycle.swallow[own] - 0.004), doors.find((i) => cycle.swallow[i] > cycle.swallow[own] + 0.004)];
+  if (late !== undefined) {
+    const state = inside(late, cycle.swallow[own] - 0.003);
+    now = moment(N, cycle.swallow[own]) + 50;
+    step(state, 130);
+    ok(state.rung === 'cosmos' && overHole(state, idOf(own)), 'HOME goes with its own dot, whichever you came in by');
+  }
+  if (soon !== undefined) {
+    const state = inside(soon, cycle.swallow[soon] - 0.002);
+    now = moment(N, cycle.swallow[soon] + 0.001);
+    step(state, 130);
+    ok(state.rung === 'galaxy' && !state.dark, 'and not with a dot you came in by');
+    D.climb(state, values, env);
+    ok(state.dot === own && !state.dark, 'and is left at its own');
+  }
+  ok(soon !== undefined || late !== undefined, 'HOME has another door');
+}
+console.log(`OUT BEFORE THE END: ${claims} claims`);
