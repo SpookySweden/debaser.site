@@ -392,7 +392,8 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     const steep = Math.hypot(g1, g2, g3);
     const tS = smooth(STEEP_FROM, STEEP_FULL, steep);
     const tH = smooth(HIGH_FROM, HIGH_FULL, h);
-    const t = tS > tH ? tS : tH;
+    // (No flat planes on a DROWNED or a SALT world: a stack narrower than a plane would be cut to a pyramid, a bench to a zigzag.)
+    const t = w.kind === 'drowned' || w.kind === 'salt' ? 0 : tS > tH ? tS : tH;
     if (t > 0) {
       fFacet(w, x, y, z, footprint, FACET_D);
       fDetail(w, x, y, z, h + (F_FACET[0] - h) * t, F_COARSE[1] + (F_FACET[1] - F_COARSE[1]) * t, F_COARSE[2] + (F_FACET[2] - F_COARSE[2]) * t, F_COARSE[3] + (F_FACET[3] - F_COARSE[3]) * t, t, footprint);

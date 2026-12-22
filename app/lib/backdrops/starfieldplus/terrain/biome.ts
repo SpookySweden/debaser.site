@@ -20,9 +20,11 @@
  * climate.ts stays the weather's brain (clouds and storms over time); these are the year's means the land is shaped by.
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
+import { drownedGround } from './drowned';
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { snoise } from './noise';
+import { saltGround } from './salt';
 
 /** The biomes, as numbers (one byte a sample in the tiles). */
 export const BIOME = {
@@ -107,6 +109,8 @@ const KIND_HEAT: Partial<Record<World['kind'], readonly [number, number]>> = {
   volcanic: [30, 80],
   // (Only once EDIT has set it turning: its eye closes, and it has belts and poles as any world.)
   eye: [10, 22],
+  drowned: [20, 28],
+  salt: [22, 40],
 };
 
 const mean = new WeakMap<World, Means>();
@@ -353,6 +357,10 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     if (burnt) return BIOME.BASALT;
     return h < 0.3 + 0.1 * j ? BIOME.DUNES : BIOME.HOT_DESERT;
   }
+
+  // DROWNED and SALT WORLDS: their land is all their own (no snow on a stack, no grass on a bench).
+  if (w.kind === 'drowned') return BIOME[drownedGround(w, x, y, z, h, slope, t + LAPSE * h, j)];
+  if (w.kind === 'salt') return BIOME[saltGround(w, x, y, z, h, slope, j)];
 
   // Snow and bare rock by height, temperature and slope.
   if (t < -12 + 4 * j) return wet > 0.05 ? (steep ? BIOME.ROCK : w.kind === 'ice' || h < 0.5 ? BIOME.ICE : BIOME.SNOW) : BIOME.COLD_DESERT;

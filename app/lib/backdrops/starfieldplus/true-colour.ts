@@ -19,7 +19,7 @@ import { LOOK } from './edits';
 import { bodiesOf } from './layers';
 import type { TerrainState } from './terrain';
 import { BIOME, BIOMES } from './terrain/biome';
-import { hueOf, huesApart, shareAt } from './terrain/hue';
+import { hueAge, hueOf, huesApart, shareAt } from './terrain/hue';
 import { hash32, stream } from './terrain/noise';
 import { huedPaletteOf, paletteOf, TONES } from './terrain/palette';
 import { hueWorldOf, kindOf, lightOf, type HueWorld, type World, type WorldKind } from './terrain/planet';
@@ -36,6 +36,8 @@ const FACES: Partial<Record<WorldKind, readonly Face[]>> = {
   metal: [[[BIOME.METAL, 0.6], [BIOME.MIRROR, 0.4]]],
   // (EYE WORLDS: the scorched middle is what its lit side shows most of.)
   eye: [[[BIOME.DUNES, 1]]],
+  drowned: [[[BIOME.SEA, 0.5], [BIOME.DEEP, 0.5]]],
+  salt: [[[BIOME.SALT, 1]]],
   airless: [[[BIOME.REGOLITH, 1]]],
 };
 /** The land a world with seas shows beside them when the hue rule colours it. */
@@ -61,7 +63,7 @@ export function worldKindOf(ts: TerrainState, systems: readonly StarSystem[], k:
   if (body === undefined) return 'gas';
   let idHash = 0;
   for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
-  return kindOf(body, lightOf(sys.suns[0].heat, body.starDistance), stream(hash32(UNIVERSE_SEED, idHash, 0x7e44a1))());
+  return kindOf(body, lightOf(sys.suns[0].heat, body.starDistance), stream(hash32(UNIVERSE_SEED, idHash, 0x7e44a1))(), hueAge({ key: `${UNIVERSE_SEED}:${body.id}`, age: 0.5 }));
 }
 
 /** What the hue rule reads of planet `p` of system `k` (null for a gas giant or a missing body), as TERRAIN makes it. */
