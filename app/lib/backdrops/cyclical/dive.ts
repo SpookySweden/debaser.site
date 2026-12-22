@@ -54,8 +54,8 @@ import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
-import { skyOf, type SkyGalaxy } from './websky';
+import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
 
@@ -760,7 +760,7 @@ function skyNow(state: OmegaState, env: EngineEnv): SkyGalaxy[] | null {
   const cam = cosmos.root.cam;
   const web = { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? liftsOf(cosmos.cycle).lift[dot] ?? 0), k: spreadAt(cosmos.rails.f) };
   const sky = skyOf(cosmos.cycle, cosmos.rails, dot, web, galaxy.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom));
-  return sky.length === 0 ? null : sky;
+  return sky.length === 0 ? null : skyIn(sky, webSeenIn(cosmos));
 }
 
 /** Dot `dot`'s galaxy made, to be drawn on the web from its own sky: its middle followed, as a dive finds it (nothing is marked found). */
@@ -1131,6 +1131,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     if (env.still === true) crowdAfter(crowd, galaxy, gv, { dots: CROWD_DOTS.most, light: crowd.light.room }, 60);
     crowdDots(crowd, galaxy, gv);
   }
+  // FOUR WAYS OF SEEING: the galaxies about you keep the inks they had on the web as you came in, so another layer has its own made.
+  if (state.sky) state.sky = skyIn(state.sky, SEEING.layer, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (dot) => webInkOf(state.cosmos, dot); });
   farSky.list = skyShown(state);
   farSky.hour = shareNow(state.cosmos, values);
   try {

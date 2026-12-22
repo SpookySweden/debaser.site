@@ -28,7 +28,7 @@ export function drawRails({
   h: number;
   camera: Camera;
   black: number;
-  planetColour: (tone: number, k?: number) => number;
+  planetColour: (tone: number, k?: number, a?: number) => number;
   white: number;
   size: number;
   readable: boolean;
@@ -63,7 +63,7 @@ export function drawRails({
         if (readable) {
           onRing.m = moon.m0 + moon.n * (out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state));
           onRing.e = moon.e;
-          onRing.ink = planetColour(moon.tone * 0.3 + 0.55, k);
+          onRing.ink = planetColour(moon.tone * 0.3 + 0.55, k, planet.a);
           onRing.light = Math.min(1, fade) * airy * Math.min(1, Math.max(0, ((moon.a + out) * moonScale * focal) / where.depth - 3) / ORBIT_FADE);
           onRing.disc = (moon.radius * size * focal) / where.depth;
         }
@@ -112,7 +112,7 @@ export function drawRails({
         if (gap < 1e-6) continue;
         if (gap < 1) [dx, dy] = [dx / gap, dy / gap];
         const [mhx, mhy] = [Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy)];
-        let moonCell = mix(farGround, planetColour(moon.tone * 0.3 + 0.55, k), HALO_LIGHT * fade * shown);
+        let moonCell = mix(farGround, planetColour(moon.tone * 0.3 + 0.55, k, planet.a), HALO_LIGHT * fade * shown);
         if (readable && mhx >= 0 && mhx < w && mhy >= 0 && mhy < h) {
           // (RT2 rule 3: a cell of its own over whatever brighter gas lies there, laid on as its round opens, so nothing switches.)
           const under = pixels[mhy * w + mhx];
@@ -137,7 +137,7 @@ export function drawMoons({
   h: number;
   camera: Camera;
   black: number;
-  planetColour: (tone: number, k?: number) => number;
+  planetColour: (tone: number, k?: number, a?: number) => number;
   size: number;
   focal: number;
   drawn: number;
@@ -176,7 +176,7 @@ export function drawMoons({
     }
     where.sx += bentX;
     where.sy += bentY;
-    const mcol = planetColour(moon.tone * 0.3 + 0.55, k);
+    const mcol = planetColour(moon.tone * 0.3 + 0.55, k, planet.a);
     const mx = -(at.x + moonAt.x), my = -(at.y + moonAt.y), mz = -(at.z + moonAt.z);
     const ml = Math.hypot(mx, my, mz) || 1;
     s.kind[drawn] = 2;

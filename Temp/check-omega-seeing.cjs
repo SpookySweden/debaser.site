@@ -347,6 +347,11 @@ function pictured(L, scene) {
     claim(7, 'after OMEGA\'s picture no layer is left on', Y.SEEING.layer === 'off');
     draw();
     claim(7, 'and switched off again, the old picture is back cell for cell', plain.equals(draw()));
+    // The galaxies about you, kept from the web as you came in: each layer's own inks, in the same places, and their own again after.
+    const skyIs = (layer) => { draw(layer); return (p.state.sky ?? []).map((g) => ({ ink: g.ink, at: [g.dot, g.x, g.y, g.z, g.size, g.flat, g.lean].join() })); };
+    const skies = [undefined, 'natural', 'gases', 'heat', undefined].map(skyIs);
+    const inksOf = (sky) => sky.map((g) => g.ink).join();
+    claim(7, `the ${skies[0].length} galaxies about you take each layer's inks, not the one you came in with, and give them back`, skies[0].length > 20 && inksOf(skies[2]) !== inksOf(skies[1]) && inksOf(skies[3]) !== inksOf(skies[1]) && inksOf(skies[3]) !== inksOf(skies[2]) && inksOf(skies[4]) === inksOf(skies[0]) && skies.every((sky) => sky.map((g) => g.at).join() === skies[0].map((g) => g.at).join()));
     // At the galaxy's great hole, whose light and streams keep colours of their own.
     p.act(O.TO_HEART ?? 'toheart');
     const g = p.sky();
@@ -388,6 +393,7 @@ const PLANTS = [
   { name: 'the far light keeps the layer before', part: 13, file: 'cyclical/darkmatter.ts', from: 'let key = `${SEEING.layer} ', to: 'let key = `', scene: 'far' },
   { name: 'the bent galaxies keep the layer before', part: 13, file: 'cyclical/darkweb.ts', from: ' && seen.way === SEEING.layer;', to: ';', scene: 'far' },
   { name: 'the bent galaxies NATURAL in every layer', part: 13, file: 'cyclical/darkweb.ts', from: '  const way = SEEING.layer;', to: "  const way: string = 'natural';", scene: 'far' },
+  { name: 'the galaxies about you keep the layer you came in with', part: 7, file: 'cyclical/dive.ts', from: 'if (state.sky) state.sky = skyIn(', to: 'if (state.sky && state.sky.length < 0) state.sky = skyIn(', scene: 'galaxy' },
   { name: 'the layer left on', part: 7, file: 'cyclical/dive.ts', from: 'seeThrough(null);', to: '', scene: 'galaxy' },
   { name: 'the hole keeps the layer\'s colours', part: 9, file: 'starfieldplus/around.ts', from: ' || sourcesIn !== SEEING.layer', to: '' },
   { name: 'one memory for every pane', part: 8, file: 'cyclical/sim.ts', from: "(state.seenIn ?? 'off') === SEEING.layer", to: "((globalThis.__one ??= 'off') === SEEING.layer || ((globalThis.__one = SEEING.layer), false))", scene: 'web' },

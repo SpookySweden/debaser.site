@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import { lineAt, lineStands, measuresAt, NO_MEASURE, unmeasured, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { galaxyLines, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
@@ -44,6 +44,11 @@ import HomeArrival from './HomeArrival';
  */
 /** On to the next way of seeing (`../../lib/backdrops/seeing/`): the corner's words and the V key. The reader's own, on anybody's page. */
 const seeNext = (): void => seeIn(nextWay({ layer: seenInNow() }).id);
+/** A press on the corner's words. One made with the pointer gives the page its keys back (the arrows, + and -, ESC fly the sky from the bare page). */
+const pressNext = (event: MouseEvent<HTMLButtonElement>): void => {
+  seeNext();
+  if (event.detail > 0) event.currentTarget.blur();
+};
 
 export default function CyclicalReadout() {
   // Read as a plain name: this file is typechecked before 'cyclical' joins the list of backgrounds (the hookup is its own commit).
@@ -89,13 +94,13 @@ export default function CyclicalReadout() {
       setSaid(undefined);
     };
   }, [shown, fast, minutes]);
-  // V, as the sky's other keys: on the bare page (or with the corner's own key just pressed), with nothing held. Whoever else hears the key hears it
+  // V, as the sky's other keys: on the bare page (or with the corner's own key, or the settings' SEEN IN, just pressed), with nothing held. Whoever else hears the key hears it
   // first (ANIMATE's V hides a drawing's layer), and one that took it keeps it.
   useEffect(() => {
     if (!ours) return;
     const key = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'v' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.target !== document.body && !(event.target instanceof Element && event.target.matches('[data-seen-in]'))) return;
+      if (event.target !== document.body && !(event.target instanceof Element && event.target.matches('[data-seen-in], [data-omega-way]'))) return;
       window.setTimeout(() => {
         if (!event.defaultPrevented) seeNext();
       }, 0);
@@ -150,7 +155,7 @@ export default function CyclicalReadout() {
         </div>
         </div>
         {/* The one control in the corner (Luke, 2026-12-22: "switchable layers"): the words say what you look through, a press looks through the next. */}
-        <button type="button" className="seen-in" onClick={seeNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
+        <button type="button" className="seen-in" onClick={pressNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
           {seenIn(values)}
         </button>
       </div>

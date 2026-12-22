@@ -58,7 +58,8 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   // system's number `k`; without one it is SKY's.
   const skyFor = (k: number | undefined) => bodies === 'sky' && !(picked === 'mix' && k !== undefined && k >= 0 && k < state.systems.length && wildAt(state, state.systems[k]));
   const sunColour = (heat: number, tone: number, k?: number) => (layer !== null ? sunInk(layer, palette, heat * cool) : skyFor(k) ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
-  const planetColour = (tone: number, k?: number) => (layer !== null && layer !== 'natural' ? worldInk(layer, palette, tone) : skyFor(k) ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
+  // (`a`: how far from its sun, where it is known: HEAT goes by it, a moon's by its planet's.)
+  const planetColour = (tone: number, k?: number, a?: number) => (layer === 'heat' && a !== undefined && k !== undefined && k >= 0 && k < state.systems.length ? worldWarm(palette, warmthAt(state.systems[k].heat, state.systems[k].radius, a)) : layer !== null && layer !== 'natural' ? worldInk(layer, palette, tone) : skyFor(k) ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
   // TRUE COLOUR (`./true-colour.ts`): a planet whose land TERRAIN draws close up is its land's hue from afar too.
   const landed = chosen !== 'white' && (state.features.terrain || TERRAIN.on);
   const planetInk = (k: number, p: number): number => {
