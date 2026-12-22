@@ -132,7 +132,7 @@ function claimsOf(L) {
   let round = def.defaults;
   const met = S.WAYS.map(() => { const at = on(round); round = { ...round, layer: S.nextWay(round).id }; return at; });
   claim(10, `the switch goes through ${met.join(', ')} and home`, new Set(met).size === S.WAYS.length && on(round) === 'natural');
-  claim(10, 'each has a line of its own, and colours of the reader\'s own claim none', new Set(S.WAYS.map((way) => S.seenIn({ ...def.defaults, layer: way.id }))).size === S.WAYS.length && !/HYDROGEN/.test(S.seenIn({ ...def.defaults, colours: 'rainbow' })));
+  claim(10, 'each has a line of its own, and colours of the reader\'s own claim none', new Set(S.WAYS.map((way) => S.seenIn({ ...def.defaults, layer: way.id }))).size === S.WAYS.length && !/HYDROGEN/.test(S.seenIn({ ...def.defaults, colours: 'rainbow' })) && S.wayTip({ ...def.defaults, colours: 'rainbow' }) !== S.WAYS[0].tip && S.wayTip({ ...def.defaults, colours: 'rainbow', layer: 'heat' }) === S.WAYS[2].tip);
   claim(10, 'NATURAL in colours of the reader\'s own is no layer', on({ ...def.defaults, colours: 'rainbow' }) === 'off');
   // Beside OMEGA's settings and not one of them: laid over whoever's they are, never stored with them.
   const memory = new Map();

@@ -137,7 +137,9 @@ const LENGTH = 60 * 60_000;
 const REAL = C.CYCLE_EPOCH + 24 * LENGTH + Math.round(0.3 * LENGTH);
 S.CYCLICAL_CLOCK.now = () => REAL;
 // (CROWD's dots are its own check's: check-cyclical-crowd-hookup.cjs. Here the galaxies are as they are without them.)
-const omegaValues = (changes = {}) => K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0, ...changes });
+// (COLOURS in MIX, the free colours both have: OMEGA comes in TRUE, seen through a layer (`seeing/`), which the plain engine
+// these pictures are held to has none of. The layers are held by check-omega-seeing.cjs.)
+const omegaValues = (changes = {}) => K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0, colours: 'mix', ...changes });
 
 // What the far stages switch off for STARFIELDPLUS's older pinned pictures, as Temp/check-starfieldplus.cjs holds them (that
 // check's own way, put back at once; the wrapper itself never touches them: 4).
@@ -185,7 +187,7 @@ function inGalaxy(env, values) {
   for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell' && key !== 'nebulae' && key !== 'colours') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
   // (NEBULAE is OMEGA's own, 60 where STARFIELDPLUS's is 0: OMEGA GRAND part 3, Luke 2026-12-11 "the nebulae needs to feel fuller" (def.ts).)
   ok(v.nebulae === 60 && sfp.nebulae === 0, "NEBULAE comes at OMEGA's own 60, STARFIELDPLUS's at 0");
-  // (COLOURS: OMEGA comes in its own MIX, Luke, 2026-12-11: "also yes make colours mix the default"; STARFIELDPLUS as it came.)
+  // (COLOURS: OMEGA comes in TRUE, seen as a camera would, Luke, 2026-12-22: "Yes, natural first (Recommended)"; STARFIELDPLUS as it came.)
   ok(v.colours === 'true' && sfp.colours === 'rainbow', `OMEGA comes in TRUE, STARFIELDPLUS in RAINBOW (${v.colours}, ${sfp.colours})`);
   // Updated on purpose 2026-12-11 (OMEGA SETTINGS; Luke: DOT SIZE comes at 4 for someone with nothing saved): GRID 4, as it came was 3.
   ok(v.cell === 4 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they do (GRID 4)");

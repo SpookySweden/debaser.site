@@ -17,12 +17,12 @@ export const WAYS: readonly Way[] = [
 /** The way of seeing these settings ask for (one that is none reads as the first). */
 export const wayOf = (values: Values): Way => WAYS.find((way) => way.id === values.layer) ?? WAYS[0];
 /** What it is, on a hover. */
-export const wayTip = (values: Values): string => (ownColours(values) ? 'OMEGA IN THE COLOURS YOU PICKED, NOT A CAMERA’S. COLOURS: TRUE IN ITS SETTINGS GIVES THE CAMERA’S' : wayOf(values).tip);
+export const wayTip = (values: Values): string => (ownColours(values) ? 'OMEGA IN PICKED COLOURS, NOT A CAMERA’S. COLOURS: TRUE IN ITS SETTINGS GIVES THE CAMERA’S' : wayOf(values).tip);
 const ownColours = (values: Values): boolean => wayOf(values).id === 'natural' && values.colours !== 'true';
 /** The one after it, round and round. */
 export const nextWay = (values: Values): Way => WAYS[(WAYS.indexOf(wayOf(values)) + 1) % WAYS.length];
-/** The corner's words. NATURAL in COLOURS of the reader's own is no camera's, so it says no more than that. */
+/** The corner's words. NATURAL in picked COLOURS (the reader's, or a worn look's) is no camera's, so it says no more than that. */
 export function seenIn(values: Values): string {
   const way = wayOf(values);
-  return ownColours(values) ? 'SEEN IN YOUR OWN COLOURS' : `SEEN IN ${way.label}. ${way.line}`;
+  return ownColours(values) ? 'SEEN IN PICKED COLOURS' : `SEEN IN ${way.label}. ${way.line}`;
 }

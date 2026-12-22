@@ -21,7 +21,10 @@ const isPart = (raw: unknown): raw is ScenePart => typeof raw === 'object' && ra
 function sceneOf(name: string, part: ScenePart): Scene {
   const { clock } = sandboxNow();
   const real = Date.now();
-  return { v: 1, name, savedAt: real, knobs: { ...backdropValues('cyclical') }, clock: { t: simNow(clock, real), rate: speedNow(clock, real) }, bodies: part.bodies, galaxy: part.galaxy, sky: part.sky };
+  // (Without the way of seeing: that is how the reader looks, no part of the moment.)
+  const knobs = { ...backdropValues('cyclical') };
+  delete knobs.layer;
+  return { v: 1, name, savedAt: real, knobs, clock: { t: simNow(clock, real), rate: speedNow(clock, real) }, bodies: part.bodies, galaxy: part.galaxy, sky: part.sky };
 }
 
 /** SANDBOX's clock put on a scene's moment. */

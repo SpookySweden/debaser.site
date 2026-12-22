@@ -92,7 +92,7 @@ shown(NOW);
 assert.equal(SEEN.words, 'SEEN IN HEAT. DUST TURNS TO MIST', 'in HEAT it says so');
 world.values = { readout: 'on', minutes: 60, colours: 'rainbow' };
 shown(NOW);
-assert.equal(SEEN.words, 'SEEN IN YOUR OWN COLOURS', 'and in colours of the reader\'s own it claims no camera');
+assert.equal(SEEN.words, 'SEEN IN PICKED COLOURS', 'and in colours of the reader\'s own it claims no camera');
 world.values = { readout: 'on', minutes: 60 };
 const lines = O.readoutAt(NOW, 60, world.meters);
 assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · COSMIC DAWN$/, `the moment is COSMIC DAWN, his act (${lines.title})`);
