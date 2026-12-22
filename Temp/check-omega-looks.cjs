@@ -309,7 +309,7 @@ assert.deepEqual(onKnobs(loaded[2].values), { ...CLASSIC, stars: 120, cell: 5, m
 assert.deepEqual(onKnobs(loaded[3].values), { ...CLASSIC, stars: 200 }, 'and one that held a NEBULAE loads without it, the rest as it was');
 // Written again it is stamped, stored against the new base, and reads back with the same values.
 const rewritten = store.rowObject(store.parseSavedBackdrops(JSON.parse(JSON.stringify(oldRow))));
-assert.equal(rewritten.scenes.cyclical._sb, 4, 'a list written now carries its base stamp (4 since NATURAL)');
+assert.equal(rewritten.scenes.cyclical._sb, 3, 'a list written now carries its base stamp (3 since D5)');
 assert.doesNotMatch(JSON.stringify(rewritten.scenes.cyclical._saved), /theme/, 'and no entry stores THEME');
 const again = store.parseSavedBackdrops(JSON.parse(JSON.stringify(rewritten))).scenes.cyclical.extras.saved;
 assert.deepEqual(again.map((e) => ({ ...onKnobs(e.values), theme: 0 })), loaded.map((e) => ({ ...onKnobs(e.values), theme: 0 })), 'read back the same after it has been rewritten');
@@ -354,9 +354,11 @@ assert.notDeepEqual(onKnobs(saving.parseSaved(def, oldList, looks.OMEGA_DEFAULT)
   const list3 = read({ _sb: 3, _saved: [{ n: 'NEW', c: 'mint', v: { stars: 120 } }] }).extras.saved;
   assert.equal(list3[0].values.detail, 'auto', 'D5: one stamped 3 that left DETAIL out is AUTO');
   const relist = store.rowObject(store.parseSavedBackdrops({ v: 2, scenes: { cyclical: { _sb: 2, _saved: [{ n: 'LEAN', c: 'mint', v: { stars: 120 } }] } } })).scenes.cyclical;
-  assert.deepEqual([relist._sb, relist._saved[0].v.detail, relist._saved[0].v.colours], [4, 'high', 'mix'], 'D5: rewritten the list carries today\'s _sb and the entry holds HIGH and its colours itself');
+  assert.deepEqual([relist._sb, relist._saved[0].v.detail, relist._saved[0].v.colours], [3, 'high', undefined], 'D5: rewritten the list carries _sb 3 and the entry holds HIGH itself');
   assert.deepEqual([2, 3].map((_sb) => read({ _sb, _saved: [{ n: 'LEAN', c: 'mint', v: { stars: 120 } }] }).extras.saved[0].values.colours), ['mix', 'mix'], 'NATURAL: a named setting saved before it keeps the colours it had');
-  assert.equal(read({ _sb: 4, _saved: [{ n: 'NEW', c: 'mint', v: { stars: 120 } }] }).extras.saved[0].values.colours, 'true', 'NATURAL: one saved since is in TRUE');
+  // One saved in TRUE says so itself: a page open from before NATURAL knows the base it is read against, and this one reads it back.
+  const since = store.rowObject(store.parseSavedBackdrops({ v: 2, scenes: { cyclical: { _sb: 3, _saved: [{ n: 'NEW', c: 'mint', v: { stars: 120, colours: 'true' } }] } } })).scenes.cyclical;
+  assert.deepEqual([since._sb, since._saved[0].v.colours, read(since).extras.saved[0].values.colours], [3, 'true', 'true'], 'NATURAL: one saved since is in TRUE, and written so');
   assert.equal(read(relist).extras.saved[0].values.detail, 'high', 'D5: and loads HIGH again');
   // STARFIELDPLUS is untouched: its own stamp stays 2, read and written as before (its old defaults: DRIFT 25, today's 76).
   const sfp = BACKDROP_DEFS.find((d) => d.id === 'starfieldplus');

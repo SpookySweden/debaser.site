@@ -172,7 +172,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
 
 /** The top bar's own keys and what the foot says for them. */
 export const BAR_HELP = {
-  theme: 'Matches every background to the site’s theme: colours, light and mood. The same switch as in PREFERENCES.',
+  theme: 'OMEGA takes the theme’s dark ground; its own colours stay true. The same switch as in PREFERENCES.',
   reset: 'Every setting back to how OMEGA comes. Locked settings and THEME stay as they are.',
   save: 'Keeps every setting as it is now in your list, to come back to. It is named SETTING and its number.',
   saved: 'Your saved settings: press one to put it on; its pencil names it, colours its words or deletes it.',
