@@ -1,6 +1,6 @@
 /**
  * THE SPARKLE's kit: the real engine in Node, no browser, compiled from a tree (`load(root, name)`), so today and the new one are drawn by the
- * same script. `plant`: [file, from, to], a line broken on purpose. Needs `typescript` (NODE_PATH may say where).
+ * same script. `plant`: [file, from, to, from, to...], lines broken on purpose. Needs `typescript` (NODE_PATH may say where).
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -20,8 +20,10 @@ function load(root = ROOT, name = 'now', plant = null) {
     done.add(file);
     let text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
     if (plant !== null && file.replace(/\\/g, '/').endsWith(plant[0])) {
-      if (typeof plant[1] === 'string' ? !text.includes(plant[1]) : !plant[1].test(text)) throw new Error(`plant text not found in ${plant[0]}: ${plant[1]}`);
-      text = typeof plant[1] === 'string' ? text.replace(plant[1], () => plant[2]) : text.replace(plant[1], plant[2]);
+      for (let k = 1; k < plant.length; k += 2) {
+        if (!text.includes(plant[k])) throw new Error(`plant text not found in ${plant[0]}: ${plant[k]}`);
+        text = text.replace(plant[k], () => plant[k + 1]);
+      }
       planted = true;
     }
     const js = ts.transpileModule(text, { compilerOptions: { module: 'commonjs', target: 'es2020', esModuleInterop: true } }).outputText;

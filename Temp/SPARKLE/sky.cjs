@@ -3,7 +3,7 @@ const { ROOT } = require('./kit.cjs');
 const N = 2520;
 function galaxy(K, nth = 0) {
   const cycle = K.R.makeCycle(0, N, { detail: 'high' }), places = K.P.placesOf(cycle), fit = [];
-  for (let i = 0; i < cycle.matter.n; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] >= 0.285 && cycle.ignite[i] <= 0.315 && cycle.swallow[i] > 0.78) fit.push(i);
+  for (let i = 0; i < cycle.matter.n; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] >= 0.285 && cycle.ignite[i] <= 0.315 && cycle.swallow[i] > 0.78 && cycle.tau[i] < 0.053) fit.push(i); // (One that uses its gas at the common pace, and is let live to a red old age.)
   const dot = fit[Math.min(fit.length - 1, nth)];
   return { dot, fit: fit.length, ignite: cycle.ignite[dot] * 60, tau: cycle.tau[dot] * 60, swallow: cycle.swallow[dot] * 60 };
 }

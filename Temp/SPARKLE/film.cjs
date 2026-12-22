@@ -73,8 +73,8 @@ async function whole() {
   await Promise.all([lane(), lane(), lane(), lane()]);
   if (bad > 0) throw new Error(`${bad} parts failed`);
   const raw = (n, which) => ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${PW}x${PH}`, '-r', String(FPS), '-i', path.join(folder, `${n}-${which}.raw`)];
-  const text = (words, size, x, y, colour) => `drawtext=text='${words}':font=DejaVu Sans Mono\\:style=Bold:fontsize=${size}:fontcolor=${colour}:x=${x}:y=${y}`;
-  const draws = plan.map((p, n) => `[${2 * n}:v]scale=iw*${PX}:ih*${PX}:flags=neighbor[a${n}];[${2 * n + 1}:v]scale=iw*${PX}:ih*${PX}:flags=neighbor[b${n}];[a${n}][b${n}]hstack,pad=iw:ih+${BAND}:0:${BAND}:black,drawbox=x=958:y=0:w=4:h=ih:color=white:t=fill,${text('TODAY', 44, 40, 18, 'white')},${text(p.title, 44, 1920 - 40 + '-tw', 18, 'yellow')},${text('NEW', 44, 1000, 18, 'white')}[v${n}]`);
+  const text = (words, size, x, y, colour) => `drawtext=text='${words}':fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf:fontsize=${size}:fontcolor=${colour}:x=${x}:y=${y}`;
+  const draws = plan.map((p, n) => `[${2 * n}:v]scale=iw*${PX}:ih*${PX}:flags=neighbor[a${n}];[${2 * n + 1}:v]scale=iw*${PX}:ih*${PX}:flags=neighbor[b${n}];[a${n}][b${n}]hstack,pad=iw:ih+${BAND}:0:${BAND}:black,drawbox=x=958:y=0:w=4:h=ih:color=white:t=fill,${text(process.env.LEFT || 'TODAY', 44, 40, 18, 'white')},${text(p.title, 44, 1920 - 40 + '-tw', 18, 'yellow')},${text(process.env.RIGHT || 'NEW', 44, 1000, 18, 'white')}[v${n}]`);
   const graph = `${draws.join(';')};${plan.map((_, n) => `[v${n}]`).join('')}concat=n=${plan.length}:v=1:a=0,format=yuv420p[out]`;
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...plan.flatMap((_, n) => [...raw(n, 'today'), ...raw(n, 'new')]), '-filter_complex', graph, '-map', '[out]', '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.1', '-preset', 'slow', '-crf', process.env.CRF || '20', '-maxrate', '6500k', '-bufsize', '13000k', '-movflags', '+faststart', path.join(folder, 'sparkle.mp4')], { stdio: 'inherit' });
   // The sheet: a picture from near the middle of each part (the old one: its prick), one under the other.

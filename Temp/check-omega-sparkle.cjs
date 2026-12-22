@@ -21,14 +21,14 @@ const PLANTS = {
   'by-chance': ['1', SPARKLE_TS, 'return ((h ^ (h >>> 16)) >>> 0) / 4294967296;', 'return Math.random();'],
   'by-what-you-saw': ['1', SPARKLE_TS, 'luck(s.seed, mine, deal, 13)', 'luck(s.seed, mine + s.slots.size, deal, 13)'],
   'blue-without-births': ['2', SPARKLE_TS, 's.blue[Math.max(0, Math.min(STEPS, step))] ?? 0', '2'],
-  'blue-without-gas': ['3', SPARKLE_TS, 'if (still <= 0) return -1;', 'if (still <= 0) return pick(s.old, v);'],
+  'blue-without-gas': ['3', SPARKLE_TS, 'if (still <= 0) return -1;', 'if (still <= 0) return pick(s.old, v);', 'inGas[book.born[k]] += Math.min(1, book.gas[k] / SPARKLE.crowdGas);', 'inGas[book.born[k]] += 1;'],
   'late-ones-need-gas': ['3', SPARKLE_TS, 'const all = young + s.late[step];', 'const all = young + (gassed ? s.late[step] : 0);'],
   'push-ignored': ['4', SPARKLE_TS, 'let want = u * all - still;', 'let want = -1;'],
   'no-limit-to-pricks': ['5', SPARKLE_TS, 'seat: 700,', 'seat: 200,'],
   'fast-time-is-fast': ['5', SPARKLE_TS, 'const over = Math.log2(Math.max(1, Math.abs(pace) / SPARKLE.calmTo)) || 0;', 'const over = 0;'],
   'points-blink': ['6', SPARKLE_TS, 'swell: 1600,', 'swell: 40,'],
   'motion-off-ignored': ['6', SPARKLE_TS, 'if (still) {', 'if (still && s.crowds === null) {'],
-  'over-the-suns': ['7', 'starfieldplus/sim.ts', /  drawSparkle\(gassed\);\n(  const listed = [^\n]*\n)/, '$1  drawSparkle(gassed);\n'],
+  'points-on-suns': ['7', SPARKLE_TS, 'clear: 22,', 'clear: 0,'],
 };
 if (process.argv.includes('--plants')) {
   const left = Object.keys(PLANTS);
@@ -240,6 +240,6 @@ if (on('7')) {
   console.log(`suns behind a point: ${dimmed} of ${suns}`);
   const s = spirals[0].make();
   const picks = Array.from({ length: 1000 }, (_, i) => Sp.placeAt(s, 400, (i + 0.5) / 1000, (i * 0.618) % 1));
-  ok(picks.every((i) => spirals[0].input.suns.every((sun) => Math.hypot(sun.x - s.x[i], sun.y - s.y[i], sun.z - s.z[i]) >= Sp.SPARKLE.clear * 0.999)), '7: no point stands on a sun you can go to');
+  ok(picks.every((i) => spirals[0].input.suns.every((sun) => Math.hypot(sun.x - s.x[i], sun.y - s.y[i], sun.z - s.z[i]) >= 21.9)), '7: no point stands on a sun you can go to');
 }
 console.log(`THE SPARKLE: ${claims} claims held`);
