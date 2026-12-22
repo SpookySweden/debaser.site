@@ -85,6 +85,12 @@ const SECTIONS: { heading: string; lines: string[] }[] = [
     ],
   },
   {
+    heading: 'THE WEB KEY ON MEDIA’S SEARCH',
+    lines: [
+      'WEB, the key beside MEDIA’s search box, is off until you press it (or open an address with web=1 in it, as a shared search made with it on has). While it is on, the words you search for also go to an outside web search: Marginalia Search, or Wiby when Marginalia does not answer or finds nothing. The site’s server sends them, from its owner’s home connection, as words alone: never your address, your account, a cookie or anything else about you. With WEB off, neither is asked anything. The site does not write those words down or keep them: to stop the key being used as a free search engine, the server only counts, in its memory, how many web searches came from each internet address in the last day. No page that is found is fetched until you open it, in BROWSER (above). NOT FOR ME or MORE LIKE THIS on a page keeps its address and title in your private history, like on any other card.',
+    ],
+  },
+  {
     heading: 'THE DEBASER EXTENSION',
     // SIGN-IN COPY's day (0.9.4): a default the coordinator took on 2026-11-30, not yet chosen by Luke (SPEC-seeing-machine decision 84).
     lines: [
