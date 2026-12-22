@@ -84,9 +84,9 @@ export const SCARS = { from: 192, keep: 0.5, ages: 8 };
 /** The bump each black hole puts in the next cycle's ripples: height (in the ripples' own spread) and width. */
 export const BUMP = { height: 2.4, width: 0.018 };
 /** How much small-scale ripple a wide PBH SPREAD adds. */
-const SPREAD_NOISE = 0.45;
+export const SPREAD_NOISE = 0.45;
 /** Matter follows the goo this far behind (a share of the cycle). */
-const LAG = 0.015;
+export const LAG = 0.015;
 /** How long a dot takes to fall into its black hole (a share of the cycle). */
 export const FALL = 0.012;
 /** Everything that is swallowed is inside by here, just before POINT B. */
@@ -253,7 +253,7 @@ export type Cycle = {
 };
 
 /** The ripples' power at wavenumber `k` (radians per unit). */
-function power(k: number): number {
+export function power(k: number): number {
   const k0 = 2 * Math.PI * SPECTRUM.k0;
   const r = k / k0;
   return k / ((1 + r * r) * (1 + r * r));
