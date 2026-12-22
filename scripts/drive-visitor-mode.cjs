@@ -208,12 +208,12 @@ async function newAccount(browser) {
   await page.locator('[data-dock] .dock-tile', { hasText: 'YOU' }).click();
   await page.waitForURL((url) => url.pathname.startsWith('/profile/'), { timeout: 120000 }).catch(() => undefined);
   await sleep(2500);
-  check((await screen(page)).path === '/profile/vm-new' && (await page.locator('[data-dock-window="account"]').count()) > 0, 'YOU opens your profile with ACCOUNT over it', (await screen(page)).path);
+  check((await screen(page)).path === '/profile/vm-new' && (await page.locator('[data-account-window-who="account"]').count()) > 0, 'YOU opens your profile with ACCOUNT over it', (await screen(page)).path);
   await page.screenshot({ path: join(OUT, 'you-signed-in.png') });
 
   await go(page);
-  await page.getByRole('button', { name: /SETTINGS/ }).first().click();
-  await page.getByRole('button', { name: /PREFERENCES/ }).first().click();
+  await page.locator('[data-side-panel] button', { hasText: 'SETTINGS' }).first().click();
+  await page.locator('[data-side-panel] button', { hasText: 'PREFERENCES' }).first().click();
   const row = page.locator('[data-preferences-mode]');
   await row.waitFor({ timeout: 30000 });
   await row.scrollIntoViewIfNeeded();
