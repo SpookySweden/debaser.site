@@ -16,7 +16,7 @@ export const DWARFS = {
   /** How much potential it takes to go out: its light over this much above `spentBelow`, its dimming over this much below. */
   goesOut: 0.05,
   /** And how much it must have burnt since its first suns for its light to be whole: one that lights in a lit spell swells up too, and never blinks on. */
-  comesOn: 0.005,
+  comesOn: 0.02,
   /** A lit spell is one slot long (ms); the slot's own luck says whether it is lit. */
   slotMs: 4000,
   /** How long the light takes to come up or go down at a slot's edge (ms): a slow swell, so the field never flickers. */
