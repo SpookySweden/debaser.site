@@ -764,19 +764,21 @@ const rolledOut = (state, values, env, most = 80) => {
   const { farSky } = require(path.join(OUT, 'starfieldplus/galaxy.js'));
   let hour;
   Object.defineProperty(farSky, 'hour', { configurable: true, enumerable: true, get: () => hour, set: (now) => { if (now !== undefined) hour = now; } });
+  // (In free colours: TRUE, as OMEGA comes since 2026-12-22, is seen through a layer, which the plain one has none of: `seeing/`.)
+  const free = { ...v, colours: 'mix' };
   const through = play(
-    (e) => engine.step(state, v, e),
-    (px, e) => engine.render(state, v, px, palette, e),
-    (a, e) => engine.action(state, a, v, e),
-    (x, y, m, e) => engine.press(state, x, y, v, e, m),
-    (x, y, e) => engine.probe(state, x, y, v, e),
+    (e) => engine.step(state, free, e),
+    (px, e) => engine.render(state, free, px, palette, e),
+    (a, e) => engine.action(state, a, free, e),
+    (x, y, m, e) => engine.press(state, x, y, free, e, m),
+    (x, y, e) => engine.probe(state, x, y, free, e),
     // OMEGA's own quiet readings (push 3: the scale, the time rate, for its readout) left aside: section 8 holds them.
-    (e) => engine.meters(state, v, e).filter((r) => r.quiet !== true),
+    (e) => engine.meters(state, free, e).filter((r) => r.quiet !== true),
     () => state.galaxy,
   );
   // The plain one runs on the knobs the dot's galaxy runs on (push 3: its phase laid over the reader's own; the clock stands
   // still here, so they stay as they are).
-  const lv = { ...O.galaxyValues(state, v) };
+  const lv = { ...O.galaxyValues(state, free) };
   const own = play(
     (e) => SFP.step(plain, lv, e),
     (px, e) => SFP.render(plain, lv, px, palette, e),
