@@ -88,7 +88,9 @@ async function open(options = {}) {
   const length = minutes * 60_000;
   // The moment: the next cycle, `at` of the way through, on the page's clock and the sky's thread's alike. (`+ boot`: it takes a while to open.)
   const share = (Date.now() - EPOCH) / length;
-  const by = (Math.floor(share) + 1 + at) * length - (Date.now() - EPOCH);
+  // (`--cycle`: a cycle by its number, so that the same places come back on another day or another commit.)
+  const asked = process.argv.includes('--cycle') ? Number(process.argv[process.argv.indexOf('--cycle') + 1]) : null;
+  const by = ((asked ?? Math.floor(share) + 1) + at) * length - (Date.now() - EPOCH);
   const shift = (ms) => {
     const real = Date.now.bind(Date);
     globalThis.__by = ms;
@@ -269,7 +271,13 @@ async function open(options = {}) {
       if (n % 3 === 0) await sleep(40);
       // (Slid off the screen, on a busy machine: back out a little, and on again.)
       const lost = s.x < 4 || s.y < 4 || s.x > WIDE / cell - 4 || s.y > TALL / cell - 4;
-      if (s.rung === 'cosmos') await sky.wheel(!lost);
+      if (n % 45 === 44 && s.rung === 'cosmos') {
+        // (Not in after so many: all the way out, and begin again.)
+        for (let k = 0; k < 20; k += 1) await sky.act('wheel-out');
+        await sleep(1500);
+        continue;
+      }
+      if (s.rung === 'cosmos') await sky.act(lost ? 'wheel-out' : 'wheel-in');
       await sleep(gap);
     }
     await sleep(800);

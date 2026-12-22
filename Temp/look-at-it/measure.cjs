@@ -33,7 +33,7 @@ async function flicker(sky, ms = 4000, box = null) {
         m.n += 1;
         m.changed += changed / cells;
         m.flips += flips / cells;
-        m.worst = Math.max(m.worst, changed / cells);
+        if (changed / cells > m.worst) [m.worst, m.pair] = [changed / cells, [m.b, pixels.slice(), w, h]];
       }
       m.a = m.b;
       m.b = pixels.slice();
@@ -48,6 +48,29 @@ async function flicker(sky, ms = 4000, box = null) {
     const pc = (v) => +(100 * v).toFixed(3);
     return { pictures: m.n, changedPercent: pc(m.changed / m.n), worstPercent: pc(m.worst), flipsPercent: pc(m.flips / m.n), boilPercent: pc(boil) };
   });
+}
+
+/** The two pictures between which most changed in the last `flicker`, side by side in one file: what jumped, seen. */
+async function worstPair(sky, file) {
+  const got = await sky.ask(() => {
+    const pair = globalThis.__flick?.pair;
+    if (pair === undefined) return null;
+    const [a, b, w, h] = pair;
+    const text = (p) => {
+      const bytes = new Uint8Array(p.buffer);
+      let out = '';
+      for (let i = 0; i < bytes.length; i += 32768) out += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      return btoa(out);
+    };
+    return { a: text(a), b: text(b), w, h };
+  });
+  if (got === null) return false;
+  const raw = `${file}.raw`;
+  require('node:fs').writeFileSync(raw, Buffer.concat([Buffer.from(got.a, 'base64'), Buffer.from(got.b, 'base64')]));
+  const { spawnSync } = require('node:child_process');
+  spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${got.w}x${got.h}`, '-r', '1', '-i', raw, '-vf', 'format=rgb24,tile=2x1:padding=8:color=white,scale=iw*3:-1:flags=neighbor', '-frames:v', '1', '-q:v', '3', file]);
+  require('node:fs').rmSync(raw, { force: true });
+  return true;
 }
 
 /** The far galaxies drawn in the last picture: whole lengths in cells (twice the half length the code draws). */
@@ -122,7 +145,7 @@ async function leaps(sky, act) {
   return { pictures: all.length, biggestLight: [...list].sort((a, b) => b.step - a.step).slice(0, 6), biggestZoom: [...list].sort((a, b) => Math.abs(Math.log(b.zoomed)) - Math.abs(Math.log(a.zoomed))).slice(0, 6) };
 }
 
-module.exports = { flicker, near, dark, speed, leaps };
+module.exports = { flicker, near, dark, speed, leaps, worstPair };
 
 if (require.main === module)
   (async () => {
@@ -138,7 +161,10 @@ if (require.main === module)
       const wants = (f) => all || process.argv.includes(f);
       if (wants('--near')) console.log('TOO NEAR', JSON.stringify(await near(sky)));
       if (wants('--dark')) console.log('DARKER THAN THE PAGE', JSON.stringify(await dark(sky)));
-      if (wants('--flicker')) console.log('FLICKER', JSON.stringify(await flicker(sky)));
+      if (wants('--flicker')) {
+        console.log('FLICKER', JSON.stringify(await flicker(sky, Number(arg('--ms', '4000')))));
+        if (process.argv.includes('--pair')) await worstPair(sky, arg('--pair'));
+      }
       if (wants('--speed')) console.log('SPEED', JSON.stringify(await speed(sky)));
       if (wants('--words')) for (let n = 0; n < 4; n += 1, await sky.sleep(5000)) console.log(JSON.stringify(await sky.words()));
     } finally {

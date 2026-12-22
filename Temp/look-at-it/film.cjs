@@ -2,12 +2,13 @@
 /*
  * LOOK AT IT, the journeys: flown in a real browser, filmed, photographed and measured.
  *   node Temp/look-at-it/film.cjs --journey J2 --at 0.4 --out x.mp4 [--cell 5] [--theme signal] [--detail high] [--only world] [--kind ice] [--stage burning]
+ * `--cycle 2552 --dot 5596 --world 3:1`: the same universe, galaxy and world as a run before (its x.json says which).
  * Beside x.mp4 it leaves x.jpg (every stop, with the corner's words) and x.json (every number). LOOK_BASE=http://localhost:3000 uses a
  * server already up (`node Temp/look-at-it/film.cjs --serve` keeps one).
  */
 const fs = require('node:fs');
 const { open, film, sheet, serve, sleep, WIDE, TALL } = require('./omega.cjs');
-const { flicker, near, dark, speed, leaps } = require('./measure.cjs');
+const { flicker, near, dark, speed, leaps, worstPair } = require('./measure.cjs');
 
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 
@@ -16,7 +17,10 @@ async function arrive(sky, where, { stage = 'burning', kind, galaxy: sort, outli
   const s0 = await sky.see();
   if (s0.rung !== 'galaxy') {
     let list = [];
-    for (const wants of [{ stage, kind: sort, outlives }, { stage, outlives }, { stage }, { stage: 'burning' }, { stage: 'fading' }, { stage: 'young' }, {}]) {
+    // (`--dot 5596`, `--world 3:1`: the very galaxy and world of a run before, from its x.json. With `--cycle`, the same place exactly.)
+    const dot = arg('--dot', null);
+    if (dot !== null) list = [{ i: Number(dot), x: 0, y: 0 }];
+    else for (const wants of [{ stage, kind: sort, outlives }, { stage, outlives }, { stage }, { stage: 'burning' }, { stage: 'fading' }, { stage: 'young' }, {}]) {
       list = await sky.galaxies(wants);
       if (list.length > 0) break;
     }
@@ -46,6 +50,12 @@ async function arrive(sky, where, { stage = 'burning', kind, galaxy: sort, outli
       if (found !== null && (kind === undefined || found.kind === kind)) break;
     }
     if (found !== null) to = found;
+  }
+  const world = arg('--world', null);
+  if (world !== null) {
+    const [system, planet] = world.split(':').map(Number);
+    if (where !== 'star') to = { system, planet, kind: await sky.kind(system, planet) };
+    else to = { system, planet: -1 };
   }
   sky.world = to;
   await sky.fly(to.system, to.planet, 1000);
@@ -138,6 +148,7 @@ const JOURNEYS = {
       });
       await reel('still', async () => {
         const f = await flicker(sky, 8000, box);
+        await worstPair(sky, arg('--out', 'Temp/look-at-it/out/J3.mp4').replace(/\.mp4$/, '-worst-jump.jpg'));
         await stop(`${word}: STANDING STILL`, { day: await sky.day(), flicker: f, speed: await speed(sky, 3000) });
       });
       await reel('drag', async () => {
@@ -196,7 +207,8 @@ const JOURNEYS = {
   J5: {
     at: 0.45,
     async go(sky, { stop, reel, options }) {
-      const list = await sky.galaxies({ stage: options.stage ?? 'burning' });
+      let list = await sky.galaxies({ stage: options.stage ?? 'burning' });
+      if (list.length === 0) list = await sky.galaxies({});
       list.sort((a, b) => (a.kind === 'dwarf') - (b.kind === 'dwarf'));
       sky.galaxy = list[0];
       let told = {};
