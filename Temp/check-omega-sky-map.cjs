@@ -98,7 +98,7 @@ claim('how many is the map\'s own share alight, at every hour', () => {
     assert.ok(Math.abs(most - 0.16) < 0.01, `minute ${m}: ${share.toFixed(3)} of them, for ${counted(m / 60).toFixed(3)} alight on the map`);
   }
   assert.equal(M.shareAlight(cycle, 0.2), 0, 'none before the first is lit');
-  assert.equal(M.nightOf(cycle, p.st.sky, 0.2, () => 1).length, 0, 'nor any of the neighbours');
+  assert.equal(M.nightOf(cycle, p.st.sky, 0.2, () => () => 1).length, 0, 'nor any of the neighbours');
 });
 claim('each one with a shape is one of the map\'s nearest four, where the map has it and alight; every other is a single cell', () => {
   let [shapes, there, asked] = [0, 0, 0];

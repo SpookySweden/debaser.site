@@ -42,13 +42,14 @@ export function shareAlight(cycle: Pick<Cycle, 'ignite' | 'swallow'>, f: number)
 export type NightGalaxy = { x: number; y: number; z: number; shape: number; flat: number; lean: number; ink: number; lit: number };
 let kept: { of: readonly SkyGalaxy[] | null; cycle: object | null; step: number; list: NightGalaxy[] } = { of: null, cycle: null, step: -1, list: [] };
 const NONE: NightGalaxy[] = [];
-/** The neighbours in `sky` (`websky.ts`, made as you went in) that are alight at `f`; `inkOf`: the web's ink for a dot now. */
-export function nightOf(cycle: Pick<Cycle, 'ignite' | 'swallow'>, sky: readonly SkyGalaxy[] | null, f: number, inkOf: (dot: number) => number): NightGalaxy[] {
+/** The neighbours in `sky` (`websky.ts`, made as you went in) that are alight at `f`; `inks`: the web's inks as they are now, in the way of seeing looked through, asked for only when they are worked out again. */
+export function nightOf(cycle: Pick<Cycle, 'ignite' | 'swallow'>, sky: readonly SkyGalaxy[] | null, f: number, inks: () => (dot: number) => number): NightGalaxy[] {
   if (sky === null || !(f >= 0 && f < 1)) return NONE;
   const step = Math.floor(f * NIGHTMAP.steps);
   if (kept.of === sky && kept.cycle === cycle && kept.step === step) return kept.list;
   // (`sky` is nearest first.)
   const biggest = sky.slice(0, NIGHTMAP.shapes).reduce((most, g) => Math.max(most, g.size), 1e-9);
+  const inkOf = inks();
   const list: NightGalaxy[] = [];
   for (let n = 0; n < sky.length; n += 1) {
     const g = sky[n];
