@@ -61,3 +61,18 @@ was and stays clearly darker. From orbit it has 0.82 or more. It eases from one 
 - Not touched, for the coordinator to know: SALT flats close up are as light as snow was (about 0.9).
 - The two heaviest views to time: a clear day over snow at 1.02 radii (the cell-by-cell ground at its widest), and the way down from 1.8 to 1.05 radii over a
   temperate world, where the snow's colours are worked out anew each frame (eighteen colours, nothing per cell).
+
+# FOLLOW goes to an EYE world (his pick, film a)
+`9-follow-goes-to-an-eye-world.mp4`: 12 seconds of the real sky in a real browser, FOLLOW pressed for real at its sun, in an ordinary galaxy at the speed OMEGA opens
+at: the last two and a half seconds of the flight, then nearly one whole round (10 seconds) of the world. The eye stays in sight; the stars turn behind.
+- Only EYE worlds stop being skipped. The other skipped inner planets stay skipped, and so does an EYE world whose sun, drawn that big, has swallowed it.
+- The view turns with it at up to 1.5 times the world's own average speed (never over the old limit for any other planet). On a stretched orbit it lets the world get a
+  little ahead where it rushes past its sun, and catches up after. Its turning always changes gently: setting off, arriving, let go by a drag, TIME changed.
+- A click on an EYE world, or rolling in over one, gives the same view: it is the same flight.
+- With TIME up so high that the world would whirl (more than about one sixth of a round a second) it is still come to by day, then the old limit holds and it falls behind, as
+  every fast planet does today.
+- Not new, for the coordinator to know: a scene saved at a planet and loaded again does not keep to its day side, on any world, so not on these either.
+- `Temp/check-follow-eye.cjs` (new), with ten planted faults, each seen red. Over 18 EYE worlds, 30 seconds each: the eye well round to the front 97% of the time, out of
+  sight 1% or less (the most stretched and steepest orbits).
+- The two heaviest views to time: an EYE world followed for a whole round from the distance FOLLOW comes to (the sky turns under every star each frame), and the same with
+  the glow and the galaxy's middle in view. The new sums themselves are a handful a frame.
