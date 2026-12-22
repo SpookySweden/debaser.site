@@ -62,7 +62,7 @@ const STORED = 'debaser.site.backdrop.cyclical.v1';
   console.log('\nWho opens in what');
   for (const [who, stored, wants] of [
     ['somebody whose copy moved other settings', { _d: 3, stars: 120, sky: 70 }, 'SEEN IN NATURAL. RED IS HYDROGEN'],
-    ['somebody who picked rainbow', { _d: 3, colours: 'rainbow' }, 'SEEN IN YOUR OWN COLOURS'],
+    ['somebody who picked rainbow', { _d: 3, colours: 'rainbow' }, 'SEEN IN PICKED COLOURS'],
   ]) {
     const { context, page } = await open(stored);
     say((await words(page)) === wants, `${who}: ${await words(page)}`);

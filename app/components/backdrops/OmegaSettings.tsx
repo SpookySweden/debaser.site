@@ -8,7 +8,7 @@ import { GHOST_SECONDS, fireBackdropAction, ghostState, serverGhostState, startG
 import { setBackdropLock, setBackdropSway, setBackdropValues } from '../../lib/backdrops/store';
 import { THEME_KEY } from '../../lib/backdrops/theme';
 import { seeIn } from '../../lib/backdrops/seeing/seen-in';
-import { WAYS } from '../../lib/backdrops/seeing/switch';
+import { seenIn, WAYS, wayTip } from '../../lib/backdrops/seeing/switch';
 import { setApplyThemeToBackdrops } from '../../lib/backdrops/theme-pref';
 import { resetValues } from '../../lib/backdrops/theme-switch';
 import { themeById } from '../../lib/ui/themes';
@@ -167,8 +167,9 @@ function WaysRow({ row, panel, watch }: { row: Extract<Row, { type: 'ways' }>; p
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1" role="group" aria-label={row.label}>
         {WAYS.map((way) => {
           const chosen = panel.values.layer === way.id;
+          const as = { ...panel.values, layer: way.id };
           return (
-            <button key={way.id} type="button" aria-pressed={chosen} title={way.tip} onClick={() => seeIn(way.id)} className={chosen ? KEY_ON : KEY} data-omega-way={way.id} {...explain(`Shows OMEGA in ${way.label}: ${way.line}.`, way.tip)}>
+            <button key={way.id} type="button" aria-pressed={chosen} title={wayTip(as)} onClick={() => seeIn(way.id)} className={chosen ? KEY_ON : KEY} data-omega-way={way.id} {...explain(`Shows OMEGA ${seenIn(as).replace('SEEN ', '')}.`, wayTip(as))}>
               [ {way.label} ]
             </button>
           );
