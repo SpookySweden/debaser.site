@@ -12,16 +12,19 @@ const { opt, CW, CH, FPS, N, start, minuteOf, FROM, TO, SECONDS, luma, png, fs, 
 const BY = 3;
 const BAND = 243;
 const [WIDE, TALL] = [CW * BY, CH * BY + BAND];
+/** `--close`: from inside, beside a star not lit yet (./close.cjs), not the map. */
+const inside = process.argv.includes('--close');
+const scene = () => (inside ? require('./close.cjs').close() : start(true));
 /** From (the hour's minute): its name, what goes on, how old the universe is. */
 const SAYS = [
-  ['0:00', 'THE RAINBOW', 'THE OPENING AS IT IS NOW', ''],
+  ['0:00', 'THE RAINBOW', inside ? 'SEEN FROM INSIDE IT' : 'THE OPENING AS IT IS NOW', ''],
   ['3:00', 'THE COLOURS COME LOOSE', 'EACH OPENS INTO THE WHOLE SPECTRUM', 'A SPLIT SECOND'],
   ['3:25', 'IT BUBBLES INTO WHITE', 'ALL COLOURS BOUND TOGETHER ARE WHITE', 'A SPLIT SECOND'],
   ['3:50', 'THE FIRST ELEMENTS', 'FOUR JOIN: HELIUM. SINGLE: HYDROGEN', '3 MINUTES'],
   ['4:07', 'SOUND', 'A WAVE RUNS OUT FROM EVERY THICK PLACE', 'TO 100 000 YEARS'],
   ['4:27', 'IT COOLS', 'WHITE, CREAM, GOLD, ORANGE', 'TO 380 000 YEARS'],
   ['4:44', 'FIRST LIGHT', 'IT CLEARS. THE OLDEST LIGHT WE CAN SEE', '380 000 YEARS'],
-  ['4:59', 'THE DARK', 'THE WEB WAS THERE ALL ALONG', ''],
+  ['4:59', 'THE DARK', inside ? 'NO SUN IS LIT YET' : 'THE WEB WAS THERE ALL ALONG', ''],
 ].map(([at, ...rest]) => [minuteOf(at), ...rest]);
 function painter(run) {
   const { wordCells, wordWidth } = run.e.lib('cyclical/map-words.ts');
@@ -69,7 +72,7 @@ function painter(run) {
 
 /** Large pictures in order, one under another (a phone's width), each with its words. */
 if (opt('sheet') !== null) {
-  const run = start(true);
+  const run = scene();
   const paint = painter(run);
   const at = opt('at').split(',').map(minuteOf);
   const rows = at.length;
@@ -104,7 +107,7 @@ if (opt('contact') !== null) {
 }
 
 if (opt('mp4') !== null) {
-  const run = start(true);
+  const run = scene();
   const paint = painter(run);
   const total = Math.round(SECONDS * FPS);
   fs.mkdirSync(path.dirname(opt('mp4')), { recursive: true });

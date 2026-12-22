@@ -58,7 +58,7 @@ function close() {
   G.drawGlow = (pixels, w, h, floor, ...rest) => {
     if (now >= Soup.SOUP.to) return undefined;
     sky.fill(0);
-    if (now <= Soup.SOUP.from || Soup.soupNeedsOpening(now)) D.drawUnseen(sky, w, h, view, cosmos.cycle, cosmos.rails, palette, floor, clock.now, false, () => floor);
+    if (now <= Soup.SOUP.from || Soup.soupNeedsOpening(now)) D.drawUnseen(sky, w, h, view, cosmos.cycle, { ...cosmos.rails, f: now }, palette, floor, clock.now, false, () => floor);
     else {
       const soup = Soup.soupOf(cosmos.cycle, null, true);
       Soup.drawSoup(sky, w, h, view, soup, now, palette, floor);
