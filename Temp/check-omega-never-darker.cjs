@@ -24,7 +24,7 @@ const PLANTS = [
   ['a streak begins darker than the page (its first cell is laid as it comes)', 'on-page.ts', 'under === 0 ? onPage(c) :', 'under === 0 ? c :'],
   ['a faint sun a black speck on a bright cloud', 'draw-bodies.ts', 'laidOn(pixels[y * w + x], s.colour[n])', 's.colour[n]'],
   ['the crowd of far stars black specks on a bright cloud', 'draw-bodies.ts', 'laidOn(dotSky[d], dotCol[d])', 'dotCol[d]'],
-  ['STARFIELDPLUS lit by it', 'draw-open.ts', 'PAGE.on = state.features.omega;', 'PAGE.on = true;'],
+  ['STARFIELDPLUS lit by it', 'draw-open.ts', 'PAGE.on = PAGE.rule && state.features.omega;', 'PAGE.on = true;'],
 ];
 if (process.argv.includes('--plants')) {
   let bad = 0;

@@ -18,6 +18,7 @@ import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, f
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOf, specOfDot, sunOf, workAhead } from './galaxies';
 import { NEBULAE } from '../starfieldplus/nebula/live';
 import { joinNebulae } from './nebula-hookup';
+import { joinSparkle } from './sparkle-hookup';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { CHART } from './chart';
 import { chartedCount, sunWords, systemChart } from './chart-words';
@@ -1062,6 +1063,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     // FATED (F1, F3, F4): the galaxy's own crashes, on the cosmos's moment, before its step.
     if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
     if (NEBULAE.on && (state.rung === 'galaxy' || state.rung === 'in')) joinNebulae(galaxy, shareNow(state.cosmos, values), state.seed === HOME_SEED, state.phase?.life ? fateOf(state.phase.life.fate) : null);
+    if (state.rung === 'galaxy') sparkleNow(state, galaxy, values, false);
     // (Not in the frame a dive makes it in: `renderOmega`.)
     // (Nor is anything in the hand while you go in, nor while a sinking body is held: FATED.)
     // HOME's drift turns the orbit before the step (STARFIELD's OK, 2026-12-13: the road then keeps the sun on its cell).
@@ -1114,6 +1116,11 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   }
 }
 
+/** THE SPARKLE (`sparkle-hookup.ts`), told the galaxy's life and the universe's moment. */
+function sparkleNow(state: OmegaState, galaxy: StarState, values: Values, whole: boolean): void {
+  joinSparkle(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, shareNow(state.cosmos, values), minutesOf(values), momentOf(state.cosmos), CYCLICAL_CLOCK.now(), whole);
+}
+
 export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const galaxy = state.galaxy;
   if (state.rung === 'cosmos' || galaxy === null) {
@@ -1138,6 +1145,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     return;
   }
   const gv = galaxyValues(state, values);
+  if (env.still === true) sparkleNow(state, galaxy, values, true);
   const crowd = CROWD_OF.get(galaxy);
   if (crowd !== undefined) {
     // Motion off: the one still picture has the whole crowd, not its first moment.
