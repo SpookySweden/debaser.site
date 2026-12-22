@@ -4,7 +4,7 @@
  * Says how long till each cloud was there, and keeps pictures at so many seconds after arriving.
  */
 const path = require('node:path');
-const { loader } = require('../SPLIT-OMEGA/same-sky.cjs');
+const { loader } = require('./loader.cjs');
 const { png, dyes } = require('./png.cjs');
 const thread = require('./thread.cjs');
 const ROOT = path.join(__dirname, '..', '..');

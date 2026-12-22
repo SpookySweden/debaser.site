@@ -1,6 +1,6 @@
 /* What the page pays to look kept pictures up, alone: each kind of view, one picture and two (`kept.ts` lay). node Temp/NEBULAE/laying.cjs [384x216] */
 const path = require('node:path');
-const { loader } = require('../SPLIT-OMEGA/same-sky.cjs');
+const { loader } = require('./loader.cjs');
 const L = loader(path.join(__dirname, '..', '..')), V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts'), K = L.of('starfieldplus/nebula/kept.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
 const [w, h] = (process.argv[2] ?? '384x216').split('x').map(Number), focal = 0.55 * w;
 const palette = Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))])), inks = { eye: Y.eyeOf('natural', palette), ground: 0, expose: 1 };
