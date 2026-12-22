@@ -379,6 +379,7 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     // (The plate's edge at THIS point, which biome.ts reads for lava: every read below would leave another point's.)
     const edge = OUT[4];
     const meeting = OUT[5];
+    const lift = OUT[6];
     // Speed (same numbers): a tile sampled this coarse reads nothing finer for its calm slope, so the first read serves.
     if (footprint >= D * CALM * 0.6) {
       F_COARSE[0] = h;
@@ -409,6 +410,7 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     OUT[0] = out;
     OUT[4] = edge;
     OUT[5] = meeting;
+    OUT[6] = lift;
     if (withSlope) {
       OUT[1] = g1 + (B_OUT[1] - g1) * land;
       OUT[2] = g2 + (B_OUT[2] - g2) * land;

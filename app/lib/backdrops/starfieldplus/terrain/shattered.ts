@@ -99,7 +99,7 @@ const TEAR = 0.034;
 const TEAR_FALL = 0.56;
 const TEAR_OCTAVES = 12;
 /** The furthest two plates' closeness can move against each other. */
-const TEAR_MOST = (2 * TEAR) / (1 - TEAR_FALL);
+const TEAR_MOST = (2 * Math.SQRT2 * TEAR) / (1 - TEAR_FALL);
 /** The two noises at the point (0, 4) and their slopes (1-3, 5-7). */
 const TORN = new Float64Array(8);
 
@@ -239,10 +239,17 @@ export function seamAt(w: World, x: number, y: number, z: number, edge: number, 
   return edge < SHATTER.burnt * (1 + 0.6 * n + 0.3 * (jitter - 0.5)) ? 1 : 0;
 }
 
-/** Whether a place is so high up its plate's lean that nothing has settled on it: bare rock along the raised edges, its line broken by the ground's own noise. */
-export function isBare(w: World, x: number, y: number, z: number, h: number, jitter: number): boolean {
-  if (h < BARE_FROM - 0.2) return false;
+/**
+ * Whether a place is so high up its plate's lean that nothing has settled on it: bare rock along the raised edges, its line broken by
+ * the ground's own noise. The plates that ride highest (`lift`, the plate's own) are bare nearly down to the sea and the sunk ones hardly
+ * at all, so by day a plate is told from its neighbour along the whole of its torn edge.
+ */
+export function isBare(w: World, x: number, y: number, z: number, h: number, lift: number, jitter: number): boolean {
+  const from = lift < 0 ? BARE_FROM + 0.2 : lift > RIDES_HIGH ? BARE_FROM - 0.3 : BARE_FROM;
+  if (h < from - 0.2) return false;
   const n = 0.6 * snoise(w.hillNoise, x * 9 - 4.4, y * 9 + 2.6, z * 9 + 7.1) + 0.4 * snoise(w.contNoise, x * 41 + 1.3, y * 41 - 6.8, z * 41 + 3.5);
-  return h > BARE_FROM + 0.16 * n + 0.08 * (jitter - 0.5);
+  return h > from + 0.16 * n + 0.08 * (jitter - 0.5);
 }
 const BARE_FROM = 0.42;
+/** A raised plate's lift (after `calm`: 0.064 to 0.12) from which it rides high. */
+const RIDES_HIGH = 0.088;
