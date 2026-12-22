@@ -23,7 +23,10 @@ function starsOf(K, g, book) {
   const best = (list, by) => list.reduce((b, x) => (b === null || by(x) > by(b) ? x : b), null);
   const middling = best(fit(1.05, 1.7, 3), near) ?? best(fit(0.9, 2, 2), near);
   const great = best(fit(8, 100, 1), ({ s }) => s.planets.length - s.reach / 60);
-  return { middling: middling?.k ?? -1, great: great?.k ?? -1, kelvinOf: V.kelvinOf };
+  // (And the middle of the piece of the galaxy the last part looks at: the most suns round it, with a few that die, well out from the heart.)
+  const round = ({ s }) => g.systems.reduce((n, o, j) => n + (Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z) < 420 ? 1 + (book.dies[j] < book.until - 40 ? 1.5 : 0) : 0), 0);
+  const patch = best(g.systems.map((s, k) => ({ s, k })).filter(({ s }) => Math.hypot(s.x, s.z) > 0.42 * R0 && Math.hypot(s.x, s.z) < 0.85 * R0), round);
+  return { patch: patch.k, middling: middling?.k ?? -1, great: great?.k ?? -1, kelvinOf: V.kelvinOf };
 }
 /** A path through [second, value] points, straight between them. */
 const along = (points, t) => { if (points.length === 1) return points[0][1]; let i = 1; while (i < points.length - 1 && points[i][0] < t) i += 1; const [[a, va], [b, vb]] = [points[i - 1], points[i]]; return va + (vb - va) * Math.max(0, Math.min(1, (t - a) / Math.max(1e-9, b - a))); };
@@ -34,13 +37,13 @@ function planOf(book, stars) {
   const { middling: a, great: b } = stars;
   const [ab, ad, bb, bd] = [m(book.born[a]), m(book.dies[a]), m(book.born[b]), m(book.dies[b])];
   const mass = (k) => (book.mass[k] / 1000).toFixed(1);
-  const hour = { title: 'A GALAXY THROUGH ITS HOUR', sun: a, secs: 15, whole: 0.45, pitch: -0.8, minutes: [[0, m(book.from) + 0.2], [9, 31], [15, Math.min(46, m(book.until) - 1)]] };
+  const hour = { title: 'A PIECE OF A GALAXY, AN HOUR', sun: stars.patch, secs: 17, pitch: -0.95, minutes: [[0, m(book.from) - 0.1], [11, 31], [17, Math.min(46, m(book.until) - 1)]], near: [[0, 'units 800']], wide: true };
   return [
-    { title: `BORN WITH ${mass(a)} SUNS`, sun: a, secs: 15, minutes: [[0, ab - 0.12], [1.5, ab + 0.1], [4, ad - 1.0], [8.5, ad - 0.04], [10.5, ad + 0.3], [15, ad + 1.9]], near: [[0, 0.62], [10.2, 0.62], [13.4, 'units 130'], [15, 'units 150']] },
+    { title: `BORN WITH ${mass(a)} SUNS`, sun: a, secs: 15, minutes: [[0, ab - 0.12], [1.5, ab + 0.1], [4, ad - 1.0], [8.5, ad - 0.04], [10.5, ad + 0.3], [15, ad + 1.9]], near: [[0, 0.62], [10.2, 0.62], [13.2, 'units 105'], [15, 'units 112']] },
     { title: `BORN WITH ${mass(b)} SUNS`, sun: b, secs: 10, minutes: [[0, bb - 0.12], [1.5, bb + 0.1], [3.5, bd - 1.0], [7.2, bd - 0.05], [8.5, bd + 0.08], [10, bd + 0.3]], near: [[0, 0.62], [10, 0.62]] },
     hour,
     // (Other ways to stand, for the looks alone.)
-    ...(LOOKS ? [{ ...hour, whole: 0.34, pitch: -0.7 }, { ...hour, whole: 0.52, pitch: -1.2 }] : []),
+    ...(LOOKS ? [{ ...hour, near: [[0, 'units 500']] }, { ...hour, near: [[0, 'units 1200']] }] : []),
   ];
 }
 const stateWords = { unborn: 'NOT BORN YET', shining: 'SHINING', swelling: 'SWELLING', ember: 'ITS SHELL, ITS EMBER', gone: 'GONE' };
@@ -75,7 +78,7 @@ function scene(K, of, p, w, h) {
       const stars = W.starsOf(g) / W.sunIn(g);
       zoom = St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, D.galaxyValues(state, values)) / stars / St.ZOOM_SYSTEM) ** p.whole * stars;
     } else zoom = Math.exp(along(p.near.map(([a, v]) => [a, Math.log(zoomFor(v))]), t));
-    Object.assign(g.visit, { zoom, shown: zoom, yaw: p.whole !== undefined ? Math.atan2(-s.x, -s.z) : 0.6 + 0.02 * t, pitch: p.whole !== undefined ? p.pitch : -0.62 });
+    Object.assign(g.visit, { zoom, shown: zoom, yaw: p.wide ? Math.atan2(s.x, s.z) + 0.6 : 0.6 + 0.02 * t, pitch: p.pitch ?? -0.62 });
   };
   for (let k = 0; k < (p.whole === undefined ? 1200 : 700) / 4; k += 1) { hold(0); go(4); }
   if (g.visit === null || g.visit.arrive < 1) throw new Error('the camera is not there yet');
@@ -125,7 +128,7 @@ async function part(n, which) {
     fs.writeSync(out, buf);
     const minute = along(p.minutes, t);
     const s = sunNow(book, p.sun, minute / 60);
-    words.push([t, minute, p.whole !== undefined ? '' : stateWords[s.state]]);
+    words.push([t, minute, p.whole !== undefined || p.wide ? '' : stateWords[s.state]]);
   }
   fs.closeSync(out);
   if (which === 'new') {
