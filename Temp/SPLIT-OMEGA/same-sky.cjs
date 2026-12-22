@@ -73,7 +73,8 @@ function omega(L, changes, { into = true, nth = 0, wide } = {}) {
   const { at, ...knobs } = changes; void at;
   const p = player(L, O.omegaEngine, L.of('cyclical/def.ts').CYCLICAL_DEF, knobs, wide);
   if (!into) return p;
-  p.skip(1);
+  // (Drawn once, as the page always has it before anybody goes in: the galaxies about you have their colours from the web, and none from one never drawn.)
+  p.run(1, 99);
   const m = p.state.cosmos.cycle.matter;
   let left = nth;
   let dot = -1;
