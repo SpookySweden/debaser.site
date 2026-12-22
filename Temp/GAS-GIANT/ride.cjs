@@ -2,6 +2,8 @@
  * RIDING LOW OVER A GAS GIANT: galaxy 1, sun 0, planet 1, STORM VOREL ridden, 600 x 323, DETAIL HIGH: the slowest view we know.
  *   node Temp/GAS-GIANT/ride.cjs profile [tree]              where the time goes: by function, and the dearest lines
  *   node Temp/GAS-GIANT/ride.cjs time <old tree> [pictures]  old, new, old again, a picture of each in turns (ms)
+ *   node Temp/GAS-GIANT/ride.cjs table <old tree> [pictures] the same for five views at DOT SIZE 4 and 5 (Luke's 2400 x 1290): this one, and a giant between two suns
+ *                                                         (QUODRA YUOS's third world, galaxy 1940073163, cycle 200, 4 minutes after its sun is caught; second suns on while timed)
  *   node Temp/GAS-GIANT/ride.cjs same <old tree>             every cell of old and new, riding, rolling out and by night
  *   node Temp/GAS-GIANT/ride.cjs painters <old tree> [how many]   the two painters (bands, clouds) asked for planets of every kind, cell for cell
  * A tree is a commit (its `app/lib` is taken out of git), or a folder that holds `app/lib`; this one when left out. One process, no browser. Speed: never on SERVER.
@@ -11,7 +13,8 @@ const os = require('node:os');
 const path = require('node:path');
 const ts = require('typescript');
 const ROOT = path.join(__dirname, '..', '..');
-const ENV = { w: 600, h: 323, pointer: null, solids: [], random: () => 0.5 };
+const SIZE = Number(process.env.SIZE ?? 4);
+const ENV = { w: Math.ceil(2400 / SIZE), h: Math.ceil(1290 / SIZE), pointer: null, solids: [], random: () => 0.5 };
 
 /** The sky of `tree`, compiled into its own folder (so a profile names its files), with a clock of its own. */
 function sky(tree) {
@@ -37,7 +40,7 @@ function sky(tree) {
   const C = at('cyclical/cycle');
   at('cyclical/sim').CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + (420 + Number(process.env.MINUTE ?? 24) / 60) * 3_600_000;
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
-  return { at, engine: at('cyclical/dive').omegaEngine, values: at('knobs').parseValues(def, { ...def.defaults, detail: 'high', minutes: 60 }), palette, pixels: new Uint32Array(ENV.w * ENV.h) };
+  return { out: path.join(out, 'lib'), at, engine: at('cyclical/dive').omegaEngine, values: at('knobs').parseValues(def, { ...def.defaults, detail: 'high', minutes: 60 }), palette, pixels: new Uint32Array(ENV.w * ENV.h) };
 }
 const SCENE = { galaxy: 1, bodies: [], sky: { web: null, galaxy: { t: 100, along: 0, dot: -1, place: { stage: 'burning', age: 0.4, years: 5e9 }, visit: { system: 0, planet: 1, yaw: 0, pitch: 0, zoom: 1 }, hold: null, systems: [], moving: [], layout: 2 } } };
 /** At the planet, three rolls in, on the back of STORM VOREL. */
@@ -54,7 +57,38 @@ function ride(K) {
   if (s.galaxy.storms.ride === null) throw new Error('not riding');
   return { s, step, name: strong.name, draw: () => { engine.render(s, values, K.pixels, K.palette, ENV); return K.pixels; }, marks: () => engine.marks?.(s, values, ENV) };
 }
-module.exports = { sky, ride, ENV, ROOT };
+/** QUODRA YUOS's third world, its first sun on one side and the caught one on the other. `how`: 'whole' (all of it in view), 'fills' (the screen) or 'low' (over its cloud tops). */
+function between(K, how) {
+  const T = require('../SECOND-SUNS/stage.cjs');
+  const M = T.open(K.out);
+  Object.assign(M.F.BRIEF, { pass: true, caught: true });
+  const e = M.into(200, 0.3, 55).live.events.find((one) => one.kind === 'caught');
+  if (Math.abs(e.at - 0.477) > 0.001) throw new Error(`another sun is caught there now (${e.at})`);
+  const from = 240 - 14;
+  const g = M.into(200, e.at + from / 3600, 55, ENV.w, ENV.h, { detail: 'high' });
+  const { state, env, v, galaxy } = g;
+  let t = from;
+  const step = (n) => { for (let k = 0; k < n; k += 1) { M.at(200, e.at + (t += 1 / 60) / 3600); M.D.omegaEngine.step(state, v, env); } };
+  M.SP.goTo(galaxy, e.system, v, 2);
+  step(840);
+  const close = K.at('starfieldplus/closeup'), giants = K.at('starfieldplus/giants');
+  const { bandedDisc } = close, { cloudTops } = giants;
+  let [r, tops, two] = [0, 0, false];
+  close.bandedDisc = (...a) => { r = Math.max(r, a[5]); two ||= a[19] !== undefined; bandedDisc(...a); };
+  giants.cloudTops = (...a) => { tops += 1; two ||= a[8].two !== undefined; cloudTops(...a); };
+  const pixels = new Uint32Array(ENV.w * ENV.h), palette = T.inks(M.E);
+  const draw = () => { M.D.omegaEngine.render(state, v, pixels, palette, env); return pixels; };
+  const there = () => { [r, tops] = [0, 0]; draw(); return how === 'whole' ? r > 0 : how === 'fills' ? r > ENV.w * 0.62 && r < ENV.w * 1.2 : tops > 0 && r === 0; };
+  let rolls = 0;
+  while (!there()) { if ((rolls += 1) > 80) throw new Error(`never ${how}: ${r}`); M.D.omegaEngine.action(state, 'zoom-in', v, env); step(20); }
+  step(120);
+  draw();
+  const name = `${how}, radius ${r.toFixed(0)}${tops > 0 ? ', its cloud tops' : ''}${two ? ', two suns' : ', one sun'}`;
+  close.bandedDisc = bandedDisc;
+  giants.cloudTops = cloudTops;
+  return { s: state, step, name, draw, marks: () => {} };
+}
+module.exports = { sky, ride, between, ENV, ROOT };
 if (require.main !== module) return;
 
 const [mode, treeArg, count] = process.argv.slice(2);
@@ -107,9 +141,13 @@ if (mode === 'profile') {
     console.log('  the dearest lines');
     for (const [key, n] of [...lines].sort((a, b) => b[1] - a[1]).slice(0, 34)) { const [url, line] = key.split('|'); let text = ''; try { text = fs.readFileSync(url.replace(/^file:\/\/\/?/, process.platform === 'win32' ? '' : '/'), 'utf8').split('\n')[Number(line) - 1].trim().slice(0, 150); } catch { /* the engine's own */ } console.log(`  ${ms(n)}  ${path.basename(url)}:${line}  ${text}`); }
   })();
+} else if (mode === 'table') {
+  const { execFileSync } = require('node:child_process');
+  const old = path.resolve(tree);
+  for (const size of [4, 5]) for (const place of ['ride', 'whole', 'fills', 'low']) console.log(execFileSync(process.execPath, [__filename, 'time', old, String(count ?? 240)], { encoding: 'utf8', env: { ...process.env, SIZE: String(size), PLACE: place } }).trim().replace(/^/, `DOT SIZE ${size}: `));
 } else if (mode === 'time') {
   const PICTURES = Number(count ?? 400);
-  const all = [path.resolve(tree), ROOT, path.resolve(tree)].map((t) => { const K = sky(t); return { K, R: ride(K) }; });
+  const all = [path.resolve(tree), ROOT, path.resolve(tree)].map((t) => { const K = sky(t); const place = process.env.PLACE ?? 'ride'; return { K, R: place === 'ride' ? ride(K) : between(K, place) }; });
   const took = [[], [], []];
   for (let n = 0; n < PICTURES + 80; n += 1) for (let turn = 0; turn < 3; turn += 1) {
     const k = (n + turn) % 3;
@@ -119,7 +157,7 @@ if (mode === 'profile') {
   }
   const slow = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length * 0.95)];
   const less = (k) => middle(took[k].map((v, n) => v - took[0][n]));
-  console.log(`riding ${all[1].R.name} on ${os.cpus()[0].model}, ${PICTURES} pictures: old ${middle(took[0]).toFixed(2)}, NEW ${middle(took[1]).toFixed(2)}, old again ${middle(took[2]).toFixed(2)} ms (one in twenty slower than ${took.map((l) => slow(l).toFixed(2)).join(' / ')}); new less old ${less(1).toFixed(2)}, old less old ${less(2).toFixed(2)}`);
+  console.log(`${(process.env.PLACE ?? 'ride') === 'ride' ? 'riding ' : ''}${all[1].R.name} on ${os.cpus()[0].model}, ${PICTURES} pictures: old ${middle(took[0]).toFixed(2)}, NEW ${middle(took[1]).toFixed(2)}, old again ${middle(took[2]).toFixed(2)} ms (one in twenty slower than ${took.map((l) => slow(l).toFixed(2)).join(' / ')}); new less old ${less(1).toFixed(2)}, old less old ${less(2).toFixed(2)}`);
 } else if (mode === 'same') {
   // (The clock is held, and moves with the steps alone, the same for both: some of the sky does as much as it has time for, and main itself differed from main.)
   let ticks = 0;

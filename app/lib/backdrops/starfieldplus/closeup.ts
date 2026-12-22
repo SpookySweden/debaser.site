@@ -11,6 +11,7 @@
  * numbers: nothing is made anew while drawing.
  */
 import { mix, pixel } from '../engine';
+import { PAGE } from './on-page';
 import { seeded } from './universe';
 
 /** A sun bigger than this (radius in cells) gets a surface; a planet bigger than this gets bands or patches, and rings three. */
@@ -359,6 +360,7 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
   const inside = thick > 0 ? Math.max(0, 1 - thick * 0.6) ** 2 - 1e-6 : 2;
   // (And farther out than this there is no air either.)
   const beyond = (1 + thick) ** 2 + 1e-6;
+  const topRow = PAGE.on ? 0 : -MAP_W;
   const paceOf = (belt: number): number => spin * BELT_PACE * (hash(which * 31 + belt) * 2 - 1);
   if (frame !== undefined) for (let n = 0; n < belts.length && n <= bands + 1; n += 1) belts[n] = paceOf(n);
   const x0 = Math.max(0, Math.floor(cx - reach));
@@ -518,7 +520,7 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
         const gz = capped ? -capCos[bin] : -Math.sqrt(1 - d2);
         const north = frame[3] * gx + frame[4] * gy + frame[5] * gz;
         const lon = atanOf(frame[0] * gx + frame[1] * gy + frame[2] * gz, frame[6] * gx + frame[7] * gy + frame[8] * gz);
-        const along = ALONG[asinAt(-north)];
+        const along = Math.max(topRow, ALONG[asinAt(-north)]);
         if (bands > 0) {
           // Stripes round its axis, each belt going round at a pace of its own (`spin`: how far the world has turned).
           const v0 = (1 - north) * 0.5 * bands;
@@ -559,7 +561,10 @@ const ASIN_STEPS = 2048;
 const ASIN = Float32Array.from({ length: ASIN_STEPS + 1 }, (_, n) => Math.asin(-1 + (2 * n) / ASIN_STEPS));
 const asinAt = (v: number): number => Math.round(((v < -1 ? -1 : v > 1 ? 1 : v) + 1) * (ASIN_STEPS / 2));
 const asinOf = (v: number): number => ASIN[asinAt(v)];
-/** The patch map's row (where it starts) at each of the table's latitudes. */
+/**
+ * The patch map's row (where it starts) at each of the table's latitudes. (A hair of rounding makes the very first one row -1, where there is no map: a banded world
+ * had a hole of a few empty cells at its north pole. OMEGA's reads row 0 there; STARFIELDPLUS, frozen, keeps it.)
+ */
 const ROW_AT = Int32Array.from(ASIN, (lat) => Math.min(MAP_H - 1, Math.floor(((lat + Math.PI / 2) / Math.PI) * MAP_H)));
 const ALONG = ROW_AT.map((row) => row * MAP_W);
 /** A cloud's edge: clear under EDGE_LOW cover, solid from EDGE_LOW + 1 / EDGE_SPAN, dithered between. */
@@ -657,7 +662,7 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
       if (cover <= 0.02) continue;
       // Ragged: the patch map (turning with the grid) takes a bite out of thin cloud and fills in thick.
       const u = Math.floor((lon / (Math.PI * 2)) * MAP_W * 2) & (MAP_W - 1);
-      const vrow = ROW_AT[latAt];
+      const vrow = Math.max(PAGE.on ? 0 : -1, ROW_AT[latAt]);
       const ragged = cover + (patches[vrow * MAP_W + u] - 0.5) * 0.6 * Math.min(1, cover * 2);
       const solid = (ragged - EDGE_LOW) * EDGE_SPAN;
       if (solid <= LEASTS[(bx & 3) + ((by & 3) << 2)]) continue;

@@ -6,6 +6,7 @@
  *      And 20,000 rows laid on the hard place on purpose: the light, or a belt's or a map row's edge, at its height or its depth just inside a run, a hair off
  *      its border (chance alone met one in 300,000 pictures);
  *   2. and it is worth it: riding low over a gas giant most of its day side is filled that way (a margin made too wide once left 1 in 100, and nothing said so).
+ *   3. in OMEGA a banded world has no hole at its north pole (a row of the map that isn't there: empty cells in the light); in STARFIELDPLUS, frozen, it is as it was.
  * `--plants`: each fault of the list is put in and must be caught, at the claim it is about.
  */
 const assert = require('node:assert/strict');
@@ -27,6 +28,8 @@ const PLANTS = {
   'edges-not-dithered': [1, 'if (f > 0.14 && g < 0.86) runEven', 'if (f > 0 && g < 1) runEven'],
   'as-if-it-were-flat': [1, 'const jump = bend + ', 'const jump = '],
   'round-it-as-if-flat': [1, 'const aside = 0.02 + (jump / girth + (2 * bend) / girth ** 2) * PER_TURN + 0.3 * Math.abs(ua - ub);', 'const aside = 0;'],
+  'a-hole-at-the-pole': [3, 'const topRow = PAGE.on ? 0 : -MAP_W;', 'const topRow = -MAP_W;'],
+  'mended-where-it-is-frozen': [3, 'const topRow = PAGE.on ? 0 : -MAP_W;', 'const topRow = 0;'],
   'room-as-at-the-rim': [2, 'capStep[Math.min(CAP_BINS, ((out * CAP_BINS) | 0) + 1)]', 'capStep[CAP_BINS]'],
 };
 if (process.argv.includes('--plants')) {
@@ -125,13 +128,29 @@ console.log(`  ok  ${planets} planets, ${cells} cells: the same with runs and wi
     const light = turned([0.12, -0.12, -0.12 - air * 1.2][Math.floor(rnd() * 3)]);
     const bright = rnd() < 0.5 ? unit(here.map((v, i) => v + (rnd() - 0.5) * 0.3 * (i + 1))) : light;
     // (`bandedDisc` counts the light against the way it shines from: x and y as they are, z the other way about, as `on` has it.)
-    const north = turned(rnd() < 0.5 ? Math.sin((Math.round((Math.asin(rnd() * 1.98 - 0.99) / Math.PI) * 64) / 64) * Math.PI) : 1 - (2 * Math.round(rnd() * bands * 8)) / 8 / bands);
+    // (Or a column of the map: its pole on the row's own way, where a place's longitude turns back, and that column's edge laid there.)
+    const column = rnd() < 0.4;
+    const lean = 0.15 + rnd() * 1.2;
+    const flat = unit(along.map((v, i) => v - here[i] * (along[0] * here[0] + along[1] * here[1] + along[2] * here[2])));
+    const north = column ? here.map((v, i) => v * Math.cos(lean) + flat[i] * Math.sin(lean)) : turned(rnd() < 0.5 ? Math.sin((Math.round((Math.asin(rnd() * 1.98 - 0.99) / Math.PI) * 64) / 64) * Math.PI) : 1 - (2 * Math.round(rnd() * bands * 8)) / 8 / bands);
     const [e1, e2] = (() => { const q = unit(cross(north, Math.abs(north[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])); return [q, cross(north, q)]; })();
+    const [spin, which] = [column ? 0 : rnd() * 400, Math.floor(rnd() * 4000)];
+    if (column) {
+      // (`closeup.ts` hash: where this world's map begins; then turned about its pole till the edge lies here, a hair off.)
+      const h1 = Math.sin(which * 127.1 + 311.7) * 43758.5453;
+      const begins = (h1 - Math.floor(h1)) * 128;
+      const dotOf = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+      const now = Math.atan2(dotOf(e1, here), dotOf(e2, here));
+      const by2 = (Math.round(now * (128 / (2 * Math.PI)) + begins) + (rnd() - 0.5) * 0.05 - begins) / (128 / (2 * Math.PI)) - now;
+      const [cs, sn] = [Math.cos(by2), Math.sin(by2)];
+      const [f1, f2] = [e1.map((v, i) => v * cs + e2[i] * sn), e2.map((v, i) => v * cs - e1[i] * sn)];
+      for (let i = 0; i < 3; i += 1) [e1[i], e2[i]] = [f1[i], f2[i]];
+    }
     const frame = Float32Array.from([...e1, ...north, ...e2]);
-    const [spin, which] = [rnd() * 400, Math.floor(rnd() * 4000)];
-    const shine = rnd() < 0.5 ? light : bright;
+    // (For a column's edge it is plain day, or there is no run to go wrong.)
+    const shine = column ? here : rnd() < 0.5 ? light : bright;
     // (Half of them under a second sun, on a hard place of its own.)
-    const by = rnd() < 0.5 ? undefined : turned(rnd() < 0.5 ? 0.12 : -0.12);
+    const by = column || rnd() < 0.5 ? undefined : turned(rnd() < 0.5 ? 0.12 : -0.12);
     const pair = by === undefined ? undefined : { x: by[0], y: by[1], z: by[2], cut1: 0, cut2: 0, lit1: rnd() < 0.5 ? 1 : 0.6, lit2: rnd() < 0.5 ? 1 : 0.4, ink: 0xff20c0ff };
     const [plain, runs] = [Infinity, FROM].map((from) => {
       C.RUN.from = from;
@@ -166,4 +185,22 @@ console.log(`  ok  ${planets} planets, ${cells} cells: the same with runs and wi
   assert.ok(runs < alone * 0.6, `2: runs spare ${(100 - (runs / alone) * 100).toFixed(0)}% of the asking (${runs} of ${alone} left), less than they are for`);
   console.log(`  ok  low over a gas giant ${(100 - (runs / alone) * 100).toFixed(0)}% of the asking is spared`);
 }
-console.log('check-starfieldplus-runs: 2 claims hold');
+// The north pole, straight ahead and by day.
+{
+  const { PAGE } = load(path.join(DIR, 'on-page.ts'));
+  const empty = (on, which) => {
+    PAGE.on = on;
+    const px = new Uint32Array(120 * 120);
+    // (Its own north toward us: the frame's second way is the one straight at the camera.)
+    C.bandedDisc(px, 120, 120, 60, 60, 50, 0, 0, -1, COLOUR, NIGHT, 5, 0, 3, which, WHITE, 0, Math.PI / 2, Float32Array.from([1, 0, 0, 0, 0, -1, 0, 1, 0]), undefined);
+    PAGE.on = false;
+    let holes = 0;
+    for (let y = 0; y < 120; y += 1) for (let k = 0; k < 120; k += 1) if (Math.hypot(k + 0.5 - 60, y + 0.5 - 60) < 48 && px[y * 120 + k] === 0) holes += 1;
+    return holes;
+  };
+  const [omega, plus] = [empty(true, 3), empty(false, 3)];
+  assert.equal(omega, 0, `3: in OMEGA a banded world has ${omega} empty cells at its north pole`);
+  assert.ok(plus > 0, '3: STARFIELDPLUS is frozen, its few empty cells there too');
+  console.log(`  ok  no hole at the north pole in OMEGA (${plus} empty cells in STARFIELDPLUS, as it was)`);
+}
+console.log('check-starfieldplus-runs: 3 claims hold');
