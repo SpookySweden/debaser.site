@@ -187,6 +187,8 @@
     "toldOnMe": {"label":"TOLD ON ME","lastsMs":259200000,"stack":3},
     "tookMeIn": {"label":"LET ME LIVE BY THEIR STORE","told":"SHARED A STORE WITH {teller}","lastsMs":7776000000,"stack":1},
     "turnedAway": {"label":"WOULDN'T SHARE THEIR STORE","told":"TURNED {teller} AWAY FROM THEIR STORE","lastsMs":864000000,"stack":2},
-    "ateMore": {"label":"ATE MORE THAN WAS SAID","told":"ATE MORE THAN THEIR SHARE OF WHAT {teller} LIVES BY","lastsMs":864000000,"stack":3}
+    "ateMore": {"label":"ATE MORE THAN WAS SAID","told":"ATE MORE THAN THEIR SHARE OF WHAT {teller} LIVES BY","lastsMs":864000000,"stack":3},
+    "putMeOut": {"label":"PUT ME OUT OF THEIR STORE","told":"PUT {teller} OUT","lastsMs":7776000000,"stack":1},
+    "tookAnyway": {"label":"TOOK FOOD WHEN THEY LEFT US","told":"TOOK FROM {teller}'S STORE ON LEAVING IT","lastsMs":864000000,"stack":1}
   }
 }

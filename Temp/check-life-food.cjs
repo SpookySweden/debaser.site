@@ -32,7 +32,7 @@ const { spawn } = require('node:child_process');
 const BUILT = path.join(__dirname, 'life-food-out');
 const FARM = 'core/sim/Farming.js';
 /** Village 6's first 115 days (two harvests), event by event. */
-const PINNED = 'f1fdb3c2fc3cb615';
+const PINNED = 'a478de432e97a3af';
 
 /** name: [compiled file, from, to] */
 const PLANTS = {
@@ -42,7 +42,7 @@ const PLANTS = {
   'reaped-in-a-breath': [FARM, 'hours / this.data.strip.hours.reaping', '1'],
   'weeds-do-no-harm': ['data/farming.json', '"weeds": { "perDay": 0.008', '"weeds": { "perDay": 0'],
   'no-drought': ['data/farming.json', '"dry": { "below": 0.45', '"dry": { "below": -1'],
-  'no-frost': [FARM, 'if (warm < h.frost.below)', 'if (false)'],
+  'no-frost': [FARM, 'warm < frost.below ? frost.perDay : 0', '0'],
   'stands-for-ever': [FARM, "hit('standing', h.standing.perDay)", "hit('standing', 0)"],
   'one-sky': ['village.js', 'seed ^ (0, Rng_1.hashText)(`sky ${k}`)', '0 * seed ^ (0, Rng_1.hashText)(`sky ${k}`)'],
   'sows-into-the-cold': [FARM, 'if (t < this.data.hurts.frost.below)', 'if (false)'],

@@ -80,6 +80,9 @@ export interface CrowdingHooks {
   stashFor(npc: Npc): boolean; // may it eat from your stash now (it's hungry, there's food in it, it's near enough, it may: Dealings.ts)?
   mayUseStash(npc: Npc | null): boolean; // may it ever eat from your stash (null = your main character: Dealings.mayTake)?
   kept?(place: { x: number; y: number }): number; // heart pixels a day the stores here can give until the next harvest (Farming.ts)
+  // The bread people know of (Farming.ts). With it nobody asks the sum over the ground any more whether there's enough: a stranger is let in,
+  // a child had and the village left by what each of them knows of its stores.
+  bread?: { lasts(npc: Npc): number; wouldRaise(a: Npc, b: Npc, extra: number): boolean };
   // Has it still some hope here, starving (hard times: it's trying something, or has something worth trying:
   // HardTimes.hope)? Then it doesn't set off to find food yet. (Nobody watching: hard times aren't tried, so no.)
   hope(npc: Npc): boolean;
@@ -520,9 +523,11 @@ export class Crowding {
   // can support one more. Counted with the child (and `extra`: the children already born this generation): as usual
   // up to births.fullUntil, fewer and fewer up to births.noneFrom, none from there. None while anyone living here is
   // starving with nothing in reach: hard times mean no babies. The old rule: as usual.
-  birthChance(extra = 0): number {
+  // (Where people know what bread there is, it's theirs to say: `couple`.)
+  birthChance(extra = 0, couple?: [Npc, Npc]): number {
     if (this.oldRule || !this.lastCount) return 1;
     if (this.hungry.length) return 0;
+    if (this.hooks.bread) return !couple || this.hooks.bread.wouldRaise(...couple, extra) ? 1 : 0;
     const b = this.data.effects.births;
     const l = this.withMore(1 + extra);
     if (l <= b.fullUntil) return 1;
@@ -543,6 +548,7 @@ export class Crowding {
     if (this.oldRule) return true;
     const { lookedAfter, foodToSpare } = this.data.effects.births;
     if (this.support(a).total < lookedAfter || this.support(b).total < lookedAfter) return false;
+    if (this.hooks.bread) return true;
     return Math.max(this.spareAt(a.data.x), this.spareAt(b.data.x)) >= foodToSpare;
   }
 
@@ -551,6 +557,7 @@ export class Crowding {
   // to where people are going hungry), and only if there's a place to settle with food to spare (Population.settleSpot:
   // see spareAt) of at least arrivals.foodToSpare of what one eats a day. The old rule: yes.
   get welcomes(): boolean {
+    if (this.hooks.bread && !this.oldRule && this.place.people.length) return !!this.lastCount && !this.hungry.length;
     return this.oldRule || (!!this.lastCount && this.withMore(1) < this.data.effects.arrivals.stopFrom && !this.hungry.length);
   }
 
@@ -597,6 +604,13 @@ export class Crowding {
     const e = this.data.effects;
     const level = this.level;
     const ranked = this.atRisk.filter((r) => !this.leavers.has(r.npc) && !this.population?.cared(r.npc));
+    // (Where there are stores to look at, nobody dies of a sum: the hungry starve or go. And whoever nobody looks after sets off once
+    // they don't think the bread will last, one at a time.)
+    if (this.hooks.bread) {
+      const goes = ranked.find((r) => r.support.total < e.leave.below && can(r.npc, 'leave') && this.hooks.bread!.lasts(r.npc) < 1);
+      if (goes) this.leave(goes.npc, 'crowded');
+      return [];
+    }
     // (Nobody dies of it where nothing grows at all, like the Hellfire Realm: they leave, or starve.)
     const dying = level >= e.die.from && Number.isFinite(level) ? ranked.filter((r) => r.support.total < e.die.below && worldRandom() < e.die.chance) : [];
     // (in the event log: dying of crowding, with the crowding and how looked after it was: Causes.ts)
@@ -695,7 +709,7 @@ export class Crowding {
     const hungry = why === 'starving' || (typeof why === 'object' && 'for' in why);
     const to = s.destination(this.place, hungry);
     if (!to) return;
-    const word = why === 'starving' ? 'STARVING' : why === 'crowded' ? 'TOO CROWDED' : 'for' in why ? 'CHILD STARVING' : 'WITH PARENT';
+    const word = why === 'starving' ? 'STARVING' : why === 'crowded' ? (this.hooks.bread ? 'TOO LITTLE BREAD' : 'TOO CROWDED') : 'for' in why ? 'CHILD STARVING' : 'WITH PARENT';
     const level = this.level;
     const ev = this.causes?.event('leaving', npc.id, word, {
       causedBy: why === 'starving' ? this.causes.causeOf(npc, 'starved') : null,

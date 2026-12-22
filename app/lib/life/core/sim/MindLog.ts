@@ -24,6 +24,8 @@ export type WorldEventType =
   | 'expecting' | 'couple' | 'split'
   | 'act' | 'gave-food' | 'refused-food' | 'gift' | 'trade' | 'refused-trade' | 'swap' | 'refused-swap' | 'theft' | 'band'
   | 'insult' | 'deep-talk' | 'gossip' | 'ate' | 'ate-person' | 'claim' | 'heard-of-you' | 'turned-down' | 'woke'
+  | 'sent-on' // a stranger came by, and whoever they asked didn't let them stay (Farming.ts admits)
+  | 'parted' // somebody left a shared store, or was put out of it (Farming.ts)
   | 'rationed' | 'took-more' | 'winter' // on the land (Farming.ts): a store put on short rations, somebody who ate more than was said, what a winter taught
   | 'intent' // a user's wish, accepted or refused (step 20: World.applyIntent)
   | 'heard' // what a user said, and who heard it (step 41: World.applyIntent; details.channel, text, radius, heard)

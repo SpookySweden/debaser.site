@@ -51,7 +51,7 @@ import { Social, type SocialData } from './core/sim/Social';
 import { hypot, cos, sin } from './core/sim/steady';
 import { firmness } from './core/sim/talkMath';
 import { Upbringing } from './core/sim/Upbringing';
-import { addActKinds, type ActsData } from './core/sim/Values';
+import { addActKinds, approval, type ActsData } from './core/sim/Values';
 import { pick } from './core/sim/maths';
 import { seedWorldRandom, setWorldRandomState, worldRandomState } from './core/sim/worldRandom';
 import { makeGenerator, rollAt } from './core/world/generation';
@@ -138,7 +138,8 @@ export class Village implements Stage {
     const time = timeData as unknown as TimeData;
     const hard = structuredClone(hardtimes) as unknown as HardTimesData;
     hard.text.stoleStash = "{name} STOLE {item} FROM {other}'S STORE{seen}"; // (the game had one stash, yours; a village has its stores)
-    const crowd = crowdingData as unknown as CrowdingData;
+    const crowd = structuredClone(crowdingData) as unknown as CrowdingData;
+    crowd.text.leftFor = '{name} left for the {stage}: too little bread here'; // (here they go by the bread they know of)
     const skills = skillsData as unknown as SkillsData;
     const gen = generation as unknown as SiteGeneration;
     const plan: SiteGeneration = {
@@ -180,7 +181,7 @@ export class Village implements Stage {
       ask: () => {},
     };
     this.skills = new Skills(skills);
-    this.growth = new FoodGrowth(survival.growth, this.clock, this, (s) => this.farming.overBush(s).grows, (s) => this.farming.overBush(s, true).grows, (s) => this.farming.overBush(s).loses);
+    this.growth = new FoodGrowth(survival.growth, this.clock, this, (s) => this.farming.overBush(s).grows, () => 1, (s) => this.farming.overBush(s).loses);
     // (Before the minds that forget: who was whose decides who has a store when its keeper dies.)
     this.farming = new Farming(farmingData as unknown as FarmingData, this.clock, this, {
       items: this.items,
@@ -198,6 +199,12 @@ export class Village implements Stage {
         const from = survival.food.sources[spot.texture];
         return from.amount * (this.items.get(from.item)?.heal ?? 0);
       },
+      bond: minds.family?.bond ?? 0,
+      hateAt: social.hateAt,
+      guilt: (npc) => {
+        const act = this.social.acts?.enabled ? this.social.acts.acts[hard.choices.steal.act] : null;
+        return act ? Math.max(0, -approval(act, this.social.valuesOf(npc))) * hard.guilt : 0;
+      },
       firm: (npc) => this.social.firmness(npc),
       saw: (npc) => this.social.watchers(hard.choices.steal.act, npc, [npc]),
       soil: (x, y) => this.growth.soil({ texture: 'field', x, y }),
@@ -212,6 +219,7 @@ export class Village implements Stage {
     this.farming.shareOut(this.foodSpots);
     this.population = new Population(people, this.clock, this, this.chat);
     this.population.spareNames = NAMES;
+    this.population.admits = (at) => this.farming.admits(at);
     // (Strangers who come later take the names nobody here was given.)
     const used = new Set(this.npcs.map((n) => n.data.name));
     this.currentStage.npcs.push(...NAMES.filter((n) => !used.has(n)).map(kind));
@@ -237,6 +245,7 @@ export class Village implements Stage {
       stashFor: (npc) => !!this.farming.larder(npc) || !!this.farming.spares(npc),
       mayUseStash: (npc) => !!npc && !!this.farming.storeOf(npc),
       kept: (at) => this.farming.kept(at),
+      bread: { lasts: (npc) => this.farming.lasts(npc, 0), wouldRaise: (a, b, extra) => this.farming.wouldRaise(a, b, extra) },
       hope: (npc) => this.hardTimes.hope(npc),
       takenFirst: (npc, spot) => this.takenFirst(npc, spot),
       walkOn: (npc, _side, note, hungry) => this.walkOff(npc, note, hungry),

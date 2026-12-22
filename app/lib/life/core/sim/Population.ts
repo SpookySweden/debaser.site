@@ -74,7 +74,7 @@ export class Population {
   // the world: Wilds.ts; splits and love = the children born each way; gone = everyone who left the world, by why: see
   // GoneCause in MainScene.ts).
   // hungry = of those who left, how many left starving, to find food.
-  readonly stats = { arrived: 0, born: 0, crowded: 0, starved: 0, old: 0, left: 0, hungry: 0, returned: 0, splits: 0, love: 0, fed: 0, gone: {} as Partial<Record<GoneCause, number>> };
+  readonly stats = { arrived: 0, sentOn: 0, born: 0, crowded: 0, starved: 0, old: 0, left: 0, hungry: 0, returned: 0, splits: 0, love: 0, fed: 0, gone: {} as Partial<Record<GoneCause, number>> };
   crowding: Crowding | null = null; // how crowded the old field is (set by the HUD); none = the old rule
   settlements: Settlements | null = null; // the places people live (step 33; set by the HUD: each has its own crowding)
   // Those out in the world (Wilds.ts, set by the HUD): at each arrival time any who have reached old age out there are
@@ -93,6 +93,8 @@ export class Population {
   // The event log (Causes.ts; set by the HUD): every birth and arrival is logged, a birth pointing back at the
   // pregnancy (or the couple's, or the split's, decision when it's born at once).
   causes: Causes | null = null;
+  // Who lets a stranger in, and why (Farming.admits; null = nobody to ask). Not set: the crowding alone decides.
+  admits: ((at: { x: number; y: number }) => { by: Npc; yes: boolean; why: string; lasts: number } | null) | null = null;
   spareNames: readonly string[] = []; // plain names for a child when every cut of its parents' names is taken
 
   constructor(
@@ -234,19 +236,28 @@ export class Population {
     const crowding = place?.crowding ?? this.crowding;
     if (!force && !this.welcomeIn(place)) return;
     // Somewhere to settle with food to spare (Crowding.canSettle; the old rules: anywhere).
-    if (!force && crowding && !crowding.canSettle(this.settleSpot(undefined, place).x)) return;
+    // (With nobody there to ask, the stranger goes by what the ground gives, as ever.)
+    if (!force && (!this.admits || !people.length) && crowding && !crowding.canSettle(this.settleSpot(undefined, place).x)) return;
     const oldWay = !this.settlements || this.settlements.oldWay;
     if (!force && (oldWay || place?.site?.field) && this.outThere?.comeBack()) return;
     if (!force && !oldWay && worldRandom() >= this.settlements!.data.strangerChance) return;
+    const at = this.settleSpot(undefined, place);
+    const asked = force ? null : (this.admits?.(at) ?? null);
+    const said = asked && { by: asked.by.data.name, why: asked.why, lasts: Math.round(Math.min(9.99, asked.lasts) * 100) };
+    if (asked && said && !asked.yes) {
+      this.stats.sentOn++;
+      this.causes?.event('sent-on', asked.by.id, asked.why, { detail: said });
+      return;
+    }
     // (A stranger has a name nobody here has had, while there is one.)
     const unused = kinds.filter((k) => !this.counts.has(k.name));
     const kind = pick(unused.length ? unused : kinds);
-    const npc = this.main.addNpc({ ...kind, name: unused.length ? this.newName(kind.name) : this.childName(kind.name, pick(kinds).name), ...this.settleSpot(undefined, place) });
+    const npc = this.main.addNpc({ ...kind, name: unused.length ? this.newName(kind.name) : this.childName(kind.name, pick(kinds).name), ...at });
     npc.born = { day: this.clock.day, arrived: true, at: this.clock.now };
     npc.birth = this.adultBirth(); // a grown-up of any adult age
     npc.years = this.clock.yearsSince(npc.birth);
     this.stats.arrived++;
-    this.causes?.came(npc, 'arrived', 'NEWCOMER');
+    this.causes?.came(npc, 'arrived', 'NEWCOMER', said ? { detail: said } : {});
     this.arrived?.(npc);
     this.note(this.data.text.spawned, { name: npc.data.name });
   }
@@ -344,7 +355,7 @@ export class Population {
     // shared out, not promised to every couple at once).
     // (So does each child on the way.)
     let born = everyone.filter((n) => n.pregnant).length;
-    const chance = () => (old ? 1 : crowding.birthChance(born));
+    const chance = (couple?: [Npc, Npc]) => (old ? 1 : crowding.birthChance(born, couple));
     const splitting = splits
       ? everyone.filter((n) => !dying.includes(n) && split.includes(neighbours.get(n)!) && this.wellFed(n) && worldRandom() < splitChance * chance() && ++born > 0)
       : [];
@@ -352,7 +363,7 @@ export class Population {
       (n) =>
         n.partner && everyone.indexOf(n) < everyone.indexOf(n.partner) && !dying.includes(n) && !dying.includes(n.partner) &&
         this.wellFed(n) && this.wellFed(n.partner) && (dist(n, n.partner) <= love.radius || (n.coarse && n.partner.coarse)) && this.mayBear(n, n.partner) && (old || crowding.canRaise(n, n.partner)) &&
-        worldRandom() < love.chance * chance() && ++born > 0,
+        worldRandom() < love.chance * chance([n, n.partner]) && ++born > 0,
     );
 
     for (const npc of dying) {
