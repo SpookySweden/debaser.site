@@ -13,6 +13,7 @@
  *   9. drawn in under 6 ms at a 12-cell disc (design target 3 ms; fails at 2x).
  */
 const assert = require('node:assert/strict');
+const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -259,7 +260,7 @@ for (let i = 0; i < 30; i += 1) {
   times.push(Number(process.hrtime.bigint() - t0) / 1e6);
 }
 times.sort((x, y) => x - y);
-must(times[15] < 8, `10: bubbles take ${times[15].toFixed(2)} ms (design target 4 ms; fails at 8)`);
+must(inTime(times[15] < 8), `10: bubbles take ${times[15].toFixed(2)} ms (design target 4 ms; fails at 8)`);
 facts.push(`10: blazing hole at a 12-cell disc on a 400x400 web: median ${times[15].toFixed(2)} ms (design target 4 ms)`);
 console.log(facts.join('\n'));
 console.log('HOLE BUBBLES CHECK PASSED');

@@ -147,6 +147,13 @@
   --dye-editorial-coral: #d8654f;
   --dye-editorial-buff: #ead59f;
   --dye-editorial-straw: #f3e4ba;
+  --dye-observatory-desk: #04070f;
+  --dye-observatory-paper: #0b1224;
+  --dye-observatory-panel: #111a33;
+  --dye-observatory-pointed: #1c2a55;
+  --dye-observatory-bar: #2e3f73;
+  --dye-observatory-line: #6379bd;
+  --dye-observatory-quiet: #9ab8ff;
 }
 
 /* The colours by job, as the fallback theme (tigerbread-crumb) sets them. The theme switcher writes the

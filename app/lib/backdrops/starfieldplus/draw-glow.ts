@@ -81,13 +81,10 @@ export function layGlow(from: Float32Array, into: Float32Array, pixels: Uint32Ar
  * OMEGA's glow: the same (`layGlow`), each dot's three colours kept in one number, in quarter steps (a third of the memory to
  * go through: at the heart of a galaxy the glow cost more than anything drawn there). `turn` (0 to 1, another each drawing) is
  * where the quarters are cut, so that a slow fade is neither quicker nor slower for being counted in them.
- * `ground`: the empty sky's own colour. A trail over empty sky fades as ever but is shown no darker than that, or its end is a black speck on a lighter page
- * (a page as good as black, `NEAR_BLACK`, is left as it was, cell for cell).
+ * `ground`: the empty sky's own colour. A trail over empty sky fades as ever but is shown no darker than that, or its end is a black speck on a lighter page (`on-page.ts`).
  */
-export const NEAR_BLACK = 16;
 export function layPacked(from: Uint32Array, into: Uint32Array, pixels: Uint32Array, fade: number, turn: number, ground = 0): void {
   const [gr, gg, gb] = [(ground & 255) << 2, ((ground >>> 8) & 255) << 2, ((ground >>> 16) & 255) << 2];
-  const lighter = Math.max(gr, gg, gb) > NEAR_BLACK * 4;
   for (let v = 0; v < 1024; v += 1) faded[v] = Math.max(0, Math.floor(4 * ((v / 4 + GLOW_SINK) * fade - GLOW_SINK) + turn));
   const count = pixels.length;
   for (let i = 0; i < count; i += 1) {
@@ -116,7 +113,7 @@ export function layPacked(from: Uint32Array, into: Uint32Array, pixels: Uint32Ar
       continue;
     }
     into[i] = r | (g << 10) | (b << 20);
-    if (lighter && now === 0) {
+    if (now === 0) {
       if (r <= gr && g <= gg && b <= gb) continue;
       if (r < gr) r = gr;
       if (g < gg) g = gg;
