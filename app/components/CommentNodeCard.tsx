@@ -6,6 +6,7 @@ import { commentDomId } from '../lib/forum/anchors';
 import { countReplies } from '../lib/forum/format';
 import { type Mentionable } from '../lib/forum/mentions';
 import { displayTags } from '../lib/forum/tags';
+import { highlightIn } from '../lib/forum/thread-thing';
 import type { ForumAuthor, ForumComment, ForumTrack } from '../lib/forum/types';
 import AddToLetterKey from './AddToLetterKey';
 import CharacterPortrait from './CharacterPortrait';
@@ -15,11 +16,12 @@ import { CommentModeration } from './ForumModerationControls';
 import InlineTrackPlayer from './InlineTrackPlayer';
 import MediaThumbnail from './MediaThumbnail';
 import MentionRow from './MentionRow';
+import PostText from './PostText';
 import ProfileAvatarLink from './ProfileAvatarLink';
 import ProfileLink from './ProfileLink';
 import ProfileName from './ProfileName';
 import TagStrip from './TagStrip';
-import { ReplyWords } from './ThreadThing';
+import { HighlightQuote } from './ThreadThing';
 import TimeStamp from './TimeStamp';
 
 import { PLATE, ROW_READ, ROW_UNREAD } from '../lib/ui/controls';
@@ -121,6 +123,8 @@ export default function CommentNodeCard({
 }: CommentNodeCardProps) {
   const moderation = useModeration();
   const ids = useForumIdPrefix();
+  /** A highlight from the reader's book: its quote is drawn as a quote. */
+  const highlight = highlightIn(comment.body);
   const indent =depth === 0 ? '' : depth <= maxIndentDepth ? 'ml-4 border-l-line border-ink pl-2' : 'ml-2';
   // A matched reply is ringed, so the eye finds it once the post it answers is open. `scroll-mt`
   // keeps the marker clear of the window's own chrome when the board scrolls to it.
@@ -156,7 +160,11 @@ export default function CommentNodeCard({
           <TimeStamp at={comment.createdAt} />
         </div>
 
-        <ReplyWords body={comment.body} />
+        {highlight === null ? (
+          <PostText body={comment.body} className="mt-1 whitespace-pre-line text-prose leading-normal wrap-anywhere text-ink" />
+        ) : (
+          <HighlightQuote highlight={highlight} />
+        )}
 
         {/* Whoever the reply names: the tags are in the words, said plainly here. */}
         <MentionRow body={comment.body} accounts={accounts} />
