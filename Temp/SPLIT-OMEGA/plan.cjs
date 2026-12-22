@@ -20,7 +20,7 @@ const NAMES = [
   ['MOONS', 'whereabouts'], ['depthBehind', 'draw-lists'], ['SUN_TINT', 'draw-lists'], ['BLOOM_DOTS', 'draw-lists'],
   ['COVER_FROM', 'draw-bodies'], ['RUSH_FAR', 'draw-systems'], ['sunDiscOf', 'draw-bodies'], ['renderStars', 'sim'],
   ['afterglowHalf', 'draw-glow'], ['drawRing', 'draw-bodies'], ['holeDisc', 'draw-marks'], ['drawSparks', 'draw-added'],
-  ['dottedRing', 'draw-marks'], ['drawFlashes', 'draw-added'], ['NEBULA_DYES', 'draw-behind'], ['streakTo', 'draw-dust'],
+  ['dottedRing', 'draw-marks'], ['flashWide', 'draw-added'], ['drawFlashes', 'draw-added'], ['NEBULA_DYES', 'draw-behind'], ['streakTo', 'draw-dust'],
   ['starfieldplusEngine', 'sim'],
 ];
 /** One line at the head of each new file: what it is for (docs/omega-files.md has the same table). */

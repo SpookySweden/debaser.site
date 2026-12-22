@@ -48,7 +48,7 @@ function probe(file, list) {
   }
 }
 probe('sim.ts', [
-  { anchor: 'let mainSize = 0;', text: `  ${B}('state', 'st', wave, gas ? 1 : 0, camera.fx, camera.fy, camera.fz, state.visit !== null && state.visit.arrive < 1 ? 2 : 1);` },
+  { anchor: 'const farSys = rush ||', text: `  ${B}('state', 'st', wave, gas ? 1 : 0, camera.fx, camera.fy, camera.fz, state.visit !== null && state.visit.arrive < 1 ? 2 : 1);` },
   { anchor: '    holed.is = true;', text: `    ${B}('whole', hole.giant === true ? 'giant' : 'h' + state.holes.indexOf(hole), ((camera.focal * dark) / Math.max(1e-6, grand.distance)) * part, part, grand.hx, grand.hy, grand.distance, camera.focal);` },
   { anchor: 'const r = s.rad[n];', nth: 0, text: `      ${B}('sun', 's' + s.which[n], r, 0, s.sx[n], s.sy[n], s.depth[n], camera.focal);` },
   { anchor: 'if (s.kind[n] === 4) {', text: `      ${B}('heart', 'heart', Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot), state.heartKnot, s.sx[n], s.sy[n], s.depth[n], camera.focal);` },

@@ -134,7 +134,8 @@ const SCENES = {
   high: (L) => { const p = plus(L, { afterglow: 60, dust: 3000, glow: 100, nebulae: 100, galaxy: 100, moments: 100, holes: 100, manmade: true, stars: 1200, size: 3 }); p.run(60, 6); p.act('nearest'); p.run(320, 20); p.v.galaxy = 0; p.run(10); p.act('big'); p.run(320, 20); return p; },
 };
 
-if (process.argv[2] === '--scene') {
+if (require.main !== module) module.exports = { loader, omega, plus, pick, rocky, giant, down, SIM };
+else if (process.argv[2] === '--scene') {
   const [, , , name, root] = process.argv;
   // SAME_SKY_COVER: which parts of the galaxy's own files the scene ran, by function and by branch, asked of the engine itself.
   let session = null;

@@ -248,6 +248,13 @@ for (const [f, o] of Object.entries(out)) {
   for (const c of o.chunks) t += '\n\n' + c;
   result[f] = t.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
 }
+// 6. No ring of files that read each other: which is ready first would then hang on who is asked first. (Types don't count.)
+{
+  const reads = Object.fromEntries(Object.entries(result).map(([f, t]) => [f, [...t.matchAll(/^(?:import|export) (?!type )([^;]*?) from '\.\/([\w-]+)';/gms)].filter(([, names, g]) => result[g] && !names.replace(/[{}]/g, '').split(',').map((n) => n.trim()).filter(Boolean).every((n) => n.startsWith('type '))).map((m) => m[2])]));
+  const walk = (f, road) => { if (road.includes(f)) fail(`a ring of files: ${[...road.slice(road.indexOf(f)), f].join(' -> ')}: give one name another home in plan.cjs`); if (!walk.done.has(f)) { for (const g of reads[f]) walk(g, [...road, f]); walk.done.add(f); } };
+  walk.done = new Set();
+  for (const f of Object.keys(result)) walk(f, []);
+}
 module.exports = { result };
 if (require.main === module) {
   // Names that were not in sim.ts when the plan was last looked over: each went with its neighbour above. Read them, then --known to say so.
