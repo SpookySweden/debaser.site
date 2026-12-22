@@ -66,6 +66,12 @@ which is which, and I can throw media between them by hand without a menu or a b
   (narrower and wider also on the keyboard), and its top and bottom edges are not grabbable. Why: a bar's height is its fixed three-line frame
   (name and keys, the display, the transport keys), so a taller bar would only add empty space or clip its keys. The PERSONAL SCREEN, the
   personal video window of step 5, resizes BOTH ways like the other windows.
+- **2026-12-22 (Luke: "continue with all work", after he could not find how to move or resize a bar):** a bar is picked up by any empty part of it,
+  not only its name (keys, the time line, the volume, links and fields keep their own job; with both bars up the display still carries its media to
+  the other bar), and the hand cursor shows where. The edges are 16 px wide (a docked bar's, 10 px just inside it, in a margin it keeps free) with a line drawn along them when
+  pointed at or focused; pulling a DOCKED bar's edge in lifts it into floating at the new width in one move (width only, never off-screen, the same
+  least width; Esc leaves it docked; the keyboard has the FLOAT key and SHIFT with LEFT or RIGHT). The words for the keys on screen are for the keyboard
+  only (`:focus-visible`, or a key pressed on the name), and stand over everything while they show.
 - A `⇄` key on each bar swaps the two without a mouse. Places and sizes are remembered like the other windows'.
 - With every bar floating, the foot's reserve is released and the dock sits where it would with no bar.
 - Never under the top bar, never off-screen after a resize.

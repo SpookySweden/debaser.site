@@ -45,9 +45,21 @@ function useBesideFloating(shown: boolean): Beside | null {
   const floating = shown && wide && floats.personal.mode === 'floating';
   useLayoutEffect(() => {
     if (!floating) return;
+    // The bar changes height by itself (a refusal's line, a picture coming or going, its words wrapping at a new width), and so does the dock: the cards
+    // stand against the new edge. The bar's body may be drawn afresh (its floating frame), so what is watched is looked for again at every measure.
+    const watched = new ResizeObserver(() => measure());
+    const seen = new Set<Element>();
+    const watch = (element: Element | null) => {
+      if (element === null || seen.has(element)) return;
+      seen.add(element);
+      // The border box: a bar that grows by padding or a border keeps its content box.
+      watched.observe(element, { box: 'border-box' });
+    };
     const measure = () => {
       const place = placeOf(barFloatState(), 'personal');
       const body = document.querySelector<HTMLElement>('[data-bar-slot="personal"] [data-bar-body]');
+      watch(body);
+      watch(document.querySelector('[data-dock]'));
       if (place === undefined || body === null) {
         setBeside(null);
         return;
@@ -64,6 +76,7 @@ function useBesideFloating(shown: boolean): Beside | null {
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', measure);
+      watched.disconnect();
     };
   }, [floating, floats]);
   return floating ? beside : null;
