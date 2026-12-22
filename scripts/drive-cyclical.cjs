@@ -628,7 +628,7 @@ async function browserDrive(base) {
             label: shown('[data-cyclical-readout]'),
             // The dock's row, tucked or not: shown means any of its keys still visible (SANDBOX puts it away with the windows).
             dock: [...document.querySelectorAll('[data-dock], [data-dock] *')].some((el) => getComputedStyle(el).visibility === 'visible'),
-            // The ten acts' words (C2; the seven phases before), whole: no cell's text wider or taller than its cell (Luke's words, never cut).
+            // The acts' words (C2; the seven phases before), whole: no cell's text wider or taller than its cell (Luke's words, never cut).
             clipped: [...document.querySelectorAll('[data-sandbox-phase]')].filter((cell) => cell.scrollWidth > cell.clientWidth || cell.scrollHeight > cell.clientHeight).map((cell) => cell.textContent),
             dockWhy: (() => {
               const row = document.querySelector('[data-dock]');
