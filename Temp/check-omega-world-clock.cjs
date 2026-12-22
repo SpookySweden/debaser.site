@@ -1,0 +1,472 @@
+/**
+ * CYCLICAL OMEGA, ONE WORLD CLOCK (docs/lanes/one-world-clock/BRIEF.md, 2026-12-22), on the engine the page runs (`omegaEngine`), its
+ * clocks held by hand, in ordinary galaxies (not HOME):
+ *   same     two pages 30 seconds apart, and one that slept for two minutes, agree on every world's place, its lit side and its clouds, to
+ *            the last bit of the clouds, at three moments in five galaxies, over the turn from one run of the weather to the next; arriving
+ *            never works out more than STEPS_A_FRAME_OMEGA steps of weather a frame.
+ *   back     20 seconds on and 20 back: places, turning and clouds as they were, never waiting for the clouds; then on again, back in step.
+ *   held     paused, nothing of the world moves; at REAL TIME a second is a second; the strip dragged puts the worlds at that moment.
+ *   turn     over the turn of a cycle no world jumps.
+ *   slow     20 frames a second, and a frame of one second: in step again, and no frame moves a world more than three frames' worth of its length.
+ *   fated    a comet strikes once, at its moment, for one who came before it and one who came during it; one who comes after sees it done.
+ *   replay   time run back stops at the start of the cycle, on the shared clock and on your own; the strip's first cell is never the cycle before.
+ *   edit     a notch of SPIN turns no world aside; a sinking moon is not whirled; a saved scene opens at its own time.
+ *
+ * Plants (--plants), on the compiled code: see PLANTS.
+ *
+ * Compiled fresh on every run:
+ *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts app/lib/backdrops/marks.ts --outDir Temp/world-clock-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+
+const BUILT = path.join(__dirname, 'world-clock-out');
+const PARTS = ['same', 'back', 'held', 'turn', 'slow', 'fated', 'replay', 'edit'];
+const PLANTS = {
+  'days-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day] = [time, time]', '[line.orbit, line.day] = [time, line.day]'],
+  'orbits-left-at-nought': ['same', 'cyclical/world-clock.js', '[line.orbit, line.day] = [time, time]', '[line.orbit, line.day] = [line.orbit, time]'],
+  'weather-begun-at-arrival': ['same', 'starfieldplus/climate.js', '(run = newRun(c, n, offset))', '(run = Object.assign(newRun(c, Math.floor(tick / 20) / 50, offset), { n }))'],
+  'no-mix-of-runs': ['same', 'starfieldplus/climate.js', 'if (u > 0) {', 'if (false) {'],
+  'arrival-in-one-frame': ['same', 'starfieldplus/step.js', 'climate_1.STEPS_A_FRAME_OMEGA, back', '5000, back'],
+  'sleeper-left-behind': ['same', 'cyclical/dive.js', "const free = STEPPED.moved === 'set' ||", 'const free ='],
+  'day-without-its-sign': ['back', 'starfieldplus/step.js', '((back ? -1 : 1) * slow * (state.dayRate', '(slow * (state.dayRate'],
+  'starts-over-running-back': ['back', 'starfieldplus/climate.js', 'gridAt(run, tick) === undefined && !run.marks.has(Math.floor(tick / exports.RUN.mark) * exports.RUN.mark)', 'gridAt(run, tick) === undefined'],
+  'stays-behind-after-replay': ['back', 'cyclical/dive.js', 'const orbit = (0, world_clock_1.follow)(line.orbit - at.orbit, orbits, STEPPED.elapsed, free);', 'const orbit = 0;'],
+  'real-time-makes-up': ['held', 'cyclical/world-clock.js', 'running !== null && !sameRun(was, clock)', 'false'],
+  'drag-leaves-the-worlds': ['held', 'cyclical/world-clock.js', '- (0, sandbox_1.simNow)(was, clock.anchorReal)) > 1', '- (0, sandbox_1.simNow)(was, clock.anchorReal)) > Infinity'],
+  'turn-starts-the-count-again': ['turn', 'cyclical/world-clock.js', 'if (running === null)\n        line.start', 'if (true)\n        line.start'],
+  'slow-machine-left-behind': ['slow', 'cyclical/world-clock.js', 'exports.CATCH = { fast: 3, slow: 0.5, gain: 2 }', 'exports.CATCH = { fast: 1, slow: 1, gain: 0 }'],
+  'leaps-in-view': ['slow', 'cyclical/world-clock.js', 'if (free)\n        return left;', 'return left;'],
+  'comet-by-the-galaxys-hours': ['fated', 'cyclical/fated-live.js', 'if (s >= g.event.at) {', 'if (s >= g.event.at + 0.001) {'],
+  'clamp-left-out': ['replay', 'starfieldplus/step.js', 'state.features.omega && back ? Math.max(step, Math.min(0, -at)) : step', 'step'],
+  'line-clamp-left-out': ['replay', 'cyclical/world-clock.js', 'Math.max(Math.min(0, line.orbit), line.orbit + pace.orbit * elapsed)', 'line.orbit + pace.orbit * elapsed'],
+  'spin-thrown-aside': ['edit', 'starfieldplus/turns.js', 'exports.TURNING.day !== 0', 'false'],
+  'sinking-moon-whirled': ['edit', 'starfieldplus/whereabouts.js', 'Math.cbrt((universe_1.KEPLER * universe_1.KEPLER * planet.radius * 4) / (moon.n * moon.n))', 'moon.a'],
+  'scene-loses-its-time': ['edit', 'cyclical/dive.js', 'Object.assign(state.line, hoursOf(galaxy),', 'Object.assign(state.line,'],
+};
+
+const runPart = (part, dir) => new Promise((done) => {
+  const child = spawn(process.execPath, [__filename], { env: { ...process.env, WORLD_CLOCK_OUT: dir, WORLD_CLOCK_PART: part } });
+  let [out, err] = ['', ''];
+  child.stdout.on('data', (d) => (out += d));
+  child.stderr.on('data', (d) => (err += d));
+  child.on('close', (status) => done({ status, out, err }));
+});
+const several = async (jobs, n = 3) => {
+  const left = [...jobs];
+  await Promise.all(Array.from({ length: n }, async () => { while (left.length > 0) await left.shift()(); }));
+};
+
+async function plants() {
+  const only = process.argv[process.argv.indexOf('--plants') + 1];
+  let bad = 0;
+  await several(Object.entries(PLANTS).filter(([name]) => !only || name === only).map(([name, [part, file, from, to]]) => async () => {
+    const dir = path.join(__dirname, `world-clock-out-plant-${name}`);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.cpSync(BUILT, dir, { recursive: true });
+    const at = path.join(dir, 'backdrops', file);
+    const code = fs.readFileSync(at, 'utf8').replace(/\r\n/g, '\n');
+    if (code.split(from).length !== 2) {
+      console.log(`NO PLANT TEXT: ${name}`);
+      bad += 1;
+    } else {
+      fs.writeFileSync(at, code.replace(from, () => to));
+      const run = await runPart(part, dir);
+      const line = (run.err.match(/AssertionError[^\n]*/) || [''])[0];
+      const caught = run.status !== 0 && line !== '';
+      if (!caught) bad += 1;
+      console.log(`${caught ? 'caught' : 'MISSED'}: ${name} (${line.slice(0, 200) || run.err.slice(0, 300)})`);
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }));
+  process.exit(bad === 0 ? 0 : 1);
+}
+
+async function all() {
+  let bad = 0;
+  await several(PARTS.map((part) => async () => {
+    const run = await runPart(part, BUILT);
+    process.stdout.write(run.out);
+    if (run.status !== 0) { bad += 1; process.stderr.write(run.err); }
+  }));
+  if (bad === 0) console.log('check-omega-world-clock: all held');
+  process.exit(bad === 0 ? 0 : 1);
+}
+
+function check(PART) {
+  const OUT = path.join(process.env.WORLD_CLOCK_OUT || BUILT, 'backdrops');
+  const need = (file) => require(path.join(OUT, file));
+  const O = need('cyclical/dive.js');
+  const S = need('cyclical/sim.js');
+  const C = need('cyclical/cycle.js');
+  const B = need('cyclical/sandbox.js');
+  const F = need('cyclical/fated-hookup.js');
+  const ST = need('starfieldplus/sim.js');
+  const FL = need('starfieldplus/flights.js');
+  const U = need('starfieldplus/universe.js');
+  const T = need('starfieldplus/turns.js');
+  const CL = need('starfieldplus/climate.js');
+  const WH = need('starfieldplus/whereabouts.js');
+  const K = need('knobs.js');
+  const { CYCLICAL_DEF } = need('cyclical/def.js');
+  need('starfieldplus/grand.js').CARE.on = false;
+  S.AUTO.on = false;
+
+  let held = 0;
+  const ok = (condition, message) => { assert.ok(condition, message); held += 1; };
+  const engine = O.omegaEngine;
+  const MINUTES = 60;
+  const LENGTH = MINUTES * 60_000;
+  const FRAME = 1000 / 60;
+  let real = 0;
+  let perf = 0;
+  S.CYCLICAL_CLOCK.now = () => real;
+  S.CYCLICAL_CLOCK.perf = () => (perf += 0.02);
+  const seeded = (seed) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const env = { w: 228, h: 128, pointer: null, solids: [], random: seeded(11), ground: 0 };
+  // (A comet flies only where the crowd is in sight.)
+  const plain = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: PART === 'fated' ? 50 : 0 });
+  const backwards = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0, backwards: true });
+  /** The real moment `t` seconds into cycle 24. */
+  const at = (t) => C.CYCLE_EPOCH + 24 * LENGTH + t * 1000;
+  /** One page: its own state and its own knobs. */
+  const page = () => { const p = { state: engine.init(env, plain), values: plain }; p.step = () => engine.step(p.state, p.values, env); p.step(); return p; };
+  const pass = (pages, seconds, each) => { for (let n = Math.round(seconds * 60); n > 0; n -= 1) { real += FRAME; for (const p of pages) p.step(); each?.(); } };
+  const hours = (p) => ({ orbit: ST.simTime(p.state.galaxy), day: p.state.galaxy.clock - p.state.galaxy.heldClock });
+  const dots = (p, want, skip = 0) => {
+    const { cosmos } = p.state;
+    const out = [];
+    for (let i = 40 + skip; i < cosmos.cycle.matter.n && out.length < want; i += 97) if (cosmos.rails.matterIn[i] !== 1 && ['young', 'burning'].includes(O.dotPlace(cosmos, i, plain).stage)) out.push(i);
+    assert.equal(out.length, want, 'dots with young galaxies');
+    return out;
+  };
+  /** Into `dot`'s galaxy and to a world of it with weather, as a click goes. */
+  const go = (p, dot, system = -1, planet = -1) => {
+    O.dive(p.state, dot, p.values, env);
+    for (let n = 0; n < 200 && p.state.rung !== 'galaxy'; n += 1) p.step();
+    assert.equal(p.state.rung, 'galaxy', 'dived in');
+    const { galaxy } = p.state;
+    let [k, w] = [system, planet];
+    for (let i = 0; k < 0 && i < 60; i += 1) {
+      const n = galaxy.systems[i].planets.findIndex((_, q) => CL.conditionsOf(galaxy.systems, i, q) !== null);
+      if (n >= 0 && galaxy.systems[i].planets.length > 2 && galaxy.sb.how[i] === 0) [k, w] = [i, n];
+    }
+    FL.goTo(galaxy, k, O.galaxyValues(p.state, p.values), w);
+    galaxy.visit.arrive = 1;
+    return [k, w];
+  };
+  const FACE = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
+  /** Every world of the system in view: its place, how it is turned, its clouds (null: not worked out yet). */
+  const worlds = (p) => {
+    const { galaxy } = p.state;
+    const k = galaxy.visit.system;
+    const h = hours(p);
+    return galaxy.systems[k].planets.map((planet, q) => {
+      const frame = new Float64Array(9);
+      T.planetFrame(frame, 0, galaxy.systems, k, q, h.day, h.orbit, FACE);
+      const place = U.placeOnOrbit(planet, h.orbit, { x: 0, y: 0, z: 0 });
+      const grid = galaxy.weather.grids.get(k * 16 + q);
+      const air = CL.conditionsOf(galaxy.systems, k, q) !== null;
+      return { place: [place.x, place.y, place.z], a: planet.a, frame: [...frame], air, clouds: air && CL.ready(grid, h.day, q) ? { tick: grid.tick, cloud: grid.cloud.slice(), storm: grid.storm.slice() } : null };
+    });
+  };
+  const apart = (one, two) => {
+    const out = { place: 0, turn: 0, cloud: 0, seen: 0 };
+    one.forEach((a, q) => {
+      const b = two[q];
+      out.place = Math.max(out.place, Math.hypot(...a.place.map((v, i) => v - b.place[i])) / a.a);
+      out.turn = Math.max(out.turn, ...a.frame.map((v, i) => Math.abs(v - b.frame[i])));
+      if (!a.air) return;
+      // (Not there yet, or a tick apart: as far as can be.)
+      if (a.clouds === null || b.clouds === null || a.clouds.tick !== b.clouds.tick) { out.cloud = Infinity; return; }
+      out.seen += 1;
+      for (let i = 0; i < a.clouds.cloud.length; i += 1) out.cloud = Math.max(out.cloud, Math.abs(a.clouds.cloud[i] - b.clouds.cloud[i]), Math.abs(a.clouds.storm[i] - b.clouds.storm[i]));
+    });
+    return out;
+  };
+  const say = (d) => `places ${d.place.toExponential(1)}, turning ${d.turn.toExponential(1)}, clouds ${d.cloud.toExponential(1)} of ${d.seen} worlds`;
+  const alike = (a, b, words) => {
+    // (Their clocks agree to a billionth of a second, and a tick may fall between: then the frame after.)
+    for (let n = 0; n < 2 && apart(worlds(a), worlds(b)).cloud === Infinity; n += 1) pass([a, b], 1 / 60);
+    const d = apart(worlds(a), worlds(b)); ok(d.place < 1e-3 && d.turn < 1e-3 && d.cloud === 0 && d.seen > 0, `${words}: ${say(d)}`);
+    return d;
+  };
+  const setClock = (p, clock) => (p.state.cosmos.root.sandbox.clock = clock);
+
+  if (PART === 'same') {
+    real = at(1700);
+    const first = page();
+    let worst = 0;
+    dots(first, 5).forEach((dot, g) => {
+      // (Runs of the weather turn over at 1,800 s: the first comes 57 s before, the second 30 s later; a system of seven worlds takes some 20 s to work out, as it did before.)
+      real = at(1743);
+      const a = page();
+      const [k] = go(a, dot);
+      const sleeper = page();
+      go(sleeper, dot);
+      real = at(1743);
+      let [done, most] = [new Map(), 0];
+      pass([a], 30, () => {
+        let sum = 0;
+        for (const runs of a.state.galaxy.weather.runs?.values() ?? []) for (const run of runs) { const was = done.get(run) ?? run.head.tick; sum += run.head.tick - was; done.set(run, run.head.tick); }
+        most = Math.max(most, sum);
+      });
+      ok(most > 0 && most <= CL.STEPS_A_FRAME_OMEGA, `galaxy ${g + 1}: arriving works out at most ${most} steps of weather a frame`);
+      const b = page();
+      go(b, dot);
+      real = at(1773);
+      for (const wait of [24, 6, 30]) {
+        pass([a, b], wait);
+        worst = Math.max(worst, alike(a, b, `galaxy ${g + 1}, ${((real - at(0)) / 1000).toFixed(0)} s into the cycle, two pages 30 s apart (system ${k})`).place);
+      }
+      real += 72_000;
+      // (The one that slept from 1,743 s on, and one just come, 25 s after it woke.)
+      const c = page();
+      go(c, dot);
+      pass([sleeper, c], 25);
+      alike(sleeper, c, `galaxy ${g + 1}, a page that slept two minutes`);
+      ok(Math.abs(hours(c).day - (real - at(0)) / 1000) < 0.05, `galaxy ${g + 1}: and it is the shared moment (${hours(c).day.toFixed(3)} s)`);
+    });
+    // The worlds whose weather never forgets where it started: from one run to the next their clouds still change a step at a time.
+    const { systems } = first.state.galaxy ?? (go(first, dots(first, 1)[0]), first.state.galaxy);
+    const change = { over: 0, usual: 0, apart: 0 };
+    for (let k = 0; k < 60; k += 1) {
+      const weather = CL.makeWeather();
+      let was = null;
+      for (let tick = 17_870; tick < 18_010; tick += 1) {
+        CL.stepSharedWeather(weather, systems, k, -1, tick * 0.1 + 0.05, Infinity, false);
+        const now = new Map([...weather.grids].map(([key, grid]) => [key, grid.cloud.slice()]));
+        const by = (one, two) => one.reduce((sum, v, i) => sum + Math.abs(v - two[i]), 0) / one.length;
+        if (was !== null) for (const [key, cloud] of now) change[tick > 17_900 ? 'over' : 'usual'] = Math.max(change[tick > 17_900 ? 'over' : 'usual'], by(cloud, was.get(key)));
+        if (tick === 17_950) for (const [n17, n18] of [...weather.runs.values()].map((runs) => [17, 18].map((n) => runs.find((run) => run.n === n)))) if (n17 && n18) change.apart = Math.max(change.apart, by(n17.head.cloud, n18.head.cloud));
+        was = now;
+      }
+    }
+    ok(change.over < 1.5 * change.usual, `from one run of the weather to the next no cloud jumps (${change.over.toFixed(4)} a step at most, ${change.usual.toFixed(4)} usually; two runs differ by up to ${change.apart.toFixed(3)})`);
+    console.log(`  clouds: ${change.usual.toFixed(4)} a step at most, ${change.over.toFixed(4)} from one run to the next (which differ by up to ${change.apart.toFixed(3)})`);
+    console.log(`  same: two pages, and one that slept, see the same worlds in five galaxies (places within ${worst.toExponential(1)} of an orbit, clouds to the bit)`);
+  }
+
+  if (PART === 'back') {
+    real = at(1815);
+    const p = page();
+    go(p, dots(p, 1)[0]);
+    pass([p], 25);
+    const before = worlds(p);
+    const h0 = hours(p);
+    pass([p], 20);
+    ok(hours(p).day - h0.day > 19.9, 'twenty seconds on');
+    ok(apart(before, worlds(p)).turn > 0.05, 'and the worlds have moved');
+    p.values = backwards;
+    let missing = 0;
+    const flown = p.state.galaxy.clock;
+    pass([p], 20, () => { missing += worlds(p).some((w) => w.air && w.clouds === null) ? 1 : 0; });
+    const d = apart(before, worlds(p));
+    ok(missing === 0, `run back, the clouds are there in every frame (${missing} without)`);
+    ok(d.place < 1e-4 && d.turn < 1e-5 && d.cloud === 0, `twenty seconds back is the first picture again: ${say(d)}`);
+    ok(p.state.galaxy.clock - flown > 19.9, 'what keeps its own pace went on forwards');
+    // Over the start of a run (1,800 s) and on, never without its clouds.
+    pass([p], 50, () => { missing += worlds(p).some((w) => w.air && w.clouds === null) ? 1 : 0; });
+    ok(hours(p).day < 1795 && missing === 0, `back over the start of a run of the weather, the clouds always there (${missing} frames without, at ${hours(p).day.toFixed(0)} s)`);
+    const dot = p.state.dot;
+    const { system, planet } = p.state.galaxy.visit;
+    const back = worlds(p);
+    const wasReal = real;
+    real = at(hours(p).day - 40);
+    const q = page();
+    go(q, dot, system, planet);
+    pass([q], 39.9);
+    while (Math.abs(hours(q).day - hours(p).day) > 0.009) pass([q], 1 / 60);
+    const e = apart(back, worlds(q));
+    ok(e.turn < 2e-3 && e.cloud === 0, `the clouds it showed running back are those everybody saw then: ${say(e)}`);
+    real = wasReal;
+    p.values = plain;
+    let fastest = 0;
+    let last = hours(p).day;
+    pass([p], 120, () => { fastest = Math.max(fastest, (hours(p).day - last) * 60); last = hours(p).day; });
+    ok(Math.abs(hours(p).day - (real - at(0)) / 1000) < 0.05 && Math.abs(hours(p).orbit - (real - at(0)) / 1000) < 0.05 && fastest <= 3.001, `let go forwards, it is back in step, never faster than three times its pace (${fastest.toFixed(2)})`);
+    console.log('  back: the days and the clouds run back as they came, and back in step after');
+  }
+
+  if (PART === 'held') {
+    real = at(1500);
+    const p = page();
+    go(p, dots(p, 1)[0]);
+    pass([p], 25);
+    setClock(p, B.openSlow(B.SHARED, real, MINUTES));
+    pass([p], 2);
+    // (Paused half a second behind: nothing of that is made up, now or at REAL TIME.)
+    real += 500;
+    p.step();
+    setClock(p, B.togglePause(p.state.cosmos.root.sandbox.clock, real));
+    pass([p], 1);
+    const [w0, h0] = [worlds(p), hours(p)];
+    // (The page tells the sky its clock again each second, as a copy.)
+    pass([p], 10, () => setClock(p, { ...p.state.cosmos.root.sandbox.clock }));
+    const d = apart(w0, worlds(p));
+    ok(d.place === 0 && d.turn < 1e-9 && d.cloud === 0, `paused ten seconds, nothing of the world moves: ${say(d)}`);
+    setClock(p, B.setPace(B.togglePause(p.state.cosmos.root.sandbox.clock, real), real, B.REAL_PACE, MINUTES));
+    pass([p], 30);
+    const h1 = hours(p);
+    for (const key of ['orbit', 'day']) ok(Math.abs((h1[key] - h0[key]) * 3600 - 30) < 0.05, `at REAL TIME 30 seconds are 30 seconds of the world's (${key}: ${((h1[key] - h0[key]) * 3600).toFixed(3)})`);
+    // The strip dragged: that moment's hour.
+    setClock(p, B.scrubTo(p.state.cosmos.root.sandbox.clock, real, B.momentAt(p.state.cosmos.root.sandbox.clock, real, MINUTES, 0.4)));
+    pass([p], 0.1);
+    ok(Math.abs(hours(p).day - 1440) < 0.01, `the strip dragged to 0.4 of the cycle: the worlds are at that moment (${hours(p).day.toFixed(2)} s)`);
+    // [ NOW ]: over with the glide.
+    setClock(p, B.backToNow(p.state.cosmos.root.sandbox.clock, real, MINUTES));
+    pass([p], 2.5);
+    ok(Math.abs(hours(p).day - (real - at(0)) / 1000) < 0.05, 'and [ NOW ] brings them back to the shared moment with its glide');
+    console.log('  held: a pause stands, REAL TIME is real time, a dragged clock takes the worlds with it');
+  }
+
+  if (PART === 'turn') {
+    // (By the end the holes have every galaxy: come in before, and stay.)
+    real = at(2000);
+    const p = page();
+    go(p, dots(p, 1)[0]);
+    pass([p], 1);
+    real = at(3585);
+    pass([p], 5);
+    let [last, least, most] = [hours(p), Infinity, 0];
+    pass([p], 30, () => { const h = hours(p); for (const key of ['orbit', 'day']) { const by = (h[key] - last[key]) * 60; least = Math.min(least, by); most = Math.max(most, by); } last = h; });
+    ok(real > at(3610) && least > 0.9 && most < 1.1, `over the turn of the cycle every frame is a frame (${least.toFixed(3)} to ${most.toFixed(3)}), now ${last.day.toFixed(0)} s`);
+    console.log('  turn: the cycle turns and the worlds go on');
+  }
+
+  if (PART === 'slow') {
+    real = at(1500);
+    const p = page();
+    go(p, dots(p, 1)[0]);
+    pass([p], 3);
+    const late = () => (real - at(0)) / 1000 - hours(p).day;
+    let last = hours(p).day;
+    // 20 frames a second, one step each.
+    for (let n = 0; n < 400; n += 1) { real += 50; p.step(); ok(hours(p).day - last <= 0.151, 'a slow machine: no frame more than three of its lengths'); last = hours(p).day; }
+    ok(Math.abs(late()) < 0.6, `at 20 frames a second it keeps up (${late().toFixed(3)} s behind)`);
+    pass([p], 5);
+    ok(Math.abs(late()) < 0.02, `and is in step again after (${late().toFixed(4)} s)`);
+    last = hours(p).day;
+    real += 1000;
+    p.step();
+    ok(hours(p).day - last < 0.31, `a frame of a second moves the worlds ${(hours(p).day - last).toFixed(2)} s, not a leap`);
+    last = hours(p).day;
+    let most = 0;
+    pass([p], 6, () => { most = Math.max(most, (hours(p).day - last) * 60); last = hours(p).day; });
+    ok(most <= 3.001 && Math.abs(late()) < 0.02, `after a frame of a second: made up at most ${most.toFixed(2)} times as fast, never a leap, then in step (${late().toFixed(4)} s)`);
+    console.log('  slow: what a slow machine loses is made up without a leap');
+  }
+
+  if (PART === 'fated') {
+    real = at(1200);
+    const p = page();
+    // A galaxy with a comet onto a world, some way off.
+    let found = null;
+    for (const dot of dots(p, 25)) {
+      real = at(1200);
+      const one = page();
+      go(one, dot);
+      pass([one], 0.1);
+      const live = F.FATED_OF.get(one.state.galaxy);
+      const e = live?.events.find((x) => x.kind === 'comet' && x.planet >= 0 && x.at * 3600 > 1320 && x.at * 3600 < 3000);
+      if (e !== undefined) { found = { dot, e }; break; }
+    }
+    ok(found !== null, 'a galaxy with a comet to come');
+    const { dot, e } = found;
+    const moment = e.at * 3600;
+    const visit = (from) => { real = at(moment + from); const one = page(); go(one, dot, e.system, e.planet); return one; };
+    const strikes = (one, seconds) => {
+      const hits = [];
+      const log = O.CRASHES_OF.get(one.state.galaxy);
+      let seen = log.records.length;
+      pass([one], seconds, () => { if (log.records.length > seen) { seen = log.records.length; hits.push((real - at(0)) / 1000 - moment); } });
+      return hits;
+    };
+    for (const [words, from] of [['before', -70], ['during', -25]]) {
+      const hits = strikes(visit(from), -from + 15);
+      ok(hits.length === 1 && Math.abs(hits[0]) < 0.05, `come ${words} it (${-from} s): the comet strikes once, at its moment (${hits.map((v) => v.toFixed(3)).join(', ') || 'never'})`);
+    }
+    const after = visit(20);
+    ok(strikes(after, 15).length === 0, 'come after it: it does not strike again');
+    ok(O.omegaEngine.marks(after.state, plain, env) !== null && F.FATED_OF.get(after.state.galaxy).state !== undefined, 'and its mark is behind');
+    console.log(`  fated: a comet at ${moment.toFixed(0)} s strikes once and at its moment, whenever you come`);
+  }
+
+  if (PART === 'replay') {
+    real = at(8);
+    const p = page();
+    go(p, 40);
+    pass([p], 2);
+    p.values = backwards;
+    pass([p], 20);
+    const h = hours(p);
+    ok(h.orbit === 0 && Math.abs(h.day) < 1e-9 && p.state.line.orbit === 0, `run back to the start of the cycle it stops there (${h.orbit}, ${h.day})`);
+    ok(engine.meters(p.state, p.values, env).find((one) => one.id === 'galaxy-rate').value === 0, 'and the corner says that time stands');
+    const own = p.state.galaxy.t + p.state.galaxy.heldT;
+    pass([p], 1);
+    ok(p.state.galaxy.t + p.state.galaxy.heldT < own, 'your own flight and the twinkle go on');
+    p.values = plain;
+    pass([p], 1);
+    ok(hours(p).day > 0.9, 'forwards again, it goes on from there');
+    // On a clock of your own.
+    setClock(p, B.openSlow(B.SHARED, real, MINUTES));
+    p.values = backwards;
+    pass([p], 40);
+    ok(hours(p).orbit === 0 && Math.abs(hours(p).day) < 1e-9, 'the same on a clock of your own');
+    const rate = engine.meters(p.state, p.values, env).find((one) => one.id === 'galaxy-rate').value;
+    p.values = plain;
+    pass([p], 5);
+    p.values = backwards;
+    pass([p], 1);
+    ok(rate === 0 && engine.meters(p.state, p.values, env).find((one) => one.id === 'galaxy-rate').value === -3600, 'and there too the corner says that it runs back');
+    for (const minutes of [10, 17, 33.3, 60, 61.7, 180]) for (const n of [24, 411, 1777]) {
+      const real2 = C.CYCLE_EPOCH + (n + 0.5) * minutes * 60_000;
+      const now = B.openSlow(B.SHARED, real2, minutes);
+      const start = B.simNow(B.scrubTo(now, real2, B.momentAt(now, real2, minutes, 0)), real2);
+      ok(C.cycleAt(start, minutes).n === n && C.cycleAt(start, minutes).f < 1e-6, `the strip's first cell is this cycle's start (${minutes} minutes, cycle ${n})`);
+    }
+    console.log('  replay: time run back stops where the cycle starts');
+  }
+
+  if (PART === 'edit') {
+    real = at(1500);
+    const p = page();
+    const dot = dots(p, 1)[0];
+    const [k, w] = go(p, dot);
+    pass([p], 20);
+    const { galaxy } = p.state;
+    const body = T.turnBody(galaxy.systems, k, w);
+    const was = worlds(p)[w].frame;
+    T.setTurning(galaxy.systems, k, w, body.spin * 1.1 + 0.001, body.axis);
+    const now = worlds(p)[w].frame;
+    ok(Math.max(...was.map((v, i) => Math.abs(v - now[i]))) < 1e-6, 'a notch of SPIN: the world turns on from where it is');
+    T.resetTurning(galaxy.systems, k);
+    // A moon whose rail shrinks by a thousandth: its angle at an hour in stays.
+    const planet = { radius: 0.5 };
+    const moon = { ...U.orbitOf(1.6, 0, { x: 0, y: 1, z: 0 }, planet.radius * 4, seeded(3)), radius: 0.05, tone: 0 };
+    const angle = () => moon.n * 3000 * WH.slowed(moon, planet, 0.8);
+    const a0 = angle();
+    ok(Math.abs(WH.slowed(moon, planet, 0.8) - 1.5 ** -1.5) < 1e-12, 'a moon on the rail it was made for goes at the pace it always has');
+    moon.a *= 0.999;
+    ok(Math.abs(angle() - a0) < 1e-6, 'a sinking moon goes on at its pace, not whirled round');
+    // A saved scene.
+    setClock(p, B.openSlow(B.SHARED, real, MINUTES));
+    pass([p], 5);
+    const [scene, h0] = [JSON.parse(JSON.stringify(O.sceneOut(p.state))), hours(p)];
+    const sim = B.simNow(p.state.cosmos.root.sandbox.clock, real);
+    pass([p], 60);
+    setClock(p, B.loadedClock(real, sim, 1, B.HOUR_S, MINUTES));
+    O.sceneIn(p.state, scene, plain, env);
+    pass([p], 3);
+    const h1 = hours(p);
+    ok(Math.abs(h1.orbit - h0.orbit - 3) < 0.05 && Math.abs(h1.day - h0.day - 3) < 0.05, `a saved scene opens at its own time and goes on from there (${(h1.orbit - h0.orbit).toFixed(3)}, ${(h1.day - h0.day).toFixed(3)} s on)`);
+    console.log('  edit: an edit throws no world aside, a scene keeps its hour');
+  }
+  assert.ok(held > 0, `no such part: ${PART}`);
+}
+
+if (process.argv.includes('--plants')) void plants();
+else if (process.env.WORLD_CLOCK_PART || process.argv.includes('--part')) check(process.env.WORLD_CLOCK_PART ?? process.argv[process.argv.indexOf('--part') + 1]);
+else void all();

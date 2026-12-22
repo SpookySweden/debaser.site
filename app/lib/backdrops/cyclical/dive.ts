@@ -1714,7 +1714,10 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   const time = paceTime(state.cosmos.root.sandbox.clock);
   const ease = galaxy?.ease ?? 1;
   const paced = held !== undefined ? easedShare(held, ease) : time === undefined ? undefined : time * ease;
-  if (paced !== undefined) out.push({ id: 'galaxy-rate', label: 'RATE', value: paced * HOUR_S, most: TIME_MOST * HOUR_S, quiet: true });
+  // (Run back as far as the start of the cycle, its worlds stand there.)
+  const back = values.backwards === true;
+  const stopped = back && galaxy !== null && simTime(galaxy) <= 0;
+  if (paced !== undefined || stopped) out.push({ id: 'galaxy-rate', label: 'RATE', value: stopped || !paced ? 0 : (back ? -1 : 1) * paced * HOUR_S, most: TIME_MOST * HOUR_S, quiet: true });
   else if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values) * (galaxy?.ease ?? 1), most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
 }
