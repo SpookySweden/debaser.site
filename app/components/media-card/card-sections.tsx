@@ -1,9 +1,10 @@
 'use client';
 
-import { useContext, useEffect, useRef, type ReactNode } from 'react';
+import { UnknownMark } from './UnknownMark';
+import { useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { PLATE, PLATE_LINK } from '../../lib/ui/controls';
-import { explain, NOTE } from '../../lib/ui/explain';
+import { explain, explainFrom, NOTE } from '../../lib/ui/explain';
 import { seriesMark } from '../../lib/watch/series';
 import { authorWords } from '../../lib/web/search';
 import { contentLanguage } from '../../lib/web/language';
@@ -25,13 +26,16 @@ import WatchLaterKey, { OnWatchLater, TakeOutKey } from '../WatchLaterKey';
 import { LetterPlaylistKey } from '../WebRowKeys';
 import { cardNames } from '../../lib/web/card-words';
 import { startingEmbed } from '../../lib/web/row-addresses';
-import { AlsoOn, DATE_INK, embedReferrer, EMBED_SANDBOX, lengthOf, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type CardKind } from './card-parts';
+import { AlsoOn, DATE_INK, embedReferrer, EMBED_SANDBOX, lengthOf, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type CardHost, type CardKind } from './card-parts';
 import MediaThumb from './MediaThumb';
 import { WebDetails } from './WebDetails';
 import type { FeedLane } from '../../lib/web/feed-rank';
 import type { useMediaRow } from './use-media-row';
 
-export type RowModel = ReturnType<typeof useMediaRow> & { feedLane?: FeedLane };
+export type RowModel = ReturnType<typeof useMediaRow> & { feedLane?: FeedLane; host?: CardHost; menuBelow?: boolean };
+
+/** The key on the picture's top right corner: + QUEUE, or a host's second key. */
+const CORNER = 'absolute right-1 top-1 cursor-pointer bg-paper px-1.5 py-0.5 text-label font-strong leading-none text-ink hover:bg-accent-ink hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring disabled:cursor-not-allowed';
 
 /** The picture box: the picture over its placeholder frame, the press-to-play cover, the + that queues it while the card is under the pointer, and the length. */
 export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
@@ -39,7 +43,8 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
   const length = m.view === 'compact' ? null : lengthOf(m.item);
   // The uniform frame (16:9, every card alike) unless this card takes its kind's own shape (KindShapes).
   const shape: CardKind = m.kindShapes ? kind : 'video';
-  const { item, view, thumb, thumbPlay, queueHalf } = m;
+  const { item, view, thumb, thumbPlay, queueHalf, host } = m;
+  const press = host !== undefined ? host.main.press : thumbPlay;
   const takeOut = useContext(OnWatchLater);
   // A square or tall picture stands whole on a dark matte in the 16:9 frame; YouTube's own pictures carry their bars, so they fill it.
   const fit = shape === 'image' ? 'contain' : view === 'grid' && item.platform !== 'youtube' ? 'auto' : 'cover';
@@ -49,15 +54,15 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
           <MediaThumb src={thumb} kind={mediaMarkKind(item)} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} fit={fit} onFailed={m.onThumbFailed} />
           {/* ROOMBARS (Luke, 2026-11-21): a press on the picture is PLAY, into your room as PLAY goes. A pointer's way only:
               the PLAY key behind the dots is the keyboard's and a screen reader's, so this one is not a second stop for them. */}
-          {thumbPlay !== null ? (
+          {press !== null ? (
             <button
               type="button"
               tabIndex={-1}
               aria-hidden="true"
-              onClick={thumbPlay}
-              title="Play"
+              onClick={press}
+              title={host !== undefined ? host.main.words : 'Play'}
               className="absolute inset-0 cursor-pointer"
-              {...explain('Plays this, the same as the PLAY key behind the dots.', 'It plays in your room, in its platform\'s own player.')}
+              {...(host !== undefined ? explainFrom(host.main.explain) : explain('Plays this, the same as the PLAY key behind the dots.', 'It plays in your room, in its platform\'s own player.'))}
               data-thumb-play
             />
           ) : null}
@@ -77,7 +82,13 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
           {/* + QUEUE on the picture's top right while the pointer or the keyboard is on the card (Luke, 2026-12-17: "i actually do want the
               ability to queue when hovering on the video"). One press queues and says so; it never plays. Where there is no pointer to
               hover with, the dots hold it. Always there in the page, so nothing moves when it shows (`[data-queue-hover]` in globals.css). */}
-          {queueHalf !== null && queueHalf.press !== undefined ? (
+          {host !== undefined ? (
+            host.second === null ? null : (
+              <Link href={host.second.href} aria-label={host.second.label} className={`${CORNER} inline-flex min-h-tap items-center`} data-card-corner {...explainFrom(host.second.explain)}>
+                {host.second.words}
+              </Link>
+            )
+          ) : queueHalf !== null && queueHalf.press !== undefined ? (
             <button
               type="button"
               onClick={(event) => {
@@ -87,7 +98,7 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
               disabled={queueHalf.disabled}
               aria-label={queueHalf.label ?? `Queue "${item.title}"`}
               title="Queue"
-              className="absolute right-1 top-1 cursor-pointer bg-paper px-1.5 py-0.5 text-label font-strong leading-none text-ink hover:bg-accent-ink hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring disabled:cursor-not-allowed"
+              className={CORNER}
               data-queue-hover
               data-queue-state={queued ? 'queued' : undefined}
               {...explain(queueHalf.explain?.what ?? 'Adds this to your queue.', queueHalf.explain?.why ?? 'It plays after what is already waiting.')}
@@ -115,13 +126,21 @@ export function CardTitle({ m, snippet = false }: { m: RowModel; onCreator?: (na
 }
 
 function titleLine(m: RowModel, onLine: boolean) {
-  const { item, view, full, slot, archiveSubtitles, link, moreOpen, setMoreOpen, moreId, infoKey } = m;
+  const { item, view, full, slot, archiveSubtitles, link, moreOpen, setMoreOpen, moreId, infoKey, host } = m;
   const own = onLine ? slot.title : '';
-  const title = (
+  const flags = <AudioSubsFlags audio={contentLanguage(item)} subs={archiveSubtitles} burnedIn={burnedInSubtitles(item.description ? `${item.title}\n${item.description}` : item.title)} className="ml-1.5" />;
+  // A host's title is its main key: the picture's press is a pointer's alone, so this is the one the keyboard and a screen reader have.
+  const title = host !== undefined ? (
+          <button type="button" onClick={host.main.press} aria-label={host.main.label} title={item.title} className="block min-h-tap min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring" data-card-press {...explainFrom(host.main.explain)}>
+            <span id={rowTitleId(item.id)} data-card-title dir="auto" lang={langOf(item)} className={`${TITLE_CLASS[view]} font-media-text font-semibold text-ink wrap-anywhere hover:text-accent-ink`}>
+              {item.title}
+              {flags}
+            </span>
+          </button>
+  ) : (
           <p id={rowTitleId(item.id)} data-card-title dir="auto" lang={langOf(item)} title={view === 'grid' ? item.title : undefined} tabIndex={-1} className={`${TITLE_CLASS[view]} ${full ? 'font-media-text font-semibold' : 'font-strong'} text-ink wrap-anywhere min-w-0 flex-1`}>
             {item.title}
-            <AudioSubsFlags audio={contentLanguage(item)} subs={archiveSubtitles} burnedIn={burnedInSubtitles(item.description ? `${item.title}
-${item.description}` : item.title)} className="ml-1.5" />
+            {flags}
             {full ? null : <KeptMark ask={{ thingId: item.id, url: link ?? null }} className="ml-1.5 text-label" />}
           </p>
   );
@@ -139,8 +158,8 @@ ${item.description}` : item.title)} className="ml-1.5" />
         aria-controls={moreOpen ? moreId : undefined}
         aria-label={`More for "${item.title}"`}
         title="More"
-        className="shrink-0 cursor-pointer px-1 text-key font-strong leading-none text-ink-quiet hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring max-sm:min-h-tap max-sm:min-w-tap"
-        {...explain('Opens this card\'s keys: queue, play, send to the bar, watch later, playlist, letter, download, discuss, feedback and details.', 'Kept behind the dots so the page stays quiet.')}
+        className={`shrink-0 cursor-pointer px-1 text-key font-strong leading-none text-ink-quiet hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring max-sm:min-h-tap max-sm:min-w-tap${host !== undefined ? ' min-h-tap min-w-tap' : ''}`}
+        {...explain(host !== undefined ? 'Opens the rest of this card\'s keys.' : 'Opens this card\'s keys: queue, play, send to the bar, watch later, playlist, letter, download, discuss, feedback and details.', 'Kept behind the dots so the page stays quiet.')}
         data-card-dots
         data-more-keys={moreOpen ? 'open' : 'shut'}
       >
@@ -154,17 +173,17 @@ ${item.description}` : item.title)} className="ml-1.5" />
  * The words line (Luke, 2026-12-17: "One line, short"): `channel · source · age`, the age as "2 yr" with the full date on hover. Where
  * the picture does not say what a thing is (an article, a paper, a book) its kind leads. No channel, no date: nothing is made up.
  */
-export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator: (name: string) => void; kindWord: string | null }) {
+export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator?: (name: string) => void; kindWord: string | null }) {
   const { item, view, slot, seriesCount, link, date, age } = m;
   // The creator and the source come from the one rule the dock window's card reads too (lib/web/card-words.ts).
   const { creator, from } = cardNames(item);
-  const searchable = creator !== null && authorWords(creator) !== null;
+  const search = creator !== null && authorWords(creator) !== null ? onCreator : undefined;
   const parts: ReactNode[] = [];
   if (kindWord !== null) parts.push(<span key="kind" className="min-w-0 truncate text-ink-quiet" data-card-kind>{kindWord}</span>);
   if (creator !== null) {
     parts.push(
-      searchable ? (
-        <button key="who" type="button" onClick={() => onCreator(creator)} aria-label={`Search for more from ${creator}`} title={`More from ${creator}`} {...explain('Searches for more from this channel or author.', 'The search above fills in with their name.')} dir="auto" className="min-w-0 cursor-pointer truncate text-left font-media-text text-ink-quiet hover:underline max-sm:min-h-tap" data-card-creator>
+      search !== undefined ? (
+        <button key="who" type="button" onClick={() => search(creator)} aria-label={`Search for more from ${creator}`} title={`More from ${creator}`} {...explain('Searches for more from this channel or author.', 'The search above fills in with their name.')} dir="auto" className="min-w-0 cursor-pointer truncate text-left font-media-text text-ink-quiet hover:underline max-sm:min-h-tap" data-card-creator>
           {creator}
         </button>
       ) : (
@@ -182,10 +201,17 @@ export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator: 
   return (
     <p className={`flex min-w-0 items-center gap-x-1 whitespace-nowrap text-label text-ink-quiet ${slot.creator}`} data-row-facts data-card-words>
       {parts.flatMap((part, index) => (index === 0 ? [part] : [<TightDot key={`dot${index}`} />, part]))}
+      <UnknownMark item={item} />
       {seriesCount === null ? null : <span className="ml-1 shrink-0 bg-acid px-1 font-bold text-ink-plate" data-series-mark>{seriesMark(seriesCount)}</span>}
       <KeptMark ask={{ thingId: item.id, url: link ?? null }} className="ml-1.5 shrink-0" />
     </p>
   );
+}
+
+/** A host's one quiet line: why this is here. On the facts' line in GRID, so the cards of a row still line up. */
+export function CardNote({ m }: { m: RowModel }) {
+  if (m.host?.note === undefined) return null;
+  return <p className={`text-label text-ink-quiet wrap-anywhere ${m.slot.facts}`} data-card-note>{m.host.note}</p>;
 }
 
 /** The language a title's letters are in, for the browser's choice of face. */
@@ -197,8 +223,20 @@ const langOf = (item: RowModel['item']): string | undefined => contentLanguage(i
  * card grows and no neighbour is covered; in the other views it opens under the row. Esc shuts it and the focus goes back to the dots.
  */
 export function CardMore({ m }: { m: RowModel }) {
-  const { item, view, full, bookPage, moreOpen, setMoreOpen, moreId, slot, alsoOpen, setAlsoOpen, alsoId, reading, addresses, playlistThing, found, opened, feedWhy, barItem, roomSource, barDrag, readable, outletKey, link, playHalf, queueHalf, floats, playing, playId, setDetailsOpen, infoKey } = m;
+  const { item, view, full, bookPage, moreOpen, setMoreOpen, moreId, slot, alsoOpen, setAlsoOpen, alsoId, reading, addresses, playlistThing, found, opened, feedWhy, barItem, roomSource, barDrag, readable, outletKey, link, playHalf, queueHalf, floats, playing, playId, setDetailsOpen, infoKey, host, menuBelow } = m;
+  // Over the picture the keys scroll inside its small box; below the card they are all in view, and lie over what is under it.
+  const below = menuBelow === true && view === 'grid';
   const area = useRef<HTMLDivElement>(null);
+  // Below the card the keys are wider than it, so fewer rows: kept inside the SHOWCASE, whichever tile the card stands in.
+  useLayoutEffect(() => {
+    const box = area.current;
+    const wall = box?.closest('[data-showcase]')?.getBoundingClientRect();
+    if (!below || !moreOpen || !box || wall === undefined) return;
+    box.style.marginLeft = '';
+    box.style.maxWidth = `${Math.min(wall.width, parseFloat(getComputedStyle(box).maxWidth))}px`;
+    const over = box.getBoundingClientRect().right - wall.right;
+    if (over > 0) box.style.marginLeft = `${-over}px`;
+  }, [below, moreOpen]);
   useEffect(() => {
     // Opened by the keyboard, the first key takes the focus; opened by a pointer it stays where it is.
     if (moreOpen && infoKey.current?.matches(':focus-visible')) area.current?.querySelector<HTMLElement>('a[href], button:not([disabled])')?.focus();
@@ -220,9 +258,23 @@ export function CardMore({ m }: { m: RowModel }) {
         event.stopPropagation();
         close();
       }}
-      className={`fold-body mt-1 ${view === 'grid' ? 'grid grid-cols-2 justify-items-start' : 'flex flex-wrap'} content-start items-start gap-1 ${slot.more}`}
+      className={`fold-body mt-1 ${view === 'grid' && host === undefined && !below ? 'grid grid-cols-2 justify-items-start' : 'flex flex-wrap'} content-start items-start gap-1 ${below ? 'absolute left-0 top-full z-menu w-max max-w-xs frame bg-paper p-1' : slot.more}`}
       data-row-more
     >
+      {host !== undefined ? (
+        <>
+          <button type="button" onClick={host.main.press} aria-label={host.main.label} className={host.look} {...explainFrom(host.main.explain)}>
+            {`[ ${host.main.words} ]`}
+          </button>
+          {host.second === null ? null : (
+            <Link href={host.second.href} aria-label={host.second.label} className={host.look} {...explainFrom(host.second.explain)}>
+              {`[ ${host.second.words} ]`}
+            </Link>
+          )}
+          {host.menu}
+        </>
+      ) : (
+      <>
       {queueHalf !== null ? <SplitKey label={queueHalf.label ?? `Queue "${item.title}"`} first={queueHalf} second={null} /> : null}
       {readable ? (
         <Link href={`/read/${item.id}`} onClick={opened} className={PLATE} {...explain('Opens this book in the site\'s reader.', 'Read it here, page by page, with your place and highlights kept.')}>
@@ -273,6 +325,8 @@ export function CardMore({ m }: { m: RowModel }) {
         </Link>
       ) : null}
       {item.alsoOn.length > 0 ? <AlsoOn item={item} id={alsoId} open={alsoOpen} /> : null}
+      </>
+      )}
     </div>
   );
 }

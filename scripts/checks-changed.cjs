@@ -92,6 +92,11 @@ function reachable(starts, root, memo) {
  * Returns `{ all: reason | null, picked: Set<name> }`.
  */
 function pickChecks(changed, checks, root = ROOT) {
+  // SPLIT OMEGA (2026-12-22): a piece cut from OMEGA's galaxy file counts as that file, whose name is the one the checks know
+  // (many list it for the compiler by hand, so neither its text nor its compile line names the piece).
+  const whole = 'app/lib/backdrops/starfieldplus/sim.ts';
+  const cut = (file) => /^app\/lib\/backdrops\/starfieldplus\/[\w-]+\.ts$/.test(file) && existsSync(join(root, file)) && readFileSync(join(root, file), 'utf8').split('\n', 1)[0].includes('(Cut from `sim.ts`');
+  if (!changed.includes(whole) && changed.some(cut)) changed = [...changed, whole];
   const trigger = changed.find((file) => EVERYTHING.has(file));
   if (trigger) return { all: trigger, picked: new Set(checks.map((check) => check.name)) };
 

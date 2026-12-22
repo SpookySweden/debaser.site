@@ -27,6 +27,7 @@ const PLANTS = {
   unwired: ['sim.ts', 'if (BEACONS.on && state.features.omega && rad < DISC_FULL * 1.5)', 'if (false)'],
   nohalo: ['sim.ts', 'if (BEACONS.on && moons && rad < 0.6 && state.features.omega', 'if (false && moons && rad < 0.6 && state.features.omega'],
 };
+for (const p of Object.values(PLANTS)) require('./omega-sim.cjs').moved(APP, p); // (sim.ts's lines: in the piece that holds them now)
 const cache = new Map();
 function load(file) {
   if (cache.has(file)) return cache.get(file).exports;
