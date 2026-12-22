@@ -10,8 +10,9 @@
  * planet and a storm there that lasts), and handed to the page's sky as a saved scene: the same storm every run. Held: the
  * storm chosen is named on the screen; a real click on its name rides it; twelve seconds on its name still says so; TIME
  * BACKWARDS and back breaks nothing; then ESC, one press, three times over (the keyboard on the page, on the background's own
- * key, and the key held down): it lets go, and no window closes, the planet stays followed and the view where it was; the next
- * ESC is the window's, as ever. No page error. Pictures: Temp/weather/shots (omega-2-riding.png: a followed storm, ridden).
+ * key, and the key held down): it lets go, and no window closes, the planet stays followed and the view where it was; in SANDBOX,
+ * PAUSE stops the storm's picture and ESC lets go before SANDBOX hears it; no name is on top of an open window; the next ESC is the
+ * window's, as ever. No page error. Pictures: Temp/weather/shots (omega-2-riding.png: a followed storm, ridden).
  */
 'use strict';
 const { execFileSync } = require('node:child_process');
@@ -101,6 +102,109 @@ const PRESSES = [
   ['held down', (page) => page.evaluate(() => document.activeElement?.blur?.())],
 ];
 
+/**
+ * SANDBOX, where the time is yours: PAUSE pressed while a storm is ridden, and its picture stands (two pictures of the sky, 4
+ * seconds apart, the middle of it, away from the words); ESC, one press, lets go and SANDBOX stays. And no name is on top of a
+ * window that is open, SANDBOX's own strip, the EDIT card or the corner's words, wherever the view is turned.
+ */
+async function inSandbox(sky, place, { page, tags, land, click, ridden }) {
+  const strip = '[data-sandbox-strip]';
+  /** Names with any part on top of something that is to be read (asked of the page itself: what is uppermost there). */
+  const onTop = () => page.evaluate(() => {
+    const over = [];
+    for (const box of document.querySelectorAll('[data-dock-window], [data-site-window="frame"], [data-sandbox-strip], [data-omega-inspect], [data-cyclical-readout]')) {
+      if (getComputedStyle(box).visibility === 'hidden' || box.closest('[data-minimized="true"]') !== null) continue;
+      const b = box.getBoundingClientRect();
+      for (const tag of document.querySelectorAll('[data-storm-tag]')) {
+        const a = tag.getBoundingClientRect();
+        const [x0, y0, x1, y1] = [Math.max(a.left, b.left), Math.max(a.top, b.top), Math.min(a.right, b.right), Math.min(a.bottom, b.bottom)];
+        if (x1 - x0 < 1 || y1 - y0 < 1) continue;
+        const was = tag.style.pointerEvents;
+        tag.style.pointerEvents = 'auto';
+        const top = document.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2);
+        tag.style.pointerEvents = was;
+        if (tag.contains(top)) over.push(`${tag.dataset.stormTag} over ${[...box.attributes].map((one) => one.name).filter((one) => one.startsWith('data-'))[0]}`);
+      }
+    }
+    return over;
+  });
+  /** The view turned all round, names looked at on the way: how many were seen, and those on top of a window. */
+  const round = async () => {
+    const [seen, over] = [new Set(), new Set()];
+    for (let n = 0; n < 24; n += 1) {
+      await page.evaluate(() => { for (let k = 0; k < 3; k += 1) window.__sky.postMessage({ type: 'action', name: 'right' }); });
+      await sleep(120);
+      for (const one of await tags()) if (one.seen > 0) seen.add(`${one.name} ${Math.round(one.x)}`);
+      for (const one of await onTop()) over.add(one);
+    }
+    return [seen.size, [...over]];
+  };
+  if (!say(await land(), `${sky}: the storm chosen is named again`)) return;
+  // A real window over the middle of the planet.
+  await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+  await page.locator(SETTINGS).waitFor({ state: 'attached', timeout: 30000 });
+  await page.evaluate((at) => {
+    const box = document.querySelector(at);
+    Object.assign(box.style, { left: '1000px', top: '300px', right: 'auto', bottom: 'auto' });
+  }, SETTINGS);
+  // (The scene loaded again: its names are a few seconds off, and this must not pass for want of any.)
+  await sleep(9000);
+  const [many, covered] = await round();
+  await page.screenshot({ path: join(SHOTS, `${sky}-4-window.png`) });
+  say(many > 0 && covered.length === 0, `${sky}: a window open over the planet and the view turned all round: no name is on top of a window (${many} places a name was written; ${covered.join(', ')})`);
+  await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+  await page.locator(SETTINGS).waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+
+  await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+  const knob = `${SETTINGS} [data-backdrop-knob="sandbox"]`;
+  await page.locator(knob).first().waitFor({ state: 'attached', timeout: 30000 });
+  await page.evaluate((at) => document.querySelector(at).click(), knob);
+  if (!say(await page.waitForSelector(strip, { timeout: 15000 }).then(() => true, () => false), `${sky}: SANDBOX opened`)) return;
+  if (!say((await land()) && (await click()) && (await ridden()), `${sky}: ridden in SANDBOX`)) return;
+  await page.mouse.move(WIDE / 2, TALL - 40);
+  await sleep(9000);
+  const frame = () => page.evaluate(() => {
+    const canvas = document.querySelector('.backdrop-canvas');
+    const [w, h] = [canvas.clientWidth, canvas.clientHeight];
+    const small = Object.assign(document.createElement('canvas'), { width: 600, height: 323 });
+    const context = small.getContext('2d', { willReadFrequently: true });
+    context.imageSmoothingEnabled = false;
+    context.drawImage(canvas, 0, 0, 600, 323);
+    // (Low in the middle: the storm's cloud and ground, no star to twinkle.)
+    return { w, h, data: [...context.getImageData(200, 170, 200, 100).data] };
+  });
+  const changed = async () => {
+    const a = await frame();
+    await sleep(4000);
+    const b = await frame();
+    let n = 0;
+    for (let i = 0; i < a.data.length; i += 4) if (a.data[i] !== b.data[i] || a.data[i + 1] !== b.data[i + 1] || a.data[i + 2] !== b.data[i + 2]) n += 1;
+    return n / (a.data.length / 4);
+  };
+  const runs = await changed();
+  await page.locator(`${strip} [data-sandbox-key="pause"]`).click();
+  await page.mouse.move(WIDE / 2, TALL - 400);
+  await sleep(9000);
+  const stands = await changed();
+  await page.screenshot({ path: join(SHOTS, `${sky}-5-paused.png`) });
+  say(runs > 0.05 && stands < runs / 20, `${sky}: PAUSE pressed, the storm's picture stands (${(runs * 100).toFixed(1)}% of it changed in 4 seconds running, ${(stands * 100).toFixed(2)}% paused)`);
+  await page.evaluate(() => (window.__sent.length = 0));
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.keyboard.press('Escape');
+  await sleep(900);
+  const sent = await page.evaluate(() => window.__sent.filter((one) => one.startsWith('storm:')).join(' '));
+  say((await page.locator('[data-storm-riding]').count()) === 0 && (await page.locator(strip).count()) === 1 && sent === 'storm:', `${sky}: in SANDBOX, paused, ESC lets go at the first press and SANDBOX stays open (the sky told "${sent}")`);
+  const [some, onStrip] = await round();
+  say(onStrip.length === 0, `${sky}: in SANDBOX no name is on top of the strip or the corner's words (${some} places; ${onStrip.join(', ')})`);
+  await page.keyboard.press('Escape');
+  await sleep(1500);
+  say((await page.locator(strip).count()) === 0, `${sky}: the next ESC leaves SANDBOX, as ever`);
+  // (The settings SANDBOX was opened from come back with the rest.)
+  if ((await page.locator(SETTINGS).count()) > 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+  await page.locator(SETTINGS).waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+  await sleep(1500);
+}
+
 /** The storm chosen, named; ridden; TIME turned round; and let go of. */
 async function rideOne(sky, place, { page, key, tags, errors }) {
   const tag = page.locator(`[data-storm-tag="${place.name}"]`);
@@ -179,6 +283,7 @@ async function rideOne(sky, place, { page, key, tags, errors }) {
     const sent = await page.evaluate(() => window.__sent.join(' '));
     say((await windows()) === open && (await where()) === place0 && sent === 'storm:', `${sky}: and does nothing else (windows "${open}" then "${await windows()}"; ${place0} then ${await where()}; the sky told "${sent}")`);
   }
+  await inSandbox(sky, place, { page, tags, land, click, ridden });
   // With nothing ridden an ESC is what it was: the window in front takes it, and with none the sky.
   const open = await windows();
   await page.evaluate(() => (window.__sent.length = 0));

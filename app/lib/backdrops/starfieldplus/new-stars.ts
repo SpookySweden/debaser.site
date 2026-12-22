@@ -96,6 +96,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     ease: 1,
     heldT: 0,
     heldClock: 0,
+    heldAir: 0,
     weather: makeWeather(),
     storms: makeStorms(),
     wheelOut: -1,

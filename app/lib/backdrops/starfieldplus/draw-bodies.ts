@@ -314,7 +314,7 @@ export function drawBodies(f: AddBodies) {
     const own = s.kind[n] === 1 && s.system[n] >= 0;
     const frame = own ? s.frame.subarray(n * 9, n * 9 + 9) : undefined;
     const spun = own ? s.spun[n] : worldClock(state) * PLANET_SPIN;
-    const low = deck === NO_DECK || frame === undefined ? null : { colour: s.colour[n], night: s.night[n], white, which: s.which[n], bands: s.bands[n], lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame, away: followedAway, focal, air: s.air[n], day: dayOf(s.lz[n]), clock: state.clock, pattern: deck };
+    const low = deck === NO_DECK || frame === undefined ? null : { colour: s.colour[n], night: s.night[n], white, which: s.which[n], bands: s.bands[n], lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame, away: followedAway, focal, air: s.air[n], day: dayOf(s.lz[n]), clock: airClock(state), pattern: deck };
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
     const drawPlanet = (close: boolean) => {
       const ringDots = ring >= 0 && (low === null || groundPart === 0);
@@ -346,6 +346,7 @@ export function drawBodies(f: AddBodies) {
           airHeight: s.air[n],
           palette,
           clock: state.clock,
+          airClock: airClock(state),
           manmade: values.manmade === true,
           weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
         });

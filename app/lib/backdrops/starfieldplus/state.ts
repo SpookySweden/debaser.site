@@ -189,6 +189,8 @@ export type StarState = {
   ease: number;
   heldT: number;
   heldClock: number;
+  /** OMEGA: what a slow or paused clock of your own (`simRate`) has held back of the air's clock (`airClock`); 0 while there is none. */
+  heldAir: number;
   /** CLIMATE AND WEATHER (DESCENT push 5, `./climate.ts`): the visited system's climate grids. */
   weather: Weather;
   /** STORMS YOU CAN FOLLOW (R1205-20, `./storms.ts`): the followed planet's, in OMEGA only (none are watched in STARFIELDPLUS). */
@@ -306,8 +308,12 @@ export const RUSH_SWELL = 0.25;
 
 /** The clock the planets turn and have their weather by: `clock`, less what the ground's slow time has held back. */
 export const worldClock = (state: StarState): number => state.clock - state.heldClock;
-/** The clock lightning and thunder go by: OMEGA's follows TIME and BACKWARDS, never slowed by the ground; STARFIELDPLUS's is the steady one. */
-export const airClock = (state: StarState): number => (state.features.omega ? state.t + state.heldT : state.clock);
+/**
+ * The clock the air goes by (lightning, thunder, meteors, the clouds' own drift and a gas world's storms seen from low down): OMEGA's
+ * follows TIME and BACKWARDS, stands with SANDBOX's PAUSE and slows with its REAL TIME, as the weather does, but is never slowed by the
+ * ground; STARFIELDPLUS's is the steady one.
+ */
+export const airClock = (state: StarState): number => (state.features.omega ? state.t + state.heldT - state.heldAir : state.clock);
 
 /** How fast a planet turns (radians a second of the world's clock). */
 export const PLANET_SPIN = 0.08;

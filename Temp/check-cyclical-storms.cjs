@@ -18,6 +18,9 @@
  *   7. a press on a storm's ring rides it and opens no EDIT card; a press on the planet beside every ring opens it as ever;
  *   8. no name lies over a window, by any part of it, the ridden one's too; and none is left on a nearer world that has come
  *      over its storm's ring (a brush of a few pictures does not flicker it), and it is back when the ring is.
+ *   9. SANDBOX's PAUSE (at a pace of your own, slow or fast, and at a multiple of LIVE) stops a storm's pictures: riding one, the
+ *      whole picture stands (its cloud, its lightning, a gas world's own ovals), and beside one its ring stands on the weather;
+ *      REAL TIME slows them; let go on, they go on.
  *
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/cyclical-storms-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
@@ -34,6 +37,8 @@ const SM = require(path.join(OUT, 'starfieldplus/storms.js'));
 const EDIT = require(path.join(OUT, 'cyclical/edit-words.js'));
 const { engine, values, env } = sky(OUT);
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+const B = require(path.join(OUT, 'cyclical/sandbox.js'));
+const { CYCLICAL_CLOCK } = require(path.join(OUT, 'cyclical/sim.js'));
 const pixels = new Uint32Array(env.w * env.h);
 
 let passed = 0;
@@ -302,6 +307,55 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
       ok(near.length === 0 && all.length === 0, `${word}: ${rideOf(s) === null ? 'a name' : "the ridden one's name"} is not written over a window (${near.map((one) => one.name)}; ${all.map((one) => one.name)})`);
       ok(rideOf(s) === null || show(s, values, { ...env, solids: [{ x0: 0, y0: 0, x1: env.w, y1: env.h }] }).some((one) => one.held), `${word}: and with no room for it the page still knows of the ride`);
     }
+  }
+
+  // ------------------------------------------------------------------ 9. SANDBOX's PAUSE and REAL TIME
+  {
+    // (No twinkle, glints or afterglow: those are the sky's own, and go on when paused.)
+    const bare = { ...values, twinkle: 0, moments: 0, afterglow: 0 };
+    const kept = CYCLICAL_CLOCK.now;
+    let real = kept();
+    CYCLICAL_CLOCK.now = () => real;
+    const go = (s, steps) => run(s, steps, bare, (n) => {
+      real += 1000 / 60;
+      if (n % 10 === 0 || steps - n < 20) show(s, bare);
+    });
+    const pace = (each) => B.setPace(B.openSlow(B.SHARED, real, 60), real, each, 60);
+    const clocks = [
+      ['running at 1 HOUR/S', () => pace(B.HOUR_S), 'runs'],
+      ['paused at 1 HOUR/S', () => B.togglePause(pace(B.HOUR_S), real), 'stands'],
+      ['paused at REAL TIME', () => B.togglePause(pace(1), real), 'stands'],
+      ['paused at ten times LIVE', () => B.togglePause(B.setSpeed(B.openSlow(B.SHARED, real, 60), real, 10), real), 'stands'],
+      ['at REAL TIME', () => pace(1), 'slow'],
+      ['running again', () => pace(B.HOUR_S), 'runs'],
+    ];
+    let s = null;
+    for (const [said, clock, wants] of clocks) {
+      // (A rocky world's storm is a short one: each pause begins with it fresh. Going on again is after the slow one.)
+      if (said !== 'running again') s = riding(place, 600);
+      s.cosmos.root.sandbox.clock = clock();
+      // (Long enough for the ride's own flight to come to rest over it: that is yours, and goes on when paused.)
+      go(s, wants === 'runs' ? 60 : 900);
+      show(s, bare);
+      const was = Uint32Array.from(pixels);
+      go(s, 240);
+      show(s, bare);
+      const changed = was.reduce((sum, each, n) => sum + (each === pixels[n] ? 0 : 1), 0) / was.length;
+      const right = wants === 'runs' ? changed > 0.05 : wants === 'slow' ? changed < 0.02 : changed < 0.0005;
+      ok(right && rideOf(s) !== null, `${word}: riding, ${said}: the picture ${wants === 'stands' ? 'stands still' : wants === 'slow' ? 'goes slowly' : 'goes on'} (${(changed * 100).toFixed(3)}% of it changed in 4 seconds; ${rideOf(s) === null ? 'the ride over' : 'ridden'})`);
+      s.cosmos.root.sandbox.clock = B.SHARED;
+    }
+    // From beside it, where the view turns by itself: the storms stay where they are on the weather, and none is named or gone.
+    const t = at(place);
+    t.cosmos.root.sandbox.clock = B.togglePause(pace(B.HOUR_S), real);
+    go(t, 300);
+    const spots = () => JSON.stringify(t.galaxy.storms.list.map((one) => [one.name, one.x, one.y, one.z, one.size, one.light, one.over]));
+    const stood = spots();
+    go(t, 240);
+    ok(t.galaxy.storms.list.length > 0 && spots() === stood, `${word}: paused, every storm's ring and name stands on its weather`);
+    // (One universe behind every sky here: its clock is everyone's again.)
+    t.cosmos.root.sandbox.clock = B.SHARED;
+    CYCLICAL_CLOCK.now = kept;
   }
 }
 

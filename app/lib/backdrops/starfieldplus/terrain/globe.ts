@@ -298,6 +298,8 @@ export type GlobeView = {
   airHeight: number;
   palette: Palette;
   clock: number;
+  /** The clock its clouds drift by (`../state.ts` airClock: OMEGA's stands when its time does); not given: `clock`. */
+  airClock?: number;
   manmade: boolean;
   weather: Weather | null;
   /**
@@ -1245,7 +1247,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // (T7 LOOK: coming down under them, the clouds thin off the ground and are gone once it all stands up: they are painted on
   // it, so on a mountain's face they were flat patches. Clouds overhead are the CLOUDS step's.)
   const weather = closeIn >= 1 ? null : v.weather;
-  const drift = v.clock * 0.004;
+  const drift = (v.airClock ?? v.clock) * 0.004;
   // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
   // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
   const over = viaCam && v.weather !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;

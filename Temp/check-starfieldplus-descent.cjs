@@ -925,7 +925,7 @@ const sameSky = (a, b) => a.length === b.length && a.every((v, n) => v === b[n])
   const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'sky.ts'), 'utf8');
   ok(!/Math\.random|\brandom\s*\(|Date\.now|performance\.now|crypto/.test(source), 'nothing random and no wall clock in the sky: only the planet and the sky\'s clock');
   ok(/if \(AIR\.on[^]*?if \(SKY\.on\) \{[^]*?skyLights\(/.test(sim) && (sim.match(/skyLights\(/g) || []).length === 1, 'drawn once, inside the way into the air, behind its own gate');
-  ok(/skyLights\([^;]*airClock\(state\)[^;]*values\.manmade === true/.test(sim) && /const airClock = \(state: StarState\): number => \(state\.features\.omega \? state\.t \+ state\.heldT : state\.clock\);/.test(sim), 'on the sky\'s steady clock in STARFIELDPLUS, frozen, and on its own time in OMEGA\'s galaxies (TIME\'s pace, BACKWARDS back; never slowed by the ground), the glints and trails only with MAN-MADE on');
+  ok(/skyLights\([^;]*airClock\(state\)[^;]*values\.manmade === true/.test(sim) && /const airClock = \(state: StarState\): number => \(state\.features\.omega \? state\.t \+ state\.heldT - state\.heldAir : state\.clock\);/.test(sim), 'on the sky\'s steady clock in STARFIELDPLUS, frozen, and on its own time in OMEGA\'s galaxies (TIME\'s pace, BACKWARDS back; never slowed by the ground), the glints and trails only with MAN-MADE on');
 
   // Alone, as the air's own sky above: the planet's middle far under the screen, its horizon across row 280.
   const [AW, AH] = [200, 300];
