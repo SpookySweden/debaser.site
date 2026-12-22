@@ -70,7 +70,6 @@ export function YouTubeLane({ hidden, onHide, extraHosts }: { hidden: ReadonlySe
       render={(pick) => {
         const item = pick.item;
         const { link } = rowAddresses(item, extraHosts);
-        const about = { kind: 'media' as const, ref: item.id, title: item.title, maker: item.creator ?? '', words: item.tags ?? [] };
         return (
           <PickCard
             key={pick.key}
@@ -79,10 +78,10 @@ export function YouTubeLane({ hidden, onHide, extraHosts }: { hidden: ReadonlySe
             extraHosts={extraHosts}
             main={link === null ? null : { words: 'OPEN ↗', label: `Open "${item.title}" on YouTube (new tab)`, explain: { what: 'Opens this video on YouTube.', why: 'A new video from a channel you follow there, or one you liked.', note: NOTE.leaves }, href: link, out: true }}
             why={pick.why}
-            about={about}
+            about={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: item.tags ?? [] }}
             onHide={() => {
               onHide(pick.key);
-              void notForMe(about);
+              void notForMe({ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: item.tags ?? [] });
             }}
           />
         );
