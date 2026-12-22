@@ -116,6 +116,8 @@ export type EditBody = {
   /** Air as a share of its size, and rings (`bodies.ts`). */
   air: number;
   rings: boolean;
+  /** An EYE world (`terrain/eye.ts`): rocky, with air, one face always to its sun. */
+  eye?: true;
   /** Its rail (`universe.ts`), or null when loose or going round nothing. */
   orbit: Orbit | null;
   /** The mass its rail was made for (its parent's); a rail no longer fits once the parent's mass changes. */
@@ -230,6 +232,7 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
       axis: b.axis,
       air: b.air,
       rings: b.rings,
+      ...(b.kind === 'rocky' && b.locked === true && b.air > 0 ? { eye: true as const } : {}),
       orbit,
       held: b.moon < 0 ? sys.mass : worldMass(data.bodies.find((one) => one.planet === b.planet && one.moon < 0) ?? b),
     });
@@ -829,6 +832,12 @@ function canPutBack(state: EditState, b: EditBody, made: EditBody, row: Row): bo
 
 const TYPE_WORDS: Record<BodyType, string> = { star: 'STAR', dwarf: 'WHITE DWARF', hole: 'BLACK HOLE', rock: 'ROCKY', ice: 'ICE', gas: 'GAS GIANT', metal: 'METAL WORLD', anomaly: 'ANOMALY' };
 
+/** Whether a body reads as an EYE world: made one, on its rails with its air, and not set turning since (its eye is closed then). */
+function eyeOpen(state: EditState, b: EditBody): boolean {
+  const made = state.rails.find((one) => one.id === b.id);
+  return b.eye === true && !b.loose && b.air > 0 && (b.type === 'rock' || b.type === 'ice') && made !== undefined && b.spin === made.spin && b.axis === made.axis;
+}
+
 /**
  * The card for body `id`: its name, one line saying what it is, and its rows. A body that had a card and is no longer there
  * (swallowed, merged) reads GONE, so the card does not just vanish (BODY EDITOR B5). Null when there is no such body.
@@ -844,7 +853,7 @@ export function cardOf(state: EditState, id: string): Card | null {
     if (names === undefined) carded.set(state.book, (names = new Map()));
     names.set(id, b.name);
   }
-  const parts = [isSun(b) ? `${TYPE_WORDS[b.type]} ${classOfKelvin(kelvinOf(b.heat))}` : TYPE_WORDS[b.type]];
+  const parts = [isSun(b) ? `${TYPE_WORDS[b.type]} ${classOfKelvin(kelvinOf(b.heat))}` : eyeOpen(state, b) ? 'EYE WORLD' : TYPE_WORDS[b.type]];
   if (b.role === 'moon') parts.push('MOON');
   const moons = state.bodies.filter((m) => m.parent === b.id).length;
   if (b.role === 'planet') parts.push(`${moons} ${moons === 1 ? 'MOON' : 'MOONS'}`);

@@ -18,7 +18,8 @@
 //   GREEN   the hue rule never tints the ring
 //   EDIT    set turning by hand its eye closes (belts and poles on the same land); RESET gives the very same world back;
 //           one first made while an edit has it turning (a page loaded with the edit) is an EYE world too, and RESET opens its eye
-//   WORDS   the hover line calls it an EYE WORLD, and no other world
+//   WORDS   the hover line and the body card (app/lib/backdrops/cyclical/edit-model.ts) call it an EYE WORLD, and no other world; the card
+//           says ROCKY once it is set turning
 // Run: npm run checks -- --names check-terrain-eye.cjs   (or: node Temp/check-terrain-eye.cjs; --plants runs every plant)
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,7 +28,8 @@ const { spawn } = require('node:child_process');
 
 const SF = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus');
 const HOME = path.join(SF, '..', 'cyclical', 'home-arrival.ts');
-const at = (f) => (f === 'home-arrival.ts' ? HOME : path.join(SF, f));
+const CARD = path.join(SF, '..', 'cyclical', 'edit-model.ts');
+const at = (f) => (f === 'home-arrival.ts' ? HOME : f === 'edit-model.ts' ? CARD : path.join(SF, f));
 const PLANTS = [
   { n: 1, red: 'WHICH', file: 'terrain/planet.ts', from: "if (body.locked === true || HELD.has(body)) return 'eye';", to: "if (body.locked === true && roll < 0.5) return 'eye';" },
   { n: 2, red: 'OTHERS', file: 'terrain/planet.ts', from: "const eye = w.kind === 'eye';", to: "const eye = w.kind === 'eye' || w.kind === 'temperate';" },
@@ -39,6 +41,7 @@ const PLANTS = [
   { n: 8, red: 'GREEN', file: 'terrain/hue.ts', from: "field = w.kind === 'eye' ? 'eye' : 'angle';", to: "field = 'angle';" },
   { n: 9, red: 'EDIT', file: 'terrain/globe.ts', from: "locked !== isEyed(made) ? { ...made, locked } : made", to: 'false ? { ...made, locked } : made' },
   { n: 11, red: 'EDIT', file: 'turns.ts', from: 'if (body.locked === true) HELD.add(body);', to: '' },
+  { n: 12, red: 'WORDS', file: 'edit-model.ts', from: "eyeOpen(state, b) ? 'EYE WORLD' : TYPE_WORDS[b.type]", to: 'TYPE_WORDS[b.type]' },
   { n: 10, red: 'WORDS', file: 'home-arrival.ts', from: "...(p.kind === 'eye' ? { eye: true as const } : {})", to: '' },
 ];
 const read = (f) => fs.readFileSync(at(f), 'utf8').replace(/\r\n/g, '\n');
@@ -339,7 +342,15 @@ if (ask('CLOUDS')) {
 {
   const line = (kind) => HA.worldLine(HA.homeWorldFacts({ seed: 5, light: 1.4, kind, water: 0.3, thick: 0.5 }), true);
   const others = ['temperate', 'ocean', 'desert', 'ice', 'volcanic', 'metal', 'airless'].filter((k) => /EYE/.test(line(k)));
-  claim('WORDS', /^AN EYE WORLD/.test(line('eye')) && others.length === 0, `"${line('eye')}"; no other kind says it`);
+  const CD = load(CARD);
+  const cards = (k) => { const s = CD.makeEditState(systems, list, k, 0); return s.bodies.map((b) => [b.id, CD.cardOf(s, b.id).line]); };
+  const said = [];
+  for (let k = 0; k < systems.length; k += 1) for (const [id, l] of cards(k)) if (/EYE/.test(l)) said.push(id);
+  const { b } = eyes[0];
+  TU.setTurning(systems, b.system, b.planet, b.spin * 3, b.axis);
+  const turning = cards(b.system).find(([id]) => id === b.id)[1];
+  TU.resetTurning(systems, b.system);
+  claim('WORDS', /^AN EYE WORLD/.test(line('eye')) && others.length === 0 && said.sort().join() === eyes.map((e) => e.b.id).sort().join() && !/EYE/.test(turning), `"${line('eye')}"; no other kind says it; the card says EYE WORLD on ${said.join(' ')} and no other, and "${turning}" once one turns`);
 }
 void NAMES;
 console.log(failed === 0 ? 'check-terrain-eye: all claims held' : `check-terrain-eye: ${failed} claim(s) failed`);
