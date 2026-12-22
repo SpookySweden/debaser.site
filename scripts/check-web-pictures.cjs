@@ -12,6 +12,8 @@
  * - only a story the feed just named is ever opened; a paper, an unknown id or an address sent as an id never is
  * - two visits to one site are two seconds apart; a refusal rests the story a day; a page with none is looked at once more, 6 hours on
  * - what was found is still there after a restart; a missing drive or `off.txt` leaves MEDIA as it was
+ * - the review's four: a card that asks again while its batch runs is not fetched twice (nor given up on), a site that says 429 is left
+ *   alone for the day, a slow batch hands the rest back and tries two pictures a video, the day's cap counts every ask
  * - part 3, by an item's own id and nothing else: a PeerTube catalogue video (Sepia in batches of 20, its own copy first, then the
  *   video's own server's, one instance paced), a TVmaze show, a Wikidata film (TMDB poster, the site's own token, never echoed), a book
  *   (a cover any edition holds, its ISBN's, an archive scan, Gutenberg's); a hostile or missing answer leaves the symbol
@@ -137,6 +139,8 @@ async function main() {
     'covers.openlibrary.org/b/isbn/0123456789-L.jpg?default=false': { status: 200, type: 'image/jpeg', body: STILL },
     'www.gutenberg.org/cache/epub/77/pg77.cover.medium.jpg': { status: 200, type: 'image/jpeg', body: OTHER },
     ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`pt1.example.net/lazy-static/thumbnails/${uu(100 + i)}.jpg`, { status: 200, type: 'image/jpeg', body: FILLERS[i] }])),
+    ...Object.fromEntries(Array.from({ length: 19 }, (_, i) => [`pt11.example.net/lazy-static/thumbnails/${uu(300 + i)}.jpg`, { status: 200, type: 'image/jpeg', body: FILLERS[i] }])),
+    ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`pt12.example.net/lazy-static/thumbnails/${uu(400 + i)}.jpg`, { status: 429, type: 'text/html', body: 'slow down' }])),
   };
   const server = createServer((request, response) => {
     const answer = WEB[`${request.headers['x-host']}${request.url}`];
@@ -162,6 +166,7 @@ async function main() {
       resolve: async (name) => (name === 'house.example.com' ? ['192.168.1.10'] : ['93.184.216.34']),
       connect: async (url, address, init) => {
         visits.push({ at: clock, host: url.hostname, what: `${url.hostname}${url.pathname}`, address });
+        if (url.hostname === 'pt13.example.net') clock += 15_000;
         return fetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, { redirect: 'manual', headers: { ...init.headers, 'X-Host': url.hostname }, signal: init.signal });
       },
     };
@@ -188,19 +193,29 @@ async function main() {
       [9, doc(9, 'pt9.example.net', { nsfw: true, thumbnailPath: thumbAt(9) })],
       [10, doc(10, 'pt10.example.net', { previewPath: `/lazy-static/previews/${uu(10)}.jpg` })],
       ...Array.from({ length: 20 }, (_, i) => [100 + i, doc(100 + i, 'pt1.example.net', { thumbnailPath: thumbAt(100 + i) })]),
+      ...Array.from({ length: 19 }, (_, i) => [300 + i, doc(300 + i, 'pt11.example.net', { thumbnailPath: thumbAt(300 + i) })]),
+      ...Array.from({ length: 5 }, (_, i) => [400 + i, doc(400 + i, 'pt12.example.net', { thumbnailPath: thumbAt(400 + i) })]),
+      ...Array.from({ length: 20 }, (_, i) => [500 + i, doc(500 + i, 'pt13.example.net', { thumbnailUrl: proxy('slow'), thumbnailPath: thumbAt(500 + i), previewPath: `/lazy-static/previews/${uu(500 + i)}.jpg` })]),
     ]);
     const calls = [];
+    let gate = null;
+    let held = 0;
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     const sources = async (address, init) => {
       const url = new URL(address);
       calls.push({ address, headers: init?.headers ?? {} });
       if (url.hostname === 'api.openverse.org') return openverse(address);
       if (url.hostname === 'instances.joinpeertube.org') return json({ total: INSTANCES.length, data: INSTANCES.map((host) => ({ host })) });
+      if (url.hostname === 'sepiasearch.org' && gate !== null) {
+        held += 1;
+        await gate;
+      }
       if (url.hostname === 'sepiasearch.org') return json({ total: 0, data: url.searchParams.getAll('uuids').flatMap((uuid) => SEPIA.get(parseInt(uuid, 16)) ?? []) });
       if (url.hostname === 'api.tvmaze.com') {
         const id = Number(url.pathname.split('/').at(-1));
         if (id === 1) return json({ id, name: 'A', image: { medium: 'https://static.tvmaze.com/uploads/images/medium_portrait/1/1.jpg', original: 'https://static.tvmaze.com/uploads/images/original_untouched/1/1.jpg' } });
         if (id === 2) return json({ id, name: 'B', image: null });
+        if (id >= 10 && id < 20) return json({ id, name: 'N', image: { original: 'https://static.tvmaze.com/uploads/images/original_untouched/1/1.jpg' } });
         if (id === 3) return json({ id, name: 'C', image: { original: 'https://evil.example.org/uploads/images/original_untouched/3/3.jpg' } });
         return json({ status: 404 }, 404);
       }
@@ -309,6 +324,52 @@ async function main() {
     await helper.asked(tubes);
     await helper.idle();
     ok(calls.length === tubeCalls, 'what was found, and what had no picture, is not asked again at once');
+
+    // The review's four, each asked while the line is busy or the site is not well.
+    const apiAsks = (from) => calls.slice(from).filter((call) => call.address.startsWith('https://sepiasearch.org/api/')).length;
+    const together = [...Array.from({ length: 19 }, (_, i) => uuidOf(300 + i)), uuidOf(350)];
+    let release;
+    gate = new Promise((done) => (release = done));
+    const c1 = calls.length;
+    const v1 = visits.length;
+    await helper.asked(together);
+    // The batch is now with Sepia, and the page asks again, as it does at 6 and 31 seconds.
+    while (held === 0) await new Promise((done) => setTimeout(done, 10));
+    for (let again = 0; again < 3; again += 1) await helper.asked(together);
+    release();
+    gate = null;
+    await helper.idle();
+    const at11 = visits.slice(v1).filter((visit) => visit.host === 'pt11.example.net').map((visit) => visit.what);
+    ok(apiAsks(c1) === 1 && at11.length === 19 && new Set(at11).size === 19, `a card that asks again while its batch runs is not fetched twice (${apiAsks(c1)} asks of Sepia, ${at11.length} pictures)`);
+    clock += 25 * 3_600_000;
+    const c2 = calls.length;
+    await helper.asked([uuidOf(350)]);
+    await helper.idle();
+    ok(apiAsks(c2) === 1, 'a video Sepia does not hold is asked once more a day later, not given up on because the card asked twice');
+
+    const v2 = visits.length;
+    await helper.asked(Array.from({ length: 5 }, (_, i) => uuidOf(400 + i)));
+    await helper.idle();
+    ok(visits.slice(v2).filter((visit) => visit.host === 'pt12.example.net').length === 1, 'a site that says 429 is asked once and left alone for the day');
+    clock += 25 * 3_600_000;
+    const v3 = visits.length;
+    await helper.asked([uuidOf(400)]);
+    await helper.idle();
+    ok(visits.slice(v3).filter((visit) => visit.host === 'pt12.example.net').length === 1, 'and is asked again the day after');
+
+    const c3 = calls.length;
+    const v4 = visits.length;
+    await helper.asked(Array.from({ length: 20 }, (_, i) => uuidOf(500 + i)));
+    await helper.idle();
+    const slow = visits.slice(v4);
+    ok(apiAsks(c3) >= 2, `a batch on a slow instance runs out of time and puts the rest back (${apiAsks(c3)} asks of Sepia)`);
+    ok(!slow.some((visit) => /pt13\.example\.net\/lazy-static\/previews/.test(visit.what)) && slow.some((visit) => /pt13\.example\.net\/lazy-static\/thumbnails/.test(visit.what)), "only a video's first two pictures are tried in a batch");
+
+    const capped = make({ dir: join(dir, 'capped'), caps: { tvmaze: 4 } });
+    const c4 = calls.length;
+    await capped.asked([10, 11, 12, 13, 14].map((n) => `tvmaze:${n}`));
+    await capped.idle();
+    ok(calls.slice(c4).filter((call) => call.address.startsWith('https://api.tvmaze.com/')).length === 2, "the day's cap counts the ask and the picture of each: four asks allow two shows");
 
     const shows = ['tvmaze:1', 'tvmaze:2', 'tvmaze:3', 'tvmaze:4'];
     const showsBefore = visits.length;
