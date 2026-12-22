@@ -456,6 +456,7 @@ function StreamStrip({ roomId, onHide, onSettings, docked }: { roomId: string; o
       ref={strip}
       className={`${docked === undefined ? 'fixed bottom-0 left-0 right-0 z-50' : 'relative'} border-t-line px-2 py-1 font-mono ${look === null ? 'border-ink bg-sun-pale text-ink' : `${lookClass(look)} room-keyed border-room-lines bg-room-bar text-room-words`}`}
       data-stream-bar
+      data-foot-strip={docked === undefined ? '' : undefined}
       data-bar-drop="stream"
       data-room-look={look ?? 'none'}
       // The site's own bar takes a CONSTITUTION's material (`app/theme/constitution.css`); a room's look keeps its own.
@@ -928,7 +929,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
   }
 
   return (
-    <div ref={strip} className={`${docked === undefined ? 'fixed bottom-0 left-0 right-0 z-50' : 'relative'} border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink`} data-tour="music" data-surface="shell" data-bar-drop="music" data-bar-playing={playing ? 'true' : 'false'} data-bar-track={track?.src ?? ''}>
+    <div ref={strip} className={`${docked === undefined ? 'fixed bottom-0 left-0 right-0 z-50' : 'relative'} border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink`} data-tour="music" data-foot-strip={docked === undefined ? '' : undefined} data-surface="shell" data-bar-drop="music" data-bar-playing={playing ? 'true' : 'false'} data-bar-track={track?.src ?? ''}>
       <BarrNotice anchor={strip} />
       <div className={`mx-auto flex ${docked === undefined ? 'max-w-[95vw]' : 'max-w-full'} flex-wrap items-center gap-2`}>
           {/* The player's own name, and its fold, together: they are the same thing said twice - what
@@ -1224,7 +1225,7 @@ function CompactBar({ roomId, onHide, onMusic, onQueues, onSettings }: CardContr
   const player = useMusicPlayer();
   /** The card itself: BARR's question and the song panel open over it, lined up with its left edge. */
   const card = useRef<HTMLElement>(null);
-  useEdgeReserve(card, '--music-top', true);
+  useEdgeReserve(card, '--music-top', true, true);
   const waiting = useQueueWaiting();
   const { track, playing, error, elapsed, duration, volume, loop } = player;
   const follow = useSyncExternalStore(subscribeToFollow, followState, followState);
