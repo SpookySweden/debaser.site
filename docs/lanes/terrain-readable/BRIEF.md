@@ -31,6 +31,7 @@ Shape first: SHAPE is clean and stays put; SKIN is alive and never hides the sha
 4. FILMS FOR LUKE: before beside after, the same world, moment and path, large, for ice and temperate at least; MP4 (H.264), under 20 MB each; and one still sheet, before and after, low and from orbit. In `docs/lanes/terrain-readable/`. Look at every one yourself first and say honestly where it is still messy.
 
 # Fixed
+- The missing white and black ARE mended soon: Luke said yes on 2026-12-22, with SNOW held a little below white near the ground, for his eyes. Merge `claude/missing-white` when it says READY (or `main` after it) and keep that limit: never a screen full of near-white.
 - No world moves: the same seed gives the same heights, coasts and rivers.
 - EYE worlds (`terrain/eye.ts`) keep their rings. STARFIELDPLUS's own skies don't change.
 - His laptop is the floor: today a low view holds 60 pictures a second there only just. Count what each step adds; what adds work has to save it elsewhere. You can't time it on his laptop: name the two heaviest views, and the coordinator times them.
