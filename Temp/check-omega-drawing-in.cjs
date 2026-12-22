@@ -10,7 +10,8 @@
  *   6. no stroke: no minute takes more than 16 in 100 of a universe's galaxies and no half minute more than 8;
  *   7. none is left after LAST_SWALLOW;
  *   8. the edge starts from the hole that is heaviest at the end, and in at least 18 of the 20 it is the heaviest at the turn too;
- *   9. the edge is 0 to the turn, only grows, is FAR at LAST_SWALLOW, and holes join as it reaches them; the moments are in order.
+ *   9. the edge is 0 to the turn, only grows, is at its far end at LAST_SWALLOW, and holes join as it reaches them; the moments are in order;
+ *  10. it reads nothing of the rails or the clock as it loads (they will import it, and be half made then: every date came out empty).
  * The brief asked 3, 4, 6 (15 in 100) and 8 of every universe; docs/lanes/drawing-in-law/COUNTS.md says which few miss, and by how much.
  * The law is broken on purpose at the end of every run (PLANTS): each must fail, at the claims named.
  * Run: node Temp/check-omega-drawing-in.cjs [--table [first cycle]]
@@ -30,8 +31,12 @@ const PLANTS = {
   'no reach rule and no edge': [[2, 6], ['< reach) {', '< Infinity) {'], ['Math.min(own, edge)', 'own']],
   'no edge': [[2, 7], ['Math.min(own, edge)', 'own']],
   'the edge from another hole': [[2, 8], ['weight[h] > weight[best]', 'weight[h] < weight[best]']],
-  'the edge starts early': [[2, 9], ['const TURN = WIDTH.turn;', 'const TURN = WIDTH.turn - 0.1;']],
+  'the edge starts early': [[2, 9], ['byClock(WIDTH.turn, Math.min(1, d / farOf()))', 'byClock(WIDTH.turn - 0.1, Math.min(1, d / farOf()))']],
   'the edge goes no farther than the flat map': [[2], ['Math.hypot(W / 2, H / 2, H / 2)', 'Math.hypot(W / 2, H / 2)']],
+  'a size read as it loads': [[10], ['export const farOf = (): number => Math.hypot(W / 2, H / 2, H / 2);', 'const far = Math.hypot(W / 2, H / 2, H / 2);\nexport const farOf = (): number => far;']],
+  '97 in 100 told at 90': [[9], ['by(0.97)', 'by(0.9)']],
+  'half told late': [[9], ['by(0.5)', 'by(0.52)']],
+  'the holes join early': [[9], ['out.joins[h] = fromHeaviest(end.holeX[h], end.holeY[h])', 'out.joins[h] = fromHeaviest(end.holeX[h], end.holeY[h]) - 0.003']],
   'a crude inverse': [[1, 2], ['k + Math.min(1, (v - sums[k]) / (sums[k + 1] - sums[k]))', '(k >> 6) << 6']],
 };
 
@@ -54,7 +59,13 @@ function loader(shared, edits = []) {
       const base = path.resolve(path.dirname(file), spec);
       return [`${base}.ts`, path.join(base, 'index.ts')].find((f) => fs.existsSync(f));
     };
-    new Function('module', 'exports', 'require', texts.get(code))(mod, mod.exports, (spec) => (spec.startsWith('.') ? load(find(spec)) : require(spec)));
+    // (What the law reads of the others while it is still loading is noted: they may be half made then.)
+    let loading = true;
+    const early = [];
+    const watched = (other) => new Proxy(other, { get: (from, key) => (loading && key !== '__esModule' && early.push(String(key)), from[key]) });
+    new Function('module', 'exports', 'require', texts.get(code))(mod, mod.exports, (spec) => (!spec.startsWith('.') ? require(spec) : file === LAW ? watched(load(find(spec))) : load(find(spec))));
+    loading = false;
+    if (file === LAW) mod.exports.EARLY = early;
     return mod.exports;
   };
   return load;
@@ -146,6 +157,7 @@ function failures(D) {
     claim(1, Math.abs(D.clockAt(f) - D.clockAt(0.12) - falling(0.12, f)) < 1e-5, `the clock at ${words(f)}: ${D.clockAt(f)}`);
     claim(1, Math.abs(D.clockBack(D.clockAt(f)) - f) < 1e-6, `the clock back at ${words(f)}: ${D.clockBack(D.clockAt(f))}`);
   }
+  claim(10, D.EARLY.length === 0, `read while it loads: ${D.EARLY}`);
   const rows = count(D);
   rows.forEach(({ drawn, n }, u) => {
     const { cycle, rails, end, heavy } = universes[u];
@@ -181,12 +193,17 @@ function failures(D) {
     claim(7, r.left === 0, `cycle ${r.n}: ${r.left} left after LAST_SWALLOW`);
     const m = r.moments;
     claim(9, m.firstJoin > WIDTH.turn && m.firstJoin < m.half + at(5) && m.half < m.most && m.most <= R.LAST_SWALLOW + 1e-6, `cycle ${r.n}: moments ${Object.values(m).map(words)}`);
-    claim(9, r.drawn.joins.every((j, h) => (h === r.drawn.heaviest ? j === Infinity : j <= R.LAST_SWALLOW + 1e-6)), `cycle ${r.n}: the joins`);
+    // Counted again from the dates: that share is inside at the moment, and not yet a second and a half before.
+    for (const [name, part] of [['half', 0.5], ['most', 0.97]]) claim(9, share(r.drawn.date, m[name]) >= part && share(r.drawn.date, m[name] - 0.0004) < part, `cycle ${r.n}: ${name} at ${words(m[name])}, ${pct(share(r.drawn.date, m[name]))} inside`);
+    const { end, heavy } = universes[r.n - FIRST];
+    const whole = falling(WIDTH.turn, R.LAST_SWALLOW);
+    r.drawn.joins.forEach((j, h) => claim(9, h === heavy ? j === Infinity : Math.abs(falling(WIDTH.turn, j) - (gap(end.holeX[h], end.holeY[h], end.holeX[heavy], end.holeY[heavy]) / 0.6123724) * whole) < 1e-5, `cycle ${r.n}: hole ${h} joins at ${words(j)}`));
+    claim(9, m.firstJoin === Math.min(...r.drawn.joins), `cycle ${r.n}: the first join`);
   }
   claim(8, rows.filter((r) => r.atEnd === r.drawn.heaviest).length === COUNT, 'the edge does not start from the heaviest at the end');
   claim(8, rows.filter((r) => r.atTurn === r.drawn.heaviest).length >= COUNT - 2, 'the heaviest at the turn is seldom the heaviest at the end');
   for (let d = 0; d < 0.61; d += 0.01) claim(9, Math.abs(D.edgeAt(D.edgeDate(d)) - d) < 1e-3, `the edge at ${d}`);
-  claim(9, D.edgeAt(WIDTH.turn) === 0 && D.edgeAt(0.3) === 0 && D.edgeAt(WIDTH.turn + 0.001) > 0 && D.edgeAt(WIDTH.turn + 0.001) < 0.01 && Math.abs(D.edgeAt(R.LAST_SWALLOW) - D.FAR) < 1e-9 && D.edgeAt(1) === D.FAR, 'the edge at its two ends');
+  claim(9, D.edgeAt(WIDTH.turn) === 0 && D.edgeAt(0.3) === 0 && D.edgeAt(WIDTH.turn + 0.001) > 0 && D.edgeAt(WIDTH.turn + 0.001) < 0.01 && Math.abs(D.edgeAt(R.LAST_SWALLOW) - D.farOf()) < 1e-9 && D.edgeAt(1) === D.farOf(), 'the edge at its two ends');
   return { wrong, rows, twos };
 }
 
@@ -206,11 +223,25 @@ if (table > 0) {
 }
 for (const [n, what] of law.wrong) console.log(`FAILED ${n}: ${what}`);
 let bad = law.wrong.size;
+// The dial turned on a cycle already worked out: new dates, and the old ones again when it is put back.
+{
+  const D = loader(shared)(LAW);
+  const { cycle } = universes[0];
+  const was = D.momentsOf(cycle).half;
+  D.FALL.power = 1;
+  const sooner = D.momentsOf(cycle).half;
+  D.FALL.power = 1.5;
+  if (!(sooner < was - at(1)) || D.momentsOf(cycle).half !== was) {
+    bad += 1;
+    console.log(`FAILED: the dial: half inside ${words(was)}, at power 1 ${words(sooner)}`);
+  }
+}
 for (const [name, [claims, ...edits]] of Object.entries(PLANTS)) {
   const { wrong, rows: broken } = failures(loader(shared, edits)(LAW));
   const missed = claims.filter((n) => !wrong.has(n));
+  if (name === 'power 0' && broken.some((r) => r.turn !== r.today)) missed.push('not today\'s share at the turn');
   if (missed.length > 0) bad += 1;
   console.log(`${missed.length > 0 ? `MISSED (${missed})` : 'caught'}: ${name}: at the turn ${pct(mean(broken.map((r) => r.turn)))}, most in half a minute ${pct(Math.max(...broken.map((r) => r.halfMinute)))}; ${[...wrong].map(([n, what]) => `[${n}] ${what}`).join(' ').slice(0, 330)}`);
 }
 if (bad > 0) process.exit(1);
-console.log(`ok: 9 claims over ${COUNT} universes; taken at the turn ${pct(mean(rows.map((r) => r.turn)))} (today ${pct(mean(rows.map((r) => r.today)))}), half inside at ${words(mean(rows.map((r) => r.moments.half)))}; ${Object.keys(PLANTS).length} breaks caught`);
+console.log(`ok: 10 claims over ${COUNT} universes; taken at the turn ${pct(mean(rows.map((r) => r.turn)))} (today ${pct(mean(rows.map((r) => r.today)))}), half inside at ${words(mean(rows.map((r) => r.moments.half)))}; ${Object.keys(PLANTS).length} breaks caught`);

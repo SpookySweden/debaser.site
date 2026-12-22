@@ -13,7 +13,7 @@ past its date. `FALL.power` is 1.5 and the edge's far end `FAR` is 0.612.
 | Every two minutes from 38 to 46 take more than the two before | 9.5, 13.8, 17.2, 20.4 in 100 on average (5.2 in the two before) | On average. In 5 of the 20 one step takes a little less than the one before |
 | None left after `LAST_SWALLOW` (50:42) | None. The last goes between 48:43 and 50:06 | Yes |
 | No minute takes more than 15 in 100 | 9.0 to 15.5, wherever the minute begins | In 19 of 20. Cycle 422 has one minute of 15.5 |
-| The heaviest hole at the turn is the heaviest at the end | 19 of 20. The edge starts from the heaviest at the END in all 20 | Not in cycle 423: another hole is ahead at the turn and is overtaken |
+| The heaviest hole at the turn is the heaviest at the end | 19 of 20. The edge starts from the heaviest at the END by its own rule, and what the edge takes only adds to that hole | Not in cycle 423: another hole is ahead at the turn and is overtaken |
 
 **The half, with `FAR` 0.612: 42:48.** With 0.559 these same twenty give 42:59, the brief's 43:00. A little sooner, as the brief expected: with farther to
 go in the same time, the edge moves faster and reaches each place earlier.
@@ -32,7 +32,15 @@ the turn, half between 41:30 and 44:00, 16 in 100 a minute, the heaviest the sam
 | No edge | thousands of galaxies never taken | yes |
 | The edge from another hole; begun early; ended at 0.559; a crude inverse table | each fails its own claim | yes |
 
-So the reach rule and the edge each take today's stroke away (today's rails: 7.3 to 26.7 in 100 in the half minute about 46:50).
+So the reach rule and the edge each take today's stroke away (today's rails: 7.3 to 26.7 in 100 in one half minute, always between 46:00 and 47:00).
+
+## What to know before it is drawn
+
+- **Galaxies taken by a hole that has already gone.** The brief gives a galaxy the earlier of two dates and doesn't ask whether its own hole is still there.
+  So 2.6 in 100 galaxies (up to 4.7 in one universe) are taken by their hole AFTER that hole has joined the heaviest one. Drawn as it stands, they would fall into an empty
+  place. The law was left as the brief has it; whoever draws the holes joining has to decide.
+- **Nothing may be read as the file loads.** The first film showed almost nothing being taken: the law read the map's size while the rails that import it were
+  still half made, and every date came out empty. Mended in the law, and the check holds it (claim 10).
 
 ## Cycles 420 to 439
 
