@@ -28,7 +28,7 @@ const state = (page) =>
   page.evaluate(() => {
     const root = document.documentElement;
     const dock = document.querySelector('[data-dock]');
-    const bar = document.querySelector('[data-bars-foot], [data-foot-strip]');
+    const bar = document.querySelector('[data-foot-strip], [data-bars-foot] > .bars-slot:not([data-bar-floating])');
     const look = (el) => (el === null ? null : { opacity: getComputedStyle(el).opacity, press: getComputedStyle(el).pointerEvents });
     return {
       hides: root.hasAttribute('data-foot-hide'),
