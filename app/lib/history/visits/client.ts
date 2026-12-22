@@ -11,7 +11,7 @@ import { MOST_LINES, type BroughtSource, type SiteRule, type Visit } from './typ
  * here, or nowhere for a visitor), and the window redraws after any change. Reads and writes go only to the person's own lines.
  */
 const listeners = new Set<() => void>();
-const changed = () => listeners.forEach((listener) => listener());
+const redraw = () => listeners.forEach((listener) => listener());
 
 export function subscribeVisits(listener: () => void): () => void {
   listeners.add(listener);
@@ -19,6 +19,30 @@ export function subscribeVisits(listener: () => void): () => void {
     listeners.delete(listener);
   };
 }
+
+/**
+ * The changes to what suggestions may learn from: the key, a site rule, [ X ] and ERASE, and not an import (it takes
+ * effect at the next read, so nothing on screen moves). The word left in storage tells another tab (`suggest.ts`).
+ */
+const steering = new Set<() => void>();
+export const BROUGHT_CHANGED_KEY = 'debaser.visits.changed';
+
+export function subscribeSteering(listener: () => void): () => void {
+  steering.add(listener);
+  return () => {
+    steering.delete(listener);
+  };
+}
+
+const changed = () => {
+  redraw();
+  try {
+    window.localStorage.setItem(BROUGHT_CHANGED_KEY, `${Date.now()}:${Math.random()}`);
+  } catch {
+    // Another tab learns of it at its next read.
+  }
+  steering.forEach((listener) => listener());
+};
 
 /** The repository for whoever is signed in, or null for a visitor (the window says it needs an account). */
 export async function visitsFor(): Promise<VisitsRepository | null> {
@@ -65,7 +89,7 @@ export async function clearRule(site: string): Promise<boolean> {
 
 /** After an import: the window redraws. */
 export function visitsChanged(): void {
-  changed();
+  redraw();
 }
 
 /* --- LEARN FROM BROUGHT-IN HISTORY (the PRIVACY tab's switch; `user_history_settings.learn_from_visits`) ----------------- */
@@ -79,7 +103,7 @@ export async function readLearn(): Promise<boolean> {
     try {
       return window.localStorage.getItem(MOCK_LEARN) !== '0';
     } catch {
-      return true;
+      return false;
     }
   }
   if (!(await signedInForHistory())) return false;
