@@ -35,6 +35,9 @@ const [S, C, R, E, D, L] = ['cyclical/sim.js', 'cyclical/cycle.js', 'cyclical/ra
 const { spreadAt } = load('cyclical/cosmology.js');
 S.AUTO.on = false;
 D.OPENING.late = Infinity;
+// As it ships the map has none of it (Luke, 2026-12-22: "too messy visually"); everything below is about the layer switched on.
+assert.equal(L.SIGNS.bent, false, 'the map is drawn without the far galaxies');
+L.SIGNS.bent = true;
 
 const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'theme', 'tokens.css'), 'utf8');
 const palette = {};
