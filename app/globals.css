@@ -4620,3 +4620,72 @@ html[data-theme='signal'] .title-line {
 .bars-foot[data-bars='both'] > .bars-slot[data-bar-half='1'] {
   border-left: var(--border-width-line) solid var(--color-ink);
 }
+
+/* EDITORIAL / INDEX (SPEC-media-redesign.md phase 5; Luke, 2026-12-16): a printed index. Thin rules, titles set flush left in the
+   reading face with one rule running on from them, hairlines between the entries, MEDIA's results numbered like a catalogue, and
+   no glow or scanline anywhere. Type, lines and colours only: nothing is drawn. Only the theme 'editorial' wears any of it. */
+html[data-theme='editorial'] {
+  --border-width-line: var(--default-border-width);
+}
+
+/* The keyboard's ring keeps its two pixels: it is drawn with the line's width in places, and a hairline ring is too easy to lose. */
+html[data-theme='editorial'] :focus-visible {
+  outline-width: calc(var(--border-width-line) * 2) !important;
+}
+
+html[data-theme='editorial'] :is(.title-line, .title-bar, .title-bar-inactive, .window-title-bar, .window-title-bar-inactive) {
+  font-family: var(--font-media-text);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+html[data-theme='editorial'] :is(.title-line, .title-bar, .title-bar-inactive, .window-title-bar, .window-title-bar-inactive)::before {
+  display: none;
+}
+
+/* SHELVES' own headings (the big pick's line and each row's name) are set as the window titles are. */
+html[data-theme='editorial'] [data-shelves] h2 {
+  font-family: var(--font-media-text);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+html[data-theme='editorial'] .rule-pixel::after {
+  background-image: none;
+  background-color: color-mix(in srgb, var(--color-ink) 30%, transparent);
+}
+
+/* The picture-less frame: its tile pattern pale on the paper, its mark flat. */
+html[data-theme='editorial'] .media-frame {
+  --media-frame-line: color-mix(in srgb, var(--color-ink-quiet) 55%, var(--color-paper));
+  --media-frame-glow: none;
+}
+
+/* MEDIA as a catalogue: each result's words open with its number in the list as it stands. */
+html[data-theme='editorial'] [data-media-density] {
+  counter-reset: media-entry;
+}
+
+/* Only a result that shows its number is counted, so none is ever skipped: a card's words line, or CATALOGUE's one line. */
+html[data-theme='editorial'] [data-media-density] li[data-view]:has([data-card-words], [data-dense-line]) {
+  counter-increment: media-entry;
+}
+
+html[data-theme='editorial'] [data-media-density] li[data-view] :is([data-card-words], [data-dense-line])::before {
+  content: 'No. ' counter(media-entry);
+  flex-shrink: 0;
+  margin-right: --spacing(1.5);
+  font-family: var(--font-strong);
+  color: var(--color-ink);
+}
+
+/* The keys standing on a picture are at full strength: faded, the red words were weak on a busy picture. */
+html[data-theme='editorial'] .media-card-key {
+  opacity: 1;
+}
+
+/* The volume sliders name Royal Blue in their own style; in print the one accent is the red. Only those: the others stand on
+   black strips and keep their own pale colour. */
+html[data-theme='editorial'] input[type='range'][style*='accent-color'] {
+  accent-color: var(--color-accent) !important;
+}
