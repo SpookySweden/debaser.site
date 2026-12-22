@@ -507,7 +507,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   a spiral with gas is already drawn blue, so it would show on about 4 in 10 spirals near f 0.30 and none at f 0.15, 0.45, 0.60 or 0.75, for about 20 s of background work a cycle.
   OUT BEFORE THE END (Luke's pick, 2026-12-22, `cyclical/way-out.ts`, check-omega-way-out): nobody is inside a galaxy that is gone. When its hole takes
   it the picture goes dark (2 s), stays dark (2 s), and you are on the web over that hole, whose hover says HOLDS YOUR SPIRAL. A saved scene of one gone
-  opens there too. In a galaxy with no suns yet no star, shooting star or flare is drawn (check-omega-unlit-dark).
+  opens there too. The cycle's end is seen whole: a view left over a hole draws out to the whole web by minute 55. In a galaxy with no suns yet no star, shooting star or flare is drawn (check-omega-unlit-dark).
   THE LONG RED GLOW (Luke, 2026-12-22: "Yes, build it"): no galaxy goes dark by itself, a hole takes it. Its age comes from its gas and three sorts of star
   (`cyclical/fate.ts` `GLOW`, `ageOf`): blue while there is gas (2.4 burn times), then gold, then a red glow to the end; the label says RED GLOW where it said
   SPENT. One age at every zoom: stay inside and it grows old round you at the universe's own moment (`dive.ts` `rephase`, four small steps a second), and is
