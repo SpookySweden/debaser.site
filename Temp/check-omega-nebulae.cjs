@@ -1,6 +1,6 @@
 /*
  * NEBULAE (starfieldplus/nebula, cyclical/nebula-deal): lit only by suns that are there, cut by the suns that made them, there when the galaxy says.
- *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early]    each plant must turn it red
+ *   node Temp/check-omega-nebulae.cjs [--plant light|shadow|early|lives]    each plant must turn it red
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
@@ -9,7 +9,8 @@ const plant = process.argv.includes('--plant') ? process.argv[process.argv.index
 const PLANTS = {
   light: ['app/lib/backdrops/starfieldplus/nebula/march.ts', '  const glows = (much: number, hard: number): void => {', '  sGlow += 0.01;\n  const glows = (much: number, hard: number): void => {'],
   shadow: ['app/lib/backdrops/starfieldplus/nebula/volume.ts', 'work += (sample(gas, n, m.x + dx * q, m.y + dy * q, m.z + dz * q) + 0.004) * rs * rs * dr;', 'work += (sample(gas, n, x, y, z) + 0.004) * rs * rs * dr;'],
-  early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < born) return out;', ''],
+  lives: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'size, life.born);', 'size, lives.from + 0.1);'],
+  early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < lives.from) return out;', ''],
 };
 if (plant !== null) {
   const [file, from, to] = PLANTS[plant];
@@ -62,9 +63,16 @@ for (const [x, y, z] of [[0, 0.1, 0], [0.35, 0.2, -0.2], [-0.4, -0.1, 0.3]]) {
 }
 // A sun too cool to strip gas makes none glow; its dust is lit all the same.
 { const v = V.finish(M.makeNebula({ kind: 'reflection', seed: 5, along: 0.5, lamps: [lamp(0.12, 0.2, 0, 0.6)], side })); V.finish(V.lightVolume(v, 0.5)); let [glow, lit] = [0, 0]; for (let i = -10; i <= 10; i += 1) { const l = Math.hypot(i / 14, 1.7); K.look(v, [true], 0, 0, -1.7, i / 14 / l, 0, 1.7 / l, 0.5, told); glow += sumOf((s) => s.glow); lit += sumOf((s) => s.lit); } ok(glow === 0 && lit > 100, `beside a cooler sun: ${glow} of glow, its dust lit ${lit.toFixed(0)}`); }
-const home = S.homeBuilt(P.HOME_HEART), at = (h) => N.nebulaeAt(home.systems, home.portrait.field, 1998, 0.25, 0.42, h / 60);
+const home = S.homeBuilt(P.HOME_HEART), field = home.portrait.field, SL = L.of('cyclical/sun-lives.ts'), lives = SL.standInLives(home.systems, field, 0.25, 0.42), at = (h, l = lives) => N.nebulaeAt(home.systems, field, 1998, l, h / 60);
 ok([1, 5, 10, 14.9].every((h) => at(h).length === 0), 'before the first suns: no nebula at all');
 ok(at(24).length > 10 && at(51).length === 0, `${at(24).length} at minute 24, ${at(51).length} at minute 51, when all is still`);
+ok(home.systems.every((_, k) => lives.of(k).every((l) => l.born >= lives.from && l.dies > l.born)), 'every life has its birth before its death');
+{ // Lives of another's making: one hot sun in gas lives twice, all the rest are never born and never die.
+  const k = at(24).find((n) => n.kind === 'birth').sun, never = [], own = { from: 0.25, to: 0.67, of: (q) => (q === k ? [{ born: 0.3, dies: 0.45 }, { born: 0.55, dies: Infinity }] : never) };
+  const said = (h) => at(h, own).filter((n) => n.kind !== 'dark').map((n) => (n.sun === k ? n.kind : 'ANOTHER SUN')).join(' ') || 'none', dying = home.systems[k].mass >= N.HEAVY ? 'remnant' : 'planetary';
+  const got = [16, 20, 27.5, 31, 35].map(said), want = ['none', 'birth', dying, 'none', 'birth'];
+  ok(got.join('|') === want.join('|'), `handed other lives, the nebulae follow them: ${got.join(', ')}`);
+  const [first, second] = [20, 35].map((h) => at(h, own).find((n) => n.kind === 'birth')?.seed); ok(first !== undefined && second !== undefined && first !== second, 'a second sun at the same place has a cloud of its own'); }
 ok(JSON.stringify(at(24)) === JSON.stringify(at(24)), 'the same for everyone at the same moment');
 ok(at(24).filter((n) => n.kind === 'birth').every((n) => home.systems[n.sun].heat >= M.HOT), 'every star-birth cloud has a sun hot enough');
 ok(!/palette|\bdye\b|pixel\(|LayerId|SEEING/.test(['volume', 'makers', 'march'].map((f) => fs.readFileSync(path.join(ROOT, `app/lib/backdrops/starfieldplus/nebula/${f}.ts`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('')), 'what makes a nebula and what is told of it choose no colour and ask for no layer');

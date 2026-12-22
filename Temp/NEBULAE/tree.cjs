@@ -10,6 +10,7 @@ execSync(`git archive ${from} app/lib Temp/NIGHT-SKY Temp/SPLIT-OMEGA Temp/omega
 const put = (f) => { fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(out, f)); };
 for (const f of fs.readdirSync(path.join(ROOT, 'app/lib/backdrops/starfieldplus/nebula'))) put('app/lib/backdrops/starfieldplus/nebula/' + f);
 put('app/lib/backdrops/cyclical/nebula-deal.ts');
+put('app/lib/backdrops/cyclical/sun-lives.ts');
 for (const f of ['matter.ts', 'layers.ts']) put('app/lib/backdrops/seeing/' + f);
 const gas = path.join(out, 'app/lib/backdrops/starfieldplus/draw-gas.ts');
 let s = fs.readFileSync(gas, 'utf8').replace(/\r\n/g, '\n');

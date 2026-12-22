@@ -49,7 +49,7 @@ function shot(p, list, { frames = 10, expose = 1 } = {}) {
   globalThis.__nebulae = () => {};
   return Uint32Array.from(p.px, (c) => ((c & 0xffffff) === 0 ? p.env.ground : c));
 }
-const deal = (p, hour) => { const g = p.sky; return N.nebulaeAt(g.systems, g.portrait.field, 1998, 0.25, 0.42, hour / 60); };
+const deal = (p, hour) => { const g = p.sky; return N.nebulaeAt(g.systems, g.portrait.field, 1998, L.of('cyclical/sun-lives.ts').standInLives(g.systems, g.portrait.field, 0.25, 0.42), hour / 60); };
 const say = (it, g) => `${it.kind} ${it.seed} age ${it.age.toFixed(2)} size ${it.size.toFixed(0)} sun ${it.sun}${it.sun >= 0 ? ` heat ${g.systems[it.sun].heat.toFixed(2)}` : ''} suns [${it.suns}]`;
 /** Turns the visit to look at a place. */
 function lookAt(p, to, turn = 0, rise = 0) { const g = p.sky, c = g.camera; const [x, y, z] = [to.x - g.systems[g.visit.system].x, to.y - g.systems[g.visit.system].y, to.z - g.systems[g.visit.system].z]; Object.assign(g.visit, { yaw: Math.atan2(x, z) + turn, pitch: Math.max(-1.2, Math.min(1.2, Math.atan2(y, Math.hypot(x, z)) + rise)) }); delete g.visit.aside; p.skip(2); return c; }
