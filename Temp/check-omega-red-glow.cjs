@@ -4,7 +4,7 @@
  *      old ones a warm one (before, most were grey by minute 36); and by POINT B a hole has taken every one;
  *   2. ONE AGE AT EVERY ZOOM, inside too: somebody who stays in a galaxy sees it grow old with its dot on the web, in steps too small to
  *      see, and is told when its hole has taken it; the universe can turn over with them inside, and they can leave;
- *   3. HOME GOES LIKE ANY OTHER: the same inside; under the pointer it says its stage and when it is taken, and has its stream (where
+ *   3. HOME GOES LIKE ANY OTHER, and is one: the same age and end by whichever of the web's dots you come in; the same inside; under the pointer it says its stage and when it is taken, and has its stream (where
  *      streams are drawn);
  *   4. THE LAST BLUE ONES: two galaxies that meet light blue suns from the gas they have left, the same for everyone; they are worked out
  *      with nobody pointing at anything (until 2026-12-22 they came only after a hover); two old ones light nothing; none at POINT B;
@@ -21,11 +21,18 @@ const PLANTS = {
   'one fall again, exp(-x)': ['cyclical/fate.ts', 'export const leftAt = (x: number): number => onCurve(LEFT, x);', 'export const leftAt = (x: number): number => Math.exp(-Math.max(0, x));'],
   'the age stands still inside': ['cyclical/dive.ts', '  const f = shareNow(cosmos, values);\n  stageIntoBuf(phase.place, life.fate, f);', '  const f = ((phase as unknown as { came?: number }).came ??= shareNow(cosmos, values));\n  stageIntoBuf(phase.place, life.fate, f);'],
   'it ages once a second at a stroke': ['cyclical/dive.ts', 'export const AGE_EVERY = 15;', 'export const AGE_EVERY = 60;'],
-  'HOME is never taken': ['cyclical/dive.ts', '=> ({ fate: fateAt(cosmos.cycle, dot, newFate()) });', "=> { const fate = fateAt(cosmos.cycle, dot, newFate()); if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) fate[2] = Infinity; return { fate }; };"],
+  'HOME is never taken': ['cyclical/dive.ts', '=> ({ fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()) });', "=> { const fate = fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()); if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) fate[2] = Infinity; return { fate }; };"],
   'HOME says nothing of its stage': ['cyclical/sim.ts', 'const stage = ` · ${stageWord(', "const stage = home ? '' : ` · ${stageWord("],
-  'HOME says nothing of its end': ['cyclical/sim.ts', 'const great = greatLine(state, patch, home);', 'const great = home ? null : greatLine(state, patch, home);'],
+  'HOME says nothing of its end': ['cyclical/sim.ts', 'const great = greatLine(', 'const great = home ? null : greatLine('],
   'HOME has no stream': ['cyclical/sim.ts', 'pixel(255, 250, 235));', 'pixel(255, 250, 235), (i) => i === homeDotOf(cycle));'],
-  'the blue waits for a hover': ['cyclical/sim.ts', 'if (SPARKLE.blue === null && env.still !== true) greatAhead(state.cycle);', ''],
+  'the blue waits for a hover': ['cyclical/sim.ts', '  setBlue(state.cycle);\n  greatAhead(state.cycle);', '  setBlue(state.cycle);'],
+  'with motion off the blue is never worked out': ['cyclical/sim.ts', '  setBlue(state.cycle);\n  greatAhead(state.cycle);', '  setBlue(state.cycle);\n  if (env.still !== true) greatAhead(state.cycle);'],
+  'HOME as old as the dot you came in by': ['cyclical/sim.ts', '=== HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== HOME_SEED ? dot : dot;'],
+  'the hover goes by the dot pointed at': ['cyclical/sim.ts', 'fateAt(cycle, lifeDotOf(state, dot), newFate())', 'fateAt(cycle, dot, newFate())'],
+  'only a last meeting has its burst': ['cyclical/last-blue.ts', '  found.sort(', '  for (let k = found.length - 1, seen = new Set<number>(); k >= 0; k -= 1) if (seen.has(found[k].dot)) found.splice(k, 1); else seen.add(found[k].dot);\n  found.sort('],
+  'every universe flashes with the first': ['cyclical/sim.ts', 'if (SPARKLE.of !== state.cycle) setBlue(state.cycle);', ''],
+  'the far stars never reach the red glow': ['cyclical/structure.ts', 'age / RED_AGE', 'age'],
+  'a held galaxy outlives its cycle': ['cyclical/dive.ts', 'if (state.stand && !dotHeld(', 'if (state.stand && false && !dotHeld('],
   'the blue asks nothing of the gas': ['cyclical/last-blue.ts', 'Math.sqrt(Math.max(gasOf(pair[0], m.start), gasOf(pair[1], m.start)) / LAST_BLUE.full)', '1'],
   'every hole grows at every step': ['starfieldplus/new-stars.ts', '(giant || a <= 0 || a >= 1 ? a :', '(true ? a :'],
 };
@@ -149,6 +156,30 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
     D.omegaEngine.render(state, values, px, palette, env);
     ok(state.rung === 'cosmos' && state.cosmos.n === N + 1 && px.some((p) => p !== 0), `${who}: and they can leave, to the new one`);
   }
+  // One HOME, by whichever dot: its own dot's life, inside and under the pointer, also once that dot is taken and others are not.
+  {
+    const doors = [];
+    const at0 = at('cyclical/galaxies');
+    for (let i = 0; i < cycle.matter.n; i += 1) if (at0.galaxySeed(0, N, cycle.matter, i) === at0.HOME_SEED) doors.push(i);
+    const own = S.homeDotOf(cycle);
+    now = moment(N, 0.3);
+    const cosmos = S.cyclicalEngine.init(env, values);
+    let [apart, gone, said] = [0, 0, 0];
+    for (const f of [0.3, 0.36, 0.42, cycle.swallow[own] + 0.01]) {
+      now = moment(N, f);
+      S.cyclicalEngine.step(cosmos, values, env);
+      const want = D.dotPlace(cosmos, own, values);
+      const word = F.stageWord(want.stage);
+      for (const i of doors) {
+        const got = D.dotPlace(cosmos, i, values);
+        if (got.stage !== want.stage || got.age !== want.age || got.years !== want.years) apart += 1;
+        if (!S.galaxyLine(cosmos, i).split(' · ').includes(word)) said += 1;
+        if (cosmos.rails.matterIn[own] === 1 && cosmos.rails.matterIn[i] !== 1) gone += 1;
+      }
+    }
+    ok(doors.length > 1 && gone > 0 && apart === 0, `the web's ${doors.length} dots of HOME hold one HOME, of one age and one end (${apart} differ; ${gone} looked at once its own was taken)`);
+    ok(said === 0, `and the pointer says the same of each (${said} do not)`);
+  }
   // HOME's stream: the last minute and a half before its hole has it. (Drawn in the older look, where galaxies are taken in streams.)
   const { DARK } = at('cyclical/darkmatter');
   const wasLook = DARK.look;
@@ -206,27 +237,101 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
   const again = R.makeCycle(0, N, { detail: 'high' });
   const meetings = G.meetingsOf(again);
   const other = BLUE.makeLastBlue(again, meetings);
-  ok(own.start.every((x, i) => Object.is(x, other.start[i])) && own.bright.every((x, i) => x === other.bright[i]), 'the same ones for everyone');
+  ok(own.start.length > 0 && own.start.length === other.start.length && own.start.every((x, i) => x === other.start[i]) && own.bright.every((x, i) => x === other.bright[i]) && own.from.every((x, i) => x === other.from[i]), 'the same ones for everyone');
+  /** Dot `d`'s burst that began at `start`: its brightness, or null. */
+  const burst = (d, start) => { for (let k = other.from[d]; k < other.from[d + 1]; k += 1) if (other.start[k] === Math.fround(start)) return other.bright[k]; return null; };
   const alight = (f) => { let k = 0; for (let i = 0; i < cycle.matter.n; i += 1) if (cycle.swallow[i] > f && BLUE.blueAt(own, i, f) > 0.25) k += 1; return k; };
   const hour = [20, 26, 32, 38, 44, 50].map((m) => alight(m / 60));
   ok(Math.max(...hour.slice(0, 4)) >= 20 && hour[5] <= 2 && alight(0.86) === 0, `some alight at once through the middle, next to none at the end, none at POINT B (${hour.join(', ')} at minutes 20 to 50)`);
   let [most, two, dim] = [0, 0, 0];
+  let [lost, first] = [0, 0];
+  const times = new Map();
   const dotOf = new Map();
   for (let i = 0; i < cycle.matter.n; i += 1) dotOf.set(P.patchIndexOf(cycle.matter.qx[i], cycle.matter.qy[i]), i);
   for (const m of meetings) {
     const pair = [dotOf.get(m.i), dotOf.get(m.j)].filter((d) => d !== undefined);
     const gas = Math.max(0, ...pair.map((d) => (m.start < cycle.ignite[d] ? 0 : F.gasAt((m.start - cycle.ignite[d]) / cycle.tau[d]))));
-    for (const d of pair) if (other.start[d] === Math.fround(m.start)) most = Math.max(most, other.bright[d] - Math.min(1, Math.sqrt(gas / BLUE.LAST_BLUE.full)));
-    if (gas < 0.004) { two += 1; if (pair.some((d) => other.start[d] === Math.fround(m.start))) dim += 1; }
+    const bright = Math.min(1, Math.sqrt(gas / BLUE.LAST_BLUE.full));
+    for (const d of pair) {
+      most = Math.max(most, (burst(d, m.start) ?? 0) - bright);
+      if (bright < BLUE.LAST_BLUE.least) continue;
+      times.set(d, (times.get(d) ?? 0) + 1);
+      if (BLUE.blueAt(other, d, m.start + BLUE.LAST_BLUE.rise) < bright * 0.99) lost += 1;
+    }
+    if (gas < 0.004) { two += 1; if (pair.some((d) => burst(d, m.start) !== null)) dim += 1; }
   }
+  for (const n of times.values()) if (n > 1) first += 1;
+  ok(first > 0 && lost === 0, `every meeting with gas lights both, ${first} galaxies more than once in the hour (${lost} bursts lost)`);
   ok(most < 1e-6, `none brighter than the gas of the richer of the two lights (${most.toFixed(4)} over)`);
   ok(two > 0 && dim === 0, `two old red ones meet and nothing lights (${two} such meetings, ${dim} lit)`);
   // On the web: one alight is bluer than the same galaxy a moment before it met.
-  let bluest = -1;
-  for (let i = 0; i < cycle.matter.n; i += 1) if (own.start[i] > 0.5 && own.start[i] < 0.6 && cycle.swallow[i] > own.start[i] + 0.02 && P.placesOf(cycle).kind[i] !== 0 && (bluest < 0 || own.bright[i] > own.bright[bluest])) bluest = i;
+  let [bluest, began, high] = [-1, 0, 0];
+  for (let i = 0; i < cycle.matter.n; i += 1) if (own.from[i + 1] - own.from[i] === 1) { const k = own.from[i]; if (own.start[k] > 0.5 && own.start[k] < 0.6 && cycle.swallow[i] > own.start[k] + 0.02 && P.placesOf(cycle).kind[i] !== 0 && own.bright[k] > high) [bluest, began, high] = [i, own.start[k], own.bright[k]]; }
   const inkAt = (f) => { now = moment(N, f); S.cyclicalEngine.step(cosmos, values, env); S.cyclicalEngine.render(cosmos, values, px, palette, env); return rgb(S.webInkOf(cosmos, bluest)); };
-  const [before, after] = [inkAt(own.start[bluest] - 0.002), inkAt(own.start[bluest] + BLUE.LAST_BLUE.rise)];
+  const [before, after] = [inkAt(began - 0.002), inkAt(began + BLUE.LAST_BLUE.rise)];
   ok(after[2] - after[0] > before[2] - before[0] + 30, `a galaxy that has just met another is bluer on the web (${before.join(',')} then ${after.join(',')})`);
+}
+
+/* 4b. With PARALLEL on each universe has its own; with motion off they are worked out too. */
+{
+  const N = 2520;
+  now = moment(N, 0.5);
+  const two = { ...values, parallel: '2', detail: 'low' };
+  const cosmos = S.cyclicalEngine.init(env, two);
+  for (let k = 0; k < 3; k += 1) S.cyclicalEngine.step(cosmos, two, env);
+  ok(cosmos.panes.length === 1, `PARALLEL 2: two universes on the screen (${cosmos.panes.length + 1})`);
+  const pane = cosmos.panes[0];
+  const lists = [cosmos.cycle, pane.cycle].map((c) => BLUE.makeLastBlue(c, G.meetingsOf(c)));
+  // (What each galaxy drawn asks, heard at the door: whose bursts, and how many galaxies.)
+  const real = BLUE.blueAt;
+  const asked = new Map();
+  BLUE.blueAt = (of, dot, f) => { asked.set(of, (asked.get(of) ?? 0) + 1); return real(of, dot, f); };
+  try { px.fill(0); S.cyclicalEngine.render(cosmos, two, px, palette, env); } finally { BLUE.blueAt = real; }
+  ok((asked.get(lists[0]) ?? 0) > 100 && (asked.get(lists[1]) ?? 0) > 100 && asked.size === 2, `each is drawn with its own meetings (${asked.get(lists[0]) ?? 0} galaxies asked the first's, ${asked.get(lists[1]) ?? 0} the second's)`);
+  const waiting = [];
+  globalThis.window = {};
+  globalThis.requestIdleCallback = (go) => waiting.push(go);
+  try {
+    now = moment(N + 3, 0.5);
+    const quiet = { ...env, still: true };
+    const held = S.cyclicalEngine.init(quiet, { ...values, detail: 'low' });
+    S.cyclicalEngine.render(held, { ...values, detail: 'low' }, px, palette, quiet);
+    ok(waiting.length === 1, `motion off: the one still picture asks for them in idle time as well (${waiting.length})`);
+    while (waiting.length > 0) waiting.shift()({ timeRemaining: () => 12 }); // (made to the end: only one is made at a time)
+  } finally {
+    delete globalThis.window;
+    delete globalThis.requestIdleCallback;
+  }
+}
+
+/* 4c. The far stars grow old with the galaxy, and a galaxy kept in view goes with its cycle. */
+{
+  const { fieldFor } = at('cyclical/field');
+  const { RED_AGE } = at('cyclical/phase-layer');
+  const portrait = at('cyclical/structure').portraitOf('spiral', 4711, 2200, 10);
+  const got = [0.1, 0.4, 0.8, 1].map((lived) => ['young', 'burning', 'fading', 'spent'].find((stage) => portrait.skyField(lived * RED_AGE) === fieldFor('spiral', 4711, 2200, stage)));
+  ok(got.join() === 'young,burning,fading,spent' && portrait.skyField(undefined) === fieldFor('spiral', 4711, 2200, 'young'), `the far stars are read at the stage the galaxy is at (${got.join(', ')})`);
+  const N = 2520;
+  now = moment(N, 0.35);
+  const state = D.omegaEngine.init(env, values);
+  D.omegaEngine.step(state, values, env);
+  const { cosmos } = state;
+  const { galaxySeed } = at('cyclical/galaxies');
+  let dot = -1;
+  for (let i = 0; i < cosmos.cycle.matter.n && dot < 0; i += 1) if (cosmos.cycle.ignite[i] < 0.3 && cosmos.cycle.swallow[i] > 0.7 && P.placesOf(cosmos.cycle).kind[i] === 1) dot = i;
+  const cam = S.camForDot(cosmos, dot, 40, w / 2, h / 2, env);
+  const look = () => { Object.assign(cosmos.root.cam, cam); Object.assign(cosmos.root.camTo, cam); cosmos.root.aim = { dot, px: w / 2, py: h / 2, at: now, dx: 0, dy: 0 }; };
+  for (let k = 0; k < 400 && state.stand == null; k += 1) { look(); now += 16; D.omegaEngine.step(state, values, env); }
+  ok(state.stand != null && state.stand.dot === dot, `a galaxy is kept in view from its own sky (dot ${dot})`);
+  now = moment(N + 1, 0.35);
+  let strange = 0;
+  for (let k = 0; k < 130; k += 1) {
+    look();
+    now += 16;
+    D.omegaEngine.step(state, values, env);
+    if (state.stand != null && state.stand.seed !== galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, state.stand.dot)) strange += 1;
+  }
+  ok(cosmos.n === N + 1 && strange === 0, `the universe turned over: the last one's galaxy is not kept in the new one's place (${strange} of 130 steps)`);
 }
 
 /* 5. The holes grow a few at a time. */

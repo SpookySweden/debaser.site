@@ -52,7 +52,7 @@ import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, homeDotOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -343,12 +343,12 @@ const FATE_BUF = newFate();
 
 /**
  * Dot `dot`'s stage of life now (`fate.ts`): its rails fate read at the cosmos's moment. A cycle that has rolled on since the
- * dive is past its end for this dot (its fate is its cycle's).
+ * dive is past its end for this dot (its fate is its cycle's). HOME's is one life, by whichever of its dots (`lifeDotOf`).
  */
 export function dotPlace(cosmos: CyclicalState, dot: number, values: Values, out: Place = newPlace()): Place {
   const f = shareNow(cosmos, values);
   HEART_OF.set(out, heartAt(cosmos, dot, f));
-  return stageIntoBuf(out, fateAt(cosmos.cycle, dot, FATE_BUF), f);
+  return stageIntoBuf(out, fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), FATE_BUF), f);
 }
 
 /**
@@ -357,12 +357,12 @@ export function dotPlace(cosmos: CyclicalState, dot: number, values: Values, out
  */
 const HEART_OF = new WeakMap<Place, number>();
 function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
-  const own = heartSeedOf(cosmos, dot);
+  const own = heartSeedOf(cosmos, lifeDotOf(cosmos, dot));
   return own === null ? 0 : heartShareAt(f, own.born, own.id, cosmos.cycle.n);
 }
 
 /** Dot `dot`'s life as the galaxy takes it up at a dive (`rephase` reads it on). */
-const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ fate: fateAt(cosmos.cycle, dot, newFate()) });
+const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()) });
 
 /**
  * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether dot `dot`'s galaxy lies inside one of
@@ -799,12 +799,17 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   const { cosmos } = state;
   const dot = standWanted(state, env);
   state.wanted = false;
+  // (Its dot taken, or another universe's since the cycle turned: gone at once, never aged by the life of the dot that has its number now.)
+  if (state.stand && !dotHeld({ cosmos, dot: state.stand.dot, seed: state.stand.seed })) {
+    leaveGalaxy(state.stand.seed);
+    state.stand = null;
+  }
   let stand = state.stand ?? null;
   const far = dotZoom(cosmos, stand?.dot ?? dot) <= STAND.from;
   if (stand !== null && (dot < 0 || dot !== stand.dot || far)) {
     // (Another's turn: this one goes first, unless it is too far off to tell.)
     stand.ready -= 1;
-    if (dot < 0 || far || stand.ready <= 0 || !dotHeld({ cosmos, dot: stand.dot, seed: stand.seed })) {
+    if (dot < 0 || far || stand.ready <= 0) {
       leaveGalaxy(stand.seed);
       stand = state.stand = null;
     }
@@ -1045,7 +1050,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       crowdBefore(crowd, galaxy, gv, heartsOf(galaxy));
     }
     // FATED (F1, F3, F4): the galaxy's own crashes, on the cosmos's moment, before its step.
-    if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED ? fateOf(fateAt(state.cosmos.cycle, homeDotOf(state.cosmos.cycle), FATE_BUF)) : null, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
+    if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
     // (Not in the frame a dive makes it in: `renderOmega`.)
     // (Nor is anything in the hand while you go in, nor while a sinking body is held: FATED.)
     // HOME's drift turns the orbit before the step (STARFIELD's OK, 2026-12-13: the road then keeps the sun on its cell).

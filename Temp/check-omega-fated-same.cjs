@@ -18,8 +18,8 @@
  * THE WAY IN (RED-GLOW-2, 2026-12-22): the web has several dots that hold HOME, each with a life of its own, and the list was dealt by the
  * one you came in at. While the first was still there everyone came in by it, so it looked the same; once its hole had taken it, late
  * comers came in by the next and were dealt another list (cycle 173: a fall for one, a ring for the other). It is dealt by HOME's own dot
- * now, whichever way you come in and even when that dot is gone; what of it happens to you is what falls in the lit life of the dot you
- * came in at, for HOME goes like any other galaxy (Luke, the same day): nothing before its suns, nothing once a hole has it.
+ * now, whichever way you come in and even when that dot is gone, and what of it happens is what falls in that dot's lit life: there is one
+ * HOME, and it goes like any other galaxy (Luke, the same day): nothing before its suns, nothing once a hole has it.
  *
  * DETAIL (coordinator-1211, 2026-12-12, "(a)"): the same DETAIL always gives the same list; another DETAIL is another
  * lattice, so HOME's dot and its fate can be another, and the lists may differ only inside the fading stretches (where
@@ -41,7 +41,7 @@ const PLANTS = {
   'old-fate-left-on': ['fated-hookup.js', 'if (was !== undefined && was !== live)', 'if (false)'],
   'list-from-math-random': ['fated.js', 'const random = (0, universe_1.seeded)((base ^', 'const random = Math.random || (0, universe_1.seeded)((base ^'],
   // Dealt by the dot you came in at, as it was.
-  'dealt-by-the-way-in': ['fated-hookup.js', 'home ?? fate', 'fate'],
+  'dealt-by-the-way-in': ['sim.js', '=== galaxies_1.HOME_SEED ? homeDotOf(state.cycle) : dot;', '=== galaxies_1.HOME_SEED ? dot : dot;'],
   // Played outside HOME's lit life.
   'played-when-taken': ['fated-live.js', '.filter((e) => e.at >= live.lives[0] && e.at < live.lives[1])', ''],
   // One stream for the whole list again: an event dealt differently inside a fading stretch reshuffles every one after it.
@@ -125,9 +125,10 @@ function homeList(n, share, detail, later = null, door = 0) {
   const own = S.homeDotOf(state.cosmos.cycle);
   const fate = FA.fateOf(FA.fateAt(state.cosmos.cycle, own, FA.newFate()));
   const lived = FA.fateOf(state.phase.life.fate);
+  const one = lived.ignite === fate.ignite && lived.tau === fate.tau && lived.swallow === fate.swallow;
   const outside = live.events.filter((e) => !(e.at >= lived.ignite && e.at < lived.swallow)).length;
   const fading = F.fadingOf(fate);
-  return { words, count: live.all.length, written: wrote(state.galaxy.systems), fading, fate, state, live, dot, doors: doors.length, outside, gone: state.cosmos.rails.matterIn[own] === 1 };
+  return { words, count: live.all.length, written: wrote(state.galaxy.systems), fading, fate, state, live, dot, doors: doors.length, outside, one, gone: state.cosmos.rails.matterIn[own] === 1 };
 }
 
 /** How many of the universe's planets and moons fate has moved off their rails or taken (a planet gone, a moon gone). */
@@ -194,6 +195,7 @@ for (let n = FIRST; n < FIRST + 4; n += 1) {
     for (let door = share === 0.72 ? 0 : 1; door < first0.doors; door += 1) {
       const by = homeList(n, share, 'high', null, door);
       ok(by.words === first.words, `cycle ${n}: HOME entered by its dot ${by.dot} at ${share}${by.gone ? ', its own dot gone' : ''}, the same ${first.count} events (${parted(first.words, by.words)})`);
+      ok(by.one, `cycle ${n}: and it lives HOME's one life there (dot ${by.dot} at ${share})`);
       ways += 1;
       if (by.gone) whenGone += 1;
       playedOut += by.outside;
@@ -260,6 +262,6 @@ console.log(`DETAIL HIGH against LOW: ${differ} event lines differ across ${deta
 }
 ok(checked >= 3, `HOME checked in ${checked} of 4 cycles (free to enter at 30%)`);
 ok(ways > 5 && whenGone > 0, `HOME entered ${ways} other ways, ${whenGone} of them after its own dot was taken`);
-ok(playedOut === 0, `and nothing is played outside the lit life of the dot you came in at (${playedOut})`);
+ok(playedOut === 0, `and nothing is played outside HOME's lit life (${playedOut})`);
 ok(played > 0, `a played-on HOME did write fate into the shared planets (${played} planets), so the builds after it were tested against that`);
 console.log(`FATED same list: ${claims} claims held`);
