@@ -70,7 +70,8 @@ export interface HardTimesHooks {
   young(npc: Npc): Npc[];
   countedIn(npc: Npc): string[]; // the dead it still counts as its own (Mourning.ts), by name
   // Your stash and your main character.
-  stash(): { x: number; y: number; food: number } | null;
+  // (`npc` = whose eyes: in a village, the nearest store that isn't its own, and `of`, the keeper it would be robbing.)
+  stash(npc: Npc): { x: number; y: number; food: number; of?: Npc } | null;
   stashReach: number;
   mayUseStash(npc: Npc): boolean;
   stealFromStash(npc: Npc): ItemDef | null;
@@ -370,12 +371,12 @@ export class HardTimes {
         const s = hardScore(c.steal.weight, [des, chance, 1 - d / c.steal.radius / 2], guilt, des);
         if (!best || s > best.score) best = { kind: 'steal', score: s, target: o, why: `${hard}, ${o.data.name} HAS FOOD${o.asleep ? ' AND IS ASLEEP' : ''}${seen ? ` (${seen} WATCHING)` : ''}, GUILT ${guilt.toFixed(2)}` };
       }
-      const stash = c.steal.stash ? h.stash() : null;
+      const stash = c.steal.stash ? h.stash(npc) : null;
       if (stash && stash.food > 0 && !h.mayUseStash(npc) && dist(stash) <= h.stashReach) {
         const seen = h.watchers(c.steal.act, stash, [npc]).length + youSee(stash);
         const chance = clamp01(1 - c.steal.perWatcher * seen + nerve);
         const s = hardScore(c.steal.weight, [des, chance, 1 - dist(stash) / h.stashReach / 2], guilt, des);
-        if (!best || s > best.score) best = { kind: 'steal', score: s, stash: true, why: `${hard}, YOUR STASH HAS FOOD${seen ? ` (${seen} WATCHING)` : ''}, GUILT ${guilt.toFixed(2)}` };
+        if (!best || s > best.score) best = { kind: 'steal', score: s, stash: true, why: `${hard}, ${stash.of ? `${stash.of.data.name}'S STORE` : 'YOUR STASH'} HAS FOOD${seen ? ` (${seen} WATCHING)` : ''}, GUILT ${guilt.toFixed(2)}` };
       }
       if (best && best.score > 0) out.push(best);
     }
@@ -417,7 +418,7 @@ export class HardTimes {
     if (o.target && o.target !== YOU && (!target || !this.hooks.others().includes(target))) return { reason: 'GONE', failed: true };
     if (kind === 'search' && o.spot && !this.hooks.hasFood(o.spot) && !this.hooks.eating(npc)) return { reason: 'SOMEONE GOT THERE FIRST', failed: true };
     if (kind === 'steal' && !o.stash && target && !target.pouch?.hasFood) return { reason: 'NOTHING TO TAKE', failed: true };
-    if (kind === 'steal' && o.stash && !(this.hooks.stash()?.food ?? 0)) return { reason: 'NOTHING TO TAKE', failed: true };
+    if (kind === 'steal' && o.stash && !(this.hooks.stash(npc)?.food ?? 0)) return { reason: 'NOTHING TO TAKE', failed: true };
     return since > this.data.giveUpMs ? { reason: "COULDN'T DO IT", failed: true } : null;
   }
 
@@ -430,7 +431,7 @@ export class HardTimes {
     const h = this.hooks;
     const target = typeof o.target === 'object' ? o.target : null;
     const you = o.target === YOU ? h.you() : null;
-    const at = o.place ?? o.spot ?? (o.stash ? h.stash() : null) ?? target ?? you;
+    const at = o.place ?? o.spot ?? (o.stash ? h.stash(npc) : null) ?? target ?? you;
     if (!at) return false;
     if (kind === 'search') {
       // Picking it is Needs' job (it walks there, picks it into its pouch, then eats it).
@@ -546,12 +547,13 @@ export class HardTimes {
   private steal(npc: Npc, victim: Npc | null, fromStash: boolean): void {
     const h = this.hooks;
     let item: ItemDef | null = null;
+    const robbed = fromStash ? (h.stash(npc)?.of ?? null) : victim;
     if (fromStash) item = h.stealFromStash(npc);
     else if (victim?.pouch?.hasFood) item = victim.pouch.takeFood();
     if (!item) return;
     npc.pouch?.add(item.id); // eaten from the pouch as soon as it's free
     this.line(npc, 'steal');
-    const saw = h.stole(npc, fromStash ? null : victim, item, npc);
+    const saw = h.stole(npc, robbed, item, npc);
     const you = h.you();
     const youSaw = !!you && !you.asleep && h.sees(this.data.choices.steal.act, you, npc);
     this.stats[fromStash ? 'stolenStash' : 'stolen']++;
@@ -559,8 +561,8 @@ export class HardTimes {
     const t = this.data.text;
     const who = [...saw.map((n) => n.data.name), ...(youSaw ? [h.playerName] : [])];
     const seen = who.length ? fill(t.seenBy, { names: names(who) }) : t.unseen;
-    const vars = { name: npc.data.name, other: victim?.data.name ?? '', item: item.name.toUpperCase(), seen };
-    this.note(fromStash ? t.stoleStash : t.stole, vars, [npc.data.name, ...(victim && !fromStash ? [victim.data.name] : []), ...saw.map((n) => n.data.name)]);
+    const vars = { name: npc.data.name, other: robbed?.data.name ?? '', item: item.name.toUpperCase(), seen };
+    this.note(fromStash ? t.stoleStash : t.stole, vars, [npc.data.name, ...(robbed ? [robbed.data.name] : []), ...saw.map((n) => n.data.name)]);
   }
 
   // Joins `other`'s band, or starts one with it (it agrees if it likes it back, or they're family). Its home moves next
