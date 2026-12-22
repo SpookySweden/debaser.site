@@ -1,7 +1,7 @@
 import { actAt, ageAt, measuresAt, NO_MEASURE, NO_SCALE, unmeasured } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt } from './cycle';
 import { STAGES, wordsOf } from './fate';
-import { widthLine } from './width-words';
+import { trueShare, widthLine } from './width-words';
 import { galaxyWords, systemWords } from './chart-lines';
 
 /**
@@ -284,13 +284,13 @@ export function widthReadout(nowMs: number, minutes: number, meters: readonly { 
   return widthLine(cycleAt(nowMs, minutes).f);
 }
 
-/** The line for the scale in view, or null when a reading it needs has not come. `sized` false (`measuresAt`'s size): its distances read `—`. */
-export function whereLine(meters: readonly { id: string; value: number; label?: string }[], sized = true): string | null {
-  const line = whereNow(meters);
-  return line === null || sized ? line : unmeasured(line);
+/** The line for the scale in view, or null when a reading it needs has not come. At share `f` of the cycle its cosmos distances are measured as WIDTH is (`trueShare`), and read `—` while there is nothing to measure against. */
+export function whereLine(meters: readonly { id: string; value: number; label?: string }[], f?: number): string | null {
+  const line = whereNow(meters, f === undefined ? 1 : trueShare(f));
+  return line === null || f === undefined || measuresAt(f).size ? line : unmeasured(line);
 }
 
-function whereNow(meters: readonly { id: string; value: number; label?: string }[]): string | null {
+function whereNow(meters: readonly { id: string; value: number; label?: string }[], share: number): string | null {
   const of = (id: string): number | null => {
     const value = meters.find((meter) => meter.id === id)?.value;
     return value === undefined || !Number.isFinite(value) ? null : value;
@@ -306,7 +306,7 @@ function whereNow(meters: readonly { id: string; value: number; label?: string }
   if (scale === 0) {
     const view = of('view-ly');
     if (view === null || !(view > 0)) return null;
-    const parts = [`VIEW ${lyWords(view)} ACROSS`];
+    const parts = [`VIEW ${lyWords(view * share)} ACROSS`];
     const placeOf = of('place');
     const place = placeOf === null ? null : (PLACES[placeOf] ?? null);
     if (place !== null) {
@@ -315,7 +315,7 @@ function whereNow(meters: readonly { id: string; value: number; label?: string }
     }
     const home = of('home-ly');
     if ((of('home-in-view') ?? 0) > 0) parts.push('HOME IN VIEW');
-    else if (home !== null) parts.push(`HOME ${lyWords(home)}`);
+    else if (home !== null) parts.push(`HOME ${lyWords(home * share)}`);
     return parts.join(' · ');
   }
   if (scale === 1) {

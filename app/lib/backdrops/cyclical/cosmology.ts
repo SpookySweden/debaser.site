@@ -220,6 +220,9 @@ export function lineAt(before: Moment | null, after: Moment): string | null {
   return after.n !== before.n || actAt(before.f).id !== now.id ? now.line : null;
 }
 
+/** Whether a line begun at real time `at` still stands at `now`, at share `f`: for its `shown` ms, while its own act lasts (a scrub into another act takes it down). */
+export const lineStands = (said: { line: string; at: number }, now: number, f: number): boolean => now - said.at < LINES.shown && actAt(f).line === said.line;
+
 /** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60.0 BILLION`. */
 export function ageWords(years: number): string {
   const y = Math.max(0, years);

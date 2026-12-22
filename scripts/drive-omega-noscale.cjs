@@ -77,7 +77,7 @@ const MOMENTS = [0.88, 0.94, 0.985, 0.002, 0.012, 0.0205, 0.0228, 0.026, 0.12];
           const r = document.querySelector(s).getBoundingClientRect();
           return { x: r.left, y: r.top, width: r.width, height: r.height };
         };
-        return { title: text('[data-cyclical-title]'), clock: text('[data-cyclical-clock]'), where: text('[data-cyclical-where]'), width: text('[data-cyclical-width]'), scale: text('[data-time-scale]'), running: text('[data-sandbox-running]'), behind: text('[data-sandbox-behind]'), corner: box('[data-cyclical-readout]'), strip: box('[data-sandbox-strip]') };
+        return { line: text('[data-cyclical-line]'), title: text('[data-cyclical-title]'), clock: text('[data-cyclical-clock]'), where: text('[data-cyclical-where]'), width: text('[data-cyclical-width]'), scale: text('[data-time-scale]'), running: text('[data-sandbox-running]'), behind: text('[data-sandbox-behind]'), corner: box('[data-cyclical-readout]'), strip: box('[data-sandbox-strip]') };
       });
       const m = K.measuresAt(f);
       const what = `f ${f}: ${now.title} | ${now.clock} | ${now.where} | ${now.width} | ${now.scale} | ${now.running} | ${now.behind}`;
@@ -90,6 +90,10 @@ const MOMENTS = [0.88, 0.94, 0.985, 0.002, 0.012, 0.0205, 0.0228, 0.026, 0.12];
       if (now.where !== null) assert.equal(/\d LY|N LY/.test(now.where), m.size, `the distances: ${what}`);
       assert.equal(now.scale !== '1 S = —', m.rate, `what a second is worth: ${what}`);
       assert.equal(now.running !== 'RUNNING —', m.rate, `the strip's RUNNING: ${what}`);
+      // VIEW is measured as WIDTH is: with the whole universe on the screen they read the same.
+      if (m.size && now.where !== null && K.spreadAt(f) === 1) assert.equal(/VIEW (.*?) LY ACROSS/.exec(now.where)[1], /WIDTH (.*?) LIGHT-YEARS/.exec(now.width)[1], `VIEW and WIDTH: ${what}`);
+      // A scrub takes the last act's line down with its title.
+      if (now.line !== null) assert.equal(now.line.split(':')[0], act.name, `the line under another act's title: ${now.line} (${what})`);
       if (m.noScale) assert.equal(now.behind, 'NO SCALE', `the strip: ${what}`);
       const shot = await page.screenshot();
       for (const [name, r] of [['corner', now.corner], ['strip', now.strip]]) {

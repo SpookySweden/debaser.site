@@ -40,7 +40,7 @@ export const FADING_TO = 1;
 export const TAU_LEAST = 1e-6;
 
 /** How many years one whole cycle stands for: the one number, read by the words, the life inside a galaxy and the time-scale line
- * (`sandbox.ts` CYCLE_YEARS is this). A choice: long enough for suns to burn out and holes to swallow the rest (not 13.8 billion,
+ * (the slow clock runs at it from dawn: `cosmology.ts` `rateAt`). A choice: long enough for suns to burn out and holes to swallow the rest (not 13.8 billion,
  * the age of the universe now: that is part way through a cycle). */
 export const YEARS_PER_CYCLE = 100e9;
 

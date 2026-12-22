@@ -1,7 +1,6 @@
 import { YEAR_S } from '../shared/time-scale';
 import { AGE_FROM, fOfYears, measuresAt, NO_MEASURE, NO_SCALE, rateAt, yearsAt } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, ease, SPREAD_TO, STILL_FROM } from './cycle';
-import { YEARS_PER_CYCLE } from './fate';
 
 /**
  * CYCLICAL OMEGA's SANDBOX time (SPEC-starfield-3.md, push 1; Luke, 2026-12-06: "scale it up to be like universe sandbox 2"):
@@ -289,15 +288,11 @@ export function backToNow(clock: SimClock, real: number, minutes: number): SimCl
 const fold = (v: number, span: number): number => v - span * Math.floor(v / span);
 
 /**
- * How many years one cycle stands for: the footing of the time-scale line (`../shared/time-scale.ts`). A choice, not a
- * measurement (the coordinator's to change): a cycle long enough for suns to burn out and holes to swallow the rest.
+ * The cosmos's rate at real time `real`, in sim seconds a real second, for the time-scale line (`../shared/time-scale.ts`): the
+ * true pace of the moment shown, the strip's own (`askedPace`). Until 2026-12-22 it was the whole cycle's average.
  */
-export const CYCLE_YEARS = YEARS_PER_CYCLE;
-
-/** The cosmos's rate at real time `real`, in sim seconds a real second: the cycle's years over its real length, times the speed (a pace clock: its pace). */
 export function cosmosRate(clock: SimClock, real: number, minutes: number): number {
-  if (clock.own && clock.pace > 0) return clock.paused ? 0 : clock.pace;
-  return (speedNow(clock, real) * CYCLE_YEARS * YEAR_S) / (cycleMs(minutes) / 1000);
+  return askedPace(clock, real, minutes);
 }
 
 /** The words of a speed on the ladder (or of one between, by the nearest below). */

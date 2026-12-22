@@ -137,6 +137,9 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
   assert.equal(K.lineAt({ n: 7, f: 0.2499 }, { n: 7, f: 0.2499 + K.LINES.jump }), null, `a step of ${K.LINES.jump} of a cycle is a scrub`);
   assert.equal(K.lineAt({ n: 7, f: 0.9995 }, { n: 8, f: 0.0005 }), K.ACTS[0].line, 'across the turn: the bounce');
   assert.equal(K.lineAt({ n: 7, f: 0.9995 }, { n: 9, f: 0.0005 }), null, 'a whole cycle skipped: a scrub');
+  const standing = { line: K.actAt(0.03).line, at: 1000 };
+  assert.ok(K.lineStands(standing, 12_999, 0.03) && !K.lineStands(standing, 13_000, 0.03), 'a line stands its 12 seconds');
+  assert.ok(!K.lineStands(standing, 2_000, 0.12) && !K.lineStands(standing, 2_000, 0.01), 'and never under another act\'s title (a scrub)');
   assert.deepEqual([K.LINES.shown, K.LINES.fade], [12_000, 500], 'shown 12 seconds, half a second in and out');
   // The words: the act in the title, the age on the clock line.
   const at = (f) => O.readoutAt(CYCLE_EPOCH + 30 * 3_600_000 + Math.round(f * 3_600_000), 60, null);

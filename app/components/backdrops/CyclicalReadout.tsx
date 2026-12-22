@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { LINES, lineAt, measuresAt, NO_MEASURE, unmeasured, type Moment } from '../../lib/backdrops/cyclical/cosmology';
+import { lineAt, lineStands, measuresAt, NO_MEASURE, unmeasured, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { galaxyLines, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine, widthReadout } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
@@ -31,7 +31,8 @@ import HomeArrival from './HomeArrival';
  * SPEC-starfield-3's push 1: it reads SANDBOX's moment (`simNow`: the shared one on the calm background), five times a second
  * while SANDBOX runs its own time; in SANDBOX the main timeline is alone on the screen. It also brings SANDBOX's strip and
  * the hover label, whatever READOUT says. Under the two lines, small and dim, the time scale (Luke: "make this clear in a
- * scale on the screen that is subtle still"): what one real second is worth now, from SANDBOX's speed (`TIME STOPPED` paused).
+ * scale on the screen that is subtle still"): what one real second is worth now, on the slow clock, times SANDBOX's speed
+ * (`TIME STOPPED` paused, and through POINT B).
  * The cosmos never eases (`NO_EASE`): easing near a surface comes with the dive.
  *
  * COSMOLOGY.md C2, the naming line: the title names the act (`cosmology.ts`'s `ACTS`), the clock line carries the universe's
@@ -72,7 +73,7 @@ export default function CyclicalReadout() {
       const line = lineAt(seen.current, moment);
       seen.current = moment;
       if (line !== null) setSaid({ line, at });
-      else setSaid((was) => (was !== undefined && at - was.at >= LINES.shown ? undefined : was));
+      else setSaid((was) => (was !== undefined && !lineStands(was, at, moment.f) ? undefined : was));
     };
     tick();
     const timer = window.setInterval(tick, fast ? 200 : 1000);
@@ -99,9 +100,10 @@ export default function CyclicalReadout() {
   // Push 3: the scale in view after the phase; inside a galaxy its own stage, and its own time rate on the scale's line.
   const inside = galaxyLines(meters);
   // NO SCALE: which measurements there are to give at this moment (the same rule as SANDBOX's strip and HOME's panel).
-  const measured = measuresAt(cycleAt(now, minutes).f);
+  const { f } = cycleAt(now, minutes);
+  const measured = measuresAt(f);
   // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come).
-  const where = whereLine(meters, measured.size);
+  const where = whereLine(meters, f);
   // GL6: at the cosmos scale, the universe's true width and whether it is spreading out or drawing in.
   const width = widthReadout(now, minutes, meters);
   // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
@@ -123,7 +125,7 @@ export default function CyclicalReadout() {
         {width === null ? null : <div data-cyclical-width="">{width}</div>}
         {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
         <div className="time-scale" data-time-scale="">
-          {measured.rate || rate === 0 ? scaleWords(rate) : `1 S = ${NO_MEASURE}`}
+          {measured.rate ? scaleWords(rate) : `1 S = ${NO_MEASURE}`}
         </div>
       </div>
       {mark === null ? null : (
