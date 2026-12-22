@@ -398,6 +398,8 @@ export function stepForesight(fs: Foresight, L: Look): void {
   if (!fs.live) begin(fs, L);
   else if (Number.isFinite(fs.lastT) && L.t > fs.lastT) fs.tPer = L.t - fs.lastT;
   fs.lastT = L.t;
+  // Held, the real one never catches up: past LEAD the copy would fly on into its own place in the ring, and every mark be dropped.
+  if (L.held === true && fs.k >= fs.real + LEAD) return;
   const stepper = L.sb.stepper === null ? ownStep : fs.stepper;
   fs.sb.stepper = stepper;
   const s = fs.sb;

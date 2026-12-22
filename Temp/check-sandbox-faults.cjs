@@ -10,7 +10,8 @@
  *      swallowed, changes nothing. (The fault seen, 0.226 SUNS come back as 0.376, was a dwarf come back as a whole sun: 1/0.6.)
  *   3. THE COUNTDOWN on your own clock (1 HOUR/S, 1,000 YEARS/S, 1 MYR/S, LIVE x5): a FATED mark and one on the web say a span of
  *      world time, and when your clock has run it, in that frame, it happens; a crash of the galaxy's own at 1 HOUR/S, 1 DAY/S and
- *      LIVE's multiples too. Paused, the words stand still, however long the page waits. On the shared clock not a letter changes.
+ *      LIVE's multiples too. Paused, the words stand still, however long the page waits,
+ *      and the mark is there on every frame of a pause of over a minute. On the shared clock not a letter changes.
  *
  * Plants (--plants), on the compiled code, each fault put back: see PLANTS.
  *
@@ -36,6 +37,7 @@ const PLANTS = {
   'web-shared-clock': ['cyclical/dive.js', 'world: own ? (0, sandbox_1.worldUntil)', 'world: false ? (0, sandbox_1.worldUntil)'],
   'crash-bodies-hours': ['cyclical/dive.js', 'ago * (soon ? time : sandbox_1.HOUR_S)', 'ago * sandbox_1.HOUR_S'],
   'foresight-starts-again': ['cyclical/foresee.js', 'if (L.held !== true)', 'if (true)'],
+  'foresight-flies-on': ['cyclical/foresee.js', 'if (L.held === true && fs.k >= fs.real + exports.LEAD)', 'if (false)'],
   'crash-counts-on': ['marks.js', 'm.world ?? m.ago + rate * since', 'm.ago + rate * since'],
   'pause-fills-rewind': ['cyclical/dive.js', "state.rung === 'galaxy' && (0, sandbox_1.heldShare)(state.cosmos.root.sandbox.clock) !== 0 &&", "state.rung === 'galaxy' &&"],
   'counts-through-pause': ['marks.js', 'f.world === undefined ? null : f.world > 0 ? `IN ${spanWords(f.world)}`', 'f.world === undefined ? null : f.world > 0 ? `IN ${spanWords(f.world - since * 1e12)}`'],
@@ -490,6 +492,15 @@ function check() {
       const still = own();
       ok(still !== undefined && M.crashWhen(still, rate, 500) === `CRASH IN ${still.about ? 'ABOUT ' : ''}${M.spanWords(-still.world)}`, `${word}: paused, its words stand still`);
       const said = -still.world;
+      if (word === '1 DAY/S') {
+        // Longer than the foresight's memory (4,096 steps): the copy waits at its lead, and the mark never drops out.
+        let gone = 0;
+        for (let i = 0; i < 4300; i += 1) {
+          frames(state, 1);
+          if (own()?.world !== still.world) gone += 1;
+        }
+        ok(gone === 0, `${word}: paused for over a minute, the mark and its words stand on every frame (${gone} of 4300 without)`);
+      }
       pause(state);
       const was = { world: B.worldSince(clockOf(state), real), years: yearsNow(state) };
       let n = 0;
