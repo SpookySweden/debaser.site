@@ -327,7 +327,7 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
   const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
   const clock = sandbox.clock;
   const sim = simNow(clock, real);
-  // LIVE's pace here; where there are no years (POINT B's stillness, and until THE MAP), the long aeon's (so the multiples above it still mean something).
+  // LIVE's pace here; where there are no years (POINT B's stillness), the long aeon's (so the multiples above it still mean something).
   const live = livePace(sim, minutes) || (YEARS_PER_CYCLE * YEAR_S) / (cycleMs(minutes) / 1000);
   const rungs = rungsAt(live);
   const lo = Math.log10(PACES[0].pace);
@@ -386,7 +386,7 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
           data-live-at={Math.log10(live)}
           data-explain="HOW FAST YOUR OWN COPY OF TIME RUNS: FROM REAL TIME, THROUGH MINUTES, HOURS, DAYS AND YEARS, TO LIVE (THE TICK, WHERE EVERYONE ELSE IS) AND UP TO A MILLION TIMES LIVE. THE ARROW KEYS GO RUNG TO RUNG"
         />
-        <span className="sandbox-live-tick" style={{ left: share(Math.log10(live)) }} data-sandbox-live-tick="" />
+        <span className="sandbox-live-tick" style={{ left: share(Math.max(lo, Math.log10(live))) }} data-sandbox-live-tick="" />
       </span>
       <span className="sandbox-word sandbox-asked text-ink-bar" data-sandbox-speed="">
         {word}
