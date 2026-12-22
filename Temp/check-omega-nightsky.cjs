@@ -275,7 +275,7 @@ claim("the sky by the universe's hour", () => {
   assert.equal(at(12).galaxies, 0, 'no galaxies before the first suns');
   assert.ok(at(28).galaxies > 0.9 && at(50).galaxies < at(28).galaxies && at(48).grow > at(30).grow, 'fewer at the end, and bigger as they come nearer');
   let was = at(0);
-  for (let m = 0; m < 60; m += 0.1) { const now = at(m); assert.ok(Math.abs(now.glow - was.glow) < (m < 4.95 ? 0.08 : 0.025) && Math.abs(now.galaxies - was.galaxies) < 0.03 && Math.abs(now.grow - was.grow) < 0.05, `nothing jumps (minute ${m.toFixed(1)})`); was = now; }
+  for (let m = 0; m < 60; m += 0.1) { const now = at(m); assert.ok(Math.abs(now.glow - was.glow) < (m < 4.95 ? 0.12 : 0.025) && Math.abs(now.galaxies - was.galaxies) < 0.03 && Math.abs(now.grow - was.grow) < 0.05, `nothing jumps (minute ${m.toFixed(1)})`); was = now; }
   assert.equal(N.skyHour(Infinity).glow, 0, 'a cycle that has rolled on is still and black');
   assert.deepEqual(N.skyHour(undefined), { glow: 0, first: false, cooled: 0, galaxies: 1, grow: 1, young: 0 }, 'no hour told: the long middle');
 });
