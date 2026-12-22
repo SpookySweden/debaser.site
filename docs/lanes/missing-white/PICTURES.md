@@ -35,3 +35,13 @@ Counted in 40 living galaxies at one moment, round suns that are still whole: 43
 one (most one or two, the best six), 14 had none. Each is the planet nearest its sun.
 - Nothing points to them. You have to be at their sun, then click the innermost planet or roll in over it. Holding the pointer or opening its card says EYE WORLD.
 - FOLLOW skips about three in four of them. A correction to the brief: 11 of the 43 lie far enough out that FOLLOW already goes there today.
+
+# Proof, and what is not proved
+- `Temp/check-dyes-read.cjs` (new): red without the mend, green with it, also on a real build's stylesheet. A real browser on the built site hands the sky all 26
+  colours, white and black among them, where it had 24.
+- On GitHub, all green: types, lint, tokens, build, the 142 checks the change can touch (less those kept at home), and check-terrain-eye with every planted fault.
+  No pinned picture moved; `Temp/terrain-eye-others.json` did not move. check-cyclical-true-colour, run here: green on `main` and on this branch.
+- A fresh review: 0 must-fix.
+- NOT proved: speed. check-cyclical-dive is over its limit on this machine for `main` too (95th 12.25 ms against 12; this branch 14.98 in one run each), so it needs
+  a run alone at home. Not looked at: the live site, HOME's name plate, phones.
+- Left over: the throwaway branch `fleet/WHITE-mxyy2ncx`. GitHub refused to delete it from here (403).
