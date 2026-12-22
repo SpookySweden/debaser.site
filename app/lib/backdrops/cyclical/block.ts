@@ -81,12 +81,12 @@ const BLOCKS = new WeakMap<OmegaState, Block>();
 /** The words of the block run on this thread, for a page whose sky is one still picture. */
 let said: BlockSays | null = null;
 export const blockHere = (): BlockSays | null => said;
-/** The helper this thread started last: one at a time. */
-let helping: BlockHelper | null = null;
-/** Ends it, for a page whose sky ran here and is gone. */
+/** The helpers this thread has started: one for each sky with its block on. */
+const helping = new Set<BlockHelper>();
+/** Ends them, for a page whose sky ran here and is gone. */
 export function endBlockHere(): void {
-  helping?.end();
-  helping = null;
+  for (const helper of helping) helper.end();
+  helping.clear();
   said = null;
 }
 /** A sky's block, or nothing while its switch is off (the checks). */
@@ -115,11 +115,11 @@ function placesOf(b: Block, cosmos: CyclicalState): Places | null {
 function ask(b: Block, cosmos: CyclicalState, force = false): void {
   if (b.failed) return;
   if (b.helper === null) {
-    helping?.end();
-    b.helper = helping = startBlockHelper((reply) => {
+    b.helper = startBlockHelper((reply) => {
       if (reply.type === 'failed') b.failed = true;
       else b.places = reply;
     });
+    if (b.helper !== null) helping.add(b.helper);
   }
   if (b.helper === null) {
     b.failed = true;
@@ -539,6 +539,8 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   let b = BLOCKS.get(state);
   if (name === BLOCK.on) {
     if (b === undefined) {
+      // (A still sky is made anew when its window changes size: the one before it is gone.)
+      if (env.still === true) endBlockHere();
       b = newBlock();
       BLOCKS.set(state, b);
       if (!surveying(state)) surveyEngine.action?.(state, SURVEY_ACTION, values, env);
@@ -548,8 +550,12 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   }
   if (b === undefined) return OURS.has(name) ? undefined : surveyEngine.action?.(state, name, values, env);
   if (name === BLOCK.off) {
-    endBlockHere();
+    if (b.helper !== null) {
+      b.helper.end();
+      helping.delete(b.helper);
+    }
     BLOCKS.delete(state);
+    said = null;
     if (surveying(state)) surveyEngine.action?.(state, SURVEY_ACTION, values, env);
     return;
   }
