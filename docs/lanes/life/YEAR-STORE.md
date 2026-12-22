@@ -57,3 +57,39 @@ settled in March: they ate the seed, or stole it and ate it, and so there was no
 Sable lived on alone. With one mouth the bushes were plenty, and there was food put by for three to five months. In the next two years **thirty strangers came by and asked
 to stay, and Sable sent every one of them on.** At first because the bread wouldn't last for two. Later there was enough for two and a half winters, and it was only
 fear. In the third spring Sable, who had known a little about it all along, sowed two strips, and had five back for one.
+
+## Odd things, left alone
+- **Rations make thieves.** Somebody going hungry beside their own store will rob a neighbour's before they break their word. There were 2,079 thefts in
+  the twenty villages, against 1,513 without the new laws.
+- **One frightened person can keep a whole village empty.** Five of the twenty ended with one person in them, or began to in the first year. Most had food for
+  months and sent every stranger on. Sable is one of them.
+- **Somebody can be out of date and sure of it.** They go by a store as they last saw it.
+- **Put out, and given their share.** 56 people left a shared store or were put out of one. Only five had to take their share against the others' will.
+
+## Twenty villages, three years
+In brackets the lowest village, the middle one and the highest. LIFE THREE was counted again and is the same, village by village.
+
+| | LIFE THREE | Step 1: the mends | Step 2: the four laws |
+|---|---|---|---|
+| People after 1 year (from 152) | 158 (3, 8, 14) | 135 (3, 5.5, 20) | **127** (1, 7, 16) |
+| after 2 years | 123 (3, 6, 15) | 104 (3, 4, 14) | **108** (1, 5.5, 13) |
+| after 3 years | 92 (2, 5, 12) | 98 (2, 4, 10) | **89** (1, 3, 12) |
+| Starved | 184 | 221 | **127** |
+| Died of crowding | 89 | 85 | **0**: nobody dies of a sum any more |
+| Born | 51 | 53 | **28** |
+| Strangers who came in | 163 | 208 | **36**, and 860 were sent on |
+| Days of food at midwinter, year 1 | (0, 24, 92) | (0, 13, 66) | **(0, 14, 174)** |
+| year 2 | (0, 14, 69) | (0, 4.5, 112) | **(0, 26.5, 135)** |
+| year 3 | (0, 3, 107) | (0, 9.5, 79) | **(3, 66.5, 223)** |
+
+Step 1 changed no law. It dealt everybody new gifts, so the difference between the first two columns is luck: that's how far such totals move by themselves.
+A difference smaller than that says nothing.
+
+**What got better.** For each year somebody lived there, the chance of dying of hunger or crowding fell by more than half. In the third winter the middle
+village had food for 66 days, where it used to have ten or fewer. They live by their own work now, and no longer on strangers coming in.
+
+**What got worse.**
+- The villages don't grow. 28 were born in three years instead of about 50, and after three years there are as few people as before.
+- Half of them are down to three people or fewer, and five are down to one, who will never have a child alone and lets nobody in.
+- More villages lose most of their people in the first year. A place that starts with a hard frost in March now gets nothing off its bushes, and eats its seed.
+- More stealing.
