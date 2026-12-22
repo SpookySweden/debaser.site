@@ -1606,7 +1606,8 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     out.push({ id: 'galaxy-years', label: 'YEARS', value: years, most: Math.max(1, years), quiet: true });
     // The cycle it is of (-1: a saved scene's that this one has not got), and how many years the universe has gone on without it.
     out.push({ id: 'galaxy-cycle', label: 'ITS CYCLE', value: life?.n ?? -1, most: Math.max(1, n), quiet: true });
-    if (life?.n === n) out.push({ id: 'galaxy-behind', label: 'BEHIND', value: Math.max(0, yearsAt(f) - yearsAt(life.f)), most: YEARS_PER_CYCLE, quiet: true });
+    // (Not while SANDBOX speeds time up: then it goes on with the universe, a second at a time.)
+    if (life?.n === n && !(speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 1)) out.push({ id: 'galaxy-behind', label: 'BEHIND', value: Math.max(0, yearsAt(f) - yearsAt(life.f)), most: YEARS_PER_CYCLE, quiet: true });
   }
   // Push 4: LIVE, how many bodies the live gravity is moving (what POWERS added, and their debris).
   const galaxy = state.galaxy;

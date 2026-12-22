@@ -105,7 +105,7 @@ const corner = (state) => {
   const moment = C.cycleAt(clock, MINUTES);
   const universe = B.cosmosRate(state.cosmos.root.sandbox.clock, clock, MINUTES);
   const lines = R.galaxyLines(meters, moment);
-  return { moment, lines, where: R.whereLine(meters, moment.f), pace: R.paceLine(moment.f, true, lines.rate, universe), meters };
+  return { bars: R.readoutAt(clock, MINUTES, meters).status, moment, lines, where: R.whereLine(meters, moment.f), pace: R.paceLine(moment.f, true, lines.rate, universe), meters };
 };
 const rephased = (state) => {
   for (let k = 0; k < D.PHASE_EVERY; k += 1) D.omegaEngine.step(state, values, env);
@@ -153,10 +153,12 @@ for (const [from, kind] of [[0.22, 'giant'], [0.27, 'spiral'], [0.36, 'spiral'],
       const now = corner(state);
       young(now.lines.galaxy, f, `a ${kind} gone into at ${from}, cycle ${n}, ${f}`);
       if (/YEARS IN/.test(now.lines.galaxy)) years += 1;
+      if (n === N0 && /YEARS IN/.test(now.lines.galaxy)) assert.equal(now.lines.galaxy.endsWith(', AS YOU FOUND IT'), K.yearsAt(f) - K.yearsAt(from) >= R.FOUND_YEARS - 1e6, `the universe gone on without it is said (${now.lines.galaxy}, from ${from}, at ${f})`);
       if (n !== N0) {
         assert.match(now.lines.galaxy, new RegExp(`^THIS GALAXY · FROM CYCLE ${N0} · [A-Z ]+$`), `kept from the last cycle, it says which, and no years (${now.lines.galaxy})`);
         assert.ok(!now.meters.some((r) => r.id === 'here-place' || r.id === 'near-galaxy-ly'), "and nothing of where it stood on a web that is gone");
       }
+      assert.match(now.bars, n === N0 ? /E [■·]{5} P [■·]{5} F [■·]{5}$/ : /E — P — F —$/, `the last universe's entropy is not given as this one's (cycle ${n}, ${now.bars})`);
       // 5. Two paces, named.
       if (!K.measuresAt(f).rate) assert.equal(now.pace, '1 S = —');
       else assert.match(now.pace, f >= C.STILL_FROM ? /^ITS WORLDS 1 S = 1 DAY · THE UNIVERSE TIME STOPPED · NO YEARS LEFT TO COUNT$/ : /^ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = [\d.]+ [A-Z ]+$/, `both paces, each named (${now.pace})`);
@@ -180,6 +182,14 @@ assert.ok(years > 20, `and years were said on the way (${years})`);
     const own = meters.find((r) => r.id === 'galaxy-years').value;
     assert.ok(own <= K.yearsAt(f) + 1, `its years (${own}) are no more than the universe's (${K.yearsAt(f)}) at ${f}`);
     said += own > 0 ? 1 : 0;
+  }
+  // Sped up, it goes on with the universe a second at a time: never AS YOU FOUND IT, coming and going with each (seen in the browser).
+  state.cosmos.root.sandbox.clock = { ...B.SHARED, own: true, anchorReal: real, anchorSim: C.CYCLE_EPOCH + (N0 + 0.4) * LENGTH, speed: 60, paused: false };
+  rephased(state);
+  for (let ms = 0; ms <= 3000; ms += 100) {
+    clock = real + ms;
+    const words = R.galaxyLines(D.omegaEngine.meters(state, values, env), { n: N0, f: 0.4 + (ms * 60) / LENGTH }).galaxy;
+    assert.ok(/YEARS IN$/.test(words), `sped up: ${words}`);
   }
   assert.ok(said >= 6, `its years were read (${said})`);
 }

@@ -75,10 +75,13 @@ export function readoutAt(
   // From whole milliseconds, not `f` (19:48 times a fraction came out 19:47.999 and read 19:47).
   const clock = `TIME ${time ? clockOf(nowMs - CYCLE_EPOCH - n * length) : NO_MEASURE}`;
   const age = `AGE ${ageAt(f)}`;
+  // Stayed inside a galaxy over the turn, the sky's three numbers are the last universe's still (`dive.ts` `rephase`): not given as this one's.
+  const of = meters?.find((m) => m.id === 'cycle')?.value;
+  const other = of !== undefined && of !== n;
   const strips = STRIPS.map(({ id, label, short }) => {
     const meter = meters?.find((m) => m.id === id);
     const value = meter === undefined ? null : meter.value;
-    return { id, label, short, bar: strip(value), value };
+    return { id, label, short, bar: other ? NO_MEASURE : strip(value), value };
   });
   return {
     title: `CYCLICAL OMEGA · CYCLE ${n} · ${actAt(f).name}`,
