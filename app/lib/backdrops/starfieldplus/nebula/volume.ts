@@ -117,7 +117,7 @@ export function many(x: number, y: number, z: number, layers: number, less = 0.5
 export const VOLUME_SIDE = 96;
 
 /** The light is kept at this share of those samples a side. */
-const LIGHT_SIDE = 2 / 3;
+const LIGHT_SIDE = 1 / 2;
 /** Samples a side of the little cubes that say where there is nothing. */
 export const CUBE = 4;
 /** The least gas a look sees. */
@@ -183,8 +183,9 @@ const stores = [new Float32Array(0), new Float32Array(0)];
  * sample of a block of `side` samples a side.
  */
 function* outFrom(from: Lamp, field: Float32Array, n: number, side: number, floor: number, spread: boolean, each: (at: number, sum: number, r2: number) => void): Generator<void, void, void> {
-  const wide = Math.max(24, Math.round(n * 0.75)) + 1;
-  const step = 2.4 / n;
+  // (Light on dust is told more roughly than where the front has got to: its edges are soft, and it is worked out again at every age.)
+  const wide = Math.max(24, Math.round(n * (spread ? 0.75 : 0.5))) + 1;
+  const step = (spread ? 2.4 : 3.2) / n;
   // (Past the ball the gas is in there is only the floor: added straight on.)
   const far = Math.hypot(from.x, from.y, from.z) + 1;
   const deep = Math.ceil(far / step) + 1;

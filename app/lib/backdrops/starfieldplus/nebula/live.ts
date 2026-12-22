@@ -223,8 +223,8 @@ function goOn(v: View, now: Now, dt: number, up: boolean): void {
   v.risen = Math.max(0, Math.min(1, v.risen + ((up ? 1 : -1) * dt) / RISE));
 }
 
-/** Whether a view shows a cloud wholly: it is in its picture, and nothing older is still going out. */
-const holds = (v: View, name: string): boolean => v.shown !== null && v.swapped >= 1 && v.risen >= 1 && v.shown.a.names.includes(name);
+/** Whether a view shows a cloud wholly: it is in its picture, and in the older one still going out. */
+const holds = (v: View, name: string): boolean => v.shown !== null && v.risen >= 1 && v.shown.a.names.includes(name) && (v.old === null || v.old.a.names.includes(name));
 
 /**
  * Draws the sky's clouds over what lies behind them, the farthest first. False: there are none to draw here (switched off, no source, no
