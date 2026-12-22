@@ -10,7 +10,7 @@
  */
 
 import { noteSettingChanged, subscribeToAccountSettings } from '../settings/settings-bus';
-import { accountIsNew, parseMode, siteMode, startAfterSignIn, VISITOR_SINCE, type SiteMode } from './visitor-mode';
+import { accountIsNew, OFFER_STANDS_MS, parseMode, siteMode, startAfterSignIn, VISITOR_SINCE, withVisitDay, type SiteMode } from './visitor-mode';
 
 /** A mode somebody pressed; follows the account. */
 export const MODE_KEY = 'debaser.site.mode.v1';
@@ -21,6 +21,12 @@ export const MODE_ACCOUNT_KEY = 'debaser.site.mode-account.v1';
 /** A script's browser (drives, checks, screenshots) sees the full desktop unless it sets this, as the tour leaves it alone. */
 export const MODE_DRIVE_KEY = 'debaser.mode.drive';
 export const MODE_MARK = 'data-site-mode';
+/** The days this browser has been here in VISITOR with nobody choosing, a day once, for the offer. */
+export const MODE_DAYS_KEY = 'debaser.site.visit-days.v1';
+/** Set once a newcomer has posted from this browser. */
+export const MODE_POSTED_KEY = 'debaser.site.mode-posted.v1';
+/** Set the moment the offer is shown; follows the account. */
+export const MODE_OFFER_KEY = 'debaser.site.mode-offer.v1';
 
 /** A press in a browser that refuses to store it: it holds for this page. */
 let pressed: SiteMode | null = null;
@@ -45,6 +51,15 @@ export function currentMode(): SiteMode {
 }
 
 export const serverMode = (): SiteMode => 'operator';
+
+/** Whether this browser arrived as a newcomer: one that did is offered the way back while nobody is signed in. */
+export function startedNewcomer(): boolean {
+  try {
+    return window.localStorage.getItem(MODE_START_KEY) === 'visitor';
+  } catch {
+    return false;
+  }
+}
 
 /** A press here, in another tab, or the account's choice arriving after a sign-in: every tab shows the last one pressed. */
 export function subscribeToMode(listener: () => void): () => void {
@@ -87,6 +102,90 @@ export function noteAccount(account: { createdAt: string } | null, loaded: boole
   } catch {
     // No storage: OPERATOR, whoever it is.
   }
+  tell();
+}
+
+/* The one-time offer of the full desktop (SPEC-visitor-operator.md, push 3) ------------------------------------------ */
+
+function daysFrom(raw: string | null): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((day): day is string => typeof day === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A newcomer who has not chosen is here today (`VisitorModeKeeper`, with the reader's own date). */
+export function noteVisit(today: string): void {
+  try {
+    const storage = window.localStorage;
+    if (currentMode() !== 'visitor' || parseMode(storage.getItem(MODE_KEY)) !== null) return;
+    storage.setItem(MODE_DAYS_KEY, JSON.stringify(withVisitDay(daysFrom(storage.getItem(MODE_DAYS_KEY)), today)));
+  } catch {
+    return;
+  }
+  tell();
+}
+
+/** A post was filed (`ForumProvider`, for the mock board and the live one alike). Passes its value on. */
+export function notePosted<T>(value: T): T {
+  try {
+    if (currentMode() === 'visitor') {
+      window.localStorage.setItem(MODE_POSTED_KEY, '1');
+      tell();
+    }
+  } catch {
+    // No storage: no offer.
+  }
+  return value;
+}
+
+/** Whether the offer is on screen: it stands for its 20 seconds whatever page the reader walks to. */
+let standing = false;
+let standingTimer: ReturnType<typeof setTimeout> | null = null;
+
+export type OfferView = { standing: boolean; ended: boolean; posted: boolean; visitDays: number; chosen: SiteMode | null };
+
+/** What the offer's rule asks of this browser, as one text so React can tell when it changes. */
+export function offerSnapshot(): string {
+  try {
+    const storage = window.localStorage;
+    const view: OfferView = {
+      standing,
+      ended: storage.getItem(MODE_OFFER_KEY) !== null,
+      posted: storage.getItem(MODE_POSTED_KEY) !== null,
+      visitDays: daysFrom(storage.getItem(MODE_DAYS_KEY)).length,
+      chosen: parseMode(storage.getItem(MODE_KEY)),
+    };
+    return JSON.stringify(view);
+  } catch {
+    return '';
+  }
+}
+
+export const serverOfferSnapshot = (): string => '';
+
+export function endOffer(): void {
+  standing = false;
+  if (standingTimer !== null) clearTimeout(standingTimer);
+  standingTimer = null;
+  tell();
+}
+
+/** Put it up. It is marked had at once, so a reload, another tab or another computer never asks again. */
+export function showOffer(): void {
+  if (standing) return;
+  try {
+    // Another tab of this browser may have put it up first.
+    if (window.localStorage.getItem(MODE_OFFER_KEY) !== null) return;
+    window.localStorage.setItem(MODE_OFFER_KEY, 'had');
+  } catch {
+    return;
+  }
+  standing = true;
+  noteSettingChanged('modeOffer');
+  standingTimer = setTimeout(endOffer, OFFER_STANDS_MS);
   tell();
 }
 

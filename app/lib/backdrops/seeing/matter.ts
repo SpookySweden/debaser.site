@@ -47,5 +47,8 @@ export const strips = (kelvin: number): number => {
 /** How warm dust in this much starlight is (kelvin): 18 in a galaxy's disc, about 60 beside a hot sun's cloud edge, 120 up close. It rises very slowly: the light must be about 60 times as strong for dust twice as warm. */
 export const dustKelvin = (lit: number): number => (lit <= 0 ? 6 : 18 * lit ** (1 / 6));
 
+/** e to the minus x, from a table (a cloud asks it for each of thousands of samples a picture): within half a percent, and nothing past 16. */
+const FADES = Float32Array.from({ length: 16 * 256 + 1 }, (_, n) => (n === 16 * 256 ? 0 : Math.exp(-n / 256)));
+export const fades = (x: number): number => (x <= 0 ? 1 : x >= 16 ? 0 : FADES[(x * 256 + 0.5) | 0]);
 /** How much of green light comes through so much dust; and of any light that loses `share` of what green does. */
-export const through = (dust: number, share = 1): number => Math.exp(-0.921 * dust * share);
+export const through = (dust: number, share = 1): number => fades(0.921 * dust * share);

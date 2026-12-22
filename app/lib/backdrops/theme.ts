@@ -100,6 +100,8 @@ export const dyeVariable = (name: Dye): string => `--dye-${name.replace(/[A-Z]/g
 export function themeSet(theme: string, id: string): Values {
   const tune = tuneOf(theme);
   if (id === 'aquarium') return { tint: tune.seaTint, tintHue: 0, light: tune.seaLight, murk: tune.seaMurk };
+  // OMEGA (Luke, 2026-12-22, of the layers it is seen through: "red is hydrogen on every theme"): its colours are its own on every theme.
+  if (id === 'cyclical') return {};
   // The theme's inks are laid over the `dyes` set's names (see `themePalette`), so the set is chosen for them.
   return tune.inks === null ? {} : { colours: 'dyes' };
 }

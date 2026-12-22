@@ -1,0 +1,28 @@
+{
+  "foundersYears": {"parents":[40,60],"children":[18,30]},
+  "spawnEveryMs": 43200000,
+  "spawnIfFood": 0.25,
+  "generationMs": 18000000,
+  "radius": 64,
+  "split": [0,1,2],
+  "splitChance": 0.15,
+  "dieFrom": 4,
+  "breedAbove": 0.85,
+  "maxPopulation": 70,
+  "childOffset": 10,
+  "settle": {"candidates":6,"radius":40,"together":2,"home":2},
+  "love": {"radius":48,"chance":0.5,"minYears":18,"pregnancyMs":5184000000,"monstersTogether":false,"monsterChildren":true},
+  "young": {"years":13,"checkMs":3600000,"feedBelow":0.7,"parentAbove":0.5,"radius":64},
+  "age": {"startYears":[18,71],"playerYears":[18,25],"oldAgeYears":72,"childSpeed":[[0,4],[11,2.64],[18,1]]},
+  "eatMeChance": 0,
+  "census": {"sampleMs":3600000,"keep":336},
+  "text": {
+    "spawned": "{name} wandered in",
+    "born": "{name} split in two: {child} is born",
+    "loveChild": "{a} and {b} had a child: {child}",
+    "expecting": "{a} and {b} are expecting a child",
+    "died": "{name} died: too crowded",
+    "starved": "{name} starved",
+    "oldAge": "{name} died of old age, aged {years}"
+  }
+}
