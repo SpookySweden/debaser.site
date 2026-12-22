@@ -88,6 +88,10 @@ const near = (state) => { SIM.goTo(state.galaxy, state.galaxy.visit?.system ?? 0
 const gulf = (state) => { const z = state.galaxy.visit; z.zoom = z.shown = 8; step(state, 5); };
 
 const lone = find((i) => places.kind[i] === 1 && cycle.ignite[i] < 0.35 && cycle.swallow[i] > 0.6);
+const GAL = at('cyclical/galaxies');
+const seedOf = (i) => GAL.galaxySeed(0, N, cycle.matter, i);
+now = moment(N, 0.2);
+const cosmosOf = S.cyclicalEngine.init(env, values);
 /* 1. No star of its own. */
 const unlit = into(lone, 0.15);
 ok(unlit.phase.place.stage === 'unlit', 'an unlit galaxy');
@@ -101,6 +105,15 @@ for (const [where, go] of stops) {
   ok(jets === 0, `${where}: nor a jet's (${jets})`);
 }
 ok(FAR.farNow.along > 0.99, 'the last of them was close by');
+// (Its heart grows before its first suns do: one whose hole will have jets, with that hole there already.)
+{
+  const jetted = find((i) => places.kind[i] !== 0 && cycle.ignite[i] > 0.29 && cycle.ignite[i] < 0.6 && cycle.swallow[i] > 0.6 && JETS.hasJets(S.heartSeedOf(cosmosOf, i) === null ? 0 : GAL.enterGalaxy((GAL.rememberGalaxy(seedOf(i), GAL.specOfDot(cycle, cycle.matter, i, seedOf(i))), seedOf(i))).holes.find((q) => q.giant)?.r ?? 0));
+  const state = into(jetted, 0.285);
+  ok(state.phase.place.stage === 'unlit' && D.galaxyValues(state, values).heart > 0.1, `an unlit one with its hole (${D.galaxyValues(state, values).heart})`);
+  jets = 0;
+  settled(state, values);
+  ok(jets === 0, `has no jets (${jets} cells)`);
+}
 /* 2 and 3. The moments. */
 const camOf = (state) => state.galaxy.camera;
 const ahead = (state, want) => {
@@ -127,20 +140,42 @@ const flare = (state, n) => {
   return cells;
 };
 const any = (state) => Math.max(ahead(state, true), ahead(state, false));
-ok(flare(unlit, any(unlit)) === 0, 'no flare in an unlit galaxy');
+/** Cells a shooting star straight ahead puts down. */
+const streak = (state) => {
+  const m = state.galaxy.moments, c = camOf(state);
+  Object.assign(m, { meteors: [], comets: [], flares: [] });
+  const without = settled(state, FULL);
+  const [x, y, z] = [c.fx + 0.25 * c.ux, c.fy + 0.25 * c.uy, c.fz + 0.25 * c.uz].map((n) => n / Math.hypot(1, 0.25));
+  m.meteors.push({ x, y, z, tx: c.rx, ty: c.ry, tz: c.rz, age: 0.3, life: 0.6, speed: 0.5, tail: 0.3, bright: 1, tone: 0.5 });
+  const cells = differ(without, settled(state, FULL));
+  m.meteors = [];
+  return cells;
+};
+ok(flare(unlit, any(unlit)) === 0 && streak(unlit) === 0, 'no flare and no shooting star in an unlit galaxy');
 const lit = into(lone, cycle.ignite[lone] + 0.03);
 near(lit);
-settled(lit, values);
-const [on, out] = [ahead(lit, true), ahead(lit, false)];
-ok(on >= 0 && out >= 0, 'a far star that is lit and one that is out, both on the screen');
-const [flares, dark] = [flare(lit, on), flare(lit, out)];
+settled(lit, FULL);
+const on = ahead(lit, true);
+// (A second one ranked past the last that is lit, as those that are out are.)
+const rank = lit.galaxy.sky.rank[on];
+lit.galaxy.sky.rank[on] = 2;
+lit.galaxy.sky.share = -1;
+settled(lit, FULL);
+const out = ahead(lit, false);
+ok(on >= 0 && out >= 0, `a far star that is lit and one that is out, both on the screen (${on}, ${out})`);
+const dark = flare(lit, out);
+lit.galaxy.sky.rank[on] = rank;
+lit.galaxy.sky.share = -1;
+settled(lit, FULL);
+const flares = flare(lit, on);
+ok(streak(lit) > 4, 'in a lit one a shooting star is drawn');
 ok(flares > 4, `in a lit one a lit star flares (${flares} cells)`);
 ok(dark === 0, `and one that is out does not (${dark})`);
 // (Taken: one put back from an old save, the only way to be in one.)
 lit.phase.place.stage = 'swallowed';
 lit.phase.own = null;
 settled(lit, FULL);
-ok(flare(lit, any(lit)) === 0, 'no flare in a taken one');
+ok(flare(lit, any(lit)) === 0 && streak(lit) === 0, 'none in a taken one');
 /* 4. Held on the web. */
 {
   const other = find((i) => places.kind[i] === 1 && cycle.ignite[i] < 0.31 && i !== lone && Math.abs(cycle.ignite[i] - cycle.ignite[lone]) > 0.01);

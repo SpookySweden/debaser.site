@@ -260,8 +260,8 @@ export function drawBehind(f: OpenFrame) {
   // NIGHT SKY: how far off everything far is drawn (1 out in the galaxy: as it always was).
   farNow.along = farAlong(state, gcam, still || wave > 0.5); // (seen from outside, or just come to: at once, whatever it was when last left)
   const { along } = farNow;
-  // (Before its first suns a galaxy has no stars to show close to: its sky is black, with a little gas.)
-  const unlit = starless ? 1 - along : 1;
+  // (Before its first suns a galaxy has no stars to show anywhere in it: its sky is black, with a little gas.)
+  const unlit = starless ? 0 : 1;
   // (A faint dot goes toward the empty sky's own colour there, never darker than it: on a dark violet page black specks showed.)
   const black = along > 0 ? mix(f.black, farGround, along) : f.black;
   // GRAND (`./grand.ts`): OMEGA's giant hole bends the whole sky, each thing as it is drawn.
@@ -471,17 +471,18 @@ export function drawBehind(f: OpenFrame) {
 
   if (portrait?.clouds === undefined || rush) drawNebulae(state, values, pixels, palette, rush);
 
-  // MOMENTS (`./moments.ts`): over the clouds, under the systems. MOMENTS 0 has none.
-  if (num(values, 'moments') > 0) {
-    const sky = chosen === 'sky';
+  // MOMENTS (`./moments.ts`): over the clouds, under the systems. MOMENTS 0 has none, nor has a galaxy with no suns.
+  if (num(values, 'moments') > 0 && !starless) {
+    const bySky = chosen === 'sky';
     const blue = dye(palette, 'light-blue');
     drawMoments(state.moments, camera, w, h, pixels, state.stars, {
-      streak: (tone) => (sky ? mix(white, blue, 0.15) : fromSet(tone)),
-      comet: (tone) => (sky ? mix(blue, white, 0.35) : fromSet(tone)),
+      streak: (tone) => (bySky ? mix(white, blue, 0.15) : fromSet(tone)),
+      comet: (tone) => (bySky ? mix(blue, white, 0.35) : fromSet(tone)),
       star: (n) => {
         const tone = state.starTone[n];
-        return sky ? dye(palette, STAR_HEAT[STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)]]) : fromSet(tone);
+        return bySky ? dye(palette, STAR_HEAT[STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)]]) : fromSet(tone);
       },
+      lit: (n) => !skyOn || lightOf(sky, n) > 0,
       white,
     });
   }

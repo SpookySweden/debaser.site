@@ -271,6 +271,8 @@ export type MomentColours = {
   comet: (tone: number) => number;
   /** A far star's colour, by its number. */
   star: (n: number) => number;
+  /** Whether that far star is lit where you stand: one that is out has no flare. */
+  lit: (n: number) => boolean;
   white: number;
 };
 
@@ -280,6 +282,7 @@ export function drawMoments(m: Moments, camera: Camera, w: number, h: number, pi
   if (m.comets.length > 0) drawComets(m, camera, w, h, pixels, colours);
   for (const flare of m.flares) {
     const s = flare.star;
+    if (!colours.lit(s)) continue;
     if (!onScreen(camera, w, h, stars[s * 3], stars[s * 3 + 1], stars[s * 3 + 2])) continue;
     // Up in under half a second, then fading slowly.
     const e = flare.bright * Math.min(1, flare.age / 0.4) * Math.exp(-Math.max(0, flare.age - 0.4) / (flare.life * 0.3));

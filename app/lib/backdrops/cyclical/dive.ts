@@ -410,6 +410,8 @@ function layFor(place: Place, seed: number, values: Values): { laid: Values; age
   const out = phaseLayer({ stage: place.stage, age: place.age, home: seed === HOME_SEED, pointB: false, heart: HEART_OF.get(place) }, values, { homeFollows: true });
   // LIVING SKY part 2: how much of its gas the galaxy has left by now (HOME too: Luke, 2026-12-22, "the inside of galaxies need to age and experience"), for its clouds.
   Object.assign(out.values, gasValues(place.stage, place.age));
+  // (No shooting stars or flares once a hole has it.)
+  if (place.stage === 'swallowed') out.values.moments = 0;
   return { laid: out.values as Values, age: out.age };
 }
 
