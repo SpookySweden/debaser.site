@@ -13,5 +13,8 @@ text = `${text.slice(0, at)}  { const c = s.state.cycle; let jumps = 0, lights =
       last = next; }
     console.log(\`JUMPS \${jumps} in a minute; \${lights} dwarfs light in it; the furthest \${worst.toFixed(1)}\`); process.exit(0); }
 ${text.slice(at)}`;
-const Module = require('node:module');
-const m = new Module(file); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file)); m._compile(text, file);
+const to = path.join(__dirname, '..', 'check-dwarfs-jump.tmp.cjs');
+fs.writeFileSync(to, text);
+const ran = require('node:child_process').spawnSync(process.execPath, [to], { encoding: 'utf8' });
+fs.rmSync(to);
+console.log((ran.stdout + ran.stderr).split('\n').filter((l) => /JUMP|Error/.test(l)).join('\n'));
