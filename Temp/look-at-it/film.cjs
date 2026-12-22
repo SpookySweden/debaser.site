@@ -315,9 +315,23 @@ const JOURNEYS = {
         await stop('[ NOW ]', { strip: await strip() });
       } else {
         // The card: MASS, SIZE and TYPE changed on what is in the middle.
-        await sky.page.mouse.click(WIDE / 2, TALL / 2);
+        // (The strip moves the middle of the view up a little: clicked on the way there until the card opens.)
+        for (let y = TALL / 2; y > TALL / 2 - 90 && (await sky.words()).card === null; y -= sky.cell * 2) {
+          await sky.page.mouse.click(WIDE / 2, y);
+          await sleep(350);
+        }
         await sleep(1500);
         await stop('THE CARD', { strip: await strip() });
+        // The card's own [ + ] by MASS, pressed once, then nine times more: the least a hand can do.
+        const plus = sky.page.locator('[data-omega-inspect] button', { hasText: '+' }).first();
+        if ((await plus.count()) > 0) {
+          await plus.click();
+          await sleep(3000);
+          await stop('MASS [ + ] ONCE');
+          for (let n = 0; n < 9; n += 1) await plus.click();
+          await sleep(3000);
+          await stop('MASS [ + ] TEN TIMES');
+        }
         const id = `s${sky.world.system}${sky.world.planet < 0 ? '' : `p${sky.world.planet}`}`;
         for (const [row, value] of sky.world.planet < 0 ? [['mass', 8], ['type', 'hole']] : [['mass', 60], ['radius', 6], ['type', 'gas'], ['type', 'hole']]) {
           await sky.act(`edit|${id}|${row}|${JSON.stringify(value)}`);

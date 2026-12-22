@@ -33,8 +33,9 @@ async function flicker(sky, ms = 4000, box = null) {
         m.n += 1;
         m.changed += changed / cells;
         m.flips += flips / cells;
-        if (changed / cells > m.worst) [m.worst, m.pair] = [changed / cells, [m.b, pixels.slice(), w, h]];
+        if (changed / cells > m.worst) [m.worst, m.pair, m.after] = [changed / cells, [m.b, pixels.slice(), w, h], performance.now() - m.at];
       }
+      m.at = performance.now();
       m.a = m.b;
       m.b = pixels.slice();
     };
@@ -46,7 +47,7 @@ async function flicker(sky, ms = 4000, box = null) {
     const [x0, y0, x1, y1] = m.box ?? [0, 0, globalThis.__look.w, globalThis.__look.h];
     const boil = m.each === null ? 0 : m.each.reduce((sum, n) => sum + (n >= m.n / 3 ? 1 : 0), 0) / ((x1 - x0) * (y1 - y0));
     const pc = (v) => +(100 * v).toFixed(3);
-    return { pictures: m.n, changedPercent: pc(m.changed / m.n), worstPercent: pc(m.worst), flipsPercent: pc(m.flips / m.n), boilPercent: pc(boil) };
+    return { pictures: m.n, changedPercent: pc(m.changed / m.n), worstPercent: pc(m.worst), worstAfterMs: Math.round(m.after ?? 0), flipsPercent: pc(m.flips / m.n), boilPercent: pc(boil) };
   });
 }
 

@@ -111,14 +111,24 @@ async function open(options = {}) {
             if (event.data?.type === 'drawn') window.__drawn = (window.__drawn ?? 0) + 1;
             if (event.data?.type === 'failed') console.error(`THE SKY FAILED: ${event.data.message}`);
           });
+          // Nothing is told to the thread before its clock has been moved (else it opens on the real cycle, and jumps).
+          const kept = [];
           this.postMessage = (message, ...rest) => {
             if (message?.type === 'init') window.__sky = this;
+            if (window.__clockSet !== true) return void kept.push([message, ...rest]);
             return Real.prototype.postMessage.call(this, message, ...rest);
           };
+          const go = setInterval(() => {
+            if (window.__clockSet !== true) return;
+            clearInterval(go);
+            for (const each of kept.splice(0)) Real.prototype.postMessage.call(this, ...each);
+          }, 10);
+          setTimeout(() => (window.__clockSet = true), 15_000);
         }
       };
     },
-    { knobs: { minutes, detail, cell, colours, ...values }, theme },
+    // (`_d`: a copy written today: an older one in MIX is read as TRUE, `store.ts`.)
+    { knobs: { _d: 4, minutes, detail, cell, colours, ...values }, theme },
   );
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   let patched = 0;
@@ -134,7 +144,7 @@ async function open(options = {}) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (message) => message.type() === 'error' && /SKY FAILED/.test(message.text()) && errors.push(message.text()));
-  page.on('worker', (worker) => worker.evaluate(shift, by).catch(() => {}));
+  page.on('worker', (worker) => worker.evaluate(shift, by).catch(() => {}).then(() => page.evaluate(() => void (window.__clockSet = true)).catch(() => {})));
   await page.goto(`${server.base}/forum`, { waitUntil: 'load', timeout: 180_000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60_000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60_000 }).catch(() => {});
