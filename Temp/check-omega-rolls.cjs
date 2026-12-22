@@ -311,7 +311,7 @@ const others = (at, kinds, most) => {
   const { cosmos } = state;
   const { matter } = cosmos.cycle;
   const found = [];
-  for (let i = 0; i < matter.n && found.length < most; i += 13) {
+  for (let i = 0; i < matter.n && found.length < most; i += 5) {
     if (cosmos.rails.matterIn[i] === 1) continue;
     const p = S.dotAt(cosmos, i, env);
     if (p.x < 60 || p.x > 420 || p.y < 40 || p.y > 215) continue;
