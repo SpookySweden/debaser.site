@@ -4,6 +4,7 @@ Nothing is on `main`. Luke decides from the pictures.
 
 ## The pictures (in this folder)
 - `salt.jpg`: SALT world s203p0 beside the desert world it would have been, five views each. New.
+- `salt-way-down.jpg`: the same world, one place, twelve heights from 1.9 to 1.006 radii, no clouds. New.
 - `orbits.jpg`: all twenty from orbit, their clouds taken off so the ground shows. New.
 - `drowned.jpg`: DROWNED world s199p0 beside its ocean world. Not redrawn: its DROWNED column drawn again now is the same picture.
 
@@ -11,7 +12,7 @@ SALT's were drawn AFTER the missing white and the soft snow (`claude/missing-whi
 `claude/terrain-readable`. They must be drawn again once that lands. (`missing-white` has one commit more, FOLLOW to an EYE world; it was not needed here.)
 
 ## What changed on SALT
-- **From orbit:** six wide pale pans at most in place of patches, each with sand round it, a line where its old sea stood, then bare rock.
+- **From orbit:** wide pale pans (six at most, over 37 to 53 % of a world) in place of patches, each with sand round it, a line where its old sea stood, then bare rock.
 - **The steps:** the height now follows how far a place lies from the nearest pan, so the old shores run side by side round it. From
   far off there are two great ones; coming down, lesser ones appear between them, then finer ones.
 - **Three colours:** the pan, one sand, one rock. A SALT world no longer turns its land to its own pink, green or yellow, only leans a little to it.
@@ -46,3 +47,22 @@ never turned to another colour), `palette.ts` (the salt's limit, its sand and ro
 ## Views to time (coordinator, on the real graphics card)
 s199p0 (DROWNED) beside a young ocean world, and s203p0 (SALT) beside a young desert world: from orbit, at 1.12, 1.02 and 1.006 radii.
 
+## Checked
+- `Temp/check-terrain-drowned-salt.cjs`: every claim holds; each of its 23 planted faults seen red. New claims: STEPS, THREE (colours), GENTLE (the salt's light, and that it is
+  held by colour), and the size of DROWNED's largest island.
+- `checks:changed` on this machine: 140 of 146 passed, one not judged (`check-build-trace`, no fresh build then). The five red are red without this change too:
+  `check-floating-player` and `check-starfieldplus-descent` (red on plain `main` here), and three speed limits this machine is too slow for on both
+  (`check-cyclical-dive`, `check-starfieldplus`, `check-starfieldplus-grand`). `check-terrain-rivers`, `-subrivers` and `-bake2` ran beside them: passed.
+- Typecheck, lint, tokens, build: passed.
+- STARFIELDPLUS: 1576 pictures in 27 scenes, cell for cell as before this pass (against 8dcffc3d).
+- Two fresh-eyes reviews. No must-fix left in the code or the check. Left standing: the steps from the ground, and dusk (above).
+
+## Not proved
+- **The look in a real browser.** The flight (`Temp/old-fly.cjs`) went from orbit to 1.0076 radii and up again with no page error for both kinds, but its pictures here show only
+  sky and no world: the sky's thread never reached the code that draws one. The first session's commit does the same on this machine, so it is not this change, but
+  the first report's "no jump seen" rests on the same flight and should be looked at again. The same two flights passed on GitHub's Windows computers (run 51148383435);
+  their pictures could not be fetched from here. `salt-way-down.jpg` is drawn by the site's own renderer, outside a browser.
+- Speed; the live site; how it looks with `terrain-readable`.
+
+## Left behind
+The throwaway branch `fleet/worlds-salt-mxz3ekck`: deleting it was refused from here. Safe to delete.
