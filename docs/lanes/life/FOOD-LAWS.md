@@ -94,6 +94,7 @@ always did (5). The rest of the table decides by whom they'd sooner keep; if the
 the children they are raising. Whoever has kept the store longest says whether they get their share, by the same sums as letting
 somebody in. If not, they take it anyway when their need is bigger than their guilt (the theft rules that were there). The strips stay with the store.
 Nobody asks to come back to somebody they can't stand, and a housemate's hatred weighs against anybody who asks.
+Whoever was put out may still fetch food there for a child of theirs who belongs there by the other parent.
 
 ## Looking at the bread (LIFE FOUR)
 - **What each knows.** The store they live by. Anybody else's as it was when they last stood beside it, or as a friend told them. It can be out of date.

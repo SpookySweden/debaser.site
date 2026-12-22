@@ -14,7 +14,7 @@ They came on 1 March with food for 12 days, and nearly all of it was seed. The g
 On 11 March Orin said that their store wouldn't last, and that they should wait to eat until they were hungrier. It held enough for seven days. Orin
 reckoned on 58 more before the bushes fed them again.
 
-Nobody wanted to touch the seed. So they stole each other's instead. There were **106 thefts in March**, among seven people. Petra took from others 29
+They were slow to open their own seed. Oswin did it for little Liesl on the 14th, and Orin a week later. They were much quicker to steal each other's. There were **106 thefts in March**, among seven people. Petra took from others 29
 times and felt no guilt at all. Fenn, who turned eleven that month, took 25 times. Oswin, who lives to share, stole four times and felt worse about it than
 almost anybody. It went round in a circle: Orin and Nessa robbed Sable, and Sable robbed Oswin.
 
@@ -30,7 +30,7 @@ to all three. There wasn't enough.
 With no field to work, they dried fruit. Orin and Nessa did best: 303 measures by the end of July. Petra asked them to share it, over and over, and was told
 sixteen times that it wouldn't last. In June Petra came to hate Orin for it. On 28 July Petra asked again and Orin said yes, out of fondness.
 
-It lasted six weeks. Nessa couldn't stand Petra, and never had a bigger reason than that they didn't get on. On 9 September Petra was put out, and Liesl, who was
+It lasted six weeks. Nessa had hated Petra since March, for stealing from them. By September all Nessa gave as a reason was that they didn't get on. On 9 September Petra was put out, and Liesl, who was
 four, went too. They were given their share: 146 measures.
 
 ## The winter
@@ -38,7 +38,7 @@ On 7 October all three households put themselves on short rations on the same mo
 to come, Petra on 140. They held to it for the most part. Three times somebody was hungry enough to eat well before the point they had agreed on. Twice
 nobody saw. The third time Fenn did: it was Petra, Fenn's own parent.
 
-By Christmas nothing grew on any bush. Oswin's and Sable's store was empty by the 26th. Orin and Nessa still had some, and Oswin, Sable and Petra each came to ask,
+By Christmas nothing grew on any bush. By the 26th Oswin and Sable had nothing in their store but seed. Orin and Nessa still had some, and Oswin, Sable and Petra each came to ask,
 twice or more. Orin and Nessa said no every time. On 28 December Petra took from the last of the seed for Liesl, and three days later so did Oswin.
 
 On the evening of 9 January, with every store empty, they banded together. Nessa and Orin agreed to share whatever they found, and so did Petra, Oswin and Sable.
@@ -54,12 +54,12 @@ Sable was left, at 25. The next day Sable took berries to where Fenn had lived, 
 settled in March: they ate the seed, or stole it and ate it, and so there was no harvest to live on in January.
 
 ## Afterwards
-Sable lived on alone. With one mouth the bushes were plenty, and there was food put by for three to five months. In the next two years **thirty strangers came by and asked
+Sable lived on alone. The first weeks were hungry. From spring on the bushes were plenty for one, and there was food put by for three to five months. In the next two years **thirty strangers came by and asked
 to stay, and Sable sent every one of them on.** At first because the bread wouldn't last for two. Later there was enough for two and a half winters, and it was only
 fear. In the third spring Sable, who had known a little about it all along, sowed two strips, and had five back for one.
 
 ## Odd things, left alone
-- **They will rob a neighbour sooner than open their own rationed store or their own seed.** There were 2,079 thefts in the twenty villages, against 1,513
+- **They will rob a neighbour sooner than open their own rationed store or their own seed**, though they do open it in the end. There were 2,079 thefts in the twenty villages, against 1,513
   without the new laws. Longroad alone had 159.
 - **One frightened person can keep a whole village empty.** Five of the twenty ended with one person in them. Sable is one: food for months, and
   every stranger sent on.
@@ -86,7 +86,7 @@ ones differ a little from `YEAR-FOOD.md`: of twenty there are two in the middle,
 Step 1 changed no law. It dealt everybody new gifts, so the difference between the first two columns is luck: that's how far such totals move by themselves.
 A difference smaller than that says nothing.
 
-**What got better.** For each year somebody lived there, the chance of dying of hunger or crowding fell by more than half. In the third winter the middle
+**What got better.** For each year somebody lived there, the chance of dying of hunger or crowding fell by about half (from 0.68 in LIFE THREE to 0.36). In the third winter the middle
 village had food for 66 days, where it used to have ten or fewer. They live by their own work now, and no longer on strangers coming in.
 
 **What got worse.**
