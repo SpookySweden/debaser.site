@@ -54,6 +54,8 @@ export const MARK_LIVE = {
   hole: 6,
   /** How much of what is still to roll is gone in one frame, at the most. */
   ease: 0.2,
+  /** Over so many rolls the way joins a view that has moved on meanwhile (a world's). */
+  join: 2,
 };
 
 type Frame = { fx: number; fy: number; fz: number; rx: number; ry: number; rz: number; ux: number; uy: number; uz: number };
@@ -69,13 +71,19 @@ type Go = {
   /** The visit it began in (null: the drift, or a galaxy place), and the view it began from: in the galaxy's numbers, from its sun. */
   home: Visit | null;
   view: Camera;
+  /**
+   * Where that view stood, from its sun, when the way left it. A world goes on round its sun while he is away, and the view of it with it: the way
+   * goes from where he left, and comes round to where the world has got to over its first `join` rolls (rolling out: its last), round the sun, never by it.
+   */
+  stood: Vec;
   /** That visit's own `from`, in its own ruler's numbers (a ruler changed and changed back is a last digit off), and the turn aside the view had already. */
   pose: Visit['from'] | null;
   aside: Quat | null;
   /** What is left of the sky's own speed as he set off. */
   speed: number;
-  /** The way the camera looked in the last picture. */
+  /** The way the camera looked in the last picture, and where it stood. */
   look: Vec;
+  last: Vec;
   /** How far out toward the galaxy's far end that view was (`outer.p`). */
   outer: number;
   drift: { along: number; gaze: number };
@@ -260,11 +268,11 @@ function nearest(galaxy: StarState, at: Vec, k: number): number {
 }
 
 /** The view he set off from, where it is now (its sun may have moved). */
-const viewOf = (galaxy: StarState, go: Go): Vec => {
+const viewOf = (galaxy: StarState, go: Go, view: Vec = go.view): Vec => {
   const k = go.home === null || go.home.spot !== undefined || go.home.heart !== undefined ? -1 : go.home.system;
-  if (k < 0) return go.view;
+  if (k < 0) return view;
   const sun = sunAt(galaxy, k);
-  return { x: go.view.x + sun.x, y: go.view.y + sun.y, z: go.view.z + sun.z };
+  return { x: view.x + sun.x, y: view.y + sun.y, z: view.z + sun.z };
 };
 const pick = ({ x, y, z }: Vec): Vec => ({ x, y, z });
 /** Kept as `viewOf` reads it. */
@@ -280,7 +288,9 @@ function keepView(galaxy: StarState, go: Go, camera: Camera): void {
 
 /** The leg's sums, for the view it began from and the star as they stand now (its rolls stay as they were first counted). */
 function measure(galaxy: StarState, go: Go, values: Values, star: number): { from: Vec; to: Vec; end: number } {
-  const from = viewOf(galaxy, go);
+  // (Not left yet: from where the view is.)
+  if (go.t <= go.leg.turnRolls) go.stood = pick(go.view);
+  const from = viewOf(galaxy, go, go.stood);
   const to = sunAt(galaxy, star);
   const end = Math.min(far(from, to), unitOf(galaxy, go.there, values) * go.zoom);
   return { from, to, end };
@@ -330,37 +340,60 @@ function poseOn(galaxy: StarState, go: Go, t: number, out: Camera): Camera {
     const by = r.by * (1 - u * u) ** 2;
     [out.x, out.y, out.z] = [out.x + r.x * by, out.y + r.y * by, out.z + r.z * by];
   }
+  const on = goneOn(galaxy, go, t);
+  [out.x, out.y, out.z] = [out.x + on.x, out.y + on.y, out.z + on.z];
   const look = face(galaxy, to.x - out.x, to.y - out.y, to.z - out.z);
   const { x, y, z } = out;
   Object.assign(out, look, { x, y, z });
   return out;
 }
 
+/** How far the view he set off from has gone, of the way from where he left it to where it is now (`Go.stood`), at `t`. */
+function goneOn(galaxy: StarState, go: Go, t: number): Vec {
+  const { stood, view, leg } = go;
+  if (go.home === null || go.home.planet < 0) return { x: 0, y: 0, z: 0 };
+  const part = 1 - smooth((t - leg.turnRolls) / MARK_LIVE.join);
+  if (part <= 0) return { x: 0, y: 0, z: 0 };
+  const [a, b] = [Math.hypot(stood.x, stood.y, stood.z), Math.hypot(view.x, view.y, view.z)];
+  if (!(a > 0) || !(b > 0)) return { x: 0, y: 0, z: 0 };
+  const d = lerpTurn({ x: stood.x / a, y: stood.y / a, z: stood.z / a }, { x: view.x / b, y: view.y / b, z: view.z / b }, part);
+  const r = Math.exp(Math.log(a) * (1 - part) + Math.log(b) * part);
+  return { x: d.x * r - stood.x, y: d.y * r - stood.y, z: d.z * r - stood.z };
+}
+
 const poseA = newCamera();
 const poseB = newCamera();
 /** The furthest `t` may go this frame toward `goal`: the planner's caps, and then nothing (a sun, a world) nearer or farther by more than `MARKGO.rate`, nor the view turned by more than `turnStep`, whatever the way goes round. */
 function stepGo(galaxy: StarState, go: Go, star: number): number {
+  // (A flight to a world still playing is let come to it first: the rolls are kept.)
+  if (go.t <= 0 && go.home !== null && go.home.arrive < 1) return 0;
   // (Slowing as it comes to where the rolls end, never a dead stop.)
   const gap = go.goal - go.t;
   const want = stepT(go.leg, go.t, Math.abs(gap) < 0.004 ? go.goal : go.t + gap * MARK_LIVE.ease);
   if (want === go.t) return want;
   const a = poseOn(galaxy, go, go.t, poseA);
   poseOn(galaxy, go, want, poseB);
-  // Only what is close beside the step can come nearer by so much.
-  const reach = far(a, poseB) * (1 / (MARKGO.rate - 1) + 1);
-  const by: Vec[] = [];
-  for (let k = 0; k < galaxy.systems.length; k += 1) if (galaxy.sb.how[k] !== GONE) {
-    const s = sunAt(galaxy, k);
-    if (far(a, s) < reach) by.push(s);
+  // Only what is close beside the step can come nearer by so much. (In the turn he stands where he stood.)
+  const going = go.t > go.leg.turnRolls || want > go.leg.turnRolls;
+  const { last } = go;
+  const reach = Math.max(far(a, poseB), far(last, poseB)) * (1 / (MARKGO.rate - 1) + 1);
+  const suns: Vec[] = [];
+  const worlds: Vec[] = [];
+  if (going) {
+    for (let k = 0; k < galaxy.systems.length; k += 1) if (galaxy.sb.how[k] !== GONE) {
+      const s = sunAt(galaxy, k);
+      if (far(a, s) < reach) suns.push(s);
+    }
+    for (const hole of galaxy.holes) if (far(a, hole) < reach) suns.push(hole);
+    const home = go.home === null ? -1 : go.home.system;
+    for (const k of home === star ? [star] : [home, star]) if (k >= 0) for (const world of worldsOf(galaxy, k)) if (far(a, world) < reach) worlds.push(world);
   }
-  for (const hole of galaxy.holes) if (far(a, hole) < reach) by.push(hole);
-  const home = go.home === null ? -1 : go.home.system;
-  for (const k of home === star ? [star] : [home, star]) if (k >= 0) for (const world of worldsOf(galaxy, k)) if (far(a, world) < reach) by.push(world);
+  const within = (p: Vec, q: Vec, v: Vec): boolean => far(q, v) * MARKGO.rate >= far(p, v) && far(p, v) * MARKGO.rate >= far(q, v);
   const may = (t: number): boolean => {
     const b = poseOn(galaxy, go, t, poseB);
-    // (From the last picture: the view he set off from may be turning by itself, after a world.)
+    // (From the last picture: the view he set off from may be moving by itself, after a world. The worlds from where it is now, for it goes with them.)
     if (go.look.x * b.fx + go.look.y * b.fy + go.look.z * b.fz < Math.cos(MARKGO.turnStep)) return false;
-    return by.every((v) => far(b, v) * MARKGO.rate >= far(a, v) && far(a, v) * MARKGO.rate >= far(b, v));
+    return suns.every((v) => within(last, b, v)) && worlds.every((v) => within(a, b, v));
   };
   if (may(want)) return want;
   let [least, most] = [go.t, want];
@@ -404,7 +437,7 @@ function setOff(live: Live, values: Values): boolean {
   };
   still(there);
   const go: Go = {
-    leg: planLeg(camera, camera), goal: 0, t: 0, home: visit, view: newCamera(), pose: visit === null ? null : { ...visit.from }, aside: live.aside, speed: galaxy.velocity, look: { x: camera.fx, y: camera.fy, z: camera.fz }, outer: galaxy.outer.p, drift: { along: galaxy.along, gaze: galaxy.gaze },
+    leg: planLeg(camera, camera), goal: 0, t: 0, home: visit, view: newCamera(), stood: { x: 0, y: 0, z: 0 }, pose: visit === null ? null : { ...visit.from }, aside: live.aside, speed: galaxy.velocity, look: { x: camera.fx, y: camera.fy, z: camera.fz }, last: pick(camera), outer: galaxy.outer.p, drift: { along: galaxy.along, gaze: galaxy.gaze },
     there, zoom: 1, arrived: false, far: false, round: [],
   };
   keepView(galaxy, go, camera);
@@ -450,6 +483,8 @@ function endGo(live: Live, values: Values): void {
   galaxy.visit = live.left = visit;
   stopFlight(galaxy, visit, values);
   visit.arrive = 1;
+  // (It stands in the middle of the bare desk already. Close by, the road cannot tell: nearer than its near plane it keeps the last cell it asked about.)
+  Object.assign(visit, { off: { x: 0, y: 0 }, trail: [] });
 }
 
 /** The mark let go. The view stays where it is. */
@@ -566,7 +601,7 @@ function click(state: object, galaxy: StarState, live: Live | undefined, x: numb
   }
   const [k, planet] = hit;
   // The system he is in keeps its clicks; out in the galaxy he is in none, whichever sun is followed.
-  const inside = visit !== null && visit.spot === undefined && visit.heart === undefined && k === visit.system && Math.min(visit.zoom, visit.shown) <= ZOOM_SYSTEM;
+  const inside = visit !== null && visit.spot === undefined && visit.heart === undefined && k === visit.system && (visit.planet >= 0 || Math.min(visit.zoom, visit.shown) <= ZOOM_SYSTEM);
   if (planet >= 0 || inside) return false;
   if (live !== undefined && live.star === k && live.go?.arrived !== true) return true;
   if (live !== undefined) letGo(live, values);
@@ -609,6 +644,8 @@ export function markAfter(state: Omega & object, galaxy: StarState, values: Valu
     go.outer = galaxy.outer.p;
   }
   plan(galaxy, go, values, star, go.leg.leave);
+  // (What it goes round, from where the view of a world has got to.)
+  if (go.home !== null && go.home.planet >= 0 && go.t <= go.leg.turnRolls) go.round = roundsOf(galaxy, viewOf(galaxy, go), sunAt(galaxy, star), star, go.leg.standOff, go.home.system);
   if (Number.isNaN(go.leg.distance) || go.leg.distance === 0) return letGo(live, values);
   go.t = env.still === true ? go.goal : stepGo(galaxy, go, star);
   if (go.t <= 0 && go.goal <= 0) {
@@ -640,6 +677,7 @@ export function markAfter(state: Omega & object, galaxy: StarState, values: Valu
   syncRuler(galaxy);
   setGalaxyCamera(galaxy, { ...pose });
   [go.look.x, go.look.y, go.look.z] = [pose.fx, pose.fy, pose.fz];
+  go.last = pick(pose);
   // How far out toward the galaxy's far end the picture is drawn: from his view's own down to the star's, none.
   galaxy.outer.p = go.outer * (outFrom > 0 ? Math.min(1, outNow / outFrom) : left / go.leg.distance);
   if (go.far) Object.assign(galaxy.outer.sun, sunAt(galaxy, star));

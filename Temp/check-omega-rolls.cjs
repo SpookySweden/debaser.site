@@ -22,7 +22,11 @@
  *  12. motion off, one flick from far out goes into the galaxy the same rolls one at a time go into;
  *  13. a roll out undoes a roll in, past a heart too;
  *  14. a galaxy left in open flight and come back to is where the web drew it, and a click begun in a galaxy ends with it: let go on the web
- *      it does nothing (MARK AND GO, 2026-12-22: seed 39, 144 cells and 1.95 times in one picture).
+ *      it does nothing (MARK AND GO, 2026-12-22: seed 39, 144 cells and 1.95 times in one picture);
+ *  15. with stars marked (`cyclical/mark-live.ts`): rolled in and out at random, turned back half way, dragged, clicked off, let go, flown off by a key:
+ *      while the way to the star has the camera no frame turns it by more than 2.4 degrees or brings a sun more than 1.2 times nearer, however it
+ *      is rolled; when it takes or gives up the camera, no more than twice that; and rolling out still always gets to the web. How far in he is
+ *      is counted anew there, so the picture is asked, not the number.
  *
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/knobs.ts app/lib/backdrops/wheel.ts app/lib/backdrops/engine.ts --outDir Temp/omega-rolls-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
@@ -623,6 +627,108 @@ for (const dot of others(0.3, ['spiral', 'giant', 'dwarf'], 4)) for (const how o
   if (leap > 2.7 || Math.abs(Math.log(by)) > 0.45) bad('14. a galaxy come back to was not where the web drew it', `galaxy ${dot}, ${how}: ${leap.toFixed(0)} cells off, ${by.toFixed(2)} times as near`);
 }
 
+/* ---- 15: stars marked, and rolled at random */
+{
+  const ML = require(path.join(OUT, 'cyclical/mark-live.js'));
+  const DL = require(path.join(OUT, 'starfieldplus/draw-lists.js'));
+  const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  Object.assign(told, { marked: 0, there: 0, legs: 0 });
+  others(0.35, ['spiral', 'giant', 'dwarf'], 9).filter((_, n) => n % 3 === 0 || n > 6).forEach((dot, which) => {
+    const go = journey(0.35);
+    const { env, state } = go;
+    const rand = rng(which * 101 + 7 + FROM);
+    if (!enter(go, dot, 5)) return;
+    const story = [];
+    const pixels = new Uint32Array(env.w * env.h);
+    const { galaxy } = state;
+    const suns = () => galaxy.systems.map((s, k) => ({ x: s.x + galaxy.sb.off[k * 3], y: s.y + galaxy.sb.off[k * 3 + 1], z: s.z + galaxy.sb.off[k * 3 + 2] }));
+    let was = null;
+    const run = (n) => {
+      for (let k = 0; k < n && state.rung === 'galaxy'; k += 1) {
+        const before = ML.markNow(state);
+        // (KNOWN on main, with no star marked: a flight to a world that a roll has ended swings the view up to a half turn as it lands, for the road
+        // then puts the world's SUN on its cell (`keptAt`, `turnCamera`): 24 of 27 tries, 2026-12-22. That one frame is not asked.)
+        const landing = galaxy.visit !== null && galaxy.visit.planet >= 0 && galaxy.visit.arrive < 1;
+        go.step();
+        if (state.rung !== 'galaxy') return;
+        const after = ML.markNow(state);
+        const now = ST.galaxyCameraOf(galaxy);
+        const [on, off] = [before.t > 0 && after.t > 0 && !before.arrived, (before.t > 0 && !before.arrived) !== (after.t > 0 && !after.arrived)];
+        if (was !== null && !landing && (on || off)) {
+          told.legs += 1;
+          const turn = (Math.acos(Math.min(1, was.fx * now.fx + was.fy * now.fy + was.fz * now.fz)) * 180) / Math.PI;
+          if (turn > (on ? 2.41 : 4.9)) bad(`15. on the way to a star marked${on ? '' : ', taken or given up'}, a frame turned the view too far`, `galaxy ${dot}, after ${story.slice(-5).join(', ')}: ${turn.toFixed(1)} degrees`);
+          const near = Math.max(...suns().map((s) => far(was, s) / far(now, s)));
+          if (near > (on ? 1.201 : 1.45)) bad(`15. on the way to a star marked${on ? '' : ', taken or given up'}, a sun leapt nearer`, `galaxy ${dot}, after ${story.slice(-5).join(', ')}: ${near.toFixed(2)} times`);
+        }
+        was = now;
+      }
+    };
+    const click = (x, y) => {
+      go.point(x, y);
+      env.pointer.down = true;
+      engine.press(state, x, y, go.v, env, false);
+      run(2);
+      env.pointer.down = false;
+      run(1);
+    };
+    for (let a = 0; a < 44 && state.rung === 'galaxy'; a += 1) {
+      const p = rand();
+      if (p < 0.24) {
+        engine.render(state, go.v, pixels, palette, env);
+        const seen = [];
+        for (let n = 0; n < DL.drawnLast.is; n += 1) if (DL.scratch.kind[n] === 0 && DL.scratch.system[n] >= 0 && DL.scratch.sx[n] > 4 && DL.scratch.sx[n] < env.w - 4 && DL.scratch.sy[n] > 4 && DL.scratch.sy[n] < env.h - 4) seen.push([DL.scratch.sx[n], DL.scratch.sy[n]]);
+        for (let n = 0; n < DL.farPick.n; n += 1) if (DL.farPick.sx[n] > 4 && DL.farPick.sx[n] < env.w - 4 && DL.farPick.sy[n] > 4 && DL.farPick.sy[n] < env.h - 4) seen.push([DL.farPick.sx[n], DL.farPick.sy[n]]);
+        if (seen.length === 0) { story.push('rolled in'); for (let k = 0; k < 6; k += 1) { go.act('wheel-in'); run(4); } continue; }
+        story.push('a star clicked');
+        click(...seen[Math.floor(rand() * seen.length)]);
+        if (ML.markNow(state).star >= 0) told.marked += 1;
+        if (rand() < 0.8) go.point(40 + rand() * 400, 40 + rand() * 190);
+        story.push('rolled in');
+        const gap = 1 + Math.floor(rand() * 5);
+        for (let k = 3 + Math.floor(rand() * 22); k > 0; k -= 1) { go.act('wheel-in'); run(gap); }
+        if (ML.markNow(state).arrived) told.there += 1;
+      } else if (p < 0.62) {
+        const how = rand() < 0.55 ? 'wheel-in' : 'wheel-out';
+        const gap = 1 + Math.floor(rand() * 5);
+        story.push(`${how} each ${gap}`);
+        for (let k = 1 + Math.floor(rand() * (how === 'wheel-in' ? 14 : 7)); k > 0; k -= 1) { go.act(how); run(gap); }
+        if (ML.markNow(state).arrived) told.there += 1;
+      } else if (p < 0.72) {
+        story.push('rest');
+        run(Math.floor(rand() * 80));
+      } else if (p < 0.82) {
+        story.push('drag');
+        go.point(200, 130);
+        env.pointer.down = true;
+        engine.press(state, 200, 130, go.v, env, false);
+        // (The drag turns the view by hand, as far as it likes: nothing is asked of its own frames.)
+        for (let k = 1; k <= 8; k += 1) { go.point(200 + k * 3, 130 + k); go.step(); }
+        env.pointer.down = false;
+        go.step();
+        was = null;
+      } else if (p < 0.88) {
+        story.push('empty sky clicked');
+        click(6 + rand() * 20, 6 + rand() * 20);
+      } else if (p < 0.94) {
+        story.push('an arrow');
+        go.act(['left', 'up', 'right', 'down'][Math.floor(rand() * 4)]);
+        was = null;
+        run(10);
+      } else {
+        const key = ['follow', 'next', 'wide'][Math.floor(rand() * 3)];
+        story.push(key);
+        if (key === 'wide' && ML.markNow(state).star < 0) continue;
+        go.act(key);
+        run(120);
+      }
+    }
+    for (let k = 0; k < 260 && state.rung !== 'cosmos'; k += 1) { go.act('wheel-out'); go.step(); go.step(); go.step(); if (k % 4 === 3) for (let n = 0; n < 24; n += 1) go.step(); }
+    if (state.rung !== 'cosmos') bad('15. a star marked, rolled out and out and never got to the web', `galaxy ${dot}, after ${story.slice(-6).join(', ')}`);
+    if (ML.markNow(state).star >= 0 && (go.step(), ML.markNow(state).star >= 0)) told.left = (told.left ?? 0) + 1;
+  });
+}
+
 {
   // 7. The wheel (app/lib/backdrops/wheel.ts).
   const { makeRoller } = require(path.join(OUT, 'wheel.js'));
@@ -643,11 +749,11 @@ for (const dot of others(0.3, ['spiral', 'giant', 'dwarf'], 4)) for (const how o
   for (const line of wrong) problems.set(`7. the wheel: ${line}`, { n: 1, first: '' });
 }
 
-console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${stands} with a galaxy from its own sky, ${rests} rests), out from ${[...outOf].join(', ')}; ${told.past} times past a heart to a star beyond it, ${told.flung} flung out, ${told.stills} still pictures, ${told.grounds} grounds stood on, ${told.flicks} flicks, ${told.mirrored} rolls undone (${told.beyond} with the heart nearer), ${told.back ?? 0} galaxies come back to`);
+console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${stands} with a galaxy from its own sky, ${rests} rests), out from ${[...outOf].join(', ')}; ${told.past} times past a heart to a star beyond it, ${told.flung} flung out, ${told.stills} still pictures, ${told.grounds} grounds stood on, ${told.flicks} flicks, ${told.mirrored} rolls undone (${told.beyond} with the heart nearer), ${told.back ?? 0} galaxies come back to, ${told.marked} stars marked and ${told.there} got to, ${told.legs} frames on the way`);
 for (const [what, { n, first }] of [...problems].sort()) console.error(`FAIL ${what}: ${n} frames. The first: ${first}`);
-if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || stands < 10 || rests < 3 || told.past < 5 || told.flung < 6 || told.stills < 100 || told.grounds < 2 || told.flicks < 8 || told.mirrored < 20 || told.beyond < 3 || !(told.back >= 4)) {
+if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || stands < 10 || rests < 3 || told.past < 5 || told.flung < 6 || told.stills < 100 || told.grounds < 2 || told.flicks < 8 || told.mirrored < 20 || told.beyond < 3 || !(told.back >= 4) || !(told.marked >= 6) || !(told.there >= 2)) {
   console.error('too little of it was tried to say anything');
   process.exit(1);
 }
-console.log(problems.size === 0 ? '14/14 checks passed' : `${problems.size} kinds of frame broken`);
+console.log(problems.size === 0 ? '15/15 checks passed' : `${problems.size} kinds of frame broken`);
 process.exit(problems.size === 0 ? 0 : 1);
