@@ -23,13 +23,14 @@ import { advance, GH, GW, H, newState, W, type Cycle, type HolePlaces, type Rail
 /**
  * What of the layer shows. `bent`: the far galaxies bent round it. OFF since the evening of 2026-12-22 (Luke, on seeing it live: "the dark matter bending light
  * on the map is too messy visually"): on the map what is dark is empty. Kept for being inside the universe, where far light does lie behind everything.
+ * (Off, no layer's `tx` and `ty` are made either: whatever comes to read them needs it on.)
  * `clay`: the web as one solid body at the opening's end and in the dark ages (`darkweb-draw.ts`; Luke, 2026-12-22); false is the picture without it, the way back.
  */
 export const SIGNS = { bent: false, clay: true };
 /** `strength`: how hard the layer bends. `halo`: how round and wide the pull of each bit of it is, in squares (each is a small round halo, so a knot bends light round one centre). `even`: the longest waves left out (the whole sky leaning one way is nothing you could see). `along`: how far its thickness is run together along the threads for the clay. */
 export const LAYER = { strength: 0.95, halo: 0.8, even: 2.4, along: 8 };
 /** How many layers a cycle: each made from the dots as they are at its own moment, and gone from one to the next by the clock alone. */
-const NOTCHES = 400;
+export const NOTCHES = 400;
 /** When the web is clay (shares of the cycle): coming up from `from` (4:48 of an hour, as the opening's last colours go) to `full`, holding to `hold` (the first suns, 15:00), gone by `gone` (19:12). Its shape is made only for these. */
 export const CLAY = { from: 0.08, full: 0.1, hold: 0.25, gone: 0.32 };
 /** A layer is made a slice a picture: into how many its dots' places are cut, and how many it takes in all. */
@@ -63,22 +64,24 @@ export function readAt(a: Float32Array, gx: number, gy: number): number {
   return (a[y0 + x0] * (1 - ax) + a[y0 + x1] * ax) * (1 - ay) + (a[y1 + x0] * (1 - ax) + a[y1 + x1] * ax) * ay;
 }
 
-/** A field softened 1-2-1 each way `passes` times (it goes round, both ways). */
-function soften(a: Float32Array, tmp: Float32Array, passes: number): void {
+/** A field softened 1-2-1 each way `passes` times, `far` squares apart (it goes round, both ways). */
+function soften(a: Float32Array, tmp: Float32Array, passes: number, far = 1): void {
   for (let pass = 0; pass < passes; pass += 1) {
     for (let y = 0; y < GH; y += 1) {
       const r = y * GW;
-      for (let x = 0; x < GW; x += 1) tmp[r + x] = (a[r + ((x - 1) & (GW - 1))] + 2 * a[r + x] + a[r + ((x + 1) & (GW - 1))]) / 4;
+      for (let x = 0; x < GW; x += 1) tmp[r + x] = (a[r + ((x - far) & (GW - 1))] + 2 * a[r + x] + a[r + ((x + far) & (GW - 1))]) / 4;
     }
     for (let y = 0; y < GH; y += 1) {
-      const u = ((y - 1) & (GH - 1)) * GW;
+      const u = ((y - far) & (GH - 1)) * GW;
       const r = y * GW;
-      const d = ((y + 1) & (GH - 1)) * GW;
+      const d = ((y + far) & (GH - 1)) * GW;
       for (let x = 0; x < GW; x += 1) a[r + x] = (tmp[u + x] + 2 * tmp[r + x] + tmp[d + x]) / 4;
     }
   }
 }
 
+/** Under this thickness (a logarithm, against what lies about) a place is a void. */
+const VOID = -0.4;
 /** The clay's shape, from a layer's `thick`: smoothed, and run together along the threads, so that a row of beads is one thread and its end thins to nothing. A slice at a time. */
 function* shapeLayer(out: Layer): Generator<void, void> {
   if (out.tall.length !== SIZE) out.tall = new Float32Array(SIZE);
@@ -89,10 +92,10 @@ function* shapeLayer(out: Layer): Generator<void, void> {
   for (let i = 0; i < SIZE; i += 1) rough[i] = Math.log(1 + Math.max(-0.92, rough[i]));
   // Against what lies widely about it, in part, so that a thin thread in a void stands out too.
   wide.set(rough);
-  for (let n = 0; n < 6; n += 1) {
-    yield;
-    soften(wide, tmp, 5);
-  }
+  yield;
+  soften(wide, tmp, 4, 2);
+  yield;
+  soften(wide, tmp, 4, 2);
   yield;
   for (let i = 0; i < SIZE; i += 1) rough[i] -= 0.5 * wide[i];
   // Which way its threads run, by its slopes about each place (as twice the angle, so that both ways along are one).
@@ -113,32 +116,52 @@ function* shapeLayer(out: Layer): Generator<void, void> {
     soften(a, tmp, 4);
     yield;
   }
+  // (Half the angle, a quarter turn on: along the thread and not across it, as long as it is sure of it.)
   for (let i = 0; i < SIZE; i += 1) {
-    wayX[i] /= sum[i] + 1e-4;
-    wayY[i] /= sum[i] + 1e-4;
+    const [co, si] = [wayX[i] / (sum[i] + 1e-4), wayY[i] / (sum[i] + 1e-4)];
+    const long = Math.sqrt(co * co + si * si);
+    const cosine = long > 1e-6 ? co / long : 1;
+    const sure = Math.min(1, long);
+    wayX[i] = Math.sqrt(Math.max(0, (1 - cosine) / 2)) * (si < 0 ? sure : -sure);
+    wayY[i] = Math.sqrt(Math.max(0, (1 + cosine) / 2)) * sure;
+    sum[i] = sure;
   }
   for (let y = 0; y < GH; y += 1) {
-    if (y % 8 === 0) yield;
+    if (y % 16 === 0) yield;
     for (let x = 0; x < GW; x += 1) {
       const i = y * GW + x;
+      // (Out in a void there is no thread to run it along, and never any clay.)
+      if (rough[i] < VOID) {
+        tall[i] = rough[i];
+        continue;
+      }
       let all = rough[i];
       let weight = 1;
       for (let side = -1; side <= 1; side += 2) {
-        let [gx, gy, ux, uy] = [x, y, 0, 0];
+        // (Its place, kept over 0 so that a whole number is its floor. The way is the nearest square's; the thickness runs between them.)
+        let gx = x + GW;
+        let gy = y + GH;
+        let ux = 0;
+        let uy = 0;
         for (let q = 1; q <= LAYER.along; q += 1) {
-          const [co, si] = [readAt(wayX, gx, gy), readAt(wayY, gx, gy)];
-          const long = Math.sqrt(co * co + si * si);
-          const cosine = long > 1e-6 ? co / long : 1;
-          // (Half the angle, a quarter turn on: along the thread and not across it.)
-          const ax = Math.sqrt(Math.max(0, (1 - cosine) / 2)) * (si < 0 ? 1 : -1);
-          const ay = Math.sqrt(Math.max(0, (1 + cosine) / 2));
-          const turn = q === 1 ? side : ax * ux + ay * uy < 0 ? -1 : 1;
-          ux = ax * turn;
-          uy = ay * turn;
+          const at = (((gy + 0.5) | 0) & (GH - 1)) * GW + (((gx + 0.5) | 0) & (GW - 1));
+          const sure = sum[at];
+          if (sure < 1e-3) break;
+          const turn = (q === 1 ? side : wayX[at] * ux + wayY[at] * uy < 0 ? -1 : 1) / sure;
+          ux = wayX[at] * turn;
+          uy = wayY[at] * turn;
           gx += ux;
           gy += uy;
-          const share = (1 - q / (LAYER.along + 1)) * Math.min(1, long);
-          all += readAt(rough, gx, gy) * share;
+          const share = (1 - q / (LAYER.along + 1)) * sure;
+          const ix = gx | 0;
+          const iy = gy | 0;
+          const px = gx - ix;
+          const py = gy - iy;
+          const x0 = ix & (GW - 1);
+          const x1 = (ix + 1) & (GW - 1);
+          const y0 = (iy & (GH - 1)) * GW;
+          const y1 = ((iy + 1) & (GH - 1)) * GW;
+          all += ((rough[y0 + x0] * (1 - px) + rough[y0 + x1] * px) * (1 - py) + (rough[y1 + x0] * (1 - px) + rough[y1 + x1] * px) * py) * share;
           weight += share;
         }
       }
@@ -194,8 +217,10 @@ function* makeLayer({ next: out, alone, dots, re, im }: Kept, notch: number): Ge
   // (One layer is gone from to the next, and in fast time the next is some way ahead: so a little wider than the clay itself.)
   if (SIGNS.clay && notch >= CLAY.from * NOTCHES - 2 && notch <= CLAY.gone * NOTCHES + LEADS + 1) {
     yield* shapeLayer(out);
-    yield;
   }
+  // (Nothing of the turned light is drawn: `tx`, `ty` would be two transforms for nobody.)
+  if (!SIGNS.bent) return;
+  yield;
   // How light is turned: the slope of the pull's own depth, whose curve is twice the thickness (the thin lens of the textbooks).
   fft2(re, im, GW, GH);
   yield;

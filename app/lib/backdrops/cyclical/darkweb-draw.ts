@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Palette } from '../engine';
 import { SEEING } from '../seeing/layers';
 import { ease } from './cycle';
-import { CLAY, curve, layerOf, SIGNS, type LayerView } from './darkweb';
+import { CLAY, curve, layerOf, NOTCHES, SIGNS, type LayerView } from './darkweb';
 import { GH, GW, H, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
@@ -27,8 +27,8 @@ export function solidAt(f: number): number {
  * `apart`: how far apart the knots may be, in squares of the layer (over about one, its thinnest threads grow corners).
  */
 export const BODY = { least: 0.27, round: 1.05, tones: 40, bright: 1.057, apart: 1.05 };
-/** Under this much of it, it can wait for its shape to be made a slice a picture; and by how much a picture it comes up once there is one, after a jump. */
-const WAITS = { under: 0.1, rises: 0.05 };
+/** Under this much of it, it can wait for its shape to be made a slice a picture; by how much a picture it comes up once there is one, after a jump; and how many layers off a moment's own may still stand for it. */
+const WAITS = { under: 0.1, rises: 0.05, near: 20 };
 
 const BLACK = pixel(0, 0, 0);
 const luma = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
@@ -54,14 +54,13 @@ function inksOf(palette: Palette, ground: number): typeof inks {
 type Risen = { tick: number; layer: ReturnType<typeof layerOf> | null; now: number };
 const RISEN = new WeakMap<object, Risen>();
 
-/** The layer's lattice along one row of the screen, and at that row's knots: the height, and its slopes across and down. */
-let column = new Float64Array(0);
-let columnFall = new Float64Array(0);
-let shares = new Float64Array(0);
+/** The layer as it is between two of its moments; it along one row of the screen; each knot's place in that and its four shares of it. */
+const field = new Float32Array(GW * GH);
+let column = new Float32Array(0);
 let places = new Int32Array(0);
-type Row = { up: Float32Array; slope: Float32Array; fall: Float32Array };
-const newRow = (n: number): Row => ({ up: new Float32Array(n), slope: new Float32Array(n), fall: new Float32Array(n) });
-let edges: [Row, Row] = [newRow(0), newRow(0)];
+let shares = new Float32Array(0);
+/** The height at four rows of knots: the one above the strip being drawn, its head, its foot, the one below. */
+let rows: Float32Array[] = [];
 
 /**
  * The clay, laid under the filaments. `there`: how much of it this zoom shows. `floor`: the opening's own bare floor while its colours thin: then it comes
@@ -74,9 +73,9 @@ export function drawClay(pixels: Uint32Array, w: number, h: number, view: LayerV
   let risen = RISEN.get(cycle);
   if (risen === undefined) RISEN.set(cycle, (risen = { tick: NaN, layer: null, now: 1 }));
   if (view.tick !== risen.tick) {
-    // (After a jump from where there is no clay, the layer may still be one with no shape for it.)
+    // (After a jump the layer may still be one with no shape for it, or with that of quite another moment: then none, until its own is made.)
     const layer = layerOf(cycle, rails, aim < WAITS.under);
-    const has = layer !== null && layer.now.top > 0;
+    const has = layer !== null && layer.now.top > 0 && Math.abs(layer.now.notch - rails.f * NOTCHES) < WAITS.near;
     Object.assign(risen, { tick: view.tick, layer: has ? layer : null, now: has ? Math.min(1, risen.now + WAITS.rises) : 0 });
   }
   const { layer } = risen;
@@ -95,73 +94,79 @@ export function drawClay(pixels: Uint32Array, w: number, h: number, view: LayerV
   const step = toX / view.s;
   let apart = 8;
   while (apart > 1 && apart * step > BODY.apart) apart /= 2;
-  const knots = Math.ceil(w / apart) + 1;
+  // (One knot more on each side, for the slopes: the knot at a cell's column `n * apart` is `n + 1`.)
+  const blocks = Math.ceil(w / apart);
+  const knots = blocks + 3;
   const fromX = (view.cx + (0.5 - w / 2) / view.s) * toX - 0.5;
-  const first = Math.floor(fromX) - 1;
-  const across = Math.floor(fromX + step * apart * (knots - 1)) + 3 - first;
-  if (column.length < across) [column, columnFall] = [new Float64Array(across), new Float64Array(across)];
+  const first = Math.floor(fromX - step * apart) - 1;
+  const across = Math.floor(fromX + step * apart * (knots - 2)) + 3 - first;
+  if (column.length < across) column = new Float32Array(across);
   if (places.length < knots) {
-    [places, shares] = [new Int32Array(knots), new Float64Array(knots * 8)];
-    edges = [newRow(knots), newRow(knots)];
+    places = new Int32Array(knots);
+    shares = new Float32Array(knots * 4);
+    rows = [0, 1, 2, 3].map(() => new Float32Array(knots));
   }
   const c = new Float64Array(4);
-  const e = new Float64Array(4);
   for (let n = 0; n < knots; n += 1) {
-    const g = fromX + step * apart * n - first;
+    const g = fromX + step * apart * (n - 1) - first;
     places[n] = Math.floor(g) - 1;
     curve(g - Math.floor(g), c);
-    slopes(g - Math.floor(g), e);
-    for (let j = 0; j < 4; j += 1) {
-      shares[n * 8 + j] = c[j];
-      shares[n * 8 + 4 + j] = e[j];
-    }
+    for (let j = 0; j < 4; j += 1) shares[n * 4 + j] = c[j];
   }
   const [mine, theirs] = [over, 1 - over];
-  const rowAt = (y: number, out: Row): void => {
+  const [tall, old] = [now.tall, was.tall];
+  for (let i = 0; i < field.length; i += 1) field[i] = tall[i] * mine + old[i] * theirs - least;
+  const rowAt = (y: number, up: Float32Array): void => {
     const gy = (view.cy + (y + 0.5 - h / 2) / view.s) * toY - 0.5;
     const iy = Math.floor(gy);
     curve(gy - iy, c);
-    slopes(gy - iy, e);
+    const [c0, c1, c2, c3] = c;
     const [r0, r1, r2, r3] = [-1, 0, 1, 2].map((j) => ((iy + j) & (GH - 1)) * GW);
     for (let q = 0; q < across; q += 1) {
       const x = (first + q) & (GW - 1);
-      const t0 = now.tall[r0 + x] * mine + was.tall[r0 + x] * theirs;
-      const t1 = now.tall[r1 + x] * mine + was.tall[r1 + x] * theirs;
-      const t2 = now.tall[r2 + x] * mine + was.tall[r2 + x] * theirs;
-      const t3 = now.tall[r3 + x] * mine + was.tall[r3 + x] * theirs;
-      column[q] = t0 * c[0] + t1 * c[1] + t2 * c[2] + t3 * c[3] - least;
-      columnFall[q] = t0 * e[0] + t1 * e[1] + t2 * e[2] + t3 * e[3];
+      column[q] = field[r0 + x] * c0 + field[r1 + x] * c1 + field[r2 + x] * c2 + field[r3 + x] * c3;
     }
-    const { up, slope, fall } = out;
-    for (let n = 0, k = 0; n < knots; n += 1, k += 8) {
+    for (let n = 0, k = 0; n < knots; n += 1, k += 4) {
       const q = places[n];
       up[n] = column[q] * shares[k] + column[q + 1] * shares[k + 1] + column[q + 2] * shares[k + 2] + column[q + 3] * shares[k + 3];
-      slope[n] = column[q] * shares[k + 4] + column[q + 1] * shares[k + 5] + column[q + 2] * shares[k + 6] + column[q + 3] * shares[k + 7];
-      fall[n] = columnFall[q] * shares[k] + columnFall[q + 1] * shares[k + 1] + columnFall[q + 2] * shares[k + 2] + columnFall[q + 3] * shares[k + 3];
     }
   };
 
   let lit = 0;
-  let [head, foot] = edges;
-  rowAt(0, head);
+  for (let r = 0; r < 4; r += 1) rowAt((r - 1) * apart, rows[r]);
+  // (A slope from a knot's two neighbours, in thickness a square.)
+  const by = 1 / (2 * apart * step);
   for (let strip = 0; strip < h; strip += apart) {
-    rowAt(strip + apart, foot);
-    const { up: up0, slope: slope0, fall: fall0 } = head;
-    const { up: up1, slope: slope1, fall: fall1 } = foot;
-    const rows = Math.min(h - strip, apart);
-    for (let n = 0; n < knots - 1; n += 1) {
-      if (up0[n] <= 0 && up0[n + 1] <= 0 && up1[n] <= 0 && up1[n + 1] <= 0) continue;
+    if (strip > 0) {
+      const spare = rows.shift() as Float32Array;
+      rowAt(strip + 2 * apart, spare);
+      rows.push(spare);
+    }
+    const [above, head, foot, below] = rows;
+    const down = Math.min(h - strip, apart);
+    for (let n = 0; n < blocks; n += 1) {
+      const m = n + 1;
+      const [up00, up01, up10, up11] = [head[m], head[m + 1], foot[m], foot[m + 1]];
+      if (up00 <= 0 && up01 <= 0 && up10 <= 0 && up11 <= 0) continue;
+      const slope00 = (up01 - head[m - 1]) * by;
+      const slope01 = (head[m + 2] - up00) * by;
+      const slope10 = (up11 - foot[m - 1]) * by;
+      const slope11 = (foot[m + 2] - up10) * by;
+      const fall00 = (up10 - above[m]) * by;
+      const fall01 = (up11 - above[m + 1]) * by;
+      const fall10 = (below[m] - up00) * by;
+      const fall11 = (below[m + 1] - up01) * by;
       const from = n * apart;
       const many = Math.min(w - from, apart);
-      for (let j = 0; j < rows; j += 1) {
+      for (let j = 0; j < down; j += 1) {
         const b = j / apart;
         const a = 1 - b;
-        let up = up0[n] * a + up1[n] * b;
-        let slope = slope0[n] * a + slope1[n] * b;
-        let fall = fall0[n] * a + fall1[n] * b;
-        const goUp = (up0[n + 1] * a + up1[n + 1] * b - up) / apart;
-        const goSlope = (slope0[n + 1] * a + slope1[n + 1] * b - slope) / apart;
-        const goFall = (fall0[n + 1] * a + fall1[n + 1] * b - fall) / apart;
+        let up = up00 * a + up10 * b;
+        let slope = slope00 * a + slope10 * b;
+        let fall = fall00 * a + fall10 * b;
+        const goUp = (up01 * a + up11 * b - up) / apart;
+        const goSlope = (slope01 * a + slope11 * b - slope) / apart;
+        const goFall = (fall01 * a + fall11 * b - fall) / apart;
         const row = (strip + j) * w + from;
         for (let i = row; i < row + many; i += 1, up += goUp, slope += goSlope, fall += goFall) {
           if (up <= 0) continue;
@@ -180,16 +185,6 @@ export function drawClay(pixels: Uint32Array, w: number, h: number, view: LayerV
         }
       }
     }
-    [head, foot] = [foot, head];
   }
   return lit;
-}
-
-/** The slope of `curve`'s four shares. */
-function slopes(t: number, out: Float64Array): void {
-  const u = 1 - t;
-  out[0] = (-u * u) / 2;
-  out[1] = (3 * t * t - 4 * t) / 2;
-  out[2] = (-3 * u * u + 4 * u) / 2;
-  out[3] = (t * t) / 2;
 }
