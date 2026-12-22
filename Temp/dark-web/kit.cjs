@@ -4,7 +4,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = process.env.DARKWEB_ROOT ? path.resolve(process.env.DARKWEB_ROOT) : path.join(__dirname, '..', '..');
 const OUT = path.join(__dirname, process.env.DARKWEB_OUT || 'out');
 const ts = require('typescript');
 const sharp = require('sharp');

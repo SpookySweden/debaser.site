@@ -107,6 +107,11 @@ async function open(browser, screen, seed) {
   page.on('pageerror', (error) => console.log(`  ..  page error: ${error.message.slice(0, 160)}`));
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-backdrop-key]').first().waitFor({ state: 'attached', timeout: 120000 });
+  // The key is on the page before React listens to it, and a press before then is lost: 0.5 to 2 s here, on `main` and off it, longer on GitHub's
+  // Windows computers (2026-12-22: the RESET part, which presses once, went red by that alone). So: till React has taken the key.
+  const from = Date.now();
+  await page.waitForFunction(() => { const key = document.querySelector('[data-backdrop-key]'); return key !== null && Object.keys(key).some((name) => name.startsWith('__reactProps')); }, null, { timeout: 120000 });
+  if (Date.now() - from > 1200) console.log(`  ..  the page listened ${((Date.now() - from) / 1000).toFixed(1)} s after its key was there`);
   await sleep(1200);
   return { context, page };
 }
@@ -499,7 +504,11 @@ async function resets(browser, id) {
   }
   if (only !== 'windows' && !SIGNED_IN) {
     console.log('RESET apart from THEME, under OVERDRIVE EMBER');
-    for (const id of BACKGROUNDS) await run(`${id} reset`, () => resets(browser, id));
+    for (const id of BACKGROUNDS) {
+      await run(`${id} reset`, () => resets(browser, id));
+      // (One that failed leaves its page open, its background running and slowing the next.)
+      for (const left of browser.contexts()) await left.close();
+    }
   }
   await browser.close();
   if (live > 0) {
