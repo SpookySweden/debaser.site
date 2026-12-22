@@ -203,7 +203,8 @@ const followed = (galaxy: StarState, visit: Visit): Vec => visit.spot ?? (visit.
 
 /**
  * How many times nearer (`way` 1) or farther (-1) one roll goes: `ROAD.step`, but where the galaxy's middle is nearer than what
- * is followed, as many units as a roll at the middle goes (no less than one `ROAD.heart` of the galaxy's radius off it). Measured
+ * is followed, as many units as a roll at the middle goes (no less than one `ROAD.heart` of the galaxy's radius off it). A roll out
+ * undoes the roll in that would have come here. Measured
  * where the rolls so far are going, not where the picture has got to: the same however fast you roll.
  */
 function stepOf(galaxy: StarState, visit: Visit, way: 1 | -1): number {
@@ -214,10 +215,18 @@ function stepOf(galaxy: StarState, visit: Visit, way: 1 | -1): number {
   const k = visit.zoom / visit.shown;
   const [x, y, z] = [(at.x - to.x) * k, (at.y - to.y) * k, (at.z - to.z) * k];
   const away = Math.hypot(x, y, z);
-  const middle = Math.max(portrait.radius * ROAD.heart, Math.hypot(to.x + x, to.y + y, to.z + z));
-  if (!(away > middle)) return ROAD.step;
-  const part = middle / away;
-  return way > 0 ? 1 / (1 - (1 - 1 / ROAD.step) * part) : 1 + (ROAD.step - 1) * part;
+  if (!(away > 0)) return ROAD.step;
+  /** How far one roll in goes from `e` off what is followed, on the line the camera is on. */
+  const unitsAt = (e: number): number => {
+    const share = e / away;
+    const middle = Math.max(portrait.radius * ROAD.heart, Math.hypot(to.x + x * share, to.y + y * share, to.z + z * share));
+    return (1 - 1 / ROAD.step) * Math.min(e, middle);
+  };
+  if (way > 0) return away / (away - unitsAt(away));
+  // Out: to where a roll in would come back here from, so the two are each other's mirror (each round is five times nearer).
+  let from = away;
+  for (let n = 0; n < 12; n += 1) from = away + unitsAt(from);
+  return from / away;
 }
 
 /**

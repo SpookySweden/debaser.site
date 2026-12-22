@@ -88,6 +88,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   driveSeen(state);
   state.w = env.w;
   state.h = env.h;
+  // (Motion off: one picture, so the ground it stands on is made for it, not over the frames after.)
+  if (state.features.terrain) state.terrain.whole = env.still === true;
   const real = (1 / 60) * num(values, 'time');
   // Near a planet's ground in OMEGA time runs slow (the orbits, the planets' turning and weather, what was thrown).
   const slow = state.features.omega ? easeNow(state) : 1;

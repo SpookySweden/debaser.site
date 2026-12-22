@@ -1411,6 +1411,8 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     }
     if (INWARD.has(action) && state.cosmos.root.camTo.z >= ZOOM.most * 0.999) {
       const aimed = action === 'wheel-in';
+      // (Motion off, the rolls of one flick come with no step between: what is under the pointer is read where they have got to.)
+      if (env.still === true) state.cosmos.root.cam = { ...state.cosmos.root.camTo };
       const dot = env.still === true || drawnIn(state) ? dotFor(state, aimed, env) : -1;
       // (A galaxy farther off than the rest is gone to first, as the web goes: `lift.ts`.)
       const near = dot >= 0 && aimDot(state.cosmos, dot, env, aimCell(aimed, env));

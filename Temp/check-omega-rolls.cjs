@@ -16,7 +16,11 @@
  *   9. rolls flung out, more than can be caught up at once: from the galaxy's far end on out over the web no three frames (one
  *      picture of a busy page) move the view by more than one roll, 1.25;
  *  10. motion off: a roll, a click and a key each bring the view there in one still picture, all the way in and out, and it is
- *      at rest in it (the page's half, `CanvasBackdrop.tsx`, is run in a browser: `Temp/look-at-it/still.cjs`).
+ *      at rest in it (the page's half, `CanvasBackdrop.tsx`, is run in a browser: `scripts/drive-omega-still.cjs`);
+ *  11. motion off, down on a world's ground: each roll, turn and drag is there in its one picture, that picture's ground is whole
+ *      (drawn again it is the same, made in slices as a browser makes it or not), and one ESC is back in orbit;
+ *  12. motion off, one flick from far out goes into the galaxy the same rolls one at a time go into;
+ *  13. a roll out undoes a roll in, past a heart too.
  *
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/knobs.ts app/lib/backdrops/wheel.ts app/lib/backdrops/engine.ts --outDir Temp/omega-rolls-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
@@ -442,6 +446,125 @@ for (const dot of others(0.3, ['spiral', 'giant'], 3)) {
   if (!(go.state.cosmos.root.cam.z > before * 2)) bad('10. motion off, a click on a galaxy went nowhere', `galaxy ${dot}: ${before.toFixed(1)} to ${go.state.cosmos.root.cam.z.toFixed(1)}`);
 }
 
+
+/* ---- 11, 12, 13: motion off again */
+const GROUNDED = require(path.join(OUT, 'starfieldplus/step-ground.js'));
+Object.assign(told, { grounds: 0, flicks: 0, mirrored: 0, beyond: 0 });
+/** What was asked for, and the page's one still picture. */
+const stillOf = (go) => (how, ask = () => go.act(how)) => {
+  go.wait(700);
+  ask();
+  for (let n = 0; n < engine.stillSteps; n += 1) go.step();
+};
+for (const dot of others(0.3, ['spiral', 'giant'], 4)) {
+  const go = journey(0.3, true);
+  const still = stillOf(go);
+  const { env } = go;
+  for (let n = 0; n < 40 && go.state.rung === 'cosmos'; n += 1) {
+    const p = S.dotAt(go.state.cosmos, dot, env);
+    go.point(p.x, p.y);
+    still('wheel-in');
+  }
+  go.point(240, 135);
+  for (let n = 0; n < 90 && O.scaleOf(go.state) < 2; n += 1) {
+    // 13. (Out in the galaxy: in, and out again to just as far from what is followed.)
+    still('wheel-in');
+    const { galaxy } = go.state;
+    if (R.onRoad(galaxy) === null || n % 3 !== 0) continue;
+    const { x, y, z } = ST.galaxyCameraOf(galaxy);
+    still('wheel-in');
+    if (R.onRoad(galaxy) === null) continue;
+    still('wheel-out');
+    const back = ST.galaxyCameraOf(galaxy);
+    const to = galaxy.visit.spot ?? galaxy.systems[galaxy.visit.system];
+    const away = Math.hypot(to.x - x, to.y - y, to.z - z);
+    const off = Math.abs(Math.hypot(to.x - back.x, to.y - back.y, to.z - back.z) - away);
+    if (Math.hypot(x, y, z) < away * 0.8) told.beyond += 1;
+    if (off > away * 0.002) bad('13. a roll out did not undo a roll in', `galaxy ${dot}, roll ${n}: ${off.toFixed(1)} nearer or farther than it was, ${away.toFixed(0)} from what is followed, ${Math.hypot(x, y, z).toFixed(0)} from the heart`);
+    told.mirrored += 1;
+  }
+  const { galaxy } = go.state;
+  if (go.state.rung !== 'galaxy') continue;
+  // A world with ground (a rocky one), found by the key; its world made in slices from here on, as in a browser.
+  const rocky = () => {
+    const { visit } = galaxy;
+    const planet = visit !== null && visit.planet >= 0 ? galaxy.systems[visit.system].planets[visit.planet] : undefined;
+    return planet !== undefined && planet.radius <= 0.36 && galaxy.terrain.bodies?.[visit.system].bodies.some((b) => b.planet === visit.planet && b.moon === -1 && b.kind !== 'gas' && b.kind !== 'anomaly');
+  };
+  galaxy.terrain.bodies ??= require(path.join(OUT, 'starfieldplus/layers.js')).bodiesOf(galaxy.systems);
+  for (let n = 0; n < 10 && !rocky(); n += 1) still('follow');
+  if (!rocky()) continue;
+  Object.assign(galaxy.terrain, { sliced: true, making: undefined });
+  galaxy.terrain.worlds.clear();
+  galaxy.terrain.seen.clear();
+  const pixels = new Uint32Array(env.w * env.h);
+  /** At its aims, and its picture whole: nothing of it still to come. */
+  const there = (how) => {
+    const c = galaxy.visit?.terrain?.c;
+    if (c === undefined) return bad('11. motion off, not on the ground', `galaxy ${dot}, after ${how}`);
+    const off = Math.max(Math.abs(c.lh - c.lhAim), Math.abs(c.user - c.userAim), ...[0, 1, 2].map((k) => Math.max(Math.abs(c.g[k] - c.gAim[k]), Math.abs(c.t[k] - c.tAim[k]))));
+    if (off > 1e-6) bad('11. motion off, on the ground a picture on the way to somewhere', `galaxy ${dot}, after ${how}: ${off.toFixed(4)} from its aim`);
+    engine.render(go.state, go.v, pixels, palette, env);
+    const first = pixels.slice();
+    for (let n = 0; n < 12; n += 1) engine.render(go.state, go.v, pixels, palette, env);
+    let changed = 0;
+    for (let n = 0; n < first.length; n += 1) if (first[n] !== pixels[n]) changed += 1;
+    if (changed > first.length * 0.002) bad('11. motion off, the ground was not ready in its one picture', `galaxy ${dot}, after ${how}: ${((100 * changed) / first.length).toFixed(1)}% of it came later`);
+  };
+  let down = 0;
+  for (; down < 12 && (galaxy.visit.terrain ?? null) === null; down += 1) still('wheel-in');
+  there(`${down} rolls down`);
+  if ((galaxy.visit.terrain ?? null) === null) continue;
+  told.grounds += 1;
+  for (let n = 0; n < 12; n += 1) {
+    const was = GROUNDED.terrainAway(galaxy);
+    still('wheel-in');
+    const now = GROUNDED.terrainAway(galaxy);
+    if (!((was - 1) / (now - 1) > 1.15)) bad('11. motion off, a roll on the ground went nowhere', `galaxy ${dot}, roll ${n}: ${was.toFixed(4)} to ${now.toFixed(4)} radii`);
+    if (n % 4 === 1) there(`roll ${n} on the ground`);
+  }
+  const { c } = galaxy.visit.terrain;
+  const wayTo = (a) => Math.acos(Math.min(1, a[0] * c.g[0] + a[1] * c.g[1] + a[2] * c.g[2]));
+  let from = [...c.g];
+  still('left');
+  if (!(wayTo(from) > 1e-3)) bad('11. motion off, a turn on the ground went nowhere', `galaxy ${dot}`);
+  there('an arrow');
+  // A drag, as the page hands it over: pressed, moved still held, let go.
+  from = [...c.g];
+  let held = from;
+  still('a drag', () => {
+    env.pointer = { x: 240, y: 190, down: true };
+    engine.press(go.state, 240, 190, go.v, env, false);
+    go.step();
+    env.pointer = { x: 280, y: 200, down: true };
+    go.step();
+    held = [...c.g];
+    env.pointer = { x: 280, y: 200, down: false };
+    go.step();
+  });
+  if (!(wayTo(from) > 1e-5)) bad('11. motion off, a drag on the ground went nowhere', `galaxy ${dot}`);
+  if (wayTo(held) > 1e-6) bad('11. motion off, the ground let go flew on', `galaxy ${dot}: ${wayTo(held).toFixed(4)} radians`);
+  there('a drag');
+  still('wide');
+  if ((galaxy.visit?.terrain ?? null) !== null) bad('11. motion off, one ESC did not get off the ground', `galaxy ${dot}: ${GROUNDED.terrainAway(galaxy).toFixed(3)} radii`);
+}
+for (let k = 0; k < 24; k += 1) {
+  const [px, py] = [70 + (k % 6) * 66, 50 + Math.floor(k / 6) * 52];
+  const one = journey(0.3, true);
+  one.point(px, py);
+  const each = stillOf(one);
+  let n = 0;
+  for (; n < 40 && one.state.rung === 'cosmos'; n += 1) one.wait(-600), each('wheel-in');
+  if (one.state.rung === 'cosmos') continue;
+  const all = journey(0.3, true);
+  all.point(px, py);
+  stillOf(all)('a flick', () => {
+    for (let m = 0; m < n; m += 1) all.act('wheel-in');
+  });
+  told.flicks += 1;
+  if (all.state.rung !== one.state.rung || all.state.dot !== one.state.dot) bad('12. motion off, one flick went into another galaxy than its rolls do', `at ${px}, ${py}, ${n} rolls: ${all.state.rung} ${all.state.dot}, not ${one.state.dot}`);
+}
+
 {
   // 7. The wheel (app/lib/backdrops/wheel.ts).
   const { makeRoller } = require(path.join(OUT, 'wheel.js'));
@@ -462,11 +585,11 @@ for (const dot of others(0.3, ['spiral', 'giant'], 3)) {
   for (const line of wrong) problems.set(`7. the wheel: ${line}`, { n: 1, first: '' });
 }
 
-console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${stands} with a galaxy from its own sky, ${rests} rests), out from ${[...outOf].join(', ')}; ${told.past} times past a heart to a star beyond it, ${told.flung} flung out, ${told.stills} still pictures`);
+console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${stands} with a galaxy from its own sky, ${rests} rests), out from ${[...outOf].join(', ')}; ${told.past} times past a heart to a star beyond it, ${told.flung} flung out, ${told.stills} still pictures, ${told.grounds} grounds stood on, ${told.flicks} flicks, ${told.mirrored} rolls undone (${told.beyond} with the heart nearer)`);
 for (const [what, { n, first }] of [...problems].sort()) console.error(`FAIL ${what}: ${n} frames. The first: ${first}`);
-if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || stands < 10 || rests < 3 || told.past < 5 || told.flung < 6 || told.stills < 100) {
+if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || stands < 10 || rests < 3 || told.past < 5 || told.flung < 6 || told.stills < 100 || told.grounds < 2 || told.flicks < 8 || told.mirrored < 20 || told.beyond < 3) {
   console.error('too little of it was tried to say anything');
   process.exit(1);
 }
-console.log(problems.size === 0 ? '10/10 checks passed' : `${problems.size} kinds of frame broken`);
+console.log(problems.size === 0 ? '13/13 checks passed' : `${problems.size} kinds of frame broken`);
 process.exit(problems.size === 0 ? 0 : 1);
