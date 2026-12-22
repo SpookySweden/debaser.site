@@ -40,7 +40,7 @@ Down on a world (under 1.15 of its radii from its middle; back above 1.2) WEIGHT
 **For the coordinator to time on the laptop:** CYCLICAL OMEGA, WEIGHT, the whole web (zoom 1) at 10:00 of the hour, DOT SIZE 4 and 6. It is the dearest view, with the solid dark matter in it. Then the same at 20:00.
 
 ## Proof
-The code proved is `7a155aa5`, with `main` to `ece806cd` in it (STORMS too: its one conflict, in `draw-bodies.ts`, is settled, and its air is heard through `hearAir`). After it come only this report and the last commit. All of it ran on the cloud machine itself.
+The code proved is `7a155aa5`, with `main` to `ece806cd` in it (STORMS too: its one conflict, in `draw-bodies.ts`, is settled, and its air is heard through `hearAir`). All of it ran on the cloud machine itself.
 
 | What | Result |
 |---|---|
@@ -51,6 +51,7 @@ The code proved is `7a155aa5`, with `main` to `ece806cd` in it (STORMS too: its 
 | `drive-seen-in`, `drive-settings-sheet` | Green here, in Chromium. Green on Windows too, three merges earlier (`bf1af425`) |
 | Review by a fresh helper | No fault in the code. It saw the work before the last merges |
 
+- **After that proof** another session pushed to this branch (`c4cb2c6d` to `53ded66e`): AUTO DETAIL and the rest of `main` to `9d1eeef8`, and a newborn hole no bigger on WEIGHT's map than it has grown. This commit is the two joined. Run again on the joined code, all green: `check-omega-seeing` (92 claims, 53 breaks), `same-sky` (1,576 pictures the same), typecheck, lint, `check-omega-clay`, `check-backdrops`, `check-cyclical-readout`, `check-structure`. Not run again on it: the rest of `checks:changed`, the build and the two drives.
 - `check-omega-clay` had one line changed: it asked WEIGHT to draw the clay's own grey picture, and now holds that WEIGHT never does.
 - `check-starfieldplus-grand` sits at its own speed limit on this machine (17 ms): in earlier runs it missed by 0.1 to 0.2 ms, in the last it passed. The old picture is the same cell for cell.
 
