@@ -18,6 +18,8 @@
  *   rests for the day, the day's caps hold through a rebuild, and the PeerTube cap holds inside a batch
  * - the third review's five: an error that never changes spends a look, a picture host's 503 and a host that did not answer are no
  *   verdict however long the outage, a day's rest and the day's asks are kept through a rebuild and pruned by writing anew
+ * - the final review's three: a story's picture, a YouTube still and a sound's wave on a site that is down, says 503 or TIMES OUT is no
+ *   verdict on the story, however many hours it lasts
  * - part 3, by an item's own id and nothing else: a PeerTube catalogue video (Sepia in batches of 20, its own copy first, then the
  *   video's own server's, one instance paced), a TVmaze show, a Wikidata film (TMDB poster, the site's own token, never echoed), a book
  *   (a cover any edition holds, its ISBN's, an archive scan, Gutenberg's); a hostile or missing answer leaves the symbol
@@ -94,6 +96,7 @@ async function main() {
 
   const uu = (n) => `${n.toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`;
   let pt14Down = true;
+  let hangOn = true;
   const visits = [];
   const html = (text, status = 200) => ({ status, type: 'text/html; charset=utf-8', body: text });
   const jpeg = { status: 200, type: 'image/jpeg', body: PHOTO };
@@ -125,6 +128,12 @@ async function main() {
     'logo.example.com/2': html(head('/logo.jpg')),
     'logo.example.com/3': html(head('/logo.jpg')),
     'logo.example.com/logo.jpg': { status: 200, type: 'image/jpeg', body: LOGO },
+    'out503.example.com/story': html(head('https://out503-img.example.com/a.jpg')),
+    'out503-img.example.com/a.jpg': { status: 503, type: 'text/html', body: 'back soon' },
+    'outhang.example.com/story': html(head('https://outhang-img.example.com/a.jpg')),
+    'outhang-img.example.com/a.jpg': { status: 200, type: 'image/jpeg', body: OTHER },
+    'i.ytimg.com/vi/zzzzzzzzzzz/hqdefault.jpg': { status: 503, type: 'text/html', body: 'back soon' },
+    'cdn.freesound.org/displays/402/402999_1_wave_L.png': { status: 503, type: 'text/html', body: 'back soon' },
     'cdn.freesound.org/displays/401/401275_5121236_wave_L.png': { status: 200, type: 'image/png', body: WAVE },
     'sepiasearch.org/images-proxy/AAAAAAAAAAAAAAAA/BBBBBBBB/oneCCCCCCCC': jpeg,
     'sepiasearch.org/images-proxy/AAAAAAAAAAAAAAAA/BBBBBBBB/darkCCCCCCCC': { status: 200, type: 'image/png', body: BLACK },
@@ -177,6 +186,8 @@ async function main() {
       resolve: async (name) => (name === 'house.example.com' ? ['192.168.1.10'] : ['93.184.216.34']),
       connect: async (url, address, init) => {
         if (url.hostname === 'pt14.example.net' && pt14Down) throw new Error('nobody home');
+        // A site that takes the call and never answers: the helper's own ten seconds end it.
+        if (url.hostname === 'outhang-img.example.com' && hangOn) return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new Error('stopped'))));
         visits.push({ at: clock, host: url.hostname, what: `${url.hostname}${url.pathname}`, address });
         if (url.hostname === 'pt13.example.net') clock += 15_000;
         return fetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, { redirect: 'manual', headers: { ...init.headers, 'X-Host': url.hostname }, signal: init.signal });
@@ -186,7 +197,7 @@ async function main() {
     const openverse = async (address) => {
       sounds.push(address);
       const id = address.split('/').at(-2);
-      const file = id.startsWith('0') ? 'https://cdn.freesound.org/previews/401/401275_5121236-hq.mp3' : 'https://example.com/song.mp3';
+      const file = id.startsWith('0') ? 'https://cdn.freesound.org/previews/401/401275_5121236-hq.mp3' : id.startsWith('b') ? 'https://cdn.freesound.org/previews/402/402999_1-hq.mp3' : 'https://example.com/song.mp3';
       return new Response(JSON.stringify({ id, mature: false, thumbnail: null, url: file }), { headers: { 'Content-Type': 'application/json' } });
     };
     // Part 3's pretend sources: Sepia and the instances index, TVmaze, TMDB, Open Library.
@@ -465,6 +476,30 @@ async function main() {
     writeFileSync(join(pruneDir, 'asks.ndjson'), `tvmaze ${clock - 3 * 86_400_000}\ntvmaze ${clock - 1000}\n`);
     await make({ dir: pruneDir }).open();
     ok(readFileSync(join(pruneDir, 'asks.ndjson'), 'utf8') === `tvmaze ${clock - 1000}\n` && !existsSync(join(pruneDir, 'asks.ndjson.new')), "the day's asks are pruned by writing a new file and putting it in place");
+
+    // The final review's three: a picture that cannot be fetched because its site is down says nothing about the story.
+    const out = make({ dir: join(dir, 'outage') });
+    const outRows = [story('out503', 'out503.example.com'), story('outhang', 'outhang.example.com'), story('tube2', 'www.youtube.com', '/watch?v=zzzzzzzzzzz')];
+    const outIds = [...outRows.map((row) => row.item.id), 'openverse:b0000000-0000-4000-8000-000000000000'];
+    out.feed(outRows);
+    await out.idle();
+    await out.asked(outIds);
+    await out.idle();
+    for (let round = 0; round < 3; round += 1) {
+      clock += 61 * 60_000;
+      await out.asked(outIds);
+      await out.idle();
+    }
+    ok(Object.keys(await out.asked(outIds)).length === 0, 'while their pictures cannot be fetched (a 503, a site that never answers) nothing is found');
+    hangOn = false;
+    WEB['out503-img.example.com/a.jpg'] = { status: 200, type: 'image/jpeg', body: PHOTO };
+    WEB['i.ytimg.com/vi/zzzzzzzzzzz/hqdefault.jpg'] = { status: 200, type: 'image/jpeg', body: STILL };
+    WEB['cdn.freesound.org/displays/402/402999_1_wave_L.png'] = { status: 200, type: 'image/png', body: WAVE };
+    clock += 61 * 60_000;
+    await out.asked(outIds);
+    await out.idle();
+    const outFound = await out.asked(outIds);
+    ok(outIds.every((id) => outFound[id] !== undefined), `a story's picture, a YouTube still and a sound's wave on a site that was down, said 503 or timed out are no verdict: found when it is back (${Object.keys(outFound).length} of 4)`);
 
     const shows = ['tvmaze:1', 'tvmaze:2', 'tvmaze:3', 'tvmaze:4'];
     const showsBefore = visits.length;
