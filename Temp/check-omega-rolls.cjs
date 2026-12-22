@@ -560,7 +560,11 @@ for (let k = 0; k < 24; k += 1) {
   one.point(px, py);
   const each = stillOf(one);
   let n = 0;
-  for (; n < 40 && one.state.rung === 'cosmos'; n += 1) one.wait(-600), each('wheel-in');
+  for (; n < 40 && one.state.rung === 'cosmos'; n += 1) {
+    // (All at one moment, as the flick is: in the seconds the rolls would take the web moves by some cells.)
+    one.wait(-700 - (engine.stillSteps * 1000) / 60);
+    each('wheel-in');
+  }
   if (one.state.rung === 'cosmos') continue;
   const all = journey(0.3, true);
   all.point(px, py);

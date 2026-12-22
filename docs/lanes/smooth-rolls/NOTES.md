@@ -34,7 +34,7 @@ Tools: `Temp/look-at-it/trace.cjs` (new), `LOOK_BASE=` a server kept by `film.cj
 |---|---|---|
 | On a world's ground | a roll went 1 or 2 in 100 of a notch, ESC needed dozens of presses | each roll, arrow, turn and drag is there in its one picture; one ESC is back in orbit |
 | The ground in that picture | coarse, 14 to 25% of it still to come, its rivers not made; the ground itself came up to 2 rolls late | whole: drawn again it is the same. It takes ONE picture, not several |
-| One flick from the whole web | went into another galaxy than its rolls one at a time in 5 of 12 places | the same galaxy, 12 of 12 |
+| One flick from the whole web | went elsewhere than the same rolls one at a time in 12 of 36 places | the same, 36 of 36 |
 | In and out past a heart | out went 1.7% of the way off (11 of 1,625) | out undoes in |
 | Left alone | the page drew the same picture again every 2 seconds | nothing is drawn (found by the new drive) |
 
@@ -45,3 +45,5 @@ Claims, each red on the code before: `check-omega-rolls` 11 (the ground), 12 (th
 
 To know:
 - `check-omega-rolls` rule 3 (the hand-over's jump) was changed. The mended roll out sends the random rolls down other roads, and two reds came up. The code before has the same faults on other seeds (20 to 39: 3 there, 2 here). A minute away moves the web itself, so the frame after it isn't measured against the one before; and a galaxy whose middle is off the picture in both frames has 6 cells, not 2. On the picture it is 2, as it was.
+- One picture on the ground can hold a slow machine up: the reviewer timed up to 1 s on first nearing a world at 1920 x 1080, and up to 1.5 s at twice the cells each way. To time at home.
+- The fresh review: no must-fix on the site. It doubted claim 12 (green with the mend out) and saw two spots where a flick still differed. The rolls one at a time were letting the web's clock run on meanwhile; with the clock held the two are the same at 36 of 36, and without the mend 12 of 36 differ. Claim 12 holds the clock now.
