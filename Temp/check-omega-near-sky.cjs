@@ -177,7 +177,14 @@ const STATES = [
     const k = atWorld(p);
     const E = L.of('cyclical/edit-live.ts');
     const g = p.st.galaxy;
-    p.st.edit = E.openEdit(g, W / 2, H / 2, null);
+    // (A press finds what the last picture drew; from the middle outward until it is on a body of this system.)
+    p.draw();
+    let card = null;
+    for (let out = 0; out < 160 && card === null; out += 2) for (let n = 0; n < 24 && card === null; n += 1) {
+      const hit = E.openEdit(g, W / 2 + out * Math.cos((n * Math.PI) / 12), H / 2 + out * Math.sin((n * Math.PI) / 12), null);
+      if (hit !== null && hit.k === k) card = hit;
+    }
+    p.st.edit = card;
     assert.ok(p.st.edit !== null && p.st.edit !== undefined, `the card of the world followed is open (${k})`);
     p.st.editShut = false;
     p.skip(30);
