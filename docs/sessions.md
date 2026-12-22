@@ -294,7 +294,10 @@ disk is deleted: keep nothing there.
 - **Wake and sleep:** the queue wakes it when a step wants it (`google-door.cjs wake` in the lane folder); it switches
   itself off after 15 idle minutes; Google stops it after 12 hours. Running costs about £0.33 an hour, its disk £0.14 a day:
   about 6.8 running hours a day to the end date, unused hours carried over (the door refuses past that).
-  `node "<lane>\google-door.cjs" status` says where it stands.
+  `node "<lane>\google-door.cjs" status` says where it stands. A guard the queue runs (at most every 10 minutes) stops a
+  running one when the budget is spent, the trial has ended, `google.off` is there, or it has run 8 hours on end.
+- **Changing the queue:** the older lane tests time things on SERVER's turn: run them with
+  `HEAVY_STEP_TEST_ALONE_ON_SERVER=1` (honoured only in a copy of the lane), and `lane-tests\speed\test-speed.cjs`.
 - **It takes:** tsc, lint, tokens, verify, the checks that need no database or key, mock browser drives (software
   drawing) and old-against-new speed tests, one at a time. Never the database, the live site, `.env*`, a key, the graphics
   card, a GitHub runner or anything of Luke's outside the public repository.
