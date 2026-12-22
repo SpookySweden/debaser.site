@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
 import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
-import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette } from '../../lib/backdrops/engine';
+import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
+import { autoDots } from '../../lib/backdrops/cyclical/auto-near';
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
 import { setBackdropCard } from '../../lib/backdrops/card';
@@ -183,7 +184,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     retheme();
     // The cell's size is read from the stored settings, never the live ones: a GRID knob set to sway would otherwise start the
     // world again every time its value crossed a whole pixel.
-    const cellNow = () => Math.max(1, Math.round(engine.cell(backdropValues(engine.id))));
+    // OMEGA's AUTO, its last step near something (`../../lib/backdrops/cyclical/auto-near.ts`): dots one size bigger while its readings ask for
+    // it. Nothing is written to the settings.
+    let said: readonly Reading[] = [];
+    const readings = (list: readonly Reading[]) => (said = list);
+    const cellNow = () => Math.max(1, Math.round(engine.cell(backdropValues(engine.id))) + autoDots(said, engine.id === 'cyclical' ? backdropValues(engine.id) : null));
     let cell = cellNow();
     let env: EngineEnv = { w: 1, h: 1, pointer: null, solids: [], random: Math.random };
     let state: State | null = null;
@@ -238,7 +243,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         if (reply.scene !== undefined) tellBackdropScene(reply.scene);
         if (reply.marks !== undefined) setBackdropMarks(reply.marks, cell);
         if (reply.meters !== null && metersOwed !== null) {
-          setBackdropMeters([...reply.meters, { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
+          setBackdropMeters([...readings(reply.meters), { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
           metersOwed = null;
         }
       };
@@ -635,7 +640,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       }
       stepped += steps;
       if (time - reported >= 500 && state !== null) {
-        setBackdropMeters([...(engine.meters?.(state, values, env) ?? []), { id: 'steps', label: 'STEPS A SECOND', value: (stepped * 1000) / (time - reported), most: Math.max(1, engine.rate(values)) }]);
+        setBackdropMeters([...readings(engine.meters?.(state, values, env) ?? []), { id: 'steps', label: 'STEPS A SECOND', value: (stepped * 1000) / (time - reported), most: Math.max(1, engine.rate(values)) }]);
         stepped = 0;
         reported = time;
       }
