@@ -29,6 +29,9 @@ const T = load(path.join(DIR, 'tide.ts'));
 const GR = load(path.join(DIR, 'grains.ts'));
 // The reader: BY FATE (GALAXY-LIFE 20.11: `tideFated`, the default) or the place-that-stars-race-through of 20.9 (`--real`: `tideReal`).
 const REAL = process.argv.includes('--real');
+// GALAXY-LIFE 20.13: `--light` dims each grain by its cell's LIGHT ((area still / area now)^power, 0 under FATE.thin.least); `--power=N` sets the power (0.2).
+const LIGHT = process.argv.includes('--light');
+const powerArg = process.argv.find((a) => a.startsWith('--power='));
 const named = process.argv.slice(2).filter((a) => !a.startsWith('--'))[0];
 const out = named || path.join(ROOT, 'Temp', 'tide', REAL ? 'tide-real-film.gif' : 'tide-fated-film.gif');
 
@@ -38,43 +41,23 @@ const FOLD = SW.moments.fold;
 const disc = (seed) => ({ mass: 1, radius: R, turn: 1, tilt: 0, bearing: 0, seed });
 const tide = (() => { const it = T.makeTide(disc(5), disc(6), SW.path, SW.length, 1e9, [], FOLD, SW.mean); for (;;) { const r = it['next'](); if (r.done) return r.value; } })();
 const GRAINS = [GR.makeGrains('spiral', 5, R, 10), GR.makeGrains('spiral', 6, R, 10)];
-const fate = REAL ? null : T.fateOf(tide, { pass1: SW.moments.pass1, pass2: SW.moments.pass2 });
+if (powerArg) T.FATE.thin.power = Number(powerArg.slice('--power='.length));
+const fate = REAL ? null : T.fateOf(tide, { pass1: SW.moments.pass1, pass2: SW.moments.pass2, apo: SW.moments.apo });
 const shiftOf = (f, d, rg, ag, out) => (REAL ? T.tideReal(tide, f, d, rg, ag, out) : T.tideFated(tide, fate, f, d, rg, ag, out));
-// Grains STRUNG between a tail and the disc (the thinker's least-sure point): a grain whose four stars' fates (W1) differ by more than a half.
-const strung = (() => {
+// Grains SPLIT (GALAXY-LIFE 20.12): a grain whose four stars do not stay together takes ONE star whole; its share a disc is printed.
+const splitShare = (() => {
   if (REAL) return null;
-  const out2 = [0, 0];
+  const share = [0, 0];
   for (let d = 0; d < 2; d += 1) {
-    const ringRad = (k) => R * (T.TIDE.inner + ((1 - T.TIDE.inner) * k) / (T.TIDE.rings - 1));
-    const r0 = ringRad(0);
-    const stepR = (ringRad(T.TIDE.rings - 1) - r0) / (T.TIDE.rings - 1);
     let n = 0;
-    let bad = 0;
+    let split = 0;
     for (let i = 0; i < GRAINS[d].n; i += 7) {
-      const x = GRAINS[d].x[i];
-      const z = GRAINS[d].z[i];
-      const rg = Math.hypot(x, z);
-      const rf = Math.min(T.TIDE.rings - 1, Math.max(0, (rg - r0) / stepR));
-      const ring0 = Math.min(T.TIDE.rings - 2, Math.floor(rf));
-      let lo = 255;
-      let hi = 0;
-      for (const ring of [ring0, ring0 + 1]) {
-        const ringOff = tide.sides[d].ringOff[ring];
-        const u = (Math.atan2(z, x) - fate.t1[d][ring] - ringOff) / ((2 * Math.PI) / T.TIDE.round);
-        const j0 = Math.floor(u);
-        for (let p = 0; p < 2; p += 1) {
-          const j = (((j0 + p) % T.TIDE.round) + T.TIDE.round) % T.TIDE.round;
-          const w = fate.w1[d][ring * T.TIDE.round + j];
-          lo = Math.min(lo, w);
-          hi = Math.max(hi, w);
-        }
-      }
       n += 1;
-      if (hi - lo > 127) bad += 1;
+      if (T.grainSplit(tide, fate, d, Math.hypot(GRAINS[d].x[i], GRAINS[d].z[i]), Math.atan2(GRAINS[d].z[i], GRAINS[d].x[i]))) split += 1;
     }
-    out2[d] = (100 * bad) / n;
+    share[d] = (100 * split) / n;
   }
-  return out2;
+  return share;
 })();
 
 const FRAMES = 60;
@@ -86,7 +69,8 @@ const INKS = [[[110, 82, 28], [190, 145, 50], [255, 215, 100]], [[28, 64, 112], 
 const BG = [10, 9, 18];
 const LABEL = [200, 200, 210];
 const HEART = [255, 255, 255];
-const palette = [BG, ...INKS[0], ...INKS[1], LABEL, HEART];
+const FAINT = [[60, 46, 16], [16, 36, 64]];
+const palette = [BG, ...INKS[0], ...INKS[1], LABEL, HEART, ...FAINT];
 const stage = (f) => (f >= FOLD - 1e-9 ? 'FOLD' : f < 100 / 480 ? 'APPROACH' : f < 140 / 480 ? 'FIRST PASS' : f < 240 / 480 ? 'TIME APART' : 'SECOND PASS');
 const FONT = {
   A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100',
@@ -104,32 +88,36 @@ const lines = [];
 for (let n = 0; n < FRAMES; n += 1) {
   const f = F0 + ((FOLD - F0) * n) / (FRAMES - 1);
   SW.path(f, p6);
-  const counts = [new Uint8Array(SIDE * SIDE), new Uint8Array(SIDE * SIDE)];
+  const counts = [new Float32Array(SIDE * SIDE), new Float32Array(SIDE * SIDE)];
   const to = (wx, wz) => [Math.round((wx / SPAN + 0.5) * SIDE), Math.round((wz / SPAN + 0.5) * SIDE)];
   let beyond = 0;
   let total = 0;
+  const tailLights = [];
   for (let d = 0; d < 2; d += 1) {
     const g = GRAINS[d];
     for (let i = 0; i < g.n; i += EVERY) {
       const gx = g.x[i];
       const gz = g.z[i];
+      o[3] = 1;
       shiftOf(f, d, Math.hypot(gx, gz), Math.atan2(gz, gx), o);
+      const light = LIGHT && !REAL ? o[3] : 1;
+      if (!REAL && Math.hypot(gx + o[0], gz + o[2]) > 2 * R) { tailLights.push(o[3]); }
       const x = gx + o[0];
       const z = gz + o[2];
       total += 1;
       if (d === 0 && Math.hypot(x, o[1], z) > 2 * R) beyond += 1;
       const [a, b] = to((d === 0 ? p6[0] : p6[3]) + x, (d === 0 ? p6[2] : p6[5]) + z);
-      if (a >= 0 && a < SIDE && b >= 0 && b < SIDE && counts[d][b * SIDE + a] < 255) counts[d][b * SIDE + a] += 1;
+      if (a >= 0 && a < SIDE && b >= 0 && b < SIDE && counts[d][b * SIDE + a] < 255) counts[d][b * SIDE + a] += light;
     }
   }
   const index = new Uint8Array(SIDE * SIDE);
   for (let k = 0; k < SIDE * SIDE; k += 1) {
     const a = counts[0][k];
     const b = counts[1][k];
-    if (a === 0 && b === 0) continue;
-    const shade = (c) => (c >= 6 ? 2 : c >= 3 ? 1 : 0);
-    if (a >= b) index[k] = 1 + shade(a);
-    else index[k] = 4 + shade(b);
+    if (a < 0.25 && b < 0.25) continue; // under a quarter of a grain's light: nothing shows
+    const shade = (c) => (c >= 6 ? 2 : c >= 3 ? 1 : c >= 1 ? 0 : -1); // -1: FAINT (a dimmed grain: light under 1 grain's worth)
+    if (a >= b) index[k] = shade(a) < 0 ? 9 : 1 + shade(a);
+    else index[k] = shade(b) < 0 ? 10 : 4 + shade(b);
   }
   for (const [hx, hz] of [[p6[0], p6[2]], [p6[3], p6[5]]]) {
     const [a, b] = to(hx, hz);
@@ -143,12 +131,14 @@ for (let n = 0; n < FRAMES; n += 1) {
     x += 8;
   }
   gif.writeFrame(index, SIDE, SIDE, { palette, delay: 90, repeat: 0 });
-  lines.push(`frame ${n + 1}: ${stage(f)}, moment ${f.toFixed(4)}, hearts ${(Math.hypot(p6[3] - p6[0], p6[5] - p6[2]) / R).toFixed(2)} R apart, ${((100 * beyond) / (total / 2)).toFixed(1)}% of A's grains beyond 2 R of its heart`);
+  tailLights.sort((x, y) => x - y);
+  const tailNote = REAL || tailLights.length === 0 ? '' : `; tail grains (past 2 R of their heart, ${tailLights.length}): median light ${tailLights[tailLights.length >> 1].toFixed(2)}, ${(100 * tailLights.filter((v) => v === 0).length / tailLights.length).toFixed(0)}% not drawn`;
+  lines.push(`frame ${n + 1}: ${stage(f)}, moment ${f.toFixed(4)}, hearts ${(Math.hypot(p6[3] - p6[0], p6[5] - p6[2]) / R).toFixed(2)} R apart, ${((100 * beyond) / (total / 2)).toFixed(1)}% of A's grains beyond 2 R of its heart${tailNote}`);
 }
 gif.finish();
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, Buffer.from(gif.bytes()));
 console.log(`the film: ${FRAMES} frames from moment ${F0} to the fold ${FOLD.toFixed(4)}, each ${SIDE} px and 14 radii across, ${GRAINS[0].n / EVERY} grains a disc moved by ${REAL ? 'tideReal' : 'tideFated'} (every ${EVERY}th), 90 ms a frame, the hearts white`);
 for (const l of lines.filter((_, i) => i % 6 === 0 || i === lines.length - 1)) console.log(l);
-if (strung) console.log(`grains STRUNG between a tail and the disc (the four stars' fates, W1, differ by more than a half): host ${strung[0].toFixed(1)}%, visitor ${strung[1].toFixed(1)}% of the grains`);
+if (splitShare) console.log(`grains SPLIT (their four stars do not stay together: each takes one star whole): host ${splitShare[0].toFixed(1)}%, visitor ${splitShare[1].toFixed(1)}% of the grains`);
 console.log(`wrote ${out} (${(fs.statSync(out).size / 1024).toFixed(0)} kB)`);

@@ -66,6 +66,7 @@ import BackdropSettingsWindow, { BackdropKey } from './components/BackdropSettin
 import { siteFillBootScript } from './lib/ui/site-fill';
 import { siteHiddenBootScript } from './lib/ui/site-hidden';
 import { sidePanelBootScript } from './lib/ui/side-panel-place';
+import { footHideBootScript } from './lib/ui/foot-hide';
 import DockMount from './components/dock/DockMount';
 import DesktopOnly from './components/phone/DesktopOnly';
 import MediaWarm from './components/MediaWarm';
@@ -124,7 +125,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           later - and it exists because those writes land in a React effect, which is one painted frame
           too late: a reader who chose the dark theme saw a white flash first. */}
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript() + cursorBootScript() + backdropBootScript() + gateBootScript() + constitutionBootScript() + siteFillBootScript() + siteHiddenBootScript() + sidePanelBootScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript() + cursorBootScript() + backdropBootScript() + gateBootScript() + constitutionBootScript() + siteFillBootScript() + siteHiddenBootScript() + sidePanelBootScript() + footHideBootScript() }} />
         {/* Whose tabs may tell REMOTE "here I am" (the hash of the owner's account, see above): asks nothing, opens nothing. */}
         {remoteHint ? <meta name="debaser-remote" content={remoteHint} /> : null}
       </head>

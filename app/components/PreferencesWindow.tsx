@@ -32,6 +32,9 @@ import { explain } from '../lib/ui/explain';
 import { setExplainMode, useExplainMode } from '../lib/ui/explain-mode';
 import { setLookChoice, useLookChoice } from '../lib/profile/borrowed-look';
 import { setAutoplayChoice, useAutoplayChoice } from '../lib/profile/use-profile-autoplay';
+import { footHides, footHidesOnServer, setFootHides, subscribeToFootHide } from '../lib/ui/foot-hide';
+import { setKeysInPicture, useKeysInPicture } from '../lib/watch/keys-in-picture';
+import { useOptionalAuth } from './AuthProvider';
 
 /** The window's name on the page (`data-dock-window`); the layout store knows it as `PREFERENCES_LAYOUT`. */
 const PREFERENCES_ID = 'preferences';
@@ -322,6 +325,57 @@ function ProfileLookChoice() {
   );
 }
 
+/**
+ * DOCK AND PLAYER BAR: STAYS / HIDES (Luke, 2026-12-22: "make it a setting in preferances too to keep track"): the same switch
+ * as the arrow at the end of the dock (`../lib/ui/foot-hide.ts`). Kept in this browser. Under it, a room's
+ * `[ KEYS IN THE PICTURE ]`, the same switch as in the player's OPTIONS (`../lib/watch/keys-in-picture.ts`), here so it is found.
+ */
+function FootChoice() {
+  const hides = useSyncExternalStore(subscribeToFootHide, footHides, footHidesOnServer);
+  const user = useOptionalAuth()?.user ?? null;
+  const keysInPicture = useKeysInPicture(user?.id ?? null);
+  return (
+    <section className="mt-2 hidden sm:block">
+      <div className={TITLE_BAR_INACTIVE}>
+        <span>DOCK AND PLAYER BAR</span>
+      </div>
+      <p className="flex flex-wrap gap-1 p-2" role="group" aria-label="DOCK AND PLAYER BAR" data-preferences-foot={hides ? 'hides' : 'stays'}>
+        <button
+          type="button"
+          aria-pressed={!hides}
+          onClick={() => setFootHides(false)}
+          className={hides ? PLATE : PLATE_PRESSED}
+          {...explain('Keeps the dock and the player bar standing on the bottom edge.', 'The way it always was. The same switch as the arrow at the end of the dock. Kept in this browser.')}
+        >
+          [ STAYS ]
+        </button>
+        <button
+          type="button"
+          aria-pressed={hides}
+          onClick={() => setFootHides(true)}
+          className={hides ? PLATE_PRESSED : PLATE}
+          {...explain('Puts the dock and the player bar away until you rest the pointer on the very bottom edge of the screen.', 'They come up over the page after about half a second and go again when the pointer leaves them. Windows use the room. Nothing rises while a video is fullscreen. Tab still reaches their keys. Kept in this browser.')}
+        >
+          [ HIDES ]
+        </button>
+      </p>
+      <p className="px-2 text-label font-bold text-ink">IN A ROOM</p>
+      <p className="p-2">
+        <button
+          type="button"
+          aria-pressed={keysInPicture}
+          onClick={() => setKeysInPicture(!keysInPicture)}
+          className={keysInPicture ? PLATE_PRESSED : PLATE}
+          data-preferences-keys-in-picture={keysInPicture ? 'on' : 'off'}
+          {...explain(keysInPicture ? "Takes the playback keys off the foot of a room's picture." : "Puts the playback keys along the foot of a room's picture too.", 'They show while the pointer moves over the picture and go 3 seconds after it stops. The same switch as in the player bar\'s OPTIONS. Saved to your account.')}
+        >
+          [ KEYS IN THE PICTURE: {keysInPicture ? 'ON' : 'OFF'} ]
+        </button>
+      </p>
+    </section>
+  );
+}
+
 /** ASK (the start), ALWAYS SHOW or NEVER: one of three, the chosen one pressed in. */
 function OutsidePicturesChoice() {
   const { mode } = useSyncExternalStore(subscribeToOutsidePictures, outsidePicturesState, outsidePicturesServerState);
@@ -559,6 +613,9 @@ export default function PreferencesWindow() {
 
       {/* Whose look a profile shows (SPEC-profile-pages.md, part 2): the same switch as on a profile's NAME CARD. */}
       <ProfileLookChoice />
+
+      {/* The dock and the player bar standing or hiding, and a room's keys in the picture (Luke, 2026-12-22). */}
+      <FootChoice />
 
       {/* Phone view or desktop for this browser (R1201-18): one line, at every width. */}
       <LayoutChoiceRow />

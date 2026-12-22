@@ -6,7 +6,8 @@
 //   3. THE RUSH (0.06): streamers about 10 a second; the gas falls at least 5 times the groove's mean inward speed.
 //   4. THE SEED (0.2): slower than the rush, about 1 a second.
 //   5. LIT (starless false) and STARFIELDPLUS: none of it is drawn. Cost: what drawing it takes a frame, over the run.
-// Plants (--plant NAME, the check must go red): rate (the rush streams at the groove's rate), outward (the gas drifts out), ripple
+//   6. EVERY SIZE OF HEART: small to big, the groove's 1 and the rush's 10 a second hold from the start (the galaxy above is one size only).
+// Plants (--plant NAME, the check must go red): rate (the rush streams at the groove's rate), start (every heart starts at one rate), outward (the gas drifts out), ripple
 // (a ripple every frame), still (the gas does not move). With --strip file.png: the four states.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -46,6 +47,7 @@ fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(SRC, 'app', 'lib'), { recursi
   let t = fs.readFileSync(f, 'utf8');
   const swap = (a, b) => { assert.ok(t.includes(a), 'the plant has its line: ' + a); t = t.replace(a, b); };
   if (PLANT === 'rate') swap('rush: 10, seed: 1 }', 'rush: 1, seed: 1 }');
+  if (PLANT === 'start') swap('rate: rateFor(phase, heart.r, reach, edge)', "rate: phase === 'rush' ? 9 : 1");
   if (PLANT === 'outward') swap('g.rho[i] -= v * dt;', 'g.rho[i] += v * dt;');
   if (PLANT === 'ripple') swap('if (g.was <= 0 && share > 0) g.ripple = 0;', 'if (share > 0) g.ripple = 0;');
   if (PLANT === 'still') swap('g.rho[i] -= v * dt;', 'g.rho[i] -= 0 * v * dt;');
@@ -226,6 +228,29 @@ g.features.omega = false;
 frames(0, 1);
 want(unlitSeen.places === -1, '5. STARFIELDPLUS: the gas is not drawn');
 g.features.omega = true;
+// 6. EVERY SIZE OF HEART: the arithmetic alone, 6 galaxies a size, the 30 s after the first 6
+{
+  const GAS = require(OUT + '/starfieldplus/unlitgas.js');
+  const { HEARTGAS } = require(OUT + '/starfieldplus/heartgas.js');
+  for (const r of [4, 14, 30, 45]) {
+    const rates = [['THE GROOVE', 0, 0.5, 2], ['THE RUSH', 0.06, 6, 14]].map(([name, share, least, most]) => {
+      let fell = 0;
+      for (let galaxy = 0; galaxy < 6; galaxy += 1) {
+        const gas = GAS.newUnlitGas(galaxy * 7919 + 11, HEARTGAS.reach * GAS.gulfOf(r));
+        let early = 0;
+        for (let j = 1; j <= 36 * 30; j += 1) {
+          GAS.stepUnlit(gas, { heart: { x: 0, y: 0, z: 0, r }, share, dt: 1 / 30 });
+          if (j === 6 * 30) early = gas.streams.fallen;
+        }
+        fell += gas.streams.fallen - early;
+      }
+      const rate = fell / 6 / 30;
+      want(rate >= least && rate <= most, `6. EVERY SIZE: ${name} of a heart of radius ${r}: ${least} to ${most} down a second (${rate.toFixed(2)})`);
+      return `${name} ${rate.toFixed(2)}`;
+    });
+    console.log(`  a heart of radius ${r}: ${rates.join(', ')} down a second`);
+  }
+}
 // the cost a frame
 const order = ms.slice();
 console.log('  first frames (ms): ' + order.slice(0, 6).map((x) => x.toFixed(2)).join(', ') + '; the worst at frame ' + order.indexOf(Math.max(...order)) + ' of ' + order.length + '; over 3 ms: ' + order.filter((x) => x > 3).length + ' at frames ' + order.map((x, i) => (x > 3 ? i + ':' + x.toFixed(0) : '')).filter(Boolean).slice(0, 45).join(' '));
