@@ -37,7 +37,7 @@ export const LOOK = {
   light: 600,
 };
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
-export const NEAR = 1;
+export const NEAR = 0.7;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
 const GRAIN = 0.17;
 /** A slab is closed when this much dust is in it (magnitudes), so what is behind it is dimmed by it. */

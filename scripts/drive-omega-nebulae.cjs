@@ -4,7 +4,7 @@
  * from the helper thread (a second worker beside the sky's), sharpens, and changes while the page is left alone. Pictures kept; no page errors;
  * how long till the first cloud is there, and the longest the sky went without a picture meanwhile (no verdict on speed: a machine with no graphics card).
  *
- *   node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs [--stars 70]
+ *   node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs [--stars 70] [--cycle 425: the same moment of the same cycle again] [--find 2: how many great clouds to look at]
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -42,7 +42,7 @@ const spiralDots = (cosmos, f, later) => {
 const VALUES = K.parseValues(CYCLICAL_DEF, { detail: 'high', cell: CELL });
 function spiralAt(ms, later) { clockBy = ms - Date.now(); const env = { w: 228, h: 128, pointer: null, solids: [], random: Math.random, ground: 0 }, state = D.omegaEngine.init(env, VALUES); D.omegaEngine.step(state, VALUES, env); return spiralDots(state.cosmos, C.cycleAt(ms, 60).f, later); }
 /** A moment half way through a cycle with such a spiral there for the next minutes. */
-function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n = n0; n < n0 + 3; n += 1) for (const share of [0.44, 0.42, 0.4, 0.46, 0.38, 0.48]) { const ms = C.CYCLE_EPOCH + (n + share) * 3_600_000, dots = [0, 60_000, 240_000].map((d) => spiralAt(ms + d, d > 0)), there = dots[0].filter((d) => dots.every((l) => l.includes(d))); if (there.length === 0) continue; clockBy = ms - Date.now(); const env = { w: 384, h: 216, pointer: null, solids: [], random: Math.random }, cosmos = S.cyclicalEngine.init(env, VALUES); S.cyclicalEngine.step(cosmos, VALUES, env); const off = (d) => { const p = S.dotAt(cosmos, d, env); return Math.hypot(p.x - 192, p.y - 108); }; const dot = there.sort((a, b) => off(a) - off(b))[0]; if (off(dot) < 100) return [ms, dot]; } throw new Error('no such spiral in the next cycles'); }
+function chooseMoment() { const n0 = Number(arg('--cycle', C.cycleAt(Date.now(), 60).n + 1)); for (let n = n0; n < n0 + 3; n += 1) for (const share of [0.44, 0.42, 0.4, 0.46, 0.38, 0.48]) { const ms = C.CYCLE_EPOCH + (n + share) * 3_600_000, dots = [0, 60_000, 240_000].map((d) => spiralAt(ms + d, d > 0)), there = dots[0].filter((d) => dots.every((l) => l.includes(d))); if (there.length === 0) continue; clockBy = ms - Date.now(); const env = { w: 384, h: 216, pointer: null, solids: [], random: Math.random }, cosmos = S.cyclicalEngine.init(env, VALUES); S.cyclicalEngine.step(cosmos, VALUES, env); const off = (d) => { const p = S.dotAt(cosmos, d, env); return Math.hypot(p.x - 192, p.y - 108); }; const dot = there.sort((a, b) => off(a) - off(b))[0]; if (off(dot) < 100) return [ms, dot]; } throw new Error('no such spiral in the next cycles'); }
 
 (async () => {
   const [moment, dot] = chooseMoment();
@@ -87,7 +87,7 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
   const press = async (name) => { const W = '[data-dock-window="aquarium"]'; if ((await page.locator(W).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click()); await page.locator(`${W} [data-backdrop-knob="${name}"]`).waitFor({ state: 'attached', timeout: 30000 }); await page.evaluate((s) => document.querySelector(s).click(), `${W} [data-backdrop-knob="${name}"]`); await page.keyboard.press('Escape'); };
   // On from star to star, till one has a great cloud by it, or stands in one.
   let best = 0, found = 0;
-  for (let k = 0; k < Number(arg('--stars', 70)) && found < 2; k += 1) {
+  for (let k = 0; k < Number(arg('--stars', 70)) && found < Number(arg('--find', 2)); k += 1) {
     await press('next');
     await sleep(4800);
     v = await seen();

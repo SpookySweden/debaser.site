@@ -45,7 +45,7 @@ export const LEAST = 0.035;
  * THE MOST A CLOUD MAY DO TO A CELL, by how far you are from its middle (its own sizes): standing in it, `light` of a full ink and `hides` of what
  * is behind it, a faint veil; more the farther you draw off, and all of it from `to`, where it is a thing before you and not the air about you.
  */
-export const VEILED = { light: 0.3, hides: 0.5, from: 0.98, to: 2.6 };
+export const VEILED = { light: 0.3, hides: 0.5, from: 0.98, to: 2.3 };
 const drawnOff = (off: number): number => {
   const t = Math.max(0, Math.min(1, (off - VEILED.from) / (VEILED.to - VEILED.from)));
   return t * t * (3 - 2 * t);
@@ -90,9 +90,11 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
   out.r = red;
   out.g = green;
   out.b = blue;
-  // (A gentle shoulder on how bright it is, and none on its colour: as `layers.ts` `tone` has it.)
-  const much = Math.max(red, green, blue) * inks.expose;
-  out.most = light <= 0 ? 0 : (much <= 0.6 ? much : 0.6 + 0.4 * (1 - Math.exp(-(much - 0.6) / 0.6))) * (held / light);
+  // (A gentle shoulder on how bright it is, and none on its colour: as `layers.ts` `tone` has it. Held under a low ceiling the bright goes down with it and the
+  // faint only half as much, so a thin veil is still seen and a thick one still has its shape.)
+  const ceiling = light <= 0 ? 1 : held / light;
+  const much = (Math.max(red, green, blue) * inks.expose) / Math.sqrt(ceiling);
+  out.most = ceiling * (much <= 0.6 ? much : 0.6 + 0.4 * (1 - Math.exp(-(much - 0.6) / 0.6)));
   out.hides = 1 - pass;
   return out;
 }
