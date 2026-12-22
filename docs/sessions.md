@@ -280,9 +280,9 @@ There are two kinds of speed question, and each has its machines:
 - **OMEGA:** `node scripts/omega-old-new.cjs <old sha> [--control]` under `--old-new` (the web, a galaxy, a star, a world,
   the ground, the court round a giant hole, the fall into a galaxy; DETAIL HIGH). `omega-fast-enough.cjs` is the laptop's
   table (DOT SIZE 4, 5, 6 at DETAIL AUTO; `--browser` in headless Edge; `--control`); call it directly, it takes the
-  laptop's slot itself. The two home-only speed checks (check-cyclical-dive, check-starfieldplus-grand) hold no
-  frame time on SERVER. **Not yet:** other checks with a limit in ms (check-cyclical, check-omega-foresee and the rest of
-  `TIMING` in `scripts/run-checks.cjs`) still judge it wherever `npm run checks` runs them, SERVER included.
+  laptop's slot itself. No check holds a speed limit on SERVER: check-cyclical-dive and check-starfieldplus-grand by
+  their own switches, the other 40 through `Temp/speed.cjs` (`inTime(...)` round the limit; `CHECK_SPEED=off` leaves it out
+  anywhere). A new speed claim goes through it too. A clock that proves what the code does (it gives up after 5 s) stays held.
 - **The laptop is Luke's own** (the floor for OMEGA): one job at a time, only while plugged in and at 20% battery or more,
   nothing left behind, no setting changed.
 - **GitHub's computers** are good enough for an old-against-new run in turns on one job when the difference you expect is
