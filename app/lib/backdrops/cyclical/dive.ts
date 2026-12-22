@@ -45,7 +45,7 @@ import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt } from './cosmology';
 import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
-import { cycleMs, easedShare, heldShare, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, slowShare, speedNow, worldSince, worldUntil, type SimClock } from './sandbox';
+import { cycleMs, easedShare, heldShare, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
@@ -2073,13 +2073,17 @@ function marksOmega(state: OmegaState, values: Values, env: EngineEnv): unknown 
     looked: lookedAt(state, galaxy),
     memory: log.memory,
   });
-  // A slow pace: the marks' words give world time, a FATED one's too (its countdown is the shared clock's).
-  const slow = slowShare(state.cosmos.root.sandbox.clock) !== undefined;
+  // On your own clock, at any speed, the marks' words give the time on it (a FATED one's own countdown is the shared clock's).
+  const clock = state.cosmos.root.sandbox.clock;
   const share = shareNow(state.cosmos, values);
   const fatedSaid = (key: string): MarkOut['fated'] => {
     const said = fatedOut(key);
-    return said === undefined || !slow ? said : { ...said, world: worldUntil(share, said.left, minutesOf(values)) };
+    return said === undefined || !clock.own ? said : { ...said, world: worldUntil(share, said.left, minutesOf(values)) };
   };
+  // Any other crash is the galaxy's own, in its seconds. Ahead: what your clock runs while the bodies get there (they go at most
+  // TIME_MOST hours a second, however fast the clock). Behind: the bodies' own time, an hour a second.
+  const time = clock.pace > 0 ? Math.max(1, clock.pace / (TIME_MOST * HOUR_S)) * HOUR_S : worldPace(clock, CYCLICAL_CLOCK.now(), minutesOf(values)) / (values.time as number);
+  const crashSaid = (soon: boolean, ago: number): number | undefined => (!clock.own || !Number.isFinite(time) || (!soon && !(clock.pace > 0)) ? undefined : ago * (soon ? time : HOUR_S));
   const inSystem = new Map<number, number>();
   for (const c of cands) inSystem.set(c.system, (inSystem.get(c.system) ?? 0) + 1);
   const marks: MarkOut[] = [];
@@ -2089,12 +2093,12 @@ function marksOmega(state: OmegaState, values: Values, env: EngineEnv): unknown 
     else seenPlace(galaxy, { x: m.x, y: m.y, z: m.z }, markAt);
     project(galaxy.camera, markAt.x, markAt.y, markAt.z, galaxy.w, galaxy.h, marked);
     if (marked.depth < NEAR_PLANE || marked.sx < -8 || marked.sx > galaxy.w + 8 || marked.sy < -8 || marked.sy > galaxy.h + 8) continue;
-    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true, fated: fatedSaid(m.key), sys: m.system, all: inSystem.get(m.system) ?? 1 });
+    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, world: crashSaid(m.soon, now - m.t), words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true, fated: fatedSaid(m.key), sys: m.system, all: inSystem.get(m.system) ?? 1 });
   }
   const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
   if (marks.length === 0 && state.marksSent === sent) return undefined;
   state.marksSent = sent;
-  return { mode, now, rate: galaxy.simRate ?? 1, world: slow, marks };
+  return { mode, now, rate: galaxy.simRate ?? 1, marks };
 }
 
 /**
@@ -2102,6 +2106,7 @@ function marksOmega(state: OmegaState, values: Values, env: EngineEnv): unknown 
  * only while there are some (or once, empty, when the last has gone), like the galaxy's.
  */
 function marksWeb(state: OmegaState, mode: Mode, values: Values, env: EngineEnv): unknown {
+  const own = state.cosmos.root.sandbox.clock.own;
   const found = mode === 'off' ? [] : webMarksOf(state.cosmos, env, minutesOf(values));
   const marks: MarkOut[] = found.map((m) => ({
     key: 'w' + m.dot,
@@ -2115,12 +2120,12 @@ function marksWeb(state: OmegaState, mode: Mode, values: Values, env: EngineEnv)
     fast: false,
     outcome: 'swallowed',
     made: 0,
-    web: { left: m.left, years: m.years, knot: m.knot, kind: m.kind },
+    web: { left: m.left, years: m.years, knot: m.knot, kind: m.kind, world: own ? worldUntil(state.cosmos.rails.f, m.left, minutesOf(values)) : undefined },
   }));
   const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
   if (marks.length === 0 && (state.marksSent === undefined || state.marksSent === sent)) return undefined;
   state.marksSent = sent;
-  return { mode, now: 0, rate: 1, world: slowShare(state.cosmos.root.sandbox.clock) !== undefined, marks };
+  return { mode, now: 0, rate: 1, marks };
 }
 
 export const omegaEngine: Engine<OmegaState> = {
