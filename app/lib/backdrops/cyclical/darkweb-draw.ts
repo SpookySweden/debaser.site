@@ -146,7 +146,10 @@ export function drawClay(pixels: Uint32Array, w: number, h: number, view: LayerV
     const down = Math.min(h - strip, apart);
     for (let n = 0; n < blocks; n += 1) {
       const m = n + 1;
-      const [up00, up01, up10, up11] = [head[m], head[m + 1], foot[m], foot[m + 1]];
+      const up00 = head[m];
+      const up01 = head[m + 1];
+      const up10 = foot[m];
+      const up11 = foot[m + 1];
       if (up00 <= 0 && up01 <= 0 && up10 <= 0 && up11 <= 0) continue;
       const slope00 = (up01 - head[m - 1]) * by;
       const slope01 = (head[m + 2] - up00) * by;
