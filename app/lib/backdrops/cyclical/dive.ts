@@ -371,7 +371,7 @@ function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
 const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()), n: cosmos.n, hole: cosmos.cycle.holes[cosmos.cycle.owner[lifeDotOf(cosmos, dot)]].id, kind: swallowWords(cosmos, dot).kind });
 
 /** OUT BEFORE THE END (`way-out.ts`): whether the galaxy you are in is gone from the map now. (Not one put in by hand, by a check.) */
-function goneNow({ phase, cosmos }: OmegaState, values: Values): Why | null {
+export function goneNow({ phase, cosmos }: OmegaState, values: Values): Why | null {
   if (phase === null || phase === undefined) return null;
   const now = cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset);
   // (Its dot lost while SURVEY was open, `survey.ts`: its cycle is still known.)
@@ -753,6 +753,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   // (HOME by another of its dots, once its own is taken: there is nothing to go into.)
   state.due = null;
   if (goneAt(lifeOf(cosmos, dot), { n: cosmos.n, f: cosmos.rails.f })) return;
+  state.dark = 0;
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
   rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));
   markVisited(seed);

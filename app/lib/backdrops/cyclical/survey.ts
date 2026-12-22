@@ -7,7 +7,7 @@ import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { OPENING, shownScale } from './darkmatter';
-import { climb, omegaEngine, STAND, WEB_EASE, type OmegaState } from './dive';
+import { climb, goneNow, omegaEngine, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
 import { H, W } from './rails';
@@ -230,6 +230,22 @@ function putBack(state: OmegaState, survey: Survey): void {
   if (state.phase) Object.assign(state.phase, { of: state.phase.life?.n ?? state.phase.of, life: null });
 }
 
+/** The galaxy you are in left while the chart is open, as rolling out of it leaves it, at once. */
+function leaveNow(state: OmegaState, survey: Survey, values: Values, env: EngineEnv): void {
+  if (state.rung !== 'galaxy') return;
+  const { cosmos } = state;
+  carry(survey.own, survey.left);
+  cosmos.root = survey.left;
+  climb(state, values, { ...env, still: true });
+  carry(survey.left, survey.own);
+  cosmos.root = survey.own;
+}
+
+/** OUT BEFORE THE END (`way-out.ts`): gone while the chart was open, it is not there to go back into: the way back is to the web, over its hole. */
+function leaveGone(state: OmegaState, survey: Survey, values: Values, env: EngineEnv): void {
+  if (survey.mode !== 'out' && goneNow(state, values) !== null) leaveNow(state, survey, values, env);
+}
+
 /** Off to a place on the chart: the web from here on, through the chart's own camera. */
 function goThere(state: OmegaState, survey: Survey, values: Values, env: EngineEnv): void {
   const { cosmos } = state;
@@ -244,14 +260,8 @@ function goThere(state: OmegaState, survey: Survey, values: Values, env: EngineE
   }
   own.camTo = { ...own.cam };
   SURVEYS.delete(state);
-  if (state.rung === 'galaxy') {
-    // (Left as rolling out of it leaves it, at once; then the chart's camera, not the one that stands at its dot.)
-    carry(own, survey.left);
-    cosmos.root = survey.left;
-    climb(state, values, { ...env, still: true });
-    carry(survey.left, own);
-    cosmos.root = own;
-  }
+  // (Then the chart's camera, not the one that stands at its dot.)
+  leaveNow(state, survey, values, env);
   const { x0, y0 } = boxOf(env);
   const go = goOf(own);
   go.px += x0;
@@ -303,6 +313,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     putBack(state, survey);
     return omegaEngine.step(state, values, env);
   }
+  leaveGone(state, survey, values, env);
   if (survey.mode === 'on') {
     settle(survey, cosmos);
     const { cam } = own;
@@ -495,6 +506,9 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   }
   if (name === SURVEY_ACTION || name === 'wide') {
     if (survey.mode === 'there') return;
+    leaveGone(state, survey, values, env);
+    // (A touch: the view you go back to is left where it is.)
+    state.parked = null;
     if (env.still === true) putBack(state, survey);
     else if (survey.mode !== 'back') turn(state, survey, 'back', env);
     else if (name === SURVEY_ACTION) turn(state, survey, 'out', env);

@@ -142,7 +142,8 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
       D.omegaEngine.render(state, values, px, palette, env);
     }
     ok(worst < 0.03, `${who}: inside it is as old as its dot on the web (${worst.toFixed(3)} apart at most)`);
-    ok(seen.size > 0 && state.rung === 'galaxy', `${who}: it has been through ${[...seen].join(', ')} with somebody inside`);
+    ok(who === 'HOME' || seen.has('fading') || seen.has('spent'), `${who}: seen to its old age (${[...seen].join(', ')})`);
+    ok(state.rung === 'galaxy', `${who}: it has been through ${[...seen].join(', ')} with somebody inside`);
     now = moment(N, cycle.swallow[dot]) + 50;
     go(30);
     const words = READ.galaxyLines(D.omegaEngine.meters(state, values, env)).galaxy;

@@ -191,7 +191,8 @@ for (let n = FIRST; n < FIRST + 4; n += 1) {
   ok(low !== null && lowAgain !== null && lowAgain.words === low.words, `cycle ${n}: at DETAIL LOW, built again after a LOW HOME played on, the same ${low && low.count} events (${parted(low && low.words, lowAgain && lowAgain.words)})`);
   if (low !== null) details.push([n, first, low]);
   const late = homeList(n, 0.6, 'high');
-  if (late !== null && !late.shut) ok(late.words === first.words, `cycle ${n}: HOME entered later in the cycle (60%), the same ${first.count} events (${parted(first.words, late && late.words)})`);
+  ok(late !== null, `cycle ${n}: at 60% one of its dots is still there`);
+  if (!late.shut) ok(late.words === first.words, `cycle ${n}: HOME entered later in the cycle (60%), the same ${first.count} events (${parted(first.words, late && late.words)})`);
   // Every other way in, early and late, HOME's own dot taken or not.
   for (const share of [0.3, 0.6, 0.72]) {
     const first0 = share === 0.3 ? first : share === 0.6 ? late : homeList(n, share, 'high');
