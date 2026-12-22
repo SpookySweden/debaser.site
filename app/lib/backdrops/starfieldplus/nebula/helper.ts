@@ -58,26 +58,28 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
     return made;
   };
   const making = (b: Block): Generator<void, Volume, void> => makeNebula({ ...b.making, side: b.side });
+  /** Goes on with the making for so long (ms). */
+  const goOn = (ms: number): void => {
+    const job = line[0];
+    if (job === undefined) return;
+    const until = now() + ms;
+    if (!kept.has(nameOf(job.block))) {
+      job.work ??= making(job.block);
+      for (;;) {
+        const step = job.work.next();
+        if (step.done === true) {
+          put(nameOf(job.block), step.value);
+          break;
+        }
+        if (now() >= until) return;
+      }
+    }
+    line.shift();
+    say({ type: 'made', id: job.id }, []);
+  };
   return {
     more: () => line.length > 0,
-    goOn() {
-      const job = line[0];
-      if (job === undefined) return;
-      const until = now() + PIECE;
-      if (!kept.has(nameOf(job.block))) {
-        job.work ??= making(job.block);
-        for (;;) {
-          const step = job.work.next();
-          if (step.done === true) {
-            put(nameOf(job.block), step.value);
-            break;
-          }
-          if (now() >= until) return;
-        }
-      }
-      line.shift();
-      say({ type: 'made', id: job.id }, []);
-    },
+    goOn: () => goOn(PIECE),
     take(msg) {
       if (msg.type === 'make') {
         line.push({ id: msg.id, block: msg.block, work: null });
@@ -103,8 +105,11 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         }
         return { v: mine.block, on, x, y, z };
       });
+      const began = now();
       const tiles = msg.frames.map((f) => finish(paint(parts, f, msg.inks)));
       say({ type: 'seen', id: msg.id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer]));
+      // (What is being made gets half as long again: with looks asked one after another it would else never be done, and the looks stay rough.)
+      goOn(Math.min(400, (now() - began) * 0.5));
     },
   };
 }

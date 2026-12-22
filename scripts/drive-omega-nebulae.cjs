@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * NEBULAE on the real page, on mock data: into HOME by the wheel, on to stars by NEXT, turned to the greatest cloud there: its picture comes
+ * NEBULAE on the real page, on mock data: into an ordinary spiral by the wheel, on to stars by NEXT, turned to the greatest cloud there: its picture comes
  * from the helper thread (a second worker beside the sky's), sharpens, and changes while the page is left alone. Pictures kept; no page errors;
  * how long till the first cloud is there, and the longest the sky went without a picture meanwhile (no verdict on speed: a machine with no graphics card).
  *
@@ -19,7 +19,7 @@ const BASE = arg('--base', null);
 if (BASE === null) { console.error('run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-nebulae.cjs`'); process.exit(2); }
 setTimeout(() => { console.error('drive-omega-nebulae: stopped at its 12-minute limit'); process.exit(3); }, 12 * 60_000).unref();
 fs.mkdirSync(SHOTS, { recursive: true });
-const L = loader(ROOT), S = L.of('cyclical/sim.ts'), C = L.of('cyclical/cycle.ts'), D = L.of('cyclical/dive.ts'), G = L.of('cyclical/galaxies.ts'), K = L.of('knobs.ts'), { CYCLICAL_DEF } = L.of('cyclical/def.ts');
+const L = loader(ROOT), S = L.of('cyclical/sim.ts'), C = L.of('cyclical/cycle.ts'), D = L.of('cyclical/dive.ts'), G = L.of('cyclical/galaxies.ts'), F = L.of('cyclical/fate.ts'), K = L.of('knobs.ts'), { CYCLICAL_DEF } = L.of('cyclical/def.ts');
 const [WIDE, TALL, CELL] = [1536, 864, 4];
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const shiftClock = (by) => { const real = Date.now.bind(Date); Date.now = () => real() + by; };
@@ -27,11 +27,22 @@ let clockBy = 0;
 S.CYCLICAL_CLOCK.now = () => Date.now() + clockBy;
 let bad = 0;
 const say = (right, text) => { if (!right) bad += 1; console.log(`  ${right ? 'ok  ' : 'BAD '} ${text}`); };
-const homeDot = (state) => { const { matter } = state.cosmos.cycle; for (let i = 0; i < matter.n; i += 1) if (state.cosmos.rails.matterIn[i] !== 1 && G.galaxySeed(state.cosmos.u, state.cosmos.n, matter, i) === G.HOME_SEED) return i; return -1; };
+/** An ordinary spiral in the middle of its life at `f` of the cycle, there to be rolled into (-1: none). */
+const spiralDot = (cosmos, f) => {
+  const { matter } = cosmos.cycle;
+  for (let i = 0; i < matter.n; i += 1) {
+    if (cosmos.rails.matterIn[i] === 1) continue;
+    const seed = G.galaxySeed(cosmos.u, cosmos.n, matter, i);
+    if (seed === G.HOME_SEED || G.specOfDot(cosmos.cycle, matter, i, seed).kind !== 'spiral') continue;
+    const life = F.stageOf(F.fateOf(F.fateAt(cosmos.cycle, i, F.newFate())), f);
+    if (life.stage === 'burning' && life.age > 0.27 && life.age < 0.4) return i;
+  }
+  return -1;
+};
 const VALUES = K.parseValues(CYCLICAL_DEF, { detail: 'high', cell: CELL });
-function homeFree(ms) { clockBy = ms - Date.now(); const env = { w: 228, h: 128, pointer: null, solids: [], random: Math.random, ground: 0 }, state = D.omegaEngine.init(env, VALUES); D.omegaEngine.step(state, VALUES, env); return homeDot(state) >= 0; }
-/** A moment at the height of the galaxies (0.4 of a cycle) with HOME there to roll into. */
-function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n = n0; n < n0 + 40; n += 1) for (const share of [0.4, 0.42, 0.38]) { const ms = C.CYCLE_EPOCH + (n + share) * 3_600_000; if ([-60_000, 60_000, 180_000].every((d) => homeFree(ms + d))) return ms; } throw new Error('HOME is not free in the next 40 cycles'); }
+function spiralAt(ms) { clockBy = ms - Date.now(); const env = { w: 228, h: 128, pointer: null, solids: [], random: Math.random, ground: 0 }, state = D.omegaEngine.init(env, VALUES); D.omegaEngine.step(state, VALUES, env); return spiralDot(state.cosmos, C.cycleAt(ms, 60).f); }
+/** A moment half way through a cycle with such a spiral there for the next minutes. */
+function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n = n0; n < n0 + 40; n += 1) for (const share of [0.48, 0.45, 0.42]) { const ms = C.CYCLE_EPOCH + (n + share) * 3_600_000, dots = [-60_000, 60_000, 240_000].map((d) => spiralAt(ms + d)); if (dots[0] >= 0 && dots.every((d) => d === dots[0])) return ms; } throw new Error('no such spiral in the next 40 cycles'); }
 
 (async () => {
   clockBy = chooseMoment() - Date.now();
@@ -58,13 +69,13 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
   await sleep(3000);
   const still = () => { S.cyclicalEngine.step(cosmos, VALUES, env); cosmos.root.cam = { ...cosmos.root.camTo }; };
   still();
-  const dot = homeDot({ cosmos });
+  const dot = spiralDot(cosmos, C.cycleAt(Date.now() + clockBy, 60).f);
   const rollIn = async () => { still(); const p = S.dotAt(cosmos, dot, env); await page.mouse.move(p.x * CELL, p.y * CELL); const was = await page.evaluate(() => window.__drawn); await page.waitForFunction((k) => window.__drawn >= k + 3, was, { polling: 30, timeout: 20000 }); await page.mouse.wheel(0, -100); S.cyclicalEngine.action(cosmos, 'wheel-in', VALUES, { ...env, pointer: { ...p, down: false } }); await sleep(60); };
   while (cosmos.root.camTo.z < S.ZOOM.most * 0.999) await rollIn();
   const before = page.workers().length;
   for (let k = 0; k < 4 && (await words()).endsWith('COSMOS'); k += 1) { await rollIn(); await sleep(2200); }
   const t0 = Date.now();
-  say(!(await words()).endsWith('COSMOS'), `into HOME: ${await words()}`);
+  say(!(await words()).endsWith('COSMOS'), `into a spiral: ${await words()}`);
   await page.evaluate(() => { window.__gap = 0; });
   let v = null;
   for (let k = 0; k < 120 && !(v?.bytes > 0); k += 1) { v = await seen(); await sleep(100); }
@@ -72,7 +83,7 @@ function chooseMoment() { const n0 = C.cycleAt(Date.now(), 60).n + 1; for (let n
   for (let k = 0; k < 200 && v?.waited > 0; k += 1) { v = await seen(); await sleep(100); }
   say(v?.waited === 0, `every one on the screen has its picture ${((Date.now() - t0) / 1000 + 2.2).toFixed(1)} s after`);
   say(page.workers().length > before, `a thread of their own: ${before} before, ${page.workers().length} now`);
-  await shot('1-home');
+  await shot('1-galaxy');
   const press = async (name) => { const W = '[data-dock-window="aquarium"]'; if ((await page.locator(W).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click()); await page.locator(`${W} [data-backdrop-knob="${name}"]`).waitFor({ state: 'attached', timeout: 30000 }); await page.evaluate((s) => document.querySelector(s).click(), `${W} [data-backdrop-knob="${name}"]`); await page.keyboard.press('Escape'); };
   // On from star to star, till one has a great cloud by it, or stands in one.
   let best = 0, found = 0;
