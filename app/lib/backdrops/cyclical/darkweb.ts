@@ -30,8 +30,8 @@ export const SIGNS = { bent: false, clay: true };
 export const LAYER = { strength: 0.95, halo: 0.8, even: 2.4, along: 8 };
 /** How many layers a cycle: each made from the dots as they are at its own moment, and gone from one to the next by the clock alone. */
 const NOTCHES = 400;
-/** When the web is clay (shares of the cycle): coming up from `from` to `full`, holding to `hold`, gone by `gone`. Its shape is made only for these. */
-export const CLAY = { from: 0.052, full: 0.085, hold: 0.25, gone: 0.32 };
+/** When the web is clay (shares of the cycle): coming up from `from` (4:48 of an hour, as the opening's last colours go) to `full`, holding to `hold` (the first suns, 15:00), gone by `gone` (19:12). Its shape is made only for these. */
+export const CLAY = { from: 0.08, full: 0.1, hold: 0.25, gone: 0.32 };
 /** A layer is made a slice a picture: into how many its dots' places are cut, and how many it takes in all. */
 const PLACES = 16;
 

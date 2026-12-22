@@ -8,8 +8,8 @@ import { GH, GW, H, W, type Cycle, type HolePlaces, type RailState } from './rai
  * THE WEB AS CLAY (Luke, 2026-12-22, of how the web should be drawn where it is the story: "A: dull solid body"; of how much:
  * "sometimes like in the dark ages etc, presented as shown"; and the same evening, of finer things laid over the map: "too messy
  * visually"). The dark layer (`darkweb.ts`) as one quiet, dull, round body with a lit side and a shaded one and nothing else on it:
- * no speckle, and the dark between it left empty. Only as the old universe's colours drain away and through the dark ages
- * (`CLAY`): as the first suns light, it draws back along the threads into its knots and is gone, and the filaments
+ * no speckle, and the dark between it left empty. Only in the dark ages (`CLAY`): it comes up at the knots as the opening's last
+ * colours go and runs out along the threads; as the first suns light, it draws back along the threads into its knots and is gone, and the filaments
  * (`darkmatter.ts`), drawn after it and only beside it, are what is left. They stay to the end of the hour (his choice).
  *
  * Nothing of it is kept from one picture to the next but how far it has come up after a jump: at rest and dragged it is the same
@@ -69,7 +69,7 @@ let edges: [Row, Row] = [newRow(0), newRow(0)];
  */
 export function drawClay(pixels: Uint32Array, w: number, h: number, view: LayerView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, there: number, only: boolean, floor: number): number {
   // (Its light and its warmth are none: it isn't in GASES or HEAT. A little before it first shows its shape is begun, so that no picture has to wait for it.)
-  if (!SIGNS.clay || SEEING.layer === 'gases' || SEEING.layer === 'heat' || rails.f >= CLAY.gone) return 0;
+  if (!SIGNS.clay || SEEING.layer === 'gases' || SEEING.layer === 'heat' || rails.f < CLAY.from - 0.01 || rails.f >= CLAY.gone) return 0;
   const aim = solidAt(rails.f) * there;
   let risen = RISEN.get(cycle);
   if (risen === undefined) RISEN.set(cycle, (risen = { tick: NaN, layer: null, now: 1 }));
