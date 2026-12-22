@@ -1914,13 +1914,40 @@ const sameNumbers = (a, b, what) => {
     assert.equal(EL.openEdit(sky, face.x, face.y, live).id, id, '14g. pressed again: its card');
     EL.resetLive(live, sky);
 
+    // What was set off the rails stays through its sun being a hole for a while, and a rewind to between two such edits takes back
+    // only the later one.
+    EL.editLive(live, sky, 'mass', rowOn(live, 'mass') * 3);
+    step(1);
+    EL.editLive(live, sky, 'air', 9);
+    step(1);
+    const mid = RW.newRewind(0.001, 10);
+    RW.rewindTick(mid, sky.sb, 1);
+    EL.editLive(live, sky, 'type', 'gas');
+    live.id = `s${k}`;
+    EL.editLive(live, sky, 'type', 'hole');
+    step(2);
+    EL.editLive(live, sky, 'type', 'star');
+    live.id = id;
+    ST.goTo(sky, k, v, p);
+    step(700);
+    picture();
+    picture();
+    assert.ok(cardOn(live).line.startsWith('GAS GIANT') && drawnAs(k, p).bands > 0, '14g. made GAS, its sun a hole and a star again: drawn as GAS still');
+    RW.rewindBack(mid, sky.sb, 0);
+    step(2);
+    picture();
+    assert.ok(drawnAs(k, p).bands === 0 && Math.abs(drawnAs(k, p).air - 0.09) < 1e-6, '14g. rewound to before it was GAS: ground again, its AIR 9% kept');
+    EL.resetLive(live, sky);
+    assert.equal(numbersOf(k), made, '14g. RESET: as made');
+    assert.equal(sky.sb.free.filter((f) => f.alive && f.part?.k === k).length, 0, '14g. and none of its bodies, nor a rewind\'s copies of them, left flying');
+
     const sun = openOn(k, `s${k}`);
     EL.editLive(sun, sky, 'type', 'hole');
     step(3, () => EL.holdCamera(sun, sky));
     assert.ok(sun.hold, '14g. a sun made a hole: the camera is held on it');
     const hole = sun.bound.get(`s${k}`);
-    Object.assign(hole, { sx: 60, sy: 40, sr: 3 });
-    const again = EL.openEdit(sky, 60, 40, null);
+    Object.assign(hole, { sx: -500, sy: -500, sr: 3 }); // (Clear of its worlds.)
+    const again = EL.openEdit(sky, -500, -500, null);
     assert.ok(again === sun && again.hold == null, '14g. its card shut and opened later: the camera is left where it is');
     EL.resetLive(sun, sky);
 
@@ -1936,7 +1963,7 @@ const sameNumbers = (a, b, what) => {
       // (On a sky made afresh, whose system nobody has read before: its made numbers are the universe's, not the loaded bodies'.)
       const fresh = ST.newStars(env.w, env.h, { systems: JSON.parse(JSON.stringify(sky.systems)), holes: sky.holesBorn, span: sky.span, features: sky.features, atlas: null });
       SL.putBack(fresh, saved.galaxy, saved.bodies);
-      ST.stepStars(fresh, v, env);
+      LO.settleLoose(fresh); // (Not stepped: a moon may be about to fall in.)
       const f = fresh.sb.free.find((one) => one.part?.k === k && one.part.p === p && one.part.m < 0);
       Object.assign(f, { sx: 60, sy: 40, sr: 3 });
       const card = EL.openEdit(fresh, 60, 40, null);
@@ -1949,7 +1976,7 @@ const sameNumbers = (a, b, what) => {
       close(EL.cardLive(card, fresh).card.rows.find((r) => r.key === 'mass').value, before14, 1e-9, '14g. AS MADE: the universe\'s');
     }
     SL.putBack(sky, saved.galaxy, saved.bodies);
-    step(1);
+    LO.settleLoose(sky);
     picture();
     const loaded = drawnAs(k, p);
     const card = EL.openEdit(sky, loaded.x, loaded.y, null);

@@ -1,3 +1,4 @@
+import type { Look } from './edits';
 import type { LooseSystem } from './loose';
 import { placeOnOrbit, KEPLER, MOST_SYSTEMS, type Camera, type StarSystem, type Vec } from './universe';
 
@@ -57,6 +58,8 @@ export type Free = {
   from?: { k: number; p: number };
   /** BODY EDITOR B6 (`loose.ts`): which body of which system it is, set loose by an edit: planet `p` (-1 a sun), moon `m` (-1 none; a second sun 1). A rewind's copy and a saved scene keep it. */
   part?: { k: number; p: number; m: number };
+  /** ...and what was set of how it looks since (its AIR, RINGS, TYPE, SPIN, AXIS): a new one each time, so a rewind's copy has the old. */
+  look?: Look;
 };
 
 /** CRASH MARKS (X1): one of the two that met: a free body, or a railed sun (`system`, `body` null) or planet. */

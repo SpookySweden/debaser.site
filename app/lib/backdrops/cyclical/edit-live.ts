@@ -635,10 +635,11 @@ function looks(live: EditLive, galaxy: StarState, before: EditState): void {
   const now = live.es.bodies.find((b) => b.id === id);
   const was = before.bodies.find((b) => b.id === id);
   if (k < 0 || now === undefined || was === undefined || now.role !== 'planet' || kindOf(now) !== PLANET) return;
-  settleLoose(galaxy); // (Kept as made before anything is set.)
   const look = lookOf(galaxy, k, was, now);
   for (const moved of ['radius', 'heat', 'mass', 'rail'] as const) delete look[moved];
-  if (Object.keys(look).length > 0) setLook(galaxy.systems, k, id, look);
+  const f = live.bound.get(id);
+  // (On its free body, which `loose.ts` writes the system from: so a rewind takes it back too.)
+  if (f !== undefined && Object.keys(look).length > 0) f.look = { ...f.look, ...look };
 }
 
 /** The sky's kind of body `id` in `state`. */
@@ -765,6 +766,8 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   dropLoose(galaxy, live.k, true);
   standings.get(sb)?.delete(live.k);
   for (const f of live.bound.values()) f.alive = false;
+  // (And every other body of it: a rewind puts copies in the place of those the card had.)
+  for (const f of sb.free) if (f.part?.k === live.k) f.alive = false;
   live.bound.clear();
   live.hold = null;
   if (live.visit && galaxy.visit === null) {

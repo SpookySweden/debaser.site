@@ -16,7 +16,7 @@
  * kept, and put back the moment the system is no longer loose (RESET, a rewind, CLEAR). Nobody's bodies carry a `part` in
  * STARFIELDPLUS's own sky, so nothing here runs there.
  */
-import { keepMade, looksNow } from './edits';
+import { type Look, keepMade, looksNow, setLook } from './edits';
 import { type Free, G, GONE, PLANET, SUN, type Sandbox, centreOf } from './powers';
 import { type StarState, simTime } from './state';
 import type { Moon, Orbit, Planet, StarSystem, Vec } from './universe';
@@ -28,7 +28,7 @@ const railOf = (o: Orbit): Rail => ({ a: o.a, e: o.e, px: o.px, py: o.py, pz: o.
 type KeptMoon = { moon: Moon | Orbit; m: number; rail: Rail; radius?: number };
 type KeptWorld = { planet: Planet; rail: Rail; radius: number; moons: KeptMoon[] };
 /** A loose system as it was on its rails, how far out its worlds are and its bodies now. */
-export type LooseSystem = { radius: number; heat: number; mass: number; off: [number, number, number]; far: number; looks: () => void; worlds: KeptWorld[]; parts: Map<string, Free> };
+export type LooseSystem = { radius: number; heat: number; mass: number; far: number; worlds: KeptWorld[]; parts: Map<string, Free> };
 const key = (p: number, m: number): string => `${p}:${m}`;
 
 /** Whether system `k` is not there to be drawn or visited: gone, and not a loose one drawn as itself. */
@@ -111,7 +111,6 @@ function writeRail(to: Orbit, r: Vec, v: Vec, mu: number, time: number): void {
 /** System `k` as it is on its rails, kept before anything of it is written over. */
 function keep(state: StarState, k: number): LooseSystem {
   const system = state.systems[k];
-  const { off } = state.sb;
   const list = bodiesOf(state.systems)[k]?.bodies ?? [];
   keepMade(state.systems, k);
   return {
@@ -119,8 +118,6 @@ function keep(state: StarState, k: number): LooseSystem {
     heat: system.heat,
     mass: system.mass,
     far: 0,
-    looks: looksNow(state.systems, k),
-    off: [off[k * 3], off[k * 3 + 1], off[k * 3 + 2]],
     worlds: system.planets.map((planet, p) => ({
       planet,
       rail: railOf(planet),
@@ -144,6 +141,11 @@ function back(to: Orbit | Moon | Planet, rail: Rail, radius?: number): void {
 
 /** Loose system `k` no longer drawn from its bodies: its own numbers as they were. `place`: its sun back too (RESET; a rewind and CLEAR put that back themselves). */
 export function dropLoose(state: StarState, k: number, place = false): void {
+  if (place) {
+    const first = looked.get(state.sb)?.get(k);
+    if (first !== undefined) state.sb.off.set(first.off, k * 3);
+    dropLooks(state, k);
+  }
   const was = state.sb.loose?.get(k);
   if (was === undefined) return;
   const system = state.systems[k];
@@ -152,9 +154,38 @@ export function dropLoose(state: StarState, k: number, place = false): void {
     back(w.planet, w.rail, w.radius);
     for (const m of w.moons) back(m.moon, m.rail, m.radius);
   }
-  was.looks();
-  if (place) for (let d = 0; d < 3; d += 1) state.sb.off[k * 3 + d] = was.off[d];
   state.sb.loose?.delete(k);
+}
+
+type Before = { off: Float32Array; back: () => void; set: Map<number, Look | undefined> };
+/** Per universe, each system set loose: where its sun was pushed to (`off`) and how its worlds looked on their rails (`back`), and the look each has had set since, as last written. Kept while it is GONE, whatever becomes of its sun. */
+const looked = new WeakMap<Sandbox, Map<number, Before>>();
+
+/** The looks set off the rails written on system `k`'s worlds, when they are not the ones written last (an edit, a rewind). */
+function settleLooks(state: StarState, k: number, parts: Map<string, Free>): void {
+  const all = looked.get(state.sb) ?? new Map<number, Before>();
+  looked.set(state.sb, all);
+  let one = all.get(k);
+  if (one === undefined) all.set(k, (one = { off: state.sb.off.slice(k * 3, k * 3 + 3), back: looksNow(state.systems, k), set: new Map() }));
+  const { set } = one;
+  const worlds = state.systems[k].planets.map((_, p) => parts.get(key(p, -1))?.look);
+  if (worlds.every((look, p) => set.get(p) === look)) return;
+  one.back();
+  worlds.forEach((look, p) => {
+    set.set(p, look);
+    if (look !== undefined) setLook(state.systems, k, `s${k}p${p}`, look);
+  });
+}
+
+/** The looks of a system on its rails again (or put there now, `k`): as they were before it was set loose. */
+function dropLooks(state: StarState, k = -1): void {
+  const all = looked.get(state.sb);
+  if (all === undefined) return;
+  for (const [j, one] of all) {
+    if (j !== k && state.sb.how[j] === GONE) continue;
+    one.back();
+    all.delete(j);
+  }
 }
 
 const sunAt: Vec = { x: 0, y: 0, z: 0 };
@@ -172,6 +203,7 @@ export function settleLoose(state: StarState): void {
   }
   for (const [k, parts] of found) if (parts.get(key(-1, -1))?.kind !== SUN) found.delete(k);
   if (sb.loose !== undefined) for (const k of [...sb.loose.keys()]) if (!found.has(k)) dropLoose(state, k);
+  dropLooks(state);
   if (found.size === 0) return;
   const time = simTime(state);
   sb.loose ??= new Map();
@@ -179,6 +211,7 @@ export function settleLoose(state: StarState): void {
     let one = sb.loose.get(k);
     if (one === undefined) sb.loose.set(k, (one = keep(state, k)));
     one.parts = parts;
+    settleLooks(state, k, parts);
     writeSystem(sb, systems[k], k, one, time);
   }
 }
