@@ -272,6 +272,8 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
       // On a narrow screen, a plain ball moved across it toward its right edge: while the storm's middle is in sight, its name is whole.
       const g = s.galaxy;
       const w = 160;
+      /** Any name out of a `wide` x 200 screen, by any part. */
+      const out = (tags, wide) => tags.filter((one) => one.light > 0).map(room).filter((r) => r.x0 < -0.01 || r.y0 < -0.01 || r.x1 > wide + 0.01 || r.y1 > 200.01).length;
       const thin = Object.assign(SM.makeStorms(), { key: g.storms.key, cell, list: g.storms.list.filter((one) => !one.over && one.light > 0.9).slice(0, 1) });
       let [most, seen] = [0, 0];
       for (let cx = 20; cx <= w; cx += 5) {
@@ -279,6 +281,18 @@ for (const [word, rocky] of [['a gas world', false], ['a rocky world', true]]) {
         if (!thin.rings.some((ring) => ring.x < w - 1)) continue;
         for (const one of thin.tags) if (one.light > 0.9) [most, seen] = [Math.max(most, room(one).x1), seen + 1];
       }
+      // Everywhere on it and off it, ridden or not, near side or far, a bar along the top or none: no name is ever out of the screen or under the bar.
+      let [lost, under, written] = [0, 0, 0];
+      for (const ridden of [false, true]) for (const bar of [[], [{ x0: 0, y0: 0, x1: w, y1: 14 }]]) for (const way of [1, -1]) {
+        thin.ride = ridden ? { storm: thin.list[0], grip: 1, down: true, low: null, over: 0 } : null;
+        for (let cx = -20; cx <= w + 20; cx += 12) for (let cy = -20; cy <= 220; cy += 12) {
+          SM.stormRings(thin, g.weather, new Uint32Array(w * 200), w, 200, 0xffffffff, { cx, cy, r: 60, cap: Math.PI / 2, frame: [way, 0, 0, 0, 1, 0, 0, 0, way], lx: 0, ly: 0, lz: -way, globe: rocky, camera: null, fovHalf: 1, aim: { x: 80, y: 100, r: 80 }, solids: bar });
+          written += thin.tags.length;
+          lost += out(thin.tags, w);
+          for (const box of bar) for (const tag of thin.tags) if (over(tag, box)) under += 1;
+        }
+      }
+      ok(written > 500 && lost === 0 && under === 0, `${word}: wherever its planet is on the screen, ridden or not, a name is whole and under no bar (${written} names, ${lost} cut, ${under} under it)`);
       ok(seen > 3 && most <= w, `${word}: a name by the screen's right edge is pulled in whole (${seen} names, to ${most.toFixed(1)} of ${w})`);
     }
     for (const s of [at(place), riding(place)]) {

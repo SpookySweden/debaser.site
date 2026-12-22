@@ -534,6 +534,22 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
   // The windows, and each name's own room as it is written: the ridden one's first.
   const rooms = [...view.solids];
   const isRidden = (s: Storm): boolean => storms.ride?.storm === s || (s.over && s.ridden);
+  const onScreen = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h;
+  /** Where a name wanted at `x`, `y` is written: pulled in whole from the screen's edge, and where another name is, a line higher or lower. Null: no room. */
+  const put = (s: Storm, x: number, y: number, middle: boolean): { x: number; y: number } | null => {
+    const want = roomOf(storms.cell, s.name, x, y, middle, s.over);
+    const [wide, high] = [want.x1 - want.x0, want.y1 - want.y0];
+    const x0 = Math.max(0, Math.min(w - wide, want.x0));
+    const foot = Math.max(high, Math.min(h, y));
+    for (const lines of middle ? [0] : [0, -1, 1, -2]) {
+      const y1 = foot + lines * (high + 3);
+      const room = { x0, y0: y1 - high, x1: x0 + wide, y1 };
+      if (x0 + wide > w || room.y0 < 0 || y1 > h || !clear(rooms, room)) continue;
+      rooms.push(room);
+      return { x: x + x0 - want.x0, y: y1 };
+    }
+    return null;
+  };
   const first = (s: Storm): number => (storms.ride?.storm === s ? 0 : isRidden(s) ? 1 : 2);
   for (const s of [...storms.list].sort((a, b) => first(a) - first(b))) {
     if (s.light <= 0) continue;
@@ -577,32 +593,10 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
       if (view.camera === null && !s.over && (hid === null || s.top > hid.s.top)) hid = { s, x: view.cx + ex * edge, y: view.cy + ey * edge };
       continue;
     }
-    // (A ring near the screen's edge: its name is pulled in, whole.)
-    if (!riding && mx >= 0 && mx < w && my >= 0 && my < h) {
-      const at = roomOf(storms.cell, s.name, tagX, tagY);
-      tagX = Math.max(0, tagX - Math.max(0, at.x1 - w));
-      tagY += Math.max(0, -at.y0);
-    }
-    // (The ridden one's, where a window is: in the bare patch too, and with no room there either, not written.)
-    let room = roomOf(storms.cell, s.name, tagX, tagY, riding, s.over);
-    let free = clear(rooms, room);
-    if (!free && riding) {
-      [tagX, tagY] = [view.aim.x, view.aim.y - view.aim.r * 0.55];
-      room = roomOf(storms.cell, s.name, tagX, tagY, true, s.over);
-      free = clear(rooms, room);
-    } else if (!free) {
-      // (Another storm's name is there: a line higher or lower.)
-      const foot = tagY;
-      for (const lines of [-1, 1, -2]) {
-        if (free) break;
-        tagY = foot + lines * (room.y1 - room.y0 + 3);
-        const next = roomOf(storms.cell, s.name, tagX, tagY, false, s.over);
-        free = clear(rooms, next);
-        if (free) room = next;
-      }
-    }
-    if (free) rooms.push(room);
-    if (free) storms.tags.push({ name: s.name, x: tagX, y: tagY, light: s.light, riding, over: s.over, held: storms.ride?.storm === s });
+    // (With its ring all but out of sight, no name; the ridden one's, where a window is: in the bare patch, and with no room there either, not written.)
+    if (!riding && !onScreen(mx, my) && !onScreen(tagX, tagY)) continue;
+    const at = put(s, tagX, tagY, riding) ?? (riding ? put(s, view.aim.x, view.aim.y - view.aim.r * 0.55, true) : null);
+    if (at !== null) storms.tags.push({ name: s.name, ...at, light: s.light, riding, over: s.over, held: storms.ride?.storm === s });
   }
   if (hid !== null) {
     // (No ring to go by: a dozen cells of its planet.)
@@ -613,7 +607,8 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
     }
     storms.marked.set(hid.s.name, marked);
   }
-  if (hid !== null && storms.tags.length === 0 && clear(rooms, roomOf(storms.cell, hid.s.name, hid.x, hid.y))) storms.tags.push({ name: hid.s.name, x: hid.x, y: hid.y, light: hid.s.light * 0.7, riding: false, over: false, held: false });
+  const by = hid !== null && storms.tags.length === 0 && onScreen(hid.x, hid.y) ? put(hid.s, hid.x, hid.y, false) : null;
+  if (hid !== null && by !== null) storms.tags.push({ name: hid.s.name, ...by, light: hid.s.light * 0.7, riding: false, over: false, held: false });
 }
 
 /** Whether a nearer world, or anything else, was drawn over all of a storm's ring since, a while now: its name would stand on that. (A few cells can't tell.) */

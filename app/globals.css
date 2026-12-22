@@ -341,6 +341,13 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-decoration: underline;
 }
 
+/* (The page filling the screen covers the sky, `backgroundCovered` in runtime.ts, and the names left standing with it.) */
+@media (min-width: 768px) {
+  html:is([data-site-fill='on'], :has([data-page-fill])):not([data-site-hidden='on'], [data-see-glass], [data-gate='up']) [data-storm-tags] {
+    display: none;
+  }
+}
+
 /* SANDBOX (SandboxStrip.tsx, SPEC-starfield-3 push 1): every window tucked away, as the gate does (LoadingGate.tsx), with HIDE
    WINDOW's mark on as well; the background, its readout, its label and strip and the cursor stay. The dock goes too (the
    coordinator, R1206-08: its row peeked out under the strip; ESC and [ LEAVE ] leave). Hidden, not removed: the floating video
