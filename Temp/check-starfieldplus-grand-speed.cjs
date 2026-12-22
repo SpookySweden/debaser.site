@@ -34,6 +34,7 @@ const load = (name, grandText) => {
   const out = (text) => ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
   fs.writeFileSync(path.join(dir, 'engine.js'), out(fs.readFileSync(path.join(LIB, 'engine.ts'), 'utf8')));
   fs.writeFileSync(path.join(dir, 'starfieldplus', 'grand.js'), out(grandText));
+  fs.writeFileSync(path.join(dir, 'starfieldplus', 'on-page.js'), out(fs.readFileSync(path.join(LIB, 'starfieldplus', 'on-page.ts'), 'utf8'))); // (no light darker than the page: grand.ts's arcs ask it)
   return { G: require(path.join(dir, 'starfieldplus', 'grand.js')), E: require(path.join(dir, 'engine.js')) };
 };
 const text = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
