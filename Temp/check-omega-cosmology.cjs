@@ -95,7 +95,7 @@ const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
     ['event-horizon', 0.6, 'EVENT HORIZON: THE HOLES WRITE IT ALL DOWN'],
     ['point-b', 0.85, 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS'],
     ['shrink', 0.92, 'THAT IS THIS AND THIS IS THAT: EVERYTHING DRAWS INTO ONE'],
-    ['pinch', 0.978, 'ONE HORIZON: THE HOLES STRETCH ALONG IT AND COME APART'],
+    ['pinch', 0.978, 'ONE HORIZON: NOTHING LEFT UNACCOUNTED FOR. RELATIVITY CEASES'],
   ];
   assert.deepEqual(K.ACTS.map((a) => [a.id, a.from, a.line]), want, 'the ten acts, their ids and starts as they were, in the lines Luke approved');
   for (const act of K.ACTS) assert.equal(act.name, act.line.split(':')[0], `${act.id}'s name is its line up to the colon`);
