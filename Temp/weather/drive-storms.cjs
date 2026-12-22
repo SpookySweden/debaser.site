@@ -122,16 +122,19 @@ async function rideOne(sky, place, { page, key, tags, errors }) {
   };
   if (!say(await land(), `${sky}: the storm chosen is named (${(await tags()).map((one) => `${one.words} at ${Math.round(one.x)},${Math.round(one.y)} ${one.size}`).join('; ')})`)) return;
   // (Named at its planet's edge, a little fainter and with no ring, while it is round the far side: the picture waits for it to come round.)
-  const near = await until((name) => Number(document.querySelector(`[data-storm-tag="${name}"]`)?.style.opacity ?? 0) > 0.95, 20000, place.name);
+  const inSight = () => until((name) => Number(document.querySelector(`[data-storm-tag="${name}"]`)?.style.opacity ?? 0) > 0.95, 40000, place.name);
+  const near = await inSight();
   console.log(`   ${near ? 'round on the near side, ringed' : 'still round the far side'}`);
   // Two short pushes on a trackpad with the pointer on the name: a notch or two of zoom, not one for each of its thirty events.
-  const box = await tag.boundingBox();
+  // (Any name in sight: the storm chosen may be going round the edge just then.)
+  const some = page.locator('[data-storm-tag]').first();
+  const box = await some.boundingBox({ timeout: 20000 });
   await page.evaluate(() => (window.__sent.length = 0));
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.evaluate((name) => {
-    const el = document.querySelector(`[data-storm-tag="${name}"]`);
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-storm-tag]');
     for (let n = 0; n < 30; n += 1) el.dispatchEvent(new WheelEvent('wheel', { deltaY: -4, bubbles: true }));
-  }, place.name);
+  });
   const rolled = (await page.evaluate(() => window.__sent.join(' '))).split(' ').filter((one) => one === 'wheel-in').length;
   say(rolled >= 1 && rolled <= 3, `${sky}: a trackpad's push over a name zooms ${rolled} notch(es)`);
   await page.mouse.move(WIDE / 2, TALL - 40);
@@ -142,6 +145,7 @@ async function rideOne(sky, place, { page, key, tags, errors }) {
   const named = await tags();
   say(named.length > 0 && named.every((one) => parseFloat(one.size) >= 20 && fits(one, false)), `${sky}: names are large and take no more room than is kept for them (${named.map((one) => `${one.words} ${one.size} ${one.wide}x${one.high}`).join('; ')})`);
   await page.screenshot({ path: join(SHOTS, `${sky}-1-ring.png`) });
+  await inSight();
   if (!say(await click(), `${sky}: its name clicked, it is ridden (STORM ${place.name})`)) return;
   await page.mouse.move(WIDE / 2, TALL - 40);
   await sleep(12000);
@@ -184,7 +188,9 @@ async function rideOne(sky, place, { page, key, tags, errors }) {
   say(open === '' ? sent === 'wide' : sent === '' && (await windows()) !== open, `${sky}: the next ESC is ${open === '' ? "the sky's" : "the front window's"}, as ever (windows "${open}" then "${await windows()}"; the sky told "${sent}")`);
 
   // A drag begun on the ridden name's own words leaves too. (Last: a press on the planet opens its EDIT card, as ever.)
-  if (say((await land()) && (await click()), `${sky}: ridden again, for a drag`)) {
+  // (Twice, if its world turns it out of sight first: each landing is the same place at the same moment.)
+  const again = async () => (await land()) && (await inSight()) && (await click());
+  if (say((await again()) || (await again()), `${sky}: ridden again, for a drag`)) {
     await sleep(1500);
     const at = await page.locator('[data-storm-riding]').boundingBox();
     if (at !== null) {

@@ -23,7 +23,7 @@ const PLANTS = [
   ["the storm's lightning round you (draw-bodies.ts)", G + 'draw-bodies.js', /state\.features\.omega \? \(0, storms_1\.stormAir\)\(state\.storms, climate\) : climate/g, 'climate'],
   ["the lightning's clock (state.ts)", G + 'state.js', /state\.features\.omega \? state\.t \+ state\.heldT : state\.clock/, 'state.clock'],
   ["a name pulled in from the screen's edge", G + 'storms.js', 'Math.max(0, Math.min(w - wide, want.x0))', 'want.x0'],
-  ['no name written above the screen', G + 'storms.js', 'const foot = Math.max(high, Math.min(h, y))', 'const foot = y'],
+  ['no name written above the screen', G + 'storms.js', 'room.y0 < 0', 'false'],
   ['a storm that needs no wind (climate.ts)', G + 'climate.js', 'lift * STORMY - STORM_FROM', '0.5 * STORMY - STORM_FROM'],
   ['a storm that needs no wet air (climate.ts)', G + 'climate.js', '(full - 0.45) / 0.3', '1'],
   ['no name over a window', G + 'storms.js', 'const rooms = [...view.solids]', 'const rooms = []'],

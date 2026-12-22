@@ -68,5 +68,8 @@ what `DockWindow.tsx` gives way to (a dialogue, an open list, a field with words
   name can, and a press still opens EDIT as it always did. With an EDIT card open the first ESC shuts the card, the next leaves.
 - Over a gas world at TIME 3 BACKWARDS, a storm near a pole can slip out of reach for a few seconds (the low view may not look
   that far round, `PITCH_MOST_CLOSE`): the ride climbs, waits for the planet to bring it round, and comes down again.
+- BACKWARDS pressed within the first seconds at a planet: the weather may hold still for a moment while its earlier states are worked out.
+- The room kept for names is in plain screen pixels: with the site's `--scale-type` other than 1 (it is 1 in every theme) they would need it too.
+- The readout in the corner is not a window to the sky, so a name can come to lie by or over it.
 - With reduced motion the sky is one still picture: no storm is watched, ringed or named.
 - check-starfieldplus-descent.cjs is red on plain `main` too ("the groundwork's print is pinned"): not this lane's.
