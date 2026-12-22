@@ -144,9 +144,12 @@ function claimsOf(L) {
   mine.seeIn('heat');
   const laid = store.backdropValues('cyclical');
   claim(10, 'the choice is heard, laid over OMEGA\'s values, and the same object till it changes', heard === 1 && laid.layer === 'heat' && store.backdropValues('cyclical') === laid && store.backdropValues('starfieldplus').layer === undefined);
+  const slot = L.lib('ui/backdrop-slot.ts');
+  slot.wearBackdrop('cyclical');
   store.wearBackdropValues('cyclical', { ...def.defaults, sky: 35, layer: 'gases' });
   claim(10, 'a profile\'s worn look puts nobody else\'s on you, and the key works there', store.backdropValues('cyclical').sky === 35 && store.backdropValues('cyclical').layer === 'heat' && (mine.seeIn('gases'), store.backdropValues('cyclical').layer === 'gases' && store.backdropKnobsWorn()));
   store.wearBackdropValues(null, null);
+  slot.wearBackdrop(null);
   store.setBackdropValues('cyclical', { ...store.backdropValues('cyclical'), sky: 70 });
   store.setBackdropValues('cyclical', L.of('knobs.ts').partyValues(def, () => 0.4, store.backdropValues('cyclical'), []));
   claim(10, 'PARTY leaves it, and no copy of the settings holds it', store.backdropValues('cyclical').layer === 'gases' && ![...memory].some(([k, v]) => k !== 'debaser.omega.seen-in.v1' && /"layer"/.test(v)));
