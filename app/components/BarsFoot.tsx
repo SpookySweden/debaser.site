@@ -21,6 +21,7 @@ import {
   subscribeToBarFloat,
   type BarFloat,
   type BarKey,
+  type FloatPlace,
 } from '../lib/ui/bar-float';
 import { layoutTop } from '../lib/ui/window-layout';
 import { footFloor } from '../lib/ui/use-float-frame';
@@ -64,8 +65,10 @@ import {
  */
 
 const SLIDE_MS = 220;
-/** A press on a name strip becomes a carry after this many pixels. */
+/** A press on a name strip (or an empty part of a bar) becomes a carry after this many pixels. */
 const CARRY_AFTER = 6;
+/** What on a bar is not "empty": a press here is the key's, the field's, the link's, never the bar's carrying. */
+const BAR_PARTS_WITH_THEIR_OWN_JOB = 'button, a, input, select, textarea, label, summary, [role="button"], [role="slider"], [role="separator"], [tabindex]:not([data-bar-grip]), [data-no-bar-drag], [data-bar-resize], [data-bar-edge], [data-bar-more-panel], [contenteditable], video, iframe, canvas';
 
 // The bars' places are kept as the dock's choices are (the saved module choices), from the first foot that stands.
 installModulesBarStore();
@@ -381,6 +384,54 @@ export default function BarsFoot({ personal, room }: Props) {
       return;
     }
 
+    // An edge of a DOCKED bar (Luke, 2026-12-22: resizing "without floating it first"): pulled in, the bar lifts off the foot at the width it stood
+    // and goes on by that edge in the same move. Width only, as a floating bar's edge is; Esc leaves it docked. (The keyboard has the FLOAT key, then SHIFT with LEFT or RIGHT.)
+    const dockedEdge = target.closest<HTMLElement>('[data-bar-edge]');
+    if (dockedEdge !== null) {
+      const name = dockedEdge.getAttribute('data-bar-edge-for') as BarName;
+      const edge = dockedEdge.getAttribute('data-bar-edge') as 'left' | 'right';
+      const body = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"] [data-bar-body]`);
+      if (body === null || body === undefined || barFloatState()[name].mode !== 'docked') return;
+      event.preventDefault();
+      const box = body.getBoundingClientRect();
+      const height = body.offsetHeight || footHeight.current;
+      const was = barFloatState()[name];
+      const from = event.clientX;
+      let start: FloatPlace | null = null;
+      const move = (e: PointerEvent) => {
+        if ((e.buttons & 1) === 0) return up();
+        const dx = e.clientX - from;
+        if (start === null) {
+          if (Math.abs(dx) < CARRY_AFTER) return;
+          const reserve = reserveNow();
+          start = fitPlace({ ...firstPlace(box.left, viewport(), topLimit(), height, reserve), x: box.left, w: box.width }, viewport(), topLimit(), height, reserve);
+        }
+        setBar(name, resizeEdge(start, edge, dx, viewport(), topLimit(), height, reserveNow()), false);
+      };
+      const stop = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        window.removeEventListener('keydown', esc, true);
+      };
+      const up = () => {
+        stop();
+        if (start !== null) keepFloat();
+      };
+      const esc = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        stop();
+        if (start !== null) restoreBar(name, was);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+      window.addEventListener('keydown', esc, true);
+      return;
+    }
+
     // The bar's picture or title carried to the other bar (step 4): both are in use, the pointer took hold of the display, not a key.
     const display = target.closest<HTMLElement>('[data-bar-led], [data-stream-bar-screen]');
     if (display !== null && both && target.closest('button, a, input, select, [data-no-bar-drag]') === null) {
@@ -420,9 +471,21 @@ export default function BarsFoot({ personal, room }: Props) {
       }
     }
 
+    // Taken hold of by its name, or by any empty part of the bar (Luke, 2026-12-22: "drag the bar by any empty part"): keys, the time line, the
+    // volume, links and fields keep their own job, and so does the display when both bars are up (it carries its media to the other one).
     const grip = target.closest<HTMLElement>('[data-bar-grip]');
-    if (grip === null || target.closest('button, a, input, select') !== null) return;
-    const name = grip.getAttribute('data-bar-grip') as BarName;
+    let name: BarName;
+    if (grip !== null) {
+      if (target.closest('button, a, input, select') !== null) return;
+      name = grip.getAttribute('data-bar-grip') as BarName;
+    } else {
+      const bodyEl = target.closest<HTMLElement>('[data-bar-body]');
+      const inBody = bodyEl?.closest('[data-bar-slot]')?.getAttribute('data-bar-slot');
+      // Only what stands INSIDE the bar counts as its own job: something around the whole foot (a focusable page) must not stop the bar being taken hold of.
+      const own = target.closest(BAR_PARTS_WITH_THEIR_OWN_JOB);
+      if ((inBody !== 'personal' && inBody !== 'room') || event.pointerType === 'touch' || (own !== null && bodyEl !== null && bodyEl.contains(own))) return;
+      name = inBody;
+    }
     const element = foot.current;
     const slot = element?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
     if (element === undefined || element === null || slot === null || slot === undefined) return;
@@ -456,11 +519,18 @@ export default function BarsFoot({ personal, room }: Props) {
         if (Math.hypot(e.clientX - state.start.x, e.clientY - state.start.y) < CARRY_AFTER) return;
         state.live = true;
         setBarCarrying(state.name);
+        window.getSelection()?.removeAllRanges();
       }
       place();
     };
     const finish = (put: boolean) => {
       stopCarry.current = null;
+      if (carry.current?.live === true && !put) {
+        // Let go over whatever the bar was taken hold of by: the click that follows is not a press of it (an empty part may sit in a part that listens).
+        const swallow = (click: Event) => click.stopPropagation();
+        window.addEventListener('click', swallow, { capture: true, once: true });
+        window.setTimeout(() => window.removeEventListener('click', swallow, true), 0);
+      }
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
@@ -574,7 +644,14 @@ export default function BarsFoot({ personal, room }: Props) {
 
   // A resize handle's arrow keys: one step per press.
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const handle = (event.target as HTMLElement).closest<HTMLElement>('[data-bar-resize]');
+    const keyed = event.target as HTMLElement;
+    const keyedSlot = keyed.closest('[data-bar-slot]')?.getAttribute('data-bar-slot');
+    // A key pressed on a name or an edge whose focus the mouse gave: the keyboard is using it now, so the words for the keys come.
+    if ((keyedSlot === 'personal' || keyedSlot === 'room') && !event.altKey && !event.ctrlKey && !event.metaKey && event.key !== 'Tab' && event.key !== 'Shift') {
+      const edgeKeyed = keyed.closest('[data-bar-resize]') !== null;
+      if (edgeKeyed || keyed.closest('[data-bar-grip]') !== null) setHint((was) => (was !== null && was.name === keyedSlot && was.edge === edgeKeyed ? was : { name: keyedSlot, edge: edgeKeyed }));
+    }
+    const handle = keyed.closest<HTMLElement>('[data-bar-resize]');
     if (handle === null) return;
     const name = handle.getAttribute('data-bar-resize-for') as BarName;
     const edge = handle.getAttribute('data-bar-resize') as 'left' | 'right';
@@ -616,6 +693,9 @@ export default function BarsFoot({ personal, room }: Props) {
         const slotName = target.closest('[data-bar-slot]')?.getAttribute('data-bar-slot');
         if (slotName !== 'personal' && slotName !== 'room') return;
         setTouched(slotName);
+        // The words for the keys are for the keyboard: a press with the mouse leaves the focus on the name, and the words would stand over the corner
+        // (CYCLICAL OMEGA's readout, the docked windows) for nothing. `:focus-visible` is the browser's own word for "the keyboard is here".
+        if (!target.matches(':focus-visible')) return;
         if (target.closest('[data-bar-resize]') !== null) setHint({ name: slotName, edge: true });
         else if (target.closest('[data-bar-grip]') !== null) setHint({ name: slotName, edge: false });
       }}
@@ -626,7 +706,7 @@ export default function BarsFoot({ personal, room }: Props) {
       className="bars-foot fixed bottom-0 left-0 right-0 z-50 grid items-stretch"
       // A fixed foot is a stacking layer of its own, so a floating bar inside it is only as high as the foot: with one floating the foot
       // stands over the docked windows (which reach 98), as the floating video does; docked, the foot stays where it always was.
-      style={{ gridTemplateColumns: columns, zIndex: isFloating('personal') || isFloating('room') ? 'var(--z-index-float)' : undefined }}
+      style={{ gridTemplateColumns: columns, zIndex: hint !== null ? 'var(--z-index-popout)' : isFloating('personal') || isFloating('room') ? 'var(--z-index-float)' : undefined }}
       data-bars-foot
       data-bars={dockedBoth ? 'both' : isDocked('personal') ? 'personal' : isDocked('room') ? 'room' : 'none'}
       data-bars-in-use={both ? 'both' : personal !== null ? 'personal' : 'room'}
@@ -676,7 +756,12 @@ export default function BarsFoot({ personal, room }: Props) {
                         className={`bars-resize bars-resize-${edge}`}
                       />
                     ))
-                  : null}
+                  : isDocked(name)
+                    ? (['left', 'right'] as const).map((edge) => (
+                        // Pulled in, a docked bar's edge floats the bar at the new width (the pointer only: the keyboard has the FLOAT key).
+                        <span key={edge} aria-hidden="true" data-bar-edge={edge} data-bar-edge-for={name} className={`bars-resize bars-resize-docked bars-resize-${edge}`} />
+                      ))
+                    : null}
               </SlotBody>
             )}
           </div>

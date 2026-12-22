@@ -31,6 +31,7 @@ import { useAuth } from './AuthProvider';
 import { useModeration } from './ModerationProvider';
 import { noteHistory } from '../lib/recommender/history';
 import { cheerCompanion } from '../lib/companion/events';
+import { notePosted } from '../lib/ui/visitor-mode-store';
 import { keptAccountOf, keptSessionAccount, readKept, writeKept } from '../lib/kept/kept';
 
 export type CreateThreadRequest = {
@@ -475,7 +476,7 @@ export default function ForumProvider({ children }: { children: React.ReactNode 
         userTags: canonicaliseUserTags(request.userTags),
         media: request.media,
         track: request.track,
-      }).then(cheerCompanion);
+      }).then(cheerCompanion).then(notePosted);
     },
     [author, canonicaliseUserTags],
   );
@@ -518,7 +519,7 @@ export default function ForumProvider({ children }: { children: React.ReactNode 
         userTags: canonicaliseUserTags(request.userTags),
         media: request.media,
         track: request.track,
-      }).then(cheerCompanion);
+      }).then(cheerCompanion).then(notePosted);
     },
     [author, canonicaliseUserTags],
   );

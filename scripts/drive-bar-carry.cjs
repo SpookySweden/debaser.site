@@ -236,16 +236,23 @@ async function dismissAsks(page) {
   }
 }
 
-async function openFiles(page, kind) {
+async function openFiles(page, kind, row = null) {
   await page.goto(`${BASE}/files${kind === '' ? '' : `?kind=${kind}`}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('[data-bar-queue], [data-stream-bar], [data-bars-foot]', { timeout: 120000 });
   await dismissAsks(page);
   await sleep(1500);
-  for (let n = 0; n < 4; n += 1) {
+  // With the row wanted named, the shelf is opened until THE ROW is there (a loaded host draws the catalogue late: a shelf key that is not drawn yet is
+  // waited for, where the old loop gave up at once and the row never came: the "song row never appeared" runs of 2026-12-21/22). Fixed times only for the first look.
+  for (let n = 0; n < (row === null ? 4 : 120); n += 1) {
+    if (row !== null && (await page.locator(row).count()) > 0) break;
     const shelf = page.locator('main button', { hasText: '[+]' }).first();
-    if ((await shelf.count()) === 0) break;
+    if ((await shelf.count()) === 0) {
+      if (row === null) break;
+      await sleep(500);
+      continue;
+    }
     await shelf.click().catch(() => undefined);
-    await sleep(400);
+    await sleep(row === null ? 400 : 600);
   }
 }
 
@@ -254,7 +261,7 @@ async function playSong(page) {
   const key = page.locator('li.rule-pixel:has-text("Driven Sound A") [data-bar-send]').first();
   // The shelf sometimes is not drawn on the first load of a cold dev server: look again, up to three times.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    await openFiles(page, 'audio');
+    await openFiles(page, 'audio', 'li.rule-pixel:has-text("Driven Sound A") [data-bar-send]');
     if (await key.waitFor({ state: 'attached', timeout: 120000 }).then(() => true, () => false)) break;
     if (attempt === 3) throw new Error('the song row never appeared');
   }
@@ -278,12 +285,16 @@ async function openRoom(page) {
     .waitForFunction(
       () => {
         if (document.querySelector('button[aria-label=\'Play "A Driven Video" here\']') !== null) return true;
+        // The front page again (the first click can land before the page is awake): open the videos category, once in ten seconds (pressed every poll, a slow
+        // host re-opened it before its rows were drawn, and they never came: the openRoom timeout of 2026-12-22).
+        const cat = [...document.querySelectorAll('a, button')].find((n) => /VIDEOS \(1\)/.test(n.textContent));
+        if (cat !== undefined) { if (Date.now() - (window.__catAt ?? 0) > 10000) { window.__catAt = Date.now(); cat.click(); } return false; }
         const shut = [...document.querySelectorAll('button[aria-expanded="false"]')];
         (shut.find((n) => n.textContent.includes('A Driven Video')) ?? shut.find((n) => n.textContent.includes('[+]')))?.click();
         return false;
       },
       null,
-      { timeout: 60000, polling: 500 },
+      { timeout: 150000, polling: 500 },
     )
     .catch(async (error) => {
       console.log('  -- the page said:', JSON.stringify(await page.evaluate(() => document.body.innerText.slice(0, 900))));
@@ -331,10 +342,16 @@ async function carryDisplay(page, from, toSelector) {
     const ctx = await browser.newContext({ viewport: { width, height } });
     await ctx.addInitScript(seed, items12);
     await ctx.addInitScript(watchAudios);
+    // AUTOPLAY off, as drive-bar-float's UP NEXT step has it: when the room's five-second video ends, UP NEXT's countdown would pick a song for the room and
+    // take its screen from the one this drive put there (the run that found "no song reached the mock room").
+    await ctx.addInitScript(() => { try { localStorage.setItem('debaser.upnext.autoplay.v1', '0'); } catch {} });
     if (initial) await ctx.addInitScript(initial);
     await ctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
     await ctx.route(/t-rex-roar-[bc]\.mp3/, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
     if (THEME !== null) await ctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+
+    // --omega: CYCLICAL OMEGA behind the page, its readout in the bottom left corner (l2-bars-6: the bars' words and keys must stand clear of it).
+    if (args.includes('--omega')) await ctx.addInitScript(() => { try { localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); } catch {} });
     const page = await ctx.newPage();
     page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
     return { ctx, page };
@@ -377,7 +394,9 @@ async function carryDisplay(page, from, toSelector) {
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     for (let i = 1; i <= 8; i += 1) await page.mouse.move(at.x + i * 20, at.y + i * 12);
-    await sleep(500);
+    // The space opens by the grid's own 220 ms slide, and a busy host is late: wait for it to be there and wide (moving the pointer a pixel now and then, so the carry goes on being sampled), not a fixed half second.
+    let wiggle = 0;
+    await waitFor(async () => { wiggle += 1; await page.mouse.move(at.x + 160 + (wiggle % 2), at.y + 96); return page.evaluate(() => (document.querySelector('[data-bars-space]')?.getBoundingClientRect().width ?? 0) > 400); }, 80);
     const space = await page.evaluate(() => { const s = document.querySelector('[data-bars-space]'); return s === null ? null : { name: s.getAttribute('data-bars-space'), drop: s.getAttribute('data-bar-drop'), text: s.textContent.replace(/\s+/g, ' ').trim(), w: Math.round(s.getBoundingClientRect().width) }; });
     check(space !== null && space.name === 'room' && space.drop === 'stream' && /ROOM/.test(space.text) && space.w > 400, "the room's space opens beside the personal bar, named, wide enough to take a drop", JSON.stringify(space));
     await shot(page, 'carry-1-space-opens.png');
@@ -397,7 +416,15 @@ async function carryDisplay(page, from, toSelector) {
     await waitFor(async () => { const x = await foot(page); return x !== null && x.bars === 'both' ? x : null; }, 60);
     // A song put on the room by its own window's shelf (the host's press), PLAY NOW: it takes the room's screen from the video at once, so the room holds a song of ours and not the autoplay's pick.
     check(await sendSong(page, 'Driven Sound B', 'play-now'), "a song is put on in the room (the host's own press)");
-    const two = await waitFor(async () => { const a = await audiosOf(page); return a.filter((x) => !x.paused).length >= 2 && sounding(a, '-b.mp3') ? a : null; }, 150);
+    const bothSound = async () => { const a = await audiosOf(page); return a.filter((x) => !x.paused).length >= 2 && sounding(a, '-b.mp3') ? a : null; };
+    let two = await waitFor(bothSound, 60);
+    // The press came while the room's five-second video was still being set up or was just ending, and the room kept the video (the run of 2026-12-22 that found "no
+    // song reached the mock room"): the press is made again, up to twice, and what the room's bar said is printed each time it did not take.
+    for (let again = 1; again <= 2 && two === null; again += 1) {
+      console.log('  -- the room did not take the song; the room bar said:', JSON.stringify(await page.evaluate(() => (document.querySelector('[data-stream-bar]')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 200))));
+      await sendSong(page, 'Driven Sound B', 'play-now');
+      two = await waitFor(bothSound, 60);
+    }
     if (two === null) {
       // Not a failure of the carry: the mock room would not hold a song (UP NEXT's autoplay took its screen after the video), so the swap itself cannot be driven here.
       // A skipped swap is not a pass: a green drive has to mean the swap, UNDO and the send key were really pressed.
@@ -415,15 +442,32 @@ async function carryDisplay(page, from, toSelector) {
     check(mid !== null && /SWAPPED WITH THE ROOM/.test(mid.text) && mid.undo, 'the bar says SWAPPED WITH THE ROOM and offers UNDO', JSON.stringify(mid));
     // Which bar plays which song is told by the files: the personal bar's player is the one at the shelf's volume (under 1), the room's is the other.
     const srcs = (list) => ({ mine: list.find((x) => x.volume < 1)?.src ?? null, room: list.find((x) => x.volume === 1)?.src ?? null });
-    const swapped = await waitFor(async () => { const n = srcs(await audiosOf(page)); return n.mine !== null && n.room !== null && /-b\.mp3/.test(n.mine) && !/-b\.mp3/.test(n.room) ? n : null; }, 40);
-    check(swapped !== null, "the personal bar now plays the room's song and the room plays yours", JSON.stringify(srcs(await audiosOf(page))));
-    const after = await audiosOf(page);
-    check(after.filter((x) => !x.paused).length >= 2, 'both still sound, one each', JSON.stringify(after));
-    // UNDO lasts 8 seconds: it is pressed before anything slow (a picture) is taken.
-    await page.click('[data-bar-undo]', { timeout: 8000 }).catch(async (error) => {
-      console.log('  -- UNDO key not clicked:', error.message.split('\n')[0], JSON.stringify(await page.evaluate(() => ({ note: document.querySelector('[data-bar-carry-note]')?.outerHTML.slice(0, 400) ?? null }))));
-      throw error;
+    // UNDO lasts 8 seconds, so nothing that can be slow stands between the swap showing and UNDO being pressed (a busy host made the old order miss
+    // it: pictures and the long waits ran first, then the key was gone): poll the swap every 100 ms, press UNDO the moment it shows, and judge it all after.
+    const timeline = Date.now();
+    let swapped = null;
+    let swappedList = [];
+    for (let i = 0; i < 80 && swapped === null; i += 1) {
+      swappedList = await audiosOf(page);
+      const n = srcs(swappedList);
+      if (n.mine !== null && n.room !== null && /-b\.mp3/.test(n.mine) && !/-b\.mp3/.test(n.room)) swapped = n;
+      else await sleep(100);
+    }
+    const reached = Date.now() - timeline;
+    // The key itself, as a hand would meet it: whether anything stands over it, then the press (the page's own click, so there is no wait for the key to "hold still").
+    const pressed = await page.evaluate(() => {
+      const k = document.querySelector('[data-bar-undo]');
+      if (k === null) return { found: false };
+      const b = k.getBoundingClientRect();
+      const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      const over = top !== null && !k.contains(top) ? top.tagName.toLowerCase() + '.' + String(top.className).split(' ')[0] + (top.closest('[data-dock-window]') ? '@' + top.closest('[data-dock-window]').getAttribute('data-dock-window') : '') : null;
+      k.click();
+      return { found: true, over };
     });
+    check(swapped !== null, "the personal bar now plays the room's song and the room plays yours", JSON.stringify({ swapped, after: reached + ' ms' }));
+    check(swappedList.filter((x) => !x.paused).length >= 2, 'both still sound, one each', JSON.stringify(swappedList));
+    check(pressed.found, 'UNDO was still there to press (it lasts 8 seconds)', reached + ' ms after the swap was first looked for');
+    check(pressed.found && pressed.over === null, 'and nothing stands over the UNDO key', JSON.stringify(pressed));
     const back = await waitFor(async () => { const n = srcs(await audiosOf(page)); return n.mine !== null && n.room !== null && !/-b\.mp3/.test(n.mine) && /-b\.mp3/.test(n.room) ? n : null; }, 40);
     check(back !== null, 'UNDO puts each bar back on its own song', JSON.stringify(srcs(await audiosOf(page))));
     check((await noteOf(page)) === null, 'and the offer is gone');
@@ -445,13 +489,20 @@ async function carryDisplay(page, from, toSelector) {
     await waitFor(async () => { const x = await foot(page); return x !== null && x.bars === 'both' ? x : null; }, 60);
     check(await sendSong(page, 'Driven Sound B', 'play-now'), 'a song is put on in the room');
     const gone = await page.evaluate(() => { const k = [...document.querySelectorAll('button')].find((n) => /GO LIVE/.test(n.textContent)); if (k === undefined) return false; k.click(); return true; });
-    check(gone, 'the room window has a GO LIVE key and it is pressed');
-    await sleep(2500);
+    check(gone, 'a GO LIVE key is pressed');
+    // GO LIVE asks who can join first (SPEC-privacy-phase-2.md): START there makes the live room. (The old run pressed the key and never answered, so no room ever went live.)
+    const asked = await page.waitForSelector('[data-go-live-start]', { timeout: 15000 }).then(() => true, () => false);
+    check(asked, 'GO LIVE asks who can join, with START');
+    if (asked) {
+      await page.click('[data-go-live-start]');
+      await waitFor(async () => { const x = await foot(page); return x !== null && x.bars === 'both' && (await page.locator('[data-stream-bar]').count()) >= 1 ? x : null; }, 80);
+    }
+    await sleep(1500);
     console.log('  -- after GO LIVE the page says:', JSON.stringify(await page.evaluate(() => { const t = document.body.innerText; const at = t.indexOf('LIVE'); return t.slice(Math.max(0, at - 200), at + 400); })));
     const mineLive = await personalSrc(page);
     await carryDisplay(page, 'personal', '[data-bar-slot="room"] [data-bar-body]');
     const nl = await waitFor(async () => { const n = await noteOf(page); return n !== null ? n : null; }, 20);
-    if (nl === null) console.log('  -- C2b not driven here: the mock room cannot be taken live by this visitor (GO LIVE opened nothing the carry could see); the live-room rule is HELD by Temp/check-bar-carry-live.cjs, which runs the real carry code against stand-in players for host, member and guest');
+    if (nl === null) check(false, 'the live room answers a carry with a line (ADDED TO THE ROOM or ROOM IS LIVE); the real carry code is also held by Temp/check-bar-carry-live.cjs');
     else check(/ADDED TO THE ROOM|ROOM IS LIVE/.test(nl.text) && !/SWAPPED|MOVED/.test(nl.text), 'a live room is never swapped or moved: the bar says it was queued, or that the room is live', JSON.stringify(nl));
     check((await personalSrc(page)) === mineLive, 'the personal bar is as it was');
     check((await page.locator('[data-dock-window="stream"]').count()) === 1, 'and you are still in your room (its window is open)');
