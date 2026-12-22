@@ -76,6 +76,7 @@ export function joinNebulae(sky: StarState, f: number, home: boolean, life: { ig
         return { n, name, made, per: 1 / lasts, making: { kind: n.kind, seed: n.seed, along: n.along, long: n.long, thick: n.thick, dusty: Math.round(n.dusty * 8) / 8, lamps: n.suns.map((k) => lampOf(systems[k], n)) } };
       });
     }
-    return stand.map(({ n, name, making, made, per }) => ({ name, making, made, x: n.x, y: n.y, z: n.z, size: n.size, age: frontAt(n.age + (mine.f - at) * per), on: n.suns.map((k) => sky.sb.how[k] !== GONE && sky.sb.how[k] !== DWARF) }));
+    const { how } = sky.sb;
+    return { f: mine.f, clouds: stand.map(({ n, name, making, made, per }) => ({ name, making, made, x: n.x, y: n.y, z: n.z, size: n.size, ageAt: (f) => frontAt(n.age + (f - at) * per), changes: per > 0 && n.kind === 'birth', on: n.suns.map((k) => how[k] !== GONE && how[k] !== DWARF) })) };
   });
 }

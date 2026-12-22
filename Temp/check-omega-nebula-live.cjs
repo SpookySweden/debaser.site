@@ -10,9 +10,9 @@ const plant = process.argv.includes('--plant') ? process.argv[process.argv.index
 const LIVE = 'app/lib/backdrops/starfieldplus/nebula/live.ts';
 const PLANTS = {
   jump: [LIVE, 'const SWAP = 0.7;', 'const SWAP = 0.0001;'],
-  wait: [LIVE, "if (!c.ahead || c.shown === null || c.risen <= 0) continue;", "if (!c.ahead) continue;\n    if (c.shown === null) return false;\n    if (c.risen <= 0) continue;"],
-  own: [LIVE, 'const first = c.pace < 0 ? Math.ceil(step) - ahead : Math.floor(step) + ahead;', 'const first = step + ahead;'],
-  still: [LIVE, 'if (want >= 1) newer(c, b);', 'pair.part = want;'],
+  wait: [LIVE, "    if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;", "    if (v !== round && v.shown === null) return false;\n    if (v.shown === null || v.risen <= 0) continue;"],
+  own: [LIVE, 'const first = now.pace < 0 ? Math.ceil(tick) - ahead : Math.floor(tick) + ahead;', 'const first = tick + ahead;'],
+  still: [LIVE, 'if (want >= 1) newer(v, b);', 'pair.part = want;'],
   frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'shiftP += (dx * t.rx + dy * t.ry + dz * t.rz) / t.plane;', ''],
 };
 if (plant !== null) {
@@ -45,9 +45,11 @@ function page() {
   const eye = LY.eyeOf('natural', palette);
   p.now = 100;
   p.camera = { x: 0, y: 20, z: -260, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 88 };
-  p.stood = [{ name: 'a', made: '8', making: { kind: 'birth', seed: 3, along: 0.5, long: 1.5, thick: 0.5, lamps: [{ x: 0.1, y: 0.25, z: 0, heat: 0.95, power: 1 }] }, x: 0, y: 0, z: 0, size: 150, age: 0.4, on: [true] }];
+  p.stood = [{ name: 'a', made: '8', making: { kind: 'birth', seed: 3, along: 0.5, long: 1.5, thick: 0.5, lamps: [{ x: 0.1, y: 0.25, z: 0, heat: 0.95, power: 1 }] }, x: 0, y: 0, z: 0, size: 150, ageAt: (f) => f, changes: true, on: [true] }];
+  // (Its age is the universe's own hour here: a tick is a 512th of its life.)
+  p.f = 0.4;
   p.sky = {};
-  Y.standNebulae(p.sky, () => p.stood);
+  Y.standNebulae(p.sky, () => ({ f: p.f, clouds: p.stood }));
   p.how = { eye, inks: 'natural', ground: E.pixel(3, 7, 5), expose: 1, still: false };
   p.px = new Uint32Array(W * H);
   p.draw = (dt = 1 / 60) => { p.now += dt; const was = p.px; p.px = new Uint32Array(W * H); p.said = Y.drawNebulae(p.sky, p.px, W, H, p.camera, { ...p.how, now: p.now }); let n = 0; for (let k = 0; k < was.length; k += 1) if (was[k] !== p.px[k]) n += 1; return n / (W * H); };
@@ -67,7 +69,7 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const later = p.settle(); ok(later < 0.06, `and sharpens, never more than ${(later * 100).toFixed(1)}% in a picture`);
   // Against every cell looked at afresh, from the same place.
   const V = p.L.of('starfieldplus/nebula/volume.ts'), M = p.L.of('starfieldplus/nebula/makers.ts'), D = p.L.of('starfieldplus/nebula/place.ts');
-  const { stood: [s] } = p, v = V.finish(M.makeNebula({ ...s.making, side: 96 })); V.finish(V.lightVolume(v, s.age));
+  const { stood: [s] } = p, v = V.finish(M.makeNebula({ ...s.making, side: 96 })); V.finish(V.lightVolume(v, p.f));
   const fresh = () => { const q = new Uint32Array(W * H); D.drawStanding(q, W, H, p.camera, [{ volume: v, x: 0, y: 0, z: 0, size: s.size, on: s.on }], p.how); return q; };
   /** How far apart two pictures are, by patches of five cells. */
   const apart = (a, b) => { let [sum, all] = [0, 0]; for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) { let [m, n] = [0, 0]; for (let j = 0; j < 5; j += 1) for (let i = 0; i < 5; i += 1) { m += a[(y + j) * W + x + i] & 255; n += b[(y + j) * W + x + i] & 255; } sum += Math.abs(m - n); all += Math.max(m, n); } return sum / all; };
@@ -78,18 +80,20 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const posted = p.posted; for (let k = 0; k < 300; k += 1) p.draw(); ok(p.posted === posted, 'standing still, nothing more is asked');
 }
 { // It changes while you watch, as smoothly at any pace of pictures, and the same for everyone.
-  const run = (fps, lag, seconds) => { const p = on(); p.settle(); const first = p.px; let most = 0; let waits = []; const steps = Math.round(seconds * fps); for (let k = 1; k <= steps; k += 1) { p.stood = [{ ...p.stood[0], age: 0.4 + (0.3 * k) / steps }]; most = Math.max(most, p.draw(1 / fps)); if (p.line.length > 0 && waits.length === 0) waits = [k + lag * fps]; if (waits[0] <= k) { p.serve(1); waits = []; } } const share = most; p.stood = [{ ...p.stood[0], age: 0.7 }]; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); } let n = 0; for (let k = 0; k < first.length; k += 1) n += Number(first[k] !== p.px[k]); return { p, most: share, changed: n / first.length }; };
+  const run = (fps, lag, seconds, goes = 0.3) => { const p = on(); p.settle(); const first = p.px; let most = 0; let waits = []; const steps = Math.round(seconds * fps); for (let k = 1; k <= steps; k += 1) { p.f = 0.4 + (goes * k) / steps; most = Math.max(most, p.draw(1 / fps)); if (p.line.length > 0 && waits.length === 0) waits = [k + lag * fps]; if (waits[0] <= k) { p.serve(1); waits = []; } } const share = most; p.f = 0.4 + goes; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); } let n = 0; for (let k = 0; k < first.length; k += 1) n += Number(first[k] !== p.px[k]); return { p, most: share, changed: n / first.length }; };
   const a = run(60, 0.05, 20), b = run(25, 0.4, 20);
   ok(a.changed > 0.1 && a.most < 0.05, `a third of its life in 20 s: ${(a.changed * 100).toFixed(0)}% of the cells are others by the end, never more than ${(a.most * 100).toFixed(1)}% in a picture`);
   ok(b.most < 0.12, `on a machine with 25 pictures a second and a helper that takes 0.4 s: never more than ${(b.most * 100).toFixed(1)}%`);
-  let n = 0; for (let k = 0; k < a.p.px.length; k += 1) n += Number(a.p.px[k] !== b.p.px[k]); ok(n === 0, `the two show the same picture at the same moment: ${n} cells differ`);
+  // (As fast as it goes at CYCLE 10, stopped between two ticks.)
+  const [c, d] = [run(60, 0.05, 12, 10.4 / 512), run(25, 0.4, 12, 10.4 / 512)];
+  let n = 0; for (let k = 0; k < c.p.px.length; k += 1) n += Number(c.p.px[k] !== d.p.px[k]); ok(n === 0 && c.changed > 0.01, `at CYCLE 10's pace the two show the same picture at the same moment: ${n} cells differ`);
 }
 { // Motion off.
-  const p = on(); p.how.still = true; p.settle(); let [n, frames] = [0, 0]; for (let k = 1; k <= 180; k += 1) { p.stood = [{ ...p.stood[0], age: 0.4 + (k * 3) / 180 / p.Y.AGES }]; if (p.draw() > 0) n += 1; frames += 1; p.serve(); } ok(n === 0, `motion off: three steps of its life go by and ${n} of ${frames} pictures differ from the last`);
-  for (let k = 1; k <= 180; k += 1) { p.stood = [{ ...p.stood[0], age: 0.4 + (3 + (k * 2) / 180) / p.Y.AGES }]; n = Math.max(n, p.draw()); p.serve(); } ok(n > 0 && n < 0.05, 'and at the fourth the next takes its place, softly');
+  const p = on(); p.how.still = true; p.settle(); let [n, frames] = [0, 0]; for (let k = 1; k <= 180; k += 1) { p.f = 0.4 + (k * 3) / 180 / p.Y.TICKS; if (p.draw() > 0) n += 1; frames += 1; p.serve(); } ok(n === 0, `motion off: three steps of its life go by and ${n} of ${frames} pictures differ from the last`);
+  for (let k = 1; k <= 180; k += 1) { p.f = 0.4 + (3 + (k * 2) / 180) / p.Y.TICKS; n = Math.max(n, p.draw()); p.serve(); } ok(n > 0 && n < 0.05, 'and at the fourth the next takes its place, softly');
 }
 { // A tab that slept an hour; a cloud that goes.
-  const p = on(); p.settle(); const posted = p.posted; p.now += 3600; p.stood = [{ ...p.stood[0], age: 0.8 }]; const back = p.draw(); ok(p.posted - posted <= 2 && back < 0.03, `back after an hour asleep: ${p.posted - posted} asked, ${(back * 100).toFixed(1)}% changed in the first picture`);
+  const p = on(); p.settle(); const posted = p.posted; p.now += 3600; p.f = 0.8; const back = p.draw(); ok(p.posted - posted <= 2 && back < 0.03, `back after an hour asleep: ${p.posted - posted} asked, ${(back * 100).toFixed(1)}% changed in the first picture`);
   p.settle(); p.stood = []; let most = 0; for (let k = 0; k < 200; k += 1) most = Math.max(most, p.draw()); ok(p.lit() === 0 && most < 0.06, `a cloud that is gone goes softly: never more than ${(most * 100).toFixed(1)}% in a picture`); }
 { // From outside to within.
   const p = on(); p.settle(); let [most, least] = [0, 1]; for (let k = 0; k < 480; k += 1) { p.camera = { ...p.camera, z: -260 + k * 0.5 }; most = Math.max(most, p.draw()); least = Math.min(least, p.lit()); if (k % 6 === 0) p.serve(1); } p.settle(); ok(least > 0.1 && p.lit() > 0.3, `flown into in 8 s: there all the way (never under ${(least * 100).toFixed(0)}% of the cells)`); }

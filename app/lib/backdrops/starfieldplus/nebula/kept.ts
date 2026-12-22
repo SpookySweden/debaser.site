@@ -42,8 +42,10 @@ const TONES = 10;
 const LEAST = 0.035;
 
 const [told, seen] = [newTold(), newSeen()];
-/** One tile painted from (ex, ey, ez) in the block's places; `on`: which of its suns burn. A `yield` every few rows. */
-export function* paint(v: Volume, on: readonly boolean[], ex: number, ey: number, ez: number, f: Frame, inks: Inks): Generator<void, Tile, void> {
+/** One cloud in a look: its block, which of its suns burn, and where it is looked at from, in its own places. */
+export type Seen = { readonly v: Volume; readonly on: readonly boolean[]; readonly x: number; readonly y: number; readonly z: number };
+/** One tile painted, of one cloud or of several, the farthest first. A `yield` every few rows. */
+export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks): Generator<void, Tile, void> {
   const { w, h } = f;
   const under = new Int32Array(w * h);
   const over = new Int32Array(w * h);
@@ -53,19 +55,25 @@ export function* paint(v: Volume, on: readonly boolean[], ex: number, ey: number
     for (let i = 0; i < w; i += 1, at += 1) {
       const a = f.left + ((i + 0.5) / w) * f.wide;
       const long = 1 / Math.sqrt(1 + a * a + b * b);
-      look(v, on, ex, ey, ez, (f.nx + f.rx * a + f.ux * b) * long, (f.ny + f.ry * a + f.uy * b) * long, (f.nz + f.rz * a + f.uz * b) * long, (52.9829189 * ((0.06711056 * i + 0.00583715 * j) % 1)) % 1, told);
-      if (told.n === 0) continue;
+      const dx = (f.nx + f.rx * a + f.ux * b) * long;
+      const dy = (f.ny + f.ry * a + f.uy * b) * long;
+      const dz = (f.nz + f.rz * a + f.uz * b) * long;
+      const aside = (52.9829189 * ((0.06711056 * i + 0.00583715 * j) % 1)) % 1;
       let red = 0;
       let green = 0;
       let blue = 0;
       let pass = 1;
-      // (Its slabs from the farthest to the nearest, each as the layer sees it.)
-      for (let q = told.n - 1; q >= 0; q -= 1) {
-        see(told.slab[q], eye, seen);
-        red = red * seen.passR + seen.r;
-        green = green * seen.passG + seen.g;
-        blue = blue * seen.passB + seen.b;
-        pass *= seen.passG;
+      for (let k = 0; k < clouds.length; k += 1) {
+        const c = clouds[k];
+        look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told);
+        // (Its slabs from the farthest to the nearest, each as the layer sees it.)
+        for (let q = told.n - 1; q >= 0; q -= 1) {
+          see(told.slab[q], eye, seen);
+          red = red * seen.passR + seen.r;
+          green = green * seen.passG + seen.g;
+          blue = blue * seen.passB + seen.b;
+          pass *= seen.passG;
+        }
       }
       const whole = Math.max(red, green, blue);
       // (A gentle shoulder on how bright it is, and none on its colour: as `layers.ts` `tone` has it.)
@@ -178,7 +186,7 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
 }
 
 /** The picture's cells, read as whole numbers with a sign. */
-let cells = new Int32Array(0);
+let cells: Int32Array = new Int32Array(0);
 /**
  * Lays a kept picture, looked at from (ex, ey, ez), over what is drawn, for the cells whose own `WHICH` is from `least` up to `most`
  * (0 to 256): so several pictures share the cells between them, and one can come in as another goes, a few cells at a time. Dust

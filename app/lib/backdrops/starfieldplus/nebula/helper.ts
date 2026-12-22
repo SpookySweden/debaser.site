@@ -4,7 +4,7 @@
  *
  *   - `deal`: which clouds a galaxy will ever have, where and when (`cyclical/nebula-deal.ts`): once a galaxy;
  *   - `make`: a cloud's block, a piece at a time between other work, so a long one keeps no picture waiting;
- *   - `look`: a picture of a cloud whose block is there (or a small one, made on the spot), at an age, from a place: done at once.
+ *   - `look`: a picture of one cloud or of several together, whose blocks are there (or small ones, made on the spot), at an age, from a place: done at once.
  *
  * The helper keeps the blocks, the last used last, up to `KEEP` bytes; one asked for again after that is made again. Messages and
  * handed-over buffers only (no shared memory). The line that starts the thread is in `boot.ts`, which Node never loads.
@@ -21,12 +21,14 @@ import { paint, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
+/** One cloud of a look: its block, its age, which of its suns burn, and where it is looked at from (in its own places). */
+export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number };
 /** A galaxy as the deal needs it, in plain numbers: which map its gas is, its suns, and their lives. */
 export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 'stage'>; readonly suns: readonly DealSun[]; readonly from: number; readonly to: number; readonly lives: readonly (readonly SunLife[])[]; readonly seed: number };
 export type ToHelper =
   | { type: 'deal'; id: number; galaxy: Galaxy }
   | { type: 'make'; id: number; block: Block }
-  | { type: 'look'; id: number; block: Block; age: number; on: boolean[]; x: number; y: number; z: number; frames: Frame[]; inks: Inks };
+  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks };
 export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | { type: 'failed' };
 
 /** The most bytes of blocks kept. */
@@ -88,17 +90,20 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         return;
       }
       grainTable();
-      const name = nameOf(msg.block);
-      const mine = kept.get(name) ?? put(name, finish(making(msg.block)));
-      // (Asked for: to the end of the line of those that may go.)
-      kept.delete(name);
-      kept.set(name, mine);
-      const lit = `${msg.age}/${msg.on.map(Number).join('')}`;
-      if (mine.lit !== lit) {
-        finish(lightVolume(mine.block, msg.age, (k) => msg.on[k]));
-        mine.lit = lit;
-      }
-      const tiles = msg.frames.map((f) => finish(paint(mine.block, msg.on, msg.x, msg.y, msg.z, f, msg.inks)));
+      const parts = msg.parts.map(({ block, age, on, x, y, z }) => {
+        const name = nameOf(block);
+        const mine = kept.get(name) ?? put(name, finish(making(block)));
+        // (Asked for: to the end of the line of those that may go.)
+        kept.delete(name);
+        kept.set(name, mine);
+        const lit = `${age}/${on.map(Number).join('')}`;
+        if (mine.lit !== lit) {
+          finish(lightVolume(mine.block, age, (k) => on[k]));
+          mine.lit = lit;
+        }
+        return { v: mine.block, on, x, y, z };
+      });
+      const tiles = msg.frames.map((f) => finish(paint(parts, f, msg.inks)));
       say({ type: 'seen', id: msg.id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer]));
     },
   };
