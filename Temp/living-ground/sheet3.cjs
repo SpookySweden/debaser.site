@@ -1,0 +1,1 @@
+const sharp=require('sharp');const [D,out,...l]=process.argv.slice(2);(async()=>{const p=[];l.forEach((n,i)=>['near','high'].forEach((v,j)=>p.push({input:D+n+'-'+v+'.png',left:j*968,top:i*548})));await sharp({create:{width:1928,height:548*l.length-8,channels:3,background:'#000'}}).composite(p).png().toFile(D+out)})()

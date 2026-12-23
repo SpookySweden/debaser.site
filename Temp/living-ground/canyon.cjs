@@ -6,14 +6,14 @@
 //   steep where the bed is hard. A curve of the height alone: no joint, no water turned round, and as sharp as the eye is near. The bed's number is its colour, so cliff and colour can't disagree.
 const G = require('./grid.cjs'); const { smooth, clamp, hash } = G;
 /** How dry a land must be for its rock to lie bare: all of it under the second, none over the first. */
-const BARE = [0.36, 0.2];
+const BARE = [0.3, 0.16];
 /** Water (radians squared of rain) from which a river cuts so; how deep at a middling one (heights); how steep its sides stand (heights a radian); how steep a side stream falls to it. */
-const FROM = 5e-5, DEEP = 0.3, MID = 1.2e-3, SIDE = 62, FALL = 16;
+const FROM = 5e-5, DEEP = 0.3, MID = 1.2e-3, SIDE = 75, FALL = 20;
 const floorOf = (a) => 0.00055 + 0.0011 * Math.min(1.6, (a / MID) ** 0.4);
 
 /** A world's beds: thick and thin, hard and soft by turns, from its seed; over and over up the whole height. `up(z)`: the height drawn through them; `of(z)`: the bed at a height, whether it is hard, how steep the curve is there. */
 function bedsOf(seed) {
-  const list = []; let z = 0; for (let k = 0; k < 9; k += 1) { const soft = 0.045 + 0.055 * hash(seed, k, 21), hard = 0.013 + 0.012 * hash(seed, k, 22), tall = 0.6 + 0.16 * hash(seed, k, 23); list.push({ z, soft, hard, tall, whole: soft + hard, ink: Math.floor(4 * hash(seed, k, 24)) }); z += soft + hard; }
+  const list = []; let z = 0; for (let k = 0; k < 6; k += 1) { const great = k % 2 === 0; const soft = great ? 0.1 + 0.06 * hash(seed, k, 21) : 0.05 + 0.04 * hash(seed, k, 21), hard = great ? 0.034 + 0.016 * hash(seed, k, 22) : 0.008 + 0.006 * hash(seed, k, 22), tall = great ? 0.72 + 0.08 * hash(seed, k, 23) : 0.42 + 0.1 * hash(seed, k, 23); list.push({ z, soft, hard, tall, whole: soft + hard, ink: Math.floor(4 * hash(seed, k, 24)) }); z += soft + hard; }
   const all = z; const find = (h) => { const n = Math.floor(h / all); let r = h - n * all, k = 0; while (k < list.length - 1 && r >= list[k].z + list[k].whole) k += 1; return [n, list[k], r - list[k].z, k]; };
   // (Within a pair the soft bed below takes most of the way and little of the climb, the hard one over it the rest: its cliff stands on the slope and its top is the next ledge.)
   return { all, list, up(h) { if (h <= 0) return h; const [n, b, r] = find(h); const lo = (1 - b.tall) * b.whole; return n * all + b.z + (r < b.soft ? (r / b.soft) * lo : lo + ((r - b.soft) / b.hard) * b.tall * b.whole); }, of(h) { const [n, b, r, k] = find(Math.max(0, h)); const hard = r >= b.soft; return { bed: (n * list.length + k) * 2 + (hard ? 1 : 0), hard, ink: b.ink, by: hard ? (b.tall * b.whole) / b.hard : ((1 - b.tall) * b.whole) / b.soft }; } };
@@ -44,7 +44,7 @@ module.exports = { makeCanyon, bedsOf, spotOf };
 if (require.main === module) {
   const fs = require('node:fs'), path = require('node:path'); const args = process.argv.slice(2); const i0 = args.indexOf('--out'); const OUT = path.resolve(i0 < 0 ? 'Temp/living-ground/out/pan' : args[i0 + 1]); fs.mkdirSync(OUT, { recursive: true }); const lines = []; const say = (t) => { console.log(t); lines.push(t); fs.writeFileSync(path.join(OUT, 'canyon.txt'), lines.join('\n')); };
   const { terrain, worldsOf } = require('./ice2.cjs'); const { makeRound } = require(process.env.OTHER ? './other-round.cjs' : './round2.cjs'); const T = terrain();
-  { let bad = 0; for (let seed = 0; seed < 200; seed += 1) { const b = bedsOf(seed * 7919); let was = -1; for (let h = 0.0005; h < 1.6; h += 0.0007) { const u = b.up(h); if (u < was) bad += 1; was = u; if (Math.abs(u - h) > 0.11) bad += 1; } } say(`the curve of the beds: ${bad} places where it falls or leaves the land by over 0.11, on 200 worlds`); }
+  { let bad = 0; for (let seed = 0; seed < 200; seed += 1) { const b = bedsOf(seed * 7919); let was = -1; for (let h = 0.0005; h < 1.6; h += 0.0007) { const u = b.up(h); if (u < was) bad += 1; was = u; if (Math.abs(u - h) > 0.16) bad += 1; } } say(`the curve of the beds: ${bad} places where it falls or leaves the land by over 0.16, on 200 worlds`); }
   for (const [kind, many] of [['desert', 12], ['temperate', 12]]) {
     const share = [], D = [], F = { cliff: 0, cliffHard: 0, all: 0 }, deep = []; let up = 0, runs = 0, ms = 0, n = 0;
     for (const [k, w] of worldsOf(T, kind, many).entries()) {
