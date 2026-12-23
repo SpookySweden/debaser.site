@@ -22,6 +22,9 @@ const PLANTS = [
   ['a trail dimmed to black', 'draw-glow.ts', '    if (now === 0) {\n      if (r <= gr', '    if (false) {\n      if (r <= gr'],
   ['a faint streak over a bright cell darkens it', 'on-page.ts', 'under === 0 ? onPage(c) : brighter(under, c)', 'c'],
   ['a streak begins darker than the page (its first cell is laid as it comes)', 'on-page.ts', 'under === 0 ? onPage(c) :', 'under === 0 ? c :'],
+  ['a faint sun a black speck on a bright cloud', 'draw-bodies.ts', 'laidOn(pixels[y * w + x], s.colour[n])', 's.colour[n]'],
+  ['the crowd of far stars black specks on a bright cloud', 'draw-bodies.ts', 'laidOn(dotSky[d], dotCol[d])', 'dotCol[d]'],
+  ['a dead sun\'s shell leaves black specks in a bright cloud', 'draw-gas.ts', 'soft: made', 'soft: false'],
   ['STARFIELDPLUS lit by it', 'draw-open.ts', 'PAGE.on = PAGE.rule && state.features.omega;', 'PAGE.on = true;'],
 ];
 if (process.argv.includes('--plants')) {
@@ -130,6 +133,66 @@ claim('pictures: inside a galaxy sent on ten minutes, far out and by its hole, a
     for (const [name, ground] of THEMES) { set(ground); look(where, name, ground, 3); }
   }
   assert.ok(drawn > 300, `${drawn} pictures looked at`);
+});
+claim('over a bright cloud (NEBULAE) nothing smaller than a cell is a dark speck: every star, grain and faint sun of a galaxy leaves it as bright as it was', () => {
+  const Y = L.of('starfieldplus/nebula/live.ts');
+  // (The shells of dead suns are a claim of their own, below.)
+  const N = L.of('starfieldplus/nebulae.ts');
+  const [drawn, was, shells] = [Y.drawNebulae, Y.NEBULAE.on, N.drawClouds];
+  N.drawClouds = () => undefined;
+  const cloud = E.pixel(230, 60, 110);
+  const p = P.into({ kind: 'spiral', hour: 24 });
+  P.stand(p, P.near(p.sky, 0.5), { zoom: 0.05 });
+  Y.NEBULAE.on = true;
+  Y.drawNebulae = (sky, pixels) => { pixels.fill(cloud); return true; };
+  let [most, dots] = [0, 0];
+  try {
+    for (let turn = 0; turn < 4; turn += 1) {
+      p.sky.visit.yaw += 1.4;
+      for (let n = 0; n < 6; n += 1) { p.skip(2); draw(p); }
+      let dark = 0;
+      const light = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
+      const body = (x, y) => { for (let n = 0; n < scratch.sx.length; n += 1) if ((scratch.rad[n] > 0.85 || scratch.kind[n] !== 0) && Math.abs(scratch.sx[n] - x) < scratch.rad[n] * 1.2 + 3 && Math.abs(scratch.sy[n] - y) < scratch.rad[n] * 1.2 + 3) return true; return false; };
+      for (let i = 0; i < W * H; i += 1) if (light(p.px[i]) < light(cloud) * 0.8 && blackened[i] === 0 && !body(i % W, Math.floor(i / W))) dark += 1;
+      for (let n = 0; n < scratch.order.length; n += 1) if (scratch.kind[n] === 0 && scratch.rad[n] < 0.9) dots += 1;
+      most = Math.max(most, dark);
+    }
+  } finally {
+    Y.drawNebulae = drawn;
+    N.drawClouds = shells;
+    Y.NEBULAE.on = was;
+  }
+  assert.ok(dots > 40, `${dots} suns smaller than a cell were drawn over it`);
+  assert.ok(most <= 2, `${most} dark specks on the bright cloud`);
+});
+claim('a dead sun\'s shell before a bright cloud (NEBULAE) dims it evenly and never to the bare page: no black specks', () => {
+  const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts');
+  const [drawn, was, laid] = [Y.drawNebulae, Y.NEBULAE.on, N.drawClouds];
+  const cloud = E.pixel(230, 60, 110), light = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
+  const p = P.into({ kind: 'spiral', hour: 30 });
+  let [bare, shaded, shells] = [0, 0, 0];
+  N.drawClouds = (px, w, h, camera, near, look) => {
+    laid(px, w, h, camera, near, look);
+    shells = Math.max(shells, near.length);
+    for (const c of px) { if (light(c) <= light(p.env.ground)) bare += 1; else if (c !== cloud) shaded += 1; }
+  };
+  Y.NEBULAE.on = true;
+  Y.drawNebulae = (sky, pixels) => { pixels.fill(cloud); return true; };
+  try {
+    P.stand(p, P.near(p.sky, 0.5), { zoom: 0.05 });
+    draw(p);
+    // (The shells nearest to you, each looked at.)
+    const from = p.sky.systems[p.sky.visit.system], near = [...(L.of('starfieldplus/draw-gas.ts').deadSuns.out)].map((c) => [Math.hypot(c.x - from.x, c.y - from.y, c.z - from.z) / c.r, c]).filter(([d]) => d > 1).sort((a, b) => a[0] - b[0]).slice(0, 4);
+    [bare, shaded] = [0, 0];
+    for (const [, c] of near) { Object.assign(p.sky.visit, { yaw: Math.atan2(c.x - from.x, c.z - from.z), pitch: Math.atan2(c.y - from.y, Math.hypot(c.x - from.x, c.z - from.z)) }); for (let n = 0; n < 5; n += 1) { p.skip(1); draw(p); } }
+  } finally {
+    Y.drawNebulae = drawn;
+    N.drawClouds = laid;
+    Y.NEBULAE.on = was;
+  }
+  console.log(`      (${shells} shells, ${shaded} cells shaded or lit, ${bare} bare)`);
+  assert.ok(bare === 0, `${bare} bare cells in the bright cloud`);
+  assert.ok(shaded > 1000, `the shells touch only ${shaded} cells of the cloud`);
 });
 claim('STARFIELDPLUS hears nothing of it: its lights are what they were', () => {
   const ST = L.of('starfieldplus/sim.ts');
