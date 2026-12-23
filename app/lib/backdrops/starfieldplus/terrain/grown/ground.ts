@@ -199,6 +199,9 @@ function sayOf(kept: ReadonlyMap<number, Piece>, name: number, u: number, v: num
   return smooth(FADE_FROM, FADE, far);
 }
 
+/** Two pieces' rivers are one where they lie within so many samples. And a line's middle, read between samples, is too low by up to this much: given back, or a thin river has gaps. */
+const AGREE = 1.2;
+const BLUNT = 0.35;
 /** A line field read between its samples. */
 const lineAt = (g: Int8Array | Uint8Array, u: number, v: number): number => {
   const i = u | 0;
@@ -245,17 +248,20 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
       curve(p.h, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, Math.floor(p.name / 4096) % 6, x, y, z, WHO.k[k] / all);
       // (A river is where any of those who have a say has it: two that lie a sample apart are one there, not a thinner one between.)
       const inside = lineAt(far ? p.great : p.line, WHO.x[k], WHO.y[k]) / LINES;
-      if (inside > river) {
+      const broad = lineAt(p.broad, WHO.x[k], WHO.y[k]) / BROADS;
+      // (Nor is a neighbour's river drawn where this land has none near: it would stand there alone.)
+      if (k > 0 && river < -AGREE) continue;
+      if ((inside > river && broad > 0) || river < -1e8) {
         river = inside;
-        half = lineAt(p.broad, WHO.x[k], WHO.y[k]) / BROADS;
+        half = broad;
       }
     }
     for (let k = 0; k < 4; k += 1) UNDER[k] += (S[k] - UNDER[k]) * t;
     UNDER[6] += t;
     if (t >= 0.5) {
       drawn = l;
-      UNDER[4] = river <= -15 ? 9 : (half - river) * SIZE[l];
-      UNDER[5] = half <= 0 ? 0 : half * PER[l];
+      UNDER[4] = river <= -15 ? 9 : Math.max(0, half - river - BLUNT) * SIZE[l];
+      UNDER[5] = half <= 0.15 ? 0 : half * PER[l];
     }
   }
   if (drawn === 0) greatRiver(ready, x, y, z, wide);

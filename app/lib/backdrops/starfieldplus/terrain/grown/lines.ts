@@ -48,8 +48,9 @@ function lay(field: Float32Array, broad: Float32Array | null, n: number, x0: num
 export type Lines = { all: Float32Array; /** Half the width of the line that has a place (samples; under 0 at its spring). */ broad: Float32Array; great: Float32Array; fed: Uint8Array; used: Uint8Array; long: Int32Array };
 export const makeLines = (cells: number): Lines => ({ all: new Float32Array(cells), broad: new Float32Array(cells), great: new Float32Array(cells), fed: new Uint8Array(cells), used: new Uint8Array(cells), long: new Int32Array(cells) });
 
-/** Every river with more than `least` of water, from its spring to where it joins or ends; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. */
-export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: number, most: number, at: Float64Array, s: number): void {
+const inner = (x: number, y: number, n: number): number => Math.min(x, y, n - 1 - x, n - 1 - y);
+/** `margin` how wide the piece's margin is. Every river with more than `least` of water, from its spring to where it joins or ends; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. */
+export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: number, most: number, at: Float64Array, s: number, margin: number): void {
   const { n, rec, order, area, count } = way;
   const { all, broad, great, fed, used, long } = L;
   all.fill(-REACH);
@@ -82,7 +83,13 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
       used[i] = 1;
       if (rec[i] < 0) break;
     }
-    if (run.length < SHORTEST) continue;
+    // (A river that keeps to the margin is the neighbour's to draw, or nobody's: drawn here it would stand in the neighbour's land with no beginning and no end.)
+    if (run.length < SHORTEST || !run.some((i) => inner(i % n, Math.floor(i / n), n) >= margin)) {
+      for (let m = 0; m < run.length - over; m += 1) used[run[m]] = 0;
+      continue;
+    }
+    // (It comes in over the rim, a river already: no spring.)
+    const comes = inner(spring % n, Math.floor(spring / n), n) < 3;
     const end = run.length - 1;
     let px = 0;
     let py = 0;
@@ -112,7 +119,7 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
         y += e * snoise(w.contNoise, at[c] * wave, at[c + 1] * wave, at[c + 2] * wave);
       }
       // (A spring is a point: the line grows out of nothing, it does not begin with a square end.)
-      if (m < 12) wide = -3 + (wide + 3) * ((m + 1) / 12);
+      if (m < 12 && !comes) wide = -3 + (wide + 3) * ((m + 1) / 12);
       if (!first) {
         lay(all, broad, n, px, py, pw, x, y, wide);
         if (area[run[m]] >= least * GREAT) lay(great, null, n, px, py, pw, x, y, wide);

@@ -78,7 +78,8 @@ export function touchedBy(name: number): (t: Tile) => boolean {
   const r = side * (0.72 + REACHES);
   return (t) => {
     const [a, b] = [t.a0 + t.side / 2, t.b0 + t.side / 2];
-    if (levelFor(footprintAt(t.level, a, b)) <= l - 1) return false;
+    // (By its finest sample: they lie closer toward a face's corner.)
+    if (levelFor(footprintAt(t.level, Math.abs(a) + t.side / 2, Math.abs(b) + t.side / 2)) <= l - 1) return false;
     facePoint(t.face, a, b, Q);
     const [x, y, z] = [Q[0] - m[0], Q[1] - m[1], Q[2] - m[2]];
     const far = r + t.side * 0.72;

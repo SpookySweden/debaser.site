@@ -131,7 +131,7 @@ export const UNDER = new Float64Array(7);
 /** The samples of the finest grown land (radians): what is finer is the world's own. */
 export const GROWN_FINE = 2 / 16 / 128;
 /** A river is drawn at the least so wide to either side (the tile's samples), and none on ground seen so coarsely that it would be a smear. */
-const RIVER_LEAST = 0.62;
+export const RIVER_LEAST = 0.62;
 const RIVER_COARSE = 0.03;
 /** Its banks are green in dry country so many of its half widths off, and at the least so far (radians). */
 const RIVER_GREEN = 5;
@@ -571,6 +571,8 @@ export function finest(wt: WorldTiles, face: number, a: number, b: number, level
  * done (T5), and when the world's turning was edited and its climate made again (TURNS T5, globe.ts `retuned`).
  */
 export function bakeAgain(wt: WorldTiles): void {
+  // (Where the ground may be grown land it eases over, as when land comes: never at a stroke.)
+  if (landUnder.read !== null) return landCame(wt, () => true);
   const all: Tile[] = [];
   const walk = (t: Tile) => {
     if (!t.asked) all.push(t);
