@@ -482,8 +482,8 @@ function samplesOf(v: PaperView): void {
       const apart = broad * long * across;
       const step = near <= 0 || tall <= 0 ? apart : apart + (Math.max(broad * wide * SHEET_CELLS_NEAR, Math.min(apart, WALL_ENOUGH / tall)) - apart) * near;
       const seen = tall > 0 ? (near * WALL_LEAST * 0.5) / tall : 0;
-      sStep[s] = Math.min(-2.01, 0.5 * Math.log2(plain2 + step * step + Math.min(0.02, seen * seen)));
-      const rows = tall <= 0 ? 0 : Math.min(STEP_MOST, Math.sqrt(plain2 + step * step + Math.min(0.02, seen * seen))) * tall;
+      sStep[s] = Math.min(-2.01, 0.5 * Math.log2(plain2 + step * step + Math.min(0.02 * near, seen * seen)));
+      const rows = tall <= 0 ? 0 : Math.min(STEP_MOST, Math.sqrt(plain2 + step * step + Math.min(0.02 * near, seen * seen))) * tall;
       const stands = rows <= STANDS_FROM ? 0 : rows >= STANDS_WHOLE ? 1 : (rows - STANDS_FROM) / (STANDS_WHOLE - STANDS_FROM);
       sWall[s] = tall * stands;
       sBroad[s] = broad;
@@ -1241,7 +1241,7 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
   fallsOf(PATCH, per);
   const most = xe - xs;
   const all = count * PARTS;
-  const quick = shade !== 1 && !turns;
+  const quick = !turns;
   // (Its colours are mixed as they are asked for: none yet.)
   for (let k = 0; k < all; k += 1) ink[k] = 0;
   let last = single ? B[ys * width + xs] : -1;
@@ -1294,6 +1294,9 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
     const gh = gap0 < gn ? gn : gap0;
     const sun1 = sun0 + sd * most;
     const back = sun0 > 0.9 && sun1 > 0.9;
+    const stood1 = stood0 + cd * most;
+    const stoodLeast = stood0 < stood1 ? stood0 : stood1;
+    const stoodMost = stood0 < stood1 ? stood1 : stood0;
     const share = back ? 0 : Math.min(1.01, SHADES * Math.max(0, sun0, sun1));
     if (quick) {
       if (r1 < foot0 + footG * gap0 || r1 >= top0 + topG * gap0) {
@@ -1311,6 +1314,12 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
       plainFrom = foot0 + footG * gh + reach;
       plainTo = top0 + topG * gl - share * (top0 + topG * gh - foot0 - footG * gl);
       plainPart = (back ? 2 : shade) * 3;
+      if (shade === 1 && !back) {
+        // (By a shadow's edge: where the shadow stands clear over the next sheet up all along the row, or clear under it.)
+        if (stoodMost <= top0 + topG * gl) plainPart = 0;
+        else if (stoodLeast >= top0 + topG * gh + soft) plainPart = 6;
+        else plainTo = plainFrom;
+      }
       const hn = r1 + most * (h1 + most * (h2 + most * h3));
       const slack = (Math.abs(h2) + Math.abs(h3) * most * 1.5) * most * most * 0.25;
       if ((r1 < hn ? r1 : hn) - slack > plainFrom && (r1 < hn ? hn : r1) + slack < plainTo) {
@@ -1376,6 +1385,11 @@ function sheetsBlock(v: PaperView, xs: number, xe: number, ys: number, ye: numbe
         if (quick) {
           plainFrom = foot0 + footG * gh + reach;
           plainTo = top0 + topG * gl - share * (top0 + topG * gh - foot0 - footG * gl);
+          if (shade === 1 && !back) {
+            if (stoodMost <= top0 + topG * gl) plainPart = 0;
+            else if (stoodLeast >= top0 + topG * gh + soft) plainPart = 6;
+            else plainTo = plainFrom;
+          }
         }
       }
       const d = h - foot;

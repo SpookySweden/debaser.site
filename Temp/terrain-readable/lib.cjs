@@ -85,6 +85,7 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
     PAPERS: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')) : null,
+    SHADOW: fs.existsSync(path.join(dir, 'paper-shadow.ts')) ? get(path.join(TERRAIN, 'paper-shadow.ts')) : null,
     PAPER: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')).PAPER : { on: false },
     T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),

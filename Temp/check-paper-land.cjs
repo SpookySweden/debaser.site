@@ -28,7 +28,7 @@ const { crumbs, thin } = require('./paper-land/crumbs.cjs');
 const P = 'paper.ts';
 const PLANTS = [
   { n: 1, red: 'OFF', what: 'the taller land stands up with the switch off too', at: [['globe.ts', '(read && PAPER.on ? paperRise(h0) * PAPER_TALL : rs)', '(read ? paperRise(h0) * PAPER_TALL : rs)']] },
-  { n: 2, red: 'STEADY', what: 'the cells pick their sheet by a dither tied to the screen', at: [[P, 'const h = r0 * w0 + r1 * w1 + r2 * w2 + r3 * w3;', 'const h = r0 * w0 + r1 * w1 + r2 * w2 + r3 * w3 + (((x * 7 + y * 13) % 5) - 2) * thin * 0.1;']] },
+  { n: 2, red: 'STEADY', what: 'the cells pick their sheet by a dither tied to the screen', at: [[P, 'const h = r1 + x * (h1 + x * (h2 + x * h3));\n      if (turns)', 'const h = r1 + x * (h1 + x * (h2 + x * h3)) + (((x * 7 + y * 13) % 5) - 2) * thin * 0.1;\n      if (turns)']] },
   { n: 3, red: 'EDGES', what: 'a new edge is there all at once', at: [[P, 'const x = (0.8 - part) / 0.6;', 'const x = part < 0.5 ? 1 : 0;']] },
   { n: 4, red: 'SPLIT', what: 'the thinner step is a third of the thicker one, not half', at: [[P, '2 ** (n - 20)', '3 ** (n - 20)']] },
   { n: 5, red: 'CRUMBS', what: 'the land is cut as rough as its tiles have it', at: [['paper-sheet.ts', 'height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3;', 'height[at] = between[c] * w0 + between[c + PLACES] * w1 + between[c + 2 * PLACES] * w2 + between[c + 3 * PLACES] * w3 + (((x * 7919 + y * 104729) % 13) - 6) * 0.012;']] },
@@ -38,7 +38,7 @@ const PLANTS = [
   { n: 9, red: 'STAYS', what: "the shadows go by the camera's height", at: [['paper-shadow.ts', 'const fall = fallOf(mu);\n      const fp', 'const fall = fallOf(mu) * (1 + ((frame * 7) % 5) * 0.2);\n      const fp']] },
   { n: 10, red: 'SEA', what: 'the deep sea as light as the shallows', at: [[P, 'const SEA_TONES = [1, 0.95, 0.87, 0.77, 0.67];', 'const SEA_TONES = [1, 1, 1, 1, 1];']] },
   { n: 11, red: 'SEAM', what: 'ground is asked for only when it is seen', at: [[P, 'const AHEAD = [5, 12];', 'const AHEAD: number[] = [];']] },
-  { n: 12, red: 'DOWN', what: 'the step trembles from one picture to the next', at: [[P, '0.5 * Math.log2(plain2 + step * step + Math.min(0.02, seen * seen)));', '0.5 * Math.log2(plain2 + step * step + Math.min(0.02, seen * seen)) + (v.frame & 1) * 0.4);']] },
+  { n: 12, red: 'DOWN', what: 'the step trembles from one picture to the next', at: [[P, '0.5 * Math.log2(plain2 + step * step + Math.min(0.02 * near, seen * seen)));', '0.5 * Math.log2(plain2 + step * step + Math.min(0.02 * near, seen * seen)) + (v.frame & 1) * 0.4);']] },
   { n: 13, red: 'STANDS', what: 'the sheets are painted on the slope and no wall stands', at: [[P, 'if (v.lift <= 0) return;\n  if (xBottom', 'if (v.lift > -1) return;\n  if (xBottom']] },
   { n: 14, red: 'STRATA', what: 'every wall shows its bed, on gentle land too', at: [[P, 'const CUT_FROM = 9;', 'const CUT_FROM = -1;']] },
   { n: 15, red: 'NIGHT', what: 'walls stay lit by a sun that has set', at: [[P, 'const SUN_GONE = 0.06;', 'const SUN_GONE = 99;']] },
