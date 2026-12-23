@@ -75,6 +75,8 @@ const higher = (m1: number, m2: number): number => {
 /** Each sun's height over the way (x, y, z) in the facing frame, and the height the drawing goes by. */
 export const firstHigh = (x: number, y: number, z: number): number => x * lx + y * ly + z * lz;
 export const secondHigh = (x: number, y: number, z: number): number => x * mx + y * my + z * mz;
+/** How squarely a slope (its normal, in the planet's frame) faces the second. */
+export const secondFace = (nx: number, ny: number, nz: number): number => nx * bx + ny * by + nz * bz;
 /** How bright the second is, as the eye has it. */
 export const secondLit = (): number => lit2;
 export const bothHigh = (x: number, y: number, z: number): number => higher(firstHigh(x, y, z), secondHigh(x, y, z));
