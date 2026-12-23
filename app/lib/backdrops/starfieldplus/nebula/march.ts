@@ -32,8 +32,8 @@ export const LOOK = {
   /** Steps through a whole block. */
   steps: 96,
   /** How bright torn gas is, the skin being eaten, a blast's sheet, and a dying sun's shell. */
-  glow: 1.6,
-  skin: 0.42,
+  glow: 4.6,
+  skin: 0.9,
   /** ...and what fills the hollows: torn gas that has not blown away yet. It glows as the square of how thick it is, so its folds stand out (`folds`: how much thicker a thread is than what lies between). */
   hollow: 0.2,
   folds: 7,
@@ -51,7 +51,7 @@ export const LOOK = {
   /** How much thicker cold gas is in its threads than between them, in the same way. */
   threads: 4.2,
   /** How much later than now (a share of the cloud's gas) the front must be due at a place for its dust to lie there whole: nearer its turn the gas is warmed through already and drifts off, so a wall's edge and a small lump are smoke. */
-  smoke: 0.2,
+  smoke: 0.06,
   sheet: 0.012,
   shell: 3,
   /** How a dying sun's puffs are folded, and a blast's sheet: how far its threads stand off it, and how much brighter they are. */
@@ -63,8 +63,8 @@ export const LOOK = {
   /** ...and how much of the light a wall has whichever way it faces, thrown about in the cloud. */
   thrown: 0.52,
   /** How warm the light is that a side in the sun throws back (a share of how hot the sun looks from there), and how much bluer it is in the shade. */
-  warm: 0.27,
-  shade: 0.48,
+  warm: 0.5,
+  shade: 0.4,
   /** Starlight on a place half a block from a sun of full power (`matter.ts`: 1 is an ordinary place in a disc). */
   light: 600,
 };

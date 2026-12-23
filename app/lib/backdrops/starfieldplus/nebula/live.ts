@@ -363,8 +363,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
       else gone.set(name, Math.max(most, c.off));
     } else if (c.off >= (gone.size > 0 ? TOO : OUTER) && c.off > (offs.get(name) ?? c.off) + 1e-6 && c.view.shown !== null && c.view.risen >= 1 && round.members.includes(c)) gone.set(name, c.off);
   }
-  // (And one you are coming to so fast that you will be in it when a look has come: all you come into together are looked at together.)
-  const inIt = (c: Cloud): boolean => c.view.here && !gone.has(c.stood.name) && (c.off < ROUND || (outward(c) === 0 && stillIn(c, round.took * 1.2)) || (round.members.includes(c) && (c.off < LET_GO || c.view.risen < 1 || c.view.shown === null)));
+  const inIt = (c: Cloud): boolean => c.view.here && !gone.has(c.stood.name) && (c.off < ROUND || (round.members.includes(c) && (c.off < LET_GO || c.view.risen < 1 || c.view.shown === null)));
   round.members = [...clouds.values()].filter(inIt).sort((p, q) => q.off * q.stood.size - p.off * p.stood.size);
   round.here = round.members.length > 0;
   const views: View[] = [];
@@ -426,7 +425,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const [least, end] = v === round ? [0, 256] : leftBy(round, v.members[0].stood.name);
     const most = least + (end - least) * v.risen;
     const between = v.old === null ? most : least + (most - least) * v.swapped;
-    const how = (p: Pair): Laid => ({ light: thinned(p.a, clouds) * nightAt(clouds.get(p.a.near)?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt), ground: now.ground, big: flies ? 1 : 0 });
+    const how = (p: Pair): Laid => ({ light: thinned(p.a, clouds) * nightAt(clouds.get(p.a.near)?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt), ground: now.ground, big: flies ? 1 : 0, full: v === round && standsIn(round) });
     for (const [first, every] of rows) {
       cells += layPair(sheet, w, h, from, v.shown, least, between, first, every, how(v.shown));
       if (v.old !== null) cells += layPair(sheet, w, h, from, v.old, between, most, first, every, how(v.old));
@@ -467,7 +466,7 @@ function dustyNow(views: readonly View[], round: View, camera: Camera, w: number
   }
   return list;
 }
-const hidesThere = (d: Dusty, { a }: Pair, w: number, h: number, sx: number, sy: number): number => (a.tiles.length === 0 || held === null ? 0 : hiddenAt(w, h, d.from, a.tiles, a.x, a.y, a.z, sx, sy) * thinned(a, held.clouds, hidesAt));
+const hidesThere = (d: Dusty, { a }: Pair, w: number, h: number, sx: number, sy: number): number => (a.tiles.length === 0 || held === null ? 0 : hiddenAt(w, h, d.from, a.tiles, a.x, a.y, a.z, sx, sy, d.v === held.round && standsIn(held.round)) * thinned(a, held.clouds, hidesAt));
 /**
  * How much of a sun's light comes through the clouds drawn last (1: all of it), `off` away in the galaxy's units and seen at (sx, sy): what the
  * dust before it hides. Gas about as far off as the sun is half in front of it.
@@ -570,6 +569,19 @@ function wanted(c: Cloud): number {
   const straight = Math.max(0, -(e.x * e.fx + e.y * e.fy + e.z * e.fz) / Math.max(1e-6, c.off));
   return (outward(c) > 0 ? BEHIND : 1) * (ASKEW + (1 - ASKEW) * straight ** 8);
 }
+const nearestOf = (v: View): Cloud => v.members[v.members.length - 1];
+/** The first sky round you is wanted once you are in a cloud, and from without half of it is the empty sky: so how long (seconds) till you are `DEEP` in it, as you go now (0: you are, or stand still, or go by). */
+const DEEP = 0.7;
+function inside({ e, off, stood }: Cloud, fast: number): number {
+  if (held === null || off <= DEEP || fast < 1e-3) return 0;
+  const { x, y, z } = held.speed;
+  const along = -(e.x * x + e.y * y + e.z * z) / fast;
+  if (along <= 0) return 0;
+  const past = Math.max(0, off * off - along * along);
+  return ((along - Math.sqrt(Math.max(0, DEEP * DEEP - past))) * stood.size) / fast;
+}
+/** Whether you stand in one of the clouds round you. */
+const standsIn = (round: View): boolean => round.members.some((c) => c.off < OUTER);
 /** Whether you will still be in a cloud or by it when a look has come. (You slow down as you come to a star: half as far as you would go now.) */
 function stillIn({ e, stood }: Cloud, took: number): boolean {
   const { x, y, z } = held?.speed ?? { x: 0, y: 0, z: 0 };
@@ -615,6 +627,8 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   if (!midway && v.members.some((c) => c.stood.changes) && (Math.abs(now.tick - a.tick) > 0.35 || Math.abs(now.pace) > 0.02)) return [20, NEXT];
   return [0, 0];
 }
+/** A rough sky round you, that has to come soon, has so much of the dots each way of a fine one; and behind you next to none. */
+const ROUGH = 0.3;
 /** Whether any of a tile round you is on the screen. */
 function facing(t: Frame, now: Now): boolean {
   const [a, b] = [t.left + t.wide / 2, t.low + t.high / 2];
@@ -629,7 +643,7 @@ function seenWay(x: number, y: number, z: number, { camera: c, wide, high }: Now
 /** Dots across a tile, for a fine picture of it from here. */
 function dotsFor(v: View, round: boolean, { camera: { focal } }: Now, rough: boolean): number {
   const c = v.members[0];
-  if (round) return Math.round(Math.min(MOST.within, focal * 0.54) * (rough ? 0.4 : 1));
+  if (round) return Math.round(Math.min(MOST.within, focal * 0.54) * (rough ? ROUGH : 1));
   const all = (2 * BALL * focal) / Math.sqrt(Math.max(1.1, c.off) ** 2 - BALL * BALL);
   return Math.max(6, Math.round(rough ? Math.min(140, all * 0.5) : Math.min(MOST.outside, all)));
 }
@@ -642,7 +656,8 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const least = v.members.reduce((m, q) => Math.min(m, q.stood.size), Infinity);
   // (The sky round you is looked at from where you will be when it comes.)
   const speed = held?.speed ?? { x: 0, y: 0, z: 0 };
-  const go = Math.min(v.took, (0.5 * least) / Math.max(1e-6, Math.hypot(speed.x, speed.y, speed.z)));
+  const fast = Math.hypot(speed.x, speed.y, speed.z);
+  const go = Math.min(Math.max(v.took, all ? inside(nearestOf(v), fast) : 0), (0.8 * least) / Math.max(1e-6, fast));
   const soon = { x: camera.x + speed.x * go, y: camera.y + speed.y * go, z: camera.z + speed.z * go };
   const lead = c.off < LEAD ? wayOut(c) : ahead(c, v.took);
   const { x, y, z } = like ?? (all ? soon : lead);
@@ -657,7 +672,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
     tick = now.still ? like.tick + (now.pace < 0 ? -4 : 4) : first === like.tick ? first + Math.sign(now.pace || 1) : first;
   }
   const dots = like?.dots ?? dotsFor(v, all, now, rough);
-  const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, now) ? dots : Math.max(6, Math.round(dots * 0.25)))) : [outside(x, y, z, dots)]);
+  const frames: readonly Frame[] = like?.frames ?? (round ? within((dx, dy, dz) => (seenWay(dx, dy, dz, now) ? dots : rough ? 6 : Math.max(6, Math.round(dots * 0.25)))) : [outside(x, y, z, dots)]);
   const nearest = v.members[v.members.length - 1];
   const shot: Shot = { tiles: [], frames, x, y, z, tick, fine: fineOf(v), dots, word: wordOf(v, now), names: v.members.map((m) => m.stood.name), round, near: nearest.stood.name, off: like?.off ?? (all ? nearest.off : Math.hypot(x, y, z)) };
   const parts = v.members.map((m) => {

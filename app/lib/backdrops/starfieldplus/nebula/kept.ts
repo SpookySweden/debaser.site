@@ -54,7 +54,7 @@ export type Inks = { eye: Eye; ground: number; expose: number };
  * and a sky photograph's does (the larger, the more of the faint is seen); `full`: the light that fills an ink; `pale`: how much light makes a place half burnt out to white; `black`: what is fainter than this share is
  * the sky's own black, so a cloud ends in the dark and not in a ring of scattered dots.
  */
-export const INK = { tones: 16, clear: 0.8, even: 0.35, steep: 0.35, stretch: 2, full: 6, pale: 12, black: 0.07 };
+export const INK = { tones: 16, clear: 0.8, even: 0.5, steep: 0.35, stretch: 2, full: 6, pale: 12, black: 0.07 };
 /** Light under `LEAST` is not drawn: the sky between stays black. */
 export const LEAST = 0.035;
 
@@ -80,7 +80,7 @@ const [told, seen] = [newTold(), newSeen()];
  * A layer's eye set for a cloud (`layers.ts` `Eye.dusty`). From outside (`far`) it is set by the whole of the bright gas, and dust before that is dark; among the walls of a cloud
  * (`natural`) they fill the view, and the light on them is seen.
  */
-export const DUSTY = { natural: 0.0034, far: 0.0021, heat: 3.5 };
+export const DUSTY = { natural: 0.0016, far: 0.0012, heat: 3.5 };
 const sets = new WeakMap<Eye, Eye & { dusty: { natural: number } }>();
 function setFor(eye: Eye): Eye & { dusty: { natural: number } } {
   let mine = sets.get(eye);
@@ -385,7 +385,7 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
 }
 
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
-export type Laid = { readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1 };
+export type Laid = { readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is. */
 const VEIL = 0x01000000;
@@ -428,7 +428,15 @@ const MISSES = 0.3;
 /** The same two for a picture from outside, in the cloud's own size. */
 const BY = 0.08;
 const ASIDE = 0.6;
-const flight = { Dx: 0, Dy: 0, Dz: 0, focal: 0 };
+const flight = { Dx: 0, Dy: 0, Dz: 0, focal: 0, full: false };
+/** The way itself, as it was seen from where the picture round you was looked at. */
+function asSeen(tiles: readonly Tile[], dx: number, dy: number, dz: number): void {
+  putK = tileAt(tiles, dx, dy, dz);
+  const t = tiles[putK];
+  const on = dx * t.nx + dy * t.ny + dz * t.nz;
+  putX = (((dx * t.rx + dy * t.ry + dz * t.rz) / on - t.left) / t.wide) * t.w;
+  putY = (((dx * t.ux + dy * t.uy + dz * t.uz) / on - t.low) / t.high) * t.h;
+}
 function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
   const { Dx, Dy, Dz, focal } = flight;
   const dx = c.fx * focal + c.rx * a + c.ux * b;
@@ -467,13 +475,7 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
         if (flat ? left * near < PASSED : left < BY) {
           // (You have gone by this gas. In the sky round you, what was behind it is not known: the way itself, as it was seen; of a picture from outside, nothing.)
           if (!flat) return;
-          const k0 = tileAt(tiles, dx, dy, dz);
-          const t0 = tiles[k0];
-          const on = dx * t0.nx + dy * t0.ny + dz * t0.nz;
-          putK = k0;
-          putX = (((dx * t0.rx + dy * t0.ry + dz * t0.rz) / on - t0.left) / t0.wide) * t0.w;
-          putY = (((dx * t0.ux + dy * t0.uy + dz * t0.uz) / on - t0.low) / t0.high) * t0.h;
-          return;
+          return asSeen(tiles, dx, dy, dz);
         }
         const s = left / along;
         x = Dx + dx * s;
@@ -483,7 +485,11 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
       }
     }
     // Is there gas THERE? This line comes by at `ahead`, the gas seen that way was 1 / `near` off: unlike, and the line misses the cloud.
-    if (near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > (flat ? MISSES / near : ASIDE)) return;
+    if (near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > (flat ? MISSES / near : ASIDE)) {
+      // (But stand in a cloud, and there is gas whichever way you look: what was seen that way, and never a hole.)
+      if (flat && flight.full) asSeen(tiles, dx, dy, dz);
+      return;
+    }
     putK = k;
     putX = u;
     putY = v;
@@ -491,9 +497,9 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
   }
 }
 /** How much of what is behind it a picture looked at from (ex, ey, ez) hides (0 to 1) at the place (sx, sy) of the screen: one cell's worth, for a sun there; by the same sum its dots are laid by. */
-export function hiddenAt(w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, sx: number, sy: number): number {
+export function hiddenAt(w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, sx: number, sy: number, full = false): number {
   if (tiles.length === 0) return 0;
-  Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal });
+  Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full });
   placed(c, tiles, sx - w / 2, h / 2 - sy);
   if (putK < 0) return 0;
   const t = tiles[putK];
@@ -518,7 +524,7 @@ let netY = new Float64Array(0);
  */
 export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS): number {
   if (most <= least || tiles.length === 0) return 0;
-  Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal });
+  Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full: how.full === true });
   const flat = tiles[0].plane === 0;
   const { ground, big } = how;
   const page = ground & 0xffffff;
@@ -576,11 +582,13 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
     const step = Math.max(Math.abs(px), Math.abs(py), 0.05);
     const blur = Math.round((Math.min(1, Math.max(0, 1 / step - 1.02) * 1.6) * FINE) / 256);
     const many = blur > 100 ? 2 : 1;
+    // (And so do the two rows of a pair: each row scattered by itself drew an edge as a comb of level hairs.)
+    const pairs = many === 2 ? ((j >> 1) & (SPREAD - 1)) * SPREAD : noise;
     for (let i = i0; i < i1; i += many, x = (x + dx * many) | 0, y = (y + dy * many) | 0) {
       let tx = x;
       let ty = y;
       if (blur > 0) {
-        const q = noise + (i & (SPREAD - 1));
+        const q = pairs + ((many === 2 ? i >> 1 : i) & (SPREAD - 1));
         tx += ASIDE_X[q] * blur;
         ty += ASIDE_Y[q] * blur;
       }

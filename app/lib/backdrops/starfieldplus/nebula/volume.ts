@@ -454,11 +454,15 @@ function tearing(v: Volume, age: number): void {
     }
   }
   for (let at = 0; at < bare.length; at += 1) bare[at] = cold[at] === 0 ? 0 : 255;
-  // (A cube is asked at its middle: torn gas is spread so evenly that it says it for the whole of it, all but at the faintest edge.)
-  for (let c = 0, at = 0; c < cubes; c += 1) for (let b = 0; b < cubes; b += 1) for (let a = 0; a < cubes; a += 1, at += 1) {
-    if (bare[at] === 0) continue;
-    const mid = (q: number): number => Math.min(m - 1, Math.floor(((q + 0.5) * m) / cubes));
-    if (torn[(mid(c) * m + mid(b)) * m + mid(a)] > LEAST_TORN * 0.6) bare[at] = 0;
+  // (A sample speaks for every cube it touches: between two of them it is somewhere between. Asked at each cube's middle alone, faint gas ended along the cubes' own flat sides, and you saw upright lines in it.)
+  const [first, last] = [new Uint16Array(m), new Uint16Array(m)];
+  for (let i = 0; i < m; i += 1) {
+    first[i] = Math.max(0, Math.floor(((i - 0.5) * cubes) / m));
+    last[i] = Math.min(cubes - 1, Math.floor(((i + 1.5) * cubes) / m));
+  }
+  for (let k = 0, at = 0; k < m; k += 1) for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1, at += 1) {
+    if (torn[at] < LEAST_TORN) continue;
+    for (let c = first[k]; c <= last[k]; c += 1) for (let b = first[j]; b <= last[j]; b += 1) for (let a = first[i]; a <= last[i]; a += 1) bare[(c * cubes + b) * cubes + a] = 0;
   }
   strides(bare, cubes);
 }
