@@ -15,7 +15,7 @@ import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type Hol
 import { gliding, speedNow } from './sandbox';
 import {
   coreAt, crowdAdd, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
-  SMUDGE, smudgeRadius, STAMP_NOW, stampFor, topInk, traitsOf, webInkOf, ZOOM, type Cam, type Crowd, type CyclicalState,
+  SMUDGE, smudgeRadius, STAMP_NOW, stampFor, topInk, traitsOf, webInkOf, type Cam, type Crowd, type CyclicalState,
 } from './sim';
 import type { Stamp } from './stamps';
 
@@ -39,10 +39,11 @@ export const MEET = {
   within: 20,
   at: 24,
   screen: [480, 270] as readonly [number, number],
-  /** Pairs with grains at once; ms a picture for making them; pictures in which the grains take the ovals' place. */
+  /** Pairs with grains at once; ms a picture for making them; pictures in which the grains take the ovals' place, and the most they are waited for once made. */
   most: 3,
   budget: 2.5,
   come: 40,
+  wait: 20,
   /** SANDBOX's speeds past this: no grains are made (a meeting is over in seconds). */
   fastest: 100,
 };
@@ -59,7 +60,7 @@ export const MEET_MARK = {
   light: 0.25,
   strength: 0.85,
   /** Gone once the host is this long (half, cells): you are there. Pictures it takes to come or go. */
-  near: 26,
+  near: 17,
   come: 30,
 };
 export const RIDE = {
@@ -90,6 +91,8 @@ export type Meet = {
   left: Left | null;
   /** How far the grains have taken the ovals' place (0 to 1), and how far its mark is there. */
   come: number;
+  /** Pictures its first moments have been worked at. */
+  wait: number;
   mark: number;
   now: Now;
 };
@@ -165,7 +168,7 @@ function meetOf(state: CyclicalState, m: Meeting, a: number, b: number, starts: 
   const left = (patch: number): number => (t < lives.ignite[patch] ? 1 : leftAt((t - lives.ignite[patch]) / lives.tau[patch]));
   const ask: PairAsk = { a: ba, b: bb, dx, dy, short: m.len < GREAT.long * 0.75, gas: 1 - 0.6 * Math.min(1, Math.max(0, m.youngest / GREAT.gas)), age: 1 - (left(m.i) + left(m.j)) / 2 };
   return {
-    m, host, visitor, patches, starts: state.detail === 'high' && state.share === 1 ? null : from, ask, plan: planPair(ask), gap, pair: null, work: null, left: null, come: 0, mark: 0,
+    m, host, visitor, patches, starts: state.detail === 'high' && state.share === 1 ? null : from, ask, plan: planPair(ask), gap, pair: null, work: null, left: null, come: 0, wait: 0, mark: 0,
     now: { of: null, at: -1, f: 0, rails: [{ x: 0, y: 0 }, { x: 0, y: 0 }], still: 1, dx: 0, dy: 0 },
   };
 }
@@ -222,22 +225,29 @@ export function pairLift(state: CyclicalState, i: number): number {
   return lift[i] + (lift[meet.host] - lift[i]) * (1 - meet.now.still);
 }
 
+/** Whether a galaxy is in a meeting now, or is what one left. */
+export const inMeeting = (state: CyclicalState, i: number): boolean => i >= 0 && !!pairsAt(state)?.flags[i];
+
 /** The host a dot is one with now, or the dot itself. */
 export function oneWith(state: CyclicalState, i: number): number {
   const meets = pairsAt(state);
   return meets !== null && meets.flags[i] === MERGED ? (meets.of.get(i) as Meet).host : i;
 }
 
-/** The zooms the two rails are seen at: a galaxy the view has gone by is held at LIFT.fade (`lost`: the host's, where the caller knows it). */
-function zoomsOf(state: CyclicalState, meet: Meet, height: number, lost: number): [number, number] {
-  const { lift } = liftsOf(state.cycle);
-  return [zoomOf(height, lift[meet.host]) || lost, Math.min(LIFT.fade, zoomOf(height, pairLift(state, meet.visitor)) || LIFT.fade)];
+/**
+ * The zooms the two rails are seen at, for the place of one of them (`who`). A galaxy the view has all but gone by (past LIFT.fade) would
+ * throw the other one about, so it is held there: the host's for the visitor's place, the visitor's own the more it is with the host. `lost`: the host's, once gone by.
+ */
+function zoomsOf(state: CyclicalState, meet: Meet, height: number, who: 0 | 1, lost: number): [number, number] {
+  const host = zoomOf(height, liftsOf(state.cycle).lift[meet.host]);
+  const visitor = zoomOf(height, pairLift(state, meet.visitor)) || LIFT.fade;
+  return [who === 0 ? host || lost : Math.min(LIFT.fade, host || LIFT.fade), visitor + (Math.min(LIFT.fade, visitor) - visitor) * (1 - meet.now.still)];
 }
 
 /** Where a meeting's host or visitor is drawn, in cells: `heartsOf` (pair-draw.ts) for rails seen through this view. */
 function seatOf(state: CyclicalState, meet: Meet, who: 0 | 1, view: LiftView, lost = LIFT.fade): Place {
   const { now, plan } = meet;
-  const [hz, vz] = zoomsOf(state, meet, view.height, lost);
+  const [hz, vz] = zoomsOf(state, meet, view.height, who, lost);
   const s = baseOf(view.w, view.h) * (view.k ?? 1);
   const at = (q: 0 | 1, zoom: number): Place => ({ x: nearOn(now.rails[q].x - view.x, W) * s * zoom, y: nearOn(now.rails[q].y - view.y, H) * s * zoom });
   const h = at(0, hz);
@@ -270,9 +280,9 @@ export function pairCam(state: CyclicalState, i: number, z: number, x: number, y
   const height = heightOf(z, lift);
   const k = spreadAt(state.rails.f);
   // The place moves in a line with the camera: read it from over the host, and go the rest.
-  const [hz, vz] = zoomsOf(state, meet, height, z);
-  const s = baseOf(env.w, env.h) * k;
   const who = meets.flags[i] === VISITOR ? 1 : 0;
+  const [hz, vz] = zoomsOf(state, meet, height, who, z);
+  const s = baseOf(env.w, env.h) * k;
   const per = who === 0 ? hz * s : (hz * (1 - now.still) + vz * now.still) * s;
   const [h] = now.rails;
   const seen = seatOf(state, meet, who, { w: env.w, h: env.h, x: h.x, y: h.y, height, seen: z, k }, z);
@@ -361,8 +371,10 @@ export function pairJobs(state: CyclicalState, view: LiftView, skip: number, sti
     const near = Math.min(1, (zoom - SMUDGE.blend) / (SMUDGE.shapeFrom - SMUDGE.blend));
     seen.push({ meet, part: near, left: meet.now.f >= MAKE.home, size });
   }
-  // The largest first; one that has its grains keeps them against one hardly larger.
-  seen.sort((p, q) => q.size * (q.meet.pair ? 1.2 : 1) - p.size * (p.meet.pair ? 1.2 : 1));
+  // The one ridden first, then the largest; one that has its grains keeps them against one hardly larger.
+  const ridden = riding(state);
+  const rank = ({ meet, size }: Job): number => (meet === ridden ? Infinity : size * (meet.pair ? 1.2 : 1));
+  seen.sort((p, q) => (rank(p) === rank(q) ? 0 : rank(q) - rank(p)));
   const grains = seen.filter((job) => !job.left).slice(0, MEET.most);
   const holds = new Set(grains.map((job) => job.meet));
   const alive = meets.list.filter((meet) => meet.pair !== null || meet.work !== null);
@@ -385,6 +397,7 @@ function letGo(meet: Meet): void {
   if (meet.pair !== null) meet.left = freePair(meet.pair);
   meet.pair = null;
   meet.work = null;
+  meet.wait = 0;
   if (meet.now.f < MAKE.home) meet.come = 0;
 }
 
@@ -415,7 +428,7 @@ function work(state: CyclicalState, wanted: readonly Meet[], still: boolean): vo
 /** The two's long halves in this view. */
 function cellsOf(state: CyclicalState, view: LiftView, meet: Meet): [number, number] {
   const traits = traitsOf(state.cycle);
-  const [hz, vz] = zoomsOf(state, meet, view.height, LIFT.fade);
+  const [hz, vz] = zoomsOf(state, meet, view.height, 0, LIFT.fade);
   return [halfOf(traits[meet.host], hz), halfOf(traits[meet.visitor], vz)];
 }
 /** Its grains' next moments worked out a few at a time (`aheadOf`): whether they are all there. */
@@ -423,7 +436,9 @@ function isAhead(state: CyclicalState, view: LiftView, meet: Meet, still: boolea
   if (still || meet.come > 0) return true;
   const cells = cellsOf(state, view, meet);
   const reads = readsFor(cells[0]);
-  return aheadOf(meet.pair as Pair, meet.now.f, cells, reads) < reads;
+  // (Time run fast, the moments go by quicker than they are worked out: not waited for long.)
+  meet.wait += 1;
+  return aheadOf(meet.pair as Pair, meet.now.f, cells, reads) < reads || meet.wait > MEET.wait;
 }
 const readsFor = (cells: number): number => Math.min(800, Math.round(60 + 8 * cells));
 
@@ -537,7 +552,7 @@ export function markUnder(state: CyclicalState, x: number, y: number, env: Engin
   const ride = RIDES.get(state.root);
   const mark = ride?.marks.find((each) => each.meet !== ride.on && Math.hypot(x - each.x, y - each.y) <= each.r + 2);
   if (mark === undefined) return null;
-  if (state.root.cam.z < ZOOM.smudgeFrom) return mark.meet;
+  if (state.root.cam.z < SMUDGE.blend) return mark.meet; // (specks: the mark is what is meant)
   const dot = goDotAt(state, x, y, env);
   return dot < 0 || dot === mark.meet.host || dot === mark.meet.visitor ? mark.meet : null;
 }
@@ -571,6 +586,8 @@ export function rideTake(state: CyclicalState, clicked: boolean, env: EngineEnv)
   if (meet === null) return false;
   ride.cycle = state.cycle;
   ride.from = CYCLICAL_CLOCK.now();
+  // (The zoom read from the host's own height first: read from another's, it would stop short of it or go by.)
+  focusDot(state, meet.host);
   state.root.camTo = { ...state.root.camTo, z: Math.max(state.root.camTo.z, rideZoom(state, meet, env)) };
   return true;
 }
@@ -621,7 +638,8 @@ export function drawMeetMarks(state: CyclicalState, pixels: Uint32Array, palette
   const seen: { meet: Meet; x: number; y: number; r: number; off: number }[] = [];
   for (const meet of meets.on) {
     const zoom = zoomOf(view.height, lift[meet.host]);
-    if (meet.now.f >= 1 || meet === ride.on || zoom === 0 || state.rails.matterIn[meet.host] === 1) continue;
+    // (Riding one, the others' marks are away: you have what you came for.)
+    if (meet.now.f >= 1 || ride.on !== null || zoom === 0 || state.rails.matterIn[meet.host] === 1) continue;
     const half = halfOf(traits[meet.host], zoom);
     const { x, y } = seatOf(state, meet, 0, view);
     // (Round the host; round both while the visitor is close by, so it never cuts through one.)

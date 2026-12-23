@@ -34,6 +34,8 @@ export const MAKE = {
   /** Tries of a grain's place, and cells of the last stamp, to a slice. */
   deal: 800,
   cells: 400,
+  /** How far a grain may be dealt off its even place (radii). */
+  stray: 0.07,
   /** The nearest the hearts come at the first pass, in mean radii: least and most, by seed. */
   gap: [1.25, 1.75] as readonly number[],
   /** How far apart they start (and swing back to), in disc widths: least and most. */
@@ -85,8 +87,9 @@ function* dealing(stamp: Stamp, n: number): Generator<number, Seeds, void> {
   let i = 0;
   for (let t = 0; i < n && t < n * 400; t += 1) {
     if (t % MAKE.deal === MAKE.deal - 1) yield i;
-    const u = 2 * ((from + (t + 1) * 0.8191725133961645) % 1) - 1;
-    const v = 2 * ((from + (t + 1) * 0.6710436067037893) % 1) - 1;
+    // (Each a hair off its even place: seen big, as one going by in front of the view is, the evenness itself was stripes.)
+    const u = 2 * ((from + (t + 1) * 0.8191725133961645) % 1) - 1 + MAKE.stray * (luck(stamp.seed, 0x94, t) - 0.5);
+    const v = 2 * ((from + (t + 1) * 0.6710436067037893) % 1) - 1 + MAKE.stray * (luck(stamp.seed, 0x95, t) - 0.5);
     const want = (from + (t + 1) * 0.5497004779019703) % 1;
     if (u * u + v * v >= 1) continue;
     const x = u * cos - v * stamp.flat * sin;

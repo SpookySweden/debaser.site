@@ -31,7 +31,7 @@ import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
-import { burstInk, drawPairs, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideStep, rideTake } from './pair-map';
+import { burstInk, drawPairs, inMeeting, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideStep, rideTake } from './pair-map';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
@@ -2552,9 +2552,6 @@ function followed(state: CyclicalState, env: EngineEnv): Followed | null {
   const seen = MEET.on && inMeeting(state, aim.dot) ? { env, at: dotAt(state, aim.dot, env), to: sent } : undefined;
   return { dot: aim.dot, n: state.n, x: rails.matterX[aim.dot], y: rails.matterY[aim.dot], k: spreadOf(state), seen };
 }
-
-/** Whether a galaxy is in a meeting now. */
-const inMeeting = (state: CyclicalState, dot: number): boolean => dot >= 0 && (pairsAt(state)?.flags[dot] ?? 0) !== 0;
 
 /** The camera, and where it eases to, moved with the galaxy followed (its own move and the spread's): it keeps its cell. */
 export function follow(state: CyclicalState, was: Followed): void {

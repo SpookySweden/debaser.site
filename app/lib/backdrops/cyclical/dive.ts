@@ -54,7 +54,7 @@ import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchVie
 import { OMEGA_ATLAS } from './omega-atlas';
 import { drawGoBracket, drawMapMarks, forgetVisited, markVisited, setHomeName } from './map-marks';
 import { goIn, goingIn, wheelMeansGo } from './click-go';
-import { drawMeetMarks, MEET, railsSeen } from './pair-map';
+import { drawMeetMarks, inMeeting, MEET, railsSeen } from './pair-map';
 import { drawMark, markAct, markAfter, markBefore, markPress } from './mark-live';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt, yearsAt } from './cosmology';
@@ -951,11 +951,16 @@ function standOf({ cosmos, line }: OmegaState, dot: number, seed: number, values
   return { galaxy, dot, seed, place, age, own: values, laid, steps: 0, ready: 0 };
 }
 
+/** GALAXIES MEET: a galaxy in a meeting is seen in the meeting's own grains nearly all the way in; its own sky comes only on the way into it. */
+const STAND_MET = { from: 41, full: 47 };
+const standBand = (cosmos: CyclicalState, dot: number): { from: number; full: number } => (MEET.on && inMeeting(cosmos, dot) ? STAND_MET : STAND);
+
 /** How much of its galaxy on the web is drawn from its own sky, 0 to 1, by the zoom its dot is drawn at. */
 export function standShare(state: OmegaState): number {
   const stand = state.stand ?? null;
   if (stand === null || stand.steps <= DIVE.unseen) return 0;
-  const u = Math.min(1, Math.max(0, (dotZoom(state.cosmos, stand.dot) - STAND.from) / (STAND.full - STAND.from)));
+  const { from, full } = standBand(state.cosmos, stand.dot);
+  const u = Math.min(1, Math.max(0, (dotZoom(state.cosmos, stand.dot) - from) / (full - from)));
   return (u * u * (3 - 2 * u) * stand.ready) / STAND.ease;
 }
 
@@ -985,7 +990,7 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
     state.stand = null;
   }
   let stand = state.stand ?? null;
-  const far = dotZoom(cosmos, stand?.dot ?? dot) <= STAND.from;
+  const far = dotZoom(cosmos, stand?.dot ?? dot) <= standBand(cosmos, stand?.dot ?? dot).from;
   if (stand !== null && (dot < 0 || dot !== stand.dot || far)) {
     // (Another's turn: this one goes first, unless it is too far off to tell.)
     stand.ready -= 1;
@@ -1006,7 +1011,7 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
       if (!state.odd && env.pointer === null) workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf);
       return;
     }
-    if (dotZoom(cosmos, dot) > STAND.from) state.stand = standOf(state, dot, seed, values, env);
+    if (dotZoom(cosmos, dot) > standBand(cosmos, dot).from) state.stand = standOf(state, dot, seed, values, env);
     return;
   }
   if (stand.own !== values) Object.assign(stand, { own: values, laid: layFor(stand.place, stand.seed, values).laid });
