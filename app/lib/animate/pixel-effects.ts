@@ -185,7 +185,12 @@ export function showPreview(): void {
   const key = planeKey(cel.drawingId, plane);
   const base = engine.planes.openNow(key);
   const bytes = planeBytes(engine, node, plane);
-  if (base === null || bytes === null) return;
+  if (base === null || bytes === null) {
+    // The picture is still coming from storage: show it as it is, and the preview when it arrives.
+    stopPreview();
+    void engine.planes.open(key).then(showPreview);
+    return;
+  }
   const { width, height } = engine.project;
   previewSelection = pixelSelection();
   const canvas = new OffscreenCanvas(width, height);

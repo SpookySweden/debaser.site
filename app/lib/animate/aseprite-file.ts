@@ -163,6 +163,8 @@ export async function readAseprite(bytes: Uint8Array): Promise<AseSprite> {
   let cels = 0;
   let unpacked = 0;
   let tagData = 0;
+  // The palette as it stands, copied only when a frame changes it (a thousand frames share one copy).
+  let now: (Rgba | undefined)[] | null = null;
 
   for (let f = 0; f < frameCount; f += 1) {
     const frameStart = file.at;
@@ -287,7 +289,7 @@ export async function readAseprite(bytes: Uint8Array): Promise<AseSprite> {
     if (f === 0) palette = colours.map((colour, i) => (colour === undefined ? null : { colour, name: names[i] ?? '' })).filter((entry) => entry !== null);
     else if (changed) notes.add('THE PALETTE CHANGES PARTWAY: THE STRIP HOLDS THE FIRST ONE (THE DRAWINGS KEEP THEIR COLOURS)');
 
-    const now = colours.slice();
+    if (now === null || changed || !newPalette) now = colours.slice();
     for (const item of waiting) {
       const pixels = item.compressed ? await unpack(item.packed, item.w * item.h * bpp) : item.packed;
       item.cel.picture = { x: item.x, y: item.y, w: item.w, h: item.h, pixels };
@@ -398,9 +400,15 @@ function swatches(sprite: AseSprite, notes: Set<string>): Swatch[] {
   const out: Swatch[] = [];
   const used = new Set<string>();
   let halfClear = false;
+  let beyond = 0;
   sprite.palette.forEach(({ colour: [r, g, b, a], name }, i) => {
     if (a === 0 || (sprite.depth === 8 && i === sprite.clearIndex)) return;
     if (a !== 255) halfClear = true;
+    // Past the strip's 256 they are only counted: naming tens of thousands of alike colours would hang the page.
+    if (out.length === 256) {
+      beyond += 1;
+      return;
+    }
     const colour = hex((r << 16) | (g << 8) | b);
     const wanted = name.trim().slice(0, 40) || colour.toUpperCase();
     let unique = wanted;
@@ -409,8 +417,8 @@ function swatches(sprite: AseSprite, notes: Set<string>): Swatch[] {
     out.push({ name: unique, colour });
   });
   if (halfClear) notes.add('SEE-THROUGH PALETTE COLOURS ARE SOLID IN THE STRIP');
-  if (out.length > 256) notes.add(`THE PALETTE HAS ${out.length} COLOURS: THE FIRST 256 ARE IN THE STRIP`);
-  return out.slice(0, 256);
+  if (beyond > 0) notes.add(`THE PALETTE HAS ${256 + beyond} COLOURS: THE FIRST 256 ARE IN THE STRIP`);
+  return out;
 }
 
 /** The sprite as a new ANIMATE project. Up to 512 a side it is a pixel project; bigger, the caller asks what a big drawing is asked. */

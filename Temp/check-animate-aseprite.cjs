@@ -38,7 +38,7 @@ const cel = (l, w, h, pixels, { x = 0, y = 0, opacity = 255, raw = false, z = 0 
   chunk(0x2005, ...celHead(l, x, y, opacity, raw ? 0 : 2, z), u16(w), u16(h), raw ? Buffer.from(pixels) : zlib.deflateSync(Buffer.from(pixels)));
 const link = (l, frame) => chunk(0x2005, ...celHead(l, 0, 0, 255, 1), u16(frame));
 const palette = (colours, names = {}) =>
-  chunk(0x2019, u32(colours.length), u32(0), u32(colours.length - 1), zero(8), ...colours.flatMap((c, i) => [u16(names[i] ? 1 : 0), Buffer.from(c.length === 4 ? c : [...c, 255]), ...(names[i] ? [text(names[i])] : [])]));
+  chunk(0x2019, u32(colours.length), u32(0), u32(colours.length - 1), zero(8), Buffer.concat(colours.flatMap((c, i) => [u16(names[i] ? 1 : 0), Buffer.from(c.length === 4 ? c : [...c, 255]), ...(names[i] ? [text(names[i])] : [])])));
 
 function file({ width = 4, height = 4, depth = 32, flags = 3, clear = 0, speed = 100, frames, pixel = [1, 1] }) {
   const body = frames.map(({ duration = 100, chunks }) => {
@@ -184,6 +184,14 @@ async function refused(bytes, label) {
   assert.deepEqual(dim.notes, []);
   // A layer's opacity counts only when the header says so.
   assert.equal((await open(file({ flags: 0, frames: [{ chunks: [layer('L', { opacity: 0 })] }] }))).project.nodes[0].opacity, 1);
+
+  // A palette of 65536 alike colours: the strip holds 256, and quickly.
+  const many = Array.from({ length: 65536 }, () => [0, 0, 0]);
+  const from = Date.now();
+  const crowded = await open(file({ frames: [{ chunks: [palette(many), layer('L')] }] }));
+  assert.ok(Date.now() - from < 5000, `an enormous palette took ${Date.now() - from} ms`);
+  assert.equal(crowded.project.palette.length, 256);
+  assert.deepEqual(crowded.notes, ['THE PALETTE HAS 65536 COLOURS: THE FIRST 256 ARE IN THE STRIP']);
 
   // ── frame times ──
   assert.deepEqual(A.pickRate([100, 100, 100]), { fps: 10, holds: [1, 1, 1], exact: true });

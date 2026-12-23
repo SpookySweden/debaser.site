@@ -2842,6 +2842,11 @@ phases.pixel4 = async (page, shot) => {
 // on, undone, saved and opened again.
 phases.pixeltools = async (page, shot) => {
   console.log('Phase pixeltools: outline, replace colour, hue and lightness, Aseprite files');
+  // Earlier phases leave the tools set their way (BOX filled, a dither on): start from how they arrive.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForFunction(() => window.__animate?.stage && document.querySelector('[data-animate-stage]'), null, { timeout: 60000 });
+  await page.waitForTimeout(800);
   await freshProject(page);
   await page.evaluate(() => {
     window.showSaveFilePicker = undefined;
@@ -2892,6 +2897,11 @@ phases.pixeltools = async (page, shot) => {
   await replace.locator('input[aria-label="FROM colour"]').fill('#000000');
   await replace.locator('input[aria-label="TO colour"]').fill('#00ff00');
   await replace.getByRole('button', { name: '[ EVERY FRAME OF THIS LAYER ]' }).click();
+  const tick = replace.locator('input[type="checkbox"]');
+  await tick.focus();
+  await page.keyboard.press(' ');
+  check('SPACE ticks the palette box', await tick.isChecked());
+  await page.keyboard.press(' ');
   await shot('pixeltools-replace');
   await replace.getByRole('button', { name: '[ REPLACE ]' }).click();
   await page.waitForTimeout(300);
@@ -2944,6 +2954,10 @@ phases.pixeltools = async (page, shot) => {
   check('ESC in the typed number leaves every pixel', (await hue.count()) === 0 && (await onScreen(10, 10)) === '#ff0000' && at(await planeBytes(page), 10, 10) === '#ff0000', await onScreen(10, 10));
   await menuItem(page, 'px.hue');
   await hue.waitFor();
+  await hue.locator('input[aria-label="STRENGTH number"]').click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('-30', { delay: 40 });
+  check('a number below nought can be typed', (await hue.locator('input[aria-label="STRENGTH"]').inputValue()) === '-30');
   await hue.locator('input[aria-label="LIGHTNESS"]').focus();
   for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(150);

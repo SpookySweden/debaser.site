@@ -1,9 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { applyShift, setShift, useEffects } from '../../lib/animate/pixel-effects';
 import type { ColourShift } from '../../lib/animate/pixel';
 import { useStudio } from '../../lib/animate/store';
-import { PLATE_MEDIUM } from '../../lib/ui/controls';
+import { PLATE_LARGE } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import { AnimatePanelFrame } from './AnimatePanels';
 
@@ -14,6 +15,26 @@ const ROWS: { key: keyof ColourShift; label: string; most: number; what: string 
 ];
 
 const close = () => useStudio.setState({ panel: 'none' });
+
+/** The typed number. What is being typed is held as typed, so a minus sign on its own isn't written over with 0. */
+function NumberBox({ label, most, value, onNumber }: { label: string; most: number; value: number; onNumber: (value: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      aria-label={`${label} number`}
+      min={-most}
+      max={most}
+      value={typed ?? value}
+      onChange={(event) => {
+        setTyped(event.target.value);
+        if (event.target.value !== '') onNumber(Number(event.target.value));
+      }}
+      onBlur={() => setTyped(null)}
+      className="frame w-24 bg-paper px-1 py-0.5 font-mono text-title text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring"
+    />
+  );
+}
 
 /** HUE, LIGHTNESS: three sliders, each with its typed number, seen on the sheet as they move; APPLY lays it, CANCEL leaves every pixel. */
 export default function AnimateHuePanel() {
@@ -49,22 +70,14 @@ export default function AnimateHuePanel() {
                 {...explain(row.what, 'Seen on the sheet as you drag.')}
               />
             </label>
-            <input
-              type="number"
-              aria-label={`${row.label} number`}
-              min={-row.most}
-              max={row.most}
-              value={shift[row.key]}
-              onChange={(event) => setShift({ [row.key]: Number(event.target.value) })}
-              className="frame w-24 bg-paper px-1 py-0.5 font-mono text-title text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring"
-            />
+            <NumberBox label={row.label} most={row.most} value={shift[row.key]} onNumber={(value) => setShift({ [row.key]: value })} />
           </div>
         ))}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={PLATE_MEDIUM} onClick={applyShift} {...explain('Lays these colours on the drawing.', 'One UNDO takes it back.')}>
+          <button type="button" className={PLATE_LARGE} onClick={applyShift} {...explain('Lays these colours on the drawing.', 'One UNDO takes it back.')}>
             [ APPLY ]
           </button>
-          <button type="button" className={PLATE_MEDIUM} onClick={close} {...explain('Closes this and leaves every pixel as it was (ESC).', 'Nothing is changed.')}>
+          <button type="button" className={PLATE_LARGE} onClick={close} {...explain('Closes this and leaves every pixel as it was (ESC).', 'Nothing is changed.')}>
             [ CANCEL ]
           </button>
         </div>

@@ -1278,6 +1278,8 @@ export class AnimateEngine {
       return;
     }
     const { project, notes } = opened;
+    // Reading takes a while: whatever was drawn meanwhile is saved before the old project is left.
+    if (!(await this.readyToLeave())) return;
     this.swapProject(project);
     await this.saveWhole(project);
     const big = project.pixel === undefined;

@@ -3,7 +3,7 @@
 import { applyReplace, useEffects } from '../../lib/animate/pixel-effects';
 import { useStudio } from '../../lib/animate/store';
 import type { Swatch } from '../../lib/animate/types';
-import { PLATE_MEDIUM, PLATE_PRESSED } from '../../lib/ui/controls';
+import { PLATE_LARGE, PLATE_MEDIUM, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import { inkOn } from '../../lib/animate/colours';
 import { AnimatePanelFrame } from './AnimatePanels';
@@ -19,7 +19,7 @@ function Choice({ title, value, named, palette, onPick }: { title: string; value
         {named.map(
           ([name, colour]) =>
             colour !== null && (
-              <button key={name} type="button" className={value === colour.toLowerCase() ? PLATE_PRESSED : PLATE_MEDIUM} aria-pressed={value === colour.toLowerCase()} onClick={() => onPick(colour.toLowerCase())} {...explain(`${title}: ${name.toLowerCase()}, ${colour.toUpperCase()}.`, 'Press to take it.')}>
+              <button key={name} type="button" className={value === colour.toLowerCase() ? PLATE_PRESSED : PLATE_MEDIUM} aria-pressed={value === colour.toLowerCase()} onClick={() => onPick(colour.toLowerCase())} {...explain(`Takes ${colour.toUpperCase()} as the colour for ${title}.`, `That is the colour ${name.toLowerCase()} has now.`)}>
                 [ {name} ]
               </button>
             ),
@@ -32,7 +32,9 @@ function Choice({ title, value, named, palette, onPick }: { title: string; value
             type="button"
             aria-label={`${title} ${swatch.name}`}
             title={swatch.name}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center border-line border-ink text-key"
+            aria-pressed={value === swatch.colour.toLowerCase()}
+            {...explain(`Takes the palette colour ${swatch.name.toLowerCase()} for ${title}.`, 'These squares are the palette of this project.')}
+            className="flex h-9 w-9 cursor-pointer items-center justify-center border-line border-ink text-key"
             style={{ backgroundColor: swatch.colour, color: inkOn(swatch.colour) }}
             onClick={() => onPick(swatch.colour.toLowerCase())}
           >
@@ -73,10 +75,10 @@ export default function AnimateReplacePanel() {
         )}
         <p>{selected ? 'ONLY WHAT IS SELECTED.' : 'THE WHOLE CANVAS.'}</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={PLATE_MEDIUM} onClick={() => void applyReplace()} {...explain('Replaces the colour.', 'It says how many pixels changed; one UNDO takes it back.')}>
+          <button type="button" className={PLATE_LARGE} onClick={() => void applyReplace()} {...explain('Turns every pixel of the FROM colour into the TO colour.', 'It says how many pixels changed; one UNDO takes it back.')}>
             [ REPLACE ]
           </button>
-          <button type="button" className={PLATE_MEDIUM} onClick={() => useStudio.setState({ panel: 'none' })} {...explain('Closes this and changes nothing (ESC).', 'Nothing is changed.')}>
+          <button type="button" className={PLATE_LARGE} onClick={() => useStudio.setState({ panel: 'none' })} {...explain('Closes this and changes nothing (ESC).', 'Nothing is changed.')}>
             [ CANCEL ]
           </button>
         </div>
