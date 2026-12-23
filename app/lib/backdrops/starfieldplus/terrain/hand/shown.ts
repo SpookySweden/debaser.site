@@ -6,7 +6,7 @@
  * their mean, worked out quarter by quarter up the tree (`Node`). A sample lies between four places, over a cube's edge too, so tiles that share it agree.
  */
 import { BIOME, isSea } from '../biome';
-import { FACES, TILE, type Tile, type WorldTiles } from '../tiles';
+import { FACE_WAYS, TILE, type Tile, type WorldTiles } from '../tiles';
 import type { Look } from './look';
 import { BESIDE, LEVEL, beside, faceIn, iIn, jIn, keyOf } from './places';
 
@@ -198,7 +198,7 @@ function dress(S: Shown, t: Tile): void {
   const { bare, height, slope, raw, biome } = t;
   slope.set(bare.slope);
   raw.set(bare.raw);
-  const f = FACES[t.face];
+  const f = FACE_WAYS[t.face];
   const eight = raw.length > 0;
   // Places from one sample to the next, where the first lies, and a height a place as a slope along the face.
   const per = 1 / (1 << down);

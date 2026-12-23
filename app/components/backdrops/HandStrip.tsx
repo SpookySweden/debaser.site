@@ -5,10 +5,13 @@ import { backToNow, sandboxNow, setSandbox, subscribeToSandbox, CALM } from '../
 import { backdropMeters, fireBackdropAction, onBareBackground, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
 import { HAND_ACTION } from '../../lib/backdrops/starfieldplus/terrain/hand/door';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../../lib/ui/controls';
+import { explain } from '../../lib/ui/explain';
 
 /** What the hand gives: the sky's word for it, and the reader's. Keys 1 to 8. */
 const GIVES = [
-  ['rain', 'RAIN'], ['sand', 'SAND'], ['raise', 'RAISE ROCK'], ['lower', 'LOWER'], ['lava', 'LAVA'], ['frost', 'FROST'], ['seeds', 'SEEDS'], ['fire', 'FIRE'],
+  ['rain', 'RAIN', 'WATER: IT RUNS DOWNHILL, GATHERS AND CUTS'], ['sand', 'SAND', 'SAND: IT HEAPS, AND SLIDES WHERE IT STANDS TOO STEEP'], ['raise', 'RAISE ROCK', 'ROCK FROM BELOW: A HILL, OR A DAM ACROSS A RIVER'],
+  ['lower', 'LOWER', 'DIGS THE GROUND AWAY'], ['lava', 'LAVA', 'LAVA: IT RUNS SLOWLY, BURNS WHAT IS GREEN AND STIFFENS TO ROCK'], ['frost', 'FROST', 'COLD: WATER FREEZES, AND THAWS AGAIN LATER'],
+  ['seeds', 'SEEDS', 'GREEN, WHERE THE GROUND ALLOWS IT'], ['fire', 'FIRE', 'SETS THE GREEN ON FIRE AND MELTS ICE'],
 ] as const;
 type Gives = (typeof GIVES)[number][0];
 /** How wide the hand is, in places of the ground: the least, the most, as it is first, and one roll of the wheel. */
@@ -128,16 +131,16 @@ export default function HandStrip({ minutes }: { minutes: number }) {
       {on ? (
         <>
           <div className="mt-1 flex flex-col items-start" role="group" aria-label="What the hand gives">
-            {GIVES.map(([id, word], n) => (
-              <button key={id} type="button" className={gives === id ? KEY_ON : KEY} aria-pressed={gives === id} onClick={() => choose(id)} data-hand-gives={id}>
+            {GIVES.map(([id, word, tip], n) => (
+              <button key={id} type="button" className={gives === id ? KEY_ON : KEY} aria-pressed={gives === id} onClick={() => choose(id)} data-hand-gives={id} {...explain(tip)}>
                 {`[ ${n + 1} ${word} ]`}
               </button>
             ))}
           </div>
           <div className="mt-1 flex items-center gap-1" data-hand-width={width}>
-            <button type="button" className={KEY} onClick={() => wider(-ROLL)} aria-label="Narrower hand">[ - ]</button>
+            <button type="button" className={KEY} onClick={() => wider(-ROLL)} aria-label="Narrower hand" data-explain="A NARROWER HAND (OR ROLL THE WHEEL)">[ - ]</button>
             <span>{`WIDTH ${width}`}</span>
-            <button type="button" className={KEY} onClick={() => wider(ROLL)} aria-label="Wider hand">[ + ]</button>
+            <button type="button" className={KEY} onClick={() => wider(ROLL)} aria-label="Wider hand" data-explain="A WIDER HAND (OR ROLL THE WHEEL)">[ + ]</button>
           </div>
           <p className="mt-1">LEFT POURS</p>
           <p>RIGHT TAKES BACK</p>

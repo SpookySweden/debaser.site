@@ -31,7 +31,7 @@ const MOST_TILES = 900;
 export const DISSOLVE = 0.45;
 
 /** The faces: each one's outward axis (N) and its two across (U, V), x y z each. */
-export const FACES = [
+const FACES = [
   [1, 0, 0, 0, 0, -1, 0, 1, 0],
   [-1, 0, 0, 0, 0, 1, 0, 1, 0],
   [0, 1, 0, 1, 0, 0, 0, 0, -1],
@@ -39,6 +39,8 @@ export const FACES = [
   [0, 0, 1, 1, 0, 0, 0, 1, 0],
   [0, 0, -1, -1, 0, 0, 0, 1, 0],
 ] as const;
+// (Handed out by a name of its own: an exported list is looked up anew at every use, and `facePoint` is asked for every sample.)
+export const FACE_WAYS = FACES;
 
 export type Tile = {
   face: number;
