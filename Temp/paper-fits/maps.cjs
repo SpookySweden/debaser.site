@@ -82,9 +82,12 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
   function raw(n, f, i, j) {
     const id = key(n, f, i, j); let t = RAW.get(id); if (t !== undefined) return t;
     const s = 2 ** -n, cell = cellOf(n), stand = shape === null ? 0 : standsAt(cell, walls); const top = new Float32Array(G * G), h = new Float32Array(G * G), kind = new Uint8Array(G * G), made = new Uint8Array(G * G), base = new Float32Array(G * G), roof = new Float32Array(G * G), bare = new Float32Array(G * G), plain = new Float32Array(G * G);
+    // (What lies there first, for the whole map, and its small pieces gone: a rock face the size of a barn, alone on a slope, looks like a barn. Only then how high it stands.)
+    for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) { own.facePoint(f, (i * CORE + x - M + 0.5) * s - 1, (j * CORE + y - M + 0.5) * s - 1, V); kind[y * G + x] = kindAt([V[0], V[1], V[2]], cell); }
+    clean(kind, null, 16, (k) => k === K.WATER); if (cell < 9e-4) clean(kind, null, 160, (k) => k !== K.ROCK, 4, (k) => isWet(k));
     for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) {
       const c = y * G + x; own.facePoint(f, (i * CORE + x - M + 0.5) * s - 1, (j * CORE + y - M + 0.5) * s - 1, V); const q = [V[0], V[1], V[2]];
-      const k = (kind[c] = kindAt(q, cell)), v = (h[c] = land.h(q, cell * 1.3));
+      const k = kind[c], v = (h[c] = land.h(q, cell * 1.3));
       // (SOIL LIES SMOOTH: near the ground a hill of earth and grass is one body, read broad; its small lumps, lit one by one, were camouflage. Bare rock keeps its own.)
       let z = Math.max(0, v), body = z; if (cell < 5e-4 && v > 0) { const m = land.h(q, 1e-3); body = Math.max(1e-4, m); z = body; } made[c] = 4;
       if (stand > 0 && k !== K.SEA && k !== K.DEEP && k !== K.SHALLOW) {
@@ -99,20 +102,19 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
       const th = THICK[k]; bare[c] = z; plain[c] = body; top[c] = z + th; h[c] = v > 0 ? body : v;
     }
     t = { n, f, i, j, top, bare, plain, h, kind, made, base, roof }; count.raw += 1;
-    // (Small pieces of a kind take what lies round them; a line of water is no small piece.)
-    clean(kind, null, 16, (k) => k === K.WATER); if (stand > 0) clean(made, null, 60, () => false);
+    if (stand > 0) clean(made, null, 60, () => false);
     RAW.set(id, t); return t;
   }
   /** The top of the land at a place of a face, as map n has it. */
   function topAt(n, f, a, b) { const s = 2 ** n, x = (a + 1) * s - 0.5, y = (b + 1) * s - 0.5, N = 2 * s; const X = clamp(Math.round(x), 0, N - 1), Y = clamp(Math.round(y), 0, N - 1); const i = (X / CORE) | 0, j = (Y / CORE) | 0; const t = raw(n, f, i, j); return t.top[(Y - j * CORE + M) * G + X - i * CORE + M]; }
-  function clean(A, B, least, keep, per = 4) {
+  function clean(A, B, least, keep, per = 4, never = keep) {
     const seen = new Uint8Array(G * G), st = []; const code = B === null ? (c) => A[c] : (c) => A[c] * per + B[c];
     for (let s = 0; s < G * G; s += 1) {
       if (seen[s]) continue; const v = code(s), mine = [], round = new Map(); let rim = false; st.length = 0; st.push(s); seen[s] = 1;
       while (st.length) { const c = st.pop(); mine.push(c); const x = c % G, y = (c / G) | 0; if (x === 0 || y === 0 || x === G - 1 || y === G - 1) rim = true; if (x > 0) go(c - 1); if (x < G - 1) go(c + 1); if (y > 0) go(c - G); if (y < G - 1) go(c + G); }
       if (rim || mine.length >= least || keep(A[s])) continue;
       // (With its light: it takes the light of its own kind beside it, or stays.)
-      let to = -1, m = 0; for (const [c, k] of round) { if (B !== null && Math.floor(c / per) !== Math.floor(v / per)) continue; if (B === null && keep(c)) continue; if (k > m) { m = k; to = c; } } if (to < 0) continue;
+      let to = -1, m = 0; for (const [c, k] of round) { if (B !== null && Math.floor(c / per) !== Math.floor(v / per)) continue; if (B === null && never(c)) continue; if (k > m) { m = k; to = c; } } if (to < 0) continue;
       for (const c of mine) if (B === null) A[c] = to; else B[c] = to % per;
       function go(o) { const w = code(o); if (w === v) { if (!seen[o]) { seen[o] = 1; st.push(o); } } else round.set(w, (round.get(w) ?? 0) + 1); }
     }
