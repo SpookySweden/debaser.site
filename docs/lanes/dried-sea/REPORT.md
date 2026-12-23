@@ -3,13 +3,13 @@
 **Nothing is on `main`, and both switches are off.** Luke decides from the film and the two sheets.
 
 ## For Luke (in this folder)
-- `dried-sea.mp4`: 40 seconds, BEFORE beside NEW, the same way over the same world: from orbit, down over the rings to the pink rim, low along the pool, out over the great plates.
+- `dried-sea.mp4`: 40 seconds, BEFORE beside NEW, the same way over the same world: from orbit down over the old shores, low over the cracked floor from its small plates to its great ones, over the salt to the last pool.
 - `1-coming-down.png`, `2-low.png`: large stills, BEFORE beside NEW, of two other views.
 
 ## What a person sees
-- **From orbit** a pan is a map: tan mud, a white ring, a pink one, a red one, a dark green eye. Of 60 pans, 12 have no pool left, only salt.
-- **Coming down** the mud breaks into plates. Far cracks come in first as darker mud, then dark. Plates by the salt are three times as wide as those by the shore.
-- **Low down** cracks are grooves with a shaded side, and the salt is crossed by low pale ridges.
+- **From orbit** a pan is a map: tan mud, a wide white ring, a narrow pink one, a red line, a dark eye with a pale edge. Of 60 pans, 12 have no pool left, only salt.
+- **From about 1.05 radii** the floor is a net of cracks, some seventeen to a picture's width. New ones come in as darker mud, then turn dark. Plates by the salt are nearly three times as wide as those by the shore.
+- **Low down** the great cracks are grooves with a lit and a shaded side, and inside each plate lies a finer net of hair cracks. The salt and the pink are crossed by low pale ridges.
 - Where nothing could live the rims are pale green and white. All ten worlds of today live, so all ten are pink.
 
 ## The switches
@@ -17,35 +17,52 @@
 - `GROWN.dry` in `terrain/grown/dry.ts`: the dried sea, off. It shows only with SALT on.
 - The coordinator's note is done: `layAt` is told what lies at a place (`LAID`) and lays mud, cracks, salt and rims. `panAt` tells it for a SALT pan; the next lane tells it for its own seas.
 
+## The coordinator's notes of 12:21Z, each done
+| Asked | Now |
+|---|---|
+| cracks from 1.05 down, two or three sizes, depth in the gaps | plates a third smaller, seen sooner; great cracks, lesser ones, and hair cracks inside a plate |
+| the red a third of what it was | pink and red are under a third of their old width; the ridges stand on salt and pink |
+| the film's way; a lit edge to the pool | as asked; the water's edge is a thin pale band |
+| the dark half on the ball | it was neither cloud nor night: level ground turns to its shaded tone along one line as the sun gets low, and a flat pan shows that line dead straight. Bare SALT has it too. The dried floor's shaded tone is now close to its lit one, so it reads as evening |
+
 ## What I bettered from the bench
 | Fault | Now |
 |---|---|
-| pools too large | 7.7% of a pan at most, most of them one to a pan |
-| specks of salt and mud | 10 samples in a million; edges are ragged in a way that cannot fold into islands |
-| ridges too broad, breaking off | come in later and thinner, on the salt only |
+| pools too large | 7.7% of a pan at most, 1.4 pools to a pan that has any |
+| specks of salt and mud | 17 samples in a million; edges are ragged in a way that hardly folds into islands |
+| ridges too broad, breaking off | a line is never thinner than two samples |
 | tiny lone pools in the red | each sea has one hollow deeper than the rest |
 
-Three choices of my own: one more kind of ground than the brief's three (CRUST, the pale ridge); ridges end at the pink rim; and the soft grain is left off these worlds' level ground, because it laid pale spots on it.
+Two choices of my own: one more kind of ground than the brief's three (CRUST, the pale ridge); and the soft grain is left off these worlds' level ground, because it laid pale spots on it.
 
 ## Proof
-PROOF_HERE
+Everything ran on my own machine, on this branch with the newest `main` of 12:50Z or so merged in.
+- **Off, it is `main`:** `same-sky.cjs origin/main .`: 1,604 pictures in 27 scenes, cell for cell the same, STARFIELDPLUS among them. The ten SALT worlds without the dried sea are as `claude/new-worlds` made them, to the bit.
+- **`Temp/check-terrain-dried-sea.cjs`:** 14 claims, 17 planted faults, each seen red; about a minute. No crack hangs in the open (0 of 2.6 million samples); 2.3 million steps over the cube's edges and no crack begins at once; plates by the salt 2.7 times as wide; no ring ever passed over on ten worlds; every pool lies at one height.
+- `check-terrain-drowned-salt` and `check-terrain-new-worlds` hold with the sea off and on. With it on, four claims of the first ask for something else, in words at the top of the file (`DRIED`): water may lie in the pans, the pan has more kinds of ground, a noon frame may hold a dark pool, and from afar the world is mud.
+- All `check-terrain-*`, the laws check (726 cells) and `npm run verify`: passed.
+- `checks:changed` picks 152. All were run before the last changes, and those that touch the ground, its colours or its words again after them. Red and staying red, on `main` too: `check-floating-player`, `check-starfieldplus-descent` (a pinned print) and `check-starfieldplus` (a speed figure this machine is too slow for).
+- A table with 27 places was found, in `check-terrain-readable`: there are 31 kinds of ground now, and it asks how many.
+BUILD_HERE
 
 ## Speed
 `node Temp/dried-sea/laptop.cjs` on a quiet machine (about a minute), for Luke's laptop. On my own computer, which is only a pointer, in milliseconds a picture at 600 x 323 (in brackets the slowest of twenty):
 
 | | orbit | 1.05 | drag low over mud | fall of 3 s | a tile's bake: orbit, 1.05, low |
 |---|---|---|---|---|---|
-| dried sea | 3.9 (6.1) | 4.7 (7.1) | 9.8 (11.7) | 8.8 (32.8) | 0.29, 0.38, 0.45 |
-| bare SALT | 3.6 (4.4) | 4.0 (5.9) | 13.4 (18.6) | 10.2 (37.2) | 0.68, 0.71, 1.29 |
-| desert | 4.2 (7.1) | 4.7 (7.9) | 9.9 (14.4) | 11.4 (43.6) | 0.83, 0.97, 1.04 |
+| dried sea | 4.4 (6.7) | 6.3 (8.7) | 14.9 (20.3) | 10.5 (39.5) | 0.46, 0.58, 0.94 |
+| bare SALT | 5.7 (6.8) | 6.2 (7.3) | 10.7 (19.2) | 11.7 (41.2) | 0.95, 1.13, 1.19 |
+| desert | 6.5 (8.2) | 6.5 (9.6) | 12.5 (16.7) | 15.3 (48.2) | 1.20, 1.02, 1.22 |
 
-A tile is cheaper than bare SALT's, not dearer: in a pan the hills underneath are no longer worked out, since nothing of them shows. Making such a world asks 9,000 places once, in small steps.
+**The one to time first is the slow drag low over mud.** The finer net has many more edges in a picture, and that way costs more than bare SALT there (two runs of this bench differ by a third, so the size of it is unsure).
+
+A tile is cheaper than bare SALT's, not dearer, at every height: in a pan the hills underneath are no longer worked out, since nothing of them shows. Making such a world asks 9,000 places once, in small steps.
 
 ## What looks wrong still
 - **Far off, a crack running straight across the view has a gap of a few cells here and there.** It is thinner there than a row of the picture is deep.
 - **A crack changes from brown to dark at one place**, where the ground begins to be read finer.
-- **Low over the rims a view can be nearly all red or pink.** True to the law, but plain: there is nothing else there.
 - **At a very low sun the pool's edge is lighter than the ground round it**, as every sea is on this ground.
+- **Pink still fills a view for some two seconds** as one flies low across it.
 - **The fall misses the brief's line by a hair:** the worst picture changes 9.9% of the ground, where bare SALT's worst changes 9.7%. The check allows a tenth more.
 - READ (the readable ground) is off for visitors today. With it off the dried sea works too, with rougher edges; I judged the look with it on, as the brief says.
 
