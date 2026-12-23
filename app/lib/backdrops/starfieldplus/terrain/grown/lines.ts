@@ -9,8 +9,6 @@ import type { Way } from './way';
 
 /** How far outside a river its field still knows of it (samples). */
 export const REACH = 15;
-/** The water, over what a river needs to be drawn, from which it is a great one. */
-const GREAT = 8;
 /** A river's half width by its water, and how far its bends go (samples) at what length. */
 const WIDTH = 0.75;
 const BEND = 2.2;
@@ -19,7 +17,7 @@ const BEND_LONG = 21;
 const EASE = 4;
 const THIN = 3;
 const SHORTEST = 10;
-const BANK = 1.5;
+const BANK = 2;
 
 function lay(field: Float32Array, broad: Float32Array | null, n: number, x0: number, y0: number, w0: number, x1: number, y1: number, w1: number): void {
   const lx = x1 - x0;
@@ -50,8 +48,8 @@ export type Lines = { all: Float32Array; /** Half the width of the line that has
 export const makeLines = (cells: number): Lines => ({ all: new Float32Array(cells), broad: new Float32Array(cells), great: new Float32Array(cells), fed: new Uint8Array(cells), used: new Uint8Array(cells), long: new Int32Array(cells) });
 
 const inner = (x: number, y: number, n: number): number => Math.min(x, y, n - 1 - x, n - 1 - y);
-/** `margin` how much of the piece it has no say in at all. Every river with more than `least` of water, from its spring to where it joins or ends; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. */
-export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: number, most: number, at: Float64Array, s: number, margin: number): void {
+/** `margin` how much of the piece it has no say in at all. Every river with more than `least` of water, from its spring to where it joins or ends; `greater` so many times more water makes it a great one; `most` the widest half width; `at` each sample's place on the ball, `s` a sample's size there. */
+export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: number, greater: number, most: number, at: Float64Array, s: number, margin: number): void {
   const { n, rec, order, area, count } = way;
   const { all, broad, great, fed, used, long } = L;
   all.fill(-REACH);
@@ -86,14 +84,16 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
     }
     // (A river that keeps to where this piece has no say is the neighbour's to draw, or nobody's: drawn here it would stand in the neighbour's land with no beginning and no end.)
     // (Nor a brook that rises hard by the bank of a greater river and runs in it: all there would be to see of it is a speck beside the water.)
+    // (`comes`: over the rim, a river already: no spring.)
     let seen = 0;
     for (const i of run) if (all[i] < -BANK) seen += 1;
-    if (seen < SHORTEST || !run.some((i) => inner(i % n, Math.floor(i / n), n) >= margin)) {
+    const comes = inner(spring % n, Math.floor(spring / n), n) < 3;
+    if (run.length < SHORTEST || (!comes && seen < SHORTEST) || !run.some((i) => inner(i % n, Math.floor(i / n), n) >= margin)) {
       for (let m = 0; m < run.length - over; m += 1) used[run[m]] = 0;
       continue;
     }
-    // (It comes in over the rim, a river already: no spring.)
-    const comes = inner(spring % n, Math.floor(spring / n), n) < 3;
+    // (One hardly long enough is hardly there: its neighbour may find it too short, and a stub would stand at the joint.)
+    const there = comes ? 1 : smooth(SHORTEST, SHORTEST * 2.2, seen);
     const end = run.length - 1;
     let px = 0;
     let py = 0;
@@ -116,7 +116,8 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
       x *= k;
       y *= k;
       wide *= k;
-      const e = smooth(0, 14, Math.min(m, end - m)) * BEND;
+      // (Where it runs into another it bends as that one does: else it ended beside the water.)
+      const e = smooth(0, 14, over > 7 ? m : Math.min(m, end - m)) * BEND;
       const c = run[m] * 3;
       if (e > 0) {
         x += e * snoise(w.warpNoise, at[c] * wave, at[c + 1] * wave, at[c + 2] * wave);
@@ -124,9 +125,10 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
       }
       // (A spring is a point: the line grows out of nothing, it does not begin with a square end.)
       if (m < 12 && !comes) wide = -3 + (wide + 3) * ((m + 1) / 12);
+      if (there < 1) wide = -3 + (wide + 3) * there;
       if (!first) {
         lay(all, broad, n, px, py, pw, x, y, wide);
-        if (area[run[m]] >= least * GREAT) lay(great, null, n, px, py, pw, x, y, wide);
+        if (area[run[m]] >= least * greater) lay(great, null, n, px, py, pw, x, y, wide);
       }
       first = false;
       px = x;

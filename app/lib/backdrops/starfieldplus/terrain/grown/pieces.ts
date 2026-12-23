@@ -36,6 +36,8 @@ const LIFT_ON = 0.18;
 /** In a range: from so much water (cells of full rain) a river of the whole world's land begins to lie in a valley of its own, and with so much it lies as deep as the rain has cut it. */
 const GORGE_FROM = 2;
 const GORGE_FULL = 18;
+/** A great river, drawn for eyes farther off, has so many times the water of the least one drawn. COUNTRY's are as many as REGION draws: else a river seen from afar was gone as one came nearer. */
+const GREATER = [0, 8, 2.8];
 /** A shore is hard by where the parent's land has both sea and land within so many of our samples: about one of its own. (A steep coast, where no height is near the sea's.) */
 const HARD_BY = 5;
 /** The least rain anywhere: a desert has its rivers too. */
@@ -406,7 +408,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     to[c] = g[c] <= 0 ? 0 : area[c] >= stream ? g[c] : r < 0 ? g[c] - rimUp[c] : to[r];
     tall[c] = Math.max(0, g[c] - to[c]);
   }
-  linesOf(lines, w, way, g, ([0, 7, 2.5][l] * 1300) / dx / dx, 2.6, at, s, PAD - BAND);
+  linesOf(lines, w, way, g, ([0, 7, 2.5][l] * 1300) / dx / dx, GREATER[l], 2.6, at, s, PAD - BAND);
   yield;
 
   /* 6. kept: its own ground and a little round it */

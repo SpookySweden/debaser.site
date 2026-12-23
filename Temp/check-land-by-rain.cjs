@@ -40,9 +40,9 @@ const { grow, load, placeOf, printPiece, printWorld, spots, worldOf, TERRAIN, GR
 
 /** World by world: WORLD, then a REGION and a COUNTRY piece at its best spot. */
 const PRINTS = {
-  'temperate 11': ['264d999492c9', 'eaa2b2d72ed0', 'a7f68c3869cb'],
-  'desert 1': ['872170f8f244', '8cb38973643d', 'cba1703f48bb'],
-  'ocean 1': ['d60bb8bc45d8', '04457ca65775', 'eaea6a5cd21c'],
+  'temperate 11': ['264d999492c9', '9d6bd1cf0a60', '1a9f82f77fa5'],
+  'desert 1': ['872170f8f244', 'fbfb0a030789', '4916fea7f6ac'],
+  'ocean 1': ['d60bb8bc45d8', '2cfaecd95f78', '35ece5267d7f'],
 };
 const TEN = [['temperate', 0], ['temperate', 3], ['temperate', 7], ['temperate', 11], ['temperate', 20], ['ocean', 1], ['ocean', 2], ['desert', 1], ['desert', 4], ['desert', 6]];
 /** The sweep's worlds are gone through in this many parts, side by side. */
@@ -52,7 +52,7 @@ const PLANTS = [
   { red: 'SAME', what: "a piece's unevenness by its own rows, not by the place", at: [['grown/pieces.ts', '^ (f * 7 + l);', '^ (land.kept.size * 7 + l);']] },
   { red: 'BROWSER', what: "the world's own numbers taken as they come", at: [['grown/rough.ts', 'Math.floor(v * 1048576 + 0.5) / 1048576', 'v']] },
   { red: 'CHOICE', what: 'the first looked at wins', at: [['grown/way.ts', 'if (v > best) {', 'if (best === 0) {']] },
-  { red: 'JOINTS', what: 'many more rounds, each piece its own way', at: [['grown/pieces.ts', 'const WORTH = [6, 9, 9]', 'const WORTH = [6, 60, 60]'], ['grown/pieces.ts', 'const LIFT_ON = 0.18', 'const LIFT_ON = 1']] },
+  { red: 'JOINTS', what: 'many more rounds, each piece its own way, and no bound on what they change', at: [['grown/rain.ts', '    if (far <= 0) continue;', '    if (far > -9) continue;'], ['grown/pieces.ts', 'const WORTH = [6, 9, 9]', 'const WORTH = [6, 60, 60]'], ['grown/pieces.ts', 'const LIFT_ON = 0.18', 'const LIFT_ON = 1']] },
   { red: 'JOINTS', what: 'a step of 0.05 between one piece and the next: hidden on a steep side, seen in a meadow', at: [['grown/pieces.ts', '      p.h[k] = g[c];', '      p.h[k] = g[c] <= 0 ? g[c] : g[c] + ((i + j) & 1) * 0.05;']] },
   { red: 'RANGE', what: "part 2's land: ranges at two thirds, smoothed with the hills", at: [['grown/rough.ts', 'smooth(RANGE_FROM, RANGE_FULL, own);', '0 * own;']] },
   { red: 'RANGE', what: 'a range left whole, no valley cut into it', at: [['grown/pieces.ts', 'const bed = smooth(GORGE_FROM, GORGE_FULL, area[c]);', 'const bed = 0;'], ['grown/rain.ts', 'const DEEPER = 3;', 'const DEEPER = -1;']] },
