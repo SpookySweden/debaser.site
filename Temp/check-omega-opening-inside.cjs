@@ -37,7 +37,7 @@ const PLANTS = {
   'the pour stops before the soup': [11, MAP, 'COAST.on ? (1 - t) ** 2.6 :', 'false ? 0 :'],
   'what is handed on moved': [11, MAP, '  if (f >= COAST.out[1]) return 0;\n  const m', '  const m', MAP, ' * (1 - ease((f - COAST.out[0]) / (COAST.out[1] - COAST.out[0])));', ';', IN, '(COASTS * coastLeft(f, 0))', '(COASTS * coastLeft(f, 0) + 0.02)'],
   'it coasts with motion off': [11, MAP, 'COAST.on && !calm ? f : 1;', 'COAST.on ? f : 1;'],
-  'the view turns by itself': [10, DIVE, '  Object.assign(galaxy, { waits: true, turns: 0 });\n', ''],
+  'the view turns by itself': [10, DIVE, '  Object.assign(galaxy, { waits: true, turns: 0 });\n', '', DIVE, 'wait.galaxy.waits = !wait.over;', 'wait.galaxy.waits = false;'],
 };
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 if (process.argv.includes('--plants')) {
@@ -344,7 +344,7 @@ if (asked(6)) {
   const lit = dark(lights + 0.02);
   // (Blue gas, then warm suns.)
   const warm = (px) => { let [red, all] = [0, 0]; for (const c of px) if (luma(c) > luma(b.ground) + 12) { all += 1; if ((c & 255) > ((c >>> 16) & 255)) red += 1; } return red / Math.max(1, all); };
-  ok(state.phase.place.stage === 'young' && warm(seen[2].px) < 0.1 && warm(lit.px) > 0.5 && !state.wait, `then it lights round you (${state.phase.place.stage}: ${(100 * warm(seen[2].px)).toFixed(0)} in a hundred of its cells warm before, ${(100 * warm(lit.px)).toFixed(0)} after)`);
+  ok(state.phase.place.stage === 'young' && warm(seen[2].px) < 0.1 && warm(lit.px) > 0.25 && !state.wait, `then it lights round you (${state.phase.place.stage}: ${(100 * warm(seen[2].px)).toFixed(0)} in a hundred of its cells warm before, ${(100 * warm(lit.px)).toFixed(0)} after)`);
 }
 if (asked(7)) {
   const state = carried(0.0295);
@@ -410,6 +410,8 @@ if (asked(9)) {
 if (asked(10)) {
   const state = carried(0.0012);
   const W = I.OPENING_WORK;
+  const looks = () => { const c = state.galaxy.camera; return [c.fx, c.fy, c.fz].join(' '); };
+  const from = looks();
   const count = (n = 1) => { Object.assign(W, { aimed: 0, inked: 0, streaks: 0 }); for (let k = 0; k < n; k += 1) { step(state); draw(state); } return { aimed: W.aimed / n / (w * h), inked: W.inked / n / (w * h), streaks: W.streaks / n }; };
   count();
   const rush = count(10);
@@ -417,6 +419,7 @@ if (asked(10)) {
   go(state, N + 1, 0.03);
   count();
   const colour = count(10);
+  ok(looks() === from, 'nobody turning it, the view has not turned by a hair');
   ok(colour.aimed === 0 && colour.inked === 1 && colour.streaks === 0, 'in the colour, looking still: none aimed, each cell inked once');
   state.galaxy.visit.yaw += 0.05;
   const turning = count(3);

@@ -1,6 +1,6 @@
 /*
  * The films, picture by exact picture: OMEGA's own engine without a browser (`bench.cjs`), 480 by 270 cells (DOT SIZE 4 at 1920 by 1080), CYCLE 10, SIGNAL's page, DETAIL HIGH.
- *   node Temp/OPENING-INSIDE/film.cjs --part a|b|c|sheet|out --out <folder> [--no-soup]       needs ffmpeg
+ *   node Temp/OPENING-INSIDE/film.cjs --part a|map|map-before|map-new|b|c|sheet|out --out <folder> [--no-soup]       needs ffmpeg
  * a: 9:40 to 0:35 of the next, inside, and beside it the same minutes on the map. b: 0:45 to 1:00. c: its first light. (In the clouds of a lit galaxy the page's own helper thread draws more than this can.)
  */
 'use strict';
@@ -14,7 +14,7 @@ const part = arg('--part', 'a');
 const soup = !process.argv.includes('--no-soup');
 const [w, h, FPS] = [480, 270, 30];
 fs.mkdirSync(out, { recursive: true });
-const b = bench({ w, h, soup });
+const b = bench({ w, h, soup, on: !part.startsWith('map'), coast: part !== 'map-before' });
 const N = b.N;
 const reel = (name, wide, tall, scale) => {
   const file = path.join(out, `${name}.mp4`);
@@ -41,6 +41,14 @@ const big = `scale=1920:1080:flags=neighbor`;
     if (part === 'map') b.E.action(state, 'right', b.values, b.env);
     const film = reel(part === 'a' ? 'a-inside' : 'a-map', w, h, big);
     await run(state, 0.9667, 1.0584, (px) => film.put(px));
+    await film.end();
+  } else if (part === 'map-before' || part === 'map-new') {
+    // MOMENTUM: the map, 0:00 to 3:30, as it was and as it is.
+    const state = b.stay(N, 0.94);
+    b.go(state, N, 0.9999, 100);
+    b.D.pourOf(state.cosmos.next.cycle, Infinity);
+    const film = reel(part, w, h, big);
+    await run(state, 1.00001, 1.0584, (px) => film.put(px));
     await film.end();
   } else if (part === 'b' || part === 'c') {
     const state = b.stay();
