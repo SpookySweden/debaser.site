@@ -2977,7 +2977,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const xs = x0 + bi * SN;
         const xe = Math.min(xs + SN - 1, x1);
         if (aurIn > 0) auroraBlock(xs, xe, ys, ye, s00);
-        if (deckIn > 0 && (sDeck[s00] >= DECK_LEAST || sDeck[s00 + 1] >= DECK_LEAST || sDeck[s00 + GW] >= DECK_LEAST || sDeck[s00 + GW + 1] >= DECK_LEAST)) deckBlock(xs, xe, ys, ye, s00, (sMu[s00] + sMu[s00 + 1] + sMu[s00 + GW] + sMu[s00 + GW + 1]) * 0.25);
+        if (deckIn > 0 && (sDeck[s00] >= DECK_LEAST || sDeck[s00 + 1] >= DECK_LEAST || sDeck[s00 + GW] >= DECK_LEAST || sDeck[s00 + GW + 1] >= DECK_LEAST)) deckBlock(xs, xe, ys, ye, s00, (sMu[s00] + sMu[s00 + 1] + sMu[s00 + GW] + sMu[s00 + GW + 1]) * 0.25, coreHere && coresIn(xs, ys) > 0);
       }
       from = to;
     }
@@ -3120,7 +3120,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
   };
   /** T7 CLOUDS: the deck's own cells over a block of sky already drawn (`s00` its first sample, `up` its height up). */
-  const deckBlock = (xs: number, xe: number, ys: number, ye: number, s00: number, up: number): void => {
+  const deckBlock = (xs: number, xe: number, ys: number, ye: number, s00: number, up: number, near: boolean): void => {
     const c00 = sDeck[s00];
     const c10 = sDeck[s00 + 1];
     const c01 = sDeck[s00 + GW];
@@ -3129,7 +3129,6 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const a = up < 0 ? 0 : up > 1 ? 1 : up;
     const far = (1 - a) * (1 - a) * (1 - a) * (DECK_HAZES - 1);
     const dither = BAYER4;
-    const near = glowing > 0 && coresIn(xs, ys) > 0;
     const ink = DECK_INK;
     const rows = GLOW_ROWS;
     const perSN = 1 / SN;
@@ -4525,7 +4524,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             continue;
           }
           if (aurIn > 0) auroraBlock(xs, xe, ys, ye, s00);
-          if (deckIn > 0) deckBlock(xs, xe, ys, ye, s00, up);
+          if (deckIn > 0) deckBlock(xs, xe, ys, ye, s00, up, false);
         }
         continue;
       }

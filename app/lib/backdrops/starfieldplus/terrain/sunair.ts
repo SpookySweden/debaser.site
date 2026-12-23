@@ -298,27 +298,32 @@ export function litRun(pixels: Uint32Array, width: number, y: number, x: number,
     const two = plain.two[bi];
     const turns = plain.from[bi];
     const end = xs + size - 1 < xe ? xs + size - 1 : xe;
-    // (The first two suns' steps as numbers of their own: a third is rare.)
     let a = k[at] * STEPS;
     const da = (k[at + suns] - k[at]) * per;
-    let b = 0;
-    let db = 0;
-    if (suns > 1) {
-      b = k[at + 1] * STEPS;
-      db = (k[at + suns + 1] - k[at + 1]) * per;
+    if (suns === 1) {
+      // (One sun, as nearly every world has: the same, with nothing asked about another.)
+      for (let q = xs; q <= end; q += 1, i += 1, a += da) {
+        const d = (q & 3) + row;
+        let key = (a + offs[d]) | 0;
+        if (key > STEPS) key = STEPS;
+        const c = later ? (BAYER4[d] >= turns ? two : one) : pixels[i] | 0;
+        const place = placeOf(c, key);
+        pixels[i] = key === 0 ? c : known[place] === key && known[place + 1] === c ? known[place + 2] : laidOnce(c, key);
+      }
+      continue;
     }
+    let b = k[at + 1] * STEPS;
+    const db = (k[at + suns + 1] - k[at + 1]) * per;
     for (let q = xs; q <= end; q += 1) {
       const d = (q & 3) + row;
       const off = offs[d];
       let key = (a + off) | 0;
       if (key > STEPS) key = STEPS;
       a += da;
-      if (suns > 1) {
-        const p = (b + off) | 0;
-        key |= (p > STEPS ? STEPS : p) << 4;
-        b += db;
-        if (suns > 2) key |= Math.min(STEPS, ((k[at + 2] + ((k[at + 5] - k[at + 2]) * (q - xs)) / size) * STEPS + off) | 0) << 8;
-      }
+      const p = (b + off) | 0;
+      key |= (p > STEPS ? STEPS : p) << 4;
+      b += db;
+      if (suns > 2) key |= Math.min(STEPS, ((k[at + 2] + ((k[at + 5] - k[at + 2]) * (q - xs)) / size) * STEPS + off) | 0) << 8;
       const c = later ? (BAYER4[d] >= turns ? two : one) : pixels[i] | 0;
       if (key === 0) pixels[i] = c;
       else {
