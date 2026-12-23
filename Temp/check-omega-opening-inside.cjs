@@ -22,6 +22,7 @@ const PLANTS = {
   'the pale flash kept': [2, IN, 'mix(black, dusk, ease(flight))', "mix(mix(black, dusk, ease(flight)), dye(palette, 'white'), 0.25 * (1 - flight))"],
   'the streaks run inward': [3, IN, 'const q = wayOn(u);', 'const q = wayOn(1 - u);'],
   'directions dealt by chance': [4, IN, 'const [atX, atY] = [(x / W) * PW + PW * 4,', 'const [atX, atY] = [(x / W) * PW + PW * (4 + dealt(Math.round(x * 1e6), 1, 1)),'],
+  'the nearest a white patch': [4, IN, '0.85 : 1.6', '-5 : 1.6'],
   'the colours cut to the soup': [5, IN, "(SOUP.on && SEEING.layer !== 'weight' ? soupNeedsOpening(f)", "(SOUP.on && SEEING.layer !== 'weight' ? f < SOUP.from"],
   'the far galaxies left on': [6, DIVE, ' * (1 - (state.wait?.left ?? 0));', ';'],
   'seen from the far end': [6, DIVE, '    if (n === 2) standNear(galaxy, env);', '    '],
@@ -279,6 +280,9 @@ if (asked(4)) {
   const ray = (x, y) => { const v = [x + 0.5 - w / 2, h / 2 - y - 0.5, eye.focal]; const l = Math.hypot(...v); return v.map((c) => c / l); };
   const [p, q] = [ray(wx, wy), ray(sx, sy)];
   const off = (Math.acos(Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])) * 180) / Math.PI;
+  // Looked straight at, the nearest and largest: its colour, not a flat white (Luke's eyes).
+  const pale = [0.0045, 0.01, 0.02, 0.03].map((f) => { const px = new Uint32Array(w * h); I.openingSky(px, w, h, eye, cycle, f, at.x, at.y, b.palette, b.ground, clock.now, false, O.TO_MIDDLE.get(state.galaxy)); return px.reduce((t, c) => t + (steps.get(c) === 4 ? 1 : 0), 0) / px.length; });
+  ok(Math.max(...pale) < 0.06, `looked straight at, it is no white patch: the palest ink on ${pale.map((v) => (100 * v).toFixed(0)).join(', ')} in a hundred cells`);
   ok(is > 0.5 && off <= 10, `the brightest colour is where the map has the nearest area: ${off.toFixed(1)} degrees off (cycle ${n}, ${is.toFixed(2)})`);
 }
 if (asked(5)) {

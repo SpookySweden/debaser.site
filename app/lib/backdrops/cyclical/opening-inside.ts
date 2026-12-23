@@ -422,9 +422,9 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
         web[q] = gain * edge * (lift[far] + 0.5 * rim);
       }
     }
-    // (The palest ink is the nearest one's alone until they have poured.)
+    // (Until they have poured the palest ink, all but white, is the nearest one's alone, and only strewn in it: large as it is, it fills the sky with its colour, never with a flat white.)
     const nearest = near.size.reduce((a, one, k) => (one > near.size[a] ? k : a), 0);
-    const tops = Float32Array.from({ length: places.length * 5 }, (_, i) => (i === nearest * 5 ? 9 : 4.2 - 1.6 * near1));
+    const tops = Float32Array.from({ length: places.length * 5 }, (_, i) => 4.2 - (i === nearest * 5 ? 0.85 : 1.6) * near1);
     const { luck, dither } = lucks;
     const { place, far: fars, level: levels, again } = squaresOf(cycle, pour, at, luck);
     const goes = ease(thin);
