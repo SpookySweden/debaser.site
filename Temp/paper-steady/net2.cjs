@@ -1,4 +1,5 @@
-// THE NET LAID ON THE LAND. The land's own tiles, sixteen patches a side, from the nearest to the farthest. A patch with no edge in it is one flat piece of paper; one with an edge is snipped straight through where the
+// THE NET LAID ON THE LAND, its snips KEPT with it: how a patch is cut hangs on nothing but the land and how far between two maps it is (in sixteenths), so it is cut once and set down in every picture after.
+// The land's own tiles, sixteen patches a side, from the nearest to the farthest. A patch with no edge in it is one flat piece of paper; one with an edge is snipped straight through where the
 // edge crosses its sides. Where an edge lies is a place on the land: nothing here asks how the picture's cells fall. Each column of the picture is filled upward once, so what is nearer hides what is behind it, and a
 // rise of the land is a wall.
 //   node Temp/paper-steady/net2.cjs W H [outdir]     timed beside today's paper and the readable ground, in turns, on one machine; as a plant of run.cjs (`net2`) it is flown and measured
@@ -9,7 +10,7 @@ const FACES = [[1, 0, 0, 0, 0, -1, 0, 1, 0], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1
 const SET = { rows: 10, floor: 0.04, flat: 0.5, cap: 1.6, straight: 0.25, fine: -1, sunny: 1.17, shady: 0.68, steeper: 6 };
 for (const p of (process.env.SET ?? '').split(',').filter(Boolean)) { const [k, x] = p.split(':'); SET[k] = Number(x); }
 let O = null, V = null, C = null;
-const COUNT = { tiles: 0, asked: 0, hidden: 0, flat: 0, snipped: 0, pieces: 0, baked: 0, bakeMs: 0 };
+const COUNT = { cut: 0, tiles: 0, asked: 0, hidden: 0, flat: 0, snipped: 0, pieces: 0, baked: 0, bakeMs: 0 };
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const BAKED = new WeakMap();
 /** What a tile keeps for the drawing, worked out once (a helper's work). */
@@ -46,7 +47,7 @@ function netOf(t) {
     const s = Math.min(0.64, Math.max(0.1, mu)), slope = -to * C.lift * steeper;
     light[k] = (1 + slope * Math.sqrt(1 - s * s) / s) / Math.sqrt(1 + slope * slope);
   }
-  const n2 = S * S, low = new Float32Array(n2), top = new Float32Array(n2), how = new Uint8Array(n2), kind = new Uint8Array(n2), edges = new Uint8Array(n2), wetKind = new Uint8Array(n2), lake = new Float32Array(n2), broad = new Float32Array(n2), lie = new Float32Array(n2 * 3), bend = new Float32Array(n2);
+  const n2 = S * S, low = new Float32Array(n2), top = new Float32Array(n2), how = new Uint8Array(n2), kind = new Uint8Array(n2), edges = new Uint8Array(n2), wetKind = new Uint8Array(n2), lake = new Float32Array(n2), broad = new Float32Array(n2), lie = new Float32Array(3), sun = new Float32Array(n2), tone = new Int8Array(n2), bare = new Float32Array(n2), bend = new Float32Array(n2);
   for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
     let lo = 99, hi = -99, wl = 999, wh = -1, ol = 9, oh = -9, ll = 9, lh = -9, wk = O.SHELF, wettest = -1, lk = 0;
     const m = (j * 4 + 2) * N + i * 4 + 2, votes = {};
@@ -67,7 +68,10 @@ function netOf(t) {
     const a = t.a0 + ((i + 0.5) / S) * t.side, c = t.b0 + ((j + 0.5) / S) * t.side, u = Math.min(15.999, ((a - q.a0) / q.side) * 16), w = Math.min(15.999, ((c - q.b0) / q.side) * 16), x = u - (u | 0), y = w - (w | 0), k = (w | 0) * 17 + (u | 0);
     const read4 = (A, st, o2) => (A[k * st + o2] * (1 - x) + A[(k + 1) * st + o2] * x) * (1 - y) + (A[(k + 17) * st + o2] * (1 - x) + A[(k + 18) * st + o2] * x) * y;
     broad[p] = Math.max(1e-6, read4(R, 1, 0));
-    for (let n = 0; n < 3; n += 1) lie[p * 3 + n] = read4(SL, 3, n);
+    for (let n = 0; n < 3; n += 1) lie[n] = read4(SL, 3, n);
+    const e = m * 3, X = at[e], Y = at[e + 1], Z = at[e + 2], mu = X * V.Px + Y * V.Py + Z * V.Pz;
+    const to = -(lie[0] * (V.Px - mu * X) + lie[1] * (V.Py - mu * Y) + lie[2] * (V.Pz - mu * Z)) / Math.sqrt(Math.max(4e-4, 1 - mu * mu)) / Math.sqrt(lie[0] * lie[0] + lie[1] * lie[1] + lie[2] * lie[2] + 1e-12) * 1.7;
+    sun[p] = mu; tone[p] = Math.round(to < -1 ? -2 : to > 1 ? 2 : to * 2) || -1; bare[p] = smooth((broad[p] - 7) / 6);
   }
   // (Four patches together, where they are one flat piece: least, most, what they are; 255: not one.)
   const G = 8, gLow = new Float32Array(G * G), gTop = new Float32Array(G * G), gOne = new Uint8Array(G * G);
@@ -79,7 +83,7 @@ function netOf(t) {
     const e = (j >> 1) * 4 + (i >> 1);
     if (gTop[g] > bTop[e]) bTop[e] = gTop[g];
   }
-  b = { gLow, gTop, gOne, bTop, at, h: H, up, wet: F, upWet, over, light, k: s.kind, low, top, how, kind, edges, wetKind, lake, broad, lie, bend, level: t.level, t, cast: t.cast };
+  b = { gLow, gTop, gOne, bTop, at, h: H, up, wet: F, upWet, over, light, k: s.kind, low, top, how, kind, edges, wetKind, lake, broad, sun, tone, bare, bend, key: new Int32Array(n2).fill(-1), off: new Int32Array(n2), len: new Int32Array(n2), pool: null, fill: 0, level: t.level, t, cast: t.cast };
   BAKED.set(s, b);
   COUNT.baked += 1;
   COUNT.bakeMs += performance.now() - from;
@@ -131,13 +135,13 @@ function inkFor(what, at, shaded) {
 const MEMO = new Int32Array(8192), MEMO1 = new Int32Array(8192), MEMO2 = new Int32Array(8192);
 // ---- a piece: a convex bit of the land's net, flat, z high. Its corners' places: PT (x y z each), `count` of them.
 const PT = new Float64Array(3 * 16), XY = new Float64Array(2 * 16);
-function piece(PT1, count, z, ink, wall) {
+function piece(PT1, from0, count, z, ink, wall) {
   const half = ink === wall ? ink : (((ink >>> 1) & 0x7f7f7f) + ((wall >>> 1) & 0x7f7f7f)) | 0xff000000;
   COUNT.pieces += 1;
   const up = 1 + z * lift, M = CAM;
   let x0 = 1e9, x1 = -1e9;
   for (let n = 0; n < count; n += 1) {
-    const x = PT1[n * 3] * up - M[0], y = PT1[n * 3 + 1] * up - M[1], zz = PT1[n * 3 + 2] * up - M[2];
+    const x = PT1[from0 + n * 3] * up - M[0], y = PT1[from0 + n * 3 + 1] * up - M[1], zz = PT1[from0 + n * 3 + 2] * up - M[2];
     let f = x * M[9] + y * M[10] + zz * M[11];
     if (f < 1e-7) f = 1e-7;
     f = M[12] / f;
@@ -206,7 +210,17 @@ function snip(A, count, field, cut, keep, OUT) {
  * over the cut there, the high side is the nearer. Lines through the world's middle are straight on a face, so this is exact.
  */
 const EF = new Float64Array(7);
-const give = (A, count, z, ink, wall) => { for (let k = 0; k < count; k += 1) { PT[k * 3] = A[k * 7]; PT[k * 3 + 1] = A[k * 7 + 1]; PT[k * 3 + 2] = A[k * 7 + 2]; } piece(PT, count, z, ink, wall); };
+/** The patch being cut: its pieces go into its tile's own store: how many corners, what it is (0 a sheet, 2 water), which, its light, and the corners. */
+const REC = { to: null, at: 0 };
+function give(A, count, what, which) {
+  const P = REC.to;
+  if (REC.at + 4 + count * 3 > P.length) { REC.at = 1e9; return; }
+  let o = REC.at;
+  P[o] = count; P[o + 1] = what; P[o + 2] = which; P[o + 3] = ST.shaded;
+  o += 4;
+  for (let k = 0; k < count; k += 1, o += 3) { P[o] = A[k * 7]; P[o + 1] = A[k * 7 + 1]; P[o + 2] = A[k * 7 + 2]; }
+  REC.at = o;
+}
 const SEA_AT = [0.07, 0.18, 0.36, 0.62];
 const ST = { thin: 0, rise: 0, shaded: 0, wetKind: 1, edges: 0, tall: 0, lake: 0 };
 /** A piece by its shadow and its light: up to three tones, the nearer first. `next` draws each. */
@@ -229,7 +243,7 @@ function lights(A, count, next, deep) {
     next(B, n);
   }
 }
-function waterPiece(A, count) { let h = 0; for (let k = 0; k < count; k += 1) h += A[k * 7 + 3]; h /= count; const d = -h, tint = d < SEA_AT[0] ? 0 : d < SEA_AT[1] ? 1 : d < SEA_AT[2] ? 2 : d < SEA_AT[3] ? 3 : 4; const own = INK.kind; if (O.WATER[own] !== 1) INK.kind = ST.wetKind; const c = inkFor(2, tint, ST.shaded); INK.kind = own; give(A, count, ST.lake, c, c); }
+function waterPiece(A, count) { let h = 0; for (let k = 0; k < count; k += 1) h += A[k * 7 + 3]; h /= count; const d = -h, tint = d < SEA_AT[0] ? 0 : d < SEA_AT[1] ? 1 : d < SEA_AT[2] ? 2 : d < SEA_AT[3] ? 3 : 4; give(A, count, 2, tint); }
 const tintAt = (z) => { const t = (z / 0.25 + 1) | 0; return t < 0 ? 0 : t > 9 ? 9 : t; };
 const bedOf = (z) => ((Math.round(z * 16) % 7) + 7) % 7;
 /** A dry piece by its sheets. */
@@ -250,7 +264,7 @@ function landPiece(A, count) {
     if (n > 2) sheet(B, n, s, thin, rise, shaded);
   }
 }
-function sheet(A, count, s, thin, rise, shaded) { const z = ((s & 1) === 0 ? s : s - 1 + rise) * thin; give(A, count, z, inkFor(0, tintAt(s * thin), shaded), inkFor(1, INK.bare > 0 ? bedOf(s * thin) : 0, shaded)); }
+function sheet(A, count, s) { give(A, count, 0, s); }
 /** One four-cornered bit of a patch with something in it. */
 function bit(A, b, q, stepX, stepY, m, eu, ev) {
   const { at, h, up, wet, upWet, over, light } = b, Q = IN[0];
@@ -352,17 +366,16 @@ function patch(b, level, p, k, wide, low, top, cu, cv) {
   const M = CAM, A = b.at, mid = (k + (wide >> 1) * N + (wide >> 1)) * 3, X = A[mid], Y = A[mid + 1], Z = A[mid + 2], x = X - M[0], y = Y - M[1], z = Z - M[2];
   const fw = x * M[9] + y * M[10] + z * M[11], rt = x * M[3] + y * M[4] + z * M[5], d = Math.sqrt(x * x + y * y + z * z);
       const n = Math.min(TAB, (Math.sqrt(d > near ? d - near : 0) * tk) | 0);
-      const m = smooth((tL[n] - level - 0.2) / 0.6);
+      const mq = Math.round(16 * smooth((tL[n] - level - 0.2) / 0.6)), m = mq / 16;
       const st = SET.rows / (1 / (b.broad[p] * tLong[n]) + tTall[n]), L = Math.min(-2.01, 0.5 * Math.log2(FLOOR2 + st * st)), whole = Math.floor(L), thin = POWER[whole + 20];
       ST.thin = thin;
       ST.rise = smooth((0.9 - (L - whole)) * 1.25);
       const how = b.how[p], K = b.kind[p] & 127, E = b.edges[p];
       ST.edges = E; ST.tall = tTall[n]; ST.wetKind = b.wetKind[p]; ST.lake = b.lake[p] - 0.02;
       // THE PATCH'S OWN INKS: its kind, its sun, its haze; the light on its walls by how squarely the land lies to the sun, in five tones.
-      const mu = X * V.Px + Y * V.Py + Z * V.Pz, lx = b.lie[p * 3], ly = b.lie[p * 3 + 1], lz = b.lie[p * 3 + 2];
-      const to = -(lx * (V.Px - mu * X) + ly * (V.Py - mu * Y) + lz * (V.Pz - mu * Z)) / Math.sqrt(Math.max(4e-4, 1 - mu * mu)) / Math.sqrt(lx * lx + ly * ly + lz * lz + 1e-12) * 1.7;
+      const mu = b.sun[p];
       INK.kind = O.WATER[K] === 1 ? K : kindOf(K, (b.low[p] + b.top[p]) / 2, mu); INK.mu = mu; INK.part = tPart[n] < 0 ? -tPart[n] : tPart[n] * C.air.light[Math.max(0, Math.min(C.AIR_BINS - 1, Math.round(((mu - C.AIR_LOW) / (1 - C.AIR_LOW)) * (C.AIR_BINS - 1))))]; INK.gi = Math.min(V.GW - 1, Math.max(0, (((rt / Math.max(fw, 1e-7)) * M[12] + M[13]) / V.SN) | 0));
-      INK.tone = Math.round(to < -1 ? -2 : to > 1 ? 2 : to * 2) || -1; INK.bare = smooth((b.broad[p] - 7) / 6);
+      INK.tone = b.tone[p]; INK.bare = b.bare[p];
       const s0 = Math.max(0, Math.floor(low / thin)), s1 = Math.max(0, Math.floor(top / thin));
       ST.shaded = (E & 1) !== 0 || (how !== 1 && (E & 4) !== 0) ? 2 : how !== 1 && (E & 8) !== 0 ? 1 : 0;
       if ((E & 2) === 0 && ((E & 16) === 0 || how === 1) && (how === 1 ? top > 0 || low > -0.07 || top - low < 0.06 : how === 2 && s0 === s1)) {
@@ -371,14 +384,35 @@ function patch(b, level, p, k, wide, low, top, cu, cv) {
         let q = (k + wide) * 3; PT[3] = A[q]; PT[4] = A[q + 1]; PT[5] = A[q + 2];
         q = (k + wide * N + wide) * 3; PT[6] = A[q]; PT[7] = A[q + 1]; PT[8] = A[q + 2];
         q = (k + wide * N) * 3; PT[9] = A[q]; PT[10] = A[q + 1]; PT[11] = A[q + 2];
-        if (how === 1) { const dd = -(low + top) / 2, c = inkFor(2, dd < SEA_AT[0] ? 0 : dd < SEA_AT[1] ? 1 : dd < SEA_AT[2] ? 2 : dd < SEA_AT[3] ? 3 : 4, ST.shaded); piece(PT, 4, ST.lake, c, c); } else piece(PT, 4, ((s0 & 1) === 0 ? s0 : s0 - 1 + ST.rise) * thin, inkFor(0, tintAt(s0 * thin), ST.shaded), inkFor(1, INK.bare > 0 ? bedOf(s0 * thin) : 0, ST.shaded));
+        if (how === 1) { const dd = -(low + top) / 2, c = inkFor(2, dd < SEA_AT[0] ? 0 : dd < SEA_AT[1] ? 1 : dd < SEA_AT[2] ? 2 : dd < SEA_AT[3] ? 3 : 4, ST.shaded); piece(PT, 0, 4, ST.lake, c, c); } else piece(PT, 0, 4, ((s0 & 1) === 0 ? s0 : s0 - 1 + ST.rise) * thin, inkFor(0, tintAt(s0 * thin), ST.shaded), inkFor(1, INK.bare > 0 ? bedOf(s0 * thin) : 0, ST.shaded));
         return true;
       }
       if (wide === 8) return false;
       COUNT.snipped += 1;
-      // (Straight enough to be snipped in one, unless a shore with bends runs through it.)
-      if (how !== 0 && b.bend[p] < SET.straight * thin) { bit(A, b, k, 4, 4, m, cu / 2, cv / 2); return true; }
-      for (let yn = 0; yn < 2; yn += 1) for (let xn = 0; xn < 2; xn += 1) { const y1 = nth(yn, 2, cv), x1 = nth(xn, 2, cu); bit(A, b, k + y1 * 2 * N + x1 * 2, 2, 2, m, cu - x1, cv - y1); }
+      // CUT, unless it is kept as it is wanted: by the map, the step, and from which side we look (its order).
+      const turn = Math.abs(cu) < 6 && Math.abs(cv) < 6 ? (cu | 0) * 13 + (cv | 0) + 200 : ((Math.atan2(cv, cu) + 3.2) * 10.18) | 0, key = mq | (whole + 20) << 5 | turn << 10;
+      if (b.pool === null) b.pool = new Float32Array(26000);
+      if (b.key[p] !== key) {
+        COUNT.cut += 1;
+        for (let go = 0; go < 2; go += 1) {
+          REC.to = b.pool; REC.at = b.fill;
+          if (how !== 0 && b.bend[p] < SET.straight * thin) bit(A, b, k, 4, 4, m, cu / 2, cv / 2);
+          else for (let yn = 0; yn < 2; yn += 1) for (let xn = 0; xn < 2; xn += 1) { const y1 = nth(yn, 2, cv), x1 = nth(xn, 2, cu); bit(A, b, k + y1 * 2 * N + x1 * 2, 2, 2, m, cu - x1, cv - y1); }
+          if (REC.at < 1e9) break;
+          // (Its store is full of cuts gone by: emptied.)
+          b.key.fill(-1); b.fill = 0;
+        }
+        b.key[p] = key; b.off[p] = b.fill; b.len[p] = REC.at < 1e9 ? REC.at - b.fill : 0; b.fill += b.len[p];
+      }
+      const P = b.pool;
+      for (let o = b.off[p], end = o + b.len[p]; o < end;) {
+        const count = P[o], which = P[o + 2], lit = P[o + 3];
+        if (P[o + 1] === 2) { const own = INK.kind; if (O.WATER[own] !== 1) INK.kind = ST.wetKind; const c = inkFor(2, which, lit); INK.kind = own; piece(P, o + 4, count, ST.lake, c, c); } else {
+          const zz = which * thin;
+          piece(P, o + 4, count, (which & 1) === 0 ? zz : zz - thin + ST.rise * thin, inkFor(0, tintAt(zz), lit), inkFor(1, INK.bare > 0 ? bedOf(zz) : 0, lit));
+        }
+        o += 4 + count * 3;
+      }
       return true;
 }
 function draw(v, c, w, h, out, heights = null) {
@@ -458,7 +492,7 @@ if (require.main === module) {
     if (process.argv[4]) { require('node:fs').mkdirSync(process.argv[4], { recursive: true }); require('node:fs').appendFileSync(process.argv[4] + '/net2.rgba', Buffer.from(lastPx.buffer.slice(0))); }
     const whole = (l) => { const T0 = l.T.terrainDraw, tt = []; l.T = { ...l.T, terrainDraw: (...a) => { const t = performance.now(); const o = T0(...a); tt.push(performance.now() - t); return o; } }; fly(l, conf, () => {}); l.T = { ...l.T, terrainDraw: T0 }; return tt.slice(down ? 20 : -60); };
     const mine = times.slice(down ? 20 : -60), a = whole(old), b = whole(read), per = (k) => Math.round(COUNT[k] / times.length);
-    rows.push({ view: `${kind} ${away} ${way}`, tiles: per('tiles'), asked: per('asked'), hidden: per('hidden'), flat: per('flat'), snipped: per('snipped'), pieces: per('pieces'), 'THE NET, ms: mid / 95%': `${mid(mine)} / ${mid(mine, 0.95)}`, 'bake, ms a tile': +(COUNT.bakeMs / Math.max(1, COUNT.baked)).toFixed(2), "today's paper, whole": `${mid(a)} / ${mid(a, 0.95)}`, 'readable, whole': `${mid(b)} / ${mid(b, 0.95)}` });
+    rows.push({ view: `${kind} ${away} ${way}`, tiles: per('tiles'), asked: per('asked'), hidden: per('hidden'), flat: per('flat'), snipped: per('snipped'), 'cut anew': per('cut'), pieces: per('pieces'), 'THE NET, ms: mid / 95%': `${mid(mine)} / ${mid(mine, 0.95)}`, 'bake, ms a tile': +(COUNT.bakeMs / Math.max(1, COUNT.baked)).toFixed(2), "today's paper, whole": `${mid(a)} / ${mid(a, 0.95)}`, 'readable, whole': `${mid(b)} / ${mid(b, 0.95)}` });
   }
   console.table(rows);
 }
