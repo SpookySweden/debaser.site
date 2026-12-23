@@ -127,7 +127,9 @@ export type Net = {
   gLow: Float32Array;
   gTop: Float32Array;
   gOne: Uint8Array;
+  bLow: Float32Array;
   bTop: Float32Array;
+  bOne: Uint8Array;
   /** The snips: per patch what they were cut for, where they lie in `pool` and how much. */
   key: Int32Array;
   off: Int32Array;
@@ -227,7 +229,7 @@ function netOf(t: Tile): Net {
   b = {
     t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN),
     pond: null, upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2),
-    broad: new Float32Array(N2), tone: new Int8Array(N2), bare: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), bTop: new Float32Array(16),
+    broad: new Float32Array(N2), tone: new Int8Array(N2), bare: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), bLow: new Float32Array(16), bTop: new Float32Array(16), bOne: new Uint8Array(16),
     key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cast: NaN, used: V.frame,
   };
   const { at, h, up, wet, upWet, kinds } = b;
@@ -364,7 +366,7 @@ function inTile(A: Float32Array, many: number, one: number, q: Tile, a: number, 
 const castOf = (t: Tile, o: Tile | null): number => (t.cast === null ? 0 : t.castAt) + (o === null || o.cast === null ? 0 : o.castAt) * 1.37;
 /** THE SUN'S PART of a net, again when its shadows have been worked out anew: how far the shadow stands over each place, and how a wall stands to the sun. What is cut by it is cut again. */
 function shadeNet(b: Net): void {
-  const { t, h, up, over, upOver, edges, tone, at, key, how, mask, low, top, broad, gLow, gTop, gOne, bTop } = b;
+  const { t, h, up, over, upOver, edges, tone, at, key, how, mask, low, top, broad, gLow, gTop, gOne, bLow, bTop, bOne } = b;
   const o = t.parent;
   b.cast = castOf(t, o);
   const mine = t.cast !== null && t.castAny ? t.cast : null;
@@ -410,15 +412,22 @@ function shadeNet(b: Net): void {
     tone[p] = Math.round((to < -1 ? -1 : to > 1 ? 1 : to) * 8);
   }
   bTop.fill(-9);
+  bLow.fill(99);
+  bOne.fill(2);
   for (let j = 0; j < S / 2; j += 1) for (let i = 0; i < S / 2; i += 1) {
     const g = (j * S) / 2 + i;
     const p = j * 2 * S + i * 2;
     const x = p + 1, y = p + S, z = y + 1;
     gLow[g] = Math.min(low[p], low[x], low[y], low[z]);
     gTop[g] = Math.max(top[p], top[x], top[y], top[z]);
-    gOne[g] = how[p] !== 0 && how[x] === how[p] && how[y] === how[p] && how[z] === how[p] && (mask[p] & (mask[p] - 1)) === 0 && mask[x] === mask[p] && mask[y] === mask[p] && mask[z] === mask[p] && edges[p] !== 2 && edges[x] === edges[p] && edges[y] === edges[p] && edges[z] === edges[p] && Math.max(broad[p], broad[x], broad[y], broad[z]) < 3 ? 1 : 0;
+    gOne[g] = how[p] !== 0 && how[x] === how[p] && how[y] === how[p] && how[z] === how[p] && (mask[p] & (mask[p] - 1)) === 0 && mask[x] === mask[p] && mask[y] === mask[p] && mask[z] === mask[p] && edges[p] !== 2 && edges[x] === edges[p] && edges[y] === edges[p] && edges[z] === edges[p] ? (Math.max(broad[p], broad[x], broad[y], broad[z]) < 3 ? 2 : 1) : 0;
     const e = (j >> 1) * 4 + (i >> 1);
     if (gTop[g] > bTop[e]) bTop[e] = gTop[g];
+    if (gLow[g] < bLow[e]) bLow[e] = gLow[g];
+    // (Sixteen that are one: not on the broadest tiles, where a piece so wide would cut the ball's own roundness off.)
+    const q0 = (j >> 1) * 4 * S + (i >> 1) * 4;
+    if (gOne[g] < bOne[e]) bOne[e] = gOne[g];
+    if (t.level < 3 || how[p] !== how[q0] || mask[p] !== mask[q0] || edges[p] !== edges[q0]) bOne[e] = 0;
   }
 }
 
@@ -442,7 +451,7 @@ let foot = new Float32Array(0);
 let TOP = new Float64Array(0);
 let LOW = new Float64Array(0);
 /** By how far off (evenly by the root of it): the level wanted there, how much ground a cell covers along the way we look, how many cells a height stands tall, how much haze there is. */
-const TAB = 2048;
+const TAB = 1024;
 const tL = new Float32Array(TAB + 2);
 const tLong = new Float32Array(TAB + 2);
 const tTall = new Float32Array(TAB + 2);
@@ -519,7 +528,7 @@ const darker = (c: number): number => 0xff000000 | (((((c >>> 16) & 255) * 184) 
 const bedOf = (z: number): number => ((Math.round(z * 16) % BEDS) + BEDS) % BEDS;
 /** A sheet's tint by how high it lies (paper.ts `tintOf`). */
 const tintAt = (z: number): number => {
-  const t = (z / 0.25 + 1) | 0;
+  const t = (z / TINT + 1) | 0;
   return t < 0 ? 0 : t >= TINTS ? TINTS - 1 : t;
 };
 /** The kind a sheet so high is drawn as: in the ground's common colour, or in its world's own. */
@@ -789,13 +798,14 @@ function give(A: Float64Array, count: number, what: number, which: number): void
   P[o + 4] = kind;
   P[o + 5] = what === 2 ? 0 : bedOf(z);
   o += HEAD;
+  const lying = above && what !== 2;
   const base = what === 2 ? lake : (which & 1) === 0 ? z : z - thin;
-  const more = what === 2 || (which & 1) === 0 ? 0 : thin;
+  const more = above || what === 2 || (which & 1) === 0 ? 0 : thin;
   for (let k = 0, a = 0; k < count; k += 1, a += VERT, o += CORNER) {
     P[o] = A[a];
     P[o + 1] = A[a + 1];
     P[o + 2] = A[a + 2];
-    P[o + 3] = base;
+    P[o + 3] = lying ? (A[a + HEIGHT] > 0 ? A[a + HEIGHT] : 0) : base;
     P[o + 4] = more;
   }
   CUT.at = o;
@@ -1057,13 +1067,14 @@ function tile(b: Net): void {
     for (let bi = 0; bi < 4; bi += 1) {
       const I = nth(bi, 4, cu / 4);
       if (hidden(at, ((J * 8 + 4) * N + I * 8 + 4) * 3, r * 4, b.bTop[J * 4 + I])) continue;
+      if (b.bOne[J * 4 + I] >= (above ? 1 : 2) && patch(b, J * 4 * S + I * 4, J * 8 * N + I * 8, 8, b.bLow[J * 4 + I], b.bTop[J * 4 + I], 0, 0)) continue;
       for (let gj = 0; gj < 2; gj += 1) {
         const jj = J * 2 + nth(gj, 2, cv / 2 - J * 2);
         for (let gi = 0; gi < 2; gi += 1) {
           const ii = I * 2 + nth(gi, 2, cu / 2 - I * 2);
           const g = (jj * S) / 2 + ii;
           if (hidden(at, ((jj * 4 + 2) * N + ii * 4 + 2) * 3, r * 2, b.gTop[g])) continue;
-          if (b.gOne[g] === 1 && patch(b, jj * 2 * S + ii * 2, jj * 4 * N + ii * 4, 4, b.gLow[g], b.gTop[g], 0, 0)) continue;
+          if (b.gOne[g] >= (above ? 1 : 2) && patch(b, jj * 2 * S + ii * 2, jj * 4 * N + ii * 4, 4, b.gLow[g], b.gTop[g], 0, 0)) continue;
           for (let pj = 0; pj < 2; pj += 1) {
             const j = jj * 2 + nth(pj, 2, cv - jj * 2);
             for (let pi = 0; pi < 2; pi += 1) {
@@ -1078,7 +1089,7 @@ function tile(b: Net): void {
     }
   }
 }
-/** One patch, or four that are one (`wide` 4: drawn if it is one flat piece, else false). cu, cv: where we stand, in its halves. */
+/** One patch, or four or sixteen that are one (`wide` 4, 8: drawn if it is one flat piece, else false). cu, cv: where we stand, in its halves. */
 function patch(b: Net, p: number, k: number, wide: number, low: number, top: number, cu: number, cv: number): boolean {
   const M = CAM;
   const A = b.at;
@@ -1092,8 +1103,9 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
   const st = SET.rows / (1 / (b.broad[p] * tLong[n]) + tTall[n]);
   const L = Math.min(-2.01, 0.5 * Math.log2(floor2 + st * st));
   const whole = Math.floor(L);
-  const thin = POWER[whole + 20];
-  const rise = smooth((0.9 - (L - whole)) * 1.25);
+  // (Seen from above no step stands: it is cut only where a tone changes, and lies as high as the land. Four times fewer pieces, and the same picture.)
+  const thin = above ? TINT : POWER[whole + 20];
+  const rise = above ? 0 : smooth((0.9 - (L - whole)) * 1.25);
   const how = b.how[p];
   const mask = b.mask[p];
   const mu = X * V.Px + Y * V.Py + Z * V.Pz;
@@ -1117,7 +1129,8 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
     else if (b.lake[p] === 0) { if (low >= SEA_AT[3]) tint = 0; else for (let c = 0; c < 4; c += 1) if (low >= (c === 3 ? -99 : SEA_AT[2 - c]) && top < SEA_AT[3 - c]) tint = c + 1; }
     if (tint >= 0) {
       COUNT.flat += 1;
-      const odd = how === 2 && (s0 & 1) === 1;
+      const odd = !above && how === 2 && (s0 & 1) === 1;
+      const lying = above && how === 2;
       const base = how === 1 ? lake : odd ? (s0 - 1) * thin : s0 * thin;
       for (let q = 0; q < 4; q += 1) {
         const c = (k + (q === 1 || q === 2 ? wide : 0) + (q > 1 ? wide * N : 0)) * 3;
@@ -1125,18 +1138,18 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
         PT[o] = A[c];
         PT[o + 1] = A[c + 1];
         PT[o + 2] = A[c + 2];
-        PT[o + 3] = base;
+        PT[o + 3] = lying ? landAt(b, c / 3, m) : base;
         PT[o + 4] = odd ? thin : 0;
       }
       piece(PT, 0, 4, rise, how === 1 ? 2 : 0, b.kinds[31 - Math.clz32(mask)], tint, b.edges[p], bedOf(s0 * thin));
       return true;
     }
   }
-  if (wide === 4) return false;
+  if (wide > 2) return false;
   COUNT.snipped += 1;
   // CUT, unless it is kept as it is wanted: by the map, the step, and from which side we look (its order).
   const turn = Math.abs(cu) < 6 && Math.abs(cv) < 6 ? (cu | 0) * 13 + (cv | 0) + 200 : b.turn >= 0 ? b.turn : ((Math.atan2(cv, cu) + 3.2) * 10.18) | 0;
-  const key = mq | ((whole + 20) << 5) | (turn << 10);
+  const key = mq | ((above ? 0 : whole + 20) << 5) | (turn << 10);
   if (b.key[p] !== key) {
     COUNT.cut += 1;
     if (b.fill > POOL_MOST) {
@@ -1155,6 +1168,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
       const y1 = nth(yn, 2, cv), x1 = nth(xn, 2, cu);
       bit(b, k + y1 * N + x1, 1, m, cu - x1, cv - y1, mask);
     }
+    joinFour(b.fill);
     b.pool = CUT.to;
     b.key[p] = key;
     b.off[p] = b.fill;
@@ -1169,7 +1183,41 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
   }
   return true;
 }
+/** Four quarters of a patch that came out as four whole pieces alike are one: the edge that might have crossed it doesn't. */
+function joinFour(from: number): void {
+  const P = CUT.to;
+  const each = HEAD + 4 * CORNER;
+  if (CUT.at - from !== 4 * each) return;
+  for (let n = 0; n < 4; n += 1) {
+    if (P[from + n * each] !== 4) return;
+    for (let k = 1; k < HEAD; k += 1) if (P[from + n * each + k] !== P[from + k]) return;
+    if (!above && P[from + n * each + HEAD + 3] !== P[from + HEAD + 3]) return;
+  }
+  // (Each quarter's own outer corner: the one farthest from where all four meet, which they share.)
+  const C1 = from + HEAD;
+  let sx = 0, sy = 0, sz = 0;
+  for (let n = 0; n < 4; n += 1) for (let k = 0; k < 4; k += 1) { const o = C1 + n * each + k * CORNER; sx += P[o] / 16; sy += P[o + 1] / 16; sz += P[o + 2] / 16; }
+  const out = JOIN;
+  for (let n = 0; n < 4; n += 1) {
+    let best = -1, at = 0;
+    for (let k = 0; k < 4; k += 1) { const o = C1 + n * each + k * CORNER; const d = (P[o] - sx) ** 2 + (P[o + 1] - sy) ** 2 + (P[o + 2] - sz) ** 2; if (d > best) { best = d; at = o; } }
+    for (let c = 0; c < CORNER; c += 1) out[n * CORNER + c] = P[at + c];
+  }
+  // (They were given nearest first; round it they go one, its two neighbours, the last.)
+  let across = 1, most = -1;
+  for (let n = 1; n < 4; n += 1) { const d = (out[n * CORNER] - out[0]) ** 2 + (out[n * CORNER + 1] - out[1]) ** 2 + (out[n * CORNER + 2] - out[2]) ** 2; if (d > most) { most = d; across = n; } }
+  const order = [0, across === 1 ? 2 : 1, across, across === 3 ? 2 : 3];
+  for (let n = 0; n < 4; n += 1) for (let c = 0; c < CORNER; c += 1) P[C1 + n * CORNER + c] = out[order[n] * CORNER + c];
+  CUT.at = from + each;
+}
+const JOIN = new Float32Array(CORNER * 4);
 const POOL_MOST = 40000;
+/** A sheet's tone changes at every so much of height. */
+const TINT = 0.25;
+const landAt = (b: Net, c: number, m: number): number => {
+  const h = b.h[c] * m + b.up[c] * (1 - m);
+  return h > 0 ? h : 0;
+};
 
 /* ------------------------------------------------------------------ a picture */
 
