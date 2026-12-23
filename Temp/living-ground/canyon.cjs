@@ -9,6 +9,8 @@ const G = require('./grid.cjs'); const { smooth, clamp, hash } = G;
 const BARE = [0.3, 0.16];
 /** Water (radians squared of rain) from which a river cuts so; how deep at a middling one (heights); how steep its sides stand (heights a radian); how steep a side stream falls to it. */
 const FROM = 5e-5, DEEP = 0.3, MID = 1.2e-3, SIDE = 75, FALL = 20;
+/** No cut goes deeper than this under the land (heights): in high steep ranges the side streams' rule ran away with it. */
+const MOST = 0.36;
 const floorOf = (a) => 0.00055 + 0.0011 * Math.min(1.6, (a / MID) ** 0.4);
 
 /** A world's beds: thick and thin, hard and soft by turns, from its seed; over and over up the whole height. `up(z)`: the height drawn through them; `of(z)`: the bed at a height, whether it is hard, how steep the curve is there. */
@@ -31,7 +33,7 @@ function makeCanyon(T, w, R) {
     const had = kept.get(p); if (had !== undefined) return had; const s = SPACING[p.l], n2 = N * N; const g = Float32Array.from(p.h);
     const E = 8, M = Math.ceil((N - 1) / E) + 1, cb = new Float32Array(M * M); for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) cb[y * M + x] = bareAt(R.point(p.f, p.a0 + ((x * E - PAD) / CORE) * p.side, p.b0 + ((y * E - PAD) / CORE) * p.side)); const bare = new Float32Array(n2); for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) bare[y * N + x] = G.read(cb, M, x / E, y / E);
     const order = Array.from({ length: n2 }, (_, i) => i).filter((i) => p.h[i] > 0 && p.area[i] > FROM * 0.12).sort((a, b) => p.h[a] - p.h[b] || p.area[b] - p.area[a]); const bed = new Float32Array(n2).fill(9);
-    for (const i of order) { const h = p.h[i], j = p.rec[i], a = p.area[i]; const D = DEEP * bare[i] * clamp((a / MID) ** 0.3, 0, 1.35) * smooth(FROM * 0.12, FROM * 2, a); let b = (h * h) / (h + D); if (j >= 0 && bed[j] < 9) { const step = Math.hypot((j % N) - (i % N), ((j / N) | 0) - ((i / N) | 0)) * s; b = Math.min(b, bed[j] + Math.max(FALL * step, 0.2 * (h - p.h[j]))); b = Math.max(b, bed[j]); } bed[i] = Math.min(h, b); }
+    for (const i of order) { const h = p.h[i], j = p.rec[i], a = p.area[i]; const D = DEEP * bare[i] * clamp((a / MID) ** 0.3, 0, 1.35) * smooth(FROM * 0.12, FROM * 2, a); let b = (h * h) / (h + D); if (j >= 0 && bed[j] < 9) { const step = Math.hypot((j % N) - (i % N), ((j / N) | 0) - ((i / N) | 0)) * s; b = Math.min(b, bed[j] + Math.max(FALL * step, 0.2 * (h - p.h[j]))); b = Math.max(b, h - MOST * bare[i], bed[j]); } bed[i] = Math.min(h, b); }
     for (const i of order) { const d0 = p.h[i] - bed[i]; if (d0 < 0.004) continue; const wide = floorOf(p.area[i]); const r = Math.min(15 * s, wide + (d0 + 0.05) / SIDE), k = Math.ceil(r / s), x = i % N, y = (i / N) | 0; for (let b = Math.max(0, y - k); b <= Math.min(N - 1, y + k); b += 1) for (let a = Math.max(0, x - k); a <= Math.min(N - 1, x + k); a += 1) { const d = Math.hypot(a - x, b - y) * s; if (d > r) continue; const j = b * N + a, to = bed[i] + (d < wide ? 0 : (d - wide) * SIDE); if (to < g[j] && p.h[j] > 0) g[j] = to; } }
     const o = { h: g, pre: p.h, bare, bed }; kept.set(p, o); return o;
   }
