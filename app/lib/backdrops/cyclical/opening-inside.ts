@@ -87,7 +87,7 @@ export function waysTo(dx: number, dy: number): Vec3[] {
 
 /** Which square of the pour each cell of the picture looks at, worked out only when the head turns: on a net of every eighth cell, straight between. */
 const EVERY = 8;
-let aimed = { key: '', w: 0, h: 0, at: new Int32Array(0) };
+const aimed = { key: '', times: 0, at: new Int32Array(0) };
 let lucks = { w: 0, luck: new Float32Array(0), dither: new Float32Array(0) };
 function aimAt(eye: Eye, w: number, h: number, x: number, y: number): Int32Array {
   const { focal, fx, fy, fz, rx, ry, rz, ux, uy, uz } = eye;
@@ -98,7 +98,7 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number): Int32Array
   }
   if (aimed.key === key) return aimed.at;
   if (aimed.at.length !== w * h) aimed.at = new Int32Array(w * h);
-  Object.assign(aimed, { key, w, h });
+  Object.assign(aimed, { key, times: aimed.times + 1 });
   const wide = Math.ceil(w / EVERY) + 1;
   const tall = Math.ceil(h / EVERY) + 1;
   const net = Array.from({ length: 5 }, () => new Float64Array(wide * tall));
@@ -116,36 +116,79 @@ function aimAt(eye: Eye, w: number, h: number, x: number, y: number): Int32Array
     much[n] = ease(clamp01((Math.abs(dy) / Math.hypot(flat, dy) - 0.62) / 0.24));
   }
   const by = PW / HALF_TURN;
-  const [atX, atY] = [(x / W) * PW + PW * 64, (y / H) * PH + PH * 64];
-  const line = Array.from({ length: 5 }, () => new Float64Array(wide));
+  const [atX, atY] = [(x / W) * PW + PW * 4, (y / H) * PH + PH * 4];
+  const [lineT, lineL, lineU, lineV, lineC] = Array.from({ length: 5 }, () => new Float64Array(wide));
   const { luck, dither } = lucks;
+  const out = aimed.at;
+  // (Said one by one, not as lists: this is asked of every eighth cell, and a list each is most of the work.)
   for (let r = 0, c = 0; r < h; r += 1) {
-    const j = Math.floor(r / EVERY);
-    const t = r / EVERY - j;
+    const j = r >> 3;
+    const t = (r & 7) / EVERY;
     for (let i = 0; i < wide; i += 1) {
-      const [a, b] = [j * wide + i, (j + 1) * wide + i];
-      line[0][i] = turns[a] + wrap(turns[b] - turns[a], TAU) * t;
-      for (let k = 1; k < 5; k += 1) line[k][i] = net[k][a] + (net[k][b] - net[k][a]) * t;
+      const a = j * wide + i;
+      const b = a + wide;
+      lineT[i] = atX + (turns[a] + wrap(turns[b] - turns[a], TAU) * t) * by - 0.5;
+      lineL[i] = atY - (lifts[a] + (lifts[b] - lifts[a]) * t) * by - 0.4;
+      lineU[i] = atX + (capX[a] + (capX[b] - capX[a]) * t) * by - 0.5;
+      lineV[i] = atY + (capY[a] + (capY[b] - capY[a]) * t) * by - 0.4;
+      lineC[i] = much[a] + (much[b] - much[a]) * t;
     }
-    for (let q = 0; q < w; q += 1, c += 1) {
-      const i = q >> 3;
-      const s = (q & 7) / EVERY;
-      const lift = line[1][i] + (line[1][i + 1] - line[1][i]) * s;
-      let gx: number;
-      let gy: number;
-      // (Between the two lays, cell by scattered cell. Each looks half a square off by its own luck: no square shows its sides.)
-      if (luck[c] < line[4][i] + (line[4][i + 1] - line[4][i]) * s) {
-        gx = atX + (line[2][i] + (line[2][i + 1] - line[2][i]) * s) * by + (lift < 0 ? PW / 2 : 0);
-        gy = atY + (line[3][i] + (line[3][i + 1] - line[3][i]) * s) * by;
-      } else {
-        gx = atX + (line[0][i] + wrap(line[0][i + 1] - line[0][i], TAU) * s) * by;
-        gy = atY - lift * by;
+    for (let i = 0; c < (r + 1) * w; i += 1) {
+      const till = Math.min(c + EVERY, (r + 1) * w);
+      // (Every way over a pole, or none, but in between: there cell by scattered cell.)
+      let cap = lineC[i];
+      const perCap = (lineC[i + 1] - cap) / EVERY;
+      let x0 = lineT[i];
+      const perX0 = wrap(lineT[i + 1] - x0, 2 * PW) / EVERY;
+      let y0 = lineL[i];
+      const perY0 = (lineL[i + 1] - y0) / EVERY;
+      const other = y0 > atY ? PW / 2 : 0;
+      let x1 = lineU[i] + other;
+      const perX1 = (lineU[i + 1] - lineU[i]) / EVERY;
+      let y1 = lineV[i];
+      const perY1 = (lineV[i + 1] - y1) / EVERY;
+      for (; c < till; c += 1) {
+        // (Half a square off, each by its own luck: no square shows its sides. Never under nought: `atX`, `atY` are so many times round.)
+        const own = luck[c];
+        const over = own < cap;
+        const gx = ((over ? x1 : x0) + own) | 0;
+        const gy = ((over ? y1 : y0) + dither[c]) | 0;
+        out[c] = (gy % PH) * PW + (gx % PW);
+        cap += perCap;
+        x0 += perX0;
+        y0 += perY0;
+        x1 += perX1;
+        y1 += perY1;
       }
-      aimed.at[c] = (Math.floor(gy + dither[c] - 0.4) % PH) * PW + (Math.floor(gx + luck[c] - 0.5) % PW);
     }
   }
   OPENING_WORK.aimed += w * h;
   return aimed.at;
+}
+
+/** So many squares of the pour from its place a light is worked out for. */
+const REACH = 512;
+/** What each cell reads of the pour, found again only with where it looks: its place's inks, its place and how far along (together), the web's thickness; and a second luck. */
+let squares = { at: -1, of: null as object | null, place: new Uint16Array(0), far: new Uint32Array(0), level: new Float32Array(0), again: new Float32Array(0) };
+function squaresOf(cycle: World, pour: Pour, at: Int32Array, luck: Float32Array): typeof squares {
+  if (squares.at === aimed.times && squares.of === cycle) return squares;
+  const n = at.length;
+  if (squares.place.length !== n) squares = { at: -1, of: null, place: new Uint16Array(n), far: new Uint32Array(n), level: new Float32Array(n), again: new Float32Array(n) };
+  const { place, far, level, again } = squares;
+  for (let c = 0; c < n; c += 1) {
+    const g = at[c];
+    // (Two lucks out of one: its last figures are as good as its first.)
+    const two = luck[c] * 256;
+    again[c] = two - (two | 0);
+    // Whose ink: near a border, by its own luck, the other place's.
+    const k = again[c] * 255 < pour.blend[g] ? pour.other[g] : pour.owner[g];
+    const off = pour.far[g];
+    place[c] = k * 5;
+    far[c] = k * REACH + (off < REACH ? off | 0 : REACH - 1);
+    level[c] = pour.level[g];
+  }
+  Object.assign(squares, { at: aimed.times, of: cycle });
+  return squares;
 }
 
 /* ---------------------------------------------------------------- the rush */
@@ -265,6 +308,11 @@ const SINCE = new WeakMap<object, number>();
  */
 export function openingSky(sky: Uint32Array, w: number, h: number, eye: Eye, cycle: World, f: number, x: number, y: number, palette: Palette, pageGiven: number, clock: number, calm: boolean, from: Vec3): boolean {
   if (!stillOpens(f)) return false;
+  // (Under the soup nothing of it changes but its beat, and it is soon covered: its picture is made ten times a second.)
+  if (f > SOUP.from && SOUP.on && SEEING.layer !== 'weight') {
+    f = SOUP.from;
+    clock = Math.floor(clock / 100) * 100;
+  }
   const pour = pourOf(cycle, calm ? Infinity : OPENING.late);
   let since = SINCE.get(cycle) ?? (pour === null ? 0 : OPENING.handover);
   if (pour !== null && since < OPENING.handover) since += 1;
@@ -308,42 +356,47 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
   const glow = up * ease((flight - 0.5) / 0.5);
   if (pour !== null && places.length > 0 && glow > 0) {
     const flow = calm ? 0 : ((clock / OPENING.rings) * TAU) / 5;
-    const reach = 512;
-    const { lit: hard, lift, rims } = openingLight(infant, t, thin, flow, reach);
+    const { lit: hard, lift, rims } = openingLight(infant, t, thin, flow, REACH);
     // (Drawn so much larger than on the map, a heart's sharp rim would be a disc: a soft one.)
-    const lit = hard.map((_, d) => { let sum = 0; for (let k = -5; k <= 5; k += 1) sum += hard[Math.min(reach - 1, Math.abs(d + k))]; return sum / 11; });
+    const lit = hard.map((_, d) => { let sum = 0; for (let k = -5; k <= 5; k += 1) sum += hard[Math.min(REACH - 1, Math.abs(d + k))]; return sum / 11; });
     // (And its light so much nearer is no brighter: over that breadth the palest ink would be a flat white disc.)
     const near1 = 1 - ease(t);
-    for (let d = 0; d < reach; d += 1) lit[d] += (1 - Math.exp(-0.85 * lit[d]) - lit[d]) * near1;
+    for (let d = 0; d < REACH; d += 1) lit[d] += (1 - Math.exp(-0.85 * lit[d]) - lit[d]) * near1;
     const front = openingFront(t);
+    // (As the colours pour, each area comes to the size the map has it: what the soup begins from. And while it is larger, the nearer the brighter.)
+    const most = near.size.reduce((a, one) => Math.max(a, one), 1);
+    // Each place's light by how far along it a square is: what it has of itself, and what it has for each part of the web's thickness there.
+    const own = new Float32Array(places.length * REACH);
+    const web = new Float32Array(places.length * REACH);
+    for (let k = 0, q = 0; k < places.length; k += 1) {
+      const less = 1 / (1 + (near.size[k] - 1) * near1);
+      const gain = 4 * (1 + (0.72 + 0.6 * (near.size[k] / most) - 1) * near1);
+      for (let far = 0; far < REACH; far += 1, q += 1) {
+        const age = t <= 0 ? -1 : front - far;
+        const edge = age < 0 ? 0 : Math.min(1, age / 16);
+        const rim = age < 0 || age >= REACH ? 0 : rims[age | 0];
+        own[q] = gain * (lit[(far * less) | 0] + 0.16 * edge * rim);
+        web[q] = gain * edge * (lift[far] + 0.5 * rim);
+      }
+    }
     const { luck, dither } = lucks;
-    const { owner, other, blend, far: fars, level: levels } = pour;
-    // (As the colours pour, each area comes to the size the map has it: what the soup begins from.)
-    const less = near.size.map((s) => 1 / (1 + (s - 1) * near1));
+    const { place, far: fars, level: levels, again } = squaresOf(cycle, pour, at, luck);
     const goes = ease(thin);
-    // (And the nearer the brighter, while it is larger than the map has it.)
-    const most = near.size.reduce((a, s) => Math.max(a, s), 1);
-    const gain = near.size.map((s) => 1 + (0.72 + 0.6 * (s / most) - 1) * near1);
-    for (let c = 0; c < cells.length; c += 1) {
-      const own = luck[c];
-      if (own >= glow) continue;
-      const g = at[c];
-      // (Two lucks out of one: its last figures are as good as its first.)
-      const again = own * 256 - Math.floor(own * 256);
-      const whose = again * 255 < blend[g] ? other[g] : owner[g];
-      const level = levels[g];
-      if (thin > 0 && 0.5 * again + 0.5 * level < thin * 1.02) {
-        if (own < goes) cells[c] = 0;
+    // (Two loops: the one there is most of the time asks nothing of a cell but its light.)
+    if (glow >= 1 && thin <= 0) for (let c = 0; c < cells.length; c += 1) {
+      const q = fars[c];
+      const n = own[q] + levels[c] * web[q] + dither[c];
+      if (n >= 1) cells[c] = ramp[place[c] + (n >= 4 ? 4 : n | 0)];
+    } else for (let c = 0; c < cells.length; c += 1) {
+      if (luck[c] >= glow) continue;
+      if (thin > 0 && 0.5 * again[c] + 0.5 * levels[c] < thin * 1.02) {
+        if (luck[c] < goes) cells[c] = 0;
         continue;
       }
-      const far = fars[g];
-      const d = far * less[whose];
-      let v = lit[d < reach ? d | 0 : reach - 1];
-      const age = t <= 0 ? -1 : front - far;
-      if (age >= 0) v += (age < 16 ? age / 16 : 1) * (level * lift[far < reach ? far | 0 : reach - 1] + (age < reach ? rims[age | 0] : 0) * (0.16 + 0.5 * level));
-      const n = v * gain[whose] * 4 + dither[c];
-      if (n >= 1) cells[c] = ramp[whose * 5 + (n > 4 ? 4 : n | 0)];
-      else if (own < goes) cells[c] = 0;
+      const q = fars[c];
+      const n = own[q] + levels[c] * web[q] + dither[c];
+      if (n >= 1) cells[c] = ramp[place[c] + (n >= 4 ? 4 : n | 0)];
+      else if (luck[c] < goes) cells[c] = 0;
     }
   }
   if (flight < 1) {

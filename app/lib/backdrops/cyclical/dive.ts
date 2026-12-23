@@ -453,7 +453,10 @@ function stayStep(state: OmegaState, values: Values, env: EngineEnv): void {
   }
   if (cosmos.n === stay.n) {
     const h = cycle.holes.findIndex((hole) => hole.id === stay.hole);
-    if (h >= 0) [stay.x, stay.y] = [rails.holeX[h], rails.holeY[h]];
+    if (h >= 0) {
+      stay.x = rails.holeX[h];
+      stay.y = rails.holeY[h];
+    }
     if (next === null || rails.f < STAY_FROM) return;
     if (stay.dot < 0) stay.dot = dotToWatch(next.cycle, stay.x, stay.y);
     if (stay.dot < 0) return;
@@ -1465,7 +1468,10 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   // OPENING FROM INSIDE: the opening from this place (where its dot will be as the soup begins), under the soup.
   const opens = OPENING_INSIDE.on && f < opensTill() && speed <= 100 && state.dot >= 0;
   let opened: Uint32Array | null = null;
-  if (state.wait && state.wait.left >= 1) [farSky.list, farSky.near] = [[], []];
+  if (state.wait && state.wait.left >= 1) {
+    farSky.list = [];
+    farSky.near = [];
+  }
   if (opens) {
     const { soup } = farSky;
     const place = placeInSoup(cycle, dot);
