@@ -5,5 +5,7 @@
  * adds what still stands), in the same push. A new line is for a fault somebody has looked at, with its number in docs/lanes/laws-check/TABLE.md.
  */
 module.exports = [
-  { cell: '*/young|burning|fading/air|ground/steady', lane: 'claude/terrain-readable', why: 'the pattern that picks the ground stands on the screen, not on the ground' },
+  // (`but`: its pattern is there too, but where one stands in that cell it asks 3.8 to 4.6% of the ground, under the limit of 5.)
+  { cell: '*/young|burning|fading/air|ground/steady', but: ['0.45/burning/ground/steady'], lane: 'claude/terrain-readable', why: 'the pattern that picks the ground stands on the screen, not on the ground' },
+  { cell: '0.3/burning/gulf/still', lane: 'nobody yet', why: "two near wisps come in by the viewer's own clock while time is paused; 0.500 before clouds stayed where they are (2026-12-23), 0.629 after: the same two patches, on brighter gas (docs/lanes/nebula-body-live/REPORT.md)" },
 ];

@@ -186,7 +186,9 @@ const { speed, thick } = G.GASLIGHT;
   assert.ok(nearGold.n > 20 && nearBlue.n > 20 && mid.n > 5, 'gas round both suns and midway');
   assert.ok(apart(nearGold.hue, gold) <= 30, `by the gold sun, its hue: ${nearGold.hue.toFixed(0)} against ${gold.toFixed(0)}`);
   assert.ok(apart(nearBlue.hue, blue) <= 30, `by the blue sun, its hue: ${nearBlue.hue.toFixed(0)} against ${blue.toFixed(0)}`);
-  assert.ok(!(apart(mid.hue, gold) <= 10) && !(apart(mid.hue, blue) <= 10), `midway neither's: ${mid.hue.toFixed(0)}`);
+  // (Since 2026-12-23 no sun blows a hollow with its colour on the edge, so midway the two lights cancel to grey: the hue of a grey says nothing.)
+  const grey = mid.sat < Math.min(nearGold.sat, nearBlue.sat) / 4;
+  assert.ok(grey || (!(apart(mid.hue, gold) <= 10) && !(apart(mid.hue, blue) <= 10)), `midway neither's: ${mid.hue.toFixed(0)}, ${mid.sat.toFixed(2)} of full colour`);
   // And more of each sun's colour by it than midway, where neither is near (the light's amount is by place, not only its hue).
   assert.ok(nearGold.sat > mid.sat && nearBlue.sat > mid.sat, `more colour by each sun than midway: ${nearGold.sat.toFixed(2)}, ${nearBlue.sat.toFixed(2)} against ${mid.sat.toFixed(2)}`);
 }
