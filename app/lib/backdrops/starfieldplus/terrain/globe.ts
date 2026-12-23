@@ -39,7 +39,7 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
-import { HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, coreAcross, coreAt, coresNear, glowAt, glowsAt, glows, lit as litSky, litNear, litRun, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun } from './sunair';
+import { HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, coreAcross, coreAt, coresNear, glowAt, glowsAt, glows, lit as litSky, litNear, litRun, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
@@ -832,17 +832,19 @@ let sHued = new Float32Array(0);
 let sShade = new Float32Array(0);
 /** SECOND SUNS: how much of a sample's light is the second sun's, on its slope and on level ground there, and how bright it is (`two.ts` LIT). */
 /**
- * SECOND SUNS 6: each sun's glow (no core) at each sample of the sky: a net of every second one each way, the rest read between (near a sun every one is worked out, `sunair.ts` glowsAt). NaN: not wanted yet.
+ * SECOND SUNS 6: each sun's glow (no core) at each sample of the sky: a net of every row and every NET_WIDEth of its places (the
+ * haze's streaks are thin and lie flat), the rest read between; near a sun every one is worked out (`sunair.ts` glowsAt). NaN: not wanted yet.
  * It stands as long as the view and the suns do; GLOW_NET says which grid it was made on.
  */
 let GLOW = new Float32Array(0);
 const GLOW_NET = new Float64Array(7);
-/** The glows on the cells' own rows of the row of blocks in hand: at each sample's column, a number a sun; and which of its blocks are all sky (2: and all cloud before it). */
+/** The glows on the cells' own rows of the row of blocks in hand: at each sample's column, a number a sun; and which of its blocks are all sky (1; 2: and all cloud before it; 3: not drawn yet, `litRun`). */
 let GLOW_ROWS = new Float64Array(0);
 /** ...and over one row of a block the ground's line crosses: at its first cell and at the next block's. */
 const GLOW_EDGE = new Float64Array(MOST_SUNS * 2);
-let SKY_BLOCKS = new Uint8Array(0);
-/** How far from a sun's core (in samples) every sample is worked out. */
+const SKY_ROW: PlainSky = { is: new Uint8Array(0), one: new Int32Array(0), two: new Int32Array(0), from: new Float64Array(0) };
+/** The net's step along a row, in samples; and how far from a sun's core (in samples) every one is worked out. */
+const NET_WIDE = 4;
 const NET_FINE = 6;
 /** SECOND SUNS 5: what the sea shows at each sample (`seaglass.ts` SEA_KEEPS numbers each), which samples have theirs this frame, and the sky they mirror by height and way round. */
 let SEA = new Float32Array(0);
@@ -2859,7 +2861,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   const skyBlock = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number): void => {
     if (sunR > 0 && nearSun(xs, ys)) sunBlock(xs, xe, ys, ye, up, sd);
-    else skyPlain(xs, xe, ys, ye, up, sd);
+    else skyPlain(xs, xe, ys, ye, up, sd, glowing > 0 && (others === null || !others.some((o) => Math.abs(xs - o.x) <= o.out + SN && Math.abs(ys - o.y) <= o.out + SN)));
     if (others !== null) otherSuns(xs, xe, ys, ye);
   };
   // SECOND SUNS 6: the net of the suns' glows made anew only when the view or a sun has moved.
@@ -2869,7 +2871,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       GLOW_NET.fill(NaN);
     }
     if (GLOW_ROWS.length < GW * SN * glowing) GLOW_ROWS = new Float64Array(GW * SN * glowing);
-    if (SKY_BLOCKS.length < GW) SKY_BLOCKS = new Uint8Array(GW);
+    if (SKY_ROW.is.length < GW) Object.assign(SKY_ROW, { is: new Uint8Array(GW), one: new Int32Array(GW), two: new Int32Array(GW), from: new Float64Array(GW) });
     const net = [GW, GH, SN, x0 - cx, y0 - cy, r, glowing];
     if (!airStands || net.some((k, n) => k !== GLOW_NET[n])) GLOW.fill(NaN, 0, GW * GH * glowing);
     GLOW_NET.set(net);
@@ -2882,18 +2884,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const gj = (s / GW) | 0;
     const ux = (x0 + gi * SN + 0.5 - cx) / r;
     const vy = (y0 + gj * SN + 0.5 - cy) / r;
-    const aside = gi & 1;
-    const under = (gj & 1) * GW;
-    if (aside + under > 0 && gi + aside < GW && s + under < GW * GH && coresNear(ux, vy, (NET_FINE * SN) / r) === 0) {
-      const a = s - aside - under;
-      const b = s + aside - under;
-      const c = s - aside + under;
-      const d = s + aside + under;
-      netAt(a);
-      netAt(b);
-      netAt(c);
-      netAt(d);
-      for (let n = 0; n < glowing; n += 1) GLOW[at + n] = (GLOW[a * glowing + n] + GLOW[b * glowing + n] + GLOW[c * glowing + n] + GLOW[d * glowing + n]) * 0.25;
+    const aside = gi % NET_WIDE;
+    if (aside > 0 && gi - aside + NET_WIDE < GW && coresNear(ux, vy, (NET_FINE * SN) / r) === 0) {
+      const from = s - aside;
+      const to = from + NET_WIDE;
+      netAt(from);
+      netAt(to);
+      const t = aside / NET_WIDE;
+      for (let n = 0; n < glowing; n += 1) GLOW[at + n] = GLOW[from * glowing + n] + (GLOW[to * glowing + n] - GLOW[from * glowing + n]) * t;
       return;
     }
     const dx = CE[9] + (ux * CE[3] + vy * CE[6]) * camK;
@@ -2917,9 +2915,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const last = GW - 1;
     const coreHere = coreAcross((ys + SN / 2 - cy) / r, SN / r);
     for (let from = 0; from < last; from += 1) {
-      if (SKY_BLOCKS[from] === 0) continue;
+      if (SKY_ROW.is[from] === 0) continue;
       let to = from;
-      while (to + 1 < last && SKY_BLOCKS[to + 1] > 0) to += 1;
+      while (to + 1 < last && SKY_ROW.is[to + 1] > 0) to += 1;
       const [net, rows] = [GLOW, GLOW_ROWS];
       const under = GW * glowing;
       for (let gi = from; gi <= to + 1; gi += 1) {
@@ -2934,7 +2932,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         }
       }
       for (let bi = from; bi <= to; bi += 1) {
-        if (SKY_BLOCKS[bi] === 2) continue;
+        if (SKY_ROW.is[bi] === 2) continue;
         const xs = x0 + bi * SN;
         const cores = coreHere ? coresIn(xs, ys) : 0;
         if (cores > 0) {
@@ -2942,13 +2940,13 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const row = (y & 3) << 2;
             const v = (y + 0.5 - cy) / r;
             const at = ((y - ys) * GW + bi) * glowing;
-            for (let x = xs, i = y * width + xs; x < xs + SN && x <= x1; x += 1, i += 1) pixels[i] = litNear(pixels[i], (x & 3) + row, rows, at, (x - xs) / SN, cores, (x + 0.5 - cx) / r, v);
+            for (let x = xs, i = y * width + xs; x < xs + SN && x <= x1; x += 1, i += 1) pixels[i] = litNear(SKY_ROW.is[bi] === 3 ? (BAYER4[(x & 3) + row] >= SKY_ROW.from[bi] ? SKY_ROW.two[bi] : SKY_ROW.one[bi]) >>> 0 : pixels[i], (x & 3) + row, rows, at, (x - xs) / SN, cores, (x + 0.5 - cx) / r, v);
           }
           continue;
         }
         let end = bi;
-        while (end + 1 <= to && SKY_BLOCKS[end + 1] === 1 && (!coreHere || coresIn(x0 + (end + 1) * SN, ys) === 0)) end += 1;
-        for (let y = ys; y <= ye; y += 1) litRun(pixels, width, y, xs, Math.min(x1, x0 + (end + 1) * SN - 1), SN, GLOW_ROWS, ((y - ys) * GW + bi) * glowing);
+        while (end + 1 <= to && (SKY_ROW.is[end + 1] & 1) === 1 && (!coreHere || coresIn(x0 + (end + 1) * SN, ys) === 0)) end += 1;
+        for (let y = ys; y <= ye; y += 1) litRun(pixels, width, y, xs, Math.min(x1, x0 + (end + 1) * SN - 1), SN, GLOW_ROWS, ((y - ys) * GW + bi) * glowing, SKY_ROW, bi);
         bi = end;
       }
       for (let bi = from; bi <= to; bi += 1) {
@@ -2970,7 +2968,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         return;
       }
       // (Clear of its disc: the plain sky, then its glow over it, one strength to the block.)
-      skyPlain(xs, xe, ys, ye, up, sd);
+      skyPlain(xs, xe, ys, ye, up, sd, false);
       const g = 1 - (d - sunR) / (sunOut - sunR);
       const k = g <= 0 ? 0 : sunGlow * g * g * 6;
       if (k + 0.95 < 1) return;
@@ -2986,7 +2984,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       }
     }
   };
-  const skyPlain = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number): void => {
+  // (`later`: it may be left to be drawn with its suns' glow on it, if nothing shows through it.)
+  const skyPlain = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number, later: boolean): void => {
     const a = up < 0 ? 0 : up > 1 ? 1 : up;
     const low = (1 - a) * (1 - a) * (1 - a);
     const toSun = sd > 0 ? sd * sd * low : 0;
@@ -3019,6 +3018,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         for (let x = xs; x <= xe; x += 1) any |= pixels[i0 + x];
       }
       if ((any & hide) === 0) blockSees = false;
+    }
+    if (later && !blockSees && c0 !== 0) {
+      const bi = (xs - x0) / SN;
+      SKY_ROW.is[bi] = 3;
+      SKY_ROW.one[bi] = c0;
+      SKY_ROW.two[bi] = c1;
+      SKY_ROW.from[bi] = up1;
+      return;
     }
     for (let y = ys; y <= ye; y += 1) {
       const row = (y & 3) << 2;
@@ -4486,10 +4493,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           const up = (sMu[s00] + sMu[s10] + sMu[s01] + sMu[s11]) * 0.25;
           // (All cloud: the sky behind it is not drawn.)
           const open = deckIn <= 0 || sDeck[s00] < DECK_SOLID || sDeck[s10] < DECK_SOLID || sDeck[s01] < DECK_SOLID || sDeck[s11] < DECK_SOLID;
+          if (glowing > 0) SKY_ROW.is[bi] = open ? 1 : 2;
           if (open) skyBlock(xs, xe, ys, ye, up, (sTv[s00] + sTv[s10] + sTv[s01] + sTv[s11]) * 0.25);
           if (glowing > 0) {
             // (Its glow and what is before it: a whole row at once, `glowRow`.)
-            SKY_BLOCKS[bi] = open ? 1 : 2;
             continue;
           }
           if (aurIn > 0) auroraBlock(xs, xe, ys, ye, s00);
@@ -4803,7 +4810,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     }
   };
   for (let bj = 0; bj < GH - 1; bj += 1) {
-    if (glowing > 0) SKY_BLOCKS.fill(0);
+    if (glowing > 0) SKY_ROW.is.fill(0);
     blockRow(bj);
     if (glowing > 0) glowRow(bj);
     glintRow(bj);

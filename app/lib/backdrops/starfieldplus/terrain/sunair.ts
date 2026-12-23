@@ -278,18 +278,25 @@ const OFFS = Float64Array.from(BAYER4, (bayer) => {
   const off = 0.5 + (bayer - 0.47) * SOFT;
   return off;
 });
+/** The sky of a row of blocks that is all its own (nothing shows through it), by block. */
+export type PlainSky = { is: Uint8Array; one: Int32Array; two: Int32Array; from: Float64Array };
 /**
- * Cells of sky already drawn, in their suns' glows: a run of blocks `size` cells wide along row `y`, from cell `x` on to `xe` at the most. `k`: the glows at each block's edge, one number a sun, from `at`
- * on, and evenly between two edges. No sun's core is near (`litNear`).
+ * Cells of sky, in their suns' glows: a run of blocks `size` cells wide along row `y`, from cell `x` on to `xe` at the most. `k`: the glows at each block's edge, one number a sun, from `at`
+ * on, and evenly between two edges. No sun's core is near (`litNear`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi` on), only what it is made of: two colours, and from
+ * which dither on a cell is of the second.
  */
-export function litRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, k: Float64Array, at: number): void {
+export function litRun(pixels: Uint32Array, width: number, y: number, x: number, xe: number, size: number, k: Float64Array, at: number, plain: PlainSky, bi: number): void {
   const row = (y & 3) << 2;
   const suns = GLOWS.length;
   const per = STEPS / size;
   const offs = OFFS;
   const known = LAID;
   let i = y * width + x;
-  for (let xs = x; xs <= xe; xs += size, at += suns) {
+  for (let xs = x; xs <= xe; xs += size, at += suns, bi += 1) {
+    const later = plain.is[bi] === 3;
+    const one = plain.one[bi];
+    const two = plain.two[bi];
+    const turns = plain.from[bi];
     const end = xs + size - 1 < xe ? xs + size - 1 : xe;
     // (The first two suns' steps as numbers of their own: a third is rare.)
     let a = k[at] * STEPS;
@@ -301,7 +308,8 @@ export function litRun(pixels: Uint32Array, width: number, y: number, x: number,
       db = (k[at + suns + 1] - k[at + 1]) * per;
     }
     for (let q = xs; q <= end; q += 1) {
-      const off = offs[(q & 3) + row];
+      const d = (q & 3) + row;
+      const off = offs[d];
       let key = (a + off) | 0;
       if (key > STEPS) key = STEPS;
       a += da;
@@ -311,8 +319,9 @@ export function litRun(pixels: Uint32Array, width: number, y: number, x: number,
         b += db;
         if (suns > 2) key |= Math.min(STEPS, ((k[at + 2] + ((k[at + 5] - k[at + 2]) * (q - xs)) / size) * STEPS + off) | 0) << 8;
       }
-      if (key !== 0) {
-        const c = pixels[i] | 0;
+      const c = later ? (BAYER4[d] >= turns ? two : one) : pixels[i] | 0;
+      if (key === 0) pixels[i] = c;
+      else {
         const place = placeOf(c, key);
         pixels[i] = known[place] === key && known[place + 1] === c ? known[place + 2] : laidOnce(c, key);
       }

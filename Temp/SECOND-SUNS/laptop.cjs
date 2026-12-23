@@ -63,7 +63,7 @@ const PLACES = [
   { name: 'one sun, deep air', sys: 264, world: 1, up: 5, sec: 0 },
 ];
 /** A place of a code, stood in: `frame(n, moving)` draws its nth picture and gives its milliseconds. */
-function stand(M, p, W, H, read) {
+function stand(M, p, W, H, read, whole = false) {
   M.FIN.READ.on = read;
   const g = M.into(200, 0.3, 11, W, H, { detail: 'high' });
   const { state, env, v, galaxy } = g;
@@ -124,6 +124,8 @@ function stand(M, p, W, H, read) {
   const own = M.G1.terrainDraw.own ?? M.G1.terrainDraw;
   M.G1.terrainDraw = (...a) => {
     if (p.clouds !== undefined && a[5].weather !== null) a[5] = { ...a[5], weather: { ...a[5].weather, cloud: a[5].weather.cloud.map((x) => Math.min(1, x * 0.6 + p.clouds)) } };
+    // (`whole`: the ground baked by count, not by the clock: two codes' pictures to be laid beside each other.)
+    if (whole) a[5] = { ...a[5], bakeMs: 1e6, now: () => 0 };
     handed = a[5];
     const was = performance.now();
     const out = own(...a);
