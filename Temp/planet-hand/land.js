@@ -40,49 +40,38 @@ function makeLand(N, seed) {
   }
 
   /* ---- water: pipes between neighbours; it carries what it takes from the ground ---- */
-  // Only where water is, or was a step ago, or beside it: `own` the places whose pipes to the right and below may run, `near` every place those touch.
-  const own = new Int32Array(n), near = new Int32Array(n), isNear = new Uint8Array(n), fresh1 = new Uint8Array(n), wetPlaces = new Int32Array(n);
-  let whole = true;
-  L.wakeAll = () => { whole = true; };
   function flowWater() {
-    let owns = 0, nears = 0, wets = 0;
+    for (let i = 0; i < n; i += 1) S[i] = G[i] + lava[i] + ice[i] + water[i];
     for (let y = 0; y < N; y += 1) {
-      const o = y * N, last = y === N - 1;
+      const o = y * N;
       for (let x = 0; x < N; x += 1) {
-        const i = o + x, w = water[i];
-        if (w) { wetPlaces[wets] = i; wets += 1; }
-        const now = (w | (x < N - 1 ? water[i + 1] : 0) | (last ? 0 : water[i + N])) !== 0 ? 1 : 0;
-        if (now | fresh1[i] | (whole ? 1 : 0)) { own[owns] = i; owns += 1; isNear[i] = 1; if (x < N - 1) isNear[i + 1] = 1; if (!last) isNear[i + N] = 1; }
-        fresh1[i] = now;
-      }
-    }
-    whole = false;
-    for (let i = 0; i < n; i += 1) if (isNear[i]) { near[nears] = i; nears += 1; isNear[i] = 0; S[i] = G[i] + lava[i] + ice[i] + water[i]; dW[i] = 0; dS[i] = 0; dE[i] = 0; }
-    for (let m = 0; m < owns; m += 1) {
-      const i = own[m], s = S[i], w = water[i], x = i % N;
-      if (x < N - 1) {
-        let f = fx[i];
-        if (w | water[i + 1] | f) {
-          f += ((s - S[i + 1]) / 4) | 0;
-          f -= (f / 24) | 0; if (f > 0) f -= 1; else if (f < 0) f += 1;
-          if (f > 0 ? w === 0 : water[i + 1] === 0) f = 0;
-          fx[i] = f;
+        const i = o + x, s = S[i], w = water[i];
+        if (x < N - 1) {
+          let f = fx[i];
+          if (w | water[i + 1] | f) {
+            f += ((s - S[i + 1]) / 4) | 0;
+            f -= (f / 24) | 0; if (f > 0) f -= 1; else if (f < 0) f += 1;
+            if (f > 0 ? w === 0 : water[i + 1] === 0) f = 0;
+            fx[i] = f;
+          }
         }
-      }
-      if (i < n - N) {
-        let f = fy[i];
-        if (w | water[i + N] | f) {
-          f += ((s - S[i + N]) / 4) | 0;
-          f -= (f / 24) | 0; if (f > 0) f -= 1; else if (f < 0) f += 1;
-          if (f > 0 ? w === 0 : water[i + N] === 0) f = 0;
-          fy[i] = f;
+        if (y < N - 1) {
+          let f = fy[i];
+          if (w | water[i + N] | f) {
+            f += ((s - S[i + N]) / 4) | 0;
+            f -= (f / 24) | 0; if (f > 0) f -= 1; else if (f < 0) f += 1;
+            if (f > 0 ? w === 0 : water[i + N] === 0) f = 0;
+            fy[i] = f;
+          }
         }
       }
     }
     // No place gives more than three quarters of what it has.
-    {
-      for (let m = 0; m < wets; m += 1) {
-        const i = wetPlaces[m], w = water[i], x = i % N, y = (i - x) / N;
+    for (let y = 0; y < N; y += 1) {
+      const o = y * N;
+      for (let x = 0; x < N; x += 1) {
+        const i = o + x, w = water[i];
+        if (w === 0) continue;
         const a = x < N - 1 && fx[i] > 0 ? fx[i] : 0, b = x > 0 && fx[i - 1] < 0 ? -fx[i - 1] : 0, c = y < N - 1 && fy[i] > 0 ? fy[i] : 0, d = y > 0 && fy[i - N] < 0 ? -fy[i - N] : 0;
         const out = a + b + c + d, can = w - (w >> 2);
         if (out <= can) continue;
@@ -92,15 +81,14 @@ function makeLand(N, seed) {
         if (d) fy[i - N] = -Math.floor((d * can) / out);
       }
     }
+    dW.fill(0); dS.fill(0); dE.fill(0);
     const carry = (a, b, f) => { dW[a] -= f; dW[b] += f; if (siltS[a]) { const m = Math.floor((siltS[a] * f) / water[a]); dS[a] -= m; dS[b] += m; } if (siltE[a]) { const m = Math.floor((siltE[a] * f) / water[a]); dE[a] -= m; dE[b] += m; } };
-    for (let m = 0; m < owns; m += 1) {
-      const i = own[m];
+    for (let i = 0; i < n; i += 1) {
       const f = fx[i]; if (f > 0) carry(i, i + 1, f); else if (f < 0) carry(i + 1, i, -f);
       const g = fy[i]; if (g > 0) carry(i, i + N, g); else if (g < 0) carry(i + N, i, -g);
     }
     const salt = L.t * 7919;
-    for (let c = 0; c < nears; c += 1) {
-      const i = near[c];
+    for (let i = 0; i < n; i += 1) {
       const w0 = water[i];
       const w = (water[i] += dW[i]);
       if ((w0 | w) === 0) { if (siltS[i] | siltE[i]) { sand[i] += siltS[i]; soil[i] += siltE[i]; G[i] += siltS[i] + siltE[i]; siltS[i] = 0; siltE[i] = 0; } continue; }
@@ -349,7 +337,7 @@ function makeLand(N, seed) {
   /* ---- a memory of the land, for BACK ---- */
   const KEPT = [rock, glass, soil, sand, ice, lava, water, damp, siltS, siltE, fx, fy, G, alt, warm, green, fire, ash, fresh, touched];
   L.save = () => ({ a: KEPT.map((k) => k.slice()), t: L.t, sky: L.sky, greens: L.greens, gas: L.gas, lavaOn: L.lavaOn, fireOn: L.fireOn, put: { ...L.put } });
-  L.load = (m) => { KEPT.forEach((k, i) => k.set(m.a[i])); L.t = m.t; L.sky = m.sky; L.greens = m.greens; L.gas = m.gas; L.lavaOn = m.lavaOn; L.fireOn = m.fireOn; L.put = { ...m.put }; L.wakeAll(); };
+  L.load = (m) => { KEPT.forEach((k, i) => k.set(m.a[i])); L.t = m.t; L.sky = m.sky; L.greens = m.greens; L.gas = m.gas; L.lavaOn = m.lavaOn; L.fireOn = m.fireOn; L.put = { ...m.put }; };
 
   /* ---- what the eye is given: heights in unit sheets, water made calm, one kind a place, shade ---- */
   const calm = new Float32Array(n), row = new Float32Array(n), lit = new Float32Array(n), calmG = new Float32Array(n), calmI = new Float32Array(n), soft = new Float32Array(n), broad = new Float32Array(n), wallMap = new Uint8Array(n), wetOn = new Uint8Array(n), rest = new Uint8Array(n);
