@@ -14,6 +14,7 @@ import { hash32 } from './noise';
 import { BIOME, BIOMES } from './biome';
 import type { HueWorld, World } from './planet';
 import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
+import { LEAVES, UNLEAFED, leafBy, leafFloor, leafOf } from './grown/leaf';
 
 /** Q2's answer, Luke's (see the header). */
 export const LAND_COLOURS: { mode: 'natural' | 'world' | 'wild' } = { mode: 'natural' };
@@ -167,7 +168,9 @@ const heldTo = (c: number, most: number, cool: number, by: number): number => {
  * A world's palette: `BIOMES x TONES` colours (biome b's tones at b*TONES .. b*TONES+4), from the dyes the sky is drawn with
  * and the world's and sun's colours. Made once per world and theme, then read per cell. `near`: its snow as from the ground (SOFT).
  */
-export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof LAND_COLOURS)['mode'] = LAND_COLOURS.mode, near = false): Uint32Array {
+export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof LAND_COLOURS)['mode'] = LAND_COLOURS.mode, near = false, leafed = true): Uint32Array {
+  // (LEAF COLOUR, grown/leaf.ts: what grows follows its sun, in the natural colours, before the world's tint.)
+  const sunHeat = leafed && mode === 'natural' && leafBy(w.sunHeat) > 0 ? w.sunHeat : undefined;
   const out = new Uint32Array(BIOMES * TONES);
   const white = dyeOf(palette, 'white');
   const cool = mix(dyeOf(palette, 'light-blue'), white, 0.5);
@@ -178,7 +181,12 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const [first, second, part, third, part3] = NATURAL[b];
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
-    if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
+    const leaf = sunHeat === undefined ? undefined : LEAVES.get(b);
+    if (mode === 'natural') {
+      base = vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND);
+      if (leaf !== undefined) base = leafOf(base, sunHeat, palette, leaf);
+      base = mix(base, inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
+    }
     else if (mode === 'world') {
       // Every biome a shade of the world's colour, by how light its natural hue is.
       const light = ((base & 255) + ((base >>> 8) & 255) + ((base >>> 16) & 255)) / 765;
@@ -210,6 +218,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const sunlit = SUN_AS_VALUE.has(b) ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
     out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
+    if (leaf !== undefined) leafFloor(out, k, white);
     const soft = SOFT.get(b)?.[near ? 'near' : 'far'];
     // (One blue for the three, as pale as the lightest can be: a blue made light turns paler, so the middle one would have the strongest.)
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
@@ -267,12 +276,16 @@ export const FROM_RING = 90;
 /** The palette's places that differ between a world seen from orbit and from near the ground (SOFT), in both its halves. */
 export const SOFT_AT: readonly number[] = [...SOFT.keys()].flatMap((b) => [b, b + BIOMES].flatMap((h) => [2, 3, 4].map((n) => h * TONES + n)));
 
-export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks, near = false): Uint32Array {
+export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks, near = false, leafed = true): Uint32Array {
   const H = hueOf(w);
   // (paletteOf reads only a world's seed.)
-  const a = paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near);
+  const a = paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near, leafed);
+  // (The hot middle's inks keep away from the ring's green as under our own sun, so they are the same under every sun; a ring its
+  // red sun has left no hue is told from the middle by its darkness.)
+  const changed = leafed && leafBy(w.sunHeat) > 0;
+  const ring = (changed && H.field === 'eye' ? paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near, false) : a)[BIOME.FOREST * TONES + 2];
   let inksH = inks;
-  const hot = (c: number): boolean => H.field !== 'eye' || huesApart(c, a[BIOME.FOREST * TONES + 2]) >= FROM_RING;
+  const hot = (c: number): boolean => H.field !== 'eye' || huesApart(c, ring) >= FROM_RING;
   const dyes = () => Object.values(palette).filter((c): c is number => typeof c === 'number' && hot(c));
   if (H.look === 'graded') {
     inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.sun, inks.world].filter(hot), dyes(), H.loud) };
@@ -288,5 +301,6 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);
+  if (changed) UNLEAFED.set(out, huedPaletteOf(w, palette, inks, near, false));
   return out;
 }

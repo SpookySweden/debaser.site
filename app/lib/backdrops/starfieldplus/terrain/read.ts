@@ -14,6 +14,7 @@ import { BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
 import { GLOWS, TONES } from './palette';
 import { sample, type World } from './planet';
+import { LEAVES, UNLEAFED, leafFromSea, leafSteps } from './grown/leaf';
 
 /** What grows. */
 const GREEN = [BIOME.GRASS, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND];
@@ -63,6 +64,22 @@ function commonest(family: readonly number[], count: ArrayLike<number>): number 
  * all its low ground, and rock and snow stay natural, so the two halves together are still four. An EYE world keeps its rings' own colours.
  */
 export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<number>, palette: Palette, white: number): Uint32Array {
+  const plain = UNLEAFED.get(pal);
+  if (plain === undefined) return inked(w, pal, hue, count, palette, white, false);
+  // LEAF COLOUR: every ink as under our own sun, then what grows from the changed palette, so nothing else moves.
+  const out = inked(w, plain, hue, count, palette, white, false);
+  const grown = inked(w, pal, hue, count, palette, white, true);
+  const dry = commonest(DRY, count);
+  for (const b of LEAVES.keys()) {
+    // (Cold scrub drawn in the sand's or the savanna's ink stays in it.)
+    if (b === BIOME.TUNDRA && w.kind !== 'eye' && dry !== BIOME.TUNDRA) continue;
+    for (const k of [b * TONES, (b + BIOMES) * TONES]) out.set(grown.subarray(k, k + TONES), k);
+  }
+  return out;
+}
+
+/** `fourInks` of one palette; `leaves`: savanna grows with the woods and grass (or is the green where there are none), and leaves keep their steps. */
+function inked(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<number>, palette: Palette, white: number, leaves: boolean): Uint32Array {
   const out = Uint32Array.from(pal);
   if (w.kind !== 'eye') {
     const green = commonest(GREEN, count);
@@ -73,7 +90,8 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     const take = (to: number, from: number): void => {
       for (let n = 0; n < TONES; n += 1) out[to * TONES + n] = pal[from * TONES + n];
     };
-    for (const [family, own] of [[GREEN, green], [DRY, dry], [COLD, cold]] as const) {
+    const grown = !leaves ? green : green >= 0 ? green : count[BIOME.SAVANNA] > 0 ? BIOME.SAVANNA : -1;
+    for (const [family, own] of [[GREEN, green], [DRY, dry], [COLD, cold], [leaves ? [BIOME.SAVANNA] : [], grown]] as const) {
       if (own < 0) continue;
       for (const b of family) {
         take(b, own);
@@ -105,6 +123,10 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     out[k + 2] = shade(base, 0.86);
     out[k + 3] = mix(out[k + 3], white, 0.12);
     out[k + 4] = mix(out[k + 4], white, 0.34);
+    if (leaves && LEAVES.has(kind)) {
+      if (w.hasSea) leafFromSea(out, k, out[BIOME.SEA * TONES + 2], white);
+      leafSteps(out, k, white);
+    }
   }
   return out;
 }
