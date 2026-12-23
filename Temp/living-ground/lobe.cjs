@@ -1,0 +1,21 @@
+// A DELTA THE OTHER WAY ROUND: first the land the river's soil fills, nearest and shallowest first; then its arms, traced from the lobe's edge back to the mouth. Every arm reaches the sea, none
+// crosses another, and they part toward the sea because they run together toward the river.
+const { hash, fbm } = require('./grid.cjs');
+const DX = [-1, 0, 1, -1, 1, -1, 0, 1], DY = [-1, -1, -1, 0, 0, 1, 1, 1];
+function spread(N, from, cost, may, stop) { const at = new Float32Array(N * N).fill(Infinity), rec = new Int32Array(N * N).fill(-1), order = [], done = new Uint8Array(N * N), heap = [[0, from]]; at[from] = 0; const up = (e) => { let k = heap.length; heap.push(e); while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= e[0]) break; heap[k] = heap[p]; k = p; } heap[k] = e; }; const down = () => { const top = heap[0], e = heap.pop(); if (heap.length) { let k = 0; for (;;) { let m = 2 * k + 1; if (m >= heap.length) break; if (m + 1 < heap.length && heap[m + 1][0] < heap[m][0]) m += 1; if (heap[m][0] >= e[0]) break; heap[k] = heap[m]; k = m; } heap[k] = e; } return top; };
+  while (heap.length) { const [v, i] = down(); if (done[i]) continue; done[i] = 1; order.push(i); if (stop(order.length, v)) break; const x = i % N, y = (i / N) | 0; for (let d = 0; d < 8; d += 1) { const a = x + DX[d], b = y + DY[d]; if (a < 2 || b < 2 || a >= N - 2 || b >= N - 2) continue; const j = b * N + a; if (done[j] || !may(j)) continue; const w = v + cost(j, i) * (DX[d] && DY[d] ? 1.4142 : 1); if (w < at[j]) { at[j] = w; rec[j] = i; up([w, j]); } } } return { at, rec, order, done }; }
+/** `h` heights (0 the sea) on N x N, the mouth at (x, y), seaward `dir`, `size` how many samples of new land, `wide` half the river's width. Gives `h` its new land and tells the arms. */
+function lobe(h, N, { x, y, dir, size, wide, seed }) {
+  const from = Math.round(y) * N + Math.round(x), cx = Math.cos(dir), cy = Math.sin(dir); const near = (j) => Math.hypot(j % N - x, ((j / N) | 0) - y);
+  // Soil goes where it is shallow and straight on, less easily aside, never back; bays between lobes by a slow noise.
+  const land = spread(N, from, (j) => { const a = j % N - x, b = ((j / N) | 0) - y, d = Math.hypot(a, b) + 1e-6, ahead = (a * cx + b * cy) / d; return (1 + Math.max(0, -h[j]) / 0.05) * (1.75 - 0.95 * ahead) * (1 + 0.9 * fbm(j % N / 17, ((j / N) | 0) / 17, seed + 5, 2)); }, (j) => h[j] <= 0 || near(j) < 5, (n) => n >= size);
+  const mine = new Uint8Array(N * N); let made = 0; for (const j of land.order) { if (h[j] <= 0) made += 1; mine[j] = 1; } if (made < 60) return null;
+  const way = spread(N, from, (j) => 1 + 1.5 * (0.5 + fbm(j % N / 6, ((j / N) | 0) / 6, seed + 9, 2)) , (j) => mine[j] === 1, () => false);
+  // Its edge to the open sea, and ends spaced along it, the farthest first.
+  const edge = land.order.filter((j) => way.done[j] && near(j) > 8 && [0, 1, 2, 3, 4, 5, 6, 7].some((d) => { const k = j + DY[d] * N + DX[d]; return h[k] <= 0 && !mine[k]; })).sort((a, b) => near(b) - near(a) || a - b); const ends = []; for (const j of edge) { if (ends.length >= 13) break; if (ends.every((k) => Math.hypot(j % N - k % N, ((j / N) | 0) - ((k / N) | 0)) > 10)) ends.push(j); }
+  const many = new Int32Array(N * N); for (const e of ends) for (let j = e, g = 0; j >= 0 && g < 4000; j = way.rec[j], g += 1) many[j] += 1;
+  const lines = [], took = new Uint8Array(N * N); for (const e of ends) { const path = []; for (let j = e, g = 0; j >= 0 && g < 4000; j = way.rec[j], g += 1) { path.push(j); if (took[j]) break; took[j] = 1; } if (path.length < 4) continue; const pts = []; for (let k = 0; k < path.length; k += 1) { let a = 0, b = 0, c = 0; const r = Math.min(4, k, path.length - 1 - k); for (let m = k - r; m <= k + r; m += 1) { a += path[m] % N; b += (path[m] / N) | 0; c += 1; } pts.push([a / c, b / c, Math.min(wide, 0.5 + 0.42 * Math.sqrt(many[path[k]] * 1.4))]); } const [a, b] = pts[0], [p, q] = pts[Math.min(3, pts.length - 1)], l = Math.hypot(a - p, b - q) || 1; lines.push({ pts: [[a + (a - p) / l * 3, b + (b - q) / l * 3, pts[0][2]], ...pts] }); }
+  for (const j of land.order) if (h[j] <= 0) h[j] = 0.0035 + 0.0045 * hash(j, seed, 3) * 0.3 + 0.004 * Math.max(0, 1 - near(j) / 60);
+  return { lines, made };
+}
+module.exports = { lobe };
