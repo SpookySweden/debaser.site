@@ -17,6 +17,7 @@ import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_RE
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
+import { holdsWords } from './way-out';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
 import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
@@ -3150,7 +3151,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const hole = cycle.holes[best];
     const suns = shownSuns(rails.f, hole.born, hole.id, cycle.n, rails.holeMass[best] * SUNS_PER_MASS);
     const growing = doing === 'QUIET' && seedStage(rails.f, hole.born, hole.id, cycle.n) === 'growing';
-    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}${eating}${nextWords}`;
+    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}${eating}${nextWords}${holdsWords(cycle, best)}`;
   }
   // C6: a well that has locked and is not yet a hole (the gas rushing in to its heavy seed), where the hole will be.
   for (let k = 0; k < cycle.holes.length; k += 1) {

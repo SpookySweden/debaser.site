@@ -295,9 +295,16 @@ for (const [word, features, k, p] of [['OMEGA, a gas world', OMEGA, 3, 2], ['OME
   // Read on night side and bright cloud alike: each dot is a light cell with a dark one at its foot, far apart in light, whatever lay there (a few, seen edge-on, crowd each other).
   const lum = (c) => ((c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11) / 255;
   const pairs = storms(ringed).list.flatMap((one) => (storms(ringed).marked.get(one.name) ?? []).filter((_, n) => n % 2 === 0)).filter((i) => i % W < W - 1 && i + W + 1 < rings.length);
-  const reads = pairs.filter((i) => lum(rings[i]) > 0.8 && lum(rings[i + W + 1]) < 0.2).length;
+  const reads = pairs.filter((i) => lum(rings[i]) > 0.8 && lum(rings[i]) - lum(rings[i + W + 1]) > 0.5).length;
   const ground = pairs.map((i) => lum(none[i])).sort((a, b) => a - b);
   ok(pairs.length >= 12 && reads >= pairs.length * 0.75, `each dot of a ring is light on dark, on ground from ${ground[0]?.toFixed(2)} to ${ground[ground.length - 1]?.toFixed(2)} bright (${reads} of ${pairs.length})`);
+  // And no black speck on a bright cloud, where the light dots are lost among the white: there the dark one is a dark shade of what lies under it.
+  // (Not where the next dot's light one or dark one fell on it too; and right at the planet's edge there is none.)
+  const lightDots = new Set(pairs);
+  const feet = pairs.map((i) => i + W + 1).filter((i, n, all) => !lightDots.has(i) && all.indexOf(i) === n && all.lastIndexOf(i) === n);
+  const bright = feet.filter((i) => lum(none[i]) > 0.7);
+  const [black, unlit] = [bright.filter((i) => lum(rings[i]) < 0.2), feet.filter((i) => rings[i] !== none[i] && lum(none[i]) < 0.3 && lum(rings[i]) > 0.1)];
+  ok(bright.length >= 3 && black.length === 0 && unlit.length === 0, `on bright cloud its dark dots are no black specks (${black.length} of ${bright.length} are), and on the dark they stay dark (${unlit.length} do not)`);
   ok(storms(off).tags.length === 0 && storms(off).rings.length === 0 && same, `the gate off: no ring and no name, the picture dot for dot the one with none (${gate.filter((v, i) => v !== none[i]).length} cells apart)`);
 }
 
