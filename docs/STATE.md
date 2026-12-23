@@ -684,7 +684,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   moment and taken off after (`wander-play.ts`, pure; `wanderStep` in fated-live). Always a red dwarf dimmer than its host; it
   pulls nothing; never inside its dealt width. Its brightening, glow and dotted orbit are laid over the picture by `drawFated`
   (the drawing itself has no way to dim a second sun). Press and hold one to stop it; its mark stays red and on it while it is
-  there, and the flight from it keeps both suns in view. Check: check-omega-second-suns (30 plants); drive-omega-second-suns.
+  there, and the flight from it keeps both suns in view. A gas giant is lit by both suns, each over its whole half (`litShare`); a
+  rocky world and the sky from the ground wait for `claude/terrain-readable`. Check: check-omega-second-suns (46 plants); drive-omega-second-suns.
   GL1 WHERE YOU ARE (CYCLICAL, 88c1fb9 live 2026-12-13): inside a galaxy the corner label says where it stands on the web
   (`IN A KNOT OF 31 · NEAREST GALAXY 395 MILLION LY · PULLED HARD TOWARD A HOLE`; the hover too), read by patch from
   surroundings.ts, the same at every DETAIL; voids crowd first and thin from about minute 33. Check: check-omega-where (28

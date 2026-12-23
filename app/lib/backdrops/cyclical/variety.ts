@@ -97,8 +97,9 @@ export type VariedPlanet = Planet & { locked?: true; warm?: true; dealt?: true }
 /**
  * A second (or third) sun. `orbit`: its rail round the system's first sun (a close one round the pair's middle is V2's to work
  * out; the deal keeps the plain relative rail). `apart`: its half long axis. Its own worlds (a wide one's) go round it.
+ * `shows`: only on a second sun that comes and goes (`wander-play.ts`): how much of its disc is there, 0 to 1; its light on a world opens from nothing with it.
  */
-export type Companion = { role: 'close' | 'wide'; mass: number; radius: number; heat: number; apart: number; orbit: Orbit; planets: VariedPlanet[] };
+export type Companion = { role: 'close' | 'wide'; mass: number; radius: number; heat: number; apart: number; orbit: Orbit; planets: VariedPlanet[]; shows?: number };
 /** A system as the deal hands it on. Untouched systems are the input's own object. */
 export type VariedSystem = StarSystem & { pairing?: Pairing; companions?: Companion[]; tight?: true; planets: VariedPlanet[] };
 /** What each place was dealt, for the words and the checks. */

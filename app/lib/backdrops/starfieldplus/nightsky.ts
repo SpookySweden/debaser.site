@@ -65,15 +65,15 @@ export function drawGlow(pixels: Uint32Array, w: number, h: number, ground: numb
   const low = mix(ground, ink, Math.floor(level) * STEP);
   const high = mix(ground, ink, (Math.floor(level) + 1) * STEP);
   const part = level - Math.floor(level);
-  const black = (x: number, y: number): number => {
-    const c = x < 0 || y < 0 || x >= w || y >= h ? 0 : pixels[y * w + x];
-    return c !== 0 && brighter(c, ground) === ground ? 1 : 0;
-  };
+  const [red, green, blue] = [ground & 0xff, ground & 0xff00, ground & 0xff0000];
+  const solid = ground >>> 24 === 255;
+  const dark = (c: number): boolean => solid && c !== 0 && (c & 0xff) <= red && (c & 0xff00) <= green && (c & 0xff0000) <= blue;
+  const black = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : dark(pixels[y * w + x]) ? 1 : 0);
   for (let y = 0; y < h; y += 1) {
     const row = y * w;
     for (let x = 0; x < w; x += 1) {
       const was = pixels[row + x];
-      if (was !== 0 && (!through || (black(x, y) === 1 && black(x - 1, y) + black(x + 1, y) + black(x, y - 1) + black(x, y + 1) >= 2))) continue;
+      if (was !== 0 && (!through || (dark(was) && black(x - 1, y) + black(x + 1, y) + black(x, y - 1) + black(x, y + 1) >= 2))) continue;
       const light = BAYER[(x & 3) + ((y & 3) << 2)] < part ? high : low;
       pixels[row + x] = was === 0 ? light : brighter(was, light);
     }
