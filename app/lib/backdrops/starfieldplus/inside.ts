@@ -382,46 +382,80 @@ function farSkyLeft(pixels: Uint32Array, w: number, h: number, cols: number, by:
 
 /* ================================================================== looking through it */
 
-let cap = 0;
-// By place on the grid, for the sky (0) and for the ground (1): how much is hidden, the cloud's tone, the lightning in it; how dim what is behind is.
-let hides = [new Float32Array(0), new Float32Array(0)];
-let tones = [new Float32Array(0), new Float32Array(0)];
+/**
+ * A NET: what the storm is over the picture, at places `STEP` cells apart, for the sky (0) and for the ground (1). It is worked out once and shown for a few pictures
+ * (`KEPT`): the cloud goes on softly from one net to the next, and the work of the next is shared out among them.
+ */
+type Net = {
+  room: number;
+  /** How much is hidden, the cloud's tone, how dim what is behind is; its billows (for the lightning in it). */
+  hides: Float32Array[]; tones: Float32Array[]; dims: Float32Array[]; bills: Float32Array[];
+  // What the first look along each line of sight found, for the second: how deep the cloud is, where the wall of the eye is, how far the ground; and what is to be done there (`TODO`).
+  deeps: Float64Array[]; froms: Float64Array[]; fars: Float64Array; todo: Uint8Array[];
+  /** How fine the cloud is there, and its greater billows (NaN: not asked). */
+  fines: Float32Array[]; lows: Float32Array[];
+  /** The squares of the wide grid that are soft, by their corner. */
+  softs: Uint8Array[];
+  /** The view it was looked at from. */
+  eye: Float64Array; at: Float64Array; across: Float64Array; down: Float64Array;
+};
+const makeNet = (n: number): Net => {
+  const two = (): Float32Array[] => [new Float32Array(n), new Float32Array(n)];
+  const wide = (): Float64Array[] => [new Float64Array(n), new Float64Array(n)];
+  const small = (): Uint8Array[] => [new Uint8Array(n), new Uint8Array(n)];
+  const three = (): Float64Array => new Float64Array(3);
+  return { room: n, hides: two(), tones: two(), dims: two(), bills: two(), deeps: wide(), froms: wide(), fars: new Float64Array(n), todo: small(), fines: two(), lows: two(), softs: small(), eye: three(), at: three(), across: three(), down: three() };
+};
+/** The four there are: the one shown before, the one shown next, the one in the making, and what is laid between the first two for this picture. */
+let nets: Net[] = [makeNet(0), makeNet(0), makeNet(0), makeNet(0)];
+// The net at hand (`take`): being made, or shown.
+let { hides, tones, dims, bills, deeps, froms, fars, todo, fines, lows, softs, eye, at, across, down } = nets[0];
+function take(net: Net): void {
+  ({ hides, tones, dims, bills, deeps, froms, fars, todo, fines, lows, softs, eye, at, across, down } = net);
+}
+/** The view of the picture being drawn: what is shown is looked at from here. */
+const VIEW = { eye: new Float64Array(3), at: new Float64Array(3), across: new Float64Array(3), down: new Float64Array(3) };
+const takeView = (): void => {
+  ({ eye, at, across, down } = VIEW);
+};
+/** This picture's own: the lightning in the cloud, the ground lit by a near flash (over a half, lit), the skyline. */
 let glows = [new Float32Array(0), new Float32Array(0)];
-let dims = [new Float32Array(0), new Float32Array(0)];
-/** The ground lit by a near flash: over a half, lit. */
 let struck = new Float32Array(0);
 let skyline = new Float64Array(0);
-// What the first look along each line of sight found, for the second: how deep the cloud is, where the wall of the eye is, how far the ground; and what is to be done there (`TODO`).
-let deeps = [new Float64Array(0), new Float64Array(0)];
-let froms = [new Float64Array(0), new Float64Array(0)];
-let fars = new Float64Array(0);
-let fines = [new Float32Array(0), new Float32Array(0)];
-/** The greater billows of the cloud there, and how fine they are (NaN: not asked). */
-let lows = [new Float32Array(0), new Float32Array(0)];
-/** The squares of the wide grid that are soft, by their corner. */
-let softs = [new Uint8Array(0), new Uint8Array(0)];
-let todo = [new Uint8Array(0), new Uint8Array(0)];
 /** A place on the grid: not needed; to be looked at; no storm's cloud near its line; beside one that has (its tone is read with it); cloud, found; cloud, done. */
 const TODO = { none: 0, wanted: 1, clear: 2, beside: 3, cloud: 4, done: 5 } as const;
 function room(n: number, cols: number): void {
   if (skyline.length < cols) skyline = new Float64Array(cols);
-  if (cap >= n) return;
-  cap = n;
-  const two = (): Float32Array<ArrayBuffer>[] => [new Float32Array(n), new Float32Array(n)];
-  [hides, tones, glows, dims, struck] = [two(), two(), two(), two(), new Float32Array(n)];
-  [lows, softs, fines, deeps, froms, fars, todo] = [two(), [new Uint8Array(n), new Uint8Array(n)], two(), [new Float64Array(n), new Float64Array(n)], [new Float64Array(n), new Float64Array(n)], new Float64Array(n), [new Uint8Array(n), new Uint8Array(n)]];
+  if (nets[0].room >= n) return;
+  nets = nets.map(() => makeNet(n));
+  KEPT.of = null;
+  [glows, struck] = [[new Float32Array(n), new Float32Array(n)], new Float32Array(n)];
 }
 
+/** Whose nets are kept, how many of its pictures have gone by between the two shown, over how many, and the one in the making; how much work the last was; and the view it was all last looked at from. */
+const KEPT = {
+  of: null as Storms['inside'] | null, w: 0, h: 0, real: NaN,
+  part: 0, parts: 1, /** Only one of the two is there yet. */ single: true, making: null as Generator<undefined, boolean> | null, work: 0, spent: 0, quota: Infinity,
+  mid: new Float64Array(3), offs: new Float64Array(9),
+};
+/**
+ * How many pictures a net is made and shown over, by how fast the cloud goes by (cells a picture, where it is nearest): drifting, four; quicker, two. Racing by,
+ * every picture has its own: between two that far apart it would come and go, not move.
+ */
+export const SHARED = { most: 4, slow: 1.8, fast: 4.5 };
+/** The lightning's shadows on the ground: whose flash, and which rows are looked at again next. */
+const LIT_GROUND = { of: null as Storms['inside'] | null, slot: NaN, turn: 0 };
+
 /** For the check: the grid spoiled, so a cell read off a place no look has filled since shows (as black). */
-export const spoil = (): void => [...hides, ...tones, ...glows, ...dims, struck].forEach((field) => field.fill(NaN));
+export const spoil = (): void => {
+  KEPT.of = LIT_GROUND.of = null;
+  for (const net of nets) for (const field of [...net.hides, ...net.tones, ...net.dims, ...net.bills]) field.fill(NaN);
+  for (const field of [...glows, struck]) field.fill(NaN);
+};
 
 const INK = new Uint32Array(TONES + LIT);
 const DIM = new Uint8Array((STEEPS + 1) * 3 * 256);
 let dimAs = '';
-const eye = new Float64Array(3);
-const at = new Float64Array(3);
-const across = new Float64Array(3);
-const down = new Float64Array(3);
 
 /** What it is like where you are: how much of a storm is round you (0 to 1), the lightning's light, how far it is (0 near, 1 far); for what is heard. */
 export type Felt = { round: number; storm: number; lit: number; far: number };
@@ -443,6 +477,7 @@ export function drawInside(storms: Storms, grid: Climate, pixels: Uint32Array, w
   const gas = view.kind === 'gas';
   const tall = gas ? TALL_GAS : TALL;
   // THE VIEW: where the eye is and where each cell looks, in the planet's frame.
+  takeView();
   const b = view.camera;
   const low = b !== null || view.rays !== null;
   if (b !== null) {
@@ -523,7 +558,7 @@ function isSoft(k: 0 | 1, g: number, cols: number): boolean {
   if (what[g] !== TODO.done || what[b] !== TODO.done || what[c] !== TODO.done || what[d] !== TODO.done) return false;
   const F = fines[k];
   if (F[g] > SOFT.fine || F[b] > SOFT.fine || F[c] > SOFT.fine || F[d] > SOFT.fine) return false;
-  if (apart(tones[k], g, b, c, d) > SOFT.tone || apart(hides[k], g, b, c, d) > SOFT.share || apart(dims[k], g, b, c, d) > SOFT.share || apart(glows[k], g, b, c, d) > SOFT.share) return false;
+  if (apart(tones[k], g, b, c, d) > SOFT.tone || apart(hides[k], g, b, c, d) > SOFT.share || apart(dims[k], g, b, c, d) > SOFT.share) return false;
   if (k === 0) return true;
   // (A hill between them, or a valley: looked at itself. And all of it land, to its last cell.)
   const mean = (fars[g] + fars[b] + fars[c] + fars[d]) / 4;
@@ -568,7 +603,7 @@ function halfWay(k: 0 | 1, g: number, a: number, b: number): void {
   hides[k][g] = (hides[k][a] + hides[k][b]) / 2;
   dims[k][g] = (dims[k][a] + dims[k][b]) / 2;
   tones[k][g] = (tones[k][a] + tones[k][b]) / 2;
-  glows[k][g] = (glows[k][a] + glows[k][b]) / 2;
+  bills[k][g] = (bills[k][a] + bills[k][b]) / 2;
   // (A giant's way to the ground is known only where it was looked along.)
   if (k === 1 && Number.isNaN(fars[g])) fars[g] = (fars[a] + fars[b]) / 2;
   todo[k][g] = TODO.done;
@@ -576,15 +611,10 @@ function halfWay(k: 0 | 1, g: number, a: number, b: number): void {
 
 /** What a lit cloud's ink is as a flash lights the ground (this picture's). */
 const FLASH = { is: 0 };
+/** ...and how bright it is just now. */
+const STRIKE = { light: 0 };
 /** Whether a square of the grid, its corner `g`, has anything to show: less than this and the picture is left as it is. */
 const LEAST = 0.02;
-/** The middle place of a soft square drawn in quarters all the same (the skyline runs through it) is worked out when first asked for. */
-function middle(k: 0 | 1, g: number, i: number, j: number, cols: number): number {
-  const corner = g - (j & 1) * cols - (i & 1);
-  const m = corner + cols + 1;
-  if (softs[k][corner] === 1 && todo[k][m] === TODO.wanted) halfWay(k, m, corner + 1, corner + 2 * cols + 1);
-  return g;
-}
 /** The dither's share of each reading, in whole numbers (`ONE` to a step): of how much is hidden or dimmed, of the tone, of a flash's light. */
 const ONE = 1 << 16;
 const BAYER_STEP = Int32Array.from(BAYER, (b) => Math.round((b * 0.9 + 0.5) * ONE));
@@ -636,7 +666,7 @@ function square(pixels: Uint32Array, w: number, k: 0 | 1, g: number, gb: number,
   const split = !Number.isNaN(lineA);
   const G = glows[k];
   // (Nor is there more to do than in any other where the flash adds nothing.)
-  const strikes = struckNow && (struck[g] > 0.06 || struck[gb] > 0.06 || struck[gc] > 0.06 || struck[gd] > 0.06);
+  const strikes = struckNow && Math.max(struck[g], struck[gb], struck[gc], struck[gd]) * STRIKE.light > 0.06;
   if (split || strikes) {
     const lit = glowOn ? (TONES + LIT) * ONE : 0;
     const flash = FLASH.is;
@@ -645,8 +675,8 @@ function square(pixels: Uint32Array, w: number, k: 0 | 1, g: number, gb: number,
       const la = G[g] + (G[gc] - G[g]) * ty;
       const lb = G[gb] + (G[gd] - G[gb]) * ty - la;
       const sa = strikes ? struck[g] + (struck[gc] - struck[g]) * ty : 0;
-      const sBy = strikes ? (struck[gb] + (struck[gd] - struck[gb]) * ty - sa) * per * 8 * ONE : 0;
-      const sRow = sa * 8 * ONE + sBy / 2;
+      const sBy = strikes ? (struck[gb] + (struck[gd] - struck[gb]) * ty - sa) * per * 8 * ONE * STRIKE.light : 0;
+      const sRow = sa * 8 * ONE * STRIKE.light + sBy / 2;
       const by = (y & 3) << 2;
       for (let x = x0, o = y * w + x0; x < x1; x += 1, o += 1) {
         const tx = (x - x0 + 0.5) * per;
@@ -741,6 +771,122 @@ function square(pixels: Uint32Array, w: number, k: 0 | 1, g: number, gb: number,
   WORK.cells += (x1 - x0) * (y1 - y0);
 }
 const GLOW_LEAST = Math.round(0.03 * (TONES + LIT) * ONE);
+
+/** How many pictures the next net is shared among: see `SHARED`. One: there is none to go on from, or it goes by too fast. None: this very moment has been drawn. */
+function partsOf(inside: Storms['inside'], w: number, h: number, real: number, tall: number, high: number, cell: number): number {
+  const same = KEPT.of === inside && KEPT.w === w && KEPT.h === h && Math.abs(real - KEPT.real) < 0.1;
+  let most = 0;
+  for (let n = 0; n < 3; n += 1) {
+    const mid = at[n] + (across[n] * w) / 2 + (down[n] * h) / 2;
+    most += (mid - KEPT.mid[n]) ** 2;
+    KEPT.mid[n] = mid;
+  }
+  most = Math.sqrt(most) / cell;
+  for (let d = 0; d < DECKS.length; d += 1) {
+    let moved = 0;
+    for (let n = 0; n < 3; n += 1) {
+      const off = eye[n] - inside.carried[n] - inside.blown[n] * DECKS[d].speed * (tall / TALL);
+      moved += (off - KEPT.offs[d * 3 + n]) ** 2;
+      KEPT.offs[d * 3 + n] = off;
+    }
+    // (At the height of a deck you are in it, and it is not drawn.)
+    const over = Math.abs(high / tall - DECKS[d].at);
+    if (over > 0.04) most = Math.max(most, Math.sqrt(moved) / (Math.max(over * tall * 2.5, 0.004) * cell));
+  }
+  const was = KEPT.real;
+  [KEPT.w, KEPT.h, KEPT.real] = [w, h, real];
+  const parts = !same ? 1 : most === 0 && real === was ? 0 : most <= SHARED.slow ? SHARED.most : most <= SHARED.fast ? Math.min(2, SHARED.most) : 1;
+  if (parts === 1) KEPT.making = null;
+  return parts;
+}
+
+/** What lies `part` of the way from one net to the next, into `out`. A place only one of them has is as that one has it. */
+function between(from: Net, to: Net, part: number, out: Net, size: number): void {
+  for (let k = 0; k < 2; k += 1) {
+    const [a, b, o] = [from.todo[k], to.todo[k], out.todo[k]];
+    const [ha, hb, ho] = [from.hides[k], to.hides[k], out.hides[k]];
+    const [ma, mb, mo] = [from.dims[k], to.dims[k], out.dims[k]];
+    const [ta, tb, tone] = [from.tones[k], to.tones[k], out.tones[k]];
+    const [ba, bb, bo] = [from.bills[k], to.bills[k], out.bills[k]];
+    const [sa, sb, so] = [from.softs[k], to.softs[k], out.softs[k]];
+    for (let g = 0; g < size; g += 1) {
+      const [is, was] = [b[g], a[g]];
+      so[g] = sa[g] & sb[g];
+      if (is === TODO.none && was === TODO.none) {
+        o[g] = TODO.none;
+        continue;
+      }
+      // (Where one of them has no cloud, it comes or goes; its tone is the other's.)
+      const t = is === TODO.none ? 0 : was === TODO.none ? 1 : part;
+      const tinted = is !== TODO.done ? 0 : was !== TODO.done ? 1 : t;
+      ho[g] = t === 1 ? hb[g] : t === 0 ? ha[g] : ha[g] + (hb[g] - ha[g]) * t;
+      mo[g] = t === 1 ? mb[g] : t === 0 ? ma[g] : ma[g] + (mb[g] - ma[g]) * t;
+      tone[g] = tinted === 1 ? tb[g] : tinted === 0 ? ta[g] : ta[g] + (tb[g] - ta[g]) * tinted;
+      bo[g] = tinted === 1 ? bb[g] : tinted === 0 ? ba[g] : ba[g] + (bb[g] - ba[g]) * tinted;
+      o[g] = is === TODO.done || was === TODO.done ? TODO.done : TODO.clear;
+    }
+  }
+  for (let g = 0; g < size; g += 1) out.fars[g] = to.todo[1][g] !== TODO.none ? to.fars[g] : from.fars[g];
+}
+
+/** The net at hand carried on to this picture's skyline, where that has moved past what was looked at: as the nearest place above it (the sky) or below (the land). */
+function upToSkyline(cols: number, rows: number): void {
+  for (let i = 0; i < cols; i += 1) {
+    const line = Math.min(skyline[i], skyline[Math.max(0, i - 1)], skyline[Math.min(cols - 1, i + 1)]);
+    const foot = Math.max(skyline[i], skyline[Math.max(0, i - 1)], skyline[Math.min(cols - 1, i + 1)]);
+    let good = -1;
+    for (let j = 0, g = i; j < rows && j * STEP < foot + STEP; j += 1, g += cols) good = asBeside(0, g, good);
+    good = -1;
+    for (let j = rows - 1, g = j * cols + i; j >= 0 && j * STEP > line - STEP; j -= 1, g -= cols) good = asBeside(1, g, good);
+  }
+}
+function asBeside(k: 0 | 1, g: number, good: number): number {
+  if (todo[k][g] !== TODO.none) return g;
+  hides[k][g] = good < 0 ? 0 : hides[k][good];
+  dims[k][g] = good < 0 ? 0 : dims[k][good];
+  tones[k][g] = good < 0 ? 3 : tones[k][good];
+  bills[k][g] = good < 0 ? 0 : bills[k][good];
+  if (k === 1) fars[g] = good < 0 ? 1 : fars[good];
+  todo[k][g] = good < 0 ? TODO.clear : todo[k][good];
+  return good;
+}
+
+/**
+ * LIGHTNING FROM INSIDE, over the net at hand: the nearer a look passes it the brighter, its billows showing. The cloud is as it was: only what lights it is new.
+ * How near is asked on the wide grid and read between.
+ */
+function lightning(cols: number, rows: number, L: Look, s: readonly [number, number, number], from: number, goesIn: (bb: number) => number, goesOut: (k: number, bb: number, far: number, start: number) => number): void {
+  const [sx, sy, sz] = s;
+  for (let k = 0 as 0 | 1; k < 2; k += 1) {
+    const what = todo[k];
+    const G = glows[k];
+    const B = bills[k];
+    const shape = (i: number, j: number, g: number): number => {
+      const [x, y] = [i * STEP, j * STEP];
+      let nx = at[0] + across[0] * x + down[0] * y;
+      let ny = at[1] + across[1] * x + down[1] * y;
+      let nz = at[2] + across[2] * x + down[2] * y;
+      const l = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+      nx *= l;
+      ny *= l;
+      nz *= l;
+      const bb = (nx * L.ux + ny * L.uy + nz * L.uz) * L.D;
+      const start = goesIn(bb);
+      if (start < 0) return 0;
+      const toward = Math.max(0, Math.min(goesOut(k, bb, k === 1 ? fars[g] : Infinity, start), sx * nx + sy * ny + sz * nz));
+      const miss = ((sx - nx * toward) ** 2 + (sy - ny * toward) ** 2 + (sz - nz * toward) ** 2) / (L.tall * L.tall);
+      return from * (0.8 / (1 + miss * 3.2) + 0.12);
+    };
+    for (let j = 0; j < rows; j += 2) for (let i = 0, g = j * cols; i < cols; i += 2, g += 2) if (what[g] === TODO.done) G[g] = shape(i, j, g);
+    for (let j = 0; j < rows; j += 1) for (let i = 1 - (j & 1), g = j * cols + i, by = 1 + ((j + 1) & 1); i < cols; i += by, g += by) {
+      if (what[g] !== TODO.done) continue;
+      const off = (i & 1) + (j & 1) * cols;
+      G[g] = i + 1 < cols && j + 1 < rows && what[g - off] === TODO.done && what[g + off] === TODO.done ? (G[g - off] + G[g + off]) / 2 : shape(i, j, g);
+    }
+    for (let g = 0; g < cols * rows; g += 1) if (what[g] === TODO.done) G[g] = Math.max(0, G[g] * (0.75 + 1.5 * B[g])) * L.under;
+    else if (what[g] !== TODO.none) G[g] = 0;
+  }
+}
 
 type Look = { tall: number; D: number; ux: number; uy: number; uz: number; high: number; under: number; light: number; sun: number };
 
@@ -837,13 +983,13 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   const wide = Math.hypot(across[0], across[1], across[2]) * STEP;
   const top2 = (1 + tall) * (1 + tall);
   const glowOn = light > 0.01;
+  const blown = [...inside.blown];
   const way = inside.way.map((v) => (Number.isNaN(v) ? 0 : v));
   const spark = inside.flash;
   const sh = 1 + tall * 0.5;
   const [sx, sy, sz] = [spark.x * sh - eye[0], spark.y * sh - eye[1], spark.z * sh - eye[2]];
   const near = glowOn ? Math.hypot(sx, sy, sz) : Infinity;
   const strikes = glowOn && !view.still && near < tall * 5;
-  if (strikes) struck.fill(0, 0, cols * rows);
   const size = cols * rows;
   const cTop = D * D - top2;
   /** Where a line of sight goes into the storm's height from over it; -1: it never does. */
@@ -860,6 +1006,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
    */
   const first = (k: 0 | 1, g: number, nx: number, ny: number, nz: number, far: number): void => {
     WORK.looks += 1;
+    KEPT.spent += 1;
     if (k === 1) fars[g] = far;
     const rise = nx * ux + ny * uy + nz * uz;
     const flat = Math.max(1e-6, Math.sqrt(Math.max(0, 1 - rise * rise)));
@@ -932,11 +1079,11 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     dims[k][g] = dim * under;
   };
   const big = 1 / (tall * 0.42);
-  const glowFrom = glowOn ? light * Math.exp(-near * thickness * 0.1) : 0;
   const drift = 0.0011 * gust;
   /** THE SECOND, where there is cloud: its tone, the torn cloud of the decks, the lightning in it. */
   const second = (k: 0 | 1, g: number, nx: number, ny: number, nz: number, between: boolean): void => {
     WORK.whole += 1;
+    KEPT.spent += 2;
     const far = k === 1 ? fars[g] : Infinity;
     const rise = nx * ux + ny * uy + nz * uz;
     const bb = rise * D;
@@ -945,7 +1092,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     todo[k][g] = TODO.done;
     fines[k][g] = 0;
     if (start < 0) {
-      glows[k][g] = 0;
+      bills[k][g] = 0;
       tones[k][g] = 3;
       return;
     }
@@ -954,9 +1101,9 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     let left = Math.exp(-deep * thickness);
     // THE CLOUD'S TONE: its own billows where the look is lost in it (the eye's wall, else a little way in); darker overhead, paler low down where the light comes in under it.
     const lost = Math.min(last, from + 0.6 / (thickness * Math.max(0.3, worst)));
-    const qx = (ox + nx * lost - inside.blown[0] * drift) * big;
-    const qy = (oy + ny * lost - inside.blown[1] * drift) * big;
-    const qz = (oz + nz * lost - inside.blown[2] * drift) * big;
+    const qx = (ox + nx * lost - blown[0] * drift) * big;
+    const qy = (oy + ny * lost - blown[1] * drift) * big;
+    const qz = (oz + nz * lost - blown[2] * drift) * big;
     // (The two greater ones are broad: between two places that have them, read off those, unless you look a long way in.)
     let low = beside || !between ? NaN : lows[k][g];
     if (Number.isNaN(low) || lost * wide * big > 0.12) low = noise(qx, qy, qz) - 0.5 + 0.6 * (noise(qx * 2.6 + 7, qy * 2.6, qz * 2.6) - 0.5);
@@ -989,9 +1136,9 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       }
       if (here <= 0.02) continue;
       const go = (deck.speed * gust) / size;
-      let ax = (px - cx) / size - inside.blown[0] * go;
-      let ay = (py - cy) / size - inside.blown[1] * go;
-      let az = (pz - cz) / size - inside.blown[2] * go;
+      let ax = (px - cx) / size - blown[0] * go;
+      let ay = (py - cy) / size - blown[1] * go;
+      let az = (pz - cz) / size - blown[2] * go;
       // (Torn out along the wind.)
       const by = (ax * way[0] + ay * way[1] + az * way[2]) * TORN;
       ax -= way[0] * by;
@@ -1016,21 +1163,12 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     hides[k][g] = Math.min(HIDES, 1 - left) * under;
     tones[k][g] = tone;
     fines[k][g] = fine;
-    let glow = 0;
-    if (glowOn) {
-      // LIGHTNING FROM INSIDE: the nearer the look passes it the brighter, the cloud between taking its share, its billows showing.
-      const toward = Math.max(0, Math.min(last, sx * nx + sy * ny + sz * nz));
-      const miss = ((sx - nx * toward) ** 2 + (sy - ny * toward) ** 2 + (sz - nz * toward) ** 2) / (tall * tall);
-      glow = glowFrom * (0.8 / (1 + miss * 3.2) + 0.12) * (0.75 + 1.5 * billow);
-    }
-    glows[k][g] = Math.max(0, glow) * under;
+    bills[k][g] = billow;
   };
 
   // THE GRID, twice as wide first; then the places between, read off those about them where the cloud there is soft and they agree, else looked at themselves.
   let seenAny = false;
   let clearAny = false;
-  todo[0].fill(TODO.none, 0, size);
-  todo[1].fill(TODO.none, 0, size);
   const looked = (i: number, j: number, k: 0 | 1, g: number, far: number, both: boolean): void => {
     const x = i * STEP;
     const y = j * STEP;
@@ -1050,7 +1188,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     if (both && todo[k][g] === TODO.cloud) second(k, g, nx, ny, nz, false);
   };
   // What each place is of: the sky, the land, or both, near the skyline; and how far the land is there.
-  const place = (every: number, from: number): void => { for (let i = 0; i < cols; i += 1) {
+  const place = (every: number, from: number, spare: number): void => { for (let i = 0; i < cols; i += 1) {
     const x = i * STEP;
     // (A cell between two columns is read off both: each has what either side of it needs, however steep the skyline.)
     const line = Math.min(skyline[i], skyline[Math.max(0, i - 1)], skyline[Math.min(cols - 1, i + 1)]);
@@ -1059,8 +1197,8 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     for (let j = rows - 1 - ((rows - 1 - from) % every); j >= 0; j -= every) {
       const y = j * STEP;
       const g = j * cols + i;
-      if (y < foot + STEP) todo[0][g] = TODO.wanted;
-      if (y <= line - STEP) continue;
+      if (y < foot + STEP * spare) todo[0][g] = TODO.wanted;
+      if (y <= line - STEP * spare) continue;
       todo[1][g] = TODO.wanted;
       // (Up to a step over the skyline too, as far as the land there: its cells are read off it.)
       const far = groundFar(x, y);
@@ -1070,7 +1208,12 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   } };
   // None of any storm in sight the picture before: one row in four is looked along, another four each picture, till there is some again.
   if (inside.none > 0) {
-    place(4, inside.none % 4);
+    KEPT.of = null;
+    take(nets[2]);
+    takeView();
+    todo[0].fill(TODO.none, 0, size);
+    todo[1].fill(TODO.none, 0, size);
+    place(4, inside.none % 4, 1);
     for (let j = inside.none % 4; j < rows; j += 4) for (let i = 0; i < cols; i += 1) {
       const g = j * cols + i;
       if (todo[0][g] === TODO.wanted) looked(i, j, 0, g, Infinity, false);
@@ -1081,11 +1224,19 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       return;
     }
   }
-  place(1, 0);
-  for (let j = 0; j < rows; j += 2) for (let i = 0; i < cols; i += 2) {
-    const g = j * cols + i;
-    if (todo[0][g] === TODO.wanted) looked(i, j, 0, g, Infinity, true);
-    if (todo[1][g] === TODO.wanted) looked(i, j, 1, g, fars[g], true);
+  /** Makes a net of this picture's view into the one at hand, stopping whenever it has done its share (`KEPT.quota`) for a picture; answers whether there is anything of a storm in it. `spare`: how far past the skyline each side goes on, for a skyline that has moved on by the time it is shown. */
+  const make = function* (spare: number): Generator<undefined, boolean> {
+    seenAny = clearAny = false;
+    todo[0].fill(TODO.none, 0, size);
+    todo[1].fill(TODO.none, 0, size);
+    place(1, 0, spare);
+  for (let j = 0; j < rows; j += 2) {
+    for (let i = 0; i < cols; i += 2) {
+      const g = j * cols + i;
+      if (todo[0][g] === TODO.wanted) looked(i, j, 0, g, Infinity, true);
+      if (todo[1][g] === TODO.wanted) looked(i, j, 1, g, fars[g], true);
+    }
+    if (KEPT.spent >= KEPT.quota) yield;
   }
   for (let k = 0 as 0 | 1; k < 2; k += 1) {
     const soft = softs[k];
@@ -1096,22 +1247,19 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       halfWay(k, g + cols, g, g + 2 * cols);
       halfWay(k, g + cols + 2, g + 2, g + 2 * cols + 2);
       halfWay(k, g + 2 * cols + 1, g + 2 * cols, g + 2 * cols + 2);
-      // (By lightning the ground is drawn place by place: its shadows are hard.)
-      if (strikes && k === 1) halfWay(k, g + cols + 1, g + cols, g + cols + 2);
+      halfWay(k, g + cols + 1, g + cols, g + cols + 2);
     }
-    for (let j = 0; j < rows; j += 1) for (let i = 1 - (j & 1), g = j * cols + i, by = 1 + ((j + 1) & 1); i < cols; i += by, g += by) {
+    for (let j = 0; j < rows; j += 1) { for (let i = 1 - (j & 1), g = j * cols + i, by = 1 + ((j + 1) & 1); i < cols; i += by, g += by) {
       if (todo[k][g] !== TODO.wanted) continue;
-      if ((i & 1) === 1 && (j & 1) === 1 && soft[g - cols - 1] === 1) continue;
       // (Beside, above or aslant: the two of the wide grid it stands between.)
       const off = (i & 1) + (j & 1) * cols;
       if (i + 1 < cols && j + 1 < rows && eased(k, g, g - off, g + off, thickness)) continue;
       lows[k][g] = NaN;
       looked(i, j, k, g, k === 1 ? fars[g] : Infinity, false);
-    }
+    } if (KEPT.spent >= KEPT.quota) yield; }
   }
   // Nothing of any storm in sight: done.
-  inside.none = seenAny ? 0 : 1;
-  if (!seenAny) return;
+  if (!seenAny) return false;
   for (let k = 0 as 0 | 1; k < 2 && clearAny; k += 1) {
     const what = todo[k];
     for (let j = 0, g = 0; j < rows; j += 1) for (let i = 0; i < cols; i += 1, g += 1) {
@@ -1119,7 +1267,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       for (let dj = j > 0 ? -1 : 0; dj <= (j < rows - 1 ? 1 : 0); dj += 1) for (let di = i > 0 ? -1 : 0; di <= (i < cols - 1 ? 1 : 0); di += 1) if (what[g + dj * cols + di] === TODO.clear) what[g + dj * cols + di] = TODO.beside;
     }
   }
-  for (let j = 0, g = 0; j < rows; j += 1) for (let i = 0; i < cols; i += 1, g += 1) {
+  for (let j = 0, g = 0; j < rows; j += 1) { for (let i = 0; i < cols; i += 1, g += 1) {
     const sky = todo[0][g] === TODO.beside || todo[0][g] === TODO.cloud;
     const land = todo[1][g] === TODO.beside || todo[1][g] === TODO.cloud;
     if (!sky && !land) continue;
@@ -1134,7 +1282,70 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
     nz *= l;
     if (sky) second(0, g, nx, ny, nz, true);
     if (land) second(1, g, nx, ny, nz, true);
+  } if (KEPT.spent >= KEPT.quota) yield; }
+    return true;
+  };
+  // WHAT IS SHOWN: a net of its own for this picture, or the way from one kept to the next (`SHARED`).
+  const parts = partsOf(inside, w, h, view.real, tall, high, wide / STEP);
+  const run = (quota: number): boolean | null => {
+    KEPT.quota = quota;
+    take(nets[2]);
+    const got = KEPT.making?.next();
+    KEPT.quota = Infinity;
+    return got === undefined || got.done !== true ? null : got.value;
+  };
+  const begin = (spare: number): void => {
+    for (const key of ['eye', 'at', 'across', 'down'] as const) nets[2][key].set(VIEW[key]);
+    take(nets[2]);
+    KEPT.spent = 0;
+    KEPT.making = make(spare);
+  };
+  let shown = 1;
+  // (The very same moment drawn once more: as it was.)
+  if (parts === 0) shown = -1;
+  else if (parts === 1) {
+    begin(1);
+    const some = run(Infinity) === true;
+    KEPT.making = null;
+    inside.none = some ? 0 : 1;
+    if (!some) {
+      KEPT.of = null;
+      return;
+    }
+    nets = [nets[1], nets[2], nets[0], nets[3]];
+    [KEPT.of, KEPT.part, KEPT.parts, KEPT.work, KEPT.single] = [inside, 0, 1, KEPT.spent, true];
+  } else {
+    if (KEPT.making === null) {
+      begin(3);
+      KEPT.part = 0;
+      KEPT.parts = parts;
+    }
+    KEPT.part += 1;
+    const last = KEPT.part >= KEPT.parts;
+    const done = run(last ? Infinity : (KEPT.work * KEPT.part) / KEPT.parts);
+    shown = KEPT.part / KEPT.parts;
+    if (done !== null) KEPT.work = KEPT.spent;
+    if (last) {
+      KEPT.making = null;
+      if (done !== true) {
+        // (None of it left in sight.)
+        inside.none = 1;
+        KEPT.of = null;
+        return;
+      }
+    }
   }
+  if (KEPT.single) take(nets[1]);
+  else if (shown < 0) take(nets[3]);
+  else {
+    between(nets[0], nets[1], shown, nets[3], size);
+    take(nets[3]);
+  }
+  takeView();
+  upToSkyline(cols, rows);
+  // (The one made is the next to go to, from the next picture on.)
+  if (parts > 1 && KEPT.making === null) [nets, KEPT.single] = [[nets[1], nets[2], nets[0], nets[3]], false];
+  if (glowOn) lightning(cols, rows, L, [sx, sy, sz], light * Math.exp(-near * thickness * 0.1), goesIn, goesOut);
 
   // THE GROUND BY LIGHTNING, on the wide grid first: between places alike lit, or alike in shadow, it is as they are; where they differ a shadow's edge runs, and it is looked for.
   if (strikes) {
@@ -1146,10 +1357,16 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       const l = fars[g] / Math.sqrt(nx * nx + ny * ny + nz * nz);
       WORK.struck += 1;
       // (Under thick cloud a shadow could not be told: none is looked for.)
-      return lightOnGround(hides[1][g] > HIDES * 0.9 ? { height: null } : view, eye[0] + nx * l, eye[1] + ny * l, eye[2] + nz * l, spark, tall) * light;
+      return lightOnGround(hides[1][g] > HIDES * 0.9 ? { height: null } : view, eye[0] + nx * l, eye[1] + ny * l, eye[2] + nz * l, spark, tall);
     };
-    for (let j = 0; j < rows; j += 2) for (let i = 0, g = j * cols; i < cols; i += 2, g += 2) if (todo[1][g] >= TODO.beside) struck[g] = strike(i, j, g);
-    for (let j = 0; j < rows; j += 1) for (let i = 1 - (j & 1), g = j * cols + i, by = 1 + ((j + 1) & 1); i < cols; i += by, g += by) {
+    // (All of it as it strikes; from then on it is the same light on the same hills, and one row in four is looked at again as you go on over them.)
+    const first = LIT_GROUND.of !== inside || LIT_GROUND.slot !== spark.slot;
+    if (first) struck.fill(0, 0, size);
+    [LIT_GROUND.of, LIT_GROUND.slot, LIT_GROUND.turn] = [inside, spark.slot, (LIT_GROUND.turn + 1) & 3];
+    const due = (j: number): boolean => first || ((j >> 1) & 3) === LIT_GROUND.turn;
+    STRIKE.light = light;
+    for (let j = 0; j < rows; j += 2) if (due(j)) for (let i = 0, g = j * cols; i < cols; i += 2, g += 2) struck[g] = todo[1][g] >= TODO.beside ? strike(i, j, g) : 0;
+    for (let j = 0; j < rows; j += 1) if (due(j)) for (let i = 1 - (j & 1), g = j * cols + i, by = 1 + ((j + 1) & 1); i < cols; i += by, g += by) {
       if (todo[1][g] < TODO.beside) continue;
       const [a, b] = [i & 1, (j & 1) * cols];
       if (i + a < cols && (b === 0 || j + 1 < rows)) {
@@ -1172,8 +1389,6 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
   sky.at = view.real;
   if (farKept === storms) {
     farKept = null;
-    // (The middles of the soft squares, which are not worked out, are read here too.)
-    for (let j = 0; j + 2 < rows; j += 2) for (let i = 0; i + 2 < cols; i += 2) if (softs[0][j * cols + i] === 1) halfWay(0, (j + 1) * cols + i + 1, (j + 1) * cols + i, (j + 1) * cols + i + 2);
     const shut = (L.sun > FAR_SKY.day || open < FAR_SKY.open) && (farSkyLeft(pixels, w, h, cols, FAR_SEEN.by) <= FAR_SEEN.cells || (open < FAR_SPECKS.open && farSkyLeft(pixels, w, h, cols, FAR_SPECKS.by) <= FAR_SPECKS.share * w * h * (sky.was ? 2 : 1)));
     // (Once left out it is let be a little longer: specks that come and go would be worse than either.)
     sky.was = shut;
@@ -1192,7 +1407,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       // (A soft square of the wide grid all at once, from its corner; all of it sky, or all of it land.)
       const corner = g - (j & 1) * cols - (i & 1);
       const wide = softs[0][corner] === 1 ? 0 : softs[1][corner] === 1 && !strikes ? 1 : -1;
-      if (wide >= 0 && x0 - (i & 1) * STEP + 2 * STEP <= w && y0 - (j & 1) * STEP + 2 * STEP <= h) {
+      if (wide >= 0 && !(glowOn && apart(glows[wide], corner, corner + 2, corner + 2 * cols, corner + 2 * cols + 2) > SOFT.share) && x0 - (i & 1) * STEP + 2 * STEP <= w && y0 - (j & 1) * STEP + 2 * STEP <= h) {
         const c = corner % cols;
         const low = Math.min(skyline[c], skyline[c + 1], skyline[c + 2]);
         const high = Math.max(skyline[c], skyline[c + 1], skyline[c + 2]);
@@ -1210,8 +1425,8 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       const x1 = Math.min(w, x0 + STEP);
       const split = land && sky;
       // (On the skyline a cell is the sky's or the land's: both are read there.)
-      if (sky) square(pixels, w, 0, middle(0, g, i, j, cols), g + 1, g + cols, STEP, x0, x1, y0, y1, split ? lineA : NaN, lineB, glowOn, false);
-      if (land) square(pixels, w, 1, middle(1, g, i, j, cols), g + 1, g + cols, STEP, x0, x1, y0, y1, split ? lineA : NaN, lineB, glowOn, strikes);
+      if (sky) square(pixels, w, 0, g, g + 1, g + cols, STEP, x0, x1, y0, y1, split ? lineA : NaN, lineB, glowOn, false);
+      if (land) square(pixels, w, 1, g, g + 1, g + cols, STEP, x0, x1, y0, y1, split ? lineA : NaN, lineB, glowOn, strikes);
     }
   }
   if (light > 0.45 && spark.bolt) bolt(storms, pixels, w, h, thickness, near, L, flash);

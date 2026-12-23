@@ -14,6 +14,8 @@ const flag = (n, or = null) => { const i = argv.indexOf(`--${n}`); return i < 0 
 const which = argv[0];
 const still = flag('still');
 Object.assign(ENV, { w: Number(flag('w', 480)), h: Number(flag('h', 270)) });
+// (As the page draws it: a picture a step, sixty a second. A still's run draws every other one, as the films do, unless `--sixty`.)
+const PER = still && !argv.includes('--sixty') ? 30 : 60;
 const real = () => Number(process.hrtime.bigint()) / 1e6;
 if (still) { let t = 1000; performance.now = () => (t += 0.001); let seed = 7; Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296); }
 const B = require('../storm-inside/bench.cjs');
@@ -49,16 +51,16 @@ for (const [steps, key] of F.before) { press(key); for (let n = 0; n < steps; n 
 let sunNow = 0;
 if (argv.includes('--sun')) { const was = I.drawInside; I.drawInside = (...a) => { const v = a[5]; const e = v.camera ? [v.camera.px, v.camera.py, v.camera.pz] : v.rays ? Array.from(v.rays.eye) : [0, 0, 1]; const l = Math.hypot(...e); const f = v.frame; sunNow = [0, 1, 2].reduce((n, i) => n + (f[i * 3] * v.lx + f[i * 3 + 1] * v.ly + f[i * 3 + 2] * v.lz) * e[i] / l, 0); return was(...a); }; }
 const todo = [...F.at];
-const again = flag('again')?.split(',').map((v) => Math.round(Number(v) * 30)) ?? [];
+const again = flag('again')?.split(',').map((v) => Math.round(Number(v) * (still && !argv.includes('--sixty') ? 30 : 60))) ?? [];
 let asked = null;
 if (again.length > 0) { const was = I.drawInside; I.drawInside = (...a) => { asked = [a, a[2].slice()]; return was(...a); }; }
 const mid = (l, q = 0.5) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * q))];
 const rows = [];
 let row = [];
-const want = MOMENTS[which].map((s) => Math.round(s * 30));
-for (let n = 0; n < F.seconds * 30; n += 1) {
-  while (todo.length > 0 && n / 30 >= todo[0][0]) press(todo.shift()[1]);
-  k.run(2);
+const want = MOMENTS[which].map((s) => Math.round(s * PER));
+for (let n = 0; n < F.seconds * PER; n += 1) {
+  while (todo.length > 0 && n / PER >= todo[0][0]) press(todo.shift()[1]);
+  k.run(60 / PER);
   for (const key of Object.keys(spent)) spent[key] = 0;
   const t = real();
   k.draw();
@@ -68,15 +70,15 @@ for (let n = 0; n < F.seconds * 30; n += 1) {
     const inner = [];
     if (I.WORK) for (const key of Object.keys(I.WORK)) I.WORK[key] = 0;
     for (let r = 0; r < Number(flag('times', 150)); r += 1) { args[2].set(under); const from = real(); I.drawInside(...args); inner.push(real() - from); }
-    console.log(`${which} at ${n / 30} s: ${mid(inner).toFixed(2)} ms (the quickest ${Math.min(...inner).toFixed(2)})`, I.WORK ? Object.entries(I.WORK).map(([a, v]) => `${a} ${Math.round(v / inner.length)}`).join(', ') : '');
+    console.log(`${which} at ${n / PER} s: ${mid(inner).toFixed(2)} ms (the quickest ${Math.min(...inner).toFixed(2)})`, I.WORK ? Object.entries(I.WORK).map(([a, v]) => `${a} ${Math.round(v / inner.length)}`).join(', ') : '');
     if (n === again.at(-1)) process.exit();
   }
-  if (argv.includes('--sun') && n % 15 === 0) console.log(n / 30, 'sun', sunNow.toFixed(3), 'shut', k.s.galaxy.storms.inside.far?.shut);
+  if (argv.includes('--sun') && n % (PER / 2) === 0) console.log(n / PER, 'sun', sunNow.toFixed(3), 'shut', k.s.galaxy.storms.inside.far?.shut);
   if (still) {
-    if (want.includes(n)) fs.writeFileSync(path.join(still, `${which}-${(n / 30).toFixed(1).padStart(4, '0')}.cells`), Buffer.from(k.pixels.buffer.slice(0)));
-    if (n % 15 === 0) fs.appendFileSync(path.join(still, `${which}.strip`), Buffer.from(k.pixels.buffer.slice(0)));
-  } else if (row.length === 30) {
-    const one = { second: (n / 30) | 0, round: I.FELT.round, ms: mid(row.map((r) => r.ms)) };
+    if (want.includes(n)) fs.writeFileSync(path.join(still, `${which}-${(n / PER).toFixed(1).padStart(4, '0')}.cells`), Buffer.from(k.pixels.buffer.slice(0)));
+    if (n % (PER / 2) === 0) fs.appendFileSync(path.join(still, `${which}.strip`), Buffer.from(k.pixels.buffer.slice(0)));
+  } else if (row.length === PER) {
+    const one = { second: (n / PER) | 0, round: I.FELT.round, ms: mid(row.map((r) => r.ms)) };
     for (const key of Object.keys(spent)) one[key] = mid(row.map((r) => r[key]));
     one.worst = mid(row.map((r) => (r.drawInside ?? 0) + (r.groundSeen ?? 0)), 0.95);
     rows.push({ ...one, all: row });
