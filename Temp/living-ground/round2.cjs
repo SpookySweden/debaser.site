@@ -10,13 +10,15 @@ const { smooth, clamp, blur, flow, tidy, rivers } = G;
 
 /** The world's coarse net, a face's side; a piece's samples, its margin; how much of the margin is blended. */
 const { flood, solve, settleMean, beds } = require('./steady.cjs');
-const WN = 96, CORE = 128, PAD = 20, N = CORE + 2 * PAD, BAND = 10;
+/** What is tried (the settings a run asks for): margin, solves, lift left to the finer pieces, how many old rounds a solve is worth, how wide the land is let down. */
+const V = { pad: 32, solves: 2, left: 0.35, worth: 9, wide: 6, ...(process.env.V ? JSON.parse(process.env.V) : {}) };
+const WN = 96, CORE = 128, PAD = V.pad, N = CORE + 2 * PAD, BAND = 10;
 /** Pieces along a face's side at each fineness (0 is the whole world's net). */
 const ACROSS = [1, 4, 16];
 const NAMES = ['WORLD', 'REGION', 'COUNTRY'];
-const ROUNDS = [8, 4, 4];
+const ROUNDS = [8, V.solves, V.solves];
 /** How much of the long rain one solve is worth (rounds of the old one), and how much of the lift the finer pieces have. */
-const WORTH = [6, 9, 9], LEFT = 0.6;
+const WORTH = [6, V.worth, V.worth], LEFT = V.left;
 /** The samples the causes' numbers were found at (radians). */
 const FINE = 2.35e-4;
 const SPACING = [2 / WN, ...ACROSS.slice(1).map((t) => 2 / t / CORE)];
@@ -187,7 +189,7 @@ function makeRound(T, w) {
     beds(g, N, p, l, { world, pieceOf, inPiece, point, CORE, PAD });
     let fl = null;
     for (let k = 0; k < ROUNDS[l]; k += 1) { fl = flood(g, N, { outlet, inflow, rain: wet, id, salt: 3 }); solve(g, N, fl, { lift, dx, worth: WORTH[l], ...RAIN }); }
-    settleMean(g, parentLand, N, fl);
+    settleMean(g, parentLand, N, fl, V.wide);
     lap('rain');
     // Life.
     // (The way the water ran in the last solve is the way it runs: not looked for again.)

@@ -68,9 +68,12 @@ function solve(h, N, f, { lift, dx, worth, cut, least, lean, creep }) {
   for (let y = 1; y < N - 1; y += 1) for (let i = y * N + 1; i < y * N + N - 1; i += 1) { if (was[i] <= 0) continue; const mean = (2 * (was[i - 1] + was[i + 1] + was[i - N] + was[i + N]) + was[i - N - 1] + was[i - N + 1] + was[i + N - 1] + was[i + N + 1]) / 12; const river = area[i] * dx * dx > least * 6; h[i] += (river ? creep * 0.35 : creep * 1.7) * (mean - was[i]); if (h[i] < 1e-4) h[i] = 1e-4; }
 }
 /** The parent's land is the middle of this one: what was lifted on the whole is let down again, and then no water is left to run up. */
-function settleMean(h, parent, N, f) {
+function settleMean(h, parent, N, f, R) {
+  // (The least roughness of the way it was worked out goes first: one sample's step to the next, but not the water's own bed.)
+  const soft = blur(h, N, 1, 1);
+  for (let i = 0; i < N * N; i += 1) if (h[i] > 0 && soft[i] > h[i] - 0.02 && soft[i] < h[i] + 0.006) h[i] = Math.max(1e-4, soft[i]);
   const off = new Float32Array(N * N); for (let i = 0; i < N * N; i += 1) off[i] = h[i] <= 0 ? 0 : h[i] - parent[i];
-  const wide = blur(off, N, 9, 2);
+  const wide = blur(off, N, R, 2);
   for (let i = 0; i < N * N; i += 1) if (h[i] > 0 && f.rec[i] >= 0) h[i] = Math.max(1e-4, h[i] - 0.85 * wide[i]);
   for (const i of f.order) { const j = f.rec[i]; if (j >= 0 && h[i] <= h[j]) h[i] = h[j] + 1e-6; }
 }

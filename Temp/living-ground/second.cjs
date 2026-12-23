@@ -4,7 +4,7 @@ if (!isMainThread) { const a = new Float64Array(1 << 18); for (let k = 0; ; k = 
 const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }; const OUT = path.resolve(opt('out', 'Temp/living-ground/out/second')); fs.mkdirSync(OUT, { recursive: true });
 const busy = Array.from({ length: Number(opt('busy', 0)) }, () => new Worker(__filename));
 const G = require('./grid.cjs'); const { terrain, follow } = require('./round-world.cjs'); const T = terrain(), w = T.worldOf();
-const CH = { FIRST: require('./round.cjs').makeRound, SECOND: require('./round2.cjs').makeRound }; const lines = []; const say = (t) => { console.log(t); lines.push(t); fs.writeFileSync(path.join(OUT, busy.length ? 'time.txt' : 'second.txt'), lines.join('\n')); };
+const CH = { FIRST: require('./round.cjs').makeRound, SECOND: require('./round2.cjs').makeRound }; const lines = []; const say = (t) => { console.log(t); lines.push(t); fs.writeFileSync(path.join(OUT, `${opt('name', 'second')}${busy.length ? '-time' : ''}.txt`), lines.join('\n')); };
 const spotQ = (R) => { const c = require('./round-world.cjs').spotOf(R); return [R.world.at[c * 3], R.world.at[c * 3 + 1], R.world.at[c * 3 + 2]]; };
 if (args.includes('--time')) {
   const spot = spotQ(CH.FIRST(T, w)); const el = Math.sqrt(spot[0] ** 2 + spot[2] ** 2); const e = [spot[2] / el, 0, -spot[0] / el], m = [spot[1] * e[2], spot[2] * e[0] - spot[0] * e[2], -spot[1] * e[0]];
@@ -17,7 +17,8 @@ if (args.includes('--time')) {
   process.exit(0);
 }
 const plan = {}; let spot = null;
-for (const name of ['FIRST', 'SECOND']) {
+const TWO = args.includes('--alone') ? ['SECOND'] : ['FIRST', 'SECOND'];
+for (const name of TWO) {
   const t0 = Date.now(); const R = CH[name](T, w); spot ??= spotQ(R); const p = R.pieceOf(2, spot); const { N, PAD, CORE } = R;
   const print = (o) => { const h = crypto.createHash('sha1'); for (const k of ['h', 'cover']) h.update(Buffer.from(o[k].buffer, o[k].byteOffset, o[k].byteLength)); return h.digest('hex').slice(0, 10); };
   const B = CH[name](T, w); B.pieceOf(2, R.point(p.f, p.a0 + p.side * 1.5, p.b0 + p.side / 2)); B.pieceOf(2, R.point(p.f, p.a0 - p.side * 0.5, p.b0 + p.side * 1.5));
@@ -37,8 +38,8 @@ for (const name of ['FIRST', 'SECOND']) {
   plan[name] = R;
 }
 (async () => {
-  const sharp = require('sharp'); const M = 700; const shots = [[2, 0.15], [1, 0.5]]; const px = Buffer.alloc(M * 2 * M * 2 * 3);
+  const sharp = require('sharp'); const M = 700; const shots = [[2, 0.15], [1, 0.5]]; const px = Buffer.alloc(M * TWO.length * M * 2 * 3);
   const el = Math.hypot(spot[2], spot[0]); const E = [spot[2] / el, 0, -spot[0] / el], U = [spot[1] * E[2], spot[2] * E[0] - spot[0] * E[2], -spot[1] * E[0]];
-  for (const [row, [l, wideOf]] of shots.entries()) for (const [col, name] of ['FIRST', 'SECOND'].entries()) { const R = plan[name]; const s = R.SPACING[l] * 0.6; const h = (q) => R.mixed(R.sayAt(l, q), 'h'); for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) { const u = ((x + 0.5) / M - 0.5) * wideOf, v = (0.5 - (y + 0.5) / M) * wideOf; const q = spot.map((c, i) => c + u * E[i] + v * U[i]); const n = Math.hypot(...q); for (let i = 0; i < 3; i += 1) q[i] /= n; const a = h(q); const o = ((row * M + y) * M * 2 + col * M + x) * 3; let c; if (a <= 0) c = [45, 90, 150]; else { const b = h(q.map((z, i) => z - s * E[i] + s * U[i])); const k = Math.max(0.35, Math.min(1.5, 1 + ((a - b) / s) * (l === 2 ? 0.022 : 0.03))); const hi = Math.min(1, a * 1.3); c = [190 + 40 * hi, 180 + 45 * hi, 130 + 100 * hi].map((z) => z * k); let line = 0; for (const [p, gx, gy, w0] of R.sayAt(l, q)) line += w0 * G.read(p.line, R.N, gx, gy); if (line > 0) c = [80, 150, 200]; } for (let i = 0; i < 3; i += 1) px[o + i] = Math.min(255, c[i]); } }
-  await sharp(px, { raw: { width: M * 2, height: M * 2, channels: 3 } }).png().toFile(path.join(OUT, 'second.png'));
+  for (const [row, [l, wideOf]] of shots.entries()) for (const [col, name] of TWO.entries()) { const R = plan[name]; const s = R.SPACING[l] * 0.6; const h = (q) => R.mixed(R.sayAt(l, q), 'h'); for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) { const u = ((x + 0.5) / M - 0.5) * wideOf, v = (0.5 - (y + 0.5) / M) * wideOf; const q = spot.map((c, i) => c + u * E[i] + v * U[i]); const n = Math.hypot(...q); for (let i = 0; i < 3; i += 1) q[i] /= n; const a = h(q); const o = ((row * M + y) * M * TWO.length + col * M + x) * 3; let c; if (a <= 0) c = [45, 90, 150]; else { const b = h(q.map((z, i) => z - s * E[i] + s * U[i])); const k = Math.max(0.35, Math.min(1.5, 1 + ((a - b) / s) * (l === 2 ? 0.022 : 0.03))); const hi = Math.min(1, a * 1.3); c = [190 + 40 * hi, 180 + 45 * hi, 130 + 100 * hi].map((z) => z * k); let line = 0; for (const [p, gx, gy, w0] of R.sayAt(l, q)) line += w0 * G.read(p.line, R.N, gx, gy); if (line > 0) c = [80, 150, 200]; } for (let i = 0; i < 3; i += 1) px[o + i] = Math.min(255, c[i]); } }
+  await sharp(px, { raw: { width: M * TWO.length, height: M * 2, channels: 3 } }).png().toFile(path.join(OUT, `${opt('name', 'second')}.png`));
 })();
