@@ -19,7 +19,7 @@ const PLANTS = [
   ['no eye', 'eye', 'inside', 'eye: s.light * smooth(e0, e1, now.top)', 'eye: 0'],
   ['rain in the eye', 'eye', 'inside', 'smooth(0.12, 0.9, round)', 'smooth(0.12, 0.9, 1)'],
   ['a flash every slot whatever TIME', 'flash:1', 'inside', 'Math.abs(view.real - inside.struck) < exports.GAP', 'false'],
-  ['a flash too bright', 'flash:0', 'inside', 'const glow = ((la + lb * tx) * lit) | 0;', 'const glow = lit; INK_RB.fill(0xff00ff * 16); INK_G.fill(255 * 16);'],
+  ['a flash too bright', 'flash:0', 'inside', 'const glow = ((la + lb * tx) * lit) | 0;', 'const glow = lit;', /INK\[TONES \+ n\] = .*;/, 'INK[TONES + n] = 0xffffffff;'],
   ['thunder without its flash', 'flash:0', 'draw-bodies', 'heard.slot = state.storms.inside.count;', 'heard.slot = Math.floor(state.clock);'],
   ['flashes with motion reduced', 'glow', 'inside', 'if (view.still) {', 'if (false) {'],
   ['its height nothing to it', 'orbit', 'inside', 'const under = low ? 1 - smooth(0.72, 1.12, high / tall) : 0;', 'const under = 1;'],
