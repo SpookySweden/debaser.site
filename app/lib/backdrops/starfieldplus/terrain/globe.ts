@@ -4009,7 +4009,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     },
   };
   if (paper !== null) {
-    if (!warming) paperAhead(paper, wt, frame, warming ? 0 : (now.bakeMs ?? 1), now.now ?? now0);
+    paperAhead(paper, wt, frame, warming ? 0 : (now.bakeMs ?? 1), now.now ?? now0);
     paperHeights(paper);
   }
   for (let bj = 0; bj < GH - 1; bj += 1) {
