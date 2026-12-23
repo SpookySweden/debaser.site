@@ -134,7 +134,7 @@ if (process.argv.includes('--plants')) {
     'the dropped hole is drawn in SHOW': { sim: sub(SIM, 'if (main && !dropsHidden) {', 'if (main) {') },
     'a press drops a hole in SHOW': { sim: sub(SIM, 'if (values.showing === true) return;', '') },
     'a theme with words under 7 to 1': { themes: sub(THEMES, "'ink-bar': DYES.white,", "'ink-bar': DYES.black,") },
-    'the page stays in sight': { css: sub(CSS, 'visibility: hidden !important;\n}\n\n.omega-show', 'opacity: 1;\n}\n\n.omega-show') },
+    'the page stays in sight': { css: sub(CSS, 'visibility: hidden !important;', 'visibility: visible;') },
   };
   let missed = 0;
   for (const [name, plant] of Object.entries(plants)) {

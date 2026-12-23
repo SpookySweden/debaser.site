@@ -250,7 +250,7 @@ html[data-omega-show] .cyclical-readout-label .seen-in {
 }
 
 /* (Nothing small or dim is left: the time scale at full ink, the pointer's own label as large as the card.) */
-html[data-omega-show] .time-scale {
+html[data-omega-show] [data-time-scale] {
   opacity: 1;
 }
 
