@@ -5,14 +5,13 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { openHistory } from '../lib/history/history-window';
 import { PLATE, PLATE_LINK } from '../lib/ui/controls';
 import { explain, NOTE } from '../lib/ui/explain';
-import { recognizeLink } from '../lib/watch/links';
 import { playInMainRoom } from '../lib/watch/main-room-play';
 import { NO_ROOM_YET } from '../lib/watch/my-queue';
 import { formatMediaTime } from '../lib/watch/rules';
-import type { WatchLink } from '../lib/watch/types';
 import { siteOfAddress } from '../lib/history/visits/visit-address';
-import { itemOfThing, laterAddress, nameOf, youtubeOf, type LaterThing } from '../lib/watch-later/later';
-import { nameTheNameless, openLater, saveLater, takeLater } from '../lib/watch-later/store';
+import { DONE_KEPT_DAYS, itemOfThing, laterAddress, nameOf, roomLinkOf, toWatch, watched, youtubeOf, type LaterThing } from '../lib/watch-later/later';
+import { playAll, queueAll } from '../lib/watch-later/play-all-actions';
+import { markDone, markNotDone, nameTheNameless, openLater, saveLater, takeLater } from '../lib/watch-later/store';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import { loadPeertubeHosts, needsPeertubeHosts } from '../lib/web/everywhere-client';
 import { layoutView, useMediaView } from '../lib/web/media-view';
@@ -22,7 +21,7 @@ import { GRID_SLOTS, ROW_LAYOUT, thumbBox, TITLE_CLASS } from './media-card/card
 import MediaThumb from './media-card/MediaThumb';
 import { useQueueHalf } from './QueueHalf';
 import SplitKey, { type Half } from './SplitKey';
-import { OnWatchLater, TakeOutKey, useWatchLater, whyNotSaved } from './WatchLaterKey';
+import { OnLaterDone, OnWatchLater, TakeOutKey, useWatchLater, whyNotSaved } from './WatchLaterKey';
 
 /** Cards drawn at first, and added by each [ MORE ]. */
 const STEP = 48;
@@ -49,7 +48,12 @@ export default function WatchLaterShelf({
   const [shown, setShown] = useState(STEP);
   const [taken, setTaken] = useState<LaterThing | null>(null);
   const [fault, setFault] = useState<string | null>(null);
-  const drawn = useMemo(() => later.things.slice(0, shown).map((thing) => ({ thing, item: itemOfThing(thing) })), [later.things, shown]);
+  // Still to watch above, watched (DONE, kept 30 days) below.
+  const waiting = useMemo(() => toWatch(later.things), [later.things]);
+  const finished = useMemo(() => watched(later.things), [later.things]);
+  const drawn = useMemo(() => waiting.slice(0, shown).map((thing) => ({ thing, item: itemOfThing(thing) })), [waiting, shown]);
+  const [said, setSaid] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
 
   useEffect(() => {
     if (me !== null) void nameTheNameless(me, drawn.map(({ thing }) => thing));
@@ -89,13 +93,39 @@ export default function WatchLaterShelf({
   const putBack = async () => {
     if (taken === null) return;
     const as = await saveLater(me, taken);
-    if (as === 'saved') setTaken(null);
-    else setFault(whyNotSaved(as, taken.address));
+    if (as === 'saved') {
+      // The save writes a line still to watch; a line that was DONE goes back to DONE, with its own date.
+      if (taken.doneAt !== null && !(await markDone(me, taken.address, taken.doneAt))) setFault('IT IS BACK, BUT COULD NOT BE MARKED DONE AGAIN. PRESS ✓.');
+      setTaken(null);
+    } else setFault(whyNotSaved(as, taken.address));
+  };
+  const thingOf = (item: WebItem) => {
+    const address = laterAddress(item.url);
+    return later.things.find((each) => each.address === address);
   };
   const takeItem = (item: WebItem) => {
-    const address = laterAddress(item.url);
-    const thing = later.things.find((each) => each.address === address);
+    const thing = thingOf(item);
     if (thing !== undefined) void take(thing);
+  };
+  const done = async (thing: LaterThing) => {
+    setFault(null);
+    if (!(await markDone(me, thing.address))) setFault('COULD NOT MARK IT DONE. TRY AGAIN.');
+  };
+  const notDone = async (thing: LaterThing) => {
+    setFault(null);
+    if (!(await markNotDone(me, thing.address))) setFault('COULD NOT PUT IT BACK. TRY AGAIN.');
+  };
+  const doneItem = (item: WebItem) => {
+    const thing = thingOf(item);
+    if (thing !== undefined) void done(thing);
+  };
+  // PLAY ALL and QUEUE ALL: your own queue only, never a room other people hear (play-all-actions.ts).
+  const everything = async (which: 'play' | 'queue') => {
+    if (working) return;
+    setWorking(true);
+    setSaid(null);
+    setSaid(await (which === 'play' ? playAll(waiting) : queueAll(waiting, me)));
+    setWorking(false);
   };
 
   return (
@@ -105,6 +135,16 @@ export default function WatchLaterShelf({
         <button type="button" onClick={openHistory} className={PLATE} data-watch-later-bring {...explain('Opens HISTORY, where BRING IN YOUR HISTORY takes the Watch Later file Google gives you.', 'Everything on your YouTube Watch Later then shows here. Nothing on YouTube changes.')}>
           [ BRING IN YOUTUBE&apos;S ]
         </button>
+        {waiting.length > 0 ? (
+          <>
+            <button type="button" onClick={() => void everything('play')} disabled={working} className={PLATE} data-watch-later-play-all {...explain('Plays your list in your own room: the first now, the rest next in your queue.', 'Only you hear it. It does nothing while your room is open to others.')}>
+              [ ▶ PLAY ALL ]
+            </button>
+            <button type="button" onClick={() => void everything('queue')} disabled={working} className={PLATE} data-watch-later-queue-all {...explain('Adds everything on your list to the end of your own queue.', 'Only your own queue, never a room others are in. It does nothing while your room is open to others.')}>
+              [ + QUEUE ALL ]
+            </button>
+          </>
+        ) : null}
         {taken !== null ? (
           <span role="status" className="flex min-w-0 flex-1 items-center gap-1 text-label text-ink" data-watch-later-taken>
             <span className="min-w-0 truncate">TAKEN OUT: {nameOf(taken)}</span>
@@ -116,6 +156,11 @@ export default function WatchLaterShelf({
         {fault !== null ? (
           <span role="alert" className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">
             {fault}
+          </span>
+        ) : null}
+        {said !== null ? (
+          <span role="status" className="min-w-0 text-label text-ink" data-watch-later-said>
+            {said}
           </span>
         ) : null}
       </div>
@@ -132,41 +177,43 @@ export default function WatchLaterShelf({
         </p>
       ) : (
         <OnWatchLater.Provider value={takeItem}>
-          <ul aria-label="Saved for later" className={listClass}>
-            {drawn.map(({ thing, item }, index) => (
-              <Fragment key={thing.address}>{item !== null ? renderCard(item, index, extra) : <PlainCard thing={thing} page={page} onTake={() => void take(thing)} />}</Fragment>
-            ))}
-          </ul>
+          <OnLaterDone.Provider value={doneItem}>
+            {waiting.length === 0 ? (
+              <p role="status" className="text-label text-ink" data-watch-later-all-done>
+                NOTHING LEFT TO WATCH. WHAT YOU FINISHED IS UNDER DONE.
+              </p>
+            ) : (
+              <ul aria-label="Saved for later" className={listClass}>
+                {drawn.map(({ thing, item }, index) => (
+                  <Fragment key={thing.address}>{item !== null ? renderCard(item, index, extra) : <PlainCard thing={thing} page={page} onTake={() => void take(thing)} onDone={() => void done(thing)} />}</Fragment>
+                ))}
+              </ul>
+            )}
+          </OnLaterDone.Provider>
         </OnWatchLater.Provider>
       )}
-      {later.things.length > shown ? (
+      {waiting.length > shown ? (
         <div>
           <button type="button" onClick={() => setShown(shown + STEP)} className={PLATE} data-watch-later-more {...explain('Shows the next of what you saved.', 'The newest saved come first.')}>
             [ MORE ]
           </button>
         </div>
       ) : null}
+      {finished.length > 0 ? <DonePart things={finished} onNotDone={(thing) => void notDone(thing)} onTake={(thing) => void take(thing)} /> : null}
     </section>
   );
-}
-
-/** What your room can play of an address: a video or a channel, its saved name on it. */
-function roomLink(thing: LaterThing): WatchLink | null {
-  if (thing.gone) return null;
-  const verdict = recognizeLink(thing.address);
-  return verdict.ok && verdict.link.kind !== 'picture' ? { ...verdict.link, title: nameOf(thing) } : null;
 }
 
 const MARKS = { video: 'video', music: 'audio', podcast: 'audio', book: 'book', article: 'text', other: 'other' } as const;
 
 /** A saved thing MEDIA has no card for (an article, a podcast, a Twitch channel, a video gone from YouTube): its name, and PLAY or OPEN. */
-function PlainCard({ thing, page, onTake }: { thing: LaterThing; page: boolean; onTake: () => void }) {
+function PlainCard({ thing, page, onTake, onDone }: { thing: LaterThing; page: boolean; onTake: () => void; onDone: () => void }) {
   const chosen = useMediaView();
   const view = page ? layoutView(chosen) : 'grid';
   const full = view !== 'compact';
   const slot = GRID_SLOTS[view === 'grid' ? 'grid' : 'other'];
   const title = nameOf(thing);
-  const link = roomLink(thing);
+  const link = roomLinkOf(thing);
   const [fault, setFault] = useState<string | null>(null);
   const queue = useQueueHalf({ bar: null, room: link === null ? undefined : { link }, playId: `later:${thing.address}`, title });
   const play: Half | null =
@@ -187,7 +234,7 @@ function PlainCard({ thing, page, onTake }: { thing: LaterThing; page: boolean; 
       <div className={ROW_LAYOUT[view]}>
         <span className={`relative block ${thumbBox(view, 'video')} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
           <MediaThumb src={thing.gone ? null : (thing.picture ?? (video === null ? null : `https://i.ytimg.com/vi/${video}/hqdefault.jpg`))} kind={MARKS[thing.kind]} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} fit="auto" />
-          <TakeOutKey title={title} onPress={onTake} className="absolute left-1 top-1" />
+          <TakeOutKey title={title} onPress={onTake} onDone={onDone} className="absolute left-1 top-1" />
         </span>
         <div className={view === 'grid' ? 'contents' : full ? 'min-w-0 flex-1' : 'flex min-w-0 flex-1 items-center gap-2'}>
           <p dir="auto" className={`${TITLE_CLASS[view]} font-strong text-ink wrap-anywhere ${full ? '' : 'min-w-0 flex-1'} ${slot.title}`}>
@@ -221,4 +268,43 @@ function PlainCard({ thing, page, onTake }: { thing: LaterThing; page: boolean; 
       </div>
     </li>
   );
+}
+
+/** DONE: what was watched (by itself at nine tenths or the end, or by the key), kept ${DONE_KEPT_DAYS} days, the one finished last first. */
+function DonePart({ things, onNotDone, onTake }: { things: readonly LaterThing[]; onNotDone: (thing: LaterThing) => void; onTake: (thing: LaterThing) => void }) {
+  const [shown, setShown] = useState(STEP);
+  return (
+    <section aria-label="Done" className="flex flex-col gap-1 border-t border-ink pt-2" data-watch-later-done-part>
+      <h3 className="text-label font-strong text-ink">
+        DONE · {things.length} · KEPT {DONE_KEPT_DAYS} DAYS
+      </h3>
+      <ul className="flex flex-col">
+        {things.slice(0, shown).map((thing) => (
+          <li key={thing.address} className="rule-pixel flex min-w-0 items-center gap-2 py-1" data-watch-later-done-line={thing.address}>
+            <span className="min-w-0 flex-1 truncate text-label text-ink">{nameOf(thing)}</span>
+            <span className="shrink-0 text-label text-ink-quiet">{daysLeft(thing)}</span>
+            <button type="button" onClick={() => onNotDone(thing)} className={`${PLATE} shrink-0`} data-watch-later-not-done aria-label={`Put "${nameOf(thing)}" back on your list`} {...explain('Puts this back on your list, to watch again.', 'It was marked DONE: watched, or by the key.')}>
+              [ NOT DONE ]
+            </button>
+            <button type="button" onClick={() => onTake(thing)} className={`${PLATE} shrink-0`} data-watch-later-done-take aria-label={`Take "${nameOf(thing)}" out of Watch Later`} {...explain('Takes this off your Watch Later for good.', 'Left alone, it goes by itself after its days are up. On YouTube nothing changes.')}>
+              [ × ]
+            </button>
+          </li>
+        ))}
+      </ul>
+      {things.length > shown ? (
+        <div>
+          <button type="button" onClick={() => setShown(shown + STEP)} className={PLATE} data-watch-later-done-more {...explain('Shows more of what you finished.')}>
+            [ MORE ]
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** How long a DONE line has left, in words. */
+function daysLeft(thing: LaterThing): string {
+  const left = DONE_KEPT_DAYS - Math.floor((Date.now() - (thing.doneAt ?? Date.now())) / 86_400_000);
+  return left <= 0 ? 'GOES TONIGHT' : left === 1 ? '1 DAY LEFT' : `${left} DAYS LEFT`;
 }
