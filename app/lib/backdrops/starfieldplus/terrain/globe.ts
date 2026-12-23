@@ -2973,7 +2973,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       }
     }
     if (paper !== null) {
-      paperBlock(paper, x, x, y, y, s00, 0);
+      paperBlock(paper, x, x, y, y, s00);
       if (cast !== null) cloudCell(i, screenBayer(x, y), sCloud[s00] * w00 + sCloud[s10] * w10 + sCloud[s01] * w01 + sCloud[s11] * w11, sShade[s00] * w00 + sShade[s10] * w10 + sShade[s01] * w01 + sShade[s11] * w11, mu, stormAt(s00, fu, fv), hazeAt(s00, mu, part), part, false);
       return;
     }
@@ -3737,6 +3737,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       cells += (xe - xs + 1) * (ye - ys + 1);
       // (TERRAIN READABLE: under whole cloud there is no ground to draw.)
       if (hidden && sCloud[s00] > SOLID && sCloud[s10] > SOLID && sCloud[s01] > SOLID && sCloud[s11] > SOLID) continue;
+      if (paper !== null) {
+        paperBlock(paper, xs, xe, ys, ye, s00);
+        continue;
+      }
       // (...and in part of it, the cells that `cloudRow` will surely paint over are left out where a cell is dear: a bit each.)
       let over = 0;
       if (hidden && SN <= 4 && (sCloud[s00] > 0 || sCloud[s10] > 0 || sCloud[s01] > 0 || sCloud[s11] > 0)) {
@@ -3748,10 +3752,6 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           let bit = 1 << ((y - ys) << 2);
           for (let x = xs; x <= xe; x += 1, c += dc, bit <<= 1) if (c > BAYER[(x & 3) + by] + 1e-6) over |= bit;
         }
-      }
-      if (paper !== null) {
-        paperBlock(paper, xs, xe, ys, ye, s00, over);
-        continue;
       }
       const m00 = sMu[s00];
       const m10 = sMu[s10];
@@ -3998,12 +3998,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   // PAPER LAND (paper.ts): the ground as stacked cut sheets, in the readable one's place.
   const paper: PaperView | null = !read || !PAPER.on ? null : {
-    world: w, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, kRelief, clock: v.clock, Px, Py, Pz, pixels, pal, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, KINDS, hazeAt, veil,
+    world: w, GW, GH, SN, x0, y0, x1, y1, width, height, high: persp ? Math.min(3, D - 1) : 3, kRelief, clock: v.clock, Px, Py, Pz, pixels, pal, white, sA, sB, sTile, sFine, sBiome, sQx, sQy, sQz, sMu, sPart, sCloud: weather === null ? null : sCloud, solid: SOLID, KINDS, hazeAt, veil,
     kindsOf: (s00) => kindsOf(s00, GW, SN, -1),
+    // (By night, with no starlight and no lights of life, a kind of ground is one dark colour whatever lies on it.)
+    darkInks: starIn <= 0 && !now.manmade ? nightPal : null,
     lowFrom: DAY_LEAST,
     lowSun: (from, biome, tone, mu, s00, fu, fv) => {
       let c = mu < NIGHT_FROM ? nightOn(from, biome, tone + 0.5, mu < NIGHT_TO ? NIGHT_TO : mu) : from;
-      if (mu < 0) c = lightsOn(c, biome, s00, fu, fv, lightFp(s00, GW));
+      if (now.manmade && mu < 0) c = lightsOn(c, biome, s00, fu, fv, lightFp(s00, GW));
       return thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF ? duskOn(c, mu) : c;
     },
   };

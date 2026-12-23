@@ -111,7 +111,7 @@ const stale = (t: Tile, sx: number, sy: number, sz: number, clock: number): numb
   const s = t.castSun;
   if (t.cast === null || s === null) return 2;
   const went = Math.abs(s[0] - sx) + Math.abs(s[1] - sy) + Math.abs(s[2] - sz);
-  return went > SUN_WENT ? 1 : t.castRough && clock - t.castAt > 0.7 ? 1 : 0;
+  return went > SUN_WENT ? 1 : t.castRough && t.castTries < 4 && clock - t.castAt > 0.7 ? 1 : 0;
 };
 
 const QUEUE: Tile[] = [];
@@ -127,6 +127,7 @@ export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: 
     castTile(wt, t, sx, sy, sz);
     if (first) t.castBorn = clock;
     t.castAt = clock;
+    t.castTries = t.castRough ? t.castTries + 1 : 0;
     if (now() - from >= ms) break;
   }
   QUEUE.length = 0;

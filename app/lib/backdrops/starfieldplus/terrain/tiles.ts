@@ -66,6 +66,7 @@ export type Tile = {
   cast: Float32Array | null;
   castSun: number[] | null;
   castRough: boolean;
+  castTries: number;
   castBorn: number;
   castAt: number;
   parent: Tile | null;
@@ -191,6 +192,7 @@ export function makeTile(face: number, level: number, i: number, j: number, pare
     cast: null,
     castSun: null,
     castRough: false,
+    castTries: 0,
     castBorn: 0,
     castAt: 0,
     parent,
