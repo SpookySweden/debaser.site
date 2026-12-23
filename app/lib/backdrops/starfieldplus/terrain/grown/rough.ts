@@ -36,7 +36,7 @@ const RANGE_FROM = 0.14;
 const RANGE_FULL = 0.38;
 export const rangeOf = (own: number): number => smooth(RANGE_FROM, RANGE_FULL, own);
 /** The hills between its rivers are so strong (`STRONG` elsewhere). */
-const STRONG_RANGE = 0.8;
+const STRONG_RANGE = 1.1;
 /** Land higher than this has its hills whole. */
 const LOW = 0.12;
 /** How long their waves are (samples), the longest first, and how high each is. */

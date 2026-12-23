@@ -73,7 +73,7 @@ const HAS_BANKS = 9;
 const NARROW = 4;
 const BROAD = 11;
 /** In a range they rise steeper, by so many times more. */
-const STEEPER = 1.5;
+const STEEPER = 3;
 const CLIMBS = 1;
 /** Every bed opens into a valley: beside it no ground stands higher than its banks may, so a bed is never a scratch one sample wide, and widens as its water grows. */
 export function openValleys(h: Float32Array, w: Way, l: number, old: Float32Array, range: Float32Array, fall: Float32Array): void {
@@ -110,7 +110,7 @@ export function openValleys(h: Float32Array, w: Way, l: number, old: Float32Arra
 /** The most that rain may change the ground a piece began with, at each fineness (heights): what it began with is the same in its neighbour, what each cuts for itself is not quite. */
 const MOST = [0, 0.1, 0.05];
 /** In a range so many times more: a step there is hidden by how steep the land is. */
-const DEEPER = 2;
+const DEEPER = 4;
 /** Cuts and fills over half of that count for less and less, and never come to all of it. */
 export function heldTo(h: Float32Array, first: Float32Array, l: number, range: Float32Array): void {
   for (let i = 0; i < h.length; i += 1) {
@@ -132,7 +132,7 @@ export function fillUp(w: Way, h: Float32Array, l: number): void {
 }
 
 /** So much less of it on a range: its ridges stay ridges. */
-const CRISP = 0.4;
+const CRISP = 0.75;
 /** The land's last ease, `times` over: each sample half its own and half its eight neighbours' mean, so that no side shows the grid it was cut on. The sea is left. */
 export function easeOver(h: Float32Array, n: number, times: number, old: Float32Array, range: Float32Array): void {
   for (let r = 0; r < times; r += 1) {

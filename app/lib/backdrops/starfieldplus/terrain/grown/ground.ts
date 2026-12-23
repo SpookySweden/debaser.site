@@ -7,7 +7,7 @@
 import { snoise } from '../noise';
 import { faceOf, facePoint, FA, UNDER } from '../tiles';
 import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, pieceAt, whereIs, whoAt } from './ball';
-import { levelFor } from './ask';
+import { RIVERS_FROM, levelFor } from './ask';
 import { smooth } from './grid';
 import { BROADS, LINES, type Land, type Piece, type WorldLand } from './pieces';
 
@@ -258,7 +258,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     }
     for (let k = 0; k < 4; k += 1) UNDER[k] += (S[k] - UNDER[k]) * t;
     UNDER[6] += t;
-    if (t >= 0.5) {
+    if (t >= 0.5 && wide <= RIVERS_FROM[l]) {
       drawn = l;
       UNDER[4] = river <= -15 ? 9 : Math.max(0, half - river - BLUNT) * SIZE[l];
       // (Nor is a river drawn that most of the say here knows nothing of: it would stand in their land alone.)

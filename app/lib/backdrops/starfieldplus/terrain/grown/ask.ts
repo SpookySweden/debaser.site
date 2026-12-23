@@ -26,20 +26,19 @@ export type Place = {
 };
 export const PLACE: Place = { h: 0, river: -1, water: 0, up: 0, rain: 0, heat: 0, level: 0 };
 
-/** A sample is never wider than about this many cells of the picture. */
-const FROM = 1.5;
 /** Seen with cells this much wider than its samples, a piece shows its great rivers only. */
 const GREAT = 1.3;
 
+/** The width of a cell (radians) at which each fineness begins to be seen, and from which on it is seen whole. COUNTRY early: a far range has its rock faces, ribs and snow gullies by it, and is a smooth cone without. */
+const BEGINS = [0, 0.0139, 0.0055];
+const WHOLE = [0, 0.0062, 0.0028];
 /** The fineness a cell `wide` radians across wants: a whole number and how far it is on its way to it from the one before. */
 export function levelFor(wide: number): number {
-  let l = 0;
-  while (l < FINEST && SIZE[l] > wide * FROM) l += 1;
-  if (l === 0) return 0;
-  if (l === FINEST && wide * FROM < SIZE[FINEST]) return FINEST;
-  const from = SIZE[l - 1] / FROM;
-  return l - 1 + smooth(from, from * 0.45, wide);
+  for (let l = FINEST; l > 0; l -= 1) if (wide < BEGINS[l]) return wide <= WHOLE[l] ? l : l - 1 + smooth(BEGINS[l], WHOLE[l], wide);
+  return 0;
 }
+/** From this width of a cell down a fineness has its own rivers drawn (above it the one before has them: as lines they are wider there). */
+export const RIVERS_FROM = [0, 0.01, 0.0019];
 
 const one = { h: 0, river: 0, water: 0, up: 0, rain: 0, heat: 0 };
 /** One fineness read at a place, into `one`; false where its own piece is not kept. (A neighbour's that is not in yet leaves its say to the place's own.) */
@@ -109,7 +108,7 @@ export function landAt(land: Land, x: number, y: number, z: number, wide: number
     to.up = one.up + (to.up - one.up) * t;
     to.rain = one.rain + (to.rain - one.rain) * t;
     to.heat = one.heat + (to.heat - one.heat) * t;
-    if (t < 0.5 && l > 1) {
+    if (wide > RIVERS_FROM[l] && l > 1) {
       to.river = one.river;
       to.water = one.water;
     }
