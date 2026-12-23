@@ -57,4 +57,33 @@ function straightest(field, n, level, suns = []) {
   }
   return worst;
 }
-module.exports = { outlines, straightest };
+/** Each cloud's straightest edge, over its lump's width, from three sides. `clouds`: [seed, along, long, thick, dusty, [[x, y, z, heat, power] of each sun]]; `L`: a loader. */
+function cuts(L, clouds, side = 48, n = 110) {
+  const V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts'), KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts');
+  const inks = { eye: LY.eyeOf('natural', Object.fromEntries(E.DYES.map((name) => [name, 0xffffffff]))), ground: 0, expose: 1 }, seen = KP.newSight();
+  return clouds.map(([seed, along, long, thick, dusty, suns], c) => {
+    const lamps = suns.map(([x, y, z, heat, power]) => ({ x, y, z, heat, power })), on = lamps.map(() => true), v = V.finish(M.makeNebula({ kind: 'birth', seed, along, long, thick, dusty, lamps, side }));
+    V.finish(V.lightVolume(v, 0.2 + (c % 4) * 0.2));
+    let share = 0;
+    for (const [yaw, up] of [[0.5, 0.1], [2.1, -0.1], [3.9, 0.4]]) {
+      const [x, y, z] = [3 * Math.cos(up) * Math.sin(yaw), 3 * Math.sin(up), 3 * Math.cos(up) * Math.cos(yaw)], f = KP.outside(x, y, z, n), dust = new Float32Array(n * n), light = new Float32Array(n * n);
+      for (let j = 0, at = 0; j < n; j += 1) for (let i = 0; i < n; i += 1, at += 1) {
+        const a = f.left + ((i + 0.5) / n) * f.wide, b = f.low + ((j + 0.5) / n) * f.high, u = 1 / Math.sqrt(1 + a * a + b * b);
+        KP.sight([{ v, on, x, y, z }], (f.nx + f.rx * a + f.ux * b) * u, (f.ny + f.uy * b) * u, (f.nz + f.rz * a + f.uz * b) * u, 0.5, inks, 1, seen);
+        dust[at] = seen.hides;
+        light[at] = seen.most;
+      }
+      const seenAt = lamps.map((s) => { const [p, q, r] = [s.x - x, s.y - y, s.z - z], ahead = p * f.nx + q * f.ny + r * f.nz; return [(((p * f.rx + r * f.rz) / ahead - f.left) / f.wide) * n - 0.5, (((p * f.ux + q * f.uy + r * f.uz) / ahead - f.low) / f.high) * n - 0.5]; });
+      share = Math.max(share, straightest(dust, n, 0.5, seenAt).share, straightest(light, n, 0.3, seenAt).share);
+    }
+    return share;
+  });
+}
+module.exports = { outlines, straightest, cuts };
+/* By itself: how many of the ninety, and which: node Temp/NEBULAE/straight.cjs [tree=<a folder with app/lib>] */
+if (require.main === module) {
+  const path = require('node:path'), ROOT = path.join(__dirname, '..', '..'), tree = process.argv.find((a) => a.startsWith('tree='))?.slice(5) ?? ROOT;
+  const clouds = JSON.parse(require('node:fs').readFileSync(path.join(__dirname, 'births.json'), 'utf8')), shares = cuts(require('./loader.cjs').loader(tree), clouds);
+  console.log([1, 1.5, 2, 2.5].map((m) => `${shares.filter((s) => s > m).length} over ${m}`).join(', '));
+  shares.map((s, k) => [s, clouds[k][0]]).sort((a, b) => b[0] - a[0]).slice(0, 6).forEach(([s, seed]) => console.log(`  ${seed}: ${s.toFixed(2)}`));
+}
