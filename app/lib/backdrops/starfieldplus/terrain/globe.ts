@@ -1893,14 +1893,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (What lights the night is read only off the sky over the horizon: never what the ground will cover, a sun set behind
   // the world.)
   if (covered) {
-    coverFrame(pixels, width, height, depth, aurIn, (x, y) => {
-      const ux = (x + 0.5 - cx) / r;
-      const vy = (y + 0.5 - cy) / r;
-      const dx = CE[9] + (ux * CE[3] + vy * CE[6]) * camK;
-      const dy = CE[10] + (ux * CE[4] + vy * CE[7]) * camK;
-      const dz = CE[11] + (ux * CE[5] + vy * CE[8]) * camK;
-      return ((dx * upX + dy * upY + dz * upZ) / Math.sqrt(dx * dx + dy * dy + dz * dz) - dip) / (1 - dip);
-    });
+    const by = (n: number): number => CE[n] * upX + CE[n + 1] * upY + CE[n + 2] * upZ;
+    coverFrame(pixels, width, height, depth, aurIn, { ahead: by(9), right: by(3) * camK, down: by(6) * camK, wide: camK * camK, dip, cx, cy, r });
   }
   // (Deeper overhead, toward the night's air; a pale haze at the horizon, the scattered light lifted toward white.)
   // (Only worked out when the sky is drawn: the disc's frames and airless worlds skip it; credit review of bccd171e.)
