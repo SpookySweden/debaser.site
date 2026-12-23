@@ -20,13 +20,14 @@ import { BACK, LONGEST, NEVER, about, atOnce, cellAt, countryOf, lay, lightFire,
 /** Lightning is looked for twice in each so long (steps: 30 world seconds). */
 const SLOT = ticks(30);
 const STROKES = 2;
-/** How many strokes of 1024 fall at 1024 dry (more by dry times dry). More of them make the woods younger and the sums dearer: at 90 two thirds to nine tenths of a wood stand old. */
-export const SPARKS = { of1024: 90 };
+/** How many of 1024 chances of a stroke come true at 1024 dry. More of them make the woods younger and the sums dearer. */
+export const SPARKS = { of1024: 60 };
 /** Steps until a scar no longer tells, its fire's own length with it. */
 export const TELLS = BACK.young + LONGEST;
-/** How wide a dry spell reaches: 8 x 8 countries share one. Its two lengths (steps). */
+/** How wide a dry spell reaches: 8 x 8 countries share one. Its two lengths (steps), and that of each country's own share in it. */
 const LONG = ticks(170);
 const SHORT = ticks(61);
+const OWN = ticks(113);
 /** The wind keeps to its belt and swings about it, another way each so long. */
 const WIND_HOLDS = ticks(90);
 
@@ -42,7 +43,8 @@ const wave = (seed: number, t: number, long: number): number => {
 /** How dry a country is at a moment: 0 to about 1331, 1024 being dry. */
 export function dryAt(skies: Skies, country: number, at: number): number {
   const region = mix(skies.seed, countryOf(country >> 12, (country & 63) >> 3, ((country >> 6) & 63) >> 3), 0x5be11);
-  const spell = (635 * wave(region, at, LONG) + 389 * wave(region, at, SHORT)) >> 10;
+  // (A share of it each country's own: in one great spell every wood for hundreds of kilometres burnt within ten minutes.)
+  const spell = (394 * wave(region, at, LONG) + 230 * wave(region, at, SHORT) + 400 * wave(mix(skies.seed, country, 0x0a7), at, OWN)) >> 10;
   const dry = 205 + ((1075 * swell(287, 799, spell)) >> 10) + ((358 * (461 - skies.rain(country))) >> 10);
   const own = 870 + (mix(skies.seed, country, 0xd21) >>> 24);
   const all = (dry * own) >> 10;
@@ -61,7 +63,7 @@ export function strokes(skies: Skies, country: number, from: number, to: number)
     const at = slot * SLOT + (seed % SLOT);
     if (at < from || at >= to) continue;
     const dry = dryAt(skies, country, at);
-    if (mix(seed, 1, 0) >>> 22 >= Math.floor((SPARKS.of1024 * dry * dry) / 1048576)) continue;
+    if (mix(seed, 1, 0) >>> 22 >= (SPARKS.of1024 * dry) >> 10) continue;
     const place = mix(seed, 2, 0) >>> 18;
     const swing = (mix(skies.seed, Math.floor(at / WIND_HOLDS), 0x317d) % 5) - 2;
     all.push({ fire: lightFire(cellAt(country, place), at, 'SKY', why, { dry, wind: (skies.wind(country) + swing) & 15 }), country, key: (why + 0x400000) * 0x8000 + country });

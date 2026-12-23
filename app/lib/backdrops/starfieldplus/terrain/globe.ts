@@ -29,6 +29,8 @@ import { BIOME, BIOMES, isSea, lightsCanBe, meansOf, meansSteps } from './biome'
 import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
+import { GROWN_FIRE } from './grown/fire';
+import { firePast } from './grown/fire-thread';
 import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, SOFT_AT, TONES, huedPaletteOf, softNear } from './palette';
@@ -1674,6 +1676,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Whole at once: by this thread, no helper's answer coming later, and none of it dissolving in.)
   if (ts.whole === true) wt.hand = null;
   const baked = warming ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
+  // FIRE AND TIME: the land's past, worked out in a helper for where the view stands (nothing of it is drawn yet).
+  if (GROWN_FIRE.on && w.grown && !warming && ts.whole !== true && now.camera !== undefined) firePast.now?.look(w, wt.rivers, now.camera.px, now.camera.py, now.camera.pz, now.airClock ?? now.clock, (now.now ?? now0)() / 1000);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
   const flowing = read && now.weather !== null && ts.whole !== true ? { ...now, weather: flowOf(seen, now.weather, now.airClock ?? now.clock) } : now;
   const rest = restStep(ts, seen, flowing, width, height, whose === ts);

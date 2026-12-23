@@ -83,7 +83,8 @@ export type Page = {
   have: Uint8Array;
   read(block: number): void;
 };
-export type Land = { page(country: number): Page };
+/** `at`: the moment of the fire that asks, for land that changes: a fire finds the ground as it was when it began, and nothing done later alters what it burnt (grown land is always the same). */
+export type Land = { page(country: number, at: number): Page };
 /** A height of 1 (planet.ts) in whole units: the hand's own. */
 export const HEIGHT = 10240;
 /** The one door for fuel: a kind and its damp (0 to 1024). */
@@ -276,7 +277,7 @@ class Field {
       this.last = more(new Int32Array(MOST * PLACES), this.last);
     }
     this.countries.push(country);
-    this.pages.push(this.land.page(country));
+    this.pages.push(this.land.page(country, this.fire.at));
     const face = this.fire.starts[0][0] >> 26;
     const [x0, y0] = flat(face, cellAt(country, 0));
     const [x1, y1] = flat(face, cellAt(country, 1));
