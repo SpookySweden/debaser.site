@@ -28,7 +28,7 @@ const PLANTS = [
 const PLANT = Number(process.env.PAPER_PLANT ?? 0);
 const REV = process.env.PAPER_REV;
 /** The most of each a picture may ask for (a tenth over what it asked when this was written). */
-const MOST = { 'temperate 1.012': [32000, 10500], 'temperate 1.5': [32500, 17800], 'ice 1.5': [47000, 24500], 'desert 1.5': [45000, 24500], 'temperate 2.2': [18500, 8300] };
+const MOST = { 'temperate 1.012': [30000, 10500], 'temperate 1.5': [22500, 17800], 'ice 1.5': [32500, 24500], 'desert 1.5': [29500, 24500], 'temperate 2.2': [10300, 8200] };
 const CLAIMS = {
   WORK(L, plants) {
     const views = Object.keys(MOST).map((v) => { const [kind, away] = v.split(' '); return [kind, kind === 'ice' ? 1 : 0, Number(away)]; });

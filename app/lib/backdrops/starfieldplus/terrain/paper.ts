@@ -1632,6 +1632,29 @@ function mixedBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number
   }
 }
 
+/** The land over a near shore is that shore's wall: its last two rows over the water. */
+function shoreWall(v: PaperView, xs: number, xe: number, ys: number, ye: number, s00: number): void {
+  const { GW, width, height, pixels } = v;
+  const B = cB;
+  const thin = POWER[stepOf(s00, GW) + 20];
+  const tone = K.s0 < 0 ? LIT : DARK;
+  const mine = nextBlock();
+  for (let y = ys; y <= ye; y += 1) for (let x = xs; x <= xe; x += 1) {
+    const i = y * width + x;
+    if (WATER[B[i]] === 1 || cEdge[i] !== 0 || !((y + 1 < height && WATER[B[i + width]] === 1) || (y + 2 < height && WATER[B[i + 2 * width]] === 1))) continue;
+    const m = x - xs;
+    const n = y - ys;
+    if ((K.w0 + K.wx * m + K.wy * n + K.wxy * m * n) * thin < STANDS_FROM) continue;
+    const base = cBase[i];
+    const low = ((base / (2 * thin)) | 0) * 2 * thin;
+    const bedded = K.cut && K.b0 + K.bx * m + K.by * n > CUT.at;
+    const shaded = K.shade !== 0 && K.c0 + K.cx * m + K.cy * n + K.cxy * m * n > base + thin ? 6 : 0;
+    const at = (bedded ? bedAt(base) * TINTS : (cTurns[s00] === 1 ? hued(B[i], base, 0) : B[i]) * TINTS + tintOf(low)) * PARTS + tone + shaded;
+    pixels[i] = MEMO_AT[at & 15] === (mine | at) ? MEMO[at & 15] : landInk(v, at, mine);
+    cEdge[i] = bedded ? BEDDED : 1;
+  }
+}
+
 const CREST = new Float64Array(4);
 /** A block with a ridge across it: no edge is drawn where near ground gives way to far; each cell takes the sheet its nearest sample lies on. */
 function crestBlock(v: PaperView, xs: number, xe: number, ys: number, ye: number, s00: number, lowSun: boolean): void {
@@ -1788,10 +1811,13 @@ export function paperBlock(v: PaperView, xs: number, xe: number, ys: number, ye:
     waterBlock(v, xs, xe, ys, ye, s00, level ? deep : -1, false);
     return;
   }
-  // (A coast by painted lines: the land of it as land, then the water as water. Where walls stand each asks for the other: `mixedBlock`.)
+  // (A coast: the land of it as land, then the water as water, and where walls stand the land over the water is a wall.)
   const shore = cWet[s00] === 0;
-  if (day && (!shore || v.lift <= 0) && landBlock(v, xs, xe, ys, ye, width, pixels, l00, l10, l01, l11, cTurns[s00] === 1, shore, (cAny[s00] & 4) !== 0)) {
-    if (shore) waterBlock(v, xs, xe, ys, ye, s00, -1, true);
+  if (day && landBlock(v, xs, xe, ys, ye, width, pixels, l00, l10, l01, l11, cTurns[s00] === 1, shore, (cAny[s00] & 4) !== 0)) {
+    if (shore) {
+      waterBlock(v, xs, xe, ys, ye, s00, -1, true);
+      if (v.lift > 0) shoreWall(v, xs, xe, ys, ye, s00);
+    }
     return;
   }
   mixedBlock(v, xs, xe, ys, ye, s00, lowSun);
