@@ -125,6 +125,7 @@ function Strip({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     const ours = (event: KeyboardEvent) => event.target === document.body || (event.target instanceof Element && strip.current?.contains(event.target) === true);
     const down = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && document.documentElement.hasAttribute('data-omega-show')) return; // (SHOW VIEW is up: all this is out of sight, and ESC is SHOW's.)
       if (event.key === 'Escape' && !event.defaultPrevented) {
         event.preventDefault();
         // (In a field of the sky's own cards it is the field's; the windows leave a key that is used alone.)

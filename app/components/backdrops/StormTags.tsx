@@ -14,6 +14,7 @@ const OWN_ESCAPE = '[role="listbox"], [role="menu"], [role="dialog"], [aria-hasp
 /** Whether an ESC is somebody else's before it is a ride's: a dialogue showing, a list open, a field with words in it, or no sky to be seen. */
 function othersEscape(event: KeyboardEvent): boolean {
   if (event.isComposing || event.defaultPrevented || backgroundCovered()) return true;
+  if (document.documentElement.hasAttribute('data-omega-show')) return true; // (SHOW VIEW is up: ESC is SHOW's.)
   const { target } = event;
   if (target instanceof HTMLInputElement && target.value !== '' && /^(text|search|email|url|tel|password|number)$/.test(target.type)) return true;
   if (target instanceof Element && target.closest(OWN_ESCAPE) !== null) return true;

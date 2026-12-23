@@ -14,6 +14,7 @@
  */
 import { RESCALE_FROM, SPREAD_TO, STILL_FROM, ease, scaleAt } from './cycle';
 import { smallWords, YEAR_S } from '../shared/time-scale';
+import { drawnFrom } from './drawing-in';
 import { YEARS_PER_CYCLE } from './fate';
 import { CYCLICAL_SEED, hash } from './rails';
 import { SOUP } from './soup';
@@ -66,6 +67,16 @@ export const ACTS: readonly Act[] = [
   { id: 'pinch', from: 0.978, name: 'ONE HORIZON', line: 'ONE HORIZON: NOTHING LEFT UNACCOUNTED FOR. RELATIVITY CEASES' },
 ];
 
+/** POINT B of a cycle that is drawn in, where the holes have gone too (THE BLACK ENDING; Luke, 2026-12-23: "actually one horizon"). */
+const BLACK_LINE = 'POINT B: ONE HORIZON HOLDS EVERYTHING';
+/** What is said as `act` begins in cycle `n`. */
+export const lineOf = (act: Act, n: number): string => (act.id === 'point-b' && drawnFrom(n) ? BLACK_LINE : act.line);
+/** The act of that moment, with its own cycle's line (SHOW VIEW's large words). */
+export const actOf = ({ n, f }: Pick<Moment, 'n' | 'f'>): Act => {
+  const act = actAt(f);
+  return { ...act, line: lineOf(act, n) };
+};
+
 /** The act at share `f` of the cycle. */
 export function actAt(f: number): Act {
   let at = ACTS[0];
@@ -97,6 +108,8 @@ export const HOT_AGES: typeof AGES = [
   ...AGES.slice(4),
 ];
 const ages = (): typeof AGES => (SOUP.on ? HOT_AGES : AGES);
+/** The ages the clock is really anchored to, as it runs now (the hot soup's when it is on), without the start and the race before its first claim (WHAT IS REAL's card). */
+export const anchoredAges = (): readonly (readonly [number, number])[] => ages().filter(([, years]) => years > 0 && (!SOUP.on || years * YEAR_S >= 0.99e-6));
 const DAWN = AGES[AGES.length - 1];
 /** Where the age starts (0 years): with the flight out, at the cycle's start. Were it later, the clock would have no years to count before it, as from POINT B on. */
 export const AGE_FROM = AGES[0][0];
@@ -241,11 +254,11 @@ export function lineAt(before: Moment | null, after: Moment): string | null {
   const step = after.n - before.n + (after.f - before.f);
   if (!(step > 0) || step >= LINES.jump) return null;
   const now = actAt(after.f);
-  return after.n !== before.n || actAt(before.f).id !== now.id ? now.line : null;
+  return after.n !== before.n || actAt(before.f).id !== now.id ? lineOf(now, after.n) : null;
 }
 
-/** Whether a line begun at real time `at` still stands at `now`, at share `f`: for its `shown` ms, while its own act lasts (a scrub into another act takes it down). */
-export const lineStands = (said: { line: string; at: number }, now: number, f: number): boolean => now - said.at < LINES.shown && actAt(f).line === said.line;
+/** Whether a line begun at real time `at` still stands at `now`, at share `f` of cycle `n`: for its `shown` ms, while its own act lasts (a scrub into another act takes it down). */
+export const lineStands = (said: { line: string; at: number }, now: number, { f, n }: Moment): boolean => now - said.at < LINES.shown && lineOf(actAt(f), n) === said.line;
 
 const FIRST_YEAR: readonly (readonly [number, string])[] = [
   [86_400, 'DAY'],
@@ -254,12 +267,14 @@ const FIRST_YEAR: readonly (readonly [number, string])[] = [
   [1, 'SECOND'],
 ];
 
-/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60.0 BILLION`; under a year whole `DAYS`, `HOURS`, `MINUTES` or `SECONDS`. */
+/** One decimal, but from 10 up a whole number says no `.0`: `9.8`, `20.2`, `10`, `100`. */
+export const tenths = (n: number): string => n.toFixed(1).replace(/^(\d\d+)\.0$/, '$1');
+
+/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60 BILLION`; under a year whole `DAYS`, `HOURS`, `MINUTES` or `SECONDS`. */
 export function ageWords(years: number): string {
   const y = Math.max(0, years);
-  if (y >= 1e9) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
-  if (y >= 999_500_000) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
-  if (y >= 999_500) return `${(y / 1e6).toFixed(1)} MILLION YEARS`;
+  if (y >= 999_500_000) return `${tenths(y / 1e9)} BILLION YEARS`;
+  if (y >= 999_500) return `${tenths(y / 1e6)} MILLION YEARS`;
   if (y >= 1e3) {
     const step = 10 ** (Math.floor(Math.log10(y)) - 2);
     return `${(Math.round(y / step) * step).toLocaleString('en-US')} YEARS`;

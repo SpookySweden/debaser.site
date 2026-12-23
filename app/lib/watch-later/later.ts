@@ -4,6 +4,7 @@ import type { LaterRow } from '../history/visits/visits-core';
 import type { SiteRule } from '../history/visits/types';
 import { neverBroughtIn, siteOfAddress, siteUnder, visitAddress } from '../history/visits/visit-address';
 import { recognizeLink, youtubeId } from '../watch/links';
+import type { WatchLink } from '../watch/types';
 import type { WebStreamItem } from '../web/dedupe';
 import type { WebItem } from '../web/types';
 import { buildUrl, isSafeIdentifier } from '../web/urls';
@@ -32,6 +33,8 @@ export type LaterThing = {
   addedAt: number;
   /** YouTube says it has no such video (its oEmbed's 404: taken down, or never there). Private or kept off other sites is not gone. */
   gone: boolean;
+  /** When it was watched to nine tenths or to its end, or marked DONE by hand; null while it is still to watch. It is kept 30 days after. */
+  doneAt: number | null;
 };
 
 /** What a save by hand came to. */
@@ -52,18 +55,21 @@ export function laterAddress(link: string | null | undefined): string | null {
 }
 
 const BOOKS: readonly string[] = ['books', 'ipfs', 'standard_ebooks', 'anna'];
-function kindOf(item: Pick<WebItem, 'kind' | 'platform'>): LaterKind {
+function kindOf(item: Pick<LaterSubject, 'kind' | 'platform'>): LaterKind {
   if (item.kind === 'video') return 'video';
   if (item.kind === 'audio') return item.platform === 'podcast' ? 'podcast' : 'music';
   if (item.kind === 'text') return BOOKS.includes(item.platform) || item.platform === 'internet_archive' ? 'book' : 'article';
   return 'other';
 }
 
+/** What a MEDIA card must say for its WATCH LATER key: a HISTORY line or a bar has the same few words, so the one key serves all. */
+export type LaterSubject = Pick<WebItem, 'kind' | 'platform' | 'title' | 'creator' | 'durationSeconds'>;
+
 /** A MEDIA card as the line that is kept: `link` and `picture` are the card's own checked addresses (`rowAddresses`). */
-export function thingOfItem(item: WebItem, link: string | null, picture: string | null | undefined, now: number): LaterThing | null {
+export function thingOfItem(item: LaterSubject, link: string | null, picture: string | null | undefined, now: number): LaterThing | null {
   const address = laterAddress(link);
   if (address === null) return null;
-  return fit({ address, source: item.platform, kind: kindOf(item), title: item.title, maker: item.creator ?? '', picture: picture ?? null, seconds: item.durationSeconds ?? null, addedAt: now, gone: false });
+  return fit({ address, source: item.platform, kind: kindOf(item), title: item.title, maker: item.creator ?? '', picture: picture ?? null, seconds: item.durationSeconds ?? null, addedAt: now, gone: false, doneAt: null });
 }
 
 /** Cut to what the table takes (migration 20261217161318), so a long title is shortened and never refused. */
@@ -166,6 +172,13 @@ export function itemOfThing(thing: LaterThing): WebStreamItem | null {
   };
 }
 
+/** What your room can play of an address: a video or a channel, its saved name on it. Null for a gone line, a picture or a page. */
+export function roomLinkOf(thing: LaterThing): WatchLink | null {
+  if (thing.gone) return null;
+  const verdict = recognizeLink(thing.address);
+  return verdict.ok && verdict.link.kind !== 'picture' ? { ...verdict.link, title: nameOf(thing) } : null;
+}
+
 /** Newest saved first; two at the same moment keep one order. */
 export const newestFirst = (a: LaterThing, b: LaterThing): number => b.addedAt - a.addedAt || (a.address < b.address ? -1 : 1);
 
@@ -174,13 +187,35 @@ export const isForgotten = (address: string, rules: readonly SiteRule[]): boolea
 
 /* --- the mock site's copy, kept by the same rules as the table ------------------------------------ */
 
-/** The lines that show: a line taken out is only a marker. */
-export function thingsOf(rows: readonly LaterRow[]): LaterThing[] {
+/** How long a DONE line stays on the list (the database's nightly job takes it out then: migration 20261217161318). */
+export const DONE_KEPT_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+/** The lines that show: a line taken out is only a marker, and a DONE line shows for its 30 days. */
+export function thingsOf(rows: readonly LaterRow[], now: number = Date.now()): LaterThing[] {
   return rows
-    .filter((row) => !row.removed)
-    .map((row) => fit({ address: row.address, source: row.source ?? 'youtube', kind: (row.kind ?? 'video') as LaterKind, title: row.title ?? '', maker: row.maker ?? '', picture: row.picture ?? null, seconds: row.seconds ?? null, addedAt: row.addedAt, gone: row.gone === true }))
+    .filter((row) => !row.removed && !(typeof row.doneAt === 'number' && now - row.doneAt > DONE_KEPT_DAYS * DAY_MS))
+    .map((row) => fit({ address: row.address, source: row.source ?? 'youtube', kind: (row.kind ?? 'video') as LaterKind, title: row.title ?? '', maker: row.maker ?? '', picture: row.picture ?? null, seconds: row.seconds ?? null, addedAt: row.addedAt, gone: row.gone === true, doneAt: typeof row.doneAt === 'number' ? row.doneAt : null }))
     .sort(newestFirst);
 }
+
+/** Still to watch: the list's top part. */
+export const toWatch = (things: readonly LaterThing[]): LaterThing[] => things.filter((thing) => thing.doneAt === null);
+
+/** Watched: the DONE part, the one finished last first. */
+export const watched = (things: readonly LaterThing[]): LaterThing[] => things.filter((thing) => thing.doneAt !== null).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0) || (a.address < b.address ? -1 : 1));
+
+/** The whole of a video, or nine tenths of it: that is watched. A player that never says how long it is cannot say it, and says nothing. */
+export const WATCHED_FRACTION = 0.9;
+export function isWatched(seconds: number, duration: number): boolean {
+  return Number.isFinite(seconds) && Number.isFinite(duration) && duration > 0 && seconds >= duration * WATCHED_FRACTION;
+}
+
+/** DONE, kept (an empty marker or a line already done stays as it is: the first time it was watched is the date). */
+export const doneIn = (rows: readonly LaterRow[], address: string, at: number): LaterRow[] => rows.map((row) => (row.address === address && !row.removed && typeof row.doneAt !== 'number' ? { ...row, doneAt: at } : row));
+
+/** Back on the list: it was marked DONE by mistake, or is to be watched again. */
+export const notDoneIn = (rows: readonly LaterRow[], address: string): LaterRow[] => rows.map((row) => (row.address === address && !row.removed ? { ...row, doneAt: null } : row));
 
 /**
  * A save by hand. It brings back a line once taken out (only the import may not), and it asks nothing about PAUSE: PAUSE stops
@@ -190,7 +225,7 @@ export function savedInto(rows: readonly LaterRow[], thing: LaterThing, rules: r
   if (isForgotten(thing.address, rules)) return { rows: [...rows], as: 'forgotten' };
   const others = rows.filter((row) => row.address !== thing.address);
   if (others.length >= MOST_LATER) return { rows: [...rows], as: 'full' };
-  return { rows: [...others, { ...fit(thing), gone: false, removed: false }], as: 'saved' };
+  return { rows: [...others, { ...fit(thing), gone: false, doneAt: null, removed: false }], as: 'saved' };
 }
 
 /** Taken out: an empty marker stays, so reading YouTube's list again never brings it back. */

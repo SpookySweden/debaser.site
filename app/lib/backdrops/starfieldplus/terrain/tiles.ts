@@ -12,8 +12,10 @@
  * is drawn, and a finer one dissolves in from its middle when it arrives (`born`). Least-used tiles are let go past
  * MOST_TILES.
  */
-import { BIOME, BIOME_FOOTPRINT, biomeAt, isSea } from './biome';
+import { BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
+import { tidy } from './grown/life';
+import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
@@ -128,9 +130,13 @@ const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 
 /** Water biomes: a river or lake reads as shallow water (its glint and haze for free), frozen where the land is ice. */
 /** How steep (heights a radian) is too steep for a frozen stream to show on. */
 const FROZEN_STEEP = 80;
-const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.SEA_ICE]);
 /** The dry biomes a river's valley greens (TERRAIN T5, river nearness: the Nile's green strip): to grass, savanna to forest. */
 const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA]);
+
+/** The kinds of ground grown/life.ts settles. */
+const LIVING: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA]);
+/** (On a grown world only its dunes and pans, which life was never asked about: elsewhere grown/life.ts has said who lives by the water.) */
+const banked = (w: World, biome: number): boolean => BANKS.has(biome) && (!w.grown || biome === BIOME.DUNES || biome === BIOME.SALT);
 
 /** A point of a face (a, b in -1..1) on the unit sphere, into P. */
 export function facePoint(face: number, a: number, b: number, P: Float64Array): void {
@@ -332,8 +338,8 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       // (TERRAIN READABLE: no dither at all. Tied to the ground as it was, it drew each edge as a net of single dots that came and went as the picture's
       // own cells passed over them; globe.ts `kindIn` runs the edge smoothly between the samples instead.)
       const jitter = w.read ? 0.5 : w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
-      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter);
-      if (w.eight && !w.read) {
+      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, waterAt(w, net, P[0], P[1], P[2], h, fp));
+      if (w.eight && !w.read && !w.grown) {
         const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
         if (GREEN.has(biome) && GREEN.has(full)) biome = full;
       }
@@ -370,17 +376,17 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         const ground = t.height[k];
         const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
         // (A frozen stream on a face too steep to hold it lies under the snow: T7, it drew as white flecks on the rock.)
-        const sunk = water > jitter && RO.lake <= 0.5 && FROZEN.has(t.biome[k]) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
+        const sunk = water > jitter && RO.lake <= 0.5 && frozenAt(w, t.biome[k], P[0], P[1], P[2], h) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
         // (Round eight: no river or stream drawn on bare rock, nor on snow and ice but on an ice world; lakes stay.)
         if (RO.lake > 0.5 && w.kind === 'eye' && SCORCHED.has(t.biome[k])) {
           if (ground < RO.level) t.biome[k] = BIOME.SALT;
         } else if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && noWater(w, t.biome[k]))) {
-          t.biome[k] = FROZEN.has(t.biome[k]) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
+          t.biome[k] = frozenAt(w, t.biome[k], P[0], P[1], P[2], h) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
           if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;
           t.slope[k * 3] = 0;
           t.slope[k * 3 + 1] = 0;
           t.slope[k * 3 + 2] = 0;
-        } else if (RO.carve > 0 && BANKS.has(t.biome[k])) {
+        } else if (RO.carve > 0 && banked(w, t.biome[k])) {
           // Green banks: the valley's share of its deepest (1 at the channel, 0 at the valley's rim), dithered.
           const depth = Math.min(CARVE_MAX, CARVE_K * Math.sqrt(RO.flow));
           if (depth > 0 && RO.carve / depth > jitter) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
@@ -389,6 +395,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
     }
   }
   if (fine) streams(t, net);
+  if (w.grown) tidy(t.biome, TILE, LIVING);
   t.kinds = null;
   t.sheet = null;
   t.rise = null;
@@ -396,6 +403,12 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   t.castTries = 0;
   t.born = clock;
   t.asked = false;
+}
+
+/** Whether a stream over a baked sample is ice. */
+function iced(t: Tile, a: number, b: number, k: number, w: World): boolean {
+  facePoint(t.face, a, b, P);
+  return frozenAt(w, t.biome[k], P[0], P[1], P[2], t.height[k]);
 }
 
 /**
@@ -450,11 +463,11 @@ function streams(t: Tile, net: RiverNet): void {
     // (The deeper of the two valleys, not both.)
     if (SO.carve > MOVES[o + 4]) t.height[k] -= SO.carve - MOVES[o + 4];
     if (SO.river > jitter && !(net.world.eight && noWater(net.world, biome))) {
-      t.biome[k] = FROZEN.has(biome) || net.world.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
+      t.biome[k] = iced(t, a, b, k, net.world) || net.world.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
       t.slope[k * 3] = 0;
       t.slope[k * 3 + 1] = 0;
       t.slope[k * 3 + 2] = 0;
-    } else if (SO.bank > jitter && BANKS.has(biome)) t.biome[k] = biome === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+    } else if (SO.bank > jitter && banked(net.world, biome)) t.biome[k] = biome === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
   }
 }
 

@@ -1,9 +1,11 @@
 /* OMEGA's picture, 6: what was added to the sky (loose bodies, holes, the crowd's dots), and its sparks and flashes. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix, pixel } from '../engine';
+import { sweptUp } from './draw-ends';
+import { SUNS_LIVE } from './sun-now';
 import { hotInk, looking } from '../seeing/looking';
 import { type Camera, NEAR_PLANE, type Vec, project } from './universe';
 import { drawnByItsSystem, looseBody } from './loose';
-import { type Free, MOST_SPARKS, PLANET, SUN } from './powers';
+import { type Free, HOLE, MOST_SPARKS, PLANET, SUN } from './powers';
 import {
   DOT_TONES, MOST_DOTS, at, depthBehind, dotAt, dotCol, dotCount, dotDepth, dotKey, dotOrder, dotSeen, dotSpare, dotTones, heartBack, heartSD,
   heartSR, heartSX, heartSY, hiddenByFollowed, holeOf, holeSD, holeSR, holeSX, holeSY, layerWhere, moonPick, scratch, where,
@@ -48,6 +50,8 @@ export function listDots(state: StarState, dots: StarDots, w: number, h: number,
     const lit = light[k];
     if (!(lit > 0)) continue;
     seenAt(state, x[k], y[k], z[k], dotSeen);
+    // (SUNS LIVE AND DIE: the dust its sun's skin has reached is swept up with the worlds there.)
+    if (SUNS_LIVE.on && dots.system !== undefined && dots.system[k] >= 0 && sweptUp(state, dots.system[k], dotSeen)) continue;
     if (rf !== null) {
       // (G1: into the frame, with its system's sun, or as a point of the galaxy.)
       const j = dots.system === undefined ? -1 : dots.system[k];
@@ -172,7 +176,7 @@ function whereDrawn(b: Free, part: { k: number; p: number; m: number }, drawn: n
 export function addBodies(f: DrawSystems) {
   const {
     state, palette, w, h, realCamera, gcam, gearG, black, chosen, fromSet, sunColour, planetColour, planetInk, white, size, focal, far,
-    holesSeen, heartsSeen, terrainNow, sb, rulerSun, rf,
+    holesSeen, heartsSeen, terrainNow, sb, rulerSun, rf, values,
   } = f;
   let { camera, drawn } = f;
   const s = scratch;
@@ -185,6 +189,7 @@ export function addBodies(f: DrawSystems) {
   for (const b of sb.free) {
     b.sx = Number.NaN;
     if (drawn >= MOST_DRAWN) continue;
+    if (b.kind === HOLE && values.showing === true) continue; // (SHOW VIEW: the holes you dropped are not drawn.)
     // BODY EDITOR B6: a body of a system off its rails that its own system has drawn already (`loose.ts`): only where that is, for the hand.
     if (b.part !== undefined && drawnByItsSystem(sb, b)) {
       whereDrawn(b, b.part, f.drawn);

@@ -285,8 +285,12 @@ function install({ epoch, length }) {
     const list = [];
     for (let i = 0; i < matter.n; i += 1) {
       if (stages[i] !== stage || cosmos.rails.matterIn[i] === 1 || swallow[i] < (until || alive + 0.06)) continue;
+      // (One that is gone: long enough ago that the way out, 4 seconds of dark, is over by then. THE DRAWING IN's dates had one gone half a second before.)
+      if (stage === 'swallowed' && swallow[i] > f - 5000 / length) continue;
       // (Not one that lights while you are on your way in it.)
       if (stage === 'unlit' && ignite[i] < f + 0.06) continue;
+      // (Nor one that is taken before you are out again, up to 0.063 of a cycle later: then the way out's dark puts you on the web, rightly, and it reads as a jump.)
+      if (stage === 'unlit' && swallow[i] < f + 0.08) continue;
       const own = fn.galaxySeed(cosmos.u, cosmos.n, matter, i);
       if (own === 1998) continue;
       const p = fn.dotAt(cosmos, i, env);
@@ -375,7 +379,7 @@ function install({ epoch, length }) {
     const g = s.galaxy;
     // (Your galaxy's own middle: what the web's picture of it and its own have in common.)
     const mid = inside ? (visit() === null || Number.isNaN(g.aim.x) ? null : { ...fn.middleCell(g) }) : s.dot >= 0 && fn.held(s) ? { ...fn.dotAt(s.cosmos, s.dot, env) } : null;
-    trail.push({ inside, stood: inside ? standing() : null, at, mid, depth: fn.depth(s, L.v), scale: L.scale(), system: visit()?.system ?? -1, planet: visit()?.planet ?? -1, ground: away() !== null, changed: (100 * changed) / px.length });
+    trail.push({ inside, stood: inside ? standing() : null, at, mid, depth: fn.depth(s, L.v), scale: L.scale(), system: visit()?.system ?? -1, planet: visit()?.planet ?? -1, ground: away() !== null, changed: (100 * changed) / px.length, black: px.every((one) => one === px[0]), f: s.cosmos.rails.f });
   };
   /**
    * The biggest jump of a journey, in cells: how much farther a thing went in one picture than it went itself in any of the seven
@@ -420,11 +424,13 @@ function install({ epoch, length }) {
       const slid = a.mid === null || b.mid === null || a.system !== b.system ? 0 : Math.hypot(b.mid.x - a.mid.x, b.mid.y - a.mid.y);
       return slid + Math.abs(b.depth / a.depth - 1) * (env.h / 2);
     };
-    const told = (n, cells, what = '') => ({ cells: +cells.toFixed(1), at: `${what}${trail[n - 1].scale} to ${trail[n].scale}${trail[n].system !== trail[n - 1].system ? ', another star picked' : ''}, picture ${n} of ${trail.length}`, zoomed: +(trail[n].depth / trail[n - 1].depth).toFixed(3) });
+    const told = (n, cells, what = '') => ({ cells: +cells.toFixed(1), at: `${what}${trail[n - 1].scale} to ${trail[n].scale}${trail[n].system !== trail[n - 1].system ? ', another star picked' : ''}, picture ${n} of ${trail.length} at ${trail[n].f.toFixed(4)}${trail[n - 1].black || trail[n].black ? ', in the dark' : ''}`, zoomed: +(trail[n].depth / trail[n - 1].depth).toFixed(3) });
     let thrown = 0;
     for (let n = 2; n < trail.length - 1; n += 1) {
       const [a, b] = [trail[n - 1], trail[n]];
       if (a.inside !== b.inside) {
+        // (Its galaxy taken while you roll out of it: you are put out in full dark, `way-out.ts`, and nobody sees the one give way to the other.)
+        if (a.black && b.black) continue;
         // (The web's galaxies and yours are two drawings of one place: what they have in common is followed.)
         let beside = 0;
         for (let m = n - NEAR; m <= n + NEAR; m += 1) if (m !== n) beside = Math.max(beside, flow(m));
@@ -544,7 +550,13 @@ function install({ epoch, length }) {
     const g = st().galaxy;
     L.step(1);
     let first = null;
-    const list = g.systems.map((s, k) => ({ k, s })).filter(({ k, s }) => g.sb.how[k] === 0 && s.planets.length >= 2).slice(0, 60);
+    const whole = g.systems.map((s, k) => ({ k, s })).filter(({ k, s }) => g.sb.how[k] === 0 && s.planets.length >= 2).slice(0, 60);
+    // (SUNS LIVE AND DIE: a world whose sun is not born yet, or is out, lies in the dark: no ground is drawn there. So one is asked for whose sun shines, where there is
+    // any. The galaxy's book is read a little a step, and says nothing till it is.)
+    const sun = (k) => globalThis.__lookSun?.(g, k) ?? null;
+    for (let n = 0; n < 900 && globalThis.__lookSun !== undefined && whole.length > 0 && sun(whole[0].k) === null; n += 1) L.step(1);
+    const lit = whole.filter(({ k }) => (sun(k)?.state ?? 'shining') === 'shining');
+    const list = lit.length > 0 ? lit : whole;
     for (const kind of kinds)
       for (const { k, s } of list)
         for (let p = 0; p < s.planets.length; p += 1) {
@@ -598,7 +610,8 @@ function install({ epoch, length }) {
     L.draw(values);
     [L.watch, L.round] = [false, false];
     // (Still in the code but drawing no more: something else does, that nobody hears. At a star or nearer both are asked in every picture.)
-    if (round === 'near' && st().rung === 'galaxy') for (const name of ['drawSmall', 'drawFarGalaxies']) if (!L.heard.has(name)) L.deaf ??= `${name} is in the code and nothing calls it`;
+    // (In the thick of a storm the sky far behind is not worked out, as none of it is seen: `inside.ts` farSkyShut. Nothing of it is there then, too near or too many.)
+    if (round === 'near' && st().rung === 'galaxy' && st().galaxy?.storms?.inside?.far?.drawn !== false) for (const name of ['drawSmall', 'drawFarGalaxies']) if (!L.heard.has(name)) L.deaf ??= `${name} is in the code and nothing calls it`;
     const s = st();
     const longs = L.pieces.filter((p) => p.kind === 'far').flatMap((p) => p.longs);
     const stars = new Set(L.stars);
@@ -688,7 +701,9 @@ function install({ epoch, length }) {
   };
   const far = (p, q) => p !== q && Math.abs((p & 255) - (q & 255)) + Math.abs(((p >>> 8) & 255) - ((q >>> 8) & 255)) + Math.abs(((p >>> 16) & 255) - ((q >>> 16) & 255)) >= 24;
   /** STILL MEANS STILL: SANDBOX's own clock at `pace` world seconds a second, PAUSED, the camera held: the cells that differ four seconds later (the clouds go in steps: one second can fall between two). */
-  L.still = (pace, frames = 240) => {
+  /* (`again`: over so much of it, it is watched on: six seconds more, and then as long again. Not one cell another in that time, and it had only been coming to rest: that is
+   * said, and nought is the number. One cell, and the first number stands: what goes on, or comes back, is no rest.) */
+  L.still = (pace, frames = 240, again = Infinity) => {
     const { root } = st().cosmos;
     const was = root.sandbox;
     const t = now();
@@ -710,11 +725,24 @@ function install({ epoch, length }) {
     L.pair = [a, b.slice()];
     let n = 0;
     for (let i = 0; i < b.length; i += 1) if (far(a[i], b[i])) n += 1;
+    let came = '';
+    if ((100 * n) / b.length > again) {
+      let moved = 0;
+      for (let k = 0; k < 360; k += 1) { one(); if (k > 340) L.draw(v); }
+      let was0 = K.pixels.slice();
+      for (let part = 0; part < 6; part += 1) {
+        for (let k = 0; k < 60; k += 1) { one(); if (k > 40) L.draw(v); }
+        for (let i = 0; i < was0.length; i += 1) if (far(was0[i], K.pixels[i])) moved += 1;
+        was0 = K.pixels.slice();
+      }
+      came = `${n} cells in its first 4 seconds, ${moved} from 10 to 16 seconds`;
+      if (moved === 0) n = 0;
+    }
     globalThis.__held = t;
     L.act(`sandbox ${JSON.stringify({ on: false, clock: { ...clock, own: false, paused: false, pace: 0 }, tool: 'look' })}`);
     root.sandbox = was;
     L.step(30);
-    return { cells: n, percent: +((100 * n) / b.length).toFixed(3) };
+    return { cells: n, percent: +((100 * n) / b.length).toFixed(3), came };
   };
 
   /* ---------------- STEADY: TERRAIN READABLE's meter (flicker.cjs), on the page's own ground */

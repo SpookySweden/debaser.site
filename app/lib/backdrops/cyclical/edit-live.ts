@@ -5,6 +5,7 @@ import { bodiesOf } from '../starfieldplus/layers';
 import { FATED_COMETS } from './fated-live';
 import { addFree, centreOf, DWARF, flash, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Flash, type Free, type Sandbox } from '../starfieldplus/powers';
 import { ageStars, attendTo, bodyUnder, freePlace, galaxyCameraOf, seenPlace, simTime, type StarState } from '../starfieldplus/sim';
+import { livedBy } from '../starfieldplus/sun-now';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ADDED, canVisit, dropLoose, holdingMass, settleLoose } from '../starfieldplus/loose';
 import { leaveVisit } from '../starfieldplus/flights';
@@ -773,9 +774,12 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   // (Not GONE any more: a rewind or CLEAR has put the system back already, as it was then.)
   const was = live.sun;
   if (live.taken && was !== undefined && sb.how[live.k] === GONE) {
-    sb.how[live.k] = was.aged ? WHOLE : was.how;
+    // (SUNS LIVE AND DIE: one that burnt out by itself is so again, and from the next step on whatever its book says it is by now.)
+    const lived = was.aged && livedBy(galaxy) !== null;
+    sb.how[live.k] = was.aged && !lived ? WHOLE : was.how;
     sb.grown[live.k] = was.grown;
-    if (was.aged) ageStars(galaxy, galaxy.age);
+    if (lived) galaxy.agedDwarf[live.k] = 1;
+    else if (was.aged) ageStars(galaxy, galaxy.age);
   }
   live.taken = false;
   resetLook(galaxy.systems, live.k);

@@ -17,13 +17,15 @@ import { visitDistance } from '../starfieldplus/framing';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, pointOnEllipse, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 import { stormMarks, stormRingAt } from '../starfieldplus/storms';
 import { cycleAt, scaleAt, STILL_FROM } from './cycle';
-import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type Place } from './fate';
+import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type Fate, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOf, specOfDot, sunOf, workAhead } from './galaxies';
 import { NEBULAE } from '../starfieldplus/nebula/live';
 import { joinNebulae } from './nebula-hookup';
 import { HOME } from './home-switch';
 import { joinSparkle } from './sparkle-hookup';
+import { joinSuns } from './suns-hookup';
+import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { CHART } from './chart';
 import { chartedCount, sunWords, systemChart } from './chart-words';
@@ -37,7 +39,8 @@ import { armsOf, heartRadius, type Kind, LY_PER_UNIT, RADIUS } from './layout';
 import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
-import { lifePatchOf } from './rails';
+import { LAG, lifePatchOf, webPlaceAt } from './rails';
+import { BY_EDGE } from './drawing-in';
 import type { MarkOut } from '../marks';
 import { AUTO_DOTS, COMES, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
@@ -402,7 +405,12 @@ function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
 }
 
 /** Dot `dot`'s life as the galaxy takes it up at a dive (`rephase` reads it on). */
-const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => ({ fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()), n: cosmos.n, hole: cosmos.cycle.holes[cosmos.cycle.owner[lifeDotOf(cosmos, dot)]].id, kind: swallowWords(cosmos, dot).kind });
+const lifeOf = (cosmos: CyclicalState, dot: number): GalaxyPhase['life'] => {
+  const { cycle, n } = cosmos;
+  const own = lifeDotOf(cosmos, dot);
+  const life: Life = { fate: fateAt(cycle, own, newFate()), n, hole: cycle.holes[cycle.owner[own]].id, kind: swallowWords(cosmos, dot).kind };
+  return cycle.by[own] === BY_EDGE ? { ...life, edge: { x: cycle.matter.qx[own], y: cycle.matter.qy[own] } } : life;
+};
 
 /** OUT BEFORE THE END (`way-out.ts`): whether the galaxy you are in is gone from the map now. (Not one put in by hand, by a check.) */
 export function goneNow({ phase, cosmos }: OmegaState, values: Values): Why | null {
@@ -412,16 +420,17 @@ export function goneNow({ phase, cosmos }: OmegaState, values: Values): Why | nu
   return phase.life === null && phase.of !== undefined && phase.of !== now.n ? 'turned' : whyGone(phase.life, now);
 }
 
-/** The web's camera over the hole that has that galaxy; over the whole web at the cycle's end and once it has turned. */
+/** The web's camera over the hole that has that galaxy, or over where it stood if the edge of the dark has it; over the whole web at the cycle's end and once it has turned. */
 function overHole(state: OmegaState, life: Life | null, why: Why): void {
   const { cosmos } = state;
   const { root, cycle, rails } = cosmos;
   const h = why !== 'hole' || life === null ? -1 : cycle.holes.findIndex((hole) => hole.id === life.hole);
-  root.camTo = h < 0 ? openCam(spreadAt(rails.f)) : { x: rails.holeX[h], y: rails.holeY[h], z: WAY_OUT.zoom, lift: 0 };
+  const at = why === 'edge' && life?.edge ? webPlaceAt(cycle, life.edge.x, life.edge.y, Math.max(0, rails.t - LAG)) : h < 0 ? null : { x: rails.holeX[h], y: rails.holeY[h] };
+  root.camTo = at === null ? openCam(spreadAt(rails.f)) : { ...at, z: WAY_OUT.zoom, lift: 0 };
   root.cam = { ...root.camTo };
   root.aim = null;
-  root.roamed = h >= 0;
-  state.parked = h < 0 ? null : { n: cosmos.n, cam: root.cam, at: root.camTo };
+  root.roamed = at !== null;
+  state.parked = at === null ? null : { n: cosmos.n, cam: root.cam, at: root.camTo };
   if (life !== null) holdsNow(cycle, life);
 }
 
@@ -476,6 +485,8 @@ function layFor(place: Place, seed: number, values: Values): { laid: Values; age
   Object.assign(out.values, gasValues(place.stage, lived));
   // (No shooting stars or flares once a hole has it.)
   if (place.stage === 'swallowed') out.values.moments = 0;
+  // (SUNS LIVE AND DIE: how many suns there are is their own lives' to say, not its age's, till a hole has them.)
+  else if (SUNS_LIVE.on && seed !== HOME_SEED) out.values.systems = values.systems;
   return { laid: out.values as Values, age: out.age };
 }
 
@@ -1023,6 +1034,8 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   fromDot(cosmos, stand.galaxy, stand.dot, standLaid, env, false);
   keepHearts(stand.galaxy, heartOf(standLaid));
   // (NEBULAE: its clouds from the first it is seen, so the old coloured gas never shows on the way in.)
+  // (Its suns first: its clouds are theirs.)
+  joinSuns(stand.galaxy, stand.seed, stand.seed === HOME_SEED ? null : fateOf(fateAt(cosmos.cycle, stand.dot, FATE_BUF)), shareNow(cosmos, values));
   if (NEBULAE.on) joinNebulae(stand.galaxy, shareNow(cosmos, values), stand.seed === HOME_SEED, fateOf(fateAt(cosmos.cycle, stand.dot, FATE_BUF)));
   paceGalaxy(stand.galaxy, state.cosmos.root.sandbox.clock, standLaid);
   followLine(state, stand.galaxy, standLaid);
@@ -1264,6 +1277,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     }
     // FATED (F1, F3, F4): the galaxy's own crashes, on the cosmos's moment, before its step.
     if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
+    if (state.rung === 'galaxy' || state.rung === 'in') joinSuns(galaxy, state.seed, sunsFate(state), shareNow(state.cosmos, values));
     if (NEBULAE.on && (state.rung === 'galaxy' || state.rung === 'in')) joinNebulae(galaxy, shareNow(state.cosmos, values), state.seed === HOME_SEED, state.phase?.life ? fateOf(state.phase.life.fate) : null);
     if (state.rung === 'galaxy') sparkleNow(state, galaxy, values, false);
     // (Not in the frame a dive makes it in: `renderOmega`.)
@@ -1324,9 +1338,11 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   }
 }
 
+/** The fate this galaxy's suns live by (`suns-hookup.ts`): HOME's have none yet, and age as they always did. */
+const sunsFate = (state: OmegaState): Fate | null => (state.seed === HOME_SEED || !state.phase?.life ? null : fateOf(state.phase.life.fate));
 /** THE SPARKLE (`sparkle-hookup.ts`), told the galaxy's life and the universe's moment. */
 function sparkleNow(state: OmegaState, galaxy: StarState, values: Values, whole: boolean): void {
-  joinSparkle(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, shareNow(state.cosmos, values), minutesOf(values), momentOf(state.cosmos), CYCLICAL_CLOCK.now(), whole);
+  joinSparkle(galaxy, state.seed, state.cosmos.n, sunsFate(state), shareNow(state.cosmos, values), minutesOf(values), momentOf(state.cosmos), CYCLICAL_CLOCK.now(), whole);
 }
 
 export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
@@ -1353,6 +1369,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     return;
   }
   const gv = galaxyValues(state, values);
+  if (env.still === true) joinSuns(galaxy, state.seed, sunsFate(state), shareNow(state.cosmos, values), true);
   if (env.still === true) sparkleNow(state, galaxy, values, true);
   const crowd = CROWD_OF.get(galaxy);
   if (crowd !== undefined) {

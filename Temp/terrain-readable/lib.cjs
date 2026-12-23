@@ -24,9 +24,10 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 function load({ rev, plants = [], bare = false, styles = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
-  // (A commit's own files, which may not be here any more.)
-  const names = new Set(fs.readdirSync(TERRAIN));
-  if (rev !== undefined) for (const n of execFileSync('git', ['ls-tree', '--name-only', `${rev}:${REL}/terrain`], { cwd: ROOT, encoding: 'utf8' }).split('\n')) names.add(n);
+  // (A commit's own files, which may not be here any more; and the folder beside them: WHO LIVES WHERE's law, terrain/grown/.)
+  const names = new Set(['', 'grown/'].flatMap((d) => fs.readdirSync(path.join(TERRAIN, d)).filter((n) => n.endsWith('.ts')).map((n) => d + n)));
+  if (rev !== undefined) for (const n of execFileSync('git', ['ls-tree', '-r', '--name-only', `${rev}:${REL}/terrain`], { cwd: ROOT, encoding: 'utf8' }).split('\n')) names.add(n);
+  fs.mkdirSync(path.join(dir, 'grown'));
   for (const f of [...names].filter((n) => n.endsWith('.ts'))) {
     let t;
     try {
@@ -89,6 +90,7 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
     PAPER: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')).PAPER : { on: false },
     T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
+    LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
     G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, dyes: get(path.join(SF, 'draw-marks.ts')),
     style: styles ? get(path.join(TERRAIN, 'ground-style.ts')) : null,
