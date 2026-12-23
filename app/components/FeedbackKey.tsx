@@ -26,6 +26,10 @@ export type FeedbackItem = { kind: HistoryKind; ref: string; title: string; make
 
 type Press = 'not_for_me' | 'less' | 'more';
 
+/** What has been pressed on one key: one thing about the result itself (the newest of the two wins), and the maker's own. */
+export type FeedbackHeld = { thing: 'not_for_me' | 'more' | null; less: boolean };
+export const NOTHING_HELD: FeedbackHeld = { thing: null, less: false };
+
 /** The trigger as the last part of a key: `PLATE` with no side padding (the brackets are the key's own). */
 const PLATE_IN_KEY = PLATE.replace(/(^|\s)(?:max-sm:)?px-1(?=\s|$)/g, '$1').replace(/\s+/g, ' ').trim();
 const ITEM = `${PLATE} block w-full text-left whitespace-nowrap`;
@@ -38,6 +42,7 @@ export default function FeedbackKey({
   onNotForMe,
   inCard = false,
   inKey = false,
+  held,
 }: {
   item: FeedbackItem;
   /** The reason this result is here, in words; WHY THIS shows it. Left out, there is no WHY THIS. */
@@ -52,13 +57,14 @@ export default function FeedbackKey({
   inCard?: boolean;
   /** The key as the last part of a SplitKey (`⋯ ]`, no side padding), as MEDIA's GRID cards draw the arrow. */
   inKey?: boolean;
+  /** What was pressed, kept by the caller, for a key that leaves the page and comes back (behind a card's dots): pressed again it is still taken back. */
+  held?: readonly [FeedbackHeld, (next: FeedbackHeld) => void];
 }) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
-  /** What has been pressed here: one thing about the result itself (the newest of the two wins), and the maker's own. */
-  const [thing, setThing] = useState<'not_for_me' | 'more' | null>(null);
-  const [less, setLess] = useState(false);
+  const own = useState<FeedbackHeld>(NOTHING_HELD);
+  const [{ thing, less }, setHeld] = held ?? own;
   const [whyShown, setWhyShown] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const key = useRef<HTMLButtonElement | null>(null);
@@ -145,8 +151,7 @@ export default function FeedbackKey({
     // Pressed again: taken back. SHOW LESS is the maker's own row; the other two are one row about this thing.
     if (action === 'less' ? less : thing === action) {
       await (action === 'less' ? forgetOne('maker', makerRef(item.maker)) : forgetOne(item.kind, item.ref));
-      if (action === 'less') setLess(false);
-      else setThing(null);
+      setHeld(action === 'less' ? { thing, less: false } : { thing: null, less });
       setNote('TAKEN BACK.');
       return;
     }
@@ -160,8 +165,7 @@ export default function FeedbackKey({
       setNote('NOT KEPT: YOUR HISTORY IS PAUSED.');
       return;
     }
-    if (action === 'less') setLess(true);
-    else setThing(action);
+    setHeld(action === 'less' ? { thing, less: true } : { thing: action, less });
     setNote(action === 'more' ? 'NOTED: MORE LIKE THIS.' : action === 'less' ? 'NOTED: LESS FROM THEM.' : 'NOTED: NOT FOR ME.');
   };
 
