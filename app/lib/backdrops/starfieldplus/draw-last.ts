@@ -17,6 +17,7 @@ import { BLOOM_DOTS, farCells, scratch } from './draw-lists';
 import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
+import { flashing } from './inside';
 
 /**
  * NEVER LOST: a small dotted bracket round the sun followed, fading in over the PULL-BACK's first stretch. Its four corners
@@ -56,7 +57,8 @@ export function drawLast(f: DrawBodies): void {
   // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
   // it adjusts only while zoomed onto a system.
   // (OMEGA's is smooth and quick; STARFIELDPLUS, frozen, keeps its steps.)
-  if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, 1);
+  // (A flash of lightning is over before an eye can follow it: `inside.ts`.)
+  if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, flashing(state) ? state.eye.seen : lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, 1);
   else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
   keepGlow(state, values, pixels, airy, farGround);
   showFar(farCells, pixels);

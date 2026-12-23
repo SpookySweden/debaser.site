@@ -18,7 +18,7 @@ import { outerStep } from './framing';
 import { holdStep } from './hands';
 import { CLICK, clickSky, dragStep, panOpen } from './hands-picks';
 import { LOOP, placeCamera } from './new-stars';
-import { ALL_ROUND, DRIFT_SWELL, MOST_STARS, type StarState, type Visit, num, rushMode, simTime, sunTop, warpOf, worldClock, airClock } from './state';
+import { ALL_ROUND, DRIFT_SWELL, MOST_STARS, type StarState, type Visit, num, rushMode, simTime, sunTop, timeStands, warpOf, worldClock, airClock } from './state';
 import { fly } from './step-fly';
 import { terrainAway, terrainCanFollow } from './step-ground';
 import { visitStep } from './step-visit';
@@ -120,6 +120,10 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   if (rate !== undefined) state.heldAir += asked - (state.airRate === undefined ? sandboxStep / slow : ((values.backwards === true ? -1 : 1) * state.airRate) / 60);
   state.clock += 1 / 60;
   if (state.features.omega) {
+    // (Paused, the view's own turn comes to rest over a second or so, and goes on as softly.)
+    const turns = timeStands(state) ? 0 : 1;
+    const off = turns - (state.turns ?? turns);
+    state.turns = env.still === true || Math.abs(off) < 0.004 ? turns : turns - off * 0.94;
     // ONE WORLD CLOCK: the days and the weather go the way time goes, at TIME's pace (R1205-19); run back they stop at the cycle's start, the air too.
     state.heldClock += 1 / 60 - stop(sandboxStep, state.clock - 1 / 60 - state.heldClock);
     if (back && airClock(state) < 0) state.heldAir += airClock(state);
