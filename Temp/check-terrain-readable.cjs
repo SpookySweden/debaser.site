@@ -106,6 +106,8 @@ if (process.argv.includes('--plants')) {
   for (const p of [...PLANTS, { n: 'LONG', at: [...LONG, ...EACH] }]) for (const [file, from] of p.at) if (!text(path.join(TERRAIN, file)).includes(from)) claim('AIMED', false, `plant ${p.n}: its text is gone from ${file}: ${from.slice(0, 60)}`);
   if (failed === 0) claim('AIMED', true, `${PLANTS.length} plants, each text in its file`);
   const L = load({ plants: PLANTS.find((p) => p.n === PLANT)?.at ?? [] });
+  // (Off for visitors since 2026-12-23: this is the check of what it is when on.)
+  L.FIN.READ.on = true;
   const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 
   /** The steepest places of a world, each seen from a little way off (lib.cjs `over`). */
