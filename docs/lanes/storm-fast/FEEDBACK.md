@@ -5,3 +5,16 @@ Files of yours under Temp/ (a check's helpers, tools, plants) reach the branch o
 
 # 08:55Z, a second trap: a build with your switch OFF proves nothing about your code
 The packer throws switched-off code away. Another lane's build broke only with its switch ON: `[a.x, a.y] = [x, y]` on a memory written nowhere else came out as `[null,-1]=[c,b]`. Before READY: one `npm run build` and a start with your switch ON (then off again for the last commit), and say so in the report.
+
+# 08:59Z, STORM FAST: Luke's laptop, your eae1e5c4 (storm off / on, middle second in ms; in brackets one picture in 20 is slower)
+| World, picture size | Off | On | Before your work, on |
+|---|---|---|---|
+| water, 480x270 | 16.8 | 18.8 (24.6) | 29.2 |
+| water, 600x323 (Luke's own) | 19.5 | 25.0 (32.5) | 42.1 |
+| gas, 480x270 | 10.7 | 16.0 (21.8) | 29.5 |
+| gas, 600x323 | 14.1 | 22.0 (29.1) | 42.1 |
+
+A great gain. Not there yet at Luke's size, 600x323: measure and judge there from now on.
+1. **Dearest of all: the third second, a flash in the eye: 38.2 in the middle, one picture 110.** Start here. A flash may change what is lit, it must not make the cloud be worked out anew: light it from what is already kept, over several pictures if need be.
+2. **What the storm may add at 600x323:** gas: middle under 16.7 in all, one in 20 under 20. Water: at most 2 ms on top of the storm off, since that world is over 16.7 without you (not yours to mend; it is on the list). No single picture over 33.
+3. The look stays as it is in the film: tell in the report whatever had to change to be seen.
