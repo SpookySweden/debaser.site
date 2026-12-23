@@ -680,7 +680,8 @@ function ask(clouds: readonly Cloud[], round: View, thread: Helper, now: Now): v
 function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: Now): void {
   const offs = held?.offs ?? new Map<string, number>();
   // (Those you are on your way out of: their own pictures from outside before all else, or the sky round you, growing old, would stay up till they come.)
-  const leaving = (c: Cloud): boolean => c.view.here && c.off > (offs.get(c.stood.name) ?? c.off) + 1e-6 && round.members.includes(c) && c.off >= Math.min(LEAVE, Math.max(SOONEST, OUTER - outward(c) * Math.max(round.took, c.view.took) * TILL));
+  // (Not one your star is in while you come nearer to that: past its middle you are coming still.)
+  const leaving = (c: Cloud): boolean => !(held?.nears === true && rolling(now) && holdsGoal(c)) && c.view.here && c.off > (offs.get(c.stood.name) ?? c.off) + 1e-6 && round.members.includes(c) && c.off >= Math.min(LEAVE, Math.max(SOONEST, OUTER - outward(c) * Math.max(round.took, c.view.took) * TILL));
   const left = clouds.filter(leaving);
   const all = left.length > 0 && left.length === round.members.length;
   for (const c of clouds) offs.set(c.stood.name, c.off);
@@ -700,6 +701,8 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
     }
     return;
   }
+  // (The sky round you, where there is none, before all else.)
+  if (!all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && round.members.some((c) => stillIn(c, round.took))) lookAt(round, true, thread, now, 0);
   // (The two kept ready: a quick one of each first, then from the finest block; for the clouds you head for before all else, for the others at rest and while nothing else is asked.)
   const lacks = (c: Cloud): number => (c.view.asked || !c.view.here ? -1 : [0, 1].find((n) => (c.off > FROM[n] || round.members.includes(c)) && (!isReady(c, n, now, OLD) || (c.side >= FINEST && (c.view.ready[n] as Shot).fine < FINEST))) ?? -1);
   for (const { view } of left) if (thread.looks() < ASKED && !isReady(view.members[0], 0, now) && !view.asked && view.waits === null) lookAt(view, false, thread, now, NEAR);
