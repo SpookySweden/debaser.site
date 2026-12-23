@@ -689,10 +689,13 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
   const left = clouds.filter(leaving);
   const all = left.length > 0 && left.length === round.members.length;
   for (const c of clouds) offs.set(c.stood.name, c.off);
+  // (Whether the cloud your star is in is missing from the sky round you: there is none yet, or it is one of clouds you came through on the way.)
+  const bare = round.here && !round.asked && round.members.some((c) => holdsGoal(c) && round.shown?.a.names.includes(c.stood.name) !== true);
   if (rolling(now)) {
+    // (That sky goes before all else.)
+    if (FIRST_SKY && !all && bare && thread.looks() <= ASKED && held?.nears === true) lookAt(round, true, thread, now, 0);
     // (But for three things. Two that would else not be there at all: a cloud you are leaving that has no picture from outside, and the sky round you in the one your star is in. You will be there when it comes, however slow the machine: the wheel takes you no farther than the star.)
     for (const { view } of left) if (thread.looks() < ASKED && view.shown === null && !view.asked) lookAt(view, false, thread, now, NEAR);
-    if (FIRST_SKY && !all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && held?.nears === true && round.members.some(holdsGoal)) lookAt(round, true, thread, now, 0);
     // (And ONE soft picture, a quarter of a fine one's dots, of a cloud that has grown to more than `GROWN` times the size its own was made for: from a few dots it becomes a small soft cloud, not a few dots standing still. Never two at once, never a second of the same cloud in one roll.)
     if (thread.looks() === 0 && held !== null) {
       const { softened } = held;
@@ -706,7 +709,7 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
     return;
   }
   // (The sky round you, where there is none, before all else.)
-  if (!all && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && round.members.some((c) => stillIn(c, round.took))) lookAt(round, true, thread, now, 0);
+  if (!all && (bare || (round.here && round.shown === null && !round.asked && round.members.some((c) => stillIn(c, round.took)))) && thread.looks() <= ASKED) lookAt(round, true, thread, now, 0);
   // (The two kept ready: a quick one of each first, then from the finest block; for the clouds you head for before all else, for the others at rest and while nothing else is asked.)
   const lacks = (c: Cloud): number => (c.view.asked || !c.view.here ? -1 : [0, 1].find((n) => (c.off > FROM[n] || round.members.includes(c)) && (!isReady(c, n, now, OLD) || (c.side >= FINEST && (c.view.ready[n] as Shot).fine < FINEST))) ?? -1);
   for (const { view } of left) if (thread.looks() < ASKED && !isReady(view.members[0], 0, now) && !view.asked && view.waits === null) lookAt(view, false, thread, now, NEAR);
