@@ -103,8 +103,16 @@ const nearBy = (galaxy: StarState, k: number): number => (k >= 0 && k === galaxy
 const CARRY = { pace: (2 * Math.PI) / 180, least: 40 };
 type Frame = Pick<Camera, 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'fx' | 'fy' | 'fz'>;
 const frameOf = ({ rx, ry, rz, ux, uy, uz, fx, fy, fz }: Camera): Frame => ({ rx, ry, rz, ux, uy, uz, fx, fy, fz });
-/** Each galaxy's view as it was last drawn, and what is left to turn: about (r, u, f), by `angle` at first, step `n` of `of`. */
-const CARRIED = new WeakMap<StarState, { last: Frame; left: { r: number; u: number; f: number; angle: number; n: number; of: number } | null }>();
+type Turn = [r: number, u: number, f: number];
+/** What is left to turn (about its own line, by its length): `d` at first, going at `v` a step then, gone at step `of`. */
+type Left = { d: Turn; v: Turn; n: number; of: number };
+const leftAt = ({ d, v, of }: Left, n: number): Turn => {
+  const k = Math.min(1, n / of);
+  const [a, b] = [1 - k * k * (3 - 2 * k), of * k * (1 - k) * (1 - k)];
+  return [d[0] * a + v[0] * b, d[1] * a + v[1] * b, d[2] * a + v[2] * b];
+};
+/** Each galaxy's view as it was last drawn, what is left to turn, and whether a visit was on. */
+const CARRIED = new WeakMap<StarState, { last: Frame; left: Left | null; on: boolean }>();
 
 /** The turn that takes the camera's frame to `to`, in the camera's own axes. */
 function turnTo(camera: Camera, to: Frame): { r: number; u: number; f: number; angle: number } {
@@ -123,20 +131,31 @@ function turnTo(camera: Camera, to: Frame): { r: number; u: number; f: number; a
 export function turnCamera(galaxy: StarState): void {
   const { camera, visit } = galaxy;
   putOnCell(galaxy);
-  const kept = CARRIED.get(galaxy) ?? { last: frameOf(camera), left: null };
-  if (visit?.carry === true) {
-    delete visit.carry;
-    const turn = turnTo(camera, kept.last);
-    kept.left = turn.angle < 1e-4 ? null : { ...turn, n: 0, of: Math.max(CARRY.least, (1.5 * turn.angle) / CARRY.pace) };
-  } else if (visit === null || (visit.terrain ?? null) !== null) kept.left = null;
+  const kept = CARRIED.get(galaxy) ?? { last: frameOf(camera), left: null, on: visit !== null };
+  // (Left in the middle of a turn, for the open sky: from how it was drawn too.)
+  if (visit?.carry === true || (visit === null && kept.on && kept.left !== null)) {
+    const { last, left: was } = kept;
+    const turn = turnTo(camera, last);
+    // (Still turning from the time before: it goes on at the pace it had, told in the new view's axes.)
+    let v: Turn = [0, 0, 0];
+    if (was !== null) {
+      const [now, before] = [leftAt(was, was.n), leftAt(was, was.n - 1)];
+      const [r, u, f] = [now[0] - before[0], now[1] - before[1], now[2] - before[2]];
+      const [x, y, z] = [last.rx * r + last.ux * u + last.fx * f, last.ry * r + last.uy * u + last.fy * f, last.rz * r + last.uz * u + last.fz * f];
+      v = [camera.rx * x + camera.ry * y + camera.rz * z, camera.ux * x + camera.uy * y + camera.uz * z, camera.fx * x + camera.fy * y + camera.fz * z];
+    }
+    if (visit !== null) delete visit.carry;
+    kept.left = turn.angle < 1e-4 && was === null ? null : { d: [turn.r * turn.angle, turn.u * turn.angle, turn.f * turn.angle], v, n: 0, of: Math.max(CARRY.least, (1.5 * turn.angle) / CARRY.pace) };
+  } else if ((visit?.terrain ?? null) !== null) kept.left = null;
   const { left } = kept;
   if (left !== null) {
     left.n += 1;
-    const k = Math.min(1, left.n / left.of);
-    const { r, u, f } = left;
-    if (k >= 1) kept.left = null;
-    else turnAbout(camera, camera.rx * r + camera.ux * u + camera.fx * f, camera.ry * r + camera.uy * u + camera.fy * f, camera.rz * r + camera.uz * u + camera.fz * f, left.angle * (1 - k * k * (3 - 2 * k)));
+    const [r, u, f] = leftAt(left, left.n);
+    const angle = Math.hypot(r, u, f);
+    if (left.n >= left.of) kept.left = null;
+    else if (angle > 1e-9) turnAbout(camera, (camera.rx * r + camera.ux * u + camera.fx * f) / angle, (camera.ry * r + camera.uy * u + camera.fy * f) / angle, (camera.rz * r + camera.uz * u + camera.fz * f) / angle, angle);
   }
+  kept.on = visit !== null;
   if (visit !== null) visit.carrying = kept.left !== null;
   kept.last = frameOf(camera);
   CARRIED.set(galaxy, kept);
