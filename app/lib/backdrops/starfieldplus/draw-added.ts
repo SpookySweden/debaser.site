@@ -1,5 +1,7 @@
 /* OMEGA's picture, 6: what was added to the sky (loose bodies, holes, the crowd's dots), and its sparks and flashes. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix, pixel } from '../engine';
+import { sweptUp } from './draw-ends';
+import { SUNS_LIVE } from './sun-now';
 import { hotInk, looking } from '../seeing/looking';
 import { type Camera, NEAR_PLANE, type Vec, project } from './universe';
 import { drawnByItsSystem, looseBody } from './loose';
@@ -48,6 +50,8 @@ export function listDots(state: StarState, dots: StarDots, w: number, h: number,
     const lit = light[k];
     if (!(lit > 0)) continue;
     seenAt(state, x[k], y[k], z[k], dotSeen);
+    // (SUNS LIVE AND DIE: the dust its sun's skin has reached is swept up with the worlds there.)
+    if (SUNS_LIVE.on && dots.system !== undefined && dots.system[k] >= 0 && sweptUp(state, dots.system[k], dotSeen)) continue;
     if (rf !== null) {
       // (G1: into the frame, with its system's sun, or as a point of the galaxy.)
       const j = dots.system === undefined ? -1 : dots.system[k];
