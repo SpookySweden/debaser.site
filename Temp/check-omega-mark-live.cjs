@@ -24,7 +24,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const OUT = path.join(process.env.OMEGA_MARK_OUT || path.join(__dirname, 'omega-mark-out'), 'backdrops');
 
 /** Each fault, and the claim that must see it. */
@@ -334,9 +334,9 @@ const ride = (go, how, gap, until, name, look = false) => {
       const u = l > 0 ? Math.max(0, Math.min(1, ((at.x - was.x) * (now.x - was.x) + (at.y - was.y) * (now.y - was.y) + (at.z - was.z) * (now.z - was.z)) / (l * l))) : 0;
       if (off({ x: was.x + (now.x - was.x) * u, y: was.y + (now.y - was.y) * u, z: was.z + (now.z - was.z) * u }, at) < r * 3) bad('3. the way went through a sun', `${name}: ${galaxy.systems[k].name}, frame ${n}`);
     }
-    // (A world goes round its sun, and the view he set off from with it: each frame against where the world is in it.)
+    // (A world goes round its sun, and the view he set off from with it: each frame against where the world is in it. One that swept by of itself, farther in the frame than it is off, a hair more.)
     const stand = places();
-    stand.forEach((at, p) => { if (Math.min(off(was, stood[p]), off(was, at)) > off(now, at) * 1.21) bad('3. a world came nearer too fast', `${name}: ${(off(was, stood[p]) / off(now, at)).toFixed(2)} times in frame ${n}`); });
+    stand.forEach((at, p) => { if (Math.min(off(was, stood[p]), off(was, at)) > off(now, at) * (off(stood[p], at) > off(now, at) ? 1.25 : 1.21)) bad('3. a world came nearer too fast', `${name}: ${(off(was, stood[p]) / off(now, at)).toFixed(2)} times in frame ${n}`); });
     stood = stand;
     const [read1, scale1] = [ruler(go), O.scaleOf(go.state)];
     // (From the drift, the heart or the galaxy's middle it is counted from the star once he is half way: a number, not the picture.)
@@ -695,10 +695,23 @@ part('today', inFour(() => {
   };
   const sun = (go, keep) => { go.act('follow'); go.step(400); go.draw(); const s = DL.scratch; for (let n = 0; n < DL.drawnLast.is; n += 1) if (s.kind[n] === 0 && s.system[n] === go.state.galaxy.visit.system) { go.click(s.sx[n], s.sy[n]); break; } for (let n = 0; n < 6; n += 1) { go.step(20); keep(); } };
   const drag = (go, keep) => { go.press(200, 100); for (let n = 0; n < 12; n += 1) { go.env.pointer = { x: 200 + n * 4, y: 100 + n, down: true }; go.step(); } go.lift(); go.step(3); keep(); };
-  for (const [what, script] of Object.entries({ 'the wheel with nothing marked': rolls, 'a click on a world': world, 'a click on his own sun': sun, 'a drag': drag })) {
-    const [a, b] = [run(false, script), run(true, script)];
-    a.forEach((one, n) => { if (one !== b[n]) bad(`6. ${what} is not as it was`, `picture ${n}`); });
+  const scripts = { 'the wheel with nothing marked': rolls, 'a click on a world': world, 'a click on his own sun': sun, 'a drag': drag };
+  // (Switched on and off, each in a process of its own, the same things in the same order: what one sky leaves behind, clouds made, is drawn in the next.)
+  const side = process.env.OMEGA_MARK_SIDE;
+  if (side !== undefined) {
+    console.log(`SIDE ${JSON.stringify(Object.values(scripts).map((script) => run(side === 'on', script)))}`);
+    return;
   }
+  const [off_, on_] = ['off', 'on'].map((which) => {
+    const { stdout } = spawnSync(process.execPath, [__filename], { encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, OMEGA_MARK_SIDE: which, OMEGA_MARK_ONLY: 'today', OMEGA_MARK_KIND: hereName } });
+    const line = stdout.split('\n').find((l) => l.startsWith('SIDE '));
+    if (line === undefined) throw new Error(`the side switched ${which} said nothing`);
+    return JSON.parse(line.slice(5));
+  });
+  Object.keys(scripts).forEach((what, k) => {
+    if (off_[k].length === 0) bad(`6. ${what}: nothing was looked at`, '');
+    off_[k].forEach((one, n) => { if (one !== on_[k][n]) bad(`6. ${what} is not as it was`, `picture ${n}`); });
+  });
   // Switched off: a click on another star flies there, as it did.
   ML.MARK_LIVE.on = false;
   const go = to(inHere(), 'a system');
