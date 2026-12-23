@@ -187,9 +187,9 @@ async function differ(a, b) {
       await one.key('backwards');
       await sleep(4000);
       const corner = await one.page.evaluate(() => [...document.querySelectorAll('[data-time-scale], [data-cyclical-clock]')].map((el) => el.textContent).join(' | '));
-      // (The two words are Luke's to choose, `readout.ts` BACK_WORDS: without them BACKWARDS, and F in an element of its own, grey.)
+      // (Luke, 2026-12-23: REPLAY; and F in an element of its own, grey: `readout.ts` BACK_WORDS.)
       const grey = await one.page.evaluate(() => /^F /.test(document.querySelector('[data-cyclical-then]')?.textContent ?? ''));
-      say((/BACKWARDS/.test(corner) && grey) || (/REPLAY/.test(corner) && / THEN( |$)/.test(corner)), `the corner running back: ${corner}${grey ? ' (F is grey)' : ''}`);
+      say(/REPLAY/.test(corner) && grey && !/ THEN( |$)/.test(corner), `the corner running back: ${corner}${grey ? ' (F is grey)' : ''}`);
       fs.writeFileSync(path.join(SHOTS, 'corner-page.png'), await one.page.screenshot());
       await one.page.locator('.cyclical-readout-label').screenshot({ path: path.join(SHOTS, 'corner.png') });
       return;
@@ -200,7 +200,12 @@ async function differ(a, b) {
     const second = await visitor(browser, chosen, 'the second page, opened 30 s after');
     const first = await coming;
     console.log(`       (both there ${((Date.now() - opened) / 1000).toFixed(0)} s after the first was opened)`);
+    const drawn = () => Promise.all([first, second].map(({ page }) => page.evaluate(() => window.__drawn)));
+    const before = await drawn();
     await sleep(25_000);
+    // (Under four pictures a second a world can't keep up, `world-clock.ts` CATCH: two pages on such a machine say nothing of each other.)
+    const rate = (await drawn()).map((n, k) => (n - before[k]) / 25);
+    console.log(`       (pictures a second: ${rate.map((n) => n.toFixed(1)).join(' and ')})`);
     const [a, b] = await Promise.all([first, second].map(({ page }) => page.screenshot()));
     await sleep(20_000);
     const later = await first.page.screenshot();
@@ -208,7 +213,8 @@ async function differ(a, b) {
     fs.writeFileSync(path.join(SHOTS, 'first.png'), a);
     fs.writeFileSync(path.join(SHOTS, 'second.png'), b);
     fs.writeFileSync(path.join(SHOTS, 'later.png'), later);
-    say(two < on / 2, `the two pages' world differs over ${(two * 100).toFixed(1)}% of its picture, one page 20 s on over ${(on * 100).toFixed(1)}%`);
+    // (Said, not asked: each page looks from where its own way left it, and turns slowly by itself. That it is one world, cell for cell from one view: the check's `same`.)
+    console.log(`       the two pages' world differs over ${(two * 100).toFixed(1)}% of its picture, each from its own side; one page 20 s on over ${(on * 100).toFixed(1)}%`);
     await sharp({ create: { width: WIDE + 12, height: TALL, channels: 3, background: '#808080' } })
       .composite([{ input: await sharp(a).extract({ left: WIDE / 4, top: 0, width: WIDE / 2, height: TALL }).toBuffer(), left: 0, top: 0 }, { input: await sharp(b).extract({ left: WIDE / 4, top: 0, width: WIDE / 2, height: TALL }).toBuffer(), left: WIDE / 2 + 12, top: 0 }])
       .png().toFile(path.join(SHOTS, 'two-pages.png'));

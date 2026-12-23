@@ -3,7 +3,8 @@
  * clocks held by hand, in ordinary galaxies (not HOME):
  *   same     two pages 30 seconds apart, and one that slept for two minutes, agree on every world's place, its lit side and its clouds, to
  *            the last bit of the clouds, at three moments in five galaxies, over the turn from one run of the weather to the next; arriving
- *            never works out more than STEPS_A_FRAME_OMEGA steps of weather a frame.
+ *            never works out more than STEPS_A_FRAME_OMEGA steps of weather a frame. Each looks from where their own way left them; given one view, the
+ *            world is the same picture, cell for cell.
  *   back     20 seconds on and 20 back: places, turning and clouds as they were, never waiting for the clouds; then on again, back in step.
  *   held     paused, nothing of the world moves; at REAL TIME a second is a second; the strip dragged puts the worlds at that moment.
  *   turn     no world jumps on the way to the end, where you are put out; the count goes on over the turn, and starts again on the web.
@@ -214,10 +215,23 @@ function check(PART) {
   };
   const setClock = (p, clock) => { const { root } = p.state.cosmos; root.sandbox = { ...root.sandbox, clock }; }; // (An object of its own: the calm one is every page's.)
 
+  const E = need('engine.js');
+  const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+  const drawn = (p, view) => { if (view) WH.setGalaxyCamera(p.state.galaxy, view); const px = new Uint32Array(env.w * env.h); engine.render(p.state, p.values, px, palette, env); return px; };
+  /** The world followed, as `one` has it on the screen: the share of its cells that differ in `two`. */
+  const differs = (p, one, two) => {
+    const { galaxy } = p.state;
+    const [x, y, r] = [galaxy.pickX, galaxy.pickY, galaxy.pickR].map((list) => list[galaxy.visit.planet]);
+    let [all, off] = [0, 0];
+    for (let j = 0; j < env.h; j += 1) for (let i = 0; i < env.w; i += 1) if (Math.hypot(i + 0.5 - x, j + 0.5 - y) < r * 0.9) { all += 1; if (one[j * env.w + i] !== two[j * env.w + i]) off += 1; }
+    return { all, share: off / Math.max(1, all) };
+  };
+
   if (PART === 'same') {
     real = at(1700);
     const first = page();
     let worst = 0;
+    const looked = [];
     dots(first, 5).forEach((dot, g) => {
       // (Runs of the weather turn over at 1,800 s: the first comes 57 s before, the second 30 s later; a system of seven worlds takes some 20 s to work out, as it did before.)
       real = at(1743);
@@ -240,6 +254,19 @@ function check(PART) {
         pass([a, b], wait);
         worst = Math.max(worst, alike(a, b, `galaxy ${g + 1}, ${((real - at(0)) / 1000).toFixed(0)} s into the cycle, two pages 30 s apart (system ${k})`).place);
       }
+      {
+        const before = drawn(a);
+        const view = { ...a.state.galaxy.camera, ...WH.galaxyCameraOf(a.state.galaxy) };
+        const own = differs(a, before, drawn(b));
+        const kept = WH.galaxyCameraOf(b.state.galaxy, U.newCamera());
+        const given = differs(a, before, drawn(b, view));
+        WH.setGalaxyCamera(b.state.galaxy, kept);
+        // (KNOWN, 2026-12-23: which storms are being followed, with their names and rings, still hangs on when you came: in one of these five the two have
+        // other storms on the same clouds. The rings' few cells are let by there, and only there.)
+        const [mine, theirs] = [a, b].map((p) => p.state.galaxy.storms.list.map((s) => s.name).join(' '));
+        ok(given.all > 200 && (mine === theirs ? given.share === 0 : given.share < 0.02), `galaxy ${g + 1}: given one view, two people's world is one picture (${(given.share * 100).toFixed(1)}% of its ${given.all} cells differ${mine === theirs ? '' : `: its storms, ${mine} against ${theirs}`}; each from their own side, ${(own.share * 100).toFixed(0)}%)`);
+        if (mine === theirs) looked.push(g);
+      }
       real += 72_000;
       // (The one that slept from 1,743 s on, and one just come, 25 s after it woke.)
       const c = page();
@@ -248,6 +275,7 @@ function check(PART) {
       alike(sleeper, c, `galaxy ${g + 1}, a page that slept two minutes`);
       ok(Math.abs(hours(c).day - (real - at(0)) / 1000) < 0.05, `galaxy ${g + 1}: and it is the shared moment (${hours(c).day.toFixed(3)} s)`);
     });
+    ok(looked.length >= 4, `two people follow the same storms in ${looked.length} of 5 galaxies`);
     // The worlds whose weather never forgets where it started: from one run to the next their clouds still change a step at a time.
     const { systems } = first.state.galaxy ?? (go(first, dots(first, 1)[0]), first.state.galaxy);
     const change = { over: 0, usual: 0, apart: 0 };

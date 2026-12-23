@@ -20,6 +20,8 @@ import { cycleAt, scaleAt, STILL_FROM } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOf, specOfDot, sunOf, workAhead } from './galaxies';
+import { NEBULAE } from '../starfieldplus/nebula/live';
+import { joinNebulae } from './nebula-hookup';
 import { HOME } from './home-switch';
 import { joinSparkle } from './sparkle-hookup';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
@@ -55,7 +57,9 @@ import { goIn, goingIn, wheelMeansGo } from './click-go';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, spreadAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
-import { SCALES, STRIPS } from './readout';
+import { GROUND, SCALES, STRIPS, WAYS } from './readout';
+import { groundStep, LOW, never, newGroundWords, SHARE_MS, viewOf, type GroundWords } from './ground-words';
+import { awayOf, terrainWorld } from '../starfieldplus/terrain';
 import { easedShare, heldShare, HOUR_S, timeHeld, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
@@ -1016,6 +1020,8 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   const standLaid = skyValues(stand.galaxy, stand.seed, stand.laid); // SKY
   fromDot(cosmos, stand.galaxy, stand.dot, standLaid, env, false);
   keepHearts(stand.galaxy, heartOf(standLaid));
+  // (NEBULAE: its clouds from the first it is seen, so the old coloured gas never shows on the way in.)
+  if (NEBULAE.on) joinNebulae(stand.galaxy, shareNow(cosmos, values), stand.seed === HOME_SEED, fateOf(fateAt(cosmos.cycle, stand.dot, FATE_BUF)));
   paceGalaxy(stand.galaxy, state.cosmos.root.sandbox.clock, standLaid);
   followLine(state, stand.galaxy, standLaid);
   starfieldplusEngine.step(stand.galaxy, standLaid, { ...env, pointer: null });
@@ -1234,6 +1240,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     }
     // FATED (F1, F3, F4): the galaxy's own crashes, on the cosmos's moment, before its step.
     if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
+    if (NEBULAE.on && (state.rung === 'galaxy' || state.rung === 'in')) joinNebulae(galaxy, shareNow(state.cosmos, values), state.seed === HOME_SEED, state.phase?.life ? fateOf(state.phase.life.fate) : null);
     if (state.rung === 'galaxy') sparkleNow(state, galaxy, values, false);
     // (Not in the frame a dive makes it in: `renderOmega`.)
     // (Nor is anything in the hand while you go in, nor while a sinking body is held: FATED.)
@@ -1356,6 +1363,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   // HOME's LIFE and ENTROPY keys (`home-show-sky.ts`).
   if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') drawHomeShow(state, showAsk(state, galaxy, gv, values), scaleOf(state), (k, p) => planetOnScreen(galaxy, k, p, env), pixels, palette, env.w, env.h, env.ground ?? 0);
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
+  groundLook(galaxy, env.still === true);
   roomWatch(state, galaxy);
 }
 
@@ -1830,6 +1838,35 @@ function rulerReading(state: OmegaState, values: Values): Reading {
   return { id: 'ruler-ly', label: 'RULER', value: ly, most: UNIVERSE_LY, quiet: true };
 }
 
+/** WHERE AM I, LOW OVER A WORLD (`ground-words.ts`): each galaxy's ground as the corner last had it, while the view is low over one. */
+const GROUND_OF = new WeakMap<StarState, GroundWords>();
+/** One picture's share of it: the world TERRAIN's camera is over, near enough that its ground stands up; let go from higher, or anywhere else (a gas world and an anomaly have no ground, and a moon none to come down to). */
+function groundLook(galaxy: StarState, still: boolean): void {
+  const visit = galaxy.visit;
+  const terrain = visit?.terrain ?? null;
+  const known = GROUND_OF.get(galaxy);
+  const high = terrain === null ? Infinity : awayOf(terrain.c) - 1;
+  const world = visit === null || terrain === null || visit.planet < 0 || high > (known === undefined ? LOW.from : LOW.till) ? null : terrainWorld(galaxy.terrain, galaxy.systems, terrain.system, terrain.planet);
+  const from = CYCLICAL_CLOCK.perf();
+  const ground = known ?? newGroundWords();
+  const middle = world === null || terrain === null ? null : viewOf(ground, world, terrain.c, still);
+  if (world === null || middle === null) {
+    if (known !== undefined) GROUND_OF.delete(galaxy);
+    return;
+  }
+  if (known === undefined) GROUND_OF.set(galaxy, ground);
+  groundStep(ground, world, galaxy.terrain.seen.get(world.key)?.tiles.rivers ?? null, middle, CYCLICAL_CLOCK.now(), still ? never : () => CYCLICAL_CLOCK.perf() - from >= SHARE_MS);
+}
+/** ...as quiet readings, for the corner's line (`readout.ts` `groundLine`). */
+function groundReadings(galaxy: StarState): Reading[] {
+  const said = GROUND_OF.get(galaxy)?.said ?? null;
+  if (said === null) return [];
+  const quiet = true as const;
+  const here: Reading = { id: 'ground', label: 'UNDER YOU', value: said.word, most: GROUND.length - 1, quiet };
+  if (said.thing < 0) return [here];
+  return [here, { id: 'ground-to', label: 'NEAREST', value: said.thing, most: GROUND.length - 1, quiet }, { id: 'ground-km', label: 'HOW FAR', value: said.km, most: Math.max(1, said.km), quiet }, { id: 'ground-way', label: 'WHICH WAY', value: said.way, most: WAYS.length - 1, quiet }];
+}
+
 /** The `scale` reading (push 3; quiet: the readout's, not a meter of the window's): which of SCALES is in view, for the readout's title after the phase. */
 function scaleReading(state: OmegaState): Reading {
   return { id: 'scale', label: 'SCALE', value: scaleOf(state), most: SCALES.length - 1, quiet: true };
@@ -1876,6 +1913,7 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     out.push(...quietReadings(galaxy.systems, galaxy.visit, shown));
     // GALAXY MEANING M8a: the chart in the corner (none while `CHART.on` is off).
     out.push(...chartReadings(state.seed, galaxy, structure, shown));
+    if (scaleOf(state) === 3) out.push(...groundReadings(galaxy));
     // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
     if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
     if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') out.push(...showReadings(state, showAsk(state, galaxy, galaxyValues(state, values), values)));
