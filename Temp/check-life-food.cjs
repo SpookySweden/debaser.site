@@ -407,9 +407,9 @@ const heart = (npc, share) => npc.life.change(Math.round(npc.life.max * share) -
   const here = { x: s.x, y: s.y };
   const steady = farm.kept(here);
   const strip = farm.lands[0].strips[0];
-  Object.assign(strip, { state: 'ripe', by: s });
+  Object.assign(strip, { state: 'ripe', by: s, grown: DATA.strip.ripeAfter });
   near(farm.kept(here), steady, 'a ripe strip makes nobody rich overnight');
-  Object.assign(strip, { state: 'rough', by: null });
+  Object.assign(strip, { state: 'rough', by: null, grown: 0 });
   // Asked to share it: who is asked decides, and the same people decide the same.
   const outsider = village.everyone.find((n) => n.years >= 18 && !farm.mayEat(n, s));
   assert.ok(outsider, 'there is somebody who may not eat from it');
