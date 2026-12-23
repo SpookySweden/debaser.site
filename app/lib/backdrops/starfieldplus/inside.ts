@@ -608,7 +608,7 @@ function look(storms: Storms, pixels: Uint32Array, w: number, h: number, view: I
       // LIGHTNING FROM INSIDE: the nearer the look passes it the brighter, the cloud between taking its share, its billows showing.
       const toward = Math.max(0, Math.min(last, sx * nx + sy * ny + sz * nz));
       const miss = Math.hypot(sx - nx * toward, sy - ny * toward, sz - nz * toward) / tall;
-      glow = light * Math.exp(-near * thickness * 0.1) * (0.92 / (1 + miss * miss * 3.2) + 0.12) * (0.75 + 1.5 * billow);
+      glow = light * Math.exp(-near * thickness * 0.1) * (0.8 / (1 + miss * miss * 3.2) + 0.12) * (0.75 + 1.5 * billow);
     }
     glows[k][g] = Math.max(0, glow) * under;
   };
