@@ -69,7 +69,7 @@ import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type L
 import { fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
 import { swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
-import { nightOf, shareAlight } from './nightmap';
+import { nightOf, shareAlight, skyLit } from './nightmap';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
 import { airClock, worldClock } from '../starfieldplus/state';
@@ -1341,9 +1341,11 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   else if (AUTO.on && galaxy.gov.night !== undefined) Object.assign(galaxy.gov, { level: 0, ground: 0, night: undefined });
   // FOUR WAYS OF SEEING: the galaxies about you keep the inks they had on the web as you came in, so another layer has its own made.
   if (state.sky) state.sky = skyIn(state.sky, SEEING.layer, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (dot) => webInkOf(state.cosmos, dot); });
-  farSky.list = skyShown(state);
   farSky.hour = shareNow(state.cosmos, values);
-  farSky.near = nightOf(state.cosmos.cycle, state.sky ?? null, farSky.hour, () => { webColours(state.cosmos, palette, env.ground ?? 0); return (dot) => webInkOf(state.cosmos, dot); }, palette, env.ground ?? 0);
+  // (The web's inks as they are now, worked out once for the two that ask.)
+  const inks = webInks(state, palette, env.ground ?? 0);
+  farSky.list = ovalsNow(state, values, palette, env.ground ?? 0, inks);
+  farSky.near = nightOf(state.cosmos.cycle, state.sky ?? null, farSky.hour, inks, palette, env.ground ?? 0);
   farSky.share = shareAlight(state.cosmos.cycle, farSky.hour);
   try {
     starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
@@ -1406,8 +1408,19 @@ function aroundLight(state: OmegaState): number {
 
 /** The sky as drawn now: it gives way to the web's own picture round the galaxy (the same galaxies: never both at once). */
 let skyFaded: { from: SkyGalaxy[] | null; step: number; list: SkyGalaxy[] } = { from: null, step: -1, list: [] };
-export function skyShown(state: OmegaState): SkyGalaxy[] | null {
-  const sky = state.sky ?? null;
+/** The web's own ink for each of its dots as they are now, worked out when first asked for. */
+function webInks(state: OmegaState, palette: Palette, ground: number): () => (dot: number) => number {
+  let inkOf: ((dot: number) => number) | null = null;
+  return () => {
+    if (inkOf === null) webColours(state.cosmos, palette, ground);
+    return (inkOf ??= (dot) => webInkOf(state.cosmos, dot));
+  };
+}
+/** The ovals the sky is drawn with at this moment: those alight on the map (`skyLit`), giving way to the web's own picture (`skyShown`). */
+export function ovalsNow(state: OmegaState, values: Values, palette: Palette, ground: number, inks = webInks(state, palette, ground)): SkyGalaxy[] | null {
+  return skyShown(state, state.sky ? skyLit(state.cosmos.cycle, state.sky, shareNow(state.cosmos, values), inks, palette, ground) : null);
+}
+export function skyShown(state: OmegaState, sky: SkyGalaxy[] | null = state.sky ?? null): SkyGalaxy[] | null {
   if (sky === null) return null;
   const light = aroundLight(state);
   if (light <= 0) return sky;

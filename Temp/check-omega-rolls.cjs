@@ -21,6 +21,12 @@
  *      (drawn again it is the same, made in slices as a browser makes it or not), and one ESC is back in orbit;
  *  12. motion off, one flick from far out goes into the galaxy the same rolls one at a time go into;
  *  13. a roll out undoes a roll in, past a heart too.
+ *  (14 and 15 are MARK AND GO's.)
+ *  16. rolled out from a world's ground, to its orbit, to its sun and on, no frame starts the view turning or spinning by more than 2 degrees
+ *      over the frame before (LOOSE ENDS, 2026-12-23: letting go of the ground it spun by up to 175 degrees at once; stepped out to its sun it
+ *      set off at full speed, for a cell that was never its sun's), and the way out takes no more rolls for it;
+ *  17. a roll that ends a flight to a world lands looking at that world: no frame of the landing turns the view by more than a flight may, 2.4 degrees
+ *      (the same day: 34 to 43 degrees in one frame, to put the world's SUN on the cell the road kept).
  *
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/knobs.ts app/lib/backdrops/wheel.ts app/lib/backdrops/engine.ts --outDir Temp/omega-rolls-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
@@ -609,11 +615,101 @@ for (let k = 0; k < 24; k += 1) {
   for (const line of wrong) problems.set(`7. the wheel: ${line}`, { n: 1, first: '' });
 }
 
-console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${stands} with a galaxy from its own sky, ${rests} rests), out from ${[...outOf].join(', ')}; ${told.past} times past a heart to a star beyond it, ${told.flung} flung out, ${told.stills} still pictures, ${told.grounds} grounds stood on, ${told.flicks} flicks, ${told.mirrored} rolls undone (${told.beyond} with the heart nearer)`);
+/* ---- 16, 17: off a world, and a flight to one that a roll ends */
+{
+  const { goTo } = require(path.join(OUT, 'starfieldplus/flights.js'));
+  const { bodiesOf } = require(path.join(OUT, 'starfieldplus/layers.js'));
+  const AXES = ['rx', 'ry', 'rz', 'ux', 'uy', 'uz', 'fx', 'fy', 'fz'];
+  const viewOf = ({ camera }) => Object.fromEntries(AXES.map((k) => [k, camera[k]]));
+  /** How far one view is turned from another, its spin about the line you look along counted too, in degrees. */
+  const turned = (a, b) => (Math.acos(Math.max(-1, Math.min(1, (AXES.reduce((sum, k) => sum + a[k] * b[k], 0) - 1) / 2))) * 180) / Math.PI;
+  /** A world with ground (a rocky one) of the first systems: where the terrain's own camera takes over. */
+  const rockyOf = (galaxy) => {
+    const of = bodiesOf(galaxy.systems);
+    for (let k = 0; k < Math.min(60, galaxy.systems.length); k += 1) {
+      const p = galaxy.systems[k].planets.findIndex((planet, n) => planet.radius <= 0.36 && of[k].bodies.some((b) => b.planet === n && b.moon === -1 && b.kind !== 'gas' && b.kind !== 'anomaly'));
+      if (p >= 0 && galaxy.sb.how[k] === 0) return [k, p];
+    }
+    return null;
+  };
+  Object.assign(told, { offs: 0, grounded: 0, landed: 0 });
+  for (const dot of others(0.3, ['spiral', 'giant'], 6)) for (const from of ['the web', 'a star']) {
+    const go = journey(0.3);
+    const { state } = go;
+    if (!enter(go, dot, 5)) continue;
+    go.point(240, 135);
+    const { galaxy } = state;
+    const world = rockyOf(galaxy);
+    if (world === null) continue;
+    if (from === 'a star') for (let n = 0; n < 900 && O.scaleOf(state) < 2; n += 1) {
+      if (n % 5 === 0) go.act('wheel-in');
+      go.step();
+    }
+    goTo(galaxy, world[0], go.v, world[1]);
+    for (let n = 0; n < 1200 && galaxy.visit.arrive < 1; n += 1) go.step();
+    for (let n = 0; n < 60; n += 1) go.step();
+    for (let n = 0; n < 400 && (galaxy.visit.terrain ?? null) === null; n += 1) {
+      if (n % 6 === 0) go.act('wheel-in');
+      go.step();
+    }
+    for (let n = 0; n < 60; n += 1) go.step();
+    let was = viewOf(galaxy);
+    let turn = 0;
+    let ground = (galaxy.visit.terrain ?? null) !== null;
+    if (ground) told.grounded += 1;
+    let sun = false;
+    for (let n = 0; n < 1500 && state.rung === 'galaxy' && !(sun && O.scaleOf(state) < 2); n += 1) {
+      if (n % 6 === 0) go.act('wheel-out');
+      const scale = O.scaleOf(state);
+      go.step();
+      if (state.rung !== 'galaxy') break;
+      const now = viewOf(galaxy);
+      const by = turned(was, now);
+      const on = (galaxy.visit.terrain ?? null) !== null;
+      if (n > 0 && !on && by - turn > 2) bad(ground ? '16. as a world let go of the view, it was swung or spun at once' : '16. on the way out from a world, the view was swung at once', `galaxy ${dot}, come from ${from}, frame ${n}, ${scale === 3 ? 'at the world' : 'at its sun'}: ${by.toFixed(1)} degrees, ${turn.toFixed(1)} the frame before`);
+      [was, turn, ground] = [now, by, on];
+      sun ||= galaxy.visit.planet < 0;
+    }
+    if (!sun) bad('16. rolled out and out, never off the world', `galaxy ${dot}`);
+    else told.offs += 1;
+  }
+  for (const dot of others(0.3, ['spiral', 'giant'], 6)) for (const how of ['wheel-in', 'wheel-out']) for (const [x, y] of [[240, 135], [330, 170]]) {
+    const go = journey(0.3);
+    const { state } = go;
+    if (!enter(go, dot, 5)) continue;
+    const { galaxy } = state;
+    go.point(x, y);
+    // (Still far from its star: the road keeps that star on its cell.)
+    for (let n = 0; n < 700 && !(galaxy.visit.spot === undefined && galaxy.visit.off !== undefined && O.scaleOf(state) === 1); n += 1) {
+      if (n % 5 === 0) go.act('wheel-in');
+      go.step();
+    }
+    const { visit } = galaxy;
+    if (visit.spot !== undefined || visit.off === undefined || galaxy.systems[visit.system].planets.length === 0) continue;
+    goTo(galaxy, visit.system, go.v, 0);
+    for (let n = 0; n < 40; n += 1) go.step();
+    if (galaxy.visit.arrive >= 1) continue;
+    go.act(how);
+    let was = null;
+    for (let n = 0; n < 120; n += 1) {
+      const before = galaxy.visit.arrive;
+      go.step();
+      const now = viewOf(galaxy);
+      const by = was === null ? 0 : turned(was, now);
+      if (before < 1 && galaxy.visit.arrive >= 1) told.landed += 1;
+      if (by > 2.5) bad('17. a roll ended a flight to a world, and the view swung as it landed', `galaxy ${dot}, ${how}, pointer ${x}, ${y}: ${by.toFixed(1)} degrees in a frame`);
+      was = now;
+    }
+    // (Rolled out, past the world's own far end, it goes on to its sun: by design.)
+    if (how === 'wheel-in' && galaxy.visit.planet !== 0) bad('17. a roll ended a flight to a world, and it was let go', `galaxy ${dot}, ${how}`);
+  }
+}
+
+console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${stands} with a galaxy from its own sky, ${rests} rests), out from ${[...outOf].join(', ')}; ${told.past} times past a heart to a star beyond it, ${told.flung} flung out, ${told.stills} still pictures, ${told.grounds} grounds stood on, ${told.flicks} flicks, ${told.mirrored} rolls undone (${told.beyond} with the heart nearer), ${told.offs} times off a world (${told.grounded} from its ground), ${told.landed} flights to a world ended by a roll`);
 for (const [what, { n, first }] of [...problems].sort()) console.error(`FAIL ${what}: ${n} frames. The first: ${first}`);
-if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || stands < 10 || rests < 3 || told.past < 5 || told.flung < 6 || told.stills < 100 || told.grounds < 2 || told.flicks < 8 || told.mirrored < 20 || told.beyond < 3) {
+if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || stands < 10 || rests < 3 || told.past < 5 || told.flung < 6 || told.stills < 100 || told.grounds < 2 || told.flicks < 8 || told.mirrored < 20 || told.beyond < 3 || told.offs < 6 || told.grounded < 4 || told.landed < 8) {
   console.error('too little of it was tried to say anything');
   process.exit(1);
 }
-console.log(problems.size === 0 ? '13/13 checks passed' : `${problems.size} kinds of frame broken`);
+console.log(problems.size === 0 ? '15/15 checks passed' : `${problems.size} kinds of frame broken`);
 process.exit(problems.size === 0 ? 0 : 1);
