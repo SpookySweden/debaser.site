@@ -10,5 +10,5 @@ F=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
 IN="-f rawvideo -pix_fmt rgb24 -s 480x270 -r 30"
 ffmpeg -v error -y $IN -i $O/before.rgb $IN -i $O/next.rgb -filter_complex "[0]scale=1440:810:flags=neighbor,pad=1456:950:0:140:0x202020,drawtext=fontfile=$F:text='BEFORE':fontsize=96:fontcolor=white:x=(1440-tw)/2:y=26[a];[1]scale=1440:810:flags=neighbor,pad=1456:950:16:140:0x202020,drawtext=fontfile=$F:text='NEW':fontsize=96:fontcolor=0xffd84a:x=16+(1440-tw)/2:y=26[b];[a][b]hstack" -c:v libx264 -preset slow -crf 21 -maxrate 9M -bufsize 18M -pix_fmt yuv420p -movflags +faststart $O/slow-zoom-before-and-new.mp4
 D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 $O/slow-zoom-before-and-new.mp4); echo "seconds $D"
-for n in 1 2 3 4 5 6 7 8 9 10 11 12; do T=$(node -p "($D*($n-0.5)/12).toFixed(2)"); ffmpeg -v error -y -ss $T -i $O/slow-zoom-before-and-new.mp4 -frames:v 1 -vf scale=1456:-1 $O/still-$(printf %02d $n).png; done
+[ -n "$D" ] || exit 1; for n in 1 2 3 4 5 6 7 8 9 10 11 12; do T=$(node -p "($D*($n-0.5)/12).toFixed(2)"); ffmpeg -v error -y -ss $T -i $O/slow-zoom-before-and-new.mp4 -frames:v 1 -vf scale=1456:-1 $O/still-$(printf %02d $n).png; done
 rm $O/*.rgb
