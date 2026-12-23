@@ -3,7 +3,7 @@
  *   1. NO GALAXY GOES DARK BY ITSELF: through the hour every galaxy that is lit and that no hole has taken has colour on the web, the
  *      old ones a warm one (before, most were grey by minute 36); and by POINT B a hole has taken every one;
  *   2. ONE AGE AT EVERY ZOOM, inside too: somebody who stays in a galaxy sees it grow old with its dot on the web, in steps too small to
- *      see, and is told when its hole has taken it; the universe can turn over with them inside, and they can leave;
+ *      see, and is put out on the web when its hole takes it (how: check-omega-way-out);
  *   3. HOME GOES LIKE ANY OTHER, and is one: the same age and end by whichever of the web's dots you come in; the same inside; under the pointer it says its stage and when it is taken, and has its stream (where
  *      streams are drawn);
  *   4. THE LAST BLUE ONES: two galaxies that meet light blue suns from the gas they have left, the same for everyone; they are worked out
@@ -22,7 +22,7 @@ const PLANTS = {
   'one fall again, exp(-x)': ['cyclical/fate.ts', 'export const leftAt = (x: number): number => onCurve(LEFT, x);', 'export const leftAt = (x: number): number => Math.exp(-Math.max(0, x));'],
   'the age stands still inside': ['cyclical/dive.ts', '  const f = shareNow(cosmos, values);\n  stageIntoBuf(phase.place, life.fate, f);', '  const f = ((phase as unknown as { came?: number }).came ??= shareNow(cosmos, values));\n  stageIntoBuf(phase.place, life.fate, f);'],
   'it ages once a second at a stroke': ['cyclical/dive.ts', 'export const AGE_EVERY = 15;', 'export const AGE_EVERY = 60;'],
-  'HOME is never taken': ['cyclical/dive.ts', '=> ({ fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()) });', "=> { const fate = fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()); if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) fate[2] = Infinity; return { fate }; };"],
+  'HOME is never taken': ['cyclical/dive.ts', 'fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()), n:', 'fate: ((fate) => { if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) fate[2] = Infinity; return fate; })(fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate())), n:'],
   'HOME says nothing of its stage': ['cyclical/sim.ts', 'const stage = ` · ${stageWord(', "const stage = home ? '' : ` · ${stageWord("],
   'HOME says nothing of its end': ['cyclical/sim.ts', 'const great = greatLine(', 'const great = home ? null : greatLine('],
   'HOME has no stream': ['cyclical/sim.ts', 'pixel(255, 250, 235));', 'pixel(255, 250, 235), (i) => i === homeDotOf(cycle));'],
@@ -133,7 +133,7 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
     }
     if (process.env.SAY) console.log(who, 'jump', jump);
     ok(last > 0.1 && jump > 0 && jump < 0.008, `${who}: 40 seconds in it at CYCLE 10, it aged to ${last?.toFixed(2)}, never more than ${jump.toFixed(4)} at a stroke`);
-    for (let f = (now - moment(N, 0)) / LENGTH; f < cycle.swallow[dot] + 0.03; f += 0.02) {
+    for (let f = (now - moment(N, 0)) / LENGTH; f < cycle.swallow[dot] - 0.002; f += 0.02) {
       now = moment(N, f);
       go(60);
       const web = D.dotPlace(state.cosmos, dot, values);
@@ -144,19 +144,14 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
       D.omegaEngine.render(state, values, px, palette, env);
     }
     ok(worst < 0.03, `${who}: inside it is as old as its dot on the web (${worst.toFixed(3)} apart at most)`);
-    ok(seen.has('swallowed') && state.rung === 'galaxy', `${who}: its hole takes it at minute ${(cycle.swallow[dot] * 60).toFixed(1)} with somebody inside (${[...seen].join(', ')})`);
-    const words = READ.galaxyLines(D.omegaEngine.meters(state, values, env)).galaxy;
-    ok(words === 'THIS GALAXY · SWALLOWED', `${who}: and the corner says so ("${words}")`);
-    now = moment(N + 1, 0.2);
-    go(120);
-    px.fill(0);
-    D.omegaEngine.render(state, values, px, palette, env);
-    ok(state.rung === 'galaxy' && state.phase.place.stage === 'swallowed', `${who}: the universe turns over with them inside, and it is still taken (${state.phase.place.stage})`);
-    D.climb(state, values, env);
+    ok(who === 'HOME' || seen.has('fading') || seen.has('spent'), `${who}: seen to its old age (${[...seen].join(', ')})`);
+    ok(state.rung === 'galaxy', `${who}: it has been through ${[...seen].join(', ')} with somebody inside`);
+    now = moment(N, cycle.swallow[dot]) + 50;
     go(30);
-    px.fill(0);
-    D.omegaEngine.render(state, values, px, palette, env);
-    ok(state.rung === 'cosmos' && state.cosmos.n === N + 1 && px.some((p) => p !== 0), `${who}: and they can leave, to the new one`);
+    const words = READ.galaxyLines(D.omegaEngine.meters(state, values, env)).galaxy;
+    ok(state.rung === 'galaxy' && words === 'THIS GALAXY · SWALLOWED', `${who}: as its hole takes it, at minute ${(cycle.swallow[dot] * 60).toFixed(1)}, the corner says so ("${words}")`);
+    go(120);
+    ok(state.rung === 'cosmos' && state.cosmos.n === N, `${who}: and they are out on the web`);
   }
   // One HOME, by whichever dot: its own dot's life, inside and under the pointer, also once that dot is taken and others are not.
   {

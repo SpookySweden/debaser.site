@@ -30,6 +30,8 @@ const PLANTS = {
   round: [/const from = fold\(y - y0, bh\) \* bw;/, 'const from = Math.min(bh - 1, Math.max(0, y - y0)) * bw;'],
   seen: [/  seen\(state, values, pixels, env, \(\) => \{/, '  ((_a: unknown, _b: unknown, _c: unknown, _d: unknown, run: () => void) => run())(state, values, pixels, env, () => {'],
   edge: [/x: HOME_CAM\.x \+ 1e-9/, 'x: HOME_CAM.x'],
+  // (Its last picture grown back out of the chart, its universe gone.)
+  gone: [/survey\.mode !== 'out' && goneNow\(state, values\) !== null/, 'false'],
 };
 /** `--only galaxy`: one part of it (each stands by itself). */
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
@@ -447,18 +449,18 @@ part('turn', () => {
   const { cosmos } = state;
   O.dive(state, Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => i !== S.homeDotOf(cosmos.cycle) && cosmos.rails.matterIn[i] !== 1), values, env);
   run.step(80);
-  const { galaxy, seed, phase } = state;
-  const place = JSON.stringify(phase.place);
   const { root } = cosmos;
   run.act('survey');
   run.step(100);
   clock.now = e.moment(N + 1, 0.1);
   run.step(3);
+  // (OUT BEFORE THE END, 2026-12-22: until then its last picture grew back over the screen.)
+  ok(state.rung === 'cosmos', 'the galaxy you were in is left with its universe, before the way back is drawn');
   ok(cosmos.n === N + 1 && V.surveying(state), 'the universe turned over while surveying');
   run.act('survey');
   run.step(200);
-  ok(cosmos.root === root && state.galaxy === galaxy && state.seed === seed && state.rung === 'galaxy', 'back in the same galaxy');
-  ok(state.dot === -1 && JSON.stringify(state.phase.place) === place, 'as it was, not taken for one of the new universe');
+  ok(cosmos.root === root && state.galaxy === null && state.rung === 'cosmos', 'and back is the web: that galaxy is not there to go back into');
+  ok(cosmos.root.cam.x === W / 2 && cosmos.root.cam.z < 1 && Math.abs(cosmos.root.cam.z * spreadAt(cosmos.rails.f) - 1) < 0.05 && !cosmos.root.roamed, 'the whole of the new one');
 });
 part('sandbox', () => {
   const { sandboxAction, CALM } = e.lib('cyclical/sandbox.ts');

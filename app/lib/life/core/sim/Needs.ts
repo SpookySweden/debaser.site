@@ -74,6 +74,7 @@ export interface Eater {
   pickFailed?(): void; // told to pick some food, but someone got there first
   stash?(): { x: number; y: number } | null; // where it stands to take food from your stash, if it may now (Dealings.ts)
   fromStash?(): ItemDef | null; // it's at the stash: takes some food out to eat (null = none left, or not there)
+  burns?(): number; // what its body burns now, against a full one's (1): Farming.burns
   starving?(): void; // told the moment hunger takes it below the starving line (hunger.starvingBelow): where starving to death begins (Causes.ts)
 }
 
@@ -416,7 +417,7 @@ export class Needs {
     const life = this.eater.life;
     if (life.value <= 0) return;
     const of = this.data.hunger.drainOf === 'left' ? life.value : life.max;
-    this.owed += of * this.data.hunger.drain;
+    this.owed += of * this.data.hunger.drain * (this.eater.burns?.() ?? 1);
     const whole = Math.floor(this.owed);
     if (whole <= 0) return;
     this.owed -= whole;

@@ -122,10 +122,13 @@ function look(p, where) {
     assert.equal(put.plumes, 0, `${where}: a hole too far to be seen has its plumes still standing (${put.plumes} cells)`);
   }
 }
+// (Since OUT BEFORE THE END, 2026-12-22, nobody is left in a galaxy that is gone: check-omega-way-out. The sky's own law is held here all the same, with
+// somebody kept in it by hand: never put out, and once the cycle turns as the sky was then.)
+L.of('cyclical/way-out.ts').whyGone = () => null;
 let at = 0;
 const clock = (m) => { at = m; S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((m / 60) * 600_000); };
 /** On to minute `m`, a little at a time. */
-const on = (p, m, steps = 12) => { const from = at; for (let n = 1; n <= steps; n += 1) { clock(from + ((m - from) * n) / steps); p.skip(2); p.draw(); } p.skip(20); };
+const on = (p, m, steps = 12) => { const from = at; for (let n = 1; n <= steps; n += 1) { clock(from + ((m - from) * n) / steps); if (at >= 60) p.st.phase = null; p.skip(2); p.draw(); } p.skip(20); };
 const rim = (p) => P.near(p.sky, 0.97);
 const atWorld = (p, k = rim(p), zoom = 1) => { P.stand(p, k, { planet: P.worldOf(p.sky.systems[k]), zoom }); return k; };
 const enter = (hour, more = {}) => { at = hour; return P.into({ kind: 'spiral', hour, ...more }); };
