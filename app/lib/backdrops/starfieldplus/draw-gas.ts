@@ -227,7 +227,7 @@ const awayFrom = (hole: { x: number; y: number; z: number; r?: number; born?: nu
   const by = holeOff(hole, camera);
   return by === 1 ? camera : { ...camera, x: hole.x + (camera.x - hole.x) * by, y: hole.y + (camera.y - hole.y) * by, z: hole.z + (camera.z - hole.z) * by };
 };
-/** ...and how many times farther off one of NEBULAE's clouds is drawn: by the root `nebulae.ts` CLOUD_OFF takes for the old ones. */
+/** ...and how many times farther off one of NEBULAE's clouds is drawn: by this root (the old ones, `nebulae.ts`, are not drawn off any more: they stay where they are). */
 const cloudOff = (off: number): number => awayBy(farNow.along, off) ** 0.42;
 
 /** The galaxy's gas, over its grains and under its systems. */
