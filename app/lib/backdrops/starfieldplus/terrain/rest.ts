@@ -72,7 +72,8 @@ export function apart(a: GlobeView, b: GlobeView): number {
   return disc + (gone + turned) * focal;
 }
 
-const held = (v: GlobeView): GlobeView => ({ ...v, ...(v.camera === undefined ? {} : { camera: { ...v.camera } }), ...(v.weather === null ? {} : { weather: { ...v.weather } }) });
+// (Its turn too: that is read off the list of bodies drawn, where another body stands as soon as one more is in view.)
+const held = (v: GlobeView): GlobeView => ({ ...v, ...(v.frame === undefined ? {} : { frame: Float64Array.from(v.frame) }), ...(v.camera === undefined ? {} : { camera: { ...v.camera } }), ...(v.weather === null ? {} : { weather: { ...v.weather } }) });
 
 /** This frame at rest: the share of the set to take (`ts.rest`'s phase of its `of`, for its view), or null for a frame to draw whole. `mine`: the samples kept are this state's. */
 export function restStep(ts: TerrainState, seen: object, v: GlobeView, width: number, height: number, mine: boolean): Rest | null {
