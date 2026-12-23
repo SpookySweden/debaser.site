@@ -19,7 +19,7 @@ function cutOnce(h: Float32Array, w: Way, lift: Float32Array, dx: number, old: F
   for (let k = 0; k < count; k += 1) {
     const i = order[k];
     const j = rec[i];
-    if (j < 0) continue;
+    if (j < 0 || h[i] <= 0) continue;
     const x = i % n;
     const step = j - i;
     const wet = area[i] * dx * dx - RAIN.least;
@@ -54,14 +54,15 @@ function cutOnce(h: Float32Array, w: Way, lift: Float32Array, dx: number, old: F
   }
 }
 
-/** Some rounds of rain on a piece; the water's way is looked for every second round. A pause after each half of a round. */
-export function* rainOn(h: Float32Array, w: Way, rounds: number, dx: number, lift: Float32Array, out: Uint8Array, rain: Float32Array, inflow: Float64Array, old: Float32Array): Generator<undefined, void> {
+/** Some rounds of rain on a piece; the water's way is looked for every second round. A pause after each half of a round; `after` is done at the end of each. */
+export function* rainOn(h: Float32Array, w: Way, rounds: number, dx: number, lift: Float32Array, out: Uint8Array, rain: Float32Array, inflow: Float64Array, old: Float32Array, after: () => void): Generator<undefined, void> {
   for (let r = 0; r < rounds; r += 1) {
     if (r % 2 === 0) {
       wayOver(w, h, out, rain, inflow);
       yield;
     }
     cutOnce(h, w, lift, dx, old);
+    after();
     yield;
   }
 }

@@ -33,12 +33,12 @@ const WAVE = 7;
 export const DRY = 1e-4;
 
 /**
- * What is to be added at a place whose parent's land stands at `g` there (and whose world, seen coarsely, at `coarse`): `l` the fineness, `s` and `was` its
+ * What is to be added at a place whose parent's land stands at `g` there (and whose world, seen coarsely, at `coarse`; `shore`: the parent has both sea and land hard by): `l` the fineness, `s` and `was` its
  * samples' size and its parent's (radians), `dx` as rain has it.
  */
-export function roughAt(w: World, x: number, y: number, z: number, l: number, s: number, was: number, dx: number, g: number, coarse: number): number {
+export function roughAt(w: World, x: number, y: number, z: number, l: number, s: number, was: number, dx: number, g: number, coarse: number, shore: boolean): number {
   const near = Math.min(g < 0 ? -g : g, coarse < 0 ? -coarse : coarse);
-  if (near >= COAST[l]) return ROUGH[l] * Math.sqrt(dx) * snoise(w.hillNoise, x / (s * WAVE), y / (s * WAVE), z / (s * WAVE));
+  if (near >= COAST[l] && !shore) return ROUGH[l] * Math.sqrt(dx) * snoise(w.hillNoise, x / (s * WAVE), y / (s * WAVE), z / (s * WAVE));
   const own = ownHeight(w, x, y, z, s);
   const to = g + own - ownHeight(w, x, y, z, was);
   // (The last word on what is sea and what is land is the world's own.)

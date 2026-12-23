@@ -6,12 +6,12 @@ import { GROWS as N } from './ball';
 import type { Coarse } from './coarse';
 
 /** The rim is shut this far to either side of a river's door, and of a trickle's. */
-const SHUT = 3;
+const SHUT = 6;
 const SHUT_SMALL = 1;
 /** How far down a river another crossing may be the same water, come out and in again (the coarser land's samples). */
 const SAME = 12;
 /** How far a river may run along the rim before it comes in (the same). */
-const ALONG = 6;
+const ALONG = 12;
 
 type Door = { c: number; at: number; river: boolean };
 export type Rim = { /** A river's place `c` of the coarser land comes in at our sample `at`. */ in(c: number, at: number, river: boolean): void; doors: Door[]; /** Its bed runs over the rim itself at our sample `at`. */ on(c: number, at: number): void; touched: number[] };
@@ -21,8 +21,8 @@ export function makeRim(): Rim {
   return { doors, touched, on: (c, at) => void touched.push(c, at), in: (c, at, river) => void doors.push({ c, at, river }) };
 }
 
-/** Water let in (`inflow`, in our samples of `cell` radians squared) and the rim made ready (`out`: 1 where water may leave). How many doors. */
-export function openDoors(rim: Rim, land: Coarse, cell: number, inflow: Float64Array, out: Uint8Array): number {
+/** Water let in (`inflow`, in our samples of `cell` radians squared) and the rim made ready (`out`: 1 where water may leave: there, and in the sea). How many doors. */
+export function openDoors(rim: Rim, land: Coarse, cell: number, inflow: Float64Array, out: Uint8Array, sea: Uint8Array): number {
   inflow.fill(0);
   out.fill(0);
   for (let k = 0; k < N; k += 1) out[k] = out[(N - 1) * N + k] = out[k * N] = out[k * N + N - 1] = 1;
@@ -50,5 +50,6 @@ export function openDoors(rim: Rim, land: Coarse, cell: number, inflow: Float64A
     inflow[d.at] += water / cell;
     for (let m = 0, c = land.down(d.c); m < SAME && c >= 0; m += 1, c = land.down(c)) brought.set(c, (brought.get(c) ?? 0) + water);
   }
+  for (let i = 0; i < N * N; i += 1) if (sea[i] === 1) out[i] = 1;
   return list.filter((d) => d.river).length;
 }

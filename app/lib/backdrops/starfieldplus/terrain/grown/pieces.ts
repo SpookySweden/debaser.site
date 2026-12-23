@@ -10,7 +10,7 @@ import { facePoint } from '../tiles';
 import type { World } from '../planet';
 import { DX, DY, calm, clamp, read } from './grid';
 import { BAND, CORE, EDGE, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
-import { bedsIn } from './beds';
+import { bedsIn, heldIn } from './beds';
 import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
@@ -29,6 +29,8 @@ const FINE = 2.35e-4;
 /** What a round lifts the rock by where the world's own land is of middling height; and how much of it is left to the finer pieces. */
 const LIFT = 0.0125;
 const LIFT_ON = 0.18;
+/** A shore is hard by where the parent's land has both sea and land within so many of our samples: about one of its own. (A steep coast, where no height is near the sea's.) */
+const HARD_BY = 5;
 /** The least rain anywhere: a desert has its rivers too. */
 const DEW = 0.08;
 
@@ -279,9 +281,15 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
 
   /* 3. what the coarser land could not show: asked for at every second sample, and read smoothly between */
   for (let v = 0; v < HALF; v += 1) {
+    const y = Math.min(N - 1, v * 2);
+    const [y0, y1] = [Math.max(0, y - HARD_BY) * N, Math.min(N - 1, y + HARD_BY) * N];
     for (let u = 0; u < HALF; u += 1) {
-      const c = Math.min(N - 1, v * 2) * N + Math.min(N - 1, u * 2);
-      half[v * HALF + u] = roughAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], l, s, SIZE[l - 1], dx, g[c], read(cOwn, WIDE, (u * 2) / EVERY, (v * 2) / EVERY));
+      const x = Math.min(N - 1, u * 2);
+      const c = y * N + x;
+      const [x0, x1] = [Math.max(0, x - HARD_BY), Math.min(N - 1, x + HARD_BY)];
+      const wetter = g[c] <= 0;
+      const shore = g[y0 + x0] <= 0 !== wetter || g[y0 + x1] <= 0 !== wetter || g[y1 + x0] <= 0 !== wetter || g[y1 + x1] <= 0 !== wetter;
+      half[v * HALF + u] = roughAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], l, s, SIZE[l - 1], dx, g[c], read(cOwn, WIDE, (u * 2) / EVERY, (v * 2) / EVERY), shore);
     }
     if ((v & 15) === 15) yield;
   }
@@ -296,10 +304,13 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   const before = coarseOf(here, world, kept, parents);
   facePoint(f, a0 + side / 2, b0 + side / 2, P);
   const rim = makeRim();
-  bedsIn(g, here, w, before, dx, P, rim);
-  const doors = openDoors(rim, before, cell, inflow, out);
+  const beds = bedsIn(g, here, w, before, dx, P, rim);
+  // (The sea is what is sea to the whole world's land. A pool that only the finer coast has is a pond: its river runs on.)
+  const { used: sea } = lines;
+  for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) sea[y * N + x] = g[y * N + x] <= 0 && read(cOwn, WIDE, x / EVERY, y / EVERY) <= 0 ? 1 : 0;
+  const doors = openDoors(rim, before, cell, inflow, out, sea);
   yield;
-  yield* rainOn(g, way, ROUNDS[l], dx, lift, out, rain, inflow, old);
+  yield* rainOn(g, way, ROUNDS[l], dx, lift, out, rain, inflow, old, () => heldIn(g, beds));
 
   /* 5. its water, and how high each place stands over it */
   wayOver(way, g, out, rain, inflow);

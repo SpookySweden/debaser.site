@@ -90,7 +90,7 @@ export function likesOf(w: Way): void {
   }
 }
 
-/** The way of all water over a square piece `h`: out where `out` says or at the sea (0 and under), `rain` falling and `inflow` let in at each sample. */
+/** The way of all water over a square piece `h`: out where `out` says (its open rim and the sea), `rain` falling and `inflow` let in at each sample. Water that is not the sea, a pond under its height, is run through. */
 export function wayOver(w: Way, h: Float32Array, out: Uint8Array, rain: Float32Array, inflow: Float64Array): void {
   const { n, filled, rec, order, area, like, place, done } = w;
   const cells = n * n;
@@ -98,7 +98,7 @@ export function wayOver(w: Way, h: Float32Array, out: Uint8Array, rain: Float32A
   for (let i = 0; i < cells; i += 1) {
     rec[i] = -1;
     done[i] = 0;
-    if (h[i] <= 0 || out[i] > 0) {
+    if (out[i] > 0) {
       done[i] = 1;
       filled[i] = h[i];
       push(w, i, h[i]);
@@ -215,12 +215,16 @@ export function likesRound(w: Way, next: Int32Array): void {
 
 /** Every bed falls by this much a sample at the least. */
 const FALL = 2e-6;
-/** No bed runs uphill: where a hollow's way out stands over its floor, the way out is cut down to it, highest first. (Soil that crept into a bed between two rounds is swept out of it.) */
+/** No bed runs uphill: where a hollow's way out stands over its floor, the way out is cut down to it, highest first. (Soil that crept into a bed between two rounds is swept out of it.) A pond's way out is cut to no higher than the beds that run into it. */
 export function downhill(w: Way, h: Float32Array): void {
-  const { rec, order, count } = w;
+  const { rec, order, count, key } = w;
+  // (`key`, done with by now: how high the water stands that has come so far.)
+  for (let i = 0; i < h.length; i += 1) key[i] = h[i] > 0 ? h[i] : 9;
   for (let k = count - 1; k >= 0; k -= 1) {
     const i = order[k];
     const j = rec[i];
-    if (j >= 0 && h[i] > FALL && h[j] > h[i] - FALL) h[j] = h[i] - FALL;
+    if (j < 0 || key[i] <= FALL || key[j] <= key[i] - FALL) continue;
+    key[j] = key[i] - FALL;
+    if (h[j] > 0) h[j] = key[j];
   }
 }

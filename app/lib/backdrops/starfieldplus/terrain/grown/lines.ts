@@ -76,7 +76,7 @@ export function linesOf(L: Lines, w: World, way: Way, h: Float32Array, least: nu
         if (over > 7) break;
       }
       used[i] = 1;
-      if (rec[i] < 0 || h[i] <= 0) break;
+      if (rec[i] < 0) break;
     }
     if (run.length < SHORTEST) continue;
     const end = run.length - 1;

@@ -12,12 +12,16 @@ export type Coarse = {
   down(c: number): number;
   at(c: number, to: Float64Array): void;
   h(c: number): number;
+  /** Whether it is the sea, or a place on land (a pond among them). */
+  sea(c: number): boolean;
   water(c: number): number;
-  /** Every place on land in the piece, its margin or a little past it with more than this much water, each once (and some farther off). */
-  each(water: number, call: (c: number) => void): void;
+  /** Every place on land in the piece, its margin or a little past it with more than this much water, each once (and some farther off); and `own` false: what a parent has a little past its own ground, where its neighbour tells of it too. */
+  each(water: number, call: (c: number, own: boolean) => void): void;
 };
 
 const K2 = KEEPS * KEEPS;
+/** How far past its own ground a parent's rivers are followed (its samples). */
+const PAST = 8;
 
 export function coarseOf(p: Where, world: WorldLand, parents: ReadonlyMap<number, Piece>, names: readonly number[]): Coarse {
   if (p.l === 1) {
@@ -26,9 +30,10 @@ export function coarseOf(p: Where, world: WorldLand, parents: ReadonlyMap<number
       down: (c) => world.rec[c],
       at: (c, to) => to.set(world.at.subarray(c * 3, c * 3 + 3)),
       h: (c) => world.h[c],
+      sea: (c) => world.h[c] <= 0,
       water: (c) => world.area[c],
       each(water, call) {
-        for (let c = 0; c < 6 * NET * NET; c += 1) if (world.area[c] >= water && world.h[c] > 0) call(c);
+        for (let c = 0; c < 6 * NET * NET; c += 1) if (world.area[c] >= water && world.h[c] > 0) call(c, true);
       },
     };
   }
@@ -52,18 +57,19 @@ export function coarseOf(p: Where, world: WorldLand, parents: ReadonlyMap<number
       facePoint(o.f, o.a0 + (((v % KEEPS) - EDGE) / CORE) * o.side, o.b0 + ((Math.floor(v / KEEPS) - EDGE) / CORE) * o.side, to);
     },
     h: (c) => piece(c).h[c % K2],
+    sea: (c) => piece(c).h[c % K2] <= 0 && piece(c).rec[c % K2] === 8,
     water: (c) => piece(c).area[c % K2],
     each(water, call) {
       const reach = (p.side * (PAD + 16)) / CORE;
       for (const name of names) {
         const o = parents.get(name) as Piece;
-        // (Its own ground only: what it holds of its neighbours' is theirs to tell. On the same face as the piece, only the rows that run through it.)
+        // (Its own ground, and a little past it: over a cube's edge its neighbour's rivers lie a sample or two aside, and one must run on to meet the other. On the same face as the piece, only the rows that run through it.)
         const here = whereIs(name);
         const same = here.f === p.f;
-        const row = (v: number, from: number): number => EDGE + Math.max(0, Math.min(CORE, Math.floor(((v - from) / here.side) * CORE)));
-        const [x0, x1] = same ? [row(p.a0 - reach, here.a0), row(p.a0 + p.side + reach, here.a0)] : [EDGE, EDGE + CORE];
-        const [y0, y1] = same ? [row(p.b0 - reach, here.b0), row(p.b0 + p.side + reach, here.b0)] : [EDGE, EDGE + CORE];
-        for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (o.area[y * KEEPS + x] >= water && o.h[y * KEEPS + x] > 0) call(name * K2 + y * KEEPS + x);
+        const row = (v: number, from: number): number => EDGE + Math.max(-PAST, Math.min(CORE + PAST, Math.floor(((v - from) / here.side) * CORE)));
+        const [x0, x1] = same ? [row(p.a0 - reach, here.a0), row(p.a0 + p.side + reach, here.a0)] : [EDGE - PAST, EDGE + CORE + PAST];
+        const [y0, y1] = same ? [row(p.b0 - reach, here.b0), row(p.b0 + p.side + reach, here.b0)] : [EDGE - PAST, EDGE + CORE + PAST];
+        for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (o.area[y * KEEPS + x] >= water && (o.h[y * KEEPS + x] > 0 || o.rec[y * KEEPS + x] !== 8)) call(name * K2 + y * KEEPS + x, x >= EDGE && y >= EDGE && x < EDGE + CORE && y < EDGE + CORE);
       }
     },
   };

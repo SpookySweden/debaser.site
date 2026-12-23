@@ -7,7 +7,7 @@
  */
 import { bakeHand, facePoint } from '../tiles';
 import type { World } from '../planet';
-import { pieceAt, whereIs } from './ball';
+import { ACROSS, WHO, whereIs, whoAt } from './ball';
 import type { FromLand, ToLand } from './helper';
 import { PIECE_BYTES, isGrown, makeLand, parentsOf, type Land } from './pieces';
 import type { landHand, Over } from './switch';
@@ -61,15 +61,16 @@ export function wantedAt(at: readonly [number, number, number], high: number): n
   const found = new Set<number>();
   for (let l = 1; l <= 3; l += 1) {
     if (high > HIGH[l]) break;
-    // (Asked at places closer together than a piece is wide.)
+    // (Every piece that has a say anywhere in that round, its joints among them: asked at places closer together than two blends are wide.)
     const r = ROUND[l];
-    const step = Math.min(r / 2, 0.3 * (whereIs(pieceAt(l, at[0], at[1], at[2])).side));
+    const step = Math.min(r / 2, (0.3 / ACROSS[l]));
     const many = Math.ceil(r / step);
     for (let v = -many; v <= many; v += 1) {
       for (let u = -many; u <= many; u += 1) {
         const [a, b] = [u * step, v * step];
         if (a * a + b * b > r * r) continue;
-        found.add(pieceAt(l, at[0] + a * e[0] + b * n[0], at[1] + a * e[1] + b * n[1], at[2] + a * e[2] + b * n[2]));
+        const has = whoAt(l, at[0] + a * e[0] + b * n[0], at[1] + a * e[1] + b * n[1], at[2] + a * e[2] + b * n[2]);
+        for (let k = 0; k < has; k += 1) found.add(WHO.name[k]);
       }
     }
   }

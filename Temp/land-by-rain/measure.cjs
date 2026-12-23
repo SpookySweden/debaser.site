@@ -21,23 +21,26 @@ function joints(L, land, l, q) {
   return out;
 }
 
-/** RIVERS: places on the parent's rivers (over `least` of the parent's samples of water) inside one child; how far off (parent's samples) the child has at least half that water; `within2` how many within two. */
-function rivers(L, land, name, least = 40) {
+/** The water (its samples of full rain) from which each fineness draws a river as a line (pieces.ts); WORLD draws none itself: from a bed's. */
+const DRAWN = [20, 33, 188];
+/** RIVERS: places on the parent's streams (from 20 of the parent's samples of water; `big`: those it draws as rivers) inside one child; how far off (parent's samples) the child has at least half that water; `within2` how many within two. */
+function rivers(L, land, name, least = 20) {
   const B = L.ball; const c = grow(L, land, name); const p = B.whereIs(name); const l = p.l; const ratio = B.SIZE[l - 1] / B.SIZE[l]; const R = Math.ceil(ratio * 2);
   const places = [];
-  if (l === 1) { for (let k = 0; k < land.world.h.length; k += 1) { if (land.world.h[k] <= 0.004 || land.world.area[k] < least * B.SIZE[0] ** 2 * 0.5) continue; const q = [...land.world.at.subarray(k * 3, k * 3 + 3)]; if (B.pieceAt(1, ...q) === name) places.push([q, land.world.area[k]]); } }
-  else { const mid = point(L, p.f, p.a0 + p.side / 2, p.b0 + p.side / 2); const o = growAt(L, land, l - 1, mid); const cell = B.SIZE[l - 1] ** 2 * 0.5; for (let y = B.EDGE; y < B.EDGE + B.CORE; y += 1) for (let x = B.EDGE; x < B.EDGE + B.CORE; x += 1) { const k = y * B.KEEPS + x; if (o.h[k] <= 0.004 || o.area[k] < least * cell) continue; const q = placeOf(L, o.name, x, y); if (B.pieceAt(l, ...q) === name) places.push([q, o.area[k]]); } }
+  if (l === 1) { for (let k = 0; k < land.world.h.length; k += 1) { if (land.world.h[k] <= 0.004 || land.world.area[k] < least * B.SIZE[0] ** 2) continue; const q = [...land.world.at.subarray(k * 3, k * 3 + 3)]; if (B.pieceAt(1, ...q) === name) places.push([q, land.world.area[k]]); } }
+  else { const mid = point(L, p.f, p.a0 + p.side / 2, p.b0 + p.side / 2); const o = growAt(L, land, l - 1, mid); const cell = B.SIZE[l - 1] ** 2; for (let y = B.EDGE; y < B.EDGE + B.CORE; y += 1) for (let x = B.EDGE; x < B.EDGE + B.CORE; x += 1) { const k = y * B.KEEPS + x; if (o.h[k] <= 0.004 || o.area[k] < least * cell) continue; const q = placeOf(L, o.name, x, y); if (B.pieceAt(l, ...q) === name) places.push([q, o.area[k]]); } }
   // (Where the finer coast has a bay that the coarser land knew nothing of, a river ends sooner: what the parent had below that is no loss.)
   const drowned = new Set(); const sea = (q) => { const [u, v] = within(L, name, q).map(Math.round); for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) { const x = u + a, y = v + b; if (x >= 0 && y >= 0 && x < B.KEEPS && y < B.KEEPS && c.h[y * B.KEEPS + x] <= 0) return true; } return false; };
   for (const [q] of places) if (sea(q)) { let k = l === 1 ? B.cellAt(...q) : (() => { const o = B.pieceAt(l - 1, ...q); const [x, y] = within(L, o, q).map(Math.round); return y * B.KEEPS + x; })(); const o = l === 1 ? null : land.kept.get(B.pieceAt(l - 1, ...q)); for (let m = 0; m < 400 && k >= 0; m += 1) { drowned.add(k); k = l === 1 ? land.world.rec[k] : down(L, o, k); } }
   const keyOf = (q) => { if (l === 1) return B.cellAt(...q); const [x, y] = within(L, B.pieceAt(l - 1, ...q), q).map(Math.round); return y * B.KEEPS + x; };
-  let gone = 0, had = 0; const lost = [];
+  let gone = 0, had = 0; const lost = []; let big = 0; const drawn = DRAWN[l - 1] * B.SIZE[l - 1] ** 2;
   for (const [q, water] of places) {
     const [u, v] = within(L, name, q); let best = Infinity;
     for (let y = Math.max(0, Math.floor(v) - R); y <= Math.min(B.KEEPS - 1, Math.ceil(v) + R); y += 1) for (let x = Math.max(0, Math.floor(u) - R); x <= Math.min(B.KEEPS - 1, Math.ceil(u) + R); x += 1) if (c.area[y * B.KEEPS + x] >= water * 0.5) { const d = Math.sqrt((x - u) ** 2 + (y - v) ** 2) / ratio; if (d < best) best = d; }
+    if (water >= drawn) big += 1;
     if (best <= 2) had += 1; else if (drowned.has(keyOf(q))) gone += 1; else lost.push([q, water / (B.SIZE[l - 1] ** 2)]);
   }
-  return { all: places.length - gone, gone, had, lost };
+  return { all: places.length - gone, gone, had, lost, big, bigLost: lost.filter(([, v]) => v >= DRAWN[l - 1]).length };
 }
 
 /** COAST: how far (radians) the grown coast at one fineness lies from the world's own at that fineness: over `many` places on the grown coast, the nearest change of sea and land in the world's own. */
@@ -53,4 +56,13 @@ function coast(L, land, l, name) {
   }
   return { all, differ, far: out };
 }
-module.exports = { down, joints, rivers, coast, heightAt };
+/** Whether the coarser land's own river at a door (our grown sample `i`) runs out of the piece again within a few of its samples: it only cuts a corner. */
+function cuts(L, land, name, i) {
+  const B = L.ball; const p = B.whereIs(name); const N = B.GROWS; const names = L.pieces.parentsOf(name); const c = L.coarse.coarseOf(p, land.world, land.kept, names); const Q = new Float64Array(3); const inner = (q) => { B.onFace(p.f, ...q); const u = ((B.ON[0] - p.a0) / p.side) * B.CORE + B.PAD, v = ((B.ON[1] - p.b0) / p.side) * B.CORE + B.PAD; return Math.min(u, v, N - 1 - u, N - 1 - v); };
+  const x = i % N, y = (i / N) | 0; const at = placeOf(L, name, x - B.PAD + B.EDGE, y - B.PAD + B.EDGE); const s = B.SIZE[p.l - 1]; const e = [at[2], 0, -at[0]], m = [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]];
+  // (The greatest water within a sample and a half of the door is its river.)
+  let best = -1; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) { const q = at.map((v, k) => v + (s / 2) * (a * e[k] + b * m[k])); const l = Math.hypot(...q); const o = c.of(...q.map((v) => v / l)); if (best < 0 || c.water(o) > c.water(best)) best = o; }
+  for (let k = 0, o = best; k < 6 && o >= 0; k += 1, o = c.down(o)) { c.at(o, Q); if (k > 0 && inner([...Q]) < 1.5) return true; }
+  return false;
+}
+module.exports = { cuts, down, joints, rivers, coast, heightAt };

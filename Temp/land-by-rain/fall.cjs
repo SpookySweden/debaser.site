@@ -2,9 +2,9 @@
 const path = require('node:path');
 const { load, worldOf, spots, TERRAIN } = require('./lib.cjs');
 const { makeShim } = require('./shim.cjs');
-async function fall(L, w, q, seconds, { log = null, cold = false } = {}) {
+async function fall(L, w, q, seconds, { log = null, cold = false, plants = [] } = {}) {
   const Bake = L.of(path.join(TERRAIN, 'bake-thread.ts')); const Tiles = L.of(path.join(TERRAIN, 'tiles.ts'));
-  const Shim = makeShim({ log }); const hand = L.live.makeLandHand(); const pool = Bake.createBakePool(() => hand.tap(new Shim()), { idleMs: 60_000 });
+  const Shim = makeShim({ log, plants }); const hand = L.live.makeLandHand(); const pool = Bake.createBakePool(() => hand.tap(new Shim()), { idleMs: 60_000 });
   Tiles.bakeHand.start = () => pool; const wt = Tiles.makeWorldTiles(w); const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const from = performance.now(); const see = (high) => hand.see(w, wt, { x: q[0], y: q[1], z: q[2], high });
   see(3); while (!hand.landOf(w)?.world) { await sleep(5); see(3); } const world = performance.now() - from;
