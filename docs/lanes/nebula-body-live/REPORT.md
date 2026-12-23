@@ -1,6 +1,6 @@
 # NEBULA BODY, LIVE FIX: report
 
-Branch `claude/nebula-body-live`, cut from `main` at `2addc0d2`. No push to `main`, no pull request, no database.
+Branch `claude/nebula-body-live`, cut from `main` at `2addc0d2`, with `main` as of `5a504635` merged in (one conflict, in `draw-gas.ts`: both sides kept). No push to `main`, no pull request, no database.
 
 ## What you will see
 Rolling in to a star, a cloud stays where it is and keeps its size and its shape. It only grows fainter, all of it alike, from half way in.
@@ -35,18 +35,24 @@ Rolling out, it brightens again in the same place. No ring round the star. `befo
 - `check-omega-nightsky`, `check-omega-seeing`: not touched, green.
 
 ## Proof
-- `npm run verify`: passed on the final code.
-- The laws check: 726 cells, 697 hold, 29 red and all 29 already on its list, none new.
+- `npm run verify`: passed on the merged code.
+- The laws check on the merged code: 726 cells, one red that was not on its list, `0.3/burning/gulf/still` (paused, what still moves): 0.629 % of the cells, at most 0.5 allowed.
+  `main` measures 0.500, on the very line. Every cell that moves, before and after, lies in the same two patches: near wisps coming in by the viewer's own clock while time stands
+  (`wisps.ts`, not this lane's). The gas behind them is brighter now, so more of them count. **Put on the known list for somebody to take, not mended.** Before the merge: none new.
 - `checks:changed`: 141 checks. Nine were red the first time:
   - three are red on `main`'s code here too: `check-floating-player`, `check-owed-renders`, `check-starfieldplus-descent`;
   - three were green when run again without the rest: `check-cyclical-dive`, `check-starfieldplus` (speed), `check-cyclical-prefetch` (memory);
   - three were this change's, and are green now: `check-omega-rolls`, `check-omega-gaslight-real`, `check-starfieldplus-grand`.
-  After the last code change the 18 checks nearest to the clouds, `rolls` and the speed ones were run again, all green; not all 141.
-- The old sky, on the final code: 566 pictures, all the same.
+  On the merged code the 18 checks nearest to the clouds, `check-omega-cloud-stays`, `rolls` and `grand` were run again, all green; not all 141.
+- The old sky, merged code against merged `main`: 566 pictures, all the same.
+
+## For the session making the new clouds
+`NEBULAE` (`starfieldplus/nebula/`, off for visitors) still draws its clouds away and small near any star, by the same law that made the old ones zip: `cloudOff` in `draw-gas.ts`,
+`how.away` in `nebula/live.ts`. This lane may not touch it. **Take it out before that switch goes on, or Luke will see the same zipping again.**
 
 ## Not checked, and worth knowing
 - The whole suite (700) was not run: `checks:changed` says a full run is due on this machine, as on any new one.
-- The film and close-ups are from just before the motion-off line; they have motion on, which it does not touch.
+- The film and close-ups are from before the merge and the motion-off line; they have motion on, which it does not touch.
 - Speed was not judged: this machine has no graphics card. The gas is worked out as before, but a cloud no longer shrunk covers more of the screen close to a star, so time that view.
 - "Slow wheel" was measured one notch at a time with the view set there, not with a hand on the wheel. In the film the drive sets the zoom, and the page draws it.
 - Clicking from star to star, the tint of the followed star's colour in the gas still changes over at once, as on `main`. It is light, so it was left alone.
