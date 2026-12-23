@@ -251,7 +251,7 @@ export function drawGas(f: OpenSystems) {
     stepNovas(novasHeld.novas, gasDt);
     // LIVING SKY part 7: the camera's last places, its wake in the gas (`./gasflow.ts`), once a picture; motion off, none.
     // (OMEGA, time stopped and the camera too: it stands as it is. A place is kept each second even where you hang still, and the air round you breathed with them.)
-    const stands = state.features.omega === true && wakeAt.gas === gasTime(state) && wakeAt.x === camera.x && wakeAt.y === camera.y && wakeAt.z === camera.z;
+    const stands = state.features.omega === true && novasHeld.flow.wake.n > 0 && wakeAt.gas === gasTime(state) && wakeAt.x === camera.x && wakeAt.y === camera.y && wakeAt.z === camera.z;
     if (!stands) stepWake(novasHeld.flow.wake, camera.x, camera.y, camera.z, gasDt, !still);
     Object.assign(wakeAt, { gas: gasTime(state), x: camera.x, y: camera.y, z: camera.z });
     novasHeld.flow.moving = !still;

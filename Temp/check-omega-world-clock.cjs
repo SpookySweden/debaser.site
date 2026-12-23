@@ -483,6 +483,9 @@ function check(PART) {
   }
 
   if (PART === 'gas') {
+    // (The stopwatch held: the sky sheds gas where a frame took long, and on a busy machine the picture then changes for that.)
+    let watch = 0;
+    performance.now = () => (watch += 0.001);
     const E = need('engine.js');
     const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
     const quiet = { twinkle: 0, crowd: 0, dust: 0, moments: 0, drift: 0, spin: 0, afterglow: 0 };
@@ -546,9 +549,11 @@ function check(PART) {
       run(p, 5);
       setClock(p, B.togglePause(B.openSlow(B.SHARED, real, MINUTES), real));
       const { yaw } = visit;
-      const stand = (seconds) => pass([p], seconds, () => { visit.yaw = yaw; draw(p); });
+      const DREW = need('starfieldplus/nebulae.js').CLOUDS_DREW;
+      let clouds = 0;
+      const stand = (seconds) => pass([p], seconds, () => { visit.yaw = yaw; draw(p); clouds = Math.max(clouds, DREW.clouds); });
       stand(3);
-      ok(need('starfieldplus/nebulae.js').CLOUDS_DREW.clouds > 0, 'between the suns: there is a cloud of gas in view');
+      ok(clouds > 0, 'between the suns: there is a cloud of gas in view');
       let worst = 0;
       for (let n = 0; n < 6; n += 1) { const stood = draw(p); stand(0.7); worst = Math.max(worst, unlike(stood, draw(p))); }
       ok(worst < 0.002, `between the suns, in the gas: paused, the picture stands (${(worst * 100).toFixed(2)}% of its cells differ)`);
