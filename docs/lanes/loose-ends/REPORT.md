@@ -35,10 +35,16 @@
 - `check-omega-rolls`: claims 16 and 17 are new; 14 and 15 are left for MARK AND GO. The frame its rule 15 leaves out (landing) can be asked again once both are on `main`.
 
 ## Proof
-PROOF_HERE
+- All the laws, on the last code: 726 cells, 692 hold, 34 red and known, all other lanes' (`docs/lanes/laws-check/TABLE.md` is new).
+- `npm run verify` passes on the last code.
+- `checks:changed`: 125 of 131. Of the six, `check-cyclical-dive` was ours (it kept its own copy of the old sky list) and is mended; `check-cyclical-nbody` and `check-starfieldplus` are speed limits, green alone; `check-floating-player`, `check-starfieldplus-descent` and `check-starfieldplus-grand` are red on plain `main` here too. After that mend only the checks it touches were run again, not all 131.
+- Claims, each seen red without its mend: `check-omega-rolls` 16 (off a world) and 17 (landing); `check-omega-sky-map` 4 (the gulf's sky).
+- STARFIELDPLUS is the same cell for cell (`same-sky`, every scene of it). Seven of OMEGA's scenes changed: `giant`, `heart`, `clicks`, `old` and `follow` by a handful of cells where the pictures were compared, `hands-in` in one late picture, `ground` from the picture where the ground lets go. The likely reasons are the sky's galaxies following the map and the turn off the ground; they were not taken apart cell by cell.
+- **Joined with `claude/one-world-clock`** in a throwaway copy, 14 cells: all hold, `0.3/burning/in|out/cut` and `0.45/burning|fading/out/jump` among them. Only `known.cjs` conflicts: keep just the `steady` line there.
+- A fresh review: no must-fix. Four of its five small finds are mended; the fifth stands: a throw-back while you follow a WORLD would not be seen by the law, as before. What came after it (those mends, number 5, one function for the sky's list) was not reviewed again.
 
 ## Not proved, and what to know
 - Speed was not judged. **To time:** the gulf of a lit galaxy at `0.45` (the sky's list is made again 1,200 times a cycle), and rolling off a world's ground.
-- `check-cyclical-dive` is red here on its speed limit, on plain `main` too (13 ms, limit 12).
+- `check-cyclical-dive` sits close to its speed limit on this machine (11.5 ms alone, limit 12; 13.2 on plain `main` in another run).
 - A gas giant left by the wheel tips the view by up to 7.5 degrees a picture as you rise out of its sky, as before: that goes by height, nothing changes hands there.
 - Not looked at on the live site or on Windows.
