@@ -363,7 +363,7 @@ export type GlobeView = {
   /** Its ground's inks already made (`seeing/looking.ts` `groundInks`: HEAT, by how warm each kind stands), by day; its night gives `NIGHT_WARM` of them. None: mixed from the dyes. */
   inks?: Uint32Array;
   clock: number;
-  /** The clock its clouds drift by (`../state.ts` airClock: OMEGA's stands when its time does); not given: `clock`. */
+  /** The clock its clouds drift by, its sea glitters by and its polar lights wave by (`../state.ts` airClock: OMEGA's stands when its time does); not given: `clock`. */
   airClock?: number;
   manmade: boolean;
   weather: Weather | null;
@@ -1686,7 +1686,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const glint = mix(white, v.sun, 0.3);
   const glintSoft = mix(glint, pal[BIOME.SEA * TONES + 3], 0.45);
   const glintFaint = mix(glint, pal[BIOME.SEA * TONES + 3], 0.8);
-  const rippleTime = (now.clock * RIPPLE_SLOW * 65536) | 0;
+  const rippleTime = ((now.airClock ?? now.clock) * RIPPLE_SLOW * 65536) | 0;
   const lightOn = mix(v.palette.flavine ?? white, white, 0.35);
   const lightDim = mix(lightOn, black, 0.45);
   const cloudLit = mix(v.colour, white, 0.8);
@@ -1864,10 +1864,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const nightLift = covered ? 0.06 + 0.14 * depth + Math.min(0.1, COVER.scatter * 2) * deepNight + 0.05 * aurIn : 0.2;
   // (SURFACE SKY: and after sunset the whole sky keeps a dusk glow, longer under deeper air, so twilight hides the faint.)
   const duskEnd = 0.21 * (0.5 + 0.5 * depth);
-  const duskAt = (mu: number): number => (!covered || mu >= 0 ? 0 : mu <= -duskEnd ? 0 : 0.5 * (1 + mu / duskEnd) * (1 + mu / duskEnd));
-  // (SECOND SUNS: under two the glow a sun leaves is there before it has set as well as after, or each would set with a flash; coming in as the second does.)
-  const lowGlow = second === undefined || !covered ? 0 : 0.5 * Math.min(1, second.lit2 * 2);
-  const dayAt = (mu: number): number => Math.max(lightAt(air, mu), mu >= 0 ? lowGlow : duskAt(mu));
+  // (Before it has set as well as after, or it would set with a flash.)
+  const duskAt = (mu: number): number => (!covered || mu <= -duskEnd ? 0 : mu >= 0 ? 0.5 : 0.5 * (1 + mu / duskEnd) * (1 + mu / duskEnd));
+  const dayAt = (mu: number): number => Math.max(lightAt(air, mu), duskAt(mu));
   const dayLit = second === undefined ? dayAt(mu1) : Math.max(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
   const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
   const twi1 = thick * Math.max(0, 1 - Math.abs(mu1) / 0.3) * (second === undefined ? 1 : second.lit1);
@@ -2816,7 +2815,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const px = CE[0] + dx * t;
       const py = CE[1] + dy * t;
       const pz = CE[2] + dz * t;
-      k *= aurIn * auroraAt(M[0] * px + M[1] * py + M[2] * pz, M[3] * px + M[4] * py + M[5] * pz, M[6] * px + M[7] * py + M[8] * pz, v.clock, w.seed);
+      k *= aurIn * auroraAt(M[0] * px + M[1] * py + M[2] * pz, M[3] * px + M[4] * py + M[5] * pz, M[6] * px + M[7] * py + M[8] * pz, v.airClock ?? v.clock, w.seed);
     }
     AUR[s] = k;
     return k;

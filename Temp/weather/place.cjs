@@ -13,20 +13,13 @@ const path = require('node:path');
 const LUKES = { detail: 'high', minutes: 60 };
 const ENV = { w: 600, h: 323, pointer: null, solids: [], random: () => 0.5 };
 
-/** OMEGA's clock, a third into a cycle as it is first asked for, and going on from there. */
-const pinned = new Set();
-function pinHour(OUT) {
-  if (pinned.has(OUT)) return;
-  pinned.add(OUT);
-  const { CYCLICAL_CLOCK } = require(path.join(OUT, 'cyclical/sim.js'));
-  const { CYCLE_EPOCH } = require(path.join(OUT, 'cyclical/cycle.js'));
-  const began = Date.now();
-  CYCLICAL_CLOCK.now = () => CYCLE_EPOCH + 24 * 3_600_000 + 20 * 60_000 + (Date.now() - began);
-}
-
+/** OMEGA's clock, a third into a cycle. (ONE WORLD CLOCK: the worlds follow the real clock, so it ticks here with each step, however fast they are played.) */
+let real = 0;
 function sky(OUT, changes = {}) {
-  pinHour(OUT);
-  const { omegaEngine: engine } = require(path.join(OUT, 'cyclical/dive.js'));
+  const { omegaEngine } = require(path.join(OUT, 'cyclical/dive.js'));
+  if (real === 0) real = require(path.join(OUT, 'cyclical/cycle.js')).CYCLE_EPOCH + 24 * 3_600_000 + 20 * 60_000;
+  require(path.join(OUT, 'cyclical/sim.js')).CYCLICAL_CLOCK.now = () => real;
+  const engine = { ...omegaEngine, step: (...of) => { real += 1000 / 60; return omegaEngine.step(...of); } };
   const K = require(path.join(OUT, 'knobs.js'));
   const def = require(path.join(OUT, 'cyclical/def.js'));
   const DEF = Object.values(def).find((one) => one?.id === 'cyclical' && one.defaults !== undefined);

@@ -47,7 +47,8 @@ export type Orbit = {
   lost?: true;
 };
 
-export type Moon = Orbit & { radius: number; tone: number };
+/** `railMade`: how wide its rail was made, while fate shrinks it (`a`): what its pace is told from (`slowed`, whereabouts.ts). */
+export type Moon = Orbit & { radius: number; tone: number; railMade?: number };
 
 export type Planet = Orbit & {
   radius: number;

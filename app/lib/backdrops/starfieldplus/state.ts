@@ -280,10 +280,12 @@ export const TOP_SPEED = 140;
  * drawn close up by TERRAIN (as `TERRAIN.on` does for every state). `skySound`: SKY SOUND's readings in the meters (R1205-18), while the state's `skysound` knob is up.
  * `omega`: the small ways a galaxy of CYCLICAL OMEGA's differs (how you get about in it); unset, it is one if it was given
  * an atlas of its own, as only OMEGA's are.
+ *
+ * `now` (ONE WORLD CLOCK): the world time it begins at, in seconds: its orbits, its days and its weather (`cyclical/world-clock.ts`); nought unless given.
  */
 export type StarFeatures = { terrain?: boolean; skySound?: boolean; omega?: boolean };
 
-export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number; portrait?: Portrait | null };
+export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number; portrait?: Portrait | null; now?: number };
 
 /** Whether the camera flies (RUSH) rather than drifts. */
 export const rushMode = (values: Values): boolean => values.mode === 'rush';
@@ -308,7 +310,7 @@ export const GLOW_SWELL = 0.5;
 export const DRIFT_SWELL = 0.6;
 export const RUSH_SWELL = 0.25;
 
-/** The clock the planets turn and have their weather by: `clock`, less what the ground's slow time has held back. */
+/** World time as the days and the weather have it: `clock` (which always goes on), less what was held back or, time run back, taken back. */
 export const worldClock = (state: StarState): number => state.clock - state.heldClock;
 /**
  * The clock the air goes by (lightning, thunder, meteors, the clouds' own drift and a gas world's storms seen from low down): OMEGA's
@@ -316,6 +318,17 @@ export const worldClock = (state: StarState): number => state.clock - state.held
  * ground; STARFIELDPLUS's is the steady one.
  */
 export const airClock = (state: StarState): number => (state.features.omega ? state.t + state.heldT - state.heldAir : state.clock);
+
+/**
+ * STOPPED IS STOPPED (ONE WORLD CLOCK): the time a galaxy's gas goes by. OMEGA's is world time, at the pace it always had while you watch: paused
+ * it stands, run back it goes back. The gas of the sky goes at TIME's pace with the orbits (`gasTime`); what a hole has round it, the galaxy's own
+ * wheel and its jets, a second a second with the days (`holeTime`). STARFIELDPLUS keeps the clocks it had.
+ */
+export const gasTime = (state: StarState): number => (state.features.omega ? simTime(state) : state.t + state.heldT);
+export const holeTime = (state: StarState): number => (state.features.omega ? worldClock(state) : state.clock);
+
+/** The viewer's own clock, for what their flight does to the gas: OMEGA's never stands or runs back. */
+export const ownTime = (state: StarState): number => (state.features.omega ? state.clock : state.t + state.heldT);
 
 /** How fast a planet turns (radians a second of the world's clock). */
 export const PLANET_SPIN = 0.08;

@@ -874,6 +874,8 @@ function hold(a, from, out, steps, kept) {
       const d = { x: at2.x - o.x, y: at2.y - o.y, z: at2.z - o.z };
       Object.assign(g.visit, { yaw: Math.atan2(d.x, d.z), pitch: Math.max(-1.2, Math.min(1.2, Math.asin(d.y / Math.hypot(d.x, d.y, d.z)))) });
     };
+    // (ONE WORLD CLOCK: at the hour this was chosen at, its two suns 70 degrees apart; at the shared one they are 32, and its first sun lights that side already.)
+    { const by = 11.8 - SP.simTime(g); g.t += by; g.simT += by; g.heldT -= by; g.heldClock -= by; g.heldAir -= by; }
     g.visit.aside = undefined;
     for (let j = 0; j < 200; j += 1) { facing(); stepTo(sec); }
     const shot = () => { const px = new Uint32Array(320 * 180); D.omegaEngine.render(other, v, px, palette, env); return px; };

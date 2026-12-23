@@ -1560,6 +1560,37 @@ function claims(L) {
       claim('NIGHT', deepNight.highMid > 100 && share(deepNight.highShown, deepNight.highMid) >= 0.9, `at night under deep air ${deepNight.highShown} of ${deepNight.highMid} middling stars high up showed (wanted 90%)`);
       claim('NIGHT', deepNight.lowMid > 30 && share(deepNight.lowShown, deepNight.lowMid) < 0.85 * share(deepNight.highShown, deepNight.highMid), `at night under deep air ${(share(deepNight.lowShown, deepNight.lowMid) * 100).toFixed(1)}% of the middling stars near the horizon showed, ${(share(deepNight.highShown, deepNight.highMid) * 100).toFixed(1)}% high up (wanted fewer low)`);
       claim('NIGHT', share(thinNight.lowShown, thinNight.lowMid) > share(deepNight.lowShown, deepNight.lowMid), `near the horizon at night thin air kept ${(share(thinNight.lowShown, thinNight.lowMid) * 100).toFixed(1)}%, deep ${(share(deepNight.lowShown, deepNight.lowMid) * 100).toFixed(1)}% (wanted thin more)`);
+      // SUNSET: the sun goes down over one place, a third of a degree at a time: the sky dims with no flash. (Until 2026-12-23 it had dimmed to 18 of 255 just before
+      // the sun touched the horizon, and jumped to 54 the moment it was under.)
+      {
+        const g = rig(EQ);
+        const wasDepth = SC.depth;
+        for (const depth of [0.4, 1]) {
+          SC.depth = depth;
+          const s = T.makeTerrainState();
+          const pix = new Uint32Array(W * H);
+          const skyAt = (el, clock) => {
+            pix.fill(0);
+            const st = T.terrainDraw(s, temperate, pix, W, H, { ...view({ cx: W / 2, cy: H / 2, r: R, spin, tilt, airHeight: AIR, fovHalf: FOV, camera: g.cam(1.01), ...g.sunOf(el) }), clock });
+            let [sum, n] = [0, 0];
+            for (let i = 0; i < pix.length; i += 1) if (g.lifts[i] > 0.1) (sum += 0.3 * (pix[i] & 255) + 0.59 * ((pix[i] >>> 8) & 255) + 0.11 * ((pix[i] >>> 16) & 255)), (n += 1);
+            return { light: sum / n, still: st.wanted === 0 && st.baked === 0 };
+          };
+          for (let n = 0; n < 60 && !skyAt(0.35, 100 + n).still; n += 1);
+          let [least, rise, at, step, was] = [Infinity, 0, 0, 0, Infinity];
+          for (let k = 0; k <= 100; k += 1) {
+            const el = 0.35 - k * 0.006;
+            const { light } = skyAt(el, 400);
+            if (light - least > rise) [rise, at] = [light - least, el];
+            least = Math.min(least, light);
+            step = Math.max(step, light - was);
+            was = light;
+          }
+          if (process.env.TERM_DEBUG) console.log('SUNSET', depth, rise.toFixed(1), at.toFixed(3), least.toFixed(1), 'step', step.toFixed(2));
+          claim('SUNSET', step < 3 && rise < 5, `one sun setting under air ${depth} deep: the sky brightens by ${step.toFixed(1)} of 255 at most in a third of a degree (wanted under 3: no flash) and by ${rise.toFixed(1)} in all (under 5: its glow as it nears the horizon), the sun ${((at * 180) / Math.PI).toFixed(1)} degrees up`);
+        }
+        SC.depth = wasDepth;
+      }
       // AURORA: the frames with the aurora on and off, cell by cell.
       const auroraCells = (upP, el) => {
         const a = drawOver(temperate, upP, 1.01, el, 1, true).pix;
@@ -2994,8 +3025,8 @@ const MUTATIONS = [
   { name: 'the sun on the sea a solid disc again', file: 'globe.js', from: /const turned = [(]now < was/, to: 'const turned = true ? 0 : (now < was', red: ['GLINT'] },
   { name: 'the glint all of one thickness', file: 'globe.js', from: /\) - 1\) \* GLINT_THIN\)/, to: ') - 1) * GLINT_THIN) > 0.1 ? 0.3 : 0', red: ['GLINT'] },
   { name: 'the glint drawn over clouds', file: 'globe.js', from: /if \(cl && \(cvL/, to: 'if (false && (cvL', red: ['GLINT'] },
-  { name: 'the glint flickering', file: 'globe.js', from: /now\.clock \* RIPPLE_SLOW/, to: 'now.clock * 8', red: ['GLINT'] },
-  { name: 'the glint never moving', file: 'globe.js', from: /now\.clock \* RIPPLE_SLOW/, to: 'now.clock * 0', red: ['GLINT'] },
+  { name: 'the glint flickering', file: 'globe.js', from: /\(now\.airClock \?\? now\.clock\) \* RIPPLE_SLOW/, to: '(now.airClock ?? now.clock) * 8', red: ['GLINT'] },
+  { name: 'the glint never moving', file: 'globe.js', from: /\(now\.airClock \?\? now\.clock\) \* RIPPLE_SLOW/, to: '(now.airClock ?? now.clock) * 0', red: ['GLINT'] },
   { name: "the whole sea alight", file: 'globe.js', from: /let gl = 0;/, to: 'let gl = 0.5;', red: ['GLINT'] },
   // T6 TOWNS: the lights of life close in.
   { name: 'a town close in still one great slab of light', file: 'globe.js', from: /if \(!\(halvings > 0\)\)/, to: 'if (true)', red: ['TOWNS'] },
@@ -3024,7 +3055,8 @@ const MUTATIONS = [
   // SURFACE SKY: what shows through the sky from the ground.
   { name: 'all of space through the sky by day (nothing outshone)', file: 'skycover.js', from: /const need = bright \* \(0\.6 \+ 0\.8 \* bayer\);/, to: 'const need = -1;', red: ['COVER'] },
   { name: 'no dimming toward the horizon', file: 'skycover.js', from: /EXT_OF\[k\] = Math\.exp\(/, to: 'EXT_OF[k] = 1 || Math.exp(', red: ['NIGHT'] },
-  { name: 'no dusk glow (the stars out at once after sunset)', file: 'globe.js', from: /mu >= 0 \? lowGlow : duskAt\(mu\)/, to: '0', red: ['COVER'] },
+  { name: 'no dusk glow (the stars out at once after sunset)', file: 'globe.js', from: /Math\.max\(lightAt\(air, mu\), duskAt\(mu\)\)/, to: 'lightAt(air, mu)', red: ['COVER'] },
+  { name: 'the sky flashes as its one sun sets', file: 'globe.js', from: /mu >= 0 \? 0\.5 :/, to: 'mu >= 0 ? 0 :', red: ['SUNSET'] },
   { name: 'the moon weighed as a star (never by day)', file: 'skycover.js', from: /const BIG = 4;/, to: 'const BIG = 1;', red: ['COVER'] },
   { name: 'thin air as strong as deep', file: 'skycover.js', from: /const depthStrength = \(depth\) => 0\.25 \+ 0\.75 \* depth;/, to: 'const depthStrength = (depth) => 1;', red: ['COVER'] },
   { name: 'the aurora by day too', file: 'globe.js', from: /const aurNight = muCam >= -0\.08 \? 0/, to: 'const aurNight = false ? 0', red: ['AURORA'] },
