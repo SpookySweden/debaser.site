@@ -28,6 +28,8 @@ const PLANTS = {
   'the map fitted as the shrink is': [4, 'survey.ts', 'const { black, laid: f } = endingAt(cosmos, env);', 'const { black } = endingAt(cosmos, env);\n  const f = cosmos.rails.f;'],
   'the lights come evenly': [4, 'rim-look.ts', 'slow: 2.32', 'slow: 1'],
   'the new line in an old cycle': [5, 'cosmology.ts', "act.id === 'point-b' && drawnFrom(n)", "act.id === 'point-b'"],
+  'the corner goes on asking for a click': [5, 'readout.ts', 'drawnFrom(n) && f >= LAST_SWALLOW', 'false'],
+  'the corner silent in an old cycle': [5, 'readout.ts', 'drawnFrom(n) && f >= LAST_SWALLOW', 'f >= LAST_SWALLOW'],
   'the black in an old cycle': [5, 'rim-look.ts', '|| goesOf(cycle) === null) return 1;\n  return 1 - ease', ') return 1;\n  return 1 - ease'],
   'the lights rise when it is calm': [6, 'sim.ts', 'const rises = comes && !calm;', 'const rises = comes;'],
   'the opening not made in the black': [7, 'sim.ts', '    if (sigma < 1) ending();\n', ''],
@@ -153,6 +155,12 @@ function claims(e, old, only, say) {
     Object.assign(lib('drawing-in').DRAWN, { on: true, from: 456 });
     const said = (n) => K.lineAt({ n, f: 0.8499 }, { n, f: 0.8501 });
     claim(5, said(455) === 'POINT B: ONLY THE HOLES ARE LEFT. NOTHING LEAKS' && said(456) === 'POINT B: ONE HORIZON HOLDS EVERYTHING', `said: ${said(455)} / ${said(456)}`);
+    // (With nothing left to click or to stand on, the corner says neither; before the last galaxy goes, in the next cycle, and in a cycle before the law, both.)
+    const R = e.lib('cyclical/readout.ts');
+    const web = [{ id: 'scale', value: 0 }, { id: 'view-ly', value: 28e9 }, { id: 'place', value: 1 }];
+    const both = (n, f) => { const { where, way } = R.webWords(web, { n, f }, false); return [where !== null, way !== null]; };
+    for (const [n, f, want] of [[456, 0.8449, true], [456, 0.8451, false], [456, 0.86, false], [456, 0.92, false], [457, 0.001, true], [455, 0.86, true]]) claim(5, both(n, f).every((yes) => yes === want), `cycle ${n} at ${f}: the corner's place and way in are ${both(n, f)}, not ${want}`);
+    claim(5, R.webWords([{ id: 'scale', value: 1 }], { n: 456, f: 0.86 }, false).where === R.whereLine([{ id: 'scale', value: 1 }], 0.86), 'inside a galaxy its own words stand');
     // (SHOW VIEW's large words, all through POINT B.)
     const shows = (n) => K.actOf({ n, f: 0.9 }).line;
     claim(5, shows(455) === said(455) && shows(456) === said(456) && K.actOf({ n: 456, f: 0.5 }).line === K.actAt(0.5).line, `SHOW says: ${shows(455)} / ${shows(456)}`);
