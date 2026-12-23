@@ -369,4 +369,21 @@ const iceScene = (kind, nth, lying, title) => { let got = null; return {
       water: cold ? { shallow: { kind: B.SEA_ICE, v: 2.6 }, deep: { kind: B.SEA_ICE, v: 1.6 }, step: 0.03 } : { shallow: { kind: B.SHELF, v: 2.7 }, deep: { kind: B.SEA, v: 1.2 }, step: 0.03 }, sheet: 0.13, crag: 0.6, high: 1.3, rake: 0.6, apart: 8, rim: 0.6 };
   } }; };
 scenes.icelands = iceScene('ice', 2, true, 'WHERE THE ICE STILL LIES'); scenes.oldice = iceScene('temperate', 1, false, 'WHERE THE ICE HAS GONE'); scenes.oldice2 = iceScene('temperate', 5, false, 'WHERE THE ICE HAS GONE, 2'); scenes.icelands2 = iceScene('ice', 5, true, 'WHERE THE ICE STILL LIES, 2');
+/* CANYONS IN BEDS on the grown land (canyon.cjs). */
+const canyonScene = (kind, nth, title, back = false) => { let got = null; return {
+  title, cause: 'A river from far away saws down through a dry land. Hard beds stand as cliffs, soft ones slope between them.', world: { kind, nth }, sun: [-0.75, 0.25, 0.5],
+  views: { near: { at: [0.1, -0.5], up: 0.0135, turn: -0.12, down: 0.44 }, high: { at: [0, -0.4], up: 0.086, turn: 0, down: 1.18 } },
+  at(w) { const { terrain, worldsOf } = require('./ice2.cjs'); const { makeCanyon, spotOf } = require('./canyon.cjs'); const { makeRound } = require(process.env.OTHER ? './other-round.cjs' : './round2.cjs'); const T = terrain(); const v = worldsOf(T, kind, nth + 1)[nth]; const C = makeCanyon(T, v, makeRound(T, v)); const S = require('./pan.cjs').square(spotOf(C), Math.tan(0.12), 1024); got = { C, S }; return { c: S.c, e: S.e, n: S.n, mean: 0.4, land: 1, rough: 0 }; },
+  grow(base, N) {
+    const { C } = got; const S = require('./pan.cjs').square(got.S.c, Math.tan(0.12), N); const h0 = new Float32Array(N * N), wetL = new Float32Array(N * N), E = 8, M = Math.ceil((N - 1) / E) + 1; const cb = new Float32Array(M * M), ct = new Float32Array(M * M); for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) { const q = S.q(x * E, y * E); cb[y * M + x] = C.bareAt(q); ct[y * M + x] = C.tilt(q); }
+    const near = new Float32Array(N * N).fill(-9), step = (2 * Math.tan(0.12)) / N; for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const i = y * N + x; for (const [p, u, v, k] of C.sayAt(2, S.q(x, y))) h0[i] += k * G.read(back ? C.cut(p).pre : C.cut(p).h, C.N, u, v); }
+    const hs = blur(h0, N, 1, 1); for (let i = 0; i < N * N; i += 1) if (hs[i] > 0) hs[i] += 0.006 * fbm((i % N) / 14, ((i / N) | 0) / 14, 93, 3) * smooth(0, 0.05, hs[i]);
+    const bare = map(N, (x, y) => G.read(cb, M, x / E, y / E)), tilt = map(N, (x, y) => G.read(ct, M, x / E, y / E)); const h = map(N, (x, y, i) => (back ? hs[i] : C.drawn(hs[i], bare[i], tilt[i])));
+    const f = flow(hs, N, { sea: 0 }); const r = rivers(f, N, { least: 5200, width: 0.7, classes: [1, 5, 25], most: 4, until: map(N, (x, y, i) => (hs[i] <= 0 ? 1 : 0)) });
+    const green = blur(map(N, (x, y, i) => (r.fields[0][i] > -3 ? 1 : 0)), N, 2, 1); const cover = tidy(kinds(N, (x, y, i) => (bare[i] < 0.35 ? 1 : green[i] > 0.35 ? 1 : 2 + (C.beds.of(hs[i] + 0.06 + tilt[i]).hard ? 4 : 0) + C.beds.of(hs[i] + 0.06 + tilt[i]).ink)), N, 60);
+    const soft = [[B.SAND, 2.6, B.RUST, 0.2], [B.HOT_DESERT, 2.7, B.SAND, 0.3], [B.SAND, 2.9, B.RUST, 0.1], [B.RUST, 3, B.SAND, 0.55]], hard = [[B.RUST, 2, B.SAND, 0.2], [B.ROCK, 2.4, B.RUST, 0.4], [B.RUST, 2.5, B.SAND, 0.35], [B.SAND, 2.2, B.RUST, 0.4]]; const paint = [...soft, ...hard].map(([kind2, v, o, k]) => ({ kind: kind2, v, with: [o, v, k], up: 0 })); const wet = kinds(N, (x, y, i) => (hs[i] <= 0 ? 1 : 0));
+    return { h, wet: Float32Array.from(wet), deep: map(N, (x, y, i) => Math.max(0, -hs[i])), cover, inks: [{ kind: B.HOT_DESERT, v: 2.6, up: 0 }, { kind: B.GRASS, v: 2, up: 0.01 }, ...paint],
+      lines: [{ fields: r.fields.slice(0, 2), from: [0, 1.4], ink: { kind: B.SHELF, v: 2.4, with: [B.SAND, 2, 0.2] }, dip: 1, least: 0.9 }], sheet: 0.06, high: 1.2, rake: 0.75, apart: 7, rim: 0.6 };
+  } }; };
+scenes.canyons = canyonScene('desert', 4, 'CANYONS IN BEDS'); scenes.canyons2 = canyonScene('desert', 7, 'CANYONS IN BEDS, 2'); scenes.canyonsbefore = canyonScene('desert', 4, 'THE SAME WITHOUT', true);
 module.exports = { scenes, B, map, kinds, slopeOf, fromCoarse, WATER };
