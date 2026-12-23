@@ -25,7 +25,8 @@ if (!isMainThread && workerData.load !== undefined) {
   const timed = (k, work) => { const t = now(); work(); told[k] += now() - t; };
   let going = false;
   const goOn = () => { going = helper.more(); if (!going) return; timed(2, () => helper.goOn()); setTimeout(goOn, 8); };
-  parentPort.on('message', (m) => { timed(0, () => helper.take(m)); if (!going) goOn(); });
+  // (Every look, told on the way: how long it took, and how much was asked.)
+  parentPort.on('message', (m) => { const t = now(), lit = told[1]; timed(0, () => helper.take(m)); if (m.type === 'look') require('node:fs').writeSync(2, `LOOKED ${(now() - t).toFixed(0)} ms light ${(told[1] - lit).toFixed(0)} ${m.frames.length > 1 ? 'sky' : 'cloud'} dots ${m.frames.reduce((s, f) => s + f.w * f.h, 0)} clouds ${m.parts.length} sides ${m.parts.map((q) => q.block.side).join('+')} from ${Math.hypot(m.parts[0].x, m.parts[0].y, m.parts[0].z).toFixed(1)}\n`); if (!going) goOn(); });
 } else if (opt.one === undefined) {
   if (os.hostname().toUpperCase() === 'SERVER') throw new Error('speed is never measured on SERVER');
   if (process.platform === 'win32' && !/3500U/.test(os.cpus()[0].model)) { console.log('NOT THE LAPTOP: nothing timed'); process.exit(3); }
@@ -33,9 +34,10 @@ if (!isMainThread && workerData.load !== undefined) {
   // (`mute`: the new clouds, and their helper is asked nothing while the view rolls: what it costs the rest of the picture.)
   const names = (opt.which ?? 'today,new,mute').split(','), got = Object.fromEntries(names.map((q) => [q, []]));
   for (let r = 0; r < Number(opt.rounds ?? 3); r += 1) for (const which of r % 2 ? [...names].reverse() : names) {
-    const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts', 'path', 'stars'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
+    const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts', 'path', 'stars', 'why', 'stand', 'rest'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
     if (opt.path === 'stars' && r === 0) console.log(`(${which}: ${String(p.stderr).split('\n').filter((l) => l.startsWith('star ')).join(', ')})`);
-    for (const l of String(p.stderr).split('\n')) if (l.startsWith('TALLY')) console.log(`${which}: ${l}`);
+    if (opt.why) for (const l of String(p.stderr).split('\n')) if (/^(WHY|PART|LOOKED)/.test(l)) console.log(l.slice(0, 330));
+    if (r === 0 && which === 'new') { let part = 'before'; const by = {}; for (const l of String(p.stderr).split('\n')) { if (l.startsWith('PART ')) part = l.slice(5); const q = /^LOOKED (\d+) ms light (\d+) (\w+) dots (\d+) clouds (\d+) sides (\S+)(?: from (\S+))?/.exec(l); if (q) { const k = `${part.padEnd(14)} ${q[3]} of ${q[5]}, sides ${q[6].split('+').sort().join('+')}`; const b = (by[k] ??= { n: 0, ms: 0, light: 0, dots: 0, from: [] }); b.n += 1; b.ms += +q[1]; b.light += +q[2]; b.dots += +q[4]; b.from.push(q[7]); } } for (const [k, b] of Object.entries(by).sort((a, b) => b[1].ms - a[1].ms).slice(0, 26)) console.log(`JOBS ${k}: ${b.n}, ${b.ms} ms, of it light ${b.light}, ${Math.round(b.dots / b.n)} dots each, from ${b.from.slice(0, 6).join(' ')}`); }
     try { got[which].push(JSON.parse(p.stdout.trim().split('\n').pop())); } catch { console.log(`(${which}: ${String(p.stderr).split('\n').filter((l) => /rror/.test(l)).slice(0, 2).join(' ') || 'nothing said'})`); }
   }
   for (const part of opt.path === 'stars' ? ['standing', 'rolling'] : ['rolling in', 'resting in it', 'rolling out']) for (const which of names) { const v = got[which].map((g) => g[part]).filter(Boolean); if (v.length > 0) console.log(`${part.padEnd(14)} ${which.padEnd(6)} middle ${mid(v.map((q) => q.mid)).toFixed(1)}  one in 20 ${mid(v.map((q) => q.slow)).toFixed(1)}  worst ${mid(v.map((q) => q.worst)).toFixed(1)}  over 16.7: ${mid(v.map((q) => q.over))} of ${v[0].n}   the clouds alone: ${mid(v.map((q) => q.ours)).toFixed(1)}, one in 20 ${mid(v.map((q) => q.oursSlow)).toFixed(1)}   the rest: ${mid(v.map((q) => q.rest)).toFixed(1)}   the helper works ${v[0].works.map((_, k) => `${['looks', 'of it light', 'making', 'garbage'][k]} ${(100 * mid(v.map((q) => q.works[k]))).toFixed(0)}%`).join(', ')}; the page's garbage ${(100 * mid(v.map((q) => q.garbage))).toFixed(0)}%`); }
@@ -67,7 +69,11 @@ if (!isMainThread && workerData.load !== undefined) {
   let garbage = 0;
   new (require('node:perf_hooks').PerformanceObserver)((l) => { for (const e of l.getEntries()) garbage += e.duration; }).observe({ entryTypes: ['gc'] });
   const thread = { now, start: (root) => { const w1 = new Worker(__filename, { workerData: { root, told } }); const it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m, t) => { if (silent && sets !== null && sets.rolls && (m.type === 'look' || m.type === 'make')) return; w1.postMessage(m, t); }, terminate: () => w1.terminate() }; w1.on('message', (data) => it.onmessage?.({ data })); w1.on('error', (e) => { console.error(e); it.onerror?.({ preventDefault() {} }); }); w1.unref(); return it; } };
-  const on = opt.one !== 'today' && opt.one !== 'live', tree = opt.one === 'live' ? require('./fixtree.cjs')() : ROOT, L = loader(tree);
+  const on = opt.one !== 'today' && opt.one !== 'live', tree = opt.one === 'live' ? require('./fixtree.cjs')() : ROOT;
+  // (`why=1`: for each picture made ready, what was wrong with the one there was.)
+  globalThis.__say = (t) => require('node:fs').writeSync(2, t + '\n');
+  const WHY = [['starfieldplus/nebula/live.ts', '  const kept = why >= NEAR ? why - NEAR : -1;\n', "  const kept = why >= NEAR ? why - NEAR : -1;\n  if (kept >= 0) { const o = v.ready[kept]; (globalThis as any).__say(`WHY ${c.stood.name} ${kept} at ${c.off.toFixed(2)} ${rolling(now) ? 'rolling' : 'standing'} star in it ${holdsGoal(c)}: ${o === null ? 'none there' : `word ${o.word === wordOf(v, now)} fine ${o.fine} face ${faces(c, o)} ticks ${Math.abs(o.tick - now.tick).toFixed(1)} ${o.word === wordOf(v, now) ? '' : o.word + ' / ' + wordOf(v, now)}`}`); }\n"]];
+  const L = loader(tree, opt.why ? WHY : []);
   const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), Z = L.of('starfieldplus/framing.ts'), F = L.of('starfieldplus/faraway.ts');
   L.of('starfieldplus/nebula/helper.ts').nebulaThread.start = () => thread.start(tree);
   Y.NEBULAE.on = on;
@@ -93,17 +99,17 @@ if (!isMainThread && workerData.load !== undefined) {
     await new Promise((done) => (took < 15.5 ? setTimeout(done, 15.5 - took) : setImmediate(done)));
   };
   const said = {};
-  const part = async (name, enough) => { sets = { all: [], ours: [], rolls: name !== 'resting in it' }; const began = now(), had = [...told], dirt = garbage; for (let k = 0; k < 1500 && !enough(k); k += 1) await frame(); const v = sets.all; said[name] = { n: v.length, mid: mid(v), slow: mid(v, 0.95), worst: Math.max(...v), over: v.filter((q) => q > 16.7).length, ours: mid(sets.ours), oursSlow: mid(sets.ours, 0.95), rest: mid(sets.all.map((q, k) => q - sets.ours[k])), works: had.map((q, k) => (told[k] - q) / (now() - began)), garbage: (garbage - dirt) / (now() - began) }; sets = null; };
+  const part = async (name, enough) => { require('node:fs').writeSync(2, `PART ${name}\n`); sets = { all: [], ours: [], rolls: name !== 'resting in it' }; const began = now(), had = [...told], dirt = garbage; for (let k = 0; k < 1500 && !enough(k); k += 1) await frame(); const v = sets.all; said[name] = { n: v.length, mid: mid(v), slow: mid(v, 0.95), worst: Math.max(...v), over: v.filter((q) => q > 16.7).length, ours: mid(sets.ours), oursSlow: mid(sets.ours, 0.95), rest: mid(sets.all.map((q, k) => q - sets.ours[k])), works: had.map((q, k) => (told[k] - q) / (now() - began)), garbage: (garbage - dirt) / (now() - began) }; sets = null; };
   p.P.goTo(g, c.k, p.gv());
   while (!(g.visit?.arrive >= 1)) await frame();
   const far = () => Z.zoomMost(g, g.visit, p.gv()) ** 0.8, every = Number(opt.every ?? 14);
   g.visit.zoom = g.visit.shown = far();
   lookAt(p, c.q);
   held = g.visit.yaw;
-  for (let k = 0; k < 150; k += 1) await frame();
+  for (let k = 0; k < Number(opt.stand ?? 2.5) * 60; k += 1) await frame();
   if (opt.one in LOADS) new Worker(__filename, { workerData: { load: opt.one } }).unref();
   await part('rolling in', (k) => { if (k % every === 0) p.act('wheel-in'); return F.farNow.along >= 0.97; });
-  await part('resting in it', (k) => k >= 120);
+  await part('resting in it', (k) => k >= Number(opt.rest ?? 2) * 60);
   await part('rolling out', (k) => { if (k % every === 0) p.act('wheel-out'); return g.visit.shown >= far() * 0.9; });
   if (globalThis.__looks) { const by = {}; for (const q of globalThis.__looks) { const k = `${q.flies ? 'rolling' : 'standing'} need ${q.need} ${q.all ? 'sky' : 'cloud'} ${q.rough ? 'rough' : 'fine'} side ${q.side}`; (by[k] ??= { n: 0, dots: 0, off: 0, cells: 0, out: 0 }).n += 1; for (const f of ['dots', 'off', 'cells', 'out']) by[k][f] += q[f]; } console.error('TALLY ' + Object.entries(by).sort((a, b) => b[1].n - a[1].n).map(([k, q]) => `${k}: ${q.n} (dots ${Math.round(q.dots / q.n)}, off ${(q.off / q.n).toFixed(1)}, cells ${Math.round(q.cells / q.n)}, out ${Math.round(q.out / q.n)})`).join(' | ')); }
   console.log(JSON.stringify(said));
