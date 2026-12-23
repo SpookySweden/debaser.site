@@ -16,7 +16,7 @@ Branch `claude/dunes`. Behind `GROWN.dunes` (`terrain/grown/life.ts`), **off**. 
 |---|---|---|
 | Steep side down the wind, by belt (1 west, 2 east, 3 west, an eye) | 87 of 394, 197 of 198, 13 of 41, 26 of 118 (one side for all, in the new law) | 390 of 394, 197 of 198, 41 of 41, 123 of 124 |
 | Horns down the wind | none | 518 of 518 lone dunes |
-| Small dark crumbs in six low pictures | 933 | 130 |
+| Small dark crumbs in six low pictures | 933 | 124 |
 | Share of sand in the same ground, 2.2 radii down to the ground | | 0.62 to 0.64 |
 | The law alone, a sample deep in sand | 0.32 microseconds | 0.77 to 0.91: **2.4 to 2.8 times. The aim was twice; not reached** |
 | A tile of sand (in a helper, once) | 1.78 ms | 2.05 ms, 15 in 100 more |
@@ -32,7 +32,7 @@ Luke's laptop itself is not measured: `node Temp/dunes/laptop.cjs` is there for 
 - The older terrain checks, `check-terrain-*`, starfield-terrain, turns-edit, turns-ground, omega-seeing, omega-ground-words, seeing and who-lives-where: green with the switch off. `npm run verify`: green.
 - One build with the switch ON (`Temp/switch-on.cjs`, in a throwaway clone): builds, starts, 30 pictures, no error. Its picture shows the web, not a sand world; the sand itself I looked at through the site's own ground code (stills and film).
 - The laws with the switch ON, on a dev server: 40 cells (a world's ground at 0.3 and 0.45 of the hour, and NO CUT): 39 hold, 1 red and already known. The other cells of the laws were not run.
-- A fresh clone of the pushed branch: CLONE
+- A fresh clone of the pushed branch (`5534ef501`, newest `main` merged in): all 15 claims green, all 18 plants red. The typecheck again after that merge; `verify` was run just before it.
 
 ## Choices I made (nobody to ask)
 - **Five new kinds of ground** (`BARE`, `THIN_SAND`, `HALF_SAND`, `SALT_SAND`, `LOOSE_SAND`): `HOT_DESERT` has nearly the sand's own ink, so bare ground could not be seen with it. Other lanes that add kinds: `BIOMES` is 32 now.
