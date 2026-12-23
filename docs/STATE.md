@@ -313,8 +313,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   only), brushed up live e11e7ca (specks fade at the edge, today's flash, the faint matter speck by speck; from the flight's end the
   picture is today's): `check-omega-opening-motion` + 25 plants. (check-cyclical's horizon pin, red since UV3b, is re-pinned in the UV3b web bend + GL10 stream push.)
   THE REALM PULSE'S CARRY-ON (momentum.ts, live 6bee4d2, 2026-12-18): the ring's glow cools over about 6 s and a faint dotted ripple
-  runs out from each hole; from 6.2 s the picture is today's (`check-omega-event-momentum` + 14 plants). mark-go.ts (MARK AND GO) is
-  on main unwired, waiting for G1.
+  runs out from each hole; from 6.2 s the picture is today's (`check-omega-event-momentum` + 14 plants). MARK AND GO
+  (2026-12-22, branch `claude/mark-and-go-2`, waiting for Luke's yes to its film, `docs/lanes/mark-and-go/mark-and-go.mp4`): inside a
+  galaxy a click on another star marks it and the wheel goes there and back (`cyclical/mark-live.ts`, one switch `MARK_LIVE.on`;
+  `check-omega-mark-live` + 19 plants, `drive-omega-mark.cjs`). Second session (2026-12-23, `claude/mark-and-go-2`): every click on a star marks it, none flies; no big card on that click; the view holds still.
   GL2b THE GREAT LIST (2026-12-18): a galaxy's hover ends with its meeting and its taking (`MEETS A SPIRAL AT MINUTE 19 · A GREAT
   COLLISION · TAKEN BY KNOT 21'S HOLE AT MINUTE 37`; HOME's none, by decree). The list (great.ts, GALAXY-LIFE 18-19, thinned to
   about 40 great at once) is made in idle time in the page and on timers in the worker, never in a frame; it takes a few seconds
