@@ -153,7 +153,13 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   const born = book.born[k] ?? -1;
   const end = (book.end[k] ?? END.outlives) as End;
   const great = book.mass[k] >= HEAVY * 1000;
-  Object.assign(out, { state: 'unborn', end, age: 0, last: 0, size: 1, reached: 1, red: 0, bare: 0, great, old: 0, light: 0, beat: 1, dust: 0, shell: -1, fresh: 0, puffs: 0, flash: 0 });
+  // (Written one by one: it is asked for hundreds of suns a picture, and leaves nothing behind to be swept up.)
+  out.state = 'unborn';
+  out.end = end;
+  out.great = great;
+  out.age = out.last = out.red = out.bare = out.old = out.light = out.dust = out.fresh = out.flash = out.puffs = 0;
+  out.size = out.reached = out.beat = 1;
+  out.shell = -1;
   if (born < 0 || !(at >= born)) return out;
   out.old = smooth((f - born / STEPS) / SUN_NOW.ages);
   out.light = smooth((at - born) / SUN_NOW.rises);

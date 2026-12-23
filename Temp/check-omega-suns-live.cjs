@@ -31,7 +31,7 @@ const PLANTS = {
   'reddens-with-its-galaxy': ['1', NOW, 'smooth((f - born / STEPS) / SUN_NOW.ages)', 'smooth((f - book.from / STEPS) / SUN_NOW.ages)'],
   'dies-by-the-old-draw': ['2', NOW, 'const dies = book.dies[k];', 'const dies = born + 40 + ((k * 7919) % 400);'],
   'there-from-the-start': ['2', NOW, 'if (born < 0 || !(at >= born)) return', 'if (born < 0) return'],
-  'its-own-memory': ['3', NOW, "Object.assign(out, { state: 'unborn', end, age: 0, last: 0, size: 1, reached: 1, red: 0, bare: 0,", "Object.assign(out, { state: 'unborn', end, age: 0, last: 0, size: 1, reached: 1, red: 0,"],
+  'its-own-memory': ['3', NOW, 'out.red = out.bare = out.old', 'out.red = out.old'],
   'swells-after-its-end': ['4', NOW, 'const left = dies - at;', 'const left = dies + 9 - at;'],
   'small-ones-die-too': ['4', NOW, 'if (end === END.outlives) return out;', '', 'const dies = book.dies[k];', 'const dies = Math.min(book.dies[k], born + 500);'],
   'a-blank-ember': ['5', NOW, 'cold: 0.4,', 'cold: 0,'],
