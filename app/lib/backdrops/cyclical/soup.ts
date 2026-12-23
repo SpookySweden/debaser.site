@@ -6,8 +6,8 @@ import { fft2 } from './fft';
 import { aim, aimRow, along, BAYER, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, patches, quarter, quarterK2, rowOf, seenAs, SH, SIZE, SW, TAU, through, wrap, type SoupView } from './soup-grid';
 
 /**
- * CYCLICAL OMEGA's hot soup: what the opening's colours turn into (3:00 of the default hour, `SOUP.from`), up to the oldest light
- * (4:48). A prototype, OFF on the site (`SOUP.on`): a clip for Luke to judge first.
+ * CYCLICAL OMEGA's hot soup: what the opening's colours turn into (3:00 of the default hour, `SOUP.from`), up to the oldest light, which
+ * flies free from 4:39 to 4:58 (`SOUP.to`). `SOUP.on` is its one switch, and its clock's (`cosmology.ts`, `HOT_AGES`).
  *
  * One picture from the first cell to the last, never one laid over another. Everything in it is worked out from ONE field, the web's
  * own thickness (`Pour.level`: where the threads and knots will lie), held as its waves and drawn through the law of the moment:
@@ -24,8 +24,9 @@ import { aim, aimRow, along, BAYER, clamp01, dealt, doubled, HALF, halfIm, halfR
  *    wave of the field goes as cos(k r), `r` the distance sound has come; small ones are smoothed away before large ones (the light
  *    leaks out of them), as exp(-k2 / kd2). The threads gather under it, a shade.
  * 5. COOLING: pearl, cream, gold, orange. Under it the shades deepen the colour, not the light: no cell of it is a bright flat white.
- * 6. CLEAR (`clear`): the sound stops where it is, the glow thins to an ember and is gone, and the web shows through it, the
- *    engine's own, drawn as ever. From `SOUP.to` on not a cell is touched.
+ * 6. CLEAR (`clearing.ts`): the sound stops where it is, matter falls to the web's own threads (`threads`), and the fog turns to clear gas in
+ *    places, last along those threads; its light flies off, and what is left is the web, the engine's own, drawn as ever. From `SOUP.to` on not a
+ *    cell is touched.
  *
  * By the cycle's share alone, seeded by the cycle: the same moment is the same for everyone. Dots and dyes only.
  */
@@ -82,7 +83,7 @@ type Soup = {
   arrowY: Float32Array;
   spread: Float32Array;
 };
-const SOUPS = new WeakMap<object, { made: Soup | null; making: Generator<void, Soup> }>();
+const SOUPS = new WeakMap<object, { from: SoupFrom; made: Soup | null; making: Generator<void, Soup> }>();
 const workRe = new Float64Array(SIZE);
 const workIm = new Float64Array(SIZE);
 
@@ -232,7 +233,7 @@ function* making(n: number, from: SoupFrom): Generator<void, Soup> {
 /** A cycle's soup, its making moved on by one part, and by more while under `ms` have gone. */
 export function soupOf(cycle: { n: number }, from: SoupFrom, ms: number): Soup | null {
   let kept = SOUPS.get(cycle);
-  if (kept === undefined) SOUPS.set(cycle, (kept = { made: null, making: making(cycle.n, from) }));
+  if (kept === undefined || kept.from !== from) SOUPS.set(cycle, (kept = { from, made: null, making: making(cycle.n, from) }));
   const until = performance.now() + ms;
   while (kept.made === null) {
     const next = kept.making.next();
@@ -594,7 +595,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         const q = (pales[x] * (PALES - 1) + dots * 0.999) | 0;
         // (Each written where it goes: an ink held in a number of its own on the way costs more than all the rest of its cell.)
         const k = (p * LIGHTS + l) * PALES + q;
-        pixels[row + x] = opens < 1 ? mix(pixels[row + x], spectrum[k], turned) : spectrum[k];
+        pixels[row + x] = opens < 1 ? mix(pixels[row + x] || ground, spectrum[k], turned) : spectrum[k];
       }
     }
   }

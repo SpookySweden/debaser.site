@@ -409,7 +409,7 @@ function drawWeb(pixels: Uint32Array, w: number, h: number, view: DarkView, cycl
   // The opening, calm too (its rings held still): never the bare black of the sealed vaults. Its floor is the gif's nigrosine in
   // every theme (a theme's own ground under the blue made it a flat lavender), going to what lies behind as it thins.
   let bare = ground;
-  if (rails.f < OPENING.gone && !(soupHas(cycle, rails.f, palette) && !soupNeedsOpening(rails.f))) bare = drawOpening(pixels, w, h, view, cycle, rails, palette, dye(palette, 'nigrosine'), ground, clock, still);
+  if (rails.f < OPENING.gone && !(soupHas(cycle) && !soupNeedsOpening(rails.f))) bare = drawOpening(pixels, w, h, view, cycle, rails, palette, dye(palette, 'nigrosine'), ground, clock, still);
   else if (!SOUP.on || rails.f >= SOUP.to) POURS.delete(cycle);
   if (rails.f < OPENING.dust) return;
   const field = fieldOf(cycle, rails);
@@ -470,7 +470,7 @@ function* threadsThen(cycle: Cycle & HolePlaces, f: number): Generator<void, Flo
 /** (WEIGHT sees no light: there the map of the hidden web comes out of the opening as it does without a soup.) */
 const soupOn = (): boolean => SOUP.on && DARK.look !== 'goo' && SEEING.layer !== 'weight';
 /** What a cycle's soup is made from; kept, so that time run back into it finds it. */
-const SOUP_FROM = new WeakMap<object, SoupFrom>();
+const SOUP_FROM = new WeakMap<object, SoupFrom & { palette: Palette }>();
 /**
  * The soup as made so far, while it is on (`SOUP.on`): null until it is all there. Its making goes on a part a picture from the pour's
  * start (1:12 of the hour), so it is there long before it is wanted; after a jump into it, 10 ms a picture: about a second. `now`: all of it at once (a sky's very first picture, half a second). `spare`: how long a picture the pour may take of it (ms), where no opening is drawn.
@@ -478,44 +478,52 @@ const SOUP_FROM = new WeakMap<object, SoupFrom>();
 function soupFor(cycle: Cycle & HolePlaces, f: number, palette: Palette, now = false, spare = 0): ReturnType<typeof soupOf> {
   if (!soupOn() || f < OPENING.pour || f >= SOUP.to) return null;
   let from = SOUP_FROM.get(cycle);
+  // (Another palette, a theme's: other colours come loose. The old soup stands until the new one is made.)
+  if (from !== undefined && from.palette !== palette) from = undefined;
   if (from === undefined || POURS.get(cycle)?.pour == null) {
     // (Before the soup the opening makes its pour itself, in `drawOpening`.)
     const pour = POURS.get(cycle)?.pour ?? (now || spare > 0 || f > SOUP.from ? pourOf(cycle, now ? Infinity : spare || OPENING.late) : null);
     // (Time run back into a soup already made: it goes on without; its pour is made again on the way, for the opening before it.)
     if (pour === null ? from === undefined || soupNeedsOpening(f) : pour.places.length === 0) return null;
-    if (pour !== null && from === undefined) SOUP_FROM.set(cycle, (from = { w: PW, h: PH, owner: pour.owner, level: pour.level, hue: pour.inks.map((k) => turnOf(dye(palette, INTENTS[k][0]))), thread: () => threadsThen(cycle, SOUP.to) }));
+    if (pour !== null && from === undefined) SOUP_FROM.set(cycle, (from = { palette, w: PW, h: PH, owner: pour.owner, level: pour.level, hue: pour.inks.map((k) => turnOf(dye(palette, INTENTS[k][0]))), thread: () => threadsThen(cycle, SOUP.to) }));
   }
   return from === undefined ? null : soupOf(cycle, from, now ? Infinity : f > SOUP.from ? OPENING.late : 0);
 }
 /** A jump into the soup before it is made: how much of it has come up since it was (0 to 1), and the step it last did. */
 const RISING = new WeakMap<object, { tick: number; now: number }>();
 const RISES = 1 / 24;
-/** Whether the opening's colours turn into the soup now: it is there, and all of it. */
-const soupHas = (cycle: Cycle & HolePlaces, f: number, palette: Palette): boolean => soupFor(cycle, f, palette) !== null && (RISING.get(cycle)?.now ?? 1) >= 1;
+/** Whether the opening's colours turn into the soup in this picture: it is there, and all of it. (Said once a picture, before any of it is drawn.) */
+let turning: object | null = null;
+const soupHas = (cycle: object): boolean => turning === cycle;
 let under = new Uint32Array(0);
 
 /** The dark matter as it shows on the frame; and while the soup lasts, the soup, last of all of it. */
 export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, groundGiven: number, clock: number, still: boolean, sparkInk: (dot: number) => number): void {
-  const within = soupOn() && view.fast !== true && rails.f > SOUP.from && rails.f < SOUP.to;
-  // (With motion off there is one picture, not many: all of it now too.)
-  if (within && (still || (view.tick ?? 0) <= 1) && !sameAsLast(cycle)) soupFor(cycle, rails.f, palette, true);
+  const { f } = rails;
+  const [ahead, fast] = [soupOn() && f >= OPENING.pour && f < SOUP.to, view.fast === true];
+  const within = ahead && !fast && f > SOUP.from;
+  // (A sky's very first picture has it at once; so has the one picture there is with motion off.)
+  const soup = ahead ? soupStill(cycle, soupFor(cycle, f, palette, within && (still || (view.tick ?? 0) <= 1) && !LAST.has(sameKey(cycle)))) : null;
+  // (After a stretch too fast for it, it comes up a dot at a time, as after a jump to it before it was made.)
+  if (fast || (within && soup === null)) RISING.set(cycle, { tick: NaN, now: 0 });
+  else if (!within) RISING.delete(cycle);
+  turning = soup !== null && (RISING.get(cycle)?.now ?? 1) >= 1 ? cycle : null;
+  if (f >= SOUP.to) LAST.delete(sameKey(cycle));
   drawWeb(pixels, w, h, view, cycle, rails, palette, groundGiven, clock, still, sparkInk);
-  if (!within) {
-    // (After a stretch too fast for it, it comes up a dot at a time too.)
-    if (view.fast === true) RISING.set(cycle, { tick: NaN, now: 0 });
-    else RISING.delete(cycle);
-    return;
-  }
-  const soup = soupStill(cycle, soupFor(cycle, rails.f, palette));
-  if (soup === null) RISING.set(cycle, { tick: NaN, now: 0 });
-  else laySoup(pixels, w, h, view, cycle, soup, rails.f, palette, groundGiven === 0 ? BLACK : groundGiven, view.tick ?? NaN);
+  if (within && soup !== null) laySoup(pixels, w, h, view, cycle, soup, f, palette, groundGiven === 0 ? BLACK : groundGiven, view.tick ?? NaN);
 }
-/** The same universe made again in the middle of its soup (another DETAIL, AUTO's step): the soup it had is shown until its own is made. */
-let last: { cycle: Cycle; soup: ReturnType<typeof soupOf> } | null = null;
-const sameAsLast = (cycle: Cycle): boolean => last !== null && last.cycle.n === cycle.n && last.cycle.spread === cycle.spread && last.cycle.holes[0]?.qx === cycle.holes[0]?.qx;
+/** The same universe made again in the middle of its soup (another DETAIL, AUTO's step): the soup it had is shown until its own is made. A few, for PARALLEL's panes; let go as the soup ends. */
+const LAST = new Map<string, NonNullable<ReturnType<typeof soupOf>>>();
+const sameKey = (cycle: Cycle): string => `${cycle.n} ${cycle.spread} ${cycle.holes[0]?.qx} ${cycle.holes[0]?.qy}`;
 function soupStill(cycle: Cycle, soup: ReturnType<typeof soupOf>): ReturnType<typeof soupOf> {
-  if (soup !== null) last = last?.soup === soup ? last : { cycle, soup };
-  return soup === null && sameAsLast(cycle) && last !== null ? last.soup : soup;
+  const key = sameKey(cycle);
+  if (soup === null) return LAST.get(key) ?? null;
+  if (LAST.get(key) !== soup) {
+    LAST.delete(key);
+    LAST.set(key, soup);
+    if (LAST.size > 4) LAST.delete([...LAST.keys()][0]);
+  }
+  return soup;
 }
 /** The soup over the picture so far: all of it, or, after a jump into it before it was made, a dot at a time (no picture has it come in all at once). */
 function laySoup(pixels: Uint32Array, w: number, h: number, view: SoupView, cycle: object, soup: NonNullable<ReturnType<typeof soupOf>>, f: number, palette: Palette, ground: number, tick: number): void {
@@ -1825,7 +1833,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   const infant = clamp01((f - OPENING.flight) / (OPENING.pour - OPENING.flight));
   const t = clamp01((f - OPENING.pour) / (OPENING.full - OPENING.pour));
   // (With the soup its colours do not thin: they turn into it, `soup.ts`.)
-  const thin = soupHas(cycle, f, palette) ? 0 : clamp01((f - OPENING.full) / (OPENING.gone - OPENING.full));
+  const thin = soupHas(cycle) ? 0 : clamp01((f - OPENING.full) / (OPENING.gone - OPENING.full));
   const white = dye(palette, 'white');
   const deep = dye(palette, 'royal-blue');
   // The floor flashes pale at the burst, cools to a deep blue, to the ground through the infant minute, to what lies behind as it thins.
