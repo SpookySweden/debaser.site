@@ -74,12 +74,13 @@ function stand(M, p, W, H, read) {
   const terrain = galaxy.visit.terrain;
   const t0 = M.SP.simTime(galaxy), day0 = galaxy.clock - galaxy.heldClock, air0 = galaxy.t + galaxy.heldT - galaxy.heldAir;
   // (The world time so many seconds from when it was come to, as ground.cjs has it.)
-  const hour = (sec) => {
+  // (`went`: the seconds of the site's gone by since: the air keeps its own pace, the suns go at a tenth of it down here, `slow` in step.ts.)
+  const hour = (sec, went = 0) => {
     galaxy.heldT += galaxy.t - (t0 + sec);
     galaxy.t = t0 + sec;
     if (galaxy.simRate !== undefined) galaxy.simT = t0 + sec;
     galaxy.heldClock = galaxy.clock - (day0 + sec);
-    galaxy.heldAir = galaxy.t + galaxy.heldT - air0 - sec;
+    galaxy.heldAir = galaxy.t + galaxy.heldT - air0 - p.sec - went;
   };
   const suns = () => {
     const now = M.SP.simTime(galaxy);
@@ -131,11 +132,11 @@ function stand(M, p, W, H, read) {
   };
   M.G1.terrainDraw.own = own;
   const mine = M.G1.terrainDraw;
-  const frame = (n, moving, sec = p.sec + n / 60) => {
+  const frame = (n, moving, sec = p.sec + n / 600) => {
     M.G1.terrainDraw = mine;
     M.FIN.READ.on = read;
     const k = moving ? n : 0;
-    hour(sec); pose(k); step(); pose(k); hour(sec);
+    hour(sec, n / 60); pose(k); step(); pose(k); hour(sec, n / 60);
     ground = 0;
     const was = performance.now();
     M.D.omegaEngine.render(state, v, pixels, palette, env);
@@ -143,7 +144,14 @@ function stand(M, p, W, H, read) {
   };
   for (let n = 0; n < 90; n += 1) frame(n / 90, false);
   const words = () => suns().map((s) => { const [u, r] = [dot(s, at.g), Math.atan2(dot(s, right), dot(s, at.t))]; return `${((Math.asin(u) * 180) / Math.PI).toFixed(1)} up ${((r * 180) / Math.PI).toFixed(0)} right`; }).join(', ');
-  return { frame, pixels, words, W, H, name: `${system.name} world ${p.world}`, handed: () => handed, M, terrain };
+  /** Left to itself for `n` pictures: how many seconds of the world's time and of its air go by in one second of the site's, and how far its suns go in that (degrees). */
+  const free = (n) => {
+    const [a, b, d] = [M.SP.simTime(galaxy), galaxy.t + galaxy.heldT - galaxy.heldAir, suns()];
+    for (let k = 0; k < n; k += 1) { step(); pose(0); }
+    const by = 60 / n;
+    return { world: (M.SP.simTime(galaxy) - a) * by, air: (galaxy.t + galaxy.heldT - galaxy.heldAir - b) * by, suns: suns().map((s, i) => (Math.acos(Math.min(1, dot(s, d[i]))) * 180 * by) / Math.PI) };
+  };
+  return { free, frame, pixels, words, W, H, name: `${system.name} world ${p.world}`, handed: () => handed, M, terrain };
 }
 module.exports = { build, open, stand, PLACES, TMP };
 if (require.main === module) (async () => {
