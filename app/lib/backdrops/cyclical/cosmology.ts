@@ -13,9 +13,10 @@
  * age beside the time, an act's line once as it begins; SANDBOX's strip is cut by the acts.
  */
 import { RESCALE_FROM, SPREAD_TO, STILL_FROM, ease, scaleAt } from './cycle';
-import { YEAR_S } from '../shared/time-scale';
+import { smallWords, YEAR_S } from '../shared/time-scale';
 import { YEARS_PER_CYCLE } from './fate';
 import { CYCLICAL_SEED, hash } from './rails';
+import { SOUP } from './soup';
 
 /**
  * GALAXY-LIFE section 6.2, OUT AND BACK (Luke, 2026-12-13: "Out and back"): the universe's true width, 1 at POINT B. THE SPREAD
@@ -82,17 +83,32 @@ export const AGES: readonly (readonly [number, number])[] = [
   [0.2, 10e6],
   [0.25, 100e6],
 ];
+/**
+ * The same with the hot soup (`soup.ts`, `SOUP.on`), which says what happens when: the bubbles by 3:35 of the hour and the first elements at 4:00 are
+ * minutes old, not years. A millionth of a second at 3:00 (the colours come loose), 20 millionths at 3:35, 3 minutes at 4:00, then evenly (by equal ratios) to
+ * 380,000 years as it clears. Before 3:00 a race from a millionth of a millionth: no claim but that it is before.
+ */
+export const HOT_AGES: typeof AGES = [
+  [0, 0],
+  [0.0003, 1e-12 / YEAR_S],
+  [SOUP.from, 1e-6 / YEAR_S],
+  [215 / 3600, 20e-6 / YEAR_S],
+  [240 / 3600, 180 / YEAR_S],
+  ...AGES.slice(4),
+];
+const ages = (): typeof AGES => (SOUP.on ? HOT_AGES : AGES);
 const DAWN = AGES[AGES.length - 1];
 /** Where the age starts (0 years): with the flight out, at the cycle's start. Were it later, the clock would have no years to count before it, as from POINT B on. */
 export const AGE_FROM = AGES[0][0];
 /** Years a whole share of the cycle over the straight first stretch. */
-const FIRST_RATE = AGES[1][1] / (AGES[1][0] - AGE_FROM);
+const firstRate = (): number => ages()[1][1] / (ages()[1][0] - AGE_FROM);
 
 /** The universe's age at share `f`, in years: never falls; held from POINT B on. */
 export function yearsAt(f: number): number {
   const g = Math.min(Math.max(f, 0), STILL_FROM);
   if (g >= DAWN[0]) return DAWN[1] + (g - DAWN[0]) * YEARS_PER_CYCLE;
-  if (g <= AGES[1][0]) return Math.max(0, g - AGE_FROM) * FIRST_RATE;
+  const AGES = ages();
+  if (g <= AGES[1][0]) return Math.max(0, g - AGE_FROM) * firstRate();
   for (let k = 1; k < AGES.length - 1; k += 1) {
     const [fa, ya] = AGES[k];
     const [fb, yb] = AGES[k + 1];
@@ -105,7 +121,8 @@ export function yearsAt(f: number): number {
 export function fOfYears(years: number): number {
   if (years <= 0) return AGE_FROM;
   if (years >= DAWN[1]) return Math.min(STILL_FROM, DAWN[0] + (years - DAWN[1]) / YEARS_PER_CYCLE);
-  if (years <= AGES[1][1]) return AGE_FROM + years / FIRST_RATE;
+  const AGES = ages();
+  if (years <= AGES[1][1]) return AGE_FROM + years / firstRate();
   for (let k = 1; k < AGES.length - 1; k += 1) {
     const [fa, ya] = AGES[k];
     const [fb, yb] = AGES[k + 1];
@@ -118,11 +135,12 @@ export function fOfYears(years: number): number {
 export function rateAt(f: number): number {
   if (f < AGE_FROM || f >= STILL_FROM) return 0;
   if (f >= DAWN[0]) return YEARS_PER_CYCLE;
-  if (f < AGES[1][0]) return FIRST_RATE;
+  if (f < ages()[1][0]) return firstRate();
   return yearsAt(f) * slopeOf(f);
 }
 /** The log-slope of the stretch `f` lies in. */
 function slopeOf(f: number): number {
+  const AGES = ages();
   for (let k = 1; k < AGES.length - 1; k += 1) {
     const [fa, ya] = AGES[k];
     const [fb, yb] = AGES[k + 1];
@@ -247,6 +265,9 @@ export function ageWords(years: number): string {
     return `${(Math.round(y / step) * step).toLocaleString('en-US')} YEARS`;
   }
   if (y < 1) {
+    // (The hot soup's first second, in figures: it begins at a millionth of one.)
+    const s = y * YEAR_S;
+    if (SOUP.on && s < 1) return `${smallWords(s)} SECONDS`;
     // The first year, by the clock: seconds, minutes, hours, days.
     const [size, word] = FIRST_YEAR.find(([each]) => y * YEAR_S >= each) ?? FIRST_YEAR[FIRST_YEAR.length - 1];
     const n = Math.floor((y * YEAR_S) / size);
