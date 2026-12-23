@@ -60,7 +60,7 @@ function hardBed(h: number, q: Float64Array, least: number): number {
   return -1;
 }
 /** What the last point was found to be. */
-const AT = { h: 0, slope: 0, sx: 0, sy: 0, sz: 0, wet: 0, falls: 0, crag: 0, hard: 0, wood: 0, dune: 0, rim: 9, foot: 9, base: 0, top: 0 };
+const AT = { h: 0, slope: 0, sx: 0, sy: 0, sz: 0, wet: 0, falls: 0, crag: 0, hard: 0, wood: 0, dune: 0, shore: 0, rim: 9, foot: 9, base: 0, top: 0 };
 const on = (v: number): number => (v > 0.99999 ? 0.99999 : v < -0.99999 ? -0.99999 : v);
 const B = new Float64Array(3);
 const wander = (q: Float64Array): void => {
@@ -163,6 +163,7 @@ function landed(q: Float64Array, fp: number): number {
   // (A pond is narrower than those samples stand apart: asked once more, nearer.)
   readOn(face, a, b, 2.6e-4);
   const shore = Math.max(broad, R.wet, wet);
+  AT.shore = shore;
   AT.h = h;
   if (h <= 0) {
     AT.falls = 0;
@@ -314,8 +315,9 @@ export const NEAR_GROUND: Look = {
         const bed = tall > 9 ? hardBed(c.met, c.q, (2 * c.fp) / S.tall) : -1;
         ink = cold ? mix(INK.ice, INK.fresh, u > 0.62 ? 0.05 : u > 0.3 ? 0.24 : 0.42) : bed < 0 ? stone : bed < 2 ? mix(stone, INK.sand, 0.3) : shade(stone, 0.78);
         if (lip) ink = mix(cold ? INK.snow : mix(stone, INK.sand, 0.5), white, 0.12);
-      } else ink = cold ? INK.snow : LOOSE.has(b) ? INK.sand : lip ? mix(INK.grass, INK.straw, 0.3) : INK.soil;
+      } else ink = cold ? INK.snow : LOOSE.has(b) ? INK.sand : at.shore > 0.02 && !lip ? shade(INK.soil, 0.86) : mix(INK.grass, INK.straw, lip ? 0.3 : 0.12);
       if (u < 0.2 && tall > 10) ink = shade(ink, 0.8);
+      // (In soil a step is a grassed bank, told by its light alone: bare earth only where water cuts at its foot. Brown all along, it looked built.)
       // (Soil and sand slump: their walls are lit by how the land lies, not by any flat face.)
       return done(lit(ink, at.hard > 0.45 ? wallFace : face === 0 ? 0.35 : face));
     }
