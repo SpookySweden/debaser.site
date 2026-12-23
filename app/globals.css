@@ -205,9 +205,13 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
 html[data-omega-show] body > :not(.aquarium):not([data-backdrop-scene]):not([data-sandbox-keep]):not(.z-cursor):not(script):not(style),
 html[data-omega-show] body > :not(.aquarium):not([data-backdrop-scene]):not([data-sandbox-keep]):not(.z-cursor):not(script):not(style) *,
 html[data-omega-show] :is([data-dock], [data-sandbox-strip], [data-omega-inspect], [data-omega-block], .home-arrival),
-html[data-omega-show] :is([data-dock], [data-sandbox-strip], [data-omega-inspect], [data-omega-block], .home-arrival) *,
-html[data-omega-show] .cyclical-line {
+html[data-omega-show] :is([data-dock], [data-sandbox-strip], [data-omega-inspect], [data-omega-block], .home-arrival) * {
   visibility: hidden !important;
+}
+
+/* (The act's line is said large above: the corner's own, and its row, go.) */
+html[data-omega-show] .cyclical-line {
+  display: none;
 }
 
 .omega-show {
@@ -243,6 +247,15 @@ html[data-omega-show] .cyclical-readout-label {
 
 html[data-omega-show] .cyclical-readout-label .seen-in {
   font-size: var(--text-show-corner);
+}
+
+/* (Nothing small or dim is left: the time scale at full ink, the pointer's own label as large as the card.) */
+html[data-omega-show] .time-scale {
+  opacity: 1;
+}
+
+html[data-omega-show] .cyclical-label {
+  font-size: var(--text-show-card);
 }
 
 /* WHAT IS REAL (WhatIsReal.tsx): the card in the middle of the screen, three short columns and one line at its foot. */

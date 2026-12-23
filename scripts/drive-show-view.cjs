@@ -39,15 +39,17 @@ const say = (right, text) => {
 };
 const chrome = () => (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : require('./browser.cjs').findChrome());
 
-async function open(browser, { f = 0.45, width = 1920, height = 1080, theme = null, address = '/forum', ...options } = {}) {
+async function open(browser, { f = 0.45, width = 1920, height = 1080, theme = null, address = '/forum', detail = 'high', onPage = false, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, ...options });
   await context.addInitScript(
-    ([theme]) => {
+    ([theme, detail, onPage]) => {
       localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
-      localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high', pointer: 'ignore', cell: 4 }));
+      // (`onPage`: the sky drawn by the page's own clock, as the galaxy drives do, and the settings as they come but for DETAIL.)
+      localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify(onPage ? { detail } : { detail, pointer: 'ignore', cell: 4 }));
+      if (onPage) delete HTMLCanvasElement.prototype.transferControlToOffscreen;
       if (theme !== null) localStorage.setItem('debaser.site.theme.v3', theme);
     },
-    [theme],
+    [theme, detail, onPage],
   );
   const by = clockBy(f);
   await context.addInitScript(shiftClock, by);
@@ -153,6 +155,75 @@ async function onAndOff(browser, label, options, sizes) {
   await context.close();
 }
 
+/** A lit spiral on the page's own web at share `f`, as near the middle as there is one, in screen pixels (as `drive-omega-ground-words.cjs` finds it). */
+function spiral(f) {
+  const { loadTs } = require('../Temp/cyclical/ts-load.cjs');
+  const mod = (name) => loadTs(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'cyclical', `${name}.ts`));
+  const [D, S, C, P, G] = ['dive', 'sim', 'cycle', 'places', 'galaxies'].map(mod);
+  const real = Date.now() + clockBy(f);
+  S.CYCLICAL_CLOCK.now = () => real;
+  const values = { ...mod('def').CYCLICAL_DEF.defaults, detail: 'low' };
+  const cell = D.omegaEngine.cell(values);
+  const env = { w: Math.ceil(1920 / cell), h: Math.ceil(1080 / cell), pointer: null, solids: [], random: () => 0.5, ground: 0 };
+  const state = D.omegaEngine.init(env, values);
+  D.omegaEngine.step(state, values, env);
+  const { cosmos } = state;
+  const { matter, ignite } = cosmos.cycle;
+  const { kind } = P.placesOf(cosmos.cycle);
+  let best = null;
+  for (let i = 0; i < matter.n; i += 1) {
+    if (cosmos.rails.matterIn[i] === 1 || ignite[i] > cosmos.rails.f - 0.1 || P.KIND_IDS[kind[P.patchIndexOf(matter.qx[i], matter.qy[i])]] !== 'spiral' || G.galaxySeed(cosmos.u, cosmos.n, matter, i) === G.HOME_SEED) continue;
+    const p = S.dotAt(cosmos, i, env);
+    const off = Math.hypot(p.x - env.w / 2, p.y - env.h / 2);
+    if (best === null || off < best.off) best = { off, x: p.x * cell, y: p.y * cell };
+  }
+  return best;
+}
+
+/** SHOW inside a galaxy, then at a world: two clicks on a galaxy, then the settings' own A BIG ONE and FOLLOW (pressed out of sight). */
+async function inside(browser, wants, file) {
+  const f = 0.45;
+  const { page, context } = await open(browser, { f, detail: 'low', onPage: true });
+  await page.locator('[data-omega-show-key]').click();
+  await waitUp(page, true);
+  await sleep(2000);
+  const scale = () => page.evaluate(() => (document.querySelector('[data-cyclical-title]')?.textContent ?? '').split(' · ').pop());
+  const until = async (test, ms) => {
+    for (const from = Date.now(); Date.now() - from < ms; await sleep(400)) if (await test()) return true;
+    return false;
+  };
+  const at = spiral(f);
+  await page.mouse.click(at.x, at.y);
+  await sleep(4000);
+  await page.mouse.click(at.x, at.y);
+  if (!(await until(async () => (await scale()) !== 'COSMOS', 9000))) {
+    await page.mouse.move(at.x, at.y);
+    await until(async () => {
+      await page.mouse.wheel(0, -100);
+      return (await scale()) !== 'COSMOS';
+    }, 40000);
+  }
+  say((await scale()) !== 'COSMOS', `in a galaxy (${await scale()})`);
+  await page.mouse.move(1900, 400);
+  await sleep(9000);
+  if (wants('3-galaxy')) await titled(browser, await page.screenshot(), 'SHOW: A GALAXY', file('3-galaxy'));
+  if (wants('4-world')) {
+    const press = async (name) => {
+      const knob = `[data-dock-window="aquarium"] [data-backdrop-knob="${name}"]`;
+      if ((await page.locator(knob).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+      await page.locator(knob).waitFor({ state: 'attached', timeout: 30000 });
+      await page.evaluate((s) => document.querySelector(s).click(), knob);
+    };
+    await press('big');
+    await sleep(9000);
+    await press('follow');
+    say(await until(async () => (await scale()) === 'PLANET', 20000), 'at a world');
+    await sleep(8000);
+    await titled(browser, await page.screenshot(), 'SHOW: A WORLD', file('4-world'));
+  }
+  await context.close();
+}
+
 /** A large plain title over a picture, so it says what it is by itself. */
 async function titled(browser, png, title, file) {
   const width = png.readUInt32BE(16);
@@ -194,16 +265,11 @@ async function pictures(browser) {
     await context.close();
     return;
   }
-  const shown = async (name, title, f, zoom = 0) => {
+  const shown = async (name, title, f) => {
     const { page, context } = await open(browser, { f });
     await page.locator('[data-omega-show-key]').click();
     await waitUp(page, true);
-    await page.mouse.move(960, 540);
-    for (let n = 0; n < zoom; n += 1) {
-      await page.mouse.wheel(0, -120);
-      await sleep(900);
-    }
-    await sleep(zoom > 0 ? 9000 : 6000);
+    await sleep(6000);
     console.log(name, JSON.stringify((await seen(page)).corner?.text));
     await titled(browser, await page.screenshot(), title, file(name));
     await context.close();
@@ -211,10 +277,11 @@ async function pictures(browser) {
   const shots = {
     '1-opening': ['SHOW: THE OPENING', 0.0025, 0],
     '2-map': ['SHOW: THE MAP', 0.045, 0],
-    '3-galaxy': ['SHOW: A GALAXY', 0.45, Number(arg('--galaxy') ?? 5)],
-    '4-world': ['SHOW: A WORLD', 0.45, Number(arg('--world') ?? 16)],
+    '3-galaxy': ['SHOW: A GALAXY', null],
+    '4-world': ['SHOW: A WORLD', null],
   };
-  for (const [name, [title, f, zoom]] of Object.entries(shots)) if (wants(name)) await shown(name, title, f, zoom);
+  for (const [name, [title, f]] of Object.entries(shots)) if (wants(name) && f !== null) await shown(name, title, f);
+  if (wants('3-galaxy') || wants('4-world')) await inside(browser, wants, file);
   if (wants('6-corner-after')) {
     const { page, context } = await open(browser, { f: 0.05 });
     await sleep(8000);
