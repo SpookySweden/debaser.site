@@ -388,7 +388,7 @@ const leaps = (v: PaperView, a: number, b: number, c: number, d: number): boolea
 /** Whether the ground goes on evenly from sample s to its neighbour n (`o`: the other way's). */
 const steady = (v: PaperView, s: number, n: number, o: number, face: number): boolean => {
   const its = gone(v, s, n);
-  return its > 0 && v.sTile[n]?.face === face && v.sTile[s]?.face === face && its < 100 * Math.max(gone(v, s, o), 1e-14);
+  return its > 0 && v.sTile[n]?.face === face && v.sTile[s]?.face === face && its < 9 * Math.max(gone(v, s, o), 1e-14);
 };
 /** A block that is water all through: its shadows are read off its samples, over its own level; they fall on level water, so their edges are smooth. */
 function wetAt(s00: number, s10: number, s01: number, s11: number): void {
