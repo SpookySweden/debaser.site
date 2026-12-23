@@ -214,9 +214,13 @@ const fromAfar = (c: Cloud, shot: Shot): boolean => c.off > IN && (RATE.get(c.st
 /** Where you will be when a look at a cloud you are coming to is there: on your way, but no nearer than \`LEAD\` (the cloud's own places). */
 function soonAt({ e, off, stood }: Cloud, took: number): { x: number; y: number; z: number } {
   if ((RATE.get(stood.name) ?? 0) >= -0.05) return e;
-  const at = (t: number) => ({ x: e.x + (SPEED.x * t) / stood.size, y: e.y + (SPEED.y * t) / stood.size, z: e.z + (SPEED.z * t) / stood.size });
-  for (let t = Math.min(0.6, took); t > 0.03; t *= 0.7) { const p = at(t); if (Math.hypot(p.x, p.y, p.z) >= LEAD) return p; }
-  return e;
+  const speed = Math.hypot(SPEED.x, SPEED.y, SPEED.z) / stood.size;
+  if (speed < 1e-6 || off <= LEAD) return e;
+  // (To the near side and never beyond it: in a quick flight you may be through the cloud by then, and a picture from its far side is no use here.)
+  const b = (e.x * SPEED.x + e.y * SPEED.y + e.z * SPEED.z) / (speed * stood.size);
+  const under = b * b - off * off + LEAD * LEAD;
+  const go = Math.max(0, Math.min(Math.min(0.6, took) * speed, under > 0 ? -b - Math.sqrt(under) : -b)) / (speed * stood.size);
+  return { x: e.x + SPEED.x * go, y: e.y + SPEED.y * go, z: e.z + SPEED.z * go };
 }
 /** Whether you will be out of it again before a look could come. */
 const passing = (c: Cloud): boolean => (RATE.get(c.stood.name) ?? 0) > 0.05 && c.off + (RATE.get(c.stood.name) as number) * 0.6 > IN;
