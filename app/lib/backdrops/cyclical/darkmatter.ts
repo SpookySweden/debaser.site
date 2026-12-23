@@ -1500,9 +1500,9 @@ export const OPENING = { flight: 0.004, pour: 0.02, full: 0.05, gone: 0.08, dust
  * MOMENTUM (Luke, 2026-12-23: "at the end of the start when the rainbow blobs are swirling and they just stop, i think they should carry a little more
  * momentum"): nothing in the opening stops dead. What flew out goes on the way it went, slower and slower, as something heavy does in a thick liquid: what is
  * left of its way falls as (1 + m)^-3 (`m`: today's own clock of the flight, so it sets out as fast as ever), and the pour goes on creeping to the end. By
- * `OPENING.full` all of it has come to where it always stood: what the soup takes over does not move by a cell. One switch (off: as it was); none of it with motion off.
+ * `OPENING.full` all of it has come to where it always stood: what the soup takes over does not move by a cell. One switch (on since 2026-12-23: Luke, "Yes, both"; off: as it was); none of it with motion off.
  */
-export const COAST = { on: false, /** The last of it runs out over this. */ out: [0.03, 0.05] as const, /** The least of a turn (radians) the sky is worked out again for: a quarter of a cell. */ step: 0.001 };
+export const COAST = { on: true as boolean, /** The last of it runs out over this. */ out: [0.03, 0.05] as const, /** The least of a turn (radians) the sky is worked out again for: a quarter of a cell. */ step: 0.001 };
 /** How much of its way what flies out has still to go at share `f`, `lead` (0 to 1) how far out its place is. */
 export function coastLeft(f: number, lead: number): number {
   if (f >= COAST.out[1]) return 0;
@@ -1932,7 +1932,7 @@ export function openingLight(infant: number, t: number, thin: number, flow: numb
   return { lit, lift, rims };
 }
 /** How far the pour has run out along the threads, in squares. */
-export const openingFront = (t: number): number => 210 * (1 - (COAST.on ? (1 - t) ** 2.6 : (1 - clamp01(t / 0.62)) ** 2.4)) * clamp01(t * 60);
+export const openingFront = (t: number, calm: boolean): number => 210 * (1 - (COAST.on && !calm ? (1 - t) ** 2.6 : (1 - clamp01(t / 0.62)) ** 2.4)) * clamp01(t * 60);
 function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, rest: number, clock: number, calm: boolean): number {
   const f = rails.f;
   const pour = pourOf(cycle, OPENING.late);
@@ -2016,7 +2016,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
     // SEAMS.blur (for Luke to choose, off as it was): the borders between places scattered over about three cells either side.
     const blurred = SEAMS.blur;
     const jitter = Math.max(0.5, PW / (view.s * W));
-    const front = openingFront(t);
+    const front = openingFront(t, calm);
     const turned = coastF < 1 ? coastSquares(view, w, h, f) : null;
     for (let y = 0; y < h; y += 1) {
       const across = Math.floor(fold((view.cy + (y + 0.5 - h / 2) / view.s) / H, 1) * PH) % PH;

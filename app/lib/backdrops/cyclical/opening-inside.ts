@@ -19,7 +19,8 @@ import { BAYER, clamp01, dealt, TAU, wrap, type RoundView } from './soup-grid';
  * over each pole. So whoever rolls in sees what whoever stayed sees, and the soup takes over from the same picture. `OPENING_INSIDE.on` is its one switch.
  */
 export const OPENING_INSIDE = {
-  on: false,
+  /** (On since 2026-12-23, with `COAST`: Luke, "Yes, both".) */
+  on: true,
   /** How near where the hole stood a galaxy must be (of the map's width); doubled until there is one. */
   reach: 0.02,
   /** At most so many streaks in the rush. */
@@ -50,7 +51,7 @@ export function dotToWatch(cycle: World, x: number, y: number): number {
     for (let i = 0; i < matter.n; i += 1) {
       const patch = patchIndexOf(matter.qx[i], matter.qy[i]);
       const lights = rails.ignite[lifePatchOf(patch)];
-      if (!(lights < Infinity) || lights > first) continue;
+      if (!(lights < Infinity) || lights > first || rails.swallow[lifePatchOf(patch)] <= lights) continue;
       const off = Math.hypot(wrap(rails.qx[patch] - x, W), wrap(rails.qy[patch] - y, H));
       if (off > reach || (lights === first && off >= near)) continue;
       [best, first, near] = [i, lights, off];
@@ -405,7 +406,7 @@ function paint(cells: Uint32Array, w: number, h: number, eye: Eye, at: Int32Arra
     // (And its light so much nearer is no brighter: over that breadth the palest ink would be a flat white disc.)
     const near1 = 1 - ease(t);
     for (let d = 0; d < REACH; d += 1) lit[d] += (1 - Math.exp(-0.85 * lit[d]) - lit[d]) * near1;
-    const front = openingFront(t);
+    const front = openingFront(t, calm);
     // (As the colours pour, each area comes to the size the map has it: what the soup begins from. And while it is larger, the nearer the brighter.)
     const most = near.size.reduce((a, one) => Math.max(a, one), 1);
     // Each place's light by how far along it a square is: what it has of itself, and what it has for each part of the web's thickness there.

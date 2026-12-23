@@ -7,7 +7,7 @@
  *   5. a saved scene opens in its galaxy while it is there and over its hole once it is gone, and the web is kept up with inside one of an old cycle;
  *   6. HOME come in at by another of its dots goes by its own dot's life; 7. after it a roll out is a roll and no more.
  *   8. (coordinator, 2026-12-22) at the cycle's end you look at everything: a stay nobody touches, from minute 48 to minute 3 of the next, is on the whole web by the shrink
- *      and through the opening; a view that was touched stays; from POINT B no picture of the galaxy is drawn by anything; the light comes back with no flash.
+ *      and (since 2026-12-23, OPENING FROM INSIDE, Luke's yes) inside the next universe's first galaxy at its opening; a view that was touched stays; from POINT B no picture of the galaxy is drawn by anything; the light comes back with no flash.
  *   node Temp/check-omega-way-out.cjs [--plants]
  */
 const assert = require('node:assert/strict');
@@ -21,7 +21,7 @@ const PLANTS = {
   'over the hole at minute 52 too': [DIVE, "const h = why !== 'hole' || life === null ? -1 :", "const h = why === 'turned' || life === null ? -1 :"],
   'a stand left from POINT B': [DIVE, '    state.stand = null;\n    state.dark', "    state.stand = gone === 'end' && galaxy !== null && state.phase ? { galaxy, dot: state.dot, seed: state.seed, place: state.phase.place, age: state.phase.age, own: values, laid: values, steps: 9, ready: 10 } : null;\n    state.dark"],
   'the view never drawn out': [DIVE, '  drawOut(state);\n', ''],
-  'a touched view drawn out too': [DIVE, 'readSandboxAction(action) === null) state.parked = null;', 'readSandboxAction(action) === null) state.due = null;'],
+  'a touched view drawn out too': [DIVE, 'readSandboxAction(action) === null) state.parked = state.stay = null;', 'readSandboxAction(action) === null) state.due = null;'],
   'SURVEY puts you back in a dead galaxy': [DIVE, 'phase.of !== now.n ?', 'false ?'],
   'a place gone to from SURVEY taken away': [DIVE, 'root.camTo.z !== parked.at.z || root.camTo.x !== parked.at.x || root.camTo.y !== parked.at.y', 'false'],
   'the light comes back in a flash': ['cyclical/way-out.ts', 'back: 60,', 'back: 1,'],
@@ -236,22 +236,24 @@ for (const [who, n, f] of [['at minute 54', N, 0.9], ['four minutes into the nex
       const before = drawn;
       if (Math.floor(f * 400) !== Math.floor(was * 400)) {
         draw(state);
-        if (f >= 0.85 && drawn > before) after += 1;
+        if (f >= 0.85 && f < 1 && drawn > before) after += 1;
         const said = E.meters(state, values, env);
-        ok(!said.some((m) => m.id === 'galaxy-stage') || (f < 0.85 && state.rung === 'galaxy'), 'the corner has one cycle in it');
+        ok(!said.some((m) => m.id === 'galaxy-stage') || (state.rung === 'galaxy' && (f < 0.85 || state.phase.life.n === N + 1)), 'the corner has one cycle in it');
       }
-      if (f >= 0.85 && state.stand) after += 1;
-      for (const m of [0.849, 0.93, 0.99, 1.002]) if (was < m && f >= m) zooms[m] = { ...state.cosmos.root.cam, whole: whole(state) };
+      if (f >= 0.85 && f < 1 && state.stand) after += 1;
+      for (const m of [0.849, 0.93, 0.99, 1.002]) if (was < m && f >= m) zooms[m] = { ...state.cosmos.root.cam, whole: whole(state), rung: state.rung, n: state.phase?.life?.n ?? state.cosmos.n };
       // (Drawn out by small steps.)
       const c = state.cosmos.root.cam;
       if (last !== null && last.z > 1 && state.rung === 'cosmos' && c.z !== last.z && !hands) worst = Math.max(worst, last.z / c.z);
       last = state.rung === 'cosmos' ? { ...c } : null;
     }
     ok(after === 0, `from POINT B on nothing draws a picture of the galaxy (${after})`);
+    if (touched) ok(zooms[1.002].rung === 'cosmos', 'touched: the opening from the map');
     if (touched) ok(!zooms[0.93].whole && Math.abs(zooms[0.93].z - zooms[0.849].z) < 1e-6, `a view you have touched is left where it is (${zooms[0.93].z.toFixed(2)})`);
     else {
       ok(zooms[0.849].z === 6, 'over its hole until POINT B');
-      ok([0.93, 0.99, 1.002].every((m) => zooms[m].whole), `then the whole web by the shrink, through the end and the opening (${[0.93, 0.99, 1.002].map((m) => zooms[m].z.toFixed(2)).join(', ')})`);
+      ok([0.93, 0.99].every((m) => zooms[m].whole && zooms[m].rung === 'cosmos'), `then the whole web by the shrink, through the end (${[0.93, 0.99].map((m) => zooms[m].z.toFixed(2)).join(', ')})`);
+      ok(zooms[1.002].rung === 'galaxy' && zooms[1.002].n === N + 1, 'and in the next opening you are inside: never in the old galaxy, which is gone');
       ok(worst > 1 && worst < 1.02, `drawn out gently (${worst.toFixed(4)} times a step at most)`);
     }
   }

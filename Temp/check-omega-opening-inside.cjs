@@ -36,8 +36,9 @@ const PLANTS = {
   'aimed every picture': [10, IN, '  if (aimed.key === key) return aimed.at;\n', ''],
   'the dead stop there was': [11, MAP, 'return (1 + m) ** -3 *', 'return Math.max(0, 1 - m) ** 3 *'],
   'the areas stand still while their knots coast': [11, MAP, 'const turned = coastF < 1 ? coastSquares(view, w, h, f) : null;', 'const turned = null;'],
-  'the pour stops before the soup': [11, MAP, 'COAST.on ? (1 - t) ** 2.6 :', 'false ? 0 :'],
+  'the pour stops before the soup': [11, MAP, 'COAST.on && !calm ? (1 - t) ** 2.6 :', 'false ? 0 :'],
   'what is handed on moved': [11, MAP, '  if (f >= COAST.out[1]) return 0;\n  const m', '  const m', MAP, ' * (1 - ease((f - COAST.out[0]) / (COAST.out[1] - COAST.out[0])));', ';', IN, '(COASTS * coastLeft(f, 0))', '(COASTS * coastLeft(f, 0) + 0.02)'],
+  'its pour creeps with motion off': [11, MAP, 'COAST.on && !calm ? (1 - t)', 'COAST.on ? (1 - t)'],
   'it coasts with motion off': [11, MAP, 'COAST.on && !calm ? f : 1;', 'COAST.on ? f : 1;'],
   'the view turns by itself': [10, DIVE, '  Object.assign(galaxy, { waits: true, turns: 0 });\n', '', DIVE, 'wait.galaxy.waits = !wait.over;', 'wait.galaxy.waits = false;'],
 };
@@ -421,7 +422,10 @@ if (asked(10)) {
   count();
   const rush = count(10);
   ok(rush.aimed === 0 && rush.streaks > 20 && rush.streaks <= 400, `the rush, looking still: no cell aimed, ${rush.streaks.toFixed(0)} streaks a picture (never over 400)`);
-  go(state, N + 1, 0.03);
+  // (MOMENTUM: while the areas glide each cell's look is worked out again, a quarter of a cell at a time, so less and less often.)
+  const glide = [0.003, 0.006, 0.012, 0.03].map((f) => { go(state, N + 1, f); count(); return count(30).aimed; });
+  ok(glide.every((v, k) => v <= 1 && (k === 0 || v <= glide[k - 1])) && glide[3] < 0.1, `looking still while they glide, each is aimed ${glide.map((v) => v.toFixed(2)).join(', ')} times a picture at 0:11, 0:22, 0:43 and 1:48`);
+  go(state, N + 1, 0.0312);
   count();
   const colour = count(10);
   ok(looks() === from, 'nobody turning it, the view has not turned by a hair');
@@ -478,7 +482,7 @@ if (asked(11)) {
   const mid = (list) => [...list].sort((x, y) => x - y)[list.length >> 1];
   ok(goes.length > 2 && mid(goes.map((g) => Math.abs(g.went - g.should))) < 1.5 && mid(goes.map((g) => g.went)) > 3, `and the areas are seen to: from 0:15 to 1:10 they go on ${mid(goes.map((g) => g.went)).toFixed(1)} cells (their law says ${mid(goes.map((g) => g.should)).toFixed(1)}; ${goes.length} by themselves)`);
   let creeps = true;
-  for (let t = 0.02; t < 0.97; t += 0.01) creeps &&= openingFront(t + 0.01) > openingFront(t);
+  for (let t = 0.02; t < 0.97; t += 0.01) creeps &&= openingFront(t + 0.01, false) > openingFront(t, false);
   ok(creeps, 'the pour creeps on until the soup');
   // What it hands on is what it always was; and none of it with motion off.
   const plain = bench({ plant, w, h, N, on: false, coast: false });
@@ -496,8 +500,10 @@ if (asked(11)) {
   const from3 = [true, false].map((yes) => { COAST.on = yes; const sky = new Uint32Array(w * h); b.D.pourOf(cycle, Infinity); I.openingSky(sky, w, h, eye, cycle, 0.05, place.x, place.y, b.palette, b.ground, yes ? 7 : 7.0001, false, way); return sky; });
   COAST.on = true;
   ok(differ(...from3) === 0, `nor of the sky from inside (${differ(...from3)})`);
-  const quiet = [true, false].map((yes) => { const one = bench({ plant, w, h, N, on: false, coast: yes, still: true }); one.clock.now = moment(N + 1, 0.0045); const t = one.E.init(one.env, one.values); one.D.OPENING.late = Infinity; one.E.step(t, one.values, one.env); return one.draw(t); });
-  ok(differ(...quiet) === 0 && litOf(quiet[0]).some((c) => c === 1), 'motion off: as it was');
+  for (const f of [0.0045, 0.03, 0.045]) {
+    const quiet = [true, false].map((yes) => { const one = bench({ plant, w, h, N, on: false, coast: yes, still: true }); one.clock.now = moment(N + 1, f); const t = one.E.init(one.env, one.values); one.D.OPENING.late = Infinity; one.E.step(t, one.values, one.env); return one.draw(t); });
+    ok(differ(...quiet) === 0 && litOf(quiet[0]).some((c) => c === 1), `motion off at ${f}: as it was`);
+  }
 }
 console.log(`OPENING FROM INSIDE: ${claims - bad} of ${claims} claims hold`);
 process.exitCode = bad > 0 ? 1 : 0;

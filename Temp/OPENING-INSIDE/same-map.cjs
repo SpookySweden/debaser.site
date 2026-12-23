@@ -1,6 +1,6 @@
 /*
  * What must not have moved, cell for cell: the map through its end, its turn and its opening, touched or looked at in WEIGHT, soup or none, and a galaxy gone into.
- *   node Temp/OPENING-INSIDE/same-map.cjs <a copy of the commit before>     (`--on`: this copy with its switch on, for whoever is on the map by their own hand)
+ *   node Temp/OPENING-INSIDE/same-map.cjs <a copy of the commit before>     (this copy with both its switches off; `--on`: with OPENING_INSIDE on, for whoever is on the map by their own hand)
  */
 'use strict';
 const path = require('node:path');
@@ -32,7 +32,10 @@ if (scene === undefined || scene === '--on') {
   const { engine, random } = require(path.join(root, 'Temp/SOUP-2/load.cjs'));
   const e = engine();
   const [w, h, N] = [320, 180, 40];
-  if (process.argv[4] === 'on') e.lib('cyclical/opening-inside.ts').OPENING_INSIDE.on = true;
+  // (A copy from before has neither.)
+  const has = require('node:fs').existsSync(path.join(root, 'app/lib/backdrops/cyclical/opening-inside.ts'));
+  if (has) e.lib('cyclical/opening-inside.ts').OPENING_INSIDE.on = process.argv[4] === 'on';
+  if (e.D.COAST) e.D.COAST.on = false;
   e.lib('cyclical/soup.ts').SOUP.on = scene === 'soup' || scene === 'rolled';
   // (Made whole at once: what is made by the real clock would be here in one and not yet in the other.)
   Object.assign(e.D.OPENING, { spare: Infinity, late: Infinity });
