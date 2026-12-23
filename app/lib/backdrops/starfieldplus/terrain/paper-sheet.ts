@@ -63,11 +63,26 @@ export const COVER: { at: ((world: World, tile: Tile, kinds: Uint8Array) => void
 /** Which baking of its ground a world is at: another while its tiles are baked again (its rivers in, its turning edited) and once they all are, so that a surface laid beside a tile still to come is laid again. */
 const bakingOf = (wt: WorldTiles): number => (wt.again ?? 0) * 2 + (wt.stale.length === 0 ? 1 : 0);
 
+/** Whether the ground past a tile's edges is there in full by now (asked for, where it isn't: a level a time): only then is its surface worth laying again. (Laid again without, it cost a slow drag most of its time.) */
+function roundIn(wt: WorldTiles, t: Tile, frame: number, was: Sheet, clock: number): boolean {
+  let all = true;
+  for (let n = 0; n < 4 * (STEPS + 2); n += 2) {
+    const side = (n / (STEPS + 2)) | 0;
+    const on = (n % (STEPS + 2)) / STEPS;
+    const off = side & 1 ? 1 + 1 / STEPS : -1 / STEPS;
+    facePoint(t.face, t.a0 + (side < 2 ? on : off) * t.side, t.b0 + (side < 2 ? off : on) * t.side, P);
+    faceOf(P[0], P[1], P[2]);
+    if (finest(wt, FA[0], FA[1], FA[2], t.level, frame).level < t.level) all = false;
+  }
+  if (!all) was.at = clock;
+  return all;
+}
+
 /** The surface over tile `t`; `family`: each kind of ground's, as it is drawn. */
 export function sheetOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Sheet {
   const was = t.sheet;
   if (was !== null && was.seen === STAMP.is) return was;
-  if (was !== null && was.of === FAMILIES.id && was.baking === bakingOf(wt) && !(was.rough && was.tries < 4 && clock - was.at > 0.4)) {
+  if (was !== null && was.of === FAMILIES.id && was.baking === bakingOf(wt) && !(was.rough && was.tries < 4 && clock - was.at > 0.4 && roundIn(wt, t, frame, was, clock))) {
     was.seen = STAMP.is;
     return was;
   }

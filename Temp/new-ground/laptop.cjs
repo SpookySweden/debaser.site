@@ -32,7 +32,7 @@ async function flight(L, [, kind, nth, away, down]) {
   const view = () => { L.T.cameraBasis(cam, basis); return { cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: 0xffa0c0c0, sun: 0xffe0f0ff, airHeight: body.air, palette, clock, manmade: false, fovHalf: fov, camera: { ...basis }, now: () => performance.now(), crispStep: 0, weather: null }; };
   const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let n = 0; n < 60; n += 1) L.T.cameraStep(cam, 1 / 60, fov);
-  for (let n = 0; n < 200; n += 1) { clock += 1 / 60; if (L.T.terrainDraw(ts, w, px, W, H, view()).wanted === 0 && n > 24) break; await tick(4); }
+  for (let n = 0; n < 200; n += 1) { clock += 1 / 60; const s = L.T.terrainDraw(ts, w, px, W, H, view()); if (s.wanted === 0 && n > 24 && !(L.GROUND.on && L.NET.COUNT.baked + L.NET.COUNT.late > 0)) break; await tick(4); }
   const times = [], pieces = [], late = [], nets = [], frames = down ? 170 : 100, from = down ? 20 : 40;
   for (let n = 0; n < frames; n += 1) {
     clock += 1 / 60;

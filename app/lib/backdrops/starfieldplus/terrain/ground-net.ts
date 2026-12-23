@@ -31,8 +31,8 @@ const EVERY = (PLACES - 1) / (N - 1);
 /** The shadows' places a side (paper-shadow.ts): the same as ours. */
 const CASTS = (TILE - 1) * 2 + 1;
 
-/** `rows`: how tall a sheet's step is on the screen, about. `floor`: the least step (heights). `flat`, `cap`: how much coarser the land is read where it is seen flat, in levels. `fine`: how fine the patches are, in levels. */
-export const SET = { rows: 10, floor: 0.04, flat: 0.5, cap: 1.6, straight: 0.25, fine: -1.2 };
+/** `rows`: how tall a sheet's step is on the screen, about. `floor`: the least step (heights). `flat`, `cap`: how much coarser the land is read where it is seen flat, in levels. `fine`: how fine the patches are, in levels; `finer`: by how much finer far off, where few are cut and an edge that moves is seen at once. */
+export const SET = { rows: 10, floor: 0.04, flat: 0.5, cap: 1.6, straight: 0.25, fine: -1.2, finer: 0.8 };
 /** The most of a picture spent on cutting new tiles' nets (milliseconds): what is late is drawn from its parent, whose land it lies on. */
 const NET_MS = 1.5;
 /** So many tiles keep their nets; past it those longest unseen let theirs go. */
@@ -461,13 +461,13 @@ const far = (d: number): number => {
   return n < TAB ? n : TAB;
 };
 const POWER = Float64Array.from({ length: 24 }, (_, n) => 2 ** (n - 20));
-/** How far a patch at that distance has gone from its parent's map (0) to its own (1), in sixteenths. */
-const glide = (n: number, level: number): number => (16 * smooth((tL[n] - level - 0.2) / 0.6) + 0.5) | 0;
+/** How far a patch at that distance has gone from its parent's map (0) to its own (1), in eighths: an edge moves by a quarter of a cell at a time. */
+const glide = (n: number, level: number): number => (8 * smooth((tL[n] - level - 0.2) / 0.6) + 0.5) | 0;
 
 /* ------------------------------------------------------------------ inks */
 
-/** The patch in hand: how a wall there stands to the sun, how much of its bed it shows, how much haze lies before it (in 80ths) and which part of the sky it goes off into. */
-const PATCH = { tone: 0, bare: 0, haze: 0, gi: 0, tall: 0 };
+/** The patch in hand: how a wall there stands to the sun, how much of its bed it shows, how much haze lies before it (in 80ths), whether all of it is in full day (1), and and which part of the sky it goes off into. */
+const PATCH = { sun: 0, tone: 0, bare: 0, haze: 0, gi: 0, tall: 0 };
 /** The sun's height each step of the light stands for. */
 const SUN_AT = Float64Array.from({ length: SUNS + 1 }, (_, n) => NIGHT + ((DAY - NIGHT) * n) / SUNS);
 const MEMO = new Int32Array(8192);
@@ -560,7 +560,7 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
   const xy = XY;
   let z = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, sunLow = 9, sunHigh = -9;
   const m0 = M[0], m1 = M[1], m2 = M[2], focal = M[12];
-  const sx = V.Px, sy = V.Py, sz = V.Pz;
+  const sx = V.Px, sy = V.Py, sz = V.Pz, day = PATCH.sun === 1;
   for (let n = 0, o = at; n < count; n += 1, o += CORNER) {
     const X = A[o], Y = A[o + 1], Z = A[o + 2];
     const hz = A[o + 3] + A[o + 4] * rise;
@@ -576,10 +576,13 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
     if (u < x0) x0 = u;
     if (u > x1) x1 = u;
     if (v < y0) y0 = v;
-    const mu = X * sx + Y * sy + Z * sz;
-    if (mu < sunLow) sunLow = mu;
-    if (mu > sunHigh) sunHigh = mu;
+    if (!day) {
+      const mu = X * sx + Y * sy + Z * sz;
+      if (mu < sunLow) sunLow = mu;
+      if (mu > sunHigh) sunHigh = mu;
+    }
   }
+  if (day) sunLow = sunHigh = 1;
   z /= count;
   let from = Math.ceil(x0), to = Math.ceil(x1) - 1;
   if (from < 0) from = 0;
@@ -776,7 +779,7 @@ function snip(A: Float64Array, count: number, field: number, cut: number, keep: 
   return n;
 }
 /** What the patch being cut is of, for the pieces it gives. */
-const CUT: { thin: number; lake: number; isLake: boolean; edges: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number } = { thin: 0, lake: 0, isLake: false, edges: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0 };
+const CUT: { thin: number; lake: number; isLake: boolean; edges: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { thin: 0, lake: 0, isLake: false, edges: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
 const LANDS = new Uint8Array(8);
 const WATERS = new Uint8Array(8);
 type Next = (A: Float64Array, count: number) => void;
@@ -811,6 +814,8 @@ function give(A: Float64Array, count: number, what: number, which: number): void
   CUT.at = o;
 }
 /** Both sides of one cut, the nearer first. */
+const inShade: Next = (B, n) => { CUT.shaded = 1; CUT.after(B, n); };
+const inSun: Next = (B, n) => { CUT.shaded = 0; CUT.after(B, n); };
 function both(A: Float64Array, count: number, field: number, cut: number, over: Next, under: Next): void {
   const high = EF[field] >= cut;
   for (let q = 0; q < 2; q += 1) {
@@ -831,7 +836,8 @@ function shades(A: Float64Array, count: number, next: Next): void {
     next(A, count);
     return;
   }
-  both(A, count, SHADE, 0, (B, n) => { CUT.shaded = 1; next(B, n); }, (B, n) => { CUT.shaded = 0; next(B, n); });
+  CUT.after = next;
+  both(A, count, SHADE, 0, inShade, inSun);
 }
 /** By its kinds, one parted from the rest at a time. */
 function kindsFrom(A: Float64Array, count: number, list: Uint8Array, many: number, one: number, next: Next): void {
@@ -995,17 +1001,23 @@ const SOON: Tile[] = [];
 /** (Only the cutting counts: the drawing between two nets is no part of it.) */
 const timeLeft = (): boolean => COUNT.bakeMs < C.ms;
 
-function visit(t: Tile): void {
+/** How far off the nearest of a tile lies, or -1 where none of it can be in the picture. */
+function offOf(t: Tile): number {
   const f = FACES[t.face];
   const a = t.a0 + t.side / 2, c = t.b0 + t.side / 2, l0 = 1 / Math.sqrt(1 + a * a + c * c);
   const x = (f[0] + a * f[3] + c * f[6]) * l0, y = (f[1] + a * f[4] + c * f[7]) * l0, z = (f[2] + a * f[5] + c * f[8]) * l0;
   const r = t.side * 0.78 * l0 + 1e-6;
-  if (t.level > 0 && !inView(x, y, z, r)) return;
+  if (t.level > 0 && !inView(x, y, z, r)) return -1;
   const M = CAM;
   const d = Math.sqrt((x - M[0]) ** 2 + (y - M[1]) ** 2 + (z - M[2]) ** 2);
-  if (d - r > dMost) return;
+  return d - r > dMost ? -1 : d > r ? d - r : 0;
+}
+function visit(t: Tile): void {
+  const off = offOf(t);
+  if (off < 0) return;
+  const a = t.a0 + t.side / 2, c = t.b0 + t.side / 2;
   t.used = V.frame;
-  const want = tL[far(d - r)] - t.level;
+  const want = tL[far(off)] - t.level;
   if (want >= SOONER && t.level < MOST_LEVEL - 1) {
     let ready = true;
     for (let q = 0; q < 4; q += 1) {
@@ -1017,14 +1029,19 @@ function visit(t: Tile): void {
     }
     if (ready && want >= 1) {
       // (No time left to cut them all: the land as their parent has it, one picture more.)
-      for (let q = 0; q < 4 && ready; q += 1) if (!has(t.children[q] as Tile) && !timeLeft()) ready = false; else netOf(t.children[q] as Tile);
+      for (let q = 0; q < 4 && ready; q += 1) {
+        const k = t.children[q] as Tile;
+        if (offOf(k) < 0) continue;
+        if (!has(k) && !timeLeft()) ready = false;
+        else netOf(k);
+      }
       if (ready) {
         const e0 = STAND[t.face * 2] - a > 0 ? 1 : 0, e1 = STAND[t.face * 2 + 1] - c > 0 ? 1 : 0;
         for (let q = 0; q < 4; q += 1) visit(t.children[((q & 1) ^ e0) + (((q >> 1) ^ e1) << 1)] as Tile);
         return;
       }
       COUNT.late += 1;
-    } else if (ready) for (let q = 0; q < 4; q += 1) if (!has(t.children[q] as Tile)) SOON.push(t.children[q] as Tile);
+    } else if (ready) for (let q = 0; q < 4; q += 1) if (!has(t.children[q] as Tile) && offOf(t.children[q] as Tile) >= 0) SOON.push(t.children[q] as Tile);
   }
   DRAWN.push(t);
   tile(netOf(t));
@@ -1098,7 +1115,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
   const n = far(Math.sqrt(x * x + y * y + z * z));
   const { t } = b;
   const mq = glide(n, t.level);
-  const m = mq / 16;
+  const m = mq / 8;
   // THE STEP here: so many rows tall, or so far apart on the ground where a height can't be seen; the thinner of two, and how far its new sheets have risen.
   const st = SET.rows / (1 / (b.broad[p] * tLong[n]) + tTall[n]);
   const L = Math.min(-2.01, 0.5 * Math.log2(floor2 + st * st));
@@ -1117,6 +1134,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
     const gi = ((((x * M[3] + y * M[4] + z * M[5]) / (fw > 1e-7 ? fw : 1e-7)) * M[12] + M[13]) / V.SN) | 0;
     PATCH.gi = gi < 0 ? 0 : gi >= V.GW ? V.GW - 1 : gi;
   } else PATCH.gi = 0;
+  PATCH.sun = hueSun !== hueSun && mu - t.side * 0.5 * (wide / (N - 1)) * 1.5 > DAY ? 1 : 0;
   PATCH.tone = b.tone[p];
   PATCH.bare = b.bare[p];
   PATCH.tall = tTall[n];
@@ -1163,7 +1181,8 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
     CUT.lake = lake;
     CUT.isLake = b.lake[p] > 0;
     CUT.edges = b.edges[p];
-    if (how !== 0 && b.bend[p] < SET.straight * thin) bit(b, k, 2, m, cu / 2, cv / 2, mask);
+    // (From above the patches are finer: each is cut whole.)
+    if (above || (how !== 0 && b.bend[p] < SET.straight * thin)) bit(b, k, 2, m, cu / 2, cv / 2, mask);
     else for (let yn = 0; yn < 2; yn += 1) for (let xn = 0; xn < 2; xn += 1) {
       const y1 = nth(yn, 2, cv), x1 = nth(xn, 2, cu);
       bit(b, k + y1 * N + x1, 1, m, cu - x1, cv - y1, mask);
@@ -1293,7 +1312,7 @@ export function netDraw(v: PaperView, c: NetView): void {
     const facing = Math.min(1, Math.max(0, (D * D - 1 - d * d) / (2 * d)));
     const wide = d / c.focal;
     const long = wide / Math.max(0.04, facing);
-    tL[n] = Math.max(0, Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
+    tL[n] = Math.max(0, Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine + SET.finer * smooth((d - 0.05) / 0.35) - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
     tLong[n] = long;
     tTall[n] = (lift / wide) * Math.sqrt(Math.max(0, 1 - facing * facing));
     let part = 0;
