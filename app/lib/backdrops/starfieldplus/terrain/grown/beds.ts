@@ -11,7 +11,7 @@ import type { Rim } from './doors';
 import { DRY } from './rough';
 
 /** Rivers with this much water (samples of the coarser land, full rain) keep their bed, at each fineness; how far under the ground beside it (heights a sample of the finest grid). */
-const LEAST = [0, 1, 4, 4];
+const LEAST = [0, 1, 4];
 /** Smaller water than that is let in at the rim, down to this, but has no bed: many trickles make a river. */
 const TRICKLE = 0.6;
 const DIP = 0.003;
@@ -138,7 +138,7 @@ export function heldIn(g: Float32Array, beds: readonly number[], great = false):
 
 /** How far an old bed's own valley reaches (samples as wide as at a face's middle) and how its sides rise, at each fineness (heights such a sample, steeper the farther off, without end at its rim: so it has no edge). */
 const VALE = 8;
-const VALE_RISE = [0, 0.018, 0.009, 0.004];
+const VALE_RISE = [0, 0.018, 0.009];
 /** The ground beside an old bed opened into a valley before any rain: it is fixed to the place, so a neighbour has the very same. (By the true way over the ball, not by samples: over a cube's edge the neighbour's lie askew to ours and are of another width.) */
 export function bankIn(g: Float32Array, beds: readonly number[], p: Where, dx: number): void {
   const rise = VALE_RISE[p.l];

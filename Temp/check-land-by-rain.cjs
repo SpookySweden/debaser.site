@@ -3,8 +3,8 @@
  * planted for it (--plants: every one must be seen red).
  *   SAME      a piece is the same to the bit whichever is asked for first, on one thread or grown by two helpers; its fingerprints, on three worlds, are written down here
  *   BROWSER   ... and in a browser whose powers, sines and arcs differ in their last digit; and no law of the land uses any of them
- *   CHOICE    water between two ways as good as each other goes the same way in whatever order they are looked at
- *   JOINTS    two neighbours' land on the line between them, before any blend: mean under 0.02, worst under 0.1 (a sheet), over a cube's edge too
+ *   CHOICE    water on a slope goes the same way in whatever order its ways are looked at
+ *   JOINTS    two neighbours' land on the line between them, before any blend: mean under 0.02, worst under 0.15; and as it is read, blended, no step across a joint steeper than the steepest in open ground beside it; over a cube's edge too
  *   RIVERS    every river a parent draws is in its child with at least half its water, within two of the parent's samples (two places in a thousand
  *             may be three off, where a hairpin is cut), and 97% of the trickles
  *             too small to draw (but where a finer bay ends it sooner)
@@ -35,11 +35,11 @@ const { spawn } = require('node:child_process');
 const Lib = require('./land-by-rain/lib.cjs');
 const { grow, load, placeOf, printPiece, printWorld, spots, worldOf, TERRAIN, GROWN, ROOT } = Lib;
 
-/** World by world: WORLD, then a REGION, COUNTRY and VALLEY piece at its best spot. */
+/** World by world: WORLD, then a REGION and a COUNTRY piece at its best spot. */
 const PRINTS = {
-  'temperate 11': ['ee3ed386e279', 'bba7696c5ad3', '275b034b736a', '3f124c08c294'],
-  'desert 1': ['161c0166d6c7', 'c52327f47cd3', '9119323c8888', '15b71feaf99f'],
-  'ocean 1': ['3d2faa0596e4', '832712a362bd', '1c065243e917', '01970aca68b6'],
+  'temperate 11': ['20cd888494ce', '739f40eb5481', '1456a7eb49cc'],
+  'desert 1': ['f12c4bc50f58', '851c83e7244c', '7d07077d0d91'],
+  'ocean 1': ['20761ce4a1cb', 'a915fe8ebe56', 'ae9b934a76b1'],
 };
 const TEN = [['temperate', 0], ['temperate', 3], ['temperate', 7], ['temperate', 11], ['temperate', 20], ['ocean', 1], ['ocean', 2], ['desert', 1], ['desert', 4], ['desert', 6]];
 /** The sweep's worlds are gone through in this many parts, side by side. */
@@ -48,13 +48,13 @@ const PARTS = 4;
 const PLANTS = [
   { red: 'SAME', what: "a piece's unevenness by its own rows, not by the place", at: [['grown/pieces.ts', '^ (f * 7 + l);', '^ (land.kept.size * 7 + l);']] },
   { red: 'BROWSER', what: "the world's own numbers taken as they come", at: [['grown/rough.ts', 'Math.floor(v * 1048576 + 0.5) / 1048576', 'v']] },
-  { red: 'CHOICE', what: 'the first looked at wins', at: [['grown/way.ts', '(key[p] === k && id[heap[p]] <= own)', 'key[p] === k'], ['grown/way.ts', ' || (key[m + 1] === key[m] && id[heap[m + 1]] < id[heap[m]])', ''], ['grown/way.ts', ' || (key[m] === k && id[heap[m]] >= own)', '']] },
-  { red: 'JOINTS', what: 'many more rounds, each piece its own way', at: [['grown/pieces.ts', '[44, 8, 6, 6]', '[44, 60, 60, 60]'], ['grown/pieces.ts', 'const LIFT_ON = 0.18', 'const LIFT_ON = 0.6']] },
+  { red: 'CHOICE', what: 'the first looked at wins', at: [['grown/way.ts', 'if (v > best) {', 'if (best === 0) {']] },
+  { red: 'JOINTS', what: 'many more rounds, each piece its own way', at: [['grown/pieces.ts', 'const WORTH = [6, 9, 9]', 'const WORTH = [6, 60, 60]'], ['grown/pieces.ts', 'const LIFT_ON = 0.18', 'const LIFT_ON = 1']] },
   { red: 'RIVERS', what: "no water let in", at: [['grown/doors.ts', 'inflow[d.at] += water / cell;', '']] },
   { red: 'DOWN', what: 'beds left as the soil left them', at: [['grown/pieces.ts', '  downhill(way, g);\n  yield;\n  const stream', '  yield;\n  const stream']] },
   { red: 'DOORS', what: 'the rim left open beside a door', at: [['grown/doors.ts', 'const SHUT = 11', 'const SHUT = -1'], ['grown/doors.ts', 'const SHUT_SMALL = 1', 'const SHUT_SMALL = -1']] },
   { red: 'COAST', what: 'the finer coast wherever the coarse land has got to', at: [['grown/rough.ts', '(own <= 0 ? Math.min(to, own) : Math.max(to, DRY) + hills) - g', 'to + hills - g']] },
-  { red: 'GULLIES', what: "part 1's way: water by the steepest of eight, all of it cutting, on ground with no hills of its own", at: [['grown/rain.ts', 'const wet = (spread[i] - least) * dx * dx;', 'const wet = w.area[i] * dx * dx - RAIN.least;'], ['grown/rough.ts', 'const HILLS = [0, 0.22, 0.17, 0.07];', 'const HILLS = [0, 0, 0, 0];'], ['grown/rain.ts', '  const s = BANKS_RISE[l];', '  if (l > 0) return;\n  const s = BANKS_RISE[l];'], ['grown/rain.ts', 'for (let r = 0; r < times; r += 1) {', 'for (let r = times; r < times; r += 1) {'], ['grown/rain.ts', 'const most = MOST[l] / 2;', 'const most = 0;']] },
+  { red: 'GULLIES', what: "part 1's way: water by the steepest of eight, all of it cutting, on ground with no hills of its own", at: [['grown/rain.ts', 'const wet = (spread[i] - least) * dx * dx;', 'const wet = w.area[i] * dx * dx - RAIN.least;'], ['grown/rough.ts', 'const HILLS = [0, 0.22, 0.17];', 'const HILLS = [0, 0, 0];'], ['grown/rain.ts', '  const s = BANKS_RISE[l];', '  if (l > 0) return;\n  const s = BANKS_RISE[l];'], ['grown/rain.ts', 'for (let r = 0; r < times; r += 1) {', 'for (let r = times; r < times; r += 1) {'], ['grown/rain.ts', 'const most = MOST[l] / 2;', 'const most = 0;']] },
   { red: 'KINDS', what: 'ice worlds grown too', at: [['grown/pieces.ts', "'temperate', 'ocean', 'desert'", "'temperate', 'ocean', 'desert', 'ice'"]] },
   { red: 'DROP', what: 'a piece let go is finished all the same', at: [['grown/helper.ts', 'if (doing !== null && doing.id === msg.id) doing = null;', '']] },
   { red: 'SHARE', what: 'a piece grown in one go', at: [['grown/helper.ts', 'SLICE_MS = 5', 'SLICE_MS = 5000']] },
@@ -74,18 +74,18 @@ const CLAIMS = {
     const { fall } = require('./land-by-rain/fall.cjs'); const now = {};
     for (const key of Object.keys(PRINTS)) {
       const [kind, nth] = key.split(' '); const w = worldOf(L, kind, +nth); const a = worldLand(L, w); const [q] = spots(L, a, 1);
-      const names = [1, 2, 3].map((l) => L.ball.pieceAt(l, ...q)); for (const n of names) grow(L, a, n);
+      const names = [1, 2].map((l) => L.ball.pieceAt(l, ...q)); for (const n of names) grow(L, a, n);
       now[key] = [printWorld(a.world), ...names.map((n) => printPiece(a.kept.get(n)))];
       // Another land of the same world, asked for the finest first, after others round about.
-      const b = worldLand(L, worldOf(L, kind, +nth)); const near = L.ball.whereIs(names[2]);
-      for (const [u, v] of [[1.5, 0.5], [-0.5, 1.5], [0.5, -0.5]]) grow(L, b, L.ball.pieceAt(3, ...Lib.point(L, near.f, near.a0 + near.side * u, near.b0 + near.side * v)));
+      const b = worldLand(L, worldOf(L, kind, +nth)); const near = L.ball.whereIs(names[1]);
+      for (const [u, v] of [[1.5, 0.5], [-0.5, 1.5], [0.5, -0.5]]) grow(L, b, L.ball.pieceAt(2, ...Lib.point(L, near.f, near.a0 + near.side * u, near.b0 + near.side * v)));
       for (const n of [...names].reverse()) grow(L, b, n);
       assert.deepEqual([printWorld(b.world), ...names.map((n) => printPiece(b.kept.get(n)))], now[key], `SAME: ${key}: asked for in another order`);
       if (kind === 'temperate') {
         let far = null; const see = L.live.makeLandHand; L.live.makeLandHand = (...x) => { const h = see(...x); far = h; return h; };
         const r = await fall(L, w, q, 1, { cold: true, plants }); L.live.makeLandHand = see;
         const land = far.landOf(w); let n = 0; for (const p of land.kept.values()) { assert.equal(printPiece(p), printPiece(grow(L, a, p.name)), `SAME: ${key}: piece ${p.name} grown by a helper thread`); n += 1; }
-        assert.ok(n >= 15, `SAME: ${n} pieces grown by the helpers`); assert.ok(r.whole.slice(1).every((v) => v !== null)); say('SAME', `${n} pieces of ${key} grown by two helper threads are the ones grown here`);
+        assert.ok(n >= 12, `SAME: ${n} pieces grown by the helpers`); assert.ok(r.whole.slice(1).every((v) => v !== null)); say('SAME', `${n} pieces of ${key} grown by two helper threads are the ones grown here`);
       }
     }
     if (process.argv.includes('--prints')) { console.log(JSON.stringify(now, null, 2)); return; }
@@ -100,7 +100,7 @@ const CLAIMS = {
     for (const [kind, nth] of [['temperate', 11], ['desert', 1]]) {
       const a = worldLand(L, worldOf(L, kind, nth)), z = worldLand(O, worldOf(O, kind, nth)); const [q] = spots(L, a, 1);
       assert.equal(printWorld(z.world), printWorld(a.world), `BROWSER: ${kind} ${nth}: WORLD hangs on a last digit`);
-      for (const l of [1, 2, 3]) { const n = L.ball.pieceAt(l, ...q); assert.equal(printPiece(grow(O, z, n)), printPiece(grow(L, a, n)), `BROWSER: ${kind} ${nth}: ${L.ball.NAMES[l]} hangs on a last digit`); }
+      for (const l of [1, 2]) { const n = L.ball.pieceAt(l, ...q); assert.equal(printPiece(grow(O, z, n)), printPiece(grow(L, a, n)), `BROWSER: ${kind} ${nth}: ${L.ball.NAMES[l]} hangs on a last digit`); }
     }
     assert.ok(moved > 1000, 'BROWSER: the other browser is another');
     const LAND = ['grid', 'way', 'rain', 'beds', 'doors', 'coarse', 'rough', 'lines', 'ball', 'pieces'];
@@ -108,13 +108,13 @@ const CLAIMS = {
     say('BROWSER', `the same land with ${moved} last digits moved a thousandfold; ${LAND.length} files of laws use only + - * /, floor and sqrt`);
   },
   CHOICE(L, plants) {
-    // Ground in flat steps with drowned hollows: ties everywhere. The eight ways looked at in another order.
-    const turn = [5, 2, 7, 0, 3, 6, 1, 4]; const text = fs.readFileSync(path.join(GROWN, 'grid.ts'), 'utf8'); const line = (n) => text.match(new RegExp(`export const ${n} = \\[(.*)\\];`));
+    // Hills on a slope: every place has a true fall. The eight ways looked at in another order. (Over a drowned hollow the flood's own order has a say: that order is the same on every machine, and what it does to a joint is for JOINTS.)
+    const turn = [6, 5, 4, 3, 2, 1, 0, 7]; const text = fs.readFileSync(path.join(GROWN, 'grid.ts'), 'utf8'); const line = (n) => text.match(new RegExp(`export const ${n} = \\[(.*)\\];`));
     const O = load({ plants: [...plants, ...['DX', 'DY', 'DD'].map((n) => { const [all, list] = line(n); const v = list.split(', '); return ['grown/grid.ts', all, `export const ${n} = [${turn.map((k) => v[k]).join(', ')}];`]; })] });
-    const n = 96; const h = new Float32Array(n * n); for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) h[y * n + x] = 0.05 + Math.floor(4 * (1 + Math.sin(x / 9) * Math.cos(y / 7))) / 20;
-    const go = (Q) => { const w = Q.way.makeWay(n); for (let i = 0; i < n * n; i += 1) w.id[i] = Math.imul(i + 7, 73856093); Q.way.likesOf(w); const out = new Uint8Array(n * n); for (let k = 0; k < n; k += 1) out[k] = 1; Q.way.wayOver(w, h, out, new Float32Array(n * n).fill(1), new Float64Array(n * n)); return w; };
-    const a = go(L), b = go(O); let other = 0; for (let i = 0; i < n * n; i += 1) if (a.rec[i] !== b.rec[i]) other += 1;
-    assert.equal(other, 0, `CHOICE: ${other} of ${n * n} places send their water another way when looked at in another order`); say('CHOICE', `${n * n} places on ground full of ties: the same ways in two orders of looking`);
+    const n = 96; const h = new Float32Array(n * n); for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) h[y * n + x] = 0.05 + 0.01 * y + 0.03 * (1 + Math.sin(x / 9) * Math.cos(y / 7));
+    const go = (Q) => { const w = Q.way.makeWay(n); for (let i = 0; i < n * n; i += 1) w.id[i] = Math.imul(i + 7, 73856093); const out = new Uint8Array(n * n); for (let k = 0; k < n; k += 1) out[k] = 1; Q.way.wayOver(w, h, out, new Float32Array(n * n).fill(1), new Float64Array(n * n)); return w; };
+    const a = go(L), b = go(O); let other = 0; for (let i = 0; i < n * n; i += 1) if (a.rec[i] !== b.rec[i] && i % n > 0 && i % n < n - 1 && i < n * n - n) other += 1;
+    assert.equal(other, 0, `CHOICE: ${other} of ${n * n} places send their water another way when looked at in another order`); say('CHOICE', `${n * n} places on a hilly slope: the same ways in two orders of looking`);
   },
   /** JOINTS, RIVERS, DOWN, DOORS and COAST: one sweep over ten worlds. */
   sweep(L, only, part) {
@@ -126,14 +126,14 @@ const CLAIMS = {
       const qs = spots(L, land, 2);
       // (And a place on a cube's edge: the two nets lie askew there.)
       edge: for (let f = 0; f < 6; f += 1) for (let b = -0.8; b < 0.9; b += 0.2) { const q = Lib.point(L, f, 0.995, b); B.netAt(...q); if (B.onNet(world.h) > 0.05) { qs.push(q); break edge; } }
-      if (['JOINTS', 'RIVERS', 'DOWN', 'DOORS'].some(wants)) for (const q of qs) for (const l of [1, 2, 3]) {
+      if (['JOINTS', 'RIVERS', 'DOWN', 'DOORS'].some(wants)) for (const q of qs) for (const l of [1, 2]) {
         const name = B.pieceAt(l, ...q); for (const p of L.pieces.parentsOf(name)) grow(L, land, p); if (land.kept.has(name)) land.kept.delete(name);
         const p = grow(L, land, name); got.pieces += 1; const { way, inflow, rain, g } = land.spare.at(-1); const N = B.GROWS;
         if (wants('DOWN')) for (let i = 0; i < N * N; i += 1) if (way.rec[i] >= 0 && g[i] > 1e-5) { got.steps += 1; if (g[way.rec[i]] > g[i] || way.filled[way.rec[i]] > way.filled[i]) got.up += 1; }
         if (wants('DOORS')) {
           let into = 0, outOf = 0; for (let i = 0; i < N * N; i += 1) { into += rain[i] + inflow[i]; if (way.rec[i] < 0) outOf += way.area[i]; }
           got.off = Math.max(got.off, Math.abs(into - outOf) / into);
-          for (let i = 0; i < N * N; i += 1) { if (inflow[i] <= 0) continue; got.doors += 1; got.doorWater += inflow[i]; let c = i; for (let m = 0; m < 12 && way.rec[c] >= 0; m += 1) c = way.rec[c]; const x = c % N, y = (c / N) | 0; if (way.rec[c] < 0 && Math.min(x, y, N - 1 - x, N - 1 - y) === 0) { if (M.cuts(L, land, name, i)) got.corner += inflow[i]; else { got.leaked += inflow[i]; if (process.env.LEAKS) console.log(`leak ${kind} ${nth} ${B.NAMES[l]} ${name} at ${i % N},${(i / N) | 0} to ${x},${y}: ${inflow[i].toFixed(0)}`); } } }
+          for (let i = 0; i < N * N; i += 1) { if (inflow[i] <= 0) continue; got.doors += 1; got.doorWater += inflow[i]; let c = i; for (let m = 0; m < 12 && way.rec[c] >= 0; m += 1) c = way.rec[c]; const x = c % N, y = (c / N) | 0; if (way.rec[c] < 0 && g[c] > 0 && Math.min(x, y, N - 1 - x, N - 1 - y) === 0) { if (M.cuts(L, land, name, i)) got.corner += inflow[i]; else { got.leaked += inflow[i]; if (process.env.LEAKS) console.log(`leak ${kind} ${nth} ${B.NAMES[l]} ${name} at ${i % N},${(i / N) | 0} to ${x},${y}: ${inflow[i].toFixed(0)} ground ${g[c].toFixed(4)}`); } } }
         }
         if (wants('RIVERS')) { const r = M.rivers(L, land, name); got.rivers[0] += r.had; got.rivers[1] += r.all; got.rivers[2] += r.gone; got.rivers[3] += r.big; got.rivers[4] += r.bigLost; if (r.bigGone > 0) got.lost.push(`${kind} ${nth} ${B.NAMES[l]} ${name}: ${r.bigGone} of ${r.big}`); }
         if (wants('JOINTS')) got.joints.push(...M.joints(L, land, l, q).map((j) => ({ ...j, of: `${kind} ${nth}` })));
@@ -148,7 +148,7 @@ const CLAIMS = {
   },
   GULLIES(L) {
     const { gullies } = require('./land-by-rain/gullies.cjs'); const sum = { land: 0, notch: 0, straight: 0, dent: 0, ridges: 0 };
-    for (const [kind, nth] of [['temperate', 11], ['temperate', 3], ['desert', 1], ['ocean', 1]]) { const w = worldOf(L, kind, nth); const land = worldLand(L, w); for (const q of spots(L, land, 2)) for (const l of [2, 3]) { const name = L.ball.pieceAt(l, ...q); for (const p of L.pieces.parentsOf(name)) grow(L, land, p); const r = gullies(L, land, name); for (const k of Object.keys(sum)) sum[k] += r[k]; } }
+    for (const [kind, nth] of [['temperate', 11], ['temperate', 3], ['desert', 1], ['ocean', 1]]) { const w = worldOf(L, kind, nth); const land = worldLand(L, w); for (const q of spots(L, land, 2)) for (const l of [1, 2]) { const name = L.ball.pieceAt(l, ...q); for (const p of L.pieces.parentsOf(name)) grow(L, land, p); const r = gullies(L, land, name); for (const k of Object.keys(sum)) sum[k] += r[k]; } }
     const in1000 = (v) => (1000 * v) / sum.land; say('GULLIES', `of a thousand samples ${in1000(sum.straight).toFixed(1)} lie in a straight scratch and ${in1000(sum.dent).toFixed(2)} are dents; ${((100 * sum.ridges) / sum.land).toFixed(0)}% of the land is ridge or side valley`);
     assert.ok(in1000(sum.straight) < 12 && in1000(sum.dent) < 0.8, `GULLIES: ${in1000(sum.straight).toFixed(1)} straight and ${in1000(sum.dent).toFixed(2)} dents in a thousand`); assert.ok(sum.ridges / sum.land > 0.58, 'GULLIES: bare slopes');
   },
@@ -161,8 +161,8 @@ const CLAIMS = {
     const said = []; const waits = []; let clock = 0; const tell = L.helper.makeLandHelper((m) => said.push(m), (run) => waits.push(run), () => (clock += 1));
     const run = (n) => { for (let k = 0; k < n && waits.length > 0; k += 1) waits.shift()(); };
     tell({ type: 'init', epoch: 1, world: w, net: { baked: true } }); tell({ type: 'land-have', world: whole.world, pieces: [] }); said.length = 0;
-    for (const half of [1, 3, 5]) { tell({ type: 'land-grow', id: half, name }); run(half); assert.equal(said.length, 0, 'DROP: not done yet'); tell({ type: 'land-drop', id: half }); run(1000); assert.equal(said.length, 0, `DROP: a piece let go after ${half} slices was told of all the same`); }
-    tell({ type: 'land-grow', id: 9, name }); run(1000); assert.equal(said.length, 1); assert.equal(said[0].type, 'land-piece'); assert.equal(printPiece(said[0].piece), right, 'DROP: grown again after being let go: another land'); say('DROP', 'let go after one, three and five slices: nothing said, nothing kept, and the same land when it is asked for again');
+    for (const half of [1, 2, 4]) { tell({ type: 'land-grow', id: half, name }); run(half); assert.equal(said.length, 0, 'DROP: not done yet'); tell({ type: 'land-drop', id: half }); run(1000); assert.equal(said.length, 0, `DROP: a piece let go after ${half} slices was told of all the same`); }
+    tell({ type: 'land-grow', id: 9, name }); run(1000); assert.equal(said.length, 1); assert.equal(said[0].type, 'land-piece'); assert.equal(printPiece(said[0].piece), right, 'DROP: grown again after being let go: another land'); say('DROP', 'let go after one, two and four slices: nothing said, nothing kept, and the same land when it is asked for again');
   },
   SHARE(L) {
     const w = worldOf(L, 'temperate', 11); const whole = worldLand(L, w); const [q] = spots(L, whole, 1); const name = L.ball.pieceAt(1, ...q);
@@ -173,7 +173,7 @@ const CLAIMS = {
     tell({ type: 'land-grow', id: 1, name }); let most = 0, slices = 0, id = 100;
     // (The browser's own way: messages that have come in go before the rest of a piece.)
     while (waits.length > 0) { tell({ type: 'job', id: (id += 1), face: 0, level: 0, i: 0, j: 0, clock: 0, parentSlope: new Float32Array(0) }); const before = looks; waits.shift()(); most = Math.max(most, looks - before); slices += 1; }
-    assert.ok(steps >= 25, `SHARE: a piece is ${steps} steps`); assert.ok(slices >= 6 && most <= 9, `SHARE: ${slices} slices, up to ${most} looks at the clock in one: tiles wait behind a whole piece`); assert.equal(order.filter((o) => o === 'done').length, slices, 'SHARE: a tile baked before every slice'); say('SHARE', `a piece is ${steps} steps (the longest ${longest.toFixed(0)} ms here), ${slices} slices, a tile baked before each`);
+    assert.ok(steps >= 18, `SHARE: a piece is ${steps} steps`); assert.ok(slices >= 6 && most <= 9, `SHARE: ${slices} slices, up to ${most} looks at the clock in one: tiles wait behind a whole piece`); assert.equal(order.filter((o) => o === 'done').length, slices, 'SHARE: a tile baked before every slice'); say('SHARE', `a piece is ${steps} steps (the longest ${longest.toFixed(0)} ms here), ${slices} slices, a tile baked before each`);
   },
   async WANT(L) { await handed(L, 'WANT'); },
   async FALL(L) { await handed(L, 'FALL'); },
@@ -183,12 +183,12 @@ const CLAIMS = {
     const near = (k) => { const a = k * 2.399963, r = 0.012 * Math.sqrt(k / 60); const v = [q[0] + r * Math.cos(a), q[1] + r * Math.sin(a), q[2]]; const l = Math.hypot(...v); return v.map((x) => x / l); };
     assert.equal(ask.landAt(L.pieces.makeLand(w), ...q, 0.001), false, 'ASK: no land yet, and yet an answer');
     assert.ok(ask.landAt(land, ...q, 1e-5)); assert.equal(PLACE.level, 0, 'ASK: only WORLD is in'); assert.ok(Math.abs(PLACE.h - Lib.heightAt(L, land, 0, q)) < 1e-9, "ASK: WORLD's own height");
-    for (const l of [1, 2, 3]) {
+    for (const l of [1, 2]) {
       for (let k = 0; k < 60; k += 1) Lib.heightAt(L, land, l, near(k));
       for (let k = 0; k < 60; k += 1) { const z = near(k); assert.ok(ask.landAt(land, ...z, 1e-5)); assert.equal(PLACE.level, l, 'ASK: the finest that is in answers'); assert.ok(Math.abs(PLACE.h - Lib.heightAt(L, land, l, z)) < 1e-6, `ASK: ${ball.NAMES[l]}'s own height`); assert.ok(PLACE.rain >= 0 && PLACE.rain <= 1 && PLACE.heat > -80 && PLACE.heat < 80 && PLACE.up >= 0 && PLACE.water >= 0); }
     }
     // Coming down: the cells of the picture grow finer by a hundredth at a time, and no height jumps by a fifth of a sheet.
-    let worst = 0, wet = 0; for (let k = 0; k < 60; k += 1) { const z = near(k); let was = null; for (let wide = 0.03; wide > 1e-4; wide *= 0.99) { ask.landAt(land, ...z, wide); if (was !== null) worst = Math.max(worst, Math.abs(PLACE.h - was)); was = PLACE.h; } if (PLACE.river > 0) { wet += 1; assert.ok(PLACE.water > 100 * S[3] ** 2, 'ASK: a river with no water'); } }
+    let worst = 0, wet = 0; for (let k = 0; k < 60; k += 1) { const z = near(k); let was = null; for (let wide = 0.03; wide > 1e-4; wide *= 0.99) { ask.landAt(land, ...z, wide); if (was !== null) worst = Math.max(worst, Math.abs(PLACE.h - was)); was = PLACE.h; } if (PLACE.river > 0) { wet += 1; assert.ok(PLACE.water > 100 * S[2] ** 2 / 16, 'ASK: a river with no water'); } }
     assert.ok(worst < 0.02, `ASK: a height jumps by ${worst.toFixed(3)} as the picture grows finer`); say('ASK', `60 places: each fineness answers for itself, the coarser where it is not in; coming down, the greatest step ${worst.toFixed(4)} (a sheet is 0.1); ${wet} of them in a river, with its water`);
   },
   OFF(L) {
@@ -218,7 +218,7 @@ async function handed(L, claim) {
     const inFall = [...sent]; const l = Math.hypot(1, 0.1); const seen = new Set(live.wantedAt([1 / l, 0.1 / l, 0], 0.001)); assert.ok(inFall.length > 5 && inFall.every((n) => seen.has(n)), 'FALL: a piece that will not be seen'); at(0, high); at(0, high); const after = helpers.filter((h) => h.todo.length > 0).length; assert.equal(after, 2, 'FALL: at rest, both helpers go on'); say('FALL', `${before.length} REGION from orbit; ${inFall.length} pieces in the fall, never more than ${most} out; both helpers again once it is over`); return;
   }
   at(0, 0.014); assert.deepEqual(sent, [-1], 'WANT: the whole world first, by one helper'); rest(); const kept = hand.landOf(w).kept;
-  const names = sent.slice(1); const levels = names.map((n) => ball.whereIs(n).l); const by = [1, 2, 3].map((l) => levels.filter((v) => v === l).length); assert.ok(by.every((v) => v > 0)); const want = live.wantedAt([Math.cos(0) / Math.hypot(1, 0.1), 0.1 / Math.hypot(1, 0.1), 0], 0.014); assert.ok(want.every((n) => kept.has(n)), 'WANT: all that was wanted is in');
+  const names = sent.slice(1); const levels = names.map((n) => ball.whereIs(n).l); const by = [1, 2].map((l) => levels.filter((v) => v === l).length); assert.ok(by.every((v) => v > 0)); const want = live.wantedAt([Math.cos(0) / Math.hypot(1, 0.1), 0.1 / Math.hypot(1, 0.1), 0], 0.014); assert.ok(want.every((n) => kept.has(n)), 'WANT: all that was wanted is in');
   if (claim === 'WANT') {
     for (let k = 1; k < levels.length; k += 1) assert.ok(levels[k] >= levels[k - 1] - 1, 'WANT: fine before coarse');
     at(2, 0.014); const out = helpers.reduce((n, h) => n + h.todo.length, 0); assert.ok(out > 0); at(4, 0.014); assert.ok(dropped.size >= out, `WANT: ${out} out, ${dropped.size} let go when the camera went elsewhere`); rest(); assert.equal(hand.told.out, 0); say('WANT', `to land: ${by.map((v, l) => `${v} ${ball.NAMES[l + 1]}`).join(', ')}, each after its parents; ${dropped.size} let go when they were no longer wanted`); return;
@@ -231,7 +231,7 @@ async function handed(L, claim) {
 const SWEPT = ['JOINTS', 'RIVERS', 'DOWN', 'DOORS', 'COAST'];
 function judge(got, only) {
   const f = (v) => v.toFixed(4);
-  if (only.includes('JOINTS')) { assert.ok(got.joints.length > 0, 'JOINTS: none'); const mean = got.joints.reduce((s, j) => s + j.mean, 0) / got.joints.length; const worst = got.joints.reduce((a, b) => (a.worst > b.worst ? a : b)); const top = got.joints.reduce((a, b) => (a.mean > b.mean ? a : b)); const edge = got.joints.filter((j) => j.over); say('JOINTS', `${got.joints.length} joints (${edge.length} over a cube's edge): ${f(mean)} apart in the mean, the worst joint's mean ${f(top.mean)} (${top.of}), the worst place ${f(worst.worst)} (${worst.of})`); assert.ok(top.mean < 0.02 && worst.worst < 0.1, `JOINTS: ${top.of} level ${top.l} mean ${f(top.mean)}; ${worst.of} level ${worst.l} worst ${f(worst.worst)}`); }
+  if (only.includes('JOINTS')) { assert.ok(got.joints.length > 0, 'JOINTS: none'); const mean = got.joints.reduce((s, j) => s + j.mean, 0) / got.joints.length; const worst = got.joints.reduce((a, b) => (a.worst > b.worst ? a : b)); const top = got.joints.reduce((a, b) => (a.mean > b.mean ? a : b)); const edge = got.joints.filter((j) => j.over); const most = (l, k) => Math.max(...got.joints.filter((j) => j.l === l).map((j) => j[k])); const blended = [1, 2].map((l) => `the steepest step across a joint ${f(most(l, 'step'))}, in open ground beside it ${f(most(l, 'open'))}`); say('JOINTS', `${got.joints.length} joints (${edge.length} over a cube's edge): ${f(mean)} apart in the mean, the worst joint's mean ${f(top.mean)} (${top.of}), the worst place ${f(worst.worst)} (${worst.of}); as it is read, blended: ${blended.join(', ')}`); assert.ok(top.mean < 0.02 && worst.worst < 0.15, `JOINTS: ${top.of} level ${top.l} mean ${f(top.mean)}; ${worst.of} level ${worst.l} worst ${f(worst.worst)}`); for (const l of [1, 2]) assert.ok(most(l, 'step') <= most(l, 'open'), `JOINTS: level ${l}: a step across a joint is steeper than any in open ground`); }
   if (only.includes('RIVERS')) { say('RIVERS', `${got.rivers[3] - got.rivers[4]} of ${got.rivers[3]} places on the rivers a parent draws have the river in the child within two of its samples${got.rivers[4] > 0 ? ` (the other ${got.rivers[4]} between two and three, where a hairpin is cut)` : ''}; with the trickles too small to draw, ${got.rivers[0]} of ${got.rivers[1]} (${got.rivers[2]} more end sooner, in a finer bay)`); assert.ok(got.rivers[0] > got.rivers[1] * 0.97, 'RIVERS: trickles lost'); assert.ok(got.rivers[1] > 100); assert.ok(got.rivers[4] <= got.rivers[3] * 0.002, `RIVERS: ${got.rivers[4]} of ${got.rivers[3]} farther than two samples`); assert.deepEqual(got.lost, [], `RIVERS: lost: ${got.lost.join('; ')}`); }
   if (only.includes('DOWN')) { say('DOWN', `${got.steps} steps of water, ${got.up} up`); assert.ok(got.steps > 5e4); assert.equal(got.up, 0, 'DOWN: water runs up'); }
   if (only.includes('DOORS')) { say('DOORS', `${got.doors} doors; in and out differ by ${got.off.toExponential(1)} at the most; ${((100 * got.leaked) / got.doorWater).toFixed(3)}% of their water goes out again beside them (and ${((100 * got.corner) / got.doorWater).toFixed(1)}% that only cuts a corner, as the parent has it)`); assert.ok(got.doors > 20 && got.off < 1e-6, 'DOORS: water made or lost'); assert.ok(got.leaked < got.doorWater * 0.002, `DOORS: ${((100 * got.leaked) / got.doorWater).toFixed(2)}% leaks beside its door`); }

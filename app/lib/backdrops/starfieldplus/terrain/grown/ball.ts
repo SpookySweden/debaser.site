@@ -1,6 +1,6 @@
 /**
- * The ball cut in pieces: four finenesses, each four times finer or more than the one before (WORLD the whole ball as one net, then REGION, COUNTRY and
- * VALLEY pieces), and who has a say at a place. Only where things are: no land is read here.
+ * The ball cut in pieces: three finenesses, each four times finer or more than the one before (WORLD the whole ball as one net, then REGION and
+ * COUNTRY pieces), and who has a say at a place. Only where things are: no land is read here.
  */
 import { FA, faceOf, facePoint } from '../tiles';
 import { smooth } from './grid';
@@ -9,18 +9,20 @@ import { smooth } from './grid';
 export const NET = 96;
 /** Samples along a piece's side; how many more are grown all round it and thrown away; how many of those are kept for its neighbours' and children's sake. */
 export const CORE = 128;
-export const PAD = 32;
+export const PAD = 24;
 export const EDGE = 16;
 /** A piece as it is grown, and as it is kept. */
 export const GROWS = CORE + 2 * PAD;
 export const KEEPS = CORE + 2 * EDGE;
 /** Neighbours are blended over this many samples to either side of their joint. */
 export const BAND = 10;
-export const NAMES = ['WORLD', 'REGION', 'COUNTRY', 'VALLEY'] as const;
+export const NAMES = ['WORLD', 'REGION', 'COUNTRY'] as const;
+/** The finest of them. Under it lies the world's own fine noise. */
+export const FINEST = 2;
 /** Pieces along a face's side at each fineness. */
-export const ACROSS = [1, 4, 16, 64];
+export const ACROSS = [1, 4, 16];
 /** A sample's size at each (radians, at a face's middle). */
-export const SIZE = [2 / NET, 2 / 4 / CORE, 2 / 16 / CORE, 2 / 64 / CORE];
+export const SIZE = [2 / NET, 2 / 4 / CORE, 2 / 16 / CORE];
 
 /** A piece's name: its fineness, face and place there, in one number. */
 export const nameOf = (l: number, f: number, i: number, j: number): number => ((l * 6 + f) * 64 + i) * 64 + j;

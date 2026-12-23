@@ -25,10 +25,12 @@ export function skyAt(w: World, x: number, y: number, z: number): void {
 }
 
 /** How near the sea's height a place must stand for the world's own coast to be asked for, at each fineness. */
-const COAST = [0, 0.05, 0.07, 0.09];
+const COAST = [0, 0.05, 0.07];
+/** HOW STRONG THE LAND IS: the one number for it (Luke judges it in the film). It is found by measuring (`Temp/land-by-rain/relief.cjs`): two thirds of the relief of the page it comes from (SECOND-CHAIN.md). Hills, and what the rock rises under the rain, go by it. */
+export const STRONG = 0.5;
 /** The hills between two rivers: how high they may stand at each fineness, and how soon they begin away from the water (by the root of the height over it: a river's own bed has none, its first bank some). */
-const HILLS = [0, 0.22, 0.17, 0.07];
-const SOON = [0, 0.16, 0.12, 0.04];
+const HILLS = [0, 0.22, 0.17];
+const SOON = [0, 0.16, 0.12];
 /** Land higher than this has its hills whole. */
 const LOW = 0.12;
 /** How long their waves are (samples), the longest first, and how high each is. */
@@ -53,7 +55,7 @@ export function roughAt(w: World, x: number, y: number, z: number, l: number, s:
 
 /** The hills at a place: creased, so that the ground between two of them is a valley that runs on and joins others. Low land has low ones, a shore none. */
 function hillsAt(w: World, x: number, y: number, z: number, l: number, s: number, g: number, up: number): number {
-  const most = Math.min(HILLS[l], Math.sqrt(SOON[l] * up)) * smooth(0.004, LOW, g);
+  const most = STRONG * Math.min(HILLS[l], Math.sqrt(SOON[l] * up)) * smooth(0.004, LOW, g);
   if (most <= 1e-5) return 0;
   let v = 0;
   for (let k = 0; k < 3; k += 1) {

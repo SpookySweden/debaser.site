@@ -3,7 +3,7 @@
  * then each place to its steepest way down, and all the rain added up on the way. Two forms of one law: a square piece, and the whole ball's net.
  * Where two ways are as good as each other, water goes by a number fixed to the places (`id`), never by which was looked at first.
  */
-import { DD, DX, DY, between } from './grid';
+import { DX, DY, between } from './grid';
 
 /** How far a place's own mind can turn it from the steepest way: no rivers in straight rows. */
 const WANDER = 0.35;
@@ -21,7 +21,7 @@ export type Way = {
   area: Float64Array;
   /** The same rain, but each place's water shared between the two ways its true fall lies between: on an even slope it stays spread out, and only a hollow gathers it. What cuts. (A square piece only.) */
   spread: Float64Array;
-  /** Each place's liking for each of its eight ways, and its own number. */
+  /** Each place's liking for each of its eight ways (the whole ball's net only), and its own number. */
   like: Float32Array;
   id: Int32Array;
   place: Int32Array;
@@ -33,7 +33,7 @@ export type Way = {
 
 export function makeWay(n: number, cells = n * n): Way {
   return {
-    n, filled: new Float32Array(cells), rec: new Int32Array(cells), order: new Int32Array(cells), count: 0, area: new Float64Array(cells), spread: new Float64Array(cells), like: new Float32Array(cells * 8),
+    n, filled: new Float32Array(cells), rec: new Int32Array(cells), order: new Int32Array(cells), count: 0, area: new Float64Array(cells), spread: new Float64Array(cells), like: new Float32Array(n === 0 ? cells * 8 : 0),
     id: new Int32Array(cells), place: new Int32Array(cells), done: new Uint8Array(cells), heap: new Int32Array(cells + 1), key: new Float32Array(cells + 1), size: 0,
   };
 }
@@ -77,79 +77,114 @@ function pop(w: Way): number {
   return top;
 }
 
-/** Each place's number (`id`, filled in before) made into its liking for its ways. */
-export function likesOf(w: Way): void {
-  const { n, like, id } = w;
-  for (let y = 0; y < n; y += 1) {
-    for (let x = 0; x < n; x += 1) {
-      const i = y * n + x;
-      for (let d = 0; d < 8; d += 1) {
-        const a = x + DX[d];
-        const b = y + DY[d];
-        like[i * 8 + d] = a < 0 || b < 0 || a >= n || b >= n ? 0 : (1 + WANDER * (between(id[i], id[b * n + a]) - 0.5)) / DD[d];
-      }
-    }
-  }
-}
-
+/** Rows of places that wait, by height: so many to one of height (the same in every piece), the last for all that is higher. */
+const ROWS = 6144;
+const TO_ONE = 3000;
+const first = new Int32Array(ROWS);
+const last = new Int32Array(ROWS);
 /** The way of all water over a square piece `h`: out where `out` says (its open rim and the sea), `rain` falling and `inflow` let in at each sample. Water that is not the sea, a pond under its height, is run through. */
 export function wayOver(w: Way, h: Float32Array, out: Uint8Array, rain: Float32Array, inflow: Float64Array): void {
-  const { n, filled, rec, order, area, like, place, done } = w;
+  const { n, filled, rec, order, area, id, place, done, heap: next } = w;
   const cells = n * n;
-  w.size = 0;
+  // Lowest first, without a heap: a place waits in its height's row, first come first served in each.
+  first.fill(-1);
+  const wait = (i: number, v: number, from: number): void => {
+    let k = v <= 0 ? 0 : 1 + ((v * TO_ONE) | 0);
+    if (k < from) k = from;
+    if (k >= ROWS) k = ROWS - 1;
+    next[i] = -1;
+    if (first[k] < 0) first[k] = i;
+    else next[last[k]] = i;
+    last[k] = i;
+  };
   for (let i = 0; i < cells; i += 1) {
     rec[i] = -1;
     done[i] = 0;
     if (out[i] > 0) {
       done[i] = 1;
       filled[i] = h[i];
-      push(w, i, h[i]);
+      wait(i, h[i], 0);
     }
   }
   let at = 0;
-  while (w.size > 0) {
-    const i = pop(w);
-    place[i] = at;
-    order[at] = i;
-    at += 1;
-    const x = i % n;
-    const rim = x === 0 || x === n - 1 || i < n || i >= cells - n;
-    for (let d = 0; d < 8; d += 1) {
-      if (rim) {
-        const a = x + DX[d];
-        const b = (i - x) / n + DY[d];
-        if (a < 0 || b < 0 || a >= n || b >= n) continue;
-      }
-      const j = i + DX[d] + DY[d] * n;
-      if (done[j] === 1) continue;
-      done[j] = 1;
-      rec[j] = i;
+  for (let k = 0; k < ROWS; k += 1) {
+    while (first[k] >= 0) {
+      const i = first[k];
+      first[k] = next[i];
+      place[i] = at;
+      order[at] = i;
+      at += 1;
+      const x = i % n;
+      const rim = x === 0 || x === n - 1 || i < n || i >= cells - n;
       const over = filled[i] + RISE;
-      filled[j] = h[j] > filled[i] ? h[j] : over;
-      push(w, j, filled[j]);
+      for (let d = 0; d < 8; d += 1) {
+        if (rim) {
+          const a = x + DX[d];
+          const b = (i - x) / n + DY[d];
+          if (a < 0 || b < 0 || a >= n || b >= n) continue;
+        }
+        const j = i + DX[d] + DY[d] * n;
+        if (done[j] === 1) continue;
+        done[j] = 1;
+        rec[j] = i;
+        filled[j] = h[j] > over ? h[j] : over;
+        wait(j, filled[j], k);
+      }
     }
   }
   w.count = at;
+  // Then each place's own way: down the true fall. Of the eight triangles about it, each between a straight neighbour and a slanting one, the steepest; and to one of those two, by a number
+  // fixed to the place, as often as the fall leans to it (Fairfield and Leymarie, 1991).
   for (let k = 0; k < at; k += 1) {
     const i = order[k];
-    if (rec[i] < 0 || h[i] < filled[i]) continue;
+    if (rec[i] < 0) continue;
     const x = i % n;
-    const rim = x === 0 || x === n - 1 || i < n || i >= cells - n;
-    let best = 0;
-    for (let d = 0; d < 8; d += 1) {
-      if (rim) {
-        const a = x + DX[d];
-        const b = (i - x) / n + DY[d];
-        if (a < 0 || b < 0 || a >= n || b >= n) continue;
-      }
-      const j = i + DX[d] + DY[d] * n;
-      if (place[j] >= k) continue;
-      const s = (filled[i] - filled[j]) * like[i * 8 + d];
-      if (s > best) {
-        best = s;
+    if (x === 0 || x === n - 1 || i < n || i >= cells - n) continue;
+    const z = filled[i];
+    if (h[i] < z) {
+      // (Over a drowned hollow, by its lowest floor: an old bed under it is kept to.)
+      let low = h[rec[i]];
+      for (let d = 0; d < 8; d += 1) {
+        const j = i + DX[d] + DY[d] * n;
+        if (place[j] >= k || h[j] > low || (h[j] === low && id[j] >= id[rec[i]])) continue;
+        low = h[j];
         rec[i] = j;
       }
+      // (Its surface goes by the way it now takes: over the place it drains to, by a hair.)
+      filled[i] = filled[rec[i]] + RISE;
+      continue;
     }
+    let best = 0;
+    let c0 = -1;
+    let c1 = -1;
+    let lean = 0;
+    for (let d = 0; d < 8; d += 2) {
+      const c = i + DX[d] + DY[d] * n;
+      const a = z - filled[c];
+      for (let e = 1; e <= 7; e += 6) {
+        const s = i + DX[(d + e) & 7] + DY[(d + e) & 7] * n;
+        const b = filled[c] - filled[s];
+        if (a <= 0 && b <= 0) continue;
+        const t = b <= 0 ? 0 : b >= a ? 1 : b / a;
+        const v = t === 0 ? a * a : t === 1 ? ((a + b) * (a + b)) / 2 : a * a + b * b;
+        if (v > best) {
+          best = v;
+          c0 = c;
+          c1 = s;
+          lean = t;
+        }
+      }
+    }
+    if (c0 < 0) continue;
+    const slant = between(id[i], 77) < lean;
+    let j = slant ? c1 : c0;
+    if (place[j] >= k || filled[j] >= z) j = slant ? c0 : c1;
+    if (place[j] < k && filled[j] < z) rec[i] = j;
+  }
+  // (No surface stands lower than the one it drains to, by whatever way it was given.)
+  for (let k = 0; k < at; k += 1) {
+    const i = order[k];
+    if (rec[i] >= 0 && filled[i] <= filled[rec[i]]) filled[i] = filled[rec[i]] + RISE;
   }
   for (let i = 0; i < cells; i += 1) area[i] = rain[i] + inflow[i];
   for (let k = at - 1; k >= 0; k -= 1) {
@@ -244,7 +279,7 @@ export function wayRound(w: Way, h: Float32Array, next: Int32Array, far: Float32
   }
 }
 
-/** The ball's own liking: as `likesOf`, without the length of the way (`far` has it). */
+/** The ball's own: each cell's liking for its eight ways, without the length of the way (`far` has it). */
 export function likesRound(w: Way, next: Int32Array): void {
   for (let i = 0; i < w.id.length; i += 1) for (let d = 0; d < 8; d += 1) w.like[i * 8 + d] = next[i * 8 + d] < 0 ? 0 : 1 + WANDER * (between(w.id[i], w.id[next[i * 8 + d]]) - 0.5);
 }

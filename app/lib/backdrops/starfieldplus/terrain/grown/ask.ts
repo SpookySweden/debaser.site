@@ -4,7 +4,7 @@
  *
  * Who lives there is asked afterwards (`grown/life.ts`): warmth, rain, the height over the water and how much water comes by are handed on for it.
  */
-import { KEEPS, SIZE, WHO, netAt, onNet, whoAt } from './ball';
+import { FINEST, KEEPS, SIZE, WHO, netAt, onNet, whoAt } from './ball';
 import { clamp, read, smooth } from './grid';
 import { EVERY, LINES, SKIES, UPS, type Land, type Piece } from './pieces';
 
@@ -21,7 +21,7 @@ export type Place = {
   /** Rain, 0 to 1, and warmth at the sea's height (degrees), as `climateAt` has them. */
   rain: number;
   heat: number;
-  /** The finenesses it was read from: 2.4 is COUNTRY, on its way to VALLEY. */
+  /** The finenesses it was read from: 1.4 is REGION, on its way to COUNTRY. */
   level: number;
 };
 export const PLACE: Place = { h: 0, river: -1, water: 0, up: 0, rain: 0, heat: 0, level: 0 };
@@ -34,9 +34,9 @@ const GREAT = 1.3;
 /** The fineness a cell `wide` radians across wants: a whole number and how far it is on its way to it from the one before. */
 export function levelFor(wide: number): number {
   let l = 0;
-  while (l < 3 && SIZE[l] > wide * FROM) l += 1;
+  while (l < FINEST && SIZE[l] > wide * FROM) l += 1;
   if (l === 0) return 0;
-  if (l === 3 && wide * FROM < SIZE[3]) return 3;
+  if (l === FINEST && wide * FROM < SIZE[FINEST]) return FINEST;
   const from = SIZE[l - 1] / FROM;
   return l - 1 + smooth(from, from * 0.45, wide);
 }

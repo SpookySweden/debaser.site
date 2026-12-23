@@ -16,7 +16,10 @@ function joints(L, land, l, q) {
       const a = side === 0 ? L.grid.read(p.h, KEEPS, EDGE + CORE, EDGE + k) : L.grid.read(p.h, KEEPS, EDGE + k, EDGE + CORE), b = L.grid.read(o.h, KEEPS, u, v);
       if (a <= 0 && b <= 0) continue; const d = Math.abs(a - b); sum += d; worst = Math.max(worst, d); n += 1;
     }
-    if (n > 20) out.push({ l, over: [...seen].some((f) => f !== L.ball.whereIs(p.name).f), mean: sum / n, worst });
+    // (And as it is read, blended: the steepest step from sample to sample across the joint, and in the open ground to either side of it. Heights a sample.)
+    const far = (k, x) => heightAt(L, land, l, on(k, x)); let step = 0, open = 0;
+    for (let k = 4; k < CORE - 4 && n > 20; k += 3) for (let x = -30; x < 30; x += 1) { if (Math.abs(x + 0.5) > 11 && Math.abs(x + 0.5) < 13) continue; const a = far(k, x), b = far(k, x + 1); if (a <= 0 || b <= 0) continue; const d = Math.abs(a - b); if (Math.abs(x + 0.5) < 11) step = Math.max(step, d); else open = Math.max(open, d); }
+    if (n > 20) out.push({ l, step, open, over: [...seen].some((f) => f !== L.ball.whereIs(p.name).f), mean: sum / n, worst });
   }
   return out;
 }

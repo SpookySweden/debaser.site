@@ -11,7 +11,7 @@
  */
 import { bakeHand, facePoint } from '../tiles';
 import type { World } from '../planet';
-import { ACROSS, WHO, whereIs, whoAt } from './ball';
+import { ACROSS, FINEST, WHO, whereIs, whoAt } from './ball';
 import type { FromLand, ToLand } from './helper';
 import { PIECE_BYTES, isGrown, makeLand, parentsOf, type Land } from './pieces';
 import type { landHand, Over } from './switch';
@@ -23,8 +23,8 @@ const WORLDS_MOST = 2;
 /** Pieces out with one helper: one in the making, one to go on with. */
 const OUT_MOST = 2;
 /** How far round the coming place each fineness is wanted (radians), and from what height (radii over the ground) down. */
-export const ROUND = [0, 0.2, 0.1, 0.03];
-export const HIGH = [0, 8, 0.25, 0.05];
+export const ROUND = [0, 0.2, 0.1];
+export const HIGH = [0, 8, 0.25];
 const WIDER = 1.5;
 /** A camera that loses this share of its height between two looks is falling. The one helper that grows then rests so long after each piece (milliseconds). */
 const FALLS = 0.01;
@@ -67,7 +67,7 @@ export function wantedAt(at: readonly [number, number, number], high: number, ro
   const e = [at[2] / el, 0, -at[0] / el];
   const n = [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]];
   const found = new Set<number>();
-  for (let l = 1; l <= 3; l += 1) {
+  for (let l = 1; l <= FINEST; l += 1) {
     if (high > HIGH[l]) break;
     // (Every piece that has a say anywhere in that round, its joints among them: asked at places closer together than two blends are wide.)
     const r = ROUND[l] * round;

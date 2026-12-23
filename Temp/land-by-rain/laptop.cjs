@@ -27,7 +27,7 @@ async function one(tree, grown, seconds, silent) {
     const from = performance.now(); const st = T.terrainDraw(ts, w, px, W, H, { cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: -0.6, ly: -0.7, lz: -0.38, spin: 0.9, tilt: 0.2, colour: D.palette['light-blue'], sun: D.palette.flavine, airHeight: 0.04, palette: D.palette, clock, fovHalf: 0.5, camera: basis, manmade: false, weather: null, bakeMs: T.BAKE_MS });
     took[t < 0 ? 'far' : s < 1 ? 'fall' : 'down'].push(performance.now() - from); const wt = [...ts.seen.values()][0].tiles;
     if (s === 1) { if (st.wanted === 0 && wt.stale.length === 0 && wt.rivers.baked) tilesIn ??= t - seconds; else tilesIn = null; }
-    if (hand !== null) { const land = hand.landOf(w); if (land?.world) { worldIn ??= t + BEFORE; const p = way[STEPS], l = Math.hypot(p.px, p.py, p.pz); end ??= Live.wantedAt([p.px / l, p.py / l, p.pz / l], TO - 1); for (const v of [1, 2, 3]) if (whole[v] === null && end.filter((x) => Ball.whereIs(x).l === v).every((x) => land.kept.has(x))) whole[v] = t - seconds; } }
+    if (hand !== null) { const land = hand.landOf(w); if (land?.world) { worldIn ??= t + BEFORE; const p = way[STEPS], l = Math.hypot(p.px, p.py, p.pz); end ??= Live.wantedAt([p.px / l, p.py / l, p.pz / l], TO - 1); for (const v of [1, 2]) if (whole[v] === null && end.filter((x) => Ball.whereIs(x).l === v).every((x) => land.kept.has(x))) whole[v] = t - seconds; } }
     next = Math.max(next + 1000 / 60, performance.now()); await D.sleep(Math.max(0, next - performance.now()));
   }
   const at = (v, q) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * q))]; const told = (v) => ({ middle: at(v, 0.5), slow: at(v, 0.95), slowest: at(v, 1), many: v.length });

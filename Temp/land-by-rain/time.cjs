@@ -17,5 +17,5 @@ for (let turn = 0; turn < 4; turn += 1) {
   for (const n of names) { const p = L.ball.whereIs(n); const b = R.piece(p.l, p.f, p.i, p.j); if (turn > 0) theirs[p.l].push(b.ms); }
   if (turn > 0) { made += R.count(); extra += R.parts.contest + R.parts.tidy; }
 }
-const told = (n, v, less = 0) => console.log(`${n}: WORLD ${med(v.world).toFixed(0)} ms; ${[1, 2, 3].map((l) => `${L.ball.NAMES[l]} ${(med(v[l]) - less).toFixed(0)}`).join(', ')} ms a piece (the middle of ${v[3].length} VALLEYs)`);
+const told = (n, v, less = 0) => console.log(`${n}: WORLD ${med(v.world).toFixed(0)} ms; ${[1, 2].map((l) => `${L.ball.NAMES[l]} ${(med(v[l]) - less).toFixed(0)}`).join(', ')} ms a piece (the middle of ${v[3].length} VALLEYs)`);
 told('OURS ', ours); if (bench !== null) { told('BENCH', theirs); told(`BENCH without who lives where (${(extra / made).toFixed(0)} ms)`, theirs, extra / made); }
