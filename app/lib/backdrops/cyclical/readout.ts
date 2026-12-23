@@ -1,6 +1,8 @@
 import { HOME } from './home-switch';
 import { actAt, ACTS, ageAt, measuresAt, NO_MEASURE, NO_SCALE, yearsAt, type Moment } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, STILL_FROM } from './cycle';
+import { drawnFrom } from './drawing-in';
+import { LAST_SWALLOW } from './rails';
 import { STAGES, stageWord, wordsOf } from './fate';
 import { heartWords } from './places';
 import { distanceShare, trueShare, viewWidthLine, widthLine } from './width-words';
@@ -348,6 +350,16 @@ export const WAY_IN = { click: 'CLICK A GALAXY TO FLY TO IT · CLICK IT AGAIN TO
 export function wayIn(meters: readonly { id: string; value: number }[], byWheel: boolean): string | null {
   if (HOME.on || meters.find((meter) => meter.id === 'scale')?.value !== 0 || !meters.some((meter) => meter.id === 'view-ly')) return null;
   return byWheel ? WAY_IN.wheel : WAY_IN.click;
+}
+
+/**
+ * THE BLACK ENDING: from the moment the last galaxy of a cycle that is drawn in is gone, till the next cycle, there is nothing on the web to stand on or to click:
+ * the corner's line of where you are (`where`) and its way in (`way`) are silent then. (Not in a galaxy: its words are its own.)
+ */
+export function webWords(meters: readonly { id: string; value: number; label?: string }[], { n, f }: Moment, byWheel: boolean): { where: string | null; way: string | null } {
+  const inGalaxy = (meters.find((meter) => meter.id === 'scale')?.value ?? 0) > 0;
+  if (!inGalaxy && drawnFrom(n) && f >= LAST_SWALLOW) return { where: null, way: null };
+  return { where: whereLine(meters, f), way: wayIn(meters, byWheel) };
 }
 
 /**

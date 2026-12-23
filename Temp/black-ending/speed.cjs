@@ -29,11 +29,21 @@ const skies = dirs.map((dir) => {
       V.render(state, values, px, e.palette, env);
       if (k >= 120) times.push(Number(process.hrtime.bigint() - t) / 1e6);
     }
-    return times;
+    // (And with the lights to be gathered anew, as the first picture of the rise and every one after a move has them.)
+    const first = [];
+    for (let k = 0; k < 20; k += 1) {
+      state.cosmos.rise = undefined;
+      px.fill(0);
+      const t = process.hrtime.bigint();
+      V.render(state, values, px, e.palette, env);
+      first.push(Number(process.hrtime.bigint() - t) / 1e6);
+    }
+    return { times, first };
   };
 });
 for (const m of [53, 55.9, 57.5, 58.4, 58.75]) {
   const sums = [[], []];
-  for (let turn = 0; turn < 2; turn += 1) skies.forEach((sky, j) => sums[j].push(...sky(m)));
-  console.log(`${m}: before ${middle(sums[0])} ms, now ${middle(sums[1])} ms`);
+  const firsts = [[], []];
+  for (let turn = 0; turn < 2; turn += 1) skies.forEach((sky, j) => { const { times, first } = sky(m); sums[j].push(...times); firsts[j].push(...first); });
+  console.log(`${m}: before ${middle(sums[0])} ms, now ${middle(sums[1])} ms (first ${middle(firsts[1])} ms)`);
 }
