@@ -87,7 +87,7 @@ export function galaxyOut(galaxy: StarState, dot: number, place: Place | null, h
   const systems: number[][] = [];
   for (let k = 0; k < galaxy.systems.length; k += 1) {
     // A sun its age made a dwarf is the age's, made again with it.
-    const how = sb.how[k] === DWARF && galaxy.agedDwarf[k] === 1 ? WHOLE : sb.how[k];
+    const how = galaxy.agedDwarf[k] === 1 ? WHOLE : sb.how[k]; // (Ended by itself: whoever opens the scene finds it as its hour has it.)
     const row = [k, sb.off[k * 3], sb.off[k * 3 + 1], sb.off[k * 3 + 2], sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2], how, sb.grown[k]];
     if (row.every(isNum) && (how !== WHOLE || sb.grown[k] !== 1 || row.slice(1, 7).some((v) => v !== 0))) systems.push(row);
   }

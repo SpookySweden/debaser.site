@@ -33,8 +33,8 @@ import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLiv
  * world's place (both as they are): a moon goes out from its world by the moons' ruler, not the sun's; `geared` says the gear is on.
  */
 export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number; frame?: (p: Vec, k: number) => void; moon?: (world: Vec, moon: Vec, k: number, p: number) => void; geared?: () => boolean; /** Whether system `k`'s sun went out with the galaxy's age (nobody's hand). */ aged?: (k: number) => boolean };
-/** Nobody has touched system `k`: its sun as it was, or gone out of old age (who came later finds it out too, and has stopped nothing). */
-const untouched = (sky: FatedSky, k: number): boolean => sky.sb.how[k] === WHOLE || (sky.sb.how[k] === DWARF && sky.aged?.(k) === true);
+/** Nobody has touched system `k`: its sun as it was, or ended by itself: burnt out, or blown up when its time came (`suns-hookup.ts` markDead; who came later finds it out too, and has stopped nothing). */
+export const untouched = (sky: FatedSky, k: number): boolean => sky.sb.how[k] === WHOLE || sky.aged?.(k) === true;
 
 /** A comet is a body for this long before its moment (real seconds). */
 export const COMET_S = 40;

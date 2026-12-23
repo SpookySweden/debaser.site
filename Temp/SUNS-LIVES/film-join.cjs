@@ -1,9 +1,9 @@
 /** The parts joined into one film with its words large, and a sheet. node Temp/SUNS-LIVES/film-join.cjs <folder of parts> <out.mp4> [shots,] (SERVER: C:\DEBASER-TOOLS ffmpeg) */
 const { spawn } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
-const [folder, out, only = 'far,among,ring,bare,dark,old'] = process.argv.slice(2);
+const [folder, out, only = 'far,among,ring,world,bare,dark,old'] = process.argv.slice(2);
 const FF = process.env.FFMPEG || 'C:/DEBASER-TOOLS/ffmpeg/bin/ffmpeg.exe';
 const [W, H, FPS] = [480, 270, 30];
-const TITLES = { far: 'A YOUNG GALAXY: EACH BRIGHT POINT IS A GREAT SUN', among: 'NEARER', old: 'THE SAME GALAXY, OLD', ring: (j) => `A SUN LIKE OURS (${j.mass.toFixed(1)} TIMES ITS WEIGHT)`, bare: (j) => `ONE OF THE GREATEST (${j.mass.toFixed(0)} TIMES)`, dark: (j) => `AS GREAT, BUT BORN OF CLEAN GAS (${j.mass.toFixed(0)} TIMES)`, blast: (j) => `A HEAVY SUN (${j.mass.toFixed(0)} TIMES)` };
+const TITLES = { far: 'A YOUNG GALAXY: EACH BRIGHT POINT IS A GREAT SUN', among: 'NEARER', old: 'THE SAME GALAXY, OLD', ring: (j) => `A SUN ${j.mass.toFixed(1)} TIMES AS HEAVY AS OURS`, world: 'THE SAME SUN, FROM ONE OF ITS WORLDS', bare: (j) => `ONE ${j.mass.toFixed(0)} TIMES AS HEAVY AS OURS`, dark: (j) => `ONE ${j.mass.toFixed(0)} TIMES AS HEAVY, BORN OF CLEAN GAS`, blast: (j) => `ONE ${j.mass.toFixed(0)} TIMES AS HEAVY` };
 const shots = only.split(',').map((s) => { const files = fs.readdirSync(folder).filter((f) => new RegExp(`^${s}-\\d+\\.gz$`).test(f)).sort((a, b) => parseInt(a.slice(s.length + 1)) - parseInt(b.slice(s.length + 1))); const parts = files.map((f) => JSON.parse(fs.readFileSync(path.join(folder, f.replace('.gz', '.json')), 'utf8'))); return { s, files, title: typeof TITLES[s] === 'string' ? TITLES[s] : TITLES[s](parts[0]), words: parts.flatMap((p) => p.words) }; });
 const font = "fontfile='C\\:/Windows/Fonts/consolab.ttf'";
 const clean = (t) => t.replace(/[:']/g, (c) => `\\${c}`).replace(/,/g, '\\,');
@@ -18,6 +18,6 @@ for (const q of shots) {
   at += long;
 }
 fs.writeFileSync(path.join(folder, 'graph.txt'), `scale=1920:1080:flags=neighbor,${draws.join(',')},format=yuv420p`);
-const ff = spawn(FF, ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-/filter:v', path.join(folder, 'graph.txt'), '-threads', '4', '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'medium', '-crf', '19', '-maxrate', '9000k', '-bufsize', '18000k', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+const ff = spawn(FF, ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-/filter:v', path.join(folder, 'graph.txt'), '-threads', '4', '-c:v', 'libx264', '-profile:v', 'high', '-preset', process.env.PRESET || 'veryfast', '-crf', '19', '-maxrate', '9000k', '-bufsize', '18000k', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
 (async () => { for (const q of shots) for (const f of q.files) for await (const c of fs.createReadStream(path.join(folder, f)).pipe(zlib.createGunzip())) if (!ff.stdin.write(c)) await new Promise((r) => ff.stdin.once('drain', r)); ff.stdin.end(); })();
 ff.on('close', (code) => { console.log(`${out}: ${at.toFixed(1)} s, ${code === 0 ? (fs.statSync(out).size / 1e6).toFixed(1) + ' MB' : 'failed'}`); process.exitCode = code; });

@@ -171,8 +171,8 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
   out.last = on;
   const g = swollen(end, on);
   // What it has reached: its fullest till now, not how big it is.
-  let most = g;
-  for (const [t] of SWELLS[end]) if (t <= on) most = Math.max(most, swollen(end, t));
+  let most = along(SWELLS[end], on);
+  for (const [t, v] of SWELLS[end]) if (t <= on) most = Math.max(most, v);
   out.reached = giant ** most;
   const p = PULSES[end];
   if (left > 0) {
@@ -208,7 +208,7 @@ export function sunNow(book: Book, k: number, f: number, out: SunNow = newSunNow
     out.shell = run < 1 ? run : -1;
     out.fresh = 1 - smooth(gone / SUN_NOW.cools);
     out.flash = gone < SUN_NOW.flash ? (1 - gone / SUN_NOW.flash) ** 2 : 0;
-    if (run < 1) letGo(out, gone + 0.02, SUN_NOW.blast * STEPS, 1, 1);
+    if (run < 1) letGo(out, gone - 0.7, SUN_NOW.blast * STEPS, 1, 1); // (Its shell is seen as the flash lets it be.)
     return out;
   }
   if (end === END.dark) {

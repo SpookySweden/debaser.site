@@ -27,13 +27,13 @@ const St = K.at('starfieldplus/sim'), W = K.at('starfieldplus/whereabouts');
 const along = (points, t) => { let i = 1; while (i < points.length - 1 && points[i][0] < t) i += 1; const [[a, va], [b, vb]] = [points[i - 1], points[i]]; const u = Math.max(0, Math.min(1, (t - a) / Math.max(1e-9, b - a))); return va + (vb - va) * u; };
 
 /** How long each sun's shot is in the film, and what is left off its beginning (of eighteen seconds). */
-const SHOTS = { ring: { secs: 18, cut: 0 }, bare: { secs: 14, cut: 1 }, dark: { secs: 8, cut: 4 }, blast: { secs: 14, cut: 1 } };
+const SHOTS = { ring: { secs: 17, cut: 0.6 }, bare: { secs: 13, cut: 1.2 }, dark: { secs: 7, cut: 4.6 }, blast: { secs: 14, cut: 1 } };
 /** Looks at a galaxy: minutes of its hour, how far out the camera stands (0 by a sun, 1 the web's edge). */
-const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 10, near: [[0, 0.62], [10, 0.56]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 6, near: [[0, 0.4], [6, 0.33]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 4, near: [[0, 0.6], [4, 0.585]], pitch: -0.95 } };
+const VIEWS = { far: { view: 'whole', from: 18.9, to: 25, secs: 8, near: [[0, 0.64], [8, 0.6]], pitch: -0.95 }, among: { view: 'within', from: 19.5, to: 22.5, secs: 5, near: [[0, 0.4], [5, 0.34]], pitch: -0.5 }, old: { view: 'whole', from: 40, to: 42.5, secs: 3, near: [[0, 0.6], [3, 0.59]], pitch: -0.95 } };
 /** Where the sun is: found once and kept (a galaxy's dot, a sun's number), so that every part of a shot is of the same one. */
 function cast() {
   if (VIEWS[want] !== undefined) { const { galaxy } = require('../SPARKLE/sky.cjs'); return { ...VIEWS[want], dot: galaxy(K, Number(process.env.NTH || 0)).dot, name: want, sun: -1, born: 0, dies: 0 }; }
-  const file = path.join(__dirname, 'cast', `cast-${want}.json`);
+  const file = path.join(__dirname, 'cast', `cast-${want === 'world' ? 'ring' : want}.json`);
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const cycle = K.R.makeCycle(0, N, { detail: 'high' }), places = K.P.placesOf(cycle);
   const fit = []; for (let i = 0; i < cycle.matter.n; i += 1) if (places.kind[i] === 1 && places.home[i] === 0 && cycle.ignite[i] < 0.36 && cycle.swallow[i] > 0.6) fit.push(i);
@@ -76,8 +76,10 @@ function enter({ dot }, step, w = 60, h = 60) {
 function planOf(c) {
   if (c.view !== undefined) return { secs: c.secs, steps: [[0, c.from * 20], [c.secs, c.to * 20]], near: c.near };
   const life = c.dies - c.born, great = c.mass >= 8, swells = want === 'late' ? 16 : NOW.swellsFor(life, great), d = c.dies;
-  const steps = [[0, d - swells - 2], [2, d - swells], [11, d - 0.3], [12.5, d + 1.4], [15, d + 9], [18, d + 24]];
-  const near = [[0, 0.62], [6, great ? 0.9 : 0.62], [11.4, great ? 0.9 : 0.62], [13, great ? 1.2 : 0.8], [18, great ? 2.6 : 1.35]]; // (as the zoom of a visit)
+  const steps = [[0, d - swells - 2], [2, d - swells], [11, d - 0.3], [12.5, d + 1.4], [15, d + 11], [18, d + 30]];
+  const wide = want === 'dark' ? 1.45 : 0.9;
+  if (want === 'world') return { secs: 7, steps: [[0, d - swells * 0.34], [7, d - swells * 0.02]], near: [[0, 4.2], [7, 2.8]] };
+  const near = [[0, 0.62], [6, great ? wide : 0.62], [11.4, great ? wide : 0.62], [13, great ? wide + 0.3 : 0.8], [18, great ? 2.8 : 1.3]]; // (as the zoom of a visit)
   // (`SECS`: the shot as long as this; `CUT`: from this second of its eighteen on.)
   const cut = SHOTS[want]?.cut ?? 0, secs = SHOTS[want]?.secs ?? 18, by = secs / (18 - cut);
   const fit = (list) => { const at = (q) => along(list.map(([a, v]) => [a, v]), q); return [[0, at(cut)], ...list.filter(([a]) => a > cut).map(([a, v]) => [(a - cut) * by, v])]; };
@@ -85,15 +87,20 @@ function planOf(c) {
 }
 function shot(c, t0) {
   const p = planOf(c);
-  const v = enter(c, along(p.steps, t0) / 20, PW, PH);
+  // (A galaxy seen whole: drawn on a wider sheet, and cut out round its heart.)
+  const [w, h] = c.view === 'whole' ? [900, 640] : [PW, PH];
+  const v = enter(c, along(p.steps, t0) / 20, w, h);
   const { state, values, env, go, galaxy: g } = v;
-  const pixels = new Uint32Array(PW * PH);
+  const pixels = new Uint32Array(w * h);
+  const cut = () => { if (c.view !== 'whole') return pixels; const o = { sx: 0, sy: 0, depth: 0 }; K.at('starfieldplus/universe').project(St.galaxyCameraOf(g), 0, 0, 0, w, h, o); return crop(pixels, w, h, Math.round(o.sx) - (PW >> 1), Math.round(o.sy) - (PH >> 1), PW, PH); };
   if (c.sun < 0) { const R0 = g.portrait.radius, clear = (q) => Math.min(...g.holesBorn.map((o) => Math.hypot(o.x - q.x, o.y - q.y, o.z - q.z) / Math.max(1, o.r))); const score = (q) => Math.abs(Math.hypot(q.x, q.y, q.z) / R0 - (c.view === 'within' ? 0.55 : 0.15)) + Math.max(0, 1 - clear(q) / 60); c.sun = g.systems.slice(0, 200).reduce((b, q, k) => (score(q) < score(g.systems[b]) ? k : b), 0); }
-  St.goTo(g, c.sun, D.galaxyValues(state, values));
+  // (From a world: the nearest its sun's skin will not reach.)
+  const on = want === 'world' ? g.systems[c.sun].planets.map((q, n) => [q.a, n]).filter(([a, n]) => a > (g.systems[c.sun].radius * 200 * 1.12) / 52 && g.systems[c.sun].planets[n].gone !== true).sort((a, b) => a[0] - b[0])[0]?.[1] ?? 0 : -1;
+  St.goTo(g, c.sun, D.galaxyValues(state, values), on);
 
   const s = g.systems[c.sun];
   const outTo = (far) => { const stars = W.starsOf(g) / W.sunIn(g); return St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, D.galaxyValues(state, values)) / stars / St.ZOOM_SYSTEM) ** far * stars; };
-  const hold = (t) => { if (g.visit !== null && c.view !== undefined) { const zoom = outTo(along(p.near, t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.01 * t, pitch: c.pitch }); return; } if (g.visit === null) return; const zoom = Math.exp(along(p.near.map(([a, u]) => [a, Math.log(u)]), t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.5 + 0.012 * t, pitch: -0.42 }); };
+  const hold = (t) => { if (g.visit !== null && on >= 0) { const at = { x: 0, y: 0, z: 0 }, U = K.at('starfieldplus/universe'); U.placeOnOrbit(s.planets[on], K.at('starfieldplus/state').simTime(g), at); const zoom = along(p.near, t); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-at.x, -at.z) + 0.34, pitch: Math.atan2(-at.y, Math.hypot(at.x, at.z)) + 0.06 }); return; } if (g.visit !== null && c.view !== undefined) { const zoom = outTo(along(p.near, t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.01 * t, pitch: c.pitch }); return; } if (g.visit === null) return; const zoom = Math.exp(along(p.near.map(([a, u]) => [a, Math.log(u)]), t)); Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.5 + 0.012 * t, pitch: -0.42 }); };
   for (let k = 0; k < 300; k += 1) { hold(t0); go(4); }
   if (g.visit === null || g.visit.arrive < 1) throw new Error(`the camera is not there yet: ${g.visit?.arrive}`);
   const draw = () => { pixels.fill(0); D.omegaEngine.render(state, values, pixels, palette, env); };
@@ -101,7 +108,7 @@ function shot(c, t0) {
   for (let k = 0; k < 24; k += 1) { hold(t0); go(1); draw(); pump(); }
   Object.assign(g, { clock: 1000 + t0, t: 1000 + t0 });
   const settle = mode === 'stills';
-  return { p, g, frame(t, steps = 2, from = t) { for (let j = 1; j <= steps; j += 1) { const u = from + ((t - from) * j) / steps; now = moment(along(p.steps, u)); hold(u); go(1); } const t1 = process.hrtime.bigint(); draw(); pump(); if (settle) { for (let k = 0; k < 6; k += 1) { draw(); pump(); } } return { cells: pixels, ms: Number(process.hrtime.bigint() - t1) / 1e6 }; } };
+  return { p, g, frame(t, steps = 2, from = t) { for (let j = 1; j <= steps; j += 1) { const u = from + ((t - from) * j) / steps; now = moment(along(p.steps, u)); hold(u); go(1); } const t1 = process.hrtime.bigint(); draw(); pump(); if (settle) { for (let k = 0; k < 6; k += 1) { draw(); pump(); } } return { cells: cut(), ms: Number(process.hrtime.bigint() - t1) / 1e6 }; } };
 }
 /** What it is doing, in a word or two. */
 function sayOf(g, k) {
@@ -117,7 +124,7 @@ function sayOf(g, k) {
 const bytes = (cells) => { const buf = Buffer.alloc(PW * PH * 3); for (let i = 0; i < cells.length; i += 1) { const c = cells[i] || ground; buf[i * 3] = c & 255; buf[i * 3 + 1] = (c >>> 8) & 255; buf[i * 3 + 2] = (c >>> 16) & 255; } return buf; };
 (async () => {
   fs.mkdirSync(folder, { recursive: true });
-  const c = cast();
+  const c = { ...cast() };
   if (mode === 'cast') { console.log(want, JSON.stringify(c)); return; }
   if (mode === 'stills') {
     const sharp = require('sharp');

@@ -90,8 +90,8 @@ function shellOf(which: number, form: ShellForm): Shell {
       name,
       fill: null,
       leaves: [
-        leaf(form, 1, 0.92, 0.12, 0.95, 0, [226, 206, 226], ember, 0.2, 0.1, 6.5, 0),
-        leaf(form, 2, 0.98, 0.05, 0.6, 0, [198, 96, 84], ember, 0.2, 0.8, 7, 0),
+        leaf(form, 1, 0.92, 0.12, 0.8, 0, [232, 212, 226], ember, 0.24, 0.2, 9, 0),
+        leaf(form, 2, 0.98, 0.05, 0.85, 0, [206, 92, 78], ember, 0.26, 0.85, 8, 0),
         leaf({ ...form, kind: 'torn', waist: 0 }, 3, 1.35, 0.16, 0.42, 0, [196, 54, 48], ember, 0.45, 0.6, 5, 0.52),
       ],
     };
@@ -137,7 +137,7 @@ type Plate = { is: Float32Array; next: Float32Array; of: Ways; to: Ways; row: nu
 const PLATES = new Map<number, { shell: Shell; plate: Plate }>();
 const held = (w: Ways): Ways => ({ rx: w.rx, ry: w.ry, rz: w.rz, ux: w.ux, uy: w.uy, uz: w.uz, fx: w.fx, fy: w.fy, fz: w.fz });
 const apart = (a: Ways, b: Ways): number => Math.abs(a.fx - b.fx) + Math.abs(a.fy - b.fy) + Math.abs(a.fz - b.fz) + Math.abs(a.rx - b.rx) + Math.abs(a.ry - b.ry) + Math.abs(a.rz - b.rz);
-function rowOf(shell: Shell, ring: boolean, ways: Ways, row: number, into: Float32Array): void {
+function rowOf(shell: Shell, ring: boolean, lobes: boolean, ways: Ways, row: number, into: Float32Array): void {
   const { side, out: wide } = PLATE;
   const n = shell.leaves.length;
   const v = ((row + 0.5) / side) * 2 * wide - wide;
@@ -159,7 +159,10 @@ function rowOf(shell: Shell, ring: boolean, ways: Ways, row: number, into: Float
         const gas = atWay(l.gas, SIDE, (u * ways.rx - v * ways.ux + deep * ways.fx) * s, (u * ways.ry - v * ways.uy + deep * ways.fy) * s, (u * ways.rz - v * ways.uz + deep * ways.fz) * s);
         // How much of the skin the line goes through: most where it runs along it.
         const along = b < out ? l.thick / Math.sqrt(1 - (b / out) ** 2 + l.thick * 0.9) : (l.thick * 1.05 * (1 - (b - out) / l.thick)) / Math.sqrt(l.thick * 0.9);
-        sum += gas * along * (ring ? Math.min(4.6, 1.2 + 4.2 * along) : 3.1);
+        // (An outburst's lobes are thick with dust: lit all over, not only along their rims.)
+        // (And the nearer lobe hides the farther one behind it.)
+        const behind = lobes && k < 2 && way1 > 0 && sum > 0.02 ? 0.12 : 1;
+        sum += lobes && k < 2 ? behind * gas * (0.5 + 1.5 * along) : gas * along * (ring ? Math.min(4.6, 1.2 + 4.2 * along) : 3.1);
       }
       into[(row * side + i) * n + k] = sum;
     }
@@ -173,7 +176,7 @@ function plateOf(which: number, form: ShellForm, ways: Ways): { shell: Shell; pl
   if (kept === undefined || kept.shell !== shell) {
     const size = side * side * shell.leaves.length;
     const plate: Plate = { is: new Float32Array(size), next: new Float32Array(size), of: held(ways), to: held(ways), row: -1 };
-    for (let row = 0; row < side; row += 1) rowOf(shell, ring, plate.of, row, plate.is);
+    for (let row = 0; row < side; row += 1) rowOf(shell, ring, form.kind === 'lobes', plate.of, row, plate.is);
     if (PLATES.size > 5) PLATES.clear();
     PLATES.set(which, (kept = { shell, plate }));
     return kept;
@@ -183,7 +186,7 @@ function plateOf(which: number, form: ShellForm, ways: Ways): { shell: Shell; pl
   if (plate.row >= 0) {
     // (The faster you go round it, the more of it a picture.)
     const most = Math.min(side, Math.round(PLATE.rows * (1 + 40 * apart(plate.of, ways))));
-    for (let k = 0; k < most && plate.row < side; k += 1, plate.row += 1) rowOf(shell, ring, plate.to, plate.row, plate.next);
+    for (let k = 0; k < most && plate.row < side; k += 1, plate.row += 1) rowOf(shell, ring, form.kind === 'lobes', plate.to, plate.row, plate.next);
     if (plate.row >= side) Object.assign(plate, { is: plate.next, next: plate.is, of: plate.to, row: -1 });
   }
   return kept;

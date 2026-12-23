@@ -5,12 +5,15 @@
  *   2. it reads the book and nothing else: born later in the book, its place is dark till then; its death taken out, its ember and shell are gone;
  *   3. the same for everyone: in any order, backwards, and with one object used again and again;
  *   4. each lives its states in their order, at the book's own moments, and grows only older;
- *   5. what it was born with says how it ends: the small ones never change, the middling leave a dim ember that is never blank, the great ones flash and
- *      are gone, and so does an ember its partner fed; a sun like ours swells to where Earth goes round;
+ *   5. each end is its own story, and the book's (`sun-fate.ts` END): the small ones never change; one like ours swells, draws back, swells again, pulses, lets a puff go at each
+ *      pulse, and its bare heart lights what it let go of from the inside; one that fades has hardly a shell; one stripped never swells far; a great one swells past where Mars goes
+ *      round and flashes; one of the greatest is laid bare, blue-hot, first; one that falls in goes with no flash; and an ember its partner fed flashes long after;
  *   6. nothing is done at a stroke but the flash;
  *   7. one book for both: the sparkle and the suns are handed the very same one, written once however they take turns;
  *   8. joined to a sky: a sun the book has put out is marked as the galaxy's age marks one, and given back as time goes back; what a hand did is let be;
  *      another cycle's book, or none, and the last one's dead are forgotten.
+ *   9. what is round it answers: a blast lights the worlds of the suns near it, the nearer the more, and it passes; a world is scorched as the skin comes nearer; what the skin has
+ *      reached is swallowed for good; a sun that ended by itself is nobody's push (SECOND SUNS), and a scene kept is kept without it.
  * Plants (SUNS_PLANT=name, or --plants): each must fail at the claim named.
  * Run: node Temp/check-omega-suns-live.cjs [--plants]
  */
@@ -20,24 +23,34 @@ const os = require('node:os');
 const { load } = require('./SPARKLE/kit.cjs');
 const NOW = 'starfieldplus/sun-now.ts';
 const BOOK = 'cyclical/book.ts';
+const ENDS = 'starfieldplus/draw-ends.ts';
 const PLANTS = {
-  'every-sun-a-little-different': ['1', NOW, "if (left >= swells) return set(out, 'shining', age, 1, 0,", "if (left >= swells) return set(out, 'shining', age, 1 + 0.01 * age, 0,"],
+  'every-sun-a-little-different': ['1', NOW, 'if (left >= swells) return out;', 'if (left >= swells) return Object.assign(out, { size: 1 + 0.01 * out.age });'],
   'heat-moves-a-birth': ['1', BOOK, 'ready[k] = whole((gas[k] + 80)', 'ready[k] = whole((gas[k] + 80) * (0.5 + s.heat)'],
-  'reddens-with-its-galaxy': ['1', NOW, 'smooth((f - book.born[k] / STEPS) / SUN_NOW.ages)', 'smooth((f - book.from / STEPS) / SUN_NOW.ages)'],
-  'dies-by-the-old-draw': ['2', NOW, "  const life = book.dies[k] - born;\n  const left = book.dies[k] - at;", "  const life = 40 + ((k * 7919) % 400);\n  const left = born + life - at;"],
-  'there-from-the-start': ['2', NOW, "if (born < 0 || !(at >= born)) return", "if (born < 0) return"],
-  'its-own-memory': ['3', NOW, "    const age = (at - born) / life;\n", "    const age = Math.max(out.age, (at - born) / life);\n"],
-  'swells-after-its-end': ['4', NOW, 'const left = book.dies[k] - at;', 'const left = book.dies[k] + 9 - at;'],
-  'small-ones-die-too': ['5', NOW, 'if (book.mass[k] < LATE.least * 1000)', 'if (book.mass[k] < 0)'],
+  'reddens-with-its-galaxy': ['1', NOW, 'smooth((f - born / STEPS) / SUN_NOW.ages)', 'smooth((f - book.from / STEPS) / SUN_NOW.ages)'],
+  'dies-by-the-old-draw': ['2', NOW, 'const dies = book.dies[k];', 'const dies = born + 40 + ((k * 7919) % 400);'],
+  'there-from-the-start': ['2', NOW, 'if (born < 0 || !(at >= born)) return', 'if (born < 0) return'],
+  'its-own-memory': ['3', NOW, "Object.assign(out, { state: 'unborn', end, age: 0, last: 0, size: 1, reached: 1, red: 0, bare: 0,", "Object.assign(out, { state: 'unborn', end, age: 0, last: 0, size: 1, reached: 1, red: 0,"],
+  'swells-after-its-end': ['4', NOW, 'const left = dies - at;', 'const left = dies + 9 - at;'],
+  'small-ones-die-too': ['4', NOW, 'if (end === END.outlives) return out;', ''],
   'a-blank-ember': ['5', NOW, 'cold: 0.4,', 'cold: 0,'],
   'no-late-end': ['5', NOW, 'late < NEVER && at >= late ? late : -1', '-1'],
-  'gone-at-a-stroke': ['6', NOW, 'sheds: 4,', 'sheds: 0.001,'],
+  'one-story-for-all': ['5', NOW, 'const end = (book.end[k] ?? END.outlives) as End;', 'const end = (book.end[k] === END.outlives ? END.outlives : book.mass[k] >= 8000 ? END.blast : END.fades) as End;'],
+  'never-draws-back': ['5', NOW, '[0.35, 0.5], [0.5, 0.52], [0.72, 0.93]', '[0.35, 0.78], [0.5, 0.82], [0.72, 0.93]'],
+  'lit-from-outside': ['5', NOW, 'since, stands, end === END.fades ? 0.4 : 1, lit);', 'since, stands, end === END.fades ? 0.4 : 1, 1 - lit);'],
+  'dark-ones-flash': ['5', NOW, 'end === END.blast || end === END.bare ? dies', 'great ? dies'],
+  'gone-at-a-stroke': ['6', NOW, 'sheds: 5,', 'sheds: 0.001,'],
   'lit-at-a-stroke': ['6', NOW, 'rises: 2,', 'rises: 0.001,'],
   'marks-nobody-as-aged': ['8', 'cyclical/suns-hookup.ts', 'sky.agedDwarf[k] = now === WHOLE ? 0 : 1;', ''],
   'undoes-a-hand': ['8', 'cyclical/suns-hookup.ts', 'if (how[k] !== WHOLE && sky.agedDwarf[k] !== 1) continue;', ''],
   'keeps-the-last-cycle': ['8', 'cyclical/suns-hookup.ts', '    livesNoMore(sky);\n    mine =', '    mine ='],
-  'sparkle-writes-its-own': ['7', 'cyclical/sparkle-hookup.ts', 'yield* readingBook(sky, seed, fate)', "yield* writing(bookInput(sky.systems, field, seed, fate))", "import { readingBook } from './book-held';", "import { bookInput } from './book-held';\nimport { writing } from './book';"],
+  'sparkle-writes-its-own': ['7', 'cyclical/sparkle-hookup.ts', 'yield* readingBook(sky, seed, fate)', 'yield* writing(bookInput(sky.systems, sky.portrait!.field as never, seed, fate))', "import { readingBook } from './book-held';", "import { bookInput } from './book-held';\nimport { writing } from './book';"],
   'two-books': ['7', 'cyclical/book-held.ts', '    HELD.set(sky.systems, held);\n', ''],
+  'a-blast-seen-everywhere': ['9', ENDS, 'Math.min(1, near ** 2) *', '1 *'],
+  'a-blast-for-ever': ['9', ENDS, 'Math.exp(-since / 9)', '1'],
+  'a-cool-skin': ['9', ENDS, 'smooth(0.28, 0.95, reach / Math.max(1e-6, away))', '0'],
+  'gives-back-what-it-swallowed': ['9', NOW, 'out.reached = giant ** most;', 'out.reached = giant ** g;'],
+  'an-end-is-a-push': ['9', 'cyclical/fated-live.ts', 'sky.sb.how[k] === WHOLE || sky.aged?.(k) === true', 'sky.sb.how[k] === WHOLE || (sky.sb.how[k] === DWARF && sky.aged?.(k) === true)'],
 };
 if (process.argv.includes('--plants')) {
   const left = Object.keys(PLANTS);
@@ -63,12 +76,16 @@ const K = load(undefined, 'now', plant ? PLANTS[plant].slice(1) : null);
 const B = K.at('cyclical/book');
 const N = K.at('starfieldplus/sun-now');
 const H = K.at('cyclical/book-held');
+N.SUNS_LIVE.on = false; // (each part turns it on for itself)
+const { END, yearsOf } = K.at('cyclical/sun-fate');
 const { galaxiesOf } = require('./SUNS/galaxies.cjs');
 let claims = 0;
 const ok = (cond, what) => { assert.ok(cond, what); claims += 1; };
 const on = (part) => !plant || PLANTS[plant][0] === part;
 const all = galaxiesOf(K, [648, 37, 1259, 3703, 5536, 4314, 6147, 11677, 1783]);
-const told = (book) => JSON.stringify([book.lines, ...[book.born, book.dies, book.mass, book.gas, book.late].map((a) => Array.from(a))]);
+const told = (book) => JSON.stringify([book.lines, ...[book.born, book.dies, book.mass, book.gas, book.late, book.end, book.metal, book.years, book.marks].map((a) => Array.from(a))]);
+/** All there is to say of a sun (what lies in its list past the shells it has is an older answer's, and nobody reads it). */
+const said = (s) => JSON.stringify({ ...s, puff: s.puff.slice(0, s.puffs) });
 const at = (book, k, step) => ({ ...N.sunNow(book, k, step / B.STEPS) });
 
 if (on('1')) {
@@ -78,13 +95,13 @@ if (on('1')) {
     input.suns.forEach((_, k) => {
       const [born, dies] = [book.born[k], book.dies[k]];
       if (born < 0) return;
-      const swells = N.swellsFor(dies - born);
+      const swells = N.swellsFor(dies - born, book.mass[k] >= 8000);
       if (dies - swells - born < 3) return;
       for (const u of [0, 0.3, 0.7, 0.999]) {
         const step = born + 2 + u * (dies - swells - born - 2);
         if (step < born + 2 || step > 1200) continue;
         const s = at(book, k, step);
-        ok(s.state === 'shining' && s.size === 1 && s.red === 0 && s.light === 1 && s.reached === 1 && s.shell === -1 && s.flash === 0, `1: ${patch}: sun ${k} in its long middle is as it was dealt (${JSON.stringify(s)})`);
+        ok(s.state === 'shining' && s.size === 1 && s.red === 0 && s.light === 1 && s.reached === 1 && s.shell === -1 && s.flash === 0 && s.puffs === 0 && s.bare === 0 && s.beat === 1 && s.dust === 0, `1: ${patch}: sun ${k} in its long middle is as it was dealt (${JSON.stringify(s)})`);
         middles += 1;
       }
     });
@@ -102,7 +119,7 @@ if (on('1')) {
 }
 if (on('2')) {
   const { input, book } = all[0];
-  const k = input.suns.findIndex((_, i) => book.born[i] > 0 && book.dies[i] < book.until - 60 && book.mass[i] < 8000);
+  const k = input.suns.findIndex((_, i) => book.born[i] > 0 && book.dies[i] < book.until - 60 && book.end[i] === END.ring);
   const [born, dies] = [book.born[k], book.dies[k]];
   ok(at(book, k, born - 1).state === 'unborn' && at(book, k, born + 1).light > 0 && at(book, k, dies + 1).state === 'ember' && at(book, k, dies + 1).shell >= 0, `2: sun ${k} is born, dies, and leaves an ember and a shell when the book says`);
   const later = { ...book, born: Int32Array.from(book.born), dies: Int32Array.from(book.dies) };
@@ -119,8 +136,8 @@ if (on('3')) {
   for (const { patch, input, book } of all.slice(0, 3)) {
     const one = N.newSunNow();
     const steps = Array.from({ length: 90 }, (_, i) => book.from - 10 + i * 11.7);
-    const forth = steps.map((step) => input.suns.map((_, k) => JSON.stringify(N.sunNow(book, k, step / B.STEPS, one))).join());
-    for (let i = steps.length - 1; i >= 0; i -= 1) ok(input.suns.map((_, k) => input.suns.length - 1 - k).map((k) => JSON.stringify(N.sunNow(book, k, steps[i] / B.STEPS, one))).reverse().join() === forth[i], `3: ${patch}: the same backwards and in any order at step ${steps[i].toFixed(1)}`);
+    const forth = steps.map((step) => input.suns.map((_, k) => said(N.sunNow(book, k, step / B.STEPS, one))).join());
+    for (let i = steps.length - 1; i >= 0; i -= 1) ok(input.suns.map((_, k) => input.suns.length - 1 - k).map((k) => said(N.sunNow(book, k, steps[i] / B.STEPS, one))).reverse().join() === forth[i], `3: ${patch}: the same backwards and in any order at step ${steps[i].toFixed(1)}`);
   }
 }
 const ORDER = ['unborn', 'shining', 'swelling', 'ember', 'gone'];
@@ -137,7 +154,7 @@ if (on('4')) {
       old = s.old;
       ok(o >= last && s.age >= age - 1e-12 && s.age <= 1 && s.reached >= reached - 1e-9, `4: ${patch}: sun ${k} only goes on in its life (${ORDER[last]} to ${s.state} at step ${step.toFixed(1)})`);
       [last, age, reached] = [o, s.age, s.reached];
-      ok((s.state === 'unborn') === (step < book.born[k]) && (s.state === 'ember' || s.state === 'gone') === (book.mass[k] >= 500 && step >= book.dies[k]), `4: ${patch}: sun ${k} (${book.mass[k] / 1000}) is ${s.state} at step ${step.toFixed(1)}: born ${book.born[k]}, dies ${book.dies[k]}`);
+      ok((s.state === 'unborn') === (step < book.born[k]) && (book.end[k] === END.dark && step >= book.dies[k] && step < book.dies[k] + N.SUN_NOW.sheds) || (s.state === 'ember' || s.state === 'gone') === (book.end[k] !== END.outlives && step >= book.dies[k]), `4: ${patch}: sun ${k} (${book.mass[k] / 1000}) is ${s.state} at step ${step.toFixed(1)}: born ${book.born[k]}, dies ${book.dies[k]}`);
       seen.add(s.state);
     }
     lived.add([...seen].join(' '));
@@ -145,33 +162,62 @@ if (on('4')) {
   ok(lived.has('unborn shining swelling ember') && lived.has('unborn shining swelling gone') && lived.has('unborn shining'), `4: the lives there are: ${[...lived].join(' | ')}`);
 }
 if (on('5')) {
-  let [small, middling, great, fed] = [0, 0, 0, 0];
+  const seen = Object.fromEntries(Object.keys(END).map((e) => [e, 0]));
+  let fed = 0;
   for (const { patch, input, book } of all) input.suns.forEach((_, k) => {
     if (book.born[k] < 0) return;
-    const end = at(book, k, 1200);
-    if (book.mass[k] < 500) { ok(end.state === 'shining' && end.size === 1 && end.red === 0, `5: ${patch}: small sun ${k} (${book.mass[k] / 1000}) is still alight when the cycle ends`); small += 1; return; }
-    if (book.dies[k] >= 1190) return;
-    const [d, l] = [book.dies[k], book.late[k]];
-    if (book.mass[k] >= 8000) { great += 1; ok(at(book, k, d - 0.01).size > 100 && at(book, k, d - 0.01).red === 1 && at(book, k, d + 0.001).flash > 0.99 && at(book, k, d + 2).flash === 0 && end.state === 'gone', `5: ${patch}: great sun ${k} swells, flashes and is gone`); return; }
-    if (l < 1190) { fed += 1; ok(at(book, k, l - 0.01).state === 'ember' && at(book, k, l + 0.001).state === 'gone' && at(book, k, l + 0.001).flash > 0.99, `5: ${patch}: the ember of ${k}, fed by its partner, blows up at last`); return; }
-    middling += 1;
-    ok(end.state === 'ember' && end.light >= 0.35 && end.light <= 1 && end.size > 0.2 && end.size < 0.5, `5: ${patch}: middling sun ${k} ends as a small dim ember (${end.light.toFixed(2)})`);
-    ok(at(book, k, d + 1).shell >= 0 && at(book, k, d + 61).shell === -1, `5: ${patch}: its shell stands three minutes`);
+    const [e, d, l, b] = [book.end[k], book.dies[k], book.late[k], book.born[k]];
+    const last = at(book, k, 1200);
+    const say = `5: ${patch}: sun ${k} (${(book.mass[k] / 1000).toFixed(2)})`;
+    if (e === END.outlives) { ok(last.state === 'shining' && last.size === 1 && last.red === 0, `${say} is still alight when the cycle ends`); seen.outlives += 1; return; }
+    if (d >= 1190 - 60) return;
+    const great = book.mass[k] >= 8000, swells = N.swellsFor(d - b, great), full = N.giantOf(d - b, great), when = (u) => at(book, k, d - swells * (1 - u));
+    if (e === END.blast || e === END.bare || e === END.dark) {
+      ok(full > 300 && when(0.8).great, `${say} swells past where Mars goes round (${full.toFixed(0)} times)`);
+      if (e === END.dark) ok(at(book, k, d + 1).flash === 0 && at(book, k, d + 1).size < when(0.95).size && at(book, k, d + 6).state === 'gone' && at(book, k, d + 2).light < 0.7, `${say} falls in, with no flash`);
+      else ok(at(book, k, d + 0.001).flash > 0.99 && at(book, k, d + 3).flash === 0 && last.state === 'gone' && at(book, k, d + 1).fresh > 0.9 && at(book, k, d + 12).fresh === 0, `${say} flashes and is gone`);
+      if (e === END.bare) ok(when(0.35).red > 0.9 && when(0.35).bare === 0 && when(0.7).bare === 1 && when(0.7).size < 0.05 * when(0.4).size && when(0.7).puffs === 1 && N.heatNow(when(0.7), 0.3, 0.75) > 0.95, `${say} throws its skin off first, and its heart is blue-hot`);
+      if (e === END.blast) ok(when(0.9).size > 0.5 * full && when(0.9).red === 1 && when(0.9).bare === 0, `${say} is swollen and red till it goes`);
+      seen[Object.keys(END).find((n) => END[n] === e)] += 1;
+      return;
+    }
+    if (l < d + 2) return; // (Fed so soon that nothing else is seen of its end.)
+    if (l < 1190) { fed += 1; ok(at(book, k, l - 0.01).state === 'ember' && at(book, k, l + 0.001).state === 'gone' && at(book, k, l + 0.001).flash > 0.99, `${say}: its ember, fed by its partner, blows up at last`); return; }
+    ok(last.state === 'ember' && last.light >= 0.35 && last.light <= 1 && last.size > 0.2 && last.size < 0.5, `${say} ends as a small dim ember (${last.light.toFixed(2)})`);
+    ok(at(book, k, d + 1).shell >= 0 && at(book, k, d + 61).shell === -1, `${say}: its shell stands three minutes`);
+    const main = (s) => s.puff[s.puffs - 1];
+    ok(main(at(book, k, d + 4)).lit < main(at(book, k, d + 14)).lit && main(at(book, k, d + 14)).lit < main(at(book, k, d + 30)).lit, `${say}: its heart's light goes out through it, from the inside`);
+    ok(at(book, k, d + 12).bare === 1 && N.heatNow(at(book, k, d + 12), 0.3, 0.75) > 0.9, `${say}: its bare heart is the hottest thing there is`);
+    if (e === END.fades) ok(main(at(book, k, d + 30)).much < 0.5 && main(at(book, k, d + 30)).lit < 0.3, `${say} has hardly a shell, hardly lit`);
+    if (e === END.bared && full > 100) ok(when(0.65).reached <= full ** 0.57 && when(0.65).size > 1.5 * 1, `${say}, stripped, never swells far`);
+    // (One that lives a minute has no time to grow so far.)
+    if (e === END.ring && full > 100) {
+      ok(when(0.27).size > 3 * when(0.4).size && when(0.72).size > 3 * when(0.4).size, `${say} swells, draws back, and swells again`);
+      ok(when(0.768).size < when(0.725).size && when(0.768).beat > 1.1 && when(0.725).beat < 1.02, `${say} pulses: drawn together it is brighter`);
+      ok(when(0.8).puffs === 0 && when(0.9).puffs === 1 && when(0.98).puffs === 2 && at(book, k, d + 2).puffs === 3 && at(book, k, d + 2).puff[0].run > at(book, k, d + 2).puff[2].run, `${say} lets a puff go at each pulse, the first the farthest out`);
+    }
+    seen[Object.keys(END).find((n) => END[n] === e)] += 1;
   });
-  ok(small > 1500 && middling > 150 && great > 10 && fed >= 3, `5: enough of each: ${small} small, ${middling} middling, ${great} great, ${fed} fed`);
-  ok(N.giantOf(B.lifeOf(1, 'true')) === 200, '5: a sun like ours swells to about where Earth goes round, 200 times its size');
+  ok(seen.outlives > 1500 && seen.ring > 100 && seen.fades > 20 && seen.bared > 5 && seen.blast > 5 && fed >= 1, `5: enough of each: ${JSON.stringify(seen)}, ${fed} fed`);
+  // The rare ones, by hand: one sun of a real galaxy given their weight.
+  const { input } = all[0];
+  const of = (mass, end, metal) => { const book = B.bookOf(input), k = book.born.findIndex((b) => b === book.from); Object.assign(book, { end: Uint8Array.from(book.end), mass: Int32Array.from(book.mass), dies: Int32Array.from(book.dies), late: new Int32Array(book.late.length).fill(B.NEVER) }); [book.end[k], book.mass[k], book.dies[k]] = [end, mass * 1000, book.born[k] + B.shownOf(yearsOf(mass, metal), true, 'true')]; return (step) => at(book, k, book.dies[k] + step); };
+  const dark = of(50, END.dark, 0.0001), bare = of(60, END.bare, 0.02);
+  ok([0, 0.5, 1, 2, 4, 8].every((s) => dark(s).flash === 0) && dark(-1).size > 100 && dark(1).size < dark(-1).size && dark(6).state === 'gone' && dark(6).puffs >= 1, '5: 50 Suns of clean gas fall in, with a faint red breath and no flash');
+  ok(bare(-2).bare === 1 && bare(-2).size < 10 && bare(-13).red > 0.5 && bare(0.01).flash > 0.9, '5: 60 Suns of dusty gas are laid bare, then blow up');
+  ok(N.giantOf(B.shownOf(yearsOf(1, 0.015), false, 'true')) === 200, '5: a sun like ours swells to about where Earth goes round, 200 times its size');
 }
 if (on('6')) {
   let [grow, light, red] = [0, 0, 0];
   for (const { input, book } of all) input.suns.forEach((_, k) => {
     if (book.born[k] < 0) return;
     // Every 60th of a second at CYCLE 10, round its birth and its end: a step is half a second there.
-    for (const round of [book.born[k], book.dies[k]]) {
+    for (const round of [book.born[k], book.dies[k], book.dies[k] - 20]) {
       let was = null;
       for (let step = round - 24; step < Math.min(1200, round + 8); step += 1 / 30) {
         const s = at(book, k, step);
         if (was !== null && was.state !== 'gone' && s.state !== 'gone') {
-          if (was.state !== 'unborn') grow = Math.max(grow, Math.abs(Math.log(s.size / was.size)));
+          if (was.state !== 'unborn') grow = Math.max(grow, Math.abs(Math.log((s.size + 1) / (was.size + 1))));
           light = Math.max(light, Math.abs(s.light - was.light));
           red = Math.max(red, Math.abs(s.red - was.red));
         }
@@ -213,7 +259,7 @@ if (on('8')) {
   ok(N.sunHere(sky, 0) === null && sky.agedDwarf.every((v) => v === 0), '8: switched off, no sun is touched');
   N.SUNS_LIVE.on = true;
   // One destroyed and one put out by a hand, before and after the book would have.
-  const dead = [...book.dies.keys()].filter((k) => book.born[k] >= 0 && book.mass[k] >= 500 && book.dies[k] < 690);
+  const dead = [...book.dies.keys()].filter((k) => book.born[k] >= 0 && book.end[k] !== END.outlives && book.dies[k] < 690);
   const [byHand, other] = [dead[0], [...book.dies.keys()].find((k) => book.mass[k] < 500 && book.born[k] >= 0 && book.born[k] < 600)];
   sky.sb.how[byHand] = GONE;
   sky.sb.how[other] = DWARF;
@@ -236,6 +282,31 @@ if (on('8')) {
   joined(700);
   joined(700, { ...fate, ignite: Infinity });
   ok(N.sunHere(sky, dead[1]) === null, '8: a galaxy that never lights has no book');
+  N.SUNS_LIVE.on = false;
+}
+if (on('9')) {
+  const { sky: was, book } = all[0];
+  const D = K.at('starfieldplus/draw-ends'), { livesIn } = N;
+  N.SUNS_LIVE.on = true;
+  const j = was.systems.findIndex((_, k) => (book.end[k] === END.blast || book.end[k] === END.bare) && book.dies[k] < 1100);
+  ok(j >= 0, '9: there is a blast in it');
+  // Four empty places near it and far, in a sky with nothing else that ends.
+  const only = { ...book, dies: Int32Array.from(book.dies, (d, k) => (k === j ? d : B.NEVER)), late: new Int32Array(book.late.length).fill(B.NEVER) };
+  const s = was.systems[j], others = was.systems.map((_, k) => k).filter((k) => k !== j).slice(0, 4), far = [150, 300, 600, 2000];
+  const systems = was.systems.map((q, k) => (others.includes(k) ? { ...q, x: s.x + far[others.indexOf(k)], y: s.y, z: s.z } : q));
+  const sky = { systems, sb: { how: new Uint8Array(400) }, agedDwarf: new Uint8Array(400) };
+  const lit = (k, step) => { livesIn(sky, only, (book.dies[j] + step) / B.STEPS); return D.blastOn(sky, k); };
+  const on1 = others.map((k) => lit(k, 0.5));
+  ok(on1[0] > 0.8 && on1[1] < 0.6 * on1[0] && on1[2] < 0.3 * on1[0] && on1[3] === 0, `9: a blast lights the worlds of the suns round it, the nearer the more (${on1.map((v) => v.toFixed(2))})`);
+  ok(lit(others[0], -1) === 0 && lit(others[0], 9) < 0.5 && lit(others[0], 30) === 0 && lit(others[0], 9) > 0, '9: none before it, and it passes');
+  ok(D.scorched(1, 5) === 0 && D.scorched(3, 5) > 0.2 && D.scorched(4.9, 5) > 0.95, '9: a world is scorched as the skin comes near');
+  // (What a ring's first swelling reached stays swallowed while it draws back.)
+  const k = book.end.findIndex((e, i) => e === END.ring && book.dies[i] < 1100 && book.dies[i] - book.born[i] > 60), swells = N.swellsFor(book.dies[k] - book.born[k]);
+  const [out, back] = [0.27, 0.45].map((u) => at(book, k, book.dies[k] - swells * (1 - u)));
+  ok(back.size < 0.4 * out.size && back.reached >= out.reached * 0.999, '9: what its skin has reached is swallowed for good');
+  // SECOND SUNS: one that ended by itself, burnt out or blown up, is nobody's push.
+  const F = K.at('cyclical/fated-live'), { DWARF, GONE } = K.at('starfieldplus/powers');
+  ok(F.untouched !== undefined && [[0, false, true], [DWARF, true, true], [GONE, true, true], [DWARF, false, false], [GONE, false, false]].every(([how, aged, want]) => F.untouched({ systems, sb: { how: Uint8Array.of(how) }, time: () => 0, aged: () => aged }, 0) === want), '9: a sun that ended by itself is nobody\'s push; one a hand put out or blew up is');
   N.SUNS_LIVE.on = false;
 }
 console.log(`SUNS LIVE AND DIE: ${claims} claims held`);
