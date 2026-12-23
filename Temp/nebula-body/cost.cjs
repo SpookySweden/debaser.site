@@ -14,7 +14,7 @@ for (const [w, h] of [[480, 270], [600, 322]]) {
   const focal = Math.max(w, h) * 0.8, cam = (x, y, z) => ({ x, y, z, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal });
   const views = { inside: [K.within(() => 90), 0.1, 0.05, -0.3], outside: [[K.outside(0, 0, -1.4, 320)], 0, 0, -1.4] };
   for (const [name, [frames, x, y, z]] of Object.entries(views)) {
-    const tiles = frames.map((f) => V.finish(K.paint([{ v, on, x, y, z }], f, inks, 2)));
+    const tiles = K.joined(frames.map((f) => V.finish(K.paint([{ v, on, x, y, z }], f, inks, 2))));
     const sheet = new Int32Array(w * h), how = { light: 1, hides: 1, ground: inks.ground, big: 0 }, at = { lay: [], layDeep: [] }, half = { lay: [], layDeep: [] };
     for (let k = 0; k < 160; k += 1) for (const f of ['lay', 'layDeep']) { sheet.fill(0); const c = cam(x + 0.03 * Math.sin(k / 9), y, z + 0.04 * Math.cos(k / 11)), t = now(); K[f](sheet, w, h, c, tiles, x, y, z, 0, 256, 0, 1, how); if (k > 40) at[f].push(now() - t); const t2 = now(); K[f](sheet, w, h, c, tiles, x, y, z, 0, 256, 0, 2, { ...how, big: 1 }); if (k > 40) half[f].push(now() - t2); }
     let lit = 0; for (const s of sheet) lit += Number(s !== 0);
