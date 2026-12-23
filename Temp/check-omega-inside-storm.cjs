@@ -86,7 +86,7 @@ let passed = 0;
 const faults = [];
 const said = [];
 const ok = (condition, message) => { said.push(`${condition ? 'ok ' : 'BAD'} ${message}`); if (condition) passed += 1; else faults.push(message); };
-ok(INSIDE.on === false, 'it ships switched off');
+ok(INSIDE.on === true, 'it ships switched on (Luke, 2026-12-23)');
 
 /** Every look through a storm, as `draw-bodies.ts` asks for it. */
 let last = null;
