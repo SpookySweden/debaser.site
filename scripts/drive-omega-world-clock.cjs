@@ -187,9 +187,9 @@ async function differ(a, b) {
       await one.key('backwards');
       await sleep(4000);
       const corner = await one.page.evaluate(() => [...document.querySelectorAll('[data-time-scale], [data-cyclical-clock]')].map((el) => el.textContent).join(' | '));
-      // (The two words are Luke's to choose, `readout.ts` BACK_WORDS: without them BACKWARDS, and F in an element of its own, grey.)
+      // (Luke, 2026-12-23: REPLAY; and F in an element of its own, grey: `readout.ts` BACK_WORDS.)
       const grey = await one.page.evaluate(() => /^F /.test(document.querySelector('[data-cyclical-then]')?.textContent ?? ''));
-      say((/BACKWARDS/.test(corner) && grey) || (/REPLAY/.test(corner) && / THEN( |$)/.test(corner)), `the corner running back: ${corner}${grey ? ' (F is grey)' : ''}`);
+      say(/REPLAY/.test(corner) && grey && !/ THEN( |$)/.test(corner), `the corner running back: ${corner}${grey ? ' (F is grey)' : ''}`);
       fs.writeFileSync(path.join(SHOTS, 'corner-page.png'), await one.page.screenshot());
       await one.page.locator('.cyclical-readout-label').screenshot({ path: path.join(SHOTS, 'corner.png') });
       return;

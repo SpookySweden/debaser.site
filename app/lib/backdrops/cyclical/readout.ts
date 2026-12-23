@@ -97,8 +97,8 @@ export function readoutAt(
     clock,
     age,
     strips,
-    status: `${clock} · ${age} · ${noScale ? `${NO_SCALE} · ` : ''}${bars.join(' ')}${back && BACK_WORDS.on ? ` ${THEN}` : ''}`,
-    then: back && !BACK_WORDS.on ? last : null,
+    status: `${clock} · ${age} · ${noScale ? `${NO_SCALE} · ` : ''}${bars.join(' ')}${back && BACK_WORDS.then ? ` ${THEN}` : ''}`,
+    then: back && !BACK_WORDS.then ? last : null,
     panes:
       panes > 1
         ? Array.from({ length: panes }, (_, i) => {
@@ -152,9 +152,9 @@ export function galaxyLines(meters: readonly { id: string; value: number }[], mo
 
 /**
  * ONE WORLD CLOCK: what the corner says while a galaxy's worlds run back (the settings' switch keeps its name, TIME BACKWARDS), and what F says then: it is
- * that moment's. THE TWO WORDS ARE LUKE'S TO CHOOSE: off until he has, the corner says BACKWARDS as it did, and F is grey while it is of a moment gone by.
+ * that moment's. Luke, 2026-12-23: yes to REPLAY; F is grey while it is of a moment gone by, with no word to it (`then`: THEN beside it instead).
  */
-export const BACK_WORDS = { on: false as boolean };
+export const BACK_WORDS = { replay: true as boolean, then: false as boolean };
 export const REPLAY = 'REPLAY';
 export const THEN = 'THEN';
 
@@ -169,7 +169,7 @@ export function paceLine(f: number, inside: boolean, worlds: number | null, univ
   const said = f >= STILL_FROM ? `${all} · NO YEARS LEFT TO COUNT` : all;
   if (!inside) return said;
   if (worlds === null) return `THE UNIVERSE ${said}`;
-  const own = BACK_WORDS.on ? scaleWords(worlds, REPLAY) : scaleWords(worlds);
+  const own = BACK_WORDS.replay ? scaleWords(worlds, REPLAY) : scaleWords(worlds);
   return own === said ? `ITS WORLDS AND THE UNIVERSE ${own}` : `ITS WORLDS ${own} · THE UNIVERSE ${said}`;
 }
 

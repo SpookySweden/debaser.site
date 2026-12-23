@@ -333,9 +333,9 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     const universe = (27.8e6 * YEAR);
     assert.equal(O.paceLine(0.33, false, null, universe), '1 S = 28 MILLION YEARS', 'on the web the one pace');
     assert.equal(O.paceLine(0.33, true, 86_400, universe), 'ITS WORLDS 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS', 'inside, each with what it is the pace of');
-    // ONE WORLD CLOCK: run back, the corner says BACKWARDS and F is greyed on the page; forwards, and on the web, neither.
+    // ONE WORLD CLOCK: run back, the corner says REPLAY and F is greyed on the page; forwards, and on the web, neither.
     const lineAt = (rate, then) => O.readoutAt(Date.UTC(2026, 11, 22), 60, [{ id: 'friction', value: 60 }, ...(rate === null ? [] : [{ id: 'galaxy-rate', value: rate }])], 1, false, then);
-    assert.equal(O.paceLine(0.33, true, -86_400, universe), 'ITS WORLDS BACKWARDS · 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS', 'run back: BACKWARDS');
+    assert.equal(O.paceLine(0.33, true, -86_400, universe), 'ITS WORLDS REPLAY · 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS', 'run back: REPLAY');
     assert.deepEqual([lineAt(-86_400).then, lineAt(null, true).then, lineAt(86_400).then, lineAt(null).then], ['F ■■■··', 'F ■■■··', null, null], 'F is of a moment gone by while the worlds run back, or the strip is dragged back, and only then');
     assert.ok(lineAt(-86_400).status.endsWith('F ■■■··'), 'and no word is put to it');
     {
@@ -346,13 +346,13 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
       assert.ok(/<div data-cyclical-clock="">[^<]*<span class="time-scale" data-cyclical-then="">F [■·]+<\/span><\/div>/.test(page), 'on the page F alone is grey');
       assert.ok(!shown(NOW).includes('data-cyclical-then'), 'and not when time goes forwards');
     }
-    // With his yes (`BACK_WORDS`): REPLAY, and F says THEN.
-    O.BACK_WORDS.on = true;
-    assert.equal(O.paceLine(0.33, true, -86_400, universe), 'ITS WORLDS REPLAY · 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS', 'run back: REPLAY');
+    // The other way of each (`BACK_WORDS`): BACKWARDS, and F says THEN.
+    Object.assign(O.BACK_WORDS, { replay: false, then: true });
+    assert.equal(O.paceLine(0.33, true, -86_400, universe), 'ITS WORLDS BACKWARDS · 1 S = 1 DAY · THE UNIVERSE 1 S = 28 MILLION YEARS', 'without the word: BACKWARDS');
     const bars = (rate) => O.readoutAt(Date.UTC(2026, 11, 22), 60, [{ id: 'friction', value: 60 }, ...(rate === null ? [] : [{ id: 'galaxy-rate', value: rate }])]).status;
     assert.ok(bars(-86_400).endsWith('F ■■■·· THEN') && bars(86_400).endsWith('F ■■■··') && bars(null).endsWith('F ■■■··'), `F is marked while the worlds run back, and only then: ${bars(-86_400)}`);
     assert.ok(O.readoutAt(Date.UTC(2026, 11, 22), 60, [{ id: 'friction', value: 60 }], 1, false, true).status.endsWith('F ■■■·· THEN'), 'and where the strip is dragged back to a moment gone by');
-    O.BACK_WORDS.on = false;
+    Object.assign(O.BACK_WORDS, { replay: true, then: false });
     assert.equal(O.paceLine(0.33, true, 3_600, 3_600), 'ITS WORLDS AND THE UNIVERSE 1 S = 1 HOUR', 'one pace for both, said once');
     assert.equal(O.paceLine(0.33, true, null, universe * 60), 'THE UNIVERSE 1 S = 1.7 BILLION YEARS', "sped up: the universe's");
     assert.equal(O.paceLine(0.88, true, 86_400, 0), 'ITS WORLDS 1 S = 1 DAY · THE UNIVERSE TIME STOPPED · NO YEARS LEFT TO COUNT', 'through POINT B');
