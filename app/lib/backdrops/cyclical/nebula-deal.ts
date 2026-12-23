@@ -18,7 +18,7 @@
  */
 import { BORN_IN, BRIGHT, EATEN, HOT } from '../starfieldplus/nebula/makers';
 import type { NebulaKind } from '../starfieldplus/nebula/volume';
-import { GREAT_CROWD } from './book';
+import { GREAT_CROWD, STEPS } from './book';
 import { gatherings, shapeAt, uphill, type Gas } from './gas-there';
 import { END } from './sun-fate';
 import type { Lives } from './sun-lives';
@@ -62,6 +62,39 @@ export type Nebula = {
 
 /** How long each kind stands, in shares of the cycle: the stretch of time (above). A star-birth or reflection cloud's is a middling one's. */
 export const STANDS = { eaten: EATEN.lasts, planetary: 0.05, remnant: 0.035 };
+/**
+ * WHEN A DEAD SUN'S CLOUD TAKES OVER from the shell its end drew (`starfieldplus/shellnear.ts`; settled with NEBULA LOOK, 2026-12-23), in steps of the cycle from that end: before the
+ * first it is all the shell, after the second all the cloud, and between them the one goes out as the other comes in. By time, so it is the same for everyone, from anywhere.
+ */
+export const HAND: Readonly<Partial<Record<NebulaKind, readonly [number, number]>>> = { planetary: [30, 42], remnant: [12, 20] };
+/** It is asked for so many steps sooner, so that its pictures are there when it is wanted. */
+export const SOONER = 12;
+/** How much of a cloud is there `since` steps after its beginning, 0 to 1. */
+export function cameIn(kind: NebulaKind, since: number): number {
+  const over = HAND[kind];
+  if (over === undefined) return 1;
+  const t = hold((since - over[0]) / (over[1] - over[0]), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+/** How far out such a cloud is seen, as a share of its `size`, so many steps after its beginning (measured by NEBULA LOOK, 2026-12-23; a waist of 0, of 1, of 9: two lobes). */
+const SEEN_TO: Readonly<Record<'planetary' | 'remnant', readonly (readonly [number, readonly (readonly [number, number])[]])[]>> = {
+  planetary: [[0, [[20, 0.435], [30, 0.54], [36, 0.64], [42, 0.71], [54, 0.81]]], [1, [[20, 0.47], [30, 0.655], [36, 0.735], [42, 0.79], [54, 0.85]]], [9, [[20, 0.8], [30, 0.835], [54, 0.85]]]],
+  remnant: [[0, [[9, 0.89], [12, 0.915], [16, 0.96], [20, 0.985], [42, 1]]]],
+};
+export function seenTo(kind: 'planetary' | 'remnant', waist: number, since: number): number {
+  const at = (list: readonly (readonly [number, number])[]): number => {
+    let n = 1;
+    while (n < list.length - 1 && list[n][0] < since) n += 1;
+    const [[a, va], [b, vb]] = [list[n - 1], list[n]];
+    return va + (vb - va) * hold((since - a) / (b - a), 0, 1);
+  };
+  const rows = SEEN_TO[kind];
+  let n = 1;
+  if (rows.length === 1) return at(rows[0][1]);
+  while (n < rows.length - 1 && rows[n][0] < waist) n += 1;
+  const part = hold((waist - rows[n - 1][0]) / (rows[n][0] - rows[n - 1][0]), 0, 1);
+  return at(rows[n - 1][1]) * (1 - part) + at(rows[n][1]) * part;
+}
 /** The mass from which a sun ends in a blast (this galaxy's suns go from 0.6 to 3.2: its heaviest tenth stand for the real ones over 8). */
 export const HEAVY = 2.75;
 /** The least gas that makes a cloud thick enough to be dark. */
@@ -105,7 +138,7 @@ export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: L
   const own = (a: number, b: number): number => (Math.imul(seed ^ 0x3b9ac9ff, 31) + Math.imul(a + 1, 0x9e3779b1) + Math.imul(b, 0x27d4eb2f)) >>> 0;
   const plain = { waist: 0, axis: [0, 1, 0] as const };
   // (By THE BOOK it is the crowd a sun was born with that lights a cloud, not the one listed sun: so in the order they were born, and one born inside a cloud that stands joins it.)
-  const { crowd, end } = lives;
+  const { crowd, end, late } = lives;
   const order = suns.map((_, k) => k);
   if (crowd !== undefined) order.sort((a, b) => (lives.of(a)[0]?.born ?? 9) - (lives.of(b)[0]?.born ?? 9) || a - b);
   const joins = (s: DealSun, at: number): boolean => made.some((m) => m.kind === 'birth' && m.from <= at && at < m.to && Math.hypot(s.x - m.x, s.y - m.y, s.z - m.z) < (0.95 * m.size) / BIRTH.wide);
@@ -135,6 +168,12 @@ export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: L
       const size = heavy ? hold(56 * (0.3 / (0.04 + thin)) ** 0.25, 48, 100) : 20 + 20 * hold((s.mass - 0.6) / 2.1, 0, 1);
       const lasts = heavy ? STANDS.remnant : STANDS.planetary;
       made.push({ kind: heavy ? 'remnant' : 'planetary', seed: own(k, n + 64), sun: k, x: s.x, y: s.y, z: s.z, size, along: 0, long: 1, thick: thin, ...(heavy ? plain : waistOf(s)), from: life.dies, to: life.dies + lasts, lasts });
+      // (And an ember its partner fed too much, long after.)
+      const again = late?.(k) ?? Infinity;
+      if (!heavy && Number.isFinite(again)) {
+        const thinned = gas.cold(s.x, s.y, s.z, again);
+        made.push({ kind: 'remnant', seed: own(k, n + 128), sun: k, x: s.x, y: s.y, z: s.z, size: hold(56 * (0.3 / (0.04 + thinned)) ** 0.25, 48, 100), along: 0, long: 1, thick: thinned, ...plain, from: again, to: again + STANDS.remnant, lasts: STANDS.remnant });
+      }
     });
   });
   // Where gas has gathered: dark, till a sun in it begins to eat it.

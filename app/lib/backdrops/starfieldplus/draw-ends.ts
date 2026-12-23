@@ -6,7 +6,8 @@
  * Nothing here runs for a sky that has no book (`SUNS_LIVE`).
  */
 import { mix } from '../engine';
-import { waistOf, type DealSun } from '../cyclical/nebula-deal';
+import { HAND, STANDS, cameIn, seenTo, waistOf, type DealSun } from '../cyclical/nebula-deal';
+import { NEBULAE, nebulaUp } from './nebula/live';
 import { STEPS, type Book } from '../cyclical/book';
 import { END, type End } from '../cyclical/sun-fate';
 import { farCells } from './draw-lists';
@@ -24,8 +25,17 @@ import type { StarSystem } from './universe';
 const RUNS: Readonly<Record<End, number>> = { [END.outlives]: 0, [END.fades]: 18, [END.ring]: 30, [END.bared]: 30, [END.blast]: 72, [END.bare]: 78, [END.dark]: 24 };
 /** An outburst's lobes run so far. */
 const LOBES = 26;
-/** NEBULAE's own cloud takes over from here to here (the galaxy's units a shell is wide), once the dead suns' clouds are among those it stands (`nebula-hookup.ts` ON). */
-export const HANDED = { on: false as boolean, from: 8, to: 14 };
+/**
+ * NEBULAE's own cloud takes over from a dead sun's shell (`cyclical/nebula-deal.ts` HAND says when), so long as its clouds are drawn. The one switch for it; off, the shell stays to its end.
+ */
+export const HANDED = { on: true as boolean };
+/** The cloud that follows a shell: its name among NEBULAE's, its kind, the steps it begins and ends at, half its block, and how pressed in at the waist. */
+export type Heir = { readonly name: string; readonly kind: 'planetary' | 'remnant'; readonly from: number; readonly to: number; readonly size: number; readonly waist: number };
+const HEIRS = new WeakMap<StarState, (k: number) => readonly Heir[]>();
+/** Tells a sky which cloud follows which sun's shell (`cyclical/nebula-hookup.ts`). */
+export const giveOver = (sky: StarState, heirs: (k: number) => readonly Heir[]): void => void HEIRS.set(sky, heirs);
+/** How far past the width it is drawn by a shell is seen: so far out the two are one. */
+const SEEN = { planetary: 1.06, remnant: 1.06 } as const;
 
 const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 const smooth = (a: number, b: number, x: number): number => clamp((x - a) / (b - a)) ** 2 * (3 - 2 * clamp((x - a) / (b - a)));
@@ -66,6 +76,13 @@ export const noEnds = (): void => void (seen.length = 0);
 export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: number, cells: number, share: number, near: boolean): void {
   if (sun.puffs > 0 || sun.flash > 0 || sun.gathers > 0) seen.push({ k, depth, x, y, cells, share, flash: sun.flash, near });
 }
+/** How wide a shell is that will be followed by a cloud, `run` of its way out: as the cloud is seen from when that begins to come in, and up to then as shells run. */
+function widthTo(heir: Heir, begins: number, run: number): number {
+  const since = run ** 1.25 * STANDS[heir.kind] * STEPS;
+  const [first] = HAND[heir.kind] as readonly [number, number];
+  const as = (at: number): number => (heir.size * seenTo(heir.kind, heir.waist, at)) / SEEN[heir.kind];
+  return since >= first ? as(since) : begins + Math.max(0, as(first) - begins) * (since / first) ** 0.8;
+}
 const own = newSunNow();
 const outs: Out[] = [];
 /** What sun `k` will let go of next, made ahead while it swells, a little a picture: known minutes before it is seen. */
@@ -99,15 +116,19 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
     const again = sun.state === 'gone' && !sun.great;
     const shell = again ? late : own1;
     const begins = Math.min(9, (system.radius * sun.reached) / 52);
+    // Its heir, if NEBULAE's clouds are on: then it runs as wide as that will be, so the two are one where the one takes over from the other.
+    const step = lived.f * STEPS;
+    const heir = HANDED.on && NEBULAE.on ? HEIRS.get(state)?.(s.k).find((h) => step >= h.from && step < h.to) : undefined;
+    const goes = heir === undefined || !clouded ? 0 : cameIn(heir.kind, step - heir.from) * nebulaUp(state, heir.name);
     const lobes = sun.end === END.bare && sun.state !== 'gone';
     const before = sun.great && (sun.state === 'swelling' || sun.end === END.dark) && !lobes;
     outs.length = 0;
     for (let n = 0; n < sun.puffs; n += 1) {
       const p = sun.puff[n];
-      const wide = begins + ((lobes ? LOBES : again ? RUNS[END.blast] : RUNS[sun.end]) - begins) * p.run;
+      const wide = heir !== undefined && !lobes ? widthTo(heir, begins, p.run) : begins + ((lobes ? LOBES : again ? RUNS[END.blast] : RUNS[sun.end]) - begins) * p.run;
       const cells = wide * s.cells;
       if (cells < 1.5 || cells > 4 * Math.max(w, h)) continue;
-      const mine = clouded && HANDED.on ? 1 - smooth(HANDED.from, HANDED.to, wide) : 1;
+      const mine = 1 - goes;
       // (Once you are deep inside it there is only its far side, faint, all round.)
       const inside = 1 - 0.6 * smooth(1.2, 3.5, cells / Math.max(w, h));
       const much = p.much * mine * inside * s.share;

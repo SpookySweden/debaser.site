@@ -27,6 +27,8 @@ export type Lives = {
   /** From THE BOOK alone (`book.ts` livesOf): how great a crowd sun `k` was born with (0 to 1), and how it ends (`sun-fate.ts` END). */
   readonly crowd?: (k: number) => number;
   readonly end?: (k: number) => number;
+  /** ...and when the ember of one, fed too much, blows up long after (a share of the cycle; Infinity: never). */
+  readonly late?: (k: number) => number;
 };
 
 export type LivedSun = { readonly x: number; readonly y: number; readonly z: number; readonly heat: number };

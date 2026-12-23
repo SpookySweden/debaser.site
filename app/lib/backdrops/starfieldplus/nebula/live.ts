@@ -496,6 +496,14 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   return true;
 }
 
+/** How much of a cloud is up on the screen, 0 to 1 (0: not made yet, too small, or out of sight): what draws in its place meanwhile goes by that. */
+export function nebulaUp(sky: object, name: string): number {
+  const c = held !== null && held.sky === sky ? held.clouds.get(name) : undefined;
+  if (held === null || c === undefined) return 0;
+  const alone = c.view.shown === null ? 0 : c.view.risen;
+  return Math.max(alone, held.round.shown?.a.names.includes(name) === true ? held.round.risen : 0);
+}
+
 /** Sheets to lay a second picture on while one gives way to another. */
 const SPARES: Int32Array[] = [];
 const spare = (n: number, size: number): Int32Array => (SPARES[n]?.length === size ? SPARES[n] : (SPARES[n] = new Int32Array(size)));
