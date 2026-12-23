@@ -24,7 +24,7 @@ const COUNTED = {
 /** The most of each, a picture. Between what it takes and what it took. */
 const LIMITS = {
   'spiral heart': { grains: 12000, 'far stars': 5000, 'faint stars': 6000, 'map reads': 850, 'light paths': 1.1, 'things round the hole': 6700 },
-  'round long': { grains: 12000, 'far stars': 5000, 'faint stars': 5000, 'map reads': 600, 'light paths': 1.1, 'things round the hole': 2800, 'lines of sight': 740 },
+  'round long': { grains: 12000, 'far stars': 5000, 'faint stars': 5000, 'map reads': 600, 'light paths': 1.1, 'things round the hole': 2800, 'lines of sight': 680 },
 };
 /** The short cuts, each taken out. */
 const WHOLE = {

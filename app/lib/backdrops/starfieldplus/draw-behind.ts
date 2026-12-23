@@ -359,8 +359,7 @@ export function drawBehind(f: OpenFrame) {
     if (mainHole !== null) {
       if (mainHole !== grandHole) setGrand(camera, mainHole.x, mainHole.y, mainHole.z, mainSize, w, h);
       grand.on &&= Math.round(num(values, 'holes')) > 0 || (starless && mainHole === grandHole);
-      // (Where the galaxy has clouds of its own they alone may ask for it, and only one behind the hole does: `draw-gas.ts`.)
-      if (grand.on && (portrait?.clouds === undefined || rush) && (galaxy > 0 || (portrait?.clouds !== undefined ? portrait.clouds.length > 0 : num(values, 'nebulae') > 0))) skyFrom(camera, w, h);
+      if (grand.on && (galaxy > 0 || (portrait?.clouds !== undefined ? portrait.clouds.length > 0 : num(values, 'nebulae') > 0))) skyFrom(camera, w, h);
     }
   }
   const from = CARE.now();
