@@ -1,5 +1,5 @@
 /**
- * LAND GROWN BY RAIN, part 1 (docs/lanes/land-by-rain/BRIEF.md): the land by itself, before any picture reads it (terrain/grown/). Nineteen claims, each with a fault
+ * LAND GROWN BY RAIN, part 1 (docs/lanes/land-by-rain/BRIEF.md): the land by itself, before any picture reads it (terrain/grown/). Twenty-one claims, each with a fault
  * planted for it (--plants: every one must be seen red).
  *   SAME      a piece is the same to the bit whichever is asked for first, on one thread or grown by two helpers; its fingerprints, on three worlds, are written down here
  *   BROWSER   ... and in a browser whose powers, sines and arcs differ in their last digit; and no law of the land uses any of them
@@ -15,6 +15,8 @@
  *   GULLIES   (part 2) the small beds are no scratches: hardly a bed one sample wide that runs straight along the grid, no rows of separate dents, and ridges and side valleys on most of the ground between two rivers
  *   RANGE     (part 3) a range stands at the world's own height: its peaks (nine in ten at four fifths of today's height or more, half at all of it; those too narrow for the coarsest net too), its ridge lines where today's land has them; between them valleys are cut; hill country stands at two thirds, and nothing between jumps
  *   VALLEYS   (part 3) from standing height beside a river, in the site's own drawing, a side valley with one side in light and one in shade over a tenth of the picture's height or more, at three places in four; a great river among higher ground has a floor and two sides
+ *   HEIGHTS   (part 3; Luke: "when zooming in a lot of structure changes and pops in") one land at every height: from one level of tiles to the next, which is what takes a second in a fall, nothing wider than six cells is another ground, no more than a fifth of the ground is, and a river once seen is there at the next
+ *   GEOGRAPHY (part 3; Luke: "the geography is not very intelligent yet") a river rises in high or wet land (nine in ten), is joined and never crossed, grows on its way, and ends in water; on ten worlds
  *   KINDS     temperate, ocean and desert worlds are grown; ice, eye, volcanic, metal and airless ones keep today's land
  *   DROP      a piece let go half way leaves nothing, says nothing, and grows the same again afterwards
  *   SHARE     a helper takes the tiles that have come in between two short slices of a piece: never more than a slice's steps in a row
@@ -58,6 +60,8 @@ const PLANTS = [
   { red: 'RANGE', what: 'a range left whole, no valley cut into it', at: [['grown/pieces.ts', 'const bed = smooth(GORGE_FROM, GORGE_FULL, area[c]);', 'const bed = 0;'], ['grown/rain.ts', 'const DEEPER = 3;', 'const DEEPER = -1;']] },
   { red: 'RANGE', what: 'rivers through the narrow peaks, and their valleys as wide as in low hills', at: [['grown/pieces.ts', 'const ROUND_IT = 2;', 'const ROUND_IT = 0;'], ['grown/beds.ts', 'const STEEPER = 3;', 'const STEEPER = 0;'], ['grown/pieces.ts', 'crest[c] += (top - own[c]) / 2;', '']] },
   { red: 'VALLEYS', what: 'the ground between two rivers smooth', at: [['grown/rough.ts', 'const STRONG = 0.32;', 'const STRONG = 0;'], ['grown/rough.ts', 'const STRONG_RANGE = 1.1;', 'const STRONG_RANGE = 0;'], ['grown/rough.ts', 'const RIBS = 0.05;', 'const RIBS = 0;'], ['grown/rough.ts', 'const RIBS_RANGE = 0.15;', 'const RIBS_RANGE = 0;']] },
+  { red: 'HEIGHTS', what: "today's ground and its river net", at: [['tiles.ts', 'const grown = landUnder.read !== null &&', 'const grown = w.seed === -1.5 && landUnder.read !== null &&']] },
+  { red: 'GEOGRAPHY', what: 'a river that crosses another', at: [['grown/pieces.ts', 'p.rec[k] = wayOut(rec[c] - c);', 'p.rec[k] = k % 5 === 0 ? 1 : k % 5 === 1 ? 3 : wayOut(rec[c] - c);']] },
   { red: 'RIVERS', what: "no water let in", at: [['grown/doors.ts', 'inflow[d.at] += water / cell;', '']] },
   { red: 'DOWN', what: 'beds left as the soil left them', at: [['grown/pieces.ts', '  downhill(way, g);\n  yield;\n  const stream', '  yield;\n  const stream']] },
   { red: 'DOORS', what: 'the rim left open beside a door', at: [['grown/doors.ts', 'const SHUT = 11', 'const SHUT = -1'], ['grown/doors.ts', 'const SHUT_SMALL = 1', 'const SHUT_SMALL = -1']] },
@@ -191,6 +195,20 @@ const CLAIMS = {
     say('VALLEYS', `at ${seen} of ${got.length} places beside a river a side valley is seen from the ground, lit on one side and shaded on the other, over a tenth of the picture or more (dots of ${V.H}: ${got.map((g) => g.wide).join(' ')}); at ${sided} the river has a floor and two sides`);
     assert.ok(seen >= got.length * 0.75, `VALLEYS: seen at only ${seen} of ${got.length} places`); assert.ok(sided >= got.length * 0.75, `VALLEYS: a floor and two sides at only ${sided} of ${got.length}`);
   },
+  async HEIGHTS(L, plants) {
+    void L; const FOUR = [['temperate', 3], ['temperate', 11], ['desert', 4], ['ocean', 1]]; const own1 = value('--world'); const got = [];
+    if (own1 === undefined) got.push(...(await worlds('HEIGHTS', 4)).flat());
+    else { const { withLand, readBy, bench } = require('./land-by-rain/view.cjs'); const { places } = require('./land-by-rain/stand.cjs'); const { steps } = require('./land-by-rain/heights.cjs'); const P = withLand({ plants }); P.FIN.READ.on = true; const [kind, nth] = FOUR[+own1]; const { w } = bench.worldOf(P, kind, nth); const land = P.pieces.makeLand(w); land.world = P.pieces.whole(P.pieces.worldSteps(w)); const net = P.R.makeRivers(w); P.R.bakeRiversSome(net, Infinity);
+      for (const p of [...places(P, land, 'valley', 2), ...places(P, land, 'range', 1)]) { for (const m of P.live.wantedAt(p.g, 0.003, 2.2)) P.pieces.whole(P.pieces.pieceSteps(land, m)); readBy(P, land); got.push(...steps(P, w, net, p.g).map((s) => ({ ...s, of: `${kind} ${nth}` }))); } return hand(got); }
+    const wide = got.reduce((a, b) => (a.wide > b.wide ? a : b)), much = got.reduce((a, b) => (a.share > b.share ? a : b)); const had = got.reduce((s, g) => s + g.had, 0), kept = got.reduce((s, g) => s + g.kept, 0);
+    say('HEIGHTS', `${got.length} steps from tiles to tiles twice as fine, 12 places from orbit to the ground: the widest thing that is another ground at once ${wide.wide} cells (${wide.what}, ${wide.of}), the most of the ground that is ${(100 * much.share).toFixed(0)}% (${much.of}); ${kept} of ${had} samples of river are there at the next`);
+    assert.ok(got.length > 60 && had > 5000); assert.ok(much.share <= 0.2, `HEIGHTS: ${(100 * much.share).toFixed(0)}% of the ground is another at once (${much.of}, ${much.what})`); assert.ok(wide.wide <= 6, `HEIGHTS: ${wide.wide} cells of ${wide.what} at once (${wide.of})`); assert.ok(kept > had * 0.97, `HEIGHTS: ${had - kept} of ${had} samples of river gone`);
+  },
+  async GEOGRAPHY(L) {
+    const own1 = value('--world'); if (own1 !== undefined) return hand(require('./land-by-rain/geography.cjs').geography(L, worldLand(L, worldOf(L, ...TEN[+own1])))); const g = (await worlds('GEOGRAPHY', TEN.length)).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
+    say('GEOGRAPHY', `${g.rivers} rivers of ten worlds, ${g.joins} places where two join: ${g.ends} end in the sea, ${g.rivers - g.dry} rise in high or wet land; with ${g.places} places of river seen finely, ${g.crossed} crossings, ${g.shrinks} where one shrinks`);
+    assert.ok(g.rivers > 200 && g.places > 5000); assert.equal(g.crossed, 0, `GEOGRAPHY: ${g.crossed} places where one river crosses another`); assert.equal(g.shrinks, 0, 'GEOGRAPHY: a river shrinks on its way'); assert.equal(g.ends, g.rivers, 'GEOGRAPHY: a river ends in nothing'); assert.ok(g.dry < g.rivers * 0.12, `GEOGRAPHY: ${g.dry} of ${g.rivers} rivers rise in low dry land`);
+  },
   KINDS(L) {
     const is = {}; for (const kind of ['temperate', 'ocean', 'desert', 'ice', 'eye', 'volcanic', 'metal', 'airless']) { let w; try { w = worldOf(L, kind, 0); } catch { w = { ...worldOf(L, 'temperate', 0), kind }; } is[kind] = L.pieces.isGrown(w); }
     assert.deepEqual(is, { temperate: true, ocean: true, desert: true, ice: false, eye: false, volcanic: false, metal: false, airless: false }, 'KINDS'); say('KINDS', 'temperate, ocean and desert are grown; ice, eye, volcanic, metal and airless keep today\'s');
@@ -304,7 +322,7 @@ async function each(list, run) { const left = [...list.entries()]; const out = [
   }
   const only = (value('--only') ?? '').split(',').filter(Boolean);
   if (only.length === 0) {
-    const alone = Object.keys(CLAIMS).filter((n) => n !== 'sweep'); const jobs = [['--only', 'VALLEYS'], ...Array.from({ length: PARTS }, (_, k) => ['--only', SWEPT.join(','), '--part', String(k)]), ['--only', 'SAME'], ['--only', 'BROWSER'], ['--only', 'GULLIES'], ['--only', 'RANGE'], ['--only', alone.filter((n) => !['SAME', 'BROWSER', 'GULLIES', 'VALLEYS', 'RANGE'].includes(n)).join(',')]];
+    const alone = Object.keys(CLAIMS).filter((n) => n !== 'sweep'); const jobs = [['--only', 'VALLEYS'], ...Array.from({ length: PARTS }, (_, k) => ['--only', SWEPT.join(','), '--part', String(k)]), ['--only', 'SAME'], ['--only', 'BROWSER'], ['--only', 'GULLIES'], ['--only', 'RANGE'], ['--only', 'HEIGHTS'], ['--only', 'GEOGRAPHY'], ['--only', alone.filter((n) => !['SAME', 'BROWSER', 'GULLIES', 'VALLEYS', 'RANGE', 'HEIGHTS', 'GEOGRAPHY'].includes(n)).join(',')]];
     const res = await each(jobs, child); const parts = []; let bad = 0; for (const r of res) { if (r.code !== 0) bad += 1; for (const line of r.out.split('\n')) { if (line.startsWith('PART ')) parts.push(JSON.parse(line.slice(5))); else if (line.trim() !== '') console.log(line); } }
     if (parts.length === PARTS) judge(add(parts), SWEPT); assert.equal(bad, 0, `${bad} parts failed`); assert.equal(parts.length, PARTS); console.log(`check-land-by-rain: all passed (${((Date.now() - t0) / 1000).toFixed(0)} s)`); return;
   }
