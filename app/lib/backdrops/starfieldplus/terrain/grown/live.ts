@@ -204,7 +204,8 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       if (!isGrown(w)) return;
       const t = now();
       const k = landFor(w);
-      if (t - k.asked < LOOK_MS) return;
+      // (A clock held or put back, as the checks do, is only a look more.)
+      if (t >= k.asked && t - k.asked < LOOK_MS) return;
       const { was } = k;
       k.asked = t;
       k.was = { ...at, t };
@@ -212,7 +213,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       // Where it will be if it goes on so: the height by the share of it that it lost since the last look, the place by its way over the ground.
       let high = at.high;
       let [x, y, z] = [at.x, at.y, at.z];
-      if (was !== null && t - was.t < 500) {
+      if (was !== null && t > was.t && t - was.t < 500) {
         const steps = (AHEAD * 1000) / (t - was.t);
         const kept = at.high / Math.max(1e-9, was.high);
         if (kept < 1) {

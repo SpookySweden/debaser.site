@@ -49,6 +49,20 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | `cyclical/nebula-hookup.ts`, `nebula-deal.ts` | which clouds stand in a galaxy at this moment of the cycle |
 | `cyclical/gas-there.ts`, `sun-lives.ts` | what they are asked of: how much gas is where, which sun lives when (both stand-ins for now) |
 
+## Land grown by rain (`starfieldplus/terrain/grown/`, 2026-12-23; off: `GROWN.rain` in `switch.ts`)
+
+Hills and valleys made by rain, in pieces, by the two helper threads that bake the tiles. Nothing draws it yet: `ask.ts` says what is at a place. All but
+`switch.ts` is loaded only with the switch on. Its check: `Temp/check-land-by-rain.cjs`; what the next lane must know: `docs/lanes/land-by-rain/REPORT.md`.
+
+| File | What it does |
+|---|---|
+| `switch.ts`, `boot.ts`, `land.worker.ts` | the switch and the one place the globe calls it from; where it is loaded; the helpers' own start |
+| `pieces.ts` | the whole world's coarse land and the pieces REGION, COUNTRY and VALLEY, each in short steps; which worlds have it |
+| `way.ts`, `rain.ts`, `beds.ts`, `doors.ts`, `rough.ts`, `lines.ts` | a law each: where water goes; how it cuts; old rivers keep their beds; how water comes in over a piece's rim; what the finer land adds, and the coast; rivers as lines |
+| `ball.ts`, `coarse.ts`, `grid.ts` | the ball cut in pieces and who has a say at a place; the coarser land's rivers as a piece needs them; small tools |
+| `ask.ts` | what is at a place: height, river, water, rain, warmth |
+| `live.ts`, `helper.ts` | which pieces are wanted, who grows them, what is kept; the helper's side, tiles first |
+
 ## What moves
 
 | File | What it does | Whose next work is here |

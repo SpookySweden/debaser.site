@@ -15,7 +15,7 @@ import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, rainOn } from './rain';
-import { DRY, SKY, ownHeight, roughAt, skyAt } from './rough';
+import { SKY, ownHeight, roughAt, skyAt } from './rough';
 import { downhill, likesOf, likesRound, makeWay, wayOver, wayRound, type Way } from './way';
 
 /** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (ice, eye, volcanic, metal, airless) keep today's. */
