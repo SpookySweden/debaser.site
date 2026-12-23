@@ -161,7 +161,7 @@ export function listHoles(f: DrawBehind) {
       bend(hole.x, hole.y, hole.z, hole.r / holeAway(hole, camera), true, loose ? k : -1);
     }
     for (const b of state.sb.free) {
-      if (b.kind !== HOLE) continue;
+      if (b.kind !== HOLE || values.showing === true) continue;
       if (state.ruler.of < 0 || state.ruler.g === 1) {
         bend(b.x, b.y, b.z, b.r, false);
         continue;

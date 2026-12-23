@@ -160,7 +160,7 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
     const key = (event: KeyboardEvent) => {
       const now = sandboxNow();
       if (watching(now.clock, Date.now())) setSandbox({ ...now, clock: stopWatch(now.clock, Date.now()) });
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || document.documentElement.hasAttribute('data-omega-show')) return; // (SHOW VIEW is up: all this is out of sight, and ESC is SHOW's.)
       event.preventDefault();
       event.stopImmediatePropagation();
       const after = sandboxNow();

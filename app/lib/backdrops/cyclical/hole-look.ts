@@ -1,5 +1,6 @@
 import { mix } from '../engine';
 import { STILL_FROM } from './cycle';
+import { BY_HOLE } from './drawing-in';
 import { leftAt } from './fate';
 import { hash, type Cycle } from './rails';
 
@@ -14,8 +15,8 @@ import { hash, type Cycle } from './rails';
  *  - BLAZING: it took a great deal: the ring white-hot, a dithered glare of the meal over about four discs, and two dotted jets out of
  *    the ring's plane, up to twelve discs long, knotted and uneven, thinning to nothing.
  *
- * Every state is read from the rails' own record of what each hole takes (`cycle.owner`, `swallow`, `gooOwner`, `gooSwallow`,
- * `takes`), so it is the same for every visitor at the same moment. None before COSMIC DAWN (nothing lit to eat), and from POINT B on
+ * Every state is read from the rails' own record of what each hole takes (`cycle.owner`, `swallow`, `by`,
+ * `feeds`: what falls into it, not what the edge of the dark takes, `drawing-in.ts`), so it is the same for every visitor at the same moment. None before COSMIC DAWN (nothing lit to eat), and from POINT B on
  * every hole is quiet, dark and still. PORTABLE: pure, no clock, no browser, no `Math.random`.
  */
 
@@ -81,8 +82,9 @@ const BUCKET = WINDOW / 5;
  * hole that took something (a quiet one costs two searches).
  */
 export function holeLookOf(cycle: Cycle, k: number, t: number, f: number): HoleLook {
-  if (f >= STILL_FROM || f < LIT_FROM) return QUIET_LOOK;
-  const list = cycle.takes[k];
+  // (From its joining on, once the edge has reached it, a hole is quiet.)
+  if (f >= STILL_FROM || f < LIT_FROM || f >= cycle.joins[k]) return QUIET_LOOK;
+  const list = cycle.feeds[k];
   const upTo = lowerBound(list, t);
   const from = lowerBound(list, t - WINDOW);
   const taken = upTo - from;
@@ -96,7 +98,7 @@ export function holeLookOf(cycle: Cycle, k: number, t: number, f: number): HoleL
   let galaxies = 0;
   let left = 0;
   for (let i = 0; i < cycle.matter.n; i += 1) {
-    if (cycle.owner[i] !== k) continue;
+    if (cycle.owner[i] !== k || cycle.by[i] !== BY_HOLE) continue;
     const when = cycle.swallow[i];
     if (when <= lo || when > t) continue;
     galaxies += 1;
@@ -120,7 +122,7 @@ export function holeLookOf(cycle: Cycle, k: number, t: number, f: number): HoleL
 
 /** The share of the cycle until hole `k`'s next take after `t` (Infinity: no more), for the hover words. */
 export function nextTakeIn(cycle: Cycle, k: number, t: number): number {
-  const list = cycle.takes[k];
+  const list = cycle.feeds[k];
   const at = lowerBound(list, t);
   return at < list.length ? list[at] - t : Infinity;
 }
@@ -210,8 +212,8 @@ export type Bubble = { strength: number; level: number; tilt: number; id: number
  * none (everything is still and dark there).
  */
 export function bubbleOf(cycle: Cycle, k: number, t: number, f: number): Bubble | null {
-  if (f >= STILL_FROM || f < LIT_FROM) return null;
-  const list = cycle.takes[k];
+  if (f >= STILL_FROM || f < LIT_FROM || f >= cycle.joins[k]) return null;
+  const list = cycle.feeds[k];
   if (list.length < BLAZE_AT) return null;
   for (let j = 0; j <= BUBBLE_FADE; j += 1) {
     const at = t - j * WINDOW;
