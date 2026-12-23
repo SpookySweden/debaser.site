@@ -51,12 +51,13 @@ function installBarRoving(root: HTMLElement, name: RovingBar, floating: boolean)
     const all = keys();
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && all.includes(focused)) current = focused;
-    if (current === null || !all.includes(current)) {
+    else {
+      // The keyboard is elsewhere: the stop is the key it last stood on here, else PLAY. Asked afresh every time, because keys come
+      // after the bar does (the room draws its own in) and PLAY is greyed while a song loads; a key greyed for a while gets it back.
       current =
         all.find((key) => signature(key) === last[name]) ??
         all.find((key) => key.closest('[data-bar-key="play"]') !== null) ??
-        all[0] ??
-        null;
+        (current !== null && all.includes(current) ? current : (all[0] ?? null));
     }
     for (const key of all) give(key, key === current ? '0' : '-1');
   };

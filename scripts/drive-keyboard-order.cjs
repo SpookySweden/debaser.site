@@ -165,6 +165,22 @@ const tally = (places) => Object.entries(places.reduce((sum, place) => ({ ...sum
 const stops = (page) =>
   page.evaluate(() => Object.fromEntries(['personal', 'room'].map((bar) => [bar, [...document.querySelectorAll(`[data-bar-slot="${bar}"] [data-bar-body] :is(button, a[href], input, select, textarea, summary, [tabindex])`)].filter((n) => n.tabIndex >= 0 && !n.disabled && n.getClientRects().length > 0).map((n) => (n.getAttribute('aria-label') ?? n.textContent).trim().slice(0, 24))])));
 
+/** Where each bar's Tab stop is, in words: PLAY, or the name of whatever else holds it. */
+const stopNames = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-bar-slot] [data-bar-body]')]
+      .map((body) => {
+        const on = [...body.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]')].filter((n) => n.tabIndex >= 0 && !n.disabled && n.getClientRects().length > 0);
+        return `${body.closest('[data-bar-slot]').getAttribute('data-bar-slot')}:${on.map((n) => (n.closest('[data-bar-key="play"]') ? 'PLAY' : (n.getAttribute('aria-label') ?? n.textContent).trim().slice(0, 24))).join('+')}`;
+      })
+      .join(', '),
+  );
+/** The same once it reads `wanted`, or what it still reads after a few seconds. */
+async function stopsBecome(page, wanted) {
+  await waitFor(async () => (await stopNames(page)) === wanted, 20);
+  return stopNames(page);
+}
+
 /** Walks a bar by DOWN from the key that has the keyboard until it comes round: the keys met, and those that showed no ring. */
 async function round(page) {
   const met = [];
@@ -204,15 +220,22 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   await playSong(page);
   await page.waitForSelector('[data-bars-foot][data-bars="personal"]', { timeout: 30000 });
   await sleep(1000);
+  // Before this drive has put the keyboard anywhere: where the first Tab would land.
+  let landing = await stopsBecome(page, 'personal:PLAY');
+  check(landing === 'personal:PLAY', 'the first Tab into the bar lands on PLAY', landing);
   let keys = await markKeys(page, SLOTS);
   let held = await stops(page);
   check(held.personal.length === 1, 'the one bar is one Tab stop', `${held.personal.length}: ${held.personal.slice(0, 5).join(' | ')}`);
-  await page.locator(byKey('personal-0')).focus();
+  // Round from PLAY and back to it, so PLAY is the key this bar remembers below.
+  await page.locator('[data-bar-slot="personal"] [data-bar-body] [data-bar-key="play"]').focus();
   let all = await round(page);
   check(all.came && new Set(all.met).size === keys.length, 'the arrows go round every key and come back', `${new Set(all.met).size} of ${keys.length}`);
 
   console.log('2. both bars: the way to the top bar');
   await openRoom(page);
+  // The room bar's PLAY is drawn in after the bar itself: the stop must move to it with nothing focused there yet.
+  landing = await stopsBecome(page, 'personal:PLAY, room:PLAY');
+  check(landing === 'personal:PLAY, room:PLAY', 'the first Tab into each bar lands on PLAY, the room bar too', landing);
   keys = await markKeys(page, SLOTS);
   const mine = keys.filter((k) => k.bar === 'personal');
   const theirs = keys.filter((k) => k.bar === 'room');
@@ -263,6 +286,14 @@ const blur = (page) => page.evaluate(() => document.activeElement instanceof HTM
   check((await where(page)).bar === 'room', 'TAB goes to the room bar', (await where(page)).place);
   await page.keyboard.press('Shift+Tab');
   check((await onKey(page)) === kept, 'SHIFT+TAB comes back to the key the keyboard left', `${kept} -> ${await onKey(page)}`);
+  // Greyed out for a while with the keyboard elsewhere, then back: the stop goes to another key and returns.
+  await page.keyboard.press('Tab');
+  const stopIn = () => page.evaluate(() => [...document.querySelectorAll('[data-bar-slot="personal"] [data-bar-body] [data-drive-key]')].filter((n) => n.tabIndex >= 0 && !n.disabled).map((n) => n.getAttribute('data-drive-key')).join('+'));
+  await page.locator(byKey(kept)).evaluate((n) => { n.disabled = true; });
+  const meanwhile = await stopIn();
+  await page.locator(byKey(kept)).evaluate((n) => { n.disabled = false; });
+  const returned = await stopIn();
+  check(meanwhile !== kept && meanwhile !== '' && returned === kept, 'a remembered key greyed for a while gets the stop back', `${kept} -> ${meanwhile} -> ${returned}`);
 
   console.log('4. sliders, ENTER and SPACE, the dots, the swap');
   const sliders = keys.filter((k) => k.slider);
