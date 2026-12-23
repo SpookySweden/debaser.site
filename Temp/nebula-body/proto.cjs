@@ -336,27 +336,34 @@ const READY_TURN = 0.93;
 /** ...one your star is in, whose line is known: from so near, twenty degrees round it is another face. */
 const READY_LINE = 0.99;
 /** Where the wheel will have you when you are that near it: straight back from your star, against the way you look (the way out is on the same line, so both show the same face of it). Reckoned from the star and not from you: from forty of its sizes off, a hair's turn of the head is half a cloud. One your star is only beside is seen from there; any other, straight from it to you. */
-function nearAt(c: Cloud): { x: number; y: number; z: number } {
+function nearAt(c: Cloud, from = FROM): { x: number; y: number; z: number } {
   const { e, off } = c;
   const g = goalIn(c);
   const far = g === null ? Infinity : Math.hypot(g.x, g.y, g.z);
-  if (g === null || far > 3) return { x: (e.x * FROM) / off, y: (e.y * FROM) / off, z: (e.z * FROM) / off };
-  if (far >= FROM) return g;
+  if (g === null || far > 3) return { x: (e.x * from) / off, y: (e.y * from) / off, z: (e.z * from) / off };
+  if (far >= from) return g;
   const b = g.x * e.fx + g.y * e.fy + g.z * e.fz;
-  const t = b + Math.sqrt(b * b - far * far + FROM * FROM);
+  const t = b + Math.sqrt(b * b - far * far + from * from);
   return { x: g.x - e.fx * t, y: g.y - e.fy * t, z: g.z - e.fz * t };
+}
+/** Whether a picture shows the face of a cloud you see, or will when you are as near as it was made from. */
+function faces(c: Cloud, shot: Shot): boolean {
+  const far = Math.hypot(shot.x, shot.y, shot.z);
+  const at = c.off > far ? nearAt(c, far) : c.e;
+  return (shot.x * at.x + shot.y * at.y + shot.z * at.z) / Math.max(1e-6, far * Math.hypot(at.x, at.y, at.z)) > (liesOn(c) ? READY_LINE : READY_TURN);
 }
 function goodNear(c: Cloud, now: Now): boolean {
   const { ready } = c.view;
   if (ready === null || ready.word !== wordOf(c.view, now) || ready.fine < fineOf(c.view)) return false;
-  const at = c.off > FROM ? nearAt(c) : c.e;
-  return (ready.x * at.x + ready.y * at.y + ready.z * at.z) / (Math.hypot(ready.x, ready.y, ready.z) * Math.max(1e-6, Math.hypot(at.x, at.y, at.z))) > (liesOn(c) ? READY_LINE : READY_TURN);
+  return faces(c, ready);
 }
 `],
   ['  while (thread.looks() < ASKED) {', `  for (const c of clouds) {
     const v = c.view;
     if (v.ready === null || v.shown === null || v.shown.a === v.ready || v.swapped < 1 || c.off <= IN || round.members.includes(c)) continue;
-    if (quiet && (RATE.get(c.stood.name) ?? 0) < -0.05 && v.shown.a.dots < v.ready.dots && v.shown.a.dots < dotsFor(v, false, now, false) * 0.7 && goodNear(c, now)) newer(v, v.ready);
+    // (...or as soon as the one shown is of another face, however fine: made before you turned, or for another star.)
+    const coarse = quiet && (RATE.get(c.stood.name) ?? 0) < -0.05 && v.shown.a.dots < v.ready.dots && v.shown.a.dots < dotsFor(v, false, now, false) * 0.7;
+    if ((coarse || (v.shown.a.dots >= v.ready.dots * 0.5 && !v.shown.a.round && !faces(c, v.shown.a))) && goodNear(c, now)) newer(v, v.ready);
   }
   const lacks = (c: Cloud): boolean => c.side >= 96 && c.off > FROM && !c.view.asked && !round.members.includes(c) && !(goodNear(c, now) && (quiet || Math.abs((c.view.ready as Shot).tick - now.tick) <= READY_OLD));
   for (const c of firsts) if (!now.turning && c.view.here && thread.looks() < ASKED && c.view.shown !== null && lacks(c)) lookAt(c.view, false, thread, now, READY);
