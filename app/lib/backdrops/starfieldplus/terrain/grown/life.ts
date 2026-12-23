@@ -122,19 +122,25 @@ export function lives(w: World, x: number, y: number, z: number, heat: number, r
     }
   }
   // THIRST: where grass and bare ground live nearly as well as each other the pattern says which. How much of a wave is green follows the rain: two thirds at the wet end, a half, one third
-  // at the dry, then spots, then none. By drawn water there is none, and where the pattern fades the plain ragged edge comes back.
+  // at the dry, then spots, then none. By a river there is none, and where the pattern fades the plain ragged edge comes back.
   if (bands !== null && (who === 0 || who === 2)) {
     const bare = crust > BARE ? crust : BARE;
     const better = (grass - bare) / (grass + bare);
     if (Math.abs(better) < BELT) {
-      const dry = (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run());
-      const wave = dry > 0 ? dry * bands(w, x, y, z, at.fp) : 0;
-      const whole = dry > 0 ? dry * WHOLE[0] : 0;
+      const pattern = bands(w, x, y, z, at.fp);
+      // (The river is asked for last: most ground too far off or too flat for bands never comes to it.)
+      const dry = WHOLE[0] > 0 ? (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run()) : 0;
+      const wave = dry * pattern;
+      const whole = dry * WHOLE[0];
       if (whole > 0) {
         const q = better / BELT;
-        const g = grass * (1 + ragged(w, 2, x, y, z, at.fp));
-        const b = Math.max(BARE, crust * (1 + ragged(w, 0, x, y, z, at.fp)));
-        who = ((1 - whole) * (g - b)) / (g + b) / BELT + whole * (0.5 * q + 0.5 * q * q * q * q * q) + MOST_OF_IT * wave > 0 ? 2 : 0;
+        let plain = 0;
+        if (whole < 1) {
+          const g = grass * (1 + ragged(w, 2, x, y, z, at.fp));
+          const b = Math.max(BARE, crust * (1 + ragged(w, 0, x, y, z, at.fp)));
+          plain = ((1 - whole) * (g - b)) / (g + b) / BELT;
+        }
+        who = plain + whole * (0.5 * q + 0.5 * q * q * q * q * q) + MOST_OF_IT * wave > 0 ? 2 : 0;
       }
     }
   }

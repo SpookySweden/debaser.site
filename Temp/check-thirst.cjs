@@ -26,7 +26,7 @@ const PLANTS = [
   { n: 6, red: 'ORBIT', what: 'drawn from any height', at: [[T, 'if (!seen(x, y, z, fp)) return 0;', '']] },
   { n: 7, red: 'ORBIT', what: 'the belt without an end', at: [[LIFE, 'if (Math.abs(better) < BELT) {', 'if (better < 9) {'], [LIFE, 'const MOST_OF_IT = 0.92;', 'const MOST_OF_IT = 3;']] },
   { n: 8, red: 'FLAT', what: 'any ground steep enough', at: [[T, 't[7] = smooth(STEEP_NONE, STEEP_FULL, s * RELIEF);', 't[7] = 1;']] },
-  { n: 9, red: 'WATER', what: 'the pattern before the river', at: [[LIFE, 'const dry = (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run());', 'const dry = 1;']] },
+  { n: 9, red: 'WATER', what: 'the pattern before the river', at: [[LIFE, 'const dry = WHOLE[0] > 0 ? (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run()) : 0;', 'const dry = 1;']] },
   { n: 10, red: 'CRUMBS', what: 'waves a sample long', at: [[T, 'export const LONG = 0.0028;', 'export const LONG = 0.0009;'], [T, 'const SAMPLE = LONG / 5;', 'const SAMPLE = 0.0028 / 5;']] },
  { n: 12, red: 'STEADY', what: 'ragged to the last sample', at: [[T, 'return (one * re) /', 'return (one * re + 3 * one * ((Math.abs(x * 700001) % 1) - 0.5)) /']] },
   { n: 11, red: 'STILL', what: 'the waves go by how near one looks', at: [[T, 'const turns = dx', 'const turns = 300 * fp + dx']] },

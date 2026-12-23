@@ -91,7 +91,13 @@ function trainsBy(w: World, i: number, j: number, k: number): Trains {
     const l = Math.sqrt(x * x + y * y + z * z);
     if (l < 1 - 1.4 * APART || l > 1 + 1.4 * APART) continue;
     const t = trainOf(w, ((k + c) * MANY + j + b) * MANY + i + a);
-    if (t !== null) for (let n = 0; n < EACH; n += 1) found.push(t[n]);
+    if (t === null) continue;
+    // (Too far to reach any place of this cell: its middle is no more than 0.87 of a cell from any.)
+    const dx = t[0] - ((i + 0.5) * APART - 1 - 2 * APART);
+    const dy = t[1] - ((j + 0.5) * APART - 1 - 2 * APART);
+    const dz = t[2] - ((k + 0.5) * APART - 1 - 2 * APART);
+    if (dx * dx + dy * dy + dz * dz > (REACH + 0.87 * APART) * (REACH + 0.87 * APART)) continue;
+    for (let n = 0; n < EACH; n += 1) found.push(t[n]);
   }
   const all = Float64Array.from(found);
   OUT.set(KEEP.subarray(0, OUT.length));
