@@ -64,6 +64,17 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 | `cyclical/nebula-hookup.ts`, `nebula-deal.ts` | which clouds stand in a galaxy at this moment of the cycle |
 | `cyclical/gas-there.ts`, `sun-lives.ts` | what they are asked of: how much gas is where, which sun lives when (both stand-ins for now) |
 
+## Sand (DUNES, 2026-12-23, off)
+
+`GROWN.dunes` in `terrain/grown/life.ts` is its one switch; a world keeps what it was made with (`World.dunes`).
+
+| File | What it does |
+|---|---|
+| `terrain/dunes.ts` | where sand lies (`sandOf`), on or off; today's dunes (`dunesAt`), off |
+| `terrain/grown/dunes.ts` | on: ridges, horned dunes, thin sheets and bare ground by the world's own wind (`combedAt`, `groundUnder`); the belts of wind are `biome.ts`'s (`beltsOf`, `beltWind`) |
+
+Its proof: `Temp/check-terrain-dunes.cjs`; its bench and film: `Temp/dunes/`.
+
 ## What moves
 
 | File | What it does | Whose next work is here |

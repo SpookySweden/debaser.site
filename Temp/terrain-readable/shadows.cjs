@@ -28,7 +28,7 @@ if (side === undefined) {
         const s = (((i / f.W) | 0) / at.SN | 0) * at.GW + ((i % f.W) / at.SN | 0);
         if (f.probe.sMu[s] < 0.1) continue;
         on += 1;
-        if (biome[s] % 27 <= 2) { sea += 1; seaIn += now.shadow[i]; } else { land += 1; landIn += now.shadow[i]; }
+        if (biome[s] % A.T.BIOMES <= 2) { sea += 1; seaIn += now.shadow[i]; } else { land += 1; landIn += now.shadow[i]; }
         if (was === null) continue;
         const j = whereIn(was, now, i);
         if (j < 0 || (now.shadow[i] === 0 && was.shadow[j] === 0)) continue;
