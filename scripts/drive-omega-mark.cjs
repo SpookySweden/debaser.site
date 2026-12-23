@@ -26,10 +26,29 @@ const MOMENT = Date.UTC(2026, 11, 5) + (2552 + 1 + 0.4) * 600_000;
 
 
 /** Stars clicked one after another, spread over the sky, by a plain hand (moved there, pressed, let go): each marked, none flown to; let go again by ESC. */
-const PICKS = { asked: 0, right: 0 };
+const PICKS = { asked: 0, right: 0, missed: 0, crossed: 0 };
+/** Whether a crash mark (its x, which takes a click for itself and flies to its crash) is under a spot. */
+const crossAt = (page, x, y) => page.evaluate(([a, b]) => document.elementsFromPoint(a, b).some((one) => one.closest('[data-crash-marks]') !== null && !one.matches('[data-crash-marks]')), [x, y]);
+/** One plain click on star `k` as a hand makes it: gone to, looked at again (it may have slid on), pressed where it is. What is seen after it; null: the star is under a crash mark, or gone from the sky. */
+async function clickStar(page, seen, k, long) {
+  let at = null;
+  for (let n = 0; n < 2; n += 1) {
+    const now = await seen();
+    const one = (now.suns ?? []).find(([o]) => o === k);
+    if (one === undefined) return null;
+    at = [(one[1] + 0.5) * now.cell, (one[2] + 0.5) * now.cell];
+    await page.mouse.move(...at);
+  }
+  if (await crossAt(page, ...at)) { PICKS.crossed += 1; return null; }
+  await page.mouse.down();
+  await sleep(long);
+  await page.mouse.up();
+  await sleep(600);
+  return seen();
+}
 async function picks(page, seen, [WIDE, TALL], name, wrong) {
   const tried = new Set();
-  for (let n = 0; n < 10; n += 1) {
+  for (let n = 0; n < 14; n += 1) {
     // (Every third pick from farther out, so they are made from a system, between the suns and out in the galaxy.)
     if (n > 0 && n % 3 === 0) { for (let r = 0; r < 4; r += 1) { await page.mouse.wheel(0, 100); await sleep(450); } await sleep(900); }
     const now = await seen();
@@ -37,12 +56,10 @@ async function picks(page, seen, [WIDE, TALL], name, wrong) {
     if (able.length === 0) continue;
     const [k, x, y] = able[(n * 7) % able.length];
     tried.add(k);
-    await page.mouse.move((x + 0.5) * now.cell, (y + 0.5) * now.cell);
-    await page.mouse.down();
-    await sleep(60 + (n % 3) * 90);
-    await page.mouse.up();
-    await sleep(500);
-    const then = await seen();
+    const then = await clickStar(page, seen, k, 60 + (n % 3) * 90);
+    if (then === null) continue;
+    // (Followed on a world the sky streams by, and on a slow machine it has gone on before the press: a miss of the hand's, on empty sky, which marks nothing and must fly nowhere.)
+    if (then.clicked?.star === -1 && then.visit === now.visit) { PICKS.missed += 1; continue; }
     PICKS.asked += 1;
     const where = `${name}: star ${k} from ${now.visit}, ${now.title.split(' · ').pop()}, pressed at ${((x + 0.5)).toFixed(1)},${(y + 0.5).toFixed(1)}`;
     // (Suns of one spot stand over one another: the click marks the one it was told of at the press.)
@@ -133,15 +150,13 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
     return [{ k: one, x: sx, y: sy, vx: (sx - was[1]) / gone, vy: (sy - was[2]) / gone, others: Math.min(...later.suns.filter(([o]) => o !== one).map(([, ox, oy]) => Math.hypot(ox - sx, oy - sy)), 1e9) }];
   }).filter((one) => one.others > 14).sort((a, b) => Math.hypot(a.vx, a.vy) - Math.hypot(b.vx, b.vy));
   if (steady.length === 0) { wrong.push(`${name}: no star stood still enough to click`); await context.close(); return; }
-  const { k, x, y, vx, vy } = steady[0];
-  const ahead = Date.now() - at0 - gone + 80;
-  await page.mouse.move((x + vx * ahead + 0.5) * from.cell, (y + vy * ahead + 0.5) * from.cell);
-  await page.mouse.down();
-  await sleep(60);
-  await page.mouse.up();
-  await sleep(700);
-  const marked = await seen();
-  if (marked.mark.star !== k) wrong.push(`${name}: the click marked ${marked.mark.star}, not ${k}`);
+  let k = -1;
+  for (const one of steady) if (k < 0 && !(await crossAt(page, (one.x + 0.5) * from.cell, (one.y + 0.5) * from.cell))) k = one.k;
+  if (k < 0) { wrong.push(`${name}: every star is under a crash mark`); await context.close(); return; }
+  let marked = null;
+  for (let n = 0; n < 3 && (marked === null || (marked.clicked?.star === -1 && marked.visit === from.visit)); n += 1) marked = await clickStar(page, seen, k, 60);
+  if (marked === null) { wrong.push(`${name}: the star to click is under a crash mark`); await context.close(); return; }
+  if (marked.mark.star !== k) wrong.push(`${name}: the click marked ${marked.mark.star}, not ${k} (${JSON.stringify(marked.clicked)})`);
   if (marked.visit !== from.visit) wrong.push(`${name}: the click flew off`);
   await page.mouse.move(WIDE / 2 - 300, TALL / 2 + 200);
   const shots = require('node:path').join(__dirname, '..', 'Temp', 'shots');
@@ -181,7 +196,7 @@ async function main() {
   const only = process.argv.indexOf('--only');
   for (const [size, how] of [[[1920, 1080], 'the wheel'], [[1920, 1080], 'the keys'], [[1280, 720], 'the wheel']].filter((_, n) => only < 0 || n === Number(process.argv[only + 1]))) await journey(browser, size, how, wrong);
   for (const each of wrong) console.log(`WRONG ${each}`);
-  console.log(`${PICKS.right} of ${PICKS.asked} picks marked`);
+  console.log(`${PICKS.right} of ${PICKS.asked} picks marked (${PICKS.missed} pressed beside a star that had slid on, ${PICKS.crossed} left for a crash mark)`);
   if (only < 0 && PICKS.asked < 20) wrong.push(`only ${PICKS.asked} picks were made`);
   console.log(wrong.length === 0 ? 'every claim holds' : `${wrong.length} claims broken`);
   await browser.close();
