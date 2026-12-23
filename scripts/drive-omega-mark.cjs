@@ -31,7 +31,7 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
     const real = Date.now.bind(Date);
     Date.now = () => real() + ms;
     localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
-    window.__debaserDriveSeen = {};
+    window.__debaserMarkSeen = {};
     localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail: 'high', cell: 4 }));
     localStorage.setItem('debaser.site.theme.v3', 'signal');
     addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.bars-foot, .dock, nextjs-portal { visibility: hidden !important }' })));
@@ -39,7 +39,7 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage();
   // (The sky runs in a thread of its own: its clock, and its window, are opened there.)
-  page.on('worker', (worker) => worker.evaluate((ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; globalThis.__debaserDriveSeen = {}; }, MOMENT - Date.now()).catch(() => {}));
+  page.on('worker', (worker) => worker.evaluate((ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; globalThis.__debaserMarkSeen = {}; }, MOMENT - Date.now()).catch(() => {}));
   const name = `${how} at ${WIDE}`;
   page.on('pageerror', (error) => wrong.push(`${name}: page error: ${error}`));
   await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180_000 });
@@ -50,9 +50,9 @@ async function journey(browser, [WIDE, TALL], how, wrong) {
   await page.waitForSelector('[data-cyclical-clock]', { timeout: 60_000 });
   await sleep(1500);
   const seen = async () => {
-    const page1 = await page.evaluate(() => ({ told: window.__debaserDriveSeen, cell: Number(document.querySelector('.backdrop-canvas').dataset.cell), title: document.querySelector('[data-cyclical-title]').textContent }));
+    const page1 = await page.evaluate(() => ({ told: window.__debaserMarkSeen, cell: Number(document.querySelector('.backdrop-canvas').dataset.cell), title: document.querySelector('[data-cyclical-title]').textContent }));
     let told = page1.told;
-    for (const worker of page.workers()) told = (await worker.evaluate(() => (globalThis.__debaserDriveSeen?.mark === undefined ? null : globalThis.__debaserDriveSeen)).catch(() => null)) ?? told;
+    for (const worker of page.workers()) told = (await worker.evaluate(() => (globalThis.__debaserMarkSeen?.mark === undefined ? null : globalThis.__debaserMarkSeen)).catch(() => null)) ?? told;
     return { mark: told.mark, visit: told.visit, suns: told.suns, cell: page1.cell, title: page1.title };
   };
   const roll = async (way) => { if (how === 'the keys') await page.keyboard.press(way < 0 ? '+' : '-'); else await page.mouse.wheel(0, way * 100); };

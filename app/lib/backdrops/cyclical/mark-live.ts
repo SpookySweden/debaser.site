@@ -758,9 +758,9 @@ function letters(cells: Set<number>, text: string, x0: number, y0: number, size:
   });
 }
 
-/** The local drive's window (`scripts/drive-omega-mark.cjs`; `step.ts`'s own): what is marked, and the suns a click would mark, by the cell. Nothing shipped sets it. */
+/** The local drive's window (`scripts/drive-omega-mark.cjs`): what is marked, and the suns a click would mark, by the cell. Nothing shipped sets it. */
 function tellDrive(state: Omega & object): void {
-  const told = (globalThis as Record<string, unknown>).__debaserDriveSeen;
+  const told = (globalThis as Record<string, unknown>).__debaserMarkSeen;
   if (typeof told !== 'object' || told === null || drawnBy.is !== state.galaxy) return;
   const suns: number[][] = [];
   for (let n = 0; n < drawnLast.is; n += 1) if (scratch.kind[n] === 0 && scratch.system[n] >= 0) suns.push([scratch.system[n], scratch.sx[n], scratch.sy[n]]);
