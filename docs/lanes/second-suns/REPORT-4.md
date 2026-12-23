@@ -1,6 +1,10 @@
 # SECOND SUNS, fourth session: an evening worth staying for (2026-12-23)
 
-PROOFSTATE
+**The last commit with both switches off is the one just under SECOND SUNS 4 READY; READY has them on.** Nothing went to `main`; Luke sees it first. The branch is cut from `c25db895`, with `main` merged in.
+
+**For the coordinator, before this or `ground-and-clouds` lands:** two of the galaxy's laws are red, `0.45/burning/gulf/still` (1.57% of the sky moves while paused, 0.5 allowed) and `0.45/young/out/cut` (a jump
+between two planets). Both hold on `main`, and both are red already on the bare joining of `ground-and-clouds` with `main` (`c7bfa8c5`), before any of this. The first reads the same there and here; the second
+is 45% there and 52% here (40 allowed). What that branch has in the sky and `main` has not is the new nebulae, met here by the world clock for the first time. That is my reading; I have not looked for the line. I left both red and did not put them on the known list.
 
 ## To Luke first
 - `two-sun-evening-2.mp4` (40 s): an evening over the island sea of EN DANKOR's second world. A white sun high and a red one low, each with its own path on the water. The red one
@@ -8,8 +12,8 @@ PROOFSTATE
 - `4-noon-with-both.png`, `4-red-one-low-white-one-high.png`, `4-both-setting.png`, `4-one-gone.png`.
 - Beside the old film: there it was two grey dots in a dark sky. Here the suns make the sky. My own view: yes, somebody would stop for this one.
 
-The world was found by the numbers: about 500 galaxies of cycle 200 gone through, some 13,000 pairs of a world with air and sea and another sun, the best thirty looked at from the ground. EN DANKOR (galaxy 131268107)
-has nearly the hottest and coolest suns a world can have together.
+The world was found by the numbers: in about 500 galaxies of cycle 200, every world with air and sea was set against each other sun of its system, some 14,000 times, and the best thirty or so were looked at from the
+ground. EN DANKOR (galaxy 131268107) has a white sun and one of the coolest, reddest there are.
 
 ## What it does (`terrain/sunair.ts`, new; one sun or several, every world with air)
 1. **By day** a sun has a white-hot core a few cells wide in a wide soft glow, and the whole sky is lighter for it. Its disc is still its true cell or two.
@@ -31,14 +35,25 @@ has nearly the hottest and coolest suns a world can have together.
 - At night shallow sea is lighter than the land beside it, so a coast can look inside out in the film's last seconds. The ground's own night colours, not touched.
 - As the first sun gets low the sea goes from its day tone to its dark one in about a third of a second of the film. That is the ground's step too.
 
-DRIVESTATE
+## The browser drive gets into its galaxy
+It lacked two things the newer drive has: the sky's thread has to wait until its clock is moved, and you go in by two clicks, not the wheel. It also asks the page itself for its list, where the sky is drawn there.
+- **On GitHub's Windows computer (run 51243431593), switches on: 1 line BAD of 18.** Everything about the suns is green: the passing one in the picture in 606 of 606 looks, brightening and fading evenly, gone after its
+  three minutes; the caught one taken hold of, pulled out, stopped, and still stopped after a reload. The BAD line: it looked for the caught sun's mark once, on arrival, and not again (it found it itself 4 seconds later).
+- It looks for up to 9 seconds now. **That was run here, on Linux, switches on: all green.** Not again on Windows, since one run was the brief.
+- An earlier run here lost the passing sun from the picture in 40 of 606 looks, with another event. It has not come back since; the drive now says when it happens.
 
 ## Proof
 - `check-terrain-sun-air` (new): 16 claims, 21 plants, every one seen red.
 - `check-starfield-terrain`: a new claim, SUNSET, red on the old line.
-- `check-terrain-two-suns`: three claims were tuned to the old halo and the old flash. Two are set anew; the halo's part has moved to the new check, with its plant.
+- `check-terrain-two-suns`: three claims were tuned to the old halo and the old flash. Two are set anew, and its plants 9 and 19 bite again; the halo's part has moved to the new check. 19 plants.
 - A fresh review: two must-fix (hills' light on the clouds over them; with three suns a glow where none stood) and five smaller. All mended; the four that can be seen in a picture have a claim. The mends were not reviewed again.
-CHECKSTATE
+- `npm run verify`: lint, tokens, typecheck and build, no errors.
+- `checks:changed`: 154 checks, four at a time (`CYCLICAL_SPEED=off`), 146 green at once. The other eight:
+  - `check-terrain-eye`: five worlds with air are pinned anew. With no sun given to the air their old pins come back exactly, so nothing else moved.
+  - `check-starfield-terrain`: it knew the daytime moon and the stars by their exact colours; now the sun's light lies over them. It asks instead whether they can be seen. Its six plants on this are red as they should be.
+  - `check-omega-laws`: the ground's own known fault is mended and off the list. Two cells are red: see the top.
+  - Red without this work too: `check-floating-player`, `check-starfieldplus-descent`, `check-starfieldplus-grand` (a time limit on this machine), and `check-owed-renders` (red on plain `main`: a film title's words).
+  - `check-starfieldplus`: a time limit, only while others ran beside it. Green alone.
 
 ## To time (nobody can judge speed here)
 Cycle 200, DOT SIZE 4, against c25db895, the sky filling half the screen or more: EN DANKOR's second world (galaxy 131268107) from 1.006, both suns low; the same under many clouds; and any one-sun world with deep air at sunset.

@@ -195,7 +195,12 @@ async function drive(browser, kind) {
     while (view.since() < sec) await sleep(100);
   };
   const view = await enter(kind === 'pass' ? 75_000 : -150_000);
-  const found = await mark(view);
+  // (Its mark may take a moment to come up after the way in: looked for as long as a visitor would.)
+  let found = await mark(view);
+  for (let k = 0; k < 8 && found === null; k += 1) {
+    await sleep(1000);
+    found = await mark(view);
+  }
   say(found !== null, `its mark: ${found?.said ?? 'none found'}`);
   if (found !== null) await view.page.mouse.click(found.box.x + found.box.width / 2, found.box.y + found.box.height / 2);
   await view.page.mouse.move(40, TALL - 40);
