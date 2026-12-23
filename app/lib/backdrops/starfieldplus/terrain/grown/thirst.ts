@@ -12,13 +12,13 @@
 import { BRUSH_ROCK, RAW } from '../finish';
 import { hash32 } from '../noise';
 import { OUT, RELIEF, sample, type World } from '../planet';
-import { GROWN, smooth } from './life';
+import { GROWN, WHOLE, smooth } from './life';
 
 /** The switch. It works only where `GROWN.on` is on too, and a world keeps what it was made with (`World.thirst`). OFF: Luke sees a film first. */
 GROWN.thirst = { on: false };
 
 /** From one band to the next (radians). */
-export const LONG = 0.0065;
+export const LONG = 0.0028;
 /** How far a train of waves reaches, and how far apart they stand (about twenty in reach of a place). */
 const REACH = LONG * 1.66;
 const APART = LONG * 0.66;
@@ -28,10 +28,10 @@ const STEEP_FULL = 0.0028;
 /** How much of the ground round a place must fall one way (1: all of it, as steep as can be): ground that turns within a band's width has none. */
 const ONE_WAY = 0.7;
 const ONE_WAY_FULL = 0.92;
-/** The fineness the broad slope is read at: `biome.ts` BIOME_FOOTPRINT (not read from there: this file loads before it). */
-const BROAD = 0.004;
-/** A band is half a wave wide, and drawn from three samples on: tiles this deep have that everywhere, those above it nowhere. */
-const SAMPLE = LONG / 6;
+/** The fineness the broad slope is read at, over several bands (coarser than `biome.ts` BIOME_FOOTPRINT): trains side by side then agree on the way, and bands run on. */
+const BROAD = 0.012;
+/** A wave is drawn from five samples on: tiles this deep have that everywhere, those above it nowhere (there the belt is one even kind, whichever has more of it). */
+const SAMPLE = LONG / 5;
 
 /** The trains of waves: where each stands (x y z), its waves a radian uphill (x y z), its phase (turns), how steep it is there (0 to 1). */
 type Trains = Float64Array;
@@ -112,6 +112,7 @@ const seen = (x: number, y: number, z: number, fp: number): boolean => fp <= SAM
 
 /** The pattern at a place: 1 in the middle of a band, -1 midway between two, 0 where there is none (too flat, a crest, seen from too far). */
 export function bandsAt(w: World, x: number, y: number, z: number, fp: number): number {
+  WHOLE[0] = 0;
   if (!seen(x, y, z, fp)) return 0;
   if (of !== w) {
     ONES.clear();
@@ -147,5 +148,6 @@ export function bandsAt(w: World, x: number, y: number, z: number, fp: number): 
   if (strong <= 0) return 0;
   // How steep it is round here, and all one way: over a crest, a hollow or crumpled ground the ways cancel, and no band is drawn.
   const one = smooth(ONE_WAY, ONE_WAY_FULL, (Math.sqrt(ux * ux + uy * uy + uz * uz) * LONG) / all);
+  WHOLE[0] = one;
   return (one * re) / Math.sqrt(re * re + im * im + 0.25 * strong);
 }

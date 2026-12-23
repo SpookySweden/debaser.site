@@ -15,7 +15,7 @@ function where(L) {
 const ease = (f) => f * f * (3 - 2 * f);
 const steer = (cam, n, T) => { if (n < FALL) cam.lhAim = Math.log(TOP - 1) + (Math.log(LOW - 1) - Math.log(TOP - 1)) * ease(n / FALL); else T.cameraPan(cam, 0, Number(opt('pace', '0.004')) * ease(Math.min(1, (n - FALL) / 120))); };
 function half(on, each, only = null) {
-  const L = load(); L.FIN.READ.on = true; L.LIFE.GROWN.on = true; L.LIFE.GROWN.thirst.on = false; const over = where(L); L.LIFE.GROWN.thirst.on = on;
+  const L = load({ plants: opt('long', null) ? [['grown/thirst.ts', 'LONG = 0.0028;', `LONG = ${opt('long')};`]] : [] }); L.FIN.READ.on = true; L.LIFE.GROWN.on = true; L.LIFE.GROWN.thirst.on = false; const over = where(L); L.LIFE.GROWN.thirst.on = on;
   const upto = only === null ? FRAMES : Math.max(...only) + 1; fly(L, { kind, nth: Number(nth), path: 'down', frames: FRAMES, W, H, away: LOW, over, steer, upto, every: only === null ? 2 : only.reduce(function gcd(a, b) { return b ? gcd(b, a % b) : a; }), noon: true }, (f) => { if (only === null || only.includes(f.n)) each(f); });
 }
 if (require.main === module) (async () => {

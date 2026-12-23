@@ -24,7 +24,7 @@ function square(L, w, net, p, level, side) {
 }
 module.exports = { belts, square, inkOf };
 if (require.main === module) (async () => {
-  const [out, lv = '8', ...which] = process.argv.slice(2); const level = Number(lv); const L = load(); L.LIFE.GROWN.on = true; const rows = [];
+  const [out, lv = '8', ...which] = process.argv.slice(2); const level = Number(lv); const L = load({ plants: process.env.LONG ? [['grown/thirst.ts', 'LONG = 0.0028;', `LONG = ${process.env.LONG};`]] : [] }); L.LIFE.GROWN.on = true; const rows = [];
   const flat = process.env.FLAT === '1';
   for (const id of which.length ? which : ['temperate:0', 'temperate:2']) {
     const [kind, nth] = id.split(':'); const pair = [false, true].map((on) => { L.LIFE.GROWN.thirst.on = on; const { w } = worldOf(L, kind, Number(nth)); const net = L.T.makeRivers(w); L.T.bakeRiversSome(net, Infinity); return { w, net }; });
