@@ -121,9 +121,12 @@ export type Storms = {
   told: boolean;
   /** The storm you are in, all round you (`stormAir`). */
   air: Float32Array;
+  /** INSIDE A STORM (`inside.ts`): the air's clock as last drawn, the way the wind goes and how far it has blown the cloud (the planet's frame); the flash now, the sky's clock as it struck, and how many there have been. */
+  inside: { clock: number; way: [number, number, number]; blown: [number, number, number]; flash: { slot: number; x: number; y: number; z: number; bolt: boolean; power: number }; struck: number; count: number };
 };
+const makeInside = (): Storms['inside'] => ({ clock: NaN, way: [NaN, NaN, NaN], blown: [0, 0, 0], flash: { slot: NaN, x: 0, y: 0, z: 0, bolt: false, power: 0 }, struck: -Infinity, count: 0 });
 
-export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], drawn: false, picture: null, marked: new Map(), under: new Map(), cell: 4, rings: [], told: true, air: new Float32Array(0) });
+export const makeStorms = (): Storms => ({ key: -1, tick: NaN, list: [], log: [], ride: null, globe: false, tags: [], drawn: false, picture: null, marked: new Map(), under: new Map(), cell: 4, rings: [], told: true, air: new Float32Array(0), inside: makeInside() });
 
 /* ================================================================== finding them */
 
@@ -257,7 +260,7 @@ const on: Vec = { x: 0, y: 0, z: 0 };
  * grid's sun laid over the planet's (`sunX`, `sunZ`: toward it). TERRAIN's globe and the plain disc lay the grid's columns
  * opposite ways round from there (`globe.ts` cloudAt, `closeup.ts` cloudDisc); the ring follows the one that drew the planet.
  */
-function onGround(x: number, y: number, z: number, grid: Climate, sunX: number, sunZ: number, globe: boolean): Vec {
+export function onGround(x: number, y: number, z: number, grid: Climate, sunX: number, sunZ: number, globe: boolean): Vec {
   const across = Math.hypot(x, z);
   const from = Math.atan2(z, x) - grid.sunAt;
   const lon = Math.atan2(sunZ, sunX) + (globe ? from : -from);
@@ -483,9 +486,9 @@ export type StormView = {
   solids: readonly Box[];
 };
 
-const seen = { x: 0, y: 0 };
+export const seen = { x: 0, y: 0 };
 /** Where a spot of the ground (a unit vector, the planet's frame) is on the screen; false when it is round the far side. */
-function project(v: StormView, w: number, h: number, qx: number, qy: number, qz: number): boolean {
+export function project(v: StormView, w: number, h: number, qx: number, qy: number, qz: number): boolean {
   const b = v.camera;
   if (b !== null) {
     // Past the horizon, or behind the view.

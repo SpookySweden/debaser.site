@@ -170,6 +170,12 @@ function seat(w: number, h: number, cx: number, cy: number, r: number, look: Dec
   }
 }
 
+/** INSIDE A STORM (`inside.ts`): the same view, for whatever else is looked at from here: read it before the next world is drawn. */
+export function deckRays(w: number, h: number, cx: number, cy: number, r: number, look: DeckLook): { eye: Float64Array; at: Float64Array; across: Float64Array; down: Float64Array } {
+  seat(w, h, cx, cy, r, look);
+  return { eye, at, across, down };
+}
+
 /** Where cell (x, y) meets the world (a point of its unit ball, at its edge for a cell that just misses it); says how far off. */
 const spot = new Float64Array(3);
 let slant = 1;
