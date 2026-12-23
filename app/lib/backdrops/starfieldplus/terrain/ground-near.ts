@@ -153,10 +153,11 @@ function landed(q: Float64Array, fp: number): number {
   AT.foot = 9;
   if (loose && h > 0) h = Math.max(0.001, heightOn(face, a, b, Math.max(fp * 2.8, 1.5e-3)));
   const stream = wetAbout(face, a, b, Math.max(fp * 1.5, 1.3e-4), 5, Math.max(fp, 6e-5));
-  const lake = stream > 0 || slope < 3 ? wetAbout(face, a, b, Math.max(fp * 3, 3.6e-4), 9, Math.max(fp, 1.2e-4)) : 0;
+  const lake = wetAbout(face, a, b, Math.max(fp * 3, 3.6e-4), 9, Math.max(fp, 1.2e-4));
   const wet = stream + (lake - stream) * smooth(0.3, 0.42, lake);
   AT.wet = wet;
-  if (wet > 0.35) h = Math.min(h, heightOn(face, a, b, Math.max(fp, 6e-5)));
+  // (Evenly: read broad here and finely there, a pond stood in a fence of posts.)
+  if (wet > 0.04) h += (Math.min(h, heightOn(face, a, b, Math.max(fp, 6e-5))) - h) * smooth(0.04, 0.42, wet);
   // (How near water is, in one smooth reading: asked in jumps, walls and woods came and went along every shore as posts.)
   readOn(face, a, b, 7e-4);
   const broad = R.wet;
@@ -178,11 +179,11 @@ function landed(q: Float64Array, fp: number): number {
   const near = 1 - smooth(1e-4, 4e-4, fp);
   // (Not at the water's edge: there the land lies as it is, or a step could stand lower than the lake beside it.)
   const falls = near * smooth(2.1, 3.6, slope) * (loose ? hard : 1) * (1 - smooth(0.03, 0.4, shore));
-  const crag = near * smooth(0.48, 0.76, h) * smooth(3.5, 8, slope);
+  const crag = near * smooth(0.34, 0.56, h) * smooth(3.5, 7, slope);
   AT.falls = falls;
   AT.crag = crag;
   const whole = h;
-  if (hard > 0 && near > 0 && wet < 0.2) h += (Math.max(0.004, broken(face, a, b, 0.75 - 0.4 * crag)) - h) * hard * near * smooth(0.1, 0.5, Math.max(falls, crag)) * (1 - smooth(0.02, 0.2, shore));
+  if (hard > 0 && near > 0 && wet < 0.2) h += (Math.max(0.004, Math.min(h + 0.07, broken(face, a, b, 0.75 - 0.4 * crag))) - h) * hard * near * smooth(0.1, 0.5, Math.max(falls, crag)) * (1 - smooth(0.02, 0.2, shore));
   // Water is level: its own height, whatever the land about it does.
   if (wet > 0.42) {
     AT.falls = 0;
@@ -270,7 +271,7 @@ export const NEAR_GROUND: Look = {
       const dim = Math.max(strong, face < 0 ? -face : 0);
       let ink = base;
       if (wet) ink = mix(base, mix(shade(base, 0.6), VIOLET, 0.24), strong);
-      else if (dim > 0) ink = mix(mix(base, GOLD, 0.1 * (1 - day)), mix(shade(base, 0.62), VIOLET, 0.24 + 0.14 * (1 - day)), dim);
+      else if (dim > 0) ink = mix(mix(base, GOLD, 0.1 * (1 - day)), mix(shade(base, 0.64), VIOLET, 0.15 + 0.17 * (1 - day)), dim);
       else if (face > 0) ink = mix(mix(shade(base, 1.1), white, cold || b === BIOME.DUNES ? 0.16 : 0.2), GOLD, (0.1 + 0.4 * (1 - day)) * face);
       else ink = mix(shade(base, 0.84 + 0.16 * day), GOLD, 0.18 * (1 - day));
       return dusk >= 1 ? ink : mix(mix(shade(ink, 0.12), VIOLET, 0.12), ink, dusk);
@@ -328,7 +329,8 @@ export const NEAR_GROUND: Look = {
     if (at.dune > 0.55 && steepHere > 0.06) {
       const g = Math.max(1e-6, Math.hypot(c.g[0], c.g[1], c.g[2]));
       const s = -(c.g[0] * FROM.x + c.g[1] * FROM.y + c.g[2] * FROM.z) / g;
-      return done(lit(INK.sand, s > 0.1 ? 1 : s < -0.1 ? -1 : 0));
+      // (Where a field of dunes runs out its last slip faces go with it, evenly: cut off, they lay about as dark scraps.)
+      return done(lit(INK.sand, s > 0.1 ? 1 : s < -0.1 ? -smooth(0.55, 0.9, at.dune) : 0));
     }
     // Woods: a flat top, and a dark edge where the patch stands over the meadow.
     if (at.wood > 0.5 || (at.wood > 0 && steepHere > 0.3)) {
