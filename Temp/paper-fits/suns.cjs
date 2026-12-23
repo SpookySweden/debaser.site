@@ -10,7 +10,7 @@ const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 
 const REDDEST = 0.05, STEP = 1.66, LIVING = ['GRASS', 'BROADLEAF', 'NEEDLE', 'MOSS', 'MARSH', 'STRAW'];
 /** The sun's heat; how light grass is; and the hues: grass, broadleaf, needle, moss, marsh, dry grass (their lightness comes from the ladder). */
 const SUNS = [
-  [0.05, 0.054, [90, 60, 68], [70, 42, 55], [52, 43, 66], [92, 80, 90], [74, 50, 46], [102, 74, 62]], // near black, with a breath (no more) of wine and violet
+  [0.05, 0.054, [96, 57, 67], [75, 38, 54], [53, 40, 74], [92, 80, 90], [74, 50, 46], [102, 74, 62]], // near black, with a breath (no more) of wine and violet
   [0.12, 0.215, [146, 130, 40], [100, 82, 30], [66, 64, 40], [142, 132, 86], [112, 92, 26], [176, 134, 62]], // olive and bronze; rust lies between it and the red (woods as brown as the earth itself looked like bare earth)
   [0.2, 0.27, [134, 146, 54], [88, 98, 42], [50, 70, 52], [142, 138, 100], [104, 100, 38], [176, 152, 74]],
   [0.3, 0.285, [112, 158, 66], [50, 110, 52], [28, 70, 68], [140, 142, 112], [100, 108, 42], [172, 158, 80]], // ours, to 0.5: as he likes it
