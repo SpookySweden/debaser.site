@@ -42,7 +42,8 @@ counts as a lit cell. With no band at all it is 5 to 7. The rim's distance diffe
 ## Not proved, and what to know
 
 - **Speed: to be timed on the laptop.** The whole map and the resting view at 44:00 to 46:00, DETAIL HIGH; and minutes 36, 40 and 44 against `main` (`Temp/red-glow/laptop.cjs`), which this
-  machine can't do. SPEED_LINE
+  machine can't do. Here, only as a pointer (`Temp/drawing-in-fates/speed.cjs`, a step and a picture, off / on): 36:00 5.0 / 6.5 ms;
+  40:00 4.7 / 4.6; 44:00 6.1 / 4.0; 46:00 7.6 / 3.5; the old law at 32:00, 5.6. So 36:00 is the one to look at: more galaxies are still there. A universe takes a quarter longer to make (127 ms for 102).
 - **More happens late in the hour:** 49 meetings a minute for 31, and 40 great collisions an hour for 31. If that is too many it is one number (`GREAT.thin`).
 - **The heaviest hole stays on the map to the end, with its ring**, as in the film Luke liked. So does a hole that ends right on top of it.
 - THE BLOCK (the hidden test page where the map is turned) has galaxies of its own off the map; those still go by the old dates. The map's own in it are right.
