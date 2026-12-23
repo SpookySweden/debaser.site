@@ -113,6 +113,9 @@ export type Net = {
   /** Per patch: least and most height of both maps; 1 water, 2 land, 0 both; the kinds in it (a bit each); 1 all in shadow, 2 its edge in it; its lake's height and its parent's; how steep it lies about there, on both; how a wall stands to the sun (-1 dark to 1 lit); how far its land bends off straight. */
   low: Float32Array;
   top: Float32Array;
+  /** The highest land of a patch and the eight round it, on its own map and on its parent's. */
+  peak: Float32Array;
+  upPeak: Float32Array;
   how: Uint8Array;
   mask: Uint8Array;
   edges: Uint8Array;
@@ -241,7 +244,7 @@ function netOf(t: Tile): Net {
   const on = o === null ? EVERY : 1;
   b = {
     t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN),
-    pond: null, upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2), upLake: new Float32Array(N2),
+    pond: null, upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), peak: new Float32Array(N2), upPeak: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2), upLake: new Float32Array(N2),
     broad: new Float32Array(N2), upBroad: new Float32Array(N2), tone: new Float32Array(N2), upTone: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), bLow: new Float32Array(16), bTop: new Float32Array(16), bOne: new Uint8Array(16),
     key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cu: 0, cv: 0, at0: -1, cast: NaN, used: V.frame,
   };
@@ -263,6 +266,10 @@ function netOf(t: Tile): Net {
       upWet[k] = G[q];
     }
   }
+  if (o !== null) {
+    asDrawn(up);
+    asDrawn(upWet);
+  }
   // THE KINDS: which there are, on this map and on its parent's where it lies; and each one's share, where there is more than one.
   const K = s.kind;
   const Q = os.kind;
@@ -276,7 +283,7 @@ function netOf(t: Tile): Net {
     for (let n = 0; n < kinds.length; n += 1) bits[kinds[n]] = 1 << n;
     if (kinds.length > 1) {
       b.share = kinds.map((kind) => shareOf(s.about, kind, 0, 0, EVERY));
-      b.upShare = o === null ? b.share : kinds.map((kind) => shareOf(os.about, kind, oi, oj, 1));
+      b.upShare = o === null ? b.share : kinds.map((kind) => asDrawn(shareOf(os.about, kind, oi, oj, 1)));
     }
   }
   const { low, top, how, mask, lake, upLake, bend, broad, upBroad } = b;
@@ -286,8 +293,32 @@ function netOf(t: Tile): Net {
   const q2 = o === null ? q : aboutOf(o);
   const R2 = q2.rise ?? risesOf(q2);
   let pond = false;
+  // THE LAKES first: how high each patch's lies, on both maps; then the land about it comes to it (`toWater`).
+  let lakes = false;
   for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
-    let lo = 99, hi = -99, wl = 999, wh = -1, wettest = -1, lk = 0, off = 0;
+    let wh = -1, wettest = -1, lk = 0;
+    const c0 = j * 2 * N + i * 2;
+    for (let n = 0; n < 9; n += 1) {
+      const k = c0 + ((n / 3) | 0) * N + (n % 3);
+      if (wet[k] > wh) wh = wet[k];
+      if (upWet[k] > wh) wh = upWet[k];
+      if (wet[k] > wettest) { wettest = wet[k]; lk = h[k]; }
+    }
+    if (wh < WET) continue;
+    const a = t.a0 + ((i + 0.5) / S) * t.side, c = t.b0 + ((j + 0.5) / S) * t.side;
+    lk = levelAt(t, a, c, lk);
+    if (lk <= 0.005) continue;
+    // (Which of its two a patch of water is, a lake or the sea, is one answer for both maps.)
+    lake[p] = lk;
+    upLake[p] = o === null ? lk : Math.max(0.005, levelAt(o, a, c, lk));
+    lakes = true;
+  }
+  if (lakes) {
+    toWater(h, wet, lake);
+    toWater(up, upWet, upLake);
+  }
+  for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
+    let lo = 99, hi = -99, wl = 999, wh = -1, off = 0;
     const c0 = j * 2 * N + i * 2;
     for (let n = 0; n < 9; n += 1) {
       const k = c0 + ((n / 3) | 0) * N + (n % 3);
@@ -300,7 +331,6 @@ function netOf(t: Tile): Net {
       if (upWet[k] < wl) wl = upWet[k];
       if (wet[k] > wh) wh = wet[k];
       if (upWet[k] > wh) wh = upWet[k];
-      if (wet[k] > wettest) { wettest = wet[k]; lk = a; }
     }
     for (const A of [h, up]) {
       const a = A[c0], c = A[c0 + 2], d = A[c0 + 2 * N], e = A[c0 + 2 * N + 2];
@@ -309,14 +339,6 @@ function netOf(t: Tile): Net {
     low[p] = lo;
     top[p] = hi;
     how[p] = wl >= WET ? 1 : wh < WET ? 2 : 0;
-    if (wh >= WET && (wl < WET || lk > 0.005)) {
-      const a = t.a0 + ((i + 0.5) / S) * t.side, c = t.b0 + ((j + 0.5) / S) * t.side;
-      lk = levelAt(t, a, c, lk);
-      upLake[p] = o === null ? lk : levelAt(o, a, c, lk);
-    }
-    // (Which of its two a patch of water is, a lake or the sea, is one answer for both maps.)
-    lake[p] = lk > 0.005 ? lk : 0;
-    upLake[p] = lk > 0.005 ? Math.max(0.005, upLake[p]) : 0;
     if (lake[p] > 0 && how[p] !== 2) pond = true;
     bend[p] = off;
     if (kinds.length === 1) mask[p] = 1;
@@ -331,6 +353,11 @@ function netOf(t: Tile): Net {
     const am = t.a0 + ((i + 0.5) / S) * t.side, cm = t.b0 + ((j + 0.5) / S) * t.side;
     broad[p] = Math.max(1e-6, inTile(R, 1, 0, q, am, cm));
     upBroad[p] = q2 === q ? broad[p] : Math.max(1e-6, inTile(R2, 1, 0, q2, am, cm));
+  }
+  for (const [A, out] of [[h, b.peak], [up, b.upPeak]] as const) for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
+    let most = -9;
+    for (let y = j > 0 ? j * 2 - 2 : 0, e = Math.min(N - 1, j * 2 + 4); y <= e; y += 1) for (let x = i > 0 ? i * 2 - 2 : 0, k = y * N + x, g = Math.min(N - 1, i * 2 + 4); x <= g; x += 1, k += 1) if (A[k] > most) most = A[k];
+    out[p] = most;
   }
   if (pond) {
     // (How far out from its shore a lake's place lies: how much of the ground is water round it, read off a tile two up.)
@@ -348,6 +375,7 @@ function netOf(t: Tile): Net {
       }
     }
   }
+  if (b.upPond !== null && o !== null) asDrawn(b.upPond);
   shadeNet(b);
   s.net = b;
   LIVE.push(b);
@@ -357,6 +385,15 @@ function netOf(t: Tile): Net {
   return b;
 }
 const NONE = new Float32Array(0);
+/**
+ * A parent's numbers at its child's places, as the parent itself has them: at every second one its own, between those the middle. (Read off its smooth ground at all of them, a sharp summit was there for the
+ * child and not for its parent, and where the two met it stood as a post.) (A tile begins at the middle or the side of its parent: its first place is one of the parent's own.)
+ */
+function asDrawn(A: Float32Array): Float32Array {
+  for (let j = 0; j < N; j += 2) for (let i = 1; i < N; i += 2) A[j * N + i] = (A[j * N + i - 1] + A[j * N + i + 1]) / 2;
+  for (let j = 1; j < N; j += 2) for (let i = 0; i < N; i += 1) A[j * N + i] = (A[(j - 1) * N + i] + A[(j + 1) * N + i]) / 2;
+  return A;
+}
 /** What the engine leaves where there is ground, before the net is laid over it. */
 export const HOLE = 0x00010203;
 const BITS = new Uint8Array(256);
@@ -400,6 +437,21 @@ function levelAt(t: Tile, a: number, c: number, or: number): number {
     if (best >= 250) break;
   }
   return high;
+}
+
+/**
+ * THE LAND COMES TO ITS LAKE: where the ground about a lake lies lower than its water (finer land does, here and there, that the lake was not made for), it is raised to it, whole at the shore and less and
+ * less as far as the water is felt. Else the lake stood over its own bank, and what lay between was a fence of posts.
+ */
+const LEVEL = new Float32Array(NN);
+function toWater(H: Float32Array, wet: Float32Array, lake: Float32Array): void {
+  LEVEL.fill(0);
+  for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
+    const l = lake[p];
+    if (l <= 0) continue;
+    for (let y = Math.max(0, j * 2 - 4), e = Math.min(N - 1, j * 2 + 6); y <= e; y += 1) for (let x = Math.max(0, i * 2 - 4), k = y * N + x, g = Math.min(N - 1, i * 2 + 6); x <= g; x += 1, k += 1) if (l > LEVEL[k]) LEVEL[k] = l;
+  }
+  for (let k = 0; k < NN; k += 1) if (LEVEL[k] > H[k] && wet[k] > 0) H[k] += (LEVEL[k] - H[k]) * smooth(wet[k] / 100);
 }
 
 /** A number kept at a tile's samples (`many` to each, this the `one`th), read between them. */
@@ -663,6 +715,13 @@ function tidyWalls(): void {
       }
     }
     if (long < WALL_LONG) for (let r = wallAt[o + 1], i = r * W + x; r <= wallAt[o + 2]; r += 1, i += W) px[i] = ink;
+    else if (x > 0 && x < W - 1 && wallAt[o + 2] + 1 < HH) {
+      // (A tooth: a column that goes lower than both beside it. It ends where they do.)
+      const under = px[(wallAt[o + 2] + 1) * W + x];
+      let r = wallAt[o + 2], i = r * W + x;
+      while (r > wallAt[o + 1] && wallMap[i - 1] === 0 && wallMap[i + 1] === 0) { r -= 1; i -= W; }
+      if (r > wallAt[o + 1]) for (r += 1, i += W; r <= wallAt[o + 2]; r += 1, i += W) px[i] = under;
+    }
   }
   for (let n = 0; n < walls; n += 1) for (let o = n * 4, r = wallAt[o + 1], i = r * W + wallAt[o]; r <= wallAt[o + 2]; r += 1, i += W) wallMap[i] = 0;
   walls = 0;
@@ -901,7 +960,7 @@ function snip(A: Float64Array, count: number, field: number, cut: number, keep: 
   return n;
 }
 /** What the patch being cut is of, for the pieces it gives. */
-const CUT: { thin: number; lake: number; lakeMore: number; isLake: boolean; edges: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { thin: 0, lake: 0, lakeMore: 0, isLake: false, edges: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
+const CUT: { peak: number; thin: number; lake: number; lakeMore: number; isLake: boolean; edges: number; shaded: number; kind: number; lands: number; waters: number; to: Float32Array; at: number; after: Next } = { peak: 0, thin: 0, lake: 0, lakeMore: 0, isLake: false, edges: 0, shaded: 0, kind: 0, lands: 0, waters: 0, to: NONE, at: 0, after: () => {} };
 const LANDS = new Uint8Array(8);
 const WATERS = new Uint8Array(8);
 type Next = (A: Float64Array, count: number) => void;
@@ -924,8 +983,9 @@ function give(A: Float64Array, count: number, what: number, which: number): void
   P[o + 5] = what === 2 ? 0 : bedOf(z);
   o += HEAD;
   const lying = above && what !== 2;
-  const base = what === 2 ? lake : (which & 1) === 0 ? z : z - thin;
-  const more = above ? 0 : what === 2 ? lakeMore : (which & 1) === 0 ? 0 : thin;
+  const by = above || what === 2 || which === 0 ? 1 : standsBy(CUT.peak - z, thin);
+  const base = what === 2 ? lake : (which & 1) === 0 ? z - (1 - by) * thin : z - thin;
+  const more = above ? 0 : what === 2 ? lakeMore : (which & 1) === 0 ? 0 : thin * by;
   for (let k = 0, a = 0; k < count; k += 1, a += VERT, o += CORNER) {
     P[o] = A[a];
     P[o + 1] = A[a + 1];
@@ -935,6 +995,11 @@ function give(A: Float64Array, count: number, what: number, which: number): void
   }
   CUT.at = o;
 }
+/**
+ * How far a sheet stands (0 to 1) whose land hardly comes over its cut, `over` heights at the most round about: a top that only just reaches the next sheet grows out of the one under it. Whole at once,
+ * a summit wore a post one cell wide, and a ridge along a cut a fence of them.
+ */
+const standsBy = (over: number, thin: number): number => smooth(over / (0.4 * thin));
 /** Both sides of one cut, the nearer first. */
 const inShade: Next = (B, n) => { CUT.shaded = 1; CUT.after(B, n); };
 const inSun: Next = (B, n) => { CUT.shaded = 0; CUT.after(B, n); };
@@ -1300,6 +1365,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
   PATCH.bare = STRATA.on && !V.told ? smooth((broad - BARE_FROM) / (BARE_FULL - BARE_FROM)) : 0;
   PATCH.tall = tTall[n];
   // (A LAKE lies as high as the sheet of land its shore is of, and rises with it: a hair higher or lower, and it stood over its own shore, or in a pit with a fence of posts.)
+  const peak = b.peak[p] * m + b.upPeak[p] * (1 - m);
   const level = Math.round((b.lake[p] * m + b.upLake[p] * (1 - m)) * 64) / 64;
   const pool = above ? 0 : Math.floor(level / thin + 1e-4);
   const lake = above ? level : (pool & 1) === 0 ? pool * thin : (pool - 1) * thin;
@@ -1314,7 +1380,8 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
       cFlat += 1;
       const odd = !above && how === 2 && (s0 & 1) === 1;
       const lying = above && how === 2;
-      const base = how === 1 ? lake : odd ? (s0 - 1) * thin : s0 * thin;
+      const by = above || how === 1 || s0 === 0 ? 1 : standsBy(peak - s0 * thin, thin);
+      const base = how === 1 ? lake : odd ? (s0 - 1) * thin : (s0 - 1 + by) * thin;
       for (let q = 0; q < 4; q += 1) {
         const c = (k + (q === 1 || q === 2 ? wide : 0) + (q > 1 ? wide * N : 0)) * 3;
         const o = q * CORNER;
@@ -1322,7 +1389,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
         PT[o + 1] = A[c + 1];
         PT[o + 2] = A[c + 2];
         PT[o + 3] = lying ? landAt(b, c / 3, m) : base;
-        PT[o + 4] = odd ? thin : how === 1 ? lakeMore : 0;
+        PT[o + 4] = odd ? thin * by : how === 1 ? lakeMore : 0;
       }
       piece(PT, 0, 4, rise, how === 1 ? 2 : 0, b.kinds[31 - Math.clz32(mask)], tint, b.edges[p], bedOf(s0 * thin));
       return true;
@@ -1343,6 +1410,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
     CUT.to = b.pool;
     CUT.at = b.fill;
     CUT.thin = thin;
+    CUT.peak = peak;
     CUT.lake = lake;
     CUT.lakeMore = lakeMore;
     CUT.isLake = b.lake[p] > 0;
