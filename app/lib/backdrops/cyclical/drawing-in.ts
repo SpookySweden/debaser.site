@@ -20,7 +20,7 @@ import { FALL as FALL_IN, GW, H, LAST_SWALLOW, W, evenRailsOf, patchesAt, type R
  * The switch, and the first cycle that goes by it (as `SCARS.from`): the first hour of 2026-12-24 at the default hour's count, so the web
  * people are in does not change under them. (At a shorter CYCLE the count is higher: there it is the law at once.) Off: every date is as before.
  */
-export const DRAWN = { on: false, from: 456 };
+export const DRAWN = { on: true, from: 456 };
 /** Whether cycle `n` is drawn in by this law. */
 export const drawnFrom = (n: number): boolean => DRAWN.on && n >= DRAWN.from;
 
