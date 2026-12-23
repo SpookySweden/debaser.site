@@ -264,9 +264,12 @@ function check() {
   }
 
   /* ------------------------------------------------------------------ 2. RESET */
-  if (part(2)) {
+  // (With every sun as it was, a galaxy's age putting some out; and with each living its own life by its galaxy's book.)
+  if (part(2)) for (const lives of [false, true]) {
+    need('starfieldplus/sun-now.js').SUNS_LIVE.on = lives;
     const state = open(0.72);
     into(state, dotOf(state, ['fading', 'spent', 'burning']));
+    frames(state, 60); // (SUNS LIVE AND DIE: its book is read a little a step; which suns are out is told by that.)
     const galaxy = state.galaxy;
     const { sb, systems } = galaxy;
     setClock(state, paceClock(B.HOUR_S));
@@ -321,6 +324,7 @@ function check() {
       assert.deepEqual(weigh(k), before, `${what}: RESET twice, and two seconds on, the same`);
       sb.grown[k] = 1;
     }
+    if (lives) { console.log(`  2. RESET, suns living by their book: ${cases.map(([what]) => what).join(', ')}: the same`); continue; }
     // A dwarf its galaxy's age no longer makes one (time dragged back while it was loose) comes back whole.
     const k = dwarfs[0];
     openCard(k);

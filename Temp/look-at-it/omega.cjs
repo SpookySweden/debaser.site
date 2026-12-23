@@ -68,6 +68,8 @@ function patch(source) {
   swap(/(context\.putImageData\(image, 0, 0\);)/, (m) => `${m} if (globalThis.__look) { const k = globalThis.__look; k.far = globalThis.__lookFar ?? []; globalThis.__lookFar = []; k.w = image.width; k.h = image.height; k.pixels = pixels; k.ground = ground; k.frames = (k.frames ?? 0) + 1; k.onFrame?.(pixels, image.width, image.height); }`);
   // The kinds of world, as the ground itself knows them.
   swap(/function driveSeen\(state\) \{/, (m) => `${m}\n globalThis.__lookWorld = (s, k, p) => ${named('terrainWorld')}(s.terrain, s.systems, k, p);`);
+  // Whether a sun is out yet, or out for good (SUNS LIVE AND DIE; none to ask while that is off).
+  swap(/function sunHere\(state, k\) \{/, (m) => `globalThis.__lookSun = SUNS_LIVE.on ? sunHere : undefined;\n${m}`);
   swap(/function dotAt\(([^)]*)\) \{/, (m) => `${m}\n globalThis.__lookMeetings = (cycle) => ${named('meetingsSoon')}(cycle, 200, () => performance.now());`);
   // `--white`: what the missing white (claude/missing-white) would change, shown without it: `#fff` read as `#ffffff`.
   if (process.argv.includes('--white')) swap(/function pixelFromHex\(value\) \{/, (m) => `${m} value = value.trim().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3');`);
