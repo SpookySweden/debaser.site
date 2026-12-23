@@ -43,14 +43,14 @@ async function main() {
   const FACES = [[1, 0, 0, 0, 0, -1, 0, 1, 0], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1, 0, 1, 0, 0, 0, 0, -1], [0, -1, 0, 1, 0, 0, 0, 0, 1], [0, 0, 1, 1, 0, 0, 0, 1, 0], [0, 0, -1, -1, 0, 0, 0, 1, 0]];
   const cur = []; const tileOf = (n, f, X, Y) => { const i = Math.floor(X / CORE), j = Math.floor(Y / CORE); let c = cur[n]; if (c === undefined || c.f !== f || c.i !== i || c.j !== j) c = cur[n] = maps.done(n, f, i, j); return c; };
   /** One map at one place: its top (smooth between samples, but sheer where the land is), the sample it stands on. */
-  const say1 = () => ({ inWall: 0,  form: 2, hollow: 0, fall: 0, patch: 0, line: 0, near: 0, z: 0, kind: 0, light: 1, made: 4, face: 1, base: 0, roof: 0, sheer: false });
+  const say1 = () => ({ stuff: 0,  inWall: 0,  form: 2, hollow: 0, fall: 0, patch: 0, line: 0, near: 0, z: 0, kind: 0, light: 1, made: 4, face: 1, base: 0, roof: 0, sheer: false });
   function read(o, n, f, a, b) {
     const s = 2 ** n, x = (a + 1) * s - 0.5, y = (b + 1) * s - 0.5; const N2 = 2 * s; const X = clamp(Math.floor(x), 0, N2 - 1), Y = clamp(Math.floor(y), 0, N2 - 1), u = clamp(x - X, 0, 1), v = clamp(y - Y, 0, 1);
     const t = tileOf(n, f, X, Y); const c = (Y - t.j * CORE + M) * G + X - t.i * CORE + M; const T = t.top; const z0 = T[c], z1 = T[c + 1], z2 = T[c + G], z3 = T[c + G + 1]; const lo = Math.min(z0, z1, z2, z3), hi = Math.max(z0, z1, z2, z3); const near = c + (u > 0.5 ? 1 : 0) + (v > 0.5 ? G : 0);
     o.sheer = (hi - lo) * TALL > 1.1 * cellOf(n); o.z = o.sheer ? T[near] : (z0 * (1 - u) + z1 * u) * (1 - v) + (z2 * (1 - u) + z3 * u) * v;
     // (What lies there: of the four about it, the one with most by nearness.)
     let best = near; const A = t.kind, Li = t.light; const code = (k) => A[k] * 4 + Li[k]; const cs = [code(c), code(c + 1), code(c + G), code(c + G + 1)], ws = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v]; if (cs[0] !== cs[1] || cs[0] !== cs[2] || cs[0] !== cs[3]) { let m = -1; for (let p = 0; p < 4; p += 1) { let q = 0; for (let r = 0; r < 4; r += 1) if (cs[r] === cs[p]) q += ws[r]; if (q > m) { m = q; best = c + (p & 1) + (p >> 1) * G; } } }
-    o.kind = A[best]; o.light = Li[best]; o.form = t.form[near]; o.hollow = t.hollow[near]; o.fall = t.fall[near]; o.patch = t.patch[near]; o.line = t.line[near]; o.near = t.near; o.made = t.made[near]; o.face = t.face[near]; o.inWall = t.inWall[near]; o.base = t.base[near]; o.roof = t.roof[near];
+    o.kind = A[best]; o.stuff = A[near]; o.light = Li[best]; o.form = t.form[near]; o.hollow = t.hollow[near]; o.fall = t.fall[near]; o.patch = t.patch[near]; o.line = t.line[near]; o.near = t.near; o.made = t.made[near]; o.face = t.face[near]; o.inWall = t.inWall[near]; o.base = t.base[near]; o.roof = t.roof[near];
   }
   const CLASS = Object.keys(K); const memo = new Map(); const rgbOf = (c) => (c[0] | (c[1] << 8) | (c[2] << 16)) >>> 0;
   /** The ink of a flat place, or of a wall at a height of it. */
@@ -66,8 +66,8 @@ async function main() {
         let y = (light(c) + 0.05) * step - 0.05; let near = inkAt(c, Math.max(0.006, Math.min(0.82, y))); if (step < 0.75) near = mix(near, [38, 40, 92], 0.16); if (dark > 0 || muStep < 0.3) near = lit(near, 1, how); return nr === 4 ? near : mix(far(), near, nr / 4); };
     }
     else {
-      const thin = o.roof - o.base < 0.03 || o.made === 4; const u = thin ? 0 : clamp((zz - o.base) / (o.roof - o.base), 0, 1); const part = thin ? 0 : u > 0.86 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0; const l = o.face >= 2 ? 2 : o.face === 1 ? 1 : 0; key = 256 + (((o.kind * 8 + (thin ? 7 : o.made)) * 4 + part) * 4 + l);
-      make = () => { let c = INKS[CLASS[o.kind]]; if (thin) c = c.map((z) => z * 0.72); else if (o.made === 3) c = part === 3 ? [236, 240, 248] : mix(INKS.ICE, [70, 104, 168], [0.8, 0.5, 0.2][part]); else if (o.made === 1) c = part === 3 ? c.map((z) => Math.min(255, z * 1.12)) : mix(INKS.ROCK, INKS.SOIL, part === 2 ? 0.75 : 0.45); else c = part === 3 ? mix([168, 150, 140], c, 0.15) : part === 2 ? [140, 118, 108] : part === 1 ? [104, 82, 82] : [78, 62, 68]; return lit(c.map(Math.round), l, { sun: muStep, night: dark / 8 }); };
+      const thin = o.roof - o.base < 0.03 || o.made === 4; const u = thin ? 0 : clamp((zz - o.base) / (o.roof - o.base), 0, 1); const part = thin ? 0 : u > 0.86 ? 3 : u > 0.5 ? 2 : u > 0.2 ? 1 : 0; const l = o.face >= 2 ? 2 : o.face === 1 ? 1 : 0; key = 65536 + (((o.stuff * 8 + (thin ? 7 : o.made)) * 4 + part) * 4 + l);
+      make = () => { let c = INKS[CLASS[isWet(o.stuff) ? 0 : o.stuff]]; if (thin) c = c.map((z) => z * 0.72); else if (o.made === 3) c = part === 3 ? [236, 240, 248] : mix(INKS.ICE, [70, 104, 168], [0.8, 0.5, 0.2][part]); else if (o.made === 1) c = part === 3 ? c.map((z) => Math.min(255, z * 1.12)) : mix(INKS.ROCK, INKS.SOIL, part === 2 ? 0.75 : 0.45); else c = part === 3 ? mix([168, 150, 140], c, 0.15) : part === 2 ? [140, 118, 108] : part === 1 ? [104, 82, 82] : [78, 62, 68]; return lit(c.map(Math.round), l, { sun: muStep, night: dark / 8 }); };
     }
     const id = (key * 64 + Math.round((clamp(muStep, -0.2, 0.36) + 0.2) * 60)) ; let c = memo.get(id); if (c === undefined) { c = make(); memo.set(id, c); } return c;
   }
@@ -97,7 +97,7 @@ async function main() {
           const y = at(tau, z, sg);
           if (far < 0 ? y < seen : y > seen) {
             const mu = q[0] * sun[0] + q[1] * sun[1] + q[2] * sun[2]; const step = Math.min(long * 0.45, wide * 5) ; const steep = was >= 0 && (z - was) * TALL > 1.3 * Math.max(step, wide * 0.5) && facing < 0.995; const yFoot = steep ? at(tau, was, sg) : 0;
-            const way = dist / skyline; const part = airy * (Math.min(0.42, 0.5 * Math.max(0, way - 0.25) ** 1.2) * (1 - nearView) + nearView * Math.min(0.62, 0.66 * Math.max(0, way - 0.06) ** 0.8));
+            const way = dist / skyline; const part = airy * (Math.min(0.42, 0.5 * Math.max(0, way - 0.25) ** 1.2) * (1 - nearView) + nearView * Math.min(0.46, 0.5 * Math.max(0, way - 0.08) ** 0.85));
             const give = (rw) => { if (rw < 0 || rw >= h) return; const wall = steep && (far < 0 ? rw < yFoot : rw > yFoot); const zz = wall ? clamp(was + (z - was) * ((yFoot - rw) / Math.max(1e-6, yFoot - y)), Math.min(was, z), Math.max(was, z)) : z; let c0; if (mm <= 0) c0 = inkOf(A1, wall, zz, mu); else if (mm >= 1) c0 = inkOf(B1, wall, zz, mu); else { const c1 = inkOf(A1, wall, zz, mu), c2 = inkOf(B1, wall, zz, mu); c0 = c1 === c2 ? c1 : [c1[0] + (c2[0] - c1[0]) * mm, c1[1] + (c2[1] - c1[1]) * mm, c1[2] + (c2[2] - c1[2]) * mm]; }
               const o = (rw * w + x) * 3; for (let i = 0; i < 3; i += 1) R3[o + i] = c0[i] + (hz[i] - c0[i]) * part;
               DD[rw * w + x] = dist; KK[rw * w + x] = (mm < 0.5 ? A1 : B1).kind;
