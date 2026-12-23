@@ -1,7 +1,7 @@
 import { dye, mix, type Palette } from '../engine';
 import { ease } from './cycle';
 import { fft2 } from './fft';
-import { aim, aimRound, aimRow, along, BAYER, blend, cellsOf, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, look, patches, quarter, quarterK2, readRound, rowOf, rowRound, seenAs, SH, SIZE, slopesOf, SW, TAU, wholes, wrap, type FlatView, type RoundView, type SoupView } from './soup-grid';
+import { aim, aimRound, alike, aimRow, along, BAYER, blend, cellsOf, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, look, meld, patches, quarter, quarterK2, readRound, rowOf, rowRound, seenAs, SH, SHARP, SIZE, slopesOf, SOFT, SW, TAU, WALL, WALL2, wholes, wrap, type FlatView, type RoundView, type SoupView } from './soup-grid';
 
 /**
  * The end of CYCLICAL OMEGA's hot soup (`soup.ts`): THE CLEARING, 4:39 to 4:58 of the default hour. A glowing fog in which light
@@ -209,29 +209,34 @@ function drawInside(pixels: Int32Array, w: number, h: number, view: RoundView, c
   const run = 1 - clamp01((all - 0.12) / 0.86) ** 1.3;
   for (let k = 0; k < FOGS; k += 1) wall[k] = seenAs(reddened((0.63 + (0.29 * k) / (FOGS - 1)) * run, palette, ground), palette, ground);
   const walled = run > 0.02;
-  aimRound(0, view, w, h);
-  readRound(0, 0, c.edge);
-  readRound(0, 1, tones);
-  readRound(0, 2, c.faces);
-  readRound(0, 3, c.thick);
+  aimRound(SHARP, view, w, h);
+  readRound(SHARP, 0, c.edge);
+  readRound(SHARP, 1, tones);
+  readRound(SHARP, 2, c.thick);
+  aimRound(SOFT, view, w, h);
+  readRound(SOFT, 0, c.faces);
+  let two = false;
   if (walled) {
-    aimRound(1, { ...view, turns: size }, w, h);
-    readRound(1, 0, tones);
-    aimRound(2, { ...view, turns: size + 0.5 }, w, h);
-    readRound(2, 0, tones);
+    aimRound(WALL, { ...view, turns: size }, w, h);
+    readRound(WALL, 0, tones);
+    aimRound(WALL2, { ...view, turns: size + 0.5 }, w, h);
+    readRound(WALL2, 0, tones);
+    two = !alike(WALL, WALL2);
+    if (!two) meld(WALL, WALL2, next);
   }
   // (What it has run past comes into sight as its light goes.)
   const behind = Math.min(256, Math.round(run * 1.6 * 256));
   const empty = ground | 0;
   for (let y = 0; y < h; y += 1) {
     if (view.rough !== true || (y & 1) === 0) {
-      rowRound(0, 0, y, edges);
-      rowRound(0, 1, y, thicks);
-      rowRound(0, 2, y, faces);
-      rowRound(0, 3, y, bulk);
-      if (walled) {
-        rowRound(1, 0, y, walls);
-        rowRound(2, 0, y, finer);
+      rowRound(SHARP, 0, y, edges);
+      rowRound(SHARP, 1, y, thicks);
+      rowRound(SHARP, 2, y, bulk);
+      rowRound(SOFT, 0, y, faces);
+      if (walled) rowRound(WALL, 0, y, walls);
+      if (two) {
+        rowRound(WALL2, 0, y, finer);
+        for (let x = 0; x < w; x += 1) walls[x] += (finer[x] - walls[x]) * next;
       }
     }
     const by = (y & 3) << 2;
@@ -254,7 +259,7 @@ function drawInside(pixels: Int32Array, w: number, h: number, view: RoundView, c
       }
       let ink = pixels[i];
       if (walled) {
-        const lump = wall[Math.max(0, Math.min(FOGS - 1, ((walls[x] + (finer[x] - walls[x]) * next) * (FOGS - 1) + dots) | 0))];
+        const lump = wall[Math.max(0, Math.min(FOGS - 1, (walls[x] * (FOGS - 1) + dots) | 0))];
         ink = ink === 0 || behind === 256 ? lump : blend(ink, lump, behind);
       }
       pixels[i] = part < 1 ? blend(fogs[fog], ink === 0 ? empty : ink, (part * 256 + 0.5) | 0) : ink;

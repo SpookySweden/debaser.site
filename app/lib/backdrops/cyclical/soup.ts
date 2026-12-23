@@ -3,7 +3,7 @@ import { SEEING } from '../seeing/layers';
 import { ease } from './cycle';
 import { drawClearing, makeClearing, stretchAt, webAt, type Clearing } from './clearing';
 import { fft2 } from './fft';
-import { aim, aimRound, aimRow, along, BAYER, blend, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, look, patches, quarter, quarterK2, readRound, rowOf, rowRound, seenAs, SH, SIZE, SW, TAU, through, wholes, wrap, type SoupView } from './soup-grid';
+import { aim, aimRound, aimRow, along, BAYER, blend, clamp01, dealt, doubled, HALF, halfIm, halfRe, HH, HW, lawA, lawB, longOf, look, patches, quarter, quarterK2, readRound, rowOf, rowRound, seenAs, SH, SHARP, SIZE, SOFT, SW, TAU, through, wholes, wrap, type SoupView } from './soup-grid';
 
 /**
  * CYCLICAL OMEGA's hot soup: what the opening's colours turn into (3:00 of the default hour, `SOUP.from`), up to the oldest light, which
@@ -304,12 +304,12 @@ const TONES = 20;
 const LAGS = 0.5;
 /** How pale: unlike colours lying over one another. */
 const PALES = 7;
-const spectrum = new Int32Array(HUES * LIGHTS * PALES);
+const spectrum = new Int32Array((HUES + 1) * LIGHTS * PALES);
 const GOLDS = 6;
 const OPALS = 24;
 const pearl = new Int32Array(TONES * GOLDS);
 /** The same, its shades still touched by the spectrum it was mixed from. */
-const opal = new Int32Array(OPALS * TONES);
+const opal = new Int32Array((OPALS + 1) * TONES);
 type Name = Parameters<typeof dye>[1];
 /** The spectrum in the site's dyes, by how far round it each lies (0 to 1). */
 const WHEEL: readonly (readonly [number, Name, Name, number])[] = [
@@ -448,7 +448,8 @@ function makeInks(f: number, palette: Palette, ground: number): void {
   const opaline = 0.62 * (1 - through(f, [SOUP.bubbles[0] + 0.003, SOUP.sound[0] + 0.0075])) * (1 - 0.35 * through(f, SOUP.elements));
   inked.opaline = opaline;
   if (opaline > 0)
-    for (let c = 0; c < OPALS; c += 1) {
+    // (All the way round is the first again.)
+    for (let c = 0; c <= OPALS; c += 1) {
       const low = mix(cool, wheel(palette, c / OPALS), opaline);
       for (let k = 0; k < TONES; k += 1) opal[c * TONES + k] = mix(low, hot, (k / (TONES - 1)) ** (1 - 0.3 * opaline));
     }
@@ -458,7 +459,10 @@ function makeInks(f: number, palette: Palette, ground: number): void {
     const white = mix(hot, cool, 0.35);
     // The spectrum's colours lie over one another more and more as it opens: what they add up to is white.
     const mixed = 0.12 * fizz + 0.2 * bubbling;
-    for (let k = 0; k < HUES; k += 1) {
+    const washed = Array.from({ length: LIGHTS }, (_, l) => mix(night, white, 0.24 + (0.7 * l) / (LIGHTS - 1)) | 0);
+    const vellum = dye(palette, 'vellum');
+    const [paling, over] = [Math.round(mixed * 256), Array.from({ length: PALES }, (_, q) => Math.round((0.8 * 256 * q) / (PALES - 1)))];
+    for (let k = 0; k <= HUES; k += 1) {
       const own = wheel(palette, k / HUES);
       const lean = 0.1 * Math.sin(TAU * (0.78 - k / HUES));
       // (Its shade is the next colour down towards violet: a yellow dimmed is khaki.)
@@ -466,8 +470,10 @@ function makeInks(f: number, palette: Palette, ground: number): void {
       const half = mix(dark, wheel(palette, k / HUES + lean), 0.78);
       for (let l = 0; l < LIGHTS; l += 1) {
         const v = l / (LIGHTS - 1);
-        const ink = v < 0.3 ? mix(dark, half, v / 0.3) : v < 0.55 ? mix(half, own, (v - 0.3) / 0.25) : mix(own, dye(palette, 'vellum'), (v - 0.55) * 0.75);
-        for (let q = 0; q < PALES; q += 1) spectrum[(k * LIGHTS + l) * PALES + q] = mix(mix(ink, white, mixed), mix(night, white, 0.24 + 0.7 * v), (0.8 * q) / (PALES - 1));
+        const ink = v < 0.3 ? mix(dark, half, v / 0.3) : v < 0.55 ? mix(half, own, (v - 0.3) / 0.25) : mix(own, vellum, (v - 0.55) * 0.75);
+        // (In whole numbers: four thousand inks, forty times a second at the ten minutes' pace.)
+        const paler = blend(ink, white, paling);
+        for (let q = 0; q < PALES; q += 1) spectrum[(k * LIGHTS + l) * PALES + q] = blend(paler, washed[l], over[q]);
       }
     }
   }
@@ -556,21 +562,19 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   const fading = sounding && bubbling > 0 ? 1 - through(g, [SOUP.sound[0], SOUP.sound[0] + 0.005]) : 0;
   const [bound, coloured] = [!loosening && !joined, opaline > 0];
   // The fields it asks of, each with its row.
-  const asked: [Float32Array, Float32Array][] = [];
-  if (fading > 0) asked.push([soup.beads, bead1]);
-  if (loosening) asked.push([comes, reached], [field, lights], [soup.spread, pales]);
-  if (joined) asked.push([gold, golds]);
+  const asked: [Float32Array, Float32Array, number][] = [];
+  if (bubbling > 0) asked.push([web, tones, SHARP]);
+  if (fading > 0) asked.push([soup.beads, bead1, SHARP]);
+  if (loosening) asked.push([comes, reached, SHARP], [field, lights, f < SOUP.fizz[1] ? SHARP : SOFT], [soup.spread, pales, SOFT]);
+  if (joined) asked.push([gold, golds, SHARP]);
+  if (hued) asked.push([soup.arrowX, wx, SOFT], [soup.arrowY, wy, SOFT]);
   const inside = 'eye' in view;
   // (What sound does stands closer together until it has all been stretched to where the web is, `clearing.ts`; the colours and the beads have no such place to come to.)
   const closer = inside || !sounding ? null : { ...view, s: view.s * stretchAt(0) };
   if (inside) {
-    aimRound(0, view, w, h);
-    if (bubbling > 0) readRound(0, 0, web);
-    asked.forEach(([from], n) => readRound(0, n + 3, from));
-    if (hued) {
-      readRound(0, 1, soup.arrowX);
-      readRound(0, 2, soup.arrowY);
-    }
+    aimRound(SHARP, view, w, h);
+    if (hued) aimRound(SOFT, view, w, h);
+    asked.forEach(([from, , net], n) => readRound(net, n, from));
   } else {
     if (closer !== null) {
       look(1);
@@ -583,14 +587,8 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
   const part = (turned * 256 + 0.5) | 0;
   for (let y = 0; y < h; y += 1) {
     if (view.rough !== true || (y & 1) === 0) {
-      if (inside) {
-        if (bubbling > 0) rowRound(0, 0, y, tones);
-        for (let n = 0; n < asked.length; n += 1) rowRound(0, n + 3, y, asked[n][1]);
-        if (hued) {
-          rowRound(0, 1, y, wx);
-          rowRound(0, 2, y, wy);
-        }
-      } else {
+      if (inside) for (let n = 0; n < asked.length; n += 1) rowRound(asked[n][2], n, y, asked[n][1]);
+      else {
         if (closer !== null && bubbling > 0) {
           look(1);
           aimRow(closer, y);
@@ -598,13 +596,8 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
           look(0);
         }
         aimRow(view, y);
-        if (closer === null && bubbling > 0) rowOf(web, tones);
-        for (let n = 0; n < asked.length; n += 1) rowOf(asked[n][0], asked[n][1]);
-        if (hued) {
-          // (Its hue changes so slowly along a row that two cells share one.)
-          rowOf(soup.arrowX, wx, 2);
-          rowOf(soup.arrowY, wy, 2);
-        }
+        // (Its hue changes so slowly along a row that two cells share one.)
+        for (const [from, to] of asked) if (from !== web || closer === null) rowOf(from, to, to === wx || to === wy ? 2 : 1);
       }
       if (fading > 0) for (let x = 0; x < w; x += 1) tones[x] += (bead1[x] * 0.8 - 0.47) * fading;
       if (hued) for (let x = 0; x < w; x += 2) wx[x] = wx[x + 1] = wayOf(wx[x], wy[x]);
@@ -617,7 +610,7 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         const dots = BAYER[by | (x & 3)];
         const tone = tones[x];
         const n = tone <= 0 ? 0 : tone >= 1 ? TONES - 1 : (tone * (TONES - 1) + dots) | 0;
-        if (coloured) cells[row + x] = opal[(((wx[x] * OPALS + dots) | 0) % OPALS) * TONES + n];
+        if (coloured) cells[row + x] = opal[((wx[x] * OPALS + dots) | 0) * TONES + n];
         else cells[row + x] = pearl[n * GOLDS];
       }
       continue;
@@ -637,11 +630,11 @@ export function drawSoup(pixels: Uint32Array, w: number, h: number, view: SoupVi
         }
         const n = tone <= 0 ? 0 : Math.min(TONES - 1, (tone * (TONES - 1) + dots) | 0);
         const g = joined ? Math.max(0, Math.min(GOLDS - 1, (golds[x] * (GOLDS - 1) + dots) | 0)) : 0;
-        if (coloured && g === 0) cells[row + x] = opal[(((wx[x] * OPALS + dots) | 0) % OPALS) * TONES + n];
+        if (coloured && g === 0) cells[row + x] = opal[((wx[x] * OPALS + dots) | 0) * TONES + n];
         else cells[row + x] = pearl[n * GOLDS + g];
       } else {
         // Loose: the light's own hue where it has spread to.
-        const p = ((wx[x] * HUES + dots) | 0) % HUES;
+        const p = (wx[x] * HUES + dots) | 0;
         const l = Math.max(0, Math.min(LIGHTS - 1, ((lights[x] + lighter) * (LIGHTS - 1) + dots) | 0));
         // (Smooth from knot to knot, it can go a hair past what it was made of.)
         const pale = pales[x];
